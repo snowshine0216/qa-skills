@@ -19,6 +19,7 @@ const candidateEvidence = (candidate, issueKey) => ({
   capability_evidence: Array.isArray(candidate.capabilities) ? [...candidate.capabilities] : [],
   feature_evidence: (candidate.feature_tags ?? []).includes(issueKey) ? issueKey : null,
   plan_fixture: candidate.plan_fixture ?? null,
+  reuse_eligible: isDeterministicObjectReuse(candidate, issueKey),
 })
 
 const isDeterministicObjectReuse = (candidate, issueKey) => (
@@ -63,17 +64,16 @@ export async function resolveAndWriteInventoryReuse({ issueKey, planText = '', e
   const metadataBytes = await readFile(join(storePath, 'metadata.json'))
   const candidates = await candidatesFor({ issueKey, planText, envId, repoRoot })
   const evidence = candidates.map((candidate) => candidateEvidence(candidate, issueKey))
-  const selected = candidates
-    .filter((candidate) => isDeterministicObjectReuse(candidate, issueKey))
-    .map((candidate) => ({ ...candidateEvidence(candidate, issueKey), decision: 'reuse' }))
-  const selectedNames = new Set(selected.map((candidate) => candidate.name))
+  const selected = []
   const rejected = evidence
-    .filter((candidate) => !selectedNames.has(candidate.name))
+    .filter((candidate) => !candidate.reuse_eligible)
     .map((candidate) => ({ ...candidate, decision: 'classifier_required', reason: 'compatibility is not deterministic from inventory evidence alone' }))
   const manifest = {
     schema_version: 1, status: 'valid', env_id: envId, store_path: storePath,
     metadata_sha256: digest(metadataBytes), candidates: evidence, selected, rejected,
-    fallback: selected.length > 0 ? null : 'classifier_decides_candidates_or_creates',
+    fallback: evidence.some((candidate) => candidate.reuse_eligible)
+      ? 'reconcile_against_required_aggregate'
+      : 'classifier_decides_candidates_or_creates',
   }
   await writeJsonAtomic(manifestPath, manifest)
   return { ...manifest, prompt_candidates: candidates }

@@ -30,9 +30,10 @@ describe('inventory reuse manifest', () => {
       issueKey: 'BCIN-8194', planText: '## Pre-Requisites\nReusable Dashboard', envInfo, repoRoot, runDir,
     })
     expect(resolved.status).toBe('valid')
-    expect(resolved.selected).toEqual([expect.objectContaining({
-      name: 'Reusable Dashboard', decision: 'reuse', capability_evidence: ['subscription-source'],
-    })])
+    expect(resolved.selected).toEqual([])
+    expect(resolved.candidates).toEqual(expect.arrayContaining([expect.objectContaining({
+      name: 'Reusable Dashboard', reuse_eligible: true, capability_evidence: ['subscription-source'],
+    })]))
     const persisted = JSON.parse(readFileSync(join(runDir, 'context', 'inventory_reuse_manifest.json'), 'utf8'))
     expect(persisted.store_path).toBe(join(repoRoot, 'environments', 'tec-l-9', 'inventory'))
     expect(persisted.metadata_sha256).toMatch(/^[a-f0-9]{64}$/)

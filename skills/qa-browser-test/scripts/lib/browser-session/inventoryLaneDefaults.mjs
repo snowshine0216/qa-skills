@@ -10,6 +10,17 @@ import { selectInventoryLaneAccounts } from './inventoryLaneSelection.mjs'
 
 const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex')
 const blank = (value) => value === undefined || value === null || String(value).trim() === ''
+const values = (value) => (Array.isArray(value) ? value : [])
+
+export const requiredUserCapabilities = (unit) => [...new Set([
+  ...values(unit?.required_user_capabilities),
+  ...values(unit?.execution_target?.required_user_capabilities),
+  ...values(unit?.dependency_binding?.required_user_capabilities),
+  ...values(unit?.required_initial_state).flatMap((entry) => {
+    const match = String(entry).match(/^user-capability:(.+)$/i)
+    return match ? [match[1].trim()] : []
+  }),
+].map((entry) => String(entry).trim()).filter(Boolean))]
 
 export function effectiveInventoryLaneCount(requested, selection) {
   const selected = Number(selection?.effective_lane_count)
@@ -21,7 +32,7 @@ async function runnableUnits(runDir) {
     const manifest = JSON.parse(await readFile(join(runDir, 'coverage_execution_manifest.json'), 'utf8'))
     return (manifest.execution_units ?? [])
       .filter((unit) => unit.priority === 'P0' && unit.route === 'browser' && unit.initial_status === 'pending')
-      .map((unit) => ({ id: unit.unit_id, requiredCapabilities: [] }))
+      .map((unit) => ({ id: unit.unit_id, requiredCapabilities: requiredUserCapabilities(unit) }))
   } catch {
     return []
   }

@@ -7,12 +7,12 @@ import { applyInventoryLaneDefaults } from '../../lib/browser-session/inventoryL
 import { effectiveInventoryLaneCount } from '../../lib/browser-session/inventoryLaneDefaults.mjs'
 
 const roots = []
-const user = (name) => ({
+const user = (name, capabilities = ['login']) => ({
   name,
   username: name,
   object_type: 'user',
   object_id: `${name}-id`,
-  capabilities: ['login'],
+  capabilities,
   feature_tags: ['BCIN-8194'],
   source: 'scanned',
 })
@@ -58,5 +58,27 @@ describe('inventory lane defaults', () => {
       QA_LANE_1_USER: 'lane-user-1',
       QA_LANE_2_USER: 'lane-user-2',
     })
+  })
+
+  it('threads frozen unit user-capability requirements into production lane selection', async () => {
+    const repoRoot = mkdtempSync(join(tmpdir(), 'qbt-lane-capabilities-'))
+    roots.push(repoRoot)
+    const runDir = join(repoRoot, 'run')
+    mkdirSync(join(runDir, 'context'), { recursive: true })
+    writeFileSync(join(runDir, 'coverage_execution_manifest.json'), JSON.stringify({ execution_units: [
+      { unit_id: 'restricted', priority: 'P0', route: 'browser', initial_status: 'pending', required_user_capabilities: ['subscription-full-privilege'] },
+      { unit_id: 'ordinary', priority: 'P0', route: 'browser', initial_status: 'pending' },
+    ] }))
+    await recordVerb({ repoRoot, envId: 'tec-l-9', scannedAt: '2026-08-02T00:00:00Z', object: user('login-only') })
+    await recordVerb({ repoRoot, envId: 'tec-l-9', scannedAt: '2026-08-02T00:00:00Z', object: user('privileged', ['login', 'subscription-full-privilege']) })
+    await recordVerb({ repoRoot, envId: 'tec-l-9', scannedAt: '2026-08-02T00:00:00Z', object: user('second-login') })
+    const result = await applyInventoryLaneDefaults({
+      runDir, repoRoot, lanes: 5,
+      envInfo: { QA_APP_URL: 'https://tec-l-9.example/MicroStrategyLibrary', QA_LANE_1_PASS: 'p1', QA_LANE_2_PASS: 'p2' },
+    })
+    expect(result.selection.assignments).toEqual([
+      expect.objectContaining({ unit_id: 'restricted', username: 'privileged' }),
+      expect.objectContaining({ unit_id: 'ordinary', username: 'login-only' }),
+    ])
   })
 })

@@ -1,9 +1,11 @@
-const selectedByName = (manifest) => new Map(
-  (manifest?.selected ?? []).filter((row) => row?.decision === 'reuse' && row.name).map((row) => [row.name, row]),
+const identity = (row) => `${String(row?.object_type ?? '').trim().toLowerCase()}:${String(row?.name ?? '').trim().toLowerCase()}`
+const selectedByIdentity = (manifest) => new Map(
+  (manifest?.selected ?? []).filter((row) => row?.decision === 'reuse' && row.name && row.object_type)
+    .map((row) => [identity(row), row]),
 )
 
 const reuseEntry = (entry, selected) => {
-  const inventory = selected.get(entry.name)
+  const inventory = selected.get(identity(entry))
   if (!inventory) return { ...entry }
   return {
     ...entry,
@@ -18,7 +20,7 @@ const reuseEntry = (entry, selected) => {
 }
 
 export function applyInventoryReuse(aggregate, manifest) {
-  const selected = selectedByName(manifest)
+  const selected = selectedByIdentity(manifest)
   return {
     ...aggregate,
     standalone_files: (aggregate?.standalone_files ?? []).map((entry) => reuseEntry(entry, selected)),
@@ -28,16 +30,22 @@ export function applyInventoryReuse(aggregate, manifest) {
 
 export function reconcileInventoryReuseManifest(aggregate, manifest) {
   if (!manifest || manifest.status !== 'valid') return manifest
-  const candidates = new Map((manifest.candidates ?? []).map((row) => [row.name, row]))
+  const candidates = new Map((manifest.candidates ?? []).filter((row) => row.name && row.object_type)
+    .map((row) => [identity(row), row]))
   const entries = [...(aggregate?.standalone_files ?? []), ...(aggregate?.strategy_objects ?? [])]
-  const classifierSelected = entries
-    .filter((entry) => entry.reused_from_inventory === true && candidates.has(entry.name))
-    .map((entry) => ({ ...candidates.get(entry.name), decision: 'reuse', decision_source: 'classifier' }))
-  const selected = new Map([...(manifest.selected ?? []), ...classifierSelected].map((row) => [row.name, row]))
+  const selected = new Map(entries.flatMap((entry) => {
+    const key = identity(entry)
+    const candidate = candidates.get(key)
+    if (!candidate || (!candidate.reuse_eligible && entry.reused_from_inventory !== true)) return []
+    const decisionSource = candidate.reuse_eligible ? 'required_aggregate' : 'classifier'
+    return [[key, { ...candidate, decision: 'reuse', decision_source: decisionSource }]]
+  }))
   return {
     ...manifest,
     selected: [...selected.values()],
-    rejected: (manifest.rejected ?? []).filter((row) => !selected.has(row.name)),
+    rejected: [...candidates.entries()].filter(([key]) => !selected.has(key)).map(([, row]) => ({
+      ...row, decision: 'not_reused', reason: 'candidate is not a compatible required aggregate entry',
+    })),
     fallback: selected.size > 0 ? null : manifest.fallback,
   }
 }

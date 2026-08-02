@@ -46,7 +46,7 @@
       "recursive": true
     }
   ],
-  "last_scanned_at": "2026-07-21T08:19:14.583Z",
+  "last_scanned_at": "2026-08-02T11:23:40.747Z",
   "shards": {
     "report": {
       "file": "report.json",
@@ -56,7 +56,7 @@
     "dashboard": {
       "file": "dashboard.json",
       "count": 84,
-      "sha256": "2316b2b67f6ab7ce6d83c5f4786dcab6661138d68f5fa1986fddc122089aa563"
+      "sha256": "ffc22114d3167f463370ba8c4c0322b998e2b0a94f4d852ef704bb7aae7b5b01"
     },
     "document": {
       "file": "document.json",

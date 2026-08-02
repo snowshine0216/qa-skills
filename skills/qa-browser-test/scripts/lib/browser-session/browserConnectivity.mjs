@@ -16,6 +16,20 @@ export function sanitizedProxy(value) {
   return parsed.toString().replace(/\/$/, '')
 }
 
+export function classifyCurlProbe(result) {
+  const [httpCode = '000', effectiveUrl = ''] = String(result?.stdout ?? '').trim().split('|')
+  const numericCode = Number(httpCode)
+  const usableHttp = Number.isInteger(numericCode) && numericCode >= 200 && numericCode < 500 && numericCode !== 407
+  const ok = result?.status === 0 && usableHttp && Boolean(effectiveUrl)
+  return {
+    ok,
+    exit_code: result?.status ?? 1,
+    http_code: httpCode,
+    reached_origin: ok ? new URL(effectiveUrl).origin : null,
+    error: ok ? null : (String(result?.stderr ?? '').trim().slice(0, 500) || `curl returned unusable HTTP ${httpCode}`),
+  }
+}
+
 export function curlProbe(url, { proxy = null, env = process.env } = {}) {
   const args = [
     '--silent', '--show-error', '--insecure', '--connect-timeout', '8', '--max-time', '15',
@@ -24,15 +38,7 @@ export function curlProbe(url, { proxy = null, env = process.env } = {}) {
     url,
   ]
   const result = spawnSync('curl', args, { encoding: 'utf8', env: directEnv(env) })
-  const [httpCode = '000', effectiveUrl = ''] = String(result.stdout ?? '').trim().split('|')
-  const ok = result.status === 0 && httpCode !== '000'
-  return {
-    ok,
-    exit_code: result.status ?? 1,
-    http_code: httpCode,
-    reached_origin: ok && effectiveUrl ? new URL(effectiveUrl).origin : null,
-    error: result.status === 0 ? null : String(result.stderr ?? '').trim().slice(0, 500),
-  }
+  return classifyCurlProbe(result)
 }
 
 export async function prepareBrowserConnectivity({ runDir, appUrl, configuredProxy, probe = curlProbe } = {}) {

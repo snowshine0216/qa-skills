@@ -2,7 +2,7 @@
   "execution_contract_schema_version": 3,
   "browser_coverage_contract_version": 3,
   "feature_id": "BCIN-8194",
-  "plan_sha256": "54761e7de9d32aaf4caa9525fbdcea1e68872d062a5e544a0e90d23bebfe2fa1",
+  "plan_sha256": "cd6bb0201e329f8dc42cdc9297d592610e9376eda8a6ecb8f7cc0cee176eb2a8",
   "knowledge_feedback": [],
   "campaigns": [
     {
@@ -10,20 +10,27 @@
       "display_id": "CMP-1",
       "priority": "P0",
       "risk_refs": [],
-      "fixture": null,
-      "fixture_binding": "none_required",
+      "fixture": "Sales data Dashboard",
+      "fixture_binding": "bound",
       "dependency_binding": {
-        "status": "none_required",
-        "prerequisites": [],
-        "reason": "every scenario explicitly requires no prerequisites"
+        "status": "bound",
+        "prerequisites": [
+          {
+            "name": "Sales data Dashboard",
+            "kind": "strategy_object"
+          }
+        ],
+        "reason": "the scenario opens the pre-existing inventory dashboard"
       },
       "setup_ref": null,
       "route": "browser",
       "status": "pending",
       "scenario_titles": [
-        "Inventory lane two can authenticate and render the Library home surface"
+        "Inventory lane two can authenticate and open the reused Sales data Dashboard"
       ],
-      "required_initial_state": [],
+      "required_initial_state": [
+        "user-capability:subscription-full-privilege"
+      ],
       "state_mutations": [],
       "reset_strategy": {
         "kind": "none",
@@ -33,14 +40,14 @@
       "depends_on": [],
       "must_run_in_order": false,
       "master": {
-        "surface": "Library-Home",
+        "surface": "Library-Dashboard",
         "mode": "consumption",
         "selection_reason": "sole candidate coordinate",
         "rejected_coordinates": []
       },
       "execution_target": {
         "kind": "surface",
-        "surface": "Library-Home",
+        "surface": "Library-Dashboard",
         "mode": "consumption",
         "selection_reason": "sole candidate coordinate",
         "rejected_coordinates": []
@@ -52,8 +59,8 @@
           "display_id": "CHK-1",
           "action_kind": "navigate",
           "oracle_kind": "error-absence",
-          "action": "Open the Library home surface",
-          "oracle": "The Library home surface renders without an authentication or environment error",
+          "action": "Open the existing Sales data Dashboard without creating or copying it",
+          "oracle": "The inventory dashboard renders and exposes its multi-page content without an authentication or environment error",
           "values": []
         }
       ]
@@ -76,7 +83,9 @@
       "scenario_titles": [
         "Inventory lane one can authenticate and open the Library subscription list"
       ],
-      "required_initial_state": [],
+      "required_initial_state": [
+        "user-capability:subscription-full-privilege"
+      ],
       "state_mutations": [],
       "reset_strategy": {
         "kind": "none",

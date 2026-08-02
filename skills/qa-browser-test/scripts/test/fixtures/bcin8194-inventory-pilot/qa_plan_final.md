@@ -7,7 +7,10 @@
 
 ## Pre-Requisites
 
-Use two distinct login-capable users from the existing tec-l-1183620 strategy-object inventory. No new content objects are required.
+Reuse the existing `Sales data Dashboard` from the tec-l-1183620 strategy-object inventory; do not create or clone it. Use two distinct inventory users with `subscription-full-privilege`.
+
+- Fixture: Sales data Dashboard
+  - Provides fixture capabilities: multi-page
 
 - EndToEnd
     - Inventory-backed parallel smoke
@@ -16,8 +19,9 @@ Use two distinct login-capable users from the existing tec-l-1183620 strategy-ob
             - Sign in with the inventory user assigned to lane 1
                 - Open the Library subscription list
                     - The subscription list renders without an authentication or environment error
-        * <P0> Inventory lane two can authenticate and render the Library home surface
-            - Applies to: Library-Home/consumption
+        * <P0> Inventory lane two can authenticate and open the reused Sales data Dashboard
+            - Applies to: Library-Dashboard/consumption
+            - Requires fixture capabilities: multi-page
             - Sign in with the inventory user assigned to lane 2
-                - Open the Library home surface
-                    - The Library home surface renders without an authentication or environment error
+                - Open the existing Sales data Dashboard without creating or copying it
+                    - The inventory dashboard renders and exposes its multi-page content without an authentication or environment error

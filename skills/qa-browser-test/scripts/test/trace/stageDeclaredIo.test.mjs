@@ -124,6 +124,17 @@ describe('declaredStageIo', () => {
     expect(testPlanOutputs).toEqual([join(RUN_DIR, 'coverage_execution_manifest.json')])
   })
 
+  it('lets an explicit v2 contract select sharded v2 outputs without legacy or v3 artifacts', () => {
+    const outputNames = (stage) => paths(outs(declaredStageIo(stage, RUN_DIR, { contractVersion: 2 })))
+    expect(outputNames('dependency_classification')).toContain(join(RUN_DIR, 'objects_to_create', 'manifest.json'))
+    expect(outputNames('dependency_classification')).not.toContain(join(RUN_DIR, 'objects_to_create.json'))
+    expect(outputNames('test_plan')).toContain(join(RUN_DIR, 'test_progress', 'manifest.json'))
+    expect(outputNames('test_plan')).not.toContain(join(RUN_DIR, 'test_progress.md'))
+    expect(outputNames('user_plan_approval')).toContain(join(RUN_DIR, 'user_approval_result.json'))
+    expect(outputNames('user_plan_approval')).not.toContain(join(RUN_DIR, 'v3_user_feedback.md'))
+    expect(outputNames('execution').some((path) => path.includes('coverage_v3_'))).toBe(false)
+  })
+
   it('requires the GitHub suggestion disposition artifact on every completed github_issues phase', () => {
     const row = outs(declaredStageIo('github_issues', RUN_DIR))
       .find((candidate) => candidate.path.endsWith('github_issues_filed.json'))

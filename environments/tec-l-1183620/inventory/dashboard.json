@@ -937,9 +937,11 @@
         "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/495EB82CC14DCB03FE2A619C06A78CBF",
         "source": "scanned",
         "created_by_run": null,
-        "feature_tags": [],
+        "feature_tags": [
+          "BCIN-8194"
+        ],
         "captured_at": "2026-06-22T11:02:39.566Z",
-        "last_seen_at": "2026-06-22T11:42:08.177Z",
+        "last_seen_at": "2026-08-02T11:23:40.747Z",
         "deep": true
       }
     },

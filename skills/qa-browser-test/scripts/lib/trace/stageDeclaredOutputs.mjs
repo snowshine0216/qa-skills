@@ -26,6 +26,26 @@ const v3Outputs = (stage, runDir) => {
   return Object.hasOwn(outputs, stage) ? outputs[stage]() : null
 }
 
+const v2Outputs = (stage, runDir) => {
+  const outputs = {
+    dependency_classification: () => [
+      optional(join(runDir, 'objects_to_create', 'manifest.json')),
+      optional(classifierArchivedOutputPath(runDir)),
+      optional(join(runDir, 'context', 'inventory_reuse_manifest.json')),
+    ],
+    test_plan: () => [
+      optional(join(runDir, 'coverage_execution_manifest.json')),
+      optional(join(runDir, 'test_progress', 'manifest.json')),
+    ],
+    review: () => [optional(reviewResultSummaryFile(runDir))],
+    user_plan_approval: () => [optional(join(runDir, 'user_approval_result.json'))],
+    object_creation: () => [optional(join(runDir, 'objects_to_create', 'manifest.json'))],
+    execution: () => ['execution_scope.json', 'knowledge_feedback_results.json']
+      .map((path) => optional(join(runDir, path))),
+  }
+  return Object.hasOwn(outputs, stage) ? outputs[stage]() : null
+}
+
 const OUTPUTS = {
   init: (runDir) => [
     ...['task.json', 'run.json', 'context/environment.json'].map((path) => join(runDir, path)),
@@ -70,7 +90,9 @@ const OUTPUTS = {
 }
 
 export const declaredOutputsFor = (stage, runDir, { contractVersion = null } = {}) => {
-  const versioned = contractVersion === 3 ? v3Outputs(stage, runDir) : null
+  const versioned = contractVersion === 3
+    ? v3Outputs(stage, runDir)
+    : contractVersion === 2 ? v2Outputs(stage, runDir) : null
   if (versioned !== null) return versioned
   return Object.hasOwn(OUTPUTS, stage) ? OUTPUTS[stage](runDir) : []
 }

@@ -186,6 +186,12 @@ describe('buildV3ExecutionView — masters', () => {
     expect(masters[0]).toMatchObject({ campaign_id: cid(1), surface: 'Library-Report', mode: 'authoring' })
   })
 
+  it('keeps frozen user-capability markers available to inventory lane selection', () => {
+    const c = campaign(1, { required_initial_state: ['user-capability:subscription-full-privilege'] })
+    expect(buildV3ExecutionView(contractFixture([c])).units[0].required_initial_state)
+      .toEqual(['user-capability:subscription-full-privilege'])
+  })
+
   it('preserves a schema-v2 non-UI route target without inventing a surface', () => {
     const c = campaign(7, {
       master: null,

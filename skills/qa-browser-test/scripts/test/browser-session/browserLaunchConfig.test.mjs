@@ -1,7 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import { buildPlaywrightConfig, decideBrowserRoute, openArgsWithConfig } from '../../lib/browser-session/browserLaunchConfig.mjs'
+import { classifyCurlProbe } from '../../lib/browser-session/browserConnectivity.mjs'
 
 describe('browser launch connectivity decision', () => {
+  it('rejects proxy-auth and gateway responses instead of claiming the environment was reached', () => {
+    for (const code of ['407', '502', '503', '504']) {
+      expect(classifyCurlProbe({ status: 0, stdout: `${code}|https://env.example/login`, stderr: '' }))
+        .toMatchObject({ ok: false, http_code: code, reached_origin: null })
+    }
+    expect(classifyCurlProbe({ status: 0, stdout: '301|https://env.example/login', stderr: '' }))
+      .toMatchObject({ ok: true, reached_origin: 'https://env.example' })
+  })
   it('uses direct connectivity and omits a configured proxy when direct succeeds', () => {
     expect(decideBrowserRoute({ direct: { ok: true }, proxy: null, configuredProxy: 'http://proxy:8888' }))
       .toMatchObject({ status: 'ready', mode: 'direct', used_proxy: null })
