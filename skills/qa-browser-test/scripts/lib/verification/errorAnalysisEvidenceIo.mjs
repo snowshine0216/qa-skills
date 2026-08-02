@@ -76,8 +76,12 @@ async function credentialExposure(runDir) {
     try {
       const keys = credentialKeyPaths(JSON.parse(await readFile(path, 'utf8')))
       return keys.length > 0 ? { path: relative(runDir, path), keys } : null
-    } catch {
-      return null
+    } catch (error) {
+      return {
+        path: relative(runDir, path),
+        keys: [],
+        error: error?.code ?? error?.message ?? String(error),
+      }
     }
   }))
   return findings.filter(Boolean)

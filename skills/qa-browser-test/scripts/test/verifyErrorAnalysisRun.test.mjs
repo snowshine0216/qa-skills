@@ -93,4 +93,11 @@ describe('error-analysis acceptance evidence', () => {
     expect(verifyErrorAnalysisEvidence({ historical, fresh, evidence: badEvidence }).join('\n'))
       .toMatch(/persisted runtime credentials.*profiles_snapshot\.json/i)
   })
+
+  it('rejects unreadable JSON because credential safety cannot be verified', () => {
+    const badEvidence = structuredClone(evidence)
+    badEvidence.fresh.credentialExposure = [{ path: 'broken.json', keys: [], error: 'SyntaxError' }]
+    expect(verifyErrorAnalysisEvidence({ historical, fresh, evidence: badEvidence }).join('\n'))
+      .toMatch(/credential safety is unverifiable.*broken\.json/i)
+  })
 })

@@ -295,7 +295,7 @@ Stage 5 emits `spawn_manifest_objects.json` and exits. The orchestrator handles 
 | `QA_BROWSER_PROXY_SERVER` | Optional fallback proxy. A direct curl probe with proxy inheritance disabled always runs first; this proxy is used only when direct access fails and its proxy probe succeeds. `--browser-proxy` overrides it |
 | `QA_BROWSER_PLAYWRIGHT_CONFIG` | Run-local Playwright config. Full runs set it to `context/playwright.config.json`; every first browser open uses it |
 | `QA_BROWSER_SKIP_CONFIRM` | `true` skips Stage 4.5 gate (prefer `--skip-confirm`) |
-| `QA_BROWSER_AUTO_FILE_ISSUES` | `true` enables Stage 9 under `--skip-confirm`; off by default |
+| `QA_BROWSER_AUTO_FILE_ISSUES` | `true` enables Stage 9 under `--skip-confirm`; off by default. `GH_ISSUE_SELECTION_OVERRIDE` may select `none`, `all`, or numbers; closed stdin defaults to `none`, writes the result artifact, and never files implicitly |
 | `QA_BROWSER_PROMPT_ON_MISSING_FINDINGS` | `1` enables zero-findings prompt manifests at Stage 5 and 6 |
 | `QA_BROWSER_LANES` | Stage 6 parallel lane count, clamped to 1–5 (**default 5**); `1` = serial |
 | `QA_BROWSER_PARALLEL` | `false`/`0`/`no`/`off` forces serial Stage 6, overriding `QA_BROWSER_LANES` |
