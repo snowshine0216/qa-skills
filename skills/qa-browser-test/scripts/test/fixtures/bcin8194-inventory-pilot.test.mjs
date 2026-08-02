@@ -9,6 +9,7 @@ import { batchStateCompatible } from '../../lib/coverage-contract/campaignSchedu
 const fixtureDir = join(dirname(fileURLToPath(import.meta.url)), 'bcin8194-inventory-pilot')
 const planPath = join(fixtureDir, 'qa_plan_final.md')
 const contractPath = join(fixtureDir, 'qa_execution_contract.json')
+const requestPath = join(fixtureDir, 'operator_request.md')
 
 describe('BCIN-8194 inventory-backed v3 pilot fixture', () => {
   it('is a current, digest-bound v3 contract with two independent P0 browser campaigns', () => {
@@ -30,5 +31,13 @@ describe('BCIN-8194 inventory-backed v3 pilot fixture', () => {
       && campaign.depends_on.length === 0
     ))).toBe(true)
     expect(batchStateCompatible(contract.campaigns)).toEqual([contract.campaigns])
+  })
+
+  it('captures the pilot verification request as measurable launch evidence', () => {
+    const request = readFileSync(requestPath, 'utf8')
+
+    expect(request).toContain('conditional proxy fallback')
+    expect(request).toContain('parallel')
+    expect(request).toContain('inventory')
   })
 })
