@@ -54,7 +54,7 @@ fully verifiable for BCIN-8194. The approved plan is
 
 ## Remaining (ordered)
 
-- [ ] Wait for PR #601 checks and review.
+- [ ] Review PR #601. GitHub reported no configured checks for this branch at handoff time.
 - [ ] Merge PR #601 into `main` only with explicit user instruction.
 - [ ] Clean up the integration/stage branches and worktree only after final merge and only when
   requested.
@@ -91,5 +91,5 @@ fully verifiable for BCIN-8194. The approved plan is
 ## Next command to run
 
 ```bash
-gh pr checks 601 --watch
+gh pr view 601 --json url,state,mergeable,reviewDecision
 ```
