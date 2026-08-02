@@ -1,10 +1,18 @@
 import { loadDotenv, mergeConfig } from '../../../../../lib/env.mjs'
-import { applyInventoryLaneDefaults, effectiveInventoryLaneCount } from '../browser-session/inventoryLaneDefaults.mjs'
-import { ensureLanesAuthed } from '../browser-session/ensureLanesAuthed.mjs'
 import { resolveRepoRoot } from '../run-context/repoRoot.mjs'
 
 const laneNumbers = (count) => Array.from({ length: count }, (_, index) => index + 1)
 const allAuthed = (result) => (result?.lanes ?? []).every((lane) => lane.status === 'authed')
+
+// Only v3 execution needs the inventory skill. Keeping these imports behind that
+// boundary lets unrelated stages run from their deliberately reduced fixtures.
+const loadLaneDependencies = async () => {
+  const [defaults, authentication] = await Promise.all([
+    import('../browser-session/inventoryLaneDefaults.mjs'),
+    import('../browser-session/ensureLanesAuthed.mjs'),
+  ])
+  return { ...defaults, ensureLanesAuthed: authentication.ensureLanesAuthed }
+}
 
 export async function prepareV3InventoryLaneDispatch({
   runDir,
@@ -13,17 +21,18 @@ export async function prepareV3InventoryLaneDispatch({
   selectedCount,
   repoRoot = resolveRepoRoot(),
   runtimeConfig = mergeConfig(process.env, loadDotenv()),
-  authenticate = ensureLanesAuthed,
+  authenticate,
 }) {
+  const dependencies = await loadLaneDependencies()
   const combinedEnv = { ...runtimeConfig, ...envInfo }
-  const defaults = await applyInventoryLaneDefaults({
+  const defaults = await dependencies.applyInventoryLaneDefaults({
     runDir, envInfo: combinedEnv, lanes: requestedLanes, repoRoot,
   })
-  const availableLanes = effectiveInventoryLaneCount(requestedLanes, defaults.selection)
+  const availableLanes = dependencies.effectiveInventoryLaneCount(requestedLanes, defaults.selection)
   const laneCount = Math.min(selectedCount, availableLanes)
   if (laneCount < 2) return { envInfo: defaults.envInfo, laneCount: 1, authentication: null }
 
-  const authentication = await authenticate({
+  const authentication = await (authenticate ?? dependencies.ensureLanesAuthed)({
     runDir,
     envInfo: defaults.envInfo,
     lanes: laneCount,
