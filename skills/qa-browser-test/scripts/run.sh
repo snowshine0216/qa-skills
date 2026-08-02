@@ -774,7 +774,7 @@ log_info "--- Stage 2.5: Profile Collection ---"
 run_stage profile_collection \
   ${PROFILE_REGISTRY:+--profile-registry "${PROFILE_REGISTRY}"} \
   ${PROFILE_NAME:+--profile "${PROFILE_NAME}"} \
-  "${PROFILE_ARGS[@]}"
+  ${PROFILE_ARGS[@]+"${PROFILE_ARGS[@]}"}
 
 log_info "--- Stage 3: Test Plan Creation ---"
 run_stage test_plan
