@@ -2,7 +2,7 @@
   "execution_contract_schema_version": 3,
   "browser_coverage_contract_version": 3,
   "feature_id": "BCIN-8194",
-  "plan_sha256": "cd6bb0201e329f8dc42cdc9297d592610e9376eda8a6ecb8f7cc0cee176eb2a8",
+  "plan_sha256": "e0cd4dece4eed480843c72c35b0bb4d0d712ed29e82f313b92d04bbfc34666ab",
   "knowledge_feedback": [],
   "campaigns": [
     {
@@ -70,12 +70,17 @@
       "display_id": "CMP-2",
       "priority": "P0",
       "risk_refs": [],
-      "fixture": null,
-      "fixture_binding": "none_required",
+      "fixture": "Sales data Dashboard",
+      "fixture_binding": "bound",
       "dependency_binding": {
-        "status": "none_required",
-        "prerequisites": [],
-        "reason": "every scenario explicitly requires no prerequisites"
+        "status": "bound",
+        "prerequisites": [
+          {
+            "name": "Sales data Dashboard",
+            "kind": "strategy_object"
+          }
+        ],
+        "reason": "the read-only inventory fixture is shared by both parallel lanes"
       },
       "setup_ref": null,
       "route": "browser",

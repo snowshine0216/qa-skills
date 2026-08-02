@@ -16,6 +16,7 @@ Reuse the existing `Sales data Dashboard` from the tec-l-1183620 strategy-object
     - Inventory-backed parallel smoke
         * <P0> Inventory lane one can authenticate and open the Library subscription list
             - Applies to: Library-SubscriptionList/consumption
+            - Requires fixture capabilities: multi-page
             - Sign in with the inventory user assigned to lane 1
                 - Open the Library subscription list
                     - The subscription list renders without an authentication or environment error

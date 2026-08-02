@@ -4,6 +4,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { validateExecutionContract } from '../../../../qa-plan-orchestrator/scripts/lib/execution/executionContractSchema.mjs'
+import { batchStateCompatible } from '../../lib/coverage-contract/campaignScheduler.mjs'
 
 const fixtureDir = join(dirname(fileURLToPath(import.meta.url)), 'bcin8194-inventory-pilot')
 const planPath = join(fixtureDir, 'qa_plan_final.md')
@@ -28,5 +29,6 @@ describe('BCIN-8194 inventory-backed v3 pilot fixture', () => {
       && campaign.status === 'pending'
       && campaign.depends_on.length === 0
     ))).toBe(true)
+    expect(batchStateCompatible(contract.campaigns)).toEqual([contract.campaigns])
   })
 })
