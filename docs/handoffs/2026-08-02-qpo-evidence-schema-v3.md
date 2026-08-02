@@ -34,8 +34,8 @@ all 13 gates, close validation, dashboard synchronization, findings, and browser
 
 ## Remaining (ordered)
 
-- [ ] Outside this workstream: fix the deterministic `spawnAgents.test.mjs` non-orchestrator regression guard so `npm test` is fully green.
-- [ ] Optional global tooling maintenance: update the installed Playwright CLI skill metadata to match the CLI version.
+- [x] Outside this workstream: fix the deterministic `spawnAgents.test.mjs` non-orchestrator regression guard so `npm test` is fully green.
+- [x] Optional global tooling maintenance: update the installed Playwright CLI skill metadata to match the CLI version.
 
 ## Deviations
 

@@ -359,32 +359,47 @@ describe('orchestrator prompt sidecar', () => {
 })
 
 describe('runSourceFamilyAgents — non-orchestrator mode (regression guard)', () => {
+  let tmpDir
   const origBridge = process.env.SPAWN_BRIDGE
 
-  beforeEach(() => {
+  beforeEach(async () => {
+    tmpDir = await mkdtemp(join(tmpdir(), 'spawn-test-'))
     // Use stub bridge to avoid invoking real CLI (claude/codex) which would hang in CI
     process.env.SPAWN_BRIDGE = 'stub'
   })
 
-  afterEach(() => {
+  afterEach(async () => {
     if (origBridge === undefined) {
       delete process.env.SPAWN_BRIDGE
     } else {
       process.env.SPAWN_BRIDGE = origBridge
     }
+    await rm(tmpDir, { recursive: true, force: true })
   })
 
   it('does NOT throw OrchestratorSpawnSignal when SPAWN_BRIDGE is not orchestrator', async () => {
     // With SPAWN_BRIDGE=stub, callBridge() is called but returns immediately.
     // The function resolves (returns results array) or rejects with a non-OrchestratorSpawnSignal error.
     // Either way, OrchestratorSpawnSignal must NOT be thrown.
-    const agents = [{ agentId: 'agent-a', agentName: 'qa-evidence-jira', prompt: 'Prompt', outputFile: '/tmp/out.md' }]
-    let threw = null
-    try {
-      await runSourceFamilyAgents(agents)
-    } catch (err) {
-      threw = err
-    }
-    expect(threw).not.toBeInstanceOf(OrchestratorSpawnSignal)
+    const outputFile = join(tmpDir, 'a.md')
+    await writeFile(outputFile, 'cached output\n', 'utf8')
+
+    const results = await runSourceFamilyAgents([
+      {
+        agentId: 'agent-a',
+        agentName: 'qa-evidence-jira',
+        prompt: 'Prompt',
+        outputFile,
+      },
+    ])
+
+    expect(results).toMatchObject([
+      {
+        agentId: 'agent-a',
+        outputFile,
+        status: 'completed',
+        output: 'cached output\n',
+      },
+    ])
   })
 })
