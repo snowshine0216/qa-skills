@@ -54,6 +54,7 @@ import { isMainModule } from '../../lib/isMainModule.mjs'
 import { scanRunDir } from './runDirScan.mjs'
 import { skillProfile } from './skillRegistry.mjs'
 import { resolveExecutionContract } from '../../lib/run-trace/executionContract.mjs'
+import { credentialPathsInJson } from '../../lib/credentialExposure.mjs'
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 const PAGE = join(SCRIPT_DIR, 'static', 'dashboard.html')
@@ -438,6 +439,9 @@ function routeArtifact(res, { mainRoot, query }) {
   }
 
   const bytes = readFileSync(target)
+  if (/\.json$/i.test(target) && credentialPathsInJson(bytes).length > 0) {
+    return sendError(res, 403, 'SENSITIVE_ARTIFACT', `${requested} contains persisted runtime credentials and cannot be served`)
+  }
   res.writeHead(200, {
     'content-type': artifactContentType(target),
     // An artifact is whatever a phase wrote — including `.html` drafts. Without

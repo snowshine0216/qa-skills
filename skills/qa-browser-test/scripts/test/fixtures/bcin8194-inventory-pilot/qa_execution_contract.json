@@ -2,7 +2,7 @@
   "execution_contract_schema_version": 3,
   "browser_coverage_contract_version": 3,
   "feature_id": "BCIN-8194",
-  "plan_sha256": "e0cd4dece4eed480843c72c35b0bb4d0d712ed29e82f313b92d04bbfc34666ab",
+  "plan_sha256": "d7c4a24ec79782aaebb48b93e67569854660bc59c73daf452242c3b42d5da219",
   "knowledge_feedback": [],
   "campaigns": [
     {
@@ -26,7 +26,7 @@
       "route": "browser",
       "status": "pending",
       "scenario_titles": [
-        "Inventory lane two can authenticate and open the reused Sales data Dashboard"
+        "An inventory user can authenticate and open the reused Sales data Dashboard"
       ],
       "required_initial_state": [
         "user-capability:subscription-full-privilege"
@@ -86,7 +86,7 @@
       "route": "browser",
       "status": "pending",
       "scenario_titles": [
-        "Inventory lane one can authenticate and open the Library subscription list"
+        "An inventory user can authenticate and open the Library subscription list"
       ],
       "required_initial_state": [
         "user-capability:subscription-full-privilege"

@@ -1,5 +1,8 @@
 import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
+import { readdir } from 'node:fs/promises'
+import { join, relative } from 'node:path'
+import { credentialKeyPaths } from '../../../../../lib/credentialExposure.mjs'
 
 const asArray = (value) => (Array.isArray(value) ? value : [])
 const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex')
@@ -57,8 +60,31 @@ async function historicalIntegrity(baselinePath) {
   return { ok: checks.length > 0 && mismatches.length === 0, files_checked: checks.length, mismatches }
 }
 
+async function jsonFiles(root, dir = root) {
+  const entries = await readdir(dir, { withFileTypes: true })
+  return (await Promise.all(entries.map((entry) => {
+    const path = join(dir, entry.name)
+    if (entry.isDirectory()) return jsonFiles(root, path)
+    return entry.isFile() && entry.name.endsWith('.json') ? [path] : []
+  }))).flat()
+}
+
+async function credentialExposure(runDir) {
+  if (!runDir) return [{ path: '(run directory unavailable)', keys: [] }]
+  const paths = await jsonFiles(runDir)
+  const findings = await Promise.all(paths.map(async (path) => {
+    try {
+      const keys = credentialKeyPaths(JSON.parse(await readFile(path, 'utf8')))
+      return keys.length > 0 ? { path: relative(runDir, path), keys } : null
+    } catch {
+      return null
+    }
+  }))
+  return findings.filter(Boolean)
+}
+
 export async function collectErrorAnalysisEvidence({ base, feature, historicalRun, freshRun, historical, fresh, annotationPath, historicalBaseline }) {
-  const [historicalObjectManifest, freshObjectManifest, laneAuth, batch, labels, png, integrity] = await Promise.all([
+  const [historicalObjectManifest, freshObjectManifest, laneAuth, batch, labels, png, integrity, credentials] = await Promise.all([
     artifactJson(base, feature, historicalRun, 'objects_to_create/manifest.json'),
     artifactJson(base, feature, freshRun, 'objects_to_create/manifest.json'),
     artifactJson(base, feature, freshRun, 'lane_auth.json'),
@@ -66,9 +92,10 @@ export async function collectErrorAnalysisEvidence({ base, feature, historicalRu
     creatorLabels(base, feature, freshRun, fresh),
     pngEvidence(base, feature, freshRun, fresh),
     historicalIntegrity(historicalBaseline),
+    credentialExposure(fresh?.run_dir),
   ])
   return {
     historical: { expectedAnnotationPath: annotationPath, objectManifest: historicalObjectManifest, integrity },
-    fresh: { objectManifest: freshObjectManifest, laneAuth, batch, creatorLabels: labels, png },
+    fresh: { objectManifest: freshObjectManifest, laneAuth, batch, creatorLabels: labels, png, credentialExposure: credentials },
   }
 }

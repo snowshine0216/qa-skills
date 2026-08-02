@@ -66,6 +66,7 @@ function freshViolations(body, expectedOrigin, evidence) {
   const authedUsers = asArray(evidence.laneAuth?.lanes).filter((lane) => lane.status === 'authed')
     .map((lane) => String(lane.user ?? '').trim().toLowerCase())
   const requestSessions = asArray(evidence.batch?.requests).map((request) => request?.lane_session).filter(nonEmpty)
+  const credentialExposure = asArray(evidence.credentialExposure)
   return [
     ...record(body?.detail?.run?.status === 'finalized', 'fresh: run is not finalized'),
     ...record(proxyIsTruthful(connectivity), 'fresh: direct/proxy decision is not truthful or complete'),
@@ -82,6 +83,7 @@ function freshViolations(body, expectedOrigin, evidence) {
       && requestSessions.length >= 2 && new Set(requestSessions).size === requestSessions.length, 'fresh: execution batch is not a distinct-session parallel batch'),
     ...record(evidence.png?.mime === 'image/png' && evidence.png?.signatureMatches === true
       && evidence.png?.viewerPresent === true, 'fresh: PNG endpoint/viewer evidence is incomplete'),
+    ...record(credentialExposure.length === 0, `fresh: persisted runtime credentials detected (${credentialExposure.map((row) => row.path).join(', ')})`),
   ]
 }
 

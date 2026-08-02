@@ -83,6 +83,7 @@ describe('runProfileCollection — auto-complete path', () => {
     expect(result.task.stages.profile_collection.status).toBe('completed')
     const snapshot = JSON.parse(readFileSync(join(tmpDir, 'profiles_snapshot.json'), 'utf8'))
     expect(snapshot.profiles.p1.role).toBe('library')
+    expect(snapshot.profiles.p1.password).toBeUndefined()
   })
 })
 

@@ -40,4 +40,9 @@ describe('BCIN-8194 inventory-backed v3 pilot fixture', () => {
     expect(request).toContain('parallel')
     expect(request).toContain('inventory')
   })
+
+  it('does not hard-code lane numbers into campaign behavior', () => {
+    const contract = JSON.parse(readFileSync(contractPath, 'utf8'))
+    expect(JSON.stringify(contract)).not.toMatch(/lane (one|two)/i)
+  })
 })

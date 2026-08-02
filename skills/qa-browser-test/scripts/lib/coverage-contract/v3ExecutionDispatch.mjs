@@ -79,7 +79,7 @@ async function emitV3ExecutionManifest(state, opts, task, run, selected, envInfo
     runDir: opts.runDir,
     envInfo,
     requestedLanes,
-    selectedCount: selected.length,
+    selectedUnits: selected,
   })
   const laneCount = lanePreparation.laneCount
   const batch = selected.slice(0, laneCount)

@@ -27,7 +27,7 @@ export function effectiveInventoryLaneCount(requested, selection) {
   return Number.isInteger(selected) && selected > 0 ? Math.min(requested, selected) : requested
 }
 
-async function runnableUnits(runDir) {
+async function manifestRunnableUnits(runDir) {
   try {
     const manifest = JSON.parse(await readFile(join(runDir, 'coverage_execution_manifest.json'), 'utf8'))
     return (manifest.execution_units ?? [])
@@ -38,6 +38,11 @@ async function runnableUnits(runDir) {
   }
 }
 
+const selectedRunnableUnits = (units) => values(units).map((unit) => ({
+  id: unit.id ?? unit.unit_id,
+  requiredCapabilities: requiredUserCapabilities(unit),
+}))
+
 const matchingPassword = (envInfo, username, lane) => {
   const laneValue = envInfo[`QA_LANE_${lane}_PASS`]
   if (!blank(laneValue)) return laneValue
@@ -46,11 +51,13 @@ const matchingPassword = (envInfo, username, lane) => {
   return match && !blank(envInfo[match.pass_env]) ? envInfo[match.pass_env] : null
 }
 
-export async function applyInventoryLaneDefaults({ runDir, envInfo, lanes, repoRoot }) {
+export async function applyInventoryLaneDefaults({ runDir, envInfo, lanes, repoRoot, runnableUnits }) {
   const envUrl = pickEnvUrl(envInfo)
   const envId = envUrl ? envIdFromUrl(envUrl) : null
   const storePath = envId ? join(repoRoot, 'environments', envId, 'inventory') : null
-  const units = await runnableUnits(runDir)
+  const units = runnableUnits === undefined
+    ? await manifestRunnableUnits(runDir)
+    : selectedRunnableUnits(runnableUnits)
   if (!envId || units.length === 0) return { envInfo, selection: null }
   const metadataPath = join(storePath, 'metadata.json')
   let metadataBytes

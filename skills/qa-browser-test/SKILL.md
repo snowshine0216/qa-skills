@@ -354,13 +354,14 @@ conflicts with runtime values. Read `type` from the manifest:
 3. For each field in `missing[]`, prompt once (passwords too — see Registry Secrecy Contract).
 4. If `supporting_objects_prompt: true`, ask once per profile whether any existing
    datasets/attributes/filters should be recorded; repeat until blank.
-5. Merge answers into `known`; write `profiles_snapshot.json` with just the profiles this run
-   touched. Update the global registry at `manifest.registry_path` for every field not marked
-   "this run only".
+5. Merge answers into the runtime profile and update the global registry at
+   `manifest.registry_path` for every field not marked "this run only". Before writing
+   `profiles_snapshot.json`, remove password, token, and secret values; preserve only safe
+   fields and references such as `pass_env`. Spawn manifests follow the same redaction rule.
 6. Call `--resume <RUN_ID>`.
 
-If nothing to prompt (no `missing`, no `conflicts`), write the snapshot directly and mark
-`completed` without emitting a manifest.
+If nothing to prompt (no `missing`, no `conflicts`), write the credential-free snapshot directly
+and mark `completed` without emitting a manifest.
 
 ### Registry Secrecy Contract
 
@@ -371,6 +372,9 @@ JSON (mode `0600`; parent dir mode `0700`).
 - **Never copy** it to shared locations
 - **Never reuse** production credentials
 - `environment.json` carries only a `pass_env` reference — safe to preserve alongside runs
+- Run-local artifacts, including `profiles_snapshot.json`, object shards, prompts, and dashboard
+  responses, never carry password/token/secret values. Credentials are resolved only at the
+  runtime I/O boundary; the dashboard refuses any JSON artifact that violates this contract.
 
 ## Stage 4.5 Protocol — User Plan Approval (Orchestrator-Driven)
 
@@ -405,8 +409,8 @@ Stage 5 emits `spawn_manifest_objects.json` listing one entry per uncreated/retr
 
 1. **Approval prompt** via `AskUserQuestion`: proceed with creating N standalone files and M
    strategy objects?
-2. `env_info` is pre-filled from `profiles_snapshot.json` (Stage 2.5) — no per-object env
-   prompts.
+2. `env_info` is pre-filled from the credential-free `profiles_snapshot.json` (Stage 2.5) — no
+   per-object env prompts. Objects already reused from inventory bypass this merge entirely.
 3. For each entry in `requests[]`, check `entry.openclaw.agentName` to determine the commit pattern:
 
    **Strategy objects** (`agentName: "qa-object-creator"`) — three-step pattern:

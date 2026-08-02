@@ -52,7 +52,10 @@ describe('coverage-contract v3 inventory lane dispatch', () => {
         QA_LANE_2_PASS: 'runtime-only-2',
       },
       requestedLanes: 5,
-      selectedCount: 2,
+      selectedUnits: [
+        { id: 'u1', required_initial_state: ['user-capability:subscription-full-privilege'] },
+        { id: 'u2', required_initial_state: ['user-capability:subscription-full-privilege'] },
+      ],
       authenticate,
     })
 
@@ -68,5 +71,41 @@ describe('coverage-contract v3 inventory lane dispatch', () => {
     }))
     const persisted = JSON.parse(readFileSync(join(runDir, 'context', 'lane_account_selection.json'), 'utf8'))
     expect(persisted).toMatchObject({ mode: 'parallel', effective_lane_count: 2 })
+  })
+
+  it('selects users for the actual dispatch batch and persists auth fallback truthfully', async () => {
+    const repoRoot = mkdtempSync(join(tmpdir(), 'qbt-v3-selected-lanes-'))
+    roots.push(repoRoot)
+    const runDir = join(repoRoot, 'run')
+    mkdirSync(join(runDir, 'context'), { recursive: true })
+    for (const entry of [
+      { ...inventoryUser('ordinary'), capabilities: ['login'] },
+      inventoryUser('privileged-1'),
+      inventoryUser('privileged-2'),
+    ]) await recordVerb({ repoRoot, envId: 'tec-l-9', scannedAt: '2026-08-02T00:00:00Z', object: entry })
+
+    const result = await prepareV3InventoryLaneDispatch({
+      runDir, repoRoot,
+      envInfo: { envs: { library: { users: {} } } },
+      runtimeConfig: {
+        QA_APP_URL: 'https://tec-l-9.example/MicroStrategyLibrary',
+        QA_LANE_1_PASS: 'runtime-only-1', QA_LANE_2_PASS: 'runtime-only-2',
+      },
+      requestedLanes: 5,
+      selectedUnits: [
+        { id: 'selected-1', required_user_capabilities: ['subscription-full-privilege'] },
+        { id: 'selected-2', required_user_capabilities: ['subscription-full-privilege'] },
+      ],
+      authenticate: vi.fn(async () => ({ mode: 'serial-fallback', reason: 'fixture auth failed', lanes: [] })),
+    })
+
+    expect(result.laneCount).toBe(1)
+    const persisted = JSON.parse(readFileSync(join(runDir, 'context', 'lane_account_selection.json'), 'utf8'))
+    expect(persisted).toMatchObject({
+      mode: 'serial-fallback', effective_lane_count: 1, fallback_reason: 'fixture auth failed',
+    })
+    expect(persisted.assignments).toEqual([
+      expect.objectContaining({ unit_id: 'selected-1', username: 'privileged-1' }),
+    ])
   })
 })

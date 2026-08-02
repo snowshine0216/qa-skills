@@ -316,6 +316,19 @@ describe('GET /api/artifact', () => {
       .toBe(createHash('sha256').update(ARTIFACT_BODY).digest('hex'))
   })
 
+  it('refuses to serve JSON artifacts containing persisted credentials', async () => {
+    const sensitive = join(mainRoot, 'output', SKILL, FEATURE, 'runs', RUN_ID, 'profiles_snapshot.json')
+    writeFileSync(sensitive, JSON.stringify({ profiles: { default: { password: 'do-not-serve' } } }))
+    try {
+      const response = await get(query('profiles_snapshot.json'))
+      expect(response.status).toBe(403)
+      expect(response.json().error).toBe('SENSITIVE_ARTIFACT')
+      expect(response.text).not.toContain('do-not-serve')
+    } finally {
+      rmSync(sensitive, { force: true })
+    }
+  })
+
   it('accepts the absolute path the report records, not only a relative one', async () => {
     const absolute = join(mainRoot, 'output', SKILL, FEATURE, 'runs', RUN_ID, 'context', 'evidence.md')
     const response = await get(query(absolute))

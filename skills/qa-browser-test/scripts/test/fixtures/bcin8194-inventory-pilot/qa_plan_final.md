@@ -14,13 +14,13 @@ Reuse the existing `Sales data Dashboard` from the tec-l-1183620 strategy-object
 
 - EndToEnd
     - Inventory-backed parallel smoke
-        * <P0> Inventory lane one can authenticate and open the Library subscription list
+        * <P0> An inventory user can authenticate and open the Library subscription list
             - Applies to: Library-SubscriptionList/consumption
             - Requires fixture capabilities: multi-page
             - Sign in with the inventory user assigned to lane 1
                 - Open the Library subscription list
                     - The subscription list renders without an authentication or environment error
-        * <P0> Inventory lane two can authenticate and open the reused Sales data Dashboard
+        * <P0> An inventory user can authenticate and open the reused Sales data Dashboard
             - Applies to: Library-Dashboard/consumption
             - Requires fixture capabilities: multi-page
             - Sign in with the inventory user assigned to lane 2

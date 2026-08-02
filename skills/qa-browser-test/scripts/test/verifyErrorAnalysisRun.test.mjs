@@ -51,6 +51,7 @@ const evidence = {
     laneAuth: { mode: 'parallel', lanes: [{ user: 'a', status: 'authed' }, { user: 'b', status: 'authed' }] },
     batch: { parallel: true, lane_count: 2, requests: [{ lane_session: 'w1' }, { lane_session: 'w2' }] },
     png: { mime: 'image/png', signatureMatches: true, viewerPresent: true },
+    credentialExposure: [],
   },
 }
 
@@ -84,5 +85,12 @@ describe('error-analysis acceptance evidence', () => {
     badEvidence.fresh.creatorLabels = ['create-object-1-Reusable Dashboard']
     expect(verifyErrorAnalysisEvidence({ historical, fresh, evidence: badEvidence }).join('\n'))
       .toMatch(/reused object was dispatched/i)
+  })
+
+  it('rejects any persisted runtime credential finding without echoing its value', () => {
+    const badEvidence = structuredClone(evidence)
+    badEvidence.fresh.credentialExposure = [{ path: 'profiles_snapshot.json', keys: ['profiles.default.password'] }]
+    expect(verifyErrorAnalysisEvidence({ historical, fresh, evidence: badEvidence }).join('\n'))
+      .toMatch(/persisted runtime credentials.*profiles_snapshot\.json/i)
   })
 })
