@@ -62,6 +62,12 @@ Optional:
   --batch-size <n>                 Scenarios per execution batch (default: 8)
   --browser-proxy <url>            Fallback browser proxy. Used only when a direct Library probe fails.
                                    Overrides QA_BROWSER_PROXY_SERVER.
+  --profile-role <name=value>      Named profile role override (repeatable).
+  --profile-project <name=value>   Named profile project override (repeatable).
+  --profile-path <name=value>      Named profile target-path override (repeatable).
+  --profile-url-slot <name=slot>   Resolve a named profile URL from an environment slot.
+  --profile-user-slot <name=slot>  Resolve a named profile user/password from an environment slot.
+  --profile-supporting <spec>      Supporting object as name=obj_name:type:location (repeatable).
   --resume <ISSUE_KEY>             Resume an interrupted run
   --resume-run-id <RUN_ID>         Name one run when --resume finds two unfinalized
                                    (--run-id above names the FEATURE, not the run)
@@ -419,6 +425,7 @@ SCENARIO_FILTER=""
 RUN_FLAG_NAMES=()
 RECONCILE_PROGRESS=""
 ENV_ARGS=()
+PROFILE_ARGS=()
 PROFILE_REGISTRY=""
 PROFILE_NAME=""
 PROFILES_LIST=""
@@ -562,6 +569,15 @@ while [[ $# -gt 0 ]]; do
       if [[ -z "${PROFILE_NAME}" ]]; then
         printf 'Error: --profile requires a name\n\n' >&2; usage >&2; exit 1
       fi
+      ;;
+    --profile-role|--profile-project|--profile-path|--profile-url-slot|--profile-user-slot|--profile-supporting)
+      flag="${1}"
+      shift
+      val="${1:-}"
+      if [[ -z "${val}" ]]; then
+        printf 'Error: %s requires name=value\n\n' "${flag}" >&2; usage >&2; exit 1
+      fi
+      PROFILE_ARGS+=("${flag}" "${val}")
       ;;
     --profiles-list) PROFILES_LIST="true" ;;
     --profiles-delete)
@@ -757,7 +773,8 @@ run_stage dependency_classification
 log_info "--- Stage 2.5: Profile Collection ---"
 run_stage profile_collection \
   ${PROFILE_REGISTRY:+--profile-registry "${PROFILE_REGISTRY}"} \
-  ${PROFILE_NAME:+--profile "${PROFILE_NAME}"}
+  ${PROFILE_NAME:+--profile "${PROFILE_NAME}"} \
+  "${PROFILE_ARGS[@]}"
 
 log_info "--- Stage 3: Test Plan Creation ---"
 run_stage test_plan
