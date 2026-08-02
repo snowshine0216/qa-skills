@@ -1538,3 +1538,19 @@ kubectl get secret sh.helm.release.v1.<release>.v<N> -n <ns> -o jsonpath='{.data
 - Mobile execution is out of scope for this pilot. Close frozen mobile `manual_required`
   units as attributed `unsupported` with the reason that the operator explicitly approved
   skipping mobile testing; never report those units as passed or browser-tested.
+- Follow-up correction from the 2026-08-02 error-analysis review: first probe the configured
+  Library host directly with proxy inheritance disabled. Use a proxy only when that direct
+  probe cannot reach the host. Mapping `HTTP_PROXY` / `HTTPS_PROXY` to
+  `PLAYWRIGHT_MCP_PROXY_SERVER` is not sufficient proof that the browser launched through
+  the selected proxy: when fallback is required, the first `playwright-cli open` must use a
+  Playwright config that sets `launchOptions.proxy.server`, Chrome channel,
+  `--ignore-certificate-errors`, and `contextOptions.ignoreHTTPSErrors`. The BCIN-8194
+  verification proxy is `http://10.23.37.244:8888`; keep it configurable rather than
+  hard-coded, and show the direct/proxy decision plus non-secret launch evidence in the
+  error-analysis dashboard.
+- qa-browser-test Stage 6 is parallel by default (up to five lanes). When the target
+  environment has a committed user inventory, select distinct login-capable lane users from
+  that inventory by default and persist a redacted lane-selection manifest. Never copy a
+  password into run artifacts or the dashboard. A missing, duplicate, incompatible, or
+  fixture-invisible account must cause an attributed loud fallback/block, never a silent
+  same-account parallel run.
