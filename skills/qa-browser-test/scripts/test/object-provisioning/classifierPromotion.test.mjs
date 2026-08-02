@@ -99,13 +99,24 @@ describe('promoteClassifierOutput — happy path', () => {
     const stagingPath = classifierStagingOutputPath(runDir)
     writeStaging(stagingPath, FIXTURE)
 
-    const result = await promoteClassifierOutput(runDir, stagingPath)
+    const result = await promoteClassifierOutput(runDir, stagingPath, { attempt: 2 })
 
     expect(result.canonicalDirectory).toBe(canonicalObjectsDirectory(runDir))
+    expect(result.artifactPaths.map((path) => path.slice(result.canonicalDirectory.length + 1))).toEqual([
+      'manifest.json',
+      'metadata.json',
+      'shards/strategy_objects-01.json',
+    ])
     expect(result.aggregate).toEqual({ ...FIXTURE, source_plan_sha256: EMPTY_PLAN_SHA256 })
     expect(await readObjectsManifest(runDir)).toEqual({ ...FIXTURE, source_plan_sha256: EMPTY_PLAN_SHA256 })
     expect(existsSync(stagingPath)).toBe(false)
     expect(JSON.parse(readFileSync(classifierArchivedOutputPath(runDir), 'utf8'))).toEqual(FIXTURE)
+    const observed = readFileSync(join(runDir, 'trace.jsonl'), 'utf8').trim().split('\n').map(JSON.parse)
+    expect(observed.map((row) => row.path)).toEqual([
+      ...result.artifactPaths,
+      classifierArchivedOutputPath(runDir),
+    ])
+    expect(observed.every((row) => row.stage === 'dependency_classification' && row.attempt === 2)).toBe(true)
   })
 
   it('accepts pretty-printed JSON from the agent — canonical bytes still come from the store', async () => {

@@ -6,14 +6,8 @@
 // once this verb fully superseded them) that an Agent-tool subagent cannot reliably execute
 // (it does not inherit the orchestrator's shell env).
 //
-// Serialized per lane — NEVER concurrent — to protect the ~5-failed-login MSTR lockout
-// budget; one login attempt per lane per invocation (a failed password is never retried,
-// only the SUBMISSION MECHANISM falls back within that one attempt, mirroring the ported
-// bash). Password VALUES are read from `envInfo` only at the moment a lane is authenticated
-// (never earlier, never persisted) — the caller builds `envInfo` via lib/env.mjs
-// (mergeConfig + loadDotenv) right before calling in, and the returned/persisted result is
-// always passed through redactEvidenceObject first. Pure command/classification helpers
-// (which lanes to hit, how to read a final href) live in ensureLanesAuthedPlan.mjs.
+// Serialized per lane to protect the ~5-failed-login lockout budget. Password values are
+// read only during authentication, never persisted, and evidence is always redacted.
 
 import { spawnSync } from 'node:child_process'
 import { join } from 'node:path'
@@ -24,23 +18,23 @@ import { resolveLaneCount } from '../environment/envParser.mjs'
 import { mergeConfig, loadDotenv, requireConfig } from '../../../../../lib/env.mjs'
 import { redactEvidenceObject } from '../../../../../lib/redaction.mjs'
 import { writeJsonAtomic } from '../../../../../lib/json-io.mjs'
+import { resolveRepoRoot } from '../run-context/repoRoot.mjs'
+import { applyInventoryLaneDefaults, effectiveInventoryLaneCount } from './inventoryLaneDefaults.mjs'
+import { openArgsWithConfig } from './browserLaunchConfig.mjs'
 
 // Ported selector/URL knowledge (no I/O here — pure string constants) from
 // lanePreflight.mjs's now-retired laneLoginStanza (buildLaneAuthBlock).
 const LOGIN_DETECT_EXPR = '() => !!document.querySelector("input[type=password], input[name=password], #loginPage, [id*=loginPage]")'
 const HREF_EXPR = '() => location.href'
-// EVERY fill selector is scoped to the VISIBLE #loginForm. The Library login page serves
-// three forms at once — #loginForm plus the hidden #miscLoginForm and #changePwdForm — so
-// a bare `input[name=username]` matches 3 nodes and `input[type=password]` matches 5.
-// Unscoped, the fill lands on a HIDDEN form and the submit does nothing: every lane comes
-// back "still on a login page after the auth attempt", indistinguishable from a bad
-// password, which then burns the ~5-attempt MSTR lockout budget chasing a selector bug.
-// Observed on tec-l-1183620 during the BCIN-8194 pilot, where even a known-good `mstr1`
-// failed here while authenticating normally through the documented flow.
+// Older Library pages serve #loginForm plus hidden misc/change-password forms, so their
+// selectors stay form-scoped. Newer Strategy-branded pages expose visible #username and
+// #password controls without #loginForm; their global fallbacks all require :visible so
+// the hidden duplicates can never receive the fill. Otherwise every lane looks like a bad
+// password and wastes the ~5-attempt lockout budget chasing a selector/layout mismatch.
 // Prior art: skills/strategy-test/interaction-skills/login.md.
-const USERNAME_SELECTOR = '#loginForm input[name=username], #loginForm input[name=login]'
-const USERNAME_FALLBACK_SELECTOR = '#loginForm input[type=text]'
-const PASSWORD_SELECTOR = '#loginForm input[type=password]'
+const USERNAME_SELECTOR = '#loginForm input[name=username]:visible, #loginForm input[name=login]:visible, #username:visible'
+const USERNAME_FALLBACK_SELECTOR = 'input[name=username]:visible, input[type=text]:visible'
+const PASSWORD_SELECTOR = '#loginForm input[type=password]:visible, #password:visible, input[name=password]:visible'
 
 function isBlank(value) {
   return value === undefined || value === null || String(value).trim() === ''
@@ -97,7 +91,7 @@ async function fillCredentials(session, user, password, runCli) {
 // I/O: authenticate ONE lane — open/attach its session, land on appUrl, fill its own
 // account if a login page is detected, then re-read location.href and classify. Never
 // stores raw runCli stdout/stderr in the returned entry — only the classified href.
-async function authenticateLane(target, appUrl, envInfo, headless, runCli) {
+async function authenticateLane(target, appUrl, envInfo, headless, configPath, runCli) {
   const { lane, session, user } = target
   const password = envInfo[target.passVar]
   if (isBlank(user) || isBlank(password)) {
@@ -112,7 +106,7 @@ async function authenticateLane(target, appUrl, envInfo, headless, runCli) {
     // `--headed`, not `--no-headless`: the latter is not a playwright-cli option at all — it
     // prints `Unknown option: --headless`, opens NOTHING, and exits 0, so a headed lane-auth
     // run silently opened no browser and every later call answered "is not open".
-    await runCli(['-s=' + session, 'open', ...(headless ? [] : ['--headed'])])
+    await runCli(openArgsWithConfig({ session, configPath, headed: !headless }))
   }
   await runCli(['-s=' + session, 'goto', appUrl])
 
@@ -155,20 +149,24 @@ export async function ensureLanesAuthed({ runDir, envInfo, lanes, runCli = defau
     throw new Error('ensureLanesAuthed: lanes must be an integer lane count (see resolveLaneCount)')
   }
 
-  const appUrl = requireConfig(envInfo, 'QA_APP_URL')
-  const headless = envInfo.QA_BROWSER_HEADLESS !== 'false'
-  const decision = await applyFixtureVisibility(runDir, resolveLaneAccounts(envInfo, lanes), envInfo)
+  const inventoryDefaults = await applyInventoryLaneDefaults({ runDir, envInfo, lanes, repoRoot: resolveRepoRoot() })
+  const effectiveEnv = inventoryDefaults.envInfo
+  const effectiveLanes = effectiveInventoryLaneCount(lanes, inventoryDefaults.selection)
+  const appUrl = requireConfig(effectiveEnv, 'QA_APP_URL')
+  const headless = effectiveEnv.QA_BROWSER_HEADLESS !== 'false'
+  const decision = await applyFixtureVisibility(runDir, resolveLaneAccounts(effectiveEnv, effectiveLanes), effectiveEnv)
   if (decision.mode === 'serial-fallback') {
     console.warn(decision.reason?.code === 'LANE_ACCOUNTS_CANNOT_SEE_FIXTURES'
       ? formatFixtureVisibilityWarning(decision.reason)
       : formatLaneFallbackWarning(decision.reason))
   }
 
-  const plan = buildAuthPlan(runDir, decision, envInfo, onlyLanes)
+  const plan = buildAuthPlan(runDir, decision, effectiveEnv, onlyLanes)
+  const configPath = effectiveEnv.QA_BROWSER_PLAYWRIGHT_CONFIG || join(runDir, 'context', 'playwright.config.json')
   const laneResults = []
   for (const target of plan) {
     // SERIALIZED — never Promise.all/concurrent (protects the lockout budget).
-    laneResults.push(await authenticateLane(target, appUrl, envInfo, headless, runCli))
+    laneResults.push(await authenticateLane(target, appUrl, effectiveEnv, headless, configPath, runCli))
   }
 
   const redacted = redactEvidenceObject({ checked_at: Date.now(), mode: decision.mode, lanes: laneResults })
@@ -186,15 +184,12 @@ export async function runEnsureLanesAuthedCli({ runDir } = {}) {
   }
   const envInfo = mergeConfig(process.env, loadDotenv())
   const lanes = resolveLaneCount(envInfo)
-  let result
   try {
-    result = await ensureLanesAuthed({ runDir, envInfo, lanes })
+    const result = await ensureLanesAuthed({ runDir, envInfo, lanes })
+    console.log(JSON.stringify(result, null, 2))
+    if (!result.lanes.every((lane) => lane.status === 'authed')) process.exit(1)
   } catch (err) {
     console.error(`ensure-lanes-authed: ${err.message}`)
     process.exit(2)
-    return
   }
-  console.log(JSON.stringify(result, null, 2))
-  const allAuthed = result.lanes.every((l) => l.status === 'authed')
-  if (!allAuthed) process.exit(1)
 }

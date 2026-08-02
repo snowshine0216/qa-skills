@@ -4,6 +4,7 @@ import {
   detectConflicts,
   resolveDefaultProfile,
 } from './profileRegistry.mjs'
+import { redactCredentialFields } from '../../../../../lib/credentialExposure.mjs'
 
 const SYNTHETIC_DEFAULT_NAME = 'default'
 
@@ -42,8 +43,12 @@ function mergeLayered(registry, runtime, flagOverrides) {
 export function computeMissingFields(name, registryProfile, runtimeProfile, flagOverrides) {
   const known = mergeLayered(registryProfile, runtimeProfile, flagOverrides)
   const missing = missingRequiredFields(known)
-  const conflicts = detectConflicts(registryProfile, runtimeProfile)
-  return { name, known, missing, conflicts }
+  const conflicts = detectConflicts(registryProfile, runtimeProfile).map((conflict) => (
+    /^(password|pass|passwd)$/i.test(conflict.field)
+      ? { ...conflict, registry_value: '[runtime-only]', runtime_value: '[runtime-only]' }
+      : conflict
+  ))
+  return { name, known: redactCredentialFields(known), missing, conflicts }
 }
 
 export function buildProfilesManifest({

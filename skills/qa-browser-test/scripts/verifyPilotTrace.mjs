@@ -8,6 +8,7 @@ const unique = (values) => [...new Set(values)]
 const expectedStages = TRACE_PIPELINE.map(({ stage }) => stage)
 const gateOnlyOutputStages = new Set(['review', 'user_plan_approval'])
 const record = (condition, message) => (condition ? [] : [message])
+const invocationParam = (phase, key) => asArray(phase?.invocation?.params).find((row) => row?.key === key)?.value
 function phaseViolations(phase) {
   if (!phase?.ran) {
     const stage = phase?.stage ?? 'unknown'
@@ -20,6 +21,7 @@ function phaseViolations(phase) {
   const calls = asArray(phase.llm_calls)
   const inputs = asArray(phase.artifacts?.in)
   const outputs = asArray(phase.artifacts?.out)
+  const explicitlySkipped = invocationParam(phase, 'stage_status') === 'skipped'
   const callViolations = calls.flatMap((call, index) => [
     ...record(nonEmpty(call.prompt_path), `${stage}: LLM call ${index + 1} has no prompt path`),
     ...record(nonEmpty(call.output_path), `${stage}: LLM call ${index + 1} has no output path`),
@@ -30,6 +32,7 @@ function phaseViolations(phase) {
     ...record(stage === 'init' || inputs.length > 0, `${stage}: no declared inputs were traced`),
     ...record(
       outputs.some((row) => row.present === true)
+        || explicitlySkipped
         || (gateOnlyOutputStages.has(stage) && Number(phase.totals?.gates_pass ?? 0) > 0),
       `${stage}: no declared output artifact is present`,
     ),
@@ -188,11 +191,9 @@ async function main(argv) {
   if (violations.length > 0) process.exitCode = 1
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
-  try {
-    await main(process.argv.slice(2))
-  } catch (error) {
-    process.stderr.write(`${error.message}\n`)
-    process.exitCode = 2
-  }
+if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) try {
+  await main(process.argv.slice(2))
+} catch (error) {
+  process.stderr.write(`${error.message}\n`)
+  process.exitCode = 2
 }

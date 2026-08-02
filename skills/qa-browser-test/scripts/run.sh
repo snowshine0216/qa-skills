@@ -60,6 +60,14 @@ Optional:
   --no-headless                    Show browser (disable headless mode)
   --scenario-timeout <min>         Per-scenario timeout in minutes (default: 10)
   --batch-size <n>                 Scenarios per execution batch (default: 8)
+  --browser-proxy <url>            Fallback browser proxy. Used only when a direct Library probe fails.
+                                   Overrides QA_BROWSER_PROXY_SERVER.
+  --profile-role <name=value>      Named profile role override (repeatable).
+  --profile-project <name=value>   Named profile project override (repeatable).
+  --profile-path <name=value>      Named profile target-path override (repeatable).
+  --profile-url-slot <name=slot>   Resolve a named profile URL from an environment slot.
+  --profile-user-slot <name=slot>  Resolve a named profile user/password from an environment slot.
+  --profile-supporting <spec>      Supporting object as name=obj_name:type:location (repeatable).
   --resume <ISSUE_KEY>             Resume an interrupted run
   --resume-run-id <RUN_ID>         Name one run when --resume finds two unfinalized
                                    (--run-id above names the FEATURE, not the run)
@@ -373,6 +381,17 @@ fi
 # once here rather than at each of its own call sites.
 load_node_runtime
 
+# Unit-commit verbs documented by SKILL.md. These take a runDir plus verb-specific flags,
+# so runStage.mjs remains the single parser and validation authority. Keeping this table in
+# sync with pipeline/directVerbs.mjs lets operators use the documented run.sh entrypoint
+# instead of reaching past the skill wrapper mid-pilot.
+case "${1:-}" in
+  update-meta|reconcile|mark-object-dispatched|mark-scenario-dispatched|write-object-meta|write-meta|write-standalone-usage)
+    node "${SCRIPT_DIR}/lib/pipeline/runStage.mjs" "$@"
+    exit $?
+    ;;
+esac
+
 # coverage-contract v3 operator verbs. Unlike the batch verbs above these take FLAGS after
 # the runDir, so the tail is forwarded verbatim and the node CLI owns its validation (each
 # one refuses a missing/blank flag loudly and writes nothing).
@@ -417,10 +436,12 @@ SCENARIO_FILTER=""
 RUN_FLAG_NAMES=()
 RECONCILE_PROGRESS=""
 ENV_ARGS=()
+PROFILE_ARGS=()
 PROFILE_REGISTRY=""
 PROFILE_NAME=""
 PROFILES_LIST=""
 PROFILES_DELETE=""
+BROWSER_PROXY=""
 
 reject_legacy_flag() {
   local flag="$1"
@@ -506,6 +527,15 @@ while [[ $# -gt 0 ]]; do
       shift
       BATCH_SIZE="${1:-8}"
       ;;
+    --browser-proxy)
+      shift
+      BROWSER_PROXY="${1:-}"
+      if [[ -z "${BROWSER_PROXY}" ]]; then
+        printf 'Error: --browser-proxy requires a URL\n\n' >&2
+        usage >&2
+        exit 1
+      fi
+      ;;
     --resume)
       shift
       RESUME_KEY="${1:-}"
@@ -550,6 +580,15 @@ while [[ $# -gt 0 ]]; do
       if [[ -z "${PROFILE_NAME}" ]]; then
         printf 'Error: --profile requires a name\n\n' >&2; usage >&2; exit 1
       fi
+      ;;
+    --profile-role|--profile-project|--profile-path|--profile-url-slot|--profile-user-slot|--profile-supporting)
+      flag="${1}"
+      shift
+      val="${1:-}"
+      if [[ -z "${val}" ]]; then
+        printf 'Error: %s requires name=value\n\n' "${flag}" >&2; usage >&2; exit 1
+      fi
+      PROFILE_ARGS+=("${flag}" "${val}")
       ;;
     --profiles-list) PROFILES_LIST="true" ;;
     --profiles-delete)
@@ -630,6 +669,19 @@ rm -f "${ENV_EXPORTS_FILE}"
 trap - EXIT
 
 log_info "Envs parsed: $(printf '%s' "${QA_BROWSER_ENVS_JSON}" | head -c 400)"
+
+if [[ -z "${QA_APP_URL:-}" ]]; then
+  QA_APP_URL="$(node -e 'const e=JSON.parse(process.argv[1]); process.stdout.write(Object.values(e.library?.urls||{})[0]||"")' "${QA_BROWSER_ENVS_JSON}")"
+  export QA_APP_URL
+fi
+if [[ -n "${BROWSER_PROXY}" ]]; then
+  export QA_BROWSER_PROXY_SERVER="${BROWSER_PROXY}"
+fi
+export QA_BROWSER_PLAYWRIGHT_CONFIG="${RUN_DIR}/context/playwright.config.json"
+if [[ -z "${DRY_RUN}" ]]; then
+  node "${SCRIPT_DIR}/lib/browser-session/prepareBrowserConnectivityCli.mjs" \
+    "${RUN_DIR}" "${QA_APP_URL}" "${QA_BROWSER_PROXY_SERVER:-}"
+fi
 
 # Env-var fallback for the seed file (flag always wins)
 if [[ -z "${OBJECTS_TO_CREATE}" && -n "${QA_BROWSER_OBJECTS_TO_CREATE:-}" ]]; then
@@ -732,7 +784,8 @@ run_stage dependency_classification
 log_info "--- Stage 2.5: Profile Collection ---"
 run_stage profile_collection \
   ${PROFILE_REGISTRY:+--profile-registry "${PROFILE_REGISTRY}"} \
-  ${PROFILE_NAME:+--profile "${PROFILE_NAME}"}
+  ${PROFILE_NAME:+--profile "${PROFILE_NAME}"} \
+  ${PROFILE_ARGS[@]+"${PROFILE_ARGS[@]}"}
 
 log_info "--- Stage 3: Test Plan Creation ---"
 run_stage test_plan

@@ -21,7 +21,7 @@ import { nowIso } from '../../../../../lib/json-io.mjs'
 import { appendTrace } from '../../../../../lib/run-trace/writer.mjs'
 import { buildInvocationRecord, buildStageRecord, buildStepRecord } from '../../../../../lib/run-trace/events.mjs'
 import { runStageHandler } from '../pipeline/stageHandlerRun.mjs'
-import { declaredStageIo } from './stageDeclaredIo.mjs'
+import { declaredStageIoForRun } from './stageIoForRun.mjs'
 import { recordStageDispatch, sweepStageLlmCalls } from './stageLlmChannel.mjs'
 import { appendDeclaredIo } from './stageIoRecords.mjs'
 import { stageInvocationParams } from './stageInvocationParams.mjs'
@@ -92,7 +92,7 @@ async function appendInvocation(ctx, task) {
  * fixture can produce, since a run dir bad enough to make the real table throw is
  * too bad to write the record proving it was noticed.
  */
-export async function openStageTrace(runDir, stage, { resolveIo = declaredStageIo } = {}) {
+export async function openStageTrace(runDir, stage, { resolveIo = declaredStageIoForRun } = {}) {
   const ctx = { runDir, stage, attempt: await resolveStageAttempt(runDir, stage), resolveIo }
   await appendTrace(runDir, stageRecord(ctx, 'open'))
   return ctx
@@ -102,10 +102,10 @@ export async function openStageTrace(runDir, stage, { resolveIo = declaredStageI
 export async function describeStageTrace(ctx, task = null) {
   if (!ctx) return
   await appendInvocation(ctx, task)
-  await appendDeclaredIo(ctx, 'in', ctx.resolveIo ?? declaredStageIo)
+  await appendDeclaredIo(ctx, 'in', ctx.resolveIo ?? declaredStageIoForRun)
 }
 
-export async function beginStageTrace(runDir, stage, task = null, { resolveIo = declaredStageIo } = {}) {
+export async function beginStageTrace(runDir, stage, task = null, { resolveIo = declaredStageIoForRun } = {}) {
   const ctx = await openStageTrace(runDir, stage, { resolveIo })
   await describeStageTrace(ctx, task)
   return ctx
@@ -129,7 +129,7 @@ export async function endStageTrace(ctx, { paused = false, manifestPath = null, 
   // The resolver the OPEN used, carried on the ctx: outputs and inputs must come
   // from one table, or a stage could close against a different declaration than
   // it opened with.
-  await appendDeclaredIo(ctx, 'out', ctx.resolveIo ?? declaredStageIo)
+  await appendDeclaredIo(ctx, 'out', ctx.resolveIo ?? declaredStageIoForRun)
   await sweepStageLlmCalls(ctx, { stageFailed: Boolean(error) })
 }
 

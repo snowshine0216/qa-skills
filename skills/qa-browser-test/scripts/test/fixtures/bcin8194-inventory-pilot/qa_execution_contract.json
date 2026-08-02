@@ -1,0 +1,132 @@
+{
+  "execution_contract_schema_version": 3,
+  "browser_coverage_contract_version": 3,
+  "feature_id": "BCIN-8194",
+  "plan_sha256": "d7c4a24ec79782aaebb48b93e67569854660bc59c73daf452242c3b42d5da219",
+  "knowledge_feedback": [],
+  "campaigns": [
+    {
+      "id": "campaign_83808155",
+      "display_id": "CMP-1",
+      "priority": "P0",
+      "risk_refs": [],
+      "fixture": "Sales data Dashboard",
+      "fixture_binding": "bound",
+      "dependency_binding": {
+        "status": "bound",
+        "prerequisites": [
+          {
+            "name": "Sales data Dashboard",
+            "kind": "strategy_object"
+          }
+        ],
+        "reason": "the scenario opens the pre-existing inventory dashboard"
+      },
+      "setup_ref": null,
+      "route": "browser",
+      "status": "pending",
+      "scenario_titles": [
+        "An inventory user can authenticate and open the reused Sales data Dashboard"
+      ],
+      "required_initial_state": [
+        "user-capability:subscription-full-privilege"
+      ],
+      "state_mutations": [],
+      "reset_strategy": {
+        "kind": "none",
+        "evidence_ref": null
+      },
+      "idempotent": true,
+      "depends_on": [],
+      "must_run_in_order": false,
+      "master": {
+        "surface": "Library-Dashboard",
+        "mode": "consumption",
+        "selection_reason": "sole candidate coordinate",
+        "rejected_coordinates": []
+      },
+      "execution_target": {
+        "kind": "surface",
+        "surface": "Library-Dashboard",
+        "mode": "consumption",
+        "selection_reason": "sole candidate coordinate",
+        "rejected_coordinates": []
+      },
+      "canaries": [],
+      "checks": [
+        {
+          "id": "check_4588a159",
+          "display_id": "CHK-1",
+          "action_kind": "navigate",
+          "oracle_kind": "error-absence",
+          "action": "Open the existing Sales data Dashboard without creating or copying it",
+          "oracle": "The inventory dashboard renders and exposes its multi-page content without an authentication or environment error",
+          "values": []
+        }
+      ]
+    },
+    {
+      "id": "campaign_fcaab110",
+      "display_id": "CMP-2",
+      "priority": "P0",
+      "risk_refs": [],
+      "fixture": "Sales data Dashboard",
+      "fixture_binding": "bound",
+      "dependency_binding": {
+        "status": "bound",
+        "prerequisites": [
+          {
+            "name": "Sales data Dashboard",
+            "kind": "strategy_object"
+          }
+        ],
+        "reason": "the read-only inventory fixture is shared by both parallel lanes"
+      },
+      "setup_ref": null,
+      "route": "browser",
+      "status": "pending",
+      "scenario_titles": [
+        "An inventory user can authenticate and open the Library subscription list"
+      ],
+      "required_initial_state": [
+        "user-capability:subscription-full-privilege"
+      ],
+      "state_mutations": [],
+      "reset_strategy": {
+        "kind": "none",
+        "evidence_ref": null
+      },
+      "idempotent": true,
+      "depends_on": [],
+      "must_run_in_order": false,
+      "master": {
+        "surface": "Library-SubscriptionList",
+        "mode": "consumption",
+        "selection_reason": "sole candidate coordinate",
+        "rejected_coordinates": []
+      },
+      "execution_target": {
+        "kind": "surface",
+        "surface": "Library-SubscriptionList",
+        "mode": "consumption",
+        "selection_reason": "sole candidate coordinate",
+        "rejected_coordinates": []
+      },
+      "canaries": [],
+      "checks": [
+        {
+          "id": "check_8c625c58",
+          "display_id": "CHK-2",
+          "action_kind": "navigate",
+          "oracle_kind": "error-absence",
+          "action": "Open the Library subscription list",
+          "oracle": "The subscription list renders without an authentication or environment error",
+          "values": []
+        }
+      ]
+    }
+  ],
+  "manual_gates": [],
+  "deferred_coverage": [],
+  "id_migrations": []
+}

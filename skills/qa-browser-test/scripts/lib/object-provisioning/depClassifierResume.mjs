@@ -69,7 +69,7 @@ export async function resumeDepClassifier(state, runDir, spawnCount) {
   // hard failure in this stage.
   const stagingPath = classifierStagingOutputPath(runDir)
   if (existsSync(stagingPath)) {
-    await promoteClassifierOutput(runDir, stagingPath)
+    await promoteClassifierOutput(runDir, stagingPath, { attempt: spawnCount })
   }
 
   // A manifest on disk is the authoritative signal, so this returns whatever

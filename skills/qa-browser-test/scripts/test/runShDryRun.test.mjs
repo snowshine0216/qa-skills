@@ -99,6 +99,22 @@ describe('run.sh --dry-run', () => {
     }
   })
 
+  it('accepts the documented named profile override flags', { timeout: 125000 }, () => {
+    const result = spawnResilient('bash', [RUN_SH,
+      '--qa-plan', qaPlan, '--run-id', runId,
+      '--library-url', 'https://lib', '--library-user', 'u:p',
+      '--profile-role', 'mobile-test=mobile',
+      '--profile-project', 'mobile-test=MicroStrategy Tutorial',
+      '--profile-path', 'mobile-test=/not-used/',
+      '--profile-url-slot', 'mobile-test=default',
+      '--profile-user-slot', 'mobile-test=default',
+      '--dry-run', '--skip-confirm',
+    ], { env: sandboxEnv(mainRoot), timeout: 60000, encoding: 'utf8' })
+
+    expect(result.status, result.stderr).toBe(0)
+    expect(soleRunDir(mainRoot, runId)).toBeTruthy()
+  })
+
   // The run-scoped layout's whole point: a second run of the same feature is a
   // NEW directory, and the first survives. Before this it was the same
   // directory, which is why six hand-made backup dirs exist on disk.

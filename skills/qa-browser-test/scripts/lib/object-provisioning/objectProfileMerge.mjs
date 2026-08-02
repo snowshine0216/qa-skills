@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { readJson, fileExists } from '../../../../../lib/json-io.mjs'
 import { mergeProfileWithOverrides } from '../environment/profileRegistry.mjs'
 import { updateObjectStatus } from './objectsManifest.mjs'
+import { redactCredentialFields } from '../../../../../lib/credentialExposure.mjs'
 
 /**
  * Pure: Stage 3.5's env_info-merge transform — folds each strategy object's
@@ -22,10 +23,11 @@ export function mergeProfilesTransform(snapshot, runDefault) {
   return (current) => ({
     ...current,
     strategy_objects: (current.strategy_objects || []).map((obj) => {
+      if (obj.reused_from_inventory === true) return obj
       const profileName = obj.creation_profile || runDefault || 'default'
       const profile = snapshot.profiles[profileName]
       if (!profile) return obj
-      const envInfo = mergeProfileWithOverrides(profile, obj.creation_profile_overrides)
+      const envInfo = redactCredentialFields(mergeProfileWithOverrides(profile, obj.creation_profile_overrides))
       return { ...obj, env_info: envInfo }
     }),
   })

@@ -36,7 +36,7 @@ export function parseProfileFlags(argv) {
       result.supporting[name].push(supporting)
       continue
     }
-    const field = SINGLE_VALUE_FLAGS[flag]
+    const field = Object.hasOwn(SINGLE_VALUE_FLAGS, flag) ? SINGLE_VALUE_FLAGS[flag] : null
     if (field) {
       const { name, value } = splitNameValue(flag, argv[++i])
       if (!result.overrides[name]) result.overrides[name] = {}

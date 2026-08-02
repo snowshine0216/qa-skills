@@ -66,7 +66,7 @@ describe('declaredStageIo', () => {
     }
   })
 
-  it('declares init’s optional seed lock and its three run-dir writes', () => {
+  it('declares init’s optional seed lock, core writes, and browser-preflight evidence', () => {
     expect(declaredStageIo('init', RUN_DIR)).toEqual([
       { direction: 'in', path: join(RUN_DIR, 'task.json'), declared: false },
       { direction: 'in', path: join(RUN_DIR, 'run.json'), declared: false },
@@ -74,6 +74,8 @@ describe('declaredStageIo', () => {
       { direction: 'out', path: join(RUN_DIR, 'task.json'), declared: true },
       { direction: 'out', path: join(RUN_DIR, 'run.json'), declared: true },
       { direction: 'out', path: join(RUN_DIR, 'context', 'environment.json'), declared: true },
+      { direction: 'out', path: join(RUN_DIR, 'context', 'browser_preflight.json'), declared: false },
+      { direction: 'out', path: join(RUN_DIR, 'context', 'playwright.config.json'), declared: false },
     ])
   })
 
@@ -107,6 +109,30 @@ describe('declaredStageIo', () => {
         expect(row.declared, `${stage} ${suffix} is branch-dependent`).toBe(false)
       }
     }
+  })
+
+  it('lets an explicit v3 contract dictate outputs without mixing legacy v2 artifacts', () => {
+    const dependencyOutputs = paths(outs(declaredStageIo('dependency_classification', RUN_DIR, {
+      contractVersion: 3,
+    })))
+    expect(dependencyOutputs).toContain(join(RUN_DIR, 'objects_to_create', 'manifest.json'))
+    expect(dependencyOutputs).not.toContain(join(RUN_DIR, 'objects_to_create.json'))
+
+    const testPlanOutputs = paths(outs(declaredStageIo('test_plan', RUN_DIR, {
+      contractVersion: 3,
+    })))
+    expect(testPlanOutputs).toEqual([join(RUN_DIR, 'coverage_execution_manifest.json')])
+  })
+
+  it('lets an explicit v2 contract select sharded v2 outputs without legacy or v3 artifacts', () => {
+    const outputNames = (stage) => paths(outs(declaredStageIo(stage, RUN_DIR, { contractVersion: 2 })))
+    expect(outputNames('dependency_classification')).toContain(join(RUN_DIR, 'objects_to_create', 'manifest.json'))
+    expect(outputNames('dependency_classification')).not.toContain(join(RUN_DIR, 'objects_to_create.json'))
+    expect(outputNames('test_plan')).toContain(join(RUN_DIR, 'test_progress', 'manifest.json'))
+    expect(outputNames('test_plan')).not.toContain(join(RUN_DIR, 'test_progress.md'))
+    expect(outputNames('user_plan_approval')).toContain(join(RUN_DIR, 'user_approval_result.json'))
+    expect(outputNames('user_plan_approval')).not.toContain(join(RUN_DIR, 'v3_user_feedback.md'))
+    expect(outputNames('execution').some((path) => path.includes('coverage_v3_'))).toBe(false)
   })
 
   it('requires the GitHub suggestion disposition artifact on every completed github_issues phase', () => {

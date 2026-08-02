@@ -170,10 +170,10 @@ const stateInputs = (stage, runDir) => STATE_FILES.map((name) => ({
  * with an inherited function, and calling it would produce an io declaration out
  * of nothing.
  */
-export function declaredStageIo(stage, runDir) {
+export function declaredStageIo(stage, runDir, options = {}) {
   if (!Object.hasOwn(STAGE_INPUTS, stage)) return []
   const inputs = [...stateInputs(stage, runDir), ...STAGE_INPUTS[stage](runDir)]
-  const outputs = declaredOutputsFor(stage, runDir)
+  const outputs = declaredOutputsFor(stage, runDir, options)
   return [
     ...inputs.map((entry) => ({ direction: 'in', path: entry.path, declared: entry.declared })),
     ...outputs.map((entry) => ({ direction: 'out', path: entry.path ?? entry, declared: entry.declared ?? true })),

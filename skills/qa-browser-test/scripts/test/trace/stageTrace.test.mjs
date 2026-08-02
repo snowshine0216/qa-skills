@@ -105,6 +105,16 @@ describe('runStageTraced', () => {
     expect(out.bytes).toBe(9)
   })
 
+  it('uses the manifest version present at close to keep v2 outputs out of a v3 trace', async () => {
+    writeFileSync(join(runDir, 'coverage_execution_manifest.json'), JSON.stringify({ coverage_contract_version: 3 }))
+    await invoke(async (state) => state, 'test_plan')
+
+    const outputs = kinds(readTrace(runDir), 'io')
+      .filter((record) => record.direction === 'out')
+      .map((record) => record.path)
+    expect(outputs).toEqual([join(runDir, 'coverage_execution_manifest.json')])
+  })
+
   // A required input and an optional read are different claims, and the io row
   // is where the difference is recorded. Passing `declared: true` for every row
   // — which this module did until the input tables were filled in — reports the

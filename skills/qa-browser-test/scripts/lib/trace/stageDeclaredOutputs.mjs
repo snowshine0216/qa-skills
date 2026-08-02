@@ -6,8 +6,52 @@ import { legacyReviewResultFile, reviewResultSummaryFile } from '../review/shard
 
 const optional = (path) => ({ path, declared: false })
 
+const v3Outputs = (stage, runDir) => {
+  const outputs = {
+    dependency_classification: () => [
+      optional(join(runDir, 'objects_to_create', 'manifest.json')),
+      optional(classifierArchivedOutputPath(runDir)),
+      optional(join(runDir, 'context', 'inventory_reuse_manifest.json')),
+    ],
+    test_plan: () => [optional(join(runDir, 'coverage_execution_manifest.json'))],
+    review: () => [],
+    user_plan_approval: () => [optional(join(runDir, 'v3_user_feedback.md'))],
+    object_creation: () => [optional(join(runDir, 'objects_to_create', 'manifest.json'))],
+    execution: () => [
+      ...OUTPUTS.execution(runDir),
+      optional(join(runDir, 'context', 'lane_account_selection.json')),
+      optional(join(runDir, 'lane_auth.json')),
+    ],
+  }
+  return Object.hasOwn(outputs, stage) ? outputs[stage]() : null
+}
+
+const v2Outputs = (stage, runDir) => {
+  const outputs = {
+    dependency_classification: () => [
+      optional(join(runDir, 'objects_to_create', 'manifest.json')),
+      optional(classifierArchivedOutputPath(runDir)),
+      optional(join(runDir, 'context', 'inventory_reuse_manifest.json')),
+    ],
+    test_plan: () => [
+      optional(join(runDir, 'coverage_execution_manifest.json')),
+      optional(join(runDir, 'test_progress', 'manifest.json')),
+    ],
+    review: () => [optional(reviewResultSummaryFile(runDir))],
+    user_plan_approval: () => [optional(join(runDir, 'user_approval_result.json'))],
+    object_creation: () => [optional(join(runDir, 'objects_to_create', 'manifest.json'))],
+    execution: () => ['execution_scope.json', 'knowledge_feedback_results.json']
+      .map((path) => optional(join(runDir, path))),
+  }
+  return Object.hasOwn(outputs, stage) ? outputs[stage]() : null
+}
+
 const OUTPUTS = {
-  init: (runDir) => ['task.json', 'run.json', 'context/environment.json'].map((path) => join(runDir, path)),
+  init: (runDir) => [
+    ...['task.json', 'run.json', 'context/environment.json'].map((path) => join(runDir, path)),
+    optional(join(runDir, 'context', 'browser_preflight.json')),
+    optional(join(runDir, 'context', 'playwright.config.json')),
+  ],
   dependency_classification: (runDir) => [
     optional(legacyObjectsManifestFile(runDir)), optional(join(runDir, 'objects_to_create', 'manifest.json')),
     optional(join(runDir, 'objects_audit_report.md')), optional(classifierArchivedOutputPath(runDir)),
@@ -45,6 +89,10 @@ const OUTPUTS = {
   ],
 }
 
-export const declaredOutputsFor = (stage, runDir) => (
-  Object.hasOwn(OUTPUTS, stage) ? OUTPUTS[stage](runDir) : []
-)
+export const declaredOutputsFor = (stage, runDir, { contractVersion = null } = {}) => {
+  const versioned = contractVersion === 3
+    ? v3Outputs(stage, runDir)
+    : contractVersion === 2 ? v2Outputs(stage, runDir) : null
+  if (versioned !== null) return versioned
+  return Object.hasOwn(OUTPUTS, stage) ? OUTPUTS[stage](runDir) : []
+}

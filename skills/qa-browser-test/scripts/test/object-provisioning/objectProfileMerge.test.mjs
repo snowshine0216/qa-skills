@@ -7,8 +7,8 @@ import { mergeProfilesTransform } from '../../lib/object-provisioning/objectProf
 
 const snapshot = {
   profiles: {
-    default: { role: 'admin', project: 'MicroStrategy Tutorial', target_path: '/Shared' },
-    analyst: { role: 'analyst', project: 'MicroStrategy Tutorial', target_path: '/Analyst' },
+    default: { role: 'admin', project: 'MicroStrategy Tutorial', target_path: '/Shared', password: 'runtime-only' },
+    analyst: { role: 'analyst', project: 'MicroStrategy Tutorial', target_path: '/Analyst', password: 'runtime-only' },
   },
   default_profile: 'default',
 }
@@ -18,28 +18,35 @@ describe('mergeProfilesTransform', () => {
     const { strategy_objects: [obj] } = mergeProfilesTransform(snapshot, 'default')({
       strategy_objects: [{ name: 'a', creation_profile: 'analyst' }],
     })
-    expect(obj.env_info).toEqual(snapshot.profiles.analyst)
+    expect(obj.env_info).toEqual({ role: 'analyst', project: 'MicroStrategy Tutorial', target_path: '/Analyst' })
   })
 
   it('falls back to the run default when the object names no profile', () => {
     const { strategy_objects: [obj] } = mergeProfilesTransform(snapshot, 'analyst')({
       strategy_objects: [{ name: 'a' }],
     })
-    expect(obj.env_info).toEqual(snapshot.profiles.analyst)
+    expect(obj.env_info).toEqual({ role: 'analyst', project: 'MicroStrategy Tutorial', target_path: '/Analyst' })
   })
 
   it('falls back to the literal "default" profile when there is no run default either', () => {
     const { strategy_objects: [obj] } = mergeProfilesTransform(snapshot, null)({
       strategy_objects: [{ name: 'a' }],
     })
-    expect(obj.env_info).toEqual(snapshot.profiles.default)
+    expect(obj.env_info).toEqual({ role: 'admin', project: 'MicroStrategy Tutorial', target_path: '/Shared' })
   })
 
   it('layers creation_profile_overrides on top of the snapshot values', () => {
     const { strategy_objects: [obj] } = mergeProfilesTransform(snapshot, 'default')({
       strategy_objects: [{ name: 'a', creation_profile: 'analyst', creation_profile_overrides: { target_path: '/Custom' } }],
     })
-    expect(obj.env_info).toEqual({ ...snapshot.profiles.analyst, target_path: '/Custom' })
+    expect(obj.env_info).toEqual({ role: 'analyst', project: 'MicroStrategy Tutorial', target_path: '/Custom' })
+  })
+
+  it('does not merge a profile into an object already reused from inventory', () => {
+    const entry = { name: 'a', created: true, reused_from_inventory: true, env_info: {} }
+    const { strategy_objects: [obj] } = mergeProfilesTransform(snapshot, 'default')({ strategy_objects: [entry] })
+    expect(obj).toBe(entry)
+    expect(obj.env_info).toEqual({})
   })
 
   it('NEVER invents a profile — an unmatched name leaves the entry byte-identical', () => {

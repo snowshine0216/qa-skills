@@ -66,9 +66,58 @@ const DECLINED = {
 
 describe('the page script is reachable as functions, not only as source', () => {
   it('exposes the render functions this file calls', () => {
-    for (const name of ['provenanceBanner', 'headlineCallout', 'el']) {
+    for (const name of ['provenanceBanner', 'headlineCallout', 'executionContractBanner', 'runtimeEvidenceCard', 'el']) {
       expect(typeof win[name], `${name} must be callable from a test`).toBe('function')
     }
+  })
+})
+
+describe('runtimeEvidenceCard', () => {
+  it('distinguishes configured and actually-used proxy and manifests inventory lanes', () => {
+    const card = win.runtimeEvidenceCard({
+      browser_connectivity: {
+        status: 'ready', mode: 'proxy', requested_origin: 'https://tec', reached_origin: 'https://tec',
+        configured_proxy: 'http://proxy:8888', used_proxy: 'http://proxy:8888',
+        direct_probe: { ok: false, http_code: '000' }, proxy_probe: { ok: true, http_code: '200' },
+        config_path: '/run/context/playwright.config.json',
+      },
+      inventory_reuse: { status: 'valid', store_path: '/repo/environments/tec/inventory', metadata_sha256: 'abc', selected: [{ name: 'Existing Dashboard' }] },
+      lane_accounts: { mode: 'parallel', effective_lane_count: 2, store_path: '/repo/environments/tec/inventory', assignments: [
+        { lane: 1, username: 'admin-1', unit_id: 'u1' }, { lane: 2, username: 'admin-2', unit_id: 'u2' },
+      ] },
+    })
+    expect(card.textContent).toContain('proxy actually usedhttp://proxy:8888')
+    expect(card.textContent).toContain('Existing Dashboard')
+    expect(card.textContent).toContain('lane 1: admin-1')
+    expect(card.textContent).toContain('/repo/environments/tec/inventory')
+  })
+})
+
+describe('executionContractBanner', () => {
+  it('makes v3 explicit and says it dictates artifact applicability', () => {
+    const banner = win.executionContractBanner({
+      version: 3,
+      label: 'v3',
+      status: 'valid',
+      source: '/run/coverage_execution_manifest.json',
+      contradictions: [],
+    })
+    expect(banner.textContent).toContain('Execution contract: v3')
+    expect(banner.textContent).toContain('dictates')
+    expect(banner.textContent).toContain('/run/coverage_execution_manifest.json')
+  })
+
+  it('renders mixed evidence as an invalid red contract instead of guessing', () => {
+    const banner = win.executionContractBanner({
+      version: 3,
+      label: 'v3',
+      status: 'invalid_mixed',
+      source: '/run/coverage_execution_manifest.json',
+      contradictions: ['test_progress.md is a v2 artifact but the manifest declares v3'],
+    })
+    expect(banner.className).toContain('red')
+    expect(banner.textContent).toContain('INVALID/MIXED CONTRACT')
+    expect(banner.textContent).toContain('test_progress.md')
   })
 })
 

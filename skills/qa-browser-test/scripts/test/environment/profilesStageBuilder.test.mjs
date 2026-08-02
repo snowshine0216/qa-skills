@@ -56,7 +56,11 @@ const FULL_PROFILE = {
 describe('profilesStageBuilder — computeMissingFields', () => {
   it('returns empty missing + no conflicts when registry has all fields', () => {
     const result = computeMissingFields('p1', { ...FULL_PROFILE }, {}, {})
-    expect(result.known).toMatchObject(FULL_PROFILE)
+    expect(result.known).toMatchObject({
+      role: 'library', url: 'https://x', username: 'u',
+      project: 'P', target_path: '/x/',
+    })
+    expect(result.known).not.toHaveProperty('password')
     expect(result.missing).toEqual([])
     expect(result.conflicts).toEqual([])
   })

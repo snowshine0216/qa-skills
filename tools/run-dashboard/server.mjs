@@ -53,6 +53,9 @@ import { resolveMainRepoRoot } from '../../lib/run-trace/paths.mjs'
 import { isMainModule } from '../../lib/isMainModule.mjs'
 import { scanRunDir } from './runDirScan.mjs'
 import { skillProfile } from './skillRegistry.mjs'
+import { resolveExecutionContract } from '../../lib/run-trace/executionContract.mjs'
+import { credentialFindingsInText } from '../../lib/credentialExposure.mjs'
+import { discoverCredentialValues } from '../../lib/credentialExposureIo.mjs'
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 const PAGE = join(SCRIPT_DIR, 'static', 'dashboard.html')
@@ -339,7 +342,31 @@ function routeRun(res, { mainRoot }, skill, feature, runId) {
   // ledger alone shows only what a phase declared: 26 files on BCIN-8194's
   // pilot against 190 actually there.
   const scanned = scanRunDir(found.run_dir)
-  const detail = buildRunDetail({ report: found.report, phaseNotes: skillProfile(skill).phaseNotes, scanned })
+  const manifestPath = join(found.run_dir, 'coverage_execution_manifest.json')
+  let coverageManifest = null
+  if (skill === 'qa-browser-test' && existsSync(manifestPath)) {
+    try { coverageManifest = JSON.parse(readFileSync(manifestPath, 'utf8')) } catch { coverageManifest = null }
+  }
+  const executionContract = skill === 'qa-browser-test'
+    ? resolveExecutionContract({ coverageManifest, sourcePath: manifestPath, scannedFiles: scanned.files })
+    : null
+  const readOptionalJson = (relativePath) => {
+    const path = join(found.run_dir, relativePath)
+    if (!existsSync(path)) return null
+    try { return JSON.parse(readFileSync(path, 'utf8')) } catch { return null }
+  }
+  const runtimeEvidence = skill === 'qa-browser-test' ? {
+    browserConnectivity: readOptionalJson('context/browser_preflight.json'),
+    inventoryReuse: readOptionalJson('context/inventory_reuse_manifest.json'),
+    laneAccounts: readOptionalJson('context/lane_account_selection.json'),
+  } : null
+  const detail = buildRunDetail({
+    report: found.report,
+    phaseNotes: skillProfile(skill).phaseNotes,
+    scanned,
+    executionContract,
+    runtimeEvidence,
+  })
   if (!detail) return sendError(res, 404, 'NO_REPORT', `${runId} has no report and none could be computed`)
   return sendJson(res, 200, {
     detail,
@@ -378,6 +405,16 @@ function confine(runDir, requested) {
 // nosniff` still goes out on every response, so nothing here becomes an active
 // document on this origin.
 const TEXTUAL = /\.(md|json|jsonl|txt|ya?ml|csv|xmindmark|log|prompt|html?|mjs|js|diff|patch)$/i
+const artifactContentType = (path) => {
+  if (/\.png$/i.test(path)) return 'image/png'
+  return TEXTUAL.test(path) ? 'text/plain; charset=utf-8' : 'application/octet-stream'
+}
+
+const credentialFormat = (path) => {
+  if (/\.jsonl$/i.test(path)) return 'jsonl'
+  if (/\.json$/i.test(path)) return 'json'
+  return 'text'
+}
 
 // The page renders an artifact into ONE text node, and `trace.jsonl` on a long
 // run is unbounded. Past this the browser tab is the thing that dies, so the
@@ -409,8 +446,15 @@ function routeArtifact(res, { mainRoot, query }) {
   }
 
   const bytes = readFileSync(target)
+  const secretValues = discoverCredentialValues({ roots: [join(mainRoot, 'environments')] })
+  const credentialFindings = TEXTUAL.test(target)
+    ? credentialFindingsInText(bytes, { format: credentialFormat(target), secretValues })
+    : []
+  if (credentialFindings.length > 0) {
+    return sendError(res, 403, 'SENSITIVE_ARTIFACT', `${requested} contains persisted runtime credentials and cannot be served`)
+  }
   res.writeHead(200, {
-    'content-type': TEXTUAL.test(target) ? 'text/plain; charset=utf-8' : 'application/octet-stream',
+    'content-type': artifactContentType(target),
     // An artifact is whatever a phase wrote — including `.html` drafts. Without
     // this a browser sniffs one into an active document on this origin.
     'x-content-type-options': 'nosniff',

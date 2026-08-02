@@ -316,6 +316,56 @@ describe('GET /api/artifact', () => {
       .toBe(createHash('sha256').update(ARTIFACT_BODY).digest('hex'))
   })
 
+  it('refuses to serve JSON artifacts containing persisted credentials', async () => {
+    const sensitive = join(mainRoot, 'output', SKILL, FEATURE, 'runs', RUN_ID, 'profiles_snapshot.json')
+    writeFileSync(sensitive, JSON.stringify({ profiles: { default: { password: 'do-not-serve' } } }))
+    try {
+      const response = await get(query('profiles_snapshot.json'))
+      expect(response.status).toBe(403)
+      expect(response.json().error).toBe('SENSITIVE_ARTIFACT')
+      expect(response.text).not.toContain('do-not-serve')
+    } finally {
+      rmSync(sensitive, { force: true })
+    }
+  })
+
+  it('refuses JSONL and generic text artifacts containing inventory credential values', async () => {
+    const inventoryDir = join(mainRoot, 'environments', 'tec-l-test', 'inventory')
+    const secret = 'inventory-secret-sentinel'
+    mkdirSync(inventoryDir, { recursive: true })
+    writeFileSync(join(inventoryDir, 'users.json'), JSON.stringify({ objects: [{ username: 'lane-1', password: secret }] }))
+    const jsonl = join(runDir, 'trace-secret.jsonl')
+    const prompt = join(runDir, 'creator-secret.prompt')
+    writeFileSync(jsonl, `${JSON.stringify({ detail: secret })}\n`)
+    writeFileSync(prompt, `generic field accidentally contains ${secret}\n`)
+    try {
+      for (const path of ['trace-secret.jsonl', 'creator-secret.prompt']) {
+        const response = await get(query(path))
+        expect(response.status).toBe(403)
+        expect(response.json().error).toBe('SENSITIVE_ARTIFACT')
+        expect(response.text).not.toContain(secret)
+      }
+    } finally {
+      rmSync(join(mainRoot, 'environments'), { recursive: true, force: true })
+      rmSync(jsonl, { force: true })
+      rmSync(prompt, { force: true })
+    }
+  })
+
+  it('refuses an unknown plain-text credential assignment without echoing its value', async () => {
+    const secret = 'previously-unknown-value'
+    const artifact = join(runDir, 'unknown-secret.log')
+    writeFileSync(artifact, `password: ${secret}\n`)
+    try {
+      const response = await get(query('unknown-secret.log'))
+      expect(response.status).toBe(403)
+      expect(response.json().error).toBe('SENSITIVE_ARTIFACT')
+      expect(response.text).not.toContain(secret)
+    } finally {
+      rmSync(artifact, { force: true })
+    }
+  })
+
   it('accepts the absolute path the report records, not only a relative one', async () => {
     const absolute = join(mainRoot, 'output', SKILL, FEATURE, 'runs', RUN_ID, 'context', 'evidence.md')
     const response = await get(query(absolute))
@@ -391,6 +441,20 @@ describe('GET /api/artifact', () => {
       expect(response.headers.get('content-type')).toBe('text/plain; charset=utf-8')
     } finally {
       rmSync(diff, { force: true })
+    }
+  })
+
+  it('serves PNG bytes as image/png without changing their binary content', async () => {
+    const png = join(mainRoot, 'output', SKILL, FEATURE, 'runs', RUN_ID, 'evidence.png')
+    const body = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0xff])
+    writeFileSync(png, body)
+    try {
+      const response = await fetch(`${base}${query('evidence.png')}`)
+      expect(response.headers.get('content-type')).toBe('image/png')
+      expect(Buffer.from(await response.arrayBuffer())).toEqual(body)
+      expect(response.headers.get('x-artifact-sha256')).toBe(createHash('sha256').update(body).digest('hex'))
+    } finally {
+      rmSync(png, { force: true })
     }
   })
 
@@ -488,6 +552,10 @@ describe('POST /api/annotate', () => {
     await annotate({ target: target({ kind: 'artifact', ref: '/x/evidence.md', label: 'evidence.md' }), severity: 'blocker', body: 'this is the evidence' })
     const { annotations } = await get(`/api/run/${SKILL}/${FEATURE}/${RUN_ID}`).then((r) => r.json())
     expect(annotations.by_target['artifact:/x/evidence.md']).toHaveLength(1)
+    expect(annotations.by_target['artifact:/x/evidence.md'][0]).toMatchObject({
+      storage_path: join(mainRoot, 'output', '.annotations', SKILL, FEATURE, `${RUN_ID}.jsonl`),
+      storage_line: expect.any(Number),
+    })
     expect(annotations.totals.blocker).toBeGreaterThanOrEqual(1)
   })
 
@@ -808,6 +876,20 @@ describe('which report you are looking at', () => {
       expect(init.disposition).toBe('closed_clean')
       // And the ones that genuinely did not run still say so.
       expect(detail.phases.filter((row) => row.disposition === 'not_run')).toHaveLength(12)
+    })
+
+    it('serves the manifest version as the authoritative execution contract', async () => {
+      writeFileSync(join(qbtDir(), 'coverage_execution_manifest.json'), JSON.stringify({
+        coverage_contract_version: 3,
+      }), 'utf8')
+
+      const { detail } = await recompute()
+      expect(detail.execution_contract).toMatchObject({
+        version: 3,
+        label: 'v3',
+        status: 'valid',
+        source: join(qbtDir(), 'coverage_execution_manifest.json'),
+      })
     })
   })
 })

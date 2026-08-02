@@ -4,7 +4,8 @@
 // qa-browser-test size ratchet.
 
 import { join } from 'node:path'
-import { fileExists } from '../../../../../lib/json-io.mjs'
+import { fileExists, readJson, writeJsonAtomic } from '../../../../../lib/json-io.mjs'
+import { redactCredentialFields } from '../../../../../lib/credentialExposure.mjs'
 import { finishStageWithEvent } from '../run-context/workflowState.mjs'
 
 /**
@@ -20,8 +21,13 @@ export async function resolveProfileCollectionResume(state, opts) {
   const { task, run } = state
   if (task.stages.profile_collection?.status !== 'in_progress') return null
 
-  const snapshotExists = await fileExists(join(opts.runDir, 'profiles_snapshot.json'))
+  const snapshotPath = join(opts.runDir, 'profiles_snapshot.json')
+  const snapshotExists = await fileExists(snapshotPath)
   if (!snapshotExists) return null
+
+  const snapshot = await readJson(snapshotPath)
+  const sanitized = redactCredentialFields(snapshot)
+  if (JSON.stringify(snapshot) !== JSON.stringify(sanitized)) await writeJsonAtomic(snapshotPath, sanitized)
 
   const { task: completedTask, run: completedRun } = await finishStageWithEvent(task, run, 'profile_collection', { runDir: opts.runDir })
   return { ...state, task: completedTask, run: completedRun }

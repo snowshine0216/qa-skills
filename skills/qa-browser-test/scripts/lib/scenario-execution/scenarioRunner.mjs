@@ -278,7 +278,7 @@ export function buildScenarioPrompt(scenario, envInfo, lessonsText, headless, ou
 
 ${buildPreamble({ runDir: strategyTestRunDir })}
 
-${renderEnvBlock(envInfo)}${buildSessionBootstrapBlock({ headless, sessionName })}
+${renderEnvBlock(envInfo)}${buildSessionBootstrapBlock({ headless, sessionName, configPath: join(outputDir, 'context', 'playwright.config.json') })}
 ## Browser environment
 
 ${buildPlaywrightSkillRef(envInfo, headless, credentials)}

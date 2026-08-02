@@ -1,6 +1,7 @@
 // Real end-to-end guard: the committed v2 shard store for tec-l-1183620 must preserve the
 // v1 monolithic inventory (retained audit-only under `archive/`) byte-exactly, modulo
-// objects legitimately recorded after the migration (currently the 8 BCIN-8194 users).
+// objects legitimately recorded after the migration (the 8 BCIN-8194 users and one existing
+// dashboard explicitly tagged for the inventory-reuse acceptance pilot).
 // This never mocks the store — it reads both real committed files directly, and takes v1
 // from its explicit archive path because no runtime code path resolves v1 any more.
 import { afterAll, describe, it, expect } from 'vitest'
@@ -60,11 +61,16 @@ describe('real inventory regression (tec-l-1183620)', () => {
   it('preserves aggregate and limited queries exactly', async () => {
     const v1 = JSON.parse(readFileSync(ARCHIVE_V1_PATH, 'utf8'))
     const v2 = await readInventory(REPO_ROOT, ENV_ID, emptyInventory({ id: ENV_ID }))
-    // Post-migration growth is pinned explicitly: exactly 8 BCIN-8194 user rows; stripping
-    // them (and the refreshed scan stamp) must re-produce the archived v1 byte-for-byte.
+    // Post-migration changes are pinned explicitly: 8 new users plus one pre-existing dashboard
+    // tagged for BCIN-8194. Projecting that dashboard back to its archived row and stripping the
+    // users must re-produce v1 byte-for-byte.
     const added = v2.objects.filter((o) => o.object_type === 'user' && (o.feature_tags ?? []).includes('BCIN-8194'))
+    const pilotDashboard = v2.objects.find((o) => o.object_type === 'dashboard' && o.name === 'Sales data Dashboard')
+    const archivedDashboard = v1.objects.find((o) => o.object_type === 'dashboard' && o.name === 'Sales data Dashboard')
     expect(added).toHaveLength(8)
-    expect({ ...v2, last_scanned_at: v1.last_scanned_at, objects: v2.objects.filter((o) => !added.includes(o)) }).toEqual(v1)
+    expect(pilotDashboard.feature_tags).toContain('BCIN-8194')
+    const normalized = v2.objects.filter((o) => !added.includes(o)).map((o) => o === pilotDashboard ? archivedDashboard : o)
+    expect({ ...v2, last_scanned_at: v1.last_scanned_at, objects: normalized }).toEqual(v1)
     for (const feature of ['BCIN-8324', 'BCIN-8337', 'BCED-4945']) {
       expect(queryCore(v2, { feature, limit: 30 })).toEqual(queryCore(v1, { feature, limit: 30 }))
     }

@@ -2,10 +2,10 @@ import { buildPreamble } from '../browser-session/strategyTestPreamble.mjs'
 import { objectContainerDir, unitResultPath, unitUsagePath, unitScreenshotsDir } from '../unit-commit/unitContainer.mjs'
 import { screenshotBlock } from '../scenario-execution/screenshotLocation.mjs'
 import { deriveSessionName } from '../browser-session/sessionName.mjs'
-import { buildSessionBootstrapBlock, BROWSER_UNIT_REQUIRED_ENV } from '../browser-session/sessionBootstrap.mjs'
+import { BROWSER_UNIT_REQUIRED_ENV } from '../browser-session/sessionBootstrap.mjs'
+import { buildCreatorBootstrap, resolvedCreatorOptions } from './objectCreatorBootstrap.mjs'
 import { ERROR_CODES } from '../defect-detection/errorCodes.mjs'
 import { hasFailedComponent } from './componentReadiness.mjs'
-
 // Pure: shared retry-scope computation for an objects_to_create entry — checklist 2, Task 6
 // (fix A4). `obj.components` is only ever populated once a prior commit has run
 // (atomicUnitCommit.mjs / objectsManifest.mjs's updateEntryStatus), so its presence, with at
@@ -49,8 +49,7 @@ component(s) you actually re-verify this attempt.
 `
 }
 
-// Pure: the condensed one-line retry-scope note for one object inside a matrix per-page
-// prompt (buildPageBuilderPrompt) — page granularity is retained (the whole page still
+// Condensed retry-scope note for one object inside a matrix per-page prompt — page granularity is retained (the whole page still
 // redispatches), but each retryable object on the page names its own ready/failed scope.
 function componentRetryScopeLine(obj) {
   const scope = retryScopeLists(obj)
@@ -72,7 +71,7 @@ export function buildObjectCreatorPrompt(obj, runDir, opts = {}) {
 
 ${preamble}
 
-${buildSessionBootstrapBlock({ headless, sessionName: deriveSessionName(runDir) })}
+${buildCreatorBootstrap({ runDir, headless, credentials: opts.credentials })}
 ## Object to Create
 
 **Name:** ${obj.name}
@@ -198,7 +197,8 @@ On failure, use \`"status": "failed"\` with the same \`errors[]\` shape.
 }
 
 export function buildObjectCreatorRequest(obj, runDir, index, opts = {}) {
-  const prompt = buildObjectCreatorPrompt(obj, runDir, opts)
+  const requestOptions = resolvedCreatorOptions(opts)
+  const prompt = buildObjectCreatorPrompt(obj, runDir, requestOptions)
   const containerDir = objectContainerDir(runDir, obj.name)
   // Checklist 2 / Task 6 (fix A4): the dispatch generation this request represents — mirrors
   // scenarioRunner.mjs's buildScenarioManifest, whose `generation` field the orchestrator reads
@@ -258,7 +258,7 @@ export function buildPageBuilderPrompt(pageUnit, model, runDir, opts = {}) {
 
 ${preamble}
 
-${buildSessionBootstrapBlock({ headless, sessionName: deriveSessionName(runDir) })}
+${buildCreatorBootstrap({ runDir, headless, credentials: opts.credentials })}
 ## Dashboard (shared session)
 
 **Name:** ${dash.name} (id ${dash.id})
@@ -339,7 +339,7 @@ Mark the page \`partial\` if any object failed; record per-object errors with th
 }
 
 export function buildPageBuilderRequest(pageUnit, model, runDir, index, opts = {}) {
-  const prompt = buildPageBuilderPrompt(pageUnit, model, runDir, opts)
+  const prompt = buildPageBuilderPrompt(pageUnit, model, runDir, resolvedCreatorOptions(opts))
   const containerDir = objectContainerDir(runDir, pageUnit.pageId)
   return {
     openclaw: {

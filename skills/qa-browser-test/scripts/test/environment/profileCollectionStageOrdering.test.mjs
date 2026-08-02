@@ -83,12 +83,15 @@ describe('runProfileCollection — guard order (characterization)', () => {
     const { state, opts } = setupRun({
       objects: PROMPTING_OBJECT, registryPath: join(tmpDir, 'registry.json'), status: 'in_progress',
     })
-    writeFileSync(join(tmpDir, SNAPSHOT), JSON.stringify({ version: 1, default_profile: 'p1', profiles: {} }))
+    writeFileSync(join(tmpDir, SNAPSHOT), JSON.stringify({
+      version: 1, default_profile: 'p1', profiles: { p1: { role: 'library', password: 'runtime-only' } },
+    }))
 
     const result = await runProfileCollection(state, opts)
 
     expect(result.task.stages.profile_collection.status).toBe('completed')
     expect(existsSync(join(tmpDir, SPAWN_MANIFEST))).toBe(false)
+    expect(JSON.parse(readFileSync(join(tmpDir, SNAPSHOT), 'utf8')).profiles.p1.password).toBeUndefined()
   })
 
   // Q3: the same in_progress stage WITHOUT the snapshot falls through to the normal

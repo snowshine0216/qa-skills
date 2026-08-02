@@ -6,6 +6,7 @@
 
 import { join } from 'node:path'
 import { writeJson } from '../../../../../lib/json-io.mjs'
+import { redactCredentialFields } from '../../../../../lib/credentialExposure.mjs'
 import { finishStageWithEvent, saveState } from '../run-context/workflowState.mjs'
 
 /**
@@ -25,7 +26,7 @@ export function buildProfilesSnapshot(manifest, runDefault) {
   return {
     version: 1,
     default_profile: runDefault,
-    profiles: Object.fromEntries(manifest.profiles.map((p) => [p.name, p.known])),
+    profiles: Object.fromEntries(manifest.profiles.map((p) => [p.name, redactCredentialFields(p.known)])),
   }
 }
 

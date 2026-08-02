@@ -49,6 +49,7 @@ import { eventsForView } from './scopedJournal.mjs'
 import {
   projectScenariosToScope, resolveExecutionScope, resolveFrozenScenarioExpression, scopeV3Runtime,
 } from '../scenario-execution/executionScope.mjs'
+import { prepareV3InventoryLaneDispatch } from './v3InventoryLaneDispatch.mjs'
 
 // `laneSessions` must arrive already resolved (null for a serial round): the prompt names its
 // playwright-cli session as a LITERAL, since a dispatched subagent inherits no env, so the lane
@@ -73,11 +74,18 @@ function v3DispatchEntries(selected, envInfo, run, opts, events, laneSessions) {
 }
 
 async function emitV3ExecutionManifest(state, opts, task, run, selected, envInfo, events) {
-  const laneCount = resolveLaneCount(process.env)
+  const requestedLanes = resolveLaneCount(process.env)
+  const lanePreparation = await prepareV3InventoryLaneDispatch({
+    runDir: opts.runDir,
+    envInfo,
+    requestedLanes,
+    selectedUnits: selected,
+  })
+  const laneCount = lanePreparation.laneCount
   const batch = selected.slice(0, laneCount)
   const parallel = batch.length > 1
   const laneSessions = parallel ? laneSessionNames(opts.runDir, batch.length) : null
-  const entries = v3DispatchEntries(batch, envInfo, run, opts, events, laneSessions)
+  const entries = v3DispatchEntries(batch, lanePreparation.envInfo, run, opts, events, laneSessions)
   const manifest = parallel
     ? buildScenarioBatchManifest(opts.runDir, entries, { laneCount: entries.length, laneSessions })
     : buildScenarioManifest(opts.runDir, entries[0].scenario, entries[0].prompt, { generation: entries[0].generation })
