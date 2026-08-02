@@ -19,7 +19,7 @@ import { mergeConfig, loadDotenv, requireConfig } from '../../../../../lib/env.m
 import { redactEvidenceObject } from '../../../../../lib/redaction.mjs'
 import { writeJsonAtomic } from '../../../../../lib/json-io.mjs'
 import { resolveRepoRoot } from '../run-context/repoRoot.mjs'
-import { applyInventoryLaneDefaults } from './inventoryLaneDefaults.mjs'
+import { applyInventoryLaneDefaults, effectiveInventoryLaneCount } from './inventoryLaneDefaults.mjs'
 import { openArgsWithConfig } from './browserLaunchConfig.mjs'
 
 // Ported selector/URL knowledge (no I/O here — pure string constants) from
@@ -41,11 +41,6 @@ const PASSWORD_SELECTOR = '#loginForm input[type=password]'
 
 function isBlank(value) {
   return value === undefined || value === null || String(value).trim() === ''
-}
-
-export function effectiveInventoryLaneCount(requested, selection) {
-  const selected = Number(selection?.effective_lane_count)
-  return Number.isInteger(selected) && selected > 0 ? Math.min(requested, selected) : requested
 }
 
 // Pure: the code-only failure shape every spawn failure collapses to. Carries the error CODE
@@ -192,15 +187,12 @@ export async function runEnsureLanesAuthedCli({ runDir } = {}) {
   }
   const envInfo = mergeConfig(process.env, loadDotenv())
   const lanes = resolveLaneCount(envInfo)
-  let result
   try {
-    result = await ensureLanesAuthed({ runDir, envInfo, lanes })
+    const result = await ensureLanesAuthed({ runDir, envInfo, lanes })
+    console.log(JSON.stringify(result, null, 2))
+    if (!result.lanes.every((lane) => lane.status === 'authed')) process.exit(1)
   } catch (err) {
     console.error(`ensure-lanes-authed: ${err.message}`)
     process.exit(2)
-    return
   }
-  console.log(JSON.stringify(result, null, 2))
-  const allAuthed = result.lanes.every((l) => l.status === 'authed')
-  if (!allAuthed) process.exit(1)
 }

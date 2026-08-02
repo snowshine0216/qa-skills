@@ -191,11 +191,9 @@ async function main(argv) {
   if (violations.length > 0) process.exitCode = 1
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
-  try {
-    await main(process.argv.slice(2))
-  } catch (error) {
-    process.stderr.write(`${error.message}\n`)
-    process.exitCode = 2
-  }
+if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) try {
+  await main(process.argv.slice(2))
+} catch (error) {
+  process.stderr.write(`${error.message}\n`)
+  process.exitCode = 2
 }

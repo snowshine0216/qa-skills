@@ -11,6 +11,11 @@ import { selectInventoryLaneAccounts } from './inventoryLaneSelection.mjs'
 const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex')
 const blank = (value) => value === undefined || value === null || String(value).trim() === ''
 
+export function effectiveInventoryLaneCount(requested, selection) {
+  const selected = Number(selection?.effective_lane_count)
+  return Number.isInteger(selected) && selected > 0 ? Math.min(requested, selected) : requested
+}
+
 async function runnableUnits(runDir) {
   try {
     const manifest = JSON.parse(await readFile(join(runDir, 'coverage_execution_manifest.json'), 'utf8'))

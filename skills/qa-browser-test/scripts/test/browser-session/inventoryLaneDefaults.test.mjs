@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { recordVerb } from '../../../../strategy-object-inventory/scripts/lib/verbs.mjs'
 import { applyInventoryLaneDefaults } from '../../lib/browser-session/inventoryLaneDefaults.mjs'
-import { effectiveInventoryLaneCount } from '../../lib/browser-session/ensureLanesAuthed.mjs'
+import { effectiveInventoryLaneCount } from '../../lib/browser-session/inventoryLaneDefaults.mjs'
 
 const roots = []
 const user = (name) => ({
