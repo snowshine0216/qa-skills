@@ -134,4 +134,13 @@ describe('verifyPilotTrace', () => {
 
     expect(verifyPilotTrace(input)).toContain('knowledge_save: no declared output artifact is present')
   })
+
+  it('does not require an output from a stage explicitly skipped as inapplicable', () => {
+    const input = fixture()
+    const stage = input.detail.phases.find((row) => row.stage === 'profile_collection')
+    stage.invocation.params.push({ key: 'stage_status', value: 'skipped' })
+    stage.artifacts.out = [artifact(false)]
+
+    expect(verifyPilotTrace(input)).not.toContain('profile_collection: no declared output artifact is present')
+  })
 })
