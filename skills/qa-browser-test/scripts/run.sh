@@ -381,6 +381,17 @@ fi
 # once here rather than at each of its own call sites.
 load_node_runtime
 
+# Unit-commit verbs documented by SKILL.md. These take a runDir plus verb-specific flags,
+# so runStage.mjs remains the single parser and validation authority. Keeping this table in
+# sync with pipeline/directVerbs.mjs lets operators use the documented run.sh entrypoint
+# instead of reaching past the skill wrapper mid-pilot.
+case "${1:-}" in
+  update-meta|reconcile|mark-object-dispatched|mark-scenario-dispatched|write-object-meta|write-meta|write-standalone-usage)
+    node "${SCRIPT_DIR}/lib/pipeline/runStage.mjs" "$@"
+    exit $?
+    ;;
+esac
+
 # coverage-contract v3 operator verbs. Unlike the batch verbs above these take FLAGS after
 # the runDir, so the tail is forwarded verbatim and the node CLI owns its validation (each
 # one refuses a missing/blank flag loudly and writes nothing).
