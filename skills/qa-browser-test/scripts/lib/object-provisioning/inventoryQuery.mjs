@@ -22,6 +22,9 @@ const INVENTORY_MATCH_LIMIT = 30
 
 // Pure: first configured URL across roles (bi_web -> library -> webstation), or null.
 export function pickEnvUrl(envInfo) {
+  const raw = [envInfo?.QA_APP_URL, envInfo?.QA_LIBRARY_DEFAULT_URL]
+    .find((url) => typeof url === 'string' && url)
+  if (raw) return raw
   const envs = envInfo?.envs
   if (!envs) return null
   for (const role of URL_ROLE_ORDER) {

@@ -43,6 +43,11 @@ function isBlank(value) {
   return value === undefined || value === null || String(value).trim() === ''
 }
 
+export function effectiveInventoryLaneCount(requested, selection) {
+  const selected = Number(selection?.effective_lane_count)
+  return Number.isInteger(selected) && selected > 0 ? Math.min(requested, selected) : requested
+}
+
 // Pure: the code-only failure shape every spawn failure collapses to. Carries the error CODE
 // and never the argv, so a password argument can never leak through it.
 function spawnFailure(bin, err) {
@@ -154,9 +159,10 @@ export async function ensureLanesAuthed({ runDir, envInfo, lanes, runCli = defau
 
   const inventoryDefaults = await applyInventoryLaneDefaults({ runDir, envInfo, lanes, repoRoot: resolveRepoRoot() })
   const effectiveEnv = inventoryDefaults.envInfo
+  const effectiveLanes = effectiveInventoryLaneCount(lanes, inventoryDefaults.selection)
   const appUrl = requireConfig(effectiveEnv, 'QA_APP_URL')
   const headless = effectiveEnv.QA_BROWSER_HEADLESS !== 'false'
-  const decision = await applyFixtureVisibility(runDir, resolveLaneAccounts(effectiveEnv, lanes), effectiveEnv)
+  const decision = await applyFixtureVisibility(runDir, resolveLaneAccounts(effectiveEnv, effectiveLanes), effectiveEnv)
   if (decision.mode === 'serial-fallback') {
     console.warn(decision.reason?.code === 'LANE_ACCOUNTS_CANNOT_SEE_FIXTURES'
       ? formatFixtureVisibilityWarning(decision.reason)
