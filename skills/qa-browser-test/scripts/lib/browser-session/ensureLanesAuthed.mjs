@@ -26,18 +26,15 @@ import { openArgsWithConfig } from './browserLaunchConfig.mjs'
 // lanePreflight.mjs's now-retired laneLoginStanza (buildLaneAuthBlock).
 const LOGIN_DETECT_EXPR = '() => !!document.querySelector("input[type=password], input[name=password], #loginPage, [id*=loginPage]")'
 const HREF_EXPR = '() => location.href'
-// EVERY fill selector is scoped to the VISIBLE #loginForm. The Library login page serves
-// three forms at once — #loginForm plus the hidden #miscLoginForm and #changePwdForm — so
-// a bare `input[name=username]` matches 3 nodes and `input[type=password]` matches 5.
-// Unscoped, the fill lands on a HIDDEN form and the submit does nothing: every lane comes
-// back "still on a login page after the auth attempt", indistinguishable from a bad
-// password, which then burns the ~5-attempt MSTR lockout budget chasing a selector bug.
-// Observed on tec-l-1183620 during the BCIN-8194 pilot, where even a known-good `mstr1`
-// failed here while authenticating normally through the documented flow.
+// Older Library pages serve #loginForm plus hidden misc/change-password forms, so their
+// selectors stay form-scoped. Newer Strategy-branded pages expose visible #username and
+// #password controls without #loginForm; their global fallbacks all require :visible so
+// the hidden duplicates can never receive the fill. Otherwise every lane looks like a bad
+// password and wastes the ~5-attempt lockout budget chasing a selector/layout mismatch.
 // Prior art: skills/strategy-test/interaction-skills/login.md.
-const USERNAME_SELECTOR = '#loginForm input[name=username], #loginForm input[name=login]'
-const USERNAME_FALLBACK_SELECTOR = '#loginForm input[type=text]'
-const PASSWORD_SELECTOR = '#loginForm input[type=password]'
+const USERNAME_SELECTOR = '#loginForm input[name=username]:visible, #loginForm input[name=login]:visible, #username:visible'
+const USERNAME_FALLBACK_SELECTOR = 'input[name=username]:visible, input[type=text]:visible'
+const PASSWORD_SELECTOR = '#loginForm input[type=password]:visible, #password:visible, input[name=password]:visible'
 
 function isBlank(value) {
   return value === undefined || value === null || String(value).trim() === ''

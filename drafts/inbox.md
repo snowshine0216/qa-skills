@@ -1554,3 +1554,9 @@ kubectl get secret sh.helm.release.v1.<release>.v<N> -n <ns> -o jsonpath='{.data
   password into run artifacts or the dashboard. A missing, duplicate, incompatible, or
   fixture-invisible account must cause an attributed loud fallback/block, never a silent
   same-account parallel run.
+- The Strategy-branded Library login page on tec-l-1183620 has visible `#username` and
+  `#password` controls outside the older `#loginForm`, alongside hidden duplicate forms.
+  Login automation must keep old controls `#loginForm`-scoped and require `:visible` on
+  every global fallback. Use the Library root (`.../MicroStrategyLibrary`) as the app URL;
+  using `.../auth/ui/loginPage` makes post-login origin verification navigate back to the
+  login page and falsely classify a successful authentication as failed.

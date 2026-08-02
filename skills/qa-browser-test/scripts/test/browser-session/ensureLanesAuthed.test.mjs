@@ -44,9 +44,9 @@ function isLoginDetectEval(args) {
 // Mirrors the private DOM-resilience selector constants inside fillCredentials
 // (ensureLanesAuthed.mjs) — not exported (I/O-adjacent, not pure), so the exact literal
 // strings are duplicated here to drive each fallback branch deliberately.
-const USERNAME_SELECTOR = '#loginForm input[name=username], #loginForm input[name=login]'
-const USERNAME_FALLBACK_SELECTOR = '#loginForm input[type=text]'
-const PASSWORD_SELECTOR = '#loginForm input[type=password]'
+const USERNAME_SELECTOR = '#loginForm input[name=username]:visible, #loginForm input[name=login]:visible, #username:visible'
+const USERNAME_FALLBACK_SELECTOR = 'input[name=username]:visible, input[type=text]:visible'
+const PASSWORD_SELECTOR = '#loginForm input[type=password]:visible, #password:visible, input[name=password]:visible'
 
 function isFillCall(args, selector) {
   return args[1] === 'fill' && args[2] === selector
@@ -59,8 +59,8 @@ function isFillCall(args, selector) {
 // auth attempt", including a `mstr1` account that authenticates fine through the
 // documented flow. skills/strategy-test/interaction-skills/login.md already documents
 // this trap and the fix: scope every login fill to #loginForm.
-describe('login selectors are scoped to the visible #loginForm', () => {
-  it('never uses a bare, unscoped username/password selector', () => {
+describe('login selectors target only visible controls across Library layouts', () => {
+  it('scopes old-form selectors and requires :visible on every global fallback', () => {
     const source = readFileSync(
       new URL('../../lib/browser-session/ensureLanesAuthed.mjs', import.meta.url), 'utf8',
     )
@@ -70,7 +70,8 @@ describe('login selectors are scoped to the visible #loginForm', () => {
       const value = line.slice(line.indexOf('=') + 1)
       for (const selector of value.split(',')) {
         if (!/input/.test(selector)) continue
-        expect(selector.trim().replace(/^['"]/, '')).toMatch(/^#loginForm\s/)
+        const normalized = selector.trim().replace(/^['"]/, '')
+        expect(normalized.startsWith('#loginForm ') || normalized.includes(':visible')).toBe(true)
       }
     }
   })
