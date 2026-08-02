@@ -1,0 +1,73 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://microstrategy.example/evidence_schema_v3.json",
+  "title": "EvidenceSchemaV3",
+  "type": "object",
+  "required": [
+    "evidence_schema_version",
+    "schema_id",
+    "route_id",
+    "scope",
+    "summary",
+    "required_fields",
+    "required_artifacts",
+    "required_assertions",
+    "redaction_rules"
+  ],
+  "properties": {
+    "evidence_schema_version": { "type": "string", "pattern": "^3\\.\\d+\\.\\d+$" },
+    "schema_id": { "type": "string", "minLength": 1 },
+    "route_id": { "type": "string", "minLength": 1 },
+    "scope": { "type": "string", "enum": ["mobile", "workstation", "api", "general"] },
+    "summary": { "type": "string", "minLength": 20 },
+    "required_fields": {
+      "type": "array", "minItems": 3,
+      "items": { "type": "object", "required": ["name", "type", "required"], "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "type": { "type": "string", "enum": ["string", "number", "boolean", "object", "array"] },
+        "required": { "const": true }, "enum": { "type": "array", "minItems": 1 },
+        "items": { "type": "object" }, "minItems": { "type": "integer", "minimum": 0 },
+        "minLength": { "type": "integer", "minimum": 0 }, "format": { "const": "date-time" }
+      }, "additionalProperties": false },
+      "contains": { "properties": {
+        "name": { "const": "result" }, "type": { "const": "string" }, "required": { "const": true },
+        "enum": { "type": "array", "minItems": 3, "maxItems": 3, "allOf": [
+          { "contains": { "const": "pass" } }, { "contains": { "const": "fail" } }, { "contains": { "const": "blocked" } }
+        ] }
+      }, "required": ["name", "type", "required", "enum"] }
+    },
+    "required_artifacts": {
+      "type": "array", "minItems": 1,
+      "items": { "type": "object", "required": ["id", "kind", "required", "artifact_ref_required", "redaction_profile"], "properties": {
+        "id": { "type": "string", "minLength": 1 }, "kind": { "type": "string", "minLength": 1 },
+        "required": { "const": true }, "artifact_ref_required": { "const": true },
+        "redaction_profile": { "type": "string", "minLength": 1 }
+      }, "additionalProperties": false }
+    },
+    "required_assertions": {
+      "type": "array", "minItems": 1,
+      "items": { "type": "object", "required": ["name", "evaluator", "required"], "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "evaluator": { "type": "string", "enum": ["manual", "automated"] }, "required": { "const": true }
+      }, "additionalProperties": false }
+    },
+    "redaction_rules": {
+      "type": "array", "minItems": 1,
+      "items": { "type": "object", "required": ["field", "action", "proof_required"], "properties": {
+        "field": { "type": "string", "minLength": 1 }, "action": { "type": "string", "minLength": 1 },
+        "proof_required": { "const": true }
+      }, "additionalProperties": false }
+    },
+    "compatibility": {
+      "type": "object",
+      "required": ["accept_typed_schema"],
+      "properties": {
+        "accept_legacy_instructions_only": { "type": "boolean" },
+        "accept_typed_schema": { "type": "boolean" },
+        "migration_cutoff": { "type": "string" }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}

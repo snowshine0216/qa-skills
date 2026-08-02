@@ -14,8 +14,8 @@ import {
 } from './executionCampaignTargetSchema.mjs'
 import { RISK_PRIORITIES } from '../risk/riskVectorContract.mjs'
 
-export const EXECUTION_CONTRACT_SCHEMA_VERSION = 2
-export const SUPPORTED_EXECUTION_CONTRACT_SCHEMA_VERSIONS = Object.freeze([1, 2])
+export const EXECUTION_CONTRACT_SCHEMA_VERSION = 3
+export const SUPPORTED_EXECUTION_CONTRACT_SCHEMA_VERSIONS = Object.freeze([1, 2, 3])
 export const BROWSER_COVERAGE_CONTRACT_VERSION = 3
 export const CAMPAIGN_STATUSES = Object.freeze(['pending', 'conditional', 'deferred', 'manual_required', 'blocked', 'unsupported'])
 export { CANARY_KINDS, CANARY_UNLOCKS, DEPENDENCY_BINDING_STATUSES }
@@ -153,7 +153,9 @@ function envelopeFailures(contract, deferredCoverage, fail) {
 
 // Pure: every schema violation as a message. Fail-closed on unknown schema
 // versions — nothing else is interpreted when the version is not understood.
-export function validateExecutionContract(contract) {
+export function validateExecutionContract(contract, {
+  allowLegacyManualGates = false,
+} = {}) {
   if (!contract || typeof contract !== 'object') return { ok: false, failures: ['execution contract must be an object'] }
   const schemaVersion = contract.execution_contract_schema_version
   if (!SUPPORTED_EXECUTION_CONTRACT_SCHEMA_VERSIONS.includes(schemaVersion)) {
@@ -175,7 +177,9 @@ export function validateExecutionContract(contract) {
     seen.add(campaign?.id)
     campaignFailures(campaign, index, campaignIds, schemaVersion, fail)
   })
-  manualGateFailures(contract, campaigns, fail)
+  manualGateFailures(contract, campaigns, fail, {
+    acceptLegacy: allowLegacyManualGates && schemaVersion < 3,
+  })
   idMigrationFailures(contract, fail)
   return { ok: failures.length === 0, failures }
 }

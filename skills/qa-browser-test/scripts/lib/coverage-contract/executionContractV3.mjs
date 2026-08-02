@@ -58,7 +58,9 @@ export async function consumeExecutionContract({ mode, contract, planBytes }) {
   if (mode === 'off') return { mode, execute: 'legacy', contract: null, reason: 'rollout-off' }
   if (contract == null) return { mode, execute: 'legacy', contract: null, reason: 'sidecar-absent' }
   const { validateExecutionContract } = await import('../../../../qa-plan-orchestrator/scripts/lib/execution/executionContractSchema.mjs')
-  const { ok, failures } = validateExecutionContract(contract)
+  const { ok, failures } = validateExecutionContract(contract, {
+    allowLegacyManualGates: mode === 'shadow' && contract.execution_contract_schema_version < 3,
+  })
   if (!ok) {
     throw rejected(
       `qa_execution_contract.json is present but invalid — failing closed, never partially interpreted (${failures.slice(0, 3).join('; ')})`,
@@ -184,6 +186,7 @@ export function buildV3Manifest(contract) {
     feature_id: contract?.feature_id ?? null,
     plan_sha256: contract?.plan_sha256 ?? null,
     campaigns: view.campaigns,
+    manual_gates: contract?.manual_gates ?? [],
     execution_units: view.units,
     checks,
     knowledge_feedback: contract?.knowledge_feedback ?? [],

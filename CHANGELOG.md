@@ -3709,3 +3709,16 @@ same fix lifts coverage across the suite going forward.
 - `CLAUDE.md` — FP + TDD + nvm development guidelines
 - `AGENTS.md` — AI tool scope and skill loading rules
 - `.github/copilot-instructions.md` — GitHub Copilot skill descriptions
+## [0.15.93.0] - 2026-08-02
+
+### Added
+
+- **Manual evidence gates support typed v3 schemas and validated closure records.** Route-specific fields, artifacts, assertions, redaction proofs, and operator instructions remain traceable through execution-contract promotion.
+
+### Changed
+
+- **New execution contracts enforce typed-only manual evidence.** Frozen v1/v2 contracts remain readable, while v3 rejects legacy strings and unresolved or mismatched evidence references.
+
+### Security
+
+- **Manual gate closure fails closed.** Optional-only requirements, fabricated template identifiers, self-attested redaction proofs, mismatched artifact kinds, and unresolved evidence references cannot produce a passing closure.

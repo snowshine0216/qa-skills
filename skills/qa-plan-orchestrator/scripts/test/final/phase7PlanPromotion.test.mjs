@@ -288,7 +288,7 @@ describe('promoteAndWriteFinalPlan — execution contract sidecar', () => {
     const sidecarPath = join(runDir, 'qa_execution_contract.json')
     expect(existsSync(sidecarPath)).toBe(true)
     const contract = JSON.parse(readFileSync(sidecarPath, 'utf8'))
-    expect(contract.execution_contract_schema_version).toBe(2)
+    expect(contract.execution_contract_schema_version).toBe(3)
     expect(contract.browser_coverage_contract_version).toBe(3)
     expect(contract.feature_id).toBe(FEATURE_ID)
     const finalBytes = readFileSync(join(runDir, 'qa_plan_final.md'), 'utf8')
