@@ -14,17 +14,15 @@ describe('buildSessionBootstrapBlock', () => {
     expect(md).toMatch(/playwright-cli list/)
     expect(md).toContain(SESSION)
     expect(md).toMatch(/PLAYWRIGHT_CLI_SESSION/)
-    expect(md).toContain(`playwright-cli -s="${SESSION}" open`)
+    expect(md).toContain(`playwright-cli -s="${SESSION}" --config=`)
+    expect(md).toContain(' open')
   })
 
-  it('maps the standard HTTPS proxy into the Playwright CLI proxy before opening', () => {
-    const md = buildSessionBootstrapBlock({ headless: true, sessionName: SESSION })
-    const proxyExport = md.indexOf('PLAYWRIGHT_MCP_PROXY_SERVER')
-    const browserOpen = md.indexOf(`playwright-cli -s="${SESSION}" open`)
-
-    expect(proxyExport).toBeGreaterThan(-1)
-    expect(md).toMatch(/HTTPS_PROXY.*HTTP_PROXY/)
-    expect(proxyExport).toBeLessThan(browserOpen)
+  it('uses the run-local connectivity config instead of inheriting a proxy implicitly', () => {
+    const configPath = '/run/context/playwright.config.json'
+    const md = buildSessionBootstrapBlock({ headless: true, sessionName: SESSION, configPath })
+    expect(md).toContain(`--config="${configPath}" open`)
+    expect(md).not.toContain('PLAYWRIGHT_MCP_PROXY_SERVER')
   })
 
   it('omits --headed when headless=true (default)', () => {
@@ -38,7 +36,7 @@ describe('buildSessionBootstrapBlock', () => {
   // as successful and every later call answered "is not open". Only the headed branch was hit.
   it('emits --headed when headless=false', () => {
     const md = buildSessionBootstrapBlock({ headless: false, sessionName: SESSION })
-    expect(md).toContain(`playwright-cli -s="${SESSION}" open --headed`)
+    expect(md).toMatch(new RegExp(`playwright-cli -s="${SESSION}" --config=.* open --headed`))
     expect(md).not.toMatch(/--no-headless/)
   })
 

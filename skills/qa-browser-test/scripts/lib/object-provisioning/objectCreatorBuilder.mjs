@@ -5,7 +5,7 @@ import { deriveSessionName } from '../browser-session/sessionName.mjs'
 import { buildSessionBootstrapBlock, BROWSER_UNIT_REQUIRED_ENV } from '../browser-session/sessionBootstrap.mjs'
 import { ERROR_CODES } from '../defect-detection/errorCodes.mjs'
 import { hasFailedComponent } from './componentReadiness.mjs'
-
+import { join } from 'node:path'
 // Pure: shared retry-scope computation for an objects_to_create entry — checklist 2, Task 6
 // (fix A4). `obj.components` is only ever populated once a prior commit has run
 // (atomicUnitCommit.mjs / objectsManifest.mjs's updateEntryStatus), so its presence, with at
@@ -72,7 +72,7 @@ export function buildObjectCreatorPrompt(obj, runDir, opts = {}) {
 
 ${preamble}
 
-${buildSessionBootstrapBlock({ headless, sessionName: deriveSessionName(runDir) })}
+${buildSessionBootstrapBlock({ headless, sessionName: deriveSessionName(runDir), configPath: join(runDir, 'context', 'playwright.config.json') })}
 ## Object to Create
 
 **Name:** ${obj.name}
@@ -258,7 +258,7 @@ export function buildPageBuilderPrompt(pageUnit, model, runDir, opts = {}) {
 
 ${preamble}
 
-${buildSessionBootstrapBlock({ headless, sessionName: deriveSessionName(runDir) })}
+${buildSessionBootstrapBlock({ headless, sessionName: deriveSessionName(runDir), configPath: join(runDir, 'context', 'playwright.config.json') })}
 ## Dashboard (shared session)
 
 **Name:** ${dash.name} (id ${dash.id})

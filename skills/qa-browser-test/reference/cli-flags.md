@@ -68,6 +68,7 @@ bash skills/qa-browser-test/scripts/run.sh migrate-run-artifacts output/qa-brows
 | `--no-headless` | Show browser window | No |
 | `--scenario-timeout <min>` | Per-scenario timeout in minutes (default: 10) | No |
 | `--batch-size <n>` | Scenarios per execution batch (default: 8) | No |
+| `--browser-proxy <url>` | Configurable browser fallback proxy; overrides `QA_BROWSER_PROXY_SERVER`. The run first probes Library directly with proxy inheritance disabled and uses this proxy only after direct failure. The measured choice is persisted in `context/browser_preflight.json`. | No |
 | `--scenario <selector>` | Freeze Stage 6 to comma-separated scenario IDs or a priority selector such as `priority:P0`. Resumes inherit `execution_scope.json`; a conflicting selector fails closed. | No |
 | `--resume <KEY>` | Resume an interrupted run | No |
 | `--debug` | Enable debug logging (`debug.md` in run dir) | No |

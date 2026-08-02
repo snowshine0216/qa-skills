@@ -57,25 +57,23 @@ export const BROWSER_UNIT_REQUIRED_ENV = Object.freeze([
 // deriveLaneSessionName, which are pure path helpers hundreds of fixtures hand long `mkdtemp`
 // names — a guard there turns 340 tests across 45 files red and refuses names that never
 // reach a browser at all. Over-budget is REFUSED, never truncated: see assertSessionNameFits.
-export function buildSessionBootstrapBlock({ headless = true, sessionName } = {}) {
+export function buildSessionBootstrapBlock({ headless = true, sessionName, configPath } = {}) {
   requireSessionName(sessionName, 'buildSessionBootstrapBlock')
   const headedFlag = headless ? '' : ' --headed'
+  const config = configPath || 'context/playwright.config.json'
   return `## Browser session
 
 This run shares playwright-cli browser sessions across its scenario and object-creation steps. **Yours is \`${sessionName}\`** — it is written out below in full because a dispatched subagent inherits no environment variables, so there is nothing to look it up from. Use that name and no other: under lane-parallel dispatch each lane has its own session and the shared base session is deliberately closed before fan-out, so an improvised or shortened name binds to a browser that is dead by design. Run this bootstrap **once** at the very start of your unit:
 
 \`\`\`bash
-# playwright-cli does not translate the standard proxy variables for browser launch.
-BROWSER_PROXY="\${HTTPS_PROXY:-\${HTTP_PROXY:-}}"
-if [ -z "\${PLAYWRIGHT_MCP_PROXY_SERVER:-}" ] && [ -n "\$BROWSER_PROXY" ]; then
-  export PLAYWRIGHT_MCP_PROXY_SERVER="\$BROWSER_PROXY"
-fi
+# The run-local config was produced by the connectivity preflight. It contains a proxy only
+# when the direct curl probe failed and the configured fallback proxy succeeded.
 
 # 1. Ensure your session is alive (the first unit on it launches it; later units reuse it).
 #    Whole-row match, not \`grep -qw\`: \`-w\` treats \`-\` as a boundary, so a base name
 #    falsely matches inside a lane row (\`- qa-RUN-w1:\`). See sessionGuardLaneCollision.test.mjs.
 if ! playwright-cli list 2>/dev/null | grep -qE "^[[:space:]]*-[[:space:]]+${sessionName}:"; then
-  playwright-cli -s="${sessionName}" open${headedFlag}
+  playwright-cli -s="${sessionName}" --config="${config}" open${headedFlag}
 fi
 
 # 2. Bind every subsequent bare \`playwright-cli\` call in this shell to that session.

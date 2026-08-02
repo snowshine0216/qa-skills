@@ -24,6 +24,10 @@ import { partitionObjectsAggregate, assembleObjectsAggregate } from './objectsLa
 import { DEFAULT_OBJECTS_POLICY } from './objectsPolicy.mjs'
 import { appendEvent } from '../unit-commit/eventsLogger.mjs'
 import { objectsError } from './objectsErrors.mjs'
+import { objectArtifactPaths } from './objectArtifactPaths.mjs'
+import { recordObservedOutputs } from '../trace/observedIo.mjs'
+import { applyInventoryReuse, reconcileInventoryReuseManifest } from './inventoryReuseDecision.mjs'
+import { writeJsonAtomic } from '../../../../../lib/json-io.mjs'
 
 const STAGING_DIRNAME = '.staging'
 const STAGING_SUBDIR = 'objects-to-create'
@@ -98,6 +102,23 @@ function enforceSizePolicy(aggregate, runDir, stagingPath) {
   return bytes
 }
 
+async function inventoryAwareAggregate(runDir, parsedAggregate) {
+  const manifestPath = join(runDir, 'context', 'inventory_reuse_manifest.json')
+  const manifest = existsSync(manifestPath) ? JSON.parse(await readFile(manifestPath, 'utf8')) : null
+  const reconciled = reconcileInventoryReuseManifest(parsedAggregate, manifest)
+  if (reconciled) await writeJsonAtomic(manifestPath, reconciled)
+  return applyInventoryReuse(parsedAggregate, reconciled)
+}
+
+async function recordSizeWarning(runDir, stagingPath, bytes) {
+  if (bytes < CLASSIFIER_WARN_BYTES) return
+  await appendEvent(runDir, {
+    kind: 'classifier_output_size_warning', stage: 'dependency_classification', attempt: 1,
+    id: stagingPath, bytes, warn_bytes: CLASSIFIER_WARN_BYTES,
+    ceiling_bytes: CLASSIFIER_CEILING_BYTES, timestamp: new Date().toISOString(),
+  })
+}
+
 /**
  * I/O: promote one staged classifier output file into the canonical
  * objects_to_create/ store.
@@ -126,23 +147,12 @@ function enforceSizePolicy(aggregate, runDir, stagingPath) {
  *
  * @returns {Promise<{ aggregate: object, canonicalDirectory: string }>}
  */
-export async function promoteClassifierOutput(runDir, stagingPath) {
+export async function promoteClassifierOutput(runDir, stagingPath, { attempt = null } = {}) {
   const raw = await readFile(stagingPath, 'utf8')
-  const aggregate = parseStagingJson(raw, runDir, stagingPath)
-
+  const parsedAggregate = parseStagingJson(raw, runDir, stagingPath)
+  const aggregate = await inventoryAwareAggregate(runDir, parsedAggregate)
   const bytes = enforceSizePolicy(aggregate, runDir, stagingPath)
-  if (bytes >= CLASSIFIER_WARN_BYTES) {
-    await appendEvent(runDir, {
-      kind: 'classifier_output_size_warning',
-      stage: 'dependency_classification',
-      attempt: 1,
-      id: stagingPath,
-      bytes,
-      warn_bytes: CLASSIFIER_WARN_BYTES,
-      ceiling_bytes: CLASSIFIER_CEILING_BYTES,
-      timestamp: new Date().toISOString(),
-    })
-  }
+  await recordSizeWarning(runDir, stagingPath, bytes)
 
   // BCIN-8194 Phase 3a Step 1: stamp plan provenance onto a NEW object (never
   // mutate the parsed `aggregate` in place) so the installed store and the
@@ -166,5 +176,19 @@ export async function promoteClassifierOutput(runDir, stagingPath) {
   await mkdir(dirname(archivePath), { recursive: true })
   await writeFile(archivePath, raw, 'utf8')
   await rm(stagingPath, { force: true })
-  return { aggregate: installed, canonicalDirectory: canonicalObjectsDirectory(runDir) }
+  const canonicalDirectory = canonicalObjectsDirectory(runDir)
+  const canonicalManifest = JSON.parse(await readFile(join(canonicalDirectory, 'manifest.json'), 'utf8'))
+  const artifactPaths = objectArtifactPaths(canonicalDirectory, canonicalManifest)
+  if (attempt !== null) {
+    await recordObservedOutputs(runDir, {
+      stage: 'dependency_classification',
+      attempt,
+      paths: [...artifactPaths, archivePath],
+    })
+  }
+  return {
+    aggregate: installed,
+    canonicalDirectory,
+    artifactPaths,
+  }
 }

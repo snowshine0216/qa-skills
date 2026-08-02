@@ -386,6 +386,7 @@ const state = {
   annotationRefreshApplied: 0,
   boardRefreshIssued: 0,
   boardRefreshApplied: 0,
+  artifactObjectUrl: null,
 }
 
 // Severity -> tone, in one place. A blocker is the only thing here that stops
@@ -633,6 +634,11 @@ function annotationTargetLabel(record) {
   return target.kind + (target.label ? ' · ' + target.label : target.ref ? ' · ' + target.ref : '')
 }
 
+function annotationLocationText(record) {
+  if (!record.storage_path) return 'physical location not recorded'
+  return record.storage_path + (record.storage_line ? ' · line ' + record.storage_line : '')
+}
+
 function digestRow(record) {
   return el('div', { cls: 'anno' }, [
     el('div', { cls: 'anno-hd' }, [
@@ -649,6 +655,7 @@ function digestRow(record) {
     ]),
     el('div', { cls: 'anno-body', text: record.body }),
     el('div', { cls: 'fainter', text: record.run_id }),
+    el('div', { cls: 'fainter', text: 'Physical: ' + annotationLocationText(record) }),
   ])
 }
 
@@ -1025,7 +1032,7 @@ function attemptBlock(run, phase, attempt, next) {
       tag(attempt.outcome),
       badge,
       el('span', { cls: 'spacer' }),
-      el('span', { cls: 'fainter', text: dur(attempt.duration_ms) + '  ' + stamp(attempt.opened_at) }),
+      el('span', { cls: 'fainter', text: dur(attempt.duration_ms) + ' · ' + (attempt.timing_source || 'unavailable') }),
     ]),
     el('div', { cls: 'att-bd' }, [
       el('dl', { cls: 'kv' }, [
@@ -1042,6 +1049,12 @@ function attemptBlock(run, phase, attempt, next) {
         el('dd', { text: attempt.artifact_counts.declared_in + ' in · ' + attempt.artifact_counts.declared_out + ' out · ' + attempt.artifact_counts.missing_out + ' missing' }),
         el('dt', { text: 'llm calls' }),
         el('dd', { text: attempt.llm_calls.length ? attempt.llm_calls.map((call) => (call.agent_name || 'unnamed') + (call.model ? ' (' + call.model + ')' : '')).join(', ') : '—' }),
+        el('dt', { text: 'started' }),
+        el('dd', { text: stamp(attempt.opened_at) }),
+        el('dt', { text: 'ended' }),
+        el('dd', { text: stamp(attempt.ended_at) }),
+        el('dt', { text: 'timing source' }),
+        el('dd', { text: attempt.timing_source || 'unavailable' }),
       ]),
       attempt.gate_failures.length ? el('div', { cls: 'blk' }, [
         el('h4', { text: 'gate failures on this attempt' }),
@@ -1053,7 +1066,11 @@ function attemptBlock(run, phase, attempt, next) {
   ])
 }
 
-function llmBlock(calls) {
+function agentPathCell(run, path) {
+  return path ? artifactAnchor(run, path, basename(path)) : el('span', { cls: 'fainter', text: '—' })
+}
+
+function llmBlock(run, calls) {
   const body = el('tbody')
   for (const call of calls) {
     body.appendChild(el('tr', {}, [
@@ -1068,12 +1085,16 @@ function llmBlock(calls) {
         : el('span', { text: num(call.tokens_total) + (call.token_source ? ' (' + call.token_source + ')' : '') })]),
       el('td', { cls: 'num nowrap', text: dur(call.duration_ms) }),
       el('td', {}, [tag(call.lifecycle, call.lifecycle === 'dispatched' ? 'amber' : null)]),
+      el('td', {}, [agentPathCell(run, call.prompt_path)]),
+      el('td', {}, [agentPathCell(run, call.manifest_path)]),
+      el('td', {}, [agentPathCell(run, call.output_path)]),
     ]))
   }
   return el('table', {}, [
     el('thead', {}, [el('tr', {}, [
       el('th', { text: 'Attempt' }), el('th', { text: 'Agent' }), el('th', { text: 'Model' }),
       el('th', { cls: 'num', text: 'Tokens' }), el('th', { cls: 'num', text: 'Duration' }), el('th', { text: 'Lifecycle' }),
+      el('th', { text: 'Prompt' }), el('th', { text: 'Manifest' }), el('th', { text: 'Output' }),
     ])]),
     body,
   ])
@@ -1211,7 +1232,7 @@ function phaseRow(run, phase) {
   }
 
   if (phase.llm_calls.length) {
-    body.appendChild(el('div', { cls: 'blk' }, [el('h4', { text: 'llm calls' }), llmBlock(phase.llm_calls)]))
+    body.appendChild(el('div', { cls: 'blk' }, [el('h4', { text: 'agent calls' }), llmBlock(run, phase.llm_calls)]))
   }
 
   node.appendChild(body)
@@ -1391,6 +1412,60 @@ function headlineCallout(headline) {
     + 'every phase that recorded one went on to close. Those are history. What is still true at finalize is the '
     + 'completeness gate: ' + headline.gate_verdict + ', with ' + headline.outstanding + ' violation'
     + (headline.outstanding === 1 ? '' : 's') + '. The three tallies are separate claims and are never added together.',
+  ])
+}
+
+function executionContractBanner(contract) {
+  if (!contract) return null
+  const invalid = contract.status === 'invalid_mixed'
+  const unknown = contract.status !== 'valid' && !invalid
+  const title = invalid
+    ? 'INVALID/MIXED CONTRACT — ' + (contract.label || 'unknown')
+    : 'Execution contract: ' + (contract.label || 'unknown')
+  const contradictions = (contract.contradictions || []).join(' | ')
+  return el('div', { cls: 'callout ' + (invalid ? 'red' : unknown ? 'amber' : 'cyan') }, [
+    el('b', { text: title }),
+    invalid
+      ? ' — the dashboard refuses to guess between incompatible evidence. ' + contradictions
+      : ' — this version dictates which stage artifacts are applicable throughout the dashboard.',
+    contract.source ? el('div', { cls: 'fainter', text: 'Source: ' + contract.source }) : null,
+  ])
+}
+
+function runtimeEvidenceCard(evidence) {
+  if (!evidence) return null
+  const browser = evidence.browser_connectivity
+  const inventory = evidence.inventory_reuse
+  const lanes = evidence.lane_accounts
+  if (!browser && !inventory && !lanes) return null
+  const row = (key, value) => [el('dt', { text: key }), el('dd', { cls: value ? '' : 'null', text: value || 'not recorded' })]
+  const assignments = (lanes?.assignments || []).map((entry) => (
+    `lane ${entry.lane}: ${entry.username} → ${entry.unit_id}`
+  )).join(' | ')
+  const reused = (inventory?.selected || []).map((entry) => entry.name).join(', ')
+  return el('div', { cls: 'card' }, [
+    el('div', { cls: 'card-hd' }, [
+      el('h3', { text: 'Runtime sourcing' }), el('span', { cls: 'spacer' }),
+      browser ? tag(browser.mode || browser.status, browser.status === 'blocked' ? 'red' : 'cyan') : null,
+    ]),
+    el('div', { cls: 'card-bd' }, [el('dl', { cls: 'kv' }, [].concat(
+      row('connectivity', browser ? `${browser.status} · ${browser.mode}` : null),
+      row('requested origin', browser?.requested_origin),
+      row('reached origin', browser?.reached_origin),
+      row('proxy configured', browser?.configured_proxy ? browser.configured_proxy : 'no'),
+      row('proxy actually used', browser?.used_proxy ? browser.used_proxy : 'no'),
+      row('direct probe', browser?.direct_probe ? `${browser.direct_probe.ok ? 'reachable' : 'failed'} · HTTP ${browser.direct_probe.http_code || '—'}` : null),
+      row('proxy probe', browser?.proxy_probe ? `${browser.proxy_probe.ok ? 'reachable' : 'failed'} · HTTP ${browser.proxy_probe.http_code || '—'}` : 'not needed'),
+      row('browser config', browser?.config_path),
+      row('inventory status', inventory?.status),
+      row('inventory store', inventory?.store_path),
+      row('inventory digest', inventory?.metadata_sha256),
+      row('reused objects', reused || 'none selected'),
+      row('lane mode', lanes ? `${lanes.mode} · ${lanes.effective_lane_count} effective` : null),
+      row('lane inventory', lanes?.store_path),
+      row('lane assignments', assignments),
+      row('lane fallback', lanes?.fallback_reason),
+    ))]),
   ])
 }
 
@@ -1793,6 +1868,7 @@ function annotationRow(run, record) {
       stamp(record.first_created_at) + ' · ' + record.author
       + (record.revisions > 1 ? ' · revised ' + (record.revisions - 1) + '×' : ''),
     ]),
+    el('div', { cls: 'fainter', text: 'Physical: ' + annotationLocationText(record) }),
   ])
 }
 
@@ -1987,6 +2063,7 @@ function renderL2() {
     healthBanner(view.headline, view.trace_health, view.run),
     noticeBanner(state.detailNotice),
     provenanceBanner(state.detailProvenance),
+    executionContractBanner(view.execution_contract),
     headlineCallout(view.headline),
     el('div', { cls: 'grid2' }, [
       el('div', {}, [
@@ -2002,6 +2079,7 @@ function renderL2() {
       ]),
       el('div', {}, [
         runRecordCard(view.run, state.detailSource),
+        runtimeEvidenceCard(view.runtime_evidence),
         operatorRequestCard(view.run.operator_request),
         annotationCard(view.run),
         completenessCard(view.completeness),
@@ -2084,13 +2162,21 @@ function renderArtifacts() {
       el('td', { cls: 'muted', text: attributed.join(', ') || '—' }),
       el('td', { cls: 'num nowrap', text: bytes(artifact.bytes) }),
       el('td', {}, artifact.missing ? [tag('missing', 'red')] : [el('span', { cls: 'fainter', text: '—' })]),
+      el('td', { cls: 'muted', text: artifact.causality
+        ? 'producer: ' + artifact.causality.producer
+          + ' · consumer: ' + artifact.causality.consumer
+          + ' · source: ' + artifact.causality.source_type
+          + ' · condition: ' + artifact.causality.activation_condition
+          + ' · absent: ' + artifact.causality.absence_reason
+          + ' · impact: ' + artifact.causality.impact
+        : '—' }),
     ]))
   }
 
   box.appendChild(el('table', {}, [
     el('thead', {}, [el('tr', {}, [
       el('th', { text: '' }), el('th', { text: 'Path' }), el('th', { text: 'Origin' }), el('th', { text: 'Touched by' }),
-      el('th', { cls: 'num', text: 'Bytes' }), el('th', { text: 'On disk' }),
+      el('th', { cls: 'num', text: 'Bytes' }), el('th', { text: 'On disk' }), el('th', { text: 'Absence / impact' }),
     ])]),
     body,
   ]))
@@ -2110,19 +2196,34 @@ async function openArtifact(artifact, url) {
   clearFailure()
   const issued = ticket()
   const response = await fetch(url)
-  const text = await response.text()
-  if (!current(issued)) return
+  const contentType = response.headers.get('content-type') || ''
+  const isPng = response.ok && contentType.toLowerCase().startsWith('image/png')
+  const payload = isPng
+    ? { kind: 'image', objectUrl: URL.createObjectURL(await response.blob()) }
+    : await response.text()
+  if (!current(issued)) {
+    if (isPng) URL.revokeObjectURL(payload.objectUrl)
+    return
+  }
   // A refusal is NOT the artifact. Rendering a 403/413/404 JSON body into the
   // viewer pane shows a server error where the file's contents belong, and the
   // reader has to notice the HTTP code to tell the difference.
   if (!response.ok) {
-    let detail = text
-    try { const parsed = JSON.parse(text); detail = `${parsed.error}: ${parsed.detail}` } catch { /* not JSON; show it raw */ }
+    let detail = payload
+    try { const parsed = JSON.parse(payload); detail = `${parsed.error}: ${parsed.detail}` } catch { /* not JSON; show it raw */ }
     showFailure(new Error(`${artifact.name} could not be served (HTTP ${response.status}) — ${detail}`))
     return
   }
-  $L3(artifact, response.status, response.headers.get('x-artifact-sha256'), text)
+  releaseArtifactObjectUrl()
+  if (isPng) state.artifactObjectUrl = payload.objectUrl
+  $L3(artifact, response.status, response.headers.get('x-artifact-sha256'), payload)
   show(3)
+}
+
+function releaseArtifactObjectUrl() {
+  if (!state.artifactObjectUrl) return
+  URL.revokeObjectURL(state.artifactObjectUrl)
+  state.artifactObjectUrl = null
 }
 
 function $L3(artifact, status, servedSha, text) {
@@ -2152,8 +2253,16 @@ function $L3(artifact, status, servedSha, text) {
 }
 
 function artifactViewerContent(run, artifact, status, text) {
-  const content = status === 200 ? text : 'could not read this artifact: ' + text
   const node = el('div', { cls: 'viewer-bd' })
+  if (status === 200 && text && text.kind === 'image') {
+    node.appendChild(el('img', {
+      src: text.objectUrl,
+      alt: artifact.name || 'PNG artifact',
+      style: 'display:block;max-width:100%;height:auto;margin:0 auto',
+    }))
+    return node
+  }
+  const content = status === 200 ? String(text) : 'could not read this artifact: ' + text
   if (status !== 200 || !run || !String(artifact.name || '').startsWith('artifact_lookup_')) {
     node.textContent = content
     return node

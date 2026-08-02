@@ -291,7 +291,9 @@ Stage 5 emits `spawn_manifest_objects.json` and exits. The orchestrator handles 
 | `QA_<ROLE>_<SLOT>_URL` | e.g. `QA_LIBRARY_DEFAULT_URL` — equivalent to `--library-url` |
 | `QA_<ROLE>_<SLOT>_USER` | e.g. `QA_LIBRARY_ADMIN_USER` |
 | `QA_<ROLE>_<SLOT>_PASS` | Password — process env only, never written to disk |
-| `QA_APP_URL` | **Required by `ensure-lanes-authed`** — the URL each lane is navigated to before its login check, and the origin every lane's final href is compared against. It is NOT derived from `QA_LIBRARY_DEFAULT_URL`: without it the verb exits `Missing required config: QA_APP_URL` before a single lane is touched, so Stage 6 parallel dispatch cannot start. Normally the same value as the library URL |
+| `QA_APP_URL` | URL each lane is navigated to before its login check. Full `run.sh` invocations default it to the first configured Library URL; standalone `ensure-lanes-authed` still requires it |
+| `QA_BROWSER_PROXY_SERVER` | Optional fallback proxy. A direct curl probe with proxy inheritance disabled always runs first; this proxy is used only when direct access fails and its proxy probe succeeds. `--browser-proxy` overrides it |
+| `QA_BROWSER_PLAYWRIGHT_CONFIG` | Run-local Playwright config. Full runs set it to `context/playwright.config.json`; every first browser open uses it |
 | `QA_BROWSER_SKIP_CONFIRM` | `true` skips Stage 4.5 gate (prefer `--skip-confirm`) |
 | `QA_BROWSER_AUTO_FILE_ISSUES` | `true` enables Stage 9 under `--skip-confirm`; off by default |
 | `QA_BROWSER_PROMPT_ON_MISSING_FINDINGS` | `1` enables zero-findings prompt manifests at Stage 5 and 6 |
@@ -326,17 +328,8 @@ qa-browser-test both **reads** and **writes** the
 reusable test objects at repo-root `environments/<env-id>/inventory/` (a v2 shard directory read
 and written only through that skill's locked repository).
 
-- **Read — Stage 2 (seed):** `buildStage2SeedAwarePrompt` best-effort **searches the whole env
-  inventory** (`inventoryQuery.mjs`, env URL taken from the run's `context/environment.json`) for any
-  reusable object — objects tagged with this feature/issue key PLUS objects across the env whose
-  name/folder match the QA plan's `## Pre-Requisites` fixtures (keyword-ranked via the shared
-  `lib/inventoryMatchPlan.mjs` + `queryCore`, capped at 30) — and appends a
-  `## Existing Objects (inventory)` seed block (`lib/inventorySeedBlock.mjs`) to the `qa-dep-classifier`
-  prompt in **both** fresh and audit modes. Objects an existing fixture satisfies are emitted
-  `created: true, reused_from_inventory: true` and skipped in Stage 5 instead of being re-created (the
-  classifier still decides per fixture whether a candidate genuinely fits). Stage 3's planner sees them
-  transitively via `objects_to_create.json`. This works standalone — it no longer requires an
-  orchestrator-produced manifest. Best-effort: no env URL, or a missing/empty inventory, is a no-op.
+- **Read — Stage 2 (seed):** the classifier searches the whole environment inventory for feature-tagged and prerequisite-matching objects, emits genuine matches as `created: true, reused_from_inventory: true`, and skips their recreation. `context/inventory_reuse_manifest.json` records the physical store/digest, candidates, decisions, capabilities, and fallback. An absent store continues normally; a present invalid store blocks loudly.
+- **Read — Stage 6 (lane accounts):** P0 browser units default to distinct login-capable inventory users, up to `min(5, runnable units, compatible users)`. `context/lane_account_selection.json` records redacted assignments and store provenance; passwords stay runtime-only, and missing credentials trigger the existing loud serial fallback.
 - **Write — Stage 5 (sync-back):** after a `created` object commits, `commitUnit` calls a non-fatal
   best-effort `record` hook (`inventorySyncHook.mjs` → `strategy-object-inventory record`) so the new
   object is reusable by future runs. A `partial` object with at least one verified `ready`
@@ -520,11 +513,12 @@ When `QA_BROWSER_PROMPT_ON_MISSING_FINDINGS=1`, the skill emits findings-prompt 
 
 ## Shared Browser Session
 
-This skill reuses a single `playwright-cli` named session across every Stage 5 object-creator and Stage 6 scenario in a run. Start with [browser-session-routing.md](../strategy-test/interaction-skills/browser-session-routing.md) for driver choice and ordered recovery;
-the lane-specific rules below remain authoritative.
+This skill reuses a single `playwright-cli` named session across every Stage 5 object-creator and Stage 6 scenario in a run. Start with [browser-session-routing.md](../strategy-test/interaction-skills/browser-session-routing.md) for driver choice and ordered recovery; the lane-specific rules below remain authoritative.
+
+Before Stage 1, `run.sh` probes Library directly with proxy inheritance disabled, then tries `--browser-proxy`/`QA_BROWSER_PROXY_SERVER` only after direct failure. It blocks if both routes fail; otherwise `context/browser_preflight.json` records configured versus used proxy, origin, and digest, while every first browser `open` uses `context/playwright.config.json`.
 
 - **Name:** `qa-<basename(runDir)>` — e.g. `qa-BCIN-2681`. Derived in Stage 1, written to `run.json.pw_session_name`, and carried in every Stage 5/6 spawn manifest as `requests[].openclaw.env.QA_BROWSER_PW_SESSION` — which reaches a subagent only under `SUBAGENT_RUNTIME=copilot`, where `runSubagent` applies it. **Under `claude` it reaches nothing:** the dispatch contract forwards `task` verbatim and the Agent tool takes no env, so the manifest env is orchestrator-side bookkeeping (lane validation, lane auth, `distinctLaneSessions`), never a channel to the unit.
-- **First unit launches it.** Each unit's prompt begins with a bootstrap snippet naming its session as a **literal** — `unitSessionName(runDir, laneSession)`, resolved before the prompt is built and byte-equal to that request's own env value: if `playwright-cli list` shows the session (anchored whole-row match) the unit reuses it, otherwise it opens it (headed flag follows `--headless` config) and exports `PLAYWRIGHT_CLI_SESSION` so all later bare `playwright-cli` calls hit that browser. Nothing in a unit prompt reads `$QA_BROWSER_PW_SESSION`; a prompt that did aborted every Claude-dispatched unit on its own `${VAR:?}` guard, and a `:=` default would have bound each lane to the base session step 1 below deliberately closes.
+- **First unit launches it.** Each unit's prompt begins with a bootstrap snippet naming its session as a **literal** — `unitSessionName(runDir, laneSession)`, resolved before the prompt is built and byte-equal to that request's own env value. Every first `open` receives the run-local `context/playwright.config.json`; inherited proxy variables are never treated as proof that the browser used a proxy. If `playwright-cli list` shows the session the unit reuses it, otherwise it opens it and exports `PLAYWRIGHT_CLI_SESSION`. Nothing in a unit prompt reads `$QA_BROWSER_PW_SESSION`.
 - **Cleanup.** After Stage 9 succeeds, the orchestrator calls `playwright-cli -s=qa-<run-id> close`. If a run is interrupted, run `playwright-cli close-all` (or `kill-all` for zombies) manually. **CDP attach is retired:** subagents must NOT call `playwright-cli attach --cdp=…` — the shared session replaces that path entirely. See `skills/strategy-test/interaction-skills/named-session.md`.
 
 | Env var | Description |
@@ -541,6 +535,8 @@ the lane-specific rules below remain authoritative.
 > **The `depends_on` gate is inert on v1 plans — it guarantees nothing.** Eligibility computes `(s.depends_on || []).every(...)` (`runStage.mjs`), but `**Depends on:**` is a **v2-only** section key (`V2_SECTION_KEYS`, `parseTestProgress.mjs`); v1's `SECTION_KEYS` has no such field, so on a v1 plan `depends_on` is always `undefined` → `[].every()` → **vacuously true**. Every v1 scenario is unconditionally eligible and a v1 batch carries **no** cross-scenario ordering guarantee. Concurrency safety on a v1 plan rests entirely on the authored scenarios genuinely being independent — the harness does not verify it.
 
 ### Stage 6 Parallel Dispatch (default — `QA_BROWSER_LANES=5`)
+
+For a user-provided environment with valid inventory, distinct compatible users are assigned to runnable P0 units before credential validation and manifested in `context/lane_account_selection.json`. Runtime passwords are reused but never persisted; fewer than two credentialed distinct users triggers loud serial fallback.
 
 When Stage 6 emits `spawn_manifest_exec_batch.json` (top-level `parallel: true`, `lane_count`, `lane_sessions[]`, plus one lane-pinned entry per scenario under `requests[]`):
 

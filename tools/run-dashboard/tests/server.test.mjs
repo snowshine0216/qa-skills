@@ -394,6 +394,20 @@ describe('GET /api/artifact', () => {
     }
   })
 
+  it('serves PNG bytes as image/png without changing their binary content', async () => {
+    const png = join(mainRoot, 'output', SKILL, FEATURE, 'runs', RUN_ID, 'evidence.png')
+    const body = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0xff])
+    writeFileSync(png, body)
+    try {
+      const response = await fetch(`${base}${query('evidence.png')}`)
+      expect(response.headers.get('content-type')).toBe('image/png')
+      expect(Buffer.from(await response.arrayBuffer())).toEqual(body)
+      expect(response.headers.get('x-artifact-sha256')).toBe(createHash('sha256').update(body).digest('hex'))
+    } finally {
+      rmSync(png, { force: true })
+    }
+  })
+
   // The nosniff header is what stops a `.html` draft becoming an active
   // document on this origin; widening TEXTUAL must not have widened that.
   it('still refuses to let the browser sniff any artifact', async () => {
@@ -488,6 +502,10 @@ describe('POST /api/annotate', () => {
     await annotate({ target: target({ kind: 'artifact', ref: '/x/evidence.md', label: 'evidence.md' }), severity: 'blocker', body: 'this is the evidence' })
     const { annotations } = await get(`/api/run/${SKILL}/${FEATURE}/${RUN_ID}`).then((r) => r.json())
     expect(annotations.by_target['artifact:/x/evidence.md']).toHaveLength(1)
+    expect(annotations.by_target['artifact:/x/evidence.md'][0]).toMatchObject({
+      storage_path: join(mainRoot, 'output', '.annotations', SKILL, FEATURE, `${RUN_ID}.jsonl`),
+      storage_line: expect.any(Number),
+    })
     expect(annotations.totals.blocker).toBeGreaterThanOrEqual(1)
   })
 
@@ -808,6 +826,20 @@ describe('which report you are looking at', () => {
       expect(init.disposition).toBe('closed_clean')
       // And the ones that genuinely did not run still say so.
       expect(detail.phases.filter((row) => row.disposition === 'not_run')).toHaveLength(12)
+    })
+
+    it('serves the manifest version as the authoritative execution contract', async () => {
+      writeFileSync(join(qbtDir(), 'coverage_execution_manifest.json'), JSON.stringify({
+        coverage_contract_version: 3,
+      }), 'utf8')
+
+      const { detail } = await recompute()
+      expect(detail.execution_contract).toMatchObject({
+        version: 3,
+        label: 'v3',
+        status: 'valid',
+        source: join(qbtDir(), 'coverage_execution_manifest.json'),
+      })
     })
   })
 })

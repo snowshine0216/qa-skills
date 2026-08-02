@@ -60,6 +60,8 @@ Optional:
   --no-headless                    Show browser (disable headless mode)
   --scenario-timeout <min>         Per-scenario timeout in minutes (default: 10)
   --batch-size <n>                 Scenarios per execution batch (default: 8)
+  --browser-proxy <url>            Fallback browser proxy. Used only when a direct Library probe fails.
+                                   Overrides QA_BROWSER_PROXY_SERVER.
   --resume <ISSUE_KEY>             Resume an interrupted run
   --resume-run-id <RUN_ID>         Name one run when --resume finds two unfinalized
                                    (--run-id above names the FEATURE, not the run)
@@ -421,6 +423,7 @@ PROFILE_REGISTRY=""
 PROFILE_NAME=""
 PROFILES_LIST=""
 PROFILES_DELETE=""
+BROWSER_PROXY=""
 
 reject_legacy_flag() {
   local flag="$1"
@@ -505,6 +508,15 @@ while [[ $# -gt 0 ]]; do
     --batch-size)
       shift
       BATCH_SIZE="${1:-8}"
+      ;;
+    --browser-proxy)
+      shift
+      BROWSER_PROXY="${1:-}"
+      if [[ -z "${BROWSER_PROXY}" ]]; then
+        printf 'Error: --browser-proxy requires a URL\n\n' >&2
+        usage >&2
+        exit 1
+      fi
       ;;
     --resume)
       shift
@@ -630,6 +642,19 @@ rm -f "${ENV_EXPORTS_FILE}"
 trap - EXIT
 
 log_info "Envs parsed: $(printf '%s' "${QA_BROWSER_ENVS_JSON}" | head -c 400)"
+
+if [[ -z "${QA_APP_URL:-}" ]]; then
+  QA_APP_URL="$(node -e 'const e=JSON.parse(process.argv[1]); process.stdout.write(Object.values(e.library?.urls||{})[0]||"")' "${QA_BROWSER_ENVS_JSON}")"
+  export QA_APP_URL
+fi
+if [[ -n "${BROWSER_PROXY}" ]]; then
+  export QA_BROWSER_PROXY_SERVER="${BROWSER_PROXY}"
+fi
+export QA_BROWSER_PLAYWRIGHT_CONFIG="${RUN_DIR}/context/playwright.config.json"
+if [[ -z "${DRY_RUN}" ]]; then
+  node "${SCRIPT_DIR}/lib/browser-session/prepareBrowserConnectivityCli.mjs" \
+    "${RUN_DIR}" "${QA_APP_URL}" "${QA_BROWSER_PROXY_SERVER:-}"
+fi
 
 # Env-var fallback for the seed file (flag always wins)
 if [[ -z "${OBJECTS_TO_CREATE}" && -n "${QA_BROWSER_OBJECTS_TO_CREATE:-}" ]]; then

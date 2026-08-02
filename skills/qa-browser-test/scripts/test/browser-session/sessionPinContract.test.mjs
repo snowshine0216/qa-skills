@@ -64,7 +64,7 @@ describe('buildSessionBootstrapBlock — literal session name', () => {
 
   it('pins the open, the liveness grep and the PLAYWRIGHT_CLI_SESSION export to that literal', () => {
     const md = buildSessionBootstrapBlock({ headless: true, sessionName: 'qa-R-w2' })
-    expect(md).toContain('playwright-cli -s="qa-R-w2" open')
+    expect(md).toContain('playwright-cli -s="qa-R-w2" --config="context/playwright.config.json" open')
     expect(md).toContain('export PLAYWRIGHT_CLI_SESSION="qa-R-w2"')
     expect(md).toMatch(/grep -qE "\^\[\[:space:\]\]\*-\[\[:space:\]\]\+qa-R-w2:"/)
   })

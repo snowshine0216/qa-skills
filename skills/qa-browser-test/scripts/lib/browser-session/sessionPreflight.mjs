@@ -60,13 +60,13 @@ export function buildSessionPreflightBlock({
   sessionName,
   dashboardUrl,
   canvasSelector = DEFAULT_CANVAS_SELECTOR,
+  configPath,
 } = {}) {
   requireSessionName(sessionName, 'buildSessionPreflightBlock')
   const headedFlag = headless ? '' : ' --headed'
   const urlSnippet = dashboardUrl
     ? `"${dashboardUrl}"`
     : '"${DASHBOARD_EDIT_URL:?DASHBOARD_EDIT_URL placeholder — orchestrator must fill this before Stage 6}"'
-
   return `## Stage 6 preflight (run ONCE before the scenario dispatch loop)
 
 Run this block **once** before dispatching the first Stage 6 scenario. It pays the login cost and asserts the dashboard editor is alive so all 72 scenarios start against a known-good state rather than rediscovering the same transient failures.
@@ -74,7 +74,7 @@ Run this block **once** before dispatching the first Stage 6 scenario. It pays t
 \`\`\`bash
 # 1. Ensure the session is alive (same whole-row match as the per-unit bootstrap).
 if ! playwright-cli list 2>/dev/null | grep -qE "^[[:space:]]*-[[:space:]]+${sessionName}:"; then
-  playwright-cli -s="${sessionName}" open${headedFlag}
+  playwright-cli -s="${sessionName}" --config="${configPath || 'context/playwright.config.json'}" open${headedFlag}
 fi
 export PLAYWRIGHT_CLI_SESSION="${sessionName}"
 
@@ -128,4 +128,3 @@ If the preflight exits non-zero, do NOT proceed with Stage 6 scenario dispatch. 
 See \`skills/strategy-test/interaction-skills/login.md\` for the full login flow and \`skills/strategy-test/domain-skills/library/dashboard-authoring/insert-toolbar.md\` for the authoring toolbar selector rationale.
 `
 }
-
