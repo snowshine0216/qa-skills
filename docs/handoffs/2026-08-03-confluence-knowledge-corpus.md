@@ -22,16 +22,17 @@ the local review dashboard.
   ([PR #621](https://github.com/xuyin_mstr/qa-skills/pull/621), merge `ff325488`).
 - Stage 7 is closed by [PR #622](https://github.com/xuyin_mstr/qa-skills/pull/622),
   merge `62d0576c`.
-- Stage 8 implementation and all exit gates are complete; PR/merge closeout is
-  active.
+- Stage 8 and the complete nine-stage program are closed by
+  [PR #623](https://github.com/xuyin_mstr/qa-skills/pull/623), merge
+  `168790c3`.
 - Delivery branch: `main`; worktree kept at
   `/Users/xuyin/.codex/worktrees/03a9/qa-skills`
 
 ## Branch + PR
 
-- Branch: `codex/confluence-knowledge-corpus-s8`
-- PR: [#623](https://github.com/xuyin_mstr/qa-skills/pull/623) (Stage 8
-  shipping)
+- Delivery branch: `codex/confluence-knowledge-corpus-s8`
+- Delivery PR: [#623](https://github.com/xuyin_mstr/qa-skills/pull/623), merged
+  into `main` as `168790c377c9010933dd2ee0c69dfffd977e373e`
 
 ## Environment & ports
 
@@ -78,7 +79,7 @@ the local review dashboard.
   the full 17,406-test repository gate passed.
 - [x] Produce the Stage 8 documentation sync and consolidated verification
   report.
-- [ ] Merge Stage 8 PR #623; the linked PR is the authoritative merge record.
+- [x] Merge Stage 8 PR #623 — `168790c3`.
 
 ## Deviations
 
@@ -110,5 +111,5 @@ the local review dashboard.
 ## Next command to run
 
 ```bash
-node skills/strategy-knowledge/scripts/writeVerificationReport.mjs --release 26.08 --evidence-root output/verification/confluence-corpus --output docs/2026-08-03-confluence-knowledge-corpus/verification-report.md
+git status --short
 ```
