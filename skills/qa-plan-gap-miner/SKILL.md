@@ -97,6 +97,12 @@ slots, canonical target layer, retrieval keywords, scenario template,
 acceptance invariants, and valid facets. Object IDs, selectors, feature keys,
 hosts, URLs, and environment details make a row feature-specific and reject it.
 
+Promotion remains owned by this skill. Strategy-knowledge may inventory and
+preview a proposal, but cannot publish it: the exact proposal digest requires a
+digest-bound reviewer event, generalizability review, and a passing shadow
+Phase 4.5 evaluation before this skill writes reviewed cross-functional
+knowledge. Source-specific rejections remain durable evidence.
+
 ## Phases
 
 | Phase | Mode 1 | Mode 2 |

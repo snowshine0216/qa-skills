@@ -19,7 +19,7 @@ describe('release corpus accounting', () => {
     await mkdir(join(mirrorRoot, 'pages/1/versions/1'), { recursive: true })
     await mkdir(join(knowledgeRoot, 'domain'), { recursive: true })
     await mkdir(join(knowledgeRoot, 'operational'), { recursive: true })
-    await writeFile(join(mirrorRoot, pagePath), '# QA Summary\nLibrary dashboard functional coverage.')
+    await writeFile(join(mirrorRoot, pagePath), '# QA Summary\nLibrary dashboard and document functional coverage.')
     const manifest = {
       source_id: 'fixture', release: '26.08', snapshot_id: 'sha256:snapshot',
       counts: { frozen_discovered: 2, terminally_accounted: 2 },
@@ -33,8 +33,11 @@ describe('release corpus accounting', () => {
     const verification = verifyReleaseInventory(result.inventory)
 
     expect(verification).toMatchObject({ valid: true, counts: { frozen: 2, accounted: 2, indexed: 2, dispositioned: 2 } })
+    expect(verification.document_page_ids).toEqual(['1'])
     expect(result.inventory.pages.map(row => row.knowledge_disposition)).toEqual(['staged', 'not-eligible'])
     expect(result.inventory.pages[1].attachment_status).toMatchObject({ total: 1, unresolved: 0 })
+    expect(result.inventory.pages[0].facets.product_objects).toContain('dashboard')
+    expect(result.inventory.pages[0].version).toBe(1)
     expect(result.artifactIndex.artifacts.some(row => row.kind === 'staging-proposal')).toBe(true)
     expect(existsSync(join(knowledgeRoot, 'inventory/releases/26.08.json'))).toBe(true)
     expect(readFileSync(join(knowledgeRoot, 'feedback/events.jsonl'), 'utf8')).toBe('')

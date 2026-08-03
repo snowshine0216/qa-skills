@@ -12,6 +12,7 @@ const usage = () => {
   console.log('  --release <YY.MM>       Sync one configured release')
   console.log('  --feature <key>         Reprocess one feature')
   console.log('  --dry-run               Discover and report without mirror writes')
+  console.log('  --report <json>         Write the machine-readable run report')
   console.log('  --resume <run-id>       Resume pending/running/prepared items')
   console.log('  --retry-failed <run-id> Retry only retryable failed items')
   console.log('  --show-config           Print the resolved source without network')

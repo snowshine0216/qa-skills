@@ -58,6 +58,9 @@ bash skills/strategy-knowledge/scripts/run.sh sync-confluence --show-config
 
 # Review source, knowledge, golden, evaluation, and feedback inventory locally
 bash skills/strategy-knowledge/scripts/run.sh dashboard
+
+# Run all retrieval and approved-golden gates without network access
+bash skills/strategy-knowledge/scripts/run.sh evaluate-corpus --offline --output output/knowledge-corpus/all
 ```
 
 ## Commands
@@ -102,11 +105,15 @@ Resolve an offline-corpus source from
 `config/confluence-sources.json`. The default source requires no root-page
 argument. `--root-page-id` is rejected because source roots are config-owned.
 
-Stage 0 supports the read-only `--show-config` contract. Incremental discovery,
-attachments, XMind conversion, resume, and release-scoped sync are delivered in
-the later stages of the approved corpus plan. See
+The command performs bounded parallel discovery, immutable page/attachment
+mirroring, XMind conversion, release inventory/classification, and staging. Use
+`--release YY.MM`, `--report <json>`, `--resume <run-id>`, or
+`--retry-failed <run-id>`; a second unchanged run reports zero writes and
+downloads. See
 [`references/offline-corpus-contract.md`](references/offline-corpus-contract.md)
-for governance and taxonomy boundaries.
+for governance/taxonomy boundaries and
+[`references/sync-operations.md`](references/sync-operations.md) for operation
+and XMind recovery.
 
 ### `dashboard [--port N]`
 
@@ -121,6 +128,14 @@ and feedback append pending digest-bound events; the dashboard does not expose a
 publish endpoint. Use the owning `apply-feedback` flow after review. Active sync
 runs persist under the dashboard state root, so a browser reload reconnects to
 their current progress. Use `--port N` only to change the localhost port.
+
+### `evaluate-corpus --offline [--suite all|phase0|phase45|golden] [--output <dir>]`
+
+Runs the pinned `qa-plan-orchestrator` knowledge-corpus benchmark through the
+same skill entry point operators use for sync and review. Offline mode is
+mandatory. Approved goldens are scored; candidates remain visible and
+unscored. Baseline changes require a separate digest-bound adjudication. See
+[`references/review-and-promotion.md`](references/review-and-promotion.md).
 
 ### `collect --source <skill> --run <key>`
 

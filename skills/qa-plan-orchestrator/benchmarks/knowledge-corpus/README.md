@@ -42,3 +42,6 @@ node skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/scripts/update-base
 ```
 
 `--accept-all` is intentionally unsupported. Candidate goldens are reported as `CANDIDATE / UNSCORED`, never as passing goldens.
+
+Baseline admission, reviewer evidence, update refusal rules, and rollback are
+defined in [`references/baseline-governance.md`](references/baseline-governance.md).

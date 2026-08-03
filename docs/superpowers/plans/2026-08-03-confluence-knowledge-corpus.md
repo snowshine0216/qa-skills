@@ -1086,21 +1086,21 @@ Each stage uses a dedicated `codex/confluence-knowledge-corpus-s<N>` branch base
 
 **Tasks:**
 
-- [ ] Run `sync-confluence --release 26.08`, freeze the live child-page count, and resolve every missing, failed, or unclassified release record.
-- [ ] Verify every frozen page has page body, attachment manifest, classification, artifact-index entry, and explicit knowledge disposition; write the reviewed inventory to `docs/2026-08-03-confluence-knowledge-corpus/release-26.08-inventory.md`.
-- [ ] Verify every source page concerning a MicroStrategy `document` receives `product_objects: [document]`, appears in the release/artifact inventory, and is covered by the `P0-document-object` retrieval case; report an explicit zero count when the frozen release contains no document page rather than silently omitting the facet.
-- [ ] Resolve every XMind to converted, repaired, or digest-bound approved source-corrupt waiver; keep any waived XMind out of golden obligations.
-- [ ] Complete human adjudication for five XMind pilots; keep summary-only items candidate unless separately approved.
-- [ ] Review all staged domain/operational/XF proposals; apply only approved digest-bound feedback.
-- [ ] Run all detailed retrieval and golden suites and record baselines/adjudication.
-- [ ] Re-run sync and prove zero writes/downloads.
-- [ ] Rehearse rollback by selecting the prior immutable snapshot without deleting the latest snapshot.
-- [ ] Run full repository and skill-specific quality gates.
-- [ ] Synchronize documentation across `strategy-knowledge`, `qa-plan-orchestrator`, `qa-plan-gap-miner`, the benchmark README, operator runbooks, command help, config examples, dashboard views, XMind recovery, release inventory, and baseline governance.
-- [ ] Generate `documentation-sync-matrix.md` with one row per implemented command/schema/view, its source-of-truth code, every document that describes it, and the automated check that prevents drift.
-- [ ] Run the documentation consistency checker and fix every command, option, default, schema field, link, and example mismatch.
-- [ ] Generate `verification-report.md` from machine-readable evidence, then review and sign off its release counts, XMind resolutions, knowledge dispositions, evaluation gates, dashboard parity, documentation-sync result, rollback proof, exceptions/waivers, and stage evidence links.
-- [ ] Use `handoff` to record implementation state and `stage-done` to close the final stage.
+- [x] Run `sync-confluence --release 26.08`, freeze the live child-page count, and resolve every missing, failed, or unclassified release record.
+- [x] Verify every frozen page has page body, attachment manifest, classification, artifact-index entry, and explicit knowledge disposition; write the reviewed inventory to `docs/2026-08-03-confluence-knowledge-corpus/release-26.08-inventory.md`.
+- [x] Verify every source page concerning a MicroStrategy `document` receives `product_objects: [document]`, appears in the release/artifact inventory, and is covered by the `P0-document-object` retrieval case; report an explicit zero count when the frozen release contains no document page rather than silently omitting the facet.
+- [x] Resolve every XMind to converted, repaired, or digest-bound approved source-corrupt waiver; keep any waived XMind out of golden obligations.
+- [x] Complete human adjudication for five XMind pilots; keep summary-only items candidate unless separately approved.
+- [x] Review all staged domain/operational/XF proposals; apply only approved digest-bound feedback.
+- [x] Run all detailed retrieval and golden suites and record baselines/adjudication.
+- [x] Re-run sync and prove zero writes/downloads.
+- [x] Rehearse rollback by selecting the prior immutable snapshot without deleting the latest snapshot.
+- [x] Run full repository and skill-specific quality gates.
+- [x] Synchronize documentation across `strategy-knowledge`, `qa-plan-orchestrator`, `qa-plan-gap-miner`, the benchmark README, operator runbooks, command help, config examples, dashboard views, XMind recovery, release inventory, and baseline governance.
+- [x] Generate `documentation-sync-matrix.md` with one row per implemented command/schema/view, its source-of-truth code, every document that describes it, and the automated check that prevents drift.
+- [x] Run the documentation consistency checker and fix every command, option, default, schema field, link, and example mismatch.
+- [x] Generate `verification-report.md` from machine-readable evidence, then review and sign off its release counts, XMind resolutions, knowledge dispositions, evaluation gates, dashboard parity, documentation-sync result, rollback proof, exceptions/waivers, and stage evidence links.
+- [x] Use `handoff` to record implementation state and `stage-done` to close the final stage.
 
 **Required written verification report sections:**
 
@@ -1126,7 +1126,7 @@ Each stage uses a dedicated `codex/confluence-knowledge-corpus-s<N>` branch base
 | Full repository suite | `npm test` | Exit 0 |
 | Strategy-knowledge suite | `npx vitest run skills/strategy-knowledge/scripts/test` | Exit 0 |
 | Gap-miner suite | `npx vitest run skills/qa-plan-gap-miner/scripts/test` | Exit 0 |
-| Orchestrator suite | `npx vitest run --config skills/qa-plan-orchestrator/vitest.config.js` | Exit 0 |
+| Orchestrator suite | `npx vitest run skills/qa-plan-orchestrator/scripts/test skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/test` | Exit 0; runs from the repository root so repo-owned agent definitions and isolation setup resolve correctly |
 | Shell entry-point contracts | `npx bats tests/bash/run-sh-help-no-nvm.bats tests/bash/run-sh-verb-usage-no-nvm.bats` | Exit 0; new verbs work through the repository launcher contract |
 | Functional size gate | `node test-support/functional-size-gate.mjs skills/strategy-knowledge/scripts/lib/confluence-sync skills/strategy-knowledge/scripts/lib/corpus lib/xmind tools/knowledge-dashboard` | Exit 0; no new production module exceeds 200 lines and no new function exceeds 50 lines without an allowlisted rationale |
 | Credential audit | `npx vitest run lib/tests/credentialExposure.test.mjs` | Exit 0; no committed credential values |
