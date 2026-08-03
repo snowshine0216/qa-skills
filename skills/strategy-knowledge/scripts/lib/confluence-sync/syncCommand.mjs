@@ -3,6 +3,7 @@ import {
   commitSyncMirror, executeSyncMirror, loadSyncContext, prepareSyncRun, previewSync,
 } from './syncLifecycle.mjs'
 import { finalizeSync } from './syncReporting.mjs'
+import { buildReleaseCorpus } from '../corpus/corpusBuild.mjs'
 
 export async function runConfluenceSync(options = {}) {
   const context = await loadSyncContext(options)
@@ -21,5 +22,11 @@ export async function runConfluenceSync(options = {}) {
     limits: options.xmindLimits,
     waivers: context.waivers,
   })
-  return finalizeSync({ context, run, execution, committed, ingestion, options })
+  const corpus = await buildReleaseCorpus({
+    mirrorRoot: context.outputDir,
+    knowledgeRoot: context.knowledgeRoot,
+    manifest: committed.manifest,
+    now: (options.now ?? (() => new Date().toISOString()))(),
+  })
+  return finalizeSync({ context, run, execution, committed, ingestion, corpus, options })
 }

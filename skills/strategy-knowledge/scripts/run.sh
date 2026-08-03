@@ -20,6 +20,7 @@ Commands:
   sync-confluence                Sync configured Confluence QA-plan sources
   xmind-doctor                  Diagnose one mirrored XMind without modifying source
   repair-xmind                  Record an approved derived repair for a source XMind
+  apply-feedback               Apply a digest-bound proposal approval/rejection event
   scan                            Scan for uncollected raw output from source skills
   collect --source <skill> --run <key>   Copy raw outputs to staging (no LLM)
   compile --source <skill> --run <key>   Compile raw material into wiki article (LLM)
@@ -76,6 +77,9 @@ case "$COMMAND" in
     ;;
   repair-xmind)
     node "$SCRIPT_DIR/lib/config/cmd-repair-xmind.mjs" "$KNOWLEDGE_DIR" "$@"
+    ;;
+  apply-feedback)
+    node "$SCRIPT_DIR/lib/config/cmd-apply-feedback.mjs" "$KNOWLEDGE_DIR" "$@"
     ;;
   scan)
     node "$SCRIPT_DIR/lib/ingest/cmd-scan.mjs" "$KNOWLEDGE_DIR" "$@"

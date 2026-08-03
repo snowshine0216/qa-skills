@@ -1,3 +1,16 @@
+## [0.15.99.0] - 2026-08-03
+
+### Added
+
+- **Synced Confluence pages now become governed offline knowledge artifacts.** Deterministic page classes, structured facet evidence, stable staging proposals, semantic deduplication dispositions, source/staging/live/golden indexes, lineage, and complete release rollups keep every source page visible without auto-publishing it.
+- **Proposal feedback is append-only and digest-bound.** Approval and rejection events identify the exact reviewed bytes; domain/operational publication requires a valid approval, passes affected shadow checks, writes atomically, rebuilds the catalog, and is idempotent on replay.
+- **Catalog entries expose governance metadata.** Availability time, source snapshot, source lineage, structured facets, and compatibility tags support temporal and facet-aware retrieval.
+
+### Changed
+
+- **Phase 0 retrieval is production-only.** Draft, staging, deprecated, and future knowledge cannot enter QA-plan generation; existing Phase 4.5 draft behavior remains unchanged for the Stage 4 ownership migration.
+- **Confluence sync refreshes the offline corpus inventory after attachment ingestion.** Source completeness and release cleanliness are reported separately so a partial XMind run preserves successful siblings and its full inventory.
+
 ## [0.15.98.0] - 2026-08-03
 
 ### Added

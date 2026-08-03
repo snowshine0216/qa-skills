@@ -11,9 +11,10 @@ mirrored source bytes or rolling back successful siblings.
 ## Delivery
 
 - Branch: `codex/confluence-knowledge-corpus-s2`
-- PR: pending
+- PR: [#615](https://github.com/xuyin_mstr/qa-skills/pull/615)
 - Target: `main`
 - Version: `0.15.98.0`
+- Final merge: `b3378e9befdc9b63c6636d96518d6a85d7a00e74` on 2026-08-03
 
 ## Live release inventory
 

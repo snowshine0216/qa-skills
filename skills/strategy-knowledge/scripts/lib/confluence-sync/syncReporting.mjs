@@ -7,7 +7,7 @@ import { atomicWriteJson } from './writeCoordinator.mjs'
 const hasMaterialDelta = delta => ['new', 'changed', 'failed', 'tombstoned']
   .some(key => (delta.counts[key] ?? 0) > 0)
 
-const buildReport = ({ context, run, execution, committed, ingestion }) => {
+const buildReport = ({ context, run, execution, committed, ingestion, corpus }) => {
   const counts = {
     ...committed.mirrorCounts, unresolved_xmind_failures: ingestion.counts.unresolved_xmind,
   }
@@ -17,6 +17,7 @@ const buildReport = ({ context, run, execution, committed, ingestion }) => {
     status: counts.unresolved_failures + counts.unresolved_xmind_failures === 0 ? 'complete' : 'partial',
     snapshot_id: committed.manifest.snapshot_id, counts, attachments: ingestion.counts,
     attachment_inventory: ingestion.records,
+    corpus: corpus.summary,
     workers: {
       page_limit: context.source.sync.page_workers,
       attachment_limit: context.source.sync.attachment_workers,
@@ -29,8 +30,8 @@ const buildReport = ({ context, run, execution, committed, ingestion }) => {
   }
 }
 
-export async function finalizeSync({ context, run, execution, committed, ingestion, options }) {
-  const report = buildReport({ context, run, execution, committed, ingestion })
+export async function finalizeSync({ context, run, execution, committed, ingestion, corpus, options }) {
+  const report = buildReport({ context, run, execution, committed, ingestion, corpus })
   await atomicWriteJson(join(run.runDir, 'summary.json'), report)
   await writeFile(join(run.runDir, 'delta-report.md'), renderDeltaMarkdown(committed.delta), 'utf8')
   if (options.reportPath) {
@@ -41,6 +42,6 @@ export async function finalizeSync({ context, run, execution, committed, ingesti
   }
   return {
     manifest: committed.manifest, report, delta: committed.delta,
-    queue: committed.queue, ingestion,
+    queue: committed.queue, ingestion, corpus,
   }
 }

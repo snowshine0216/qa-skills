@@ -27,12 +27,15 @@ export async function loadSyncContext(options) {
   const source = resolveSource(registry, options.sourceId)
   const release = options.release ?? source.pilot_release
   const outputDir = options.outputDir ?? join(repoRoot, 'knowledge', 'sources', source.id)
+  const knowledgeRoot = options.knowledgeRoot ?? (
+    options.outputDir ? join(outputDir, 'corpus') : join(repoRoot, 'knowledge')
+  )
   const manifestPath = join(outputDir, 'manifest.json')
   const waivers = options.waivers ?? (
     await readJsonIfPresent(join(repoRoot, 'knowledge', 'waivers', 'source-corrupt.json'))
   )?.waivers ?? []
   return {
-    source, release, outputDir, manifestPath, waivers,
+    source, release, outputDir, knowledgeRoot, manifestPath, waivers,
     previous: await readJsonIfPresent(manifestPath),
     adapter: await adapterFor(source, options),
   }

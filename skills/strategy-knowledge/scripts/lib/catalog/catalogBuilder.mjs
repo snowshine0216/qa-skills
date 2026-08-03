@@ -9,6 +9,8 @@ import { join } from 'node:path'
 import { createHash } from 'node:crypto'
 import { parse, isValidArticleType, ARTICLE_TYPES } from '../article-schema/articleFrontmatter.mjs'
 import { normalizeTags } from '../article-schema/tagRegistry.mjs'
+import { facetsFromFrontmatter, hasStructuredFacets } from '../article-schema/articleFacets.mjs'
+import { projectFacetTags } from '../article-schema/tagProjection.mjs'
 import { normalizeAppliesToKeywords } from '../xf-reservoir/xfArticleFrontmatter.mjs'
 
 /**
@@ -60,6 +62,7 @@ export async function buildCatalog(knowledgeDir) {
       }
 
       const tags = normalizeTags(frontmatter.tags)
+      const facets = facetsFromFrontmatter(frontmatter)
       const bodyText = extractBodyText(body)
 
       // search_text: title + tags + first 500 chars of body text
@@ -108,6 +111,14 @@ export async function buildCatalog(knowledgeDir) {
         } else {
           warnings.push(`${bodyPath}: minimum_keyword_overlap is not a positive integer — falling back to per-call --min-overlap`)
         }
+      }
+      entry.available_at = frontmatter.available_at || frontmatter.created_at || null
+      if (frontmatter.source_snapshot) entry.source_snapshot = String(frontmatter.source_snapshot)
+      if (frontmatter.semantic_digest) entry.semantic_digest = String(frontmatter.semantic_digest)
+      if (Array.isArray(frontmatter.source_artifacts)) entry.source_artifacts = frontmatter.source_artifacts.map(String)
+      if (hasStructuredFacets(facets)) {
+        entry.facets = facets
+        entry.compatibility_tags = projectFacetTags(facets)
       }
 
       entries.push(entry)
