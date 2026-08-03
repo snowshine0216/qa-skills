@@ -1,0 +1,45 @@
+{
+  "schema_version": 1,
+  "cases": [
+    {
+      "id": "BCIN-8194",
+      "query_sources": [
+        { "source": "feature_key", "text": "BCIN-8194" },
+        { "source": "jira_summary", "text": "Allow creating snapshot subscriptions with the option to enable or disable email notifications" },
+        { "source": "confluence_title", "text": "Snapshot subscription email notification parity across clients" },
+        { "source": "operator_topic", "text": "email suppressed snapshot still delivered privilege toggle hidden mobile server version" }
+      ],
+      "required": [
+        "capability-matrix-microstrategy-web-history-list-subscript-44e7bd64",
+        "snapshot-subscription-email-delivery-facade-and-qa-plan-validator-gates-BCIN-8194"
+      ],
+      "acceptable": [],
+      "hard_negative": [
+        "context-menu-multi-selection-state-isolation-for-unselected-mosaic-models-BCIN-8729",
+        "collapse-subscription-delivery-type-selector-options-unaffected-sibling-delivery-option"
+      ]
+    },
+    {
+      "id": "BCIN-8038",
+      "query_sources": [
+        { "source": "feature_key", "text": "BCIN-8038" },
+        { "source": "jira_summary", "text": "Support creating snapshots with multiple selections in Library Web" },
+        { "source": "operator_topic", "text": "batch selection cap sequential per-item creation polling" }
+      ],
+      "required": ["context-menu-multi-selection-state-isolation-for-unselected-mosaic-models-BCIN-8729"],
+      "acceptable": [],
+      "hard_negative": ["snapshot-subscription-email-delivery-facade-and-qa-plan-validator-gates-BCIN-8194"]
+    },
+    {
+      "id": "BCIN-8729",
+      "query_sources": [
+        { "source": "feature_key", "text": "BCIN-8729" },
+        { "source": "jira_summary", "text": "Context menu state isolation for an unselected mosaic model during multi-selection" },
+        { "source": "operator_topic", "text": "single-item edit in new tab action not multi-selection menu" }
+      ],
+      "required": ["context-menu-multi-selection-state-isolation-for-unselected-mosaic-models-BCIN-8729"],
+      "acceptable": ["import-prompt-progress"],
+      "hard_negative": ["snapshot-subscription-email-delivery-facade-and-qa-plan-validator-gates-BCIN-8194"]
+    }
+  ]
+}

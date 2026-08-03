@@ -28,7 +28,7 @@ const NEVER_LANDED = 'the stage ended and the dispatched output never landed at'
 // exactly when this sweep matters, and the tail is the line most likely to be
 // half-written. (lib/run-trace/writer.mjs makes sure the NEXT record starts on
 // a fresh line, so one crash costs one record, not two.)
-async function llmRowsOf(runDir) {
+async function traceRowsOf(runDir) {
   let raw
   try {
     raw = await readFile(join(runDir, TRACE_FILENAME), 'utf8')
@@ -38,7 +38,7 @@ async function llmRowsOf(runDir) {
   return raw.split('\n').filter(Boolean).flatMap((line) => {
     try {
       const record = JSON.parse(line)
-      return record?.kind === 'llm' ? [record] : []
+      return record && typeof record === 'object' ? [record] : []
     } catch {
       return []
     }
@@ -55,28 +55,48 @@ async function llmRowsOf(runDir) {
 export async function closeOpenLlmCalls(runDir, { phaseId, attempt, stageFailed = false } = {}) {
   if (!runDir) return
   try {
-    const open = foldLlmRecords(await llmRowsOf(runDir)).filter((call) => (
+    const rows = await traceRowsOf(runDir)
+    const relocations = relocationMapOf(rows, phaseId, attempt)
+    const open = foldLlmRecords(rows).filter((call) => (
       call.lifecycle === 'dispatched' && call.stage === phaseId && call.attempt === attempt && call.output_path
     ))
-    for (const call of open) await closeOne(runDir, phaseId, call, stageFailed)
+    for (const call of open) await closeOne(runDir, phaseId, call, stageFailed, relocations)
   } catch (error) {
     console.log(`WARN [run-trace] ${runDir}: llm sweep for ${phaseId} failed (${error.message})`)
   }
 }
 
-async function closeOne(runDir, phaseId, call, stageFailed) {
-  const output = await readOutput(call.output_path)
+function relocationMapOf(rows, phaseId, attempt) {
+  return new Map(rows
+    .filter((row) => row.kind === 'io' && row.stage === phaseId && row.attempt === attempt && row.relocated_to)
+    .map((row) => [row.path, row.relocated_to]))
+}
+
+function resolveRelocatedPath(path, relocations) {
+  let resolved = path
+  const seen = new Set()
+  while (relocations.has(resolved) && !seen.has(resolved)) {
+    seen.add(resolved)
+    resolved = relocations.get(resolved)
+  }
+  return resolved
+}
+
+async function closeOne(runDir, phaseId, call, stageFailed, relocations) {
+  const resolvedPath = resolveRelocatedPath(call.output_path, relocations)
+  const output = await readOutput(resolvedPath)
+  const relocated = resolvedPath !== call.output_path
   await recordLlmCompletion(runDir, {
     phaseId,
     callId: call.call_id,
     agentName: call.agent_name,
     manifestPath: call.manifest_path,
-    outputFile: call.output_path,
+    outputFile: resolvedPath,
     output,
     lifecycle: output === null ? 'failed' : 'completed',
     reason: output === null
       ? `${NEVER_LANDED} ${call.output_path}${stageFailed ? ' (the stage failed)' : ''}`
-      : null,
+      : (relocated ? `output relocated from ${call.output_path} to ${resolvedPath}` : null),
   })
 }
 

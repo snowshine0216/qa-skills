@@ -9,12 +9,14 @@ import { join } from 'node:path'
 import { loadState, saveState } from './workflowState/runStateIO.mjs'
 import { decidePreflight, isCarriedForwardUxEvidence, stampProvisional } from './uxEvidence/uxPreflight.mjs'
 import { probeUxAccess } from './uxEvidence/uxAccessProbe.mjs'
+import { validateLocalFrameEvidence } from './uxEvidence/localFrameEvidence.mjs'
 import { renderUxPreflightHalt } from './uxEvidence/uxPreflightHalt.mjs'
 import { recordStep } from './trace/stepTrace.mjs'
 import { clearPhaseHalt, persistPhaseHalt } from './workflowState/phaseHaltPersistence.mjs'
 
 const GATE = 'phase_0_5_ux_preflight'
 const EVIDENCE_STEP = 'ux_evidence_carried_forward'
+const LOCAL_EVIDENCE_STEP = 'ux_evidence_provided_local'
 
 /**
  * I/O: the two signals isCarriedForwardUxEvidence weighs. A missing metadata file
@@ -48,6 +50,23 @@ export async function runPhase0_5(featureId, runDir) {
   const state = await loadState(featureId, runDir)
   const { task, run } = state
   const figmaUrl = String(task.seed_figma_url || '').trim()
+
+  const localEvidence = await validateLocalFrameEvidence({ featureId, runDir })
+  if (localEvidence.manifest && !localEvidence.valid) {
+    throw new Error(`invalid provided local Figma evidence: ${localEvidence.reason}`)
+  }
+  if (localEvidence.valid) {
+    task.current_phase = GATE
+    task.provisional = (Array.isArray(task.provisional) ? task.provisional : [])
+      .filter((entry) => entry?.kind !== 'figma-pending')
+    clearPhaseHalt({ phaseId: 'phase0_5', state })
+    await saveState(state)
+    await recordStep(runDir, {
+      phaseId: 'phase0_5', name: LOCAL_EVIDENCE_STEP, status: 'ok', reason: localEvidence.reason,
+    })
+    console.log(`PHASE_0_5_COMPLETE: ${localEvidence.reason}`)
+    return
+  }
 
   if (!figmaUrl) {
     task.current_phase = GATE

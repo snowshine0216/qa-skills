@@ -7,6 +7,7 @@
 // readSpineContractInputs — for its existing consumers).
 import { join } from 'node:path'
 import { EXECUTION_ROUTES } from '../execution/fixtureFeasibilityContract.mjs'
+import { resolveSiblingPlanMode } from '../sibling/mode.mjs'
 
 // Pure: repo-root-relative artifact paths -> absolute filesystem paths for
 // every USABLE Markdown artifact a manifest's selected[] rows actually name
@@ -43,8 +44,7 @@ export function selectedSiblingArtifactAbsolutePaths(manifest, repoRoot) {
  * into source_accounting rather than being silently absent.
  */
 export function siblingPlansDisabled(env = process.env) {
-  const raw = String(env?.FQPO_NO_SIBLING_PLANS ?? '').trim().toLowerCase()
-  return raw === '1' || raw === 'true' || raw === 'yes'
+  return !resolveSiblingPlanMode(env).enabled
 }
 
 export function siblingPlansBlock({ featureId, runDir, siblingManifest, repoRoot, disabled = false }) {
@@ -55,7 +55,7 @@ export function siblingPlansBlock({ featureId, runDir, siblingManifest, repoRoot
   // otherwise it may go looking for the directory itself.
   if (disabled) {
     return [
-      'Sibling QA plans: WITHHELD for this run by operator decision (FQPO_NO_SIBLING_PLANS).',
+      'Sibling QA plans: DISABLED for this run (default-off; opt in with --with-sibling-plans or FQPO_ENABLE_SIBLING_PLANS=1).',
       `  ${selectedPaths.length} sibling artifact(s) were selected and are on disk, and you are deliberately not being given them.`,
       '  Do NOT go looking for them, do NOT glob the sibling_plans directory, and do NOT cite a `sibling:` token.',
       '  Resolve the spine from the primary evidence, the capability matrix and the taxonomy alone.',

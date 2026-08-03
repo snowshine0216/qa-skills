@@ -7,6 +7,7 @@
 // it never throws on a business-rule failure itself.
 import { readSpineContractInputs } from './spineResolverInputs.mjs'
 import { finalizeSpineContract } from './finalizeSpineContract.mjs'
+import { siblingPlansDisabled } from './spineResolverPromptBlocks.mjs'
 
 // The required-consumption halt's NEXT_ACTION. It names exactly ONE remedy,
 // because exactly one is reachable — and naming an inert one is precisely the
@@ -185,6 +186,7 @@ export async function finalizeAndValidateSpineResult({
     taxonomy: inputs.taxonomyInputs,
     mode: freshAuthoring ? 'fresh' : 'refine',
     siblingFeedbackAttempted,
+    siblingPlansOff: siblingPlansDisabled(env),
   })
 
   reportSpineDiagnostics(result.diagnostics)

@@ -16,10 +16,9 @@
 // processes hold, which is exactly the argument list runSingleAgent is called
 // with on either side.
 //
-// The model comes from the agent registry, never from the subagent (plan
-// decision 7). `stop_reason` and `retry_count` are hard-coded unmeasurable by
-// buildLlmRecord for the same reason: they are not missing hooks, they are
-// unobservable from this process.
+// New manifests use a parent-attested runtime receipt, then a runtime-specific
+// declared profile, then honest unknown. Legacy manifests retain their static
+// registry behavior. The subagent response is never a model source.
 //
 // Every record is built through lib/run-trace/events.mjs, and nothing here ever
 // throws: a lost trace record must not be the thing that breaks a run
@@ -27,7 +26,7 @@
 import { readFile } from 'node:fs/promises'
 import { nowIso } from '../../../../../lib/json-io.mjs'
 import { appendTrace } from '../../../../../lib/run-trace/writer.mjs'
-import { resolveAgentModel } from '../../../../../lib/run-trace/agentRegistry.mjs'
+import { resolveAgentModel, resolveRuntimeAgentModel } from '../../../../../lib/run-trace/agentRegistry.mjs'
 import {
   buildLlmCompletion,
   buildLlmDispatch,
@@ -40,6 +39,7 @@ import { resolveTraceAttempt } from '../workflowState/phaseLifecycle.mjs'
 import { recordStep } from './stepTrace.mjs'
 
 export const PROMPT_SIDECAR_STEP = 'prompt_sidecar'
+export const DISPATCH_RECEIPT_STEP = 'dispatch_receipt_validation'
 
 function warn(runDir, detail) {
   // Same prefix and stream as the writer's own WARN, so a lost llm record reads
@@ -51,9 +51,35 @@ function warn(runDir, detail) {
 // attempt comes from resolveTraceAttempt — the open cost event run.sh wrote —
 // never from a counter invented here, or the llm rows would not join the stage
 // rows they belong to.
-async function identify(runDir, { phaseId, agentId, agentName, outputFile, manifestPath, callId }) {
+async function usesReceiptProtocol(manifestPath, outputFile) {
+  const text = await readIfPresent(manifestPath)
+  if (text === null) return false
+  try {
+    return JSON.parse(text).requests?.some((request) => {
+      const args = request?.openclaw?.args
+      return args?.output_file === outputFile && typeof args?.dispatch_receipt_path === 'string'
+    }) === true
+  } catch { return false }
+}
+
+async function resolveModel(call) {
+  if (!await usesReceiptProtocol(call.manifestPath, call.outputFile)) {
+    return { ...resolveAgentModel(call.agentName), receiptWarning: null }
+  }
+  const resolved = await resolveRuntimeAgentModel({
+    agentId: call.agentId,
+    agentName: call.agentName,
+    outputPath: call.outputFile,
+    runtime: call.runtime ?? process.env.SUBAGENT_RUNTIME ?? null,
+  })
+  return { model: resolved.model, modelSource: resolved.modelSource, receiptWarning: resolved.warning }
+}
+
+async function identify(runDir, { phaseId, agentId, agentName, outputFile, manifestPath, callId, runtime }) {
   const attempt = await resolveTraceAttempt(runDir, phaseId)
-  const { model, modelSource } = resolveAgentModel(agentName)
+  const { model, modelSource, receiptWarning } = await resolveModel({
+    agentId, agentName, outputFile, manifestPath, runtime,
+  })
   return {
     stage: phaseId,
     attempt,
@@ -66,6 +92,7 @@ async function identify(runDir, { phaseId, agentId, agentName, outputFile, manif
     modelSource,
     manifestPath: manifestPath ?? null,
     timestamp: nowIso(),
+    receiptWarning,
   }
 }
 
@@ -89,8 +116,9 @@ export async function recordLlmDispatch(runDir, call = {}) {
   if (!runDir) return
   try {
     const base = await identify(runDir, call)
+    const { receiptWarning: _, ...identity } = base
     await appendTrace(runDir, buildLlmDispatch({
-      ...base,
+      ...identity,
       outputPath: call.outputFile,
       promptPath: call.promptWritten ? promptSidecarPath(call.outputFile) : null,
     }))
@@ -113,12 +141,21 @@ export async function recordLlmCompletion(runDir, call = {}) {
   if (!runDir) return
   try {
     const base = await identify(runDir, call)
+    const { receiptWarning, ...identity } = base
+    if (receiptWarning) {
+      await recordStep(runDir, {
+        phaseId: call.phaseId,
+        name: DISPATCH_RECEIPT_STEP,
+        status: 'failed',
+        reason: receiptWarning,
+      })
+    }
     const promptPath = promptSidecarPath(call.outputFile)
     const promptText = await readIfPresent(promptPath)
     const usageSidecarText = await readIfPresent(usageSidecarPath(call.outputFile))
     const { tokens, tokenSource } = classifyTokens({ outputText: call.output, promptText, usageSidecarText })
     await appendTrace(runDir, buildLlmCompletion({
-      ...base,
+      ...identity,
       lifecycle: call.lifecycle,
       reason: call.reason ?? null,
       outputPath: call.outputFile,

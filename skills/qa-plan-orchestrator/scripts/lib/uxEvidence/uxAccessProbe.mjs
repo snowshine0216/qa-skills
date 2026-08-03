@@ -22,6 +22,7 @@ import { UX_PROBE_AGENT_NAME } from '../spawn/agentNames.mjs'
 import { buildUxAccessProbePrompt } from '../promptDrafting/uxAccessProbePrompt.mjs'
 import { nowCompactTimestamp } from '../workflowState/workflowStateDefaults.mjs'
 import { parseProbeResult } from './probeResultParser.mjs'
+import { recordRelocation } from '../trace/relocationTrace.mjs'
 
 // Re-exported so the existing import path (pinned by
 // scripts/test/uxEvidence/uxAccessProbe.test.mjs's "parseProbeResult (pure)"
@@ -70,12 +71,13 @@ const archiveName = () => `ux_access_probe_pre-decision_${nowCompactTimestamp()}
 //   { kind: 'raw', raw }         text for parseProbeResult
 //   { kind: 'failure', failure } claimed-but-unusable; the reason names the TRUE cause so the
 //                                halt never masquerades as a login wall
-async function consumeProbeArtifact(runDir, featureId) {
+async function consumeProbeArtifact(runDir, featureId, phaseId) {
   const path = probeOutputPath(runDir, featureId)
   const claimed = join(runDir, archiveName())
 
   try {
     await rename(path, claimed)
+    await recordRelocation(runDir, phaseId, path, claimed)
   } catch (err) {
     if (err && err.code === 'ENOENT') return { kind: 'absent' }
     // The artifact exists but cannot be claimed (EACCES, EXDEV, …). Never read it: an
@@ -127,7 +129,7 @@ async function defaultDispatch({ featureId, prompt, outputPath, phaseId, runDir 
 export async function probeUxAccess(figmaUrl, runDir, featureId, deps = {}) {
   const { dispatchFn = defaultDispatch, env = process.env, phaseId = 'phase0_5' } = deps
 
-  const existing = await consumeProbeArtifact(runDir, featureId)
+  const existing = await consumeProbeArtifact(runDir, featureId, phaseId)
   if (existing.kind === 'failure') return { probe: null, failure: existing.failure }
   if (existing.kind === 'raw') return parseProbeResult(existing.raw)
 
@@ -140,7 +142,7 @@ export async function probeUxAccess(figmaUrl, runDir, featureId, deps = {}) {
   })
   const dispatchFailure = await dispatchFn({ featureId, figmaUrl, prompt, outputPath, runDir, phaseId })
 
-  const written = await consumeProbeArtifact(runDir, featureId)
+  const written = await consumeProbeArtifact(runDir, featureId, phaseId)
   if (written.kind === 'failure') return { probe: null, failure: written.failure }
   if (written.kind === 'absent') {
     // Prefer the bridge's own cause over the generic "wrote nothing".

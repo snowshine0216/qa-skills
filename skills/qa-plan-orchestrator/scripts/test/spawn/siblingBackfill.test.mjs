@@ -101,7 +101,7 @@ describe('backfillAndRetrieveSiblings (Phase 1 wiring — spec §3/§4, plan Tas
     const goodXmind = await validXmindBytes()
     const deps = makeDeps({ searchRows: [pertinentCandidateRow()], xmindBytesByAttachmentId: { att1: goodXmind } })
 
-    const { updatedTask, manifest } = await backfillAndRetrieveSiblings('BCIN-8171', runDir, freshState, {}, deps)
+    const { updatedTask, manifest } = await backfillAndRetrieveSiblings('BCIN-8171', runDir, freshState, { FQPO_ENABLE_SIBLING_PLANS: '1' }, deps)
 
     // --- task.json backfilled durably, via the atomic writer, BEFORE retrieval ---
     expect(existsSync(taskPath)).toBe(true)
@@ -136,17 +136,23 @@ describe('backfillAndRetrieveSiblings (Phase 1 wiring — spec §3/§4, plan Tas
     expect(manifest.selected.length).toBeGreaterThan(0)
   })
 
-  it('degrades gracefully (no throw) when the Jira artifact file is missing on disk', async () => {
+  it('defaults disabled, writes a reusable schema-v3 manifest, and never touches retrieval dependencies', async () => {
     const { runDir } = await setupRunDir('BCIN-9999')
     const taskPath = join(runDir, 'task.json')
     const freshState = { taskPath, task: { feature_id: 'BCIN-9999', feature_summary: null } }
-    const deps = makeDeps({})
+    const deps = new Proxy({}, { get: () => () => { throw new Error('network/dependency path must not be touched') } })
 
     const { updatedTask, manifest } = await backfillAndRetrieveSiblings('BCIN-9999', runDir, freshState, {}, deps)
 
     expect(updatedTask.feature_summary).toBeNull()
-    expect(manifest.outcome).toBe('empty')
-    expect(manifest.schema_version).toBe(2)
+    expect(manifest.outcome).toBe('disabled')
+    expect(manifest.schema_version).toBe(3)
+    expect(manifest.mode_source).toBe('default')
+    expect(manifest.selected).toEqual([])
+    expect(manifest.artifacts).toEqual([])
+
+    const second = await backfillAndRetrieveSiblings('BCIN-9999', runDir, { taskPath, task: updatedTask }, {}, deps)
+    expect(second.manifest.created_at).toBe(manifest.created_at)
   })
 
   it('reruns preserve operator-set task.json values instead of overwriting from the artifact', async () => {

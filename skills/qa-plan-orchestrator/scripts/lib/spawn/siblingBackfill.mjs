@@ -5,10 +5,12 @@
 // (facade).
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { writeJsonAtomic } from '../../../../../lib/json-io.mjs'
+import { readJson, writeJsonAtomic } from '../../../../../lib/json-io.mjs'
 import { normalizeSiblingMetadata } from '../sibling/metadataNormalize.mjs'
 import { runSiblingRetrieval } from '../sibling/retrieve.mjs'
 import { resolveDefaultConfluenceDeps } from '../sibling/confluenceDeps.mjs'
+import { buildDisabledSiblingManifest } from '../sibling/manifest.mjs'
+import { resolveSiblingPlanMode } from '../sibling/mode.mjs'
 
 // I/O: reads a Phase-1 Jira context artifact, degrading a missing/unreadable
 // file to '' rather than throwing (spec §4 — normalizeSiblingMetadata treats
@@ -40,8 +42,21 @@ async function backfillSiblingTaskPatch(featureId, runDir, freshState) {
 // deriveSiblingMatchTerms + fetchSiblingPlans block. `deps` is an internal
 // test seam beyond the production `(featureId, runDir, freshState, env)`
 // signature — production call sites always resolve it from `env`.
-export async function backfillAndRetrieveSiblings(featureId, runDir, freshState, env, deps = resolveDefaultConfluenceDeps(env)) {
+async function disabledManifest(featureId, runDir, modeSource) {
+  const path = join(runDir, 'context', `sibling_plans_${featureId}`, '_fetch.json')
+  const existing = await readJson(path, null)
+  if (existing?.schema_version === 3 && existing?.outcome === 'disabled') return existing
+  const manifest = buildDisabledSiblingManifest({ modeSource })
+  await writeJsonAtomic(path, manifest)
+  return manifest
+}
+
+export async function backfillAndRetrieveSiblings(featureId, runDir, freshState, env = {}, deps) {
   const { updatedTask, jiraIssueText, relatedIssuesText } = await backfillSiblingTaskPatch(featureId, runDir, freshState)
+  const mode = resolveSiblingPlanMode(env)
+  if (mode.warning) console.warn(`[phase1] ${mode.warning}`)
+  if (!mode.enabled) return { updatedTask, manifest: await disabledManifest(featureId, runDir, mode.modeSource) }
+  const retrievalDeps = deps ?? resolveDefaultConfluenceDeps(env)
   const { manifest } = await runSiblingRetrieval({
     featureId,
     runDir,
@@ -50,7 +65,7 @@ export async function backfillAndRetrieveSiblings(featureId, runDir, freshState,
     relatedIssuesText,
     indexPageId: '4895441192',
     env,
-    deps,
+    deps: retrievalDeps,
   })
   return { updatedTask, manifest }
 }

@@ -26,7 +26,7 @@ Run explicit shipment-readiness checkpoints after Phase 5a and before the final 
 - Do not remove, defer, or move a concern to Out of Scope unless source evidence or explicit user direction requires it.
 - Produce a Release Recommendation that matches the checkpoint evidence.
 - Historical analogs that remain relevant must be rendered as explicit `[ANALOG-GATE]` entries in the release recommendation or developer smoke follow-up.
-- Rewrite `artifact_lookup_<feature-id>.md` for the successful round so new context artifacts and preserved read-state remain visible.
+- Do not rewrite `artifact_lookup_<feature-id>.md`; the orchestrator regenerates new artifacts and actual read-state from trace I/O after the successful round.
 
 ## Bounded Research Rule
 

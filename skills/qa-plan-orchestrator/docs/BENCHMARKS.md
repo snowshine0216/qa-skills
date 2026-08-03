@@ -188,6 +188,29 @@ Purpose: run frozen evidence through live LLM agents and final-output validators
 
 Latest result: no LLM evaluation ran. Caveat: the docs' live snapshot refresh placeholder is `INCOMPLETE`; do not use it as an implemented refresh mechanism.
 
+## wiki-retrieval
+
+Purpose: enforce explainable local-wiki relevance for QPO Phase 0, including the BCIN-8194 multi-selection hard negative. Production coverage: source-labeled queries, corpus-derived IDF, field contributions, coherent-overlap gates, exact key/phrase handling, and deterministic tie-breaking. Dependency class: deterministic offline catalog plus frozen multi-feature judgments. Usage/duration: `npm run eval:wiki-retrieval`, under one second. Exit semantics: `0` only when every case meets Recall@5 1.00, Precision@5 ≥ 0.80, NDCG@5 ≥ 0.90, and selects no hard negative. Freshness rule: rerun after catalog, corpus, or scoring changes.
+
+| Evidence field | Value |
+| --- | --- |
+| command | `npm run eval:wiki-retrieval` |
+| prerequisite_check | committed `knowledge/_catalog.json` and `skills/strategy-knowledge/benchmarks/wiki-retrieval/corpus.json` present |
+| started_at | `2026-08-03T12:17:52+08:00` |
+| finished_at | `2026-08-03T12:17:52+08:00` |
+| timezone | Asia/Shanghai |
+| exit_code | `0` |
+| revision | `275a72527e9c7c3f436566abc698ac59d9fbb452` |
+| worktree_state | clean; status_sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855 |
+| input_tree_sha256 | `1ad7fcfcf2392eb7b32b7858e4923abfa48ef940833e783328e2e69694e7d07c` (10 rows) |
+| report_path | `none (console-only)` |
+| report_sha256 | `not_applicable` |
+| freshness_check | three frozen feature cases evaluated against the committed catalog |
+| status | `GREEN · current` |
+| blocker_or_next_action | Re-run after wiki catalog, judgment, or scoring changes. |
+
+Latest result: BCIN-8194, BCIN-8038, and BCIN-8729 each achieved Recall@5 1.00, Precision@5 1.00, and NDCG@5 1.00 with zero hard-negative selections. Caveat: the frozen catalog is an offline relevance gate, not a live Confluence search measurement.
+
 ## sibling-retrieval
 
 Purpose: measure frozen sibling retrieval, XMind conversion, stale-cache protection, and provenance accounting. Production coverage: ranker, retriever, hydrator, converter, stale-cache, and provenance chain. Dependency class: deterministic offline corpus. Usage/duration: `npm run eval:sibling-retrieval`, about one second. Exit semantics: `0` for every retrieval gate. Freshness rule: catalog, cases, pages, attachments, runner, and imports must match the manifest.

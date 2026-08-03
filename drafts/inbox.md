@@ -1560,3 +1560,12 @@ kubectl get secret sh.helm.release.v1.<release>.v<N> -n <ns> -o jsonpath='{.data
   every global fallback. Use the Library root (`.../MicroStrategyLibrary`) as the app URL;
   using `.../auth/ui/loginPage` makes post-login origin verification navigate back to the
   login page and falsely classify a successful authentication as failed.
+
+## 2026-08-03 — BCIN-8194 planner evidence-policy drafts
+
+- A valid `--figma-frames-dir` capture is primary UX evidence for the run: copy and hash-bind the
+  PNGs locally, bypass live Figma probing/capture, and record `provided_local_frames`.
+- Every UX assertion derived from captured frames cites the manifest PNG basename(s); a directory
+  path or a generic “per Figma” statement is not a reviewable citation.
+- Sibling-plan discovery is default off. The default writes an honest schema-v3 disabled manifest
+  and performs no sibling dependency resolution or network call; use a positive opt-in when needed.

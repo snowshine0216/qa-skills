@@ -34,7 +34,7 @@ import { declaredPhaseIo } from './phaseDeclaredIo.mjs'
 import { phaseInvocationParams } from './phaseInvocationParams.mjs'
 import { resolveReadablePhasePrerequisiteFiles } from '../promptDrafting/phasePaths.mjs'
 import { inspectTracePath } from './materializedInputTrace.mjs'
-
+import { refreshArtifactLookupLifecycle } from '../artifact/artifactLookupLifecycle.mjs'
 export { traceMaterializedInput } from './materializedInputTrace.mjs'
 
 export const SPAWN_PAUSE_STEP = 'spawn_pause'
@@ -185,6 +185,7 @@ export async function endPhaseTrace(ctx, error) {
   }
   await appendTrace(ctx.runDir, error ? stageRecord(ctx, 'fail', error) : stageRecord(ctx, 'close'))
   await appendDeclaredIo(ctx, 'out')
+  if (!error) await refreshArtifactLookupLifecycle(ctx)
   await closeOpenLlmCalls(ctx.runDir, { phaseId: ctx.stage, attempt: ctx.attempt, stageFailed: Boolean(error) })
 }
 

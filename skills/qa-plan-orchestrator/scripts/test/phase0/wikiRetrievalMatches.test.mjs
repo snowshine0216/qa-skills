@@ -126,4 +126,38 @@ describe('retrieveWikiKnowledge — retrieval provenance (finding #6)', () => {
       rmSync(runDir, { recursive: true, force: true })
     }
   })
+
+  it('persists source-labeled queries and complete selected/rejected decisions', async () => {
+    const { runDir, task, run } = buildContext()
+    try {
+      loadRelevantKnowledge.mockResolvedValue({
+        status: 'ok',
+        articles: [{
+          slug: 'selected', title: 'Selected', body: 'x', score: 12, matchedTerms: ['sort', 'grid'],
+          coverageRatio: 0.5, documentFrequency: { sort: 1 },
+          scoreContributions: [{ term: 'sort', field: 'title', value: 3 }],
+          acceptanceGate: { accepted: true, gate: 'coherent_multi_term', reason: null },
+        }],
+        rejectedArticles: [{
+          slug: 'rejected', title: 'Rejected', score: 2, matchedTerms: ['grid'],
+          coverageRatio: 0.1, rejectionReason: 'insufficient_coherent_overlap',
+          acceptanceGate: { accepted: false, gate: 'coherent_multi_term', reason: 'insufficient_coherent_overlap' },
+        }],
+      })
+
+      await retrieveWikiKnowledge({ featureId: 'BCIN-1', runDir, task, run })
+
+      expect(run.wiki_query_sources).toEqual([
+        { source: 'feature_key', text: 'BCIN-1' },
+        { source: 'jira_summary', text: 'Advanced Sort on grid columns' },
+      ])
+      expect(loadRelevantKnowledge).toHaveBeenCalledWith(expect.objectContaining({ querySources: run.wiki_query_sources }))
+      expect(run.wiki_retrieval_decisions).toEqual([
+        expect.objectContaining({ slug: 'selected', disposition: 'selected', coverageRatio: 0.5 }),
+        expect.objectContaining({ slug: 'rejected', disposition: 'rejected', rejectionReason: 'insufficient_coherent_overlap' }),
+      ])
+    } finally {
+      rmSync(runDir, { recursive: true, force: true })
+    }
+  })
 })

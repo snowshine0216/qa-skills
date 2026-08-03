@@ -169,6 +169,9 @@ artifact or a recorded error open the editor. Everything else that could mutate 
 - **Append-only.** No edit, no delete. A correction is a new record with the same `annotation_id`
   (the row then says "revised 1×"); a retraction is a new record marking it retracted. The log keeps
   every version.
+- **Archive is confirmed.** Choosing Archive opens an accessible confirmation dialog explaining that
+  history is retained. Cancel or Escape writes nothing; Confirm appends exactly one `retracted:true`
+  revision.
 - **Read from the CLI too**, so the store is never write-only:
 
 ```bash
@@ -178,6 +181,12 @@ node lib/run-trace/cli/runTrace.mjs annotations --skill qa-plan-orchestrator --f
 This reverses `plans/2026-07-29-s9-minimal-dashboard.md` decision 2, which cut annotations on the
 gate *"they are only worth building once something consumes them"*. The consumer ships in the same
 change.
+
+Markdown artifacts default to a Rendered view produced server-side with `markdown-it` (`html:false`,
+`linkify:false`, unsafe `data:` links refused). Raw remains a one-click alternate. The browser imports
+the sanitized fragment through `DOMParser`; it never assigns artifact content through `innerHTML`.
+L2 also exposes executing phase separately from prior workflow state, receipt-backed/explicitly
+unknown model provenance, explainable wiki selections/rejections, and trace-derived artifact lineage.
 
 ## What it will not do, and why
 

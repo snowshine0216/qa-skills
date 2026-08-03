@@ -17,6 +17,67 @@
 const TABLE_ROW_RE = /^\|(.+)\|\s*$/
 const SEPARATOR_CELL_RE = /^:?-{3,}:?$/
 
+export const TRACEABILITY_COLUMNS = Object.freeze([
+  'change_id',
+  'source',
+  'state',
+  'component',
+  'changed_condition',
+  'shared_consumers',
+  'state_transition',
+  'boundary',
+  'surfaces',
+  'regression_oracle',
+])
+
+const CHANGE_SOURCES = new Set(['pull_request', 'commit'])
+const RISK_SHAPE_COLUMNS = ['changed_condition', 'shared_consumers', 'state_transition', 'boundary', 'surfaces']
+const PLACEHOLDERS = new Set(['', '—', '-', 'n/a', 'na', 'none', 'null'])
+
+const tableCells = (line) => line.match(TABLE_ROW_RE)?.[1].split('|').map((cell) => cell.trim()) ?? null
+const meaningful = (value) => !PLACEHOLDERS.has(String(value ?? '').trim().toLowerCase())
+
+function exactTraceabilityTable(text) {
+  const rows = String(text ?? '').split('\n').map(tableCells).filter(Boolean)
+  const headerIndex = rows.findIndex((cells) => cells.includes('change_id'))
+  if (headerIndex < 0) return null
+  const header = rows[headerIndex]
+  const data = rows.slice(headerIndex + 1).filter((cells) => !cells.every((cell) => SEPARATOR_CELL_RE.test(cell)))
+  return { header, rows: data }
+}
+
+const sameColumns = (actual) => actual.length === TRACEABILITY_COLUMNS.length
+  && actual.every((name, index) => name === TRACEABILITY_COLUMNS[index])
+
+/** Pure: the exact phase-1 risk table contract, enforced before later phases can consume it. */
+export function validateTraceabilityTableContract(text) {
+  const table = exactTraceabilityTable(text)
+  if (!table) return { failures: [] }
+  if (!sameColumns(table.header)) {
+    return { failures: [`GitHub traceability table must use the exact columns in this order: ${TRACEABILITY_COLUMNS.join(' | ')}. Found: ${table.header.join(' | ') || '(empty)'}.`] }
+  }
+  if (table.rows.length === 0) return { failures: [] }
+
+  const failures = []
+  table.rows.forEach((cells, index) => {
+    const row = Object.fromEntries(TRACEABILITY_COLUMNS.map((name, column) => [name, cells[column] ?? '']))
+    const id = row.change_id || `row ${index + 1}`
+    if (cells.length !== TRACEABILITY_COLUMNS.length) {
+      failures.push(`GitHub traceability row \`${id}\` has ${cells.length} cells; expected exactly ${TRACEABILITY_COLUMNS.length}.`)
+    }
+    if (!CHANGE_SOURCES.has(row.source)) {
+      failures.push(`GitHub traceability row \`${id}\` carries source \`${row.source || '(empty)'}\`; source must be pull_request or commit.`)
+    }
+    if (!meaningful(row.regression_oracle)) {
+      failures.push(`GitHub traceability row \`${id}\` needs a concrete regression_oracle; a blank or placeholder cannot tell QA what observable would catch the regression.`)
+    }
+    if (String(row.state).toLowerCase() === 'merged' && !RISK_SHAPE_COLUMNS.some((name) => meaningful(row[name]))) {
+      failures.push(`GitHub traceability row \`${id}\` is merged but has no diff-grounded risk shape. Populate at least one of ${RISK_SHAPE_COLUMNS.join(', ')} from the change itself.`)
+    }
+  })
+  return { failures }
+}
+
 // Pure: first-cell values of a Markdown table, skipping header + separator rows.
 export function parseFirstTableCells(text, headerCell) {
   const cells = []

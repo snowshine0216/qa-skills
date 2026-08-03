@@ -9,6 +9,7 @@ const RUN_DIR = '/runs/BCIN-8194/r1'
 const ALL_FAMILIES = ['jira', 'confluence', 'github', 'figma']
 
 const outs = (rows) => rows.filter((row) => row.direction === 'out').map((row) => row.path)
+const ins = (rows) => rows.filter((row) => row.direction === 'in').map((row) => row.path)
 const ctx = (name) => join(RUN_DIR, 'context', name)
 const io = (task) => declaredPhaseIo('phase1', FEATURE, RUN_DIR, task)
 
@@ -44,6 +45,14 @@ describe('phase 1 declares its context evidence, per requested family', () => {
 
   it('declares the figma evidence', () => {
     expect(outs(io(task))).toContain(ctx(`figma_metadata_${FEATURE}.md`))
+  })
+
+  it('declares the provided local-frame manifest as a required phase-1 input', () => {
+    const taskWithLocalFrames = {
+      ...task,
+      provided_figma_frames_manifest: `context/figma_frames_manifest_${FEATURE}.json`,
+    }
+    expect(ins(io(taskWithLocalFrames))).toContain(ctx(`figma_frames_manifest_${FEATURE}.json`))
   })
 
   it('check 3.2 — the phase-1 ledger carries at least 12 declared outputs, not 4', () => {

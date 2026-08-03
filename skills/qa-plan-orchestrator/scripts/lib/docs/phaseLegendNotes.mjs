@@ -13,23 +13,23 @@
 export const PHASE_LEGEND_NOTES = {
   phase_0_runtime_setup: {
     label: 'P0',
-    note: 'reindex catalog + <strong>promote</strong> drafts (novel→reviewed in place; mergeable→LLM fuse into reviewed base) <em>before</em> wiki retrieval; orchestrator-bridge only. Retrieval persists <code>wiki_knowledge_matches</code> (slug + score + matchedTerms) so a retrieval can be re-judged after the fact.',
+    note: 'reindex catalog + <strong>promote</strong> drafts (novel→reviewed in place; mergeable→LLM fuse into reviewed base) <em>before</em> wiki retrieval; orchestrator-bridge only. Explainable relevance gates persist selected and rejected <code>wiki_retrieval_decisions</code> (scores, matched terms, contributions, and rejection reasons) so every retrieval can be re-judged after the fact.',
   },
   phase_0_5_ux_preflight: {
     label: 'P0.5',
-    note: 'Figma preflight gate (only with <code>--figma-url</code>): authenticated → pass · <code>--allow-provisional-ux</code> → PROVISIONAL · else <strong>HALT exit 3</strong>; operator logs in and <code>--resume</code>s',
+    note: 'hash-bound <code>--figma-frames-dir</code> PNGs take precedence and complete the gate as <code>provided_local_frames</code> with no live probe; otherwise a <code>--figma-url</code> requires authenticated access, <code>--allow-provisional-ux</code> marks PROVISIONAL, or the run <strong>HALTs exit 3</strong>',
   },
   phase_1_evidence_gathering: {
     label: 'P1',
-    note: 'spawns the source-family agents in parallel (one <code>SPAWN_MANIFEST</code> · <code>Promise.all</code>) → <code>context/*.md</code>; then normalizes and retrieves sibling QA plans <em>deterministically</em> (<code>sibling-ranker-v1</code>, no LLM ranking) for P2.5 to mine',
+    note: 'spawns the source-family agents in parallel (one <code>SPAWN_MANIFEST</code> · <code>Promise.all</code>) → <code>context/*.md</code>; sibling QA-plan retrieval is <strong>disabled by default</strong> and runs deterministically only with <code>--with-sibling-plans</code>',
   },
   phase_2_artifact_index: {
     label: 'P2',
-    note: 'scans <code>context/</code> and builds <code>artifact_lookup_&lt;KEY&gt;.md</code> — <em>deterministic, no LLM</em>. Every later phase resolves evidence paths through this index rather than globbing the run dir.',
+    note: 'scans material outputs and builds <code>artifact_lookup_&lt;KEY&gt;.md</code> from append-only trace I/O — producers, consumers, declared status, and sibling XMind provenance are evidence-derived; every later phase resolves evidence through this index rather than globbing the run dir.',
   },
   phase_2_5_coverage_spine: {
     label: 'P2.5',
-    note: 'feature type and <code>capability_applicability</code> come only from an operator declaration or persisted decision; an unknown or unconfirmed decision <strong>halts</strong> (there is no inference). Dimensions then source capability-matrix → <strong>sibling QA plans</strong> → taxonomy backstop, with unresolved rows surfaced as top-level <code>unconfirmed[]</code>; <code>operator_overrides</code> merged forward on every regen; on re-entry, the current sibling manifest digest is compared against the persisted spine — matching → reuse, changed → dispatch to a UUID-scoped <code>coverage_spine_resolution_attempts/</code> file (never <code>coverage_spine.json</code> directly) and only swap in after provenance validates, malformed manifest → fail before dispatch (spine untouched)',
+    note: 'feature type and <code>capability_applicability</code> come only from an operator declaration or persisted decision; an unknown or unconfirmed decision <strong>halts</strong> (there is no inference). Dimensions then source capability-matrix → <strong>opt-in selected sibling QA plans</strong> → taxonomy backstop, with unresolved rows surfaced as top-level <code>unconfirmed[]</code>; <code>operator_overrides</code> merge forward on every regen and sibling manifest provenance validates before any spine swap',
   },
   phase_3_coverage_mapping: {
     label: 'P3',

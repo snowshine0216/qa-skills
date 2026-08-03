@@ -64,8 +64,23 @@ Required artifacts (write BOTH):
 
 // Pure: phase-1 artifact requirements for the figma source family (provisional and
 // non-provisional variants).
-function buildFigmaPhase1ArtifactRequirements(featureId, runDir, isFigmaProvisional) {
+function buildLocalFigmaRequirements(featureId, runDir, manifestPath) {
+  const manifestAbs = manifestPath.startsWith('/') ? manifestPath : join(runDir, manifestPath)
+  return `Required: ${join(runDir, 'context', `figma_metadata_${featureId}.md`)}
+   — Read the hash-bound local-frame manifest at ${manifestAbs} and only the copied PNGs under ${join(runDir, 'context', 'figma_frames')}/.
+   — Do NOT open Figma, do not drive a browser, and do not recapture or replace these files. The supplied local bytes are the complete UX source for this run.
+   — Describe UX flows, controls, visibility states, interaction patterns, localization, and trigger gestures only when visible in those PNGs.
+   — Every UX claim MUST cite the literal PNG filename(s) from the manifest in a source_pngs cell or an adjacent [PNG: <filename>] citation. A paragraph with no PNG filename is not grounded UX evidence.
+   — Emit a ## Frame Inventory table with one row per manifest frame and columns filename | sha256 | observations.
+   — Emit a ## Trigger Gestures table with ui_element | actual_gesture | misleading_shorthand | source_pngs; use the literal line _no trigger gestures visible in supplied frames_ when none are visible.
+   — After writing, verify the metadata exists and that every cited PNG filename occurs in the manifest.`
+}
+
+function buildFigmaPhase1ArtifactRequirements(featureId, runDir, isFigmaProvisional, providedFigmaFramesManifest) {
   const ctx = (name) => `${runDir}/context/${name}`
+    if (providedFigmaFramesManifest) {
+      return buildLocalFigmaRequirements(featureId, runDir, providedFigmaFramesManifest)
+    }
     if (isFigmaProvisional) {
       return `Required: ${ctx(`figma_metadata_${featureId}.md`)}
    — UX evidence is PENDING: phase 0.5 could not reach an authenticated Figma session, and the operator explicitly overrode the halt with \`--allow-provisional-ux\`. Do NOT attempt browser capture — do not open or drive a browser against Figma at all.
@@ -98,11 +113,11 @@ function buildFigmaPhase1ArtifactRequirements(featureId, runDir, isFigmaProvisio
 
 // Pure: dispatches to the per-source-family artifact requirements text used in the
 // phase-1 subagent prompt. Batch-5 split of the original single 125-line function.
-export function buildPhase1ArtifactRequirements(sourceFamily, featureId, runDir, hasSupportingArtifacts, isFigmaProvisional = false, { linkedKeys = [], backtestExclusions = null } = {}) {
+export function buildPhase1ArtifactRequirements(sourceFamily, featureId, runDir, hasSupportingArtifacts, isFigmaProvisional = false, { linkedKeys = [], backtestExclusions = null, providedFigmaFramesManifest = null } = {}) {
   const normalized = String(sourceFamily || '').trim().toLowerCase()
   if (normalized === 'jira') return buildJiraPhase1ArtifactRequirements(featureId, runDir, hasSupportingArtifacts, backtestExclusions)
   if (normalized === 'confluence') return buildConfluencePhase1ArtifactRequirements(featureId, runDir)
   if (normalized === 'github') return buildGithubPhase1ArtifactRequirements(featureId, runDir, linkedKeys, backtestExclusions)
-  if (normalized === 'figma') return buildFigmaPhase1ArtifactRequirements(featureId, runDir, isFigmaProvisional)
+  if (normalized === 'figma') return buildFigmaPhase1ArtifactRequirements(featureId, runDir, isFigmaProvisional, providedFigmaFramesManifest)
   return 'Save required artifacts under context/ per the context-coverage-contract.'
 }

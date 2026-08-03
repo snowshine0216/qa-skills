@@ -56,6 +56,24 @@ function fallbackArtifactKind(stem) {
   };
 }
 
+function specialArtifactKind(filename) {
+  const path = String(filename || '').replaceAll('\\', '/')
+  if (path === 'qa_plan_final.xmind' || path.endsWith('/qa_plan_final.xmind')) {
+    return { artifactKey: 'qa_plan_final_xmind', artifactKind: 'Phase 7 final-plan XMind', sourceFamily: 'workflow', policyTag: 'final' }
+  }
+  if (!path.includes('sibling_plans_')) return null
+  if (path.endsWith('.xmind.md')) {
+    return { artifactKey: 'sibling_xmind_markdown', artifactKind: 'sibling XMind derived Markdown', sourceFamily: 'confluence', policyTag: 'sibling_evidence' }
+  }
+  if (path.endsWith('.xmind')) {
+    return { artifactKey: 'sibling_xmind_binary', artifactKind: 'sibling XMind source binary', sourceFamily: 'confluence', policyTag: 'sibling_evidence' }
+  }
+  if (path.endsWith('.page.md')) {
+    return { artifactKey: 'sibling_page_body', artifactKind: 'sibling page body', sourceFamily: 'confluence', policyTag: 'sibling_evidence' }
+  }
+  return null
+}
+
 function inferSourcePhase(filename) {
   const phaseDraft = filename.match(/^qa_plan_(phase\w+)_/i)?.[1]
   const phaseAudit = filename.match(/^coverage_preservation_audit_(phase\w+)_/i)?.[1]
@@ -99,7 +117,7 @@ function findPhaseRequiredBy(requirementIds, task = {}) {
 // task is the run's task.json (or {} when unavailable).
 export function detectArtifactMetadata(filename, task = {}) {
   const stem = basename(filename, '.md');
-  const base = matchArtifactKindRule(stem) ?? fallbackArtifactKind(stem);
+  const base = specialArtifactKind(filename) ?? matchArtifactKindRule(stem) ?? fallbackArtifactKind(stem);
   const filePath = filename.includes('/') ? filename : `context/${filename}`;
   const requirementIds = findRequirementIds(filePath, task);
   return {

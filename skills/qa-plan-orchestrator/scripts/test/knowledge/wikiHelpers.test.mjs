@@ -1,6 +1,6 @@
 // Unit tests for wiki helper functions exported from ../lib/wikiHelpers.mjs
 import { describe, it, expect } from 'vitest'
-import { buildWikiQueryTexts, formatWikiKnowledgeArtifact } from '../../lib/knowledge/wikiHelpers.mjs'
+import { buildWikiQuerySources, buildWikiQueryTexts, formatWikiKnowledgeArtifact } from '../../lib/knowledge/wikiHelpers.mjs'
 
 describe('buildWikiQueryTexts — baseline', () => {
   it('returns featureId when no other inputs are present', () => {
@@ -78,6 +78,31 @@ describe('buildWikiQueryTexts — enriched', () => {
     }
     const result = buildWikiQueryTexts(task, 'BCDA-9155')
     expect(result).toEqual(['BCDA-9155', 'real topic'])
+  })
+})
+
+describe('buildWikiQuerySources — explainable provenance', () => {
+  it('keeps feature key, Jira summary, Confluence title, and operator topics distinct', () => {
+    expect(buildWikiQuerySources({
+      feature_summary: 'Snapshot email toggle',
+      confluence_page_title: 'Snapshot subscription design',
+      deep_research_topics: ['privilege gate', 'mobile version'],
+    }, 'BCIN-8194')).toEqual([
+      { source: 'feature_key', text: 'BCIN-8194' },
+      { source: 'jira_summary', text: 'Snapshot email toggle' },
+      { source: 'confluence_title', text: 'Snapshot subscription design' },
+      { source: 'operator_topic', text: 'privilege gate' },
+      { source: 'operator_topic', text: 'mobile version' },
+    ])
+  })
+
+  it('carries the captured operator request into relevance scoring', () => {
+    expect(buildWikiQuerySources({
+      raw_user_request_text: 'Email suppressed but snapshot still delivered; hide the toggle without privilege.',
+    }, 'BCIN-8194')).toEqual([
+      { source: 'feature_key', text: 'BCIN-8194' },
+      { source: 'operator_topic', text: 'Email suppressed but snapshot still delivered; hide the toggle without privilege.' },
+    ])
   })
 })
 

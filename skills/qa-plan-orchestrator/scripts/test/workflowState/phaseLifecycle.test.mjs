@@ -38,6 +38,26 @@ describe('phase lifecycle preflight', () => {
     })).toEqual({ action: 'open', attempt: 3 })
   })
 
+  it('reopens phase7 when its reached gate is a persisted blocked halt', () => {
+    expect(decidePhaseLifecycle({
+      phaseId: 'phase7',
+      task: {
+        current_phase: 'phase_7_finalization',
+        overall_status: 'blocked',
+        terminal: { status: 'blocked', phase_id: 'phase7' },
+      },
+      openAttempt: null,
+    })).toEqual({ action: 'open', attempt: 1 })
+  })
+
+  it('still skips phase7 after successful finalization', () => {
+    expect(decidePhaseLifecycle({
+      phaseId: 'phase7',
+      task: { current_phase: 'phase_7_finalization', overall_status: 'completed' },
+      openAttempt: null,
+    })).toEqual({ action: 'skip', attempt: 1 })
+  })
+
   it('uses attempt 1 for non-round phases', () => {
     expect(resolveLifecycleAttempt({ phaseId: 'phase3', task: { phase3_round: 9 }, openAttempt: null })).toBe(1)
   })

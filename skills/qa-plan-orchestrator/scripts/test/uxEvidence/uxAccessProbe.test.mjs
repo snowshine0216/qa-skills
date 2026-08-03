@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
-import { mkdtempSync, rmSync, mkdirSync, writeFileSync, readdirSync, existsSync } from 'node:fs'
+import { mkdtempSync, rmSync, mkdirSync, writeFileSync, readdirSync, existsSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { parseProbeResult, probeUxAccess, probeOutputPath, resolveProfileDir } from '../../lib/uxEvidence/uxAccessProbe.mjs'
@@ -120,6 +120,17 @@ describe('probeUxAccess (edge)', () => {
     // … archived to the run-dir root, where it is neither re-hashed into the evidence
     // manifest nor matched by the /figma/i arrival family.
     expect(readdirSync(runDir).filter((f) => f.startsWith('ux_access_probe_pre-decision_'))).toHaveLength(1)
+  })
+
+  it('records the archive as a traced relocation so close-time readers find the real output', async () => {
+    seedProbe(AUTHED)
+    await probeUxAccess(URL, runDir, FID, { dispatchFn: async () => { throw new Error('must not dispatch') } })
+
+    const rows = readFileSync(join(runDir, 'trace.jsonl'), 'utf8').trim().split('\n').map(JSON.parse)
+    const relocation = rows.find((row) => row.kind === 'io' && row.path === probeOutputPath(runDir, FID))
+    expect(relocation.present).toBe(false)
+    expect(relocation.relocated_to).toMatch(/ux_access_probe_pre-decision_/)
+    expect(existsSync(relocation.relocated_to)).toBe(true)
   })
 
   it('a stale unauthenticated probe cannot halt a second --resume forever (the §3 hazard)', async () => {

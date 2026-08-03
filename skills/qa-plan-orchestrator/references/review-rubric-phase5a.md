@@ -25,7 +25,7 @@ Review the draft against the real `context/` artifact set, prove no coverage lea
 - Only do so when source evidence or explicit user direction requires it.
 - Otherwise enrich the plan by preserving, splitting, clarifying, or extending coverage.
 - Self-review the rewritten draft before finishing the round.
-- Rewrite `artifact_lookup_<feature-id>.md` for the successful round so new context artifacts and preserved read-state remain visible.
+- Do not rewrite `artifact_lookup_<feature-id>.md`; the orchestrator regenerates new artifacts and actual read-state from trace I/O after the successful round.
 
 ## Bounded Research Rule
 

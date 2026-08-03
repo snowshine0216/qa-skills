@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { spawnSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { mkdtempSync, rmSync, mkdirSync, writeFileSync, readFileSync, readdirSync, existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve, dirname } from 'node:path'
@@ -38,6 +39,32 @@ describe('phase0_5 (subprocess smoke)', () => {
     const res = spawnSync(process.execPath, [RUN_PHASE, 'phase0_5', 'BCIN-0001', runDir], { timeout: NODE_TIMEOUT_MS, cwd: SKILL_ROOT, encoding: 'utf8' })
     expect(res.status).toBe(0)
     expect(res.stdout).toMatch(/PHASE_0_5_SKIPPED/)
+  })
+
+  it('uses provided local frames before a seeded figma URL and dispatches no live probe', () => {
+    const featureId = 'BCIN-LOCAL'
+    const runDir = makeRunDir(base, { feature_id: featureId, seed_figma_url: 'https://www.figma.com/design/x/Y' })
+    const frameDir = join(runDir, 'context', 'figma_frames')
+    mkdirSync(frameDir, { recursive: true })
+    writeFileSync(join(frameDir, 'frame.png'), 'png')
+    writeFileSync(join(runDir, 'context', `figma_frames_manifest_${featureId}.json`), JSON.stringify({
+      schema_version: 1,
+      source: { kind: 'provided_local', declared_by: 'cli' },
+      frames: [{ filename: 'frame.png', bytes: 3, sha256: createHash('sha256').update('png').digest('hex') }],
+    }))
+
+    const res = spawnSync(process.execPath, [RUN_PHASE, 'phase0_5', featureId, runDir], {
+      timeout: NODE_TIMEOUT_MS,
+      cwd: SKILL_ROOT,
+      encoding: 'utf8',
+      env: { ...process.env, SPAWN_BRIDGE: 'orchestrator' },
+    })
+
+    expect(res.status).toBe(0)
+    expect(res.stdout).toMatch(/PHASE_0_5_COMPLETE: provided_local_frames/)
+    expect(res.stdout).not.toMatch(/SPAWN_MANIFEST/)
+    expect(existsSync(join(runDir, `ux_access_probe_${featureId}.json`))).toBe(false)
+    expect(JSON.parse(readFileSync(join(runDir, 'task.json'), 'utf8')).provisional ?? []).toEqual([])
   })
 
   it('finalizes PROVISIONAL when access fails but --allow-provisional-ux is set', () => {

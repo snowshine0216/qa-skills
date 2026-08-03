@@ -203,7 +203,7 @@ Good (fixture role described, identifier reserved for Pre-Requisites):
 
 ## Supplemental Research Rule
 
-If current evidence is insufficient, do one bounded research pass with `confluence`, `jira-cli`, or `tavily-search`, save the artifact under `context/`, and update `artifact_lookup_<feature-id>.md` before finalizing the draft.
+If current evidence is insufficient, do one bounded research pass with `confluence`, `jira-cli`, or `tavily-search` and save the artifact under `context/`. Do not edit `artifact_lookup_<feature-id>.md`; the orchestrator regenerates its producer/consumer lineage from trace I/O after the phase completes.
 
 ## Support And Gap Coverage
 

@@ -45,6 +45,7 @@ export function defaultTask(featureId, runKey) {
     primary_feature_id: featureId,
     seed_confluence_url: null,
     seed_figma_url: null,
+    provided_figma_frames_manifest: null,
     provisional: [],
     feature_summary: null,
     confluence_page_title: null,

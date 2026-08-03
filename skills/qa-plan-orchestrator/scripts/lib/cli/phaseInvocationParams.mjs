@@ -29,6 +29,7 @@ import { ROUND_TRACKED_PHASES } from '../promptDrafting/phasePaths.mjs'
  * Deliberately excluded, each for its own reason:
  *   FQPO_CDP_URL                 the query string can carry a session token
  *   FQPO_RUN_DIR / _OUTPUT_BASE  already the run's own coordinates
+ *   FQPO_RUN_FLAGS               raw CLI text may contain tokens or local paths
  *   FQPO_CANONICAL_SKILL_ROOT    a local checkout path; noise everywhere else
  *   FQPO_RUN_KEY                 already in run.json
  *   FQPO_*_MAP_DIR               local paths, and not a behaviour switch
@@ -38,16 +39,17 @@ export const TRACED_ENV_FLAGS = Object.freeze([
   'FQPO_AUTO_SKIP_ISSUES',
   'FQPO_DESIGN_INGESTION',
   'FQPO_ENABLE_CAPABILITY_FETCH',
+  'FQPO_ENABLE_SIBLING_PLANS',
   'FQPO_EXHAUSTIVE_DRAFT',
   'FQPO_FEATURE_TYPE',
   'FQPO_FORCE_FILE_ISSUES',
   'FQPO_FORCE_SIBLING_FETCH',
   'FQPO_FORCE_WIKI_COMPILE',
   'FQPO_NO_SIBLING_PLANS',
+  'FQPO_SIBLING_PLANS_MODE_SOURCE',
   'FQPO_PHASE_MAX_ATTEMPTS',
   'FQPO_PROMOTE_CONSUMED_DRAFTS',
   'FQPO_REUSE_EVIDENCE_FROM',
-  'FQPO_RUN_FLAGS',
   'FQPO_SUPPORTING_SOURCES',
   'FQPO_UX_TIER',
   'FQPO_XF_AUDIT_DISABLED_BY_CLI',
@@ -59,7 +61,6 @@ export const TRACED_ENV_FLAGS = Object.freeze([
 // Round counters and draft pointers are handled separately below.
 const TRACED_TASK_FIELDS = Object.freeze([
   'primary_feature_id',
-  'current_phase',
   'overall_status',
   'selected_mode',
   'drafting_mode',
@@ -111,6 +112,8 @@ export function phaseInvocationParams({ phaseId, featureId, runDir, task = {}, e
   const tracedEnv = pick(safeEnv, TRACED_ENV_FLAGS)
 
   const params = {
+    executing_phase: phaseId,
+    ...(!isEmpty(safeTask.current_phase) ? { state_phase_before_entry: safeTask.current_phase } : {}),
     phase_id: phaseId,
     feature_id: featureId,
     run_dir: runDir,

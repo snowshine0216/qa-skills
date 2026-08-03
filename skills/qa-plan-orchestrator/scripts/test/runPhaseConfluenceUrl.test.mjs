@@ -157,6 +157,17 @@ describe('runPhase0 — seed_figma_url → figma source family', () => {
     expect(normalizeRequestedSourceFamilies(task.requested_source_families)).not.toContain('figma')
   })
 
+  it('adds figma when a provided local-frame manifest replaces a live URL', () => {
+    const task = makeTask({
+      seed_figma_url: null,
+      provided_figma_frames_manifest: 'context/figma_frames_manifest_TEST-1.json',
+    })
+
+    applyRequestModel(task, 'TEST-1')
+
+    expect(normalizeRequestedSourceFamilies(task.requested_source_families)).toContain('figma')
+  })
+
   it('does not duplicate figma if already present', () => {
     const task = makeTask({
       seed_figma_url: 'https://www.figma.com/design/abc/test',

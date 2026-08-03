@@ -333,7 +333,7 @@
       <text x="510" y="472" fill="white" font-size="12" font-weight="600" text-anchor="middle">Phase 1 · Evidence Gathering</text>
       <text x="510" y="490" fill="#94a3b8" font-size="9" text-anchor="middle">spawn source-family agents (parallel)</text>
       <text x="510" y="504" fill="#94a3b8" font-size="9" text-anchor="middle">Promise.all() via SPAWN_MANIFEST</text>
-      <text x="510" y="518" fill="#94a3b8" font-size="9" text-anchor="middle">writes context/*.md · normalize+retrieve siblings (deterministic)</text>
+      <text x="510" y="518" fill="#94a3b8" font-size="9" text-anchor="middle">writes context/*.md · siblings disabled unless positively opted in</text>
 
       <!-- Phase 2 -->
       <rect x="360" y="580" width="300" height="80" rx="6" fill="#0f172a"/>
@@ -470,7 +470,7 @@
       <!-- Sibling-plan retrieval (NEW · deterministic, no LLM) -->
       <rect x="1040" y="637" width="390" height="24" rx="5" fill="#0f172a"/>
       <rect x="1040" y="637" width="390" height="24" rx="5" fill="rgba(6, 78, 59, 0.4)" stroke="#34d399" stroke-width="1.5"/>
-      <text x="1235" y="653" fill="white" font-size="9.5" font-weight="600" text-anchor="middle">sibling-plan retrieval · rank + current-key EXCLUDED (deterministic)</text>
+      <text x="1235" y="653" fill="white" font-size="9.5" font-weight="600" text-anchor="middle">opt-in sibling retrieval · default writes disabled v3 manifest, no network</text>
 
       <rect x="1040" y="665" width="390" height="24" rx="5" fill="#0f172a"/>
       <rect x="1040" y="665" width="390" height="24" rx="5" fill="rgba(6, 78, 59, 0.4)" stroke="#34d399" stroke-width="1.5"/>
@@ -626,7 +626,7 @@
     <div class="card">
       <div class="card-header"><div class="card-dot rose"></div><h3>Dedicated Subagents</h3></div>
       <ul>
-        <li>• <strong>qa-spine-resolver</strong> — P2.5 (+ <code>--refine</code> re-resolve); mines dimensions in priority order — legacy capability matrix → <strong>sibling QA plans</strong> (deterministically ranked + current-key-excluded pages from the Confluence <code>0_Feature</code> index, reading <em>only</em> the Phase-1 manifest's selected page/XMind artifacts — never a raw directory glob) → interrogation-taxonomy backstop; selects Surface coordinates verbatim from <code>surface-coordinates.md</code>; emits <code>coverage_spine.json</code> citing <code>sibling:&lt;page-id&gt;#…</code> provenance tokens, validated before <code>source_accounting.sibling_plans</code> can read <code>used</code></li>
+        <li>• <strong>qa-spine-resolver</strong> — P2.5 (+ <code>--refine</code> re-resolve); mines dimensions in priority order — legacy capability matrix → <strong>explicitly enabled sibling QA plans</strong> (manifest-selected artifacts only, never a directory glob) → interrogation-taxonomy backstop; validates every sibling provenance token before source accounting can read <code>used</code></li>
         <li>• <strong>qa-xf-auditor</strong> — P4.5; audits projected XF reservoir; emits verdicts + appendsToDraft</li>
         <li>• <strong>qa-reviewer</strong> — P5a &amp; P5b; report-only; writes delta + audit notes</li>
         <li>• <strong>qa-refactor</strong> — P5a &amp; P5b; edit-only; applies rewrite requests</li>
@@ -641,11 +641,11 @@
       <div class="card-header"><div class="card-dot violet"></div><h3>Phase-Loop Truth Table</h3></div>
       <!-- PHASE_LEGEND:START — generated from PHASE_ORDER by scripts/lib/docs/applyPhaseLegend.mjs · do not hand-edit -->
       <ul>
-        <li data-phase="phase_0_runtime_setup">• <strong>P0</strong> — reindex catalog + <strong>promote</strong> drafts (novel→reviewed in place; mergeable→LLM fuse into reviewed base) <em>before</em> wiki retrieval; orchestrator-bridge only. Retrieval persists <code>wiki_knowledge_matches</code> (slug + score + matchedTerms) so a retrieval can be re-judged after the fact.</li>
-        <li data-phase="phase_0_5_ux_preflight">• <strong>P0.5</strong> — Figma preflight gate (only with <code>--figma-url</code>): authenticated → pass · <code>--allow-provisional-ux</code> → PROVISIONAL · else <strong>HALT exit 3</strong>; operator logs in and <code>--resume</code>s</li>
-        <li data-phase="phase_1_evidence_gathering">• <strong>P1</strong> — spawns the source-family agents in parallel (one <code>SPAWN_MANIFEST</code> · <code>Promise.all</code>) → <code>context/*.md</code>; then normalizes and retrieves sibling QA plans <em>deterministically</em> (<code>sibling-ranker-v1</code>, no LLM ranking) for P2.5 to mine</li>
-        <li data-phase="phase_2_artifact_index">• <strong>P2</strong> — scans <code>context/</code> and builds <code>artifact_lookup_&lt;KEY&gt;.md</code> — <em>deterministic, no LLM</em>. Every later phase resolves evidence paths through this index rather than globbing the run dir.</li>
-        <li data-phase="phase_2_5_coverage_spine">• <strong>P2.5</strong> — feature type and <code>capability_applicability</code> come only from an operator declaration or persisted decision; an unknown or unconfirmed decision <strong>halts</strong> (there is no inference). Dimensions then source capability-matrix → <strong>sibling QA plans</strong> → taxonomy backstop, with unresolved rows surfaced as top-level <code>unconfirmed[]</code>; <code>operator_overrides</code> merged forward on every regen; on re-entry, the current sibling manifest digest is compared against the persisted spine — matching → reuse, changed → dispatch to a UUID-scoped <code>coverage_spine_resolution_attempts/</code> file (never <code>coverage_spine.json</code> directly) and only swap in after provenance validates, malformed manifest → fail before dispatch (spine untouched)</li>
+        <li data-phase="phase_0_runtime_setup">• <strong>P0</strong> — reindex catalog + <strong>promote</strong> drafts (novel→reviewed in place; mergeable→LLM fuse into reviewed base) <em>before</em> wiki retrieval; orchestrator-bridge only. Explainable relevance gates persist selected and rejected <code>wiki_retrieval_decisions</code> (scores, matched terms, contributions, and rejection reasons) so every retrieval can be re-judged after the fact.</li>
+        <li data-phase="phase_0_5_ux_preflight">• <strong>P0.5</strong> — hash-bound <code>--figma-frames-dir</code> PNGs take precedence and complete the gate as <code>provided_local_frames</code> with no live probe; otherwise a <code>--figma-url</code> requires authenticated access, <code>--allow-provisional-ux</code> marks PROVISIONAL, or the run <strong>HALTs exit 3</strong></li>
+        <li data-phase="phase_1_evidence_gathering">• <strong>P1</strong> — spawns the source-family agents in parallel (one <code>SPAWN_MANIFEST</code> · <code>Promise.all</code>) → <code>context/*.md</code>; sibling QA-plan retrieval is <strong>disabled by default</strong> and runs deterministically only with <code>--with-sibling-plans</code></li>
+        <li data-phase="phase_2_artifact_index">• <strong>P2</strong> — scans material outputs and builds <code>artifact_lookup_&lt;KEY&gt;.md</code> from append-only trace I/O — producers, consumers, declared status, and sibling XMind provenance are evidence-derived; every later phase resolves evidence through this index rather than globbing the run dir.</li>
+        <li data-phase="phase_2_5_coverage_spine">• <strong>P2.5</strong> — feature type and <code>capability_applicability</code> come only from an operator declaration or persisted decision; an unknown or unconfirmed decision <strong>halts</strong> (there is no inference). Dimensions then source capability-matrix → <strong>opt-in selected sibling QA plans</strong> → taxonomy backstop, with unresolved rows surfaced as top-level <code>unconfirmed[]</code>; <code>operator_overrides</code> merge forward on every regen and sibling manifest provenance validates before any spine swap</li>
         <li data-phase="phase_3_coverage_mapping">• <strong>P3</strong> — ledger seeded from spine rows; every wiki article dispositioned in <strong>## Prior Knowledge Applied</strong> (validator-gated); then <strong>priority budget</strong> → task.priority_budget</li>
         <li data-phase="phase_4a_subcategory_draft">• <strong>P4a</strong> — candidate draft. Exhaustive mode shards a draft per relevant spine value; legacy mode is a single-pass subcategory draft. <em>No reviewer in this branch</em> — deterministic validators retain Applies-to values selected from spine <code>platform_matrix</code>. → <code>drafts/qa_plan_phase4a_r{N}.md</code></li>
         <li data-phase="phase_4c_compress">• <strong>P4c</strong> — <strong>conditional — exhaustive mode only.</strong> Compresses same-behavior candidate scenarios into one Iterates-carrying scenario, keeping them separate on divergent expected results. This is the phase that makes the pipeline 14 executed rather than 13 unconditional.</li>
@@ -879,7 +879,7 @@
       <text x="32" y="292" fill="#94a3b8" font-size="8.5" text-anchor="start">• malformed current manifest → FAIL before dispatch, existing spine preserved</text>
       <text x="32" y="308" fill="#94a3b8" font-size="8.5" text-anchor="start">• digest mismatch → dispatch to coverage_spine_resolution_attempts/ (never the spine directly)</text>
       <text x="32" y="324" fill="#94a3b8" font-size="8.5" text-anchor="start">• invalid attempt → renamed &lt;attempt-id&gt;.invalid.json + errors recorded; redispatch mints a new id</text>
-      <text x="32" y="340" fill="#94a3b8" font-size="8.5" text-anchor="start">• FQPO_FORCE_SIBLING_FETCH=1 → new generation; force refresh can never expose stale Markdown</text>
+      <text x="32" y="340" fill="#94a3b8" font-size="8.5" text-anchor="start">• --with-sibling-plans enables retrieval; force refresh then creates a new generation</text>
       <text x="32" y="356" fill="#64748b" font-size="8" text-anchor="start">• a page whose OWN key equals the current Jira key is excluded; mentions elsewhere are NOT excluded</text>
 
       <!-- Panel 2: offline evaluation gate -->

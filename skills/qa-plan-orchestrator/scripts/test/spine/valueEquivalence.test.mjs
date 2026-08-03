@@ -150,6 +150,21 @@ describe('evidenceResolver — frozen-inventory injection at the pure boundary',
     expect(result.equivalence_status).toBe('verified')
   })
 
+  it('accepts a function-resolved artifact fragment whose fragment contains spaces', () => {
+    const evidenceId = 'github_traceability_TEST.md#Report vs Snapshot default'
+    const inventoryFn = (id) => id === evidenceId
+    inventoryFn.mechanismMatches = ({ evidence_id, locator, quote }) =>
+      evidence_id === evidenceId && locator === 'src/shared#branch' && quote === 'Both values enter this branch'
+    const decisions = {
+      ...decisionsFor('P1'),
+      collapse_evidence: { group: groundedCollapse(evidenceId) },
+    }
+
+    const result = partitionDimension(twoMemberDimension, decisions, inventoryFn)
+
+    expect(result.equivalence_status).toBe('verified')
+  })
+
   it('throws when a P1 collapse is unresolvable against a function inventory', () => {
     const inventoryFn = () => false
     expect(() => partitionDimension(twoMemberDimension, decisionsFor('P1'), inventoryFn))

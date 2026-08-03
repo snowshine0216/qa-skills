@@ -62,8 +62,10 @@ export async function buildFrozenEvidenceResolver(contextDir, featureId) {
   resolves.mechanismMatches = ({ evidence_id, locator, quote }) => {
     const { base } = splitArtifactReference(evidence_id)
     const direct = contents.get(base) ?? contents.get(`${base}.md`)
-    const content = direct ?? [...contents.values()].find((body) => body.includes(evidence_id)) ?? ''
-    return content.includes(locator) && content.includes(quote)
+    const candidates = direct === undefined
+      ? [...contents.values()].filter((body) => body.includes(evidence_id))
+      : [direct]
+    return candidates.some((body) => body.includes(locator) && body.includes(quote))
   }
   return resolves
 }

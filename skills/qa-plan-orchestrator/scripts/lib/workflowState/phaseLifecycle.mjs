@@ -26,9 +26,12 @@ export function decidePhaseLifecycle({ phaseId, task = {}, openAttempt = null, r
 
   const gate = PHASE_TO_GATE[phaseId]
   const rerunRequested = String(task.return_to_phase || '').trim().toLowerCase() === phaseId
+  const blockedRetryRequested = task.overall_status === 'blocked' &&
+    task.terminal?.status === 'blocked' &&
+    String(task.terminal?.phase_id || '').trim().toLowerCase() === phaseId
   // Use >= semantics: skip if gate has been reached OR passed
   const gateReached = gate && (isPhasePast(task.current_phase, gate) || task.current_phase === gate)
-  if (gateReached && !rerunRequested) {
+  if (gateReached && !rerunRequested && !blockedRetryRequested) {
     return { action: 'skip', attempt }
   }
 

@@ -316,6 +316,13 @@ describe('GET /api/artifact', () => {
       .toBe(createHash('sha256').update(ARTIFACT_BODY).digest('hex'))
   })
 
+  it('renders Markdown through the safe server adapter without changing the artifact bytes', async () => {
+    const response = await get(`${query('context/evidence.md')}&view=rendered`)
+    expect(response.status).toBe(200)
+    expect(response.json()).toMatchObject({ kind: 'markdown', html: '<h1>a real artifact</h1>\n<p>with bytes</p>\n' })
+    expect(readFileSync(join(runDir, 'context', 'evidence.md'), 'utf8')).toBe(ARTIFACT_BODY)
+  })
+
   it('refuses to serve JSON artifacts containing persisted credentials', async () => {
     const sensitive = join(mainRoot, 'output', SKILL, FEATURE, 'runs', RUN_ID, 'profiles_snapshot.json')
     writeFileSync(sensitive, JSON.stringify({ profiles: { default: { password: 'do-not-serve' } } }))

@@ -90,6 +90,10 @@ const normalizeDraftPath = (runDir, draftPath) => {
 
 // Per-phase reads that neither the state files nor the prerequisite gate cover.
 const DECLARED_INPUTS = {
+  phase1: (_featureId, runDir, task) => {
+    const manifest = normalizeDraftPath(runDir, task?.provided_figma_frames_manifest)
+    return manifest ? [{ path: manifest, declared: true }] : []
+  },
   // runPhase0_5.mjs readCarriedForwardUxEvidence: `stat(metadataPath)` with a
   // `() => 0` fallback — the absence is the answer, hence optional.
   phase0_5: (featureId, runDir) => [

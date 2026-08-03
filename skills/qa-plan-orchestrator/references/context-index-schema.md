@@ -1,5 +1,15 @@
 # Context Index Schema
 
+## Artifact Lookup Lineage
+
+`artifact_lookup_<feature-id>.md` is orchestrator-owned. Its producer and consumer columns
+come only from append-only trace `io` rows; an existing file with no matching I/O evidence is
+labelled `untraced`, never assigned to a phase by filename. Policy requirements remain a
+separate column from actual consumption. Sibling XMind rows join `_fetch.json` by
+`artifact_id` and expose page/attachment/version/filename, binary and converted hashes,
+source token, and generation digest. An XMind under `sibling_plans_*` without a manifest row
+fails the lookup refresh closed. Agents must not edit phase checkmarks or consumption claims.
+
 ## Feature Summary
 
 - plain-language summary

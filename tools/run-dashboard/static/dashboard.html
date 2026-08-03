@@ -268,6 +268,13 @@ table.prompts td a{word-break:break-all}
 .ann-popover-excerpt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;line-height:1.7;color:var(--text)}
 .ann-popover-location{margin-top:4px;font-size:9px;line-height:1.45;word-break:break-all;color:var(--dimmer)}
 .ann-popover-new{width:100%;margin-top:9px}
+.archive-overlay{position:fixed;inset:0;z-index:180;background:rgba(0,0,0,.68);display:grid;place-items:center;padding:16px}
+.archive-dialog{width:min(480px,100%);border:1px solid var(--rule-hi);background:var(--panel);box-shadow:0 20px 60px rgba(0,0,0,.55);padding:18px}
+.archive-dialog h3{margin:0 0 10px;color:var(--amber);font-size:14px}.archive-dialog .ann-body-text{max-height:120px;overflow:auto}
+.archive-dialog-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
+.markdown-toolbar{display:flex;gap:6px;margin-bottom:12px}.markdown-rendered{font:13px/1.65 system-ui,sans-serif;color:var(--text)}
+.markdown-rendered h1,.markdown-rendered h2,.markdown-rendered h3{color:var(--cyan);margin:1.2em 0 .5em}.markdown-rendered table{width:100%;border-collapse:collapse}
+.markdown-rendered th,.markdown-rendered td{border:1px solid var(--rule);padding:6px 8px;text-align:left}.markdown-rendered pre{overflow:auto;background:var(--bg);padding:10px}
 
 .hidden{display:none!important}
 .foot{color:var(--dimmer);font-size:10px;padding:26px 20px 0;border-top:1px solid var(--rule);margin-top:34px;line-height:1.9}
@@ -912,7 +919,8 @@ function paramsBlock(invocation) {
     el('h5', { cls: 'sub-h', text: 'parameters it was called with' }),
     el('p', { cls: 'entry', text: invocation.entry || '' }),
     el('dl', { cls: 'kv params' }, invocation.params.flatMap((param) => [
-      el('dt', { text: param.key }),
+      el('dt', { text: param.key === 'executing_phase' ? 'executing phase'
+        : param.key === 'state_phase_before_entry' ? 'state phase before entry' : param.key }),
       el('dd', { cls: 'val', text: param.value }),
     ])),
   ])
@@ -1077,7 +1085,9 @@ function llmBlock(run, calls) {
     body.appendChild(el('tr', {}, [
       el('td', { cls: 'nowrap', text: 'attempt ' + call.attempt }),
       el('td', { text: call.agent_name || 'unnamed' }),
-      el('td', {}, [call.model ? tag(call.model, 'cyan') : el('span', { cls: 'fainter', title: call.model_reason || '', text: 'unmeasurable' })]),
+      el('td', {}, [call.model
+        ? el('span', {}, [tag(call.model, 'cyan'), ' ', el('span', { cls: 'fainter', text: call.model_source || 'source unknown' })])
+        : el('span', { cls: 'fainter', title: call.model_reason || '', text: 'unknown · ' + (call.model_source || 'source unknown') })]),
       // A token count that could not be measured is not zero. It says so, and
       // it says why — schema.mjs's whole {value, measurable, reason} shape
       // exists to stop the collapse to 0.
@@ -1098,6 +1108,56 @@ function llmBlock(run, calls) {
       el('th', { text: 'Prompt' }), el('th', { text: 'Manifest' }), el('th', { text: 'Output' }),
     ])]),
     body,
+  ])
+}
+
+function wikiDecisionTable(run, rows, disposition) {
+  const body = el('tbody')
+  for (const row of rows) {
+    const title = row.title || row.slug
+    const label = disposition === 'selected'
+      ? artifactAnchor(run, `context/wiki_knowledge_${run.feature}.md`, title)
+      : el('span', { text: title })
+    const contributions = (row.scoreContributions || []).map((item) => (
+      `${item.term}:${item.field} +${item.value} (df ${row.documentFrequency?.[item.term] ?? '—'})`
+    )).concat([
+      row.exactKeyBonus ? `exact key +${row.exactKeyBonus}` : null,
+      row.exactPhraseBonus ? `exact phrase +${row.exactPhraseBonus}` : null,
+    ].filter(Boolean)).join('; ')
+    const reason = [
+      row.reason || row.rejectionReason || row.acceptanceGate?.reason || disposition,
+      ...(row.scoreAdjustments || []).map((item) => `${item.code}: ${item.scoreBefore}→${item.scoreAfter}`),
+    ].filter(Boolean).join('; ')
+    body.appendChild(el('tr', { cls: `wiki-${disposition}` }, [
+      el('td', {}, [label]),
+      el('td', { cls: 'num', text: typeof row.score === 'number' ? String(row.score) : '—' }),
+      el('td', { text: (row.matchedTerms || []).join(', ') || '—' }),
+      el('td', { cls: 'muted', text: contributions || 'legacy score only' }),
+      el('td', { cls: 'num', text: typeof row.coverageRatio === 'number' ? String(row.coverageRatio) : '—' }),
+      el('td', { text: row.acceptanceGate?.gate || 'legacy' }),
+      el('td', { text: reason }),
+    ]))
+  }
+  return el('table', {}, [
+    el('thead', {}, [el('tr', {}, [
+      el('th', { text: 'Article' }), el('th', { text: 'Score' }), el('th', { text: 'Matched terms' }),
+      el('th', { text: 'Contributions / DF' }), el('th', { text: 'Coverage' }), el('th', { text: 'Gate' }), el('th', { text: 'Reason' }),
+    ])]),
+    body,
+  ])
+}
+
+function wikiRetrievalBlock(run) {
+  const retrieval = run.wiki_retrieval
+  if (!retrieval) return null
+  const decisions = retrieval.decisions || []
+  const selected = decisions.filter((row) => row.disposition === 'selected')
+  const rejected = decisions.filter((row) => row.disposition === 'rejected')
+  return el('div', { cls: 'blk wiki-retrieval' }, [
+    el('h4', { text: 'wiki retrieval explanation' }),
+    el('div', { cls: 'filt-grp' }, (retrieval.query_sources || []).map((row) => tag(`${row.source} · ${row.text}`, 'cyan'))),
+    selected.length ? el('div', {}, [el('h5', { cls: 'sub-h', text: 'selected' }), wikiDecisionTable(run, selected, 'selected')]) : null,
+    rejected.length ? el('div', {}, [el('h5', { cls: 'sub-h', text: 'rejected' }), wikiDecisionTable(run, rejected, 'rejected')]) : null,
   ])
 }
 
@@ -1181,6 +1241,11 @@ function phaseRow(run, phase) {
       el('span', { cls: 'when', text: violation.type + '  ·  ' + violation.gate }),
       el('pre', { text: violation.detail }),
     ])))))
+  }
+
+  if (phase.stage === 'phase0') {
+    const retrieval = wikiRetrievalBlock(run)
+    if (retrieval) body.appendChild(retrieval)
   }
 
   const declared = phase.attempts.reduce((totals, attempt) => ({
@@ -1791,6 +1856,50 @@ const repositionAnnotationPopover = () => {
 window.addEventListener('resize', repositionAnnotationPopover)
 window.addEventListener('scroll', repositionAnnotationPopover, true)
 
+function openArchiveDialog(existing, onConfirm, returnFocus) {
+  const excerpt = String(existing.body || '').slice(0, 240)
+  let closed = false
+  const close = () => {
+    if (closed) return
+    closed = true
+    document.removeEventListener('keydown', onKeyDown)
+    overlay.remove()
+    if (returnFocus && returnFocus.isConnected) returnFocus.focus()
+  }
+  const onKeyDown = (event) => {
+    if (event.key === 'Escape') close()
+  }
+  const confirm = el('button', {
+    cls: 'chip save confirm-archive', type: 'button', text: 'Archive',
+    on: { click: loud(async () => {
+      confirm.disabled = true
+      try {
+        await onConfirm()
+        close()
+      } catch (error) {
+        confirm.disabled = false
+        throw error
+      }
+    }) },
+  })
+  const cancel = el('button', {
+    cls: 'chip cancel-archive', type: 'button', text: 'Cancel', on: { click: close },
+  })
+  const dialog = el('div', {
+    cls: 'archive-dialog', role: 'alertdialog', 'aria-modal': 'true',
+    'aria-labelledby': 'archive-dialog-title', 'aria-describedby': 'archive-dialog-description',
+  }, [
+    el('h3', { id: 'archive-dialog-title', text: 'Archive annotation?' }),
+    el('p', { id: 'archive-dialog-description', text: 'This removes the annotation from the current view but preserves every revision in the append-only audit history.' }),
+    el('pre', { cls: 'ann-body-text', text: excerpt }),
+    el('div', { cls: 'archive-dialog-actions' }, [cancel, confirm]),
+  ])
+  const overlay = el('div', { cls: 'archive-overlay' }, [dialog])
+  document.body.appendChild(overlay)
+  document.addEventListener('keydown', onKeyDown)
+  cancel.focus()
+}
+
 function annotationEditor(run, target, existing, options = {}) {
   const bodyBox = el('textarea', { cls: 'ann-body', rows: '4', placeholder: 'what did you find here?' })
   if (existing) bodyBox.value = existing.body
@@ -1831,15 +1940,15 @@ function annotationEditor(run, target, existing, options = {}) {
       el('span', { cls: 'lbl', text: 'severity' }),
       ...chips,
       el('span', { cls: 'spacer' }),
-      // Append-only: retracting writes a NEW record, it does not erase one.
+      // Append-only: archiving writes a NEW record, it does not erase one.
       existing ? el('button', {
-        cls: 'chip', type: 'button', text: 'retract',
-        on: { click: loud(() => options.onSave({
-          annotation_id: existing.annotation_id,
-          target: { skill: run.skill, feature: run.feature, run_id: run.run_id, ...target },
-          retracted: true,
-          body: '',
-        })) },
+        cls: 'chip archive-annotation', type: 'button', text: 'Archive annotation',
+        on: { click: loud((event) => openArchiveDialog(existing, () => options.onSave({
+            annotation_id: existing.annotation_id,
+            target: { skill: run.skill, feature: run.feature, run_id: run.run_id, ...target },
+            retracted: true,
+            body: '',
+          }), event.currentTarget)) },
       }) : null,
       save,
       el('button', { cls: 'chip', type: 'button', text: 'cancel', on: { click: loud(options.onCancel) } }),
@@ -2200,7 +2309,7 @@ async function openArtifact(artifact, url) {
   const response = await fetch(url)
   const contentType = response.headers.get('content-type') || ''
   const isPng = response.ok && contentType.toLowerCase().startsWith('image/png')
-  const payload = isPng
+  let payload = isPng
     ? { kind: 'image', objectUrl: URL.createObjectURL(await response.blob()) }
     : await response.text()
   if (!current(issued)) {
@@ -2215,6 +2324,19 @@ async function openArtifact(artifact, url) {
     try { const parsed = JSON.parse(payload); detail = `${parsed.error}: ${parsed.detail}` } catch { /* not JSON; show it raw */ }
     showFailure(new Error(`${artifact.name} could not be served (HTTP ${response.status}) — ${detail}`))
     return
+  }
+  const isMarkdown = /\.md$/i.test(String(artifact.name || ''))
+    && !String(artifact.name || '').startsWith('artifact_lookup_')
+  if (isMarkdown && !isPng) {
+    const renderedUrl = new URL(url, window.location.href)
+    renderedUrl.searchParams.set('view', 'rendered')
+    const rendered = await fetch(renderedUrl.pathname + renderedUrl.search)
+    if (rendered.ok) {
+      const document = await rendered.json()
+      if (document.kind === 'markdown' && typeof document.html === 'string') {
+        payload = { kind: 'markdown', raw: payload, html: document.html }
+      }
+    }
   }
   releaseArtifactObjectUrl()
   if (isPng) state.artifactObjectUrl = payload.objectUrl
@@ -2262,6 +2384,29 @@ function artifactViewerContent(run, artifact, status, text) {
       alt: artifact.name || 'PNG artifact',
       style: 'display:block;max-width:100%;height:auto;margin:0 auto',
     }))
+    return node
+  }
+  if (status === 200 && text && text.kind === 'markdown') {
+    const rendered = el('div', { cls: 'markdown-rendered' })
+    const parsed = new DOMParser().parseFromString(text.html, 'text/html')
+    for (const child of [...parsed.body.childNodes]) rendered.appendChild(document.importNode(child, true))
+    const raw = el('pre', { cls: 'markdown-raw', text: text.raw })
+    raw.hidden = true
+    const renderedButton = el('button', {
+      cls: 'chip', type: 'button', text: 'Rendered', 'aria-label': 'Show rendered Markdown', 'aria-pressed': 'true',
+    })
+    const rawButton = el('button', {
+      cls: 'chip', type: 'button', text: 'Raw', 'aria-label': 'Show raw Markdown', 'aria-pressed': 'false',
+    })
+    const select = (showRendered) => {
+      rendered.hidden = !showRendered
+      raw.hidden = showRendered
+      renderedButton.setAttribute('aria-pressed', String(showRendered))
+      rawButton.setAttribute('aria-pressed', String(!showRendered))
+    }
+    renderedButton.addEventListener('click', () => select(true))
+    rawButton.addEventListener('click', () => select(false))
+    node.append(el('div', { cls: 'markdown-toolbar' }, [renderedButton, rawButton]), rendered, raw)
     return node
   }
   const content = status === 200 ? String(text) : 'could not read this artifact: ' + text

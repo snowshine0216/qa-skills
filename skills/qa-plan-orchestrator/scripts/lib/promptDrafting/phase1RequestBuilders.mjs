@@ -44,7 +44,14 @@ export function buildPhase1Request(sourceFamily, featureId, runDir, run, task, o
 
 function buildPhase1Task(sourceFamily, featureId, runDir, hasSupportingArtifacts, task = {}, options = {}) {
   const refBlock = getPhaseReferenceInstructions('phase1', SKILL_ROOT)
-  const artifactReqs = buildPhase1ArtifactRequirements(sourceFamily, featureId, runDir, hasSupportingArtifacts, hasFigmaPendingMarker(task), options)
+  const artifactReqs = buildPhase1ArtifactRequirements(
+    sourceFamily,
+    featureId,
+    runDir,
+    hasSupportingArtifacts,
+    hasFigmaPendingMarker(task),
+    { ...options, providedFigmaFramesManifest: task.provided_figma_frames_manifest },
+  )
   const normalized = String(sourceFamily || '').trim().toLowerCase()
   const rawFigmaUrl = task.seed_figma_url
   const validFigmaUrl = rawFigmaUrl && /^https?:\/\/.+/.test(rawFigmaUrl) ? rawFigmaUrl : null

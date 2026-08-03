@@ -149,7 +149,7 @@ describe('buildSpineResolverPrompt — sibling plans (spec §8, Task 16: manifes
 
   it('lists exactly the 2 selected artifact paths + _fetch.json, never "read every"', () => {
     const { manifest, absPaths } = manifestFixture()
-    const prompt = buildSpineResolverPrompt({ featureId: 'BCIN-8337', runDir: '/run', decision: {}, siblingManifest: manifest })
+    const prompt = buildSpineResolverPrompt({ featureId: 'BCIN-8337', runDir: '/run', decision: {}, siblingManifest: manifest, siblingPlansOff: false })
     expect(prompt).toContain(join('/run', 'context', 'sibling_plans_BCIN-8337', '_fetch.json'))
     expect(prompt).toContain(absPaths[0])
     expect(prompt).toContain(absPaths[1])
@@ -158,7 +158,7 @@ describe('buildSpineResolverPrompt — sibling plans (spec §8, Task 16: manifes
 
   it('carries the untrusted-evidence warning (spec §6) and the two citation token forms', () => {
     const { manifest } = manifestFixture()
-    const prompt = buildSpineResolverPrompt({ featureId: 'BCIN-8337', runDir: '/run', decision: {}, siblingManifest: manifest })
+    const prompt = buildSpineResolverPrompt({ featureId: 'BCIN-8337', runDir: '/run', decision: {}, siblingManifest: manifest, siblingPlansOff: false })
     expect(prompt).toMatch(/untrusted/i)
     expect(prompt).toMatch(/never (follow|treat).*instruction/i)
     expect(prompt).toMatch(/override/i)
@@ -167,7 +167,7 @@ describe('buildSpineResolverPrompt — sibling plans (spec §8, Task 16: manifes
   })
 
   it('says there are no sibling plans (never a directory to glob) when the manifest is null', () => {
-    const prompt = buildSpineResolverPrompt({ featureId: 'BCIN-8337', runDir: '/run', decision: {} })
+    const prompt = buildSpineResolverPrompt({ featureId: 'BCIN-8337', runDir: '/run', decision: {}, siblingPlansOff: false })
     expect(prompt).toMatch(/no sibling plans/i)
     expect(prompt).not.toContain(join('/run', 'context', 'sibling_plans_BCIN-8337'))
     expect(prompt).not.toMatch(/read every/i)
@@ -177,6 +177,7 @@ describe('buildSpineResolverPrompt — sibling plans (spec §8, Task 16: manifes
     const prompt = buildSpineResolverPrompt({
       featureId: 'BCIN-8337', runDir: '/run', decision: {},
       siblingManifest: { schema_version: 2, selected: [], artifacts: [] },
+      siblingPlansOff: false,
     })
     expect(prompt).toMatch(/no sibling plans/i)
   })

@@ -65,8 +65,8 @@ export const EVIDENCE_SOURCE_FILES = [
   'scripts/lib/context/contextSourcePolicy.mjs',
   'scripts/lib/context/contextSpawnPolicyContract.mjs',
   'scripts/lib/context/requiredReferenceFetch.mjs',
-  // artifactLookup.mjs leaf
   'scripts/lib/artifact/artifactMetadataRules.mjs',
+  ...['scripts/lib/artifact/artifactTraceProjection.mjs', 'scripts/lib/artifact/artifactSiblingLineage.mjs', 'scripts/lib/sibling/manifest.mjs', 'scripts/lib/sibling/manifestRows.mjs', 'scripts/lib/sibling/canonicalJson.mjs'],
 ]
 
 async function fileExists(path) {

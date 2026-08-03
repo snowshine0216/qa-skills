@@ -52,4 +52,13 @@ describe('detectArtifactMetadata', () => {
     expect(metadata.satisfiesUserRequest).toBe('no')
     expect(metadata.phaseRequiredBy).toBe('—')
   })
+
+  it.each([
+    ['context/sibling_plans_BCIN-1/generations/p/g/plan.xmind', 'sibling XMind source binary'],
+    ['context/sibling_plans_BCIN-1/generations/p/g/plan.xmind.md', 'sibling XMind derived Markdown'],
+    ['context/sibling_plans_BCIN-1/generations/p/g/42.page.md', 'sibling page body'],
+    ['qa_plan_final.xmind', 'Phase 7 final-plan XMind'],
+  ])('distinguishes %s as %s', (filename, artifactKind) => {
+    expect(detectArtifactMetadata(filename, {}).artifactKind).toBe(artifactKind)
+  })
 })

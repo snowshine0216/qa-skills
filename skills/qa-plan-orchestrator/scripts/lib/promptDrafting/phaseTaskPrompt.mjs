@@ -150,7 +150,7 @@ ${refBlock}
 
 Requirements:
 - Follow the script-driven artifact contract.
-- Update artifact lookup columns for artifacts you read when applicable.
+- Do not edit artifact-lookup phase columns or checkmarks. The orchestrator regenerates producer and consumer claims from append-only trace I/O after each completed phase.
 - Use only the shared skills \`confluence\`, \`jira-cli\`, and \`tavily-search\` for any bounded supplemental research.
 - Return the written artifact paths in the session result.
 

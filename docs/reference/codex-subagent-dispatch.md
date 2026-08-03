@@ -15,12 +15,22 @@ For every request in `manifest.requests`:
    Codex. Their `tools: []` contracts are provenance trust boundaries, which
    Codex's inherited tools cannot enforce; keep those lanes on the existing
    hardened runtime until a parent-level tool denial is available.
-3. Run independent requests concurrently, then wait for all of them.
-4. If `request.openclaw.args.output_file` is present and the task expects a
+3. Before publishing any subagent response, write the parent-attested receipt
+   at `request.openclaw.args.dispatch_receipt_path`. The child must not author
+   this file. Write JSON with exactly these coordinates and provenance fields:
+   `schema_version: 1`, `runtime: "codex"`, `agent_id` from `args.label`,
+   `agent_type` from `openclaw.agentName` (or `"default"` when absent), the actual `model`,
+   `model_source: "parent_attested_runtime"`, `profile_digest` as the SHA-256
+   of the selected `.codex/agents/<agentName>.toml`, `dispatched_at` as an ISO
+   timestamp, and `output_path` copied byte-for-byte from `args.output_file`.
+   If the parent cannot attest the runtime/model, leave the receipt absent; the
+   dashboard will report honest unknown rather than borrowing a Claude model.
+4. Run independent requests concurrently, then wait for all of them.
+5. If `request.openclaw.args.output_file` is present and the task expects a
    response handoff, write the response exactly there. If the task tells the
    subagent to create its own artifact, verify that artifact instead; do not
    overwrite it with a chat response.
-5. Re-run the script with its documented `--resume`, `--post`, or
+6. Re-run the script with its documented `--resume`, `--post`, or
    `--llm-output` option only after all required outputs exist.
 
 The existing `SUBAGENT_RUNTIME` setting remains a Copilot/Claude dispatch

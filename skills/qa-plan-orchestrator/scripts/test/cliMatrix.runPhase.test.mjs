@@ -83,7 +83,7 @@ describe('runPhase.mjs — generic exit-code translation (runPhaseCli.mjs:347, N
     // The sibling-plan lane runs to completion on stdout BEFORE
     // postValidatePhase1 throws (the "already ready" resume reaches it in
     // full); REMEDIATION_REQUIRED is the halt marker, on stderr (never stdout).
-    expect(markerSequence(res.stdout, res.stderr)).toEqual(['PHASE_1_SIBLING_RETRIEVAL', 'PHASE_1_SIBLING_PLANS', 'REMEDIATION_REQUIRED'])
+    expect(markerSequence(res.stdout, res.stderr)).toEqual(['PHASE_1_SIBLING_PLANS', 'REMEDIATION_REQUIRED'])
   }, TWO_SPAWN_BUDGET_MS)
 })
 
@@ -124,7 +124,6 @@ describe('runPhase.mjs — marker-order traces', () => {
     // wrote no context/ artifacts) are now in vocabulary — the full real
     // sequence, not just the terminal marker. Stream-pinned: all on stdout.
     expect(streamTrace(res)).toEqual([
-      { stream: 'stdout', marker: 'PHASE_1_SIBLING_RETRIEVAL' },
       { stream: 'stdout', marker: 'PHASE_1_SIBLING_PLANS' },
       { stream: 'stdout', marker: 'PHASE_1_ARTIFACT_WARNING' },
       { stream: 'stdout', marker: 'PHASE_1_COMPLETE' },

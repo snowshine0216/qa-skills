@@ -6,7 +6,7 @@
 // never-finished, because resolveOrDispatchSpine returned the spine it had just
 // read and never re-entered runSingleAgent.
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
-import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { foldLlmRecords } from '../../../../../lib/run-trace/llm.mjs'
@@ -67,6 +67,33 @@ describe('closeOpenLlmCalls — the sweep at stage close', () => {
     expect(folded.lifecycle).toBe('failed')
     expect(folded.reason).toContain('never_written.md')
     expect(isUnmeasurable(folded.tokens)).toBe(true)
+  })
+
+  it('completes from a traced relocation and exposes the real archived output path', async () => {
+    const outputFile = join(runDir, 'ux_access_probe_BCIN-8194.json')
+    const archived = join(runDir, 'ux_access_probe_pre-decision_20260801.json')
+    await dispatchInto(runDir, outputFile)
+    writeFileSync(outputFile, '{"reached":true}', 'utf8')
+    renameSync(outputFile, archived)
+    appendFileSync(join(runDir, 'trace.jsonl'), JSON.stringify({
+      schema_version: 1,
+      kind: 'io',
+      ts: '2026-08-01T00:00:00.000Z',
+      stage: 'phase4a',
+      attempt: 1,
+      direction: 'out',
+      path: outputFile,
+      declared: true,
+      present: false,
+      relocated_to: archived,
+    }) + '\n')
+
+    await closeOpenLlmCalls(runDir, { phaseId: 'phase4a', attempt: 1 })
+
+    const [folded] = foldLlmRecords(llmOf(runDir))
+    expect(folded.lifecycle).toBe('completed')
+    expect(folded.output_path).toBe(archived)
+    expect(folded.reason).toContain('relocated from')
   })
 
   it('is idempotent — a call already completed by the spawn hook is not swept again', async () => {

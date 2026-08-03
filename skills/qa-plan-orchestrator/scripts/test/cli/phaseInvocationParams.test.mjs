@@ -24,6 +24,15 @@ describe('phaseInvocationParams — the parameters', () => {
     expect(call().params).toMatchObject({ feature_id: FEATURE, run_dir: RUN_DIR, phase_id: 'phase4a' })
   })
 
+  it.each([
+    ['phase0_5', 'phase_0_runtime_setup'],
+    ['phase1', 'phase_0_5_ux_preflight'],
+  ])('separates executing %s from prior persisted state %s', (phaseId, prior) => {
+    const params = call({ phaseId, task: { current_phase: prior } }).params
+    expect(params).toMatchObject({ executing_phase: phaseId, state_phase_before_entry: prior })
+    expect(params).not.toHaveProperty('current_phase')
+  })
+
   it('carries the routing and mode decisions that change what a phase does', () => {
     const task = {
       selected_mode: 'full',
@@ -93,6 +102,15 @@ describe('phaseInvocationParams — the env allowlist is a redaction boundary', 
 
   it('keeps FQPO_CDP_URL off the allowlist — its query string can carry a session token', () => {
     expect(TRACED_ENV_FLAGS).not.toContain('FQPO_CDP_URL')
+  })
+
+  it('keeps raw CLI text off the allowlist because it can contain tokens and operator paths', () => {
+    const env = {
+      FQPO_RUN_FLAGS: 'BCIN-8194 --figma-frames-dir /Users/operator/private/frames --confluence-url https://x?token=secret',
+    }
+    expect(TRACED_ENV_FLAGS).not.toContain('FQPO_RUN_FLAGS')
+    expect(JSON.stringify(call({ env }).params)).not.toContain('/Users/operator/private')
+    expect(JSON.stringify(call({ env }).params)).not.toContain('token=secret')
   })
 
   it('omits the env key entirely when no traced flag is set', () => {

@@ -26,7 +26,7 @@ import { buildFrozenEvidenceResolver, evaluateSpineFixtureGate } from '../postVa
 import { normalizeObjectsManifest } from './fixtureFeasibilityContract.mjs'
 import { emitObjectsManifest } from '../objectsManifestEmitter.mjs'
 import { traceMaterializedInput } from '../cli/materializedInputTrace.mjs'
-import { parseQaPlan } from '../../../../qa-browser-test/scripts/lib/test-plan/parseQaPlan.mjs'
+import { executionScenariosFromPlan } from './executionPlanProjection.mjs'
 import { buildExecutionContract } from './executionContractBuilder.mjs'
 import { validateExecutionContract } from './executionContractSchema.mjs'
 import { resolveObservableSubstitutions } from './observabilityContract.mjs'
@@ -167,7 +167,7 @@ export async function prepareExecutionContract({ featureId, runDir, planText, so
   const contract = buildExecutionContract({
     featureId,
     planSha256: createHash('sha256').update(String(planText)).digest('hex'),
-    scenarios: parseQaPlan(String(planText)).scenarios,
+    scenarios: executionScenariosFromPlan(planText),
     riskVectors: parsed.riskVectors ?? [],
     idMigrations: parsed.idMigrations,
     deferredCoverage: parseDeferredCoverage(ledgerJson),

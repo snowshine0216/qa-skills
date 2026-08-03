@@ -135,6 +135,8 @@ function prepareTaskForPhase0(task, featureId) {
   applySeedConfluenceUrl(task, process.env.FQPO_SEED_CONFLUENCE_URL)
   const seededTask = applyFigmaUrlSeed(task, process.env.FQPO_SEED_FIGMA_URL)
   if (seededTask !== task) task.seed_figma_url = seededTask.seed_figma_url
+  const localManifest = String(process.env.FQPO_FIGMA_FRAMES_MANIFEST || '').trim()
+  if (localManifest) task.provided_figma_frames_manifest = localManifest
   applyRequestModel(task, featureId)
   assertSupportOnlyMode(task)
   const nextRunKey = String(process.env.FQPO_RUN_KEY || task.run_key || '').trim()

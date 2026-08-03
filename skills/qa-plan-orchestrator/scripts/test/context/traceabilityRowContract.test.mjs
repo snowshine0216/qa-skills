@@ -9,7 +9,11 @@
 // value rather than the traceability row that caused it. These cases pin the
 // rejection at phase 1, where the cause is still visible.
 import { describe, it, expect } from 'vitest'
-import { validateTraceabilityChangeIdCells } from '../../lib/context/traceabilityRowContract.mjs'
+import {
+  TRACEABILITY_COLUMNS,
+  validateTraceabilityChangeIdCells,
+  validateTraceabilityTableContract,
+} from '../../lib/context/traceabilityRowContract.mjs'
 
 const table = (...changeIdCells) => [
   '## GitHub Traceability',
@@ -139,5 +143,62 @@ describe('validateTraceabilityChangeIdCells — a bare second id is still a seco
 
   it('does not read a trailing date as a joined second id (no separator)', () => {
     expect(validateTraceabilityChangeIdCells(table('PR-16224 merged 20260714')).failures).toEqual([])
+  })
+})
+
+const fullTable = ({ header = TRACEABILITY_COLUMNS, rows = [] } = {}) => [
+  `| ${header.join(' | ')} |`,
+  `| ${header.map(() => '---').join(' | ')} |`,
+  ...rows.map((row) => `| ${row.join(' | ')} |`),
+].join('\n')
+
+const validRow = (overrides = {}) => {
+  const values = {
+    change_id: 'PR-16224', source: 'pull_request', state: 'merged', component: 'subscription editor',
+    changed_condition: 'unchecked email no longer suppresses snapshot creation', shared_consumers: '—',
+    state_transition: 'checked -> unchecked', boundary: '—', surfaces: 'Library web',
+    regression_oracle: 'Assert the snapshot arrives while no email is sent',
+    ...overrides,
+  }
+  return TRACEABILITY_COLUMNS.map((name) => values[name])
+}
+
+describe('validateTraceabilityTableContract — blocking risk schema', () => {
+  it('accepts the exact documented schema with a concrete oracle and risk shape', () => {
+    expect(validateTraceabilityTableContract(fullTable({ rows: [validRow()] })).failures).toEqual([])
+  })
+
+  it('rejects a missing or reordered required header', () => {
+    const missing = TRACEABILITY_COLUMNS.filter((name) => name !== 'regression_oracle')
+    const reordered = [...TRACEABILITY_COLUMNS]
+    ;[reordered[3], reordered[4]] = [reordered[4], reordered[3]]
+    expect(validateTraceabilityTableContract(fullTable({ header: missing })).failures.join(' ')).toMatch(/exact columns/i)
+    expect(validateTraceabilityTableContract(fullTable({ header: reordered })).failures.join(' ')).toMatch(/exact columns/i)
+  })
+
+  it.each(['pull request', 'branch', 'issue'])('rejects invalid source %s', (source) => {
+    const failures = validateTraceabilityTableContract(fullTable({ rows: [validRow({ source })] })).failures
+    expect(failures.join(' ')).toMatch(/source/)
+  })
+
+  it('rejects a blank or placeholder regression oracle', () => {
+    for (const regression_oracle of ['', '—', 'N/A']) {
+      expect(validateTraceabilityTableContract(fullTable({ rows: [validRow({ regression_oracle })] })).failures.join(' ')).toMatch(/regression_oracle/)
+    }
+  })
+
+  it('rejects a merged row with no meaningful risk-shape field', () => {
+    const failures = validateTraceabilityTableContract(fullTable({ rows: [validRow({
+      changed_condition: '—', shared_consumers: '—', state_transition: '—', boundary: '—', surfaces: '—',
+    })] })).failures
+    expect(failures.join(' ')).toMatch(/risk shape/i)
+  })
+
+  it('allows an open row to carry only its re-check oracle', () => {
+    const row = validRow({
+      state: 'open', changed_condition: '—', shared_consumers: '—', state_transition: '—', boundary: '—', surfaces: '—',
+      regression_oracle: 'Re-check whether the toggle is hidden after this pull request lands',
+    })
+    expect(validateTraceabilityTableContract(fullTable({ rows: [row] })).failures).toEqual([])
   })
 })

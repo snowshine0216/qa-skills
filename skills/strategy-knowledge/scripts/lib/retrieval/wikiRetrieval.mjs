@@ -8,7 +8,8 @@ import { buildCatalog } from '../catalog/catalogBuilder.mjs'
 import { writeCatalogAndIndex } from '../catalog/catalogWriter.mjs'
 import { tokenize } from './tokenBagOverlap.mjs'
 import { filterByTokenBag, buildScoredEntries } from '../xf-reservoir/xfReservoirFilter.mjs'
-import { applySameFeaturePenalty, filterSubstantiveTerms, scoreEntry } from './wikiScore.mjs'
+import { applySameFeaturePenalty, filterSubstantiveTerms, rankExplainableEntries, scoreEntry } from './wikiScore.mjs'
+import { projectRejectedWikiRow, projectRetainedWikiRow } from './wikiResultProjection.mjs'
 
 /**
  * Search the knowledge catalog by keyword query.
@@ -135,45 +136,36 @@ export async function retrieve(knowledgeDir, query, opts = {}) {
   const baseScored = queryProvided && !hasQuery && !useTokenBag
     ? eligible.map((entry) => ({ entry, score: 0, matchedTerms: [] }))
     : built.scored
-  const scored = baseScored.map((row) => applySameFeaturePenalty(row, opts.featureId))
+  const explainable = Array.isArray(opts.querySources) && opts.querySources.length > 0
+  const scored = explainable
+    ? rankExplainableEntries(tokenBagSurvivors ?? eligible, opts.querySources, { featureId: opts.featureId })
+    : baseScored.map((row) => applySameFeaturePenalty(row, opts.featureId))
   const { mode } = built
 
   scored.sort((a, b) => b.score - a.score)
 
-  const retained = scored.filter(({ score }) => (!queryProvided || score > 0) && score >= minScore)
+  const retained = scored.filter((row) => (
+    (!queryProvided || row.score > 0)
+    && row.score >= minScore
+    && (!explainable || row.acceptanceGate.accepted)
+  ))
   const rejectedScored = scored.filter((row) => !retained.includes(row))
 
   const topEntries = retained.slice(0, limit)
 
   // Load article bodies
-  const articles = topEntries.map(({ entry, score, matchedTerms, scoreAdjustments = [] }) => {
+  const articles = topEntries.map((row) => {
+    const { entry, score, matchedTerms, scoreAdjustments = [] } = row
     let body = ''
     try {
       body = readFileSync(join(knowledgeDir, entry.body_path), 'utf-8')
     } catch {
       // Non-fatal — return empty body
     }
-    return {
-      slug: entry.slug,
-      title: entry.title,
-      type: entry.type,
-      tags: Array.isArray(entry.tags) ? entry.tags : [],
-      body,
-      status: entry.status,
-      score,
-      matchedTerms,
-      scoreAdjustments,
-    }
+    return projectRetainedWikiRow({ ...row, score, matchedTerms, scoreAdjustments }, body)
   })
 
-  const rejectedArticles = rejectedScored.map(({ entry, score, matchedTerms, scoreAdjustments = [] }) => ({
-    slug: entry.slug,
-    title: entry.title,
-    score,
-    matchedTerms,
-    scoreAdjustments,
-    reason: score <= 0 ? 'no_substantive_overlap' : 'below_min_score',
-  }))
+  const rejectedArticles = rejectedScored.map(projectRejectedWikiRow)
 
   // Write telemetry (non-fatal)
   writeTelemetry(knowledgeDir, query, articles.length, type, mode)

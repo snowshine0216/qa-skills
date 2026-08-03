@@ -1,3 +1,24 @@
+## [0.15.95.0] - 2026-08-03
+
+### Added
+
+- **QA-plan orchestration accepts hash-verified local Figma PNG folders.** `--figma-frames-dir` creates self-contained evidence, bypasses live UX probing, and requires authored UX claims to cite captured PNG basenames.
+- **Run provenance is reviewable from durable records.** Parent-attested Codex dispatch receipts, trace-derived artifact producers/consumers, explainable wiki retrieval decisions, and manifest-backed sibling-plan lineage are exposed to reports and the dashboard.
+
+### Changed
+
+- **Sibling-plan retrieval is default-off and explicitly opt-in.** Disabled runs make no sibling network calls and retain a typed, auditable outcome while the enabled benchmark path remains supported.
+- **Markdown artifacts render safely by default with an accessible raw view.** Phase cards distinguish the executing phase from prior persisted state, and annotation archival requires confirmation while preserving append-only history.
+
+### Fixed
+
+- **BCIN-8194 exit planning preserves runnable coverage without promoting explanatory stubs.** Blocked Phase 7 resumes reopen correctly, Out of Scope entries stay visible but do not become execution campaigns, design-contract evidence resolves across all matching artifacts, and artifact fragments may contain spaces.
+- **The BCIN-8194 annotation verifier makes the normal-lane exit gate reproducible.** It checks local UX evidence, citations, report links, model provenance, wiki selection, GitHub risks, trace lineage, sibling state, feature coverage, and safe rendering independently.
+
+### Security
+
+- **Untrusted plan evidence and rendered Markdown fail closed.** Local frames are contained and hashed, unsafe active content is rejected, and model or artifact provenance is never guessed when the durable evidence is absent.
+
 ## [0.15.94.0] - 2026-08-02
 
 ### Changed

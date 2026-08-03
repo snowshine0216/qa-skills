@@ -348,14 +348,14 @@ describe('finalizeSpineContract — pendingReview stamping (Item 5.5)', () => {
 // end to end. It is the switch that made the BCIN-8194 backtest run (FQPO_NO_SIBLING_PLANS=1)
 // legible: with siblings withheld the manifest's selections were never put in front
 // of the resolver, so an uncited selection is the switch working, not evidence ignored.
-describe('finalizeSpineContract — FQPO_NO_SIBLING_PLANS nulls the manifest for the consumption check', () => {
+describe('finalizeSpineContract — default-off sibling mode nulls the manifest for the consumption check', () => {
   const SIBLING_MANIFEST_WITH_SELECTIONS = {
     manifest: { selected: [{ feature_key: 'BCIN-1', artifact_ids: ['sib-a1', 'sib-a2'] }] },
     manifestPath: 'output/x/context/sibling_plans_X/_fetch.json',
     manifestError: null,
   }
 
-  function finalizeWithUncitedSiblings() {
+  function finalizeWithUncitedSiblings(siblingPlansOff = true) {
     const candidateSpine = { feature_key: 'X', dimensions: [], platform_matrix: [] }
     return finalizeSpineContract({
       candidateSpine,
@@ -366,39 +366,29 @@ describe('finalizeSpineContract — FQPO_NO_SIBLING_PLANS nulls the manifest for
       siblingManifest: SIBLING_MANIFEST_WITH_SELECTIONS,
       taxonomy: readableTaxonomy,
       mode: 'fresh',
+      siblingPlansOff,
     })
   }
 
-  const withEnv = (value, fn) => {
-    const previous = process.env.FQPO_NO_SIBLING_PLANS
-    if (value === undefined) delete process.env.FQPO_NO_SIBLING_PLANS
-    else process.env.FQPO_NO_SIBLING_PLANS = value
-    try { return fn() } finally {
-      if (previous === undefined) delete process.env.FQPO_NO_SIBLING_PLANS
-      else process.env.FQPO_NO_SIBLING_PLANS = previous
-    }
-  }
-
-  it('reports SIBLING_EVIDENCE_NOT_CITED when siblings were offered and none was cited (flag off)', () => {
-    const result = withEnv(undefined, finalizeWithUncitedSiblings)
+  it('reports SIBLING_EVIDENCE_NOT_CITED when siblings were explicitly enabled and none was cited', () => {
+    const result = finalizeWithUncitedSiblings(false)
     expect(result.diagnostics.siblingConsumption).not.toBeNull()
     expect(result.diagnostics.siblingConsumption.code).toBe('SIBLING_EVIDENCE_NOT_CITED')
     expect(result.diagnostics.siblingConsumption.message).toContain('selected 2 artifact(s)')
   })
 
-  it('reports nothing for the SAME inputs when the operator withheld siblings (flag on)', () => {
-    const result = withEnv('1', finalizeWithUncitedSiblings)
+  it('reports nothing for the same inputs in the default disabled mode', () => {
+    const result = finalizeWithUncitedSiblings(true)
     expect(result.diagnostics.siblingConsumption).toBeNull()
   })
 
-  it('treats a falsy flag value as siblings-enabled', () => {
-    expect(withEnv('0', finalizeWithUncitedSiblings).diagnostics.siblingConsumption?.code).toBe('SIBLING_EVIDENCE_NOT_CITED')
-    expect(withEnv('', finalizeWithUncitedSiblings).diagnostics.siblingConsumption?.code).toBe('SIBLING_EVIDENCE_NOT_CITED')
+  it('defaults to disabled when the caller omits the mode', () => {
+    expect(finalizeWithUncitedSiblings().diagnostics.siblingConsumption).toBeNull()
   })
 
   it('nulls only the consumption check\'s view — source_accounting still records the real manifest outcome', () => {
-    const off = withEnv(undefined, finalizeWithUncitedSiblings)
-    const on = withEnv('1', finalizeWithUncitedSiblings)
+    const off = finalizeWithUncitedSiblings(false)
+    const on = finalizeWithUncitedSiblings(true)
     const siblingRow = (r) => r.spine.source_accounting.find((e) => e.source === 'sibling_plans')
     expect(siblingRow(on)).toEqual(siblingRow(off))
   })

@@ -17,6 +17,23 @@ import {
 
 const SCHEMA_VERSION = 2
 
+export function buildDisabledSiblingManifest({ modeSource = 'default', createdAt = new Date().toISOString() } = {}) {
+  return {
+    schema_version: 3,
+    outcome: 'disabled',
+    mode_source: modeSource,
+    created_at: createdAt,
+    generation_id: null,
+    generation_path: null,
+    selected: [],
+    rejected: [],
+    artifacts: [],
+    failures: [],
+    count: 0,
+    usable_artifact_count: 0,
+  }
+}
+
 // A manifest-declared 'used' outcome is only trustworthy when at least one
 // usable Markdown artifact actually exists (spec §7 outcome semantics).
 // Defense in depth: the caller (retrieve.mjs) is expected to already compute

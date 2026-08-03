@@ -304,6 +304,7 @@ describe('runSingleAgent — orchestrator mode', () => {
     expect(manifest.requests[0].openclaw.args.task).toBe('Test prompt')
     expect(manifest.requests[0].openclaw.args.label).toBe('my-agent')
     expect(manifest.requests[0].openclaw.args.output_file).toBe(outputFile)
+    expect(manifest.requests[0].openclaw.args.dispatch_receipt_path).toBe(`${outputFile}.dispatch-receipt.json`)
   })
 
   it('reuses an existing single-agent output and does not emit a manifest', async () => {

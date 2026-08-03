@@ -10,6 +10,7 @@
 // set, and a token profile nothing reconciled. See CLAUDE.md "Spawn Bridge".
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
+import { dispatchReceiptPath } from '../../../../lib/run-trace/agentRegistry.mjs'
 import { assertAgentIdentity } from './spawn/assertAgentIdentity.mjs'
 import { recordLlmCompletion, recordLlmDispatch, recordPromptSidecar } from './trace/llmTrace.mjs'
 import { ensureUsageSidecars } from './spawn/usageSidecars.mjs'
@@ -98,7 +99,15 @@ function buildOrchManifest(agents) {
     requests: agents.map((a) => ({
       openclaw: {
         ...(a.agentName ? { agentName: a.agentName } : {}),
-        args: { task: a.prompt, label: a.agentId, mode: 'run', runtime: 'subagent', output_file: a.outputFile, ...(a.outputDraftPath ? { output_draft_path: a.outputDraftPath } : {}) },
+        args: {
+          task: a.prompt,
+          label: a.agentId,
+          mode: 'run',
+          runtime: 'subagent',
+          output_file: a.outputFile,
+          dispatch_receipt_path: dispatchReceiptPath(a.outputFile),
+          ...(a.outputDraftPath ? { output_draft_path: a.outputDraftPath } : {}),
+        },
       },
     })),
   }

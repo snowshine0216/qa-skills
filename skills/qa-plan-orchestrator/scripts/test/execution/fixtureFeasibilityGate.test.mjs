@@ -167,6 +167,29 @@ describe('buildFixtureFeasibilityChecks — feasibility and observability gates'
     const checks = await runGate()
     expect(checks[0].result.ok).toBe(true)
   })
+
+  it('resolves a design-contract mechanism when an earlier artifact also mentions the contract id', async () => {
+    writeFileSync(join(runDir, 'context', 'aaa_coverage_ledger.md'), 'CT11 is mapped to selector coverage.\n')
+    writeFileSync(join(runDir, 'context', `design_contracts_${FEATURE}.md`), [
+      '| Contract ID | Excerpt |',
+      '| --- | --- |',
+      '| CT11 | File option uses hasWebScheduleFilePrivilege |',
+    ].join('\n'))
+    const dimension = p1Dimension({
+      evidence_ids: ['CT11'],
+      collapse_mechanism: {
+        kind: 'shared-path',
+        evidence_id: 'CT11',
+        locator: 'hasWebScheduleFilePrivilege',
+        quote: 'File option uses hasWebScheduleFilePrivilege',
+      },
+    })
+    writeFileSync(join(runDir, 'coverage_spine.json'), spineWith(dimension))
+
+    const checks = await runGate()
+
+    expect(checks[0].result.ok).toBe(true)
+  })
 })
 
 // Finding 3 (review round 1): the gate read only the plural `feasibility.routes[]`

@@ -320,3 +320,57 @@ describe('artifact lookup paths are clickable in the artifact viewer', () => {
     expect(node.textContent).toContain('github_context')
   })
 })
+
+describe('Markdown artifact viewer', () => {
+  it('defaults Markdown to safe Rendered mode and offers an accessible Raw toggle', () => {
+    const artifact = { name: 'qa_plan.md', path: `${RUN_DIR}/qa_plan.md` }
+    const node = win.artifactViewerContent(detail().run, artifact, 200, {
+      kind: 'markdown',
+      raw: '# Plan\n\nraw body',
+      html: '<h1>Plan</h1>\n<p>raw body</p>\n',
+    })
+
+    expect(node.querySelector('.markdown-rendered h1').textContent).toBe('Plan')
+    const rendered = node.querySelector('[aria-label="Show rendered Markdown"]')
+    const raw = node.querySelector('[aria-label="Show raw Markdown"]')
+    expect(rendered.getAttribute('aria-pressed')).toBe('true')
+    raw.click()
+    expect(node.textContent).toContain('# Plan')
+    expect(raw.getAttribute('aria-pressed')).toBe('true')
+  })
+})
+
+describe('Phase 0 wiki retrieval explanation', () => {
+  it('shows query-source chips and selected/rejected decisions without linking rejected rows', () => {
+    const view = detail()
+    const run = {
+      ...view.run,
+      wiki_retrieval: {
+        query_sources: [{ source: 'jira_summary', text: 'snapshot email notification' }],
+        decisions: [
+          {
+            slug: 'history-list', title: 'History List subscription', disposition: 'selected', score: 21,
+            matchedTerms: ['snapshot', 'subscription'], coverageRatio: 0.5,
+            scoreContributions: [{ term: 'snapshot', field: 'title', value: 5.2 }],
+            documentFrequency: { snapshot: 4 },
+            acceptanceGate: { accepted: true, gate: 'coherent_multi_term', reason: null },
+          },
+          {
+            slug: 'multi-selection', title: 'Multi-selection snapshots', disposition: 'rejected', score: 4,
+            matchedTerms: ['snapshot'], coverageRatio: 0.1,
+            acceptanceGate: { accepted: false, gate: 'coherent_multi_term', reason: 'insufficient_coherent_overlap' },
+          },
+        ],
+      },
+    }
+    const phase = { ...view.phases[0], stage: 'phase0' }
+    const node = win.phaseRow(run, phase)
+
+    expect(node.textContent).toContain('jira_summary · snapshot email notification')
+    expect(node.textContent).toContain('selected')
+    expect(node.textContent).toContain('insufficient_coherent_overlap')
+    expect(node.textContent).toContain('snapshot:title +5.2 (df 4)')
+    expect(node.querySelectorAll('.wiki-selected a')).toHaveLength(1)
+    expect(node.querySelectorAll('.wiki-rejected a')).toHaveLength(0)
+  })
+})

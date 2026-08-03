@@ -5,7 +5,7 @@
 import { readdir, readFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { fileExists } from '../../../../../lib/json-io.mjs'
-import { validateTraceabilityChangeIdCells } from '../context/traceabilityRowContract.mjs'
+import { validateTraceabilityChangeIdCells, validateTraceabilityTableContract } from '../context/traceabilityRowContract.mjs'
 import { validateTraceabilityChangeStates, validateTraceabilityRowDistinctness } from '../context/traceabilityChangeState.mjs'
 import { evaluateEvidenceCompleteness, evaluateSourceArtifactCompleteness } from '../context/contextEvidenceCompletenessContract.mjs'
 import { evaluateSpawnPolicy } from '../context/contextSpawnPolicyContract.mjs'
@@ -92,6 +92,7 @@ async function validateGithubTraceabilityRows(runDir, featureId) {
     return [`GitHub traceability artifact ${traceabilityPath} exists but could not be read (${err.code || err.message}) — refusing to report it clean, because an unreadable artifact resolves to zero change ids downstream and the failure would resurface phases later against whatever cited them.`]
   }
   return [
+    ...validateTraceabilityTableContract(text).failures,
     ...validateTraceabilityChangeIdCells(text).failures,
     ...validateTraceabilityChangeStates(text).failures,
     ...validateTraceabilityRowDistinctness(text).failures,

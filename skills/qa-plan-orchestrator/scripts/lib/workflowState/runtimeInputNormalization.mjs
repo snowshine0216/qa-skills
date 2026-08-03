@@ -57,7 +57,9 @@ export function ensureRequestedSourceFamilies(task) {
   if (String(task.seed_confluence_url || '').trim() && !normalized.includes('confluence')) {
     normalized.push('confluence')
   }
-  if (String(task.seed_figma_url || '').trim() && !normalized.includes('figma')) {
+  const hasFigmaEvidence = String(task.seed_figma_url || '').trim()
+    || String(task.provided_figma_frames_manifest || '').trim()
+  if (hasFigmaEvidence && !normalized.includes('figma')) {
     normalized.push('figma')
   }
   task.requested_source_families = normalized

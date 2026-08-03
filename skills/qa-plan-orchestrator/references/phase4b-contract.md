@@ -157,7 +157,7 @@ the Phase 6 rubric):
 - Use local run artifacts first.
 - When grouping evidence is still insufficient, do at most one bounded supplemental research pass.
 - Save any new research artifact under `context/` using the `research_phase4b_<feature-id>_*.md` pattern.
-- Update `artifact_lookup_<feature-id>.md` for the artifacts read in the round.
+- Do not edit `artifact_lookup_<feature-id>.md`; the orchestrator regenerates actual producer/consumer lineage from trace I/O after the round.
 
 ## Anti-Compression Rule
 

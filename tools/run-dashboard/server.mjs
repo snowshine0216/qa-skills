@@ -56,6 +56,7 @@ import { skillProfile } from './skillRegistry.mjs'
 import { resolveExecutionContract } from '../../lib/run-trace/executionContract.mjs'
 import { credentialFindingsInText } from '../../lib/credentialExposure.mjs'
 import { discoverCredentialValues } from '../../lib/credentialExposureIo.mjs'
+import { renderMarkdown } from './markdownRenderer.mjs'
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 const PAGE = join(SCRIPT_DIR, 'static', 'dashboard.html')
@@ -452,6 +453,9 @@ function routeArtifact(res, { mainRoot, query }) {
     : []
   if (credentialFindings.length > 0) {
     return sendError(res, 403, 'SENSITIVE_ARTIFACT', `${requested} contains persisted runtime credentials and cannot be served`)
+  }
+  if (query.get('view') === 'rendered' && /\.md$/i.test(target)) {
+    return sendJson(res, 200, { kind: 'markdown', html: renderMarkdown(bytes.toString('utf8')) })
   }
   res.writeHead(200, {
     'content-type': artifactContentType(target),

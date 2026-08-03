@@ -154,13 +154,18 @@ describe('interrogation-taxonomy conditional mode-state bank (Task 3)', () => {
 // dimension; on the BCIN-8194 backtest the operator chose to spend that budget
 // elsewhere and treat sibling plans as an offline concern.
 describe('siblingPlansDisabled', () => {
-  it('is off by default and on only for explicit truthy values', () => {
-    expect(siblingPlansDisabled({})).toBe(false)
-    expect(siblingPlansDisabled({ FQPO_NO_SIBLING_PLANS: '' })).toBe(false)
-    expect(siblingPlansDisabled({ FQPO_NO_SIBLING_PLANS: '0' })).toBe(false)
+  it('is on by default and disabled only by the explicit positive opt-in', () => {
+    expect(siblingPlansDisabled({})).toBe(true)
+    expect(siblingPlansDisabled({ FQPO_ENABLE_SIBLING_PLANS: '' })).toBe(true)
+    expect(siblingPlansDisabled({ FQPO_ENABLE_SIBLING_PLANS: '0' })).toBe(true)
+    expect(siblingPlansDisabled({ FQPO_ENABLE_SIBLING_PLANS: '1' })).toBe(false)
+    expect(siblingPlansDisabled({ FQPO_ENABLE_SIBLING_PLANS: 'true' })).toBe(false)
     expect(siblingPlansDisabled({ FQPO_NO_SIBLING_PLANS: '1' })).toBe(true)
-    expect(siblingPlansDisabled({ FQPO_NO_SIBLING_PLANS: 'true' })).toBe(true)
-    expect(siblingPlansDisabled({ FQPO_NO_SIBLING_PLANS: 'YES' })).toBe(true)
+  })
+
+  it('rejects simultaneous positive and legacy negative switches', () => {
+    expect(() => siblingPlansDisabled({ FQPO_ENABLE_SIBLING_PLANS: '1', FQPO_NO_SIBLING_PLANS: '1' }))
+      .toThrow(/cannot both be enabled/)
   })
 })
 
@@ -189,8 +194,8 @@ describe('siblingPlansBlock when siblings are withheld', () => {
 
   it('says WITHHELD, not "none selected" — the resolver must not go looking', () => {
     const lines = siblingPlansBlock({ ...args, disabled: true }).join('\n')
-    expect(lines).toContain('WITHHELD')
-    expect(lines).toContain('FQPO_NO_SIBLING_PLANS')
+    expect(lines).toContain('DISABLED')
+    expect(lines).toContain('FQPO_ENABLE_SIBLING_PLANS')
     expect(lines).toContain('2 sibling artifact(s) were selected')
     expect(lines).not.toContain('there are no sibling plans selected')
   })
@@ -212,7 +217,7 @@ describe('buildSpineResolverPrompt honours siblingPlansOff', () => {
   }
 
   it('drops the sibling artifact list from the assembled prompt', () => {
-    expect(buildSpineResolverPrompt({ ...base })).toContain('5158043649.page.md')
+    expect(buildSpineResolverPrompt({ ...base, siblingPlansOff: false })).toContain('5158043649.page.md')
     expect(buildSpineResolverPrompt({ ...base, siblingPlansOff: true })).not.toContain('5158043649.page.md')
   })
 

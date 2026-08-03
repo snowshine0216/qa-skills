@@ -563,3 +563,50 @@ describe('phase annotation entry', () => {
     expect(host.querySelector('#phases').textContent).toContain('✎ 1')
   })
 })
+
+describe('confirmed append-only annotation archive', () => {
+  const existing = {
+    annotation_id: 'ann-archive', severity: 'error', body: 'email suppression needs review', author: 'qa',
+    target: { kind: 'phase', ref: 'phase4a', label: 'phase4a' },
+  }
+  const run = { skill: 'qa-plan-orchestrator', feature: 'BCIN-8194', run_id: 'run-a' }
+
+  function mount(onSave = () => {}) {
+    const editor = win.annotationEditor(run, existing.target, existing, { onSave, onCancel: () => {} })
+    win.document.body.appendChild(editor)
+    return editor
+  }
+
+  it('does not POST on Archive annotation until an explicit confirmation', async () => {
+    const saves = []
+    const editor = mount((payload) => saves.push(payload))
+
+    editor.querySelector('.archive-annotation').click()
+    await flush()
+
+    expect(saves).toEqual([])
+    const dialog = win.document.querySelector('.archive-dialog')
+    expect(dialog.getAttribute('role')).toBe('alertdialog')
+    expect(dialog.textContent).toContain('email suppression needs review')
+    expect(dialog.textContent).toContain('audit history')
+
+    dialog.querySelector('.confirm-archive').click()
+    await flush()
+    expect(saves).toHaveLength(1)
+    expect(saves[0]).toMatchObject({ annotation_id: 'ann-archive', retracted: true, body: '' })
+  })
+
+  it.each(['Cancel', 'Escape'])('%s preserves the current annotation without a revision', async (action) => {
+    const saves = []
+    const editor = mount((payload) => saves.push(payload))
+    editor.querySelector('.archive-annotation').click()
+    await flush()
+
+    if (action === 'Cancel') win.document.querySelector('.archive-dialog .cancel-archive').click()
+    else win.document.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+
+    expect(saves).toEqual([])
+    expect(win.document.querySelector('.archive-dialog')).toBeNull()
+    expect(editor.querySelector('textarea').value).toBe(existing.body)
+  })
+})

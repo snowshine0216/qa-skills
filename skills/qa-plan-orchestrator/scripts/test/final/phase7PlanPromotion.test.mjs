@@ -306,6 +306,26 @@ describe('promoteAndWriteFinalPlan — execution contract sidecar', () => {
     expect(contract.campaigns[0].fixture_binding).toBe('none_required')
   })
 
+  it('keeps Out of Scope stubs in the final plan but excludes them from execution campaigns', async () => {
+    const planBody = [
+      RISK_PLAN_BODY.trimEnd(),
+      '- Out of Scope / Assumptions',
+      '    - Evidence gaps',
+      '        - <P3> Recoverable delivery recovery remains unconfirmed',
+      '            - No approved recovery oracle was captured, so this is not an executable scenario.',
+      '',
+    ].join('\n')
+    makeRiskRunDir({ planBody })
+
+    await promote()
+
+    const finalPlan = readFileSync(join(runDir, 'qa_plan_final.md'), 'utf8')
+    const contract = JSON.parse(readFileSync(join(runDir, 'qa_execution_contract.json'), 'utf8'))
+    expect(finalPlan).toContain('Recoverable delivery recovery remains unconfirmed')
+    expect(contract.campaigns).toHaveLength(1)
+    expect(contract.campaigns[0].scenario_titles).toEqual(['Toggle hierarchical sort and apply'])
+  })
+
   // --- Fix round 1 / Finding 1(a): the primary first-run path binds real
   // fixtures instead of shipping fixture: null + empty probes. RISK_PLAN_BODY_FORM_A
   // carries a real Pre-Requisites fixture (Form A) matching the P0 scenario's

@@ -4,11 +4,9 @@
 // round's output aside so --resume re-spawns" is a distinct concern from "decide
 // whether this round passed".
 import { rename } from 'node:fs/promises'
-import { fileExists, nowIso } from '../../../../../lib/json-io.mjs'
-import { appendTrace } from '../../../../../lib/run-trace/writer.mjs'
-import { buildIoRecord } from '../../../../../lib/run-trace/events.mjs'
-import { resolveTraceAttempt } from '../workflowState/phaseLifecycle.mjs'
+import { fileExists } from '../../../../../lib/json-io.mjs'
 import { recordFailedStep } from '../trace/stepTrace.mjs'
+import { recordRelocation } from '../trace/relocationTrace.mjs'
 
 export const ARCHIVE_STEP = 'archive_rejected_round'
 
@@ -35,7 +33,7 @@ export async function archiveFailedRoundOutputs(outputFiles, timestamp, context 
     try {
       await rename(outputFile, target)
       archived.push(target)
-      await recordRelocation(context, outputFile, target)
+      await recordRelocation(context.runDir, context.phaseId, outputFile, target)
     } catch (error) {
       if (context.runDir) {
         await recordFailedStep(context.runDir, {
@@ -48,23 +46,5 @@ export async function archiveFailedRoundOutputs(outputFiles, timestamp, context 
     }
   }
   return archived
-}
-
-// I/O: two io records — the original path marked relocated, and the archive
-// marked present. Best-effort and silent on failure: the writer already warns and
-// sets its own sticky flag, and a lost trace record must not fail the halt this
-// archival is part of.
-async function recordRelocation({ runDir, phaseId }, from, to) {
-  if (!runDir) return
-  try {
-    const attempt = await resolveTraceAttempt(runDir, phaseId)
-    const stamp = { stage: phaseId, attempt, timestamp: nowIso() }
-    await appendTrace(runDir, buildIoRecord({
-      ...stamp, direction: 'out', path: from, declared: true, present: false, relocatedTo: to,
-    }))
-    await appendTrace(runDir, buildIoRecord({
-      ...stamp, direction: 'out', path: to, declared: false, present: true,
-    }))
-  } catch { /* non-fatal by design */ }
 }
 

@@ -855,7 +855,7 @@ describe('runPhase2_5 — sibling digest gate (spec §8, Task 17)', () => {
     process.env.SPAWN_BRIDGE = 'orchestrator'
     let caught
     try {
-      await runPhase2_5(featureId, runDir, env({ FQPO_FEATURE_TYPE: NOT_APPLICABLE_DECL }))
+      await runPhase2_5(featureId, runDir, env({ FQPO_FEATURE_TYPE: NOT_APPLICABLE_DECL, FQPO_ENABLE_SIBLING_PLANS: '1' }))
     } catch (err) {
       caught = err
     } finally {
@@ -967,7 +967,7 @@ describe('runPhase2_5 — sibling digest gate (spec §8, Task 17)', () => {
     process.env.SPAWN_BRIDGE = 'orchestrator'
     let feedbackDispatch
     try {
-      await runPhase2_5(featureId, runDir, env({ FQPO_FEATURE_TYPE: NOT_APPLICABLE_DECL }))
+      await runPhase2_5(featureId, runDir, env({ FQPO_FEATURE_TYPE: NOT_APPLICABLE_DECL, FQPO_ENABLE_SIBLING_PLANS: '1' }))
     } catch (err) {
       feedbackDispatch = err
     }
@@ -985,7 +985,7 @@ describe('runPhase2_5 — sibling digest gate (spec §8, Task 17)', () => {
       writeFileSync(request.args.output_file, JSON.stringify({ ...BASELINE_SPINE, feature_key: featureId }))
       const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
       try {
-        await runPhase2_5(featureId, runDir, env({ FQPO_FEATURE_TYPE: NOT_APPLICABLE_DECL }))
+        await runPhase2_5(featureId, runDir, env({ FQPO_FEATURE_TYPE: NOT_APPLICABLE_DECL, FQPO_ENABLE_SIBLING_PLANS: '1' }))
       } finally {
         warnSpy.mockRestore()
       }

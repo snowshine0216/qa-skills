@@ -65,3 +65,17 @@ teardown() {
         }
     done
 }
+
+@test "qa-plan-orchestrator help documents positive sibling-plan opt-in" {
+    run env NVM_DIR="$EMPTY_NVM" bash "${REPO_ROOT}/skills/qa-plan-orchestrator/scripts/run.sh" --help
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"--with-sibling-plans"* ]]
+    [[ "$output" == *"Default is disabled"* ]]
+}
+
+@test "qa-plan-orchestrator rejects conflicting positive and legacy sibling switches before starting a run" {
+    run env FQPO_ENABLE_SIBLING_PLANS=1 FQPO_NO_SIBLING_PLANS=1 \
+        bash "${REPO_ROOT}/skills/qa-plan-orchestrator/scripts/run.sh" TEST-SIBLING-CONFLICT
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"conflicts with deprecated FQPO_NO_SIBLING_PLANS"* ]]
+}

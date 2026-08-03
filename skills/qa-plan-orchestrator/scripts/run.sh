@@ -9,7 +9,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # here, before any of it. Guarded by tests/bash/run-sh-help-no-nvm.bats.
 usage() {
   cat <<'EOF'
-Usage: bash skills/qa-plan-orchestrator/scripts/run.sh <ISSUE_KEY> [--dry-run] [--resume] [--run-id <id>] [--no-xf-audit] [--confluence-url <url>] [--no-design] [--figma-url <url>] [--feature-type <type>] [--reuse-evidence-from <run-id|latest>] [--allow-stale-evidence] [--force-wiki-compile] [--as-of <ISO date>] [--exclude-defects] [--confirm-collapse <dimension:class>=<accept|reject>]...
+Usage: bash skills/qa-plan-orchestrator/scripts/run.sh <ISSUE_KEY> [--dry-run] [--resume] [--run-id <id>] [--no-xf-audit] [--with-sibling-plans] [--confluence-url <url>] [--no-design] [--figma-url <url>] [--figma-frames-dir <path>] [--feature-type <type>] [--reuse-evidence-from <run-id|latest>] [--allow-stale-evidence] [--force-wiki-compile] [--as-of <ISO date>] [--exclude-defects] [--confirm-collapse <dimension:class>=<accept|reject>]...
 
   ISSUE_KEY              Jira issue key (e.g. BCIN-1234)   required
   --dry-run              Skip the Phase 7 notification (Feishu + Teams)
@@ -20,6 +20,8 @@ Usage: bash skills/qa-plan-orchestrator/scripts/run.sh <ISSUE_KEY> [--dry-run] [
   --run-id <id>          Resume a NAMED run. Required only when two runs are unfinalized at once,
                          which makes a bare --resume ambiguous.
   --no-xf-audit          One-shot opt-out of Phase 4.5 (overrides FQPO_XF_AUDIT_ENABLED for this run).
+  --with-sibling-plans   Opt in to Confluence sibling-plan discovery. Default is disabled and writes
+                         a schema-v3 _fetch.json with outcome "disabled" without resolving network clients.
   --confluence-url <url> The design page for this feature. Sets seed_confluence_url in task.json,
                          which triggers the confluence source-family agent in Phase 1.
                          Phase 0 HALTS (exit 7) when a feature has neither this nor --no-design:
@@ -31,6 +33,9 @@ Usage: bash skills/qa-plan-orchestrator/scripts/run.sh <ISSUE_KEY> [--dry-run] [
                          (FQPO_DESIGN_DECIDED_BY, else JIRA_EMAIL/USER). Use it when you know
                          there is no design doc — not merely when you lack the link.
   --figma-url <url>      Seed Figma design URL. Sets seed_figma_url in task.json.
+  --figma-frames-dir <path>
+                         Use already-captured PNG frames from this directory. The files are
+                         copied and hash-bound into the new run; Phase 0.5 skips live Figma.
   --request-file <path>  A file holding the operator's VERBATIM request. Captured into
                          task.raw_user_request_text — the field requestModel.mjs has always mined
                          for the seed Confluence URL, supporting issue keys and research topics,
@@ -138,6 +143,13 @@ if [[ "${1:-}" == "--help" || "${1:-}" == "-h" ]]; then
   usage
   exit 0
 fi
+
+is_truthy() {
+  case "$(printf '%s' "${1:-}" | tr '[:upper:]' '[:lower:]')" in
+    1|true|yes) return 0 ;;
+    *) return 1 ;;
+  esac
+}
 # shellcheck source=./lib/common.sh
 source "${SCRIPT_DIR}/lib/common.sh"
 
@@ -227,8 +239,10 @@ AS_OF=""
 EXCLUDE_DEFECTS=""
 CONFLUENCE_URL=""
 FIGMA_URL=""
+FIGMA_FRAMES_DIR=""
 RESUME=""
 RUN_ID=""
+WITH_SIBLING_PLANS=""
 # Repeatable, unlike every other flag above — one call per `<dimension>:<class>`
 # answer, accumulated here and newline-joined into FQPO_CONFIRM_COLLAPSE below
 # (collapseConfirmations.mjs's env-channel contract). Guard every expansion of
@@ -253,6 +267,7 @@ while [[ $# -gt 0 ]]; do
       if [[ -z "${RUN_ID}" ]]; then printf 'Error: --run-id requires a value\n\n' >&2; usage >&2; exit 1; fi
       ;;
     --no-xf-audit) NO_XF_AUDIT="true" ;;
+    --with-sibling-plans) WITH_SIBLING_PLANS="true" ;;
     --no-design) NO_DESIGN="true" ;;
     --reuse-evidence-from)
       shift
@@ -291,6 +306,19 @@ while [[ $# -gt 0 ]]; do
       if [[ -z "${FIGMA_URL}" ]]; then
         printf 'Error: --figma-url requires a value\n\n' >&2
         usage >&2
+        exit 1
+      fi
+      ;;
+    --figma-frames-dir)
+      shift
+      FIGMA_FRAMES_DIR="${1:-}"
+      if [[ -z "${FIGMA_FRAMES_DIR}" ]]; then
+        printf 'Error: --figma-frames-dir requires a directory\n\n' >&2
+        usage >&2
+        exit 1
+      fi
+      if [[ ! -d "${FIGMA_FRAMES_DIR}" || ! -r "${FIGMA_FRAMES_DIR}" ]]; then
+        printf 'Error: --figma-frames-dir %s is not a readable directory\n\n' "${FIGMA_FRAMES_DIR}" >&2
         exit 1
       fi
       ;;
@@ -348,6 +376,20 @@ if [[ -z "${ISSUE_KEY}" ]]; then
   exit 1
 fi
 
+if [[ -n "${WITH_SIBLING_PLANS}" ]]; then
+  export FQPO_ENABLE_SIBLING_PLANS=1
+  export FQPO_SIBLING_PLANS_MODE_SOURCE=cli
+elif is_truthy "${FQPO_ENABLE_SIBLING_PLANS:-}"; then
+  export FQPO_SIBLING_PLANS_MODE_SOURCE=env
+fi
+if is_truthy "${FQPO_ENABLE_SIBLING_PLANS:-}" && is_truthy "${FQPO_NO_SIBLING_PLANS:-}"; then
+  printf 'Error: --with-sibling-plans/FQPO_ENABLE_SIBLING_PLANS conflicts with deprecated FQPO_NO_SIBLING_PLANS\n' >&2
+  exit 1
+fi
+if is_truthy "${FQPO_NO_SIBLING_PLANS:-}"; then
+  printf 'Warning: FQPO_NO_SIBLING_PLANS is deprecated and redundant because sibling retrieval defaults off; remove it and opt in positively when needed.\n' >&2
+fi
+
 # Export control flags for child scripts
 export RUN_MODE="${DRY_RUN:+dry_run}"
 export DRY_RUN_FLAG="${DRY_RUN:+--dry-run}"
@@ -358,6 +400,7 @@ export FQPO_SEED_CONFLUENCE_URL="${CONFLUENCE_URL:-}"
 export FQPO_DESIGN_INGESTION="${NO_DESIGN:+skipped}"
 export FQPO_REUSE_EVIDENCE_FROM="${REUSE_EVIDENCE_FROM:-}"
 export FQPO_SEED_FIGMA_URL="${FIGMA_URL:-}"
+export FQPO_FIGMA_FRAMES_DIR="${FIGMA_FRAMES_DIR:-}"
 # The backtest switches. Read ONCE, at the first phase-1 entry, and stamped into
 # task.backtest — every later site reads the stamp, so a resume whose shell lost
 # these cannot finish a backtest as a normal run.
@@ -398,6 +441,11 @@ fi
 mkdir -p "${RUN_DIR}"
 export FQPO_RUN_DIR="${RUN_DIR}"
 export FQPO_RUN_FLAGS="${ORIGINAL_ARGS[*]}"
+if [[ -n "${FIGMA_FRAMES_DIR}" ]]; then
+  node "${SCRIPT_DIR}/lib/uxEvidence/ingestLocalFramesCli.mjs" \
+    "${ISSUE_KEY}" "${FIGMA_FRAMES_DIR}" "${RUN_DIR}"
+  export FQPO_FIGMA_FRAMES_MANIFEST="context/figma_frames_manifest_${ISSUE_KEY}.json"
+fi
 
 HOOK="${SCRIPT_DIR}/lib/cost/costTrackerHook.mjs"
 LIFECYCLE="${SCRIPT_DIR}/lib/workflowState/phaseLifecycle.mjs"

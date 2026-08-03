@@ -5,21 +5,21 @@ import { COLLAPSE_SUPPORTS, collapseMechanismErrors, hasGroundedCollapseMechanis
 export const VALUE_ROLES = Object.freeze(['representative', 'promoted', 'collapsed'])
 export const PROMOTION_REASON_CODES = Object.freeze(['R1', 'R2', 'R3', 'R4'])
 export { COLLAPSE_SUPPORTS }
-
 const isIdToken = (id) => typeof id === 'string' && id.length > 0 && !/\s/.test(id)
-
+const isArtifactReference = (id) => typeof id === 'string' && id.indexOf('#') > 0 && !/\s/.test(id.slice(0, id.indexOf('#'))) && id.slice(id.indexOf('#') + 1).trim().length > 0
+const isEvidenceReference = (id) => isIdToken(id) || isArtifactReference(id)
 // Set/Map/array/function/has-object accepted; null still requires id-shaped tokens.
 function evidenceResolver(inventory) {
-  if (inventory == null) return isIdToken
+  if (inventory == null) return isEvidenceReference
   if (typeof inventory === 'function') {
-    const resolves = (id) => isIdToken(id) && Boolean(inventory(id))
+    const resolves = (id) => isEvidenceReference(id) && Boolean(inventory(id))
     if (typeof inventory.mechanismMatches === 'function') {
       resolves.mechanismMatches = (mechanism) => inventory.mechanismMatches(mechanism)
     }
     return resolves
   }
   if (inventory instanceof Map) {
-    const resolves = (id) => isIdToken(id) && inventory.has(id)
+    const resolves = (id) => isEvidenceReference(id) && inventory.has(id)
     resolves.mechanismMatches = ({ evidence_id, locator, quote }) => {
       const content = String(inventory.get(evidence_id) ?? '')
       return content.includes(locator) && content.includes(quote)
@@ -28,10 +28,10 @@ function evidenceResolver(inventory) {
   }
   if (Array.isArray(inventory)) {
     const set = new Set(inventory)
-    return (id) => isIdToken(id) && set.has(id)
+    return (id) => isEvidenceReference(id) && set.has(id)
   }
-  if (typeof inventory.has === 'function') return (id) => isIdToken(id) && inventory.has(id)
-  return isIdToken
+  if (typeof inventory.has === 'function') return (id) => isEvidenceReference(id) && inventory.has(id)
+  return isEvidenceReference
 }
 
 const idsResolve = (ids, resolves) => Array.isArray(ids) && ids.length > 0 && ids.every((id) => resolves(id))

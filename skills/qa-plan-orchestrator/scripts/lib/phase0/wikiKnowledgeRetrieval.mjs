@@ -16,7 +16,7 @@
 // this whole path stays testable without a `.env` on the box.
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { buildWikiQueryTexts, formatWikiKnowledgeArtifact } from '../knowledge/wikiHelpers.mjs'
+import { buildWikiQuerySources, buildWikiQueryTexts, formatWikiKnowledgeArtifact } from '../knowledge/wikiHelpers.mjs'
 import { recordStep, recordFailedStep } from '../trace/stepTrace.mjs'
 import { enrichConfluencePageTitle } from './confluenceTitleEnrichment.mjs'
 import { enrichFeatureSummaryFromJira } from './jiraSummaryEnrichment.mjs'
@@ -49,9 +49,12 @@ export async function retrieveWikiKnowledge({ featureId, runDir, task, run, cred
     await enrichConfluencePageTitle(task, runDir, { credentials: credentials.confluence })
     const { loadRelevantKnowledge } = await import('../../../../../lib/wiki-retrieval.mjs')
     const wikiQueryTexts = buildWikiQueryTexts(task, featureId)
+    const wikiQuerySources = buildWikiQuerySources(task, featureId)
     run.wiki_query_texts = wikiQueryTexts
+    run.wiki_query_sources = wikiQuerySources
     const retrieved = await loadRelevantKnowledge({
       queryTexts: wikiQueryTexts,
+      querySources: wikiQuerySources,
       limit: 5,
       excludeType: 'cross_functional',
       featureId,
@@ -62,6 +65,10 @@ export async function retrieveWikiKnowledge({ featureId, runDir, task, run, cred
     // after the date being replayed. Inert on a normal run.
     const wikiKnowledge = await withoutBacktestLeaks({ retrieved, featureId, runDir, task })
     recordRejectedArticles(run, wikiKnowledge.rejectedArticles)
+    run.wiki_retrieval_decisions = [
+      ...(wikiKnowledge.articles || []).map((article) => decisionProjection(article, 'selected')),
+      ...(wikiKnowledge.rejectedArticles || []).map((article) => decisionProjection(article, 'rejected')),
+    ]
     if (wikiKnowledge.articles.length > 0) {
       await writeWikiKnowledgeArtifact({ featureId, runDir, task, run, wikiKnowledge })
     } else {
@@ -84,7 +91,31 @@ function recordRejectedArticles(run, rejectedArticles = []) {
       score: Number.isFinite(article.score) ? article.score : null,
       matchedTerms: Array.isArray(article.matchedTerms) ? [...article.matchedTerms] : [],
       reason: article.reason || 'unspecified',
+      ...decisionFields(article),
     }))
+}
+
+function decisionFields(article) {
+  const fields = Object.fromEntries([
+    'weightedScore', 'distinctMatchedTerms', 'coverageRatio', 'documentFrequency',
+    'scoreContributions', 'exactKeyBonus', 'exactPhraseBonus', 'exactPhrase',
+    'acceptanceGate', 'rejectionReason',
+  ].filter((key) => article[key] !== undefined).map((key) => [key, structuredClone(article[key])]))
+  return Array.isArray(article.scoreAdjustments) && article.scoreAdjustments.length > 0
+    ? { ...fields, scoreAdjustments: article.scoreAdjustments.map((row) => ({ ...row })) }
+    : fields
+}
+
+function decisionProjection(article, disposition) {
+  return {
+    slug: article.slug,
+    title: article.title || article.slug,
+    disposition,
+    score: Number.isFinite(article.score) ? article.score : null,
+    matchedTerms: Array.isArray(article.matchedTerms) ? [...article.matchedTerms] : [],
+    reason: article.reason || article.rejectionReason || null,
+    ...decisionFields(article),
+  }
 }
 
 function retrievalMatch(article) {
@@ -92,6 +123,7 @@ function retrievalMatch(article) {
     slug: article.slug,
     score: Number.isFinite(article.score) ? article.score : null,
     matchedTerms: Array.isArray(article.matchedTerms) ? [...article.matchedTerms] : [],
+    ...decisionFields(article),
   }
   return Array.isArray(article.scoreAdjustments) && article.scoreAdjustments.length > 0
     ? { ...match, scoreAdjustments: article.scoreAdjustments.map((entry) => ({ ...entry })) }

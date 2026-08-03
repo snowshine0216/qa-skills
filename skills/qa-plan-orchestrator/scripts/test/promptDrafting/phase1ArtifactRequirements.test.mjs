@@ -11,6 +11,24 @@ describe('phase1ArtifactRequirements.mjs (batch-5 leaf)', () => {
   })
 })
 
+describe('phase1ArtifactRequirements.mjs — provided local Figma frames', () => {
+  const text = buildPhase1ArtifactRequirements('figma', 'BCIN-8194', '/run', false, false, {
+    providedFigmaFramesManifest: 'context/figma_frames_manifest_BCIN-8194.json',
+  })
+
+  it('reads only the current run manifest and copied frames without live capture', () => {
+    expect(text).toContain('/run/context/figma_frames_manifest_BCIN-8194.json')
+    expect(text).toContain('/run/context/figma_frames/')
+    expect(text).toMatch(/Do NOT open|do not open/i)
+    expect(text).not.toMatch(/capture the frames/i)
+  })
+
+  it('requires every UX claim to cite a literal PNG basename from the manifest', () => {
+    expect(text).toMatch(/every UX claim/i)
+    expect(text).toMatch(/PNG filename/i)
+  })
+})
+
 // Task 2 (change-impact evidence): the github branch used to be a one-line stub naming
 // only the two output files. It must now require the richer traceability contract (exact
 // columns, exact-key search behavior, and the tri-state legitimately_empty/

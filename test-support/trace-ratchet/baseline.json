@@ -47,15 +47,15 @@
       "count": 1
     },
     {
-      "path": "skills/qa-plan-orchestrator/scripts/lib/postValidate/roundArchival.mjs",
-      "count": 2
-    },
-    {
       "path": "skills/qa-plan-orchestrator/scripts/lib/postValidate/validationTrace.mjs",
       "count": 1
     },
     {
       "path": "skills/qa-plan-orchestrator/scripts/lib/trace/llmTrace.mjs",
+      "count": 2
+    },
+    {
+      "path": "skills/qa-plan-orchestrator/scripts/lib/trace/relocationTrace.mjs",
       "count": 2
     },
     {

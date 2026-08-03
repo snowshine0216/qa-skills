@@ -9,7 +9,14 @@
 
 ## Phase-0.5 preflight gate (reuse-first)
 
-Runs before the Phase 1 figma step, **only when `--figma-url` is present** — no link → no
+Runs before the Phase 1 figma step. When `--figma-frames-dir` supplies a valid local PNG
+set, the orchestrator copies and hash-binds those files into the current run, writes
+`context/figma_frames_manifest_<KEY>.json`, records reason `provided_local_frames`, and
+does not dispatch either a live Figma probe or a Figma evidence agent. Every UX claim in
+the resulting metadata/design-contract artifacts must cite one or more manifest PNG
+basenames; a directory path or an uncited visual assertion is not evidence.
+
+Without supplied local frames, the live gate runs **only when `--figma-url` is present** — no link → no
 gate, no halt, no provisional state. Access is tiered (reuse an authenticated browser
 first); the authentication check is shared by both tiers. Only when a link **was** supplied
 and neither tier reaches an authenticated page → `HALT_UX_PREFLIGHT`, exit 3,
