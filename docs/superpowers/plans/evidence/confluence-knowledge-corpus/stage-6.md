@@ -50,7 +50,7 @@ context into Phase 0/Phase 4.5.
 | Mutation suite | 11/11 guard mutations detected |
 | Baseline governance | Exact approved set updates; `--accept-all` rejects |
 | Network guard | 0 attempts |
-| Full repository gate | 1,459 Vitest files passed; 17,197 tests passed; isolation passed; 138 Bats passed; 13 cleanup checks passed |
+| Full repository gate | 1,465 Vitest files passed; 17,384 tests passed after latest-main merge; isolation passed; 138 Bats passed; 13 cleanup checks passed |
 | Whitespace gate | `git diff --check` exit 0 |
 
 ## Eyeball evidence
@@ -90,3 +90,8 @@ exclusions appeared in `rejectedArticles` for an empty XF reservoir. The fix
 keeps governance-relevant rejection traces visible while suppressing internal
 type partition rows; the affected 52-test retrieval/XF run and the complete
 repository rerun both passed afterward.
+
+Before PR merge, concurrent PR #620 advanced `main` and used version
+`0.16.2.0`. The stage branch preserved both changelog entries, moved this
+stage to `0.16.3.0`, and reran the combined repository: 1,465 Vitest files and
+17,384 tests passed with all three remaining gates green.
