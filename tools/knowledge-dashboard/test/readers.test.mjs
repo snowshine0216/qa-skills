@@ -1,0 +1,43 @@
+import { describe, expect, it } from 'vitest'
+import { resolve } from 'node:path'
+import { createArtifactReader } from '../lib/artifactReader.mjs'
+import { readRelease } from '../lib/releaseReader.mjs'
+import { listEvalRuns, readEvalArtifact, readEvalCase } from '../lib/evalReader.mjs'
+
+const repoRoot = resolve(import.meta.dirname, '..', '..', '..')
+const knowledgeRoot = resolve(repoRoot, 'knowledge')
+
+describe('dashboard readers over the committed corpus', () => {
+  it('accounts for the complete 26.08 release and document facets', async () => {
+    const release = await readRelease({ knowledgeRoot, sourceId: 'cqt-feature-qa', release: '26.08' })
+    expect(release.counts).toMatchObject({ discovered: 17, accounted: 17, indexed: 17, dispositioned: 17 })
+    expect(release.pages).toHaveLength(17)
+    expect(release.pages.some(page => page.facets.product_objects.includes('document'))).toBe(true)
+  })
+
+  it('lists every indexed artifact and previews content by stable ID', async () => {
+    const reader = createArtifactReader({ repoRoot, knowledgeRoot, sourceId: 'cqt-feature-qa' })
+    const artifacts = await reader.list()
+    expect(artifacts).toHaveLength(132)
+    const page = artifacts.find(item => item.kind === 'source-page')
+    const preview = await reader.preview(page.artifact_id)
+    expect(preview).toMatchObject({ artifact_id: page.artifact_id, digest: expect.stringMatching(/^sha256:/) })
+    expect(preview.content.length).toBeGreaterThan(40)
+    await expect(reader.preview('../unknown')).rejects.toThrow(/unknown artifact/i)
+  })
+
+  it('makes each latest evaluation case and report reachable', async () => {
+    const runs = await listEvalRuns({ repoRoot })
+    const run = runs.find(item => item.suite === 'all')
+    expect(run.case_count).toBe(33)
+    expect(run.artifacts.map(item => item.kind)).toEqual(expect.arrayContaining(['json', 'markdown', 'html', 'digest']))
+    for (const artifact of run.artifacts) {
+      const preview = await readEvalArtifact({ repoRoot, runId: run.run_id, kind: artifact.kind })
+      expect(preview.content.length).toBeGreaterThan(0)
+      expect(preview.digest).toMatch(/^sha256:/)
+    }
+    const detail = await readEvalCase({ repoRoot, runId: run.run_id, caseId: 'P0-document-object' })
+    expect(detail.case.passed).toBe(true)
+    expect(detail.case.trace.rejected.length).toBeGreaterThan(0)
+  })
+})

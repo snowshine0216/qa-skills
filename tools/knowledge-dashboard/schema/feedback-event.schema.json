@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://qa-skills.local/knowledge-dashboard/feedback-event.schema.json",
+  "title": "Digest-bound dashboard feedback event",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "event_id",
+    "action",
+    "artifact_id",
+    "artifact_digest",
+    "reviewer",
+    "note",
+    "created_at",
+    "previous_hash",
+    "status",
+    "event_hash"
+  ],
+  "properties": {
+    "schema_version": { "const": 1 },
+    "event_id": { "type": "string", "pattern": "^feedback:" },
+    "action": { "enum": ["approve", "feedback"] },
+    "artifact_id": { "type": "string", "minLength": 1 },
+    "artifact_digest": { "type": "string", "pattern": "^sha256:[a-f0-9]{64}$" },
+    "reviewer": { "type": "string", "minLength": 1 },
+    "note": { "type": "string" },
+    "created_at": { "type": "string", "format": "date-time" },
+    "previous_hash": { "type": ["string", "null"], "pattern": "^sha256:[a-f0-9]{64}$" },
+    "status": { "enum": ["pending", "applied", "rejected", "stale"] },
+    "event_hash": { "type": "string", "pattern": "^sha256:[a-f0-9]{64}$" }
+  }
+}

@@ -21,6 +21,7 @@ Commands:
   xmind-doctor                  Diagnose one mirrored XMind without modifying source
   repair-xmind                  Record an approved derived repair for a source XMind
   apply-feedback               Apply a digest-bound proposal approval/rejection event
+  dashboard                      Open the localhost knowledge inventory and evaluation UI
   scan                            Scan for uncollected raw output from source skills
   collect --source <skill> --run <key>   Copy raw outputs to staging (no LLM)
   compile --source <skill> --run <key>   Compile raw material into wiki article (LLM)
@@ -80,6 +81,9 @@ case "$COMMAND" in
     ;;
   apply-feedback)
     node "$SCRIPT_DIR/lib/config/cmd-apply-feedback.mjs" "$KNOWLEDGE_DIR" "$@"
+    ;;
+  dashboard)
+    node "$REPO_ROOT/tools/knowledge-dashboard/server.mjs" "$@"
     ;;
   scan)
     node "$SCRIPT_DIR/lib/ingest/cmd-scan.mjs" "$KNOWLEDGE_DIR" "$@"

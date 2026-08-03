@@ -1,0 +1,81 @@
+import { api } from './api.js'
+import { render } from './render.js'
+
+const node = document.querySelector('#app')
+const state = { view: 'overview', artifactSearch: '', preview: null, page: null, evalRun: null, evalCase: null, retrieval: null, retrievalRun: 's6/all-1', retrievalCase: 'P0-document-object', sync: null, message: '', error: '' }
+let syncTimer
+
+const refreshDerived = () => {
+  state.artifactKinds = Object.groupBy(state.artifacts, artifact => artifact.kind)
+  state.artifactKinds = Object.fromEntries(Object.entries(state.artifactKinds).map(([kind, rows]) => [kind, rows.length]))
+  const query = state.artifactSearch.trim().toLowerCase()
+  state.filteredArtifacts = state.artifacts.filter(item => [item.artifact_id, item.kind, item.status].join(' ').toLowerCase().includes(query)).slice(0, 80)
+  state.evalCases = state.evalRun?.result.suites.flatMap(suite => suite.cases ?? []) ?? []
+}
+
+const draw = () => { refreshDerived(); node.innerHTML = render(state) }
+const protect = async operation => {
+  try { state.error = ''; await operation() } catch (error) { state.error = error.message } finally { draw() }
+}
+
+const load = async () => {
+  const [summary, releases, artifacts, evalRuns, feedback, syncRuns] = await Promise.all([
+    api.summary(), api.releases(), api.artifacts(), api.evalRuns(), api.feedback(), api.syncRuns(),
+  ])
+  Object.assign(state, { summary, release: releases.releases[0], artifacts: artifacts.artifacts, evalRuns: evalRuns.runs, feedback: feedback.events })
+  state.page = state.release.pages[0]
+  state.sync = syncRuns.runs[0] ?? null
+  draw()
+  if (state.sync && ['queued', 'running'].includes(state.sync.status)) pollSync()
+}
+
+const pollSync = () => {
+  clearTimeout(syncTimer)
+  if (!state.sync || !['queued', 'running'].includes(state.sync.status)) return
+  syncTimer = setTimeout(() => protect(async () => {
+    state.sync = await api.syncRun(state.sync.run_id)
+    if (['queued', 'running'].includes(state.sync.status)) pollSync()
+    else { state.message = `Sync ${state.sync.status}; release-gate blockers remain a separate decision.`; state.summary = await api.summary() }
+  }), 100)
+}
+
+const selectArtifact = id => protect(async () => { state.preview = await api.preview(id); state.message = '' })
+const selectRun = id => protect(async () => { state.evalRun = await api.evalRun(id); state.evalCase = null; state.evalArtifact = null; state.view = 'evaluation' })
+
+node.addEventListener('click', event => {
+  const button = event.target.closest('[data-action]')
+  if (!button) return
+  const action = button.dataset.action
+  if (action === 'nav') { state.view = button.dataset.view; draw(); return }
+  if (action === 'page') { state.page = state.release.pages.find(page => page.page_id === button.dataset.id); state.preview = null; draw(); return }
+  if (action === 'artifact') return selectArtifact(button.dataset.id)
+  if (action === 'eval-run') return selectRun(button.dataset.id)
+  if (action === 'eval-case') return protect(async () => { state.evalCase = await api.evalCase(state.evalRun.run_id, button.dataset.id); state.evalArtifact = null })
+  if (action === 'eval-artifact') return protect(async () => { state.evalArtifact = await api.evalArtifact(state.evalRun.run_id, button.dataset.kind); state.evalCase = null })
+  if (action === 'sync') return protect(async () => { state.sync = await api.startSync(state.release); state.message = ''; pollSync() })
+  if (action === 'resume-sync') return protect(async () => { state.sync = await api.resumeSync(state.sync.run_id); pollSync() })
+  if (action === 'retry-sync') return protect(async () => { state.sync = await api.retrySync(state.sync.run_id); pollSync() })
+  if (action === 'approve') return protect(async () => {
+    const saved = await api.addFeedback({ action: 'approve', artifact_id: state.preview.artifact_id, artifact_digest: state.preview.digest, reviewer: 'local-operator' })
+    state.feedback = [...state.feedback, saved.event]; state.message = `Approval queued for ${state.preview.digest}; nothing was published.`
+  })
+  if (action === 'feedback') return protect(async () => {
+    const note = document.querySelector('#feedback-note')?.value ?? ''
+    const saved = await api.addFeedback({ action: 'feedback', artifact_id: state.preview.artifact_id, artifact_digest: state.preview.digest, reviewer: 'local-operator', note })
+    state.feedback = [...state.feedback, saved.event]; state.message = `Feedback queued for ${state.preview.digest}; apply-feedback remains required.`
+  })
+  if (action === 'replay') return protect(async () => {
+    state.retrievalRun = document.querySelector('#retrieval-run').value
+    state.retrievalCase = document.querySelector('#retrieval-case').value
+    state.retrieval = await api.replay({ run_id: state.retrievalRun, case_id: state.retrievalCase })
+  })
+})
+
+node.addEventListener('input', event => {
+  if (event.target.id !== 'artifact-search') return
+  state.artifactSearch = event.target.value
+  draw()
+  document.querySelector('#artifact-search')?.focus()
+})
+
+load().catch(error => { node.innerHTML = `<p class="error">Dashboard failed to load: ${error.message}</p>` })

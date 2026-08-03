@@ -10,10 +10,10 @@ mutation, and keeps candidates visibly unscored.
 ## Delivery
 
 - Branch: `codex/confluence-knowledge-corpus-s6`
-- PR: pending
+- PR: [#621](https://github.com/xuyin_mstr/qa-skills/pull/621)
 - Target: `main`
 - Version: `0.16.3.0`
-- Final merge: pending
+- Final merge: `ff325488e110ae56888e4494e8de412c2871a583`
 
 ## Case and gate evidence
 

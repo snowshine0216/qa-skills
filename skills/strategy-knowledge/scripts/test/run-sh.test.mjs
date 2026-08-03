@@ -58,6 +58,7 @@ describe('run.sh CLI', () => {
       expect(result.stdout).toContain('xmind-doctor')
       expect(result.stdout).toContain('repair-xmind')
       expect(result.stdout).toContain('apply-feedback')
+      expect(result.stdout).toContain('dashboard')
     })
 
     it('prints usage on -h', () => {
@@ -76,6 +77,16 @@ describe('run.sh CLI', () => {
       const result = run(['bogus'])
       expect(result.status).toBe(1)
       expect(result.stderr).toContain("Unknown command 'bogus'")
+    })
+  })
+
+  describe('dashboard command', () => {
+    it('prints localhost dashboard usage without starting a server', () => {
+      const result = run(['dashboard', '--help'])
+      expect(result.status).toBe(0)
+      expect(result.stdout).toContain('127.0.0.1')
+      expect(result.stdout).toContain('--port')
+      expect(result.stdout).toContain('configured releases')
     })
   })
 

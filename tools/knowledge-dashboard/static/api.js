@@ -1,0 +1,31 @@
+const request = async (path, options = {}) => {
+  const response = await fetch(path, options)
+  const body = await response.json()
+  if (!response.ok) throw new Error(body.error ?? `Request failed: ${response.status}`)
+  return body
+}
+
+const post = (path, body) => request(path, {
+  method: 'POST',
+  headers: { 'content-type': 'application/json' },
+  body: JSON.stringify(body),
+})
+
+export const api = {
+  summary: () => request('/api/summary'),
+  releases: () => request('/api/releases'),
+  artifacts: () => request('/api/artifacts'),
+  preview: id => request(`/api/artifacts/${encodeURIComponent(id)}/preview`),
+  evalRuns: () => request('/api/eval-runs'),
+  evalRun: id => request(`/api/eval-runs/${encodeURIComponent(id)}`),
+  evalCase: (run, id) => request(`/api/eval-runs/${encodeURIComponent(run)}/cases/${encodeURIComponent(id)}`),
+  evalArtifact: (run, kind) => request(`/api/eval-runs/${encodeURIComponent(run)}/artifacts/${encodeURIComponent(kind)}`),
+  feedback: () => request('/api/feedback'),
+  syncRuns: () => request('/api/sync-runs'),
+  syncRun: id => request(`/api/sync-runs/${encodeURIComponent(id)}`),
+  startSync: release => post('/api/sync-runs', { source_id: release.source_id, release: release.release }),
+  resumeSync: id => post(`/api/sync-runs/${encodeURIComponent(id)}/resume`, {}),
+  retrySync: id => post(`/api/sync-runs/${encodeURIComponent(id)}/retry-failed`, {}),
+  replay: body => post('/api/retrieval-lab', body),
+  addFeedback: body => post('/api/feedback', body),
+}
