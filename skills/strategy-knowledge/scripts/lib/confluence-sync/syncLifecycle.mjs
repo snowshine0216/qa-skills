@@ -120,7 +120,7 @@ const selectedIdsFor = run => run.mode
   ? new Set(queueItemsForMode(run.initialQueue, run.mode).map(item => item.id))
   : new Set(run.scoped.map(record => record.page_id))
 
-export async function executeSyncMirror({ context, run }) {
+export async function executeSyncMirror({ context, run, onPagesComplete = async () => {} }) {
   const selectedIds = selectedIdsFor(run)
   const runnable = run.scoped.filter(record => (
     selectedIds.has(record.page_id) && !['restricted', 'excluded'].includes(record.discovery_status)
@@ -130,6 +130,7 @@ export async function executeSyncMirror({ context, run }) {
     source: context.source, scratchDir: run.scratchDir, queueCoordinator: run.coordinator,
   }
   const pagePool = await runPageWorkers(args)
+  await onPagesComplete(pagePool.results.filter(result => !result.error).length)
   const attachmentPool = await runAttachmentWorkers({
     pageResults: pagePool.results, adapter: context.adapter, outputDir: context.outputDir,
     source: context.source, scratchDir: run.scratchDir,

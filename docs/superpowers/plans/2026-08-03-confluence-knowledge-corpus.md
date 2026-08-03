@@ -1019,19 +1019,19 @@ Each stage uses a dedicated `codex/confluence-knowledge-corpus-s<N>` branch base
 
 **Tasks:**
 
-- [ ] Implement confined filesystem readers over artifact/evaluation indexes; reject traversal, unknown artifact IDs, oversized files, and symlink escapes.
-- [ ] Implement overview, release inventory/detail, artifact explorer/detail, evaluation results/detail, retrieval lab, and feedback queue APIs.
-- [ ] Implement configured-release sync start/progress/resume/retry APIs with one-active-run enforcement and no arbitrary root/command input.
-- [ ] Build pure view models so API tests do not require a browser.
-- [ ] Render all structured facets, derived tags, hashes, availability/status, versions, lineage, retrieval history, and content for every artifact.
-- [ ] Render release completeness and queue state, with release → page → attachment/XMind → classification → knowledge/golden disposition drill-down and visible remediation lineage.
-- [ ] Render top-level sync progress, reconnect to an active/latest run after reload, and keep release-gate blockers distinct from queue completion.
-- [ ] Render selectable generated artifacts with confined exact-content preview, stable artifact ID, digest, status, and lineage.
-- [ ] Render run/suite/case matrices, metrics, baseline delta, traces, and linked JSON/Markdown/HTML artifacts.
-- [ ] Implement snapshot/as-of retrieval lab and reproducible case export.
-- [ ] Validate and append feedback events with immutable event IDs and previous-hash chaining; do not expose publish/edit endpoints.
-- [ ] Bind approval and feedback to the selected artifact digest; mark approvals stale after digest change and leave publication to `apply-feedback`.
-- [ ] Add accessible labels, keyboard navigation, focus visibility, responsive tables, empty/error/loading states, and escaped content rendering.
+- [x] Implement confined filesystem readers over artifact/evaluation indexes; reject traversal, unknown artifact IDs, oversized files, and symlink escapes.
+- [x] Implement overview, release inventory/detail, artifact explorer/detail, evaluation results/detail, retrieval lab, and feedback queue APIs.
+- [x] Implement configured-release sync start/progress/resume/retry APIs with one-active-run enforcement and no arbitrary root/command input.
+- [x] Build pure view models so API tests do not require a browser.
+- [x] Render all structured facets, derived tags, hashes, availability/status, versions, lineage, retrieval history, and content for every artifact.
+- [x] Render release completeness and queue state, with release → page → attachment/XMind → classification → knowledge/golden disposition drill-down and visible remediation lineage.
+- [x] Render top-level sync progress, reconnect to an active/latest run after reload, and keep release-gate blockers distinct from queue completion.
+- [x] Render selectable generated artifacts with confined exact-content preview, stable artifact ID, digest, status, and lineage.
+- [x] Render run/suite/case matrices, metrics, baseline delta, traces, and linked JSON/Markdown/HTML artifacts.
+- [x] Implement snapshot/as-of retrieval lab and reproducible case export.
+- [x] Validate and append feedback events with immutable event IDs and previous-hash chaining; do not expose publish/edit endpoints.
+- [x] Bind approval and feedback to the selected artifact digest; mark approvals stale after digest change and leave publication to `apply-feedback`.
+- [x] Add accessible labels, keyboard navigation, focus visibility, responsive tables, empty/error/loading states, and escaped content rendering.
 
 **Verification — automated:**
 

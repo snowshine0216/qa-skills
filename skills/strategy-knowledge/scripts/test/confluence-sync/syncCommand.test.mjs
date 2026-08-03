@@ -10,6 +10,19 @@ const fixtureDir = join(testDir, '..', 'fixtures', 'confluence-tree')
 const configPath = join(fixtureDir, 'source-config.json')
 
 describe('runConfluenceSync fixture integration', () => {
+  it('reports the dashboard-visible stages in execution order', async () => {
+    const outputDir = mkdtempSync(join(tmpdir(), 'confluence-sync-progress-'))
+    const stages = []
+    await runConfluenceSync({
+      configPath, fixtureDir, outputDir, release: '26.08', runId: 'progress-fixture',
+      onProgress: event => { stages.push(event.stage) },
+    })
+    expect(stages).toEqual([
+      'discovery', 'page-mirror', 'attachment-download', 'xmind-conversion', 'classification-indexing',
+    ])
+    rmSync(outputDir, { recursive: true, force: true })
+  })
+
   it('mirrors every accessible release page and is write/download-idempotent', async () => {
     const outputDir = mkdtempSync(join(tmpdir(), 'confluence-sync-'))
     const evidenceDir = join(outputDir, 'evidence')

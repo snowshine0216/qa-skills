@@ -18,15 +18,18 @@ the local review dashboard.
   merge `e4143bca`).
 - Just closed: **Stage 5 — Golden corpus normalization and generic evaluator**
   ([PR #619](https://github.com/xuyin_mstr/qa-skills/pull/619), merge `e7189751`).
-- Next: implement **Stage 6 — detailed retrieval and golden backtests**.
-- Remaining after Stage 5: Stages 6–8
+- Just closed: **Stage 6 — detailed retrieval and golden backtests**
+  ([PR #621](https://github.com/xuyin_mstr/qa-skills/pull/621), merge `ff325488`).
+- Stage 7 implementation and verification are complete; PR/merge are the only
+  remaining closeout actions before Stage 8.
+- Remaining after Stage 7: Stage 8
 - Delivery branch: `main`; worktree kept at
   `/Users/xuyin/.codex/worktrees/03a9/qa-skills`
 
 ## Branch + PR
 
-- Branch: `codex/confluence-knowledge-corpus-s6`
-- PR: none yet
+- Branch: `codex/confluence-knowledge-corpus-s7`
+- PR: none yet (Stage 7 active)
 
 ## Environment & ports
 
@@ -34,7 +37,8 @@ the local review dashboard.
 - Offline fixture work requires no Confluence credentials.
 - Live Stage 1 release verification uses the existing `lib/env.mjs` Confluence
   profile; credentials must never enter config, evidence, or commits.
-- No dashboard port is required until Stage 7.
+- The dashboard binds only to `127.0.0.1`; its default port is `4319` and can
+  be changed with `strategy-knowledge dashboard --port N`.
 
 ## Done (with evidence)
 
@@ -56,12 +60,21 @@ the local review dashboard.
 - [x] Stage 5 golden normalization — five approved cases, 153/153 terminal
   leaves disposed, three candidates excluded, deterministic offline digest,
   and 17,173-test Vitest gate passed.
+- [x] Stage 6 detailed evaluation — 14/14 Phase 0 and 11/11 Phase 4.5
+  retrieval cases passed, five approved goldens passed, three candidates stayed
+  unscored, 11/11 leak mutations were detected, and the deterministic digest is
+  `aacc8a1260e76ac1536f6b136d2595eaf62aac02f8401e954ff0769cf2f68aa1`.
 
 ## Remaining (ordered)
 
 - [x] Ship and merge Stage 3 — PR #617, merge `ef6ce166`.
 - [x] Ship and merge Stage 4 — PR #618, merge `e4143bca`.
-- [ ] Repeat the stage evidence/PR lifecycle for Stages 6–8.
+- [ ] Ship and merge the verified Stage 7 branch, then repeat the lifecycle for
+  Stage 8.
+- [x] Stage 7 dashboard — 17/17 release parity, 132/132 indexed artifact
+  previews, 33/33 latest evaluation cases, four output formats, reload-safe
+  configured sync, digest feedback, zero serious accessibility findings, and
+  the full 17,406-test repository gate passed.
 - [ ] Produce the Stage 8 documentation sync and consolidated verification report.
 
 ## Deviations
@@ -72,6 +85,9 @@ the local review dashboard.
 - Pre-landing subagent review was unavailable under the session's no-subagent
   policy. Stage 0 used direct code, silent-failure, and adversarial review; it
   found and fixed nested credential-key validation before merge.
+- Stage 7 used the same direct adversarial-review fallback. It fixed durable
+  sync identity/progress, concurrent feedback-chain integrity, strict mutation
+  input/CSP, and confined evaluation-output preview before the full gate.
 
 ## Awaiting human confirmation
 

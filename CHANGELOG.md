@@ -1,3 +1,15 @@
+## [0.16.4.0] - 2026-08-04
+
+### Added
+
+- **The offline knowledge corpus now has a localhost operations dashboard.** Configured release inventory, all 132 indexed source/staging/live artifacts, every offline evaluation run/case/output, reproducible retrieval replay, and append-only feedback are drillable from one responsive interface.
+- **Configured release sync is controllable and observable without exposing source roots.** One-active-run enforcement, persistent run IDs, reload reconnect, resume/retry, bounded worker stages, and release blockers remain distinct from queue completion.
+- **Artifact review is digest-bound and non-publishing.** Confined previews, full SHA-256 validation, serialized previous-hash chaining, stale-approval detection, CSP, strict mutation schemas, and a deliberately absent publish endpoint protect the feedback boundary.
+
+### Changed
+
+- **Confluence sync exposes ordered progress events.** Discovery, page mirror, attachment download, XMind conversion, and classification/indexing stages can now drive local operational clients without changing the single-command sync contract.
+
 ## [0.16.3.0] - 2026-08-03
 
 ### Added

@@ -55,6 +55,9 @@ bash skills/strategy-knowledge/scripts/run.sh compile --source qa-browser-test -
 
 # Inspect the configured Confluence source (root page comes from config)
 bash skills/strategy-knowledge/scripts/run.sh sync-confluence --show-config
+
+# Review source, knowledge, golden, evaluation, and feedback inventory locally
+bash skills/strategy-knowledge/scripts/run.sh dashboard
 ```
 
 ## Commands
@@ -104,6 +107,20 @@ attachments, XMind conversion, resume, and release-scoped sync are delivered in
 the later stages of the approved corpus plan. See
 [`references/offline-corpus-contract.md`](references/offline-corpus-contract.md)
 for governance and taxonomy boundaries.
+
+### `dashboard [--port N]`
+
+Starts the knowledge inventory dashboard on `127.0.0.1:4319` by default. The
+dashboard reads configured releases, committed source/knowledge/golden indexes,
+and offline evaluation outputs. Its header can start only a source/release pair
+already declared in `config/confluence-sources.json`; it never accepts a root
+page ID or arbitrary command.
+
+Generated artifacts are previewed by stable artifact ID and digest. Approval
+and feedback append pending digest-bound events; the dashboard does not expose a
+publish endpoint. Use the owning `apply-feedback` flow after review. Active sync
+runs persist under the dashboard state root, so a browser reload reconnects to
+their current progress. Use `--port N` only to change the localhost port.
 
 ### `collect --source <skill> --run <key>`
 
