@@ -1,3 +1,15 @@
+## [0.16.0.0] - 2026-08-03
+
+### Added
+
+- **Reviewed plan-comparison gaps can enter a governed XF staging lane.** `qa-plan-gap-miner --from-plan-comparison ... --output ...` validates source/golden lineage, reviewer disposition, reusable behavior/risk, applicability, substitution slots, canonical layers, projection fields, and facets before emitting digest-bound proposals.
+- **Cross-functional approvals are separate and owner-bound.** Exact-digest approval events produce reviewed, projection-valid articles; only the gap-miner-owned publisher can write the final cross-functional namespace, with conflict and replay protection.
+
+### Changed
+
+- **Phase 4.5 now loads only approved, temporally eligible knowledge.** Draft, future, and same-feature lineage records are removed before reservoir projection.
+- **Strategy-knowledge explicitly delegates XF publication.** Direct cross-functional publication attempts name `qa-plan-gap-miner` as the owner instead of returning a generic unsupported-type error.
+
 ## [0.15.99.0] - 2026-08-03
 
 ### Added

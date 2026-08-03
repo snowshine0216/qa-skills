@@ -67,4 +67,14 @@ describe('append-only feedback and guarded publication', () => {
     expect(readFileSync(join(knowledgeRoot, 'feedback/events.jsonl'), 'utf8')).toContain(event.event_id)
     expect(existsSync(join(knowledgeRoot, 'domain', `${candidate.article.slug}.md`))).toBe(false)
   })
+
+  it('delegates cross-functional publication exclusively to qa-plan-gap-miner', async () => {
+    const knowledgeRoot = mkdtempSync(join(tmpdir(), 'publish-xf-owner-'))
+    roots.push(knowledgeRoot)
+    const candidate = { ...proposal(), article: { ...proposal().article, type: 'cross_functional' } }
+    const event = createFeedbackEvent({ proposal: candidate, decision: 'approve', reviewer: 'qa-owner' })
+
+    await expect(applyFeedback({ knowledgeRoot, proposal: candidate, event }))
+      .rejects.toThrow('qa-plan-gap-miner owns cross-functional publication')
+  })
 })

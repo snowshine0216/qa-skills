@@ -17,6 +17,7 @@ import { validateComparePlans } from './lib/validateComparePlans.mjs'
 import { dispatchPlanComparator } from './lib/dispatchPlanComparator.mjs'
 import { applyPlanComparisonToFs } from './lib/applyPlanComparisonToFs.mjs'
 import { isMainModule } from '../../../lib/isMainModule.mjs'
+import { applyComparisonPromotionToFs } from './lib/applyComparisonPromotionToFs.mjs'
 
 const ISSUE_KEY_RE = /^[A-Z][A-Z0-9]*-\d+$/
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
@@ -37,6 +38,8 @@ function parseArgs(argv) {
   let backfillFile = null
   let planAPath = null
   let planBPath = null
+  let comparisonPath = null
+  let outputDir = null
 
   let i = 0
   while (i < argv.length) {
@@ -60,6 +63,19 @@ function parseArgs(argv) {
     } else if (arg === '--resume') {
       resume = true
       i++
+    } else if (arg === '--from-plan-comparison') {
+      if (i + 1 >= argv.length || argv[i + 1].startsWith('--')) {
+        fatal('Error: --from-plan-comparison requires a JSON file path')
+      }
+      comparisonPath = argv[i + 1]
+      mode = 'promote-comparison'
+      i += 2
+    } else if (arg === '--output') {
+      if (i + 1 >= argv.length || argv[i + 1].startsWith('--')) {
+        fatal('Error: --output requires a directory path')
+      }
+      outputDir = argv[i + 1]
+      i += 2
     } else if (!arg.startsWith('--')) {
       issueKey = arg
       i++
@@ -81,6 +97,15 @@ function parseArgs(argv) {
   if (mode === 'compare-plans' && backfillFile) {
     fatal('Error: --compare-plans cannot be combined with --backfill')
   }
+  if (mode === 'promote-comparison' && (issueKey || backfillFile || planAPath || resume)) {
+    fatal('Error: --from-plan-comparison cannot be combined with other modes or --resume')
+  }
+  if (mode === 'promote-comparison' && !outputDir) {
+    fatal('Error: --from-plan-comparison requires --output <dir>')
+  }
+  if (outputDir && mode !== 'promote-comparison') {
+    fatal('Error: --output is only valid with --from-plan-comparison')
+  }
 
   if (!mode && !issueKey) {
     fatal('Error: provide an <ISSUE_KEY>, --backfill <file>, or --compare-plans <a> <b>. Run with --help for usage.')
@@ -88,7 +113,7 @@ function parseArgs(argv) {
 
   if (!mode) mode = 'single'
 
-  return { mode, issueKey, resume, backfillFile, planAPath, planBPath }
+  return { mode, issueKey, resume, backfillFile, planAPath, planBPath, comparisonPath, outputDir }
 }
 
 function readBackfillKeys(filePath) {
@@ -244,6 +269,11 @@ async function main() {
     await runSingleFeature(args.issueKey, { resume: args.resume }, repoRoot)
   } else if (args.mode === 'compare-plans') {
     runComparePlans({ planAPath: args.planAPath, planBPath: args.planBPath, resume: args.resume }, repoRoot)
+  } else if (args.mode === 'promote-comparison') {
+    const result = applyComparisonPromotionToFs({ comparisonPath: args.comparisonPath, outputDir: args.outputDir })
+    console.log(`XF_PROPOSALS: ${result.proposals.length}`)
+    console.log(`XF_REJECTED: ${result.rejected.length}`)
+    console.log(`OUTPUT: ${result.outputDir}`)
   } else {
     const keys = readBackfillKeys(args.backfillFile)
     for (const k of keys) {

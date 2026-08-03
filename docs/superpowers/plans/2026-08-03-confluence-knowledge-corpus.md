@@ -854,13 +854,13 @@ Each stage uses a dedicated `codex/confluence-knowledge-corpus-s<N>` branch base
 
 **Tasks:**
 
-- [ ] Add an explicit gap-miner input contract for approved `plan_comparison.json` rows plus source feature, evidence, substitution slots, and reviewer disposition.
-- [ ] Label generalizable versus feature-specific gaps and require a reusable behavior/risk statement with no source-specific object IDs, selectors, or environment details.
-- [ ] Generate staged XF articles only through gap miner; attach source/golden lineage and `available_at`.
-- [ ] Validate `applies_when`, substitution schema, canonical layer, tags/facets, and projection before staging.
-- [ ] Require a separate approval event to publish; retain `qa-plan-gap-miner` as owner of the final namespace.
-- [ ] Make strategy-knowledge reject any attempt to directly compile/publish `cross_functional` content.
-- [ ] Add temporal/status/lineage filters to Phase 4.5 reservoir resolution.
+- [x] Add an explicit gap-miner input contract for approved `plan_comparison.json` rows plus source feature, evidence, substitution slots, and reviewer disposition.
+- [x] Label generalizable versus feature-specific gaps and require a reusable behavior/risk statement with no source-specific object IDs, selectors, or environment details.
+- [x] Generate staged XF articles only through gap miner; attach source/golden lineage and `available_at`.
+- [x] Validate `applies_when`, substitution schema, canonical layer, tags/facets, and projection before staging.
+- [x] Require a separate approval event to publish; retain `qa-plan-gap-miner` as owner of the final namespace.
+- [x] Make strategy-knowledge reject any attempt to directly compile/publish `cross_functional` content.
+- [x] Add temporal/status/lineage filters to Phase 4.5 reservoir resolution.
 
 **Verification — automated:**
 

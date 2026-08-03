@@ -76,7 +76,7 @@ function seedUniversalKnowledgeDir() {
     'target_category: Core Functional Flows',
     'applies_to_feature_keywords: []',
     'type: cross_functional',
-    'status: draft',
+    'status: reviewed',
     '---',
     '',
     '## What this pattern is',

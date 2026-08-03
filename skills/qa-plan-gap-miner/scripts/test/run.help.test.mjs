@@ -24,6 +24,8 @@ describe('run.sh --help / no args (AC-CLI-1..2)', () => {
     expect(r.stdout).toMatch(/<ISSUE_KEY>/)
     expect(r.stdout).toMatch(/--resume/)
     expect(r.stdout).toMatch(/--backfill/)
+    expect(r.stdout).toMatch(/--from-plan-comparison/)
+    expect(r.stdout).toMatch(/--output/)
   }, 65000)
 
   it('zero args exits 1 with stderr error', () => {

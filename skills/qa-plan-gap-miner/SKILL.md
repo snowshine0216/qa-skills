@@ -1,7 +1,7 @@
 ---
 name: qa-plan-gap-miner
-description: Two modes. (1) plan-vs-defects (default) — mines cross-functional pattern gaps from a feature's QA plan and defect report and emits draft XF wiki articles under `knowledge/cross_functional/`. (2) plan-vs-plan (`--compare-plans`) — compares two QA plans and emits a per-feature markdown report listing scenarios missing or partially-covered in plan A relative to plan B. Standalone — no LLM in retrieval, no LLM in the transformer; one subagent does all the reasoning (`qa-gap-analyzer` for mode 1, `qa-plan-comparator` for mode 2).
-version: 0.2.0
+description: Use when mining cross-functional QA gaps from plans and defects, comparing generated and reference QA plans, or promoting reviewed plan-comparison gaps into governed cross-functional proposals.
+version: 0.3.0
 command: bash skills/qa-plan-gap-miner/scripts/run.sh
 ---
 
@@ -19,11 +19,17 @@ _UPD=$("$_QS_HOME/bin/qa-skills-update-check" 2>/dev/null || true)
 
 ## Overview
 
-Two modes:
+Three modes:
 
 **Mode 1 — plan-vs-defects (default):** accepts a Jira issue key (or a backfill file), resolves canonical QA plan and defect report paths, and dispatches `qa-gap-analyzer` to mine cross-functional pattern gaps. Phase 2 transforms `gap_findings.json` into draft XF wiki articles under `knowledge/cross_functional/`.
 
 **Mode 2 — plan-vs-plan (`--compare-plans <a> <b>`):** accepts two QA plan paths (plan A = under test, plan B = reference), and dispatches `qa-plan-comparator` to identify scenarios from plan B that plan A does not adequately cover. Phase 2 transforms `plan_comparison.json` into a per-feature markdown report. No XF articles are emitted by this mode.
+
+**Mode 3 — reviewed comparison promotion (`--from-plan-comparison`):** accepts
+an adjudicated `plan_comparison.json`, rejects feature-specific rows, and emits
+digest-bound staging proposals plus projection and lineage evidence. It never
+publishes directly; publication requires a separate approval event for the
+exact proposal digest, and `qa-plan-gap-miner` remains the XF owner.
 
 Both modes run the same three-phase shape: Phase 0 (validate + scaffold), Phase 1 (emit spawn manifest, exit), Phase 2 (transform subagent output).
 
@@ -44,6 +50,10 @@ bash skills/qa-plan-gap-miner/scripts/run.sh --backfill <file>
 # Mode 2 — compare two QA plans (plan A under test, plan B reference)
 bash skills/qa-plan-gap-miner/scripts/run.sh --compare-plans <plan_a> <plan_b>
 bash skills/qa-plan-gap-miner/scripts/run.sh --compare-plans <plan_a> <plan_b> --resume
+
+# Mode 3 — stage reviewed, reusable gaps from a completed comparison
+bash skills/qa-plan-gap-miner/scripts/run.sh \
+  --from-plan-comparison <plan_comparison.json> --output <review_dir>
 ```
 
 ## Output
@@ -70,6 +80,22 @@ bash skills/qa-plan-gap-miner/scripts/run.sh --compare-plans <plan_a> <plan_b> -
 | `_meta.json` | Dispatcher metadata: agent_name, model, input byte counts, runtime |
 | `plan_comparison.json` | Written by the subagent: missing / partially-covered / already-covered / skipped scenarios |
 | `plan_vs_plan_report.md` | Phase 2 markdown report — counts table + grouped scenarios + recommended test steps |
+
+### Mode 3 — operator-selected review directory
+
+| File | Contents |
+|---|---|
+| `xf-proposals.json` | Accepted and rejected rows with stable proposal digests |
+| `staging/<digest>.json` | One projection-valid, approval-required XF proposal |
+| `projected-reservoir.json` | Phase 4.5 projection preview; staging is not runtime-visible |
+| `generalizability-review.md` | Human-readable promoted/rejected rationale |
+| `lineage.json` | Source/golden artifacts → proposal → projected XF article |
+
+Rows must carry source/golden lineage, `available_at`, evidence, reviewer
+disposition, reusable behavior/risk text, applicability clauses, substitution
+slots, canonical target layer, retrieval keywords, scenario template,
+acceptance invariants, and valid facets. Object IDs, selectors, feature keys,
+hosts, URLs, and environment details make a row feature-specific and reject it.
 
 ## Phases
 
