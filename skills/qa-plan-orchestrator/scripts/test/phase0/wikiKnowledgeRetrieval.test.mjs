@@ -104,6 +104,19 @@ describe('retrieveWikiKnowledge', () => {
     }
   })
 
+  it('requests production-approved knowledge so staging cannot enter Phase 0', async () => {
+    const { runDir, task, run, credentials } = buildContext()
+    try {
+      loadRelevantKnowledge.mockResolvedValue({ status: 'ok', articles: [] })
+
+      await retrieveWikiKnowledge({ featureId: 'BCIN-1', runDir, task, run, credentials })
+
+      expect(loadRelevantKnowledge).toHaveBeenCalledWith(expect.objectContaining({ productionOnly: true }))
+    } finally {
+      rmSync(runDir, { recursive: true, force: true })
+    }
+  })
+
   it('never throws when retrieval fails — degrades to a non-fatal skip', async () => {
     const { runDir, task, run, credentials } = buildContext()
     try {

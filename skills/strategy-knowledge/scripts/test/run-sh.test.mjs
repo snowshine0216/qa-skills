@@ -57,6 +57,7 @@ describe('run.sh CLI', () => {
       expect(result.stdout).toContain('sync-confluence')
       expect(result.stdout).toContain('xmind-doctor')
       expect(result.stdout).toContain('repair-xmind')
+      expect(result.stdout).toContain('apply-feedback')
     })
 
     it('prints usage on -h', () => {

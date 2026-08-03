@@ -100,9 +100,23 @@ export async function retrieve(knowledgeDir, query, opts = {}) {
   }
 
   const allEntries = catalog.entries || []
+  const productionStatuses = new Set(['reviewed', 'published', 'approved'])
+  const asOfTime = opts.asOf ? Date.parse(opts.asOf) : Date.now()
+  const availableBy = entry => {
+    if (!entry.available_at) return true
+    const timestamp = Date.parse(entry.available_at)
+    return Number.isFinite(timestamp) && timestamp <= asOfTime
+  }
+  const matchesFacets = entry => Object.entries(opts.facets ?? {}).every(([field, requested]) => {
+    const required = Array.isArray(requested) ? requested : [requested]
+    const actual = new Set(entry.facets?.[field] ?? [])
+    return required.every(value => actual.has(value))
+  })
 
   // Filter by status and type
   const eligible = allEntries.filter(e => {
+    if (opts.productionOnly && !productionStatuses.has(e.status)) return false
+    if (!availableBy(e) || !matchesFacets(e)) return false
     if (!includeDeprecated && e.status === 'deprecated') return false
     if (type && e.type !== type) return false
     if (excludeType && e.type === excludeType) return false

@@ -142,7 +142,7 @@ describe('catalogBuilder XF field order (AC-CB-3 (002))', () => {
       'search_text', 'body_path', 'created_at', 'updated_at', 'source',
     ])
     // new fields appended in the canonical order
-    expect(keys.slice(10)).toEqual(['applies_to_keywords', 'tier', 'minimum_keyword_overlap'])
+    expect(keys.slice(10)).toEqual(['applies_to_keywords', 'tier', 'minimum_keyword_overlap', 'available_at'])
   })
 })
 

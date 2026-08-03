@@ -1,0 +1,8 @@
+[
+  {"name":"BCIN-7289","title":"BCIN-7289 QA Plan","body":"# QA Plan\nWorkstation test coverage","ingests":[{"kind":"xmind","status":"converted"}],"expected":"feature-qa-plan"},
+  {"name":"BCIN-8194","title":"BCIN-8194 Snapshot subscriptions","body":"## QA Summary\n### Test Coverage\nSnapshot subscription coverage across Library and mobile clients.","ingests":[],"expected":"feature-qa-summary"},
+  {"name":"BCIN-8337","title":"BCIN-8337 Advanced sort","body":"# QA Summary\nAdvanced sort scenarios and expected results for report grids.","ingests":[],"expected":"feature-qa-summary"},
+  {"name":"BCED-4945","title":"BCED-4945 Prompt import","body":"# QA Plan\nImport prompt files.","ingests":[{"kind":"xmind","status":"converted"},{"kind":"image","status":"unsupported"}],"expected":"feature-qa-plan"},
+  {"name":"F43011","title":"F43011 QA Plan","body":"# Test Plan\nLegacy feature plan.","ingests":[{"kind":"xmind","status":"converted"}],"expected":"feature-qa-plan"},
+  {"name":"sparse","title":"BCIN-1 placeholder","body":"TBD","ingests":[],"expected":"sparse"}
+]

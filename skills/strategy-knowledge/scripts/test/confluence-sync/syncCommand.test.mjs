@@ -34,6 +34,8 @@ describe('runConfluenceSync fixture integration', () => {
     expect(first.report.attachments).toMatchObject({
       total: 3, eligible_xmind: 2, converted: 2, unsupported: 1, unresolved_xmind: 0,
     })
+    expect(first.report.corpus).toMatchObject({ frozen: 6, accounted: 6, indexed: 6, dispositioned: 6, valid: true })
+    expect(existsSync(join(outputDir, 'corpus', 'inventory', 'releases', '26.08.json'))).toBe(true)
     expect(second.report.counts).toMatchObject({ writes: 0, downloads: 0, unchanged: 6 })
     expect(second.manifest.snapshot_id).toBe(first.manifest.snapshot_id)
     expect(existsSync(join(outputDir, 'manifest.json'))).toBe(true)

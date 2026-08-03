@@ -798,17 +798,17 @@ Each stage uses a dedicated `codex/confluence-knowledge-corpus-s<N>` branch base
 
 **Tasks:**
 
-- [ ] Define page classes: `release-folder`, `feature-qa-plan`, `feature-qa-summary`, `feature-supporting-material`, `sparse`, `excluded`, and `unclassified`.
-- [ ] Write labeled classification fixtures from BCIN-7289, BCIN-8194, BCIN-8337, BCED-4945, F43011, and a sparse page.
-- [ ] Extract facets through deterministic registries/aliases first; preserve evidence spans and unmapped mentions for any later model-assisted suggestion.
-- [ ] Build stable proposal IDs and semantic digests; compare against live articles by lineage, facet key, and content similarity.
-- [ ] Mark proposal disposition `new`, `merge`, `supersede`, `duplicate`, `conflict`, or `needs-review`; never resolve a conflict automatically.
-- [ ] Index source, staging, live, and golden artifacts with stable IDs and lineage.
-- [ ] Build a release inventory rollup that accounts for every frozen page ID and distinguishes source completeness from publication eligibility.
-- [ ] Add `available_at`, status, structured facet filters, source snapshot, and compatibility tags to the catalog.
-- [ ] Make staging and non-approved statuses impossible to load in Phase 0 production retrieval.
-- [ ] Implement append-only approval/rejection events and `apply-feedback`; an event must match the proposal digest it reviewed.
-- [ ] Publish approved domain/operational proposals atomically, rebuild indexes, and run affected shadow cases before success.
+- [x] Define page classes: `release-folder`, `feature-qa-plan`, `feature-qa-summary`, `feature-supporting-material`, `sparse`, `excluded`, and `unclassified`.
+- [x] Write labeled classification fixtures from BCIN-7289, BCIN-8194, BCIN-8337, BCED-4945, F43011, and a sparse page.
+- [x] Extract facets through deterministic registries/aliases first; preserve evidence spans and unmapped mentions for any later model-assisted suggestion.
+- [x] Build stable proposal IDs and semantic digests; compare against live articles by lineage, facet key, and content similarity.
+- [x] Mark proposal disposition `new`, `merge`, `supersede`, `duplicate`, `conflict`, or `needs-review`; never resolve a conflict automatically.
+- [x] Index source, staging, live, and golden artifacts with stable IDs and lineage.
+- [x] Build a release inventory rollup that accounts for every frozen page ID and distinguishes source completeness from publication eligibility.
+- [x] Add `available_at`, status, structured facet filters, source snapshot, and compatibility tags to the catalog.
+- [x] Make staging and non-approved statuses impossible to load in Phase 0 production retrieval.
+- [x] Implement append-only approval/rejection events and `apply-feedback`; an event must match the proposal digest it reviewed.
+- [x] Publish approved domain/operational proposals atomically, rebuild indexes, and run affected shadow cases before success.
 
 **Verification — automated:**
 

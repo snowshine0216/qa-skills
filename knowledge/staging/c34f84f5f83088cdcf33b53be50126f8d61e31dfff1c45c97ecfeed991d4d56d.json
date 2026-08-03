@@ -1,0 +1,206 @@
+{
+  "article": {
+    "available_at": "2026-08-03T14:18:44.711Z",
+    "body_path": "sources/cqt-feature-qa/pages/6534594648/versions/2/page.md",
+    "body_preview": "| | |\n| --- | --- |\n| **Release** | 26.08 |\n| **QA Owner** | |\n| **SE Design / SE owner** | |\n| **Design** | BCDA-10097: Enable Folder Level Sharing in Library for Web Parity |\n| **Code Change** | |\n\n# QA Plan\n\n📎 [qa_plan_final.xmind](attachments/qa_plan_final.xmind)\n\nP1 cases are covered by the Product team as it's highly related to code change, P2/P3 cases are covered by the QA team\n\n---\n\n# QA Summary\n\nThis feature lets the user copy a folder link from the folder browser. The link can be placed elsewhere and will open the target folder when triggered, like a normal hyperlink. It's highly required by some key customers.\n\n## Code changes\n\nThis code change only happens to the **Library**(mobile is out of scope):\n\n- **Copy URL in the folder context menu** — `FolderContextMenu` gets a new inline \"Copy URL\" item in Section 3 (after Manage Access), gated on the user's READ bit (`row.item.value.acg & DssXmlAccessRightRead`), no feature flag. It calls a new `generateFullFolderShareLink(projectId, folderId, homeConfigId)` in `utils/RouteUtils.js` and reuses the existing clipboard + toast (string ID `4971`).\n- **New deep-link routes for folders** — `router/routes.tsx` adds `/app/:projectId/folder/:folderId` and `/app/config/:configId/:projectId/folder/:folderId` (deliberately a dedicated folder route, not piggy-backed on the Dossier `/share` route). Logged-out users go through the existing auth middleware with `returnPath` and land back on the folder; invalid/inaccessible folderIds fall through to 404/403 error pages. No backend/API changes.\n- **Tree auto-expansion on URL load** — new `getFolderPath` / `transformAncestors` helpers in `FolderBrowsing/service.ts` resolve the ancestor chain, then an \"API cascade\" calls `getItemsInFolder` per ancestor and injects results via `updateAsyncData` before setting `expandedIds`/`selectedId` (lazy-load alone doesn't work). `LibraryViewContainer.componentDidMount` dispatches `showSidebarMenu(MENU.CONTENT_DISCOVERY)` so the Browse Folder",
+    "compatibility_tags": [
+      "plane:api",
+      "plane:client",
+      "plane:server",
+      "surface:android",
+      "surface:ios",
+      "surface:library-web",
+      "backend:intelligence-server",
+      "object:dossier",
+      "object:hyperlink",
+      "quality:accessibility",
+      "quality:compatibility",
+      "quality:e2e",
+      "quality:performance",
+      "quality:security",
+      "quality:stability",
+      "quality:upgrade",
+      "artifact:confluence-page",
+      "artifact:qa-plan",
+      "artifact:xmind",
+      "artifact:xmindmark"
+    ],
+    "facets": {
+      "backend_components": [
+        "intelligence-server"
+      ],
+      "client_surfaces": [
+        "android",
+        "ios",
+        "library-web"
+      ],
+      "execution_planes": [
+        "api",
+        "client",
+        "server"
+      ],
+      "product_objects": [
+        "dossier",
+        "hyperlink"
+      ],
+      "quality_dimensions": [
+        "accessibility",
+        "compatibility",
+        "e2e",
+        "performance",
+        "security",
+        "stability",
+        "upgrade"
+      ],
+      "source_artifact_kinds": [
+        "confluence-page",
+        "qa-plan",
+        "xmind",
+        "xmindmark"
+      ]
+    },
+    "slug": "bcda-10101-share-folder-in-library",
+    "status": "staging",
+    "title": "BCDA-10101 Share Folder in Library",
+    "type": "domain"
+  },
+  "classification": {
+    "class": "feature-qa-plan",
+    "evidence": [
+      "attachment:xmind-usable"
+    ]
+  },
+  "disposition": {
+    "kind": "new",
+    "reason": "no live lineage, facet, or content match"
+  },
+  "facet_evidence": [
+    {
+      "end": 619,
+      "field": "product_objects",
+      "start": 610,
+      "text": "hyperlink",
+      "value": "hyperlink"
+    },
+    {
+      "end": 1381,
+      "field": "product_objects",
+      "start": 1374,
+      "text": "Dossier",
+      "value": "dossier"
+    },
+    {
+      "end": 1585,
+      "field": "execution_planes",
+      "start": 1582,
+      "text": "API",
+      "value": "api"
+    },
+    {
+      "end": 2111,
+      "field": "quality_dimensions",
+      "start": 2101,
+      "text": "End-to-End",
+      "value": "e2e"
+    },
+    {
+      "end": 2684,
+      "field": "client_surfaces",
+      "start": 2673,
+      "text": "Library Web",
+      "value": "library-web"
+    },
+    {
+      "end": 2684,
+      "field": "execution_planes",
+      "start": 2673,
+      "text": "Library Web",
+      "value": "client"
+    },
+    {
+      "end": 2793,
+      "field": "client_surfaces",
+      "start": 2790,
+      "text": "iOS",
+      "value": "ios"
+    },
+    {
+      "end": 2843,
+      "field": "client_surfaces",
+      "start": 2836,
+      "text": "Android",
+      "value": "android"
+    },
+    {
+      "end": 3020,
+      "field": "quality_dimensions",
+      "start": 3007,
+      "text": "Accessibility",
+      "value": "accessibility"
+    },
+    {
+      "end": 3036,
+      "field": "quality_dimensions",
+      "start": 3028,
+      "text": "Security",
+      "value": "security"
+    },
+    {
+      "end": 3072,
+      "field": "quality_dimensions",
+      "start": 3061,
+      "text": "Performance",
+      "value": "performance"
+    },
+    {
+      "end": 3257,
+      "field": "quality_dimensions",
+      "start": 3248,
+      "text": "Stability",
+      "value": "stability"
+    },
+    {
+      "end": 3278,
+      "field": "backend_components",
+      "start": 3271,
+      "text": "iServer",
+      "value": "intelligence-server"
+    },
+    {
+      "end": 3278,
+      "field": "execution_planes",
+      "start": 3271,
+      "text": "iServer",
+      "value": "server"
+    },
+    {
+      "end": 3314,
+      "field": "quality_dimensions",
+      "start": 3307,
+      "text": "Upgrade",
+      "value": "upgrade"
+    },
+    {
+      "end": 3332,
+      "field": "quality_dimensions",
+      "start": 3319,
+      "text": "Compatibility",
+      "value": "compatibility"
+    }
+  ],
+  "knowledge_disposition": "staged",
+  "proposal_digest": "sha256:c34f84f5f83088cdcf33b53be50126f8d61e31dfff1c45c97ecfeed991d4d56d",
+  "proposal_id": "proposal:c34f84f5f83088cdcf33b53be50126f8d61e31dfff1c45c97ecfeed991d4d56d",
+  "schema_version": 1,
+  "semantic_digest": "sha256:2ea843cc553ff354f45c7a66ed0e50bc15d5f926ce77683dd6a22ff8a00a8b9c",
+  "source": {
+    "artifact_id": "cqt-feature-qa:page:6534594648@v2",
+    "body_path": "sources/cqt-feature-qa/pages/6534594648/versions/2/page.md",
+    "body_sha256": "e1dc998d0a1ba478cd47940a9b081af839b243d9fab4a731bdaf4b923e68258b",
+    "page_id": "6534594648",
+    "title": "BCDA-10101 Share Folder in Library",
+    "version": 2
+  },
+  "source_snapshot": "sha256:9afa3c0dbf96f1da4f0894c76cebe711749d69a1d21482de0cd628470b66cf8f",
+  "unmapped_mentions": []
+}
