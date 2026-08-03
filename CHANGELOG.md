@@ -653,11 +653,13 @@
 
 ### Added
 
+- **`customer-defect-triage` establishes a gated customer-defect workflow.** Stage 1 provides complete Jira evidence ingestion, sanitized immutable source records, live metadata reconciliation, stale-commit-resistant gate records, and a sequential roadmap through comment consolidation, lifecycle notifications, owner evaluation, knowledge synchronization, Teams delivery, scheduling, and follow-up reproduction.
 - **QA-plan orchestration accepts hash-verified local Figma PNG folders.** `--figma-frames-dir` creates self-contained evidence, bypasses live UX probing, and requires authored UX claims to cite captured PNG basenames.
 - **Run provenance is reviewable from durable records.** Parent-attested Codex dispatch receipts, trace-derived artifact producers/consumers, explainable wiki retrieval decisions, and manifest-backed sibling-plan lineage are exposed to reports and the dashboard.
 
 ### Changed
 
+- **Shared Jira reads now support complete token and offset pagination with bounded requests.** Customer-defect searches use the current JQL endpoint, fetch every comment and changelog page, reject repeated tokens and truncated page sequences, and apply a 30-second request timeout.
 - **Sibling-plan retrieval is default-off and explicitly opt-in.** Disabled runs make no sibling network calls and retain a typed, auditable outcome while the enabled benchmark path remains supported.
 - **Markdown artifacts render safely by default with an accessible raw view.** Phase cards distinguish the executing phase from prior persisted state, and annotation archival requires confirmation while preserving append-only history.
 
@@ -668,6 +670,7 @@
 
 ### Security
 
+- **Customer evidence is sanitized before persistence.** Passwords, authorization headers, cookies, tokens, signed-URL signatures, secret fields, and credential-bearing connection URLs are recursively redacted, while atomic storage and credential scans keep unsanitized bodies out of committed artifacts.
 - **Untrusted plan evidence and rendered Markdown fail closed.** Local frames are contained and hashed, unsafe active content is rejected, and model or artifact provenance is never guessed when the durable evidence is absent.
 
 ## [0.15.94.0] - 2026-08-02

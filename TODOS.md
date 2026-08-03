@@ -1,5 +1,9 @@
 # TODOS
 
+## Customer defect triage follow-ups (v0.15.95.0)
+
+- [ ] **Bound bulk Jira hydration and add rate-limit retry before scheduled rollout.** Stage 1 bounds each HTTP request and fails closed on malformed pagination, but `fetchCompleteIssues` currently hydrates all distinct issue keys concurrently and does not retry Jira 429 responses. Add an explicit concurrency policy plus `Retry-After` handling before Stage 7 enables unattended scheduled runs.
+
 ## Knowledge Review Center follow-ups (v0.16.41.0)
 
 - [ ] **Rebuild or fail closed when the review projection is missing.** Treat a missing `review-state/current.json` as recoverable state loss or a terminal error instead of silently substituting an empty projection.

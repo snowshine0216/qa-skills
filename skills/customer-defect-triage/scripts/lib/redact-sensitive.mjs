@@ -1,0 +1,84 @@
+const RULES = Object.freeze([
+  {
+    type: 'authorization',
+    pattern: /authorization\s*:\s*(?:(?:bearer|basic)\s+)?[^\s,;]+/gi,
+    replacement: () => 'Authorization: [REDACTED]',
+  },
+  {
+    type: 'cookie',
+    pattern: /((?:set-)?cookie\s*:\s*)[^\r\n]+/gi,
+    replacement: (prefix) => `${prefix}[REDACTED]`,
+  },
+  {
+    type: 'connection-string',
+    pattern: /\b((?:mongodb(?:\+srv)?|postgres(?:ql)?|mysql|redis):\/\/)[^@\s/:]+:[^@\s]+@/gi,
+    replacement: (scheme) => `${scheme}[REDACTED]@`,
+  },
+  {
+    type: 'password',
+    pattern: /(\bpassword\s*[:=]\s*)[^\s,;]+/gi,
+    replacement: (prefix) => `${prefix}[REDACTED]`,
+  },
+  {
+    type: 'url-token',
+    pattern: /([?&](?:token|access_token|api[_-]?key)=)[^&#\s]+/gi,
+    replacement: (prefix) => `${prefix}[REDACTED]`,
+  },
+  {
+    type: 'signed-url',
+    pattern: /([?&](?:x-amz-signature|signature|sig)=)[^&#\s]+/gi,
+    replacement: (prefix) => `${prefix}[REDACTED]`,
+  },
+  {
+    type: 'secret',
+    pattern: /(\b(?:client_secret|api[_-]?secret|secret)\s*[:=]\s*)[^\s,;]+/gi,
+    replacement: (prefix) => `${prefix}[REDACTED]`,
+  },
+])
+
+const applyRule = ({ text, findings }, rule) => {
+  const matchCount = [...text.matchAll(rule.pattern)].length
+  return {
+    text: text.replace(rule.pattern, (...args) => rule.replacement(...args.slice(1, -2))),
+    findings: [
+      ...findings,
+      ...Array.from({ length: matchCount }, () => ({ type: rule.type })),
+    ],
+  }
+}
+
+export const redactText = (input) =>
+  RULES.reduce(applyRule, { text: String(input), findings: [] })
+
+const redactValue = (value, path) => {
+  if (typeof value === 'string') {
+    const result = redactText(value)
+    return {
+      value: result.text,
+      findings: result.findings.map((finding) => ({ ...finding, path })),
+    }
+  }
+  if (Array.isArray(value)) {
+    const results = value.map((item, index) => redactValue(item, `${path}[${index}]`))
+    return {
+      value: results.map((result) => result.value),
+      findings: results.flatMap((result) => result.findings),
+    }
+  }
+  if (value && typeof value === 'object') {
+    const results = Object.entries(value).map(([key, item]) => [
+      key,
+      redactValue(item, `${path}.${key}`),
+    ])
+    return {
+      value: Object.fromEntries(results.map(([key, result]) => [key, result.value])),
+      findings: results.flatMap(([, result]) => result.findings),
+    }
+  }
+  return { value, findings: [] }
+}
+
+export const redactRecord = (record) => {
+  const result = redactValue(record, '$')
+  return { record: result.value, findings: result.findings }
+}

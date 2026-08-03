@@ -1,0 +1,26 @@
+{
+  "issueType": "Defect",
+  "projects": [
+    "BI-Framework CTC",
+    "BI-Engine CTC",
+    "BI-Modeling Editors CTC",
+    "BI-Dashboards CTC",
+    "BI-Visualizations CTC",
+    "BI-Integrations CTC"
+  ],
+  "requiredFields": {
+    "affectedCustomers": {
+      "catalogName": "Affected Customers",
+      "jqlName": "affected customers[paragraph]"
+    },
+    "latestStatus": {
+      "catalogName": "Latest Status",
+      "jqlName": "Latest Status[Paragraph]"
+    },
+    "release": {
+      "catalogName": "Release",
+      "jqlName": "Release[Version Picker (single version)]"
+    }
+  },
+  "unscheduledRelease": "Unscheduled"
+}
