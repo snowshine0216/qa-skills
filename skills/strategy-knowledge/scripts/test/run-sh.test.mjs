@@ -59,6 +59,7 @@ describe('run.sh CLI', () => {
       expect(result.stdout).toContain('repair-xmind')
       expect(result.stdout).toContain('apply-feedback')
       expect(result.stdout).toContain('dashboard')
+      expect(result.stdout).toContain('evaluate-corpus')
     })
 
     it('prints usage on -h', () => {
@@ -87,6 +88,18 @@ describe('run.sh CLI', () => {
       expect(result.stdout).toContain('127.0.0.1')
       expect(result.stdout).toContain('--port')
       expect(result.stdout).toContain('configured releases')
+    })
+  })
+
+  describe('evaluate-corpus command', () => {
+    it('documents the mandatory offline evaluator contract', () => {
+      const result = run(['evaluate-corpus', '--help'])
+      expect(result.status).toBe(0)
+      expect(result.stdout).toContain('--offline')
+      expect(result.stdout).toContain('--output')
+      expect(result.stdout).toContain('phase0')
+      expect(result.stdout).toContain('phase45')
+      expect(result.stdout).toContain('golden')
     })
   })
 
@@ -337,6 +350,8 @@ Session timeout handling and recovery patterns.
 
       expect(result.status).toBe(0)
       expect(result.stdout).toContain('root page is read from config/confluence-sources.json')
+      expect(result.stdout).toContain('--report <json>')
+      expect(result.stdout).toContain('--retry-failed <run-id>')
     })
 
     it('rejects an unknown configured source', () => {

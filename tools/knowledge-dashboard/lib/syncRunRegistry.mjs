@@ -14,14 +14,38 @@ const loadRuns = async root => {
   return new Map(rows.map(run => [run.run_id, run]))
 }
 
+const interruptActiveRuns = async (root, runs) => Promise.all([...runs.values()]
+  .filter(run => activeStatuses.has(run.status))
+  .map(async run => {
+    const interrupted = { ...run, status: 'interrupted', updated_at: new Date().toISOString() }
+    runs.set(run.run_id, interrupted)
+    await writeRun(root, interrupted)
+  }))
+
+const createExecutor = ({ get, persist, adapter }) => async (run, mode) => {
+  const update = async patch => {
+    const current = await get(run.run_id)
+    if ((patch.percent ?? current.percent) < current.percent) throw new Error('Sync progress must be monotonic')
+    const base = { ...current, ...patch, status: 'running', updated_at: new Date().toISOString() }
+    const next = { ...base, progress_history: [...current.progress_history, { stage: base.stage, percent: base.percent, completed: base.completed, at: base.updated_at }] }
+    await persist(next)
+  }
+  try {
+    const result = await adapter({ ...run, mode, update })
+    const current = await get(run.run_id)
+    const base = { ...current, ...result, updated_at: new Date().toISOString() }
+    const ended = { ...base, progress_history: [...current.progress_history, { stage: base.stage, percent: base.percent, completed: base.completed, at: base.updated_at }] }
+    await persist(ended)
+  } catch (error) {
+    const current = await get(run.run_id)
+    await persist({ ...current, status: 'failed', error: error.message, updated_at: new Date().toISOString() })
+  }
+}
+
 export async function createSyncRunRegistry({ stateRoot, configured, adapter }) {
   await mkdir(stateRoot, { recursive: true })
   const runs = await loadRuns(stateRoot)
-  await Promise.all([...runs.values()].filter(run => activeStatuses.has(run.status)).map(async run => {
-    const interrupted = { ...run, status: 'interrupted', updated_at: new Date().toISOString() }
-    runs.set(run.run_id, interrupted)
-    await writeRun(stateRoot, interrupted)
-  }))
+  await interruptActiveRuns(stateRoot, runs)
   const allowed = new Set(configured.map(configuredKey))
   const persist = async run => { runs.set(run.run_id, run); await writeRun(stateRoot, run); return run }
   const get = async id => {
@@ -29,25 +53,7 @@ export async function createSyncRunRegistry({ stateRoot, configured, adapter }) 
     if (!run) throw new Error(`Unknown sync run "${id}"`)
     return run
   }
-  const execute = async (run, mode) => {
-    const update = async patch => {
-      const current = await get(run.run_id)
-      if ((patch.percent ?? current.percent) < current.percent) throw new Error('Sync progress must be monotonic')
-      const next = { ...current, ...patch, status: 'running', updated_at: new Date().toISOString() }
-      next.progress_history = [...current.progress_history, { stage: next.stage, percent: next.percent, completed: next.completed, at: next.updated_at }]
-      await persist(next)
-    }
-    try {
-      const result = await adapter({ ...run, mode, update })
-      const current = await get(run.run_id)
-      const ended = { ...current, ...result, updated_at: new Date().toISOString() }
-      ended.progress_history = [...current.progress_history, { stage: ended.stage, percent: ended.percent, completed: ended.completed, at: ended.updated_at }]
-      await persist(ended)
-    } catch (error) {
-      const current = await get(run.run_id)
-      await persist({ ...current, status: 'failed', error: error.message, updated_at: new Date().toISOString() })
-    }
-  }
+  const execute = createExecutor({ get, persist, adapter })
   const start = async input => {
     if (!allowed.has(configuredKey(input))) throw new Error('Only configured source releases can be synchronized')
     const duplicate = [...runs.values()].find(run => configuredKey(run) === configuredKey(input) && activeStatuses.has(run.status))

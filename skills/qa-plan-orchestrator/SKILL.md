@@ -811,6 +811,14 @@ required in `.env`.
 
 Enriched query texts are recorded in `run.json` as `wiki_query_texts` for debugging.
 
+The offline knowledge-corpus benchmark pins this Phase 0 contract to a source
+snapshot, knowledge snapshot, and `as_of` cutoff. Its detailed cases include
+status filtering, temporal cutoff, same-feature leak rejection, aliases, sparse
+features, hard negatives, and `P0-document-object`; the document case must stay
+present even when a release has zero document pages. Run it through
+`strategy-knowledge evaluate-corpus --offline --suite phase0` before changing
+retrieval ranking or eligibility.
+
 ### Write path (automatic, after every finalization)
 
 Collect + compile are **automatic**, not operator-driven. Once `qa_plan_final.md` is
@@ -947,6 +955,13 @@ Phase 4.5 (cross-functional audit) runs by default for every QA plan run:
 Each enabled run writes the debug artifact `xf_feature_keyword_bag.json` to
 the run directory, listing the per-source character counts and token counts
 that fed the deterministic token-bag retrieval.
+
+Phase 4.5 is also pinned by the knowledge-corpus suite: exact/source-lineage
+leaks, unreviewed status, temporal cutoff, invalid projections, empty
+reservoirs, overlap boundaries, universal applicability, accessibility,
+security, localization, and recovery cases are independently scored. Candidate
+goldens never enter this reservoir. Run `strategy-knowledge evaluate-corpus
+--offline --suite phase45`; every mutation guard must be detected.
 
 ## Exhaustive Draft Mode (`FQPO_EXHAUSTIVE_DRAFT`)
 

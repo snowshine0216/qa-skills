@@ -28,6 +28,7 @@ test('release inventory previews and reviews an immutable generated artifact', a
   await page.setViewportSize({ width: 1440, height: 1000 })
   await page.goto(baseUrl)
   await expect(page.getByRole('heading', { name: '26.08 knowledge inventory' })).toBeVisible()
+  await expect(page.locator('.metric').filter({ hasText: 'Knowledge artifacts' })).toContainText('goldens in evaluation')
   await page.getByRole('button', { name: 'Release inventory' }).click()
   await expect(page.getByRole('heading', { name: '26.08 Feature QA Summary' })).toBeVisible()
   await expect(page.locator('tbody tr')).toHaveCount(17)

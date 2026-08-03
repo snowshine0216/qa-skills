@@ -1,3 +1,16 @@
+## [0.16.5.0] - 2026-08-04
+
+### Added
+
+- **Release 26.08 is closed as a documented offline knowledge corpus.** A reviewed 17-page inventory, operator sync/XMind recovery runbook, promotion governance, baseline governance, documentation matrix, rollback verifier, and generated ten-section verification report make the source, knowledge, and golden boundaries reproducible.
+- **The strategy-knowledge CLI now runs the full benchmark.** `evaluate-corpus --offline` executes the pinned Phase 0, Phase 4.5, and approved-golden suites through one owning entry point while candidates remain visible and unscored.
+- **Documentation and implementation drift fail closed.** Command/ownership tokens, local links, release facets, evidence digests, report sections, and new-module/function size limits have automated checks.
+
+### Changed
+
+- **Release inventory rows preserve page versions and structured facets.** Execution planes, client surfaces, backend components, product objects—including `document`—and knowledge dispositions are available to permanent reports instead of only proposal previews.
+- **Dashboard artifact wording now matches its index boundary.** The artifact index names source, staging, and live entries; governed golden cases remain explicitly located in Evaluation.
+
 ## [0.16.4.0] - 2026-08-04
 
 ### Added

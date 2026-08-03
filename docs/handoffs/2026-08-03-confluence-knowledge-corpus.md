@@ -20,16 +20,18 @@ the local review dashboard.
   ([PR #619](https://github.com/xuyin_mstr/qa-skills/pull/619), merge `e7189751`).
 - Just closed: **Stage 6 — detailed retrieval and golden backtests**
   ([PR #621](https://github.com/xuyin_mstr/qa-skills/pull/621), merge `ff325488`).
-- Stage 7 implementation and verification are complete; PR/merge are the only
-  remaining closeout actions before Stage 8.
-- Remaining after Stage 7: Stage 8
+- Stage 7 is closed by [PR #622](https://github.com/xuyin_mstr/qa-skills/pull/622),
+  merge `62d0576c`.
+- Stage 8 implementation and all exit gates are complete; PR/merge closeout is
+  active.
 - Delivery branch: `main`; worktree kept at
   `/Users/xuyin/.codex/worktrees/03a9/qa-skills`
 
 ## Branch + PR
 
-- Branch: `codex/confluence-knowledge-corpus-s7`
-- PR: none yet (Stage 7 active)
+- Branch: `codex/confluence-knowledge-corpus-s8`
+- PR: [#623](https://github.com/xuyin_mstr/qa-skills/pull/623) (Stage 8
+  shipping)
 
 ## Environment & ports
 
@@ -69,13 +71,14 @@ the local review dashboard.
 
 - [x] Ship and merge Stage 3 — PR #617, merge `ef6ce166`.
 - [x] Ship and merge Stage 4 — PR #618, merge `e4143bca`.
-- [ ] Ship and merge the verified Stage 7 branch, then repeat the lifecycle for
-  Stage 8.
+- [x] Ship and merge the verified Stage 7 branch — PR #622, merge `62d0576c`.
 - [x] Stage 7 dashboard — 17/17 release parity, 132/132 indexed artifact
   previews, 33/33 latest evaluation cases, four output formats, reload-safe
   configured sync, digest feedback, zero serious accessibility findings, and
   the full 17,406-test repository gate passed.
-- [ ] Produce the Stage 8 documentation sync and consolidated verification report.
+- [x] Produce the Stage 8 documentation sync and consolidated verification
+  report.
+- [ ] Merge Stage 8 PR #623; the linked PR is the authoritative merge record.
 
 ## Deviations
 
@@ -107,5 +110,5 @@ the local review dashboard.
 ## Next command to run
 
 ```bash
-git diff --check && git status --short
+node skills/strategy-knowledge/scripts/writeVerificationReport.mjs --release 26.08 --evidence-root output/verification/confluence-corpus --output docs/2026-08-03-confluence-knowledge-corpus/verification-report.md
 ```

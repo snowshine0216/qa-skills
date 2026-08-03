@@ -11,11 +11,54 @@
       "classification_evidence": [
         "attachment:xmind-usable"
       ],
+      "facets": {
+        "backend_components": [
+          "intelligence-server"
+        ],
+        "client_surfaces": [
+          "android",
+          "bi-web",
+          "ios",
+          "library-web",
+          "workstation-native"
+        ],
+        "execution_planes": [
+          "api",
+          "client",
+          "server"
+        ],
+        "product_objects": [
+          "application",
+          "attribute",
+          "dashboard",
+          "dossier",
+          "export",
+          "filter",
+          "visualization"
+        ],
+        "quality_dimensions": [
+          "accessibility",
+          "compatibility",
+          "e2e",
+          "i18n",
+          "performance",
+          "security",
+          "stability",
+          "upgrade"
+        ],
+        "source_artifact_kinds": [
+          "confluence-page",
+          "qa-plan",
+          "xmind",
+          "xmindmark"
+        ]
+      },
       "knowledge_disposition": "staged",
       "page_id": "6252429596",
       "proposal_id": "proposal:9ee30dfa0ea240b3b96a03ae2d067fe9f1d9d53962dbe87dfede3a043d1ffb49",
       "source_status": "mirrored",
-      "title": "BCVE-6124: Release Google Map (V1) as the new map solution within the Strategy application"
+      "title": "BCVE-6124: Release Google Map (V1) as the new map solution within the Strategy application",
+      "version": 8
     },
     {
       "attachment_status": {
@@ -28,11 +71,49 @@
       "classification_evidence": [
         "heading:qa-summary"
       ],
+      "facets": {
+        "backend_components": [
+          "intelligence-server"
+        ],
+        "client_surfaces": [
+          "android"
+        ],
+        "execution_planes": [
+          "client",
+          "server"
+        ],
+        "product_objects": [
+          "attribute",
+          "dashboard",
+          "document",
+          "filter",
+          "metric",
+          "prompt",
+          "report",
+          "selector",
+          "visualization"
+        ],
+        "quality_dimensions": [
+          "accessibility",
+          "compatibility",
+          "e2e",
+          "performance",
+          "regression",
+          "security",
+          "stability",
+          "upgrade"
+        ],
+        "source_artifact_kinds": [
+          "confluence-page",
+          "qa-summary"
+        ]
+      },
       "knowledge_disposition": "staged",
       "page_id": "6437175684",
       "proposal_id": "proposal:b335c88b51df499f9fff340490083a37a181d77a88ab49c99c3bdae9546a818b",
       "source_status": "mirrored",
-      "title": "BCFR-3565 Enhance dashboard incremental rendering to further improve performance"
+      "title": "BCFR-3565 Enhance dashboard incremental rendering to further improve performance",
+      "version": 20
     },
     {
       "attachment_status": {
@@ -45,11 +126,25 @@
       "classification_evidence": [
         "heading:qa-summary"
       ],
+      "facets": {
+        "backend_components": [],
+        "client_surfaces": [],
+        "execution_planes": [],
+        "product_objects": [
+          "filter"
+        ],
+        "quality_dimensions": [],
+        "source_artifact_kinds": [
+          "confluence-page",
+          "qa-summary"
+        ]
+      },
       "knowledge_disposition": "staged",
       "page_id": "6452708442",
       "proposal_id": "proposal:577550ebbd26175b2f22e6c133c1d3dd2368ece0ddc0193cc78880ee80e1e6c7",
       "source_status": "mirrored",
-      "title": "BCDA-8903 Support cascading for filters added from consumption filter panel"
+      "title": "BCDA-8903 Support cascading for filters added from consumption filter panel",
+      "version": 1
     },
     {
       "attachment_status": {
@@ -62,11 +157,47 @@
       "classification_evidence": [
         "attachment:xmind-usable"
       ],
+      "facets": {
+        "backend_components": [],
+        "client_surfaces": [
+          "library-web",
+          "workstation-native"
+        ],
+        "execution_planes": [
+          "client",
+          "server"
+        ],
+        "product_objects": [
+          "attribute",
+          "dashboard",
+          "dossier",
+          "filter",
+          "prompt"
+        ],
+        "quality_dimensions": [
+          "accessibility",
+          "compatibility",
+          "e2e",
+          "functional",
+          "performance",
+          "regression",
+          "security",
+          "stability",
+          "upgrade"
+        ],
+        "source_artifact_kinds": [
+          "confluence-page",
+          "qa-plan",
+          "xmind",
+          "xmindmark"
+        ]
+      },
       "knowledge_disposition": "staged",
       "page_id": "6458900620",
       "proposal_id": "proposal:95d76ff857650a916aa8f9c344646f7286ee68e0789067c61bbe7bd0e2452cec",
       "source_status": "mirrored",
-      "title": "BCED-1804 Provide consistent experience when users switch between dashboard consumption and editor in Library"
+      "title": "BCED-1804 Provide consistent experience when users switch between dashboard consumption and editor in Library",
+      "version": 3
     },
     {
       "attachment_status": {
@@ -79,11 +210,38 @@
       "classification_evidence": [
         "heading:qa-summary"
       ],
+      "facets": {
+        "backend_components": [],
+        "client_surfaces": [
+          "developer",
+          "ios"
+        ],
+        "execution_planes": [
+          "client"
+        ],
+        "product_objects": [
+          "export"
+        ],
+        "quality_dimensions": [
+          "accessibility",
+          "compatibility",
+          "functional",
+          "performance",
+          "regression",
+          "security"
+        ],
+        "source_artifact_kinds": [
+          "confluence-page",
+          "image",
+          "qa-summary"
+        ]
+      },
       "knowledge_disposition": "staged",
       "page_id": "6459228488",
       "proposal_id": "proposal:785fd8f76282fec465026c9584605670d5ddc3e64da778a83d5332542df2d2a0",
       "source_status": "mirrored",
-      "title": "BCDA-1142 Support Liquid Glass Design for Strategy Library iOS apps"
+      "title": "BCDA-1142 Support Liquid Glass Design for Strategy Library iOS apps",
+      "version": 8
     },
     {
       "attachment_status": {
@@ -96,11 +254,51 @@
       "classification_evidence": [
         "attachment:xmind-usable"
       ],
+      "facets": {
+        "backend_components": [
+          "intelligence-server",
+          "library-server"
+        ],
+        "client_surfaces": [
+          "android",
+          "bi-web",
+          "ios",
+          "library-web",
+          "workstation-native"
+        ],
+        "execution_planes": [
+          "api",
+          "client",
+          "integration",
+          "server"
+        ],
+        "product_objects": [
+          "dashboard",
+          "export",
+          "report"
+        ],
+        "quality_dimensions": [
+          "accessibility",
+          "compatibility",
+          "e2e",
+          "performance",
+          "security",
+          "stability",
+          "upgrade"
+        ],
+        "source_artifact_kinds": [
+          "confluence-page",
+          "qa-plan",
+          "xmind",
+          "xmindmark"
+        ]
+      },
       "knowledge_disposition": "staged",
       "page_id": "6480166913",
       "proposal_id": "proposal:edff452af098273b89823d855b1dac2837ae7410a645271629f9fdd9d66f10e3",
       "source_status": "mirrored",
-      "title": "BCVE-5671: Export Content (Report/Dashboard) from Library to Google Sheets (V2) to the Google Drive folder of choice"
+      "title": "BCVE-5671: Export Content (Report/Dashboard) from Library to Google Sheets (V2) to the Google Drive folder of choice",
+      "version": 13
     },
     {
       "attachment_status": {
@@ -113,11 +311,43 @@
       "classification_evidence": [
         "attachment:xmind-usable"
       ],
+      "facets": {
+        "backend_components": [],
+        "client_surfaces": [
+          "bi-web",
+          "library-web"
+        ],
+        "execution_planes": [
+          "client"
+        ],
+        "product_objects": [
+          "application",
+          "export",
+          "metric",
+          "report"
+        ],
+        "quality_dimensions": [
+          "accessibility",
+          "compatibility",
+          "e2e",
+          "performance",
+          "security",
+          "stability",
+          "upgrade"
+        ],
+        "source_artifact_kinds": [
+          "confluence-page",
+          "qa-plan",
+          "xmind",
+          "xmindmark"
+        ]
+      },
       "knowledge_disposition": "staged",
       "page_id": "6493077686",
       "proposal_id": "proposal:fcfdb4c6f95d58af5fdc488535a4e6ae897f6ee807a8efd39a7331f833907760",
       "source_status": "mirrored",
-      "title": "BCVE-8235: Support export setting to show/hide the \"Metric\" column during exporting"
+      "title": "BCVE-8235: Support export setting to show/hide the \"Metric\" column during exporting",
+      "version": 10
     },
     {
       "attachment_status": {
@@ -130,11 +360,30 @@
       "classification_evidence": [
         "attachment:xmind-usable"
       ],
+      "facets": {
+        "backend_components": [],
+        "client_surfaces": [],
+        "execution_planes": [],
+        "product_objects": [
+          "dashboard",
+          "filter"
+        ],
+        "quality_dimensions": [
+          "performance"
+        ],
+        "source_artifact_kinds": [
+          "confluence-page",
+          "qa-plan",
+          "xmind",
+          "xmindmark"
+        ]
+      },
       "knowledge_disposition": "staged",
       "page_id": "6505070715",
       "proposal_id": "proposal:66a41d0d1c9dc6b444ad7ba1619b6a800fccd14951c08a7572f795d5bda98e78",
       "source_status": "mirrored",
-      "title": "BCFR-4963 Improve dynamic filter performance when the connect-live based dashboard is configured as “load page on demand”"
+      "title": "BCFR-4963 Improve dynamic filter performance when the connect-live based dashboard is configured as “load page on demand”",
+      "version": 2
     },
     {
       "attachment_status": {
@@ -147,11 +396,47 @@
       "classification_evidence": [
         "heading:qa-summary"
       ],
+      "facets": {
+        "backend_components": [],
+        "client_surfaces": [
+          "android"
+        ],
+        "execution_planes": [
+          "api",
+          "client",
+          "server"
+        ],
+        "product_objects": [
+          "dashboard",
+          "dossier",
+          "export",
+          "prompt",
+          "report",
+          "subscription"
+        ],
+        "quality_dimensions": [
+          "accessibility",
+          "compatibility",
+          "e2e",
+          "functional",
+          "i18n",
+          "performance",
+          "recovery",
+          "regression",
+          "security",
+          "upgrade"
+        ],
+        "source_artifact_kinds": [
+          "confluence-page",
+          "qa-summary"
+        ]
+      },
       "knowledge_disposition": "staged",
       "page_id": "6506250359",
       "proposal_id": "proposal:2dadfef453c8624c901db5e9b9f66b932b09fb3a4ea3ff0e633f2790afb3c9e2",
       "source_status": "mirrored",
-      "title": "BCIN-8038: Support to create snapshots with multiple selections."
+      "title": "BCIN-8038: Support to create snapshots with multiple selections.",
+      "version": 4
     },
     {
       "attachment_status": {
@@ -164,11 +449,46 @@
       "classification_evidence": [
         "heading:qa-summary"
       ],
+      "facets": {
+        "backend_components": [],
+        "client_surfaces": [
+          "developer"
+        ],
+        "execution_planes": [
+          "api"
+        ],
+        "product_objects": [
+          "application",
+          "attribute",
+          "cube",
+          "dossier",
+          "filter",
+          "prompt",
+          "report"
+        ],
+        "quality_dimensions": [
+          "accessibility",
+          "compatibility",
+          "e2e",
+          "functional",
+          "i18n",
+          "performance",
+          "recovery",
+          "regression",
+          "security",
+          "stability"
+        ],
+        "source_artifact_kinds": [
+          "confluence-page",
+          "qa-summary"
+        ]
+      },
       "knowledge_disposition": "staged",
       "page_id": "6516146372",
       "proposal_id": "proposal:b5f13f8c0ac6b918afaa2b7404c209d00f6a85f3a9b98a499ab150972346fb39",
       "source_status": "mirrored",
-      "title": "BCIN-8171: Ability to display the objects information in Library Report object browser."
+      "title": "BCIN-8171: Ability to display the objects information in Library Report object browser.",
+      "version": 4
     },
     {
       "attachment_status": {
@@ -181,11 +501,43 @@
       "classification_evidence": [
         "heading:qa-summary"
       ],
+      "facets": {
+        "backend_components": [],
+        "client_surfaces": [
+          "bi-web",
+          "ios"
+        ],
+        "execution_planes": [
+          "client",
+          "server"
+        ],
+        "product_objects": [
+          "dashboard",
+          "export",
+          "metric",
+          "visualization"
+        ],
+        "quality_dimensions": [
+          "accessibility",
+          "compatibility",
+          "e2e",
+          "performance",
+          "security",
+          "stability",
+          "upgrade"
+        ],
+        "source_artifact_kinds": [
+          "confluence-page",
+          "document-file",
+          "qa-summary"
+        ]
+      },
       "knowledge_disposition": "staged",
       "page_id": "6520274978",
       "proposal_id": "proposal:f033fce65b89f5bf2f579aec5336623890c1d5a17d07dcc05b31ff228fb60b4d",
       "source_status": "mirrored",
-      "title": "BCIN-6827 Visualization Enhancement to Render Metric Performance vs Goal and Comparison Points in Horizontal Grid Lines with Custom Markers"
+      "title": "BCIN-6827 Visualization Enhancement to Render Metric Performance vs Goal and Comparison Points in Horizontal Grid Lines with Custom Markers",
+      "version": 3
     },
     {
       "attachment_status": {
@@ -198,11 +550,51 @@
       "classification_evidence": [
         "heading:qa-summary"
       ],
+      "facets": {
+        "backend_components": [],
+        "client_surfaces": [
+          "developer",
+          "workstation-native"
+        ],
+        "execution_planes": [
+          "api",
+          "client",
+          "server"
+        ],
+        "product_objects": [
+          "attribute",
+          "cube",
+          "dashboard",
+          "dossier",
+          "export",
+          "filter",
+          "metric",
+          "model",
+          "prompt",
+          "report"
+        ],
+        "quality_dimensions": [
+          "accessibility",
+          "compatibility",
+          "e2e",
+          "functional",
+          "i18n",
+          "performance",
+          "recovery",
+          "regression",
+          "security"
+        ],
+        "source_artifact_kinds": [
+          "confluence-page",
+          "qa-summary"
+        ]
+      },
       "knowledge_disposition": "staged",
       "page_id": "6526501095",
       "proposal_id": "proposal:e10678d7c02ee9eb400c3445473688318dc89fc9fe03508d0469473432724c9f",
       "source_status": "mirrored",
-      "title": "BCIN-8324: Improve the report authoring experience by not re-run the report after save as, and retaining the view panels' visibility/size."
+      "title": "BCIN-8324: Improve the report authoring experience by not re-run the report after save as, and retaining the view panels' visibility/size.",
+      "version": 2
     },
     {
       "attachment_status": {
@@ -215,11 +607,55 @@
       "classification_evidence": [
         "heading:qa-summary"
       ],
+      "facets": {
+        "backend_components": [
+          "admin-rest",
+          "intelligence-server",
+          "web-server"
+        ],
+        "client_surfaces": [
+          "android",
+          "bi-web",
+          "ios",
+          "library-web",
+          "webstation",
+          "workstation-native"
+        ],
+        "execution_planes": [
+          "api",
+          "client",
+          "server"
+        ],
+        "product_objects": [
+          "dashboard",
+          "document",
+          "dossier",
+          "filter",
+          "report",
+          "selector",
+          "subscription"
+        ],
+        "quality_dimensions": [
+          "compatibility",
+          "e2e",
+          "functional",
+          "i18n",
+          "performance",
+          "recovery",
+          "regression",
+          "security"
+        ],
+        "source_artifact_kinds": [
+          "confluence-page",
+          "qa-summary"
+        ]
+      },
       "knowledge_disposition": "staged",
       "page_id": "6526501306",
       "proposal_id": "proposal:71dd8906bfd3706a116df0079eb0b2bcbaa5a5eb82833ce68e114727c6617bff",
       "source_status": "mirrored",
-      "title": "BCIN-8194: Allow to create snapshot subscriptions with the option to enable or disable email notifications"
+      "title": "BCIN-8194: Allow to create snapshot subscriptions with the option to enable or disable email notifications",
+      "version": 2
     },
     {
       "attachment_status": {
@@ -232,11 +668,45 @@
       "classification_evidence": [
         "attachment:xmind-usable"
       ],
+      "facets": {
+        "backend_components": [
+          "export-engine"
+        ],
+        "client_surfaces": [
+          "android",
+          "bi-web",
+          "ios",
+          "library-web",
+          "workstation-native"
+        ],
+        "execution_planes": [
+          "client"
+        ],
+        "product_objects": [
+          "export"
+        ],
+        "quality_dimensions": [
+          "accessibility",
+          "compatibility",
+          "e2e",
+          "performance",
+          "security",
+          "stability",
+          "upgrade"
+        ],
+        "source_artifact_kinds": [
+          "confluence-page",
+          "qa-plan",
+          "xmind",
+          "xmindmark"
+        ]
+      },
       "knowledge_disposition": "staged",
       "page_id": "6527090811",
       "proposal_id": "proposal:36a16e3ffae00b17b330827cf4328d26dcca4b40aa493c2f0459d5fe1910c35c",
       "source_status": "mirrored",
-      "title": "BCVE-6862: GA - Support Incremental Rendering for Bar Chart/Line Chart/Combo/Matrix Chart"
+      "title": "BCVE-6862: GA - Support Incremental Rendering for Bar Chart/Line Chart/Combo/Matrix Chart",
+      "version": 4
     },
     {
       "attachment_status": {
@@ -249,11 +719,53 @@
       "classification_evidence": [
         "heading:qa-summary"
       ],
+      "facets": {
+        "backend_components": [
+          "admin-rest",
+          "intelligence-server"
+        ],
+        "client_surfaces": [
+          "android",
+          "bi-web",
+          "developer",
+          "workstation-native"
+        ],
+        "execution_planes": [
+          "client",
+          "server"
+        ],
+        "product_objects": [
+          "attribute",
+          "dashboard",
+          "dossier",
+          "metric",
+          "model",
+          "prompt",
+          "report",
+          "selector"
+        ],
+        "quality_dimensions": [
+          "accessibility",
+          "compatibility",
+          "e2e",
+          "functional",
+          "i18n",
+          "performance",
+          "recovery",
+          "regression",
+          "security"
+        ],
+        "source_artifact_kinds": [
+          "confluence-page",
+          "qa-summary"
+        ]
+      },
       "knowledge_disposition": "staged",
       "page_id": "6534103062",
       "proposal_id": "proposal:450e66c7ad2eb5d3b5e9cea2d3e0ac1664036cf76b97b031a06940b595fa8431",
       "source_status": "mirrored",
-      "title": "BCIN-8337: Enhance the advanced sorting capability in report and modern grid."
+      "title": "BCIN-8337: Enhance the advanced sorting capability in report and modern grid.",
+      "version": 5
     },
     {
       "attachment_status": {
@@ -266,11 +778,49 @@
       "classification_evidence": [
         "attachment:xmind-usable"
       ],
+      "facets": {
+        "backend_components": [
+          "intelligence-server",
+          "web-server"
+        ],
+        "client_surfaces": [
+          "library-web",
+          "workstation-native"
+        ],
+        "execution_planes": [
+          "client",
+          "server"
+        ],
+        "product_objects": [
+          "application",
+          "bot",
+          "dashboard",
+          "document",
+          "dossier",
+          "report"
+        ],
+        "quality_dimensions": [
+          "accessibility",
+          "compatibility",
+          "e2e",
+          "performance",
+          "security",
+          "stability",
+          "upgrade"
+        ],
+        "source_artifact_kinds": [
+          "confluence-page",
+          "qa-plan",
+          "xmind",
+          "xmindmark"
+        ]
+      },
       "knowledge_disposition": "staged",
       "page_id": "6534529248",
       "proposal_id": "proposal:601e508b809e39be9932844a42f4734b3d571b62b8557641cdedfd2ccba5ff13",
       "source_status": "mirrored",
-      "title": "BCED-5432 Change Journel"
+      "title": "BCED-5432 Change Journel",
+      "version": 2
     },
     {
       "attachment_status": {
@@ -283,11 +833,46 @@
       "classification_evidence": [
         "attachment:xmind-usable"
       ],
+      "facets": {
+        "backend_components": [
+          "intelligence-server"
+        ],
+        "client_surfaces": [
+          "android",
+          "ios",
+          "library-web"
+        ],
+        "execution_planes": [
+          "api",
+          "client",
+          "server"
+        ],
+        "product_objects": [
+          "dossier",
+          "hyperlink"
+        ],
+        "quality_dimensions": [
+          "accessibility",
+          "compatibility",
+          "e2e",
+          "performance",
+          "security",
+          "stability",
+          "upgrade"
+        ],
+        "source_artifact_kinds": [
+          "confluence-page",
+          "qa-plan",
+          "xmind",
+          "xmindmark"
+        ]
+      },
       "knowledge_disposition": "staged",
       "page_id": "6534594648",
       "proposal_id": "proposal:c34f84f5f83088cdcf33b53be50126f8d61e31dfff1c45c97ecfeed991d4d56d",
       "source_status": "mirrored",
-      "title": "BCDA-10101 Share Folder in Library"
+      "title": "BCDA-10101 Share Folder in Library",
+      "version": 2
     }
   ],
   "release": "26.08",

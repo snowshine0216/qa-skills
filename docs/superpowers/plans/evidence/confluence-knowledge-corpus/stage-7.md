@@ -11,10 +11,10 @@ ID remains in the runtime path.
 ## Delivery
 
 - Branch: `codex/confluence-knowledge-corpus-s7`
-- PR: pending
+- PR: [#622](https://github.com/xuyin_mstr/qa-skills/pull/622)
 - Target: `main`
 - Version: `0.16.4.0`
-- Final merge: pending
+- Final merge: `62d0576c6be751d895f6145d019b56004d363c48`
 
 ## Inventory and interaction evidence
 
