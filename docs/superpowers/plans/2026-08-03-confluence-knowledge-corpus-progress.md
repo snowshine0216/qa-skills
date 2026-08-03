@@ -11,8 +11,8 @@ tracked evidence report before the next stage begins.
 | 1 — Source mirror | merged | `codex/confluence-knowledge-corpus-s1` | [#614](https://github.com/xuyin_mstr/qa-skills/pull/614), merge `c5c610a9` | [Stage 1](evidence/confluence-knowledge-corpus/stage-1.md) |
 | 2 — XMind and attachments | merged | `codex/confluence-knowledge-corpus-s2` | [#615](https://github.com/xuyin_mstr/qa-skills/pull/615), merge `b3378e9b` | [Stage 2](evidence/confluence-knowledge-corpus/stage-2.md) |
 | 3 — Classification and domain fusion | merged | `codex/confluence-knowledge-corpus-s3` | [#617](https://github.com/xuyin_mstr/qa-skills/pull/617), merge `ef6ce166` | [Stage 3](evidence/confluence-knowledge-corpus/stage-3.md) |
-| 4 — Cross-functional promotion | verified; shipping | `codex/confluence-knowledge-corpus-s4` | Pending PR | [Stage 4](evidence/confluence-knowledge-corpus/stage-4.md) |
-| 5 — Golden normalization | pending | `codex/confluence-knowledge-corpus-s5` | — | Pending |
+| 4 — Cross-functional promotion | merged | `codex/confluence-knowledge-corpus-s4` | [#618](https://github.com/xuyin_mstr/qa-skills/pull/618), merge `e4143bca` | [Stage 4](evidence/confluence-knowledge-corpus/stage-4.md) |
+| 5 — Golden normalization | in progress | `codex/confluence-knowledge-corpus-s5` | Pending PR | Pending |
 | 6 — Retrieval and backtest evaluation | pending | `codex/confluence-knowledge-corpus-s6` | — | Pending |
 | 7 — Knowledge inventory dashboard | pending | `codex/confluence-knowledge-corpus-s7` | — | Pending |
 | 8 — Release sync, documentation, verification | pending | `codex/confluence-knowledge-corpus-s8` | — | Pending |

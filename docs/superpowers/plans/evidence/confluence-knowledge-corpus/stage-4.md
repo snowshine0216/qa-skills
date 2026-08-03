@@ -10,9 +10,10 @@ Phase 4.5 sees an article only after a distinct digest-bound approval.
 ## Delivery
 
 - Branch: `codex/confluence-knowledge-corpus-s4`
-- PR: pending
+- PR: [#618](https://github.com/xuyin_mstr/qa-skills/pull/618)
 - Target: `main`
 - Version: `0.16.0.0`
+- Final merge: `e4143bca48b82de7efc70709f91493dbb6ec5cf7` on 2026-08-03
 
 ## TDD and ownership evidence
 

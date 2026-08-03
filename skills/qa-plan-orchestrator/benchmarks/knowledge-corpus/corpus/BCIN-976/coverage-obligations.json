@@ -1,0 +1,731 @@
+{
+  "case_id": "BCIN-976",
+  "dispositions": [
+    {
+      "disposition": "mapped",
+      "evidence": "EndToEnd > Exported data reflects the unsaved change made in Design Mode",
+      "leaf_id": "endtoend-exported-data-reflects-the-unsaved-change-made-in-design-mode",
+      "obligation_id": "O-001",
+      "scenario_id": "S-001"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "Core Functional Flows > Export to Excel from Design Mode without saving the report",
+      "leaf_id": "core-functional-flows-export-to-excel-from-design-mode-without-saving-the-report",
+      "obligation_id": "O-002",
+      "scenario_id": "S-002"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "Core Functional Flows > Export to CSV from Design Mode without saving the report",
+      "leaf_id": "core-functional-flows-export-to-csv-from-design-mode-without-saving-the-report",
+      "obligation_id": "O-003",
+      "scenario_id": "S-003"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "Core Functional Flows > Export to PDF from Design Mode without saving the report",
+      "leaf_id": "core-functional-flows-export-to-pdf-from-design-mode-without-saving-the-report",
+      "obligation_id": "O-004",
+      "scenario_id": "S-004"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "Core Functional Flows > Export to Google Sheets from Design Mode without saving the report",
+      "leaf_id": "core-functional-flows-export-to-google-sheets-from-design-mode-without-saving-the-report",
+      "obligation_id": "O-005",
+      "scenario_id": "S-005"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "Core Functional Flows > Export to Excel from the Resume Data Retrieval view without saving",
+      "leaf_id": "core-functional-flows-export-to-excel-from-the-resume-data-retrieval-view-without-saving",
+      "obligation_id": "O-006",
+      "scenario_id": "S-006"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "Core Functional Flows > Export to PDF from the Resume Data Retrieval view without saving",
+      "leaf_id": "core-functional-flows-export-to-pdf-from-the-resume-data-retrieval-view-without-saving",
+      "obligation_id": "O-007",
+      "scenario_id": "S-007"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "Core Functional Flows > Export after adding a new metric in Design Mode, without saving",
+      "leaf_id": "core-functional-flows-export-after-adding-a-new-metric-in-design-mode-without-saving",
+      "obligation_id": "O-008",
+      "scenario_id": "S-008"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "Core Functional Flows > Export in pause mode prompts for answers before sending the export request",
+      "leaf_id": "core-functional-flows-export-in-pause-mode-prompts-for-answers-before-sending-the-export-request",
+      "obligation_id": "O-009",
+      "scenario_id": "S-009"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "Core Functional Flows > Answering prompts for export does not alter the report's original prompt state",
+      "leaf_id": "core-functional-flows-answering-prompts-for-export-does-not-alter-the-report-s-original-prompt-state",
+      "obligation_id": "O-010",
+      "scenario_id": "S-010"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "Core Functional Flows > Export in data retrieval mode (non-paused) proceeds without a prompt dialog",
+      "leaf_id": "core-functional-flows-export-in-data-retrieval-mode-non-paused-proceeds-without-a-prompt-dialog",
+      "obligation_id": "O-011",
+      "scenario_id": "S-011"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "Core Functional Flows > Export settings for page-by selection are active when the report includes a page-by attribute",
+      "leaf_id": "core-functional-flows-export-settings-for-page-by-selection-are-active-when-the-report-includes-a-page-by-attribute",
+      "obligation_id": "O-012",
+      "scenario_id": "S-012"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "Core Functional Flows > Export settings for page-by selection are unavailable when the report has no page-by attribute",
+      "leaf_id": "core-functional-flows-export-settings-for-page-by-selection-are-unavailable-when-the-report-has-no-page-by-attribute",
+      "obligation_id": "O-013",
+      "scenario_id": "S-013"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "Error Handling / Recovery > A server error during export displays the expected error dialog and the report remains unsaved",
+      "leaf_id": "error-handling-recovery-a-server-error-during-export-displays-the-expected-error-dialog-and-the-report-remains-unsaved",
+      "obligation_id": "O-014",
+      "scenario_id": "S-014"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "Error Handling / Recovery > Dismissing the export panel without completing the export leaves the report unsaved",
+      "leaf_id": "error-handling-recovery-dismissing-the-export-panel-without-completing-the-export-leaves-the-report-unsaved",
+      "obligation_id": "O-015",
+      "scenario_id": "S-015"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "Security > Excel export is blocked when the user lacks the Export to Excel privilege",
+      "leaf_id": "security-excel-export-is-blocked-when-the-user-lacks-the-export-to-excel-privilege",
+      "obligation_id": "O-016",
+      "scenario_id": "S-016"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "Security > Google Sheets export is blocked when the user lacks the Export to Google Sheets privilege",
+      "leaf_id": "security-google-sheets-export-is-blocked-when-the-user-lacks-the-export-to-google-sheets-privilege",
+      "obligation_id": "O-017",
+      "scenario_id": "S-017"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "Security > CSV export is blocked when the user lacks the Export to CSV privilege",
+      "leaf_id": "security-csv-export-is-blocked-when-the-user-lacks-the-export-to-csv-privilege",
+      "obligation_id": "O-018",
+      "scenario_id": "S-018"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "Security > PDF export is blocked when the user lacks the Export to PDF privilege",
+      "leaf_id": "security-pdf-export-is-blocked-when-the-user-lacks-the-export-to-pdf-privilege",
+      "obligation_id": "O-019",
+      "scenario_id": "S-019"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "Security > Each export format is hidden when its Custom App setting is disabled",
+      "leaf_id": "security-each-export-format-is-hidden-when-its-custom-app-setting-is-disabled",
+      "obligation_id": "O-020",
+      "scenario_id": "S-020"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "Compatibility > All four export menu items are absent when the connected server version is below 11.3.0760",
+      "leaf_id": "compatibility-all-four-export-menu-items-are-absent-when-the-connected-server-version-is-below-11-3-0760",
+      "obligation_id": "O-021",
+      "scenario_id": "S-021"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "Compatibility > All four export menu items are present when the connected server meets the minimum version requirement",
+      "leaf_id": "compatibility-all-four-export-menu-items-are-present-when-the-connected-server-meets-the-minimum-version-requirement",
+      "obligation_id": "O-022",
+      "scenario_id": "S-022"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "Compatibility > Library-vs-Workstation export parity is preserved for report authoring mode entry points and gating behavior",
+      "leaf_id": "compatibility-library-vs-workstation-export-parity-is-preserved-for-report-authoring-mode-entry-points-and-gating-behavior",
+      "obligation_id": "O-023",
+      "scenario_id": "S-023"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "Compatibility > Export menu is present in a report embedded in Workstation authoring mode",
+      "leaf_id": "compatibility-export-menu-is-present-in-a-report-embedded-in-workstation-authoring-mode",
+      "obligation_id": "O-024",
+      "scenario_id": "S-024"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "Performance / Resilience > Export time from authoring mode is comparable to export time from consumption mode for the same report",
+      "leaf_id": "performance-resilience-export-time-from-authoring-mode-is-comparable-to-export-time-from-consumption-mode-for-the-same-report",
+      "obligation_id": "O-025",
+      "scenario_id": "S-025"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "Performance / Resilience > A network interruption occurring after the export request is sent but before the file downloads shows the expected error state and leaves the report unsaved",
+      "leaf_id": "performance-resilience-a-network-interruption-occurring-after-the-export-request-is-sent-but-before-the-file-downloads-shows-the-expected-error-state-and-leaves-the-report-unsaved",
+      "obligation_id": "O-026",
+      "scenario_id": "S-026"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "Performance / Resilience > Initiating a second export from the same report in a separate browser tab while the first export is still in progress does not corrupt either file or leave the report in an unexpected state",
+      "leaf_id": "performance-resilience-initiating-a-second-export-from-the-same-report-in-a-separate-browser-tab-while-the-first-export-is-still-in-progress-does-not-corrupt-either-file-or-leave-the-report-in-an-unexpected-state",
+      "obligation_id": "O-027",
+      "scenario_id": "S-027"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "Regression / Known Risks > Existing export behavior in View Mode (consumption mode) is unchanged after deployment",
+      "leaf_id": "regression-known-risks-existing-export-behavior-in-view-mode-consumption-mode-is-unchanged-after-deployment",
+      "obligation_id": "O-028",
+      "scenario_id": "S-028"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "Regression / Known Risks > Dashboard File menu in authoring mode does not contain the new report export items",
+      "leaf_id": "regression-known-risks-dashboard-file-menu-in-authoring-mode-does-not-contain-the-new-report-export-items",
+      "obligation_id": "O-029",
+      "scenario_id": "S-029"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "Regression / Known Risks > Dashboard export behavior is unchanged after BCIN-976 deployment",
+      "leaf_id": "regression-known-risks-dashboard-export-behavior-is-unchanged-after-bcin-976-deployment",
+      "obligation_id": "O-030",
+      "scenario_id": "S-030"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "Regression / Known Risks > MCG Google Sheets block applies consistently to both report export and dashboard export",
+      "leaf_id": "regression-known-risks-mcg-google-sheets-block-applies-consistently-to-both-report-export-and-dashboard-export",
+      "obligation_id": "O-031",
+      "scenario_id": "S-031"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "Regression / Known Risks > Workstation application-level Export Settings page is not affected by BCIN-976 Library changes",
+      "leaf_id": "regression-known-risks-workstation-application-level-export-settings-page-is-not-affected-by-bcin-976-library-changes",
+      "obligation_id": "O-032",
+      "scenario_id": "S-032"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "Exploratory Testing > Charter: explore edge-case behavior of the four export formats when triggered in unusual or boundary states within Design Mode",
+      "leaf_id": "exploratory-testing-charter-explore-edge-case-behavior-of-the-four-export-formats-when-triggered-in-unusual-or-boundary-states-within-design-mode",
+      "obligation_id": "O-033",
+      "scenario_id": "S-033"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "Exploratory Testing > Charter: explore boundary and enforcement-order edge cases for privilege and App Settings gating",
+      "leaf_id": "exploratory-testing-charter-explore-boundary-and-enforcement-order-edge-cases-for-privilege-and-app-settings-gating",
+      "obligation_id": "O-034",
+      "scenario_id": "S-034"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "Exploratory Testing > Charter: explore whether the four export formats behave consistently with respect to unsaved-state preservation, prompt handling, and error recovery",
+      "leaf_id": "exploratory-testing-charter-explore-whether-the-four-export-formats-behave-consistently-with-respect-to-unsaved-state-preservation-prompt-handling-and-error-recovery",
+      "obligation_id": "O-035",
+      "scenario_id": "S-035"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "Shift-Right Monitoring > Verify that all four export menu items are visible in Library Design Mode immediately after the BCIN-976 build is deployed to production",
+      "leaf_id": "shift-right-monitoring-verify-that-all-four-export-menu-items-are-visible-in-library-design-mode-immediately-after-the-bcin-976-build-is-deployed-to-production",
+      "obligation_id": "O-036",
+      "scenario_id": "S-036"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "Shift-Right Monitoring > Verify that at least one export format completes a full end-to-end export in the production environment after deployment",
+      "leaf_id": "shift-right-monitoring-verify-that-at-least-one-export-format-completes-a-full-end-to-end-export-in-the-production-environment-after-deployment",
+      "obligation_id": "O-037",
+      "scenario_id": "S-037"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "Shift-Right Monitoring > Verify that privilege-based gating continues to function correctly in the production environment after deployment",
+      "leaf_id": "shift-right-monitoring-verify-that-privilege-based-gating-continues-to-function-correctly-in-the-production-environment-after-deployment",
+      "obligation_id": "O-038",
+      "scenario_id": "S-038"
+    }
+  ],
+  "leaves": [
+    {
+      "id": "endtoend-exported-data-reflects-the-unsaved-change-made-in-design-mode",
+      "iterates": [],
+      "path": "EndToEnd > Exported data reflects the unsaved change made in Design Mode",
+      "text": "Exported data reflects the unsaved change made in Design Mode"
+    },
+    {
+      "id": "core-functional-flows-export-to-excel-from-design-mode-without-saving-the-report",
+      "iterates": [],
+      "path": "Core Functional Flows > Export to Excel from Design Mode without saving the report",
+      "text": "Export to Excel from Design Mode without saving the report"
+    },
+    {
+      "id": "core-functional-flows-export-to-csv-from-design-mode-without-saving-the-report",
+      "iterates": [],
+      "path": "Core Functional Flows > Export to CSV from Design Mode without saving the report",
+      "text": "Export to CSV from Design Mode without saving the report"
+    },
+    {
+      "id": "core-functional-flows-export-to-pdf-from-design-mode-without-saving-the-report",
+      "iterates": [],
+      "path": "Core Functional Flows > Export to PDF from Design Mode without saving the report",
+      "text": "Export to PDF from Design Mode without saving the report"
+    },
+    {
+      "id": "core-functional-flows-export-to-google-sheets-from-design-mode-without-saving-the-report",
+      "iterates": [],
+      "path": "Core Functional Flows > Export to Google Sheets from Design Mode without saving the report",
+      "text": "Export to Google Sheets from Design Mode without saving the report"
+    },
+    {
+      "id": "core-functional-flows-export-to-excel-from-the-resume-data-retrieval-view-without-saving",
+      "iterates": [],
+      "path": "Core Functional Flows > Export to Excel from the Resume Data Retrieval view without saving",
+      "text": "Export to Excel from the Resume Data Retrieval view without saving"
+    },
+    {
+      "id": "core-functional-flows-export-to-pdf-from-the-resume-data-retrieval-view-without-saving",
+      "iterates": [],
+      "path": "Core Functional Flows > Export to PDF from the Resume Data Retrieval view without saving",
+      "text": "Export to PDF from the Resume Data Retrieval view without saving"
+    },
+    {
+      "id": "core-functional-flows-export-after-adding-a-new-metric-in-design-mode-without-saving",
+      "iterates": [],
+      "path": "Core Functional Flows > Export after adding a new metric in Design Mode, without saving",
+      "text": "Export after adding a new metric in Design Mode, without saving"
+    },
+    {
+      "id": "core-functional-flows-export-in-pause-mode-prompts-for-answers-before-sending-the-export-request",
+      "iterates": [],
+      "path": "Core Functional Flows > Export in pause mode prompts for answers before sending the export request",
+      "text": "Export in pause mode prompts for answers before sending the export request"
+    },
+    {
+      "id": "core-functional-flows-answering-prompts-for-export-does-not-alter-the-report-s-original-prompt-state",
+      "iterates": [],
+      "path": "Core Functional Flows > Answering prompts for export does not alter the report's original prompt state",
+      "text": "Answering prompts for export does not alter the report's original prompt state"
+    },
+    {
+      "id": "core-functional-flows-export-in-data-retrieval-mode-non-paused-proceeds-without-a-prompt-dialog",
+      "iterates": [],
+      "path": "Core Functional Flows > Export in data retrieval mode (non-paused) proceeds without a prompt dialog",
+      "text": "Export in data retrieval mode (non-paused) proceeds without a prompt dialog"
+    },
+    {
+      "id": "core-functional-flows-export-settings-for-page-by-selection-are-active-when-the-report-includes-a-page-by-attribute",
+      "iterates": [],
+      "path": "Core Functional Flows > Export settings for page-by selection are active when the report includes a page-by attribute",
+      "text": "Export settings for page-by selection are active when the report includes a page-by attribute"
+    },
+    {
+      "id": "core-functional-flows-export-settings-for-page-by-selection-are-unavailable-when-the-report-has-no-page-by-attribute",
+      "iterates": [],
+      "path": "Core Functional Flows > Export settings for page-by selection are unavailable when the report has no page-by attribute",
+      "text": "Export settings for page-by selection are unavailable when the report has no page-by attribute"
+    },
+    {
+      "id": "error-handling-recovery-a-server-error-during-export-displays-the-expected-error-dialog-and-the-report-remains-unsaved",
+      "iterates": [],
+      "path": "Error Handling / Recovery > A server error during export displays the expected error dialog and the report remains unsaved",
+      "text": "A server error during export displays the expected error dialog and the report remains unsaved"
+    },
+    {
+      "id": "error-handling-recovery-dismissing-the-export-panel-without-completing-the-export-leaves-the-report-unsaved",
+      "iterates": [],
+      "path": "Error Handling / Recovery > Dismissing the export panel without completing the export leaves the report unsaved",
+      "text": "Dismissing the export panel without completing the export leaves the report unsaved"
+    },
+    {
+      "id": "security-excel-export-is-blocked-when-the-user-lacks-the-export-to-excel-privilege",
+      "iterates": [],
+      "path": "Security > Excel export is blocked when the user lacks the Export to Excel privilege",
+      "text": "Excel export is blocked when the user lacks the Export to Excel privilege"
+    },
+    {
+      "id": "security-google-sheets-export-is-blocked-when-the-user-lacks-the-export-to-google-sheets-privilege",
+      "iterates": [],
+      "path": "Security > Google Sheets export is blocked when the user lacks the Export to Google Sheets privilege",
+      "text": "Google Sheets export is blocked when the user lacks the Export to Google Sheets privilege"
+    },
+    {
+      "id": "security-csv-export-is-blocked-when-the-user-lacks-the-export-to-csv-privilege",
+      "iterates": [],
+      "path": "Security > CSV export is blocked when the user lacks the Export to CSV privilege",
+      "text": "CSV export is blocked when the user lacks the Export to CSV privilege"
+    },
+    {
+      "id": "security-pdf-export-is-blocked-when-the-user-lacks-the-export-to-pdf-privilege",
+      "iterates": [],
+      "path": "Security > PDF export is blocked when the user lacks the Export to PDF privilege",
+      "text": "PDF export is blocked when the user lacks the Export to PDF privilege"
+    },
+    {
+      "id": "security-each-export-format-is-hidden-when-its-custom-app-setting-is-disabled",
+      "iterates": [],
+      "path": "Security > Each export format is hidden when its Custom App setting is disabled",
+      "text": "Each export format is hidden when its Custom App setting is disabled"
+    },
+    {
+      "id": "compatibility-all-four-export-menu-items-are-absent-when-the-connected-server-version-is-below-11-3-0760",
+      "iterates": [],
+      "path": "Compatibility > All four export menu items are absent when the connected server version is below 11.3.0760",
+      "text": "All four export menu items are absent when the connected server version is below 11.3.0760"
+    },
+    {
+      "id": "compatibility-all-four-export-menu-items-are-present-when-the-connected-server-meets-the-minimum-version-requirement",
+      "iterates": [],
+      "path": "Compatibility > All four export menu items are present when the connected server meets the minimum version requirement",
+      "text": "All four export menu items are present when the connected server meets the minimum version requirement"
+    },
+    {
+      "id": "compatibility-library-vs-workstation-export-parity-is-preserved-for-report-authoring-mode-entry-points-and-gating-behavior",
+      "iterates": [],
+      "path": "Compatibility > Library-vs-Workstation export parity is preserved for report authoring mode entry points and gating behavior",
+      "text": "Library-vs-Workstation export parity is preserved for report authoring mode entry points and gating behavior"
+    },
+    {
+      "id": "compatibility-export-menu-is-present-in-a-report-embedded-in-workstation-authoring-mode",
+      "iterates": [],
+      "path": "Compatibility > Export menu is present in a report embedded in Workstation authoring mode",
+      "text": "Export menu is present in a report embedded in Workstation authoring mode"
+    },
+    {
+      "id": "performance-resilience-export-time-from-authoring-mode-is-comparable-to-export-time-from-consumption-mode-for-the-same-report",
+      "iterates": [],
+      "path": "Performance / Resilience > Export time from authoring mode is comparable to export time from consumption mode for the same report",
+      "text": "Export time from authoring mode is comparable to export time from consumption mode for the same report"
+    },
+    {
+      "id": "performance-resilience-a-network-interruption-occurring-after-the-export-request-is-sent-but-before-the-file-downloads-shows-the-expected-error-state-and-leaves-the-report-unsaved",
+      "iterates": [],
+      "path": "Performance / Resilience > A network interruption occurring after the export request is sent but before the file downloads shows the expected error state and leaves the report unsaved",
+      "text": "A network interruption occurring after the export request is sent but before the file downloads shows the expected error state and leaves the report unsaved"
+    },
+    {
+      "id": "performance-resilience-initiating-a-second-export-from-the-same-report-in-a-separate-browser-tab-while-the-first-export-is-still-in-progress-does-not-corrupt-either-file-or-leave-the-report-in-an-unexpected-state",
+      "iterates": [],
+      "path": "Performance / Resilience > Initiating a second export from the same report in a separate browser tab while the first export is still in progress does not corrupt either file or leave the report in an unexpected state",
+      "text": "Initiating a second export from the same report in a separate browser tab while the first export is still in progress does not corrupt either file or leave the report in an unexpected state"
+    },
+    {
+      "id": "regression-known-risks-existing-export-behavior-in-view-mode-consumption-mode-is-unchanged-after-deployment",
+      "iterates": [],
+      "path": "Regression / Known Risks > Existing export behavior in View Mode (consumption mode) is unchanged after deployment",
+      "text": "Existing export behavior in View Mode (consumption mode) is unchanged after deployment"
+    },
+    {
+      "id": "regression-known-risks-dashboard-file-menu-in-authoring-mode-does-not-contain-the-new-report-export-items",
+      "iterates": [],
+      "path": "Regression / Known Risks > Dashboard File menu in authoring mode does not contain the new report export items",
+      "text": "Dashboard File menu in authoring mode does not contain the new report export items"
+    },
+    {
+      "id": "regression-known-risks-dashboard-export-behavior-is-unchanged-after-bcin-976-deployment",
+      "iterates": [],
+      "path": "Regression / Known Risks > Dashboard export behavior is unchanged after BCIN-976 deployment",
+      "text": "Dashboard export behavior is unchanged after BCIN-976 deployment"
+    },
+    {
+      "id": "regression-known-risks-mcg-google-sheets-block-applies-consistently-to-both-report-export-and-dashboard-export",
+      "iterates": [],
+      "path": "Regression / Known Risks > MCG Google Sheets block applies consistently to both report export and dashboard export",
+      "text": "MCG Google Sheets block applies consistently to both report export and dashboard export"
+    },
+    {
+      "id": "regression-known-risks-workstation-application-level-export-settings-page-is-not-affected-by-bcin-976-library-changes",
+      "iterates": [],
+      "path": "Regression / Known Risks > Workstation application-level Export Settings page is not affected by BCIN-976 Library changes",
+      "text": "Workstation application-level Export Settings page is not affected by BCIN-976 Library changes"
+    },
+    {
+      "id": "exploratory-testing-charter-explore-edge-case-behavior-of-the-four-export-formats-when-triggered-in-unusual-or-boundary-states-within-design-mode",
+      "iterates": [],
+      "path": "Exploratory Testing > Charter: explore edge-case behavior of the four export formats when triggered in unusual or boundary states within Design Mode",
+      "text": "Charter: explore edge-case behavior of the four export formats when triggered in unusual or boundary states within Design Mode"
+    },
+    {
+      "id": "exploratory-testing-charter-explore-boundary-and-enforcement-order-edge-cases-for-privilege-and-app-settings-gating",
+      "iterates": [],
+      "path": "Exploratory Testing > Charter: explore boundary and enforcement-order edge cases for privilege and App Settings gating",
+      "text": "Charter: explore boundary and enforcement-order edge cases for privilege and App Settings gating"
+    },
+    {
+      "id": "exploratory-testing-charter-explore-whether-the-four-export-formats-behave-consistently-with-respect-to-unsaved-state-preservation-prompt-handling-and-error-recovery",
+      "iterates": [],
+      "path": "Exploratory Testing > Charter: explore whether the four export formats behave consistently with respect to unsaved-state preservation, prompt handling, and error recovery",
+      "text": "Charter: explore whether the four export formats behave consistently with respect to unsaved-state preservation, prompt handling, and error recovery"
+    },
+    {
+      "id": "shift-right-monitoring-verify-that-all-four-export-menu-items-are-visible-in-library-design-mode-immediately-after-the-bcin-976-build-is-deployed-to-production",
+      "iterates": [],
+      "path": "Shift-Right Monitoring > Verify that all four export menu items are visible in Library Design Mode immediately after the BCIN-976 build is deployed to production",
+      "text": "Verify that all four export menu items are visible in Library Design Mode immediately after the BCIN-976 build is deployed to production"
+    },
+    {
+      "id": "shift-right-monitoring-verify-that-at-least-one-export-format-completes-a-full-end-to-end-export-in-the-production-environment-after-deployment",
+      "iterates": [],
+      "path": "Shift-Right Monitoring > Verify that at least one export format completes a full end-to-end export in the production environment after deployment",
+      "text": "Verify that at least one export format completes a full end-to-end export in the production environment after deployment"
+    },
+    {
+      "id": "shift-right-monitoring-verify-that-privilege-based-gating-continues-to-function-correctly-in-the-production-environment-after-deployment",
+      "iterates": [],
+      "path": "Shift-Right Monitoring > Verify that privilege-based gating continues to function correctly in the production environment after deployment",
+      "text": "Verify that privilege-based gating continues to function correctly in the production environment after deployment"
+    }
+  ],
+  "obligations": [
+    {
+      "obligation_id": "O-001",
+      "source_leaf_id": "endtoend-exported-data-reflects-the-unsaved-change-made-in-design-mode",
+      "source_path": "EndToEnd > Exported data reflects the unsaved change made in Design Mode",
+      "statement": "Exported data reflects the unsaved change made in Design Mode"
+    },
+    {
+      "obligation_id": "O-002",
+      "source_leaf_id": "core-functional-flows-export-to-excel-from-design-mode-without-saving-the-report",
+      "source_path": "Core Functional Flows > Export to Excel from Design Mode without saving the report",
+      "statement": "Export to Excel from Design Mode without saving the report"
+    },
+    {
+      "obligation_id": "O-003",
+      "source_leaf_id": "core-functional-flows-export-to-csv-from-design-mode-without-saving-the-report",
+      "source_path": "Core Functional Flows > Export to CSV from Design Mode without saving the report",
+      "statement": "Export to CSV from Design Mode without saving the report"
+    },
+    {
+      "obligation_id": "O-004",
+      "source_leaf_id": "core-functional-flows-export-to-pdf-from-design-mode-without-saving-the-report",
+      "source_path": "Core Functional Flows > Export to PDF from Design Mode without saving the report",
+      "statement": "Export to PDF from Design Mode without saving the report"
+    },
+    {
+      "obligation_id": "O-005",
+      "source_leaf_id": "core-functional-flows-export-to-google-sheets-from-design-mode-without-saving-the-report",
+      "source_path": "Core Functional Flows > Export to Google Sheets from Design Mode without saving the report",
+      "statement": "Export to Google Sheets from Design Mode without saving the report"
+    },
+    {
+      "obligation_id": "O-006",
+      "source_leaf_id": "core-functional-flows-export-to-excel-from-the-resume-data-retrieval-view-without-saving",
+      "source_path": "Core Functional Flows > Export to Excel from the Resume Data Retrieval view without saving",
+      "statement": "Export to Excel from the Resume Data Retrieval view without saving"
+    },
+    {
+      "obligation_id": "O-007",
+      "source_leaf_id": "core-functional-flows-export-to-pdf-from-the-resume-data-retrieval-view-without-saving",
+      "source_path": "Core Functional Flows > Export to PDF from the Resume Data Retrieval view without saving",
+      "statement": "Export to PDF from the Resume Data Retrieval view without saving"
+    },
+    {
+      "obligation_id": "O-008",
+      "source_leaf_id": "core-functional-flows-export-after-adding-a-new-metric-in-design-mode-without-saving",
+      "source_path": "Core Functional Flows > Export after adding a new metric in Design Mode, without saving",
+      "statement": "Export after adding a new metric in Design Mode, without saving"
+    },
+    {
+      "obligation_id": "O-009",
+      "source_leaf_id": "core-functional-flows-export-in-pause-mode-prompts-for-answers-before-sending-the-export-request",
+      "source_path": "Core Functional Flows > Export in pause mode prompts for answers before sending the export request",
+      "statement": "Export in pause mode prompts for answers before sending the export request"
+    },
+    {
+      "obligation_id": "O-010",
+      "source_leaf_id": "core-functional-flows-answering-prompts-for-export-does-not-alter-the-report-s-original-prompt-state",
+      "source_path": "Core Functional Flows > Answering prompts for export does not alter the report's original prompt state",
+      "statement": "Answering prompts for export does not alter the report's original prompt state"
+    },
+    {
+      "obligation_id": "O-011",
+      "source_leaf_id": "core-functional-flows-export-in-data-retrieval-mode-non-paused-proceeds-without-a-prompt-dialog",
+      "source_path": "Core Functional Flows > Export in data retrieval mode (non-paused) proceeds without a prompt dialog",
+      "statement": "Export in data retrieval mode (non-paused) proceeds without a prompt dialog"
+    },
+    {
+      "obligation_id": "O-012",
+      "source_leaf_id": "core-functional-flows-export-settings-for-page-by-selection-are-active-when-the-report-includes-a-page-by-attribute",
+      "source_path": "Core Functional Flows > Export settings for page-by selection are active when the report includes a page-by attribute",
+      "statement": "Export settings for page-by selection are active when the report includes a page-by attribute"
+    },
+    {
+      "obligation_id": "O-013",
+      "source_leaf_id": "core-functional-flows-export-settings-for-page-by-selection-are-unavailable-when-the-report-has-no-page-by-attribute",
+      "source_path": "Core Functional Flows > Export settings for page-by selection are unavailable when the report has no page-by attribute",
+      "statement": "Export settings for page-by selection are unavailable when the report has no page-by attribute"
+    },
+    {
+      "obligation_id": "O-014",
+      "source_leaf_id": "error-handling-recovery-a-server-error-during-export-displays-the-expected-error-dialog-and-the-report-remains-unsaved",
+      "source_path": "Error Handling / Recovery > A server error during export displays the expected error dialog and the report remains unsaved",
+      "statement": "A server error during export displays the expected error dialog and the report remains unsaved"
+    },
+    {
+      "obligation_id": "O-015",
+      "source_leaf_id": "error-handling-recovery-dismissing-the-export-panel-without-completing-the-export-leaves-the-report-unsaved",
+      "source_path": "Error Handling / Recovery > Dismissing the export panel without completing the export leaves the report unsaved",
+      "statement": "Dismissing the export panel without completing the export leaves the report unsaved"
+    },
+    {
+      "obligation_id": "O-016",
+      "source_leaf_id": "security-excel-export-is-blocked-when-the-user-lacks-the-export-to-excel-privilege",
+      "source_path": "Security > Excel export is blocked when the user lacks the Export to Excel privilege",
+      "statement": "Excel export is blocked when the user lacks the Export to Excel privilege"
+    },
+    {
+      "obligation_id": "O-017",
+      "source_leaf_id": "security-google-sheets-export-is-blocked-when-the-user-lacks-the-export-to-google-sheets-privilege",
+      "source_path": "Security > Google Sheets export is blocked when the user lacks the Export to Google Sheets privilege",
+      "statement": "Google Sheets export is blocked when the user lacks the Export to Google Sheets privilege"
+    },
+    {
+      "obligation_id": "O-018",
+      "source_leaf_id": "security-csv-export-is-blocked-when-the-user-lacks-the-export-to-csv-privilege",
+      "source_path": "Security > CSV export is blocked when the user lacks the Export to CSV privilege",
+      "statement": "CSV export is blocked when the user lacks the Export to CSV privilege"
+    },
+    {
+      "obligation_id": "O-019",
+      "source_leaf_id": "security-pdf-export-is-blocked-when-the-user-lacks-the-export-to-pdf-privilege",
+      "source_path": "Security > PDF export is blocked when the user lacks the Export to PDF privilege",
+      "statement": "PDF export is blocked when the user lacks the Export to PDF privilege"
+    },
+    {
+      "obligation_id": "O-020",
+      "source_leaf_id": "security-each-export-format-is-hidden-when-its-custom-app-setting-is-disabled",
+      "source_path": "Security > Each export format is hidden when its Custom App setting is disabled",
+      "statement": "Each export format is hidden when its Custom App setting is disabled"
+    },
+    {
+      "obligation_id": "O-021",
+      "source_leaf_id": "compatibility-all-four-export-menu-items-are-absent-when-the-connected-server-version-is-below-11-3-0760",
+      "source_path": "Compatibility > All four export menu items are absent when the connected server version is below 11.3.0760",
+      "statement": "All four export menu items are absent when the connected server version is below 11.3.0760"
+    },
+    {
+      "obligation_id": "O-022",
+      "source_leaf_id": "compatibility-all-four-export-menu-items-are-present-when-the-connected-server-meets-the-minimum-version-requirement",
+      "source_path": "Compatibility > All four export menu items are present when the connected server meets the minimum version requirement",
+      "statement": "All four export menu items are present when the connected server meets the minimum version requirement"
+    },
+    {
+      "obligation_id": "O-023",
+      "source_leaf_id": "compatibility-library-vs-workstation-export-parity-is-preserved-for-report-authoring-mode-entry-points-and-gating-behavior",
+      "source_path": "Compatibility > Library-vs-Workstation export parity is preserved for report authoring mode entry points and gating behavior",
+      "statement": "Library-vs-Workstation export parity is preserved for report authoring mode entry points and gating behavior"
+    },
+    {
+      "obligation_id": "O-024",
+      "source_leaf_id": "compatibility-export-menu-is-present-in-a-report-embedded-in-workstation-authoring-mode",
+      "source_path": "Compatibility > Export menu is present in a report embedded in Workstation authoring mode",
+      "statement": "Export menu is present in a report embedded in Workstation authoring mode"
+    },
+    {
+      "obligation_id": "O-025",
+      "source_leaf_id": "performance-resilience-export-time-from-authoring-mode-is-comparable-to-export-time-from-consumption-mode-for-the-same-report",
+      "source_path": "Performance / Resilience > Export time from authoring mode is comparable to export time from consumption mode for the same report",
+      "statement": "Export time from authoring mode is comparable to export time from consumption mode for the same report"
+    },
+    {
+      "obligation_id": "O-026",
+      "source_leaf_id": "performance-resilience-a-network-interruption-occurring-after-the-export-request-is-sent-but-before-the-file-downloads-shows-the-expected-error-state-and-leaves-the-report-unsaved",
+      "source_path": "Performance / Resilience > A network interruption occurring after the export request is sent but before the file downloads shows the expected error state and leaves the report unsaved",
+      "statement": "A network interruption occurring after the export request is sent but before the file downloads shows the expected error state and leaves the report unsaved"
+    },
+    {
+      "obligation_id": "O-027",
+      "source_leaf_id": "performance-resilience-initiating-a-second-export-from-the-same-report-in-a-separate-browser-tab-while-the-first-export-is-still-in-progress-does-not-corrupt-either-file-or-leave-the-report-in-an-unexpected-state",
+      "source_path": "Performance / Resilience > Initiating a second export from the same report in a separate browser tab while the first export is still in progress does not corrupt either file or leave the report in an unexpected state",
+      "statement": "Initiating a second export from the same report in a separate browser tab while the first export is still in progress does not corrupt either file or leave the report in an unexpected state"
+    },
+    {
+      "obligation_id": "O-028",
+      "source_leaf_id": "regression-known-risks-existing-export-behavior-in-view-mode-consumption-mode-is-unchanged-after-deployment",
+      "source_path": "Regression / Known Risks > Existing export behavior in View Mode (consumption mode) is unchanged after deployment",
+      "statement": "Existing export behavior in View Mode (consumption mode) is unchanged after deployment"
+    },
+    {
+      "obligation_id": "O-029",
+      "source_leaf_id": "regression-known-risks-dashboard-file-menu-in-authoring-mode-does-not-contain-the-new-report-export-items",
+      "source_path": "Regression / Known Risks > Dashboard File menu in authoring mode does not contain the new report export items",
+      "statement": "Dashboard File menu in authoring mode does not contain the new report export items"
+    },
+    {
+      "obligation_id": "O-030",
+      "source_leaf_id": "regression-known-risks-dashboard-export-behavior-is-unchanged-after-bcin-976-deployment",
+      "source_path": "Regression / Known Risks > Dashboard export behavior is unchanged after BCIN-976 deployment",
+      "statement": "Dashboard export behavior is unchanged after BCIN-976 deployment"
+    },
+    {
+      "obligation_id": "O-031",
+      "source_leaf_id": "regression-known-risks-mcg-google-sheets-block-applies-consistently-to-both-report-export-and-dashboard-export",
+      "source_path": "Regression / Known Risks > MCG Google Sheets block applies consistently to both report export and dashboard export",
+      "statement": "MCG Google Sheets block applies consistently to both report export and dashboard export"
+    },
+    {
+      "obligation_id": "O-032",
+      "source_leaf_id": "regression-known-risks-workstation-application-level-export-settings-page-is-not-affected-by-bcin-976-library-changes",
+      "source_path": "Regression / Known Risks > Workstation application-level Export Settings page is not affected by BCIN-976 Library changes",
+      "statement": "Workstation application-level Export Settings page is not affected by BCIN-976 Library changes"
+    },
+    {
+      "obligation_id": "O-033",
+      "source_leaf_id": "exploratory-testing-charter-explore-edge-case-behavior-of-the-four-export-formats-when-triggered-in-unusual-or-boundary-states-within-design-mode",
+      "source_path": "Exploratory Testing > Charter: explore edge-case behavior of the four export formats when triggered in unusual or boundary states within Design Mode",
+      "statement": "Charter: explore edge-case behavior of the four export formats when triggered in unusual or boundary states within Design Mode"
+    },
+    {
+      "obligation_id": "O-034",
+      "source_leaf_id": "exploratory-testing-charter-explore-boundary-and-enforcement-order-edge-cases-for-privilege-and-app-settings-gating",
+      "source_path": "Exploratory Testing > Charter: explore boundary and enforcement-order edge cases for privilege and App Settings gating",
+      "statement": "Charter: explore boundary and enforcement-order edge cases for privilege and App Settings gating"
+    },
+    {
+      "obligation_id": "O-035",
+      "source_leaf_id": "exploratory-testing-charter-explore-whether-the-four-export-formats-behave-consistently-with-respect-to-unsaved-state-preservation-prompt-handling-and-error-recovery",
+      "source_path": "Exploratory Testing > Charter: explore whether the four export formats behave consistently with respect to unsaved-state preservation, prompt handling, and error recovery",
+      "statement": "Charter: explore whether the four export formats behave consistently with respect to unsaved-state preservation, prompt handling, and error recovery"
+    },
+    {
+      "obligation_id": "O-036",
+      "source_leaf_id": "shift-right-monitoring-verify-that-all-four-export-menu-items-are-visible-in-library-design-mode-immediately-after-the-bcin-976-build-is-deployed-to-production",
+      "source_path": "Shift-Right Monitoring > Verify that all four export menu items are visible in Library Design Mode immediately after the BCIN-976 build is deployed to production",
+      "statement": "Verify that all four export menu items are visible in Library Design Mode immediately after the BCIN-976 build is deployed to production"
+    },
+    {
+      "obligation_id": "O-037",
+      "source_leaf_id": "shift-right-monitoring-verify-that-at-least-one-export-format-completes-a-full-end-to-end-export-in-the-production-environment-after-deployment",
+      "source_path": "Shift-Right Monitoring > Verify that at least one export format completes a full end-to-end export in the production environment after deployment",
+      "statement": "Verify that at least one export format completes a full end-to-end export in the production environment after deployment"
+    },
+    {
+      "obligation_id": "O-038",
+      "source_leaf_id": "shift-right-monitoring-verify-that-privilege-based-gating-continues-to-function-correctly-in-the-production-environment-after-deployment",
+      "source_path": "Shift-Right Monitoring > Verify that privilege-based gating continues to function correctly in the production environment after deployment",
+      "statement": "Verify that privilege-based gating continues to function correctly in the production environment after deployment"
+    }
+  ]
+}

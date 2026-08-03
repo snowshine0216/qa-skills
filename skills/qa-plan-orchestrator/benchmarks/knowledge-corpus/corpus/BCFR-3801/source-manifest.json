@@ -1,0 +1,6 @@
+{
+  "artifact_id": "BCFR-3801-source",
+  "digest": "sha256:8fc15e5cd32a4235e7f884144a8b55b3dc2f1f8d22d5c6694396f3a01f0390d4",
+  "path": "skills/qa-plan-orchestrator/benchmarks/qa-plan-v2/goldens/BCFR-3801.md",
+  "source_kind": "xmindmark"
+}

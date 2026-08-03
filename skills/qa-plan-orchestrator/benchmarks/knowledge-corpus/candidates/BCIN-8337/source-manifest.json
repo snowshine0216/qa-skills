@@ -1,0 +1,6 @@
+{
+  "artifact_id": "BCIN-8337-source",
+  "digest": "sha256:f8aadcced09a7edc3fbb08758bfaa84712906a754d63883d539c32eb88132e55",
+  "path": "skills/qa-plan-orchestrator/benchmarks/qa-plan-v2/goldens/BCIN-8337.plan-snapshot.md",
+  "source_kind": "qa-plan-markdown"
+}

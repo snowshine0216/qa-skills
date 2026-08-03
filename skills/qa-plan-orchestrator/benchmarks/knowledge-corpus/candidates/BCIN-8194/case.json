@@ -1,0 +1,9 @@
+{
+  "approval": {
+    "basis": "awaiting-human-leaf-adjudication"
+  },
+  "as_of": "2026-08-03T00:00:00.000Z",
+  "case_id": "BCIN-8194",
+  "status": "candidate",
+  "title": "Snapshot subscription"
+}

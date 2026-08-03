@@ -1,0 +1,117 @@
+{
+  "case_id": "BCIN-2681",
+  "dispositions": [
+    {
+      "disposition": "mapped",
+      "evidence": "Key Facts > Rendering Surface and DOM",
+      "leaf_id": "key-facts-rendering-surface-and-dom",
+      "obligation_id": "O-001",
+      "scenario_id": "S-001"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "Key Facts > Authentication and API Patterns",
+      "leaf_id": "key-facts-authentication-and-api-patterns",
+      "obligation_id": "O-002",
+      "scenario_id": "S-002"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "Key Facts > Timezone and Schedule Storage",
+      "leaf_id": "key-facts-timezone-and-schedule-storage",
+      "obligation_id": "O-003",
+      "scenario_id": "S-003"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "Key Facts > Admin-Modeling Editor UI",
+      "leaf_id": "key-facts-admin-modeling-editor-ui",
+      "obligation_id": "O-004",
+      "scenario_id": "S-004"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "Key Facts > Locale and Framework Boundaries",
+      "leaf_id": "key-facts-locale-and-framework-boundaries",
+      "obligation_id": "O-005",
+      "scenario_id": "S-005"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "Key Facts > UI Gaps and Workarounds",
+      "leaf_id": "key-facts-ui-gaps-and-workarounds",
+      "obligation_id": "O-006",
+      "scenario_id": "S-006"
+    }
+  ],
+  "leaves": [
+    {
+      "id": "key-facts-rendering-surface-and-dom",
+      "path": "Key Facts > Rendering Surface and DOM",
+      "text": "Rendering Surface and DOM"
+    },
+    {
+      "id": "key-facts-authentication-and-api-patterns",
+      "path": "Key Facts > Authentication and API Patterns",
+      "text": "Authentication and API Patterns"
+    },
+    {
+      "id": "key-facts-timezone-and-schedule-storage",
+      "path": "Key Facts > Timezone and Schedule Storage",
+      "text": "Timezone and Schedule Storage"
+    },
+    {
+      "id": "key-facts-admin-modeling-editor-ui",
+      "path": "Key Facts > Admin-Modeling Editor UI",
+      "text": "Admin-Modeling Editor UI"
+    },
+    {
+      "id": "key-facts-locale-and-framework-boundaries",
+      "path": "Key Facts > Locale and Framework Boundaries",
+      "text": "Locale and Framework Boundaries"
+    },
+    {
+      "id": "key-facts-ui-gaps-and-workarounds",
+      "path": "Key Facts > UI Gaps and Workarounds",
+      "text": "UI Gaps and Workarounds"
+    }
+  ],
+  "obligations": [
+    {
+      "obligation_id": "O-001",
+      "source_leaf_id": "key-facts-rendering-surface-and-dom",
+      "source_path": "Key Facts > Rendering Surface and DOM",
+      "statement": "Rendering Surface and DOM"
+    },
+    {
+      "obligation_id": "O-002",
+      "source_leaf_id": "key-facts-authentication-and-api-patterns",
+      "source_path": "Key Facts > Authentication and API Patterns",
+      "statement": "Authentication and API Patterns"
+    },
+    {
+      "obligation_id": "O-003",
+      "source_leaf_id": "key-facts-timezone-and-schedule-storage",
+      "source_path": "Key Facts > Timezone and Schedule Storage",
+      "statement": "Timezone and Schedule Storage"
+    },
+    {
+      "obligation_id": "O-004",
+      "source_leaf_id": "key-facts-admin-modeling-editor-ui",
+      "source_path": "Key Facts > Admin-Modeling Editor UI",
+      "statement": "Admin-Modeling Editor UI"
+    },
+    {
+      "obligation_id": "O-005",
+      "source_leaf_id": "key-facts-locale-and-framework-boundaries",
+      "source_path": "Key Facts > Locale and Framework Boundaries",
+      "statement": "Locale and Framework Boundaries"
+    },
+    {
+      "obligation_id": "O-006",
+      "source_leaf_id": "key-facts-ui-gaps-and-workarounds",
+      "source_path": "Key Facts > UI Gaps and Workarounds",
+      "statement": "UI Gaps and Workarounds"
+    }
+  ]
+}

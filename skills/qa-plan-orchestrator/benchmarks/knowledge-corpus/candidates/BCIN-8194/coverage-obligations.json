@@ -1,0 +1,151 @@
+{
+  "case_id": "BCIN-8194",
+  "dispositions": [],
+  "leaves": [
+    {
+      "id": "key-facts-snapshot-is-a-ui-fa-ade-over-email-delivery-not-a-real-delivery-mode-per-the-design-doc-3-1-1-treated-as-a-ui-level-specialization-of-email-delivery-on-the-wire-a-snapshot-subscription-persists-as-delivery-mode-email-with-delivery-email-sendcontentas-library-snapshot-the-issnapshottype-redux-flag-is-ui-only-and-is-never-sent-to-the-server-this-single-decision-drives-most-of-the-feature-s-edge-case-behavior-list-column-labeling-privilege-gating-mobile-parity",
+      "path": "Key Facts > Snapshot is a UI façade over Email delivery, not a real delivery mode. Per the design doc (§3.1.1): \"treated as a UI-level specialization of Email delivery.\" On the wire a Snapshot subscription persists as `delivery.mode = \"EMAIL\"` with `delivery.email.sendContentAs = \"library_snapshot\"`. The `isSnapshotType` Redux flag is UI-only and is never sent to the server — this single decision drives most of the feature's edge-case behavior (list-column labeling, privilege gating, mobile parity).",
+      "text": "Snapshot is a UI façade over Email delivery, not a real delivery mode. Per the design doc (§3.1.1): \"treated as a UI-level specialization of Email delivery.\" On the wire a Snapshot subscription persists as `delivery.mode = \"EMAIL\"` with `delivery.email.sendContentAs = \"library_snapshot\"`. The `isSnapshotType` Redux flag is UI-only and is never sent to the server — this single decision drives most of the feature's edge-case behavior (list-column labeling, privilege gating, mobile parity)."
+    },
+    {
+      "id": "key-facts-save-endpoint-post-microstrategylibrary-api-subscriptions-is-the-wire-call-the-subscription-editor-makes-on-save-this-is-the-correct-target-reference-for-any-save-fails-no-server-response-scenario-for-this-feature",
+      "path": "Key Facts > Save endpoint: `POST /MicroStrategyLibrary/api/subscriptions` is the wire call the subscription editor makes on save; this is the correct target reference for any \"save fails / no server response\" scenario for this feature.",
+      "text": "Save endpoint: `POST /MicroStrategyLibrary/api/subscriptions` is the wire call the subscription editor makes on save; this is the correct target reference for any \"save fails / no server response\" scenario for this feature."
+    },
+    {
+      "id": "key-facts-privilege-gating-a-user-without-the-subscribe-to-email-privilege-sees-no-email-option-in-the-type-selector-snapshot-is-still-available-but-rendered-with-no-email-notification-toggle-and-the-subscription-remains-configurable-and-savable-for-that-user",
+      "path": "Key Facts > Privilege gating: a user without the \"Subscribe to email\" privilege sees no \"Email\" option in the type selector; \"Snapshot\" is still available but rendered with no Email Notification toggle, and the subscription remains configurable and savable for that user.",
+      "text": "Privilege gating: a user without the \"Subscribe to email\" privilege sees no \"Email\" option in the type selector; \"Snapshot\" is still available but rendered with no Email Notification toggle, and the subscription remains configurable and savable for that user."
+    },
+    {
+      "id": "key-facts-toggle-driven-field-visibility-turning-email-notification-off-hides-the-email-subject-and-note-fields-in-the-editor-turning-it-on-shows-them-and-causes-an-actual-email-to-be-sent-on-trigger-this-pairs-with-a-redux-level-toggle-rather-than-a-server-round-trip",
+      "path": "Key Facts > Toggle-driven field visibility: turning Email Notification off hides the email subject and note fields in the editor; turning it on shows them and causes an actual email to be sent on trigger. This pairs with a Redux-level toggle rather than a server round-trip.",
+      "text": "Toggle-driven field visibility: turning Email Notification off hides the email subject and note fields in the editor; turning it on shows them and causes an actual email to be sent on trigger. This pairs with a Redux-level toggle rather than a server round-trip."
+    },
+    {
+      "id": "key-facts-mobile-server-version-parity-gate-the-email-notification-toggle-only-appears-in-the-mobile-snapshot-editor-against-a-server-on-26-08-against-an-older-server-the-toggle-is-entirely-absent-re-pointing-the-same-app-at-a-26-08-server-restores-it-on-the-next-run",
+      "path": "Key Facts > Mobile/server-version parity gate: the Email Notification toggle only appears in the mobile snapshot editor against a server on 26.08+; against an older server the toggle is entirely absent. Re-pointing the same app at a 26.08+ server restores it on the next run.",
+      "text": "Mobile/server-version parity gate: the Email Notification toggle only appears in the mobile snapshot editor against a server on 26.08+; against an older server the toggle is entirely absent. Re-pointing the same app at a 26.08+ server restores it on the next run."
+    },
+    {
+      "id": "key-facts-i18n-the-snapshot-label-is-translated-in-both-the-subscription-list-type-column-and-the-type-filter-treat-this-as-a-localization-key-check-not-just-a-string-presence-check",
+      "path": "Key Facts > i18n: the \"Snapshot\" label is translated in both the subscription list Type column and the Type filter — treat this as a localization-key check, not just a string-presence check.",
+      "text": "i18n: the \"Snapshot\" label is translated in both the subscription list Type column and the Type filter — treat this as a localization-key check, not just a string-presence check."
+    },
+    {
+      "id": "key-facts-confluence-collection-gotcha-the-default-confluence-read-pageid-text-render-collapses-every-code-block-into-placeholder-tokens-e-g-typescriptwide1800-tsxwide1800-jswide1800-jsonwide1800-losing-all-code-content-re-collect-with-confluence-read-pageid-format-markdown-to-get-the-real-code-listings-that-is-the-source-of-truth-render-for-any-design-doc-with-embedded-code-samples",
+      "path": "Key Facts > Confluence collection gotcha: the default `confluence read <pageId>` text render collapses every code block into placeholder tokens (e.g. `typescriptwide1800`, `tsxwide1800`, `jswide1800`, `jsonwide1800`), losing all code content. Re-collect with `confluence read <pageId> --format markdown` to get the real code listings — that is the source-of-truth render for any design doc with embedded code samples.",
+      "text": "Confluence collection gotcha: the default `confluence read <pageId>` text render collapses every code block into placeholder tokens (e.g. `typescriptwide1800`, `tsxwide1800`, `jswide1800`, `jsonwide1800`), losing all code content. Re-collect with `confluence read <pageId> --format markdown` to get the real code listings — that is the source-of-truth render for any design doc with embedded code samples."
+    },
+    {
+      "id": "key-facts-phase5a-validator-context-coverage-audit-every-child-jira-issue-listed-in-context-jira-related-issues-md-needs-its-own-audit-row-even-if-it-looks-tangential-e-g-bcds-3814-add-the-flag-to-disable-email-notifications-was-missed-and-failed-the-gate-do-not-skip-child-issue-rows-just-because-the-parent-ticket-seems-to-cover-the-same-ground",
+      "path": "Key Facts > Phase5a validator — context coverage audit: every child Jira issue listed in `context/jira_related_issues_*.md` needs its own audit row, even if it looks tangential (e.g., BCDS-3814 \"Add the flag to disable email notifications\" was missed and failed the gate). Do not skip child-issue rows just because the parent ticket seems to cover the same ground.",
+      "text": "Phase5a validator — context coverage audit: every child Jira issue listed in `context/jira_related_issues_*.md` needs its own audit row, even if it looks tangential (e.g., BCDS-3814 \"Add the flag to disable email notifications\" was missed and failed the gate). Do not skip child-issue rows just because the parent ticket seems to cover the same ground."
+    },
+    {
+      "id": "key-facts-phase5a-validator-executable-steps-action-steps-must-describe-user-ui-observable-behavior-not-test-harness-mechanics-a-step-written-as-drop-the-network-connection-so-the-save-request-receives-no-server-response-while-the-loading-indicator-is-still-showing-was-flagged-as-implementation-heavy-wording-and-must-be-rewritten-in-terms-of-an-observable-trigger-outcome-not-the-mechanism-used-to-simulate-it",
+      "path": "Key Facts > Phase5a validator — executable steps: action steps must describe user/UI-observable behavior, not test-harness mechanics. A step written as \"drop the network connection so the save request ... receives no server response while the loading indicator is still showing\" was flagged as implementation-heavy wording and must be rewritten in terms of an observable trigger/outcome, not the mechanism used to simulate it.",
+      "text": "Phase5a validator — executable steps: action steps must describe user/UI-observable behavior, not test-harness mechanics. A step written as \"drop the network connection so the save request ... receives no server response while the loading indicator is still showing\" was flagged as implementation-heavy wording and must be rewritten in terms of an observable trigger/outcome, not the mechanism used to simulate it."
+    },
+    {
+      "id": "key-facts-phase6-validator-quality-delta-a-round-that-claims-a-rewrite-was-accepted-but-ships-before-after-drafts-that-are-byte-identical-fails-the-quality-delta-check-the-rewrite-must-actually-be-applied-to-the-draft-not-just-asserted-in-the-round-summary",
+      "path": "Key Facts > Phase6 validator — quality delta: a round that claims a rewrite was \"accepted\" but ships before/after drafts that are byte-identical fails the quality-delta check. The rewrite must actually be applied to the draft, not just asserted in the round summary.",
+      "text": "Phase6 validator — quality delta: a round that claims a rewrite was \"accepted\" but ships before/after drafts that are byte-identical fails the quality-delta check. The rewrite must actually be applied to the draft, not just asserted in the round summary."
+    },
+    {
+      "id": "key-facts-rejected-round-archival-convention-a-failed-round-s-output-file-is-archived-with-a-rejected-timestamp-z-suffix-e-g-phase5a-review-output-r1-md-rejected-20260718-084445z-resume-will-re-spawn-the-phase-from-scratch-so-every-item-in-validator-feedback-phase-n-md-must-be-addressed-before-the-next-round-or-the-same-failure-recurs",
+      "path": "Key Facts > Rejected-round archival convention: a failed round's output file is archived with a `.rejected-<timestamp>Z` suffix (e.g. `phase5a_review_output_r1.md.rejected-20260718_084445Z`); `--resume` will re-spawn the phase from scratch, so every item in `validator_feedback_phase<N>_*.md` must be addressed before the next round or the same failure recurs.",
+      "text": "Rejected-round archival convention: a failed round's output file is archived with a `.rejected-<timestamp>Z` suffix (e.g. `phase5a_review_output_r1.md.rejected-20260718_084445Z`); `--resume` will re-spawn the phase from scratch, so every item in `validator_feedback_phase<N>_*.md` must be addressed before the next round or the same failure recurs."
+    },
+    {
+      "id": "key-facts-duplicate-candidate-gate-calibration-near-duplicate-scenario-pairs-at-0-6-0-8-text-overlap-are-routinely-false-positives-when-they-differ-on-platform-mobile-android-apple-server-version-downlevel-vs-26-08-or-privilege-state-the-correct-disposition-is-keep-both-not-merge-when-any-of-those-axes-differ",
+      "path": "Key Facts > Duplicate-candidate gate calibration: near-duplicate scenario pairs at 0.6–0.8+ text-overlap are routinely false positives when they differ on platform (mobile/Android/Apple), server version (downlevel vs 26.08+), or privilege state — the correct disposition is \"keep both,\" not merge, when any of those axes differ.",
+      "text": "Duplicate-candidate gate calibration: near-duplicate scenario pairs at 0.6–0.8+ text-overlap are routinely false positives when they differ on platform (mobile/Android/Apple), server version (downlevel vs 26.08+), or privilege state — the correct disposition is \"keep both,\" not merge, when any of those axes differ."
+    },
+    {
+      "id": "key-facts-acceptance-criteria-for-this-feature-ac1-ac8-span-standalone-snapshot-entry-in-the-type-selector-default-on-email-notification-toggle-subject-note-field-visibility-tied-to-the-toggle-actual-email-delivery-when-on-privilege-based-hiding-of-email-toggle-subscription-list-type-column-label-and-mobile-parity-for-both-the-toggle-and-the-list-label-all-eight-were-fully-mapped-with-no-coverage-gaps-in-the-reviewed-round",
+      "path": "Key Facts > Acceptance criteria for this feature (AC1–AC8) span: standalone Snapshot entry in the type selector, default-on Email Notification toggle, subject/note field visibility tied to the toggle, actual email delivery when on, privilege-based hiding of Email/toggle, subscription-list Type column label, and mobile parity for both the toggle and the list label — all eight were fully mapped with no coverage gaps in the reviewed round.",
+      "text": "Acceptance criteria for this feature (AC1–AC8) span: standalone Snapshot entry in the type selector, default-on Email Notification toggle, subject/note field visibility tied to the toggle, actual email delivery when on, privilege-based hiding of Email/toggle, subscription-list Type column label, and mobile parity for both the toggle and the list label — all eight were fully mapped with no coverage gaps in the reviewed round."
+    }
+  ],
+  "obligations": [
+    {
+      "obligation_id": "O-001",
+      "source_leaf_id": "key-facts-snapshot-is-a-ui-fa-ade-over-email-delivery-not-a-real-delivery-mode-per-the-design-doc-3-1-1-treated-as-a-ui-level-specialization-of-email-delivery-on-the-wire-a-snapshot-subscription-persists-as-delivery-mode-email-with-delivery-email-sendcontentas-library-snapshot-the-issnapshottype-redux-flag-is-ui-only-and-is-never-sent-to-the-server-this-single-decision-drives-most-of-the-feature-s-edge-case-behavior-list-column-labeling-privilege-gating-mobile-parity",
+      "source_path": "Key Facts > Snapshot is a UI façade over Email delivery, not a real delivery mode. Per the design doc (§3.1.1): \"treated as a UI-level specialization of Email delivery.\" On the wire a Snapshot subscription persists as `delivery.mode = \"EMAIL\"` with `delivery.email.sendContentAs = \"library_snapshot\"`. The `isSnapshotType` Redux flag is UI-only and is never sent to the server — this single decision drives most of the feature's edge-case behavior (list-column labeling, privilege gating, mobile parity).",
+      "statement": "Snapshot is a UI façade over Email delivery, not a real delivery mode. Per the design doc (§3.1.1): \"treated as a UI-level specialization of Email delivery.\" On the wire a Snapshot subscription persists as `delivery.mode = \"EMAIL\"` with `delivery.email.sendContentAs = \"library_snapshot\"`. The `isSnapshotType` Redux flag is UI-only and is never sent to the server — this single decision drives most of the feature's edge-case behavior (list-column labeling, privilege gating, mobile parity)."
+    },
+    {
+      "obligation_id": "O-002",
+      "source_leaf_id": "key-facts-save-endpoint-post-microstrategylibrary-api-subscriptions-is-the-wire-call-the-subscription-editor-makes-on-save-this-is-the-correct-target-reference-for-any-save-fails-no-server-response-scenario-for-this-feature",
+      "source_path": "Key Facts > Save endpoint: `POST /MicroStrategyLibrary/api/subscriptions` is the wire call the subscription editor makes on save; this is the correct target reference for any \"save fails / no server response\" scenario for this feature.",
+      "statement": "Save endpoint: `POST /MicroStrategyLibrary/api/subscriptions` is the wire call the subscription editor makes on save; this is the correct target reference for any \"save fails / no server response\" scenario for this feature."
+    },
+    {
+      "obligation_id": "O-003",
+      "source_leaf_id": "key-facts-privilege-gating-a-user-without-the-subscribe-to-email-privilege-sees-no-email-option-in-the-type-selector-snapshot-is-still-available-but-rendered-with-no-email-notification-toggle-and-the-subscription-remains-configurable-and-savable-for-that-user",
+      "source_path": "Key Facts > Privilege gating: a user without the \"Subscribe to email\" privilege sees no \"Email\" option in the type selector; \"Snapshot\" is still available but rendered with no Email Notification toggle, and the subscription remains configurable and savable for that user.",
+      "statement": "Privilege gating: a user without the \"Subscribe to email\" privilege sees no \"Email\" option in the type selector; \"Snapshot\" is still available but rendered with no Email Notification toggle, and the subscription remains configurable and savable for that user."
+    },
+    {
+      "obligation_id": "O-004",
+      "source_leaf_id": "key-facts-toggle-driven-field-visibility-turning-email-notification-off-hides-the-email-subject-and-note-fields-in-the-editor-turning-it-on-shows-them-and-causes-an-actual-email-to-be-sent-on-trigger-this-pairs-with-a-redux-level-toggle-rather-than-a-server-round-trip",
+      "source_path": "Key Facts > Toggle-driven field visibility: turning Email Notification off hides the email subject and note fields in the editor; turning it on shows them and causes an actual email to be sent on trigger. This pairs with a Redux-level toggle rather than a server round-trip.",
+      "statement": "Toggle-driven field visibility: turning Email Notification off hides the email subject and note fields in the editor; turning it on shows them and causes an actual email to be sent on trigger. This pairs with a Redux-level toggle rather than a server round-trip."
+    },
+    {
+      "obligation_id": "O-005",
+      "source_leaf_id": "key-facts-mobile-server-version-parity-gate-the-email-notification-toggle-only-appears-in-the-mobile-snapshot-editor-against-a-server-on-26-08-against-an-older-server-the-toggle-is-entirely-absent-re-pointing-the-same-app-at-a-26-08-server-restores-it-on-the-next-run",
+      "source_path": "Key Facts > Mobile/server-version parity gate: the Email Notification toggle only appears in the mobile snapshot editor against a server on 26.08+; against an older server the toggle is entirely absent. Re-pointing the same app at a 26.08+ server restores it on the next run.",
+      "statement": "Mobile/server-version parity gate: the Email Notification toggle only appears in the mobile snapshot editor against a server on 26.08+; against an older server the toggle is entirely absent. Re-pointing the same app at a 26.08+ server restores it on the next run."
+    },
+    {
+      "obligation_id": "O-006",
+      "source_leaf_id": "key-facts-i18n-the-snapshot-label-is-translated-in-both-the-subscription-list-type-column-and-the-type-filter-treat-this-as-a-localization-key-check-not-just-a-string-presence-check",
+      "source_path": "Key Facts > i18n: the \"Snapshot\" label is translated in both the subscription list Type column and the Type filter — treat this as a localization-key check, not just a string-presence check.",
+      "statement": "i18n: the \"Snapshot\" label is translated in both the subscription list Type column and the Type filter — treat this as a localization-key check, not just a string-presence check."
+    },
+    {
+      "obligation_id": "O-007",
+      "source_leaf_id": "key-facts-confluence-collection-gotcha-the-default-confluence-read-pageid-text-render-collapses-every-code-block-into-placeholder-tokens-e-g-typescriptwide1800-tsxwide1800-jswide1800-jsonwide1800-losing-all-code-content-re-collect-with-confluence-read-pageid-format-markdown-to-get-the-real-code-listings-that-is-the-source-of-truth-render-for-any-design-doc-with-embedded-code-samples",
+      "source_path": "Key Facts > Confluence collection gotcha: the default `confluence read <pageId>` text render collapses every code block into placeholder tokens (e.g. `typescriptwide1800`, `tsxwide1800`, `jswide1800`, `jsonwide1800`), losing all code content. Re-collect with `confluence read <pageId> --format markdown` to get the real code listings — that is the source-of-truth render for any design doc with embedded code samples.",
+      "statement": "Confluence collection gotcha: the default `confluence read <pageId>` text render collapses every code block into placeholder tokens (e.g. `typescriptwide1800`, `tsxwide1800`, `jswide1800`, `jsonwide1800`), losing all code content. Re-collect with `confluence read <pageId> --format markdown` to get the real code listings — that is the source-of-truth render for any design doc with embedded code samples."
+    },
+    {
+      "obligation_id": "O-008",
+      "source_leaf_id": "key-facts-phase5a-validator-context-coverage-audit-every-child-jira-issue-listed-in-context-jira-related-issues-md-needs-its-own-audit-row-even-if-it-looks-tangential-e-g-bcds-3814-add-the-flag-to-disable-email-notifications-was-missed-and-failed-the-gate-do-not-skip-child-issue-rows-just-because-the-parent-ticket-seems-to-cover-the-same-ground",
+      "source_path": "Key Facts > Phase5a validator — context coverage audit: every child Jira issue listed in `context/jira_related_issues_*.md` needs its own audit row, even if it looks tangential (e.g., BCDS-3814 \"Add the flag to disable email notifications\" was missed and failed the gate). Do not skip child-issue rows just because the parent ticket seems to cover the same ground.",
+      "statement": "Phase5a validator — context coverage audit: every child Jira issue listed in `context/jira_related_issues_*.md` needs its own audit row, even if it looks tangential (e.g., BCDS-3814 \"Add the flag to disable email notifications\" was missed and failed the gate). Do not skip child-issue rows just because the parent ticket seems to cover the same ground."
+    },
+    {
+      "obligation_id": "O-009",
+      "source_leaf_id": "key-facts-phase5a-validator-executable-steps-action-steps-must-describe-user-ui-observable-behavior-not-test-harness-mechanics-a-step-written-as-drop-the-network-connection-so-the-save-request-receives-no-server-response-while-the-loading-indicator-is-still-showing-was-flagged-as-implementation-heavy-wording-and-must-be-rewritten-in-terms-of-an-observable-trigger-outcome-not-the-mechanism-used-to-simulate-it",
+      "source_path": "Key Facts > Phase5a validator — executable steps: action steps must describe user/UI-observable behavior, not test-harness mechanics. A step written as \"drop the network connection so the save request ... receives no server response while the loading indicator is still showing\" was flagged as implementation-heavy wording and must be rewritten in terms of an observable trigger/outcome, not the mechanism used to simulate it.",
+      "statement": "Phase5a validator — executable steps: action steps must describe user/UI-observable behavior, not test-harness mechanics. A step written as \"drop the network connection so the save request ... receives no server response while the loading indicator is still showing\" was flagged as implementation-heavy wording and must be rewritten in terms of an observable trigger/outcome, not the mechanism used to simulate it."
+    },
+    {
+      "obligation_id": "O-010",
+      "source_leaf_id": "key-facts-phase6-validator-quality-delta-a-round-that-claims-a-rewrite-was-accepted-but-ships-before-after-drafts-that-are-byte-identical-fails-the-quality-delta-check-the-rewrite-must-actually-be-applied-to-the-draft-not-just-asserted-in-the-round-summary",
+      "source_path": "Key Facts > Phase6 validator — quality delta: a round that claims a rewrite was \"accepted\" but ships before/after drafts that are byte-identical fails the quality-delta check. The rewrite must actually be applied to the draft, not just asserted in the round summary.",
+      "statement": "Phase6 validator — quality delta: a round that claims a rewrite was \"accepted\" but ships before/after drafts that are byte-identical fails the quality-delta check. The rewrite must actually be applied to the draft, not just asserted in the round summary."
+    },
+    {
+      "obligation_id": "O-011",
+      "source_leaf_id": "key-facts-rejected-round-archival-convention-a-failed-round-s-output-file-is-archived-with-a-rejected-timestamp-z-suffix-e-g-phase5a-review-output-r1-md-rejected-20260718-084445z-resume-will-re-spawn-the-phase-from-scratch-so-every-item-in-validator-feedback-phase-n-md-must-be-addressed-before-the-next-round-or-the-same-failure-recurs",
+      "source_path": "Key Facts > Rejected-round archival convention: a failed round's output file is archived with a `.rejected-<timestamp>Z` suffix (e.g. `phase5a_review_output_r1.md.rejected-20260718_084445Z`); `--resume` will re-spawn the phase from scratch, so every item in `validator_feedback_phase<N>_*.md` must be addressed before the next round or the same failure recurs.",
+      "statement": "Rejected-round archival convention: a failed round's output file is archived with a `.rejected-<timestamp>Z` suffix (e.g. `phase5a_review_output_r1.md.rejected-20260718_084445Z`); `--resume` will re-spawn the phase from scratch, so every item in `validator_feedback_phase<N>_*.md` must be addressed before the next round or the same failure recurs."
+    },
+    {
+      "obligation_id": "O-012",
+      "source_leaf_id": "key-facts-duplicate-candidate-gate-calibration-near-duplicate-scenario-pairs-at-0-6-0-8-text-overlap-are-routinely-false-positives-when-they-differ-on-platform-mobile-android-apple-server-version-downlevel-vs-26-08-or-privilege-state-the-correct-disposition-is-keep-both-not-merge-when-any-of-those-axes-differ",
+      "source_path": "Key Facts > Duplicate-candidate gate calibration: near-duplicate scenario pairs at 0.6–0.8+ text-overlap are routinely false positives when they differ on platform (mobile/Android/Apple), server version (downlevel vs 26.08+), or privilege state — the correct disposition is \"keep both,\" not merge, when any of those axes differ.",
+      "statement": "Duplicate-candidate gate calibration: near-duplicate scenario pairs at 0.6–0.8+ text-overlap are routinely false positives when they differ on platform (mobile/Android/Apple), server version (downlevel vs 26.08+), or privilege state — the correct disposition is \"keep both,\" not merge, when any of those axes differ."
+    },
+    {
+      "obligation_id": "O-013",
+      "source_leaf_id": "key-facts-acceptance-criteria-for-this-feature-ac1-ac8-span-standalone-snapshot-entry-in-the-type-selector-default-on-email-notification-toggle-subject-note-field-visibility-tied-to-the-toggle-actual-email-delivery-when-on-privilege-based-hiding-of-email-toggle-subscription-list-type-column-label-and-mobile-parity-for-both-the-toggle-and-the-list-label-all-eight-were-fully-mapped-with-no-coverage-gaps-in-the-reviewed-round",
+      "source_path": "Key Facts > Acceptance criteria for this feature (AC1–AC8) span: standalone Snapshot entry in the type selector, default-on Email Notification toggle, subject/note field visibility tied to the toggle, actual email delivery when on, privilege-based hiding of Email/toggle, subscription-list Type column label, and mobile parity for both the toggle and the list label — all eight were fully mapped with no coverage gaps in the reviewed round.",
+      "statement": "Acceptance criteria for this feature (AC1–AC8) span: standalone Snapshot entry in the type selector, default-on Email Notification toggle, subject/note field visibility tied to the toggle, actual email delivery when on, privilege-based hiding of Email/toggle, subscription-list Type column label, and mobile parity for both the toggle and the list label — all eight were fully mapped with no coverage gaps in the reviewed round."
+    }
+  ]
+}

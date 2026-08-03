@@ -884,7 +884,7 @@ Each stage uses a dedicated `codex/confluence-knowledge-corpus-s<N>` branch base
 
 **Milestone:** Raw XMind/page evidence can be normalized into current-format reference plans and terminal coverage obligations; only fully mapped, adjudicated cases enter the approved corpus; the evaluator accepts generic source manifests instead of hard-coded filenames.
 
-**Exit gate:** `stage-done` confirms the five XMind pilot cases have 100% leaf disposition coverage, summary-only cases remain candidates, evaluator results are deterministic across two offline runs, and existing BCIN-976/BCFR-3801 oracle behavior is preserved.
+**Exit gate:** `stage-done` confirms the five admitted mixed-source pilot cases have 100% terminal-leaf disposition coverage, summary-only/unadjudicated cases remain candidates, evaluator results are deterministic across two offline runs, and existing BCIN-976/BCFR-3801 oracle behavior is preserved. The repository contains one XMindMark source, two QA-plan sources, and two bounded knowledge-page sources for the approved set; it must not claim five original XMind files.
 
 **Branch:** `codex/confluence-knowledge-corpus-s5`
 
@@ -903,15 +903,15 @@ Each stage uses a dedicated `codex/confluence-knowledge-corpus-s<N>` branch base
 
 **Tasks:**
 
-- [ ] Define case, source-manifest, obligation, normalization, and adjudication schemas.
-- [ ] Adapt XMindMark terminal leaves, page sections, and current plan Markdown into one normalized scoring input.
-- [ ] Preserve path-qualified credits and Iterates behavior from the existing evaluator.
-- [ ] Require every source leaf to map to an obligation/reference scenario or a reasoned exclusion such as duplicate, non-test instruction, or obsolete scope.
-- [ ] Validate the current orchestrator heading/scenario format for `reference-plan.md`.
-- [ ] Build admission logic that rejects unapproved, partially mapped, untraceable, or temporally unbounded cases.
-- [ ] Normalize and adjudicate BCIN-7289, BCIN-976, BCFR-3801, BCED-4945, and BCIN-2681.
-- [ ] Store BCIN-8337, BCIN-8194, and BCIN-8211 as candidates until human adjudication is complete.
-- [ ] Run the generic evaluator twice from tracked normalized artifacts with network denied and compare digests.
+- [x] Define case, source-manifest, obligation, normalization, and adjudication schemas.
+- [x] Adapt XMindMark terminal leaves, page sections, and current/legacy plan Markdown into one normalized scoring input.
+- [x] Preserve path-qualified credits and Iterates behavior from the existing evaluator.
+- [x] Require every source leaf to map to an obligation/reference scenario or a reasoned exclusion such as duplicate, non-test instruction, or obsolete scope.
+- [x] Validate the current orchestrator heading/scenario format for `reference-plan.md`.
+- [x] Build admission logic that rejects unapproved, partially mapped, untraceable, or temporally unbounded cases.
+- [x] Normalize and adjudicate BCIN-7289, BCIN-976, BCFR-3801, BCED-4945, and BCIN-2681.
+- [x] Store BCIN-8337, BCIN-8194, and BCIN-8211 as candidates until human adjudication is complete.
+- [x] Run the generic evaluator twice from tracked normalized artifacts with network denied and compare digests.
 
 **Verification — automated:**
 

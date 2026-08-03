@@ -1,0 +1,6 @@
+{
+  "artifact_id": "BCIN-7289-source",
+  "digest": "sha256:03ba13ec2562a150ce8b9778380a4d8f3294796d41309b83343181e946fa60b0",
+  "path": "skills/qa-plan-orchestrator/benchmarks/qa-plan-v2/fixtures/BCIN-7289/expected/drafts/qa_plan_phase6_r1.md",
+  "source_kind": "qa-plan-markdown"
+}
