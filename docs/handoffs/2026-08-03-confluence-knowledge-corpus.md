@@ -16,15 +16,16 @@ the local review dashboard.
 - Just closed: **Stage 4 — Cross-functional ownership bridge through
   qa-plan-gap-miner** ([PR #618](https://github.com/xuyin_mstr/qa-skills/pull/618),
   merge `e4143bca`).
-- Next: implement **Stage 5 — Golden corpus normalization and generic
-  evaluator**.
-- Remaining after Stage 4: Stages 5–8
+- Just closed: **Stage 5 — Golden corpus normalization and generic evaluator**
+  ([PR #619](https://github.com/xuyin_mstr/qa-skills/pull/619), merge `e7189751`).
+- Next: implement **Stage 6 — detailed retrieval and golden backtests**.
+- Remaining after Stage 5: Stages 6–8
 - Delivery branch: `main`; worktree kept at
   `/Users/xuyin/.codex/worktrees/03a9/qa-skills`
 
 ## Branch + PR
 
-- Branch: `codex/confluence-knowledge-corpus-s5`
+- Branch: `codex/confluence-knowledge-corpus-s6`
 - PR: none yet
 
 ## Environment & ports
@@ -52,12 +53,15 @@ the local review dashboard.
 - [x] Stage 4 governed XF promotion — one reusable fixture staged, one
   source-specific fixture rejected, approval/publisher ownership and Phase 4.5
   leak filters passed, 17,157-test Vitest gate passed.
+- [x] Stage 5 golden normalization — five approved cases, 153/153 terminal
+  leaves disposed, three candidates excluded, deterministic offline digest,
+  and 17,173-test Vitest gate passed.
 
 ## Remaining (ordered)
 
 - [x] Ship and merge Stage 3 — PR #617, merge `ef6ce166`.
 - [x] Ship and merge Stage 4 — PR #618, merge `e4143bca`.
-- [ ] Repeat the stage evidence/PR lifecycle for Stages 5–8.
+- [ ] Repeat the stage evidence/PR lifecycle for Stages 6–8.
 - [ ] Produce the Stage 8 documentation sync and consolidated verification report.
 
 ## Deviations

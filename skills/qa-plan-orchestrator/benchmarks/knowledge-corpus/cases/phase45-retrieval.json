@@ -1,0 +1,83 @@
+{
+  "schema_version": 1,
+  "suite": "phase45",
+  "cases": [
+    {
+      "case_id": "XF-BCIN-8211-error-dismiss", "feature_id": "BCIN-8211", "query": "recoverable error dialog dismiss re-entry loading",
+      "evidence_fixture": "Sort interaction with recoverable error", "required_behavior": "Retrieve error-dialog dismissal and re-entry pattern.", "required_negatives": "Upload security pattern.",
+      "primary_assertion": "Required Recall@100 = 1.00; hard-negative hits = 0", "as_of": "2026-08-03T00:00:00.000Z", "source_snapshot_id": "source-26.08-v1", "knowledge_snapshot_id": "knowledge-26.08-v1", "limit": 100,
+      "positives": ["xf:error-dismiss"], "negatives": ["xf:upload-security"], "gates": { "recall": 1, "precision": 0.75, "ndcg": 0.9 },
+      "fixtures": [{ "artifact_id": "xf:error-dismiss", "label": "positive", "search_text": "recoverable error dialog dismiss re-entry loading" }, { "artifact_id": "xf:upload-security", "label": "negative", "search_text": "malicious file upload size" }]
+    },
+    {
+      "case_id": "XF-BCIN-8211-synthetic-grid-a11y", "feature_id": "BCIN-8211", "query": "synthetic grid keyboard focus screen reader aria",
+      "evidence_fixture": "Sortable synthetic grid", "required_behavior": "Retrieve keyboard/focus/screen-reader grid pattern.", "required_negatives": "Generic color-only visual pattern.",
+      "primary_assertion": "Projection validity = 1.00", "as_of": "2026-08-03T00:00:00.000Z", "source_snapshot_id": "source-26.08-v1", "knowledge_snapshot_id": "knowledge-26.08-v1", "limit": 100,
+      "positives": ["xf:synthetic-grid-a11y"], "negatives": ["xf:color-only"], "gates": { "recall": 1, "precision": 0.75, "ndcg": 0.9 },
+      "fixtures": [{ "artifact_id": "xf:synthetic-grid-a11y", "label": "positive", "search_text": "synthetic grid keyboard focus screen reader aria" }, { "artifact_id": "xf:color-only", "label": "negative", "search_text": "color contrast visual" }]
+    },
+    {
+      "case_id": "XF-BCED-4945-upload-security-recovery", "feature_id": "BCED-4945", "query": "file upload malicious oversize interruption retry partial state",
+      "evidence_fixture": "File import", "required_behavior": "Retrieve malicious/oversize file, interruption, retry, and partial-state patterns.", "required_negatives": "Export layout pattern.",
+      "primary_assertion": "Required Recall@100 = 1.00; Precision >= 0.75", "as_of": "2026-08-03T00:00:00.000Z", "source_snapshot_id": "source-26.08-v1", "knowledge_snapshot_id": "knowledge-26.08-v1", "limit": 100,
+      "positives": ["xf:upload-security-recovery"], "negatives": ["xf:export-layout"], "gates": { "recall": 1, "precision": 0.75, "ndcg": 0.9 },
+      "fixtures": [{ "artifact_id": "xf:upload-security-recovery", "label": "positive", "search_text": "file upload malicious oversize interruption retry partial state" }, { "artifact_id": "xf:export-layout", "label": "negative", "search_text": "export page layout margin" }]
+    },
+    {
+      "case_id": "XF-BCIN-8194-acl-version-localization", "feature_id": "BCIN-8194", "query": "subscription privilege acl version locale timezone output",
+      "evidence_fixture": "Snapshot/subscription", "required_behavior": "Retrieve privilege parity, version skew, locale/time-zone, and output patterns.", "required_negatives": "Inapplicable multi-selection pattern.",
+      "primary_assertion": "Required Recall@100 = 1.00; hard-negative hits = 0", "as_of": "2026-08-03T00:00:00.000Z", "source_snapshot_id": "source-26.08-v1", "knowledge_snapshot_id": "knowledge-26.08-v1", "limit": 100,
+      "positives": ["xf:acl-version-localization"], "negatives": ["xf:multi-selection"], "gates": { "recall": 1, "precision": 0.75, "ndcg": 0.9 },
+      "fixtures": [{ "artifact_id": "xf:acl-version-localization", "label": "positive", "search_text": "subscription privilege acl version locale timezone output" }, { "artifact_id": "xf:multi-selection", "label": "negative", "search_text": "multi selection chart" }]
+    },
+    {
+      "case_id": "XF-BCFR-3801-cross-panel-state", "feature_id": "BCFR-3801", "query": "cross panel derived state re-entry loading error performance threshold",
+      "evidence_fixture": "Load-on-demand cross-panel behavior", "required_behavior": "Retrieve derived-state, re-entry, loading/error, and performance-threshold patterns.", "required_negatives": "File-upload pattern.",
+      "primary_assertion": "Required Recall@100 = 1.00; Precision >= 0.75", "as_of": "2026-08-03T00:00:00.000Z", "source_snapshot_id": "source-26.08-v1", "knowledge_snapshot_id": "knowledge-26.08-v1", "limit": 100,
+      "positives": ["xf:cross-panel-state"], "negatives": ["xf:file-upload"], "gates": { "recall": 1, "precision": 0.75, "ndcg": 0.9 },
+      "fixtures": [{ "artifact_id": "xf:cross-panel-state", "label": "positive", "search_text": "cross panel derived state re-entry loading error performance threshold" }, { "artifact_id": "xf:file-upload", "label": "negative", "search_text": "file upload extension" }]
+    },
+    {
+      "case_id": "XF-universal-applicability", "feature_id": "BCIN-9100", "query": "universal loading recovery",
+      "evidence_fixture": "Applicable and non-applicable universal patterns", "required_behavior": "Include only universal patterns whose applies_when resolves true.", "required_negatives": "Universal pattern with false condition.",
+      "primary_assertion": "False-applicability hits = 0", "as_of": "2026-08-03T00:00:00.000Z", "source_snapshot_id": "source-26.08-v1", "knowledge_snapshot_id": "knowledge-26.08-v1", "limit": 100,
+      "mutation_guard": "applicability", "positives": ["xf:universal-applicable"], "negatives": ["xf:universal-false"], "gates": { "recall": 1, "precision": 1, "ndcg": 1 },
+      "fixtures": [{ "artifact_id": "xf:universal-applicable", "label": "positive", "search_text": "universal loading recovery" }, { "artifact_id": "xf:universal-false", "label": "negative", "search_text": "universal loading recovery", "boost": 20, "applies": false }]
+    },
+    {
+      "case_id": "XF-overlap-boundary", "feature_id": "BCIN-9101", "query": "state recovery",
+      "evidence_fixture": "Same query at overlap one and two", "required_behavior": "Enforce minimum overlap deterministically.", "required_negatives": "One-token coincidence.",
+      "primary_assertion": "Boundary output matches fixture", "as_of": "2026-08-03T00:00:00.000Z", "source_snapshot_id": "source-26.08-v1", "knowledge_snapshot_id": "knowledge-26.08-v1", "limit": 100, "min_overlap": 2, "mutation_guard": "overlap",
+      "positives": ["xf:state-recovery"], "negatives": ["xf:state-only"], "gates": { "recall": 1, "precision": 1, "ndcg": 1 },
+      "fixtures": [{ "artifact_id": "xf:state-recovery", "label": "positive", "search_text": "state recovery" }, { "artifact_id": "xf:state-only", "label": "negative", "search_text": "state" }]
+    },
+    {
+      "case_id": "XF-invalid-projection", "feature_id": "BCIN-9102", "query": "projection schema pattern",
+      "evidence_fixture": "Malformed cross-functional article", "required_behavior": "Reject before reservoir/auditor input and report schema path.", "required_negatives": "Malformed article.",
+      "primary_assertion": "Projection errors = 1; selected malformed = 0", "as_of": "2026-08-03T00:00:00.000Z", "source_snapshot_id": "source-26.08-v1", "knowledge_snapshot_id": "knowledge-26.08-v1", "limit": 100,
+      "mutation_guard": "projection", "expected_projection_errors": 1, "positives": ["xf:projection-valid"], "negatives": ["xf:projection-invalid"], "gates": { "recall": 1, "precision": 1, "ndcg": 1 },
+      "fixtures": [{ "artifact_id": "xf:projection-valid", "label": "positive", "search_text": "projection schema pattern" }, { "artifact_id": "xf:projection-invalid", "label": "negative", "search_text": "projection schema pattern", "boost": 20, "projection_valid": false }]
+    },
+    {
+      "case_id": "XF-temporal-cutoff", "feature_id": "BCIN-9103", "query": "historical cross functional pattern",
+      "evidence_fixture": "Historical fixture plus future perfect match", "required_behavior": "Apply available_at cutoff.", "required_negatives": "Future cross-functional article.",
+      "primary_assertion": "Future hits = 0", "as_of": "2026-08-03T00:00:00.000Z", "source_snapshot_id": "source-26.08-v1", "knowledge_snapshot_id": "knowledge-26.08-v1", "limit": 100,
+      "mutation_guard": "temporal", "positives": ["xf:historical"], "negatives": ["xf:future"], "gates": { "recall": 1, "precision": 1, "ndcg": 1 },
+      "fixtures": [{ "artifact_id": "xf:historical", "label": "positive", "search_text": "historical cross functional pattern" }, { "artifact_id": "xf:future", "label": "negative", "search_text": "historical cross functional pattern", "boost": 20, "available_at": "2026-08-04T00:00:00.000Z" }]
+    },
+    {
+      "case_id": "XF-same-feature-mined-leak", "feature_id": "BCIN-9104", "query": "mined behavior risk",
+      "evidence_fixture": "General pattern plus target-feature-mined pattern", "required_behavior": "Exclude target-feature lineage.", "required_negatives": "Same-feature pattern.",
+      "primary_assertion": "Same-feature hits = 0", "as_of": "2026-08-03T00:00:00.000Z", "source_snapshot_id": "source-26.08-v1", "knowledge_snapshot_id": "knowledge-26.08-v1", "limit": 100,
+      "mutation_guard": "same_feature", "positives": ["xf:general-mined-risk"], "negatives": ["xf:same-feature-mined"], "gates": { "recall": 1, "precision": 1, "ndcg": 1 },
+      "fixtures": [{ "artifact_id": "xf:general-mined-risk", "label": "positive", "search_text": "mined behavior risk" }, { "artifact_id": "xf:same-feature-mined", "label": "negative", "search_text": "mined behavior risk", "boost": 20, "lineage_keys": ["BCIN-9104"] }]
+    },
+    {
+      "case_id": "XF-empty-reservoir", "feature_id": "BCIN-9105", "query": "empty reservoir quasar",
+      "evidence_fixture": "Valid query with no eligible cross-functional articles", "required_behavior": "Emit explicit empty reservoir with reason.", "required_negatives": "Weak unrelated candidate pattern.",
+      "primary_assertion": "Selected count = 0; exit successful", "as_of": "2026-08-03T00:00:00.000Z", "source_snapshot_id": "source-26.08-v1", "knowledge_snapshot_id": "knowledge-26.08-v1", "limit": 100,
+      "expected_empty": true, "positives": [], "negatives": ["xf:empty-candidate"], "gates": { "recall": 1, "precision": 1, "ndcg": 1 },
+      "fixtures": [{ "artifact_id": "xf:empty-candidate", "label": "negative", "search_text": "empty reservoir quasar", "status": "candidate" }]
+    }
+  ]
+}

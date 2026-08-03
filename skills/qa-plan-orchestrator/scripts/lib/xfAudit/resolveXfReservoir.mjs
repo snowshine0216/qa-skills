@@ -133,7 +133,7 @@ async function emitEmptyReservoir({ featureId, runDir, draftMarkdown, state, PHA
 // When `FQPO_XF_RESERVOIR_OPTIONAL=1`, the function suppresses the stderr warning
 // and returns `status: 'empty'` (no `failure` key) — operators see pre-fix
 // silent-degrade behavior.
-async function safeReservoirRetrieve(loadRelevantKnowledge, { featureKeywordBag, featureId, asOf }) {
+async function safeReservoirRetrieve(loadRelevantKnowledge, { featureKeywordBag, featureId, asOf, sourceSnapshotId, knowledgeSnapshotId, excludeFeatureKeys }) {
   const optional = isReservoirOptional(process.env)
   try {
     const result = await loadRelevantKnowledge({
@@ -146,6 +146,9 @@ async function safeReservoirRetrieve(loadRelevantKnowledge, { featureKeywordBag,
       productionOnly: true,
       featureId,
       asOf,
+      sourceSnapshotId,
+      knowledgeSnapshotId,
+      excludeFeatureKeys,
       limit: 100,
     })
     if (result && result.status === 'unavailable') {

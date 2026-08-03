@@ -21,3 +21,24 @@ node skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/scripts/run-suite.m
 ```
 
 The initial approved pilot deliberately represents the evidence actually available in the repository: one XMindMark outline, two QA-plan Markdown artifacts, and two bounded knowledge-page sections. It must not be described as five original XMind files. Three additional artifacts remain candidates.
+
+## Detailed offline evaluation
+
+The committed Stage 6 fixtures pin source and knowledge snapshot IDs, an `as_of` cutoff, positive and negative labels, and case-specific gates. They cover all 14 Phase 0 cases, all 11 Phase 4.5 cases, and the five approved/three candidate golden cases from the implementation plan.
+
+```bash
+node skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/scripts/run-suite.mjs \
+  --suite all --offline \
+  --output output/knowledge-corpus/all
+```
+
+Every retrieval case writes an eligibility/ranking trace. The full suite rejects any network attempt and runs labeled guard mutations. Baseline changes are separate from evaluation and require an exact digest-bound adjudication:
+
+```bash
+node skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/scripts/update-baseline.mjs \
+  --adjudication <approved-adjudication.json> \
+  --input <candidate-baseline.json> \
+  --output <baseline.json>
+```
+
+`--accept-all` is intentionally unsupported. Candidate goldens are reported as `CANDIDATE / UNSCORED`, never as passing goldens.

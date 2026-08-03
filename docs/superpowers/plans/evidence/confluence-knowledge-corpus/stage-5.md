@@ -10,10 +10,10 @@ evidence-backed disposition per leaf can enter golden evaluation.
 ## Delivery
 
 - Branch: `codex/confluence-knowledge-corpus-s5`
-- PR: pending
+- PR: [#619](https://github.com/xuyin_mstr/qa-skills/pull/619)
 - Target: `main`
 - Version: `0.16.1.0`
-- Final merge: pending
+- Final merge: `e7189751031f3dfd64e27e0ce7593e7fbda25e09` on 2026-08-03
 
 ## Source and admission evidence
 

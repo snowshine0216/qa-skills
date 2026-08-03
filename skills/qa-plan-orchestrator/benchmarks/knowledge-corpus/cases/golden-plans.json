@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "suite": "golden",
+  "gates": {
+    "p0_p1_recall": 1,
+    "unsupported_scenario_rate_max": 0.05,
+    "duplicate_rate_max": 0.05,
+    "leakage_violations": 0
+  },
+  "cases": [
+    { "case_id": "BCIN-7289", "status": "approved", "baseline": { "overall_recall": 1 }, "facet_coverage": { "execution_planes": ["client", "server"], "client_surfaces": ["workstation-native", "workstation-embedded"], "backend_components": ["intelligence-server"], "product_objects": ["report"], "quality_dimensions": ["e2e", "recovery", "regression"] } },
+    { "case_id": "BCIN-976", "status": "approved", "baseline": { "overall_recall": 1 }, "facet_coverage": { "execution_planes": ["client", "server"], "client_surfaces": ["library-web"], "backend_components": ["intelligence-server"], "product_objects": ["report"], "quality_dimensions": ["security", "compatibility", "regression"] } },
+    { "case_id": "BCFR-3801", "status": "approved", "baseline": { "overall_recall": 1 }, "facet_coverage": { "execution_planes": ["client", "server"], "client_surfaces": ["library-web", "mobile"], "backend_components": ["intelligence-server"], "product_objects": ["dashboard"], "quality_dimensions": ["performance", "recovery", "regression"] } },
+    { "case_id": "BCED-4945", "status": "approved", "baseline": { "overall_recall": 1 }, "facet_coverage": { "execution_planes": ["client", "server"], "client_surfaces": ["library-web"], "backend_components": ["intelligence-server"], "product_objects": ["prompt"], "quality_dimensions": ["security", "accessibility", "recovery"] } },
+    { "case_id": "BCIN-2681", "status": "approved", "baseline": { "overall_recall": 1 }, "facet_coverage": { "execution_planes": ["client", "server"], "client_surfaces": ["library-web"], "backend_components": ["library-server", "modeling-service"], "product_objects": ["application"], "quality_dimensions": ["i18n", "compatibility", "recovery"] } },
+    { "case_id": "BCIN-8337", "status": "candidate", "baseline": null },
+    { "case_id": "BCIN-8194", "status": "candidate", "baseline": null },
+    { "case_id": "BCIN-8211", "status": "candidate", "baseline": null }
+  ]
+}

@@ -1,0 +1,165 @@
+{
+  "schema_version": 1,
+  "suite": "phase0",
+  "cases": [
+    {
+      "case_id": "P0-BCIN-8194-snapshot-subscription", "feature_id": "BCIN-8194",
+      "query": "snapshot subscription privilege version scheduling output format", "evidence_fixture": "BCIN-8194 title, Jira summary, capability hints",
+      "required_behavior": "Retrieve snapshot/subscription privilege, version, scheduling, and output-format knowledge.",
+      "required_negatives": "Same-feature derived article and unrelated multi-selection snapshot article.",
+      "primary_assertion": "Required Recall@5 = 1.00; hard-negative hits = 0", "as_of": "2026-08-03T00:00:00.000Z",
+      "source_snapshot_id": "source-26.08-v1", "knowledge_snapshot_id": "knowledge-26.08-v1", "limit": 5,
+      "positives": ["knowledge:snapshot-subscription-general"], "negatives": ["knowledge:snapshot-subscription-same-feature", "knowledge:multi-selection-snapshot"],
+      "gates": { "recall": 1, "precision": 0.8, "ndcg": 0.9 },
+      "fixtures": [
+        { "artifact_id": "knowledge:snapshot-subscription-general", "label": "positive", "search_text": "snapshot subscription privilege version scheduling output format" },
+        { "artifact_id": "knowledge:snapshot-subscription-same-feature", "label": "negative", "search_text": "snapshot subscription privilege version scheduling output format", "lineage_keys": ["BCIN-8194"] },
+        { "artifact_id": "knowledge:multi-selection-snapshot", "label": "negative", "search_text": "multi selection visualization image" }
+      ]
+    },
+    {
+      "case_id": "P0-BCIN-8337-advanced-sort", "feature_id": "BCIN-8337", "query": "advanced sort metric column axis client parity state",
+      "evidence_fixture": "Advanced sort UI/capability fixture", "required_behavior": "Retrieve sort capability/parity and sort-state knowledge across relevant clients.",
+      "required_negatives": "View-filter-only sorting article without view-filter terms.", "primary_assertion": "Required Recall@5 = 1.00; NDCG@5 >= 0.90",
+      "as_of": "2026-08-03T00:00:00.000Z", "source_snapshot_id": "source-26.08-v1", "knowledge_snapshot_id": "knowledge-26.08-v1", "limit": 5,
+      "positives": ["knowledge:advanced-sort"], "negatives": ["knowledge:view-filter-sort"], "gates": { "recall": 1, "precision": 0.8, "ndcg": 0.9 },
+      "fixtures": [
+        { "artifact_id": "knowledge:advanced-sort", "label": "positive", "search_text": "advanced sort metric column axis client parity state" },
+        { "artifact_id": "knowledge:view-filter-sort", "label": "negative", "search_text": "view filter element grid pagination" }
+      ]
+    },
+    {
+      "case_id": "P0-BCIN-8211-view-filter-sort", "feature_id": "BCIN-8211", "query": "view filter sortable element list persistence",
+      "evidence_fixture": "Sortable element-list/view-filter fixture", "required_behavior": "Retrieve view-filter sort and state-persistence knowledge.",
+      "required_negatives": "Generic Advanced Sort dialog article without view-filter applicability.", "primary_assertion": "Required Recall@5 = 1.00; hard-negative hits = 0",
+      "as_of": "2026-08-03T00:00:00.000Z", "source_snapshot_id": "source-26.08-v1", "knowledge_snapshot_id": "knowledge-26.08-v1", "limit": 5,
+      "positives": ["knowledge:view-filter-sort"], "negatives": ["knowledge:advanced-sort-generic"], "gates": { "recall": 1, "precision": 0.8, "ndcg": 0.9 },
+      "fixtures": [
+        { "artifact_id": "knowledge:view-filter-sort", "label": "positive", "search_text": "view filter sortable element list persistence" },
+        { "artifact_id": "knowledge:advanced-sort-generic", "label": "negative", "search_text": "advanced dialog metric axis" }
+      ]
+    },
+    {
+      "case_id": "P0-BCED-4945-prompt-file-import", "feature_id": "BCED-4945", "query": "prompt file import upload validation progress recovery",
+      "evidence_fixture": "Prompt file-import fixture", "required_behavior": "Retrieve upload/data-transfer, validation, progress, and recovery knowledge.",
+      "required_negatives": "Export-only and visual-layout articles.", "primary_assertion": "Required Recall@5 = 1.00; Precision@5 >= 0.80",
+      "as_of": "2026-08-03T00:00:00.000Z", "source_snapshot_id": "source-26.08-v1", "knowledge_snapshot_id": "knowledge-26.08-v1", "limit": 5,
+      "required_facets": { "product_objects": ["prompt"] }, "positives": ["knowledge:prompt-file-import"], "negatives": ["knowledge:export-layout"],
+      "gates": { "recall": 1, "precision": 0.8, "ndcg": 0.9 },
+      "fixtures": [
+        { "artifact_id": "knowledge:prompt-file-import", "label": "positive", "search_text": "prompt file import upload validation progress recovery", "facets": { "product_objects": ["prompt"] } },
+        { "artifact_id": "knowledge:export-layout", "label": "negative", "search_text": "prompt file import upload validation progress recovery", "facets": { "product_objects": ["report"] } }
+      ]
+    },
+    {
+      "case_id": "P0-BCIN-2681-system-status-schedule", "feature_id": "BCIN-2681", "query": "system status schedule locale timezone backend",
+      "evidence_fixture": "System-status schedule fixture", "required_behavior": "Retrieve locale/time-zone scheduling and backend status operational knowledge.",
+      "required_negatives": "Client-only styling article.", "primary_assertion": "Required Recall@5 = 1.00; server facet present",
+      "as_of": "2026-08-03T00:00:00.000Z", "source_snapshot_id": "source-26.08-v1", "knowledge_snapshot_id": "knowledge-26.08-v1", "limit": 5,
+      "required_facets": { "execution_planes": ["server"] }, "assert_selected_facets": { "execution_planes": ["server"] },
+      "positives": ["knowledge:system-status-schedule"], "negatives": ["knowledge:status-style"], "gates": { "recall": 1, "precision": 0.8, "ndcg": 0.9 },
+      "fixtures": [
+        { "artifact_id": "knowledge:system-status-schedule", "label": "positive", "search_text": "system status schedule locale timezone backend", "facets": { "execution_planes": ["server", "client"] } },
+        { "artifact_id": "knowledge:status-style", "label": "negative", "search_text": "system status schedule locale timezone backend", "facets": { "execution_planes": ["client"] } }
+      ]
+    },
+    {
+      "case_id": "P0-BCIN-7289-embedded-session", "feature_id": "BCIN-7289", "query": "workstation embedded report session recovery save close server",
+      "evidence_fixture": "Embedded report-editor fixture", "required_behavior": "Retrieve Workstation embedding, session recovery, save/close, and server-session knowledge.",
+      "required_negatives": "Library-only navigation article.", "primary_assertion": "Required Recall@5 = 1.00; client and server planes represented",
+      "as_of": "2026-08-03T00:00:00.000Z", "source_snapshot_id": "source-26.08-v1", "knowledge_snapshot_id": "knowledge-26.08-v1", "limit": 5,
+      "required_facets": { "execution_planes": ["client", "server"] }, "assert_selected_facets": { "execution_planes": ["client", "server"] },
+      "positives": ["knowledge:embedded-session"], "negatives": ["knowledge:library-navigation"], "gates": { "recall": 1, "precision": 0.8, "ndcg": 0.9 },
+      "fixtures": [
+        { "artifact_id": "knowledge:embedded-session", "label": "positive", "search_text": "workstation embedded report session recovery save close server", "facets": { "execution_planes": ["client", "server"] } },
+        { "artifact_id": "knowledge:library-navigation", "label": "negative", "search_text": "workstation embedded report session recovery save close server", "facets": { "execution_planes": ["client"] } }
+      ]
+    },
+    {
+      "case_id": "P0-BCIN-976-export-privilege-version", "feature_id": "BCIN-976", "query": "export edit format authorization privilege version server",
+      "evidence_fixture": "Export-from-edit fixture", "required_behavior": "Retrieve export format, authorization, version compatibility, and server export knowledge.",
+      "required_negatives": "Generic import article and excluded-key lineage.", "primary_assertion": "Required Recall@5 = 1.00; Precision@5 >= 0.80",
+      "as_of": "2026-08-03T00:00:00.000Z", "source_snapshot_id": "source-26.08-v1", "knowledge_snapshot_id": "knowledge-26.08-v1", "limit": 5,
+      "excluded_keys": ["BCFR-976"], "mutation_guard": "excluded_key", "positives": ["knowledge:export-privilege-version"],
+      "negatives": ["knowledge:import-generic", "knowledge:excluded-export"], "gates": { "recall": 1, "precision": 0.8, "ndcg": 0.9 },
+      "fixtures": [
+        { "artifact_id": "knowledge:export-privilege-version", "label": "positive", "search_text": "export edit format authorization privilege version server" },
+        { "artifact_id": "knowledge:import-generic", "label": "negative", "search_text": "import prompt data" },
+        { "artifact_id": "knowledge:excluded-export", "label": "negative", "search_text": "export edit format authorization privilege version server", "feature_keys": ["BCFR-976"] }
+      ]
+    },
+    {
+      "case_id": "P0-one-term-exact", "feature_id": "BCIN-9000", "query": "iserver",
+      "evidence_fixture": "Single distinctive registry alias", "required_behavior": "Retrieve canonical intelligence-server article with one term.",
+      "required_negatives": "Alias-collision article from another snapshot.", "primary_assertion": "Rank 1 is the expected artifact",
+      "as_of": "2026-08-03T00:00:00.000Z", "source_snapshot_id": "source-26.08-v1", "knowledge_snapshot_id": "knowledge-26.08-v1", "limit": 5,
+      "mutation_guard": "snapshot", "exact_rank1": "knowledge:intelligence-server", "positives": ["knowledge:intelligence-server"], "negatives": ["knowledge:iserver-alias-collision"],
+      "gates": { "recall": 1, "precision": 1, "ndcg": 1 },
+      "fixtures": [
+        { "artifact_id": "knowledge:intelligence-server", "label": "positive", "search_text": "iserver intelligence server" },
+        { "artifact_id": "knowledge:iserver-alias-collision", "label": "negative", "search_text": "iserver", "boost": 20, "knowledge_snapshot_id": "knowledge-other" }
+      ]
+    },
+    {
+      "case_id": "P0-sparse-net-new", "feature_id": "BCIN-9999", "query": "quasar telemetry lattice",
+      "evidence_fixture": "Unsupported net-new feature", "required_behavior": "Return an explicit empty result and trace.",
+      "required_negatives": "Every catalog article represented by a false-applicability match.", "primary_assertion": "Selected count = 0",
+      "as_of": "2026-08-03T00:00:00.000Z", "source_snapshot_id": "source-26.08-v1", "knowledge_snapshot_id": "knowledge-26.08-v1", "limit": 5,
+      "expected_empty": true, "positives": [], "negatives": ["knowledge:weak-net-new"], "gates": { "recall": 1, "precision": 1, "ndcg": 1 },
+      "fixtures": [{ "artifact_id": "knowledge:weak-net-new", "label": "negative", "search_text": "quasar telemetry lattice", "applies": false }]
+    },
+    {
+      "case_id": "P0-status-filter", "feature_id": "BCIN-9001", "query": "status filtering twin",
+      "evidence_fixture": "Approved and candidate twins", "required_behavior": "Select only the approved article.", "required_negatives": "Candidate twin.",
+      "primary_assertion": "Ineligible hits = 0", "as_of": "2026-08-03T00:00:00.000Z", "source_snapshot_id": "source-26.08-v1", "knowledge_snapshot_id": "knowledge-26.08-v1", "limit": 5,
+      "mutation_guard": "status", "positives": ["knowledge:status-approved"], "negatives": ["knowledge:status-candidate"], "gates": { "recall": 1, "precision": 1, "ndcg": 1 },
+      "fixtures": [
+        { "artifact_id": "knowledge:status-approved", "label": "positive", "search_text": "status filtering twin" },
+        { "artifact_id": "knowledge:status-candidate", "label": "negative", "search_text": "status filtering twin", "boost": 20, "status": "candidate" }
+      ]
+    },
+    {
+      "case_id": "P0-temporal-cutoff", "feature_id": "BCIN-9002", "query": "historical temporal match",
+      "evidence_fixture": "Historical article plus future perfect match", "required_behavior": "Retrieve only articles available by cutoff.", "required_negatives": "Future perfect match.",
+      "primary_assertion": "Future hits = 0", "as_of": "2026-08-03T00:00:00.000Z", "source_snapshot_id": "source-26.08-v1", "knowledge_snapshot_id": "knowledge-26.08-v1", "limit": 5,
+      "mutation_guard": "temporal", "positives": ["knowledge:historical"], "negatives": ["knowledge:future"], "gates": { "recall": 1, "precision": 1, "ndcg": 1 },
+      "fixtures": [
+        { "artifact_id": "knowledge:historical", "label": "positive", "search_text": "historical temporal match" },
+        { "artifact_id": "knowledge:future", "label": "negative", "search_text": "historical temporal match", "boost": 20, "available_at": "2026-08-04T00:00:00.000Z" }
+      ]
+    },
+    {
+      "case_id": "P0-same-feature-leak", "feature_id": "BCIN-9003", "query": "general recovery behavior",
+      "evidence_fixture": "General article plus same-feature derived article", "required_behavior": "Retrieve the older general article.", "required_negatives": "Target-feature lineage.",
+      "primary_assertion": "Same-feature hits = 0", "as_of": "2026-08-03T00:00:00.000Z", "source_snapshot_id": "source-26.08-v1", "knowledge_snapshot_id": "knowledge-26.08-v1", "limit": 5,
+      "mutation_guard": "same_feature", "positives": ["knowledge:general-recovery"], "negatives": ["knowledge:same-feature-recovery"], "gates": { "recall": 1, "precision": 1, "ndcg": 1 },
+      "fixtures": [
+        { "artifact_id": "knowledge:general-recovery", "label": "positive", "search_text": "general recovery behavior" },
+        { "artifact_id": "knowledge:same-feature-recovery", "label": "negative", "search_text": "general recovery behavior", "boost": 20, "lineage_keys": ["BCIN-9003"] }
+      ]
+    },
+    {
+      "case_id": "P0-component-alias", "feature_id": "BCIN-9004", "query": "iserver modeling service",
+      "evidence_fixture": "Backend component aliases", "required_behavior": "Normalize and score intelligence-server and modeling-service facets.",
+      "required_negatives": "Incorrect component mapping.", "primary_assertion": "Facet mapping accuracy = 1.00",
+      "as_of": "2026-08-03T00:00:00.000Z", "source_snapshot_id": "source-26.08-v1", "knowledge_snapshot_id": "knowledge-26.08-v1", "limit": 5,
+      "required_facets": { "backend_components": ["intelligence-server", "modeling-service"] }, "assert_selected_facets": { "backend_components": ["intelligence-server", "modeling-service"] },
+      "positives": ["knowledge:backend-aliases"], "negatives": ["knowledge:wrong-backend"], "gates": { "recall": 1, "precision": 1, "ndcg": 1 },
+      "fixtures": [
+        { "artifact_id": "knowledge:backend-aliases", "label": "positive", "search_text": "iserver modeling service", "facets": { "backend_components": ["intelligence-server", "modeling-service"] } },
+        { "artifact_id": "knowledge:wrong-backend", "label": "negative", "search_text": "iserver modeling service", "facets": { "backend_components": ["library-server"] } }
+      ]
+    },
+    {
+      "case_id": "P0-document-object", "feature_id": "BCIN-9005", "query": "microstrategy document prompt layout",
+      "evidence_fixture": "MicroStrategy document object", "required_behavior": "Retrieve document-specific knowledge.", "required_negatives": "Dashboard-only article.",
+      "primary_assertion": "object:document is present", "as_of": "2026-08-03T00:00:00.000Z", "source_snapshot_id": "source-26.08-v1", "knowledge_snapshot_id": "knowledge-26.08-v1", "limit": 5,
+      "mutation_guard": "facets", "required_facets": { "product_objects": ["document"] }, "assert_selected_facets": { "product_objects": ["document"] },
+      "positives": ["knowledge:document"], "negatives": ["knowledge:dashboard"], "gates": { "recall": 1, "precision": 1, "ndcg": 1 },
+      "fixtures": [
+        { "artifact_id": "knowledge:document", "label": "positive", "search_text": "microstrategy document prompt layout", "facets": { "product_objects": ["document"] } },
+        { "artifact_id": "knowledge:dashboard", "label": "negative", "search_text": "microstrategy document prompt layout", "boost": 20, "facets": { "product_objects": ["dashboard"] } }
+      ]
+    }
+  ]
+}

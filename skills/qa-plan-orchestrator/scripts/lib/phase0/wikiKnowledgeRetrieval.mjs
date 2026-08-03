@@ -59,6 +59,10 @@ export async function retrieveWikiKnowledge({ featureId, runDir, task, run, cred
       excludeType: 'cross_functional',
       featureId,
       productionOnly: true,
+      asOf: task.knowledge_as_of,
+      sourceSnapshotId: task.source_snapshot_id,
+      knowledgeSnapshotId: task.knowledge_snapshot_id,
+      excludeFeatureKeys: task.excluded_knowledge_keys,
     })
     // Backtest lane. This site excludes cross_functional already, but it can
     // still return a domain/operational article compiled from THIS feature's
