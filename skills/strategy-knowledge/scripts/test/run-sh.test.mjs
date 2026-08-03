@@ -12,6 +12,8 @@ import { hermeticEnv } from './testHelpers.mjs'
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const SCRIPT_DIR = join(__dirname, '..')
 const RUN_SH = join(SCRIPT_DIR, 'run.sh')
+const CONFLUENCE_FIXTURE_DIR = join(__dirname, 'fixtures', 'confluence-tree')
+const CONFLUENCE_FIXTURE_CONFIG = join(CONFLUENCE_FIXTURE_DIR, 'source-config.json')
 
 // One empty home for this whole module. run.sh sources NVM from $HOME, so a
 // developer's real home makes every spawn here load their NVM installation —
@@ -330,11 +332,26 @@ Session timeout handling and recovery patterns.
       expect(result.stderr).toContain('Unknown source "not-configured"')
     })
 
-    it('keeps network sync disabled until the Stage 1 implementation exists', () => {
-      const result = run(['sync-confluence'])
+    it('runs the offline fixture through the no-root sync command', () => {
+      const outputDir = mkdtempSync(join(tmpdir(), 'sk-confluence-sync-'))
+      try {
+        const result = run([
+          'sync-confluence',
+          '--config', CONFLUENCE_FIXTURE_CONFIG,
+          '--fixture', CONFLUENCE_FIXTURE_DIR,
+          '--output', outputDir,
+          '--release', '26.08',
+        ])
 
-      expect(result.status).toBe(1)
-      expect(result.stderr).toContain('sync execution is introduced in Stage 1')
+        expect(result.status).toBe(0)
+        expect(JSON.parse(result.stdout).counts).toMatchObject({
+          frozen_discovered: 6,
+          terminally_accounted: 6,
+          unresolved_failures: 0,
+        })
+      } finally {
+        rmSync(outputDir, { recursive: true, force: true })
+      }
     })
   })
 

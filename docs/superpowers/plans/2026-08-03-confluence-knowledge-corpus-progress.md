@@ -7,8 +7,8 @@ tracked evidence report before the next stage begins.
 
 | Stage | State | Branch | PR / merge | Evidence |
 |---|---|---|---|---|
-| 0 — Config, taxonomy, canonical root | verified; PR open | `codex/confluence-knowledge-corpus-s0` | [#612](https://github.com/xuyin_mstr/qa-skills/pull/612) → `main` | [Stage 0](evidence/confluence-knowledge-corpus/stage-0.md) |
-| 1 — Source mirror | pending | `codex/confluence-knowledge-corpus-s1` | — | Pending |
+| 0 — Config, taxonomy, canonical root | merged | `codex/confluence-knowledge-corpus-s0` | [#612](https://github.com/xuyin_mstr/qa-skills/pull/612), merge `1f1ae8f9` | [Stage 0](evidence/confluence-knowledge-corpus/stage-0.md) |
+| 1 — Source mirror | in progress | `codex/confluence-knowledge-corpus-s1` | Pending PR | Pending |
 | 2 — XMind and attachments | pending | `codex/confluence-knowledge-corpus-s2` | — | Pending |
 | 3 — Classification and domain fusion | pending | `codex/confluence-knowledge-corpus-s3` | — | Pending |
 | 4 — Cross-functional promotion | pending | `codex/confluence-knowledge-corpus-s4` | — | Pending |

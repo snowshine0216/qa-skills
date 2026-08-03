@@ -664,18 +664,18 @@ Each stage uses a dedicated `codex/confluence-knowledge-corpus-s<N>` branch base
 
 **Tasks:**
 
-- [ ] Extend the read client with page version, created/updated timestamp, ancestor, attachment version, MIME, and digest-safe streaming metadata.
-- [ ] Write failing discovery tests for release folders, feature pages, summary-only pages, sparse pages, exclusions, pagination, moves/renames, restricted pages, and tombstones.
-- [ ] Implement discovery as pure page-record transformations over an I/O iterator.
-- [ ] Freeze the release page list before workers start; preserve the frozen discovered count and page IDs even if a later item fails.
-- [ ] Write failing mirror tests for first sync, delta sync, unchanged sync, attachment version change, atomic failure, interrupted temp data, and manifest recovery.
-- [ ] Implement content-addressed raw blob caching, tracked page/metadata/converted slots, atomic manifest replacement, and snapshot IDs.
-- [ ] Write failing worker tests proving page concurrency never exceeds 4, attachment concurrency never exceeds 2, a page’s steps remain ordered, and completion timing cannot change manifest bytes.
-- [ ] Implement a bounded worker pool with injected clock/backoff dependencies and a single sorted write coordinator.
-- [ ] Persist the queue after every state transition through atomic replacement; implement `--resume <run-id>` and `--retry-failed <run-id>` without repeating completed work.
-- [ ] Honor `Retry-After` for `429`/transient `5xx`, cap attempts/backoff from config, and classify terminal failures.
-- [ ] Emit both human Markdown and machine JSON delta summaries, including new/changed/unchanged/failed/tombstoned counts.
-- [ ] Add `--dry-run`, `--feature`, `--release`, `--source`, `--resume`, and `--retry-failed`; ensure none changes config ownership.
+- [x] Extend the read client with page version, created/updated timestamp, ancestor, attachment version, MIME, and digest-safe streaming metadata.
+- [x] Write failing discovery tests for release folders, feature pages, summary-only pages, sparse pages, exclusions, pagination, moves/renames, restricted pages, and tombstones.
+- [x] Implement discovery as pure page-record transformations over an I/O iterator.
+- [x] Freeze the release page list before workers start; preserve the frozen discovered count and page IDs even if a later item fails.
+- [x] Write failing mirror tests for first sync, delta sync, unchanged sync, attachment version change, atomic failure, interrupted temp data, and manifest recovery.
+- [x] Implement content-addressed raw blob caching, tracked page/metadata/converted slots, atomic manifest replacement, and snapshot IDs.
+- [x] Write failing worker tests proving page concurrency never exceeds 4, attachment concurrency never exceeds 2, a page’s steps remain ordered, and completion timing cannot change manifest bytes.
+- [x] Implement a bounded worker pool with injected clock/backoff dependencies and a single sorted write coordinator.
+- [x] Persist the queue after every state transition through atomic replacement; implement `--resume <run-id>` and `--retry-failed <run-id>` without repeating completed work.
+- [x] Honor `Retry-After` for `429`/transient `5xx`, cap attempts/backoff from config, and classify terminal failures.
+- [x] Emit both human Markdown and machine JSON delta summaries, including new/changed/unchanged/failed/tombstoned counts.
+- [x] Add `--dry-run`, `--feature`, `--release`, `--source`, `--resume`, and `--retry-failed`; ensure none changes config ownership.
 
 **Verification — automated:**
 
