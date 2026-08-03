@@ -82,4 +82,3 @@ export function validateFacets(facets, backendRegistry) {
   ]
   return { valid: errors.length === 0, errors }
 }
-

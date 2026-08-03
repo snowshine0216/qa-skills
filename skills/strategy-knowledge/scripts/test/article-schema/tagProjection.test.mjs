@@ -36,4 +36,3 @@ describe('tagProjection', () => {
     expect(isValidProjectedTag('surface:server', registry)).toBe(false)
   })
 })
-

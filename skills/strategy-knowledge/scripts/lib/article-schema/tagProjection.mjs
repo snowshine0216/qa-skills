@@ -20,7 +20,6 @@ export function projectFacetTags(facets) {
     normalizedValues(facets?.[field]).map(value => `${prefix}:${value}`)
   ))
 }
-
 export function isValidProjectedTag(tag, backendRegistry) {
   const [prefix, ...parts] = String(tag ?? '').trim().toLowerCase().split(':')
   const value = parts.join(':')
@@ -32,4 +31,3 @@ export function isValidProjectedTag(tag, backendRegistry) {
     : family.allowed
   return allowed.includes(value)
 }
-
