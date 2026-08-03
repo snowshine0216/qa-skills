@@ -733,17 +733,17 @@ Each stage uses a dedicated `codex/confluence-knowledge-corpus-s<N>` branch base
 
 **Tasks:**
 
-- [ ] Move current archive limits and worker resource controls into shared pure/config modules without changing their values.
-- [ ] Preserve current limits: 25 MB compressed, 100 MB uncompressed, 2,000 entries, 8 path segments, 2 MB converted output, and 15-second worker deadline unless existing tests document a stricter value.
-- [ ] Write failing tests for both observed MIME variants, extension fallback, XMind 8/Zen shapes, path traversal, symlink/archive bomb, malformed ZIP/XML/JSON, timeout, no-XMind, image, and document-file attachments.
-- [ ] Implement one conversion result union: `converted`, `unsupported`, `rejected`, `failed`, or `absent`, always with reason, failure code, hashes, and release-gate impact.
-- [ ] Write failing recovery tests for truncated re-download, unchanged corrupt bytes, legacy parser fallback, encrypted input, security-limit refusal, doctor read-only behavior, derived repair lineage, waiver approval, and partial exit code `3` with successful siblings committed.
-- [ ] Implement `xmind-doctor` to emit a read-only JSON/Markdown diagnosis covering version/MIME/magic/size/hash/archive representation/limit result.
-- [ ] Implement `repair-xmind` to validate a user-provided absolute file, convert it through the same hardened path, and record a derived artifact with `repairs`/`supersedes` lineage without changing the source digest.
-- [ ] Implement digest-bound source-corrupt waivers; a stale waiver cannot resolve a newly changed attachment.
-- [ ] Keep raw input in the content-addressed cache; track only normalized XMindMark and metadata.
-- [ ] Prove compatibility through existing sibling ingestion tests.
-- [ ] Re-run the full `26.08` release after remediation and require zero unresolved XMind failures.
+- [x] Move current archive limits and worker resource controls into shared pure/config modules without changing their values.
+- [x] Preserve current limits: 25 MB compressed, 100 MB uncompressed, 2,000 entries, 8 path segments, 2 MB converted output, and 15-second worker deadline unless existing tests document a stricter value.
+- [x] Write failing tests for both observed MIME variants, extension fallback, XMind 8/Zen shapes, path traversal, symlink/archive bomb, malformed ZIP/XML/JSON, timeout, no-XMind, image, and document-file attachments.
+- [x] Implement one conversion result union: `converted`, `unsupported`, `rejected`, `failed`, or `absent`, always with reason, failure code, hashes, and release-gate impact.
+- [x] Write failing recovery tests for truncated re-download, unchanged corrupt bytes, legacy parser fallback, encrypted input, security-limit refusal, doctor read-only behavior, derived repair lineage, waiver approval, and partial exit code `3` with successful siblings committed.
+- [x] Implement `xmind-doctor` to emit a read-only JSON/Markdown diagnosis covering version/MIME/magic/size/hash/archive representation/limit result.
+- [x] Implement `repair-xmind` to validate a user-provided absolute file, convert it through the same hardened path, and record a derived artifact with `repairs`/`supersedes` lineage without changing the source digest.
+- [x] Implement digest-bound source-corrupt waivers; a stale waiver cannot resolve a newly changed attachment.
+- [x] Keep raw input in the content-addressed cache; track only normalized XMindMark and metadata.
+- [x] Prove compatibility through existing sibling ingestion tests.
+- [x] Re-run the full `26.08` release after remediation and require zero unresolved XMind failures.
 
 **Verification — automated:**
 

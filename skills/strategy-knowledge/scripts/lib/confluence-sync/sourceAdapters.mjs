@@ -19,7 +19,12 @@ export async function createFixtureAdapter(fixtureDir) {
     listPages: async () => tree.pages,
     loadBody: async page => readFile(join(fixtureDir, pageById.get(page.page_id).body_file), 'utf8'),
     listAttachments: async page => tree.attachments[page.page_id] ?? [],
-    loadAttachment: async attachment => readFile(join(fixtureDir, attachment.fixture_file)),
+    loadAttachment: async attachment => {
+      const bytes = await readFile(join(fixtureDir, attachment.fixture_file))
+      return attachment.fixture_file.endsWith('.xmind')
+        ? Buffer.from(bytes.toString('utf8').trim(), 'base64')
+        : bytes
+    },
   }
 }
 

@@ -31,6 +31,9 @@ describe('runConfluenceSync fixture integration', () => {
       downloads: 3,
     })
     expect(first.report.workers).toMatchObject({ page_limit: 4, attachment_limit: 2 })
+    expect(first.report.attachments).toMatchObject({
+      total: 3, eligible_xmind: 2, converted: 2, unsupported: 1, unresolved_xmind: 0,
+    })
     expect(second.report.counts).toMatchObject({ writes: 0, downloads: 0, unchanged: 6 })
     expect(second.manifest.snapshot_id).toBe(first.manifest.snapshot_id)
     expect(existsSync(join(outputDir, 'manifest.json'))).toBe(true)

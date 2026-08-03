@@ -9,7 +9,7 @@
 import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { DEFAULT_XMIND_LIMITS } from './xmindArchive.mjs'
+import { DEFAULT_XMIND_LIMITS } from '../../../../../lib/xmind/archive.mjs'
 
 function slugifyAttachmentName(title) {
   const base = String(title || 'attachment').replace(/\.[^./]+$/, '')

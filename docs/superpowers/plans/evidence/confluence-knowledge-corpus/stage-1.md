@@ -11,9 +11,10 @@ argument.
 ## Delivery
 
 - Branch: `codex/confluence-knowledge-corpus-s1`
-- PR: pending
+- PR: [#614](https://github.com/xuyin_mstr/qa-skills/pull/614)
 - Target: `main`
 - Version: `0.15.97.0`
+- Final merge: `c5c610a94dfc0e70311a7491870b32025ac0900e` on 2026-08-03
 
 ## Live release inventory
 

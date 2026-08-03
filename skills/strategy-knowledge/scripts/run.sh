@@ -18,6 +18,8 @@ Commands:
   retrieve --query <text>         Search the knowledge base by keyword
   list                            List all articles in the knowledge base
   sync-confluence                Sync configured Confluence QA-plan sources
+  xmind-doctor                  Diagnose one mirrored XMind without modifying source
+  repair-xmind                  Record an approved derived repair for a source XMind
   scan                            Scan for uncollected raw output from source skills
   collect --source <skill> --run <key>   Copy raw outputs to staging (no LLM)
   compile --source <skill> --run <key>   Compile raw material into wiki article (LLM)
@@ -68,6 +70,12 @@ case "$COMMAND" in
     ;;
   sync-confluence)
     node "$SCRIPT_DIR/lib/config/cmd-sync-confluence.mjs" "$KNOWLEDGE_DIR" "$@"
+    ;;
+  xmind-doctor)
+    node "$SCRIPT_DIR/lib/config/cmd-xmind-doctor.mjs" "$KNOWLEDGE_DIR" "$@"
+    ;;
+  repair-xmind)
+    node "$SCRIPT_DIR/lib/config/cmd-repair-xmind.mjs" "$KNOWLEDGE_DIR" "$@"
     ;;
   scan)
     node "$SCRIPT_DIR/lib/ingest/cmd-scan.mjs" "$KNOWLEDGE_DIR" "$@"
