@@ -14,6 +14,7 @@
     "test:bash": "bats tests/bash/*.bats",
     "test:bash:cleanup": "bash tests/qa-cleanup-strays.sh",
     "test:all": "./test-all.sh",
+    "test:browser:bcin-8194": "BCIN_8194_REQUIRE_PNG=1 playwright test tools/run-dashboard/tests/pngViewer.browser.test.mjs --workers=1",
     "eval": "node skills/qa-plan-orchestrator/scripts/run-eval-orchestrator.mjs",
     "eval:sibling-retrieval": "node skills/qa-plan-orchestrator/benchmarks/sibling-retrieval/run-eval.mjs",
     "eval:feature-decision": "node skills/qa-plan-orchestrator/benchmarks/feature-decision/run-eval.mjs",
@@ -45,6 +46,7 @@
     "markdown-it": "14.1.0"
   },
   "devDependencies": {
+    "@playwright/test": "1.62.1",
     "acorn": "^8.17.0",
     "bats": "^1.11.0",
     "jsdom": "^29.0.2",

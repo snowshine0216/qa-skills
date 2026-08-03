@@ -120,6 +120,66 @@ describe('estimateUnitUsage', () => {
     expect(usage.model).toBe('claude-opus-4-7[1m]')
   })
 
+  it('uses committed orchestrator-envelope timing when a completed result omitted timestamps', async () => {
+    seedScenarioManifest('scenario-blocked', 'blocked prompt')
+    seedResult('scenario-blocked', 'scenario', {
+      scenario_id: 'scenario-blocked', status: 'blocked', observations: ['setup failed'],
+    })
+    writeFileSync(join(runDir, 'scenarios/scenario-blocked/meta.json'), JSON.stringify({
+      scenario_id: 'scenario-blocked',
+      started_at: '2026-08-02T12:28:11.000Z', completed_at: '2026-08-02T12:41:45.000Z',
+      timing_source: 'orchestrator_envelope',
+    }))
+
+    const usage = await estimateUnitUsage({
+      runDir, kind: 'scenario', unitId: 'scenario-blocked', model: 'claude-opus-4-7',
+    })
+
+    expect(usage.duration_ms).toBe(814_000)
+    expect(usage.timing_source).toBe('orchestrator_envelope')
+    expect(usage.tokens_source).toBe('estimated_chars_div_4')
+  })
+
+  it('rejects an inverted executor span so the valid orchestrator envelope wins', async () => {
+    seedScenarioManifest('scenario-inverted', 'blocked prompt')
+    seedResult('scenario-inverted', 'scenario', {
+      scenario_id: 'scenario-inverted', status: 'blocked',
+      started_at: '2026-08-02T12:41:45.000Z',
+      completed_at: '2026-08-02T12:28:11.000Z',
+    })
+    writeFileSync(join(runDir, 'scenarios/scenario-inverted/meta.json'), JSON.stringify({
+      scenario_id: 'scenario-inverted',
+      started_at: '2026-08-02T12:28:11.000Z', completed_at: '2026-08-02T12:41:45.000Z',
+      timing_source: 'orchestrator_envelope',
+    }))
+
+    const usage = await estimateUnitUsage({
+      runDir, kind: 'scenario', unitId: 'scenario-inverted', model: 'claude-opus-4-7',
+    })
+
+    expect(usage.duration_ms).toBe(814_000)
+    expect(usage.timing_source).toBe('orchestrator_envelope')
+  })
+
+  it('labels a valid unstamped legacy meta span without fabricating envelope provenance', async () => {
+    seedScenarioManifest('scenario-legacy-meta', 'legacy prompt')
+    seedResult('scenario-legacy-meta', 'scenario', {
+      scenario_id: 'scenario-legacy-meta', status: 'pass',
+    })
+    writeFileSync(join(runDir, 'scenarios/scenario-legacy-meta/meta.json'), JSON.stringify({
+      scenario_id: 'scenario-legacy-meta',
+      started_at: '2026-08-02T12:28:11.000Z', completed_at: '2026-08-02T12:41:45.000Z',
+    }))
+
+    const usage = await estimateUnitUsage({
+      runDir, kind: 'scenario', unitId: 'scenario-legacy-meta', model: 'claude-opus-4-7',
+    })
+
+    expect(usage.duration_ms).toBe(814_000)
+    expect(usage.timing_source).toBe('legacy_meta_span')
+    expect(usage.timing_source).not.toBe('orchestrator_envelope')
+  })
+
   it('handles object kind via spawn_manifest_objects.json env match', async () => {
     writeFileSync(join(runDir, 'spawn_manifest_objects.json'), JSON.stringify({
       requests: [

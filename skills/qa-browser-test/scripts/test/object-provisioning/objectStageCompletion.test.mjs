@@ -2,12 +2,18 @@
 // exit, extracted from runObjectCreation where three call sites re-spelled it.
 // The warning texts were previously assertable only by spying on console.warn
 // through a full stage run; handoffWarningMessages makes them a return value.
-import { describe, it, expect } from 'vitest'
+import { afterEach, describe, it, expect } from 'vitest'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import {
   handoffWarningMessages,
   stageFinishOptions,
+  objectCompletionMode,
+  finishObjectCreation,
 } from '../../lib/object-provisioning/objectStageCompletion.mjs'
 import { MAX_SPAWN_ATTEMPTS } from '../../lib/pipeline/stageLimits.mjs'
+import { isInventoryReuseOnly, runObjectCreation } from '../../lib/object-provisioning/objectCreationStage.mjs'
 
 const readyComponent = (id) => ({
   component_id: id,
@@ -24,6 +30,11 @@ const unreadyComponent = (id) => ({
   status: 'failed',
   verified_at: '2026-07-28T00:00:00.000Z',
   evidence_ref: `screenshots/${id}.png`,
+})
+
+const dirs = []
+afterEach(() => {
+  for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true })
 })
 
 describe('handoffWarningMessages', () => {
@@ -103,5 +114,83 @@ describe('stageFinishOptions', () => {
   it('skipped carries the reason', () => {
     expect(stageFinishOptions({ runDir: '/run', anyCreated: false, skippedReason: 'nothing pending' }))
       .toEqual({ runDir: '/run', status: 'skipped', skipped_reason: 'nothing pending' })
+  })
+})
+
+describe('objectCompletionMode', () => {
+  it('recognizes only explicitly inventory-backed object sets as reused-only', () => {
+    expect(isInventoryReuseOnly([
+      { name: 'A', reused_from_inventory: true },
+      { name: 'B', feasibility: { creation_route: 'reuse' } },
+    ])).toBe(true)
+    expect(isInventoryReuseOnly([{ name: 'A', status: 'created' }])).toBe(false)
+    expect(isInventoryReuseOnly([])).toBe(false)
+  })
+
+  it('skips reused-only inventory when this run made no creator calls', () => {
+    expect(objectCompletionMode({ creatorCalls: [], reuseOnly: true })).toMatchObject({
+      execution_mode: 'inventory_reuse_skipped',
+      expected_llm_calls: 0,
+    })
+    expect(objectCompletionMode({ creatorCalls: [] }).execution_mode_reason).toBeTruthy()
+  })
+
+  it('records agent dispatch and the creator calls made by this run', () => {
+    const creatorCalls = [{ object_name: 'Dashboard A', attempt: 1 }]
+    expect(objectCompletionMode({ creatorCalls })).toMatchObject({
+      execution_mode: 'agent_dispatch',
+      creator_calls: creatorCalls,
+    })
+  })
+
+  it('records a genuine non-reuse no-op without inventing a creator call', () => {
+    expect(objectCompletionMode({ creatorCalls: [], reuseOnly: false })).toMatchObject({
+      execution_mode: 'deterministic_noop',
+      expected_llm_calls: 0,
+      creator_calls: [],
+    })
+  })
+
+  it('closes reused-only object creation as skipped with a complete envelope', async () => {
+    const runDir = mkdtempSync(join(tmpdir(), 'object-stage-completion-'))
+    dirs.push(runDir)
+    const state = {
+      task: { stages: { object_creation: { status: 'pending' } } },
+      run: {},
+    }
+
+    const result = await finishObjectCreation(state, {
+      runDir,
+      anyCreated: true,
+      creatorCalls: [],
+      reuseOnly: true,
+      skippedReason: 'all objects were reused from inventory',
+      objectsManifest: { strategy_objects: [{ name: 'Existing Dashboard', status: 'created' }] },
+    })
+
+    expect(result.task.stages.object_creation).toMatchObject({
+      status: 'skipped',
+      skipped_reason: 'all objects were reused from inventory',
+      execution_mode: 'inventory_reuse_skipped',
+    })
+    const events = readFileSync(join(runDir, 'events.jsonl'), 'utf8').trim().split('\n').map(JSON.parse)
+    expect(events.map((event) => event.kind)).toEqual(['start', 'end'])
+    expect(Date.parse(events[0].timestamp)).toBeLessThanOrEqual(Date.parse(events[1].timestamp))
+  })
+
+  it('starts before manifest loading and records an ordered terminal event on parse failure', async () => {
+    const runDir = mkdtempSync(join(tmpdir(), 'object-stage-failure-'))
+    dirs.push(runDir)
+    writeFileSync(join(runDir, 'objects_to_create.json'), '{broken json')
+    const state = {
+      task: { stages: { object_creation: { status: 'pending' } } },
+      run: {},
+    }
+
+    await expect(runObjectCreation(state, { runDir })).rejects.toThrow(SyntaxError)
+
+    const events = readFileSync(join(runDir, 'events.jsonl'), 'utf8').trim().split('\n').map(JSON.parse)
+    expect(events.map((event) => event.kind)).toEqual(['start', 'end'])
+    expect(Date.parse(events[0].timestamp)).toBeLessThanOrEqual(Date.parse(events[1].timestamp))
   })
 })

@@ -21,6 +21,11 @@ Evidence: an earlier run run 20260728T100433Z-e4466533, unit RPT_Subscribable, r
 
 ## CORRECTION to `subscriptions.md` ("Reach it from any other Library page via the user avatar (top-right) -> `My Subscriptions`"). In Library 26.08 the account menu (`[data-feature-id="navbar-account"]`) has **no subscriptions entry at all** — its items are `account-applications-select · account-preferences-select · account-start-tutorial · account-manage-my-learning · account-help-link · account-logout`. Subscriptions moved to the **left sidebar** as `[data-feature-id="library-sidebar-subscriptions"]` (visible label `Subscriptions`, not `My Subscriptions`). The full 26.08 sidebar inventory is `library-sidebar-{all,favorites,recents, snapshots,bookmarks,groups-toggle-expand,group-option,my-groups-add,insights,subscriptions,hyper-cards, data-models,content-discovery,admin-link}`. Note `library-sidebar-snapshots` is a **content** view (Library snapshots of dashboards) and is NOT the subscriptions grid — do not confuse the two when verifying a snapshot *subscription*.
 
+The user-avatar → `My Subscriptions` route is therefore **legacy and incorrect for 26.08**.
+For navigation-only checks, either visible grid headings or the clean `No Subscriptions`
+empty state is a valid settled page oracle when no authentication/environment error is
+visible. Fixture-specific checks must still find their owner-bound row.
+
 ```text
 playwright-cli goto "$LIB/MicroStrategyLibrary/app"
 playwright-cli click '[data-feature-id="library-sidebar-subscriptions"]'
@@ -50,3 +55,10 @@ playwright-cli --raw eval '() => { const mb=document.querySelector(".mstrd-Messa
 ```
 
 Evidence: BCIN-8194 Stage-5 object creation (SUB_EmailBursting), Library 26.08 on tec-l-1183620.
+## Expand a collapsed Library sidebar before treating the subscription entry control as absent.
+
+```text
+playwright-cli click <snapshot-ref-for-button-Show-Sidebar>; playwright-cli click '[data-feature-id="library-sidebar-subscriptions"]'
+```
+
+Evidence: BCIN-8194 fresh pilot lane w2 on Library 26.08; `[data-feature-id="library-sidebar-subscriptions"]` existed at 0×0 until the accessible Show Sidebar control was activated, then measured 240×34 and was hit-testable.

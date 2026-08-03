@@ -185,7 +185,7 @@ describe('runObjectCreation — matrix per-page manifest', () => {
   let runDir
   afterEach(() => { if (runDir) rmSync(runDir, { recursive: true, force: true }) })
 
-  it('emits one request per non-done page targeting qa-object-creator', async () => {
+  it('emits one request per non-done page targeting qa-object-creator', { timeout: 120000 }, async () => {
     const setup = await setupMatrixRunDir(MATRIX)
     runDir = setup.runDir
     await expectSpawnManifest(runDir)
@@ -199,6 +199,23 @@ describe('runObjectCreation — matrix per-page manifest', () => {
     // inlined into its per-page prompt.
     expect(manifest.objects_to_create_path).toBeUndefined()
     expect(manifest.test_progress_md_path).toBeUndefined()
+  })
+
+  it('persists matrix page-builder dispatch as agent work with one real call record per request', { timeout: 120000 }, async () => {
+    const setup = await setupMatrixRunDir(MATRIX)
+    runDir = setup.runDir
+    await expectSpawnManifest(runDir)
+    const manifest = JSON.parse(readFileSync(join(runDir, 'spawn_manifest_objects.json'), 'utf8'))
+    const stage = JSON.parse(readFileSync(join(runDir, 'task.json'), 'utf8')).stages.object_creation
+
+    expect(stage).toMatchObject({
+      execution_mode: 'agent_dispatch',
+      expected_llm_calls: manifest.requests.length,
+      creator_calls: manifest.requests.map((request) => ({
+        object_name: request.openclaw.args.label,
+        attempt: 1,
+      })),
+    })
   })
 })
 

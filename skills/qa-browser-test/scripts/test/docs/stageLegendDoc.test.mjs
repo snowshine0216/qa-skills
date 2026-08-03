@@ -32,4 +32,14 @@ describe('reference/stage-legend.md', () => {
       .map((line) => line.split('|')[1].trim().replaceAll('`', ''))
     expect(documented).toEqual(TRACE_PIPELINE.map((entry) => entry.stage))
   })
+
+  it('describes contract-specific modes without promising universal subagents', () => {
+    const documented = readLegendDoc()
+    expect(documented).toContain('v1/v2 agent dispatch')
+    expect(documented).toContain('v3 deterministic projection')
+    expect(documented).toContain('v3 deterministic integrity review')
+    expect(documented).toContain('0 LLM calls expected')
+    expect(documented).not.toContain('spawns qa-test-planner to')
+    expect(documented).not.toContain('spawns qa-test-reviewer over')
+  })
 })

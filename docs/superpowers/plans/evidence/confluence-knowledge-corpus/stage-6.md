@@ -12,7 +12,7 @@ mutation, and keeps candidates visibly unscored.
 - Branch: `codex/confluence-knowledge-corpus-s6`
 - PR: pending
 - Target: `main`
-- Version: `0.16.2.0`
+- Version: `0.16.3.0`
 - Final merge: pending
 
 ## Case and gate evidence

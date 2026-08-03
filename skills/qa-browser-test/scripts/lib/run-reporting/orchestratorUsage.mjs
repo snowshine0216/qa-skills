@@ -1,25 +1,21 @@
 // skills/qa-browser-test/scripts/lib/run-reporting/orchestratorUsage.mjs
-// Usage accounting for ORCHESTRATOR-LEVEL spawn requests — the calls declared in
-// spawn_manifest_*.json, as opposed to the per-unit scenario/object/standalone containers
-// that runUsageAggregator.mjs backfills from their own result.json.
-//
-// Split out of runUsageAggregator.mjs when #474 pushed it past its ratchet baseline. The
-// seam is the one the two halves already had: this module knows how a SPAWN REQUEST reports
-// its cost (a markdown `<usage>` block, a sibling `<label>.usage.json`, or an estimate from
-// the output text); the aggregator knows how to add everything up. The dependency runs one
-// way — the aggregator imports this, never the reverse.
-//
-// #474 in one line: BCIN-8194's run_usage.json listed `dep-classifier` and `final-report` in
-// missing_keys, so the reported $2.97 / 97,895 tokens was a FLOOR for the two most expensive
-// LLM calls in the pipeline, and could not be used to compare runs or catch a cost regression.
+// Orchestrator-level spawn usage discovery, capture, and missing-sidecar backfill.
+// Per-unit agents are excluded because their containers own usage accounting.
 
-import { readFile, readdir, access } from 'node:fs/promises'
-import { join, dirname, extname } from 'node:path'
+import { readFile, readdir, access, realpath } from 'node:fs/promises'
+import { dirname, join, extname, isAbsolute, relative, resolve, sep } from 'node:path'
 import { parseAgentUsageBlock } from '../../../../../lib/cost-tracker/usageParser.mjs'
 import { sidecarPathFor, writeEstimatedSidecar, defaultWriteSidecar } from './depClassifierUsageBackfill.mjs'
 
 export const SPAWN_MANIFEST_GLOB = /^spawn_manifest_.*\.json$/
 export const PER_UNIT_AGENTS = new Set(['qa-object-creator', 'qa-scenario-executor', 'qa-standalone-file-creator'])
+const safeLabel = (value) => typeof value === 'string' && value.length > 0 && value.length <= 255
+  && value !== '.' && value !== '..' && !value.includes('/') && !value.includes('\\') && !value.includes('\0')
+const pathInside = (root, candidate) => {
+  const rel = relative(resolve(root), resolve(candidate))
+  return rel !== '' && rel !== '..' && !rel.startsWith(`..${sep}`) && !isAbsolute(rel)
+}
+const outputPath = (runDir, value) => isAbsolute(value) ? resolve(value) : resolve(runDir, value)
 export async function readJsonFile(path, fallback) {
   try { return JSON.parse(await readFile(path, 'utf8')) } catch { return fallback }
 }
@@ -34,22 +30,82 @@ export async function collectMarkdownRequests(runDir) {
     const manifest = await readJsonFile(path, null)
     for (const r of manifest?.requests || []) {
       const args = r?.openclaw?.args
-      if (!args?.output_file || !args?.label) continue
-      requests.push({ label: args.label, outputFile: args.output_file, agentName: r.openclaw?.agentName ?? null })
+      if (!args?.output_file || !safeLabel(args?.label)) continue
+      const resolvedOutput = outputPath(runDir, args.output_file)
+      if (!pathInside(runDir, resolvedOutput)) continue
+      requests.push({
+        label: args.label,
+        outputFile: resolvedOutput,
+        agentName: r.openclaw?.agentName ?? null,
+        manifestPath: path,
+      })
     }
   }
   return requests
 }
-// A JSON output_file can never carry a markdown `## Usage`/`<usage>` block — some
-// agent contracts (dep-classifier: "Write ONLY valid JSON to the output file. No
-// markdown wrapping, no commentary") forbid it outright, and even where they
-// don't, parseAgentUsageBlock would spuriously match if the JSON payload's own
-// content happened to contain that literal text. Read the sibling
-// `<label>.usage.json` sidecar instead — the JSON-output equivalent of the
-// markdown block, written next to the same output file.
+
+const DEP_CLASSIFIER_ARCHIVE = 'context/dependency_classifier_output.json'
+
+const completedOutputFor = (request, traceRecords, runDir) => [...traceRecords].reverse().find((record) => (
+  record?.kind === 'llm'
+  && record.lifecycle === 'completed'
+  && typeof record.output_path === 'string'
+  && pathInside(runDir, outputPath(runDir, record.output_path))
+  && (record.manifest_path === request.manifestPath
+    || String(record.call_id ?? '').includes(`::${request.label}::`))
+))?.output_path ?? null
+
+/** Pure: resolve the promoted output without mutating the manifest request. */
+export function resolveEffectiveOutputRequest({ request, runDir, traceRecords = [] }) {
+  const tracedRaw = completedOutputFor(request, Array.isArray(traceRecords) ? traceRecords : [], runDir)
+  const traced = tracedRaw ? outputPath(runDir, tracedRaw) : null
+  const compatibilityArchive = request.agentName === 'qa-dep-classifier'
+    ? join(runDir, DEP_CLASSIFIER_ARCHIVE)
+    : null
+  return { ...request, outputFile: traced ?? compatibilityArchive ?? request.outputFile,
+    outputResolution: traced ? 'completed_trace' : compatibilityArchive ? 'dep_classifier_archive' : 'manifest' }
+}
+
+async function collectEffectiveRequests(runDir) {
+  const [requests, traceRaw] = await Promise.all([
+    collectMarkdownRequests(runDir),
+    readFile(join(runDir, 'trace.jsonl'), 'utf8').catch(() => ''),
+  ])
+  const traceRecords = traceRaw.split('\n').flatMap((line) => {
+    if (!line.trim()) return []
+    try { return [JSON.parse(line)] } catch { return [] }
+  })
+  const unique = new Map()
+  const realRunDir = await realpath(runDir)
+  for (const request of requests) {
+    const resolved = resolveEffectiveOutputRequest({ request, runDir, traceRecords })
+    const effective = resolved.outputResolution === 'dep_classifier_archive'
+      && !await fileExists(resolved.outputFile)
+      ? { ...resolved, outputFile: request.outputFile, outputResolution: 'manifest' }
+      : resolved
+    const actual = await realpath(effective.outputFile).catch(() => null)
+    if (actual && !pathInside(realRunDir, actual)) continue
+    unique.set(`${effective.agentName ?? ''}:${effective.label}:${effective.outputFile}`, {
+      ...effective,
+      confinementRoot: realRunDir,
+      outputRealPath: actual,
+    })
+  }
+  return [...unique.values()]
+}
+// JSON outputs use a confined sibling usage sidecar; their payload cannot carry markdown usage.
 async function readJsonSidecarUsage(req) {
-  const sidecarPath = join(dirname(req.outputFile), `${req.label}.usage.json`)
-  const json = await readJsonFile(sidecarPath, null)
+  const sidecarPath = sidecarPathFor(req)
+  const [actualOutput, actualSidecar] = await Promise.all([
+    realpath(req.outputFile).catch(() => null),
+    realpath(sidecarPath).catch(() => null),
+  ])
+  const confined = actualOutput && actualSidecar && req.confinementRoot
+    && pathInside(req.confinementRoot, actualOutput)
+    && pathInside(req.confinementRoot, actualSidecar)
+    && dirname(actualOutput) === dirname(actualSidecar)
+  if (!confined) return null
+  const json = await readJsonFile(actualSidecar, null)
   if (!json) return null
   const totals = totalsFromUsageJson(json)
   return {
@@ -92,20 +148,9 @@ async function fileExists(path) {
   try { await access(path); return true } catch { return false }
 }
 
-/**
- * I/O: every orchestrator-level request's contribution to the run total.
- *
- * `sources` carries each capture's provenance so the caller can label the run honestly: a
- * sidecar declares its own `tokens_source` (including `estimated_backfill` for a #474
- * backfill), while a genuine agent-emitted `<usage>` block is a real reported count. Before
- * this, orchestrator captures added tokens without contributing any provenance at all, so a
- * run whose only numbers were backfilled estimates still called its total 'not_reported'.
- *
- * A PER_UNIT agent is never counted missing here — its cost lives in its own container
- * sidecar, which runUsageAggregator collects separately.
- */
+/** I/O: aggregate every orchestrator-level request with explicit usage provenance. */
 export async function captureOrchestratorUsage(runDir) {
-  const requests = await collectMarkdownRequests(runDir)
+  const requests = await collectEffectiveRequests(runDir)
   const out = {
     capturedKeys: [], missingKeys: [], sources: new Set(),
     total_tokens: 0, tool_uses: 0, duration_ms: 0, addedTokens: false,
@@ -126,22 +171,9 @@ export async function captureOrchestratorUsage(runDir) {
   return out
 }
 
-// Idempotent — never overwrites an existing sidecar. Discovery lives here (this
-// module owns the request list); producing the sidecar itself lives in
-// depClassifierUsageBackfill.mjs, which also owns its two recorded failure paths.
-//
-// #474 widened this from the single hardcoded `qa-dep-classifier` to EVERY orchestrator-level
-// call whose usage cannot otherwise be recovered. The narrow version was written for the one
-// agent whose output is JSON and therefore structurally unable to carry a markdown `## Usage`
-// block — but a markdown output only reports usage if the agent actually emits the block, and
-// when the qa-run-summarizer did not, nothing caught it. BCIN-8194's run_usage.json named
-// both: missing_keys ["dep-classifier", "final-report", ...], which made the reported total a
-// floor, not a total, for the two most expensive LLM calls in the pipeline.
-//
-// PER_UNIT_AGENTS are excluded — scenario/object/standalone units have their own container
-// sidecar contract, backfilled by backfillMissingUsageSidecars above.
+// Idempotently estimate missing orchestrator sidecars; per-unit containers stay excluded.
 export async function backfillOrchestratorUsageSidecars({ runDir, writeSidecar = defaultWriteSidecar }) {
-  const requests = await collectMarkdownRequests(runDir)
+  const requests = await collectEffectiveRequests(runDir)
   for (const req of requests) {
     if (PER_UNIT_AGENTS.has(req.agentName)) continue
     if (await fileExists(sidecarPathFor(req))) continue

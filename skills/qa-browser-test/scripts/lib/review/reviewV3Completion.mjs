@@ -16,10 +16,11 @@
 // importing pipeline/runStage.mjs back is not an option here.
 import { join } from 'node:path'
 import { readJson } from '../../../../../lib/json-io.mjs'
-import { finishStageWithEvent } from '../run-context/workflowState.mjs'
+import { beginStageWithEvent, finishStageWithEvent } from '../run-context/workflowState.mjs'
 import { assertV3ManifestIntegrity } from '../coverage-contract/v3ManifestIntegrity.mjs'
 import { assertV3RolloutMode } from '../coverage-contract/v3RolloutGuard.mjs'
 import { traceAssertionGate } from '../trace/gateTrace.mjs'
+import { deterministicIntegrityReviewMode } from '../trace/stageExecutionMode.mjs'
 
 // Pure: is this frozen manifest an enforced coverage-contract v3 one? A v1 run has
 // no manifest at all (null) and a v2 run declares version 2 — both answer false and
@@ -44,17 +45,31 @@ export async function completeV3ReviewIfEnforced(state, opts) {
   const frozenManifest = await readJson(join(opts.runDir, 'coverage_execution_manifest.json'), null)
   if (!isEnforcedV3Manifest(frozenManifest)) return null
 
-  await traceAssertionGate(opts.runDir, {
-    stage: 'review', gate: 'v3_rollout_mode', assert: () => assertV3RolloutMode(),
+  const stageDetails = deterministicIntegrityReviewMode()
+  const started = await beginStageWithEvent(task, run, 'review', {
+    runDir: opts.runDir,
+    stageDetails,
   })
-  await traceAssertionGate(opts.runDir, {
-    stage: 'review', gate: 'v3_manifest_integrity', assert: () => assertV3ManifestIntegrity(frozenManifest),
-  })
+
+  try {
+    await traceAssertionGate(opts.runDir, {
+      stage: 'review', gate: 'v3_rollout_mode', assert: () => assertV3RolloutMode(),
+    })
+    await traceAssertionGate(opts.runDir, {
+      stage: 'review', gate: 'v3_manifest_integrity', assert: () => assertV3ManifestIntegrity(frozenManifest),
+    })
+  } catch (error) {
+    await finishStageWithEvent(started.task, started.run, 'review', {
+      runDir: opts.runDir,
+      stageDetails,
+    })
+    throw error
+  }
   const { task: completedTask, run: completedRun } = await finishStageWithEvent(
-    task,
-    run,
+    started.task,
+    started.run,
     'review',
-    { runDir: opts.runDir },
+    { runDir: opts.runDir, stageDetails },
   )
   return { ...state, task: completedTask, run: completedRun }
 }

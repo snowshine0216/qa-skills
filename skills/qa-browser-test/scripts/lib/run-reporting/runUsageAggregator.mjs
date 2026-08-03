@@ -1,6 +1,7 @@
 import { readFile, readdir, access } from 'node:fs/promises'
 import { join } from 'node:path'
 import { estimateTokensFromText, estimateUsdCost } from './usageEstimator.mjs'
+import { resolveUsageTiming } from './usageTiming.mjs'
 import { readObjectsManifest } from '../object-provisioning/objectsManifest.mjs'
 import { defaultWriteSidecar } from './depClassifierUsageBackfill.mjs'
 import {
@@ -65,8 +66,22 @@ async function collectJsonSidecars(runDir) {
 async function expectedUnitKeys(runDir) {
   const manifest = await readObjectsManifest(runDir).catch(() => null)
   if (!manifest) return []
-  const objectKeys = (manifest.strategy_objects || []).map(o => `object:${o.name}`)
-  const standaloneKeys = (manifest.standalone_files || []).map(f => `standalone:${f.name}`)
+  const reuseManifest = await readJsonFile(join(runDir, 'context', 'inventory_reuse_manifest.json'), null)
+  const selected = reuseManifest?.status === 'valid' ? (reuseManifest.selected || []) : []
+  const normalized = (value) => String(value ?? '').trim().toLowerCase()
+  const confirmedReuse = (entry) => entry?.reused_from_inventory === true
+    && entry.created === true
+    && entry.source === 'inventory'
+    && typeof entry.object_id === 'string' && entry.object_id.trim() !== ''
+    && typeof entry.folder_path === 'string' && entry.folder_path.trim() !== ''
+    && selected.some((row) => row?.decision === 'reuse'
+      && normalized(row.name) === normalized(entry.name)
+      && normalized(row.object_type) === normalized(entry.object_type)
+      && row.object_id === entry.object_id
+      && row.folder_path === entry.folder_path)
+  const dispatched = (entry) => !confirmedReuse(entry)
+  const objectKeys = (manifest.strategy_objects || []).filter(dispatched).map(o => `object:${o.name}`)
+  const standaloneKeys = (manifest.standalone_files || []).filter(dispatched).map(f => `standalone:${f.name}`)
   return [...objectKeys, ...standaloneKeys]
 }
 
@@ -95,7 +110,11 @@ async function fileExists(path) {
   try { await access(path); return true } catch { return false }
 }
 
-function buildBackfillSidecar({ kind, unitId, resultText }) {
+const parseResult = (resultText) => {
+  try { return JSON.parse(resultText) } catch { return {} }
+}
+
+export function buildBackfillSidecar({ kind, unitId, resultText, meta = {} }) {
   const inputTokens = estimateTokensFromText(resultText)
   const outputTokens = 0
   const { usd } = estimateUsdCost({ inputTokens, outputTokens, model: 'claude-opus-4' })
@@ -107,7 +126,7 @@ function buildBackfillSidecar({ kind, unitId, resultText }) {
     cache_read_tokens: 0,
     cache_creation_tokens: 0,
     tool_uses: 0,
-    duration_ms: 0,
+    ...resolveUsageTiming(parseResult(resultText), meta),
     usd_estimate: usd,
     tokens_source: 'estimated_backfill',
     rate_source: 'fallback_opus',
@@ -160,7 +179,8 @@ export async function backfillMissingUsageSidecars({ runDir, writeSidecar = defa
     let resultText = ''
     try { resultText = await readFile(resultPath, 'utf8') } catch { continue }
 
-    const sidecar = buildBackfillSidecar({ kind, unitId, resultText })
+    const meta = await readJsonFile(join(dir, 'meta.json'), {})
+    const sidecar = buildBackfillSidecar({ kind, unitId, resultText, meta })
     try {
       await writeSidecar({ dir, usagePath, sidecar })
     } catch {

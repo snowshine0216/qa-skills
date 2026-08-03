@@ -1,10 +1,32 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
-import { mkdtempSync, rmSync, mkdirSync, writeFileSync, readFileSync, existsSync, chmodSync, statSync, readdirSync } from 'node:fs'
+import { mkdtempSync, rmSync, mkdirSync, writeFileSync, readFileSync, existsSync, chmodSync, statSync, readdirSync, symlinkSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, dirname } from 'node:path'
+import { deflateSync } from 'node:zlib'
 import { commitUnit } from '../../lib/unit-commit/atomicUnitCommit.mjs'
 import { readEvents } from '../../lib/unit-commit/eventsLogger.mjs'
 import { installObjectsManifest, replaceObjectsManifest, readObjectsManifest as repoReadObjectsManifest } from '../../lib/object-provisioning/objectsRepository.mjs'
+
+const VALID_PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64')
+
+const pngCrc32 = (bytes) => {
+  let crc = 0xffffffff
+  for (const byte of bytes) { crc ^= byte; for (let bit = 0; bit < 8; bit += 1) crc = (crc >>> 1) ^ (0xedb88320 & -(crc & 1)) }
+  return (crc ^ 0xffffffff) >>> 0
+}
+const pngChunk = (type, data) => {
+  const name = Buffer.from(type); const length = Buffer.alloc(4); const checksum = Buffer.alloc(4)
+  length.writeUInt32BE(data.length); checksum.writeUInt32BE(pngCrc32(Buffer.concat([name, data])))
+  return Buffer.concat([length, name, data, checksum])
+}
+const indexedPng = ({ palette, index = 0 }) => {
+  const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(1, 0); ihdr.writeUInt32BE(1, 4); ihdr[8] = 8; ihdr[9] = 3
+  return Buffer.concat([
+    Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
+    pngChunk('IHDR', ihdr), pngChunk('PLTE', palette),
+    pngChunk('IDAT', deflateSync(Buffer.from([0, index]))), pngChunk('IEND', Buffer.alloc(0)),
+  ])
+}
 
 function makeRunDir() {
   const dir = mkdtempSync(join(tmpdir(), 'auc-'))
@@ -67,6 +89,63 @@ function seedScenario(runDir, id, status = 'pass') {
       },
     }],
   }))
+}
+
+const subscriptionScenario = (id) => ({
+  id,
+  subscription_navigation_contract_version: 1,
+  v3: { surface: 'Library-SubscriptionList' },
+  steps: [{
+    action: 'Open the Library subscription list',
+    expected_result: 'The subscription list renders without an authentication or environment error',
+  }],
+})
+
+const subscriptionObservations = (id) => [
+  { phase: 'before', status: 'blocked', oracle: 'sidebar_hidden', screenshot: `scenarios/${id}/screenshots/001-subscription-list.png` },
+  { phase: 'action', status: 'attempted', oracle: 'sidebar_retry', screenshot: `scenarios/${id}/screenshots/002-subscription-entry-hidden.png` },
+  {
+    phase: 'final', status: 'pass', oracle: 'no_subscriptions',
+    authentication_error_visible: false, environment_error_visible: false,
+    screenshot: `scenarios/${id}/screenshots/003-subscription-list-recovered.png`,
+  },
+]
+
+function seedSubscriptionRecovery(runDir, { id = 'campaign_fcaab110:master', scenario = subscriptionScenario(id), observations = subscriptionObservations(id), createScreenshots = true } = {}) {
+  const container = join(runDir, 'scenarios', id)
+  writeFileSync(join(runDir, 'task.json'), JSON.stringify({ scenarios: [scenario] }))
+  mkdirSync(join(container, 'screenshots'), { recursive: true })
+  if (createScreenshots) {
+    for (const observation of observations) {
+      if (observation.screenshot.startsWith(`scenarios/${id}/screenshots/`)
+          && observation.screenshot.split('/').length === 4) {
+        writeFileSync(join(runDir, observation.screenshot), VALID_PNG)
+      }
+    }
+  }
+  writeFileSync(join(container, 'result.json'), JSON.stringify({
+    scenario_id: id,
+    status: 'blocked',
+    started_at: '2026-08-02T12:38:00.000Z',
+    completed_at: '2026-08-02T12:39:07.000Z',
+    steps_total: 1,
+    steps_pass: 0,
+    subscription_navigation: {
+      contract_version: 1,
+      surface: 'Library-SubscriptionList', scope: 'navigation-only', recovery_attempts: 1, observations,
+    },
+    errors: [{ code: 'UI_CONTROL_ABSENT', detail: 'Earlier hidden sidebar diagnostic' }],
+  }))
+  writeFileSync(join(runDir, `spawn_manifest_exec_${id}.json`), JSON.stringify({
+    requests: [{
+      openclaw: {
+        agentName: 'qa-scenario-executor',
+        args: { label: `execute-${id}`, task: 'y'.repeat(40), output_file: join(container, 'result.json') },
+        env: { QA_BROWSER_UNIT_ID: id },
+      },
+    }],
+  }))
+  return { container, observations }
 }
 
 describe('commitUnit — object', () => {
@@ -260,6 +339,256 @@ describe('commitUnit — scenario', () => {
     const endEv = events.find(e => e.kind === 'scenario_end' && e.id === 'scenario-01')
     expect(endEv).toBeDefined()
     expect(endEv.status).toBe('pass')
+  })
+
+  it('commits the recovered Library-SubscriptionList final oracle as authoritative and retains the hidden diagnostic', async () => {
+    const id = 'campaign_fcaab110:master'
+    const { container, observations } = seedSubscriptionRecovery(runDir, { id })
+
+    await commitUnit({ runDir, kind: 'scenario', unitId: id, attempt: 1 })
+
+    const committed = JSON.parse(readFileSync(join(container, 'result.json'), 'utf8'))
+    expect(committed.status).toBe('pass')
+    expect(committed.subscription_navigation.observations).toEqual(observations)
+    expect(committed.errors).toHaveLength(1)
+    const events = await readEvents(runDir)
+    expect(events.find((event) => event.kind === 'scenario_end' && event.id === id)?.status).toBe('pass')
+  })
+
+  it('keeps recovered navigation blocked when one cited screenshot does not exist', async () => {
+    const id = 'campaign_missing_shot:master'
+    const { container } = seedSubscriptionRecovery(runDir, { id, createScreenshots: false })
+
+    await commitUnit({ runDir, kind: 'scenario', unitId: id, attempt: 1 })
+
+    expect(JSON.parse(readFileSync(join(container, 'result.json'), 'utf8')).status).toBe('blocked')
+  })
+
+  it('keeps recovered navigation blocked when a cited screenshot traverses outside its unit container', async () => {
+    const id = 'campaign_traversal:master'
+    const observations = subscriptionObservations(id).map((observation) => (
+      observation.phase === 'final'
+        ? { ...observation, screenshot: `scenarios/${id}/screenshots/../../other/screenshots/003.png` }
+        : observation
+    ))
+    const { container } = seedSubscriptionRecovery(runDir, { id, observations })
+
+    await commitUnit({ runDir, kind: 'scenario', unitId: id, attempt: 1 })
+
+    expect(JSON.parse(readFileSync(join(container, 'result.json'), 'utf8')).status).toBe('blocked')
+  })
+
+  it('accepts real absolute screenshot paths when they remain inside the dispatched unit container', async () => {
+    const id = 'campaign_absolute_shots:master'
+    const relativeObservations = subscriptionObservations(id)
+    const observations = relativeObservations.map((observation) => ({
+      ...observation, screenshot: join(runDir, observation.screenshot),
+    }))
+    const { container } = seedSubscriptionRecovery(runDir, { id, observations, createScreenshots: false })
+    for (const observation of observations) {
+      writeFileSync(observation.screenshot, VALID_PNG)
+    }
+
+    await commitUnit({ runDir, kind: 'scenario', unitId: id, attempt: 1 })
+
+    expect(JSON.parse(readFileSync(join(container, 'result.json'), 'utf8')).status).toBe('pass')
+  })
+
+  it('keeps recovered navigation blocked when files contain only a PNG signature', async () => {
+    const id = 'campaign_truncated_png:master'
+    const { container, observations } = seedSubscriptionRecovery(runDir, { id, createScreenshots: false })
+    for (const observation of observations) {
+      writeFileSync(join(runDir, observation.screenshot), Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))
+    }
+
+    await commitUnit({ runDir, kind: 'scenario', unitId: id, attempt: 1 })
+
+    expect(JSON.parse(readFileSync(join(container, 'result.json'), 'utf8')).status).toBe('blocked')
+  })
+
+  it('keeps recovered navigation blocked for JPEG citations outside the hardened PNG contract', async () => {
+    const id = 'campaign_jpeg:master'
+    const { container } = seedSubscriptionRecovery(runDir, { id })
+    const jpg = join(container, 'screenshots', '003-final.jpg')
+    writeFileSync(jpg, Buffer.from([0xff, 0xd8, 0xff, 0xd9]))
+    const resultPath = join(container, 'result.json')
+    const result = JSON.parse(readFileSync(resultPath, 'utf8'))
+    const observations = result.subscription_navigation.observations.map((observation) => (
+      observation.phase === 'final' ? { ...observation, screenshot: jpg } : observation
+    ))
+    writeFileSync(resultPath, JSON.stringify({
+      ...result, subscription_navigation: { ...result.subscription_navigation, observations },
+    }))
+
+    await commitUnit({ runDir, kind: 'scenario', unitId: id, attempt: 1 })
+
+    expect(JSON.parse(readFileSync(resultPath, 'utf8')).status).toBe('blocked')
+  })
+
+  it('keeps recovered navigation blocked when all three phases cite the same real image', async () => {
+    const id = 'campaign_duplicate_shots:master'
+    const same = `scenarios/${id}/screenshots/001-shared.png`
+    const observations = subscriptionObservations(id).map((observation) => ({ ...observation, screenshot: same }))
+    const { container } = seedSubscriptionRecovery(runDir, { id, observations })
+
+    await commitUnit({ runDir, kind: 'scenario', unitId: id, attempt: 1 })
+
+    expect(JSON.parse(readFileSync(join(container, 'result.json'), 'utf8')).status).toBe('blocked')
+  })
+
+  it.each([
+    ['result.json', (run, container) => join(container, 'result.json')],
+    ['a non-image PNG', (_run, container) => {
+      const path = join(container, 'screenshots', '003-not-image.png')
+      writeFileSync(path, 'not an image')
+      return path
+    }],
+  ])('keeps recovered navigation blocked when final cites %s', async (_label, replacement) => {
+    const id = `campaign_bad_image_${_label.replace(/\W/g, '_')}:master`
+    const seeded = seedSubscriptionRecovery(runDir, { id })
+    const observations = subscriptionObservations(id).map((observation) => (
+      observation.phase === 'final' ? { ...observation, screenshot: replacement(runDir, seeded.container) } : observation
+    ))
+    const resultPath = join(seeded.container, 'result.json')
+    const result = JSON.parse(readFileSync(resultPath, 'utf8'))
+    writeFileSync(resultPath, JSON.stringify({
+      ...result, subscription_navigation: { ...result.subscription_navigation, observations },
+    }))
+
+    await commitUnit({ runDir, kind: 'scenario', unitId: id, attempt: 1 })
+
+    expect(JSON.parse(readFileSync(resultPath, 'utf8')).status).toBe('blocked')
+  })
+
+  it.each([
+    ['an empty indexed palette', indexedPng({ palette: Buffer.alloc(0) })],
+    ['a malformed indexed palette', indexedPng({ palette: Buffer.from([0, 0]) })],
+    ['an out-of-range indexed pixel', indexedPng({ palette: Buffer.from([0, 0, 0]), index: 1 })],
+  ])('keeps recovered navigation blocked for %s', async (_label, png) => {
+    const id = `campaign_bad_palette_${_label.replace(/\W/g, '_')}:master`
+    const seeded = seedSubscriptionRecovery(runDir, { id })
+    const finalPath = join(seeded.container, 'screenshots', '003-indexed.png')
+    writeFileSync(finalPath, png)
+    const resultPath = join(seeded.container, 'result.json')
+    const result = JSON.parse(readFileSync(resultPath, 'utf8'))
+    const observations = result.subscription_navigation.observations.map((observation) => (
+      observation.phase === 'final' ? { ...observation, screenshot: finalPath } : observation
+    ))
+    writeFileSync(resultPath, JSON.stringify({
+      ...result, subscription_navigation: { ...result.subscription_navigation, observations },
+    }))
+
+    await commitUnit({ runDir, kind: 'scenario', unitId: id, attempt: 1 })
+
+    expect(JSON.parse(readFileSync(resultPath, 'utf8')).status).toBe('blocked')
+  })
+
+  it('keeps recovered navigation blocked when an in-root symlink resolves outside screenshots', async () => {
+    const id = 'campaign_symlink_escape:master'
+    const seeded = seedSubscriptionRecovery(runDir, { id })
+    const outside = join(runDir, 'outside.png')
+    writeFileSync(outside, Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))
+    const link = join(seeded.container, 'screenshots', '003-escape.png')
+    symlinkSync(outside, link)
+    const observations = subscriptionObservations(id).map((observation) => (
+      observation.phase === 'final' ? { ...observation, screenshot: link } : observation
+    ))
+    const resultPath = join(seeded.container, 'result.json')
+    const result = JSON.parse(readFileSync(resultPath, 'utf8'))
+    writeFileSync(resultPath, JSON.stringify({
+      ...result, subscription_navigation: { ...result.subscription_navigation, observations },
+    }))
+
+    await commitUnit({ runDir, kind: 'scenario', unitId: id, attempt: 1 })
+
+    expect(JSON.parse(readFileSync(resultPath, 'utf8')).status).toBe('blocked')
+  })
+
+  it('keeps recovered navigation blocked when the entire screenshots root is a symlink outside the unit', async () => {
+    const id = 'campaign_screenshots_root_escape:master'
+    const seeded = seedSubscriptionRecovery(runDir, { id, createScreenshots: false })
+    const root = join(seeded.container, 'screenshots')
+    rmSync(root, { recursive: true, force: true })
+    const outside = join(runDir, 'outside-screenshots')
+    mkdirSync(outside, { recursive: true })
+    for (const observation of subscriptionObservations(id)) {
+      writeFileSync(join(outside, observation.screenshot.split('/').at(-1)), Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))
+    }
+    symlinkSync(outside, root)
+
+    await commitUnit({ runDir, kind: 'scenario', unitId: id, attempt: 1 })
+
+    expect(JSON.parse(readFileSync(join(seeded.container, 'result.json'), 'utf8')).status).toBe('blocked')
+  })
+
+  it('normalizes null/non-object current observations to blocked instead of throwing', async () => {
+    const id = 'campaign_null_observation:master'
+    const seeded = seedSubscriptionRecovery(runDir, { id })
+    const resultPath = join(seeded.container, 'result.json')
+    const result = JSON.parse(readFileSync(resultPath, 'utf8'))
+    writeFileSync(resultPath, JSON.stringify({
+      ...result,
+      status: 'pass',
+      subscription_navigation: {
+        ...result.subscription_navigation,
+        observations: [result.subscription_navigation.observations[0], null, 'bad'],
+      },
+    }))
+
+    await expect(commitUnit({ runDir, kind: 'scenario', unitId: id, attempt: 1 })).resolves.toBeDefined()
+    expect(JSON.parse(readFileSync(resultPath, 'utf8')).status).toBe('blocked')
+  })
+
+  it('recommits a promoted current-version result idempotently', async () => {
+    const id = 'campaign_recommit_current:master'
+    const { container } = seedSubscriptionRecovery(runDir, { id })
+
+    await commitUnit({ runDir, kind: 'scenario', unitId: id, attempt: 1 })
+    const once = readFileSync(join(container, 'result.json'), 'utf8')
+    await commitUnit({ runDir, kind: 'scenario', unitId: id, attempt: 1 })
+
+    expect(readFileSync(join(container, 'result.json'), 'utf8')).toBe(once)
+    expect(JSON.parse(once).status).toBe('pass')
+  })
+
+  it('preserves a legacy unversioned pass on recommit even without recovery evidence', async () => {
+    const id = 'campaign_recommit_legacy:master'
+    const current = subscriptionScenario(id)
+    const { subscription_navigation_contract_version: _marker, ...legacyScenario } = current
+    const { container } = seedSubscriptionRecovery(runDir, { id, scenario: legacyScenario, createScreenshots: false })
+    const resultPath = join(container, 'result.json')
+    const result = JSON.parse(readFileSync(resultPath, 'utf8'))
+    const { contract_version: _version, recovery_attempts: _recovery, ...legacyNavigation } = result.subscription_navigation
+    writeFileSync(resultPath, JSON.stringify({
+      ...result, status: 'pass', subscription_navigation: legacyNavigation,
+    }))
+
+    await commitUnit({ runDir, kind: 'scenario', unitId: id, attempt: 1 })
+
+    expect(JSON.parse(readFileSync(resultPath, 'utf8')).status).toBe('pass')
+  })
+
+  it('blocks a current dispatch that omits the result extension instead of bypassing validation', async () => {
+    const id = 'campaign_current_omission:master'
+    const { container } = seedSubscriptionRecovery(runDir, { id, createScreenshots: false })
+    const resultPath = join(container, 'result.json')
+    const result = JSON.parse(readFileSync(resultPath, 'utf8'))
+    const { subscription_navigation: _ignored, ...omitted } = result
+    writeFileSync(resultPath, JSON.stringify({ ...omitted, status: 'pass' }))
+
+    await commitUnit({ runDir, kind: 'scenario', unitId: id, attempt: 1 })
+
+    expect(JSON.parse(readFileSync(resultPath, 'utf8')).status).toBe('blocked')
+  })
+
+  it('does not normalize an unrelated dispatched scenario that spoofs subscription_navigation', async () => {
+    const id = 'campaign_unrelated:master'
+    const unrelated = { ...subscriptionScenario(id), v3: { surface: 'Library-Dashboard' } }
+    const { container } = seedSubscriptionRecovery(runDir, { id, scenario: unrelated })
+
+    await commitUnit({ runDir, kind: 'scenario', unitId: id, attempt: 1 })
+
+    expect(JSON.parse(readFileSync(join(container, 'result.json'), 'utf8')).status).toBe('blocked')
   })
 })
 

@@ -34,6 +34,10 @@ import { fileURLToPath } from 'node:url'
 import { startServer, parseArgs } from '../server.mjs'
 import { skillProfile } from '../skillRegistry.mjs'
 import { REPORT_SCHEMA_VERSION } from '../../../lib/run-trace/report.mjs'
+import {
+  deterministicIntegrityReviewMode,
+  deterministicProjectionMode,
+} from '../../../skills/qa-browser-test/scripts/lib/trace/stageExecutionMode.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const TOOL_ROOT = join(HERE, '..')
@@ -896,6 +900,61 @@ describe('which report you are looking at', () => {
         label: 'v3',
         status: 'valid',
         source: join(qbtDir(), 'coverage_execution_manifest.json'),
+      })
+    })
+
+    it('projects producer-persisted S4/S5 modes and trace applicability into the run detail', async () => {
+      const feedback = join(qbtDir(), 'v3_user_feedback.md')
+      const manifest = {
+        coverage_contract_version: 3,
+        expected_counts: { campaigns: 2, checks: 5, units: 3 },
+      }
+      writeFileSync(join(qbtDir(), 'coverage_execution_manifest.json'), JSON.stringify({
+        coverage_contract_version: 3,
+      }), 'utf8')
+      writeFileSync(join(qbtDir(), 'task.json'), JSON.stringify({
+        stages: {
+          profile_collection: null,
+          test_plan: { status: 'completed', ...deterministicProjectionMode(manifest) },
+          review: { status: 'completed', ...deterministicIntegrityReviewMode() },
+        },
+      }), 'utf8')
+      writeFileSync(join(qbtDir(), 'events.jsonl'), [
+        '{"kind":"start","stage":"test_plan","attempt":1,"timestamp":"2026-07-28T10:04:33.953Z"}',
+        '{"kind":"end","stage":"test_plan","attempt":1,"timestamp":"2026-07-28T10:04:34.010Z"}',
+        '{"kind":"start","stage":"review","attempt":1,"timestamp":"2026-07-28T10:04:34.011Z"}',
+        '{"kind":"end","stage":"review","attempt":1,"timestamp":"2026-07-28T10:04:34.020Z"}',
+      ].join('\n') + '\n', 'utf8')
+      writeFileSync(join(qbtDir(), 'trace.jsonl'), [
+        JSON.stringify({ kind: 'stage', stage: 'test_plan', attempt: 1, lifecycle: 'open', ts: '2026-07-28T10:04:33.953Z' }),
+        JSON.stringify({ kind: 'stage', stage: 'test_plan', attempt: 1, lifecycle: 'close', ts: '2026-07-28T10:04:34.010Z' }),
+        JSON.stringify({ kind: 'stage', stage: 'review', attempt: 1, lifecycle: 'open', ts: '2026-07-28T10:04:34.011Z' }),
+        JSON.stringify({ kind: 'stage', stage: 'review', attempt: 1, lifecycle: 'close', ts: '2026-07-28T10:04:34.020Z' }),
+        JSON.stringify({
+          kind: 'io', stage: 'test_plan', attempt: 1, direction: 'out', path: feedback,
+          declared: false, present: false, artifact_state: 'skipped',
+          applicability_reason: '--skip-confirm accepted the snapshot',
+          activation_condition: 'operator rejects snapshot', impact: 'none',
+        }),
+      ].join('\n') + '\n', 'utf8')
+
+      const { detail } = await recompute()
+      expect(detail.phases.find((row) => row.stage === 'test_plan')).toMatchObject({
+        execution_mode: 'deterministic_projection', expected_llm_calls: 0,
+        execution_steps: [
+          { name: 'execution_contract_ingest' },
+          { name: 'schema_digest_validation' },
+          { name: 'manifest_freeze' },
+          { name: 'scenario_projection', counts: { campaigns: 2, checks: 5, scenarios: 3 } },
+        ],
+      })
+      expect(detail.phases.find((row) => row.stage === 'review')).toMatchObject({
+        execution_mode: 'deterministic_integrity_review', expected_llm_calls: 0,
+        execution_steps: [{ name: 'rollout_mode_gate' }, { name: 'frozen_manifest_integrity_gate' }],
+      })
+      expect(detail.artifacts.find((row) => row.path === feedback)).toMatchObject({
+        artifact_state: 'skipped', missing: false,
+        applicability_reason: '--skip-confirm accepted the snapshot',
       })
     })
   })

@@ -240,6 +240,44 @@ describe('buildV3ExecutionView — masters', () => {
     expect(legacyFrozenScenario).toMatchObject({ status: 'manual_required', testable: false })
   })
 
+  it('immutably marks only the exact subscription-navigation projection with evidence contract v1', () => {
+    const manifest = {
+      checks: [{
+        check_id: 'check_subscription_navigation',
+        action: 'Open the Library subscription list',
+        oracle: 'The subscription list renders without an authentication or environment error',
+      }],
+      execution_units: [{
+        unit_id: 'campaign_subscription:master', display_id: 'CMP-S:master', campaign_id: 'campaign_subscription',
+        role: 'master', priority: 'P0', initial_status: 'pending', route: 'browser',
+        surface: 'Library-SubscriptionList', mode: 'consumption', check_ids: ['check_subscription_navigation'],
+      }],
+    }
+    const before = structuredClone(manifest)
+
+    const [scenario] = projectV3Scenarios(manifest)
+
+    expect(scenario.subscription_navigation_contract_version).toBe(1)
+    expect(manifest).toEqual(before)
+  })
+
+  it('does not mark a subscription projection whose authoritative oracle is owner-specific', () => {
+    const manifest = {
+      checks: [{
+        check_id: 'check_subscription_owner',
+        action: 'Open the Library subscription list',
+        oracle: 'The owner-bound SUB_A row is visible',
+      }],
+      execution_units: [{
+        unit_id: 'campaign_subscription_owner:master', display_id: 'CMP-SO:master', campaign_id: 'campaign_subscription_owner',
+        role: 'master', priority: 'P0', initial_status: 'pending', route: 'browser',
+        surface: 'Library-SubscriptionList', mode: 'consumption', check_ids: ['check_subscription_owner'],
+      }],
+    }
+
+    expect(projectV3Scenarios(manifest)[0].subscription_navigation_contract_version).toBeUndefined()
+  })
+
   it('selectContractMaster returns the per-campaign declared coordinate with its recorded reason', () => {
     const c = campaign(2)
     expect(selectContractMaster(c)).toEqual({ surface: 'Library-Report', mode: 'authoring', reason: 'evidence-named surface' })

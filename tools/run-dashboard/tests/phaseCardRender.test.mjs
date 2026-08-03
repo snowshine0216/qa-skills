@@ -321,6 +321,116 @@ describe('artifact lookup paths are clickable in the artifact viewer', () => {
   })
 })
 
+describe('v3 execution and applicability are explicit on the phase card', () => {
+  const rendered = () => {
+    const phase = {
+      ...phase1(),
+      execution_mode: 'deterministic_projection',
+      execution_mode_reason: 'coverage-contract v3 is authoritative',
+      expected_llm_calls: 0,
+      execution_steps: [{ name: 'manifest_freeze' }, { name: 'scenario_projection', counts: { scenarios: 23 } }],
+      prompts: [{ ...phase1().prompts[0], prompt_bytes: 12_345 }],
+      artifacts: {
+        ...phase1().artifacts,
+        out: [{
+          name: 'v3_user_feedback.md', path: `${RUN_DIR}/v3_user_feedback.md`, bytes: null,
+          artifact_state: 'skipped', missing: false, applicability_reason: '--skip-confirm accepted the snapshot',
+          activation_condition: 'operator rejects snapshot', impact: 'none',
+        }],
+      },
+    }
+    return win.phaseRow(detail().run, phase)
+  }
+
+  it('names deterministic work and distinguishes zero expected calls from missing usage', () => {
+    const text = rendered().textContent
+    expect(text).toContain('deterministic_projection')
+    expect(text).toContain('0 LLM expected')
+    expect(text).toContain('manifest_freeze')
+    expect(text).toContain('scenario_projection')
+    expect(text).toContain('23')
+  })
+
+  it('shows prompt bytes and a neutral skipped artifact state', () => {
+    const node = rendered()
+    expect(node.textContent).toContain('12.1 KB')
+    expect(node.textContent).toContain('skipped')
+    expect(node.textContent).toContain('--skip-confirm accepted the snapshot')
+    expect(node.textContent).toContain('operator rejects snapshot')
+    expect(node.textContent).toContain('none')
+    const skipped = [...node.querySelectorAll('.tag')].find((tag) => tag.textContent === 'skipped')
+    expect(skipped.className).not.toContain('red')
+  })
+
+  it('uses red only for missing-required across every presentation state', () => {
+    const rendered = ['present', 'not_supplied', 'not_applicable', 'skipped', 'missing_required']
+      .map((artifact_state) => win.artifactStateTag({ artifact_state, missing: artifact_state === 'missing_required' }))
+    expect(rendered.map((tag) => tag.textContent)).toEqual([
+      'present', 'not_supplied', 'not_applicable', 'skipped', 'missing_required',
+    ])
+    expect(rendered.map((tag) => tag.className.includes('red'))).toEqual([false, false, false, false, true])
+  })
+})
+
+describe('findings summary card', () => {
+  it('states an explicit clean outcome', () => {
+    const node = win.findingsSummaryCard(detail().run, {
+      total: 0, consolidated_count: 0, attributed_count: 0,
+      reconciliation_status: 'reconciled', units: [], evidence_paths: [],
+    })
+    expect(node.textContent).toContain('0 findings captured')
+    expect(node.textContent).toContain('reconciled')
+  })
+
+  it('lists count, unit, type, and a clickable artifact link', () => {
+    const path = `${RUN_DIR}/scenarios/scenario-01/findings.jsonl`
+    const node = win.findingsSummaryCard(detail().run, {
+      total: 1, consolidated_count: 1, attributed_count: 1,
+      reconciliation_status: 'reconciled',
+      units: [{ unit_id: 'scenario-01', unit_type: 'scenario', count: 1, finding_types: ['selector'], artifact_path: path }],
+      evidence_paths: [path],
+    })
+    expect(node.textContent).toContain('1 finding captured')
+    expect(node.textContent).toContain('scenario-01')
+    expect(node.textContent).toContain('selector')
+    expect(node.querySelector('a').getAttribute('title')).toBe(path)
+  })
+
+  it.each([
+    ['malformed', 'authoritative_input_malformed'],
+    ['unreadable', 'authoritative_input_unreadable'],
+  ])('does not render a %s authoritative input as a clean zero', (inputStatus, reconciliationStatus) => {
+    const node = win.findingsSummaryCard(detail().run, {
+      total: 0, consolidated_count: 0, attributed_count: 0,
+      authoritative_input_status: inputStatus,
+      reconciliation_status: reconciliationStatus,
+      reconciliation_errors: [`${inputStatus}: findings.jsonl could not be trusted`],
+      units: [], evidence_paths: [],
+    })
+
+    expect(node.textContent).not.toContain('0 findings captured')
+    expect(node.textContent).toContain('Findings total not verified')
+    expect(node.textContent).toContain(reconciliationStatus)
+    expect(node.textContent).toContain(`${inputStatus}: findings.jsonl could not be trusted`)
+    expect([...node.querySelectorAll('.tag.red')]).toHaveLength(1)
+  })
+})
+
+describe('unit LLM timing provenance', () => {
+  it('renders a positive fallback duration beside its orchestrator source', () => {
+    const call = {
+      attempt: 1, agent_name: 'qa-scenario-executor', model: 'claude-opus-4-7',
+      tokens_total: 55, token_source: 'estimated_chars_div_4', duration_ms: 814_000,
+      timing_source: 'orchestrator_envelope', lifecycle: 'completed',
+      prompt_path: null, manifest_path: null, output_path: null,
+    }
+    const text = win.llmBlock(detail().run, [call]).textContent
+    expect(text).toContain('13m 34s')
+    expect(text).toContain('orchestrator_envelope')
+    expect(text).not.toContain('unmeasured')
+  })
+})
+
 describe('Markdown artifact viewer', () => {
   it('defaults Markdown to safe Rendered mode and offers an accessible Raw toggle', () => {
     const artifact = { name: 'qa_plan.md', path: `${RUN_DIR}/qa_plan.md` }

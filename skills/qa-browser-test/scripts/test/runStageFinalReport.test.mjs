@@ -270,9 +270,18 @@ describe('runStageFinalReport — 3A findings table', () => {
       // Per-unit rework: meta lives under scenarios/<id>/meta.json and objects/<name>/meta.json.
       writeFileSync(join(runDir, 'scenarios', 'scenario-01', 'meta.json'),
         JSON.stringify({ scenario_id: 'scenario-01', findings_captured: 3 }))
+      const findings = [1, 2, 3].map((index) => ({
+        finding_id: `finding-${index}`, unit_id: 'scenario-01', type: 'observation', detail: `finding ${index}`,
+      }))
+      writeFileSync(join(runDir, 'scenarios', 'scenario-01', 'findings.jsonl'), `${findings.map(JSON.stringify).join('\n')}\n`)
       mkdirSync(join(runDir, 'objects', 'MyDash'), { recursive: true })
       writeFileSync(join(runDir, 'objects', 'MyDash', 'meta.json'),
         JSON.stringify({ object_name: 'MyDash', findings_captured: 0 }))
+      const strategyDir = join(runDir, 'strategy-test')
+      mkdirSync(strategyDir, { recursive: true })
+      writeFileSync(join(strategyDir, 'findings.jsonl'), `${findings.map(JSON.stringify).join('\n')}\n`)
+      const run = JSON.parse(readFileSync(join(runDir, 'run.json'), 'utf8'))
+      writeFileSync(join(runDir, 'run.json'), JSON.stringify({ ...run, strategy_test_run_dir: strategyDir }))
       const r = spawnResilient(process.execPath, [RUNSTAGE, 'final_report', runDir], {
         env: { ...process.env, RUN_ID: 'FR-1' }, encoding: 'utf8', timeout: 15000,
       })
@@ -288,7 +297,7 @@ describe('runStageFinalReport — 3A findings table', () => {
     }
   })
 
-  it('omits Findings captured section when no meta files are present', () => {
+  it('states 0 findings captured when no meta files are present', () => {
     const runDir = mkdtempSync(join(tmpdir(), 'fr-nofind-'))
     try {
       setupReadyForFinalReport(runDir)
@@ -299,7 +308,8 @@ describe('runStageFinalReport — 3A findings table', () => {
       expect(existsSync(manifestPath)).toBe(true)
       const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
       const prompt = manifest.requests[0]?.openclaw?.args?.task ?? ''
-      expect(prompt).not.toContain('Findings captured')
+      expect(prompt).toContain('Findings captured')
+      expect(prompt).toContain('0 findings captured')
     } finally {
       rmSync(runDir, { recursive: true, force: true })
     }

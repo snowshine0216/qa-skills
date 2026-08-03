@@ -52,6 +52,17 @@ const STATE_FILES = ['task.json', 'run.json']
 // which is the normal shape rather than a missing input.
 const OPTIONAL_STATE_STAGES = new Set(['init'])
 
+const optionalSeedInput = (runDir, activations = {}) => activations.seedOmitted === true
+  ? {
+      path: join(runDir, 'objects_to_create.seed.json'),
+      declared: false,
+      artifact_state: 'not_supplied',
+      applicability_reason: 'no optional object seed was supplied for this run',
+      activation_condition: '--objects-to-create supplies an object seed during init',
+      impact: 'dependency classification uses the QA plan and inventory instead',
+    }
+  : { path: join(runDir, 'objects_to_create.seed.json'), declared: false }
+
 // Per-stage reads the state files do not cover, in the order the stage performs
 // them. Every stage the dispatcher serves has an entry — an empty one where the
 // state files are the whole story — because Object.hasOwn over THIS table is
@@ -63,8 +74,8 @@ const STAGE_INPUTS = {
   // it, and pipeline/initSeedIngestion.mjs's identical guard: present only once
   // a --objects-to-create seed has been locked, so absence is the normal shape
   // of both a first pass and a run with no seed.
-  init: (runDir) => [
-    { path: join(runDir, 'objects_to_create.seed.json'), declared: false },
+  init: (runDir, options) => [
+    optionalSeedInput(runDir, options?.activations),
   ],
   // object-provisioning/dependencyClassificationStage.mjs:24 readEvents, then
   // depClassifierDispatch.mjs's readDepClassifierInputs (:32 unguarded readFile
@@ -161,6 +172,14 @@ const stateInputs = (stage, runDir) => STATE_FILES.map((name) => ({
   declared: !OPTIONAL_STATE_STAGES.has(stage),
 }))
 
+const directed = (direction, entry) => ({
+  direction, path: entry.path ?? entry, declared: entry.declared ?? direction === 'out',
+  ...(entry.artifact_state ? {
+    artifact_state: entry.artifact_state, applicability_reason: entry.applicability_reason,
+    activation_condition: entry.activation_condition, impact: entry.impact,
+  } : {}),
+})
+
 /**
  * Pure: `[{ direction, path, declared }]` for one stage — inputs first, in the
  * order the stage reads them, then outputs.
@@ -172,10 +191,10 @@ const stateInputs = (stage, runDir) => STATE_FILES.map((name) => ({
  */
 export function declaredStageIo(stage, runDir, options = {}) {
   if (!Object.hasOwn(STAGE_INPUTS, stage)) return []
-  const inputs = [...stateInputs(stage, runDir), ...STAGE_INPUTS[stage](runDir)]
+  const inputs = [...stateInputs(stage, runDir), ...STAGE_INPUTS[stage](runDir, options)]
   const outputs = declaredOutputsFor(stage, runDir, options)
   return [
-    ...inputs.map((entry) => ({ direction: 'in', path: entry.path, declared: entry.declared })),
-    ...outputs.map((entry) => ({ direction: 'out', path: entry.path ?? entry, declared: entry.declared ?? true })),
+    ...inputs.map((entry) => directed('in', entry)),
+    ...outputs.map((entry) => directed('out', entry)),
   ]
 }

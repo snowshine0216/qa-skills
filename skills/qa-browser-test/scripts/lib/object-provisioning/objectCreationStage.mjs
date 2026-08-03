@@ -20,48 +20,67 @@ import { allManifestItems, anyItemTerminal, buildAttemptCounter, splitPendingIte
 import { dispatchZeroFindingsPrompt } from './zeroFindingsPrompt.mjs'
 import { dispatchObjectCreationRequests } from './objectSpawnManifest.mjs'
 import { finishObjectCreation } from './objectStageCompletion.mjs'
+import { beginStageWithEvent, finishStageWithEvent } from '../run-context/workflowState.mjs'
+import { objectCreationMode } from '../trace/stageExecutionMode.mjs'
+
+const reusedFromInventory = (item) => item.reused_from_inventory === true
+  || item.source === 'inventory'
+  || item.feasibility?.creation_route === 'reuse'
+
+export const isInventoryReuseOnly = (items) => items.length > 0 && items.every(reusedFromInventory)
+
+const creatorCallsFromEvents = (events) => events
+  .filter((event) => event.kind === 'object_start' && event.stage === 'object_creation')
+  .map((event) => ({ object_name: event.object_name, attempt: event.attempt }))
+
+async function runStartedObjectCreation(state, opts) {
+  const manifest = await readObjectsManifest(opts.runDir)
+  if (!manifest) return finishObjectCreation(state, {
+    runDir: opts.runDir, anyCreated: false, skippedReason: 'objects_to_create.json not found',
+  })
+  const matrixResult = await dispatchMatrixObjectCreation(state, opts, manifest)
+  if (matrixResult) return matrixResult
+  const merged = await applyProfileSnapshotMerge(opts.runDir, manifest)
+  const objectsToCreate = await applyV3FreshnessReconcile(opts.runDir, merged)
+  const events = await readEvents(opts.runDir)
+  const creatorCalls = creatorCallsFromEvents(events)
+  const { attemptCount, generationFor } = buildAttemptCounter(events)
+  const pending = splitPendingItems(objectsToCreate, attemptCount)
+  if (pending.standaloneFiles.length > 0 || pending.strategyObjects.length > 0) {
+    const calls = [...pending.standaloneFiles, ...pending.strategyObjects]
+      .map((item) => ({ object_name: item.name, attempt: generationFor(item.name) }))
+    const staged = await beginStageWithEvent(state.task, state.run, 'object_creation', {
+      runDir: opts.runDir, stageDetails: objectCreationMode({ creatorCalls: calls }),
+    })
+    return dispatchObjectCreationRequests({ ...state, task: staged.task, run: staged.run }, opts, {
+      ...pending, generationFor,
+    })
+  }
+  const allItems = allManifestItems(objectsToCreate)
+  const reuseOnly = isInventoryReuseOnly(allItems) && creatorCalls.length === 0
+  const anyCreated = anyItemTerminal(allItems)
+  if (anyCreated) await dispatchZeroFindingsPrompt(opts.runDir, allItems)
+  return finishObjectCreation(state, {
+    runDir: opts.runDir, anyCreated, skippedReason: 'No pending items in objects_to_create.json',
+    objectsManifest: objectsToCreate, creatorCalls, reuseOnly,
+  })
+}
 
 export async function runObjectCreation(state, opts) {
   const stageStatus = state.task.stages.object_creation.status
   if (stageStatus === 'completed' || stageStatus === 'skipped') return state
-
-  // Read the objects manifest — if it doesn't exist or is empty, skip
-  const manifest = await readObjectsManifest(opts.runDir)
-  if (!manifest) {
-    return await finishObjectCreation(state, {
-      runDir: opts.runDir,
-      anyCreated: false,
-      skippedReason: 'objects_to_create.json not found',
+  const stageDetails = objectCreationMode()
+  const started = await beginStageWithEvent(state.task, state.run, 'object_creation', {
+    runDir: opts.runDir, stageDetails,
+  })
+  const startedState = { ...state, task: started.task, run: started.run }
+  try {
+    return await runStartedObjectCreation(startedState, opts)
+  } catch (error) {
+    if (error?.type === 'SpawnSignal') throw error
+    await finishStageWithEvent(started.task, started.run, 'object_creation', {
+      runDir: opts.runDir, stageDetails,
     })
+    throw error
   }
-
-  // The matrix (sub-object-v1) path runs to completion — return or spawn —
-  // before any legacy-path work; null means "not a matrix manifest".
-  const matrixResult = await dispatchMatrixObjectCreation(state, opts, manifest)
-  if (matrixResult) return matrixResult
-
-  // Stage 3.5's env_info pre-fill, then the v3 freshness gate + reconcile.
-  // Both run BEFORE the pending lists are computed, and in this order: the
-  // reconcile must see profile-merged entries, not the raw manifest.
-  const merged = await applyProfileSnapshotMerge(opts.runDir, manifest)
-  const objectsToCreate = await applyV3FreshnessReconcile(opts.runDir, merged)
-
-  const { attemptCount, generationFor } = buildAttemptCounter(await readEvents(opts.runDir))
-  const { standaloneFiles, strategyObjects } = splitPendingItems(objectsToCreate, attemptCount)
-
-  if (standaloneFiles.length === 0 && strategyObjects.length === 0) {
-    const allItems = allManifestItems(objectsToCreate)
-    const anyCreated = anyItemTerminal(allItems)
-    // An already-terminal object that owes findings re-dispatches instead of
-    // closing the stage — so this throws rather than returning, when it fires.
-    if (anyCreated) await dispatchZeroFindingsPrompt(opts.runDir, allItems)
-    return await finishObjectCreation(state, {
-      runDir: opts.runDir,
-      anyCreated,
-      skippedReason: 'No pending items in objects_to_create.json',
-      objectsManifest: objectsToCreate,
-    })
-  }
-
-  return await dispatchObjectCreationRequests(state, opts, { standaloneFiles, strategyObjects, generationFor })
 }

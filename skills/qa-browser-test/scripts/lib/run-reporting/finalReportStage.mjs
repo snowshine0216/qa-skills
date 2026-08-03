@@ -16,7 +16,8 @@ import { finishStageWithEvent } from '../run-context/workflowState.mjs'
 import { readJson, writeJson } from '../../../../../lib/json-io.mjs'
 import { readEvents } from '../unit-commit/eventsLogger.mjs'
 import { aggregateRunUsage } from './runUsageAggregator.mjs'
-import { buildFindingsSectionForReport } from '../unit-commit/findingsSummary.mjs'
+import { formatFindingsSummary } from '../unit-commit/findingsSummary.mjs'
+import { writeFindingsSummaryArtifact } from './findingsSummaryArtifact.mjs'
 import { closeOnceIfNeeded } from '../browser-session/sharedSession.mjs'
 import { collectScenarioTally } from './finalReportScenarios.mjs'
 import { loadCoverageStatus } from './finalReportCoverage.mjs'
@@ -26,6 +27,7 @@ import { countFinalReportSpawns, assertSpawnBudgetAvailable, dispatchFinalReport
 import { recordObservedOutputs } from '../trace/observedIo.mjs'
 import { runCandidateTriage } from '../defect-detection/candidateTriageRun.mjs'
 import { resolveStageAttempt } from '../trace/stageAttempt.mjs'
+import { assertV3ManifestIntegrity } from '../coverage-contract/v3ManifestIntegrity.mjs'
 
 async function maybeWriteDerivedRunUsage(runDir) {
   if (process.env.QA_BROWSER_DISABLE_RUN_USAGE_AGGREGATE === '1') return
@@ -76,8 +78,29 @@ async function recordReportArtifacts(runDir) {
       join(runDir, 'cost_report.json'),
       join(runDir, 'cost_report.md'),
       join(runDir, 'run_usage.json'),
+      join(runDir, 'findings_summary.json'),
     ],
   })
+}
+
+async function writeReconciledFindingsSummary(runDir) {
+  const summary = await writeFindingsSummaryArtifact(runDir)
+  if (summary?.reconciliation_status !== 'reconciled') {
+    const error = new Error(`final_report findings reconciliation failed: ${summary?.reconciliation_status ?? 'missing'}`)
+    error.code = 'FINDINGS_RECONCILIATION_FAILED'
+    throw error
+  }
+  return summary
+}
+
+function assertCoverageManifestIntegrity(task, manifest) {
+  const taskRequiresV3 = (task?.scenarios ?? []).some((scenario) => scenario?.v3?.campaign_id)
+  if (taskRequiresV3 && manifest?.coverage_contract_version !== 3) {
+    const error = new Error('coverage-contract v3 manifest integrity failed: task projection requires an intact v3 manifest')
+    error.code = 'V3_MANIFEST_INTEGRITY_MISMATCH'
+    throw error
+  }
+  if (manifest?.coverage_contract_version === 3) assertV3ManifestIntegrity(manifest)
 }
 
 export async function runFinalReport(state, opts) {
@@ -91,9 +114,14 @@ export async function runFinalReport(state, opts) {
   await triageC3Candidates(opts.runDir)
 
   const reportPath = join(opts.runDir, 'final_report.md')
+  const coverageManifest = await readJson(join(opts.runDir, 'coverage_execution_manifest.json'), null)
+  assertCoverageManifestIntegrity(task, coverageManifest)
+  const strategyTestRunDir = run.strategy_test_run_dir
+  if (!strategyTestRunDir) throw new Error('runFinalReport: run.strategy_test_run_dir is missing — Stage 1 must complete first')
 
   // Resume: subagent already wrote final_report.md
   if (stage?.status === 'in_progress' && existsSync(reportPath)) {
+    await writeReconciledFindingsSummary(opts.runDir)
     await recordReportArtifacts(opts.runDir)
     const { task: completedTask, run: completedRun } = await finishStageWithEvent(task, run, 'final_report', { runDir: opts.runDir })
     return await closeOnceIfNeeded({ ...state, task: completedTask, run: completedRun }, opts)
@@ -105,13 +133,10 @@ export async function runFinalReport(state, opts) {
 
   // Read the frozen manifest once, up-front, so the scenario tally (fix A1) and the
   // coverage-status wiring (Task 10, Gap B) share the same value.
-  const coverageManifest = await readJson(join(opts.runDir, 'coverage_execution_manifest.json'), null)
   const tally = await collectScenarioTally({ runDir: opts.runDir, taskScenarios: task.scenarios || [], coverageManifest })
 
-  const strategyTestRunDir = run.strategy_test_run_dir
-  if (!strategyTestRunDir) throw new Error('runFinalReport: run.strategy_test_run_dir is missing — Stage 1 must complete first')
-  const { readdir } = await import('node:fs/promises')
-  const findingsSection = await buildFindingsSectionForReport(opts.runDir, await readdir(opts.runDir).catch(() => []))
+  const findingsSummary = await writeReconciledFindingsSummary(opts.runDir)
+  const findingsSection = formatFindingsSummary(findingsSummary)
   const coverage = await loadCoverageStatus({ runDir: opts.runDir, coverageManifest, scenarioResults: tally.scenarioResults })
   const snapshots = await materializeFinalReportSnapshots(opts.runDir)
 

@@ -11,6 +11,7 @@ import {
   selectUnblockedBatch,
   buildExecutionPlan,
   filterByIds,
+  appendScenarioSpecificBlocks,
 } from '../../lib/scenario-execution/scenarioRunner.mjs'
 import { renderC3ReadLoopBlock, renderC2ProbesBlock } from '../../lib/scenario-execution/executorProbes.mjs'
 import { parseTestProgress } from '../../lib/progress-tracking/parseTestProgress.mjs'
@@ -179,6 +180,30 @@ describe('scenarioRunner', () => {
   })
 
   describe('buildScenarioPrompt', () => {
+    it('leaves unrelated prompt bytes exactly unchanged at the scenario-specific seam', () => {
+      const original = 'prefix\n\nscenario bytes\n\nsuffix'
+      expect(appendScenarioSpecificBlocks(original, SCENARIOS[0])).toBe(original)
+    })
+
+    it('injects the bounded Library 26.08 recipe only for navigation-only SubscriptionList scenarios', () => {
+      const subscriptionNavigation = {
+        ...SCENARIOS[0],
+        id: 'campaign_fcaab110:master',
+        v3: { surface: 'Library-SubscriptionList' },
+        steps: [{
+          action: 'Open the Library subscription list',
+          expected_result: 'The subscription list renders without an authentication or environment error',
+          blocking: true,
+        }],
+      }
+      const target = buildScenarioPrompt(subscriptionNavigation, ENV_INFO, '', true, '', OPTS)
+      const unrelated = buildScenarioPrompt(SCENARIOS[0], ENV_INFO, '', true, '', OPTS)
+
+      expect(target).toContain('Library 26.08 subscription-list navigation')
+      expect(target).toContain('[data-feature-id="library-sidebar-subscriptions"]')
+      expect(unrelated).not.toContain('Library 26.08 subscription-list navigation')
+    })
+
     it('includes scenario details', () => {
       const prompt = buildScenarioPrompt(SCENARIOS[0], ENV_INFO, '', true, '', OPTS)
       expect(prompt).toContain('Login test')

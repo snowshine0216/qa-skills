@@ -45,19 +45,19 @@ export const STAGE_LEGEND_NOTES = frozen({
   },
   test_plan: {
     label: 'S4',
-    note: 'spawns qa-test-planner to turn the QA plan into browser-executable steps, sharded — one .staging/test_progress/<shard-id>.md per shard, so no single output path is knowable before the stage runs.',
+    note: 'uses v1/v2 agent dispatch to turn the QA plan into browser-executable steps; v3 deterministic projection instead validates and freezes the execution contract, then projects scenario counts with 0 LLM calls expected.',
   },
   review: {
     label: 'S5',
-    note: 'spawns qa-test-reviewer over the planned shards. Its artifacts are per-shard under .staging/ and named by content, which is why this stage declares no fixed output path.',
+    note: 'uses v1/v2 agent dispatch for qualitative plan review; v3 deterministic integrity review instead runs rollout and frozen-manifest gates with 0 LLM calls expected.',
   },
   user_plan_approval: {
     label: 'S6',
-    note: 'pauses for a human to approve the plan, then records the approval in task.json — a file init already declares. A pause here is a normal state, not a stall: the resumed process closes the stage.',
+    note: 'pauses for a human to approve the plan, or records operator_gate_skipped with the accepted snapshot hash when --skip-confirm is active. A pause here is a normal state, not a stall.',
   },
   object_creation: {
     label: 'S7',
-    note: 'creates the test fixtures the plan needs. Its real grain is the UNIT, one objects/<name>/ container per object, and its created objects live in the ENVIRONMENT rather than in the run directory.',
+    note: 'uses agent_dispatch with creator-call records for inventory gaps; when inventory satisfies every object, records inventory_reuse_skipped instead. Created objects live in the environment rather than the run directory.',
   },
   execution: {
     label: 'S8',

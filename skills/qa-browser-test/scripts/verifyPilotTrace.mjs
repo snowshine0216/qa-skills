@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { fileURLToPath } from 'node:url'
 import { TRACE_PIPELINE } from './lib/run-context/stagePipeline.mjs'
-
+import { usageTelemetryViolations } from './lib/run-reporting/pilotUsageGate.mjs'
 const asArray = (value) => (Array.isArray(value) ? value : [])
 const nonEmpty = (value) => typeof value === 'string' && value.trim() !== ''
 const unique = (values) => [...new Set(values)]
@@ -54,7 +54,6 @@ function reservedPhaseViolations(phases) {
   ]
 }
 const sameSequence = (left, right) => JSON.stringify(left) === JSON.stringify(right)
-
 function scopeViolations(scope, manifest) {
   const priorities = unique(asArray(scope?.selected_priorities))
   const units = asArray(manifest?.execution_units)
@@ -63,7 +62,6 @@ function scopeViolations(scope, manifest) {
   const expectedP0 = unique(units.filter((unit) => unit.priority === 'P0').map((unit) => unit.unit_id))
   const missingP0 = expectedP0.filter((id) => !selected.includes(id))
   const foreign = selected.filter((id) => priorityById.get(id) !== 'P0')
-
   return [
     ...record(scope?.expression === 'priority:P0', `scope expression is ${scope?.expression ?? 'missing'}, expected priority:P0`),
     ...record(priorities.length === 1 && priorities[0] === 'P0', `scope priorities must contain only P0 (found ${priorities.join(', ') || 'none'})`),
@@ -81,7 +79,6 @@ function dispatchedPriorityViolations(detail, manifest) {
     return priority === 'P0' ? [] : [`${priority ?? 'unknown'} unit ${match[1]} was dispatched in the P0 pilot`]
   })
 }
-
 const eventUnitId = (event) => event.scenario_id ?? event.unit_id ?? event.id
 
 function executionEventViolations(events, scope, manifest) {
@@ -112,7 +109,7 @@ function journalViolations(unitJournal, scope, manifest) {
   })
 }
 
-export function verifyPilotTrace({ detail, scope, manifest, events, unitJournal } = {}) {
+export function verifyPilotTrace({ detail, scope, manifest, events, unitJournal, runUsage } = {}) {
   const run = detail?.run ?? {}
   const health = detail?.trace_health ?? {}
   const completeness = detail?.completeness ?? {}
@@ -130,6 +127,7 @@ export function verifyPilotTrace({ detail, scope, manifest, events, unitJournal 
     ...dispatchedPriorityViolations(detail, manifest),
     ...executionEventViolations(events, scope, manifest),
     ...journalViolations(unitJournal, scope, manifest),
+    ...usageTelemetryViolations(detail, runUsage),
     ...asArray(detail?.phases).flatMap(phaseViolations),
   ]
 }
@@ -180,13 +178,16 @@ async function main(argv) {
   const base = new URL(opts.dashboardUrl)
   const runId = await resolveRunId(base, opts.feature, opts.runId)
   const body = await fetchJson(new URL(`/api/run/qa-browser-test/${encodeURIComponent(opts.feature)}/${encodeURIComponent(runId)}`, base))
-  const [scope, manifest, eventsText, unitJournal] = await Promise.all([
+  const [scope, manifest, eventsText, unitJournal, runUsage] = await Promise.all([
     artifactJson(base, opts.feature, runId, 'execution_scope.json'),
     artifactJson(base, opts.feature, runId, 'coverage_execution_manifest.json'),
     artifactText(base, opts.feature, runId, 'events.jsonl'),
     artifactJson(base, opts.feature, runId, 'coverage_v3_unit_journal.json'),
+    artifactJson(base, opts.feature, runId, 'run_usage.json'),
   ])
-  const violations = verifyPilotTrace({ detail: body.detail, scope, manifest, events: parseJsonLines(eventsText), unitJournal })
+  const violations = verifyPilotTrace({
+    detail: body.detail, scope, manifest, events: parseJsonLines(eventsText), unitJournal, runUsage,
+  })
   process.stdout.write(`${JSON.stringify({ feature: opts.feature, run_id: runId, scenario: opts.scenario, verdict: violations.length === 0 ? 'pass' : 'fail', violations }, null, 2)}\n`)
   if (violations.length > 0) process.exitCode = 1
 }

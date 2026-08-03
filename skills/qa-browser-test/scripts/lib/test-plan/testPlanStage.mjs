@@ -9,14 +9,35 @@
 // order in which those arms are tried, characterized by
 // test/test-plan/testPlanStageOrdering.test.mjs.
 
+import { existsSync } from 'node:fs'
+import { join } from 'node:path'
 import { readEvents } from '../unit-commit/eventsLogger.mjs'
+import { beginStageWithEvent, finishStageWithEvent } from '../run-context/workflowState.mjs'
 import { generateCoverageExecutionManifest } from '../coverage-contract/manifestGeneration.mjs'
+import { resolveRolloutMode } from '../coverage-contract/executionContractV3.mjs'
+import { deterministicProjectionMode } from '../trace/stageExecutionMode.mjs'
 import { projectV3ManifestIntoState } from './testPlanV3Projection.mjs'
 import { dispatchV2PlannerWave } from './testPlanV2Dispatch.mjs'
 import { countTestPlanSpawns, resolveTestPlanResume } from './testPlanSpawnBudget.mjs'
 import { dispatchV1Planner } from './testPlanV1Dispatch.mjs'
 
-export async function runTestPlan(state, opts) {
+const isV3Candidate = (runDir) => resolveRolloutMode() === 'enforce'
+  && existsSync(join(runDir, 'context', 'qa_execution_contract.json'))
+
+async function runV3TestPlan(state, opts) {
+  const stageDetails = deterministicProjectionMode(null)
+  const started = await beginStageWithEvent(state.task, state.run, 'test_plan', { runDir: opts.runDir, stageDetails })
+  const startedState = { ...state, task: started.task, run: started.run }
+  try {
+    const manifest = await generateCoverageExecutionManifest(opts.runDir)
+    return await projectV3ManifestIntoState(startedState, manifest, opts)
+  } catch (error) {
+    await finishStageWithEvent(started.task, started.run, 'test_plan', { runDir: opts.runDir, stageDetails })
+    throw error
+  }
+}
+
+async function runLegacyTestPlan(state, opts) {
   const { task } = state
   // v2 detection reuses the SAME signal the coverage-contract gate/carry-forward
   // machinery already keys off (generateCoverageExecutionManifest's own return value —
@@ -29,9 +50,6 @@ export async function runTestPlan(state, opts) {
   const coverageManifest = await generateCoverageExecutionManifest(opts.runDir)
   if (task.stages.test_plan.status === 'completed') return state
 
-  if (coverageManifest?.coverage_contract_version === 3) {
-    return projectV3ManifestIntoState(state, coverageManifest, opts)
-  }
   // V1 (coverageManifest === null) falls through untouched to the pre-existing
   // monolithic builder path below.
   if (coverageManifest) return dispatchV2PlannerWave(state, opts)
@@ -42,3 +60,7 @@ export async function runTestPlan(state, opts) {
   const resumed = await resolveTestPlanResume(state, opts, spawnCount)
   return resumed ?? dispatchV1Planner(state, opts, spawnCount)
 }
+
+export const runTestPlan = (state, opts) => isV3Candidate(opts.runDir)
+  ? runV3TestPlan(state, opts)
+  : runLegacyTestPlan(state, opts)

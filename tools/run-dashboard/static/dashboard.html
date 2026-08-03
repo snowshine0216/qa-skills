@@ -881,11 +881,42 @@ function artifactAnchor(run, path, label) {
   })
 }
 
+function artifactStateTag(artifact) {
+  const artifactState = artifact.artifact_state || (artifact.missing ? 'missing_required' : 'present')
+  const stateClass = artifactState === 'missing_required' ? 'red'
+    : artifactState === 'present' ? 'green'
+      : artifactState === 'skipped' ? 'amber' : null
+  return tag(artifactState, stateClass)
+}
+
+function artifactApplicabilityText(artifact) {
+  const causality = artifact.causality || {}
+  return [
+    artifact.artifact_state_source ? 'state source: ' + artifact.artifact_state_source : null,
+    artifact.applicability_reason ? 'reason: ' + artifact.applicability_reason : null,
+    artifact.activation_condition || causality.activation_condition
+      ? 'activation: ' + (artifact.activation_condition || causality.activation_condition) : null,
+    artifact.impact || causality.impact ? 'impact: ' + (artifact.impact || causality.impact) : null,
+  ].filter(Boolean).join(' · ')
+}
+
+function artifactExplanationText(artifact) {
+  const applicability = artifactApplicabilityText(artifact)
+  const causality = artifact.causality
+    ? 'lookup: ' + artifact.causality.producer + ' → ' + artifact.causality.consumer
+      + ' · artifact source: ' + artifact.causality.source_type
+      + ' · absent: ' + artifact.causality.absence_reason
+    : null
+  return [causality, applicability].filter(Boolean).join(' · ') || '—'
+}
+
 function artifactLink(run, artifact) {
+  const explanation = artifactApplicabilityText(artifact)
   return el('li', {}, [
     artifactAnchor(run, artifact.path, artifact.name),
-    artifact.missing ? tag('missing', 'red') : null,
+    artifactStateTag(artifact),
     el('span', { cls: 'sz', text: bytes(artifact.bytes) }),
+    explanation ? el('span', { cls: 'muted', text: explanation }) : null,
   ])
 }
 
@@ -949,7 +980,10 @@ function agentFileTable(run, rows) {
     body.appendChild(el('tr', {}, [
       el('td', { cls: 'agent', text: row.agent_name || 'unnamed' }),
       el('td', { cls: 'nowrap fainter', text: 'attempt ' + row.attempt }),
-      el('td', {}, [artifactAnchor(run, row.path, basename(row.path))]),
+      el('td', {}, [
+        artifactAnchor(run, row.path, basename(row.path)),
+        typeof row.bytes === 'number' ? el('span', { cls: 'sz', text: bytes(row.bytes) }) : null,
+      ]),
     ]))
   }
   return el('table', { cls: 'prompts' }, [
@@ -973,7 +1007,9 @@ function agentFileBlock(run, rows, heading) {
 // names two files.
 function promptsBlock(run, prompts) {
   const rows = (prompts || []).flatMap((prompt) => [
-    prompt.prompt_path ? { attempt: prompt.attempt, agent_name: prompt.agent_name, path: prompt.prompt_path } : null,
+    prompt.prompt_path
+      ? { attempt: prompt.attempt, agent_name: prompt.agent_name, path: prompt.prompt_path, bytes: prompt.prompt_bytes }
+      : null,
     prompt.manifest_path ? { attempt: prompt.attempt, agent_name: prompt.agent_name, path: prompt.manifest_path } : null,
   ].filter(Boolean))
   return agentFileBlock(run, rows, 'agent prompts dispatched from this phase')
@@ -987,6 +1023,26 @@ function agentOutputsBlock(run, outputs) {
     .filter((output) => output.output_path)
     .map((output) => ({ attempt: output.attempt, agent_name: output.agent_name, path: output.output_path }))
   return agentFileBlock(run, rows, 'files subagents wrote back to this phase')
+}
+
+function executionModeBlock(phase) {
+  if (!phase.execution_mode) return null
+  const steps = (phase.execution_steps || []).map((step) => el('li', {}, [
+    el('span', { cls: 'key', text: step.name || 'unnamed step' }),
+    step.counts ? el('span', { cls: 'muted', text: Object.entries(step.counts)
+      .map(([name, value]) => name + ': ' + value).join(' · ') }) : null,
+  ]))
+  return el('div', { cls: 'blk' }, [
+    el('h4', { text: 'execution mode' }),
+    el('div', {}, [
+      tag(phase.execution_mode, 'cyan'),
+      phase.expected_llm_calls === null || phase.expected_llm_calls === undefined
+        ? tag('LLM expectation not recorded', 'amber')
+        : tag(phase.expected_llm_calls + ' LLM expected', phase.expected_llm_calls === 0 ? 'green' : null),
+    ]),
+    el('p', { cls: 'muted', text: phase.execution_mode_reason || 'no execution-mode reason recorded' }),
+    steps.length ? el('ul', { cls: 'flist' }, steps) : null,
+  ])
 }
 
 // The annotations already recorded against one target, from the store the run
@@ -1094,7 +1150,7 @@ function llmBlock(run, calls) {
       el('td', { cls: 'num' }, [call.tokens_total === null
         ? el('span', { cls: 'fainter', title: call.tokens_reason || '', text: 'unmeasured' })
         : el('span', { text: num(call.tokens_total) + (call.token_source ? ' (' + call.token_source + ')' : '') })]),
-      el('td', { cls: 'num nowrap', text: dur(call.duration_ms) }),
+      el('td', { cls: 'num nowrap', text: dur(call.duration_ms) + ' · ' + (call.timing_source || 'unavailable') }),
       el('td', {}, [tag(call.lifecycle, call.lifecycle === 'dispatched' ? 'amber' : null)]),
       el('td', {}, [agentPathCell(run, call.prompt_path)]),
       el('td', {}, [agentPathCell(run, call.manifest_path)]),
@@ -1297,6 +1353,9 @@ function phaseRow(run, phase) {
       .concat(phase.attempts.map((attempt, position) => attemptBlock(run, phase, attempt, phase.attempts[position + 1])))))
   }
 
+  const executionMode = executionModeBlock(phase)
+  if (executionMode) body.appendChild(executionMode)
+
   if (phase.llm_calls.length) {
     body.appendChild(el('div', { cls: 'blk' }, [el('h4', { text: 'agent calls' }), llmBlock(run, phase.llm_calls)]))
   }
@@ -1467,7 +1526,17 @@ function headlineCallout(headline) {
   // The sentence that decides whether a reader panics. It states the three
   // tallies separately and never sums them.
   const cls = headline.phases_failed > 0 ? 'red' : headline.outstanding > 0 ? 'amber' : ''
+  const tokenGap = headline.llm_tokens_unmeasured_calls
+  const tokenLabel = headline.llm_tokens_total === null || headline.llm_tokens_total === undefined
+    ? null
+    : num(headline.llm_tokens_total) + ' tokens · ' + (headline.llm_tokens_source || 'source unmeasured')
+      + (typeof tokenGap === 'number' ? ' · ' + tokenGap + ' calls unmeasured' : '')
   return el('div', { cls: 'callout ' + cls }, [
+    el('div', { style: 'margin-bottom:8px' }, [
+      typeof headline.wall_clock_ms === 'number' ? tag('wall clock ' + dur(headline.wall_clock_ms), 'cyan') : null,
+      tokenLabel ? tag(tokenLabel, tokenGap > 0 ? 'amber' : 'cyan') : null,
+      typeof headline.llm_cost_usd === 'number' ? tag('$' + headline.llm_cost_usd.toFixed(2), 'green') : null,
+    ]),
     el('b', { text: 'How to read this run. ' }),
     headline.phases_total + ' phases were reserved by the pipeline: ' + headline.phases_closed + ' closed, '
     + headline.phases_not_run + ' never opened, ' + headline.phases_failed + ' ended in failure. ',
@@ -1601,6 +1670,56 @@ function runRecordCard(run, source) {
       row('advisories', advisoryText),
       row('blocking issues', (run.blocking_issues || []).map((issue) => issue.message || issue.reason || JSON.stringify(issue)).join(' | ')),
     ))]),
+  ])
+}
+
+function findingsSummaryCard(run, summary) {
+  if (!summary) return el('div', { cls: 'card' }, [
+    el('div', { cls: 'card-hd' }, [el('h3', { text: 'Findings' })]),
+    el('div', { cls: 'card-bd' }, [el('p', { cls: 'none', text: 'findings summary was not recorded for this run' })]),
+  ])
+  const total = Number(summary.total) || 0
+  const rows = summary.units || []
+  const authoritativeFailed = summary.authoritative_input_status === 'malformed'
+    || summary.authoritative_input_status === 'unreadable'
+  const totalText = authoritativeFailed
+    ? 'Findings total not verified'
+    : (total === 0 ? '0 findings captured' : total + (total === 1 ? ' finding captured' : ' findings captured'))
+  const badgeText = authoritativeFailed
+    ? 'findings telemetry invalid'
+    : total + (total === 1 ? ' finding captured' : ' findings captured')
+  const body = el('tbody')
+  for (const unit of rows) {
+    body.appendChild(el('tr', {}, [
+      el('td', { text: unit.unit_id || 'unknown unit' }),
+      el('td', { text: unit.unit_type || 'unknown' }),
+      el('td', { text: (unit.finding_types || []).join(', ') || 'unknown' }),
+      el('td', { cls: 'num', text: String(unit.count || 0) }),
+      el('td', {}, [unit.artifact_path
+        ? artifactAnchor(run, unit.artifact_path, basename(unit.artifact_path))
+        : el('span', { cls: 'fainter', text: '—' })]),
+    ]))
+  }
+  return el('div', { cls: 'card' }, [
+    el('div', { cls: 'card-hd' }, [
+      el('h3', { text: 'Findings' }), el('span', { cls: 'spacer' }),
+      tag(badgeText, authoritativeFailed ? 'red' : (total === 0 ? 'green' : 'cyan')),
+    ]),
+    el('div', { cls: 'card-bd' }, [
+      el('p', { text: totalText }),
+      el('p', { cls: 'fainter', text: 'Reconciliation: ' + (summary.reconciliation_status || 'not recorded')
+        + ' · ' + (summary.attributed_count || 0) + '/' + (summary.consolidated_count || 0) + ' attributed' }),
+      authoritativeFailed && (summary.reconciliation_errors || []).length > 0
+        ? el('p', { cls: 'red', text: 'Errors: ' + summary.reconciliation_errors.join(' | ') })
+        : null,
+      rows.length === 0 ? null : el('table', {}, [
+        el('thead', {}, [el('tr', {}, [
+          el('th', { text: 'Unit' }), el('th', { text: 'Kind' }), el('th', { text: 'Finding type' }),
+          el('th', { cls: 'num', text: 'Count' }), el('th', { text: 'Artifact' }),
+        ])]),
+        body,
+      ]),
+    ]),
   ])
 }
 
@@ -2190,6 +2309,7 @@ function renderL2() {
       ]),
       el('div', {}, [
         runRecordCard(view.run, state.detailSource),
+        findingsSummaryCard(view.run, view.findings_summary),
         runtimeEvidenceCard(view.runtime_evidence),
         operatorRequestCard(view.run.operator_request),
         annotationCard(view.run),
@@ -2272,15 +2392,8 @@ function renderArtifacts() {
       el('td', {}, [tag(artifact.origin, origin.cls)]),
       el('td', { cls: 'muted', text: attributed.join(', ') || '—' }),
       el('td', { cls: 'num nowrap', text: bytes(artifact.bytes) }),
-      el('td', {}, artifact.missing ? [tag('missing', 'red')] : [el('span', { cls: 'fainter', text: '—' })]),
-      el('td', { cls: 'muted', text: artifact.causality
-        ? 'producer: ' + artifact.causality.producer
-          + ' · consumer: ' + artifact.causality.consumer
-          + ' · source: ' + artifact.causality.source_type
-          + ' · condition: ' + artifact.causality.activation_condition
-          + ' · absent: ' + artifact.causality.absence_reason
-          + ' · impact: ' + artifact.causality.impact
-        : '—' }),
+      el('td', {}, [artifactStateTag(artifact)]),
+      el('td', { cls: 'muted', text: artifactExplanationText(artifact) }),
     ]))
   }
 
@@ -2379,11 +2492,18 @@ function $L3(artifact, status, servedSha, text) {
 function artifactViewerContent(run, artifact, status, text) {
   const node = el('div', { cls: 'viewer-bd' })
   if (status === 200 && text && text.kind === 'image') {
-    node.appendChild(el('img', {
+    const error = el('p', { cls: 'none' })
+    const image = el('img', {
       src: text.objectUrl,
       alt: artifact.name || 'PNG artifact',
       style: 'display:block;max-width:100%;height:auto;margin:0 auto',
-    }))
+      on: { error: () => {
+        error.textContent = (artifact.name || 'PNG artifact') + ' could not be decoded as an image.'
+        error.className = 'callout red'
+      } },
+    })
+    node.appendChild(image)
+    node.appendChild(error)
     return node
   }
   if (status === 200 && text && text.kind === 'markdown') {

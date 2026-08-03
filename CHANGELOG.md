@@ -1,4 +1,4 @@
-## [0.16.2.0] - 2026-08-03
+## [0.16.3.0] - 2026-08-03
 
 ### Added
 
@@ -9,6 +9,22 @@
 ### Changed
 
 - **Production retrieval exposes pre-ranking governance reasons.** Status, cutoff, snapshot, same-feature, excluded-key, facet, and type decisions are partitioned before ranking, while Phase 0 and Phase 4.5 forward optional pinned replay context without changing normal-run behavior.
+
+## [0.16.2.0] - 2026-08-03
+
+### Added
+
+- **QA-browser v3 runs expose their real execution topology.** Deterministic projections, approval outcomes, inventory reuse, prompt sizes, artifact applicability, unit findings, and timing provenance are recorded in trace/report data and rendered without fabricated agent calls.
+- **BCIN-8194 has a reproducible annotation exit gate.** The verifier binds a finalized proxy-backed run to its execution contract, both required campaigns, structured subscription navigation evidence, exact usage totals, bounded PNG snapshots, and a complete visual-review manifest.
+
+### Fixed
+
+- **Subscription execution is bounded and evidence-backed.** Navigation targets the exact Library sidebar item, permits at most one recovery, and promotes success only from ordered, distinct, decodable screenshots confined to the scenario evidence root.
+- **Pilot reporting now fails closed on incomplete or contradictory evidence.** Invalid v3 topology, malformed findings, mismatched finding identities, contradictory final reports, missing timing sources, trace measurement failures, stale artifacts, and uncorroborated inventory reuse can no longer appear as a clean pass.
+
+### Security
+
+- **Generated evidence and usage sidecars stay inside the selected run.** Canonical path containment, safe labels, no-follow image reads, bounded decompression, and complete gate binding reject forged trace paths, symlink escapes, truncated images, and partial A3 attestations.
 
 ## [0.16.1.0] - 2026-08-03
 

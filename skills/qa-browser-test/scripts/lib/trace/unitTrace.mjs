@@ -89,7 +89,7 @@ export function buildUnitLlmRecord({ runId, stage, attempt, unit, runDir, meta, 
   const generation = Number.isInteger(meta?.attempt) ? meta.attempt : null
   const resultPath = meta?.result_path ? join(runDir ?? '', meta.result_path) : null
 
-  return {
+  const record = {
     ...buildLlmRecord({
       runId,
       stage,
@@ -115,6 +115,11 @@ export function buildUnitLlmRecord({ runId, stage, attempt, unit, runDir, meta, 
     }),
     unit,
     unit_generation: generation,
+  }
+  return {
+    ...record,
+    duration_ms: Number.isFinite(usage?.duration_ms) ? usage.duration_ms : null,
+    timing_source: usage?.timing_source ?? meta?.timing_source ?? null,
   }
 }
 

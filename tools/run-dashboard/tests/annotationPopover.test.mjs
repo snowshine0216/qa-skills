@@ -265,11 +265,14 @@ describe('phase annotation entry', () => {
     })
     expect(error.querySelector('.err-hd').firstElementChild).toBe(error.querySelector('.annotate'))
 
+    const host = win.document.createElement('div')
+    host.dataset.testHost = 'artifact-controls'
     const artifacts = win.document.createElement('div')
     artifacts.id = 'artifacts'
     const count = win.document.createElement('span')
     count.id = 'artcount'
-    win.document.body.append(artifacts, count)
+    host.append(artifacts, count)
+    win.document.body.append(host)
     setDetail({
       ...view,
       artifacts: [{
@@ -281,6 +284,37 @@ describe('phase annotation entry', () => {
     win.renderArtifacts()
     const artifactRow = artifacts.querySelector('tbody tr')
     expect(artifactRow.firstElementChild.querySelector('.annotate')).not.toBeNull()
+  })
+
+  it('renders neutral artifact applicability and its source in the main table', () => {
+    const view = detail()
+    const host = win.document.createElement('div')
+    host.dataset.testHost = 'artifact-applicability'
+    host.innerHTML = '<div id="artifacts"></div><span id="artcount"></span>'
+    win.document.body.appendChild(host)
+    setDetail({
+      ...view,
+      artifacts: [{
+        path: '/runs/v3_user_feedback.md', rel_path: 'v3_user_feedback.md', name: 'v3_user_feedback.md',
+        origin: 'referenced', touched_by: [{ key: 'user_plan_approval::1' }], bytes: null,
+        artifact_state: 'skipped', artifact_state_source: 'trace', missing: false,
+        applicability_reason: '--skip-confirm accepted the snapshot',
+        activation_condition: 'operator rejects snapshot', impact: 'none', causality: null,
+      }],
+      artifact_totals: { total: 1 }, artifact_scan: { ran: true },
+    })
+
+    win.renderArtifacts()
+
+    const cells = [...host.querySelectorAll('tbody td')].map((cell) => cell.textContent)
+    expect(cells).toContain('referenced')
+    expect(cells).toContain('user_plan_approval::1')
+    expect(cells).toContain('skipped')
+    expect(cells.at(-1)).toContain('source: trace')
+    expect(cells.at(-1)).toContain('reason: --skip-confirm accepted the snapshot')
+    expect(cells.at(-1)).toContain('activation: operator rejects snapshot')
+    expect(cells.at(-1)).toContain('impact: none')
+    expect(cells.at(-1)).not.toBe('—')
   })
 
   it('refreshes current annotations when the chooser opens', async () => {

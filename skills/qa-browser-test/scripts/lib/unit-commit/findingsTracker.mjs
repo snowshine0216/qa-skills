@@ -50,7 +50,7 @@ export async function readSharedFindingsForUnit(sharedFindingsPath, unitId) {
 // a populated findings.jsonl sits next to it.
 export function formatFindingsSection({ rows = [], consolidatedCount = 0 } = {}) {
   const attributed = rows.reduce((sum, r) => sum + (r.count ?? 0), 0)
-  if (consolidatedCount === 0 && rows.length === 0) return ''
+  if (consolidatedCount === 0 && rows.length === 0) return '0 findings captured\n\nReconciliation: reconciled'
 
   const parts = [`Total findings captured (consolidated): ${consolidatedCount}`]
   if (rows.length > 0) {

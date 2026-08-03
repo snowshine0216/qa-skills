@@ -187,6 +187,20 @@ describe('buildUnitLlmRecord — missing artifacts', () => {
     expect(record.tokens.value).toEqual({ input: 4038, output: 1515, cache_read: 0, cache_creation: 0 })
     expect(record.token_source).toBe('estimated_chars_div_4')
   })
+
+  it('carries fallback timing from the same usage sidecar as the unit tokens', () => {
+    const record = buildUnitLlmRecord({
+      ...at,
+      meta: { agent_name: 'qa-scenario-executor', attempt: 1, timing_source: 'orchestrator_envelope' },
+      usage: {
+        model: 'claude-opus-4-7', input_tokens: 1, output_tokens: 1,
+        tokens_source: 'estimated_chars_div_4', duration_ms: 120_000,
+        timing_source: 'orchestrator_envelope',
+      },
+    })
+    expect(record.duration_ms).toBe(120_000)
+    expect(record.timing_source).toBe('orchestrator_envelope')
+  })
 })
 
 describe('readUnitArtifacts', () => {

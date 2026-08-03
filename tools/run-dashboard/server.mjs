@@ -53,7 +53,7 @@ import { resolveMainRepoRoot } from '../../lib/run-trace/paths.mjs'
 import { isMainModule } from '../../lib/isMainModule.mjs'
 import { scanRunDir } from './runDirScan.mjs'
 import { skillProfile } from './skillRegistry.mjs'
-import { resolveExecutionContract } from '../../lib/run-trace/executionContract.mjs'
+import { resolveExecutionContract, resolveExecutionEvidence } from '../../lib/run-trace/executionContract.mjs'
 import { credentialFindingsInText } from '../../lib/credentialExposure.mjs'
 import { discoverCredentialValues } from '../../lib/credentialExposureIo.mjs'
 import { renderMarkdown } from './markdownRenderer.mjs'
@@ -240,7 +240,7 @@ function computed(runDir, skill) {
 // change provisional markers, diagnostics, advisories, flags, status, or the
 // effective phase without appending a trace line, so trace-only freshness can
 // serve an explanatory payload that is known stale.
-const REPORT_INPUT_FILES = ['trace.jsonl', 'cost_events.jsonl', 'events.jsonl', 'run.json', 'task.json']
+const REPORT_INPUT_FILES = ['trace.jsonl', 'cost_events.jsonl', 'events.jsonl', 'run.json', 'task.json', 'findings_summary.json']
 
 // `null` for "could not look", 0 for "not there". Collapsing them to 0 made a
 // stat failure — a dangling symlink, an EIO — read as "this file is older than
@@ -351,6 +351,11 @@ function routeRun(res, { mainRoot }, skill, feature, runId) {
   const executionContract = skill === 'qa-browser-test'
     ? resolveExecutionContract({ coverageManifest, sourcePath: manifestPath, scannedFiles: scanned.files })
     : null
+  const executionEvidence = skill === 'qa-browser-test'
+    ? resolveExecutionEvidence(collectRunInputs(found.run_dir, {
+        costEventsFilename: skillProfile(skill).costEvents,
+      }))
+    : null
   const readOptionalJson = (relativePath) => {
     const path = join(found.run_dir, relativePath)
     if (!existsSync(path)) return null
@@ -366,6 +371,7 @@ function routeRun(res, { mainRoot }, skill, feature, runId) {
     phaseNotes: skillProfile(skill).phaseNotes,
     scanned,
     executionContract,
+    executionEvidence,
     runtimeEvidence,
   })
   if (!detail) return sendError(res, 404, 'NO_REPORT', `${runId} has no report and none could be computed`)
