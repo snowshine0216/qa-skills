@@ -52,6 +52,9 @@ bash skills/strategy-knowledge/scripts/run.sh collect --source qa-browser-test -
 
 # Compile raw output into a wiki article (two passes — emit manifest, then --llm-output)
 bash skills/strategy-knowledge/scripts/run.sh compile --source qa-browser-test --run BCIN-1234
+
+# Inspect the configured Confluence source (root page comes from config)
+bash skills/strategy-knowledge/scripts/run.sh sync-confluence --show-config
 ```
 
 ## Commands
@@ -89,6 +92,18 @@ List all articles in the knowledge base. Reads from `_catalog.json`.
 
 Scan source skill output directories for uncollected raw output.
 Reports what can be collected without performing any action.
+
+### `sync-confluence [--source <source-id>] [--show-config]`
+
+Resolve an offline-corpus source from
+`config/confluence-sources.json`. The default source requires no root-page
+argument. `--root-page-id` is rejected because source roots are config-owned.
+
+Stage 0 supports the read-only `--show-config` contract. Incremental discovery,
+attachments, XMind conversion, resume, and release-scoped sync are delivered in
+the later stages of the approved corpus plan. See
+[`references/offline-corpus-contract.md`](references/offline-corpus-contract.md)
+for governance and taxonomy boundaries.
 
 ### `collect --source <skill> --run <key>`
 
@@ -198,6 +213,15 @@ Content with [[wikilinks]] to other articles.
 
 - **domain**: How features work (prompt types, report behavior, API contracts)
 - **operational**: How to test them (selectors, navigation patterns, session handling)
+
+### Structured facets
+
+New offline-corpus artifacts distinguish execution plane, client surface,
+backend component, product object, quality dimension, and source artifact kind.
+In particular, `server` is an execution plane; iServer and Modeling Service are
+backend components; `document` is a product object; and an attached document is
+a `document-file` source artifact. Flat compatibility tags are derived from
+these facets.
 
 ### Status Values
 

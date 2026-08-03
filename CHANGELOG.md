@@ -1,3 +1,18 @@
+## [0.15.96.0] - 2026-08-03
+
+### Added
+
+- **Confluence knowledge sources are config-owned.** `strategy-knowledge sync-confluence --show-config` resolves the default CQT root, worker limits, and approval policy without accepting an ad hoc root-page ID.
+- **Offline knowledge artifacts use orthogonal structured facets.** Execution planes, client surfaces, backend components, product objects including documents, quality dimensions, and source artifact kinds project deterministic compatibility tags.
+
+### Changed
+
+- **Repository-root `knowledge/` is the only runtime knowledge tree.** Three legacy articles/templates moved with a committed SHA-256 migration manifest and verifier.
+
+### Security
+
+- **Source registries reject credential-like keys at any nesting depth.** Backend aliases and lifecycle values are validated, while unknown service mentions remain explicit for review.
+
 ## [0.15.95.0] - 2026-08-03
 
 ### Added

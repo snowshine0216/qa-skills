@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "legacy_root": "skills/strategy-knowledge/knowledge",
+  "canonical_root": "knowledge",
+  "entries": [
+    {
+      "legacy_path": "skills/strategy-knowledge/knowledge/domain/library-dashboard-text-hyperlink.md",
+      "canonical_path": "knowledge/domain/library-dashboard-text-hyperlink.md",
+      "expected_sha256": "a78d6620757d9c9c556f86ebbb9d61ccbc689e7876fe7c543767ce56b2d85b4d"
+    },
+    {
+      "legacy_path": "skills/strategy-knowledge/knowledge/cross_functional/_template.md",
+      "canonical_path": "knowledge/cross_functional/_template.md",
+      "expected_sha256": "364282b5ac66201cd6367b70dd354779a19d6cc6cfb707a1643d83337b0db3b9"
+    },
+    {
+      "legacy_path": "skills/strategy-knowledge/knowledge/cross_functional/_template_cross_cut_ac.md",
+      "canonical_path": "knowledge/cross_functional/_template_cross_cut_ac.md",
+      "expected_sha256": "f71837a5c28f9465de7bc883a4c97803e0ab817b225eb2002278b1f0aca7da2b"
+    }
+  ]
+}

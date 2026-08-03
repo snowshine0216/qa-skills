@@ -1,0 +1,55 @@
+{
+  "schema_version": 1,
+  "components": [
+    {
+      "id": "intelligence-server",
+      "aliases": ["iserver", "intelligence server", "intelligence-server"],
+      "status": "active"
+    },
+    {
+      "id": "modeling-service",
+      "aliases": ["modeling service", "modeling-service"],
+      "status": "active"
+    },
+    {
+      "id": "library-server",
+      "aliases": ["library server", "library-server"],
+      "status": "active"
+    },
+    {
+      "id": "web-server",
+      "aliases": ["web server", "web-server"],
+      "status": "active"
+    },
+    {
+      "id": "admin-rest",
+      "aliases": ["admin rest", "admin-rest"],
+      "status": "active"
+    },
+    {
+      "id": "distribution-services",
+      "aliases": ["distribution services", "distribution-services"],
+      "status": "active"
+    },
+    {
+      "id": "export-engine",
+      "aliases": ["export engine", "export-engine"],
+      "status": "active"
+    },
+    {
+      "id": "identity-service",
+      "aliases": ["identity service", "identity-service"],
+      "status": "active"
+    },
+    {
+      "id": "collaboration-server",
+      "aliases": ["collaboration server", "collaboration-server"],
+      "status": "active"
+    },
+    {
+      "id": "platform-analytics",
+      "aliases": ["platform analytics", "platform-analytics"],
+      "status": "active"
+    }
+  ]
+}

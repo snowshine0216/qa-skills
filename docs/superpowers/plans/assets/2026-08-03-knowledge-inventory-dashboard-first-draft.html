@@ -1,0 +1,2420 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; style-src 'unsafe-inline' blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; img-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; font-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; media-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; worker-src blob:; connect-src blob: data:; frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Knowledge Inventory Dashboard Review Mockup</title>
+<style>:root{color-scheme:light dark;background:light-dark(rgb(255 255 255), rgb(24 24 24))}html,body{margin:0}body{box-sizing:border-box;padding:1rem;background:inherit}iframe{display:block;width:100%;height:calc(100vh - 2rem);margin:0 auto;border:0}</style>
+</head>
+<body>
+<iframe sandbox="allow-scripts" referrerpolicy="no-referrer" title="Knowledge Inventory Dashboard Review Mockup" srcdoc="&lt;!doctype html&gt;
+&lt;html lang=&quot;en&quot;&gt;
+&lt;head&gt;
+&lt;meta charset=&quot;utf-8&quot;&gt;
+&lt;meta name=&quot;viewport&quot; content=&quot;width=device-width, initial-scale=1&quot;&gt;
+&lt;meta name=&quot;referrer&quot; content=&quot;no-referrer&quot;&gt;
+&lt;meta http-equiv=&quot;Content-Security-Policy&quot; content=&quot;default-src &#x27;none&#x27;; script-src &#x27;unsafe-inline&#x27; &#x27;unsafe-eval&#x27; &#x27;wasm-unsafe-eval&#x27; blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; style-src &#x27;unsafe-inline&#x27; blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; img-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; font-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; media-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; worker-src blob:; connect-src blob: data:; frame-src &#x27;none&#x27;; object-src &#x27;none&#x27;; base-uri &#x27;none&#x27;; form-action &#x27;none&#x27;&quot;&gt;
+&lt;title&gt;Knowledge Inventory Dashboard Review Mockup&lt;/title&gt;
+&lt;style&gt;:root {
+  color-scheme: light dark;
+  background-color: var(
+    --background,
+    var(--color-background-primary, light-dark(rgb(255 255 255), rgb(24 24 24)))
+  ) !important;
+
+  /* Agent-facing contract; keep in sync with SKILL.md. */
+  --background: var(
+    --color-background-primary,
+    light-dark(rgb(255 255 255), rgb(24 24 24))
+  );
+  --foreground: var(
+    --color-text-primary,
+    light-dark(rgb(26 28 31), rgb(255 255 255))
+  );
+  --card: color-mix(in oklab, var(--foreground) 5%, var(--background));
+  --card-foreground: var(
+    --color-text-primary,
+    light-dark(rgb(26 28 31), rgb(255 255 255))
+  );
+  --popover: var(
+    --color-background-secondary,
+    light-dark(rgb(255 255 255), rgb(45 45 45))
+  );
+  --popover-foreground: var(
+    --color-text-primary,
+    light-dark(rgb(26 28 31), rgb(255 255 255))
+  );
+  --primary: var(
+    --color-text-info,
+    light-dark(rgb(51 156 255), rgb(131 195 255))
+  );
+  --primary-foreground: var(
+    --color-text-inverse,
+    light-dark(rgb(255 255 255), rgb(13 13 13))
+  );
+  --secondary: var(
+    --color-background-secondary,
+    light-dark(rgb(255 255 255 / 96%), rgb(54 54 54 / 96%))
+  );
+  --secondary-foreground: var(
+    --color-text-primary,
+    light-dark(rgb(26 28 31), rgb(255 255 255))
+  );
+  --muted: color-mix(in srgb, var(--foreground) 10%, transparent);
+  --muted-foreground: var(
+    --color-text-secondary,
+    light-dark(rgb(26 28 31 / 49.4%), rgb(255 255 255 / 49.8%))
+  );
+  --accent: var(
+    --color-background-info,
+    light-dark(rgb(229 242 255), rgb(13 39 63))
+  );
+  --accent-foreground: var(
+    --color-text-info,
+    light-dark(rgb(51 156 255), rgb(131 195 255))
+  );
+  --destructive: var(
+    --color-text-warning,
+    light-dark(rgb(226 85 7), rgb(255 133 73))
+  );
+  --border: var(
+    --color-border-secondary,
+    light-dark(rgb(26 28 31 / 8%), rgb(255 255 255 / 8.2%))
+  );
+  --input: var(
+    --color-border-primary,
+    light-dark(
+      rgb(26 28 31 / 11.8%),
+      color-mix(in oklab, rgb(0 0 0) 10%, transparent)
+    )
+  );
+  --ring: var(
+    --color-ring-primary,
+    light-dark(rgb(51 156 255), rgb(131 195 255 / 76%))
+  );
+  --font-size-base: var(--font-text-md-size, 14px);
+  --red: light-dark(rgb(186 38 35), rgb(250 66 62));
+  --green: light-dark(rgb(0 162 64), rgb(64 201 119));
+  --viz-series-1: var(--primary);
+  --viz-series-2: light-dark(rgb(243 136 59), rgb(245 154 86));
+  --viz-series-3: light-dark(rgb(93 201 119), rgb(116 213 139));
+  --viz-series-4: light-dark(rgb(235 119 177), rgb(240 143 192));
+  --viz-series-5: light-dark(rgb(155 121 236), rgb(170 145 239));
+  --viz-series-6: light-dark(rgb(58 185 177), rgb(90 203 194));
+
+  /* Internal implementation variables; not part of the agent contract. */
+  --font-sans: -apple-system, system-ui, &quot;Segoe UI&quot;, sans-serif;
+  --font-mono:
+    ui-monospace, SFMono-Regular, &quot;SF Mono&quot;, Menlo, Consolas, &quot;Liberation Mono&quot;,
+    monospace;
+  --font-size-normal: max(11px, var(--font-size-base));
+  --font-size-tooltip: calc(var(--font-size-base) - 1px);
+  --font-size-small: max(11px, calc(var(--font-size-base) - 2px));
+  --font-size-h1: calc(var(--font-size-normal) * 1.7142857143);
+  --font-size-h2: calc(var(--font-size-normal) * 1.4285714286);
+  --font-size-h3: calc(var(--font-size-normal) * 1.2857142857);
+  --font-weight-normal: 430;
+  --font-weight-medium: 500;
+  --line-height-normal: calc(var(--font-size-normal) * 1.5);
+  --line-height-tooltip: calc(var(--font-size-tooltip) * 1.4285714286);
+  --line-height-small: calc(var(--font-size-small) + 4px);
+  --radius: var(--border-radius-lg, 12.5px);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-2xl: calc(var(--radius) * 1.6);
+  --radius-full: 9999px;
+  --shadow-sm: 0 1px 2px -1px rgb(0 0 0 / 8%);
+  --checkmark-image: url(&quot;data:image/svg+xml,%3Csvg xmlns=&#x27;http://www.w3.org/2000/svg&#x27; viewBox=&#x27;0 0 17 17&#x27;%3E%3Cpath d=&#x27;M12.8961 3.64101C13.1297 3.41418 13.4984 3.37523 13.7779 3.56581C14.0571 3.75635 14.1554 4.11331 14.0299 4.41347L13.9615 4.53847L7.71151 13.7045C7.59411 13.8767 7.4063 13.9877 7.19881 14.0072C6.99136 14.0267 6.78564 13.9533 6.63826 13.806L2.88826 10.056L2.79842 9.9457C2.6192 9.67407 2.64927 9.30496 2.88826 9.06581C3.12738 8.82669 3.49647 8.79676 3.76815 8.97597L3.8785 9.06581L7.03084 12.2182L12.8053 3.74941L12.8961 3.64101Z&#x27;/%3E%3C/svg%3E&quot;);
+
+  /* Legacy aliases; not part of the current agent contract. */
+  --viz-bg: transparent;
+  --viz-panel: var(--card);
+  --viz-border: var(--border);
+  --viz-text: var(--foreground);
+  --viz-muted: var(--muted-foreground);
+  --viz-accent: var(--primary);
+  --viz-accent-text: var(--primary-foreground);
+  --viz-accent-bg: var(--accent);
+  --viz-font-size: var(--font-size-base);
+  --viz-warning: var(--destructive);
+}
+
+:root[data-theme=&quot;light&quot;] {
+  color-scheme: light;
+}
+
+:root[data-theme=&quot;dark&quot;] {
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html &gt; body {
+  /* Preserve MCP aliases for older inline renderers without creating :root cycles. */
+  --color-background-primary: var(
+    --background,
+    light-dark(rgb(255 255 255), rgb(24 24 24))
+  );
+  --color-text-primary: var(
+    --foreground,
+    light-dark(rgb(26 28 31), rgb(255 255 255))
+  );
+  --color-border-secondary: var(
+    --border,
+    light-dark(rgb(26 28 31 / 8%), rgb(255 255 255 / 8.2%))
+  );
+
+  margin: 0;
+  padding: 5px;
+  color: var(--foreground);
+  background: transparent !important;
+  font-family: var(--font-sans);
+  font-size: var(--font-size-normal);
+  font-weight: var(--font-weight-normal);
+  line-height: var(--line-height-normal);
+}
+
+a {
+  color: color-mix(in srgb, var(--viz-accent) 80%, var(--viz-text) 20%);
+  cursor: pointer;
+  font-weight: var(--font-weight-medium, 500);
+  text-decoration: none;
+  text-underline-offset: 2px;
+}
+
+a:is(:hover, :focus-visible) {
+  text-decoration-line: underline;
+  text-decoration-style: dashed;
+  text-decoration-thickness: 0.5px;
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6,
+p {
+  margin-block: 0;
+}
+
+h1 {
+  font-size: var(--font-size-h1);
+  font-weight: var(--font-weight-medium);
+  line-height: 1.25;
+}
+
+h2 {
+  font-size: var(--font-size-h2);
+  font-weight: var(--font-weight-medium);
+  line-height: 1.25;
+}
+
+h3,
+h4,
+h5,
+h6 {
+  font-size: var(--font-size-h3);
+  font-weight: var(--font-weight-medium);
+  line-height: 1.3;
+}
+
+b,
+strong,
+th {
+  font-weight: var(--font-weight-medium);
+}
+
+code:not(pre code) {
+  display: inline;
+  padding: 1px 6px;
+  border-radius: var(--radius-sm);
+  corner-shape: superellipse(1.5);
+  background: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 0.92em;
+  overflow-wrap: anywhere;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  word-break: break-word;
+}
+
+.table-responsive {
+  width: 100%;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  color: var(--foreground);
+  font: inherit;
+  text-align: start;
+}
+
+.table :is(th, td) {
+  padding-block: 10px;
+  padding-inline: 0 24px;
+  overflow-wrap: anywhere;
+  border-bottom: 1px solid var(--border);
+  text-align: start;
+  vertical-align: top;
+}
+
+.table-responsive &gt; .table :is(th, td) {
+  overflow-wrap: break-word;
+}
+
+.table :is(th, td):last-child {
+  padding-inline-end: 0;
+}
+
+.table :is(caption, thead th) {
+  font-weight: 600;
+}
+
+.table thead th {
+  padding-block: 8px;
+  border-bottom-color: color-mix(in srgb, var(--foreground) 16%, transparent);
+}
+
+.table tbody tr:last-child :is(th, td) {
+  border-bottom: 0;
+}
+
+.table.table-sm :is(th, td) {
+  padding-block: 6px;
+}
+
+.table.table-sm :is(th, td):not(:last-child) {
+  padding-inline-end: 16px;
+}
+
+.table :is(.text-end, [align=&quot;right&quot;]) {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+.table :is(.text-center, [align=&quot;center&quot;]) {
+  text-align: center;
+}
+
+.table .text-nowrap {
+  white-space: nowrap;
+}
+
+#widget {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  padding: 0;
+  background: transparent !important;
+}
+
+.card {
+  min-width: 0;
+  padding: 12px;
+  overflow: hidden;
+  overflow-wrap: break-word;
+  border-radius: var(--radius-2xl);
+  corner-shape: superellipse(1.5);
+  color: var(--card-foreground);
+  background: var(--card);
+}
+
+#widget &gt; :not(.card) {
+  width: 100% !important;
+  max-width: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+.tooltip {
+  position: fixed;
+  z-index: 50;
+  top: 0;
+  left: 0;
+  width: max-content;
+  max-width: min(
+    20rem,
+    var(--tooltip-available-width, calc(100vw - 10px)),
+    calc(100vw - 10px)
+  );
+  max-height: min(
+    var(--tooltip-available-height, calc(100vh - 10px)),
+    calc(100vh - 10px)
+  );
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  corner-shape: superellipse(1.5);
+  color: var(--popover-foreground);
+  background: var(--popover);
+  box-shadow: none;
+  font-size: var(--font-size-tooltip);
+  line-height: var(--line-height-tooltip);
+  overflow-wrap: break-word;
+  white-space: normal;
+  pointer-events: none;
+  user-select: none;
+}
+
+.viz-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(max(180px, 24%), 1fr));
+  gap: 10px;
+}
+
+.viz-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.viz-stat-value {
+  font-size: var(--font-size-h2);
+  font-weight: var(--font-weight-medium);
+  line-height: 1.25;
+}
+
+.viz-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.viz-badge {
+  padding: 3px 8px;
+  border-radius: var(--radius-full);
+  color: var(--accent-foreground);
+  background: var(--accent);
+  font-weight: var(--font-weight-medium);
+}
+
+small,
+.text-small,
+.viz-badge {
+  font-size: var(--font-size-small);
+  line-height: var(--line-height-small);
+}
+
+.text-muted {
+  color: var(--muted-foreground);
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.viz-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.viz-controls &gt; .form-label {
+  display: grid;
+  min-width: min(100%, 260px);
+  flex: 1 1 280px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 2px 12px;
+  margin-bottom: 0;
+}
+
+.viz-controls &gt; .form-label &gt; :is(.form-control, .form-range, .form-select) {
+  grid-column: 1 / -1;
+}
+
+.btn,
+.form-check-input,
+.form-control,
+.form-range,
+.form-select {
+  font: inherit;
+}
+
+.btn {
+  appearance: button;
+  display: inline-flex;
+  inline-size: fit-content;
+  max-inline-size: 100%;
+  min-height: 28px;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  margin: 0;
+  padding: 0 8px;
+  -webkit-app-region: no-drag;
+  border: 1px solid var(--input);
+  border-radius: var(--radius-lg);
+  corner-shape: superellipse(1.5);
+  color: var(--secondary-foreground);
+  background: var(--secondary);
+  cursor: var(--cursor-interaction, pointer);
+  text-align: center;
+  text-decoration: none;
+  white-space: nowrap;
+  user-select: none;
+  -webkit-font-smoothing: antialiased;
+}
+
+.btn:is(.btn-block, .viz-tile) {
+  inline-size: 100%;
+}
+
+.btn.viz-tile {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+a.btn {
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.btn:not(:disabled):hover {
+  background: color-mix(in srgb, var(--foreground) 6%, var(--secondary));
+}
+
+.btn-primary {
+  border-color: transparent;
+  color: var(--primary-foreground);
+  background: var(--foreground);
+  background-clip: padding-box;
+}
+
+.btn-primary .text-muted {
+  color: color-mix(in srgb, var(--primary-foreground) 50%, transparent);
+}
+
+.btn-primary:not(:disabled):hover {
+  background: color-mix(in srgb, var(--foreground) 80%, transparent);
+  background-clip: padding-box;
+}
+
+.btn-ghost {
+  border-color: transparent;
+  color: var(--muted-foreground);
+  background: transparent;
+}
+
+.btn-ghost:not(:disabled):hover {
+  color: var(--foreground);
+  background: color-mix(in srgb, var(--foreground) 6%, var(--secondary));
+}
+
+.btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.4;
+}
+
+[data-lucide] {
+  stroke-width: 1.6;
+}
+
+.form-label {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--foreground);
+}
+
+.form-control {
+  display: block;
+  width: 100%;
+  min-height: 28px;
+  padding: 0 8px;
+  outline: none;
+  border: 1px solid var(--input);
+  border-radius: var(--radius-lg);
+  corner-shape: superellipse(1.5);
+  color: var(--foreground);
+  background: var(--secondary);
+}
+
+.form-control::placeholder {
+  color: var(--muted-foreground);
+}
+
+.form-control[type=&quot;file&quot;] {
+  padding: 0;
+  overflow: hidden;
+  cursor: var(--cursor-interaction, pointer);
+}
+
+.form-control[type=&quot;file&quot;]::file-selector-button {
+  min-height: 26px;
+  margin-right: 8px;
+  padding: 0 8px;
+  border: 0;
+  border-right: 1px solid var(--input);
+  color: var(--secondary-foreground);
+  background: var(--secondary);
+  cursor: inherit;
+  font: inherit;
+}
+
+.form-control[type=&quot;file&quot;]:not(:disabled):hover::file-selector-button {
+  background: color-mix(in srgb, var(--foreground) 6%, var(--secondary));
+}
+
+.form-control-color[type=&quot;color&quot;] {
+  width: 40px;
+  height: 28px;
+  padding: 3px;
+  cursor: var(--cursor-interaction, pointer);
+}
+
+.form-control-color[type=&quot;color&quot;]::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+
+.form-control-color[type=&quot;color&quot;]::-webkit-color-swatch {
+  border: 0;
+  border-radius: calc(var(--radius-lg) - 4px);
+  corner-shape: superellipse(1.5);
+}
+
+textarea.form-control {
+  height: auto;
+  min-height: 72px;
+  padding: 8px 10px;
+  resize: vertical;
+}
+
+.form-control:focus-visible {
+  border-color: var(--ring);
+  box-shadow: inset 0 0 0 1px var(--ring);
+}
+
+.form-control:disabled,
+.form-select:disabled {
+  cursor: not-allowed;
+  opacity: 0.4;
+}
+
+.form-select {
+  appearance: none;
+  display: block;
+  width: 100%;
+  min-height: 28px;
+  margin: 0;
+  padding: 0 32px 0 8px;
+  outline: none;
+  border: 1px solid var(--input);
+  border-radius: var(--radius-lg);
+  corner-shape: superellipse(1.5);
+  color: var(--foreground);
+  background-color: var(--secondary);
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--muted-foreground) 50%),
+    linear-gradient(135deg, var(--muted-foreground) 50%, transparent 50%);
+  background-position:
+    calc(100% - 14px) 50%,
+    calc(100% - 10px) 50%;
+  background-repeat: no-repeat;
+  background-size: 4px 4px;
+  cursor: var(--cursor-interaction, default);
+}
+
+.form-select:not(:disabled):hover {
+  background-color: color-mix(in srgb, var(--foreground) 6%, var(--secondary));
+}
+
+.form-select:focus-visible {
+  border-color: var(--ring);
+  box-shadow: inset 0 0 0 1px var(--ring);
+}
+
+.form-check {
+  display: flex;
+  min-height: 20px;
+  align-items: center;
+  gap: 6px;
+}
+
+.form-check-input {
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  flex: 0 0 auto;
+  margin: 0;
+  border: 1px solid var(--input);
+  color: var(--primary-foreground);
+  background-color: transparent;
+  cursor: var(--cursor-interaction, default);
+  transition:
+    background-color 150ms,
+    border-color 150ms,
+    box-shadow 150ms;
+}
+
+.form-check:not(.form-switch) .form-check-input[type=&quot;checkbox&quot;] {
+  border-color: var(--input);
+  border-radius: var(--radius-sm);
+  corner-shape: superellipse(1.5);
+  background-color: var(--secondary);
+  box-shadow: var(--shadow-sm);
+}
+
+.form-check:not(.form-switch)
+  .form-check-input:not(:disabled):not(:checked):hover {
+  background-color: var(--card);
+}
+
+.form-check:not(.form-switch) .form-check-input[type=&quot;checkbox&quot;]:checked {
+  border-color: var(--primary);
+  background-color: var(--primary);
+}
+
+.form-check:not(.form-switch)
+  .form-check-input[type=&quot;checkbox&quot;]:checked::before {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: var(--primary-foreground);
+  content: &quot;&quot;;
+  mask: var(--checkmark-image) center / 12px 12px no-repeat;
+}
+
+.form-check-input[type=&quot;radio&quot;] {
+  width: 14px;
+  height: 14px;
+  border-radius: var(--radius-full);
+}
+
+.form-check-input[type=&quot;radio&quot;]:checked {
+  border: 2px solid var(--primary);
+  background:
+    radial-gradient(circle, var(--primary-foreground) 0 2.5px, transparent 3px),
+    var(--primary);
+}
+
+.form-check:not(.form-switch) .form-check-input:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.form-check:not(.form-switch) .form-check-input:disabled {
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+.form-check:not(.form-switch) .form-check-input:disabled + .form-check-label {
+  cursor: not-allowed;
+}
+
+.form-switch .form-check-input:disabled,
+.form-switch .form-check-input:disabled + .form-check-label {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.form-check-label {
+  color: var(--foreground);
+  cursor: var(--cursor-interaction, default);
+}
+
+.form-switch .form-check-input {
+  position: relative;
+  width: 32px;
+  height: 20px;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: var(--muted);
+  box-shadow: none;
+  transition: background-color 200ms cubic-bezier(0, 0, 0.2, 1);
+}
+
+.form-switch .form-check-input::before {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 16px;
+  height: 16px;
+  box-sizing: border-box;
+  border: 1px solid light-dark(var(--primary-foreground), var(--foreground));
+  border-radius: var(--radius-full);
+  background: light-dark(var(--primary-foreground), var(--foreground));
+  box-shadow: var(--shadow-sm);
+  content: &quot;&quot;;
+  transform: translate(2px, -50%);
+  transition: transform 200ms cubic-bezier(0, 0, 0.2, 1);
+}
+
+.form-switch .form-check-input:checked {
+  background: var(--primary);
+}
+
+.form-switch .form-check-input:checked::before {
+  transform: translate(14px, -50%);
+}
+
+.form-switch .form-check-input:focus-visible {
+  box-shadow: 0 0 0 2px var(--ring);
+}
+
+.form-range {
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: 28px;
+  flex: 1;
+  margin: 0;
+  padding: 0;
+  outline: none;
+  border: 0;
+  accent-color: var(--primary);
+  background: linear-gradient(
+      color-mix(in srgb, var(--foreground) 7%, transparent),
+      color-mix(in srgb, var(--foreground) 7%, transparent)
+    )
+    center / 100% 2px no-repeat;
+}
+
+.form-range::-webkit-slider-runnable-track {
+  height: 28px;
+  background: transparent;
+}
+
+.form-range::-webkit-slider-thumb {
+  appearance: none;
+  width: 20px;
+  height: 20px;
+  margin-top: 4px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-full);
+  background: light-dark(var(--primary-foreground), var(--foreground));
+}
+
+.form-range:focus-visible::-webkit-slider-thumb {
+  border-color: var(--ring);
+  box-shadow: inset 0 0 0 1px var(--ring);
+}
+
+.form-range::-moz-range-track {
+  height: 28px;
+  background: transparent;
+}
+
+.form-range::-moz-range-thumb {
+  width: 20px;
+  height: 20px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-full);
+  background: light-dark(var(--primary-foreground), var(--foreground));
+}
+
+.form-range:focus-visible::-moz-range-thumb {
+  border-color: var(--ring);
+  box-shadow: inset 0 0 0 1px var(--ring);
+}
+
+.form-range:disabled {
+  cursor: not-allowed;
+  opacity: 0.4;
+}
+
+.btn:not(.btn-primary, .viz-tile):is(
+    [aria-pressed=&quot;true&quot;],
+    [aria-selected=&quot;true&quot;],
+    .is-selected
+  ) {
+  border-color: var(--primary);
+  color: var(--primary-foreground);
+  background: var(--primary);
+}
+
+.btn.viz-tile:is([aria-pressed=&quot;true&quot;], [aria-selected=&quot;true&quot;], .is-selected) {
+  border-color: var(--primary);
+  box-shadow: inset 0 0 0 1px var(--primary);
+}
+
+.btn:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+svg {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+
+#widget &gt; svg {
+  width: 100%;
+}
+
+/* Model-authored chart rules can otherwise stretch icons after these styles load. */
+svg.lucide {
+  display: block;
+  width: 16px !important;
+  height: 16px !important;
+  flex: none;
+  margin: 0 !important;
+  stroke-width: 1.6;
+}
+
+.text-warning,
+.text-destructive {
+  color: var(--destructive);
+}
+
+html&gt;body{padding:0}&lt;/style&gt;
+&lt;/head&gt;
+&lt;body&gt;
+&lt;div id=&quot;knowledge-inventory-review-mockup&quot;&gt;
+  &lt;style&gt;
+    #knowledge-inventory-review-mockup {
+      --ki-canvas: light-dark(#eef2f6, #090d12);
+      --ki-window: light-dark(#f8fafc, #0f141b);
+      --ki-surface: light-dark(#ffffff, #171d26);
+      --ki-surface-soft: light-dark(#f2f5f8, #1c2430);
+      --ki-ink: light-dark(#17202b, #edf3f9);
+      --ki-muted: light-dark(#647386, #9aa8b7);
+      --ki-line: light-dark(#dce3ea, #2d3744);
+      --ki-brand: light-dark(#285dd7, #7aa2ff);
+      --ki-brand-soft: light-dark(#e9efff, #1c2b50);
+      --ki-good: light-dark(#176b49, #6ed5a9);
+      --ki-good-soft: light-dark(#e6f5ee, #16362d);
+      --ki-warn: light-dark(#945f09, #f1bd64);
+      --ki-warn-soft: light-dark(#fff3dc, #3b2d17);
+      --ki-bad: light-dark(#a33a3a, #ff9292);
+      --ki-bad-soft: light-dark(#fdeaea, #402020);
+      color-scheme: light dark;
+      color: var(--ki-ink);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif;
+      width: 100%;
+      background: transparent;
+    }
+
+    #knowledge-inventory-review-mockup * {
+      box-sizing: border-box;
+    }
+
+    #knowledge-inventory-review-mockup button,
+    #knowledge-inventory-review-mockup input {
+      font: inherit;
+    }
+
+    #knowledge-inventory-review-mockup .ki-shell {
+      overflow: hidden;
+      background: var(--ki-window);
+      border: 1px solid var(--ki-line);
+      border-radius: 16px;
+      box-shadow: 0 18px 52px light-dark(rgba(30, 45, 64, 0.14), rgba(0, 0, 0, 0.34));
+    }
+
+    #knowledge-inventory-review-mockup .ki-topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 18px;
+      padding: 18px 20px 14px;
+      background: var(--ki-surface);
+      border-bottom: 1px solid var(--ki-line);
+    }
+
+    #knowledge-inventory-review-mockup .ki-branding,
+    #knowledge-inventory-review-mockup .ki-release-heading,
+    #knowledge-inventory-review-mockup .ki-inline,
+    #knowledge-inventory-review-mockup .ki-action-row,
+    #knowledge-inventory-review-mockup .ki-filter-tabs {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    #knowledge-inventory-review-mockup .ki-mark {
+      display: grid;
+      place-items: center;
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+      background: var(--ki-brand);
+      color: light-dark(#ffffff, #0b1220);
+    }
+
+    #knowledge-inventory-review-mockup .ki-mark svg,
+    #knowledge-inventory-review-mockup .ki-search-wrap svg,
+    #knowledge-inventory-review-mockup .ki-button svg {
+      width: 16px;
+      height: 16px;
+    }
+
+    #knowledge-inventory-review-mockup .ki-brand-copy strong,
+    #knowledge-inventory-review-mockup .ki-brand-copy span {
+      display: block;
+    }
+
+    #knowledge-inventory-review-mockup .ki-brand-copy span,
+    #knowledge-inventory-review-mockup .ki-muted,
+    #knowledge-inventory-review-mockup .ki-stat-note,
+    #knowledge-inventory-review-mockup .ki-step-label,
+    #knowledge-inventory-review-mockup .ki-detail-label,
+    #knowledge-inventory-review-mockup .ki-lineage-meta,
+    #knowledge-inventory-review-mockup .ki-table-caption {
+      color: var(--ki-muted);
+    }
+
+    #knowledge-inventory-review-mockup .ki-top-status {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    #knowledge-inventory-review-mockup .ki-sync-button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      padding: 8px 11px;
+      border: 1px solid var(--ki-brand);
+      border-radius: 8px;
+      background: var(--ki-brand);
+      color: light-dark(#ffffff, #0b1220);
+      cursor: pointer;
+    }
+
+    #knowledge-inventory-review-mockup .ki-sync-button:disabled {
+      cursor: wait;
+      opacity: 0.72;
+    }
+
+    #knowledge-inventory-review-mockup .ki-pill,
+    #knowledge-inventory-review-mockup .ki-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      border-radius: 999px;
+      border: 1px solid var(--ki-line);
+      background: var(--ki-surface-soft);
+      padding: 4px 9px;
+      white-space: nowrap;
+    }
+
+    #knowledge-inventory-review-mockup .ki-pill::before {
+      content: &quot;&quot;;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+
+    #knowledge-inventory-review-mockup .ki-pill-good {
+      color: var(--ki-good);
+      background: var(--ki-good-soft);
+    }
+
+    #knowledge-inventory-review-mockup .ki-pill-warn {
+      color: var(--ki-warn);
+      background: var(--ki-warn-soft);
+    }
+
+    #knowledge-inventory-review-mockup .ki-pill-bad {
+      color: var(--ki-bad);
+      background: var(--ki-bad-soft);
+    }
+
+    #knowledge-inventory-review-mockup .ki-nav {
+      display: flex;
+      gap: 20px;
+      padding: 0 20px;
+      background: var(--ki-surface);
+      border-bottom: 1px solid var(--ki-line);
+      overflow-x: auto;
+    }
+
+    #knowledge-inventory-review-mockup .ki-nav span {
+      position: relative;
+      padding: 12px 0;
+      color: var(--ki-muted);
+      white-space: nowrap;
+    }
+
+    #knowledge-inventory-review-mockup .ki-nav .ki-nav-active {
+      color: var(--ki-ink);
+      font-weight: 500;
+    }
+
+    #knowledge-inventory-review-mockup .ki-nav .ki-nav-active::after {
+      content: &quot;&quot;;
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: -1px;
+      height: 2px;
+      background: var(--ki-brand);
+    }
+
+    #knowledge-inventory-review-mockup .ki-content {
+      padding: 20px;
+    }
+
+    #knowledge-inventory-review-mockup .ki-release-bar {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 18px;
+      margin-bottom: 16px;
+    }
+
+    #knowledge-inventory-review-mockup .ki-sync-progress {
+      margin-bottom: 14px;
+      padding: 12px 14px;
+      border: 1px solid color-mix(in srgb, var(--ki-brand) 28%, var(--ki-line));
+      border-radius: 11px;
+      background: var(--ki-brand-soft);
+    }
+
+    #knowledge-inventory-review-mockup .ki-sync-progress[hidden] {
+      display: none;
+    }
+
+    #knowledge-inventory-review-mockup .ki-sync-progress-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 8px;
+    }
+
+    #knowledge-inventory-review-mockup .ki-sync-track {
+      height: 7px;
+      overflow: hidden;
+      border-radius: 999px;
+      background: color-mix(in srgb, var(--ki-brand) 15%, var(--ki-surface));
+    }
+
+    #knowledge-inventory-review-mockup .ki-sync-track span {
+      display: block;
+      width: 0;
+      height: 100%;
+      border-radius: inherit;
+      background: var(--ki-brand);
+      transition: width 240ms ease;
+    }
+
+    #knowledge-inventory-review-mockup .ki-worker-state {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 8px;
+      color: var(--ki-muted);
+    }
+
+    #knowledge-inventory-review-mockup h2,
+    #knowledge-inventory-review-mockup h3,
+    #knowledge-inventory-review-mockup p {
+      margin: 0;
+    }
+
+    #knowledge-inventory-review-mockup .ki-sample-label {
+      color: var(--ki-brand);
+      background: var(--ki-brand-soft);
+      border: 1px solid color-mix(in srgb, var(--ki-brand) 30%, transparent);
+      border-radius: 999px;
+      padding: 4px 9px;
+      white-space: nowrap;
+    }
+
+    #knowledge-inventory-review-mockup .ki-stats {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    #knowledge-inventory-review-mockup .ki-stat {
+      background: var(--ki-surface);
+      border: 1px solid var(--ki-line);
+      border-radius: 12px;
+      padding: 14px;
+    }
+
+    #knowledge-inventory-review-mockup .ki-stat-value {
+      display: block;
+      margin: 4px 0;
+      font-weight: 500;
+    }
+
+    #knowledge-inventory-review-mockup .ki-progress {
+      height: 5px;
+      margin-top: 10px;
+      overflow: hidden;
+      border-radius: 999px;
+      background: var(--ki-line);
+    }
+
+    #knowledge-inventory-review-mockup .ki-progress span {
+      display: block;
+      height: 100%;
+      border-radius: inherit;
+      background: var(--ki-brand);
+    }
+
+    #knowledge-inventory-review-mockup .ki-progress .ki-progress-good {
+      background: var(--ki-good);
+    }
+
+    #knowledge-inventory-review-mockup .ki-progress .ki-progress-warn {
+      background: var(--ki-warn);
+    }
+
+    #knowledge-inventory-review-mockup .ki-pipeline {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 1px;
+      overflow: hidden;
+      margin-bottom: 16px;
+      border: 1px solid var(--ki-line);
+      border-radius: 12px;
+      background: var(--ki-line);
+    }
+
+    #knowledge-inventory-review-mockup .ki-step {
+      position: relative;
+      padding: 12px;
+      background: var(--ki-surface);
+    }
+
+    #knowledge-inventory-review-mockup .ki-step strong,
+    #knowledge-inventory-review-mockup .ki-step span {
+      display: block;
+    }
+
+    #knowledge-inventory-review-mockup .ki-step:not(:last-child)::after {
+      content: &quot;→&quot;;
+      position: absolute;
+      right: -7px;
+      top: 50%;
+      transform: translateY(-50%);
+      z-index: 2;
+      display: grid;
+      place-items: center;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--ki-window);
+      color: var(--ki-muted);
+    }
+
+    #knowledge-inventory-review-mockup .ki-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 10px;
+      flex-wrap: wrap;
+    }
+
+    #knowledge-inventory-review-mockup .ki-search-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: min(100%, 260px);
+      flex: 1;
+      max-width: 420px;
+      padding: 8px 10px;
+      border: 1px solid var(--ki-line);
+      border-radius: 9px;
+      background: var(--ki-surface);
+      color: var(--ki-muted);
+    }
+
+    #knowledge-inventory-review-mockup .ki-search-wrap:focus-within {
+      border-color: var(--ki-brand);
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--ki-brand) 18%, transparent);
+    }
+
+    #knowledge-inventory-review-mockup .ki-search-wrap input {
+      min-width: 0;
+      width: 100%;
+      border: 0;
+      outline: 0;
+      background: transparent;
+      color: var(--ki-ink);
+    }
+
+    #knowledge-inventory-review-mockup .ki-filter-tabs button,
+    #knowledge-inventory-review-mockup .ki-feature-button,
+    #knowledge-inventory-review-mockup .ki-button {
+      border: 1px solid var(--ki-line);
+      border-radius: 8px;
+      background: var(--ki-surface);
+      color: var(--ki-ink);
+      cursor: pointer;
+    }
+
+    #knowledge-inventory-review-mockup .ki-filter-tabs button {
+      padding: 7px 10px;
+    }
+
+    #knowledge-inventory-review-mockup .ki-filter-tabs button[aria-pressed=&quot;true&quot;] {
+      color: light-dark(#ffffff, #0b1220);
+      background: var(--ki-brand);
+      border-color: var(--ki-brand);
+    }
+
+    #knowledge-inventory-review-mockup .ki-main-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(280px, 34%);
+      gap: 12px;
+      align-items: start;
+    }
+
+    #knowledge-inventory-review-mockup .ki-table-panel,
+    #knowledge-inventory-review-mockup .ki-detail {
+      overflow: hidden;
+      background: var(--ki-surface);
+      border: 1px solid var(--ki-line);
+      border-radius: 12px;
+    }
+
+    #knowledge-inventory-review-mockup .ki-table-wrap {
+      overflow-x: auto;
+    }
+
+    #knowledge-inventory-review-mockup table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+
+    #knowledge-inventory-review-mockup th,
+    #knowledge-inventory-review-mockup td {
+      padding: 11px 12px;
+      text-align: left;
+      vertical-align: middle;
+      border-bottom: 1px solid var(--ki-line);
+    }
+
+    #knowledge-inventory-review-mockup th {
+      color: var(--ki-muted);
+      font-weight: 500;
+      background: var(--ki-surface-soft);
+      white-space: nowrap;
+    }
+
+    #knowledge-inventory-review-mockup tbody tr[data-active=&quot;true&quot;] {
+      background: var(--ki-brand-soft);
+    }
+
+    #knowledge-inventory-review-mockup tbody tr:last-child td {
+      border-bottom: 0;
+    }
+
+    #knowledge-inventory-review-mockup .ki-feature-button {
+      border: 0;
+      padding: 0;
+      background: transparent;
+      color: var(--ki-brand);
+      font-weight: 500;
+      text-align: left;
+    }
+
+    #knowledge-inventory-review-mockup .ki-object-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+
+    #knowledge-inventory-review-mockup .ki-tag {
+      padding: 2px 7px;
+      color: var(--ki-muted);
+      background: transparent;
+    }
+
+    #knowledge-inventory-review-mockup .ki-table-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 12px;
+      border-top: 1px solid var(--ki-line);
+      background: var(--ki-surface-soft);
+    }
+
+    #knowledge-inventory-review-mockup .ki-detail-header {
+      padding: 14px;
+      border-bottom: 1px solid var(--ki-line);
+      background: var(--ki-surface-soft);
+    }
+
+    #knowledge-inventory-review-mockup .ki-detail-body {
+      padding: 14px;
+    }
+
+    #knowledge-inventory-review-mockup .ki-detail-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      margin: 14px 0;
+    }
+
+    #knowledge-inventory-review-mockup .ki-detail-field {
+      min-width: 0;
+    }
+
+    #knowledge-inventory-review-mockup .ki-detail-field strong,
+    #knowledge-inventory-review-mockup .ki-detail-field span {
+      display: block;
+      overflow-wrap: anywhere;
+    }
+
+    #knowledge-inventory-review-mockup .ki-lineage {
+      list-style: none;
+      padding: 0;
+      margin: 12px 0 0;
+    }
+
+    #knowledge-inventory-review-mockup .ki-lineage li {
+      position: relative;
+      padding: 0 0 14px 22px;
+    }
+
+    #knowledge-inventory-review-mockup .ki-lineage li::before {
+      content: &quot;&quot;;
+      position: absolute;
+      left: 3px;
+      top: 6px;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--ki-brand);
+    }
+
+    #knowledge-inventory-review-mockup .ki-lineage li:not(:last-child)::after {
+      content: &quot;&quot;;
+      position: absolute;
+      left: 6px;
+      top: 16px;
+      bottom: 1px;
+      width: 1px;
+      background: var(--ki-line);
+    }
+
+    #knowledge-inventory-review-mockup .ki-lineage-title,
+    #knowledge-inventory-review-mockup .ki-lineage-meta {
+      display: block;
+    }
+
+    #knowledge-inventory-review-mockup .ki-alert {
+      margin-top: 12px;
+      padding: 10px;
+      border-radius: 9px;
+      border: 1px solid color-mix(in srgb, var(--ki-warn) 35%, transparent);
+      background: var(--ki-warn-soft);
+      color: var(--ki-ink);
+    }
+
+    #knowledge-inventory-review-mockup .ki-alert-good {
+      border-color: color-mix(in srgb, var(--ki-good) 35%, transparent);
+      background: var(--ki-good-soft);
+    }
+
+    #knowledge-inventory-review-mockup .ki-button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      padding: 8px 10px;
+      margin-top: 10px;
+    }
+
+    #knowledge-inventory-review-mockup .ki-button-primary {
+      color: light-dark(#ffffff, #0b1220);
+      background: var(--ki-brand);
+      border-color: var(--ki-brand);
+    }
+
+    #knowledge-inventory-review-mockup .ki-empty {
+      padding: 28px 14px;
+      text-align: center;
+      color: var(--ki-muted);
+    }
+
+    #knowledge-inventory-review-mockup .ki-sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    #knowledge-inventory-review-mockup .ki-lineage-heading {
+      margin-top: 16px;
+    }
+
+    #knowledge-inventory-review-mockup .ki-artifact-list {
+      display: grid;
+      gap: 7px;
+      margin-top: 10px;
+    }
+
+    #knowledge-inventory-review-mockup .ki-artifact-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      width: 100%;
+      padding: 9px 10px;
+      border: 1px solid var(--ki-line);
+      border-radius: 9px;
+      background: var(--ki-surface);
+      color: var(--ki-ink);
+      cursor: pointer;
+      text-align: left;
+    }
+
+    #knowledge-inventory-review-mockup .ki-artifact-item[aria-pressed=&quot;true&quot;] {
+      border-color: var(--ki-brand);
+      background: var(--ki-brand-soft);
+    }
+
+    #knowledge-inventory-review-mockup .ki-artifact-kind,
+    #knowledge-inventory-review-mockup .ki-artifact-meta {
+      display: block;
+    }
+
+    #knowledge-inventory-review-mockup .ki-artifact-meta {
+      color: var(--ki-muted);
+    }
+
+    #knowledge-inventory-review-mockup .ki-preview {
+      margin-top: 10px;
+      padding: 11px;
+      border: 1px solid var(--ki-line);
+      border-radius: 9px;
+      background: var(--ki-surface-soft);
+    }
+
+    #knowledge-inventory-review-mockup .ki-preview pre {
+      max-height: 210px;
+      margin: 8px 0 0;
+      overflow: auto;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      color: var(--ki-ink);
+    }
+
+    #knowledge-inventory-review-mockup .ki-review {
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px solid var(--ki-line);
+    }
+
+    #knowledge-inventory-review-mockup .ki-feedback-label,
+    #knowledge-inventory-review-mockup .ki-feedback-input {
+      display: block;
+      width: 100%;
+    }
+
+    #knowledge-inventory-review-mockup .ki-feedback-input {
+      min-height: 82px;
+      margin-top: 7px;
+      padding: 9px 10px;
+      resize: vertical;
+      border: 1px solid var(--ki-line);
+      border-radius: 8px;
+      background: var(--ki-surface);
+      color: var(--ki-ink);
+      font: inherit;
+    }
+
+    #knowledge-inventory-review-mockup .ki-review-result {
+      margin-top: 9px;
+      color: var(--ki-good);
+    }
+
+    @media (max-width: 820px) {
+      #knowledge-inventory-review-mockup .ki-main-grid {
+        grid-template-columns: 1fr;
+      }
+
+      #knowledge-inventory-review-mockup .ki-detail {
+        order: -1;
+      }
+    }
+
+    @media (max-width: 620px) {
+      #knowledge-inventory-review-mockup .ki-topbar,
+      #knowledge-inventory-review-mockup .ki-release-bar {
+        align-items: flex-start;
+        flex-direction: column;
+      }
+
+      #knowledge-inventory-review-mockup .ki-top-status {
+        justify-content: flex-start;
+      }
+
+      #knowledge-inventory-review-mockup .ki-content {
+        padding: 14px;
+      }
+
+      #knowledge-inventory-review-mockup .ki-stats {
+        grid-template-columns: 1fr;
+      }
+
+      #knowledge-inventory-review-mockup .ki-pipeline {
+        grid-template-columns: 1fr;
+      }
+
+      #knowledge-inventory-review-mockup .ki-step:not(:last-child)::after {
+        content: &quot;↓&quot;;
+        left: 50%;
+        right: auto;
+        top: auto;
+        bottom: -7px;
+        transform: translateX(-50%);
+      }
+
+      #knowledge-inventory-review-mockup .ki-detail-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  &lt;/style&gt;
+
+  &lt;section class=&quot;ki-shell&quot; aria-label=&quot;Knowledge inventory dashboard mockup&quot;&gt;
+    &lt;header class=&quot;ki-topbar&quot;&gt;
+      &lt;div class=&quot;ki-branding&quot;&gt;
+        &lt;span class=&quot;ki-mark&quot;&gt;&lt;i data-lucide=&quot;library&quot; aria-hidden=&quot;true&quot;&gt;&lt;/i&gt;&lt;/span&gt;
+        &lt;span class=&quot;ki-brand-copy&quot;&gt;
+          &lt;strong&gt;QA Knowledge&lt;/strong&gt;
+          &lt;span&gt;Corpus operations&lt;/span&gt;
+        &lt;/span&gt;
+      &lt;/div&gt;
+      &lt;div class=&quot;ki-top-status&quot;&gt;
+        &lt;span class=&quot;ki-pill ki-pill-warn&quot; id=&quot;ki-sync-status&quot;&gt;Sync partial&lt;/span&gt;
+        &lt;span class=&quot;ki-pill ki-pill-good&quot;&gt;Evaluation 24/25&lt;/span&gt;
+        &lt;button type=&quot;button&quot; class=&quot;ki-sync-button&quot; id=&quot;ki-sync-button&quot;&gt;&lt;i data-lucide=&quot;refresh-cw&quot; aria-hidden=&quot;true&quot;&gt;&lt;/i&gt;&lt;span&gt;Sync 26.08&lt;/span&gt;&lt;/button&gt;
+      &lt;/div&gt;
+    &lt;/header&gt;
+
+    &lt;nav class=&quot;ki-nav&quot; aria-label=&quot;Dashboard sections&quot;&gt;
+      &lt;span&gt;Overview&lt;/span&gt;
+      &lt;span class=&quot;ki-nav-active&quot; aria-current=&quot;page&quot;&gt;Release inventory&lt;/span&gt;
+      &lt;span&gt;Knowledge artifacts&lt;/span&gt;
+      &lt;span&gt;Evaluation&lt;/span&gt;
+      &lt;span&gt;Retrieval lab&lt;/span&gt;
+      &lt;span&gt;Feedback&lt;/span&gt;
+    &lt;/nav&gt;
+
+    &lt;main class=&quot;ki-content&quot;&gt;
+      &lt;div class=&quot;ki-release-bar&quot;&gt;
+        &lt;div&gt;
+          &lt;div class=&quot;ki-release-heading&quot;&gt;
+            &lt;h2&gt;26.08 Feature QA Summary&lt;/h2&gt;
+            &lt;span class=&quot;ki-sample-label&quot;&gt;Proposed UI · sample data&lt;/span&gt;
+          &lt;/div&gt;
+          &lt;p class=&quot;ki-muted&quot;&gt;Frozen manifest · 17 feature pages · snapshot cqt-2608-a17f&lt;/p&gt;
+        &lt;/div&gt;
+        &lt;span class=&quot;ki-pill ki-pill-warn&quot;&gt;1 item blocks release gate&lt;/span&gt;
+      &lt;/div&gt;
+
+      &lt;section class=&quot;ki-sync-progress&quot; id=&quot;ki-sync-progress&quot; aria-live=&quot;polite&quot; hidden&gt;
+        &lt;div class=&quot;ki-sync-progress-head&quot;&gt;
+          &lt;strong id=&quot;ki-sync-message&quot;&gt;Preparing configured release…&lt;/strong&gt;
+          &lt;span id=&quot;ki-sync-percent&quot;&gt;0%&lt;/span&gt;
+        &lt;/div&gt;
+        &lt;div class=&quot;ki-sync-track&quot; aria-label=&quot;Sync progress&quot;&gt;&lt;span id=&quot;ki-sync-fill&quot;&gt;&lt;/span&gt;&lt;/div&gt;
+        &lt;div class=&quot;ki-worker-state&quot; id=&quot;ki-worker-state&quot;&gt;
+          &lt;span&gt;Page workers 0/4&lt;/span&gt;&lt;span&gt;Attachment workers 0/2&lt;/span&gt;&lt;span&gt;XMind workers 0/2&lt;/span&gt;
+        &lt;/div&gt;
+      &lt;/section&gt;
+
+      &lt;section class=&quot;ki-stats&quot; aria-label=&quot;Release status summary&quot;&gt;
+        &lt;article class=&quot;ki-stat&quot;&gt;
+          &lt;span class=&quot;ki-muted&quot;&gt;Inventory completeness&lt;/span&gt;
+          &lt;strong class=&quot;ki-stat-value&quot;&gt;17 / 17 accounted&lt;/strong&gt;
+          &lt;span class=&quot;ki-stat-note&quot;&gt;Page bodies and attachment manifests&lt;/span&gt;
+          &lt;div class=&quot;ki-progress&quot; aria-label=&quot;100 percent complete&quot;&gt;&lt;span class=&quot;ki-progress-good&quot; style=&quot;width: 100%&quot;&gt;&lt;/span&gt;&lt;/div&gt;
+        &lt;/article&gt;
+        &lt;article class=&quot;ki-stat&quot;&gt;
+          &lt;span class=&quot;ki-muted&quot;&gt;Knowledge dispositions&lt;/span&gt;
+          &lt;strong class=&quot;ki-stat-value&quot;&gt;15 / 17 resolved&lt;/strong&gt;
+          &lt;span class=&quot;ki-stat-note&quot;&gt;8 approved · 5 staged · 2 not eligible&lt;/span&gt;
+          &lt;div class=&quot;ki-progress&quot; aria-label=&quot;88 percent resolved&quot;&gt;&lt;span class=&quot;ki-progress-warn&quot; style=&quot;width: 88%&quot;&gt;&lt;/span&gt;&lt;/div&gt;
+        &lt;/article&gt;
+        &lt;article class=&quot;ki-stat&quot;&gt;
+          &lt;span class=&quot;ki-muted&quot;&gt;Retrieval evaluation&lt;/span&gt;
+          &lt;strong class=&quot;ki-stat-value&quot;&gt;24 / 25 cases pass&lt;/strong&gt;
+          &lt;span class=&quot;ki-stat-note&quot;&gt;One Phase 0 document-object miss&lt;/span&gt;
+          &lt;div class=&quot;ki-progress&quot; aria-label=&quot;96 percent passing&quot;&gt;&lt;span style=&quot;width: 96%&quot;&gt;&lt;/span&gt;&lt;/div&gt;
+        &lt;/article&gt;
+      &lt;/section&gt;
+
+      &lt;section class=&quot;ki-pipeline&quot; aria-label=&quot;Release processing pipeline&quot;&gt;
+        &lt;div class=&quot;ki-step&quot;&gt;&lt;strong&gt;17&lt;/strong&gt;&lt;span class=&quot;ki-step-label&quot;&gt;Discovered&lt;/span&gt;&lt;/div&gt;
+        &lt;div class=&quot;ki-step&quot;&gt;&lt;strong&gt;17&lt;/strong&gt;&lt;span class=&quot;ki-step-label&quot;&gt;Mirrored&lt;/span&gt;&lt;/div&gt;
+        &lt;div class=&quot;ki-step&quot;&gt;&lt;strong&gt;16&lt;/strong&gt;&lt;span class=&quot;ki-step-label&quot;&gt;Classified&lt;/span&gt;&lt;/div&gt;
+        &lt;div class=&quot;ki-step&quot;&gt;&lt;strong&gt;16&lt;/strong&gt;&lt;span class=&quot;ki-step-label&quot;&gt;Indexed&lt;/span&gt;&lt;/div&gt;
+        &lt;div class=&quot;ki-step&quot;&gt;&lt;strong&gt;15&lt;/strong&gt;&lt;span class=&quot;ki-step-label&quot;&gt;Dispositioned&lt;/span&gt;&lt;/div&gt;
+      &lt;/section&gt;
+
+      &lt;div class=&quot;ki-toolbar&quot;&gt;
+        &lt;label class=&quot;ki-search-wrap&quot; for=&quot;ki-search&quot;&gt;
+          &lt;i data-lucide=&quot;search&quot; aria-hidden=&quot;true&quot;&gt;&lt;/i&gt;
+          &lt;span class=&quot;ki-sr-only&quot;&gt;Search feature or artifact&lt;/span&gt;
+          &lt;input id=&quot;ki-search&quot; type=&quot;search&quot; placeholder=&quot;Search feature or artifact&quot; autocomplete=&quot;off&quot;&gt;
+        &lt;/label&gt;
+        &lt;div class=&quot;ki-filter-tabs&quot; role=&quot;group&quot; aria-label=&quot;Inventory status filter&quot;&gt;
+          &lt;button type=&quot;button&quot; data-filter=&quot;all&quot; aria-pressed=&quot;true&quot;&gt;All 17&lt;/button&gt;
+          &lt;button type=&quot;button&quot; data-filter=&quot;attention&quot; aria-pressed=&quot;false&quot;&gt;Needs attention 2&lt;/button&gt;
+          &lt;button type=&quot;button&quot; data-filter=&quot;ready&quot; aria-pressed=&quot;false&quot;&gt;Resolved 15&lt;/button&gt;
+        &lt;/div&gt;
+      &lt;/div&gt;
+
+      &lt;div class=&quot;ki-main-grid&quot;&gt;
+        &lt;section class=&quot;ki-table-panel&quot; aria-label=&quot;Feature inventory&quot;&gt;
+          &lt;div class=&quot;ki-table-wrap&quot;&gt;
+            &lt;table&gt;
+              &lt;thead&gt;
+                &lt;tr&gt;
+                  &lt;th scope=&quot;col&quot;&gt;Feature&lt;/th&gt;
+                  &lt;th scope=&quot;col&quot;&gt;Source&lt;/th&gt;
+                  &lt;th scope=&quot;col&quot;&gt;XMind&lt;/th&gt;
+                  &lt;th scope=&quot;col&quot;&gt;Product objects&lt;/th&gt;
+                  &lt;th scope=&quot;col&quot;&gt;Knowledge&lt;/th&gt;
+                  &lt;th scope=&quot;col&quot;&gt;Golden&lt;/th&gt;
+                &lt;/tr&gt;
+              &lt;/thead&gt;
+              &lt;tbody id=&quot;ki-rows&quot;&gt;&lt;/tbody&gt;
+            &lt;/table&gt;
+          &lt;/div&gt;
+          &lt;div class=&quot;ki-table-footer&quot;&gt;
+            &lt;span id=&quot;ki-count&quot; class=&quot;ki-table-caption&quot;&gt;Showing 8 representative pages&lt;/span&gt;
+            &lt;span class=&quot;ki-table-caption&quot;&gt;4 page · 2 attachment · 2 XMind workers&lt;/span&gt;
+          &lt;/div&gt;
+        &lt;/section&gt;
+
+        &lt;aside class=&quot;ki-detail&quot; id=&quot;ki-detail&quot; aria-live=&quot;polite&quot; aria-label=&quot;Selected feature detail&quot;&gt;&lt;/aside&gt;
+      &lt;/div&gt;
+    &lt;/main&gt;
+  &lt;/section&gt;
+
+  &lt;script&gt;
+    (() =&gt; {
+      const root = document.getElementById(&#x27;knowledge-inventory-review-mockup&#x27;);
+      const rowsNode = root.querySelector(&#x27;#ki-rows&#x27;);
+      const detailNode = root.querySelector(&#x27;#ki-detail&#x27;);
+      const countNode = root.querySelector(&#x27;#ki-count&#x27;);
+      const searchNode = root.querySelector(&#x27;#ki-search&#x27;);
+      const filterNodes = [...root.querySelectorAll(&#x27;[data-filter]&#x27;)];
+      const syncButton = root.querySelector(&#x27;#ki-sync-button&#x27;);
+      const syncStatus = root.querySelector(&#x27;#ki-sync-status&#x27;);
+      const syncProgress = root.querySelector(&#x27;#ki-sync-progress&#x27;);
+      const syncMessage = root.querySelector(&#x27;#ki-sync-message&#x27;);
+      const syncPercent = root.querySelector(&#x27;#ki-sync-percent&#x27;);
+      const syncFill = root.querySelector(&#x27;#ki-sync-fill&#x27;);
+      const workerState = root.querySelector(&#x27;#ki-worker-state&#x27;);
+
+      const features = [
+        {
+          key: &#x27;BCIN-8194&#x27;,
+          title: &#x27;Snapshot subscription&#x27;,
+          source: &#x27;QA summary&#x27;,
+          xmind: &#x27;Not attached&#x27;,
+          xmindTone: &#x27;good&#x27;,
+          objects: [&#x27;document&#x27;, &#x27;subscription&#x27;],
+          knowledge: &#x27;Needs review&#x27;,
+          knowledgeTone: &#x27;warn&#x27;,
+          golden: &#x27;Candidate&#x27;,
+          state: &#x27;attention&#x27;,
+          version: &#x27;Page v14&#x27;,
+          classification: &#x27;feature-qa-summary&#x27;,
+          artifact: &#x27;confluence:cqt-feature-qa:6526501306:v14&#x27;,
+          detail: &#x27;Summary-only is a supported source shape; no XMind is expected or treated as a failure.&#x27;,
+          lineage: [
+            [&#x27;Confluence page&#x27;, &#x27;Page v14 · body and metadata mirrored&#x27;],
+            [&#x27;Source artifact&#x27;, &#x27;QA summary · object:document · object:subscription&#x27;],
+            [&#x27;Knowledge proposal&#x27;, &#x27;Privilege, format, schedule and localization facets&#x27;],
+            [&#x27;Golden candidate&#x27;, &#x27;Awaiting obligation mapping and adjudication&#x27;]
+          ]
+        },
+        {
+          key: &#x27;BCIN-8337&#x27;,
+          title: &#x27;Advanced sort&#x27;,
+          source: &#x27;QA summary&#x27;,
+          xmind: &#x27;Not attached&#x27;,
+          xmindTone: &#x27;good&#x27;,
+          objects: [&#x27;report&#x27;, &#x27;filter&#x27;],
+          knowledge: &#x27;Staged&#x27;,
+          knowledgeTone: &#x27;warn&#x27;,
+          golden: &#x27;Candidate&#x27;,
+          state: &#x27;ready&#x27;,
+          version: &#x27;Page v11&#x27;,
+          classification: &#x27;feature-qa-summary&#x27;,
+          artifact: &#x27;confluence:cqt-feature-qa:6534103062:v11&#x27;,
+          detail: &#x27;Capability and sort-state knowledge is staged; the summary is not automatically promoted to gold.&#x27;,
+          lineage: [
+            [&#x27;Confluence page&#x27;, &#x27;Page v11 · body mirrored&#x27;],
+            [&#x27;Source artifact&#x27;, &#x27;Advanced-sort QA summary&#x27;],
+            [&#x27;Knowledge proposal&#x27;, &#x27;Sort capability and client parity&#x27;],
+            [&#x27;Shadow evaluation&#x27;, &#x27;P0 advanced-sort case passes&#x27;]
+          ]
+        },
+        {
+          key: &#x27;BCIN-8211&#x27;,
+          title: &#x27;View-filter element sort&#x27;,
+          source: &#x27;Page body&#x27;,
+          xmind: &#x27;Not attached&#x27;,
+          xmindTone: &#x27;good&#x27;,
+          objects: [&#x27;filter&#x27;, &#x27;selector&#x27;],
+          knowledge: &#x27;Staged&#x27;,
+          knowledgeTone: &#x27;warn&#x27;,
+          golden: &#x27;Candidate&#x27;,
+          state: &#x27;ready&#x27;,
+          version: &#x27;Page v9&#x27;,
+          classification: &#x27;feature-qa-summary&#x27;,
+          artifact: &#x27;confluence:cqt-feature-qa:6437077257:v9&#x27;,
+          detail: &#x27;The source is usable for retrieval labels and cross-functional mining after review.&#x27;,
+          lineage: [
+            [&#x27;Confluence page&#x27;, &#x27;Page v9 · no attachment&#x27;],
+            [&#x27;Source artifact&#x27;, &#x27;View-filter sorting evidence&#x27;],
+            [&#x27;Knowledge proposal&#x27;, &#x27;Sort persistence and error recovery&#x27;],
+            [&#x27;Retrieval labels&#x27;, &#x27;Phase 0 and Phase 4.5 candidate cases&#x27;]
+          ]
+        },
+        {
+          key: &#x27;BCIN-7289&#x27;,
+          title: &#x27;Embedded report editor&#x27;,
+          source: &#x27;Page + XMind&#x27;,
+          xmind: &#x27;Converted&#x27;,
+          xmindTone: &#x27;good&#x27;,
+          objects: [&#x27;report&#x27;, &#x27;document&#x27;],
+          knowledge: &#x27;Approved&#x27;,
+          knowledgeTone: &#x27;good&#x27;,
+          golden: &#x27;Approved&#x27;,
+          state: &#x27;ready&#x27;,
+          version: &#x27;Page v17&#x27;,
+          classification: &#x27;feature-qa-plan&#x27;,
+          artifact: &#x27;confluence:cqt-feature-qa:6063915396:v17&#x27;,
+          detail: &#x27;XMindMark, normalized obligations and the current-format reference plan are fully linked.&#x27;,
+          lineage: [
+            [&#x27;Confluence page&#x27;, &#x27;Page v17 · attachment metadata mirrored&#x27;],
+            [&#x27;XMind attachment&#x27;, &#x27;SHA-256 verified · safely converted&#x27;],
+            [&#x27;Knowledge article&#x27;, &#x27;Session, save/close and recovery knowledge approved&#x27;],
+            [&#x27;Golden case&#x27;, &#x27;Leaf mapping and adjudication complete&#x27;]
+          ]
+        },
+        {
+          key: &#x27;BCIN-976&#x27;,
+          title: &#x27;Export from edit&#x27;,
+          source: &#x27;Page + XMind&#x27;,
+          xmind: &#x27;Converted&#x27;,
+          xmindTone: &#x27;good&#x27;,
+          objects: [&#x27;report&#x27;, &#x27;export&#x27;],
+          knowledge: &#x27;Approved&#x27;,
+          knowledgeTone: &#x27;good&#x27;,
+          golden: &#x27;Approved&#x27;,
+          state: &#x27;ready&#x27;,
+          version: &#x27;Page v12&#x27;,
+          classification: &#x27;feature-qa-plan&#x27;,
+          artifact: &#x27;confluence:cqt-feature-qa:6065783262:v12&#x27;,
+          detail: &#x27;Export format, privilege, version and server-path obligations are admitted to the golden corpus.&#x27;,
+          lineage: [
+            [&#x27;Confluence page&#x27;, &#x27;Page v12 · XMind attachment mirrored&#x27;],
+            [&#x27;XMindMark&#x27;, &#x27;Terminal leaf paths normalized&#x27;],
+            [&#x27;Knowledge article&#x27;, &#x27;Export and authorization facets approved&#x27;],
+            [&#x27;Golden case&#x27;, &#x27;Backtest baseline pinned&#x27;]
+          ]
+        },
+        {
+          key: &#x27;BCFR-3801&#x27;,
+          title: &#x27;Cross-panel load on demand&#x27;,
+          source: &#x27;Page + XMind&#x27;,
+          xmind: &#x27;Converted&#x27;,
+          xmindTone: &#x27;good&#x27;,
+          objects: [&#x27;dashboard&#x27;, &#x27;report&#x27;],
+          knowledge: &#x27;Approved&#x27;,
+          knowledgeTone: &#x27;good&#x27;,
+          golden: &#x27;Approved&#x27;,
+          state: &#x27;ready&#x27;,
+          version: &#x27;Page v8&#x27;,
+          classification: &#x27;feature-qa-plan&#x27;,
+          artifact: &#x27;confluence:cqt-feature-qa:6086459565:v8&#x27;,
+          detail: &#x27;Performance, derived-state and re-entry coverage is represented in retrieval and golden evaluation.&#x27;,
+          lineage: [
+            [&#x27;Confluence page&#x27;, &#x27;Page v8 · XMind mirrored&#x27;],
+            [&#x27;XMindMark&#x27;, &#x27;Performance paths converted&#x27;],
+            [&#x27;Cross-functional proposal&#x27;, &#x27;Loading, re-entry and threshold patterns&#x27;],
+            [&#x27;Golden case&#x27;, &#x27;Non-user-facing baseline approved&#x27;]
+          ]
+        },
+        {
+          key: &#x27;BCED-4945&#x27;,
+          title: &#x27;Prompt file import&#x27;,
+          source: &#x27;Page + XMind&#x27;,
+          xmind: &#x27;Needs repair&#x27;,
+          xmindTone: &#x27;bad&#x27;,
+          objects: [&#x27;prompt&#x27;, &#x27;dataset&#x27;],
+          knowledge: &#x27;Blocked&#x27;,
+          knowledgeTone: &#x27;bad&#x27;,
+          golden: &#x27;Not admitted&#x27;,
+          state: &#x27;attention&#x27;,
+          version: &#x27;Page v10&#x27;,
+          classification: &#x27;feature-qa-plan&#x27;,
+          artifact: &#x27;confluence:cqt-feature-qa:6157828944:v10&#x27;,
+          detail: &#x27;The mirrored XMind is retained, but conversion failed with corrupt-archive. Other release pages remain committed.&#x27;,
+          alert: &#x27;Release blocker · xmind-doctor confirmed corrupt central directory. Re-download produced the same SHA-256; obtain a re-export or approve a source-corrupt waiver.&#x27;,
+          lineage: [
+            [&#x27;Confluence page&#x27;, &#x27;Page v10 · body and PNG mirrored&#x27;],
+            [&#x27;XMind attachment&#x27;, &#x27;Download verified · conversion failed&#x27;],
+            [&#x27;Doctor report&#x27;, &#x27;corrupt-archive · source digest unchanged&#x27;],
+            [&#x27;Remediation&#x27;, &#x27;Awaiting re-export or digest-bound waiver&#x27;]
+          ]
+        },
+        {
+          key: &#x27;BCIN-2681&#x27;,
+          title: &#x27;System status schedule&#x27;,
+          source: &#x27;Page + XMind&#x27;,
+          xmind: &#x27;Repaired&#x27;,
+          xmindTone: &#x27;warn&#x27;,
+          objects: [&#x27;report&#x27;, &#x27;subscription&#x27;],
+          knowledge: &#x27;Approved&#x27;,
+          knowledgeTone: &#x27;good&#x27;,
+          golden: &#x27;Approved&#x27;,
+          state: &#x27;ready&#x27;,
+          version: &#x27;Page v7&#x27;,
+          classification: &#x27;feature-qa-plan&#x27;,
+          artifact: &#x27;confluence:cqt-feature-qa:6134005812:v7&#x27;,
+          detail: &#x27;A re-exported XMind converted successfully and remains linked to the immutable original attachment.&#x27;,
+          lineage: [
+            [&#x27;Confluence page&#x27;, &#x27;Page v7 · original attachment mirrored&#x27;],
+            [&#x27;XMind doctor&#x27;, &#x27;unsupported-xmind representation&#x27;],
+            [&#x27;Derived repair&#x27;, &#x27;Re-export validated · source not overwritten&#x27;],
+            [&#x27;Golden case&#x27;, &#x27;Schedule, locale and server-state obligations approved&#x27;]
+          ]
+        }
+      ];
+
+      let selectedKey = &#x27;BCIN-8194&#x27;;
+      let activeFilter = &#x27;all&#x27;;
+      let selectedArtifactIndex = 0;
+
+      const toneClass = tone =&gt; tone === &#x27;good&#x27; ? &#x27;ki-pill-good&#x27; : tone === &#x27;bad&#x27; ? &#x27;ki-pill-bad&#x27; : &#x27;ki-pill-warn&#x27;;
+
+      const renderRows = () =&gt; {
+        const term = searchNode.value.trim().toLowerCase();
+        const visible = features.filter(feature =&gt; {
+          const statusMatch = activeFilter === &#x27;all&#x27; || feature.state === activeFilter;
+          const textMatch = [feature.key, feature.title, feature.source, feature.xmind, feature.knowledge, feature.golden, ...feature.objects]
+            .join(&#x27; &#x27;)
+            .toLowerCase()
+            .includes(term);
+          return statusMatch &amp;&amp; textMatch;
+        });
+
+        rowsNode.innerHTML = visible.map(feature =&gt; `
+          &lt;tr data-key=&quot;${feature.key}&quot; data-active=&quot;${feature.key === selectedKey}&quot;&gt;
+            &lt;td&gt;
+              &lt;button class=&quot;ki-feature-button&quot; type=&quot;button&quot; data-key=&quot;${feature.key}&quot;&gt;${feature.key}&lt;/button&gt;
+              &lt;div class=&quot;ki-muted&quot;&gt;${feature.title}&lt;/div&gt;
+            &lt;/td&gt;
+            &lt;td&gt;${feature.source}&lt;/td&gt;
+            &lt;td&gt;&lt;span class=&quot;ki-pill ${toneClass(feature.xmindTone)}&quot;&gt;${feature.xmind}&lt;/span&gt;&lt;/td&gt;
+            &lt;td&gt;&lt;span class=&quot;ki-object-list&quot;&gt;${feature.objects.map(object =&gt; `&lt;span class=&quot;ki-tag&quot;&gt;${object}&lt;/span&gt;`).join(&#x27;&#x27;)}&lt;/span&gt;&lt;/td&gt;
+            &lt;td&gt;&lt;span class=&quot;ki-pill ${toneClass(feature.knowledgeTone)}&quot;&gt;${feature.knowledge}&lt;/span&gt;&lt;/td&gt;
+            &lt;td&gt;${feature.golden}&lt;/td&gt;
+          &lt;/tr&gt;
+        `).join(&#x27;&#x27;);
+
+        countNode.textContent = visible.length === features.length
+          ? &#x27;Showing 8 representative pages of 17&#x27;
+          : `Showing ${visible.length} matching representative page${visible.length === 1 ? &#x27;&#x27; : &#x27;s&#x27;}`;
+
+        if (visible.length === 0) {
+          rowsNode.innerHTML = &#x27;&lt;tr&gt;&lt;td colspan=&quot;6&quot; class=&quot;ki-empty&quot;&gt;No representative pages match this view.&lt;/td&gt;&lt;/tr&gt;&#x27;;
+        }
+
+        [...rowsNode.querySelectorAll(&#x27;.ki-feature-button&#x27;)].forEach(button =&gt; {
+          button.addEventListener(&#x27;click&#x27;, () =&gt; {
+            selectedKey = button.dataset.key;
+            selectedArtifactIndex = 0;
+            renderRows();
+            renderDetail();
+          });
+        });
+      };
+
+      const buildArtifacts = feature =&gt; {
+        const sourcePreview = `# ${feature.key} — ${feature.title}
+
+Source: ${feature.source}
+Version: ${feature.version}
+Classification: ${feature.classification}
+Objects: ${feature.objects.join(&#x27;, &#x27;)}`;
+        const normalizedPreview = feature.xmind === &#x27;Not attached&#x27;
+          ? `# Normalized QA summary
+
+The page body is retained as the evidence source.
+No XMind attachment is expected, so conversion is not required.`
+          : `# Converted XMindMark
+
+- ${feature.title}
+  - Functional coverage
+  - Negative and recovery coverage
+  - Client/server compatibility
+
+Conversion state: ${feature.xmind}`;
+        const proposalPreview = `---
+artifact_id: knowledge:${feature.key.toLowerCase()}:proposal
+status: ${feature.knowledge.toLowerCase().replace(&#x27; &#x27;, &#x27;-&#x27;)}
+product_objects: [${feature.objects.join(&#x27;, &#x27;)}]
+source_artifacts: [${feature.artifact}]
+---
+
+# ${feature.title}
+
+Proposed reusable domain knowledge derived from reviewed source evidence.`;
+        const evaluationPreview = `Case: P0-${feature.key}-${feature.objects[0]}
+Knowledge status: ${feature.knowledge}
+Golden status: ${feature.golden}
+Same-feature leakage: 0
+Future-knowledge leakage: 0
+Decision: ${feature.state === &#x27;attention&#x27; ? &#x27;REVIEW_REQUIRED&#x27; : &#x27;PASS&#x27;}`;
+
+        return [
+          { kind: &#x27;Source snapshot&#x27;, meta: feature.version, status: &#x27;Mirrored&#x27;, digest: `sha256:${feature.key.toLowerCase()}-source-a17f`, preview: sourcePreview },
+          { kind: feature.xmind === &#x27;Not attached&#x27; ? &#x27;Normalized summary&#x27; : &#x27;XMindMark&#x27;, meta: feature.xmind, status: feature.xmindTone === &#x27;bad&#x27; ? &#x27;Blocked&#x27; : &#x27;Generated&#x27;, digest: `sha256:${feature.key.toLowerCase()}-normalized-b204`, preview: normalizedPreview },
+          { kind: &#x27;Knowledge proposal&#x27;, meta: feature.knowledge, status: feature.knowledge, digest: `sha256:${feature.key.toLowerCase()}-proposal-c891`, preview: proposalPreview },
+          { kind: &#x27;Evaluation trace&#x27;, meta: feature.state === &#x27;attention&#x27; ? &#x27;Review required&#x27; : &#x27;Passing&#x27;, status: feature.state === &#x27;attention&#x27; ? &#x27;Review&#x27; : &#x27;Pass&#x27;, digest: `sha256:${feature.key.toLowerCase()}-eval-d552`, preview: evaluationPreview }
+        ];
+      };
+
+      const renderDetail = () =&gt; {
+        const feature = features.find(item =&gt; item.key === selectedKey) || features[0];
+        const artifacts = buildArtifacts(feature);
+        const selectedArtifact = artifacts[selectedArtifactIndex] || artifacts[0];
+        const alertClass = feature.alert ? &#x27;ki-alert&#x27; : &#x27;ki-alert ki-alert-good&#x27;;
+        const alertText = feature.alert || &#x27;All source, classification and lineage checks shown here are resolved for this sample artifact.&#x27;;
+        detailNode.innerHTML = `
+          &lt;div class=&quot;ki-detail-header&quot;&gt;
+            &lt;div class=&quot;ki-inline&quot;&gt;
+              &lt;h3&gt;${feature.key}&lt;/h3&gt;
+              &lt;span class=&quot;ki-pill ${toneClass(feature.knowledgeTone)}&quot;&gt;${feature.knowledge}&lt;/span&gt;
+            &lt;/div&gt;
+            &lt;p class=&quot;ki-muted&quot;&gt;${feature.title}&lt;/p&gt;
+          &lt;/div&gt;
+          &lt;div class=&quot;ki-detail-body&quot;&gt;
+            &lt;p&gt;${feature.detail}&lt;/p&gt;
+            &lt;div class=&quot;ki-detail-grid&quot;&gt;
+              &lt;div class=&quot;ki-detail-field&quot;&gt;&lt;span class=&quot;ki-detail-label&quot;&gt;Page version&lt;/span&gt;&lt;strong&gt;${feature.version}&lt;/strong&gt;&lt;/div&gt;
+              &lt;div class=&quot;ki-detail-field&quot;&gt;&lt;span class=&quot;ki-detail-label&quot;&gt;Classification&lt;/span&gt;&lt;strong&gt;${feature.classification}&lt;/strong&gt;&lt;/div&gt;
+              &lt;div class=&quot;ki-detail-field&quot;&gt;&lt;span class=&quot;ki-detail-label&quot;&gt;XMind&lt;/span&gt;&lt;strong&gt;${feature.xmind}&lt;/strong&gt;&lt;/div&gt;
+              &lt;div class=&quot;ki-detail-field&quot;&gt;&lt;span class=&quot;ki-detail-label&quot;&gt;Golden status&lt;/span&gt;&lt;strong&gt;${feature.golden}&lt;/strong&gt;&lt;/div&gt;
+            &lt;/div&gt;
+            &lt;span class=&quot;ki-detail-label&quot;&gt;Artifact ID&lt;/span&gt;
+            &lt;code&gt;${feature.artifact}&lt;/code&gt;
+            &lt;h3 class=&quot;ki-lineage-heading&quot;&gt;Generated artifacts&lt;/h3&gt;
+            &lt;div class=&quot;ki-artifact-list&quot;&gt;
+              ${artifacts.map((artifact, index) =&gt; `
+                &lt;button type=&quot;button&quot; class=&quot;ki-artifact-item&quot; data-artifact-index=&quot;${index}&quot; aria-pressed=&quot;${index === selectedArtifactIndex}&quot;&gt;
+                  &lt;span&gt;&lt;span class=&quot;ki-artifact-kind&quot;&gt;${artifact.kind}&lt;/span&gt;&lt;span class=&quot;ki-artifact-meta&quot;&gt;${artifact.meta}&lt;/span&gt;&lt;/span&gt;
+                  &lt;span class=&quot;ki-tag&quot;&gt;${artifact.status}&lt;/span&gt;
+                &lt;/button&gt;
+              `).join(&#x27;&#x27;)}
+            &lt;/div&gt;
+            &lt;section class=&quot;ki-preview&quot; aria-label=&quot;Generated artifact preview&quot;&gt;
+              &lt;div class=&quot;ki-inline&quot;&gt;&lt;strong id=&quot;ki-preview-title&quot;&gt;${selectedArtifact.kind}&lt;/strong&gt;&lt;span class=&quot;ki-tag&quot;&gt;${selectedArtifact.digest}&lt;/span&gt;&lt;/div&gt;
+              &lt;pre id=&quot;ki-preview-content&quot;&gt;&lt;/pre&gt;
+            &lt;/section&gt;
+            &lt;section class=&quot;ki-review&quot; aria-label=&quot;Artifact review controls&quot;&gt;
+              &lt;div class=&quot;ki-action-row&quot;&gt;
+                &lt;button type=&quot;button&quot; class=&quot;ki-button ki-button-primary&quot; id=&quot;ki-approve-artifact&quot;&gt;&lt;i data-lucide=&quot;check&quot; aria-hidden=&quot;true&quot;&gt;&lt;/i&gt;Approve selected&lt;/button&gt;
+              &lt;/div&gt;
+              &lt;label class=&quot;ki-feedback-label&quot; for=&quot;ki-feedback&quot;&gt;Feedback for selected digest&lt;/label&gt;
+              &lt;textarea class=&quot;ki-feedback-input&quot; id=&quot;ki-feedback&quot; placeholder=&quot;Describe the missing tag, incorrect content, or retrieval expectation&quot;&gt;&lt;/textarea&gt;
+              &lt;button type=&quot;button&quot; class=&quot;ki-button&quot; id=&quot;ki-submit-feedback&quot;&gt;&lt;i data-lucide=&quot;message-square&quot; aria-hidden=&quot;true&quot;&gt;&lt;/i&gt;Submit feedback&lt;/button&gt;
+              &lt;div class=&quot;ki-review-result&quot; id=&quot;ki-review-result&quot; aria-live=&quot;polite&quot;&gt;&lt;/div&gt;
+            &lt;/section&gt;
+            &lt;h3 class=&quot;ki-lineage-heading&quot;&gt;Lineage&lt;/h3&gt;
+            &lt;ol class=&quot;ki-lineage&quot;&gt;
+              ${feature.lineage.map(item =&gt; `&lt;li&gt;&lt;span class=&quot;ki-lineage-title&quot;&gt;${item[0]}&lt;/span&gt;&lt;span class=&quot;ki-lineage-meta&quot;&gt;${item[1]}&lt;/span&gt;&lt;/li&gt;`).join(&#x27;&#x27;)}
+            &lt;/ol&gt;
+            &lt;div class=&quot;${alertClass}&quot;&gt;${alertText}&lt;/div&gt;
+            &lt;div class=&quot;ki-action-row&quot;&gt;
+              &lt;button type=&quot;button&quot; class=&quot;ki-button ki-button-primary&quot; id=&quot;ki-primary-action&quot;&gt;&lt;i data-lucide=&quot;file-search&quot; aria-hidden=&quot;true&quot;&gt;&lt;/i&gt;${feature.alert ? &#x27;View doctor report&#x27; : &#x27;Open artifact detail&#x27;}&lt;/button&gt;
+              &lt;button type=&quot;button&quot; class=&quot;ki-button&quot; id=&quot;ki-lineage-action&quot;&gt;&lt;i data-lucide=&quot;git-branch&quot; aria-hidden=&quot;true&quot;&gt;&lt;/i&gt;Inspect lineage&lt;/button&gt;
+            &lt;/div&gt;
+          &lt;/div&gt;
+        `;
+
+        const primaryAction = detailNode.querySelector(&#x27;#ki-primary-action&#x27;);
+        const lineageAction = detailNode.querySelector(&#x27;#ki-lineage-action&#x27;);
+        const artifactButtons = [...detailNode.querySelectorAll(&#x27;[data-artifact-index]&#x27;)];
+        const previewTitle = detailNode.querySelector(&#x27;#ki-preview-title&#x27;);
+        const previewContent = detailNode.querySelector(&#x27;#ki-preview-content&#x27;);
+        const approveArtifact = detailNode.querySelector(&#x27;#ki-approve-artifact&#x27;);
+        const submitFeedback = detailNode.querySelector(&#x27;#ki-submit-feedback&#x27;);
+        const feedbackInput = detailNode.querySelector(&#x27;#ki-feedback&#x27;);
+        const reviewResult = detailNode.querySelector(&#x27;#ki-review-result&#x27;);
+
+        previewContent.textContent = selectedArtifact.preview;
+        artifactButtons.forEach(button =&gt; {
+          button.addEventListener(&#x27;click&#x27;, () =&gt; {
+            selectedArtifactIndex = Number(button.dataset.artifactIndex);
+            const artifact = artifacts[selectedArtifactIndex];
+            artifactButtons.forEach(item =&gt; item.setAttribute(&#x27;aria-pressed&#x27;, String(item === button)));
+            previewTitle.textContent = artifact.kind;
+            previewContent.textContent = artifact.preview;
+            reviewResult.textContent = &#x27;&#x27;;
+          });
+        });
+        approveArtifact.addEventListener(&#x27;click&#x27;, () =&gt; {
+          const artifact = artifacts[selectedArtifactIndex];
+          reviewResult.textContent = `Approval queued for ${artifact.kind} at ${artifact.digest}. Publication still requires apply-feedback.`;
+        });
+        submitFeedback.addEventListener(&#x27;click&#x27;, () =&gt; {
+          const artifact = artifacts[selectedArtifactIndex];
+          const feedback = feedbackInput.value.trim();
+          reviewResult.textContent = feedback
+            ? `Feedback recorded for ${artifact.kind} at ${artifact.digest}: “${feedback}”`
+            : &#x27;Enter feedback before submitting.&#x27;;
+          if (feedback) feedbackInput.value = &#x27;&#x27;;
+        });
+        primaryAction.addEventListener(&#x27;click&#x27;, () =&gt; {
+          const alert = detailNode.querySelector(&#x27;.ki-alert&#x27;);
+          alert.textContent = feature.alert
+            ? &#x27;Doctor preview: failure code corrupt-archive · redownload hash unchanged · source remains immutable · repair or waiver required.&#x27;
+            : `Artifact preview ready: ${feature.artifact}`;
+        });
+        lineageAction.addEventListener(&#x27;click&#x27;, () =&gt; {
+          const lineage = detailNode.querySelector(&#x27;.ki-lineage&#x27;);
+          lineage.scrollIntoView({ behavior: &#x27;smooth&#x27;, block: &#x27;nearest&#x27; });
+        });
+
+        if (window.lucide) {
+          window.lucide.createIcons({ attrs: { width: 16, height: 16 } });
+        }
+      };
+
+      searchNode.addEventListener(&#x27;input&#x27;, renderRows);
+      filterNodes.forEach(button =&gt; {
+        button.addEventListener(&#x27;click&#x27;, () =&gt; {
+          activeFilter = button.dataset.filter;
+          filterNodes.forEach(item =&gt; item.setAttribute(&#x27;aria-pressed&#x27;, String(item === button)));
+          renderRows();
+        });
+      });
+
+      const syncStages = [
+        { percent: 8, message: &#x27;Discovering configured release…&#x27;, workers: &#x27;Page workers 1/4 · Attachment workers 0/2 · XMind workers 0/2&#x27; },
+        { percent: 28, message: &#x27;Mirroring pages 6/17…&#x27;, workers: &#x27;Page workers 4/4 · Attachment workers 1/2 · XMind workers 0/2&#x27; },
+        { percent: 52, message: &#x27;Downloading attachments 9/12…&#x27;, workers: &#x27;Page workers 3/4 · Attachment workers 2/2 · XMind workers 1/2&#x27; },
+        { percent: 72, message: &#x27;Converting XMind 5/7…&#x27;, workers: &#x27;Page workers 2/4 · Attachment workers 1/2 · XMind workers 2/2&#x27; },
+        { percent: 90, message: &#x27;Classifying and indexing 15/17…&#x27;, workers: &#x27;Page workers 4/4 · Attachment workers 0/2 · XMind workers 1/2&#x27; },
+        { percent: 100, message: &#x27;Sync finished · 17/17 accounted · 1 review item remains&#x27;, workers: &#x27;Page workers 0/4 · Attachment workers 0/2 · XMind workers 0/2&#x27; }
+      ];
+
+      syncButton.addEventListener(&#x27;click&#x27;, () =&gt; {
+        const buttonLabel = syncButton.querySelector(&#x27;span&#x27;);
+        const reducedMotion = window.matchMedia(&#x27;(prefers-reduced-motion: reduce)&#x27;).matches;
+        let stageIndex = 0;
+        syncButton.disabled = true;
+        syncProgress.hidden = false;
+        syncStatus.textContent = &#x27;Syncing&#x27;;
+        syncStatus.classList.remove(&#x27;ki-pill-warn&#x27;, &#x27;ki-pill-good&#x27;);
+        syncStatus.classList.add(&#x27;ki-pill-warn&#x27;);
+        buttonLabel.textContent = &#x27;Syncing…&#x27;;
+
+        const advance = () =&gt; {
+          const stage = syncStages[stageIndex];
+          syncMessage.textContent = stage.message;
+          syncPercent.textContent = `${stage.percent}%`;
+          syncFill.style.width = `${stage.percent}%`;
+          workerState.textContent = stage.workers;
+          if (stageIndex === syncStages.length - 1) {
+            syncButton.disabled = false;
+            buttonLabel.textContent = &#x27;Sync again&#x27;;
+            syncStatus.textContent = &#x27;Sync complete&#x27;;
+            syncStatus.classList.remove(&#x27;ki-pill-warn&#x27;);
+            syncStatus.classList.add(&#x27;ki-pill-good&#x27;);
+            [...root.querySelectorAll(&#x27;.ki-step strong&#x27;)].forEach(node =&gt; { node.textContent = &#x27;17&#x27;; });
+            return;
+          }
+          stageIndex += 1;
+          window.setTimeout(advance, reducedMotion ? 80 : 520);
+        };
+
+        advance();
+      });
+
+      renderRows();
+      renderDetail();
+    })();
+  &lt;/script&gt;
+&lt;/div&gt;
+
+&lt;script src=&quot;https://unpkg.com/@floating-ui/core@1.7.3/dist/floating-ui.core.umd.min.js&quot;&gt;&lt;/script&gt;
+&lt;script src=&quot;https://unpkg.com/@floating-ui/dom@1.7.4/dist/floating-ui.dom.umd.min.js&quot;&gt;&lt;/script&gt;
+&lt;script&gt;
+(() =&gt; {
+  if (window.FloatingUIDOM == null) {
+    return;
+  }
+  const { autoUpdate, computePosition, flip, offset, shift, size } =
+    window.FloatingUIDOM;
+  const tooltipPlacements = new Set([&quot;top&quot;, &quot;right&quot;, &quot;bottom&quot;, &quot;left&quot;]);
+  const tooltipId = `codex-visualization-tooltip-${
+    window.crypto?.randomUUID?.() ?? Date.now().toString(36)
+  }`;
+  const tooltipGap = 5;
+  const hoverDelay = 700;
+  const skipDelay = 300;
+  let activeTrigger = null;
+  let pendingTrigger = null;
+  let tooltip = null;
+  let openTimeout = null;
+  let autoUpdateCleanup = null;
+  let positionRequest = 0;
+  let skipDelayUntil = 0;
+
+  const getTrigger = (target) =&gt;
+    target?.nodeType === Node.ELEMENT_NODE
+      ? target.closest(&quot;[data-tooltip]&quot;)
+      : null;
+  const containsTarget = (trigger, target) =&gt;
+    target?.nodeType != null &amp;&amp; trigger.contains(target);
+  const getContent = (trigger) =&gt;
+    trigger.getAttribute(&quot;data-tooltip&quot;)?.trim() ?? &quot;&quot;;
+  const getPlacement = (trigger) =&gt; {
+    const placement = trigger.getAttribute(&quot;data-tooltip-placement&quot;);
+    return tooltipPlacements.has(placement) ? placement : &quot;top&quot;;
+  };
+  const getTooltip = () =&gt; {
+    if (tooltip == null) {
+      tooltip = document.createElement(&quot;div&quot;);
+      tooltip.id = tooltipId;
+      tooltip.className = &quot;tooltip&quot;;
+      tooltip.setAttribute(&quot;role&quot;, &quot;tooltip&quot;);
+    }
+    return tooltip;
+  };
+  const setDescribedBy = (trigger, described) =&gt; {
+    const ids = new Set(
+      (trigger.getAttribute(&quot;aria-describedby&quot;) ?? &quot;&quot;)
+        .split(/\s+/)
+        .filter(Boolean),
+    );
+    if (described) {
+      ids.add(tooltipId);
+    } else {
+      ids.delete(tooltipId);
+    }
+    if (ids.size === 0) {
+      trigger.removeAttribute(&quot;aria-describedby&quot;);
+    } else {
+      trigger.setAttribute(&quot;aria-describedby&quot;, [...ids].join(&quot; &quot;));
+    }
+  };
+  const clearOpenTimeout = () =&gt; {
+    if (openTimeout != null) {
+      window.clearTimeout(openTimeout);
+      openTimeout = null;
+    }
+    pendingTrigger = null;
+  };
+  const closeTooltip = (activateSkipDelay = true) =&gt; {
+    clearOpenTimeout();
+    positionRequest += 1;
+    autoUpdateCleanup?.();
+    autoUpdateCleanup = null;
+    if (activeTrigger == null) {
+      return;
+    }
+    setDescribedBy(activeTrigger, false);
+    activeTrigger = null;
+    tooltip?.remove();
+    if (activateSkipDelay) {
+      skipDelayUntil = Date.now() + skipDelay;
+    }
+  };
+  const updatePosition = (trigger, floating) =&gt; {
+    const request = ++positionRequest;
+    void computePosition(trigger, floating, {
+      middleware: [
+        offset(tooltipGap),
+        flip({ padding: tooltipGap }),
+        shift({ padding: tooltipGap }),
+        size({
+          padding: tooltipGap,
+          apply({ availableHeight, availableWidth, elements }) {
+            elements.floating.style.setProperty(
+              &quot;--tooltip-available-width&quot;,
+              `${Math.max(0, availableWidth)}px`,
+            );
+            elements.floating.style.setProperty(
+              &quot;--tooltip-available-height&quot;,
+              `${Math.max(0, availableHeight)}px`,
+            );
+          },
+        }),
+      ],
+      placement: getPlacement(trigger),
+      strategy: &quot;fixed&quot;,
+    })
+      .then(({ x, y }) =&gt; {
+        if (activeTrigger !== trigger || request !== positionRequest) {
+          return;
+        }
+        const scale = window.devicePixelRatio || 1;
+        floating.style.transform = `translate(${Math.round(x * scale) / scale}px, ${Math.round(y * scale) / scale}px)`;
+        floating.style.visibility = &quot;visible&quot;;
+      })
+      .catch(() =&gt; {
+        if (activeTrigger === trigger &amp;&amp; request === positionRequest) {
+          closeTooltip(false);
+        }
+      });
+  };
+  const openTooltip = (trigger) =&gt; {
+    const content = getContent(trigger);
+    if (!trigger.isConnected || content.length === 0) {
+      return;
+    }
+    clearOpenTimeout();
+    if (activeTrigger === trigger) {
+      return;
+    }
+    closeTooltip();
+    const floating = getTooltip();
+    floating.textContent = content;
+    floating.style.visibility = &quot;hidden&quot;;
+    floating.style.transform = &quot;translate(0, 0)&quot;;
+    document.body.appendChild(floating);
+    activeTrigger = trigger;
+    setDescribedBy(trigger, true);
+    autoUpdateCleanup = autoUpdate(trigger, floating, () =&gt; {
+      updatePosition(trigger, floating);
+    });
+  };
+  const requestOpen = (trigger, immediate = false) =&gt; {
+    if (
+      getContent(trigger).length === 0 ||
+      activeTrigger === trigger ||
+      pendingTrigger === trigger
+    ) {
+      return;
+    }
+    clearOpenTimeout();
+    pendingTrigger = trigger;
+    const delay =
+      immediate || activeTrigger != null || Date.now() &lt; skipDelayUntil
+        ? 0
+        : hoverDelay;
+    if (delay === 0) {
+      openTooltip(trigger);
+      return;
+    }
+    openTimeout = window.setTimeout(() =&gt; {
+      openTimeout = null;
+      pendingTrigger = null;
+      openTooltip(trigger);
+    }, delay);
+  };
+  const handlePointerOpen = (event) =&gt; {
+    if (event.pointerType === &quot;touch&quot;) {
+      return;
+    }
+    const trigger = getTrigger(event.target);
+    if (trigger == null || containsTarget(trigger, event.relatedTarget)) {
+      return;
+    }
+    requestOpen(trigger);
+  };
+  const handleLeave = (event) =&gt; {
+    const trigger = getTrigger(event.target);
+    if (trigger == null || containsTarget(trigger, event.relatedTarget)) {
+      return;
+    }
+    if (activeTrigger === trigger || pendingTrigger === trigger) {
+      closeTooltip();
+    }
+  };
+  const handleFocusIn = (event) =&gt; {
+    const trigger = getTrigger(event.target);
+    if (trigger?.matches(&quot;:focus-visible&quot;)) {
+      requestOpen(trigger, true);
+    }
+  };
+  const handleKeyDown = (event) =&gt; {
+    if (event.key === &quot;Escape&quot;) {
+      closeTooltip();
+    }
+  };
+  const handleContextMenu = (event) =&gt; {
+    const trigger = getTrigger(event.target);
+    if (activeTrigger === trigger || pendingTrigger === trigger) {
+      closeTooltip();
+    }
+  };
+  const destroy = () =&gt; {
+    closeTooltip(false);
+    document.removeEventListener(&quot;pointerover&quot;, handlePointerOpen);
+    document.removeEventListener(&quot;pointerout&quot;, handleLeave);
+    document.removeEventListener(&quot;focusin&quot;, handleFocusIn);
+    document.removeEventListener(&quot;focusout&quot;, handleLeave);
+    document.removeEventListener(&quot;keydown&quot;, handleKeyDown);
+    document.removeEventListener(&quot;contextmenu&quot;, handleContextMenu);
+    tooltip = null;
+  };
+
+  document.addEventListener(&quot;pointerover&quot;, handlePointerOpen);
+  document.addEventListener(&quot;pointerout&quot;, handleLeave);
+  document.addEventListener(&quot;focusin&quot;, handleFocusIn);
+  document.addEventListener(&quot;focusout&quot;, handleLeave);
+  document.addEventListener(&quot;keydown&quot;, handleKeyDown);
+  document.addEventListener(&quot;contextmenu&quot;, handleContextMenu);
+  window.addEventListener(&quot;pagehide&quot;, destroy, { once: true });
+})();
+&lt;/script&gt;
+&lt;script id=&quot;codex-visualization-lucide&quot; async src=&quot;https://unpkg.com/lucide@1.17.0/dist/umd/lucide.js&quot;&gt;&lt;/script&gt;
+&lt;script&gt;
+(() =&gt; {
+  const initialize = () =&gt; {
+    globalThis.lucide?.createIcons({ attrs: { width: 16, height: 16 } });
+  };
+  if (globalThis.lucide != null) {
+    initialize();
+    return;
+  }
+  document
+    .getElementById(&quot;codex-visualization-lucide&quot;)
+    ?.addEventListener(&quot;load&quot;, initialize, { once: true });
+})();
+&lt;/script&gt;
+
+&lt;/body&gt;
+&lt;/html&gt;
+"></iframe>
+</body>
+</html>

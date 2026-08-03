@@ -52,6 +52,7 @@ describe('run.sh CLI', () => {
       expect(result.stdout).toContain('list')
       expect(result.stdout).toContain('init')
       expect(result.stdout).toContain('scan')
+      expect(result.stdout).toContain('sync-confluence')
     })
 
     it('prints usage on -h', () => {
@@ -293,6 +294,47 @@ Session timeout handling and recovery patterns.
         rmSync(tmpKnowledge, { recursive: true, force: true })
         rmSync(tmpOutput, { recursive: true, force: true })
       }
+    })
+  })
+
+  describe('sync-confluence command', () => {
+    it('resolves the default root page from the source registry', () => {
+      const result = run(['sync-confluence', '--show-config'])
+
+      expect(result.status).toBe(0)
+      expect(JSON.parse(result.stdout)).toMatchObject({
+        source_id: 'cqt-feature-qa',
+        root_page_id: '4895441192',
+        space_key: 'CQT',
+      })
+    })
+
+    it('rejects a root page id supplied on the command line', () => {
+      const result = run(['sync-confluence', '--root-page-id', '123'])
+
+      expect(result.status).toBe(1)
+      expect(result.stderr).toContain('root page IDs are config-owned')
+    })
+
+    it('documents that roots come from the source registry', () => {
+      const result = run(['sync-confluence', '--help'])
+
+      expect(result.status).toBe(0)
+      expect(result.stdout).toContain('root page is read from config/confluence-sources.json')
+    })
+
+    it('rejects an unknown configured source', () => {
+      const result = run(['sync-confluence', '--source', 'not-configured', '--show-config'])
+
+      expect(result.status).toBe(1)
+      expect(result.stderr).toContain('Unknown source "not-configured"')
+    })
+
+    it('keeps network sync disabled until the Stage 1 implementation exists', () => {
+      const result = run(['sync-confluence'])
+
+      expect(result.status).toBe(1)
+      expect(result.stderr).toContain('sync execution is introduced in Stage 1')
     })
   })
 
