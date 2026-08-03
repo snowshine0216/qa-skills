@@ -365,7 +365,7 @@ bash skills/customer-defect-triage/scripts/run.sh reconcile --keys BCDA-10880,BC
 
 Expected: tests exit `0`; reconciliation exits `0` with zero mismatches.
 
-- [ ] **Step 6: Capture approval and close through `stage-done`**
+- [x] **Step 6: Capture approval and close through `stage-done`**
 
 The reviewer inspects `reconciliation.md`, verifies the six named issues against Jira, and approves E1. Write the gate only after approval:
 
