@@ -37,6 +37,16 @@ const V2_PROGRESS_MD = `# Test Progress — FR-COV
 (none)
 `
 
+const V3_MANIFEST = {
+  coverage_contract_version: 3,
+  campaigns: [{ id: 'campaign-a' }, { id: 'campaign-b' }],
+  execution_units: [
+    { unit_id: 'campaign-a:master', campaign_id: 'campaign-a', role: 'master', route: 'browser', check_ids: ['a'], initial_status: 'pending' },
+    { unit_id: 'campaign-b:master', campaign_id: 'campaign-b', role: 'master', route: 'browser', check_ids: ['b'], initial_status: 'pending' },
+  ],
+  checks: [{ check_id: 'a' }, { check_id: 'b' }],
+}
+
 async function withRunDir(fn) {
   const runDir = mkdtempSync(join(tmpdir(), 'fr-coverage-'))
   try { return await fn(runDir) } finally { rmSync(runDir, { recursive: true, force: true }) }
@@ -79,6 +89,88 @@ describe('loadCoverageStatus — gate waivers', () => {
   it('defaults to none when the metrics artifact carries no gate_waivers key', () => withRunDir(async (runDir) => {
     writeFileSync(join(runDir, 'coverage_v3_metrics.json'), JSON.stringify({ other: true }))
     expect((await loadCoverageStatus({ runDir, coverageManifest: null, scenarioResults: [] })).gateWaivers).toEqual([])
+  }))
+})
+
+describe('loadCoverageStatus — v3 unit journal', () => {
+  it('reports pass from the authoritative v3 unit journal instead of applying the v2 check schema', () => withRunDir(async (runDir) => {
+    writeFileSync(join(runDir, 'coverage_v3_unit_journal.json'), JSON.stringify({
+      events: [
+        { unit_id: 'campaign-a:master', status: 'pass' },
+        { unit_id: 'campaign-b:master', status: 'pass' },
+      ],
+    }))
+
+    const out = await loadCoverageStatus({ runDir, coverageManifest: V3_MANIFEST, scenarioResults: [] })
+
+    expect(out.coverageStatus).toMatchObject({
+      status: 'pass',
+      counts: { source_scenarios: 2, browser_units: 2, master_checks: 2, master_pass: 2 },
+    })
+  }))
+
+  it('keeps a blocked v3 unit visibly blocked', () => withRunDir(async (runDir) => {
+    writeFileSync(join(runDir, 'coverage_v3_unit_journal.json'), JSON.stringify({
+      events: [
+        { unit_id: 'campaign-a:master', status: 'pass' },
+        { unit_id: 'campaign-b:master', status: 'blocked' },
+      ],
+    }))
+
+    const out = await loadCoverageStatus({ runDir, coverageManifest: V3_MANIFEST, scenarioResults: [] })
+    expect(out.coverageStatus.status).toBe('blocked')
+  }))
+
+  it('keeps a flaky v3 unit visibly failed', () => withRunDir(async (runDir) => {
+    writeFileSync(join(runDir, 'coverage_v3_unit_journal.json'), JSON.stringify({
+      events: [
+        { unit_id: 'campaign-a:master', status: 'pass' },
+        { unit_id: 'campaign-b:master', status: 'flaky' },
+      ],
+    }))
+
+    const out = await loadCoverageStatus({ runDir, coverageManifest: V3_MANIFEST, scenarioResults: [] })
+    expect(out.coverageStatus.status).toBe('fail')
+  }))
+
+  it('does not vacuously pass a v3 manifest with no execution units', () => withRunDir(async (runDir) => {
+    writeFileSync(join(runDir, 'coverage_v3_unit_journal.json'), JSON.stringify({ events: [] }))
+    const manifest = { ...V3_MANIFEST, execution_units: [], checks: [] }
+
+    const out = await loadCoverageStatus({ runDir, coverageManifest: manifest, scenarioResults: [] })
+    expect(out.coverageStatus.status).toBe('partial')
+  }))
+
+  it('does not pass when one campaign has no master execution unit', () => withRunDir(async (runDir) => {
+    writeFileSync(join(runDir, 'coverage_v3_unit_journal.json'), JSON.stringify({
+      events: [{ unit_id: 'campaign-a:master', status: 'pass' }],
+    }))
+    const manifest = { ...V3_MANIFEST, execution_units: [V3_MANIFEST.execution_units[0]] }
+
+    const out = await loadCoverageStatus({ runDir, coverageManifest: manifest, scenarioResults: [] })
+
+    expect(out.coverageStatus.status).toBe('partial')
+  }))
+
+  it('does not award pass_with_parity for a dormant conditional canary', () => withRunDir(async (runDir) => {
+    const manifest = {
+      ...V3_MANIFEST,
+      execution_units: [
+        ...V3_MANIFEST.execution_units,
+        { unit_id: 'campaign-a:canary', campaign_id: 'campaign-a', role: 'canary', route: 'browser', check_ids: ['a'], initial_status: 'conditional' },
+      ],
+    }
+    writeFileSync(join(runDir, 'coverage_v3_unit_journal.json'), JSON.stringify({
+      events: [
+        { unit_id: 'campaign-a:master', status: 'pass' },
+        { unit_id: 'campaign-b:master', status: 'pass' },
+      ],
+    }))
+
+    const out = await loadCoverageStatus({ runDir, coverageManifest: manifest, scenarioResults: [] })
+    expect(out.coverageStatus).toMatchObject({
+      status: 'pass', counts: { parity_canaries: 1, parity_canaries_pass: 0, conditional_activated: 0 },
+    })
   }))
 })
 

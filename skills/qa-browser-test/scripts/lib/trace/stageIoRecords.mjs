@@ -6,12 +6,13 @@
 // observedIo.mjs needs exactly the same measurement, and a second copy of it is a
 // second place for `bytes: 0` to start meaning the wrong thing.
 import { createHash } from 'node:crypto'
-import { readFileSync, statSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { nowIso } from '../../../../../lib/json-io.mjs'
 import { appendTrace } from '../../../../../lib/run-trace/writer.mjs'
 import { buildIoRecord, buildStepRecord } from '../../../../../lib/run-trace/events.mjs'
 
 export const DECLARED_IO_UNRESOLVED_STEP = 'declared_io_unresolved'
+export const DECLARED_IO_MEASUREMENT_FAILED_STEP = 'declared_io_measurement_failed'
 
 const describeError = (error) => (error instanceof Error
   ? `${error.name}: ${error.message}`
@@ -24,15 +25,33 @@ const describeError = (error) => (error instanceof Error
  * with null bytes is a path we looked for and did not find; `bytes: 0` would claim a
  * real empty file, which is a different and much quieter fact.
  */
-export function inspectPath(path) {
+export function inspectPath(path, readBytes = readFileSync) {
   try {
+    const bytes = readBytes(path)
     return {
       present: true,
-      bytes: statSync(path).size,
-      sha256: createHash('sha256').update(readFileSync(path)).digest('hex'),
+      bytes: bytes.length,
+      sha256: createHash('sha256').update(bytes).digest('hex'),
     }
-  } catch {
+  } catch (error) {
+    if (!['ENOENT', 'ENOTDIR'].includes(error?.code)) throw error
     return { present: false, bytes: null, sha256: null }
+  }
+}
+
+async function measureDeclaredPath(ctx, path) {
+  try {
+    return inspectPath(path)
+  } catch (error) {
+    await appendTrace(ctx.runDir, buildStepRecord({
+      stage: ctx.stage,
+      attempt: ctx.attempt,
+      timestamp: nowIso(),
+      name: DECLARED_IO_MEASUREMENT_FAILED_STEP,
+      status: 'failed',
+      reason: `${path} could not be measured: ${describeError(error)}`,
+    }))
+    return { present: null, bytes: null, sha256: null }
   }
 }
 
@@ -44,9 +63,9 @@ export function inspectPath(path) {
 // healthy run dir a table bug lands in the trace as a failed step; when the run
 // dir IS the unusable thing that append fails too, and run.json's sticky flag
 // already pays for that silence.
-async function resolveDeclaredIo(ctx, resolveIo) {
+async function resolveDeclaredIo(ctx, resolveIo, task) {
   try {
-    return resolveIo(ctx.stage, ctx.runDir)
+    return resolveIo(ctx.stage, ctx.runDir, task)
   } catch (error) {
     await appendTrace(ctx.runDir, buildStepRecord({
       stage: ctx.stage,
@@ -61,10 +80,10 @@ async function resolveDeclaredIo(ctx, resolveIo) {
 }
 
 /** Write the io rows for one direction of a stage's declaration. Never throws. */
-export async function appendDeclaredIo(ctx, direction, resolveIo) {
-  for (const entry of await resolveDeclaredIo(ctx, resolveIo)) {
+export async function appendDeclaredIo(ctx, direction, resolveIo, task = null) {
+  for (const entry of await resolveDeclaredIo(ctx, resolveIo, task)) {
     if (entry.direction !== direction) continue
-    const { present, bytes, sha256 } = inspectPath(entry.path)
+    const { present, bytes, sha256 } = await measureDeclaredPath(ctx, entry.path)
     await appendTrace(ctx.runDir, buildIoRecord({
       stage: ctx.stage,
       attempt: ctx.attempt,
@@ -79,6 +98,10 @@ export async function appendDeclaredIo(ctx, direction, resolveIo) {
       present,
       bytes,
       sha256,
+      artifactState: entry.artifact_state,
+      applicabilityReason: entry.applicability_reason,
+      activationCondition: entry.activation_condition,
+      impact: entry.impact,
     }))
   }
 }

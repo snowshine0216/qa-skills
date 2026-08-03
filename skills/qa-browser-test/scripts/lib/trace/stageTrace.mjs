@@ -102,7 +102,7 @@ export async function openStageTrace(runDir, stage, { resolveIo = declaredStageI
 export async function describeStageTrace(ctx, task = null) {
   if (!ctx) return
   await appendInvocation(ctx, task)
-  await appendDeclaredIo(ctx, 'in', ctx.resolveIo ?? declaredStageIoForRun)
+  await appendDeclaredIo(ctx, 'in', ctx.resolveIo ?? declaredStageIoForRun, task)
 }
 
 export async function beginStageTrace(runDir, stage, task = null, { resolveIo = declaredStageIoForRun } = {}) {

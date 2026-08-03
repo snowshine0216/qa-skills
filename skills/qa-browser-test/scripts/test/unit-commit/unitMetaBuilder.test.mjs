@@ -112,4 +112,17 @@ describe('buildUnitMeta — timing normalization is applied, not passed through'
     expect(meta.started_at).toBeNull()
     expect(meta.completed_at).toBeNull()
   })
+
+  it('records the orchestrator envelope and its source for a timestamp-less blocked attempt', () => {
+    const meta = build({
+      result: { status: 'blocked' },
+      dispatchStartedAt: '2026-08-02T12:28:11Z',
+      commitEndedAt: '2026-08-02T12:41:45Z',
+    })
+    expect(meta.started_at).toBe('2026-08-02T12:28:11Z')
+    expect(meta.completed_at).toBe('2026-08-02T12:41:45Z')
+    expect(meta.timing_source).toBe('orchestrator_envelope')
+    expect(meta.orchestrator_started_at).toBe('2026-08-02T12:28:11Z')
+    expect(meta.orchestrator_completed_at).toBe('2026-08-02T12:41:45Z')
+  })
 })

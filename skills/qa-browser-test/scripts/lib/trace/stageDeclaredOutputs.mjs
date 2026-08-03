@@ -6,16 +6,77 @@ import { legacyReviewResultFile, reviewResultSummaryFile } from '../review/shard
 
 const optional = (path) => ({ path, declared: false })
 
-const v3Outputs = (stage, runDir) => {
+const artifact = (path, artifactState, applicabilityReason, activationCondition, impact) => ({
+  path,
+  declared: artifactState === 'missing_required',
+  artifact_state: artifactState,
+  applicability_reason: applicabilityReason,
+  activation_condition: activationCondition,
+  impact,
+})
+
+const structuredV3 = (entry, stage) => {
+  if (entry?.artifact_state) return entry
+  const path = entry?.path ?? entry
+  const required = entry?.declared === true || typeof entry === 'string'
+  return artifact(
+    path,
+    required ? 'missing_required' : 'not_supplied',
+    required ? `${stage} requires this artifact under coverage contract v3` : `${stage} produces this artifact only on its activating branch`,
+    `coverage contract v3 ${stage} output contract`,
+    required ? `the ${stage} contract cannot be proven without it` : `none when the optional ${stage} branch is inactive`,
+  )
+}
+
+const v3FeedbackOutput = (runDir, activations) => activations.skipConfirm === true
+    ? artifact(
+        join(runDir, 'v3_user_feedback.md'),
+        'skipped',
+        'no feedback was solicited because --skip-confirm accepted the frozen manifest',
+        'coverage contract v3 approval is rejected with operator feedback',
+        'none; the accepted frozen-manifest digest is recorded on the stage instead',
+      )
+    : activations.feedbackRejected === true
+      ? artifact(
+          join(runDir, 'v3_user_feedback.md'),
+          'missing_required',
+          'operator rejection activated the required v3 feedback artifact',
+          'coverage contract v3 approval is rejected with operator feedback',
+          'regeneration cannot proceed without the operator feedback captured here',
+        )
+      : artifact(
+        join(runDir, 'v3_user_feedback.md'),
+        'not_supplied',
+        'feedback is produced only when the operator rejects the frozen manifest',
+        'coverage contract v3 approval is rejected with operator feedback',
+        'none while the snapshot is approved or awaiting a decision',
+      )
+
+const v3Outputs = (stage, runDir, activations = {}) => {
+  const feedback = v3FeedbackOutput(runDir, activations)
   const outputs = {
     dependency_classification: () => [
       optional(join(runDir, 'objects_to_create', 'manifest.json')),
       optional(classifierArchivedOutputPath(runDir)),
       optional(join(runDir, 'context', 'inventory_reuse_manifest.json')),
+      artifact(
+        join(runDir, 'objects_audit_report.md'),
+        'not_applicable',
+        'objects_audit_report.md is a legacy v1/v2 seed-audit artifact',
+        'legacy v1/v2 dependency classification with seed audit enabled',
+        'none; v3 uses the canonical object manifest and inventory-reuse evidence',
+      ),
+      artifact(
+        legacyObjectsManifestFile(runDir),
+        'not_applicable',
+        'objects_to_create.json is the legacy v1 object manifest',
+        'legacy v1 dependency classification',
+        'none; v3 uses objects_to_create/manifest.json',
+      ),
     ],
     test_plan: () => [optional(join(runDir, 'coverage_execution_manifest.json'))],
     review: () => [],
-    user_plan_approval: () => [optional(join(runDir, 'v3_user_feedback.md'))],
+    user_plan_approval: () => [feedback],
     object_creation: () => [optional(join(runDir, 'objects_to_create', 'manifest.json'))],
     execution: () => [
       ...OUTPUTS.execution(runDir),
@@ -89,10 +150,14 @@ const OUTPUTS = {
   ],
 }
 
-export const declaredOutputsFor = (stage, runDir, { contractVersion = null } = {}) => {
+export const declaredOutputsFor = (stage, runDir, { contractVersion = null, activations = {} } = {}) => {
   const versioned = contractVersion === 3
-    ? v3Outputs(stage, runDir)
+    ? v3Outputs(stage, runDir, activations)
     : contractVersion === 2 ? v2Outputs(stage, runDir) : null
+  if (contractVersion === 3) {
+    const selected = versioned ?? (Object.hasOwn(OUTPUTS, stage) ? OUTPUTS[stage](runDir) : [])
+    return selected.map((entry) => structuredV3(entry, stage))
+  }
   if (versioned !== null) return versioned
   return Object.hasOwn(OUTPUTS, stage) ? OUTPUTS[stage](runDir) : []
 }

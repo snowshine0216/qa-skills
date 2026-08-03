@@ -27,6 +27,7 @@ import { isScenarioUnblocked, scenariosFromMatrix } from '../test-plan/subObject
 import { canCarryForwardCheck } from '../coverage-contract/checkResult.mjs'
 import { buildPlaywrightSkillRef, renderEnvBlock } from './browserEnvBlocks.mjs'
 import { resolveCredentialsEnvFile } from '../browser-session/credentialsSource.mjs'
+import { librarySubscriptionNavigationBlock } from './librarySubscriptionNavigation.mjs'
 
 // Pure: topological sort of scenarios by depends_on, throws on circular deps
 export function sortByDependency(scenarios) {
@@ -214,6 +215,10 @@ function renderScenarioSection(scenario, envInfo, outputDir, generation) {
 ${body}`
 }
 
+export function appendScenarioSpecificBlocks(prompt, scenario) {
+  return `${prompt}${librarySubscriptionNavigationBlock(scenario)}`
+}
+
 // Task 2 (checklist 3, A8) — the exec_briefing.md template lives at
 // skills/qa-browser-test/templates/exec_briefing.md, derived from this module's own
 // location so it is always absolute and independent of the agent's CWD (same precedent as
@@ -283,7 +288,7 @@ ${renderEnvBlock(envInfo)}${buildSessionBootstrapBlock({ headless, sessionName, 
 
 ${buildPlaywrightSkillRef(envInfo, headless, credentials)}
 ${execBriefingSection}
-${renderScenarioSection(scenario, envInfo, outputDir, generation)}
+${appendScenarioSpecificBlocks(renderScenarioSection(scenario, envInfo, outputDir, generation), scenario)}
 ${lessonsSection}
 ${renderKnownGapsBlock()}
 ${renderProbeSections({ c3Enabled, c2Probes, boundInvariants })}${transientErrorsBlock()}

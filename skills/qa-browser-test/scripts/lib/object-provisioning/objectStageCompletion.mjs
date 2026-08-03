@@ -10,9 +10,12 @@
 // and off-enum values like 'planned' that the created-flag filter may have missed before the
 // final report. WARNING only: partial/failed objects are legitimate terminal states and are
 // NOT flagged. Works for both legacy and sub-object-v1 (matrix) manifests.
-import { finishStageWithEvent } from '../run-context/workflowState.mjs'
+import { beginStageWithEvent, finishStageWithEvent } from '../run-context/workflowState.mjs'
 import { incompleteObjectsAtHandoff, partialObjectsComponentGaps } from './objectsManifest.mjs'
 import { MAX_SPAWN_ATTEMPTS } from '../pipeline/stageLimits.mjs'
+import { objectCreationMode } from '../trace/stageExecutionMode.mjs'
+
+export const objectCompletionMode = (options = {}) => objectCreationMode(options)
 
 /**
  * Pure: the handoff warning texts for a Stage-5 manifest, in emission order.
@@ -73,8 +76,22 @@ export function stageFinishOptions({ runDir, anyCreated, skippedReason }) {
  * that never created anything has nothing to hand off), then close the stage
  * and fold the new task/run back into `state`.
  */
-export async function finishObjectCreation(state, { runDir, anyCreated, skippedReason, objectsManifest }) {
+export async function finishObjectCreation(state, { runDir, anyCreated, skippedReason, objectsManifest, creatorCalls, reuseOnly = false }) {
   if (anyCreated) warnIncompleteObjectsAtHandoff(objectsManifest)
-  const { task, run } = await finishStageWithEvent(state.task, state.run, 'object_creation', stageFinishOptions({ runDir, anyCreated, skippedReason }))
+  const observedCalls = creatorCalls ?? []
+  const stageDetails = objectCompletionMode({ creatorCalls: observedCalls, reuseOnly })
+  const effectiveCreated = reuseOnly ? false : anyCreated
+  const started = state.task.stages.object_creation.started_at
+    ? { task: state.task, run: state.run }
+    : await beginStageWithEvent(state.task, state.run, 'object_creation', { runDir, stageDetails })
+  const { task, run } = await finishStageWithEvent(
+    started.task,
+    started.run,
+    'object_creation',
+    {
+      ...stageFinishOptions({ runDir, anyCreated: effectiveCreated, skippedReason }),
+      stageDetails,
+    },
+  )
   return { ...state, task, run }
 }

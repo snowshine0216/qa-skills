@@ -17,7 +17,8 @@
 // produced a run whose reported cost omitted a call that really happened, and
 // the aggregate looked identical either way: "the agent's output could not be
 // read" and "the sidecar could not be written" were both just a missing number.
-import { readFile, writeFile, mkdir } from 'node:fs/promises'
+import { constants } from 'node:fs'
+import { readFile, mkdir, open, lstat } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { estimateTokensFromText, estimateUsdCost } from './usageEstimator.mjs'
 import { traceSilentFailure, describeCause } from '../trace/silentFailure.mjs'
@@ -33,11 +34,25 @@ export function estimatedSidecarFor(resultText) {
 }
 
 /** Pure: where the sidecar for `req` belongs. */
-export const sidecarPathFor = (req) => join(dirname(req.outputFile), `${req.label}.usage.json`)
+const safeLabel = (value) => typeof value === 'string' && value.length > 0 && value.length <= 255
+  && value !== '.' && value !== '..' && !value.includes('/') && !value.includes('\\') && !value.includes('\0')
+
+export const sidecarPathFor = (req) => {
+  if (!safeLabel(req?.label)) throw new Error('usage sidecar label must be a safe filename segment')
+  return join(dirname(req.outputFile), `${req.label}.usage.json`)
+}
 
 /** I/O: write the estimated sidecar for one request. Never throws. */
 export async function writeEstimatedSidecar({ runDir, req, writeSidecar }) {
-  const sidecarPath = sidecarPathFor(req)
+  let sidecarPath
+  try {
+    sidecarPath = sidecarPathFor(req)
+  } catch (error) {
+    await traceSilentFailure(runDir, {
+      step: 'write_usage_sidecar', code: 'usage_backfill_path_rejected', detail: describeCause(error),
+    })
+    return
+  }
 
   let resultText
   try {
@@ -68,5 +83,16 @@ export async function writeEstimatedSidecar({ runDir, req, writeSidecar }) {
  * make the dependency circular. */
 export async function defaultWriteSidecar({ dir, usagePath, sidecar }) {
   await mkdir(dir, { recursive: true })
-  await writeFile(usagePath, JSON.stringify(sidecar, null, 2), 'utf8')
+  const parent = await lstat(dir)
+  if (!parent.isDirectory() || parent.isSymbolicLink()) throw new Error('usage sidecar parent must be a real directory')
+  const handle = await open(
+    usagePath,
+    constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | constants.O_NOFOLLOW,
+    0o600,
+  )
+  try {
+    await handle.writeFile(JSON.stringify(sidecar, null, 2), 'utf8')
+  } finally {
+    await handle.close()
+  }
 }

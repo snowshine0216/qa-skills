@@ -7,7 +7,6 @@ export const MODEL_RATES = Object.freeze({
   'claude-sonnet-4': { inputUsdPerMTok:  3.0, outputUsdPerMTok: 15.0 },
   'claude-haiku-4':  { inputUsdPerMTok:  1.0, outputUsdPerMTok:  5.0 },
 })
-
 const FALLBACK_KEY = 'claude-opus-4'
 
 export function estimateTokensFromText(text) {
@@ -33,6 +32,9 @@ export function estimateUsdCost({ inputTokens, outputTokens, model }) {
 import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { readObjectsManifest } from '../object-provisioning/objectsManifest.mjs'
+import { resolveUsageTiming } from './usageTiming.mjs'
+
+export { deriveDurationMs, resolveUsageTiming } from './usageTiming.mjs'
 
 const AGENT_FOR_KIND = Object.freeze({
   scenario: 'qa-scenario-executor',
@@ -121,13 +123,11 @@ function deriveToolUses(result) {
   return 0
 }
 
-function deriveDurationMs(result) {
-  const start = Date.parse(result?.started_at ?? '')
-  const end = Date.parse(result?.completed_at ?? '')
-  if (Number.isNaN(start) || Number.isNaN(end)) return 0
-  return Math.max(0, end - start)
+function unitMetaPath(runDir, kind, unitId) {
+  if (kind === 'scenario') return join(runDir, 'scenarios', unitId, 'meta.json')
+  if (kind === 'object') return join(runDir, 'objects', unitId, 'meta.json')
+  return null
 }
-
 function unitIdField(kind) {
   return kind === 'scenario' ? 'scenario_id' : 'object_name'
 }
@@ -168,6 +168,10 @@ export async function estimateUnitUsage({ runDir, kind, unitId, model }) {
 
   const resultParsed = parseJsonOrSymbol(resultText)
   const result = resultParsed.ok ? resultParsed.value : {}
+  const metaPath = unitMetaPath(runDir, kind, unitId)
+  const metaParsed = parseJsonOrSymbol(metaPath ? readTextOrNull(metaPath) : null)
+  const meta = metaParsed.ok ? metaParsed.value : {}
+  const timing = resolveUsageTiming(result, meta)
 
   const inputTokens = estimateTokensFromText(promptText)
   const outputTokens = estimateTokensFromText(resultText)
@@ -181,7 +185,7 @@ export async function estimateUnitUsage({ runDir, kind, unitId, model }) {
     cache_read_tokens: 0,
     cache_creation_tokens: 0,
     tool_uses: deriveToolUses(result),
-    duration_ms: deriveDurationMs(result),
+    ...timing,
     model,
     usd_estimate: usd,
     tokens_source: 'estimated_chars_div_4',

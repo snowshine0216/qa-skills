@@ -253,6 +253,11 @@ describe('headlineCallout', () => {
     gate_failures: 2,
     gate_verdict: 'fail',
     outstanding: 1,
+    wall_clock_ms: 5_400_000,
+    llm_tokens_total: 30,
+    llm_tokens_source: 'mixed',
+    llm_tokens_unmeasured_calls: 2,
+    llm_cost_usd: null,
   })
 
   it('states each tally separately and never sums them', () => {
@@ -279,5 +284,13 @@ describe('headlineCallout', () => {
   it('mentions a recovered phase only when one recovered', () => {
     expect(win.headlineCallout(HEADLINE).textContent).toContain('2 recovered')
     expect(win.headlineCallout({ ...HEADLINE, phases_recovered: 0 }).textContent).not.toContain('recovered')
+  })
+
+  it('renders finalized wall clock and qualified aggregate tokens as headline chips', () => {
+    const node = win.headlineCallout(HEADLINE)
+    const chips = [...node.querySelectorAll('.tag')].map((row) => row.textContent)
+    expect(chips).toContain('wall clock 1h 30m')
+    expect(chips).toContain('30 tokens · mixed · 2 calls unmeasured')
+    expect(node.textContent).not.toContain('$')
   })
 })

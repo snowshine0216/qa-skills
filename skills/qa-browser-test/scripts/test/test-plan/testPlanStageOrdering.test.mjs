@@ -193,6 +193,34 @@ describe('runTestPlan — guard order (characterization)', () => {
     expect(result.task.scenarios.map((s) => s.id)).toEqual(['campaign_00000001:master'])
     expect(existsSync(join(runDir, SPAWN_MANIFEST))).toBe(false)
     expect(JSON.parse(readFileSync(join(runDir, MANIFEST), 'utf8')).coverage_contract_version).toBe(3)
+    const stageEvents = readEventLines().filter((event) => event.stage === 'test_plan')
+    expect(stageEvents.map((event) => event.kind)).toEqual(['start', 'end'])
+    expect(result.task.stages.test_plan).toMatchObject({
+      execution_mode: 'deterministic_projection',
+      expected_llm_calls: 0,
+      execution_steps: [
+        { name: 'execution_contract_ingest' },
+        { name: 'schema_digest_validation' },
+        { name: 'manifest_freeze' },
+        { name: 'scenario_projection', counts: { scenarios: 1 } },
+      ],
+    })
+    expect(result.task.stages.test_plan.execution_mode_reason).toBeTruthy()
+    expect(Date.parse(stageEvents[0].timestamp)).toBeLessThanOrEqual(Date.parse(stageEvents[1].timestamp))
+  })
+
+  it('O3b: a v3 ingest failure still records an ordered terminal envelope', async () => {
+    writePlan(V2_PLAN_MD)
+    writeObjects(V2_OBJECTS)
+    writeEnvironment()
+    writeSidecar({ ...v3ContractFor(V2_PLAN_MD), plan_sha256: 'wrong-digest' })
+    const state = await seedState('pending')
+
+    await expect(runTestPlan(state, { runDir })).rejects.toThrow()
+
+    const stageEvents = readEventLines().filter((event) => event.stage === 'test_plan')
+    expect(stageEvents.map((event) => event.kind)).toEqual(['start', 'end'])
+    expect(Date.parse(stageEvents[0].timestamp)).toBeLessThanOrEqual(Date.parse(stageEvents[1].timestamp))
   })
 
   // O4: the v1 spawn count is read AFTER the v2 branch returns, so the v1 retry cap

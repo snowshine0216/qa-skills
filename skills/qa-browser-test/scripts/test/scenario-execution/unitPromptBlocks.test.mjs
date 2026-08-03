@@ -6,8 +6,84 @@ import {
 } from '../../lib/scenario-execution/unitPromptBlocks.mjs'
 import { scenarioOutputBlock } from '../../lib/scenario-execution/scenarioOutputContract.mjs'
 import { CAPTURE_FAILURE_MARKER } from '../../lib/browser-session/captureFindingCommand.mjs'
+import {
+  librarySubscriptionNavigationBlock,
+} from '../../lib/scenario-execution/librarySubscriptionNavigation.mjs'
 
 // screenshotBlock moved to ./screenshotLocation.test.mjs alongside its module.
+
+describe('librarySubscriptionNavigationBlock — Library 26.08 bounded navigation', () => {
+  const navigationScenario = {
+    id: 'campaign_fcaab110:master',
+    v3: { surface: 'Library-SubscriptionList' },
+    steps: [{
+      action: 'Open the Library subscription list',
+      expected_result: 'The subscription list renders without an authentication or environment error',
+    }],
+  }
+
+  it('renders the current selector, both navigation oracles, and the one-retry cap', () => {
+    const block = librarySubscriptionNavigationBlock(navigationScenario)
+
+    expect(block).toContain('1400×900')
+    expect(block).toContain('[data-feature-id="library-sidebar-subscriptions"]')
+    expect(block).toMatch(/grid headings/i)
+    expect(block).toContain('No Subscriptions')
+    expect(block).toMatch(/one.*reset.*one.*retry/i)
+    expect(block).toMatch(/authentication.*environment error/i)
+  })
+
+  it('requires before/action/final screenshots and a positive result timing span', () => {
+    const block = librarySubscriptionNavigationBlock(navigationScenario)
+
+    for (const phase of ['before', 'action', 'final']) {
+      expect(block).toMatch(new RegExp(`${phase}.*screenshot`, 'i'))
+    }
+    expect(block).toMatch(/started_at.*completed_at/i)
+    expect(block).toMatch(/positive.*timing span/i)
+    expect(block).toMatch(/recovery_attempts/i)
+    expect(block).toContain('contract_version: 1')
+  })
+
+  it('does not weaken a fixture-specific owner-row oracle on the same surface', () => {
+    const fixtureScenario = {
+      ...navigationScenario,
+      steps: [{
+        action: 'Open the Library subscription list',
+        expected_result: 'The owner-bound row for SUB_SnapshotLegacySendContent is visible',
+      }],
+    }
+
+    expect(librarySubscriptionNavigationBlock(fixtureScenario)).toBe('')
+  })
+
+  it('does not match a single owner-row step that embeds the generic navigation phrases', () => {
+    expect(librarySubscriptionNavigationBlock({
+      ...navigationScenario,
+      steps: [{
+        action: 'Open the Library subscription list and inspect its owner-bound rows',
+        expected_result: 'The subscription list renders without an authentication or environment error and SUB_A is owned by mstr1',
+      }],
+    })).toBe('')
+  })
+
+  it('matches the exact authoritative identity after whitespace and case normalization', () => {
+    expect(librarySubscriptionNavigationBlock({
+      ...navigationScenario,
+      steps: [{
+        action: '  OPEN   THE library subscription LIST  ',
+        expected_result: ' THE subscription list renders without an AUTHENTICATION or environment error ',
+      }],
+    })).toContain('Library 26.08 subscription-list navigation')
+  })
+
+  it('does not render for an unrelated surface', () => {
+    expect(librarySubscriptionNavigationBlock({
+      ...navigationScenario,
+      v3: { surface: 'Library-Dashboard' },
+    })).toBe('')
+  })
+})
 
 // Task 2 (checklist 3, A8) — findings/stale-correction blocks route their `cat >`
 // target through the caller-supplied per-attempt scratch dir instead of the shared

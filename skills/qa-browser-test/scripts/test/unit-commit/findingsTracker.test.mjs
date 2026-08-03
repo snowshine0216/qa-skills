@@ -139,8 +139,8 @@ describe('formatFindingsSection (#8 consolidated headline + reconciliation)', ()
     { item: 'scenario-02', type: 'scenario', count: 1 },
   ]
 
-  it('returns empty string when there is nothing to report', () => {
-    expect(formatFindingsSection({ rows: [], consolidatedCount: 0 })).toBe('')
+  it('makes a clean run explicit instead of returning an ambiguous blank', () => {
+    expect(formatFindingsSection({ rows: [], consolidatedCount: 0 })).toContain('0 findings captured')
   })
 
   it('leads with the consolidated total and renders the per-unit table', () => {

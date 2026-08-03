@@ -14,6 +14,7 @@ import { assertStrategyTestRunUsable } from '../../../../../lib/strategy-test/ru
 import { spawnSignal } from '../pipeline/spawnSignal.mjs'
 import { buildPageBuilderRequest } from './objectCreatorBuilder.mjs'
 import { finishObjectCreation } from './objectStageCompletion.mjs'
+import { objectCreationMode } from '../trace/stageExecutionMode.mjs'
 
 /** Pure. F6: zero-object pages are treated as done (no work to do → skip). */
 export function pageIsDone(unit) {
@@ -41,6 +42,11 @@ export function buildMatrixSpawnManifest({ orchestratorPreamble, requests, pendi
     pending_pages: pendingUnits.map((u) => ({ page_id: u.pageId, label: u.label, chapter: u.chapter, object_ids: u.objects.map((o) => o.id) })),
   }
 }
+
+const matrixCreatorCalls = (requests) => requests.map((request) => ({
+  object_name: request.openclaw.args.label,
+  attempt: 1,
+}))
 
 /**
  * Returns the next state when the matrix is fully built, throws spawnSignal
@@ -84,7 +90,11 @@ export async function dispatchMatrixObjectCreation(state, opts, objectsToCreate)
   const manifestPath = join(opts.runDir, 'spawn_manifest_objects.json')
   assertRequiredEnv(manifest, process.env)
   await writeJson(manifestPath, manifest)
-  const { task: t, run: r } = await beginStageWithEvent(task, run, 'object_creation', { runDir: opts.runDir })
+  const stageDetails = objectCreationMode({ creatorCalls: matrixCreatorCalls(requests) })
+  const { task: t, run: r } = await beginStageWithEvent(task, run, 'object_creation', {
+    runDir: opts.runDir,
+    stageDetails,
+  })
   await saveState({ ...state, task: t, run: r })
   throw spawnSignal(manifestPath)
 }

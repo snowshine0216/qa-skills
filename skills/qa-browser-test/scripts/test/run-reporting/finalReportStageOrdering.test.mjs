@@ -20,15 +20,20 @@ async function withRunDir(fn) {
 
 // `pw_session_closed_at` is pre-set on every state here so closeOnceIfNeeded short-circuits
 // instead of shelling out to `playwright-cli close` from a unit test.
-function makeState(runDir, { stageStatus = 'pending', strategyTestRunDir = '/runs/strategy/test-1' } = {}) {
+function makeState(runDir, { stageStatus = 'pending', strategyTestRunDir = undefined } = {}) {
   const runId = 'FR-ORD'
+  const effectiveStrategyDir = strategyTestRunDir === undefined ? join(runDir, 'strategy-test') : strategyTestRunDir
+  if (effectiveStrategyDir) {
+    mkdirSync(effectiveStrategyDir, { recursive: true })
+    writeFileSync(join(effectiveStrategyDir, 'findings.jsonl'), '', 'utf8')
+  }
   const task = defaultTask(runId, join(runDir, 'plan.md'), null, {})
   task.scenarios = [{ id: 'scenario-01', steps_total: 1 }]
   task.stages.final_report.status = stageStatus
   const run = {
     ...defaultRun(runId),
     pw_session_closed_at: '2026-07-28T00:00:00.000Z',
-    ...(strategyTestRunDir ? { strategy_test_run_dir: strategyTestRunDir } : {}),
+    ...(effectiveStrategyDir ? { strategy_test_run_dir: effectiveStrategyDir } : {}),
   }
   const taskPath = join(runDir, 'task.json')
   const runPath = join(runDir, 'run.json')
@@ -67,6 +72,77 @@ describe('runFinalReport — guard ordering', () => {
     expect(error).toBeNull()
     // Sinking it below the resume branch would leave a resumed run with no derived usage.
     expect(existsSync(join(runDir, 'run_usage.json'))).toBe(true)
+  }))
+
+  it('regenerates a missing findings summary before a resumed report can complete', () => withRunDir(async (runDir) => {
+    writeFileSync(join(runDir, 'final_report.md'), '# report\n')
+    const state = makeState(runDir, { stageStatus: 'in_progress' })
+
+    const { returned, error } = await capture(state, { runDir })
+
+    expect(error).toBeNull()
+    expect(returned.task.stages.final_report.status).toBe('completed')
+    expect(JSON.parse(readFileSync(join(runDir, 'findings_summary.json'), 'utf8')))
+      .toMatchObject({ reconciliation_status: 'reconciled' })
+  }))
+
+  it('rejects a forged v3 manifest on the resume path before completing the report', () => withRunDir(async (runDir) => {
+    writeFileSync(join(runDir, 'final_report.md'), '# report\n')
+    const state = makeState(runDir, { stageStatus: 'in_progress' })
+    writeFileSync(join(runDir, 'coverage_execution_manifest.json'), JSON.stringify({
+      coverage_contract_version: 3,
+      campaigns: [{ id: 'campaign-a' }],
+      execution_units: [],
+      checks: [],
+      content_hash: 'forged',
+    }))
+
+    const { returned, error } = await capture(state, { runDir })
+
+    expect(returned).toBeNull()
+    expect(error?.code).toBe('V3_MANIFEST_INTEGRITY_MISMATCH')
+    expect(state.task.stages.final_report.status).toBe('in_progress')
+  }))
+
+  it.each([
+    ['downgraded', { coverage_contract_version: 2 }],
+    ['missing', null],
+  ])('rejects a %s coverage manifest when task state proves this is a v3 run', (_label, manifest) => withRunDir(async (runDir) => {
+    writeFileSync(join(runDir, 'final_report.md'), '# report\n')
+    const state = makeState(runDir, { stageStatus: 'in_progress' })
+    state.task.scenarios[0].v3 = { campaign_id: 'campaign-a', role: 'master' }
+    if (manifest) writeFileSync(join(runDir, 'coverage_execution_manifest.json'), JSON.stringify(manifest))
+
+    const { returned, error } = await capture(state, { runDir })
+
+    expect(returned).toBeNull()
+    expect(error?.code).toBe('V3_MANIFEST_INTEGRITY_MISMATCH')
+    expect(state.task.stages.final_report.status).toBe('in_progress')
+  }))
+
+  it('does not complete a resumed report without the required strategy-test run', () => withRunDir(async (runDir) => {
+    writeFileSync(join(runDir, 'final_report.md'), '# report\n')
+    const state = makeState(runDir, { stageStatus: 'in_progress', strategyTestRunDir: null })
+
+    const { returned, error } = await capture(state, { runDir })
+
+    expect(returned).toBeNull()
+    expect(error?.message).toMatch(/run\.strategy_test_run_dir is missing/)
+    expect(state.task.stages.final_report.status).toBe('in_progress')
+  }))
+
+  it('does not finalize a resumed report when regenerated findings do not reconcile', () => withRunDir(async (runDir) => {
+    writeFileSync(join(runDir, 'final_report.md'), '# report\n')
+    const state = makeState(runDir, { stageStatus: 'in_progress' })
+    mkdirSync(join(runDir, 'scenarios', 'scenario-01'), { recursive: true })
+    writeFileSync(join(runDir, 'scenarios', 'scenario-01', 'findings.jsonl'), `${JSON.stringify({ finding_id: 'unit-only' })}\n`)
+    writeFileSync(join(runDir, 'scenarios', 'scenario-01', 'meta.json'), JSON.stringify({ scenario_id: 'scenario-01', findings_captured: 1 }))
+
+    const { returned, error } = await capture(state, { runDir })
+
+    expect(returned).toBeNull()
+    expect(error?.code).toBe('FINDINGS_RECONCILIATION_FAILED')
+    expect(state.task.stages.final_report.status).toBe('in_progress')
   }))
 
   // C3's detection chain (dedupeSignals / applyAllowlist / classifyIntermittency) had no
@@ -150,6 +226,22 @@ describe('runFinalReport — guard ordering', () => {
     const state = makeState(runDir, { strategyTestRunDir: null })
     const { error } = await capture(state, { runDir })
     expect(error?.message).toMatch(/run\.strategy_test_run_dir is missing/)
+    expect(existsSync(join(runDir, MANIFEST))).toBe(false)
+  }))
+
+  it('rejects a forged v3 manifest before tallying or dispatching the final reporter', () => withRunDir(async (runDir) => {
+    const state = makeState(runDir)
+    writeFileSync(join(runDir, 'coverage_execution_manifest.json'), JSON.stringify({
+      coverage_contract_version: 3,
+      campaigns: [{ id: 'campaign-a' }],
+      execution_units: [],
+      checks: [],
+      content_hash: 'forged',
+    }))
+
+    const { error } = await capture(state, { runDir })
+
+    expect(error?.code).toBe('V3_MANIFEST_INTEGRITY_MISMATCH')
     expect(existsSync(join(runDir, MANIFEST))).toBe(false)
   }))
 

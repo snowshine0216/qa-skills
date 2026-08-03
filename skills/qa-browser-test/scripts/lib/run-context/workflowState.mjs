@@ -167,14 +167,14 @@ export function isRunCompleted(task) {
   return finStatus === 'completed' || finStatus === 'skipped'
 }
 
-// Pure: mark a stage as in_progress — returns updated task
-// Sets started_at. run is returned unchanged.
-export function beginStage(task, run, stageKey) {
+// Pure: mark a stage in_progress, setting started_at; run is unchanged.
+export function beginStage(task, run, stageKey, stageDetails = {}) {
   const timestamp = nowIso()
   const currentStage = task.stages[stageKey] || defaultStage()
   const isResume = currentStage.status === 'in_progress' && currentStage.started_at
   const updatedStage = {
     ...currentStage,
+    ...stageDetails,
     status: 'in_progress',
     started_at: isResume ? currentStage.started_at : timestamp,
   }
@@ -191,12 +191,13 @@ export function beginStage(task, run, stageKey) {
 // status: 'completed' | 'skipped'
 // extra: optional object merged into the stage entry (e.g., { skipped_reason: '...' })
 // run is returned unchanged.
-export function finishStage(task, run, stageKey, { status = 'completed', skipped_reason } = {}) {
+export function finishStage(task, run, stageKey, { status = 'completed', skipped_reason, stageDetails = {} } = {}) {
   const timestamp = nowIso()
   const currentStage = task.stages[stageKey] || defaultStage()
   const { completed_at: _dropCompleted, skipped_at: _dropSkipped, skipped_reason: _dropSkippedReason, ...stageRest } = currentStage
   const updatedStage = {
     ...stageRest,
+    ...stageDetails,
     status,
     ...(status === 'completed' ? { completed_at: timestamp } : {}),
     ...(status === 'skipped' ? { skipped_at: timestamp, ...(skipped_reason ? { skipped_reason } : {}) } : {}),
@@ -223,7 +224,6 @@ export function resetStage(task, stageKey) {
   }
 }
 
-// Pure: return the pending work list for a stage (for resume).
 export function listPendingItems(task, stageKey) {
   return task.stages[stageKey]?.items_pending || []
 }
@@ -271,8 +271,8 @@ export async function saveState({ taskPath, runPath, task, run }) {
 }
 
 // I/O: wrap beginStage with an idempotent start-event append to events.jsonl.
-export async function beginStageWithEvent(task, run, stageKey, { runDir, attempt = 1 } = {}) {
-  const result = beginStage(task, run, stageKey)
+export async function beginStageWithEvent(task, run, stageKey, { runDir, attempt = 1, stageDetails = {} } = {}) {
+  const result = beginStage(task, run, stageKey, stageDetails)
   if (runDir) {
     await appendStartEvent(runDir, {
       stage: stageKey,

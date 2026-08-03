@@ -16,6 +16,7 @@
 import { describe, it, expect } from 'vitest'
 import { join } from 'node:path'
 import { declaredStageIo } from '../../lib/trace/stageDeclaredIo.mjs'
+import { declaredOutputsFor } from '../../lib/trace/stageDeclaredOutputs.mjs'
 import { STAGE_HANDLERS } from '../../lib/pipeline/stageDispatch.mjs'
 import { TRACE_PIPELINE } from '../../lib/run-context/stagePipeline.mjs'
 
@@ -79,6 +80,18 @@ describe('declaredStageIo', () => {
     ])
   })
 
+  it('explains an omitted optional seed when the run state proves none was supplied', () => {
+    const seed = ins(declaredStageIo('init', RUN_DIR, { activations: { seedOmitted: true } }))
+      .find((row) => row.path.endsWith('objects_to_create.seed.json'))
+
+    expect(seed).toMatchObject({
+      artifact_state: 'not_supplied',
+      applicability_reason: expect.any(String),
+      activation_condition: expect.any(String),
+      impact: expect.any(String),
+    })
+  })
+
   it('declares what dependency_classification reads', () => {
     expect(ins(declaredStageIo('dependency_classification', RUN_DIR))).toEqual([
       ...STATE_IN,
@@ -116,12 +129,66 @@ describe('declaredStageIo', () => {
       contractVersion: 3,
     })))
     expect(dependencyOutputs).toContain(join(RUN_DIR, 'objects_to_create', 'manifest.json'))
-    expect(dependencyOutputs).not.toContain(join(RUN_DIR, 'objects_to_create.json'))
+    expect(dependencyOutputs).toContain(join(RUN_DIR, 'objects_to_create.json'))
 
     const testPlanOutputs = paths(outs(declaredStageIo('test_plan', RUN_DIR, {
       contractVersion: 3,
     })))
     expect(testPlanOutputs).toEqual([join(RUN_DIR, 'coverage_execution_manifest.json')])
+
+    const dependencyDeclarations = declaredOutputsFor('dependency_classification', RUN_DIR, {
+      contractVersion: 3,
+    })
+    expect(dependencyDeclarations.filter((row) => row.artifact_state !== 'not_applicable').map((row) => row.path))
+      .not.toContain(join(RUN_DIR, 'objects_to_create.json'))
+  })
+
+  it('emits contract and activation-driven artifact states without consulting the filesystem', () => {
+    const outputs = declaredOutputsFor('user_plan_approval', RUN_DIR, {
+      contractVersion: 3,
+      activations: { skipConfirm: true },
+    })
+    expect(outputs).toContainEqual({
+      path: join(RUN_DIR, 'v3_user_feedback.md'),
+      declared: false,
+      artifact_state: 'skipped',
+      applicability_reason: 'no feedback was solicited because --skip-confirm accepted the frozen manifest',
+      activation_condition: 'coverage contract v3 approval is rejected with operator feedback',
+      impact: 'none; the accepted frozen-manifest digest is recorded on the stage instead',
+    })
+
+    const legacy = declaredOutputsFor('dependency_classification', RUN_DIR, { contractVersion: 3 })
+      .find((row) => row.path.endsWith('objects_audit_report.md'))
+    expect(legacy).toMatchObject({
+      artifact_state: 'not_applicable',
+      applicability_reason: 'objects_audit_report.md is a legacy v1/v2 seed-audit artifact',
+    })
+
+    const rejected = declaredOutputsFor('user_plan_approval', RUN_DIR, {
+      contractVersion: 3,
+      activations: { feedbackRejected: true },
+    })
+    expect(rejected).toContainEqual({
+      path: join(RUN_DIR, 'v3_user_feedback.md'),
+      declared: true,
+      artifact_state: 'missing_required',
+      applicability_reason: 'operator rejection activated the required v3 feedback artifact',
+      activation_condition: 'coverage contract v3 approval is rejected with operator feedback',
+      impact: 'regeneration cannot proceed without the operator feedback captured here',
+    })
+  })
+
+  it('gives every v3 output a complete structured applicability record', () => {
+    for (const stage of Object.keys(STAGE_HANDLERS)) {
+      for (const output of declaredOutputsFor(stage, RUN_DIR, { contractVersion: 3 })) {
+        expect(output, `${stage} ${output.path}`).toEqual(expect.objectContaining({
+          artifact_state: expect.any(String),
+          applicability_reason: expect.any(String),
+          activation_condition: expect.any(String),
+          impact: expect.any(String),
+        }))
+      }
+    }
   })
 
   it('lets an explicit v2 contract select sharded v2 outputs without legacy or v3 artifacts', () => {

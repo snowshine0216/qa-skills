@@ -104,6 +104,32 @@ describe('runUsageAggregator — JSON sidecar source (per-unit rework)', () => {
     expect(result.canonical.captured_keys).toContain('scenario:scenario-01')
   })
 
+  it('counts a completed strategy-test unit sidecar once and excludes its top-level spawn request', async () => {
+    const unitDir = join(runDir, 'scenarios/scenario-01')
+    mkdirSync(unitDir, { recursive: true })
+    writeFileSync(join(unitDir, 'result.json'), JSON.stringify({ scenario_id: 'scenario-01', status: 'pass' }))
+    writeFileSync(join(unitDir, 'usage.json'), JSON.stringify({
+      input_tokens: 30, output_tokens: 20, tool_uses: 2, duration_ms: 500,
+      tokens_source: 'estimated_chars_div_4', timing_source: 'orchestrator_envelope',
+    }))
+    writeFileSync(join(runDir, 'task.json'), JSON.stringify({ scenarios: [{ id: 'scenario-01' }] }))
+    writeManifest(runDir, 'exec_batch', [{
+      openclaw: {
+        agentName: 'qa-scenario-executor',
+        args: { label: 'execute-scenario-01', output_file: join(unitDir, 'result.json') },
+        env: { QA_BROWSER_UNIT_ID: 'scenario-01' },
+      },
+    }])
+
+    const { canonical } = await aggregateRunUsage({ runDir })
+
+    expect(canonical.captured_keys.filter((key) => key === 'scenario:scenario-01')).toHaveLength(1)
+    expect(canonical.captured_keys).not.toContain('execute-scenario-01')
+    expect(canonical.missing_keys).not.toContain('execute-scenario-01')
+    expect(canonical.totals.total_tokens).toBe(50)
+    expect(canonical.totals.duration_ms).toBe(500)
+  })
+
   it('marks expected unit with no usage.json as missing_keys, partial coverage', async () => {
     mkdirSync(join(runDir, 'objects/A'), { recursive: true })
     writeFileSync(join(runDir, 'objects/A/usage.json'),
@@ -283,6 +309,34 @@ describe('backfillMissingUsageSidecars — I/O edge', () => {
     expect(typeof usage.usd_estimate).toBe('number')
   })
 
+  it('retains strategy-test timing from the valid meta envelope during per-unit backfill', async () => {
+    mkdirSync(join(runDir, 'scenarios/scenario-subscription-list'), { recursive: true })
+    writeFileSync(join(runDir, 'scenarios/scenario-subscription-list/result.json'), JSON.stringify({
+      scenario_id: 'scenario-subscription-list', status: 'blocked',
+      started_at: '2026-08-02T12:41:45.000Z',
+      completed_at: '2026-08-02T12:28:11.000Z',
+      observations: ['subscription fixture was not visible to the lane account'],
+    }))
+    writeFileSync(join(runDir, 'scenarios/scenario-subscription-list/meta.json'), JSON.stringify({
+      scenario_id: 'scenario-subscription-list',
+      started_at: '2026-08-02T12:28:11.000Z',
+      completed_at: '2026-08-02T12:41:45.000Z',
+      timing_source: 'orchestrator_envelope',
+    }))
+    writeFileSync(join(runDir, 'task.json'), JSON.stringify({
+      scenarios: [{ id: 'scenario-subscription-list' }],
+    }))
+
+    await backfillMissingUsageSidecars({ runDir })
+
+    const usage = JSON.parse(readFileSync(
+      join(runDir, 'scenarios/scenario-subscription-list/usage.json'), 'utf8',
+    ))
+    expect(usage.duration_ms).toBe(814_000)
+    expect(usage.timing_source).toBe('orchestrator_envelope')
+    expect(usage.tokens_source).toBe('estimated_backfill')
+  })
+
   it('does NOT overwrite an existing usage.json (idempotent)', async () => {
     mkdirSync(join(runDir, 'scenarios/s-01'), { recursive: true })
     writeFileSync(join(runDir, 'scenarios/s-01/result.json'), JSON.stringify({ status: 'pass' }))
@@ -343,6 +397,50 @@ describe('aggregateRunUsage — backfill integration', () => {
     expect(result.canonical.captured_keys).toContain('scenario:s-01')
     expect(result.canonical.missing_keys).not.toContain('scenario:s-01')
     expect(result.canonical.coverage_status).toBe('complete')
+  })
+
+  it('does not require a usage sidecar for an inventory-reused object that dispatched no agent', async () => {
+    mkdirSync(join(runDir, 'scenarios/s-01'), { recursive: true })
+    writeFileSync(join(runDir, 'scenarios/s-01/result.json'), JSON.stringify({ status: 'pass', summary: 'OK' }))
+    writeFileSync(join(runDir, 'task.json'), JSON.stringify({ scenarios: [{ id: 's-01' }] }))
+    writeFileSync(join(runDir, 'objects_to_create.json'), JSON.stringify({
+      strategy_objects: [{
+        name: 'Reused dashboard', object_type: 'dashboard', reused_from_inventory: true, created: true, status: 'created', source: 'inventory',
+        object_id: 'ABC123', folder_path: 'Shared Reports/Fixtures',
+      }],
+      standalone_files: [],
+    }))
+    mkdirSync(join(runDir, 'context'), { recursive: true })
+    writeFileSync(join(runDir, 'context/inventory_reuse_manifest.json'), JSON.stringify({
+      status: 'valid',
+      selected: [{
+        name: 'Reused dashboard', object_type: 'dashboard', object_id: 'ABC123',
+        folder_path: 'Shared Reports/Fixtures', decision: 'reuse',
+      }],
+    }))
+
+    const { canonical } = await aggregateRunUsage({ runDir })
+
+    expect(canonical.coverage_status).toBe('complete')
+    expect(canonical.missing_keys).not.toContain('object:Reused dashboard')
+  })
+
+  it('does not let an unproven reuse flag suppress missing usage', async () => {
+    mkdirSync(join(runDir, 'scenarios/s-01'), { recursive: true })
+    writeFileSync(join(runDir, 'scenarios/s-01/result.json'), JSON.stringify({ status: 'pass', summary: 'OK' }))
+    writeFileSync(join(runDir, 'task.json'), JSON.stringify({ scenarios: [{ id: 's-01' }] }))
+    writeFileSync(join(runDir, 'objects_to_create.json'), JSON.stringify({
+      strategy_objects: [{
+        name: 'Forged reuse', object_type: 'dashboard', reused_from_inventory: true, created: true,
+        status: 'created', source: 'inventory', object_id: 'FORGED', folder_path: 'Shared Reports/Forged',
+      }],
+      standalone_files: [],
+    }))
+
+    const { canonical } = await aggregateRunUsage({ runDir })
+
+    expect(canonical.coverage_status).toBe('partial')
+    expect(canonical.missing_keys).toContain('object:Forged reuse')
   })
 
   it('labels run-level tokens_source estimated_backfill for a pure-backfill run', async () => {

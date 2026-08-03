@@ -5,6 +5,7 @@ import { mkdtempSync, writeFileSync, rmSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { isEnforcedV3Manifest, completeV3ReviewIfEnforced } from '../../lib/review/reviewV3Completion.mjs'
+import { freezeManifest } from '../../lib/coverage-contract/manifestFreeze.mjs'
 
 const dirs = []
 afterEach(() => {
@@ -88,5 +89,30 @@ describe('completeV3ReviewIfEnforced', () => {
       if (prior === undefined) delete process.env.QA_EXECUTION_CONTRACT_MODE
       else process.env.QA_EXECUTION_CONTRACT_MODE = prior
     }
+  })
+
+  it('records a complete deterministic integrity-review envelope with no expected LLM call', async () => {
+    const manifest = freezeManifest({
+      coverage_contract_version: 3,
+      campaigns: [],
+      execution_units: [],
+      checks: [],
+      expected_counts: { campaigns: 0, units: 0, checks: 0 },
+    })
+    const runDir = runDirWith(manifest)
+
+    const result = await completeV3ReviewIfEnforced(state, { runDir })
+
+    const events = readFileSync(join(runDir, 'events.jsonl'), 'utf8').trim().split('\n').map(JSON.parse)
+    expect(events.filter((event) => event.stage === 'review').map((event) => event.kind)).toEqual(['start', 'end'])
+    expect(result.task.stages.review).toMatchObject({
+      execution_mode: 'deterministic_integrity_review',
+      expected_llm_calls: 0,
+      execution_steps: [
+        { name: 'rollout_mode_gate' },
+        { name: 'frozen_manifest_integrity_gate' },
+      ],
+    })
+    expect(result.task.stages.review.execution_mode_reason).toBeTruthy()
   })
 })

@@ -9,6 +9,7 @@ import { mkdtempSync, rmSync, readFileSync, writeFileSync, existsSync } from 'no
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { runStageTraced, beginStageTrace, endStageTrace } from '../../lib/trace/stageTrace.mjs'
+import { inspectPath } from '../../lib/trace/stageIoRecords.mjs'
 import { spawnSignal } from '../../lib/pipeline/spawnSignal.mjs'
 import { recordManifestDispatch } from '../../lib/trace/llmTrace.mjs'
 
@@ -19,6 +20,24 @@ function readTrace(runDir) {
 }
 
 const kinds = (records, kind) => records.filter((record) => record.kind === kind)
+
+describe('inspectPath', () => {
+  it('derives byte count and hash from the same immutable read', () => {
+    const bytes = Buffer.from('one coherent snapshot')
+    const result = inspectPath('/path/need-not-exist', () => bytes)
+
+    expect(result).toEqual({
+      present: true,
+      bytes: bytes.length,
+      sha256: '897f44d53c22a6534a2f9ad2d61a25f42cc877b90c3f0f891c70b1b680be12bd',
+    })
+  })
+
+  it('distinguishes a measurement failure from a missing path', () => {
+    const failure = Object.assign(new Error('device read failed'), { code: 'EIO' })
+    expect(() => inspectPath('/broken', () => { throw failure })).toThrow(/device read failed/)
+  })
+})
 
 describe('runStageTraced', () => {
   let runDir
@@ -105,6 +124,28 @@ describe('runStageTraced', () => {
     expect(out.bytes).toBe(9)
   })
 
+  it('records complete applicability for an omitted init seed input', async () => {
+    await invoke(async (state) => state, 'init')
+
+    const seed = kinds(readTrace(runDir), 'io')
+      .find((record) => record.direction === 'in' && record.path.endsWith('objects_to_create.seed.json'))
+    expect(seed).toMatchObject({
+      artifact_state: 'not_supplied',
+      applicability_reason: expect.any(String),
+      activation_condition: expect.any(String),
+      impact: expect.any(String),
+    })
+  })
+
+  it('uses the loaded task to explain an omitted seed before task.json exists on disk', async () => {
+    rmSync(join(runDir, 'task.json'))
+    await beginStageTrace(runDir, 'init', { inputs: {} })
+
+    const seed = kinds(readTrace(runDir), 'io')
+      .find((record) => record.direction === 'in' && record.path.endsWith('objects_to_create.seed.json'))
+    expect(seed).toMatchObject({ artifact_state: 'not_supplied', applicability_reason: expect.any(String) })
+  })
+
   it('uses the manifest version present at close to keep v2 outputs out of a v3 trace', async () => {
     writeFileSync(join(runDir, 'coverage_execution_manifest.json'), JSON.stringify({ coverage_contract_version: 3 }))
     await invoke(async (state) => state, 'test_plan')
@@ -113,6 +154,38 @@ describe('runStageTraced', () => {
       .filter((record) => record.direction === 'out')
       .map((record) => record.path)
     expect(outputs).toEqual([join(runDir, 'coverage_execution_manifest.json')])
+  })
+
+  it('preserves structured v3 feedback applicability on a skipped approval exit', async () => {
+    writeFileSync(join(runDir, 'coverage_execution_manifest.json'), JSON.stringify({ coverage_contract_version: 3 }))
+    await invoke(async (state) => ({
+      ...state,
+      task: {
+        ...state.task,
+        flags: { skip_confirm: true },
+        stages: { user_plan_approval: { status: 'skipped' } },
+      },
+    }), 'user_plan_approval')
+
+    const skipped = kinds(readTrace(runDir), 'io')
+      .find((record) => record.direction === 'out' && record.path.endsWith('v3_user_feedback.md'))
+    expect(skipped).toMatchObject({
+      artifact_state: 'skipped',
+      declared: false,
+      applicability_reason: 'no feedback was solicited because --skip-confirm accepted the frozen manifest',
+    })
+  })
+
+  it('preserves structured v3 feedback applicability on a normal approval exit', async () => {
+    writeFileSync(join(runDir, 'coverage_execution_manifest.json'), JSON.stringify({ coverage_contract_version: 3 }))
+    await invoke(async (state) => state, 'user_plan_approval')
+    const normal = kinds(readTrace(runDir), 'io')
+      .find((record) => record.direction === 'out' && record.path.endsWith('v3_user_feedback.md'))
+    expect(normal).toMatchObject({
+      artifact_state: 'not_supplied',
+      declared: false,
+      applicability_reason: 'feedback is produced only when the operator rejects the frozen manifest',
+    })
   })
 
   // A required input and an optional read are different claims, and the io row

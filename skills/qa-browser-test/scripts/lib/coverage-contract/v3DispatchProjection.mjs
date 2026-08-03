@@ -2,6 +2,11 @@
 // shape the existing browser executor accepts. The manifest remains authoritative;
 // this is a dispatch view, not a second plan or progress store.
 
+import {
+  isLibrarySubscriptionNavigationScenario,
+  SUBSCRIPTION_NAVIGATION_CONTRACT_VERSION,
+} from '../scenario-execution/librarySubscriptionNavigation.mjs'
+
 function checksById(manifest) {
   return new Map((manifest?.checks ?? []).map((check) => [check.check_id, check]))
 }
@@ -31,7 +36,7 @@ export function projectV3Scenarios(manifest) {
   const byId = checksById(manifest)
   return (manifest?.execution_units ?? []).map((unit) => {
     const status = projectedStatus(unit)
-    return {
+    const scenario = {
       id: unit.unit_id,
       title: `${unit.display_id} ${unit.role}${unit.canary_kind ? ` (${unit.canary_kind})` : ''}`,
       priority: unit.priority,
@@ -53,5 +58,8 @@ export function projectV3Scenarios(manifest) {
         check_ids: [...(unit.check_ids ?? [])],
       },
     }
+    return isLibrarySubscriptionNavigationScenario(scenario)
+      ? { ...scenario, subscription_navigation_contract_version: SUBSCRIPTION_NAVIGATION_CONTRACT_VERSION }
+      : scenario
   })
 }

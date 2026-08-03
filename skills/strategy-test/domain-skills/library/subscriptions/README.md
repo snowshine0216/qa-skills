@@ -40,7 +40,14 @@ https://<host>/MicroStrategyLibrary/app
 
 There is **no hash, no query, no path segment** that identifies "subscriptions" — the SPA owns the route internally. `location.href`, `location.hash`, and `location.search` are all empty after navigation. Verify you're on the page by checking for the grid header `Subscription Name`, not by URL parsing.
 
-Reach it from any other Library page via the user avatar (top-right) → `My Subscriptions`.
+In Library 26.08, reach it from the left sidebar with
+`[data-feature-id="library-sidebar-subscriptions"]` (visible label `Subscriptions`). The
+user-avatar → `My Subscriptions` route is legacy and incorrect for 26.08.
+
+Navigation succeeds when the subscription grid headings render **or** the clean
+`No Subscriptions` empty state renders, provided no authentication/environment error is
+visible. A fixture-specific check remains stricter: it must find the expected owner-bound
+row and cannot pass from the empty state alone.
 
 ## Grid columns
 

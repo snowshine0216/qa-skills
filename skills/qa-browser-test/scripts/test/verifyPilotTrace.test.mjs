@@ -27,6 +27,7 @@ const fixture = () => ({
     },
     trace_health: { unparsable_lines: 0, write_failures: [] },
     completeness: { verdict: 'pass', violations: [] },
+    errors: { steps_by_path: [] },
     phases: TRACE_PIPELINE.map(({ stage }) => stage === 'execution'
       ? phase('execution', {
         prompts: [{ prompt_path: '/run/scenarios/c0/result.json.prompt.txt' }],
@@ -50,6 +51,7 @@ const fixture = () => ({
     { kind: 'spawn', stage: 'execution', unit_id: 'c0', subagent: 'qa-scenario-executor' },
   ],
   unitJournal: { events: [{ unit_id: 'c0', status: 'blocked', attempt: 1 }] },
+  runUsage: { coverage_status: 'complete', missing_keys: [] },
 })
 
 describe('verifyPilotTrace', () => {
@@ -142,5 +144,58 @@ describe('verifyPilotTrace', () => {
     stage.artifacts.out = [artifact(false)]
 
     expect(verifyPilotTrace(input)).not.toContain('profile_collection: no declared output artifact is present')
+  })
+
+  it.each([
+    ['usage_backfill_read_failed', 'read_agent_output_for_usage'],
+    ['usage_backfill_write_failed', 'write_usage_sidecar'],
+  ])('rejects a retained failed phase step with %s', (outcomeCode, step) => {
+    const input = fixture()
+    input.detail.phases.find((row) => row.stage === 'dependency_classification').steps = [{
+      step, status: 'failed', outcome_code: outcomeCode, count: 1,
+      sample_reason: `${outcomeCode}: dep-classifier: EACCES`,
+    }]
+
+    expect(verifyPilotTrace(input)).toContain(
+      `usage telemetry failed: ${outcomeCode} (${step})`,
+    )
+  })
+
+  it('rejects the retained detail.errors shape for a usage backfill failure', () => {
+    const input = fixture()
+    input.detail.errors.steps_by_path.push({
+      step: 'read_agent_output_for_usage', status: 'failed',
+      outcome_code: 'usage_backfill_read_failed', count: 1,
+      sample_reason: 'usage_backfill_read_failed: dep-classifier: ENOENT',
+    })
+
+    expect(verifyPilotTrace(input)).toContain(
+      'usage telemetry failed: usage_backfill_read_failed (read_agent_output_for_usage)',
+    )
+  })
+
+  it('rejects missing run usage keys without treating zero totals as the failure', () => {
+    const input = fixture()
+    input.runUsage = {
+      coverage_status: 'partial',
+      missing_keys: ['dep-classifier', 'scenario:c0'],
+      totals: { total_tokens: 0 },
+    }
+
+    expect(verifyPilotTrace(input)).toEqual(expect.arrayContaining([
+      'run usage coverage is partial, expected complete',
+      'run usage is missing dep-classifier',
+      'run usage is missing scenario:c0',
+    ]))
+  })
+
+  it('does not broadly reject unrelated historical failed steps', () => {
+    const input = fixture()
+    input.detail.phases.find((row) => row.stage === 'execution').steps = [{
+      step: 'close_shared_session', status: 'failed', outcome_code: 'session_close_failed',
+      sample_reason: 'session_close_failed: already recovered',
+    }]
+
+    expect(verifyPilotTrace(input)).toEqual([])
   })
 })
