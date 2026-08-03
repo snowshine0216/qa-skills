@@ -10,18 +10,17 @@ the local review dashboard.
 ## Stage status
 
 - Plan: `docs/superpowers/plans/2026-08-03-confluence-knowledge-corpus.md`
-- Just closed: **Stage 0 — Canonical root, config contract, and facet taxonomy**
-  ([PR #612](https://github.com/xuyin_mstr/qa-skills/pull/612), merged into
-  `main` as `1f1ae8f9`)
-- Next: **Stage 1 — Incremental Confluence discovery and immutable source mirror**
-  - Milestone: "The no-argument or release-scoped sync freezes a complete discovery manifest, processes pages and attachments through the configured bounded worker queue, resumes interrupted work, writes atomic versioned source records, downloads only changed attachments, and produces deterministic snapshot/delta/run manifests."
-- Remaining after that: Stages 2–8
+- Just verified: **Stage 2 — Shared secure XMind and attachment ingestion**
+  (PR pending)
+- Next: ship Stage 2, then start **Stage 3 — Classification, structured facets,
+  staging, and governed domain fusion** from refreshed `origin/main`.
+- Remaining after Stage 2: Stages 3–8
 - Delivery branch: `main`; worktree kept at
   `/Users/xuyin/.codex/worktrees/03a9/qa-skills`
 
 ## Branch + PR
 
-- Branch: `codex/confluence-knowledge-corpus-s1`
+- Branch: `codex/confluence-knowledge-corpus-s2`
 - PR: none yet
 
 ## Environment & ports
@@ -39,13 +38,16 @@ the local review dashboard.
 - [x] Stage 0 full repository gate — 17,067 Vitest tests, isolation, 138 Bats,
   and 13 cleanup checks passed.
 - [x] Stage 0 PR merged to `main` — PR #612, merge `1f1ae8f9`.
+- [x] Stage 1 release mirror — 17 pages, 41 attachment manifests, zero
+  unresolved failures, idempotent rerun, PR #614, merge `c5c610a9`.
 
 ## Remaining (ordered)
 
-- [ ] Implement Stage 1 discovery, immutable mirror, bounded workers, atomic
-  manifests, retry, resume, fixtures, and live `26.08` inventory evidence.
-- [ ] Ship and merge Stage 1, then repeat the stage evidence/PR lifecycle for
-  Stages 2–8.
+- [x] Complete Stage 2 shared conversion, recovery commands, live attachment
+  inventory, and evidence; 30/30 release XMind artifacts converted with zero
+  unresolved failures; full 17,119-test gate passed.
+- [ ] Ship and merge Stage 2.
+- [ ] Repeat the stage evidence/PR lifecycle for Stages 3–8.
 - [ ] Produce the Stage 8 documentation sync and consolidated verification report.
 
 ## Deviations
@@ -75,5 +77,5 @@ the local review dashboard.
 ## Next command to run
 
 ```bash
-npx vitest run skills/strategy-knowledge/scripts/test/confluence-sync
+git diff --check && git status --short
 ```

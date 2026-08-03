@@ -10,7 +10,7 @@ import { join } from 'node:path'
 import * as defaultReadClient from '../../../../../lib/confluence/read-client.mjs'
 import { resolveConfluenceReadConfig } from '../../../../../lib/confluence/read-config.mjs'
 import { loadDotenv, mergeConfig } from '../../../../../lib/env.mjs'
-import { convertXMindToMarkdown as defaultConvertXMindToMarkdown } from './xmindConvert.mjs'
+import { convertXMindToMarkdown as defaultConvertXMindToMarkdown } from '../../../../../lib/xmind/convert.mjs'
 
 function defaultCliConfigPath() {
   return join(homedir(), '.confluence-cli', 'config.json')

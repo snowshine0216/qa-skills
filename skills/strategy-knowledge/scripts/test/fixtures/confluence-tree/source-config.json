@@ -8,7 +8,7 @@
       "space_key": "CQT",
       "root_page_id": "100",
       "release_folder_pattern": "^(\\d{2})[._](\\d{2})$",
-      "feature_page_pattern": "^([A-Za-z][A-Za-z0-9]*-\\d+)",
+      "feature_page_pattern": "^((?:[A-Za-z][A-Za-z0-9]*-\\d+)|(?:F\\d+))",
       "exclude_page_ids": ["299"],
       "publish_policy": "approved-only",
       "pilot_release": "26.08",

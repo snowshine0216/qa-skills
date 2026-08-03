@@ -8,7 +8,7 @@
       "space_key": "CQT",
       "root_page_id": "4895441192",
       "release_folder_pattern": "^(\\d{2})[._](\\d{2})(?:\\s+Feature QA Summary)?$",
-      "feature_page_pattern": "^([A-Za-z][A-Za-z0-9]*-\\d+)",
+      "feature_page_pattern": "^((?:[A-Za-z][A-Za-z0-9]*-\\d+)|(?:F\\d+))",
       "exclude_page_ids": ["5361435216"],
       "publish_policy": "approved-only",
       "pilot_release": "26.08",

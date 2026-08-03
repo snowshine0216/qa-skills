@@ -2,9 +2,9 @@
   "artifact_id": "cqt-feature-qa:attachment:att6521127038@v1",
   "attachment_id": "att6521127038",
   "attachment_version": 1,
-  "title": "binary?token=eyJhbGciOiJIUzI1NiJ9.eyJpc3MiOiI1MWViN2NhMS0xZmQzLTRlNTQtOTFkNC04YjUyZDBhN2QwZWIiLCJhY2Nlc3MiOnsidXJuOmZpbGVzdG9yZTpmaWxlOmFjNjM1ODRkLWMzMDYtNGFjNy1hZjEyLTc0OGRjNDU1ZDJjZSI6WyJyZWFkIl19LCJleHAiOjE3ODQ4NzIyNTYsIm5iZiI6MTc4NDg3MTY1Nn0.WBCjMqzH8",
-  "media_type": "image/png",
-  "file_size": 11506442,
+  "blob_path": ".cache/blobs/sha256/20/204183afc9c577105d2f800ba9d8e5e2533d7dd04941456f2fba653e57f4232f",
   "content_sha256": "204183afc9c577105d2f800ba9d8e5e2533d7dd04941456f2fba653e57f4232f",
-  "blob_path": ".cache/blobs/sha256/20/204183afc9c577105d2f800ba9d8e5e2533d7dd04941456f2fba653e57f4232f"
+  "file_size": 11506442,
+  "media_type": "image/png",
+  "title": "attachment-att6521127038.png"
 }

@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import { access, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { dirname, join, relative } from 'node:path'
+import { sanitizeAttachmentTitle } from './attachmentClassifier.mjs'
 
 const sha256 = value => createHash('sha256').update(value).digest('hex')
 const exists = path => access(path).then(() => true).catch(() => false)
@@ -71,7 +72,15 @@ async function storeBlob(root, bytes, digest) {
 export async function mirrorAttachmentVersion(root, sourceId, page, attachment, loadAttachment) {
   const target = attachmentVersionPath(root, page, attachment)
   if (await exists(target)) {
-    return { record: JSON.parse(await readFile(join(target, 'source.json'), 'utf8')), writes: 0, downloads: 0 }
+    const record = JSON.parse(await readFile(join(target, 'source.json'), 'utf8'))
+    if (await exists(join(root, record.blob_path))) return { record, writes: 0, downloads: 0 }
+    const bytes = await loadAttachment(attachment)
+    const digest = sha256(bytes)
+    if (digest !== record.content_sha256) {
+      throw new Error(`immutable attachment version conflict for ${attachment.id}@v${attachment.version}`)
+    }
+    await storeBlob(root, bytes, digest)
+    return { record, writes: 0, downloads: 1 }
   }
   const bytes = await loadAttachment(attachment)
   const contentSha256 = sha256(bytes)
@@ -80,7 +89,10 @@ export async function mirrorAttachmentVersion(root, sourceId, page, attachment, 
     artifact_id: `${sourceId}:attachment:${attachment.id}@v${attachment.version}`,
     attachment_id: String(attachment.id),
     attachment_version: attachment.version,
-    title: attachment.title,
+    title: sanitizeAttachmentTitle(attachment.title, {
+      attachmentId: attachment.id,
+      mediaType: attachment.media_type ?? attachment.mediaType,
+    }),
     media_type: attachment.media_type ?? attachment.mediaType ?? null,
     file_size: bytes.length,
     content_sha256: contentSha256,

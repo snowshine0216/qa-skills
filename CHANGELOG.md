@@ -1,3 +1,19 @@
+## [0.15.98.0] - 2026-08-03
+
+### Added
+
+- **Confluence attachments now share one hardened XMind ingestion path with QA-plan orchestration.** MIME and extension classification, bounded conversion, explicit absent/unsupported/rejected/failed states, normalized XMindMark, and per-artifact hashes cover every mirrored attachment.
+- **XMind failures are diagnosable and recoverable without mutating source evidence.** Read-only doctor reports, digest-bound waivers, immutable derived repair lineage, terminal retry semantics, and partial exit code `3` keep successful siblings committed while unresolved files remain visible.
+
+### Fixed
+
+- **Mirrored attachment titles are safe to commit.** Credential-bearing signed attachment names are deterministically redacted, cached blobs can be rehydrated and digest-verified, and the release manifest is regenerated from sanitized metadata.
+- **Legacy feature identifiers remain selectable.** Configured feature recognition accepts both Jira-style keys and legacy `F` identifiers used by the source hierarchy.
+
+### Security
+
+- **XMind archives fail closed under shared resource limits.** Traversal, symlink, nested archive, encrypted input, malformed data, entry-count, compressed/uncompressed-size, converted-output, depth, timeout, and worker-memory limits are enforced before derived content is committed.
+
 ## [0.15.97.0] - 2026-08-03
 
 ### Added

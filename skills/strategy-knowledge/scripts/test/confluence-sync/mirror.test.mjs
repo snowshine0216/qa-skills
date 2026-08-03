@@ -54,6 +54,29 @@ describe('mirrorPage', () => {
     rmSync(root, { recursive: true, force: true })
   })
 
+  it('re-downloads a missing cache blob without rewriting immutable provenance', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'sync-mirror-rehydrate-'))
+    let loads = 0
+    const input = {
+      mirrorRoot: root,
+      sourceId: 'fixture',
+      page: { page_id: '201', title: 'BCIN-7289', version: 4 },
+      body: 'body',
+      attachments: [{ id: 'a1', version: 1, title: 'plan.xmind' }],
+      loadAttachment: async () => { loads += 1; return Buffer.from('stable bytes') },
+    }
+    const first = await mirrorPage(input)
+    const record = first.page_record.attachments[0]
+    rmSync(join(root, record.blob_path), { force: true })
+
+    const restored = await mirrorPage(input)
+
+    expect(restored).toMatchObject({ writes: 0, downloads: 1 })
+    expect(loads).toBe(2)
+    expect(readFileSync(join(root, record.blob_path), 'utf8')).toBe('stable bytes')
+    rmSync(root, { recursive: true, force: true })
+  })
+
   it('rejects changed bytes for an existing immutable page identity', async () => {
     const root = mkdtempSync(join(tmpdir(), 'sync-mirror-'))
     const base = {
