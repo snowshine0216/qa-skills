@@ -98,4 +98,3 @@ Automated browser coverage must prove:
 9. Desktop and narrow layouts retain usable sync, preview, approval, and feedback controls.
 
 Stage 8’s written verification report must link the final dashboard screenshots, sync run ID, preview/index parity result, approval/feedback event fixtures, and the corresponding automated test output.
-
