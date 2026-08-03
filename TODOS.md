@@ -1,5 +1,9 @@
 # TODOS
 
+## Customer defect triage follow-ups (v0.15.95.0)
+
+- [ ] **Bound bulk Jira hydration and add rate-limit retry before scheduled rollout.** Stage 1 bounds each HTTP request and fails closed on malformed pagination, but `fetchCompleteIssues` currently hydrates all distinct issue keys concurrently and does not retry Jira 429 responses. Add an explicit concurrency policy plus `Retry-After` handling before Stage 7 enables unattended scheduled runs.
+
 ## Execution-contract schema follow-ups (v0.15.92.0)
 
 - [x] **Reject completion-exempt initial campaign statuses.** Contract validation now permits only `pending` or `manual_required`; approved trims remain separate `deferred_coverage[]` metadata, and consumer-owned frozen-unit injection or priority tampering cannot replace campaign execution.

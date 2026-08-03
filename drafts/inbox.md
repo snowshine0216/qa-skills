@@ -1560,3 +1560,20 @@ kubectl get secret sh.helm.release.v1.<release>.v<N> -n <ns> -o jsonpath='{.data
   every global fallback. Use the Library root (`.../MicroStrategyLibrary`) as the app URL;
   using `.../auth/ui/loginPage` makes post-login origin verification navigate back to the
   login page and falsely classify a successful authentication as failed.
+
+## 2026-08-03 — customer-defect triage operating requirements
+
+- Jira is the customer-defect source of truth, and the current Jira assignee is the primary
+  owner. Any alternate/proposed owner remains shadow-only until a human-adjudicated pass-ratio
+  evaluation succeeds; it must not silently replace or mutate the Jira assignee.
+- Customer defects require complete comment and changelog pagination plus closure discovery.
+  Closed issues must synchronize idempotently into the knowledge inventory, while open-only
+  querying is insufficient because it loses closure transitions.
+- Preserve human and automated comments as separate, chronological observations. Automation
+  cannot erase contradictory human evidence; a Gamma AI or other integration comment is not
+  authoritative merely because it is newer.
+- Operational notifications are split into unprocessed, processing, and closed streams, and
+  the workflow must support scheduled execution without reposting already-processed revisions.
+- A future post-rollout stage must react to new support/human comments, continue investigation,
+  safely attempt reproduction for unprocessed issues, add Jira progress comments only when
+  evidence or a precise blocker exists, and notify Teams without self-comment loops.

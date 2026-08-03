@@ -1,0 +1,46 @@
+{
+  "fieldIds": {
+    "affectedCustomers": "customfield_1",
+    "latestStatus": "customfield_2",
+    "release": "customfield_3"
+  },
+  "issues": [
+    {
+      "issue": {
+        "key": "BCDA-10880",
+        "self": "https://jira.example.invalid/rest/api/3/issue/10880",
+        "fields": {
+          "summary": "Synthetic customer defect",
+          "description": {
+            "type": "doc",
+            "version": 1,
+            "content": [{
+              "type": "paragraph",
+              "content": [{ "type": "text", "text": "password: synthetic-password" }]
+            }]
+          },
+          "environment": null,
+          "created": "2026-08-02T01:00:00.000Z",
+          "updated": "2026-08-03T05:00:00.000Z",
+          "resolutiondate": null,
+          "assignee": { "accountId": "acct-owner", "displayName": "Synthetic Owner" },
+          "reporter": { "accountId": "acct-support", "displayName": "Synthetic Support" },
+          "status": {
+            "id": "3",
+            "name": "In Progress",
+            "statusCategory": { "id": 4, "key": "indeterminate", "name": "In Progress" }
+          },
+          "resolution": null,
+          "priority": { "id": "2", "name": "High" },
+          "project": { "id": "10", "key": "BCDA", "name": "BI-Dashboards CTC" },
+          "issuetype": { "id": "20", "name": "Defect" },
+          "customfield_1": "Synthetic Customer - CS100",
+          "customfield_2": "Waiting for safe logs",
+          "customfield_3": { "id": "30", "name": "Unscheduled" }
+        }
+      },
+      "comments": [],
+      "changelog": []
+    }
+  ]
+}

@@ -1,0 +1,77 @@
+import { describe, expect, it, vi } from 'vitest'
+import { redactRecord, redactText } from '../lib/redact-sensitive.mjs'
+import { writeSourceRecord } from '../lib/source-store.mjs'
+
+describe('redactText', () => {
+  it.each([
+    ['password: CustomerPass123', 'password: [REDACTED]', 'password'],
+    ['Authorization: Bearer abc.def', 'Authorization: [REDACTED]', 'authorization'],
+    ['https://host/path?token=secret', 'https://host/path?token=[REDACTED]', 'url-token'],
+    ['client_secret = synthetic-value', 'client_secret = [REDACTED]', 'secret'],
+    ['Cookie: session=synthetic-cookie', 'Cookie: [REDACTED]', 'cookie'],
+    ['https://host/path?X-Amz-Signature=synthetic-signature', 'https://host/path?X-Amz-Signature=[REDACTED]', 'signed-url'],
+    ['postgres://synthetic-user:synthetic-pass@db.test/app', 'postgres://[REDACTED]@db.test/app', 'connection-string'],
+  ])('redacts %s without retaining the removed value', (input, expected, type) => {
+    const result = redactText(input)
+    expect(result.text).toBe(expected)
+    expect(result.findings).toEqual([{ type }])
+    expect(JSON.stringify(result.findings)).not.toContain('synthetic-value')
+    expect(JSON.stringify(result.findings)).not.toContain('CustomerPass123')
+  })
+})
+
+describe('redactRecord', () => {
+  it('recursively redacts strings and reports JSON paths without secret values', () => {
+    const source = {
+      issueKey: 'BCDA-1',
+      fields: { descriptionText: 'password=synthetic-password' },
+      comments: [{ bodyText: 'Authorization: Basic synthetic-credential' }],
+    }
+
+    const result = redactRecord(source)
+
+    expect(result.record.fields.descriptionText).toBe('password=[REDACTED]')
+    expect(result.record.comments[0].bodyText).toBe('Authorization: [REDACTED]')
+    expect(result.findings).toEqual([
+      { type: 'password', path: '$.fields.descriptionText' },
+      { type: 'authorization', path: '$.comments[0].bodyText' },
+    ])
+    expect(JSON.stringify(result)).not.toContain('synthetic-password')
+    expect(JSON.stringify(result)).not.toContain('synthetic-credential')
+  })
+})
+
+describe('writeSourceRecord', () => {
+  it('writes only sanitized JSON through an atomic rename', async () => {
+    const mkdir = vi.fn(async () => {})
+    const writeFile = vi.fn(async () => {})
+    const rename = vi.fn(async () => {})
+    const source = {
+      schemaVersion: 1,
+      issueKey: 'BCDA-1',
+      fields: { descriptionText: 'password: synthetic-password' },
+    }
+
+    const result = await writeSourceRecord('/safe/output', source, {
+      mkdir, writeFile, rename, nonce: () => 'fixed',
+    })
+
+    expect(mkdir).toHaveBeenCalledWith('/safe/output', { recursive: true })
+    expect(writeFile).toHaveBeenCalledTimes(1)
+    expect(writeFile.mock.calls[0][0]).toBe('/safe/output/.BCDA-1.fixed.tmp')
+    expect(writeFile.mock.calls[0][1]).not.toContain('synthetic-password')
+    expect(rename).toHaveBeenCalledWith(
+      '/safe/output/.BCDA-1.fixed.tmp', '/safe/output/BCDA-1.json'
+    )
+    expect(result.path).toBe('/safe/output/BCDA-1.json')
+    expect(result.findings).toEqual([{ type: 'password', path: '$.fields.descriptionText' }])
+  })
+
+  it('rejects an issue key that could escape the output directory', async () => {
+    await expect(writeSourceRecord('/safe/output', {
+      schemaVersion: 1,
+      issueKey: '../BCDA-1',
+      fields: {},
+    })).rejects.toThrow('Unsafe Jira issue key')
+  })
+})

@@ -1,3 +1,17 @@
+## [0.15.95.0] - 2026-08-03
+
+### Added
+
+- **`customer-defect-triage` establishes a gated customer-defect workflow.** Stage 1 provides complete Jira evidence ingestion, sanitized immutable source records, live metadata reconciliation, stale-commit-resistant gate records, and a sequential roadmap through comment consolidation, lifecycle notifications, owner evaluation, knowledge synchronization, Teams delivery, scheduling, and follow-up reproduction.
+
+### Changed
+
+- **Shared Jira reads now support complete token and offset pagination with bounded requests.** Customer-defect searches use the current JQL endpoint, fetch every comment and changelog page, reject repeated tokens and truncated page sequences, and apply a 30-second request timeout.
+
+### Security
+
+- **Customer evidence is sanitized before persistence.** Passwords, authorization headers, cookies, tokens, signed-URL signatures, secret fields, and credential-bearing connection URLs are recursively redacted, while atomic storage and credential scans keep unsanitized bodies out of committed artifacts.
+
 ## [0.15.94.0] - 2026-08-02
 
 ### Changed
