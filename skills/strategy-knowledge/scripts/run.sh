@@ -17,6 +17,7 @@ Commands:
   reindex                         Rebuild _catalog.json and _index.md from articles
   retrieve --query <text>         Search the knowledge base by keyword
   list                            List all articles in the knowledge base
+  sync-confluence                Sync configured Confluence QA-plan sources
   scan                            Scan for uncollected raw output from source skills
   collect --source <skill> --run <key>   Copy raw outputs to staging (no LLM)
   compile --source <skill> --run <key>   Compile raw material into wiki article (LLM)
@@ -64,6 +65,9 @@ case "$COMMAND" in
     ;;
   list)
     node "$SCRIPT_DIR/lib/retrieval/cmd-list.mjs" "$KNOWLEDGE_DIR" "$@"
+    ;;
+  sync-confluence)
+    node "$SCRIPT_DIR/lib/config/cmd-sync-confluence.mjs" "$KNOWLEDGE_DIR" "$@"
     ;;
   scan)
     node "$SCRIPT_DIR/lib/ingest/cmd-scan.mjs" "$KNOWLEDGE_DIR" "$@"

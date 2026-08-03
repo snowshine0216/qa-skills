@@ -1,0 +1,26 @@
+# Confluence knowledge corpus implementation progress
+
+This ledger is the durable stage-by-stage index for the
+[implementation plan](2026-08-03-confluence-knowledge-corpus.md). Every stage
+records its branch, PR, merge state, automated gate, eyeball evidence, and
+tracked evidence report before the next stage begins.
+
+| Stage | State | Branch | PR / merge | Evidence |
+|---|---|---|---|---|
+| 0 — Config, taxonomy, canonical root | verified; shipping | `codex/confluence-knowledge-corpus-s0` | Pending PR | [Stage 0](evidence/confluence-knowledge-corpus/stage-0.md) |
+| 1 — Source mirror | pending | `codex/confluence-knowledge-corpus-s1` | — | Pending |
+| 2 — XMind and attachments | pending | `codex/confluence-knowledge-corpus-s2` | — | Pending |
+| 3 — Classification and domain fusion | pending | `codex/confluence-knowledge-corpus-s3` | — | Pending |
+| 4 — Cross-functional promotion | pending | `codex/confluence-knowledge-corpus-s4` | — | Pending |
+| 5 — Golden normalization | pending | `codex/confluence-knowledge-corpus-s5` | — | Pending |
+| 6 — Retrieval and backtest evaluation | pending | `codex/confluence-knowledge-corpus-s6` | — | Pending |
+| 7 — Knowledge inventory dashboard | pending | `codex/confluence-knowledge-corpus-s7` | — | Pending |
+| 8 — Release sync, documentation, verification | pending | `codex/confluence-knowledge-corpus-s8` | — | Pending |
+
+## Delivery policy
+
+The operator explicitly requested one verified PR per stage, each targeting and
+merging into the repository default branch (`main`), with no pause between
+stages. The next stage always starts from freshly fetched `origin/main`.
+
+Production knowledge remains approval-gated regardless of code-delivery policy.
