@@ -322,7 +322,7 @@ Expected: zero test failures and `goldenMatchRate: 1`.
 Review `chronological-evidence.md` for the six golden issues, then run:
 
 ```bash
-bash skills/customer-defect-triage/scripts/run.sh write-gate --stage 2 --automated A1,A2,A3 --eyeball E1 --decision green
+bash skills/customer-defect-triage/scripts/run.sh write-gate --stage 2 --automated A1,A2,A3 --eyeball E1 --decision green --approved-by <reviewer>
 ```
 
 ## Verification — Automated Checks (Blocking)

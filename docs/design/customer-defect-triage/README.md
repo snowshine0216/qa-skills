@@ -1,6 +1,6 @@
 # Customer Defect Triage — Gated Delivery Roadmap
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use `superpowers:subagent-driven-development` (recommended) or `superpowers:executing-plans` to implement one stage plan at a time. Do not start Stage N+1 until Stage N has a committed `gate-result.json` whose `decision` is `green`.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use `superpowers:subagent-driven-development` (recommended) or `superpowers:executing-plans` to implement one stage plan at a time. Do not start Stage N+1 until Stage N has a commit-bound `gate-result.json` whose `decision` is `green`.
 
 **Goal:** Build a schedulable `customer-defect-triage` skill that fetches complete Jira evidence, consolidates human and automated comments, tracks customer-defect lifecycle state, evaluates proposed ownership safely, sends lifecycle-split Teams notifications, and synchronizes closed defects into a governed knowledge inventory.
 
@@ -11,8 +11,9 @@
 ## Status
 
 - Design package: **approved for staged execution; Stage 8 remains outline-only**
-- Implementation: **Stage 1 automated work complete; awaiting E1 human review**
-- Active implementation/design branch: `codex/customer-defect-triage-design`
+- Implementation: **Stage 1 green and closed; Stage 2 ready but not started**
+- Integration branch: `codex/customer-defect-triage`
+- Stage 1 delivery: [PR #613](https://github.com/xuyin_mstr/qa-skills/pull/613), squashed as `af18544f411d77ad61a18bac9718065cbcda1e3b`
 - Detailed execution status: [PROGRESS.md](./PROGRESS.md)
 - Gate policy: **strictly sequential and fail closed**
 
