@@ -10,7 +10,7 @@ tag projection are validated.
 ## Delivery
 
 - Branch: `codex/confluence-knowledge-corpus-s0`
-- PR: pending creation
+- PR: [#612](https://github.com/xuyin_mstr/qa-skills/pull/612)
 - Target: `main`
 - Final merge: pending
 
