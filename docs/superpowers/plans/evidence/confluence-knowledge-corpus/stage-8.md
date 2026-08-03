@@ -10,10 +10,10 @@ and the permanent verification report is reproducible from machine evidence.
 ## Delivery
 
 - Branch: `codex/confluence-knowledge-corpus-s8`
-- PR: pending
+- PR: [#623](https://github.com/xuyin_mstr/qa-skills/pull/623)
 - Target: `main`
 - Version: `0.16.5.0`
-- Final merge: pending
+- Final merge: tracked by the linked PR (pending when this evidence commit was written)
 
 ## Live release rehearsal
 

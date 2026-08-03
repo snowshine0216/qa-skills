@@ -30,7 +30,8 @@ the local review dashboard.
 ## Branch + PR
 
 - Branch: `codex/confluence-knowledge-corpus-s8`
-- PR: pending (Stage 8 active)
+- PR: [#623](https://github.com/xuyin_mstr/qa-skills/pull/623) (Stage 8
+  shipping)
 
 ## Environment & ports
 
@@ -77,8 +78,7 @@ the local review dashboard.
   the full 17,406-test repository gate passed.
 - [x] Produce the Stage 8 documentation sync and consolidated verification
   report.
-- [ ] Ship and merge Stage 8, then record its final PR/merge in the operator
-  handoff.
+- [ ] Merge Stage 8 PR #623; the linked PR is the authoritative merge record.
 
 ## Deviations
 
