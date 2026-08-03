@@ -1,0 +1,8 @@
+{
+  "artifact_id": "cqt-feature-qa:page:6526501095@v2",
+  "source_id": "cqt-feature-qa",
+  "page_id": "6526501095",
+  "page_version": 2,
+  "title": "BCIN-8324: Improve the report authoring experience by not re-run the report after save as, and retaining the view panels' visibility/size.",
+  "content_sha256": "775924b4cb260b69dc10087830be3c35833810cc743443cda9d7c9779ffd0328"
+}

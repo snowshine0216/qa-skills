@@ -1,3 +1,14 @@
+## [0.15.97.0] - 2026-08-03
+
+### Added
+
+- **Confluence release sync now builds an immutable, versioned source mirror.** Frozen discovery, bounded page and attachment workers, content-addressed blobs, deterministic manifests, human-readable deltas, and run queues cover the configured release without a CLI root-page override.
+- **Interrupted sync runs are safely resumable.** Durable scope metadata and atomic queue transitions let operators resume or retry eligible failures without repeating completed page or attachment writes.
+
+### Fixed
+
+- **Mirrored attachment provenance is portable.** Immutable source records use mirror-relative blob paths and reject scope-mismatched or nonexistent resume requests.
+
 ## [0.15.96.0] - 2026-08-03
 
 ### Added

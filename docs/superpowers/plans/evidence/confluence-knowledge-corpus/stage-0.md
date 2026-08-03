@@ -12,7 +12,7 @@ tag projection are validated.
 - Branch: `codex/confluence-knowledge-corpus-s0`
 - PR: [#612](https://github.com/xuyin_mstr/qa-skills/pull/612)
 - Target: `main`
-- Final merge: pending
+- Final merge: `1f1ae8f9296d3ba01a4c1b963457674d9dc42158` on 2026-08-03
 
 ## Automated evidence
 

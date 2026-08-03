@@ -1,0 +1,10 @@
+{
+  "artifact_id": "cqt-feature-qa:attachment:att6521127068@v1",
+  "attachment_id": "att6521127068",
+  "attachment_version": 1,
+  "title": "binary?token=eyJhbGciOiJIUzI1NiJ9.eyJpc3MiOiI1MWViN2NhMS0xZmQzLTRlNTQtOTFkNC04YjUyZDBhN2QwZWIiLCJhY2Nlc3MiOnsidXJuOmZpbGVzdG9yZTpmaWxlOjcxZmFkZmRlLTRhM2ItNGE1ZC1hODQ2LTliMDg2ZmY0NzhkOCI6WyJyZWFkIl19LCJleHAiOjE3ODQ4NzIyNTYsIm5iZiI6MTc4NDg3MTY1Nn0._JAI1oR-1",
+  "media_type": "image/png",
+  "file_size": 975555,
+  "content_sha256": "ee512d219fd6a20db7aa2c6bf99d98accefda36e35d4c255d9b83ebcb27487a5",
+  "blob_path": ".cache/blobs/sha256/ee/ee512d219fd6a20db7aa2c6bf99d98accefda36e35d4c255d9b83ebcb27487a5"
+}
