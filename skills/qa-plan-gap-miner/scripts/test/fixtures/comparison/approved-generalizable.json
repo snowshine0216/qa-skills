@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "source_feature": "BCIN-8194",
+  "reference_feature": "BCIN-7289",
+  "source_artifacts": ["golden:BCIN-8194:reference-plan@v1", "source:page:6526501306@v19"],
+  "available_at": "2026-08-03T00:00:00Z",
+  "missing_scenarios": [
+    {
+      "scenario_id": "REF-ASYNC-STATE",
+      "verdict": "missing",
+      "feature_specificity": "potentially_generalizable",
+      "reviewer_disposition": "approved",
+      "title": "Loading state precedes empty state",
+      "description": "An asynchronously loaded collection can briefly appear empty before its first response.",
+      "evidence": ["reference-plan.md#async-state", "coverage-obligations.json#OBL-17"],
+      "behavior_risk": "Asynchronously loaded collections must keep a loading state visible until the first response resolves, otherwise a transient empty state misleads users.",
+      "applies_when": ["a surface loads a collection after it becomes visible", "the same surface has an empty-state treatment"],
+      "substitution_slots": [
+        { "name": "surface", "description": "The list-bearing product surface" },
+        { "name": "collection", "description": "The asynchronously loaded items" }
+      ],
+      "target_category": "Regression / Known Risks",
+      "applies_to_keywords": ["loading", "empty-state", "asynchronous"],
+      "scenario_template": "Open {{surface}} while {{collection}} is unresolved. Expect loading to remain visible and empty state to stay hidden until the first response.",
+      "acceptance_invariants": ["loading and empty state are never visible together", "empty state appears only after a successful empty response"],
+      "facets": {
+        "execution_planes": ["client"],
+        "quality_dimensions": ["stability"]
+      }
+    },
+    {
+      "scenario_id": "REF-OBJECT-ID",
+      "verdict": "missing",
+      "feature_specificity": "potentially_generalizable",
+      "reviewer_disposition": "approved",
+      "title": "Source-specific object replay",
+      "evidence": ["reference-plan.md#source-object"],
+      "behavior_risk": "Replay object ID 0A12BC34DEF56789 on tec-l-8194 exactly as captured.",
+      "applies_when": ["the captured source object is opened"],
+      "substitution_slots": [],
+      "target_category": "Regression / Known Risks",
+      "applies_to_keywords": ["replay"],
+      "scenario_template": "Open the captured object.",
+      "acceptance_invariants": ["the captured object opens"],
+      "facets": {}
+    }
+  ]
+}

@@ -10,17 +10,20 @@ the local review dashboard.
 ## Stage status
 
 - Plan: `docs/superpowers/plans/2026-08-03-confluence-knowledge-corpus.md`
-- Just verified: **Stage 3 — Classification, structured facets, staging, and
-  governed domain fusion**.
-- Next: ship Stage 3, then implement **Stage 4 — Cross-functional ownership
-  bridge through qa-plan-gap-miner**.
-- Remaining after Stage 3: Stages 4–8
+- Just closed: **Stage 3 — Classification, structured facets, staging, and
+  governed domain fusion** ([PR #617](https://github.com/xuyin_mstr/qa-skills/pull/617),
+  merge `ef6ce166`).
+- Just verified: **Stage 4 — Cross-functional ownership bridge through
+  qa-plan-gap-miner**.
+- Next: ship Stage 4, then implement **Stage 5 — Golden corpus normalization
+  and generic evaluator**.
+- Remaining after Stage 4: Stages 5–8
 - Delivery branch: `main`; worktree kept at
   `/Users/xuyin/.codex/worktrees/03a9/qa-skills`
 
 ## Branch + PR
 
-- Branch: `codex/confluence-knowledge-corpus-s3`
+- Branch: `codex/confluence-knowledge-corpus-s4`
 - PR: none yet
 
 ## Environment & ports
@@ -45,11 +48,15 @@ the local review dashboard.
 - [x] Stage 3 classified/faceted inventory — 17/17 pages indexed and staged,
   production isolation and digest-bound publication guards passed, 17,144-test
   Vitest gate passed.
+- [x] Stage 4 governed XF promotion — one reusable fixture staged, one
+  source-specific fixture rejected, approval/publisher ownership and Phase 4.5
+  leak filters passed, 17,157-test Vitest gate passed.
 
 ## Remaining (ordered)
 
-- [ ] Ship and merge Stage 3.
-- [ ] Repeat the stage evidence/PR lifecycle for Stages 4–8.
+- [x] Ship and merge Stage 3 — PR #617, merge `ef6ce166`.
+- [ ] Ship and merge Stage 4.
+- [ ] Repeat the stage evidence/PR lifecycle for Stages 5–8.
 - [ ] Produce the Stage 8 documentation sync and consolidated verification report.
 
 ## Deviations

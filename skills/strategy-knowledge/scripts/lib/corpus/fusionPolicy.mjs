@@ -17,6 +17,9 @@ export function assertPublishable(proposal, event) {
   if (['conflict', 'needs-review'].includes(proposal.disposition?.kind)) {
     throw new Error(`${proposal.disposition.kind} proposal cannot publish`)
   }
+  if (proposal.article?.type === 'cross_functional') {
+    throw new Error('qa-plan-gap-miner owns cross-functional publication')
+  }
   if (!['domain', 'operational'].includes(proposal.article?.type)) {
     throw new Error(`unsupported publication type: ${proposal.article?.type}`)
   }

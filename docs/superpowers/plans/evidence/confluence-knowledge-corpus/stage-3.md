@@ -11,9 +11,10 @@ digest-matching approval and passing shadow checks.
 ## Delivery
 
 - Branch: `codex/confluence-knowledge-corpus-s3`
-- PR: pending
+- PR: [#617](https://github.com/xuyin_mstr/qa-skills/pull/617)
 - Target: `main`
 - Version: `0.15.99.0`
+- Final merge: `ef6ce166d566fa622c8469092f05371ecb922c67` on 2026-08-03
 
 ## Live release inventory
 

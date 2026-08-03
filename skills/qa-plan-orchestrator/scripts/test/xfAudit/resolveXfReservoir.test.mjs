@@ -42,12 +42,36 @@ function seedUniversalKnowledgeDir() {
     'target_category: Core Functional Flows',
     'applies_to_feature_keywords: []',
     'type: cross_functional',
-    'status: draft',
+    'status: reviewed',
     '---',
     '',
     '## What this pattern is',
     '',
   ].join('\n'))
+  return kdir
+}
+
+function seedGovernedKnowledgeDir() {
+  const kdir = tempDir('resxfres-governed-kdir-')
+  mkdirSync(join(kdir, 'cross_functional'), { recursive: true })
+  const article = ({ slug, status, availableAt, sourceFeature }) => [
+    '---',
+    `pattern_id: ${slug}`,
+    `title: ${slug}`,
+    'applies_when: always for this fixture',
+    'scenario_template: "Do the thing. Expectation: it works."',
+    'target_category: Core Functional Flows',
+    'applies_to_feature_keywords: []',
+    'type: cross_functional',
+    `status: ${status}`,
+    `available_at: ${availableAt}`,
+    `source_feature: ${sourceFeature}`,
+    '---', '', '## Pattern', '',
+  ].join('\n')
+  writeFileSync(join(kdir, 'cross_functional', 'xf_approved.md'), article({ slug: 'xf_approved', status: 'reviewed', availableAt: '2026-08-01T00:00:00Z', sourceFeature: 'OTHER-1' }))
+  writeFileSync(join(kdir, 'cross_functional', 'xf_future.md'), article({ slug: 'xf_future', status: 'reviewed', availableAt: '2026-08-05T00:00:00Z', sourceFeature: 'OTHER-2' }))
+  writeFileSync(join(kdir, 'cross_functional', 'xf_draft.md'), article({ slug: 'xf_draft', status: 'draft', availableAt: '2026-08-01T00:00:00Z', sourceFeature: 'OTHER-3' }))
+  writeFileSync(join(kdir, 'cross_functional', 'xf_same_feature.md'), article({ slug: 'xf_same_feature', status: 'reviewed', availableAt: '2026-08-01T00:00:00Z', sourceFeature: 'TEST-RES-5' }))
   return kdir
 }
 
@@ -131,5 +155,21 @@ describe('resolveProjectedReservoir', () => {
     const audit = JSON.parse(readFileSync(join(runDir, 'xf_audit.json'), 'utf8'))
     expect(audit.reservoir_status).toBe('empty')
     expect(audit.reservoir_failure).toBeUndefined()
+  })
+
+  it('filters draft, future, and same-feature lineage before Phase 4.5 projection', async () => {
+    const featureId = 'TEST-RES-5'
+    const runDir = tempDir('resxfres-run-')
+    const state = await makeState(featureId, runDir)
+    state.task.knowledge_as_of = '2026-08-03T00:00:00Z'
+    process.env.KNOWLEDGE_DIR = seedGovernedKnowledgeDir()
+
+    const result = await resolveProjectedReservoir({
+      featureContextBundle: featureContextBundle(), featureId, runDir,
+      draftMarkdown: '# Plan\n', state, startedAt: Date.now(), PHASE_GATE,
+    })
+
+    expect(result.handled).toBe(false)
+    expect(result.projectedReservoir.map(entry => entry.pattern_id)).toEqual(['xf_approved'])
   })
 })

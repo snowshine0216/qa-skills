@@ -16,6 +16,7 @@ import { emitInvariantsJson } from './xfInvariants.mjs'
 import { getNextPhaseRound } from '../workflowState/phaseOrder.mjs'
 import { saveState } from '../workflowState/runStateIO.mjs'
 import { applyBacktestArticleFilter } from './backtestReservoirFilter.mjs'
+import { buildReservoirRetrievalContext, excludeSameFeatureLineage } from './reservoirGovernance.mjs'
 
 /**
  * Retrieves + projects + partitions the XF reservoir for this feature.
@@ -31,7 +32,7 @@ import { applyBacktestArticleFilter } from './backtestReservoirFilter.mjs'
 export async function resolveProjectedReservoir({ featureContextBundle, featureId, runDir, draftMarkdown, state, startedAt, PHASE_GATE, log = console.log }) {
   // Reservoir retrieval — programmatic facade.
   const { loadRelevantKnowledge } = await import('../../../../../lib/wiki-retrieval.mjs')
-  const retrieved = await safeReservoirRetrieve(loadRelevantKnowledge, featureContextBundle.feature_keyword_bag)
+  const retrieved = await safeReservoirRetrieve(loadRelevantKnowledge, buildReservoirRetrievalContext({ featureContextBundle, featureId, state }))
 
   // Backtest lane (insertion point 3): qa-plan-gap-miner mines XF articles from
   // a feature's QA plan AND its defect report, so an exclusion applied at phase
@@ -55,7 +56,8 @@ export async function resolveProjectedReservoir({ featureContextBundle, featureI
   }
 
   const projection = projectXfReservoirArticles(reservoirResult.articles)
-  const partitioned = partitionReservoirProjection(projection)
+  const lineageFiltered = excludeSameFeatureLineage(projection, featureId)
+  const partitioned = partitionReservoirProjection(lineageFiltered)
   for (const w of partitioned.skippedWarnings) {
     log(`[phase4.5] XF article skipped (kept ${partitioned.entries.length} valid): ${w}`)
   }
@@ -131,7 +133,7 @@ async function emitEmptyReservoir({ featureId, runDir, draftMarkdown, state, PHA
 // When `FQPO_XF_RESERVOIR_OPTIONAL=1`, the function suppresses the stderr warning
 // and returns `status: 'empty'` (no `failure` key) — operators see pre-fix
 // silent-degrade behavior.
-async function safeReservoirRetrieve(loadRelevantKnowledge, featureKeywordBag) {
+async function safeReservoirRetrieve(loadRelevantKnowledge, { featureKeywordBag, featureId, asOf }) {
   const optional = isReservoirOptional(process.env)
   try {
     const result = await loadRelevantKnowledge({
@@ -141,6 +143,9 @@ async function safeReservoirRetrieve(loadRelevantKnowledge, featureKeywordBag) {
       minOverlap: 2,
       includeUniversal: true,
       includeDeprecated: false,
+      productionOnly: true,
+      featureId,
+      asOf,
       limit: 100,
     })
     if (result && result.status === 'unavailable') {
