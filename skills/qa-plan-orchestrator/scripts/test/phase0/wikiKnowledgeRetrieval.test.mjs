@@ -117,6 +117,27 @@ describe('retrieveWikiKnowledge', () => {
     }
   })
 
+  it('forwards pinned cutoff, snapshots, and excluded keys into retrieval', async () => {
+    const { runDir, task, run, credentials } = buildContext({
+      knowledge_as_of: '2026-08-03T00:00:00.000Z',
+      source_snapshot_id: 'source-1',
+      knowledge_snapshot_id: 'knowledge-1',
+      excluded_knowledge_keys: ['BCFR-9'],
+    })
+    try {
+      loadRelevantKnowledge.mockResolvedValue({ status: 'ok', articles: [] })
+      await retrieveWikiKnowledge({ featureId: 'BCIN-1', runDir, task, run, credentials })
+      expect(loadRelevantKnowledge).toHaveBeenCalledWith(expect.objectContaining({
+        asOf: '2026-08-03T00:00:00.000Z',
+        sourceSnapshotId: 'source-1',
+        knowledgeSnapshotId: 'knowledge-1',
+        excludeFeatureKeys: ['BCFR-9'],
+      }))
+    } finally {
+      rmSync(runDir, { recursive: true, force: true })
+    }
+  })
+
   it('never throws when retrieval fails — degrades to a non-fatal skip', async () => {
     const { runDir, task, run, credentials } = buildContext()
     try {

@@ -10,6 +10,7 @@ import { tokenize } from './tokenBagOverlap.mjs'
 import { filterByTokenBag, buildScoredEntries } from '../xf-reservoir/xfReservoirFilter.mjs'
 import { applySameFeaturePenalty, filterSubstantiveTerms, rankExplainableEntries, scoreEntry } from './wikiScore.mjs'
 import { projectRejectedWikiRow, projectRetainedWikiRow } from './wikiResultProjection.mjs'
+import { partitionCatalogEntries } from './catalogEligibility.mjs'
 
 /**
  * Search the knowledge catalog by keyword query.
@@ -100,28 +101,10 @@ export async function retrieve(knowledgeDir, query, opts = {}) {
   }
 
   const allEntries = catalog.entries || []
-  const productionStatuses = new Set(['reviewed', 'published', 'approved'])
-  const asOfTime = opts.asOf ? Date.parse(opts.asOf) : Date.now()
-  const availableBy = entry => {
-    if (!entry.available_at) return true
-    const timestamp = Date.parse(entry.available_at)
-    return Number.isFinite(timestamp) && timestamp <= asOfTime
-  }
-  const matchesFacets = entry => Object.entries(opts.facets ?? {}).every(([field, requested]) => {
-    const required = Array.isArray(requested) ? requested : [requested]
-    const actual = new Set(entry.facets?.[field] ?? [])
-    return required.every(value => actual.has(value))
+  const eligibility = partitionCatalogEntries(allEntries, {
+    ...opts, type, excludeType, includeDeprecated,
   })
-
-  // Filter by status and type
-  const eligible = allEntries.filter(e => {
-    if (opts.productionOnly && !productionStatuses.has(e.status)) return false
-    if (!availableBy(e) || !matchesFacets(e)) return false
-    if (!includeDeprecated && e.status === 'deprecated') return false
-    if (type && e.type !== type) return false
-    if (excludeType && e.type === excludeType) return false
-    return true
-  })
+  const eligible = eligibility.eligible
 
   // AC-WR-3, AC-WR-4: token-bag filter branch. Active when keywords were provided
   // OR includeUniversal was set (universal-only mode per AC-CR-9).
@@ -179,7 +162,17 @@ export async function retrieve(knowledgeDir, query, opts = {}) {
     return projectRetainedWikiRow({ ...row, score, matchedTerms, scoreAdjustments }, body)
   })
 
-  const rejectedArticles = rejectedScored.map(projectRejectedWikiRow)
+  const visibleEligibility = eligibility.rejected.filter(({ reason }) => !['type_mismatch', 'excluded_type'].includes(reason))
+  const eligibilityRejected = visibleEligibility.map(({ entry, reason }) => ({
+    slug: entry.slug,
+    title: entry.title,
+    score: 0,
+    matchedTerms: [],
+    scoreAdjustments: [],
+    reason,
+    eligibility: { accepted: false, reason },
+  }))
+  const rejectedArticles = [...eligibilityRejected, ...rejectedScored.map(projectRejectedWikiRow)]
 
   // Write telemetry (non-fatal)
   writeTelemetry(knowledgeDir, query, articles.length, type, mode)

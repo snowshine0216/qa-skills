@@ -959,15 +959,15 @@ Each stage uses a dedicated `codex/confluence-knowledge-corpus-s<N>` branch base
 
 **Tasks:**
 
-- [ ] Encode all 14 Phase 0 cases and all 11 Phase 4.5 cases listed above with stable artifact labels, cutoff, snapshot, positives, negatives, and thresholds.
-- [ ] Encode golden cases with admission status, required facet coverage, safety gates, and per-case baseline.
-- [ ] Add deterministic facet-aware scoring and trace reasons while preserving compatibility for callers that do not request traces.
-- [ ] Enforce status, temporal, snapshot, same-feature, and excluded-key filters before ranking.
-- [ ] Compute Recall@K, Precision@K, NDCG@K, rank, hard-negative hits, applicability errors, projection validity, and golden metrics.
-- [ ] Add mutation fixtures that individually disable each leak guard; the suite must fail for the expected reason.
-- [ ] Deny network access during evaluation and fail on any attempted fetch/socket use.
-- [ ] Emit JSON, Markdown, HTML, per-case traces, and stable result digest.
-- [ ] Require a signed-off adjudication JSON for baseline updates; never support `--accept-all`.
+- [x] Encode all 14 Phase 0 cases and all 11 Phase 4.5 cases listed above with stable artifact labels, cutoff, snapshot, positives, negatives, and thresholds.
+- [x] Encode golden cases with admission status, required facet coverage, safety gates, and per-case baseline.
+- [x] Add deterministic facet-aware scoring and trace reasons while preserving compatibility for callers that do not request traces.
+- [x] Enforce status, temporal, snapshot, same-feature, and excluded-key filters before ranking.
+- [x] Compute Recall@K, Precision@K, NDCG@K, rank, hard-negative hits, applicability errors, projection validity, and golden metrics.
+- [x] Add mutation fixtures that individually disable each leak guard; the suite must fail for the expected reason.
+- [x] Deny network access during evaluation and fail on any attempted fetch/socket use.
+- [x] Emit JSON, Markdown, HTML, per-case traces, and stable result digest.
+- [x] Require a signed-off adjudication JSON for baseline updates; never support `--accept-all`.
 
 **Verification — automated:**
 

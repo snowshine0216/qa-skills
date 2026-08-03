@@ -1,3 +1,15 @@
+## [0.16.2.0] - 2026-08-03
+
+### Added
+
+- **Knowledge retrieval and golden-plan backtests now run fully offline from pinned snapshots.** Fourteen Phase 0 cases, eleven Phase 4.5 cases, five approved goldens, and three explicitly unscored candidates emit deterministic metrics, per-case eligibility/ranking traces, Markdown/HTML reports, and stable result digests.
+- **Leak guards are mutation-tested.** Status, temporal cutoff, source snapshot, same-feature lineage, excluded-key lineage, facet applicability, universal applicability, minimum overlap, and XF projection mutations must each break their labeled case; network access is denied and counted.
+- **Baseline updates require exact adjudication.** Approved case sets, reviewer identity, and digest-bound approval are mandatory; bulk `--accept-all` updates are forbidden.
+
+### Changed
+
+- **Production retrieval exposes pre-ranking governance reasons.** Status, cutoff, snapshot, same-feature, excluded-key, facet, and type decisions are partitioned before ranking, while Phase 0 and Phase 4.5 forward optional pinned replay context without changing normal-run behavior.
+
 ## [0.16.1.0] - 2026-08-03
 
 ### Added

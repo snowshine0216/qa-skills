@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "adjudication_id": "adjudication:stage5-pilots:2026-08-03",
+  "approved_cases": ["BCED-4945", "BCFR-3801", "BCIN-2681", "BCIN-7289", "BCIN-976"],
+  "metrics": {
+    "p0_p1_recall": 1,
+    "overall_recall": 1,
+    "unsupported_scenario_rate_max": 0.05,
+    "duplicate_rate_max": 0.05,
+    "leakage_violations": 0
+  }
+}
