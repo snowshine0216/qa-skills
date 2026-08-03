@@ -13,7 +13,7 @@ and the permanent verification report is reproducible from machine evidence.
 - PR: [#623](https://github.com/xuyin_mstr/qa-skills/pull/623)
 - Target: `main`
 - Version: `0.16.5.0`
-- Final merge: tracked by the linked PR (pending when this evidence commit was written)
+- Final merge: `168790c377c9010933dd2ee0c69dfffd977e373e`
 
 ## Live release rehearsal
 
@@ -109,5 +109,5 @@ and the invalid planned orchestrator invocation.
 ## Exit decision
 
 **PASS.** Stage 8 and the nine-stage program have no unresolved P0/P1 item or
-XMind failure. All mandatory automated and eyeball evidence is preserved; only
-the Stage 8 PR/merge metadata remains to be filled during shipping.
+XMind failure. All mandatory automated and eyeball evidence is preserved, and
+PR #623 is merged into `main`.
