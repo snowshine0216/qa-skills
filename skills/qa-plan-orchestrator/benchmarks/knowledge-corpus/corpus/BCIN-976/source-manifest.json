@@ -1,0 +1,6 @@
+{
+  "artifact_id": "BCIN-976-source",
+  "digest": "sha256:a677f009a2b77ac55ec45f119f60fbe31b40d8f08ff04e4d4299f86d008191b3",
+  "path": "skills/qa-plan-orchestrator/benchmarks/qa-plan-v2/goldens/BCIN-976.md",
+  "source_kind": "qa-plan-markdown"
+}

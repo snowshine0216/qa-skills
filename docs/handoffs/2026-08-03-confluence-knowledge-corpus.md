@@ -13,17 +13,18 @@ the local review dashboard.
 - Just closed: **Stage 3 — Classification, structured facets, staging, and
   governed domain fusion** ([PR #617](https://github.com/xuyin_mstr/qa-skills/pull/617),
   merge `ef6ce166`).
-- Just verified: **Stage 4 — Cross-functional ownership bridge through
-  qa-plan-gap-miner**.
-- Next: ship Stage 4, then implement **Stage 5 — Golden corpus normalization
-  and generic evaluator**.
+- Just closed: **Stage 4 — Cross-functional ownership bridge through
+  qa-plan-gap-miner** ([PR #618](https://github.com/xuyin_mstr/qa-skills/pull/618),
+  merge `e4143bca`).
+- Next: implement **Stage 5 — Golden corpus normalization and generic
+  evaluator**.
 - Remaining after Stage 4: Stages 5–8
 - Delivery branch: `main`; worktree kept at
   `/Users/xuyin/.codex/worktrees/03a9/qa-skills`
 
 ## Branch + PR
 
-- Branch: `codex/confluence-knowledge-corpus-s4`
+- Branch: `codex/confluence-knowledge-corpus-s5`
 - PR: none yet
 
 ## Environment & ports
@@ -55,7 +56,7 @@ the local review dashboard.
 ## Remaining (ordered)
 
 - [x] Ship and merge Stage 3 — PR #617, merge `ef6ce166`.
-- [ ] Ship and merge Stage 4.
+- [x] Ship and merge Stage 4 — PR #618, merge `e4143bca`.
 - [ ] Repeat the stage evidence/PR lifecycle for Stages 5–8.
 - [ ] Produce the Stage 8 documentation sync and consolidated verification report.
 

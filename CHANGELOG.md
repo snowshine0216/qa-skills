@@ -1,3 +1,14 @@
+## [0.16.1.0] - 2026-08-03
+
+### Added
+
+- **The offline knowledge corpus now has a governed golden-admission lane.** Five mixed-source pilot cases carry digest-bound source manifests, normalized terminal leaves, 100% disposition records, current-template reference plans, temporal bounds, and explicit approval basis; three useful but unadjudicated cases remain candidates.
+- **Corpus reviews are reproducible and visible.** The admission suite writes stable result digests, a complete leaf-mapping review, a comparable-plan gallery, and a candidate-safety report with no network access.
+
+### Changed
+
+- **The QA-plan golden oracle exposes reusable leaf and size modules.** Existing imports remain compatible while knowledge-corpus adapters share the same path-qualified XMind leaf behavior and plan-size scoring primitives.
+
 ## [0.16.0.0] - 2026-08-03
 
 ### Added

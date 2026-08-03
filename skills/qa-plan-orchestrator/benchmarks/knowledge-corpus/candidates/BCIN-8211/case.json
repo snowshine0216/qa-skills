@@ -1,0 +1,9 @@
+{
+  "approval": {
+    "basis": "awaiting-human-leaf-adjudication"
+  },
+  "as_of": "2026-08-03T00:00:00.000Z",
+  "case_id": "BCIN-8211",
+  "status": "candidate",
+  "title": "Sortable element list"
+}

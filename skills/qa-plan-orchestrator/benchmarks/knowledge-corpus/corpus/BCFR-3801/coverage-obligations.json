@@ -1,0 +1,1395 @@
+{
+  "case_id": "BCFR-3801",
+  "dispositions": [
+    {
+      "disposition": "mapped",
+      "evidence": "E2E > Open a dashboard with panel stacks, the in-canvas filters target the viz in the hidden panels [F] > make selections in the ICS > Check only current panel target is calculated, the targets in the hidden panels are not caclulated > Switch panel > The panel is calculated at this time and the dashboard display the correct result.",
+      "leaf_id": "e2e-open-a-dashboard-with-panel-stacks-the-in-canvas-filters-target-the-viz-in-the-hidden-panels-f-make-selections-in-the-ics-check-only-current-panel-target-is-calculated-the-targets-in-the-hidden-panels-are-not-caclulated-switch-panel-the-panel-is-calculated-at-this-time-and-the-dashboard-display-the-correct-result",
+      "obligation_id": "O-001",
+      "scenario_id": "S-001"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "E2E > Open a dashboard with panel stacks, the in-canvas filters target the viz in the hidden panels [F] > Switch the panels firstly, then back to the panel ICS located, make selections > Check only current panel target is calculated, the targets in the hidden panels are not caclulated > Switch panel > The viz targeted by this ICS is recalculated at this time, the panel display correct result.",
+      "leaf_id": "e2e-open-a-dashboard-with-panel-stacks-the-in-canvas-filters-target-the-viz-in-the-hidden-panels-f-switch-the-panels-firstly-then-back-to-the-panel-ics-located-make-selections-check-only-current-panel-target-is-calculated-the-targets-in-the-hidden-panels-are-not-caclulated-switch-panel-the-viz-targeted-by-this-ics-is-recalculated-at-this-time-the-panel-display-correct-result",
+      "obligation_id": "O-002",
+      "scenario_id": "S-002"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "ACC > Dataset > DDA > DA/NDE",
+      "leaf_id": "acc-dataset-dda-da-nde",
+      "obligation_id": "O-003",
+      "scenario_id": "S-003"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "ACC > Dataset > DDA > dynamic filter",
+      "leaf_id": "acc-dataset-dda-dynamic-filter",
+      "obligation_id": "O-004",
+      "scenario_id": "S-004"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "ACC > Dataset > DDA > Olap live dataset/MTDI dataset",
+      "leaf_id": "acc-dataset-dda-olap-live-dataset-mtdi-dataset",
+      "obligation_id": "O-005",
+      "scenario_id": "S-005"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "ACC > Dataset > In-memory",
+      "leaf_id": "acc-dataset-in-memory",
+      "obligation_id": "O-006",
+      "scenario_id": "S-006"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "ACC > Dataset > Mosaic linked model > in-memory",
+      "leaf_id": "acc-dataset-mosaic-linked-model-in-memory",
+      "obligation_id": "O-007",
+      "scenario_id": "S-007"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "ACC > Dataset > Mosaic linked model > dda",
+      "leaf_id": "acc-dataset-mosaic-linked-model-dda",
+      "obligation_id": "O-008",
+      "scenario_id": "S-008"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "ACC > Cache > Library Authoring > manipulations cache > need check whether has caches for switch panels",
+      "leaf_id": "acc-cache-library-authoring-manipulations-cache-need-check-whether-has-caches-for-switch-panels",
+      "obligation_id": "O-009",
+      "scenario_id": "S-009"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "ACC > Cache > Library Consumption > Open dashboard hit caches > make selections on ICS trigger initial run > switch panel check result",
+      "leaf_id": "acc-cache-library-consumption-open-dashboard-hit-caches-make-selections-on-ics-trigger-initial-run-switch-panel-check-result",
+      "obligation_id": "O-010",
+      "scenario_id": "S-010"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "ACC > Cache > Library Consumption > Open dashboard hit caches > switch panel triggered the initial run > Switch back to change ICS > switch panel to check results",
+      "leaf_id": "acc-cache-library-consumption-open-dashboard-hit-caches-switch-panel-triggered-the-initial-run-switch-back-to-change-ics-switch-panel-to-check-results",
+      "obligation_id": "O-011",
+      "scenario_id": "S-011"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "ACC > Cache > Library Consumption > interact with background execution > need double check whether has triggered the background execution job",
+      "leaf_id": "acc-cache-library-consumption-interact-with-background-execution-need-double-check-whether-has-triggered-the-background-execution-job",
+      "obligation_id": "O-012",
+      "scenario_id": "S-012"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "ACC > Cache > Mobile > IOS > Make sure no regression",
+      "leaf_id": "acc-cache-mobile-ios-make-sure-no-regression",
+      "obligation_id": "O-013",
+      "scenario_id": "S-013"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "ACC > Cache > Mobile > IOS > test by min",
+      "leaf_id": "acc-cache-mobile-ios-test-by-min",
+      "obligation_id": "O-014",
+      "scenario_id": "S-014"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "ACC > Cache > Mobile > Android > basic cases",
+      "leaf_id": "acc-cache-mobile-android-basic-cases",
+      "obligation_id": "O-015",
+      "scenario_id": "S-015"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "ACC > Target type > Different viz type > normal grid",
+      "leaf_id": "acc-target-type-different-viz-type-normal-grid",
+      "obligation_id": "O-016",
+      "scenario_id": "S-016"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "ACC > Target type > Different viz type > Modern Grid",
+      "leaf_id": "acc-target-type-different-viz-type-modern-grid",
+      "obligation_id": "O-017",
+      "scenario_id": "S-017"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "ACC > Target type > Different viz type > Bar",
+      "leaf_id": "acc-target-type-different-viz-type-bar",
+      "obligation_id": "O-018",
+      "scenario_id": "S-018"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "ACC > Target type > Different viz type > Custom viz > choose one, such as Donut/MM KPI",
+      "leaf_id": "acc-target-type-different-viz-type-custom-viz-choose-one-such-as-donut-mm-kpi",
+      "obligation_id": "O-019",
+      "scenario_id": "S-019"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "ACC > Target type > Panel stacks > only current panel would be calculated",
+      "leaf_id": "acc-target-type-panel-stacks-only-current-panel-would-be-calculated",
+      "obligation_id": "O-020",
+      "scenario_id": "S-020"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "ACC > Target type > Dynamic text",
+      "leaf_id": "acc-target-type-dynamic-text",
+      "obligation_id": "O-021",
+      "scenario_id": "S-021"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "ACC > Target type > In-canvas filters > dynamic default selections",
+      "leaf_id": "acc-target-type-in-canvas-filters-dynamic-default-selections",
+      "obligation_id": "O-022",
+      "scenario_id": "S-022"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "ACC > Target type > In-canvas filters > slice filter/metric limit",
+      "leaf_id": "acc-target-type-in-canvas-filters-slice-filter-metric-limit",
+      "obligation_id": "O-023",
+      "scenario_id": "S-023"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "ACC > ICS type > normal filter > NA",
+      "leaf_id": "acc-ics-type-normal-filter-na",
+      "obligation_id": "O-024",
+      "scenario_id": "S-024"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "ACC > ICS type > normal filter > DA",
+      "leaf_id": "acc-ics-type-normal-filter-da",
+      "obligation_id": "O-025",
+      "scenario_id": "S-025"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "ACC > ICS type > normal filter > NDE",
+      "leaf_id": "acc-ics-type-normal-filter-nde",
+      "obligation_id": "O-026",
+      "scenario_id": "S-026"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "ACC > ICS type > Slice filter > should disable load panel on demand",
+      "leaf_id": "acc-ics-type-slice-filter-should-disable-load-panel-on-demand",
+      "obligation_id": "O-027",
+      "scenario_id": "S-027"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "ACC > ICS type > Metric limit > should disable load panel on demand",
+      "leaf_id": "acc-ics-type-metric-limit-should-disable-load-panel-on-demand",
+      "obligation_id": "O-028",
+      "scenario_id": "S-028"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "ACC > ICS type > Parameter selector",
+      "leaf_id": "acc-ics-type-parameter-selector",
+      "obligation_id": "O-029",
+      "scenario_id": "S-029"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "ACC > ICS type > Attribute/Metric selector",
+      "leaf_id": "acc-ics-type-attribute-metric-selector",
+      "obligation_id": "O-030",
+      "scenario_id": "S-030"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "ACC > ICS function > dynamic default selections > pay attention DDA case",
+      "leaf_id": "acc-ics-function-dynamic-default-selections-pay-attention-dda-case",
+      "obligation_id": "O-031",
+      "scenario_id": "S-031"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "ACC > ICS function > unset the filter",
+      "leaf_id": "acc-ics-function-unset-the-filter",
+      "obligation_id": "O-032",
+      "scenario_id": "S-032"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "ACC > ICS function > delete the filter",
+      "leaf_id": "acc-ics-function-delete-the-filter",
+      "obligation_id": "O-033",
+      "scenario_id": "S-033"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "ACC > ICS and target location > ICS and targets are all in the same PS > targets are in the current/hidden panels",
+      "leaf_id": "acc-ics-and-target-location-ics-and-targets-are-all-in-the-same-ps-targets-are-in-the-current-hidden-panels",
+      "obligation_id": "O-034",
+      "scenario_id": "S-034"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "ACC > ICS and target location > ICS in PS1, targets in PS2 > targets in current panel of PS2",
+      "leaf_id": "acc-ics-and-target-location-ics-in-ps1-targets-in-ps2-targets-in-current-panel-of-ps2",
+      "obligation_id": "O-035",
+      "scenario_id": "S-035"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "ACC > ICS and target location > ICS in PS1, targets in PS2 > targets in hidden panels of PS2",
+      "leaf_id": "acc-ics-and-target-location-ics-in-ps1-targets-in-ps2-targets-in-hidden-panels-of-ps2",
+      "obligation_id": "O-036",
+      "scenario_id": "S-036"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "ACC > ICS and target location > ICS in PS1, targets are in PS1 + PS2 + outside the PS",
+      "leaf_id": "acc-ics-and-target-location-ics-in-ps1-targets-are-in-ps1-ps2-outside-the-ps",
+      "obligation_id": "O-037",
+      "scenario_id": "S-037"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "ACC > ICS and target location > ICS outside the panel stack > target > outside PS",
+      "leaf_id": "acc-ics-and-target-location-ics-outside-the-panel-stack-target-outside-ps",
+      "obligation_id": "O-038",
+      "scenario_id": "S-038"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "ACC > ICS and target location > ICS outside the panel stack > target > in the current panel of PS",
+      "leaf_id": "acc-ics-and-target-location-ics-outside-the-panel-stack-target-in-the-current-panel-of-ps",
+      "obligation_id": "O-039",
+      "scenario_id": "S-039"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "ACC > ICS and target location > ICS outside the panel stack > target > in the hidden panel of PS",
+      "leaf_id": "acc-ics-and-target-location-ics-outside-the-panel-stack-target-in-the-hidden-panel-of-ps",
+      "obligation_id": "O-040",
+      "scenario_id": "S-040"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "ACC > ICS and target location > ICS outside the panel stack > target > Nested panel stack > located in current panel > target in current/hidden panels",
+      "leaf_id": "acc-ics-and-target-location-ics-outside-the-panel-stack-target-nested-panel-stack-located-in-current-panel-target-in-current-hidden-panels",
+      "obligation_id": "O-041",
+      "scenario_id": "S-041"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "ACC > ICS and target location > ICS outside the panel stack > target > Nested panel stack > located in hidden panel > target in current/hidden panels",
+      "leaf_id": "acc-ics-and-target-location-ics-outside-the-panel-stack-target-nested-panel-stack-located-in-hidden-panel-target-in-current-hidden-panels",
+      "obligation_id": "O-042",
+      "scenario_id": "S-042"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "FUN > Interact with dashboard on-demand settings",
+      "leaf_id": "fun-interact-with-dashboard-on-demand-settings",
+      "obligation_id": "O-043",
+      "scenario_id": "S-043"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "FUN > undo/redo/refresh",
+      "leaf_id": "fun-undo-redo-refresh",
+      "obligation_id": "O-044",
+      "scenario_id": "S-044"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "FUN > Info Window > authroing mode",
+      "leaf_id": "fun-info-window-authroing-mode",
+      "obligation_id": "O-045",
+      "scenario_id": "S-045"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "FUN > Info Window > consumption mode",
+      "leaf_id": "fun-info-window-consumption-mode",
+      "obligation_id": "O-046",
+      "scenario_id": "S-046"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "FUN > Info Window > trigger by > grid",
+      "leaf_id": "fun-info-window-trigger-by-grid",
+      "obligation_id": "O-047",
+      "scenario_id": "S-047"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "FUN > Info Window > trigger by > text",
+      "leaf_id": "fun-info-window-trigger-by-text",
+      "obligation_id": "O-048",
+      "scenario_id": "S-048"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "FUN > Export > Make selections in ICS > Directly export the dashbaord",
+      "leaf_id": "fun-export-make-selections-in-ics-directly-export-the-dashbaord",
+      "obligation_id": "O-049",
+      "scenario_id": "S-049"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "FUN > Office plugin > export the hidden panel",
+      "leaf_id": "fun-office-plugin-export-the-hidden-panel",
+      "obligation_id": "O-050",
+      "scenario_id": "S-050"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "FUN > Embedding > dashboard > native",
+      "leaf_id": "fun-embedding-dashboard-native",
+      "obligation_id": "O-051",
+      "scenario_id": "S-051"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "FUN > Embedding > dashboard > iFrame",
+      "leaf_id": "fun-embedding-dashboard-iframe",
+      "obligation_id": "O-052",
+      "scenario_id": "S-052"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "FUN > Embedding > panel stack",
+      "leaf_id": "fun-embedding-panel-stack",
+      "obligation_id": "O-053",
+      "scenario_id": "S-053"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "Performance > QA would use S&P cases to test > make selections on the in-canvas filters > without panel navigation in advanced",
+      "leaf_id": "performance-qa-would-use-s-p-cases-to-test-make-selections-on-the-in-canvas-filters-without-panel-navigation-in-advanced",
+      "obligation_id": "O-054",
+      "scenario_id": "S-054"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "Performance > QA would use S&P cases to test > make selections on the in-canvas filters > With panel navigation in advanced",
+      "leaf_id": "performance-qa-would-use-s-p-cases-to-test-make-selections-on-the-in-canvas-filters-with-panel-navigation-in-advanced",
+      "obligation_id": "O-055",
+      "scenario_id": "S-055"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "Performance > QA would use S&P cases to test > Switch panels after make selections > without panel navigation in advanced",
+      "leaf_id": "performance-qa-would-use-s-p-cases-to-test-switch-panels-after-make-selections-without-panel-navigation-in-advanced",
+      "obligation_id": "O-056",
+      "scenario_id": "S-056"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "Performance > QA would use S&P cases to test > Switch panels after make selections > With panel navigation in advanced",
+      "leaf_id": "performance-qa-would-use-s-p-cases-to-test-switch-panels-after-make-selections-with-panel-navigation-in-advanced",
+      "obligation_id": "O-057",
+      "scenario_id": "S-057"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "Performance > QA would use S&P cases to test > Compare the performance with registry off",
+      "leaf_id": "performance-qa-would-use-s-p-cases-to-test-compare-the-performance-with-registry-off",
+      "obligation_id": "O-058",
+      "scenario_id": "S-058"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "Stability > cover by the backend team",
+      "leaf_id": "stability-cover-by-the-backend-team",
+      "obligation_id": "O-059",
+      "scenario_id": "S-059"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "Accessibility > NA",
+      "leaf_id": "accessibility-na",
+      "obligation_id": "O-060",
+      "scenario_id": "S-060"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "i18N > NA",
+      "leaf_id": "i18n-na",
+      "obligation_id": "O-061",
+      "scenario_id": "S-061"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "i18N > no new strings",
+      "leaf_id": "i18n-no-new-strings",
+      "obligation_id": "O-062",
+      "scenario_id": "S-062"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "Security > NA",
+      "leaf_id": "security-na",
+      "obligation_id": "O-063",
+      "scenario_id": "S-063"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "Platform certification > Clients > Library Authoring [S]",
+      "leaf_id": "platform-certification-clients-library-authoring-s",
+      "obligation_id": "O-064",
+      "scenario_id": "S-064"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "Platform certification > Clients > Library consumption mode [S]",
+      "leaf_id": "platform-certification-clients-library-consumption-mode-s",
+      "obligation_id": "O-065",
+      "scenario_id": "S-065"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "Platform certification > Clients > BI Web",
+      "leaf_id": "platform-certification-clients-bi-web",
+      "obligation_id": "O-066",
+      "scenario_id": "S-066"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "Platform certification > Clients > Windows Workstation > Live mode",
+      "leaf_id": "platform-certification-clients-windows-workstation-live-mode",
+      "obligation_id": "O-067",
+      "scenario_id": "S-067"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "Platform certification > Browser > Edge",
+      "leaf_id": "platform-certification-browser-edge",
+      "obligation_id": "O-068",
+      "scenario_id": "S-068"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "Platform certification > Browser > Chrome",
+      "leaf_id": "platform-certification-browser-chrome",
+      "obligation_id": "O-069",
+      "scenario_id": "S-069"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "Platform certification > Browser > Safari",
+      "leaf_id": "platform-certification-browser-safari",
+      "obligation_id": "O-070",
+      "scenario_id": "S-070"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "Platform certification > Mobile app > iOS App > Library app [S]",
+      "leaf_id": "platform-certification-mobile-app-ios-app-library-app-s",
+      "obligation_id": "O-071",
+      "scenario_id": "S-071"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "Platform certification > Mobile app > Android > Library APP",
+      "leaf_id": "platform-certification-mobile-app-android-library-app",
+      "obligation_id": "O-072",
+      "scenario_id": "S-072"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "Upgrade and Compatibility > old workstation + new iserver",
+      "leaf_id": "upgrade-and-compatibility-old-workstation-new-iserver",
+      "obligation_id": "O-073",
+      "scenario_id": "S-073"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "Upgrade and Compatibility > new workstation + old iserver",
+      "leaf_id": "upgrade-and-compatibility-new-workstation-old-iserver",
+      "obligation_id": "O-074",
+      "scenario_id": "S-074"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "Upgrade and Compatibility > old dashboard editor + new iserver",
+      "leaf_id": "upgrade-and-compatibility-old-dashboard-editor-new-iserver",
+      "obligation_id": "O-075",
+      "scenario_id": "S-075"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "Upgrade and Compatibility > Verify the basic sceanrio",
+      "leaf_id": "upgrade-and-compatibility-verify-the-basic-sceanrio",
+      "obligation_id": "O-076",
+      "scenario_id": "S-076"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "Upgrade and Compatibility > Registry off can take effect",
+      "leaf_id": "upgrade-and-compatibility-registry-off-can-take-effect",
+      "obligation_id": "O-077",
+      "scenario_id": "S-077"
+    }
+  ],
+  "leaves": [
+    {
+      "id": "e2e-open-a-dashboard-with-panel-stacks-the-in-canvas-filters-target-the-viz-in-the-hidden-panels-f-make-selections-in-the-ics-check-only-current-panel-target-is-calculated-the-targets-in-the-hidden-panels-are-not-caclulated-switch-panel-the-panel-is-calculated-at-this-time-and-the-dashboard-display-the-correct-result",
+      "path": "E2E > Open a dashboard with panel stacks, the in-canvas filters target the viz in the hidden panels [F] > make selections in the ICS > Check only current panel target is calculated, the targets in the hidden panels are not caclulated > Switch panel > The panel is calculated at this time and the dashboard display the correct result.",
+      "text": "The panel is calculated at this time and the dashboard display the correct result."
+    },
+    {
+      "id": "e2e-open-a-dashboard-with-panel-stacks-the-in-canvas-filters-target-the-viz-in-the-hidden-panels-f-switch-the-panels-firstly-then-back-to-the-panel-ics-located-make-selections-check-only-current-panel-target-is-calculated-the-targets-in-the-hidden-panels-are-not-caclulated-switch-panel-the-viz-targeted-by-this-ics-is-recalculated-at-this-time-the-panel-display-correct-result",
+      "path": "E2E > Open a dashboard with panel stacks, the in-canvas filters target the viz in the hidden panels [F] > Switch the panels firstly, then back to the panel ICS located, make selections > Check only current panel target is calculated, the targets in the hidden panels are not caclulated > Switch panel > The viz targeted by this ICS is recalculated at this time, the panel display correct result.",
+      "text": "The viz targeted by this ICS is recalculated at this time, the panel display correct result."
+    },
+    {
+      "id": "acc-dataset-dda-da-nde",
+      "path": "ACC > Dataset > DDA > DA/NDE",
+      "text": "DA/NDE"
+    },
+    {
+      "id": "acc-dataset-dda-dynamic-filter",
+      "path": "ACC > Dataset > DDA > dynamic filter",
+      "text": "dynamic filter"
+    },
+    {
+      "id": "acc-dataset-dda-olap-live-dataset-mtdi-dataset",
+      "path": "ACC > Dataset > DDA > Olap live dataset/MTDI dataset",
+      "text": "Olap live dataset/MTDI dataset"
+    },
+    {
+      "id": "acc-dataset-in-memory",
+      "path": "ACC > Dataset > In-memory",
+      "text": "In-memory"
+    },
+    {
+      "id": "acc-dataset-mosaic-linked-model-in-memory",
+      "path": "ACC > Dataset > Mosaic linked model > in-memory",
+      "text": "in-memory"
+    },
+    {
+      "id": "acc-dataset-mosaic-linked-model-dda",
+      "path": "ACC > Dataset > Mosaic linked model > dda",
+      "text": "dda"
+    },
+    {
+      "id": "acc-cache-library-authoring-manipulations-cache-need-check-whether-has-caches-for-switch-panels",
+      "path": "ACC > Cache > Library Authoring > manipulations cache > need check whether has caches for switch panels",
+      "text": "need check whether has caches for switch panels"
+    },
+    {
+      "id": "acc-cache-library-consumption-open-dashboard-hit-caches-make-selections-on-ics-trigger-initial-run-switch-panel-check-result",
+      "path": "ACC > Cache > Library Consumption > Open dashboard hit caches > make selections on ICS trigger initial run > switch panel check result",
+      "text": "switch panel check result"
+    },
+    {
+      "id": "acc-cache-library-consumption-open-dashboard-hit-caches-switch-panel-triggered-the-initial-run-switch-back-to-change-ics-switch-panel-to-check-results",
+      "path": "ACC > Cache > Library Consumption > Open dashboard hit caches > switch panel triggered the initial run > Switch back to change ICS > switch panel to check results",
+      "text": "switch panel to check results"
+    },
+    {
+      "id": "acc-cache-library-consumption-interact-with-background-execution-need-double-check-whether-has-triggered-the-background-execution-job",
+      "path": "ACC > Cache > Library Consumption > interact with background execution > need double check whether has triggered the background execution job",
+      "text": "need double check whether has triggered the background execution job"
+    },
+    {
+      "id": "acc-cache-mobile-ios-make-sure-no-regression",
+      "path": "ACC > Cache > Mobile > IOS > Make sure no regression",
+      "text": "Make sure no regression"
+    },
+    {
+      "id": "acc-cache-mobile-ios-test-by-min",
+      "path": "ACC > Cache > Mobile > IOS > test by min",
+      "text": "test by min"
+    },
+    {
+      "id": "acc-cache-mobile-android-basic-cases",
+      "path": "ACC > Cache > Mobile > Android > basic cases",
+      "text": "basic cases"
+    },
+    {
+      "id": "acc-target-type-different-viz-type-normal-grid",
+      "path": "ACC > Target type > Different viz type > normal grid",
+      "text": "normal grid"
+    },
+    {
+      "id": "acc-target-type-different-viz-type-modern-grid",
+      "path": "ACC > Target type > Different viz type > Modern Grid",
+      "text": "Modern Grid"
+    },
+    {
+      "id": "acc-target-type-different-viz-type-bar",
+      "path": "ACC > Target type > Different viz type > Bar",
+      "text": "Bar"
+    },
+    {
+      "id": "acc-target-type-different-viz-type-custom-viz-choose-one-such-as-donut-mm-kpi",
+      "path": "ACC > Target type > Different viz type > Custom viz > choose one, such as Donut/MM KPI",
+      "text": "choose one, such as Donut/MM KPI"
+    },
+    {
+      "id": "acc-target-type-panel-stacks-only-current-panel-would-be-calculated",
+      "path": "ACC > Target type > Panel stacks > only current panel would be calculated",
+      "text": "only current panel would be calculated"
+    },
+    {
+      "id": "acc-target-type-dynamic-text",
+      "path": "ACC > Target type > Dynamic text",
+      "text": "Dynamic text"
+    },
+    {
+      "id": "acc-target-type-in-canvas-filters-dynamic-default-selections",
+      "path": "ACC > Target type > In-canvas filters > dynamic default selections",
+      "text": "dynamic default selections"
+    },
+    {
+      "id": "acc-target-type-in-canvas-filters-slice-filter-metric-limit",
+      "path": "ACC > Target type > In-canvas filters > slice filter/metric limit",
+      "text": "slice filter/metric limit"
+    },
+    {
+      "id": "acc-ics-type-normal-filter-na",
+      "path": "ACC > ICS type > normal filter > NA",
+      "text": "NA"
+    },
+    {
+      "id": "acc-ics-type-normal-filter-da",
+      "path": "ACC > ICS type > normal filter > DA",
+      "text": "DA"
+    },
+    {
+      "id": "acc-ics-type-normal-filter-nde",
+      "path": "ACC > ICS type > normal filter > NDE",
+      "text": "NDE"
+    },
+    {
+      "id": "acc-ics-type-slice-filter-should-disable-load-panel-on-demand",
+      "path": "ACC > ICS type > Slice filter > should disable load panel on demand",
+      "text": "should disable load panel on demand"
+    },
+    {
+      "id": "acc-ics-type-metric-limit-should-disable-load-panel-on-demand",
+      "path": "ACC > ICS type > Metric limit > should disable load panel on demand",
+      "text": "should disable load panel on demand"
+    },
+    {
+      "id": "acc-ics-type-parameter-selector",
+      "path": "ACC > ICS type > Parameter selector",
+      "text": "Parameter selector"
+    },
+    {
+      "id": "acc-ics-type-attribute-metric-selector",
+      "path": "ACC > ICS type > Attribute/Metric selector",
+      "text": "Attribute/Metric selector"
+    },
+    {
+      "id": "acc-ics-function-dynamic-default-selections-pay-attention-dda-case",
+      "path": "ACC > ICS function > dynamic default selections > pay attention DDA case",
+      "text": "pay attention DDA case"
+    },
+    {
+      "id": "acc-ics-function-unset-the-filter",
+      "path": "ACC > ICS function > unset the filter",
+      "text": "unset the filter"
+    },
+    {
+      "id": "acc-ics-function-delete-the-filter",
+      "path": "ACC > ICS function > delete the filter",
+      "text": "delete the filter"
+    },
+    {
+      "id": "acc-ics-and-target-location-ics-and-targets-are-all-in-the-same-ps-targets-are-in-the-current-hidden-panels",
+      "path": "ACC > ICS and target location > ICS and targets are all in the same PS > targets are in the current/hidden panels",
+      "text": "targets are in the current/hidden panels"
+    },
+    {
+      "id": "acc-ics-and-target-location-ics-in-ps1-targets-in-ps2-targets-in-current-panel-of-ps2",
+      "path": "ACC > ICS and target location > ICS in PS1, targets in PS2 > targets in current panel of PS2",
+      "text": "targets in current panel of PS2"
+    },
+    {
+      "id": "acc-ics-and-target-location-ics-in-ps1-targets-in-ps2-targets-in-hidden-panels-of-ps2",
+      "path": "ACC > ICS and target location > ICS in PS1, targets in PS2 > targets in hidden panels of PS2",
+      "text": "targets in hidden panels of PS2"
+    },
+    {
+      "id": "acc-ics-and-target-location-ics-in-ps1-targets-are-in-ps1-ps2-outside-the-ps",
+      "path": "ACC > ICS and target location > ICS in PS1, targets are in PS1 + PS2 + outside the PS",
+      "text": "ICS in PS1, targets are in PS1 + PS2 + outside the PS"
+    },
+    {
+      "id": "acc-ics-and-target-location-ics-outside-the-panel-stack-target-outside-ps",
+      "path": "ACC > ICS and target location > ICS outside the panel stack > target > outside PS",
+      "text": "outside PS"
+    },
+    {
+      "id": "acc-ics-and-target-location-ics-outside-the-panel-stack-target-in-the-current-panel-of-ps",
+      "path": "ACC > ICS and target location > ICS outside the panel stack > target > in the current panel of PS",
+      "text": "in the current panel of PS"
+    },
+    {
+      "id": "acc-ics-and-target-location-ics-outside-the-panel-stack-target-in-the-hidden-panel-of-ps",
+      "path": "ACC > ICS and target location > ICS outside the panel stack > target > in the hidden panel of PS",
+      "text": "in the hidden panel of PS"
+    },
+    {
+      "id": "acc-ics-and-target-location-ics-outside-the-panel-stack-target-nested-panel-stack-located-in-current-panel-target-in-current-hidden-panels",
+      "path": "ACC > ICS and target location > ICS outside the panel stack > target > Nested panel stack > located in current panel > target in current/hidden panels",
+      "text": "target in current/hidden panels"
+    },
+    {
+      "id": "acc-ics-and-target-location-ics-outside-the-panel-stack-target-nested-panel-stack-located-in-hidden-panel-target-in-current-hidden-panels",
+      "path": "ACC > ICS and target location > ICS outside the panel stack > target > Nested panel stack > located in hidden panel > target in current/hidden panels",
+      "text": "target in current/hidden panels"
+    },
+    {
+      "id": "fun-interact-with-dashboard-on-demand-settings",
+      "path": "FUN > Interact with dashboard on-demand settings",
+      "text": "Interact with dashboard on-demand settings"
+    },
+    {
+      "id": "fun-undo-redo-refresh",
+      "path": "FUN > undo/redo/refresh",
+      "text": "undo/redo/refresh"
+    },
+    {
+      "id": "fun-info-window-authroing-mode",
+      "path": "FUN > Info Window > authroing mode",
+      "text": "authroing mode"
+    },
+    {
+      "id": "fun-info-window-consumption-mode",
+      "path": "FUN > Info Window > consumption mode",
+      "text": "consumption mode"
+    },
+    {
+      "id": "fun-info-window-trigger-by-grid",
+      "path": "FUN > Info Window > trigger by > grid",
+      "text": "grid"
+    },
+    {
+      "id": "fun-info-window-trigger-by-text",
+      "path": "FUN > Info Window > trigger by > text",
+      "text": "text"
+    },
+    {
+      "id": "fun-export-make-selections-in-ics-directly-export-the-dashbaord",
+      "path": "FUN > Export > Make selections in ICS > Directly export the dashbaord",
+      "text": "Directly export the dashbaord"
+    },
+    {
+      "id": "fun-office-plugin-export-the-hidden-panel",
+      "path": "FUN > Office plugin > export the hidden panel",
+      "text": "export the hidden panel"
+    },
+    {
+      "id": "fun-embedding-dashboard-native",
+      "path": "FUN > Embedding > dashboard > native",
+      "text": "native"
+    },
+    {
+      "id": "fun-embedding-dashboard-iframe",
+      "path": "FUN > Embedding > dashboard > iFrame",
+      "text": "iFrame"
+    },
+    {
+      "id": "fun-embedding-panel-stack",
+      "path": "FUN > Embedding > panel stack",
+      "text": "panel stack"
+    },
+    {
+      "id": "performance-qa-would-use-s-p-cases-to-test-make-selections-on-the-in-canvas-filters-without-panel-navigation-in-advanced",
+      "path": "Performance > QA would use S&P cases to test > make selections on the in-canvas filters > without panel navigation in advanced",
+      "text": "without panel navigation in advanced"
+    },
+    {
+      "id": "performance-qa-would-use-s-p-cases-to-test-make-selections-on-the-in-canvas-filters-with-panel-navigation-in-advanced",
+      "path": "Performance > QA would use S&P cases to test > make selections on the in-canvas filters > With panel navigation in advanced",
+      "text": "With panel navigation in advanced"
+    },
+    {
+      "id": "performance-qa-would-use-s-p-cases-to-test-switch-panels-after-make-selections-without-panel-navigation-in-advanced",
+      "path": "Performance > QA would use S&P cases to test > Switch panels after make selections > without panel navigation in advanced",
+      "text": "without panel navigation in advanced"
+    },
+    {
+      "id": "performance-qa-would-use-s-p-cases-to-test-switch-panels-after-make-selections-with-panel-navigation-in-advanced",
+      "path": "Performance > QA would use S&P cases to test > Switch panels after make selections > With panel navigation in advanced",
+      "text": "With panel navigation in advanced"
+    },
+    {
+      "id": "performance-qa-would-use-s-p-cases-to-test-compare-the-performance-with-registry-off",
+      "path": "Performance > QA would use S&P cases to test > Compare the performance with registry off",
+      "text": "Compare the performance with registry off"
+    },
+    {
+      "id": "stability-cover-by-the-backend-team",
+      "path": "Stability > cover by the backend team",
+      "text": "cover by the backend team"
+    },
+    {
+      "id": "accessibility-na",
+      "path": "Accessibility > NA",
+      "text": "NA"
+    },
+    {
+      "id": "i18n-na",
+      "path": "i18N > NA",
+      "text": "NA"
+    },
+    {
+      "id": "i18n-no-new-strings",
+      "path": "i18N > no new strings",
+      "text": "no new strings"
+    },
+    {
+      "id": "security-na",
+      "path": "Security > NA",
+      "text": "NA"
+    },
+    {
+      "id": "platform-certification-clients-library-authoring-s",
+      "path": "Platform certification > Clients > Library Authoring [S]",
+      "text": "Library Authoring [S]"
+    },
+    {
+      "id": "platform-certification-clients-library-consumption-mode-s",
+      "path": "Platform certification > Clients > Library consumption mode [S]",
+      "text": "Library consumption mode [S]"
+    },
+    {
+      "id": "platform-certification-clients-bi-web",
+      "path": "Platform certification > Clients > BI Web",
+      "text": "BI Web"
+    },
+    {
+      "id": "platform-certification-clients-windows-workstation-live-mode",
+      "path": "Platform certification > Clients > Windows Workstation > Live mode",
+      "text": "Live mode"
+    },
+    {
+      "id": "platform-certification-browser-edge",
+      "path": "Platform certification > Browser > Edge",
+      "text": "Edge"
+    },
+    {
+      "id": "platform-certification-browser-chrome",
+      "path": "Platform certification > Browser > Chrome",
+      "text": "Chrome"
+    },
+    {
+      "id": "platform-certification-browser-safari",
+      "path": "Platform certification > Browser > Safari",
+      "text": "Safari"
+    },
+    {
+      "id": "platform-certification-mobile-app-ios-app-library-app-s",
+      "path": "Platform certification > Mobile app > iOS App > Library app [S]",
+      "text": "Library app [S]"
+    },
+    {
+      "id": "platform-certification-mobile-app-android-library-app",
+      "path": "Platform certification > Mobile app > Android > Library APP",
+      "text": "Library APP"
+    },
+    {
+      "id": "upgrade-and-compatibility-old-workstation-new-iserver",
+      "path": "Upgrade and Compatibility > old workstation + new iserver",
+      "text": "old workstation + new iserver"
+    },
+    {
+      "id": "upgrade-and-compatibility-new-workstation-old-iserver",
+      "path": "Upgrade and Compatibility > new workstation + old iserver",
+      "text": "new workstation + old iserver"
+    },
+    {
+      "id": "upgrade-and-compatibility-old-dashboard-editor-new-iserver",
+      "path": "Upgrade and Compatibility > old dashboard editor + new iserver",
+      "text": "old dashboard editor + new iserver"
+    },
+    {
+      "id": "upgrade-and-compatibility-verify-the-basic-sceanrio",
+      "path": "Upgrade and Compatibility > Verify the basic sceanrio",
+      "text": "Verify the basic sceanrio"
+    },
+    {
+      "id": "upgrade-and-compatibility-registry-off-can-take-effect",
+      "path": "Upgrade and Compatibility > Registry off can take effect",
+      "text": "Registry off can take effect"
+    }
+  ],
+  "obligations": [
+    {
+      "obligation_id": "O-001",
+      "source_leaf_id": "e2e-open-a-dashboard-with-panel-stacks-the-in-canvas-filters-target-the-viz-in-the-hidden-panels-f-make-selections-in-the-ics-check-only-current-panel-target-is-calculated-the-targets-in-the-hidden-panels-are-not-caclulated-switch-panel-the-panel-is-calculated-at-this-time-and-the-dashboard-display-the-correct-result",
+      "source_path": "E2E > Open a dashboard with panel stacks, the in-canvas filters target the viz in the hidden panels [F] > make selections in the ICS > Check only current panel target is calculated, the targets in the hidden panels are not caclulated > Switch panel > The panel is calculated at this time and the dashboard display the correct result.",
+      "statement": "The panel is calculated at this time and the dashboard display the correct result."
+    },
+    {
+      "obligation_id": "O-002",
+      "source_leaf_id": "e2e-open-a-dashboard-with-panel-stacks-the-in-canvas-filters-target-the-viz-in-the-hidden-panels-f-switch-the-panels-firstly-then-back-to-the-panel-ics-located-make-selections-check-only-current-panel-target-is-calculated-the-targets-in-the-hidden-panels-are-not-caclulated-switch-panel-the-viz-targeted-by-this-ics-is-recalculated-at-this-time-the-panel-display-correct-result",
+      "source_path": "E2E > Open a dashboard with panel stacks, the in-canvas filters target the viz in the hidden panels [F] > Switch the panels firstly, then back to the panel ICS located, make selections > Check only current panel target is calculated, the targets in the hidden panels are not caclulated > Switch panel > The viz targeted by this ICS is recalculated at this time, the panel display correct result.",
+      "statement": "The viz targeted by this ICS is recalculated at this time, the panel display correct result."
+    },
+    {
+      "obligation_id": "O-003",
+      "source_leaf_id": "acc-dataset-dda-da-nde",
+      "source_path": "ACC > Dataset > DDA > DA/NDE",
+      "statement": "DA/NDE"
+    },
+    {
+      "obligation_id": "O-004",
+      "source_leaf_id": "acc-dataset-dda-dynamic-filter",
+      "source_path": "ACC > Dataset > DDA > dynamic filter",
+      "statement": "dynamic filter"
+    },
+    {
+      "obligation_id": "O-005",
+      "source_leaf_id": "acc-dataset-dda-olap-live-dataset-mtdi-dataset",
+      "source_path": "ACC > Dataset > DDA > Olap live dataset/MTDI dataset",
+      "statement": "Olap live dataset/MTDI dataset"
+    },
+    {
+      "obligation_id": "O-006",
+      "source_leaf_id": "acc-dataset-in-memory",
+      "source_path": "ACC > Dataset > In-memory",
+      "statement": "In-memory"
+    },
+    {
+      "obligation_id": "O-007",
+      "source_leaf_id": "acc-dataset-mosaic-linked-model-in-memory",
+      "source_path": "ACC > Dataset > Mosaic linked model > in-memory",
+      "statement": "in-memory"
+    },
+    {
+      "obligation_id": "O-008",
+      "source_leaf_id": "acc-dataset-mosaic-linked-model-dda",
+      "source_path": "ACC > Dataset > Mosaic linked model > dda",
+      "statement": "dda"
+    },
+    {
+      "obligation_id": "O-009",
+      "source_leaf_id": "acc-cache-library-authoring-manipulations-cache-need-check-whether-has-caches-for-switch-panels",
+      "source_path": "ACC > Cache > Library Authoring > manipulations cache > need check whether has caches for switch panels",
+      "statement": "need check whether has caches for switch panels"
+    },
+    {
+      "obligation_id": "O-010",
+      "source_leaf_id": "acc-cache-library-consumption-open-dashboard-hit-caches-make-selections-on-ics-trigger-initial-run-switch-panel-check-result",
+      "source_path": "ACC > Cache > Library Consumption > Open dashboard hit caches > make selections on ICS trigger initial run > switch panel check result",
+      "statement": "switch panel check result"
+    },
+    {
+      "obligation_id": "O-011",
+      "source_leaf_id": "acc-cache-library-consumption-open-dashboard-hit-caches-switch-panel-triggered-the-initial-run-switch-back-to-change-ics-switch-panel-to-check-results",
+      "source_path": "ACC > Cache > Library Consumption > Open dashboard hit caches > switch panel triggered the initial run > Switch back to change ICS > switch panel to check results",
+      "statement": "switch panel to check results"
+    },
+    {
+      "obligation_id": "O-012",
+      "source_leaf_id": "acc-cache-library-consumption-interact-with-background-execution-need-double-check-whether-has-triggered-the-background-execution-job",
+      "source_path": "ACC > Cache > Library Consumption > interact with background execution > need double check whether has triggered the background execution job",
+      "statement": "need double check whether has triggered the background execution job"
+    },
+    {
+      "obligation_id": "O-013",
+      "source_leaf_id": "acc-cache-mobile-ios-make-sure-no-regression",
+      "source_path": "ACC > Cache > Mobile > IOS > Make sure no regression",
+      "statement": "Make sure no regression"
+    },
+    {
+      "obligation_id": "O-014",
+      "source_leaf_id": "acc-cache-mobile-ios-test-by-min",
+      "source_path": "ACC > Cache > Mobile > IOS > test by min",
+      "statement": "test by min"
+    },
+    {
+      "obligation_id": "O-015",
+      "source_leaf_id": "acc-cache-mobile-android-basic-cases",
+      "source_path": "ACC > Cache > Mobile > Android > basic cases",
+      "statement": "basic cases"
+    },
+    {
+      "obligation_id": "O-016",
+      "source_leaf_id": "acc-target-type-different-viz-type-normal-grid",
+      "source_path": "ACC > Target type > Different viz type > normal grid",
+      "statement": "normal grid"
+    },
+    {
+      "obligation_id": "O-017",
+      "source_leaf_id": "acc-target-type-different-viz-type-modern-grid",
+      "source_path": "ACC > Target type > Different viz type > Modern Grid",
+      "statement": "Modern Grid"
+    },
+    {
+      "obligation_id": "O-018",
+      "source_leaf_id": "acc-target-type-different-viz-type-bar",
+      "source_path": "ACC > Target type > Different viz type > Bar",
+      "statement": "Bar"
+    },
+    {
+      "obligation_id": "O-019",
+      "source_leaf_id": "acc-target-type-different-viz-type-custom-viz-choose-one-such-as-donut-mm-kpi",
+      "source_path": "ACC > Target type > Different viz type > Custom viz > choose one, such as Donut/MM KPI",
+      "statement": "choose one, such as Donut/MM KPI"
+    },
+    {
+      "obligation_id": "O-020",
+      "source_leaf_id": "acc-target-type-panel-stacks-only-current-panel-would-be-calculated",
+      "source_path": "ACC > Target type > Panel stacks > only current panel would be calculated",
+      "statement": "only current panel would be calculated"
+    },
+    {
+      "obligation_id": "O-021",
+      "source_leaf_id": "acc-target-type-dynamic-text",
+      "source_path": "ACC > Target type > Dynamic text",
+      "statement": "Dynamic text"
+    },
+    {
+      "obligation_id": "O-022",
+      "source_leaf_id": "acc-target-type-in-canvas-filters-dynamic-default-selections",
+      "source_path": "ACC > Target type > In-canvas filters > dynamic default selections",
+      "statement": "dynamic default selections"
+    },
+    {
+      "obligation_id": "O-023",
+      "source_leaf_id": "acc-target-type-in-canvas-filters-slice-filter-metric-limit",
+      "source_path": "ACC > Target type > In-canvas filters > slice filter/metric limit",
+      "statement": "slice filter/metric limit"
+    },
+    {
+      "obligation_id": "O-024",
+      "source_leaf_id": "acc-ics-type-normal-filter-na",
+      "source_path": "ACC > ICS type > normal filter > NA",
+      "statement": "NA"
+    },
+    {
+      "obligation_id": "O-025",
+      "source_leaf_id": "acc-ics-type-normal-filter-da",
+      "source_path": "ACC > ICS type > normal filter > DA",
+      "statement": "DA"
+    },
+    {
+      "obligation_id": "O-026",
+      "source_leaf_id": "acc-ics-type-normal-filter-nde",
+      "source_path": "ACC > ICS type > normal filter > NDE",
+      "statement": "NDE"
+    },
+    {
+      "obligation_id": "O-027",
+      "source_leaf_id": "acc-ics-type-slice-filter-should-disable-load-panel-on-demand",
+      "source_path": "ACC > ICS type > Slice filter > should disable load panel on demand",
+      "statement": "should disable load panel on demand"
+    },
+    {
+      "obligation_id": "O-028",
+      "source_leaf_id": "acc-ics-type-metric-limit-should-disable-load-panel-on-demand",
+      "source_path": "ACC > ICS type > Metric limit > should disable load panel on demand",
+      "statement": "should disable load panel on demand"
+    },
+    {
+      "obligation_id": "O-029",
+      "source_leaf_id": "acc-ics-type-parameter-selector",
+      "source_path": "ACC > ICS type > Parameter selector",
+      "statement": "Parameter selector"
+    },
+    {
+      "obligation_id": "O-030",
+      "source_leaf_id": "acc-ics-type-attribute-metric-selector",
+      "source_path": "ACC > ICS type > Attribute/Metric selector",
+      "statement": "Attribute/Metric selector"
+    },
+    {
+      "obligation_id": "O-031",
+      "source_leaf_id": "acc-ics-function-dynamic-default-selections-pay-attention-dda-case",
+      "source_path": "ACC > ICS function > dynamic default selections > pay attention DDA case",
+      "statement": "pay attention DDA case"
+    },
+    {
+      "obligation_id": "O-032",
+      "source_leaf_id": "acc-ics-function-unset-the-filter",
+      "source_path": "ACC > ICS function > unset the filter",
+      "statement": "unset the filter"
+    },
+    {
+      "obligation_id": "O-033",
+      "source_leaf_id": "acc-ics-function-delete-the-filter",
+      "source_path": "ACC > ICS function > delete the filter",
+      "statement": "delete the filter"
+    },
+    {
+      "obligation_id": "O-034",
+      "source_leaf_id": "acc-ics-and-target-location-ics-and-targets-are-all-in-the-same-ps-targets-are-in-the-current-hidden-panels",
+      "source_path": "ACC > ICS and target location > ICS and targets are all in the same PS > targets are in the current/hidden panels",
+      "statement": "targets are in the current/hidden panels"
+    },
+    {
+      "obligation_id": "O-035",
+      "source_leaf_id": "acc-ics-and-target-location-ics-in-ps1-targets-in-ps2-targets-in-current-panel-of-ps2",
+      "source_path": "ACC > ICS and target location > ICS in PS1, targets in PS2 > targets in current panel of PS2",
+      "statement": "targets in current panel of PS2"
+    },
+    {
+      "obligation_id": "O-036",
+      "source_leaf_id": "acc-ics-and-target-location-ics-in-ps1-targets-in-ps2-targets-in-hidden-panels-of-ps2",
+      "source_path": "ACC > ICS and target location > ICS in PS1, targets in PS2 > targets in hidden panels of PS2",
+      "statement": "targets in hidden panels of PS2"
+    },
+    {
+      "obligation_id": "O-037",
+      "source_leaf_id": "acc-ics-and-target-location-ics-in-ps1-targets-are-in-ps1-ps2-outside-the-ps",
+      "source_path": "ACC > ICS and target location > ICS in PS1, targets are in PS1 + PS2 + outside the PS",
+      "statement": "ICS in PS1, targets are in PS1 + PS2 + outside the PS"
+    },
+    {
+      "obligation_id": "O-038",
+      "source_leaf_id": "acc-ics-and-target-location-ics-outside-the-panel-stack-target-outside-ps",
+      "source_path": "ACC > ICS and target location > ICS outside the panel stack > target > outside PS",
+      "statement": "outside PS"
+    },
+    {
+      "obligation_id": "O-039",
+      "source_leaf_id": "acc-ics-and-target-location-ics-outside-the-panel-stack-target-in-the-current-panel-of-ps",
+      "source_path": "ACC > ICS and target location > ICS outside the panel stack > target > in the current panel of PS",
+      "statement": "in the current panel of PS"
+    },
+    {
+      "obligation_id": "O-040",
+      "source_leaf_id": "acc-ics-and-target-location-ics-outside-the-panel-stack-target-in-the-hidden-panel-of-ps",
+      "source_path": "ACC > ICS and target location > ICS outside the panel stack > target > in the hidden panel of PS",
+      "statement": "in the hidden panel of PS"
+    },
+    {
+      "obligation_id": "O-041",
+      "source_leaf_id": "acc-ics-and-target-location-ics-outside-the-panel-stack-target-nested-panel-stack-located-in-current-panel-target-in-current-hidden-panels",
+      "source_path": "ACC > ICS and target location > ICS outside the panel stack > target > Nested panel stack > located in current panel > target in current/hidden panels",
+      "statement": "target in current/hidden panels"
+    },
+    {
+      "obligation_id": "O-042",
+      "source_leaf_id": "acc-ics-and-target-location-ics-outside-the-panel-stack-target-nested-panel-stack-located-in-hidden-panel-target-in-current-hidden-panels",
+      "source_path": "ACC > ICS and target location > ICS outside the panel stack > target > Nested panel stack > located in hidden panel > target in current/hidden panels",
+      "statement": "target in current/hidden panels"
+    },
+    {
+      "obligation_id": "O-043",
+      "source_leaf_id": "fun-interact-with-dashboard-on-demand-settings",
+      "source_path": "FUN > Interact with dashboard on-demand settings",
+      "statement": "Interact with dashboard on-demand settings"
+    },
+    {
+      "obligation_id": "O-044",
+      "source_leaf_id": "fun-undo-redo-refresh",
+      "source_path": "FUN > undo/redo/refresh",
+      "statement": "undo/redo/refresh"
+    },
+    {
+      "obligation_id": "O-045",
+      "source_leaf_id": "fun-info-window-authroing-mode",
+      "source_path": "FUN > Info Window > authroing mode",
+      "statement": "authroing mode"
+    },
+    {
+      "obligation_id": "O-046",
+      "source_leaf_id": "fun-info-window-consumption-mode",
+      "source_path": "FUN > Info Window > consumption mode",
+      "statement": "consumption mode"
+    },
+    {
+      "obligation_id": "O-047",
+      "source_leaf_id": "fun-info-window-trigger-by-grid",
+      "source_path": "FUN > Info Window > trigger by > grid",
+      "statement": "grid"
+    },
+    {
+      "obligation_id": "O-048",
+      "source_leaf_id": "fun-info-window-trigger-by-text",
+      "source_path": "FUN > Info Window > trigger by > text",
+      "statement": "text"
+    },
+    {
+      "obligation_id": "O-049",
+      "source_leaf_id": "fun-export-make-selections-in-ics-directly-export-the-dashbaord",
+      "source_path": "FUN > Export > Make selections in ICS > Directly export the dashbaord",
+      "statement": "Directly export the dashbaord"
+    },
+    {
+      "obligation_id": "O-050",
+      "source_leaf_id": "fun-office-plugin-export-the-hidden-panel",
+      "source_path": "FUN > Office plugin > export the hidden panel",
+      "statement": "export the hidden panel"
+    },
+    {
+      "obligation_id": "O-051",
+      "source_leaf_id": "fun-embedding-dashboard-native",
+      "source_path": "FUN > Embedding > dashboard > native",
+      "statement": "native"
+    },
+    {
+      "obligation_id": "O-052",
+      "source_leaf_id": "fun-embedding-dashboard-iframe",
+      "source_path": "FUN > Embedding > dashboard > iFrame",
+      "statement": "iFrame"
+    },
+    {
+      "obligation_id": "O-053",
+      "source_leaf_id": "fun-embedding-panel-stack",
+      "source_path": "FUN > Embedding > panel stack",
+      "statement": "panel stack"
+    },
+    {
+      "obligation_id": "O-054",
+      "source_leaf_id": "performance-qa-would-use-s-p-cases-to-test-make-selections-on-the-in-canvas-filters-without-panel-navigation-in-advanced",
+      "source_path": "Performance > QA would use S&P cases to test > make selections on the in-canvas filters > without panel navigation in advanced",
+      "statement": "without panel navigation in advanced"
+    },
+    {
+      "obligation_id": "O-055",
+      "source_leaf_id": "performance-qa-would-use-s-p-cases-to-test-make-selections-on-the-in-canvas-filters-with-panel-navigation-in-advanced",
+      "source_path": "Performance > QA would use S&P cases to test > make selections on the in-canvas filters > With panel navigation in advanced",
+      "statement": "With panel navigation in advanced"
+    },
+    {
+      "obligation_id": "O-056",
+      "source_leaf_id": "performance-qa-would-use-s-p-cases-to-test-switch-panels-after-make-selections-without-panel-navigation-in-advanced",
+      "source_path": "Performance > QA would use S&P cases to test > Switch panels after make selections > without panel navigation in advanced",
+      "statement": "without panel navigation in advanced"
+    },
+    {
+      "obligation_id": "O-057",
+      "source_leaf_id": "performance-qa-would-use-s-p-cases-to-test-switch-panels-after-make-selections-with-panel-navigation-in-advanced",
+      "source_path": "Performance > QA would use S&P cases to test > Switch panels after make selections > With panel navigation in advanced",
+      "statement": "With panel navigation in advanced"
+    },
+    {
+      "obligation_id": "O-058",
+      "source_leaf_id": "performance-qa-would-use-s-p-cases-to-test-compare-the-performance-with-registry-off",
+      "source_path": "Performance > QA would use S&P cases to test > Compare the performance with registry off",
+      "statement": "Compare the performance with registry off"
+    },
+    {
+      "obligation_id": "O-059",
+      "source_leaf_id": "stability-cover-by-the-backend-team",
+      "source_path": "Stability > cover by the backend team",
+      "statement": "cover by the backend team"
+    },
+    {
+      "obligation_id": "O-060",
+      "source_leaf_id": "accessibility-na",
+      "source_path": "Accessibility > NA",
+      "statement": "NA"
+    },
+    {
+      "obligation_id": "O-061",
+      "source_leaf_id": "i18n-na",
+      "source_path": "i18N > NA",
+      "statement": "NA"
+    },
+    {
+      "obligation_id": "O-062",
+      "source_leaf_id": "i18n-no-new-strings",
+      "source_path": "i18N > no new strings",
+      "statement": "no new strings"
+    },
+    {
+      "obligation_id": "O-063",
+      "source_leaf_id": "security-na",
+      "source_path": "Security > NA",
+      "statement": "NA"
+    },
+    {
+      "obligation_id": "O-064",
+      "source_leaf_id": "platform-certification-clients-library-authoring-s",
+      "source_path": "Platform certification > Clients > Library Authoring [S]",
+      "statement": "Library Authoring [S]"
+    },
+    {
+      "obligation_id": "O-065",
+      "source_leaf_id": "platform-certification-clients-library-consumption-mode-s",
+      "source_path": "Platform certification > Clients > Library consumption mode [S]",
+      "statement": "Library consumption mode [S]"
+    },
+    {
+      "obligation_id": "O-066",
+      "source_leaf_id": "platform-certification-clients-bi-web",
+      "source_path": "Platform certification > Clients > BI Web",
+      "statement": "BI Web"
+    },
+    {
+      "obligation_id": "O-067",
+      "source_leaf_id": "platform-certification-clients-windows-workstation-live-mode",
+      "source_path": "Platform certification > Clients > Windows Workstation > Live mode",
+      "statement": "Live mode"
+    },
+    {
+      "obligation_id": "O-068",
+      "source_leaf_id": "platform-certification-browser-edge",
+      "source_path": "Platform certification > Browser > Edge",
+      "statement": "Edge"
+    },
+    {
+      "obligation_id": "O-069",
+      "source_leaf_id": "platform-certification-browser-chrome",
+      "source_path": "Platform certification > Browser > Chrome",
+      "statement": "Chrome"
+    },
+    {
+      "obligation_id": "O-070",
+      "source_leaf_id": "platform-certification-browser-safari",
+      "source_path": "Platform certification > Browser > Safari",
+      "statement": "Safari"
+    },
+    {
+      "obligation_id": "O-071",
+      "source_leaf_id": "platform-certification-mobile-app-ios-app-library-app-s",
+      "source_path": "Platform certification > Mobile app > iOS App > Library app [S]",
+      "statement": "Library app [S]"
+    },
+    {
+      "obligation_id": "O-072",
+      "source_leaf_id": "platform-certification-mobile-app-android-library-app",
+      "source_path": "Platform certification > Mobile app > Android > Library APP",
+      "statement": "Library APP"
+    },
+    {
+      "obligation_id": "O-073",
+      "source_leaf_id": "upgrade-and-compatibility-old-workstation-new-iserver",
+      "source_path": "Upgrade and Compatibility > old workstation + new iserver",
+      "statement": "old workstation + new iserver"
+    },
+    {
+      "obligation_id": "O-074",
+      "source_leaf_id": "upgrade-and-compatibility-new-workstation-old-iserver",
+      "source_path": "Upgrade and Compatibility > new workstation + old iserver",
+      "statement": "new workstation + old iserver"
+    },
+    {
+      "obligation_id": "O-075",
+      "source_leaf_id": "upgrade-and-compatibility-old-dashboard-editor-new-iserver",
+      "source_path": "Upgrade and Compatibility > old dashboard editor + new iserver",
+      "statement": "old dashboard editor + new iserver"
+    },
+    {
+      "obligation_id": "O-076",
+      "source_leaf_id": "upgrade-and-compatibility-verify-the-basic-sceanrio",
+      "source_path": "Upgrade and Compatibility > Verify the basic sceanrio",
+      "statement": "Verify the basic sceanrio"
+    },
+    {
+      "obligation_id": "O-077",
+      "source_leaf_id": "upgrade-and-compatibility-registry-off-can-take-effect",
+      "source_path": "Upgrade and Compatibility > Registry off can take effect",
+      "statement": "Registry off can take effect"
+    }
+  ]
+}

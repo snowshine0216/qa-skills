@@ -1,0 +1,153 @@
+{
+  "case_id": "BCED-4945",
+  "dispositions": [
+    {
+      "disposition": "mapped",
+      "evidence": "Key Facts > Web SDK prompt model",
+      "leaf_id": "key-facts-web-sdk-prompt-model",
+      "obligation_id": "O-001",
+      "scenario_id": "S-001"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "Key Facts > Prompt element import (BCED-4945)",
+      "leaf_id": "key-facts-prompt-element-import-bced-4945",
+      "obligation_id": "O-002",
+      "scenario_id": "S-002"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "Key Facts > Element browsing — flat and tree view",
+      "leaf_id": "key-facts-element-browsing-flat-and-tree-view",
+      "obligation_id": "O-003",
+      "scenario_id": "S-003"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "Key Facts > Cross-page Copy Selector / Group (BCED-4819)",
+      "leaf_id": "key-facts-cross-page-copy-selector-group-bced-4819",
+      "obligation_id": "O-004",
+      "scenario_id": "S-004"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "Key Facts > Modern Grid Row Sets (BCIN-3830)",
+      "leaf_id": "key-facts-modern-grid-row-sets-bcin-3830",
+      "obligation_id": "O-005",
+      "scenario_id": "S-005"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "Key Facts > Open / Edit in New Tab (BCIN-8039)",
+      "leaf_id": "key-facts-open-edit-in-new-tab-bcin-8039",
+      "obligation_id": "O-006",
+      "scenario_id": "S-006"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "Key Facts > Export Content Macros (BCVE-8234)",
+      "leaf_id": "key-facts-export-content-macros-bcve-8234",
+      "obligation_id": "O-007",
+      "scenario_id": "S-007"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "Key Facts > Save As executed-state preservation & view-panel retention (BCIN-8324)",
+      "leaf_id": "key-facts-save-as-executed-state-preservation-view-panel-retention-bcin-8324",
+      "obligation_id": "O-008",
+      "scenario_id": "S-008"
+    }
+  ],
+  "leaves": [
+    {
+      "id": "key-facts-web-sdk-prompt-model",
+      "path": "Key Facts > Web SDK prompt model",
+      "text": "Web SDK prompt model"
+    },
+    {
+      "id": "key-facts-prompt-element-import-bced-4945",
+      "path": "Key Facts > Prompt element import (BCED-4945)",
+      "text": "Prompt element import (BCED-4945)"
+    },
+    {
+      "id": "key-facts-element-browsing-flat-and-tree-view",
+      "path": "Key Facts > Element browsing — flat and tree view",
+      "text": "Element browsing — flat and tree view"
+    },
+    {
+      "id": "key-facts-cross-page-copy-selector-group-bced-4819",
+      "path": "Key Facts > Cross-page Copy Selector / Group (BCED-4819)",
+      "text": "Cross-page Copy Selector / Group (BCED-4819)"
+    },
+    {
+      "id": "key-facts-modern-grid-row-sets-bcin-3830",
+      "path": "Key Facts > Modern Grid Row Sets (BCIN-3830)",
+      "text": "Modern Grid Row Sets (BCIN-3830)"
+    },
+    {
+      "id": "key-facts-open-edit-in-new-tab-bcin-8039",
+      "path": "Key Facts > Open / Edit in New Tab (BCIN-8039)",
+      "text": "Open / Edit in New Tab (BCIN-8039)"
+    },
+    {
+      "id": "key-facts-export-content-macros-bcve-8234",
+      "path": "Key Facts > Export Content Macros (BCVE-8234)",
+      "text": "Export Content Macros (BCVE-8234)"
+    },
+    {
+      "id": "key-facts-save-as-executed-state-preservation-view-panel-retention-bcin-8324",
+      "path": "Key Facts > Save As executed-state preservation & view-panel retention (BCIN-8324)",
+      "text": "Save As executed-state preservation & view-panel retention (BCIN-8324)"
+    }
+  ],
+  "obligations": [
+    {
+      "obligation_id": "O-001",
+      "source_leaf_id": "key-facts-web-sdk-prompt-model",
+      "source_path": "Key Facts > Web SDK prompt model",
+      "statement": "Web SDK prompt model"
+    },
+    {
+      "obligation_id": "O-002",
+      "source_leaf_id": "key-facts-prompt-element-import-bced-4945",
+      "source_path": "Key Facts > Prompt element import (BCED-4945)",
+      "statement": "Prompt element import (BCED-4945)"
+    },
+    {
+      "obligation_id": "O-003",
+      "source_leaf_id": "key-facts-element-browsing-flat-and-tree-view",
+      "source_path": "Key Facts > Element browsing — flat and tree view",
+      "statement": "Element browsing — flat and tree view"
+    },
+    {
+      "obligation_id": "O-004",
+      "source_leaf_id": "key-facts-cross-page-copy-selector-group-bced-4819",
+      "source_path": "Key Facts > Cross-page Copy Selector / Group (BCED-4819)",
+      "statement": "Cross-page Copy Selector / Group (BCED-4819)"
+    },
+    {
+      "obligation_id": "O-005",
+      "source_leaf_id": "key-facts-modern-grid-row-sets-bcin-3830",
+      "source_path": "Key Facts > Modern Grid Row Sets (BCIN-3830)",
+      "statement": "Modern Grid Row Sets (BCIN-3830)"
+    },
+    {
+      "obligation_id": "O-006",
+      "source_leaf_id": "key-facts-open-edit-in-new-tab-bcin-8039",
+      "source_path": "Key Facts > Open / Edit in New Tab (BCIN-8039)",
+      "statement": "Open / Edit in New Tab (BCIN-8039)"
+    },
+    {
+      "obligation_id": "O-007",
+      "source_leaf_id": "key-facts-export-content-macros-bcve-8234",
+      "source_path": "Key Facts > Export Content Macros (BCVE-8234)",
+      "statement": "Export Content Macros (BCVE-8234)"
+    },
+    {
+      "obligation_id": "O-008",
+      "source_leaf_id": "key-facts-save-as-executed-state-preservation-view-panel-retention-bcin-8324",
+      "source_path": "Key Facts > Save As executed-state preservation & view-panel retention (BCIN-8324)",
+      "statement": "Save As executed-state preservation & view-panel retention (BCIN-8324)"
+    }
+  ]
+}

@@ -1,0 +1,920 @@
+{
+  "case_id": "BCIN-8337",
+  "dispositions": [],
+  "leaves": [
+    {
+      "id": "endtoend-happy-path-complete-the-define-and-apply-column-axis-metric-sort-journey-end-to-end",
+      "iterates": [],
+      "path": "EndToEnd > [happy-path] Complete the define-and-apply column-axis metric sort journey end to end",
+      "text": "[happy-path] Complete the define-and-apply column-axis metric sort journey end to end"
+    },
+    {
+      "id": "endtoend-interruption-change-the-chosen-metric-mid-definition-and-resume-the-column-axis-metric-sort",
+      "iterates": [],
+      "path": "EndToEnd > [interruption] Change the chosen metric mid-definition and resume the column-axis metric sort",
+      "text": "[interruption] Change the chosen metric mid-definition and resume the column-axis metric sort"
+    },
+    {
+      "id": "core-functional-flows-ac3-select-a-metric-as-the-column-axis-sort-key-that-was-previously-unavailable",
+      "iterates": [],
+      "path": "Core Functional Flows > [AC3] Select a metric as the column-axis sort key that was previously unavailable",
+      "text": "[AC3] Select a metric as the column-axis sort key that was previously unavailable"
+    },
+    {
+      "id": "core-functional-flows-ac2-reach-the-full-advanced-sort-dialog-for-the-column-axis-and-complete-a-metric-sort",
+      "iterates": [],
+      "path": "Core Functional Flows > [AC2] Reach the full Advanced Sort dialog for the column axis and complete a metric sort",
+      "text": "[AC2] Reach the full Advanced Sort dialog for the column axis and complete a metric sort"
+    },
+    {
+      "id": "core-functional-flows-the-column-metric-request-parameter-is-sent-only-in-library-report-mode",
+      "iterates": [],
+      "path": "Core Functional Flows > The column-metric request parameter is sent only in Library Report mode",
+      "text": "The column-metric request parameter is sent only in Library Report mode"
+    },
+    {
+      "id": "core-functional-flows-metric-chooser-lists-each-metric-once-labeled-by-its-name",
+      "iterates": [],
+      "path": "Core Functional Flows > Metric chooser lists each metric once labeled by its name",
+      "text": "Metric chooser lists each metric once labeled by its name"
+    },
+    {
+      "id": "core-functional-flows-row-context-chooser-filters-to-the-selected-metric-only",
+      "iterates": [],
+      "path": "Core Functional Flows > Row-context chooser filters to the selected metric only",
+      "text": "Row-context chooser filters to the selected metric only"
+    },
+    {
+      "id": "core-functional-flows-changing-the-selected-metric-auto-selects-the-first-row-context-option",
+      "iterates": [],
+      "path": "Core Functional Flows > Changing the selected metric auto-selects the first row-context option",
+      "text": "Changing the selected metric auto-selects the first row-context option"
+    },
+    {
+      "id": "core-functional-flows-a-sort-option-appears-for-every-metric-and-row-element-combination-with-multiple-row-attributes",
+      "iterates": [],
+      "path": "Core Functional Flows > A sort option appears for every metric and row-element combination with multiple row attributes",
+      "text": "A sort option appears for every metric and row-element combination with multiple row attributes"
+    },
+    {
+      "id": "core-functional-flows-one-sort-option-per-metric-with-an-empty-row-context-when-there-are-no-row-attributes",
+      "iterates": [],
+      "path": "Core Functional Flows > One sort option per metric with an empty row context when there are no row attributes",
+      "text": "One sort option per metric with an empty row context when there are no row attributes"
+    },
+    {
+      "id": "core-functional-flows-ac1-sort-a-report-s-columns-by-a-metric-value-end-to-end-and-see-the-grid-reorder",
+      "iterates": [],
+      "path": "Core Functional Flows > [AC1] Sort a report's columns by a metric value end to end and see the grid reorder",
+      "text": "[AC1] Sort a report's columns by a metric value end to end and see the grid reorder"
+    },
+    {
+      "id": "core-functional-flows-the-column-axis-reorders-rather-than-the-rows-when-sorting-by-a-column-metric",
+      "iterates": [],
+      "path": "Core Functional Flows > The column axis reorders rather than the rows when sorting by a column metric",
+      "text": "The column axis reorders rather than the rows when sorting by a column metric"
+    },
+    {
+      "id": "core-functional-flows-ac4-apply-a-descending-column-axis-metric-sort-and-confirm-highest-values-lead",
+      "iterates": [],
+      "path": "Core Functional Flows > [AC4] Apply a descending column-axis metric sort and confirm highest values lead",
+      "text": "[AC4] Apply a descending column-axis metric sort and confirm highest values lead"
+    },
+    {
+      "id": "core-functional-flows-default-sort-direction-on-first-apply-is-recorded-against-the-desktop-designer-default",
+      "iterates": [],
+      "path": "Core Functional Flows > Default sort direction on first apply is recorded against the desktop-designer default",
+      "text": "Default sort direction on first apply is recorded against the desktop-designer default"
+    },
+    {
+      "id": "core-functional-flows-ac5-round-trip-a-column-axis-metric-sort-between-library-and-the-desktop-designer",
+      "iterates": [],
+      "path": "Core Functional Flows > [AC5] Round-trip a column-axis metric sort between Library and the desktop designer",
+      "text": "[AC5] Round-trip a column-axis metric sort between Library and the desktop designer"
+    },
+    {
+      "id": "core-functional-flows-saved-column-axis-metric-sort-re-applies-after-re-open-and-re-execute",
+      "iterates": [],
+      "path": "Core Functional Flows > Saved column-axis metric sort re-applies after re-open and re-execute",
+      "text": "Saved column-axis metric sort re-applies after re-open and re-execute"
+    },
+    {
+      "id": "core-functional-flows-equal-metric-values-fall-through-to-the-next-criterion-then-the-default-order",
+      "iterates": [],
+      "path": "Core Functional Flows > Equal metric values fall through to the next criterion then the default order",
+      "text": "Equal metric values fall through to the next criterion then the default order"
+    },
+    {
+      "id": "core-functional-flows-total-and-subtotal-placement-under-a-column-axis-metric-sort-matches-the-desktop-designer-or-the-divergence-is-recorded",
+      "iterates": [],
+      "path": "Core Functional Flows > Total and subtotal placement under a column-axis metric sort matches the desktop designer or the divergence is recorded",
+      "text": "Total and subtotal placement under a column-axis metric sort matches the desktop designer or the divergence is recorded"
+    },
+    {
+      "id": "core-functional-flows-the-column-axis-metric-sort-keys-off-the-selected-metric-within-the-chosen-row-context",
+      "iterates": [],
+      "path": "Core Functional Flows > The column-axis metric sort keys off the selected metric within the chosen row context",
+      "text": "The column-axis metric sort keys off the selected metric within the chosen row context"
+    },
+    {
+      "id": "core-functional-flows-ac6-confirm-library-column-axis-sort-parity-across-direction-ties-and-persistence",
+      "iterates": [],
+      "path": "Core Functional Flows > [AC6] Confirm Library column-axis sort parity across direction, ties, and persistence",
+      "text": "[AC6] Confirm Library column-axis sort parity across direction, ties, and persistence"
+    },
+    {
+      "id": "core-functional-flows-confirm-which-parity-elements-are-actually-present-in-the-build-under-test",
+      "iterates": [],
+      "path": "Core Functional Flows > Confirm which parity elements are actually present in the build under test",
+      "text": "Confirm which parity elements are actually present in the build under test"
+    },
+    {
+      "id": "core-functional-flows-hierarchical-sort-checkbox-shows-only-when-the-hierarchical-preference-is-neither-off-nor-unset",
+      "iterates": [],
+      "path": "Core Functional Flows > Hierarchical-sort checkbox shows only when the hierarchical preference is neither off nor unset",
+      "text": "Hierarchical-sort checkbox shows only when the hierarchical preference is neither off nor unset"
+    },
+    {
+      "id": "core-functional-flows-submitting-the-sort-carries-the-hierarchical-flag-matching-the-checked-state",
+      "iterates": [],
+      "path": "Core Functional Flows > Submitting the sort carries the hierarchical flag matching the checked state",
+      "text": "Submitting the sort carries the hierarchical flag matching the checked state"
+    },
+    {
+      "id": "core-functional-flows-hierarchical-sort-checkbox-appears-only-for-reports-with-hierarchical-attributes",
+      "iterates": [],
+      "path": "Core Functional Flows > Hierarchical-sort checkbox appears only for reports with hierarchical attributes",
+      "text": "Hierarchical-sort checkbox appears only for reports with hierarchical attributes"
+    },
+    {
+      "id": "core-functional-flows-the-generated-column-axis-sort-key-follows-the-documented-marker-layout",
+      "iterates": [],
+      "path": "Core Functional Flows > The generated column-axis sort key follows the documented marker layout",
+      "text": "The generated column-axis sort key follows the documented marker layout"
+    },
+    {
+      "id": "core-functional-flows-the-option-label-shows-the-metric-name-then-the-row-element-path",
+      "iterates": [],
+      "path": "Core Functional Flows > The option label shows the metric name then the row element path",
+      "text": "The option label shows the metric name then the row element path"
+    },
+    {
+      "id": "core-functional-flows-the-sort-data-response-places-column-axis-entries-in-the-existing-columns-array",
+      "iterates": [],
+      "path": "Core Functional Flows > The sort-data response places column-axis entries in the existing columns array",
+      "text": "The sort-data response places column-axis entries in the existing columns array"
+    },
+    {
+      "id": "core-functional-flows-the-row-element-identifier-list-is-semicolon-separated-with-ancestors-first",
+      "iterates": [],
+      "path": "Core Functional Flows > The row element identifier list is semicolon-separated with ancestors first",
+      "text": "The row element identifier list is semicolon-separated with ancestors first"
+    },
+    {
+      "id": "core-functional-flows-only-bottom-level-metric-column-headers-become-sort-candidates",
+      "iterates": [],
+      "path": "Core Functional Flows > Only bottom-level metric column headers become sort candidates",
+      "text": "Only bottom-level metric column headers become sort candidates"
+    },
+    {
+      "id": "core-functional-flows-define-and-apply-a-column-axis-metric-sort-on-a-dashboard-modern-grid",
+      "iterates": [],
+      "path": "Core Functional Flows > Define and apply a column-axis metric sort on a Dashboard modern grid",
+      "text": "Define and apply a column-axis metric sort on a Dashboard modern grid"
+    },
+    {
+      "id": "core-functional-flows-re-choose-the-metric-and-criteria-on-a-modern-grid-and-re-apply",
+      "iterates": [],
+      "path": "Core Functional Flows > Re-choose the metric and criteria on a modern grid and re-apply",
+      "text": "Re-choose the metric and criteria on a modern grid and re-apply"
+    },
+    {
+      "id": "core-functional-flows-open-a-dashboard-whose-modern-grid-has-a-saved-column-axis-metric-sort",
+      "iterates": [],
+      "path": "Core Functional Flows > Open a Dashboard whose modern grid has a saved column-axis metric sort",
+      "text": "Open a Dashboard whose modern grid has a saved column-axis metric sort"
+    },
+    {
+      "id": "core-functional-flows-re-sort-a-consumed-dashboard-modern-grid-from-the-right-click-entry-point",
+      "iterates": [],
+      "path": "Core Functional Flows > Re-sort a consumed Dashboard modern grid from the right-click entry point",
+      "text": "Re-sort a consumed Dashboard modern grid from the right-click entry point"
+    },
+    {
+      "id": "core-functional-flows-sort-the-column-axis-attribute-elements-by-the-attribute-ascending",
+      "iterates": [],
+      "path": "Core Functional Flows > Sort the column-axis attribute elements by the attribute ascending",
+      "text": "Sort the column-axis attribute elements by the attribute ascending"
+    },
+    {
+      "id": "core-functional-flows-sort-the-column-axis-attribute-elements-by-the-attribute-descending",
+      "iterates": [],
+      "path": "Core Functional Flows > Sort the column-axis attribute elements by the attribute descending",
+      "text": "Sort the column-axis attribute elements by the attribute descending"
+    },
+    {
+      "id": "core-functional-flows-sort-a-multi-level-column-axis-attribute-and-by-display-form",
+      "iterates": [],
+      "path": "Core Functional Flows > Sort a multi-level column-axis attribute and by display form",
+      "text": "Sort a multi-level column-axis attribute and by display form"
+    },
+    {
+      "id": "core-functional-flows-open-a-report-with-a-saved-attribute-column-sort-and-confirm-it-renders",
+      "iterates": [],
+      "path": "Core Functional Flows > Open a report with a saved attribute column sort and confirm it renders",
+      "text": "Open a report with a saved attribute column sort and confirm it renders"
+    },
+    {
+      "id": "core-functional-flows-open-a-dashboard-modern-grid-with-a-saved-attribute-column-sort",
+      "iterates": [],
+      "path": "Core Functional Flows > Open a Dashboard modern grid with a saved attribute column sort",
+      "text": "Open a Dashboard modern grid with a saved attribute column sort"
+    },
+    {
+      "id": "core-functional-flows-define-a-column-axis-metric-sort-in-the-bi-web-advanced-sort-editor",
+      "iterates": [],
+      "path": "Core Functional Flows > Define a column-axis metric sort in the BI Web Advanced Sort editor",
+      "text": "Define a column-axis metric sort in the BI Web Advanced Sort editor"
+    },
+    {
+      "id": "core-functional-flows-define-an-attribute-column-sort-in-the-bi-web-advanced-sort-editor",
+      "iterates": [],
+      "path": "Core Functional Flows > Define an attribute column sort in the BI Web Advanced Sort editor",
+      "text": "Define an attribute column sort in the BI Web Advanced Sort editor"
+    },
+    {
+      "id": "error-handling-recovery-advanced-sort-opens-without-crashing-when-stored-sort-data-is-absent",
+      "iterates": [],
+      "path": "Error Handling / Recovery > Advanced Sort opens without crashing when stored sort data is absent",
+      "text": "Advanced Sort opens without crashing when stored sort data is absent"
+    },
+    {
+      "id": "error-handling-recovery-advanced-sort-handles-a-missing-axis-items-collection-without-error",
+      "iterates": [],
+      "path": "Error Handling / Recovery > Advanced Sort handles a missing axis-items collection without error",
+      "text": "Advanced Sort handles a missing axis-items collection without error"
+    },
+    {
+      "id": "error-handling-recovery-sort-data-fetch-returns-empty-and-the-editor-falls-back-without-a-two-level-selector",
+      "iterates": [],
+      "path": "Error Handling / Recovery > Sort-data fetch returns empty and the editor falls back without a two-level selector",
+      "text": "Sort-data fetch returns empty and the editor falls back without a two-level selector"
+    },
+    {
+      "id": "regression-known-risks-existing-attribute-column-sort-still-works-unchanged",
+      "iterates": [],
+      "path": "Regression / Known Risks > Existing attribute column sort still works unchanged",
+      "text": "Existing attribute column sort still works unchanged"
+    },
+    {
+      "id": "regression-known-risks-metrics-on-rows-report-still-shows-the-flat-dropdown-with-no-two-level-selector",
+      "iterates": [],
+      "path": "Regression / Known Risks > Metrics-on-rows report still shows the flat dropdown with no two-level selector",
+      "text": "Metrics-on-rows report still shows the flat dropdown with no two-level selector"
+    },
+    {
+      "id": "regression-known-risks-attribute-and-row-metric-enumeration-is-unchanged-on-the-shared-sort-editor-path",
+      "iterates": [],
+      "path": "Regression / Known Risks > Attribute and row-metric enumeration is unchanged on the shared sort-editor path",
+      "text": "Attribute and row-metric enumeration is unchanged on the shared sort-editor path"
+    },
+    {
+      "id": "regression-known-risks-only-the-advanced-sort-editor-path-changes-and-unrelated-report-behaviors-stay-intact",
+      "iterates": [],
+      "path": "Regression / Known Risks > Only the Advanced Sort editor path changes and unrelated report behaviors stay intact",
+      "text": "Only the Advanced Sort editor path changes and unrelated report behaviors stay intact"
+    },
+    {
+      "id": "regression-known-risks-the-new-metric-sort-does-not-break-attribute-column-sort-on-a-report",
+      "iterates": [],
+      "path": "Regression / Known Risks > The new metric sort does not break attribute column sort on a Report",
+      "text": "The new metric sort does not break attribute column sort on a Report"
+    },
+    {
+      "id": "regression-known-risks-the-new-metric-sort-does-not-break-attribute-column-sort-on-a-dashboard-modern-grid",
+      "iterates": [],
+      "path": "Regression / Known Risks > The new metric sort does not break attribute column sort on a Dashboard modern grid",
+      "text": "The new metric sort does not break attribute column sort on a Dashboard modern grid"
+    },
+    {
+      "id": "regression-known-risks-bi-web-attribute-and-metric-column-sort-both-render-after-the-change",
+      "iterates": [],
+      "path": "Regression / Known Risks > BI Web attribute and metric column sort both render after the change",
+      "text": "BI Web attribute and metric column sort both render after the change"
+    },
+    {
+      "id": "regression-known-risks-positive-dashboard-modern-grid-sort-is-pending-design-owner-confirmation",
+      "iterates": [],
+      "path": "Regression / Known Risks > Positive Dashboard modern-grid sort is pending design-owner confirmation",
+      "text": "Positive Dashboard modern-grid sort is pending design-owner confirmation"
+    },
+    {
+      "id": "regression-known-risks-modern-grid-in-a-dashboard-shows-no-column-axis-metric-sort-options",
+      "iterates": [],
+      "path": "Regression / Known Risks > Modern grid in a Dashboard shows no column-axis metric sort options",
+      "text": "Modern grid in a Dashboard shows no column-axis metric sort options"
+    },
+    {
+      "id": "regression-known-risks-old-web-offers-no-two-level-metric-sort",
+      "iterates": [],
+      "path": "Regression / Known Risks > Old Web offers no two-level metric sort",
+      "text": "Old Web offers no two-level metric sort"
+    },
+    {
+      "id": "regression-known-risks-three-design-doc-figures-need-manual-visual-confirmation-against-the-built-sort-editor",
+      "iterates": [],
+      "path": "Regression / Known Risks > Three design-doc figures need manual visual confirmation against the built sort editor",
+      "text": "Three design-doc figures need manual visual confirmation against the built sort editor"
+    },
+    {
+      "id": "compatibility-pre-26-08-build-does-not-send-the-column-metric-request-or-render-the-two-level-selector",
+      "iterates": [],
+      "path": "Compatibility > Pre-26.08 build does not send the column-metric request or render the two-level selector",
+      "text": "Pre-26.08 build does not send the column-metric request or render the two-level selector"
+    },
+    {
+      "id": "compatibility-the-26-08-build-enables-the-feature-while-the-server-sort-protocol-stays-unchanged",
+      "iterates": [],
+      "path": "Compatibility > The 26.08 build enables the feature while the server sort protocol stays unchanged",
+      "text": "The 26.08 build enables the feature while the server sort protocol stays unchanged"
+    },
+    {
+      "id": "compatibility-confirm-which-parity-elements-the-26-08-build-delivers-against-the-26-09-customer-parity-target",
+      "iterates": [],
+      "path": "Compatibility > Confirm which parity elements the 26.08 build delivers against the 26.09 customer-parity target",
+      "text": "Confirm which parity elements the 26.08 build delivers against the 26.09 customer-parity target"
+    },
+    {
+      "id": "compatibility-the-column-axis-metric-sort-behaves-consistently-across-report-dashboard-modern-grid-and-bi-web",
+      "iterates": [],
+      "path": "Compatibility > The column-axis metric sort behaves consistently across Report, Dashboard modern grid, and BI Web",
+      "text": "The column-axis metric sort behaves consistently across Report, Dashboard modern grid, and BI Web"
+    },
+    {
+      "id": "compatibility-a-saved-column-axis-metric-sort-renders-on-every-enabled-surface-it-was-saved-on",
+      "iterates": [],
+      "path": "Compatibility > A saved column-axis metric sort renders on every enabled surface it was saved on",
+      "text": "A saved column-axis metric sort renders on every enabled surface it was saved on"
+    },
+    {
+      "id": "security-a-user-without-report-edit-permission-cannot-define-a-column-axis-metric-sort",
+      "iterates": [],
+      "path": "Security > A user without report edit permission cannot define a column-axis metric sort",
+      "text": "A user without report edit permission cannot define a column-axis metric sort"
+    },
+    {
+      "id": "security-a-standard-library-author-can-open-and-apply-the-column-axis-metric-sort",
+      "iterates": [],
+      "path": "Security > A standard Library author can open and apply the column-axis metric sort",
+      "text": "A standard Library author can open and apply the column-axis metric sort"
+    },
+    {
+      "id": "i18n-new-sort-editor-labels-render-as-localized-strings-not-raw-string-keys",
+      "iterates": [],
+      "path": "i18n > New sort-editor labels render as localized strings, not raw string keys",
+      "text": "New sort-editor labels render as localized strings, not raw string keys"
+    },
+    {
+      "id": "i18n-the-two-level-selector-labels-render-correctly-in-the-german-locale",
+      "iterates": [],
+      "path": "i18n > The two-level selector labels render correctly in the German locale",
+      "text": "The two-level selector labels render correctly in the German locale"
+    },
+    {
+      "id": "i18n-the-two-level-selector-labels-render-correctly-in-the-english-locale",
+      "iterates": [],
+      "path": "i18n > The two-level selector labels render correctly in the English locale",
+      "text": "The two-level selector labels render correctly in the English locale"
+    },
+    {
+      "id": "accessibility-the-two-level-selector-is-operable-by-keyboard-alone",
+      "iterates": [],
+      "path": "Accessibility > The two-level selector is operable by keyboard alone",
+      "text": "The two-level selector is operable by keyboard alone"
+    },
+    {
+      "id": "accessibility-the-two-level-selector-controls-expose-descriptive-labels-to-assistive-tools",
+      "iterates": [],
+      "path": "Accessibility > The two-level selector controls expose descriptive labels to assistive tools",
+      "text": "The two-level selector controls expose descriptive labels to assistive tools"
+    },
+    {
+      "id": "performance-resilience-the-two-level-selector-opens-responsively-on-a-wide-column-metric-report",
+      "iterates": [],
+      "path": "Performance / Resilience > The two-level selector opens responsively on a wide column-metric report",
+      "text": "The two-level selector opens responsively on a wide column-metric report"
+    },
+    {
+      "id": "performance-resilience-applying-a-column-axis-metric-sort-stays-responsive-on-a-large-dataset",
+      "iterates": [],
+      "path": "Performance / Resilience > Applying a column-axis metric sort stays responsive on a large dataset",
+      "text": "Applying a column-axis metric sort stays responsive on a large dataset"
+    },
+    {
+      "id": "out-of-scope-assumptions-attribute-on-columns-sort-is-in-scope-as-positive-and-regression-coverage-not-an-exclusion",
+      "iterates": [],
+      "path": "Out of Scope / Assumptions > Attribute-on-columns sort is in scope as positive and regression coverage, not an exclusion",
+      "text": "Attribute-on-columns sort is in scope as positive and regression coverage, not an exclusion"
+    },
+    {
+      "id": "out-of-scope-assumptions-old-web-positive-coverage-is-excluded-by-design",
+      "iterates": [],
+      "path": "Out of Scope / Assumptions > Old Web positive coverage is excluded by design",
+      "text": "Old Web positive coverage is excluded by design"
+    },
+    {
+      "id": "out-of-scope-assumptions-the-existing-attribute-sort-is-not-redesigned",
+      "iterates": [],
+      "path": "Out of Scope / Assumptions > The existing attribute sort is not redesigned",
+      "text": "The existing attribute sort is not redesigned"
+    },
+    {
+      "id": "out-of-scope-assumptions-the-broader-library-versus-workstation-parity-gap-is-tracked-under-the-26-09-customer-request",
+      "iterates": [],
+      "path": "Out of Scope / Assumptions > The broader Library-versus-Workstation parity gap is tracked under the 26.09 customer request",
+      "text": "The broader Library-versus-Workstation parity gap is tracked under the 26.09 customer request"
+    },
+    {
+      "id": "out-of-scope-assumptions-view-filter-grid-sort-is-a-separate-completed-feature",
+      "iterates": [],
+      "path": "Out of Scope / Assumptions > View Filter Grid sort is a separate completed feature",
+      "text": "View Filter Grid sort is a separate completed feature"
+    },
+    {
+      "id": "out-of-scope-assumptions-adjacent-sorting-requests-are-out-of-delivery-scope",
+      "iterates": [],
+      "path": "Out of Scope / Assumptions > Adjacent sorting requests are out of delivery scope",
+      "text": "Adjacent sorting requests are out of delivery scope"
+    },
+    {
+      "id": "out-of-scope-assumptions-the-server-side-sort-protocol-is-reused-and-not-exercised",
+      "iterates": [],
+      "path": "Out of Scope / Assumptions > The server-side sort protocol is reused and not exercised",
+      "text": "The server-side sort protocol is reused and not exercised"
+    },
+    {
+      "id": "out-of-scope-assumptions-desktop-designer-reference-values-are-confirm-on-build-open-questions",
+      "iterates": [],
+      "path": "Out of Scope / Assumptions > Desktop-designer reference values are confirm-on-build open questions",
+      "text": "Desktop-designer reference values are confirm-on-build open questions"
+    }
+  ],
+  "obligations": [
+    {
+      "obligation_id": "O-001",
+      "source_leaf_id": "endtoend-happy-path-complete-the-define-and-apply-column-axis-metric-sort-journey-end-to-end",
+      "source_path": "EndToEnd > [happy-path] Complete the define-and-apply column-axis metric sort journey end to end",
+      "statement": "[happy-path] Complete the define-and-apply column-axis metric sort journey end to end"
+    },
+    {
+      "obligation_id": "O-002",
+      "source_leaf_id": "endtoend-interruption-change-the-chosen-metric-mid-definition-and-resume-the-column-axis-metric-sort",
+      "source_path": "EndToEnd > [interruption] Change the chosen metric mid-definition and resume the column-axis metric sort",
+      "statement": "[interruption] Change the chosen metric mid-definition and resume the column-axis metric sort"
+    },
+    {
+      "obligation_id": "O-003",
+      "source_leaf_id": "core-functional-flows-ac3-select-a-metric-as-the-column-axis-sort-key-that-was-previously-unavailable",
+      "source_path": "Core Functional Flows > [AC3] Select a metric as the column-axis sort key that was previously unavailable",
+      "statement": "[AC3] Select a metric as the column-axis sort key that was previously unavailable"
+    },
+    {
+      "obligation_id": "O-004",
+      "source_leaf_id": "core-functional-flows-ac2-reach-the-full-advanced-sort-dialog-for-the-column-axis-and-complete-a-metric-sort",
+      "source_path": "Core Functional Flows > [AC2] Reach the full Advanced Sort dialog for the column axis and complete a metric sort",
+      "statement": "[AC2] Reach the full Advanced Sort dialog for the column axis and complete a metric sort"
+    },
+    {
+      "obligation_id": "O-005",
+      "source_leaf_id": "core-functional-flows-the-column-metric-request-parameter-is-sent-only-in-library-report-mode",
+      "source_path": "Core Functional Flows > The column-metric request parameter is sent only in Library Report mode",
+      "statement": "The column-metric request parameter is sent only in Library Report mode"
+    },
+    {
+      "obligation_id": "O-006",
+      "source_leaf_id": "core-functional-flows-metric-chooser-lists-each-metric-once-labeled-by-its-name",
+      "source_path": "Core Functional Flows > Metric chooser lists each metric once labeled by its name",
+      "statement": "Metric chooser lists each metric once labeled by its name"
+    },
+    {
+      "obligation_id": "O-007",
+      "source_leaf_id": "core-functional-flows-row-context-chooser-filters-to-the-selected-metric-only",
+      "source_path": "Core Functional Flows > Row-context chooser filters to the selected metric only",
+      "statement": "Row-context chooser filters to the selected metric only"
+    },
+    {
+      "obligation_id": "O-008",
+      "source_leaf_id": "core-functional-flows-changing-the-selected-metric-auto-selects-the-first-row-context-option",
+      "source_path": "Core Functional Flows > Changing the selected metric auto-selects the first row-context option",
+      "statement": "Changing the selected metric auto-selects the first row-context option"
+    },
+    {
+      "obligation_id": "O-009",
+      "source_leaf_id": "core-functional-flows-a-sort-option-appears-for-every-metric-and-row-element-combination-with-multiple-row-attributes",
+      "source_path": "Core Functional Flows > A sort option appears for every metric and row-element combination with multiple row attributes",
+      "statement": "A sort option appears for every metric and row-element combination with multiple row attributes"
+    },
+    {
+      "obligation_id": "O-010",
+      "source_leaf_id": "core-functional-flows-one-sort-option-per-metric-with-an-empty-row-context-when-there-are-no-row-attributes",
+      "source_path": "Core Functional Flows > One sort option per metric with an empty row context when there are no row attributes",
+      "statement": "One sort option per metric with an empty row context when there are no row attributes"
+    },
+    {
+      "obligation_id": "O-011",
+      "source_leaf_id": "core-functional-flows-ac1-sort-a-report-s-columns-by-a-metric-value-end-to-end-and-see-the-grid-reorder",
+      "source_path": "Core Functional Flows > [AC1] Sort a report's columns by a metric value end to end and see the grid reorder",
+      "statement": "[AC1] Sort a report's columns by a metric value end to end and see the grid reorder"
+    },
+    {
+      "obligation_id": "O-012",
+      "source_leaf_id": "core-functional-flows-the-column-axis-reorders-rather-than-the-rows-when-sorting-by-a-column-metric",
+      "source_path": "Core Functional Flows > The column axis reorders rather than the rows when sorting by a column metric",
+      "statement": "The column axis reorders rather than the rows when sorting by a column metric"
+    },
+    {
+      "obligation_id": "O-013",
+      "source_leaf_id": "core-functional-flows-ac4-apply-a-descending-column-axis-metric-sort-and-confirm-highest-values-lead",
+      "source_path": "Core Functional Flows > [AC4] Apply a descending column-axis metric sort and confirm highest values lead",
+      "statement": "[AC4] Apply a descending column-axis metric sort and confirm highest values lead"
+    },
+    {
+      "obligation_id": "O-014",
+      "source_leaf_id": "core-functional-flows-default-sort-direction-on-first-apply-is-recorded-against-the-desktop-designer-default",
+      "source_path": "Core Functional Flows > Default sort direction on first apply is recorded against the desktop-designer default",
+      "statement": "Default sort direction on first apply is recorded against the desktop-designer default"
+    },
+    {
+      "obligation_id": "O-015",
+      "source_leaf_id": "core-functional-flows-ac5-round-trip-a-column-axis-metric-sort-between-library-and-the-desktop-designer",
+      "source_path": "Core Functional Flows > [AC5] Round-trip a column-axis metric sort between Library and the desktop designer",
+      "statement": "[AC5] Round-trip a column-axis metric sort between Library and the desktop designer"
+    },
+    {
+      "obligation_id": "O-016",
+      "source_leaf_id": "core-functional-flows-saved-column-axis-metric-sort-re-applies-after-re-open-and-re-execute",
+      "source_path": "Core Functional Flows > Saved column-axis metric sort re-applies after re-open and re-execute",
+      "statement": "Saved column-axis metric sort re-applies after re-open and re-execute"
+    },
+    {
+      "obligation_id": "O-017",
+      "source_leaf_id": "core-functional-flows-equal-metric-values-fall-through-to-the-next-criterion-then-the-default-order",
+      "source_path": "Core Functional Flows > Equal metric values fall through to the next criterion then the default order",
+      "statement": "Equal metric values fall through to the next criterion then the default order"
+    },
+    {
+      "obligation_id": "O-018",
+      "source_leaf_id": "core-functional-flows-total-and-subtotal-placement-under-a-column-axis-metric-sort-matches-the-desktop-designer-or-the-divergence-is-recorded",
+      "source_path": "Core Functional Flows > Total and subtotal placement under a column-axis metric sort matches the desktop designer or the divergence is recorded",
+      "statement": "Total and subtotal placement under a column-axis metric sort matches the desktop designer or the divergence is recorded"
+    },
+    {
+      "obligation_id": "O-019",
+      "source_leaf_id": "core-functional-flows-the-column-axis-metric-sort-keys-off-the-selected-metric-within-the-chosen-row-context",
+      "source_path": "Core Functional Flows > The column-axis metric sort keys off the selected metric within the chosen row context",
+      "statement": "The column-axis metric sort keys off the selected metric within the chosen row context"
+    },
+    {
+      "obligation_id": "O-020",
+      "source_leaf_id": "core-functional-flows-ac6-confirm-library-column-axis-sort-parity-across-direction-ties-and-persistence",
+      "source_path": "Core Functional Flows > [AC6] Confirm Library column-axis sort parity across direction, ties, and persistence",
+      "statement": "[AC6] Confirm Library column-axis sort parity across direction, ties, and persistence"
+    },
+    {
+      "obligation_id": "O-021",
+      "source_leaf_id": "core-functional-flows-confirm-which-parity-elements-are-actually-present-in-the-build-under-test",
+      "source_path": "Core Functional Flows > Confirm which parity elements are actually present in the build under test",
+      "statement": "Confirm which parity elements are actually present in the build under test"
+    },
+    {
+      "obligation_id": "O-022",
+      "source_leaf_id": "core-functional-flows-hierarchical-sort-checkbox-shows-only-when-the-hierarchical-preference-is-neither-off-nor-unset",
+      "source_path": "Core Functional Flows > Hierarchical-sort checkbox shows only when the hierarchical preference is neither off nor unset",
+      "statement": "Hierarchical-sort checkbox shows only when the hierarchical preference is neither off nor unset"
+    },
+    {
+      "obligation_id": "O-023",
+      "source_leaf_id": "core-functional-flows-submitting-the-sort-carries-the-hierarchical-flag-matching-the-checked-state",
+      "source_path": "Core Functional Flows > Submitting the sort carries the hierarchical flag matching the checked state",
+      "statement": "Submitting the sort carries the hierarchical flag matching the checked state"
+    },
+    {
+      "obligation_id": "O-024",
+      "source_leaf_id": "core-functional-flows-hierarchical-sort-checkbox-appears-only-for-reports-with-hierarchical-attributes",
+      "source_path": "Core Functional Flows > Hierarchical-sort checkbox appears only for reports with hierarchical attributes",
+      "statement": "Hierarchical-sort checkbox appears only for reports with hierarchical attributes"
+    },
+    {
+      "obligation_id": "O-025",
+      "source_leaf_id": "core-functional-flows-the-generated-column-axis-sort-key-follows-the-documented-marker-layout",
+      "source_path": "Core Functional Flows > The generated column-axis sort key follows the documented marker layout",
+      "statement": "The generated column-axis sort key follows the documented marker layout"
+    },
+    {
+      "obligation_id": "O-026",
+      "source_leaf_id": "core-functional-flows-the-option-label-shows-the-metric-name-then-the-row-element-path",
+      "source_path": "Core Functional Flows > The option label shows the metric name then the row element path",
+      "statement": "The option label shows the metric name then the row element path"
+    },
+    {
+      "obligation_id": "O-027",
+      "source_leaf_id": "core-functional-flows-the-sort-data-response-places-column-axis-entries-in-the-existing-columns-array",
+      "source_path": "Core Functional Flows > The sort-data response places column-axis entries in the existing columns array",
+      "statement": "The sort-data response places column-axis entries in the existing columns array"
+    },
+    {
+      "obligation_id": "O-028",
+      "source_leaf_id": "core-functional-flows-the-row-element-identifier-list-is-semicolon-separated-with-ancestors-first",
+      "source_path": "Core Functional Flows > The row element identifier list is semicolon-separated with ancestors first",
+      "statement": "The row element identifier list is semicolon-separated with ancestors first"
+    },
+    {
+      "obligation_id": "O-029",
+      "source_leaf_id": "core-functional-flows-only-bottom-level-metric-column-headers-become-sort-candidates",
+      "source_path": "Core Functional Flows > Only bottom-level metric column headers become sort candidates",
+      "statement": "Only bottom-level metric column headers become sort candidates"
+    },
+    {
+      "obligation_id": "O-030",
+      "source_leaf_id": "core-functional-flows-define-and-apply-a-column-axis-metric-sort-on-a-dashboard-modern-grid",
+      "source_path": "Core Functional Flows > Define and apply a column-axis metric sort on a Dashboard modern grid",
+      "statement": "Define and apply a column-axis metric sort on a Dashboard modern grid"
+    },
+    {
+      "obligation_id": "O-031",
+      "source_leaf_id": "core-functional-flows-re-choose-the-metric-and-criteria-on-a-modern-grid-and-re-apply",
+      "source_path": "Core Functional Flows > Re-choose the metric and criteria on a modern grid and re-apply",
+      "statement": "Re-choose the metric and criteria on a modern grid and re-apply"
+    },
+    {
+      "obligation_id": "O-032",
+      "source_leaf_id": "core-functional-flows-open-a-dashboard-whose-modern-grid-has-a-saved-column-axis-metric-sort",
+      "source_path": "Core Functional Flows > Open a Dashboard whose modern grid has a saved column-axis metric sort",
+      "statement": "Open a Dashboard whose modern grid has a saved column-axis metric sort"
+    },
+    {
+      "obligation_id": "O-033",
+      "source_leaf_id": "core-functional-flows-re-sort-a-consumed-dashboard-modern-grid-from-the-right-click-entry-point",
+      "source_path": "Core Functional Flows > Re-sort a consumed Dashboard modern grid from the right-click entry point",
+      "statement": "Re-sort a consumed Dashboard modern grid from the right-click entry point"
+    },
+    {
+      "obligation_id": "O-034",
+      "source_leaf_id": "core-functional-flows-sort-the-column-axis-attribute-elements-by-the-attribute-ascending",
+      "source_path": "Core Functional Flows > Sort the column-axis attribute elements by the attribute ascending",
+      "statement": "Sort the column-axis attribute elements by the attribute ascending"
+    },
+    {
+      "obligation_id": "O-035",
+      "source_leaf_id": "core-functional-flows-sort-the-column-axis-attribute-elements-by-the-attribute-descending",
+      "source_path": "Core Functional Flows > Sort the column-axis attribute elements by the attribute descending",
+      "statement": "Sort the column-axis attribute elements by the attribute descending"
+    },
+    {
+      "obligation_id": "O-036",
+      "source_leaf_id": "core-functional-flows-sort-a-multi-level-column-axis-attribute-and-by-display-form",
+      "source_path": "Core Functional Flows > Sort a multi-level column-axis attribute and by display form",
+      "statement": "Sort a multi-level column-axis attribute and by display form"
+    },
+    {
+      "obligation_id": "O-037",
+      "source_leaf_id": "core-functional-flows-open-a-report-with-a-saved-attribute-column-sort-and-confirm-it-renders",
+      "source_path": "Core Functional Flows > Open a report with a saved attribute column sort and confirm it renders",
+      "statement": "Open a report with a saved attribute column sort and confirm it renders"
+    },
+    {
+      "obligation_id": "O-038",
+      "source_leaf_id": "core-functional-flows-open-a-dashboard-modern-grid-with-a-saved-attribute-column-sort",
+      "source_path": "Core Functional Flows > Open a Dashboard modern grid with a saved attribute column sort",
+      "statement": "Open a Dashboard modern grid with a saved attribute column sort"
+    },
+    {
+      "obligation_id": "O-039",
+      "source_leaf_id": "core-functional-flows-define-a-column-axis-metric-sort-in-the-bi-web-advanced-sort-editor",
+      "source_path": "Core Functional Flows > Define a column-axis metric sort in the BI Web Advanced Sort editor",
+      "statement": "Define a column-axis metric sort in the BI Web Advanced Sort editor"
+    },
+    {
+      "obligation_id": "O-040",
+      "source_leaf_id": "core-functional-flows-define-an-attribute-column-sort-in-the-bi-web-advanced-sort-editor",
+      "source_path": "Core Functional Flows > Define an attribute column sort in the BI Web Advanced Sort editor",
+      "statement": "Define an attribute column sort in the BI Web Advanced Sort editor"
+    },
+    {
+      "obligation_id": "O-041",
+      "source_leaf_id": "error-handling-recovery-advanced-sort-opens-without-crashing-when-stored-sort-data-is-absent",
+      "source_path": "Error Handling / Recovery > Advanced Sort opens without crashing when stored sort data is absent",
+      "statement": "Advanced Sort opens without crashing when stored sort data is absent"
+    },
+    {
+      "obligation_id": "O-042",
+      "source_leaf_id": "error-handling-recovery-advanced-sort-handles-a-missing-axis-items-collection-without-error",
+      "source_path": "Error Handling / Recovery > Advanced Sort handles a missing axis-items collection without error",
+      "statement": "Advanced Sort handles a missing axis-items collection without error"
+    },
+    {
+      "obligation_id": "O-043",
+      "source_leaf_id": "error-handling-recovery-sort-data-fetch-returns-empty-and-the-editor-falls-back-without-a-two-level-selector",
+      "source_path": "Error Handling / Recovery > Sort-data fetch returns empty and the editor falls back without a two-level selector",
+      "statement": "Sort-data fetch returns empty and the editor falls back without a two-level selector"
+    },
+    {
+      "obligation_id": "O-044",
+      "source_leaf_id": "regression-known-risks-existing-attribute-column-sort-still-works-unchanged",
+      "source_path": "Regression / Known Risks > Existing attribute column sort still works unchanged",
+      "statement": "Existing attribute column sort still works unchanged"
+    },
+    {
+      "obligation_id": "O-045",
+      "source_leaf_id": "regression-known-risks-metrics-on-rows-report-still-shows-the-flat-dropdown-with-no-two-level-selector",
+      "source_path": "Regression / Known Risks > Metrics-on-rows report still shows the flat dropdown with no two-level selector",
+      "statement": "Metrics-on-rows report still shows the flat dropdown with no two-level selector"
+    },
+    {
+      "obligation_id": "O-046",
+      "source_leaf_id": "regression-known-risks-attribute-and-row-metric-enumeration-is-unchanged-on-the-shared-sort-editor-path",
+      "source_path": "Regression / Known Risks > Attribute and row-metric enumeration is unchanged on the shared sort-editor path",
+      "statement": "Attribute and row-metric enumeration is unchanged on the shared sort-editor path"
+    },
+    {
+      "obligation_id": "O-047",
+      "source_leaf_id": "regression-known-risks-only-the-advanced-sort-editor-path-changes-and-unrelated-report-behaviors-stay-intact",
+      "source_path": "Regression / Known Risks > Only the Advanced Sort editor path changes and unrelated report behaviors stay intact",
+      "statement": "Only the Advanced Sort editor path changes and unrelated report behaviors stay intact"
+    },
+    {
+      "obligation_id": "O-048",
+      "source_leaf_id": "regression-known-risks-the-new-metric-sort-does-not-break-attribute-column-sort-on-a-report",
+      "source_path": "Regression / Known Risks > The new metric sort does not break attribute column sort on a Report",
+      "statement": "The new metric sort does not break attribute column sort on a Report"
+    },
+    {
+      "obligation_id": "O-049",
+      "source_leaf_id": "regression-known-risks-the-new-metric-sort-does-not-break-attribute-column-sort-on-a-dashboard-modern-grid",
+      "source_path": "Regression / Known Risks > The new metric sort does not break attribute column sort on a Dashboard modern grid",
+      "statement": "The new metric sort does not break attribute column sort on a Dashboard modern grid"
+    },
+    {
+      "obligation_id": "O-050",
+      "source_leaf_id": "regression-known-risks-bi-web-attribute-and-metric-column-sort-both-render-after-the-change",
+      "source_path": "Regression / Known Risks > BI Web attribute and metric column sort both render after the change",
+      "statement": "BI Web attribute and metric column sort both render after the change"
+    },
+    {
+      "obligation_id": "O-051",
+      "source_leaf_id": "regression-known-risks-positive-dashboard-modern-grid-sort-is-pending-design-owner-confirmation",
+      "source_path": "Regression / Known Risks > Positive Dashboard modern-grid sort is pending design-owner confirmation",
+      "statement": "Positive Dashboard modern-grid sort is pending design-owner confirmation"
+    },
+    {
+      "obligation_id": "O-052",
+      "source_leaf_id": "regression-known-risks-modern-grid-in-a-dashboard-shows-no-column-axis-metric-sort-options",
+      "source_path": "Regression / Known Risks > Modern grid in a Dashboard shows no column-axis metric sort options",
+      "statement": "Modern grid in a Dashboard shows no column-axis metric sort options"
+    },
+    {
+      "obligation_id": "O-053",
+      "source_leaf_id": "regression-known-risks-old-web-offers-no-two-level-metric-sort",
+      "source_path": "Regression / Known Risks > Old Web offers no two-level metric sort",
+      "statement": "Old Web offers no two-level metric sort"
+    },
+    {
+      "obligation_id": "O-054",
+      "source_leaf_id": "regression-known-risks-three-design-doc-figures-need-manual-visual-confirmation-against-the-built-sort-editor",
+      "source_path": "Regression / Known Risks > Three design-doc figures need manual visual confirmation against the built sort editor",
+      "statement": "Three design-doc figures need manual visual confirmation against the built sort editor"
+    },
+    {
+      "obligation_id": "O-055",
+      "source_leaf_id": "compatibility-pre-26-08-build-does-not-send-the-column-metric-request-or-render-the-two-level-selector",
+      "source_path": "Compatibility > Pre-26.08 build does not send the column-metric request or render the two-level selector",
+      "statement": "Pre-26.08 build does not send the column-metric request or render the two-level selector"
+    },
+    {
+      "obligation_id": "O-056",
+      "source_leaf_id": "compatibility-the-26-08-build-enables-the-feature-while-the-server-sort-protocol-stays-unchanged",
+      "source_path": "Compatibility > The 26.08 build enables the feature while the server sort protocol stays unchanged",
+      "statement": "The 26.08 build enables the feature while the server sort protocol stays unchanged"
+    },
+    {
+      "obligation_id": "O-057",
+      "source_leaf_id": "compatibility-confirm-which-parity-elements-the-26-08-build-delivers-against-the-26-09-customer-parity-target",
+      "source_path": "Compatibility > Confirm which parity elements the 26.08 build delivers against the 26.09 customer-parity target",
+      "statement": "Confirm which parity elements the 26.08 build delivers against the 26.09 customer-parity target"
+    },
+    {
+      "obligation_id": "O-058",
+      "source_leaf_id": "compatibility-the-column-axis-metric-sort-behaves-consistently-across-report-dashboard-modern-grid-and-bi-web",
+      "source_path": "Compatibility > The column-axis metric sort behaves consistently across Report, Dashboard modern grid, and BI Web",
+      "statement": "The column-axis metric sort behaves consistently across Report, Dashboard modern grid, and BI Web"
+    },
+    {
+      "obligation_id": "O-059",
+      "source_leaf_id": "compatibility-a-saved-column-axis-metric-sort-renders-on-every-enabled-surface-it-was-saved-on",
+      "source_path": "Compatibility > A saved column-axis metric sort renders on every enabled surface it was saved on",
+      "statement": "A saved column-axis metric sort renders on every enabled surface it was saved on"
+    },
+    {
+      "obligation_id": "O-060",
+      "source_leaf_id": "security-a-user-without-report-edit-permission-cannot-define-a-column-axis-metric-sort",
+      "source_path": "Security > A user without report edit permission cannot define a column-axis metric sort",
+      "statement": "A user without report edit permission cannot define a column-axis metric sort"
+    },
+    {
+      "obligation_id": "O-061",
+      "source_leaf_id": "security-a-standard-library-author-can-open-and-apply-the-column-axis-metric-sort",
+      "source_path": "Security > A standard Library author can open and apply the column-axis metric sort",
+      "statement": "A standard Library author can open and apply the column-axis metric sort"
+    },
+    {
+      "obligation_id": "O-062",
+      "source_leaf_id": "i18n-new-sort-editor-labels-render-as-localized-strings-not-raw-string-keys",
+      "source_path": "i18n > New sort-editor labels render as localized strings, not raw string keys",
+      "statement": "New sort-editor labels render as localized strings, not raw string keys"
+    },
+    {
+      "obligation_id": "O-063",
+      "source_leaf_id": "i18n-the-two-level-selector-labels-render-correctly-in-the-german-locale",
+      "source_path": "i18n > The two-level selector labels render correctly in the German locale",
+      "statement": "The two-level selector labels render correctly in the German locale"
+    },
+    {
+      "obligation_id": "O-064",
+      "source_leaf_id": "i18n-the-two-level-selector-labels-render-correctly-in-the-english-locale",
+      "source_path": "i18n > The two-level selector labels render correctly in the English locale",
+      "statement": "The two-level selector labels render correctly in the English locale"
+    },
+    {
+      "obligation_id": "O-065",
+      "source_leaf_id": "accessibility-the-two-level-selector-is-operable-by-keyboard-alone",
+      "source_path": "Accessibility > The two-level selector is operable by keyboard alone",
+      "statement": "The two-level selector is operable by keyboard alone"
+    },
+    {
+      "obligation_id": "O-066",
+      "source_leaf_id": "accessibility-the-two-level-selector-controls-expose-descriptive-labels-to-assistive-tools",
+      "source_path": "Accessibility > The two-level selector controls expose descriptive labels to assistive tools",
+      "statement": "The two-level selector controls expose descriptive labels to assistive tools"
+    },
+    {
+      "obligation_id": "O-067",
+      "source_leaf_id": "performance-resilience-the-two-level-selector-opens-responsively-on-a-wide-column-metric-report",
+      "source_path": "Performance / Resilience > The two-level selector opens responsively on a wide column-metric report",
+      "statement": "The two-level selector opens responsively on a wide column-metric report"
+    },
+    {
+      "obligation_id": "O-068",
+      "source_leaf_id": "performance-resilience-applying-a-column-axis-metric-sort-stays-responsive-on-a-large-dataset",
+      "source_path": "Performance / Resilience > Applying a column-axis metric sort stays responsive on a large dataset",
+      "statement": "Applying a column-axis metric sort stays responsive on a large dataset"
+    },
+    {
+      "obligation_id": "O-069",
+      "source_leaf_id": "out-of-scope-assumptions-attribute-on-columns-sort-is-in-scope-as-positive-and-regression-coverage-not-an-exclusion",
+      "source_path": "Out of Scope / Assumptions > Attribute-on-columns sort is in scope as positive and regression coverage, not an exclusion",
+      "statement": "Attribute-on-columns sort is in scope as positive and regression coverage, not an exclusion"
+    },
+    {
+      "obligation_id": "O-070",
+      "source_leaf_id": "out-of-scope-assumptions-old-web-positive-coverage-is-excluded-by-design",
+      "source_path": "Out of Scope / Assumptions > Old Web positive coverage is excluded by design",
+      "statement": "Old Web positive coverage is excluded by design"
+    },
+    {
+      "obligation_id": "O-071",
+      "source_leaf_id": "out-of-scope-assumptions-the-existing-attribute-sort-is-not-redesigned",
+      "source_path": "Out of Scope / Assumptions > The existing attribute sort is not redesigned",
+      "statement": "The existing attribute sort is not redesigned"
+    },
+    {
+      "obligation_id": "O-072",
+      "source_leaf_id": "out-of-scope-assumptions-the-broader-library-versus-workstation-parity-gap-is-tracked-under-the-26-09-customer-request",
+      "source_path": "Out of Scope / Assumptions > The broader Library-versus-Workstation parity gap is tracked under the 26.09 customer request",
+      "statement": "The broader Library-versus-Workstation parity gap is tracked under the 26.09 customer request"
+    },
+    {
+      "obligation_id": "O-073",
+      "source_leaf_id": "out-of-scope-assumptions-view-filter-grid-sort-is-a-separate-completed-feature",
+      "source_path": "Out of Scope / Assumptions > View Filter Grid sort is a separate completed feature",
+      "statement": "View Filter Grid sort is a separate completed feature"
+    },
+    {
+      "obligation_id": "O-074",
+      "source_leaf_id": "out-of-scope-assumptions-adjacent-sorting-requests-are-out-of-delivery-scope",
+      "source_path": "Out of Scope / Assumptions > Adjacent sorting requests are out of delivery scope",
+      "statement": "Adjacent sorting requests are out of delivery scope"
+    },
+    {
+      "obligation_id": "O-075",
+      "source_leaf_id": "out-of-scope-assumptions-the-server-side-sort-protocol-is-reused-and-not-exercised",
+      "source_path": "Out of Scope / Assumptions > The server-side sort protocol is reused and not exercised",
+      "statement": "The server-side sort protocol is reused and not exercised"
+    },
+    {
+      "obligation_id": "O-076",
+      "source_leaf_id": "out-of-scope-assumptions-desktop-designer-reference-values-are-confirm-on-build-open-questions",
+      "source_path": "Out of Scope / Assumptions > Desktop-designer reference values are confirm-on-build open questions",
+      "statement": "Desktop-designer reference values are confirm-on-build open questions"
+    }
+  ]
+}

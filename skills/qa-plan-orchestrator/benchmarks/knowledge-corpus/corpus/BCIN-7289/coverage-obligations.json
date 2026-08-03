@@ -1,0 +1,465 @@
+{
+  "case_id": "BCIN-7289",
+  "dispositions": [
+    {
+      "disposition": "mapped",
+      "evidence": "EndToEnd > Happy path: Embed a report in the plugin and view its data",
+      "leaf_id": "endtoend-happy-path-embed-a-report-in-the-plugin-and-view-its-data",
+      "obligation_id": "O-001",
+      "scenario_id": "S-001"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "EndToEnd > Interruption: Network connection drops during report data load",
+      "leaf_id": "endtoend-interruption-network-connection-drops-during-report-data-load",
+      "obligation_id": "O-002",
+      "scenario_id": "S-002"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "EndToEnd > Error recovery: Report access revoked while plugin is open",
+      "leaf_id": "endtoend-error-recovery-report-access-revoked-while-plugin-is-open",
+      "obligation_id": "O-003",
+      "scenario_id": "S-003"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "Core Functional Flows > Configure an embedded report from the plugin settings panel",
+      "leaf_id": "core-functional-flows-configure-an-embedded-report-from-the-plugin-settings-panel",
+      "obligation_id": "O-004",
+      "scenario_id": "S-004"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "Core Functional Flows > Apply a filter to the embedded report from within the plugin canvas",
+      "leaf_id": "core-functional-flows-apply-a-filter-to-the-embedded-report-from-within-the-plugin-canvas",
+      "obligation_id": "O-005",
+      "scenario_id": "S-005"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "Error Handling / Recovery > Show an inline error when the embedded report source is unreachable",
+      "leaf_id": "error-handling-recovery-show-an-inline-error-when-the-embedded-report-source-is-unreachable",
+      "obligation_id": "O-006",
+      "scenario_id": "S-006"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "Error Handling / Recovery > Show a configuration error when the embedded report is deleted from the source",
+      "leaf_id": "error-handling-recovery-show-a-configuration-error-when-the-embedded-report-is-deleted-from-the-source",
+      "obligation_id": "O-007",
+      "scenario_id": "S-007"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "Regression / Known Risks > Embedded report frame stays within plugin canvas boundaries after resize",
+      "leaf_id": "regression-known-risks-embedded-report-frame-stays-within-plugin-canvas-boundaries-after-resize",
+      "obligation_id": "O-008",
+      "scenario_id": "S-008"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "Regression / Known Risks > Embedded report data matches the standalone report view",
+      "leaf_id": "regression-known-risks-embedded-report-data-matches-the-standalone-report-view",
+      "obligation_id": "O-009",
+      "scenario_id": "S-009"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "Compatibility > Embedded report renders correctly across all supported browsers",
+      "leaf_id": "compatibility-embedded-report-renders-correctly-across-all-supported-browsers",
+      "obligation_id": "O-010",
+      "scenario_id": "S-010"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "Compatibility > Plugin with embedded report loads on the minimum supported framework version",
+      "leaf_id": "compatibility-plugin-with-embedded-report-loads-on-the-minimum-supported-framework-version",
+      "obligation_id": "O-011",
+      "scenario_id": "S-011"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "Security > User without report permission cannot view embedded report data",
+      "leaf_id": "security-user-without-report-permission-cannot-view-embedded-report-data",
+      "obligation_id": "O-012",
+      "scenario_id": "S-012"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "Security > Embedded report URL parameters do not expose authentication credentials",
+      "leaf_id": "security-embedded-report-url-parameters-do-not-expose-authentication-credentials",
+      "obligation_id": "O-013",
+      "scenario_id": "S-013"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "i18n > Date and numeric values in the embedded report match the configured locale",
+      "leaf_id": "i18n-date-and-numeric-values-in-the-embedded-report-match-the-configured-locale",
+      "obligation_id": "O-014",
+      "scenario_id": "S-014"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "i18n > Status messages in the embed frame appear in the configured display language",
+      "leaf_id": "i18n-status-messages-in-the-embed-frame-appear-in-the-configured-display-language",
+      "obligation_id": "O-015",
+      "scenario_id": "S-015"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "Accessibility > All interactive controls in the embedded report are reachable via keyboard",
+      "leaf_id": "accessibility-all-interactive-controls-in-the-embedded-report-are-reachable-via-keyboard",
+      "obligation_id": "O-016",
+      "scenario_id": "S-016"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "Accessibility > Report data table is announced correctly when navigated by screen reader",
+      "leaf_id": "accessibility-report-data-table-is-announced-correctly-when-navigated-by-screen-reader",
+      "obligation_id": "O-017",
+      "scenario_id": "S-017"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "Performance / Resilience > Embedded report initial data load completes within the target time threshold",
+      "leaf_id": "performance-resilience-embedded-report-initial-data-load-completes-within-the-target-time-threshold",
+      "obligation_id": "O-018",
+      "scenario_id": "S-018"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "Performance / Resilience > Embedded report with a large result set does not cause browser tab unresponsiveness",
+      "leaf_id": "performance-resilience-embedded-report-with-a-large-result-set-does-not-cause-browser-tab-unresponsiveness",
+      "obligation_id": "O-019",
+      "scenario_id": "S-019"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "Out of Scope / Assumptions > Editing report chart configuration from within the embedded plugin frame",
+      "leaf_id": "out-of-scope-assumptions-editing-report-chart-configuration-from-within-the-embedded-plugin-frame",
+      "obligation_id": "O-020",
+      "scenario_id": "S-020"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "Out of Scope / Assumptions > Exporting report data to a file format from within the plugin embed frame",
+      "leaf_id": "out-of-scope-assumptions-exporting-report-data-to-a-file-format-from-within-the-plugin-embed-frame",
+      "obligation_id": "O-021",
+      "scenario_id": "S-021"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "Platform > Workstation desktop client displays the plugin with embedded report correctly",
+      "leaf_id": "platform-workstation-desktop-client-displays-the-plugin-with-embedded-report-correctly",
+      "obligation_id": "O-022",
+      "scenario_id": "S-022"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "Upgrade > Embedded report plugin configuration persists after a minor version upgrade",
+      "leaf_id": "upgrade-embedded-report-plugin-configuration-persists-after-a-minor-version-upgrade",
+      "obligation_id": "O-023",
+      "scenario_id": "S-023"
+    },
+    {
+      "disposition": "mapped",
+      "evidence": "Pendo > Analytics events are recorded when a user opens the plugin with an embedded report",
+      "leaf_id": "pendo-analytics-events-are-recorded-when-a-user-opens-the-plugin-with-an-embedded-report",
+      "obligation_id": "O-024",
+      "scenario_id": "S-024"
+    }
+  ],
+  "leaves": [
+    {
+      "id": "endtoend-happy-path-embed-a-report-in-the-plugin-and-view-its-data",
+      "iterates": [],
+      "path": "EndToEnd > Happy path: Embed a report in the plugin and view its data",
+      "text": "Happy path: Embed a report in the plugin and view its data"
+    },
+    {
+      "id": "endtoend-interruption-network-connection-drops-during-report-data-load",
+      "iterates": [],
+      "path": "EndToEnd > Interruption: Network connection drops during report data load",
+      "text": "Interruption: Network connection drops during report data load"
+    },
+    {
+      "id": "endtoend-error-recovery-report-access-revoked-while-plugin-is-open",
+      "iterates": [],
+      "path": "EndToEnd > Error recovery: Report access revoked while plugin is open",
+      "text": "Error recovery: Report access revoked while plugin is open"
+    },
+    {
+      "id": "core-functional-flows-configure-an-embedded-report-from-the-plugin-settings-panel",
+      "iterates": [],
+      "path": "Core Functional Flows > Configure an embedded report from the plugin settings panel",
+      "text": "Configure an embedded report from the plugin settings panel"
+    },
+    {
+      "id": "core-functional-flows-apply-a-filter-to-the-embedded-report-from-within-the-plugin-canvas",
+      "iterates": [],
+      "path": "Core Functional Flows > Apply a filter to the embedded report from within the plugin canvas",
+      "text": "Apply a filter to the embedded report from within the plugin canvas"
+    },
+    {
+      "id": "error-handling-recovery-show-an-inline-error-when-the-embedded-report-source-is-unreachable",
+      "iterates": [],
+      "path": "Error Handling / Recovery > Show an inline error when the embedded report source is unreachable",
+      "text": "Show an inline error when the embedded report source is unreachable"
+    },
+    {
+      "id": "error-handling-recovery-show-a-configuration-error-when-the-embedded-report-is-deleted-from-the-source",
+      "iterates": [],
+      "path": "Error Handling / Recovery > Show a configuration error when the embedded report is deleted from the source",
+      "text": "Show a configuration error when the embedded report is deleted from the source"
+    },
+    {
+      "id": "regression-known-risks-embedded-report-frame-stays-within-plugin-canvas-boundaries-after-resize",
+      "iterates": [],
+      "path": "Regression / Known Risks > Embedded report frame stays within plugin canvas boundaries after resize",
+      "text": "Embedded report frame stays within plugin canvas boundaries after resize"
+    },
+    {
+      "id": "regression-known-risks-embedded-report-data-matches-the-standalone-report-view",
+      "iterates": [],
+      "path": "Regression / Known Risks > Embedded report data matches the standalone report view",
+      "text": "Embedded report data matches the standalone report view"
+    },
+    {
+      "id": "compatibility-embedded-report-renders-correctly-across-all-supported-browsers",
+      "iterates": [],
+      "path": "Compatibility > Embedded report renders correctly across all supported browsers",
+      "text": "Embedded report renders correctly across all supported browsers"
+    },
+    {
+      "id": "compatibility-plugin-with-embedded-report-loads-on-the-minimum-supported-framework-version",
+      "iterates": [],
+      "path": "Compatibility > Plugin with embedded report loads on the minimum supported framework version",
+      "text": "Plugin with embedded report loads on the minimum supported framework version"
+    },
+    {
+      "id": "security-user-without-report-permission-cannot-view-embedded-report-data",
+      "iterates": [],
+      "path": "Security > User without report permission cannot view embedded report data",
+      "text": "User without report permission cannot view embedded report data"
+    },
+    {
+      "id": "security-embedded-report-url-parameters-do-not-expose-authentication-credentials",
+      "iterates": [],
+      "path": "Security > Embedded report URL parameters do not expose authentication credentials",
+      "text": "Embedded report URL parameters do not expose authentication credentials"
+    },
+    {
+      "id": "i18n-date-and-numeric-values-in-the-embedded-report-match-the-configured-locale",
+      "iterates": [],
+      "path": "i18n > Date and numeric values in the embedded report match the configured locale",
+      "text": "Date and numeric values in the embedded report match the configured locale"
+    },
+    {
+      "id": "i18n-status-messages-in-the-embed-frame-appear-in-the-configured-display-language",
+      "iterates": [],
+      "path": "i18n > Status messages in the embed frame appear in the configured display language",
+      "text": "Status messages in the embed frame appear in the configured display language"
+    },
+    {
+      "id": "accessibility-all-interactive-controls-in-the-embedded-report-are-reachable-via-keyboard",
+      "iterates": [],
+      "path": "Accessibility > All interactive controls in the embedded report are reachable via keyboard",
+      "text": "All interactive controls in the embedded report are reachable via keyboard"
+    },
+    {
+      "id": "accessibility-report-data-table-is-announced-correctly-when-navigated-by-screen-reader",
+      "iterates": [],
+      "path": "Accessibility > Report data table is announced correctly when navigated by screen reader",
+      "text": "Report data table is announced correctly when navigated by screen reader"
+    },
+    {
+      "id": "performance-resilience-embedded-report-initial-data-load-completes-within-the-target-time-threshold",
+      "iterates": [],
+      "path": "Performance / Resilience > Embedded report initial data load completes within the target time threshold",
+      "text": "Embedded report initial data load completes within the target time threshold"
+    },
+    {
+      "id": "performance-resilience-embedded-report-with-a-large-result-set-does-not-cause-browser-tab-unresponsiveness",
+      "iterates": [],
+      "path": "Performance / Resilience > Embedded report with a large result set does not cause browser tab unresponsiveness",
+      "text": "Embedded report with a large result set does not cause browser tab unresponsiveness"
+    },
+    {
+      "id": "out-of-scope-assumptions-editing-report-chart-configuration-from-within-the-embedded-plugin-frame",
+      "iterates": [],
+      "path": "Out of Scope / Assumptions > Editing report chart configuration from within the embedded plugin frame",
+      "text": "Editing report chart configuration from within the embedded plugin frame"
+    },
+    {
+      "id": "out-of-scope-assumptions-exporting-report-data-to-a-file-format-from-within-the-plugin-embed-frame",
+      "iterates": [],
+      "path": "Out of Scope / Assumptions > Exporting report data to a file format from within the plugin embed frame",
+      "text": "Exporting report data to a file format from within the plugin embed frame"
+    },
+    {
+      "id": "platform-workstation-desktop-client-displays-the-plugin-with-embedded-report-correctly",
+      "iterates": [],
+      "path": "Platform > Workstation desktop client displays the plugin with embedded report correctly",
+      "text": "Workstation desktop client displays the plugin with embedded report correctly"
+    },
+    {
+      "id": "upgrade-embedded-report-plugin-configuration-persists-after-a-minor-version-upgrade",
+      "iterates": [],
+      "path": "Upgrade > Embedded report plugin configuration persists after a minor version upgrade",
+      "text": "Embedded report plugin configuration persists after a minor version upgrade"
+    },
+    {
+      "id": "pendo-analytics-events-are-recorded-when-a-user-opens-the-plugin-with-an-embedded-report",
+      "iterates": [],
+      "path": "Pendo > Analytics events are recorded when a user opens the plugin with an embedded report",
+      "text": "Analytics events are recorded when a user opens the plugin with an embedded report"
+    }
+  ],
+  "obligations": [
+    {
+      "obligation_id": "O-001",
+      "source_leaf_id": "endtoend-happy-path-embed-a-report-in-the-plugin-and-view-its-data",
+      "source_path": "EndToEnd > Happy path: Embed a report in the plugin and view its data",
+      "statement": "Happy path: Embed a report in the plugin and view its data"
+    },
+    {
+      "obligation_id": "O-002",
+      "source_leaf_id": "endtoend-interruption-network-connection-drops-during-report-data-load",
+      "source_path": "EndToEnd > Interruption: Network connection drops during report data load",
+      "statement": "Interruption: Network connection drops during report data load"
+    },
+    {
+      "obligation_id": "O-003",
+      "source_leaf_id": "endtoend-error-recovery-report-access-revoked-while-plugin-is-open",
+      "source_path": "EndToEnd > Error recovery: Report access revoked while plugin is open",
+      "statement": "Error recovery: Report access revoked while plugin is open"
+    },
+    {
+      "obligation_id": "O-004",
+      "source_leaf_id": "core-functional-flows-configure-an-embedded-report-from-the-plugin-settings-panel",
+      "source_path": "Core Functional Flows > Configure an embedded report from the plugin settings panel",
+      "statement": "Configure an embedded report from the plugin settings panel"
+    },
+    {
+      "obligation_id": "O-005",
+      "source_leaf_id": "core-functional-flows-apply-a-filter-to-the-embedded-report-from-within-the-plugin-canvas",
+      "source_path": "Core Functional Flows > Apply a filter to the embedded report from within the plugin canvas",
+      "statement": "Apply a filter to the embedded report from within the plugin canvas"
+    },
+    {
+      "obligation_id": "O-006",
+      "source_leaf_id": "error-handling-recovery-show-an-inline-error-when-the-embedded-report-source-is-unreachable",
+      "source_path": "Error Handling / Recovery > Show an inline error when the embedded report source is unreachable",
+      "statement": "Show an inline error when the embedded report source is unreachable"
+    },
+    {
+      "obligation_id": "O-007",
+      "source_leaf_id": "error-handling-recovery-show-a-configuration-error-when-the-embedded-report-is-deleted-from-the-source",
+      "source_path": "Error Handling / Recovery > Show a configuration error when the embedded report is deleted from the source",
+      "statement": "Show a configuration error when the embedded report is deleted from the source"
+    },
+    {
+      "obligation_id": "O-008",
+      "source_leaf_id": "regression-known-risks-embedded-report-frame-stays-within-plugin-canvas-boundaries-after-resize",
+      "source_path": "Regression / Known Risks > Embedded report frame stays within plugin canvas boundaries after resize",
+      "statement": "Embedded report frame stays within plugin canvas boundaries after resize"
+    },
+    {
+      "obligation_id": "O-009",
+      "source_leaf_id": "regression-known-risks-embedded-report-data-matches-the-standalone-report-view",
+      "source_path": "Regression / Known Risks > Embedded report data matches the standalone report view",
+      "statement": "Embedded report data matches the standalone report view"
+    },
+    {
+      "obligation_id": "O-010",
+      "source_leaf_id": "compatibility-embedded-report-renders-correctly-across-all-supported-browsers",
+      "source_path": "Compatibility > Embedded report renders correctly across all supported browsers",
+      "statement": "Embedded report renders correctly across all supported browsers"
+    },
+    {
+      "obligation_id": "O-011",
+      "source_leaf_id": "compatibility-plugin-with-embedded-report-loads-on-the-minimum-supported-framework-version",
+      "source_path": "Compatibility > Plugin with embedded report loads on the minimum supported framework version",
+      "statement": "Plugin with embedded report loads on the minimum supported framework version"
+    },
+    {
+      "obligation_id": "O-012",
+      "source_leaf_id": "security-user-without-report-permission-cannot-view-embedded-report-data",
+      "source_path": "Security > User without report permission cannot view embedded report data",
+      "statement": "User without report permission cannot view embedded report data"
+    },
+    {
+      "obligation_id": "O-013",
+      "source_leaf_id": "security-embedded-report-url-parameters-do-not-expose-authentication-credentials",
+      "source_path": "Security > Embedded report URL parameters do not expose authentication credentials",
+      "statement": "Embedded report URL parameters do not expose authentication credentials"
+    },
+    {
+      "obligation_id": "O-014",
+      "source_leaf_id": "i18n-date-and-numeric-values-in-the-embedded-report-match-the-configured-locale",
+      "source_path": "i18n > Date and numeric values in the embedded report match the configured locale",
+      "statement": "Date and numeric values in the embedded report match the configured locale"
+    },
+    {
+      "obligation_id": "O-015",
+      "source_leaf_id": "i18n-status-messages-in-the-embed-frame-appear-in-the-configured-display-language",
+      "source_path": "i18n > Status messages in the embed frame appear in the configured display language",
+      "statement": "Status messages in the embed frame appear in the configured display language"
+    },
+    {
+      "obligation_id": "O-016",
+      "source_leaf_id": "accessibility-all-interactive-controls-in-the-embedded-report-are-reachable-via-keyboard",
+      "source_path": "Accessibility > All interactive controls in the embedded report are reachable via keyboard",
+      "statement": "All interactive controls in the embedded report are reachable via keyboard"
+    },
+    {
+      "obligation_id": "O-017",
+      "source_leaf_id": "accessibility-report-data-table-is-announced-correctly-when-navigated-by-screen-reader",
+      "source_path": "Accessibility > Report data table is announced correctly when navigated by screen reader",
+      "statement": "Report data table is announced correctly when navigated by screen reader"
+    },
+    {
+      "obligation_id": "O-018",
+      "source_leaf_id": "performance-resilience-embedded-report-initial-data-load-completes-within-the-target-time-threshold",
+      "source_path": "Performance / Resilience > Embedded report initial data load completes within the target time threshold",
+      "statement": "Embedded report initial data load completes within the target time threshold"
+    },
+    {
+      "obligation_id": "O-019",
+      "source_leaf_id": "performance-resilience-embedded-report-with-a-large-result-set-does-not-cause-browser-tab-unresponsiveness",
+      "source_path": "Performance / Resilience > Embedded report with a large result set does not cause browser tab unresponsiveness",
+      "statement": "Embedded report with a large result set does not cause browser tab unresponsiveness"
+    },
+    {
+      "obligation_id": "O-020",
+      "source_leaf_id": "out-of-scope-assumptions-editing-report-chart-configuration-from-within-the-embedded-plugin-frame",
+      "source_path": "Out of Scope / Assumptions > Editing report chart configuration from within the embedded plugin frame",
+      "statement": "Editing report chart configuration from within the embedded plugin frame"
+    },
+    {
+      "obligation_id": "O-021",
+      "source_leaf_id": "out-of-scope-assumptions-exporting-report-data-to-a-file-format-from-within-the-plugin-embed-frame",
+      "source_path": "Out of Scope / Assumptions > Exporting report data to a file format from within the plugin embed frame",
+      "statement": "Exporting report data to a file format from within the plugin embed frame"
+    },
+    {
+      "obligation_id": "O-022",
+      "source_leaf_id": "platform-workstation-desktop-client-displays-the-plugin-with-embedded-report-correctly",
+      "source_path": "Platform > Workstation desktop client displays the plugin with embedded report correctly",
+      "statement": "Workstation desktop client displays the plugin with embedded report correctly"
+    },
+    {
+      "obligation_id": "O-023",
+      "source_leaf_id": "upgrade-embedded-report-plugin-configuration-persists-after-a-minor-version-upgrade",
+      "source_path": "Upgrade > Embedded report plugin configuration persists after a minor version upgrade",
+      "statement": "Embedded report plugin configuration persists after a minor version upgrade"
+    },
+    {
+      "obligation_id": "O-024",
+      "source_leaf_id": "pendo-analytics-events-are-recorded-when-a-user-opens-the-plugin-with-an-embedded-report",
+      "source_path": "Pendo > Analytics events are recorded when a user opens the plugin with an embedded report",
+      "statement": "Analytics events are recorded when a user opens the plugin with an embedded report"
+    }
+  ]
+}

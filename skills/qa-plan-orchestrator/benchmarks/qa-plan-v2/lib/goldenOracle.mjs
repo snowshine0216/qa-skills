@@ -9,6 +9,8 @@ import { findDuplicateCandidates } from '../../../scripts/lib/scenarioOps/duplic
 import { loadCalibrationReplaySets, buildCalibrationReplayManifest, scoreThreeTrialCalibration } from './calibrationReplay.mjs'
 import { buildCalibrationDiagnostic } from './calibrationDiagnostic.mjs'
 import { writeJsonAtomic } from '../../../../../lib/json-io.mjs'
+import { parseXmindLeaves } from './goldenLeaves.mjs'
+import { scorePlanSize } from './goldenScoring.mjs'
 
 // Task 4 extraction (design §5.2): calibration-replay manifest planning + its
 // loaders moved to calibrationReplay.mjs to keep this already-large module from
@@ -16,62 +18,12 @@ import { writeJsonAtomic } from '../../../../../lib/json-io.mjs'
 // Task 5: scoreThreeTrialCalibration (the six-result three-trial aggregation +
 // canonical-contract scorer) is re-exported the same way.
 export { loadCalibrationReplaySets, buildCalibrationReplayManifest, scoreThreeTrialCalibration }
+export { parseXmindLeaves, scorePlanSize }
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const RUBRIC_PATH = resolve(__dirname, '..', 'perPhase', 'graderPrompts', 'goldenOracle.md')
 const GOLDENS_DIR = resolve(__dirname, '..', 'goldens')
 const goldenXmindPath = (featureId) => join(GOLDENS_DIR, `${featureId}.xmind`)
-
-// Pure: a bullet is terminal (a leaf) iff no deeper-indented bullet immediately
-// follows it in document order — a same-or-shallower next bullet means it's a
-// sibling or an ancestor's sibling, not a child.
-function isTerminalBullet(bullet, nextBullet) {
-  return !nextBullet || nextBullet.indent <= bullet.indent
-}
-
-// Pure: one fold step of the indentation-tree walk. `ancestors` is the still-open
-// chain (indent strictly increasing); filtering to `indent < bullet.indent` closes
-// every ancestor at or deeper than this bullet — equivalent to popping a stack, but
-// via a new array (no mutation). `path` is this bullet's path-qualified key.
-function foldBulletIntoLeaves({ ancestors, leaves }, bullet, index, bullets) {
-  const openAncestors = ancestors.filter((a) => a.indent < bullet.indent)
-  const parentPath = openAncestors.length ? openAncestors[openAncestors.length - 1].path : []
-  const path = [...parentPath, bullet.text]
-  const nextAncestors = [...openAncestors, { indent: bullet.indent, path }]
-  const nextLeaves = isTerminalBullet(bullet, bullets[index + 1]) ? [...leaves, path.join(' > ')] : leaves
-  return { ancestors: nextAncestors, leaves: nextLeaves }
-}
-
-// Pure: xmind leaves = TERMINAL bullets in the xmindmark textual form (the branches a
-// senior QA enumerates that have no deeper-indented child bullet on a following line).
-// The real converter (@markxmind/markxmind-core) emits NO '#'/'##' heading lines —
-// every node, terminal or category, is a '-' bullet at some indentation depth; a
-// bullet immediately followed by a MORE-indented bullet is a category/dimension GROUP
-// and is excluded. Each surviving leaf is keyed by a path-qualified string
-// ("Parent > … > Leaf", joined from its ancestor bullet chain) so duplicate basenames
-// at different tree positions (e.g. two "Integer" metric-data-type leaves, one under
-// Sort Rows and one under Sort Columns) never collide under a shared identity — the
-// flat basename-only extraction previously flattened 147 bullets at ALL depths
-// (category branches, URLs, and 36 duplicate strings) into one colliding leaf set.
-// Converter decoration ("[S]" has-notes, "[F]" folded) is carried verbatim since the
-// judge is shown the same rendered string and must echo it back byte-for-byte.
-export function parseXmindLeaves(xmindMarkText) {
-  const bullets = String(xmindMarkText || '').split('\n')
-    .map((line) => line.match(/^(\s*)-\s+(.+)$/))
-    .filter(Boolean)
-    .map((m) => ({ indent: m[1].length, text: m[2].trim() }))
-
-  const { leaves } = bullets.reduce(
-    (state, bullet, index) => foldBulletIntoLeaves(state, bullet, index, bullets),
-    { ancestors: [], leaves: [] },
-  )
-  return leaves
-}
-
-export function scorePlanSize(planMarkdown) {
-  const text = String(planMarkdown || '')
-  return { scenarioCount: (text.match(/<P\d+>/g) || []).length, bytes: Buffer.byteLength(text) }
-}
 
 // ── Deterministic oracle credit (item 004): pure matchers ────────────────────
 

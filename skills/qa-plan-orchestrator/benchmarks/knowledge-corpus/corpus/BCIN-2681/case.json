@@ -1,0 +1,10 @@
+{
+  "approval": {
+    "approved_at": "2026-08-03T00:00:00.000Z",
+    "basis": "operator-approved-stage-5-pilot-set"
+  },
+  "as_of": "2026-08-03T00:00:00.000Z",
+  "case_id": "BCIN-2681",
+  "status": "approved",
+  "title": "System status schedule banner"
+}

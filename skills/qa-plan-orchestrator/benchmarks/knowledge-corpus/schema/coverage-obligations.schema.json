@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "knowledge-corpus-coverage-obligations.schema.json",
+  "type": "object",
+  "required": ["case_id", "leaves", "obligations", "dispositions"],
+  "properties": {
+    "case_id": { "type": "string" },
+    "leaves": { "type": "array", "items": { "type": "object", "required": ["id", "path"] } },
+    "obligations": { "type": "array", "items": { "type": "object", "required": ["obligation_id", "source_leaf_id", "statement"] } },
+    "dispositions": { "type": "array", "items": { "type": "object", "required": ["leaf_id", "disposition", "evidence"] } }
+  }
+}
