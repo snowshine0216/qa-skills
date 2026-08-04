@@ -60,7 +60,7 @@ Theme and control transitions are limited to color, border, and background chang
 
 ### Global shell
 
-The top bar retains the QA Knowledge identity, sync state, latest evaluation status, and sync action. A compact theme button sits before the sync action. It displays a moon or sun glyph plus an accessible label describing the action, such as `Switch to white theme`. Its pressed/current state is also machine-readable.
+The top bar retains the QA Knowledge identity, sync state, latest evaluation status, and sync action. A compact theme button sits before the sync action. It displays a moon or sun glyph and uses one exact assistive-technology contract: `aria-pressed="true"` if and only if the light theme is active. Its accessible name is always action-oriented—`Switch to white theme` while dark is active and `Switch to black theme` while light is active.
 
 Navigation remains a single horizontal row with the current view marked by color, type weight, and an underline. On narrow screens it remains horizontally scrollable instead of wrapping unpredictably.
 
@@ -85,16 +85,29 @@ Release inventory receives the main mockup-derived refinement:
 4. A toolbar contains a feature/artifact search and three filters: `All`, `Needs attention`, and `Resolved`.
 5. The main area remains a wide master-detail workspace. The inventory table optimizes scanning; the selected record remains visible in a persistent inspection pane.
 
-Search matches feature key, title, page ID, classification, knowledge disposition, XMind status, golden status, and generated artifact identifiers. Matching is case-insensitive and whitespace-trimmed.
+Search and filter behavior is bound to the current `/api/releases` view model:
 
-`Needs attention` includes a page when any of these conditions is true:
+| UI concept | Existing payload path | Accepted literals / normalization |
+|---|---|---|
+| Feature key | `page.feature_key` | Derived today by `releaseReader.mjs`; null becomes an empty search token |
+| Title | `page.title` | String; null becomes empty |
+| Page ID | `page.page_id` | Converted to string |
+| Classification | `page.classification` | Current values include `feature-qa-plan` and `feature-qa-summary`; any string is searchable |
+| Knowledge disposition | `page.knowledge_disposition` | Contract values are `staged`, `approved`, `rejected`, `not-eligible`, and `needs-review` |
+| XMind state | `page.xmind_status` | Derived values are exactly `blocked`, `converted`, and `not-attached` |
+| Golden state | `page.golden_status` | Derived values are exactly `approved`, `candidate`, and `not-admitted` |
+| Artifact IDs | `page.generated_artifacts[].artifact_id` | Existing joined artifact view; missing arrays become empty |
 
-- XMind status is `blocked`;
-- knowledge disposition is absent or not a live/approved terminal disposition;
-- golden status is neither `approved` nor explicitly not applicable;
-- a release-gate-relevant attachment remains unresolved.
+All searchable tokens are converted to strings, trimmed, joined, and compared case-insensitively. No nested field outside this table participates.
 
-`Resolved` is the inverse of `Needs attention`. The filter classification is derived entirely in the browser from the existing release payload; no API contract changes are required.
+`Needs attention` is true when any exact predicate is true:
+
+- `page.xmind_status === 'blocked'`;
+- `page.knowledge_disposition` is `staged` or `needs-review`;
+- `page.knowledge_disposition` is missing or not one of the five contract values;
+- `page.golden_status === 'candidate'`.
+
+`approved`, `rejected`, and `not-eligible` are terminal knowledge dispositions for this UI. `not-admitted` is a neutral golden state, not an error. `Resolved` is defined exactly as `!needsAttention(page)` after the normalization above. Attachment relevance is not independently inferred; unresolved release-gate attachments already produce `xmind_status: 'blocked'` in the current view model. The classification is derived entirely in the browser from named existing fields, so no API contract changes are required.
 
 If filtering hides the current table selection, the first visible result becomes selected. If no results remain, the detail pane displays a clear empty result instead of stale details. Clearing the query restores the complete inventory without a request.
 
@@ -127,7 +140,7 @@ Theme logic is split into pure transforms and effect boundaries:
 - storage reads/writes and root-attribute updates occur in small explicit functions.
 - the current theme flows through application state so rendering the button does not query ambient DOM state.
 
-`index.html` performs the smallest possible synchronous bootstrap before CSS presentation so a persisted light preference does not flash the dark theme. The full module then owns toggle events, persistence, state updates, and accessible control copy.
+`index.html` starts as `<html lang="en" data-theme="dark">` and loads an external classic script, `/theme-bootstrap.js`, before either stylesheet. The bootstrap performs only guarded storage access, accepts only exact `dark` or `light`, and updates the root attribute synchronously before first paint. It contains no imports, markup generation, or application state. This avoids a light-theme flash without weakening the content security policy. The full module then owns toggle events, persistence, state updates, and accessible control copy.
 
 If reading or writing storage throws, the dashboard remains usable. It applies the in-memory selection for the current page and does not surface a dashboard-level error for a noncritical preference failure.
 
@@ -147,7 +160,8 @@ Theme selection does not trigger any API request. Release search/filtering does 
 
 The implementation should avoid replacing one monolith with many arbitrary fragments. The proposed boundaries are:
 
-- `static/index.html`: document shell, stylesheet links, early theme bootstrap, application entry point.
+- `static/index.html`: document shell with a hard-coded dark root, external pre-paint bootstrap, stylesheet links, and application entry point.
+- `static/theme-bootstrap.js`: allowlisted blocking classic script that restores only an exact persisted `dark` or `light` value before CSS presentation.
 - `static/theme.css`: explicit dark/light tokens and theme-transition rules.
 - `static/styles.css`: shared shell, controls, operations-console components, view layouts, and responsive rules; keep below the repository's practical 200-line target by formatting related declarations compactly.
 - `static/theme.js`: pure theme transforms plus small storage/root effects.
@@ -157,16 +171,16 @@ The implementation should avoid replacing one monolith with many arbitrary fragm
 - `static/renderEvidence.js`: Artifacts, Evaluation, Retrieval, and Feedback renderers.
 - `static/render.js`: small view registry and complete-shell composition.
 - `static/app.js`: data loading, explicit state transitions, API effects, polling, and event delegation.
-- `server.mjs`: exact allowlist entries for the new static modules and stylesheet; arbitrary filesystem serving remains prohibited.
+- `server.mjs`: the complete final exact allowlist is `index.html`, `app.js`, `api.js`, `theme-bootstrap.js`, `theme.js`, `viewState.js`, `renderShared.js`, `renderInventory.js`, `renderEvidence.js`, `render.js`, `theme.css`, and `styles.css`. Arbitrary filesystem serving remains prohibited.
 
-The server API modules and schemas do not change.
+The server API modules and schemas do not change. The content security policy remains verbatim: `default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'`. The design adds no inline-script exception, nonce, `unsafe-inline`, wildcard path, or arbitrary static-file handler.
 
 ## Accessibility
 
 - The theme control has a visible glyph and a changing accessible name.
 - Status is never conveyed by color alone; text and existing badges remain.
 - All search, filter, review, select, and retrieval controls retain programmatic labels.
-- Selection uses `aria-current`, `aria-pressed`, or an equivalent appropriate state.
+- View selection uses `aria-current="page"`; release filters use `aria-pressed`; the theme control uses `aria-pressed="true"` exactly when light is active and `false` when dark is active.
 - Focus indicators remain highly visible in both themes.
 - Keyboard navigation must reach the theme toggle, all six views, filter controls, table/list selections, review controls, and retrieval actions.
 - Reduced-motion preferences suppress nonessential transitions.
@@ -180,6 +194,13 @@ The server API modules and schemas do not change.
 - API error: preserve the current view and show the existing error notice.
 - Sync error/partial/interrupted: retain existing retry and resume actions.
 - Missing preview/evaluation selection: retain explicit instructional empty states.
+
+Each state has an executable browser fixture:
+
+- after a successful initial load, route one artifact-preview request to a JSON `500`; selecting it must leave the artifact index and last good selection visible while adding the error notice;
+- route `/api/sync-runs` to return `partial`, `failed`, and `interrupted` fixture records in separate tests; `partial` and `failed` expose retry, `failed` and `interrupted` expose resume, and the matching mocked POST must return a queued run that restores progress UI;
+- open Artifacts without selecting a preview and Evaluation without selecting a run/case; each exact instructional empty state must be present;
+- enter a zero-result release query, verify the result context and reset action, activate reset, and verify all 17 fixture rows return.
 
 ## Testing strategy
 
@@ -212,8 +233,10 @@ The existing Playwright test suite adds assertions for:
 - toggle changes root theme, accessible name, and control state;
 - light selection survives reload;
 - dark can be restored and survives reload;
+- a persistent browser-context test selects light, closes the browser context, launches a new context with the same profile, and verifies light restoration; it repeats the close/relaunch proof for dark;
 - release search/filter results and selection behavior;
 - all existing sync, preview, approval, feedback, evaluation, and retrieval flows;
+- routed error fixtures prove last-good-state retention, retry/resume transitions, empty selections, and zero-result reset behavior described above;
 - no horizontal overflow at 768 px;
 - screenshots in both themes at desktop and tablet widths.
 
@@ -225,41 +248,51 @@ Automated tests are necessary but do not close visual acceptance. Before complet
 
 ### Fixture server
 
-Run the dashboard with isolated state so sync and feedback interactions do not touch normal operator state:
+Run the dashboard with isolated state so sync and feedback interactions do not touch normal operator state. The dark and light passes use separate state roots. Start the dark server first:
 
 ```bash
-node --input-type=module -e "import { startServer } from './tools/knowledge-dashboard/server.mjs'; await startServer({ stateRoot: './output/verification/knowledge-dashboard-enhancement/manual-state', port: 4319, syncMode: 'fixture' }); console.log('http://127.0.0.1:4319'); await new Promise(() => {})"
+node --input-type=module -e "import { startServer } from './tools/knowledge-dashboard/server.mjs'; await startServer({ stateRoot: './output/verification/knowledge-dashboard-enhancement/manual-state-dark', port: 4319, syncMode: 'fixture' }); console.log('http://127.0.0.1:4319'); await new Promise(() => {})"
 ```
+
+After the dark pass, stop that server and run the same command with `manual-state-light`. The separate state prevents dark-pass approval, feedback, and sync records from satisfying or contaminating the light pass.
 
 ### Required interaction pass
 
-Use a named session and snapshot-derived element references:
+Use a named persistent-profile session and snapshot-derived element references:
 
 ```bash
-playwright-cli -s=knowledge-inventory open http://127.0.0.1:4319
+playwright-cli -s=knowledge-inventory open --profile=output/verification/knowledge-dashboard-enhancement/manual-browser-profile http://127.0.0.1:4319
 playwright-cli -s=knowledge-inventory resize 1440 1000
 playwright-cli -s=knowledge-inventory localstorage-delete qa-knowledge-dashboard-theme
 playwright-cli -s=knowledge-inventory reload
 playwright-cli -s=knowledge-inventory snapshot
 ```
 
-The operator then performs and records this matrix:
+First verify the default dark state. After each required dark interaction, save the named screenshot and snapshot. Then close the CLI browser completely and reopen the same profile; dark must still be active:
 
-| Theme | View/workflow | Required interaction | Acceptance evidence |
+```bash
+playwright-cli -s=knowledge-inventory close
+playwright-cli -s=knowledge-inventory open --profile=output/verification/knowledge-dashboard-enhancement/manual-browser-profile http://127.0.0.1:4319
+playwright-cli -s=knowledge-inventory snapshot --filename=output/verification/knowledge-dashboard-enhancement/manual/dark-after-browser-restart.yaml
+```
+
+Use the theme button to select light, verify `playwright-cli -s=knowledge-inventory localstorage-get qa-knowledge-dashboard-theme` returns `light`, close the browser, start the isolated light fixture server, and reopen the same profile. Light must be active before any interaction. At the end of the light pass, switch back to dark and repeat the full close/reopen check so both stored values receive browser-restart evidence.
+
+The operator performs every row once in dark and once in light:
+
+| View/workflow | Required interaction in each theme | Acceptance evidence per theme |
 |---|---|---|---|
-| Dark | Overview | Inspect metrics, pipeline, evaluation drill-down, and keyboard focus order | `manual-dark-overview-1440.png` plus snapshot |
-| Dark | Release inventory | Search for `BCIN-8194`, select every filter, select a visible feature, inspect an artifact | `manual-dark-release-1440.png` plus post-interaction snapshot |
-| Dark | Knowledge artifacts | Search, select an artifact, inspect digest/content, submit isolated approval and feedback | `manual-dark-artifact-review-1440.png` |
-| Dark | Evaluation | Select a run, output artifact, and case | `manual-dark-evaluation-1440.png` |
-| Dark | Retrieval lab | Replay the selected case and inspect digest/trace | `manual-dark-retrieval-1440.png` |
-| Dark | Feedback | Confirm the isolated review events are visible and legible | `manual-dark-feedback-1440.png` |
-| Dark | Sync | Start fixture sync, observe disabled action/progress, reload, and confirm reconnection/completion | `manual-dark-sync-1440.png` |
-| Light | Theme persistence | Toggle to light, confirm `localStorage`, reload, and confirm light remains active | snapshot, storage output, `manual-light-overview-1440.png` |
-| Light | All six views | Navigate every view and repeat search, selection, evaluation, and retrieval interactions | one snapshot per view; representative screenshots |
-| Both | Responsive | Resize to 768×1000, exercise navigation, release filters, selection, and theme toggle | `manual-dark-768.png`, `manual-light-768.png` |
-| Both | Diagnostics | Inspect browser console after the full pass | `playwright-cli console error` returns no application errors |
+| Overview | Inspect metrics and pipeline, use the evaluation drill-down, return to Overview, and traverse interactive controls with `Tab` | `manual-{theme}-overview-1440.png` and `manual-{theme}-overview.yaml` |
+| Release inventory | Search for `BCIN-8194`, activate `All`, `Needs attention`, and `Resolved`, select a visible feature, select an artifact, and inspect the preview | `manual-{theme}-release-1440.png` and post-interaction snapshot |
+| Knowledge artifacts | Search, select an artifact, inspect digest/content, submit one isolated approval and one feedback event | `manual-{theme}-artifact-review-1440.png` and post-interaction snapshot |
+| Evaluation | Select a run, an output artifact, and a case; verify each detail replacement | `manual-{theme}-evaluation-1440.png` and post-interaction snapshot |
+| Retrieval lab | Select/run a case and inspect the returned digest, selected artifacts, and ranking trace | `manual-{theme}-retrieval-1440.png` and post-interaction snapshot |
+| Feedback | Confirm the same-theme isolated approval and feedback events are visible, legible, and digest-bound | `manual-{theme}-feedback-1440.png` and post-interaction snapshot |
+| Sync | Start fixture sync, observe the disabled action and progress, reload, confirm reconnection, and wait for completion | `manual-{theme}-sync-1440.png` and post-completion snapshot |
+| Responsive | Resize to 768×1000, navigate all views, repeat release search/filter/selection, and activate the theme control twice | `manual-{theme}-768.png` and post-interaction snapshot |
+| Diagnostics | Inspect the console after completing the theme pass | captured `playwright-cli console error` output contains no application errors |
 
-Screenshots are written under `output/verification/knowledge-dashboard-enhancement/manual/`. Snapshots, storage output, and a short Markdown interaction log record the commands, observed state transitions, and any visual defects found. A screenshot alone is insufficient: each critical screenshot must follow the associated interaction.
+`{theme}` is replaced with `dark` or `light`, producing a screenshot and snapshot for every view/theme pair rather than representative-only evidence. Screenshots are written under `output/verification/knowledge-dashboard-enhancement/manual/`. Snapshots, both browser-restart checks, storage output, console output, and a short Markdown interaction log record the commands, observed state transitions, and any visual defects found. A screenshot alone is insufficient: each critical screenshot must follow the associated interaction.
 
 The session closes explicitly:
 
