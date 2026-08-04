@@ -25,6 +25,22 @@ const json = async (path, options) => {
 }
 
 describe('knowledge dashboard API', () => {
+  it('serves only the explicit static asset allowlist with the existing CSP', async () => {
+    const staticAssets = [
+      'index.html', 'app.js', 'api.js', 'render.js', 'styles.css',
+      'theme-bootstrap.js', 'theme.js', 'theme.css',
+    ]
+    const csp = "default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"
+
+    for (const asset of staticAssets) {
+      const response = await fetch(`${baseUrl}/${asset}`)
+      expect(response.status).toBe(200)
+      expect(response.headers.get('content-security-policy')).toBe(csp)
+    }
+
+    expect((await fetch(`${baseUrl}/unlisted.js`)).status).toBe(404)
+  })
+
   it('returns real summary, release, artifacts, and evaluation data', async () => {
     const summary = await json('/api/summary')
     expect(summary.body.counts).toMatchObject({ releases: 1, pages: 17, artifacts: 132 })
