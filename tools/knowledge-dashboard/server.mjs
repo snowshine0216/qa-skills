@@ -12,7 +12,7 @@ import { governanceGetRoute, governanceMutationRoute } from './lib/governanceRou
 import { readEvalArtifact, readEvalCase, readOptionalEvalInventory, readEvalRun } from './lib/evalReader.mjs'
 import { appendFeedback, readFeedback } from './lib/feedbackStore.mjs'
 import { readRelease } from './lib/releaseReader.mjs'
-import { replayRetrieval } from './lib/retrievalLab.mjs'
+import { retrieveInventory } from './lib/retrievalLab.mjs'
 import { createCliSyncAdapter, createFixtureSyncAdapter } from './lib/syncRunAdapter.mjs'
 import { createSyncOperationLock } from './lib/syncOperationLock.mjs'
 import { createSyncRunRegistry } from './lib/syncRunRegistry.mjs'
@@ -23,7 +23,7 @@ const TOOL_ROOT = dirname(fileURLToPath(import.meta.url))
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' }
 const STATIC_ASSETS = new Set([
   'index.html', 'app.js', 'api.js', 'theme-bootstrap.js', 'theme.js', 'viewState.js',
-  'renderShared.js', 'renderInventory.js', 'renderEvidence.js', 'renderEvaluation.js', 'renderSync.js', 'renderGovernance.js', 'renderModal.js', 'render.js', 'focusManager.js',
+  'renderShared.js', 'renderInventory.js', 'renderEvidence.js', 'renderEvaluation.js', 'renderRetrieval.js', 'renderActivity.js', 'renderSync.js', 'renderGovernance.js', 'renderModal.js', 'render.js', 'focusManager.js',
   'favicon.svg', 'theme.css', 'styles.css', 'components.css', 'modal.css', 'responsive.css', 'assets/fonts.css',
   'assets/fonts/bricolage-grotesque-latin-400.woff2', 'assets/fonts/bricolage-grotesque-latin-500.woff2',
   'assets/fonts/source-code-pro-latin-400.woff2', 'assets/fonts/source-code-pro-latin-500.woff2',
@@ -163,8 +163,23 @@ async function mutationRoute(request, response, url, parts, context) {
     return json(response, 202, run)
   }
   if (url.pathname === '/api/retrieval-lab') {
-    if (!exactKeys(body, ['run_id', 'case_id'])) throw new Error('Retrieval replay accepts only run_id and case_id')
-    return json(response, 200, await replayRetrieval({ ...context, ...body }))
+    if (!exactKeys(body, ['query', 'limit']) || !body.query) throw new Error('Retrieval accepts only query and limit')
+    return json(response, 200, await retrieveInventory({ artifactReader: context.artifacts, query: body.query, limit: body.limit ?? 5 }))
+  }
+  if (url.pathname === '/api/retrieval-feedback') {
+    if (!exactKeys(body, ['query', 'result_id', 'result_digest', 'reviewer', 'note'])) throw new Error('Retrieval feedback contains unknown fields')
+    if (!body.note?.trim()) throw new Error('Retrieval feedback note is required')
+    const current = await context.artifacts.inventoryPreview(body.result_id)
+    if (current.digest !== body.result_digest) throw new Error('Retrieval result digest is stale')
+    const event = await appendFeedback(context.feedbackRoot, {
+      action: 'feedback', artifact_id: body.result_id, artifact_digest: body.result_digest,
+      reviewer: body.reviewer, note: body.note, query: body.query, result_id: body.result_id,
+    })
+    const activityEvent = await context.journal.append({
+      type: 'retrieval.feedback', actor: body.reviewer, summary: `Feedback recorded for ${body.result_id}`,
+      artifact_id: body.result_id, artifact_digest: body.result_digest, evidence_refs: [event.event_id], application_state: 'not-applied', reason: body.note,
+    })
+    return json(response, 201, { event, activity_event: activityEvent })
   }
   if (url.pathname === '/api/feedback') {
     if (!exactKeys(body, ['action', 'artifact_id', 'artifact_digest', 'reviewer', 'note'])) throw new Error('Feedback contains unknown fields')

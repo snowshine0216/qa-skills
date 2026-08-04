@@ -1,12 +1,12 @@
-import { retrieval } from './renderEvidence.js'
+import { retrieval } from './renderRetrieval.js'
 import { evaluation } from './renderEvaluation.js'
 import { inventory } from './renderInventory.js'
 import { escapeHtml, header, nav, syncPanel } from './renderShared.js'
 import { syncRuns } from './renderSync.js'
-import { journey } from './renderGovernance.js'
+import { activity } from './renderActivity.js'
 import { renderModal } from './renderModal.js'
 
-const views = Object.freeze({ inventory, sync: syncRuns, evaluation, retrieval, activity: journey })
+const views = Object.freeze({ inventory, sync: syncRuns, evaluation, retrieval, activity })
 
 export function render(state) {
   const content = views[state.view] ?? views.inventory

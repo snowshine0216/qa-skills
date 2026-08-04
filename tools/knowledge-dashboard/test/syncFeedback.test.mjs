@@ -37,6 +37,16 @@ describe('digest-bound feedback', () => {
     })).rejects.toThrow(/note is required/i)
   })
 
+  it('preserves arbitrary retrieval query and result context in append-only feedback', async () => {
+    const root = freshRoot()
+    const event = await appendFeedback(root, {
+      action: 'feedback', artifact_id: 'xf:error-dismiss', artifact_digest: `sha256:${'a'.repeat(64)}`,
+      reviewer: 'operator', note: 'Expected session filtering first.', query: 'retry after session timeout', result_id: 'xf:error-dismiss',
+    })
+    expect(event).toMatchObject({ query: 'retry after session timeout', result_id: 'xf:error-dismiss', note: 'Expected session filtering first.' })
+    expect((await readFeedback(root))[0]).toEqual(event)
+  })
+
   it('rejects an artifact digest that is not a full SHA-256', async () => {
     await expect(appendFeedback(freshRoot(), {
       action: 'approve', artifact_id: 'a', artifact_digest: 'sha256:short', reviewer: 'r',

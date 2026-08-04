@@ -193,6 +193,27 @@ const saveEvaluationDraft = async () => {
   } catch (error) { patchTopModal({ error: error.message, errorField: '' }) }
 }
 
+const retrieve = async () => protect(async () => { state.retrieval = await api.retrieve({ query: state.retrievalQuery, limit: state.retrievalLimit }) })
+
+const showRetrievalFeedback = (trigger, id) => {
+  const result = state.retrieval?.results.find(item => item.artifact_id === id)
+  if (!result) return
+  state = openModal(state, { id: 'retrieval-feedback', result, query: state.retrieval.query, note: '', error: '', triggerId: trigger.id, scrollY: globalThis.scrollY })
+  draw()
+  activateModal({ dialog: document.querySelector('[role="dialog"]'), initialFocus: '#retrieval-feedback-note', trigger, scrollY: globalThis.scrollY })
+}
+
+const submitRetrievalFeedback = async () => {
+  const modal = state.modalStack.at(-1)
+  if (!modal.note?.trim()) { patchTopModal({ error: 'Feedback is required.' }); document.querySelector('#retrieval-feedback-note')?.focus(); return }
+  try {
+    const saved = await api.retrievalFeedback({ query: modal.query, result_id: modal.result.artifact_id, result_digest: modal.result.digest, reviewer: 'local-operator', note: modal.note })
+    state.journey = (await api.journey()).events
+    patchTopModal({ saved, error: '' })
+    document.querySelector('#modal-close')?.focus()
+  } catch (error) { patchTopModal({ error: error.message }) }
+}
+
 const patchTopModal = patch => { const top = state.modalStack.at(-1); state = { ...state, modalStack: [...state.modalStack.slice(0, -1), { ...top, ...patch }] }; draw() }
 
 const applyReviewResult = async (result, focusSelector) => {
@@ -223,7 +244,7 @@ const dismissModal = () => {
   if (!state.modalStack.length) return
   const closing = state.modalStack.at(-1)
   state = closeTopModal(state)
-  const selectedRowId = state.inventory.selectedArtifactId ? `artifact-${state.inventory.selectedArtifactId.replaceAll(':', '-')}` : null
+  const selectedRowId = state.view === 'inventory' && state.inventory.selectedArtifactId ? `artifact-${state.inventory.selectedArtifactId.replaceAll(':', '-')}` : null
   const restoreId = !state.modalStack.length && selectedRowId ? selectedRowId : closing.triggerId
   draw()
   deactivateModal()
@@ -244,6 +265,8 @@ node.addEventListener('click', event => {
   if (action === 'evaluation-case') return showEvaluationCase(button, button.dataset.id)
   if (action === 'open-evaluation-draft') return showEvaluationDraft(button, button.dataset.caseId)
   if (action === 'save-evaluation-draft') return saveEvaluationDraft()
+  if (action === 'open-retrieval-feedback') return showRetrievalFeedback(button, button.dataset.id)
+  if (action === 'submit-retrieval-feedback') return submitRetrievalFeedback()
   if (action === 'artifact-tab') {
     const top = state.modalStack.at(-1)
     state = { ...state, modalStack: [...state.modalStack.slice(0, -1), { ...top, tab: button.dataset.tab }] }
@@ -326,11 +349,12 @@ node.addEventListener('click', event => {
     const saved = await api.addFeedback({ action: 'feedback', artifact_id: state.preview.artifact_id, artifact_digest: state.preview.digest, reviewer: 'local-operator', note })
     state.feedback = [...state.feedback, saved.event]; state.message = `Feedback queued for ${state.preview.digest}; apply-feedback remains required.`
   })
-  if (action === 'replay') return protect(async () => {
-    state.retrievalRun = document.querySelector('#retrieval-run').value
-    state.retrievalCase = document.querySelector('#retrieval-case').value
-    state.retrieval = await api.replay({ run_id: state.retrievalRun, case_id: state.retrievalCase })
-  })
+})
+
+node.addEventListener('submit', event => {
+  if (!event.target.matches('[data-action="retrieve"]')) return
+  event.preventDefault()
+  retrieve()
 })
 
 node.addEventListener('input', event => {
@@ -349,6 +373,13 @@ node.addEventListener('input', event => {
     state = { ...state, modalStack: [...state.modalStack.slice(0, -1), { ...top, draft: { ...top.draft, [key]: event.target.value }, error: '', errorField: '' }] }
     draw(); restoreInput(focus); return
   }
+  else if (inputId === 'retrieval-feedback-note') {
+    const top = state.modalStack.at(-1)
+    state = { ...state, modalStack: [...state.modalStack.slice(0, -1), { ...top, note: event.target.value, error: '' }] }
+    draw(); restoreInput(focus); return
+  }
+  else if (inputId === 'retrieval-query') { state = { ...state, retrievalQuery: event.target.value }; return }
+  else if (inputId === 'activity-query') state = { ...state, activityQuery: event.target.value }
   else if (inputId === 'release-search') state = { ...state, releaseSearch: event.target.value }
   else if (inputId === 'evaluation-suite') state = { ...state, evaluationSuite: event.target.value }
   else if (inputId === 'review-reason') { state = { ...state, reviewReason: event.target.value }; return }
@@ -369,6 +400,8 @@ node.addEventListener('change', event => {
     const top = state.modalStack.at(-1)
     state = { ...state, modalStack: [...state.modalStack.slice(0, -1), { ...top, draft: { ...top.draft, suite: event.target.value } }] }
   }
+  else if (event.target.id === 'retrieval-limit') state = { ...state, retrievalLimit: Number(event.target.value) }
+  else if (event.target.id === 'activity-type') state = { ...state, activityType: event.target.value }
   else return
   draw()
 })

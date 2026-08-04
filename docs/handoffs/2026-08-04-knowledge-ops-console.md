@@ -10,14 +10,15 @@ Replace the release-oriented knowledge dashboard with the accepted five-destinat
 - Just closed: **Stage 2 — Repository inventory, system policy, focused details, and exact references** (PR #635, squash `bdbda352`).
 - Just closed: **Stage 3 — Consolidated governance and reversible change requests** (PR #636, squash `cba9767e`).
 - Just closed: **Stage 4 — Combined all-source Sync and item-level diagnosis** (PR #637, squash `51418ef3`).
-- Active: **Stage 5 — Explicit evaluation suites, dossiers, and disabled drafts**.
-- Remaining after that: Stages 6–7 — Retrieval/Activity and full parity.
+- Just closed: **Stage 5 — Explicit evaluation suites, dossiers, and disabled drafts** (PR #638, squash `a34efbb2`).
+- Active: **Stage 6 — Arbitrary retrieval, required feedback, and unified Activity**.
+- Remaining after that: Stage 7 — full cross-browser parity and release evidence.
 - Integration branch: `main` (worktree kept at `/Users/xuyin/.codex/worktrees/2372/qa-skills`)
 
 ## Branch + PR
 
-- Branch: `codex/knowledge-ops-design-source-s5`
-- PR: Stage 4 merged at https://github.com/xuyin_mstr/qa-skills/pull/637
+- Branch: `codex/knowledge-ops-design-source-s6`
+- PR: Stage 5 merged at https://github.com/xuyin_mstr/qa-skills/pull/638
 
 ## Environment & ports
 
@@ -40,10 +41,11 @@ Replace the release-oriented knowledge dashboard with the accepted five-destinat
 - [x] Stage 2 release gate — evidence: 17,652 Vitest tests, 12 isolation suites, 151 Bats tests, and 13 cleanup assertions passed for `0.16.14.0`.
 - [x] Stage 4 all-source Sync contract — evidence: 12 focused API tests, 12/12 browser executions, and all four repository gates passed for `0.16.16.0`.
 - [x] Stage 5 Evaluation contract — evidence: 26 focused catalog/API tests, 16 browser executions, and all four repository gates passed for `0.16.17.0`.
+- [x] Stage 6 Retrieval/Activity contract — evidence: 18 focused logic/API tests, 16 browser executions, and all four repository gates passed for `0.16.18.0`.
 
 ## Remaining (ordered)
 
-- [ ] Ship Stage 5 independently, then continue Stages 6–7 with one verified PR/merge per stage.
+- [ ] Ship Stage 6 independently, then complete Stage 7 full parity and evidence.
 
 ## Deviations
 

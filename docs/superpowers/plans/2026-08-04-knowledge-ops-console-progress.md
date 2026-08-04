@@ -15,8 +15,8 @@
 | 2 — Inventory and references | Merged | `codex/knowledge-ops-design-source-s2` | `docs/superpowers/plans/evidence/knowledge-ops-console/stage-2.md` | [#635](https://github.com/xuyin_mstr/qa-skills/pull/635) | `bdbda352` |
 | 3 — Governance | Merged | `codex/knowledge-ops-design-source-s3` | `docs/superpowers/plans/evidence/knowledge-ops-console/stage-3.md` | [#636](https://github.com/xuyin_mstr/qa-skills/pull/636) | `cba9767e` |
 | 4 — All-source Sync | Merged | `codex/knowledge-ops-design-source-s4` | `docs/superpowers/plans/evidence/knowledge-ops-console/stage-4.md` | [#637](https://github.com/xuyin_mstr/qa-skills/pull/637) | `51418ef3` |
-| 5 — Evaluations | Verifying | `codex/knowledge-ops-design-source-s5` | `docs/superpowers/plans/evidence/knowledge-ops-console/stage-5.md` | Pending | Pending |
-| 6 — Retrieval and Activity | Pending | `codex/knowledge-ops-design-source-s6` | Pending | Pending | Pending |
+| 5 — Evaluations | Merged | `codex/knowledge-ops-design-source-s5` | `docs/superpowers/plans/evidence/knowledge-ops-console/stage-5.md` | [#638](https://github.com/xuyin_mstr/qa-skills/pull/638) | `a34efbb2` |
+| 6 — Retrieval and Activity | Verifying | `codex/knowledge-ops-design-source-s6` | `docs/superpowers/plans/evidence/knowledge-ops-console/stage-6.md` | Pending | Pending |
 | 7 — Full parity gate | Pending | `codex/knowledge-ops-design-source-s7` | Pending | Pending | Pending |
 
 ## Stage records
@@ -84,3 +84,13 @@ Each closed stage records the exact automated commands and results, captured scr
 - Automated: 24 focused catalog/regression tests, 2 focused API tests, all 10 MX-01 contracts, and all 6 applicable MX-05 light/mobile contracts passed without retry.
 - Visual: suite table, phase 4.5 dossier, upload-security body, exact JSON, and disabled draft were opened at original resolution and inspected; a mobile digest-width issue was corrected and reverified.
 - Release gate: Vitest 1,510 files / 17,673 tests, 12 isolation suites, 151 Bats tests, and 13 cleanup assertions passed for `0.16.17.0` after the unreadable-root regression was fixed.
+- Shipped: PR [#638](https://github.com/xuyin_mstr/qa-skills/pull/638) squash-merged to `main` as `a34efbb23983f1def91fb753c13d2eb50b2470f7`.
+
+### Stage 6 — Arbitrary Retrieval and unified Activity
+
+- Started from `origin/main` at `a34efbb2` on `codex/knowledge-ops-design-source-s6`.
+- TDD replaced pinned evaluation replay with pure approved-inventory ranking and added append-only retrieval context before API/UI migration.
+- Implemented any-query search, deterministic field explanations, shared detail/reference windows, required feedback with unchanged ranking, and one chronological Activity stream.
+- Automated: 16 focused ranking/feedback/journal tests, 2 focused API tests, all 8 MX-01 contracts, and all 8 MX-04 mobile contracts passed without retry.
+- Visual: retrieval results, feedback validation/success, and complete Activity were opened at original resolution on desktop and mobile; no clipping, overlap, or horizontal body overflow was observed.
+- Release gate: Vitest 1,511 files / 17,683 tests, 12 isolation suites, 151 Bats tests, and 13 cleanup assertions passed for `0.16.18.0`.

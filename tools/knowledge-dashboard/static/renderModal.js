@@ -84,6 +84,8 @@ const evaluationDraft = modal => modal.saved ? `<div class="modal-layer" data-mo
   ${modal.error ? `<p class="field-error wide" role="alert">${escapeHtml(modal.error)}</p>` : ''}
   </div><footer class="dialog-actions"><button data-action="close-modal">Cancel</button><button class="primary" data-action="save-evaluation-draft">Save disabled draft</button></footer></section></div>`
 
+const retrievalFeedback = modal => modal.saved ? `<div class="modal-layer" data-modal-layer><section class="dialog feedback-dialog" role="dialog" aria-modal="true" aria-labelledby="retrieval-feedback-heading"><header class="dialog-header"><div><p class="eyebrow">FEEDBACK RECORDED</p><h2 id="retrieval-feedback-heading">Ranking unchanged</h2><p>${escapeHtml(modal.result.title)}</p></div><button id="modal-close" data-action="close-modal">Close</button></header><div class="dialog-body"><aside class="help-rule"><strong>Review task only</strong><p>Your note was appended to Activity. It did not edit knowledge, change this ranking, or publish anything.</p></aside></div></section></div>` : `<div class="modal-layer" data-modal-layer><section class="dialog feedback-dialog" role="dialog" aria-modal="true" aria-labelledby="retrieval-feedback-heading"><header class="dialog-header"><div><p class="eyebrow">RETRIEVAL FEEDBACK</p><h2 id="retrieval-feedback-heading">${escapeHtml(modal.result.title)}</h2><p>Explain what this result should do differently.</p></div><button id="modal-close" data-action="close-modal">Close</button></header><div class="dialog-body"><div class="feedback-context"><span>Query</span><p>${escapeHtml(modal.query)}</p><span>Selected result</span><code>${escapeHtml(modal.result.artifact_id)}</code></div><label class="review-request"><span>Required feedback</span><textarea id="retrieval-feedback-note" aria-invalid="${Boolean(modal.error)}" placeholder="Describe the expected result or ranking correction">${escapeHtml(modal.note ?? '')}</textarea>${modal.error ? `<span class="field-error" role="alert">${escapeHtml(modal.error)}</span>` : '<small>Feedback is append-only and cannot change the current result.</small>'}</label></div><footer class="dialog-actions"><button data-action="close-modal">Cancel</button><button class="primary" data-action="submit-retrieval-feedback">Submit feedback</button></footer></section></div>`
+
 export const renderModal = state => {
   const modal = state.modalStack?.at(-1)
   if (!modal) return ''
@@ -93,5 +95,6 @@ export const renderModal = state => {
   if (modal.id === 'sync-item') return syncItem(modal)
   if (modal.id === 'evaluation-case') return evaluationCase(modal)
   if (modal.id === 'evaluation-draft') return evaluationDraft(modal)
+  if (modal.id === 'retrieval-feedback') return retrievalFeedback(modal)
   return ''
 }

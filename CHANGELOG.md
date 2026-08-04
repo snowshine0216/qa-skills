@@ -1,3 +1,11 @@
+## [0.16.18.0] - 2026-08-05
+
+### Added
+
+- **Retrieval lab now accepts any operator query against approved inventory.** Deterministic scoring explains title, tag, body, and source matches while excluding system, pending, needs-update, and rejected records.
+- **Retrieval feedback is contextual, required, and non-mutating.** The focused form records query/result/digest evidence in Activity and explicitly leaves knowledge and ranking unchanged.
+- **Activity consolidates review, sync, evaluation, and retrieval evidence.** The append-only chronological stream preserves change requests and retractions alongside terminal run events.
+
 ## [0.16.17.0] - 2026-08-05
 
 ### Added

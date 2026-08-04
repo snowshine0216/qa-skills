@@ -103,6 +103,31 @@ describe('knowledge dashboard API', () => {
     expect(result.response.status).toBe(400)
   })
 
+  it('runs arbitrary retrieval only over approved searchable inventory', async () => {
+    const headers = { 'content-type': 'application/json', origin: baseUrl }
+    const result = await json('/api/retrieval-lab', { method: 'POST', headers, body: JSON.stringify({ query: 'session timeout handling', limit: 10 }) })
+    expect(result.response.status).toBe(200)
+    expect(result.body).toMatchObject({ query: 'session timeout handling', limit: 10 })
+    expect(result.body.results[0]).toMatchObject({ path: expect.stringContaining('session-timeout'), digest: expect.stringMatching(/^sha256:/), matches: expect.any(Array) })
+    expect(result.body.results.every(item => item.category !== 'system' && item.searchable && ['processed', 'approved'].includes(item.status))).toBe(true)
+  })
+
+  it('requires retrieval feedback text, preserves ranking, and appends one Activity event', async () => {
+    const headers = { 'content-type': 'application/json', origin: baseUrl }
+    const search = () => json('/api/retrieval-lab', { method: 'POST', headers, body: JSON.stringify({ query: 'session timeout handling', limit: 5 }) })
+    const before = (await search()).body
+    const result = before.results[0]
+    const invalid = await json('/api/retrieval-feedback', { method: 'POST', headers, body: JSON.stringify({ query: before.query, result_id: result.artifact_id, result_digest: result.digest, reviewer: 'operator', note: ' ' }) })
+    expect(invalid.response.status).toBe(400)
+    const saved = await json('/api/retrieval-feedback', { method: 'POST', headers, body: JSON.stringify({ query: before.query, result_id: result.artifact_id, result_digest: result.digest, reviewer: 'operator', note: 'Expected session filtering first.' }) })
+    expect(saved.response.status).toBe(201)
+    expect(saved.body.event).toMatchObject({ query: before.query, result_id: result.artifact_id, note: 'Expected session filtering first.' })
+    expect((await search()).body).toEqual(before)
+    const events = (await json('/api/journey')).body.events.filter(event => event.type === 'retrieval.feedback')
+    expect(events).toHaveLength(1)
+    expect(events[0]).toMatchObject({ artifact_id: result.artifact_id, application_state: 'not-applied' })
+  })
+
   it('rejects arbitrary sync input and duplicate active starts', async () => {
     const headers = { 'content-type': 'application/json', origin: baseUrl }
     const invalid = await json('/api/sync-runs', { method: 'POST', headers, body: JSON.stringify({ release: '26.08', root_page_id: '123' }) })

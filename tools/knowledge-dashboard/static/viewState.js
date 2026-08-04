@@ -5,12 +5,13 @@ export const createInitialState = theme => ({
   view: 'inventory', theme, modalStack: [], artifactSearch: '', releaseSearch: '', releaseFilter: 'all',
   inventory: { query: '', status: 'all', type: 'all', sort: 'recent', includeSystem: false, selectedArtifactId: null },
   preview: null, hierarchyLabelMode: 'expanded', page: null, evalRun: null, evalCase: null,
-  evaluationSuite: 'all', evaluationJobs: [], evaluationJob: null, retrieval: null,
+  evaluationSuite: 'all', evaluationJobs: [], evaluationJob: null, retrieval: null, retrievalQuery: '', retrievalLimit: 5,
   evaluationCatalog: { suites: [], cases: [] },
   retrievalRun: '', retrievalCase: 'P0-document-object', sync: null, syncRuns: [], selectedSync: null,
   bundles: [], selectedBundle: null, reviewReason: '', glossary: { entries: [] },
   glossaryDraft: { action: 'insert', abbreviation: '', expansion: '', reason: '' },
   glossaryPreview: null, journey: [], journeyFilters: { type: '', run: '', artifact: '' },
+  activityType: '', activityQuery: '',
   message: '', error: '',
 })
 

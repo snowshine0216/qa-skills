@@ -639,3 +639,125 @@ test('PW-EVAL-010 saves a valid draft as explicitly not enabled and does not cla
   await expect(saved).not.toContainText(/queued to run|will run automatically/i)
   await capture(page, 'production', 'stage-5-evaluation-draft', testInfo.project.name, { fullPage: false })
 })
+
+const openRetrieval = async page => {
+  await openProduction(page)
+  await page.getByRole('button', { name: 'Retrieval lab', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Retrieval lab' })).toBeVisible()
+}
+
+const searchRetrieval = async (page, query = 'recoverable error retry') => {
+  await openRetrieval(page)
+  await page.getByRole('textbox', { name: 'Ask the knowledge inventory' }).fill(query)
+  await page.getByRole('button', { name: 'Retrieve knowledge' }).click()
+  await expect(page.locator('.retrieval-result')).not.toHaveCount(0)
+}
+
+test('PW-RET-001 accepts any operator query and returns ranked inventory instead of a case dropdown', async ({ page }, testInfo) => {
+  await searchRetrieval(page)
+  await expect(page.locator('.retrieval-result').first()).toContainText('Dismissible error recovery')
+  await expect(page.locator('.retrieval-result').first()).toContainText('score')
+  await expect(page.getByText(/Case ID|Evaluation run/)).toHaveCount(0)
+  await capture(page, 'production', 'stage-6-retrieval-results', testInfo.project.name)
+})
+
+test('PW-RET-002 never leaks pending update rejected or system records', async ({ page }) => {
+  await searchRetrieval(page, 'retry upload sync manifest')
+  const results = page.locator('.retrieval-results')
+  await expect(results).toContainText('Dismissible error recovery')
+  await expect(results).not.toContainText(/Upload recovery proposal|Synchronization recovery|Legacy upload behavior|All-source sync manifest/)
+})
+
+test('PW-RET-003 explains field matches and reuses exact artifact and reference windows', async ({ page }) => {
+  await searchRetrieval(page)
+  const first = page.locator('.retrieval-result').first()
+  await expect(first.locator('.match-chip')).toContainText(['title recoverable, error', 'tags error', 'body recoverable, error, retry'])
+  await first.getByRole('button', { name: 'Open details' }).click()
+  await expect(page.getByRole('dialog')).toContainText('KNOWLEDGE ARTIFACT')
+  await page.getByRole('tab', { name: 'Lineage' }).click()
+  await page.getByRole('button', { name: /Open exact reference/ }).click()
+  await expect(page.getByRole('dialog').locator('pre')).toContainText('Dismissible error recovery')
+})
+
+test('PW-RET-004 keeps arbitrary query and deterministic order on mobile-sized workflows', async ({ page }) => {
+  await searchRetrieval(page, 'saved copy prompt filter')
+  await expect(page.getByRole('textbox', { name: 'Ask the knowledge inventory' })).toHaveValue('saved copy prompt filter')
+  await expect(page.locator('.retrieval-result').first()).toContainText('Save As preserves execution and panel layout')
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+})
+
+test('PW-FEED-001 opens feedback focused on a required explanation with query and result context', async ({ page }) => {
+  await searchRetrieval(page)
+  await page.locator('.retrieval-result').first().getByRole('button', { name: 'Give feedback' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Dismissed recoverable errors must clear loading state' })
+  await expect(dialog).toContainText('recoverable error retry')
+  await expect(dialog).toContainText('xf:error-dismiss')
+  await expect(page.getByRole('textbox', { name: 'Required feedback' })).toBeFocused()
+})
+
+test('PW-FEED-002 rejects whitespace feedback inline and clears the error on input', async ({ page }, testInfo) => {
+  await searchRetrieval(page)
+  await page.locator('.retrieval-result').first().getByRole('button', { name: 'Give feedback' }).click()
+  const field = page.getByRole('textbox', { name: 'Required feedback' })
+  await field.fill('   ')
+  await page.getByRole('button', { name: 'Submit feedback' }).click()
+  await expect(field).toBeFocused()
+  await expect(field).toHaveAttribute('aria-invalid', 'true')
+  await expect(page.getByRole('alert')).toContainText('required')
+  await capture(page, 'production', 'stage-6-feedback-validation', testInfo.project.name, { fullPage: false })
+  await field.fill('Expected session filtering first.')
+  await expect(page.getByRole('alert')).toHaveCount(0)
+})
+
+test('PW-FEED-003 records append-only feedback without changing ranked results', async ({ page }, testInfo) => {
+  await searchRetrieval(page)
+  const before = await page.locator('.retrieval-result').allTextContents()
+  await page.locator('.retrieval-result').first().getByRole('button', { name: 'Give feedback' }).click()
+  await page.getByRole('textbox', { name: 'Required feedback' }).fill('Expected session filtering first.')
+  await page.getByRole('button', { name: 'Submit feedback' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Ranking unchanged' })
+  await expect(dialog).toContainText('did not edit knowledge')
+  await capture(page, 'production', 'stage-6-feedback-success', testInfo.project.name, { fullPage: false })
+  await page.getByRole('button', { name: 'Close' }).click()
+  await page.getByRole('button', { name: 'Retrieve knowledge' }).click()
+  await expect(page.locator('.retrieval-result')).toHaveText(before)
+})
+
+test('PW-ACT-001 consolidates review sync evaluation and feedback chronologically with retractions preserved', async ({ page }, testInfo) => {
+  await openProduction(page)
+  const apiHeaders = { 'content-type': 'application/json', origin: productionUrl }
+  const apiGet = path => page.request.get(`${productionUrl}${path}`)
+  const apiPost = (path, data) => page.request.post(`${productionUrl}${path}`, { headers: apiHeaders, data })
+  const inventory = (await (await apiGet('/api/artifacts')).json()).artifacts
+  const candidates = inventory.filter(item => item.status === 'needs-review')
+  const proposal = candidates[0]
+  const rejection = candidates[1]
+  const review = async (item, action, reason = '') => {
+    const preview = await (await apiGet(`/api/artifacts/${encodeURIComponent(item.artifact_id)}/preview`)).json()
+    const response = await apiPost(`/api/artifacts/${encodeURIComponent(item.artifact_id)}/reviews`, { action, reviewer: 'journey-operator', reason, expected_digest: preview.digest })
+    expect(response.ok()).toBe(true)
+  }
+  await review(proposal, 'request-changes', 'Clarify the reusable invariant.')
+  await review(proposal, 'retract-change-request')
+  await review(proposal, 'approve')
+  await review(rejection, 'reject')
+  const sync = await (await apiPost('/api/sync-runs', { scope: 'all-configured-sources' })).json()
+  await expect.poll(async () => (await (await apiGet(`/api/sync-runs/${sync.run_id}`)).json()).status).toBe('awaiting-review')
+  const evaluation = await (await apiPost('/api/evaluation-jobs', { suite: 'phase0' })).json()
+  await expect.poll(async () => (await (await apiGet(`/api/evaluation-jobs/${evaluation.run_id}`)).json()).status).toBe('completed')
+  await page.getByRole('button', { name: 'Retrieval lab', exact: true }).click()
+  await page.getByRole('textbox', { name: 'Ask the knowledge inventory' }).fill('recoverable error retry')
+  await page.getByRole('button', { name: 'Retrieve knowledge' }).click()
+  await page.locator('.retrieval-result').first().getByRole('button', { name: 'Give feedback' }).click()
+  await page.getByRole('textbox', { name: 'Required feedback' }).fill('Expected session filtering first.')
+  await page.getByRole('button', { name: 'Submit feedback' }).click()
+  await page.getByRole('button', { name: 'Close' }).click()
+  await page.getByRole('button', { name: 'Activity', exact: true }).click()
+  const types = await page.locator('.activity-event').evaluateAll(rows => rows.map(row => row.dataset.eventType))
+  for (const type of ['review.change-requested', 'review.change-request.retracted', 'review.approved', 'review.rejected', 'sync.started', 'sync.completed', 'evaluation.queued', 'evaluation.completed', 'retrieval.feedback']) expect(types).toContain(type)
+  expect(types.indexOf('review.change-requested')).toBeLessThan(types.indexOf('review.change-request.retracted'))
+  expect(types.indexOf('sync.started')).toBeLessThan(types.indexOf('sync.completed'))
+  expect(types.indexOf('evaluation.queued')).toBeLessThan(types.indexOf('evaluation.completed'))
+  await expect(page.getByRole('heading', { name: 'Activity' })).toBeVisible()
+  await capture(page, 'production', 'stage-6-unified-activity', testInfo.project.name)
+})
