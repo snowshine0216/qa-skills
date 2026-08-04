@@ -100,6 +100,7 @@ describe('run.sh CLI', () => {
       expect(result.stdout).toContain('phase0')
       expect(result.stdout).toContain('phase45')
       expect(result.stdout).toContain('golden')
+      expect(result.stdout).toContain('main worktree')
     })
   })
 

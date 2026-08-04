@@ -4,8 +4,8 @@ import { applyTheme, nextTheme, readThemePreference, writeThemePreference } from
 import { deriveViewState } from './viewState.js'
 
 const node = document.querySelector('#app')
-let state = { view: 'overview', artifactSearch: '', releaseSearch: '', releaseFilter: 'all', theme: readThemePreference(globalThis), preview: null, hierarchyLabelMode: 'expanded', page: null, evalRun: null, evalCase: null, retrieval: null, retrievalRun: '', retrievalCase: 'P0-document-object', sync: null, syncRuns: [], selectedSync: null, message: '', error: '' }
-let syncTimer
+let state = { view: 'overview', artifactSearch: '', releaseSearch: '', releaseFilter: 'all', theme: readThemePreference(globalThis), preview: null, hierarchyLabelMode: 'expanded', page: null, evalRun: null, evalCase: null, evaluationSuite: 'all', evaluationJobs: [], evaluationJob: null, retrieval: null, retrievalRun: '', retrievalCase: 'P0-document-object', sync: null, syncRuns: [], selectedSync: null, bundles: [], selectedBundle: null, reviewReason: '', glossary: { entries: [] }, glossaryDraft: { action: 'insert', abbreviation: '', expansion: '', reason: '' }, glossaryPreview: null, journey: [], journeyFilters: { type: '', run: '', artifact: '' }, message: '', error: '' }
+let syncTimer, evaluationTimer
 
 const draw = () => { state = deriveViewState(state); node.innerHTML = render(state) }
 const transition = patch => { state = { ...state, ...patch }; draw() }
@@ -21,8 +21,9 @@ const protect = async operation => {
 }
 
 const load = async () => {
-  const [summary, releases, artifacts, evalInventory, feedback, syncRuns] = await Promise.all([
-    api.summary(), api.releases(), api.artifacts(), api.evalRuns(), api.feedback(), api.syncRuns(),
+  const [summary, releases, artifacts, evalInventory, evaluationJobs, feedback, syncRuns, bundles, glossary, journey] = await Promise.all([
+    api.summary(), api.releases(), api.artifacts(), api.evalRuns(), api.evaluationJobs(), api.feedback(), api.syncRuns(),
+    api.reviewBundles(), api.glossary(), api.journey(),
   ])
   const defaultEvalRun = evalInventory.runs.find(run => run.suite === 'all') ?? evalInventory.runs[0]
   Object.assign(state, {
@@ -32,8 +33,15 @@ const load = async () => {
     evalRuns: evalInventory.runs,
     evalState: evalInventory.state,
     evalDiagnostics: evalInventory.diagnostics,
+    evaluationJobs: evaluationJobs.jobs,
+    evaluationJob: evaluationJobs.jobs.find(job => ['queued', 'running'].includes(job.status)) ?? evaluationJobs.jobs[0] ?? null,
     retrievalRun: defaultEvalRun?.run_id ?? '',
     feedback: feedback.events,
+    bundles: bundles.bundles,
+    selectedBundle: bundles.bundles[0] ?? null,
+    glossary,
+    glossaryDraft: { action: 'insert', abbreviation: '', expansion: '', reason: '', expected_digest: glossary.digest },
+    journey: journey.events,
   })
   state.page = state.release.pages[0]
   state.syncRuns = syncRuns.runs
@@ -41,6 +49,7 @@ const load = async () => {
   state.selectedSync = syncRuns.runs[0] ?? null
   draw()
   if (state.sync && ['queued', 'running'].includes(state.sync.status)) pollSync()
+  if (state.evaluationJob && ['queued', 'running'].includes(state.evaluationJob.status)) pollEvaluation()
 }
 
 const pollSync = () => {
@@ -58,8 +67,50 @@ const pollSync = () => {
   }), 100)
 }
 
+const refreshEvaluationResults = async () => {
+  const inventory = await api.evalRuns()
+  state.evalRuns = inventory.runs
+  state.evalState = inventory.state
+  state.evalDiagnostics = inventory.diagnostics
+  state.retrievalRun = inventory.runs.find(run => run.suite === 'all')?.run_id ?? inventory.runs[0]?.run_id ?? ''
+}
+const replaceEvaluationJob = job => { state.evaluationJobs = [job, ...state.evaluationJobs.filter(item => item.run_id !== job.run_id)] }
+const pollEvaluation = () => {
+  clearTimeout(evaluationTimer)
+  if (!state.evaluationJob || !['queued', 'running'].includes(state.evaluationJob.status)) return
+  evaluationTimer = setTimeout(() => protect(async () => {
+    state.evaluationJob = await api.evaluationJob(state.evaluationJob.run_id)
+    replaceEvaluationJob(state.evaluationJob)
+    if (state.evaluationJob.status === 'completed') await refreshEvaluationResults()
+    if (['queued', 'running'].includes(state.evaluationJob.status)) pollEvaluation()
+  }), 100)
+}
+
 const selectArtifact = id => protect(async () => { state.preview = await api.preview(id); state.hierarchyLabelMode = 'expanded'; state.message = '' })
 const selectRun = id => protect(async () => { state.evalRun = await api.evalRun(id); state.evalCase = null; state.evalArtifact = null; state.view = 'evaluation' })
+const decisionInput = decision => ({
+  decision, reviewer: 'local-operator', reason: state.reviewReason,
+  expected_digest: state.selectedBundle.bundle_digest,
+})
+const decideBundle = decision => protect(async () => {
+  const saved = await api.decideBundle(state.selectedBundle.bundle_id, decisionInput(decision))
+  state.selectedBundle = saved.bundle
+  state.bundles = state.bundles.map(bundle => bundle.bundle_id === saved.bundle.bundle_id ? saved.bundle : bundle)
+  state.journey = (await api.journey()).events
+  const label = { approve: 'Approval', reject: 'Bundle rejected', feedback: 'Bundle feedback' }[decision]
+  state.message = `${label} recorded; bundle is not applied.`
+})
+const glossaryDraft = () => ({
+  action: document.querySelector('#glossary-action').value,
+  abbreviation: document.querySelector('#glossary-abbreviation').value,
+  expansion: document.querySelector('#glossary-expansion').value,
+  reason: document.querySelector('#glossary-reason').value,
+  reviewer: 'local-operator', expected_digest: state.glossary.digest,
+})
+const chooseGlossaryAction = (action, abbreviation) => {
+  const entry = state.glossary.entries.find(item => item.abbreviation === abbreviation)
+  transition({ glossaryDraft: { action, abbreviation, expansion: entry?.expansion ?? '', reason: '', expected_digest: state.glossary.digest }, glossaryPreview: null })
+}
 
 node.addEventListener('click', event => {
   const button = event.target.closest('[data-action]')
@@ -71,25 +122,49 @@ node.addEventListener('click', event => {
   if (action === 'reset-release-filter') return transition({ releaseSearch: '', releaseFilter: 'all' })
   if (action === 'page') { state.page = state.release.pages.find(page => page.page_id === button.dataset.id); state.preview = null; draw(); return }
   if (action === 'artifact') return selectArtifact(button.dataset.id)
+  if (action === 'review-bundle') return transition({ selectedBundle: state.bundles.find(bundle => bundle.bundle_id === button.dataset.id), reviewReason: '', glossaryPreview: null })
+  if (action === 'review-component') { state.view = 'artifacts'; return selectArtifact(button.dataset.id) }
+  if (action === 'bundle-approve') return decideBundle('approve')
+  if (action === 'bundle-reject') return decideBundle('reject')
+  if (action === 'bundle-feedback') return decideBundle('feedback')
+  if (action === 'glossary-update') return chooseGlossaryAction('update', button.dataset.abbreviation)
+  if (action === 'glossary-archive') return chooseGlossaryAction('archive', button.dataset.abbreviation)
+  if (action === 'glossary-preview') return protect(async () => {
+    state.glossaryDraft = glossaryDraft()
+    state.glossaryPreview = await api.previewGlossary(state.glossaryDraft)
+    state.message = 'Glossary change previewed; canonical knowledge is unchanged.'
+  })
+  if (action === 'glossary-save') return protect(async () => {
+    state.glossary = await api.mutateGlossary(state.glossaryDraft)
+    state.glossaryDraft = { action: 'insert', abbreviation: '', expansion: '', reason: '', expected_digest: state.glossary.digest }
+    state.glossaryPreview = null
+    state.journey = (await api.journey()).events
+    state.bundles = (await api.reviewBundles()).bundles
+    state.selectedBundle = state.bundles.find(bundle => bundle.bundle_id === state.selectedBundle?.bundle_id) ?? state.selectedBundle
+    state.message = 'Glossary snapshot saved as pending-apply; canonical knowledge is unchanged.'
+  })
   if (action === 'eval-run') return selectRun(button.dataset.id)
   if (action === 'sync-run') return protect(async () => { state.selectedSync = await api.syncRun(button.dataset.id) })
   if (action === 'hierarchy-label-mode') return transition({ hierarchyLabelMode: button.dataset.mode })
   if (action === 'eval-case') return protect(async () => { state.evalCase = await api.evalCase(state.evalRun.run_id, button.dataset.id); state.evalArtifact = null })
   if (action === 'eval-artifact') return protect(async () => { state.evalArtifact = await api.evalArtifact(state.evalRun.run_id, button.dataset.kind); state.evalCase = null })
   if (action === 'refresh-evaluation') return protect(async () => {
-    const inventory = await api.evalRuns()
-    state.evalRuns = inventory.runs
-    state.evalState = inventory.state
-    state.evalDiagnostics = inventory.diagnostics
+    await refreshEvaluationResults()
     state.evalRun = null
     state.evalCase = null
     state.evalArtifact = null
     state.retrieval = null
-    state.retrievalRun = inventory.runs.find(run => run.suite === 'all')?.run_id ?? inventory.runs[0]?.run_id ?? ''
     state.summary = await api.summary()
-    state.message = inventory.runs.length ? `Loaded ${inventory.runs.length} evaluation runs.` : 'Evaluation has not been run yet.'
+    state.message = state.evalRuns.length ? `Loaded ${state.evalRuns.length} evaluation runs.` : 'Evaluation has not been run yet.'
+  })
+  if (action === 'run-evaluation') return protect(async () => {
+    state.evaluationJob = await api.startEvaluation(state.evaluationSuite)
+    replaceEvaluationJob(state.evaluationJob)
+    state.message = `Offline ${state.evaluationSuite} evaluation queued.`
+    pollEvaluation()
   })
   if (action === 'open-usage') return transition({ view: 'usage' })
+  if (action === 'open-reviews') return transition({ view: 'reviews' })
   if (action === 'sync') return protect(async () => {
     state.sync = await api.startSync(state.release)
     replaceSyncRun(state.sync)
@@ -99,10 +174,6 @@ node.addEventListener('click', event => {
   })
   if (action === 'resume-sync') return protect(async () => { state.sync = await api.resumeSync(state.sync.run_id); replaceSyncRun(state.sync); pollSync() })
   if (action === 'retry-sync') return protect(async () => { state.sync = await api.retrySync(state.sync.run_id); replaceSyncRun(state.sync); pollSync() })
-  if (action === 'approve') return protect(async () => {
-    const saved = await api.addFeedback({ action: 'approve', artifact_id: state.preview.artifact_id, artifact_digest: state.preview.digest, reviewer: 'local-operator' })
-    state.feedback = [...state.feedback, saved.event]; state.message = `Approval queued for ${state.preview.digest}; nothing was published.`
-  })
   if (action === 'feedback') return protect(async () => {
     const note = document.querySelector('#feedback-note')?.value ?? ''
     const saved = await api.addFeedback({ action: 'feedback', artifact_id: state.preview.artifact_id, artifact_digest: state.preview.digest, reviewer: 'local-operator', note })
@@ -119,6 +190,12 @@ node.addEventListener('input', event => {
   const inputId = event.target.id
   if (inputId === 'artifact-search') state = { ...state, artifactSearch: event.target.value }
   else if (inputId === 'release-search') state = { ...state, releaseSearch: event.target.value }
+  else if (inputId === 'evaluation-suite') state = { ...state, evaluationSuite: event.target.value }
+  else if (inputId === 'review-reason') { state = { ...state, reviewReason: event.target.value }; return }
+  else if (inputId.startsWith('journey-')) {
+    const key = { 'journey-type-filter': 'type', 'journey-run-filter': 'run', 'journey-artifact-filter': 'artifact' }[inputId]
+    state = { ...state, journeyFilters: { ...state.journeyFilters, [key]: event.target.value } }
+  }
   else return
   draw()
   document.querySelector(`#${inputId}`)?.focus()

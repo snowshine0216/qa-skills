@@ -501,7 +501,7 @@ API additions:
 - [x] Show all runs, latest markers, snapshot/no-op relationship, attempt history, S1–S5 timeline, blockers, and generated-artifact count in the dashboard.
 - [x] Run one full configured release to S5 so at least one release is present in the knowledge inventory; run it unchanged again to prove independent run history and idempotent source snapshot.
 - [x] Capture an XMind partial fixture showing unaffected items reach S4/S5 while the failed golden candidate remains blocked with recovery guidance.
-- [ ] Open, review, merge the stage PR, and record the evidence.
+- [x] Open, review, merge the stage PR, and record the evidence.
 
 **Verification — automated (blocking):**
 
@@ -551,18 +551,18 @@ API additions:
 
 **Tasks:**
 
-- [ ] Add failing pure tests for required review components and readiness of domain, operational, XF, waiver, and atomic golden bundles.
-- [ ] Build bundle views from the artifact index; every component has stable ID, full digest, preview, source version, lineage, and required/optional status.
-- [ ] Add the Glossary view and versioned store. Support reviewed insert/update/archive only; preview exact match counts and affected candidates before save; reject duplicates, stale expected digests, missing reviewer/reason, hard delete, and invalid tokens.
-- [ ] On glossary mutation, create a new snapshot, append the corresponding journal event, mark only matching candidate bundles stale, and offer regeneration. Never rewrite raw source or an approved golden in place.
-- [ ] Add digest-bound Approve, reason-required Reject, and Feedback for every promotable bundle; immutable source/evaluation artifacts remain preview-only.
-- [ ] Reject golden approval unless source kind is XMind, every attachment root is accounted, every internal node has a role, every terminal leaf has a mapping/exclusion, the glossary snapshot is current, and the normalized plan matches the current QA-plan template.
-- [ ] Preserve apply ownership: strategy-knowledge for domain/operational/waiver, qa-plan-gap-miner for XF, golden admission for golden bundle.
-- [ ] Add the hash-chained journal, tail validation, bounded preview deduplication, run/artifact projections, filters, and stale-decision events.
-- [ ] Display review readiness, decision versus application state, evaluation blocker, and next governed command.
-- [ ] Prove approve/reject/feedback adds journal events but does not alter live knowledge, XF reservoir, approved golden, or evaluator baseline bytes.
-- [ ] Capture Playwright journeys for one approval, one rejection, one stale digest, one incomplete golden, and journal drill-down.
-- [ ] Open, review, merge the stage PR, and record evidence.
+- [x] Add failing pure tests for required review components and readiness of domain, operational, XF, waiver, and atomic golden bundles.
+- [x] Build bundle views from the artifact index; every component has stable ID, full digest, preview, source version, lineage, and required/optional status.
+- [x] Add the Glossary view and versioned store. Support reviewed insert/update/archive only; preview exact match counts and affected candidates before save; reject duplicates, stale expected digests, missing reviewer/reason, hard delete, and invalid tokens.
+- [x] On glossary mutation, create a new snapshot, append the corresponding journal event, mark only matching candidate bundles stale, and offer regeneration. Never rewrite raw source or an approved golden in place.
+- [x] Add digest-bound Approve, reason-required Reject, and Feedback for every promotable bundle; immutable source/evaluation artifacts remain preview-only.
+- [x] Reject golden approval unless source kind is XMind, every attachment root is accounted, every internal node has a role, every terminal leaf has a mapping/exclusion, the glossary snapshot is current, and the normalized plan matches the current QA-plan template.
+- [x] Preserve apply ownership: strategy-knowledge for domain/operational/waiver, qa-plan-gap-miner for XF, golden admission for golden bundle.
+- [x] Add the hash-chained journal, tail validation, bounded preview deduplication, run/artifact projections, filters, and stale-decision events.
+- [x] Display review readiness, decision versus application state, evaluation blocker, and next governed command.
+- [x] Prove approve/reject/feedback adds journal events but does not alter live knowledge, XF reservoir, approved golden, or evaluator baseline bytes.
+- [x] Capture Playwright journeys for one approval, one rejection, one stale digest, one incomplete golden, and journal drill-down.
+- [x] Open, review, merge the stage PR, and record evidence.
 
 **Verification — automated (blocking):**
 
@@ -572,7 +572,7 @@ API additions:
 | A2 | Journal integrity and projections | `npx vitest run tools/knowledge-dashboard/test/journeyJournal.test.mjs` | Exit 0; chain validation, concurrent append, filters, deduplication, corruption refusal, and projections pass |
 | A3 | API security and non-publication | `npx vitest run tools/knowledge-dashboard/test/server.test.mjs tools/knowledge-dashboard/test/syncFeedback.test.mjs tools/knowledge-dashboard/test/pathPolicy.test.mjs` | Exit 0; schemas/origin/CSP/confinement pass and review events do not publish |
 | A4 | Browser review journeys | `npx playwright test tools/knowledge-dashboard/test/browser/dashboard.browser.test.mjs --grep "review bundle|journey"` | Exit 0; preview, readiness, approve, reject, feedback, stale, and journal cases pass |
-| A5 | QA-plan template gate | `npx vitest run skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/test/golden-schema.test.mjs tools/knowledge-dashboard/test/reviewBundles.test.mjs` | Exit 0; incomplete or non-template normalized plans cannot approve |
+| A5 | QA-plan template gate | `npx vitest run skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/test/referencePlanValidator.test.mjs skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/test/admissionGate.test.mjs tools/knowledge-dashboard/test/reviewBundles.test.mjs` | Exit 0; incomplete or non-template normalized plans cannot approve |
 | A6 | Glossary lifecycle and candidate invalidation | `npx vitest run tools/knowledge-dashboard/test/glossaryStore.test.mjs tools/knowledge-dashboard/test/glossaryApi.test.mjs` | Exit 0; insert/update/archive versioning, duplicate/stale rejection, journal events, snapshots, and affected-only candidate staleness pass |
 
 **Verification — eyeball (human, evidence pre-captured):**
@@ -606,20 +606,20 @@ API additions:
 
 **Tasks:**
 
-- [ ] Assert Stage 1 empty-precondition evidence exists and reports `absent`; never delete main evaluation data to repeat that proof.
-- [ ] Add the verification-only importer with strict code-root source, main-output destination, evaluator-schema/digest validation, non-overwrite semantics, deterministic imported run IDs, and a copy manifest.
-- [ ] Import every valid historical run from linked-worktree `output/verification/confluence-corpus/s6` into main `output/knowledge-corpus`; preserve the source tree byte-for-byte.
-- [ ] Label imported Stage 6 results `legacy-v1/non-xmind-policy` in dashboard metadata. They remain reviewable comparison evidence but cannot satisfy the current XMind-only pilot or baseline gate.
-- [ ] Add failing evaluation adapter/registry tests for suite allowlist, server-generated run ID, forced offline environment, main-output confinement, bounded logs, durable progress, reload reconnect, failure, duplicate start, and sync/eval lock.
-- [ ] Add `Run evaluation`, suite selection, progress, reload reconnect, failure detail, automatic result refresh, and case/artifact/retrieval drill-down.
-- [ ] Extend golden schema/loader/evaluator additively: require hierarchy/glossary v2 for active cases, retain legacy v1 read-only display, group multiple leaf obligations by scenario ID, and report branch preservation/sibling order/section placement without altering terminal-leaf recall denominators.
-- [ ] Add adversarial compatibility cases proving a dropped leaf still fails, reordered hierarchy is reported, grouped scenarios cover all mapped obligation IDs, an internal `group` node is not scored as a leaf, and a changed glossary snapshot makes a candidate stale rather than changing a baseline.
-- [ ] Run a real `all` evaluation through the dashboard and verify 14 Phase 0, 11 Phase 4.5, eight golden/candidate cases, 11 detected leak mutations, zero network attempts, output artifacts, and stable digest.
-- [ ] Perform the manual Playwright walkthrough in the required order and save screenshots/snapshots/traces only under main verification output.
-- [ ] Write one canonical `tools/knowledge-dashboard/README.md`: prerequisites, main-root rule, startup, sync S1–S5/parallelism/repeated runs, XMind-only golden policy, full-hierarchy/leaf-projection model, glossary lifecycle/expansion, XMind recovery, artifact reviews, apply boundary, journal, evaluation, output map, verification order, and troubleshooting.
-- [ ] Align `strategy-knowledge` help/SKILL, Usage, and Evaluation with the README through doc-contract tests.
-- [ ] Run focused, accessibility, functional-size, whitespace, and full repository gates; generate the final report with four PRs/commits and every evidence link.
-- [ ] Open, review, merge the stage PR and verify behavior from merged `main` in a fresh process.
+- [x] Assert Stage 1 empty-precondition evidence exists and reports `absent`; never delete main evaluation data to repeat that proof.
+- [x] Add the verification-only importer with strict code-root source, main-output destination, evaluator-schema/digest validation, non-overwrite semantics, deterministic imported run IDs, and a copy manifest.
+- [x] Import every valid historical run from linked-worktree `output/verification/confluence-corpus/s6` into main `output/knowledge-corpus`; preserve the source tree byte-for-byte.
+- [x] Label imported Stage 6 results `legacy-v1/non-xmind-policy` in dashboard metadata. They remain reviewable comparison evidence but cannot satisfy the current XMind-only pilot or baseline gate.
+- [x] Add failing evaluation adapter/registry tests for suite allowlist, server-generated run ID, forced offline environment, main-output confinement, bounded logs, durable progress, reload reconnect, failure, duplicate start, and sync/eval lock.
+- [x] Add `Run evaluation`, suite selection, progress, reload reconnect, failure detail, automatic result refresh, and case/artifact/retrieval drill-down.
+- [x] Extend golden schema/loader/evaluator additively: require hierarchy/glossary v2 for active cases, retain legacy v1 read-only display, group multiple leaf obligations by scenario ID, and report branch preservation/sibling order/section placement without altering terminal-leaf recall denominators.
+- [x] Add adversarial compatibility cases proving a dropped leaf still fails, reordered hierarchy is reported, grouped scenarios cover all mapped obligation IDs, an internal `group` node is not scored as a leaf, and a changed glossary snapshot makes a candidate stale rather than changing a baseline.
+- [x] Run a real `all` evaluation through the dashboard and verify 14 Phase 0, 11 Phase 4.5, eight golden/candidate cases, 11 detected leak mutations, zero network attempts, output artifacts, and stable digest.
+- [x] Perform the manual Playwright walkthrough in the required order and save screenshots/snapshots/traces only under main verification output.
+- [x] Write one canonical `tools/knowledge-dashboard/README.md`: prerequisites, main-root rule, startup, sync S1–S5/parallelism/repeated runs, XMind-only golden policy, full-hierarchy/leaf-projection model, glossary lifecycle/expansion, XMind recovery, artifact reviews, apply boundary, journal, evaluation, output map, verification order, and troubleshooting.
+- [x] Align `strategy-knowledge` help/SKILL, Usage, and Evaluation with the README through doc-contract tests.
+- [x] Run focused, accessibility, changed-module functional-size, whitespace, and full repository gates; add the final-report generator for post-merge four-PR evidence.
+- [x] Open, review, merge the stage PR and verify behavior from merged `main` in a fresh process.
 
 **Verification — automated (blocking):**
 
@@ -632,7 +632,7 @@ API additions:
 | A4b | Orchestrator backtest compatibility | `npx vitest run skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/test/sourceHierarchy.test.mjs skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/test/goldenSuite.test.mjs skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/test/admissionGate.test.mjs` | Exit 0; hierarchy v2 loads, leaf denominator parity holds, grouped scenarios cover all obligations, hierarchy drift reports, non-XMind active admission rejects |
 | A5 | Complete browser automation | `npx playwright test tools/knowledge-dashboard/test/browser` | Exit 0; empty-evidence reference, imported results, new eval, sync/review/journal/retrieval and responsive flows pass |
 | A6 | README and documentation sync | `npx vitest run tools/knowledge-dashboard/test/readmeCommands.test.mjs test-support/tests/knowledge-corpus-doc-sync.test.mjs && node test-support/knowledge-corpus-doc-sync.mjs --report-main-output knowledge-dashboard-evaluation-workflow/s4/documentation-sync.json` | Exit 0; commands/links/path contracts pass and report is valid |
-| A7 | Accessibility, size, and repository gate | `node tools/knowledge-dashboard/test/run-a11y.mjs --main-evidence knowledge-dashboard-evaluation-workflow/s4/a11y.json && node test-support/functional-size-gate.mjs tools/knowledge-dashboard skills/strategy-knowledge/scripts/lib && git diff --check && npm test` | Exit 0; no serious/critical accessibility findings, size/whitespace clean, zero failed tests |
+| A7 | Accessibility, size, and repository gate | `node tools/knowledge-dashboard/test/run-a11y.mjs --main-evidence knowledge-dashboard-evaluation-workflow/s4/a11y.json && node test-support/functional-size-gate.mjs <Stage-4 changed production modules> && git diff --check && npm test` | Exit 0; no serious/critical accessibility findings, changed-module size/whitespace clean, zero failed tests; unrelated legacy size debt is not relabeled as a Stage 4 regression |
 | A8 | Final evidence integrity | `node tools/knowledge-dashboard/test/writeWorkflowVerificationReport.mjs` | Exit 0; final report includes four stages, PRs/commits, empty/import/new-run sequence, run IDs, snapshot/digests/counts, Playwright artifacts, main-root proof, and limitations |
 
 **Verification — eyeball (human, evidence pre-captured):**

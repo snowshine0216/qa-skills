@@ -1,3 +1,48 @@
+## [0.16.12.0] - 2026-08-04
+
+### Added
+
+- **The knowledge dashboard can launch governed offline evaluations.** Allowlisted suites get unique durable run IDs, main-output confinement, shared sync/evaluation locking, bounded logs, progress and reload reconnection, result refresh, case/artifact drill-down, and retrieval replay.
+- **XMind golden candidates retain both human and scoring representations.** Full ordered source hierarchies, terminal-leaf projections, grouped obligation mappings, hierarchy metrics, glossary snapshot compatibility, and adversarial drift checks remain compatible with the `qa-plan-orchestrator` backtest.
+- **One canonical operator README covers the complete workflow.** Startup, S1–S5 sync, 4/2/2 parallelism, repeated runs, XMind recovery, reviews, glossary, journal, optional evaluation, output ownership, verification, and troubleshooting are now tested as documentation contracts.
+
+### Changed
+
+- **Evaluation output is always owned by the dynamically discovered main worktree.** Direct CLI and dashboard runs no longer resolve output relative to a linked worktree; absent or empty evaluation storage remains a valid inventory-only state.
+- **Historical evaluator output is imported non-destructively for comparison.** A verification-only importer validates schemas and digests, rejects symlink/occupied targets, preserves source bytes, and labels imported runs `legacy-v1/non-xmind-policy` so they cannot satisfy current golden admission.
+
+### Security
+
+- **Evaluation execution is offline, allowlisted, and path-confined.** The runner receives a minimal environment, refuses arbitrary suites or output roots, shares the production mutation lock, bounds captured subprocess output, and exposes no publishing operation.
+
+## [0.16.11.0] - 2026-08-04
+
+### Added
+
+- **Knowledge promotion is now reviewed as complete, owner-scoped bundles.** Domain, operational, cross-functional, XMind-waiver, and seven-component golden units expose lineage, digests, readiness blockers, governed next commands, and separate decision versus application state.
+- **The dashboard now includes Reviews, Glossary, and Journey workspaces.** Operators can approve, reason-reject, give feedback, preview versioned glossary changes, and filter a hash-chained audit trail without publishing live knowledge or baselines.
+
+### Changed
+
+- **Golden readiness reads full hierarchical evidence through a confined review boundary.** Interactive previews stay limited to 512 KiB while complete inputs up to 16 MiB retain whole-file digest parity for attachment-root, node-role, leaf-disposition, glossary, adjudication, and QA-plan-template checks.
+
+### Fixed
+
+- **The execution-contract shadow benchmark matches the canonical evidence schema.** Its capture timestamp now declares the required `date-time` format, restoring the previously failing BCIN-8337 offline checks on main.
+
+## [0.16.10.0] - 2026-08-04
+
+### Added
+
+- **Configured Confluence syncs now retain a canonical S1–S5 run journey.** Collision-safe identities, same-run resume/retry attempts, main-output persistence, global locking, bounded 4/2/2 workers, exact phase history, and an explicit `awaiting-review` boundary make repeated release syncs observable and safe.
+- **Release 26.08 now has an XMind-only hierarchical golden candidate set.** Eight feature bundles preserve 30 attachment roots and 4,097 terminal obligations, nine non-XMind pages carry explicit skip dispositions, and a migration manifest retains the former pilot lineage.
+- **A versioned company glossary expands six initial abbreviations with provenance.** DDA, DA, NDE, ICS, NA, and PS use case-insensitive exact-token, longest-first, one-pass expansion while raw hierarchy labels and stable source identities remain unchanged.
+
+### Changed
+
+- **The knowledge dashboard exposes complete sync history and candidate evidence.** Operators can distinguish no-op runs, inspect S1–S5 attempts and blockers, review the regenerated pilot scope, and toggle raw versus expanded hierarchy labels after reload.
+- **Large artifact previews remain bounded while approval digests cover complete files.** Streaming SHA-256 provenance no longer depends on the visible preview prefix.
+
 ## [0.16.9.0] - 2026-08-04
 
 ### Added
@@ -3947,15 +3992,3 @@ same fix lifts coverage across the suite going forward.
 ### Security
 
 - **Manual gate closure fails closed.** Optional-only requirements, fabricated template identifiers, self-attested redaction proofs, mismatched artifact kinds, and unresolved evidence references cannot produce a passing closure.
-## [0.16.10.0] - 2026-08-04
-
-### Added
-
-- **Configured Confluence syncs now retain a canonical S1–S5 run journey.** Collision-safe identities, same-run resume/retry attempts, main-output persistence, global locking, bounded 4/2/2 workers, exact phase history, and an explicit `awaiting-review` boundary make repeated release syncs observable and safe.
-- **Release 26.08 now has an XMind-only hierarchical golden candidate set.** Eight feature bundles preserve 30 attachment roots and 4,097 terminal obligations, nine non-XMind pages carry explicit skip dispositions, and a migration manifest retains the former pilot lineage.
-- **A versioned company glossary expands six initial abbreviations with provenance.** DDA, DA, NDE, ICS, NA, and PS use case-insensitive exact-token, longest-first, one-pass expansion while raw hierarchy labels and stable source identities remain unchanged.
-
-### Changed
-
-- **The knowledge dashboard exposes complete sync history and candidate evidence.** Operators can distinguish no-op runs, inspect S1–S5 attempts and blockers, review the regenerated pilot scope, and toggle raw versus expanded hierarchy labels after reload.
-- **Large artifact previews remain bounded while approval digests cover complete files.** Streaming SHA-256 provenance no longer depends on the visible preview prefix.

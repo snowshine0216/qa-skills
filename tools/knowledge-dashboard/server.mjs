@@ -3,11 +3,16 @@ import { readFile } from 'node:fs/promises'
 import { dirname, extname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createArtifactReader } from './lib/artifactReader.mjs'
+import { createCliEvaluationAdapter, createFixtureEvaluationAdapter } from './lib/evalRunAdapter.mjs'
+import { createEvaluationRunRegistry } from './lib/evalRunRegistry.mjs'
+import { createGovernanceContext } from './lib/governanceContext.mjs'
+import { governanceGetRoute, governanceMutationRoute } from './lib/governanceRoutes.mjs'
 import { readEvalArtifact, readEvalCase, readOptionalEvalInventory, readEvalRun } from './lib/evalReader.mjs'
 import { appendFeedback, readFeedback } from './lib/feedbackStore.mjs'
 import { readRelease } from './lib/releaseReader.mjs'
 import { replayRetrieval } from './lib/retrievalLab.mjs'
 import { createCliSyncAdapter, createFixtureSyncAdapter } from './lib/syncRunAdapter.mjs'
+import { createSyncOperationLock } from './lib/syncOperationLock.mjs'
 import { createSyncRunRegistry } from './lib/syncRunRegistry.mjs'
 import { buildSummary, publicArtifact } from './lib/viewModels.mjs'
 import { createDashboardRoots } from './lib/dashboardRoots.mjs'
@@ -16,7 +21,7 @@ const TOOL_ROOT = dirname(fileURLToPath(import.meta.url))
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' }
 const STATIC_ASSETS = new Set([
   'index.html', 'app.js', 'api.js', 'theme-bootstrap.js', 'theme.js', 'viewState.js',
-  'renderShared.js', 'renderInventory.js', 'renderEvidence.js', 'renderSync.js', 'render.js', 'theme.css', 'styles.css',
+  'renderShared.js', 'renderInventory.js', 'renderEvidence.js', 'renderSync.js', 'renderGovernance.js', 'render.js', 'theme.css', 'styles.css',
 ])
 const json = (response, status, body) => { response.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }); response.end(JSON.stringify(body)) }
 const exactKeys = (value, keys) => Object.keys(value).every(key => keys.includes(key))
@@ -48,8 +53,12 @@ async function createContext({ roots, syncMode }) {
   const config = JSON.parse(await readFile(join(roots.configRoot, 'confluence-sources.json'), 'utf8'))
   const configured = config.sources.map(source => ({ source_id: source.id, release: source.pilot_release }))
   const adapter = syncMode === 'fixture' ? createFixtureSyncAdapter() : createCliSyncAdapter({ roots })
-  const registry = await createSyncRunRegistry({ roots, configured, adapter })
+  const evaluationAdapter = syncMode === 'fixture' ? createFixtureEvaluationAdapter() : createCliEvaluationAdapter(roots)
+  const operationLock = createSyncOperationLock({ syncRoot: roots.stateRoot })
   const artifacts = createArtifactReader({ repoRoot: roots.mainRoot, knowledgeRoot: roots.knowledgeRoot, sourceId: config.default_source })
+  const governance = await createGovernanceContext({ roots, artifactReader: artifacts })
+  const registry = await createSyncRunRegistry({ roots, configured, adapter, journal: governance.syncJournal, operationLock })
+  const evaluationRegistry = await createEvaluationRunRegistry({ roots, adapter: evaluationAdapter, journal: governance.journal, operationLock })
   return {
     roots,
     repoRoot: roots.mainRoot,
@@ -57,7 +66,9 @@ async function createContext({ roots, syncMode }) {
     knowledgeRoot: roots.knowledgeRoot,
     config,
     registry,
+    evaluationRegistry,
     artifacts,
+    ...governance,
     feedbackRoot: join(roots.stateRoot, 'feedback'),
   }
 }
@@ -86,15 +97,26 @@ async function apiRoute(request, response, url, context) {
     return json(response, 200, release)
   }
   if (request.method === 'GET' && url.pathname === '/api/artifacts') return json(response, 200, { artifacts: (await context.artifacts.list()).map(publicArtifact) })
-  if (request.method === 'GET' && parts[1] === 'artifacts' && parts.at(-1) === 'preview') return json(response, 200, await context.artifacts.preview(parts[2]))
+  if (request.method === 'GET' && parts[1] === 'artifacts' && parts.at(-1) === 'preview') {
+    const preview = await context.artifacts.preview(parts[2])
+    await context.journal.append({
+      type: 'artifact.previewed', actor: 'local-operator', summary: `Previewed ${preview.artifact_id}`,
+      artifact_id: preview.artifact_id, artifact_digest: preview.digest,
+    })
+    return json(response, 200, preview)
+  }
   if (request.method === 'GET' && parts[1] === 'artifacts' && parts.length === 3) return json(response, 200, publicArtifact(await context.artifacts.get(parts[2])))
   if (request.method === 'GET' && url.pathname === '/api/eval-runs') return json(response, 200, await readOptionalEvalInventory(context))
+  if (request.method === 'GET' && url.pathname === '/api/evaluation-jobs') return json(response, 200, { jobs: await context.evaluationRegistry.list() })
+  if (request.method === 'GET' && parts[1] === 'evaluation-jobs' && parts.length === 3) return json(response, 200, await context.evaluationRegistry.get(parts[2]))
   if (request.method === 'GET' && parts[1] === 'eval-runs' && parts[3] === 'artifacts') return json(response, 200, await readEvalArtifact({ ...context, runId: parts[2], kind: parts[4] }))
   if (request.method === 'GET' && parts[1] === 'eval-runs' && parts.length === 3) return json(response, 200, await readEvalRun({ ...context, runId: parts[2] }))
   if (request.method === 'GET' && parts[1] === 'eval-runs' && parts[3] === 'cases') return json(response, 200, await readEvalCase({ ...context, runId: parts[2], caseId: parts[4] }))
   if (request.method === 'GET' && url.pathname === '/api/feedback') return json(response, 200, { events: (await readAll(context)).feedback })
   if (request.method === 'GET' && parts[1] === 'sync-runs' && parts.length === 3) return json(response, 200, await context.registry.get(parts[2]))
   if (request.method === 'GET' && url.pathname === '/api/sync-runs') return json(response, 200, { runs: await context.registry.list() })
+  const governed = await governanceGetRoute({ request, url, parts, context })
+  if (governed) return json(response, governed.status, governed.body)
   return mutationRoute(request, response, url, parts, context)
 }
 
@@ -102,6 +124,12 @@ async function mutationRoute(request, response, url, parts, context) {
   if (request.method !== 'POST') return json(response, 404, { error: 'Not found' })
   assertMutation(request)
   const body = await readBody(request)
+  const governed = await governanceMutationRoute({ request, url, parts, body, context })
+  if (governed) return json(response, governed.status, governed.body)
+  if (url.pathname === '/api/evaluation-jobs') {
+    if (!exactKeys(body, ['suite']) || !body.suite) throw new Error('Evaluation accepts only one supported suite')
+    return json(response, 202, await context.evaluationRegistry.start(body))
+  }
   if (url.pathname === '/api/sync-runs') {
     if (!exactKeys(body, ['source_id', 'release']) || !body.source_id || !body.release) throw new Error('Sync accepts only configured source_id and release')
     return json(response, 202, await context.registry.start(body))
@@ -119,7 +147,13 @@ async function mutationRoute(request, response, url, parts, context) {
     if (!exactKeys(body, ['action', 'artifact_id', 'artifact_digest', 'reviewer', 'note'])) throw new Error('Feedback contains unknown fields')
     const current = await context.artifacts.preview(body.artifact_id)
     if (current.digest !== body.artifact_digest) throw new Error('Artifact digest is stale')
-    return json(response, 201, { event: await appendFeedback(context.feedbackRoot, body) })
+    const event = await appendFeedback(context.feedbackRoot, body)
+    await context.journal.append({
+      type: body.action === 'approve' ? 'review.approved' : 'review.feedback', actor: body.reviewer,
+      summary: body.note || `${body.artifact_id} approved`, artifact_id: body.artifact_id,
+      artifact_digest: body.artifact_digest, application_state: 'not-applied',
+    })
+    return json(response, 201, { event })
   }
   return json(response, 404, { error: 'Not found' })
 }

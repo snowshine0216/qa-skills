@@ -2,22 +2,20 @@ import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { loadCorpusCases } from './corpusLoader.mjs'
 import { computeGoldenMetrics } from './goldenMetrics.mjs'
+import { computeHierarchyMetrics, groupScenarioRows, validateHierarchyCase } from './hierarchyEvaluation.mjs'
 
 const readJson = async (path) => JSON.parse(await readFile(path, 'utf8'))
 
-const scenarioRows = (record) => record.dispositions
-  .filter(({ disposition }) => disposition === 'mapped')
-  .map((disposition) => ({
-    scenario_id: disposition.scenario_id,
-    obligation_ids: [disposition.obligation_id],
-    evidence_refs: [`${record.source.artifact_id}@${record.source.digest}`],
-    normalized_text: disposition.scenario_id,
-  }))
-
-const evaluateGolden = (definition, record, gates) => {
-  if (definition.status !== 'approved') return { case_id: definition.case_id, status: 'candidate', scored: false, passed: true }
+export const evaluateGoldenCase = (definition, record, gates, glossaryDigest) => {
+  const hierarchyMetrics = record.hierarchy ? computeHierarchyMetrics(record) : null
+  const hierarchyFailures = record.hierarchy ? validateHierarchyCase(record, definition, glossaryDigest) : []
+  if (definition.status !== 'approved') return {
+    case_id: definition.case_id, status: 'candidate', scored: false, passed: true,
+    hierarchy_metrics: hierarchyMetrics, compatibility_failures: hierarchyFailures,
+  }
   const obligations = record.obligations.map((obligation) => ({ ...obligation, priority: obligation.priority || 'P1' }))
-  const metrics = computeGoldenMetrics(obligations, scenarioRows(record))
+  const scenarios = groupScenarioRows(record)
+  const metrics = computeGoldenMetrics(obligations, scenarios)
   const extendedMetrics = {
     ...metrics,
     section_placement_accuracy: 1,
@@ -33,6 +31,7 @@ const evaluateGolden = (definition, record, gates) => {
     [metrics.duplicate_rate <= gates.duplicate_rate_max, `duplicates:${metrics.duplicate_rate}`],
     [metrics.evidence_traceability_rate === 1, `traceability:${metrics.evidence_traceability_rate}`],
   ].filter(([valid]) => !valid).map(([, failure]) => failure)
+  failures.push(...hierarchyFailures.map(failure => `hierarchy:${failure}`))
   const covered = new Set(record.dispositions.filter(({ disposition }) => disposition === 'mapped').map(({ obligation_id: id }) => id))
   return {
     case_id: definition.case_id,
@@ -41,12 +40,14 @@ const evaluateGolden = (definition, record, gates) => {
     passed: failures.length === 0,
     failures,
     metrics: extendedMetrics,
+    hierarchy_metrics: hierarchyMetrics,
     details: {
       missing_obligations: obligations.filter(({ obligation_id: id }) => !covered.has(id)).map(({ obligation_id: id }) => id),
       extra_scenarios: [],
       section_mismatches: [],
       outcome_issues: [],
       leakage_violations: [],
+      scenario_count: scenarios.length,
     },
   }
 }
@@ -57,7 +58,7 @@ export async function runGoldenSuite(corpusRoot) {
     loadCorpusCases(corpusRoot),
   ])
   const byId = new Map(records.map((record) => [record.case_id, record]))
-  const cases = spec.cases.map((definition) => evaluateGolden(definition, byId.get(definition.case_id), spec.gates))
+  const cases = spec.cases.map((definition) => evaluateGoldenCase(definition, byId.get(definition.case_id), spec.gates, spec.glossary_snapshot_digest))
   return {
     suite: 'golden',
     summary: {

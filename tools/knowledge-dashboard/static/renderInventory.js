@@ -70,10 +70,10 @@ const preview = state => {
     <dl><div><dt>Digest</dt><dd><code>${escapeHtml(state.preview.digest)}</code></dd></div><div><dt>Snapshot</dt><dd><code>${escapeHtml(state.preview.source_snapshot)}</code></dd></div></dl>
     <pre>${escapeHtml(state.preview.content ?? fallback)}</pre>
     <div class="review">
-      <button class="primary" data-action="approve">Approve selected</button>
+      <button class="primary" data-action="open-reviews">Open governed Reviews</button>
       <label>Feedback for selected digest<textarea id="feedback-note" placeholder="Describe a missing tag, incorrect content, or retrieval expectation"></textarea></label>
       <button data-action="feedback">Submit feedback</button>
-      <small>Events remain pending until the owning CLI applies them. This dashboard never publishes.</small>
+      <small>Immutable sources and individual components are feedback-only. Approve or reject the complete promotion unit in Reviews; this dashboard never publishes.</small>
     </div>
   </section>`
 }

@@ -135,6 +135,24 @@ textarea { min-height: 82px; resize: vertical; }
 .event-list { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
 .event-list article { min-width: 0; }
 .event-list article small { display: block; min-width: 0; overflow-wrap: anywhere; }
+.review-workspace { grid-template-columns: minmax(260px, .7fr) minmax(0, 1.6fr); }
+.review-workspace > *, .bundle-detail, .component-list li > * { min-width: 0; }
+.bundle-list { display: grid; gap: 7px; align-content: start; max-height: 72vh; overflow: auto; }
+.bundle-choice { display: grid; gap: 5px; min-width: 0; text-align: left; }
+.bundle-choice strong, .bundle-detail dd { overflow-wrap: anywhere; }
+.bundle-detail .title-row { align-items: flex-start; flex-wrap: wrap; }
+.bundle-detail .title-row > div { min-width: 0; flex: 1 1 300px; }
+.bundle-detail h2 { overflow-wrap: anywhere; }
+.bundle-choice > span, .review-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.bundle-detail label { display: grid; gap: 5px; margin: 10px 0; }
+.component-list, .blockers { display: grid; gap: 6px; padding-left: 20px; }
+.component-list li { display: grid; grid-template-columns: minmax(0, .5fr) minmax(0, 1fr) auto; gap: 7px; align-items: center; }
+.component-list code { overflow-wrap: anywhere; }
+.good-text { color: var(--green); }
+.glossary-table { margin-top: 10px; }
+.glossary-table td:last-child { display: flex; flex-wrap: wrap; gap: 5px; }
+.journey-events { display: grid; gap: 8px; }
+.journey-events .panel { margin: 0; }
 .empty, .loading { padding: 32px; color: var(--muted); text-align: center; }
 
 @media (max-width: 980px) {
@@ -144,6 +162,7 @@ textarea { min-height: 82px; resize: vertical; }
   .table-wrap, .detail { position: static; max-height: none; }
   .workspace .detail { order: -1; }
   .artifact-workspace .detail { order: 0; }
+  .review-workspace { grid-template-columns: 1fr; }
 }
 
 @media (max-width: 680px) {
@@ -161,6 +180,7 @@ textarea { min-height: 82px; resize: vertical; }
   .search { width: 100%; min-width: 0; }
   .sync-history-layout { grid-template-columns: 1fr; }
   .sync-timeline li { align-items: flex-start; flex-direction: column; }
+  .component-list li { grid-template-columns: 1fr; }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -59,8 +59,8 @@ bash skills/strategy-knowledge/scripts/run.sh sync-confluence --show-config
 # Review source, knowledge, golden, evaluation, and feedback inventory locally
 bash skills/strategy-knowledge/scripts/run.sh dashboard
 
-# Run all retrieval and approved-golden gates without network access
-bash skills/strategy-knowledge/scripts/run.sh evaluate-corpus --offline --output output/knowledge-corpus/all
+# Run all retrieval and XMind-golden compatibility gates without network access
+bash skills/strategy-knowledge/scripts/run.sh evaluate-corpus --offline --suite all
 ```
 
 ## Commands
@@ -109,7 +109,9 @@ The command performs bounded parallel discovery, immutable page/attachment
 mirroring, XMind conversion, release inventory/classification, and staging. Use
 `--release YY.MM`, `--report <json>`, `--resume <run-id>`, or
 `--retry-failed <run-id>`; a second unchanged run reports zero writes and
-downloads. See
+downloads. Page, attachment, and XMind workers are bounded at 4/2/2; every run
+persists S1–S5 and stops at `awaiting-review`. Only XMind-backed plans become
+active golden candidates, while other plans retain an explicit skip disposition. See
 [`references/offline-corpus-contract.md`](references/offline-corpus-contract.md)
 for governance/taxonomy boundaries and
 [`references/sync-operations.md`](references/sync-operations.md) for operation
@@ -126,14 +128,23 @@ page ID or arbitrary command.
 Generated artifacts are previewed by stable artifact ID and digest. Approval
 and feedback append pending digest-bound events; the dashboard does not expose a
 publish endpoint. Use the owning `apply-feedback` flow after review. Active sync
-runs persist under the dashboard state root, so a browser reload reconnects to
-their current progress. Use `--port N` only to change the localhost port.
+and evaluation runs persist under the dashboard state root, so a browser reload
+reconnects to their current progress. Evaluation is optional; an absent or empty
+evaluation root never blocks inventory or review. Use `--port N` only to change
+the localhost port. The complete operator guide is
+[`tools/knowledge-dashboard/README.md`](../../tools/knowledge-dashboard/README.md).
 
 ### `evaluate-corpus --offline [--suite all|phase0|phase45|golden] [--output <dir>]`
 
 Runs the pinned `qa-plan-orchestrator` knowledge-corpus benchmark through the
 same skill entry point operators use for sync and review. Offline mode is
-mandatory. Approved goldens are scored; candidates remain visible and
+mandatory and output is confined to the dynamically resolved main worktree's
+`output/knowledge-corpus`. Phase 0 has 14 cases, Phase 4.5 has 11 cases, and
+the current XMind-only pilot has eight hierarchy-compatible candidates.
+`source-hierarchy.json` remains human-readable while
+`coverage-obligations.json` supplies terminal-leaf scoring; internal group
+nodes do not inflate the denominator and grouped scenarios retain every mapped
+obligation ID. Approved goldens are scored; candidates remain visible and
 unscored. Baseline changes require a separate digest-bound adjudication. See
 [`references/review-and-promotion.md`](references/review-and-promotion.md).
 
