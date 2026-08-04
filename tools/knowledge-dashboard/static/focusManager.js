@@ -29,6 +29,6 @@ export const deactivateModal = () => {
   const { dialog, triggerId, scrollY } = active
   const document = dialog.ownerDocument
   if (!stack.length) document.removeEventListener('keydown', trap)
-  if (!stack.length && Number.isFinite(scrollY)) document.defaultView.scrollTo({ top: scrollY, behavior: 'instant' })
+  if (!stack.length && Number.isFinite(scrollY)) document.defaultView.scrollTo({ top: scrollY, behavior: 'auto' })
   if (triggerId) document.getElementById(triggerId)?.focus()
 }

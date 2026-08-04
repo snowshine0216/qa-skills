@@ -11,14 +11,14 @@ Replace the release-oriented knowledge dashboard with the accepted five-destinat
 - Just closed: **Stage 3 — Consolidated governance and reversible change requests** (PR #636, squash `cba9767e`).
 - Just closed: **Stage 4 — Combined all-source Sync and item-level diagnosis** (PR #637, squash `51418ef3`).
 - Just closed: **Stage 5 — Explicit evaluation suites, dossiers, and disabled drafts** (PR #638, squash `a34efbb2`).
-- Active: **Stage 6 — Arbitrary retrieval, required feedback, and unified Activity**.
-- Remaining after that: Stage 7 — full cross-browser parity and release evidence.
+- Closed: **Stage 6 — Arbitrary retrieval, required feedback, and unified Activity** (PR #639, squash `fa3ccbe5`).
+- Closed: **Stage 7 — full cross-browser parity and release evidence** (PR #640).
 - Integration branch: `main` (worktree kept at `/Users/xuyin/.codex/worktrees/2372/qa-skills`)
 
 ## Branch + PR
 
-- Branch: `codex/knowledge-ops-design-source-s6`
-- PR: Stage 5 merged at https://github.com/xuyin_mstr/qa-skills/pull/638
+- Branch: `codex/knowledge-ops-design-source-s7`
+- PR: https://github.com/xuyin_mstr/qa-skills/pull/640
 
 ## Environment & ports
 
@@ -42,10 +42,11 @@ Replace the release-oriented knowledge dashboard with the accepted five-destinat
 - [x] Stage 4 all-source Sync contract — evidence: 12 focused API tests, 12/12 browser executions, and all four repository gates passed for `0.16.16.0`.
 - [x] Stage 5 Evaluation contract — evidence: 26 focused catalog/API tests, 16 browser executions, and all four repository gates passed for `0.16.17.0`.
 - [x] Stage 6 Retrieval/Activity contract — evidence: 18 focused logic/API tests, 16 browser executions, and all four repository gates passed for `0.16.18.0`.
+- [x] Stage 7 parity contract — evidence: 648/648 matrix executions, 20/20 accessibility states, zero retries, and verified manifests for `0.16.19.0`.
 
 ## Remaining (ordered)
 
-- [ ] Ship Stage 6 independently, then complete Stage 7 full parity and evidence.
+- [x] Ship and merge the final Stage 7 PR.
 
 ## Deviations
 
@@ -66,5 +67,5 @@ Replace the release-oriented knowledge dashboard with the accepted five-destinat
 ## Next command to run
 
 ```bash
-npm test
+git fetch origin main && git log -1 --oneline origin/main
 ```

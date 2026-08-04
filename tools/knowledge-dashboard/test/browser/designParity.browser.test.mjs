@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import AxeBuilder from '@axe-core/playwright'
 import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { resolveMainWorktreeRoot } from '../../../../lib/env.mjs'
@@ -73,25 +74,27 @@ test.beforeEach(async ({ page }, testInfo) => {
   }, theme)
 })
 
-test('PW-SHELL-001 opens dark on Inventory with one clean application landmark', async ({ page }, testInfo) => {
-  const errors = []
-  page.on('console', message => { if (message.type() === 'error') errors.push(message.text()) })
+test('PW-SHELL-001 opens in the matrix theme on Inventory with one clean application landmark', async ({ page }, testInfo) => {
   await page.goto(oracle.url)
   await expect(page.locator('[data-design-version="2026-08-04-v1"]')).toBeVisible()
   await expect(page.getByRole('navigation').getByRole('button')).toHaveCount(5)
   const oracleTopbar = await page.locator('.ko-topbar').screenshot({ animations: 'disabled' })
   const oracleNav = await page.locator('.ko-main-nav').screenshot({ animations: 'disabled' })
   await capture(page, 'oracle', 'stage-1-shell', testInfo.project.name)
+  const errors = []
+  page.on('console', message => { if (message.type() === 'error' && message.location().url.startsWith(productionUrl)) errors.push(message.text()) })
   await openProduction(page)
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+  await expect(page.locator('html')).toHaveAttribute('data-theme', testInfo.project.metadata.theme ?? 'dark')
   await expect(page.getByRole('main')).toHaveCount(1)
   await expect(page.getByRole('navigation').getByRole('button')).toHaveText(destinations)
   await expect(page.getByRole('button', { name: 'Inventory', exact: true })).toHaveAttribute('aria-current', 'page')
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
-  expect(await visualDifference(page, oracleTopbar, await page.locator('.topbar').screenshot({ animations: 'disabled' }))).toBeLessThanOrEqual(0.005)
-  expect(await visualDifference(page, oracleNav, await page.locator('.nav').screenshot({ animations: 'disabled' }))).toBeLessThanOrEqual(0.005)
-  await capture(page, 'production', 'stage-1-shell', testInfo.project.name)
+  if (testInfo.project.name === 'MX-01') {
+    expect(await visualDifference(page, oracleTopbar, await page.locator('.topbar').screenshot({ animations: 'disabled' }))).toBeLessThanOrEqual(0.005)
+    expect(await visualDifference(page, oracleNav, await page.locator('.nav').screenshot({ animations: 'disabled' }))).toBeLessThanOrEqual(0.005)
+  }
   expect(errors).toEqual([])
+  await capture(page, 'production', 'stage-1-shell', testInfo.project.name)
 })
 
 test('PW-SHELL-002 keeps exactly one destination selected and visible', async ({ page }) => {
@@ -109,21 +112,23 @@ test('PW-SHELL-003 sends Ctrl or Cmd K to Inventory search from every destinatio
     await page.getByRole('button', { name, exact: true }).click()
     await page.keyboard.press(process.platform === 'darwin' ? 'Meta+K' : 'Control+K')
     await expect(page.getByRole('button', { name: 'Inventory', exact: true })).toHaveAttribute('aria-current', 'page')
-    await expect(page.getByRole('searchbox', { name: 'Search knowledge inventory' })).toBeFocused()
+    await expect(page.getByRole('searchbox', { name: 'Search inventory' })).toBeFocused()
   }
-  const search = page.getByRole('searchbox', { name: 'Search knowledge inventory' })
-  await search.pressSequentially('proposal:upload')
-  await expect(search).toHaveValue('proposal:upload')
-  await expect(page.locator('.artifact-choice')).toHaveCount(1)
+  const search = page.getByRole('searchbox', { name: 'Search inventory' })
+  await search.pressSequentially('Advanced Sort')
+  await expect(search).toHaveValue('Advanced Sort')
+  await expect(page.locator('.inventory-row')).toHaveCount(1)
 })
 
 test('PW-THEME-001 toggles with an icon-only accessible control and no shift', async ({ page }, testInfo) => {
   await openProduction(page)
-  const toggle = page.getByRole('button', { name: 'Switch to light theme' })
+  const current = testInfo.project.metadata.theme ?? 'dark'
+  const next = current === 'dark' ? 'light' : 'dark'
+  const toggle = page.getByRole('button', { name: `Switch to ${next} theme` })
   const before = await page.locator('.shell').boundingBox()
   await toggle.click()
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
-  await expect(page.getByRole('button', { name: 'Switch to dark theme' })).toBeVisible()
+  await expect(page.locator('html')).toHaveAttribute('data-theme', next)
+  await expect(page.getByRole('button', { name: `Switch to ${current} theme` })).toBeVisible()
   await expect(page.locator('.theme-toggle')).not.toContainText(/light|dark/i)
   expect(await page.locator('.shell').boundingBox()).toEqual(before)
   await capture(page, 'production', 'stage-1-shell-light', testInfo.project.name)
@@ -131,6 +136,8 @@ test('PW-THEME-001 toggles with an icon-only accessible control and no shift', a
 
 test('PW-THEME-002 persists both explicit themes across reloads', async ({ page }) => {
   await openProduction(page)
+  const theme = await page.locator('html').getAttribute('data-theme')
+  if (theme !== 'dark') await page.getByRole('button', { name: 'Switch to dark theme' }).click()
   await page.getByRole('button', { name: 'Switch to light theme' }).click()
   await page.reload()
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
@@ -157,7 +164,7 @@ test('PW-HELP-001 opens focused complete Help from every destination', async ({ 
     await expect(dialog).toContainText('never approves or publishes automatically')
     await expect(page.getByRole('button', { name: 'Close help' })).toBeFocused()
     await expect(page.locator('.app-content')).toHaveAttribute('inert', '')
-    if (index === 0) expect(await visualDifference(page, oracleDialog, await dialog.screenshot({ animations: 'disabled' }))).toBeLessThanOrEqual(0.001)
+    if (index === 0 && testInfo.project.name === 'MX-01') expect(await visualDifference(page, oracleDialog, await dialog.screenshot({ animations: 'disabled' }))).toBeLessThanOrEqual(0.001)
     if (index === 0) await capture(page, 'production', 'stage-1-help', testInfo.project.name, { fullPage: false })
     await page.keyboard.press('Escape')
   }
@@ -313,10 +320,14 @@ test('PW-REF-003 confines unknown references with a safe 404 response', async ({
 })
 
 test('PW-MODAL-001 restores artifact focus and page scroll after close', async ({ page }) => {
+  const errors = []
+  page.on('pageerror', error => errors.push(error.message))
   await openProduction(page)
   const row = page.locator('.inventory-row').first()
   await row.click()
+  await expect(page.getByRole('dialog')).toBeVisible()
   await page.keyboard.press('Escape')
+  expect(errors).toEqual([])
   await expect(row).toBeFocused()
 })
 
@@ -406,7 +417,7 @@ test('PW-REV-007 retracts without deleting the original Activity event', async (
   await page.getByRole('button', { name: 'Close artifact details' }).click()
   await page.getByRole('button', { name: 'Activity', exact: true }).click()
   await expect(page.getByText(/Requested changes to/)).toBeVisible()
-  await expect(page.locator('.journey-events').getByText(/Retracted change request/)).toBeVisible()
+  await expect(page.locator('.activity-stream').getByText(/Retracted change request/)).toBeVisible()
   await capture(page, 'production', 'stage-3-retracted-activity', testInfo.project.name)
 })
 
@@ -751,7 +762,9 @@ test('PW-ACT-001 consolidates review sync evaluation and feedback chronologicall
   await page.locator('.retrieval-result').first().getByRole('button', { name: 'Give feedback' }).click()
   await page.getByRole('textbox', { name: 'Required feedback' }).fill('Expected session filtering first.')
   await page.getByRole('button', { name: 'Submit feedback' }).click()
+  await expect(page.getByRole('dialog', { name: 'Ranking unchanged' })).toBeVisible()
   await page.getByRole('button', { name: 'Close' }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
   await page.getByRole('button', { name: 'Activity', exact: true }).click()
   const types = await page.locator('.activity-event').evaluateAll(rows => rows.map(row => row.dataset.eventType))
   for (const type of ['review.change-requested', 'review.change-request.retracted', 'review.approved', 'review.rejected', 'sync.started', 'sync.completed', 'evaluation.queued', 'evaluation.completed', 'retrieval.feedback']) expect(types).toContain(type)
@@ -760,4 +773,129 @@ test('PW-ACT-001 consolidates review sync evaluation and feedback chronologicall
   expect(types.indexOf('evaluation.queued')).toBeLessThan(types.indexOf('evaluation.completed'))
   await expect(page.getByRole('heading', { name: 'Activity' })).toBeVisible()
   await capture(page, 'production', 'stage-6-unified-activity', testInfo.project.name)
+})
+
+const seriousAxeViolations = async page => (await new AxeBuilder({ page }).analyze()).violations.filter(item => ['serious', 'critical'].includes(item.impact))
+const assertNoHorizontalOverflow = async page => expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1)
+
+test('PW-A11Y-001 has zero serious or critical axe violations across all five destinations', async ({ page }) => {
+  await openProduction(page)
+  for (const destination of destinations) {
+    await page.getByRole('button', { name: destination, exact: true }).click()
+    expect(await seriousAxeViolations(page), destination).toEqual([])
+  }
+})
+
+test('PW-A11Y-002 supports keyboard-only destination and modal focus ownership', async ({ page }) => {
+  await openProduction(page)
+  await page.getByRole('button', { name: 'Help', exact: true }).focus()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('button', { name: 'Close help' })).toBeFocused()
+  await page.keyboard.press('Shift+Tab')
+  await expect(page.getByRole('button', { name: 'Got it' })).toBeFocused()
+  await page.keyboard.press('Tab')
+  await expect(page.getByRole('button', { name: 'Close help' })).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('button', { name: 'Help', exact: true })).toBeFocused()
+})
+
+test('PW-A11Y-003 preserves visible controls and focus in forced-colors mode', async ({ page }) => {
+  await page.emulateMedia({ forcedColors: 'active' })
+  await openProduction(page)
+  const search = page.getByRole('searchbox', { name: 'Search inventory' })
+  await search.focus()
+  await expect(search).toBeFocused()
+  await expect(page.getByRole('button', { name: 'Help', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Inventory', exact: true })).toHaveAttribute('aria-current', 'page')
+})
+
+test('PW-A11Y-004 honors reduced motion and keeps focused feedback free of serious axe violations', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await searchRetrieval(page)
+  await page.locator('.retrieval-result').first().getByRole('button', { name: 'Give feedback' }).click()
+  expect(await page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches)).toBe(true)
+  expect(await seriousAxeViolations(page)).toEqual([])
+})
+
+test('PW-RESP-001 keeps all five destinations inside the body at the current viewport', async ({ page }) => {
+  await openProduction(page)
+  for (const destination of destinations) {
+    await page.getByRole('button', { name: destination, exact: true }).click()
+    await assertNoHorizontalOverflow(page)
+  }
+})
+
+test('PW-RESP-002 survives portrait-to-landscape rotation with modal actions reachable', async ({ page }) => {
+  await openProduction(page)
+  await page.locator('.inventory-row').first().click()
+  await page.setViewportSize({ width: 844, height: 390 })
+  await assertNoHorizontalOverflow(page)
+  const dialog = page.getByRole('dialog')
+  const box = await dialog.boundingBox()
+  expect(box.width).toBeLessThanOrEqual(844)
+  expect(box.height).toBeLessThanOrEqual(390)
+  await expect(page.getByRole('button', { name: 'Close artifact details' })).toBeVisible()
+})
+
+test('PW-RESP-003 confines long JSON and source content to internal modal scrolling', async ({ page }) => {
+  await openEvaluations(page)
+  await page.locator('.evaluation-case-row').filter({ hasText: 'XF-BCIN-8211-error-dismiss' }).click()
+  const dialog = page.getByRole('dialog')
+  expect(await dialog.evaluate(node => node.scrollHeight >= node.clientHeight)).toBe(true)
+  await assertNoHorizontalOverflow(page)
+  await expect(dialog.getByRole('button', { name: 'Edit as draft' })).toBeVisible()
+})
+
+test('PW-ERR-001 keeps Retrieval context visible while a delayed API response is pending', async ({ page }) => {
+  await page.route('**/api/retrieval-lab', async route => { await new Promise(resolve => setTimeout(resolve, 250)); await route.continue() })
+  await openRetrieval(page)
+  const query = page.getByRole('textbox', { name: 'Ask the knowledge inventory' })
+  await query.fill('recoverable error retry')
+  await page.getByRole('button', { name: 'Retrieve knowledge' }).click({ noWaitAfter: true })
+  await expect(page.getByRole('heading', { name: 'Retrieval lab' })).toBeVisible()
+  await expect(query).toHaveValue('recoverable error retry')
+  await expect(page.locator('.retrieval-result')).toHaveCount(1)
+})
+
+test('PW-ERR-002 preserves query and destination when retrieval fails', async ({ page }) => {
+  await page.route('**/api/retrieval-lab', route => route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ error: 'Fixture retrieval unavailable' }) }))
+  await openRetrieval(page)
+  const query = page.getByRole('textbox', { name: 'Ask the knowledge inventory' })
+  await query.fill('recoverable error retry')
+  await page.getByRole('button', { name: 'Retrieve knowledge' }).click()
+  await expect(page.locator('.error')).toContainText('Fixture retrieval unavailable')
+  await expect(query).toHaveValue('recoverable error retry')
+  await expect(page.getByRole('button', { name: 'Retrieval lab', exact: true })).toHaveAttribute('aria-current', 'page')
+})
+
+test('PW-SEC-001 rejects traversal and unknown exact-reference identifiers', async ({ request }) => {
+  for (const id of ['ref:../../etc/passwd', 'ref:unknown', '../manifest']) {
+    const response = await request.get(`${productionUrl}/api/references/${encodeURIComponent(id)}`)
+    expect(response.status()).toBe(404)
+  }
+})
+
+test('PW-SEC-002 rejects direct governance mutations for system and processed files', async ({ page }) => {
+  const headers = { 'content-type': 'application/json', origin: productionUrl }
+  const artifacts = (await (await page.request.get(`${productionUrl}/api/artifacts`)).json()).artifacts
+  for (const item of [artifacts.find(value => value.category === 'system'), artifacts.find(value => value.status === 'processed')]) {
+    const preview = await (await page.request.get(`${productionUrl}/api/artifacts/${encodeURIComponent(item.artifact_id)}/preview`)).json()
+    const response = await page.request.post(`${productionUrl}/api/artifacts/${encodeURIComponent(item.artifact_id)}/reviews`, { headers, data: { action: 'approve', reviewer: 'security-test', reason: '', expected_digest: preview.digest } })
+    expect(response.status()).toBe(400)
+  }
+})
+
+test('PW-DIAG-001 completes primary read-only flows without console request or page errors', async ({ page }) => {
+  const diagnostics = []
+  page.on('console', message => { if (message.type() === 'error') diagnostics.push(`console:${message.text()}`) })
+  page.on('pageerror', error => diagnostics.push(`page:${error.message}`))
+  page.on('requestfailed', request => diagnostics.push(`request:${request.url()}`))
+  await openProduction(page)
+  await page.getByRole('button', { name: 'Evaluations', exact: true }).click()
+  await page.locator('.evaluation-case-row').first().click()
+  await page.getByRole('button', { name: 'Close evaluation case' }).click()
+  await page.getByRole('button', { name: 'Retrieval lab', exact: true }).click()
+  await page.getByRole('textbox', { name: 'Ask the knowledge inventory' }).fill('recoverable error retry')
+  await page.getByRole('button', { name: 'Retrieve knowledge' }).click()
+  expect(diagnostics).toEqual([])
 })

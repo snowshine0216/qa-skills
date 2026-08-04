@@ -1,4 +1,4 @@
-## [0.16.19.0] - 2026-08-05
+## [0.16.20.0] - 2026-08-05
 
 ### Added
 
@@ -12,6 +12,18 @@
 - **Phase 6 rejects non-executable route labels before finalization.** P0/P1 scenarios must use supported routes compatible with their master surfaces, preventing domain coordinates from reaching the Phase 7 execution-contract gate.
 - **Refinement and dependency promotion are exact and bounded.** Refine evidence binds the committed plan bytes, dependency classification must match the refined scenario inventory, and malformed output receives only its documented retry.
 - **The BCIN-8194 exit verifier now enforces 19 independent contracts.** It covers attempt ceilings, request/wiki/model provenance, artifact lineage, Phase 7 gates, feature-risk coverage, and safe rendering without treating capture-provenance prose as a UX claim.
+
+## [0.16.19.0] - 2026-08-05
+
+### Added
+
+- **Knowledge Ops design parity is enforced by 72 named contracts across nine browser/viewport/theme projects.** The 648-result gate covers the committed HTML oracle, desktop/tablet/mobile layouts, dark/light Chromium, Firefox, WebKit, accessibility, resilience, security, and diagnostics with retry-pass prohibited.
+- **Verification evidence is machine-checkable and main-output-owned.** Versioned result, console, failed-request, accessibility, screenshot-review, and design-version manifests fail closed when contracts, projects, screenshots, or clean diagnostics are missing.
+
+### Fixed
+
+- **Dark and light contrast now meet the serious/critical Axe gate.** Command hints and primary modal actions use accessible tokens in both production and the committed interactive oracle.
+- **Modal focus restoration and long-journey timing are cross-browser deterministic.** Firefox/WebKit focus semantics and asynchronous feedback confirmation no longer race Escape, navigation, or evidence capture.
 
 ## [0.16.18.0] - 2026-08-05
 

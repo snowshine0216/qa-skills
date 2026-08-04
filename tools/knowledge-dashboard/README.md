@@ -1,6 +1,6 @@
 # QA knowledge inventory dashboard
 
-This dashboard is the local operator surface for the configured Confluence QA-plan mirror, derived knowledge, XMind-backed golden candidates, governed reviews, glossary, journey journal, and optional offline evaluation. It reads repository data and writes mutable state only under the dynamically discovered Git main worktree.
+This dashboard is the local Knowledge Ops console for the complete repository knowledge inventory, all-source synchronization, governed review, explicit evaluation cases, free-form retrieval, and append-only activity. The five destinations are **Inventory**, **Sync**, **Evaluations**, **Retrieval lab**, and **Activity**. Help explains where each output comes from and what the console can and cannot mutate. The default theme is dark; the icon-only theme control preserves an explicit light preference.
 
 ## Prerequisites
 
@@ -13,7 +13,7 @@ This dashboard is the local operator surface for the configured Confluence QA-pl
 
 The code checkout may be a linked worktree, but all production output belongs to `<mainRoot>/output`. The main root is resolved from Git's absolute common directory; it is not a hard-coded home path and is never inferred from the current worktree folder.
 
-The dashboard displays the resolved roots on **Usage & Introduction**:
+The Help window displays the resolved roots and provenance:
 
 | Data | Canonical location |
 |---|---|
@@ -36,7 +36,7 @@ Open `http://127.0.0.1:4319`. To use another localhost port:
 bash skills/strategy-knowledge/scripts/run.sh dashboard --port 4321
 ```
 
-The top **Sync 26.08** button starts the configured release. The Evaluation page has the separate **Run evaluation** control. Starting the dashboard does not require evaluation output and does not start either operation automatically.
+Open **Sync** and choose **Sync all sources** to synchronize the entire configured source set. The Evaluations destination has the separate **Run evaluation** control. Starting the dashboard does not require evaluation output and does not start either operation automatically.
 
 ## Sync a release
 
@@ -46,7 +46,7 @@ From the CLI:
 bash skills/strategy-knowledge/scripts/run.sh sync-confluence --release 26.08
 ```
 
-Or use the top Sync button and watch progress. One release run freezes its page set and advances every QA plan through:
+The release-scoped CLI remains available for recovery and compatibility. The dashboard's primary action is all-source sync, which scans every configured source before it starts and keeps complete immutable run history. Each run advances every QA plan through:
 
 1. **S1 — Freeze scope**
 2. **S2 — Mirror evidence**
@@ -91,18 +91,19 @@ The company glossary expands exact abbreviation tokens case-insensitively while 
 
 ## Preview, approve, reject, and give feedback
 
-Use these pages together:
+Use the consolidated console together:
 
-- **Release inventory** accounts for every configured page and its XMind candidacy or skip reason.
-- **Knowledge artifacts** previews immutable source, staging, live, and golden components by stable ID and full-file digest.
-- **Reviews** shows atomic promotion bundles, readiness blockers, owner, and the next governed command. Golden review includes all required components and the QA-plan template gate.
-- **Journey** shows the hash-chained history for sync phases, previews, approvals, rejections, feedback, glossary events, stale state, application, and evaluation.
+- **Inventory** lists every operator artifact under the configured knowledge root, independently of sync state. Search and filters cover processing status, type, source, and deterministic sort order. System files are excluded by default; the adjacent tooltip explains exactly what changes when they are included.
+- Selecting any row opens a focused, keyboard-trapped detail window. Every reference opens its exact source content in the same window stack, including manifests and evaluation JSON.
+- Reviewable knowledge exposes digest-bound **approve**, **reject**, and **request changes** controls in the detail window. Request changes requires an explanation and can be retracted. System and processed files never show governance controls.
+- **Sync** combines scan, all-source execution, history, item status, diagnosis, and retry controls. Selecting a run or item opens persistent details; it never substitutes a toast for diagnostics.
+- **Activity** replaces the old Journey/Feedback split with chronological sync, review, evaluation, retraction, and retrieval-feedback events.
 
-An **approve**, **reject**, or feedback action appends a digest-bound journal event. It does not publish or apply content. Domain and operational application remains owned by `strategy-knowledge`; cross-functional application remains owned by `qa-plan-gap-miner`; golden admission uses its separate governed baseline flow. Follow the next command shown by the review bundle.
+An **approve**, **reject**, request-changes, retraction, or feedback action appends a digest-bound journal event. It does **not publish** or apply content. Domain and operational application remains owned by `strategy-knowledge`; cross-functional application remains owned by `qa-plan-gap-miner`; golden admission uses its separate governed baseline flow. Domain knowledge previews show the normalized domain-knowledge format rather than embedding the original QA plan.
 
 ## Run optional evaluation
 
-In the dashboard, open **Evaluation**, choose `all`, `phase0`, `phase45`, or `golden`, and click **Run evaluation**. The server generates a unique run ID, forces offline/network-denied execution, confines output to main output, persists progress, and refreshes the run list when complete. Reloading during execution reconnects to the same job.
+In the dashboard, open **Evaluations**. All suites and cases are visible without a dropdown. Each case row shows its exact query, expected result, dataset, cutoff, required positives, hard negatives, criteria, snapshot, and latest result. Opening a case shows the complete dossier and direct source bodies; exact JSON and golden components open in the shared reference viewer. **Add evaluation case** and **Edit as draft** save disabled drafts and never imply that a draft will run automatically. **Run evaluation** creates a unique offline/network-denied run, confines output to main output, persists progress, and refreshes history when complete.
 
 Suites:
 
@@ -117,7 +118,7 @@ The direct CLI uses the same benchmark. `--output` is optional and, when supplie
 bash skills/strategy-knowledge/scripts/run.sh evaluate-corpus --offline --suite all
 ```
 
-Every completed run contains `result.json`, `result-digest.txt`, `eval-report.md`, `eval-report.html`, and `traces/`. Select a run, case, or output artifact in Evaluation. Golden cases link directly to the source tree, coverage obligations, and reference plan. Use **Retrieval lab** to replay a pinned case and inspect its selected articles, ranking trace, and result digest.
+Every completed run contains `result.json`, `result-digest.txt`, `eval-report.md`, `eval-report.html`, and `traces/`. Golden cases link directly to the source tree, coverage obligations, and reference plan. **Retrieval lab** accepts any operator query and returns deterministic ranked artifacts from the eligible knowledge inventory; it is not limited to predefined evaluation cases. Contextual feedback requires an explanation, appends an Activity event, and does not silently edit knowledge or ranking.
 
 Historical imported runs are labeled `legacy-v1/non-xmind-policy`. They are preserved for comparison and drill-down but never count as current XMind-only golden proof.
 
@@ -134,12 +135,14 @@ npx playwright test tools/knowledge-dashboard/test/browser
 Run accessibility and complete repository gates:
 
 ```bash
-node tools/knowledge-dashboard/test/run-a11y.mjs --main-evidence knowledge-dashboard-evaluation-workflow/s4/a11y.json
+node tools/knowledge-dashboard/test/run-a11y.mjs --main-evidence playwright/knowledge-ops/v1/a11y.json
+npx playwright test tools/knowledge-dashboard/test/browser/designParity.browser.test.mjs --workers=1
+node tools/knowledge-dashboard/test/verifyKnowledgeOpsEvidence.mjs
 git diff --check
 npm test
 ```
 
-Runtime screenshots, JSON reports, snapshots, traces, and the manual README walk-through belong under `<mainRoot>/output/verification/knowledge-dashboard-evaluation-workflow/`. Tracked stage records live under `docs/superpowers/plans/evidence/knowledge-dashboard-evaluation-workflow/`.
+The design-parity suite enforces exactly 72 named contracts on nine matrix projects: desktop, tablet, mobile, dark/light Chromium, desktop/mobile Firefox, and desktop/mobile WebKit. Retry-pass is prohibited. Runtime screenshots, result manifests, console diagnostics, failed-request logs, accessibility JSON, snapshots, and traces belong under `<mainRoot>/output/playwright/knowledge-ops/v1/` or `<mainRoot>/output/verification/playwright/knowledge-ops/v1/`. Tracked stage records live under `docs/superpowers/plans/evidence/knowledge-ops-console/`.
 
 ## Troubleshooting
 
