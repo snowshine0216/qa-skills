@@ -22,7 +22,7 @@ import { isAbsolute, join, resolve } from 'node:path'
 import { nowIso } from '../../../../../lib/json-io.mjs'
 import { appendTrace, TRACE_FILENAME } from '../../../../../lib/run-trace/writer.mjs'
 import { buildLlmCompletion, classifyTokens, foldLlmRecords } from '../../../../../lib/run-trace/llm.mjs'
-import { resolveAgentModel } from '../../../../../lib/run-trace/agentRegistry.mjs'
+import { resolveRuntimeAgentModel } from '../../../../../lib/run-trace/agentRegistry.mjs'
 import { classifierArchivedOutputPath } from '../object-provisioning/classifierPromotion.mjs'
 
 const NEVER_LANDED = 'the stage ended and the dispatched output never landed at'
@@ -71,11 +71,18 @@ async function resolvedOutputOf(runDir, call) {
 }
 
 async function closeOne(runDir, call, stageFailed) {
+  const dispatchedOutputPath = runPath(runDir, call.output_path)
   const { output, outputPath } = await resolvedOutputOf(runDir, call)
   const promptPath = call.prompt_path ? runPath(runDir, call.prompt_path) : null
   const promptText = promptPath ? await readIfPresent(promptPath) : null
   const { tokens, tokenSource } = classifyTokens({ outputText: output, promptText })
-  const { model, modelSource } = resolveAgentModel(call.agent_name)
+  const callIdParts = String(call.call_id || '').split('::')
+  const resolvedModel = await resolveRuntimeAgentModel({
+    agentId: callIdParts[2] || null,
+    agentName: call.agent_name,
+    outputPath: dispatchedOutputPath,
+    runtime: process.env.SUBAGENT_RUNTIME ?? null,
+  })
 
   await appendTrace(runDir, buildLlmCompletion({
     stage: call.stage,
@@ -83,8 +90,8 @@ async function closeOne(runDir, call, stageFailed) {
     timestamp: nowIso(),
     callId: call.call_id,
     agentName: call.agent_name,
-    model,
-    modelSource,
+    model: resolvedModel.model,
+    modelSource: resolvedModel.modelSource,
     manifestPath: call.manifest_path,
     outputPath,
     promptPath,

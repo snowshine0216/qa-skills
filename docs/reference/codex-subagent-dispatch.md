@@ -21,7 +21,9 @@ For every request in `manifest.requests`:
    `schema_version: 1`, `runtime: "codex"`, `agent_id` from `args.label`,
    `agent_type` from `openclaw.agentName` (or `"default"` when absent), the actual `model`,
    `model_source: "parent_attested_runtime"`, `profile_digest` as the SHA-256
-   of the selected `.codex/agents/<agentName>.toml`, `dispatched_at` as an ISO
+   of the selected `.codex/agents/<agentName>.toml` when available (otherwise
+   `""`; the runtime/model coordinates remain valid and the digest is reported
+   as unavailable provenance), `dispatched_at` as an ISO
    timestamp, and `output_path` copied byte-for-byte from `args.output_file`.
    If the parent cannot attest the runtime/model, leave the receipt absent; the
    dashboard will report honest unknown rather than borrowing a Claude model.

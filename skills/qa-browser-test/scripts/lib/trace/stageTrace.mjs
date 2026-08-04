@@ -26,6 +26,7 @@ import { recordStageDispatch, sweepStageLlmCalls } from './stageLlmChannel.mjs'
 import { appendDeclaredIo } from './stageIoRecords.mjs'
 import { stageInvocationParams } from './stageInvocationParams.mjs'
 import { resolveStageAttempt } from './stageAttempt.mjs'
+import { beginArtifactCapture, captureArtifactOutputs } from '../../../../../lib/run-trace/artifactCapture.mjs'
 
 export const SPAWN_PAUSE_STEP = 'spawn_pause'
 
@@ -95,6 +96,7 @@ async function appendInvocation(ctx, task) {
 export async function openStageTrace(runDir, stage, { resolveIo = declaredStageIoForRun } = {}) {
   const ctx = { runDir, stage, attempt: await resolveStageAttempt(runDir, stage), resolveIo }
   await appendTrace(runDir, stageRecord(ctx, 'open'))
+  await beginArtifactCapture(runDir, stage)
   return ctx
 }
 
@@ -131,6 +133,7 @@ export async function endStageTrace(ctx, { paused = false, manifestPath = null, 
   // it opened with.
   await appendDeclaredIo(ctx, 'out', ctx.resolveIo ?? declaredStageIoForRun)
   await sweepStageLlmCalls(ctx, { stageFailed: Boolean(error) })
+  await captureArtifactOutputs(ctx.runDir, { stage: ctx.stage, attempt: ctx.attempt })
 }
 
 /**

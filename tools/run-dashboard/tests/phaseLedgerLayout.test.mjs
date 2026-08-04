@@ -106,6 +106,19 @@ describe('phase ledger row', () => {
       expect(track, `track ${track}`).not.toMatch(/^\d+px$/)
     }
   })
+
+  it('bounds the ledger to its card and gives oversized content a scroll fallback', () => {
+    const css = readFileSync(LEDGER_CSS, 'utf8')
+    expect(css).toMatch(/\.grid2>div\{[^}]*min-width:0/)
+    expect(css).toMatch(/\.phase-ledger-card\{[^}]*max-width:100%[^}]*overflow:hidden/)
+    expect(css).toMatch(/#phases\{[^}]*max-width:100%[^}]*overflow-x:auto/)
+  })
+
+  it('moves the disposition onto a full-width line on narrow screens', () => {
+    const css = readFileSync(LEDGER_CSS, 'utf8')
+    expect(css).toMatch(/@media\(max-width:600px\)\{[\s\S]*?\.ph-hd\{[^}]*grid-template-areas:[^}]*said said said said/)
+    expect(css).toMatch(/@media\(max-width:600px\)\{[\s\S]*?\.ph-hd \.said\{grid-area:said/)
+  })
 })
 
 // The two tracks are sized from the ledger's own widest values, because each
@@ -123,9 +136,10 @@ describe('applyLedgerTracks', () => {
     return (property) => Number(box.style.getPropertyValue(property).replace('ch', ''))
   }
 
-  it('widens the stage track to fit the longest stage id in the ledger', () => {
+  it('caps the stage track so unusually long ids wrap inside the bounded ledger', () => {
     const width = apply([phase({ stage: 'init', label: 'S1' }), phase({ stage: 'dependency_classification', label: 'S2' })])
-    expect(width('--ph-stg')).toBeGreaterThanOrEqual('dependency_classification'.length)
+    expect(width('--ph-stg')).toBeGreaterThanOrEqual(12)
+    expect(width('--ph-stg')).toBeLessThan('dependency_classification'.length)
   })
 
   it('widens the label track to fit the longest label in the ledger', () => {

@@ -125,7 +125,7 @@ async function runPhase5aValidations(featureId, runDir, state, { reviewNotesCont
       requireSupportingAuditSection: normalizeIssueKeys(state.task.supporting_issue_keys).length > 0,
       requireDeepResearchAuditSection: Array.isArray(state.task.deep_research_topics) && state.task.deep_research_topics.length > 0,
     }) },
-    { label: 'phase5a coverage preservation audit', result: validateCoveragePreservationAudit(reviewNotesContent, beforeContent, afterContent) },
+    { label: 'phase5a coverage preservation audit', result: validateCoveragePreservationAudit(reviewNotesContent, beforeContent, afterContent, { auditSidecar: phase5aAuditSidecar }) },
     { label: 'phase5a section review checklist', result: validateSectionReviewChecklist(reviewNotesContent) },
     { label: 'phase5a artifact inventory coverage', result: validateArtifactInventoryCoverage(reviewNotesContent) },
     { label: 'phase5a journey synthesis preservation', result: validateJourneySynthesisTablePreservation(beforeContent, afterContent, { auditSidecar: phase5aAuditSidecar }) },

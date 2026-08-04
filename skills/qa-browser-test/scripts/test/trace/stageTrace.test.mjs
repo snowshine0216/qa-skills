@@ -124,6 +124,19 @@ describe('runStageTraced', () => {
     expect(out.bytes).toBe(9)
   })
 
+  it('declares a dynamically named nested artifact produced by any stage', async () => {
+    const ctx = await beginStageTrace(runDir, 'execution')
+    const output = join(runDir, 'scenarios', 'dynamic-unit', 'screenshots', 'result.png')
+    const { mkdirSync } = await import('node:fs')
+    mkdirSync(join(output, '..'), { recursive: true })
+    writeFileSync(output, 'image bytes')
+    await endStageTrace(ctx)
+
+    expect(kinds(readTrace(runDir), 'io').find((row) => row.path === output)).toMatchObject({
+      stage: 'execution', direction: 'out', declared: true, present: true,
+    })
+  })
+
   it('records complete applicability for an omitted init seed input', async () => {
     await invoke(async (state) => state, 'init')
 
@@ -153,7 +166,8 @@ describe('runStageTraced', () => {
     const outputs = kinds(readTrace(runDir), 'io')
       .filter((record) => record.direction === 'out')
       .map((record) => record.path)
-    expect(outputs).toEqual([join(runDir, 'coverage_execution_manifest.json')])
+    expect(outputs).toContain(join(runDir, 'coverage_execution_manifest.json'))
+    expect(outputs).not.toContain(join(runDir, 'test_progress', 'manifest.json'))
   })
 
   it('preserves structured v3 feedback applicability on a skipped approval exit', async () => {

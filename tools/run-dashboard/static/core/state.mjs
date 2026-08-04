@@ -21,6 +21,7 @@ export const INITIAL_STATE = Object.freeze({
   boardRefreshIssued: 0,
   boardRefreshApplied: 0,
   artifactObjectUrl: null,
+  scrollByLevel: Object.freeze({}),
 })
 
 const frozenFilters = (filters) => Object.freeze({
@@ -33,6 +34,7 @@ const freezeState = (state) => Object.freeze({
   ...state,
   filters: frozenFilters(state.filters),
   artifactFilter: Object.freeze([...state.artifactFilter]),
+  scrollByLevel: Object.freeze({ ...state.scrollByLevel }),
   annotationPopover: state.annotationPopover ? Object.freeze({ ...state.annotationPopover }) : null,
 })
 

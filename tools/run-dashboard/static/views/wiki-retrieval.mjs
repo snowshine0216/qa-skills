@@ -47,6 +47,9 @@ export function wikiRetrievalBlock(ctx, run) {
     el(ctx, 'h4', { text: 'wiki retrieval explanation' }),
     el(ctx, 'div', { cls: 'filt-grp' }, (retrieval.query_sources || []).map((row) => tag(ctx, `${row.source} · ${row.text}`, 'cyan'))),
     selected.length ? el(ctx, 'div', {}, [el(ctx, 'h5', { cls: 'sub-h', text: 'selected' }), wikiDecisionTable(ctx, run, selected, 'selected')]) : null,
-    rejected.length ? el(ctx, 'div', {}, [el(ctx, 'h5', { cls: 'sub-h', text: 'rejected' }), wikiDecisionTable(ctx, run, rejected, 'rejected')]) : null,
+    rejected.length ? el(ctx, 'details', { cls: 'wiki-rejected-panel' }, [
+      el(ctx, 'summary', { cls: 'sub-h', text: `rejected (${rejected.length})` }),
+      wikiDecisionTable(ctx, run, rejected, 'rejected'),
+    ]) : null,
   ])
 }

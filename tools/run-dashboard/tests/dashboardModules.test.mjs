@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url'
 import { parse } from 'acorn'
 import { JSDOM } from 'jsdom'
 import { createStateStore } from '../static/core/state.mjs'
+import { show } from '../static/core/navigation.mjs'
 
 const TOOL_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const STATIC_ROOT = join(TOOL_ROOT, 'static')
@@ -188,5 +189,25 @@ describe('dashboard state boundary', () => {
     expect(after.filters.skills).toEqual(['qa-browser-test'])
     expect(Object.isFrozen(after.filters.skills)).toBe(true)
     expect(store.read().filters).toBe(after.filters)
+  })
+
+  it('restores the prior scroll position when returning from an artifact', () => {
+    const browser = new JSDOM(PAGE, { url: 'http://localhost:4317/' }).window
+    let scrollY = 640
+    Object.defineProperty(browser, 'scrollY', { get: () => scrollY })
+    browser.scrollTo = (_x, y) => { scrollY = y }
+    const store = createStateStore({ level: 2 })
+    const ctx = {
+      window: browser, document: browser.document,
+      get state() { return store.read() }, transition: store.transition,
+    }
+
+    show(ctx, 3)
+    scrollY = 180
+    show(ctx, 2)
+
+    expect(scrollY).toBe(640)
+    expect(store.read().scrollByLevel).toEqual({ 2: 640, 3: 180 })
+    expect(Object.isFrozen(store.read().scrollByLevel)).toBe(true)
   })
 })

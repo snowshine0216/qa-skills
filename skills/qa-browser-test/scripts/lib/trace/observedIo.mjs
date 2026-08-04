@@ -14,7 +14,15 @@
 // writes has no knowable path before it runs: shard ids, unit ids,
 // content-addressed staging names.
 //
-// SO THESE ROWS ARE `declared: false`, and that is the whole design.
+// SO THESE SITE-LOCAL ROWS ARE `declared: false`: the call site observed them
+// but did not promise their names ahead of time. The stage-wide artifact capture
+// boundary now separately declares every file actually created or changed
+// between the first open and terminal close, including dynamic screenshots.
+// That later row is evidence-backed rather than guessed and lets the dashboard
+// classify the complete final inventory without turning absent optional paths
+// into false completeness failures.
+//
+// For these site-local rows, `declared: false` remains the whole design.
 // completenessChecks.mjs's traceEvidence promotes a row to a gate promise only on
 // `declared === true`, so an observed row can never produce a
 // `missing_declared_artifact`. It says "the run wrote this, here is its size and

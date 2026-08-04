@@ -14,6 +14,7 @@ import { recordManifestDispatch } from '../../lib/trace/llmTrace.mjs'
 import { closeOpenLlmCalls } from '../../lib/trace/llmSweep.mjs'
 import { classifierArchivedOutputPath } from '../../lib/object-provisioning/classifierPromotion.mjs'
 import { foldLlmRecords } from '../../../../../lib/run-trace/llm.mjs'
+import { dispatchReceiptPath } from '../../../../../lib/run-trace/agentRegistry.mjs'
 
 let runDir
 
@@ -63,6 +64,29 @@ describe('closeOpenLlmCalls', () => {
     const [call] = folded()
     expect(call.lifecycle).toBe('completed')
     expect(call.halves).toEqual(['dispatched', 'completed'])
+  })
+
+  it('uses the parent-attested runtime model recorded for the dispatched request', async () => {
+    await dispatch({ stage: 'review' })
+    writeFileSync(OUTPUT(), 'reviewed', 'utf8')
+    writeFileSync(dispatchReceiptPath(OUTPUT()), JSON.stringify({
+      schema_version: 1,
+      runtime: 'codex',
+      agent_id: 'dep-classifier',
+      agent_type: 'qa-dep-classifier',
+      model: 'gpt-5.6-terra',
+      model_source: 'parent_attested_runtime',
+      profile_digest: '',
+      dispatched_at: '2026-08-03T01:00:00.000Z',
+      output_path: OUTPUT(),
+    }), 'utf8')
+
+    await closeOpenLlmCalls(runDir, { stage: 'review' })
+
+    expect(folded()[0]).toMatchObject({
+      model: { measurable: true, value: 'gpt-5.6-terra' },
+      model_source: 'dispatch_receipt',
+    })
   })
 
   it('anchors relative manifest output and prompt paths inside the run directory', async () => {
