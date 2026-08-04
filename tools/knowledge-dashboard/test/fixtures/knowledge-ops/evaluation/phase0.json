@@ -1,0 +1,11 @@
+{
+  "case_id": "P0-document-object",
+  "suite": "phase0",
+  "query": "What reusable knowledge applies to document object filtering?",
+  "expected_result": "Return session-aware filtering guidance from approved domain knowledge.",
+  "dataset": "knowledge/inventory/artifacts.json",
+  "cutoff": 50,
+  "required_positives": ["domain:session-filtering"],
+  "hard_negatives": ["xf:upload-security"],
+  "gates": { "required_recall": 1, "hard_negative_count": 0 }
+}

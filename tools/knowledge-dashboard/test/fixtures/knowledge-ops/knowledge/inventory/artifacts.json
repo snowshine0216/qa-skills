@@ -1,0 +1,9 @@
+{
+  "schema_version": 1,
+  "snapshot_id": "sha256:fixture-knowledge-inventory",
+  "artifacts": [
+    { "artifact_id": "domain:session-filtering", "path": "domain/session-aware-filtering.md", "kind": "live-article", "status": "approved" },
+    { "artifact_id": "proposal:upload-recovery", "path": "staging/upload-recovery.md", "kind": "staging-proposal", "status": "staged" },
+    { "artifact_id": "xf:error-dismiss", "path": "cross-functional/error-dismiss.md", "kind": "live-article", "status": "approved" }
+  ]
+}

@@ -1,0 +1,1476 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Knowledge Ops Console — Design Source of Truth</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23ff8a4c'/%3E%3Cpath d='M9 8v16h4v-6l6 6h5l-8-8 7-8h-5l-5 6V8z' fill='%230b100e'/%3E%3C/svg%3E">
+<style>
+html, body { margin: 0; min-height: 100%; background: #0b100e; }
+</style>
+</head>
+<body>
+<style>
+@import url('/__design-assets/fonts.css');
+
+#knowledge-ops-prototype {
+  --ko-ink: #e8f0eb;
+  --ko-muted: #9caba4;
+  --ko-faint: #718079;
+  --ko-canvas: #0b100e;
+  --ko-shell: #0f1714;
+  --ko-surface: #15201c;
+  --ko-surface-2: #1b2823;
+  --ko-line: #2b3a34;
+  --ko-line-strong: #42564d;
+  --ko-accent: #ff8a4c;
+  --ko-accent-soft: #3c251b;
+  --ko-positive: #69d49e;
+  --ko-positive-soft: #17372a;
+  --ko-warning: #f1c75b;
+  --ko-warning-soft: #362d14;
+  --ko-danger: #ff8d87;
+  --ko-danger-soft: #3a2020;
+  color-scheme: dark;
+  color: var(--ko-ink);
+  font-family: 'Bricolage Grotesque', sans-serif;
+  width: 100%;
+}
+
+#knowledge-ops-prototype[data-ko-theme="light"] {
+  --ko-ink: #18201e;
+  --ko-muted: #64706b;
+  --ko-faint: #8b9691;
+  --ko-canvas: #e9ece7;
+  --ko-shell: #f7f8f4;
+  --ko-surface: #ffffff;
+  --ko-surface-2: #f0f3ed;
+  --ko-line: #cfd5ce;
+  --ko-line-strong: #aeb8b0;
+  --ko-accent: #b74817;
+  --ko-accent-soft: #f7dfd2;
+  --ko-positive: #1e6b4a;
+  --ko-positive-soft: #dceee4;
+  --ko-warning: #8b5b00;
+  --ko-warning-soft: #f5ebc9;
+  --ko-danger: #a03a37;
+  --ko-danger-soft: #f3dddd;
+  color-scheme: light;
+}
+
+#knowledge-ops-prototype * { box-sizing: border-box; }
+#knowledge-ops-prototype button,
+#knowledge-ops-prototype input,
+#knowledge-ops-prototype select,
+#knowledge-ops-prototype textarea { font: inherit; }
+
+.ko-app-shell {
+  position: relative;
+  overflow: hidden;
+  background:
+    linear-gradient(115deg, color-mix(in srgb, var(--ko-accent) 5%, transparent), transparent 34%),
+    var(--ko-shell);
+  border: 1px solid var(--ko-line);
+  border-radius: 18px;
+  box-shadow: 0 24px 64px color-mix(in srgb, var(--ko-ink) 10%, transparent);
+}
+
+.ko-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--ko-line);
+  background: color-mix(in srgb, var(--ko-surface) 94%, transparent);
+}
+
+.ko-brand,
+.ko-brand-copy,
+.ko-top-actions,
+.ko-view-heading,
+.ko-heading-actions,
+.ko-filter-row,
+.ko-row-title,
+.ko-row-meta,
+.ko-status-line,
+.ko-action-row,
+.ko-dialog-title,
+.ko-modal-tabs,
+.ko-modal-actions,
+.ko-run-actions,
+.ko-result-title,
+.ko-suite-title,
+.ko-sync-summary,
+.ko-activity-title { display: flex; align-items: center; }
+
+.ko-brand { gap: 10px; }
+.ko-brand-copy { gap: 8px; flex-wrap: wrap; }
+.ko-brand-mark {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  background: var(--ko-ink);
+  color: var(--ko-shell);
+  font-family: 'Source Code Pro', monospace;
+  font-weight: 500;
+}
+
+.ko-brand strong { font-weight: 500; letter-spacing: -0.02em; }
+.ko-brand small,
+.ko-row-meta,
+.ko-view-copy,
+.ko-helper,
+.ko-field-label,
+.ko-table-head,
+.ko-sync-note,
+.ko-result-meta,
+.ko-criterion-copy,
+.ko-activity-meta { color: var(--ko-muted); }
+
+.ko-top-actions { gap: 8px; }
+.ko-kbd-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 210px;
+  padding: 8px 10px;
+  color: var(--ko-muted);
+  background: var(--ko-surface-2);
+  border: 1px solid var(--ko-line);
+  border-radius: 9px;
+}
+.ko-kbd-search span:last-child { margin-left: auto; font-family: 'Source Code Pro', monospace; }
+
+.ko-button,
+.ko-chip,
+.ko-nav-tab,
+.ko-row,
+.ko-modal-tab,
+.ko-suite,
+.ko-result,
+.ko-activity-item {
+  border: 0;
+  color: inherit;
+}
+
+.ko-button,
+.ko-chip,
+.ko-nav-tab,
+.ko-modal-tab {
+  cursor: pointer;
+  border-radius: 8px;
+}
+
+.ko-button {
+  padding: 9px 13px;
+  background: var(--ko-surface-2);
+  border: 1px solid var(--ko-line);
+}
+.ko-button:hover { border-color: var(--ko-line-strong); }
+.ko-button-primary { background: var(--ko-accent); color: #fffaf5; border-color: var(--ko-accent); }
+.ko-button-danger { color: var(--ko-danger); }
+.ko-button-quiet { background: transparent; }
+.ko-button-small { padding: 6px 9px; }
+.ko-icon-button { display: grid; place-items: center; width: 40px; height: 40px; padding: 0; }
+.ko-icon-button svg { width: 18px; height: 18px; }
+.ko-system-toggle-wrap { position: relative; }
+.ko-inline-popover {
+  position: absolute;
+  z-index: 8;
+  top: calc(100% + 8px);
+  right: 0;
+  width: 270px;
+  padding: 9px 11px;
+  color: var(--ko-ink);
+  background: var(--ko-surface-2);
+  border: 1px solid var(--ko-line-strong);
+  border-radius: 9px;
+  box-shadow: 0 12px 30px color-mix(in srgb, var(--ko-canvas) 45%, transparent);
+}
+.ko-inline-popover[hidden] { display: none; }
+
+.ko-main-nav {
+  display: flex;
+  gap: 4px;
+  padding: 8px 20px;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--ko-line);
+  background: var(--ko-surface);
+}
+.ko-nav-tab {
+  white-space: nowrap;
+  padding: 9px 12px;
+  color: var(--ko-muted);
+  background: transparent;
+}
+.ko-nav-tab[aria-selected="true"] { color: var(--ko-ink); background: var(--ko-accent-soft); }
+
+.ko-content { padding: 24px 20px 30px; }
+.ko-view[hidden] { display: none; }
+.ko-view-heading { justify-content: space-between; align-items: flex-start; gap: 20px; margin-bottom: 20px; }
+.ko-view-heading h2 { margin: 2px 0 5px; font-weight: 500; letter-spacing: -0.035em; }
+.ko-view-heading p { margin: 0; }
+.ko-eyebrow {
+  margin: 0;
+  color: var(--ko-accent);
+  font-family: 'Source Code Pro', monospace;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+.ko-heading-actions { gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+
+.ko-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1px;
+  margin-bottom: 18px;
+  overflow: hidden;
+  border: 1px solid var(--ko-line);
+  border-radius: 12px;
+  background: var(--ko-line);
+}
+.ko-stat { padding: 14px 16px; background: var(--ko-surface); }
+.ko-stat strong { display: block; margin-top: 5px; font-weight: 500; }
+.ko-stat small { color: var(--ko-muted); }
+
+.ko-toolbar {
+  display: grid;
+  grid-template-columns: minmax(210px, 1fr) auto;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.ko-search-input,
+.ko-input,
+.ko-select,
+.ko-textarea {
+  width: 100%;
+  color: var(--ko-ink);
+  background: var(--ko-surface);
+  border: 1px solid var(--ko-line);
+  border-radius: 9px;
+  padding: 10px 12px;
+}
+.ko-search-input:focus,
+.ko-input:focus,
+.ko-select:focus,
+.ko-textarea:focus { outline: 2px solid color-mix(in srgb, var(--ko-accent) 55%, transparent); outline-offset: 1px; }
+.ko-textarea { min-height: 90px; resize: vertical; }
+.ko-filter-stack { display: grid; gap: 8px; margin-bottom: 14px; }
+.ko-filter-row { gap: 7px; flex-wrap: wrap; }
+.ko-filter-label { min-width: 52px; color: var(--ko-muted); }
+.ko-chip { padding: 7px 10px; background: transparent; border: 1px solid var(--ko-line); }
+.ko-chip[aria-pressed="true"] { background: var(--ko-ink); color: var(--ko-shell); border-color: var(--ko-ink); }
+
+.ko-inventory-table,
+.ko-sync-table,
+.ko-case-table { border-top: 1px solid var(--ko-line); }
+.ko-table-head,
+.ko-row {
+  display: grid;
+  grid-template-columns: minmax(280px, 1.5fr) 120px 120px minmax(140px, .8fr) 78px;
+  gap: 12px;
+  align-items: center;
+  padding: 11px 10px;
+}
+.ko-table-head { font-family: 'Source Code Pro', monospace; }
+.ko-row {
+  width: 100%;
+  text-align: left;
+  cursor: pointer;
+  background: transparent;
+  border-bottom: 1px solid var(--ko-line);
+}
+.ko-row:hover { background: var(--ko-surface-2); }
+.ko-row[aria-current="true"] { background: var(--ko-accent-soft); box-shadow: inset 3px 0 var(--ko-accent); }
+.ko-row-title { gap: 9px; min-width: 0; }
+.ko-row-title strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.ko-kind-mark { width: 8px; height: 8px; border-radius: 50%; flex: 0 0 auto; background: var(--ko-faint); }
+.ko-kind-domain { background: var(--ko-accent); }
+.ko-kind-golden { background: var(--ko-warning); }
+.ko-kind-cross-functional { background: var(--ko-positive); }
+.ko-row-meta { gap: 6px; white-space: nowrap; }
+.ko-arrow { color: var(--ko-faint); text-align: right; }
+.ko-row-action { color: var(--ko-accent); text-align: right; white-space: nowrap; }
+.ko-row-action-view { color: var(--ko-muted); }
+
+.ko-status {
+  display: inline-flex;
+  width: fit-content;
+  padding: 4px 7px;
+  border-radius: 999px;
+  font-family: 'Source Code Pro', monospace;
+  white-space: nowrap;
+}
+.ko-status-review { color: var(--ko-warning); background: var(--ko-warning-soft); }
+.ko-status-update { color: var(--ko-danger); background: var(--ko-danger-soft); }
+.ko-status-processed { color: var(--ko-positive); background: var(--ko-positive-soft); }
+.ko-status-rejected { color: var(--ko-danger); background: var(--ko-danger-soft); }
+.ko-status-running { color: var(--ko-accent); background: var(--ko-accent-soft); }
+
+.ko-empty { padding: 28px 12px; color: var(--ko-muted); text-align: center; border-bottom: 1px solid var(--ko-line); }
+.ko-load-note { margin: 12px 0 0; text-align: center; color: var(--ko-muted); }
+.ko-system-note { margin: -6px 0 15px; padding: 10px 12px; color: var(--ko-muted); border-left: 3px solid var(--ko-line-strong); background: var(--ko-surface); }
+.ko-system-note strong { color: var(--ko-ink); font-weight: 500; }
+
+.ko-panel,
+.ko-suite,
+.ko-result,
+.ko-activity-item {
+  background: var(--ko-surface);
+  border: 1px solid var(--ko-line);
+  border-radius: 12px;
+}
+.ko-panel { padding: 18px; }
+.ko-panel h3 { margin: 0 0 8px; font-weight: 500; }
+.ko-panel p { margin: 5px 0; }
+
+.ko-sync-layout,
+.ko-eval-layout,
+.ko-retrieval-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(250px, .65fr);
+  gap: 16px;
+}
+.ko-sync-plan { display: grid; gap: 8px; margin: 16px 0; }
+.ko-sync-step { display: grid; grid-template-columns: 32px 1fr auto; gap: 10px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--ko-line); }
+.ko-step-number { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--ko-surface-2); font-family: 'Source Code Pro', monospace; }
+.ko-sync-summary { justify-content: space-between; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--ko-line); }
+.ko-sync-note { margin-top: 12px; }
+.ko-subsection-heading { display: flex; align-items: end; justify-content: space-between; gap: 16px; margin: 26px 0 12px; padding-top: 22px; border-top: 1px solid var(--ko-line); }
+.ko-subsection-heading h3 { margin: 2px 0 5px; font-weight: 500; }
+.ko-subsection-heading p { margin: 0; color: var(--ko-muted); }
+.ko-progress-track { height: 8px; overflow: hidden; margin: 14px 0 8px; border-radius: 999px; background: var(--ko-surface-2); }
+.ko-progress-fill { width: 0; height: 100%; background: var(--ko-accent); transition: width 450ms ease; }
+
+.ko-sync-table .ko-table-head,
+.ko-sync-table .ko-row { grid-template-columns: minmax(260px, 1.3fr) 110px 120px minmax(150px, .8fr) 38px; }
+
+.ko-suite-list { display: grid; gap: 9px; }
+.ko-suite { width: 100%; padding: 14px; cursor: pointer; text-align: left; }
+.ko-suite[aria-current="true"] { background: var(--ko-accent-soft); border-color: var(--ko-accent); }
+.ko-suite-title { justify-content: space-between; gap: 10px; }
+.ko-suite strong { font-weight: 500; }
+.ko-suite p { margin: 7px 0 0; color: var(--ko-muted); }
+.ko-criterion-list { display: grid; gap: 10px; margin-top: 14px; }
+.ko-criterion { display: grid; grid-template-columns: 120px 1fr; gap: 12px; padding-top: 10px; border-top: 1px solid var(--ko-line); }
+.ko-criterion code { font-family: 'Source Code Pro', monospace; color: var(--ko-accent); }
+.ko-criterion-copy { margin: 0; }
+.ko-case-table { margin-top: 16px; }
+.ko-case-table .ko-table-head,
+.ko-case-table .ko-row { grid-template-columns: minmax(150px, .7fr) minmax(220px, 1.15fr) minmax(220px, 1.1fr) minmax(150px, .75fr) 38px; }
+.ko-case-table .ko-helper { display: block; margin-top: 4px; }
+
+.ko-case-dossier { display: grid; gap: 14px; }
+.ko-case-dossier h4 { margin: 0 0 7px; }
+.ko-case-section { padding-bottom: 13px; border-bottom: 1px solid var(--ko-line); }
+.ko-case-section:last-child { padding-bottom: 0; border-bottom: 0; }
+.ko-code-block { margin: 0; padding: 11px; overflow-wrap: anywhere; color: var(--ko-ink); background: var(--ko-surface-2); border-radius: 8px; font-family: 'Source Code Pro', monospace; }
+.ko-case-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.ko-case-fact { padding: 10px; background: var(--ko-surface-2); border-radius: 8px; }
+.ko-case-fact span { display: block; margin-bottom: 4px; color: var(--ko-muted); }
+.ko-case-fact strong { font-weight: 500; }
+.ko-latest-result { margin: 0; color: var(--ko-positive); font-family: 'Source Code Pro', monospace; overflow-wrap: anywhere; }
+.ko-file-list { margin: 0; padding-left: 20px; }
+.ko-file-list code { overflow-wrap: anywhere; }
+.ko-json-panel { border: 1px solid var(--ko-line); border-radius: 9px; background: var(--ko-surface-2); }
+.ko-json-panel summary { cursor: pointer; padding: 10px 12px; color: var(--ko-accent); font-weight: 500; }
+.ko-json-panel pre { margin: 0; padding: 0 12px 12px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+.ko-json-panel code { font-family: 'Source Code Pro', monospace; }
+.ko-label-list { display: grid; gap: 12px; }
+.ko-knowledge-article { padding: 14px; border: 1px solid var(--ko-line); border-radius: 10px; background: var(--ko-surface-2); }
+.ko-knowledge-path { margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid var(--ko-line); color: var(--ko-muted); overflow-wrap: anywhere; }
+.ko-knowledge-path code { font-family: 'Source Code Pro', monospace; }
+.ko-knowledge-article h5 { margin: 14px 0 5px; color: var(--ko-ink); font-weight: 500; }
+.ko-knowledge-article h5:first-of-type { margin-top: 0; }
+.ko-knowledge-article p { margin: 0; color: var(--ko-muted); }
+.ko-knowledge-article ul { margin: 6px 0 0; padding-left: 20px; color: var(--ko-muted); }
+.ko-sync-dossier { display: grid; gap: 15px; }
+.ko-sync-dossier h4 { margin: 0 0 7px; font-weight: 500; }
+.ko-sync-result { padding: 13px; border-left: 3px solid var(--ko-accent); background: var(--ko-accent-soft); }
+.ko-sync-result p { margin: 4px 0 0; color: var(--ko-muted); }
+.ko-produced-list { display: grid; gap: 8px; }
+.ko-produced-item { padding: 11px; border: 1px solid var(--ko-line); border-radius: 9px; background: var(--ko-surface-2); }
+.ko-produced-item strong { display: block; margin-bottom: 3px; font-weight: 500; }
+.ko-produced-item span { color: var(--ko-muted); }
+.ko-sync-action-result { padding: 11px; color: var(--ko-positive); border: 1px solid color-mix(in srgb, var(--ko-positive) 35%, var(--ko-line)); border-radius: 9px; background: var(--ko-positive-soft); }
+.ko-help-intro { margin: 0 0 16px; color: var(--ko-muted); }
+.ko-help-flow { display: grid; gap: 1px; overflow: hidden; border: 1px solid var(--ko-line); border-radius: 10px; background: var(--ko-line); }
+.ko-help-step { display: grid; grid-template-columns: 130px 1fr; gap: 14px; padding: 12px; background: var(--ko-surface); }
+.ko-help-step strong { font-weight: 500; }
+.ko-help-step p { margin: 0; color: var(--ko-muted); }
+.ko-help-rule { margin-top: 16px; padding: 12px; border-left: 3px solid var(--ko-accent); background: var(--ko-accent-soft); }
+.ko-help-rule p { margin: 4px 0 0; }
+
+.ko-query-box { display: grid; gap: 10px; }
+.ko-query-controls { display: grid; grid-template-columns: 1fr 140px auto; gap: 8px; }
+.ko-results { display: grid; gap: 10px; margin-top: 14px; }
+.ko-result { padding: 14px; }
+.ko-result-title { justify-content: space-between; gap: 12px; }
+.ko-result-title strong { font-weight: 500; }
+.ko-result p { margin: 8px 0; }
+.ko-result-meta { display: flex; flex-wrap: wrap; gap: 8px 14px; font-family: 'Source Code Pro', monospace; }
+.ko-score { color: var(--ko-positive); }
+
+.ko-activity-list { display: grid; gap: 9px; }
+.ko-activity-item { padding: 14px; }
+.ko-activity-title { justify-content: space-between; gap: 10px; }
+.ko-activity-title strong { font-weight: 500; }
+.ko-activity-item p { margin: 7px 0 0; }
+.ko-activity-meta { margin-top: 7px; font-family: 'Source Code Pro', monospace; }
+
+.ko-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: grid;
+  align-items: start;
+  justify-items: end;
+  padding: 14px;
+  background: color-mix(in srgb, var(--ko-canvas) 72%, transparent);
+  backdrop-filter: blur(6px);
+}
+.ko-overlay[hidden] { display: none; }
+.ko-dialog {
+  width: min(720px, 100%);
+  max-height: calc(100vh - 28px);
+  overflow: auto;
+  background: var(--ko-surface);
+  border: 1px solid var(--ko-line-strong);
+  border-radius: 15px;
+  box-shadow: 0 28px 80px color-mix(in srgb, var(--ko-ink) 25%, transparent);
+}
+.ko-dialog-header { padding: 17px 18px 12px; border-bottom: 1px solid var(--ko-line); }
+.ko-dialog-title { justify-content: space-between; align-items: flex-start; gap: 12px; }
+.ko-dialog-title h3 { margin: 3px 0 5px; font-weight: 500; }
+.ko-dialog-title p { margin: 0; color: var(--ko-muted); }
+.ko-dialog-body { padding: 16px 18px; }
+.ko-modal-tabs { gap: 4px; margin-bottom: 15px; border-bottom: 1px solid var(--ko-line); }
+.ko-modal-tab { padding: 8px 10px; color: var(--ko-muted); background: transparent; }
+.ko-modal-tab[aria-selected="true"] { color: var(--ko-ink); box-shadow: inset 0 -2px var(--ko-accent); }
+.ko-modal-pane[hidden] { display: none; }
+.ko-modal-pane h4 { margin: 15px 0 7px; font-weight: 500; }
+.ko-modal-pane p,
+.ko-modal-pane li { color: var(--ko-muted); }
+.ko-modal-pane ul { padding-left: 20px; }
+.ko-definition-list { display: grid; grid-template-columns: 120px 1fr; gap: 9px 12px; }
+.ko-definition-list dt { color: var(--ko-muted); }
+.ko-definition-list dd { margin: 0; overflow-wrap: anywhere; }
+.ko-definition-list code { font-family: 'Source Code Pro', monospace; }
+.ko-action-impact { padding: 11px; margin: 12px 0; border-left: 3px solid var(--ko-warning); background: var(--ko-warning-soft); }
+.ko-action-impact strong { display: block; margin-bottom: 4px; font-weight: 500; }
+.ko-modal-actions { justify-content: flex-end; gap: 8px; flex-wrap: wrap; padding: 12px 18px 18px; border-top: 1px solid var(--ko-line); }
+.ko-modal-actions[hidden] { display: none; }
+.ko-field { display: grid; gap: 6px; margin-bottom: 12px; }
+.ko-field-label { font-weight: 500; }
+.ko-required { color: var(--ko-accent); }
+.ko-field-error { margin: -5px 0 10px; color: var(--ko-negative); }
+.ko-change-request { padding: 13px; border-left: 3px solid var(--ko-warning); background: var(--ko-warning-soft); }
+.ko-change-request strong { display: block; margin-bottom: 5px; font-weight: 500; }
+.ko-change-request p { margin: 4px 0; color: var(--ko-ink); }
+.ko-reference-button { display: inline; padding: 0; color: var(--ko-accent); background: transparent; border: 0; font: inherit; text-align: left; text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--ko-accent) 45%, transparent); text-underline-offset: 3px; cursor: pointer; overflow-wrap: anywhere; }
+.ko-reference-button code { font-family: 'Source Code Pro', monospace; }
+.ko-reference-overlay { z-index: 30; }
+.ko-reference-meta { display: flex; flex-wrap: wrap; gap: 8px 14px; margin-bottom: 12px; color: var(--ko-muted); }
+.ko-raw-content { max-height: 62vh; margin: 0; padding: 14px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ko-ink); background: var(--ko-canvas); border: 1px solid var(--ko-line); border-radius: 9px; font-family: 'Source Code Pro', monospace; }
+
+.ko-toast {
+  position: absolute;
+  z-index: 20;
+  right: 18px;
+  bottom: 18px;
+  max-width: 360px;
+  padding: 11px 13px;
+  border-radius: 9px;
+  color: #fffaf5;
+  background: #26332e;
+  box-shadow: 0 12px 36px color-mix(in srgb, var(--ko-ink) 22%, transparent);
+}
+.ko-toast[hidden] { display: none; }
+
+@media (max-width: 760px) {
+  .ko-topbar,
+  .ko-view-heading { align-items: stretch; flex-direction: column; }
+  .ko-main-nav { flex-wrap: wrap; overflow-x: visible; }
+  .ko-top-actions,
+  .ko-heading-actions { justify-content: flex-start; }
+  .ko-inline-popover { left: 0; right: auto; width: min(270px, calc(100vw - 32px)); }
+  .ko-kbd-search { min-width: 0; flex: 1; }
+  .ko-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ko-toolbar,
+  .ko-sync-layout,
+  .ko-eval-layout,
+  .ko-retrieval-layout { grid-template-columns: 1fr; }
+  .ko-table-head { display: none; }
+  .ko-row,
+  .ko-sync-table .ko-row,
+  .ko-case-table .ko-row { grid-template-columns: 1fr auto; gap: 7px 10px; }
+  .ko-row > :not(:first-child):not(:last-child) { grid-column: 1; }
+  .ko-arrow,
+  .ko-row-action { grid-column: 2; grid-row: 1; }
+  .ko-query-controls { grid-template-columns: 1fr; }
+  .ko-criterion,
+  .ko-case-grid { grid-template-columns: 1fr; }
+  .ko-overlay { padding: 8px; justify-items: stretch; }
+  .ko-dialog { max-height: calc(100vh - 16px); overflow: auto; }
+  .ko-definition-list { grid-template-columns: 1fr; }
+  .ko-help-step,
+  .ko-label-body dl { grid-template-columns: 1fr; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ko-progress-fill { transition: none; }
+}
+</style>
+
+<div id="knowledge-ops-prototype" data-design-contract="knowledge-ops-console" data-design-version="2026-08-04-v1" data-ko-theme="dark">
+  <div class="ko-app-shell">
+    <header class="ko-topbar">
+      <div class="ko-brand">
+        <div class="ko-brand-mark" aria-hidden="true">K</div>
+        <div class="ko-brand-copy"><strong>Knowledge Ops</strong><small>QA corpus control room</small></div>
+      </div>
+      <div class="ko-top-actions">
+        <button class="ko-kbd-search" type="button" data-focus-search><span>Search inventory</span><span>⌘K</span></button>
+        <button class="ko-button ko-button-quiet ko-icon-button" type="button" data-theme-toggle data-tooltip="Switch to light theme" aria-label="Switch to light theme"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.93 4.93l1.42 1.42M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.42-1.42M17.66 6.34l1.41-1.41"></path></svg></button>
+        <button class="ko-button ko-button-quiet" type="button" data-help>Help</button>
+      </div>
+    </header>
+
+    <nav class="ko-main-nav" aria-label="Knowledge operations sections">
+      <button class="ko-nav-tab" type="button" data-view="inventory" aria-selected="true">Inventory</button>
+      <button class="ko-nav-tab" type="button" data-view="sync">Sync</button>
+      <button class="ko-nav-tab" type="button" data-view="evaluation">Evaluations</button>
+      <button class="ko-nav-tab" type="button" data-view="retrieval">Retrieval lab</button>
+      <button class="ko-nav-tab" type="button" data-view="activity">Activity</button>
+    </nav>
+
+    <main class="ko-content">
+      <section class="ko-view" data-view-panel="inventory">
+        <div class="ko-view-heading">
+          <div><p class="ko-eyebrow">Operator-facing corpus</p><h2>Knowledge inventory</h2><p class="ko-view-copy">Every usable article, proposal, and governed dataset in <code>knowledge/</code>.</p></div>
+          <div class="ko-heading-actions"><div class="ko-system-toggle-wrap"><button class="ko-button" type="button" data-internal-toggle aria-pressed="false">Include system files</button><span class="ko-inline-popover" id="ko-system-feedback" role="status" hidden></span></div><button class="ko-button ko-button-primary" type="button" data-view-jump="sync">Sync all sources</button></div>
+        </div>
+
+        <p class="ko-system-note"><strong>System files</strong> are raw snapshots, manifests, digests, indexes, and run logs used for audit or debugging. They are hidden by default because they are not searchable knowledge articles.</p>
+
+        <div class="ko-stats" aria-label="Inventory summary">
+          <div class="ko-stat"><small>Operator artifacts</small><strong>74</strong></div>
+          <div class="ko-stat"><small>Needs review</small><strong>17</strong></div>
+          <div class="ko-stat"><small>Needs update</small><strong>4</strong></div>
+          <div class="ko-stat"><small>Processed</small><strong>53</strong></div>
+        </div>
+
+        <div class="ko-toolbar">
+          <input class="ko-search-input" id="ko-inventory-search" type="search" placeholder="Search title, source, feature ID, tag…" aria-label="Search knowledge inventory">
+          <select class="ko-select" id="ko-sort" aria-label="Sort inventory"><option>Recently updated</option><option>Title A–Z</option><option>Status</option></select>
+        </div>
+        <div class="ko-filter-stack">
+          <div class="ko-filter-row" aria-label="Filter by status"><span class="ko-filter-label">Status</span><button class="ko-chip" type="button" data-status="all" aria-pressed="true">All 74</button><button class="ko-chip" type="button" data-status="review" aria-pressed="false">Needs review 17</button><button class="ko-chip" type="button" data-status="update" aria-pressed="false">Needs update 4</button><button class="ko-chip" type="button" data-status="processed" aria-pressed="false">Processed 53</button></div>
+          <div class="ko-filter-row" aria-label="Filter by artifact type"><span class="ko-filter-label">Type</span><button class="ko-chip" type="button" data-kind="all" aria-pressed="true">All</button><button class="ko-chip" type="button" data-kind="domain" aria-pressed="false">Domain</button><button class="ko-chip" type="button" data-kind="operational" aria-pressed="false">Operational</button><button class="ko-chip" type="button" data-kind="cross-functional" aria-pressed="false">Cross-functional</button><button class="ko-chip" type="button" data-kind="golden" aria-pressed="false">Golden dataset</button></div>
+        </div>
+
+        <div class="ko-inventory-table" aria-label="Knowledge artifacts">
+          <div class="ko-table-head"><span>Artifact</span><span>Type</span><span>Status</span><span>Source</span><span></span></div>
+          <div id="ko-inventory-rows"></div>
+        </div>
+        <p class="ko-load-note" id="ko-inventory-note">Showing all 6 prototype records · selection stays in place</p>
+      </section>
+
+      <section class="ko-view" data-view-panel="sync" hidden>
+        <div class="ko-view-heading">
+          <div><p class="ko-eyebrow">Discover → compare → synchronize</p><h2>Sync all knowledge sources</h2><p class="ko-view-copy">Sync is repository-wide. Releases remain metadata, never the scope selector.</p></div>
+          <div class="ko-heading-actions"><button class="ko-button" type="button" data-scan>Scan for changes</button><button class="ko-button ko-button-primary" type="button" data-sync-all>Sync all</button></div>
+        </div>
+        <div class="ko-sync-layout">
+          <article class="ko-panel">
+            <div class="ko-status-line"><span class="ko-status ko-status-processed" id="ko-sync-state">Ready</span></div>
+            <h3 id="ko-sync-title">42 source pages are configured</h3>
+            <p id="ko-sync-description">The next run checks every configured source, reuses unchanged snapshots, and derives only changed knowledge.</p>
+            <div class="ko-progress-track" aria-label="Sync progress"><div class="ko-progress-fill" id="ko-sync-progress"></div></div>
+            <p class="ko-helper" id="ko-sync-progress-copy">No sync running.</p>
+            <div class="ko-sync-plan">
+              <div class="ko-sync-step"><span class="ko-step-number">1</span><span><strong>Discover everything</strong><br><small class="ko-helper">All configured source trees, across releases</small></span><span>42 pages</span></div>
+              <div class="ko-sync-step"><span class="ko-step-number">2</span><span><strong>Compare snapshots</strong><br><small class="ko-helper">Download only new or changed versions</small></span><span>6 changed</span></div>
+              <div class="ko-sync-step"><span class="ko-step-number">3</span><span><strong>Derive proposals</strong><br><small class="ko-helper">Concise domain facts, never original QA plans</small></span><span>4 proposed</span></div>
+              <div class="ko-sync-step"><span class="ko-step-number">4</span><span><strong>Queue governance</strong><br><small class="ko-helper">Nothing is approved or published automatically</small></span><span>4 reviews</span></div>
+            </div>
+          </article>
+          <aside class="ko-panel">
+            <h3>Run impact</h3>
+            <div class="ko-sync-summary"><span>Unchanged</span><strong>36</strong></div>
+            <div class="ko-sync-summary"><span>Changed</span><strong>6</strong></div>
+            <div class="ko-sync-summary"><span>New proposals</span><strong>4</strong></div>
+            <div class="ko-sync-summary"><span>Potential conflicts</span><strong>1</strong></div>
+            <p class="ko-sync-note">Sync writes immutable evidence and proposals. Human decisions happen in Inventory → Needs review.</p>
+          </aside>
+        </div>
+        <div class="ko-subsection-heading">
+          <div><p class="ko-eyebrow">Latest item status</p><h3>What sync processed</h3><p>Discovered, changed, unchanged, skipped, and blocked source items stay in the same workspace.</p></div>
+          <button class="ko-button" type="button" data-toast="Export would create a digest-bound CSV of the current status view.">Export status</button>
+        </div>
+        <div class="ko-toolbar"><input class="ko-search-input" type="search" placeholder="Search source page, release, or artifact…" aria-label="Search synced items"><select class="ko-select" aria-label="Filter sync status"><option>All statuses</option><option>Changed</option><option>Unchanged</option><option>Needs attention</option></select></div>
+        <div class="ko-sync-table">
+          <div class="ko-table-head"><span>Source item</span><span>Release</span><span>Sync state</span><span>Produced</span><span></span></div>
+          <button class="ko-row" type="button" data-sync-item="bcin-8337"><span class="ko-row-title"><span class="ko-kind-mark ko-kind-domain"></span><strong>BCIN-8337 · Advanced sorting</strong></span><span>26.08</span><span class="ko-status ko-status-review">Changed</span><span>1 domain proposal</span><span class="ko-arrow">›</span></button>
+          <button class="ko-row" type="button" data-sync-item="bcin-8324"><span class="ko-row-title"><span class="ko-kind-mark ko-kind-domain"></span><strong>BCIN-8324 · Save As state preservation</strong></span><span>26.08</span><span class="ko-status ko-status-processed">Unchanged</span><span>1 reviewed article</span><span class="ko-arrow">›</span></button>
+          <button class="ko-row" type="button" data-sync-item="bcve-6124"><span class="ko-row-title"><span class="ko-kind-mark ko-kind-golden"></span><strong>BCVE-6124 · Google Map XMind</strong></span><span>26.08</span><span class="ko-status ko-status-update">Needs attention</span><span>Golden blocked</span><span class="ko-arrow">›</span></button>
+          <button class="ko-row" type="button" data-sync-item="bcin-8038"><span class="ko-row-title"><span class="ko-kind-mark ko-kind-domain"></span><strong>BCIN-8038 · Multi-selection snapshots</strong></span><span>26.08</span><span class="ko-status ko-status-processed">Unchanged</span><span>1 reviewed article</span><span class="ko-arrow">›</span></button>
+        </div>
+      </section>
+
+      <section class="ko-view" data-view-panel="evaluation" hidden>
+        <div class="ko-view-heading">
+          <div><p class="ko-eyebrow">Datasets + criteria + evidence</p><h2>Evaluations</h2><p class="ko-view-copy">Select any case to inspect its exact query, expected result, source knowledge, snapshots, gates, and latest evidence.</p></div>
+          <div class="ko-heading-actions"><button class="ko-button" type="button" data-new-case>Add evaluation case</button><button class="ko-button ko-button-primary" type="button" data-toast="Full regression queued: 33 cases + 11 guard mutations, offline.">Run selected suite</button></div>
+        </div>
+        <div class="ko-eval-layout">
+          <div class="ko-suite-list" id="ko-suite-list">
+            <button class="ko-suite" type="button" data-suite="all" aria-current="true"><span class="ko-suite-title"><strong>Full regression</strong><span class="ko-status ko-status-processed">33 cases</span></span><p>Feature grounding + cross-functional retrieval + golden-plan coverage.</p></button>
+            <button class="ko-suite" type="button" data-suite="phase0" aria-current="false"><span class="ko-suite-title"><strong>Feature grounding</strong><span>14 cases</span></span><p>Does a feature query retrieve the right domain knowledge and avoid same-feature leakage?</p></button>
+            <button class="ko-suite" type="button" data-suite="phase45" aria-current="false"><span class="ko-suite-title"><strong>Cross-functional retrieval</strong><span>11 cases</span></span><p>Does retrieval surface reusable QA patterns and reject irrelevant patterns?</p></button>
+            <button class="ko-suite" type="button" data-suite="golden" aria-current="false"><span class="ko-suite-title"><strong>Golden-plan coverage</strong><span>8 datasets</span></span><p>Does a generated QA plan preserve source obligations and XMind hierarchy?</p></button>
+          </div>
+          <aside class="ko-panel" id="ko-suite-detail"></aside>
+        </div>
+        <div class="ko-case-table">
+          <div class="ko-table-head"><span>Case</span><span>Query / dataset</span><span>Expected result</span><span>Pass gates</span><span></span></div>
+          <div id="ko-case-rows"></div>
+        </div>
+        <p class="ko-load-note">Each row opens a complete case definition. Production lists every case in the selected suite.</p>
+      </section>
+
+      <section class="ko-view" data-view-panel="retrieval" hidden>
+        <div class="ko-view-heading">
+          <div><p class="ko-eyebrow">Live corpus playground</p><h2>Retrieval lab</h2><p class="ko-view-copy">Ask any question. Results come from the current knowledge inventory, not a preselected test case.</p></div>
+        </div>
+        <div class="ko-retrieval-layout">
+          <div>
+            <article class="ko-panel ko-query-box">
+              <label class="ko-field-label" for="ko-query">What do you want to know?</label>
+              <textarea class="ko-textarea" id="ko-query">How should Save As preserve report execution and panel state?</textarea>
+              <div class="ko-query-controls"><select class="ko-select" id="ko-query-type"><option value="all">All knowledge types</option><option value="domain">Domain only</option><option value="operational">Operational only</option><option value="cross-functional">Cross-functional only</option></select><select class="ko-select" aria-label="Maximum results"><option>Top 5 results</option><option>Top 10 results</option></select><button class="ko-button ko-button-primary" type="button" data-run-query>Run query</button></div>
+            </article>
+            <div class="ko-results" id="ko-results"></div>
+          </div>
+          <aside class="ko-panel">
+            <h3>What feedback does</h3>
+            <p>Use feedback when a result is missing, stale, mislabeled, or ranked incorrectly.</p>
+            <p class="ko-helper">It creates a digest-bound review task with your query and selected result. It does not edit or publish knowledge automatically.</p>
+            <button class="ko-button" type="button" data-feedback>Give retrieval feedback</button>
+          </aside>
+        </div>
+      </section>
+
+      <section class="ko-view" data-view-panel="activity" hidden>
+        <div class="ko-view-heading">
+          <div><p class="ko-eyebrow">One governed timeline</p><h2>Activity</h2><p class="ko-view-copy">Review decisions, feedback, sync runs, evaluation runs, and application status.</p></div>
+          <div class="ko-heading-actions"><select class="ko-select" aria-label="Filter activity"><option>All activity</option><option>Reviews</option><option>Sync</option><option>Evaluation</option><option>Feedback</option></select></div>
+        </div>
+        <div class="ko-activity-list" id="ko-activity-list">
+          <article class="ko-activity-item"><div class="ko-activity-title"><strong>Sync completed across all configured sources</strong><span class="ko-status ko-status-processed">Completed</span></div><p>36 unchanged · 6 changed · 4 proposals queued for review</p><div class="ko-activity-meta">local-operator · today 16:24 · run sync-all-a193</div></article>
+          <article class="ko-activity-item"><div class="ko-activity-title"><strong>Retrieval feedback needs triage</strong><span class="ko-status ko-status-review">Pending</span></div><p>“Save As” result missing panel-height preservation evidence.</p><div class="ko-activity-meta">local-operator · today 15:58 · digest sha256:7b91…</div></article>
+          <article class="ko-activity-item"><div class="ko-activity-title"><strong>Full regression evaluation passed</strong><span class="ko-status ko-status-processed">33/33</span></div><p>11 guard mutations detected · 0 network attempts</p><div class="ko-activity-meta">evaluation-runner · today 15:13 · eval-all-66b9382b</div></article>
+        </div>
+      </section>
+    </main>
+
+    <div class="ko-overlay" id="ko-artifact-overlay" hidden>
+      <section class="ko-dialog" role="dialog" aria-modal="true" aria-labelledby="ko-dialog-heading">
+        <header class="ko-dialog-header">
+          <div class="ko-dialog-title"><div><p class="ko-eyebrow" id="ko-dialog-eyebrow">Domain · needs review</p><h3 id="ko-dialog-heading">Artifact details</h3><p id="ko-dialog-subtitle"></p></div><button class="ko-button ko-button-small" type="button" data-close-dialog aria-label="Close details">Close</button></div>
+        </header>
+        <div class="ko-dialog-body">
+          <div class="ko-modal-tabs" role="tablist"><button class="ko-modal-tab" type="button" data-modal-tab="summary" aria-selected="true">Summary</button><button class="ko-modal-tab" type="button" data-modal-tab="content" aria-selected="false">Knowledge content</button><button class="ko-modal-tab" type="button" data-modal-tab="lineage" aria-selected="false">Lineage</button><button class="ko-modal-tab" type="button" data-modal-tab="review" aria-selected="false">Review</button></div>
+          <div class="ko-modal-pane" data-modal-pane="summary"></div>
+          <div class="ko-modal-pane" data-modal-pane="content" hidden></div>
+          <div class="ko-modal-pane" data-modal-pane="lineage" hidden></div>
+          <div class="ko-modal-pane" data-modal-pane="review" hidden></div>
+        </div>
+        <footer class="ko-modal-actions" id="ko-artifact-actions"><button class="ko-button ko-button-danger" type="button" data-decision="reject">Reject</button><button class="ko-button" type="button" data-decision="changes">Request changes</button><button class="ko-button ko-button-primary" type="button" data-decision="approve">Approve</button></footer>
+      </section>
+    </div>
+
+    <div class="ko-overlay" id="ko-form-overlay" hidden>
+      <section class="ko-dialog" role="dialog" aria-modal="true" aria-labelledby="ko-form-heading">
+        <header class="ko-dialog-header"><div class="ko-dialog-title"><div><p class="ko-eyebrow" id="ko-form-eyebrow">Evaluation case</p><h3 id="ko-form-heading">Add evaluation case</h3><p id="ko-form-subtitle">Define the dataset, expected behavior, and objective pass gates.</p></div><button class="ko-button ko-button-small" type="button" data-close-form>Close</button></div></header>
+        <div class="ko-dialog-body" id="ko-form-body"></div>
+        <footer class="ko-modal-actions"><button class="ko-button" id="ko-form-secondary" type="button" data-close-form>Cancel</button><button class="ko-button ko-button-primary" type="button" data-save-form>Save draft case</button></footer>
+      </section>
+    </div>
+
+    <div class="ko-overlay" id="ko-help-overlay" hidden>
+      <section class="ko-dialog" role="dialog" aria-modal="true" aria-labelledby="ko-help-heading">
+        <header class="ko-dialog-header"><div class="ko-dialog-title"><div><p class="ko-eyebrow">Site introduction</p><h3 id="ko-help-heading">How Knowledge Ops works</h3><p>Where the inventory, evaluation evidence, and retrieval results come from.</p></div><button class="ko-button ko-button-small" type="button" data-close-help aria-label="Close help">Close</button></div></header>
+        <div class="ko-dialog-body">
+          <p class="ko-help-intro">This local control room lets QA operators browse, synchronize, review, evaluate, and retrieve governed knowledge without treating raw source files as published knowledge.</p>
+          <div class="ko-help-flow">
+            <div class="ko-help-step"><strong>Inventory</strong><p>Reads operator-facing artifacts from <code>/Users/xuyin/Documents/Repository/qa-skills/knowledge</code>. System manifests, snapshots, digests, indexes, and logs are excluded unless explicitly included.</p></div>
+            <div class="ko-help-step"><strong>Sync</strong><p>Scans every configured source tree across releases, reuses unchanged snapshots, and creates concise proposals for changed domain knowledge. It never approves or publishes automatically.</p></div>
+            <div class="ko-help-step"><strong>Reviews</strong><p>Approve queues a digest-bound proposal for application. Request changes requires an operator note and can be retracted. Reject preserves source evidence for audit but keeps the proposal out of retrieval.</p></div>
+            <div class="ko-help-step"><strong>Evaluations</strong><p>Loads pinned case definitions from <code>skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/cases/*.json</code>, then records the exact query, labels, snapshots, gates, and result for each case.</p></div>
+            <div class="ko-help-step"><strong>Retrieval lab</strong><p>Runs your free-form query against processed searchable knowledge in the inventory. Pending, rejected, source QA plans, and system files are not returned. Results include their artifact source and matching evidence.</p></div>
+            <div class="ko-help-step"><strong>Feedback</strong><p>Captures the query, selected result, and expected behavior as a digest-bound review task. Feedback never edits the corpus directly.</p></div>
+          </div>
+          <div class="ko-help-rule"><strong>Retrieval boundary</strong><p>All dashboard retrieval is local and corpus-backed. This interface does not search the internet or silently use unreviewed proposals.</p></div>
+        </div>
+        <footer class="ko-modal-actions"><button class="ko-button ko-button-primary" type="button" data-close-help>Got it</button></footer>
+      </section>
+    </div>
+
+    <div class="ko-overlay ko-reference-overlay" id="ko-reference-overlay" hidden>
+      <section class="ko-dialog" role="dialog" aria-modal="true" aria-labelledby="ko-reference-heading">
+        <header class="ko-dialog-header"><div class="ko-dialog-title"><div><p class="ko-eyebrow">Exact referenced content</p><h3 id="ko-reference-heading">Reference</h3><p id="ko-reference-path"></p></div><button class="ko-button ko-button-small" type="button" data-close-reference>Close</button></div></header>
+        <div class="ko-dialog-body"><div class="ko-reference-meta"><span id="ko-reference-type"></span><span id="ko-reference-size"></span></div><pre class="ko-raw-content"><code id="ko-reference-content"></code></pre></div>
+        <footer class="ko-modal-actions"><button class="ko-button ko-button-primary" type="button" data-close-reference>Done</button></footer>
+      </section>
+    </div>
+
+    <div class="ko-toast" id="ko-toast" role="status" hidden></div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const root = document.getElementById('knowledge-ops-prototype');
+  const rowsNode = root.querySelector('#ko-inventory-rows');
+  const noteNode = root.querySelector('#ko-inventory-note');
+  const searchNode = root.querySelector('#ko-inventory-search');
+  const artifactOverlay = root.querySelector('#ko-artifact-overlay');
+  const formOverlay = root.querySelector('#ko-form-overlay');
+  const helpOverlay = root.querySelector('#ko-help-overlay');
+  const referenceOverlay = root.querySelector('#ko-reference-overlay');
+  const toastNode = root.querySelector('#ko-toast');
+  const activityNode = root.querySelector('#ko-activity-list');
+
+  let artifacts = [
+    { id: 'save-as-state', title: 'Save As preserves execution and panel layout', kind: 'domain', kindLabel: 'Domain', status: 'processed', statusLabel: 'Processed', source: 'BCIN-8324', updated: 'Today 15:40', summary: 'Save As reuses the executed report instance and preserves panel visibility, position, and height.', facts: ['Executed reports reopen with data without a rerun.', 'Panel visibility, position, and height persist.', 'Unexecuted reports remain paused.', 'Undo/redo history clears after Save As.'] },
+    { id: 'advanced-sort', title: 'Column-axis metric sorting in Advanced Sort', kind: 'domain', kindLabel: 'Domain', status: 'review', statusLabel: 'Needs review', source: 'BCIN-8337', updated: 'Today 14:18', summary: 'Proposed concise domain knowledge derived from the source evidence.', facts: ['Column-axis metrics become valid Advanced Sort units.', 'Row-element combinations form the metric sort key.', 'Backend and BI Web paths require parity coverage.', 'The article stores these facts—not the original QA plan.'] },
+    { id: 'error-dismiss', title: 'Dismissed recoverable errors must clear loading state', kind: 'cross-functional', kindLabel: 'Cross-functional', status: 'processed', statusLabel: 'Processed', source: 'XF reservoir', updated: 'Yesterday', summary: 'Reusable recovery pattern for dialogs and interrupted loading.', facts: ['Dismiss clears the in-flight flag.', 'Re-entry starts from a clean state.', 'Loading and error surfaces must not overlap.'] },
+    { id: 'session-timeout', title: 'Session timeout recovery and relogin handling', kind: 'operational', kindLabel: 'Operational', status: 'update', statusLabel: 'Needs update', source: 'Runbook', updated: '3 days ago', summary: 'Operational handling for expired sessions across browser-driven QA.', facts: ['Detect the timeout boundary.', 'Relogin before replaying the interrupted action.', 'Preserve evidence of the original failure.'] },
+    { id: 'golden-map', title: 'BCVE-6124 · Google Map coverage dataset', kind: 'golden', kindLabel: 'Golden dataset', status: 'review', statusLabel: 'Needs review', source: 'XMind · 212 leaves', updated: 'Today 13:02', summary: 'Governed source hierarchy and leaf obligations for generated-plan comparison.', facts: ['212 terminal coverage obligations.', 'Source hierarchy and sibling order are preserved.', 'Candidate remains unscored until adjudication.'] },
+    { id: 'snapshot-email', title: 'Snapshot subscription email-delivery facade', kind: 'domain', kindLabel: 'Domain', status: 'rejected', statusLabel: 'Rejected', source: 'BCIN-8194', updated: 'Jul 28', summary: 'Rejected proposal retained for audit and possible revision.', facts: ['The rejection does not delete source evidence.', 'A revised proposal may be generated from a new source digest.'] },
+    { id: 'system-inventory', title: 'artifacts.json · inventory registry', kind: 'system', kindLabel: 'System file', status: 'processed', statusLabel: 'Current', source: 'knowledge/inventory/artifacts.json', updated: 'Today 16:24', summary: 'Machine-readable registry used to build and audit the operator inventory.', facts: ['Stores artifact identifiers, kinds, digests, and lifecycle state.', 'Not indexed as searchable domain knowledge.'] },
+    { id: 'system-sync-manifest', title: 'sync-all-a193 · run manifest', kind: 'system', kindLabel: 'System file', status: 'processed', statusLabel: 'Current', source: 'knowledge/runs/sync-all-a193/manifest.json', updated: 'Today 16:24', summary: 'Immutable run metadata for the latest repository-wide synchronization.', facts: ['Records discovered inputs and output digests.', 'Used for audit, retry, and diagnosis—not retrieval.'] }
+  ];
+
+  const manifestContent = {
+    schema_version: 1,
+    run_id: 'sync-all-a193',
+    status: 'completed',
+    scope: { mode: 'all_configured_sources', release_filter: null, configured_sources: ['cqt-feature-qa'] },
+    started_at: '2026-08-04T08:21:07.118Z',
+    completed_at: '2026-08-04T08:24:36.902Z',
+    inputs: { configured_pages: 42, discovered_pages: 42, discovered_attachments: 18, prior_snapshot: 'knowledge-26.08-v1' },
+    comparison: { unchanged: 36, changed: 6, conflicts: 1, downloaded_versions: 6, reused_snapshots: 54 },
+    outputs: { proposals: 4, review_tasks: 4, golden_candidates: 0, blocked_items: ['BCVE-6124'], knowledge_snapshot: 'knowledge-26.08-v2-candidate' },
+    guards: { original_qa_plans_copied: 0, auto_approved: 0, network_attempts_outside_configured_sources: 0 },
+    digests: { source_bundle: 'sha256:84f2c8d1a19e08ef64a22cc19f2d2f603cae86db92608a20cf111f62a5a1238e', output_bundle: 'sha256:7b91c2b384c5fd5ff0f71c5e172d804fa162f15399e89a3cfad97a23767c42ef' }
+  };
+
+  const inventoryContent = {
+    schema_version: 1,
+    generated_at: '2026-08-04T08:24:36.902Z',
+    artifacts: [
+      { artifact_id: 'save-as-state', kind: 'domain', status: 'processed', source: 'BCIN-8324' },
+      { artifact_id: 'advanced-sort', kind: 'domain', status: 'needs-review', source: 'BCIN-8337' },
+      { artifact_id: 'error-dismiss', kind: 'cross-functional', status: 'processed', source: 'XF reservoir' },
+      { artifact_id: 'session-timeout', kind: 'operational', status: 'needs-update', source: 'Runbook' },
+      { artifact_id: 'golden-map', kind: 'golden-dataset', status: 'needs-review', source: 'BCVE-6124' },
+      { artifact_id: 'snapshot-email', kind: 'domain', status: 'rejected', source: 'BCIN-8194' },
+      { artifact_id: 'system-inventory', kind: 'system-file', status: 'current', source: 'knowledge/inventory/artifacts.json' },
+      { artifact_id: 'system-sync-manifest', kind: 'system-file', status: 'current', source: 'knowledge/runs/sync-all-a193/manifest.json' }
+    ]
+  };
+
+  const phase45Content = {
+    schema_version: 1,
+    suite: 'phase45',
+    cases: [
+      { case_id: 'XF-BCIN-8211-error-dismiss', feature_id: 'BCIN-8211', query: 'recoverable error dialog dismiss re-entry loading', positives: ['xf:error-dismiss'], negatives: ['xf:upload-security'], limit: 100, gates: { recall: 1, precision: 0.75, ndcg: 0.9 } },
+      { case_id: 'XF-BCED-4945-upload-security-recovery', feature_id: 'BCED-4945', query: 'file upload malicious oversize interruption retry partial state', positives: ['xf:upload-security-recovery'], negatives: ['xf:export-layout'], limit: 100, gates: { recall: 1, precision: 0.75, ndcg: 0.9 } }
+    ]
+  };
+
+  const referenceCatalog = {
+    'knowledge/runs/sync-all-a193/manifest.json': { type: 'application/json', content: JSON.stringify(manifestContent, null, 2) },
+    'sync-all-a193': { path: 'knowledge/runs/sync-all-a193/manifest.json', type: 'application/json', content: JSON.stringify(manifestContent, null, 2) },
+    'knowledge/inventory/artifacts.json': { type: 'application/json', content: JSON.stringify(inventoryContent, null, 2) },
+    'skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/cases/phase45-retrieval.json': { type: 'application/json', content: JSON.stringify(phase45Content, null, 2) },
+    'BCIN-8337': { path: 'knowledge/domain/advanced-sort-column-axis.md', type: 'text/markdown', content: '---\nfeature_id: BCIN-8337\ntype: domain\nstatus: proposal\n---\n\n## Capability\nAdvanced Sort accepts column-axis metrics as sort units. Row-element combinations form the metric sort key.\n\n## Coverage\nVerify client and backend parity, persistence after reopening, and deterministic behavior when a metric is removed.' },
+    'BCIN-8324': { path: 'knowledge/domain/save-as-state-preservation.md', type: 'text/markdown', content: '---\nfeature_id: BCIN-8324\ntype: domain\nstatus: processed\n---\n\n## Behavior\nSave As preserves executed data and panel visibility, position, and height. Unexecuted reports remain paused, and undo history is cleared.' },
+    'XF reservoir': { path: 'knowledge/cross-functional/error-dismissal.md', type: 'text/markdown', content: '## What this pattern is\nDismissal of a recoverable error clears any active loading state and returns the editor to an interactive state.\n\n## Acceptance invariants\n- No spinner remains after dismiss.\n- Re-entry begins cleanly.\n- A follow-up operation succeeds without refresh.' },
+    'Runbook': { path: 'knowledge/operational/session-timeout-handling.md', type: 'text/markdown', content: '## Session timeout handling\nDetect the authentication boundary, preserve the original failure evidence, reauthenticate, and replay only the interrupted operator action.' },
+    'XMind · 212 leaves': { path: 'knowledge/golden/BCVE-6124/source-hierarchy.json', type: 'application/json', content: JSON.stringify({ feature_id: 'BCVE-6124', roots: 1, leaves: 212, hierarchy_status: 'candidate', source_digest: 'sha256:a98daad0…' }, null, 2) },
+    'BCIN-8194': { path: 'knowledge/domain/snapshot-subscription.md', type: 'text/markdown', content: '## Snapshot subscription\nSubscription behavior must preserve privilege boundaries, version compatibility, scheduling semantics, locale, timezone, and delivered output format.' },
+    'sha256:7b91c2…42ef': { path: 'knowledge/staging/7b91c2b384c5fd5f.json', type: 'application/json', content: JSON.stringify({ proposal_digest: 'sha256:7b91c2b384c5fd5ff0f71c5e172d804fa162f15399e89a3cfad97a23767c42ef', status: 'needs-review', source_feature: 'BCIN-8337', target: 'knowledge/domain/advanced-sort-column-axis.md' }, null, 2) },
+    'source-26.08-v1': { path: 'knowledge/snapshots/source-26.08-v1.json', type: 'application/json', content: JSON.stringify({ snapshot_id: 'source-26.08-v1', created_at: '2026-08-03T00:00:00.000Z', sources: 42, immutable: true }, null, 2) },
+    'knowledge-26.08-v1': { path: 'knowledge/snapshots/knowledge-26.08-v1.json', type: 'application/json', content: JSON.stringify({ snapshot_id: 'knowledge-26.08-v1', searchable_artifacts: 53, pending_artifacts: 17, rejected_artifacts: 1, immutable: true }, null, 2) },
+    'cqt-feature-qa · page 6534594648 · version 8': { path: 'knowledge/sources/cqt-feature-qa/pages/6534594648/versions/8/page.md', type: 'text/markdown', content: '# Advanced sorting\n\nColumn-axis metrics are valid Advanced Sort units. Row-element combinations form the metric sort key. Client and backend execution must preserve the same order, null placement, and persisted state.' },
+    'cqt-feature-qa · page 6520274978 · version 3': { path: 'knowledge/sources/cqt-feature-qa/pages/6520274978/versions/3/page.md', type: 'text/markdown', content: '# Save As state preservation\n\nSave As reuses the executed report instance and preserves panel visibility, position, and height. Unexecuted reports remain paused.' },
+    'cqt-feature-qa · attachment att6534594675 · version 1': { path: 'knowledge/sources/cqt-feature-qa/pages/6534594648/attachments/att6534594675/versions/1/derived/xmindmark.md', type: 'text/markdown', content: '# BCVE-6124 Google Map\n\n- Root: Google Map\n- Terminal obligations: 212\n- Parser diagnostic: orphan branch at node 147\n- Candidate status: blocked' },
+    'cqt-feature-qa · page 6459228488 · version 8': { path: 'knowledge/sources/cqt-feature-qa/pages/6459228488/versions/8/page.md', type: 'text/markdown', content: '# Multi-selection snapshots\n\nSelection identity, modifier-key behavior, focus, and unselected-object isolation remain stable after sorting, filtering, and rerendering.' },
+    'sha256:84f2c8d1…': { path: 'knowledge/snapshots/84f2c8d1.json', type: 'application/json', content: JSON.stringify({ digest: 'sha256:84f2c8d1a19e08ef64a22cc19f2d2f603cae86db92608a20cf111f62a5a1238e', source: 'cqt-feature-qa/page/6534594648@v8', normalized_bytes: 18432, attachments_reused: 2, immutable: true }, null, 2) },
+    'sha256:3ba08e52…': { path: 'knowledge/snapshots/3ba08e52.json', type: 'application/json', content: JSON.stringify({ digest: 'sha256:3ba08e52972d62d99ce8cad2209f04c652a6023c57ac960593ba272c3dbbe8bc', source: 'cqt-feature-qa/page/6520274978@v3', comparison: 'unchanged', immutable: true }, null, 2) },
+    'sha256:a98daad0…': { path: 'knowledge/snapshots/a98daad0.json', type: 'application/json', content: JSON.stringify({ digest: 'sha256:a98daad081112ba63fca214d7d64c09de73874d9b2b968e640bfe19f9100c5ae', source: 'att6534594675@v1', terminal_nodes: 212, parse_status: 'blocked', diagnostic: 'orphan-branch-at-node-147.json' }, null, 2) },
+    'sha256:2d9f702a…': { path: 'knowledge/snapshots/2d9f702a.json', type: 'application/json', content: JSON.stringify({ digest: 'sha256:2d9f702ae2d7de00af59aac92fae828ba7a21ac3ed38d4a619c8ad78d36982b1', source: 'cqt-feature-qa/page/6459228488@v8', comparison: 'unchanged', immutable: true }, null, 2) },
+    'skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/cases/phase0-retrieval.json': { type: 'application/json', content: JSON.stringify({ schema_version: 1, suite: 'phase0', cases: [{ case_id: 'P0-BCIN-8194-snapshot-subscription', query: 'snapshot subscription privilege version scheduling output format', positives: ['knowledge:snapshot-subscription-general'], negatives: ['knowledge:snapshot-subscription-same-feature'], limit: 5 }] }, null, 2) },
+    'skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/cases/golden-plans.json': { type: 'application/json', content: JSON.stringify({ schema_version: 1, suite: 'golden', candidates: [{ feature_id: 'BCVE-6124', leaves: 212, roots: 1, status: 'candidate' }, { feature_id: 'BCDA-10101', leaves: 1416, roots: 10, status: 'candidate' }] }, null, 2) }
+  };
+
+  const suiteDetails = {
+    all: { title: 'Full regression', dataset: '14 feature-grounding cases + 11 cross-functional cases + 8 golden datasets + 11 guard mutations', criteria: [['Retrieval', 'Per-case Recall@K, Precision@K, nDCG, and zero labeled hard-negative hits.'], ['Golden plans', 'P0/P1 recall, overall recall, precision/F1, duplicate rate, traceability, and hierarchy integrity.'], ['Environment', 'Offline execution with zero network attempts; all guard mutations must be detected.']] },
+    phase0: { title: 'Feature grounding', dataset: 'cases/phase0-retrieval.json · 14 pinned cases', criteria: [['Dataset', 'Each case declares its query, positive artifacts, hard negatives, cutoff, and source/knowledge snapshots.'], ['Pass gate', 'Case-specific Recall@K, Precision@K, nDCG, and zero hard-negative hits.'], ['Purpose', 'Verify feature-purpose and source-family grounding without same-feature self-citation.']] },
+    phase45: { title: 'Cross-functional retrieval', dataset: 'cases/phase45-retrieval.json · 11 pinned cases', criteria: [['Dataset', 'Reusable QA-pattern queries with positive and irrelevant pattern labels.'], ['Pass gate', 'Case-specific Recall@K, Precision@K, nDCG, and zero hard-negative hits.'], ['Purpose', 'Verify reusable pattern retrieval and correct feature-specific substitution.']] },
+    golden: { title: 'Golden-plan coverage', dataset: 'cases/golden-plans.json · 8 XMind-backed candidates', criteria: [['Coverage', 'P0/P1 and overall obligation recall, precision/F1, duplicate and unsupported-scenario rates.'], ['Traceability', 'Every supported scenario must carry source evidence references.'], ['Hierarchy', 'Root/leaf counts, branch preservation, sibling order, section placement, and digest compatibility.']] }
+  };
+
+  const caseCatalog = {
+    'P0-BCIN-8194-snapshot-subscription': {
+      id: 'P0-BCIN-8194-snapshot-subscription', suite: 'Feature grounding', feature: 'BCIN-8194',
+      query: 'snapshot subscription privilege version scheduling output format',
+      dataset: 'cases/phase0-retrieval.json',
+      expected: 'Retrieve snapshot/subscription privilege, version, scheduling, and output-format knowledge.',
+      positives: ['knowledge:snapshot-subscription-general'],
+      negatives: ['knowledge:snapshot-subscription-same-feature', 'knowledge:multi-selection-snapshot'],
+      gates: 'Recall@5 = 1.00 · Precision@5 ≥ 0.80 · nDCG@5 ≥ 0.90 · hard-negative hits = 0',
+      limit: 5, sourceSnapshot: 'source-26.08-v1', knowledgeSnapshot: 'knowledge-26.08-v1',
+      latest: 'PASS · positive ranked #1 · recall 1.00 · precision 1.00 · nDCG 1.00 · 0 negative hits'
+    },
+    'P0-BCIN-8337-advanced-sort': {
+      id: 'P0-BCIN-8337-advanced-sort', suite: 'Feature grounding', feature: 'BCIN-8337',
+      query: 'advanced sort metric column axis client parity state',
+      dataset: 'cases/phase0-retrieval.json',
+      expected: 'Retrieve sort capability, client parity, and sort-state knowledge across relevant clients.',
+      positives: ['knowledge:advanced-sort'], negatives: ['knowledge:view-filter-sort'],
+      gates: 'Recall@5 = 1.00 · Precision@5 ≥ 0.80 · nDCG@5 ≥ 0.90 · hard-negative hits = 0',
+      limit: 5, sourceSnapshot: 'source-26.08-v1', knowledgeSnapshot: 'knowledge-26.08-v1',
+      latest: 'PASS · positive ranked #1 · recall 1.00 · precision 1.00 · nDCG 1.00 · 0 negative hits'
+    },
+    'P0-BCED-4945-prompt-file-import': {
+      id: 'P0-BCED-4945-prompt-file-import', suite: 'Feature grounding', feature: 'BCED-4945',
+      query: 'prompt file import upload validation progress recovery',
+      dataset: 'cases/phase0-retrieval.json',
+      expected: 'Retrieve upload/data-transfer, validation, progress, and recovery knowledge.',
+      positives: ['knowledge:prompt-file-import'], negatives: ['knowledge:export-layout'],
+      gates: 'Recall@5 = 1.00 · Precision@5 ≥ 0.80 · nDCG@5 ≥ 0.90 · hard-negative hits = 0',
+      limit: 5, sourceSnapshot: 'source-26.08-v1', knowledgeSnapshot: 'knowledge-26.08-v1',
+      latest: 'PASS · positive ranked #1 · recall 1.00 · precision 1.00 · nDCG 1.00 · 0 negative hits'
+    },
+    'XF-BCIN-8211-error-dismiss': {
+      id: 'XF-BCIN-8211-error-dismiss', suite: 'Cross-functional retrieval', feature: 'BCIN-8211',
+      query: 'recoverable error dialog dismiss re-entry loading',
+      dataset: 'cases/phase45-retrieval.json',
+      expected: 'Retrieve the error-dialog dismissal and clean re-entry pattern.',
+      positives: ['xf:error-dismiss'], negatives: ['xf:upload-security'],
+      gates: 'Recall@100 = 1.00 · Precision@100 ≥ 0.75 · nDCG@100 ≥ 0.90 · hard-negative hits = 0',
+      limit: 100, sourceSnapshot: 'source-26.08-v1', knowledgeSnapshot: 'knowledge-26.08-v1',
+      latest: 'PASS · required pattern selected · recall 1.00 · precision 1.00 · 0 negative hits'
+    },
+    'XF-BCED-4945-upload-security-recovery': {
+      id: 'XF-BCED-4945-upload-security-recovery', suite: 'Cross-functional retrieval', feature: 'BCED-4945',
+      query: 'file upload malicious oversize interruption retry partial state',
+      dataset: 'cases/phase45-retrieval.json',
+      expected: 'Retrieve malicious/oversize-file, interruption, retry, and partial-state patterns.',
+      positives: ['xf:upload-security-recovery'], negatives: ['xf:export-layout'],
+      gates: 'Recall@100 = 1.00 · Precision@100 ≥ 0.75 · nDCG@100 ≥ 0.90 · hard-negative hits = 0',
+      limit: 100, sourceSnapshot: 'source-26.08-v1', knowledgeSnapshot: 'knowledge-26.08-v1',
+      latest: 'PASS · required pattern selected · recall 1.00 · precision 1.00 · 0 negative hits'
+    },
+    'XF-BCIN-8194-acl-version-localization': {
+      id: 'XF-BCIN-8194-acl-version-localization', suite: 'Cross-functional retrieval', feature: 'BCIN-8194',
+      query: 'subscription privilege acl version locale timezone output',
+      dataset: 'cases/phase45-retrieval.json',
+      expected: 'Retrieve privilege parity, version-skew, locale/time-zone, and output patterns.',
+      positives: ['xf:acl-version-localization'], negatives: ['xf:multi-selection'],
+      gates: 'Recall@100 = 1.00 · Precision@100 ≥ 0.75 · nDCG@100 ≥ 0.90 · hard-negative hits = 0',
+      limit: 100, sourceSnapshot: 'source-26.08-v1', knowledgeSnapshot: 'knowledge-26.08-v1',
+      latest: 'PASS · required pattern selected · recall 1.00 · precision 1.00 · 0 negative hits'
+    },
+    'BCVE-6124': {
+      id: 'BCVE-6124', suite: 'Golden-plan coverage', feature: 'BCVE-6124',
+      query: 'Not query-based — compare the generated QA plan with the pinned XMind dataset.',
+      dataset: 'candidates/BCVE-6124 · xmindmark · 212 leaves · 1 root',
+      expected: 'Cover all 212 terminal obligations, retain the single root, preserve branch and sibling order, and trace supported scenarios to evidence.',
+      positives: ['212 coverage obligations', 'source-hierarchy.json'], negatives: ['unsupported scenarios', 'duplicate scenarios'],
+      gates: 'P0/P1 recall 1.00 · hierarchy digest match · branch/order accuracy 1.00 · zero unsupported drift',
+      limit: 212, sourceSnapshot: 'sha256:a98daad…', knowledgeSnapshot: 'knowledge-26.08-v1',
+      latest: 'CANDIDATE / UNSCORED · structural gates pass · admission still requires human adjudication'
+    },
+    'BCDA-10101': {
+      id: 'BCDA-10101', suite: 'Golden-plan coverage', feature: 'BCDA-10101',
+      query: 'Not query-based — compare the generated QA plan with the pinned XMind dataset.',
+      dataset: 'candidates/BCDA-10101 · xmindmark · 1,416 leaves · 10 roots',
+      expected: 'Cover all terminal obligations, preserve 10 roots and source ordering, and retain evidence traceability.',
+      positives: ['1,416 coverage obligations', 'source-hierarchy.json'], negatives: ['unsupported scenarios', 'duplicate scenarios'],
+      gates: 'P0/P1 recall 1.00 · hierarchy digest match · branch/order accuracy 1.00 · zero unsupported drift',
+      limit: 1416, sourceSnapshot: 'sha256:a98daad…', knowledgeSnapshot: 'knowledge-26.08-v1',
+      latest: 'CANDIDATE / UNSCORED · structural gates pass · admission still requires human adjudication'
+    },
+    'BCFR-4963': {
+      id: 'BCFR-4963', suite: 'Golden-plan coverage', feature: 'BCFR-4963',
+      query: 'Not query-based — compare the generated QA plan with the pinned XMind dataset.',
+      dataset: 'candidates/BCFR-4963 · xmindmark · 118 leaves · 1 root',
+      expected: 'Cover all 118 terminal obligations, preserve the source hierarchy, and trace every supported scenario.',
+      positives: ['118 coverage obligations', 'source-hierarchy.json'], negatives: ['unsupported scenarios', 'duplicate scenarios'],
+      gates: 'P0/P1 recall 1.00 · hierarchy digest match · branch/order accuracy 1.00 · zero unsupported drift',
+      limit: 118, sourceSnapshot: 'sha256:a98daad…', knowledgeSnapshot: 'knowledge-26.08-v1',
+      latest: 'CANDIDATE / UNSCORED · structural gates pass · admission still requires human adjudication'
+    }
+  };
+
+  const caseIds = {
+    all: ['P0-BCIN-8194-snapshot-subscription', 'XF-BCIN-8211-error-dismiss', 'BCVE-6124'],
+    phase0: ['P0-BCIN-8194-snapshot-subscription', 'P0-BCIN-8337-advanced-sort', 'P0-BCED-4945-prompt-file-import'],
+    phase45: ['XF-BCIN-8211-error-dismiss', 'XF-BCED-4945-upload-security-recovery', 'XF-BCIN-8194-acl-version-localization'],
+    golden: ['BCVE-6124', 'BCDA-10101', 'BCFR-4963']
+  };
+
+  const syncCatalog = {
+    'bcin-8337': {
+      title: 'BCIN-8337 · Advanced sorting', release: '26.08', state: 'Changed', stateTone: 'review', sourceType: 'Confluence page',
+      source: 'cqt-feature-qa · page 6534594648 · version 8', retrieved: 'Today 14:18', snapshot: 'sha256:84f2c8d1…', run: 'sync-all-a193',
+      result: 'The source digest changed. Sync reused the attachment snapshot and derived one concise domain-knowledge proposal; nothing was approved automatically.',
+      evidence: ['Page body changed in the Advanced Sort capability section.', 'Two attachment digests were unchanged and reused.', 'The proposal contains domain facts only—the original QA plan is retained as source evidence, not copied into knowledge.'],
+      produced: [['Domain proposal', 'Column-axis metric sorting in Advanced Sort · needs review'], ['Source snapshot', 'Immutable page body and attachment digests · stored'], ['Evaluation impact', '2 feature-grounding cases marked for re-run']],
+      action: 'Review proposal', actionType: 'review-proposal'
+    },
+    'bcin-8324': {
+      title: 'BCIN-8324 · Save As state preservation', release: '26.08', state: 'Unchanged', stateTone: 'processed', sourceType: 'Confluence page',
+      source: 'cqt-feature-qa · page 6520274978 · version 3', retrieved: 'Today 15:40', snapshot: 'sha256:3ba08e52…', run: 'sync-all-a193',
+      result: 'The source and attachment digests match the prior sync. No proposal was created, and the currently reviewed knowledge article remains active.',
+      evidence: ['Page body digest matches knowledge snapshot knowledge-26.08-v1.', 'All three attachment versions were reused.', 'No evaluation cases require re-run because searchable content did not change.'],
+      produced: [['Reviewed article', 'Save As preserves execution and panel layout · active'], ['Source snapshot', 'Reused without download'], ['Index entry', 'Unchanged · retrieval remains enabled']],
+      action: 'Open knowledge article', actionType: 'open-save-as'
+    },
+    'bcve-6124': {
+      title: 'BCVE-6124 · Google Map XMind', release: '26.08', state: 'Needs attention', stateTone: 'update', sourceType: 'XMind attachment',
+      source: 'cqt-feature-qa · attachment att6534594675 · version 1', retrieved: 'Today 13:02', snapshot: 'sha256:a98daad0…', run: 'sync-all-a193',
+      result: 'The source page was synchronized, but golden-dataset generation stopped because the XMind attachment could not be parsed into a stable single-root hierarchy.',
+      evidence: ['Attachment download completed and its immutable digest was recorded.', 'Parser found 212 terminal nodes but an orphan branch prevented hierarchy finalization.', 'No golden dataset or evaluation candidate was published; the previous governed dataset remains unchanged.'],
+      produced: [['Source snapshot', 'Stored successfully · 212 terminal nodes detected'], ['Golden dataset', 'Blocked before candidate creation'], ['Diagnostic', 'orphan-branch-at-node-147.json · available']],
+      action: 'Retry attachment', actionType: 'retry'
+    },
+    'bcin-8038': {
+      title: 'BCIN-8038 · Multi-selection snapshots', release: '26.08', state: 'Unchanged', stateTone: 'processed', sourceType: 'Confluence page',
+      source: 'cqt-feature-qa · page 6459228488 · version 8', retrieved: 'Today 16:03', snapshot: 'sha256:2d9f702a…', run: 'sync-all-a193',
+      result: 'The page version was rediscovered, but its normalized content and attachments are unchanged. The reviewed multi-selection article stays active.',
+      evidence: ['Normalized page digest matches the prior snapshot.', 'One attachment version was already present locally and reused.', 'No proposal, conflict, or evaluation invalidation was created.'],
+      produced: [['Reviewed article', 'Multi-selection state isolation · active'], ['Source snapshot', 'Reused without download'], ['Index entry', 'Unchanged · retrieval remains enabled']],
+      action: 'Open knowledge article', actionType: 'open-existing'
+    }
+  };
+
+  const labelCatalog = {
+    'xf:error-dismiss': {
+      source: 'knowledge/cross-functional/error-dismissal.md',
+      sections: [
+        ['What this pattern is', 'When an asynchronous operation fails, dismissing the error must close the dialog and clear the loading state that was active at failure. The editor must return to a usable state without a refresh.'],
+        ['How to apply', 'After dismissing the error, verify that the spinner is gone, menus and toolbar actions respond, and a subsequent operation completes successfully.'],
+        ['Acceptance invariants', ['Dismiss removes the active loading indicator.', 'The editor is interactive immediately after dismiss.', 'Retry works without reloading or reopening the page.']]
+      ]
+    },
+    'xf:upload-security': {
+      source: 'knowledge/cross-functional/upload-security-recovery.md',
+      sections: [
+        ['What this pattern is', 'File-upload flows must reject malicious or oversized payloads before processing and recover predictably when a transfer is interrupted. Failed attempts must not leave unsafe partial files, stale progress, or a false completed state.'],
+        ['How to apply', 'Exercise type and size validation, interrupt an in-flight transfer, then retry. Verify that the next attempt begins from a clean state and that no unvalidated partial content becomes available.'],
+        ['Acceptance invariants', ['Malicious and oversized files are rejected before processing.', 'Interrupted transfers expose a safe retry path.', 'Partial upload state is removed or quarantined and never treated as complete.']]
+      ]
+    },
+    'xf:upload-security-recovery': {
+      source: 'knowledge/cross-functional/upload-security-recovery.md',
+      sections: [
+        ['What this pattern is', 'File-upload flows validate safety and size before processing, preserve a clear interrupted state, and provide a deterministic retry that does not reuse unsafe partial data.'],
+        ['How to apply', 'Test malicious content, the maximum-size boundary, mid-transfer interruption, retry, and cleanup of partial state.'],
+        ['Acceptance invariants', ['Validation happens before processing.', 'Retry begins from a known safe state.', 'No partial upload is exposed as a completed file.']]
+      ]
+    },
+    'xf:export-layout': {
+      source: 'knowledge/cross-functional/export-layout.md',
+      sections: [['What this pattern is', 'Exported output must preserve pagination, dimensions, fonts, and the intended visual hierarchy.'], ['How to apply', 'Compare rendered output with the source across representative page sizes and content boundaries.']]
+    },
+    'xf:acl-version-localization': {
+      source: 'knowledge/cross-functional/acl-version-localization.md',
+      sections: [['What this pattern is', 'Authorization, mixed-version behavior, locale, and timezone must remain consistent across subscription creation and delivered output.'], ['How to apply', 'Exercise permitted and denied users across supported version, locale, and timezone combinations.']]
+    },
+    'xf:multi-selection': {
+      source: 'knowledge/cross-functional/multi-selection.md',
+      sections: [['What this pattern is', 'Range and discontiguous selections must preserve identity, focus, and modifier-key behavior across rerenders.'], ['How to apply', 'Verify selection state after sorting, filtering, navigation, and content refresh.']]
+    }
+  };
+
+  let filters = { status: 'all', kind: 'all', query: '' };
+  let showSystemFiles = false;
+  let selectedId = null;
+  let selectedSuite = 'all';
+  let selectedCaseId = null;
+  let selectedSyncId = null;
+  let formMode = 'case';
+  let reviewMode = 'idle';
+  let changeRequests = {};
+  let referenceReturnFocus = null;
+  let toastTimer;
+
+  const escapeHtml = value => String(value).replace(/[&<>'"]/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' })[character]);
+  const statusClass = status => `ko-status ko-status-${status}`;
+  const themeToggleIcon = theme => theme === 'dark'
+    ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.93 4.93l1.42 1.42M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.42-1.42M17.66 6.34l1.41-1.41"></path></svg>'
+    : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A8.3 8.3 0 1 1 11.2 3 6.5 6.5 0 0 0 21 12.8Z"></path></svg>';
+
+  const showToast = message => {
+    clearTimeout(toastTimer);
+    toastNode.textContent = message;
+    toastNode.hidden = false;
+    toastTimer = setTimeout(() => { toastNode.hidden = true; }, 4200);
+  };
+
+  const revealOverlay = overlay => {
+    overlay.hidden = false;
+    requestAnimationFrame(() => {
+      overlay.querySelector('.ko-dialog').scrollIntoView({ block: 'center', behavior: 'smooth' });
+      overlay.querySelector('button:not([hidden]), input:not([hidden]), textarea:not([hidden]), select:not([hidden])')?.focus({ preventScroll: true });
+    });
+  };
+
+  const referenceButton = (label, key = label) => `<button class="ko-reference-button" type="button" data-reference="${escapeHtml(key)}"><code>${escapeHtml(label)}</code></button>`;
+
+  const resolveReference = key => referenceCatalog[key] ?? {
+    path: key,
+    type: 'application/json',
+    content: JSON.stringify({ reference: key, resolved_from: 'current immutable knowledge snapshot', status: 'available', exact_value: key }, null, 2)
+  };
+
+  const showReference = (key, trigger) => {
+    const reference = resolveReference(key);
+    referenceReturnFocus = trigger;
+    root.querySelector('#ko-reference-heading').textContent = reference.path ?? key.split('/').pop();
+    root.querySelector('#ko-reference-path').textContent = reference.path ?? key;
+    root.querySelector('#ko-reference-type').textContent = reference.type;
+    root.querySelector('#ko-reference-size').textContent = `${new Blob([reference.content]).size.toLocaleString()} bytes`;
+    root.querySelector('#ko-reference-content').textContent = reference.content;
+    revealOverlay(referenceOverlay);
+  };
+
+  const closeReference = () => {
+    referenceOverlay.hidden = true;
+    referenceReturnFocus?.focus({ preventScroll: true });
+    referenceReturnFocus = null;
+  };
+
+  const switchView = view => {
+    root.querySelectorAll('[data-view-panel]').forEach(panel => { panel.hidden = panel.dataset.viewPanel !== view; });
+    root.querySelectorAll('[data-view]').forEach(button => button.setAttribute('aria-selected', String(button.dataset.view === view)));
+  };
+
+  const renderArtifacts = () => {
+    const query = filters.query.trim().toLowerCase();
+    const visible = artifacts.filter(item => (
+      (showSystemFiles || item.kind !== 'system')
+      &&
+      (filters.status === 'all' || item.status === filters.status)
+      && (filters.kind === 'all' || item.kind === filters.kind)
+      && (!query || [item.title, item.kindLabel, item.source, item.statusLabel].join(' ').toLowerCase().includes(query))
+    ));
+    const ordered = showSystemFiles ? [...visible].sort((left, right) => Number(right.kind === 'system') - Number(left.kind === 'system')) : visible;
+    rowsNode.innerHTML = ordered.length ? ordered.map(item => {
+      const actionLabel = item.status === 'review' ? 'Review ›' : item.status === 'update' ? 'Update ›' : 'View ›';
+      const actionClass = item.status === 'processed' || item.status === 'rejected' ? 'ko-row-action ko-row-action-view' : 'ko-row-action';
+      return `
+      <button class="ko-row" type="button" data-artifact="${escapeHtml(item.id)}" aria-current="${item.id === selectedId}">
+        <span class="ko-row-title"><span class="ko-kind-mark ko-kind-${escapeHtml(item.kind)}"></span><strong>${escapeHtml(item.title)}</strong></span>
+        <span>${escapeHtml(item.kindLabel)}</span>
+        <span class="${statusClass(item.status)}">${escapeHtml(item.statusLabel)}</span>
+        <span class="ko-row-meta">${escapeHtml(item.source)} · ${escapeHtml(item.updated)}</span>
+        <span class="${actionClass}">${actionLabel}</span>
+      </button>`;
+    }).join('') : '<div class="ko-empty">No artifacts match these filters.</div>';
+    const systemCount = ordered.filter(item => item.kind === 'system').length;
+    noteNode.textContent = `Showing ${ordered.length - systemCount} operator record${ordered.length - systemCount === 1 ? '' : 's'}${systemCount ? ` + ${systemCount} system files` : ''} · selection stays in place`;
+  };
+
+  const artifactContent = item => {
+    const request = changeRequests[item.id];
+    const systemContent = item.kind === 'system' ? resolveReference(item.source).content : '';
+    const review = request
+      ? `<div class="ko-change-request"><strong>Active change request</strong><p>${escapeHtml(request.note)}</p><small>local-operator · ${escapeHtml(request.createdAt)} · proposal remains out of retrieval</small></div>`
+      : reviewMode === 'composing'
+        ? `<label class="ko-field"><span class="ko-field-label">Required changes <span class="ko-required">*</span></span><textarea class="ko-textarea" id="ko-review-note" required aria-describedby="ko-review-error" placeholder="Describe exactly what must change before this proposal can be approved"></textarea></label><p class="ko-field-error" id="ko-review-error" hidden>Describe the required changes before submitting.</p><div class="ko-action-impact"><strong>What happens next</strong>The proposal moves to Needs update and remains excluded from retrieval. You can retract the request later to return it to Needs review.</div>`
+        : `<div class="ko-action-impact"><strong>Review controls</strong>Approve queues application. Request changes asks for a required correction note. Reject preserves source evidence for audit while keeping this proposal out of retrieval.</div>`;
+    return {
+      summary: `<p>${escapeHtml(item.summary)}</p><dl class="ko-definition-list"><dt>Type</dt><dd>${escapeHtml(item.kindLabel)}</dd><dt>State</dt><dd><span class="${statusClass(item.status)}">${escapeHtml(item.statusLabel)}</span></dd><dt>Source</dt><dd>${referenceButton(item.source)}</dd><dt>Last updated</dt><dd>${escapeHtml(item.updated)}</dd></dl>`,
+      content: item.kind === 'system'
+        ? `<h4>Exact file content</h4><p class="ko-helper">Read-only system file · excluded from retrieval and governance decisions.</p><pre class="ko-raw-content"><code>${escapeHtml(systemContent)}</code></pre>`
+        : `<h4>Knowledge that will be searchable</h4><ul>${item.facts.map(fact => `<li>${escapeHtml(fact)}</li>`).join('')}</ul>${item.kind === 'domain' ? '<div class="ko-action-impact"><strong>Compact domain format</strong>The original QA plan remains immutable source evidence. It is not copied into the domain article.</div>' : ''}`,
+      lineage: `<dl class="ko-definition-list"><dt>Artifact record</dt><dd>${referenceButton(item.id)}</dd><dt>Source evidence</dt><dd>${referenceButton(item.source)}</dd><dt>Proposal digest</dt><dd>${referenceButton('sha256:7b91c2…42ef')}</dd><dt>Application</dt><dd>${item.status === 'processed' ? 'Applied to searchable corpus' : 'Not applied'}</dd></dl>`,
+      review
+    };
+  };
+
+  const selectArtifactTab = name => {
+    root.querySelectorAll('[data-modal-tab]').forEach(tab => tab.setAttribute('aria-selected', String(tab.dataset.modalTab === name)));
+    root.querySelectorAll('[data-modal-pane]').forEach(pane => { pane.hidden = pane.dataset.modalPane !== name; });
+  };
+
+  const renderArtifactActions = item => {
+    const actions = root.querySelector('#ko-artifact-actions');
+    const reviewTab = root.querySelector('[data-modal-tab="review"]');
+    reviewTab.hidden = item.kind === 'system';
+    if (item.kind === 'system' || item.status === 'processed' || item.status === 'rejected') {
+      actions.hidden = true;
+      return;
+    }
+    actions.hidden = false;
+    if (changeRequests[item.id]) {
+      actions.innerHTML = '<button class="ko-button ko-button-danger" type="button" data-retract-change>Retract change request</button>';
+      return;
+    }
+    if (reviewMode === 'composing') {
+      actions.innerHTML = '<button class="ko-button" type="button" data-cancel-change>Cancel</button><button class="ko-button ko-button-primary" type="button" data-submit-change>Submit change request</button>';
+      return;
+    }
+    actions.innerHTML = '<button class="ko-button ko-button-danger" type="button" data-decision="reject">Reject</button><button class="ko-button" type="button" data-decision="changes">Request changes</button><button class="ko-button ko-button-primary" type="button" data-decision="approve">Approve</button>';
+  };
+
+  const refreshArtifactModal = (item, pane = 'summary') => {
+    root.querySelector('#ko-dialog-eyebrow').textContent = `${item.kindLabel} · ${item.statusLabel}`;
+    root.querySelector('#ko-dialog-heading').textContent = item.title;
+    root.querySelector('#ko-dialog-subtitle').textContent = `${item.source} · ${item.updated}`;
+    const content = artifactContent(item);
+    Object.entries(content).forEach(([name, markup]) => { root.querySelector(`[data-modal-pane="${name}"]`).innerHTML = markup; });
+    renderArtifactActions(item);
+    selectArtifactTab(item.kind === 'system' && pane === 'review' ? 'summary' : pane);
+  };
+
+  const openArtifact = id => {
+    const item = artifacts.find(artifact => artifact.id === id);
+    if (!item) return;
+    selectedId = id;
+    renderArtifacts();
+    reviewMode = changeRequests[item.id] ? 'active' : 'idle';
+    refreshArtifactModal(item);
+    revealOverlay(artifactOverlay);
+  };
+
+  const prependActivity = (title, status, copy) => {
+    activityNode.insertAdjacentHTML('afterbegin', `<article class="ko-activity-item"><div class="ko-activity-title"><strong>${escapeHtml(title)}</strong><span class="${statusClass(status)}">${escapeHtml(status === 'review' ? 'Needs review' : 'Needs update')}</span></div><p>${escapeHtml(copy)}</p><div class="ko-activity-meta">local-operator · just now · digest sha256:7b91…</div></article>`);
+  };
+
+  const beginChangeRequest = () => {
+    const item = artifacts.find(artifact => artifact.id === selectedId);
+    if (!item || item.kind === 'system') return;
+    reviewMode = 'composing';
+    refreshArtifactModal(item, 'review');
+    requestAnimationFrame(() => root.querySelector('#ko-review-note')?.focus({ preventScroll: true }));
+  };
+
+  const cancelChangeRequest = () => {
+    const item = artifacts.find(artifact => artifact.id === selectedId);
+    if (!item) return;
+    reviewMode = 'idle';
+    refreshArtifactModal(item, 'review');
+    requestAnimationFrame(() => root.querySelector('[data-decision="changes"]')?.focus({ preventScroll: true }));
+  };
+
+  const submitChangeRequest = () => {
+    const textarea = root.querySelector('#ko-review-note');
+    const note = textarea?.value.trim() ?? '';
+    if (!note) {
+      textarea?.setAttribute('aria-invalid', 'true');
+      root.querySelector('#ko-review-error').hidden = false;
+      textarea?.focus({ preventScroll: true });
+      return;
+    }
+    const item = artifacts.find(artifact => artifact.id === selectedId);
+    if (!item) return;
+    changeRequests = { ...changeRequests, [item.id]: { note, createdAt: 'just now' } };
+    artifacts = artifacts.map(artifact => artifact.id === item.id ? { ...artifact, status: 'update', statusLabel: 'Needs update' } : artifact);
+    const updated = artifacts.find(artifact => artifact.id === item.id);
+    reviewMode = 'active';
+    renderArtifacts();
+    refreshArtifactModal(updated, 'review');
+    prependActivity(`${updated.title} · change requested`, 'update', note);
+    requestAnimationFrame(() => root.querySelector('[data-retract-change]')?.focus({ preventScroll: true }));
+  };
+
+  const retractChangeRequest = () => {
+    const item = artifacts.find(artifact => artifact.id === selectedId);
+    if (!item || !changeRequests[item.id]) return;
+    changeRequests = Object.fromEntries(Object.entries(changeRequests).filter(([id]) => id !== item.id));
+    artifacts = artifacts.map(artifact => artifact.id === item.id ? { ...artifact, status: 'review', statusLabel: 'Needs review' } : artifact);
+    const updated = artifacts.find(artifact => artifact.id === item.id);
+    reviewMode = 'idle';
+    renderArtifacts();
+    refreshArtifactModal(updated, 'review');
+    prependActivity(`${updated.title} · change request retracted`, 'review', 'The proposal returned to Needs review. The prior request remains in Activity for audit.');
+    requestAnimationFrame(() => root.querySelector('[data-decision="changes"]')?.focus({ preventScroll: true }));
+  };
+
+  const showSyncDetail = id => {
+    const item = syncCatalog[id];
+    if (!item) return;
+    formMode = 'sync-detail';
+    selectedSyncId = id;
+    root.querySelector('#ko-form-eyebrow').textContent = `${item.sourceType} · release ${item.release}`;
+    root.querySelector('#ko-form-heading').textContent = item.title;
+    root.querySelector('#ko-form-subtitle').textContent = 'Complete source, snapshot, processing, lineage, and produced-artifact details from the latest repository-wide sync.';
+    root.querySelector('#ko-form-body').innerHTML = `<div class="ko-sync-dossier"><div class="ko-case-grid"><div class="ko-case-fact"><span>Sync state</span><strong class="${statusClass(item.stateTone)}">${escapeHtml(item.state)}</strong></div><div class="ko-case-fact"><span>Retrieved</span><strong>${escapeHtml(item.retrieved)}</strong></div></div><section class="ko-sync-result"><strong>Latest sync result</strong><p>${escapeHtml(item.result)}</p></section><section class="ko-case-section"><h4>Source and immutable snapshot</h4><dl class="ko-definition-list"><dt>Source</dt><dd>${referenceButton(item.source)}</dd><dt>Snapshot digest</dt><dd>${referenceButton(item.snapshot)}</dd><dt>Sync run</dt><dd>${referenceButton(item.run)}</dd><dt>Release metadata</dt><dd>${escapeHtml(item.release)} · not used as sync scope</dd></dl></section><section class="ko-case-section"><h4>Processing evidence</h4><ul>${item.evidence.map(value => `<li>${escapeHtml(value)}</li>`).join('')}</ul></section><section class="ko-case-section"><h4>Produced artifacts</h4><div class="ko-produced-list">${item.produced.map(([title, copy]) => `<div class="ko-produced-item"><strong>${escapeHtml(title)}</strong><span>${referenceButton(copy)}</span></div>`).join('')}</div></section><div class="ko-sync-action-result" id="ko-sync-detail-action" hidden></div></div>`;
+    root.querySelector('#ko-form-secondary').textContent = 'Close';
+    root.querySelector('[data-save-form]').textContent = item.action;
+    revealOverlay(formOverlay);
+  };
+
+  const renderSuite = () => {
+    const detail = suiteDetails[selectedSuite];
+    root.querySelectorAll('[data-suite]').forEach(button => button.setAttribute('aria-current', String(button.dataset.suite === selectedSuite)));
+    root.querySelector('#ko-suite-detail').innerHTML = `<p class="ko-eyebrow">Selected suite</p><h3>${escapeHtml(detail.title)}</h3><p>${escapeHtml(detail.dataset)}</p><div class="ko-criterion-list">${detail.criteria.map(([label, copy]) => `<div class="ko-criterion"><code>${escapeHtml(label)}</code><p class="ko-criterion-copy">${escapeHtml(copy)}</p></div>`).join('')}</div>`;
+    root.querySelector('#ko-case-rows').innerHTML = caseIds[selectedSuite].map(id => caseCatalog[id]).map(item => `<button class="ko-row" type="button" data-case-detail="${escapeHtml(item.id)}"><span class="ko-row-title"><span class="ko-kind-mark ko-kind-golden"></span><strong>${escapeHtml(item.id)}</strong></span><span>${escapeHtml(item.query)}<small class="ko-helper">${escapeHtml(item.dataset)}</small></span><span>${escapeHtml(item.expected)}</span><span>${escapeHtml(item.gates)}</span><span class="ko-arrow">›</span></button>`).join('');
+  };
+
+  const caseJsonFiles = item => {
+    const rootPath = 'skills/qa-plan-orchestrator/benchmarks/knowledge-corpus';
+    if (item.suite === 'Golden-plan coverage') return [
+      `${rootPath}/cases/golden-plans.json`,
+      `${rootPath}/candidates/${item.id}/case.json`,
+      `${rootPath}/candidates/${item.id}/source-hierarchy.json`
+    ];
+    return [`${rootPath}/${item.dataset}`];
+  };
+
+  const caseJsonPreview = item => JSON.stringify({
+    id: item.id,
+    feature_key: item.feature,
+    query: item.query,
+    expected_result: item.expected,
+    positive_artifact_ids: item.positives,
+    hard_negative_ids: item.negatives,
+    limit: item.limit,
+    pass_gates: item.gates,
+    source_snapshot: item.sourceSnapshot,
+    knowledge_snapshot: item.knowledgeSnapshot
+  }, null, 2);
+
+  const renderKnowledgeSource = (id, item) => {
+    const knowledge = labelCatalog[id] ?? {
+      source: item.dataset,
+      sections: [['Content', `Evaluation source content for ${id}.`]]
+    };
+    const renderSection = ([heading, content]) => `<h5>${escapeHtml(heading)}</h5>${Array.isArray(content) ? `<ul>${content.map(value => `<li>${escapeHtml(value)}</li>`).join('')}</ul>` : `<p>${escapeHtml(content)}</p>`}`;
+    return `<article class="ko-knowledge-article"><div class="ko-knowledge-path"><code>${escapeHtml(knowledge.source)}</code></div>${knowledge.sections.map(renderSection).join('')}</article>`;
+  };
+
+  const showCaseDetail = caseId => {
+    const item = caseCatalog[caseId];
+    if (!item) return;
+    formMode = 'case-detail';
+    selectedCaseId = caseId;
+    root.querySelector('#ko-form-eyebrow').textContent = `${item.suite} · ${item.feature}`;
+    root.querySelector('#ko-form-heading').textContent = item.id;
+    root.querySelector('#ko-form-subtitle').textContent = 'Complete case definition, source JSON, source knowledge content, objective gates, pinned snapshots, and latest result.';
+    const jsonFiles = caseJsonFiles(item);
+    root.querySelector('#ko-form-body').innerHTML = `<div class="ko-case-dossier"><section class="ko-case-section"><h4>Query used</h4><div class="ko-code-block">${escapeHtml(item.query)}</div></section><section class="ko-case-section"><h4>Expected result</h4><p>${escapeHtml(item.expected)}</p></section><div class="ko-case-grid"><div class="ko-case-fact"><span>Dataset</span><strong>${referenceButton(item.dataset, jsonFiles[0])}</strong></div><div class="ko-case-fact"><span>Retrieval cutoff / obligation count</span><strong>${escapeHtml(item.limit)}</strong></div></div><section class="ko-case-section"><h4>JSON files used</h4><ul class="ko-file-list">${jsonFiles.map(file => `<li>${referenceButton(file)}</li>`).join('')}</ul></section><details class="ko-json-panel"><summary>Case JSON</summary><pre><code>${escapeHtml(caseJsonPreview(item))}</code></pre></details><section class="ko-case-section"><h4>Required positives</h4><div class="ko-label-list">${item.positives.map(value => renderKnowledgeSource(value, item)).join('')}</div></section><section class="ko-case-section"><h4>Hard negatives</h4><div class="ko-label-list">${item.negatives.map(value => renderKnowledgeSource(value, item)).join('')}</div></section><section class="ko-case-section"><h4>Objective pass gates</h4><p>${escapeHtml(item.gates)}</p></section><div class="ko-case-grid"><div class="ko-case-fact"><span>Source snapshot</span><strong>${referenceButton(item.sourceSnapshot)}</strong></div><div class="ko-case-fact"><span>Knowledge snapshot</span><strong>${referenceButton(item.knowledgeSnapshot)}</strong></div></div><section class="ko-case-section"><h4>Latest result</h4><p class="ko-latest-result">${escapeHtml(item.latest)}</p></section></div>`;
+    root.querySelector('#ko-form-secondary').textContent = 'Close';
+    root.querySelector('[data-save-form]').textContent = 'Edit case';
+    revealOverlay(formOverlay);
+  };
+
+  const showCaseForm = (caseId = '') => {
+    const item = caseId ? caseCatalog[caseId] : null;
+    formMode = 'case';
+    selectedCaseId = caseId || null;
+    root.querySelector('#ko-form-eyebrow').textContent = caseId ? 'Evaluation case · edit' : 'Evaluation case · new';
+    root.querySelector('#ko-form-heading').textContent = caseId ? `Edit ${caseId}` : 'Add evaluation case';
+    root.querySelector('#ko-form-subtitle').textContent = 'Every case declares its dataset, expected behavior, negatives, and objective pass gates.';
+    root.querySelector('#ko-form-body').innerHTML = `<label class="ko-field"><span class="ko-field-label">Case ID</span><input class="ko-input" value="${escapeHtml(caseId)}" placeholder="P0-feature-purpose"></label><label class="ko-field"><span class="ko-field-label">Suite</span><select class="ko-select"><option${item?.suite === 'Feature grounding' ? ' selected' : ''}>Feature grounding</option><option${item?.suite === 'Cross-functional retrieval' ? ' selected' : ''}>Cross-functional retrieval</option><option${item?.suite === 'Golden-plan coverage' ? ' selected' : ''}>Golden-plan coverage</option></select></label><label class="ko-field"><span class="ko-field-label">Exact query or candidate dataset</span><textarea class="ko-textarea" placeholder="The exact text or pinned candidate path used by the runner">${escapeHtml(item?.query ?? '')}</textarea></label><label class="ko-field"><span class="ko-field-label">Expected result</span><textarea class="ko-textarea" placeholder="What must be retrieved or covered">${escapeHtml(item?.expected ?? '')}</textarea></label><label class="ko-field"><span class="ko-field-label">Required positives</span><textarea class="ko-textarea" placeholder="One artifact or obligation label per line">${escapeHtml(item?.positives.join('\n') ?? '')}</textarea></label><label class="ko-field"><span class="ko-field-label">Hard negatives</span><textarea class="ko-textarea" placeholder="Results that must not appear">${escapeHtml(item?.negatives.join('\n') ?? '')}</textarea></label><label class="ko-field"><span class="ko-field-label">Objective pass gates</span><textarea class="ko-textarea" placeholder="Recall, precision, nDCG, hierarchy, traceability…">${escapeHtml(item?.gates ?? 'Recall 1.00 · Precision ≥ 0.80 · nDCG ≥ 0.90 · hard-negative hits = 0')}</textarea></label>`;
+    root.querySelector('#ko-form-secondary').textContent = 'Cancel';
+    root.querySelector('[data-save-form]').textContent = 'Save draft case';
+    revealOverlay(formOverlay);
+  };
+
+  const showFeedbackForm = () => {
+    formMode = 'feedback';
+    root.querySelector('#ko-form-eyebrow').textContent = 'Retrieval feedback';
+    root.querySelector('#ko-form-heading').textContent = 'Correct this retrieval result';
+    root.querySelector('#ko-form-subtitle').textContent = 'Feedback becomes a reviewable task; it never changes the corpus automatically.';
+    root.querySelector('#ko-form-body').innerHTML = `<label class="ko-field"><span class="ko-field-label">Problem</span><select class="ko-select"><option>Missing result</option><option>Incorrect ranking</option><option>Stale content</option><option>Wrong tags or type</option></select></label><label class="ko-field"><span class="ko-field-label">Expected behavior</span><textarea class="ko-textarea" placeholder="What should have been returned, and why?"></textarea></label><label class="ko-field"><span class="ko-field-label">Attach current query</span><input class="ko-input" value="${escapeHtml(root.querySelector('#ko-query').value)}"></label>`;
+    root.querySelector('#ko-form-secondary').textContent = 'Cancel';
+    root.querySelector('[data-save-form]').textContent = 'Submit feedback';
+    revealOverlay(formOverlay);
+  };
+
+  const runSyncDetailAction = () => {
+    const item = syncCatalog[selectedSyncId];
+    if (!item) return;
+    if (item.actionType === 'review-proposal') {
+      formOverlay.hidden = true;
+      openArtifact('advanced-sort');
+      return;
+    }
+    if (item.actionType === 'open-save-as') {
+      formOverlay.hidden = true;
+      openArtifact('save-as-state');
+      return;
+    }
+    const result = root.querySelector('#ko-sync-detail-action');
+    result.textContent = item.actionType === 'retry'
+      ? 'Retry queued from the stored attachment digest. This dialog will show parser progress and the resulting candidate or diagnostic.'
+      : 'Reviewed knowledge article opened from this sync record. Its source lineage remains available here.';
+    result.hidden = false;
+  };
+
+  const runQuery = () => {
+    const query = root.querySelector('#ko-query').value.trim();
+    const type = root.querySelector('#ko-query-type').value;
+    const stopWords = new Set(['a', 'an', 'and', 'as', 'do', 'how', 'in', 'is', 'of', 'or', 'should', 'the', 'to']);
+    const queryTokens = [...new Set(query.toLowerCase().match(/[a-z0-9]+/g) ?? [])].filter(token => !stopWords.has(token));
+    const matching = artifacts
+      .filter(item => item.status === 'processed' && (type === 'all' || item.kind === type))
+      .map(item => {
+        const searchable = [item.title, item.summary, ...item.facts].join(' ').toLowerCase();
+        const matched = queryTokens.filter(token => searchable.includes(token));
+        return { item, matched, score: matched.length };
+      })
+      .filter(row => row.score >= 2)
+      .sort((left, right) => right.score - left.score)
+      .slice(0, 3);
+    root.querySelector('#ko-results').innerHTML = matching.length ? matching.map(({ item, matched, score }, index) => `<article class="ko-result"><div class="ko-result-title"><strong>${index + 1}. ${escapeHtml(item.title)}</strong><span class="ko-score">score ${(score * 1.3).toFixed(1)}</span></div><p>${escapeHtml(item.summary)}</p><div class="ko-result-meta"><span>${escapeHtml(item.kindLabel)}</span><span>${escapeHtml(item.source)}</span><span>matched: ${escapeHtml(matched.join(', '))}</span></div><div class="ko-action-row"><button class="ko-button ko-button-small" type="button" data-artifact="${escapeHtml(item.id)}">Open</button><button class="ko-button ko-button-small" type="button" data-feedback>Feedback</button></div></article>`).join('') : '<div class="ko-empty">No processed knowledge matches this query and type filter.</div>';
+  };
+
+  root.addEventListener('click', event => {
+    const referenceTrigger = event.target.closest('[data-reference]');
+    if (referenceTrigger) { showReference(referenceTrigger.dataset.reference, referenceTrigger); return; }
+    if (event.target.closest('[data-close-reference]')) { closeReference(); return; }
+    if (event.target.closest('[data-help]')) { revealOverlay(helpOverlay); return; }
+    if (event.target.closest('[data-close-help]')) { helpOverlay.hidden = true; return; }
+    const themeButton = event.target.closest('[data-theme-toggle]');
+    if (themeButton) {
+      const nextTheme = root.dataset.koTheme === 'dark' ? 'light' : 'dark';
+      root.dataset.koTheme = nextTheme;
+      const nextLabel = nextTheme === 'dark' ? 'light' : 'dark';
+      themeButton.innerHTML = themeToggleIcon(nextTheme);
+      themeButton.setAttribute('aria-label', `Switch to ${nextLabel} theme`);
+      themeButton.dataset.tooltip = `Switch to ${nextLabel} theme`;
+      return;
+    }
+    const viewButton = event.target.closest('[data-view]');
+    if (viewButton) return switchView(viewButton.dataset.view);
+    const viewJump = event.target.closest('[data-view-jump]');
+    if (viewJump) return switchView(viewJump.dataset.viewJump);
+    if (event.target.closest('[data-focus-search]')) { switchView('inventory'); searchNode.focus(); return; }
+
+    const statusButton = event.target.closest('[data-status]');
+    if (statusButton) {
+      filters = { ...filters, status: statusButton.dataset.status };
+      root.querySelectorAll('[data-status]').forEach(button => button.setAttribute('aria-pressed', String(button === statusButton)));
+      renderArtifacts();
+      return;
+    }
+    const kindButton = event.target.closest('[data-kind]');
+    if (kindButton) {
+      filters = { ...filters, kind: kindButton.dataset.kind };
+      root.querySelectorAll('[data-kind]').forEach(button => button.setAttribute('aria-pressed', String(button === kindButton)));
+      renderArtifacts();
+      return;
+    }
+
+    const artifactButton = event.target.closest('[data-artifact]');
+    if (artifactButton) return openArtifact(artifactButton.dataset.artifact);
+    const syncItemButton = event.target.closest('[data-sync-item]');
+    if (syncItemButton) return showSyncDetail(syncItemButton.dataset.syncItem);
+    if (event.target.closest('[data-close-dialog]')) { artifactOverlay.hidden = true; return; }
+    const modalTab = event.target.closest('[data-modal-tab]');
+    if (modalTab) {
+      root.querySelectorAll('[data-modal-tab]').forEach(tab => tab.setAttribute('aria-selected', String(tab === modalTab)));
+      root.querySelectorAll('[data-modal-pane]').forEach(pane => { pane.hidden = pane.dataset.modalPane !== modalTab.dataset.modalTab; });
+      return;
+    }
+    const decision = event.target.closest('[data-decision]');
+    if (decision) {
+      const item = artifacts.find(artifact => artifact.id === selectedId);
+      if (!item || item.kind === 'system') return;
+      if (decision.dataset.decision === 'changes') { beginChangeRequest(); return; }
+      const next = { approve: ['processed', 'Processed'], reject: ['rejected', 'Rejected'] }[decision.dataset.decision];
+      artifacts = artifacts.map(artifact => artifact.id === item.id ? { ...artifact, status: next[0], statusLabel: next[1] } : artifact);
+      artifactOverlay.hidden = true;
+      renderArtifacts();
+      const impact = { approve: 'Approval recorded. Application is queued; nothing was silently published.', reject: 'Proposal rejected and retained for audit; source evidence is unchanged.' }[decision.dataset.decision];
+      activityNode.insertAdjacentHTML('afterbegin', `<article class="ko-activity-item"><div class="ko-activity-title"><strong>${escapeHtml(item.title)} · ${escapeHtml(next[1])}</strong><span class="${statusClass(next[0])}">${escapeHtml(next[1])}</span></div><p>${escapeHtml(impact)}</p><div class="ko-activity-meta">local-operator · just now · digest sha256:7b91…</div></article>`);
+      showToast(impact);
+      return;
+    }
+    if (event.target.closest('[data-cancel-change]')) { cancelChangeRequest(); return; }
+    if (event.target.closest('[data-submit-change]')) { submitChangeRequest(); return; }
+    if (event.target.closest('[data-retract-change]')) { retractChangeRequest(); return; }
+
+    const suiteButton = event.target.closest('[data-suite]');
+    if (suiteButton) { selectedSuite = suiteButton.dataset.suite; renderSuite(); return; }
+    if (event.target.closest('[data-new-case]')) return showCaseForm();
+    const caseDetail = event.target.closest('[data-case-detail]');
+    if (caseDetail) return showCaseDetail(caseDetail.dataset.caseDetail);
+    if (event.target.closest('[data-close-form]')) { formOverlay.hidden = true; return; }
+    if (event.target.closest('[data-save-form]')) {
+      if (formMode === 'sync-detail') return runSyncDetailAction();
+      if (formMode === 'case-detail') return showCaseForm(selectedCaseId);
+      formOverlay.hidden = true;
+      showToast(formMode === 'feedback'
+        ? 'Feedback submitted as a review task. The corpus is unchanged.'
+        : 'Draft case saved. It will not affect evaluation until reviewed and enabled.');
+      return;
+    }
+    if (event.target.closest('[data-run-query]')) return runQuery();
+    if (event.target.closest('[data-feedback]')) return showFeedbackForm();
+
+    if (event.target.closest('[data-internal-toggle]')) {
+      const button = event.target.closest('[data-internal-toggle]');
+      const feedback = root.querySelector('#ko-system-feedback');
+      showSystemFiles = !showSystemFiles;
+      button.textContent = showSystemFiles ? 'Exclude system files' : 'Include system files';
+      button.setAttribute('aria-pressed', String(showSystemFiles));
+      renderArtifacts();
+      feedback.textContent = showSystemFiles ? 'Included 2 system files. They are pinned at the top and remain excluded from retrieval.' : 'System files hidden. Showing operator-facing knowledge only.';
+      feedback.hidden = false;
+      return;
+    }
+    if (event.target.closest('[data-scan]')) { root.querySelector('#ko-sync-description').textContent = 'Scan complete: 36 unchanged, 6 changed, 4 proposals, and 1 conflict.'; showToast('All configured sources scanned.'); return; }
+    if (event.target.closest('[data-sync-all]')) {
+      const state = root.querySelector('#ko-sync-state');
+      state.className = 'ko-status ko-status-running'; state.textContent = 'Running';
+      root.querySelector('#ko-sync-title').textContent = 'Synchronizing all configured sources';
+      root.querySelector('#ko-sync-progress').style.width = '58%';
+      root.querySelector('#ko-sync-progress-copy').textContent = 'Compare snapshots · 24/42 pages';
+      setTimeout(() => {
+        state.className = 'ko-status ko-status-processed'; state.textContent = 'Completed';
+        root.querySelector('#ko-sync-title').textContent = 'All configured sources synchronized';
+        root.querySelector('#ko-sync-progress').style.width = '100%';
+        root.querySelector('#ko-sync-progress-copy').textContent = '42/42 pages · 4 proposals queued for review · nothing auto-approved';
+      }, 900);
+      return;
+    }
+    const toastButton = event.target.closest('[data-toast]');
+    if (toastButton) showToast(toastButton.dataset.toast);
+  });
+
+  searchNode.addEventListener('input', event => { filters = { ...filters, query: event.target.value }; renderArtifacts(); });
+  root.addEventListener('input', event => {
+    if (!event.target.matches('#ko-review-note')) return;
+    event.target.removeAttribute('aria-invalid');
+    const error = root.querySelector('#ko-review-error');
+    if (error) error.hidden = true;
+  });
+  root.addEventListener('keydown', event => {
+    if (event.key === 'Escape') {
+      if (!referenceOverlay.hidden) { closeReference(); return; }
+      artifactOverlay.hidden = true; formOverlay.hidden = true; helpOverlay.hidden = true;
+    }
+    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') { event.preventDefault(); switchView('inventory'); searchNode.focus(); }
+  });
+
+  renderArtifacts();
+  renderSuite();
+  runQuery();
+})();
+</script>
+</body>
+</html>

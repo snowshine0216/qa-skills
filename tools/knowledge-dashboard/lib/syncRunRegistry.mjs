@@ -46,6 +46,12 @@ const createPersistence = ({ store, journal }) => async (run, type, detail = {})
 
 const createExecutor = ({ store, adapter, persist, timestamp }) => async (initial, mode, lease) => {
   const get = runId => store.get(runId)
+  let leaseReleased = false
+  const releaseLease = async () => {
+    if (leaseReleased) return
+    await lease.release()
+    leaseReleased = true
+  }
   try {
     let current = await get(initial.run_id)
     current = await persist({ ...current, status: 'running', updated_at: timestamp() }, 'attempt-started', { mode })
@@ -58,11 +64,13 @@ const createExecutor = ({ store, adapter, persist, timestamp }) => async (initia
     const live = await get(initial.run_id)
     const terminal = result.status ?? 'awaiting-review'
     const finished = { ...live, ...result, phases: closeVisitedPhases(live.phases) }
+    await releaseLease()
     await persist(finishAttempt(finished, terminal, timestamp()), 'attempt-finished', { status: terminal })
   } catch (error) {
+    await releaseLease()
     const live = await get(initial.run_id)
     await persist(finishAttempt(live, 'failed', timestamp(), error.message), 'attempt-failed', { error: error.message })
-  } finally { await lease.release() }
+  } finally { await releaseLease() }
 }
 
 const track = (executions, promise) => {

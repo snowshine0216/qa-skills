@@ -1,3 +1,17 @@
+## [0.16.12.1] - 2026-08-04
+
+### Added
+
+- **The accepted Knowledge Ops Console has a deterministic implementation contract.** A committed interactive oracle, local font assets, frozen knowledge/evaluation fixtures, isolated production roots, and desktop/mobile browser evidence establish the clean-clone baseline for the staged redesign.
+
+### Changed
+
+- **Dashboard browser evaluation no longer copies ignored operator output.** A tracked phase-zero input now builds a digest-bound 33-case compatibility run with exact JSON, Markdown, HTML, hierarchy, and retrieval evidence.
+
+### Fixed
+
+- **Terminal sync and evaluation state cannot race the shared operation lease.** Both registries release the lease before publishing terminal events, retry a transient release failure, and cover immediate sync-to-evaluation starts across 20 repetitions.
+
 ## [0.16.12.0] - 2026-08-04
 
 ### Added

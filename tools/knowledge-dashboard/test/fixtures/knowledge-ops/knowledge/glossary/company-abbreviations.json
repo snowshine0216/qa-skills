@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "entries": [
+    {
+      "entry_id": "company-abbreviation-xf",
+      "abbreviation": "XF",
+      "expansion": "Cross-functional",
+      "version": 1,
+      "status": "active"
+    }
+  ]
+}

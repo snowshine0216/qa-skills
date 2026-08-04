@@ -114,6 +114,37 @@ describe('knowledge dashboard API', () => {
     await expect.poll(async () => (await json(`/api/sync-runs/${start.body.run_id}`)).body.status).not.toBe('running')
   })
 
+  it('releases the operation lease before publishing terminal state', async () => {
+    const isolatedRoot = mkdtempSync(join(tmpdir(), 'knowledge-dashboard-lease-order-'))
+    const roots = Object.freeze({
+      ...createDashboardRoots({ codeRoot: repoRoot, mainRoot: repoRoot }),
+      stateRoot: isolatedRoot,
+      syncRoot: join(isolatedRoot, 'sync'),
+      evaluationRoot: join(isolatedRoot, 'evaluation'),
+    })
+    const isolated = await startServer({ testRoots: roots, port: 0, syncMode: 'fixture' })
+    const isolatedUrl = `http://127.0.0.1:${isolated.address().port}`
+    const isolatedJson = async (path, options) => {
+      const response = await fetch(`${isolatedUrl}${path}`, options)
+      return { response, body: await response.json() }
+    }
+    const headers = { 'content-type': 'application/json', origin: isolatedUrl }
+    try {
+      for (let index = 0; index < 20; index += 1) {
+        const sync = await isolatedJson('/api/sync-runs', { method: 'POST', headers, body: JSON.stringify({ source_id: 'cqt-feature-qa', release: '26.08' }) })
+        expect(sync.response.status).toBe(202)
+        await expect.poll(async () => (await isolatedJson(`/api/sync-runs/${sync.body.run_id}`)).body.status).toBe('awaiting-review')
+
+        const evaluation = await isolatedJson('/api/evaluation-jobs', { method: 'POST', headers, body: JSON.stringify({ suite: 'phase0' }) })
+        expect(evaluation.response.status).toBe(202)
+        await expect.poll(async () => (await isolatedJson(`/api/evaluation-jobs/${evaluation.body.run_id}`)).body.status).toBe('completed')
+      }
+    } finally {
+      await new Promise(resolveClose => isolated.close(resolveClose))
+      rmSync(isolatedRoot, { recursive: true, force: true })
+    }
+  }, 30_000)
+
   it('starts one allowlisted offline evaluation and reconnects to durable progress', async () => {
     const headers = { 'content-type': 'application/json', origin: baseUrl }
     const invalid = await json('/api/evaluation-jobs', { method: 'POST', headers, body: JSON.stringify({ suite: 'admission' }) })

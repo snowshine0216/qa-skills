@@ -49,6 +49,12 @@ export async function createEvaluationRunRegistry({ roots, adapter, operationLoc
     return saved
   }
   const execute = async (initial, lease) => {
+    let leaseReleased = false
+    const releaseLease = async () => {
+      if (leaseReleased) return
+      await lease.release()
+      leaseReleased = true
+    }
     try {
       await persist({ ...initial, status: 'running', updated_at: now().toISOString() }, 'started')
       const update = async patch => {
@@ -58,11 +64,13 @@ export async function createEvaluationRunRegistry({ roots, adapter, operationLoc
       }
       const result = await adapter({ ...initial, runDir: join(roots.evaluationRoot, initial.run_id), update })
       const live = await store.get(initial.run_id)
+      await releaseLease()
       await persist({ ...live, ...result, status: 'completed', percent: 100, ended_at: now().toISOString(), updated_at: now().toISOString() }, 'completed')
     } catch (error) {
+      await releaseLease()
       const live = await store.get(initial.run_id)
       await persist({ ...live, status: 'failed', error: error.message, ended_at: now().toISOString(), updated_at: now().toISOString() }, 'failed')
-    } finally { await lease.release() }
+    } finally { await releaseLease() }
   }
   const start = async ({ suite }) => {
     if (!EVALUATION_SUITES.includes(suite)) throw new Error('Supported suite is phase0, phase45, golden, or all')

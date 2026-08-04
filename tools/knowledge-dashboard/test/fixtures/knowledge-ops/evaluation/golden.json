@@ -1,0 +1,10 @@
+{
+  "case_id": "GOLDEN-BCVE-6124",
+  "suite": "golden",
+  "query": "Compare the BCVE-6124 candidate plan with its XMind-backed obligations.",
+  "expected_result": "Every accepted obligation is traceable to the source hierarchy without unsupported scenarios.",
+  "dataset": "skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/cases/BCVE-6124/",
+  "candidate_files": ["reference-plan.md", "coverage-obligations.json", "source-hierarchy.json"],
+  "obligation_count": 212,
+  "gates": { "obligation_recall": 1, "unsupported_scenarios": 0, "traceability": 1 }
+}

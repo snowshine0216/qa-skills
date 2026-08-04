@@ -1,11 +1,12 @@
 import { chromium, expect, test } from '@playwright/test'
-import { cpSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { startServer } from '../../server.mjs'
 import { createDashboardRoots } from '../../lib/dashboardRoots.mjs'
 import { resolveMainWorktreeRoot } from '../../../../lib/env.mjs'
 import { assertNarrowFeedbackLayout } from './layoutAssertions.mjs'
+import { seedLegacyEvaluation } from './knowledgeOpsFixture.mjs'
 const repoRoot = resolve(import.meta.dirname, '..', '..', '..', '..')
 const mainRoot = resolveMainWorktreeRoot({ allowFallback: false })
 const evidenceRoot = join(mainRoot, 'output', 'verification', 'confluence-corpus', 's7')
@@ -53,7 +54,7 @@ test.beforeAll(async () => {
   mkdirSync(stageThreeEvidenceRoot, { recursive: true })
   mkdirSync(stageFourEvidenceRoot, { recursive: true })
   const evaluationRoot = join(stateRoot, 'evaluation')
-  cpSync(join(mainRoot, 'output', 'knowledge-corpus'), evaluationRoot, { recursive: true })
+  await seedLegacyEvaluation(evaluationRoot)
   const baseRoots = createDashboardRoots({ codeRoot: repoRoot, mainRoot })
   const roots = Object.freeze({
     ...baseRoots,

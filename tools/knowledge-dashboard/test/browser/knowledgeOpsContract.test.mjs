@@ -1,0 +1,39 @@
+import { readFile } from 'node:fs/promises'
+import { join, resolve } from 'node:path'
+import { describe, expect, test } from 'vitest'
+
+const root = resolve(import.meta.dirname, '..', 'fixtures', 'knowledge-ops')
+const readJson = async path => JSON.parse(await readFile(join(root, path), 'utf8'))
+
+describe('knowledge operations design fixtures', () => {
+  test('pin the accepted design identity and representative states', async () => {
+    const fixture = await readJson('fixture.json')
+
+    expect(fixture.design).toEqual({ contract: 'knowledge-ops-console', version: '2026-08-04-v1' })
+    expect(fixture.inventory.filter(item => item.category === 'operator')).toHaveLength(7)
+    expect(fixture.inventory.filter(item => item.category === 'system')).toHaveLength(2)
+    expect(fixture.sync.items.map(item => item.status)).toEqual(['unchanged', 'changed', 'conflict', 'blocked'])
+    expect(fixture.evaluation.suites.map(suite => suite.id)).toEqual(['phase0', 'phase45', 'golden'])
+  })
+
+  test('pin exact all-source manifest evidence', async () => {
+    const manifest = await readJson('knowledge/runs/sync-all-a193/manifest.json')
+
+    expect(manifest.scope).toBe('all-configured-sources')
+    expect(manifest.release_filter).toBeNull()
+    expect(manifest.counts).toEqual({ discovered: 7, unchanged: 1, changed: 1, conflicts: 1, blocked: 1 })
+    expect(manifest.blocked_items).toHaveLength(1)
+    expect(manifest.bundle_digests).toHaveLength(2)
+    expect(manifest.guards).toContain('no-auto-approve')
+  })
+
+  test('pin actual upload-security knowledge without evaluation scaffolding', async () => {
+    const body = await readFile(join(root, 'knowledge', 'cross-functional', 'upload-security-recovery.md'), 'utf8')
+
+    expect(body).toContain('## Pattern')
+    expect(body).toContain('## Application')
+    expect(body).toContain('## Acceptance')
+    expect(body).not.toContain('Evaluation role')
+    expect(body).not.toContain('Why here')
+  })
+})
