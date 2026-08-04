@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://qa-skills.local/knowledge-dashboard/glossary-snapshot.schema.json",
+  "title": "Reviewed company abbreviation glossary snapshot",
+  "type": "object",
+  "additionalProperties": true,
+  "required": ["schema_version", "entries", "digest", "application_state", "impacted_candidates"],
+  "properties": {
+    "schema_version": { "const": 1 },
+    "entries": { "type": "array" },
+    "digest": { "type": "string", "pattern": "^sha256:[a-f0-9]{64}$" },
+    "application_state": { "enum": ["committed", "pending-apply"] },
+    "impacted_candidates": { "type": "array", "items": { "type": "string" } }
+  }
+}

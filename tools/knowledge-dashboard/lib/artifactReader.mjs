@@ -3,6 +3,7 @@ import { extname, join } from 'node:path'
 import { readConfinedPreview } from './pathPolicy.mjs'
 
 const TEXT_EXTENSIONS = new Set(['.md', '.json', '.txt', '.html', '.csv', '.yaml', '.yml'])
+const REVIEW_MAX_BYTES = 16 * 1024 * 1024
 
 const rootFor = ({ repoRoot, knowledgeRoot, sourceId }, artifact) => {
   if (artifact.kind?.startsWith('source-')) return join(knowledgeRoot, 'sources', sourceId)
@@ -47,10 +48,10 @@ export function createArtifactReader(context) {
     if (!artifact) throw new Error(`Unknown artifact "${artifactId}"`)
     return artifact
   }
-  const preview = async artifactId => {
+  const readArtifact = async (artifactId, options) => {
     const artifact = await get(artifactId)
     if (!artifact.path) return { ...artifact, digest: null, content: null, preview_kind: 'metadata' }
-    const preview = await readConfinedPreview(rootFor(context, artifact), artifact.path)
+    const preview = await readConfinedPreview(rootFor(context, artifact), artifact.path, options)
     const bytes = preview.bytes
     const isText = TEXT_EXTENSIONS.has(extname(artifact.path).toLowerCase())
     return {
@@ -63,8 +64,14 @@ export function createArtifactReader(context) {
       preview_kind: isText ? 'text' : 'binary-metadata',
     }
   }
+  const preview = artifactId => readArtifact(artifactId)
+  const readForReview = async artifactId => {
+    const result = await readArtifact(artifactId, { maxBytes: REVIEW_MAX_BYTES })
+    if (result.truncated) throw new Error(`Review artifact exceeds the ${REVIEW_MAX_BYTES} bytes limit`)
+    return result
+  }
   const digestMap = async () => new Map(await Promise.all((await list()).map(async item => {
     try { return [item.artifact_id, (await preview(item.artifact_id)).digest] } catch { return [item.artifact_id, null] }
   })))
-  return { list, get, preview, digestMap }
+  return { list, get, preview, readForReview, digestMap }
 }

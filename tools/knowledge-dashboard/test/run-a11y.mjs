@@ -20,7 +20,7 @@ const roots = Object.freeze({
 })
 const server = await startServer({ testRoots: roots, port: 0, syncMode: 'fixture' })
 const baseUrl = `http://127.0.0.1:${server.address().port}`
-const views = ['Overview', 'Release inventory', 'Knowledge artifacts', 'Evaluation', 'Retrieval lab', 'Feedback', 'Usage & Introduction']
+const views = ['Overview', 'Release inventory', 'Knowledge artifacts', 'Reviews', 'Glossary', 'Journey', 'Sync runs', 'Evaluation', 'Retrieval lab', 'Feedback', 'Usage & Introduction']
 const themes = {
   dark: { accessibleName: 'Switch to white theme', pressed: 'false' },
   light: { accessibleName: 'Switch to black theme', pressed: 'true' },
@@ -36,6 +36,11 @@ const inspectView = (page, theme, view, expected) => page.evaluate(({ theme, vie
   const accessibleName = themeButton?.getAttribute('aria-label') ?? ''
   const pressed = themeButton?.getAttribute('aria-pressed') ?? ''
   const overflowPx = Math.max(0, document.documentElement.scrollWidth - document.documentElement.clientWidth)
+  const overflowElements = overflowPx ? [...document.querySelectorAll('main *')]
+    .map(node => ({ node, rect: node.getBoundingClientRect() }))
+    .filter(({ rect }) => rect.right > document.documentElement.clientWidth + 1)
+    .sort((left, right) => right.rect.right - left.rect.right).slice(0, 5)
+    .map(({ node, rect }) => ({ selector: `${node.tagName.toLowerCase()}.${node.className}`, right: Math.round(rect.right), text: node.textContent.trim().slice(0, 60) })) : []
   const violations = [
     ...unnamedButtons.map(() => ({ impact: 'serious', rule: 'button-name' })),
     ...unlabeledInputs.map(() => ({ impact: 'serious', rule: 'label' })),
@@ -46,7 +51,7 @@ const inspectView = (page, theme, view, expected) => page.evaluate(({ theme, vie
     ...(pressed === expected.pressed ? [] : [{ impact: 'serious', rule: 'theme-button-state' }]),
     ...(overflowPx <= 1 ? [] : [{ impact: 'serious', rule: 'horizontal-overflow' }]),
   ]
-  return { theme, view, main_count: mainCount, theme_control: { accessible_name: accessibleName, pressed }, narrow_overflow_px: overflowPx, violations }
+  return { theme, view, main_count: mainCount, theme_control: { accessible_name: accessibleName, pressed }, narrow_overflow_px: overflowPx, overflow_elements: overflowElements, violations }
 }, { theme, view, expected })
 
 try {

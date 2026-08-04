@@ -28,4 +28,11 @@ export const api = {
   retrySync: id => post(`/api/sync-runs/${encodeURIComponent(id)}/retry-failed`, {}),
   replay: body => post('/api/retrieval-lab', body),
   addFeedback: body => post('/api/feedback', body),
+  reviewBundles: () => request('/api/review-bundles'),
+  reviewBundle: id => request(`/api/review-bundles/${encodeURIComponent(id)}`),
+  decideBundle: (id, body) => post(`/api/review-bundles/${encodeURIComponent(id)}/decisions`, body),
+  glossary: () => request('/api/glossary'),
+  previewGlossary: body => post('/api/glossary/preview', body),
+  mutateGlossary: body => post('/api/glossary/mutations', body),
+  journey: () => request('/api/journey'),
 }

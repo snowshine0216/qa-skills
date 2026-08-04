@@ -7,8 +7,8 @@ This ledger is the durable cross-stage record for the implementation plan. Each 
 | Stage | Milestone | State | Pull request | Merge commit | Evidence |
 |---|---|---|---|---|---|
 | 1 | Main-root authority and genuine empty evaluation | Merged | [#627](https://github.com/xuyin_mstr/qa-skills/pull/627) | `4e4b61da21007fb1f5a17582e91c0b6f1f70ce7c` | [Stage 1](evidence/knowledge-dashboard-evaluation-workflow/stage-1.md) |
-| 2 | Canonical sync runs and S1–S5 journey | Verified; ready for PR | — | — | [Stage 2](evidence/knowledge-dashboard-evaluation-workflow/stage-2.md) |
-| 3 | Review bundles, governed glossary, and journey journal | Pending | — | — | Stage document created during implementation |
+| 2 | Canonical sync runs and S1–S5 journey | Merged | [#629](https://github.com/xuyin_mstr/qa-skills/pull/629) | `891126007d3df63d296657eee2c51c3f496c0425` | [Stage 2](evidence/knowledge-dashboard-evaluation-workflow/stage-2.md) |
+| 3 | Review bundles, governed glossary, and journey journal | Verified; ready for PR | — | — | [Stage 3](evidence/knowledge-dashboard-evaluation-workflow/stage-3.md) |
 | 4 | Evaluation execution, historical import, documentation, and final verification | Pending | — | — | Stage document created during implementation |
 
 ## Stage 2 rebase evidence

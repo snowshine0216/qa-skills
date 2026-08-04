@@ -11,6 +11,7 @@ const mainRoot = resolveMainWorktreeRoot({ allowFallback: false })
 const evidenceRoot = join(mainRoot, 'output', 'verification', 'confluence-corpus', 's7')
 const stageOneEvidenceRoot = join(mainRoot, 'output', 'verification', 'knowledge-dashboard-evaluation-workflow', 's1')
 const stageTwoEvidenceRoot = join(mainRoot, 'output', 'verification', 'knowledge-dashboard-evaluation-workflow', 's2')
+const stageThreeEvidenceRoot = join(mainRoot, 'output', 'verification', 'knowledge-dashboard-evaluation-workflow', 's3')
 let stateRoot, server, baseUrl
 const themeKey = 'qa-knowledge-dashboard-theme'
 const syncFixture = status => ({
@@ -34,8 +35,7 @@ const reviewBcin8194Artifact = async page => {
   await page.locator('.artifact-choice').first().click()
   await expect(page.locator('.preview')).toContainText('sha256:')
   await expect(page.locator('.preview pre')).toContainText('QA Summary')
-  await page.getByRole('button', { name: 'Approve selected' }).click()
-  await expect(page.locator('.notice')).toContainText('nothing was published')
+  await expect(page.getByRole('button', { name: 'Open governed Reviews' })).toBeVisible()
   await page.locator('#feedback-note').fill('Keep document as a product-object facet and add a privilege retrieval check.')
   await page.getByRole('button', { name: 'Submit feedback' }).click()
   await expect(page.locator('.notice')).toContainText('apply-feedback remains required')
@@ -49,6 +49,7 @@ test.beforeAll(async () => {
   stateRoot = mkdtempSync(join(tmpdir(), 'knowledge-dashboard-browser-'))
   mkdirSync(evidenceRoot, { recursive: true })
   mkdirSync(stageTwoEvidenceRoot, { recursive: true })
+  mkdirSync(stageThreeEvidenceRoot, { recursive: true })
   const baseRoots = createDashboardRoots({ codeRoot: repoRoot, mainRoot: repoRoot })
   const roots = Object.freeze({
     ...baseRoots,
@@ -137,6 +138,72 @@ test('release inventory previews and reviews an immutable generated artifact', a
   await expect(releaseSearch).toHaveValue('')
   await expect(allFilter).toHaveAttribute('aria-pressed', 'true')
   await reviewBcin8194Artifact(page)
+})
+
+test('review bundle journeys keep decisions separate from application', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 })
+  await page.goto(baseUrl)
+  await page.getByRole('button', { name: 'Reviews', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Review bundles' })).toBeVisible()
+  await expect(page.locator('.bundle-choice')).toHaveCount(25)
+  await page.locator('.bundle-choice').filter({ hasText: 'golden' }).first().click()
+  await expect(page.locator('.bundle-detail')).toContainText('leaf-dispositions-incomplete')
+  await expect(page.getByRole('button', { name: 'Approve bundle' })).toBeDisabled()
+  await page.screenshot({ path: join(stageThreeEvidenceRoot, 'golden-review.png'), fullPage: true })
+
+  await page.locator('.bundle-choice').filter({ hasText: 'domain' }).first().click()
+  await expect(page.locator('.bundle-detail')).toContainText('strategy-knowledge')
+  await page.getByRole('button', { name: 'Approve bundle' }).click()
+  await expect(page.locator('.notice')).toContainText('not applied')
+  await page.locator('#review-reason').fill('Refine the security coverage before application.')
+  await page.getByRole('button', { name: 'Reject bundle' }).click()
+  await expect(page.locator('.notice')).toContainText('rejected')
+  await page.getByRole('button', { name: 'Send bundle feedback' }).click()
+  await expect(page.locator('.notice')).toContainText('feedback')
+  await page.screenshot({ path: join(stageThreeEvidenceRoot, 'knowledge-xf-review.png'), fullPage: true })
+})
+
+test('glossary lifecycle and journey are reviewable in the dashboard', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 })
+  await page.goto(baseUrl)
+  await page.getByRole('button', { name: 'Glossary', exact: true }).click()
+  await page.locator('#glossary-abbreviation').fill('RWD')
+  await page.locator('#glossary-expansion').fill('Responsive Web Design')
+  await page.locator('#glossary-reason').fill('Company-level abbreviation')
+  await page.getByRole('button', { name: 'Preview glossary change' }).click()
+  await expect(page.locator('.glossary-preview')).toContainText('pending-apply')
+  await page.getByRole('button', { name: 'Save glossary change' }).click()
+  await expect(page.locator('.glossary-table')).toContainText('RWD')
+  await page.getByRole('button', { name: 'Update RWD' }).click()
+  await page.locator('#glossary-expansion').fill('Responsive web design')
+  await page.locator('#glossary-reason').fill('Normalize company casing')
+  await page.getByRole('button', { name: 'Preview glossary change' }).click()
+  await page.getByRole('button', { name: 'Save glossary change' }).click()
+  await page.getByRole('button', { name: 'Archive RWD' }).click()
+  await page.locator('#glossary-reason').fill('Retired abbreviation')
+  await page.getByRole('button', { name: 'Preview glossary change' }).click()
+  await page.getByRole('button', { name: 'Save glossary change' }).click()
+  await expect(page.locator('.glossary-table').filter({ hasText: 'RWD' })).toContainText('archived')
+  await page.screenshot({ path: join(stageThreeEvidenceRoot, 'glossary-lifecycle.png'), fullPage: true })
+
+  await page.getByRole('button', { name: 'Journey', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Governance journey' })).toBeVisible()
+  await expect(page.locator('.journey-events')).toContainText('glossary.archived')
+  await expect(page.locator('.journey-events')).toContainText('review.approved')
+  await page.locator('#journey-type-filter').selectOption('glossary.archived')
+  await expect(page.locator('.journey-events article')).toHaveCount(1)
+  await page.screenshot({ path: join(stageThreeEvidenceRoot, 'journey-timeline.png'), fullPage: true })
+})
+
+test('review bundle stale digest is explicit and non-publishing', async ({ page }) => {
+  await page.goto(baseUrl)
+  await page.getByRole('button', { name: 'Reviews', exact: true }).click()
+  await page.locator('.bundle-choice').filter({ hasText: 'domain' }).first().click()
+  await page.route('**/api/review-bundles/*/decisions', route => route.fulfill({
+    status: 400, contentType: 'application/json', body: JSON.stringify({ error: 'Review bundle digest is stale' }),
+  }))
+  await page.getByRole('button', { name: 'Approve bundle' }).click()
+  await expect(page.locator('.error')).toContainText('digest is stale')
 })
 test('stored light and dark themes survive persistent browser restarts', async () => {
   const profileRoot = mkdtempSync(join(tmpdir(), 'knowledge-dashboard-theme-profile-'))

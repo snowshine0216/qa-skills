@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://qa-skills.local/knowledge-dashboard/review-bundle.schema.json",
+  "title": "Digest-bound governance review bundle",
+  "type": "object",
+  "additionalProperties": true,
+  "required": ["schema_version", "bundle_id", "bundle_type", "owner", "components", "bundle_digest", "ready", "blockers", "application_state"],
+  "properties": {
+    "schema_version": { "const": 1 },
+    "bundle_id": { "type": "string", "minLength": 1 },
+    "bundle_type": { "enum": ["domain", "operational", "cross-functional", "xmind-waiver", "golden"] },
+    "owner": { "enum": ["strategy-knowledge", "qa-plan-gap-miner", "golden-admission"] },
+    "components": { "type": "array", "minItems": 1 },
+    "bundle_digest": { "type": "string", "pattern": "^sha256:[a-f0-9]{64}$" },
+    "ready": { "type": "boolean" },
+    "blockers": { "type": "array", "items": { "type": "string" } },
+    "application_state": { "enum": ["not-applied", "pending", "applied", "failed"] }
+  }
+}

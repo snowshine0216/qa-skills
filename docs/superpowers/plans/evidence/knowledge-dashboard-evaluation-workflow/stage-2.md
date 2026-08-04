@@ -1,6 +1,6 @@
 # Stage 2 evidence — canonical sync runs and S1–S5 journey
 
-Status: verified; ready for pull request
+Status: merged
 
 ## Rebase and branch provenance
 
@@ -83,4 +83,7 @@ All runtime evidence is under `<mainRoot>/output/verification/knowledge-dashboar
 
 ## Pull request and merge
 
-Pending.
+- Pull request: [#629](https://github.com/xuyin_mstr/qa-skills/pull/629).
+- Merge commit: `891126007d3df63d296657eee2c51c3f496c0425`.
+- Merged-main inventory parity: PASS — 17 discovered/accounted/indexed pages and exactly 188 artifacts (132 release inventory artifacts plus 56 golden candidate components).
+- The Stage 2 worktree was retained and switched to `codex/knowledge-dashboard-eval-s3` at the merged commit for the next milestone.

@@ -1,0 +1,32 @@
+import { join } from 'node:path'
+import { createGlossaryStore } from './glossaryStore.mjs'
+import { loadGlossaryCandidateMatches } from './glossaryImpactReader.mjs'
+import { createJourneyJournal } from './journeyJournal.mjs'
+import { createReviewBundleReader } from './reviewBundleReader.mjs'
+import { createReviewDecisionService } from './reviewDecisionService.mjs'
+
+const syncEventType = event => {
+  if (event.type === 'run-created') return 'sync.started'
+  if (event.type === 'attempt-finished') return 'sync.completed'
+  if (event.type === 'attempt-failed') return 'sync.failed'
+  if (event.type === 'phase-progress') return event.completed === event.total ? 'sync.phase.completed' : 'sync.phase.started'
+  if (event.type === 'attempt-queued') return event.mode === 'resume' ? 'sync.resumed' : 'sync.retried'
+  return `sync.${event.type}`
+}
+const syncJournal = journal => ({ append: event => journal.append({
+  type: syncEventType(event), actor: 'sync-engine', summary: `${event.type} for ${event.run_id}`,
+  run_id: event.run_id, attempt_id: event.attempt_id,
+}) })
+
+export async function createGovernanceContext({ roots, artifactReader }) {
+  const journal = createJourneyJournal(join(roots.stateRoot, 'journal'))
+  const candidateMatches = await loadGlossaryCandidateMatches(roots.mainRoot)
+  const glossary = await createGlossaryStore({
+    root: join(roots.stateRoot, 'glossary'),
+    seedPath: join(roots.knowledgeRoot, 'glossary', 'company-abbreviations.json'),
+    journal, candidateMatches,
+  })
+  const bundles = createReviewBundleReader({ artifactReader, glossaryStore: glossary })
+  const decisions = createReviewDecisionService({ bundleReader: bundles, journal })
+  return { journal, glossary, bundles, decisions, syncJournal: syncJournal(journal) }
+}

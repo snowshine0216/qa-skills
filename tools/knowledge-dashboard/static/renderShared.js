@@ -22,7 +22,8 @@ export const header = state => `<header class="topbar">
 
 const views = [
   ['overview', 'Overview'], ['release', 'Release inventory'], ['artifacts', 'Knowledge artifacts'],
-  ['sync-runs', 'Sync runs'], ['evaluation', 'Evaluation'], ['retrieval', 'Retrieval lab'], ['feedback', 'Feedback'], ['usage', 'Usage & Introduction'],
+  ['reviews', 'Reviews'], ['glossary', 'Glossary'], ['journey', 'Journey'], ['sync-runs', 'Sync runs'],
+  ['evaluation', 'Evaluation'], ['retrieval', 'Retrieval lab'], ['feedback', 'Feedback'], ['usage', 'Usage & Introduction'],
 ]
 
 export const nav = state => `<nav class="nav" aria-label="Dashboard sections">${views

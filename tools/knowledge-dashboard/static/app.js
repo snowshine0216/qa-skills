@@ -4,7 +4,7 @@ import { applyTheme, nextTheme, readThemePreference, writeThemePreference } from
 import { deriveViewState } from './viewState.js'
 
 const node = document.querySelector('#app')
-let state = { view: 'overview', artifactSearch: '', releaseSearch: '', releaseFilter: 'all', theme: readThemePreference(globalThis), preview: null, hierarchyLabelMode: 'expanded', page: null, evalRun: null, evalCase: null, retrieval: null, retrievalRun: '', retrievalCase: 'P0-document-object', sync: null, syncRuns: [], selectedSync: null, message: '', error: '' }
+let state = { view: 'overview', artifactSearch: '', releaseSearch: '', releaseFilter: 'all', theme: readThemePreference(globalThis), preview: null, hierarchyLabelMode: 'expanded', page: null, evalRun: null, evalCase: null, retrieval: null, retrievalRun: '', retrievalCase: 'P0-document-object', sync: null, syncRuns: [], selectedSync: null, bundles: [], selectedBundle: null, reviewReason: '', glossary: { entries: [] }, glossaryDraft: { action: 'insert', abbreviation: '', expansion: '', reason: '' }, glossaryPreview: null, journey: [], journeyFilters: { type: '', run: '', artifact: '' }, message: '', error: '' }
 let syncTimer
 
 const draw = () => { state = deriveViewState(state); node.innerHTML = render(state) }
@@ -21,8 +21,9 @@ const protect = async operation => {
 }
 
 const load = async () => {
-  const [summary, releases, artifacts, evalInventory, feedback, syncRuns] = await Promise.all([
+  const [summary, releases, artifacts, evalInventory, feedback, syncRuns, bundles, glossary, journey] = await Promise.all([
     api.summary(), api.releases(), api.artifacts(), api.evalRuns(), api.feedback(), api.syncRuns(),
+    api.reviewBundles(), api.glossary(), api.journey(),
   ])
   const defaultEvalRun = evalInventory.runs.find(run => run.suite === 'all') ?? evalInventory.runs[0]
   Object.assign(state, {
@@ -34,6 +35,11 @@ const load = async () => {
     evalDiagnostics: evalInventory.diagnostics,
     retrievalRun: defaultEvalRun?.run_id ?? '',
     feedback: feedback.events,
+    bundles: bundles.bundles,
+    selectedBundle: bundles.bundles[0] ?? null,
+    glossary,
+    glossaryDraft: { action: 'insert', abbreviation: '', expansion: '', reason: '', expected_digest: glossary.digest },
+    journey: journey.events,
   })
   state.page = state.release.pages[0]
   state.syncRuns = syncRuns.runs
@@ -60,6 +66,29 @@ const pollSync = () => {
 
 const selectArtifact = id => protect(async () => { state.preview = await api.preview(id); state.hierarchyLabelMode = 'expanded'; state.message = '' })
 const selectRun = id => protect(async () => { state.evalRun = await api.evalRun(id); state.evalCase = null; state.evalArtifact = null; state.view = 'evaluation' })
+const decisionInput = decision => ({
+  decision, reviewer: 'local-operator', reason: state.reviewReason,
+  expected_digest: state.selectedBundle.bundle_digest,
+})
+const decideBundle = decision => protect(async () => {
+  const saved = await api.decideBundle(state.selectedBundle.bundle_id, decisionInput(decision))
+  state.selectedBundle = saved.bundle
+  state.bundles = state.bundles.map(bundle => bundle.bundle_id === saved.bundle.bundle_id ? saved.bundle : bundle)
+  state.journey = (await api.journey()).events
+  const label = { approve: 'Approval', reject: 'Bundle rejected', feedback: 'Bundle feedback' }[decision]
+  state.message = `${label} recorded; bundle is not applied.`
+})
+const glossaryDraft = () => ({
+  action: document.querySelector('#glossary-action').value,
+  abbreviation: document.querySelector('#glossary-abbreviation').value,
+  expansion: document.querySelector('#glossary-expansion').value,
+  reason: document.querySelector('#glossary-reason').value,
+  reviewer: 'local-operator', expected_digest: state.glossary.digest,
+})
+const chooseGlossaryAction = (action, abbreviation) => {
+  const entry = state.glossary.entries.find(item => item.abbreviation === abbreviation)
+  transition({ glossaryDraft: { action, abbreviation, expansion: entry?.expansion ?? '', reason: '', expected_digest: state.glossary.digest }, glossaryPreview: null })
+}
 
 node.addEventListener('click', event => {
   const button = event.target.closest('[data-action]')
@@ -71,6 +100,27 @@ node.addEventListener('click', event => {
   if (action === 'reset-release-filter') return transition({ releaseSearch: '', releaseFilter: 'all' })
   if (action === 'page') { state.page = state.release.pages.find(page => page.page_id === button.dataset.id); state.preview = null; draw(); return }
   if (action === 'artifact') return selectArtifact(button.dataset.id)
+  if (action === 'review-bundle') return transition({ selectedBundle: state.bundles.find(bundle => bundle.bundle_id === button.dataset.id), reviewReason: '', glossaryPreview: null })
+  if (action === 'review-component') { state.view = 'artifacts'; return selectArtifact(button.dataset.id) }
+  if (action === 'bundle-approve') return decideBundle('approve')
+  if (action === 'bundle-reject') return decideBundle('reject')
+  if (action === 'bundle-feedback') return decideBundle('feedback')
+  if (action === 'glossary-update') return chooseGlossaryAction('update', button.dataset.abbreviation)
+  if (action === 'glossary-archive') return chooseGlossaryAction('archive', button.dataset.abbreviation)
+  if (action === 'glossary-preview') return protect(async () => {
+    state.glossaryDraft = glossaryDraft()
+    state.glossaryPreview = await api.previewGlossary(state.glossaryDraft)
+    state.message = 'Glossary change previewed; canonical knowledge is unchanged.'
+  })
+  if (action === 'glossary-save') return protect(async () => {
+    state.glossary = await api.mutateGlossary(state.glossaryDraft)
+    state.glossaryDraft = { action: 'insert', abbreviation: '', expansion: '', reason: '', expected_digest: state.glossary.digest }
+    state.glossaryPreview = null
+    state.journey = (await api.journey()).events
+    state.bundles = (await api.reviewBundles()).bundles
+    state.selectedBundle = state.bundles.find(bundle => bundle.bundle_id === state.selectedBundle?.bundle_id) ?? state.selectedBundle
+    state.message = 'Glossary snapshot saved as pending-apply; canonical knowledge is unchanged.'
+  })
   if (action === 'eval-run') return selectRun(button.dataset.id)
   if (action === 'sync-run') return protect(async () => { state.selectedSync = await api.syncRun(button.dataset.id) })
   if (action === 'hierarchy-label-mode') return transition({ hierarchyLabelMode: button.dataset.mode })
@@ -90,6 +140,7 @@ node.addEventListener('click', event => {
     state.message = inventory.runs.length ? `Loaded ${inventory.runs.length} evaluation runs.` : 'Evaluation has not been run yet.'
   })
   if (action === 'open-usage') return transition({ view: 'usage' })
+  if (action === 'open-reviews') return transition({ view: 'reviews' })
   if (action === 'sync') return protect(async () => {
     state.sync = await api.startSync(state.release)
     replaceSyncRun(state.sync)
@@ -99,10 +150,6 @@ node.addEventListener('click', event => {
   })
   if (action === 'resume-sync') return protect(async () => { state.sync = await api.resumeSync(state.sync.run_id); replaceSyncRun(state.sync); pollSync() })
   if (action === 'retry-sync') return protect(async () => { state.sync = await api.retrySync(state.sync.run_id); replaceSyncRun(state.sync); pollSync() })
-  if (action === 'approve') return protect(async () => {
-    const saved = await api.addFeedback({ action: 'approve', artifact_id: state.preview.artifact_id, artifact_digest: state.preview.digest, reviewer: 'local-operator' })
-    state.feedback = [...state.feedback, saved.event]; state.message = `Approval queued for ${state.preview.digest}; nothing was published.`
-  })
   if (action === 'feedback') return protect(async () => {
     const note = document.querySelector('#feedback-note')?.value ?? ''
     const saved = await api.addFeedback({ action: 'feedback', artifact_id: state.preview.artifact_id, artifact_digest: state.preview.digest, reviewer: 'local-operator', note })
@@ -119,6 +166,11 @@ node.addEventListener('input', event => {
   const inputId = event.target.id
   if (inputId === 'artifact-search') state = { ...state, artifactSearch: event.target.value }
   else if (inputId === 'release-search') state = { ...state, releaseSearch: event.target.value }
+  else if (inputId === 'review-reason') { state = { ...state, reviewReason: event.target.value }; return }
+  else if (inputId.startsWith('journey-')) {
+    const key = { 'journey-type-filter': 'type', 'journey-run-filter': 'run', 'journey-artifact-filter': 'artifact' }[inputId]
+    state = { ...state, journeyFilters: { ...state.journeyFilters, [key]: event.target.value } }
+  }
   else return
   draw()
   document.querySelector(`#${inputId}`)?.focus()

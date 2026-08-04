@@ -501,7 +501,7 @@ API additions:
 - [x] Show all runs, latest markers, snapshot/no-op relationship, attempt history, S1–S5 timeline, blockers, and generated-artifact count in the dashboard.
 - [x] Run one full configured release to S5 so at least one release is present in the knowledge inventory; run it unchanged again to prove independent run history and idempotent source snapshot.
 - [x] Capture an XMind partial fixture showing unaffected items reach S4/S5 while the failed golden candidate remains blocked with recovery guidance.
-- [ ] Open, review, merge the stage PR, and record the evidence.
+- [x] Open, review, merge the stage PR, and record the evidence.
 
 **Verification — automated (blocking):**
 
@@ -551,17 +551,17 @@ API additions:
 
 **Tasks:**
 
-- [ ] Add failing pure tests for required review components and readiness of domain, operational, XF, waiver, and atomic golden bundles.
-- [ ] Build bundle views from the artifact index; every component has stable ID, full digest, preview, source version, lineage, and required/optional status.
-- [ ] Add the Glossary view and versioned store. Support reviewed insert/update/archive only; preview exact match counts and affected candidates before save; reject duplicates, stale expected digests, missing reviewer/reason, hard delete, and invalid tokens.
-- [ ] On glossary mutation, create a new snapshot, append the corresponding journal event, mark only matching candidate bundles stale, and offer regeneration. Never rewrite raw source or an approved golden in place.
-- [ ] Add digest-bound Approve, reason-required Reject, and Feedback for every promotable bundle; immutable source/evaluation artifacts remain preview-only.
-- [ ] Reject golden approval unless source kind is XMind, every attachment root is accounted, every internal node has a role, every terminal leaf has a mapping/exclusion, the glossary snapshot is current, and the normalized plan matches the current QA-plan template.
-- [ ] Preserve apply ownership: strategy-knowledge for domain/operational/waiver, qa-plan-gap-miner for XF, golden admission for golden bundle.
-- [ ] Add the hash-chained journal, tail validation, bounded preview deduplication, run/artifact projections, filters, and stale-decision events.
-- [ ] Display review readiness, decision versus application state, evaluation blocker, and next governed command.
-- [ ] Prove approve/reject/feedback adds journal events but does not alter live knowledge, XF reservoir, approved golden, or evaluator baseline bytes.
-- [ ] Capture Playwright journeys for one approval, one rejection, one stale digest, one incomplete golden, and journal drill-down.
+- [x] Add failing pure tests for required review components and readiness of domain, operational, XF, waiver, and atomic golden bundles.
+- [x] Build bundle views from the artifact index; every component has stable ID, full digest, preview, source version, lineage, and required/optional status.
+- [x] Add the Glossary view and versioned store. Support reviewed insert/update/archive only; preview exact match counts and affected candidates before save; reject duplicates, stale expected digests, missing reviewer/reason, hard delete, and invalid tokens.
+- [x] On glossary mutation, create a new snapshot, append the corresponding journal event, mark only matching candidate bundles stale, and offer regeneration. Never rewrite raw source or an approved golden in place.
+- [x] Add digest-bound Approve, reason-required Reject, and Feedback for every promotable bundle; immutable source/evaluation artifacts remain preview-only.
+- [x] Reject golden approval unless source kind is XMind, every attachment root is accounted, every internal node has a role, every terminal leaf has a mapping/exclusion, the glossary snapshot is current, and the normalized plan matches the current QA-plan template.
+- [x] Preserve apply ownership: strategy-knowledge for domain/operational/waiver, qa-plan-gap-miner for XF, golden admission for golden bundle.
+- [x] Add the hash-chained journal, tail validation, bounded preview deduplication, run/artifact projections, filters, and stale-decision events.
+- [x] Display review readiness, decision versus application state, evaluation blocker, and next governed command.
+- [x] Prove approve/reject/feedback adds journal events but does not alter live knowledge, XF reservoir, approved golden, or evaluator baseline bytes.
+- [x] Capture Playwright journeys for one approval, one rejection, one stale digest, one incomplete golden, and journal drill-down.
 - [ ] Open, review, merge the stage PR, and record evidence.
 
 **Verification — automated (blocking):**
@@ -572,7 +572,7 @@ API additions:
 | A2 | Journal integrity and projections | `npx vitest run tools/knowledge-dashboard/test/journeyJournal.test.mjs` | Exit 0; chain validation, concurrent append, filters, deduplication, corruption refusal, and projections pass |
 | A3 | API security and non-publication | `npx vitest run tools/knowledge-dashboard/test/server.test.mjs tools/knowledge-dashboard/test/syncFeedback.test.mjs tools/knowledge-dashboard/test/pathPolicy.test.mjs` | Exit 0; schemas/origin/CSP/confinement pass and review events do not publish |
 | A4 | Browser review journeys | `npx playwright test tools/knowledge-dashboard/test/browser/dashboard.browser.test.mjs --grep "review bundle|journey"` | Exit 0; preview, readiness, approve, reject, feedback, stale, and journal cases pass |
-| A5 | QA-plan template gate | `npx vitest run skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/test/golden-schema.test.mjs tools/knowledge-dashboard/test/reviewBundles.test.mjs` | Exit 0; incomplete or non-template normalized plans cannot approve |
+| A5 | QA-plan template gate | `npx vitest run skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/test/referencePlanValidator.test.mjs skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/test/admissionGate.test.mjs tools/knowledge-dashboard/test/reviewBundles.test.mjs` | Exit 0; incomplete or non-template normalized plans cannot approve |
 | A6 | Glossary lifecycle and candidate invalidation | `npx vitest run tools/knowledge-dashboard/test/glossaryStore.test.mjs tools/knowledge-dashboard/test/glossaryApi.test.mjs` | Exit 0; insert/update/archive versioning, duplicate/stale rejection, journal events, snapshots, and affected-only candidate staleness pass |
 
 **Verification — eyeball (human, evidence pre-captured):**

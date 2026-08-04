@@ -28,6 +28,13 @@ describe('dashboard readers over the committed corpus', () => {
     const hierarchyPreview = await reader.preview(hierarchy.artifact_id)
     expect(hierarchyPreview).toMatchObject({ preview_kind: 'text', truncated: false })
     expect(hierarchyPreview.content).toContain('Direct Data Access')
+    const largeHierarchy = artifacts.find(item => item.artifact_id === 'golden:BCDA-10101:source-hierarchy.json')
+    const boundedPreview = await reader.preview(largeHierarchy.artifact_id)
+    expect(boundedPreview).toMatchObject({ truncated: true, total_bytes: expect.any(Number) })
+    const reviewInput = await reader.readForReview(largeHierarchy.artifact_id)
+    expect(reviewInput).toMatchObject({ truncated: false, bytes: reviewInput.total_bytes })
+    expect(JSON.parse(reviewInput.content).nodes.length).toBeGreaterThan(1_000)
+    expect(reviewInput.digest).toBe(boundedPreview.digest)
     await expect(reader.preview('../unknown')).rejects.toThrow(/unknown artifact/i)
   })
 

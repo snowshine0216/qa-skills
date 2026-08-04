@@ -47,14 +47,14 @@ test('search-driven page selection removes its stale artifact review controls', 
   const rows = page.locator('tbody tr')
   await rows.first().getByRole('button').click()
   await page.locator('.artifact-choice').first().click()
-  await expect(page.getByRole('button', { name: 'Approve selected' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Open governed Reviews' })).toBeVisible()
   const nextFeature = await rows.nth(1).locator('strong').first().textContent()
 
   await page.getByRole('searchbox', { name: 'Search feature or artifact' }).fill(nextFeature)
 
   await expect(page.locator('.detail h2')).toHaveText(nextFeature)
   await expect(page.getByText('Select an artifact to preview its immutable content and digest.', { exact: true })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Approve selected' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Open governed Reviews' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Submit feedback' })).toHaveCount(0)
 })
 
