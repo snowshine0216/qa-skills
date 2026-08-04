@@ -133,6 +133,28 @@ describe('validateRiskTraceability — brief Step 1 defect shapes', () => {
     expect(result.ok).toBe(false)
     expect(result.coverage).toBe('none')
   })
+
+  it('honors an explicit compound Typed oracle declaration on a scenario step', () => {
+    const compoundRisk = {
+      ...outlineToggleRisk,
+      oracle: 'the saved state and executed delivery both match the selected setting',
+      oracle_kind: 'persistence-and-delivery',
+    }
+    const compoundScenario = {
+      ...outlineToggleAndBehavior,
+      steps: [
+        ...outlineToggleAndBehavior.steps,
+        {
+          action: 'Typed oracle: persistence-and-delivery',
+          expected: 'the saved state and executed delivery both match the selected setting',
+        },
+      ],
+    }
+
+    const result = validateRiskTraceability(compoundScenario, compoundRisk)
+    expect(result.ok).toBe(true)
+    expect(result.missing).not.toContain('typed oracle (persistence-and-delivery)')
+  })
 })
 
 // --- depends_on ordered journeys

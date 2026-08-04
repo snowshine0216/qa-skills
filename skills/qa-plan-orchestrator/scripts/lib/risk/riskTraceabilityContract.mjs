@@ -23,6 +23,7 @@ const RISK_ID_RE = /^risk_[0-9a-f]{8}$/
 const BULLET_LINE_RE = /^\s*[-*]\s+(.*)$/
 
 const STOPWORDS = new Set(['a', 'an', 'the', 'and', 'or', 'of', 'in', 'on', 'to', 'is', 'are', 'with', 'for', 'as', 'by', 'its', 'into', 'so', 'then'])
+const TYPED_ORACLE_RE = /^typed oracle:\s*([a-z0-9]+(?:-[a-z0-9]+)*)\b/i
 
 const trimmed = (value) => String(value ?? '').trim()
 
@@ -88,9 +89,14 @@ function coordinateMatched(risk, scenarios) {
   })
 }
 
+const declaredOracleKind = (step) => [step?.action, step?.expected]
+  .map((value) => trimmed(value).match(TYPED_ORACLE_RE)?.[1]?.toLowerCase())
+  .find(Boolean) || null
+
 function oracleKindMatched(riskKind, scenarios) {
   return scenarios.some((scenario) => (Array.isArray(scenario?.steps) ? scenario.steps : [])
-    .some((step) => trimmed(step?.expected) !== '' && classifyOracleKind(step.expected) === riskKind))
+    .some((step) => declaredOracleKind(step) === riskKind
+      || (trimmed(step?.expected) !== '' && classifyOracleKind(step.expected) === riskKind)))
 }
 
 // Route independence: any route can carry P0/P1, but it must be VERIFIED —
