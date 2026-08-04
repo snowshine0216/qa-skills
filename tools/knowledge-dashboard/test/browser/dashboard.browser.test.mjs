@@ -13,8 +13,7 @@ const syncFixture = status => ({
 })
 const queuedFixture = status => ({ ...syncFixture(status), status: 'queued', stage: 'queued recovery' })
 const routeSyncFixture = async (page, status, posts) => page.route('**/api/sync-runs**', async route => {
-  const request = route.request()
-  const path = new URL(request.url()).pathname
+  const request = route.request(), path = new URL(request.url()).pathname
   if (request.method() === 'POST') {
     posts.push(path)
     return route.fulfill({ status: 202, contentType: 'application/json', body: JSON.stringify(queuedFixture(status)) })
