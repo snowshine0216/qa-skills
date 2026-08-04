@@ -1,37 +1,28 @@
-import { expect, test } from '@playwright/test'
+import { chromium, expect, test } from '@playwright/test'
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { startServer } from '../../server.mjs'
-
+import { assertNarrowFeedbackLayout } from './layoutAssertions.mjs'
 const repoRoot = resolve(import.meta.dirname, '..', '..', '..', '..')
 const evidenceRoot = join(repoRoot, 'output', 'verification', 'confluence-corpus', 's7')
-let stateRoot
-let server
-let baseUrl
-
-test.use({ reducedMotion: 'reduce' })
-
-test.beforeAll(async () => {
-  stateRoot = mkdtempSync(join(tmpdir(), 'knowledge-dashboard-browser-'))
-  mkdirSync(evidenceRoot, { recursive: true })
-  server = await startServer({ repoRoot, stateRoot, port: 0, syncMode: 'fixture' })
-  baseUrl = `http://127.0.0.1:${server.address().port}`
+let stateRoot, server, baseUrl
+const themeKey = 'qa-knowledge-dashboard-theme'
+const syncFixture = status => ({
+  schema_version: 1, run_id: `fixture-${status}`, source_id: 'cqt-feature-qa', release: '26.08', status,
+  stage: `${status} fixture`, percent: 41, completed: 7, total: 17, error: status === 'failed' ? 'Fixture sync failed' : null, blockers: [], progress_history: [],
 })
-
-test.afterAll(async () => {
-  await new Promise(resolveClose => server.close(resolveClose))
-  rmSync(stateRoot, { recursive: true, force: true })
+const queuedFixture = status => ({ ...syncFixture(status), status: 'queued', stage: 'queued recovery' })
+const routeSyncFixture = async (page, status, posts) => page.route('**/api/sync-runs**', async route => {
+  const request = route.request(), path = new URL(request.url()).pathname
+  if (request.method() === 'POST') {
+    posts.push(path)
+    return route.fulfill({ status: 202, contentType: 'application/json', body: JSON.stringify(queuedFixture(status)) })
+  }
+  const body = path === '/api/sync-runs' ? { runs: [syncFixture(status)] } : queuedFixture(status)
+  return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
 })
-
-test('release inventory previews and reviews an immutable generated artifact', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 1000 })
-  await page.goto(baseUrl)
-  await expect(page.getByRole('heading', { name: '26.08 knowledge inventory' })).toBeVisible()
-  await expect(page.locator('.metric').filter({ hasText: 'Knowledge artifacts' })).toContainText('goldens in evaluation')
-  await page.getByRole('button', { name: 'Release inventory' }).click()
-  await expect(page.getByRole('heading', { name: '26.08 Feature QA Summary' })).toBeVisible()
-  await expect(page.locator('tbody tr')).toHaveCount(17)
+const reviewBcin8194Artifact = async page => {
   await page.locator('tbody tr').filter({ hasText: 'BCIN-8194' }).getByRole('button').click()
   await expect(page.locator('.detail')).toContainText('object:document')
   await page.screenshot({ path: join(evidenceRoot, 'dashboard-release-26.08-1440.png'), fullPage: true })
@@ -47,8 +38,85 @@ test('release inventory previews and reviews an immutable generated artifact', a
   await expect(page.locator('.review')).toBeInViewport()
   await page.screenshot({ path: join(evidenceRoot, 'dashboard-artifact-review-1440.png') })
   await page.screenshot({ path: join(evidenceRoot, 'dashboard-artifact-detail-1440.png'), fullPage: true })
+}
+test.use({ reducedMotion: 'reduce' })
+test.beforeAll(async () => {
+  stateRoot = mkdtempSync(join(tmpdir(), 'knowledge-dashboard-browser-'))
+  mkdirSync(evidenceRoot, { recursive: true })
+  server = await startServer({ repoRoot, stateRoot, port: 0, syncMode: 'fixture' })
+  baseUrl = `http://127.0.0.1:${server.address().port}`
 })
-
+test.afterAll(async () => { await new Promise(resolveClose => server.close(resolveClose)); rmSync(stateRoot, { recursive: true, force: true }) })
+test('release inventory previews and reviews an immutable generated artifact', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 })
+  await page.goto(baseUrl)
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+  const whiteTheme = page.getByRole('button', { name: 'Switch to white theme' })
+  await expect(whiteTheme).toHaveAttribute('aria-pressed', 'false')
+  await whiteTheme.click()
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
+  await expect(page.getByRole('button', { name: 'Switch to black theme' })).toHaveAttribute('aria-pressed', 'true')
+  await expect.poll(() => page.evaluate(key => localStorage.getItem(key), themeKey)).toBe('light')
+  await page.reload()
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
+  await page.getByRole('button', { name: 'Switch to black theme' }).click()
+  await expect.poll(() => page.evaluate(key => localStorage.getItem(key), themeKey)).toBe('dark')
+  await page.reload()
+  await expect(page.getByRole('button', { name: 'Switch to white theme' })).toHaveAttribute('aria-pressed', 'false')
+  await expect(page.getByRole('heading', { name: '26.08 knowledge inventory' })).toBeVisible()
+  await expect(page.locator('.metric').filter({ hasText: 'Knowledge artifacts' })).toContainText('goldens in evaluation')
+  await page.getByRole('button', { name: 'Release inventory' }).click()
+  await expect(page.getByRole('searchbox', { name: 'Search feature or artifact' })).toBeVisible()
+  await expect(page.getByRole('button', { name: /Needs attention/ })).toHaveAttribute('aria-pressed', 'false')
+  const allFilter = page.getByRole('button', { name: 'All 17' })
+  const attentionFilter = page.getByRole('button', { name: 'Needs attention 17' })
+  await expect(allFilter).toHaveAttribute('aria-pressed', 'true')
+  await expect(attentionFilter).toHaveAttribute('aria-pressed', 'false')
+  await expect(page.getByRole('button', { name: 'Resolved 0' })).toHaveAttribute('aria-pressed', 'false')
+  await attentionFilter.click()
+  await expect(attentionFilter).toHaveAttribute('aria-pressed', 'true')
+  await expect(allFilter).toHaveAttribute('aria-pressed', 'false')
+  await expect(page.locator('.operations-summary')).toHaveCount(1)
+  await expect(page.locator('.pipeline')).toHaveCount(1)
+  await expect(page.getByRole('heading', { name: '26.08 Feature QA Summary' })).toBeVisible()
+  await expect(page.locator('tbody tr')).toHaveCount(17)
+  const releaseSearch = page.getByRole('searchbox', { name: 'Search feature or artifact' })
+  await releaseSearch.fill('BCIN-8194')
+  await expect(releaseSearch).toBeFocused()
+  await expect(page.locator('tbody tr')).toHaveCount(1)
+  await expect(page.locator('.detail h2')).toHaveText('BCIN-8194')
+  await releaseSearch.fill('no-such-release-page')
+  await expect(page.getByRole('heading', { name: 'No release pages match' })).toBeVisible()
+  await page.getByRole('button', { name: 'Reset release filters' }).click()
+  await expect(page.locator('tbody tr')).toHaveCount(17)
+  await expect(releaseSearch).toHaveValue('')
+  await expect(allFilter).toHaveAttribute('aria-pressed', 'true')
+  await reviewBcin8194Artifact(page)
+})
+test('stored light and dark themes survive persistent browser restarts', async () => {
+  const profileRoot = mkdtempSync(join(tmpdir(), 'knowledge-dashboard-theme-profile-'))
+  let context
+  try {
+    context = await chromium.launchPersistentContext(profileRoot, { reducedMotion: 'reduce' })
+    let profilePage = context.pages()[0]
+    await profilePage.goto(baseUrl)
+    await profilePage.getByRole('button', { name: 'Switch to white theme' }).click()
+    await context.close()
+    context = await chromium.launchPersistentContext(profileRoot, { reducedMotion: 'reduce' })
+    profilePage = context.pages()[0]
+    await profilePage.goto(baseUrl)
+    await expect(profilePage.getByRole('button', { name: 'Switch to black theme' })).toHaveAttribute('aria-pressed', 'true')
+    await profilePage.getByRole('button', { name: 'Switch to black theme' }).click()
+    await context.close()
+    context = await chromium.launchPersistentContext(profileRoot, { reducedMotion: 'reduce' })
+    profilePage = context.pages()[0]
+    await profilePage.goto(baseUrl)
+    await expect(profilePage.getByRole('button', { name: 'Switch to white theme' })).toHaveAttribute('aria-pressed', 'false')
+  } finally {
+    await context?.close().catch(() => {})
+    rmSync(profileRoot, { recursive: true, force: true })
+  }
+})
 test('configured sync progresses once and reconnects after reload', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto(baseUrl)
@@ -63,7 +131,6 @@ test('configured sync progresses once and reconnects after reload', async ({ pag
   const runs = await page.request.get(`${baseUrl}/api/sync-runs`).then(response => response.json())
   expect(runs.runs).toHaveLength(1)
 })
-
 test('every artifact is previewable and evaluation/retrieval evidence is drillable', async ({ page }) => {
   await page.goto(baseUrl)
   const previewResults = await page.evaluate(async () => {
@@ -75,8 +142,21 @@ test('every artifact is previewable and evaluation/retrieval evidence is drillab
   })
   expect(previewResults).toHaveLength(132)
   expect(previewResults.filter(result => result.status !== 200)).toEqual([])
-
+  await page.getByRole('button', { name: 'Knowledge artifacts' }).click()
+  await expect(page.getByText('Select an artifact to preview its immutable content and digest.', { exact: true })).toBeVisible()
+  const selectedArtifact = page.locator('.artifact-choice').first()
+  await selectedArtifact.click()
+  await expect(selectedArtifact).toHaveClass(/\bselected\b/)
+  await expect(selectedArtifact).toHaveAttribute('aria-pressed', 'true')
+  await expect(selectedArtifact).toBeVisible()
+  const selectedId = await selectedArtifact.getAttribute('data-id')
+  await page.route('**/api/artifacts/*/preview', route => route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ error: 'Preview fixture failed' }) }))
+  await page.locator('.artifact-choice').nth(1).click()
+  await expect(page.locator('.error')).toHaveText('Preview fixture failed')
+  await expect(page.locator('.artifact-choice')).toHaveCount(80)
+  await expect(page.locator(`.artifact-choice[data-id="${selectedId}"]`)).toHaveAttribute('aria-pressed', 'true')
   await page.getByRole('button', { name: 'Evaluation' }).click()
+  await expect(page.getByText('Select an evaluation run.', { exact: true })).toBeVisible()
   await page.locator('.run-card').filter({ hasText: 'all' }).first().click()
   await expect(page.locator('.eval-artifacts button')).toHaveCount(4)
   await page.locator('.eval-artifacts button').filter({ hasText: 'html' }).click()
@@ -90,8 +170,22 @@ test('every artifact is previewable and evaluation/retrieval evidence is drillab
   await expect(page.locator('main code')).toHaveText(/^[a-f0-9]{64}$/)
   await page.screenshot({ path: join(evidenceRoot, 'dashboard-retrieval-feedback.png'), fullPage: true })
 })
-
-test('overview and narrow release layout keep critical controls usable', async ({ page }) => {
+for (const [status, expectedRetry, expectedResume, recoveryAction] of [
+  ['partial', 1, 0, 'Retry failed'], ['failed', 1, 1, 'Resume'], ['interrupted', 0, 1, 'Resume'],
+]) test(`${status} sync exposes recovery controls and restores queued progress`, async ({ page }) => {
+  const posts = []
+  await routeSyncFixture(page, status, posts)
+  await page.goto(baseUrl)
+  await expect(page.getByRole('button', { name: 'Retry failed' })).toHaveCount(expectedRetry)
+  await expect(page.getByRole('button', { name: 'Resume' })).toHaveCount(expectedResume)
+  await page.getByRole('button', { name: recoveryAction }).click()
+  const expectedEndpoint = recoveryAction === 'Resume' ? `/api/sync-runs/fixture-${status}/resume` : `/api/sync-runs/fixture-${status}/retry-failed`
+  await expect.poll(() => posts).toContain(expectedEndpoint)
+  await expect(page.locator('.sync-panel')).toContainText('queued recovery')
+  await expect(page.locator('.sync-panel progress')).toHaveAttribute('value', '41')
+  await expect(page.getByRole('button', { name: 'Syncing…' })).toBeDisabled()
+})
+test('overview and narrow release layout keep controls and feedback metadata usable', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 })
   await page.goto(baseUrl)
   await expect(page.getByRole('heading', { name: '26.08 knowledge inventory' })).toBeVisible()
@@ -100,7 +194,6 @@ test('overview and narrow release layout keep critical controls usable', async (
   await page.getByRole('button', { name: 'Release inventory' }).click()
   await expect(page.getByRole('button', { name: /Sync 26.08/ })).toBeVisible()
   await expect(page.locator('.detail')).toBeVisible()
-  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
-  expect(overflow).toBeLessThanOrEqual(1)
+  await assertNarrowFeedbackLayout(page)
   await page.screenshot({ path: join(evidenceRoot, 'dashboard-narrow-768.png'), fullPage: true })
 })

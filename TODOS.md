@@ -1,5 +1,13 @@
 # TODOS
 
+## Knowledge inventory dashboard hardening follow-ups (v0.16.6.0)
+
+The v0.16.6.0 adversarial landing review reproduced these risks in pre-existing sync and feedback paths. They are not introduced by the theme-console diff, which changes only static serving in `server.mjs`, but are recorded here rather than being lost in the PR discussion.
+
+- [ ] **Make sync-run and feedback persistence crash-safe.** `syncRunRegistry.mjs` writes canonical JSON directly and `feedbackStore.mjs` can retain a stale lock after process death; use atomic temp-file replacement, recoverable trailing records, and bounded stale-lock ownership without weakening digest-chain serialization.
+- [ ] **Reconnect sync polling after transient transport failures.** `pollSync()` stops scheduling after one failed or indefinitely hung status request, leaving a running sync disabled until reload; add a bounded request timeout and retry/reconnect policy with explicit operator state.
+- [ ] **Make dashboard review submissions idempotent.** Approval and feedback controls remain active while a POST is pending, so a rapid double activation can append duplicate governance events; add client pending state plus a server-recognized idempotency key.
+
 ## Execution-contract schema follow-ups (v0.15.92.0)
 
 - [x] **Reject completion-exempt initial campaign statuses.** Contract validation now permits only `pending` or `manual_required`; approved trims remain separate `deferred_coverage[]` metadata, and consumer-owned frozen-unit injection or priority tampering cannot replace campaign execution.

@@ -1,19 +1,20 @@
 import { api } from './api.js'
 import { render } from './render.js'
+import { applyTheme, nextTheme, readThemePreference, writeThemePreference } from './theme.js'
+import { deriveViewState } from './viewState.js'
 
 const node = document.querySelector('#app')
-const state = { view: 'overview', artifactSearch: '', preview: null, page: null, evalRun: null, evalCase: null, retrieval: null, retrievalRun: 's6/all-1', retrievalCase: 'P0-document-object', sync: null, message: '', error: '' }
+let state = { view: 'overview', artifactSearch: '', releaseSearch: '', releaseFilter: 'all', theme: readThemePreference(globalThis), preview: null, page: null, evalRun: null, evalCase: null, retrieval: null, retrievalRun: 's6/all-1', retrievalCase: 'P0-document-object', sync: null, message: '', error: '' }
 let syncTimer
 
-const refreshDerived = () => {
-  state.artifactKinds = Object.groupBy(state.artifacts, artifact => artifact.kind)
-  state.artifactKinds = Object.fromEntries(Object.entries(state.artifactKinds).map(([kind, rows]) => [kind, rows.length]))
-  const query = state.artifactSearch.trim().toLowerCase()
-  state.filteredArtifacts = state.artifacts.filter(item => [item.artifact_id, item.kind, item.status].join(' ').toLowerCase().includes(query)).slice(0, 80)
-  state.evalCases = state.evalRun?.result.suites.flatMap(suite => suite.cases ?? []) ?? []
+const draw = () => { state = deriveViewState(state); node.innerHTML = render(state) }
+const transition = patch => { state = { ...state, ...patch }; draw() }
+const toggleTheme = () => {
+  const theme = nextTheme(state.theme)
+  applyTheme(document.documentElement, theme)
+  writeThemePreference(globalThis, theme)
+  transition({ theme })
 }
-
-const draw = () => { refreshDerived(); node.innerHTML = render(state) }
 const protect = async operation => {
   try { state.error = ''; await operation() } catch (error) { state.error = error.message } finally { draw() }
 }
@@ -47,6 +48,9 @@ node.addEventListener('click', event => {
   if (!button) return
   const action = button.dataset.action
   if (action === 'nav') { state.view = button.dataset.view; draw(); return }
+  if (action === 'theme') return toggleTheme()
+  if (action === 'release-filter') return transition({ releaseFilter: button.dataset.filter })
+  if (action === 'reset-release-filter') return transition({ releaseSearch: '', releaseFilter: 'all' })
   if (action === 'page') { state.page = state.release.pages.find(page => page.page_id === button.dataset.id); state.preview = null; draw(); return }
   if (action === 'artifact') return selectArtifact(button.dataset.id)
   if (action === 'eval-run') return selectRun(button.dataset.id)
@@ -72,10 +76,12 @@ node.addEventListener('click', event => {
 })
 
 node.addEventListener('input', event => {
-  if (event.target.id !== 'artifact-search') return
-  state.artifactSearch = event.target.value
+  const inputId = event.target.id
+  if (inputId === 'artifact-search') state = { ...state, artifactSearch: event.target.value }
+  else if (inputId === 'release-search') state = { ...state, releaseSearch: event.target.value }
+  else return
   draw()
-  document.querySelector('#artifact-search')?.focus()
+  document.querySelector(`#${inputId}`)?.focus()
 })
 
 load().catch(error => { node.innerHTML = `<p class="error">Dashboard failed to load: ${error.message}</p>` })

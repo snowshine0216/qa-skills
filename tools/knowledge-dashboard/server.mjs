@@ -13,6 +13,10 @@ import { buildSummary, publicArtifact } from './lib/viewModels.mjs'
 
 const TOOL_ROOT = dirname(fileURLToPath(import.meta.url))
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' }
+const STATIC_ASSETS = new Set([
+  'index.html', 'app.js', 'api.js', 'theme-bootstrap.js', 'theme.js', 'viewState.js',
+  'renderShared.js', 'renderInventory.js', 'renderEvidence.js', 'render.js', 'theme.css', 'styles.css',
+])
 const json = (response, status, body) => { response.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }); response.end(JSON.stringify(body)) }
 const exactKeys = (value, keys) => Object.keys(value).every(key => keys.includes(key))
 
@@ -108,7 +112,7 @@ async function handler(request, response, context) {
     const url = new URL(request.url, 'http://127.0.0.1')
     if (url.pathname.startsWith('/api/')) return await apiRoute(request, response, url, context)
     const name = url.pathname === '/' ? 'index.html' : url.pathname.slice(1)
-    if (!['index.html', 'app.js', 'api.js', 'render.js', 'styles.css'].includes(name)) return json(response, 404, { error: 'Not found' })
+    if (!STATIC_ASSETS.has(name)) return json(response, 404, { error: 'Not found' })
     const body = await readFile(join(TOOL_ROOT, 'static', name))
     response.writeHead(200, {
       'content-type': MIME[extname(name)],
