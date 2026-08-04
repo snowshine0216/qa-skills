@@ -71,4 +71,5 @@ Remaining reviewer notes are bounded Stage 4 hardening opportunities: cap total 
 - Release: `0.16.8.0`
 - Feature commit: `9d2b685e`
 - Release commit: `0739521a`
-- The merge commit is added to this record from the Stage 2 branch after `main` advances.
+- Merge commit: `4e4b61da21007fb1f5a17582e91c0b6f1f70ce7c`
+- Merged at: `2026-08-04T05:36:41Z`

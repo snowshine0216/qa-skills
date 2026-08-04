@@ -1,0 +1,30 @@
+{
+  "artifact_id": "BCED-1804-xmind-forest",
+  "digest": "sha256:0590850951c267df367b0b816c4e138a10e421a0a921b25804aae7068359f6eb",
+  "forest_digest": "sha256:7abfa4d19b7e1d16b5a8ecfb444eabaf1af6602c99ce80921c93f7f4dc0a7cee",
+  "page_id": "6458900620",
+  "page_version": 3,
+  "path": "knowledge/sources/cqt-feature-qa",
+  "release": "26.08",
+  "roots": [
+    {
+      "attachment_id": "att6479512258",
+      "attachment_version": 2,
+      "derived_sha256": "4eaefaab18b7360c3cb097354787c92dd2b2a801cde449a3585d4d3d42a66b9c",
+      "path": "knowledge/sources/cqt-feature-qa/pages/6458900620/attachments/att6479512258/versions/2/derived/xmindmark.md",
+      "source_sha256": "67eaf75698ee937bb0d5dfb195f5de21bcb071b41f4e1aaff9bef3d2ac23fa4e",
+      "title": "Frontend_Seamless Switch Between Dashboard Consumption and Editor QA Plan.xmind"
+    },
+    {
+      "attachment_id": "att6479544886",
+      "attachment_version": 1,
+      "derived_sha256": "daaf53108ad69266844ae256d4bd25a5f3c88e44b38b10312d13421c2e1ae301",
+      "path": "knowledge/sources/cqt-feature-qa/pages/6458900620/attachments/att6479544886/versions/1/derived/xmindmark.md",
+      "source_sha256": "ccf31f490c762dc1bd5f8d651da9ad5494a77a0b81f67d2a950751877c831f71",
+      "title": "E2E_Feature QA Plan — BCED-1804.xmind"
+    }
+  ],
+  "schema_version": 2,
+  "source_kind": "xmindmark",
+  "source_snapshot_id": "sha256:9afa3c0dbf96f1da4f0894c76cebe711749d69a1d21482de0cd628470b66cf8f"
+}

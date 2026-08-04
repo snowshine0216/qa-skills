@@ -12,6 +12,8 @@ The v0.16.6.0 adversarial landing review reproduced these risks in pre-existing 
 - [ ] **Make sync-run and feedback persistence crash-safe.** `syncRunRegistry.mjs` writes canonical JSON directly and `feedbackStore.mjs` can retain a stale lock after process death; use atomic temp-file replacement, recoverable trailing records, and bounded stale-lock ownership without weakening digest-chain serialization.
 - [ ] **Reconnect sync polling after transient transport failures.** `pollSync()` stops scheduling after one failed or indefinitely hung status request, leaving a running sync disabled until reload; add a bounded request timeout and retry/reconnect policy with explicit operator state.
 - [ ] **Make dashboard review submissions idempotent.** Approval and feedback controls remain active while a POST is pending, so a rapid double activation can append duplicate governance events; add client pending state plus a server-recognized idempotency key.
+- [ ] **Make sync lock recovery resilient to PID reuse.** The canonical operation lock detects dead owners, but an unrelated live process that later receives the same PID can conservatively retain a stale lock; bind recovery to stronger process identity or a bounded operator-audited lease.
+- [ ] **Rebuild sync run indexes as one recoverable projection.** Canonical `run.json` files are atomic, but a crash between the independent `index.json` and `latest-by-source-release.json` replacements can leave the two derived views momentarily inconsistent; add startup reconciliation or one generation pointer.
 
 ## Execution-contract schema follow-ups (v0.15.92.0)
 

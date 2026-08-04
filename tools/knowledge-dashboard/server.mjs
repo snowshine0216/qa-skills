@@ -16,7 +16,7 @@ const TOOL_ROOT = dirname(fileURLToPath(import.meta.url))
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' }
 const STATIC_ASSETS = new Set([
   'index.html', 'app.js', 'api.js', 'theme-bootstrap.js', 'theme.js', 'viewState.js',
-  'renderShared.js', 'renderInventory.js', 'renderEvidence.js', 'render.js', 'theme.css', 'styles.css',
+  'renderShared.js', 'renderInventory.js', 'renderEvidence.js', 'renderSync.js', 'render.js', 'theme.css', 'styles.css',
 ])
 const json = (response, status, body) => { response.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }); response.end(JSON.stringify(body)) }
 const exactKeys = (value, keys) => Object.keys(value).every(key => keys.includes(key))
@@ -47,8 +47,8 @@ const routeSegments = pathname => pathname.split('/').filter(Boolean).map(decode
 async function createContext({ roots, syncMode }) {
   const config = JSON.parse(await readFile(join(roots.configRoot, 'confluence-sources.json'), 'utf8'))
   const configured = config.sources.map(source => ({ source_id: source.id, release: source.pilot_release }))
-  const adapter = syncMode === 'fixture' ? createFixtureSyncAdapter() : createCliSyncAdapter({ repoRoot: roots.mainRoot, stateRoot: roots.stateRoot })
-  const registry = await createSyncRunRegistry({ stateRoot: join(roots.stateRoot, 'sync-runs'), configured, adapter })
+  const adapter = syncMode === 'fixture' ? createFixtureSyncAdapter() : createCliSyncAdapter({ roots })
+  const registry = await createSyncRunRegistry({ roots, configured, adapter })
   const artifacts = createArtifactReader({ repoRoot: roots.mainRoot, knowledgeRoot: roots.knowledgeRoot, sourceId: config.default_source })
   return {
     roots,

@@ -1,0 +1,15 @@
+{
+  "bundle_digest": "sha256:f3718eed481590a0474ee012ab4be1c6eed7b38d587c3cd7239a317f0c0f3291",
+  "component_digests": {
+    "case.json": "sha256:b259470b9585b1010d8d2e61858bd2d912b836509a79e391237d7b9dc0be776f",
+    "coverage-obligations.json": "sha256:b0d9c34bef01cafea34b163b1172569f78a2684c85947ce9132ae54606add653",
+    "glossary-expansions.json": "sha256:64d27c38242f8b34f6cb0185d2d24c882ad33140d9b7cd45f3384eb525631dec",
+    "reference-plan.md": "sha256:44c44a195f46a326aafc8ac69588a7cc3541d46792a8e3ad1feaebca5ca9c286",
+    "source-hierarchy.json": "sha256:d3ae360d82e32114b3e99ab57622c756ac4ff5c0e459e5ab2699a46a856e7c26",
+    "source-manifest.json": "sha256:2277cec541e9edec713400579d3ab24609e28ac3b051d6b4855ee36c2d6a7df2"
+  },
+  "leaf_dispositions": [],
+  "reviewed_node_roles": [],
+  "schema_version": 1,
+  "status": "pending"
+}

@@ -10,6 +10,7 @@ const repoRoot = resolve(import.meta.dirname, '..', '..', '..', '..')
 const mainRoot = resolveMainWorktreeRoot({ allowFallback: false })
 const evidenceRoot = join(mainRoot, 'output', 'verification', 'confluence-corpus', 's7')
 const stageOneEvidenceRoot = join(mainRoot, 'output', 'verification', 'knowledge-dashboard-evaluation-workflow', 's1')
+const stageTwoEvidenceRoot = join(mainRoot, 'output', 'verification', 'knowledge-dashboard-evaluation-workflow', 's2')
 let stateRoot, server, baseUrl
 const themeKey = 'qa-knowledge-dashboard-theme'
 const syncFixture = status => ({
@@ -47,10 +48,12 @@ test.use({ reducedMotion: 'reduce' })
 test.beforeAll(async () => {
   stateRoot = mkdtempSync(join(tmpdir(), 'knowledge-dashboard-browser-'))
   mkdirSync(evidenceRoot, { recursive: true })
+  mkdirSync(stageTwoEvidenceRoot, { recursive: true })
   const baseRoots = createDashboardRoots({ codeRoot: repoRoot, mainRoot: repoRoot })
   const roots = Object.freeze({
     ...baseRoots,
     stateRoot,
+    syncRoot: join(stateRoot, 'sync'),
     evaluationRoot: join(repoRoot, 'output', 'verification', 'confluence-corpus', 's6'),
   })
   server = await startServer({ testRoots: roots, port: 0, syncMode: 'fixture' })
@@ -169,9 +172,79 @@ test('configured sync progresses once and reconnects after reload', async ({ pag
   await page.reload()
   await expect(page.locator('.sync-panel')).toContainText(runId.match(/Run ([^ ]+)/)[1])
   await page.screenshot({ path: join(evidenceRoot, 'dashboard-sync-progress-1440.png'), fullPage: true })
-  await expect(page.locator('.sync-panel')).toContainText('complete', { timeout: 10_000 })
+  await expect(page.locator('.sync-panel')).toContainText('awaiting-review', { timeout: 10_000 })
   const runs = await page.request.get(`${baseUrl}/api/sync-runs`).then(response => response.json())
   expect(runs.runs).toHaveLength(1)
+})
+test('sync run history shows distinct no-op runs and exact S1-S5 after reload', async ({ page }) => {
+  const phaseNames = ['Freeze scope', 'Mirror evidence', 'Convert and diagnose', 'Derive candidates', 'Index and finalize']
+  const makeRun = (suffix, latest, writes) => ({
+    schema_version: 2, run_id: `cqt-feature-qa-26.08-20260804T000000123Z-${suffix}`,
+    source_id: 'cqt-feature-qa', release: '26.08', status: 'awaiting-review', is_latest: latest,
+    snapshot_id: 'sha256:same-release-snapshot', counts: { writes, downloads: writes ? 30 : 0 },
+    previous_run_id: latest ? 'cqt-feature-qa-26.08-20260804T000000123Z-11111111' : null,
+    attempts: [{ attempt_id: `attempt-${suffix}`, mode: 'start', status: 'awaiting-review' }],
+    phases: phaseNames.map((phase_name, index) => ({ phase_id: `S${index + 1}`, phase_name, status: 'complete', completed: 17, total: 17 })),
+    blockers: [], artifacts: Array.from({ length: 8 }, (_, index) => `golden:${index}`),
+  })
+  const runs = [makeRun('22222222', true, 0), makeRun('11111111', false, 17)]
+  await page.route('**/api/sync-runs**', route => {
+    const path = new URL(route.request().url()).pathname
+    const body = path === '/api/sync-runs' ? { runs } : runs.find(run => path.endsWith(run.run_id))
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
+  })
+  await page.goto(baseUrl)
+  await page.getByRole('button', { name: 'Sync runs' }).click()
+  await expect(page.locator('.run-card')).toHaveCount(2)
+  await expect(page.locator('.sync-detail')).toContainText('writes 0')
+  await expect(page.locator('.sync-detail')).toContainText('Generated artifacts8')
+  for (let index = 0; index < phaseNames.length; index += 1) {
+    await expect(page.locator('.sync-timeline')).toContainText(`S${index + 1} · ${phaseNames[index]}`)
+  }
+  await page.screenshot({ path: join(stageTwoEvidenceRoot, 'sync-s1-s5.png'), fullPage: true })
+  await page.screenshot({ path: join(stageTwoEvidenceRoot, 'repeated-sync-runs.png'), fullPage: true })
+  await page.reload()
+  await page.getByRole('button', { name: 'Sync runs' }).click()
+  await expect(page.locator('.run-card').first()).toContainText('latest')
+})
+test('partial XMind sync keeps S4-S5 visible with recovery guidance', async ({ page }) => {
+  const run = {
+    schema_version: 2, run_id: 'cqt-feature-qa-26.08-20260804T000000123Z-bbbbbbbb',
+    source_id: 'cqt-feature-qa', release: '26.08', status: 'partial', is_latest: true,
+    phases: ['Freeze scope', 'Mirror evidence', 'Convert and diagnose', 'Derive candidates', 'Index and finalize']
+      .map((phase_name, index) => ({ phase_id: `S${index + 1}`, phase_name, status: 'complete', completed: index < 2 ? 17 : 16, total: 17 })),
+    attempts: [{ attempt_id: 'partial-a001', mode: 'start', status: 'partial' }],
+    blockers: [{ page_id: 'BCIN-BROKEN', reason: 'XMind archive could not be unzipped; golden candidate blocked' }],
+    artifacts: Array.from({ length: 7 }, (_, index) => `artifact-${index}`), counts: { writes: 16, downloads: 29 },
+  }
+  await page.route('**/api/sync-runs**', route => {
+    const path = new URL(route.request().url()).pathname
+    const body = path === '/api/sync-runs' ? { runs: [run] } : run
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
+  })
+  await page.goto(baseUrl)
+  await page.getByRole('button', { name: 'Sync runs' }).click()
+  await expect(page.locator('.sync-timeline')).toContainText('S4 · Derive candidates')
+  await expect(page.locator('.sync-timeline')).toContainText('S5 · Index and finalize')
+  await expect(page.locator('.sync-detail')).toContainText('golden candidate blocked')
+  await expect(page.locator('.sync-detail')).toContainText('doctor → repair or digest-bound waiver → retry')
+  await page.screenshot({ path: join(stageTwoEvidenceRoot, 'xmind-partial-run.png'), fullPage: true })
+})
+test('regenerated XMind pilot scope and hierarchy glossary preview are visible', async ({ page }) => {
+  await page.goto(baseUrl)
+  await page.getByRole('button', { name: 'Release inventory' }).click()
+  await expect(page.locator('tbody .badge').filter({ hasText: /^candidate$/ })).toHaveCount(8)
+  await expect(page.locator('tbody .badge').filter({ hasText: /^skipped:no-xmind-source$/ })).toHaveCount(9)
+  await page.screenshot({ path: join(stageTwoEvidenceRoot, 'xmind-pilot-scope.png'), fullPage: true })
+  await page.getByRole('button', { name: 'Knowledge artifacts' }).click()
+  await page.getByRole('searchbox', { name: 'Search' }).fill('golden:BCFR-4963:source-hierarchy.json')
+  await page.locator('.artifact-choice').click()
+  await page.getByRole('button', { name: 'Raw labels' }).click()
+  await expect(page.locator('.hierarchy-tree')).toContainText('DDA+Dynamic+Load Page on Demand.xmind')
+  await page.getByRole('button', { name: 'Expanded labels' }).click()
+  await expect(page.locator('.hierarchy-tree')).toContainText('DDA (Direct Data Access)+Dynamic+Load Page on Demand.xmind')
+  await page.locator('.preview').scrollIntoViewIfNeeded()
+  await page.screenshot({ path: join(stageTwoEvidenceRoot, 'hierarchy-glossary-preview.png') })
 })
 test('every artifact is previewable and evaluation/retrieval evidence is drillable', async ({ page }) => {
   await page.goto(baseUrl)
@@ -182,7 +255,7 @@ test('every artifact is previewable and evaluation/retrieval evidence is drillab
       status: (await fetch(`/api/artifacts/${encodeURIComponent(artifact.artifact_id)}/preview`)).status,
     })))
   })
-  expect(previewResults).toHaveLength(132)
+  expect(previewResults).toHaveLength(188)
   expect(previewResults.filter(result => result.status !== 200)).toEqual([])
   await page.getByRole('button', { name: 'Knowledge artifacts' }).click()
   await expect(page.getByText('Select an artifact to preview its immutable content and digest.', { exact: true })).toBeVisible()

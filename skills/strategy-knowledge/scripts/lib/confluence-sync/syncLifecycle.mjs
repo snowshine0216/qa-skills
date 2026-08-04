@@ -1,7 +1,8 @@
 import { existsSync } from 'node:fs'
 import { mkdir, readFile } from 'node:fs/promises'
-import { dirname, join, resolve } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { join } from 'node:path'
+import { resolveMainWorktreeRoot } from '../../../../../lib/env.mjs'
+import { createRunId, resolveRunDirectory } from '../runIdentity.mjs'
 import { discoverReleasePages } from './discovery.mjs'
 import { buildSourceManifest, computeManifestDelta } from './manifest.mjs'
 import { createQueue, queueItemsForMode } from './queueState.mjs'
@@ -11,10 +12,7 @@ import { combinedPageRecords, countsFor, runAttachmentWorkers, runPageWorkers, t
 import { loadSourceRegistry, resolveSource } from '../config/sourceRegistry.mjs'
 import { createQueueCoordinator } from './syncRunState.mjs'
 
-const moduleDir = dirname(fileURLToPath(import.meta.url))
-const repoRoot = resolve(moduleDir, '../../../../..')
 const readJsonIfPresent = async path => existsSync(path) ? JSON.parse(await readFile(path, 'utf8')) : null
-const runIdFrom = timestamp => timestamp.replace(/[-:.]/g, '').replace('Z', 'Z')
 
 const adapterFor = async (source, options) => options.fixtureDir
   ? createFixtureAdapter(options.fixtureDir)
@@ -22,20 +20,30 @@ const adapterFor = async (source, options) => options.fixtureDir
     source, env: options.env, fetchImpl: options.fetchImpl, confluenceBin: options.confluenceBin,
   })
 
+export const resolveSyncDataPaths = ({ mainRoot, sourceId }) => {
+  const syncRoot = join(mainRoot, 'output', 'strategy-knowledge', 'confluence-sync')
+  return {
+    outputDir: join(syncRoot, 'mirror', sourceId),
+    knowledgeRoot: join(syncRoot, 'staging'),
+  }
+}
+
 export async function loadSyncContext(options) {
+  const mainRoot = options.mainRoot ?? resolveMainWorktreeRoot({ allowFallback: false })
   const registry = loadSourceRegistry(options.configPath)
   const source = resolveSource(registry, options.sourceId)
   const release = options.release ?? source.pilot_release
-  const outputDir = options.outputDir ?? join(repoRoot, 'knowledge', 'sources', source.id)
+  const productionPaths = resolveSyncDataPaths({ mainRoot, sourceId: source.id })
+  const outputDir = options.outputDir ?? productionPaths.outputDir
   const knowledgeRoot = options.knowledgeRoot ?? (
-    options.outputDir ? join(outputDir, 'corpus') : join(repoRoot, 'knowledge')
+    options.outputDir ? join(outputDir, 'corpus') : productionPaths.knowledgeRoot
   )
   const manifestPath = join(outputDir, 'manifest.json')
   const waivers = options.waivers ?? (
-    await readJsonIfPresent(join(repoRoot, 'knowledge', 'waivers', 'source-corrupt.json'))
+    await readJsonIfPresent(join(mainRoot, 'knowledge', 'waivers', 'source-corrupt.json'))
   )?.waivers ?? []
   return {
-    source, release, outputDir, knowledgeRoot, manifestPath, waivers,
+    mainRoot, source, release, outputDir, knowledgeRoot, manifestPath, waivers,
     previous: await readJsonIfPresent(manifestPath),
     adapter: await adapterFor(source, options),
   }
@@ -58,12 +66,24 @@ export async function previewSync({ context, options }) {
   return { manifest, report }
 }
 
+export const resolveSyncRunPaths = ({ mainRoot, sourceId, release, now, randomBytes }) => {
+  const syncRoot = join(mainRoot, 'output', 'strategy-knowledge', 'confluence-sync')
+  const runId = createRunId({ sourceId, release, now, randomBytes })
+  const runDir = resolveRunDirectory(syncRoot, runId)
+  return { runId, runDir, scratchDir: join(runDir, 'scratch') }
+}
+
 const runPaths = (context, options) => {
+  if (!options.runId && !options.outputDir && !options.runDir) return resolveSyncRunPaths({
+    mainRoot: context.mainRoot, sourceId: context.source.id, release: context.release,
+    now: () => new Date((options.now ?? (() => new Date().toISOString()))()), randomBytes: options.randomBytes,
+  })
   const timestamp = (options.now ?? (() => new Date().toISOString()))()
-  const runId = options.runId ?? runIdFrom(timestamp)
-  const defaultRoot = options.outputDir
-    ? join(context.outputDir, '.runs')
-    : join(repoRoot, 'output', 'strategy-knowledge', 'confluence-sync')
+  const runId = options.runId ?? createRunId({
+    sourceId: context.source.id, release: context.release,
+    now: () => new Date(timestamp), randomBytes: options.randomBytes,
+  })
+  const defaultRoot = join(context.outputDir, '.runs')
   const runDir = options.runDir ?? join(defaultRoot, runId)
   return { runId, runDir, scratchDir: join(runDir, 'scratch') }
 }
@@ -76,13 +96,12 @@ const sameRunScope = (left, right) => (
 )
 
 const loadSavedRun = async (runDir, mode) => {
-  if (!mode) return { metadata: null, queue: null, discovery: null }
   const [metadata, queue, discovery] = await Promise.all([
     readJsonIfPresent(join(runDir, 'run.json')),
     readJsonIfPresent(join(runDir, 'queue.json')),
     readJsonIfPresent(join(runDir, 'discovery.json')),
   ])
-  if (!metadata || !queue || !discovery) throw new Error(`${mode} run not found: ${runDir.split('/').at(-1)}`)
+  if (mode && (!metadata || !queue || !discovery)) throw new Error(`${mode} run not found: ${runDir.split('/').at(-1)}`)
   return { metadata, queue, discovery }
 }
 

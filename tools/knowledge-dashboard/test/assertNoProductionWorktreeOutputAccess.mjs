@@ -13,7 +13,7 @@ const isWithin = (root, candidate) => {
 
 export function verifyRootBoundary({ mainRoot, codeRoot }) {
   const roots = createDashboardRoots({ mainRoot, codeRoot })
-  const mutable = [roots.outputRoot, roots.evaluationRoot, roots.stateRoot, roots.verificationRoot]
+  const mutable = [roots.outputRoot, roots.syncRoot, roots.evaluationRoot, roots.stateRoot, roots.verificationRoot]
   const forbiddenRoot = join(codeRoot, 'output')
   const forbidden = mutable.filter(path => isWithin(forbiddenRoot, path))
   const outsideMain = mutable.filter(path => !isWithin(roots.outputRoot, path))

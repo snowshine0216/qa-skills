@@ -1,0 +1,110 @@
+{
+  "glossary_snapshot_digest": "sha256:51ccc92a774a0404244cfb988c0a7295ee40ddd633d07129e779e3b2e4eda4c7",
+  "matches": [
+    {
+      "abbreviation": "DDA",
+      "entry_id": "company-abbreviation-dda",
+      "matched_text": "DDA",
+      "node_id": "N-0c8cde6650565eb75a40",
+      "offset": 0,
+      "version": 1
+    },
+    {
+      "abbreviation": "DDA",
+      "entry_id": "company-abbreviation-dda",
+      "matched_text": "DDA",
+      "node_id": "N-5c6217d5a0f9f65c9a26",
+      "offset": 0,
+      "version": 1
+    },
+    {
+      "abbreviation": "DDA",
+      "entry_id": "company-abbreviation-dda",
+      "matched_text": "DDA",
+      "node_id": "N-fda315a9711f32876411",
+      "offset": 12,
+      "version": 1
+    },
+    {
+      "abbreviation": "DDA",
+      "entry_id": "company-abbreviation-dda",
+      "matched_text": "DDA",
+      "node_id": "N-7ad6ee756de0036c0777",
+      "offset": 0,
+      "version": 1
+    },
+    {
+      "abbreviation": "ICS",
+      "entry_id": "company-abbreviation-ics",
+      "matched_text": "ICS",
+      "node_id": "N-808e4ba93d9a05e33886",
+      "offset": 0,
+      "version": 1
+    },
+    {
+      "abbreviation": "ICS",
+      "entry_id": "company-abbreviation-ics",
+      "matched_text": "ICS",
+      "node_id": "N-12bda1e9ec019981ce78",
+      "offset": 0,
+      "version": 1
+    },
+    {
+      "abbreviation": "ICS",
+      "entry_id": "company-abbreviation-ics",
+      "matched_text": "ICS",
+      "node_id": "N-936dd7e8658792aca7e0",
+      "offset": 15,
+      "version": 1
+    },
+    {
+      "abbreviation": "ICS",
+      "entry_id": "company-abbreviation-ics",
+      "matched_text": "ICS",
+      "node_id": "N-5ae5f2d7b575d9dbcfcc",
+      "offset": 18,
+      "version": 1
+    },
+    {
+      "abbreviation": "ICS",
+      "entry_id": "company-abbreviation-ics",
+      "matched_text": "ICS",
+      "node_id": "N-2a12b809e8b9254fbd9a",
+      "offset": 7,
+      "version": 1
+    },
+    {
+      "abbreviation": "DA",
+      "entry_id": "company-abbreviation-da",
+      "matched_text": "DA",
+      "node_id": "N-29a0602384b7eec9e84a",
+      "offset": 0,
+      "version": 1
+    },
+    {
+      "abbreviation": "NDE",
+      "entry_id": "company-abbreviation-nde",
+      "matched_text": "NDE",
+      "node_id": "N-a098146abaebc5231273",
+      "offset": 0,
+      "version": 1
+    },
+    {
+      "abbreviation": "DA",
+      "entry_id": "company-abbreviation-da",
+      "matched_text": "DA",
+      "node_id": "N-0f3f4d3eeb400257ef7a",
+      "offset": 0,
+      "version": 1
+    },
+    {
+      "abbreviation": "NA",
+      "entry_id": "company-abbreviation-na",
+      "matched_text": "NA",
+      "node_id": "N-6336c1ab937c41d9dd45",
+      "offset": 0,
+      "version": 1
+    }
+  ],
+  "schema_version": 1
+}

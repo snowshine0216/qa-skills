@@ -1,5 +1,6 @@
 import { access, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { loadPilotArtifacts } from './artifactReader.mjs'
 
 const readJson = async path => JSON.parse(await readFile(path, 'utf8'))
 const exists = path => access(path).then(() => true, () => false)
@@ -11,20 +12,24 @@ const proposalFor = async (knowledgeRoot, proposalId) => {
   return exists(path) ? readJson(path) : null
 }
 
-const goldenStatus = async (repoRoot, key) => {
-  if (!key) return 'not-admitted'
+const goldenStatuses = async repoRoot => {
   const base = join(repoRoot, 'skills', 'qa-plan-orchestrator', 'benchmarks', 'knowledge-corpus')
-  if (await exists(join(base, 'corpus', key, 'case.json'))) return 'approved'
-  if (await exists(join(base, 'candidates', key, 'case.json'))) return 'candidate'
-  return 'not-admitted'
+  const manifest = await readJson(join(base, 'cases', 'golden-plans.json'))
+  if (manifest.schema_version !== 2) return new Map()
+  return new Map([
+    ...manifest.cases.map(record => [record.case_id, record.status]),
+    ...manifest.skips.map(record => [record.case_id, `skipped:${record.skip_reason}`]),
+  ])
 }
 
 export async function readRelease({ repoRoot = join(process.cwd()), knowledgeRoot, sourceId, release }) {
   const sourceRoot = join(knowledgeRoot, 'sources', sourceId)
-  const [manifest, inventory, artifactIndex] = await Promise.all([
+  const [manifest, inventory, artifactIndex, pilotArtifacts, statuses] = await Promise.all([
     readJson(join(sourceRoot, 'manifest.json')),
     readJson(join(knowledgeRoot, 'inventory', 'releases', `${release}.json`)),
     readJson(join(knowledgeRoot, 'inventory', 'artifacts.json')),
+    loadPilotArtifacts(repoRoot),
+    goldenStatuses(repoRoot),
   ])
   if (manifest.release !== release) throw new Error(`Unknown release "${release}"`)
   const sourcePages = new Map(manifest.pages.map(page => [String(page.page_id), page]))
@@ -41,8 +46,8 @@ export async function readRelease({ repoRoot = join(process.cwd()), knowledgeRoo
         : page.attachment_status.xmind > 0 ? 'converted' : 'not-attached',
       facets: proposal?.article?.facets ?? {},
       compatibility_tags: proposal?.article?.compatibility_tags ?? [],
-      generated_artifacts: artifactIndex.artifacts.filter(item => String(item.page_id) === String(page.page_id)),
-      golden_status: await goldenStatus(repoRoot, key),
+      generated_artifacts: [...artifactIndex.artifacts, ...pilotArtifacts].filter(item => String(item.page_id) === String(page.page_id)),
+      golden_status: statuses.get(key) ?? 'not-admitted',
     }
   }))
   return {

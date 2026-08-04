@@ -12,13 +12,23 @@ const artifactButtons = (state, artifactItems) => artifactItems.length
   ? artifactItems.map(item => artifactButton(state, item)).join('')
   : empty('No derived artifacts indexed for this page.')
 
+const hierarchyPreview = state => {
+  if (state.preview?.component !== 'source-hierarchy.json' || !state.preview.content) return null
+  try {
+    const hierarchy = JSON.parse(state.preview.content)
+    const mode = state.hierarchyLabelMode === 'raw' ? 'raw' : 'expanded'
+    const rows = hierarchy.nodes.slice(0, 180).map(node => `<li class="depth-${Math.min(node.depth, 8)}"><code>${escapeHtml(node.structural_kind)}</code><span>${escapeHtml(node[`${mode}_text`])}</span></li>`).join('')
+    return `<div class="hierarchy-tree"><div class="filter-group" aria-label="Hierarchy labels"><button data-action="hierarchy-label-mode" data-mode="raw" aria-pressed="${mode === 'raw'}">Raw labels</button><button data-action="hierarchy-label-mode" data-mode="expanded" aria-pressed="${mode === 'expanded'}">Expanded labels</button></div><p>${escapeHtml(hierarchy.roots.length)} attachment roots · ${escapeHtml(hierarchy.nodes.length)} nodes · glossary ${escapeHtml(hierarchy.glossary_snapshot_digest)}</p><ol>${rows}</ol>${hierarchy.nodes.length > 180 ? '<small>Preview bounded to the first 180 ordered nodes.</small>' : ''}</div>`
+  } catch { return null }
+}
+
 const preview = state => {
   if (!state.preview) return empty('Select an artifact to preview its immutable content and digest.')
   const fallback = `Binary artifact · ${state.preview.bytes} bytes. Content is not rendered.`
   return `<section class="preview">
     <div class="preview-head"><div><p class="eyebrow">${escapeHtml(state.preview.preview_kind)}</p><h3>${escapeHtml(state.preview.artifact_id)}</h3></div>${badge(state.preview.status)}</div>
     <dl><div><dt>Digest</dt><dd><code>${escapeHtml(state.preview.digest)}</code></dd></div><div><dt>Snapshot</dt><dd><code>${escapeHtml(state.preview.source_snapshot)}</code></dd></div></dl>
-    <pre>${escapeHtml(state.preview.content ?? fallback)}</pre>
+    ${hierarchyPreview(state) ?? `<pre>${escapeHtml(state.preview.content ?? fallback)}</pre>`}
     <div class="review">
       <button class="primary" data-action="approve">Approve selected</button>
       <label>Feedback for selected digest<textarea id="feedback-note" placeholder="Describe a missing tag, incorrect content, or retrieval expectation"></textarea></label>

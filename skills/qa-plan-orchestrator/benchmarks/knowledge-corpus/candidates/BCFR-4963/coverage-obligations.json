@@ -1,0 +1,2017 @@
+{
+  "case_id": "BCFR-4963",
+  "dispositions": [],
+  "glossary_snapshot_digest": "sha256:51ccc92a774a0404244cfb988c0a7295ee40ddd633d07129e779e3b2e4eda4c7",
+  "hierarchy_digest": "sha256:6493c474883554f431ca3f1bab405b8b970b82731038de1045f8b646afe1cd2f",
+  "leaves": [
+    {
+      "attachment_id": "att6503956583",
+      "attachment_version": 2,
+      "expanded_path": "DDA (Direct Data Access)+Dynamic+Load Page on Demand.xmind > Note > Design",
+      "glossary_snapshot_digest": "sha256:51ccc92a774a0404244cfb988c0a7295ee40ddd633d07129e779e3b2e4eda4c7",
+      "id": "L-ad2967583f30e80ecda0",
+      "path": "DDA+Dynamic+Load Page on Demand.xmind > Note > Design",
+      "raw_path": "DDA+Dynamic+Load Page on Demand.xmind > Note > Design",
+      "source_node_id": "N-ad2967583f30e80ecda0",
+      "text": "Design"
+    },
+    {
+      "attachment_id": "att6503956583",
+      "attachment_version": 2,
+      "expanded_path": "DDA (Direct Data Access)+Dynamic+Load Page on Demand.xmind > E2E [F] > Create a dashboard with multiple page in one chapter, load page on demand > Add a filter to the filter panel and set as dynamic on > Run the dashboard in consumption mode > Verify the data is correct",
+      "glossary_snapshot_digest": "sha256:51ccc92a774a0404244cfb988c0a7295ee40ddd633d07129e779e3b2e4eda4c7",
+      "id": "L-65457d92482491ae8198",
+      "path": "DDA+Dynamic+Load Page on Demand.xmind > E2E [F] > Create a dashboard with multiple page in one chapter, load page on demand > Add a filter to the filter panel and set as dynamic on > Run the dashboard in consumption mode > Verify the data is correct",
+      "raw_path": "DDA+Dynamic+Load Page on Demand.xmind > E2E [F] > Create a dashboard with multiple page in one chapter, load page on demand > Add a filter to the filter panel and set as dynamic on > Run the dashboard in consumption mode > Verify the data is correct",
+      "source_node_id": "N-65457d92482491ae8198",
+      "text": "Verify the data is correct"
+    },
+    {
+      "attachment_id": "att6503956583",
+      "attachment_version": 2,
+      "expanded_path": "DDA (Direct Data Access)+Dynamic+Load Page on Demand.xmind > E2E [F] > Create a dashboard with multiple page in one chapter, load page on demand > Add a filter to the filter panel and set as dynamic on > Run the dashboard in consumption mode > only current page is calculated",
+      "glossary_snapshot_digest": "sha256:51ccc92a774a0404244cfb988c0a7295ee40ddd633d07129e779e3b2e4eda4c7",
+      "id": "L-f93cd2c5185a84b68313",
+      "path": "DDA+Dynamic+Load Page on Demand.xmind > E2E [F] > Create a dashboard with multiple page in one chapter, load page on demand > Add a filter to the filter panel and set as dynamic on > Run the dashboard in consumption mode > only current page is calculated",
+      "raw_path": "DDA+Dynamic+Load Page on Demand.xmind > E2E [F] > Create a dashboard with multiple page in one chapter, load page on demand > Add a filter to the filter panel and set as dynamic on > Run the dashboard in consumption mode > only current page is calculated",
+      "source_node_id": "N-f93cd2c5185a84b68313",
+      "text": "only current page is calculated"
+    },
+    {
+      "attachment_id": "att6503956583",
+      "attachment_version": 2,
+      "expanded_path": "DDA (Direct Data Access)+Dynamic+Load Page on Demand.xmind > ACC > load page on demand enabled > Incremental Render enabled",
+      "glossary_snapshot_digest": "sha256:51ccc92a774a0404244cfb988c0a7295ee40ddd633d07129e779e3b2e4eda4c7",
+      "id": "L-65180649fc51876074f4",
+      "path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > load page on demand enabled > Incremental Render enabled",
+      "raw_path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > load page on demand enabled > Incremental Render enabled",
+      "source_node_id": "N-65180649fc51876074f4",
+      "text": "Incremental Render enabled"
+    },
+    {
+      "attachment_id": "att6503956583",
+      "attachment_version": 2,
+      "expanded_path": "DDA (Direct Data Access)+Dynamic+Load Page on Demand.xmind > ACC > Filter type > Set as dynamic on",
+      "glossary_snapshot_digest": "sha256:51ccc92a774a0404244cfb988c0a7295ee40ddd633d07129e779e3b2e4eda4c7",
+      "id": "L-ee163834b938d8df6c17",
+      "path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Filter type > Set as dynamic on",
+      "raw_path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Filter type > Set as dynamic on",
+      "source_node_id": "N-ee163834b938d8df6c17",
+      "text": "Set as dynamic on"
+    },
+    {
+      "attachment_id": "att6503956583",
+      "attachment_version": 2,
+      "expanded_path": "DDA (Direct Data Access)+Dynamic+Load Page on Demand.xmind > ACC > Filter type > UC",
+      "glossary_snapshot_digest": "sha256:51ccc92a774a0404244cfb988c0a7295ee40ddd633d07129e779e3b2e4eda4c7",
+      "id": "L-cd890df31e8074c0b86e",
+      "path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Filter type > UC",
+      "raw_path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Filter type > UC",
+      "source_node_id": "N-cd890df31e8074c0b86e",
+      "text": "UC"
+    },
+    {
+      "attachment_id": "att6503956583",
+      "attachment_version": 2,
+      "expanded_path": "DDA (Direct Data Access)+Dynamic+Load Page on Demand.xmind > ACC > Filter type > Element Parameter",
+      "glossary_snapshot_digest": "sha256:51ccc92a774a0404244cfb988c0a7295ee40ddd633d07129e779e3b2e4eda4c7",
+      "id": "L-09d9463b867261a55991",
+      "path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Filter type > Element Parameter",
+      "raw_path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Filter type > Element Parameter",
+      "source_node_id": "N-09d9463b867261a55991",
+      "text": "Element Parameter"
+    },
+    {
+      "attachment_id": "att6503956583",
+      "attachment_version": 2,
+      "expanded_path": "DDA (Direct Data Access)+Dynamic+Load Page on Demand.xmind > ACC > Filter type > CGB > should no impact",
+      "glossary_snapshot_digest": "sha256:51ccc92a774a0404244cfb988c0a7295ee40ddd633d07129e779e3b2e4eda4c7",
+      "id": "L-d0da80af7c14c54674d7",
+      "path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Filter type > CGB > should no impact",
+      "raw_path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Filter type > CGB > should no impact",
+      "source_node_id": "N-d0da80af7c14c54674d7",
+      "text": "should no impact"
+    },
+    {
+      "attachment_id": "att6503956583",
+      "attachment_version": 2,
+      "expanded_path": "DDA (Direct Data Access)+Dynamic+Load Page on Demand.xmind > ACC > Dataset type > DDA (Direct Data Access) dummy dataset",
+      "glossary_snapshot_digest": "sha256:51ccc92a774a0404244cfb988c0a7295ee40ddd633d07129e779e3b2e4eda4c7",
+      "id": "L-5c6217d5a0f9f65c9a26",
+      "path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Dataset type > DDA dummy dataset",
+      "raw_path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Dataset type > DDA dummy dataset",
+      "source_node_id": "N-5c6217d5a0f9f65c9a26",
+      "text": "DDA (Direct Data Access) dummy dataset"
+    },
+    {
+      "attachment_id": "att6503956583",
+      "attachment_version": 2,
+      "expanded_path": "DDA (Direct Data Access)+Dynamic+Load Page on Demand.xmind > ACC > Dataset type > In-memory + DDA (Direct Data Access)",
+      "glossary_snapshot_digest": "sha256:51ccc92a774a0404244cfb988c0a7295ee40ddd633d07129e779e3b2e4eda4c7",
+      "id": "L-fda315a9711f32876411",
+      "path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Dataset type > In-memory + DDA",
+      "raw_path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Dataset type > In-memory + DDA",
+      "source_node_id": "N-fda315a9711f32876411",
+      "text": "In-memory + DDA (Direct Data Access)"
+    },
+    {
+      "attachment_id": "att6503956583",
+      "attachment_version": 2,
+      "expanded_path": "DDA (Direct Data Access)+Dynamic+Load Page on Demand.xmind > ACC > Dataset type > DDA (Direct Data Access) DI cube",
+      "glossary_snapshot_digest": "sha256:51ccc92a774a0404244cfb988c0a7295ee40ddd633d07129e779e3b2e4eda4c7",
+      "id": "L-7ad6ee756de0036c0777",
+      "path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Dataset type > DDA DI cube",
+      "raw_path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Dataset type > DDA DI cube",
+      "source_node_id": "N-7ad6ee756de0036c0777",
+      "text": "DDA (Direct Data Access) DI cube"
+    },
+    {
+      "attachment_id": "att6503956583",
+      "attachment_version": 2,
+      "expanded_path": "DDA (Direct Data Access)+Dynamic+Load Page on Demand.xmind > ACC > Filter Location > Filter panel",
+      "glossary_snapshot_digest": "sha256:51ccc92a774a0404244cfb988c0a7295ee40ddd633d07129e779e3b2e4eda4c7",
+      "id": "L-7f044171e9fd9c865741",
+      "path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Filter Location > Filter panel",
+      "raw_path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Filter Location > Filter panel",
+      "source_node_id": "N-7f044171e9fd9c865741",
+      "text": "Filter panel"
+    },
+    {
+      "attachment_id": "att6503956583",
+      "attachment_version": 2,
+      "expanded_path": "DDA (Direct Data Access)+Dynamic+Load Page on Demand.xmind > ACC > Filter Location > ICS (In canvas selector) > panel > invisible panel",
+      "glossary_snapshot_digest": "sha256:51ccc92a774a0404244cfb988c0a7295ee40ddd633d07129e779e3b2e4eda4c7",
+      "id": "L-4607a1710eb1bc377eec",
+      "path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Filter Location > ICS > panel > invisible panel",
+      "raw_path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Filter Location > ICS > panel > invisible panel",
+      "source_node_id": "N-4607a1710eb1bc377eec",
+      "text": "invisible panel"
+    },
+    {
+      "attachment_id": "att6503956583",
+      "attachment_version": 2,
+      "expanded_path": "DDA (Direct Data Access)+Dynamic+Load Page on Demand.xmind > ACC > Filter Location > ICS (In canvas selector) > panel > current panel",
+      "glossary_snapshot_digest": "sha256:51ccc92a774a0404244cfb988c0a7295ee40ddd633d07129e779e3b2e4eda4c7",
+      "id": "L-da6a1dbaa3e5e381e127",
+      "path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Filter Location > ICS > panel > current panel",
+      "raw_path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Filter Location > ICS > panel > current panel",
+      "source_node_id": "N-da6a1dbaa3e5e381e127",
+      "text": "current panel"
+    },
+    {
+      "attachment_id": "att6503956583",
+      "attachment_version": 2,
+      "expanded_path": "DDA (Direct Data Access)+Dynamic+Load Page on Demand.xmind > ACC > Filter Location > ICS (In canvas selector) > Page > invisible page",
+      "glossary_snapshot_digest": "sha256:51ccc92a774a0404244cfb988c0a7295ee40ddd633d07129e779e3b2e4eda4c7",
+      "id": "L-e85ee6651f01f04a5d7e",
+      "path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Filter Location > ICS > Page > invisible page",
+      "raw_path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Filter Location > ICS > Page > invisible page",
+      "source_node_id": "N-e85ee6651f01f04a5d7e",
+      "text": "invisible page"
+    },
+    {
+      "attachment_id": "att6503956583",
+      "attachment_version": 2,
+      "expanded_path": "DDA (Direct Data Access)+Dynamic+Load Page on Demand.xmind > ACC > Filter Location > ICS (In canvas selector) > Page > current page",
+      "glossary_snapshot_digest": "sha256:51ccc92a774a0404244cfb988c0a7295ee40ddd633d07129e779e3b2e4eda4c7",
+      "id": "L-e1df8cea6eb430bab2d8",
+      "path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Filter Location > ICS > Page > current page",
+      "raw_path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Filter Location > ICS > Page > current page",
+      "source_node_id": "N-e1df8cea6eb430bab2d8",
+      "text": "current page"
+    },
+    {
+      "attachment_id": "att6503956583",
+      "attachment_version": 2,
+      "expanded_path": "DDA (Direct Data Access)+Dynamic+Load Page on Demand.xmind > ACC > Filter Location > ICS (In canvas selector) > Page > Parameter selector",
+      "glossary_snapshot_digest": "sha256:51ccc92a774a0404244cfb988c0a7295ee40ddd633d07129e779e3b2e4eda4c7",
+      "id": "L-4271eb30f8d0668f5663",
+      "path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Filter Location > ICS > Page > Parameter selector",
+      "raw_path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Filter Location > ICS > Page > Parameter selector",
+      "source_node_id": "N-4271eb30f8d0668f5663",
+      "text": "Parameter selector"
+    },
+    {
+      "attachment_id": "att6503956583",
+      "attachment_version": 2,
+      "expanded_path": "DDA (Direct Data Access)+Dynamic+Load Page on Demand.xmind > ACC > Filter Location > ICS (In canvas selector) > Panel Stack > normal Panel stack",
+      "glossary_snapshot_digest": "sha256:51ccc92a774a0404244cfb988c0a7295ee40ddd633d07129e779e3b2e4eda4c7",
+      "id": "L-22a73ae16c8511265472",
+      "path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Filter Location > ICS > Panel Stack > normal Panel stack",
+      "raw_path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Filter Location > ICS > Panel Stack > normal Panel stack",
+      "source_node_id": "N-22a73ae16c8511265472",
+      "text": "normal Panel stack"
+    },
+    {
+      "attachment_id": "att6503956583",
+      "attachment_version": 2,
+      "expanded_path": "DDA (Direct Data Access)+Dynamic+Load Page on Demand.xmind > ACC > Filter Location > ICS (In canvas selector) > Panel Stack > Info windows",
+      "glossary_snapshot_digest": "sha256:51ccc92a774a0404244cfb988c0a7295ee40ddd633d07129e779e3b2e4eda4c7",
+      "id": "L-5ec2ffb8ed61fdcdd46a",
+      "path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Filter Location > ICS > Panel Stack > Info windows",
+      "raw_path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Filter Location > ICS > Panel Stack > Info windows",
+      "source_node_id": "N-5ec2ffb8ed61fdcdd46a",
+      "text": "Info windows"
+    },
+    {
+      "attachment_id": "att6503956583",
+      "attachment_version": 2,
+      "expanded_path": "DDA (Direct Data Access)+Dynamic+Load Page on Demand.xmind > ACC > Filter Location > ICS (In canvas selector) > Panel Stack > selector panel",
+      "glossary_snapshot_digest": "sha256:51ccc92a774a0404244cfb988c0a7295ee40ddd633d07129e779e3b2e4eda4c7",
+      "id": "L-a6f60d3e900e09358e24",
+      "path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Filter Location > ICS > Panel Stack > selector panel",
+      "raw_path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Filter Location > ICS > Panel Stack > selector panel",
+      "source_node_id": "N-a6f60d3e900e09358e24",
+      "text": "selector panel"
+    },
+    {
+      "attachment_id": "att6503956583",
+      "attachment_version": 2,
+      "expanded_path": "DDA (Direct Data Access)+Dynamic+Load Page on Demand.xmind > ACC > Filter style > Search box",
+      "glossary_snapshot_digest": "sha256:51ccc92a774a0404244cfb988c0a7295ee40ddd633d07129e779e3b2e4eda4c7",
+      "id": "L-829ddaa1bba8a23e0c2b",
+      "path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Filter style > Search box",
+      "raw_path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Filter style > Search box",
+      "source_node_id": "N-829ddaa1bba8a23e0c2b",
+      "text": "Search box"
+    },
+    {
+      "attachment_id": "att6503956583",
+      "attachment_version": 2,
+      "expanded_path": "DDA (Direct Data Access)+Dynamic+Load Page on Demand.xmind > ACC > Filter style > Check box",
+      "glossary_snapshot_digest": "sha256:51ccc92a774a0404244cfb988c0a7295ee40ddd633d07129e779e3b2e4eda4c7",
+      "id": "L-9f3165266c665330061e",
+      "path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Filter style > Check box",
+      "raw_path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Filter style > Check box",
+      "source_node_id": "N-9f3165266c665330061e",
+      "text": "Check box"
+    },
+    {
+      "attachment_id": "att6503956583",
+      "attachment_version": 2,
+      "expanded_path": "DDA (Direct Data Access)+Dynamic+Load Page on Demand.xmind > ACC > Filter style > Calender > cannot set the dynamic, but can be targeted by dynamic filter",
+      "glossary_snapshot_digest": "sha256:51ccc92a774a0404244cfb988c0a7295ee40ddd633d07129e779e3b2e4eda4c7",
+      "id": "L-92ddf99948dfd058742c",
+      "path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Filter style > Calender > cannot set the dynamic, but can be targeted by dynamic filter",
+      "raw_path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Filter style > Calender > cannot set the dynamic, but can be targeted by dynamic filter",
+      "source_node_id": "N-92ddf99948dfd058742c",
+      "text": "cannot set the dynamic, but can be targeted by dynamic filter"
+    },
+    {
+      "attachment_id": "att6503956583",
+      "attachment_version": 2,
+      "expanded_path": "DDA (Direct Data Access)+Dynamic+Load Page on Demand.xmind > ACC > Filter Design > UC Target UC > all filters are set as dynamic on > has no circular dependencies",
+      "glossary_snapshot_digest": "sha256:51ccc92a774a0404244cfb988c0a7295ee40ddd633d07129e779e3b2e4eda4c7",
+      "id": "L-281fa72839344cdf33d5",
+      "path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Filter Design > UC Target UC > all filters are set as dynamic on > has no circular dependencies",
+      "raw_path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Filter Design > UC Target UC > all filters are set as dynamic on > has no circular dependencies",
+      "source_node_id": "N-281fa72839344cdf33d5",
+      "text": "has no circular dependencies"
+    },
+    {
+      "attachment_id": "att6503956583",
+      "attachment_version": 2,
+      "expanded_path": "DDA (Direct Data Access)+Dynamic+Load Page on Demand.xmind > ACC > Filter Design > UC Target UC > all filters are set as dynamic on > has circular dependencies",
+      "glossary_snapshot_digest": "sha256:51ccc92a774a0404244cfb988c0a7295ee40ddd633d07129e779e3b2e4eda4c7",
+      "id": "L-f399127cb01b831daa45",
+      "path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Filter Design > UC Target UC > all filters are set as dynamic on > has circular dependencies",
+      "raw_path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Filter Design > UC Target UC > all filters are set as dynamic on > has circular dependencies",
+      "source_node_id": "N-f399127cb01b831daa45",
+      "text": "has circular dependencies"
+    },
+    {
+      "attachment_id": "att6503956583",
+      "attachment_version": 2,
+      "expanded_path": "DDA (Direct Data Access)+Dynamic+Load Page on Demand.xmind > ACC > Filter Design > UC Target UC > Parity filters are set as dynamic on > parent filter set as dynamic on",
+      "glossary_snapshot_digest": "sha256:51ccc92a774a0404244cfb988c0a7295ee40ddd633d07129e779e3b2e4eda4c7",
+      "id": "L-6f61d93b301dd14bc2a6",
+      "path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Filter Design > UC Target UC > Parity filters are set as dynamic on > parent filter set as dynamic on",
+      "raw_path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Filter Design > UC Target UC > Parity filters are set as dynamic on > parent filter set as dynamic on",
+      "source_node_id": "N-6f61d93b301dd14bc2a6",
+      "text": "parent filter set as dynamic on"
+    },
+    {
+      "attachment_id": "att6503956583",
+      "attachment_version": 2,
+      "expanded_path": "DDA (Direct Data Access)+Dynamic+Load Page on Demand.xmind > ACC > Filter Design > UC Target UC > Parity filters are set as dynamic on > child filter set as dynamic on",
+      "glossary_snapshot_digest": "sha256:51ccc92a774a0404244cfb988c0a7295ee40ddd633d07129e779e3b2e4eda4c7",
+      "id": "L-ebad548b47cb4419089b",
+      "path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Filter Design > UC Target UC > Parity filters are set as dynamic on > child filter set as dynamic on",
+      "raw_path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Filter Design > UC Target UC > Parity filters are set as dynamic on > child filter set as dynamic on",
+      "source_node_id": "N-ebad548b47cb4419089b",
+      "text": "child filter set as dynamic on"
+    },
+    {
+      "attachment_id": "att6503956583",
+      "attachment_version": 2,
+      "expanded_path": "DDA (Direct Data Access)+Dynamic+Load Page on Demand.xmind > ACC > Filter Design > UC Target CGB > all filters are set as dynamic on",
+      "glossary_snapshot_digest": "sha256:51ccc92a774a0404244cfb988c0a7295ee40ddd633d07129e779e3b2e4eda4c7",
+      "id": "L-d5428013bec5571880be",
+      "path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Filter Design > UC Target CGB > all filters are set as dynamic on",
+      "raw_path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Filter Design > UC Target CGB > all filters are set as dynamic on",
+      "source_node_id": "N-d5428013bec5571880be",
+      "text": "all filters are set as dynamic on"
+    },
+    {
+      "attachment_id": "att6503956583",
+      "attachment_version": 2,
+      "expanded_path": "DDA (Direct Data Access)+Dynamic+Load Page on Demand.xmind > ACC > Filter Design > UC Target CGB > Parity filters are set as dynamic on > UC is dynamic on > CGB is unset",
+      "glossary_snapshot_digest": "sha256:51ccc92a774a0404244cfb988c0a7295ee40ddd633d07129e779e3b2e4eda4c7",
+      "id": "L-3978698616a7996c91df",
+      "path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Filter Design > UC Target CGB > Parity filters are set as dynamic on > UC is dynamic on > CGB is unset",
+      "raw_path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Filter Design > UC Target CGB > Parity filters are set as dynamic on > UC is dynamic on > CGB is unset",
+      "source_node_id": "N-3978698616a7996c91df",
+      "text": "CGB is unset"
+    },
+    {
+      "attachment_id": "att6503956583",
+      "attachment_version": 2,
+      "expanded_path": "DDA (Direct Data Access)+Dynamic+Load Page on Demand.xmind > ACC > Filter Design > UC Target CGB > Parity filters are set as dynamic on > UC is dynamic on > CGB is chosen",
+      "glossary_snapshot_digest": "sha256:51ccc92a774a0404244cfb988c0a7295ee40ddd633d07129e779e3b2e4eda4c7",
+      "id": "L-f92f08b4a676c78c8991",
+      "path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Filter Design > UC Target CGB > Parity filters are set as dynamic on > UC is dynamic on > CGB is chosen",
+      "raw_path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Filter Design > UC Target CGB > Parity filters are set as dynamic on > UC is dynamic on > CGB is chosen",
+      "source_node_id": "N-f92f08b4a676c78c8991",
+      "text": "CGB is chosen"
+    },
+    {
+      "attachment_id": "att6503956583",
+      "attachment_version": 2,
+      "expanded_path": "DDA (Direct Data Access)+Dynamic+Load Page on Demand.xmind > ACC > Filter Design > UC Target CGB > Parity filters are set as dynamic on > UC is chosen > CGB is dynamic on",
+      "glossary_snapshot_digest": "sha256:51ccc92a774a0404244cfb988c0a7295ee40ddd633d07129e779e3b2e4eda4c7",
+      "id": "L-a6dab8395639da821d35",
+      "path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Filter Design > UC Target CGB > Parity filters are set as dynamic on > UC is chosen > CGB is dynamic on",
+      "raw_path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Filter Design > UC Target CGB > Parity filters are set as dynamic on > UC is chosen > CGB is dynamic on",
+      "source_node_id": "N-a6dab8395639da821d35",
+      "text": "CGB is dynamic on"
+    },
+    {
+      "attachment_id": "att6503956583",
+      "attachment_version": 2,
+      "expanded_path": "DDA (Direct Data Access)+Dynamic+Load Page on Demand.xmind > ACC > Filter Design > CGB Target UC > all filters are set as dynamic on",
+      "glossary_snapshot_digest": "sha256:51ccc92a774a0404244cfb988c0a7295ee40ddd633d07129e779e3b2e4eda4c7",
+      "id": "L-7809fb38fc990c24aa23",
+      "path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Filter Design > CGB Target UC > all filters are set as dynamic on",
+      "raw_path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Filter Design > CGB Target UC > all filters are set as dynamic on",
+      "source_node_id": "N-7809fb38fc990c24aa23",
+      "text": "all filters are set as dynamic on"
+    },
+    {
+      "attachment_id": "att6503956583",
+      "attachment_version": 2,
+      "expanded_path": "DDA (Direct Data Access)+Dynamic+Load Page on Demand.xmind > ACC > Filter Design > CGB Target UC > Parity filters are set as dynamic on > CGB is dynamic on > UC is chosen",
+      "glossary_snapshot_digest": "sha256:51ccc92a774a0404244cfb988c0a7295ee40ddd633d07129e779e3b2e4eda4c7",
+      "id": "L-0cce1be44b281a091e77",
+      "path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Filter Design > CGB Target UC > Parity filters are set as dynamic on > CGB is dynamic on > UC is chosen",
+      "raw_path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Filter Design > CGB Target UC > Parity filters are set as dynamic on > CGB is dynamic on > UC is chosen",
+      "source_node_id": "N-0cce1be44b281a091e77",
+      "text": "UC is chosen"
+    },
+    {
+      "attachment_id": "att6503956583",
+      "attachment_version": 2,
+      "expanded_path": "DDA (Direct Data Access)+Dynamic+Load Page on Demand.xmind > ACC > Filter Design > CGB Target UC > Parity filters are set as dynamic on > CGB is chosen > UB is dynamic",
+      "glossary_snapshot_digest": "sha256:51ccc92a774a0404244cfb988c0a7295ee40ddd633d07129e779e3b2e4eda4c7",
+      "id": "L-d469443c6e1de8472bd6",
+      "path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Filter Design > CGB Target UC > Parity filters are set as dynamic on > CGB is chosen > UB is dynamic",
+      "raw_path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Filter Design > CGB Target UC > Parity filters are set as dynamic on > CGB is chosen > UB is dynamic",
+      "source_node_id": "N-d469443c6e1de8472bd6",
+      "text": "UB is dynamic"
+    },
+    {
+      "attachment_id": "att6503956583",
+      "attachment_version": 2,
+      "expanded_path": "DDA (Direct Data Access)+Dynamic+Load Page on Demand.xmind > ACC > Filter Design > CGB Target UC > Parity filters are set as dynamic on > CGB is unset, UC is dynamic > known limitation",
+      "glossary_snapshot_digest": "sha256:51ccc92a774a0404244cfb988c0a7295ee40ddd633d07129e779e3b2e4eda4c7",
+      "id": "L-c9bc581f57e7a1f30b10",
+      "path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Filter Design > CGB Target UC > Parity filters are set as dynamic on > CGB is unset, UC is dynamic > known limitation",
+      "raw_path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Filter Design > CGB Target UC > Parity filters are set as dynamic on > CGB is unset, UC is dynamic > known limitation",
+      "source_node_id": "N-c9bc581f57e7a1f30b10",
+      "text": "known limitation"
+    },
+    {
+      "attachment_id": "att6503956583",
+      "attachment_version": 2,
+      "expanded_path": "DDA (Direct Data Access)+Dynamic+Load Page on Demand.xmind > ACC > Filter Design > UC Target element parameter > all filters are set as dynamic on",
+      "glossary_snapshot_digest": "sha256:51ccc92a774a0404244cfb988c0a7295ee40ddd633d07129e779e3b2e4eda4c7",
+      "id": "L-eb331df00db0cbf3286a",
+      "path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Filter Design > UC Target element parameter > all filters are set as dynamic on",
+      "raw_path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Filter Design > UC Target element parameter > all filters are set as dynamic on",
+      "source_node_id": "N-eb331df00db0cbf3286a",
+      "text": "all filters are set as dynamic on"
+    },
+    {
+      "attachment_id": "att6503956583",
+      "attachment_version": 2,
+      "expanded_path": "DDA (Direct Data Access)+Dynamic+Load Page on Demand.xmind > ACC > Filter Design > UC Target element parameter > Parity filters are set as dynamic on > UC is dynamic > element parameter is chosen",
+      "glossary_snapshot_digest": "sha256:51ccc92a774a0404244cfb988c0a7295ee40ddd633d07129e779e3b2e4eda4c7",
+      "id": "L-0916c6abcf17aa0f15cd",
+      "path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Filter Design > UC Target element parameter > Parity filters are set as dynamic on > UC is dynamic > element parameter is chosen",
+      "raw_path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Filter Design > UC Target element parameter > Parity filters are set as dynamic on > UC is dynamic > element parameter is chosen",
+      "source_node_id": "N-0916c6abcf17aa0f15cd",
+      "text": "element parameter is chosen"
+    },
+    {
+      "attachment_id": "att6503956583",
+      "attachment_version": 2,
+      "expanded_path": "DDA (Direct Data Access)+Dynamic+Load Page on Demand.xmind > ACC > Filter Design > UC Target element parameter > Parity filters are set as dynamic on > element parameter is dynamic > UC is chosen",
+      "glossary_snapshot_digest": "sha256:51ccc92a774a0404244cfb988c0a7295ee40ddd633d07129e779e3b2e4eda4c7",
+      "id": "L-64fd3e8d0bbd42656b89",
+      "path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Filter Design > UC Target element parameter > Parity filters are set as dynamic on > element parameter is dynamic > UC is chosen",
+      "raw_path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Filter Design > UC Target element parameter > Parity filters are set as dynamic on > element parameter is dynamic > UC is chosen",
+      "source_node_id": "N-64fd3e8d0bbd42656b89",
+      "text": "UC is chosen"
+    },
+    {
+      "attachment_id": "att6503956583",
+      "attachment_version": 2,
+      "expanded_path": "DDA (Direct Data Access)+Dynamic+Load Page on Demand.xmind > ACC > Filter Design > CGB Target element parameter > all filters are set as dynamic on",
+      "glossary_snapshot_digest": "sha256:51ccc92a774a0404244cfb988c0a7295ee40ddd633d07129e779e3b2e4eda4c7",
+      "id": "L-730972a086b4793a94ca",
+      "path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Filter Design > CGB Target element parameter > all filters are set as dynamic on",
+      "raw_path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Filter Design > CGB Target element parameter > all filters are set as dynamic on",
+      "source_node_id": "N-730972a086b4793a94ca",
+      "text": "all filters are set as dynamic on"
+    },
+    {
+      "attachment_id": "att6503956583",
+      "attachment_version": 2,
+      "expanded_path": "DDA (Direct Data Access)+Dynamic+Load Page on Demand.xmind > ACC > Filter Design > CGB Target element parameter > Parity filters are set as dynamic on > CGB is dynamic > element parameter is chosen",
+      "glossary_snapshot_digest": "sha256:51ccc92a774a0404244cfb988c0a7295ee40ddd633d07129e779e3b2e4eda4c7",
+      "id": "L-55801b09550f208a496d",
+      "path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Filter Design > CGB Target element parameter > Parity filters are set as dynamic on > CGB is dynamic > element parameter is chosen",
+      "raw_path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Filter Design > CGB Target element parameter > Parity filters are set as dynamic on > CGB is dynamic > element parameter is chosen",
+      "source_node_id": "N-55801b09550f208a496d",
+      "text": "element parameter is chosen"
+    },
+    {
+      "attachment_id": "att6503956583",
+      "attachment_version": 2,
+      "expanded_path": "DDA (Direct Data Access)+Dynamic+Load Page on Demand.xmind > ACC > Filter Design > CGB Target element parameter > Parity filters are set as dynamic on > element parameter is dynamic > CGB is chosen",
+      "glossary_snapshot_digest": "sha256:51ccc92a774a0404244cfb988c0a7295ee40ddd633d07129e779e3b2e4eda4c7",
+      "id": "L-620d864b4bc758b240c5",
+      "path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Filter Design > CGB Target element parameter > Parity filters are set as dynamic on > element parameter is dynamic > CGB is chosen",
+      "raw_path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Filter Design > CGB Target element parameter > Parity filters are set as dynamic on > element parameter is dynamic > CGB is chosen",
+      "source_node_id": "N-620d864b4bc758b240c5",
+      "text": "CGB is chosen"
+    },
+    {
+      "attachment_id": "att6503956583",
+      "attachment_version": 2,
+      "expanded_path": "DDA (Direct Data Access)+Dynamic+Load Page on Demand.xmind > ACC > Filter Design > CGB Target element parameter > Parity filters are set as dynamic on > CGB is unset, element parameter is dynamic > known limitation",
+      "glossary_snapshot_digest": "sha256:51ccc92a774a0404244cfb988c0a7295ee40ddd633d07129e779e3b2e4eda4c7",
+      "id": "L-997e41238c40daeed248",
+      "path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Filter Design > CGB Target element parameter > Parity filters are set as dynamic on > CGB is unset, element parameter is dynamic > known limitation",
+      "raw_path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Filter Design > CGB Target element parameter > Parity filters are set as dynamic on > CGB is unset, element parameter is dynamic > known limitation",
+      "source_node_id": "N-997e41238c40daeed248",
+      "text": "known limitation"
+    },
+    {
+      "attachment_id": "att6503956583",
+      "attachment_version": 2,
+      "expanded_path": "DDA (Direct Data Access)+Dynamic+Load Page on Demand.xmind > ACC > Dashboard Design > UC > Filter panel > multiple pages in one chapter",
+      "glossary_snapshot_digest": "sha256:51ccc92a774a0404244cfb988c0a7295ee40ddd633d07129e779e3b2e4eda4c7",
+      "id": "L-3d00c304e1fea9861d7a",
+      "path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Dashboard Design > UC > Filter panel > multiple pages in one chapter",
+      "raw_path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Dashboard Design > UC > Filter panel > multiple pages in one chapter",
+      "source_node_id": "N-3d00c304e1fea9861d7a",
+      "text": "multiple pages in one chapter"
+    },
+    {
+      "attachment_id": "att6503956583",
+      "attachment_version": 2,
+      "expanded_path": "DDA (Direct Data Access)+Dynamic+Load Page on Demand.xmind > ACC > Dashboard Design > UC > Filter panel > load page on demand",
+      "glossary_snapshot_digest": "sha256:51ccc92a774a0404244cfb988c0a7295ee40ddd633d07129e779e3b2e4eda4c7",
+      "id": "L-d0101a0aee40e550e2c8",
+      "path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Dashboard Design > UC > Filter panel > load page on demand",
+      "raw_path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Dashboard Design > UC > Filter panel > load page on demand",
+      "source_node_id": "N-d0101a0aee40e550e2c8",
+      "text": "load page on demand"
+    },
+    {
+      "attachment_id": "att6503956583",
+      "attachment_version": 2,
+      "expanded_path": "DDA (Direct Data Access)+Dynamic+Load Page on Demand.xmind > ACC > Dashboard Design > UC > ICS (In canvas selector) > targets across the panels",
+      "glossary_snapshot_digest": "sha256:51ccc92a774a0404244cfb988c0a7295ee40ddd633d07129e779e3b2e4eda4c7",
+      "id": "L-f2fb8987ff60c7585dc1",
+      "path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Dashboard Design > UC > ICS > targets across the panels",
+      "raw_path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Dashboard Design > UC > ICS > targets across the panels",
+      "source_node_id": "N-f2fb8987ff60c7585dc1",
+      "text": "targets across the panels"
+    },
+    {
+      "attachment_id": "att6503956583",
+      "attachment_version": 2,
+      "expanded_path": "DDA (Direct Data Access)+Dynamic+Load Page on Demand.xmind > ACC > Dashboard Design > UC > ICS (In canvas selector) > load page/load chatper/load all",
+      "glossary_snapshot_digest": "sha256:51ccc92a774a0404244cfb988c0a7295ee40ddd633d07129e779e3b2e4eda4c7",
+      "id": "L-6336ed86361cc3be36e8",
+      "path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Dashboard Design > UC > ICS > load page/load chatper/load all",
+      "raw_path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Dashboard Design > UC > ICS > load page/load chatper/load all",
+      "source_node_id": "N-6336ed86361cc3be36e8",
+      "text": "load page/load chatper/load all"
+    },
+    {
+      "attachment_id": "att6503956583",
+      "attachment_version": 2,
+      "expanded_path": "DDA (Direct Data Access)+Dynamic+Load Page on Demand.xmind > ACC > Dashboard Design > parameter > filter panel & ICS (In canvas selector)",
+      "glossary_snapshot_digest": "sha256:51ccc92a774a0404244cfb988c0a7295ee40ddd633d07129e779e3b2e4eda4c7",
+      "id": "L-936dd7e8658792aca7e0",
+      "path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Dashboard Design > parameter > filter panel & ICS",
+      "raw_path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Dashboard Design > parameter > filter panel & ICS",
+      "source_node_id": "N-936dd7e8658792aca7e0",
+      "text": "filter panel & ICS (In canvas selector)"
+    },
+    {
+      "attachment_id": "att6503956583",
+      "attachment_version": 2,
+      "expanded_path": "DDA (Direct Data Access)+Dynamic+Load Page on Demand.xmind > ACC > Dashboard Design > parameter > used viz across multiple page/chapers > interact with load page/load chapter/load all",
+      "glossary_snapshot_digest": "sha256:51ccc92a774a0404244cfb988c0a7295ee40ddd633d07129e779e3b2e4eda4c7",
+      "id": "L-b5c7e63cd42e3df6cf22",
+      "path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Dashboard Design > parameter > used viz across multiple page/chapers > interact with load page/load chapter/load all",
+      "raw_path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Dashboard Design > parameter > used viz across multiple page/chapers > interact with load page/load chapter/load all",
+      "source_node_id": "N-b5c7e63cd42e3df6cf22",
+      "text": "interact with load page/load chapter/load all"
+    },
+    {
+      "attachment_id": "att6503956583",
+      "attachment_version": 2,
+      "expanded_path": "DDA (Direct Data Access)+Dynamic+Load Page on Demand.xmind > ACC > Dashboard Design > Target > AG grid",
+      "glossary_snapshot_digest": "sha256:51ccc92a774a0404244cfb988c0a7295ee40ddd633d07129e779e3b2e4eda4c7",
+      "id": "L-294ff649a539126d1c6c",
+      "path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Dashboard Design > Target > AG grid",
+      "raw_path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Dashboard Design > Target > AG grid",
+      "source_node_id": "N-294ff649a539126d1c6c",
+      "text": "AG grid"
+    },
+    {
+      "attachment_id": "att6503956583",
+      "attachment_version": 2,
+      "expanded_path": "DDA (Direct Data Access)+Dynamic+Load Page on Demand.xmind > ACC > Dashboard Design > Target > Normal Grid",
+      "glossary_snapshot_digest": "sha256:51ccc92a774a0404244cfb988c0a7295ee40ddd633d07129e779e3b2e4eda4c7",
+      "id": "L-30beeca38a57c608c5b5",
+      "path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Dashboard Design > Target > Normal Grid",
+      "raw_path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Dashboard Design > Target > Normal Grid",
+      "source_node_id": "N-30beeca38a57c608c5b5",
+      "text": "Normal Grid"
+    },
+    {
+      "attachment_id": "att6503956583",
+      "attachment_version": 2,
+      "expanded_path": "DDA (Direct Data Access)+Dynamic+Load Page on Demand.xmind > ACC > Dashboard Design > Target > Viz > choose one type to test",
+      "glossary_snapshot_digest": "sha256:51ccc92a774a0404244cfb988c0a7295ee40ddd633d07129e779e3b2e4eda4c7",
+      "id": "L-c956dc6fe90a03f7570e",
+      "path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Dashboard Design > Target > Viz > choose one type to test",
+      "raw_path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Dashboard Design > Target > Viz > choose one type to test",
+      "source_node_id": "N-c956dc6fe90a03f7570e",
+      "text": "choose one type to test"
+    },
+    {
+      "attachment_id": "att6503956583",
+      "attachment_version": 2,
+      "expanded_path": "DDA (Direct Data Access)+Dynamic+Load Page on Demand.xmind > ACC > Dashboard Design > Target > Text field",
+      "glossary_snapshot_digest": "sha256:51ccc92a774a0404244cfb988c0a7295ee40ddd633d07129e779e3b2e4eda4c7",
+      "id": "L-3402339953b2612e8e6e",
+      "path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Dashboard Design > Target > Text field",
+      "raw_path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Dashboard Design > Target > Text field",
+      "source_node_id": "N-3402339953b2612e8e6e",
+      "text": "Text field"
+    },
+    {
+      "attachment_id": "att6503956583",
+      "attachment_version": 2,
+      "expanded_path": "DDA (Direct Data Access)+Dynamic+Load Page on Demand.xmind > ACC > Manipulations > Manipulation on Filter > dynamic on -> chosen",
+      "glossary_snapshot_digest": "sha256:51ccc92a774a0404244cfb988c0a7295ee40ddd633d07129e779e3b2e4eda4c7",
+      "id": "L-fa91582f0b36c3d6e578",
+      "path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Manipulations > Manipulation on Filter > dynamic on -> chosen",
+      "raw_path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Manipulations > Manipulation on Filter > dynamic on -> chosen",
+      "source_node_id": "N-fa91582f0b36c3d6e578",
+      "text": "dynamic on -> chosen"
+    },
+    {
+      "attachment_id": "att6503956583",
+      "attachment_version": 2,
+      "expanded_path": "DDA (Direct Data Access)+Dynamic+Load Page on Demand.xmind > ACC > Manipulations > Manipulation on Filter > chosen -> dynamic on",
+      "glossary_snapshot_digest": "sha256:51ccc92a774a0404244cfb988c0a7295ee40ddd633d07129e779e3b2e4eda4c7",
+      "id": "L-fd0102525f0dcc454ec4",
+      "path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Manipulations > Manipulation on Filter > chosen -> dynamic on",
+      "raw_path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Manipulations > Manipulation on Filter > chosen -> dynamic on",
+      "source_node_id": "N-fd0102525f0dcc454ec4",
+      "text": "chosen -> dynamic on"
+    },
+    {
+      "attachment_id": "att6503956583",
+      "attachment_version": 2,
+      "expanded_path": "DDA (Direct Data Access)+Dynamic+Load Page on Demand.xmind > ACC > Manipulations > Manipulation on Filter > include->exclude",
+      "glossary_snapshot_digest": "sha256:51ccc92a774a0404244cfb988c0a7295ee40ddd633d07129e779e3b2e4eda4c7",
+      "id": "L-e5349162695c50e0eff3",
+      "path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Manipulations > Manipulation on Filter > include->exclude",
+      "raw_path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Manipulations > Manipulation on Filter > include->exclude",
+      "source_node_id": "N-e5349162695c50e0eff3",
+      "text": "include->exclude"
+    },
+    {
+      "attachment_id": "att6503956583",
+      "attachment_version": 2,
+      "expanded_path": "DDA (Direct Data Access)+Dynamic+Load Page on Demand.xmind > ACC > Manipulations > Manipulation on Filter > Add Filter in consumption mode",
+      "glossary_snapshot_digest": "sha256:51ccc92a774a0404244cfb988c0a7295ee40ddd633d07129e779e3b2e4eda4c7",
+      "id": "L-564aa94acaecec9a942c",
+      "path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Manipulations > Manipulation on Filter > Add Filter in consumption mode",
+      "raw_path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Manipulations > Manipulation on Filter > Add Filter in consumption mode",
+      "source_node_id": "N-564aa94acaecec9a942c",
+      "text": "Add Filter in consumption mode"
+    },
+    {
+      "attachment_id": "att6503956583",
+      "attachment_version": 2,
+      "expanded_path": "DDA (Direct Data Access)+Dynamic+Load Page on Demand.xmind > ACC > Manipulations > Manipulation on Filter > clear all",
+      "glossary_snapshot_digest": "sha256:51ccc92a774a0404244cfb988c0a7295ee40ddd633d07129e779e3b2e4eda4c7",
+      "id": "L-436a2dd998dc2f67afad",
+      "path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Manipulations > Manipulation on Filter > clear all",
+      "raw_path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Manipulations > Manipulation on Filter > clear all",
+      "source_node_id": "N-436a2dd998dc2f67afad",
+      "text": "clear all"
+    },
+    {
+      "attachment_id": "att6503956583",
+      "attachment_version": 2,
+      "expanded_path": "DDA (Direct Data Access)+Dynamic+Load Page on Demand.xmind > ACC > Manipulations > Initial Run",
+      "glossary_snapshot_digest": "sha256:51ccc92a774a0404244cfb988c0a7295ee40ddd633d07129e779e3b2e4eda4c7",
+      "id": "L-bd42d0b2c1adc9cd3a95",
+      "path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Manipulations > Initial Run",
+      "raw_path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Manipulations > Initial Run",
+      "source_node_id": "N-bd42d0b2c1adc9cd3a95",
+      "text": "Initial Run"
+    },
+    {
+      "attachment_id": "att6503956583",
+      "attachment_version": 2,
+      "expanded_path": "DDA (Direct Data Access)+Dynamic+Load Page on Demand.xmind > ACC > Manipulations > Switch page",
+      "glossary_snapshot_digest": "sha256:51ccc92a774a0404244cfb988c0a7295ee40ddd633d07129e779e3b2e4eda4c7",
+      "id": "L-972209ca399692e3e78d",
+      "path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Manipulations > Switch page",
+      "raw_path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Manipulations > Switch page",
+      "source_node_id": "N-972209ca399692e3e78d",
+      "text": "Switch page"
+    },
+    {
+      "attachment_id": "att6503956583",
+      "attachment_version": 2,
+      "expanded_path": "DDA (Direct Data Access)+Dynamic+Load Page on Demand.xmind > ACC > Manipulations > Switch panel",
+      "glossary_snapshot_digest": "sha256:51ccc92a774a0404244cfb988c0a7295ee40ddd633d07129e779e3b2e4eda4c7",
+      "id": "L-2cafc2e3cedf3b4a1067",
+      "path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Manipulations > Switch panel",
+      "raw_path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Manipulations > Switch panel",
+      "source_node_id": "N-2cafc2e3cedf3b4a1067",
+      "text": "Switch panel"
+    },
+    {
+      "attachment_id": "att6503956583",
+      "attachment_version": 2,
+      "expanded_path": "DDA (Direct Data Access)+Dynamic+Load Page on Demand.xmind > ACC > Manipulations > Re-prompt",
+      "glossary_snapshot_digest": "sha256:51ccc92a774a0404244cfb988c0a7295ee40ddd633d07129e779e3b2e4eda4c7",
+      "id": "L-d7f450d5373bf1dbf796",
+      "path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Manipulations > Re-prompt",
+      "raw_path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Manipulations > Re-prompt",
+      "source_node_id": "N-d7f450d5373bf1dbf796",
+      "text": "Re-prompt"
+    },
+    {
+      "attachment_id": "att6503956583",
+      "attachment_version": 2,
+      "expanded_path": "DDA (Direct Data Access)+Dynamic+Load Page on Demand.xmind > FUN > Complicated Filter Target Filter > A->B->C > A,B,C all target the same grids",
+      "glossary_snapshot_digest": "sha256:51ccc92a774a0404244cfb988c0a7295ee40ddd633d07129e779e3b2e4eda4c7",
+      "id": "L-0f0e153f032647181292",
+      "path": "DDA+Dynamic+Load Page on Demand.xmind > FUN > Complicated Filter Target Filter > A->B->C > A,B,C all target the same grids",
+      "raw_path": "DDA+Dynamic+Load Page on Demand.xmind > FUN > Complicated Filter Target Filter > A->B->C > A,B,C all target the same grids",
+      "source_node_id": "N-0f0e153f032647181292",
+      "text": "A,B,C all target the same grids"
+    },
+    {
+      "attachment_id": "att6503956583",
+      "attachment_version": 2,
+      "expanded_path": "DDA (Direct Data Access)+Dynamic+Load Page on Demand.xmind > FUN > Complicated Filter Target Filter > A->B->C > only C target the grid",
+      "glossary_snapshot_digest": "sha256:51ccc92a774a0404244cfb988c0a7295ee40ddd633d07129e779e3b2e4eda4c7",
+      "id": "L-72e55a63df53d4db74db",
+      "path": "DDA+Dynamic+Load Page on Demand.xmind > FUN > Complicated Filter Target Filter > A->B->C > only C target the grid",
+      "raw_path": "DDA+Dynamic+Load Page on Demand.xmind > FUN > Complicated Filter Target Filter > A->B->C > only C target the grid",
+      "source_node_id": "N-72e55a63df53d4db74db",
+      "text": "only C target the grid"
+    },
+    {
+      "attachment_id": "att6503956583",
+      "attachment_version": 2,
+      "expanded_path": "DDA (Direct Data Access)+Dynamic+Load Page on Demand.xmind > FUN > Complicated Filter Target Filter > A->B, A->C > B,C target the same grid",
+      "glossary_snapshot_digest": "sha256:51ccc92a774a0404244cfb988c0a7295ee40ddd633d07129e779e3b2e4eda4c7",
+      "id": "L-6f4ebdecdb75d7a807f1",
+      "path": "DDA+Dynamic+Load Page on Demand.xmind > FUN > Complicated Filter Target Filter > A->B, A->C > B,C target the same grid",
+      "raw_path": "DDA+Dynamic+Load Page on Demand.xmind > FUN > Complicated Filter Target Filter > A->B, A->C > B,C target the same grid",
+      "source_node_id": "N-6f4ebdecdb75d7a807f1",
+      "text": "B,C target the same grid"
+    },
+    {
+      "attachment_id": "att6503956583",
+      "attachment_version": 2,
+      "expanded_path": "DDA (Direct Data Access)+Dynamic+Load Page on Demand.xmind > FUN > Complicated Filter Target Filter > A->B, A->C > B,C Target the different grid",
+      "glossary_snapshot_digest": "sha256:51ccc92a774a0404244cfb988c0a7295ee40ddd633d07129e779e3b2e4eda4c7",
+      "id": "L-55ac372872ff97decdfe",
+      "path": "DDA+Dynamic+Load Page on Demand.xmind > FUN > Complicated Filter Target Filter > A->B, A->C > B,C Target the different grid",
+      "raw_path": "DDA+Dynamic+Load Page on Demand.xmind > FUN > Complicated Filter Target Filter > A->B, A->C > B,C Target the different grid",
+      "source_node_id": "N-55ac372872ff97decdfe",
+      "text": "B,C Target the different grid"
+    },
+    {
+      "attachment_id": "att6503956583",
+      "attachment_version": 2,
+      "expanded_path": "DDA (Direct Data Access)+Dynamic+Load Page on Demand.xmind > FUN > Complicated Filter Target Filter > A->C, B->C > A,B,C all target the same grids",
+      "glossary_snapshot_digest": "sha256:51ccc92a774a0404244cfb988c0a7295ee40ddd633d07129e779e3b2e4eda4c7",
+      "id": "L-2930a11f548e58ab0b62",
+      "path": "DDA+Dynamic+Load Page on Demand.xmind > FUN > Complicated Filter Target Filter > A->C, B->C > A,B,C all target the same grids",
+      "raw_path": "DDA+Dynamic+Load Page on Demand.xmind > FUN > Complicated Filter Target Filter > A->C, B->C > A,B,C all target the same grids",
+      "source_node_id": "N-2930a11f548e58ab0b62",
+      "text": "A,B,C all target the same grids"
+    },
+    {
+      "attachment_id": "att6503956583",
+      "attachment_version": 2,
+      "expanded_path": "DDA (Direct Data Access)+Dynamic+Load Page on Demand.xmind > FUN > Complicated Filter Target Filter > A->C, B->C > only C target the grid",
+      "glossary_snapshot_digest": "sha256:51ccc92a774a0404244cfb988c0a7295ee40ddd633d07129e779e3b2e4eda4c7",
+      "id": "L-68b3cfd9156001a8ac70",
+      "path": "DDA+Dynamic+Load Page on Demand.xmind > FUN > Complicated Filter Target Filter > A->C, B->C > only C target the grid",
+      "raw_path": "DDA+Dynamic+Load Page on Demand.xmind > FUN > Complicated Filter Target Filter > A->C, B->C > only C target the grid",
+      "source_node_id": "N-68b3cfd9156001a8ac70",
+      "text": "only C target the grid"
+    },
+    {
+      "attachment_id": "att6503956583",
+      "attachment_version": 2,
+      "expanded_path": "DDA (Direct Data Access)+Dynamic+Load Page on Demand.xmind > FUN > Complicated Filter Target Filter > A->B, A->C, B->C > A,B,C all target the same grids",
+      "glossary_snapshot_digest": "sha256:51ccc92a774a0404244cfb988c0a7295ee40ddd633d07129e779e3b2e4eda4c7",
+      "id": "L-6fe06718b55634f6f19d",
+      "path": "DDA+Dynamic+Load Page on Demand.xmind > FUN > Complicated Filter Target Filter > A->B, A->C, B->C > A,B,C all target the same grids",
+      "raw_path": "DDA+Dynamic+Load Page on Demand.xmind > FUN > Complicated Filter Target Filter > A->B, A->C, B->C > A,B,C all target the same grids",
+      "source_node_id": "N-6fe06718b55634f6f19d",
+      "text": "A,B,C all target the same grids"
+    },
+    {
+      "attachment_id": "att6503956583",
+      "attachment_version": 2,
+      "expanded_path": "DDA (Direct Data Access)+Dynamic+Load Page on Demand.xmind > FUN > Complicated Filter Target Filter > A->B, A->C, B->C > only C target the grid",
+      "glossary_snapshot_digest": "sha256:51ccc92a774a0404244cfb988c0a7295ee40ddd633d07129e779e3b2e4eda4c7",
+      "id": "L-685e554eebbea091488c",
+      "path": "DDA+Dynamic+Load Page on Demand.xmind > FUN > Complicated Filter Target Filter > A->B, A->C, B->C > only C target the grid",
+      "raw_path": "DDA+Dynamic+Load Page on Demand.xmind > FUN > Complicated Filter Target Filter > A->B, A->C, B->C > only C target the grid",
+      "source_node_id": "N-685e554eebbea091488c",
+      "text": "only C target the grid"
+    },
+    {
+      "attachment_id": "att6503956583",
+      "attachment_version": 2,
+      "expanded_path": "DDA (Direct Data Access)+Dynamic+Load Page on Demand.xmind > FUN > Complicated Filter Target Filter > A->B, A->C, B->D, C->D > A,B,C,D all target the same grids",
+      "glossary_snapshot_digest": "sha256:51ccc92a774a0404244cfb988c0a7295ee40ddd633d07129e779e3b2e4eda4c7",
+      "id": "L-4d4d626c78f81555d18d",
+      "path": "DDA+Dynamic+Load Page on Demand.xmind > FUN > Complicated Filter Target Filter > A->B, A->C, B->D, C->D > A,B,C,D all target the same grids",
+      "raw_path": "DDA+Dynamic+Load Page on Demand.xmind > FUN > Complicated Filter Target Filter > A->B, A->C, B->D, C->D > A,B,C,D all target the same grids",
+      "source_node_id": "N-4d4d626c78f81555d18d",
+      "text": "A,B,C,D all target the same grids"
+    },
+    {
+      "attachment_id": "att6503956583",
+      "attachment_version": 2,
+      "expanded_path": "DDA (Direct Data Access)+Dynamic+Load Page on Demand.xmind > FUN > Complicated Filter Target Filter > A->B, A->C, B->D, C->D > only D target the grid",
+      "glossary_snapshot_digest": "sha256:51ccc92a774a0404244cfb988c0a7295ee40ddd633d07129e779e3b2e4eda4c7",
+      "id": "L-09c06c973deb6d6b08a6",
+      "path": "DDA+Dynamic+Load Page on Demand.xmind > FUN > Complicated Filter Target Filter > A->B, A->C, B->D, C->D > only D target the grid",
+      "raw_path": "DDA+Dynamic+Load Page on Demand.xmind > FUN > Complicated Filter Target Filter > A->B, A->C, B->D, C->D > only D target the grid",
+      "source_node_id": "N-09c06c973deb6d6b08a6",
+      "text": "only D target the grid"
+    },
+    {
+      "attachment_id": "att6503956583",
+      "attachment_version": 2,
+      "expanded_path": "DDA (Direct Data Access)+Dynamic+Load Page on Demand.xmind > FUN > Complicated Filter Target Filter > A->A > one in FP, one is ICS (In canvas selector)",
+      "glossary_snapshot_digest": "sha256:51ccc92a774a0404244cfb988c0a7295ee40ddd633d07129e779e3b2e4eda4c7",
+      "id": "L-5ae5f2d7b575d9dbcfcc",
+      "path": "DDA+Dynamic+Load Page on Demand.xmind > FUN > Complicated Filter Target Filter > A->A > one in FP, one is ICS",
+      "raw_path": "DDA+Dynamic+Load Page on Demand.xmind > FUN > Complicated Filter Target Filter > A->A > one in FP, one is ICS",
+      "source_node_id": "N-5ae5f2d7b575d9dbcfcc",
+      "text": "one in FP, one is ICS (In canvas selector)"
+    },
+    {
+      "attachment_id": "att6503956583",
+      "attachment_version": 2,
+      "expanded_path": "DDA (Direct Data Access)+Dynamic+Load Page on Demand.xmind > FUN > Complicated Filter Target Filter > all dynamic is low risk, partial dynamic is high risk",
+      "glossary_snapshot_digest": "sha256:51ccc92a774a0404244cfb988c0a7295ee40ddd633d07129e779e3b2e4eda4c7",
+      "id": "L-fa3059b6710b92bd09d0",
+      "path": "DDA+Dynamic+Load Page on Demand.xmind > FUN > Complicated Filter Target Filter > all dynamic is low risk, partial dynamic is high risk",
+      "raw_path": "DDA+Dynamic+Load Page on Demand.xmind > FUN > Complicated Filter Target Filter > all dynamic is low risk, partial dynamic is high risk",
+      "source_node_id": "N-fa3059b6710b92bd09d0",
+      "text": "all dynamic is low risk, partial dynamic is high risk"
+    },
+    {
+      "attachment_id": "att6503956583",
+      "attachment_version": 2,
+      "expanded_path": "DDA (Direct Data Access)+Dynamic+Load Page on Demand.xmind > FUN > Global Filter > dossier-level filter",
+      "glossary_snapshot_digest": "sha256:51ccc92a774a0404244cfb988c0a7295ee40ddd633d07129e779e3b2e4eda4c7",
+      "id": "L-1f28bbee565a36d3ea68",
+      "path": "DDA+Dynamic+Load Page on Demand.xmind > FUN > Global Filter > dossier-level filter",
+      "raw_path": "DDA+Dynamic+Load Page on Demand.xmind > FUN > Global Filter > dossier-level filter",
+      "source_node_id": "N-1f28bbee565a36d3ea68",
+      "text": "dossier-level filter"
+    },
+    {
+      "attachment_id": "att6503956583",
+      "attachment_version": 2,
+      "expanded_path": "DDA (Direct Data Access)+Dynamic+Load Page on Demand.xmind > FUN > Global Filter > global ICS (In canvas selector)",
+      "glossary_snapshot_digest": "sha256:51ccc92a774a0404244cfb988c0a7295ee40ddd633d07129e779e3b2e4eda4c7",
+      "id": "L-2a12b809e8b9254fbd9a",
+      "path": "DDA+Dynamic+Load Page on Demand.xmind > FUN > Global Filter > global ICS",
+      "raw_path": "DDA+Dynamic+Load Page on Demand.xmind > FUN > Global Filter > global ICS",
+      "source_node_id": "N-2a12b809e8b9254fbd9a",
+      "text": "global ICS (In canvas selector)"
+    },
+    {
+      "attachment_id": "att6503956583",
+      "attachment_version": 2,
+      "expanded_path": "DDA (Direct Data Access)+Dynamic+Load Page on Demand.xmind > FUN > Global Filter > follow on demand setting",
+      "glossary_snapshot_digest": "sha256:51ccc92a774a0404244cfb988c0a7295ee40ddd633d07129e779e3b2e4eda4c7",
+      "id": "L-e7e56a822d9f394aadde",
+      "path": "DDA+Dynamic+Load Page on Demand.xmind > FUN > Global Filter > follow on demand setting",
+      "raw_path": "DDA+Dynamic+Load Page on Demand.xmind > FUN > Global Filter > follow on demand setting",
+      "source_node_id": "N-e7e56a822d9f394aadde",
+      "text": "follow on demand setting"
+    },
+    {
+      "attachment_id": "att6503956583",
+      "attachment_version": 2,
+      "expanded_path": "DDA (Direct Data Access)+Dynamic+Load Page on Demand.xmind > FUN > Filter context menu > Sort > interact with dynamic",
+      "glossary_snapshot_digest": "sha256:51ccc92a774a0404244cfb988c0a7295ee40ddd633d07129e779e3b2e4eda4c7",
+      "id": "L-1e55fcb6a9b1a81e35d1",
+      "path": "DDA+Dynamic+Load Page on Demand.xmind > FUN > Filter context menu > Sort > interact with dynamic",
+      "raw_path": "DDA+Dynamic+Load Page on Demand.xmind > FUN > Filter context menu > Sort > interact with dynamic",
+      "source_node_id": "N-1e55fcb6a9b1a81e35d1",
+      "text": "interact with dynamic"
+    },
+    {
+      "attachment_id": "att6503956583",
+      "attachment_version": 2,
+      "expanded_path": "DDA (Direct Data Access)+Dynamic+Load Page on Demand.xmind > FUN > Filter context menu > include/exclude",
+      "glossary_snapshot_digest": "sha256:51ccc92a774a0404244cfb988c0a7295ee40ddd633d07129e779e3b2e4eda4c7",
+      "id": "L-53c52e4cf9bce416f3e7",
+      "path": "DDA+Dynamic+Load Page on Demand.xmind > FUN > Filter context menu > include/exclude",
+      "raw_path": "DDA+Dynamic+Load Page on Demand.xmind > FUN > Filter context menu > include/exclude",
+      "source_node_id": "N-53c52e4cf9bce416f3e7",
+      "text": "include/exclude"
+    },
+    {
+      "attachment_id": "att6503956583",
+      "attachment_version": 2,
+      "expanded_path": "DDA (Direct Data Access)+Dynamic+Load Page on Demand.xmind > FUN > Filter context menu > Limit Element source",
+      "glossary_snapshot_digest": "sha256:51ccc92a774a0404244cfb988c0a7295ee40ddd633d07129e779e3b2e4eda4c7",
+      "id": "L-98b9ebe59e891c5799c8",
+      "path": "DDA+Dynamic+Load Page on Demand.xmind > FUN > Filter context menu > Limit Element source",
+      "raw_path": "DDA+Dynamic+Load Page on Demand.xmind > FUN > Filter context menu > Limit Element source",
+      "source_node_id": "N-98b9ebe59e891c5799c8",
+      "text": "Limit Element source"
+    },
+    {
+      "attachment_id": "att6503956583",
+      "attachment_version": 2,
+      "expanded_path": "DDA (Direct Data Access)+Dynamic+Load Page on Demand.xmind > FUN > Filter context menu > Select Target > Update targets automatically",
+      "glossary_snapshot_digest": "sha256:51ccc92a774a0404244cfb988c0a7295ee40ddd633d07129e779e3b2e4eda4c7",
+      "id": "L-ee01b5a44f2c7b826d3d",
+      "path": "DDA+Dynamic+Load Page on Demand.xmind > FUN > Filter context menu > Select Target > Update targets automatically",
+      "raw_path": "DDA+Dynamic+Load Page on Demand.xmind > FUN > Filter context menu > Select Target > Update targets automatically",
+      "source_node_id": "N-ee01b5a44f2c7b826d3d",
+      "text": "Update targets automatically"
+    },
+    {
+      "attachment_id": "att6503956583",
+      "attachment_version": 2,
+      "expanded_path": "DDA (Direct Data Access)+Dynamic+Load Page on Demand.xmind > FUN > object type > normal attribute > data type > number/string",
+      "glossary_snapshot_digest": "sha256:51ccc92a774a0404244cfb988c0a7295ee40ddd633d07129e779e3b2e4eda4c7",
+      "id": "L-8fe3af69dc3e861810f3",
+      "path": "DDA+Dynamic+Load Page on Demand.xmind > FUN > object type > normal attribute > data type > number/string",
+      "raw_path": "DDA+Dynamic+Load Page on Demand.xmind > FUN > object type > normal attribute > data type > number/string",
+      "source_node_id": "N-8fe3af69dc3e861810f3",
+      "text": "number/string"
+    },
+    {
+      "attachment_id": "att6503956583",
+      "attachment_version": 2,
+      "expanded_path": "DDA (Direct Data Access)+Dynamic+Load Page on Demand.xmind > FUN > object type > normal attribute > data type > date > When the filter is calendar, cannot set dynamic on, but can be targeted by a dynamic default filter",
+      "glossary_snapshot_digest": "sha256:51ccc92a774a0404244cfb988c0a7295ee40ddd633d07129e779e3b2e4eda4c7",
+      "id": "L-86c3f0aab698fa92a78b",
+      "path": "DDA+Dynamic+Load Page on Demand.xmind > FUN > object type > normal attribute > data type > date > When the filter is calendar, cannot set dynamic on, but can be targeted by a dynamic default filter",
+      "raw_path": "DDA+Dynamic+Load Page on Demand.xmind > FUN > object type > normal attribute > data type > date > When the filter is calendar, cannot set dynamic on, but can be targeted by a dynamic default filter",
+      "source_node_id": "N-86c3f0aab698fa92a78b",
+      "text": "When the filter is calendar, cannot set dynamic on, but can be targeted by a dynamic default filter"
+    },
+    {
+      "attachment_id": "att6503956583",
+      "attachment_version": 2,
+      "expanded_path": "DDA (Direct Data Access)+Dynamic+Load Page on Demand.xmind > FUN > object type > normal attribute > attribute set the document-linking",
+      "glossary_snapshot_digest": "sha256:51ccc92a774a0404244cfb988c0a7295ee40ddd633d07129e779e3b2e4eda4c7",
+      "id": "L-1cfafe139dfd2e8e314a",
+      "path": "DDA+Dynamic+Load Page on Demand.xmind > FUN > object type > normal attribute > attribute set the document-linking",
+      "raw_path": "DDA+Dynamic+Load Page on Demand.xmind > FUN > object type > normal attribute > attribute set the document-linking",
+      "source_node_id": "N-1cfafe139dfd2e8e314a",
+      "text": "attribute set the document-linking"
+    },
+    {
+      "attachment_id": "att6503956583",
+      "attachment_version": 2,
+      "expanded_path": "DDA (Direct Data Access)+Dynamic+Load Page on Demand.xmind > FUN > object type > DA (Derived Attribute)",
+      "glossary_snapshot_digest": "sha256:51ccc92a774a0404244cfb988c0a7295ee40ddd633d07129e779e3b2e4eda4c7",
+      "id": "L-29a0602384b7eec9e84a",
+      "path": "DDA+Dynamic+Load Page on Demand.xmind > FUN > object type > DA",
+      "raw_path": "DDA+Dynamic+Load Page on Demand.xmind > FUN > object type > DA",
+      "source_node_id": "N-29a0602384b7eec9e84a",
+      "text": "DA (Derived Attribute)"
+    },
+    {
+      "attachment_id": "att6503956583",
+      "attachment_version": 2,
+      "expanded_path": "DDA (Direct Data Access)+Dynamic+Load Page on Demand.xmind > FUN > object type > NDE (New derived element)",
+      "glossary_snapshot_digest": "sha256:51ccc92a774a0404244cfb988c0a7295ee40ddd633d07129e779e3b2e4eda4c7",
+      "id": "L-a098146abaebc5231273",
+      "path": "DDA+Dynamic+Load Page on Demand.xmind > FUN > object type > NDE",
+      "raw_path": "DDA+Dynamic+Load Page on Demand.xmind > FUN > object type > NDE",
+      "source_node_id": "N-a098146abaebc5231273",
+      "text": "NDE (New derived element)"
+    },
+    {
+      "attachment_id": "att6503956583",
+      "attachment_version": 2,
+      "expanded_path": "DDA (Direct Data Access)+Dynamic+Load Page on Demand.xmind > FUN > object type > old DE",
+      "glossary_snapshot_digest": "sha256:51ccc92a774a0404244cfb988c0a7295ee40ddd633d07129e779e3b2e4eda4c7",
+      "id": "L-0fcdb44da2c9f0d635d7",
+      "path": "DDA+Dynamic+Load Page on Demand.xmind > FUN > object type > old DE",
+      "raw_path": "DDA+Dynamic+Load Page on Demand.xmind > FUN > object type > old DE",
+      "source_node_id": "N-0fcdb44da2c9f0d635d7",
+      "text": "old DE"
+    },
+    {
+      "attachment_id": "att6503956583",
+      "attachment_version": 2,
+      "expanded_path": "DDA (Direct Data Access)+Dynamic+Load Page on Demand.xmind > FUN > object type > Element Parameter > normal attribute > data type > number",
+      "glossary_snapshot_digest": "sha256:51ccc92a774a0404244cfb988c0a7295ee40ddd633d07129e779e3b2e4eda4c7",
+      "id": "L-d80aeac63f65dc71009e",
+      "path": "DDA+Dynamic+Load Page on Demand.xmind > FUN > object type > Element Parameter > normal attribute > data type > number",
+      "raw_path": "DDA+Dynamic+Load Page on Demand.xmind > FUN > object type > Element Parameter > normal attribute > data type > number",
+      "source_node_id": "N-d80aeac63f65dc71009e",
+      "text": "number"
+    },
+    {
+      "attachment_id": "att6503956583",
+      "attachment_version": 2,
+      "expanded_path": "DDA (Direct Data Access)+Dynamic+Load Page on Demand.xmind > FUN > object type > Element Parameter > normal attribute > data type > date",
+      "glossary_snapshot_digest": "sha256:51ccc92a774a0404244cfb988c0a7295ee40ddd633d07129e779e3b2e4eda4c7",
+      "id": "L-31e8d4c551070af35ede",
+      "path": "DDA+Dynamic+Load Page on Demand.xmind > FUN > object type > Element Parameter > normal attribute > data type > date",
+      "raw_path": "DDA+Dynamic+Load Page on Demand.xmind > FUN > object type > Element Parameter > normal attribute > data type > date",
+      "source_node_id": "N-31e8d4c551070af35ede",
+      "text": "date"
+    },
+    {
+      "attachment_id": "att6503956583",
+      "attachment_version": 2,
+      "expanded_path": "DDA (Direct Data Access)+Dynamic+Load Page on Demand.xmind > FUN > object type > Element Parameter > normal attribute > data type > string",
+      "glossary_snapshot_digest": "sha256:51ccc92a774a0404244cfb988c0a7295ee40ddd633d07129e779e3b2e4eda4c7",
+      "id": "L-bbbddefb494a74870f05",
+      "path": "DDA+Dynamic+Load Page on Demand.xmind > FUN > object type > Element Parameter > normal attribute > data type > string",
+      "raw_path": "DDA+Dynamic+Load Page on Demand.xmind > FUN > object type > Element Parameter > normal attribute > data type > string",
+      "source_node_id": "N-bbbddefb494a74870f05",
+      "text": "string"
+    },
+    {
+      "attachment_id": "att6503956583",
+      "attachment_version": 2,
+      "expanded_path": "DDA (Direct Data Access)+Dynamic+Load Page on Demand.xmind > FUN > object type > Element Parameter > DA (Derived Attribute)",
+      "glossary_snapshot_digest": "sha256:51ccc92a774a0404244cfb988c0a7295ee40ddd633d07129e779e3b2e4eda4c7",
+      "id": "L-0f3f4d3eeb400257ef7a",
+      "path": "DDA+Dynamic+Load Page on Demand.xmind > FUN > object type > Element Parameter > DA",
+      "raw_path": "DDA+Dynamic+Load Page on Demand.xmind > FUN > object type > Element Parameter > DA",
+      "source_node_id": "N-0f3f4d3eeb400257ef7a",
+      "text": "DA (Derived Attribute)"
+    },
+    {
+      "attachment_id": "att6503956583",
+      "attachment_version": 2,
+      "expanded_path": "DDA (Direct Data Access)+Dynamic+Load Page on Demand.xmind > FUN > Contextual linking > pass the dynamic filter selections",
+      "glossary_snapshot_digest": "sha256:51ccc92a774a0404244cfb988c0a7295ee40ddd633d07129e779e3b2e4eda4c7",
+      "id": "L-6a584554058af368f0b3",
+      "path": "DDA+Dynamic+Load Page on Demand.xmind > FUN > Contextual linking > pass the dynamic filter selections",
+      "raw_path": "DDA+Dynamic+Load Page on Demand.xmind > FUN > Contextual linking > pass the dynamic filter selections",
+      "source_node_id": "N-6a584554058af368f0b3",
+      "text": "pass the dynamic filter selections"
+    },
+    {
+      "attachment_id": "att6503956583",
+      "attachment_version": 2,
+      "expanded_path": "DDA (Direct Data Access)+Dynamic+Load Page on Demand.xmind > FUN > Export > PDF",
+      "glossary_snapshot_digest": "sha256:51ccc92a774a0404244cfb988c0a7295ee40ddd633d07129e779e3b2e4eda4c7",
+      "id": "L-67dd4a576a7710677e90",
+      "path": "DDA+Dynamic+Load Page on Demand.xmind > FUN > Export > PDF",
+      "raw_path": "DDA+Dynamic+Load Page on Demand.xmind > FUN > Export > PDF",
+      "source_node_id": "N-67dd4a576a7710677e90",
+      "text": "PDF"
+    },
+    {
+      "attachment_id": "att6503956583",
+      "attachment_version": 2,
+      "expanded_path": "DDA (Direct Data Access)+Dynamic+Load Page on Demand.xmind > FUN > Export > CSV",
+      "glossary_snapshot_digest": "sha256:51ccc92a774a0404244cfb988c0a7295ee40ddd633d07129e779e3b2e4eda4c7",
+      "id": "L-1eaae97583dc428c33fc",
+      "path": "DDA+Dynamic+Load Page on Demand.xmind > FUN > Export > CSV",
+      "raw_path": "DDA+Dynamic+Load Page on Demand.xmind > FUN > Export > CSV",
+      "source_node_id": "N-1eaae97583dc428c33fc",
+      "text": "CSV"
+    },
+    {
+      "attachment_id": "att6503956583",
+      "attachment_version": 2,
+      "expanded_path": "DDA (Direct Data Access)+Dynamic+Load Page on Demand.xmind > FUN > Export > Excel",
+      "glossary_snapshot_digest": "sha256:51ccc92a774a0404244cfb988c0a7295ee40ddd633d07129e779e3b2e4eda4c7",
+      "id": "L-6b85595caf34a4ac53ad",
+      "path": "DDA+Dynamic+Load Page on Demand.xmind > FUN > Export > Excel",
+      "raw_path": "DDA+Dynamic+Load Page on Demand.xmind > FUN > Export > Excel",
+      "source_node_id": "N-6b85595caf34a4ac53ad",
+      "text": "Excel"
+    },
+    {
+      "attachment_id": "att6503956583",
+      "attachment_version": 2,
+      "expanded_path": "DDA (Direct Data Access)+Dynamic+Load Page on Demand.xmind > FUN > Export > load page on demand > export outside",
+      "glossary_snapshot_digest": "sha256:51ccc92a774a0404244cfb988c0a7295ee40ddd633d07129e779e3b2e4eda4c7",
+      "id": "L-b29fb6969d65982b5182",
+      "path": "DDA+Dynamic+Load Page on Demand.xmind > FUN > Export > load page on demand > export outside",
+      "raw_path": "DDA+Dynamic+Load Page on Demand.xmind > FUN > Export > load page on demand > export outside",
+      "source_node_id": "N-b29fb6969d65982b5182",
+      "text": "export outside"
+    },
+    {
+      "attachment_id": "att6503956583",
+      "attachment_version": 2,
+      "expanded_path": "DDA (Direct Data Access)+Dynamic+Load Page on Demand.xmind > FUN > Export > load page on demand > open the dashboard, export the page which is not viewed",
+      "glossary_snapshot_digest": "sha256:51ccc92a774a0404244cfb988c0a7295ee40ddd633d07129e779e3b2e4eda4c7",
+      "id": "L-ed116d3740f345b210f8",
+      "path": "DDA+Dynamic+Load Page on Demand.xmind > FUN > Export > load page on demand > open the dashboard, export the page which is not viewed",
+      "raw_path": "DDA+Dynamic+Load Page on Demand.xmind > FUN > Export > load page on demand > open the dashboard, export the page which is not viewed",
+      "source_node_id": "N-ed116d3740f345b210f8",
+      "text": "open the dashboard, export the page which is not viewed"
+    },
+    {
+      "attachment_id": "att6503956583",
+      "attachment_version": 2,
+      "expanded_path": "DDA (Direct Data Access)+Dynamic+Load Page on Demand.xmind > FUN > Export > load panel on demand > export current panel",
+      "glossary_snapshot_digest": "sha256:51ccc92a774a0404244cfb988c0a7295ee40ddd633d07129e779e3b2e4eda4c7",
+      "id": "L-336c7a134bfebe05d25a",
+      "path": "DDA+Dynamic+Load Page on Demand.xmind > FUN > Export > load panel on demand > export current panel",
+      "raw_path": "DDA+Dynamic+Load Page on Demand.xmind > FUN > Export > load panel on demand > export current panel",
+      "source_node_id": "N-336c7a134bfebe05d25a",
+      "text": "export current panel"
+    },
+    {
+      "attachment_id": "att6503956583",
+      "attachment_version": 2,
+      "expanded_path": "DDA (Direct Data Access)+Dynamic+Load Page on Demand.xmind > FUN > Export > load panel on demand > export invisible panel",
+      "glossary_snapshot_digest": "sha256:51ccc92a774a0404244cfb988c0a7295ee40ddd633d07129e779e3b2e4eda4c7",
+      "id": "L-a2a277a9d720b14ba2f7",
+      "path": "DDA+Dynamic+Load Page on Demand.xmind > FUN > Export > load panel on demand > export invisible panel",
+      "raw_path": "DDA+Dynamic+Load Page on Demand.xmind > FUN > Export > load panel on demand > export invisible panel",
+      "source_node_id": "N-a2a277a9d720b14ba2f7",
+      "text": "export invisible panel"
+    },
+    {
+      "attachment_id": "att6503956583",
+      "attachment_version": 2,
+      "expanded_path": "DDA (Direct Data Access)+Dynamic+Load Page on Demand.xmind > FUN > undo/redo",
+      "glossary_snapshot_digest": "sha256:51ccc92a774a0404244cfb988c0a7295ee40ddd633d07129e779e3b2e4eda4c7",
+      "id": "L-20f9ea2ec44bd28aaccd",
+      "path": "DDA+Dynamic+Load Page on Demand.xmind > FUN > undo/redo",
+      "raw_path": "DDA+Dynamic+Load Page on Demand.xmind > FUN > undo/redo",
+      "source_node_id": "N-20f9ea2ec44bd28aaccd",
+      "text": "undo/redo"
+    },
+    {
+      "attachment_id": "att6503956583",
+      "attachment_version": 2,
+      "expanded_path": "DDA (Direct Data Access)+Dynamic+Load Page on Demand.xmind > Platform certification > Clients > Library consumption mode [S]",
+      "glossary_snapshot_digest": "sha256:51ccc92a774a0404244cfb988c0a7295ee40ddd633d07129e779e3b2e4eda4c7",
+      "id": "L-9d98b702bc5abf4f68d5",
+      "path": "DDA+Dynamic+Load Page on Demand.xmind > Platform certification > Clients > Library consumption mode [S]",
+      "raw_path": "DDA+Dynamic+Load Page on Demand.xmind > Platform certification > Clients > Library consumption mode [S]",
+      "source_node_id": "N-9d98b702bc5abf4f68d5",
+      "text": "Library consumption mode [S]"
+    },
+    {
+      "attachment_id": "att6503956583",
+      "attachment_version": 2,
+      "expanded_path": "DDA (Direct Data Access)+Dynamic+Load Page on Demand.xmind > Platform certification > Clients > Only Consumption mode > authoring mode should no be impacted",
+      "glossary_snapshot_digest": "sha256:51ccc92a774a0404244cfb988c0a7295ee40ddd633d07129e779e3b2e4eda4c7",
+      "id": "L-ff9392e6bd4463565c9e",
+      "path": "DDA+Dynamic+Load Page on Demand.xmind > Platform certification > Clients > Only Consumption mode > authoring mode should no be impacted",
+      "raw_path": "DDA+Dynamic+Load Page on Demand.xmind > Platform certification > Clients > Only Consumption mode > authoring mode should no be impacted",
+      "source_node_id": "N-ff9392e6bd4463565c9e",
+      "text": "authoring mode should no be impacted"
+    },
+    {
+      "attachment_id": "att6503956583",
+      "attachment_version": 2,
+      "expanded_path": "DDA (Direct Data Access)+Dynamic+Load Page on Demand.xmind > Platform certification > Clients > Library Authoring",
+      "glossary_snapshot_digest": "sha256:51ccc92a774a0404244cfb988c0a7295ee40ddd633d07129e779e3b2e4eda4c7",
+      "id": "L-d4f65298b356f3498bf9",
+      "path": "DDA+Dynamic+Load Page on Demand.xmind > Platform certification > Clients > Library Authoring",
+      "raw_path": "DDA+Dynamic+Load Page on Demand.xmind > Platform certification > Clients > Library Authoring",
+      "source_node_id": "N-d4f65298b356f3498bf9",
+      "text": "Library Authoring"
+    },
+    {
+      "attachment_id": "att6503956583",
+      "attachment_version": 2,
+      "expanded_path": "DDA (Direct Data Access)+Dynamic+Load Page on Demand.xmind > Platform certification > Clients > BI Web",
+      "glossary_snapshot_digest": "sha256:51ccc92a774a0404244cfb988c0a7295ee40ddd633d07129e779e3b2e4eda4c7",
+      "id": "L-09b402ed4e83cdbbfb20",
+      "path": "DDA+Dynamic+Load Page on Demand.xmind > Platform certification > Clients > BI Web",
+      "raw_path": "DDA+Dynamic+Load Page on Demand.xmind > Platform certification > Clients > BI Web",
+      "source_node_id": "N-09b402ed4e83cdbbfb20",
+      "text": "BI Web"
+    },
+    {
+      "attachment_id": "att6503956583",
+      "attachment_version": 2,
+      "expanded_path": "DDA (Direct Data Access)+Dynamic+Load Page on Demand.xmind > Platform certification > Clients > Windows Workstation",
+      "glossary_snapshot_digest": "sha256:51ccc92a774a0404244cfb988c0a7295ee40ddd633d07129e779e3b2e4eda4c7",
+      "id": "L-d63ef8d48883b522e496",
+      "path": "DDA+Dynamic+Load Page on Demand.xmind > Platform certification > Clients > Windows Workstation",
+      "raw_path": "DDA+Dynamic+Load Page on Demand.xmind > Platform certification > Clients > Windows Workstation",
+      "source_node_id": "N-d63ef8d48883b522e496",
+      "text": "Windows Workstation"
+    },
+    {
+      "attachment_id": "att6503956583",
+      "attachment_version": 2,
+      "expanded_path": "DDA (Direct Data Access)+Dynamic+Load Page on Demand.xmind > Platform certification > Browser > Edge",
+      "glossary_snapshot_digest": "sha256:51ccc92a774a0404244cfb988c0a7295ee40ddd633d07129e779e3b2e4eda4c7",
+      "id": "L-fd9b0fdb1e62a899b35e",
+      "path": "DDA+Dynamic+Load Page on Demand.xmind > Platform certification > Browser > Edge",
+      "raw_path": "DDA+Dynamic+Load Page on Demand.xmind > Platform certification > Browser > Edge",
+      "source_node_id": "N-fd9b0fdb1e62a899b35e",
+      "text": "Edge"
+    },
+    {
+      "attachment_id": "att6503956583",
+      "attachment_version": 2,
+      "expanded_path": "DDA (Direct Data Access)+Dynamic+Load Page on Demand.xmind > Platform certification > Browser > Chrome",
+      "glossary_snapshot_digest": "sha256:51ccc92a774a0404244cfb988c0a7295ee40ddd633d07129e779e3b2e4eda4c7",
+      "id": "L-63c888a9a19940fc3435",
+      "path": "DDA+Dynamic+Load Page on Demand.xmind > Platform certification > Browser > Chrome",
+      "raw_path": "DDA+Dynamic+Load Page on Demand.xmind > Platform certification > Browser > Chrome",
+      "source_node_id": "N-63c888a9a19940fc3435",
+      "text": "Chrome"
+    },
+    {
+      "attachment_id": "att6503956583",
+      "attachment_version": 2,
+      "expanded_path": "DDA (Direct Data Access)+Dynamic+Load Page on Demand.xmind > Platform certification > Browser > Safari",
+      "glossary_snapshot_digest": "sha256:51ccc92a774a0404244cfb988c0a7295ee40ddd633d07129e779e3b2e4eda4c7",
+      "id": "L-6baa57ea2eb90932db69",
+      "path": "DDA+Dynamic+Load Page on Demand.xmind > Platform certification > Browser > Safari",
+      "raw_path": "DDA+Dynamic+Load Page on Demand.xmind > Platform certification > Browser > Safari",
+      "source_node_id": "N-6baa57ea2eb90932db69",
+      "text": "Safari"
+    },
+    {
+      "attachment_id": "att6503956583",
+      "attachment_version": 2,
+      "expanded_path": "DDA (Direct Data Access)+Dynamic+Load Page on Demand.xmind > Platform certification > Embedding > Native",
+      "glossary_snapshot_digest": "sha256:51ccc92a774a0404244cfb988c0a7295ee40ddd633d07129e779e3b2e4eda4c7",
+      "id": "L-07cb311100d810def189",
+      "path": "DDA+Dynamic+Load Page on Demand.xmind > Platform certification > Embedding > Native",
+      "raw_path": "DDA+Dynamic+Load Page on Demand.xmind > Platform certification > Embedding > Native",
+      "source_node_id": "N-07cb311100d810def189",
+      "text": "Native"
+    },
+    {
+      "attachment_id": "att6503956583",
+      "attachment_version": 2,
+      "expanded_path": "DDA (Direct Data Access)+Dynamic+Load Page on Demand.xmind > Platform certification > Embedding > iFrame",
+      "glossary_snapshot_digest": "sha256:51ccc92a774a0404244cfb988c0a7295ee40ddd633d07129e779e3b2e4eda4c7",
+      "id": "L-b92accfb9ee40125db6d",
+      "path": "DDA+Dynamic+Load Page on Demand.xmind > Platform certification > Embedding > iFrame",
+      "raw_path": "DDA+Dynamic+Load Page on Demand.xmind > Platform certification > Embedding > iFrame",
+      "source_node_id": "N-b92accfb9ee40125db6d",
+      "text": "iFrame"
+    },
+    {
+      "attachment_id": "att6503956583",
+      "attachment_version": 2,
+      "expanded_path": "DDA (Direct Data Access)+Dynamic+Load Page on Demand.xmind > Platform certification > Mobile app > iOS Library App > out of scope",
+      "glossary_snapshot_digest": "sha256:51ccc92a774a0404244cfb988c0a7295ee40ddd633d07129e779e3b2e4eda4c7",
+      "id": "L-b4f99cfffae34524cb17",
+      "path": "DDA+Dynamic+Load Page on Demand.xmind > Platform certification > Mobile app > iOS Library App > out of scope",
+      "raw_path": "DDA+Dynamic+Load Page on Demand.xmind > Platform certification > Mobile app > iOS Library App > out of scope",
+      "source_node_id": "N-b4f99cfffae34524cb17",
+      "text": "out of scope"
+    },
+    {
+      "attachment_id": "att6503956583",
+      "attachment_version": 2,
+      "expanded_path": "DDA (Direct Data Access)+Dynamic+Load Page on Demand.xmind > Platform certification > Mobile app > Android Library APP > initial run",
+      "glossary_snapshot_digest": "sha256:51ccc92a774a0404244cfb988c0a7295ee40ddd633d07129e779e3b2e4eda4c7",
+      "id": "L-8bb9718d5e6c0f69e264",
+      "path": "DDA+Dynamic+Load Page on Demand.xmind > Platform certification > Mobile app > Android Library APP > initial run",
+      "raw_path": "DDA+Dynamic+Load Page on Demand.xmind > Platform certification > Mobile app > Android Library APP > initial run",
+      "source_node_id": "N-8bb9718d5e6c0f69e264",
+      "text": "initial run"
+    },
+    {
+      "attachment_id": "att6503956583",
+      "attachment_version": 2,
+      "expanded_path": "DDA (Direct Data Access)+Dynamic+Load Page on Demand.xmind > Upgrade and Compatibility > only consumption mode",
+      "glossary_snapshot_digest": "sha256:51ccc92a774a0404244cfb988c0a7295ee40ddd633d07129e779e3b2e4eda4c7",
+      "id": "L-555de0b599432468fdd2",
+      "path": "DDA+Dynamic+Load Page on Demand.xmind > Upgrade and Compatibility > only consumption mode",
+      "raw_path": "DDA+Dynamic+Load Page on Demand.xmind > Upgrade and Compatibility > only consumption mode",
+      "source_node_id": "N-555de0b599432468fdd2",
+      "text": "only consumption mode"
+    },
+    {
+      "attachment_id": "att6503956583",
+      "attachment_version": 2,
+      "expanded_path": "DDA (Direct Data Access)+Dynamic+Load Page on Demand.xmind > Upgrade and Compatibility > new android app + old library server",
+      "glossary_snapshot_digest": "sha256:51ccc92a774a0404244cfb988c0a7295ee40ddd633d07129e779e3b2e4eda4c7",
+      "id": "L-41ae8e84f628d588e631",
+      "path": "DDA+Dynamic+Load Page on Demand.xmind > Upgrade and Compatibility > new android app + old library server",
+      "raw_path": "DDA+Dynamic+Load Page on Demand.xmind > Upgrade and Compatibility > new android app + old library server",
+      "source_node_id": "N-41ae8e84f628d588e631",
+      "text": "new android app + old library server"
+    },
+    {
+      "attachment_id": "att6503956583",
+      "attachment_version": 2,
+      "expanded_path": "DDA (Direct Data Access)+Dynamic+Load Page on Demand.xmind > Performance > One chapter contains multiple page, dynamic filter on the filter panel, set load page on demand",
+      "glossary_snapshot_digest": "sha256:51ccc92a774a0404244cfb988c0a7295ee40ddd633d07129e779e3b2e4eda4c7",
+      "id": "L-ece94d09bea1593cf2b5",
+      "path": "DDA+Dynamic+Load Page on Demand.xmind > Performance > One chapter contains multiple page, dynamic filter on the filter panel, set load page on demand",
+      "raw_path": "DDA+Dynamic+Load Page on Demand.xmind > Performance > One chapter contains multiple page, dynamic filter on the filter panel, set load page on demand",
+      "source_node_id": "N-ece94d09bea1593cf2b5",
+      "text": "One chapter contains multiple page, dynamic filter on the filter panel, set load page on demand"
+    },
+    {
+      "attachment_id": "att6503956583",
+      "attachment_version": 2,
+      "expanded_path": "DDA (Direct Data Access)+Dynamic+Load Page on Demand.xmind > Performance > compare the performance with or without this feature",
+      "glossary_snapshot_digest": "sha256:51ccc92a774a0404244cfb988c0a7295ee40ddd633d07129e779e3b2e4eda4c7",
+      "id": "L-bfa77e7ec93469c08158",
+      "path": "DDA+Dynamic+Load Page on Demand.xmind > Performance > compare the performance with or without this feature",
+      "raw_path": "DDA+Dynamic+Load Page on Demand.xmind > Performance > compare the performance with or without this feature",
+      "source_node_id": "N-bfa77e7ec93469c08158",
+      "text": "compare the performance with or without this feature"
+    },
+    {
+      "attachment_id": "att6503956583",
+      "attachment_version": 2,
+      "expanded_path": "DDA (Direct Data Access)+Dynamic+Load Page on Demand.xmind > Performance > test together with incremental rendering feature",
+      "glossary_snapshot_digest": "sha256:51ccc92a774a0404244cfb988c0a7295ee40ddd633d07129e779e3b2e4eda4c7",
+      "id": "L-752e155a473b6afbdaa5",
+      "path": "DDA+Dynamic+Load Page on Demand.xmind > Performance > test together with incremental rendering feature",
+      "raw_path": "DDA+Dynamic+Load Page on Demand.xmind > Performance > test together with incremental rendering feature",
+      "source_node_id": "N-752e155a473b6afbdaa5",
+      "text": "test together with incremental rendering feature"
+    },
+    {
+      "attachment_id": "att6503956583",
+      "attachment_version": 2,
+      "expanded_path": "DDA (Direct Data Access)+Dynamic+Load Page on Demand.xmind > Stability > component level could cover it",
+      "glossary_snapshot_digest": "sha256:51ccc92a774a0404244cfb988c0a7295ee40ddd633d07129e779e3b2e4eda4c7",
+      "id": "L-34446ac8d26e5e0a4012",
+      "path": "DDA+Dynamic+Load Page on Demand.xmind > Stability > component level could cover it",
+      "raw_path": "DDA+Dynamic+Load Page on Demand.xmind > Stability > component level could cover it",
+      "source_node_id": "N-34446ac8d26e5e0a4012",
+      "text": "component level could cover it"
+    },
+    {
+      "attachment_id": "att6503956583",
+      "attachment_version": 2,
+      "expanded_path": "DDA (Direct Data Access)+Dynamic+Load Page on Demand.xmind > SIM/Accessibility/i18n/security > NA (normal attribute)",
+      "glossary_snapshot_digest": "sha256:51ccc92a774a0404244cfb988c0a7295ee40ddd633d07129e779e3b2e4eda4c7",
+      "id": "L-6336c1ab937c41d9dd45",
+      "path": "DDA+Dynamic+Load Page on Demand.xmind > SIM/Accessibility/i18n/security > NA",
+      "raw_path": "DDA+Dynamic+Load Page on Demand.xmind > SIM/Accessibility/i18n/security > NA",
+      "source_node_id": "N-6336c1ab937c41d9dd45",
+      "text": "NA (normal attribute)"
+    }
+  ],
+  "obligations": [
+    {
+      "obligation_id": "O-0001",
+      "source_leaf_id": "L-ad2967583f30e80ecda0",
+      "source_path": "DDA+Dynamic+Load Page on Demand.xmind > Note > Design",
+      "statement": "Design"
+    },
+    {
+      "obligation_id": "O-0002",
+      "source_leaf_id": "L-65457d92482491ae8198",
+      "source_path": "DDA+Dynamic+Load Page on Demand.xmind > E2E [F] > Create a dashboard with multiple page in one chapter, load page on demand > Add a filter to the filter panel and set as dynamic on > Run the dashboard in consumption mode > Verify the data is correct",
+      "statement": "Verify the data is correct"
+    },
+    {
+      "obligation_id": "O-0003",
+      "source_leaf_id": "L-f93cd2c5185a84b68313",
+      "source_path": "DDA+Dynamic+Load Page on Demand.xmind > E2E [F] > Create a dashboard with multiple page in one chapter, load page on demand > Add a filter to the filter panel and set as dynamic on > Run the dashboard in consumption mode > only current page is calculated",
+      "statement": "only current page is calculated"
+    },
+    {
+      "obligation_id": "O-0004",
+      "source_leaf_id": "L-65180649fc51876074f4",
+      "source_path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > load page on demand enabled > Incremental Render enabled",
+      "statement": "Incremental Render enabled"
+    },
+    {
+      "obligation_id": "O-0005",
+      "source_leaf_id": "L-ee163834b938d8df6c17",
+      "source_path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Filter type > Set as dynamic on",
+      "statement": "Set as dynamic on"
+    },
+    {
+      "obligation_id": "O-0006",
+      "source_leaf_id": "L-cd890df31e8074c0b86e",
+      "source_path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Filter type > UC",
+      "statement": "UC"
+    },
+    {
+      "obligation_id": "O-0007",
+      "source_leaf_id": "L-09d9463b867261a55991",
+      "source_path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Filter type > Element Parameter",
+      "statement": "Element Parameter"
+    },
+    {
+      "obligation_id": "O-0008",
+      "source_leaf_id": "L-d0da80af7c14c54674d7",
+      "source_path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Filter type > CGB > should no impact",
+      "statement": "should no impact"
+    },
+    {
+      "obligation_id": "O-0009",
+      "source_leaf_id": "L-5c6217d5a0f9f65c9a26",
+      "source_path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Dataset type > DDA dummy dataset",
+      "statement": "DDA (Direct Data Access) dummy dataset"
+    },
+    {
+      "obligation_id": "O-0010",
+      "source_leaf_id": "L-fda315a9711f32876411",
+      "source_path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Dataset type > In-memory + DDA",
+      "statement": "In-memory + DDA (Direct Data Access)"
+    },
+    {
+      "obligation_id": "O-0011",
+      "source_leaf_id": "L-7ad6ee756de0036c0777",
+      "source_path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Dataset type > DDA DI cube",
+      "statement": "DDA (Direct Data Access) DI cube"
+    },
+    {
+      "obligation_id": "O-0012",
+      "source_leaf_id": "L-7f044171e9fd9c865741",
+      "source_path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Filter Location > Filter panel",
+      "statement": "Filter panel"
+    },
+    {
+      "obligation_id": "O-0013",
+      "source_leaf_id": "L-4607a1710eb1bc377eec",
+      "source_path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Filter Location > ICS > panel > invisible panel",
+      "statement": "invisible panel"
+    },
+    {
+      "obligation_id": "O-0014",
+      "source_leaf_id": "L-da6a1dbaa3e5e381e127",
+      "source_path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Filter Location > ICS > panel > current panel",
+      "statement": "current panel"
+    },
+    {
+      "obligation_id": "O-0015",
+      "source_leaf_id": "L-e85ee6651f01f04a5d7e",
+      "source_path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Filter Location > ICS > Page > invisible page",
+      "statement": "invisible page"
+    },
+    {
+      "obligation_id": "O-0016",
+      "source_leaf_id": "L-e1df8cea6eb430bab2d8",
+      "source_path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Filter Location > ICS > Page > current page",
+      "statement": "current page"
+    },
+    {
+      "obligation_id": "O-0017",
+      "source_leaf_id": "L-4271eb30f8d0668f5663",
+      "source_path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Filter Location > ICS > Page > Parameter selector",
+      "statement": "Parameter selector"
+    },
+    {
+      "obligation_id": "O-0018",
+      "source_leaf_id": "L-22a73ae16c8511265472",
+      "source_path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Filter Location > ICS > Panel Stack > normal Panel stack",
+      "statement": "normal Panel stack"
+    },
+    {
+      "obligation_id": "O-0019",
+      "source_leaf_id": "L-5ec2ffb8ed61fdcdd46a",
+      "source_path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Filter Location > ICS > Panel Stack > Info windows",
+      "statement": "Info windows"
+    },
+    {
+      "obligation_id": "O-0020",
+      "source_leaf_id": "L-a6f60d3e900e09358e24",
+      "source_path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Filter Location > ICS > Panel Stack > selector panel",
+      "statement": "selector panel"
+    },
+    {
+      "obligation_id": "O-0021",
+      "source_leaf_id": "L-829ddaa1bba8a23e0c2b",
+      "source_path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Filter style > Search box",
+      "statement": "Search box"
+    },
+    {
+      "obligation_id": "O-0022",
+      "source_leaf_id": "L-9f3165266c665330061e",
+      "source_path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Filter style > Check box",
+      "statement": "Check box"
+    },
+    {
+      "obligation_id": "O-0023",
+      "source_leaf_id": "L-92ddf99948dfd058742c",
+      "source_path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Filter style > Calender > cannot set the dynamic, but can be targeted by dynamic filter",
+      "statement": "cannot set the dynamic, but can be targeted by dynamic filter"
+    },
+    {
+      "obligation_id": "O-0024",
+      "source_leaf_id": "L-281fa72839344cdf33d5",
+      "source_path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Filter Design > UC Target UC > all filters are set as dynamic on > has no circular dependencies",
+      "statement": "has no circular dependencies"
+    },
+    {
+      "obligation_id": "O-0025",
+      "source_leaf_id": "L-f399127cb01b831daa45",
+      "source_path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Filter Design > UC Target UC > all filters are set as dynamic on > has circular dependencies",
+      "statement": "has circular dependencies"
+    },
+    {
+      "obligation_id": "O-0026",
+      "source_leaf_id": "L-6f61d93b301dd14bc2a6",
+      "source_path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Filter Design > UC Target UC > Parity filters are set as dynamic on > parent filter set as dynamic on",
+      "statement": "parent filter set as dynamic on"
+    },
+    {
+      "obligation_id": "O-0027",
+      "source_leaf_id": "L-ebad548b47cb4419089b",
+      "source_path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Filter Design > UC Target UC > Parity filters are set as dynamic on > child filter set as dynamic on",
+      "statement": "child filter set as dynamic on"
+    },
+    {
+      "obligation_id": "O-0028",
+      "source_leaf_id": "L-d5428013bec5571880be",
+      "source_path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Filter Design > UC Target CGB > all filters are set as dynamic on",
+      "statement": "all filters are set as dynamic on"
+    },
+    {
+      "obligation_id": "O-0029",
+      "source_leaf_id": "L-3978698616a7996c91df",
+      "source_path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Filter Design > UC Target CGB > Parity filters are set as dynamic on > UC is dynamic on > CGB is unset",
+      "statement": "CGB is unset"
+    },
+    {
+      "obligation_id": "O-0030",
+      "source_leaf_id": "L-f92f08b4a676c78c8991",
+      "source_path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Filter Design > UC Target CGB > Parity filters are set as dynamic on > UC is dynamic on > CGB is chosen",
+      "statement": "CGB is chosen"
+    },
+    {
+      "obligation_id": "O-0031",
+      "source_leaf_id": "L-a6dab8395639da821d35",
+      "source_path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Filter Design > UC Target CGB > Parity filters are set as dynamic on > UC is chosen > CGB is dynamic on",
+      "statement": "CGB is dynamic on"
+    },
+    {
+      "obligation_id": "O-0032",
+      "source_leaf_id": "L-7809fb38fc990c24aa23",
+      "source_path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Filter Design > CGB Target UC > all filters are set as dynamic on",
+      "statement": "all filters are set as dynamic on"
+    },
+    {
+      "obligation_id": "O-0033",
+      "source_leaf_id": "L-0cce1be44b281a091e77",
+      "source_path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Filter Design > CGB Target UC > Parity filters are set as dynamic on > CGB is dynamic on > UC is chosen",
+      "statement": "UC is chosen"
+    },
+    {
+      "obligation_id": "O-0034",
+      "source_leaf_id": "L-d469443c6e1de8472bd6",
+      "source_path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Filter Design > CGB Target UC > Parity filters are set as dynamic on > CGB is chosen > UB is dynamic",
+      "statement": "UB is dynamic"
+    },
+    {
+      "obligation_id": "O-0035",
+      "source_leaf_id": "L-c9bc581f57e7a1f30b10",
+      "source_path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Filter Design > CGB Target UC > Parity filters are set as dynamic on > CGB is unset, UC is dynamic > known limitation",
+      "statement": "known limitation"
+    },
+    {
+      "obligation_id": "O-0036",
+      "source_leaf_id": "L-eb331df00db0cbf3286a",
+      "source_path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Filter Design > UC Target element parameter > all filters are set as dynamic on",
+      "statement": "all filters are set as dynamic on"
+    },
+    {
+      "obligation_id": "O-0037",
+      "source_leaf_id": "L-0916c6abcf17aa0f15cd",
+      "source_path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Filter Design > UC Target element parameter > Parity filters are set as dynamic on > UC is dynamic > element parameter is chosen",
+      "statement": "element parameter is chosen"
+    },
+    {
+      "obligation_id": "O-0038",
+      "source_leaf_id": "L-64fd3e8d0bbd42656b89",
+      "source_path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Filter Design > UC Target element parameter > Parity filters are set as dynamic on > element parameter is dynamic > UC is chosen",
+      "statement": "UC is chosen"
+    },
+    {
+      "obligation_id": "O-0039",
+      "source_leaf_id": "L-730972a086b4793a94ca",
+      "source_path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Filter Design > CGB Target element parameter > all filters are set as dynamic on",
+      "statement": "all filters are set as dynamic on"
+    },
+    {
+      "obligation_id": "O-0040",
+      "source_leaf_id": "L-55801b09550f208a496d",
+      "source_path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Filter Design > CGB Target element parameter > Parity filters are set as dynamic on > CGB is dynamic > element parameter is chosen",
+      "statement": "element parameter is chosen"
+    },
+    {
+      "obligation_id": "O-0041",
+      "source_leaf_id": "L-620d864b4bc758b240c5",
+      "source_path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Filter Design > CGB Target element parameter > Parity filters are set as dynamic on > element parameter is dynamic > CGB is chosen",
+      "statement": "CGB is chosen"
+    },
+    {
+      "obligation_id": "O-0042",
+      "source_leaf_id": "L-997e41238c40daeed248",
+      "source_path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Filter Design > CGB Target element parameter > Parity filters are set as dynamic on > CGB is unset, element parameter is dynamic > known limitation",
+      "statement": "known limitation"
+    },
+    {
+      "obligation_id": "O-0043",
+      "source_leaf_id": "L-3d00c304e1fea9861d7a",
+      "source_path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Dashboard Design > UC > Filter panel > multiple pages in one chapter",
+      "statement": "multiple pages in one chapter"
+    },
+    {
+      "obligation_id": "O-0044",
+      "source_leaf_id": "L-d0101a0aee40e550e2c8",
+      "source_path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Dashboard Design > UC > Filter panel > load page on demand",
+      "statement": "load page on demand"
+    },
+    {
+      "obligation_id": "O-0045",
+      "source_leaf_id": "L-f2fb8987ff60c7585dc1",
+      "source_path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Dashboard Design > UC > ICS > targets across the panels",
+      "statement": "targets across the panels"
+    },
+    {
+      "obligation_id": "O-0046",
+      "source_leaf_id": "L-6336ed86361cc3be36e8",
+      "source_path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Dashboard Design > UC > ICS > load page/load chatper/load all",
+      "statement": "load page/load chatper/load all"
+    },
+    {
+      "obligation_id": "O-0047",
+      "source_leaf_id": "L-936dd7e8658792aca7e0",
+      "source_path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Dashboard Design > parameter > filter panel & ICS",
+      "statement": "filter panel & ICS (In canvas selector)"
+    },
+    {
+      "obligation_id": "O-0048",
+      "source_leaf_id": "L-b5c7e63cd42e3df6cf22",
+      "source_path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Dashboard Design > parameter > used viz across multiple page/chapers > interact with load page/load chapter/load all",
+      "statement": "interact with load page/load chapter/load all"
+    },
+    {
+      "obligation_id": "O-0049",
+      "source_leaf_id": "L-294ff649a539126d1c6c",
+      "source_path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Dashboard Design > Target > AG grid",
+      "statement": "AG grid"
+    },
+    {
+      "obligation_id": "O-0050",
+      "source_leaf_id": "L-30beeca38a57c608c5b5",
+      "source_path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Dashboard Design > Target > Normal Grid",
+      "statement": "Normal Grid"
+    },
+    {
+      "obligation_id": "O-0051",
+      "source_leaf_id": "L-c956dc6fe90a03f7570e",
+      "source_path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Dashboard Design > Target > Viz > choose one type to test",
+      "statement": "choose one type to test"
+    },
+    {
+      "obligation_id": "O-0052",
+      "source_leaf_id": "L-3402339953b2612e8e6e",
+      "source_path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Dashboard Design > Target > Text field",
+      "statement": "Text field"
+    },
+    {
+      "obligation_id": "O-0053",
+      "source_leaf_id": "L-fa91582f0b36c3d6e578",
+      "source_path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Manipulations > Manipulation on Filter > dynamic on -> chosen",
+      "statement": "dynamic on -> chosen"
+    },
+    {
+      "obligation_id": "O-0054",
+      "source_leaf_id": "L-fd0102525f0dcc454ec4",
+      "source_path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Manipulations > Manipulation on Filter > chosen -> dynamic on",
+      "statement": "chosen -> dynamic on"
+    },
+    {
+      "obligation_id": "O-0055",
+      "source_leaf_id": "L-e5349162695c50e0eff3",
+      "source_path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Manipulations > Manipulation on Filter > include->exclude",
+      "statement": "include->exclude"
+    },
+    {
+      "obligation_id": "O-0056",
+      "source_leaf_id": "L-564aa94acaecec9a942c",
+      "source_path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Manipulations > Manipulation on Filter > Add Filter in consumption mode",
+      "statement": "Add Filter in consumption mode"
+    },
+    {
+      "obligation_id": "O-0057",
+      "source_leaf_id": "L-436a2dd998dc2f67afad",
+      "source_path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Manipulations > Manipulation on Filter > clear all",
+      "statement": "clear all"
+    },
+    {
+      "obligation_id": "O-0058",
+      "source_leaf_id": "L-bd42d0b2c1adc9cd3a95",
+      "source_path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Manipulations > Initial Run",
+      "statement": "Initial Run"
+    },
+    {
+      "obligation_id": "O-0059",
+      "source_leaf_id": "L-972209ca399692e3e78d",
+      "source_path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Manipulations > Switch page",
+      "statement": "Switch page"
+    },
+    {
+      "obligation_id": "O-0060",
+      "source_leaf_id": "L-2cafc2e3cedf3b4a1067",
+      "source_path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Manipulations > Switch panel",
+      "statement": "Switch panel"
+    },
+    {
+      "obligation_id": "O-0061",
+      "source_leaf_id": "L-d7f450d5373bf1dbf796",
+      "source_path": "DDA+Dynamic+Load Page on Demand.xmind > ACC > Manipulations > Re-prompt",
+      "statement": "Re-prompt"
+    },
+    {
+      "obligation_id": "O-0062",
+      "source_leaf_id": "L-0f0e153f032647181292",
+      "source_path": "DDA+Dynamic+Load Page on Demand.xmind > FUN > Complicated Filter Target Filter > A->B->C > A,B,C all target the same grids",
+      "statement": "A,B,C all target the same grids"
+    },
+    {
+      "obligation_id": "O-0063",
+      "source_leaf_id": "L-72e55a63df53d4db74db",
+      "source_path": "DDA+Dynamic+Load Page on Demand.xmind > FUN > Complicated Filter Target Filter > A->B->C > only C target the grid",
+      "statement": "only C target the grid"
+    },
+    {
+      "obligation_id": "O-0064",
+      "source_leaf_id": "L-6f4ebdecdb75d7a807f1",
+      "source_path": "DDA+Dynamic+Load Page on Demand.xmind > FUN > Complicated Filter Target Filter > A->B, A->C > B,C target the same grid",
+      "statement": "B,C target the same grid"
+    },
+    {
+      "obligation_id": "O-0065",
+      "source_leaf_id": "L-55ac372872ff97decdfe",
+      "source_path": "DDA+Dynamic+Load Page on Demand.xmind > FUN > Complicated Filter Target Filter > A->B, A->C > B,C Target the different grid",
+      "statement": "B,C Target the different grid"
+    },
+    {
+      "obligation_id": "O-0066",
+      "source_leaf_id": "L-2930a11f548e58ab0b62",
+      "source_path": "DDA+Dynamic+Load Page on Demand.xmind > FUN > Complicated Filter Target Filter > A->C, B->C > A,B,C all target the same grids",
+      "statement": "A,B,C all target the same grids"
+    },
+    {
+      "obligation_id": "O-0067",
+      "source_leaf_id": "L-68b3cfd9156001a8ac70",
+      "source_path": "DDA+Dynamic+Load Page on Demand.xmind > FUN > Complicated Filter Target Filter > A->C, B->C > only C target the grid",
+      "statement": "only C target the grid"
+    },
+    {
+      "obligation_id": "O-0068",
+      "source_leaf_id": "L-6fe06718b55634f6f19d",
+      "source_path": "DDA+Dynamic+Load Page on Demand.xmind > FUN > Complicated Filter Target Filter > A->B, A->C, B->C > A,B,C all target the same grids",
+      "statement": "A,B,C all target the same grids"
+    },
+    {
+      "obligation_id": "O-0069",
+      "source_leaf_id": "L-685e554eebbea091488c",
+      "source_path": "DDA+Dynamic+Load Page on Demand.xmind > FUN > Complicated Filter Target Filter > A->B, A->C, B->C > only C target the grid",
+      "statement": "only C target the grid"
+    },
+    {
+      "obligation_id": "O-0070",
+      "source_leaf_id": "L-4d4d626c78f81555d18d",
+      "source_path": "DDA+Dynamic+Load Page on Demand.xmind > FUN > Complicated Filter Target Filter > A->B, A->C, B->D, C->D > A,B,C,D all target the same grids",
+      "statement": "A,B,C,D all target the same grids"
+    },
+    {
+      "obligation_id": "O-0071",
+      "source_leaf_id": "L-09c06c973deb6d6b08a6",
+      "source_path": "DDA+Dynamic+Load Page on Demand.xmind > FUN > Complicated Filter Target Filter > A->B, A->C, B->D, C->D > only D target the grid",
+      "statement": "only D target the grid"
+    },
+    {
+      "obligation_id": "O-0072",
+      "source_leaf_id": "L-5ae5f2d7b575d9dbcfcc",
+      "source_path": "DDA+Dynamic+Load Page on Demand.xmind > FUN > Complicated Filter Target Filter > A->A > one in FP, one is ICS",
+      "statement": "one in FP, one is ICS (In canvas selector)"
+    },
+    {
+      "obligation_id": "O-0073",
+      "source_leaf_id": "L-fa3059b6710b92bd09d0",
+      "source_path": "DDA+Dynamic+Load Page on Demand.xmind > FUN > Complicated Filter Target Filter > all dynamic is low risk, partial dynamic is high risk",
+      "statement": "all dynamic is low risk, partial dynamic is high risk"
+    },
+    {
+      "obligation_id": "O-0074",
+      "source_leaf_id": "L-1f28bbee565a36d3ea68",
+      "source_path": "DDA+Dynamic+Load Page on Demand.xmind > FUN > Global Filter > dossier-level filter",
+      "statement": "dossier-level filter"
+    },
+    {
+      "obligation_id": "O-0075",
+      "source_leaf_id": "L-2a12b809e8b9254fbd9a",
+      "source_path": "DDA+Dynamic+Load Page on Demand.xmind > FUN > Global Filter > global ICS",
+      "statement": "global ICS (In canvas selector)"
+    },
+    {
+      "obligation_id": "O-0076",
+      "source_leaf_id": "L-e7e56a822d9f394aadde",
+      "source_path": "DDA+Dynamic+Load Page on Demand.xmind > FUN > Global Filter > follow on demand setting",
+      "statement": "follow on demand setting"
+    },
+    {
+      "obligation_id": "O-0077",
+      "source_leaf_id": "L-1e55fcb6a9b1a81e35d1",
+      "source_path": "DDA+Dynamic+Load Page on Demand.xmind > FUN > Filter context menu > Sort > interact with dynamic",
+      "statement": "interact with dynamic"
+    },
+    {
+      "obligation_id": "O-0078",
+      "source_leaf_id": "L-53c52e4cf9bce416f3e7",
+      "source_path": "DDA+Dynamic+Load Page on Demand.xmind > FUN > Filter context menu > include/exclude",
+      "statement": "include/exclude"
+    },
+    {
+      "obligation_id": "O-0079",
+      "source_leaf_id": "L-98b9ebe59e891c5799c8",
+      "source_path": "DDA+Dynamic+Load Page on Demand.xmind > FUN > Filter context menu > Limit Element source",
+      "statement": "Limit Element source"
+    },
+    {
+      "obligation_id": "O-0080",
+      "source_leaf_id": "L-ee01b5a44f2c7b826d3d",
+      "source_path": "DDA+Dynamic+Load Page on Demand.xmind > FUN > Filter context menu > Select Target > Update targets automatically",
+      "statement": "Update targets automatically"
+    },
+    {
+      "obligation_id": "O-0081",
+      "source_leaf_id": "L-8fe3af69dc3e861810f3",
+      "source_path": "DDA+Dynamic+Load Page on Demand.xmind > FUN > object type > normal attribute > data type > number/string",
+      "statement": "number/string"
+    },
+    {
+      "obligation_id": "O-0082",
+      "source_leaf_id": "L-86c3f0aab698fa92a78b",
+      "source_path": "DDA+Dynamic+Load Page on Demand.xmind > FUN > object type > normal attribute > data type > date > When the filter is calendar, cannot set dynamic on, but can be targeted by a dynamic default filter",
+      "statement": "When the filter is calendar, cannot set dynamic on, but can be targeted by a dynamic default filter"
+    },
+    {
+      "obligation_id": "O-0083",
+      "source_leaf_id": "L-1cfafe139dfd2e8e314a",
+      "source_path": "DDA+Dynamic+Load Page on Demand.xmind > FUN > object type > normal attribute > attribute set the document-linking",
+      "statement": "attribute set the document-linking"
+    },
+    {
+      "obligation_id": "O-0084",
+      "source_leaf_id": "L-29a0602384b7eec9e84a",
+      "source_path": "DDA+Dynamic+Load Page on Demand.xmind > FUN > object type > DA",
+      "statement": "DA (Derived Attribute)"
+    },
+    {
+      "obligation_id": "O-0085",
+      "source_leaf_id": "L-a098146abaebc5231273",
+      "source_path": "DDA+Dynamic+Load Page on Demand.xmind > FUN > object type > NDE",
+      "statement": "NDE (New derived element)"
+    },
+    {
+      "obligation_id": "O-0086",
+      "source_leaf_id": "L-0fcdb44da2c9f0d635d7",
+      "source_path": "DDA+Dynamic+Load Page on Demand.xmind > FUN > object type > old DE",
+      "statement": "old DE"
+    },
+    {
+      "obligation_id": "O-0087",
+      "source_leaf_id": "L-d80aeac63f65dc71009e",
+      "source_path": "DDA+Dynamic+Load Page on Demand.xmind > FUN > object type > Element Parameter > normal attribute > data type > number",
+      "statement": "number"
+    },
+    {
+      "obligation_id": "O-0088",
+      "source_leaf_id": "L-31e8d4c551070af35ede",
+      "source_path": "DDA+Dynamic+Load Page on Demand.xmind > FUN > object type > Element Parameter > normal attribute > data type > date",
+      "statement": "date"
+    },
+    {
+      "obligation_id": "O-0089",
+      "source_leaf_id": "L-bbbddefb494a74870f05",
+      "source_path": "DDA+Dynamic+Load Page on Demand.xmind > FUN > object type > Element Parameter > normal attribute > data type > string",
+      "statement": "string"
+    },
+    {
+      "obligation_id": "O-0090",
+      "source_leaf_id": "L-0f3f4d3eeb400257ef7a",
+      "source_path": "DDA+Dynamic+Load Page on Demand.xmind > FUN > object type > Element Parameter > DA",
+      "statement": "DA (Derived Attribute)"
+    },
+    {
+      "obligation_id": "O-0091",
+      "source_leaf_id": "L-6a584554058af368f0b3",
+      "source_path": "DDA+Dynamic+Load Page on Demand.xmind > FUN > Contextual linking > pass the dynamic filter selections",
+      "statement": "pass the dynamic filter selections"
+    },
+    {
+      "obligation_id": "O-0092",
+      "source_leaf_id": "L-67dd4a576a7710677e90",
+      "source_path": "DDA+Dynamic+Load Page on Demand.xmind > FUN > Export > PDF",
+      "statement": "PDF"
+    },
+    {
+      "obligation_id": "O-0093",
+      "source_leaf_id": "L-1eaae97583dc428c33fc",
+      "source_path": "DDA+Dynamic+Load Page on Demand.xmind > FUN > Export > CSV",
+      "statement": "CSV"
+    },
+    {
+      "obligation_id": "O-0094",
+      "source_leaf_id": "L-6b85595caf34a4ac53ad",
+      "source_path": "DDA+Dynamic+Load Page on Demand.xmind > FUN > Export > Excel",
+      "statement": "Excel"
+    },
+    {
+      "obligation_id": "O-0095",
+      "source_leaf_id": "L-b29fb6969d65982b5182",
+      "source_path": "DDA+Dynamic+Load Page on Demand.xmind > FUN > Export > load page on demand > export outside",
+      "statement": "export outside"
+    },
+    {
+      "obligation_id": "O-0096",
+      "source_leaf_id": "L-ed116d3740f345b210f8",
+      "source_path": "DDA+Dynamic+Load Page on Demand.xmind > FUN > Export > load page on demand > open the dashboard, export the page which is not viewed",
+      "statement": "open the dashboard, export the page which is not viewed"
+    },
+    {
+      "obligation_id": "O-0097",
+      "source_leaf_id": "L-336c7a134bfebe05d25a",
+      "source_path": "DDA+Dynamic+Load Page on Demand.xmind > FUN > Export > load panel on demand > export current panel",
+      "statement": "export current panel"
+    },
+    {
+      "obligation_id": "O-0098",
+      "source_leaf_id": "L-a2a277a9d720b14ba2f7",
+      "source_path": "DDA+Dynamic+Load Page on Demand.xmind > FUN > Export > load panel on demand > export invisible panel",
+      "statement": "export invisible panel"
+    },
+    {
+      "obligation_id": "O-0099",
+      "source_leaf_id": "L-20f9ea2ec44bd28aaccd",
+      "source_path": "DDA+Dynamic+Load Page on Demand.xmind > FUN > undo/redo",
+      "statement": "undo/redo"
+    },
+    {
+      "obligation_id": "O-0100",
+      "source_leaf_id": "L-9d98b702bc5abf4f68d5",
+      "source_path": "DDA+Dynamic+Load Page on Demand.xmind > Platform certification > Clients > Library consumption mode [S]",
+      "statement": "Library consumption mode [S]"
+    },
+    {
+      "obligation_id": "O-0101",
+      "source_leaf_id": "L-ff9392e6bd4463565c9e",
+      "source_path": "DDA+Dynamic+Load Page on Demand.xmind > Platform certification > Clients > Only Consumption mode > authoring mode should no be impacted",
+      "statement": "authoring mode should no be impacted"
+    },
+    {
+      "obligation_id": "O-0102",
+      "source_leaf_id": "L-d4f65298b356f3498bf9",
+      "source_path": "DDA+Dynamic+Load Page on Demand.xmind > Platform certification > Clients > Library Authoring",
+      "statement": "Library Authoring"
+    },
+    {
+      "obligation_id": "O-0103",
+      "source_leaf_id": "L-09b402ed4e83cdbbfb20",
+      "source_path": "DDA+Dynamic+Load Page on Demand.xmind > Platform certification > Clients > BI Web",
+      "statement": "BI Web"
+    },
+    {
+      "obligation_id": "O-0104",
+      "source_leaf_id": "L-d63ef8d48883b522e496",
+      "source_path": "DDA+Dynamic+Load Page on Demand.xmind > Platform certification > Clients > Windows Workstation",
+      "statement": "Windows Workstation"
+    },
+    {
+      "obligation_id": "O-0105",
+      "source_leaf_id": "L-fd9b0fdb1e62a899b35e",
+      "source_path": "DDA+Dynamic+Load Page on Demand.xmind > Platform certification > Browser > Edge",
+      "statement": "Edge"
+    },
+    {
+      "obligation_id": "O-0106",
+      "source_leaf_id": "L-63c888a9a19940fc3435",
+      "source_path": "DDA+Dynamic+Load Page on Demand.xmind > Platform certification > Browser > Chrome",
+      "statement": "Chrome"
+    },
+    {
+      "obligation_id": "O-0107",
+      "source_leaf_id": "L-6baa57ea2eb90932db69",
+      "source_path": "DDA+Dynamic+Load Page on Demand.xmind > Platform certification > Browser > Safari",
+      "statement": "Safari"
+    },
+    {
+      "obligation_id": "O-0108",
+      "source_leaf_id": "L-07cb311100d810def189",
+      "source_path": "DDA+Dynamic+Load Page on Demand.xmind > Platform certification > Embedding > Native",
+      "statement": "Native"
+    },
+    {
+      "obligation_id": "O-0109",
+      "source_leaf_id": "L-b92accfb9ee40125db6d",
+      "source_path": "DDA+Dynamic+Load Page on Demand.xmind > Platform certification > Embedding > iFrame",
+      "statement": "iFrame"
+    },
+    {
+      "obligation_id": "O-0110",
+      "source_leaf_id": "L-b4f99cfffae34524cb17",
+      "source_path": "DDA+Dynamic+Load Page on Demand.xmind > Platform certification > Mobile app > iOS Library App > out of scope",
+      "statement": "out of scope"
+    },
+    {
+      "obligation_id": "O-0111",
+      "source_leaf_id": "L-8bb9718d5e6c0f69e264",
+      "source_path": "DDA+Dynamic+Load Page on Demand.xmind > Platform certification > Mobile app > Android Library APP > initial run",
+      "statement": "initial run"
+    },
+    {
+      "obligation_id": "O-0112",
+      "source_leaf_id": "L-555de0b599432468fdd2",
+      "source_path": "DDA+Dynamic+Load Page on Demand.xmind > Upgrade and Compatibility > only consumption mode",
+      "statement": "only consumption mode"
+    },
+    {
+      "obligation_id": "O-0113",
+      "source_leaf_id": "L-41ae8e84f628d588e631",
+      "source_path": "DDA+Dynamic+Load Page on Demand.xmind > Upgrade and Compatibility > new android app + old library server",
+      "statement": "new android app + old library server"
+    },
+    {
+      "obligation_id": "O-0114",
+      "source_leaf_id": "L-ece94d09bea1593cf2b5",
+      "source_path": "DDA+Dynamic+Load Page on Demand.xmind > Performance > One chapter contains multiple page, dynamic filter on the filter panel, set load page on demand",
+      "statement": "One chapter contains multiple page, dynamic filter on the filter panel, set load page on demand"
+    },
+    {
+      "obligation_id": "O-0115",
+      "source_leaf_id": "L-bfa77e7ec93469c08158",
+      "source_path": "DDA+Dynamic+Load Page on Demand.xmind > Performance > compare the performance with or without this feature",
+      "statement": "compare the performance with or without this feature"
+    },
+    {
+      "obligation_id": "O-0116",
+      "source_leaf_id": "L-752e155a473b6afbdaa5",
+      "source_path": "DDA+Dynamic+Load Page on Demand.xmind > Performance > test together with incremental rendering feature",
+      "statement": "test together with incremental rendering feature"
+    },
+    {
+      "obligation_id": "O-0117",
+      "source_leaf_id": "L-34446ac8d26e5e0a4012",
+      "source_path": "DDA+Dynamic+Load Page on Demand.xmind > Stability > component level could cover it",
+      "statement": "component level could cover it"
+    },
+    {
+      "obligation_id": "O-0118",
+      "source_leaf_id": "L-6336c1ab937c41d9dd45",
+      "source_path": "DDA+Dynamic+Load Page on Demand.xmind > SIM/Accessibility/i18n/security > NA",
+      "statement": "NA (normal attribute)"
+    }
+  ],
+  "schema_version": 2
+}

@@ -30,6 +30,7 @@ export function createDashboardRoots({ codeRoot, mainRoot } = {}) {
     configRoot: join(normalizedMainRoot, 'skills', 'strategy-knowledge', 'config'),
     knowledgeRoot: join(normalizedMainRoot, 'knowledge'),
     outputRoot,
+    syncRoot: join(outputRoot, 'strategy-knowledge', 'confluence-sync'),
     evaluationRoot: join(outputRoot, 'knowledge-corpus'),
     stateRoot: join(outputRoot, 'knowledge-dashboard'),
     verificationRoot: join(outputRoot, 'verification', 'knowledge-dashboard-evaluation-workflow'),

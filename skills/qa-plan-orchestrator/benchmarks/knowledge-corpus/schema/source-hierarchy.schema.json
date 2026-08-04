@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Hierarchical XMind source forest",
+  "type": "object",
+  "required": ["schema_version", "page_id", "glossary_snapshot_digest", "roots", "nodes", "digest"],
+  "properties": {
+    "schema_version": { "const": 2 },
+    "page_id": { "type": "string", "minLength": 1 },
+    "feature_key": { "type": ["string", "null"] },
+    "glossary_snapshot_digest": { "type": "string", "pattern": "^sha256:[a-f0-9]{64}$" },
+    "digest": { "type": "string", "pattern": "^sha256:[a-f0-9]{64}$" },
+    "roots": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/node" } },
+    "nodes": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/node" } }
+  },
+  "$defs": {
+    "node": {
+      "type": "object",
+      "required": ["node_id", "order", "depth", "raw_text", "expanded_text", "raw_path", "expanded_path", "attachment_id", "attachment_version", "structural_kind"],
+      "properties": {
+        "node_id": { "type": "string", "minLength": 1 },
+        "parent_id": { "type": ["string", "null"] },
+        "order": { "type": "integer", "minimum": 0 },
+        "depth": { "type": "integer", "minimum": 0 },
+        "raw_text": { "type": "string" },
+        "expanded_text": { "type": "string" },
+        "raw_path": { "type": "string" },
+        "expanded_path": { "type": "string" },
+        "attachment_id": { "type": "string" },
+        "attachment_version": { "type": "integer", "minimum": 1 },
+        "structural_kind": { "enum": ["attachment-root", "branch", "leaf"] }
+      }
+    }
+  }
+}

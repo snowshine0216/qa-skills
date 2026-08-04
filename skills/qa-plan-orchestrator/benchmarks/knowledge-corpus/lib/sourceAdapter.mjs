@@ -1,4 +1,5 @@
 import { parseXmindLeaves } from '../../qa-plan-v2/lib/goldenLeaves.mjs'
+import { deriveLeafProjection } from '../../../../strategy-knowledge/scripts/lib/corpus/xmindHierarchy.mjs'
 
 const slug = (value) => String(value || '')
   .toLowerCase()
@@ -75,3 +76,5 @@ export function adaptSource(manifest, content) {
   if (manifest.source_kind === 'confluence-page') return pageSections(manifest, text.split('\n'))
   throw new Error(`unsupported source_kind: ${manifest.source_kind}`)
 }
+
+export const adaptHierarchySource = sourceHierarchy => deriveLeafProjection(sourceHierarchy)
