@@ -1,3 +1,14 @@
+## [0.16.14.0] - 2026-08-04
+
+### Added
+
+- **Inventory now represents repository-wide operator knowledge.** Search, status/type filters, deterministic sorting, hidden-by-default pinned system files, and focused artifact details replace the release-scoped list and preserve selection and scroll context.
+- **Every inventory reference opens exact confined content.** Server-issued IDs expose digest-bound JSON and Markdown through a nested, focus-managed viewer; traversal, symlinks, and unknown references remain rejected.
+
+### Fixed
+
+- **Artifact selection no longer sends operators to an inline panel or loses focus.** Desktop and mobile modal flows restore both nested and originating controls, while system files remain read-only and expose no approval or rejection actions.
+
 ## [0.16.13.0] - 2026-08-04
 
 ### Added

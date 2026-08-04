@@ -131,11 +131,35 @@ const showHelp = trigger => {
   activateModal({ dialog, initialFocus: '#modal-close', trigger, scrollY: globalThis.scrollY })
 }
 
+const showArtifact = async (trigger, id) => {
+  try {
+    state.error = ''
+    const artifact = await api.preview(id)
+    state = openModal({ ...state, inventory: { ...state.inventory, selectedArtifactId: id } }, { id: 'artifact', artifact, tab: 'summary', triggerId: trigger.id, scrollY: globalThis.scrollY })
+    draw()
+    activateModal({ dialog: document.querySelector('[role="dialog"]'), initialFocus: '#modal-close', trigger, scrollY: globalThis.scrollY })
+  } catch (error) { state.error = error.message; draw() }
+}
+
+const showReference = async (trigger, id) => {
+  try {
+    state.error = ''
+    const reference = await api.reference(id)
+    state = openModal(state, { id: 'reference', reference, triggerId: trigger.id, scrollY: globalThis.scrollY })
+    draw()
+    activateModal({ dialog: document.querySelector('[role="dialog"]'), initialFocus: '#modal-close', trigger, scrollY: globalThis.scrollY })
+  } catch (error) { state.error = error.message; draw() }
+}
+
 const dismissModal = () => {
   if (!state.modalStack.length) return
+  const closing = state.modalStack.at(-1)
   state = closeTopModal(state)
+  const selectedRowId = state.inventory.selectedArtifactId ? `artifact-${state.inventory.selectedArtifactId.replaceAll(':', '-')}` : null
+  const restoreId = !state.modalStack.length && selectedRowId ? selectedRowId : closing.triggerId
   draw()
   deactivateModal()
+  if (restoreId) globalThis.setTimeout(() => document.getElementById(restoreId)?.focus({ preventScroll: true }), 0)
 }
 
 node.addEventListener('click', event => {
@@ -147,6 +171,13 @@ node.addEventListener('click', event => {
   if (action === 'focus-search') return focusInventorySearch()
   if (action === 'help') return showHelp(button)
   if (action === 'close-modal') return dismissModal()
+  if (action === 'open-artifact') return showArtifact(button, button.dataset.id)
+  if (action === 'open-reference') return showReference(button, button.dataset.id)
+  if (action === 'artifact-tab') {
+    const top = state.modalStack.at(-1)
+    state = { ...state, modalStack: [...state.modalStack.slice(0, -1), { ...top, tab: button.dataset.tab }] }
+    draw(); return
+  }
   if (action === 'release-filter') return transition({ releaseFilter: button.dataset.filter })
   if (action === 'reset-release-filter') return transition({ releaseSearch: '', releaseFilter: 'all' })
   if (action === 'page') { state.page = state.release.pages.find(page => page.page_id === button.dataset.id); state.preview = null; draw(); return }
@@ -218,7 +249,8 @@ node.addEventListener('click', event => {
 node.addEventListener('input', event => {
   const inputId = event.target.id
   const focus = { id: inputId, selectionStart: event.target.selectionStart, selectionEnd: event.target.selectionEnd }
-  if (inputId === 'artifact-search' || inputId === 'inventory-search') state = { ...state, artifactSearch: event.target.value }
+  if (inputId === 'artifact-search') state = { ...state, artifactSearch: event.target.value }
+  else if (inputId === 'inventory-search') state = { ...state, inventory: { ...state.inventory, query: event.target.value } }
   else if (inputId === 'release-search') state = { ...state, releaseSearch: event.target.value }
   else if (inputId === 'evaluation-suite') state = { ...state, evaluationSuite: event.target.value }
   else if (inputId === 'review-reason') { state = { ...state, reviewReason: event.target.value }; return }
@@ -229,6 +261,14 @@ node.addEventListener('input', event => {
   else return
   draw()
   restoreInput(focus)
+})
+
+node.addEventListener('change', event => {
+  const fields = { 'inventory-status': 'status', 'inventory-type': 'type', 'inventory-sort': 'sort' }
+  if (fields[event.target.id]) state = { ...state, inventory: { ...state.inventory, [fields[event.target.id]]: event.target.value } }
+  else if (event.target.id === 'include-system') state = { ...state, inventory: { ...state.inventory, includeSystem: event.target.checked } }
+  else return
+  draw()
 })
 
 document.addEventListener('keydown', event => {

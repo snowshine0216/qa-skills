@@ -21,4 +21,32 @@ const help = state => `<div class="modal-layer" data-modal-layer>
   </section>
 </div>`
 
-export const renderModal = state => state.modalStack?.at(-1)?.id === 'help' ? help(state) : ''
+const tabs = (modal, system) => ['summary', 'content', 'lineage', ...(system ? [] : ['review'])].map(tab => `<button data-action="artifact-tab" data-tab="${tab}" role="tab" aria-selected="${modal.tab === tab}">${tab === 'content' ? 'Knowledge content' : tab[0].toUpperCase() + tab.slice(1)}</button>`).join('')
+
+const summaryPane = artifact => `<div class="detail-grid"><div><span>Status</span><strong>${escapeHtml(artifact.status)}</strong></div><div><span>Type</span><strong>${escapeHtml(artifact.category)}</strong></div><div><span>Source</span><strong>${escapeHtml(artifact.source)}</strong></div><div><span>Updated</span><strong>${escapeHtml(artifact.updated_at ?? 'Not recorded')}</strong></div></div><p>${artifact.searchable ? 'Processed and eligible for local retrieval.' : artifact.category === 'system' ? 'Read-only repository infrastructure. Excluded from retrieval and governance.' : 'Not eligible for retrieval until its review state permits it.'}</p>`
+
+const contentPane = artifact => `<div class="exact-content"><div class="exact-toolbar"><strong>Exact source content</strong><code>${escapeHtml(artifact.path)}</code></div><pre>${escapeHtml(artifact.content ?? 'Binary content is not rendered.')}</pre></div>`
+
+const lineagePane = artifact => `<dl class="lineage"><div><dt>Artifact ID</dt><dd><code>${escapeHtml(artifact.artifact_id)}</code></dd></div><div><dt>Digest</dt><dd><code>${escapeHtml(artifact.digest)}</code></dd></div><div><dt>Repository path</dt><dd><code>${escapeHtml(artifact.path)}</code></dd></div></dl><div class="reference-list">${(artifact.references ?? []).map(reference => `<button id="reference-${escapeHtml(reference.reference_id.replace(':', '-'))}" data-action="open-reference" data-id="${escapeHtml(reference.reference_id)}"><span>Open exact reference</span><code>${escapeHtml(reference.label)}</code></button>`).join('')}</div>`
+
+const reviewPane = artifact => artifact.governable
+  ? '<p>This candidate is reviewable here. Approval publishes no files automatically; it records a digest-bound decision for the apply workflow.</p><div class="dialog-actions"><button disabled>Approve</button><button disabled>Request changes</button><button disabled>Reject</button></div>'
+  : '<p>This artifact is immutable or already processed. It can receive feedback, but it cannot be approved or rejected from this panel.</p>'
+
+const artifact = (state, modal) => {
+  const item = modal.artifact
+  const system = item.category === 'system'
+  const panes = { summary: summaryPane, content: contentPane, lineage: lineagePane, review: reviewPane }
+  return `<div class="modal-layer" data-modal-layer><section class="dialog artifact-dialog" role="dialog" aria-modal="true" aria-labelledby="artifact-heading"><header class="dialog-header"><div><p class="eyebrow">${system ? 'READ-ONLY SYSTEM FILE' : 'KNOWLEDGE ARTIFACT'}</p><h2 id="artifact-heading">${escapeHtml(item.title)}</h2><p>${escapeHtml(item.source)} · ${escapeHtml(item.status)}</p></div><button id="modal-close" data-action="close-modal" aria-label="Close artifact details">Close</button></header><nav class="dialog-tabs" role="tablist">${tabs(modal, system)}</nav><div class="dialog-body" role="tabpanel">${panes[modal.tab](item)}</div></section></div>`
+}
+
+const reference = modal => `<div class="modal-layer nested" data-modal-layer><section class="dialog reference-dialog" role="dialog" aria-modal="true" aria-labelledby="reference-heading"><header class="dialog-header"><div><p class="eyebrow">EXACT REPOSITORY REFERENCE</p><h2 id="reference-heading">${escapeHtml(modal.reference.label)}</h2><p>${escapeHtml(modal.reference.total_bytes)} bytes · ${escapeHtml(modal.reference.digest)}</p></div><button id="modal-close" data-action="close-modal" aria-label="Close exact reference">Close</button></header><div class="dialog-body"><pre class="reference-content">${escapeHtml(modal.reference.content)}</pre></div></section></div>`
+
+export const renderModal = state => {
+  const modal = state.modalStack?.at(-1)
+  if (!modal) return ''
+  if (modal.id === 'help') return help(state)
+  if (modal.id === 'artifact') return artifact(state, modal)
+  if (modal.id === 'reference') return reference(modal)
+  return ''
+}

@@ -1,0 +1,75 @@
+const STATUS = Object.freeze({
+  approved: 'processed',
+  published: 'processed',
+  reviewed: 'processed',
+  candidate: 'needs-review',
+  staged: 'needs-review',
+  draft: 'needs-update',
+  rejected: 'rejected',
+  current: 'current',
+})
+
+const categoryFor = record => {
+  if (record.kind === 'system-file') return 'system'
+  if (record.kind === 'golden-dataset') return 'golden'
+  const path = record.path?.replaceAll('_', '-') ?? ''
+  if (path.startsWith('cross-functional/')) return 'cross-functional'
+  if (path.startsWith('operational/')) return 'operational'
+  return 'domain'
+}
+
+const normalizedStatus = record => STATUS[record.status] ?? record.status ?? 'needs-update'
+
+const normalizeRecord = record => {
+  const category = categoryFor(record)
+  const status = normalizedStatus(record)
+  const governable = record.kind === 'staging-proposal' || record.kind === 'golden-dataset'
+  return Object.freeze({
+    ...record,
+    title: record.title ?? record.artifact_id,
+    source: record.source ?? record.source_id ?? 'Repository',
+    tags: Object.freeze([...(record.tags ?? [])]),
+    category,
+    status,
+    searchable: category !== 'system' && status === 'processed',
+    governable,
+  })
+}
+
+export const normalizeInventory = records => Object.freeze(records.map(normalizeRecord))
+
+export const inventoryCounts = records => records.reduce((counts, record) => ({
+  ...counts,
+  operator: counts.operator + Number(record.category !== 'system'),
+  needsReview: counts.needsReview + Number(record.status === 'needs-review'),
+  needsUpdate: counts.needsUpdate + Number(record.status === 'needs-update'),
+  processed: counts.processed + Number(record.status === 'processed'),
+  rejected: counts.rejected + Number(record.status === 'rejected'),
+  system: counts.system + Number(record.category === 'system'),
+}), { operator: 0, needsReview: 0, needsUpdate: 0, processed: 0, rejected: 0, system: 0 })
+
+const searchableText = item => [item.title, item.source, item.artifact_id, item.path, ...item.tags]
+  .filter(Boolean).join(' ').toLocaleLowerCase()
+
+const compareRecent = (left, right) => String(right.updated_at ?? '').localeCompare(String(left.updated_at ?? ''))
+const compareTitle = (left, right) => left.title.localeCompare(right.title)
+const compareStatus = (left, right) => left.status.localeCompare(right.status) || compareTitle(left, right)
+
+const sortItems = (items, sort) => [...items].sort(sort === 'title' ? compareTitle : sort === 'status' ? compareStatus : compareRecent)
+
+export const selectInventory = (records, state) => {
+  const query = state.query.trim().toLocaleLowerCase()
+  const visible = records.filter(item => (
+    (state.includeSystem || item.category !== 'system')
+    && (state.status === 'all' || item.status === state.status)
+    && (state.type === 'all' || item.category === state.type)
+    && (!query || searchableText(item).includes(query))
+  ))
+  const systems = sortItems(visible.filter(item => item.category === 'system'), 'title')
+  const operators = sortItems(visible.filter(item => item.category !== 'system'), state.sort)
+  const items = state.includeSystem ? [...systems, ...operators] : operators
+  const selectedArtifactId = items.some(item => item.artifact_id === state.selectedArtifactId)
+    ? state.selectedArtifactId
+    : null
+  return Object.freeze({ items: Object.freeze(items), selectedArtifactId })
+}

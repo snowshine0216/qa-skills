@@ -11,8 +11,8 @@
 | Stage | State | Branch | Verification record | PR | Main merge |
 |---|---|---|---|---|---|
 | 0 — Harness and baseline | Merged | `codex/knowledge-ops-design-source-s0` | `docs/superpowers/plans/evidence/knowledge-ops-console/stage-0.md` | [#633](https://github.com/xuyin_mstr/qa-skills/pull/633) | `c113cc3b` |
-| 1 — Shell and Help | Verified; shipping | `codex/knowledge-ops-design-source-s1` | `docs/superpowers/plans/evidence/knowledge-ops-console/stage-1.md` | Pending | Pending |
-| 2 — Inventory and references | Pending | `codex/knowledge-ops-design-source-s2` | Pending | Pending | Pending |
+| 1 — Shell and Help | Merged | `codex/knowledge-ops-design-source-s1` | `docs/superpowers/plans/evidence/knowledge-ops-console/stage-1.md` | [#634](https://github.com/xuyin_mstr/qa-skills/pull/634) | `daba5123` |
+| 2 — Inventory and references | Verifying | `codex/knowledge-ops-design-source-s2` | `docs/superpowers/plans/evidence/knowledge-ops-console/stage-2.md` | Pending | Pending |
 | 3 — Governance | Pending | `codex/knowledge-ops-design-source-s3` | Pending | Pending | Pending |
 | 4 — All-source Sync | Pending | `codex/knowledge-ops-design-source-s4` | Pending | Pending | Pending |
 | 5 — Evaluations | Pending | `codex/knowledge-ops-design-source-s5` | Pending | Pending | Pending |
@@ -43,4 +43,14 @@ Each closed stage records the exact automated commands and results, captured scr
 - Visual: header/navigation and Help are pixel-compared to the committed HTML oracle at the design thresholds; dark, light, desktop, and mobile screenshots were opened at original resolution and inspected.
 - Headed acceptance: Help open/close/focus restoration and ordinary sequential search typing passed; browser console contained zero errors and zero warnings.
 - Release gate: Vitest 1,505 files / 17,643 tests, 12 isolated suites, 151 Bats tests, and 13 cleanup assertions passed for `0.16.13.0`.
+- Shipped: PR [#634](https://github.com/xuyin_mstr/qa-skills/pull/634) squash-merged to `main` as `daba5123b595ef0f2366ded43f6555a9eea4fb85`.
 - Verification record: `docs/superpowers/plans/evidence/knowledge-ops-console/stage-1.md`.
+
+### Stage 2 — Inventory and references
+
+- Started from `origin/main` at `daba5123` on `codex/knowledge-ops-design-source-s2`.
+- TDD established pure repository inventory selectors and a digest-bound confined reference reader before browser wiring.
+- Implemented 74-record operator inventory semantics, optional pinned system files, focused artifact dossiers, exact JSON/Markdown viewers, and nested focus/scroll restoration.
+- Automated: 30 focused selector/reference tests, 42 focused dashboard tests, and all 36 MX-01/MX-05 Stage 2 Playwright executions passed without retry.
+- Visual: desktop default/system states, system detail, exact manifest, and mobile/light domain content were opened at original resolution and inspected.
+- Release gate: Vitest 1,507 files / 17,652 tests, 12 isolation suites, 151 Bats tests, and 13 cleanup assertions passed for `0.16.14.0`.

@@ -6,6 +6,8 @@
 
 **Verified:** 2026-08-04
 
+**Shipped:** PR [#634](https://github.com/xuyin_mstr/qa-skills/pull/634), squash merge `daba5123b595ef0f2366ded43f6555a9eea4fb85`
+
 ## TDD evidence
 
 - State/theme red: four assertions failed because the five navigation IDs, initial state, modal stack transitions, shortcut predicate, and accessible theme label did not exist.

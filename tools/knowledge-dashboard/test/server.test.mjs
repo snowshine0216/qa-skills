@@ -63,11 +63,11 @@ describe('knowledge dashboard API', () => {
 
   it('returns real inventory and an optional empty evaluation state with root provenance', async () => {
     const summary = await json('/api/summary')
-    expect(summary.body.counts).toMatchObject({ releases: 1, pages: 17, artifacts: 188 })
+    expect(summary.body.counts).toMatchObject({ releases: 1, pages: 17, artifacts: 74 })
     expect(summary.body.evaluation_state).toBe('not-run')
     expect(summary.body.roots).toMatchObject({ code_root: repoRoot, main_root: repoRoot, evaluation_root: join(stateRoot, 'absent-evaluation') })
     expect((await json('/api/releases/26.08')).body.pages).toHaveLength(17)
-    expect((await json('/api/artifacts')).body.artifacts).toHaveLength(188)
+    expect((await json('/api/artifacts')).body.artifacts).toHaveLength(75)
     expect((await json('/api/eval-runs')).body).toEqual({ state: 'not-run', runs: [], diagnostics: [] })
     const page = await fetch(baseUrl)
     expect(page.headers.get('content-security-policy')).toContain("default-src 'self'")
@@ -89,7 +89,7 @@ describe('knowledge dashboard API', () => {
       expect(response.status).toBe(200)
       expect(body.evaluation_state).toBe('error')
       expect(body.evaluation_diagnostics).toEqual([expect.objectContaining({ code: 'EVAL_ROOT_UNREADABLE' })])
-      expect(body.counts.artifacts).toBe(188)
+      expect(body.counts.artifacts).toBe(74)
     } finally {
       await new Promise(resolveClose => isolated.close(resolveClose))
     }
@@ -161,7 +161,7 @@ describe('knowledge dashboard API', () => {
   })
 
   it('binds feedback to the indexed artifact digest and exposes no publish endpoint', async () => {
-    const artifact = (await json('/api/artifacts')).body.artifacts.find(item => item.kind === 'source-page')
+    const artifact = (await json('/api/artifacts')).body.artifacts.find(item => item.kind === 'live-article')
     const preview = (await json(`/api/artifacts/${encodeURIComponent(artifact.artifact_id)}/preview`)).body
     const headers = { 'content-type': 'application/json', origin: baseUrl }
     const saved = await json('/api/feedback', { method: 'POST', headers, body: JSON.stringify({

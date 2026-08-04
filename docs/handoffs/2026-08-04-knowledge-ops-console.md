@@ -7,15 +7,15 @@ Replace the release-oriented knowledge dashboard with the accepted five-destinat
 ## Stage status
 
 - Plan: `docs/superpowers/plans/2026-08-04-knowledge-ops-console-implementation.md`
-- Just verified: **Stage 1 — Accepted shell, navigation, theme, Help, and modal foundation**; shipping is in progress.
-- Next after the Stage 1 merge: **Stage 2 — Repository inventory, system policy, focused details, and exact references**.
-- Remaining after that: Stages 3–7 — governance, all-source Sync, Evaluations, Retrieval/Activity, and full parity.
+- Just closed: **Stage 2 — Repository inventory, system policy, focused details, and exact references** (awaiting PR shipment).
+- Active after shipment: **Stage 3 — Consolidated governance and reversible change requests**.
+- Remaining after that: Stages 4–7 — all-source Sync, Evaluations, Retrieval/Activity, and full parity.
 - Integration branch: `main` (worktree kept at `/Users/xuyin/.codex/worktrees/2372/qa-skills`)
 
 ## Branch + PR
 
-- Branch: `codex/knowledge-ops-design-source-s1`
-- PR: Stage 1 pending; Stage 0 is merged at https://github.com/xuyin_mstr/qa-skills/pull/633
+- Branch: `codex/knowledge-ops-design-source-s2`
+- PR: Stage 1 merged at https://github.com/xuyin_mstr/qa-skills/pull/634
 
 ## Environment & ports
 
@@ -34,12 +34,12 @@ Replace the release-oriented knowledge dashboard with the accepted five-destinat
 - [x] Stage 1 shell/theme/Help contract — evidence: 29 state/theme tests and 14/14 MX-01/MX-04 Playwright executions.
 - [x] Pixel parity and headed interaction acceptance — evidence: oracle thresholds pass; normal typing remains ordered; console errors/warnings are zero.
 - [x] Stage 1 release gate — evidence: 17,643 Vitest tests, 12 isolation suites, 151 Bats tests, and 13 cleanup assertions passed for `0.16.13.0`.
+- [x] Stage 2 inventory/reference contract — evidence: 30 unit tests and 36/36 MX-01/MX-05 Playwright executions.
+- [x] Stage 2 release gate — evidence: 17,652 Vitest tests, 12 isolation suites, 151 Bats tests, and 13 cleanup assertions passed for `0.16.14.0`.
 
 ## Remaining (ordered)
 
-- [ ] Complete the Stage 1 release gate, ship its PR, and record the merge commit.
-- [ ] Implement Stage 2 inventory/reference behavior from its failing contracts and ship it independently.
-- [ ] Continue Stages 3–7, closing and merging each stage with its own evidence record.
+- [ ] Ship Stage 2 independently, then continue Stages 3–7 with one verified PR/merge per stage.
 
 ## Deviations
 
@@ -60,5 +60,5 @@ Replace the release-oriented knowledge dashboard with the accepted five-destinat
 ## Next command to run
 
 ```bash
-npm test
+npx vitest run tools/knowledge-dashboard/test/inventoryModel.test.mjs tools/knowledge-dashboard/test/referenceReader.test.mjs
 ```

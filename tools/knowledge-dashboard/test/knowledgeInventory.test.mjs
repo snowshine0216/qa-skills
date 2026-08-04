@@ -1,0 +1,53 @@
+import { describe, expect, it } from 'vitest'
+import { inventoryCounts, normalizeInventory, selectInventory } from '../lib/knowledgeInventory.mjs'
+
+const records = [
+  { artifact_id: 'save-as-state', title: 'Save As preserves execution and panel layout', kind: 'live-article', path: 'domain/save-as-state.md', status: 'published', source: 'BCIN-8324', updated_at: '2026-08-04T15:40:00Z', tags: ['save-as'] },
+  { artifact_id: 'advanced-sort', title: 'Column-axis metric sorting in Advanced Sort', kind: 'staging-proposal', path: 'domain/advanced-sort.md', status: 'staged', source: 'BCIN-8337', updated_at: '2026-08-04T14:18:00Z', tags: ['sorting'] },
+  { artifact_id: 'error-dismiss', title: 'Dismissed recoverable errors must clear loading state', kind: 'live-article', path: 'cross-functional/error-dismiss.md', status: 'reviewed', source: 'XF reservoir', updated_at: '2026-08-03T09:00:00Z' },
+  { artifact_id: 'session-timeout', title: 'Session timeout recovery and relogin handling', kind: 'live-article', path: 'operational/session-timeout.md', status: 'draft', source: 'Runbook', updated_at: '2026-08-01T09:00:00Z' },
+  { artifact_id: 'golden-map', title: 'BCVE-6124 Google Map coverage dataset', kind: 'golden-dataset', path: 'golden/BCVE-6124.json', status: 'staged', source: 'BCVE-6124', updated_at: '2026-08-04T13:02:00Z' },
+  { artifact_id: 'snapshot-email', title: 'Snapshot subscription email-delivery facade', kind: 'live-article', path: 'domain/snapshot-email.md', status: 'rejected', source: 'BCIN-8194', updated_at: '2026-07-28T09:00:00Z' },
+  { artifact_id: 'system-inventory', title: 'artifacts.json inventory registry', kind: 'system-file', path: 'inventory/artifacts.json', status: 'current', source: 'knowledge/inventory/artifacts.json', updated_at: '2026-08-04T16:24:00Z' },
+  { artifact_id: 'system-sync-manifest', title: 'sync-all-a193 run manifest', kind: 'system-file', path: 'runs/sync-all-a193/manifest.json', status: 'current', source: 'knowledge/runs/sync-all-a193/manifest.json', updated_at: '2026-08-04T16:24:00Z' },
+]
+
+describe('repository knowledge inventory', () => {
+  const inventory = normalizeInventory(records)
+
+  it('classifies operator and system records without mutating indexed input', () => {
+    expect(records[0]).not.toHaveProperty('category')
+    expect(inventory.find(item => item.artifact_id === 'error-dismiss')).toMatchObject({ category: 'cross-functional', status: 'processed', searchable: true, governable: false })
+    expect(inventory.find(item => item.artifact_id === 'advanced-sort')).toMatchObject({ category: 'domain', status: 'needs-review', searchable: false, governable: true })
+    expect(inventory.find(item => item.artifact_id === 'system-inventory')).toMatchObject({ category: 'system', searchable: false, governable: false })
+  })
+
+  it('counts rejected records under All without inventing a rejected filter', () => {
+    expect(inventoryCounts(inventory)).toEqual({ operator: 6, needsReview: 2, needsUpdate: 1, processed: 2, rejected: 1, system: 2 })
+    expect(selectInventory(inventory, { query: '', status: 'all', type: 'all', sort: 'recent', includeSystem: false, selectedArtifactId: null }).items).toHaveLength(6)
+  })
+
+  it('searches title, source, feature ID, and tag deterministically', () => {
+    for (const query of ['Advanced Sort', 'BCIN-8337', 'sorting']) {
+      expect(selectInventory(inventory, { query, status: 'all', type: 'all', sort: 'recent', includeSystem: false }).items.map(item => item.artifact_id)).toEqual(['advanced-sort'])
+    }
+  })
+
+  it('filters every accepted status and type and pins included system files', () => {
+    const selected = state => selectInventory(inventory, { query: '', sort: 'recent', includeSystem: false, ...state }).items.map(item => item.artifact_id)
+    expect(selected({ status: 'needs-review', type: 'all' })).toEqual(['advanced-sort', 'golden-map'])
+    expect(selected({ status: 'needs-update', type: 'all' })).toEqual(['session-timeout'])
+    expect(selected({ status: 'processed', type: 'all' })).toEqual(['save-as-state', 'error-dismiss'])
+    expect(selected({ status: 'all', type: 'cross-functional' })).toEqual(['error-dismiss'])
+    const withSystem = selectInventory(inventory, { query: '', status: 'all', type: 'all', sort: 'recent', includeSystem: true }).items
+    expect(withSystem.slice(0, 2).map(item => item.kind)).toEqual(['system-file', 'system-file'])
+  })
+
+  it('sorts predictably and preserves only a still-visible explicit selection', () => {
+    const byTitle = selectInventory(inventory, { query: '', status: 'all', type: 'all', sort: 'title', includeSystem: false, selectedArtifactId: 'advanced-sort' })
+    expect(byTitle.items.map(item => item.title)).toEqual([...byTitle.items.map(item => item.title)].sort((a, b) => a.localeCompare(b)))
+    expect(byTitle.selectedArtifactId).toBe('advanced-sort')
+    const hidden = selectInventory(inventory, { query: '', status: 'processed', type: 'all', sort: 'status', includeSystem: false, selectedArtifactId: 'advanced-sort' })
+    expect(hidden.selectedArtifactId).toBeNull()
+  })
+})

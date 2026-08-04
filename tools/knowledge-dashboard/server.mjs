@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises'
 import { dirname, extname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createArtifactReader } from './lib/artifactReader.mjs'
+import { createReferenceReader } from './lib/referenceReader.mjs'
 import { createCliEvaluationAdapter, createFixtureEvaluationAdapter } from './lib/evalRunAdapter.mjs'
 import { createEvaluationRunRegistry } from './lib/evalRunRegistry.mjs'
 import { createGovernanceContext } from './lib/governanceContext.mjs'
@@ -59,6 +60,7 @@ async function createContext({ roots, syncMode }) {
   const evaluationAdapter = syncMode === 'fixture' ? createFixtureEvaluationAdapter() : createCliEvaluationAdapter(roots)
   const operationLock = createSyncOperationLock({ syncRoot: roots.stateRoot })
   const artifacts = createArtifactReader({ repoRoot: roots.mainRoot, knowledgeRoot: roots.knowledgeRoot, sourceId: config.default_source })
+  const references = createReferenceReader(await artifacts.referenceEntries())
   const governance = await createGovernanceContext({ roots, artifactReader: artifacts })
   const registry = await createSyncRunRegistry({ roots, configured, adapter, journal: governance.syncJournal, operationLock })
   const evaluationRegistry = await createEvaluationRunRegistry({ roots, adapter: evaluationAdapter, journal: governance.journal, operationLock })
@@ -71,6 +73,7 @@ async function createContext({ roots, syncMode }) {
     registry,
     evaluationRegistry,
     artifacts,
+    references,
     ...governance,
     feedbackRoot: join(roots.stateRoot, 'feedback'),
   }
@@ -81,7 +84,7 @@ async function readAll(context) {
     repoRoot: context.repoRoot, knowledgeRoot: context.knowledgeRoot, sourceId: source.id, release: source.pilot_release,
   })))
   const [artifacts, evalInventory, syncRuns, rawFeedback] = await Promise.all([
-    context.artifacts.list(), readOptionalEvalInventory(context), context.registry.list(), readFeedback(context.feedbackRoot),
+    context.artifacts.inventory(), readOptionalEvalInventory(context), context.registry.list(), readFeedback(context.feedbackRoot),
   ])
   const currentDigests = new Map(await Promise.all([...new Set(rawFeedback.map(event => event.artifact_id))].map(async id => {
     try { return [id, (await context.artifacts.preview(id)).digest] } catch { return [id, null] }
@@ -99,16 +102,21 @@ async function apiRoute(request, response, url, context) {
     if (!release) throw new Error(`Unknown release "${parts[2]}"`)
     return json(response, 200, release)
   }
-  if (request.method === 'GET' && url.pathname === '/api/artifacts') return json(response, 200, { artifacts: (await context.artifacts.list()).map(publicArtifact) })
+  if (request.method === 'GET' && url.pathname === '/api/artifacts') return json(response, 200, { artifacts: (await context.artifacts.inventory()).map(publicArtifact) })
   if (request.method === 'GET' && parts[1] === 'artifacts' && parts.at(-1) === 'preview') {
-    const preview = await context.artifacts.preview(parts[2])
+    const preview = await context.artifacts.inventoryPreview(parts[2])
     await context.journal.append({
       type: 'artifact.previewed', actor: 'local-operator', summary: `Previewed ${preview.artifact_id}`,
       artifact_id: preview.artifact_id, artifact_digest: preview.digest,
     })
     return json(response, 200, preview)
   }
-  if (request.method === 'GET' && parts[1] === 'artifacts' && parts.length === 3) return json(response, 200, publicArtifact(await context.artifacts.get(parts[2])))
+  if (request.method === 'GET' && parts[1] === 'artifacts' && parts.length === 3) return json(response, 200, publicArtifact(await context.artifacts.inventoryGet(parts[2])))
+  if (request.method === 'GET' && parts[1] === 'references' && parts.length === 3) {
+    const offset = url.searchParams.has('offset') ? Number(url.searchParams.get('offset')) : 0
+    const limit = url.searchParams.has('length') ? Number(url.searchParams.get('length')) : 64 * 1024
+    return json(response, 200, await context.references.read(parts[2], { offset, limit }))
+  }
   if (request.method === 'GET' && url.pathname === '/api/eval-runs') return json(response, 200, await readOptionalEvalInventory(context))
   if (request.method === 'GET' && url.pathname === '/api/evaluation-jobs') return json(response, 200, { jobs: await context.evaluationRegistry.list() })
   if (request.method === 'GET' && parts[1] === 'evaluation-jobs' && parts.length === 3) return json(response, 200, await context.evaluationRegistry.get(parts[2]))

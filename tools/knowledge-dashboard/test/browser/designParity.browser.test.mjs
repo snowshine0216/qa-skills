@@ -171,3 +171,162 @@ test('PW-HELP-002 closes by Escape and Close and restores Help focus', async ({ 
   await page.getByRole('button', { name: 'Close help' }).click()
   await expect(help).toBeFocused()
 })
+
+test('PW-INV-001 lists the complete operator fixture independently of system files', async ({ page }, testInfo) => {
+  await openProduction(page)
+  await expect(page.locator('.inventory-row')).toHaveCount(6)
+  await expect(page.getByText('6 operator artifacts', { exact: true })).toBeVisible()
+  await expect(page.locator('.system-row')).toHaveCount(0)
+  await capture(page, 'production', 'stage-2-inventory', testInfo.project.name)
+})
+
+test('PW-INV-002 searches title source feature and tags without losing the query', async ({ page }) => {
+  await openProduction(page)
+  const search = page.getByRole('searchbox', { name: 'Search inventory' })
+  for (const query of ['Advanced Sort', 'BCIN-8337', 'sorting']) {
+    await search.fill(query)
+    await expect(page.locator('.inventory-row')).toHaveCount(1)
+    await expect(page.locator('.inventory-row')).toContainText('Column-axis metric sorting')
+  }
+})
+
+test('PW-INV-003 filters processed unprocessed domain and golden artifacts', async ({ page }) => {
+  await openProduction(page)
+  await page.locator('#inventory-status').selectOption('processed')
+  await expect(page.locator('.inventory-row')).toHaveCount(2)
+  await page.locator('#inventory-status').selectOption('all')
+  await page.locator('#inventory-type').selectOption('golden')
+  await expect(page.locator('.inventory-row')).toContainText('Google Map coverage dataset')
+})
+
+test('PW-INV-004 keeps rejected knowledge visible under All', async ({ page }) => {
+  await openProduction(page)
+  await expect(page.locator('.inventory-row').filter({ hasText: 'Snapshot subscription' })).toContainText('rejected')
+})
+
+test('PW-INV-005 sorts by title status and recent update deterministically', async ({ page }) => {
+  await openProduction(page)
+  await page.locator('#inventory-sort').selectOption('title')
+  const titles = await page.locator('.row-title').allTextContents()
+  expect(titles).toEqual([...titles].sort((a, b) => a.localeCompare(b)))
+  await page.locator('#inventory-sort').selectOption('status')
+  await expect(page.locator('#inventory-sort')).toHaveValue('status')
+})
+
+test('PW-INV-006 preserves an explicit selection through a still-matching filter', async ({ page }) => {
+  await openProduction(page)
+  await page.locator('.inventory-row').filter({ hasText: 'Advanced Sort' }).click()
+  await expect(page.getByRole('dialog')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await page.locator('#inventory-status').selectOption('needs-review')
+  await page.locator('.inventory-row').filter({ hasText: 'Advanced Sort' }).click()
+  await expect(page.getByRole('dialog')).toContainText('Advanced Sort')
+})
+
+test('PW-INV-007 does not jump to the top when filtering golden data', async ({ page }) => {
+  await openProduction(page)
+  await page.locator('#inventory-type').scrollIntoViewIfNeeded()
+  const before = await page.evaluate(() => scrollY)
+  await page.locator('#inventory-type').selectOption('golden')
+  expect(await page.evaluate(() => scrollY)).toBe(before)
+  await expect(page.locator('.inventory-row')).toHaveCount(1)
+})
+
+test('PW-SYSTEM-001 explains the system toggle beside the control', async ({ page }) => {
+  await openProduction(page)
+  await expect(page.locator('.system-toggle')).toContainText('read-only files hidden')
+  await expect(page.locator('.system-toggle')).toContainText('excluded from retrieval and review')
+})
+
+test('PW-SYSTEM-002 pins all included system files above operator artifacts', async ({ page }, testInfo) => {
+  await openProduction(page)
+  await page.getByRole('checkbox', { name: 'Include system files' }).check()
+  await expect(page.locator('.system-row')).toHaveCount(2)
+  await expect(page.locator('.inventory-row').nth(0)).toHaveClass(/system-row/)
+  await expect(page.locator('.inventory-row').nth(1)).toHaveClass(/system-row/)
+  await capture(page, 'production', 'stage-2-system-included', testInfo.project.name)
+})
+
+test('PW-SYSTEM-003 removes review actions from system detail', async ({ page }, testInfo) => {
+  await openProduction(page)
+  await page.getByRole('checkbox', { name: 'Include system files' }).check()
+  await page.locator('.system-row').filter({ hasText: 'sync manifest' }).click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog).toContainText('READ-ONLY SYSTEM FILE')
+  await expect(dialog.getByRole('tab', { name: 'Review' })).toHaveCount(0)
+  await expect(dialog.getByRole('button', { name: /approve|reject/i })).toHaveCount(0)
+  await capture(page, 'production', 'stage-2-system-detail', testInfo.project.name, { fullPage: false })
+})
+
+test('PW-DETAIL-001 opens selected artifact in a focused modal', async ({ page }) => {
+  await openProduction(page)
+  await page.locator('.inventory-row').first().click()
+  await expect(page.getByRole('dialog')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Close artifact details' })).toBeFocused()
+  await expect(page.locator('.app-content')).toHaveAttribute('inert', '')
+})
+
+test('PW-DETAIL-002 exposes Summary Knowledge content Lineage and eligible Review tabs', async ({ page }) => {
+  await openProduction(page)
+  await page.locator('.inventory-row').filter({ hasText: 'Advanced Sort' }).click()
+  await expect(page.getByRole('tab')).toHaveText(['Summary', 'Knowledge content', 'Lineage', 'Review'])
+  await page.getByRole('tab', { name: 'Knowledge content' }).click()
+  await expect(page.getByRole('tabpanel')).toContainText('Advanced Sort may order metrics')
+})
+
+test('PW-DETAIL-003 shows concise domain knowledge without copied QA-plan steps', async ({ page }, testInfo) => {
+  await openProduction(page)
+  await page.locator('.inventory-row').filter({ hasText: 'Advanced Sort' }).click()
+  await page.getByRole('tab', { name: 'Knowledge content' }).click()
+  const panel = page.getByRole('tabpanel')
+  await expect(panel).toContainText('reusable invariant')
+  await expect(panel).not.toContainText(/test plan|test step|precondition/i)
+  await capture(page, 'production', 'stage-2-domain-knowledge', testInfo.project.name, { fullPage: false })
+})
+
+test('PW-REF-001 opens the exact tracked JSON reference instead of a toast', async ({ page }, testInfo) => {
+  await openProduction(page)
+  await page.getByRole('checkbox', { name: 'Include system files' }).check()
+  await page.locator('.system-row').filter({ hasText: 'sync manifest' }).click()
+  await page.getByRole('tab', { name: 'Lineage' }).click()
+  await page.getByRole('button', { name: /Open exact reference/ }).click()
+  const reference = page.getByRole('dialog')
+  await expect(reference).toContainText('knowledge/runs/sync-all-a193/manifest.json')
+  await expect(reference.locator('pre')).toContainText('all-configured-sources')
+  await capture(page, 'production', 'stage-2-exact-manifest', testInfo.project.name, { fullPage: false })
+})
+
+test('PW-REF-002 opens exact Markdown source content in the same viewer', async ({ page }) => {
+  await openProduction(page)
+  await page.locator('.inventory-row').filter({ hasText: 'recoverable errors' }).click()
+  await page.getByRole('tab', { name: 'Lineage' }).click()
+  await page.getByRole('button', { name: /Open exact reference/ }).click()
+  await expect(page.getByRole('dialog').locator('pre')).toContainText('Dismissible error recovery')
+})
+
+test('PW-REF-003 confines unknown references with a safe 404 response', async ({ request }) => {
+  const response = await request.get(`${productionUrl}/api/references/ref%3Aunknown`)
+  expect(response.status()).toBe(404)
+  expect(await response.json()).toEqual({ error: 'Unknown reference "ref:unknown"' })
+})
+
+test('PW-MODAL-001 restores artifact focus and page scroll after close', async ({ page }) => {
+  await openProduction(page)
+  const row = page.locator('.inventory-row').first()
+  await row.click()
+  await page.keyboard.press('Escape')
+  await expect(row).toBeFocused()
+})
+
+test('PW-MODAL-002 restores nested focus to the artifact then to its row', async ({ page }) => {
+  await openProduction(page)
+  const row = page.locator('.inventory-row').first()
+  await row.click()
+  await page.getByRole('tab', { name: 'Lineage' }).click()
+  const referenceButton = page.getByRole('button', { name: /Open exact reference/ })
+  await referenceButton.click()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(row).toBeFocused()
+})

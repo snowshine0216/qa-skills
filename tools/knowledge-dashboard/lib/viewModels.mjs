@@ -13,7 +13,7 @@ export const buildSummary = ({ releases, artifacts, evalInventory, feedback, syn
   counts: {
     releases: releases.length,
     pages: releases.reduce((sum, release) => sum + release.pages.length, 0),
-    artifacts: artifacts.length,
+    artifacts: artifacts.filter(artifact => artifact.category !== 'system').length,
     evaluation_runs: evalInventory.runs.length,
     evaluation_cases: evalInventory.runs.reduce((sum, run) => sum + run.case_count, 0),
     pending_feedback: feedback.filter(event => event.status === 'pending').length,
@@ -28,5 +28,4 @@ export const buildSummary = ({ releases, artifacts, evalInventory, feedback, syn
 
 export const publicArtifact = artifact => ({
   ...artifact,
-  path: undefined,
 })

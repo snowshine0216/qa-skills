@@ -54,3 +54,24 @@ export async function readConfinedPreview(root, requestedPath, { maxBytes = DEFA
   const [bytes, digest] = await Promise.all([readPrefix(path, length), digestFile(path)])
   return { bytes, digest, totalBytes: metadata.size, truncated: metadata.size > length }
 }
+
+export async function readConfinedChunk(root, requestedPath, { offset = 0, limit = 64 * 1024 } = {}) {
+  if (!Number.isSafeInteger(offset) || offset < 0) throw new Error('Chunk offset must be a non-negative integer')
+  if (!Number.isSafeInteger(limit) || limit < 1 || limit > DEFAULT_MAX_BYTES) throw new Error('Chunk limit is invalid')
+  const path = await resolveConfinedPath(root, requestedPath)
+  const metadata = await stat(path)
+  if (!metadata.isFile()) throw new Error('Confined reference target is not a regular file')
+  if (offset > metadata.size) throw new Error('Chunk offset exceeds the file size')
+  const length = Math.min(limit, metadata.size - offset)
+  const bytes = Buffer.alloc(length)
+  const handle = await open(path, 'r')
+  try { await handle.read(bytes, 0, length, offset) } finally { await handle.close() }
+  const nextOffset = offset + length
+  return {
+    bytes,
+    digest: await digestFile(path),
+    totalBytes: metadata.size,
+    nextOffset,
+    complete: nextOffset >= metadata.size,
+  }
+}
