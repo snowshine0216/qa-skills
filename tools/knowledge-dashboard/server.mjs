@@ -3,6 +3,8 @@ import { readFile } from 'node:fs/promises'
 import { dirname, extname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createArtifactReader } from './lib/artifactReader.mjs'
+import { createCliEvaluationAdapter, createFixtureEvaluationAdapter } from './lib/evalRunAdapter.mjs'
+import { createEvaluationRunRegistry } from './lib/evalRunRegistry.mjs'
 import { createGovernanceContext } from './lib/governanceContext.mjs'
 import { governanceGetRoute, governanceMutationRoute } from './lib/governanceRoutes.mjs'
 import { readEvalArtifact, readEvalCase, readOptionalEvalInventory, readEvalRun } from './lib/evalReader.mjs'
@@ -10,6 +12,7 @@ import { appendFeedback, readFeedback } from './lib/feedbackStore.mjs'
 import { readRelease } from './lib/releaseReader.mjs'
 import { replayRetrieval } from './lib/retrievalLab.mjs'
 import { createCliSyncAdapter, createFixtureSyncAdapter } from './lib/syncRunAdapter.mjs'
+import { createSyncOperationLock } from './lib/syncOperationLock.mjs'
 import { createSyncRunRegistry } from './lib/syncRunRegistry.mjs'
 import { buildSummary, publicArtifact } from './lib/viewModels.mjs'
 import { createDashboardRoots } from './lib/dashboardRoots.mjs'
@@ -50,9 +53,12 @@ async function createContext({ roots, syncMode }) {
   const config = JSON.parse(await readFile(join(roots.configRoot, 'confluence-sources.json'), 'utf8'))
   const configured = config.sources.map(source => ({ source_id: source.id, release: source.pilot_release }))
   const adapter = syncMode === 'fixture' ? createFixtureSyncAdapter() : createCliSyncAdapter({ roots })
+  const evaluationAdapter = syncMode === 'fixture' ? createFixtureEvaluationAdapter() : createCliEvaluationAdapter(roots)
+  const operationLock = createSyncOperationLock({ syncRoot: roots.stateRoot })
   const artifacts = createArtifactReader({ repoRoot: roots.mainRoot, knowledgeRoot: roots.knowledgeRoot, sourceId: config.default_source })
   const governance = await createGovernanceContext({ roots, artifactReader: artifacts })
-  const registry = await createSyncRunRegistry({ roots, configured, adapter, journal: governance.syncJournal })
+  const registry = await createSyncRunRegistry({ roots, configured, adapter, journal: governance.syncJournal, operationLock })
+  const evaluationRegistry = await createEvaluationRunRegistry({ roots, adapter: evaluationAdapter, journal: governance.journal, operationLock })
   return {
     roots,
     repoRoot: roots.mainRoot,
@@ -60,6 +66,7 @@ async function createContext({ roots, syncMode }) {
     knowledgeRoot: roots.knowledgeRoot,
     config,
     registry,
+    evaluationRegistry,
     artifacts,
     ...governance,
     feedbackRoot: join(roots.stateRoot, 'feedback'),
@@ -100,6 +107,8 @@ async function apiRoute(request, response, url, context) {
   }
   if (request.method === 'GET' && parts[1] === 'artifacts' && parts.length === 3) return json(response, 200, publicArtifact(await context.artifacts.get(parts[2])))
   if (request.method === 'GET' && url.pathname === '/api/eval-runs') return json(response, 200, await readOptionalEvalInventory(context))
+  if (request.method === 'GET' && url.pathname === '/api/evaluation-jobs') return json(response, 200, { jobs: await context.evaluationRegistry.list() })
+  if (request.method === 'GET' && parts[1] === 'evaluation-jobs' && parts.length === 3) return json(response, 200, await context.evaluationRegistry.get(parts[2]))
   if (request.method === 'GET' && parts[1] === 'eval-runs' && parts[3] === 'artifacts') return json(response, 200, await readEvalArtifact({ ...context, runId: parts[2], kind: parts[4] }))
   if (request.method === 'GET' && parts[1] === 'eval-runs' && parts.length === 3) return json(response, 200, await readEvalRun({ ...context, runId: parts[2] }))
   if (request.method === 'GET' && parts[1] === 'eval-runs' && parts[3] === 'cases') return json(response, 200, await readEvalCase({ ...context, runId: parts[2], caseId: parts[4] }))
@@ -117,6 +126,10 @@ async function mutationRoute(request, response, url, parts, context) {
   const body = await readBody(request)
   const governed = await governanceMutationRoute({ request, url, parts, body, context })
   if (governed) return json(response, governed.status, governed.body)
+  if (url.pathname === '/api/evaluation-jobs') {
+    if (!exactKeys(body, ['suite']) || !body.suite) throw new Error('Evaluation accepts only one supported suite')
+    return json(response, 202, await context.evaluationRegistry.start(body))
+  }
   if (url.pathname === '/api/sync-runs') {
     if (!exactKeys(body, ['source_id', 'release']) || !body.source_id || !body.release) throw new Error('Sync accepts only configured source_id and release')
     return json(response, 202, await context.registry.start(body))

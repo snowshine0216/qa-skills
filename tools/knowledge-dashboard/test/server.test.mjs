@@ -111,6 +111,22 @@ describe('knowledge dashboard API', () => {
     expect(start.response.status).toBe(202)
     const duplicate = await json('/api/sync-runs', { method: 'POST', headers, body: JSON.stringify({ source_id: 'cqt-feature-qa', release: '26.08' }) })
     expect(duplicate.response.status).toBe(409)
+    await expect.poll(async () => (await json(`/api/sync-runs/${start.body.run_id}`)).body.status).not.toBe('running')
+  })
+
+  it('starts one allowlisted offline evaluation and reconnects to durable progress', async () => {
+    const headers = { 'content-type': 'application/json', origin: baseUrl }
+    const invalid = await json('/api/evaluation-jobs', { method: 'POST', headers, body: JSON.stringify({ suite: 'admission' }) })
+    expect(invalid.response.status).toBe(400)
+    const started = await json('/api/evaluation-jobs', { method: 'POST', headers, body: JSON.stringify({ suite: 'all' }) })
+    expect(started.response.status).toBe(202)
+    const duplicate = await json('/api/evaluation-jobs', { method: 'POST', headers, body: JSON.stringify({ suite: 'all' }) })
+    expect(duplicate.response.status).toBe(409)
+    await expect.poll(async () => (await json(`/api/evaluation-jobs/${started.body.run_id}`)).body.status).toBe('completed')
+    const job = (await json(`/api/evaluation-jobs/${started.body.run_id}`)).body
+    expect(job).toMatchObject({ suite: 'all', percent: 100, case_count: 1, network_attempts: 0 })
+    expect(job.output_path.startsWith(join(stateRoot, 'absent-evaluation'))).toBe(true)
+    expect((await json('/api/eval-runs')).body.runs).toEqual([expect.objectContaining({ run_id: started.body.run_id, case_count: 1 })])
   })
 
   it('binds feedback to the indexed artifact digest and exposes no publish endpoint', async () => {

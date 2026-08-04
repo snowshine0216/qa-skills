@@ -2,6 +2,8 @@
 import { access, readFile } from 'node:fs/promises'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { resolveMainWorktreeRoot } from '../lib/env.mjs'
+import { resolveAuthoritativeOutputPath } from '../lib/output.mjs'
 import { atomicWriteJson } from '../skills/strategy-knowledge/scripts/lib/confluence-sync/writeCoordinator.mjs'
 
 const CONTRACTS = [
@@ -11,8 +13,13 @@ const CONTRACTS = [
   ['skills/strategy-knowledge/SKILL.md', 'evaluate-corpus --offline'],
   ['skills/strategy-knowledge/SKILL.md', 'references/sync-operations.md'],
   ['skills/strategy-knowledge/SKILL.md', 'references/review-and-promotion.md'],
+  ['skills/strategy-knowledge/SKILL.md', 'tools/knowledge-dashboard/README.md'],
   ['skills/qa-plan-orchestrator/SKILL.md', 'P0-document-object'],
   ['skills/qa-plan-orchestrator/SKILL.md', 'knowledge-corpus'],
+  ['skills/qa-plan-orchestrator/SKILL.md', 'source-hierarchy.json'],
+  ['tools/knowledge-dashboard/README.md', '<mainRoot>/output'],
+  ['tools/knowledge-dashboard/README.md', 'Run evaluation'],
+  ['tools/knowledge-dashboard/README.md', 'legacy-v1/non-xmind-policy'],
   ['skills/qa-plan-gap-miner/SKILL.md', 'digest-bound'],
   ['skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/README.md', 'baseline-governance.md'],
   ['docs/2026-08-03-confluence-knowledge-corpus/documentation-sync-matrix.md', 'verify-snapshot.mjs'],
@@ -41,6 +48,11 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const result = await verifyDocumentation(repoRoot)
   const args = process.argv.slice(2)
   if (args.includes('--report')) await atomicWriteJson(resolve(repoRoot, args[args.indexOf('--report') + 1]), result)
+  if (args.includes('--report-main-output')) {
+    const mainRoot = resolveMainWorktreeRoot({ allowFallback: false })
+    const relativePath = args[args.indexOf('--report-main-output') + 1]
+    await atomicWriteJson(resolveAuthoritativeOutputPath(mainRoot, 'verification', relativePath), result)
+  }
   console.log(JSON.stringify(result, null, 2))
   if (!result.valid) process.exitCode = 3
 }

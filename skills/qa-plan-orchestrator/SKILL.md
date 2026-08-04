@@ -829,6 +829,15 @@ present even when a release has zero document pages. Run it through
 `strategy-knowledge evaluate-corpus --offline --suite phase0` before changing
 retrieval ranking or eligibility.
 
+The `golden`/`all` suites also read the same XMind-backed artifacts displayed
+by the knowledge dashboard. `source-hierarchy.json` preserves the complete
+ordered tree for human review; `coverage-obligations.json` is the deterministic
+terminal-leaf projection used for recall. Internal group nodes are not scored,
+one scenario may satisfy multiple obligation IDs, and hierarchy/glossary drift
+is reported separately from leaf coverage. Non-XMind plans and imported
+`legacy-v1/non-xmind-policy` results are comparison evidence only and cannot
+satisfy the current active-golden gate.
+
 ### Write path (automatic, after every finalization)
 
 Collect + compile are **automatic**, not operator-driven. Once `qa_plan_final.md` is

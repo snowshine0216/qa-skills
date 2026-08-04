@@ -46,15 +46,33 @@ export const artifacts = state => `<section>
   <div class="workspace artifact-workspace"><div class="artifact-index">${artifactButtons(state, state.filteredArtifacts)}</div><aside class="detail">${preview(state)}</aside></div>
 </section>`
 
+const goldenComponentLink = (caseId, component, label) => `<button data-action="review-component" data-id="golden:${escapeHtml(caseId)}:${component}">${label}</button>`
+
+const hierarchyComparison = testCase => {
+  if (!testCase.hierarchy_metrics) return ''
+  const failures = testCase.compatibility_failures ?? []
+  return `<h3>Hierarchy metrics</h3><pre>${escapeHtml(JSON.stringify(testCase.hierarchy_metrics, null, 2))}</pre>
+    <h3>${failures.length ? 'Compatibility failures' : 'Hierarchy compatible'}</h3>
+    ${failures.length ? `<pre>${escapeHtml(JSON.stringify(failures, null, 2))}</pre>` : '<p>Full source hierarchy and leaf-level scoring are compatible.</p>'}
+    <div class="eval-component-links" aria-label="Golden comparison artifacts">
+      ${goldenComponentLink(testCase.case_id, 'source-hierarchy.json', 'Source tree')}
+      ${goldenComponentLink(testCase.case_id, 'coverage-obligations.json', 'Coverage obligations')}
+      ${goldenComponentLink(testCase.case_id, 'reference-plan.md', 'Reference plan')}
+    </div>`
+}
+
 const evalDetail = state => {
   if (state.evalArtifact) return `<p class="eyebrow">OUTPUT ARTIFACT · ${escapeHtml(state.evalArtifact.kind)}</p><h2>${escapeHtml(state.evalArtifact.name)}</h2><code>${escapeHtml(state.evalArtifact.digest)}</code><pre>${escapeHtml(state.evalArtifact.content)}</pre>`
-  if (state.evalCase) return `<p class="eyebrow">${escapeHtml(state.evalCase.suite)}</p><h2>${escapeHtml(state.evalCase.case.case_id)}</h2>${badge(state.evalCase.case.passed ? 'PASS' : 'REVIEW', state.evalCase.case.passed ? 'good' : 'warn')}<h3>Metrics</h3><pre>${escapeHtml(JSON.stringify(state.evalCase.case.metrics, null, 2))}</pre><h3>Trace</h3><pre>${escapeHtml(JSON.stringify(state.evalCase.case.trace, null, 2))}</pre>`
+  if (state.evalCase) {
+    const testCase = state.evalCase.case
+    return `<p class="eyebrow">${escapeHtml(state.evalCase.suite)}</p><h2>${escapeHtml(testCase.case_id)}</h2>${badge(testCase.passed ? 'PASS' : 'REVIEW', testCase.passed ? 'good' : 'warn')}<h3>Metrics</h3><pre>${escapeHtml(JSON.stringify(testCase.metrics ?? {}, null, 2))}</pre>${hierarchyComparison(testCase)}<h3>Trace</h3><pre>${escapeHtml(JSON.stringify(testCase.trace ?? {}, null, 2))}</pre>`
+  }
   return empty('Select a case or output artifact for exact metrics, trace, and content.')
 }
 
 const evalRunButton = (state, run) => `<button data-action="eval-run" data-id="${escapeHtml(run.run_id)}" class="run-card ${state.evalRun?.run_id === run.run_id ? 'selected' : ''}">
   <strong>${escapeHtml(run.suite)}</strong><span>${escapeHtml(run.passed_cases)}/${escapeHtml(run.case_count)} cases</span>
-  <small>${escapeHtml(run.mutation_count)} mutations · ${escapeHtml(run.network_attempts)} network</small>
+  <small>${escapeHtml(run.mutation_count)} mutations · ${escapeHtml(run.network_attempts)} network${run.imported ? ` · ${escapeHtml(run.policy)}` : ''}</small><code>${escapeHtml(run.run_id)}</code>
 </button>`
 
 const evalArtifactButton = item => `<button data-action="eval-artifact" data-kind="${escapeHtml(item.kind)}">${escapeHtml(item.kind)} · ${escapeHtml(item.name)}</button>`
@@ -77,9 +95,17 @@ const suiteGuidance = [
 const evaluationEmpty = state => `<div class="empty"><strong>Not run</strong><p>No valid evaluation run exists under the canonical main-worktree output.</p></div>
   ${state.evalDiagnostics?.length ? `<pre>${escapeHtml(JSON.stringify(state.evalDiagnostics, null, 2))}</pre>` : ''}`
 
+const evaluationJob = state => !state.evaluationJob ? '' : `<article class="panel evaluation-job">
+  <div class="title-row"><div><p class="eyebrow">CURRENT EVALUATION JOB</p><h2>${escapeHtml(state.evaluationJob.suite)}</h2></div>${badge(state.evaluationJob.status, state.evaluationJob.status === 'failed' ? 'warn' : state.evaluationJob.status === 'completed' ? 'good' : '')}</div>
+  <code>${escapeHtml(state.evaluationJob.run_id)}</code><progress max="100" value="${escapeHtml(state.evaluationJob.percent ?? 0)}"></progress>
+  <p>${escapeHtml(state.evaluationJob.phase ?? 'queued')} · ${escapeHtml(state.evaluationJob.percent ?? 0)}% · network ${escapeHtml(state.evaluationJob.network_attempts ?? 0)}</p>
+  ${state.evaluationJob.error ? `<pre>${escapeHtml(state.evaluationJob.error)}</pre>` : ''}
+</article>`
+
 export const evaluation = state => `<section>
   <div class="title-row"><div><p class="eyebrow">OPTIONAL · OFFLINE · NETWORK DENIED</p><h1>Evaluation results</h1></div>${badge(state.evalRuns.length ? `${state.evalRuns.length} runs` : 'Not run')}</div>
-  <div class="title-row"><div><h2>What evaluation checks</h2><p>Evaluation measures retrieval and golden-plan coverage; it is never required to browse or review knowledge.</p></div><div><button class="primary" data-action="run-evaluation" disabled title="Enabled in Stage 4">Run evaluation</button><button data-action="refresh-evaluation">Refresh results</button><button data-action="open-usage">Open Usage &amp; Introduction</button></div></div>
+  <div class="title-row"><div><h2>What evaluation checks</h2><p>Evaluation measures retrieval and golden-plan coverage; it is never required to browse or review knowledge.</p></div><div class="eval-controls"><label>Evaluation suite<select id="evaluation-suite"><option value="all" ${state.evaluationSuite === 'all' ? 'selected' : ''}>all</option><option value="phase0" ${state.evaluationSuite === 'phase0' ? 'selected' : ''}>phase0</option><option value="phase45" ${state.evaluationSuite === 'phase45' ? 'selected' : ''}>phase45</option><option value="golden" ${state.evaluationSuite === 'golden' ? 'selected' : ''}>golden</option></select></label><button class="primary" data-action="run-evaluation" ${['queued', 'running'].includes(state.evaluationJob?.status) ? 'disabled' : ''}>Run evaluation</button><button data-action="refresh-evaluation">Refresh results</button><button data-action="open-usage">Open Usage &amp; Introduction</button></div></div>
+  ${evaluationJob(state)}
   <div class="metrics">${suiteGuidance}</div>
   <article class="panel"><h2>Produced files</h2><p><code>result.json</code> · <code>result-digest.txt</code> · <code>eval-report.md</code> · <code>eval-report.html</code></p><p>Runs are stored under <code>${escapeHtml(state.summary.roots.evaluation_root)}/&lt;run-id&gt;</code>.</p></article>
   <div class="eval-runs">${state.evalRuns.map(run => evalRunButton(state, run)).join('')}</div>

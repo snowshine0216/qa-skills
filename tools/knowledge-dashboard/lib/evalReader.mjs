@@ -26,6 +26,16 @@ const artifactRows = async root => {
     await exists(join(root, name)) ? { kind, name } : null))).filter(Boolean)
 }
 
+const importMetadata = async root => {
+  try {
+    const value = JSON.parse(await readFile(join(root, 'import-metadata.json'), 'utf8'))
+    return value.imported === true ? { imported: true, policy: value.policy } : {}
+  } catch (error) {
+    if (error.code === 'ENOENT') return {}
+    throw error
+  }
+}
+
 const validateResult = result => {
   if (result?.schema_version !== RESULT_SCHEMA) return 'UNSUPPORTED_SCHEMA'
   if (!Array.isArray(result.suites) || !Array.isArray(result.network_attempts) || !Array.isArray(result.mutations)) return 'INVALID_RESULT'
@@ -50,6 +60,7 @@ const summarize = async (root, result) => {
     mutation_count: result.mutations.length,
     modified_at: modified,
     artifacts: await artifactRows(root),
+    ...await importMetadata(root),
   }
 }
 

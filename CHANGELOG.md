@@ -1,3 +1,20 @@
+## [0.16.12.0] - 2026-08-04
+
+### Added
+
+- **The knowledge dashboard can launch governed offline evaluations.** Allowlisted suites get unique durable run IDs, main-output confinement, shared sync/evaluation locking, bounded logs, progress and reload reconnection, result refresh, case/artifact drill-down, and retrieval replay.
+- **XMind golden candidates retain both human and scoring representations.** Full ordered source hierarchies, terminal-leaf projections, grouped obligation mappings, hierarchy metrics, glossary snapshot compatibility, and adversarial drift checks remain compatible with the `qa-plan-orchestrator` backtest.
+- **One canonical operator README covers the complete workflow.** Startup, S1–S5 sync, 4/2/2 parallelism, repeated runs, XMind recovery, reviews, glossary, journal, optional evaluation, output ownership, verification, and troubleshooting are now tested as documentation contracts.
+
+### Changed
+
+- **Evaluation output is always owned by the dynamically discovered main worktree.** Direct CLI and dashboard runs no longer resolve output relative to a linked worktree; absent or empty evaluation storage remains a valid inventory-only state.
+- **Historical evaluator output is imported non-destructively for comparison.** A verification-only importer validates schemas and digests, rejects symlink/occupied targets, preserves source bytes, and labels imported runs `legacy-v1/non-xmind-policy` so they cannot satisfy current golden admission.
+
+### Security
+
+- **Evaluation execution is offline, allowlisted, and path-confined.** The runner receives a minimal environment, refuses arbitrary suites or output roots, shares the production mutation lock, bounds captured subprocess output, and exposes no publishing operation.
+
 ## [0.16.11.0] - 2026-08-04
 
 ### Added

@@ -1,5 +1,5 @@
 import { chromium, expect, test } from '@playwright/test'
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
+import { cpSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { startServer } from '../../server.mjs'
@@ -12,6 +12,7 @@ const evidenceRoot = join(mainRoot, 'output', 'verification', 'confluence-corpus
 const stageOneEvidenceRoot = join(mainRoot, 'output', 'verification', 'knowledge-dashboard-evaluation-workflow', 's1')
 const stageTwoEvidenceRoot = join(mainRoot, 'output', 'verification', 'knowledge-dashboard-evaluation-workflow', 's2')
 const stageThreeEvidenceRoot = join(mainRoot, 'output', 'verification', 'knowledge-dashboard-evaluation-workflow', 's3')
+const stageFourEvidenceRoot = join(mainRoot, 'output', 'verification', 'knowledge-dashboard-evaluation-workflow', 's4')
 let stateRoot, server, baseUrl
 const themeKey = 'qa-knowledge-dashboard-theme'
 const syncFixture = status => ({
@@ -50,19 +51,24 @@ test.beforeAll(async () => {
   mkdirSync(evidenceRoot, { recursive: true })
   mkdirSync(stageTwoEvidenceRoot, { recursive: true })
   mkdirSync(stageThreeEvidenceRoot, { recursive: true })
-  const baseRoots = createDashboardRoots({ codeRoot: repoRoot, mainRoot: repoRoot })
+  mkdirSync(stageFourEvidenceRoot, { recursive: true })
+  const evaluationRoot = join(stateRoot, 'evaluation')
+  cpSync(join(mainRoot, 'output', 'knowledge-corpus'), evaluationRoot, { recursive: true })
+  const baseRoots = createDashboardRoots({ codeRoot: repoRoot, mainRoot })
   const roots = Object.freeze({
     ...baseRoots,
     stateRoot,
     syncRoot: join(stateRoot, 'sync'),
-    evaluationRoot: join(repoRoot, 'output', 'verification', 'confluence-corpus', 's6'),
+    evaluationRoot,
   })
   server = await startServer({ testRoots: roots, port: 0, syncMode: 'fixture' })
   baseUrl = `http://127.0.0.1:${server.address().port}`
 })
-test('dashboard stays useful without evaluation and explains how to run it', async ({ page }) => {
-  const roots = createDashboardRoots({ codeRoot: repoRoot, mainRoot })
-  const emptyServer = await startServer({ port: 0, syncMode: 'fixture' })
+test('recorded empty state remains usable as an isolated compatibility case', async ({ page }) => {
+  const isolatedRoot = mkdtempSync(join(tmpdir(), 'knowledge-dashboard-empty-browser-'))
+  const baseRoots = createDashboardRoots({ codeRoot: repoRoot, mainRoot })
+  const emptyRoots = Object.freeze({ ...baseRoots, stateRoot: join(isolatedRoot, 'state'), syncRoot: join(isolatedRoot, 'sync'), evaluationRoot: join(isolatedRoot, 'evaluation') })
+  const emptyServer = await startServer({ testRoots: emptyRoots, port: 0, syncMode: 'fixture' })
   const emptyUrl = `http://127.0.0.1:${emptyServer.address().port}`
   mkdirSync(stageOneEvidenceRoot, { recursive: true })
   try {
@@ -72,11 +78,10 @@ test('dashboard stays useful without evaluation and explains how to run it', asy
     await page.getByRole('button', { name: 'Evaluation', exact: true }).click()
     await expect(page.locator('.empty strong').filter({ hasText: 'Not run' })).toBeVisible()
     await expect(page.getByRole('heading', { name: 'What evaluation checks' })).toBeVisible()
-    for (const suite of ['all', 'phase0', 'phase45', 'golden']) await expect(page.getByText(suite, { exact: true })).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Run evaluation' })).toBeDisabled()
+    for (const suite of ['all', 'phase0', 'phase45', 'golden']) await expect(page.locator('.metrics .panel strong').filter({ hasText: new RegExp(`^${suite}$`) })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Run evaluation' })).toBeEnabled()
     await expect(page.getByRole('button', { name: 'Refresh results' })).toBeEnabled()
     await expect(page.getByRole('button', { name: 'Open Usage & Introduction' })).toBeEnabled()
-    await page.screenshot({ path: join(stageOneEvidenceRoot, 'empty-evaluation.png'), fullPage: true })
     await page.getByRole('button', { name: 'Knowledge artifacts' }).click()
     await expect(page.locator('.artifact-choice')).toHaveCount(80)
     await page.locator('.artifact-choice').first().click()
@@ -90,6 +95,7 @@ test('dashboard stays useful without evaluation and explains how to run it', asy
     await expect(page.getByRole('button', { name: 'Replay selected case' })).toBeDisabled()
   } finally {
     await new Promise(resolveClose => emptyServer.close(resolveClose))
+    rmSync(isolatedRoot, { recursive: true, force: true })
   }
 })
 test.afterAll(async () => { await new Promise(resolveClose => server.close(resolveClose)); rmSync(stateRoot, { recursive: true, force: true }) })
@@ -339,6 +345,7 @@ test('every artifact is previewable and evaluation/retrieval evidence is drillab
   await expect(page.locator(`.artifact-choice[data-id="${selectedId}"]`)).toHaveAttribute('aria-pressed', 'true')
   await page.getByRole('button', { name: 'Evaluation', exact: true }).click()
   await expect(page.getByText('Select an evaluation run.', { exact: true })).toBeVisible()
+  await expect(page.locator('.eval-runs')).toContainText('legacy-v1/non-xmind-policy')
   await page.locator('.run-card').filter({ hasText: 'all' }).first().click()
   await expect(page.locator('.eval-artifacts button')).toHaveCount(4)
   await page.locator('.eval-artifacts button').filter({ hasText: 'html' }).click()
@@ -346,6 +353,7 @@ test('every artifact is previewable and evaluation/retrieval evidence is drillab
   await expect(page.locator('.case-list button')).toHaveCount(33)
   await page.locator('.case-list button').filter({ hasText: 'P0-document-object' }).click()
   await expect(page.locator('.detail')).toContainText('knowledge:dashboard')
+  await page.screenshot({ path: join(stageFourEvidenceRoot, 'imported-evaluation.png'), fullPage: true })
   await page.getByRole('button', { name: 'Retrieval lab' }).click()
   await page.getByRole('button', { name: 'Replay selected case' }).click()
   await expect(page.locator('main')).toContainText('digest matched')
@@ -356,6 +364,37 @@ test('every artifact is previewable and evaluation/retrieval evidence is drillab
   await page.getByRole('button', { name: 'Refresh results' }).click()
   await expect(page.locator('.empty strong').filter({ hasText: 'Not run' })).toBeVisible()
   await expect(page.locator('.detail')).toHaveCount(0)
+})
+test('offline evaluation starts in the dashboard, reconnects after reload, and refreshes results', async ({ page }) => {
+  await page.goto(baseUrl)
+  await page.getByRole('button', { name: 'Evaluation', exact: true }).click()
+  await page.getByLabel('Evaluation suite').selectOption('all')
+  await page.getByRole('button', { name: 'Run evaluation' }).click()
+  await expect(page.locator('.evaluation-job')).toContainText(/queued|running/)
+  const runId = await page.locator('.evaluation-job code').textContent()
+  await page.reload()
+  await page.getByRole('button', { name: 'Evaluation', exact: true }).click()
+  await expect(page.locator('.evaluation-job code')).toHaveText(runId)
+  await expect(page.locator('.evaluation-job')).toContainText('completed', { timeout: 10_000 })
+  await expect(page.locator('.eval-runs .run-card').filter({ hasText: runId })).toBeVisible()
+  await page.locator('.eval-runs .run-card').filter({ hasText: runId }).click()
+  await expect(page.locator('.case-list button')).toHaveCount(1)
+  await expect(page.locator('.evaluation-job')).toContainText('network 0')
+  await page.screenshot({ path: join(stageFourEvidenceRoot, 'new-evaluation.png'), fullPage: true })
+})
+test('hierarchy-compatible golden cases link their three comparison artifacts', async ({ page }) => {
+  await page.goto(baseUrl)
+  await page.getByRole('button', { name: 'Evaluation', exact: true }).click()
+  await page.locator('.eval-runs .run-card').filter({ hasText: '33/33 cases' }).first().click()
+  await page.locator('.case-list button').filter({ hasText: 'BCFR-4963' }).click()
+  await expect(page.locator('.detail')).toContainText('Hierarchy metrics')
+  await expect(page.locator('.detail')).toContainText('Hierarchy compatible')
+  await expect(page.getByRole('button', { name: 'Source tree' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Coverage obligations' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Reference plan' })).toBeVisible()
+  await page.getByRole('button', { name: 'Source tree' }).click()
+  await expect(page.getByRole('heading', { name: 'Knowledge artifacts' })).toBeVisible()
+  await expect(page.locator('.hierarchy-tree')).toContainText('DDA (Direct Data Access)')
 })
 for (const [status, expectedRetry, expectedResume, recoveryAction] of [
   ['partial', 1, 0, 'Retry failed'], ['failed', 1, 1, 'Resume'], ['interrupted', 0, 1, 'Resume'],

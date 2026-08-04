@@ -8,10 +8,13 @@ import { resolveAuthoritativeOutputPath } from '../../../lib/output.mjs'
 import { assertMainOwnedPath, createDashboardRoots } from '../lib/dashboardRoots.mjs'
 
 const index = process.argv.indexOf('--output')
+const mainEvidenceIndex = process.argv.indexOf('--main-evidence')
 const repoRoot = resolve(import.meta.dirname, '..', '..', '..')
 const mainRoot = resolveMainWorktreeRoot({ allowFallback: false })
 const defaultOutput = resolveAuthoritativeOutputPath(mainRoot, 'verification', 'confluence-corpus', 's7', 'a11y.json')
-const output = index === -1 ? defaultOutput : assertMainOwnedPath(mainRoot, resolve(process.argv[index + 1]))
+const output = mainEvidenceIndex !== -1
+  ? resolveAuthoritativeOutputPath(mainRoot, 'verification', process.argv[mainEvidenceIndex + 1])
+  : index === -1 ? defaultOutput : assertMainOwnedPath(mainRoot, resolve(process.argv[index + 1]))
 const stateRoot = join(dirname(output), '.a11y-state')
 const roots = Object.freeze({
   ...createDashboardRoots({ codeRoot: repoRoot, mainRoot }),

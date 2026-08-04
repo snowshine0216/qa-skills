@@ -71,4 +71,9 @@ All runtime evidence is under `<mainRoot>/output/verification/knowledge-dashboar
 
 ## Pull request and merge
 
-Pending.
+- Pull request: [#630](https://github.com/xuyin_mstr/qa-skills/pull/630).
+- Feature commit reviewed and pushed: `f5e0dbf0a78f34b997864d7bf9a9dc27b917c74e`.
+- Pre-push gate: 130 files and 2,336 tests passed.
+- GitHub reported the PR `CLEAN` and `MERGEABLE` with no pending status checks.
+- Squash merge commit on `main`: `31404236510b482f814caa90d8c11f6c388494c0` at `2026-08-04T07:25:49Z`.
+- The authoritative main worktree fast-forwarded to the same merge commit before Stage 4 began.
