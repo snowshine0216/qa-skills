@@ -2,9 +2,21 @@ import { createHash } from 'node:crypto'
 import { access, readdir, readFile, stat } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 
-const exists = path => access(path).then(() => true, () => false)
-const readJson = async path => JSON.parse(await readFile(path, 'utf8'))
-const evalRoot = repoRoot => join(repoRoot, 'output', 'verification', 'confluence-corpus', 's6')
+const RESULT_SCHEMA = 1
+const MAX_RESULT_BYTES = 2 * 1024 * 1024
+const RUN_ID = /^[A-Za-z0-9][A-Za-z0-9._-]*$/
+const exists = async path => {
+  try { await access(path); return true } catch (error) {
+    if (error.code === 'ENOENT') return false
+    throw error
+  }
+}
+const sha256 = bytes => createHash('sha256').update(bytes).digest('hex')
+const diagnostic = (runId, code, message) => ({ run_id: runId, code, message })
+const rootFrom = ({ evaluationRoot }) => {
+  if (!evaluationRoot) throw new Error('Evaluation root is required')
+  return evaluationRoot
+}
 
 const artifactRows = async root => {
   const candidates = [
@@ -14,11 +26,20 @@ const artifactRows = async root => {
     await exists(join(root, name)) ? { kind, name } : null))).filter(Boolean)
 }
 
+const validateResult = result => {
+  if (result?.schema_version !== RESULT_SCHEMA) return 'UNSUPPORTED_SCHEMA'
+  if (!Array.isArray(result.suites) || !Array.isArray(result.network_attempts) || !Array.isArray(result.mutations)) return 'INVALID_RESULT'
+  const validSuite = suite => suite && typeof suite === 'object'
+    && (suite.cases === undefined || (Array.isArray(suite.cases) && suite.cases.every(testCase => testCase && typeof testCase === 'object' && typeof testCase.case_id === 'string')))
+  if (!result.suites.every(validSuite)) return 'INVALID_RESULT'
+  return null
+}
+
 const summarize = async (root, result) => {
   const cases = result.suites.flatMap(suite => suite.cases ?? [])
   const modified = (await stat(join(root, 'result.json'))).mtime.toISOString()
   return {
-    run_id: `s6/${basename(root)}`,
+    run_id: basename(root),
     suite: result.suite,
     passed: result.passed,
     offline: result.offline,
@@ -32,38 +53,91 @@ const summarize = async (root, result) => {
   }
 }
 
-export async function listEvalRuns({ repoRoot }) {
-  const root = evalRoot(repoRoot)
-  const entries = await readdir(root, { withFileTypes: true })
-  const directories = entries.filter(entry => entry.isDirectory()).map(entry => join(root, entry.name))
-  const rows = await Promise.all(directories.map(async directory => {
-    const path = join(directory, 'result.json')
-    return await exists(path) ? summarize(directory, await readJson(path)) : null
-  }))
-  return rows.filter(Boolean).sort((left, right) => right.modified_at.localeCompare(left.modified_at))
+const inspectRunUnsafe = async root => {
+  const runId = basename(root)
+  if (!RUN_ID.test(runId)) return { issue: diagnostic(runId, 'INVALID_RUN_ID', 'run directory name is not addressable') }
+  const resultPath = join(root, 'result.json')
+  if (!await exists(resultPath)) return { issue: diagnostic(runId, 'RESULT_MISSING', 'result.json is missing') }
+  let bytes
+  let result
+  try {
+    if ((await stat(resultPath)).size > MAX_RESULT_BYTES) {
+      return { issue: diagnostic(runId, 'RESULT_TOO_LARGE', `result.json exceeds ${MAX_RESULT_BYTES} bytes`) }
+    }
+    bytes = await readFile(resultPath)
+    result = JSON.parse(bytes.toString('utf8'))
+  } catch (error) {
+    return { issue: diagnostic(runId, 'INVALID_JSON', `result.json is invalid: ${error.message}`) }
+  }
+  const validation = validateResult(result)
+  if (validation) return { issue: diagnostic(runId, validation, `result schema ${result.schema_version ?? 'missing'} is not supported`) }
+  const digestPath = join(root, 'result-digest.txt')
+  if (!await exists(digestPath)) return { issue: diagnostic(runId, 'DIGEST_MISSING', 'result-digest.txt is missing') }
+  const expected = (await readFile(digestPath, 'utf8')).trim().replace(/^sha256:/, '')
+  if (expected !== sha256(bytes)) return { issue: diagnostic(runId, 'DIGEST_MISMATCH', 'result digest does not match result.json') }
+  return { run: await summarize(root, result) }
 }
 
-export async function readEvalRun({ repoRoot, runId }) {
-  const run = (await listEvalRuns({ repoRoot })).find(item => item.run_id === runId)
+const inspectRun = async root => {
+  try { return await inspectRunUnsafe(root) } catch (error) {
+    return { issue: diagnostic(basename(root), 'RUN_UNREADABLE', error.message) }
+  }
+}
+
+export async function readEvalInventory(context) {
+  const evaluationRoot = rootFrom(context)
+  let entries
+  try {
+    entries = await readdir(evaluationRoot, { withFileTypes: true })
+  } catch (error) {
+    if (error.code === 'ENOENT') return { state: 'not-run', runs: [], diagnostics: [] }
+    throw new Error(`EVAL_ROOT_UNREADABLE: ${evaluationRoot}: ${error.message}`)
+  }
+  const directories = entries.filter(entry => entry.isDirectory()).map(entry => join(evaluationRoot, entry.name))
+  if (directories.length === 0) return { state: 'not-run', runs: [], diagnostics: [] }
+  const inspected = await Promise.all(directories.map(inspectRun))
+  const runs = inspected.flatMap(item => item.run ? [item.run] : [])
+    .sort((left, right) => right.modified_at.localeCompare(left.modified_at))
+  const diagnostics = inspected.flatMap(item => item.issue ? [item.issue] : [])
+  return { state: runs.length ? 'ready' : 'no-valid-runs', runs, diagnostics }
+}
+
+export const listEvalRuns = async context => (await readEvalInventory(context)).runs
+
+export async function readOptionalEvalInventory(context) {
+  try { return await readEvalInventory(context) } catch (error) {
+    return { state: 'error', runs: [], diagnostics: [{ run_id: null, code: 'EVAL_ROOT_UNREADABLE', message: error.message }] }
+  }
+}
+
+const assertRunId = runId => {
+  if (!RUN_ID.test(runId)) throw new Error(`Unknown evaluation run "${runId}"`)
+  return runId
+}
+
+export async function readEvalRun(context) {
+  const runId = assertRunId(context.runId)
+  const run = (await listEvalRuns(context)).find(item => item.run_id === runId)
   if (!run) throw new Error(`Unknown evaluation run "${runId}"`)
-  const result = await readJson(join(evalRoot(repoRoot), runId.split('/').at(-1), 'result.json'))
+  const result = JSON.parse(await readFile(join(rootFrom(context), runId, 'result.json'), 'utf8'))
   return { ...run, result }
 }
 
-export async function readEvalCase({ repoRoot, runId, caseId }) {
-  const run = await readEvalRun({ repoRoot, runId })
-  const suite = run.result.suites.find(item => item.cases?.some(testCase => testCase.case_id === caseId))
-  const testCase = suite?.cases.find(item => item.case_id === caseId)
-  if (!testCase) throw new Error(`Unknown evaluation case "${caseId}"`)
+export async function readEvalCase(context) {
+  const run = await readEvalRun(context)
+  const suite = run.result.suites.find(item => item.cases?.some(testCase => testCase.case_id === context.caseId))
+  const testCase = suite?.cases.find(item => item.case_id === context.caseId)
+  if (!testCase) throw new Error(`Unknown evaluation case "${context.caseId}"`)
   return { run: { ...run, result: undefined }, suite: suite.suite, case: testCase }
 }
 
-export async function readEvalArtifact({ repoRoot, runId, kind }) {
-  const run = await readEvalRun({ repoRoot, runId })
-  const artifact = run.artifacts.find(item => item.kind === kind)
-  if (!artifact) throw new Error(`Unknown evaluation artifact "${kind}"`)
-  const path = join(evalRoot(repoRoot), runId.split('/').at(-1), artifact.name)
+export async function readEvalArtifact(context) {
+  const run = await readEvalRun(context)
+  const artifact = run.artifacts.find(item => item.kind === context.kind)
+  if (!artifact) throw new Error(`Unknown evaluation artifact "${context.kind}"`)
+  const path = join(rootFrom(context), run.run_id, artifact.name)
+  if ((await stat(path)).size > 2 * 1024 * 1024) throw new Error('Evaluation artifact exceeds preview limit')
   const bytes = await readFile(path)
   if (bytes.length > 2 * 1024 * 1024) throw new Error('Evaluation artifact exceeds preview limit')
-  return { ...artifact, run_id: runId, bytes: bytes.length, digest: `sha256:${createHash('sha256').update(bytes).digest('hex')}`, content: bytes.toString('utf8') }
+  return { ...artifact, run_id: run.run_id, bytes: bytes.length, digest: `sha256:${sha256(bytes)}`, content: bytes.toString('utf8') }
 }

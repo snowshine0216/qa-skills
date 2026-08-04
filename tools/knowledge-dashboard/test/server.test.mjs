@@ -1,8 +1,10 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
+import { spawnSync } from 'node:child_process'
 import { startServer } from '../server.mjs'
+import { createDashboardRoots } from '../lib/dashboardRoots.mjs'
 
 const repoRoot = resolve(import.meta.dirname, '..', '..', '..')
 let server
@@ -11,7 +13,9 @@ let stateRoot
 
 beforeAll(async () => {
   stateRoot = mkdtempSync(join(tmpdir(), 'knowledge-dashboard-server-'))
-  server = await startServer({ repoRoot, stateRoot, port: 0, syncMode: 'fixture' })
+  const baseRoots = createDashboardRoots({ codeRoot: repoRoot, mainRoot: repoRoot })
+  const roots = Object.freeze({ ...baseRoots, stateRoot, evaluationRoot: join(stateRoot, 'absent-evaluation') })
+  server = await startServer({ testRoots: roots, port: 0, syncMode: 'fixture' })
   baseUrl = `http://127.0.0.1:${server.address().port}`
 })
 afterAll(async () => {
@@ -25,6 +29,18 @@ const json = async (path, options) => {
 }
 
 describe('knowledge dashboard API', () => {
+  it('reports strict root-discovery startup failure without an unhandled rejection', () => {
+    const result = spawnSync(process.execPath, [join(repoRoot, 'tools', 'knowledge-dashboard', 'server.mjs')], {
+      cwd: tmpdir(),
+      encoding: 'utf8',
+      env: { ...process.env, PATH: '' },
+      timeout: 5_000,
+    })
+    expect(result.status).toBe(1)
+    expect(result.stderr).toContain('Knowledge dashboard failed to start: MAIN_WORKTREE_ROOT_UNRESOLVED')
+    expect(result.stderr).not.toContain('UnhandledPromiseRejection')
+  })
+
   it('serves only the explicit static asset allowlist with the existing CSP', async () => {
     const staticAssets = [
       'index.html', 'app.js', 'api.js', 'render.js', 'styles.css',
@@ -42,14 +58,37 @@ describe('knowledge dashboard API', () => {
     expect((await fetch(`${baseUrl}/unlisted.js`)).status).toBe(404)
   })
 
-  it('returns real summary, release, artifacts, and evaluation data', async () => {
+  it('returns real inventory and an optional empty evaluation state with root provenance', async () => {
     const summary = await json('/api/summary')
     expect(summary.body.counts).toMatchObject({ releases: 1, pages: 17, artifacts: 132 })
+    expect(summary.body.evaluation_state).toBe('not-run')
+    expect(summary.body.roots).toMatchObject({ code_root: repoRoot, main_root: repoRoot, evaluation_root: join(stateRoot, 'absent-evaluation') })
     expect((await json('/api/releases/26.08')).body.pages).toHaveLength(17)
     expect((await json('/api/artifacts')).body.artifacts).toHaveLength(132)
-    expect((await json('/api/eval-runs')).body.runs.some(run => run.case_count === 33)).toBe(true)
+    expect((await json('/api/eval-runs')).body).toEqual({ state: 'not-run', runs: [], diagnostics: [] })
     const page = await fetch(baseUrl)
     expect(page.headers.get('content-security-policy')).toContain("default-src 'self'")
+  })
+
+  it('keeps inventory available when evaluation storage is unreadable', async () => {
+    const evaluationRoot = join(stateRoot, 'evaluation-file')
+    writeFileSync(evaluationRoot, 'not a directory')
+    const roots = Object.freeze({
+      ...createDashboardRoots({ codeRoot: repoRoot, mainRoot: repoRoot }),
+      stateRoot: join(stateRoot, 'unreadable-state'),
+      evaluationRoot,
+    })
+    const isolated = await startServer({ testRoots: roots, port: 0, syncMode: 'fixture' })
+    try {
+      const response = await fetch(`http://127.0.0.1:${isolated.address().port}/api/summary`)
+      const body = await response.json()
+      expect(response.status).toBe(200)
+      expect(body.evaluation_state).toBe('error')
+      expect(body.evaluation_diagnostics).toEqual([expect.objectContaining({ code: 'EVAL_ROOT_UNREADABLE' })])
+      expect(body.counts.artifacts).toBe(132)
+    } finally {
+      await new Promise(resolveClose => isolated.close(resolveClose))
+    }
   })
 
   it('rejects unknown retrieval-lab fields instead of treating them as filesystem or command input', async () => {

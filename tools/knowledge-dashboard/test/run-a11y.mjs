@@ -3,13 +3,19 @@ import { chromium } from '@playwright/test'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import { startServer } from '../server.mjs'
+import { resolveMainWorktreeRoot } from '../../../lib/env.mjs'
+import { resolveAuthoritativeOutputPath } from '../../../lib/output.mjs'
+import { assertMainOwnedPath, createDashboardRoots } from '../lib/dashboardRoots.mjs'
 
 const index = process.argv.indexOf('--output')
 const repoRoot = resolve(import.meta.dirname, '..', '..', '..')
-const output = resolve(index === -1 ? join(repoRoot, 'output', 'verification', 'confluence-corpus', 's7', 'a11y.json') : process.argv[index + 1])
-const server = await startServer({ repoRoot, stateRoot: join(dirname(output), '.a11y-state'), port: 0, syncMode: 'fixture' })
+const mainRoot = resolveMainWorktreeRoot({ allowFallback: false })
+const defaultOutput = resolveAuthoritativeOutputPath(mainRoot, 'verification', 'confluence-corpus', 's7', 'a11y.json')
+const output = index === -1 ? defaultOutput : assertMainOwnedPath(mainRoot, resolve(process.argv[index + 1]))
+const roots = Object.freeze({ ...createDashboardRoots({ codeRoot: repoRoot, mainRoot }), stateRoot: join(dirname(output), '.a11y-state') })
+const server = await startServer({ testRoots: roots, port: 0, syncMode: 'fixture' })
 const baseUrl = `http://127.0.0.1:${server.address().port}`
-const views = ['Overview', 'Release inventory', 'Knowledge artifacts', 'Evaluation', 'Retrieval lab', 'Feedback']
+const views = ['Overview', 'Release inventory', 'Knowledge artifacts', 'Evaluation', 'Retrieval lab', 'Feedback', 'Usage & Introduction']
 const themes = {
   dark: { accessibleName: 'Switch to white theme', pressed: 'false' },
   light: { accessibleName: 'Switch to black theme', pressed: 'true' },
@@ -49,7 +55,7 @@ try {
     await page.reload()
     await page.getByRole('heading', { name: '26.08 knowledge inventory' }).waitFor()
     for (const view of views) {
-      await page.getByRole('button', { name: view }).click()
+      await page.getByRole('button', { name: view, exact: true }).click()
       results.push(await inspectView(page, theme, view, expected))
     }
   }

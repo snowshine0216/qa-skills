@@ -6,6 +6,7 @@ import { listEvalRuns, readEvalArtifact, readEvalCase } from '../lib/evalReader.
 
 const repoRoot = resolve(import.meta.dirname, '..', '..', '..')
 const knowledgeRoot = resolve(repoRoot, 'knowledge')
+const evaluationRoot = resolve(repoRoot, 'output', 'verification', 'confluence-corpus', 's6')
 
 describe('dashboard readers over the committed corpus', () => {
   it('accounts for the complete 26.08 release and document facets', async () => {
@@ -27,16 +28,16 @@ describe('dashboard readers over the committed corpus', () => {
   })
 
   it('makes each latest evaluation case and report reachable', async () => {
-    const runs = await listEvalRuns({ repoRoot })
+    const runs = await listEvalRuns({ evaluationRoot })
     const run = runs.find(item => item.suite === 'all')
     expect(run.case_count).toBe(33)
     expect(run.artifacts.map(item => item.kind)).toEqual(expect.arrayContaining(['json', 'markdown', 'html', 'digest']))
     for (const artifact of run.artifacts) {
-      const preview = await readEvalArtifact({ repoRoot, runId: run.run_id, kind: artifact.kind })
+      const preview = await readEvalArtifact({ evaluationRoot, runId: run.run_id, kind: artifact.kind })
       expect(preview.content.length).toBeGreaterThan(0)
       expect(preview.digest).toMatch(/^sha256:/)
     }
-    const detail = await readEvalCase({ repoRoot, runId: run.run_id, caseId: 'P0-document-object' })
+    const detail = await readEvalCase({ evaluationRoot, runId: run.run_id, caseId: 'P0-document-object' })
     expect(detail.case.passed).toBe(true)
     expect(detail.case.trace.rejected.length).toBeGreaterThan(0)
   })

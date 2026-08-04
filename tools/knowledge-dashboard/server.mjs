@@ -3,13 +3,14 @@ import { readFile } from 'node:fs/promises'
 import { dirname, extname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createArtifactReader } from './lib/artifactReader.mjs'
-import { listEvalRuns, readEvalArtifact, readEvalCase, readEvalRun } from './lib/evalReader.mjs'
+import { readEvalArtifact, readEvalCase, readOptionalEvalInventory, readEvalRun } from './lib/evalReader.mjs'
 import { appendFeedback, readFeedback } from './lib/feedbackStore.mjs'
 import { readRelease } from './lib/releaseReader.mjs'
 import { replayRetrieval } from './lib/retrievalLab.mjs'
 import { createCliSyncAdapter, createFixtureSyncAdapter } from './lib/syncRunAdapter.mjs'
 import { createSyncRunRegistry } from './lib/syncRunRegistry.mjs'
 import { buildSummary, publicArtifact } from './lib/viewModels.mjs'
+import { createDashboardRoots } from './lib/dashboardRoots.mjs'
 
 const TOOL_ROOT = dirname(fileURLToPath(import.meta.url))
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' }
@@ -22,8 +23,16 @@ const exactKeys = (value, keys) => Object.keys(value).every(key => keys.includes
 
 const readBody = request => new Promise((resolve, reject) => {
   let body = ''
-  request.on('data', chunk => { body += chunk; if (body.length > 64_000) reject(new Error('Request body is too large')) })
-  request.on('end', () => { try { resolve(body ? JSON.parse(body) : {}) } catch { reject(new Error('Request body must be valid JSON')) } })
+  let overflow = false
+  request.on('data', chunk => {
+    if (overflow) return
+    body += chunk
+    if (body.length > 64_000) { overflow = true; body = '' }
+  })
+  request.on('end', () => {
+    if (overflow) return reject(new Error('Request body is too large'))
+    try { resolve(body ? JSON.parse(body) : {}) } catch { reject(new Error('Request body must be valid JSON')) }
+  })
   request.on('error', reject)
 })
 
@@ -35,28 +44,36 @@ const assertMutation = request => {
 
 const routeSegments = pathname => pathname.split('/').filter(Boolean).map(decodeURIComponent)
 
-async function createContext({ repoRoot, stateRoot, syncMode }) {
-  const knowledgeRoot = join(repoRoot, 'knowledge')
-  const config = JSON.parse(await readFile(join(repoRoot, 'skills', 'strategy-knowledge', 'config', 'confluence-sources.json'), 'utf8'))
+async function createContext({ roots, syncMode }) {
+  const config = JSON.parse(await readFile(join(roots.configRoot, 'confluence-sources.json'), 'utf8'))
   const configured = config.sources.map(source => ({ source_id: source.id, release: source.pilot_release }))
-  const adapter = syncMode === 'fixture' ? createFixtureSyncAdapter() : createCliSyncAdapter({ repoRoot, stateRoot })
-  const registry = await createSyncRunRegistry({ stateRoot: join(stateRoot, 'sync-runs'), configured, adapter })
-  const artifacts = createArtifactReader({ repoRoot, knowledgeRoot, sourceId: config.default_source })
-  return { repoRoot, knowledgeRoot, config, registry, artifacts, feedbackRoot: join(stateRoot, 'feedback') }
+  const adapter = syncMode === 'fixture' ? createFixtureSyncAdapter() : createCliSyncAdapter({ repoRoot: roots.mainRoot, stateRoot: roots.stateRoot })
+  const registry = await createSyncRunRegistry({ stateRoot: join(roots.stateRoot, 'sync-runs'), configured, adapter })
+  const artifacts = createArtifactReader({ repoRoot: roots.mainRoot, knowledgeRoot: roots.knowledgeRoot, sourceId: config.default_source })
+  return {
+    roots,
+    repoRoot: roots.mainRoot,
+    evaluationRoot: roots.evaluationRoot,
+    knowledgeRoot: roots.knowledgeRoot,
+    config,
+    registry,
+    artifacts,
+    feedbackRoot: join(roots.stateRoot, 'feedback'),
+  }
 }
 
 async function readAll(context) {
   const releases = await Promise.all(context.config.sources.map(source => readRelease({
     repoRoot: context.repoRoot, knowledgeRoot: context.knowledgeRoot, sourceId: source.id, release: source.pilot_release,
   })))
-  const [artifacts, evalRuns, syncRuns, rawFeedback] = await Promise.all([
-    context.artifacts.list(), listEvalRuns(context), context.registry.list(), readFeedback(context.feedbackRoot),
+  const [artifacts, evalInventory, syncRuns, rawFeedback] = await Promise.all([
+    context.artifacts.list(), readOptionalEvalInventory(context), context.registry.list(), readFeedback(context.feedbackRoot),
   ])
   const currentDigests = new Map(await Promise.all([...new Set(rawFeedback.map(event => event.artifact_id))].map(async id => {
     try { return [id, (await context.artifacts.preview(id)).digest] } catch { return [id, null] }
   })))
   const feedback = await readFeedback(context.feedbackRoot, currentDigests)
-  return { releases, artifacts, evalRuns, syncRuns, feedback }
+  return { releases, artifacts, evalInventory, syncRuns, feedback, roots: context.roots }
 }
 
 async function apiRoute(request, response, url, context) {
@@ -71,7 +88,7 @@ async function apiRoute(request, response, url, context) {
   if (request.method === 'GET' && url.pathname === '/api/artifacts') return json(response, 200, { artifacts: (await context.artifacts.list()).map(publicArtifact) })
   if (request.method === 'GET' && parts[1] === 'artifacts' && parts.at(-1) === 'preview') return json(response, 200, await context.artifacts.preview(parts[2]))
   if (request.method === 'GET' && parts[1] === 'artifacts' && parts.length === 3) return json(response, 200, publicArtifact(await context.artifacts.get(parts[2])))
-  if (request.method === 'GET' && url.pathname === '/api/eval-runs') return json(response, 200, { runs: await listEvalRuns(context) })
+  if (request.method === 'GET' && url.pathname === '/api/eval-runs') return json(response, 200, await readOptionalEvalInventory(context))
   if (request.method === 'GET' && parts[1] === 'eval-runs' && parts[3] === 'artifacts') return json(response, 200, await readEvalArtifact({ ...context, runId: parts[2], kind: parts[4] }))
   if (request.method === 'GET' && parts[1] === 'eval-runs' && parts.length === 3) return json(response, 200, await readEvalRun({ ...context, runId: parts[2] }))
   if (request.method === 'GET' && parts[1] === 'eval-runs' && parts[3] === 'cases') return json(response, 200, await readEvalCase({ ...context, runId: parts[2], caseId: parts[4] }))
@@ -113,7 +130,7 @@ async function handler(request, response, context) {
     if (url.pathname.startsWith('/api/')) return await apiRoute(request, response, url, context)
     const name = url.pathname === '/' ? 'index.html' : url.pathname.slice(1)
     if (!STATIC_ASSETS.has(name)) return json(response, 404, { error: 'Not found' })
-    const body = await readFile(join(TOOL_ROOT, 'static', name))
+    const body = await readFile(join(context.roots.codeRoot, 'tools', 'knowledge-dashboard', 'static', name))
     response.writeHead(200, {
       'content-type': MIME[extname(name)],
       'content-security-policy': "default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'",
@@ -124,8 +141,10 @@ async function handler(request, response, context) {
   }
 }
 
-export async function startServer({ repoRoot = join(TOOL_ROOT, '..', '..'), stateRoot = join(repoRoot, 'output', 'knowledge-dashboard'), port = 4319, syncMode = 'cli' } = {}) {
-  const context = await createContext({ repoRoot, stateRoot, syncMode })
+const resolveServerRoots = testRoots => testRoots ?? createDashboardRoots({ codeRoot: join(TOOL_ROOT, '..', '..') })
+
+export async function startServer({ testRoots, port = 4319, syncMode = 'cli' } = {}) {
+  const context = await createContext({ roots: resolveServerRoots(testRoots), syncMode })
   const server = createServer((request, response) => void handler(request, response, context))
   await new Promise((resolve, reject) => { server.once('error', reject); server.listen(port, '127.0.0.1', resolve) })
   return server
@@ -138,5 +157,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   }
   const portIndex = process.argv.indexOf('--port')
   const port = portIndex === -1 ? 4319 : Number(process.argv[portIndex + 1])
-  startServer({ port }).then(() => console.log(`Knowledge dashboard: http://127.0.0.1:${port}`))
+  startServer({ port })
+    .then(() => console.log(`Knowledge dashboard: http://127.0.0.1:${port}`))
+    .catch(error => { console.error(`Knowledge dashboard failed to start: ${error.message}`); process.exitCode = 1 })
 }

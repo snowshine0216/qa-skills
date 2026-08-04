@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { startServer } from '../../server.mjs'
+import { createDashboardRoots } from '../../lib/dashboardRoots.mjs'
 
 const repoRoot = resolve(import.meta.dirname, '..', '..', '..', '..')
 let stateRoot, server, baseUrl
@@ -27,7 +28,8 @@ const renderedContrast = page => page.evaluate(() => {
 test.use({ reducedMotion: 'reduce' })
 test.beforeAll(async () => {
   stateRoot = mkdtempSync(join(tmpdir(), 'knowledge-dashboard-final-review-'))
-  server = await startServer({ repoRoot, stateRoot, port: 0, syncMode: 'fixture' })
+  const roots = Object.freeze({ ...createDashboardRoots({ codeRoot: repoRoot, mainRoot: repoRoot }), stateRoot })
+  server = await startServer({ testRoots: roots, port: 0, syncMode: 'fixture' })
   baseUrl = `http://127.0.0.1:${server.address().port}`
 })
 test.afterAll(async () => {

@@ -1,16 +1,28 @@
-export const buildSummary = ({ releases, artifacts, evalRuns, feedback, syncRuns }) => ({
+const publicRoots = roots => ({
+  code_root: roots.codeRoot,
+  main_root: roots.mainRoot,
+  knowledge_root: roots.knowledgeRoot,
+  output_root: roots.outputRoot,
+  evaluation_root: roots.evaluationRoot,
+  state_root: roots.stateRoot,
+})
+
+export const buildSummary = ({ releases, artifacts, evalInventory, feedback, syncRuns, roots }) => ({
   schema_version: 1,
   counts: {
     releases: releases.length,
     pages: releases.reduce((sum, release) => sum + release.pages.length, 0),
     artifacts: artifacts.length,
-    evaluation_runs: evalRuns.length,
-    evaluation_cases: evalRuns.reduce((sum, run) => sum + run.case_count, 0),
+    evaluation_runs: evalInventory.runs.length,
+    evaluation_cases: evalInventory.runs.reduce((sum, run) => sum + run.case_count, 0),
     pending_feedback: feedback.filter(event => event.status === 'pending').length,
   },
   release_gate_blockers: releases.reduce((sum, release) => sum + release.counts.blockers, 0),
-  latest_evaluation: evalRuns[0] ?? null,
+  evaluation_state: evalInventory.state,
+  evaluation_diagnostics: evalInventory.diagnostics,
+  latest_evaluation: evalInventory.runs[0] ?? null,
   latest_sync: syncRuns[0] ?? null,
+  roots: publicRoots(roots),
 })
 
 export const publicArtifact = artifact => ({

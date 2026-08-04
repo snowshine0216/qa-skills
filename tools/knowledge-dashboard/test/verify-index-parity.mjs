@@ -3,16 +3,22 @@ import { chromium } from '@playwright/test'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import { startServer } from '../server.mjs'
+import { resolveMainWorktreeRoot } from '../../../lib/env.mjs'
+import { resolveAuthoritativeOutputPath } from '../../../lib/output.mjs'
+import { assertMainOwnedPath, createDashboardRoots } from '../lib/dashboardRoots.mjs'
 
 const option = name => {
   const index = process.argv.indexOf(name)
   return index === -1 ? null : process.argv[index + 1]
 }
 const repoRoot = resolve(import.meta.dirname, '..', '..', '..')
+const mainRoot = resolveMainWorktreeRoot({ allowFallback: false })
 const releaseId = option('--release') ?? '26.08'
-const evidence = resolve(option('--evidence') ?? join(repoRoot, 'output', 'verification', 'confluence-corpus', 's7', 'index-parity.json'))
+const defaultEvidence = resolveAuthoritativeOutputPath(mainRoot, 'verification', 'confluence-corpus', 's7', 'index-parity.json')
+const evidence = option('--evidence') ? assertMainOwnedPath(mainRoot, resolve(option('--evidence'))) : defaultEvidence
 const stateRoot = join(dirname(evidence), '.parity-state')
-const server = await startServer({ repoRoot, stateRoot, port: 0, syncMode: 'fixture' })
+const roots = Object.freeze({ ...createDashboardRoots({ codeRoot: repoRoot, mainRoot }), stateRoot })
+const server = await startServer({ testRoots: roots, port: 0, syncMode: 'fixture' })
 const baseUrl = `http://127.0.0.1:${server.address().port}`
 
 try {
@@ -32,7 +38,7 @@ try {
     manifest_to_api_accounted: manifest.counts.terminally_accounted === release.counts.accounted,
     api_to_ui_pages: release.pages.length === uiRows,
     index_to_api_artifacts: artifactIndex.artifacts.length === artifacts.artifacts.length,
-    latest_eval_cases_reachable: evalRuns.runs.some(run => run.case_count === 33),
+    evaluation_state_accounted: evalRuns.state === 'not-run' || evalRuns.runs.some(run => run.case_count === 33),
   }
   const report = {
     schema_version: 1,

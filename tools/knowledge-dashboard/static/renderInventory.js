@@ -19,7 +19,7 @@ const pipeline = state => `<section class="panel pipeline-panel">
 const overviewMetrics = state => [
   metric('Release pages', `${state.release.counts.indexed}/${state.release.counts.discovered}`, 'indexed / discovered', 'blue'),
   metric('Knowledge artifacts', state.summary.counts.artifacts, 'source, staging, live; goldens in evaluation'),
-  metric('Evaluation', `${state.summary.latest_evaluation?.passed_cases}/${state.summary.latest_evaluation?.case_count}`, 'latest offline cases', 'green'),
+  metric('Evaluation', state.summary.latest_evaluation ? `${state.summary.latest_evaluation.passed_cases}/${state.summary.latest_evaluation.case_count}` : 'Not run', 'optional offline cases', state.summary.latest_evaluation?.passed ? 'green' : ''),
   metric('Feedback', state.summary.counts.pending_feedback, 'pending digest-bound events'),
 ].join('')
 
@@ -29,7 +29,7 @@ const compositionRows = state => Object.entries(state.artifactKinds)
 
 const overviewPanels = state => `<section class="split">
   <article class="panel"><div class="section-heading"><div><p class="eyebrow">INDEX MIX</p><h2>Knowledge composition</h2></div></div>${compositionRows(state)}</article>
-  <article class="panel verdict-panel"><p class="eyebrow">LATEST OFFLINE RUN</p><h2>Evaluation verdict</h2><p class="big-verdict">${state.summary.latest_evaluation?.passed ? 'PASS' : 'REVIEW'}</p><p>${escapeHtml(state.summary.latest_evaluation?.mutation_count ?? 0)} leak mutations detected · ${escapeHtml(state.summary.latest_evaluation?.network_attempts ?? 0)} network attempts</p><button data-action="nav" data-view="evaluation">Inspect cases</button></article>
+  <article class="panel verdict-panel"><p class="eyebrow">OPTIONAL OFFLINE RUN</p><h2>Evaluation verdict</h2><p class="big-verdict">${state.summary.latest_evaluation ? state.summary.latest_evaluation.passed ? 'PASS' : 'REVIEW' : 'NOT RUN'}</p><p>${state.summary.latest_evaluation ? `${escapeHtml(state.summary.latest_evaluation.mutation_count)} leak mutations detected · ${escapeHtml(state.summary.latest_evaluation.network_attempts)} network attempts` : 'Inventory, review, sync, and usage remain available.'}</p><button data-action="nav" data-view="evaluation">Inspect evaluation</button></article>
 </section>`
 
 export const overview = state => `<section>
@@ -103,7 +103,7 @@ const summaryCard = (label, value, note, tone) => `<article class="summary-card 
 const operationsSummary = state => `<section class="operations-summary" aria-label="Release operations summary">
   ${summaryCard('Inventory completeness', `${state.release.counts.indexed}/${state.release.counts.discovered}`, 'pages indexed', 'blue')}
   ${summaryCard('Knowledge disposition', `${state.releaseFilterCounts.resolved}/${state.releaseFilterCounts.all}`, 'records resolved', state.releaseFilterCounts.resolved === state.releaseFilterCounts.all ? 'good' : 'warn')}
-  ${summaryCard('Retrieval evaluation', `${state.summary.latest_evaluation?.passed_cases ?? 0}/${state.summary.latest_evaluation?.case_count ?? 0}`, 'offline cases passed', state.summary.latest_evaluation?.passed ? 'good' : 'bad')}
+  ${summaryCard('Retrieval evaluation', state.summary.latest_evaluation ? `${state.summary.latest_evaluation.passed_cases}/${state.summary.latest_evaluation.case_count}` : 'Not run', 'optional offline cases', state.summary.latest_evaluation?.passed ? 'good' : '')}
 </section>`
 
 const filterButton = (state, id, label) => `<button data-action="release-filter" data-filter="${id}" aria-pressed="${state.releaseFilter === id}"><span>${label}</span><strong>${escapeHtml(state.releaseFilterCounts[id])}</strong></button>`
