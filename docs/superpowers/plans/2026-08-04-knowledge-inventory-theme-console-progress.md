@@ -16,9 +16,9 @@ Plan: `docs/superpowers/plans/2026-08-04-knowledge-inventory-theme-console.md`
 | 2. Release view state | `4c11e2b9` `feat(knowledge-dashboard): derive release filters` | `viewState.test.mjs` failed to import the intentionally missing public module. | Theme/view-state 8/8; targeted allowlist 1/1; immutable search/filter/selection derivation reviewed. |
 | 3. Dense operations console | `2a6914e9` `feat(knowledge-dashboard): refine dense operations console`; `efae1704` `fix(knowledge-dashboard): expose artifact selection state` | Initial browser contract failed on the missing theme control; server contract returned 404 for missing renderer assets. Review follow-up RED proved selected artifacts lacked `.selected`/`aria-pressed=true`. | Server 5/5 and browser 4/4. Review findings for artifact state, theme token vocabulary, and renderer maintainability were fixed; focused browser and theme/server checks were rerun green. |
 | 4. Theme/filter interactions, persistence, errors, accessibility | `5017e0ee` `test(knowledge-dashboard): cover themes and console interactions`; `ad30a4ec` `refactor(knowledge-dashboard): split browser workflow helper`; `c5675bfe` `style(knowledge-dashboard): satisfy browser module limit` | Browser RED: 2 failed, 6 passed; theme transition and persistent restart contracts were absent. | Focused 24/24; browser 8/8; accessibility 12 records valid. Review follow-ups reduced maximum function span below 50 lines and the browser module below 200 lines without changing coverage. |
-| 5. Recorded acceptance and regression evidence | `70f51e60` `docs: record knowledge dashboard verification` plus the follow-up ledger update | No production change or new RED cycle was needed: the complete manual matrix reproduced no application defect. | Manual dark/light matrix completed. Focused and full repository checks are green after the approved offline evaluator generated the required deterministic `all-2` rehearsal. Final independent review and ship remain controller-owned. |
+| 5. Recorded acceptance and regression evidence | `70f51e60` `docs: record knowledge dashboard verification`; `eb405875` `docs: record green full-suite verification`; `53030a6e` `fix(knowledge-dashboard): wrap feedback metadata`; this ledger/evidence update | Reviewer RED: the initial 768 px Feedback evidence exposed clipped long `previous sha256:` metadata. The new real-browser assertion failed with 7 passed/1 failed because computed `overflowWrap` was `normal`, not `anywhere`. | Removed internal card clipping and made metadata shrinkable/wrap-capable. Browser GREEN 8/8; dark/light focus proof and responsive evidence refreshed and inspected. Focused and full repository gates are green. Final ship remains controller-owned. |
 
-Task reports with the detailed RED/GREEN transcripts are under `.superpowers/sdd/2026-08-04-knowledge-inventory-theme-console/task-{1,2,3,4}-report.md`.
+Task reports with detailed RED/GREEN transcripts are under `.superpowers/sdd/2026-08-04-knowledge-inventory-theme-console/task-{1,2,3,4,5}-report.md`.
 
 ## Fresh Task 5 automated verification
 
@@ -27,10 +27,10 @@ All commands below were run on this branch on 2026-08-04 after the recorded manu
 | Check | Result |
 |---|---|
 | `git diff --check` | Exit 0; no output. |
-| `npx vitest run tools/knowledge-dashboard/test/theme.test.mjs tools/knowledge-dashboard/test/viewState.test.mjs tools/knowledge-dashboard/test/server.test.mjs tools/knowledge-dashboard/test/readers.test.mjs tools/knowledge-dashboard/test/syncFeedback.test.mjs` | Exit 0; 5 files passed, 24 tests passed, 361 ms. |
-| `npx playwright test tools/knowledge-dashboard/test/browser/dashboard.browser.test.mjs --workers=1` | Exit 0; 8 tests passed, 0 failed, 5.3 s. |
+| `npx vitest run tools/knowledge-dashboard/test/theme.test.mjs tools/knowledge-dashboard/test/viewState.test.mjs tools/knowledge-dashboard/test/server.test.mjs tools/knowledge-dashboard/test/readers.test.mjs tools/knowledge-dashboard/test/syncFeedback.test.mjs` | Exit 0 after the clipping fix; 5 files passed, 24 tests passed, 334 ms. |
+| `npx playwright test tools/knowledge-dashboard/test/browser/dashboard.browser.test.mjs --workers=1` | TDD RED: exit 1, 7 passed/1 failed on `overflowWrap: normal`. GREEN after the fix and helper extraction: exit 0, 8 passed, 0 failed, 4.9 s. |
 | `node tools/knowledge-dashboard/test/run-a11y.mjs --output output/verification/knowledge-dashboard-enhancement/a11y.json` | Exit 0; 12 records (6 dark, 6 light), one `main` per record, zero violations, zero narrow overflow, `valid: true`. |
-| `npm test` | Exit 0. Vitest: 1,475 files passed, 1 skipped; 17,421 tests passed, 12 skipped. Isolation gate: 12 suites passed. Bats: 138 passed. Cleanup: 13 passed. All four gates passed. |
+| `npm test` | Fresh after `53030a6e`: exit 0. Vitest: 1,475 files passed, 1 skipped; 17,421 tests passed, 12 skipped in 308.71 s. Isolation gate: 12 suites passed. Bats: 138 passed. Cleanup: 13 passed. All four gates passed. |
 
 ### Full-suite fixture provenance and deterministic rehearsal
 
@@ -65,7 +65,8 @@ Observed facts:
 - Responsive: `innerWidth=768`, `scrollWidth=768`, overflow 0 for dark and light.
 - Persistence: the same full browser profile restored light after close/reopen and restored dark after close/reopen, with matching root theme, storage value, accessible control name, and pressed state.
 - Diagnostics: each completed pass ended with `Total messages: 0 (Errors: 0, Warnings: 0)`. A fresh browser open separately reports the expected `/favicon.ico` 404 from the exact static allowlist; no application exception was observed.
-- Visual inspection: representative desktop console, release, artifact, sync, and both responsive screenshots were inspected for hierarchy, status/selection/focus states, contrast, clipping, and overflow. No visual defect was found.
+- Review found the initial 768 px feedback metadata was internally clipped. Commit `53030a6e` removes the clipping behavior and makes metadata wrap-capable. Refreshed dark/light screenshots show the complete previous hashes within equal client/scroll widths.
+- Explicit focus proof: after an immediate snapshot and two Tab presses in each theme, `document.activeElement` was the visible `.theme-toggle` button with accessible text `Switch to white theme` in dark and `Switch to black theme` in light. Both screenshots visibly show the focus outline.
 
 Detailed refs, transitions, counts, commands, and diagnostic notes: `output/verification/knowledge-dashboard-enhancement/manual/interaction-log.md`.
 
@@ -91,6 +92,8 @@ Dark desktop and responsive:
 - `output/verification/knowledge-dashboard-enhancement/manual/manual-dark-sync-after-reload.yaml`
 - `output/verification/knowledge-dashboard-enhancement/manual/manual-dark-768.png`
 - `output/verification/knowledge-dashboard-enhancement/manual/manual-dark-768.yaml`
+- `output/verification/knowledge-dashboard-enhancement/manual/manual-dark-focus-1440.png`
+- `output/verification/knowledge-dashboard-enhancement/manual/manual-dark-focus-1440.yaml`
 
 Light desktop and responsive:
 
@@ -112,6 +115,8 @@ Light desktop and responsive:
 - `output/verification/knowledge-dashboard-enhancement/manual/manual-light-sync-after-reload.yaml`
 - `output/verification/knowledge-dashboard-enhancement/manual/manual-light-768.png`
 - `output/verification/knowledge-dashboard-enhancement/manual/manual-light-768.yaml`
+- `output/verification/knowledge-dashboard-enhancement/manual/manual-light-focus-1440.png`
+- `output/verification/knowledge-dashboard-enhancement/manual/manual-light-focus-1440.yaml`
 
 Restart and interaction evidence:
 
@@ -127,6 +132,7 @@ Generated accessibility evidence:
 ## Review and ship state
 
 - Task-specific review findings through Tasks 3 and 4 are resolved in `efae1704`, `ad30a4ec`, and `c5675bfe`, with the affected focused gates rerun.
+- Task 5 fix round 1 responsive clipping is resolved in `53030a6e`; TDD browser, focus evidence, responsive evidence, focused gates, size gates, and full repository suite were rerun.
 - Task 5 Step 5 final independent review is pending the controller agent; this evidence task did not perform or claim that review.
 - Pull request URL: pending ship workflow.
 - Merge commit: pending explicit merge authorization and completed pull request checks.
