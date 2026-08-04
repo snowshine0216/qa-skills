@@ -9,16 +9,24 @@ const page = overrides => ({
 
 describe('knowledge dashboard release search', () => {
   it.each([
-    ['feature key', { featureKey: 'BCIN-2' }, 'bcin-2'],
+    ['feature key', { feature_key: 'BCIN-2' }, 'bcin-2'],
     ['title', { title: 'Beta Console' }, 'beta console'],
-    ['source URL', { source_url: 'https://example.test/releases/beta' }, 'RELEASES/BETA'],
-    ['status', { status: 'Failed' }, 'failed'],
-    ['error', { error: 'Permission denied' }, 'permission DENIED'],
+    ['page ID', { page_id: '99182' }, '99182'],
+    ['classification', { classification: 'compliance-audit' }, 'COMPLIANCE-AUDIT'],
+    ['knowledge disposition', { knowledge_disposition: 'needs-review' }, 'needs-review'],
+    ['XMind state', { xmind_status: 'converted' }, 'CONVERTED'],
+    ['golden state', { golden_status: 'candidate' }, 'candidate'],
     ['artifact ID', { generated_artifacts: [{ artifact_id: 'source:snapshot:1' }] }, 'SNAPSHOT:1'],
   ])('searches the declared %s field case-insensitively', (_name, overrides, query) => {
     const rows = [page(overrides)]
 
     expect(filterReleasePages(rows, query, 'all')).toEqual(rows)
+  })
+
+  it.each(['featureKey', 'source_url', 'sourceUrl', 'status', 'error'])('does not search the unapproved %s field', field => {
+    const rows = [page({ [field]: `hidden-${field}-needle` })]
+
+    expect(filterReleasePages(rows, `hidden-${field}-needle`, 'all')).toEqual([])
   })
 
   it('normalizes whitespace and matches a substring spanning declared fields', () => {

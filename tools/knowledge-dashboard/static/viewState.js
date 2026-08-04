@@ -2,16 +2,11 @@ const DISPOSITIONS = new Set(['staged', 'approved', 'rejected', 'not-eligible', 
 
 const pageSearchValues = page => [
   page.feature_key,
-  page.featureKey,
   page.title,
-  page.source_url,
-  page.sourceUrl,
-  page.status,
-  page.error,
   page.page_id,
   page.classification,
-  page.xmind_status,
   page.knowledge_disposition,
+  page.xmind_status,
   page.golden_status,
   ...(page.generated_artifacts ?? []).map(artifact => artifact.artifact_id),
 ]
