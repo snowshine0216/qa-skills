@@ -9,7 +9,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # here, before any of it. Guarded by tests/bash/run-sh-help-no-nvm.bats.
 usage() {
   cat <<'EOF'
-Usage: bash skills/qa-plan-orchestrator/scripts/run.sh <ISSUE_KEY> [--dry-run] [--resume] [--run-id <id>] [--no-xf-audit] [--with-sibling-plans] [--confluence-url <url>] [--no-design] [--figma-url <url>] [--figma-frames-dir <path>] [--feature-type <type>] [--reuse-evidence-from <run-id|latest>] [--allow-stale-evidence] [--force-wiki-compile] [--as-of <ISO date>] [--exclude-defects] [--confirm-collapse <dimension:class>=<accept|reject>]...
+Usage: bash skills/qa-plan-orchestrator/scripts/run.sh <ISSUE_KEY> [--dry-run] [--resume] [--run-id <id>] [--no-xf-audit] [--with-sibling-plans] [--confluence-url <url>] [--no-design] [--figma-url <url>] [--figma-frames-dir <path>] [--feature-type <type>] [--execution-gate-assignments-file <path>] [--reuse-evidence-from <run-id|latest>] [--allow-stale-evidence] [--force-wiki-compile] [--as-of <ISO date>] [--exclude-defects] [--confirm-collapse <dimension:class>=<accept|reject>]...
 
   ISSUE_KEY              Jira issue key (e.g. BCIN-1234)   required
   --dry-run              Skip the Phase 7 notification (Feishu + Teams)
@@ -46,6 +46,10 @@ Usage: bash skills/qa-plan-orchestrator/scripts/run.sh <ISSUE_KEY> [--dry-run] [
                          recorded as an amendment and does not re-route a run already in flight.
                          Omitting it is not an error; the run simply records that the prompt was
                          not captured.
+  --execution-gate-assignments-file <path>
+                         Validate and immutably ingest operator-confirmed owners and typed
+                         evidence schemas for api, manual, mobile, or native Workstation gates.
+                         The source is read only; phases receive only the run-local canonical copy.
   --reuse-evidence-from <run-id|latest>
                          Carry this feature's jira, confluence and figma evidence forward from a
                          previous run instead of re-fetching it. For the stratified backtest,
@@ -144,6 +148,11 @@ if [[ "${1:-}" == "--help" || "${1:-}" == "-h" ]]; then
   exit 0
 fi
 
+# This path is a short-lived CLI input, never a supported inherited channel.
+# Clear any parent-shell value before any downstream subprocess; the validated
+# CLI branch exports its explicit value only for the snapshot subprocess.
+unset FQPO_EXECUTION_GATE_ASSIGNMENTS_FILE
+
 is_truthy() {
   case "$(printf '%s' "${1:-}" | tr '[:upper:]' '[:lower:]')" in
     1|true|yes) return 0 ;;
@@ -240,6 +249,9 @@ EXCLUDE_DEFECTS=""
 CONFLUENCE_URL=""
 FIGMA_URL=""
 FIGMA_FRAMES_DIR=""
+EXECUTION_GATE_ASSIGNMENTS_FILE=""
+EXECUTION_GATE_SNAPSHOT_DIR=""
+EXECUTION_GATE_SNAPSHOT_FILE=""
 RESUME=""
 RUN_ID=""
 WITH_SIBLING_PLANS=""
@@ -340,6 +352,15 @@ while [[ $# -gt 0 ]]; do
       fi
       export FQPO_REQUEST_FILE="${REQUEST_FILE}"
       ;;
+    --execution-gate-assignments-file)
+      shift
+      EXECUTION_GATE_ASSIGNMENTS_FILE="${1:-}"
+      if [[ -z "${EXECUTION_GATE_ASSIGNMENTS_FILE}" || "${EXECUTION_GATE_ASSIGNMENTS_FILE}" == --* ]]; then
+        printf 'Error: --execution-gate-assignments-file requires a path\n\n' >&2
+        usage >&2
+        exit 1
+      fi
+      ;;
     --allow-provisional-ux) export FQPO_ALLOW_PROVISIONAL_UX="true" ;;
     --allow-stale-evidence) export FQPO_ALLOW_STALE_EVIDENCE="true" ;;
     --force-wiki-compile) export FQPO_FORCE_WIKI_COMPILE="true" ;;
@@ -423,6 +444,32 @@ if [[ -n "${NO_XF_AUDIT:-}" ]]; then
   export FQPO_XF_AUDIT_DISABLED_BY_CLI=true
 fi
 
+# Remove only the explicit mktemp-owned snapshot path. The trap covers parse,
+# resolver, ingestion, and phase exits; the success path cleans before Phase 0.
+cleanup_execution_gate_snapshot() {
+  if [[ -n "${EXECUTION_GATE_SNAPSHOT_FILE}" ]]; then
+    rm -f -- "${EXECUTION_GATE_SNAPSHOT_FILE}" 2>/dev/null || true
+    EXECUTION_GATE_SNAPSHOT_FILE=""
+  fi
+  if [[ -n "${EXECUTION_GATE_SNAPSHOT_DIR}" ]]; then
+    rmdir -- "${EXECUTION_GATE_SNAPSHOT_DIR}" 2>/dev/null || true
+    EXECUTION_GATE_SNAPSHOT_DIR=""
+  fi
+}
+trap cleanup_execution_gate_snapshot EXIT
+
+# Freeze validated canonical bytes before a fresh run can be minted. Only this
+# short-lived snapshot crosses resolution; the operator source is never read
+# again and its absolute path never reaches the run or any phase.
+if [[ -n "${EXECUTION_GATE_ASSIGNMENTS_FILE}" ]]; then
+  EXECUTION_GATE_SNAPSHOT_DIR="$(mktemp -d "${TMPDIR:-/tmp}/fqpo-execution-gates.XXXXXX")"
+  EXECUTION_GATE_SNAPSHOT_FILE="${EXECUTION_GATE_SNAPSHOT_DIR}/validated.snapshot.json"
+  export FQPO_EXECUTION_GATE_ASSIGNMENTS_FILE="${EXECUTION_GATE_ASSIGNMENTS_FILE}"
+  node "${SCRIPT_DIR}/lib/execution/executionGateAssignmentsInput.mjs" \
+    --prepare-snapshot "${EXECUTION_GATE_SNAPSHOT_FILE}"
+  unset FQPO_EXECUTION_GATE_ASSIGNMENTS_FILE
+fi
+
 # Resolve the run directory ONCE, here, and hand the same path to every phase.
 #
 # This is the run boundary. Without --resume a fresh run identity is minted
@@ -440,7 +487,38 @@ if [[ ${resolve_rc} -ne 0 ]]; then
 fi
 mkdir -p "${RUN_DIR}"
 export FQPO_RUN_DIR="${RUN_DIR}"
-export FQPO_RUN_FLAGS="${ORIGINAL_ARGS[*]}"
+# Phase 0 needs flag names for provenance, but the external assignment source
+# path must not cross the ingestion boundary. Keep the flag name and remove its
+# following value from the downstream argv snapshot.
+RUN_FLAGS_FOR_PHASES=()
+SKIP_ASSIGNMENT_SOURCE_VALUE=""
+for arg in "${ORIGINAL_ARGS[@]}"; do
+  if [[ -n "${SKIP_ASSIGNMENT_SOURCE_VALUE}" ]]; then
+    # Preserve argv shape for provenance parsing: without a value placeholder,
+    # the next switch becomes this value-bearing flag's apparent value and is
+    # swallowed by collectFlags (for example --resume or --dry-run).
+    RUN_FLAGS_FOR_PHASES+=("[redacted]")
+    SKIP_ASSIGNMENT_SOURCE_VALUE=""
+    continue
+  fi
+  RUN_FLAGS_FOR_PHASES+=("${arg}")
+  if [[ "${arg}" == "--execution-gate-assignments-file" ]]; then
+    SKIP_ASSIGNMENT_SOURCE_VALUE="true"
+  fi
+done
+export FQPO_RUN_FLAGS="${RUN_FLAGS_FOR_PHASES[*]}"
+printf 'RUN_DIR: %s\n' "${RUN_DIR}"
+
+# Publish from the already-validated snapshot, never the operator source. With
+# no source flag, the direct path revalidates/reuses an existing canonical pair.
+if [[ -n "${EXECUTION_GATE_SNAPSHOT_FILE}" ]]; then
+  node "${SCRIPT_DIR}/lib/execution/executionGateAssignmentsInput.mjs" \
+    --ingest-snapshot "${ISSUE_KEY}" "${RUN_DIR}" "${EXECUTION_GATE_SNAPSHOT_FILE}"
+else
+  node "${SCRIPT_DIR}/lib/execution/executionGateAssignmentsInput.mjs" "${ISSUE_KEY}" "${RUN_DIR}"
+fi
+cleanup_execution_gate_snapshot
+
 if [[ -n "${FIGMA_FRAMES_DIR}" ]]; then
   node "${SCRIPT_DIR}/lib/uxEvidence/ingestLocalFramesCli.mjs" \
     "${ISSUE_KEY}" "${FIGMA_FRAMES_DIR}" "${RUN_DIR}"

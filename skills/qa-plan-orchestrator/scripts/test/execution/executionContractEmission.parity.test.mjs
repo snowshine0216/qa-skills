@@ -5,14 +5,16 @@
 // Applies-to surface coordinate into a full master (surface triplication). The
 // sidecar's campaign model collapses each scenario's surfaces to 1 master + canaries.
 import { describe, it, expect, afterEach } from 'vitest'
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { isParityCapabilityRun, prepareExecutionContract } from '../../lib/execution/executionContractEmission.mjs'
 import { validateExecutionContract } from '../../lib/execution/executionContractSchema.mjs'
 import { parseQaPlan } from '../../../../qa-browser-test/scripts/lib/test-plan/parseQaPlan.mjs'
+import { ingestExecutionGateAssignments } from '../../lib/execution/executionGateAssignmentsInput.mjs'
 
 const FEATURE_ID = 'TEST-1'
+const ASSIGNMENT_EXAMPLE_URL = new URL('../../../references/execution-gate-assignments.example.json', import.meta.url)
 
 // One P2 scenario listing TWO Library surfaces on its Applies-to line. The collapse
 // turns this into 1 master + 1 canary. The dependency classifier explicitly
@@ -107,5 +109,30 @@ describe('prepareExecutionContract — parity capability carve-out', () => {
     dirs.push(runDir)
     const contract = await prepareExecutionContract({ featureId: FEATURE_ID, runDir, planText: PLAN, sourcePath: draftPath })
     expect(contract).toBeNull()
+  })
+
+  it('refuses a canonical assignment whose provenance digest changed immediately before build', async () => {
+    const { runDir, draftPath } = makeRunDir(PARITY_SPINE)
+    dirs.push(runDir)
+    const sourcePath = join(runDir, 'operator-gates.json')
+    writeFileSync(sourcePath, readFileSync(ASSIGNMENT_EXAMPLE_URL))
+    const ingested = await ingestExecutionGateAssignments({ sourcePath, runDir, featureId: FEATURE_ID })
+    const provenance = JSON.parse(readFileSync(ingested.provenancePath, 'utf8'))
+    writeFileSync(ingested.provenancePath, JSON.stringify({ ...provenance, sha256: '0'.repeat(64) }))
+    const classifyFn = async ({ outputPath }) => {
+      writeFileSync(outputPath, JSON.stringify({
+        standalone_files: [], strategy_objects: [], environment_prerequisites: [],
+        scenario_dependencies: [{
+          scenario: 'Snapshot type appears in the delivery selector', status: 'none_required', prerequisites: [],
+        }],
+      }))
+      return { written: true }
+    }
+
+    await expect(prepareExecutionContract({
+      featureId: FEATURE_ID, runDir, planText: PLAN, sourcePath: draftPath, classifyFn,
+    })).rejects.toThrow(
+      /canonical digest changed.*restore the complete canonical\/provenance pair.*start a new run/i,
+    )
   })
 })

@@ -157,6 +157,54 @@ describe('manual gate close validation', () => {
     expect(result).toContain('evidence_schema.required_fields must include required string result with pass/fail/blocked enum')
   })
 
+  it('requires a canonical required string operator field', () => {
+    const schema = typedSchema()
+    const operatorMutations = [
+      { name: 'reviewer' },
+      { type: 'object' },
+      { required: false },
+    ]
+
+    for (const mutation of operatorMutations) {
+      expect(validateEvidenceSchema({
+        ...schema,
+        required_fields: schema.required_fields.map((field) => (
+          field.name === 'operator' ? { ...field, ...mutation } : field
+        )),
+      })).toContain(
+        'evidence_schema.required_fields must include required string operator',
+      )
+    }
+  })
+
+  it('requires captured_at to be a required date-time string field', () => {
+    const schema = typedSchema()
+    const withoutDateTimeFormat = schema.required_fields.map((field) => {
+      if (field.name !== 'captured_at') return field
+      const { format: _format, ...withoutFormat } = field
+      return withoutFormat
+    })
+    const capturedAtMutations = [
+      withoutDateTimeFormat,
+      schema.required_fields.filter((field) => field.name !== 'captured_at'),
+      schema.required_fields.map((field) => (
+        field.name === 'captured_at' ? { ...field, type: 'object' } : field
+      )),
+      schema.required_fields.map((field) => (
+        field.name === 'captured_at' ? { ...field, required: false } : field
+      )),
+    ]
+
+    for (const requiredFields of capturedAtMutations) {
+      expect(validateEvidenceSchema({
+        ...schema,
+        required_fields: requiredFields,
+      })).toContain(
+        'evidence_schema.required_fields must include required string captured_at with date-time format',
+      )
+    }
+  })
+
   it('rejects mismatched artifact kinds and unresolved redaction proof refs', () => {
     const submission = completeSubmission()
     const result = validateManualGateClosure({

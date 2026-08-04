@@ -7,18 +7,20 @@ Remediate the BCIN-8194 annotation failures by splitting the run dashboard into 
 ## Stage status
 
 - Plan: `docs/superpowers/plans/2026-08-03-bcin-8194-dashboard-regression-remediation.md`
-- Just closed: **Stage 1 — Domain-split coherent dashboard, truthful metrics, and end-to-end Markdown viewer** (verification complete on branch `codex/bcin-8194-dashboard-regression-remediation-s1`; PR pending at handoff commit time)
-- Next: **Stage 2 — First-class manual-gate assignment input**
-  - Milestone: "A fresh run can accept, validate, hash, and copy manual-gate assignments before Phase 0; invalid or changed assignments fail before evidence collection, and Phase 7 consumes only the canonical validated run copy."
-- Remaining after that: **Stage 3 — Repository gate and fresh BCIN-8194 exit run**
+- Just closed locally: **Stage 2 — First-class manual-gate assignment input**; its reviewed release commit is ready to ship as the second stage PR.
+- Previously closed: **Stage 1 — Domain-split coherent dashboard, truthful metrics, and end-to-end Markdown viewer** (PR #626, squashed into `main` as `c3d3c2ea3f847675c5f69c0b26c981f2b61d4868`)
+- Next after the Stage 2 merge: **Stage 3 — Repository gate and fresh BCIN-8194 exit run**
+  - Milestone: "The repository gates pass, and a brand-new normal-lane BCIN-8194 dry run completes without the annotated Phase 7 error; its durable data and live dashboard satisfy every prior and current annotation-specific assertion."
 - Integration target: `main`; the operator explicitly requested one stage PR merged to `main` before the next stage branch is created. Worktree kept at `/Users/xuyin/.codex/worktrees/1bf7/qa-skills`.
 
 ## Branch + PR
 
-- Branch: `codex/bcin-8194-dashboard-regression-remediation-s1`
-- PR: none yet; create with the ship workflow after this evidence commit, then merge to `main` as explicitly authorized by the operator.
+- Current branch: `codex/bcin-8194-dashboard-regression-remediation-s2`
+- Stage 1 branch: `codex/bcin-8194-dashboard-regression-remediation-s1`
+- Stage 1 PR: [#626](https://github.com/xuyin_mstr/qa-skills/pull/626), merged to `main` as `c3d3c2ea3f847675c5f69c0b26c981f2b61d4868` on 2026-08-04.
 - Stage 1 initial base: `origin/main` at `21e8e35c26164dd845391d8007e7e1c612c7905f`
 - Latest landing base merged during ship: `origin/main` at `a2f75a96`; verified merged-state head before release metadata: `83c3ee4a`.
+- Stage 2 landing base: `origin/main` at `4e4b61da`; release version `0.16.9.0`; PR and squash SHA are pending ship.
 
 ## Environment & ports
 
@@ -45,12 +47,20 @@ Remediate the BCIN-8194 annotation failures by splitting the run dashboard into 
 - [x] Stage 1 E1 phase/accounting: P0 and P1 expanded; P1 showed `closed · wall 13m 6s · 8.1k input + output tokens · cost events`; four Phase 1 calls showed `gpt-5.6-terra receipt-attested` and explicit input/output/sum/cache/token-source columns.
 - [x] Final-head browser smoke after the latest-main merge and asset-guard fix: `#asset-load-guard.hidden === true` on successful boot, `runtime_setup_BCIN-8194.md` rendered with HTTP 200, and the P1 table exposed the exact explicit token headers before the screenshot was recaptured.
 - [x] Eyeball artifact visually inspected: `output/verification/bcin-8194-dashboard-regression-remediation/s1/dashboard-markdown-phase-metrics-and-agent-calls.png` (2813×1801 PNG, approximately 760 KB; generated evidence is gitignored by design).
+- [x] Added `--execution-gate-assignments-file <path>` with a complete four-route example and pre-Phase-0 validation, private mode-0600 snapshotting, semantic digesting, create-only canonical/provenance publication, resume idempotency, and one machine-readable `RUN_DIR:` line.
+- [x] Hardened the input boundary against option-shaped missing values, feature-ID traversal, source TOCTOU, source-path/environment leakage, swallowed durable flags, canonical/provenance symlinks, realpath escapes, partial publication, and digest changes.
+- [x] Required the documented typed evidence fields `operator`, date-time `captured_at`, and `result`; Phase 7 reads assignment content only from the canonical run-local copy and uses provenance only as an integrity attestation.
+- [x] Locked the BCIN-8194 four-route promotion through the real `runPhase.mjs phase7` subprocess: a complete pair finalizes, while missing and digest-mismatched pairs persist a halt and write neither final plan nor execution sidecar.
+- [x] Stage 2 exact PR-head landing gates after integrity round 4: A1 70/70; A2 20 passed with 2 expected skips; A3 8/8; full execution-contract directory 225/225; supporting provenance/declared-I/O checks 54/54.
+- [x] Stage 2 combined specification and adversarial reviews approved after integrity round 4; no remaining Critical or Important blockers.
+- [x] Stage 2 E1 captured and inspected at `output/verification/bcin-8194-dashboard-regression-remediation/s2/manual-gate-input.txt`: malformed JSON exits 1 before Phase 0, creates no run output, and points to the supported CLI rather than output-directory patching.
 
 ## Remaining (ordered)
 
-- [ ] Ship the Stage 1 branch, open its PR against `main`, merge it, and record the PR/merge SHA in this handoff on the Stage 2 branch.
-- [ ] Create `codex/bcin-8194-dashboard-regression-remediation-s2` from the updated `origin/main`.
-- [ ] Execute Stage 2 Tasks 2.1–2.3 test-first, run A1–A3 and E1, then ship and merge the Stage 2 PR to `main`.
+- [x] Ship the Stage 1 branch as PR #626 and merge it to `main` at `c3d3c2ea3f847675c5f69c0b26c981f2b61d4868`.
+- [x] Create `codex/bcin-8194-dashboard-regression-remediation-s2` from the updated `origin/main`.
+- [x] Execute Stage 2 Tasks 2.1–2.3 test-first and capture A1–A3 plus E1.
+- [ ] Ship and merge the reviewed Stage 2 PR to `main`.
 - [ ] Create the Stage 3 branch from updated `main`, extend the exit verifier, resolve the full repository gate, run the fresh BCIN-8194 normal lane, and capture exhaustive Markdown/dashboard evidence.
 
 ## Deviations
@@ -70,9 +80,10 @@ Remediate the BCIN-8194 annotation failures by splitting the run dashboard into 
 - Do not decode a rendered Markdown response as JSON until status and content type have been validated. `200 text/plain` is the compatibility fallback, not JSON.
 - `tokens_total` always means input + output and excludes both cache fields. Partial calls contribute known components only and keep the phase total as a lower bound.
 - Baseline `npm test` on untouched `origin/main` had three failures coupled to absent untracked `output/verification/confluence-corpus/s6` evidence. Stage 3 retains the planned zero-failure repository gate and must resolve or explicitly restore that fixture contract before completion.
+- Preserve the assignment canonical/provenance pair as one integrity unit. Source-input failures can be corrected with the CLI flag; a damaged immutable run-local pair must be restored together from one trusted backup or replaced by a new run.
 
 ## Next command to run
 
 ```sh
-git status --short && git log --oneline origin/main..HEAD
+git push -u origin codex/bcin-8194-dashboard-regression-remediation-s2
 ```

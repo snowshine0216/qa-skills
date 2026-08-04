@@ -314,7 +314,7 @@ describe('buildExecutionContract — canaries, gates, checks', () => {
     summary: 'Route-specific evidence required to close this manual gate.',
     required_fields: [
       { name: 'operator', type: 'string', required: true },
-      { name: 'captured_at', type: 'string', required: true },
+      { name: 'captured_at', type: 'string', required: true, format: 'date-time' },
       { name: 'result', type: 'string', required: true, enum: ['pass', 'fail', 'blocked'] },
     ],
     required_artifacts: [{ id: 'observable', kind: 'screenshot', required: true, artifact_ref_required: true, redaction_profile: 'strict' }],

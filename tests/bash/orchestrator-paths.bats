@@ -13,6 +13,51 @@ load helpers/test_helper
 # Get the repository root for accessing actual scripts
 REPO_ROOT="$(git rev-parse --show-toplevel)"
 
+setup_qpo_input_test() {
+    QPO_INPUT_TEST_ROOT="${TEST_TEMP_DIR}/qpo-input"
+    QPO_INPUT_RUN_DIR="${QPO_INPUT_TEST_ROOT}/run"
+    QPO_INPUT_SOURCE="${QPO_INPUT_TEST_ROOT}/assignments.json"
+    QPO_PHASE_STUB="${QPO_INPUT_TEST_ROOT}/phase-stub.mjs"
+    mkdir -p "${QPO_INPUT_RUN_DIR}/context" "${QPO_INPUT_RUN_DIR}/drafts"
+    printf '%s\n' "console.log('PHASE_STUB_REACHED'); process.exit(23)" > "${QPO_PHASE_STUB}"
+}
+
+write_valid_gate_assignments() {
+    printf '%s\n' '{
+  "api": {
+    "owner": "qa-owner@example.test",
+    "evidence_schema": {
+      "evidence_schema_version": "3.0.0",
+      "schema_id": "assignment-api",
+      "route_id": "route-api",
+      "scope": "api",
+      "summary": "Typed evidence required for the API execution route.",
+      "required_fields": [
+        {"name":"operator","type":"string","required":true},
+        {"name":"captured_at","type":"string","required":true,"format":"date-time"},
+        {"name":"result","type":"string","required":true,"enum":["pass","fail","blocked"]}
+      ],
+      "required_artifacts": [{"id":"api-capture","kind":"request_response","required":true,"artifact_ref_required":true,"redaction_profile":"strict"}],
+      "required_assertions": [{"name":"api-oracle","evaluator":"manual","required":true}],
+      "redaction_rules": [{"field":"credentials","action":"redact","proof_required":true}]
+    },
+    "evidence_instructions": "Capture sanitized API evidence and the pass, fail, or blocked result."
+  }
+}' > "$1"
+}
+
+run_qpo_input_preflight() {
+    run env FQPO_RUN_DIR="${QPO_INPUT_RUN_DIR}" FQPO_RUN_PHASE_BIN="${QPO_PHASE_STUB}" \
+        SPAWN_BRIDGE=orchestrator bash \
+        "${REPO_ROOT}/skills/qa-plan-orchestrator/scripts/run.sh" BCIN-INPUT-TEST "$@"
+}
+
+run_qpo_fresh_input_preflight() {
+    run env -u FQPO_RUN_DIR QA_SKILLS_MAIN_ROOT="${QPO_INPUT_TEST_ROOT}/main-root" \
+        FQPO_RUN_PHASE_BIN="${QPO_PHASE_STUB}" SPAWN_BRIDGE=orchestrator bash \
+        "${REPO_ROOT}/skills/qa-plan-orchestrator/scripts/run.sh" BCIN-FRESH-INPUT-TEST "$@"
+}
+
 # Test 1: skills/rca-orchestrator/scripts/phase3_generate_rcas.sh --post handler
 @test "phase3_generate_rcas.sh --post handler processes spawn results and updates state" {
     setup_test_dir "orchestrator_phase3_post"
@@ -325,4 +370,198 @@ EOF
     [ "$success_status" -eq 0 ]
 
     cleanup_test_dir
+}
+
+@test "qa-plan-orchestrator rejects a missing execution-gate assignments flag value before Phase 0" {
+    setup_qpo_input_test
+    run_qpo_input_preflight --execution-gate-assignments-file
+
+    [ "$status" -eq 1 ]
+    [[ "$output" != *"Unknown option:"* ]] || return 1
+    [[ "$output" == *"--execution-gate-assignments-file requires a path"* ]] || return 1
+    [[ "$output" != *"--- Phase 0: Runtime Setup ---"* ]] || return 1
+}
+
+@test "qa-plan-orchestrator does not consume another option as the assignments path" {
+    setup_qpo_input_test
+    run_qpo_input_preflight --execution-gate-assignments-file --resume
+
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"--execution-gate-assignments-file requires a path"* ]] || return 1
+    [[ "$output" != *"execution-gate assignments source is missing"* ]] || return 1
+    [[ "$output" != *"--- Phase 0: Runtime Setup ---"* ]] || return 1
+}
+
+@test "qa-plan-orchestrator distinguishes a missing execution-gate assignments source before Phase 0" {
+    setup_qpo_input_test
+    run_qpo_input_preflight --execution-gate-assignments-file "${QPO_INPUT_TEST_ROOT}/missing.json"
+
+    [ "$status" -eq 1 ]
+    [[ "$output" != *"Unknown option:"* ]] || return 1
+    [[ "$output" == *"execution-gate assignments source"*"missing"* ]] || return 1
+    [[ "$output" != *"not readable"* ]] || return 1
+    [[ "$output" != *"--- Phase 0: Runtime Setup ---"* ]] || return 1
+}
+
+@test "qa-plan-orchestrator distinguishes an existing directory source as unreadable before Phase 0" {
+    setup_qpo_input_test
+    mkdir "${QPO_INPUT_SOURCE}"
+
+    run_qpo_input_preflight --execution-gate-assignments-file "${QPO_INPUT_SOURCE}"
+
+    [ "$status" -eq 1 ]
+    [[ "$output" != *"Unknown option:"* ]] || return 1
+    [[ "$output" == *"execution-gate assignments source"*"not readable"* ]] || return 1
+    [[ "$output" != *"source is missing"* ]] || return 1
+    [[ "$output" != *"--- Phase 0: Runtime Setup ---"* ]] || return 1
+}
+
+@test "qa-plan-orchestrator rejects malformed execution-gate assignments JSON before Phase 0" {
+    setup_qpo_input_test
+    printf '%s\n' '{not-json' > "${QPO_INPUT_SOURCE}"
+
+    run_qpo_input_preflight --execution-gate-assignments-file "${QPO_INPUT_SOURCE}"
+
+    [ "$status" -eq 1 ]
+    [[ "$output" != *"Unknown option:"* ]] || return 1
+    [[ "$output" == *"execution-gate assignments"*"invalid JSON"* ]] || return 1
+    [[ "$output" != *"--- Phase 0: Runtime Setup ---"* ]] || return 1
+}
+
+@test "qa-plan-orchestrator removes the validated assignment snapshot on every exit" {
+    setup_qpo_input_test
+    snapshot_root="${QPO_INPUT_TEST_ROOT}/snapshots"
+    mkdir -p "$snapshot_root"
+    printf '%s\n' '{not-json' > "${QPO_INPUT_SOURCE}"
+
+    run env TMPDIR="$snapshot_root" FQPO_RUN_DIR="${QPO_INPUT_RUN_DIR}" \
+        FQPO_RUN_PHASE_BIN="${QPO_PHASE_STUB}" SPAWN_BRIDGE=orchestrator bash \
+        "${REPO_ROOT}/skills/qa-plan-orchestrator/scripts/run.sh" BCIN-INPUT-TEST \
+        --execution-gate-assignments-file "${QPO_INPUT_SOURCE}"
+
+    [ "$status" -eq 1 ]
+    [ -z "$(find "$snapshot_root" -mindepth 1 -print -quit)" ]
+
+    write_valid_gate_assignments "${QPO_INPUT_SOURCE}"
+    run env TMPDIR="$snapshot_root" FQPO_RUN_DIR="${QPO_INPUT_RUN_DIR}" \
+        FQPO_RUN_PHASE_BIN="${QPO_PHASE_STUB}" SPAWN_BRIDGE=orchestrator bash \
+        "${REPO_ROOT}/skills/qa-plan-orchestrator/scripts/run.sh" BCIN-INPUT-TEST \
+        --execution-gate-assignments-file "${QPO_INPUT_SOURCE}"
+
+    [ "$status" -eq 23 ]
+    [ -z "$(find "$snapshot_root" -mindepth 1 -print -quit)" ]
+}
+
+@test "qa-plan-orchestrator ingests a readable assignment and prints one RUN_DIR before Phase 0" {
+    setup_qpo_input_test
+    write_valid_gate_assignments "${QPO_INPUT_SOURCE}"
+
+    run_qpo_input_preflight --execution-gate-assignments-file "${QPO_INPUT_SOURCE}"
+
+    [ "$status" -eq 23 ]
+    [ "$(printf '%s\n' "$output" | grep -Fxc "RUN_DIR: ${QPO_INPUT_RUN_DIR}")" -eq 1 ]
+    run_dir_line="$(printf '%s\n' "$output" | grep -Fn "RUN_DIR: ${QPO_INPUT_RUN_DIR}" | cut -d: -f1)"
+    phase_line="$(printf '%s\n' "$output" | grep -Fn -- "--- Phase 0: Runtime Setup ---" | cut -d: -f1)"
+    [ "$run_dir_line" -lt "$phase_line" ]
+    canonical="${QPO_INPUT_RUN_DIR}/context/execution_gate_assignments_BCIN-INPUT-TEST.json"
+    [ -f "$canonical" ]
+    [ "$(jq -S . "${QPO_INPUT_SOURCE}")" = "$(jq -S . "$canonical")" ]
+}
+
+@test "qa-plan-orchestrator mints and reports a true fresh RUN_DIR once before Phase 0" {
+    setup_qpo_input_test
+    write_valid_gate_assignments "${QPO_INPUT_SOURCE}"
+
+    run_qpo_fresh_input_preflight --execution-gate-assignments-file "${QPO_INPUT_SOURCE}"
+
+    [ "$status" -eq 23 ]
+    [ "$(printf '%s\n' "$output" | grep -c '^RUN_DIR: /')" -eq 1 ]
+    minted_run_dir="$(printf '%s\n' "$output" | sed -n 's/^RUN_DIR: //p')"
+    expected_prefix="${QPO_INPUT_TEST_ROOT}/main-root/output/qa-plan-orchestrator/BCIN-FRESH-INPUT-TEST/runs/"
+    [[ "$minted_run_dir" == "${expected_prefix}"* ]] || return 1
+    [ -d "$minted_run_dir" ]
+    run_dir_line="$(printf '%s\n' "$output" | grep -Fn "RUN_DIR: ${minted_run_dir}" | cut -d: -f1)"
+    phase_line="$(printf '%s\n' "$output" | grep -Fn -- "--- Phase 0: Runtime Setup ---" | cut -d: -f1)"
+    [ "$run_dir_line" -lt "$phase_line" ]
+
+    rm -rf "$minted_run_dir"
+    [ ! -e "$minted_run_dir" ]
+}
+
+@test "invalid fresh execution-gate input does not poison the run registry" {
+    setup_qpo_input_test
+    printf '%s\n' '{not-json' > "${QPO_INPUT_SOURCE}"
+
+    run_qpo_fresh_input_preflight --execution-gate-assignments-file "${QPO_INPUT_SOURCE}"
+
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"execution-gate assignments source"*"invalid JSON"* ]] || return 1
+    [[ "$output" != *"RUN_DIR:"* ]] || return 1
+    runs_root="${QPO_INPUT_TEST_ROOT}/main-root/output/qa-plan-orchestrator/BCIN-FRESH-INPUT-TEST/runs"
+    [ ! -d "$runs_root" ] || [ -z "$(find "$runs_root" -mindepth 1 -maxdepth 1 -type d -print -quit)" ]
+
+    write_valid_gate_assignments "${QPO_INPUT_SOURCE}"
+    run_qpo_fresh_input_preflight --execution-gate-assignments-file "${QPO_INPUT_SOURCE}"
+    [ "$status" -eq 23 ]
+    minted_run_dir="$(printf '%s\n' "$output" | sed -n 's/^RUN_DIR: //p')"
+    [ -d "$minted_run_dir" ]
+    rm -rf "$minted_run_dir"
+}
+
+@test "execution-gate source path and env do not reach downstream phases" {
+    setup_qpo_input_test
+    write_valid_gate_assignments "${QPO_INPUT_SOURCE}"
+    printf '%s\n' 'console.log(`RUN_FLAGS:${process.env.FQPO_RUN_FLAGS}`); console.log(`SOURCE_ENV:${process.env.FQPO_EXECUTION_GATE_ASSIGNMENTS_FILE ?? "<unset>"}`); process.exit(23)' > "${QPO_PHASE_STUB}"
+
+    run_qpo_input_preflight --execution-gate-assignments-file "${QPO_INPUT_SOURCE}"
+
+    [ "$status" -eq 23 ]
+    [[ "$output" == *"RUN_FLAGS:BCIN-INPUT-TEST --execution-gate-assignments-file"* ]] || return 1
+    [[ "$output" == *"SOURCE_ENV:<unset>"* ]] || return 1
+    [[ "$output" != *"${QPO_INPUT_SOURCE}"* ]] || return 1
+}
+
+@test "inherited execution-gate source env never reaches downstream phases when the CLI flag is omitted" {
+    setup_qpo_input_test
+    printf '%s\n' 'console.log(`SOURCE_ENV:${process.env.FQPO_EXECUTION_GATE_ASSIGNMENTS_FILE ?? "<unset>"}`); process.exit(23)' > "${QPO_PHASE_STUB}"
+    export FQPO_EXECUTION_GATE_ASSIGNMENTS_FILE="${QPO_INPUT_SOURCE}"
+
+    run_qpo_input_preflight --resume --dry-run
+    unset FQPO_EXECUTION_GATE_ASSIGNMENTS_FILE
+
+    [ "$status" -eq 23 ]
+    [[ "$output" == *"SOURCE_ENV:<unset>"* ]] || return 1
+    [[ "$output" != *"${QPO_INPUT_SOURCE}"* ]] || return 1
+}
+
+@test "scrubbed execution-gate provenance preserves later switches in every argument order" {
+    setup_qpo_input_test
+    write_valid_gate_assignments "${QPO_INPUT_SOURCE}"
+    persisted="${QPO_INPUT_TEST_ROOT}/persisted-provenance.json"
+    printf '%s\n' \
+        "import { writeFileSync } from 'node:fs'" \
+        "import { stampStartProvenance } from '${REPO_ROOT}/lib/run-trace/stampProvenance.mjs'" \
+        "const argv = String(process.env.FQPO_RUN_FLAGS || '').trim().split(/\\s+/).filter(Boolean)" \
+        "const run = {}; stampStartProvenance(run, { mainRoot: '${REPO_ROOT}', argv })" \
+        "writeFileSync('${persisted}', JSON.stringify(run))" \
+        "console.log('PERSISTED_FLAGS:' + run.flags.join(',')); process.exit(23)" \
+        > "${QPO_PHASE_STUB}"
+
+    run_qpo_input_preflight \
+        --execution-gate-assignments-file "${QPO_INPUT_SOURCE}" --resume --dry-run
+    [ "$status" -eq 23 ]
+    [[ "$output" == *"PERSISTED_FLAGS:--dry-run,--execution-gate-assignments-file,--resume"* ]] || return 1
+    [[ "$(cat "$persisted")" != *"${QPO_INPUT_SOURCE}"* ]] || return 1
+
+    run_qpo_input_preflight \
+        --resume --execution-gate-assignments-file "${QPO_INPUT_SOURCE}" --dry-run
+    [ "$status" -eq 23 ]
+    [[ "$output" == *"PERSISTED_FLAGS:--dry-run,--execution-gate-assignments-file,--resume"* ]] || return 1
+    [[ "$(cat "$persisted")" != *"${QPO_INPUT_SOURCE}"* ]] || return 1
+
+    run_qpo_input_preflight \
+        --resume --dry-run --execution-gate-assignments-file "${QPO_INPUT_SOURCE}"
+    [ "$status" -eq 23 ]
+    [[ "$output" == *"PERSISTED_FLAGS:--dry-run,--execution-gate-assignments-file,--resume"* ]] || return 1
+    [[ "$(cat "$persisted")" != *"${QPO_INPUT_SOURCE}"* ]] || return 1
 }

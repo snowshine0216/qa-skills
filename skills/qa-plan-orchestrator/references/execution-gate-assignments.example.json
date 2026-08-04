@@ -1,0 +1,103 @@
+{
+  "_comment": "Copy this file outside the repository and replace every owner with the accountable operator before starting a run.",
+  "api": {
+    "owner": "api-qa-owner@example.test",
+    "evidence_instructions": "Capture a sanitized request and response, the build under test, and a pass, fail, or blocked result.",
+    "evidence_schema": {
+      "evidence_schema_version": "3.0.0",
+      "schema_id": "assignment-api-v1",
+      "route_id": "route-api-v1",
+      "scope": "api",
+      "summary": "Typed evidence required for the API execution route.",
+      "required_fields": [
+        { "name": "operator", "type": "string", "required": true },
+        { "name": "captured_at", "type": "string", "required": true, "format": "date-time" },
+        { "name": "result", "type": "string", "required": true, "enum": ["pass", "fail", "blocked"] }
+      ],
+      "required_artifacts": [
+        { "id": "api-request-response", "kind": "request_response", "required": true, "artifact_ref_required": true, "redaction_profile": "strict" }
+      ],
+      "required_assertions": [
+        { "name": "api-response-oracle", "evaluator": "manual", "required": true }
+      ],
+      "redaction_rules": [
+        { "field": "credentials-and-tokens", "action": "redact", "proof_required": true }
+      ]
+    }
+  },
+  "manual": {
+    "owner": "manual-qa-owner@example.test",
+    "evidence_instructions": "Capture the operator-observed behavior, sanitized supporting evidence, and a pass, fail, or blocked result.",
+    "evidence_schema": {
+      "evidence_schema_version": "3.0.0",
+      "schema_id": "assignment-manual-v1",
+      "route_id": "route-manual-v1",
+      "scope": "general",
+      "summary": "Typed evidence required for the general manual execution route.",
+      "required_fields": [
+        { "name": "operator", "type": "string", "required": true },
+        { "name": "captured_at", "type": "string", "required": true, "format": "date-time" },
+        { "name": "result", "type": "string", "required": true, "enum": ["pass", "fail", "blocked"] }
+      ],
+      "required_artifacts": [
+        { "id": "manual-observation", "kind": "screenshot", "required": true, "artifact_ref_required": true, "redaction_profile": "strict" }
+      ],
+      "required_assertions": [
+        { "name": "manual-observation-oracle", "evaluator": "manual", "required": true }
+      ],
+      "redaction_rules": [
+        { "field": "credentials-and-customer-data", "action": "redact", "proof_required": true }
+      ]
+    }
+  },
+  "mobile": {
+    "owner": "mobile-qa-owner@example.test",
+    "evidence_instructions": "Capture the device and build context, sanitized mobile screenshots, and a pass, fail, or blocked result.",
+    "evidence_schema": {
+      "evidence_schema_version": "3.0.0",
+      "schema_id": "assignment-mobile-v1",
+      "route_id": "route-mobile-v1",
+      "scope": "mobile",
+      "summary": "Typed evidence required for the mobile execution route.",
+      "required_fields": [
+        { "name": "operator", "type": "string", "required": true },
+        { "name": "captured_at", "type": "string", "required": true, "format": "date-time" },
+        { "name": "result", "type": "string", "required": true, "enum": ["pass", "fail", "blocked"] }
+      ],
+      "required_artifacts": [
+        { "id": "mobile-screen-capture", "kind": "screenshot", "required": true, "artifact_ref_required": true, "redaction_profile": "strict" }
+      ],
+      "required_assertions": [
+        { "name": "mobile-result-oracle", "evaluator": "manual", "required": true }
+      ],
+      "redaction_rules": [
+        { "field": "credentials-and-device-identifiers", "action": "redact", "proof_required": true }
+      ]
+    }
+  },
+  "workstation_native_editor": {
+    "owner": "workstation-qa-owner@example.test",
+    "evidence_instructions": "Capture the native editor build and workflow, sanitized screenshots, and a pass, fail, or blocked result.",
+    "evidence_schema": {
+      "evidence_schema_version": "3.0.0",
+      "schema_id": "assignment-workstation-native-v1",
+      "route_id": "route-workstation-native-v1",
+      "scope": "workstation",
+      "summary": "Typed evidence required for the native Workstation editor route.",
+      "required_fields": [
+        { "name": "operator", "type": "string", "required": true },
+        { "name": "captured_at", "type": "string", "required": true, "format": "date-time" },
+        { "name": "result", "type": "string", "required": true, "enum": ["pass", "fail", "blocked"] }
+      ],
+      "required_artifacts": [
+        { "id": "workstation-native-capture", "kind": "screenshot", "required": true, "artifact_ref_required": true, "redaction_profile": "strict" }
+      ],
+      "required_assertions": [
+        { "name": "workstation-native-oracle", "evaluator": "manual", "required": true }
+      ],
+      "redaction_rules": [
+        { "field": "credentials-and-local-paths", "action": "redact", "proof_required": true }
+      ]
+    }
+  }
+}

@@ -82,6 +82,22 @@ function validateRedactionRule(rule) {
   ]
 }
 
+const hasRequiredStringField = (fields, name, format) => Array.isArray(fields)
+  && fields.some((field) => field?.name === name
+    && field.type === 'string'
+    && field.required === true
+    && (format == null || field.format === format))
+
+function validateCanonicalFields(fields) {
+  const operatorFailures = hasRequiredStringField(fields, 'operator')
+    ? []
+    : ['evidence_schema.required_fields must include required string operator']
+  const capturedAtFailures = hasRequiredStringField(fields, 'captured_at', 'date-time')
+    ? []
+    : ['evidence_schema.required_fields must include required string captured_at with date-time format']
+  return [...operatorFailures, ...capturedAtFailures]
+}
+
 function validateTypedSchema(schema) {
   const lists = [
     ['required_fields', validateRequiredField],
@@ -108,7 +124,13 @@ function validateTypedSchema(schema) {
   const fieldCountFailures = Array.isArray(schema.required_fields) && schema.required_fields.length >= 3
     ? []
     : ['evidence_schema.required_fields must contain at least 3 entries']
-  return [...validateHeader(schema), ...listFailures, ...fieldCountFailures, ...resultFailures]
+  return [
+    ...validateHeader(schema),
+    ...listFailures,
+    ...fieldCountFailures,
+    ...validateCanonicalFields(schema.required_fields),
+    ...resultFailures,
+  ]
 }
 
 export function validateEvidenceSchema(value, { acceptLegacy = false } = {}) {

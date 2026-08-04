@@ -8,7 +8,7 @@ import { PLATFORM_ROUTES } from './platformRoutes.mjs'
 import { isTypedEvidenceSchema, validateEvidenceSchema } from './executionManualGateSchema.mjs'
 
 export const GATED_ROUTES = Object.freeze(['api', 'manual', 'workstation_native_editor', 'mobile'])
-const SCOPE_BY_ROUTE = Object.freeze({
+export const EXECUTION_GATE_SCOPE_BY_ROUTE = Object.freeze({
   api: 'api', manual: 'general', workstation_native_editor: 'workstation', mobile: 'mobile',
 })
 
@@ -22,7 +22,7 @@ const manualGateClosureFailures = (gate) => gate?.closure === undefined
 function typedIdentityFailures(gate, seenSchemaIds, seenRouteIds) {
   if (!isTypedEvidenceSchema(gate?.evidence_schema)) return []
   const schema = gate.evidence_schema
-  const failures = schema.scope === SCOPE_BY_ROUTE[gate.route]
+  const failures = schema.scope === EXECUTION_GATE_SCOPE_BY_ROUTE[gate.route]
     ? []
     : [`evidence_schema.scope "${schema.scope}" does not match route "${gate.route}"`]
   if (seenSchemaIds.has(schema.schema_id)) failures.push(`duplicate evidence_schema.schema_id "${schema.schema_id}"`)

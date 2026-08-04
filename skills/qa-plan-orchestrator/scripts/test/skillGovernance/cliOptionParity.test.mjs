@@ -55,7 +55,7 @@ describe('run.sh --help', () => {
   it('advertises the full option surface (guard is not vacuous)', () => {
     expect(HELP_OPTIONS.length).toBeGreaterThanOrEqual(8)
     for (const required of ['--dry-run', '--resume', '--no-xf-audit', '--confluence-url',
-      '--figma-url', '--feature-type', '--allow-provisional-ux', '--refine']) {
+      '--figma-url', '--feature-type', '--allow-provisional-ux', '--execution-gate-assignments-file', '--refine']) {
       expect(HELP_OPTIONS, `run.sh --help no longer prints ${required}`).toContain(required)
     }
   })
@@ -90,6 +90,10 @@ describe('run.sh argument parser', () => {
     const unadvertised = PARSER_OPTIONS.filter((opt) => !HELP_OPTIONS.includes(opt))
     expect(unadvertised).toEqual([])
   })
+
+  it('accepts the execution-gate assignments input flag', () => {
+    expect(PARSER_OPTIONS).toContain('--execution-gate-assignments-file')
+  })
 })
 
 describe('SKILL.md documents every option run.sh prints', () => {
@@ -104,4 +108,5 @@ describe('SKILL.md documents every option run.sh prints', () => {
     const undescribed = HELP_OPTIONS.filter((opt) => !new RegExp(`\`${opt}[ \`]`).test(SKILL_MD))
     expect(undescribed).toEqual([])
   })
+
 })

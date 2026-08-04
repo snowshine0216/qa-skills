@@ -164,6 +164,17 @@ describe('declaredPhaseIo — the per-phase reads, each grounded in its read sit
     expect(entry).toMatchObject({ direction: 'in', declared: false })
   })
 
+  it('phase7 declares the run-local execution-gate canonical and provenance pair as optional inputs', () => {
+    const entries = declaredPhaseIo('phase7', FEATURE, RUN_DIR, {})
+    for (const name of [
+      `execution_gate_assignments_${FEATURE}.json`,
+      `execution_gate_assignments_${FEATURE}.provenance.json`,
+    ]) {
+      const entry = entries.find((row) => row.path === join(RUN_DIR, 'context', name))
+      expect(entry).toMatchObject({ direction: 'in', declared: false })
+    }
+  })
+
   // A phase must not declare the same file twice — the artifact ledger keys on
   // path, so a duplicate inflates declared_in and makes the count disagree with
   // the list the dashboard renders beside it.

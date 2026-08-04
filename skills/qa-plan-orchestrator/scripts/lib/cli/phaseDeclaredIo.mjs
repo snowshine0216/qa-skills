@@ -51,7 +51,6 @@ export const SPAWN_OUTPUT_PHASES = Object.freeze([
 ])
 
 const SPAWN_OUTPUT_PHASE_SET = new Set(SPAWN_OUTPUT_PHASES)
-
 // Each entry is grounded in the branch's own write site:
 //   phase0    loadState/saveState create both state files
 //   phase2    runPhase2 logs this exact path as PHASE_2_COMPLETE
@@ -81,7 +80,6 @@ const PIPELINE_PHASES = new Set(Object.keys(PHASE_TO_GATE))
 // phase0 CREATES the state files. On a fresh run they are absent when it opens,
 // which is the normal shape rather than a missing input.
 const OPTIONAL_STATE_PHASES = new Set(['phase0'])
-
 const normalizeDraftPath = (runDir, draftPath) => {
   const text = String(draftPath || '').trim()
   if (!text) return null
@@ -111,6 +109,8 @@ const DECLARED_INPUTS = {
     return [
       ...(draft ? [{ path: draft, declared: true }] : []),
       { path: join(runDir, 'context', `jira_issue_${featureId}.md`), declared: false },
+      { path: join(runDir, 'context', `execution_gate_assignments_${featureId}.json`), declared: false },
+      { path: join(runDir, 'context', `execution_gate_assignments_${featureId}.provenance.json`), declared: false },
     ]
   },
 }

@@ -1,3 +1,17 @@
+## [0.16.9.0] - 2026-08-04
+
+### Added
+
+- **QA plan runs accept manual-gate accountability as a first-class input.** `--execution-gate-assignments-file` validates operator-confirmed owners and typed evidence schemas before Phase 0, emits the immutable `RUN_DIR` once, and documents a complete API/manual/mobile/Workstation example.
+
+### Changed
+
+- **Phase 7 consumes only the canonical run-local assignment pair.** A private pre-resolution snapshot, semantic SHA-256 provenance, create-only publication, resume-safe idempotency, and symlink/realpath confinement prevent source changes, escaped files, or interrupted writes from silently changing execution accountability.
+
+### Fixed
+
+- **Manual-gated campaigns no longer require output-directory patching.** Missing, unreadable, malformed, invalid, conflicting, or digest-changed inputs fail with an actionable remedy, canonical evidence schemas require operator identity and capture time, and complete four-route assignments promote through the real Phase 7 dispatcher.
+
 ## [0.16.8.0] - 2026-08-04
 
 ### Added

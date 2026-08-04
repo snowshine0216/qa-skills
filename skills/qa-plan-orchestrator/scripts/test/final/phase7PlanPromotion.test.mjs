@@ -18,14 +18,19 @@
 // keeping the whole test deterministic and offline.
 import { describe, it, expect, afterEach } from 'vitest'
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync, readFileSync, existsSync } from 'node:fs'
+import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { promoteAndWriteFinalPlan, writeFinalizationCompanions } from '../../lib/final/phase7PlanPromotion.mjs'
 import { riskVectorSemanticId } from '../../lib/risk/semanticId.mjs'
 import { validateExecutionContract } from '../../lib/execution/executionContractSchema.mjs'
+import { ingestExecutionGateAssignments } from '../../lib/execution/executionGateAssignmentsInput.mjs'
 
 const FEATURE_ID = 'BCIN-9001'
+const TEST_DIR = dirname(fileURLToPath(import.meta.url))
+const SKILL_ROOT = resolve(TEST_DIR, '..', '..', '..')
 const PLAN_BODY = [
   '# LLM-generated title (must be stripped)',
   '',
@@ -665,6 +670,274 @@ describe('promoteAndWriteFinalPlan — execution contract sidecar', () => {
     writeFileSync(join(runDir, 'qa_execution_contract.json'), JSON.stringify({ execution_contract_schema_version: 99 }))
     await expect(promote()).rejects.toThrow(/invalid|risk machinery/i)
     expect(existsSync(join(runDir, 'qa_plan_final.md'))).toBe(false)
+  })
+})
+
+describe('promoteAndWriteFinalPlan — BCIN-8194 four-route assignment promotion', () => {
+  const featureId = 'BCIN-8194'
+  const assignmentExampleUrl = new URL('../../../references/execution-gate-assignments.example.json', import.meta.url)
+  const scenarioTitles = [
+    'API rejects an invalid snapshot subscription',
+    'Android creates a snapshot subscription',
+    'iOS lists snapshot subscriptions',
+    'Workstation edits snapshot delivery settings',
+    'Operator verifies the exported subscription package',
+  ]
+  const risk = (title, coordinate) => ({
+    kind: 'platform',
+    priority: 'P1',
+    oracle: `${title} has the documented observable result`,
+    source_refs: [`jira_issue_${featureId}.md#ac6`],
+    preconditions: ['snapshot subscription prerequisites are available'],
+    transitions: [`${title.toLowerCase().replaceAll(' ', '-')}-executed`],
+    boundaries: [],
+    coordinates: [coordinate],
+    change_ids: ['CHG-8194'],
+    evidence_status: 'available',
+  })
+  const risks = [
+    risk(scenarioTitles[0], 'Developer-API/authoring'),
+    risk(scenarioTitles[1], 'Android-Subscription/authoring'),
+    risk(scenarioTitles[2], 'iOS-Subscription/consumption'),
+    risk(scenarioTitles[3], 'Workstation-Dashboard/authoring'),
+    risk(scenarioTitles[4], 'Developer-Report/consumption'),
+  ].map((row, index) => ({ ...row, id: riskVectorSemanticId(row), display_id: `RISK-${index + 1}` }))
+  const planBody = [
+    `${featureId} Snapshot Subscription QA Plan`,
+    '- Cross-client execution',
+    '    - Accountable gated routes',
+    `        - <P1> ${scenarioTitles[0]}`,
+    '            - Route: api',
+    `            - Risk refs: ${risks[0].id}`,
+    '            - POST an invalid snapshot subscription definition',
+    '                - The API returns the documented validation error',
+    `        - <P1> ${scenarioTitles[1]}`,
+    '            - Applies to: Android-Subscription/authoring',
+    `            - Risk refs: ${risks[1].id}`,
+    '            - Create a snapshot subscription in the Android client',
+    '                - The subscription is saved with Snapshot as its delivery type',
+    `        - <P1> ${scenarioTitles[2]}`,
+    '            - Applies to: iOS-Subscription/consumption',
+    `            - Risk refs: ${risks[2].id}`,
+    '            - Open the snapshot subscription list in the iOS client',
+    '                - Every snapshot subscription displays Snapshot as its delivery type',
+    `        - <P1> ${scenarioTitles[3]}`,
+    '            - Applies to: Workstation-Dashboard/authoring',
+    `            - Risk refs: ${risks[3].id}`,
+    '            - Edit the snapshot delivery settings in the native editor',
+    '                - The saved definition retains the selected snapshot settings',
+    `        - <P1> ${scenarioTitles[4]}`,
+    '            - Route: manual',
+    `            - Risk refs: ${risks[4].id}`,
+    '            - Inspect the exported subscription package',
+    '                - The package contains the documented snapshot metadata',
+    '',
+    '## Pre-Requisites',
+    '',
+    'No additional fixtures required.',
+    '',
+  ].join('\n')
+
+  let root
+  let runDir
+  afterEach(() => {
+    if (root) { rmSync(root, { recursive: true, force: true }); root = undefined; runDir = undefined }
+  })
+
+  function prepareRun() {
+    root = mkdtempSync(join(tmpdir(), 'phase7-bcin-8194-'))
+    runDir = join(root, 'run')
+    mkdirSync(join(runDir, 'drafts'), { recursive: true })
+    mkdirSync(join(runDir, 'context'), { recursive: true })
+    writeFileSync(join(runDir, 'drafts', 'qa_plan_phase6_r1.md'), planBody)
+    writeFileSync(join(runDir, 'context', `coverage_ledger_${featureId}.json`), JSON.stringify({
+      risk_vectors: risks,
+      coordinate_universe: { supported: risks.flatMap((row) => row.coordinates), evidence_named: [] },
+    }))
+  }
+
+  const assignmentSourcePath = () => join(root, 'operator-confirmed-gates.json')
+
+  async function ingestExampleAssignments() {
+    const sourcePath = assignmentSourcePath()
+    writeFileSync(sourcePath, readFileSync(assignmentExampleUrl))
+    return {
+      assignments: JSON.parse(readFileSync(sourcePath, 'utf8')),
+      ingested: await ingestExecutionGateAssignments({ sourcePath, runDir, featureId }),
+    }
+  }
+
+  function corruptProvenanceDigest(provenancePath) {
+    const provenance = JSON.parse(readFileSync(provenancePath, 'utf8'))
+    writeFileSync(provenancePath, JSON.stringify({ ...provenance, sha256: '0'.repeat(64) }))
+  }
+
+  function prepareDispatcherState() {
+    writeFileSync(join(runDir, 'context', `request_fulfillment_${featureId}.json`), JSON.stringify({ requirements: [] }))
+    writeFileSync(join(runDir, 'task.json'), JSON.stringify({
+      feature_id: featureId,
+      run_key: 'bcin-8194-phase7-promotion',
+      overall_status: 'in_progress',
+      current_phase: 'phase_6_quality_refactor',
+      report_state: 'CONTEXT_ONLY',
+    }))
+    writeFileSync(join(runDir, 'run.json'), JSON.stringify({
+      run_key: 'bcin-8194-phase7-promotion',
+      blocking_issues: [],
+    }))
+    writeFileSync(join(runDir, 'objects_to_create.json'), JSON.stringify({
+      standalone_files: [],
+      strategy_objects: [],
+      environment_prerequisites: [],
+      scenario_dependencies: scenarioTitles.map((scenario) => ({
+        scenario, status: 'none_required', prerequisites: [],
+      })),
+    }))
+  }
+
+  function dispatchPhase7() {
+    return spawnSync(
+      process.execPath,
+      ['scripts/lib/runPhase.mjs', 'phase7', featureId, runDir, '--dry-run'],
+      {
+        cwd: SKILL_ROOT,
+        timeout: 30_000,
+        encoding: 'utf8',
+        env: { ...process.env, EVAL_FIXTURES_DIR: '1' },
+      },
+    )
+  }
+
+  const classifyNoneRequired = async ({ outputPath }) => {
+    writeFileSync(outputPath, JSON.stringify({
+      standalone_files: [],
+      strategy_objects: [],
+      environment_prerequisites: [],
+      scenario_dependencies: scenarioTitles.map((scenario) => ({
+        scenario, status: 'none_required', prerequisites: [],
+      })),
+    }))
+    return { written: true }
+  }
+
+  async function promote() {
+    return promoteAndWriteFinalPlan({
+      featureId,
+      runDir,
+      state: baseState(),
+      pendingReview: null,
+      classifyFn: classifyNoneRequired,
+    })
+  }
+
+  it('promotes an ingested assignment source into one typed, campaign-scoped gate per gated campaign', async () => {
+    prepareRun()
+    const { assignments } = await ingestExampleAssignments()
+
+    await promote()
+
+    const contract = JSON.parse(readFileSync(join(runDir, 'qa_execution_contract.json'), 'utf8'))
+    expect(contract.execution_contract_schema_version).toBe(3)
+    expect(validateExecutionContract(contract)).toEqual({ ok: true, failures: [] })
+    expect(contract.campaigns.map((campaign) => campaign.route).sort()).toEqual([
+      'api', 'manual', 'mobile', 'mobile', 'workstation_native_editor',
+    ])
+    expect(contract.manual_gates).toHaveLength(contract.campaigns.length)
+    for (const campaign of contract.campaigns) {
+      const assignment = assignments[campaign.route]
+      const gate = contract.manual_gates.find((candidate) => candidate.campaign_id === campaign.id)
+      expect(gate).toEqual(expect.objectContaining({
+        campaign_id: campaign.id,
+        route: campaign.route,
+        owner: assignment.owner,
+        evidence_schema: expect.objectContaining({
+          evidence_schema_version: '3.0.0',
+          scope: assignment.evidence_schema.scope,
+          schema_id: `${assignment.evidence_schema.schema_id}-${campaign.id}`,
+          route_id: `${assignment.evidence_schema.route_id}-${campaign.id}`,
+        }),
+      }))
+    }
+    const schemaIds = contract.manual_gates.map((gate) => gate.evidence_schema.schema_id)
+    const routeIds = contract.manual_gates.map((gate) => gate.evidence_schema.route_id)
+    expect(new Set(schemaIds).size).toBe(contract.manual_gates.length)
+    expect(new Set(routeIds).size).toBe(contract.manual_gates.length)
+  })
+
+  it('completes the actual Phase 7 dispatcher with the validated assignment pair', async () => {
+    prepareRun()
+    prepareDispatcherState()
+    await ingestExampleAssignments()
+
+    const result = dispatchPhase7()
+
+    expect(result.status, `stdout:\n${result.stdout}\nstderr:\n${result.stderr}`).toBe(0)
+    expect(result.stdout).toContain('PHASE_7_COMPLETE_EXECUTION_CONTRACT')
+    expect(result.stdout).toContain('PHASE_7_COMPLETE')
+    expect(existsSync(join(runDir, 'qa_plan_final.md'))).toBe(true)
+    expect(validateExecutionContract(JSON.parse(readFileSync(join(runDir, 'qa_execution_contract.json'), 'utf8'))))
+      .toEqual({ ok: true, failures: [] })
+    expect(JSON.parse(readFileSync(join(runDir, 'task.json'), 'utf8'))).toMatchObject({
+      current_phase: 'phase_7_finalization',
+      overall_status: 'completed',
+    })
+  })
+
+  it('refuses the same run before final-plan or sidecar promotion when the validated assignment pair is absent', async () => {
+    prepareRun()
+
+    await expect(promote()).rejects.toThrow(/requires an explicit gate owner and evidence schema/i)
+
+    expect(existsSync(join(runDir, 'qa_plan_final.md'))).toBe(false)
+    expect(existsSync(join(runDir, 'qa_execution_contract.json'))).toBe(false)
+  })
+
+  it('halts the actual Phase 7 dispatcher before promotion when the validated assignment pair is absent', () => {
+    prepareRun()
+    prepareDispatcherState()
+
+    const result = dispatchPhase7()
+
+    expect(result.status).not.toBe(0)
+    expect(result.stderr).toMatch(/requires an explicit gate owner and evidence schema/i)
+    expect(existsSync(join(runDir, 'qa_plan_final.md'))).toBe(false)
+    expect(existsSync(join(runDir, 'qa_execution_contract.json'))).toBe(false)
+    expect(readFileSync(join(runDir, 'halt_phase7.md'), 'utf8'))
+      .toMatch(/requires an explicit gate owner and evidence schema/i)
+    expect(JSON.parse(readFileSync(join(runDir, 'task.json'), 'utf8'))).toMatchObject({
+      current_phase: 'phase_7_finalization',
+      overall_status: 'blocked',
+    })
+  })
+
+  it('refuses before promotion when the canonical assignment digest no longer matches provenance', async () => {
+    prepareRun()
+    const { ingested } = await ingestExampleAssignments()
+    corruptProvenanceDigest(ingested.provenancePath)
+
+    await expect(promote()).rejects.toThrow(/canonical digest changed/i)
+
+    expect(existsSync(join(runDir, 'qa_plan_final.md'))).toBe(false)
+    expect(existsSync(join(runDir, 'qa_execution_contract.json'))).toBe(false)
+  })
+
+  it('halts the actual Phase 7 dispatcher before promotion on an assignment digest mismatch', async () => {
+    prepareRun()
+    prepareDispatcherState()
+    const { ingested } = await ingestExampleAssignments()
+    corruptProvenanceDigest(ingested.provenancePath)
+
+    const result = dispatchPhase7()
+
+    expect(result.status).not.toBe(0)
+    expect(result.stderr).toMatch(/canonical digest changed/i)
+    expect(existsSync(join(runDir, 'qa_plan_final.md'))).toBe(false)
+    expect(existsSync(join(runDir, 'qa_execution_contract.json'))).toBe(false)
+    expect(readFileSync(join(runDir, 'halt_phase7.md'), 'utf8')).toMatch(/canonical digest changed/i)
+    expect(JSON.parse(readFileSync(join(runDir, 'task.json'), 'utf8'))).toMatchObject({
+      current_phase: 'phase_7_finalization',
+      overall_status: 'blocked',
+    })
   })
 })
 

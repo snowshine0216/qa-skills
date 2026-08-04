@@ -61,6 +61,7 @@ The table below is listed in **execution order**, which is the order
 # Phase pipeline
 bash skills/qa-plan-orchestrator/scripts/run.sh <ISSUE_KEY> [--dry-run] [--resume] [--run-id <id>] [--no-xf-audit] [--with-sibling-plans] \
     [--confluence-url <url>] [--no-design] [--figma-url <url>] [--figma-frames-dir <path>] [--feature-type <decl>] [--allow-provisional-ux] \\
+    [--execution-gate-assignments-file <path>] \\
     [--reuse-evidence-from <run-id|latest>] [--allow-stale-evidence] [--force-wiki-compile] \\
     [--as-of <ISO date>] [--exclude-defects]
 
@@ -91,6 +92,7 @@ Every option `run.sh --help` prints is documented here;
 - `--figma-url <url>` — Seed Figma URL captured into `task.json` as `seed_figma_url`. Surfaces in the metadata header of `qa_plan_final.md` as the UX/Figma row. Ignored if `task.json` already has `seed_figma_url` from a prior run.
 - `--figma-frames-dir <path>` — Ingest already-captured PNG frames from a readable local directory. The orchestrator copies and hash-binds them into the run, records a deterministic manifest, skips live Figma dispatch, and requires UX claims to cite the captured PNG basenames.
 - `--request-file <path>` — **Always pass this.** A file holding the operator's VERBATIM request — the words they actually typed, not a paraphrase and not a reconstruction. Captured into `task.raw_user_request_text` and into `run.json`'s `operator_request` beside its `sha256`, where `run_report.json` and the run-trace dashboard read it. A file rather than an inline argument because a real request is multi-line and full of quotes and URLs that a shell argument mangles. **First capture wins:** `applyRequestModel` mines this field for the seed Confluence URL, supporting issue keys and research topics on every load, so a later invocation cannot replace it and re-route a run already in flight — a different request is recorded as an amendment instead. Omitting the flag is not an error; the run simply records that no prompt was captured, and the dashboard says so rather than showing a blank.
+- `--execution-gate-assignments-file <path>` — Validate and immutably ingest operator-confirmed accountability before Phase 0. Start from the [complete four-route JSON example](references/execution-gate-assignments.example.json); the object may contain any subset of `api`, `manual`, `mobile`, and `workstation_native_editor`, plus an optional string `_comment`. Every route value requires a non-empty `owner`, non-empty `evidence_instructions`, and a typed `evidence_schema` v3 object with unique `schema_id`/`route_id`, the matching scope (`api`, `general`, `mobile`, or `workstation`), a summary, required fields including `operator`, `captured_at`, and `result` (`pass|fail|blocked`), required artifacts/assertions, and redaction rules. Before run resolution, the orchestrator validates and freezes canonical bytes in a private temporary snapshot; the source's absolute path is never persisted or passed to phases. After resolution it create-only publishes provenance first and `context/execution_gate_assignments_<KEY>.json` last as the commit marker, then securely removes the snapshot. On resume, omit the flag to revalidate/reuse the complete pair or repeat the flag with semantically identical JSON. A provenance-only interrupted publish is recoverable by repeating the same command with the same semantic source; canonical-only, invalid, or changed input is refused without overwrite. Formatting changes do not change the digest. Runs that need no gated route may omit the flag, while Phase 7 remains the fail-closed authority when a required gate is absent.
 - `--feature-type <decl>` — The feature DECISION for Phase 2.5 (ADR 0025), setting `FQPO_FEATURE_TYPE`. There is no inference: a feature with no answer on disk halts (exit 5) and asks once, then persists the answer to `references/parity-map/<KEY>.json` and never asks again. Friendly forms: `"parity of <surface>"`, `"parity-port[: <surface>]"`, `enhancement`, `net-new`, `new feature`. Canonical form: `feature_type=<parity-port|enhancement|net-new> [legacy_reference=<surface>] [capability_applicability=required|not-applicable]`.
 - `--confirm-collapse <dimension:class>=<accept|reject>` — Answers one spine collapse Phase 2.5 halted on (`HALT_COLLAPSE_UNCONFIRMED`, exit 8, Stage 6 / P2.5.3 — see the [Collapse confirmation gate](#collapse-confirmation-gate--exit-code-8) section below). `accept` means the folded values are genuinely equivalent and only the representative needs testing; `reject` means the resolver's proposed collapse is wrong and every value keeps its own coverage. **Repeatable** — one flag per `<dimension>:<class>` key — so a run with several unconfirmed proposals can answer all of them in one invocation. The answer is persisted to `references/collapse-map/<KEY>.json` with a signature (`FQPO_COLLAPSE_DECIDED_BY`, else `JIRA_EMAIL`/`USER`) and a timestamp, and is replayed on every later run of this feature — asked ONCE per collapse, like `--feature-type`. **No agent may choose this on an operator's behalf**, and a cross-surface (Workstation/Webstation/Library/…) claim always halts on first sight regardless of the resolver's stated confidence.
 - `--allow-provisional-ux` — Escape hatch for the UX-evidence gate: finalize a PROVISIONAL plan when Figma access fails at Phase 0.5, or proceed past the `--refine` mirror of that gate when Figma is still unreachable (the marker is retained).
@@ -111,6 +113,10 @@ bash skills/qa-plan-orchestrator/scripts/run.sh BCIN-1234 --resume
 
 # With seed Confluence URL (triggers confluence source-family agent in Phase 1)
 bash skills/qa-plan-orchestrator/scripts/run.sh BCED-4080 --confluence-url https://microstrategy.atlassian.net/wiki/spaces/BEC/pages/5744918780
+
+# Run with operator-confirmed route accountability (copy, set owners, then ingest)
+cp skills/qa-plan-orchestrator/references/execution-gate-assignments.example.json /tmp/BCIN-8194-gates.json
+bash skills/qa-plan-orchestrator/scripts/run.sh BCIN-8194 --execution-gate-assignments-file /tmp/BCIN-8194-gates.json
 ```
 
 ## Output
@@ -127,6 +133,8 @@ output/qa-plan-orchestrator/BCIN-1234/
 ├── context/                          ← evidence and review artifacts
 │   ├── jira_issue_BCIN-1234.md
 │   ├── coverage_ledger_BCIN-1234.md
+│   ├── execution_gate_assignments_BCIN-1234.json
+│   ├── execution_gate_assignments_BCIN-1234.provenance.json
 │   ├── artifact_lookup_BCIN-1234.md
 │   ├── review_notes_BCIN-1234.md
 │   └── final_plan_summary_BCIN-1234.md
@@ -188,8 +196,9 @@ semantics from the Markdown (source: `scripts/lib/execution/executionContractBui
   value-equivalence/feasibility/observability gate fails against the run's frozen
   evidence inventory; any check has an empty action/oracle or a campaign has zero
   checks; a state-mutating campaign lacks a real reset contract; a gated-route
-  campaign lacks a manual-gate owner + evidence schema (optional assignments file:
-  `context/execution_gate_assignments_<KEY>.json`, `{ "<route>": { "owner", "evidence_schema" } }`);
+  campaign lacks a manual-gate owner + typed evidence schema (ingest the operator source with
+  `--execution-gate-assignments-file`; Phase 7 validates the immutable run-local
+  canonical/provenance pair immediately before building the contract);
   or an unapproved P2/P3 deferral exists. A sidecar that already exists but is
   invalid — or exists on a run without risk machinery — is a hard error, never a
   legacy-fallback signal.
@@ -293,9 +302,10 @@ tests plus module headers under `scripts/lib/risk/`, `scripts/lib/spine/`, and
   browser progress: each gated campaign carries a `manual_gates[]` entry with
   owner + evidence schema (promotion refuses any unsigned gated campaign). Required
   non-browser gates remain completion-blocking in every rollout mode. **A plan with P0/P1
-  API, mobile, or Workstation scenarios therefore needs
-  `context/execution_gate_assignments_<KEY>.json` before Phase 7 will promote it** — that
-  is the intended loud failure, not an obstacle: it asks who closes the gate up front
+  API, mobile, or Workstation scenarios therefore needs an operator-confirmed source passed
+  with `--execution-gate-assignments-file` before Phase 7 will promote it**. The orchestrator
+  validates and freezes the source before Phase 0; never create or patch the run-local file by
+  hand. That is the intended loud failure, not an obstacle: it asks who closes the gate up front
   instead of discovering it after a 16-hour run. Downstream, `qa-browser-test`'s
   `run.sh record-manual-gate` is what closes one.
 - **Feedback redaction and expiry.** Phase 7 emits typed capture probes only

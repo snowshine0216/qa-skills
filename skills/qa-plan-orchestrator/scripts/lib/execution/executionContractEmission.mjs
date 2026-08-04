@@ -30,9 +30,9 @@ import { executionScenariosFromPlan } from './executionPlanProjection.mjs'
 import { buildExecutionContract } from './executionContractBuilder.mjs'
 import { validateExecutionContract } from './executionContractSchema.mjs'
 import { resolveObservableSubstitutions } from './observabilityContract.mjs'
+import { loadExecutionGateAssignments } from './executionGateAssignmentsInput.mjs'
 
 export const EXECUTION_CONTRACT_FILENAME = 'qa_execution_contract.json'
-
 // Pure: a parity-port feature whose capability matrix is required is legitimate
 // grounds for the execution-contract sidecar even without a change-derived risk
 // ledger. Its scenarios already carry the surface matrices the campaign model
@@ -163,7 +163,7 @@ export async function prepareExecutionContract({ featureId, runDir, planText, so
     dependencyClassification,
   } = await resolveObjectsManifest({ runDir, featureId, sourcePath, classifyFn })
   const manifest = normalizeObjectsManifest(rawManifest)
-  const manualGates = await readJson(join(runDir, 'context', `execution_gate_assignments_${featureId}.json`), {})
+  const { document: manualGates } = await loadExecutionGateAssignments({ runDir, featureId })
   const contract = buildExecutionContract({
     featureId,
     planSha256: createHash('sha256').update(String(planText)).digest('hex'),
