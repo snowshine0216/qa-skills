@@ -57,12 +57,34 @@ function phase7GateErrors(snapshot) {
   return check('phase7-gate-errors', matching.length === 0, `${matching.length} Phase 7 owner/schema failures remain in trace/report`)
 }
 
+function bindingIdentityFailures(contract, campaigns) {
+  const campaignIds = campaigns.map((campaign) => campaign?.id)
+  const gateIds = (Array.isArray(contract?.manual_gates) ? contract.manual_gates : [])
+    .map((gate) => gate?.campaign_id)
+  const missingCampaigns = campaignIds.flatMap((id, index) => (
+    nonEmpty(id) ? [] : [`campaigns[${index}]: id is required for manual-gate binding`]
+  ))
+  const missingGates = gateIds.flatMap((id, index) => (
+    nonEmpty(id) ? [] : [`manual_gates[${index}]: campaign_id is required`]
+  ))
+  const duplicateCampaigns = [...new Set(campaignIds.filter((id, index) => (
+    nonEmpty(id) && campaignIds.indexOf(id) !== index
+  )))].map((id) => `campaign id "${id}" is duplicated`)
+  const duplicateGates = [...new Set(gateIds.filter((id, index) => (
+    nonEmpty(id) && gateIds.indexOf(id) !== index
+  )))].map((id) => `manual gate binding "${id}" is duplicated`)
+  const unresolvedGates = gateIds.filter((id) => nonEmpty(id) && !campaignIds.includes(id))
+    .map((id) => `manual gate campaign_id "${id}" does not bind to a campaign`)
+  return [...missingCampaigns, ...missingGates, ...duplicateCampaigns, ...duplicateGates, ...unresolvedGates]
+}
+
 function manualGates(snapshot) {
   const contract = snapshot.executionContract
   const campaigns = Array.isArray(contract?.campaigns) ? contract.campaigns : []
   const failures = []
   if (!contract || typeof contract !== 'object') failures.push('execution contract is missing')
   if (campaigns.length === 0) failures.push('execution contract has no campaigns')
+  failures.push(...bindingIdentityFailures(contract, campaigns))
   const gates = Array.isArray(contract?.manual_gates) ? contract.manual_gates : []
   gates.forEach((gate, index) => {
     const schema = gate?.evidence_schema

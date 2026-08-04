@@ -111,6 +111,16 @@ export const hardeningFailureCases = [
     },
   },
   {
+    name: 'fails a gated campaign and manual gate whose binding IDs are both missing',
+    checkId: 'manual-gates',
+    snapshot: () => {
+      const value = passingSnapshot()
+      delete value.executionContract.campaigns[0].id
+      delete value.executionContract.manual_gates[0].campaign_id
+      return value
+    },
+  },
+  {
     name: 'fails parent-attested Phase 1 model provenance',
     checkId: 'phase1-models',
     snapshot: () => {
