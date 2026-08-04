@@ -10,35 +10,53 @@ const output = resolve(index === -1 ? join(repoRoot, 'output', 'verification', '
 const server = await startServer({ repoRoot, stateRoot: join(dirname(output), '.a11y-state'), port: 0, syncMode: 'fixture' })
 const baseUrl = `http://127.0.0.1:${server.address().port}`
 const views = ['Overview', 'Release inventory', 'Knowledge artifacts', 'Evaluation', 'Retrieval lab', 'Feedback']
+const themes = {
+  dark: { accessibleName: 'Switch to white theme', pressed: 'false' },
+  light: { accessibleName: 'Switch to black theme', pressed: 'true' },
+}
+
+const inspectView = (page, theme, view, expected) => page.evaluate(({ theme, view, expected }) => {
+  const themeButton = document.querySelector('[data-action="theme"]')
+  const unnamedButtons = [...document.querySelectorAll('button')].filter(node => !node.textContent.trim() && !node.getAttribute('aria-label'))
+  const unlabeledInputs = [...document.querySelectorAll('input, textarea, select')].filter(node => !node.labels?.length && !node.getAttribute('aria-label'))
+  const imagesWithoutAlt = [...document.querySelectorAll('img')].filter(node => !node.hasAttribute('alt'))
+  const mainCount = document.querySelectorAll('main').length
+  const rootTheme = document.documentElement.dataset.theme
+  const accessibleName = themeButton?.getAttribute('aria-label') ?? ''
+  const pressed = themeButton?.getAttribute('aria-pressed') ?? ''
+  const overflowPx = Math.max(0, document.documentElement.scrollWidth - document.documentElement.clientWidth)
+  const violations = [
+    ...unnamedButtons.map(() => ({ impact: 'serious', rule: 'button-name' })),
+    ...unlabeledInputs.map(() => ({ impact: 'serious', rule: 'label' })),
+    ...imagesWithoutAlt.map(() => ({ impact: 'critical', rule: 'image-alt' })),
+    ...(mainCount === 1 ? [] : [{ impact: 'serious', rule: 'main-landmark' }]),
+    ...(rootTheme === theme ? [] : [{ impact: 'serious', rule: 'root-theme' }]),
+    ...(accessibleName === expected.accessibleName ? [] : [{ impact: 'serious', rule: 'theme-button-name' }]),
+    ...(pressed === expected.pressed ? [] : [{ impact: 'serious', rule: 'theme-button-state' }]),
+    ...(overflowPx <= 1 ? [] : [{ impact: 'serious', rule: 'horizontal-overflow' }]),
+  ]
+  return { theme, view, main_count: mainCount, theme_control: { accessible_name: accessibleName, pressed }, narrow_overflow_px: overflowPx, violations }
+}, { theme, view, expected })
 
 try {
   const browser = await chromium.launch()
-  const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' })
+  const page = await browser.newPage({ viewport: { width: 768, height: 900 }, reducedMotion: 'reduce' })
   await page.goto(baseUrl)
   await page.getByRole('heading', { name: '26.08 knowledge inventory' }).waitFor()
   const results = []
-  for (const view of views) {
-    await page.getByRole('button', { name: view }).click()
-    const violations = await page.evaluate(() => {
-      const unnamedButtons = [...document.querySelectorAll('button')].filter(node => !node.textContent.trim() && !node.getAttribute('aria-label'))
-      const unlabeledInputs = [...document.querySelectorAll('input, textarea, select')].filter(node => !node.labels?.length && !node.getAttribute('aria-label'))
-      const imagesWithoutAlt = [...document.querySelectorAll('img')].filter(node => !node.hasAttribute('alt'))
-      const mainMissing = document.querySelectorAll('main').length !== 1
-      return [
-        ...unnamedButtons.map(() => ({ impact: 'serious', rule: 'button-name' })),
-        ...unlabeledInputs.map(() => ({ impact: 'serious', rule: 'label' })),
-        ...imagesWithoutAlt.map(() => ({ impact: 'critical', rule: 'image-alt' })),
-        ...(mainMissing ? [{ impact: 'serious', rule: 'main-landmark' }] : []),
-      ]
-    })
-    results.push({ view, violations })
+  for (const [theme, expected] of Object.entries(themes)) {
+    await page.evaluate(({ theme }) => localStorage.setItem('qa-knowledge-dashboard-theme', theme), { theme })
+    await page.reload()
+    await page.getByRole('heading', { name: '26.08 knowledge inventory' }).waitFor()
+    for (const view of views) {
+      await page.getByRole('button', { name: view }).click()
+      results.push(await inspectView(page, theme, view, expected))
+    }
   }
-  await page.setViewportSize({ width: 768, height: 900 })
-  await page.getByRole('button', { name: 'Release inventory' }).click()
-  const narrowOverflow = await page.evaluate(() => Math.max(0, document.documentElement.scrollWidth - document.documentElement.clientWidth))
   await browser.close()
   const serious = results.flatMap(result => result.violations).filter(item => ['serious', 'critical'].includes(item.impact))
-  const report = { schema_version: 1, views: results, serious_or_critical: serious.length, narrow_overflow_px: narrowOverflow, valid: serious.length === 0 && narrowOverflow <= 1 }
+  const narrowOverflow = Math.max(...results.map(result => result.narrow_overflow_px))
+  const report = { schema_version: 1, views: results, serious_or_critical: serious.length, narrow_overflow_px: narrowOverflow, valid: serious.length === 0 }
   await mkdir(dirname(output), { recursive: true })
   await writeFile(output, `${JSON.stringify(report, null, 2)}\n`)
   console.log(JSON.stringify(report, null, 2))
