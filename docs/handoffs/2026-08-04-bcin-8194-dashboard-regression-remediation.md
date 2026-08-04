@@ -7,7 +7,7 @@ Remediate the BCIN-8194 annotation failures by splitting the run dashboard into 
 ## Stage status
 
 - Plan: `docs/superpowers/plans/2026-08-03-bcin-8194-dashboard-regression-remediation.md`
-- Just closed locally: **Stage 2 — First-class manual-gate assignment input**; its reviewed release commit is ready to ship as the second stage PR.
+- Just closed: **Stage 2 — First-class manual-gate assignment input** (PR #628, squashed into `main` as `14a4005221708def0f2a3c4a0c44621978ced667`)
 - Previously closed: **Stage 1 — Domain-split coherent dashboard, truthful metrics, and end-to-end Markdown viewer** (PR #626, squashed into `main` as `c3d3c2ea3f847675c5f69c0b26c981f2b61d4868`)
 - Next after the Stage 2 merge: **Stage 3 — Repository gate and fresh BCIN-8194 exit run**
   - Milestone: "The repository gates pass, and a brand-new normal-lane BCIN-8194 dry run completes without the annotated Phase 7 error; its durable data and live dashboard satisfy every prior and current annotation-specific assertion."
@@ -15,12 +15,14 @@ Remediate the BCIN-8194 annotation failures by splitting the run dashboard into 
 
 ## Branch + PR
 
-- Current branch: `codex/bcin-8194-dashboard-regression-remediation-s2`
+- Current branch: `codex/bcin-8194-dashboard-regression-remediation-s3`
+- Stage 2 branch: `codex/bcin-8194-dashboard-regression-remediation-s2`
+- Stage 2 PR: [#628](https://github.com/xuyin_mstr/qa-skills/pull/628), merged to `main` as `14a4005221708def0f2a3c4a0c44621978ced667` on 2026-08-04.
 - Stage 1 branch: `codex/bcin-8194-dashboard-regression-remediation-s1`
 - Stage 1 PR: [#626](https://github.com/xuyin_mstr/qa-skills/pull/626), merged to `main` as `c3d3c2ea3f847675c5f69c0b26c981f2b61d4868` on 2026-08-04.
 - Stage 1 initial base: `origin/main` at `21e8e35c26164dd845391d8007e7e1c612c7905f`
 - Latest landing base merged during ship: `origin/main` at `a2f75a96`; verified merged-state head before release metadata: `83c3ee4a`.
-- Stage 2 landing base: `origin/main` at `4e4b61da`; release version `0.16.9.0`; PR and squash SHA are pending ship.
+- Stage 2 landing base: `origin/main` at `4e4b61da`; release version `0.16.9.0`; squash merge `14a4005221708def0f2a3c4a0c44621978ced667`.
 
 ## Environment & ports
 
@@ -60,8 +62,9 @@ Remediate the BCIN-8194 annotation failures by splitting the run dashboard into 
 - [x] Ship the Stage 1 branch as PR #626 and merge it to `main` at `c3d3c2ea3f847675c5f69c0b26c981f2b61d4868`.
 - [x] Create `codex/bcin-8194-dashboard-regression-remediation-s2` from the updated `origin/main`.
 - [x] Execute Stage 2 Tasks 2.1–2.3 test-first and capture A1–A3 plus E1.
-- [ ] Ship and merge the reviewed Stage 2 PR to `main`.
-- [ ] Create the Stage 3 branch from updated `main`, extend the exit verifier, resolve the full repository gate, run the fresh BCIN-8194 normal lane, and capture exhaustive Markdown/dashboard evidence.
+- [x] Ship and merge reviewed Stage 2 PR #628 to `main` as `14a4005221708def0f2a3c4a0c44621978ced667`.
+- [x] Create `codex/bcin-8194-dashboard-regression-remediation-s3` from updated `main`.
+- [ ] Extend the exit verifier, resolve the full repository gate, run the fresh BCIN-8194 normal lane, and capture exhaustive Markdown/dashboard evidence.
 
 ## Deviations
 
@@ -85,5 +88,5 @@ Remediate the BCIN-8194 annotation failures by splitting the run dashboard into 
 ## Next command to run
 
 ```sh
-git push -u origin codex/bcin-8194-dashboard-regression-remediation-s2
+npx vitest run skills/qa-plan-orchestrator/scripts/test/verification/verifyBcin8194AnnotationExit.test.mjs
 ```
