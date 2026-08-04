@@ -66,7 +66,7 @@ The current dashboard shell is `tools/knowledge-dashboard/static/index.html`; `s
 
 **Interfaces:**
 - Produces: `THEME_STORAGE_KEY`, `normalizeTheme(value)`, `nextTheme(theme)`, `readStoredTheme(storage)`, `writeStoredTheme(storage, theme)`, and `applyTheme(root, theme)`.
-- Produces: exact static responses for the twelve approved assets without changing API routes or CSP.
+- Produces: exact static responses for the current five assets plus the three Task 1 theme assets without changing API routes or CSP; later tasks extend the same immutable allowlist only when their files exist.
 
 - [ ] **Step 1: Write the failing unit tests**
 
@@ -129,12 +129,12 @@ Create `theme-bootstrap.js` as a guarded classic script that reads the same stor
 
 - [ ] **Step 4: Add failing server assertions for every new static asset and the unchanged CSP**
 
-Extend `server.test.mjs` to request each name in this exact list and assert HTTP 200:
+Extend `server.test.mjs` to request each file that exists after Task 1 and assert HTTP 200:
 
 ```js
 const staticAssets = [
-  'index.html', 'app.js', 'api.js', 'theme-bootstrap.js', 'theme.js', 'viewState.js',
-  'renderShared.js', 'renderInventory.js', 'renderEvidence.js', 'render.js', 'theme.css', 'styles.css',
+  'index.html', 'app.js', 'api.js', 'render.js', 'styles.css',
+  'theme-bootstrap.js', 'theme.js', 'theme.css',
 ]
 ```
 
@@ -142,7 +142,7 @@ Assert a non-allowlisted path returns 404 and an allowlisted response has the un
 
 - [ ] **Step 5: Extend the exact server allowlist and make tests GREEN**
 
-Replace the five-name literal check with an immutable `Set` containing the twelve exact names. Do not add directory traversal, wildcard serving, or fallback file reads.
+Replace the five-name literal check with an immutable `Set` containing those eight exact names. Tasks 2 and 3 add their files to this same set and the server test in the commit that creates each file. Do not add directory traversal, wildcard serving, or fallback file reads.
 
 Run: `npx vitest run tools/knowledge-dashboard/test/theme.test.mjs tools/knowledge-dashboard/test/server.test.mjs`
 
@@ -161,6 +161,8 @@ git commit -m "feat(knowledge-dashboard): add persistent explicit themes"
 - Create: `tools/knowledge-dashboard/static/viewState.js`
 - Create: `tools/knowledge-dashboard/test/viewState.test.mjs`
 - Modify: `tools/knowledge-dashboard/static/app.js`
+- Modify: `tools/knowledge-dashboard/server.mjs`
+- Modify: `tools/knowledge-dashboard/test/server.test.mjs`
 
 **Interfaces:**
 - Produces: `needsAttention(page): boolean`.
@@ -216,7 +218,7 @@ export const needsAttention = page => page.xmind_status === 'blocked'
 
 - [ ] **Step 4: Thread query/filter state through `app.js`**
 
-Add `releaseSearch: ''`, `releaseFilter: 'all'`, and `theme: readStoredTheme(globalThis.localStorage)` to initial state. Replace the mutable `refreshDerived()` assignments with `state = deriveViewState(state)` at the explicit draw boundary; keep the state binding local and do not mutate payload arrays.
+Add `releaseSearch: ''`, `releaseFilter: 'all'`, and `theme: readStoredTheme(globalThis.localStorage)` to initial state. Change the local state binding from `const` to `let`, then replace the mutable `refreshDerived()` assignments with `state = deriveViewState(state)` at the explicit draw boundary; do not mutate payload arrays. Add `viewState.js` to the exact static allowlist and server test in the same change.
 
 - [ ] **Step 5: Run tests and commit**
 
@@ -225,7 +227,7 @@ Run: `npx vitest run tools/knowledge-dashboard/test/theme.test.mjs tools/knowled
 Expected: PASS.
 
 ```bash
-git add tools/knowledge-dashboard/static/viewState.js tools/knowledge-dashboard/static/app.js tools/knowledge-dashboard/test/viewState.test.mjs
+git add tools/knowledge-dashboard/static/viewState.js tools/knowledge-dashboard/static/app.js tools/knowledge-dashboard/server.mjs tools/knowledge-dashboard/test/viewState.test.mjs tools/knowledge-dashboard/test/server.test.mjs
 git commit -m "feat(knowledge-dashboard): derive release filters"
 ```
 
@@ -238,6 +240,8 @@ git commit -m "feat(knowledge-dashboard): derive release filters"
 - Modify: `tools/knowledge-dashboard/static/render.js`
 - Modify: `tools/knowledge-dashboard/static/styles.css`
 - Modify: `tools/knowledge-dashboard/static/theme.css`
+- Modify: `tools/knowledge-dashboard/server.mjs`
+- Modify: `tools/knowledge-dashboard/test/server.test.mjs`
 - Modify: `tools/knowledge-dashboard/test/browser/dashboard.browser.test.mjs`
 
 **Interfaces:**
@@ -266,7 +270,7 @@ Expected: FAIL on the missing theme/filter/console contract.
 
 - [ ] **Step 2: Extract renderers without changing behavior**
 
-Move escaping/shared components first, then inventory views, then evidence views. Keep every interpolated payload value behind `escapeHtml`; preserve existing `data-action`, `data-id`, element IDs, accessible names, and view labels so current browser workflows remain valid.
+Move escaping/shared components first, then inventory views, then evidence views. Keep every interpolated payload value behind `escapeHtml`; preserve existing `data-action`, `data-id`, element IDs, accessible names, and view labels so current browser workflows remain valid. Add the three renderer module names to the exact static allowlist and server test in the same change, completing the approved twelve-file list.
 
 - [ ] **Step 3: Render the dense console controls**
 
@@ -290,7 +294,7 @@ Expected: every new JavaScript module is below 200 lines and browser tests pass.
 - [ ] **Step 6: Commit the console renderer**
 
 ```bash
-git add tools/knowledge-dashboard/static/renderShared.js tools/knowledge-dashboard/static/renderInventory.js tools/knowledge-dashboard/static/renderEvidence.js tools/knowledge-dashboard/static/render.js tools/knowledge-dashboard/static/styles.css tools/knowledge-dashboard/static/theme.css tools/knowledge-dashboard/test/browser/dashboard.browser.test.mjs
+git add tools/knowledge-dashboard/static/renderShared.js tools/knowledge-dashboard/static/renderInventory.js tools/knowledge-dashboard/static/renderEvidence.js tools/knowledge-dashboard/static/render.js tools/knowledge-dashboard/static/styles.css tools/knowledge-dashboard/static/theme.css tools/knowledge-dashboard/server.mjs tools/knowledge-dashboard/test/server.test.mjs tools/knowledge-dashboard/test/browser/dashboard.browser.test.mjs
 git commit -m "feat(knowledge-dashboard): refine dense operations console"
 ```
 
