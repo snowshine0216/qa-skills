@@ -82,6 +82,13 @@ test('every artifact is previewable and evaluation/retrieval evidence is drillab
   expect(previewResults).toHaveLength(132)
   expect(previewResults.filter(result => result.status !== 200)).toEqual([])
 
+  await page.getByRole('button', { name: 'Knowledge artifacts' }).click()
+  const selectedArtifact = page.locator('.artifact-choice').first()
+  await selectedArtifact.click()
+  await expect(selectedArtifact).toHaveClass(/\bselected\b/)
+  await expect(selectedArtifact).toHaveAttribute('aria-pressed', 'true')
+  await expect(selectedArtifact).toBeVisible()
+
   await page.getByRole('button', { name: 'Evaluation' }).click()
   await page.locator('.run-card').filter({ hasText: 'all' }).first().click()
   await expect(page.locator('.eval-artifacts button')).toHaveCount(4)
