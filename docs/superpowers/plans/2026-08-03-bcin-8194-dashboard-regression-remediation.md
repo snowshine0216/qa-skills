@@ -210,6 +210,8 @@ Root-cause evidence:
 
 **Branch:** `codex/bcin-8194-dashboard-regression-remediation-s3`
 
+**Pull request:** [#641](https://github.com/xuyin_mstr/qa-skills/pull/641) — reviewed and authorized for merge to `main` after required checks.
+
 **Files touched:** the BCIN exit-verifier modules and fixtures; refine transaction, disposition-rendering, prompt-path, dependency-classification, collapse-lineage, and execution-projection modules with focused tests; the BCIN-8194 collapse map and generated knowledge articles; release/plan/handoff documentation; and generated gitignored `output/verification/bcin-8194-dashboard-regression-remediation/s3/` evidence.
 
 #### Task 3.1 — Extend the exit verifier before spending the rerun

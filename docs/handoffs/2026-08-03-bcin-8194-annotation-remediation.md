@@ -3,7 +3,7 @@
 ## 2026-08-05 dashboard-regression continuation
 
 - Active plan: `docs/superpowers/plans/2026-08-03-bcin-8194-dashboard-regression-remediation.md`.
-- Stage 1 PR #626 and Stage 2 PR #628 are merged. Stage 3 implementation and verification are complete on `codex/bcin-8194-dashboard-regression-remediation-s3`; the remaining action is its reviewed PR and authorized merge to `main`.
+- Stage 1 PR #626 and Stage 2 PR #628 are merged. Stage 3 implementation and verification are complete on `codex/bcin-8194-dashboard-regression-remediation-s3`; PR [#641](https://github.com/xuyin_mstr/qa-skills/pull/641) is reviewed and authorized for merge to `main` after required checks.
 - Authoritative rerun: `/Users/xuyin/Documents/Repository/qa-skills/output/qa-plan-orchestrator/BCIN-8194/runs/20260804T150842Z-d00df121`; final report `pass`, zero violations, exit verifier 19/19, default attempt ceiling 5, maximum attempt 3.
 - Rejected reruns remain diagnostic only: `20260804T070954Z-978e2c00` exceeded the attempt ceiling; `20260804T121337Z-20db7926` exposed the pre-spawn Phase 0 request-persistence defect and passed only 15/19 checks.
 - Markdown verification opened every row in both the annotated archive and authoritative rerun before and after a dashboard restart: archived 70 served + 15 expected missing, fresh 60 served + 5 expected missing, zero unexpected failures and zero browser errors in all four sweeps.
