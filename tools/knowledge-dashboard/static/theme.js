@@ -12,6 +12,14 @@ export const writeStoredTheme = (storage, theme) => {
   try { storage?.setItem(THEME_STORAGE_KEY, normalizeTheme(theme)); return true } catch { return false }
 }
 
+export const readThemePreference = scope => {
+  try { return readStoredTheme(scope?.localStorage) } catch { return 'dark' }
+}
+
+export const writeThemePreference = (scope, theme) => {
+  try { return writeStoredTheme(scope?.localStorage, theme) } catch { return false }
+}
+
 export const applyTheme = (root, theme) => {
   const normalized = normalizeTheme(theme)
   root.dataset.theme = normalized

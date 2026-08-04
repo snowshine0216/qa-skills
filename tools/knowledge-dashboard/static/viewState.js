@@ -1,9 +1,14 @@
 const DISPOSITIONS = new Set(['staged', 'approved', 'rejected', 'not-eligible', 'needs-review'])
 
 const pageSearchValues = page => [
-  page.page_id,
   page.feature_key,
+  page.featureKey,
   page.title,
+  page.source_url,
+  page.sourceUrl,
+  page.status,
+  page.error,
+  page.page_id,
   page.classification,
   page.xmind_status,
   page.knowledge_disposition,
@@ -11,9 +16,13 @@ const pageSearchValues = page => [
   ...(page.generated_artifacts ?? []).map(artifact => artifact.artifact_id),
 ]
 
+const normalizeSearchText = value => String(value ?? '').trim().toLowerCase().replace(/\s+/g, ' ')
+
 const includesQuery = (values, query) => values
-  .map(value => String(value ?? '').toLowerCase())
-  .some(value => value.includes(query))
+  .map(normalizeSearchText)
+  .filter(Boolean)
+  .join(' ')
+  .includes(normalizeSearchText(query))
 
 const countBy = (rows, key) => Object.fromEntries(Object.entries(Object.groupBy(rows, key)).map(([name, values]) => [name, values.length]))
 
@@ -23,7 +32,7 @@ export const needsAttention = page => page.xmind_status === 'blocked'
   || page.golden_status === 'candidate'
 
 export const filterReleasePages = (pages, query, filter) => {
-  const normalizedQuery = String(query ?? '').trim().toLowerCase()
+  const normalizedQuery = normalizeSearchText(query)
   const matchesFilter = page => filter === 'attention' ? needsAttention(page) : filter === 'resolved' ? !needsAttention(page) : true
   return pages.filter(page => matchesFilter(page) && (!normalizedQuery || includesQuery(pageSearchValues(page), normalizedQuery)))
 }
@@ -35,6 +44,8 @@ export const deriveViewState = state => {
   const pages = state.release?.pages ?? []
   const artifactQuery = String(state.artifactSearch ?? '').trim().toLowerCase()
   const filteredPages = filterReleasePages(pages, state.releaseSearch, state.releaseFilter)
+  const page = selectVisiblePage(filteredPages, state.page)
+  const selectionChanged = page?.page_id !== state.page?.page_id
   const releaseFilterCounts = Object.fromEntries(['all', 'attention', 'resolved'].map(filter => [filter, filterReleasePages(pages, '', filter).length]))
   return {
     ...state,
@@ -43,6 +54,7 @@ export const deriveViewState = state => {
     evalCases: state.evalRun?.result.suites.flatMap(suite => suite.cases ?? []) ?? [],
     filteredPages,
     releaseFilterCounts,
-    page: selectVisiblePage(filteredPages, state.page),
+    page,
+    preview: selectionChanged ? null : state.preview ?? null,
   }
 }

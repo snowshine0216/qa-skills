@@ -7,13 +7,28 @@ const page = overrides => ({
   xmind_status: 'not-attached', golden_status: 'not-admitted', generated_artifacts: [], ...overrides,
 })
 
-describe('knowledge dashboard view state', () => {
-  it('searches exact declared fields case-insensitively', () => {
-    const rows = [page({ generated_artifacts: [{ artifact_id: 'source:snapshot:1' }] })]
+describe('knowledge dashboard release search', () => {
+  it.each([
+    ['feature key', { featureKey: 'BCIN-2' }, 'bcin-2'],
+    ['title', { title: 'Beta Console' }, 'beta console'],
+    ['source URL', { source_url: 'https://example.test/releases/beta' }, 'RELEASES/BETA'],
+    ['status', { status: 'Failed' }, 'failed'],
+    ['error', { error: 'Permission denied' }, 'permission DENIED'],
+    ['artifact ID', { generated_artifacts: [{ artifact_id: 'source:snapshot:1' }] }, 'SNAPSHOT:1'],
+  ])('searches the declared %s field case-insensitively', (_name, overrides, query) => {
+    const rows = [page(overrides)]
 
-    expect(filterReleasePages(rows, ' SNAPSHOT:1 ', 'all')).toEqual(rows)
+    expect(filterReleasePages(rows, query, 'all')).toEqual(rows)
   })
 
+  it('normalizes whitespace and matches a substring spanning declared fields', () => {
+    const rows = [page({ feature_key: 'BCIN-2', title: 'Beta Console' })]
+
+    expect(filterReleasePages(rows, '  bcin-2   BETA  ', 'all')).toEqual(rows)
+  })
+})
+
+describe('knowledge dashboard derived state', () => {
   it('classifies attention from exact payload literals', () => {
     expect(needsAttention(page({ knowledge_disposition: 'staged' }))).toBe(true)
     expect(needsAttention(page({ golden_status: 'candidate' }))).toBe(true)
@@ -41,5 +56,17 @@ describe('knowledge dashboard view state', () => {
       filteredPages: [rows[1]], releaseFilterCounts: { all: 2, attention: 1, resolved: 1 }, page: rows[1],
     })
     expect(state.page).toBe(rows[0])
+  })
+
+  it('clears a stale artifact preview when search changes the selected page', () => {
+    const rows = [page({ page_id: '1' }), page({ page_id: '2', title: 'Beta' })]
+    const preview = { artifact_id: 'page-1:artifact', digest: 'sha256:old' }
+    const state = {
+      release: { pages: rows }, page: rows[0], preview, releaseSearch: 'Beta', releaseFilter: 'all',
+      artifacts: [], artifactSearch: '',
+    }
+
+    expect(deriveViewState(state)).toMatchObject({ page: rows[1], preview: null })
+    expect(state).toMatchObject({ page: rows[0], preview })
   })
 })

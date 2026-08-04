@@ -1,10 +1,10 @@
 import { api } from './api.js'
 import { render } from './render.js'
-import { applyTheme, nextTheme, readStoredTheme, writeStoredTheme } from './theme.js'
+import { applyTheme, nextTheme, readThemePreference, writeThemePreference } from './theme.js'
 import { deriveViewState } from './viewState.js'
 
 const node = document.querySelector('#app')
-let state = { view: 'overview', artifactSearch: '', releaseSearch: '', releaseFilter: 'all', theme: readStoredTheme(globalThis.localStorage), preview: null, page: null, evalRun: null, evalCase: null, retrieval: null, retrievalRun: 's6/all-1', retrievalCase: 'P0-document-object', sync: null, message: '', error: '' }
+let state = { view: 'overview', artifactSearch: '', releaseSearch: '', releaseFilter: 'all', theme: readThemePreference(globalThis), preview: null, page: null, evalRun: null, evalCase: null, retrieval: null, retrievalRun: 's6/all-1', retrievalCase: 'P0-document-object', sync: null, message: '', error: '' }
 let syncTimer
 
 const draw = () => { state = deriveViewState(state); node.innerHTML = render(state) }
@@ -12,7 +12,7 @@ const transition = patch => { state = { ...state, ...patch }; draw() }
 const toggleTheme = () => {
   const theme = nextTheme(state.theme)
   applyTheme(document.documentElement, theme)
-  writeStoredTheme(globalThis.localStorage, theme)
+  writeThemePreference(globalThis, theme)
   transition({ theme })
 }
 const protect = async operation => {

@@ -33,7 +33,7 @@ p { line-height: 1.45; }
 .title-row { align-items: flex-start; margin-bottom: 12px; }
 .title-row p { margin: 4px 0; color: var(--muted); font-size: 12px; }
 .section-heading { align-items: flex-end; margin-bottom: 9px; }
-.section-heading small { color: var(--subtle); font: 10px ui-monospace, monospace; }
+.section-heading small { color: var(--muted); font: 10px ui-monospace, monospace; }
 .badge { display: inline-flex; align-items: center; width: fit-content; padding: 3px 7px; border: 1px solid var(--line); border-radius: 999px; color: var(--muted); background: var(--surface-2); font: 650 10px ui-monospace, monospace; white-space: nowrap; }
 .badge.good { color: var(--green); border-color: color-mix(in srgb, var(--green) 35%, var(--line)); background: var(--green-soft); }
 .badge.warn { color: var(--amber); border-color: color-mix(in srgb, var(--amber) 35%, var(--line)); background: var(--amber-soft); }
