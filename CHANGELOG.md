@@ -1,3 +1,18 @@
+## [0.16.6.0] - 2026-08-04
+
+### Added
+
+- **The knowledge inventory dashboard now has explicit black and white themes.** Black is the deterministic default, the operator's exact selection survives reloads and browser restarts, and inaccessible browser storage remains nonfatal.
+- **Release inventory exploration is now client-side and state-safe.** Search spans the eight approved release fields, `All`/`Needs attention`/`Resolved` filters derive from the existing payload, and hidden selections move to a visible result without stale review controls.
+
+### Changed
+
+- **The dashboard now uses a dense operations-console layout across all six views.** Focused renderer, theme, and derived-state modules replace the former monolithic presentation while preserving the exact static allowlist, CSP, APIs, sync, evaluation, retrieval, and digest-bound review workflows.
+
+### Fixed
+
+- **Responsive feedback metadata, restricted-storage toggling, and console contrast are hardened.** Long previous-digest values wrap at tablet width, theme state remains coherent when the `localStorage` getter throws, and metadata/current-step text meets WCAG AA contrast in both themes.
+
 ## [0.16.5.0] - 2026-08-04
 
 ### Added
