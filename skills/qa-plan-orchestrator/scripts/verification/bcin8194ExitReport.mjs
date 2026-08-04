@@ -52,10 +52,9 @@ function phase1Models(snapshot) {
   const calls = (snapshot.report?.llm_calls || []).filter((row) => (
     row.stage === 'phase1' && row.lifecycle === 'completed'
   ))
-  const receiptSources = new Set(['dispatch_receipt', 'parent_attested_runtime'])
   const complete = calls.filter((row) => {
     const value = String(row.model?.value ?? row.model ?? '').trim()
-    return receiptSources.has(row.model_source)
+    return row.model_source === 'dispatch_receipt'
       && row.model?.measurable !== false
       && nonEmpty(value)
       && value.toLowerCase() !== 'unknown'
@@ -70,7 +69,9 @@ function phase1Models(snapshot) {
 function timingProvenance(snapshot) {
   const attempts = (snapshot.report?.stages || []).flatMap((stage) => stage.attempts || [])
   const measured = attempts.filter((attempt) => Number.isFinite(attempt.duration_ms))
-  const sourced = measured.filter((attempt) => nonEmpty(attempt.timing_source))
+  const unavailable = new Set(['unavailable', 'unknown', 'unmeasured', 'none'])
+  const sourced = measured.filter((attempt) => nonEmpty(attempt.timing_source)
+    && !unavailable.has(attempt.timing_source.trim().toLowerCase()))
   return check(
     'timing-provenance',
     measured.length > 0 && sourced.length === measured.length,

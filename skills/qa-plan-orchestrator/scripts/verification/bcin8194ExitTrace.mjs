@@ -2,6 +2,7 @@ import { manualGateFailures } from '../lib/execution/executionRouteGateRules.mjs
 
 const check = (id, ok, detail) => ({ id, ok, detail })
 const PHASE7_GATE_FAILURE = /manual[_ ]gates?|gate owner|evidence[_ ]schema/i
+const nonEmpty = (value) => typeof value === 'string' && value.trim() !== ''
 
 function githubRisk(snapshot) {
   const github = snapshot.github || {}
@@ -24,13 +25,34 @@ function artifactLineage(snapshot) {
   return check('artifact-lineage', material.length > 0 && bad.length === 0, `${material.length - bad.length}/${material.length} material trace rows reconcile with artifact lookup`)
 }
 
+function nestedFailureRows(root, { maxDepth = 12, maxNodes = 5000 } = {}) {
+  const rows = []
+  const stack = [{ value: root, stage: null, depth: 0 }]
+  let visited = 0
+  while (stack.length > 0 && visited < maxNodes) {
+    const { value, stage, depth } = stack.pop()
+    visited += 1
+    if (depth > maxDepth || value === null || typeof value !== 'object') continue
+    if (Array.isArray(value)) {
+      value.slice(0, maxNodes - visited).forEach((child) => stack.push({ value: child, stage, depth: depth + 1 }))
+      continue
+    }
+    const effectiveStage = value.stage || stage
+    const failureText = [value.error, value.reason, value.message, value.violations].filter(Boolean).join(' ')
+    if (effectiveStage === 'phase7' && failureText) rows.push({ stage: effectiveStage, failureText })
+    Object.values(value).forEach((child) => stack.push({ value: child, stage: effectiveStage, depth: depth + 1 }))
+  }
+  return rows
+}
+
 function phase7GateErrors(snapshot) {
   const traceFailures = (snapshot.trace || []).filter((row) => row.stage === 'phase7')
     .filter((row) => row.status === 'failed' || row.lifecycle === 'fail' || row.error)
-  const reportErrors = Object.values(snapshot.report?.errors || {})
-    .flatMap((rows) => Array.isArray(rows) ? rows : [])
-    .filter((row) => row?.stage === 'phase7')
-  const matching = [...traceFailures, ...reportErrors]
+  const reportFailures = nestedFailureRows({
+    stages: snapshot.report?.stages,
+    errors: snapshot.report?.errors,
+  })
+  const matching = [...traceFailures, ...reportFailures]
     .filter((row) => PHASE7_GATE_FAILURE.test(JSON.stringify(row)))
   return check('phase7-gate-errors', matching.length === 0, `${matching.length} Phase 7 owner/schema failures remain in trace/report`)
 }
@@ -41,6 +63,13 @@ function manualGates(snapshot) {
   const failures = []
   if (!contract || typeof contract !== 'object') failures.push('execution contract is missing')
   if (campaigns.length === 0) failures.push('execution contract has no campaigns')
+  const gates = Array.isArray(contract?.manual_gates) ? contract.manual_gates : []
+  gates.forEach((gate, index) => {
+    const schema = gate?.evidence_schema
+    if (!schema || typeof schema !== 'object' || Array.isArray(schema)) return
+    if (!nonEmpty(schema.schema_id)) failures.push(`manual_gates[${index}]: evidence_schema.schema_id is required`)
+    if (!nonEmpty(schema.route_id)) failures.push(`manual_gates[${index}]: evidence_schema.route_id is required`)
+  })
   manualGateFailures(contract || {}, campaigns, (failure) => failures.push(failure))
   return check(
     'manual-gates',

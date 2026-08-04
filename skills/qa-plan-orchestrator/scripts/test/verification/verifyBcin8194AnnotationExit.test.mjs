@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { verifyBcin8194Snapshot } from '../../verification/bcin8194ExitChecks.mjs'
 import { normalizedRequestHash, uxClaimLines } from '../../verification/bcin8194ExitSnapshot.mjs'
-import { hash, passingSnapshot } from './bcin8194ExitFixture.mjs'
+import { hardeningFailureCases, hash, passingSnapshot } from './bcin8194ExitFixture.mjs'
 
 describe('verifyBcin8194Snapshot', () => {
   it('normalizes one terminal newline and scopes UX citations to claim blocks', () => {
@@ -26,6 +26,10 @@ _no trigger gestures visible in supplied frames_
     const result = verifyBcin8194Snapshot(passingSnapshot())
     expect(result.failures).toEqual([])
     expect(result.checks.map((check) => check.id)).toContain('ux-citations')
+  })
+
+  it.each(hardeningFailureCases)('$name', ({ checkId, snapshot }) => {
+    expect(verifyBcin8194Snapshot(snapshot()).failures.map((row) => row.id)).toContain(checkId)
   })
 
   it('preserves all 13 legacy checks while adding durable round-2 exit checks', () => {

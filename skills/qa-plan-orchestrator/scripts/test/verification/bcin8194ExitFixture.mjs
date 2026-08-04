@@ -58,7 +58,7 @@ export const passingSnapshot = () => ({
     completeness: { verdict: 'pass', evaluated: true, violations: [] },
     stages: [{ stage: 'phase1', attempts: [{ attempt: 1, duration_ms: 100, timing_source: 'cost' }] }],
     invocations: [{ stage: 'phase1', params: { executing_phase: 'phase1', state_phase_before_entry: 'phase_0_runtime_setup' } }],
-    llm_calls: [{ stage: 'phase1', lifecycle: 'completed', runtime: 'codex', model: { value: 'gpt-5.6-terra', measurable: true }, model_source: 'parent_attested_runtime', output_path: '/run/phase1.md' }],
+    llm_calls: [{ stage: 'phase1', lifecycle: 'completed', runtime: 'codex', model: { value: 'gpt-5.6-terra', measurable: true }, model_source: 'dispatch_receipt', output_path: '/run/phase1.md' }],
     artifacts: [{ path: '/run/phase1.md', present: true, bytes: 3, sha256: hash }],
   },
   executionContract: executionContract(),
@@ -76,3 +76,56 @@ The admin REST layer persists the flag and the I-Server delivery engine delivers
 `,
   activeContentTexts: ['# safe markdown'],
 })
+
+const gateFailure = 'manual_gates[0] requires an explicit gate owner and evidence schema'
+
+export const hardeningFailureCases = [
+  {
+    name: 'fails a Phase 7 error nested in report stage attempts',
+    checkId: 'phase7-gate-errors',
+    snapshot: () => {
+      const value = passingSnapshot()
+      value.report.stages.push({ stage: 'phase7', attempts: [{ attempt: 1, error: gateFailure }] })
+      return value
+    },
+  },
+  {
+    name: 'fails a Phase 7 error nested in report error occurrences',
+    checkId: 'phase7-gate-errors',
+    snapshot: () => {
+      const value = passingSnapshot()
+      value.report.errors = { steps_by_path: [{ occurrences: [{ stage: 'phase7', error: gateFailure }] }] }
+      return value
+    },
+  },
+  {
+    name: 'fails a typed gate missing schema and route identities',
+    checkId: 'manual-gates',
+    snapshot: () => {
+      const value = passingSnapshot()
+      const schema = value.executionContract.manual_gates[0].evidence_schema
+      value.executionContract.manual_gates[0].evidence_schema = {
+        ...schema, schema_id: undefined, route_id: undefined,
+      }
+      return value
+    },
+  },
+  {
+    name: 'fails parent-attested Phase 1 model provenance',
+    checkId: 'phase1-models',
+    snapshot: () => {
+      const value = passingSnapshot()
+      value.report.llm_calls[0].model_source = 'parent_attested_runtime'
+      return value
+    },
+  },
+  {
+    name: 'fails unavailable timing provenance',
+    checkId: 'timing-provenance',
+    snapshot: () => {
+      const value = passingSnapshot()
+      value.report.stages[0].attempts[0].timing_source = 'unavailable'
+      return value
+    },
+  },
+]
