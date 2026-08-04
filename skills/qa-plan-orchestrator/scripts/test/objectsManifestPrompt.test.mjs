@@ -52,6 +52,11 @@ describe('buildDepClassifierPrompt — Common Setup inheritance (BCIN-8194)', ()
 })
 
 describe('buildDepClassifierPrompt — typed scenario dependencies (BCIN-8194)', () => {
+  it('directs a retry to the persisted dependency-validation feedback', () => {
+    expect(prompt).toContain('/run/.staging/objects-to-create/classifier-validation-feedback.md')
+    expect(prompt).toMatch(/if (?:the file )?exists.*read/i)
+  })
+
   it('requires one scenario_dependencies disposition per exact scenario title', () => {
     expect(prompt).toContain('scenario_dependencies')
     expect(prompt).toMatch(/exactly one.*scenario/i)

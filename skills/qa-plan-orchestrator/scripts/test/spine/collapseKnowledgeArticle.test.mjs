@@ -49,6 +49,13 @@ describe('buildCollapseKnowledgeArticle', () => {
     expect(body.length).toBeGreaterThan(0)
   })
 
+  it('uses the canonical slash-delimited source identity for same-feature exclusion', async () => {
+    const { parse } = await import('../../../../strategy-knowledge/scripts/lib/article-schema/articleFrontmatter.mjs')
+    const { frontmatter } = parse(markdown)
+
+    expect(frontmatter.source).toBe('qa-plan-orchestrator/BCIN-8194')
+  })
+
   it('names the verdict, the decider, and the rationale', () => {
     expect(markdown).toMatch(/REJECTED/)
     expect(markdown).toContain('bill')

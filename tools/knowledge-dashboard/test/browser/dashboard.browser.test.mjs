@@ -75,6 +75,11 @@ test('recorded empty state remains usable as an isolated compatibility case', as
   try {
     await page.setViewportSize({ width: 1440, height: 1000 })
     await page.goto(emptyUrl)
+    const summary = await page.request.get(`${emptyUrl}/api/summary`).then(response => response.json())
+    expect(summary.roots).toMatchObject({
+      evaluation_root: emptyRoots.evaluationRoot,
+      state_root: emptyRoots.stateRoot,
+    })
     await expect(page.getByRole('heading', { name: '26.08 knowledge inventory' })).toBeVisible()
     await page.getByRole('button', { name: 'Evaluation', exact: true }).click()
     await expect(page.locator('.empty strong').filter({ hasText: 'Not run' })).toBeVisible()

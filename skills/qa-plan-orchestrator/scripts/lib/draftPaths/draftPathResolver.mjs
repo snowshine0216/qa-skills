@@ -36,8 +36,9 @@ export function normalizeDraftPath(runDir, draftPath) {
 // Scans runDir/drafts for qa_plan_<phaseId>_r<N>.md and returns the path with
 // the highest N, or '' when none exist (including when drafts/ itself is
 // absent — readdir's ENOENT is swallowed to an empty listing).
-export async function findLatestPhaseDraftPath(runDir, phaseId) {
+export async function findLatestPhaseDraftPath(runDir, phaseId, options = {}) {
   const draftsDir = join(runDir, 'drafts')
+  const excluded = normalizeDraftPath(runDir, options.excludePath)
   const entries = await readdir(draftsDir).catch(() => [])
   const prefix = `qa_plan_${phaseId}_r`
   const rounds = entries
@@ -45,7 +46,7 @@ export async function findLatestPhaseDraftPath(runDir, phaseId) {
       const match = name.match(new RegExp(`^${prefix}(\\d+)\\.md$`))
       return match ? { round: Number(match[1]), path: join(draftsDir, name) } : null
     })
-    .filter(Boolean)
+    .filter((entry) => entry && entry.path !== excluded)
     .sort((left, right) => right.round - left.round)
   return rounds[0]?.path || ''
 }
@@ -54,6 +55,13 @@ async function resolveAcceptedReconciledDraftPath(task, runDir, phaseId) {
   if (task?.latest_draft_phase !== phaseId) return ''
   const path = normalizeDraftPath(runDir, task.latest_draft_path)
   return path.endsWith('_reconciled.md') && await fileExists(path) ? path : ''
+}
+
+async function resolveReturnDraftPath(task, runDir, phaseId, excluded) {
+  if (String(task?.return_to_phase || '').trim().toLowerCase() !== phaseId) return ''
+  const taskDraftPath = normalizeDraftPath(runDir, task.latest_draft_path)
+  if (taskDraftPath && taskDraftPath !== excluded && await fileExists(taskDraftPath)) return taskDraftPath
+  return findLatestPhaseDraftPath(runDir, phaseId, { excludePath: excluded })
 }
 
 // An optional phase (phase4c before phase4b, phase4_5 before phase5a) only
@@ -81,11 +89,10 @@ async function resolveInterposedDraftPath(runDir, interposedPhase, mappedPhase) 
   return interposedStat.mtimeMs >= mappedStat.mtimeMs ? interposed : ''
 }
 
-export async function resolvePreviousDraftPath(task, runDir, phaseId) {
-  if (String(task?.return_to_phase || '').trim().toLowerCase() === phaseId) {
-    const taskDraftPath = normalizeDraftPath(runDir, task.latest_draft_path)
-    if (taskDraftPath && await fileExists(taskDraftPath)) return taskDraftPath
-  }
+export async function resolvePreviousDraftPath(task, runDir, phaseId, options = {}) {
+  const excluded = normalizeDraftPath(runDir, options.excludePath)
+  const returnDraft = await resolveReturnDraftPath(task, runDir, phaseId, excluded)
+  if (returnDraft) return returnDraft
 
   const previousMap = {
     phase4c: 'phase4a',

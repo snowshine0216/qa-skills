@@ -70,7 +70,7 @@ export function buildCollapseKnowledgeArticle({ featureId, key, decision, propos
     title: `Collapse decision: ${key} — ${verb}`,
     status: 'draft',
     created_at: dateOnly(decision.decided_at),
-    source: `qa-plan-orchestrator ${featureId} phase2.5 collapse gate`,
+    source: `qa-plan-orchestrator/${featureId}`,
     applies_to_keywords: keywordsFor({ dimensionId, classId, proposal }),
     tags: tagsFor(proposal),
   }

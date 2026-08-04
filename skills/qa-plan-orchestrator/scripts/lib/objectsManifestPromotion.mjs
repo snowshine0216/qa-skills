@@ -1,6 +1,8 @@
-import { readFile } from 'node:fs/promises'
+import { readFile, unlink } from 'node:fs/promises'
+import { dirname, join } from 'node:path'
 import { writeFileAtomic, writeJsonAtomic } from '../../../../lib/json-io.mjs'
 import { normalizeObjectsManifest } from './execution/fixtureFeasibilityContract.mjs'
+import { classifierDependencyCoverageFailures } from './classifierDependencyCoverage.mjs'
 
 const isClassifierManifest = (manifest) => manifest && typeof manifest === 'object'
   && Array.isArray(manifest.standalone_files)
@@ -62,4 +64,32 @@ export function parseInlineClassifierManifest(text) {
   const end = candidate.lastIndexOf('}')
   if (start === -1 || end === -1 || end <= start) return null
   return parseClassifierManifest(candidate.slice(start, end + 1))
+}
+
+export async function rejectInvalidClassifierDependencyCoverage({ planText, outputPath }) {
+  const manifest = JSON.parse(await readFile(outputPath, 'utf8'))
+  const failures = classifierDependencyCoverageFailures(planText, manifest)
+  const stagedPath = join(dirname(outputPath), '.staging', 'objects-to-create', 'classifier-output.json')
+  const feedbackPath = join(dirname(stagedPath), 'classifier-validation-feedback.md')
+  if (failures.length === 0) {
+    await unlink(feedbackPath).catch(() => undefined)
+    return null
+  }
+  await writeFileAtomic(feedbackPath, `# Classifier dependency validation feedback\n\n${failures.map((failure) => `- ${failure}`).join('\n')}\n`)
+  await Promise.all([outputPath, stagedPath].map((path) => unlink(path).catch(() => undefined)))
+  return `classifier dependency coverage is invalid: ${failures.slice(0, 8).join('; ')}`
+}
+
+export async function classifierValidationError({ classifyDependencies, planText, outputPath }) {
+  const usable = await normalizeManifestFile(outputPath)
+  if (classifyDependencies && !usable) {
+    const stagedPath = join(dirname(outputPath), '.staging', 'objects-to-create', 'classifier-output.json')
+    const feedbackPath = join(dirname(stagedPath), 'classifier-validation-feedback.md')
+    await writeFileAtomic(feedbackPath, '# Classifier dependency validation feedback\n\n- Classifier output is missing or malformed; emit one valid JSON objects manifest.\n')
+    await Promise.all([outputPath, stagedPath].map((path) => unlink(path).catch(() => undefined)))
+    return 'classifier output is missing or malformed'
+  }
+  return classifyDependencies
+    ? rejectInvalidClassifierDependencyCoverage({ planText, outputPath })
+    : null
 }

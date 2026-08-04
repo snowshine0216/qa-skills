@@ -4,11 +4,8 @@
 // written, builds the sidecar via the pure builder, validates it against the
 // current schema, and (at the caller's write point) persists it ATOMICALLY next to
 // qa_plan_final.md. Handoff obligations wired here:
-//   1. (Task 2) isFinalizationBlockedByGithubEvidence — Jira names
-//      implementation changes + GitHub evidence `unavailable` refuses promotion.
-//   2. (Task 4B) the priority-aware value-equivalence check runs with the
-//      run's frozen evidence inventory — REUSING postValidatePhase5a's gate machinery
-//      (buildFrozenEvidenceResolver + evaluateSpineFixtureGate),
+//   1. Jira-named changes plus unavailable GitHub evidence refuse promotion.
+//   2. Value equivalence reuses Phase 5a's frozen-evidence gate,
 //      never a duplicate (references/phase4b-contract.md "Value Equivalence Enforcement").
 // Legacy-inert: a run whose coverage ledger has no risk_vectors[] machinery
 // skips emission entirely and promotes as before — but a sidecar that already
@@ -129,6 +126,9 @@ async function resolveObjectsManifest({ runDir, featureId, sourcePath, classifyF
     classifyFn,
     classifyDependencies: true,
   })
+  if (/missing or malformed/i.test(result.reason || '')) {
+    throw new Error('phase-7 refuses promotion: classifier output is not parsable JSON or a valid objects manifest')
+  }
   const manifest = await readJson(objectsPath, null)
   await traceMaterializedInput({ runDir, stage: 'phase7' }, objectsPath)
   return {

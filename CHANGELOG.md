@@ -1,3 +1,18 @@
+## [0.16.20.0] - 2026-08-05
+
+### Added
+
+- **Run-trace dashboard domains are independently maintainable.** The semantic shell now loads focused core, navigation, phase-ledger, artifact-viewer, annotation, and stylesheet modules through one startup-pinned asset revision.
+- **Phase headlines and agent calls expose explicit accounting.** Closed phases show wall time and input + output token cost in the headline; agent rows distinguish input, output, input + output, cache read, cache creation, and token source.
+
+### Fixed
+
+- **Every Markdown artifact opens safely across dashboard/server version drift.** Content-type negotiation falls back to readable raw Markdown instead of decoding `# Markdown` bytes as JSON, with live archived/fresh corpus sweeps covering restart behavior.
+- **BCIN-8194 reruns preserve operator requirements through Phase 0 pauses.** Request capture is persisted before design-gate halts or knowledge-agent spawns, so resume cannot silently lose Admin REST, I-Server, or other requested coverage.
+- **Phase 6 rejects non-executable route labels before finalization.** P0/P1 scenarios must use supported routes compatible with their master surfaces, preventing domain coordinates from reaching the Phase 7 execution-contract gate.
+- **Refinement and dependency promotion are exact and bounded.** Refine evidence binds the committed plan bytes, dependency classification must match the refined scenario inventory, and malformed output receives only its documented retry.
+- **The BCIN-8194 exit verifier now enforces 19 independent contracts.** It covers attempt ceilings, request/wiki/model provenance, artifact lineage, Phase 7 gates, feature-risk coverage, and safe rendering without treating capture-provenance prose as a UX claim.
+
 ## [0.16.19.0] - 2026-08-05
 
 ### Added

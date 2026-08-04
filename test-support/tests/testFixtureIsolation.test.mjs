@@ -9,10 +9,10 @@
 //      verdict depended on WHEN it happened to read the file. That is exactly
 //      how capabilityDiscovery.test.mjs's exit-gate pin passed alone and failed
 //      inside a full `npm test`.
-//   2. `output/qa-plan-orchestrator/**` — run artifacts that exist only on the
-//      machine that generated them. coverageContractRealPlanSmoke.test.mjs read
-//      them behind `it.skipIf(!planExists)`, so on a fresh checkout ten
-//      assertions reported green while proving nothing.
+//   2. `output/qa-plan-orchestrator/**` and `output/verification/**` — run and
+//      verification artifacts that exist only on the machine that generated
+//      them. Tests that read these paths can pass locally and fail or skip on a
+//      fresh checkout.
 //
 // WHAT THIS GUARD IS NOT: a static scan is a recurrence HINT, not the isolation
 // proof. Indirect helpers and dynamically assembled paths can evade it.
@@ -41,12 +41,15 @@ const REPO_ROOT = repoRoot()
 // A path expression anchored at the real repository root, e.g.
 // `join(REPO_ROOT, ...)`, `resolve(repoRoot(), ...)`, `knowledgeRoot()`,
 // `process.cwd()`, or a `'..', '..', '..'` climb out of the test directory.
-const ROOT_ANCHOR_RE = /REPO_ROOT|repoRoot\(|knowledgeRoot\(|testRoot\(|process\.cwd\(\)|(?:['"]\.\.['"]\s*,\s*){2,}/
+// Lower-case `repoRoot` variables are treated as repository anchors only for
+// verification output; several tests intentionally give that name to a temp
+// root while exercising qa-plan-orchestrator path policy.
+const ROOT_ANCHOR_RE = /REPO_ROOT|repoRoot\(|\brepoRoot\b(?=[^\n]*(?:output\/verification|['"]output['"]\s*,\s*['"]verification['"]))|knowledgeRoot\(|testRoot\(|process\.cwd\(\)|(?:['"]\.\.['"]\s*,\s*){2,}/
 
 const CATALOG_RE = /_catalog\.json/
 // Matches both the joined literal (`'output/qa-plan-orchestrator/...'`) and the
 // path-segment form (`join(root, 'output', 'qa-plan-orchestrator', ...)`).
-const OUTPUT_RE = /output\/qa-plan-orchestrator|['"]output['"]\s*,\s*['"]qa-plan-orchestrator['"]/
+const OUTPUT_RE = /output\/(?:qa-plan-orchestrator|verification)|['"]output['"]\s*,\s*['"](?:qa-plan-orchestrator|verification)['"]/
 
 // This guard's own source quotes both paths while describing them.
 const SELF = 'test-support/tests/testFixtureIsolation.test.mjs'
@@ -89,7 +92,7 @@ describe('committed tests must not read developer-generated state', () => {
     expect(violations(CATALOG_RE)).toEqual([])
   })
 
-  it('no test reads run artifacts from the repository-root output/qa-plan-orchestrator tree', () => {
+  it('no test reads artifacts from repository-root run or verification output trees', () => {
     expect(violations(OUTPUT_RE)).toEqual([])
   })
 
@@ -101,11 +104,15 @@ describe('committed tests must not read developer-generated state', () => {
     const anchored = "const c = JSON.parse(readFileSync(join(REPO_ROOT, 'knowledge', '_catalog.json'), 'utf8'))"
     const tempDir = "writeFileSync(join(tmp, '_catalog.json'), JSON.stringify(catalog))"
     const anchoredOutput = "const p = join(REPO_ROOT, 'output', 'qa-plan-orchestrator', 'BCIN-8337', 'qa_plan_final.md')"
+    const anchoredVerification = "const p = resolve(repoRoot(), 'output', 'verification', 'confluence-corpus', 's6')"
+    const originalRegression = "const evaluationRoot = resolve(repoRoot, 'output', 'verification', 'confluence-corpus', 's6')"
     const bareString = "const TELEMETRY = 'output/qa-plan-orchestrator/BCIN-8337/runs/r1/eval/telemetry.json'"
 
     expect(CATALOG_RE.test(anchored) && ROOT_ANCHOR_RE.test(anchored)).toBe(true)
     expect(CATALOG_RE.test(tempDir) && ROOT_ANCHOR_RE.test(tempDir)).toBe(false)
     expect(OUTPUT_RE.test(anchoredOutput) && ROOT_ANCHOR_RE.test(anchoredOutput)).toBe(true)
+    expect(OUTPUT_RE.test(anchoredVerification) && ROOT_ANCHOR_RE.test(anchoredVerification)).toBe(true)
+    expect(OUTPUT_RE.test(originalRegression) && ROOT_ANCHOR_RE.test(originalRegression)).toBe(true)
     expect(OUTPUT_RE.test(bareString) && ROOT_ANCHOR_RE.test(bareString)).toBe(false)
   })
 })

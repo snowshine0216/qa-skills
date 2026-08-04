@@ -1,14 +1,33 @@
-import { describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
 import { resolve } from 'node:path'
 import { createArtifactReader } from '../lib/artifactReader.mjs'
 import { readRelease } from '../lib/releaseReader.mjs'
 import { listEvalRuns, readEvalArtifact, readEvalCase } from '../lib/evalReader.mjs'
+import {
+  runOfflineSuite,
+  writeEvaluationArtifacts,
+} from '../../../skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/lib/suiteRunner.mjs'
 
 const repoRoot = resolve(import.meta.dirname, '..', '..', '..')
 const knowledgeRoot = resolve(repoRoot, 'knowledge')
-const evaluationRoot = resolve(repoRoot, 'output', 'verification', 'confluence-corpus', 's6')
+const corpusRoot = resolve(repoRoot, 'skills', 'qa-plan-orchestrator', 'benchmarks', 'knowledge-corpus')
+let temporaryRoot
+let evaluationRoot
 
 describe('dashboard readers over the committed corpus', () => {
+  beforeAll(async () => {
+    temporaryRoot = await mkdtemp(resolve(tmpdir(), 'knowledge-dashboard-readers-'))
+    evaluationRoot = resolve(temporaryRoot, 'evaluations')
+    const result = await runOfflineSuite(corpusRoot, 'all')
+    await writeEvaluationArtifacts(resolve(evaluationRoot, 'all-1'), result)
+  })
+
+  afterAll(async () => {
+    await rm(temporaryRoot, { recursive: true, force: true })
+  })
+
   it('accounts for the complete 26.08 release and document facets', async () => {
     const release = await readRelease({ knowledgeRoot, sourceId: 'cqt-feature-qa', release: '26.08' })
     expect(release.counts).toMatchObject({ discovered: 17, accounted: 17, indexed: 17, dispositioned: 17 })

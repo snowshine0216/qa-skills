@@ -296,6 +296,59 @@ describe('emitObjectsManifest — manifest normalization (Task 5)', () => {
 
     expect(result.written).toBe(false)
     expect(result.dependencyClassification).toBe('failed')
+    expect(existsSync(outputPath)).toBe(false)
+  })
+
+  it('bounds the default malformed-output redispatch to one persisted retry', async () => {
+    const planPath = join(tmp, 'qa_plan_final.md')
+    const outputPath = join(tmp, 'objects_to_create.json')
+    const feedbackPath = join(tmp, '.staging', 'objects-to-create', 'classifier-validation-feedback.md')
+    writeFileSync(planPath, '## Pre-Requisites\n\nNo additional fixtures required.\n')
+    writeFileSync(outputPath, 'NOT JSON {')
+
+    await expect(emitObjectsManifest({
+      planPath, outputPath, featureId: 'X-1', classifyDependencies: true,
+    })).rejects.toBeInstanceOf(OrchestratorSpawnSignal)
+    expect(existsSync(outputPath)).toBe(false)
+    expect(existsSync(feedbackPath)).toBe(true)
+
+    writeFileSync(outputPath, 'STILL NOT JSON {')
+    const result = await emitObjectsManifest({
+      planPath, outputPath, featureId: 'X-1', classifyDependencies: true,
+    })
+    expect(result).toMatchObject({ written: false, dependencyClassification: 'failed' })
+    expect(existsSync(outputPath)).toBe(false)
+  })
+
+  it('bounds malformed staged classifier output to one production-path retry', async () => {
+    const planPath = join(tmp, 'qa_plan_final.md')
+    const outputPath = join(tmp, 'objects_to_create.json')
+    const stagingDir = join(tmp, '.staging', 'objects-to-create')
+    const stagedPath = join(stagingDir, 'classifier-output.json')
+    const feedbackPath = join(stagingDir, 'classifier-validation-feedback.md')
+    writeFileSync(planPath, '## Pre-Requisites\n\nNo additional fixtures required.\n')
+    mkdirSync(stagingDir, { recursive: true })
+    writeFileSync(stagedPath, 'NOT JSON {')
+
+    await expect(emitObjectsManifest({
+      planPath, outputPath, featureId: 'X-1', classifyDependencies: true,
+    })).rejects.toBeInstanceOf(OrchestratorSpawnSignal)
+    expect(existsSync(feedbackPath)).toBe(true)
+    expect(existsSync(stagedPath)).toBe(false)
+
+    writeFileSync(stagedPath, 'STILL NOT JSON {')
+    const retryResult = await emitObjectsManifest({
+      planPath, outputPath, featureId: 'X-1', classifyDependencies: true,
+    })
+    expect(retryResult).toMatchObject({ written: false, dependencyClassification: 'failed' })
+    expect(retryResult.reason).toMatch(/missing or malformed/i)
+    expect(existsSync(stagedPath)).toBe(false)
+
+    const laterResume = await emitObjectsManifest({
+      planPath, outputPath, featureId: 'X-1', classifyDependencies: true,
+    })
+    expect(laterResume).toMatchObject({ written: false, dependencyClassification: 'failed' })
+    expect(laterResume.reason).toMatch(/retry already consumed/i)
   })
 
   it('reports failed dependency classification when opt-in output has an invalid aggregate shape', async () => {
@@ -323,6 +376,48 @@ describe('emitObjectsManifest — manifest normalization (Task 5)', () => {
 
     expect(result.written).toBe(false)
     expect(result.dependencyClassification).toBe('failed')
+  })
+
+  it('rejects dependency rows that do not preserve exact authored scenario titles', async () => {
+    const planPath = join(tmp, 'qa_plan_final.md')
+    const outputPath = join(tmp, 'objects_to_create.json')
+    writeFileSync(planPath, `## Pre-Requisites\n\nNo additional fixtures required.\n\n- Core Functional Flows\n    - Save\n        * <P1> [AC1] Save Snapshot\n            - Applies to: Library-SubscriptionEditor/authoring\n                - Save Snapshot\n                    - Snapshot persists\n`)
+    const classifyFn = async () => {
+      writeFileSync(outputPath, JSON.stringify({
+        standalone_files: [], strategy_objects: [], environment_prerequisites: [],
+        scenario_dependencies: [{ scenario: 'Save Snapshot', status: 'none_required', prerequisites: [] }],
+      }))
+      return { written: true }
+    }
+
+    const result = await emitObjectsManifest({
+      planPath, outputPath, featureId: 'X-1', classifyFn, classifyDependencies: true,
+    })
+
+    expect(result.written).toBe(false)
+    expect(result.reason).toMatch(/exactly one disposition|exact executable scenario title/i)
+    expect(existsSync(outputPath)).toBe(false)
+  })
+
+  it('rejects an unresolved P0/P1 dependency before contract construction', async () => {
+    const planPath = join(tmp, 'qa_plan_final.md')
+    const outputPath = join(tmp, 'objects_to_create.json')
+    writeFileSync(planPath, `## Pre-Requisites\n\nNo additional fixtures required.\n\n- Core Functional Flows\n    - Save\n        * <P0> Save Snapshot\n            - Applies to: Library-SubscriptionEditor/authoring\n                - Save Snapshot\n                    - Snapshot persists\n`)
+    const classifyFn = async () => {
+      writeFileSync(outputPath, JSON.stringify({
+        standalone_files: [], strategy_objects: [], environment_prerequisites: [],
+        scenario_dependencies: [{ scenario: 'Save Snapshot', status: 'unbound', prerequisites: [] }],
+      }))
+      return { written: true }
+    }
+
+    const result = await emitObjectsManifest({
+      planPath, outputPath, featureId: 'X-1', classifyFn, classifyDependencies: true,
+    })
+
+    expect(result.written).toBe(false)
+    expect(result.reason).toMatch(/P0 may not remain unbound/)
+    expect(existsSync(outputPath)).toBe(false)
   })
 
   // P1-2: normalizeManifestFile must not silently swallow read/normalize/write

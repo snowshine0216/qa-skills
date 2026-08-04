@@ -28,7 +28,13 @@ const BASELINE_PLAN = [
   '- Cat',
   '    - Sub',
   '        - <P1> Existing scenario A',
-  '            - step one',
+  '            - Applies to: Library-Report/authoring',
+  '                - Execute scenario A',
+  '                    - Scenario A completes successfully',
+  '',
+  '## Pre-Requisites',
+  '',
+  'No additional fixtures required.',
 ].join('\n')
 
 const TEN_VALUES = ['Integer', 'Long', 'Float', 'Double', 'Big Decimal', 'Date', 'DateTime', 'Time', 'Text', 'HTML']
@@ -69,6 +75,16 @@ function seedRunDir() {
   const jiraContent = '# Jira Issue\n\nsummary'
   writeFileSync(join(runDir, 'context', `jira_issue_${FEATURE_ID}.md`), jiraContent)
   writeFileSync(join(runDir, 'qa_plan_final.md'), BASELINE_PLAN)
+  writeFileSync(join(runDir, 'objects_to_create.json'), JSON.stringify({
+    standalone_files: [],
+    strategy_objects: [],
+    environment_prerequisites: [],
+    scenario_dependencies: [{
+      scenario: 'Existing scenario A',
+      status: 'none_required',
+      prerequisites: [],
+    }],
+  }, null, 2))
   writeFileSync(join(runDir, 'task.json'), JSON.stringify({
     feature_id: FEATURE_ID, feature_type: 'parity-port', legacy_reference: 'Workstation', capability_applicability: 'required',
   }, null, 2))
@@ -113,6 +129,18 @@ function run(runDir, envOverrides = {}) {
   })
 }
 
+function resumeClassifierIfRequested(result, runDir, envOverrides) {
+  const manifestPath = result.stdout.match(/^SPAWN_MANIFEST:\s*(.+)$/m)?.[1]
+  if (!manifestPath) return result
+  const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
+  const outputPath = manifest.requests[0].openclaw.args.output_file
+  writeFileSync(outputPath, JSON.stringify({
+    standalone_files: [], strategy_objects: [], environment_prerequisites: [],
+    scenario_dependencies: [{ scenario: 'Existing scenario A', status: 'none_required', prerequisites: [] }],
+  }, null, 2))
+  return run(runDir, envOverrides)
+}
+
 describe('runRefine — pending-review marker + notice surfacing (Item 5.5)', () => {
   let runDir
   let parityMapDir
@@ -132,7 +160,8 @@ describe('runRefine — pending-review marker + notice surfacing (Item 5.5)', ()
       ],
     }, null, 2))
 
-    const result = run(runDir, { FQPO_PARITY_MAP_DIR: parityMapDir })
+    const env = { FQPO_PARITY_MAP_DIR: parityMapDir }
+    const result = resumeClassifierIfRequested(run(runDir, env), runDir, env)
 
     expect(result.status, `stdout:\n${result.stdout}\nstderr:\n${result.stderr}`).toBe(0)
     expect(result.stdout).toMatch(/REFINE_APPLIED/)
@@ -150,5 +179,5 @@ describe('runRefine — pending-review marker + notice surfacing (Item 5.5)', ()
     expect(plan).toContain(`Capability article ${CAP_SLUG} is an UNREVIEWED draft (status: draft).`)
     expect(plan).toContain(`node skills/qa-plan-orchestrator/scripts/capability-draft-admin.mjs promote --feature ${FEATURE_ID} --slug ${CAP_SLUG}`)
     expect(plan).toContain(`node skills/qa-plan-orchestrator/scripts/capability-draft-admin.mjs demote --feature ${FEATURE_ID} --slug ${CAP_SLUG}`)
-  })
+  }, 45_000)
 })

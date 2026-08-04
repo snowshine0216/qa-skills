@@ -7,9 +7,12 @@ import { atomicWriteJson } from './lib/confluence-sync/writeCoordinator.mjs'
 
 const digest = value => createHash('sha256').update(value).digest('hex')
 
-export async function verifyPreviousSnapshot(repoRoot) {
-  const previousPath = join(repoRoot, 'output/verification/confluence-corpus/s6/all-1/result.json')
-  const currentPath = join(repoRoot, 'output/verification/confluence-corpus/s6/all-2/result.json')
+export async function verifyPreviousSnapshot(
+  repoRoot,
+  evaluationRoot = join(repoRoot, 'output/verification/confluence-corpus/s6'),
+) {
+  const previousPath = join(evaluationRoot, 'all-1/result.json')
+  const currentPath = join(evaluationRoot, 'all-2/result.json')
   const sourcePath = join(repoRoot, 'knowledge/sources/cqt-feature-qa/snapshots/9afa3c0dbf96f1da4f0894c76cebe711749d69a1d21482de0cd628470b66cf8f.json')
   const before = await stat(previousPath)
   const [previous, current, source] = await Promise.all([readFile(previousPath, 'utf8'), readFile(currentPath, 'utf8'), readFile(sourcePath, 'utf8')])

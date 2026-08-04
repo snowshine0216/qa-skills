@@ -21,6 +21,10 @@ describe('executableStepsWordingLint', () => {
     expect(hasCamelCaseImplementationToken('- Sign in on iPhone')).toBe(false)
   })
 
+  it('does not flag the MicroStrategy iServer product name', () => {
+    expect(hasCamelCaseImplementationToken('- Compare iServer and Web server versions')).toBe(false)
+  })
+
   it('flags a genuine camelCase implementation identifier', () => {
     expect(hasCamelCaseImplementationToken('- Call saveStateToLocalStorage')).toBe(true)
   })

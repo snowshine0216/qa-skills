@@ -68,4 +68,32 @@ describe('phaseAgentBuilders.mjs (batch-5 leaf)', () => {
     expect(review.prompt).toContain(join(dir, 'context', 'checkpoint_audit_FEAT1_phase5b_r1.md'))
     expect(review.prompt).toContain(join(dir, 'context', 'checkpoint_delta_FEAT1_phase5b_r1.md'))
   })
+
+  it('gives phase6 the accepted round-specific review and checkpoint artifacts', async () => {
+    const dir = makeRunDir('FEAT1')
+    const draft = join(dir, 'drafts', 'qa_plan_phase5b_r2.md')
+    writeFileSync(draft, '- <P1> Scenario one\n    - step\n')
+    writeFileSync(join(dir, 'task.json'), JSON.stringify({
+      feature_id: 'FEAT1', latest_draft_path: draft, phase5a_round: 7, phase5b_round: 2,
+    }))
+    for (const name of [
+      'review_notes_FEAT1_phase5a_r7.md',
+      'review_delta_FEAT1_phase5a_r7.md',
+      'checkpoint_audit_FEAT1_phase5b_r2.md',
+      'checkpoint_delta_FEAT1_phase5b_r2.md',
+    ]) writeFileSync(join(dir, 'context', name), `# ${name}\n`)
+
+    const agent = await buildSinglePhaseAgent('phase6', 'FEAT1', dir, {
+      feature_id: 'FEAT1',
+      latest_draft_path: draft,
+      phase5a_round: 7,
+      phase5b_round: 2,
+    })
+
+    expect(agent.prompt).toContain(join(dir, 'context', 'review_notes_FEAT1_phase5a_r7.md'))
+    expect(agent.prompt).toContain(join(dir, 'context', 'review_delta_FEAT1_phase5a_r7.md'))
+    expect(agent.prompt).toContain(join(dir, 'context', 'checkpoint_audit_FEAT1_phase5b_r2.md'))
+    expect(agent.prompt).toContain(join(dir, 'context', 'checkpoint_delta_FEAT1_phase5b_r2.md'))
+    expect(agent.prompt).not.toContain(join(dir, 'context', 'review_notes_FEAT1.md'))
+  })
 })

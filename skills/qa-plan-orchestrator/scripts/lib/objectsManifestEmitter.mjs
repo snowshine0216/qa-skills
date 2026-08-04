@@ -8,7 +8,8 @@ import { envIdFromUrl } from '../../../../lib/env-id.mjs'
 import { queryVerb } from '../../../strategy-object-inventory/scripts/lib/verbs.mjs'
 import { buildInventoryKeywords, mergeInventoryMatches } from '../../../../lib/inventoryMatchPlan.mjs'
 import { buildDepClassifierPrompt } from './objectsManifestPrompt.mjs'
-import { normalizeManifestFile, parseInlineClassifierManifest, promoteStagedClassifierOutput } from './objectsManifestPromotion.mjs'
+import { classifierValidationError, parseInlineClassifierManifest, promoteStagedClassifierOutput } from './objectsManifestPromotion.mjs'
+import { classifierRetryState, failedClassification } from './objectsManifestRetry.mjs'
 export { buildDepClassifierPrompt } from './objectsManifestPrompt.mjs'
 
 // Cap on reuse candidates fed to the classifier — bounds the seed block / prompt size.
@@ -37,7 +38,7 @@ const INVENTORY_MATCH_LIMIT = 30
  *           classifyFn?: ({planPath, outputPath, featureId}) => Promise<{written: boolean, error?: string}>
  *         }} args
  */
-export async function emitObjectsManifest({ planPath, outputPath, featureId, baselinePath, classifyFn, classifyDependencies = false }) {
+export async function emitObjectsManifest({ planPath, outputPath, featureId, baselinePath, classifyFn, classifyDependencies = false, retryDispatch = false }) {
   const notClassified = classifyDependencies ? 'failed' : 'not_requested'
   if (!existsSync(planPath)) return { written: false, reason: `plan not found at ${planPath}`, fixturesRequired: null, dependencyClassification: notClassified }
   const md = await readFile(planPath, 'utf8')
@@ -48,42 +49,39 @@ export async function emitObjectsManifest({ planPath, outputPath, featureId, bas
     return { written: false, reason: 'plan declares no fixtures required', fixturesRequired: false, dependencyClassification: 'not_requested' }
   }
 
-  // Pre-landing review: `baselinePath || planPath` would silently restore the
-  // livelock when a caller passes '' or null, because planPath at the
-  // finalization-companion step is the file that pass just rewrote. `undefined`
-  // is the documented default (every pre-existing caller omits it); anything
-  // else falsy is a programming error and says so.
+  // Only undefined defaults; another falsy value could restore the finalization livelock.
   if (baselinePath !== undefined && !baselinePath) {
-    return {
-      written: false,
-      reason: `baselinePath was passed as ${JSON.stringify(baselinePath)} — omit it to default to planPath, or pass the phase's real input draft; falling back silently would reintroduce the phase-7 re-dispatch livelock`,
-      fixturesRequired,
-      dependencyClassification: 'failed',
-    }
+    return failedClassification(`baselinePath was passed as ${JSON.stringify(baselinePath)} — omit it to default to planPath, or pass the phase's real input draft; falling back silently would reintroduce the phase-7 re-dispatch livelock`, fixturesRequired)
   }
 
   const fn = classifyFn ?? defaultClassifyViaAgent
+  const { stagedPath, retryAlreadyConsumed } = classifierRetryState(outputPath)
+  if (!classifyFn && retryAlreadyConsumed && !retryDispatch && !existsSync(outputPath) && !existsSync(stagedPath)) {
+    return failedClassification('classifier output is missing or malformed; persisted retry already consumed', fixturesRequired)
+  }
   try {
     const result = await fn({ planPath, outputPath, featureId, baselinePath: baselinePath ?? planPath })
     if (result?.written !== true) {
-      return {
-        written: false,
-        reason: result?.error || 'classifier reported no output',
-        fixturesRequired,
-        dependencyClassification: 'failed',
+      if (!classifyFn && classifyDependencies) {
+        const validationError = await classifierValidationError({ classifyDependencies, planText: md, outputPath })
+        if (validationError && !retryAlreadyConsumed) {
+          return emitObjectsManifest({ planPath, outputPath, featureId, baselinePath, classifyDependencies, retryDispatch: true })
+        }
+        if (validationError) return failedClassification(validationError, fixturesRequired)
       }
+      return failedClassification(result?.error || 'classifier reported no output', fixturesRequired)
     }
-    const usable = await normalizeManifestFile(outputPath)
-    if (classifyDependencies && !usable) {
-      return { written: false, reason: 'classifier output is missing or malformed', fixturesRequired, dependencyClassification: 'failed' }
+    const validationError = await classifierValidationError({ classifyDependencies, planText: md, outputPath })
+    if (validationError) {
+      if (!classifyFn && !retryAlreadyConsumed) {
+        return emitObjectsManifest({ planPath, outputPath, featureId, baselinePath, classifyDependencies, retryDispatch: true })
+      }
+      return failedClassification(validationError, fixturesRequired)
     }
     return { written: true, fixturesRequired, dependencyClassification: 'available' }
   } catch (err) {
-    // The orchestrator-bridge dispatch path short-circuits by throwing a spawn signal so
-    // the outer loop can run qa-dep-classifier; it must propagate, not be swallowed into a
-    // silent skip (the original missing-script regression).
     if (err instanceof OrchestratorSpawnSignal) throw err
-    return { written: false, reason: err.message, fixturesRequired, dependencyClassification: 'failed' }
+    return failedClassification(err.message, fixturesRequired)
   }
 }
 

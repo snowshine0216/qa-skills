@@ -361,6 +361,10 @@ describe('promoteAndWriteFinalPlan — execution contract sidecar', () => {
     writeFileSync(outputPath, JSON.stringify({
       standalone_files: [],
       strategy_objects: [{ name: fixtureName, kind: 'strategy_object', scenarios: [scenarioTitle], created: false, env_info: {} }],
+      scenario_dependencies: [{
+        scenario: scenarioTitle, status: 'bound',
+        prerequisites: [{ name: fixtureName, kind: 'strategy_object' }],
+      }],
     }))
     return { written: true }
   }
@@ -391,6 +395,10 @@ describe('promoteAndWriteFinalPlan — execution contract sidecar', () => {
           strategy_objects: [],
           environment_prerequisites: [{
             name: 'AUTH_Editor', kind: 'account', scenarios: ['Toggle hierarchical sort and apply'],
+          }],
+          scenario_dependencies: [{
+            scenario: 'Toggle hierarchical sort and apply', status: 'bound',
+            prerequisites: [{ name: 'AUTH_Editor', kind: 'account' }],
           }],
         }))
         return { written: true }

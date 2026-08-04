@@ -25,6 +25,7 @@ export const CAMEL_CASE_PRODUCT_NAME_ALLOWLIST = new Set([
   'iMessage',
   'iWatch',
   'MicroStrategy',
+  'iServer',
   'eBay',
   'LinkedIn',
   'GitHub',
@@ -90,4 +91,3 @@ export const PINNED_METADATA_GRAMMAR_RE = /^\s*[-*]\s*(?:Iterates|Applies to|Fix
 // rows verbatim, which keeps the dead-fixture sweep (stripDeadFixtures.mjs)
 // from stripping them out of ## Pre-Requisites.
 export const FIXTURE_NAME_PATTERN = /^[A-Z]{2,}(_[A-Za-z0-9]+)+$/;
-

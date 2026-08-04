@@ -155,8 +155,8 @@ async function runPhase5aValidations(featureId, runDir, state, { reviewNotesCont
 }
 
 export async function postValidatePhase5a(featureId, runDir, state) {
-  const beforePath = await resolvePreviousDraftPath(state.task, runDir, 'phase5a')
   const afterPath = await resolveDraftPath(state.task, runDir, 'phase5a')
+  const beforePath = await resolvePreviousDraftPath(state.task, runDir, 'phase5a', { excludePath: afterPath })
   const { reviewNotes: reviewNotesPath, reviewDelta: reviewDeltaPath } =
     await resolveReadableReviewRoundPaths({
       phaseId: 'phase5a',

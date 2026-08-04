@@ -18,7 +18,9 @@ import { describe, it, expect, afterEach } from 'vitest'
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { createHash } from 'node:crypto'
 import { commitRefinedRound } from '../../lib/refine/commitRefinedRound.mjs'
+import { applyRefine } from '../../lib/refine/applyRefine.mjs'
 
 const FEATURE_ID = 'BCIN-COMMIT1'
 
@@ -71,12 +73,20 @@ describe('commitRefinedRound — archive ordering (plan -> dispositions -> spine
     const calls = []
     const { buildRefineEvidenceManifest, writeXmindmarkCompanion } = fakeManifestFns(calls)
 
+    const relocations = []
+    const sidecars = []
     await commitRefinedRound({
       runDir, featureId: FEATURE_ID, finalPath, dispositionsPath,
       plan: 'NEW PLAN', auditSidecar: { removed: [] },
       state: baseState(runDir), captureArrived: false, pendingReview: null,
       lifecycleHashes: { 'capability:lifecycle': 'h' }, manifestPath,
       buildRefineEvidenceManifest, writeXmindmarkCompanion,
+      recordRelocationFn: async (...args) => relocations.push(args),
+      prepareExecutionContractFn: async ({ planText, sourcePath }) => {
+        expect(readFileSync(sourcePath, 'utf8')).toBe(planText)
+        return { plan_sha256: 'refined-plan-digest' }
+      },
+      writeExecutionContractSidecarFn: async (...args) => sidecars.push(args),
     })
 
     // Plan committed.
@@ -97,6 +107,45 @@ describe('commitRefinedRound — archive ordering (plan -> dispositions -> spine
     // ORDER: writeXmindmarkCompanion (called after state save) precedes the final
     // buildRefineEvidenceManifest call (the manifest rewrite, last step of the round).
     expect(calls.map((c) => c[0])).toEqual(['writeXmindmarkCompanion', 'buildRefineEvidenceManifest'])
+    expect(relocations).toEqual([
+      [runDir, 'refine', dispositionsPath, expect.stringMatching(/refine_dispositions_pre-refine_.+\.json$/)],
+      [runDir, 'refine', join(runDir, 'refine_spine_resolution.json'), expect.stringMatching(/refine_spine_resolution_pre-refine_.+\.json$/)],
+    ])
+    expect(sidecars).toEqual([[runDir, { plan_sha256: 'refined-plan-digest' }]])
+  })
+
+  it('classifies and hashes exact commit-bound bytes after an add and pending-review transform', async () => {
+    runDir = seedRunDir()
+    const finalPath = join(runDir, 'qa_plan_final.md')
+    const dispositionsPath = join(runDir, 'refine_dispositions.json')
+    const manifestPath = join(runDir, 'refine_evidence_manifest.json')
+    const { buildRefineEvidenceManifest, writeXmindmarkCompanion } = fakeManifestFns([])
+    const baseline = ['Plan', '- Cat', '    - Sub', '        * <P1> Existing', '            - Applies to: Library-Report/authoring'].join('\n')
+    const { plan } = applyRefine({ baseline, dispositions: { dispositions: [{
+      scenario_title: '<P2> Added by refine', disposition: 'add', reason: 'new evidence',
+      category: 'Cat', subcategory: 'Sub', new_matrix: ['Library-Report/authoring'],
+      steps: [{ action: 'Run added flow', expected: 'Added flow succeeds' }],
+    }] } })
+    const sidecars = []
+
+    await commitRefinedRound({
+      runDir, featureId: FEATURE_ID, finalPath, dispositionsPath, plan,
+      auditSidecar: { removed: [] }, captureArrived: true,
+      pendingReview: { slug: 'draft-capability', path: '/knowledge/draft-capability.md' },
+      state: baseState(runDir, { task: { feature_id: FEATURE_ID, provisional: [{ kind: 'figma-pending', created_at: 'x' }] } }),
+      lifecycleHashes: {}, manifestPath, buildRefineEvidenceManifest, writeXmindmarkCompanion,
+      prepareExecutionContractFn: async ({ planText, sourcePath }) => {
+        const source = readFileSync(sourcePath, 'utf8')
+        expect(source).toBe(planText)
+        expect(source).toContain('<P2> Added by refine')
+        expect(source).toContain('Capability article draft-capability is an UNREVIEWED draft')
+        return { plan_sha256: createHash('sha256').update(source).digest('hex') }
+      },
+      writeExecutionContractSidecarFn: async (...args) => sidecars.push(args),
+    })
+
+    const committed = readFileSync(finalPath, 'utf8')
+    expect(sidecars[0][1].plan_sha256).toBe(createHash('sha256').update(committed).digest('hex'))
   })
 
   it('skips the spine-resolution archive when no refine_spine_resolution.json exists this round (degraded-spine round)', async () => {

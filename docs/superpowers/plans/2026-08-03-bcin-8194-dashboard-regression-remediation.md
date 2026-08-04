@@ -73,7 +73,7 @@ Root-cause evidence:
 - Rewriting or retracting the annotation ledger.
 - Removing the execution-contract manual-gate requirement or auto-inventing owners.
 - Browser-executing the generated QA plan.
-- Merging to `main`; shipping stops at a reviewed integration PR unless separately requested.
+- Merging to `main` is authorized for this remediation; each stage still requires its reviewed PR and passing gates before merge.
 - Changing model tiers, notification policy, sibling-plan defaults, or the product behavior described by BCIN-8194.
 
 ## Stages
@@ -210,23 +210,25 @@ Root-cause evidence:
 
 **Branch:** `codex/bcin-8194-dashboard-regression-remediation-s3`
 
-**Files touched:** `skills/qa-plan-orchestrator/scripts/verifyBcin8194AnnotationExit.mjs`, `skills/qa-plan-orchestrator/scripts/verification/bcin8194ExitChecks.mjs`, `skills/qa-plan-orchestrator/scripts/verification/bcin8194ExitSnapshot.mjs`, `skills/qa-plan-orchestrator/scripts/test/verification/verifyBcin8194AnnotationExit.test.mjs`, `docs/handoffs/2026-08-03-bcin-8194-dashboard-regression-remediation.md` (new), and generated untracked `output/` evidence only.
+**Pull request:** [#641](https://github.com/xuyin_mstr/qa-skills/pull/641) — reviewed and authorized for merge to `main` after required checks.
+
+**Files touched:** the BCIN exit-verifier modules and fixtures; refine transaction, disposition-rendering, prompt-path, dependency-classification, collapse-lineage, and execution-projection modules with focused tests; the BCIN-8194 collapse map and generated knowledge articles; release/plan/handoff documentation; and generated gitignored `output/verification/bcin-8194-dashboard-regression-remediation/s3/` evidence.
 
 #### Task 3.1 — Extend the exit verifier before spending the rerun
 
-- [ ] Add frozen-fixture red cases for: a measured duration with no timing source, a receipt-backed call that projects no model source, any Phase 7 error matching the manual-gate owner/schema failure, and an invalid/missing required manual gate in `qa_execution_contract.json`.
-- [ ] Extend `verifyBcin8194AnnotationExit.mjs` so the old 13 checks remain and the new checks require: finalized/pass/0 violations, no Phase 7 assignment-schema failure anywhere in the trace/report, a valid typed gate for every gated campaign, complete receipt-backed Phase 1 models, and explicit timing provenance.
-- [ ] Keep dashboard interaction assertions in dashboard tests; the run verifier checks durable inputs/outputs, not DOM internals.
+- [x] Add frozen-fixture red cases for: a measured duration with no timing source, a receipt-backed call that projects no model source, any Phase 7 error matching the manual-gate owner/schema failure, and an invalid/missing required manual gate in `qa_execution_contract.json`.
+- [x] Extend `verifyBcin8194AnnotationExit.mjs` so the old 13 checks remain and the new checks require: finalized/pass/0 violations, no Phase 7 assignment-schema failure anywhere in the trace/report, a valid typed gate for every gated campaign, complete receipt-backed Phase 1 models, and explicit timing provenance.
+- [x] Keep dashboard interaction assertions in dashboard tests; the run verifier checks durable inputs/outputs, not DOM internals.
 
 #### Task 3.2 — Run repository gates
 
-- [ ] Run focused Stage 1 and Stage 2 suites again.
-- [ ] Run `npm run ratchet:trace`, `npm run ratchet:qpo`, `npm run eval:wiki-retrieval`, `npm run eval:sibling-retrieval`, and `npm run eval:execution-contract-shadow`.
-- [ ] Run `npm test` and require zero failures. Run `npm run test:bash:cleanup` and require 13/13 cleanup checks.
+- [x] Run focused Stage 1 and Stage 2 suites again.
+- [x] Run `npm run ratchet:trace`, `npm run ratchet:qpo`, `npm run eval:wiki-retrieval`, `npm run eval:sibling-retrieval`, and `npm run eval:execution-contract-shadow`.
+- [x] Run `npm test` and require zero failures. Run `npm run test:bash:cleanup` and require 13/13 cleanup checks.
 
 #### Task 3.3 — Execute a clean normal-lane run
 
-- [ ] Invoke exactly:
+- [x] Invoke exactly:
 
 ```bash
 QA_SKILLS_MAIN_ROOT=/Users/xuyin/Documents/Repository/qa-skills \
@@ -237,17 +239,17 @@ QA_SKILLS_MAIN_ROOT=/Users/xuyin/Documents/Repository/qa-skills \
   --execution-gate-assignments-file /Users/xuyin/Documents/Repository/qa-skills/output/qa-plan-orchestrator/BCIN-8194/runs/20260803T051337Z-9839a5ca/context/execution_gate_assignments_BCIN-8194.json
 ```
 
-- [ ] Capture the first invocation's emitted `RUN_DIR:` value verbatim in `output/verification/bcin-8194-dashboard-regression-remediation/s3/fresh-run-path.txt`. Assert its parent is `/Users/xuyin/Documents/Repository/qa-skills/output/qa-plan-orchestrator/BCIN-8194/runs`, its basename differs from `20260803T051337Z-9839a5ca`, and it did not exist before this invocation.
-- [ ] Follow every `SPAWN_MANIFEST:` through the `qa-plan-orchestrator` native Codex dispatch contract, write each response to its exact output file, and resume until finalization. Do not use `FQPO_PHASE_MAX_ATTEMPTS=0`, hand-edit run artifacts, enable sibling discovery, or bypass a new halt.
-- [ ] Every resume uses the captured run basename explicitly with `--resume --run-id <captured-run-id>` and the same `QA_SKILLS_MAIN_ROOT`; no Stage 3 check reads or resolves the mutable `latest` pointer.
-- [ ] Record any genuine operator halt rather than converting it into a pass. A halt not caused by the code under repair pauses Stage 3 and is reported with its exact artifact/remedy.
+- [x] Capture the first invocation's emitted `RUN_DIR:` value verbatim in `output/verification/bcin-8194-dashboard-regression-remediation/s3/fresh-run-path.txt`. Assert its parent is `/Users/xuyin/Documents/Repository/qa-skills/output/qa-plan-orchestrator/BCIN-8194/runs`, its basename differs from `20260803T051337Z-9839a5ca`, and it did not exist before this invocation.
+- [x] Follow every `SPAWN_MANIFEST:` through the `qa-plan-orchestrator` native Codex dispatch contract, write each response to its exact output file, and resume until finalization. Do not use `FQPO_PHASE_MAX_ATTEMPTS=0`, hand-edit run artifacts, enable sibling discovery, or bypass a new halt.
+- [x] Every resume uses the captured run basename explicitly with `--resume --run-id <captured-run-id>` and the same `QA_SKILLS_MAIN_ROOT`; no Stage 3 check reads or resolves the mutable `latest` pointer.
+- [x] Record any genuine operator halt rather than converting it into a pass. The rejected candidates and their exact failed checks are retained below; the authoritative run used the default five-attempt ceiling and reached at most attempt 3.
 
 #### Task 3.4 — Prove the archived and fresh UI flows
 
-- [ ] Run the extended exit verifier against the new run directory; require all old and new checks to pass.
-- [ ] Start a new dashboard process on `--port 0` from the integration branch. With Playwright, inventory and open every present `.md` artifact in the archived run, then independently inventory and open every present `.md` artifact in the captured fresh run. Record one result row per exact artifact path and assert L3 reaches HTTP 200 with either Rendered/Raw controls or the intentional `artifact_lookup_*` linked-path view, and that the global failure banner never appears.
-- [ ] Capture representative fresh-run screenshots for Markdown, phase headline wall-time/token metrics, Phase 1 model source and explicit Agent Calls token columns, and the Phase 7 contract/manual-gate state.
-- [ ] Restart the dashboard once and repeat the representative Markdown clicks, proving the documented operational recovery path as well as steady state.
+- [x] Run the extended exit verifier against the new run directory; all 19 checks pass.
+- [x] Start a new dashboard process on `--port 0` from the integration branch. Playwright opened every Markdown row in the archived and fresh runs: 70/70 and 60/60 present artifacts rendered with zero unexpected failures or browser errors; 15 and 5 declared-missing rows returned the expected 404 state.
+- [x] Capture representative fresh-run screenshots for Markdown, phase headline wall-time/token metrics, Phase 1 model source and explicit Agent Calls token columns, and the Phase 7 contract/manual-gate state.
+- [x] Restart the dashboard once and repeat both complete Markdown inventories; the same 70/70 and 60/60 present-artifact results passed after restart.
 
 **Verification — automated (blocking)**
 
@@ -265,7 +267,7 @@ QA_SKILLS_MAIN_ROOT=/Users/xuyin/Documents/Repository/qa-skills \
 | # | What to look at | How to get there | What “good” looks like | Evidence artifact |
 |---|---|---|---|---|
 | E1 | Archived and fresh Markdown corpora | Archived run → Artifacts, then captured fresh run → Artifacts; two independent automated Playwright inventories/click sweeps plus representative screenshots | Each JSON inventory has one result per exact present `.md` path; every row passes; Rendered/Raw works; no JSON error or unchanged-screen failure | `output/verification/bcin-8194-dashboard-regression-remediation/s3/archived-all-markdown-open.json`, `s3/fresh-all-markdown-open.json`, `s3/archived-markdown-viewer.png`, and `s3/fresh-markdown-viewer.png` |
-| E2 | Phase timing/model/token provenance | Fresh run → inspect every phase headline, then expand P0 and P1 | Every phase shows wall time plus input + output tokens immediately after disposition; P0 names its timing source; each Phase 1 call shows its receipt-attested model; Agent Calls identifies input, output, sum, cache read, and cache creation | `output/verification/bcin-8194-dashboard-regression-remediation/s3/phase-headlines-and-agent-call-tokens.png` |
+| E2 | Phase timing/model/token provenance | Fresh run → inspect every phase headline, then expand P0 and P1 | Every phase shows wall time plus input + output tokens immediately after disposition; P0 names its timing source; each Phase 1 call shows its receipt-attested model; Agent Calls identifies input, output, sum, cache read, and cache creation | `output/verification/bcin-8194-dashboard-regression-remediation/s3/phase-headline-walltime-and-tokens.png`, `s3/phase-headlines-and-agent-call-tokens.png`, and `s3/headline-and-agent-call-evidence.json` |
 | E3 | Phase 7 gate state | Fresh run → P7 and open `qa_execution_contract.json` | No owner/schema promotion error; every non-browser campaign has an owner and typed evidence schema; run finalizes pass/0 violations | `output/verification/bcin-8194-dashboard-regression-remediation/s3/phase7-manual-gates.png` |
 
 **Coverage map**
@@ -277,3 +279,27 @@ QA_SKILLS_MAIN_ROOT=/Users/xuyin/Documents/Repository/qa-skills \
 | All legacy and current annotations are covered | A5, E1–E3 |
 | Every present Markdown artifact opens in the live dashboard | E1 |
 | Phase wall time and token totals plus per-call token components are truthful and explicit | A5, E2 |
+| Classifier failure recovery is bounded across process resumes | production-path malformed-staging regression, QPO ratchet, independent SHIP review |
+
+### Stage 3 completion evidence — 2026-08-05
+
+- Authoritative run `20260804T150842Z-d00df121` remains finalized `pass` with zero violations; the exit verifier passed 19/19 after the final upstream merge and retry hardening.
+- The repository gate passed 1,513 Vitest files / 17,717 tests, 12 intentional skips; 151 Bats with two expected skips; 12-suite isolation; and cleanup 13/13.
+- Dashboard verification passed 11 focused files / 245 tests plus the Chromium PNG compatibility test. The four live Markdown sweeps remain archived 70 served + 15 expected missing and fresh 60 served + 5 expected missing, before and after restart, with zero unexpected failures or browser errors.
+- Both architecture ratchets and all three offline evaluations passed. Wiki retrieval scored Recall@5, Precision@5, and NDCG@5 of 1.00 for BCIN-8194, BCIN-8038, and BCIN-8729 with zero selected hard negatives.
+- A final review found that malformed real classifier staging could bypass the retry marker across resumes. The new production-path test proved the failure first; the emitter now cleans malformed staging, persists feedback, dispatches exactly one retry, and fails closed on later resumes. The follow-up review returned SHIP with no Critical or Important findings.
+
+### Rejected Stage 3 candidate — 2026-08-04
+
+- Run `20260804T070954Z-978e2c00` is retained as diagnostic evidence only. It passed the original 18 checks and UI replay, but independent pre-merge review found `FQPO_PHASE_MAX_ATTEMPTS=8` in its invocation trace and a Phase 5a fresh-spawn attempt 7, violating this plan's mandatory ceiling of five.
+- The verifier now has a blocking `attempt-ceiling` check. A replacement fresh run with an absent/default or explicit value of 5 and no attempt above 5 is required before Stage 3 can close.
+
+### Stage 3 closure evidence — 2026-08-05
+
+- Rejected replacement `20260804T121337Z-20db7926`: 15/19 exit checks passed. It lost `raw_user_request_text` when Phase 0 spawned before its normal state save, so the request hash, required wiki selection, Phase 1 receipt projection, and Admin REST/I-Server feature coverage did not all survive resume.
+- Authoritative run: `/Users/xuyin/Documents/Repository/qa-skills/output/qa-plan-orchestrator/BCIN-8194/runs/20260804T150842Z-d00df121`. It finalized `pass` with zero report violations, a schema-v3 execution contract containing 36 campaigns for 53 scenarios, valid manual gates, default attempt ceiling 5, and maximum fresh-spawn attempt 3.
+- Exit verifier: 19/19 passed, including 4/4 receipt-backed Phase 1 models, 15/15 truthful phase invocations, 120/120 reconciled material trace rows, Admin REST and I-Server coverage, and zero surviving Phase 7 owner/schema errors.
+- Why the previous verification missed the critical Markdown defect: server endpoint and client rendering were tested separately; no browser test exercised fetch → content-type negotiation → decode → L3 rendering, no sweep opened every Markdown artifact, and no restart/stale-process scenario verified that shell and server code stayed on one revision.
+- Enhancements: the dashboard now pins the full asset graph, safely falls back to Raw Markdown on an older text response, detects Markdown by physical path, and has complete archived/fresh pre- and post-restart corpus sweeps. Phase 0 now persists request/routing before any halt or spawn, Phase 6 rejects domain labels used as executable routes, Phase 7 exposes malformed classifier output precisely, and the verifier independently checks attempt ceilings.
+- UI evidence: archived 85 Markdown rows (70 served, 15 expected missing), fresh 65 rows (60 served, 5 expected missing), both repeated after restart with zero failures and zero browser errors. All 14 phase headlines satisfy disposition → walltime → input+output order; the agent table exposes Input, Output, Input+output, Cache read, Cache creation, and Token source columns.
+- Repository evidence: both ratchets; wiki, sibling, and execution-contract evaluations; 1,513 Vitest files / 17,714 tests; 151 Bats tests; isolation gate; cleanup 13/13; Chromium PNG compatibility; and 391 focused dashboard tests all pass.

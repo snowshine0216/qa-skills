@@ -149,6 +149,19 @@ describe('resolvePreviousDraftPath', () => {
     expect(before).toBe(join(runDir, 'drafts', 'qa_plan_phase5b_r1.md'))
   })
 
+  it('self-loop post-validation excludes the current output and resolves the prior round', async () => {
+    const runDir = makeRunDir()
+    const prior = join(runDir, 'drafts', 'qa_plan_phase5a_r3.md')
+    const current = join(runDir, 'drafts', 'qa_plan_phase5a_r4.md')
+    writeFileSync(prior, '# round 3')
+    writeFileSync(current, '# round 4 revised')
+    const task = { return_to_phase: 'phase5a', latest_draft_path: 'drafts/qa_plan_phase5a_r4.md' }
+
+    const before = await resolvePreviousDraftPath(task, runDir, 'phase5a', { excludePath: current })
+
+    expect(before).toBe(prior)
+  })
+
   it('falls back to the constructed round-1 path when nothing is on disk and no task draft applies', async () => {
     const runDir = makeRunDir()
     const before = await resolvePreviousDraftPath({}, runDir, 'phase6')

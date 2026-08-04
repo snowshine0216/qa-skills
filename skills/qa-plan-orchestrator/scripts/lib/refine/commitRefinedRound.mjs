@@ -25,9 +25,9 @@
 //   - The manifest rewritten at the end is a FRESH read (buildRefineEvidenceManifest
 //     called again here, never the pre-spine-resolve snapshot), because
 //     resolveRefineSpine may have overwritten coverage_spine.json in place.
-import { writeFile, rename, copyFile, readFile } from 'node:fs/promises'
+import { writeFile, rename, copyFile, readFile, unlink } from 'node:fs/promises'
 import { join } from 'node:path'
-import { writeJson, fileExists } from '../../../../../lib/json-io.mjs'
+import { writeJson, fileExists, writeFileAtomic } from '../../../../../lib/json-io.mjs'
 import { saveState } from '../workflowState/runStateIO.mjs'
 import { nowCompactTimestamp } from '../workflowState/workflowStateDefaults.mjs'
 import { applyCapabilityPendingReviewNotice } from '../capability/capabilityPendingReviewNotice.mjs'
@@ -35,6 +35,8 @@ import { deriveFigmaPendingClear } from './figmaPendingClear.mjs'
 import { withPendingReviewMirrored } from './prepareRefineCapabilityEvidence.mjs'
 import { commitRefinedPlan } from './commitRefinedPlan.mjs'
 import { SPINE_RESOLUTION_FILENAME } from './resolveRefineSpine.mjs'
+import { recordRelocation } from '../trace/relocationTrace.mjs'
+import { writeExecutionContractSidecar } from '../execution/executionContractEmission.mjs'
 
 // I/O: figma-header re-render (conditional on willClearFigmaPending) + the
 // pending-review notice re-derivation (always) — the two things that can
@@ -84,11 +86,33 @@ async function buildCommitPlanText({ runDir, featureId, plan, willClearFigmaPend
 // already consumed this round) — conditional on fileExists because a round
 // with a degraded/never-refreshed spine leaves no such file at all.
 async function archiveRoundArtifacts({ runDir, ts, dispositionsPath }) {
-  await rename(dispositionsPath, join(runDir, `refine_dispositions_pre-refine_${ts}.json`))
+  const relocations = []
+  const dispositionsArchive = join(runDir, `refine_dispositions_pre-refine_${ts}.json`)
+  await rename(dispositionsPath, dispositionsArchive)
+  relocations.push([dispositionsPath, dispositionsArchive])
   const spineResolutionPath = join(runDir, SPINE_RESOLUTION_FILENAME)
   if (await fileExists(spineResolutionPath)) {
-    await rename(spineResolutionPath, join(runDir, `refine_spine_resolution_pre-refine_${ts}.json`))
+    const spineArchive = join(runDir, `refine_spine_resolution_pre-refine_${ts}.json`)
+    await rename(spineResolutionPath, spineArchive)
+    relocations.push([spineResolutionPath, spineArchive])
   }
+  return relocations
+}
+
+async function writeCommitCandidate(runDir, plan) {
+  const candidatePath = join(runDir, '.staging', 'refine', 'qa_plan_candidate.md')
+  const existing = await readFile(candidatePath, 'utf8').catch(() => null)
+  if (existing !== plan) await writeFileAtomic(candidatePath, plan)
+  return candidatePath
+}
+
+async function prepareCommitContract({ prepareExecutionContractFn, runDir, featureId, plannedCommit }) {
+  if (!prepareExecutionContractFn) return { candidatePath: null, executionContract: null }
+  const candidatePath = await writeCommitCandidate(runDir, plannedCommit)
+  const executionContract = await prepareExecutionContractFn({
+    featureId, runDir, planText: plannedCommit, sourcePath: candidatePath,
+  })
+  return { candidatePath, executionContract }
 }
 
 // Edge (I/O): the --refine commit/archive transaction. `ts` is computed once
@@ -97,13 +121,17 @@ async function archiveRoundArtifacts({ runDir, ts, dispositionsPath }) {
 export async function commitRefinedRound({
   runDir, featureId, finalPath, dispositionsPath, plan, auditSidecar, state,
   captureArrived, pendingReview, lifecycleHashes, manifestPath,
-  buildRefineEvidenceManifest, writeXmindmarkCompanion,
+  buildRefineEvidenceManifest, writeXmindmarkCompanion, recordRelocationFn = recordRelocation,
+  prepareExecutionContractFn = null, writeExecutionContractSidecarFn = writeExecutionContractSidecar,
 }) {
   const ts = nowCompactTimestamp()
 
   const { willClearFigmaPending, taskWithMarker, taskAfterClear } = deriveFigmaPendingClear(state.task, captureArrived)
   const plannedCommit = await buildCommitPlanText({
     runDir, featureId, plan, willClearFigmaPending, taskWithMarker, taskAfterClear, run: state.run, pendingReview,
+  })
+  const { candidatePath, executionContract } = await prepareCommitContract({
+    prepareExecutionContractFn, runDir, featureId, plannedCommit,
   })
 
   // P0-1: commitRefinedPlan (write-temp -> copy-archive -> atomic-rename) — finalPath
@@ -115,7 +143,10 @@ export async function commitRefinedRound({
     plan: plannedCommit,
     fsOps: { writeFile, copyFile, rename },
   })
-  await archiveRoundArtifacts({ runDir, ts, dispositionsPath })
+  if (executionContract) await writeExecutionContractSidecarFn(runDir, executionContract)
+  if (candidatePath) await unlink(candidatePath).catch(() => undefined)
+  const relocations = await archiveRoundArtifacts({ runDir, ts, dispositionsPath })
+  for (const [from, to] of relocations) await recordRelocationFn(runDir, 'refine', from, to)
 
   // Item 5.5: mirror the SAME pendingReview onto task.json that just rode
   // through resolveRefineSpine -> finalizeSpineContract onto the spine, and
