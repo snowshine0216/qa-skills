@@ -160,6 +160,35 @@ describe('knowledge dashboard API', () => {
     expect((await json('/api/eval-runs')).body.runs).toEqual([expect.objectContaining({ run_id: started.body.run_id, case_count: 1 })])
   })
 
+  it('serves explicit evaluation suites and an exact case dossier', async () => {
+    const catalog = await json('/api/evaluation-suites')
+    expect(catalog.response.status).toBe(200)
+    expect(catalog.body.suites.map(item => item.id)).toEqual(['all', 'phase0', 'phase45', 'golden'])
+    expect(catalog.body.cases.find(item => item.case_id === 'P0-document-object')).toMatchObject({
+      query: 'microstrategy document prompt layout', dataset: 'knowledge/inventory/artifacts.json',
+      expected_result: 'Retrieve document-specific knowledge.', json_reference: expect.objectContaining({ label: 'evaluation/phase0-retrieval.json' }),
+    })
+    const dossier = await json('/api/evaluation-cases/XF-BCIN-8211-error-dismiss')
+    expect(dossier.response.status).toBe(200)
+    expect(dossier.body).toMatchObject({
+      cutoff: 100, required_positive_references: [expect.objectContaining({ artifact_id: 'xf:error-dismiss' })],
+      hard_negative_references: [expect.objectContaining({ artifact_id: 'xf:upload-security' })],
+    })
+  })
+
+  it('saves exact-key evaluation case drafts as not enabled and rejects invalid schemas', async () => {
+    const headers = { 'content-type': 'application/json', origin: baseUrl }
+    const body = {
+      case_id: 'XF-new-recovery', suite: 'phase45', query: 'How should retry recover?', dataset: 'knowledge/cross-functional/',
+      expected_result: 'Return the approved recovery pattern.', required_positives: ['xf:error-dismiss'], hard_negatives: ['xf:upload-security'], gates: { recall: 1 },
+    }
+    const saved = await json('/api/evaluation-case-drafts', { method: 'POST', headers, body: JSON.stringify(body) })
+    expect(saved.response.status).toBe(201)
+    expect(saved.body).toMatchObject({ application_state: 'not-enabled', enabled: false })
+    const invalid = await json('/api/evaluation-case-drafts', { method: 'POST', headers, body: JSON.stringify({ ...body, enabled: true }) })
+    expect(invalid.response.status).toBe(400)
+  })
+
   it('binds feedback to the indexed artifact digest and exposes no publish endpoint', async () => {
     const artifact = (await json('/api/artifacts')).body.artifacts.find(item => item.kind === 'live-article')
     const preview = (await json(`/api/artifacts/${encodeURIComponent(artifact.artifact_id)}/preview`)).body

@@ -28,8 +28,8 @@ const protect = async operation => {
 }
 
 const load = async () => {
-  const [summary, releases, artifacts, evalInventory, evaluationJobs, feedback, syncRuns, bundles, glossary, journey, syncScan] = await Promise.all([
-    api.summary(), api.releases(), api.artifacts(), api.evalRuns(), api.evaluationJobs(), api.feedback(), api.syncRuns(),
+  const [summary, releases, artifacts, evalInventory, evaluationJobs, evaluationCatalog, feedback, syncRuns, bundles, glossary, journey, syncScan] = await Promise.all([
+    api.summary(), api.releases(), api.artifacts(), api.evalRuns(), api.evaluationJobs(), api.evaluationSuites(), api.feedback(), api.syncRuns(),
     api.reviewBundles(), api.glossary(), api.journey(), api.syncScan(),
   ])
   const defaultEvalRun = evalInventory.runs.find(run => run.suite === 'all') ?? evalInventory.runs[0]
@@ -41,6 +41,7 @@ const load = async () => {
     evalState: evalInventory.state,
     evalDiagnostics: evalInventory.diagnostics,
     evaluationJobs: evaluationJobs.jobs,
+    evaluationCatalog,
     evaluationJob: evaluationJobs.jobs.find(job => ['queued', 'running'].includes(job.status)) ?? evaluationJobs.jobs[0] ?? null,
     retrievalRun: defaultEvalRun?.run_id ?? '',
     feedback: feedback.events,
@@ -154,6 +155,44 @@ const showReference = async (trigger, id) => {
   } catch (error) { state.error = error.message; draw() }
 }
 
+const showEvaluationCase = async (trigger, id) => {
+  try {
+    state.error = ''
+    const dossier = await api.evaluationCase(id)
+    state = openModal(state, { id: 'evaluation-case', dossier, triggerId: trigger.id, scrollY: globalThis.scrollY })
+    draw()
+    activateModal({ dialog: document.querySelector('[role="dialog"]'), initialFocus: '#modal-close', trigger, scrollY: globalThis.scrollY })
+  } catch (error) { state.error = error.message; draw() }
+}
+
+const draftFrom = item => ({
+  case_id: item?.case_id ?? '', suite: item?.suite ?? 'phase45', query: item?.query ?? '', dataset: item?.dataset ?? '',
+  expected_result: item?.expected_result ?? '', required_positives: (item?.required_positives ?? []).join(', '),
+  hard_negatives: (item?.hard_negatives ?? []).join(', '), gates: JSON.stringify(item?.gates ?? { recall: 1 }, null, 2),
+})
+
+const showEvaluationDraft = (trigger, caseId) => {
+  const source = state.evaluationCatalog.cases.find(item => item.case_id === caseId)
+  state = openModal(state, { id: 'evaluation-draft', draft: draftFrom(source), editing: Boolean(source), triggerId: trigger.id || 'add-evaluation-case', scrollY: globalThis.scrollY })
+  draw()
+  activateModal({ dialog: document.querySelector('[role="dialog"]'), initialFocus: '#eval-draft-case_id', trigger, scrollY: globalThis.scrollY })
+}
+
+const saveEvaluationDraft = async () => {
+  const modal = state.modalStack.at(-1)
+  const required = ['case_id', 'query', 'dataset', 'expected_result']
+  const missing = required.find(key => !modal.draft[key]?.trim())
+  if (missing) { patchTopModal({ error: `${missing.replaceAll('_', ' ')} is required.`, errorField: missing }); document.querySelector(`#eval-draft-${missing}`)?.focus(); return }
+  let gates
+  try { gates = JSON.parse(modal.draft.gates) } catch { patchTopModal({ error: 'Objective gates must be valid JSON.', errorField: 'gates' }); document.querySelector('#eval-draft-gates')?.focus(); return }
+  try {
+    const split = value => value.split(',').map(item => item.trim()).filter(Boolean)
+    const saved = await api.saveEvaluationDraft({ ...modal.draft, required_positives: split(modal.draft.required_positives), hard_negatives: split(modal.draft.hard_negatives), gates })
+    patchTopModal({ saved, error: '', errorField: '' })
+    document.querySelector('#modal-close')?.focus()
+  } catch (error) { patchTopModal({ error: error.message, errorField: '' }) }
+}
+
 const patchTopModal = patch => { const top = state.modalStack.at(-1); state = { ...state, modalStack: [...state.modalStack.slice(0, -1), { ...top, ...patch }] }; draw() }
 
 const applyReviewResult = async (result, focusSelector) => {
@@ -202,6 +241,9 @@ node.addEventListener('click', event => {
   if (action === 'close-modal') return dismissModal()
   if (action === 'open-artifact') return showArtifact(button, button.dataset.id)
   if (action === 'open-reference') return showReference(button, button.dataset.id)
+  if (action === 'evaluation-case') return showEvaluationCase(button, button.dataset.id)
+  if (action === 'open-evaluation-draft') return showEvaluationDraft(button, button.dataset.caseId)
+  if (action === 'save-evaluation-draft') return saveEvaluationDraft()
   if (action === 'artifact-tab') {
     const top = state.modalStack.at(-1)
     state = { ...state, modalStack: [...state.modalStack.slice(0, -1), { ...top, tab: button.dataset.tab }] }
@@ -262,6 +304,7 @@ node.addEventListener('click', event => {
     state.message = state.evalRuns.length ? `Loaded ${state.evalRuns.length} evaluation runs.` : 'Evaluation has not been run yet.'
   })
   if (action === 'run-evaluation') return protect(async () => {
+    state.evaluationSuite = button.dataset.suite ?? 'all'
     state.evaluationJob = await api.startEvaluation(state.evaluationSuite)
     replaceEvaluationJob(state.evaluationJob)
     state.message = `Offline ${state.evaluationSuite} evaluation queued.`
@@ -300,6 +343,12 @@ node.addEventListener('input', event => {
     state = { ...state, modalStack: [...state.modalStack.slice(0, -1), { ...top, reviewReason: event.target.value, reviewError: '' }] }
     draw(); restoreInput(focus); return
   }
+  else if (inputId.startsWith('eval-draft-')) {
+    const top = state.modalStack.at(-1)
+    const key = inputId.slice('eval-draft-'.length)
+    state = { ...state, modalStack: [...state.modalStack.slice(0, -1), { ...top, draft: { ...top.draft, [key]: event.target.value }, error: '', errorField: '' }] }
+    draw(); restoreInput(focus); return
+  }
   else if (inputId === 'release-search') state = { ...state, releaseSearch: event.target.value }
   else if (inputId === 'evaluation-suite') state = { ...state, evaluationSuite: event.target.value }
   else if (inputId === 'review-reason') { state = { ...state, reviewReason: event.target.value }; return }
@@ -316,6 +365,10 @@ node.addEventListener('change', event => {
   const fields = { 'inventory-status': 'status', 'inventory-type': 'type', 'inventory-sort': 'sort' }
   if (fields[event.target.id]) state = { ...state, inventory: { ...state.inventory, [fields[event.target.id]]: event.target.value } }
   else if (event.target.id === 'include-system') state = { ...state, inventory: { ...state.inventory, includeSystem: event.target.checked } }
+  else if (event.target.id === 'eval-draft-suite') {
+    const top = state.modalStack.at(-1)
+    state = { ...state, modalStack: [...state.modalStack.slice(0, -1), { ...top, draft: { ...top.draft, suite: event.target.value } }] }
+  }
   else return
   draw()
 })

@@ -524,3 +524,118 @@ test('PW-SYNC-008 retries the parent from an eligible item without repeating com
   await page.locator('.sync-item-row').filter({ hasText: 'Multi-selection snapshots' }).click()
   await expect(page.getByRole('dialog').getByRole('button', { name: /Retry|Resume/ })).toHaveCount(0)
 })
+
+const openEvaluations = async page => {
+  await openProduction(page)
+  await page.getByRole('button', { name: 'Evaluations', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Evaluations', exact: true })).toBeVisible()
+}
+
+const openPhase45Dossier = async page => {
+  await openEvaluations(page)
+  await page.locator('.evaluation-case-row').filter({ hasText: 'XF-BCIN-8211-error-dismiss' }).click()
+  return page.getByRole('dialog', { name: 'XF-BCIN-8211-error-dismiss' })
+}
+
+test('PW-EVAL-001 shows all suites and exact case inputs at a glance without a dropdown', async ({ page }, testInfo) => {
+  await openEvaluations(page)
+  await expect(page.locator('.evaluation-suite-card')).toHaveCount(4)
+  await expect(page.locator('.evaluation-suite-card')).toContainText(['All suites', 'Phase 0', 'Phase 4.5', 'Golden plans'])
+  await expect(page.locator('.evaluation-case-row')).toHaveCount(3)
+  const phase45 = page.locator('.evaluation-case-row').filter({ hasText: 'XF-BCIN-8211-error-dismiss' })
+  await expect(phase45).toContainText('What should be tested when an inline error can be dismissed')
+  await expect(phase45).toContainText('exclude unrelated upload security guidance')
+  await expect(phase45).toContainText('knowledge/cross-functional/')
+  await expect(page.getByRole('combobox')).toHaveCount(0)
+  await capture(page, 'production', 'stage-5-evaluation-table', testInfo.project.name)
+})
+
+test('PW-EVAL-002 opens a focused case dossier instead of an inline scroll target', async ({ page }) => {
+  const dialog = await openPhase45Dossier(page)
+  await expect(dialog).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Close evaluation case' })).toBeFocused()
+  await expect(page.locator('.app-content')).toHaveAttribute('inert', '')
+})
+
+test('PW-EVAL-003 exposes exact query expected result dataset cutoff gates snapshots and result', async ({ page }, testInfo) => {
+  const dialog = await openPhase45Dossier(page)
+  await expect(dialog).toContainText('What should be tested when an inline error can be dismissed')
+  await expect(dialog).toContainText('Return dismissible error recovery')
+  await expect(dialog).toContainText('knowledge/cross-functional/')
+  await expect(dialog).toContainText('100')
+  await expect(dialog).toContainText('required_recall')
+  await expect(dialog).toContainText('Not run')
+  await capture(page, 'production', 'stage-5-phase45-dossier', testInfo.project.name, { fullPage: false })
+})
+
+test('PW-EVAL-004 renders the required positive as direct source knowledge with no expandable or synthesized rationale', async ({ page }) => {
+  const dialog = await openPhase45Dossier(page)
+  const source = dialog.locator('.evaluation-source').filter({ hasText: 'xf:error-dismiss' })
+  await expect(source).toContainText('knowledge/cross-functional/error-dismiss.md')
+  await expect(source.locator('pre')).toContainText('## Pattern')
+  await expect(source.locator('pre')).toContainText('## Application')
+  await expect(source.locator('pre')).toContainText('## Acceptance')
+  await expect(dialog.locator('details')).toHaveCount(0)
+  await expect(dialog).not.toContainText(/Evaluation role|Why here|must not be retrieved/)
+})
+
+test('PW-EVAL-005 renders upload security only from the exact source knowledge body', async ({ page }, testInfo) => {
+  const dialog = await openPhase45Dossier(page)
+  const source = dialog.locator('.evaluation-source').filter({ hasText: 'xf:upload-security' })
+  await expect(source).toContainText('knowledge/cross-functional/upload-security-recovery.md')
+  await expect(source.locator('pre')).toContainText('Reject malicious, unsupported, and oversized payloads')
+  await expect(source.locator('pre')).toContainText('Authorization and payload validation are repeated before completion')
+  await expect(source.locator('pre')).not.toContainText(/Evaluation role|Why here|current query|irrelevant leakage/i)
+  await source.scrollIntoViewIfNeeded()
+  await capture(page, 'production', 'stage-5-upload-security-body', testInfo.project.name, { fullPage: false })
+})
+
+test('PW-EVAL-006 opens the exact specified evaluation JSON in the shared viewer', async ({ page }, testInfo) => {
+  await openPhase45Dossier(page)
+  await page.getByRole('button', { name: /Open exact case JSON/ }).click()
+  const dialog = page.getByRole('dialog', { name: 'evaluation/phase45.json' })
+  await expect(dialog).toBeVisible()
+  await expect(dialog.locator('pre')).toContainText('"case_id": "XF-BCIN-8211-error-dismiss"')
+  await expect(dialog.locator('pre')).toContainText('"hard_negatives"')
+  await dialog.locator('.reference-content').scrollIntoViewIfNeeded()
+  await capture(page, 'production', 'stage-5-exact-json', testInfo.project.name, { fullPage: false })
+})
+
+test('PW-EVAL-007 opens exact golden component content from the dossier', async ({ page }) => {
+  await openEvaluations(page)
+  await page.locator('.evaluation-case-row').filter({ hasText: 'GOLDEN-BCVE-6124' }).click()
+  const dossier = page.getByRole('dialog', { name: 'GOLDEN-BCVE-6124' })
+  await expect(dossier.getByRole('button', { name: /Open exact component/ })).toHaveCount(3)
+  await dossier.getByRole('button', { name: /Open exact component/ }).nth(1).click()
+  await expect(page.getByRole('dialog').locator('pre')).toContainText('"accepted_obligations": 212')
+})
+
+test('PW-EVAL-008 focuses inline required validation for a new case draft', async ({ page }) => {
+  await openEvaluations(page)
+  await page.getByRole('button', { name: 'Add evaluation case' }).click()
+  await expect(page.getByRole('textbox', { name: 'Case ID' })).toBeFocused()
+  await page.getByRole('button', { name: 'Save disabled draft' }).click()
+  await expect(page.getByRole('textbox', { name: 'Case ID' })).toBeFocused()
+  await expect(page.getByRole('alert')).toContainText('case id is required')
+})
+
+test('PW-EVAL-009 prefills every governed field when editing as a disabled draft', async ({ page }) => {
+  const dialog = await openPhase45Dossier(page)
+  await dialog.getByRole('button', { name: 'Edit as draft' }).click()
+  await expect(page.getByRole('textbox', { name: 'Case ID' })).toHaveValue('XF-BCIN-8211-error-dismiss')
+  await expect(page.getByRole('textbox', { name: 'Query' })).toContainText('inline error can be dismissed')
+  await expect(page.getByRole('textbox', { name: 'Required positives' })).toHaveValue('xf:error-dismiss')
+  await expect(page.getByRole('textbox', { name: 'Hard negatives' })).toHaveValue('xf:upload-security')
+})
+
+test('PW-EVAL-010 saves a valid draft as explicitly not enabled and does not claim it will run', async ({ page }, testInfo) => {
+  const dialog = await openPhase45Dossier(page)
+  await dialog.getByRole('button', { name: 'Edit as draft' }).click()
+  await page.getByRole('textbox', { name: 'Case ID' }).fill('XF-BCIN-8211-error-dismiss-draft')
+  await page.getByRole('button', { name: 'Save disabled draft' }).click()
+  const saved = page.getByRole('dialog', { name: 'XF-BCIN-8211-error-dismiss-draft' })
+  await expect(saved).toContainText('Not enabled')
+  await expect(saved).toContainText('will not run automatically')
+  await expect(saved).not.toContainText(/queued to run|will run automatically/i)
+  await capture(page, 'production', 'stage-5-evaluation-draft', testInfo.project.name, { fullPage: false })
+})

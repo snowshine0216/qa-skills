@@ -6,6 +6,7 @@ export const createInitialState = theme => ({
   inventory: { query: '', status: 'all', type: 'all', sort: 'recent', includeSystem: false, selectedArtifactId: null },
   preview: null, hierarchyLabelMode: 'expanded', page: null, evalRun: null, evalCase: null,
   evaluationSuite: 'all', evaluationJobs: [], evaluationJob: null, retrieval: null,
+  evaluationCatalog: { suites: [], cases: [] },
   retrievalRun: '', retrievalCase: 'P0-document-object', sync: null, syncRuns: [], selectedSync: null,
   bundles: [], selectedBundle: null, reviewReason: '', glossary: { entries: [] },
   glossaryDraft: { action: 'insert', abbreviation: '', expansion: '', reason: '' },

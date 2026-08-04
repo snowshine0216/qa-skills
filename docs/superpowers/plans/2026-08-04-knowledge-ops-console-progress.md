@@ -14,8 +14,8 @@
 | 1 — Shell and Help | Merged | `codex/knowledge-ops-design-source-s1` | `docs/superpowers/plans/evidence/knowledge-ops-console/stage-1.md` | [#634](https://github.com/xuyin_mstr/qa-skills/pull/634) | `daba5123` |
 | 2 — Inventory and references | Merged | `codex/knowledge-ops-design-source-s2` | `docs/superpowers/plans/evidence/knowledge-ops-console/stage-2.md` | [#635](https://github.com/xuyin_mstr/qa-skills/pull/635) | `bdbda352` |
 | 3 — Governance | Merged | `codex/knowledge-ops-design-source-s3` | `docs/superpowers/plans/evidence/knowledge-ops-console/stage-3.md` | [#636](https://github.com/xuyin_mstr/qa-skills/pull/636) | `cba9767e` |
-| 4 — All-source Sync | Verifying | `codex/knowledge-ops-design-source-s4` | `docs/superpowers/plans/evidence/knowledge-ops-console/stage-4.md` | Pending | Pending |
-| 5 — Evaluations | Pending | `codex/knowledge-ops-design-source-s5` | Pending | Pending | Pending |
+| 4 — All-source Sync | Merged | `codex/knowledge-ops-design-source-s4` | `docs/superpowers/plans/evidence/knowledge-ops-console/stage-4.md` | [#637](https://github.com/xuyin_mstr/qa-skills/pull/637) | `51418ef3` |
+| 5 — Evaluations | Verifying | `codex/knowledge-ops-design-source-s5` | `docs/superpowers/plans/evidence/knowledge-ops-console/stage-5.md` | Pending | Pending |
 | 6 — Retrieval and Activity | Pending | `codex/knowledge-ops-design-source-s6` | Pending | Pending | Pending |
 | 7 — Full parity gate | Pending | `codex/knowledge-ops-design-source-s7` | Pending | Pending | Pending |
 
@@ -74,3 +74,13 @@ Each closed stage records the exact automated commands and results, captured scr
 - Automated: 12 focused registry/API tests, all 8 MX-01 contracts, and all 4 applicable MX-04 mobile detail/recovery contracts passed without retry.
 - Visual: scan, completed parent, unchanged detail, and blocked mobile detail were opened at original resolution and inspected.
 - Release gate: Vitest 1,509 files / 17,662 tests, 12 isolation suites, 151 Bats tests, and 13 cleanup assertions passed for `0.16.16.0`.
+- Shipped: PR [#637](https://github.com/xuyin_mstr/qa-skills/pull/637) squash-merged to `main` as `51418ef37bc1bf9eb4c5215c6be21aadd78690d9`.
+
+### Stage 5 — Explicit Evaluations
+
+- Started from `origin/main` at `51418ef3` on `codex/knowledge-ops-design-source-s5`.
+- TDD established deterministic suite/case normalization, exact Markdown/JSON/component references, disabled draft validation, and governed-file non-mutation before API and UI wiring.
+- Implemented four suite cards, complete at-a-glance case rows, focused dossiers, direct positive/negative source bodies, nested exact viewers, and add/edit disabled drafts.
+- Automated: 24 focused catalog/regression tests, 2 focused API tests, all 10 MX-01 contracts, and all 6 applicable MX-05 light/mobile contracts passed without retry.
+- Visual: suite table, phase 4.5 dossier, upload-security body, exact JSON, and disabled draft were opened at original resolution and inspected; a mobile digest-width issue was corrected and reverified.
+- Release gate: Vitest 1,510 files / 17,673 tests, 12 isolation suites, 151 Bats tests, and 13 cleanup assertions passed for `0.16.17.0` after the unreadable-root regression was fixed.

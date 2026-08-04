@@ -9,14 +9,15 @@ Replace the release-oriented knowledge dashboard with the accepted five-destinat
 - Plan: `docs/superpowers/plans/2026-08-04-knowledge-ops-console-implementation.md`
 - Just closed: **Stage 2 — Repository inventory, system policy, focused details, and exact references** (PR #635, squash `bdbda352`).
 - Just closed: **Stage 3 — Consolidated governance and reversible change requests** (PR #636, squash `cba9767e`).
-- Active: **Stage 4 — Combined all-source Sync and item-level diagnosis**.
-- Remaining after that: Stages 5–7 — Evaluations, Retrieval/Activity, and full parity.
+- Just closed: **Stage 4 — Combined all-source Sync and item-level diagnosis** (PR #637, squash `51418ef3`).
+- Active: **Stage 5 — Explicit evaluation suites, dossiers, and disabled drafts**.
+- Remaining after that: Stages 6–7 — Retrieval/Activity and full parity.
 - Integration branch: `main` (worktree kept at `/Users/xuyin/.codex/worktrees/2372/qa-skills`)
 
 ## Branch + PR
 
-- Branch: `codex/knowledge-ops-design-source-s2`
-- PR: Stage 1 merged at https://github.com/xuyin_mstr/qa-skills/pull/634
+- Branch: `codex/knowledge-ops-design-source-s5`
+- PR: Stage 4 merged at https://github.com/xuyin_mstr/qa-skills/pull/637
 
 ## Environment & ports
 
@@ -38,10 +39,11 @@ Replace the release-oriented knowledge dashboard with the accepted five-destinat
 - [x] Stage 2 inventory/reference contract — evidence: 30 unit tests and 36/36 MX-01/MX-05 Playwright executions.
 - [x] Stage 2 release gate — evidence: 17,652 Vitest tests, 12 isolation suites, 151 Bats tests, and 13 cleanup assertions passed for `0.16.14.0`.
 - [x] Stage 4 all-source Sync contract — evidence: 12 focused API tests, 12/12 browser executions, and all four repository gates passed for `0.16.16.0`.
+- [x] Stage 5 Evaluation contract — evidence: 26 focused catalog/API tests, 16 browser executions, and all four repository gates passed for `0.16.17.0`.
 
 ## Remaining (ordered)
 
-- [ ] Ship Stage 4 independently, then continue Stages 5–7 with one verified PR/merge per stage.
+- [ ] Ship Stage 5 independently, then continue Stages 6–7 with one verified PR/merge per stage.
 
 ## Deviations
 
@@ -62,5 +64,5 @@ Replace the release-oriented knowledge dashboard with the accepted five-destinat
 ## Next command to run
 
 ```bash
-npx vitest run tools/knowledge-dashboard/test/inventoryModel.test.mjs tools/knowledge-dashboard/test/referenceReader.test.mjs
+npm test
 ```

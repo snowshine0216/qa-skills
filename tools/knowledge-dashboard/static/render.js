@@ -1,4 +1,5 @@
-import { evaluation, retrieval } from './renderEvidence.js'
+import { retrieval } from './renderEvidence.js'
+import { evaluation } from './renderEvaluation.js'
 import { inventory } from './renderInventory.js'
 import { escapeHtml, header, nav, syncPanel } from './renderShared.js'
 import { syncRuns } from './renderSync.js'

@@ -1,11 +1,12 @@
 import { createServer } from 'node:http'
-import { readFile } from 'node:fs/promises'
+import { access, readFile } from 'node:fs/promises'
 import { dirname, extname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createArtifactReader } from './lib/artifactReader.mjs'
 import { createReferenceReader } from './lib/referenceReader.mjs'
 import { createCliEvaluationAdapter, createFixtureEvaluationAdapter } from './lib/evalRunAdapter.mjs'
 import { createEvaluationRunRegistry } from './lib/evalRunRegistry.mjs'
+import { createEvaluationCatalog } from './lib/evaluationCatalog.mjs'
 import { createGovernanceContext } from './lib/governanceContext.mjs'
 import { governanceGetRoute, governanceMutationRoute } from './lib/governanceRoutes.mjs'
 import { readEvalArtifact, readEvalCase, readOptionalEvalInventory, readEvalRun } from './lib/evalReader.mjs'
@@ -22,13 +23,15 @@ const TOOL_ROOT = dirname(fileURLToPath(import.meta.url))
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' }
 const STATIC_ASSETS = new Set([
   'index.html', 'app.js', 'api.js', 'theme-bootstrap.js', 'theme.js', 'viewState.js',
-  'renderShared.js', 'renderInventory.js', 'renderEvidence.js', 'renderSync.js', 'renderGovernance.js', 'renderModal.js', 'render.js', 'focusManager.js',
+  'renderShared.js', 'renderInventory.js', 'renderEvidence.js', 'renderEvaluation.js', 'renderSync.js', 'renderGovernance.js', 'renderModal.js', 'render.js', 'focusManager.js',
   'favicon.svg', 'theme.css', 'styles.css', 'components.css', 'modal.css', 'responsive.css', 'assets/fonts.css',
   'assets/fonts/bricolage-grotesque-latin-400.woff2', 'assets/fonts/bricolage-grotesque-latin-500.woff2',
   'assets/fonts/source-code-pro-latin-400.woff2', 'assets/fonts/source-code-pro-latin-500.woff2',
 ])
 const json = (response, status, body) => { response.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }); response.end(JSON.stringify(body)) }
 const exactKeys = (value, keys) => Object.keys(value).every(key => keys.includes(key))
+const exists = async path => { try { await access(path); return true } catch (error) { if (['ENOENT', 'ENOTDIR'].includes(error.code)) return false; throw error } }
+const uniqueReferences = entries => [...new Map(entries.map(entry => [entry.id, entry])).values()]
 
 const readBody = request => new Promise((resolve, reject) => {
   let body = ''
@@ -60,7 +63,10 @@ async function createContext({ roots, syncMode }) {
   const evaluationAdapter = syncMode === 'fixture' ? createFixtureEvaluationAdapter() : createCliEvaluationAdapter(roots)
   const operationLock = createSyncOperationLock({ syncRoot: roots.stateRoot })
   const artifacts = createArtifactReader({ repoRoot: roots.mainRoot, knowledgeRoot: roots.knowledgeRoot, sourceId: config.default_source })
-  const references = createReferenceReader(await artifacts.referenceEntries())
+  const fixtureCases = await exists(join(roots.evaluationRoot, 'phase0.json'))
+  const caseRoot = fixtureCases ? roots.evaluationRoot : join(roots.mainRoot, 'skills', 'qa-plan-orchestrator', 'benchmarks', 'knowledge-corpus', 'cases')
+  const evaluations = createEvaluationCatalog({ caseRoot, knowledgeRoot: roots.knowledgeRoot, evaluationRoot: roots.evaluationRoot, stateRoot: roots.stateRoot, repoRoot: roots.mainRoot })
+  const references = createReferenceReader(uniqueReferences([...await artifacts.referenceEntries(), ...await evaluations.referenceEntries()]))
   const governance = await createGovernanceContext({ roots, artifactReader: artifacts })
   const registry = await createSyncRunRegistry({ roots, configured, adapter, journal: governance.syncJournal, operationLock })
   const evaluationRegistry = await createEvaluationRunRegistry({ roots, adapter: evaluationAdapter, journal: governance.journal, operationLock })
@@ -72,6 +78,7 @@ async function createContext({ roots, syncMode }) {
     config,
     registry,
     evaluationRegistry,
+    evaluations,
     artifacts,
     references,
     ...governance,
@@ -119,6 +126,8 @@ async function apiRoute(request, response, url, context) {
     return json(response, 200, await context.references.read(parts[2], { offset, limit }))
   }
   if (request.method === 'GET' && url.pathname === '/api/eval-runs') return json(response, 200, await readOptionalEvalInventory(context))
+  if (request.method === 'GET' && url.pathname === '/api/evaluation-suites') return json(response, 200, await context.evaluations.list())
+  if (request.method === 'GET' && parts[1] === 'evaluation-cases' && parts.length === 3) return json(response, 200, await context.evaluations.dossier(parts[2]))
   if (request.method === 'GET' && url.pathname === '/api/evaluation-jobs') return json(response, 200, { jobs: await context.evaluationRegistry.list() })
   if (request.method === 'GET' && parts[1] === 'evaluation-jobs' && parts.length === 3) return json(response, 200, await context.evaluationRegistry.get(parts[2]))
   if (request.method === 'GET' && parts[1] === 'eval-runs' && parts[3] === 'artifacts') return json(response, 200, await readEvalArtifact({ ...context, runId: parts[2], kind: parts[4] }))
@@ -143,6 +152,7 @@ async function mutationRoute(request, response, url, parts, context) {
     if (!exactKeys(body, ['suite']) || !body.suite) throw new Error('Evaluation accepts only one supported suite')
     return json(response, 202, await context.evaluationRegistry.start(body))
   }
+  if (url.pathname === '/api/evaluation-case-drafts') return json(response, 201, await context.evaluations.saveDraft(body))
   if (url.pathname === '/api/sync-runs') {
     if (!exactKeys(body, ['scope']) || body.scope !== 'all-configured-sources') throw new Error('Sync accepts only scope all-configured-sources')
     return json(response, 202, await context.registry.startAll(body))
@@ -183,7 +193,8 @@ async function handler(request, response, context) {
       'content-security-policy': "default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'",
     }); response.end(body)
   } catch (error) {
-    const status = /active sync/i.test(error.message) ? 409 : /^Unknown (artifact|reference|release|review bundle|sync|evaluation)/i.test(error.message) ? 404 : 400
+    const missing = /^(Unknown (artifact|reference|release|review bundle|sync run)|Unknown evaluation (run|job|case|artifact) ")/i.test(error.message)
+    const status = /active sync/i.test(error.message) ? 409 : missing ? 404 : 400
     json(response, status, { error: error.message })
   }
 }

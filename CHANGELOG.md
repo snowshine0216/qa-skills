@@ -1,3 +1,14 @@
+## [0.16.17.0] - 2026-08-05
+
+### Added
+
+- **Evaluations now exposes four explicit suites and complete case contracts at a glance.** Every row names the exact query, expected result, dataset, cutoff, and objective gates without hiding selection behind a run dropdown.
+- **Focused case dossiers show exact governed evidence.** Direct source Markdown, pinned JSON, golden components, snapshots, and latest results open in focus-managed windows; add/edit actions save validated, non-enabled drafts without mutating governed cases.
+
+### Fixed
+
+- **Positive and hard-negative explanations no longer add synthesized rationale or expandable wrappers.** The dossier displays the actual source knowledge body, including `knowledge/cross-functional/upload-security-recovery.md`.
+
 ## [0.16.16.0] - 2026-08-04
 
 ### Added
