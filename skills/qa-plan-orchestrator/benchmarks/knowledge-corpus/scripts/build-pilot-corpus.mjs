@@ -1,129 +1,97 @@
 #!/usr/bin/env node
 import { createHash } from 'node:crypto'
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises'
 import { dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { adaptSource } from '../lib/sourceAdapter.mjs'
-import { buildCoverageObligations } from '../lib/obligationBuilder.mjs'
+import { buildPilotModel, candidateFiles } from '../lib/pilotBuilder.mjs'
 import { stableStringify } from '../lib/suite.mjs'
 
 const scriptDir = dirname(fileURLToPath(import.meta.url))
 const corpusRoot = resolve(scriptDir, '..')
 const repoRoot = resolve(scriptDir, '../../../../..')
-const AS_OF = '2026-08-03T00:00:00.000Z'
+const option = name => process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : null
+const release = option('--release') ?? '26.08'
+const verify = process.argv.includes('--verify')
+const digest = content => `sha256:${createHash('sha256').update(content).digest('hex')}`
+const migrationPath = join(corpusRoot, 'migrations', '2026-08-04-xmind-only-pilot.json')
 
-const definitions = [
-  {
-    case_id: 'BCIN-7289', status: 'approved', source_kind: 'qa-plan-markdown',
-    path: 'skills/qa-plan-orchestrator/benchmarks/qa-plan-v2/fixtures/BCIN-7289/expected/drafts/qa_plan_phase6_r1.md',
-    title: 'Embed a report in the Workstation plugin',
-  },
-  {
-    case_id: 'BCIN-976', status: 'approved', source_kind: 'qa-plan-markdown',
-    path: 'skills/qa-plan-orchestrator/benchmarks/qa-plan-v2/goldens/BCIN-976.md',
-    title: 'Export unsaved report changes',
-  },
-  {
-    case_id: 'BCFR-3801', status: 'approved', source_kind: 'xmindmark',
-    path: 'skills/qa-plan-orchestrator/benchmarks/qa-plan-v2/goldens/BCFR-3801.md',
-    title: 'Load panel on demand',
-  },
-  {
-    case_id: 'BCED-4945', status: 'approved', source_kind: 'confluence-page', section: 'Key Facts',
-    path: 'knowledge/domain/import-prompt-progress.md', title: 'Prompt element import',
-  },
-  {
-    case_id: 'BCIN-2681', status: 'approved', source_kind: 'confluence-page', section: 'Key Facts',
-    path: 'knowledge/operational/system-status-banner-schedule-locale-and-timezone-patterns-BCIN-2681.md.archived-20260622',
-    title: 'System status schedule banner',
-  },
-  {
-    case_id: 'BCIN-8337', status: 'candidate', source_kind: 'qa-plan-markdown',
-    path: 'skills/qa-plan-orchestrator/benchmarks/qa-plan-v2/goldens/BCIN-8337.plan-snapshot.md',
-    title: 'Column-axis metric sort',
-  },
-  {
-    case_id: 'BCIN-8194', status: 'candidate', source_kind: 'confluence-page', section: 'Key Facts',
-    path: 'knowledge/operational/snapshot-subscription-email-delivery-facade-and-qa-plan-validator-gates-BCIN-8194.md',
-    title: 'Snapshot subscription',
-  },
-  {
-    case_id: 'BCIN-8211', status: 'candidate', source_kind: 'confluence-page', section: 'Key Facts',
-    path: 'knowledge/domain/sortable-element-list-in-the-report-view-filter-editor-bcin-8211-BCIN-8211.md',
-    title: 'Sortable element list',
-  },
-]
-
-const digest = (content) => `sha256:${createHash('sha256').update(content).digest('hex')}`
-const numberedId = (prefix, index) => `${prefix}-${String(index + 1).padStart(3, '0')}`
-
-const renderScenario = (leaf, index) => {
-  const iterates = (leaf.iterates || []).map(({ dimension, values }) => `        - Iterates: ${dimension} = ${values.join('; ')}`)
-  return [
-    `    * <P1> [${numberedId('O', index)}] ${leaf.text}`,
-    `        - Exercise the behavior represented by \`${leaf.path}\` using the source-bounded setup`,
-    ...iterates,
-    '            - The observable result preserves the source intent and does not introduce behavior outside the evidence boundary',
-  ].join('\n')
-}
-
-const renderPlan = ({ case_id: caseId, title }, leaves) => [
-  `Feature QA Plan (${caseId})`,
-  '',
-  '## Pre-Requisites',
-  '',
-  '> No additional fixtures required — corpus reference scenarios use source-bounded setup descriptions.',
-  '',
-  '- Functional',
-  `    - ${title}`,
-  ...leaves.map(renderScenario),
-  '',
-].join('\n')
-
-const mappedDisposition = (leaf, index) => ({
-  leaf_id: leaf.id,
-  disposition: 'mapped',
-  obligation_id: numberedId('O', index),
-  scenario_id: numberedId('S', index),
-  evidence: leaf.path,
+const activeManifest = pilot => ({
+  schema_version: 2, suite: 'golden', policy: 'xmind-only-hierarchical-v2', release,
+  source_snapshot_id: pilot.source_snapshot_id,
+  glossary_snapshot_digest: pilot.glossarySnapshot.digest,
+  migration: relative(repoRoot, migrationPath),
+  gates: { p0_p1_recall: 1, unsupported_scenario_rate_max: 0.05, duplicate_rate_max: 0.05, leakage_violations: 0 },
+  cases: pilot.candidates.map(candidate => ({
+    case_id: candidate.case.case_id, status: 'candidate', baseline: null,
+    source_kind: 'xmindmark', roots: candidate.hierarchy.roots.length,
+    leaves: candidate.coverage.leaves.length,
+    path: relative(repoRoot, join(corpusRoot, 'candidates', candidate.case.case_id)),
+  })),
+  skips: pilot.skips.map(skip => ({ case_id: skip.case_id, page_id: skip.page_id, status: 'skipped', skip_reason: skip.skip_reason })),
 })
 
-async function buildCase(definition) {
-  const content = await readFile(resolve(repoRoot, definition.path), 'utf8')
-  const leaves = adaptSource(definition, content)
-  const approved = definition.status === 'approved'
-  const directory = join(corpusRoot, approved ? 'corpus' : 'candidates', definition.case_id)
-  const source = {
-    artifact_id: `${definition.case_id}-source`,
-    digest: digest(content),
-    source_kind: definition.source_kind,
-    path: definition.path,
-    ...(definition.section ? { section: definition.section } : {}),
-  }
-  const record = {
-    case_id: definition.case_id,
-    title: definition.title,
-    status: definition.status,
-    as_of: AS_OF,
-    approval: approved
-      ? { basis: 'operator-approved-stage-5-pilot-set', approved_at: AS_OF }
-      : { basis: 'awaiting-human-leaf-adjudication' },
-  }
-  const coverage = {
-    case_id: definition.case_id,
-    leaves,
-    obligations: buildCoverageObligations(leaves, {}, (_leafId, index) => numberedId('O', index)),
-    dispositions: approved ? leaves.map(mappedDisposition) : [],
-  }
-  await mkdir(directory, { recursive: true })
-  await Promise.all([
-    writeFile(join(directory, 'case.json'), stableStringify(record)),
-    writeFile(join(directory, 'source-manifest.json'), stableStringify(source)),
-    writeFile(join(directory, 'coverage-obligations.json'), stableStringify(coverage)),
-    writeFile(join(directory, 'reference-plan.md'), renderPlan(definition, leaves)),
-  ])
-  return { case_id: definition.case_id, status: definition.status, leaves: leaves.length, directory: relative(repoRoot, directory) }
+const fileDigests = async directory => {
+  const names = await readdir(directory)
+  return Object.fromEntries(await Promise.all(names.sort().map(async name => [name, digest(await readFile(join(directory, name)))])))
 }
 
-const results = await Promise.all(definitions.map(buildCase))
-process.stdout.write(`${stableStringify({ built: results.length, cases: results })}`)
+const writeMigrationIfAbsent = async newManifest => {
+  try {
+    const existing = JSON.parse(await readFile(migrationPath, 'utf8'))
+    await writeFile(migrationPath, stableStringify({ ...existing, new_manifest_digest: digest(stableStringify(newManifest)) }))
+    return
+  } catch (error) { if (error.code !== 'ENOENT') throw error }
+  const oldPath = join(corpusRoot, 'cases', 'golden-plans.json')
+  const oldBytes = await readFile(oldPath)
+  const old = JSON.parse(oldBytes)
+  const retained = await Promise.all(old.cases.map(async record => {
+    const group = record.status === 'approved' ? 'corpus' : 'candidates'
+    const directory = join(corpusRoot, group, record.case_id)
+    return {
+      case_id: record.case_id, previous_status: record.status,
+      retained_path: relative(repoRoot, directory), files: await fileDigests(directory),
+      disposition: record.case_id === 'BCFR-3801' ? 'outside-pilot-release' : 'no-xmind-source',
+    }
+  }))
+  await mkdir(dirname(migrationPath), { recursive: true })
+  await writeFile(migrationPath, stableStringify({
+    schema_version: 1, migration_id: '2026-08-04-xmind-only-pilot',
+    old_manifest_digest: digest(oldBytes), new_manifest_digest: digest(stableStringify(newManifest)), retained,
+  }))
+}
+
+const expectedFiles = pilot => new Map(pilot.candidates.flatMap(candidate => {
+  const directory = join(corpusRoot, 'candidates', candidate.case.case_id)
+  return Object.entries(candidateFiles(candidate)).map(([name, content]) => [join(directory, name), content])
+}))
+
+const verifyBytes = async (path, expected) => {
+  const actual = await readFile(path, 'utf8')
+  if (actual !== expected) throw new Error(`Pilot verification mismatch: ${relative(repoRoot, path)}`)
+}
+
+async function main() {
+  const pilot = await buildPilotModel({ repoRoot, release })
+  const manifest = activeManifest(pilot)
+  const files = expectedFiles(pilot)
+  const manifestPath = join(corpusRoot, 'cases', 'golden-plans.json')
+  if (verify) {
+    await Promise.all([...files].map(([path, content]) => verifyBytes(path, content)))
+    await verifyBytes(manifestPath, stableStringify(manifest))
+    await readFile(migrationPath)
+  } else {
+    await writeMigrationIfAbsent(manifest)
+    await Promise.all([...files].map(async ([path, content]) => {
+      await mkdir(dirname(path), { recursive: true })
+      await writeFile(path, content)
+    }))
+    await writeFile(manifestPath, stableStringify(manifest))
+  }
+  process.stdout.write(stableStringify({
+    verified: verify, release, candidates: pilot.candidates.length, skips: pilot.skips.length,
+    roots: pilot.candidates.reduce((total, candidate) => total + candidate.hierarchy.roots.length, 0),
+    leaves: pilot.candidates.reduce((total, candidate) => total + candidate.coverage.leaves.length, 0),
+  }))
+}
+
+main().catch(error => { console.error(error.message); process.exitCode = 1 })

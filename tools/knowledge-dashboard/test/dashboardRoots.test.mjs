@@ -10,6 +10,7 @@ describe('dashboard root authority', () => {
       configRoot: '/repo/main/skills/strategy-knowledge/config',
       knowledgeRoot: '/repo/main/knowledge',
       outputRoot: '/repo/main/output',
+      syncRoot: '/repo/main/output/strategy-knowledge/confluence-sync',
       evaluationRoot: '/repo/main/output/knowledge-corpus',
       stateRoot: '/repo/main/output/knowledge-dashboard',
       verificationRoot: '/repo/main/output/verification/knowledge-dashboard-evaluation-workflow',

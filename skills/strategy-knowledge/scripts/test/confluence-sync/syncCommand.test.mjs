@@ -17,9 +17,7 @@ describe('runConfluenceSync fixture integration', () => {
       configPath, fixtureDir, outputDir, release: '26.08', runId: 'progress-fixture',
       onProgress: event => { stages.push(event.stage) },
     })
-    expect(stages).toEqual([
-      'discovery', 'page-mirror', 'attachment-download', 'xmind-conversion', 'classification-indexing',
-    ])
+    expect(stages).toEqual(['S1', 'S2', 'S3', 'S4', 'S5'])
     rmSync(outputDir, { recursive: true, force: true })
   })
 
@@ -48,6 +46,7 @@ describe('runConfluenceSync fixture integration', () => {
       total: 3, eligible_xmind: 2, converted: 2, unsupported: 1, unresolved_xmind: 0,
     })
     expect(first.report.corpus).toMatchObject({ frozen: 6, accounted: 6, indexed: 6, dispositioned: 6, valid: true })
+    expect(first.report.status).toBe('awaiting-review')
     expect(existsSync(join(outputDir, 'corpus', 'inventory', 'releases', '26.08.json'))).toBe(true)
     expect(second.report.counts).toMatchObject({ writes: 0, downloads: 0, unchanged: 6 })
     expect(second.manifest.snapshot_id).toBe(first.manifest.snapshot_id)

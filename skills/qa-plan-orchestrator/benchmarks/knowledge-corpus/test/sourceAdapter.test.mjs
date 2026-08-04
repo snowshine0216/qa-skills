@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { adaptSource } from '../lib/sourceAdapter.mjs'
+import { adaptHierarchySource, adaptSource } from '../lib/sourceAdapter.mjs'
+import { buildXmindForest } from '../../../../strategy-knowledge/scripts/lib/corpus/xmindHierarchy.mjs'
+import { snapshotGlossary } from '../../../../strategy-knowledge/scripts/lib/corpus/glossary.mjs'
 
 describe('adaptSource', () => {
   it('keeps path-qualified terminal XMindMark leaves distinct', () => {
@@ -45,6 +47,20 @@ describe('adaptSource', () => {
     expect(adaptSource({ source_kind: 'confluence-page', section: 'Key Facts' }, source)).toEqual([
       { id: 'key-facts-wire-contract-save-returns-204', path: 'Key Facts > Wire contract: Save returns 204.', text: 'Wire contract: Save returns 204.' },
       { id: 'key-facts-ui-clears-the-spinner', path: 'Key Facts > UI clears the spinner.', text: 'UI clears the spinner.' },
+    ])
+  })
+
+  it('loads hierarchy v2 through the same terminal-leaf scoring seam', () => {
+    const glossarySnapshot = snapshotGlossary({ schema_version: 1, entries: [] })
+    const hierarchy = buildXmindForest({
+      page: { page_id: '1' }, glossarySnapshot,
+      attachments: [{
+        attachment_id: 'a', attachment_version: 1, title: 'Plan.xmind',
+        source_sha256: 'source', derived_sha256: 'derived', content: 'Plan\n- branch\n    - leaf',
+      }],
+    })
+    expect(adaptHierarchySource(hierarchy)).toEqual([
+      expect.objectContaining({ raw_path: 'Plan.xmind > branch > leaf', text: 'leaf' }),
     ])
   })
 })

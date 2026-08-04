@@ -3947,3 +3947,15 @@ same fix lifts coverage across the suite going forward.
 ### Security
 
 - **Manual gate closure fails closed.** Optional-only requirements, fabricated template identifiers, self-attested redaction proofs, mismatched artifact kinds, and unresolved evidence references cannot produce a passing closure.
+## [0.16.10.0] - 2026-08-04
+
+### Added
+
+- **Configured Confluence syncs now retain a canonical S1–S5 run journey.** Collision-safe identities, same-run resume/retry attempts, main-output persistence, global locking, bounded 4/2/2 workers, exact phase history, and an explicit `awaiting-review` boundary make repeated release syncs observable and safe.
+- **Release 26.08 now has an XMind-only hierarchical golden candidate set.** Eight feature bundles preserve 30 attachment roots and 4,097 terminal obligations, nine non-XMind pages carry explicit skip dispositions, and a migration manifest retains the former pilot lineage.
+- **A versioned company glossary expands six initial abbreviations with provenance.** DDA, DA, NDE, ICS, NA, and PS use case-insensitive exact-token, longest-first, one-pass expansion while raw hierarchy labels and stable source identities remain unchanged.
+
+### Changed
+
+- **The knowledge dashboard exposes complete sync history and candidate evidence.** Operators can distinguish no-op runs, inspect S1–S5 attempts and blockers, review the regenerated pilot scope, and toggle raw versus expanded hierarchy labels after reload.
+- **Large artifact previews remain bounded while approval digests cover complete files.** Streaming SHA-256 provenance no longer depends on the visible preview prefix.

@@ -8,12 +8,12 @@ export const tags = values => `<span class="tags">${(values ?? []).map(value => 
 
 export const empty = text => `<div class="empty">${escapeHtml(text)}</div>`
 
-const activeRun = state => state.sync && ['queued', 'running'].includes(state.sync.status)
+const activeRun = state => (state.syncRuns ?? []).find(run => ['queued', 'running'].includes(run.status))
 
 export const header = state => `<header class="topbar">
   <div class="brand"><span class="brand-mark">K</span><span><strong>QA Knowledge</strong><small>Corpus operations</small></span></div>
   <div class="top-status">
-    ${badge(state.sync?.status ?? 'ready', activeRun(state) ? 'warn' : 'good')}
+    ${badge(activeRun(state)?.status ?? state.sync?.status ?? 'ready', activeRun(state) ? 'warn' : 'good')}
     ${badge(state.summary.latest_evaluation ? `Eval ${state.summary.latest_evaluation.passed_cases}/${state.summary.latest_evaluation.case_count}` : 'Eval not run', state.summary.latest_evaluation?.passed ? 'good' : '')}
     <button class="theme-toggle" data-action="theme" aria-label="${state.theme === 'light' ? 'Switch to black theme' : 'Switch to white theme'}" aria-pressed="${state.theme === 'light'}"><span aria-hidden="true">${state.theme === 'light' ? '☾' : '☀'}</span></button>
     <button class="primary" data-action="sync" ${activeRun(state) ? 'disabled' : ''}>${activeRun(state) ? 'Syncing…' : `Sync ${escapeHtml(state.release.release)}`}</button>
@@ -22,7 +22,7 @@ export const header = state => `<header class="topbar">
 
 const views = [
   ['overview', 'Overview'], ['release', 'Release inventory'], ['artifacts', 'Knowledge artifacts'],
-  ['evaluation', 'Evaluation'], ['retrieval', 'Retrieval lab'], ['feedback', 'Feedback'], ['usage', 'Usage & Introduction'],
+  ['sync-runs', 'Sync runs'], ['evaluation', 'Evaluation'], ['retrieval', 'Retrieval lab'], ['feedback', 'Feedback'], ['usage', 'Usage & Introduction'],
 ]
 
 export const nav = state => `<nav class="nav" aria-label="Dashboard sections">${views
@@ -30,9 +30,9 @@ export const nav = state => `<nav class="nav" aria-label="Dashboard sections">${
   .join('')}</nav>`
 
 export const syncPanel = state => !state.sync ? '' : `<section class="sync-panel" aria-label="Sync progress">
-  <div><strong>${escapeHtml(state.sync.stage)}</strong><span>${escapeHtml(state.sync.completed)}/${escapeHtml(state.sync.total || '?')} · ${escapeHtml(state.sync.percent)}%</span></div>
-  <progress max="100" value="${escapeHtml(state.sync.percent)}">${escapeHtml(state.sync.percent)}%</progress>
-  <small>Run ${escapeHtml(state.sync.run_id)} · page 4 · attachment 2 · XMind 2 workers</small>
+  <div><strong>${escapeHtml(state.sync.phase_name ?? state.sync.stage ?? state.sync.status)}</strong><span>${escapeHtml(state.sync.completed ?? 0)}/${escapeHtml(state.sync.total || '?')} · ${escapeHtml(state.sync.percent ?? 0)}%</span></div>
+  <progress max="100" value="${escapeHtml(state.sync.percent ?? 0)}">${escapeHtml(state.sync.percent ?? 0)}%</progress>
+  <small>Run ${escapeHtml(state.sync.run_id)} · ${escapeHtml(state.sync.status)} · page 4 · attachment 2 · XMind 2 workers</small>
   ${state.sync.error ? `<p class="error">${escapeHtml(state.sync.error)}</p>` : ''}
   ${['failed', 'partial'].includes(state.sync.status) ? '<button data-action="retry-sync">Retry failed</button>' : ''}
   ${['failed', 'interrupted'].includes(state.sync.status) ? '<button data-action="resume-sync">Resume</button>' : ''}

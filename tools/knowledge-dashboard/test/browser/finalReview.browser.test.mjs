@@ -28,7 +28,11 @@ const renderedContrast = page => page.evaluate(() => {
 test.use({ reducedMotion: 'reduce' })
 test.beforeAll(async () => {
   stateRoot = mkdtempSync(join(tmpdir(), 'knowledge-dashboard-final-review-'))
-  const roots = Object.freeze({ ...createDashboardRoots({ codeRoot: repoRoot, mainRoot: repoRoot }), stateRoot })
+  const roots = Object.freeze({
+    ...createDashboardRoots({ codeRoot: repoRoot, mainRoot: repoRoot }),
+    stateRoot,
+    syncRoot: join(stateRoot, 'sync'),
+  })
   server = await startServer({ testRoots: roots, port: 0, syncMode: 'fixture' })
   baseUrl = `http://127.0.0.1:${server.address().port}`
 })

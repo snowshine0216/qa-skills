@@ -1,10 +1,8 @@
-import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { extname, join } from 'node:path'
-import { readConfinedBytes } from './pathPolicy.mjs'
+import { readConfinedPreview } from './pathPolicy.mjs'
 
 const TEXT_EXTENSIONS = new Set(['.md', '.json', '.txt', '.html', '.csv', '.yaml', '.yml'])
-const digest = bytes => `sha256:${createHash('sha256').update(bytes).digest('hex')}`
 
 const rootFor = ({ repoRoot, knowledgeRoot, sourceId }, artifact) => {
   if (artifact.kind?.startsWith('source-')) return join(knowledgeRoot, 'sources', sourceId)
@@ -19,8 +17,31 @@ const loadIndex = async knowledgeRoot => {
   return parsed
 }
 
+const goldenComponents = [
+  'case.json', 'source-manifest.json', 'source-hierarchy.json', 'coverage-obligations.json',
+  'reference-plan.md', 'glossary-expansions.json', 'adjudication.json',
+]
+
+export const loadPilotArtifacts = async repoRoot => {
+  const base = join(repoRoot, 'skills', 'qa-plan-orchestrator', 'benchmarks', 'knowledge-corpus')
+  const manifest = JSON.parse(await readFile(join(base, 'cases', 'golden-plans.json'), 'utf8'))
+  if (manifest.schema_version !== 2) return []
+  return (await Promise.all(manifest.cases.map(async record => {
+    const source = JSON.parse(await readFile(join(repoRoot, record.path, 'source-manifest.json'), 'utf8'))
+    return goldenComponents.map(component => ({
+      artifact_id: `golden:${record.case_id}:${component}`, kind: 'golden-component', component,
+      status: record.status, case_id: record.case_id, page_id: source.page_id,
+      path: join(record.path, component), source_snapshot: manifest.source_snapshot_id,
+      glossary_snapshot: manifest.glossary_snapshot_digest,
+    }))
+  }))).flat().sort((left, right) => left.artifact_id.localeCompare(right.artifact_id))
+}
+
 export function createArtifactReader(context) {
-  const list = async () => (await loadIndex(context.knowledgeRoot)).artifacts
+  const list = async () => [
+    ...(await loadIndex(context.knowledgeRoot)).artifacts,
+    ...(await loadPilotArtifacts(context.repoRoot)),
+  ].sort((left, right) => left.artifact_id.localeCompare(right.artifact_id))
   const get = async artifactId => {
     const artifact = (await list()).find(item => item.artifact_id === artifactId)
     if (!artifact) throw new Error(`Unknown artifact "${artifactId}"`)
@@ -29,13 +50,16 @@ export function createArtifactReader(context) {
   const preview = async artifactId => {
     const artifact = await get(artifactId)
     if (!artifact.path) return { ...artifact, digest: null, content: null, preview_kind: 'metadata' }
-    const bytes = await readConfinedBytes(rootFor(context, artifact), artifact.path)
+    const preview = await readConfinedPreview(rootFor(context, artifact), artifact.path)
+    const bytes = preview.bytes
     const isText = TEXT_EXTENSIONS.has(extname(artifact.path).toLowerCase())
     return {
       ...artifact,
-      digest: digest(bytes),
+      digest: preview.digest,
       content: isText ? bytes.toString('utf8') : null,
       bytes: bytes.length,
+      total_bytes: preview.totalBytes,
+      truncated: preview.truncated,
       preview_kind: isText ? 'text' : 'binary-metadata',
     }
   }

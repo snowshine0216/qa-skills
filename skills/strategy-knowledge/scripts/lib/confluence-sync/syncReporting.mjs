@@ -14,7 +14,7 @@ const buildReport = ({ context, run, execution, committed, ingestion, corpus }) 
   return {
     schema_version: 1, run_id: run.runId, source_id: context.source.id, release: context.release,
     mode: run.mode ?? 'sync',
-    status: counts.unresolved_failures + counts.unresolved_xmind_failures === 0 ? 'complete' : 'partial',
+    status: counts.unresolved_failures + counts.unresolved_xmind_failures === 0 ? 'awaiting-review' : 'partial',
     snapshot_id: committed.manifest.snapshot_id, counts, attachments: ingestion.counts,
     attachment_inventory: ingestion.records,
     corpus: corpus.summary,

@@ -1,79 +1,131 @@
-import { randomUUID } from 'node:crypto'
-import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { createAttemptId, createRunId } from '../../../skills/strategy-knowledge/scripts/lib/runIdentity.mjs'
+import { createSyncOperationLock } from './syncOperationLock.mjs'
+import { createSyncRunStore } from './syncRunStore.mjs'
 
 const activeStatuses = new Set(['queued', 'running'])
 const configuredKey = input => `${input.source_id}/${input.release}`
-const runPath = (root, id) => join(root, `${id}.json`)
-const writeRun = (root, run) => writeFile(runPath(root, run.run_id), `${JSON.stringify(run, null, 2)}\n`)
+const phaseDefinitions = [
+  ['S1', 'Freeze scope'], ['S2', 'Mirror evidence'], ['S3', 'Convert and diagnose'],
+  ['S4', 'Derive candidates'], ['S5', 'Index and finalize'],
+]
+const initialPhases = () => phaseDefinitions.map(([phase_id, phase_name]) => ({ phase_id, phase_name, status: 'pending', completed: 0, total: 0 }))
+const eventFor = (run, type, at, detail = {}) => ({ schema_version: 1, run_id: run.run_id, attempt_id: run.attempts.at(-1)?.attempt_id, type, at, ...detail })
 
-const loadRuns = async root => {
-  let names = []
-  try { names = await readdir(root) } catch (error) { if (error.code !== 'ENOENT') throw error }
-  const rows = await Promise.all(names.filter(name => name.endsWith('.json')).map(async name => JSON.parse(await readFile(join(root, name), 'utf8'))))
-  return new Map(rows.map(run => [run.run_id, run]))
+const updatePhase = (phases, patch) => {
+  const activeIndex = phases.findIndex(phase => phase.phase_id === patch.phase_id)
+  return phases.map((phase, index) => {
+    if (index < activeIndex) return { ...phase, status: 'complete' }
+    if (index === activeIndex) return { ...phase, ...patch, status: patch.status ?? 'running' }
+    return phase
+  })
 }
 
-const interruptActiveRuns = async (root, runs) => Promise.all([...runs.values()]
-  .filter(run => activeStatuses.has(run.status))
-  .map(async run => {
-    const interrupted = { ...run, status: 'interrupted', updated_at: new Date().toISOString() }
-    runs.set(run.run_id, interrupted)
-    await writeRun(root, interrupted)
-  }))
+const closeVisitedPhases = phases => phases.map(phase => (
+  phase.status === 'running' ? { ...phase, status: 'complete' } : phase
+))
 
-const createExecutor = ({ get, persist, adapter }) => async (run, mode) => {
-  const update = async patch => {
-    const current = await get(run.run_id)
-    if ((patch.percent ?? current.percent) < current.percent) throw new Error('Sync progress must be monotonic')
-    const base = { ...current, ...patch, status: 'running', updated_at: new Date().toISOString() }
-    const next = { ...base, progress_history: [...current.progress_history, { stage: base.stage, percent: base.percent, completed: base.completed, at: base.updated_at }] }
-    await persist(next)
-  }
+const appendAttempt = (run, mode, at) => {
+  const attempt = { attempt_id: createAttemptId(run.run_id, run.attempts.length + 1), mode, status: 'queued', started_at: at, ended_at: null }
+  return { ...run, attempts: [...run.attempts, attempt], status: 'queued', error: null, updated_at: at }
+}
+
+const finishAttempt = (run, status, at, error = null) => ({
+  ...run, status, error, updated_at: at,
+  attempts: run.attempts.map((attempt, index) => index === run.attempts.length - 1
+    ? { ...attempt, status, ended_at: at, error }
+    : attempt),
+})
+
+const createPersistence = ({ store, journal }) => async (run, type, detail = {}) => {
+  const saved = await store.save(run)
+  const event = eventFor(saved, type, saved.updated_at, detail)
+  await store.appendEvent(saved.run_id, event)
+  await journal?.append?.(event)
+  return saved
+}
+
+const createExecutor = ({ store, adapter, persist, timestamp }) => async (initial, mode, lease) => {
+  const get = runId => store.get(runId)
   try {
-    const result = await adapter({ ...run, mode, update })
-    const current = await get(run.run_id)
-    const base = { ...current, ...result, updated_at: new Date().toISOString() }
-    const ended = { ...base, progress_history: [...current.progress_history, { stage: base.stage, percent: base.percent, completed: base.completed, at: base.updated_at }] }
-    await persist(ended)
+    let current = await get(initial.run_id)
+    current = await persist({ ...current, status: 'running', updated_at: timestamp() }, 'attempt-started', { mode })
+    const update = async patch => {
+      const live = await get(initial.run_id)
+      const phases = patch.phase_id ? updatePhase(live.phases, patch) : live.phases
+      await persist({ ...live, ...patch, phases, status: 'running', updated_at: timestamp() }, 'phase-progress', patch)
+    }
+    const result = await adapter({ ...current, mode, runDir: `${store.syncRoot}/runs/${current.run_id}`, operationLease: lease, update })
+    const live = await get(initial.run_id)
+    const terminal = result.status ?? 'awaiting-review'
+    const finished = { ...live, ...result, phases: closeVisitedPhases(live.phases) }
+    await persist(finishAttempt(finished, terminal, timestamp()), 'attempt-finished', { status: terminal })
   } catch (error) {
-    const current = await get(run.run_id)
-    await persist({ ...current, status: 'failed', error: error.message, updated_at: new Date().toISOString() })
-  }
+    const live = await get(initial.run_id)
+    await persist(finishAttempt(live, 'failed', timestamp(), error.message), 'attempt-failed', { error: error.message })
+  } finally { await lease.release() }
 }
 
-export async function createSyncRunRegistry({ stateRoot, configured, adapter }) {
-  await mkdir(stateRoot, { recursive: true })
-  const runs = await loadRuns(stateRoot)
-  await interruptActiveRuns(stateRoot, runs)
-  const allowed = new Set(configured.map(configuredKey))
-  const persist = async run => { runs.set(run.run_id, run); await writeRun(stateRoot, run); return run }
-  const get = async id => {
-    const run = runs.get(id)
-    if (!run) throw new Error(`Unknown sync run "${id}"`)
-    return run
+const track = (executions, promise) => {
+  executions.add(promise)
+  void promise.finally(() => executions.delete(promise))
+}
+
+const createStarter = ({ allowed, identity, now, lock, store, persist, execute, executions, timestamp }) => async input => {
+  if (!allowed.has(configuredKey(input))) throw new Error('Only configured source releases can be synchronized')
+  const runId = identity({ sourceId: input.source_id, release: input.release, now })
+  const lease = await lock.acquire({ runId, mode: 'start' })
+  try {
+    const prior = (await store.list()).find(run => configuredKey(run) === configuredKey(input))
+    await store.reserve(runId)
+    const created = timestamp()
+    const base = {
+      schema_version: 2, run_id: runId, ...input, status: 'queued', phases: initialPhases(), attempts: [],
+      blockers: [], artifacts: [], previous_run_id: prior?.run_id ?? null, created_at: created, updated_at: created,
+    }
+    const attempted = appendAttempt(base, 'start', created)
+    await persist(attempted, 'run-created', { mode: 'start' })
+    track(executions, execute(attempted, 'start', lease))
+    return attempted
+  } catch (error) { await lease.release(); throw error }
+}
+
+const listWithLatest = async store => {
+  const rows = await store.list()
+  const latest = new Set(rows.reduce((values, run) => {
+    const key = configuredKey(run)
+    return values.some(value => value.key === key) ? values : [...values, { key, run_id: run.run_id }]
+  }, []).map(value => value.run_id))
+  return rows.map(run => ({ ...run, is_latest: latest.has(run.run_id) }))
+}
+
+export async function createSyncRunRegistry({ roots, configured, adapter, operationLock, journal, identity = createRunId, now = () => new Date() }) {
+  const store = await createSyncRunStore(roots.syncRoot)
+  const lock = operationLock ?? createSyncOperationLock({ syncRoot: roots.syncRoot })
+  const executions = new Set()
+  const timestamp = () => now().toISOString()
+  const persist = createPersistence({ store, journal })
+  const execute = createExecutor({ store, adapter, persist, timestamp })
+  const start = createStarter({
+    allowed: new Set(configured.map(configuredKey)), identity, now, lock, store,
+    persist, execute, executions, timestamp,
+  })
+  const get = runId => store.get(runId)
+  const launch = async (run, mode) => {
+    const lease = await lock.acquire({ runId: run.run_id, mode })
+    const attempted = appendAttempt(run, mode, timestamp())
+    await persist(attempted, 'attempt-queued', { mode })
+    track(executions, execute(attempted, mode, lease))
+    return attempted
   }
-  const execute = createExecutor({ get, persist, adapter })
-  const start = async input => {
-    if (!allowed.has(configuredKey(input))) throw new Error('Only configured source releases can be synchronized')
-    const duplicate = [...runs.values()].find(run => configuredKey(run) === configuredKey(input) && activeStatuses.has(run.status))
-    if (duplicate) throw new Error(`An active sync already exists: ${duplicate.run_id}`)
-    const created = new Date().toISOString()
-    const run = await persist({
-      schema_version: 1, run_id: randomUUID(), source_id: input.source_id, release: input.release,
-      status: 'queued', stage: 'queued', percent: 0, completed: 0, total: 0, blockers: [],
-      created_at: created, updated_at: created, progress_history: [{ stage: 'queued', percent: 0, completed: 0, at: created }],
-    })
-    void execute(run, 'start')
-    return run
-  }
-  const restart = async (id, mode) => {
-    const run = await get(id)
+  const restart = async (runId, mode) => {
+    const run = await get(runId)
     if (activeStatuses.has(run.status)) throw new Error('Sync run is already active')
-    const resumed = await persist({ ...run, status: 'queued', error: null, updated_at: new Date().toISOString() })
-    void execute(resumed, mode)
-    return resumed
+    return launch(run, mode)
   }
-  const list = async () => [...runs.values()].sort((left, right) => right.created_at.localeCompare(left.created_at))
-  return { start, get, list, resume: id => restart(id, 'resume'), retryFailed: id => restart(id, 'retry-failed') }
+  const list = () => listWithLatest(store)
+  const waitForIdle = () => Promise.all([...executions])
+  return {
+    start, get, list, waitForIdle,
+    resume: runId => restart(runId, 'resume'), retryFailed: runId => restart(runId, 'retry-failed'),
+  }
 }

@@ -447,7 +447,7 @@ API additions:
 - [x] Add suite explanations, exact output files, `Run evaluation`, `Refresh results`, and `Open Usage & Introduction`; the run control remains implemented in Stage 4.
 - [x] Capture the real precondition with a read-only probe: main `output/knowledge-corpus` is absent. If it is unexpectedly non-empty, stop with `AUTONOMY-STOP` instead of deleting or moving it.
 - [x] Launch from the linked worktree and capture Playwright empty-state, Usage, Overview, Inventory, and root-provenance evidence under main output.
-- [ ] Open, review, merge the stage PR, and record PR/merge commit plus all evidence in the stage document.
+- [x] Open, review, merge the stage PR, and record PR/merge commit plus all evidence in the stage document.
 
 **Verification — automated (blocking):**
 
@@ -488,19 +488,19 @@ API additions:
 
 **Tasks:**
 
-- [ ] Add failing tests for shared collision-safe run IDs, path safety, same-millisecond uniqueness, and CLI/dashboard parity.
-- [ ] Migrate new run state to `output/strategy-knowledge/confluence-sync/runs/<run-id>` and create deterministic history/latest indexes without deleting legacy directories.
-- [ ] Preserve one logical run ID across resume/retry and add immutable attempt IDs/events.
-- [ ] Name and persist S1–S5 transitions exactly as defined in this plan; expose per-phase totals, worker use, failures, output artifacts, and stop boundary.
-- [ ] Enforce one global sync operation lock. Allow configured pages within the run to use 4/2/2 bounded workers.
-- [ ] End a successful sync as `awaiting-review`; never call apply-feedback, XF promotion, golden admission, baseline mutation, or evaluation.
-- [ ] Implement the initial versioned glossary and exact-token expansion rules for DDA, DA, NDE, ICS, NA, and PS; stamp every derived artifact with the glossary snapshot digest and matched entry versions.
-- [ ] Preserve each XMind attachment as a root in `source-hierarchy.json`; derive stable leaf IDs/paths from the tree and require node-role plus terminal-leaf disposition for admission.
-- [ ] Generate one golden disposition per page. Bundle all usable XMind roots into one feature candidate; mark non-XMind pages `skipped:no-xmind-source`; never create page-summary or Markdown golden candidates.
-- [ ] Replace the active hand-written pilot manifest with regenerated candidates for the eight XMind-backed `26.08` pages. Archive former pilot cases through a migration manifest; do not delete historical case bytes.
-- [ ] Show all runs, latest markers, snapshot/no-op relationship, attempt history, S1–S5 timeline, blockers, and generated-artifact count in the dashboard.
-- [ ] Run one full configured release to S5 so at least one release is present in the knowledge inventory; run it unchanged again to prove independent run history and idempotent source snapshot.
-- [ ] Capture an XMind partial fixture showing unaffected items reach S4/S5 while the failed golden candidate remains blocked with recovery guidance.
+- [x] Add failing tests for shared collision-safe run IDs, path safety, same-millisecond uniqueness, and CLI/dashboard parity.
+- [x] Migrate new run state to `output/strategy-knowledge/confluence-sync/runs/<run-id>` and create deterministic history/latest indexes without deleting legacy directories.
+- [x] Preserve one logical run ID across resume/retry and add immutable attempt IDs/events.
+- [x] Name and persist S1–S5 transitions exactly as defined in this plan; expose per-phase totals, worker use, failures, output artifacts, and stop boundary.
+- [x] Enforce one global sync operation lock. Allow configured pages within the run to use 4/2/2 bounded workers.
+- [x] End a successful sync as `awaiting-review`; never call apply-feedback, XF promotion, golden admission, baseline mutation, or evaluation.
+- [x] Implement the initial versioned glossary and exact-token expansion rules for DDA, DA, NDE, ICS, NA, and PS; stamp every derived artifact with the glossary snapshot digest and matched entry versions.
+- [x] Preserve each XMind attachment as a root in `source-hierarchy.json`; derive stable leaf IDs/paths from the tree and require node-role plus terminal-leaf disposition for admission.
+- [x] Generate one golden disposition per page. Bundle all usable XMind roots into one feature candidate; mark non-XMind pages `skipped:no-xmind-source`; never create page-summary or Markdown golden candidates.
+- [x] Replace the active hand-written pilot manifest with regenerated candidates for the eight XMind-backed `26.08` pages. Archive former pilot cases through a migration manifest; do not delete historical case bytes.
+- [x] Show all runs, latest markers, snapshot/no-op relationship, attempt history, S1–S5 timeline, blockers, and generated-artifact count in the dashboard.
+- [x] Run one full configured release to S5 so at least one release is present in the knowledge inventory; run it unchanged again to prove independent run history and idempotent source snapshot.
+- [x] Capture an XMind partial fixture showing unaffected items reach S4/S5 while the failed golden candidate remains blocked with recovery guidance.
 - [ ] Open, review, merge the stage PR, and record the evidence.
 
 **Verification — automated (blocking):**

@@ -2,7 +2,8 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { readConfinedText } from '../lib/pathPolicy.mjs'
+import { createHash } from 'node:crypto'
+import { readConfinedPreview, readConfinedText } from '../lib/pathPolicy.mjs'
 
 const roots = []
 const freshRoot = () => {
@@ -36,5 +37,15 @@ describe('readConfinedText', () => {
     const root = freshRoot()
     writeFileSync(join(root, 'large.md'), 'x'.repeat(33))
     await expect(readConfinedText(root, 'large.md', { maxBytes: 32 })).rejects.toThrow(/32 bytes/i)
+  })
+
+  it('bounds visible bytes while digesting the complete artifact', async () => {
+    const root = freshRoot()
+    const body = '0123456789'.repeat(20)
+    writeFileSync(join(root, 'large.md'), body)
+    const preview = await readConfinedPreview(root, 'large.md', { maxBytes: 32 })
+    const expected = `sha256:${createHash('sha256').update(body).digest('hex')}`
+    expect(preview).toMatchObject({ totalBytes: 200, truncated: true, digest: expected })
+    expect(preview.bytes).toHaveLength(32)
   })
 })

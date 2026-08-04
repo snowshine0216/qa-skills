@@ -1,0 +1,30 @@
+{
+  "glossary_snapshot_digest": "sha256:51ccc92a774a0404244cfb988c0a7295ee40ddd633d07129e779e3b2e4eda4c7",
+  "matches": [
+    {
+      "abbreviation": "ICS",
+      "entry_id": "company-abbreviation-ics",
+      "matched_text": "ICS",
+      "node_id": "N-53c033c44ca165129db7",
+      "offset": 0,
+      "version": 1
+    },
+    {
+      "abbreviation": "ICS",
+      "entry_id": "company-abbreviation-ics",
+      "matched_text": "ICS",
+      "node_id": "N-6dfed9a3119da7150ca1",
+      "offset": 0,
+      "version": 1
+    },
+    {
+      "abbreviation": "NA",
+      "entry_id": "company-abbreviation-na",
+      "matched_text": "NA",
+      "node_id": "N-8d6a9c3e5f4298be34b1",
+      "offset": 0,
+      "version": 1
+    }
+  ],
+  "schema_version": 1
+}

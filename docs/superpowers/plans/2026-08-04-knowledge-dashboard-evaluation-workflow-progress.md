@@ -6,10 +6,16 @@ This ledger is the durable cross-stage record for the implementation plan. Each 
 
 | Stage | Milestone | State | Pull request | Merge commit | Evidence |
 |---|---|---|---|---|---|
-| 1 | Main-root authority and genuine empty evaluation | PR open; merge in progress | [#627](https://github.com/xuyin_mstr/qa-skills/pull/627) | Recorded after merge | [Stage 1](evidence/knowledge-dashboard-evaluation-workflow/stage-1.md) |
-| 2 | Canonical sync runs and S1–S5 journey | Pending | — | — | Stage document created during implementation |
+| 1 | Main-root authority and genuine empty evaluation | Merged | [#627](https://github.com/xuyin_mstr/qa-skills/pull/627) | `4e4b61da21007fb1f5a17582e91c0b6f1f70ce7c` | [Stage 1](evidence/knowledge-dashboard-evaluation-workflow/stage-1.md) |
+| 2 | Canonical sync runs and S1–S5 journey | Verified; ready for PR | — | — | [Stage 2](evidence/knowledge-dashboard-evaluation-workflow/stage-2.md) |
 | 3 | Review bundles, governed glossary, and journey journal | Pending | — | — | Stage document created during implementation |
 | 4 | Evaluation execution, historical import, documentation, and final verification | Pending | — | — | Stage document created during implementation |
+
+## Stage 2 rebase evidence
+
+- On 2026-08-04, `codex/knowledge-dashboard-eval-s2` preserved its in-progress run-identity files, fetched and pruned `origin`, and rebased successfully onto `origin/main`.
+- `origin/main` was still the merged Stage 1 commit `4e4b61da21007fb1f5a17582e91c0b6f1f70ce7c`; no conflict or base change was required.
+- The in-progress files were restored after the rebase and the stash was dropped.
 
 ## Rebase evidence
 

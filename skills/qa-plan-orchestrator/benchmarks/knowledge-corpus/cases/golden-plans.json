@@ -1,20 +1,145 @@
 {
-  "schema_version": 1,
-  "suite": "golden",
-  "gates": {
-    "p0_p1_recall": 1,
-    "unsupported_scenario_rate_max": 0.05,
-    "duplicate_rate_max": 0.05,
-    "leakage_violations": 0
-  },
   "cases": [
-    { "case_id": "BCIN-7289", "status": "approved", "baseline": { "overall_recall": 1 }, "facet_coverage": { "execution_planes": ["client", "server"], "client_surfaces": ["workstation-native", "workstation-embedded"], "backend_components": ["intelligence-server"], "product_objects": ["report"], "quality_dimensions": ["e2e", "recovery", "regression"] } },
-    { "case_id": "BCIN-976", "status": "approved", "baseline": { "overall_recall": 1 }, "facet_coverage": { "execution_planes": ["client", "server"], "client_surfaces": ["library-web"], "backend_components": ["intelligence-server"], "product_objects": ["report"], "quality_dimensions": ["security", "compatibility", "regression"] } },
-    { "case_id": "BCFR-3801", "status": "approved", "baseline": { "overall_recall": 1 }, "facet_coverage": { "execution_planes": ["client", "server"], "client_surfaces": ["library-web", "mobile"], "backend_components": ["intelligence-server"], "product_objects": ["dashboard"], "quality_dimensions": ["performance", "recovery", "regression"] } },
-    { "case_id": "BCED-4945", "status": "approved", "baseline": { "overall_recall": 1 }, "facet_coverage": { "execution_planes": ["client", "server"], "client_surfaces": ["library-web"], "backend_components": ["intelligence-server"], "product_objects": ["prompt"], "quality_dimensions": ["security", "accessibility", "recovery"] } },
-    { "case_id": "BCIN-2681", "status": "approved", "baseline": { "overall_recall": 1 }, "facet_coverage": { "execution_planes": ["client", "server"], "client_surfaces": ["library-web"], "backend_components": ["library-server", "modeling-service"], "product_objects": ["application"], "quality_dimensions": ["i18n", "compatibility", "recovery"] } },
-    { "case_id": "BCIN-8337", "status": "candidate", "baseline": null },
-    { "case_id": "BCIN-8194", "status": "candidate", "baseline": null },
-    { "case_id": "BCIN-8211", "status": "candidate", "baseline": null }
-  ]
+    {
+      "baseline": null,
+      "case_id": "BCVE-6124",
+      "leaves": 212,
+      "path": "skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/candidates/BCVE-6124",
+      "roots": 1,
+      "source_kind": "xmindmark",
+      "status": "candidate"
+    },
+    {
+      "baseline": null,
+      "case_id": "BCED-1804",
+      "leaves": 325,
+      "path": "skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/candidates/BCED-1804",
+      "roots": 2,
+      "source_kind": "xmindmark",
+      "status": "candidate"
+    },
+    {
+      "baseline": null,
+      "case_id": "BCVE-5671",
+      "leaves": 350,
+      "path": "skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/candidates/BCVE-5671",
+      "roots": 3,
+      "source_kind": "xmindmark",
+      "status": "candidate"
+    },
+    {
+      "baseline": null,
+      "case_id": "BCVE-8235",
+      "leaves": 236,
+      "path": "skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/candidates/BCVE-8235",
+      "roots": 2,
+      "source_kind": "xmindmark",
+      "status": "candidate"
+    },
+    {
+      "baseline": null,
+      "case_id": "BCFR-4963",
+      "leaves": 118,
+      "path": "skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/candidates/BCFR-4963",
+      "roots": 1,
+      "source_kind": "xmindmark",
+      "status": "candidate"
+    },
+    {
+      "baseline": null,
+      "case_id": "BCVE-6862",
+      "leaves": 29,
+      "path": "skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/candidates/BCVE-6862",
+      "roots": 1,
+      "source_kind": "xmindmark",
+      "status": "candidate"
+    },
+    {
+      "baseline": null,
+      "case_id": "BCED-5432",
+      "leaves": 1411,
+      "path": "skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/candidates/BCED-5432",
+      "roots": 10,
+      "source_kind": "xmindmark",
+      "status": "candidate"
+    },
+    {
+      "baseline": null,
+      "case_id": "BCDA-10101",
+      "leaves": 1416,
+      "path": "skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/candidates/BCDA-10101",
+      "roots": 10,
+      "source_kind": "xmindmark",
+      "status": "candidate"
+    }
+  ],
+  "gates": {
+    "duplicate_rate_max": 0.05,
+    "leakage_violations": 0,
+    "p0_p1_recall": 1,
+    "unsupported_scenario_rate_max": 0.05
+  },
+  "glossary_snapshot_digest": "sha256:51ccc92a774a0404244cfb988c0a7295ee40ddd633d07129e779e3b2e4eda4c7",
+  "migration": "skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/migrations/2026-08-04-xmind-only-pilot.json",
+  "policy": "xmind-only-hierarchical-v2",
+  "release": "26.08",
+  "schema_version": 2,
+  "skips": [
+    {
+      "case_id": "BCFR-3565",
+      "page_id": "6437175684",
+      "skip_reason": "no-xmind-source",
+      "status": "skipped"
+    },
+    {
+      "case_id": "BCDA-8903",
+      "page_id": "6452708442",
+      "skip_reason": "no-xmind-source",
+      "status": "skipped"
+    },
+    {
+      "case_id": "BCDA-1142",
+      "page_id": "6459228488",
+      "skip_reason": "no-xmind-source",
+      "status": "skipped"
+    },
+    {
+      "case_id": "BCIN-8038",
+      "page_id": "6506250359",
+      "skip_reason": "no-xmind-source",
+      "status": "skipped"
+    },
+    {
+      "case_id": "BCIN-8171",
+      "page_id": "6516146372",
+      "skip_reason": "no-xmind-source",
+      "status": "skipped"
+    },
+    {
+      "case_id": "BCIN-6827",
+      "page_id": "6520274978",
+      "skip_reason": "no-xmind-source",
+      "status": "skipped"
+    },
+    {
+      "case_id": "BCIN-8324",
+      "page_id": "6526501095",
+      "skip_reason": "no-xmind-source",
+      "status": "skipped"
+    },
+    {
+      "case_id": "BCIN-8194",
+      "page_id": "6526501306",
+      "skip_reason": "no-xmind-source",
+      "status": "skipped"
+    },
+    {
+      "case_id": "BCIN-8337",
+      "page_id": "6534103062",
+      "skip_reason": "no-xmind-source",
+      "status": "skipped"
+    }
+  ],
+  "source_snapshot_id": "sha256:9afa3c0dbf96f1da4f0894c76cebe711749d69a1d21482de0cd628470b66cf8f",
+  "suite": "golden"
 }

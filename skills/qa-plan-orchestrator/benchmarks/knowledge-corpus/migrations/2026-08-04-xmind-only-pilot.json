@@ -1,0 +1,104 @@
+{
+  "migration_id": "2026-08-04-xmind-only-pilot",
+  "new_manifest_digest": "sha256:d6a5b155e0d12c8905703e05ef80a9c718fb40a6f899a7a415f9c3a88a675962",
+  "old_manifest_digest": "sha256:c29498ab0967700c1ecde7ee274308605797b04981e17a86b41ac7ab46c4f758",
+  "retained": [
+    {
+      "case_id": "BCIN-7289",
+      "disposition": "no-xmind-source",
+      "files": {
+        "case.json": "sha256:7dd0b460abbe98c9294d3b240c7c78257a14b7e24180a6ba0ce22e5f9a251b87",
+        "coverage-obligations.json": "sha256:607f327c6a8b75f8de380034c0bacf5d1f15cff33315a44f729886143aa634ca",
+        "reference-plan.md": "sha256:494d5556946c207d024d9c57e8ddfc3d10458da428c9799ad8c24ab4f0304cfb",
+        "source-manifest.json": "sha256:3c4ba8bb4e36e6038294ef310a158295c1406fb371893cd423036084f3b99086"
+      },
+      "previous_status": "approved",
+      "retained_path": "skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/corpus/BCIN-7289"
+    },
+    {
+      "case_id": "BCIN-976",
+      "disposition": "no-xmind-source",
+      "files": {
+        "case.json": "sha256:299e6c798c8634127cb4957f9aaa7ab8124b263eeb7a8b88b2c26c9116fd4274",
+        "coverage-obligations.json": "sha256:2486e8f81ad365d7006be507f0bfdf5aec12f25303900249cf05a47eaed8408a",
+        "reference-plan.md": "sha256:8d6bb1525581283bbd94e2398cf5d0af3defca35103351c6c8c30ca550261180",
+        "source-manifest.json": "sha256:ebe536a0893ea641e9865d8ca613ee66b7a99193eec30bf4e3ab5c435e5a7634"
+      },
+      "previous_status": "approved",
+      "retained_path": "skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/corpus/BCIN-976"
+    },
+    {
+      "case_id": "BCFR-3801",
+      "disposition": "outside-pilot-release",
+      "files": {
+        "case.json": "sha256:ebd98ac9b39a9c8d84093170d310858571d65f77bfdee29c1c71b88e2f99088a",
+        "coverage-obligations.json": "sha256:b6c0b16418c0066b11e5442a2167a7495e0f074831154acae074472a750d253e",
+        "reference-plan.md": "sha256:d4052faba909f469b7cff70b7e63d0121355fca79743ca2151526da7cb2aea4f",
+        "source-manifest.json": "sha256:85b96019496533ff6d66b88370f371f8be11107bbc60274aa1a5afe9c88430a9"
+      },
+      "previous_status": "approved",
+      "retained_path": "skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/corpus/BCFR-3801"
+    },
+    {
+      "case_id": "BCED-4945",
+      "disposition": "no-xmind-source",
+      "files": {
+        "case.json": "sha256:8cdcf4709e7c300e87b4d46aa4f076170e9ae524ed19b20277daa86de0dd0f03",
+        "coverage-obligations.json": "sha256:f17f4c59d3d6dc716b491d783a41e3f7d74a38b72e015b26031245f26a2f400d",
+        "reference-plan.md": "sha256:b8656266382f29a5ad5c70abce42f93927d7c838f6b6d9af1f243ad3d66a88a4",
+        "source-manifest.json": "sha256:5d36000c1991605e0aa0fe8076f28d9925bdfde1f59c0cab85852e99229f86b9"
+      },
+      "previous_status": "approved",
+      "retained_path": "skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/corpus/BCED-4945"
+    },
+    {
+      "case_id": "BCIN-2681",
+      "disposition": "no-xmind-source",
+      "files": {
+        "case.json": "sha256:476f0999d824dbbdafb296421c715ac6fc38709ca0c31c4c2a1ddb4c2b16da44",
+        "coverage-obligations.json": "sha256:1df5874e1e3fccbb487781c994c91455b9e7320a9a1b059f0cb09bbcaf2d885f",
+        "reference-plan.md": "sha256:cb49774019e9bf7bc7629638cbc08bb0a579ab8e832f1990127236073acab8cc",
+        "source-manifest.json": "sha256:53df97347895f152d5a3db7b15d86d30cb1bea94ea46f9f5ebe7a974395ace4b"
+      },
+      "previous_status": "approved",
+      "retained_path": "skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/corpus/BCIN-2681"
+    },
+    {
+      "case_id": "BCIN-8337",
+      "disposition": "no-xmind-source",
+      "files": {
+        "case.json": "sha256:423246f79dc49dc9c2af85e8613ff472765e610e14b24e4a048e08001c5cdb00",
+        "coverage-obligations.json": "sha256:d2c1b51c36a735ee713e8595c5d2ccbe3d66a0d7f86b2b77ef8088d9738b2609",
+        "reference-plan.md": "sha256:a2e4c49a00b86fe35005865b2e2f77db7d858fbfc72881ff29a1cda6b7525dda",
+        "source-manifest.json": "sha256:4e06610ab2bfb7504549d4e28dafa311ac5a5628463a9730de08671e16c4dfdd"
+      },
+      "previous_status": "candidate",
+      "retained_path": "skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/candidates/BCIN-8337"
+    },
+    {
+      "case_id": "BCIN-8194",
+      "disposition": "no-xmind-source",
+      "files": {
+        "case.json": "sha256:9ee9bd29c0fe56f6f370974a4850aa85c79c554089b65acdbc3f0cca04039f7e",
+        "coverage-obligations.json": "sha256:3c5b76074ba0c0d5685aadc91cc10ff7c0a19b6185d62e9256bcaf07a219320d",
+        "reference-plan.md": "sha256:4438ba158e75c6c1216c59f0135d59faecea6014c8fb838e1e0fcf7e6c70ad6b",
+        "source-manifest.json": "sha256:dd7c1ca1687a5c67b79327746deca1bba55e3fd8e6e416da0d12f0ddb6e821a6"
+      },
+      "previous_status": "candidate",
+      "retained_path": "skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/candidates/BCIN-8194"
+    },
+    {
+      "case_id": "BCIN-8211",
+      "disposition": "no-xmind-source",
+      "files": {
+        "case.json": "sha256:02d21b9155adba1d450f0149e147621184d665f71331c4f7fd2e4fed6b124db1",
+        "coverage-obligations.json": "sha256:5fb0464bbbee2ce8c0405e612a7661be8268e04d7693287fb9eba28b6a8046ed",
+        "reference-plan.md": "sha256:22a54420b801870e9b0d0b1c8a6e6f89dde2a252fd757664030b3ab5248f879c",
+        "source-manifest.json": "sha256:798bbac43e954fa6e1325d8ecb7e371b01195bc009bf4a3116039b08ee4c54b5"
+      },
+      "previous_status": "candidate",
+      "retained_path": "skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/candidates/BCIN-8211"
+    }
+  ],
+  "schema_version": 1
+}

@@ -12,7 +12,12 @@ const repoRoot = resolve(import.meta.dirname, '..', '..', '..')
 const mainRoot = resolveMainWorktreeRoot({ allowFallback: false })
 const defaultOutput = resolveAuthoritativeOutputPath(mainRoot, 'verification', 'confluence-corpus', 's7', 'a11y.json')
 const output = index === -1 ? defaultOutput : assertMainOwnedPath(mainRoot, resolve(process.argv[index + 1]))
-const roots = Object.freeze({ ...createDashboardRoots({ codeRoot: repoRoot, mainRoot }), stateRoot: join(dirname(output), '.a11y-state') })
+const stateRoot = join(dirname(output), '.a11y-state')
+const roots = Object.freeze({
+  ...createDashboardRoots({ codeRoot: repoRoot, mainRoot }),
+  stateRoot,
+  syncRoot: join(stateRoot, 'sync'),
+})
 const server = await startServer({ testRoots: roots, port: 0, syncMode: 'fixture' })
 const baseUrl = `http://127.0.0.1:${server.address().port}`
 const views = ['Overview', 'Release inventory', 'Knowledge artifacts', 'Evaluation', 'Retrieval lab', 'Feedback', 'Usage & Introduction']

@@ -112,7 +112,7 @@ describe('XMind recovery policy', () => {
       release: '26.08', waivers: [waiver],
     })
 
-    expect(result.report.status).toBe('complete')
+    expect(result.report.status).toBe('awaiting-review')
     expect(result.report.attachments).toMatchObject({ waived: 1, unresolved_xmind: 0 })
     expect(result.ingestion.records.find(record => record.attachment_id === 'a2')).toMatchObject({
       status: 'rejected', gate_resolution: 'approved-waiver', release_gate_impact: false,

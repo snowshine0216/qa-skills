@@ -38,11 +38,15 @@ describe('dashboard readers over the committed corpus', () => {
   it('lists every indexed artifact and previews content by stable ID', async () => {
     const reader = createArtifactReader({ repoRoot, knowledgeRoot, sourceId: 'cqt-feature-qa' })
     const artifacts = await reader.list()
-    expect(artifacts).toHaveLength(132)
+    expect(artifacts).toHaveLength(188)
     const page = artifacts.find(item => item.kind === 'source-page')
     const preview = await reader.preview(page.artifact_id)
     expect(preview).toMatchObject({ artifact_id: page.artifact_id, digest: expect.stringMatching(/^sha256:/) })
     expect(preview.content.length).toBeGreaterThan(40)
+    const hierarchy = artifacts.find(item => item.artifact_id === 'golden:BCFR-4963:source-hierarchy.json')
+    const hierarchyPreview = await reader.preview(hierarchy.artifact_id)
+    expect(hierarchyPreview).toMatchObject({ preview_kind: 'text', truncated: false })
+    expect(hierarchyPreview.content).toContain('Direct Data Access')
     await expect(reader.preview('../unknown')).rejects.toThrow(/unknown artifact/i)
   })
 
