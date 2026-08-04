@@ -1,9 +1,10 @@
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { probeMainEvaluationState } from './verifyRealMainEvalState.mjs'
 import { verifyRootBoundary } from './assertNoProductionWorktreeOutputAccess.mjs'
+import { designVersion, expectedKnowledgeOpsIds, matrixProjects, representativeScreenshots, summarizeEvidence, verifyEvidenceDirectory } from './browser/knowledgeOpsEvidence.mjs'
 
 const roots = []
 const freshRoot = () => {
@@ -29,5 +30,36 @@ describe('stage-one verification helpers', () => {
       linked_worktree: true,
       forbidden_worktree_output_paths: [],
     })
+  })
+})
+
+const completeResults = () => expectedKnowledgeOpsIds.flatMap(id => matrixProjects.map(project => ({ id, project, status: 'passed', retry: 0, duration_ms: 1 })))
+
+const writeEvidenceFixture = root => {
+  const summary = summarizeEvidence(completeResults())
+  writeFileSync(join(root, 'results.json'), JSON.stringify({ status: 'passed', summary }))
+  writeFileSync(join(root, 'design-version.txt'), `${designVersion}\n`)
+  writeFileSync(join(root, 'console.txt'), 'Unexpected console diagnostics: 0\n')
+  writeFileSync(join(root, 'failed-requests.json'), '[]\n')
+  writeFileSync(join(root, 'review-summary.md'), representativeScreenshots.join('\n'))
+  for (const path of representativeScreenshots) {
+    mkdirSync(join(root, path, '..'), { recursive: true })
+    writeFileSync(join(root, path), 'png')
+  }
+}
+
+describe('knowledge ops Stage 7 evidence contract', () => {
+  it('requires exactly 72 distinct contracts across all nine projects with no retries', () => {
+    const summary = summarizeEvidence(completeResults())
+    expect(summary).toMatchObject({ complete: true, expected_id_count: 72, observed_id_count: 72, expected_result_count: 648, passed_result_count: 648, retry_count: 0 })
+    expect(summarizeEvidence([...completeResults(), { ...completeResults()[0], retry: 1 }])).toMatchObject({ complete: false, retry_count: 1 })
+  })
+
+  it('validates the version diagnostics request log review manifest and representative screenshots', async () => {
+    const root = freshRoot()
+    writeEvidenceFixture(root)
+    await expect(verifyEvidenceDirectory(root)).resolves.toMatchObject({ valid: true, errors: [] })
+    rmSync(join(root, representativeScreenshots[0]))
+    await expect(verifyEvidenceDirectory(root)).resolves.toMatchObject({ valid: false, errors: expect.arrayContaining([expect.stringContaining('missing screenshot')]) })
   })
 })

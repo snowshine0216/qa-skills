@@ -46,6 +46,7 @@
     "markdown-it": "14.1.0"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.12.1",
     "@playwright/test": "1.62.1",
     "acorn": "^8.17.0",
     "bats": "^1.11.0",

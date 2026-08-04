@@ -7,7 +7,7 @@ button:hover { border-color: var(--blue); background: var(--surface-3); }
 button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible { outline: 3px solid color-mix(in srgb, var(--focus) 55%, transparent); outline-offset: 2px; }
 button:disabled { cursor: wait; opacity: .6; }
 button.primary { color: var(--on-accent); border-color: var(--blue-strong); background: var(--blue-strong); }
-button.primary:hover { background: var(--blue); }
+button.primary:hover { background: var(--blue-strong); }
 .skip-link { position: fixed; top: -80px; left: 10px; z-index: 20; padding: 8px; background: var(--surface); }
 .skip-link:focus { top: 10px; }
 .shell { width: min(1720px, calc(100% - 18px)); min-height: calc(100vh - 18px); margin: 9px auto; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); box-shadow: var(--shadow); }

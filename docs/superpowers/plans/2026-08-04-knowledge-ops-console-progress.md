@@ -16,8 +16,8 @@
 | 3 — Governance | Merged | `codex/knowledge-ops-design-source-s3` | `docs/superpowers/plans/evidence/knowledge-ops-console/stage-3.md` | [#636](https://github.com/xuyin_mstr/qa-skills/pull/636) | `cba9767e` |
 | 4 — All-source Sync | Merged | `codex/knowledge-ops-design-source-s4` | `docs/superpowers/plans/evidence/knowledge-ops-console/stage-4.md` | [#637](https://github.com/xuyin_mstr/qa-skills/pull/637) | `51418ef3` |
 | 5 — Evaluations | Merged | `codex/knowledge-ops-design-source-s5` | `docs/superpowers/plans/evidence/knowledge-ops-console/stage-5.md` | [#638](https://github.com/xuyin_mstr/qa-skills/pull/638) | `a34efbb2` |
-| 6 — Retrieval and Activity | Verifying | `codex/knowledge-ops-design-source-s6` | `docs/superpowers/plans/evidence/knowledge-ops-console/stage-6.md` | Pending | Pending |
-| 7 — Full parity gate | Pending | `codex/knowledge-ops-design-source-s7` | Pending | Pending | Pending |
+| 6 — Retrieval and Activity | Merged | `codex/knowledge-ops-design-source-s6` | `docs/superpowers/plans/evidence/knowledge-ops-console/stage-6.md` | [#639](https://github.com/xuyin_mstr/qa-skills/pull/639) | `fa3ccbe5` |
+| 7 — Full parity gate | Merged | `codex/knowledge-ops-design-source-s7` | `docs/superpowers/plans/evidence/knowledge-ops-console/stage-7.md` | [#640](https://github.com/xuyin_mstr/qa-skills/pull/640) | Squash merge of #640 |
 
 ## Stage records
 
@@ -94,3 +94,13 @@ Each closed stage records the exact automated commands and results, captured scr
 - Automated: 16 focused ranking/feedback/journal tests, 2 focused API tests, all 8 MX-01 contracts, and all 8 MX-04 mobile contracts passed without retry.
 - Visual: retrieval results, feedback validation/success, and complete Activity were opened at original resolution on desktop and mobile; no clipping, overlap, or horizontal body overflow was observed.
 - Release gate: Vitest 1,511 files / 17,683 tests, 12 isolation suites, 151 Bats tests, and 13 cleanup assertions passed for `0.16.18.0`.
+- Shipped: PR [#639](https://github.com/xuyin_mstr/qa-skills/pull/639) squash-merged to `main` as `fa3ccbe5699995fa87f772bf467786b935b48874`.
+
+### Stage 7 — Full cross-browser design parity
+
+- Added the final 12 accessibility, responsive, error, security, and diagnostic contracts for exactly 72 design IDs.
+- Enforced all 72 contracts across nine projects with no retry-pass allowance and a machine-verifiable evidence manifest.
+- Automated: 648/648 browser executions, 20/20 standalone accessibility states, 11/11 confinement tests, and the evidence manifest verifier passed.
+- Visual: 11 representative screenshots spanning dark/light, desktop/mobile, Chromium/Firefox/WebKit, modals, references, retrieval, feedback, and Activity were opened at original resolution and passed inspection.
+- Release gate: Vitest 1,511 files / 17,685 tests, 12 isolation suites, 151 Bats tests, and 13 cleanup assertions passed for `0.16.19.0`.
+- Shipped through PR [#640](https://github.com/xuyin_mstr/qa-skills/pull/640); the remote squash commit is the final Stage 7 integration point.

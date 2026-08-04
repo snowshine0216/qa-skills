@@ -248,7 +248,7 @@ const dismissModal = () => {
   const restoreId = !state.modalStack.length && selectedRowId ? selectedRowId : closing.triggerId
   draw()
   deactivateModal()
-  if (restoreId) globalThis.setTimeout(() => document.getElementById(restoreId)?.focus({ preventScroll: true }), 0)
+  if (restoreId) globalThis.requestAnimationFrame(() => globalThis.requestAnimationFrame(() => document.getElementById(restoreId)?.focus({ preventScroll: true })))
 }
 
 node.addEventListener('click', event => {
