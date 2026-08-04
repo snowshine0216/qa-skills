@@ -1,0 +1,123 @@
+# Knowledge inventory theme console progress
+
+Date: 2026-08-04
+
+Branch: `codex/knowledge-inventory-theme-console`
+
+Design: `docs/superpowers/specs/2026-08-04-knowledge-inventory-theme-console-design.md`
+
+Plan: `docs/superpowers/plans/2026-08-04-knowledge-inventory-theme-console.md`
+
+## Task and commit ledger
+
+| Task | Commit(s) | RED evidence | GREEN / disposition |
+|---|---|---|---|
+| 1. Deterministic theme foundation and secure static serving | `0b1c2601` `feat(knowledge-dashboard): add persistent explicit themes` | Missing `static/theme.js` and three allowlisted assets produced the intended module/404 failures. The combined server run also exposed the unrelated missing `output/verification/confluence-corpus/s6` fixture. | Theme 4/4; targeted static allowlist 1/1; `git diff --check` clean. Exact allowlist and CSP retained. |
+| 2. Release view state | `4c11e2b9` `feat(knowledge-dashboard): derive release filters` | `viewState.test.mjs` failed to import the intentionally missing public module. | Theme/view-state 8/8; targeted allowlist 1/1; immutable search/filter/selection derivation reviewed. |
+| 3. Dense operations console | `2a6914e9` `feat(knowledge-dashboard): refine dense operations console`; `efae1704` `fix(knowledge-dashboard): expose artifact selection state` | Initial browser contract failed on the missing theme control; server contract returned 404 for missing renderer assets. Review follow-up RED proved selected artifacts lacked `.selected`/`aria-pressed=true`. | Server 5/5 and browser 4/4. Review findings for artifact state, theme token vocabulary, and renderer maintainability were fixed; focused browser and theme/server checks were rerun green. |
+| 4. Theme/filter interactions, persistence, errors, accessibility | `5017e0ee` `test(knowledge-dashboard): cover themes and console interactions`; `ad30a4ec` `refactor(knowledge-dashboard): split browser workflow helper`; `c5675bfe` `style(knowledge-dashboard): satisfy browser module limit` | Browser RED: 2 failed, 6 passed; theme transition and persistent restart contracts were absent. | Focused 24/24; browser 8/8; accessibility 12 records valid. Review follow-ups reduced maximum function span below 50 lines and the browser module below 200 lines without changing coverage. |
+| 5. Recorded acceptance and regression evidence | this ledger commit | No production change or new RED cycle was needed: the complete manual matrix reproduced no application defect. | Manual dark/light matrix completed. Focused checks are green. Full `npm test` is not green because one pre-existing rollback-rehearsal test requires absent ignored output fixtures; exact evidence is below. Final independent review and ship remain controller-owned. |
+
+Task reports with the detailed RED/GREEN transcripts are under `.superpowers/sdd/2026-08-04-knowledge-inventory-theme-console/task-{1,2,3,4}-report.md`.
+
+## Fresh Task 5 automated verification
+
+All commands below were run on this branch on 2026-08-04 after the recorded manual matrix.
+
+| Check | Result |
+|---|---|
+| `git diff --check` | Exit 0; no output. |
+| `npx vitest run tools/knowledge-dashboard/test/theme.test.mjs tools/knowledge-dashboard/test/viewState.test.mjs tools/knowledge-dashboard/test/server.test.mjs tools/knowledge-dashboard/test/readers.test.mjs tools/knowledge-dashboard/test/syncFeedback.test.mjs` | Exit 0; 5 files passed, 24 tests passed, 361 ms. |
+| `npx playwright test tools/knowledge-dashboard/test/browser/dashboard.browser.test.mjs --workers=1` | Exit 0; 8 tests passed, 0 failed, 5.3 s. |
+| `node tools/knowledge-dashboard/test/run-a11y.mjs --output output/verification/knowledge-dashboard-enhancement/a11y.json` | Exit 0; 12 records (6 dark, 6 light), one `main` per record, zero violations, zero narrow overflow, `valid: true`. |
+| `npm test` | Exit 1. Vitest: 1,474 files passed, 1 failed, 1 skipped; 17,420 tests passed, 1 failed, 12 skipped. Isolation gate: 12 suites passed. Bats: 138 passed. Cleanup: 13 passed. The sole failure is described below. |
+
+### Full-suite environment limitation
+
+`skills/strategy-knowledge/scripts/test/report/verifySnapshot.test.mjs` failed because `verifyPreviousSnapshot` reads uncommitted/ignored run artifacts directly from:
+
+- `output/verification/confluence-corpus/s6/all-1/result.json`
+- `output/verification/confluence-corpus/s6/all-2/result.json`
+
+Those files are absent in this worktree and the canonical repository checkout, and `git ls-files output/verification/confluence-corpus/**` returns no committed fixture. The observed exception named `all-2/result.json`: `ENOENT: no such file or directory`. This is the same missing `s6` output-fixture dependency reported in Task 1 before the dashboard implementation. No synthetic result was created and no production or test code was changed to mask it.
+
+Other non-blocking suite diagnostics were the existing Node `fs.existsSync` deprecation warnings, Vitest mock-hoisting warning, intentional hang-worker unsettled-await warnings, and Playwright's `NO_COLOR`/`FORCE_COLOR` warning.
+
+## Manual acceptance results
+
+The named session `knowledge-inventory` used one persistent profile and isolated dark/light fixture state roots. The matrix exercised Overview, Release inventory search/All/Needs attention/Resolved/selection, immutable artifact selection/approval/feedback, Evaluation, Retrieval replay, Feedback, live Sync including reload while running, keyboard focus, and 768x1000 responsive controls in both themes.
+
+Observed facts:
+
+- Release filters: All 17, Needs attention 17, Resolved 0; zero-result and restore paths worked.
+- Inventory/evaluation: 132 artifacts and 33/33 evaluation cases.
+- Feedback: exactly two isolated digest-bound events in each theme state root.
+- Sync: queued/disabled at 0%, reloaded running/disabled at 8% with the same run id, then complete at 17/17 and 100%.
+- Responsive: `innerWidth=768`, `scrollWidth=768`, overflow 0 for dark and light.
+- Persistence: the same full browser profile restored light after close/reopen and restored dark after close/reopen, with matching root theme, storage value, accessible control name, and pressed state.
+- Diagnostics: each completed pass ended with `Total messages: 0 (Errors: 0, Warnings: 0)`. A fresh browser open separately reports the expected `/favicon.ico` 404 from the exact static allowlist; no application exception was observed.
+- Visual inspection: representative desktop console, release, artifact, sync, and both responsive screenshots were inspected for hierarchy, status/selection/focus states, contrast, clipping, and overflow. No visual defect was found.
+
+Detailed refs, transitions, counts, commands, and diagnostic notes: `output/verification/knowledge-dashboard-enhancement/manual/interaction-log.md`.
+
+## Manual evidence inventory
+
+Dark desktop and responsive:
+
+- `output/verification/knowledge-dashboard-enhancement/manual/manual-dark-overview-1440.png`
+- `output/verification/knowledge-dashboard-enhancement/manual/manual-dark-overview.yaml`
+- `output/verification/knowledge-dashboard-enhancement/manual/manual-dark-release-1440.png`
+- `output/verification/knowledge-dashboard-enhancement/manual/manual-dark-release.yaml`
+- `output/verification/knowledge-dashboard-enhancement/manual/manual-dark-artifact-review-1440.png`
+- `output/verification/knowledge-dashboard-enhancement/manual/manual-dark-artifact-review.yaml`
+- `output/verification/knowledge-dashboard-enhancement/manual/manual-dark-evaluation-1440.png`
+- `output/verification/knowledge-dashboard-enhancement/manual/manual-dark-evaluation.yaml`
+- `output/verification/knowledge-dashboard-enhancement/manual/manual-dark-retrieval-1440.png`
+- `output/verification/knowledge-dashboard-enhancement/manual/manual-dark-retrieval.yaml`
+- `output/verification/knowledge-dashboard-enhancement/manual/manual-dark-feedback-1440.png`
+- `output/verification/knowledge-dashboard-enhancement/manual/manual-dark-feedback.yaml`
+- `output/verification/knowledge-dashboard-enhancement/manual/manual-dark-sync-1440.png`
+- `output/verification/knowledge-dashboard-enhancement/manual/manual-dark-sync.yaml`
+- `output/verification/knowledge-dashboard-enhancement/manual/manual-dark-sync-running.yaml`
+- `output/verification/knowledge-dashboard-enhancement/manual/manual-dark-sync-after-reload.yaml`
+- `output/verification/knowledge-dashboard-enhancement/manual/manual-dark-768.png`
+- `output/verification/knowledge-dashboard-enhancement/manual/manual-dark-768.yaml`
+
+Light desktop and responsive:
+
+- `output/verification/knowledge-dashboard-enhancement/manual/manual-light-overview-1440.png`
+- `output/verification/knowledge-dashboard-enhancement/manual/manual-light-overview.yaml`
+- `output/verification/knowledge-dashboard-enhancement/manual/manual-light-release-1440.png`
+- `output/verification/knowledge-dashboard-enhancement/manual/manual-light-release.yaml`
+- `output/verification/knowledge-dashboard-enhancement/manual/manual-light-artifact-review-1440.png`
+- `output/verification/knowledge-dashboard-enhancement/manual/manual-light-artifact-review.yaml`
+- `output/verification/knowledge-dashboard-enhancement/manual/manual-light-evaluation-1440.png`
+- `output/verification/knowledge-dashboard-enhancement/manual/manual-light-evaluation.yaml`
+- `output/verification/knowledge-dashboard-enhancement/manual/manual-light-retrieval-1440.png`
+- `output/verification/knowledge-dashboard-enhancement/manual/manual-light-retrieval.yaml`
+- `output/verification/knowledge-dashboard-enhancement/manual/manual-light-feedback-1440.png`
+- `output/verification/knowledge-dashboard-enhancement/manual/manual-light-feedback.yaml`
+- `output/verification/knowledge-dashboard-enhancement/manual/manual-light-sync-1440.png`
+- `output/verification/knowledge-dashboard-enhancement/manual/manual-light-sync.yaml`
+- `output/verification/knowledge-dashboard-enhancement/manual/manual-light-sync-running.yaml`
+- `output/verification/knowledge-dashboard-enhancement/manual/manual-light-sync-after-reload.yaml`
+- `output/verification/knowledge-dashboard-enhancement/manual/manual-light-768.png`
+- `output/verification/knowledge-dashboard-enhancement/manual/manual-light-768.yaml`
+
+Restart and interaction evidence:
+
+- `output/verification/knowledge-dashboard-enhancement/manual/dark-after-browser-restart.yaml`
+- `output/verification/knowledge-dashboard-enhancement/manual/light-after-browser-restart.yaml`
+- `output/verification/knowledge-dashboard-enhancement/manual/dark-final-after-browser-restart.yaml`
+- `output/verification/knowledge-dashboard-enhancement/manual/interaction-log.md`
+
+Generated accessibility evidence:
+
+- `output/verification/knowledge-dashboard-enhancement/a11y.json`
+
+## Review and ship state
+
+- Task-specific review findings through Tasks 3 and 4 are resolved in `efae1704`, `ad30a4ec`, and `c5675bfe`, with the affected focused gates rerun.
+- Task 5 Step 5 final independent review is pending the controller agent; this evidence task did not perform or claim that review.
+- Pull request URL: pending ship workflow.
+- Merge commit: pending explicit merge authorization and completed pull request checks.
