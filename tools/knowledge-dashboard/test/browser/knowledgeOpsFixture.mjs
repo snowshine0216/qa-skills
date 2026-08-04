@@ -113,8 +113,12 @@ export async function createKnowledgeOpsFixture() {
       await mkdir(path, { recursive: true })
     }))
   }
+  const resetSyncState = async () => {
+    await rm(join(mutable.syncRoot, 'runs'), { recursive: true, force: true })
+    await mkdir(join(mutable.syncRoot, 'runs'), { recursive: true })
+  }
   const dispose = () => rm(root, { recursive: true, force: true })
-  return Object.freeze({ root, roots, reset, resetReviewState, dispose })
+  return Object.freeze({ root, roots, reset, resetReviewState, resetSyncState, dispose })
 }
 
 export async function seedLegacyEvaluation(evaluationRoot) {

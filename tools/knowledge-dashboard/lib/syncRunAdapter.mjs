@@ -1,6 +1,7 @@
 import { mkdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { runConfluenceSync } from '../../../skills/strategy-knowledge/scripts/lib/confluence-sync/syncCommand.mjs'
+import { referenceId } from './referenceReader.mjs'
 
 const delay = milliseconds => new Promise(resolve => setTimeout(resolve, milliseconds))
 
@@ -16,7 +17,20 @@ export const createFixtureSyncAdapter = ({ stepDelay = 80 } = {}) => async ({ up
   }
   return {
     status: 'awaiting-review', percent: 100, completed: 17, total: 17, blockers: [],
-    snapshot_id: 'sha256:fixture-release-26.08', counts: { writes: 0, downloads: 0 }, artifacts: [],
+    snapshot_id: 'sha256:fixture-release-26.08', counts: { writes: 5, downloads: 0 }, artifacts: [],
+    items: [
+      ['BCIN-8038', 'Multi-selection snapshots', 'unchanged', null, false],
+      ['BCIN-8324', 'Save As execution state', 'changed', null, false],
+      ['BCIN-8337', 'Advanced Sort metrics', 'changed', null, false],
+      ['XF-error-dismiss', 'Dismissible error recovery', 'changed', null, false],
+      ['session-timeout', 'Session timeout runbook', 'changed', null, false],
+      ['BCVE-6124', 'Google Map XMind', 'blocked', 'XMind attachment is incomplete; replace the source attachment and retry.', true],
+      ['snapshot-email', 'Snapshot email facade', 'conflict', 'Candidate conflicts with preserved product-specific retry behavior.', true],
+    ].map(([item_id, title, state, diagnosis, retry_eligible]) => ({
+      item_id, title, source_id: 'cqt-feature-qa', release: '26.08', state, diagnosis,
+      retry_eligible, resume_eligible: state === 'blocked', produced_artifacts: state === 'changed' ? [`proposal:${item_id}`] : [],
+      references: [{ reference_id: referenceId('knowledge', 'runs/sync-all-a193/manifest.json'), label: 'knowledge/runs/sync-all-a193/manifest.json' }],
+    })),
   }
 }
 

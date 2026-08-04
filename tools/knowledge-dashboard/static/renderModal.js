@@ -55,11 +55,14 @@ const artifact = (state, modal) => {
 
 const reference = modal => `<div class="modal-layer nested" data-modal-layer><section class="dialog reference-dialog" role="dialog" aria-modal="true" aria-labelledby="reference-heading"><header class="dialog-header"><div><p class="eyebrow">EXACT REPOSITORY REFERENCE</p><h2 id="reference-heading">${escapeHtml(modal.reference.label)}</h2><p>${escapeHtml(modal.reference.total_bytes)} bytes · ${escapeHtml(modal.reference.digest)}</p></div><button id="modal-close" data-action="close-modal" aria-label="Close exact reference">Close</button></header><div class="dialog-body"><pre class="reference-content">${escapeHtml(modal.reference.content)}</pre></div></section></div>`
 
+const syncItem = modal => `<div class="modal-layer" data-modal-layer><section class="dialog sync-item-dialog" role="dialog" aria-modal="true" aria-labelledby="sync-item-heading"><header class="dialog-header"><div><p class="eyebrow">SYNC ITEM DIAGNOSIS</p><h2 id="sync-item-heading">${escapeHtml(modal.item.title ?? modal.item.item_id)}</h2><p>${escapeHtml(modal.item.source_id)} · release ${escapeHtml(modal.item.release)} · ${escapeHtml(modal.item.state)}</p></div><button id="modal-close" data-action="close-modal" aria-label="Close sync item details">Close</button></header><div class="dialog-body"><div class="detail-grid"><div><span>Parent run</span><strong>${escapeHtml(modal.run.run_id)}</strong></div><div><span>Result state</span><strong>${escapeHtml(modal.item.state)}</strong></div><div><span>Produced artifacts</span><strong>${escapeHtml(modal.item.produced_artifacts?.length ?? 0)}</strong></div><div><span>Recovery</span><strong>${modal.item.retry_eligible ? 'Retry eligible' : 'Completed; excluded from retry'}</strong></div></div>${modal.item.diagnosis ? `<aside class="diagnosis"><strong>Diagnosis and remediation</strong><p>${escapeHtml(modal.item.diagnosis)}</p></aside>` : '<p>No diagnosis is required. The retained evidence confirms this item completed without a blocking change.</p>'}<div class="reference-list">${(modal.item.references ?? []).map(reference => `<button id="sync-reference-${escapeHtml(reference.reference_id.replace(':', '-'))}" data-action="open-reference" data-id="${escapeHtml(reference.reference_id)}"><span>Open exact evidence</span><code>${escapeHtml(reference.label)}</code></button>`).join('')}</div>${modal.item.retry_eligible ? `<div class="review-action-bar"><button data-action="retry-sync">Retry failed items</button>${modal.item.resume_eligible ? '<button data-action="resume-sync">Resume interrupted run</button>' : ''}</div>` : ''}</div></section></div>`
+
 export const renderModal = state => {
   const modal = state.modalStack?.at(-1)
   if (!modal) return ''
   if (modal.id === 'help') return help(state)
   if (modal.id === 'artifact') return artifact(state, modal)
   if (modal.id === 'reference') return reference(modal)
+  if (modal.id === 'sync-item') return syncItem(modal)
   return ''
 }

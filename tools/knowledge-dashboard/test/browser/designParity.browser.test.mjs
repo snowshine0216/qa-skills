@@ -63,6 +63,7 @@ test.afterAll(async () => {
 
 test.beforeEach(async ({ page }, testInfo) => {
   await fixture.resetReviewState()
+  await fixture.resetSyncState()
   const theme = testInfo.project.metadata.theme ?? 'dark'
   await page.addInitScript(selected => {
     if (sessionStorage.getItem('knowledge-ops-theme-seeded')) return
@@ -433,4 +434,93 @@ test('PW-REV-009 rejection preserves source evidence and system records stay act
   await page.getByRole('checkbox', { name: 'Include system files' }).check()
   await page.locator('.system-row').first().click()
   await expect(page.getByRole('dialog').getByRole('tab', { name: 'Review' })).toHaveCount(0)
+})
+
+const openSyncPage = async page => {
+  await openProduction(page)
+  await page.getByRole('button', { name: 'Sync', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Synchronize knowledge' })).toBeVisible()
+}
+
+const startSyncAndWait = async page => {
+  await openSyncPage(page)
+  await page.getByRole('button', { name: 'Sync all sources' }).click()
+  await expect(page.locator('.sync-item-row')).toHaveCount(7, { timeout: 10_000 })
+}
+
+test('PW-SYNC-001 scans all configured sources without creating a run', async ({ page }, testInfo) => {
+  await openSyncPage(page)
+  await expect(page.locator('.sync-scan')).toContainText('1 configured')
+  await expect(page.locator('.sync-scan')).toContainText('1 changed')
+  await expect(page.locator('.sync-history')).toContainText('No all-source run yet')
+  await page.getByRole('button', { name: 'Scan again' }).click()
+  await expect(page.locator('.notice')).toContainText('without writing knowledge')
+  await capture(page, 'production', 'stage-4-sync-scan', testInfo.project.name)
+})
+
+test('PW-SYNC-002 starts one parent operation with no release selector', async ({ page }, testInfo) => {
+  await startSyncAndWait(page)
+  await expect(page.locator('.sync-run-detail')).toContainText('ALL CONFIGURED SOURCES')
+  await expect(page.locator('.sync-run-detail')).toContainText('1 sources')
+  await expect(page.getByRole('combobox')).toHaveCount(0)
+  await capture(page, 'production', 'stage-4-sync-complete', testInfo.project.name)
+})
+
+test('PW-SYNC-003 reconnects to durable parent progress after reload', async ({ page }) => {
+  await openSyncPage(page)
+  await page.getByRole('button', { name: 'Sync all sources' }).click()
+  await expect(page.locator('.sync-panel')).toBeVisible()
+  await page.reload()
+  await expect(page.getByRole('button', { name: 'Sync', exact: true })).toHaveAttribute('aria-current', 'page')
+  await expect(page.locator('.sync-item-row')).toHaveCount(7, { timeout: 10_000 })
+  await expect(page.locator('.sync-run-row')).toHaveCount(1)
+})
+
+test('PW-SYNC-004 retains every unchanged changed conflict and blocked item regardless of Inventory system toggle', async ({ page }) => {
+  await startSyncAndWait(page)
+  await expect(page.locator('.sync-item-row .badge').filter({ hasText: /^unchanged$/ })).toHaveCount(1)
+  await expect(page.locator('.sync-item-row .badge').filter({ hasText: /^changed$/ })).toHaveCount(4)
+  await expect(page.locator('.sync-item-row .badge').filter({ hasText: /^conflict$/ })).toHaveCount(1)
+  await expect(page.locator('.sync-item-row .badge').filter({ hasText: /^blocked$/ })).toHaveCount(1)
+})
+
+test('PW-SYNC-005 opens unchanged item evidence in a focused modal instead of a toast', async ({ page }, testInfo) => {
+  await startSyncAndWait(page)
+  await page.locator('.sync-item-row').filter({ hasText: 'Multi-selection snapshots' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Multi-selection snapshots' })
+  await expect(dialog).toContainText('Completed; excluded from retry')
+  await expect(page.getByRole('button', { name: 'Close sync item details' })).toBeFocused()
+  await expect(dialog.getByRole('button', { name: /Retry|Resume/ })).toHaveCount(0)
+  await capture(page, 'production', 'stage-4-unchanged-detail', testInfo.project.name, { fullPage: false })
+})
+
+test('PW-SYNC-006 shows blocked diagnosis remediation and eligible recovery controls', async ({ page }, testInfo) => {
+  await startSyncAndWait(page)
+  await page.locator('.sync-item-row').filter({ hasText: 'Google Map XMind' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Google Map XMind' })
+  await expect(dialog).toContainText('XMind attachment is incomplete')
+  await expect(dialog.getByRole('button', { name: 'Retry failed items' })).toBeVisible()
+  await expect(dialog.getByRole('button', { name: 'Resume interrupted run' })).toBeVisible()
+  await capture(page, 'production', 'stage-4-blocked-detail', testInfo.project.name, { fullPage: false })
+})
+
+test('PW-SYNC-007 opens exact item evidence through the shared reference viewer', async ({ page }) => {
+  await startSyncAndWait(page)
+  await page.locator('.sync-item-row').filter({ hasText: 'Google Map XMind' }).click()
+  await page.getByRole('button', { name: 'Open exact evidence' }).click()
+  await expect(page.getByRole('dialog')).toContainText('knowledge/runs/sync-all-a193/manifest.json')
+  await expect(page.getByRole('dialog').locator('pre')).toContainText('all-configured-sources')
+})
+
+test('PW-SYNC-008 retries the parent from an eligible item without repeating completed-item controls', async ({ page }) => {
+  await startSyncAndWait(page)
+  await page.locator('.sync-item-row').filter({ hasText: 'Google Map XMind' }).click()
+  await page.getByRole('button', { name: 'Retry failed items' }).click()
+  await expect(page.locator('.sync-panel')).toBeVisible()
+  await expect(page.locator('.sync-run-row .badge')).toHaveText(/queued|running/)
+  await expect(page.locator('.sync-run-row .badge')).toHaveText('awaiting-review', { timeout: 10_000 })
+  await page.getByRole('button', { name: 'Close sync item details' }).click()
+  await expect(page.locator('.sync-item-row')).toHaveCount(7, { timeout: 10_000 })
+  await page.locator('.sync-item-row').filter({ hasText: 'Multi-selection snapshots' }).click()
+  await expect(page.getByRole('dialog').getByRole('button', { name: /Retry|Resume/ })).toHaveCount(0)
 })

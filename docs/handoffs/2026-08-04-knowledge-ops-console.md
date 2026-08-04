@@ -8,8 +8,9 @@ Replace the release-oriented knowledge dashboard with the accepted five-destinat
 
 - Plan: `docs/superpowers/plans/2026-08-04-knowledge-ops-console-implementation.md`
 - Just closed: **Stage 2 — Repository inventory, system policy, focused details, and exact references** (PR #635, squash `bdbda352`).
-- Active: **Stage 3 — Consolidated governance and reversible change requests**.
-- Remaining after that: Stages 4–7 — all-source Sync, Evaluations, Retrieval/Activity, and full parity.
+- Just closed: **Stage 3 — Consolidated governance and reversible change requests** (PR #636, squash `cba9767e`).
+- Active: **Stage 4 — Combined all-source Sync and item-level diagnosis**.
+- Remaining after that: Stages 5–7 — Evaluations, Retrieval/Activity, and full parity.
 - Integration branch: `main` (worktree kept at `/Users/xuyin/.codex/worktrees/2372/qa-skills`)
 
 ## Branch + PR
@@ -36,10 +37,11 @@ Replace the release-oriented knowledge dashboard with the accepted five-destinat
 - [x] Stage 1 release gate — evidence: 17,643 Vitest tests, 12 isolation suites, 151 Bats tests, and 13 cleanup assertions passed for `0.16.13.0`.
 - [x] Stage 2 inventory/reference contract — evidence: 30 unit tests and 36/36 MX-01/MX-05 Playwright executions.
 - [x] Stage 2 release gate — evidence: 17,652 Vitest tests, 12 isolation suites, 151 Bats tests, and 13 cleanup assertions passed for `0.16.14.0`.
+- [x] Stage 4 all-source Sync contract — evidence: 12 focused API tests, 12/12 browser executions, and all four repository gates passed for `0.16.16.0`.
 
 ## Remaining (ordered)
 
-- [ ] Ship Stage 3 independently, then continue Stages 4–7 with one verified PR/merge per stage.
+- [ ] Ship Stage 4 independently, then continue Stages 5–7 with one verified PR/merge per stage.
 
 ## Deviations
 

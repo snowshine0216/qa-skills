@@ -6,6 +6,7 @@ import { closeTopModal, createInitialState, deriveViewState, isInventorySearchSh
 
 const node = document.querySelector('#app')
 let state = createInitialState(readThemePreference(globalThis))
+state.view = sessionStorage.getItem('knowledge-ops-view') ?? state.view
 let syncTimer, evaluationTimer
 
 const draw = () => { state = deriveViewState(state); node.innerHTML = render(state) }
@@ -27,9 +28,9 @@ const protect = async operation => {
 }
 
 const load = async () => {
-  const [summary, releases, artifacts, evalInventory, evaluationJobs, feedback, syncRuns, bundles, glossary, journey] = await Promise.all([
+  const [summary, releases, artifacts, evalInventory, evaluationJobs, feedback, syncRuns, bundles, glossary, journey, syncScan] = await Promise.all([
     api.summary(), api.releases(), api.artifacts(), api.evalRuns(), api.evaluationJobs(), api.feedback(), api.syncRuns(),
-    api.reviewBundles(), api.glossary(), api.journey(),
+    api.reviewBundles(), api.glossary(), api.journey(), api.syncScan(),
   ])
   const defaultEvalRun = evalInventory.runs.find(run => run.suite === 'all') ?? evalInventory.runs[0]
   Object.assign(state, {
@@ -48,6 +49,7 @@ const load = async () => {
     glossary,
     glossaryDraft: { action: 'insert', abbreviation: '', expansion: '', reason: '', expected_digest: glossary.digest },
     journey: journey.events,
+    syncScan,
   })
   state.page = state.release.pages[0]
   state.syncRuns = syncRuns.runs
@@ -120,6 +122,7 @@ const chooseGlossaryAction = (action, abbreviation) => {
 
 const focusInventorySearch = () => {
   state = { ...state, view: 'inventory' }
+  sessionStorage.setItem('knowledge-ops-view', 'inventory')
   draw()
   document.querySelector('#inventory-search')?.focus({ preventScroll: true })
 }
@@ -192,7 +195,7 @@ node.addEventListener('click', event => {
   const button = event.target.closest('[data-action]')
   if (!button) return
   const action = button.dataset.action
-  if (action === 'nav') { state.view = button.dataset.view; draw(); return }
+  if (action === 'nav') { state.view = button.dataset.view; sessionStorage.setItem('knowledge-ops-view', state.view); draw(); return }
   if (action === 'theme') return toggleTheme()
   if (action === 'focus-search') return focusInventorySearch()
   if (action === 'help') return showHelp(button)
@@ -239,6 +242,13 @@ node.addEventListener('click', event => {
   })
   if (action === 'eval-run') return selectRun(button.dataset.id)
   if (action === 'sync-run') return protect(async () => { state.selectedSync = await api.syncRun(button.dataset.id) })
+  if (action === 'scan-sync') return protect(async () => { state.syncScan = await api.syncScan(); state.message = `Scanned ${state.syncScan.configured_count} configured sources without writing knowledge.` })
+  if (action === 'sync-item') {
+    const item = state.selectedSync?.items?.find(candidate => candidate.item_id === button.dataset.id)
+    if (!item) return
+    state = openModal(state, { id: 'sync-item', item, run: state.selectedSync, triggerId: button.id, scrollY: globalThis.scrollY })
+    draw(); activateModal({ dialog: document.querySelector('[role="dialog"]'), initialFocus: '#modal-close', trigger: button, scrollY: globalThis.scrollY }); return
+  }
   if (action === 'hierarchy-label-mode') return transition({ hierarchyLabelMode: button.dataset.mode })
   if (action === 'eval-case') return protect(async () => { state.evalCase = await api.evalCase(state.evalRun.run_id, button.dataset.id); state.evalArtifact = null })
   if (action === 'eval-artifact') return protect(async () => { state.evalArtifact = await api.evalArtifact(state.evalRun.run_id, button.dataset.kind); state.evalCase = null })
@@ -260,14 +270,14 @@ node.addEventListener('click', event => {
   if (action === 'open-usage') return transition({ view: 'usage' })
   if (action === 'open-reviews') return transition({ view: 'reviews' })
   if (action === 'sync') return protect(async () => {
-    state.sync = await api.startSync(state.release)
+    state.sync = await api.startSync()
     replaceSyncRun(state.sync)
     state.selectedSync = state.sync
     state.message = ''
     pollSync()
   })
-  if (action === 'resume-sync') return protect(async () => { state.sync = await api.resumeSync(state.sync.run_id); replaceSyncRun(state.sync); pollSync() })
-  if (action === 'retry-sync') return protect(async () => { state.sync = await api.retrySync(state.sync.run_id); replaceSyncRun(state.sync); pollSync() })
+  if (action === 'resume-sync') return protect(async () => { state.sync = await api.resumeSync((state.selectedSync ?? state.sync).run_id); replaceSyncRun(state.sync); pollSync() })
+  if (action === 'retry-sync') return protect(async () => { state.sync = await api.retrySync((state.selectedSync ?? state.sync).run_id); replaceSyncRun(state.sync); pollSync() })
   if (action === 'feedback') return protect(async () => {
     const note = document.querySelector('#feedback-note')?.value ?? ''
     const saved = await api.addFeedback({ action: 'feedback', artifact_id: state.preview.artifact_id, artifact_digest: state.preview.digest, reviewer: 'local-operator', note })

@@ -13,8 +13,8 @@
 | 0 — Harness and baseline | Merged | `codex/knowledge-ops-design-source-s0` | `docs/superpowers/plans/evidence/knowledge-ops-console/stage-0.md` | [#633](https://github.com/xuyin_mstr/qa-skills/pull/633) | `c113cc3b` |
 | 1 — Shell and Help | Merged | `codex/knowledge-ops-design-source-s1` | `docs/superpowers/plans/evidence/knowledge-ops-console/stage-1.md` | [#634](https://github.com/xuyin_mstr/qa-skills/pull/634) | `daba5123` |
 | 2 — Inventory and references | Merged | `codex/knowledge-ops-design-source-s2` | `docs/superpowers/plans/evidence/knowledge-ops-console/stage-2.md` | [#635](https://github.com/xuyin_mstr/qa-skills/pull/635) | `bdbda352` |
-| 3 — Governance | Verifying | `codex/knowledge-ops-design-source-s3` | `docs/superpowers/plans/evidence/knowledge-ops-console/stage-3.md` | Pending | Pending |
-| 4 — All-source Sync | Pending | `codex/knowledge-ops-design-source-s4` | Pending | Pending | Pending |
+| 3 — Governance | Merged | `codex/knowledge-ops-design-source-s3` | `docs/superpowers/plans/evidence/knowledge-ops-console/stage-3.md` | [#636](https://github.com/xuyin_mstr/qa-skills/pull/636) | `cba9767e` |
+| 4 — All-source Sync | Verifying | `codex/knowledge-ops-design-source-s4` | `docs/superpowers/plans/evidence/knowledge-ops-console/stage-4.md` | Pending | Pending |
 | 5 — Evaluations | Pending | `codex/knowledge-ops-design-source-s5` | Pending | Pending | Pending |
 | 6 — Retrieval and Activity | Pending | `codex/knowledge-ops-design-source-s6` | Pending | Pending | Pending |
 | 7 — Full parity gate | Pending | `codex/knowledge-ops-design-source-s7` | Pending | Pending | Pending |
@@ -64,3 +64,13 @@ Each closed stage records the exact automated commands and results, captured scr
 - Automated: 10 focused lifecycle/API tests, 28 governance regression tests, and all 9 MX-01 Stage 3 Playwright contracts passed without retry.
 - Visual: required validation, active request, retracted Activity, approved, and rejected states were opened at original resolution and inspected.
 - Release gate: Vitest 1,508 files / 17,658 tests, 12 isolation suites, 151 Bats tests, and 13 cleanup assertions passed for `0.16.15.0`.
+- Shipped: PR [#636](https://github.com/xuyin_mstr/qa-skills/pull/636) squash-merged to `main` as `cba9767e8386c8247064e37db27d1b5e85dd51ea`.
+
+### Stage 4 — All-source Sync
+
+- Started from `origin/main` at `cba9767e` on `codex/knowledge-ops-design-source-s4`.
+- TDD added frozen all-source scan/start, monotonic parent progress, sibling evidence preservation, durable reconnect, and recovery eligibility before API/UI migration.
+- Implemented one combined Sync page with scan, parent history/progress, all seven representative result states, item diagnosis, exact references, and retry/resume controls.
+- Automated: 12 focused registry/API tests, all 8 MX-01 contracts, and all 4 applicable MX-04 mobile detail/recovery contracts passed without retry.
+- Visual: scan, completed parent, unchanged detail, and blocked mobile detail were opened at original resolution and inspected.
+- Release gate: Vitest 1,509 files / 17,662 tests, 12 isolation suites, 151 Bats tests, and 13 cleanup assertions passed for `0.16.16.0`.

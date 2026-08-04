@@ -127,6 +127,7 @@ async function apiRoute(request, response, url, context) {
   if (request.method === 'GET' && url.pathname === '/api/feedback') return json(response, 200, { events: (await readAll(context)).feedback })
   if (request.method === 'GET' && parts[1] === 'sync-runs' && parts.length === 3) return json(response, 200, await context.registry.get(parts[2]))
   if (request.method === 'GET' && url.pathname === '/api/sync-runs') return json(response, 200, { runs: await context.registry.list() })
+  if (request.method === 'GET' && url.pathname === '/api/sync-scan') return json(response, 200, await context.registry.scanAll())
   const governed = await governanceGetRoute({ request, url, parts, context })
   if (governed) return json(response, governed.status, governed.body)
   return mutationRoute(request, response, url, parts, context)
@@ -143,8 +144,8 @@ async function mutationRoute(request, response, url, parts, context) {
     return json(response, 202, await context.evaluationRegistry.start(body))
   }
   if (url.pathname === '/api/sync-runs') {
-    if (!exactKeys(body, ['source_id', 'release']) || !body.source_id || !body.release) throw new Error('Sync accepts only configured source_id and release')
-    return json(response, 202, await context.registry.start(body))
+    if (!exactKeys(body, ['scope']) || body.scope !== 'all-configured-sources') throw new Error('Sync accepts only scope all-configured-sources')
+    return json(response, 202, await context.registry.startAll(body))
   }
   if (parts[1] === 'sync-runs' && ['resume', 'retry-failed'].includes(parts[3])) {
     if (Object.keys(body).length > 0) throw new Error('Sync resume/retry accepts no request fields')

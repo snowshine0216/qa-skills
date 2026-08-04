@@ -1,3 +1,10 @@
+## [0.16.16.0] - 2026-08-04
+
+### Added
+
+- **Sync now scans and runs every configured knowledge source as one durable parent operation.** Monotonic aggregate progress, reconnectable history, and all unchanged/changed/conflict/blocked item results live on one consolidated page; releases are metadata only.
+- **Every sync item opens evidence-rich diagnosis instead of a toast.** Exact manifest references, produced-artifact counts, remediation, and state-correct retry/resume controls remain available on desktop and mobile.
+
 ## [0.16.15.0] - 2026-08-04
 
 ### Added

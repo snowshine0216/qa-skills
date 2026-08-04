@@ -12,3 +12,4 @@
   .help-flow article { grid-template-columns: 1fr; gap: 14px; }
 }
 @media(max-width:760px){.inventory-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.inventory-controls{grid-template-columns:1fr}.inventory-controls>*{grid-column:1}.system-toggle{align-items:flex-start;flex-direction:column}.inventory-row{grid-template-columns:minmax(0,1fr) auto}.row-path{grid-column:1/-1}.artifact-dialog,.reference-dialog{width:calc(100vw - .75rem);max-height:calc(100vh - .75rem)}.dialog-tabs{overflow-x:auto}.detail-grid{grid-template-columns:1fr}.exact-toolbar{align-items:flex-start;flex-direction:column}}
+@media(max-width:760px){.sync-layout{grid-template-columns:1fr}.sync-scan,.sync-run-detail>header{align-items:flex-start;flex-direction:column}.sync-item-row{grid-template-columns:minmax(0,1fr) auto}.sync-item-row>span:nth-child(3){grid-column:1/-1}}
