@@ -136,7 +136,7 @@ const benchmarkGate = (scope) => ({
     summary: 'Offline replay evidence contract; no operator gate is closed.',
     required_fields: [
       { name: 'operator', type: 'string', required: true },
-      { name: 'captured_at', type: 'string', required: true },
+      { name: 'captured_at', type: 'string', required: true, format: 'date-time' },
       { name: 'result', type: 'string', required: true, enum: ['pass', 'fail', 'blocked'] },
     ],
     required_artifacts: [{ id: 'observable', kind: 'snapshot', required: true, artifact_ref_required: true, redaction_profile: 'strict' }],
