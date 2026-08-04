@@ -1,0 +1,64 @@
+# Handoff — Knowledge Ops Console
+
+## Goal
+
+Replace the release-oriented knowledge dashboard with the accepted five-destination Knowledge Ops Console, following `docs/superpowers/plans/2026-08-04-knowledge-ops-console-implementation.md` and proving all 72 Playwright contract points.
+
+## Stage status
+
+- Plan: `docs/superpowers/plans/2026-08-04-knowledge-ops-console-implementation.md`
+- Just verified: **Stage 1 — Accepted shell, navigation, theme, Help, and modal foundation**; shipping is in progress.
+- Next after the Stage 1 merge: **Stage 2 — Repository inventory, system policy, focused details, and exact references**.
+- Remaining after that: Stages 3–7 — governance, all-source Sync, Evaluations, Retrieval/Activity, and full parity.
+- Integration branch: `main` (worktree kept at `/Users/xuyin/.codex/worktrees/2372/qa-skills`)
+
+## Branch + PR
+
+- Branch: `codex/knowledge-ops-design-source-s1`
+- PR: Stage 1 pending; Stage 0 is merged at https://github.com/xuyin_mstr/qa-skills/pull/633
+
+## Environment & ports
+
+- Dashboard: `http://127.0.0.1:4319/` for a normal launch; isolated tests use ephemeral localhost ports.
+- Oracle and production fixtures are tracked beneath `tools/knowledge-dashboard/test/fixtures/knowledge-ops/` and create temporary mutable roots.
+- Browser evidence belongs under `output/playwright/knowledge-ops/v1/` and stays untracked.
+- No external network or credentials are required for the Stage 1 fixture journeys.
+
+## Done (with evidence)
+
+- [x] Design contract and interactive HTML oracle committed — evidence: design version `2026-08-04-v1` and PR #633.
+- [x] Clean-clone deterministic harness and legacy evaluation isolation — evidence: 8 focused fixture/oracle tests and 17/17 legacy Playwright tests.
+- [x] Terminal lease ordering and transient-release handling — evidence: 12 registry tests and 20/20 immediate sync-to-evaluation sequences.
+- [x] Stage 0 release gate — evidence: 17,639 Vitest tests, 12 isolation suites, 151 Bats tests, and 13 cleanup assertions passed.
+- [x] Desktop/mobile oracle evidence inspected — evidence: `output/playwright/knowledge-ops/v1/oracle/stage-0-inventory-{desktop,mobile}.png`.
+- [x] Stage 1 shell/theme/Help contract — evidence: 29 state/theme tests and 14/14 MX-01/MX-04 Playwright executions.
+- [x] Pixel parity and headed interaction acceptance — evidence: oracle thresholds pass; normal typing remains ordered; console errors/warnings are zero.
+- [x] Stage 1 release gate — evidence: 17,643 Vitest tests, 12 isolation suites, 151 Bats tests, and 13 cleanup assertions passed for `0.16.13.0`.
+
+## Remaining (ordered)
+
+- [ ] Complete the Stage 1 release gate, ship its PR, and record the merge commit.
+- [ ] Implement Stage 2 inventory/reference behavior from its failing contracts and ship it independently.
+- [ ] Continue Stages 3–7, closing and merging each stage with its own evidence record.
+
+## Deviations
+
+- The approved plan originally named an intermediate integration branch. The user explicitly directed every completed stage to ship through a PR and merge to `main`, so Stage 0 and all later stages use `main` as the integration target.
+- Stage 0 added deterministic generation of a 33-case legacy evaluation run because the existing browser suite depended on ignored operator output; this is within the clean-clone milestone and removed the final plan gap.
+
+## Awaiting human confirmation
+
+- none
+
+## Gotchas & landmines
+
+- The committed HTML is the visual/interaction oracle and must not be copied into production or changed without the design-version drift procedure.
+- Do not let Playwright mutate the operator's canonical `output/`; use `createKnowledgeOpsFixture()` and temporary `stateRoot` values.
+- A terminal sync/evaluation event must remain later than successful shared-lease release; tests intentionally pin this ordering.
+- `main` is checked out in `/Users/xuyin/Documents/Repository/qa-skills`, so server-side PR merge commands should run outside the linked worktree if `gh` tries to check out `main` locally.
+
+## Next command to run
+
+```bash
+npm test
+```

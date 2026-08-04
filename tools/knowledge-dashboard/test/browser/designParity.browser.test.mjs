@@ -1,0 +1,173 @@
+import { expect, test } from '@playwright/test'
+import { mkdir } from 'node:fs/promises'
+import { join } from 'node:path'
+import { resolveMainWorktreeRoot } from '../../../../lib/env.mjs'
+import { startServer } from '../../server.mjs'
+import { createKnowledgeOpsFixture, seedLegacyEvaluation } from './knowledgeOpsFixture.mjs'
+import { startKnowledgeOpsOracle } from './knowledgeOpsOracle.mjs'
+
+const destinations = ['Inventory', 'Sync', 'Evaluations', 'Retrieval lab', 'Activity']
+const viewIds = ['inventory', 'sync', 'evaluation', 'retrieval', 'activity']
+let fixture, production, productionUrl, oracle
+const evidenceRoot = join(resolveMainWorktreeRoot({ allowFallback: true }), 'output', 'playwright', 'knowledge-ops', 'v1')
+
+const capture = async (page, area, name, project, { fullPage = true } = {}) => {
+  const root = join(evidenceRoot, area)
+  await mkdir(root, { recursive: true })
+  await page.screenshot({ path: join(root, `${name}-${project}.png`), fullPage, animations: 'disabled', caret: 'hide', scale: 'css' })
+}
+
+const visualDifference = async (page, expected, actual, threshold = 0.15) => page.evaluate(async input => {
+  const decode = async encoded => {
+    const binary = atob(encoded)
+    const bytes = Uint8Array.from(binary, character => character.charCodeAt(0))
+    return createImageBitmap(new Blob([bytes], { type: 'image/png' }))
+  }
+  const [left, right] = await Promise.all([decode(input.expected), decode(input.actual)])
+  if (left.width !== right.width || left.height !== right.height) return 1
+  const pixels = image => {
+    const canvas = new OffscreenCanvas(image.width, image.height)
+    const context = canvas.getContext('2d')
+    context.drawImage(image, 0, 0)
+    return context.getImageData(0, 0, image.width, image.height).data
+  }
+  const [a, b] = [pixels(left), pixels(right)]
+  const channelLimit = 255 * input.threshold
+  let changed = 0
+  for (let offset = 0; offset < a.length; offset += 4) {
+    if (Math.max(Math.abs(a[offset] - b[offset]), Math.abs(a[offset + 1] - b[offset + 1]), Math.abs(a[offset + 2] - b[offset + 2]), Math.abs(a[offset + 3] - b[offset + 3])) > channelLimit) changed += 1
+  }
+  return changed / (a.length / 4)
+}, { expected: expected.toString('base64'), actual: actual.toString('base64'), threshold })
+
+const closeServer = server => new Promise(resolve => server.close(resolve))
+const openProduction = async page => {
+  await page.goto(productionUrl)
+  await expect(page.locator('[data-design-contract="knowledge-ops-console"]')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Knowledge inventory' })).toBeVisible()
+}
+
+test.beforeAll(async () => {
+  fixture = await createKnowledgeOpsFixture()
+  await seedLegacyEvaluation(fixture.roots.evaluationRoot)
+  production = await startServer({ testRoots: fixture.roots, port: 0, syncMode: 'fixture' })
+  productionUrl = `http://127.0.0.1:${production.address().port}`
+  oracle = await startKnowledgeOpsOracle()
+})
+
+test.afterAll(async () => {
+  await closeServer(production)
+  await oracle.close()
+  await fixture.dispose()
+})
+
+test.beforeEach(async ({ page }, testInfo) => {
+  const theme = testInfo.project.metadata.theme ?? 'dark'
+  await page.addInitScript(selected => {
+    if (sessionStorage.getItem('knowledge-ops-theme-seeded')) return
+    localStorage.clear()
+    if (selected === 'light') localStorage.setItem('qa-knowledge-dashboard-theme', 'light')
+    sessionStorage.setItem('knowledge-ops-theme-seeded', 'true')
+  }, theme)
+})
+
+test('PW-SHELL-001 opens dark on Inventory with one clean application landmark', async ({ page }, testInfo) => {
+  const errors = []
+  page.on('console', message => { if (message.type() === 'error') errors.push(message.text()) })
+  await page.goto(oracle.url)
+  await expect(page.locator('[data-design-version="2026-08-04-v1"]')).toBeVisible()
+  await expect(page.getByRole('navigation').getByRole('button')).toHaveCount(5)
+  const oracleTopbar = await page.locator('.ko-topbar').screenshot({ animations: 'disabled' })
+  const oracleNav = await page.locator('.ko-main-nav').screenshot({ animations: 'disabled' })
+  await capture(page, 'oracle', 'stage-1-shell', testInfo.project.name)
+  await openProduction(page)
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+  await expect(page.getByRole('main')).toHaveCount(1)
+  await expect(page.getByRole('navigation').getByRole('button')).toHaveText(destinations)
+  await expect(page.getByRole('button', { name: 'Inventory', exact: true })).toHaveAttribute('aria-current', 'page')
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  expect(await visualDifference(page, oracleTopbar, await page.locator('.topbar').screenshot({ animations: 'disabled' }))).toBeLessThanOrEqual(0.005)
+  expect(await visualDifference(page, oracleNav, await page.locator('.nav').screenshot({ animations: 'disabled' }))).toBeLessThanOrEqual(0.005)
+  await capture(page, 'production', 'stage-1-shell', testInfo.project.name)
+  expect(errors).toEqual([])
+})
+
+test('PW-SHELL-002 keeps exactly one destination selected and visible', async ({ page }) => {
+  await openProduction(page)
+  for (const [index, name] of destinations.entries()) {
+    await page.getByRole('button', { name, exact: true }).click()
+    await expect(page.locator('.nav [aria-current="page"]')).toHaveCount(1)
+    await expect(page.locator(`[data-view-panel="${viewIds[index]}"]`)).toBeVisible()
+  }
+})
+
+test('PW-SHELL-003 sends Ctrl or Cmd K to Inventory search from every destination', async ({ page }) => {
+  await openProduction(page)
+  for (const name of destinations) {
+    await page.getByRole('button', { name, exact: true }).click()
+    await page.keyboard.press(process.platform === 'darwin' ? 'Meta+K' : 'Control+K')
+    await expect(page.getByRole('button', { name: 'Inventory', exact: true })).toHaveAttribute('aria-current', 'page')
+    await expect(page.getByRole('searchbox', { name: 'Search knowledge inventory' })).toBeFocused()
+  }
+  const search = page.getByRole('searchbox', { name: 'Search knowledge inventory' })
+  await search.pressSequentially('proposal:upload')
+  await expect(search).toHaveValue('proposal:upload')
+  await expect(page.locator('.artifact-choice')).toHaveCount(1)
+})
+
+test('PW-THEME-001 toggles with an icon-only accessible control and no shift', async ({ page }, testInfo) => {
+  await openProduction(page)
+  const toggle = page.getByRole('button', { name: 'Switch to light theme' })
+  const before = await page.locator('.shell').boundingBox()
+  await toggle.click()
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
+  await expect(page.getByRole('button', { name: 'Switch to dark theme' })).toBeVisible()
+  await expect(page.locator('.theme-toggle')).not.toContainText(/light|dark/i)
+  expect(await page.locator('.shell').boundingBox()).toEqual(before)
+  await capture(page, 'production', 'stage-1-shell-light', testInfo.project.name)
+})
+
+test('PW-THEME-002 persists both explicit themes across reloads', async ({ page }) => {
+  await openProduction(page)
+  await page.getByRole('button', { name: 'Switch to light theme' }).click()
+  await page.reload()
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
+  await page.getByRole('button', { name: 'Switch to dark theme' }).click()
+  await page.reload()
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+})
+
+test('PW-HELP-001 opens focused complete Help from every destination', async ({ page }, testInfo) => {
+  await page.goto(oracle.url)
+  await page.getByRole('button', { name: 'Help', exact: true }).click()
+  await expect(page.getByRole('dialog', { name: 'How Knowledge Ops works' })).toBeVisible()
+  const oracleDialog = await page.getByRole('dialog', { name: 'How Knowledge Ops works' }).screenshot({ animations: 'disabled' })
+  await capture(page, 'oracle', 'stage-1-help', testInfo.project.name, { fullPage: false })
+  await openProduction(page)
+  for (const [index, name] of destinations.entries()) {
+    await page.getByRole('button', { name, exact: true }).click()
+    await page.getByRole('button', { name: 'Help', exact: true }).click()
+    const dialog = page.getByRole('dialog', { name: 'How Knowledge Ops works' })
+    await expect(dialog).toContainText('Inventory')
+    await expect(dialog).toContainText('Sync')
+    await expect(dialog).toContainText('Evaluations')
+    await expect(dialog).toContainText('Retrieval lab')
+    await expect(dialog).toContainText('never approves or publishes automatically')
+    await expect(page.getByRole('button', { name: 'Close help' })).toBeFocused()
+    await expect(page.locator('.app-content')).toHaveAttribute('inert', '')
+    if (index === 0) expect(await visualDifference(page, oracleDialog, await dialog.screenshot({ animations: 'disabled' }))).toBeLessThanOrEqual(0.001)
+    if (index === 0) await capture(page, 'production', 'stage-1-help', testInfo.project.name, { fullPage: false })
+    await page.keyboard.press('Escape')
+  }
+})
+
+test('PW-HELP-002 closes by Escape and Close and restores Help focus', async ({ page }) => {
+  await openProduction(page)
+  const help = page.getByRole('button', { name: 'Help', exact: true })
+  await help.click()
+  await page.keyboard.press('Escape')
+  await expect(help).toBeFocused()
+  await help.click()
+  await page.getByRole('button', { name: 'Close help' }).click()
+  await expect(help).toBeFocused()
+})

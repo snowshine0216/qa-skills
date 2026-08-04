@@ -6,6 +6,8 @@
 
 **Verified:** 2026-08-04
 
+**Shipped:** PR [#633](https://github.com/xuyin_mstr/qa-skills/pull/633), squash merge `c113cc3b5468e43066305619ac1096078d133c3e`
+
 ## TDD evidence
 
 - Fixture contract red: 3/3 tests failed with `ENOENT` for the absent tracked fixture files.

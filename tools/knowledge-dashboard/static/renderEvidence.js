@@ -40,8 +40,8 @@ const preview = state => {
 
 export const artifacts = state => `<section>
   <div class="title-row">
-    <div><p class="eyebrow">IMMUTABLE INDEX</p><h1>Knowledge artifacts</h1><p>${escapeHtml(state.artifacts.length)} indexed source, proposal, and live artifacts; governed goldens are in Evaluation.</p></div>
-    <label class="search">Search<input id="artifact-search" type="search" value="${escapeHtml(state.artifactSearch)}" placeholder="ID, kind or status"></label>
+    <div><p class="eyebrow">Repository-wide corpus</p><h1>Knowledge inventory</h1><p>Operator knowledge from <code>${escapeHtml(state.summary.roots.knowledge_display_root ?? state.summary.roots.knowledge_root)}</code>. Reviews and updates open from this consolidated inventory.</p></div>
+    <label class="search">Search knowledge inventory<input id="inventory-search" type="search" value="${escapeHtml(state.artifactSearch)}" placeholder="Search title, source, feature ID, or tag" aria-label="Search knowledge inventory"></label>
   </div>
   <div class="workspace artifact-workspace"><div class="artifact-index">${artifactButtons(state, state.filteredArtifacts)}</div><aside class="detail">${preview(state)}</aside></div>
 </section>`

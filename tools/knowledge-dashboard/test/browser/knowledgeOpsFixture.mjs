@@ -93,6 +93,7 @@ export async function createKnowledgeOpsFixture() {
     mainRoot: repositoryRoot,
     configRoot: join(root, 'config'),
     knowledgeRoot: join(root, 'knowledge'),
+    displayKnowledgeRoot: '/Users/xuyin/Documents/Repository/qa-skills/knowledge',
     outputRoot: join(root, 'state'),
     verificationRoot: join(root, 'verification'),
     ...mutable,

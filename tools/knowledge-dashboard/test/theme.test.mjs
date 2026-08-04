@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import {
   applyTheme, nextTheme, normalizeTheme, readStoredTheme, readThemePreference,
-  writeStoredTheme, writeThemePreference,
+  themeToggleLabel, writeStoredTheme, writeThemePreference,
 } from '../static/theme.js'
 
 const css = readFileSync(new URL('../static/theme.css', import.meta.url), 'utf8')
@@ -27,6 +27,11 @@ describe('knowledge dashboard theme', () => {
   it('toggles exact themes', () => {
     expect(nextTheme('dark')).toBe('light')
     expect(nextTheme('light')).toBe('dark')
+  })
+
+  it('describes the icon-only control by its next theme', () => {
+    expect(themeToggleLabel('dark')).toBe('Switch to light theme')
+    expect(themeToggleLabel('light')).toBe('Switch to dark theme')
   })
 
   it('survives storage failures', () => {

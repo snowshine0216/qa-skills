@@ -1,14 +1,20 @@
 import { api } from './api.js'
+import { activateModal, deactivateModal } from './focusManager.js'
 import { render } from './render.js'
 import { applyTheme, nextTheme, readThemePreference, writeThemePreference } from './theme.js'
-import { deriveViewState } from './viewState.js'
+import { closeTopModal, createInitialState, deriveViewState, isInventorySearchShortcut, openModal } from './viewState.js'
 
 const node = document.querySelector('#app')
-let state = { view: 'overview', artifactSearch: '', releaseSearch: '', releaseFilter: 'all', theme: readThemePreference(globalThis), preview: null, hierarchyLabelMode: 'expanded', page: null, evalRun: null, evalCase: null, evaluationSuite: 'all', evaluationJobs: [], evaluationJob: null, retrieval: null, retrievalRun: '', retrievalCase: 'P0-document-object', sync: null, syncRuns: [], selectedSync: null, bundles: [], selectedBundle: null, reviewReason: '', glossary: { entries: [] }, glossaryDraft: { action: 'insert', abbreviation: '', expansion: '', reason: '' }, glossaryPreview: null, journey: [], journeyFilters: { type: '', run: '', artifact: '' }, message: '', error: '' }
+let state = createInitialState(readThemePreference(globalThis))
 let syncTimer, evaluationTimer
 
 const draw = () => { state = deriveViewState(state); node.innerHTML = render(state) }
 const transition = patch => { state = { ...state, ...patch }; draw() }
+const restoreInput = ({ id, selectionStart, selectionEnd }) => {
+  const input = document.querySelector(`#${id}`)
+  input?.focus({ preventScroll: true })
+  if (input?.setSelectionRange && Number.isInteger(selectionStart)) input.setSelectionRange(selectionStart, selectionEnd)
+}
 const replaceSyncRun = run => { state.syncRuns = [run, ...state.syncRuns.filter(item => item.run_id !== run.run_id)] }
 const toggleTheme = () => {
   const theme = nextTheme(state.theme)
@@ -112,12 +118,35 @@ const chooseGlossaryAction = (action, abbreviation) => {
   transition({ glossaryDraft: { action, abbreviation, expansion: entry?.expansion ?? '', reason: '', expected_digest: state.glossary.digest }, glossaryPreview: null })
 }
 
+const focusInventorySearch = () => {
+  state = { ...state, view: 'inventory' }
+  draw()
+  document.querySelector('#inventory-search')?.focus({ preventScroll: true })
+}
+
+const showHelp = trigger => {
+  state = openModal(state, { id: 'help', triggerId: trigger.id, scrollY: globalThis.scrollY })
+  draw()
+  const dialog = document.querySelector('[role="dialog"]')
+  activateModal({ dialog, initialFocus: '#modal-close', trigger, scrollY: globalThis.scrollY })
+}
+
+const dismissModal = () => {
+  if (!state.modalStack.length) return
+  state = closeTopModal(state)
+  draw()
+  deactivateModal()
+}
+
 node.addEventListener('click', event => {
   const button = event.target.closest('[data-action]')
   if (!button) return
   const action = button.dataset.action
   if (action === 'nav') { state.view = button.dataset.view; draw(); return }
   if (action === 'theme') return toggleTheme()
+  if (action === 'focus-search') return focusInventorySearch()
+  if (action === 'help') return showHelp(button)
+  if (action === 'close-modal') return dismissModal()
   if (action === 'release-filter') return transition({ releaseFilter: button.dataset.filter })
   if (action === 'reset-release-filter') return transition({ releaseSearch: '', releaseFilter: 'all' })
   if (action === 'page') { state.page = state.release.pages.find(page => page.page_id === button.dataset.id); state.preview = null; draw(); return }
@@ -188,7 +217,8 @@ node.addEventListener('click', event => {
 
 node.addEventListener('input', event => {
   const inputId = event.target.id
-  if (inputId === 'artifact-search') state = { ...state, artifactSearch: event.target.value }
+  const focus = { id: inputId, selectionStart: event.target.selectionStart, selectionEnd: event.target.selectionEnd }
+  if (inputId === 'artifact-search' || inputId === 'inventory-search') state = { ...state, artifactSearch: event.target.value }
   else if (inputId === 'release-search') state = { ...state, releaseSearch: event.target.value }
   else if (inputId === 'evaluation-suite') state = { ...state, evaluationSuite: event.target.value }
   else if (inputId === 'review-reason') { state = { ...state, reviewReason: event.target.value }; return }
@@ -198,7 +228,12 @@ node.addEventListener('input', event => {
   }
   else return
   draw()
-  document.querySelector(`#${inputId}`)?.focus()
+  restoreInput(focus)
+})
+
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && state.modalStack.length) { event.preventDefault(); dismissModal(); return }
+  if (isInventorySearchShortcut(event) && !state.modalStack.length) { event.preventDefault(); focusInventorySearch() }
 })
 
 load().catch(error => { node.innerHTML = `<p class="error">Dashboard failed to load: ${error.message}</p>` })

@@ -18,10 +18,13 @@ import { buildSummary, publicArtifact } from './lib/viewModels.mjs'
 import { createDashboardRoots } from './lib/dashboardRoots.mjs'
 
 const TOOL_ROOT = dirname(fileURLToPath(import.meta.url))
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' }
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' }
 const STATIC_ASSETS = new Set([
   'index.html', 'app.js', 'api.js', 'theme-bootstrap.js', 'theme.js', 'viewState.js',
-  'renderShared.js', 'renderInventory.js', 'renderEvidence.js', 'renderSync.js', 'renderGovernance.js', 'render.js', 'theme.css', 'styles.css',
+  'renderShared.js', 'renderInventory.js', 'renderEvidence.js', 'renderSync.js', 'renderGovernance.js', 'renderModal.js', 'render.js', 'focusManager.js',
+  'favicon.svg', 'theme.css', 'styles.css', 'components.css', 'modal.css', 'responsive.css', 'assets/fonts.css',
+  'assets/fonts/bricolage-grotesque-latin-400.woff2', 'assets/fonts/bricolage-grotesque-latin-500.woff2',
+  'assets/fonts/source-code-pro-latin-400.woff2', 'assets/fonts/source-code-pro-latin-500.woff2',
 ])
 const json = (response, status, body) => { response.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }); response.end(JSON.stringify(body)) }
 const exactKeys = (value, keys) => Object.keys(value).every(key => keys.includes(key))

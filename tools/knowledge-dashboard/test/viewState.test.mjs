@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { deriveViewState, filterReleasePages, needsAttention, selectVisiblePage } from '../static/viewState.js'
+import {
+  NAVIGATION_IDS, closeTopModal, createInitialState, deriveViewState, filterReleasePages,
+  isInventorySearchShortcut, needsAttention, openModal, selectVisiblePage,
+} from '../static/viewState.js'
 
 const page = overrides => ({
   page_id: '1', feature_key: 'BCIN-8194', title: 'Snapshot subscription',
@@ -76,5 +79,29 @@ describe('knowledge dashboard derived state', () => {
 
     expect(deriveViewState(state)).toMatchObject({ page: rows[1], preview: null })
     expect(state).toMatchObject({ page: rows[0], preview })
+  })
+})
+
+describe('knowledge operations shell state', () => {
+  it('starts on Inventory with exactly the accepted five destinations', () => {
+    expect(NAVIGATION_IDS).toEqual(['inventory', 'sync', 'evaluation', 'retrieval', 'activity'])
+    expect(createInitialState('dark')).toMatchObject({ view: 'inventory', theme: 'dark', modalStack: [] })
+  })
+
+  it('opens and closes only the top modal without mutating prior state', () => {
+    const initial = createInitialState('dark')
+    const withHelp = openModal(initial, { id: 'help', triggerId: 'help-trigger' })
+    const withReference = openModal(withHelp, { id: 'reference', referenceId: 'manifest' })
+
+    expect(withReference.modalStack.map(modal => modal.id)).toEqual(['help', 'reference'])
+    expect(closeTopModal(withReference).modalStack).toEqual(withHelp.modalStack)
+    expect(initial.modalStack).toEqual([])
+  })
+
+  it('recognizes Ctrl/Cmd+K and rejects unrelated key combinations', () => {
+    expect(isInventorySearchShortcut({ key: 'k', metaKey: true, ctrlKey: false })).toBe(true)
+    expect(isInventorySearchShortcut({ key: 'K', metaKey: false, ctrlKey: true })).toBe(true)
+    expect(isInventorySearchShortcut({ key: 'k', metaKey: false, ctrlKey: false })).toBe(false)
+    expect(isInventorySearchShortcut({ key: 'j', metaKey: true, ctrlKey: false })).toBe(false)
   })
 })

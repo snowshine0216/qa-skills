@@ -1,0 +1,13 @@
+@media (max-width: 680px) {
+  body { overflow-x: hidden; }
+  .shell { border: 1px solid var(--line); border-radius: 18px; }
+  .topbar { align-items: stretch; flex-direction: column; padding: 16px 20px; }
+  .brand-copy { align-items: center; flex-direction: row; gap: 8px; }
+  .top-status { display: flex; width: 100%; justify-content: flex-start; flex-wrap: nowrap; }
+  .global-search { min-width: 0; width: auto; flex: 1; }
+  .nav { padding: 8px 20px; flex-wrap: wrap; overflow-x: visible; }
+  main { min-height: calc(100vh - 139px); padding: 18px 14px 24px; }
+  .modal-layer { position: fixed; align-items: end; padding: 8px; }
+  .dialog { width: 100%; max-height: calc(100vh - 16px); border-radius: 14px 14px 10px 10px; }
+  .help-flow article { grid-template-columns: 1fr; gap: 14px; }
+}

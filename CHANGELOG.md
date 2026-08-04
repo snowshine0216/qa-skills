@@ -1,3 +1,14 @@
+## [0.16.13.0] - 2026-08-04
+
+### Added
+
+- **Knowledge Ops now has the accepted five-destination application shell.** Inventory opens by default with persistent dark/light themes, an icon-only theme control, global `Ctrl/Cmd+K` search, local fonts, and a focused Help dossier that explains corpus, sync, review, evaluation, retrieval, and feedback boundaries.
+- **The committed HTML is enforced as an executable visual oracle.** Deterministic Playwright fixtures compare production header, navigation, and Help states at desktop/mobile thresholds while recording design-versioned evidence under the main worktree output boundary.
+
+### Fixed
+
+- **Sequential search typing no longer reverses during immutable rerenders.** The focused input restores its caret and selection after each derived-state draw, with both automated and headed browser regression coverage.
+
 ## [0.16.12.1] - 2026-08-04
 
 ### Added

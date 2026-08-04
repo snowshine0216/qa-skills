@@ -284,14 +284,14 @@ Free-text retrieval uses `POST /api/retrieval-lab` with only:
 
 **Execution tasks:**
 
-- [ ] Add failing state tests for exactly five navigation IDs, default `inventory`, Help stack state, theme persistence, and `Ctrl/Cmd+K` targeting Inventory search.
-- [ ] Run `npx vitest run tools/knowledge-dashboard/test/viewState.test.mjs tools/knowledge-dashboard/test/theme.test.mjs` and confirm the old eleven-view/default-copy assertions fail.
-- [ ] Implement the immutable shell/modal reducer and focused effect module; split modal and responsive CSS without moving behavior into inline markup.
-- [ ] Add failing Playwright tests titled with `PW-SHELL-001..003`, `PW-THEME-001..002`, and `PW-HELP-001..002`; drive both oracle and production through visible controls.
-- [ ] Implement the accepted header, five-item navigation, icon-only accessible theme control, Help introduction, background inertness, Escape/Close behavior, and focus restoration.
-- [ ] Add screenshot assertions for dark/light desktop and dark mobile shell/Help states using the exact thresholds in the design contract.
-- [ ] Refactor existing browser tests to select only their compatibility project so the new project matrix does not multiply legacy mutable tests.
-- [ ] Commit with `git commit -m "feat: establish knowledge ops console shell"`.
+- [x] Add failing state tests for exactly five navigation IDs, default `inventory`, Help stack state, theme persistence, and `Ctrl/Cmd+K` targeting Inventory search.
+- [x] Run `npx vitest run tools/knowledge-dashboard/test/viewState.test.mjs tools/knowledge-dashboard/test/theme.test.mjs` and confirm the old eleven-view/default-copy assertions fail.
+- [x] Implement the immutable shell/modal reducer and focused effect module; split modal and responsive CSS without moving behavior into inline markup.
+- [x] Add failing Playwright tests titled with `PW-SHELL-001..003`, `PW-THEME-001..002`, and `PW-HELP-001..002`; drive both oracle and production through visible controls.
+- [x] Implement the accepted header, five-item navigation, icon-only accessible theme control, Help introduction, background inertness, Escape/Close behavior, and focus restoration.
+- [x] Add screenshot assertions for dark/light desktop and dark mobile shell/Help states using the exact thresholds in the design contract.
+- [x] Isolate existing browser tests in the compatibility project so the new project matrix does not multiply legacy mutable tests.
+- [x] Commit with `git commit -m "feat: establish knowledge ops console shell"`.
 
 **Verification — automated (blocking)**
 

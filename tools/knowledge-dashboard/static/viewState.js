@@ -1,4 +1,22 @@
 const DISPOSITIONS = new Set(['staged', 'approved', 'rejected', 'not-eligible', 'needs-review'])
+export const NAVIGATION_IDS = Object.freeze(['inventory', 'sync', 'evaluation', 'retrieval', 'activity'])
+
+export const createInitialState = theme => ({
+  view: 'inventory', theme, modalStack: [], artifactSearch: '', releaseSearch: '', releaseFilter: 'all',
+  preview: null, hierarchyLabelMode: 'expanded', page: null, evalRun: null, evalCase: null,
+  evaluationSuite: 'all', evaluationJobs: [], evaluationJob: null, retrieval: null,
+  retrievalRun: '', retrievalCase: 'P0-document-object', sync: null, syncRuns: [], selectedSync: null,
+  bundles: [], selectedBundle: null, reviewReason: '', glossary: { entries: [] },
+  glossaryDraft: { action: 'insert', abbreviation: '', expansion: '', reason: '' },
+  glossaryPreview: null, journey: [], journeyFilters: { type: '', run: '', artifact: '' },
+  message: '', error: '',
+})
+
+export const openModal = (state, modal) => ({ ...state, modalStack: [...(state.modalStack ?? []), { ...modal }] })
+
+export const closeTopModal = state => ({ ...state, modalStack: (state.modalStack ?? []).slice(0, -1) })
+
+export const isInventorySearchShortcut = event => (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k'
 
 const pageSearchValues = page => [
   page.feature_key,
