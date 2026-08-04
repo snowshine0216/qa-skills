@@ -151,6 +151,32 @@ const showReference = async (trigger, id) => {
   } catch (error) { state.error = error.message; draw() }
 }
 
+const patchTopModal = patch => { const top = state.modalStack.at(-1); state = { ...state, modalStack: [...state.modalStack.slice(0, -1), { ...top, ...patch }] }; draw() }
+
+const applyReviewResult = async (result, focusSelector) => {
+  const top = state.modalStack.at(-1)
+  const status = result.review.status
+  const artifact = { ...top.artifact, status, review: result.review }
+  state = {
+    ...state,
+    artifacts: state.artifacts.map(item => item.artifact_id === artifact.artifact_id ? { ...item, status } : item),
+    journey: (await api.journey()).events,
+    modalStack: [...state.modalStack.slice(0, -1), { ...top, artifact, reviewMode: null, reviewReason: '', reviewError: '' }],
+    message: result.event.summary,
+  }
+  draw()
+  if (focusSelector) document.querySelector(focusSelector)?.focus()
+}
+
+const submitArtifactReview = async (action, reason = '') => {
+  try {
+    state.error = ''
+    const artifact = state.modalStack.at(-1).artifact
+    const result = await api.reviewArtifact(artifact.artifact_id, { action, reviewer: 'local-operator', reason, expected_digest: artifact.digest })
+    await applyReviewResult(result, action === 'request-changes' ? '#retract-change-request' : '#modal-close')
+  } catch (error) { state.error = error.message; draw() }
+}
+
 const dismissModal = () => {
   if (!state.modalStack.length) return
   const closing = state.modalStack.at(-1)
@@ -178,6 +204,14 @@ node.addEventListener('click', event => {
     state = { ...state, modalStack: [...state.modalStack.slice(0, -1), { ...top, tab: button.dataset.tab }] }
     draw(); return
   }
+  if (action === 'show-change-request') { patchTopModal({ reviewMode: 'request', reviewReason: '', reviewError: '' }); document.querySelector('#change-request-reason')?.focus(); return }
+  if (action === 'cancel-change-request') return patchTopModal({ reviewMode: null, reviewReason: '', reviewError: '' })
+  if (action === 'submit-change-request') {
+    const top = state.modalStack.at(-1)
+    if (!(top.reviewReason ?? '').trim()) { patchTopModal({ reviewError: 'A change request is required.' }); document.querySelector('#change-request-reason')?.focus(); return }
+    return submitArtifactReview('request-changes', top.reviewReason)
+  }
+  if (action === 'artifact-review') return submitArtifactReview(button.dataset.reviewAction)
   if (action === 'release-filter') return transition({ releaseFilter: button.dataset.filter })
   if (action === 'reset-release-filter') return transition({ releaseSearch: '', releaseFilter: 'all' })
   if (action === 'page') { state.page = state.release.pages.find(page => page.page_id === button.dataset.id); state.preview = null; draw(); return }
@@ -251,6 +285,11 @@ node.addEventListener('input', event => {
   const focus = { id: inputId, selectionStart: event.target.selectionStart, selectionEnd: event.target.selectionEnd }
   if (inputId === 'artifact-search') state = { ...state, artifactSearch: event.target.value }
   else if (inputId === 'inventory-search') state = { ...state, inventory: { ...state.inventory, query: event.target.value } }
+  else if (inputId === 'change-request-reason') {
+    const top = state.modalStack.at(-1)
+    state = { ...state, modalStack: [...state.modalStack.slice(0, -1), { ...top, reviewReason: event.target.value, reviewError: '' }] }
+    draw(); restoreInput(focus); return
+  }
   else if (inputId === 'release-search') state = { ...state, releaseSearch: event.target.value }
   else if (inputId === 'evaluation-suite') state = { ...state, evaluationSuite: event.target.value }
   else if (inputId === 'review-reason') { state = { ...state, reviewReason: event.target.value }; return }

@@ -12,8 +12,8 @@
 |---|---|---|---|---|---|
 | 0 — Harness and baseline | Merged | `codex/knowledge-ops-design-source-s0` | `docs/superpowers/plans/evidence/knowledge-ops-console/stage-0.md` | [#633](https://github.com/xuyin_mstr/qa-skills/pull/633) | `c113cc3b` |
 | 1 — Shell and Help | Merged | `codex/knowledge-ops-design-source-s1` | `docs/superpowers/plans/evidence/knowledge-ops-console/stage-1.md` | [#634](https://github.com/xuyin_mstr/qa-skills/pull/634) | `daba5123` |
-| 2 — Inventory and references | Verifying | `codex/knowledge-ops-design-source-s2` | `docs/superpowers/plans/evidence/knowledge-ops-console/stage-2.md` | Pending | Pending |
-| 3 — Governance | Pending | `codex/knowledge-ops-design-source-s3` | Pending | Pending | Pending |
+| 2 — Inventory and references | Merged | `codex/knowledge-ops-design-source-s2` | `docs/superpowers/plans/evidence/knowledge-ops-console/stage-2.md` | [#635](https://github.com/xuyin_mstr/qa-skills/pull/635) | `bdbda352` |
+| 3 — Governance | Verifying | `codex/knowledge-ops-design-source-s3` | `docs/superpowers/plans/evidence/knowledge-ops-console/stage-3.md` | Pending | Pending |
 | 4 — All-source Sync | Pending | `codex/knowledge-ops-design-source-s4` | Pending | Pending | Pending |
 | 5 — Evaluations | Pending | `codex/knowledge-ops-design-source-s5` | Pending | Pending | Pending |
 | 6 — Retrieval and Activity | Pending | `codex/knowledge-ops-design-source-s6` | Pending | Pending | Pending |
@@ -54,3 +54,13 @@ Each closed stage records the exact automated commands and results, captured scr
 - Automated: 30 focused selector/reference tests, 42 focused dashboard tests, and all 36 MX-01/MX-05 Stage 2 Playwright executions passed without retry.
 - Visual: desktop default/system states, system detail, exact manifest, and mobile/light domain content were opened at original resolution and inspected.
 - Release gate: Vitest 1,507 files / 17,652 tests, 12 isolation suites, 151 Bats tests, and 13 cleanup assertions passed for `0.16.14.0`.
+- Shipped: PR [#635](https://github.com/xuyin_mstr/qa-skills/pull/635) squash-merged to `main` as `bdbda352dada0b0d4d6b55d64fe02e935b17dd8b`.
+
+### Stage 3 — Consolidated governance
+
+- Started from `origin/main` at `bdbda352` on `codex/knowledge-ops-design-source-s3`.
+- TDD established immutable review derivation/validation, digest checks, forbidden targets, and append-only request retraction before API and UI wiring.
+- Implemented direct Inventory review, required change-request notes, reload persistence, immediate error clearing, retract focus, terminal consequences, and unified Activity events.
+- Automated: 10 focused lifecycle/API tests, 28 governance regression tests, and all 9 MX-01 Stage 3 Playwright contracts passed without retry.
+- Visual: required validation, active request, retracted Activity, approved, and rejected states were opened at original resolution and inspected.
+- Release gate: Vitest 1,508 files / 17,658 tests, 12 isolation suites, 151 Bats tests, and 13 cleanup assertions passed for `0.16.15.0`.

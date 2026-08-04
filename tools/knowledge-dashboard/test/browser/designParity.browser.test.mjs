@@ -62,6 +62,7 @@ test.afterAll(async () => {
 })
 
 test.beforeEach(async ({ page }, testInfo) => {
+  await fixture.resetReviewState()
   const theme = testInfo.project.metadata.theme ?? 'dark'
   await page.addInitScript(selected => {
     if (sessionStorage.getItem('knowledge-ops-theme-seeded')) return
@@ -329,4 +330,107 @@ test('PW-MODAL-002 restores nested focus to the artifact then to its row', async
   await expect(page.getByRole('dialog')).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(row).toBeFocused()
+})
+
+const openAdvancedSortReview = async page => {
+  await openProduction(page)
+  await page.locator('.inventory-row').filter({ hasText: 'Advanced Sort' }).click()
+  await page.getByRole('tab', { name: 'Review' }).click()
+}
+
+test('PW-REV-001 reviews governable candidates directly inside Inventory details', async ({ page }) => {
+  await openAdvancedSortReview(page)
+  const panel = page.getByRole('tabpanel')
+  await expect(panel.getByRole('button')).toHaveText(['Approve', 'Request changes', 'Reject'])
+  await expect(panel).toContainText('separate apply workflow')
+})
+
+test('PW-REV-002 focuses a required input when Request changes is selected', async ({ page }) => {
+  await openAdvancedSortReview(page)
+  await page.getByRole('button', { name: 'Request changes' }).click()
+  await expect(page.getByRole('textbox', { name: 'Required change request' })).toBeFocused()
+  await expect(page.getByRole('textbox', { name: 'Required change request' })).toHaveAttribute('aria-invalid', 'false')
+})
+
+test('PW-REV-003 rejects an empty change request with an inline accessible error', async ({ page }, testInfo) => {
+  await openAdvancedSortReview(page)
+  await page.getByRole('button', { name: 'Request changes' }).click()
+  await page.getByRole('button', { name: 'Submit request' }).click()
+  const field = page.getByRole('textbox', { name: 'Required change request' })
+  await expect(field).toHaveAttribute('aria-invalid', 'true')
+  await expect(field).toBeFocused()
+  await expect(page.getByRole('alert')).toContainText('required')
+  await capture(page, 'production', 'stage-3-request-validation', testInfo.project.name, { fullPage: false })
+})
+
+test('PW-REV-004 clears request validation immediately when the operator types', async ({ page }) => {
+  await openAdvancedSortReview(page)
+  await page.getByRole('button', { name: 'Request changes' }).click()
+  await page.getByRole('button', { name: 'Submit request' }).click()
+  const field = page.getByRole('textbox', { name: 'Required change request' })
+  await field.fill('Clarify subtotal behavior.')
+  await expect(field).toHaveAttribute('aria-invalid', 'false')
+  await expect(page.getByRole('alert')).toHaveCount(0)
+})
+
+test('PW-REV-005 records an active request and focuses its retract action', async ({ page }, testInfo) => {
+  await openAdvancedSortReview(page)
+  await page.getByRole('button', { name: 'Request changes' }).click()
+  await page.getByRole('textbox', { name: 'Required change request' }).fill('State the reusable subtotal invariant.')
+  await page.getByRole('button', { name: 'Submit request' }).click()
+  await expect(page.getByText('Changes requested', { exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Retract request' })).toBeFocused()
+  await capture(page, 'production', 'stage-3-active-request', testInfo.project.name, { fullPage: false })
+})
+
+test('PW-REV-006 derives an active request again after reload', async ({ page }) => {
+  await openAdvancedSortReview(page)
+  await page.getByRole('button', { name: 'Request changes' }).click()
+  await page.getByRole('textbox', { name: 'Required change request' }).fill('Keep null sorting stable.')
+  await page.getByRole('button', { name: 'Submit request' }).click()
+  await page.reload()
+  await page.locator('.inventory-row').filter({ hasText: 'Advanced Sort' }).click()
+  await page.getByRole('tab', { name: 'Review' }).click()
+  await expect(page.getByText('Changes requested', { exact: true })).toBeVisible()
+  await expect(page.getByText('Keep null sorting stable.')).toBeVisible()
+})
+
+test('PW-REV-007 retracts without deleting the original Activity event', async ({ page }, testInfo) => {
+  await openAdvancedSortReview(page)
+  await page.getByRole('button', { name: 'Request changes' }).click()
+  await page.getByRole('textbox', { name: 'Required change request' }).fill('Clarify null sorting.')
+  await page.getByRole('button', { name: 'Submit request' }).click()
+  await page.getByRole('button', { name: 'Retract request' }).click()
+  await expect(page.getByRole('button', { name: 'Request changes' })).toBeVisible()
+  await page.getByRole('button', { name: 'Close artifact details' }).click()
+  await page.getByRole('button', { name: 'Activity', exact: true }).click()
+  await expect(page.getByText(/Requested changes to/)).toBeVisible()
+  await expect(page.locator('.journey-events').getByText(/Retracted change request/)).toBeVisible()
+  await capture(page, 'production', 'stage-3-retracted-activity', testInfo.project.name)
+})
+
+test('PW-REV-008 approval replaces an active request but never claims publication', async ({ page }, testInfo) => {
+  await openAdvancedSortReview(page)
+  await page.getByRole('button', { name: 'Request changes' }).click()
+  await page.getByRole('textbox', { name: 'Required change request' }).fill('Clarify scope.')
+  await page.getByRole('button', { name: 'Submit request' }).click()
+  await page.getByRole('button', { name: 'Approve' }).click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog).toContainText('approved')
+  await expect(dialog).toContainText('No knowledge file was published or changed')
+  await expect(page.locator('.notice')).toContainText('queued for apply')
+  await expect(page.locator('.notice')).not.toContainText(/published|applied/i)
+  await capture(page, 'production', 'stage-3-approved', testInfo.project.name, { fullPage: false })
+})
+
+test('PW-REV-009 rejection preserves source evidence and system records stay action-free', async ({ page }, testInfo) => {
+  await openAdvancedSortReview(page)
+  await page.getByRole('button', { name: 'Reject', exact: true }).click()
+  await expect(page.getByRole('dialog')).toContainText('rejected')
+  await expect(page.locator('.notice')).toContainText('source evidence preserved')
+  await capture(page, 'production', 'stage-3-rejected', testInfo.project.name, { fullPage: false })
+  await page.getByRole('button', { name: 'Close artifact details' }).click()
+  await page.getByRole('checkbox', { name: 'Include system files' }).check()
+  await page.locator('.system-row').first().click()
+  await expect(page.getByRole('dialog').getByRole('tab', { name: 'Review' })).toHaveCount(0)
 })

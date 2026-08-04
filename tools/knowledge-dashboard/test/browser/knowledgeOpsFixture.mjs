@@ -81,6 +81,9 @@ const seed = async root => {
     cp(join(fixtureRoot, 'config'), join(root, 'config'), { recursive: true }),
     cp(join(fixtureRoot, 'evaluation'), mutable.evaluationRoot, { recursive: true }),
     mkdir(mutable.stateRoot, { recursive: true }),
+    mkdir(join(mutable.stateRoot, 'evaluation-runs'), { recursive: true }),
+    mkdir(mutable.syncRoot, { recursive: true }),
+    mkdir(join(mutable.syncRoot, 'runs'), { recursive: true }),
   ])
   return mutable
 }
@@ -103,8 +106,15 @@ export async function createKnowledgeOpsFixture() {
     await mkdir(root, { recursive: true })
     await seed(root)
   }
+  const resetReviewState = async () => {
+    await Promise.all(['journal', 'feedback'].map(async name => {
+      const path = join(mutable.stateRoot, name)
+      await rm(path, { recursive: true, force: true })
+      await mkdir(path, { recursive: true })
+    }))
+  }
   const dispose = () => rm(root, { recursive: true, force: true })
-  return Object.freeze({ root, roots, reset, dispose })
+  return Object.freeze({ root, roots, reset, resetReviewState, dispose })
 }
 
 export async function seedLegacyEvaluation(evaluationRoot) {

@@ -27,6 +27,6 @@ export async function createGovernanceContext({ roots, artifactReader }) {
     journal, candidateMatches,
   })
   const bundles = createReviewBundleReader({ artifactReader, glossaryStore: glossary })
-  const decisions = createReviewDecisionService({ bundleReader: bundles, journal })
+  const decisions = createReviewDecisionService({ bundleReader: bundles, artifactReader, journal })
   return { journal, glossary, bundles, decisions, syncJournal: syncJournal(journal) }
 }

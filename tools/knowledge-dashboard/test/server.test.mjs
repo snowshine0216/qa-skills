@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { spawnSync } from 'node:child_process'
@@ -170,5 +170,38 @@ describe('knowledge dashboard API', () => {
     expect(saved.response.status).toBe(201)
     expect(saved.body.event.status).toBe('pending')
     expect((await fetch(`${baseUrl}/api/publish`, { method: 'POST', headers })).status).toBe(404)
+  })
+
+  it('rejects governance actions on system and immutable artifacts while keeping retractions append-only', async () => {
+    const headers = { 'content-type': 'application/json', origin: baseUrl }
+    const inventory = (await json('/api/artifacts')).body.artifacts
+    const proposal = inventory.find(item => item.kind === 'staging-proposal')
+    const system = inventory.find(item => item.kind === 'system-file')
+    const immutable = inventory.find(item => item.status === 'processed')
+    const preview = (await json(`/api/artifacts/${encodeURIComponent(proposal.artifact_id)}/preview`)).body
+    const original = readFileSync(join(repoRoot, 'knowledge', proposal.path))
+    const postReview = (id, body) => json(`/api/artifacts/${encodeURIComponent(id)}/reviews`, { method: 'POST', headers, body: JSON.stringify(body) })
+
+    const whitespace = await postReview(proposal.artifact_id, { action: 'request-changes', reviewer: 'qa-owner', reason: '  ', expected_digest: preview.digest })
+    expect(whitespace.response.status).toBe(400)
+    const unknown = await postReview(proposal.artifact_id, { action: 'request-changes', reviewer: 'qa-owner', reason: 'detail', expected_digest: preview.digest, path: '/tmp' })
+    expect(unknown.response.status).toBe(400)
+    const stale = await postReview(proposal.artifact_id, { action: 'approve', reviewer: 'qa-owner', reason: '', expected_digest: 'sha256:stale' })
+    expect(stale.response.status).toBe(400)
+
+    const requested = await postReview(proposal.artifact_id, { action: 'request-changes', reviewer: 'qa-owner', reason: 'Clarify the reusable invariant.', expected_digest: preview.digest })
+    expect(requested.response.status).toBe(201)
+    expect((await json(`/api/artifacts/${encodeURIComponent(proposal.artifact_id)}/reviews`)).body.review).toMatchObject({ status: 'changes-requested', active_change_request: expect.objectContaining({ event_id: requested.body.event.event_id }) })
+    const retracted = await postReview(proposal.artifact_id, { action: 'retract-change-request', reviewer: 'qa-owner', reason: '', expected_digest: preview.digest })
+    expect(retracted.response.status).toBe(201)
+    const events = (await json('/api/journey')).body.events.filter(event => event.artifact_id === proposal.artifact_id)
+    expect(events.map(event => event.type)).toEqual(['artifact.previewed', 'review.change-requested', 'review.change-request.retracted'])
+    expect(events.at(-1).evidence_refs).toEqual([requested.body.event.event_id])
+
+    for (const artifact of [system, immutable]) {
+      const digest = (await json(`/api/artifacts/${encodeURIComponent(artifact.artifact_id)}/preview`)).body.digest
+      expect((await postReview(artifact.artifact_id, { action: 'approve', reviewer: 'qa-owner', reason: '', expected_digest: digest })).response.status).toBe(400)
+    }
+    expect(readFileSync(join(repoRoot, 'knowledge', proposal.path))).toEqual(original)
   })
 })

@@ -1,6 +1,7 @@
 import { validateBundleDecision } from './reviewBundles.mjs'
+import { deriveReviewState, validateReviewTransition } from './reviewLifecycle.mjs'
 
-export function createReviewDecisionService({ bundleReader, journal }) {
+export function createReviewDecisionService({ bundleReader, artifactReader, journal }) {
   const isBundleId = value => /^(domain|operational|cross-functional|xmind-waiver|golden):/.test(value ?? '')
   const decide = async (bundleId, input) => {
     const bundle = await bundleReader.get(bundleId)
@@ -25,5 +26,23 @@ export function createReviewDecisionService({ bundleReader, journal }) {
     }
     return events
   }
-  return { decide, list }
+  const artifactState = async artifactId => {
+    const artifact = await artifactReader.inventoryPreview(artifactId)
+    const events = (await journal.read()).filter(event => event.artifact_id === artifactId && event.type.startsWith('review.'))
+    return { artifact, events, review: deriveReviewState({ artifact, events }) }
+  }
+  const reviewArtifact = async (artifactId, input) => {
+    const { artifact, events, review } = await artifactState(artifactId)
+    const transition = validateReviewTransition({ artifact, current: review, ...input })
+    const event = await journal.append({
+      ...transition,
+      actor: input.reviewer,
+      summary: transition.type === 'review.approved' ? `Approved ${artifact.title}; queued for apply`
+        : transition.type === 'review.rejected' ? `Rejected ${artifact.title}; source evidence preserved`
+          : transition.type === 'review.change-requested' ? `Requested changes to ${artifact.title}: ${transition.reason}`
+            : `Retracted change request for ${artifact.title}`,
+    })
+    return { event, review: deriveReviewState({ artifact, events: [...events, event] }) }
+  }
+  return { decide, list, artifactState, reviewArtifact }
 }

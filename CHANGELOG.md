@@ -1,3 +1,13 @@
+## [0.16.15.0] - 2026-08-04
+
+### Added
+
+- **Governable artifacts are reviewed directly inside Inventory.** Approve, reject, required-text request changes, and append-only retraction update modal/list state and Activity without rewriting source knowledge.
+
+### Changed
+
+- **Review consequences are explicit and digest-bound.** Approval queues a separate apply decision without publishing; rejection preserves evidence while excluding the candidate from retrieval; system and immutable files remain action-free in both UI and API.
+
 ## [0.16.14.0] - 2026-08-04
 
 ### Added

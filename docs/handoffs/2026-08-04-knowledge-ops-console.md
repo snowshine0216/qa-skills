@@ -7,8 +7,8 @@ Replace the release-oriented knowledge dashboard with the accepted five-destinat
 ## Stage status
 
 - Plan: `docs/superpowers/plans/2026-08-04-knowledge-ops-console-implementation.md`
-- Just closed: **Stage 2 — Repository inventory, system policy, focused details, and exact references** (awaiting PR shipment).
-- Active after shipment: **Stage 3 — Consolidated governance and reversible change requests**.
+- Just closed: **Stage 2 — Repository inventory, system policy, focused details, and exact references** (PR #635, squash `bdbda352`).
+- Active: **Stage 3 — Consolidated governance and reversible change requests**.
 - Remaining after that: Stages 4–7 — all-source Sync, Evaluations, Retrieval/Activity, and full parity.
 - Integration branch: `main` (worktree kept at `/Users/xuyin/.codex/worktrees/2372/qa-skills`)
 
@@ -39,7 +39,7 @@ Replace the release-oriented knowledge dashboard with the accepted five-destinat
 
 ## Remaining (ordered)
 
-- [ ] Ship Stage 2 independently, then continue Stages 3–7 with one verified PR/merge per stage.
+- [ ] Ship Stage 3 independently, then continue Stages 4–7 with one verified PR/merge per stage.
 
 ## Deviations
 

@@ -59,6 +59,7 @@ export function createJourneyJournal(root, { now = () => new Date().toISOString(
       run_id: input.run_id ?? null, attempt_id: input.attempt_id ?? null,
       artifact_id: input.artifact_id ?? input.bundle_id ?? null, artifact_digest: input.artifact_digest ?? null,
       evidence_refs: input.evidence_refs ?? [], application_state: input.application_state ?? null,
+      reason: input.reason ?? null, review_status: input.status ?? null,
     }
     const event = { ...payload, event_hash: hash(payload) }
     await appendFile(eventPath(root), `${JSON.stringify(event)}\n`, 'utf8')

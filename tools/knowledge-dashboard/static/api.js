@@ -16,6 +16,8 @@ export const api = {
   releases: () => request('/api/releases'),
   artifacts: () => request('/api/artifacts'),
   preview: id => request(`/api/artifacts/${encodeURIComponent(id)}/preview`),
+  artifactReview: id => request(`/api/artifacts/${encodeURIComponent(id)}/reviews`),
+  reviewArtifact: (id, body) => post(`/api/artifacts/${encodeURIComponent(id)}/reviews`, body),
   reference: (id, offset = 0) => request(`/api/references/${encodeURIComponent(id)}?offset=${offset}`),
   evalRuns: () => request('/api/eval-runs'),
   evaluationJobs: () => request('/api/evaluation-jobs'),

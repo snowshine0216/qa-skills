@@ -105,11 +105,12 @@ async function apiRoute(request, response, url, context) {
   if (request.method === 'GET' && url.pathname === '/api/artifacts') return json(response, 200, { artifacts: (await context.artifacts.inventory()).map(publicArtifact) })
   if (request.method === 'GET' && parts[1] === 'artifacts' && parts.at(-1) === 'preview') {
     const preview = await context.artifacts.inventoryPreview(parts[2])
+    const review = await context.decisions.artifactState(parts[2])
     await context.journal.append({
       type: 'artifact.previewed', actor: 'local-operator', summary: `Previewed ${preview.artifact_id}`,
       artifact_id: preview.artifact_id, artifact_digest: preview.digest,
     })
-    return json(response, 200, preview)
+    return json(response, 200, { ...preview, review: review.review })
   }
   if (request.method === 'GET' && parts[1] === 'artifacts' && parts.length === 3) return json(response, 200, publicArtifact(await context.artifacts.inventoryGet(parts[2])))
   if (request.method === 'GET' && parts[1] === 'references' && parts.length === 3) {
@@ -181,7 +182,7 @@ async function handler(request, response, context) {
       'content-security-policy': "default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'",
     }); response.end(body)
   } catch (error) {
-    const status = /active sync/i.test(error.message) ? 409 : /unknown/i.test(error.message) ? 404 : 400
+    const status = /active sync/i.test(error.message) ? 409 : /^Unknown (artifact|reference|release|review bundle|sync|evaluation)/i.test(error.message) ? 404 : 400
     json(response, status, { error: error.message })
   }
 }
