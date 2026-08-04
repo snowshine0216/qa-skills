@@ -65,13 +65,24 @@ test.beforeAll(async () => {
   baseUrl = `http://127.0.0.1:${server.address().port}`
 })
 test('dashboard stays useful without evaluation and explains how to run it', async ({ page }) => {
+  const emptyRoot = mkdtempSync(join(tmpdir(), 'knowledge-dashboard-empty-'))
   const roots = createDashboardRoots({ codeRoot: repoRoot, mainRoot })
-  const emptyServer = await startServer({ port: 0, syncMode: 'fixture' })
+  const emptyRoots = Object.freeze({
+    ...roots,
+    stateRoot: join(emptyRoot, 'state'),
+    evaluationRoot: join(emptyRoot, 'evaluations'),
+  })
+  const emptyServer = await startServer({ testRoots: emptyRoots, port: 0, syncMode: 'fixture' })
   const emptyUrl = `http://127.0.0.1:${emptyServer.address().port}`
   mkdirSync(stageOneEvidenceRoot, { recursive: true })
   try {
     await page.setViewportSize({ width: 1440, height: 1000 })
     await page.goto(emptyUrl)
+    const summary = await page.request.get(`${emptyUrl}/api/summary`).then(response => response.json())
+    expect(summary.roots).toMatchObject({
+      evaluation_root: emptyRoots.evaluationRoot,
+      state_root: emptyRoots.stateRoot,
+    })
     await expect(page.getByRole('heading', { name: '26.08 knowledge inventory' })).toBeVisible()
     await page.getByRole('button', { name: 'Evaluation', exact: true }).click()
     await expect(page.locator('.empty strong').filter({ hasText: 'Not run' })).toBeVisible()
@@ -94,6 +105,7 @@ test('dashboard stays useful without evaluation and explains how to run it', asy
     await expect(page.getByRole('button', { name: 'Replay selected case' })).toBeDisabled()
   } finally {
     await new Promise(resolveClose => emptyServer.close(resolveClose))
+    rmSync(emptyRoot, { recursive: true, force: true })
   }
 })
 test.afterAll(async () => { await new Promise(resolveClose => server.close(resolveClose)); rmSync(stateRoot, { recursive: true, force: true }) })
