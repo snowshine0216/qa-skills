@@ -1,5 +1,41 @@
 # Knowledge inbox (drafts — operator review required before promotion)
 
+## 2026-08-04 — authoritative output root for dashboard and corpus operations
+
+- The operator requires the dynamically discovered main Git worktree's `output/` directory
+  to be the sole authoritative output root for the knowledge dashboard,
+  Confluence sync state/reports, evaluation runs, dashboard job state, feedback state, and
+  verification evidence. Running code from a linked/Codex worktree must never read or write a
+  worktree-relative `output/`; main-root resolution must use Git's absolute common directory and
+  fail closed rather than falling back to the current worktree. The path must not be hard-coded to
+  a username, home directory, or repository parent; reuse the repository's existing
+  `resolveMainWorktreeRoot()` resolver with a strict/no-fallback mode.
+- Repeated Confluence syncs must remain independently auditable beneath the canonical main output:
+  every new source/release sync gets a unique run ID, while resume/retry preserves that run ID and
+  appends attempt history. A run processes the many QA-plan pages with bounded intra-run
+  parallelism, advances through discovery, mirror, XMind conversion, candidate derivation, and
+  index/finalization, then stops before publication or evaluation.
+- The dashboard must let reviewers preview and approve or reason-reject every required knowledge,
+  XF, waiver, and golden promotion bundle. Decisions are full-digest-bound and non-publishing; a
+  hash-chained journey journal displays sync phases, artifact generation/preview, decisions,
+  application, and evaluation at global, run, and artifact scopes.
+- Verification must first prove the real main evaluation output is absent/empty without deleting
+  data, then non-destructively copy validated historical evaluation artifacts from the executing
+  worktree into a new main-output run with a digest manifest, and continue automated plus manual
+  Playwright verification against the canonical main output.
+- Golden-dataset admission is XMind-only. A synchronized feature page without a usable XMind is
+  explicitly `skipped` for golden generation, even though its page body can still generate domain,
+  operational, or cross-functional knowledge. A page with multiple XMind attachments produces one
+  feature-level golden bundle containing a source forest, not one independently scored case per
+  attachment.
+- Preserve the complete XMind hierarchy for human review and derive terminal leaves for
+  omission-sensitive backtest metrics; do not replace either representation with the other.
+- The initial company glossary is: `DDA` = `Direct Data Access`, `DA` = `Derived Attribute`,
+  `NDE` = `New derived element`, `ICS` = `In canvas selector`, `NA` = `normal attribute`, and
+  `PS` = `Panel Stack`. Expansion must be case-insensitive and exact-token, longest-match-first,
+  while preserving raw source text. The dashboard must let a reviewer inspect, insert, update, and
+  archive versioned glossary entries and show which candidates each change affects.
+
 ## 2026-08-01 — BCIN-8194 replacement Arm-A manual-gate owner confirmation
 
 - The operator explicitly confirmed `xuyin@microstrategy.com` as the current owner for the

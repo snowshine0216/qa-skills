@@ -3,9 +3,13 @@ import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { startServer } from '../../server.mjs'
+import { createDashboardRoots } from '../../lib/dashboardRoots.mjs'
+import { resolveMainWorktreeRoot } from '../../../../lib/env.mjs'
 import { assertNarrowFeedbackLayout } from './layoutAssertions.mjs'
 const repoRoot = resolve(import.meta.dirname, '..', '..', '..', '..')
-const evidenceRoot = join(repoRoot, 'output', 'verification', 'confluence-corpus', 's7')
+const mainRoot = resolveMainWorktreeRoot({ allowFallback: false })
+const evidenceRoot = join(mainRoot, 'output', 'verification', 'confluence-corpus', 's7')
+const stageOneEvidenceRoot = join(mainRoot, 'output', 'verification', 'knowledge-dashboard-evaluation-workflow', 's1')
 let stateRoot, server, baseUrl
 const themeKey = 'qa-knowledge-dashboard-theme'
 const syncFixture = status => ({
@@ -43,8 +47,46 @@ test.use({ reducedMotion: 'reduce' })
 test.beforeAll(async () => {
   stateRoot = mkdtempSync(join(tmpdir(), 'knowledge-dashboard-browser-'))
   mkdirSync(evidenceRoot, { recursive: true })
-  server = await startServer({ repoRoot, stateRoot, port: 0, syncMode: 'fixture' })
+  const baseRoots = createDashboardRoots({ codeRoot: repoRoot, mainRoot: repoRoot })
+  const roots = Object.freeze({
+    ...baseRoots,
+    stateRoot,
+    evaluationRoot: join(repoRoot, 'output', 'verification', 'confluence-corpus', 's6'),
+  })
+  server = await startServer({ testRoots: roots, port: 0, syncMode: 'fixture' })
   baseUrl = `http://127.0.0.1:${server.address().port}`
+})
+test('dashboard stays useful without evaluation and explains how to run it', async ({ page }) => {
+  const roots = createDashboardRoots({ codeRoot: repoRoot, mainRoot })
+  const emptyServer = await startServer({ port: 0, syncMode: 'fixture' })
+  const emptyUrl = `http://127.0.0.1:${emptyServer.address().port}`
+  mkdirSync(stageOneEvidenceRoot, { recursive: true })
+  try {
+    await page.setViewportSize({ width: 1440, height: 1000 })
+    await page.goto(emptyUrl)
+    await expect(page.getByRole('heading', { name: '26.08 knowledge inventory' })).toBeVisible()
+    await page.getByRole('button', { name: 'Evaluation', exact: true }).click()
+    await expect(page.locator('.empty strong').filter({ hasText: 'Not run' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'What evaluation checks' })).toBeVisible()
+    for (const suite of ['all', 'phase0', 'phase45', 'golden']) await expect(page.getByText(suite, { exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Run evaluation' })).toBeDisabled()
+    await expect(page.getByRole('button', { name: 'Refresh results' })).toBeEnabled()
+    await expect(page.getByRole('button', { name: 'Open Usage & Introduction' })).toBeEnabled()
+    await page.screenshot({ path: join(stageOneEvidenceRoot, 'empty-evaluation.png'), fullPage: true })
+    await page.getByRole('button', { name: 'Knowledge artifacts' }).click()
+    await expect(page.locator('.artifact-choice')).toHaveCount(80)
+    await page.locator('.artifact-choice').first().click()
+    await expect(page.locator('.preview')).toContainText('sha256:')
+    await page.screenshot({ path: join(stageOneEvidenceRoot, 'inventory-without-eval.png'), fullPage: true })
+    await page.getByRole('button', { name: 'Usage & Introduction' }).click()
+    await expect(page.getByText(mainRoot, { exact: true })).toBeVisible()
+    await expect(page.getByText(repoRoot, { exact: true })).toBeVisible()
+    await page.screenshot({ path: join(stageOneEvidenceRoot, 'main-root-provenance.png'), fullPage: true })
+    await page.getByRole('button', { name: 'Retrieval lab' }).click()
+    await expect(page.getByRole('button', { name: 'Replay selected case' })).toBeDisabled()
+  } finally {
+    await new Promise(resolveClose => emptyServer.close(resolveClose))
+  }
 })
 test.afterAll(async () => { await new Promise(resolveClose => server.close(resolveClose)); rmSync(stateRoot, { recursive: true, force: true }) })
 test('release inventory previews and reviews an immutable generated artifact', async ({ page }) => {
@@ -155,7 +197,7 @@ test('every artifact is previewable and evaluation/retrieval evidence is drillab
   await expect(page.locator('.error')).toHaveText('Preview fixture failed')
   await expect(page.locator('.artifact-choice')).toHaveCount(80)
   await expect(page.locator(`.artifact-choice[data-id="${selectedId}"]`)).toHaveAttribute('aria-pressed', 'true')
-  await page.getByRole('button', { name: 'Evaluation' }).click()
+  await page.getByRole('button', { name: 'Evaluation', exact: true }).click()
   await expect(page.getByText('Select an evaluation run.', { exact: true })).toBeVisible()
   await page.locator('.run-card').filter({ hasText: 'all' }).first().click()
   await expect(page.locator('.eval-artifacts button')).toHaveCount(4)
@@ -169,6 +211,11 @@ test('every artifact is previewable and evaluation/retrieval evidence is drillab
   await expect(page.locator('main')).toContainText('digest matched')
   await expect(page.locator('main code')).toHaveText(/^[a-f0-9]{64}$/)
   await page.screenshot({ path: join(evidenceRoot, 'dashboard-retrieval-feedback.png'), fullPage: true })
+  await page.getByRole('button', { name: 'Evaluation', exact: true }).click()
+  await page.route('**/api/eval-runs', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ state: 'not-run', runs: [], diagnostics: [] }) }))
+  await page.getByRole('button', { name: 'Refresh results' }).click()
+  await expect(page.locator('.empty strong').filter({ hasText: 'Not run' })).toBeVisible()
+  await expect(page.locator('.detail')).toHaveCount(0)
 })
 for (const [status, expectedRetry, expectedResume, recoveryAction] of [
   ['partial', 1, 0, 'Retry failed'], ['failed', 1, 1, 'Resume'], ['interrupted', 0, 1, 'Resume'],

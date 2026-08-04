@@ -57,10 +57,23 @@ const evalCaseButton = testCase => `<button data-action="eval-case" data-id="${e
 const evaluationWorkspace = state => `<div class="eval-artifacts" aria-label="Evaluation output artifacts">${state.evalRun.artifacts.map(evalArtifactButton).join('')}</div>
   <div class="workspace eval-workspace"><div class="case-list">${state.evalCases.map(evalCaseButton).join('')}</div><aside class="detail">${evalDetail(state)}</aside></div>`
 
+const suiteGuidance = [
+  ['all', 'Runs Phase 0, Phase 4.5, and golden comparison together.'],
+  ['phase0', 'Checks feature-purpose wiki retrieval and source-family grounding.'],
+  ['phase45', 'Checks cross-functional knowledge retrieval and substitutions.'],
+  ['golden', 'Compares generated QA-plan coverage with approved XMind-backed obligations.'],
+].map(([suite, description]) => `<article class="panel"><strong>${suite}</strong><p>${description}</p></article>`).join('')
+
+const evaluationEmpty = state => `<div class="empty"><strong>Not run</strong><p>No valid evaluation run exists under the canonical main-worktree output.</p></div>
+  ${state.evalDiagnostics?.length ? `<pre>${escapeHtml(JSON.stringify(state.evalDiagnostics, null, 2))}</pre>` : ''}`
+
 export const evaluation = state => `<section>
-  <div class="title-row"><div><p class="eyebrow">OFFLINE · NETWORK DENIED</p><h1>Evaluation results</h1></div>${badge(`${state.evalRuns.length} runs`)}</div>
+  <div class="title-row"><div><p class="eyebrow">OPTIONAL · OFFLINE · NETWORK DENIED</p><h1>Evaluation results</h1></div>${badge(state.evalRuns.length ? `${state.evalRuns.length} runs` : 'Not run')}</div>
+  <div class="title-row"><div><h2>What evaluation checks</h2><p>Evaluation measures retrieval and golden-plan coverage; it is never required to browse or review knowledge.</p></div><div><button class="primary" data-action="run-evaluation" disabled title="Enabled in Stage 4">Run evaluation</button><button data-action="refresh-evaluation">Refresh results</button><button data-action="open-usage">Open Usage &amp; Introduction</button></div></div>
+  <div class="metrics">${suiteGuidance}</div>
+  <article class="panel"><h2>Produced files</h2><p><code>result.json</code> · <code>result-digest.txt</code> · <code>eval-report.md</code> · <code>eval-report.html</code></p><p>Runs are stored under <code>${escapeHtml(state.summary.roots.evaluation_root)}/&lt;run-id&gt;</code>.</p></article>
   <div class="eval-runs">${state.evalRuns.map(run => evalRunButton(state, run)).join('')}</div>
-  ${state.evalRun ? evaluationWorkspace(state) : empty('Select an evaluation run.')}
+  ${state.evalRun ? evaluationWorkspace(state) : state.evalRuns.length ? empty('Select an evaluation run.') : evaluationEmpty(state)}
 </section>`
 
 const retrievalOption = (state, run) => `<option value="${escapeHtml(run.run_id)}" ${run.run_id === state.retrievalRun ? 'selected' : ''}>${escapeHtml(run.run_id)}</option>`
@@ -72,9 +85,18 @@ const retrievalResult = state => !state.retrieval
       <h3>Ranking trace</h3><pre>${escapeHtml(JSON.stringify(state.retrieval.trace, null, 2))}</pre></section>`
 
 export const retrieval = state => `<section>
-  <div class="title-row"><div><p class="eyebrow">REPRODUCIBLE CASE REPLAY</p><h1>Retrieval lab</h1><p>Replay pinned as-of/snapshot cases without network access.</p></div><button class="primary" data-action="replay">Replay selected case</button></div>
+  <div class="title-row"><div><p class="eyebrow">REPRODUCIBLE CASE REPLAY</p><h1>Retrieval lab</h1><p>Replay pinned as-of/snapshot cases without network access.</p></div><button class="primary" data-action="replay" ${state.evalRuns.length ? '' : 'disabled'}>Replay selected case</button></div>
   <div class="panel form-grid"><label>Evaluation run<select id="retrieval-run">${state.evalRuns.map(run => retrievalOption(state, run)).join('')}</select></label><label>Case ID<input id="retrieval-case" value="${escapeHtml(state.retrievalCase)}"></label></div>
-  ${retrievalResult(state)}
+  ${state.evalRuns.length ? retrievalResult(state) : empty('Run an evaluation before replaying a retrieval case.')}
+</section>`
+
+const rootRow = (label, value) => `<div><dt>${label}</dt><dd><code>${escapeHtml(value)}</code></dd></div>`
+
+export const usage = state => `<section>
+  <div class="title-row"><div><p class="eyebrow">OPERATIONS GUIDE</p><h1>Usage &amp; Introduction</h1><p>The dashboard reads committed corpus data and writes mutable state only beneath the dynamically discovered main worktree output.</p></div></div>
+  <article class="panel"><h2>Root provenance</h2><dl>${rootRow('Code root', state.summary.roots.code_root)}${rootRow('Main worktree', state.summary.roots.main_root)}${rootRow('Knowledge root', state.summary.roots.knowledge_root)}${rootRow('Output root', state.summary.roots.output_root)}${rootRow('Evaluation root', state.summary.roots.evaluation_root)}${rootRow('Dashboard state', state.summary.roots.state_root)}</dl></article>
+  <article class="panel"><h2>Typical workflow</h2><ol><li>Use Sync for the configured release and watch progress.</li><li>Preview immutable knowledge artifacts and submit digest-bound approval or feedback.</li><li>Run optional offline evaluation when you need retrieval or golden comparison evidence.</li><li>Refresh Evaluation, inspect cases and files, then replay a case in Retrieval lab.</li></ol></article>
+  <article class="panel"><h2>Output map</h2><p>Sync state: <code>${escapeHtml(state.summary.roots.output_root)}/strategy-knowledge/confluence-sync</code></p><p>Evaluation: <code>${escapeHtml(state.summary.roots.evaluation_root)}</code></p><p>Dashboard state: <code>${escapeHtml(state.summary.roots.state_root)}</code></p><p>Verification: <code>${escapeHtml(state.summary.roots.output_root)}/verification/knowledge-dashboard-evaluation-workflow</code></p></article>
 </section>`
 
 const feedbackEvent = event => `<article class="panel">

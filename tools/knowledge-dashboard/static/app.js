@@ -4,7 +4,7 @@ import { applyTheme, nextTheme, readThemePreference, writeThemePreference } from
 import { deriveViewState } from './viewState.js'
 
 const node = document.querySelector('#app')
-let state = { view: 'overview', artifactSearch: '', releaseSearch: '', releaseFilter: 'all', theme: readThemePreference(globalThis), preview: null, page: null, evalRun: null, evalCase: null, retrieval: null, retrievalRun: 's6/all-1', retrievalCase: 'P0-document-object', sync: null, message: '', error: '' }
+let state = { view: 'overview', artifactSearch: '', releaseSearch: '', releaseFilter: 'all', theme: readThemePreference(globalThis), preview: null, page: null, evalRun: null, evalCase: null, retrieval: null, retrievalRun: '', retrievalCase: 'P0-document-object', sync: null, message: '', error: '' }
 let syncTimer
 
 const draw = () => { state = deriveViewState(state); node.innerHTML = render(state) }
@@ -20,10 +20,20 @@ const protect = async operation => {
 }
 
 const load = async () => {
-  const [summary, releases, artifacts, evalRuns, feedback, syncRuns] = await Promise.all([
+  const [summary, releases, artifacts, evalInventory, feedback, syncRuns] = await Promise.all([
     api.summary(), api.releases(), api.artifacts(), api.evalRuns(), api.feedback(), api.syncRuns(),
   ])
-  Object.assign(state, { summary, release: releases.releases[0], artifacts: artifacts.artifacts, evalRuns: evalRuns.runs, feedback: feedback.events })
+  const defaultEvalRun = evalInventory.runs.find(run => run.suite === 'all') ?? evalInventory.runs[0]
+  Object.assign(state, {
+    summary,
+    release: releases.releases[0],
+    artifacts: artifacts.artifacts,
+    evalRuns: evalInventory.runs,
+    evalState: evalInventory.state,
+    evalDiagnostics: evalInventory.diagnostics,
+    retrievalRun: defaultEvalRun?.run_id ?? '',
+    feedback: feedback.events,
+  })
   state.page = state.release.pages[0]
   state.sync = syncRuns.runs[0] ?? null
   draw()
@@ -56,6 +66,20 @@ node.addEventListener('click', event => {
   if (action === 'eval-run') return selectRun(button.dataset.id)
   if (action === 'eval-case') return protect(async () => { state.evalCase = await api.evalCase(state.evalRun.run_id, button.dataset.id); state.evalArtifact = null })
   if (action === 'eval-artifact') return protect(async () => { state.evalArtifact = await api.evalArtifact(state.evalRun.run_id, button.dataset.kind); state.evalCase = null })
+  if (action === 'refresh-evaluation') return protect(async () => {
+    const inventory = await api.evalRuns()
+    state.evalRuns = inventory.runs
+    state.evalState = inventory.state
+    state.evalDiagnostics = inventory.diagnostics
+    state.evalRun = null
+    state.evalCase = null
+    state.evalArtifact = null
+    state.retrieval = null
+    state.retrievalRun = inventory.runs.find(run => run.suite === 'all')?.run_id ?? inventory.runs[0]?.run_id ?? ''
+    state.summary = await api.summary()
+    state.message = inventory.runs.length ? `Loaded ${inventory.runs.length} evaluation runs.` : 'Evaluation has not been run yet.'
+  })
+  if (action === 'open-usage') return transition({ view: 'usage' })
   if (action === 'sync') return protect(async () => { state.sync = await api.startSync(state.release); state.message = ''; pollSync() })
   if (action === 'resume-sync') return protect(async () => { state.sync = await api.resumeSync(state.sync.run_id); pollSync() })
   if (action === 'retry-sync') return protect(async () => { state.sync = await api.retrySync(state.sync.run_id); pollSync() })

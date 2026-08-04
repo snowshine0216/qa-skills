@@ -1,3 +1,18 @@
+## [0.16.8.0] - 2026-08-04
+
+### Added
+
+- **The knowledge dashboard now owns one dynamically discovered main-worktree output boundary.** Linked-worktree launches separate executable code from main-owned configuration, knowledge, dashboard state, feedback, evaluation, and verification paths without a hard-coded checkout location.
+- **Optional evaluation has an explicit operator experience.** Missing and empty evaluation output renders `Not run`, Usage documents the four suites and produced files, Retrieval disables replay until a run exists, and root provenance is visible in the dashboard.
+
+### Changed
+
+- **Evaluation inventory validates each run before display.** Digest, schema, nested case structure, addressable run IDs, size limits, unreadable storage, and stale refresh state are handled without hiding failures or taking down non-evaluation views.
+
+### Security
+
+- **Authoritative output confinement rejects traversal and symlink escapes.** Strict Git common-directory discovery fails closed, startup errors have controlled exit status, and request bodies remain memory-bounded after exceeding the mutation limit.
+
 ## [0.16.7.0] - 2026-08-04
 
 ### Added

@@ -14,7 +14,7 @@ export const header = state => `<header class="topbar">
   <div class="brand"><span class="brand-mark">K</span><span><strong>QA Knowledge</strong><small>Corpus operations</small></span></div>
   <div class="top-status">
     ${badge(state.sync?.status ?? 'ready', activeRun(state) ? 'warn' : 'good')}
-    ${badge(`Eval ${state.summary.latest_evaluation?.passed_cases ?? 0}/${state.summary.latest_evaluation?.case_count ?? 0}`, state.summary.latest_evaluation?.passed ? 'good' : 'bad')}
+    ${badge(state.summary.latest_evaluation ? `Eval ${state.summary.latest_evaluation.passed_cases}/${state.summary.latest_evaluation.case_count}` : 'Eval not run', state.summary.latest_evaluation?.passed ? 'good' : '')}
     <button class="theme-toggle" data-action="theme" aria-label="${state.theme === 'light' ? 'Switch to black theme' : 'Switch to white theme'}" aria-pressed="${state.theme === 'light'}"><span aria-hidden="true">${state.theme === 'light' ? '☾' : '☀'}</span></button>
     <button class="primary" data-action="sync" ${activeRun(state) ? 'disabled' : ''}>${activeRun(state) ? 'Syncing…' : `Sync ${escapeHtml(state.release.release)}`}</button>
   </div>
@@ -22,7 +22,7 @@ export const header = state => `<header class="topbar">
 
 const views = [
   ['overview', 'Overview'], ['release', 'Release inventory'], ['artifacts', 'Knowledge artifacts'],
-  ['evaluation', 'Evaluation'], ['retrieval', 'Retrieval lab'], ['feedback', 'Feedback'],
+  ['evaluation', 'Evaluation'], ['retrieval', 'Retrieval lab'], ['feedback', 'Feedback'], ['usage', 'Usage & Introduction'],
 ]
 
 export const nav = state => `<nav class="nav" aria-label="Dashboard sections">${views
