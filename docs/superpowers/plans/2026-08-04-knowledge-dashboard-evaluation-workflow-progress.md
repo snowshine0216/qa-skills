@@ -6,7 +6,7 @@ This ledger is the durable cross-stage record for the implementation plan. Each 
 
 | Stage | Milestone | State | Pull request | Merge commit | Evidence |
 |---|---|---|---|---|---|
-| 1 | Main-root authority and genuine empty evaluation | Verification complete; shipping in progress | Recorded before merge | Recorded after merge | [Stage 1](evidence/knowledge-dashboard-evaluation-workflow/stage-1.md) |
+| 1 | Main-root authority and genuine empty evaluation | PR open; merge in progress | [#627](https://github.com/xuyin_mstr/qa-skills/pull/627) | Recorded after merge | [Stage 1](evidence/knowledge-dashboard-evaluation-workflow/stage-1.md) |
 | 2 | Canonical sync runs and S1–S5 journey | Pending | — | — | Stage document created during implementation |
 | 3 | Review bundles, governed glossary, and journey journal | Pending | — | — | Stage document created during implementation |
 | 4 | Evaluation execution, historical import, documentation, and final verification | Pending | — | — | Stage document created during implementation |

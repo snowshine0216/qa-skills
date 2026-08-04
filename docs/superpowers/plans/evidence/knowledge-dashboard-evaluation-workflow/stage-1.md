@@ -67,4 +67,8 @@ Remaining reviewer notes are bounded Stage 4 hardening opportunities: cap total 
 
 ## Shipping record
 
-The pull-request URL is added after creation. The merge commit is added to the cross-stage progress ledger from the Stage 2 branch after `main` advances.
+- Pull request: [#627](https://github.com/xuyin_mstr/qa-skills/pull/627)
+- Release: `0.16.8.0`
+- Feature commit: `9d2b685e`
+- Release commit: `0739521a`
+- The merge commit is added to this record from the Stage 2 branch after `main` advances.
