@@ -277,6 +277,15 @@ QA_SKILLS_MAIN_ROOT=/Users/xuyin/Documents/Repository/qa-skills \
 | All legacy and current annotations are covered | A5, E1–E3 |
 | Every present Markdown artifact opens in the live dashboard | E1 |
 | Phase wall time and token totals plus per-call token components are truthful and explicit | A5, E2 |
+| Classifier failure recovery is bounded across process resumes | production-path malformed-staging regression, QPO ratchet, independent SHIP review |
+
+### Stage 3 completion evidence — 2026-08-05
+
+- Authoritative run `20260804T150842Z-d00df121` remains finalized `pass` with zero violations; the exit verifier passed 19/19 after the final upstream merge and retry hardening.
+- The repository gate passed 1,513 Vitest files / 17,717 tests, 12 intentional skips; 151 Bats with two expected skips; 12-suite isolation; and cleanup 13/13.
+- Dashboard verification passed 11 focused files / 245 tests plus the Chromium PNG compatibility test. The four live Markdown sweeps remain archived 70 served + 15 expected missing and fresh 60 served + 5 expected missing, before and after restart, with zero unexpected failures or browser errors.
+- Both architecture ratchets and all three offline evaluations passed. Wiki retrieval scored Recall@5, Precision@5, and NDCG@5 of 1.00 for BCIN-8194, BCIN-8038, and BCIN-8729 with zero selected hard negatives.
+- A final review found that malformed real classifier staging could bypass the retry marker across resumes. The new production-path test proved the failure first; the emitter now cleans malformed staging, persists feedback, dispatches exactly one retry, and fails closed on later resumes. The follow-up review returned SHIP with no Critical or Important findings.
 
 ### Rejected Stage 3 candidate — 2026-08-04
 

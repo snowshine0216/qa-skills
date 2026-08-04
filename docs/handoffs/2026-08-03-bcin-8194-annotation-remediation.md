@@ -9,7 +9,8 @@
 - Markdown verification opened every row in both the annotated archive and authoritative rerun before and after a dashboard restart: archived 70 served + 15 expected missing, fresh 60 served + 5 expected missing, zero unexpected failures and zero browser errors in all four sweeps.
 - Root cause of the critical UI escape: server and client halves were unit-tested independently, while the long-lived server reread a newly changed HTML client and returned old raw Markdown to code that assumed JSON. The new full asset-revision pin, content-type fallback, real openArtifact seam tests, all-Markdown sweeps, and restart replay cover that failure mode.
 - Requested accounting is visible and verified: every one of 14 phase headlines places walltime and input+output tokens after the disposition; Agent Calls explicitly labels Input tokens, Output tokens, Input + output tokens, Cache read tokens, Cache creation tokens, and Token source.
-- Post-merge gates: both ratchets; all three offline evaluations; 1,513 Vitest files / 17,714 tests; 151 Bats; isolation; cleanup 13/13; Chromium compatibility; and focused dashboard 391/391 pass.
+- Final review also closed a resume-only retry gap: malformed real classifier staging is now removed with persisted feedback, exactly one retry is dispatched, and every later resume fails closed. Its production-path regression passes and the follow-up review returned SHIP with no Critical or Important findings.
+- Post-merge gates: both ratchets; all three offline evaluations; 1,513 Vitest files / 17,717 tests; 151 Bats; isolation; cleanup 13/13; Chromium compatibility; and 11 focused dashboard files / 245 tests pass.
 - Release target is `0.16.20.0` because upstream advanced through `0.16.19.0` during final verification.
 
 ## Goal

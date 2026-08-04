@@ -320,6 +320,37 @@ describe('emitObjectsManifest — manifest normalization (Task 5)', () => {
     expect(existsSync(outputPath)).toBe(false)
   })
 
+  it('bounds malformed staged classifier output to one production-path retry', async () => {
+    const planPath = join(tmp, 'qa_plan_final.md')
+    const outputPath = join(tmp, 'objects_to_create.json')
+    const stagingDir = join(tmp, '.staging', 'objects-to-create')
+    const stagedPath = join(stagingDir, 'classifier-output.json')
+    const feedbackPath = join(stagingDir, 'classifier-validation-feedback.md')
+    writeFileSync(planPath, '## Pre-Requisites\n\nNo additional fixtures required.\n')
+    mkdirSync(stagingDir, { recursive: true })
+    writeFileSync(stagedPath, 'NOT JSON {')
+
+    await expect(emitObjectsManifest({
+      planPath, outputPath, featureId: 'X-1', classifyDependencies: true,
+    })).rejects.toBeInstanceOf(OrchestratorSpawnSignal)
+    expect(existsSync(feedbackPath)).toBe(true)
+    expect(existsSync(stagedPath)).toBe(false)
+
+    writeFileSync(stagedPath, 'STILL NOT JSON {')
+    const retryResult = await emitObjectsManifest({
+      planPath, outputPath, featureId: 'X-1', classifyDependencies: true,
+    })
+    expect(retryResult).toMatchObject({ written: false, dependencyClassification: 'failed' })
+    expect(retryResult.reason).toMatch(/missing or malformed/i)
+    expect(existsSync(stagedPath)).toBe(false)
+
+    const laterResume = await emitObjectsManifest({
+      planPath, outputPath, featureId: 'X-1', classifyDependencies: true,
+    })
+    expect(laterResume).toMatchObject({ written: false, dependencyClassification: 'failed' })
+    expect(laterResume.reason).toMatch(/retry already consumed/i)
+  })
+
   it('reports failed dependency classification when opt-in output has an invalid aggregate shape', async () => {
     const planPath = join(tmp, 'qa_plan_final.md')
     const outputPath = join(tmp, 'objects_to_create.json')
