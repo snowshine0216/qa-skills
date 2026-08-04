@@ -8,6 +8,36 @@ const frames = Array.from({ length: 12 }, (_, index) => ({
   filename: `frame-${index + 1}.png`, bytes: index + 10, sha256: hash,
 }))
 
+const typedGateSchema = () => ({
+  evidence_schema_version: '3.0.0',
+  schema_id: 'bcin-8194-exit-mobile-campaign_3f802ed1',
+  route_id: 'bcin-8194-exit-mobile-route-campaign_3f802ed1',
+  scope: 'mobile',
+  summary: 'Device evidence required to close this mobile gate.',
+  required_fields: [
+    { name: 'operator', type: 'string', required: true },
+    { name: 'captured_at', type: 'string', required: true, format: 'date-time' },
+    { name: 'result', type: 'string', required: true, enum: ['pass', 'fail', 'blocked'] },
+  ],
+  required_artifacts: [{
+    id: 'device_capture', kind: 'screenshot', required: true,
+    artifact_ref_required: true, redaction_profile: 'strict',
+  }],
+  required_assertions: [{ name: 'device_state_matches_oracle', evaluator: 'manual', required: true }],
+  redaction_rules: [{ field: 'credentials', action: 'redact', proof_required: true }],
+})
+
+const executionContract = () => ({
+  campaigns: [{
+    id: 'campaign_3f802ed1', display_id: 'CMP-1', route: 'mobile', status: 'manual_required',
+  }],
+  manual_gates: [{
+    campaign_id: 'campaign_3f802ed1', route: 'mobile', owner: 'qa@example.com',
+    evidence_instructions: 'Capture the mobile result and attach its redacted screenshot.',
+    evidence_schema: typedGateSchema(),
+  }],
+})
+
 const passingSnapshot = () => ({
   requestHash: requiredRequestHash,
   task: { drafting_mode: 'legacy', provisional: [] },
@@ -28,10 +58,16 @@ const passingSnapshot = () => ({
     ],
   },
   report: {
+    run: { status: 'finalized' },
+    completeness: { verdict: 'pass', evaluated: true, violations: [] },
+    stages: [{
+      stage: 'phase1', attempts: [{ attempt: 1, duration_ms: 100, timing_source: 'cost' }],
+    }],
     invocations: [{ stage: 'phase1', params: { executing_phase: 'phase1', state_phase_before_entry: 'phase_0_runtime_setup' } }],
-    llm_calls: [{ runtime: 'codex', model: { value: 'gpt-5.6-terra', measurable: true }, model_source: 'parent_attested_runtime', output_path: '/run/phase1.md' }],
+    llm_calls: [{ stage: 'phase1', lifecycle: 'completed', runtime: 'codex', model: { value: 'gpt-5.6-terra', measurable: true }, model_source: 'parent_attested_runtime', output_path: '/run/phase1.md' }],
     artifacts: [{ path: '/run/phase1.md', present: true, bytes: 3, sha256: hash }],
   },
+  executionContract: executionContract(),
   reportArtifacts: [{ path: '/run/phase1.md', exists: true, bytes: 3, sha256: hash }],
   github: { changeIds: ['PR-1#change-1'], riskChangeIds: ['PR-1#change-1'], dispositionChangeIds: [], contractFailures: [] },
   artifactLookup: '| jira | `context/jira_issue_BCIN-8194.md` | Phase 1 | Phase 4a | trace I/O |',
@@ -70,6 +106,67 @@ _no trigger gestures visible in supplied frames_
     const result = verifyBcin8194Snapshot(passingSnapshot())
     expect(result.failures).toEqual([])
     expect(result.checks.map((check) => check.id)).toContain('ux-citations')
+  })
+
+  it('preserves all 13 legacy checks while adding durable round-2 exit checks', () => {
+    const legacy = [
+      'request-hash', 'normal-mode', 'local-ux', 'ux-citations', 'wiki-decisions',
+      'sibling-disabled', 'report-links', 'phase-params', 'codex-models', 'github-risk',
+      'artifact-lineage', 'feature-coverage', 'safe-rendering',
+    ]
+    const ids = verifyBcin8194Snapshot(passingSnapshot()).checks.map((row) => row.id)
+    expect(ids).toEqual(expect.arrayContaining(legacy))
+    expect(ids).toEqual(expect.arrayContaining([
+      'finalized-run', 'phase7-gate-errors', 'manual-gates', 'phase1-models', 'timing-provenance',
+    ]))
+  })
+
+  it('fails a measured stage attempt with no explicit timing source', () => {
+    const snapshot = passingSnapshot()
+    snapshot.report.stages[0].attempts[0].timing_source = null
+    expect(verifyBcin8194Snapshot(snapshot).failures.map((row) => row.id)).toContain('timing-provenance')
+  })
+
+  it('fails a completed Phase 1 receipt-backed call that projects no model source', () => {
+    const snapshot = passingSnapshot()
+    snapshot.report.llm_calls[0].model_source = null
+    expect(verifyBcin8194Snapshot(snapshot).failures.map((row) => row.id)).toContain('phase1-models')
+  })
+
+  it('fails when a Phase 7 owner/schema promotion error survives anywhere in trace or report', () => {
+    const traceSnapshot = passingSnapshot()
+    traceSnapshot.trace.push({
+      kind: 'step', stage: 'phase7', status: 'failed', name: 'phase_halt',
+      reason: 'phase-7 refuses promotion: manual_gates[0] requires an explicit gate owner and evidence schema',
+    })
+    const reportSnapshot = passingSnapshot()
+    reportSnapshot.report.errors = { failed_stages: [{
+      stage: 'phase7',
+      error: 'execution contract failed: manual_gates[0] requires an explicit gate owner and evidence schema',
+    }] }
+    expect(verifyBcin8194Snapshot(traceSnapshot).failures.map((row) => row.id)).toContain('phase7-gate-errors')
+    expect(verifyBcin8194Snapshot(reportSnapshot).failures.map((row) => row.id)).toContain('phase7-gate-errors')
+  })
+
+  it('fails both missing and invalid required manual gates', () => {
+    const missing = passingSnapshot()
+    missing.executionContract.manual_gates = []
+    const invalid = passingSnapshot()
+    invalid.executionContract.manual_gates[0] = {
+      ...invalid.executionContract.manual_gates[0], owner: '', evidence_schema: {},
+    }
+    expect(verifyBcin8194Snapshot(missing).failures.map((row) => row.id)).toContain('manual-gates')
+    expect(verifyBcin8194Snapshot(invalid).failures.map((row) => row.id)).toContain('manual-gates')
+  })
+
+  it('requires the final report to be finalized with pass and zero completeness violations', () => {
+    const snapshot = passingSnapshot()
+    snapshot.report = {
+      ...snapshot.report,
+      run: { status: 'in_progress' },
+      completeness: { verdict: 'fail', evaluated: true, violations: ['missing output'] },
+    }
+    expect(verifyBcin8194Snapshot(snapshot).failures.map((row) => row.id)).toContain('finalized-run')
   })
 
   it('reports independent failures instead of stopping at the first defect', () => {

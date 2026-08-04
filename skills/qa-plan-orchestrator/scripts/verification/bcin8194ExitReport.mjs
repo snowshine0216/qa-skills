@@ -1,4 +1,20 @@
 const check = (id, ok, detail) => ({ id, ok, detail })
+const nonEmpty = (value) => typeof value === 'string' && value.trim() !== ''
+
+function finalizedRun(snapshot) {
+  const run = snapshot.report?.run || {}
+  const completeness = snapshot.report?.completeness || {}
+  const violations = Array.isArray(completeness.violations) ? completeness.violations : null
+  const ok = run.status === 'finalized'
+    && completeness.evaluated === true
+    && completeness.verdict === 'pass'
+    && violations?.length === 0
+  return check(
+    'finalized-run',
+    ok,
+    `status=${run.status || 'missing'}; verdict=${completeness.verdict || 'missing'}; violations=${violations?.length ?? 'missing'}`,
+  )
+}
 
 function reportLinks(snapshot) {
   const hasReport = Object.keys(snapshot.report || {}).length > 0
@@ -32,6 +48,39 @@ function codexModels(snapshot) {
   return check('codex-models', codex.length > 0 && bad.length === 0, `${codex.length - bad.length}/${codex.length} native Codex calls are receipt-backed or explicitly unknown`)
 }
 
+function phase1Models(snapshot) {
+  const calls = (snapshot.report?.llm_calls || []).filter((row) => (
+    row.stage === 'phase1' && row.lifecycle === 'completed'
+  ))
+  const receiptSources = new Set(['dispatch_receipt', 'parent_attested_runtime'])
+  const complete = calls.filter((row) => {
+    const value = String(row.model?.value ?? row.model ?? '').trim()
+    return receiptSources.has(row.model_source)
+      && row.model?.measurable !== false
+      && nonEmpty(value)
+      && value.toLowerCase() !== 'unknown'
+  })
+  return check(
+    'phase1-models',
+    calls.length > 0 && complete.length === calls.length,
+    `${complete.length}/${calls.length} completed Phase 1 calls carry receipt-backed models`,
+  )
+}
+
+function timingProvenance(snapshot) {
+  const attempts = (snapshot.report?.stages || []).flatMap((stage) => stage.attempts || [])
+  const measured = attempts.filter((attempt) => Number.isFinite(attempt.duration_ms))
+  const sourced = measured.filter((attempt) => nonEmpty(attempt.timing_source))
+  return check(
+    'timing-provenance',
+    measured.length > 0 && sourced.length === measured.length,
+    `${sourced.length}/${measured.length} measured stage attempts name their timing source`,
+  )
+}
+
 export function reportChecks(snapshot) {
-  return [reportLinks(snapshot), phaseParams(snapshot), codexModels(snapshot)]
+  return [
+    reportLinks(snapshot), phaseParams(snapshot), codexModels(snapshot), finalizedRun(snapshot),
+    phase1Models(snapshot), timingProvenance(snapshot),
+  ]
 }

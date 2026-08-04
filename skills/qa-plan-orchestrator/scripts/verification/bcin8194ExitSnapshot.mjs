@@ -101,8 +101,9 @@ async function rootManifestNames(runDir) {
 
 export async function loadBcin8194Snapshot(runDir) {
   const context = join(runDir, 'context')
-  const [task, run, report, frameManifest, rawTrace, figma, design, githubText, ledger, lookup, siblingManifest, finalPlan] = await Promise.all([
+  const [task, run, report, executionContract, frameManifest, rawTrace, figma, design, githubText, ledger, lookup, siblingManifest, finalPlan] = await Promise.all([
     json(join(runDir, 'task.json'), {}), json(join(runDir, 'run.json'), {}), json(join(runDir, 'run_report.json'), {}),
+    json(join(runDir, 'qa_execution_contract.json'), null),
     json(join(context, 'figma_frames_manifest_BCIN-8194.json'), {}), text(join(runDir, 'trace.jsonl')),
     text(join(context, 'figma_metadata_BCIN-8194.md')), text(join(context, 'design_contracts_BCIN-8194.md')),
     text(join(context, 'github_traceability_BCIN-8194.md')), json(join(context, 'coverage_ledger_BCIN-8194.json'), {}),
@@ -112,7 +113,7 @@ export async function loadBcin8194Snapshot(runDir) {
   const trace = traceRows(rawTrace)
   const designClaims = uxClaimLines(design).filter((line) => /\.png\b|figma/i.test(line))
   return {
-    requestHash: normalizedRequestHash(task.raw_user_request_text), task, run, report, frameManifest,
+    requestHash: normalizedRequestHash(task.raw_user_request_text), task, run, report, executionContract, frameManifest,
     copiedFrames: await copiedFrames(runDir, frameManifest),
     figmaClaims: [...uxClaimLines(figma), ...designClaims], trace,
     manifestNames: await rootManifestNames(runDir),
