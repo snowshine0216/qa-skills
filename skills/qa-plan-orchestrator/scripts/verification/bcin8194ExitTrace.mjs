@@ -15,7 +15,10 @@ function githubRisk(snapshot) {
 function artifactLineage(snapshot) {
   const lookup = String(snapshot.artifactLookup || '')
   const material = (snapshot.trace || []).filter((row) => row.kind === 'io' && row.present === true)
-    .map((row) => ({ ...row, relativePath: indexedPath(row.path) }))
+    .map((row) => ({
+      ...row,
+      relativePath: indexedPath(latestRelocation(row.path, snapshot.trace)),
+    }))
     .filter((row) => row.relativePath)
   const bad = material.filter((row) => {
     const label = String(row.stage || '').replace(/^phase/i, 'Phase ').replace('_', '.')
@@ -23,6 +26,11 @@ function artifactLineage(snapshot) {
     return !lookupRow.includes(label)
   })
   return check('artifact-lineage', material.length > 0 && bad.length === 0, `${material.length - bad.length}/${material.length} material trace rows reconcile with artifact lookup`)
+}
+
+function latestRelocation(path, trace) {
+  return [...(trace || [])].reverse()
+    .find((row) => row.path === path && row.relocated_to)?.relocated_to || path
 }
 
 function nestedFailureRows(root, { maxDepth = 12, maxNodes = 5000 } = {}) {

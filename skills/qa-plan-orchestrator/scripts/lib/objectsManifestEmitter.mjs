@@ -8,7 +8,7 @@ import { envIdFromUrl } from '../../../../lib/env-id.mjs'
 import { queryVerb } from '../../../strategy-object-inventory/scripts/lib/verbs.mjs'
 import { buildInventoryKeywords, mergeInventoryMatches } from '../../../../lib/inventoryMatchPlan.mjs'
 import { buildDepClassifierPrompt } from './objectsManifestPrompt.mjs'
-import { normalizeManifestFile, parseInlineClassifierManifest, promoteStagedClassifierOutput } from './objectsManifestPromotion.mjs'
+import { classifierValidationError, parseInlineClassifierManifest, promoteStagedClassifierOutput } from './objectsManifestPromotion.mjs'
 export { buildDepClassifierPrompt } from './objectsManifestPrompt.mjs'
 
 // Cap on reuse candidates fed to the classifier — bounds the seed block / prompt size.
@@ -63,6 +63,8 @@ export async function emitObjectsManifest({ planPath, outputPath, featureId, bas
   }
 
   const fn = classifyFn ?? defaultClassifyViaAgent
+  const feedbackPath = join(dirname(outputPath), '.staging', 'objects-to-create', 'classifier-validation-feedback.md')
+  const retryAlreadyConsumed = existsSync(feedbackPath)
   try {
     const result = await fn({ planPath, outputPath, featureId, baselinePath: baselinePath ?? planPath })
     if (result?.written !== true) {
@@ -73,9 +75,12 @@ export async function emitObjectsManifest({ planPath, outputPath, featureId, bas
         dependencyClassification: 'failed',
       }
     }
-    const usable = await normalizeManifestFile(outputPath)
-    if (classifyDependencies && !usable) {
-      return { written: false, reason: 'classifier output is missing or malformed', fixturesRequired, dependencyClassification: 'failed' }
+    const validationError = await classifierValidationError({ classifyDependencies, planText: md, outputPath })
+    if (validationError) {
+      if (!classifyFn && !retryAlreadyConsumed) {
+        return emitObjectsManifest({ planPath, outputPath, featureId, baselinePath, classifyDependencies })
+      }
+      return { written: false, reason: validationError, fixturesRequired, dependencyClassification: 'failed' }
     }
     return { written: true, fixturesRequired, dependencyClassification: 'available' }
   } catch (err) {

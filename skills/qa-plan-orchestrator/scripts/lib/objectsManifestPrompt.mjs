@@ -1,14 +1,17 @@
 import { buildInventorySeedBlock } from '../../../../lib/inventorySeedBlock.mjs'
+import { dirname, join } from 'node:path'
 
 // Run-specific qa-dep-classifier prompt. The agent definition owns the full
 // schema; this repeats the contract for bridges that do not load that prompt.
 export function buildDepClassifierPrompt({ planPath, outputPath, featureId, inventoryMatches = [], knowledgeContextPath = null }) {
+  const validationFeedbackPath = join(dirname(outputPath), 'classifier-validation-feedback.md')
   const base = [
     'Read the QA plan and emit the test-dependency manifest as a single JSON file.',
     '',
     `Feature ID: ${featureId}`,
     `Input plan (read this): ${planPath}`,
     `Output file (write valid JSON here): ${outputPath}`,
+    `Retry feedback: if the file exists, read and address every item before writing: ${validationFeedbackPath}`,
     ...(knowledgeContextPath ? [`Strategy-knowledge context (Phase 0 retrieval — consume if present; missing knowledge is non-fatal but must stay visible in remediation notes): ${knowledgeContextPath}`] : []),
     '',
     "Analyze the plan's `## Pre-Requisites` section and every scenario. Emit JSON with these arrays:",

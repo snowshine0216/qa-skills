@@ -37,7 +37,7 @@ function buildScenarioLines(d, childIndent, childMarker) {
     `${stepIndent}- ${action}`,
     `${expectedIndent}- ${expected}`,
   ])
-  return [`${scenIndent}${childMarker} ${d.scenario_title}`, ...steps, ...matrixLine]
+  return [`${scenIndent}${childMarker} ${d.scenario_title}`, ...matrixLine, ...steps]
 }
 
 // Pure: renders one `add` disposition as a brand-new category/subcategory/scenario/

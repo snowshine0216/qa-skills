@@ -8,6 +8,7 @@ import { buildPhase3Description } from '../phaseDescriptions/phase3.mjs'
 import { buildPhase4bExhaustiveDescription } from '../phaseDescriptions/phase4bExhaustive.mjs'
 import { getPhaseReferenceInstructions } from './phaseReferenceInstructions.mjs'
 import { resolvePhasePaths } from './phasePaths.mjs'
+import { resolveDescriptionReviewArtifacts } from './phaseReviewArtifactInputs.mjs'
 import { getNextPhaseRound } from '../workflowState/phaseOrder.mjs'
 import {
   formatFeatureScopedTokenBlock,
@@ -113,7 +114,7 @@ function resolveDuplicateGateInputs(phaseId, runDir, featureId, task, paths) {
 
 // Batch-5 split of buildPhaseTaskText: dispatches to the phase-keyed description
 // builder (phase3 hardcoded, phase4b exhaustive-vs-legacy flag, else PHASE_DESCRIPTION_BUILDERS).
-function resolvePhaseDescription({ phaseId, featureId, runDir, task, paths, exhaustiveDraft, featureTokenBlock, draftScenarios, overflowSidecarPath }) {
+function resolvePhaseDescription({ phaseId, featureId, runDir, task, paths, exhaustiveDraft, featureTokenBlock, draftScenarios, overflowSidecarPath, reviewArtifacts }) {
   const descriptions = {
     phase3: buildPhase3Description(featureId, runDir, task),
   }
@@ -123,7 +124,7 @@ function resolvePhaseDescription({ phaseId, featureId, runDir, task, paths, exha
   if (phaseId === 'phase4b' && exhaustiveDraft) {
     descriptions.phase4b = buildPhase4bExhaustiveDescription({ featureId, runDir, paths, task, featureTokenBlock })
   } else if (builder) {
-    descriptions[phaseId] = builder({ featureId, runDir, paths, task, featureTokenBlock, draftScenarios, overflowSidecarPath })
+    descriptions[phaseId] = builder({ featureId, runDir, paths, task, featureTokenBlock, draftScenarios, overflowSidecarPath, ...reviewArtifacts })
   }
 
   const description = descriptions[phaseId]
@@ -138,7 +139,8 @@ async function buildPhaseTaskText(phaseId, featureId, runDir, task, exhaustiveDr
   const checklistPath = join(SKILL_ROOT, 'references', 'subagent-quick-checklist.md')
   const { featureTokenBlock, invariantBlock, fixtureNamingBlock } = computeAuthoringBlocks(phaseId, featureId, runDir, task)
   const { draftScenarios, overflowSidecarPath } = resolveDuplicateGateInputs(phaseId, runDir, featureId, task, paths)
-  const description = resolvePhaseDescription({ phaseId, featureId, runDir, task, paths, exhaustiveDraft, featureTokenBlock, draftScenarios, overflowSidecarPath })
+  const reviewArtifacts = await resolveDescriptionReviewArtifacts(phaseId, featureId, runDir, task, paths)
+  const description = resolvePhaseDescription({ phaseId, featureId, runDir, task, paths, exhaustiveDraft, featureTokenBlock, draftScenarios, overflowSidecarPath, reviewArtifacts })
 
   const refBlock = getPhaseReferenceInstructions(phaseId, SKILL_ROOT)
   const baseText = `Role: ${phaseId} sub-agent for feature QA planning.

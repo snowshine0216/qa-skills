@@ -14,6 +14,7 @@ import { resolveRefineRoundDecision } from './refine/resolveRefineRoundDecision.
 import { assembleRefinedPlan } from './refine/assembleRefinedPlan.mjs'
 import { commitRefinedRound } from './refine/commitRefinedRound.mjs'
 import { classifyRefineCliError } from './refine/classifyRefineCliError.mjs'
+import { prepareExecutionContract } from './execution/executionContractEmission.mjs'
 import { runWikiInjectionHook } from './final/wikiInjectionHook.mjs'
 
 // ---------------------------------------------------------------------------
@@ -104,12 +105,12 @@ export async function runRefine(featureId, runDir) {
   const { plan, auditSidecar, dispositionsPath } = await assembleRefinedPlan({
     featureId, runDir, finalPath, baseline, decisionContext,
   })
-
   // Commit phase (spec §5 steps 5-6): from here on we write.
   await commitRefinedRound({
     runDir, featureId, finalPath, dispositionsPath, plan, auditSidecar, state,
     captureArrived, pendingReview, lifecycleHashes, manifestPath,
     buildRefineEvidenceManifest, writeXmindmarkCompanion,
+    prepareExecutionContractFn: prepareExecutionContract,
   })
 
   // S10 finding #3: the SAME post-finalization hook phase7 runs. --refine

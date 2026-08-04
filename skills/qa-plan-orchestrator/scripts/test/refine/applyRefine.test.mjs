@@ -61,6 +61,22 @@ describe('applyRefine', () => {
     expect(auditSidecar.removed).toEqual([])
   })
 
+  it('renders Applies-to before the executable action chain', () => {
+    const { plan } = applyRefine({ baseline: BASELINE, dispositions: { dispositions: [
+      {
+        scenario_title: 'C <P2>',
+        disposition: 'add',
+        reason: 'new evidence introduces this flow',
+        category: 'Cat',
+        subcategory: 'Sub',
+        new_matrix: ['Library-Report/authoring'],
+        steps: [{ action: 'Save the report', expected: 'The report persists' }],
+      },
+    ] } })
+
+    expect(plan.indexOf('Applies to:')).toBeLessThan(plan.indexOf('Save the report'))
+  })
+
   // Additive: the qa-refine-diff schema (task 5.3) does not mandate category/subcategory
   // on `add` rows — falls back to a synthetic category rather than crashing.
   it('add falls back to a default category when the disposition carries none', () => {

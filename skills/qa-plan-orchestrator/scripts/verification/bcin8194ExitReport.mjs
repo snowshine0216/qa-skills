@@ -79,9 +79,26 @@ function timingProvenance(snapshot) {
   )
 }
 
+function attemptCeiling(snapshot) {
+  const invocations = snapshot.report?.invocations || []
+  const configured = invocations
+    .map((row) => row.params?.env?.FQPO_PHASE_MAX_ATTEMPTS)
+    .filter((value) => value !== undefined)
+  const attempts = (snapshot.report?.stages || []).flatMap((stage) => stage.attempts || [])
+    .map((attempt) => Number(attempt.attempt))
+    .filter(Number.isFinite)
+  const configuredOk = configured.every((value) => String(value) === '5')
+  const maxAttempt = attempts.length > 0 ? Math.max(...attempts) : 0
+  return check(
+    'attempt-ceiling',
+    configuredOk && maxAttempt <= 5,
+    `configured=${configured.length ? [...new Set(configured)].join(',') : 'default(5)'}; maximum fresh-spawn attempt=${maxAttempt}`,
+  )
+}
+
 export function reportChecks(snapshot) {
   return [
     reportLinks(snapshot), phaseParams(snapshot), codexModels(snapshot), finalizedRun(snapshot),
-    phase1Models(snapshot), timingProvenance(snapshot),
+    phase1Models(snapshot), timingProvenance(snapshot), attemptCeiling(snapshot),
   ]
 }

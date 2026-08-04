@@ -210,19 +210,19 @@ Root-cause evidence:
 
 **Branch:** `codex/bcin-8194-dashboard-regression-remediation-s3`
 
-**Files touched:** `skills/qa-plan-orchestrator/scripts/verifyBcin8194AnnotationExit.mjs`, `skills/qa-plan-orchestrator/scripts/verification/bcin8194ExitChecks.mjs`, `skills/qa-plan-orchestrator/scripts/verification/bcin8194ExitSnapshot.mjs`, `skills/qa-plan-orchestrator/scripts/test/verification/verifyBcin8194AnnotationExit.test.mjs`, `docs/handoffs/2026-08-03-bcin-8194-dashboard-regression-remediation.md` (new), and generated untracked `output/` evidence only.
+**Files touched:** the BCIN exit-verifier modules and fixtures; refine transaction, disposition-rendering, prompt-path, dependency-classification, collapse-lineage, and execution-projection modules with focused tests; the BCIN-8194 collapse map and generated knowledge articles; release/plan/handoff documentation; and generated gitignored `output/verification/bcin-8194-dashboard-regression-remediation/s3/` evidence.
 
 #### Task 3.1 — Extend the exit verifier before spending the rerun
 
-- [ ] Add frozen-fixture red cases for: a measured duration with no timing source, a receipt-backed call that projects no model source, any Phase 7 error matching the manual-gate owner/schema failure, and an invalid/missing required manual gate in `qa_execution_contract.json`.
-- [ ] Extend `verifyBcin8194AnnotationExit.mjs` so the old 13 checks remain and the new checks require: finalized/pass/0 violations, no Phase 7 assignment-schema failure anywhere in the trace/report, a valid typed gate for every gated campaign, complete receipt-backed Phase 1 models, and explicit timing provenance.
-- [ ] Keep dashboard interaction assertions in dashboard tests; the run verifier checks durable inputs/outputs, not DOM internals.
+- [x] Add frozen-fixture red cases for: a measured duration with no timing source, a receipt-backed call that projects no model source, any Phase 7 error matching the manual-gate owner/schema failure, and an invalid/missing required manual gate in `qa_execution_contract.json`.
+- [x] Extend `verifyBcin8194AnnotationExit.mjs` so the old 13 checks remain and the new checks require: finalized/pass/0 violations, no Phase 7 assignment-schema failure anywhere in the trace/report, a valid typed gate for every gated campaign, complete receipt-backed Phase 1 models, and explicit timing provenance.
+- [x] Keep dashboard interaction assertions in dashboard tests; the run verifier checks durable inputs/outputs, not DOM internals.
 
 #### Task 3.2 — Run repository gates
 
-- [ ] Run focused Stage 1 and Stage 2 suites again.
-- [ ] Run `npm run ratchet:trace`, `npm run ratchet:qpo`, `npm run eval:wiki-retrieval`, `npm run eval:sibling-retrieval`, and `npm run eval:execution-contract-shadow`.
-- [ ] Run `npm test` and require zero failures. Run `npm run test:bash:cleanup` and require 13/13 cleanup checks.
+- [x] Run focused Stage 1 and Stage 2 suites again.
+- [x] Run `npm run ratchet:trace`, `npm run ratchet:qpo`, `npm run eval:wiki-retrieval`, `npm run eval:sibling-retrieval`, and `npm run eval:execution-contract-shadow`.
+- [x] Run `npm test` and require zero failures. Run `npm run test:bash:cleanup` and require 13/13 cleanup checks.
 
 #### Task 3.3 — Execute a clean normal-lane run
 
@@ -277,3 +277,8 @@ QA_SKILLS_MAIN_ROOT=/Users/xuyin/Documents/Repository/qa-skills \
 | All legacy and current annotations are covered | A5, E1–E3 |
 | Every present Markdown artifact opens in the live dashboard | E1 |
 | Phase wall time and token totals plus per-call token components are truthful and explicit | A5, E2 |
+
+### Rejected Stage 3 candidate — 2026-08-04
+
+- Run `20260804T070954Z-978e2c00` is retained as diagnostic evidence only. It passed the original 18 checks and UI replay, but independent pre-merge review found `FQPO_PHASE_MAX_ATTEMPTS=8` in its invocation trace and a Phase 5a fresh-spawn attempt 7, violating this plan's mandatory ceiling of five.
+- The verifier now has a blocking `attempt-ceiling` check. A replacement fresh run with an absent/default or explicit value of 5 and no attempt above 5 is required before Stage 3 can close.

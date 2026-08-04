@@ -1,22 +1,18 @@
-// Task 4: pure risk-to-scenario traceability contract. `direct` requires ONE
-// structured scenario (or one maximal depends_on sub-chain as an ordered
-// journey — unrelated scenarios never merge, even sharing a risk id) to carry
+// Pure risk-to-scenario traceability contract. `direct` requires one structured
+// scenario (or one maximal depends_on chain) to carry
 // the risk's precondition(s), transition(s), boundary(ies) when specified, a
 // declared coordinate, and a typed oracle of the risk's observable kind.
-// Every candidate journey (each maximal chain, plus each scenario singly) is
-// evaluated independently, so an unrelated third scenario tagged with the
-// same risk id can't sink a genuinely direct chain into a false `partial`.
-// `partial` is visible but does not satisfy P0/P1 — nearby coverage is not a
-// reproduction oracle (Diagnosis Baseline: "checkbox persists after reopen"
-// can't catch "unchecked checkbox still executes hierarchical sort"). Risk
-// priority is route-independent: verified WebStation parity, native-editor,
-// mobile, or manual evidence can all satisfy P0/P1, but a required manual
+// Every candidate journey is evaluated independently, so unrelated scenarios
+// cannot sink a genuinely direct chain into a false `partial`.
+// `partial` is visible but does not satisfy P0/P1: nearby coverage is not a
+// reproduction oracle. Risk
+// Priority is route-independent: verified WebStation parity, native-editor,
+// mobile, or manual evidence can satisfy P0/P1, but a required manual
 // gate without evidence blocks overall completion. Matching is structural
 // (token containment + oracle-kind classification) — text/LLM similarity
-// never grants credit. Pure — no I/O.
+// never grants credit. Pure, with no I/O.
 import { normalizeRiskVector } from './riskVectorContract.mjs'
 import { classifyOracleKind } from './semanticId.mjs'
-
 export const RISK_REFS_RE = /^Risk refs:\s*/i
 export const DEPENDS_ON_RE = /^Depends on:\s*/
 const RISK_ID_RE = /^risk_[0-9a-f]{8}$/
@@ -181,8 +177,7 @@ function reasonFor(evaluation) {
   return 'no structural overlap with the risk shape'
 }
 
-// Pure: prove one risk maps to a direct scenario (or one ordered journey).
-// ok === direct through a VERIFIED route; priority policy (P0/P1 mandatory
+// Prove one risk maps to a direct scenario or ordered journey. Priority policy (P0/P1 mandatory
 // directness, P2/P3 deferral with approval) is applied by the callers in
 // riskTraceabilityArtifact.mjs.
 export function validateRiskTraceability(scenarioOrScenarios, risk) {

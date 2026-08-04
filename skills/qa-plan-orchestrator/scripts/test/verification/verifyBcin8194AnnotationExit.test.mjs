@@ -42,7 +42,18 @@ _no trigger gestures visible in supplied frames_
     expect(ids).toEqual(expect.arrayContaining(legacy))
     expect(ids).toEqual(expect.arrayContaining([
       'finalized-run', 'phase7-gate-errors', 'manual-gates', 'phase1-models', 'timing-provenance',
+      'attempt-ceiling',
     ]))
+  })
+
+  it('fails a run that overrides the five-attempt ceiling or records a later fresh spawn', () => {
+    const overridden = passingSnapshot()
+    overridden.report.invocations[0].params.env = { FQPO_PHASE_MAX_ATTEMPTS: '8' }
+    const exceeded = passingSnapshot()
+    exceeded.report.stages[0].attempts.push({ attempt: 6, duration_ms: 100, timing_source: 'cost' })
+
+    expect(verifyBcin8194Snapshot(overridden).failures.map((row) => row.id)).toContain('attempt-ceiling')
+    expect(verifyBcin8194Snapshot(exceeded).failures.map((row) => row.id)).toContain('attempt-ceiling')
   })
 
   it('fails a measured stage attempt with no explicit timing source', () => {
@@ -154,6 +165,24 @@ _no trigger gestures visible in supplied frames_
         },
       ],
     }, { only: 'artifact-lineage' })
+    expect(result.failures).toEqual([])
+  })
+
+  it('reconciles a material artifact through its latest trace relocation', () => {
+    const snapshot = passingSnapshot()
+    const result = verifyBcin8194Snapshot({
+      ...snapshot,
+      trace: [
+        ...snapshot.trace,
+        { kind: 'io', stage: 'phase1', direction: 'out', present: true, path: '/run/context/removed.patch' },
+        {
+          kind: 'io', stage: 'phase1', direction: 'out', present: false,
+          path: '/run/context/removed.patch', relocated_to: '/run/context/index.md',
+        },
+      ],
+      artifactLookup: `${snapshot.artifactLookup}\n| index | \`context/index.md\` | Phase 1 |`,
+    }, { only: 'artifact-lineage' })
+
     expect(result.failures).toEqual([])
   })
 

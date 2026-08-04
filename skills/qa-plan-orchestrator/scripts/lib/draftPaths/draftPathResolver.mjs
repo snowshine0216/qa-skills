@@ -57,6 +57,13 @@ async function resolveAcceptedReconciledDraftPath(task, runDir, phaseId) {
   return path.endsWith('_reconciled.md') && await fileExists(path) ? path : ''
 }
 
+async function resolveReturnDraftPath(task, runDir, phaseId, excluded) {
+  if (String(task?.return_to_phase || '').trim().toLowerCase() !== phaseId) return ''
+  const taskDraftPath = normalizeDraftPath(runDir, task.latest_draft_path)
+  if (taskDraftPath && taskDraftPath !== excluded && await fileExists(taskDraftPath)) return taskDraftPath
+  return findLatestPhaseDraftPath(runDir, phaseId, { excludePath: excluded })
+}
+
 // An optional phase (phase4c before phase4b, phase4_5 before phase5a) only
 // supplies the baseline when its draft is REAL and CURRENT — present, non-empty,
 // and at least as new as the draft of the phase it interposes on.
@@ -84,12 +91,8 @@ async function resolveInterposedDraftPath(runDir, interposedPhase, mappedPhase) 
 
 export async function resolvePreviousDraftPath(task, runDir, phaseId, options = {}) {
   const excluded = normalizeDraftPath(runDir, options.excludePath)
-  if (String(task?.return_to_phase || '').trim().toLowerCase() === phaseId) {
-    const taskDraftPath = normalizeDraftPath(runDir, task.latest_draft_path)
-    if (taskDraftPath && taskDraftPath !== excluded && await fileExists(taskDraftPath)) return taskDraftPath
-    const previousRoundPath = await findLatestPhaseDraftPath(runDir, phaseId, { excludePath: excluded })
-    if (previousRoundPath) return previousRoundPath
-  }
+  const returnDraft = await resolveReturnDraftPath(task, runDir, phaseId, excluded)
+  if (returnDraft) return returnDraft
 
   const previousMap = {
     phase4c: 'phase4a',

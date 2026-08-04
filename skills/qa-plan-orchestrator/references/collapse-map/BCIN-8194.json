@@ -5,23 +5,32 @@
     "subscription-localization-strings:localization-string": {
       "verdict": "reject",
       "rationale": "Backfilled from the 2026-07-28 run (output/qa-plan-orchestrator/BCIN-8194/runs/20260728T034041Z-020d2b9d/halt_phase5a.md): the phase-5a fixture feasibility gate blocked this class twice — the iOS 'Email Notification' value claimed verified equivalence on PR-16224, which did not resolve against the frozen evidence inventory, and the Workstation type-column 'Snapshot' value (msg 1193, PR-16260 unmerged) stayed unverified with a failing observability preflight. Rather than answer either objection, the resolver abandoned the class-level collapse entirely: the finalized coverage_spine.json (same run) carries every non-representative value in this class as role \"promoted\", not \"collapsed\" — Library Email Notification toggle label (msg 7318), Android 'Email Notification' (string 1739), the iOS and Workstation strings above all test as individually distinct message ids. No value in this class is collapsed today. This entry exists so a regen that re-proposes collapsing them is told the answer on file is reject, not asked to re-litigate a class-level claim two independent evidence failures already dissolved.",
-      "evidence_refs": ["PR-16224", "PR-16260"],
+      "evidence_refs": [
+        "PR-16224",
+        "PR-16260"
+      ],
       "decided_by": "Bill@hehtw.com",
       "decided_at": "2026-07-30T00:00:00.000Z"
     },
     "subscription-type-selector-options:delivery-type-privilege-gated-item": {
       "verdict": "accept",
       "rationale": "Backfilled from the 2026-07-28 run's phase-5a review (context/review_notes_BCIN-8194.md:441), which OVERRULED the phase-5a collapse-evidence-topicality advisory (context/collapse_evidence_advisories.md) that had flagged CT10 as off-topic for collapsing 'File' into 'FTP'. Re-derived from the artifact, CT10's verbatim text is `disabled: !hasWebScheduleFTPPrivilege` … `disabled: !hasWebScheduleFilePrivilege`, and its testable assertion reads \"Assert FTP and File options render disabled when the user lacks the corresponding Web Schedule privilege, while Snapshot stays enabled\" — that span names both values inside one shared-path mechanism, which is exactly what a shared-path collapse claim requires, so the citation is on topic. Both values are also asserted side by side in the same scenario leaf. The finalized coverage_spine.json still carries 'File' as role \"collapsed\" (collapse_supports: shared-path, equivalence_status: verified) against this exact key.",
-      "evidence_refs": ["CT10"],
+      "evidence_refs": [
+        "CT10"
+      ],
       "decided_by": "Bill@hehtw.com",
       "decided_at": "2026-07-30T00:00:00.000Z"
     },
     "history-list-content-type-library:content-type-bookmark-path": {
       "verdict": "accept",
-      "rationale": "Backfilled from the 2026-07-28 run's phase-5a review (context/review_notes_BCIN-8194.md:457), which OVERRULED the phase-5a collapse-evidence-topicality advisory that had flagged PR-23950 as off-topic (and Document-only, per the rubric) for collapsing 'Dashboard' into 'Report'. Quoted verbatim from github_traceability_BCIN-8194.md, the cited row's boundaries cell reads \"content type Dashboard vs Report vs Document\" and its oracle cell reads \"Share -> Subscribe on a Report and assert the delivery type defaults to Email and the format is Excel; repeat on a Document and assert Snapshot; repeat on a Dashboard and assert Email/Excel\" — that span names Dashboard explicitly and places it on the same outcome as Report while Document diverges, which is precisely the shared-path claim; CT14 independently places the dashboard content type in the same disjunction as report for the bookmark section. The finalized coverage_spine.json still carries 'Dashboard' as role \"collapsed\" (collapse_supports: shared-path, equivalence_status: verified) against this exact key.",
-      "evidence_refs": ["PR-23950", "CT14"],
-      "decided_by": "Bill@hehtw.com",
-      "decided_at": "2026-07-30T00:00:00.000Z"
+      "rationale": "Confirmed from the frozen BCIN-8194 evidence: github_traceability_BCIN-8194.md records PR-23950 with the explicit boundary ‘Dashboard vs Report vs Document’ and an oracle in which Report and Dashboard both default to Email/Excel while Document diverges to Snapshot. CT14 independently groups Dashboard and Report on the same bookmark-section path. This supports collapsing Dashboard into representative Report for this one shared behavior; it does not collapse Document or unrelated content-type behavior.",
+      "evidence_refs": [
+        "PR-23950",
+        "CT14"
+      ],
+      "decided_by": "xuyin",
+      "decided_at": "2026-08-04T07:27:37.840Z",
+      "semantic_id": "collapse:v1:b5b8dbeb19d7b395826d08366186f80b6b54bc664b2e8aef6f83d3e0164326aa"
     },
     "subscription-delivery-type-selector-options:unaffected-sibling-delivery-option": {
       "verdict": "reject",
