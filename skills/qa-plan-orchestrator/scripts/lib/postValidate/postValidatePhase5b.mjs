@@ -137,7 +137,7 @@ export async function postValidatePhase5b(featureId, runDir, state) {
       runDir,
       round: parseDraftRound(draftPath),
     })
-  const beforePath = await resolvePreviousDraftPath(state.task, runDir, 'phase5b')
+  const beforePath = await resolvePreviousDraftPath(state.task, runDir, 'phase5b', { excludePath: draftPath })
   const [checkpointAuditContent, checkpointDeltaContent, beforeContent, rawAfterContent] = await Promise.all([
     readRequiredText(checkpointAuditPath),
     readRequiredText(checkpointDeltaPath),
