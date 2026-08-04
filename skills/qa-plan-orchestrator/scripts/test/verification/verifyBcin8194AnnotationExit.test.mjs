@@ -22,6 +22,14 @@ _no trigger gestures visible in supplied frames_
     ])
   })
 
+  it('does not classify local-capture provenance as a UX claim', () => {
+    expect(uxClaimLines(`
+# Capture provenance
+
+Source route: approved hash-bound local snapshots. No Figma session or browser was opened for this capture.
+`)).toEqual([])
+  })
+
   it('accepts a complete normal-lane BCIN-8194 exit snapshot', () => {
     const result = verifyBcin8194Snapshot(passingSnapshot())
     expect(result.failures).toEqual([])

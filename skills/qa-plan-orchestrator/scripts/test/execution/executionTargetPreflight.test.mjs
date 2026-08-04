@@ -24,6 +24,24 @@ describe('validateScenarioExecutionTargets', () => {
     ])).toEqual({ ok: true, failures: [] })
   })
 
+  it('rejects domain labels masquerading as executable Route values before Phase 7', () => {
+    expect(validateScenarioExecutionTargets([
+      scenario({ rawText: '- Route: AdminREST-Subscription/authoring; IServer-Delivery/execution' }),
+    ])).toEqual({
+      ok: false,
+      failures: ['P0 scenario "Verify subscription behavior" declares unsupported Route "AdminREST-Subscription/authoring;"'],
+    })
+  })
+
+  it('rejects a declared route that cannot reach the authored master surface', () => {
+    expect(validateScenarioExecutionTargets([
+      scenario({ rawText: '- Route: api', matrix: [{ surface: 'Library-Subscription', mode: 'authoring' }] }),
+    ])).toEqual({
+      ok: false,
+      failures: ['P0 scenario "Verify subscription behavior" declares Route "api" but master surface "Library-Subscription" requires "browser"'],
+    })
+  })
+
   it('does not make P2/P3 target completeness a promotion blocker', () => {
     expect(validateScenarioExecutionTargets([scenario({ priority: 'P2' })])).toEqual({ ok: true, failures: [] })
   })

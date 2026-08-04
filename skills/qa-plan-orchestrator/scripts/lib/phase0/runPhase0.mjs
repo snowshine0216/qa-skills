@@ -48,6 +48,11 @@ export async function runPhase0(featureId, runDir) {
   // for one more phase.
   await captureOperatorRequest(task, run)
   prepareTaskForPhase0(task, featureId)
+  // Phase 0 can stop at the design gate or yield through the knowledge-refresh
+  // spawn before its normal end-of-phase save. Persist the captured request and
+  // the routing derived from it first, so a later --resume (which intentionally
+  // need not repeat --request-file) cannot restart from an empty operator prompt.
+  await saveState(state)
 
   // The design-link gate runs HERE — before the knowledge refresh and before wiki
   // retrieval — so a feature with no design answer halts having spent nothing. It

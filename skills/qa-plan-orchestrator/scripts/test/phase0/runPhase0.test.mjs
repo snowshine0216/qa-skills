@@ -154,6 +154,9 @@ describe('runPhase0 — design-link gate', () => {
   // drove its whole wiki retrieval off the bare Jira key. It must halt instead,
   // BEFORE the knowledge refresh, so nothing is spent on an under-evidenced run.
   it('halts with exit 7 before any knowledge work when no design answer exists', async () => {
+    const requestPath = join(runDir, 'operator-request.md')
+    writeFileSync(requestPath, 'Generate a plan for BCIN-8194 with Admin REST coverage.\n', 'utf8')
+    process.env.FQPO_REQUEST_FILE = requestPath
     const logs = []
     vi.spyOn(console, 'log').mockImplementation((m) => logs.push(String(m)))
     vi.spyOn(process, 'exit').mockImplementation((code) => { throw new Error(`EXIT_${code}`) })
@@ -163,5 +166,10 @@ describe('runPhase0 — design-link gate', () => {
     expect(logs.join('\n')).toContain('HALT_DESIGN_LINK_UNCONFIRMED')
     // Nothing downstream ran: no evidence-state artifact was produced.
     expect(existsSync(join(runDir, 'context', 'evidence_state_TEST-DESIGN-GATE.json'))).toBe(false)
+    // The request is captured before any phase-0 step that may stop or spawn.
+    // Persist it at that boundary so a later --resume without --request-file
+    // cannot silently lose the operator's routing and coverage requirements.
+    const taskAfter = JSON.parse(readFileSync(join(runDir, 'task.json'), 'utf8'))
+    expect(taskAfter.raw_user_request_text).toBe('Generate a plan for BCIN-8194 with Admin REST coverage.')
   })
 })

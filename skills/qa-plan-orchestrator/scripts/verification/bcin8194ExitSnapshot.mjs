@@ -30,7 +30,7 @@ export function uxClaimLines(markdown) {
     const rows = lines.filter((line) => markdownRow(line) && CLAIM_RE.test(line) && !/\b(?:claim|note|source|page|section)\b/i.test(line.split('|')[1] || ''))
     if (rows.length > 0) return rows
     const joined = lines.join(' ')
-    const provenance = /derived solely from|access route reached|browser tier|no live figma/i.test(joined)
+    const provenance = /derived solely from|access route reached|browser tier|no live figma|approved hash-bound local snapshots/i.test(joined)
     return CLAIM_RE.test(joined) && !provenance && !/^[-*] \*\*(?:Source URL|Capture method|Authoritative set|Supporting set|Discarded)/i.test(joined)
       ? [joined]
       : []
