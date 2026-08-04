@@ -1,8 +1,8 @@
 // S12 — what the phase card SAYS a file is.
 //
 // The view model is pinned pure and tested on its own; this suite tests the
-// half no unit test reaches — the shipped `dashboard.html`, running its real
-// render functions against a real DOM. It exists because the defect the S12
+// half no reducer unit test reaches — the shipped browser modules, running their
+// real render functions against a real DOM. It exists because the defect the S12
 // annotations recorded was invisible to every existing test: the data was
 // right, `run_report.json` filed `phase1_github_output.md` as an `out`, and the
 // PAGE listed it under "inputs" because `promptsBlock` rendered the subagent's
@@ -16,27 +16,18 @@
 // HOW IT RUNS THE PAGE — the same way dashboardPage.test.mjs does, deliberately.
 // That file is this one's sibling (it pins the provenance banner) and it got
 // here first; two different ways to load one static page is a drift risk for no
-// gain. So: the whole file is evaluated with `runScripts: 'dangerously'`, giving
-// the functions the browser actually gets. `boot()` runs at the end of that
-// script and immediately fetches; in jsdom that rejects and the page's own
-// `.catch` swallows it, so no fetch stub is needed. Top-level `function`
-// declarations become window properties — which is why `phaseRow` is callable
-// here while the `const` helpers it closes over stay private. Do not convert a
-// render function to a `const` arrow; the test loses its handle.
+// gain. The shared harness composes the real ESM domains against jsdom and
+// publishes the browser actions, so `phaseRow` and the production dependencies
+// it closes over are the same functions the page uses.
 import { describe, it, expect, beforeAll } from 'vitest'
-import { readFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
-import { fileURLToPath } from 'node:url'
-import { JSDOM } from 'jsdom'
 import { buildRunDetail } from '../../../lib/run-trace/dashboard/viewModel.mjs'
-
-const HERE = dirname(fileURLToPath(import.meta.url))
-const PAGE = join(HERE, '..', 'static', 'dashboard.html')
+import { createDashboardWindow } from './dashboardHarness.mjs'
 
 const RUN_DIR = '/main/output/qa-plan-orchestrator/BCIN-8194/runs/20260728T034041Z-020d2b9d'
 const GITHUB_OUTPUT = `${RUN_DIR}/phase1_github_output.md`
 const GITHUB_PROMPT = `${RUN_DIR}/phase1_github_output.md.prompt.txt`
 const MANIFEST = `${RUN_DIR}/.orch-phase1-manifest.json`
+const DASHBOARD_REVISION = 'a'.repeat(64)
 
 // Shaped like the pilot's phase 1: one llm call whose prompt, manifest and
 // output are all named, and one declared output file. This is the exact row
@@ -97,9 +88,11 @@ const REPORT = {
 }
 
 let win
+let harness
 
 beforeAll(() => {
-  win = new JSDOM(readFileSync(PAGE, 'utf8'), { runScripts: 'dangerously' }).window
+  harness = createDashboardWindow({ revision: DASHBOARD_REVISION })
+  win = harness.window
 })
 
 const detail = () => buildRunDetail({ report: REPORT })
@@ -420,7 +413,10 @@ describe('unit LLM timing provenance', () => {
   it('renders a positive fallback duration beside its orchestrator source', () => {
     const call = {
       attempt: 1, agent_name: 'qa-scenario-executor', model: 'claude-opus-4-7',
-      tokens_total: 55, token_source: 'estimated_chars_div_4', duration_ms: 814_000,
+      model_source: 'unit_usage_sidecar',
+      tokens_input: 50, tokens_output: 5, tokens_total: 55,
+      tokens_cache_read: 0, tokens_cache_creation: 0,
+      token_source: 'estimated_chars_div_4', duration_ms: 814_000,
       timing_source: 'orchestrator_envelope', lifecycle: 'completed',
       prompt_path: null, manifest_path: null, output_path: null,
     }
@@ -447,6 +443,419 @@ describe('Markdown artifact viewer', () => {
     raw.click()
     expect(node.textContent).toContain('# Plan')
     expect(raw.getAttribute('aria-pressed')).toBe('true')
+  })
+
+  const markdownResponse = (body, contentType, sha) => new Response(body, {
+    status: 200,
+    headers: { 'content-type': contentType, 'x-artifact-sha256': sha },
+  })
+  const resetViewer = () => {
+    win.clearFailure()
+    win.clear(win.document.getElementById('L3'))
+    win.document.getElementById('L3').classList.add('hidden')
+    harness.setState({ detail: { run: detail().run } })
+  }
+  const clickArtifact = async ({ artifact, responseFor, inspect }) => {
+    const hadOwnFetch = Object.prototype.hasOwnProperty.call(win, 'fetch')
+    const previousFetch = win.fetch
+    const previousState = harness.dashboard.readState()
+    const previousDom = ['L3', 'failure'].map((id) => {
+      const node = win.document.getElementById(id)
+      return { id, className: node.className, children: [...node.childNodes] }
+    })
+    const requests = []
+    const requestRevisions = []
+    const unhandled = []
+    const onUnhandled = (event) => unhandled.push(event.reason)
+    try {
+      resetViewer()
+      win.addEventListener('unhandledrejection', onUnhandled)
+      win.fetch = async (input, init = {}) => {
+        const url = String(input)
+        requests.push(url)
+        requestRevisions.push(new win.Headers(init.headers).get('x-dashboard-revision'))
+        return responseFor(url, init)
+      }
+      const anchor = win.artifactAnchor(detail().run, artifact.path, artifact.name)
+      anchor.click()
+      await new Promise((resolve) => setTimeout(resolve, 0))
+      return inspect({
+        requests,
+        requestRevisions,
+        unhandled,
+        l3: win.document.getElementById('L3'),
+        failure: win.document.getElementById('failure'),
+      })
+    } finally {
+      win.removeEventListener('unhandledrejection', onUnhandled)
+      if (hadOwnFetch) win.fetch = previousFetch
+      else delete win.fetch
+      harness.setState(previousState)
+      for (const snapshot of previousDom) {
+        const node = win.document.getElementById(snapshot.id)
+        while (node.firstChild) node.removeChild(node.firstChild)
+        node.className = snapshot.className
+        node.append(...snapshot.children)
+      }
+    }
+  }
+
+  it('opens old-server text Markdown through a real artifact anchor without JSON-decoding it', async () => {
+    // Production mutation caught: parsing a rendered response with response.json()
+    // without first negotiating its Content-Type. That is the exact stale-server
+    // seam that threw `Unexpected token '#', "# Wiki Kno"... is not valid JSON`.
+    const raw = '# Wiki Knowledge\n\nArchived evidence remains readable.'
+    const artifact = { name: 'wiki_knowledge_BCIN-8194.md', path: `${RUN_DIR}/context/wiki_knowledge_BCIN-8194.md` }
+    const result = await clickArtifact({
+      artifact,
+      responseFor: (url) => markdownResponse(raw, 'text/plain; charset=utf-8', 'compat-sha'),
+      inspect: ({ requests, unhandled, l3, failure }) => ({
+        requests,
+        unhandled: unhandled.map(String),
+        failure: failure.textContent,
+        l3Visible: !l3.classList.contains('hidden'),
+        raw: l3.querySelector('.markdown-raw')?.textContent,
+        rawVisible: l3.querySelector('.markdown-raw')?.hidden === false,
+        restartWarning: /restart dashboard.*rendered markdown/i.test(l3.textContent),
+        footer: l3.textContent,
+      }),
+    })
+
+    expect(result).toMatchObject({
+      unhandled: [],
+      failure: '',
+      l3Visible: true,
+      raw,
+      rawVisible: true,
+      restartWarning: true,
+    })
+    expect(result.requests.some((url) => new URL(url, 'http://localhost').searchParams.get('view') === 'rendered')).toBe(true)
+    expect(result.requests).toHaveLength(1)
+    expect(result.footer).toContain('sha256 on disk  compat-sha')
+  })
+
+  it('uses the real rendered response for controls, raw bytes, and the displayed artifact SHA', async () => {
+    // Production mutations caught: detecting Markdown from the display label
+    // instead of its path, bypassing fetch by injecting a viewer payload, or
+    // showing the preliminary raw response SHA after rendered negotiation.
+    const rawSha = 'raw-response-sha'
+    const renderedSha = 'rendered-response-sha'
+    const raw = '# Wiki Knowledge\n\nRendered response raw bytes.'
+    const artifact = { name: 'Wiki Knowledge', path: `${RUN_DIR}/context/wiki_knowledge_BCIN-8194.md` }
+    const result = await clickArtifact({
+      artifact,
+      responseFor: (url) => {
+        const rendered = new URL(url, 'http://localhost').searchParams.get('view') === 'rendered'
+        return rendered
+          ? markdownResponse(JSON.stringify({ kind: 'markdown', raw, html: '<h1>Wiki Knowledge</h1><p>Rendered response raw bytes.</p>' }), 'application/json; charset=utf-8', renderedSha)
+          : markdownResponse(raw, 'text/plain; charset=utf-8', rawSha)
+      },
+      inspect: ({ requests, requestRevisions, l3, failure }) => {
+        const rendered = l3.querySelector('[aria-label="Show rendered Markdown"]')
+        const rawButton = l3.querySelector('[aria-label="Show raw Markdown"]')
+        const initiallyRendered = rendered?.getAttribute('aria-pressed')
+        const renderedHeading = l3.querySelector('.markdown-rendered h1')?.textContent
+        rawButton?.click()
+        return {
+          requests,
+          requestRevisions,
+          failure: failure.textContent,
+          initiallyRendered,
+          renderedHeading,
+          rawSelected: rawButton?.getAttribute('aria-pressed'),
+          rawText: l3.querySelector('.markdown-raw')?.textContent,
+          footer: l3.textContent,
+        }
+      },
+    })
+
+    expect(result.failure).toBe('')
+    expect(result.requests.some((url) => new URL(url, 'http://localhost').searchParams.get('view') === 'rendered')).toBe(true)
+    expect(result.requests).toHaveLength(1)
+    expect(result.requestRevisions).toEqual([DASHBOARD_REVISION])
+    expect(result.initiallyRendered).toBe('true')
+    expect(result.renderedHeading).toBe('Wiki Knowledge')
+    expect(result.rawSelected).toBe('true')
+    expect(result.rawText).toBe(raw)
+    expect(result.footer).toContain(`sha256 on disk  ${renderedSha}`)
+    expect(result.footer).not.toContain(`sha256 on disk  ${rawSha}`)
+  })
+
+  it('reports a non-2xx rendered response without opening its body as Markdown', async () => {
+    const artifact = { name: 'Run notes', path: `${RUN_DIR}/notes.md` }
+    const result = await clickArtifact({
+      artifact,
+      responseFor: () => new Response(JSON.stringify({ error: 'SERVER_BUSY', detail: 'retry later' }), {
+        status: 503,
+        headers: { 'content-type': 'application/json; charset=utf-8' },
+      }),
+      inspect: ({ requests, unhandled, l3, failure }) => ({
+        requests,
+        unhandled: unhandled.map(String),
+        l3Visible: !l3.classList.contains('hidden'),
+        failure: failure.textContent,
+      }),
+    })
+
+    expect(result.requests).toHaveLength(1)
+    expect(new URL(result.requests[0], 'http://localhost').searchParams.get('view')).toBe('rendered')
+    expect(result.unhandled).toEqual([])
+    expect(result.l3Visible).toBe(false)
+    expect(result.failure).toMatch(/HTTP 503.*SERVER_BUSY.*retry later/i)
+  })
+
+  it('reports malformed rendered JSON as a negotiation error rather than a raw syntax exception', async () => {
+    const artifact = { name: 'Run notes', path: `${RUN_DIR}/notes.md` }
+    const result = await clickArtifact({
+      artifact,
+      responseFor: () => markdownResponse('{not json', 'application/json; charset=utf-8', 'bad-json-sha'),
+      inspect: ({ requests, unhandled, l3, failure }) => ({
+        requests,
+        unhandled: unhandled.map(String),
+        l3Visible: !l3.classList.contains('hidden'),
+        failure: failure.textContent,
+      }),
+    })
+
+    expect(result.requests).toHaveLength(1)
+    expect(new URL(result.requests[0], 'http://localhost').searchParams.get('view')).toBe('rendered')
+    expect(result.unhandled).toEqual([])
+    expect(result.l3Visible).toBe(false)
+    expect(result.failure).toMatch(/rendered Markdown.*malformed JSON/i)
+    expect(result.failure).not.toMatch(/Unexpected token/i)
+  })
+})
+
+describe('phase headline accounting and Agent Calls provenance', () => {
+  const projectedPhase = (overrides = {}) => ({
+    ...phase1(),
+    disposition: 'closed_clean',
+    disposition_label: 'closed',
+    recovery: null,
+    outstanding: [],
+    outstanding_count: 0,
+    attempts: [{
+      ...phase1().attempts[0],
+      opened_at: '2026-08-03T05:00:00.000Z',
+      ended_at: '2026-08-03T05:02:14.000Z',
+      duration_ms: 134_000,
+      timing_source: 'cost',
+    }],
+    wall_time_ms: 134_000,
+    wall_time_reason: null,
+    wall_time_affected_attempt_ids: [],
+    tokens_input: 12_000,
+    tokens_output: 6_600,
+    tokens_total: 18_600,
+    tokens_cache_read: 900,
+    tokens_cache_creation: 100,
+    fully_measured_call_count: 1,
+    partially_measured_call_count: 0,
+    unmeasured_call_count: 0,
+    unmeasured_call_ids: [],
+    ...overrides,
+  })
+
+  it('places Phase 0 wall time and exact input + output accounting immediately after disposition', () => {
+    // Production mutation caught: leaving phase accounting only in expanded
+    // attempt details or placing it after the attempt/status chips.
+    const node = win.phaseRow(detail().run, projectedPhase({ stage: 'phase0', label: 'P0' }))
+    const headline = node.querySelector('.ph-hd').textContent.replace(/\s+/g, ' ').trim()
+
+    expect(headline).toMatch(/closed\s*·\s*wall 2m 14s\s*·\s*18\.6k input \+ output tokens/i)
+    expect(headline.indexOf('wall 2m 14s')).toBeLessThan(headline.indexOf('1 attempt'))
+    expect(node.textContent).toMatch(/cost events/i)
+  })
+
+  it('does not attribute mixed recorded and missing attempt timing sources to cost events', () => {
+    const attempts = [
+      projectedPhase().attempts[0],
+      { ...projectedPhase().attempts[0], attempt: 2, key: 'phase0::2', timing_source: null },
+    ]
+    const headline = win.phaseRow(detail().run, projectedPhase({ attempts }))
+      .querySelector('.ph-hd').textContent
+
+    expect(headline).toContain('source not recorded')
+    expect(headline).not.toContain('cost events')
+  })
+
+  it('preserves different recorded phase timing sources as explicit mixed provenance', () => {
+    const attempts = [
+      projectedPhase().attempts[0],
+      { ...projectedPhase().attempts[0], attempt: 2, key: 'phase0::2', timing_source: 'trace' },
+    ]
+    const headline = win.phaseRow(detail().run, projectedPhase({ attempts }))
+      .querySelector('.ph-hd').textContent
+
+    expect(headline).toContain('mixed sources: cost events + trace events')
+    expect(headline).not.toContain('source not recorded')
+  })
+
+  it.each([
+    [null, 'source not recorded'],
+    ['cost', 'cost events'],
+    ['trace', 'trace events'],
+    ['cost+trace_fallback', 'cost events with trace fallback'],
+  ])('formats %s timing provenance in both expanded attempt locations', (source, expected) => {
+    const attempt = { ...projectedPhase().attempts[0], timing_source: source }
+    const node = win.phaseRow(detail().run, projectedPhase({ attempts: [attempt] }))
+    const expanded = node.querySelector('.att')
+    const terms = [...expanded.querySelectorAll('dt')]
+    const timingTerm = terms.find((term) => term.textContent.trim() === 'timing source')
+
+    expect(expanded.querySelector('.att-hd .fainter').textContent).toContain(`2m 14s · ${expected}`)
+    expect(timingTerm.nextElementSibling.textContent.trim()).toBe(expected)
+  })
+
+  it.each([
+    [{ tokens_input: 12_000, tokens_output: 6_600, tokens_total: 18_600, unmeasured_call_count: 1, unmeasured_call_ids: ['partial'] }, 'at least 18.6k input + output tokens · 1 call unmeasured'],
+    [{ tokens_input: null, tokens_output: null, tokens_total: null, unmeasured_call_count: 1, unmeasured_call_ids: ['missing'] }, 'input + output tokens unmeasured'],
+  ])('keeps partial and absent phase token usage honest in headline copy', (accounting, expected) => {
+    const text = win.phaseRow(detail().run, projectedPhase(accounting)).querySelector('.ph-hd').textContent
+    expect(text).toContain(expected)
+    expect(text).not.toContain('0 input + output tokens')
+  })
+
+  it('uses exact zero token copy for a phase with no agent calls', () => {
+    const phase = projectedPhase({
+      llm_calls: [], tokens_input: 0, tokens_output: 0, tokens_total: 0,
+      tokens_cache_read: 0, tokens_cache_creation: 0, fully_measured_call_count: 0,
+      partially_measured_call_count: 0, unmeasured_call_count: 0, unmeasured_call_ids: [],
+    })
+
+    expect(win.phaseRow(detail().run, phase).querySelector('.ph-hd').textContent)
+      .toContain('0 input + output tokens')
+  })
+
+  it('distinguishes a measured zero-token call from a phase that made no calls', () => {
+    const phase = projectedPhase({ tokens_input: 0, tokens_output: 0, tokens_total: 0 })
+    const text = win.phaseRow(detail().run, phase).querySelector('.ph-hd').textContent
+
+    expect(text).toContain('input + output tokens measured: 0')
+    expect(text).not.toContain('· 0 input + output tokens')
+  })
+
+  it('renders all six explicit token accounting/provenance columns and receipt-attested model source', () => {
+    // Production mutations caught: restoring the ambiguous Tokens column,
+    // omitting either cache category/provenance, adding cache to the total, or
+    // exposing the storage enum `dispatch_receipt` as unexplained UI copy.
+    const call = {
+      attempt: 1, agent_name: 'qa-evidence-jira', model: 'gpt-5.6-terra', model_source: 'dispatch_receipt',
+      tokens_input: 1_000, tokens_output: 250, tokens_total: 1_250,
+      tokens_cache_read: 90, tokens_cache_creation: 10,
+      tokens_reason: null, token_source: 'cost', duration_ms: 134_000, timing_source: 'cost', lifecycle: 'completed',
+      prompt_path: null, manifest_path: null, output_path: null,
+    }
+    const table = win.llmBlock(detail().run, [call])
+    const headers = [...table.querySelectorAll('thead th')].map((cell) => cell.textContent.trim())
+    const cells = [...table.querySelectorAll('tbody tr td')].map((cell) => cell.textContent.trim())
+    const requiredColumns = {
+      'Input tokens': '1,000',
+      'Output tokens': '250',
+      'Input + output tokens': '1,250',
+      'Cache read tokens': '90',
+      'Cache creation tokens': '10',
+      'Token source': 'cost',
+    }
+
+    expect(headers).toEqual(expect.arrayContaining(Object.keys(requiredColumns)))
+    expect(headers).not.toContain('Tokens')
+    for (const header of Object.keys(requiredColumns)) expect(headers.filter((value) => value === header)).toHaveLength(1)
+    const accountingCells = Object.fromEntries(Object.keys(requiredColumns)
+      .map((header) => [header, cells[headers.indexOf(header)]]))
+    expect(accountingCells).toEqual(requiredColumns)
+    const modelCell = cells[headers.indexOf('Model')]
+    expect(modelCell).toContain('gpt-5.6-terra receipt-attested')
+    expect(modelCell).not.toContain('source unknown')
+    expect(table.textContent).toMatch(/input \+ output.*excludes cache/i)
+  })
+
+  it('renders a receipt-attested Phase 1 model through report projection and the full phase card', () => {
+    const report = {
+      ...REPORT,
+      llm_calls: [{
+        ...REPORT.llm_calls[0],
+        agent_name: 'qa-evidence-jira',
+        model: { value: 'gpt-5.6-terra', measurable: true, reason: null },
+        model_source: 'dispatch_receipt',
+        tokens: {
+          value: { input: 1_000, output: 250, cache_read: 90, cache_creation: 10 },
+          measurable: true, reason: null,
+        },
+        token_source: 'cost', timing_source: 'cost', duration_ms: 134_000,
+      }],
+    }
+    const view = buildRunDetail({ report })
+    const node = win.phaseRow(view.run, view.phases.find((phase) => phase.stage === 'phase1'))
+    const table = [...node.querySelectorAll('table')]
+      .find((candidate) => [...candidate.querySelectorAll('th')].some((header) => header.textContent === 'Model'))
+    const modelCell = table.querySelector('tbody tr td:nth-child(3)')
+
+    expect(modelCell.textContent).toContain('gpt-5.6-terra receipt-attested')
+    expect(modelCell.textContent).not.toContain('source unknown')
+  })
+
+  it('keeps known token components visible when their input + output total is unmeasured', () => {
+    const call = {
+      attempt: 1, agent_name: 'qa-evidence-jira', model: 'gpt-5.6-terra', model_source: 'dispatch_receipt',
+      tokens_input: 5, tokens_output: null, tokens_total: null,
+      tokens_cache_read: 1, tokens_cache_creation: null,
+      tokens_reason: 'output and cache creation tokens were not observed', token_source: 'trace',
+      duration_ms: 100, timing_source: 'trace', lifecycle: 'completed',
+      prompt_path: null, manifest_path: null, output_path: null,
+    }
+    const table = win.llmBlock(detail().run, [call])
+    const headers = [...table.querySelectorAll('thead th')].map((cell) => cell.textContent.trim())
+    const cells = [...table.querySelectorAll('tbody tr td')]
+    const at = (heading) => cells[headers.indexOf(heading)]
+
+    expect(at('Input tokens').textContent.trim()).toBe('5')
+    expect(at('Output tokens').textContent.trim()).toBe('unmeasured')
+    expect(at('Input + output tokens').textContent.trim()).toBe('unmeasured')
+    expect(at('Cache read tokens').textContent.trim()).toBe('1')
+    expect(at('Cache creation tokens').textContent.trim()).toBe('unmeasured')
+    expect(at('Output tokens').querySelector('[title]').getAttribute('title'))
+      .toBe('output and cache creation tokens were not observed')
+  })
+
+  it.each([
+    ['cost', 'cost events'],
+    ['trace', 'trace events'],
+    ['cost+trace_fallback', 'cost events with trace fallback'],
+    [null, 'source not recorded'],
+  ])('labels a known duration with %s timing provenance honestly', (timingSource, expected) => {
+    const call = {
+      attempt: 1, agent_name: 'qa-agent', model: 'gpt-5.6-terra', model_source: 'dispatch_receipt',
+      tokens_input: 1, tokens_output: 1, tokens_total: 2,
+      tokens_cache_read: 0, tokens_cache_creation: 0, tokens_reason: null, token_source: 'cost',
+      duration_ms: 1_000, timing_source: timingSource, lifecycle: 'completed',
+      prompt_path: null, manifest_path: null, output_path: null,
+    }
+    const table = win.llmBlock(detail().run, [call])
+    const headers = [...table.querySelectorAll('thead th')].map((cell) => cell.textContent.trim())
+    const cells = [...table.querySelectorAll('tbody tr td')]
+
+    expect(cells[headers.indexOf('Duration')].textContent).toContain(`1s · ${expected}`)
+  })
+
+  it('keeps an unknown runtime and its reason without inventing model provenance', () => {
+    const call = {
+      attempt: 1, agent_name: 'qa-agent', model: null, model_source: null,
+      model_reason: 'dispatch receipt did not record a runtime model',
+      tokens_input: null, tokens_output: null, tokens_total: null,
+      tokens_cache_read: null, tokens_cache_creation: null,
+      tokens_reason: 'not observed', token_source: null, duration_ms: 1_000, timing_source: null,
+      lifecycle: 'completed', prompt_path: null, manifest_path: null, output_path: null,
+    }
+    const table = win.llmBlock(detail().run, [call])
+    const headers = [...table.querySelectorAll('thead th')].map((cell) => cell.textContent.trim())
+    const cells = [...table.querySelectorAll('tbody tr td')]
+    const model = cells[headers.indexOf('Model')]
+
+    expect(model.textContent).toContain('runtime unmeasured · source not recorded')
+    expect(model.textContent).not.toContain('source unknown')
+    expect(model.querySelector('[title]').getAttribute('title'))
+      .toBe('dispatch receipt did not record a runtime model')
   })
 })
 

@@ -1,5 +1,10 @@
 # TODOS
 
+## Run dashboard landing follow-ups (v0.16.7.0)
+
+- [ ] **Prevent stale feature navigation from opening the wrong run.** Rapid hash changes can let an older `openFeatureTrack()` resolution continue into `openRun()` after a newer feature selection won; bind the run-open continuation to the current navigation ticket so URL, displayed run, and annotation target cannot diverge.
+- [ ] **Keep the asset-load remedy visible until styles are confirmed.** The shell guard currently hides after the JavaScript dependency graph composes; a selectively blocked revisioned stylesheet can therefore leave an unstyled dashboard without the remedy. Track the six approved stylesheet loads, or use a deterministic styled-readiness signal, before dismissing the guard.
+
 ## Knowledge inventory dashboard hardening follow-ups (v0.16.6.0)
 
 The v0.16.6.0 adversarial landing review reproduced these risks in pre-existing sync and feedback paths. They are not introduced by the theme-console diff, which changes only static serving in `server.mjs`, but are recorded here rather than being lost in the PR discussion.

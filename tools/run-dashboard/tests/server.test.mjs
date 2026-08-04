@@ -27,11 +27,14 @@ import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach } from
 import { spawnSync } from 'node:child_process'
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, readdirSync, rmSync, symlinkSync, utimesSync } from 'node:fs'
 import { createHash } from 'node:crypto'
-import { request as httpRequest } from 'node:http'
+import { createServer as createHttpServer, request as httpRequest } from 'node:http'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { parse } from 'acorn'
+import { JSDOM } from 'jsdom'
 import { startServer, parseArgs } from '../server.mjs'
+import { DASHBOARD_ASSET_MANIFEST, DASHBOARD_REVISION_HEADER } from '../dashboardAssets.mjs'
 import { skillProfile } from '../skillRegistry.mjs'
 import { REPORT_SCHEMA_VERSION } from '../../../lib/run-trace/report.mjs'
 import {
@@ -127,34 +130,37 @@ afterAll(() => {
 })
 
 describe('GET /', () => {
-  it('serves the self-contained dashboard page', async () => {
+  it('serves the semantic dashboard shell', async () => {
     const response = await get('/')
     expect(response.status).toBe(200)
     expect(response.text).toContain('<!doctype html>')
     expect(response.text).toContain('run')
   })
 
-  it('pulls in no script or stylesheet from outside the page', async () => {
-    const { text } = await get('/')
-    expect(text).not.toMatch(/<script[^>]+src=/i)
-    expect(text).not.toMatch(/<link[^>]+stylesheet/i)
+  it('links only local module and stylesheet assets', async () => {
+    const response = await fetch(`${base}/`)
+    const text = await response.text()
+    const revision = response.headers.get(DASHBOARD_REVISION_HEADER)
+    expect(revision).toMatch(/^[a-f0-9]{64}$/)
+    expect(text).toContain(`<meta name="dashboard-revision" content="${revision}">`)
+    expect(text).toContain(`<script type="module" src="/assets/${revision}/app.mjs"></script>`)
+    expect(text.match(new RegExp(`<link rel="stylesheet" href="/assets/${revision}/styles/[^"?]+\\.css">`, 'g'))).toHaveLength(6)
+    expect(text).not.toMatch(/(?:src|href)=["'](?:https?:)?\/\//i)
   })
 
-  it('parses — a self-contained page has no build step, so nothing else catches a syntax error', async () => {
-    // This is not pedantry. A stray paren in the inline script renders a page
-    // that loads, styles correctly, shows its header and footer, and is
-    // completely empty below them, with no console error visible unless you
-    // were already watching. That happened while building this file.
+  it('contains no inline application script or style', async () => {
     const { text } = await get('/')
-    const script = text.match(/<script>([\s\S]*?)<\/script>/)
-    expect(script, 'the page must carry exactly one inline script').not.toBeNull()
-    expect(() => new Function(script[1])).not.toThrow()
+    expect(text).not.toMatch(/<style(?:\s|>)/i)
+    expect(text).not.toMatch(/<script(?![^>]+src=)[^>]*>[\s\S]*?<\/script>/i)
   })
 
   it('reaches the DOM through textContent only — no innerHTML path to leak markup into', async () => {
-    const { text } = await get('/')
-    const script = text.match(/<script>([\s\S]*?)<\/script>/)[1]
-    expect(script).not.toMatch(/innerHTML|outerHTML|insertAdjacentHTML|document\.write/)
+    const roots = ['app.mjs', 'core', 'views'].flatMap((entry) => {
+      const path = join(TOOL_ROOT, 'static', entry)
+      return entry.endsWith('.mjs') ? [path] : readdirSync(path).filter((name) => name.endsWith('.mjs')).map((name) => join(path, name))
+    })
+    const source = roots.map((path) => readFileSync(path, 'utf8')).join('\n')
+    expect(source).not.toMatch(/innerHTML|outerHTML|insertAdjacentHTML|document\.write/)
   })
 
   // The fragment was read exactly once, at load: pasting a new #skill/feature/run
@@ -163,12 +169,11 @@ describe('GET /', () => {
   // time twice during #493's verification before the tool, rather than the change
   // under test, was recognised as the culprit.
   it('routes a fragment that changes on an already-open page', async () => {
-    const { text } = await get('/')
-    const script = text.match(/<script>([\s\S]*?)<\/script>/)[1]
-    expect(script).toMatch(/addEventListener\('hashchange'/)
-    // Through the same routing boot() uses, not a second copy of it.
-    expect(script.match(/openHash\(\)/g).length).toBeGreaterThan(1)
-    expect(script).toMatch(/async function openHash/)
+    const app = readFileSync(join(TOOL_ROOT, 'static', 'app.mjs'), 'utf8')
+    const navigation = readFileSync(join(TOOL_ROOT, 'static', 'views', 'navigation-actions.mjs'), 'utf8')
+    expect(app).toMatch(/addEventListener\('hashchange'/)
+    expect(app).toMatch(/openHash\(ctx\)\.catch/)
+    expect(navigation).toMatch(/export async function openHash/)
   })
 
   it('draws no run-vs-run subtraction and no time-series graphic', async () => {
@@ -321,9 +326,17 @@ describe('GET /api/artifact', () => {
   })
 
   it('renders Markdown through the safe server adapter without changing the artifact bytes', async () => {
-    const response = await get(`${query('context/evidence.md')}&view=rendered`)
+    const response = await fetch(`${base}${query('context/evidence.md')}&view=rendered`)
     expect(response.status).toBe(200)
-    expect(response.json()).toMatchObject({ kind: 'markdown', html: '<h1>a real artifact</h1>\n<p>with bytes</p>\n' })
+    expect(response.headers.get('content-type')).toBe('application/json; charset=utf-8')
+    expect(response.headers.get('x-content-type-options')).toBe('nosniff')
+    expect(response.headers.get('cache-control')).toBe('no-store')
+    expect(response.headers.get('x-artifact-sha256')).toBe(createHash('sha256').update(ARTIFACT_BODY).digest('hex'))
+    expect(await response.json()).toEqual({
+      kind: 'markdown',
+      raw: ARTIFACT_BODY,
+      html: '<h1>a real artifact</h1>\n<p>with bytes</p>\n',
+    })
     expect(readFileSync(join(runDir, 'context', 'evidence.md'), 'utf8')).toBe(ARTIFACT_BODY)
   })
 
@@ -539,6 +552,253 @@ describe('the server has exactly one write surface', () => {
       .filter((line) => !/^\s*(\/\/|\*|\/\*)/.test(line))
       .join('\n')
     expect(code).not.toMatch(/generateRunReport|saveState|writeJsonAtomic|runPhase/)
+  })
+})
+
+describe('dashboard process asset snapshot', () => {
+  it('keeps shell, module, and style bytes from startup after every source file changes', async () => {
+    // Production mutation caught: calling readFileSync from a request handler
+    // for any dashboard asset. That lets a long-lived process combine newly
+    // written client bytes with the server implementation it imported earlier.
+    const assetRoot = mkdtempSync(join(tmpdir(), 'run-dashboard-assets-'))
+    const shellPath = join(assetRoot, 'dashboard.html')
+    const modulePath = join(assetRoot, 'app.mjs')
+    const stylePath = join(assetRoot, 'base.css')
+    const markerA = new Map([
+      [shellPath, '<!doctype html><meta name="dashboard-revision" content="__DASHBOARD_REVISION__"><link rel="stylesheet" href="styles/base.css"><script type="module" src="app.mjs"></script><!-- marker A -->'],
+      [modulePath, "export const marker = 'marker A'\n"],
+      [stylePath, '.marker::before{content:"marker A"}\n'],
+    ])
+    const markerB = new Map([
+      [shellPath, '<!doctype html><meta name="dashboard-revision" content="__DASHBOARD_REVISION__"><link rel="stylesheet" href="styles/base.css"><script type="module" src="app.mjs"></script><!-- marker B -->'],
+      [modulePath, "export const marker = 'marker B'\n"],
+      [stylePath, '.marker::before{content:"marker B"}\n'],
+    ])
+    for (const [path, bytes] of markerA) writeFileSync(path, bytes, 'utf8')
+
+    const dashboardAssetManifest = [
+      { route: '/', path: shellPath, contentType: 'text/html; charset=utf-8' },
+      { route: '/app.mjs', path: modulePath, contentType: 'text/javascript; charset=utf-8' },
+      { route: '/styles/base.css', path: stylePath, contentType: 'text/css; charset=utf-8' },
+    ]
+    const isolated = startServer({ mainRoot, port: 0, floor: null, dashboardAssetManifest })
+    try {
+      await new Promise((resolve) => isolated.once('listening', resolve))
+      for (const [path, bytes] of markerB) writeFileSync(path, bytes, 'utf8')
+      const isolatedBase = `http://127.0.0.1:${isolated.address().port}`
+      const shell = await fetch(`${isolatedBase}/`)
+      const revision = shell.headers.get(DASHBOARD_REVISION_HEADER)
+      const routes = dashboardAssetManifest.map(({ route }) => route === '/' ? '/' : `/assets/${revision}${route}`)
+      const responses = await Promise.all(routes.map(async (route) => {
+        const response = route === '/' ? shell : await fetch(`${isolatedBase}${route}`)
+        return { route, status: response.status, body: await response.text() }
+      }))
+
+      expect(responses.map(({ route, status, body }) => ({
+        route,
+        status,
+        hasMarkerA: body.includes('marker A'),
+        hasMarkerB: body.includes('marker B'),
+      }))).toEqual(routes.map((route) => ({
+        route, status: 200, hasMarkerA: true, hasMarkerB: false,
+      })))
+    } finally {
+      await new Promise((resolve) => isolated.close(resolve))
+      rmSync(assetRoot, { recursive: true, force: true })
+    }
+  })
+})
+
+describe('dashboard upgrade compatibility guard', () => {
+  it('keeps a restart-and-reload remedy visible when a previous handler hot-reads the new shell', async () => {
+    const previousServer = createHttpServer((request, response) => {
+      if (request.url === '/' || request.url === '/index.html') {
+        response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
+        return response.end(readFileSync(join(TOOL_ROOT, 'static', 'dashboard.html')))
+      }
+      response.writeHead(404, { 'content-type': 'application/json; charset=utf-8' })
+      response.end(JSON.stringify({ error: 'NO_SUCH_ROUTE', detail: request.url }))
+    })
+
+    try {
+      await new Promise((resolve) => previousServer.listen(0, '127.0.0.1', resolve))
+      const previousBase = `http://127.0.0.1:${previousServer.address().port}`
+      const shell = await (await fetch(`${previousBase}/`)).text()
+      const module = await fetch(`${previousBase}/app.mjs`)
+      const guard = new JSDOM(shell).window.document.querySelector('#asset-load-guard')
+
+      expect(module.status).toBe(404)
+      expect(guard?.hidden).toBe(false)
+      expect(guard?.textContent).toMatch(/restart.*run-dashboard.*reload/i)
+    } finally {
+      await new Promise((resolve) => previousServer.close(resolve))
+    }
+  })
+
+  it('keeps the shell remedy visible when the server restarts before its module request', async () => {
+    const assetRoot = mkdtempSync(join(tmpdir(), 'run-dashboard-restart-'))
+    const modulePath = join(assetRoot, 'app.mjs')
+    writeFileSync(modulePath, "export const marker = 'before restart'\n", 'utf8')
+    const dashboardAssetManifest = [
+      { route: '/', path: join(TOOL_ROOT, 'static', 'dashboard.html'), contentType: 'text/html; charset=utf-8' },
+      { route: '/app.mjs', path: modulePath, contentType: 'text/javascript; charset=utf-8' },
+    ]
+    const beforeRestart = startServer({ mainRoot, port: 0, floor: null, dashboardAssetManifest })
+    let afterRestart
+
+    try {
+      await new Promise((resolve) => beforeRestart.once('listening', resolve))
+      const port = beforeRestart.address().port
+      const shell = await fetch(`http://127.0.0.1:${port}/`)
+      const revision = shell.headers.get(DASHBOARD_REVISION_HEADER)
+      const document = new JSDOM(await shell.text()).window.document
+      await new Promise((resolve) => beforeRestart.close(resolve))
+
+      writeFileSync(modulePath, "export const marker = 'after restart'\n", 'utf8')
+      afterRestart = startServer({ mainRoot, port, floor: null, dashboardAssetManifest })
+      await new Promise((resolve) => afterRestart.once('listening', resolve))
+      const module = await fetch(`http://127.0.0.1:${port}/assets/${revision}/app.mjs`)
+
+      expect(module.status).toBe(409)
+      expect(await module.json()).toMatchObject({
+        error: 'dashboard_revision_mismatch',
+        remedy: 'reload_dashboard',
+      })
+      const guard = document.querySelector('#asset-load-guard')
+      expect(guard?.hidden).toBe(false)
+      expect(guard?.textContent).toMatch(/restart.*run-dashboard.*reload/i)
+    } finally {
+      if (afterRestart) await new Promise((resolve) => afterRestart.close(resolve))
+      else if (beforeRestart.listening) await new Promise((resolve) => beforeRestart.close(resolve))
+      rmSync(assetRoot, { recursive: true, force: true })
+    }
+  })
+})
+
+describe('dashboard asset allow-list and revision protocol', () => {
+  it('keeps the top-level request dispatcher below the 50-line boundary', () => {
+    // Production mutation caught: route-specific matching and decoding growing
+    // back into handleRequest until one security gate becomes hard to audit.
+    const program = parse(readFileSync(join(TOOL_ROOT, 'server.mjs'), 'utf8'), {
+      ecmaVersion: 'latest', sourceType: 'module', locations: true,
+    })
+    const declaration = program.body
+      .find((node) => node.type === 'ExportNamedDeclaration' && node.declaration?.id?.name === 'handleRequest')
+      ?.declaration
+
+    expect(declaration).toBeDefined()
+    expect(declaration.loc.end.line - declaration.loc.start.line + 1).toBeLessThan(50)
+  })
+
+  it('serves every allow-listed module and style with fixed type and security headers', async () => {
+    const shell = await fetch(`${base}/`)
+    const revision = shell.headers.get(DASHBOARD_REVISION_HEADER)
+    for (const asset of DASHBOARD_ASSET_MANIFEST.filter(({ route }) => route !== '/')) {
+      const response = await fetch(`${base}/assets/${revision}${asset.route}`)
+      expect(response.status, asset.route).toBe(200)
+      expect(response.headers.get('content-type'), asset.route).toBe(asset.contentType)
+      expect(response.headers.get('cache-control'), asset.route).toBe('no-store')
+      expect(response.headers.get('x-content-type-options'), asset.route).toBe('nosniff')
+      expect(response.headers.get(DASHBOARD_REVISION_HEADER), asset.route).toBe(revision)
+    }
+  })
+
+  it('refuses unknown and traversal-shaped asset paths without touching the filesystem', async () => {
+    const shell = await fetch(`${base}/`)
+    const revision = shell.headers.get(DASHBOARD_REVISION_HEADER)
+    expect((await fetch(`${base}/assets/${revision}/absent.mjs`)).status).toBe(404)
+
+    const traversal = await new Promise((resolve, reject) => {
+      const request = httpRequest({
+        host: '127.0.0.1', port: server.address().port,
+        path: `/assets/${revision}/%2e%2e%2fserver.mjs`,
+      }, (response) => {
+        response.resume()
+        response.on('end', () => resolve(response))
+      })
+      request.on('error', reject)
+      request.end()
+    })
+    expect(traversal.statusCode).toBe(404)
+  })
+
+  it('refuses traversal in an absolute-form request target before URL normalization', async () => {
+    // Production mutation caught: checking only req.url values beginning with
+    // `/assets/` lets proxy-style absolute targets normalize `core/../app.mjs`
+    // to the allow-listed app route and return its bytes.
+    const shell = await fetch(`${base}/`)
+    const revision = shell.headers.get(DASHBOARD_REVISION_HEADER)
+    const port = server.address().port
+    const response = await new Promise((resolve, reject) => {
+      const request = httpRequest({
+        host: '127.0.0.1', port,
+        path: `http://127.0.0.1:${port}/assets/${revision}/core/../app.mjs`,
+      }, (incoming) => {
+        incoming.resume()
+        incoming.on('end', () => resolve(incoming))
+      })
+      request.on('error', reject)
+      request.end()
+    })
+
+    expect(response.statusCode).toBe(404)
+  })
+
+  it('continues to serve a valid absolute-form asset request target', async () => {
+    const shell = await fetch(`${base}/`)
+    const revision = shell.headers.get(DASHBOARD_REVISION_HEADER)
+    const port = server.address().port
+    const response = await new Promise((resolve, reject) => {
+      const request = httpRequest({
+        host: '127.0.0.1', port,
+        path: `http://127.0.0.1:${port}/assets/${revision}/app.mjs`,
+      }, (incoming) => {
+        incoming.resume()
+        incoming.on('end', () => resolve(incoming))
+      })
+      request.on('error', reject)
+      request.end()
+    })
+
+    expect(response.statusCode).toBe(200)
+    expect(response.headers[DASHBOARD_REVISION_HEADER]).toBe(revision)
+  })
+
+  it('refuses a scheme-relative request target before URL normalization', async () => {
+    // Production mutation caught: treating `//authority/...` as an origin-form
+    // path skips raw asset validation, while new URL interprets the authority
+    // and normalizes `core/../app.mjs` to an allow-listed route.
+    const shell = await fetch(`${base}/`)
+    const revision = shell.headers.get(DASHBOARD_REVISION_HEADER)
+    const port = server.address().port
+    const response = await new Promise((resolve, reject) => {
+      const request = httpRequest({
+        host: '127.0.0.1', port,
+        path: `//localhost:${port}/assets/${revision}/core/../app.mjs`,
+      }, (incoming) => {
+        incoming.resume()
+        incoming.on('end', () => resolve(incoming))
+      })
+      request.on('error', reject)
+      request.end()
+    })
+
+    expect(response.statusCode).toBe(404)
+  })
+
+  it('returns an explicit reload remedy for stale asset and API revisions', async () => {
+    const staleRevision = '0'.repeat(64)
+    const asset = await fetch(`${base}/assets/${staleRevision}/app.mjs`)
+    expect(asset.status).toBe(409)
+    expect((await asset.json())).toMatchObject({ error: 'dashboard_revision_mismatch' })
+
+    const api = await fetch(`${base}/api/index`, {
+      headers: { [DASHBOARD_REVISION_HEADER]: staleRevision },
+    })
+    expect(api.status).toBe(409)
+    const body = await api.json()
+    expect(body.error).toBe('dashboard_revision_mismatch')
+    expect(body.detail).toMatch(/reload/i)
   })
 })
 

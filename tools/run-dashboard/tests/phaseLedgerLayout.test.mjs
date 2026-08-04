@@ -18,12 +18,12 @@
 // STRUCTURAL invariants that produced the visual break, not pixel positions —
 // the pixels are checked by screenshot on a real run.
 import { describe, it, expect, beforeAll } from 'vitest'
-import { JSDOM } from 'jsdom'
 import { readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { createDashboardWindow } from './dashboardHarness.mjs'
 
-const DASHBOARD_HTML = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'static', 'dashboard.html')
+const LEDGER_CSS = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'static', 'styles', 'ledger.css')
 
 const phase = (overrides = {}) => ({
   stage: 'init',
@@ -49,20 +49,13 @@ const phase = (overrides = {}) => ({
 let window
 
 beforeAll(() => {
-  // `runScripts: 'dangerously'` is what puts the page's top-level functions on
-  // `window`. boot() runs on load and its fetch rejects; the page's own
-  // `.catch` swallows that, which is why no fetch stub is needed here.
-  const dom = new JSDOM(readFileSync(DASHBOARD_HTML, 'utf8'), {
-    runScripts: 'dangerously',
-    url: 'http://localhost:4317/',
-  })
-  window = dom.window
+  window = createDashboardWindow().window
 })
 
 // The grid track list, read out of the page's own stylesheet rather than
 // hardcoded — the point is that the two agree, so neither side may be restated.
 function headerTracks() {
-  const css = readFileSync(DASHBOARD_HTML, 'utf8')
+  const css = readFileSync(LEDGER_CSS, 'utf8')
   const rule = css.match(/\.ph-hd\{[^}]*grid-template-columns:([^;}]+)/)
   expect(rule, '.ph-hd must declare grid-template-columns').toBeTruthy()
   return rule[1].trim().split(/\s+/)

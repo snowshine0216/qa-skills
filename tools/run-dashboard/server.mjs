@@ -37,8 +37,7 @@ import { createServer } from 'node:http'
 import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { dirname, join, resolve, sep } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { join, resolve, sep } from 'node:path'
 import { buildCrossRunIndex } from '../../lib/run-trace/crossRunIndex.mjs'
 import { collectIndexRows } from '../../lib/run-trace/indexIo.mjs'
 import { buildL0, buildFeatureTimeline, buildFeatureAggregate, buildRunDetail } from '../../lib/run-trace/dashboard/viewModel.mjs'
@@ -57,9 +56,12 @@ import { resolveExecutionContract, resolveExecutionEvidence } from '../../lib/ru
 import { credentialFindingsInText } from '../../lib/credentialExposure.mjs'
 import { discoverCredentialValues } from '../../lib/credentialExposureIo.mjs'
 import { renderMarkdown } from './markdownRenderer.mjs'
+import {
+  DASHBOARD_ASSET_MANIFEST,
+  DASHBOARD_REVISION_HEADER,
+  snapshotDashboardAssets,
+} from './dashboardAssets.mjs'
 
-const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
-const PAGE = join(SCRIPT_DIR, 'static', 'dashboard.html')
 const DEFAULT_PORT = 4317
 
 // Named so the write-surface test can tell "the refusal list" from "a route".
@@ -109,9 +111,13 @@ export function parseArgs(argv = []) {
 
 // --- responses -------------------------------------------------------------
 
-function sendJson(res, status, body) {
+function sendJson(res, status, body, headers = {}) {
   const payload = JSON.stringify(body)
-  res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' })
+  res.writeHead(status, {
+    'content-type': 'application/json; charset=utf-8',
+    'cache-control': 'no-store',
+    ...headers,
+  })
   res.end(payload)
 }
 
@@ -461,7 +467,11 @@ function routeArtifact(res, { mainRoot, query }) {
     return sendError(res, 403, 'SENSITIVE_ARTIFACT', `${requested} contains persisted runtime credentials and cannot be served`)
   }
   if (query.get('view') === 'rendered' && /\.md$/i.test(target)) {
-    return sendJson(res, 200, { kind: 'markdown', html: renderMarkdown(bytes.toString('utf8')) })
+    const raw = bytes.toString('utf8')
+    return sendJson(res, 200, { kind: 'markdown', raw, html: renderMarkdown(raw) }, {
+      'x-content-type-options': 'nosniff',
+      'x-artifact-sha256': createHash('sha256').update(bytes).digest('hex'),
+    })
   }
   res.writeHead(200, {
     'content-type': artifactContentType(target),
@@ -615,83 +625,142 @@ const hostAllowed = (header) => {
   return LOOPBACK_HOSTS.has(hostName(header))
 }
 
-export function handleRequest(req, res, config) {
-  if (!hostAllowed(req.headers?.host)) {
-    res.writeHead(403, { 'content-type': 'application/json; charset=utf-8' })
-    return res.end(JSON.stringify({
-      error: 'NON_LOOPBACK_HOST',
-      detail: `Host ${req.headers.host} is not a loopback name. This viewer serves run artifacts and is localhost-only.`,
-    }))
+const rawRequestPath = (requestUrl) => {
+  const target = String(requestUrl || '')
+  if (target.startsWith('/')) return target.split(/[?#]/, 1)[0]
+  return target.match(/^[a-z][a-z\d+.-]*:\/\/[^/]*(\/[^?#]*)/i)?.[1] || ''
+}
+
+const schemeRelativeRequestTarget = (requestUrl) => String(requestUrl || '').startsWith('//')
+
+const traversalShapedAssetPath = (requestUrl) => {
+  const rawPath = rawRequestPath(requestUrl)
+  if (!rawPath.startsWith('/assets/')) return false
+  try {
+    const decoded = decodeURIComponent(rawPath)
+    return decoded.includes('\\') || decoded.split('/').some((segment) => segment === '.' || segment === '..')
+  } catch {
+    return true
   }
+}
 
-  const url = new URL(req.url, 'http://127.0.0.1')
+const revisionMismatch = (res, expected, received) => sendJson(res, 409, {
+  error: 'dashboard_revision_mismatch',
+  detail: `Dashboard revision ${received || 'unknown'} does not match this server's ${expected}. Reload the dashboard to use one coherent runtime.`,
+  remedy: 'reload_dashboard',
+})
 
-  if (MUTATING_METHODS.has(req.method) && !isWriteSurface(req, url.pathname)) {
-    res.writeHead(405, { allow: `GET, HEAD, ${WRITE_SURFACE.method} ${WRITE_SURFACE.path}`, 'content-type': 'application/json; charset=utf-8' })
-    return res.end(JSON.stringify({
-      error: 'NOT_THE_WRITE_SURFACE',
-      detail: `this dashboard has exactly one write path, ${WRITE_SURFACE.method} ${WRITE_SURFACE.path} (operator annotations). `
-        + 'There is no re-running a phase, no editing run state and no approving a gate.',
-    }))
+const sendDashboardAsset = (res, asset, revision) => {
+  res.writeHead(200, {
+    'content-type': asset.contentType,
+    'content-length': asset.bytes.length,
+    'cache-control': 'no-store',
+    'x-content-type-options': 'nosniff',
+    [DASHBOARD_REVISION_HEADER]: revision,
+  })
+  res.end(asset.bytes)
+}
+
+const routeDashboardAsset = (res, path, snapshot) => {
+  const exact = snapshot.assets[path]
+  if (exact) return sendDashboardAsset(res, exact, snapshot.revision)
+  const match = path.match(/^\/assets\/([^/]+)\//)
+  if (match && match[1] !== snapshot.revision) {
+    return revisionMismatch(res, snapshot.revision, match[1])
   }
+  return sendError(res, 404, 'NO_SUCH_ASSET', path)
+}
 
-  // Matched RAW, decoded per segment. Decoding the whole pathname first turns
-  // `%2f` into a separator, so `/api/feature/..%2f..%2fetc/x` stops matching the
-  // two-segment route and falls through to a generic 404 — a traversal attempt
-  // reported as a typo. Per-segment decoding keeps it one segment, which
-  // isSafeSegment then refuses by name.
-  const path = url.pathname
-  const context = { ...config, query: url.searchParams }
+const refuseNonLoopback = (req, res) => {
+  if (hostAllowed(req.headers?.host)) return false
+  res.writeHead(403, { 'content-type': 'application/json; charset=utf-8' })
+  res.end(JSON.stringify({
+    error: 'NON_LOOPBACK_HOST',
+    detail: `Host ${req.headers.host} is not a loopback name. This viewer serves run artifacts and is localhost-only.`,
+  }))
+  return true
+}
 
-  if (path === '/' || path === '/index.html') {
-    // Read synchronously rather than streamed. A stream error fires AFTER the
-    // 200 header is on the wire and asynchronously, so the try/catch in
-    // startServer cannot see it: the operator gets a blank page and the process
-    // dies on an uncaught 'error'. A ~45 KB page does not need a stream.
-    let page
-    try {
-      page = readFileSync(PAGE)
-    } catch (error) {
-      return sendError(res, 500, 'PAGE_UNREADABLE', `${PAGE}: ${error.code ?? error.message}`)
-    }
-    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'content-length': page.length, 'cache-control': 'no-store' })
-    return res.end(page)
+const refuseUnexpectedMutation = (req, res, path) => {
+  if (!MUTATING_METHODS.has(req.method) || isWriteSurface(req, path)) return false
+  res.writeHead(405, {
+    allow: `GET, HEAD, ${WRITE_SURFACE.method} ${WRITE_SURFACE.path}`,
+    'content-type': 'application/json; charset=utf-8',
+  })
+  res.end(JSON.stringify({
+    error: 'NOT_THE_WRITE_SURFACE',
+    detail: `this dashboard has exactly one write path, ${WRITE_SURFACE.method} ${WRITE_SURFACE.path} (operator annotations). `
+      + 'There is no re-running a phase, no editing run state and no approving a gate.',
+  }))
+  return true
+}
+
+const refuseRevisionMismatch = (req, res, path, snapshot) => {
+  const requestedRevision = req.headers?.[DASHBOARD_REVISION_HEADER]
+  if (!path.startsWith('/api/') || !requestedRevision || requestedRevision === snapshot.revision) return false
+  revisionMismatch(res, snapshot.revision, requestedRevision)
+  return true
+}
+
+const routeFeatureRequest = (res, context, path) => {
+  const feature = path.match(/^\/api\/feature\/([^/]+)\/([^/]+)$/)
+  if (feature) {
+    const [skill, key] = decodeSegments(feature.slice(1))
+    if (!SEGMENTS_OK([skill, key])) sendError(res, 400, 'INVALID_LAYOUT_SEGMENT', `${skill}/${key} is not a safe directory name`)
+    else routeFeature(res, context, skill, key)
+    return true
   }
+  const aggregate = path.match(/^\/api\/feature\/([^/]+)$/)
+  if (!aggregate) return false
+  const [key] = decodeSegments(aggregate.slice(1))
+  if (!SEGMENTS_OK([key])) sendError(res, 400, 'INVALID_LAYOUT_SEGMENT', `${key} is not a safe directory name`)
+  else routeFeatureAggregate(res, context, key)
+  return true
+}
+
+const routeRunRequest = (res, context, path) => {
+  const match = path.match(/^\/api\/run\/([^/]+)\/([^/]+)\/([^/]+)$/)
+  if (!match) return false
+  const [skill, key, runId] = decodeSegments(match.slice(1))
+  if (!SEGMENTS_OK([skill, key, runId])) sendError(res, 400, 'INVALID_LAYOUT_SEGMENT', `${skill}/${key}/${runId} is not a safe directory name`)
+  else routeRun(res, context, skill, key, runId)
+  return true
+}
+
+const routeApiRequest = (req, res, context, path) => {
   if (isWriteSurface(req, path)) return routeAnnotate(req, res, context)
   if (path === '/api/index') return routeIndex(res, context)
   if (path === '/api/annotations') return routeAnnotations(res, context)
   if (path === '/api/artifact') return routeArtifact(res, context)
-
-  const feature = path.match(/^\/api\/feature\/([^/]+)\/([^/]+)$/)
-  if (feature) {
-    const [skill, key] = decodeSegments(feature.slice(1))
-    if (!SEGMENTS_OK([skill, key])) return sendError(res, 400, 'INVALID_LAYOUT_SEGMENT', `${skill}/${key} is not a safe directory name`)
-    return routeFeature(res, context, skill, key)
-  }
-
-  // One segment: the feature key across every skill. Matched AFTER the
-  // two-segment route, so `/api/feature/<skill>/<key>` keeps its meaning and
-  // existing links do not silently change what they answer.
-  const aggregate = path.match(/^\/api\/feature\/([^/]+)$/)
-  if (aggregate) {
-    const [key] = decodeSegments(aggregate.slice(1))
-    if (!SEGMENTS_OK([key])) return sendError(res, 400, 'INVALID_LAYOUT_SEGMENT', `${key} is not a safe directory name`)
-    return routeFeatureAggregate(res, context, key)
-  }
-
-  const run = path.match(/^\/api\/run\/([^/]+)\/([^/]+)\/([^/]+)$/)
-  if (run) {
-    const [skill, key, runId] = decodeSegments(run.slice(1))
-    if (!SEGMENTS_OK([skill, key, runId])) return sendError(res, 400, 'INVALID_LAYOUT_SEGMENT', `${skill}/${key}/${runId} is not a safe directory name`)
-    return routeRun(res, context, skill, key, runId)
-  }
-
+  if (routeFeatureRequest(res, context, path)) return
+  if (routeRunRequest(res, context, path)) return
   return sendError(res, 404, 'NO_SUCH_ROUTE', path)
 }
 
+export function handleRequest(req, res, config) {
+  if (refuseNonLoopback(req, res)) return
+  if (schemeRelativeRequestTarget(req.url)) return sendError(res, 404, 'NO_SUCH_ROUTE', 'scheme-relative request target refused')
+  if (traversalShapedAssetPath(req.url)) return sendError(res, 404, 'NO_SUCH_ASSET', 'asset path refused')
+  const url = new URL(req.url, 'http://127.0.0.1')
+  const path = url.pathname
+  if (refuseUnexpectedMutation(req, res, path)) return
+  if (path === '/' || path === '/index.html') {
+    return sendDashboardAsset(res, config.dashboardAssets.assets['/'], config.dashboardAssets.revision)
+  }
+  if (path.startsWith('/assets/')) return routeDashboardAsset(res, path, config.dashboardAssets)
+  if (refuseRevisionMismatch(req, res, path, config.dashboardAssets)) return
+  return routeApiRequest(req, res, { ...config, query: url.searchParams }, path)
+}
+
 /** Effect: start the viewer. Returns the http.Server so a test can close it. */
-export function startServer({ mainRoot, port = DEFAULT_PORT, floor = null } = {}) {
-  const config = { mainRoot, floor: floor || null }
+export function startServer({
+  mainRoot,
+  port = DEFAULT_PORT,
+  floor = null,
+  dashboardAssetManifest = DASHBOARD_ASSET_MANIFEST,
+} = {}) {
+  const dashboardAssets = snapshotDashboardAssets({ manifest: dashboardAssetManifest })
+  const config = { mainRoot, floor: floor || null, dashboardAssets }
   // An unexpected throw must reach the operator as a message, not as a hung
   // fetch — the tool exists to make silent failure loud.
   //

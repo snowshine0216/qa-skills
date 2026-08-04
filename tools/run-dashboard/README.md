@@ -8,7 +8,8 @@ which lives here because the view model is pinned pure.
 
 ## Running it
 
-Node 22+ (`nvm use`). No build step, no install — it serves one static file and reads `output/`.
+Node 22+ (`nvm use`). No build step or install — it snapshots the allow-listed HTML, browser modules,
+and styles at startup, then reads `output/`.
 
 ```bash
 node tools/run-dashboard/server.mjs
@@ -17,7 +18,8 @@ node tools/run-dashboard/server.mjs
 It prints the URL it bound and the main root it resolved:
 
 ```
-run-trace dashboard (read-only) on http://127.0.0.1:4317
+run-trace dashboard on http://127.0.0.1:4317
+  writes: annotations only, to /Users/you/Documents/Repository/qa-skills/output/.annotations
   main root: /Users/you/Documents/Repository/qa-skills
 ```
 
@@ -39,6 +41,19 @@ actually live in rather than the worktree's own empty one.
 `Port 4317 is already in use` means another copy is running — open it, or start this one on any free
 port with `--port 0` and read the URL it prints. Anything else prints the real `errno` rather than a
 stack.
+
+### Runtime revisions
+
+One server process serves one immutable dashboard asset revision. At startup it reads the explicit
+HTML/module/style allow-list, hashes every route, content type, and byte sequence, and injects the
+result into revision-scoped `/assets/<revision>/...` URLs. It never exposes a general static-file
+route. Asset responses use their fixed content type plus `no-store`, `nosniff`, and the shared
+`x-dashboard-revision` header.
+
+The browser repeats that revision on API requests. If the server restarts while an old tab is still
+open, stale asset URLs and API revision headers receive `409 dashboard_revision_mismatch` with a
+reload remedy. Reload the page; the dashboard will not combine browser code from one revision with
+server behavior from another.
 
 ### An empty board
 
@@ -182,11 +197,31 @@ This reverses `plans/2026-07-29-s9-minimal-dashboard.md` decision 2, which cut a
 gate *"they are only worth building once something consumes them"*. The consumer ships in the same
 change.
 
-Markdown artifacts default to a Rendered view produced server-side with `markdown-it` (`html:false`,
-`linkify:false`, unsafe `data:` links refused). Raw remains a one-click alternate. The browser imports
-the sanitized fragment through `DOMParser`; it never assigns artifact content through `innerHTML`.
+Markdown artifacts use one rendered request that returns both raw bytes and server-rendered HTML from
+`markdown-it` (`html:false`, `linkify:false`, unsafe `data:` links refused). Raw remains a one-click
+alternate. The browser checks HTTP status and content type before decoding JSON, then imports the
+sanitized fragment through `DOMParser`; it never assigns artifact content through `innerHTML`. If an
+older process returns `text/plain` for the rendered request, the viewer opens those bytes in safe Raw
+mode and asks the operator to restart for rendered mode.
 L2 also exposes executing phase separately from prior workflow state, receipt-backed/explicitly
 unknown model provenance, explainable wiki selections/rejections, and trace-derived artifact lineage.
+
+### Phase and agent-call accounting
+
+Each phase headline shows elapsed wall time and input + output token usage immediately after its
+disposition. Wall time spans the earliest attempt open through the latest attempt close only when
+every attempt has complete, valid timestamps; one incomplete or invalid attempt makes the phase
+interval unmeasured. A phase with no attempts is exactly `wall 0s`.
+
+Token totals always mean input + output. Cache read and cache creation are separate categories and
+never enter that total. The phase headline is exact only when every call has both components; with
+partial measurements it shows the sum of known components as a lower bound and counts each affected
+call once. `0 input + output tokens` is reserved for a phase that made no agent calls.
+
+The Agent Calls table keeps input, output, their sum, both cache categories, and token source in
+separate columns. A per-call sum is numeric only when both input and output are known. Missing usage,
+model runtime, or provenance remains unmeasured with its recorded reason; receipt-backed model data
+is labelled `receipt-attested` rather than exposing the storage enum.
 
 ## What it will not do, and why
 

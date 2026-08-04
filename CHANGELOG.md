@@ -1,3 +1,22 @@
+## [0.16.7.0] - 2026-08-04
+
+### Added
+
+- **Run phases expose truthful wall time and token accounting.** Every phase headline places wall time and input + output token counts after its disposition, while Agent Calls separates input, output, their cache-excluding sum, both cache categories, and token provenance.
+
+### Changed
+
+- **The run dashboard is split into focused browser domains.** A semantic shell, explicit ESM view/core modules, and six domain styles replace the monolithic page while startup-pinned revisioned assets prevent a process from mixing shell, module, style, and API versions.
+
+### Fixed
+
+- **Markdown artifacts open through a content-type-aware rendered/Raw viewer.** Current servers return one safe rendered payload, stale text responses degrade to readable Raw mode, and legacy/restarted asset-load windows retain a visible restart-and-reload remedy instead of a blank dashboard.
+- **Timing and model provenance remain explicit.** Missing sources say `source not recorded`, mixed timing sources remain visible, and receipt-backed Phase 1 calls show their attested model instead of `source unknown`.
+
+### Security
+
+- **Dashboard asset routing fails closed before URL normalization.** Absolute-form, scheme-relative, traversal-shaped, pre-scoped, unknown, and stale-revision routes cannot escape the immutable asset allow-list.
+
 ## [0.16.6.0] - 2026-08-04
 
 ### Added

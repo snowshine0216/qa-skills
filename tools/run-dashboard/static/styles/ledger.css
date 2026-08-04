@@ -1,0 +1,63 @@
+/* ── phase accordion (L2) ── */
+.ph{border-bottom:1px solid var(--rule)}
+/* SIX tracks for six cells — annotate, caret, label, stage, disposition, chips.
+   It declared five while phaseRow appended six, so grid ran out of tracks and
+   started an implicit row: the ✎ button sat under every phase instead of in it.
+   Adding a cell here without a track does that again.
+
+   The label and stage tracks are sized by applyLedgerTracks from the widest
+   values in THIS ledger, not fixed. They were 52px and 92px, which fit
+   qa-plan-orchestrator's `P4a`/`phase4a` and were overflowed by
+   qa-browser-test's 24-character `dependency_classification` — a grid item does
+   not shrink a fixed track, it spills over the cell beside it, so the stage id
+   was painted across the disposition. Content-sized tracks (max-content) would
+   fix the overflow and lose the alignment, because every .ph is its own grid;
+   the shared custom property keeps the columns lined up down the whole ledger.
+   The fallbacks are what a row rendered before applyLedgerTracks has run gets. */
+.ph-hd{display:grid;grid-template-columns:auto 16px var(--ph-nm,4ch) var(--ph-stg,12ch) 1fr auto;gap:10px;align-items:center;padding:9px 10px;cursor:pointer}
+/* Grid items default to min-width:auto, which refuses to shrink below their
+   content and re-creates the overflow one layer down. */
+.ph-hd .nm,.ph-hd .stg,.ph-hd .said{min-width:0;overflow-wrap:anywhere}
+.ph-hd:hover{background:var(--panel2)}
+.ph.open .ph-hd{background:var(--panel2)}
+.ph-hd .nm{font-weight:500;color:var(--amber)}
+.ph-hd .stg{color:var(--dim)}
+.ph-hd .caret{color:var(--faint);font-size:9px;transition:transform .15s}
+.ph.open .ph-hd .caret{transform:rotate(90deg);color:var(--amber)}
+.ph-hd .chips{display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+/* The disposition sentence, not a bare failure count. It carries both sides of
+   a fail -> pass transition in one breath, which is the point of the whole view
+   — so it WRAPS rather than ellipsing. Truncated to "recovered on attempt 2 of
+   2 — 3 gate f…" it loses the 0 that makes it a recovery, and the reader is
+   back to seeing three gate failures on a healthy phase. A clean phase says
+   "closed" and never reaches a second line. */
+.ph-hd .said{color:var(--dim);white-space:normal;line-height:1.45}
+.ph.recovered .ph-hd .said{color:var(--green)}
+.ph.notrun .ph-hd .said{color:var(--dimmer);font-style:italic}
+.ph.errored .ph-hd .said{color:var(--amber)}
+.ph.failed .ph-hd .said{color:var(--red)}
+.ph-bd{display:none;padding:6px 12px 20px 40px;background:linear-gradient(180deg,var(--panel2),transparent 70%)}
+.ph.open .ph-bd{display:block}
+.blk{margin-top:14px}
+.blk h4{font-size:9px;letter-spacing:.14em;text-transform:uppercase;color:var(--dimmer);
+  margin-bottom:6px;padding-bottom:4px;border-bottom:1px solid var(--rule)}
+.io{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media(max-width:900px){.io{grid-template-columns:1fr}}
+.flist{list-style:none}
+.flist li{padding:3px 0;display:flex;gap:8px;align-items:baseline}
+.flist a{color:var(--cyan);text-decoration:none;cursor:pointer;border-bottom:1px dotted rgba(92,198,214,.35)}
+.flist a:hover{color:var(--amber);border-bottom-color:var(--amber)}
+.flist .sz{color:var(--dimmer);font-size:10px;margin-left:auto;white-space:nowrap}
+.none{color:var(--faint);font-style:italic;font-size:11px}
+.note{color:var(--dim);font-size:11px;padding:8px 11px;border-left:2px solid var(--faint);background:rgba(125,139,145,.04);line-height:1.65}
+
+.err{border-left:2px solid var(--amber);background:rgba(255,176,46,.045);padding:8px 11px;margin-bottom:8px;font-size:11px}
+.err.out{border-left-color:var(--red);background:rgba(255,95,70,.05)}
+.err .when{color:var(--dimmer);font-size:10px;display:block;margin-bottom:4px}
+.err pre{white-space:pre-wrap;word-break:break-word;line-height:1.6;color:var(--text);font:inherit}
+.err ul{margin:5px 0 0 14px;color:var(--dim);line-height:1.7}
+.att{border:1px solid var(--rule);margin-bottom:8px;background:var(--panel)}
+.att.superseded{opacity:.72;border-style:dashed}
+.att-hd{display:flex;gap:9px;align-items:center;padding:7px 11px;border-bottom:1px solid var(--rule);flex-wrap:wrap}
+.att-hd .spacer{flex:1}
+.att-bd{padding:9px 11px}

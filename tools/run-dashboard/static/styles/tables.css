@@ -1,0 +1,21 @@
+/* inputs: the parameter table, the agent prompts, and the operator's request */
+.sub-h{font:400 9px/1 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--dimmer);
+  margin:12px 0 6px}
+.entry{font-size:10px;color:var(--cyan);margin:0 0 6px}
+dl.params{grid-template-columns:minmax(120px,auto) 1fr}
+dl.params dd.val{color:var(--text);word-break:break-all}
+pre.prompt{white-space:pre-wrap;word-break:break-word;font-size:11px;line-height:1.7;color:var(--text);
+  background:var(--panel2);border:1px solid var(--rule);border-radius:5px;padding:10px 12px;margin:0}
+.amendment{margin-top:10px;border-left:2px solid var(--amber);padding-left:10px}
+.amendment b{color:var(--amber);font-weight:400;font-size:10px}
+
+/* The agent-file tables (prompts in, subagent outputs out). Tighter than the
+   L1 tables — these sit inside an already-indented phase card, and the file
+   column has to keep a long basename on one line without pushing the card
+   sideways. The path lives on the anchor's title, never in the cell. */
+table.prompts{font-size:11px;margin-bottom:2px}
+table.prompts thead th{padding:4px 8px 4px 0}
+table.prompts tbody td{padding:5px 8px 5px 0;vertical-align:top}
+table.prompts tbody tr:last-child{border-bottom:none}
+table.prompts td.agent{color:var(--text);white-space:nowrap}
+table.prompts td a{word-break:break-all}

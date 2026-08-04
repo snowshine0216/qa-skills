@@ -1,12 +1,6 @@
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { readFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
-import { fileURLToPath } from 'node:url'
-import { JSDOM } from 'jsdom'
 import { buildRunDetail } from '../../../lib/run-trace/dashboard/viewModel.mjs'
-
-const HERE = dirname(fileURLToPath(import.meta.url))
-const PAGE = join(HERE, '..', 'static', 'dashboard.html')
+import { createDashboardWindow } from './dashboardHarness.mjs'
 
 const REPORT = {
   report_schema_version: 1,
@@ -29,25 +23,27 @@ const REPORT = {
 }
 
 let win
+let harness
 
 beforeAll(() => {
-  win = new JSDOM(readFileSync(PAGE, 'utf8'), { runScripts: 'dangerously', url: 'http://localhost/' }).window
+  harness = createDashboardWindow({ url: 'http://localhost/' })
+  win = harness.window
 })
 
 beforeEach(() => {
   win.closeAnnotationPopover()
   win.document.querySelectorAll('[data-test-host]').forEach((node) => node.remove())
   win.document.querySelectorAll('.ph,.ann-popover').forEach((node) => node.remove())
-  win.eval('state.annotations = null; state.annotationRefreshIssued = 0; state.annotationRefreshApplied = 0')
+  harness.setState({ annotations: null, annotationRefreshIssued: 0, annotationRefreshApplied: 0 })
   win.fetch = async (url) => {
-    if (String(url).startsWith('/api/run/')) return jsonResponse({ annotations: win.eval('state.annotations') })
+    if (String(url).startsWith('/api/run/')) return jsonResponse({ annotations: harness.dashboard.readState().annotations })
     throw new Error('unexpected URL ' + url)
   }
 })
 
 const detail = () => buildRunDetail({ report: REPORT })
-const setAnnotations = (annotations) => win.eval(`state.annotations = ${JSON.stringify(annotations)}`)
-const setDetail = (value) => win.eval(`state.detail = ${JSON.stringify(value)}`)
+const setAnnotations = (annotations) => harness.setState({ annotations })
+const setDetail = (detail) => harness.setState({ detail })
 const flush = () => new Promise((resolve) => win.setTimeout(resolve, 0))
 const jsonResponse = (value, status = 200) => new Response(JSON.stringify(value), {
   status, headers: { 'content-type': 'application/json' },
@@ -530,7 +526,7 @@ describe('phase annotation entry', () => {
     }))
     await flush()
 
-    expect(win.eval("state.annotations.by_target['phase:init'][0].body")).toBe('loaded remains')
+    expect(harness.dashboard.readState().annotations.by_target['phase:init'][0].body).toBe('loaded remains')
   })
 
   it('keeps the newest coordinated board index and digest when refreshes resolve out of order', async () => {
@@ -549,8 +545,8 @@ describe('phase annotation entry', () => {
     pending[3].resolve(jsonResponse({ digest: { marker: 'old digest' } }))
     await older
 
-    expect(win.eval('state.l0.marker')).toBe('new index')
-    expect(win.eval('state.digest.marker')).toBe('new digest')
+    expect(harness.dashboard.readState().l0.marker).toBe('new index')
+    expect(harness.dashboard.readState().digest.marker).toBe('new digest')
   })
 
   it('refreshes permanent phase counts and annotation rows when the saved popover closes', async () => {

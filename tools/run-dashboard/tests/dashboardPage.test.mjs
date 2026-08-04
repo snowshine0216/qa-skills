@@ -1,10 +1,8 @@
 // The page's render functions, CALLED — not grepped for.
 //
-// WHY THIS FILE EXISTS. dashboard.html is one inline script with no exports, so
-// server.test.mjs verifies it by parsing it through `new Function` and grepping
-// for shapes that must hold (no innerHTML, a hashchange listener, openHash
-// reached by more than one caller). That is genuinely useful and it caught
-// NOTHING about the provenance banner: its first version rendered the
+// WHY THIS FILE EXISTS. The module-boundary suite verifies the shell and import
+// graph, but it cannot catch what the rendered provenance banner says. Its
+// first version rendered the
 // differences into `dl.kv`, whose first column is 136px, and the field names are
 // longer than that, so the values landed on top of the labels. A screenshot
 // found it. Nothing else could have.
@@ -18,23 +16,17 @@
 // structural decision its fix rests on (the differences are not in a `dl`), which
 // is the strongest honest proxy available without rendering.
 //
-// The whole page is evaluated, not a copied fragment: `runScripts: 'dangerously'`
-// against the real file, so these are the functions the browser gets. `boot()`
-// runs at the end of that script and immediately fetches; in jsdom that rejects
-// and the page's own `.catch` swallows it, which is why no fetch stub is needed.
-import { describe, it, expect, beforeAll } from 'vitest'
-import { readFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
-import { fileURLToPath } from 'node:url'
+// The shared harness composes the real browser-native modules against jsdom and
+// publishes the same public actions the browser entry point publishes.
+import { describe, it, expect, beforeAll, vi } from 'vitest'
 import { JSDOM } from 'jsdom'
-
-const TOOL_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
+import { digestRow } from '../static/views/annotations-digest.mjs'
+import { createDashboardWindow } from './dashboardHarness.mjs'
 
 let win
 
 beforeAll(() => {
-  const html = readFileSync(join(TOOL_ROOT, 'static', 'dashboard.html'), 'utf8')
-  win = new JSDOM(html, { runScripts: 'dangerously' }).window
+  win = createDashboardWindow().window
 })
 
 // The three states the field set supports, as view models rather than as
@@ -69,6 +61,34 @@ describe('the page script is reachable as functions, not only as source', () => 
     for (const name of ['provenanceBanner', 'headlineCallout', 'executionContractBanner', 'runtimeEvidenceCard', 'el']) {
       expect(typeof win[name], `${name} must be callable from a test`).toBe('function')
     }
+  })
+
+  it('dismisses the static asset-load guard after the module graph composes', () => {
+    const guard = win.document.querySelector('#asset-load-guard')
+
+    expect(guard).not.toBeNull()
+    expect(guard.hidden).toBe(true)
+  })
+})
+
+describe('annotation digest navigation', () => {
+  it('opens a run directly when its feature route is unavailable', async () => {
+    const browser = new JSDOM('<!doctype html><body><div id="failure"></div></body>', { url: 'http://localhost/' }).window
+    const unavailableFeatureRoute = vi.fn(() => ({ ok: false, status: 503 }))
+    const openRun = vi.fn()
+    const row = digestRow({ document: browser.document }, {
+      severity: 'note', skill: 'qa-browser-test', feature: 'BCIN-8194', run_id: 'run-1',
+      target: { kind: 'run' }, body: 'inspect this run', created_at: '2026-08-03T00:00:00Z',
+    }, openRun)
+    const link = row.querySelector('a')
+    const click = new browser.MouseEvent('click', { bubbles: true, cancelable: true })
+
+    if (link.dispatchEvent(click)) unavailableFeatureRoute()
+    await Promise.resolve()
+
+    expect(click.defaultPrevented).toBe(true)
+    expect(unavailableFeatureRoute).not.toHaveBeenCalled()
+    expect(openRun).toHaveBeenCalledWith('qa-browser-test', 'BCIN-8194', 'run-1')
   })
 })
 

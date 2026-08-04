@@ -1,15 +1,9 @@
 import { beforeAll, describe, expect, it } from 'vitest'
-import { readFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
-import { fileURLToPath } from 'node:url'
-import { JSDOM } from 'jsdom'
-
-const TOOL_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
+import { createDashboardWindow } from './dashboardHarness.mjs'
 let win
 
 beforeAll(() => {
-  const html = readFileSync(join(TOOL_ROOT, 'static', 'dashboard.html'), 'utf8')
-  win = new JSDOM(html, { runScripts: 'dangerously' }).window
+  win = createDashboardWindow().window
 })
 
 describe('PNG artifact viewer', () => {

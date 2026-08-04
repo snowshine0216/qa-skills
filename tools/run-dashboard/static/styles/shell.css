@@ -1,0 +1,51 @@
+.rig{display:flex;align-items:stretch;justify-content:space-between;border-bottom:1px solid var(--rule-hi);
+  background:linear-gradient(180deg,var(--panel2),var(--panel));position:sticky;top:0;z-index:50;flex-wrap:wrap}
+.brand{padding:14px 20px;border-right:1px solid var(--rule);display:flex;align-items:baseline;gap:12px}
+.brand h1{font:600 15px/1 var(--slab);letter-spacing:.02em}
+.brand h1 em{font-style:normal;color:var(--amber)}
+.brand .sub{color:var(--dimmer);font-size:10px;letter-spacing:.14em;text-transform:uppercase}
+.gauges{display:flex;flex-wrap:wrap}
+.gauge{padding:11px 20px;border-left:1px solid var(--rule);min-width:118px;display:flex;flex-direction:column;justify-content:center}
+.gauge .k{font-size:9px;letter-spacing:.15em;text-transform:uppercase;color:var(--dimmer)}
+.gauge .v{font:500 19px/1.25 var(--slab)}
+.gauge .v small{font-size:11px;color:var(--dim);font-family:var(--mono)}
+.gauge.warn .v{color:var(--amber)} .gauge.bad .v{color:var(--red)} .gauge.good .v{color:var(--green)}
+
+.crumbs{display:flex;align-items:center;gap:8px;padding:9px 20px;border-bottom:1px solid var(--rule);
+  background:var(--panel);font-size:11px;position:sticky;top:57px;z-index:49;flex-wrap:wrap}
+.crumbs button{background:none;border:none;color:var(--dim);font:inherit;cursor:pointer;padding:2px 6px;border-radius:2px}
+.crumbs button:hover{color:var(--text);background:var(--panel3)}
+.crumbs .sep{color:var(--faint)} .crumbs .here{color:var(--amber);padding:2px 6px}
+.crumbs .lvl{color:var(--dimmer);font-size:9px;letter-spacing:.14em;margin-right:4px}
+main{padding:0 20px 80px}
+.sect{margin-top:22px}
+.sect-hd{display:flex;align-items:baseline;gap:12px;margin-bottom:9px;flex-wrap:wrap}
+.sect-hd h2{font:500 13px/1 var(--slab)} .sect-hd .cnt{color:var(--dimmer);font-size:10px}
+.sect-hd .spacer{flex:1}
+.filters{display:flex;gap:6px;flex-wrap:wrap}
+.chip{font-size:10px;padding:3px 9px;border:1px solid var(--rule-hi);border-radius:10px;color:var(--dim);
+  cursor:pointer;background:none;font-family:var(--mono)}
+.chip:hover{color:var(--text)}
+.chip[aria-pressed=true]{background:rgba(255,176,46,.12);border-color:rgba(255,176,46,.45);color:var(--amber)}
+.chip.reset{border-style:dashed}
+.filt-in{font:10px/1 var(--mono);padding:4px 9px;border:1px solid var(--rule-hi);border-radius:10px;
+  background:var(--panel2);color:var(--text);min-width:160px}
+.filt-in:focus{outline:none;border-color:rgba(255,176,46,.45)}
+.filt-in::placeholder{color:var(--dimmer)}
+.filt-grp{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.filt-grp .lbl{font-size:9px;letter-spacing:.14em;text-transform:uppercase;color:var(--dimmer)}
+.filt-bar{display:flex;gap:14px;align-items:center;flex-wrap:wrap;padding:10px 0 4px}
+.skill-badge{font-size:9px;padding:2px 7px;border-radius:9px;border:1px solid var(--rule-hi);color:var(--dim);white-space:nowrap}
+/* An unstamped run is LISTED, and looks different from an admitted one so the
+   difference is visible without reading the admission column. */
+.unstamped td{color:var(--dimmer)}
+.unstamped td:first-child{background-image:repeating-linear-gradient(135deg,transparent 0 3px,rgba(125,139,145,.14) 3px 4px)}
+.legend{display:flex;gap:16px;align-items:center;flex-wrap:wrap;color:var(--dimmer);font-size:10px;margin-top:9px}
+.legend i{font-style:normal;display:flex;align-items:center;gap:6px}
+.swatch{width:22px;height:11px;border:1px solid var(--faint);display:inline-block}
+.swatch.uns{background-image:repeating-linear-gradient(135deg,transparent 0 3px,rgba(125,139,145,.22) 3px 4px)}
+/* Adding the Notes column pushed the L1 table past the page width. The TABLE
+   scrolls, not the document: a page that scrolls sideways moves the header and
+   the filter bar out of view along with it. */
+.tbl-wrap{overflow-x:auto}
+.key .tag{margin-left:8px;vertical-align:middle}
