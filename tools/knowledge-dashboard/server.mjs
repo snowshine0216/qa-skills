@@ -13,7 +13,10 @@ import { buildSummary, publicArtifact } from './lib/viewModels.mjs'
 
 const TOOL_ROOT = dirname(fileURLToPath(import.meta.url))
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' }
-const STATIC_ASSETS = new Set(['index.html', 'app.js', 'api.js', 'render.js', 'styles.css', 'theme-bootstrap.js', 'theme.js', 'theme.css', 'viewState.js'])
+const STATIC_ASSETS = new Set([
+  'index.html', 'app.js', 'api.js', 'theme-bootstrap.js', 'theme.js', 'viewState.js',
+  'renderShared.js', 'renderInventory.js', 'renderEvidence.js', 'render.js', 'theme.css', 'styles.css',
+])
 const json = (response, status, body) => { response.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }); response.end(JSON.stringify(body)) }
 const exactKeys = (value, keys) => Object.keys(value).every(key => keys.includes(key))
 

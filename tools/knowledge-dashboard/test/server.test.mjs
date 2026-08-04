@@ -29,6 +29,7 @@ describe('knowledge dashboard API', () => {
     const staticAssets = [
       'index.html', 'app.js', 'api.js', 'render.js', 'styles.css',
       'theme-bootstrap.js', 'theme.js', 'theme.css', 'viewState.js',
+      'renderShared.js', 'renderInventory.js', 'renderEvidence.js',
     ]
     const csp = "default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"
 
