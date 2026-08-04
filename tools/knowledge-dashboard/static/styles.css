@@ -122,7 +122,8 @@ textarea { min-height: 82px; resize: vertical; }
 .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin-bottom: 9px; }
 .form-grid label { display: grid; gap: 4px; color: var(--muted); font-size: 11px; }
 .event-list { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
-.event-list article { overflow: hidden; }
+.event-list article { min-width: 0; }
+.event-list article small { display: block; min-width: 0; overflow-wrap: anywhere; }
 .empty, .loading { padding: 32px; color: var(--muted); text-align: center; }
 
 @media (max-width: 980px) {

@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { startServer } from '../../server.mjs'
+import { assertNarrowFeedbackLayout } from './layoutAssertions.mjs'
 const repoRoot = resolve(import.meta.dirname, '..', '..', '..', '..')
 const evidenceRoot = join(repoRoot, 'output', 'verification', 'confluence-corpus', 's7')
 let stateRoot, server, baseUrl
@@ -184,7 +185,7 @@ for (const [status, expectedRetry, expectedResume, recoveryAction] of [
   await expect(page.locator('.sync-panel progress')).toHaveAttribute('value', '41')
   await expect(page.getByRole('button', { name: 'Syncing…' })).toBeDisabled()
 })
-test('overview and narrow release layout keep critical controls usable', async ({ page }) => {
+test('overview and narrow release layout keep controls and feedback metadata usable', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 })
   await page.goto(baseUrl)
   await expect(page.getByRole('heading', { name: '26.08 knowledge inventory' })).toBeVisible()
@@ -193,7 +194,6 @@ test('overview and narrow release layout keep critical controls usable', async (
   await page.getByRole('button', { name: 'Release inventory' }).click()
   await expect(page.getByRole('button', { name: /Sync 26.08/ })).toBeVisible()
   await expect(page.locator('.detail')).toBeVisible()
-  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
-  expect(overflow).toBeLessThanOrEqual(1)
+  await assertNarrowFeedbackLayout(page)
   await page.screenshot({ path: join(evidenceRoot, 'dashboard-narrow-768.png'), fullPage: true })
 })
