@@ -139,6 +139,9 @@ Generated accessibility evidence:
 - Task-specific review findings through Tasks 3 and 4 are resolved in `efae1704`, `ad30a4ec`, and `c5675bfe`, with the affected focused gates rerun.
 - Task 5 fix round 1 responsive clipping is resolved in `53030a6e`; TDD browser, focus evidence, responsive evidence, focused gates, size gates, and full repository suite were rerun.
 - Task 5 fix round 2 shared-state dependency is resolved in `4d304689`; the layout scenario passes alone and in the complete browser file without relying on an earlier test.
-- Task 5 Step 5 final independent review is pending the controller agent; this evidence task did not perform or claim that review.
-- Pull request URL: pending ship workflow.
-- Merge commit: pending explicit merge authorization and completed pull request checks.
+- Final branch review fixes are recorded in `81ca91ee` and `87374a28`: stale preview state, exact joined-field search, throwing storage getters, and WCAG AA contrast all have verified RED/GREEN regressions. Scoped re-review found no open Critical, Important, or Minor issue and marked the branch ready to merge.
+- Authoritative ship gate: 1,475 Vitest files passed (1 skipped), 17,438 tests passed (12 skipped), 12 isolation suites, 138 Bats cases, and 13 cleanup checks. The pre-push hook separately passed 127 files and 2,268 tests.
+- Pre-landing code and silent-failure audits reported no P0/P1. The adversarial audit's pre-existing sync/feedback risks are recorded in `TODOS.md` under v0.16.6.0 hardening follow-ups.
+- Release metadata: `f21a6fbf` bumps `VERSION` and `CHANGELOG.md` from 0.16.5.0 to 0.16.6.0.
+- Pull request: https://github.com/xuyin_mstr/qa-skills/pull/625
+- Merge commit: pending completed pull request checks; explicit merge authorization was provided in the task request.
