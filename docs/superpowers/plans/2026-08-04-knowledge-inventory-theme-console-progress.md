@@ -16,7 +16,7 @@ Plan: `docs/superpowers/plans/2026-08-04-knowledge-inventory-theme-console.md`
 | 2. Release view state | `4c11e2b9` `feat(knowledge-dashboard): derive release filters` | `viewState.test.mjs` failed to import the intentionally missing public module. | Theme/view-state 8/8; targeted allowlist 1/1; immutable search/filter/selection derivation reviewed. |
 | 3. Dense operations console | `2a6914e9` `feat(knowledge-dashboard): refine dense operations console`; `efae1704` `fix(knowledge-dashboard): expose artifact selection state` | Initial browser contract failed on the missing theme control; server contract returned 404 for missing renderer assets. Review follow-up RED proved selected artifacts lacked `.selected`/`aria-pressed=true`. | Server 5/5 and browser 4/4. Review findings for artifact state, theme token vocabulary, and renderer maintainability were fixed; focused browser and theme/server checks were rerun green. |
 | 4. Theme/filter interactions, persistence, errors, accessibility | `5017e0ee` `test(knowledge-dashboard): cover themes and console interactions`; `ad30a4ec` `refactor(knowledge-dashboard): split browser workflow helper`; `c5675bfe` `style(knowledge-dashboard): satisfy browser module limit` | Browser RED: 2 failed, 6 passed; theme transition and persistent restart contracts were absent. | Focused 24/24; browser 8/8; accessibility 12 records valid. Review follow-ups reduced maximum function span below 50 lines and the browser module below 200 lines without changing coverage. |
-| 5. Recorded acceptance and regression evidence | this ledger commit | No production change or new RED cycle was needed: the complete manual matrix reproduced no application defect. | Manual dark/light matrix completed. Focused checks are green. Full `npm test` is not green because one pre-existing rollback-rehearsal test requires absent ignored output fixtures; exact evidence is below. Final independent review and ship remain controller-owned. |
+| 5. Recorded acceptance and regression evidence | `70f51e60` `docs: record knowledge dashboard verification` plus the follow-up ledger update | No production change or new RED cycle was needed: the complete manual matrix reproduced no application defect. | Manual dark/light matrix completed. Focused and full repository checks are green after the approved offline evaluator generated the required deterministic `all-2` rehearsal. Final independent review and ship remain controller-owned. |
 
 Task reports with the detailed RED/GREEN transcripts are under `.superpowers/sdd/2026-08-04-knowledge-inventory-theme-console/task-{1,2,3,4}-report.md`.
 
@@ -30,16 +30,25 @@ All commands below were run on this branch on 2026-08-04 after the recorded manu
 | `npx vitest run tools/knowledge-dashboard/test/theme.test.mjs tools/knowledge-dashboard/test/viewState.test.mjs tools/knowledge-dashboard/test/server.test.mjs tools/knowledge-dashboard/test/readers.test.mjs tools/knowledge-dashboard/test/syncFeedback.test.mjs` | Exit 0; 5 files passed, 24 tests passed, 361 ms. |
 | `npx playwright test tools/knowledge-dashboard/test/browser/dashboard.browser.test.mjs --workers=1` | Exit 0; 8 tests passed, 0 failed, 5.3 s. |
 | `node tools/knowledge-dashboard/test/run-a11y.mjs --output output/verification/knowledge-dashboard-enhancement/a11y.json` | Exit 0; 12 records (6 dark, 6 light), one `main` per record, zero violations, zero narrow overflow, `valid: true`. |
-| `npm test` | Exit 1. Vitest: 1,474 files passed, 1 failed, 1 skipped; 17,420 tests passed, 1 failed, 12 skipped. Isolation gate: 12 suites passed. Bats: 138 passed. Cleanup: 13 passed. The sole failure is described below. |
+| `npm test` | Exit 0. Vitest: 1,475 files passed, 1 skipped; 17,421 tests passed, 12 skipped. Isolation gate: 12 suites passed. Bats: 138 passed. Cleanup: 13 passed. All four gates passed. |
 
-### Full-suite environment limitation
+### Full-suite fixture provenance and deterministic rehearsal
 
-`skills/strategy-knowledge/scripts/test/report/verifySnapshot.test.mjs` failed because `verifyPreviousSnapshot` reads uncommitted/ignored run artifacts directly from:
+The rollback-rehearsal test requires two approved offline evaluator runs. `all-1` was already present; `all-2` was generated with the repository's evaluator rather than copied or synthesized:
 
-- `output/verification/confluence-corpus/s6/all-1/result.json`
-- `output/verification/confluence-corpus/s6/all-2/result.json`
+```bash
+node skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/scripts/run-suite.mjs --suite all --offline --output output/verification/confluence-corpus/s6/all-2
+```
 
-Those files are absent in this worktree and the canonical repository checkout, and `git ls-files output/verification/confluence-corpus/**` returns no committed fixture. The observed exception named `all-2/result.json`: `ENOENT: no such file or directory`. This is the same missing `s6` output-fixture dependency reported in Task 1 before the dashboard implementation. No synthetic result was created and no production or test code was changed to mask it.
+The command exited 0 with `passed: true`, digest `aacc8a1260e76ac1536f6b136d2595eaf62aac02f8401e954ff0769cf2f68aa1`, 11 leak mutations detected, zero network attempts, and 33/33 cases passed: phase0 14/14, phase45 11/11, and golden 8/8.
+
+Determinism was checked exactly with:
+
+```bash
+diff output/verification/confluence-corpus/s6/all-1/result-digest.txt output/verification/confluence-corpus/s6/all-2/result-digest.txt
+```
+
+`diff` exited 0 with no output. The ignored evaluator artifacts remain local and untracked. The subsequent fresh `npm test` passed all four repository gates.
 
 Other non-blocking suite diagnostics were the existing Node `fs.existsSync` deprecation warnings, Vitest mock-hoisting warning, intentional hang-worker unsettled-await warnings, and Playwright's `NO_COLOR`/`FORCE_COLOR` warning.
 
