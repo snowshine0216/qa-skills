@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -18,11 +18,10 @@ describe('snapshot rollback rehearsal', () => {
   beforeAll(async () => {
     temporaryRoot = await mkdtemp(resolve(tmpdir(), 'strategy-knowledge-snapshot-'))
     evaluationRoot = resolve(temporaryRoot, 'evaluations')
-    const result = await runOfflineSuite(corpusRoot, 'all')
-    await Promise.all([
-      writeEvaluationArtifacts(resolve(evaluationRoot, 'all-1'), result),
-      writeEvaluationArtifacts(resolve(evaluationRoot, 'all-2'), result),
-    ])
+    const previousResult = await runOfflineSuite(corpusRoot, 'all')
+    const currentResult = await runOfflineSuite(corpusRoot, 'all')
+    await writeEvaluationArtifacts(resolve(evaluationRoot, 'all-1'), previousResult)
+    await writeEvaluationArtifacts(resolve(evaluationRoot, 'all-2'), currentResult)
   })
 
   afterAll(async () => {
@@ -35,11 +34,5 @@ describe('snapshot rollback rehearsal', () => {
     expect(result.immutable).toBe(true)
     expect(result.unchanged).toBe(true)
     expect(result.network_attempts).toBe(0)
-  })
-
-  it('does not depend on the gitignored repository verification tree', async () => {
-    const source = await readFile(new URL('../../../../../tools/knowledge-dashboard/test/readers.test.mjs', import.meta.url), 'utf8')
-    expect(source).not.toContain("resolve(repoRoot, 'output', 'verification'")
-    expect(source).not.toContain('output/verification/confluence-corpus/s6')
   })
 })

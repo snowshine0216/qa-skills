@@ -6,7 +6,12 @@ import { startServer } from '../../server.mjs'
 import { createDashboardRoots } from '../../lib/dashboardRoots.mjs'
 import { resolveMainWorktreeRoot } from '../../../../lib/env.mjs'
 import { assertNarrowFeedbackLayout } from './layoutAssertions.mjs'
+import {
+  runOfflineSuite,
+  writeEvaluationArtifacts,
+} from '../../../../skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/lib/suiteRunner.mjs'
 const repoRoot = resolve(import.meta.dirname, '..', '..', '..', '..')
+const corpusRoot = resolve(repoRoot, 'skills', 'qa-plan-orchestrator', 'benchmarks', 'knowledge-corpus')
 const mainRoot = resolveMainWorktreeRoot({ allowFallback: false })
 const evidenceRoot = join(mainRoot, 'output', 'verification', 'confluence-corpus', 's7')
 const stageOneEvidenceRoot = join(mainRoot, 'output', 'verification', 'knowledge-dashboard-evaluation-workflow', 's1')
@@ -46,12 +51,15 @@ const reviewBcin8194Artifact = async page => {
 test.use({ reducedMotion: 'reduce' })
 test.beforeAll(async () => {
   stateRoot = mkdtempSync(join(tmpdir(), 'knowledge-dashboard-browser-'))
+  const evaluationRoot = join(stateRoot, 'evaluations')
+  const evaluation = await runOfflineSuite(corpusRoot, 'all')
+  await writeEvaluationArtifacts(join(evaluationRoot, 'all-1'), evaluation)
   mkdirSync(evidenceRoot, { recursive: true })
   const baseRoots = createDashboardRoots({ codeRoot: repoRoot, mainRoot: repoRoot })
   const roots = Object.freeze({
     ...baseRoots,
     stateRoot,
-    evaluationRoot: join(repoRoot, 'output', 'verification', 'confluence-corpus', 's6'),
+    evaluationRoot,
   })
   server = await startServer({ testRoots: roots, port: 0, syncMode: 'fixture' })
   baseUrl = `http://127.0.0.1:${server.address().port}`
