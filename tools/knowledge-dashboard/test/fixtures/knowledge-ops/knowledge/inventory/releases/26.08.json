@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "release": "26.08",
+  "pages": [
+    {
+      "page_id": "6252429596",
+      "title": "BCVE-6124 · Google Map XMind",
+      "classification": "domain",
+      "knowledge_disposition": "needs-review",
+      "proposal_id": null,
+      "attachment_status": {
+        "xmind": 1,
+        "unresolved": 0
+      }
+    }
+  ]
+}

@@ -1,6 +1,8 @@
-import { readFile } from 'node:fs/promises'
+import { access, readFile, stat } from 'node:fs/promises'
 import { extname, join } from 'node:path'
+import { normalizeInventory } from './knowledgeInventory.mjs'
 import { readConfinedPreview } from './pathPolicy.mjs'
+import { referenceId } from './referenceReader.mjs'
 
 const TEXT_EXTENSIONS = new Set(['.md', '.json', '.txt', '.html', '.csv', '.yaml', '.yml'])
 const REVIEW_MAX_BYTES = 16 * 1024 * 1024
@@ -73,5 +75,44 @@ export function createArtifactReader(context) {
   const digestMap = async () => new Map(await Promise.all((await list()).map(async item => {
     try { return [item.artifact_id, (await preview(item.artifact_id)).digest] } catch { return [item.artifact_id, null] }
   })))
-  return { list, get, preview, readForReview, digestMap }
+  const systemRecords = async () => (await Promise.all([
+    ['system-inventory', 'artifacts.json inventory registry', 'inventory/artifacts.json'],
+    ['system-sync-manifest', 'latest all-source sync manifest', 'runs/sync-all-a193/manifest.json'],
+  ].map(async ([artifact_id, title, path]) => {
+    try {
+      const metadata = await stat(join(context.knowledgeRoot, path))
+      await access(join(context.knowledgeRoot, path))
+      return { artifact_id, title, path, kind: 'system-file', status: 'current', source: `knowledge/${path}`, updated_at: metadata.mtime.toISOString() }
+    } catch { return null }
+  }))).filter(Boolean)
+  const inventory = async () => normalizeInventory([
+    ...(await loadIndex(context.knowledgeRoot)).artifacts.filter(item => ['live-article', 'staging-proposal', 'golden-dataset'].includes(item.kind)),
+    ...(await systemRecords()),
+  ]).map(item => ({
+    ...item,
+    references: item.path ? [{
+      reference_id: referenceId('knowledge', item.path),
+      label: `knowledge/${item.path}`,
+      media_type: TEXT_EXTENSIONS.has(extname(item.path).toLowerCase()) ? extname(item.path).toLowerCase() === '.json' ? 'application/json' : 'text/markdown' : 'application/octet-stream',
+    }] : [],
+  }))
+  const referenceEntries = async () => (await inventory()).flatMap(item => item.references.map(reference => ({
+    id: reference.reference_id,
+    root: context.knowledgeRoot,
+    path: item.path,
+    label: reference.label,
+    content_type: reference.media_type,
+  })))
+  const inventoryGet = async artifactId => {
+    const artifact = (await inventory()).find(item => item.artifact_id === artifactId)
+    if (!artifact) throw new Error(`Unknown artifact "${artifactId}"`)
+    return artifact
+  }
+  const inventoryPreview = async artifactId => {
+    const artifact = await inventoryGet(artifactId)
+    const preview = await readConfinedPreview(context.knowledgeRoot, artifact.path)
+    const isText = TEXT_EXTENSIONS.has(extname(artifact.path).toLowerCase())
+    return { ...artifact, content: isText ? preview.bytes.toString('utf8') : null, bytes: preview.bytes.length, total_bytes: preview.totalBytes, truncated: preview.truncated, digest: preview.digest, preview_kind: isText ? 'text' : 'binary-metadata' }
+  }
+  return { list, get, preview, readForReview, digestMap, inventory, inventoryGet, inventoryPreview, referenceEntries }
 }

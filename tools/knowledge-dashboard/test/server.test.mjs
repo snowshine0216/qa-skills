@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { spawnSync } from 'node:child_process'
@@ -63,11 +63,11 @@ describe('knowledge dashboard API', () => {
 
   it('returns real inventory and an optional empty evaluation state with root provenance', async () => {
     const summary = await json('/api/summary')
-    expect(summary.body.counts).toMatchObject({ releases: 1, pages: 17, artifacts: 188 })
+    expect(summary.body.counts).toMatchObject({ releases: 1, pages: 17, artifacts: 74 })
     expect(summary.body.evaluation_state).toBe('not-run')
     expect(summary.body.roots).toMatchObject({ code_root: repoRoot, main_root: repoRoot, evaluation_root: join(stateRoot, 'absent-evaluation') })
     expect((await json('/api/releases/26.08')).body.pages).toHaveLength(17)
-    expect((await json('/api/artifacts')).body.artifacts).toHaveLength(188)
+    expect((await json('/api/artifacts')).body.artifacts).toHaveLength(75)
     expect((await json('/api/eval-runs')).body).toEqual({ state: 'not-run', runs: [], diagnostics: [] })
     const page = await fetch(baseUrl)
     expect(page.headers.get('content-security-policy')).toContain("default-src 'self'")
@@ -89,7 +89,7 @@ describe('knowledge dashboard API', () => {
       expect(response.status).toBe(200)
       expect(body.evaluation_state).toBe('error')
       expect(body.evaluation_diagnostics).toEqual([expect.objectContaining({ code: 'EVAL_ROOT_UNREADABLE' })])
-      expect(body.counts.artifacts).toBe(188)
+      expect(body.counts.artifacts).toBe(74)
     } finally {
       await new Promise(resolveClose => isolated.close(resolveClose))
     }
@@ -103,16 +103,72 @@ describe('knowledge dashboard API', () => {
     expect(result.response.status).toBe(400)
   })
 
+  it('runs arbitrary retrieval only over approved searchable inventory', async () => {
+    const headers = { 'content-type': 'application/json', origin: baseUrl }
+    const result = await json('/api/retrieval-lab', { method: 'POST', headers, body: JSON.stringify({ query: 'session timeout handling', limit: 10 }) })
+    expect(result.response.status).toBe(200)
+    expect(result.body).toMatchObject({ query: 'session timeout handling', limit: 10 })
+    expect(result.body.results[0]).toMatchObject({ path: expect.stringContaining('session-timeout'), digest: expect.stringMatching(/^sha256:/), matches: expect.any(Array) })
+    expect(result.body.results.every(item => item.category !== 'system' && item.searchable && ['processed', 'approved'].includes(item.status))).toBe(true)
+  })
+
+  it('requires retrieval feedback text, preserves ranking, and appends one Activity event', async () => {
+    const headers = { 'content-type': 'application/json', origin: baseUrl }
+    const search = () => json('/api/retrieval-lab', { method: 'POST', headers, body: JSON.stringify({ query: 'session timeout handling', limit: 5 }) })
+    const before = (await search()).body
+    const result = before.results[0]
+    const invalid = await json('/api/retrieval-feedback', { method: 'POST', headers, body: JSON.stringify({ query: before.query, result_id: result.artifact_id, result_digest: result.digest, reviewer: 'operator', note: ' ' }) })
+    expect(invalid.response.status).toBe(400)
+    const saved = await json('/api/retrieval-feedback', { method: 'POST', headers, body: JSON.stringify({ query: before.query, result_id: result.artifact_id, result_digest: result.digest, reviewer: 'operator', note: 'Expected session filtering first.' }) })
+    expect(saved.response.status).toBe(201)
+    expect(saved.body.event).toMatchObject({ query: before.query, result_id: result.artifact_id, note: 'Expected session filtering first.' })
+    expect((await search()).body).toEqual(before)
+    const events = (await json('/api/journey')).body.events.filter(event => event.type === 'retrieval.feedback')
+    expect(events).toHaveLength(1)
+    expect(events[0]).toMatchObject({ artifact_id: result.artifact_id, application_state: 'not-applied' })
+  })
+
   it('rejects arbitrary sync input and duplicate active starts', async () => {
     const headers = { 'content-type': 'application/json', origin: baseUrl }
     const invalid = await json('/api/sync-runs', { method: 'POST', headers, body: JSON.stringify({ release: '26.08', root_page_id: '123' }) })
     expect(invalid.response.status).toBe(400)
-    const start = await json('/api/sync-runs', { method: 'POST', headers, body: JSON.stringify({ source_id: 'cqt-feature-qa', release: '26.08' }) })
+    const start = await json('/api/sync-runs', { method: 'POST', headers, body: JSON.stringify({ scope: 'all-configured-sources' }) })
     expect(start.response.status).toBe(202)
-    const duplicate = await json('/api/sync-runs', { method: 'POST', headers, body: JSON.stringify({ source_id: 'cqt-feature-qa', release: '26.08' }) })
+    const duplicate = await json('/api/sync-runs', { method: 'POST', headers, body: JSON.stringify({ scope: 'all-configured-sources' }) })
     expect(duplicate.response.status).toBe(409)
     await expect.poll(async () => (await json(`/api/sync-runs/${start.body.run_id}`)).body.status).not.toBe('running')
   })
+
+  it('releases the operation lease before publishing terminal state', async () => {
+    const isolatedRoot = mkdtempSync(join(tmpdir(), 'knowledge-dashboard-lease-order-'))
+    const roots = Object.freeze({
+      ...createDashboardRoots({ codeRoot: repoRoot, mainRoot: repoRoot }),
+      stateRoot: isolatedRoot,
+      syncRoot: join(isolatedRoot, 'sync'),
+      evaluationRoot: join(isolatedRoot, 'evaluation'),
+    })
+    const isolated = await startServer({ testRoots: roots, port: 0, syncMode: 'fixture' })
+    const isolatedUrl = `http://127.0.0.1:${isolated.address().port}`
+    const isolatedJson = async (path, options) => {
+      const response = await fetch(`${isolatedUrl}${path}`, options)
+      return { response, body: await response.json() }
+    }
+    const headers = { 'content-type': 'application/json', origin: isolatedUrl }
+    try {
+      for (let index = 0; index < 20; index += 1) {
+        const sync = await isolatedJson('/api/sync-runs', { method: 'POST', headers, body: JSON.stringify({ scope: 'all-configured-sources' }) })
+        expect(sync.response.status).toBe(202)
+        await expect.poll(async () => (await isolatedJson(`/api/sync-runs/${sync.body.run_id}`)).body.status).toBe('awaiting-review')
+
+        const evaluation = await isolatedJson('/api/evaluation-jobs', { method: 'POST', headers, body: JSON.stringify({ suite: 'phase0' }) })
+        expect(evaluation.response.status).toBe(202)
+        await expect.poll(async () => (await isolatedJson(`/api/evaluation-jobs/${evaluation.body.run_id}`)).body.status).toBe('completed')
+      }
+    } finally {
+      await new Promise(resolveClose => isolated.close(resolveClose))
+      rmSync(isolatedRoot, { recursive: true, force: true })
+    }
+  }, 30_000)
 
   it('starts one allowlisted offline evaluation and reconnects to durable progress', async () => {
     const headers = { 'content-type': 'application/json', origin: baseUrl }
@@ -129,8 +185,37 @@ describe('knowledge dashboard API', () => {
     expect((await json('/api/eval-runs')).body.runs).toEqual([expect.objectContaining({ run_id: started.body.run_id, case_count: 1 })])
   })
 
+  it('serves explicit evaluation suites and an exact case dossier', async () => {
+    const catalog = await json('/api/evaluation-suites')
+    expect(catalog.response.status).toBe(200)
+    expect(catalog.body.suites.map(item => item.id)).toEqual(['all', 'phase0', 'phase45', 'golden'])
+    expect(catalog.body.cases.find(item => item.case_id === 'P0-document-object')).toMatchObject({
+      query: 'microstrategy document prompt layout', dataset: 'knowledge/inventory/artifacts.json',
+      expected_result: 'Retrieve document-specific knowledge.', json_reference: expect.objectContaining({ label: 'evaluation/phase0-retrieval.json' }),
+    })
+    const dossier = await json('/api/evaluation-cases/XF-BCIN-8211-error-dismiss')
+    expect(dossier.response.status).toBe(200)
+    expect(dossier.body).toMatchObject({
+      cutoff: 100, required_positive_references: [expect.objectContaining({ artifact_id: 'xf:error-dismiss' })],
+      hard_negative_references: [expect.objectContaining({ artifact_id: 'xf:upload-security' })],
+    })
+  })
+
+  it('saves exact-key evaluation case drafts as not enabled and rejects invalid schemas', async () => {
+    const headers = { 'content-type': 'application/json', origin: baseUrl }
+    const body = {
+      case_id: 'XF-new-recovery', suite: 'phase45', query: 'How should retry recover?', dataset: 'knowledge/cross-functional/',
+      expected_result: 'Return the approved recovery pattern.', required_positives: ['xf:error-dismiss'], hard_negatives: ['xf:upload-security'], gates: { recall: 1 },
+    }
+    const saved = await json('/api/evaluation-case-drafts', { method: 'POST', headers, body: JSON.stringify(body) })
+    expect(saved.response.status).toBe(201)
+    expect(saved.body).toMatchObject({ application_state: 'not-enabled', enabled: false })
+    const invalid = await json('/api/evaluation-case-drafts', { method: 'POST', headers, body: JSON.stringify({ ...body, enabled: true }) })
+    expect(invalid.response.status).toBe(400)
+  })
+
   it('binds feedback to the indexed artifact digest and exposes no publish endpoint', async () => {
-    const artifact = (await json('/api/artifacts')).body.artifacts.find(item => item.kind === 'source-page')
+    const artifact = (await json('/api/artifacts')).body.artifacts.find(item => item.kind === 'live-article')
     const preview = (await json(`/api/artifacts/${encodeURIComponent(artifact.artifact_id)}/preview`)).body
     const headers = { 'content-type': 'application/json', origin: baseUrl }
     const saved = await json('/api/feedback', { method: 'POST', headers, body: JSON.stringify({
@@ -139,5 +224,38 @@ describe('knowledge dashboard API', () => {
     expect(saved.response.status).toBe(201)
     expect(saved.body.event.status).toBe('pending')
     expect((await fetch(`${baseUrl}/api/publish`, { method: 'POST', headers })).status).toBe(404)
+  })
+
+  it('rejects governance actions on system and immutable artifacts while keeping retractions append-only', async () => {
+    const headers = { 'content-type': 'application/json', origin: baseUrl }
+    const inventory = (await json('/api/artifacts')).body.artifacts
+    const proposal = inventory.find(item => item.kind === 'staging-proposal')
+    const system = inventory.find(item => item.kind === 'system-file')
+    const immutable = inventory.find(item => item.status === 'processed')
+    const preview = (await json(`/api/artifacts/${encodeURIComponent(proposal.artifact_id)}/preview`)).body
+    const original = readFileSync(join(repoRoot, 'knowledge', proposal.path))
+    const postReview = (id, body) => json(`/api/artifacts/${encodeURIComponent(id)}/reviews`, { method: 'POST', headers, body: JSON.stringify(body) })
+
+    const whitespace = await postReview(proposal.artifact_id, { action: 'request-changes', reviewer: 'qa-owner', reason: '  ', expected_digest: preview.digest })
+    expect(whitespace.response.status).toBe(400)
+    const unknown = await postReview(proposal.artifact_id, { action: 'request-changes', reviewer: 'qa-owner', reason: 'detail', expected_digest: preview.digest, path: '/tmp' })
+    expect(unknown.response.status).toBe(400)
+    const stale = await postReview(proposal.artifact_id, { action: 'approve', reviewer: 'qa-owner', reason: '', expected_digest: 'sha256:stale' })
+    expect(stale.response.status).toBe(400)
+
+    const requested = await postReview(proposal.artifact_id, { action: 'request-changes', reviewer: 'qa-owner', reason: 'Clarify the reusable invariant.', expected_digest: preview.digest })
+    expect(requested.response.status).toBe(201)
+    expect((await json(`/api/artifacts/${encodeURIComponent(proposal.artifact_id)}/reviews`)).body.review).toMatchObject({ status: 'changes-requested', active_change_request: expect.objectContaining({ event_id: requested.body.event.event_id }) })
+    const retracted = await postReview(proposal.artifact_id, { action: 'retract-change-request', reviewer: 'qa-owner', reason: '', expected_digest: preview.digest })
+    expect(retracted.response.status).toBe(201)
+    const events = (await json('/api/journey')).body.events.filter(event => event.artifact_id === proposal.artifact_id)
+    expect(events.map(event => event.type)).toEqual(['artifact.previewed', 'review.change-requested', 'review.change-request.retracted'])
+    expect(events.at(-1).evidence_refs).toEqual([requested.body.event.event_id])
+
+    for (const artifact of [system, immutable]) {
+      const digest = (await json(`/api/artifacts/${encodeURIComponent(artifact.artifact_id)}/preview`)).body.digest
+      expect((await postReview(artifact.artifact_id, { action: 'approve', reviewer: 'qa-owner', reason: '', expected_digest: digest })).response.status).toBe(400)
+    }
+    expect(readFileSync(join(repoRoot, 'knowledge', proposal.path))).toEqual(original)
   })
 })

@@ -128,4 +128,43 @@ describe('canonical sync run registry', () => {
     await vi.waitUntil(async () => (await firstRegistry.list())[0]?.status === 'awaiting-review')
     await firstRegistry.waitForIdle()
   })
+
+  it('releases the shared operation lease before publishing terminal state', async () => {
+    const roots = freshRoots()
+    const order = []
+    const operationLock = {
+      acquire: async () => ({ release: async () => { order.push('lease-released') } }),
+    }
+    const journal = { append: async event => { order.push(event.type) } }
+    const registry = await createSyncRunRegistry({
+      roots, configured, operationLock, journal, identity: fixedIdentity,
+      adapter: async () => ({ status: 'awaiting-review' }),
+    })
+
+    await registry.start(configured[0])
+    await registry.waitForIdle()
+
+    expect(order.indexOf('lease-released')).toBeLessThan(order.indexOf('attempt-finished'))
+  })
+
+  it('retries a transient lease release failure instead of marking a stuck lease released', async () => {
+    const roots = freshRoots()
+    let releases = 0
+    const operationLock = {
+      acquire: async () => ({ release: async () => {
+        releases += 1
+        if (releases === 1) throw new Error('temporary lease release failure')
+      } }),
+    }
+    const registry = await createSyncRunRegistry({
+      roots, configured, operationLock, identity: fixedIdentity,
+      adapter: async () => ({ status: 'awaiting-review' }),
+    })
+
+    const started = await registry.start(configured[0])
+    await registry.waitForIdle()
+
+    expect(releases).toBe(2)
+    expect(await registry.get(started.run_id)).toMatchObject({ status: 'failed', error: 'temporary lease release failure' })
+  })
 })

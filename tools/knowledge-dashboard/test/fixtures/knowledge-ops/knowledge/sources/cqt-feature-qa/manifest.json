@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "source_id": "cqt-feature-qa",
+  "release": "26.08",
+  "snapshot_id": "sha256:fixture-source-snapshot",
+  "counts": {
+    "frozen_discovered": 1,
+    "terminally_accounted": 1,
+    "mirrored": 1
+  },
+  "pages": [
+    {
+      "page_id": "6252429596",
+      "version": 7,
+      "attachments": [
+        {
+          "attachment_id": "google-map-xmind",
+          "media_type": "application/x-xmind"
+        }
+      ]
+    }
+  ]
+}

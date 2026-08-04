@@ -61,4 +61,43 @@ describe('evaluation run registry', () => {
       await expect(registry.start({ suite: 'all' })).rejects.toThrow(/active sync/i)
     } finally { await syncLease.release() }
   })
+
+  it('releases the shared operation lease before publishing completion', async () => {
+    const roots = freshRoots()
+    const order = []
+    const operationLock = {
+      acquire: async () => ({ release: async () => { order.push('lease-released') } }),
+    }
+    const journal = { append: async event => { order.push(event.type) } }
+    const registry = await createEvaluationRunRegistry({
+      roots, operationLock, journal, identity: fixedId,
+      adapter: async () => ({ status: 'completed' }),
+    })
+
+    await registry.start({ suite: 'all' })
+    await registry.waitForIdle()
+
+    expect(order.indexOf('lease-released')).toBeLessThan(order.indexOf('evaluation.completed'))
+  })
+
+  it('retries a transient lease release failure instead of marking a stuck lease released', async () => {
+    const roots = freshRoots()
+    let releases = 0
+    const operationLock = {
+      acquire: async () => ({ release: async () => {
+        releases += 1
+        if (releases === 1) throw new Error('temporary lease release failure')
+      } }),
+    }
+    const registry = await createEvaluationRunRegistry({
+      roots, operationLock, identity: fixedId,
+      adapter: async () => ({ status: 'completed' }),
+    })
+
+    const started = await registry.start({ suite: 'phase0' })
+    await registry.waitForIdle()
+
+    expect(releases).toBe(2)
+    expect(await registry.get(started.run_id)).toMatchObject({ status: 'failed', error: 'temporary lease release failure' })
+  })
 })

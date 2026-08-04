@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "snapshot_id": "sha256:fixture-knowledge-inventory",
+  "artifacts": [
+    { "artifact_id": "domain:save-as-state", "title": "Save As preserves execution and panel layout", "path": "domain/save-as-state.md", "kind": "live-article", "status": "published", "source": "BCIN-8324", "updated_at": "2026-08-04T15:40:00Z", "tags": ["save-as", "dashboard"] },
+    { "artifact_id": "proposal:advanced-sort", "title": "Column-axis metric sorting in Advanced Sort", "path": "staging/advanced-sort.json", "kind": "staging-proposal", "status": "staged", "source": "BCIN-8337", "updated_at": "2026-08-04T14:18:00Z", "tags": ["sorting", "metric"] },
+    { "artifact_id": "xf:error-dismiss", "title": "Dismissed recoverable errors must clear loading state", "path": "cross-functional/error-dismiss.md", "kind": "live-article", "status": "reviewed", "source": "XF reservoir", "updated_at": "2026-08-03T09:00:00Z", "tags": ["error", "loading"] },
+    { "artifact_id": "operational:session-timeout", "title": "Session timeout recovery and relogin handling", "path": "operational/session-timeout.md", "kind": "live-article", "status": "draft", "source": "Runbook", "updated_at": "2026-08-01T09:00:00Z", "tags": ["session", "relogin"] },
+    { "artifact_id": "golden:BCVE-6124", "title": "BCVE-6124 Google Map coverage dataset", "path": "golden/BCVE-6124.json", "kind": "golden-dataset", "status": "staged", "source": "BCVE-6124", "updated_at": "2026-08-04T13:02:00Z", "tags": ["map", "coverage"] },
+    { "artifact_id": "domain:snapshot-email", "title": "Snapshot subscription email-delivery facade", "path": "domain/snapshot-email.md", "kind": "live-article", "status": "rejected", "source": "BCIN-8194", "updated_at": "2026-07-28T09:00:00Z", "tags": ["snapshot", "email"] }
+  ]
+}

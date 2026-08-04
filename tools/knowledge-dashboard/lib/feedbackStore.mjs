@@ -29,6 +29,7 @@ const validate = event => {
   if (!event.artifact_id || !event.artifact_digest || !event.reviewer) throw new Error('Feedback artifact, digest, and reviewer are required')
   if (!/^sha256:[a-f0-9]{64}$/.test(event.artifact_digest)) throw new Error('Feedback requires a full SHA-256 artifact digest')
   if (event.action === 'feedback' && !event.note?.trim()) throw new Error('Feedback note is required')
+  if (event.query !== undefined && (!event.query?.trim() || !event.result_id || event.result_id !== event.artifact_id)) throw new Error('Retrieval feedback query and matching result are required')
 }
 
 export async function readFeedback(root, currentDigests = new Map()) {
@@ -59,6 +60,7 @@ export async function appendFeedback(root, input, { now = new Date().toISOString
       schema_version: 1, event_id: `feedback:${randomUUID()}`, action: input.action,
       artifact_id: input.artifact_id, artifact_digest: input.artifact_digest,
       reviewer: input.reviewer, note: input.note?.trim() ?? '', created_at: now,
+      query: input.query?.trim() ?? null, result_id: input.result_id ?? null,
       previous_hash: existing.at(-1)?.event_hash ?? null, status: 'pending',
     }
     const event = { ...payload, event_hash: hash(stable(payload)) }

@@ -1,0 +1,24 @@
+{
+  "article": {
+    "available_at": "2026-08-04T08:05:00.000Z",
+    "body_path": "staging/upload-recovery.md",
+    "body_preview": "# Upload recovery proposal\n\n## Pattern\n\nResume a verified interrupted upload from its last accepted boundary and remove unsafe partial state.\n\n## Application\n\n- Validate the stored digest before retry.\n- Recreate only data that was not durably accepted.\n\n## Acceptance\n\n- Malicious or oversized files remain rejected.\n- An interrupted transfer never leaves a searchable partial artifact.",
+    "compatibility_tags": ["quality:recovery", "quality:security", "object:upload"],
+    "facets": {
+      "quality_dimensions": ["recovery", "security"],
+      "product_objects": ["upload"]
+    },
+    "slug": "upload-recovery",
+    "status": "staging",
+    "title": "Upload recovery proposal",
+    "type": "domain"
+  },
+  "classification": {
+    "class": "concise-domain-proposal",
+    "evidence": ["knowledge:cross-functional/upload-security-recovery.md"]
+  },
+  "disposition": {
+    "kind": "new",
+    "reason": "review required before retrieval eligibility"
+  }
+}

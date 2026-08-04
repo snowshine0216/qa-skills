@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "default_source": "cqt-feature-qa",
+  "sources": [
+    {
+      "id": "cqt-feature-qa",
+      "pilot_release": "26.08",
+      "root_page_id": "fixture-root"
+    }
+  ]
+}

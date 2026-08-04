@@ -46,6 +46,12 @@ const createPersistence = ({ store, journal }) => async (run, type, detail = {})
 
 const createExecutor = ({ store, adapter, persist, timestamp }) => async (initial, mode, lease) => {
   const get = runId => store.get(runId)
+  let leaseReleased = false
+  const releaseLease = async () => {
+    if (leaseReleased) return
+    await lease.release()
+    leaseReleased = true
+  }
   try {
     let current = await get(initial.run_id)
     current = await persist({ ...current, status: 'running', updated_at: timestamp() }, 'attempt-started', { mode })
@@ -58,11 +64,13 @@ const createExecutor = ({ store, adapter, persist, timestamp }) => async (initia
     const live = await get(initial.run_id)
     const terminal = result.status ?? 'awaiting-review'
     const finished = { ...live, ...result, phases: closeVisitedPhases(live.phases) }
+    await releaseLease()
     await persist(finishAttempt(finished, terminal, timestamp()), 'attempt-finished', { status: terminal })
   } catch (error) {
+    await releaseLease()
     const live = await get(initial.run_id)
     await persist(finishAttempt(live, 'failed', timestamp(), error.message), 'attempt-failed', { error: error.message })
-  } finally { await lease.release() }
+  } finally { await releaseLease() }
 }
 
 const track = (executions, promise) => {
@@ -114,7 +122,7 @@ export async function createSyncRunRegistry({ roots, configured, adapter, operat
     const lease = await lock.acquire({ runId: run.run_id, mode })
     const attempted = appendAttempt(run, mode, timestamp())
     await persist(attempted, 'attempt-queued', { mode })
-    track(executions, execute(attempted, mode, lease))
+    track(executions, run.scope === 'all-configured-sources' ? executeAll(attempted, lease) : execute(attempted, mode, lease))
     return attempted
   }
   const restart = async (runId, mode) => {
@@ -124,8 +132,68 @@ export async function createSyncRunRegistry({ roots, configured, adapter, operat
   }
   const list = () => listWithLatest(store)
   const waitForIdle = () => Promise.all([...executions])
+  const scanAll = async () => {
+    const prior = (await list()).find(run => run.scope === 'all-configured-sources')
+    const items = configured.map(source => ({ ...source, state: prior ? 'unchanged' : 'changed' }))
+    return {
+      scope: 'all-configured-sources', scanned_at: timestamp(), configured_count: items.length,
+      changed: items.filter(item => item.state === 'changed').length,
+      unchanged: items.filter(item => item.state === 'unchanged').length,
+      items,
+    }
+  }
+  const executeAll = async (initial, lease) => {
+    let released = false
+    const release = async () => { if (!released) { await lease.release(); released = true } }
+    try {
+      await persist({ ...initial, status: 'running', updated_at: timestamp() }, 'attempt-started', { mode: 'start-all' })
+      const results = []
+      for (const [index, child] of initial.children.entries()) {
+        const update = async patch => {
+          const live = await get(initial.run_id)
+          const percent = Math.min(99, Math.floor(((index + ((patch.percent ?? 0) / 100)) / initial.children.length) * 100))
+          await persist({ ...live, ...patch, percent, phases: patch.phase_id ? updatePhase(live.phases, patch) : live.phases, status: 'running', updated_at: timestamp() }, 'phase-progress', { ...patch, percent, source_id: child.source_id })
+        }
+        const result = await adapter({ ...child, run_id: initial.run_id, runDir: `${store.syncRoot}/runs/${initial.run_id}/children/${child.source_id}`, operationLease: lease, mode: 'start', update })
+        results.push({ child, result })
+        const live = await get(initial.run_id)
+        await persist({ ...live, completed_sources: index + 1, updated_at: timestamp() }, 'source-completed', { source_id: child.source_id, status: result.status })
+      }
+      const items = results.flatMap(({ child, result }) => (result.items?.length ? result.items : [{ item_id: `${child.source_id}:summary`, ...child, state: result.status === 'awaiting-review' ? 'unchanged' : 'blocked', diagnosis: result.error ?? null, retry_eligible: result.status !== 'awaiting-review', resume_eligible: result.status === 'interrupted' }]))
+      const statuses = results.map(({ result }) => result.status)
+      const terminal = statuses.some(status => status === 'failed') ? 'failed' : statuses.some(status => ['partial', 'interrupted'].includes(status)) ? 'partial' : 'awaiting-review'
+      const counts = results.reduce((sum, { result }) => ({ writes: sum.writes + (result.counts?.writes ?? 0), downloads: sum.downloads + (result.counts?.downloads ?? 0) }), { writes: 0, downloads: 0 })
+      const live = await get(initial.run_id)
+      await release()
+      await persist(finishAttempt({ ...live, status: terminal, percent: 100, completed_sources: initial.children.length, total_sources: initial.children.length, items, counts, blockers: results.flatMap(({ result }) => result.blockers ?? []), phases: closeVisitedPhases(live.phases) }, terminal, timestamp()), 'attempt-finished', { status: terminal })
+    } catch (error) {
+      await release()
+      const live = await get(initial.run_id)
+      await persist(finishAttempt(live, 'failed', timestamp(), error.message), 'attempt-failed', { error: error.message })
+    } finally { await release() }
+  }
+  const startAll = async input => {
+    if (input?.scope !== 'all-configured-sources' || Object.keys(input).length !== 1) throw new Error('Sync scope must be all-configured-sources')
+    const runId = identity({ sourceId: 'all-configured-sources', release: 'all', now })
+    const lease = await lock.acquire({ runId, mode: 'start-all' })
+    try {
+      const prior = (await list()).find(run => run.scope === input.scope)
+      await store.reserve(runId)
+      const created = timestamp()
+      const base = {
+        schema_version: 3, run_id: runId, scope: input.scope, source_id: 'all-configured-sources', release: 'all',
+        children: configured.map(child => ({ ...child })), status: 'queued', phases: initialPhases(), attempts: [],
+        items: [], blockers: [], artifacts: [], previous_run_id: prior?.run_id ?? null,
+        completed_sources: 0, total_sources: configured.length, percent: 0, created_at: created, updated_at: created,
+      }
+      const attempted = appendAttempt(base, 'start-all', created)
+      await persist(attempted, 'run-created', { mode: 'start-all', scope: input.scope })
+      track(executions, executeAll(attempted, lease))
+      return attempted
+    } catch (error) { await lease.release(); throw error }
+  }
   return {
-    start, get, list, waitForIdle,
+    start, startAll, scanAll, get, list, waitForIdle, syncRoot: store.syncRoot,
     resume: runId => restart(runId, 'resume'), retryFailed: runId => restart(runId, 'retry-failed'),
   }
 }

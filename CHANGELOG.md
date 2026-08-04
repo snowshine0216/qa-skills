@@ -1,3 +1,75 @@
+## [0.16.18.0] - 2026-08-05
+
+### Added
+
+- **Retrieval lab now accepts any operator query against approved inventory.** Deterministic scoring explains title, tag, body, and source matches while excluding system, pending, needs-update, and rejected records.
+- **Retrieval feedback is contextual, required, and non-mutating.** The focused form records query/result/digest evidence in Activity and explicitly leaves knowledge and ranking unchanged.
+- **Activity consolidates review, sync, evaluation, and retrieval evidence.** The append-only chronological stream preserves change requests and retractions alongside terminal run events.
+
+## [0.16.17.0] - 2026-08-05
+
+### Added
+
+- **Evaluations now exposes four explicit suites and complete case contracts at a glance.** Every row names the exact query, expected result, dataset, cutoff, and objective gates without hiding selection behind a run dropdown.
+- **Focused case dossiers show exact governed evidence.** Direct source Markdown, pinned JSON, golden components, snapshots, and latest results open in focus-managed windows; add/edit actions save validated, non-enabled drafts without mutating governed cases.
+
+### Fixed
+
+- **Positive and hard-negative explanations no longer add synthesized rationale or expandable wrappers.** The dossier displays the actual source knowledge body, including `knowledge/cross-functional/upload-security-recovery.md`.
+
+## [0.16.16.0] - 2026-08-04
+
+### Added
+
+- **Sync now scans and runs every configured knowledge source as one durable parent operation.** Monotonic aggregate progress, reconnectable history, and all unchanged/changed/conflict/blocked item results live on one consolidated page; releases are metadata only.
+- **Every sync item opens evidence-rich diagnosis instead of a toast.** Exact manifest references, produced-artifact counts, remediation, and state-correct retry/resume controls remain available on desktop and mobile.
+
+## [0.16.15.0] - 2026-08-04
+
+### Added
+
+- **Governable artifacts are reviewed directly inside Inventory.** Approve, reject, required-text request changes, and append-only retraction update modal/list state and Activity without rewriting source knowledge.
+
+### Changed
+
+- **Review consequences are explicit and digest-bound.** Approval queues a separate apply decision without publishing; rejection preserves evidence while excluding the candidate from retrieval; system and immutable files remain action-free in both UI and API.
+
+## [0.16.14.0] - 2026-08-04
+
+### Added
+
+- **Inventory now represents repository-wide operator knowledge.** Search, status/type filters, deterministic sorting, hidden-by-default pinned system files, and focused artifact details replace the release-scoped list and preserve selection and scroll context.
+- **Every inventory reference opens exact confined content.** Server-issued IDs expose digest-bound JSON and Markdown through a nested, focus-managed viewer; traversal, symlinks, and unknown references remain rejected.
+
+### Fixed
+
+- **Artifact selection no longer sends operators to an inline panel or loses focus.** Desktop and mobile modal flows restore both nested and originating controls, while system files remain read-only and expose no approval or rejection actions.
+
+## [0.16.13.0] - 2026-08-04
+
+### Added
+
+- **Knowledge Ops now has the accepted five-destination application shell.** Inventory opens by default with persistent dark/light themes, an icon-only theme control, global `Ctrl/Cmd+K` search, local fonts, and a focused Help dossier that explains corpus, sync, review, evaluation, retrieval, and feedback boundaries.
+- **The committed HTML is enforced as an executable visual oracle.** Deterministic Playwright fixtures compare production header, navigation, and Help states at desktop/mobile thresholds while recording design-versioned evidence under the main worktree output boundary.
+
+### Fixed
+
+- **Sequential search typing no longer reverses during immutable rerenders.** The focused input restores its caret and selection after each derived-state draw, with both automated and headed browser regression coverage.
+
+## [0.16.12.1] - 2026-08-04
+
+### Added
+
+- **The accepted Knowledge Ops Console has a deterministic implementation contract.** A committed interactive oracle, local font assets, frozen knowledge/evaluation fixtures, isolated production roots, and desktop/mobile browser evidence establish the clean-clone baseline for the staged redesign.
+
+### Changed
+
+- **Dashboard browser evaluation no longer copies ignored operator output.** A tracked phase-zero input now builds a digest-bound 33-case compatibility run with exact JSON, Markdown, HTML, hierarchy, and retrieval evidence.
+
+### Fixed
+
+- **Terminal sync and evaluation state cannot race the shared operation lease.** Both registries release the lease before publishing terminal events, retry a transient release failure, and cover immediate sync-to-evaluation starts across 20 repetitions.
+
 ## [0.16.12.0] - 2026-08-04
 
 ### Added

@@ -1,0 +1,12 @@
+{
+  "case_id": "XF-BCIN-8211-error-dismiss",
+  "suite": "phase45",
+  "query": "What should be tested when an inline error can be dismissed and the operation retried?",
+  "expected_result": "Return dismissible error recovery and exclude unrelated upload security guidance.",
+  "dataset": "knowledge/cross-functional/",
+  "cutoff": 100,
+  "required_positives": ["xf:error-dismiss"],
+  "hard_negatives": ["xf:upload-security"],
+  "limit": 10,
+  "gates": { "required_recall": 1, "hard_negative_count": 0, "minimum_reciprocal_rank": 1 }
+}

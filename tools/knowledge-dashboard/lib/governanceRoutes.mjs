@@ -18,6 +18,7 @@ export async function governanceGetRoute({ request, url, parts, context }) {
   if (url.pathname === '/api/review-bundles') return response(200, { bundles: await reviewedBundles(context) })
   if (url.pathname === '/api/review-decisions') return response(200, { events: await context.decisions.list() })
   if (parts[1] === 'review-bundles' && parts.length === 3) return response(200, await context.bundles.get(parts[2]))
+  if (parts[1] === 'artifacts' && parts[3] === 'reviews' && parts.length === 4) return response(200, await context.decisions.artifactState(parts[2]))
   if (url.pathname === '/api/glossary') return response(200, await context.glossary.read())
   if (url.pathname === '/api/journey') {
     const allowed = new Set(['run_id', 'artifact_id', 'type'])
@@ -32,6 +33,11 @@ export async function governanceMutationRoute({ request, url, parts, body, conte
   if (parts[1] === 'review-bundles' && parts[3] === 'decisions') {
     if (!exactKeys(body, ['decision', 'reviewer', 'reason', 'expected_digest'])) throw new Error('Review decision contains unknown fields')
     return response(201, await context.decisions.decide(parts[2], body))
+  }
+  if (parts[1] === 'artifacts' && parts[3] === 'reviews') {
+    if (!exactKeys(body, ['action', 'reviewer', 'reason', 'expected_digest'])) throw new Error('Artifact review contains unknown fields')
+    if (!body.reviewer) throw new Error('Artifact review requires a reviewer')
+    return response(201, await context.decisions.reviewArtifact(parts[2], body))
   }
   if (['/api/glossary/preview', '/api/glossary/mutations'].includes(url.pathname)) {
     if (!exactKeys(body, glossaryKeys)) throw new Error('Glossary mutation contains unknown fields')

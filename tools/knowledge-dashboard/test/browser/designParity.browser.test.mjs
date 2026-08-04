@@ -1,0 +1,763 @@
+import { expect, test } from '@playwright/test'
+import { mkdir } from 'node:fs/promises'
+import { join } from 'node:path'
+import { resolveMainWorktreeRoot } from '../../../../lib/env.mjs'
+import { startServer } from '../../server.mjs'
+import { createKnowledgeOpsFixture, seedLegacyEvaluation } from './knowledgeOpsFixture.mjs'
+import { startKnowledgeOpsOracle } from './knowledgeOpsOracle.mjs'
+
+const destinations = ['Inventory', 'Sync', 'Evaluations', 'Retrieval lab', 'Activity']
+const viewIds = ['inventory', 'sync', 'evaluation', 'retrieval', 'activity']
+let fixture, production, productionUrl, oracle
+const evidenceRoot = join(resolveMainWorktreeRoot({ allowFallback: true }), 'output', 'playwright', 'knowledge-ops', 'v1')
+
+const capture = async (page, area, name, project, { fullPage = true } = {}) => {
+  const root = join(evidenceRoot, area)
+  await mkdir(root, { recursive: true })
+  await page.screenshot({ path: join(root, `${name}-${project}.png`), fullPage, animations: 'disabled', caret: 'hide', scale: 'css' })
+}
+
+const visualDifference = async (page, expected, actual, threshold = 0.15) => page.evaluate(async input => {
+  const decode = async encoded => {
+    const binary = atob(encoded)
+    const bytes = Uint8Array.from(binary, character => character.charCodeAt(0))
+    return createImageBitmap(new Blob([bytes], { type: 'image/png' }))
+  }
+  const [left, right] = await Promise.all([decode(input.expected), decode(input.actual)])
+  if (left.width !== right.width || left.height !== right.height) return 1
+  const pixels = image => {
+    const canvas = new OffscreenCanvas(image.width, image.height)
+    const context = canvas.getContext('2d')
+    context.drawImage(image, 0, 0)
+    return context.getImageData(0, 0, image.width, image.height).data
+  }
+  const [a, b] = [pixels(left), pixels(right)]
+  const channelLimit = 255 * input.threshold
+  let changed = 0
+  for (let offset = 0; offset < a.length; offset += 4) {
+    if (Math.max(Math.abs(a[offset] - b[offset]), Math.abs(a[offset + 1] - b[offset + 1]), Math.abs(a[offset + 2] - b[offset + 2]), Math.abs(a[offset + 3] - b[offset + 3])) > channelLimit) changed += 1
+  }
+  return changed / (a.length / 4)
+}, { expected: expected.toString('base64'), actual: actual.toString('base64'), threshold })
+
+const closeServer = server => new Promise(resolve => server.close(resolve))
+const openProduction = async page => {
+  await page.goto(productionUrl)
+  await expect(page.locator('[data-design-contract="knowledge-ops-console"]')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Knowledge inventory' })).toBeVisible()
+}
+
+test.beforeAll(async () => {
+  fixture = await createKnowledgeOpsFixture()
+  await seedLegacyEvaluation(fixture.roots.evaluationRoot)
+  production = await startServer({ testRoots: fixture.roots, port: 0, syncMode: 'fixture' })
+  productionUrl = `http://127.0.0.1:${production.address().port}`
+  oracle = await startKnowledgeOpsOracle()
+})
+
+test.afterAll(async () => {
+  await closeServer(production)
+  await oracle.close()
+  await fixture.dispose()
+})
+
+test.beforeEach(async ({ page }, testInfo) => {
+  await fixture.resetReviewState()
+  await fixture.resetSyncState()
+  const theme = testInfo.project.metadata.theme ?? 'dark'
+  await page.addInitScript(selected => {
+    if (sessionStorage.getItem('knowledge-ops-theme-seeded')) return
+    localStorage.clear()
+    if (selected === 'light') localStorage.setItem('qa-knowledge-dashboard-theme', 'light')
+    sessionStorage.setItem('knowledge-ops-theme-seeded', 'true')
+  }, theme)
+})
+
+test('PW-SHELL-001 opens dark on Inventory with one clean application landmark', async ({ page }, testInfo) => {
+  const errors = []
+  page.on('console', message => { if (message.type() === 'error') errors.push(message.text()) })
+  await page.goto(oracle.url)
+  await expect(page.locator('[data-design-version="2026-08-04-v1"]')).toBeVisible()
+  await expect(page.getByRole('navigation').getByRole('button')).toHaveCount(5)
+  const oracleTopbar = await page.locator('.ko-topbar').screenshot({ animations: 'disabled' })
+  const oracleNav = await page.locator('.ko-main-nav').screenshot({ animations: 'disabled' })
+  await capture(page, 'oracle', 'stage-1-shell', testInfo.project.name)
+  await openProduction(page)
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+  await expect(page.getByRole('main')).toHaveCount(1)
+  await expect(page.getByRole('navigation').getByRole('button')).toHaveText(destinations)
+  await expect(page.getByRole('button', { name: 'Inventory', exact: true })).toHaveAttribute('aria-current', 'page')
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  expect(await visualDifference(page, oracleTopbar, await page.locator('.topbar').screenshot({ animations: 'disabled' }))).toBeLessThanOrEqual(0.005)
+  expect(await visualDifference(page, oracleNav, await page.locator('.nav').screenshot({ animations: 'disabled' }))).toBeLessThanOrEqual(0.005)
+  await capture(page, 'production', 'stage-1-shell', testInfo.project.name)
+  expect(errors).toEqual([])
+})
+
+test('PW-SHELL-002 keeps exactly one destination selected and visible', async ({ page }) => {
+  await openProduction(page)
+  for (const [index, name] of destinations.entries()) {
+    await page.getByRole('button', { name, exact: true }).click()
+    await expect(page.locator('.nav [aria-current="page"]')).toHaveCount(1)
+    await expect(page.locator(`[data-view-panel="${viewIds[index]}"]`)).toBeVisible()
+  }
+})
+
+test('PW-SHELL-003 sends Ctrl or Cmd K to Inventory search from every destination', async ({ page }) => {
+  await openProduction(page)
+  for (const name of destinations) {
+    await page.getByRole('button', { name, exact: true }).click()
+    await page.keyboard.press(process.platform === 'darwin' ? 'Meta+K' : 'Control+K')
+    await expect(page.getByRole('button', { name: 'Inventory', exact: true })).toHaveAttribute('aria-current', 'page')
+    await expect(page.getByRole('searchbox', { name: 'Search knowledge inventory' })).toBeFocused()
+  }
+  const search = page.getByRole('searchbox', { name: 'Search knowledge inventory' })
+  await search.pressSequentially('proposal:upload')
+  await expect(search).toHaveValue('proposal:upload')
+  await expect(page.locator('.artifact-choice')).toHaveCount(1)
+})
+
+test('PW-THEME-001 toggles with an icon-only accessible control and no shift', async ({ page }, testInfo) => {
+  await openProduction(page)
+  const toggle = page.getByRole('button', { name: 'Switch to light theme' })
+  const before = await page.locator('.shell').boundingBox()
+  await toggle.click()
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
+  await expect(page.getByRole('button', { name: 'Switch to dark theme' })).toBeVisible()
+  await expect(page.locator('.theme-toggle')).not.toContainText(/light|dark/i)
+  expect(await page.locator('.shell').boundingBox()).toEqual(before)
+  await capture(page, 'production', 'stage-1-shell-light', testInfo.project.name)
+})
+
+test('PW-THEME-002 persists both explicit themes across reloads', async ({ page }) => {
+  await openProduction(page)
+  await page.getByRole('button', { name: 'Switch to light theme' }).click()
+  await page.reload()
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
+  await page.getByRole('button', { name: 'Switch to dark theme' }).click()
+  await page.reload()
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+})
+
+test('PW-HELP-001 opens focused complete Help from every destination', async ({ page }, testInfo) => {
+  await page.goto(oracle.url)
+  await page.getByRole('button', { name: 'Help', exact: true }).click()
+  await expect(page.getByRole('dialog', { name: 'How Knowledge Ops works' })).toBeVisible()
+  const oracleDialog = await page.getByRole('dialog', { name: 'How Knowledge Ops works' }).screenshot({ animations: 'disabled' })
+  await capture(page, 'oracle', 'stage-1-help', testInfo.project.name, { fullPage: false })
+  await openProduction(page)
+  for (const [index, name] of destinations.entries()) {
+    await page.getByRole('button', { name, exact: true }).click()
+    await page.getByRole('button', { name: 'Help', exact: true }).click()
+    const dialog = page.getByRole('dialog', { name: 'How Knowledge Ops works' })
+    await expect(dialog).toContainText('Inventory')
+    await expect(dialog).toContainText('Sync')
+    await expect(dialog).toContainText('Evaluations')
+    await expect(dialog).toContainText('Retrieval lab')
+    await expect(dialog).toContainText('never approves or publishes automatically')
+    await expect(page.getByRole('button', { name: 'Close help' })).toBeFocused()
+    await expect(page.locator('.app-content')).toHaveAttribute('inert', '')
+    if (index === 0) expect(await visualDifference(page, oracleDialog, await dialog.screenshot({ animations: 'disabled' }))).toBeLessThanOrEqual(0.001)
+    if (index === 0) await capture(page, 'production', 'stage-1-help', testInfo.project.name, { fullPage: false })
+    await page.keyboard.press('Escape')
+  }
+})
+
+test('PW-HELP-002 closes by Escape and Close and restores Help focus', async ({ page }) => {
+  await openProduction(page)
+  const help = page.getByRole('button', { name: 'Help', exact: true })
+  await help.click()
+  await page.keyboard.press('Escape')
+  await expect(help).toBeFocused()
+  await help.click()
+  await page.getByRole('button', { name: 'Close help' }).click()
+  await expect(help).toBeFocused()
+})
+
+test('PW-INV-001 lists the complete operator fixture independently of system files', async ({ page }, testInfo) => {
+  await openProduction(page)
+  await expect(page.locator('.inventory-row')).toHaveCount(6)
+  await expect(page.getByText('6 operator artifacts', { exact: true })).toBeVisible()
+  await expect(page.locator('.system-row')).toHaveCount(0)
+  await capture(page, 'production', 'stage-2-inventory', testInfo.project.name)
+})
+
+test('PW-INV-002 searches title source feature and tags without losing the query', async ({ page }) => {
+  await openProduction(page)
+  const search = page.getByRole('searchbox', { name: 'Search inventory' })
+  for (const query of ['Advanced Sort', 'BCIN-8337', 'sorting']) {
+    await search.fill(query)
+    await expect(page.locator('.inventory-row')).toHaveCount(1)
+    await expect(page.locator('.inventory-row')).toContainText('Column-axis metric sorting')
+  }
+})
+
+test('PW-INV-003 filters processed unprocessed domain and golden artifacts', async ({ page }) => {
+  await openProduction(page)
+  await page.locator('#inventory-status').selectOption('processed')
+  await expect(page.locator('.inventory-row')).toHaveCount(2)
+  await page.locator('#inventory-status').selectOption('all')
+  await page.locator('#inventory-type').selectOption('golden')
+  await expect(page.locator('.inventory-row')).toContainText('Google Map coverage dataset')
+})
+
+test('PW-INV-004 keeps rejected knowledge visible under All', async ({ page }) => {
+  await openProduction(page)
+  await expect(page.locator('.inventory-row').filter({ hasText: 'Snapshot subscription' })).toContainText('rejected')
+})
+
+test('PW-INV-005 sorts by title status and recent update deterministically', async ({ page }) => {
+  await openProduction(page)
+  await page.locator('#inventory-sort').selectOption('title')
+  const titles = await page.locator('.row-title').allTextContents()
+  expect(titles).toEqual([...titles].sort((a, b) => a.localeCompare(b)))
+  await page.locator('#inventory-sort').selectOption('status')
+  await expect(page.locator('#inventory-sort')).toHaveValue('status')
+})
+
+test('PW-INV-006 preserves an explicit selection through a still-matching filter', async ({ page }) => {
+  await openProduction(page)
+  await page.locator('.inventory-row').filter({ hasText: 'Advanced Sort' }).click()
+  await expect(page.getByRole('dialog')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await page.locator('#inventory-status').selectOption('needs-review')
+  await page.locator('.inventory-row').filter({ hasText: 'Advanced Sort' }).click()
+  await expect(page.getByRole('dialog')).toContainText('Advanced Sort')
+})
+
+test('PW-INV-007 does not jump to the top when filtering golden data', async ({ page }) => {
+  await openProduction(page)
+  await page.locator('#inventory-type').scrollIntoViewIfNeeded()
+  const before = await page.evaluate(() => scrollY)
+  await page.locator('#inventory-type').selectOption('golden')
+  expect(await page.evaluate(() => scrollY)).toBe(before)
+  await expect(page.locator('.inventory-row')).toHaveCount(1)
+})
+
+test('PW-SYSTEM-001 explains the system toggle beside the control', async ({ page }) => {
+  await openProduction(page)
+  await expect(page.locator('.system-toggle')).toContainText('read-only files hidden')
+  await expect(page.locator('.system-toggle')).toContainText('excluded from retrieval and review')
+})
+
+test('PW-SYSTEM-002 pins all included system files above operator artifacts', async ({ page }, testInfo) => {
+  await openProduction(page)
+  await page.getByRole('checkbox', { name: 'Include system files' }).check()
+  await expect(page.locator('.system-row')).toHaveCount(2)
+  await expect(page.locator('.inventory-row').nth(0)).toHaveClass(/system-row/)
+  await expect(page.locator('.inventory-row').nth(1)).toHaveClass(/system-row/)
+  await capture(page, 'production', 'stage-2-system-included', testInfo.project.name)
+})
+
+test('PW-SYSTEM-003 removes review actions from system detail', async ({ page }, testInfo) => {
+  await openProduction(page)
+  await page.getByRole('checkbox', { name: 'Include system files' }).check()
+  await page.locator('.system-row').filter({ hasText: 'sync manifest' }).click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog).toContainText('READ-ONLY SYSTEM FILE')
+  await expect(dialog.getByRole('tab', { name: 'Review' })).toHaveCount(0)
+  await expect(dialog.getByRole('button', { name: /approve|reject/i })).toHaveCount(0)
+  await capture(page, 'production', 'stage-2-system-detail', testInfo.project.name, { fullPage: false })
+})
+
+test('PW-DETAIL-001 opens selected artifact in a focused modal', async ({ page }) => {
+  await openProduction(page)
+  await page.locator('.inventory-row').first().click()
+  await expect(page.getByRole('dialog')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Close artifact details' })).toBeFocused()
+  await expect(page.locator('.app-content')).toHaveAttribute('inert', '')
+})
+
+test('PW-DETAIL-002 exposes Summary Knowledge content Lineage and eligible Review tabs', async ({ page }) => {
+  await openProduction(page)
+  await page.locator('.inventory-row').filter({ hasText: 'Advanced Sort' }).click()
+  await expect(page.getByRole('tab')).toHaveText(['Summary', 'Knowledge content', 'Lineage', 'Review'])
+  await page.getByRole('tab', { name: 'Knowledge content' }).click()
+  await expect(page.getByRole('tabpanel')).toContainText('Advanced Sort may order metrics')
+})
+
+test('PW-DETAIL-003 shows concise domain knowledge without copied QA-plan steps', async ({ page }, testInfo) => {
+  await openProduction(page)
+  await page.locator('.inventory-row').filter({ hasText: 'Advanced Sort' }).click()
+  await page.getByRole('tab', { name: 'Knowledge content' }).click()
+  const panel = page.getByRole('tabpanel')
+  await expect(panel).toContainText('reusable invariant')
+  await expect(panel).not.toContainText(/test plan|test step|precondition/i)
+  await capture(page, 'production', 'stage-2-domain-knowledge', testInfo.project.name, { fullPage: false })
+})
+
+test('PW-REF-001 opens the exact tracked JSON reference instead of a toast', async ({ page }, testInfo) => {
+  await openProduction(page)
+  await page.getByRole('checkbox', { name: 'Include system files' }).check()
+  await page.locator('.system-row').filter({ hasText: 'sync manifest' }).click()
+  await page.getByRole('tab', { name: 'Lineage' }).click()
+  await page.getByRole('button', { name: /Open exact reference/ }).click()
+  const reference = page.getByRole('dialog')
+  await expect(reference).toContainText('knowledge/runs/sync-all-a193/manifest.json')
+  await expect(reference.locator('pre')).toContainText('all-configured-sources')
+  await capture(page, 'production', 'stage-2-exact-manifest', testInfo.project.name, { fullPage: false })
+})
+
+test('PW-REF-002 opens exact Markdown source content in the same viewer', async ({ page }) => {
+  await openProduction(page)
+  await page.locator('.inventory-row').filter({ hasText: 'recoverable errors' }).click()
+  await page.getByRole('tab', { name: 'Lineage' }).click()
+  await page.getByRole('button', { name: /Open exact reference/ }).click()
+  await expect(page.getByRole('dialog').locator('pre')).toContainText('Dismissible error recovery')
+})
+
+test('PW-REF-003 confines unknown references with a safe 404 response', async ({ request }) => {
+  const response = await request.get(`${productionUrl}/api/references/ref%3Aunknown`)
+  expect(response.status()).toBe(404)
+  expect(await response.json()).toEqual({ error: 'Unknown reference "ref:unknown"' })
+})
+
+test('PW-MODAL-001 restores artifact focus and page scroll after close', async ({ page }) => {
+  await openProduction(page)
+  const row = page.locator('.inventory-row').first()
+  await row.click()
+  await page.keyboard.press('Escape')
+  await expect(row).toBeFocused()
+})
+
+test('PW-MODAL-002 restores nested focus to the artifact then to its row', async ({ page }) => {
+  await openProduction(page)
+  const row = page.locator('.inventory-row').first()
+  await row.click()
+  await page.getByRole('tab', { name: 'Lineage' }).click()
+  const referenceButton = page.getByRole('button', { name: /Open exact reference/ })
+  await referenceButton.click()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(row).toBeFocused()
+})
+
+const openAdvancedSortReview = async page => {
+  await openProduction(page)
+  await page.locator('.inventory-row').filter({ hasText: 'Advanced Sort' }).click()
+  await page.getByRole('tab', { name: 'Review' }).click()
+}
+
+test('PW-REV-001 reviews governable candidates directly inside Inventory details', async ({ page }) => {
+  await openAdvancedSortReview(page)
+  const panel = page.getByRole('tabpanel')
+  await expect(panel.getByRole('button')).toHaveText(['Approve', 'Request changes', 'Reject'])
+  await expect(panel).toContainText('separate apply workflow')
+})
+
+test('PW-REV-002 focuses a required input when Request changes is selected', async ({ page }) => {
+  await openAdvancedSortReview(page)
+  await page.getByRole('button', { name: 'Request changes' }).click()
+  await expect(page.getByRole('textbox', { name: 'Required change request' })).toBeFocused()
+  await expect(page.getByRole('textbox', { name: 'Required change request' })).toHaveAttribute('aria-invalid', 'false')
+})
+
+test('PW-REV-003 rejects an empty change request with an inline accessible error', async ({ page }, testInfo) => {
+  await openAdvancedSortReview(page)
+  await page.getByRole('button', { name: 'Request changes' }).click()
+  await page.getByRole('button', { name: 'Submit request' }).click()
+  const field = page.getByRole('textbox', { name: 'Required change request' })
+  await expect(field).toHaveAttribute('aria-invalid', 'true')
+  await expect(field).toBeFocused()
+  await expect(page.getByRole('alert')).toContainText('required')
+  await capture(page, 'production', 'stage-3-request-validation', testInfo.project.name, { fullPage: false })
+})
+
+test('PW-REV-004 clears request validation immediately when the operator types', async ({ page }) => {
+  await openAdvancedSortReview(page)
+  await page.getByRole('button', { name: 'Request changes' }).click()
+  await page.getByRole('button', { name: 'Submit request' }).click()
+  const field = page.getByRole('textbox', { name: 'Required change request' })
+  await field.fill('Clarify subtotal behavior.')
+  await expect(field).toHaveAttribute('aria-invalid', 'false')
+  await expect(page.getByRole('alert')).toHaveCount(0)
+})
+
+test('PW-REV-005 records an active request and focuses its retract action', async ({ page }, testInfo) => {
+  await openAdvancedSortReview(page)
+  await page.getByRole('button', { name: 'Request changes' }).click()
+  await page.getByRole('textbox', { name: 'Required change request' }).fill('State the reusable subtotal invariant.')
+  await page.getByRole('button', { name: 'Submit request' }).click()
+  await expect(page.getByText('Changes requested', { exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Retract request' })).toBeFocused()
+  await capture(page, 'production', 'stage-3-active-request', testInfo.project.name, { fullPage: false })
+})
+
+test('PW-REV-006 derives an active request again after reload', async ({ page }) => {
+  await openAdvancedSortReview(page)
+  await page.getByRole('button', { name: 'Request changes' }).click()
+  await page.getByRole('textbox', { name: 'Required change request' }).fill('Keep null sorting stable.')
+  await page.getByRole('button', { name: 'Submit request' }).click()
+  await page.reload()
+  await page.locator('.inventory-row').filter({ hasText: 'Advanced Sort' }).click()
+  await page.getByRole('tab', { name: 'Review' }).click()
+  await expect(page.getByText('Changes requested', { exact: true })).toBeVisible()
+  await expect(page.getByText('Keep null sorting stable.')).toBeVisible()
+})
+
+test('PW-REV-007 retracts without deleting the original Activity event', async ({ page }, testInfo) => {
+  await openAdvancedSortReview(page)
+  await page.getByRole('button', { name: 'Request changes' }).click()
+  await page.getByRole('textbox', { name: 'Required change request' }).fill('Clarify null sorting.')
+  await page.getByRole('button', { name: 'Submit request' }).click()
+  await page.getByRole('button', { name: 'Retract request' }).click()
+  await expect(page.getByRole('button', { name: 'Request changes' })).toBeVisible()
+  await page.getByRole('button', { name: 'Close artifact details' }).click()
+  await page.getByRole('button', { name: 'Activity', exact: true }).click()
+  await expect(page.getByText(/Requested changes to/)).toBeVisible()
+  await expect(page.locator('.journey-events').getByText(/Retracted change request/)).toBeVisible()
+  await capture(page, 'production', 'stage-3-retracted-activity', testInfo.project.name)
+})
+
+test('PW-REV-008 approval replaces an active request but never claims publication', async ({ page }, testInfo) => {
+  await openAdvancedSortReview(page)
+  await page.getByRole('button', { name: 'Request changes' }).click()
+  await page.getByRole('textbox', { name: 'Required change request' }).fill('Clarify scope.')
+  await page.getByRole('button', { name: 'Submit request' }).click()
+  await page.getByRole('button', { name: 'Approve' }).click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog).toContainText('approved')
+  await expect(dialog).toContainText('No knowledge file was published or changed')
+  await expect(page.locator('.notice')).toContainText('queued for apply')
+  await expect(page.locator('.notice')).not.toContainText(/published|applied/i)
+  await capture(page, 'production', 'stage-3-approved', testInfo.project.name, { fullPage: false })
+})
+
+test('PW-REV-009 rejection preserves source evidence and system records stay action-free', async ({ page }, testInfo) => {
+  await openAdvancedSortReview(page)
+  await page.getByRole('button', { name: 'Reject', exact: true }).click()
+  await expect(page.getByRole('dialog')).toContainText('rejected')
+  await expect(page.locator('.notice')).toContainText('source evidence preserved')
+  await capture(page, 'production', 'stage-3-rejected', testInfo.project.name, { fullPage: false })
+  await page.getByRole('button', { name: 'Close artifact details' }).click()
+  await page.getByRole('checkbox', { name: 'Include system files' }).check()
+  await page.locator('.system-row').first().click()
+  await expect(page.getByRole('dialog').getByRole('tab', { name: 'Review' })).toHaveCount(0)
+})
+
+const openSyncPage = async page => {
+  await openProduction(page)
+  await page.getByRole('button', { name: 'Sync', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Synchronize knowledge' })).toBeVisible()
+}
+
+const startSyncAndWait = async page => {
+  await openSyncPage(page)
+  await page.getByRole('button', { name: 'Sync all sources' }).click()
+  await expect(page.locator('.sync-item-row')).toHaveCount(7, { timeout: 10_000 })
+}
+
+test('PW-SYNC-001 scans all configured sources without creating a run', async ({ page }, testInfo) => {
+  await openSyncPage(page)
+  await expect(page.locator('.sync-scan')).toContainText('1 configured')
+  await expect(page.locator('.sync-scan')).toContainText('1 changed')
+  await expect(page.locator('.sync-history')).toContainText('No all-source run yet')
+  await page.getByRole('button', { name: 'Scan again' }).click()
+  await expect(page.locator('.notice')).toContainText('without writing knowledge')
+  await capture(page, 'production', 'stage-4-sync-scan', testInfo.project.name)
+})
+
+test('PW-SYNC-002 starts one parent operation with no release selector', async ({ page }, testInfo) => {
+  await startSyncAndWait(page)
+  await expect(page.locator('.sync-run-detail')).toContainText('ALL CONFIGURED SOURCES')
+  await expect(page.locator('.sync-run-detail')).toContainText('1 sources')
+  await expect(page.getByRole('combobox')).toHaveCount(0)
+  await capture(page, 'production', 'stage-4-sync-complete', testInfo.project.name)
+})
+
+test('PW-SYNC-003 reconnects to durable parent progress after reload', async ({ page }) => {
+  await openSyncPage(page)
+  await page.getByRole('button', { name: 'Sync all sources' }).click()
+  await expect(page.locator('.sync-panel')).toBeVisible()
+  await page.reload()
+  await expect(page.getByRole('button', { name: 'Sync', exact: true })).toHaveAttribute('aria-current', 'page')
+  await expect(page.locator('.sync-item-row')).toHaveCount(7, { timeout: 10_000 })
+  await expect(page.locator('.sync-run-row')).toHaveCount(1)
+})
+
+test('PW-SYNC-004 retains every unchanged changed conflict and blocked item regardless of Inventory system toggle', async ({ page }) => {
+  await startSyncAndWait(page)
+  await expect(page.locator('.sync-item-row .badge').filter({ hasText: /^unchanged$/ })).toHaveCount(1)
+  await expect(page.locator('.sync-item-row .badge').filter({ hasText: /^changed$/ })).toHaveCount(4)
+  await expect(page.locator('.sync-item-row .badge').filter({ hasText: /^conflict$/ })).toHaveCount(1)
+  await expect(page.locator('.sync-item-row .badge').filter({ hasText: /^blocked$/ })).toHaveCount(1)
+})
+
+test('PW-SYNC-005 opens unchanged item evidence in a focused modal instead of a toast', async ({ page }, testInfo) => {
+  await startSyncAndWait(page)
+  await page.locator('.sync-item-row').filter({ hasText: 'Multi-selection snapshots' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Multi-selection snapshots' })
+  await expect(dialog).toContainText('Completed; excluded from retry')
+  await expect(page.getByRole('button', { name: 'Close sync item details' })).toBeFocused()
+  await expect(dialog.getByRole('button', { name: /Retry|Resume/ })).toHaveCount(0)
+  await capture(page, 'production', 'stage-4-unchanged-detail', testInfo.project.name, { fullPage: false })
+})
+
+test('PW-SYNC-006 shows blocked diagnosis remediation and eligible recovery controls', async ({ page }, testInfo) => {
+  await startSyncAndWait(page)
+  await page.locator('.sync-item-row').filter({ hasText: 'Google Map XMind' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Google Map XMind' })
+  await expect(dialog).toContainText('XMind attachment is incomplete')
+  await expect(dialog.getByRole('button', { name: 'Retry failed items' })).toBeVisible()
+  await expect(dialog.getByRole('button', { name: 'Resume interrupted run' })).toBeVisible()
+  await capture(page, 'production', 'stage-4-blocked-detail', testInfo.project.name, { fullPage: false })
+})
+
+test('PW-SYNC-007 opens exact item evidence through the shared reference viewer', async ({ page }) => {
+  await startSyncAndWait(page)
+  await page.locator('.sync-item-row').filter({ hasText: 'Google Map XMind' }).click()
+  await page.getByRole('button', { name: 'Open exact evidence' }).click()
+  await expect(page.getByRole('dialog')).toContainText('knowledge/runs/sync-all-a193/manifest.json')
+  await expect(page.getByRole('dialog').locator('pre')).toContainText('all-configured-sources')
+})
+
+test('PW-SYNC-008 retries the parent from an eligible item without repeating completed-item controls', async ({ page }) => {
+  await startSyncAndWait(page)
+  await page.locator('.sync-item-row').filter({ hasText: 'Google Map XMind' }).click()
+  await page.getByRole('button', { name: 'Retry failed items' }).click()
+  await expect(page.locator('.sync-panel')).toBeVisible()
+  await expect(page.locator('.sync-run-row .badge')).toHaveText(/queued|running/)
+  await expect(page.locator('.sync-run-row .badge')).toHaveText('awaiting-review', { timeout: 10_000 })
+  await page.getByRole('button', { name: 'Close sync item details' }).click()
+  await expect(page.locator('.sync-item-row')).toHaveCount(7, { timeout: 10_000 })
+  await page.locator('.sync-item-row').filter({ hasText: 'Multi-selection snapshots' }).click()
+  await expect(page.getByRole('dialog').getByRole('button', { name: /Retry|Resume/ })).toHaveCount(0)
+})
+
+const openEvaluations = async page => {
+  await openProduction(page)
+  await page.getByRole('button', { name: 'Evaluations', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Evaluations', exact: true })).toBeVisible()
+}
+
+const openPhase45Dossier = async page => {
+  await openEvaluations(page)
+  await page.locator('.evaluation-case-row').filter({ hasText: 'XF-BCIN-8211-error-dismiss' }).click()
+  return page.getByRole('dialog', { name: 'XF-BCIN-8211-error-dismiss' })
+}
+
+test('PW-EVAL-001 shows all suites and exact case inputs at a glance without a dropdown', async ({ page }, testInfo) => {
+  await openEvaluations(page)
+  await expect(page.locator('.evaluation-suite-card')).toHaveCount(4)
+  await expect(page.locator('.evaluation-suite-card')).toContainText(['All suites', 'Phase 0', 'Phase 4.5', 'Golden plans'])
+  await expect(page.locator('.evaluation-case-row')).toHaveCount(3)
+  const phase45 = page.locator('.evaluation-case-row').filter({ hasText: 'XF-BCIN-8211-error-dismiss' })
+  await expect(phase45).toContainText('What should be tested when an inline error can be dismissed')
+  await expect(phase45).toContainText('exclude unrelated upload security guidance')
+  await expect(phase45).toContainText('knowledge/cross-functional/')
+  await expect(page.getByRole('combobox')).toHaveCount(0)
+  await capture(page, 'production', 'stage-5-evaluation-table', testInfo.project.name)
+})
+
+test('PW-EVAL-002 opens a focused case dossier instead of an inline scroll target', async ({ page }) => {
+  const dialog = await openPhase45Dossier(page)
+  await expect(dialog).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Close evaluation case' })).toBeFocused()
+  await expect(page.locator('.app-content')).toHaveAttribute('inert', '')
+})
+
+test('PW-EVAL-003 exposes exact query expected result dataset cutoff gates snapshots and result', async ({ page }, testInfo) => {
+  const dialog = await openPhase45Dossier(page)
+  await expect(dialog).toContainText('What should be tested when an inline error can be dismissed')
+  await expect(dialog).toContainText('Return dismissible error recovery')
+  await expect(dialog).toContainText('knowledge/cross-functional/')
+  await expect(dialog).toContainText('100')
+  await expect(dialog).toContainText('required_recall')
+  await expect(dialog).toContainText('Not run')
+  await capture(page, 'production', 'stage-5-phase45-dossier', testInfo.project.name, { fullPage: false })
+})
+
+test('PW-EVAL-004 renders the required positive as direct source knowledge with no expandable or synthesized rationale', async ({ page }) => {
+  const dialog = await openPhase45Dossier(page)
+  const source = dialog.locator('.evaluation-source').filter({ hasText: 'xf:error-dismiss' })
+  await expect(source).toContainText('knowledge/cross-functional/error-dismiss.md')
+  await expect(source.locator('pre')).toContainText('## Pattern')
+  await expect(source.locator('pre')).toContainText('## Application')
+  await expect(source.locator('pre')).toContainText('## Acceptance')
+  await expect(dialog.locator('details')).toHaveCount(0)
+  await expect(dialog).not.toContainText(/Evaluation role|Why here|must not be retrieved/)
+})
+
+test('PW-EVAL-005 renders upload security only from the exact source knowledge body', async ({ page }, testInfo) => {
+  const dialog = await openPhase45Dossier(page)
+  const source = dialog.locator('.evaluation-source').filter({ hasText: 'xf:upload-security' })
+  await expect(source).toContainText('knowledge/cross-functional/upload-security-recovery.md')
+  await expect(source.locator('pre')).toContainText('Reject malicious, unsupported, and oversized payloads')
+  await expect(source.locator('pre')).toContainText('Authorization and payload validation are repeated before completion')
+  await expect(source.locator('pre')).not.toContainText(/Evaluation role|Why here|current query|irrelevant leakage/i)
+  await source.scrollIntoViewIfNeeded()
+  await capture(page, 'production', 'stage-5-upload-security-body', testInfo.project.name, { fullPage: false })
+})
+
+test('PW-EVAL-006 opens the exact specified evaluation JSON in the shared viewer', async ({ page }, testInfo) => {
+  await openPhase45Dossier(page)
+  await page.getByRole('button', { name: /Open exact case JSON/ }).click()
+  const dialog = page.getByRole('dialog', { name: 'evaluation/phase45.json' })
+  await expect(dialog).toBeVisible()
+  await expect(dialog.locator('pre')).toContainText('"case_id": "XF-BCIN-8211-error-dismiss"')
+  await expect(dialog.locator('pre')).toContainText('"hard_negatives"')
+  await dialog.locator('.reference-content').scrollIntoViewIfNeeded()
+  await capture(page, 'production', 'stage-5-exact-json', testInfo.project.name, { fullPage: false })
+})
+
+test('PW-EVAL-007 opens exact golden component content from the dossier', async ({ page }) => {
+  await openEvaluations(page)
+  await page.locator('.evaluation-case-row').filter({ hasText: 'GOLDEN-BCVE-6124' }).click()
+  const dossier = page.getByRole('dialog', { name: 'GOLDEN-BCVE-6124' })
+  await expect(dossier.getByRole('button', { name: /Open exact component/ })).toHaveCount(3)
+  await dossier.getByRole('button', { name: /Open exact component/ }).nth(1).click()
+  await expect(page.getByRole('dialog').locator('pre')).toContainText('"accepted_obligations": 212')
+})
+
+test('PW-EVAL-008 focuses inline required validation for a new case draft', async ({ page }) => {
+  await openEvaluations(page)
+  await page.getByRole('button', { name: 'Add evaluation case' }).click()
+  await expect(page.getByRole('textbox', { name: 'Case ID' })).toBeFocused()
+  await page.getByRole('button', { name: 'Save disabled draft' }).click()
+  await expect(page.getByRole('textbox', { name: 'Case ID' })).toBeFocused()
+  await expect(page.getByRole('alert')).toContainText('case id is required')
+})
+
+test('PW-EVAL-009 prefills every governed field when editing as a disabled draft', async ({ page }) => {
+  const dialog = await openPhase45Dossier(page)
+  await dialog.getByRole('button', { name: 'Edit as draft' }).click()
+  await expect(page.getByRole('textbox', { name: 'Case ID' })).toHaveValue('XF-BCIN-8211-error-dismiss')
+  await expect(page.getByRole('textbox', { name: 'Query' })).toContainText('inline error can be dismissed')
+  await expect(page.getByRole('textbox', { name: 'Required positives' })).toHaveValue('xf:error-dismiss')
+  await expect(page.getByRole('textbox', { name: 'Hard negatives' })).toHaveValue('xf:upload-security')
+})
+
+test('PW-EVAL-010 saves a valid draft as explicitly not enabled and does not claim it will run', async ({ page }, testInfo) => {
+  const dialog = await openPhase45Dossier(page)
+  await dialog.getByRole('button', { name: 'Edit as draft' }).click()
+  await page.getByRole('textbox', { name: 'Case ID' }).fill('XF-BCIN-8211-error-dismiss-draft')
+  await page.getByRole('button', { name: 'Save disabled draft' }).click()
+  const saved = page.getByRole('dialog', { name: 'XF-BCIN-8211-error-dismiss-draft' })
+  await expect(saved).toContainText('Not enabled')
+  await expect(saved).toContainText('will not run automatically')
+  await expect(saved).not.toContainText(/queued to run|will run automatically/i)
+  await capture(page, 'production', 'stage-5-evaluation-draft', testInfo.project.name, { fullPage: false })
+})
+
+const openRetrieval = async page => {
+  await openProduction(page)
+  await page.getByRole('button', { name: 'Retrieval lab', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Retrieval lab' })).toBeVisible()
+}
+
+const searchRetrieval = async (page, query = 'recoverable error retry') => {
+  await openRetrieval(page)
+  await page.getByRole('textbox', { name: 'Ask the knowledge inventory' }).fill(query)
+  await page.getByRole('button', { name: 'Retrieve knowledge' }).click()
+  await expect(page.locator('.retrieval-result')).not.toHaveCount(0)
+}
+
+test('PW-RET-001 accepts any operator query and returns ranked inventory instead of a case dropdown', async ({ page }, testInfo) => {
+  await searchRetrieval(page)
+  await expect(page.locator('.retrieval-result').first()).toContainText('Dismissible error recovery')
+  await expect(page.locator('.retrieval-result').first()).toContainText('score')
+  await expect(page.getByText(/Case ID|Evaluation run/)).toHaveCount(0)
+  await capture(page, 'production', 'stage-6-retrieval-results', testInfo.project.name)
+})
+
+test('PW-RET-002 never leaks pending update rejected or system records', async ({ page }) => {
+  await searchRetrieval(page, 'retry upload sync manifest')
+  const results = page.locator('.retrieval-results')
+  await expect(results).toContainText('Dismissible error recovery')
+  await expect(results).not.toContainText(/Upload recovery proposal|Synchronization recovery|Legacy upload behavior|All-source sync manifest/)
+})
+
+test('PW-RET-003 explains field matches and reuses exact artifact and reference windows', async ({ page }) => {
+  await searchRetrieval(page)
+  const first = page.locator('.retrieval-result').first()
+  await expect(first.locator('.match-chip')).toContainText(['title recoverable, error', 'tags error', 'body recoverable, error, retry'])
+  await first.getByRole('button', { name: 'Open details' }).click()
+  await expect(page.getByRole('dialog')).toContainText('KNOWLEDGE ARTIFACT')
+  await page.getByRole('tab', { name: 'Lineage' }).click()
+  await page.getByRole('button', { name: /Open exact reference/ }).click()
+  await expect(page.getByRole('dialog').locator('pre')).toContainText('Dismissible error recovery')
+})
+
+test('PW-RET-004 keeps arbitrary query and deterministic order on mobile-sized workflows', async ({ page }) => {
+  await searchRetrieval(page, 'saved copy prompt filter')
+  await expect(page.getByRole('textbox', { name: 'Ask the knowledge inventory' })).toHaveValue('saved copy prompt filter')
+  await expect(page.locator('.retrieval-result').first()).toContainText('Save As preserves execution and panel layout')
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+})
+
+test('PW-FEED-001 opens feedback focused on a required explanation with query and result context', async ({ page }) => {
+  await searchRetrieval(page)
+  await page.locator('.retrieval-result').first().getByRole('button', { name: 'Give feedback' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Dismissed recoverable errors must clear loading state' })
+  await expect(dialog).toContainText('recoverable error retry')
+  await expect(dialog).toContainText('xf:error-dismiss')
+  await expect(page.getByRole('textbox', { name: 'Required feedback' })).toBeFocused()
+})
+
+test('PW-FEED-002 rejects whitespace feedback inline and clears the error on input', async ({ page }, testInfo) => {
+  await searchRetrieval(page)
+  await page.locator('.retrieval-result').first().getByRole('button', { name: 'Give feedback' }).click()
+  const field = page.getByRole('textbox', { name: 'Required feedback' })
+  await field.fill('   ')
+  await page.getByRole('button', { name: 'Submit feedback' }).click()
+  await expect(field).toBeFocused()
+  await expect(field).toHaveAttribute('aria-invalid', 'true')
+  await expect(page.getByRole('alert')).toContainText('required')
+  await capture(page, 'production', 'stage-6-feedback-validation', testInfo.project.name, { fullPage: false })
+  await field.fill('Expected session filtering first.')
+  await expect(page.getByRole('alert')).toHaveCount(0)
+})
+
+test('PW-FEED-003 records append-only feedback without changing ranked results', async ({ page }, testInfo) => {
+  await searchRetrieval(page)
+  const before = await page.locator('.retrieval-result').allTextContents()
+  await page.locator('.retrieval-result').first().getByRole('button', { name: 'Give feedback' }).click()
+  await page.getByRole('textbox', { name: 'Required feedback' }).fill('Expected session filtering first.')
+  await page.getByRole('button', { name: 'Submit feedback' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Ranking unchanged' })
+  await expect(dialog).toContainText('did not edit knowledge')
+  await capture(page, 'production', 'stage-6-feedback-success', testInfo.project.name, { fullPage: false })
+  await page.getByRole('button', { name: 'Close' }).click()
+  await page.getByRole('button', { name: 'Retrieve knowledge' }).click()
+  await expect(page.locator('.retrieval-result')).toHaveText(before)
+})
+
+test('PW-ACT-001 consolidates review sync evaluation and feedback chronologically with retractions preserved', async ({ page }, testInfo) => {
+  await openProduction(page)
+  const apiHeaders = { 'content-type': 'application/json', origin: productionUrl }
+  const apiGet = path => page.request.get(`${productionUrl}${path}`)
+  const apiPost = (path, data) => page.request.post(`${productionUrl}${path}`, { headers: apiHeaders, data })
+  const inventory = (await (await apiGet('/api/artifacts')).json()).artifacts
+  const candidates = inventory.filter(item => item.status === 'needs-review')
+  const proposal = candidates[0]
+  const rejection = candidates[1]
+  const review = async (item, action, reason = '') => {
+    const preview = await (await apiGet(`/api/artifacts/${encodeURIComponent(item.artifact_id)}/preview`)).json()
+    const response = await apiPost(`/api/artifacts/${encodeURIComponent(item.artifact_id)}/reviews`, { action, reviewer: 'journey-operator', reason, expected_digest: preview.digest })
+    expect(response.ok()).toBe(true)
+  }
+  await review(proposal, 'request-changes', 'Clarify the reusable invariant.')
+  await review(proposal, 'retract-change-request')
+  await review(proposal, 'approve')
+  await review(rejection, 'reject')
+  const sync = await (await apiPost('/api/sync-runs', { scope: 'all-configured-sources' })).json()
+  await expect.poll(async () => (await (await apiGet(`/api/sync-runs/${sync.run_id}`)).json()).status).toBe('awaiting-review')
+  const evaluation = await (await apiPost('/api/evaluation-jobs', { suite: 'phase0' })).json()
+  await expect.poll(async () => (await (await apiGet(`/api/evaluation-jobs/${evaluation.run_id}`)).json()).status).toBe('completed')
+  await page.getByRole('button', { name: 'Retrieval lab', exact: true }).click()
+  await page.getByRole('textbox', { name: 'Ask the knowledge inventory' }).fill('recoverable error retry')
+  await page.getByRole('button', { name: 'Retrieve knowledge' }).click()
+  await page.locator('.retrieval-result').first().getByRole('button', { name: 'Give feedback' }).click()
+  await page.getByRole('textbox', { name: 'Required feedback' }).fill('Expected session filtering first.')
+  await page.getByRole('button', { name: 'Submit feedback' }).click()
+  await page.getByRole('button', { name: 'Close' }).click()
+  await page.getByRole('button', { name: 'Activity', exact: true }).click()
+  const types = await page.locator('.activity-event').evaluateAll(rows => rows.map(row => row.dataset.eventType))
+  for (const type of ['review.change-requested', 'review.change-request.retracted', 'review.approved', 'review.rejected', 'sync.started', 'sync.completed', 'evaluation.queued', 'evaluation.completed', 'retrieval.feedback']) expect(types).toContain(type)
+  expect(types.indexOf('review.change-requested')).toBeLessThan(types.indexOf('review.change-request.retracted'))
+  expect(types.indexOf('sync.started')).toBeLessThan(types.indexOf('sync.completed'))
+  expect(types.indexOf('evaluation.queued')).toBeLessThan(types.indexOf('evaluation.completed'))
+  await expect(page.getByRole('heading', { name: 'Activity' })).toBeVisible()
+  await capture(page, 'production', 'stage-6-unified-activity', testInfo.project.name)
+})

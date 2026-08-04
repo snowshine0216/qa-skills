@@ -1,14 +1,21 @@
 import { api } from './api.js'
+import { activateModal, deactivateModal } from './focusManager.js'
 import { render } from './render.js'
 import { applyTheme, nextTheme, readThemePreference, writeThemePreference } from './theme.js'
-import { deriveViewState } from './viewState.js'
+import { closeTopModal, createInitialState, deriveViewState, isInventorySearchShortcut, openModal } from './viewState.js'
 
 const node = document.querySelector('#app')
-let state = { view: 'overview', artifactSearch: '', releaseSearch: '', releaseFilter: 'all', theme: readThemePreference(globalThis), preview: null, hierarchyLabelMode: 'expanded', page: null, evalRun: null, evalCase: null, evaluationSuite: 'all', evaluationJobs: [], evaluationJob: null, retrieval: null, retrievalRun: '', retrievalCase: 'P0-document-object', sync: null, syncRuns: [], selectedSync: null, bundles: [], selectedBundle: null, reviewReason: '', glossary: { entries: [] }, glossaryDraft: { action: 'insert', abbreviation: '', expansion: '', reason: '' }, glossaryPreview: null, journey: [], journeyFilters: { type: '', run: '', artifact: '' }, message: '', error: '' }
+let state = createInitialState(readThemePreference(globalThis))
+state.view = sessionStorage.getItem('knowledge-ops-view') ?? state.view
 let syncTimer, evaluationTimer
 
 const draw = () => { state = deriveViewState(state); node.innerHTML = render(state) }
 const transition = patch => { state = { ...state, ...patch }; draw() }
+const restoreInput = ({ id, selectionStart, selectionEnd }) => {
+  const input = document.querySelector(`#${id}`)
+  input?.focus({ preventScroll: true })
+  if (input?.setSelectionRange && Number.isInteger(selectionStart)) input.setSelectionRange(selectionStart, selectionEnd)
+}
 const replaceSyncRun = run => { state.syncRuns = [run, ...state.syncRuns.filter(item => item.run_id !== run.run_id)] }
 const toggleTheme = () => {
   const theme = nextTheme(state.theme)
@@ -21,9 +28,9 @@ const protect = async operation => {
 }
 
 const load = async () => {
-  const [summary, releases, artifacts, evalInventory, evaluationJobs, feedback, syncRuns, bundles, glossary, journey] = await Promise.all([
-    api.summary(), api.releases(), api.artifacts(), api.evalRuns(), api.evaluationJobs(), api.feedback(), api.syncRuns(),
-    api.reviewBundles(), api.glossary(), api.journey(),
+  const [summary, releases, artifacts, evalInventory, evaluationJobs, evaluationCatalog, feedback, syncRuns, bundles, glossary, journey, syncScan] = await Promise.all([
+    api.summary(), api.releases(), api.artifacts(), api.evalRuns(), api.evaluationJobs(), api.evaluationSuites(), api.feedback(), api.syncRuns(),
+    api.reviewBundles(), api.glossary(), api.journey(), api.syncScan(),
   ])
   const defaultEvalRun = evalInventory.runs.find(run => run.suite === 'all') ?? evalInventory.runs[0]
   Object.assign(state, {
@@ -34,6 +41,7 @@ const load = async () => {
     evalState: evalInventory.state,
     evalDiagnostics: evalInventory.diagnostics,
     evaluationJobs: evaluationJobs.jobs,
+    evaluationCatalog,
     evaluationJob: evaluationJobs.jobs.find(job => ['queued', 'running'].includes(job.status)) ?? evaluationJobs.jobs[0] ?? null,
     retrievalRun: defaultEvalRun?.run_id ?? '',
     feedback: feedback.events,
@@ -42,6 +50,7 @@ const load = async () => {
     glossary,
     glossaryDraft: { action: 'insert', abbreviation: '', expansion: '', reason: '', expected_digest: glossary.digest },
     journey: journey.events,
+    syncScan,
   })
   state.page = state.release.pages[0]
   state.syncRuns = syncRuns.runs
@@ -112,12 +121,165 @@ const chooseGlossaryAction = (action, abbreviation) => {
   transition({ glossaryDraft: { action, abbreviation, expansion: entry?.expansion ?? '', reason: '', expected_digest: state.glossary.digest }, glossaryPreview: null })
 }
 
+const focusInventorySearch = () => {
+  state = { ...state, view: 'inventory' }
+  sessionStorage.setItem('knowledge-ops-view', 'inventory')
+  draw()
+  document.querySelector('#inventory-search')?.focus({ preventScroll: true })
+}
+
+const showHelp = trigger => {
+  state = openModal(state, { id: 'help', triggerId: trigger.id, scrollY: globalThis.scrollY })
+  draw()
+  const dialog = document.querySelector('[role="dialog"]')
+  activateModal({ dialog, initialFocus: '#modal-close', trigger, scrollY: globalThis.scrollY })
+}
+
+const showArtifact = async (trigger, id) => {
+  try {
+    state.error = ''
+    const artifact = await api.preview(id)
+    state = openModal({ ...state, inventory: { ...state.inventory, selectedArtifactId: id } }, { id: 'artifact', artifact, tab: 'summary', triggerId: trigger.id, scrollY: globalThis.scrollY })
+    draw()
+    activateModal({ dialog: document.querySelector('[role="dialog"]'), initialFocus: '#modal-close', trigger, scrollY: globalThis.scrollY })
+  } catch (error) { state.error = error.message; draw() }
+}
+
+const showReference = async (trigger, id) => {
+  try {
+    state.error = ''
+    const reference = await api.reference(id)
+    state = openModal(state, { id: 'reference', reference, triggerId: trigger.id, scrollY: globalThis.scrollY })
+    draw()
+    activateModal({ dialog: document.querySelector('[role="dialog"]'), initialFocus: '#modal-close', trigger, scrollY: globalThis.scrollY })
+  } catch (error) { state.error = error.message; draw() }
+}
+
+const showEvaluationCase = async (trigger, id) => {
+  try {
+    state.error = ''
+    const dossier = await api.evaluationCase(id)
+    state = openModal(state, { id: 'evaluation-case', dossier, triggerId: trigger.id, scrollY: globalThis.scrollY })
+    draw()
+    activateModal({ dialog: document.querySelector('[role="dialog"]'), initialFocus: '#modal-close', trigger, scrollY: globalThis.scrollY })
+  } catch (error) { state.error = error.message; draw() }
+}
+
+const draftFrom = item => ({
+  case_id: item?.case_id ?? '', suite: item?.suite ?? 'phase45', query: item?.query ?? '', dataset: item?.dataset ?? '',
+  expected_result: item?.expected_result ?? '', required_positives: (item?.required_positives ?? []).join(', '),
+  hard_negatives: (item?.hard_negatives ?? []).join(', '), gates: JSON.stringify(item?.gates ?? { recall: 1 }, null, 2),
+})
+
+const showEvaluationDraft = (trigger, caseId) => {
+  const source = state.evaluationCatalog.cases.find(item => item.case_id === caseId)
+  state = openModal(state, { id: 'evaluation-draft', draft: draftFrom(source), editing: Boolean(source), triggerId: trigger.id || 'add-evaluation-case', scrollY: globalThis.scrollY })
+  draw()
+  activateModal({ dialog: document.querySelector('[role="dialog"]'), initialFocus: '#eval-draft-case_id', trigger, scrollY: globalThis.scrollY })
+}
+
+const saveEvaluationDraft = async () => {
+  const modal = state.modalStack.at(-1)
+  const required = ['case_id', 'query', 'dataset', 'expected_result']
+  const missing = required.find(key => !modal.draft[key]?.trim())
+  if (missing) { patchTopModal({ error: `${missing.replaceAll('_', ' ')} is required.`, errorField: missing }); document.querySelector(`#eval-draft-${missing}`)?.focus(); return }
+  let gates
+  try { gates = JSON.parse(modal.draft.gates) } catch { patchTopModal({ error: 'Objective gates must be valid JSON.', errorField: 'gates' }); document.querySelector('#eval-draft-gates')?.focus(); return }
+  try {
+    const split = value => value.split(',').map(item => item.trim()).filter(Boolean)
+    const saved = await api.saveEvaluationDraft({ ...modal.draft, required_positives: split(modal.draft.required_positives), hard_negatives: split(modal.draft.hard_negatives), gates })
+    patchTopModal({ saved, error: '', errorField: '' })
+    document.querySelector('#modal-close')?.focus()
+  } catch (error) { patchTopModal({ error: error.message, errorField: '' }) }
+}
+
+const retrieve = async () => protect(async () => { state.retrieval = await api.retrieve({ query: state.retrievalQuery, limit: state.retrievalLimit }) })
+
+const showRetrievalFeedback = (trigger, id) => {
+  const result = state.retrieval?.results.find(item => item.artifact_id === id)
+  if (!result) return
+  state = openModal(state, { id: 'retrieval-feedback', result, query: state.retrieval.query, note: '', error: '', triggerId: trigger.id, scrollY: globalThis.scrollY })
+  draw()
+  activateModal({ dialog: document.querySelector('[role="dialog"]'), initialFocus: '#retrieval-feedback-note', trigger, scrollY: globalThis.scrollY })
+}
+
+const submitRetrievalFeedback = async () => {
+  const modal = state.modalStack.at(-1)
+  if (!modal.note?.trim()) { patchTopModal({ error: 'Feedback is required.' }); document.querySelector('#retrieval-feedback-note')?.focus(); return }
+  try {
+    const saved = await api.retrievalFeedback({ query: modal.query, result_id: modal.result.artifact_id, result_digest: modal.result.digest, reviewer: 'local-operator', note: modal.note })
+    state.journey = (await api.journey()).events
+    patchTopModal({ saved, error: '' })
+    document.querySelector('#modal-close')?.focus()
+  } catch (error) { patchTopModal({ error: error.message }) }
+}
+
+const patchTopModal = patch => { const top = state.modalStack.at(-1); state = { ...state, modalStack: [...state.modalStack.slice(0, -1), { ...top, ...patch }] }; draw() }
+
+const applyReviewResult = async (result, focusSelector) => {
+  const top = state.modalStack.at(-1)
+  const status = result.review.status
+  const artifact = { ...top.artifact, status, review: result.review }
+  state = {
+    ...state,
+    artifacts: state.artifacts.map(item => item.artifact_id === artifact.artifact_id ? { ...item, status } : item),
+    journey: (await api.journey()).events,
+    modalStack: [...state.modalStack.slice(0, -1), { ...top, artifact, reviewMode: null, reviewReason: '', reviewError: '' }],
+    message: result.event.summary,
+  }
+  draw()
+  if (focusSelector) document.querySelector(focusSelector)?.focus()
+}
+
+const submitArtifactReview = async (action, reason = '') => {
+  try {
+    state.error = ''
+    const artifact = state.modalStack.at(-1).artifact
+    const result = await api.reviewArtifact(artifact.artifact_id, { action, reviewer: 'local-operator', reason, expected_digest: artifact.digest })
+    await applyReviewResult(result, action === 'request-changes' ? '#retract-change-request' : '#modal-close')
+  } catch (error) { state.error = error.message; draw() }
+}
+
+const dismissModal = () => {
+  if (!state.modalStack.length) return
+  const closing = state.modalStack.at(-1)
+  state = closeTopModal(state)
+  const selectedRowId = state.view === 'inventory' && state.inventory.selectedArtifactId ? `artifact-${state.inventory.selectedArtifactId.replaceAll(':', '-')}` : null
+  const restoreId = !state.modalStack.length && selectedRowId ? selectedRowId : closing.triggerId
+  draw()
+  deactivateModal()
+  if (restoreId) globalThis.setTimeout(() => document.getElementById(restoreId)?.focus({ preventScroll: true }), 0)
+}
+
 node.addEventListener('click', event => {
   const button = event.target.closest('[data-action]')
   if (!button) return
   const action = button.dataset.action
-  if (action === 'nav') { state.view = button.dataset.view; draw(); return }
+  if (action === 'nav') { state.view = button.dataset.view; sessionStorage.setItem('knowledge-ops-view', state.view); draw(); return }
   if (action === 'theme') return toggleTheme()
+  if (action === 'focus-search') return focusInventorySearch()
+  if (action === 'help') return showHelp(button)
+  if (action === 'close-modal') return dismissModal()
+  if (action === 'open-artifact') return showArtifact(button, button.dataset.id)
+  if (action === 'open-reference') return showReference(button, button.dataset.id)
+  if (action === 'evaluation-case') return showEvaluationCase(button, button.dataset.id)
+  if (action === 'open-evaluation-draft') return showEvaluationDraft(button, button.dataset.caseId)
+  if (action === 'save-evaluation-draft') return saveEvaluationDraft()
+  if (action === 'open-retrieval-feedback') return showRetrievalFeedback(button, button.dataset.id)
+  if (action === 'submit-retrieval-feedback') return submitRetrievalFeedback()
+  if (action === 'artifact-tab') {
+    const top = state.modalStack.at(-1)
+    state = { ...state, modalStack: [...state.modalStack.slice(0, -1), { ...top, tab: button.dataset.tab }] }
+    draw(); return
+  }
+  if (action === 'show-change-request') { patchTopModal({ reviewMode: 'request', reviewReason: '', reviewError: '' }); document.querySelector('#change-request-reason')?.focus(); return }
+  if (action === 'cancel-change-request') return patchTopModal({ reviewMode: null, reviewReason: '', reviewError: '' })
+  if (action === 'submit-change-request') {
+    const top = state.modalStack.at(-1)
+    if (!(top.reviewReason ?? '').trim()) { patchTopModal({ reviewError: 'A change request is required.' }); document.querySelector('#change-request-reason')?.focus(); return }
+    return submitArtifactReview('request-changes', top.reviewReason)
+  }
+  if (action === 'artifact-review') return submitArtifactReview(button.dataset.reviewAction)
   if (action === 'release-filter') return transition({ releaseFilter: button.dataset.filter })
   if (action === 'reset-release-filter') return transition({ releaseSearch: '', releaseFilter: 'all' })
   if (action === 'page') { state.page = state.release.pages.find(page => page.page_id === button.dataset.id); state.preview = null; draw(); return }
@@ -145,6 +307,13 @@ node.addEventListener('click', event => {
   })
   if (action === 'eval-run') return selectRun(button.dataset.id)
   if (action === 'sync-run') return protect(async () => { state.selectedSync = await api.syncRun(button.dataset.id) })
+  if (action === 'scan-sync') return protect(async () => { state.syncScan = await api.syncScan(); state.message = `Scanned ${state.syncScan.configured_count} configured sources without writing knowledge.` })
+  if (action === 'sync-item') {
+    const item = state.selectedSync?.items?.find(candidate => candidate.item_id === button.dataset.id)
+    if (!item) return
+    state = openModal(state, { id: 'sync-item', item, run: state.selectedSync, triggerId: button.id, scrollY: globalThis.scrollY })
+    draw(); activateModal({ dialog: document.querySelector('[role="dialog"]'), initialFocus: '#modal-close', trigger: button, scrollY: globalThis.scrollY }); return
+  }
   if (action === 'hierarchy-label-mode') return transition({ hierarchyLabelMode: button.dataset.mode })
   if (action === 'eval-case') return protect(async () => { state.evalCase = await api.evalCase(state.evalRun.run_id, button.dataset.id); state.evalArtifact = null })
   if (action === 'eval-artifact') return protect(async () => { state.evalArtifact = await api.evalArtifact(state.evalRun.run_id, button.dataset.kind); state.evalCase = null })
@@ -158,6 +327,7 @@ node.addEventListener('click', event => {
     state.message = state.evalRuns.length ? `Loaded ${state.evalRuns.length} evaluation runs.` : 'Evaluation has not been run yet.'
   })
   if (action === 'run-evaluation') return protect(async () => {
+    state.evaluationSuite = button.dataset.suite ?? 'all'
     state.evaluationJob = await api.startEvaluation(state.evaluationSuite)
     replaceEvaluationJob(state.evaluationJob)
     state.message = `Offline ${state.evaluationSuite} evaluation queued.`
@@ -166,29 +336,50 @@ node.addEventListener('click', event => {
   if (action === 'open-usage') return transition({ view: 'usage' })
   if (action === 'open-reviews') return transition({ view: 'reviews' })
   if (action === 'sync') return protect(async () => {
-    state.sync = await api.startSync(state.release)
+    state.sync = await api.startSync()
     replaceSyncRun(state.sync)
     state.selectedSync = state.sync
     state.message = ''
     pollSync()
   })
-  if (action === 'resume-sync') return protect(async () => { state.sync = await api.resumeSync(state.sync.run_id); replaceSyncRun(state.sync); pollSync() })
-  if (action === 'retry-sync') return protect(async () => { state.sync = await api.retrySync(state.sync.run_id); replaceSyncRun(state.sync); pollSync() })
+  if (action === 'resume-sync') return protect(async () => { state.sync = await api.resumeSync((state.selectedSync ?? state.sync).run_id); replaceSyncRun(state.sync); pollSync() })
+  if (action === 'retry-sync') return protect(async () => { state.sync = await api.retrySync((state.selectedSync ?? state.sync).run_id); replaceSyncRun(state.sync); pollSync() })
   if (action === 'feedback') return protect(async () => {
     const note = document.querySelector('#feedback-note')?.value ?? ''
     const saved = await api.addFeedback({ action: 'feedback', artifact_id: state.preview.artifact_id, artifact_digest: state.preview.digest, reviewer: 'local-operator', note })
     state.feedback = [...state.feedback, saved.event]; state.message = `Feedback queued for ${state.preview.digest}; apply-feedback remains required.`
   })
-  if (action === 'replay') return protect(async () => {
-    state.retrievalRun = document.querySelector('#retrieval-run').value
-    state.retrievalCase = document.querySelector('#retrieval-case').value
-    state.retrieval = await api.replay({ run_id: state.retrievalRun, case_id: state.retrievalCase })
-  })
+})
+
+node.addEventListener('submit', event => {
+  if (!event.target.matches('[data-action="retrieve"]')) return
+  event.preventDefault()
+  retrieve()
 })
 
 node.addEventListener('input', event => {
   const inputId = event.target.id
+  const focus = { id: inputId, selectionStart: event.target.selectionStart, selectionEnd: event.target.selectionEnd }
   if (inputId === 'artifact-search') state = { ...state, artifactSearch: event.target.value }
+  else if (inputId === 'inventory-search') state = { ...state, inventory: { ...state.inventory, query: event.target.value } }
+  else if (inputId === 'change-request-reason') {
+    const top = state.modalStack.at(-1)
+    state = { ...state, modalStack: [...state.modalStack.slice(0, -1), { ...top, reviewReason: event.target.value, reviewError: '' }] }
+    draw(); restoreInput(focus); return
+  }
+  else if (inputId.startsWith('eval-draft-')) {
+    const top = state.modalStack.at(-1)
+    const key = inputId.slice('eval-draft-'.length)
+    state = { ...state, modalStack: [...state.modalStack.slice(0, -1), { ...top, draft: { ...top.draft, [key]: event.target.value }, error: '', errorField: '' }] }
+    draw(); restoreInput(focus); return
+  }
+  else if (inputId === 'retrieval-feedback-note') {
+    const top = state.modalStack.at(-1)
+    state = { ...state, modalStack: [...state.modalStack.slice(0, -1), { ...top, note: event.target.value, error: '' }] }
+    draw(); restoreInput(focus); return
+  }
+  else if (inputId === 'retrieval-query') { state = { ...state, retrievalQuery: event.target.value }; return }
+  else if (inputId === 'activity-query') state = { ...state, activityQuery: event.target.value }
   else if (inputId === 'release-search') state = { ...state, releaseSearch: event.target.value }
   else if (inputId === 'evaluation-suite') state = { ...state, evaluationSuite: event.target.value }
   else if (inputId === 'review-reason') { state = { ...state, reviewReason: event.target.value }; return }
@@ -198,7 +389,26 @@ node.addEventListener('input', event => {
   }
   else return
   draw()
-  document.querySelector(`#${inputId}`)?.focus()
+  restoreInput(focus)
+})
+
+node.addEventListener('change', event => {
+  const fields = { 'inventory-status': 'status', 'inventory-type': 'type', 'inventory-sort': 'sort' }
+  if (fields[event.target.id]) state = { ...state, inventory: { ...state.inventory, [fields[event.target.id]]: event.target.value } }
+  else if (event.target.id === 'include-system') state = { ...state, inventory: { ...state.inventory, includeSystem: event.target.checked } }
+  else if (event.target.id === 'eval-draft-suite') {
+    const top = state.modalStack.at(-1)
+    state = { ...state, modalStack: [...state.modalStack.slice(0, -1), { ...top, draft: { ...top.draft, suite: event.target.value } }] }
+  }
+  else if (event.target.id === 'retrieval-limit') state = { ...state, retrievalLimit: Number(event.target.value) }
+  else if (event.target.id === 'activity-type') state = { ...state, activityType: event.target.value }
+  else return
+  draw()
+})
+
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && state.modalStack.length) { event.preventDefault(); dismissModal(); return }
+  if (isInventorySearchShortcut(event) && !state.modalStack.length) { event.preventDefault(); focusInventorySearch() }
 })
 
 load().catch(error => { node.innerHTML = `<p class="error">Dashboard failed to load: ${error.message}</p>` })

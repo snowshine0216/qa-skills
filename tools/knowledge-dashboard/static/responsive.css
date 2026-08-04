@@ -1,0 +1,18 @@
+@media (max-width: 680px) {
+  body { overflow-x: hidden; }
+  .shell { border: 1px solid var(--line); border-radius: 18px; }
+  .topbar { align-items: stretch; flex-direction: column; padding: 16px 20px; }
+  .brand-copy { align-items: center; flex-direction: row; gap: 8px; }
+  .top-status { display: flex; width: 100%; justify-content: flex-start; flex-wrap: nowrap; }
+  .global-search { min-width: 0; width: auto; flex: 1; }
+  .nav { padding: 8px 20px; flex-wrap: wrap; overflow-x: visible; }
+  main { min-height: calc(100vh - 139px); padding: 18px 14px 24px; }
+  .modal-layer { position: fixed; align-items: end; padding: 8px; }
+  .dialog { width: 100%; max-height: calc(100vh - 16px); border-radius: 14px 14px 10px 10px; }
+  .help-flow article { grid-template-columns: 1fr; gap: 14px; }
+}
+@media(max-width:760px){.inventory-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.inventory-controls{grid-template-columns:1fr}.inventory-controls>*{grid-column:1}.system-toggle{align-items:flex-start;flex-direction:column}.inventory-row{grid-template-columns:minmax(0,1fr) auto}.row-path{grid-column:1/-1}.artifact-dialog,.reference-dialog{width:calc(100vw - .75rem);max-height:calc(100vh - .75rem)}.dialog-tabs{overflow-x:auto}.detail-grid{grid-template-columns:1fr}.exact-toolbar{align-items:flex-start;flex-direction:column}}
+@media(max-width:760px){.sync-layout{grid-template-columns:1fr}.sync-scan,.sync-run-detail>header{align-items:flex-start;flex-direction:column}.sync-item-row{grid-template-columns:minmax(0,1fr) auto}.sync-item-row>span:nth-child(3){grid-column:1/-1}}
+@media(max-width:900px){.evaluation-suites{grid-template-columns:repeat(2,minmax(0,1fr))}.evaluation-case-row{grid-template-columns:1fr auto}.evaluation-case-row>span:not(.case-identity):not(:last-child){grid-column:1/-1}.evaluation-history>div:not(.title-row){grid-template-columns:1fr}.evaluation-source header{align-items:flex-start;flex-direction:column}.evaluation-dialog,.draft-dialog{width:calc(100vw - .75rem);max-height:calc(100vh - .75rem)}}
+@media(max-width:560px){.evaluation-suites,.evaluation-draft-form{grid-template-columns:1fr}.evaluation-draft-form>*{grid-column:1}.evaluation-page>.title-row{align-items:flex-start;flex-direction:column}}
+@media(max-width:760px){.retrieval-query{grid-template-columns:1fr}.retrieval-result{grid-template-columns:48px minmax(0,1fr)}.result-actions{grid-column:1/-1;justify-content:flex-end}.activity-controls{grid-template-columns:1fr}.feedback-context{grid-template-columns:1fr}.feedback-dialog{width:calc(100vw - .75rem)}}

@@ -1,4 +1,4 @@
-:root { font-family: "Avenir Next", "Gill Sans", sans-serif; background: var(--canvas); color: var(--ink); }
+:root { font-family: "Bricolage Grotesque", sans-serif; background: var(--canvas); color: var(--ink); }
 * { box-sizing: border-box; }
 body { margin: 0; min-width: 320px; background: radial-gradient(circle at 18% -16%, var(--canvas-glow), transparent 38%), var(--canvas); }
 button, input, textarea, select { font: inherit; }
@@ -15,7 +15,8 @@ button.primary:hover { background: var(--blue); }
 .brand, .top-status, .title-row, .preview-head, .section-heading, .sync-panel > div { display: flex; align-items: center; justify-content: space-between; gap: 9px; }
 .brand { justify-content: flex-start; letter-spacing: .01em; }
 .brand small, .brand strong { display: block; }
-.brand small { color: var(--muted); font-size: 11px; }
+.brand strong { font-weight: 500; }
+.brand small { color: var(--muted); font-size: 13px; }
 .brand-mark { display: grid; width: 32px; height: 32px; place-items: center; border: 1px solid color-mix(in srgb, var(--blue) 45%, var(--line)); border-radius: 7px; color: var(--on-accent); background: linear-gradient(145deg, var(--blue-strong), var(--brand-gradient-end)); font: 700 16px "Iowan Old Style", serif; }
 .theme-toggle { display: grid; width: 34px; height: 32px; place-items: center; padding: 0; color: var(--blue); font-size: 16px; }
 .theme-toggle[aria-pressed='true'] { color: var(--amber); background: var(--amber-soft); }
@@ -25,11 +26,11 @@ button.primary:hover { background: var(--blue); }
 .nav button[aria-current='page']::after { position: absolute; right: 0; bottom: -1px; left: 0; height: 2px; content: ""; background: var(--blue); }
 main { padding: 16px; }
 h1, h2, h3 { color: var(--ink); letter-spacing: -.015em; }
-h1 { margin: 2px 0; font: 650 clamp(24px, 2.2vw, 34px)/1.08 "Iowan Old Style", "Palatino Linotype", serif; }
+h1 { margin: 2px 0; font: 500 clamp(24px, 2.2vw, 34px)/1.08 "Bricolage Grotesque", sans-serif; }
 h2 { margin: 2px 0 8px; font-size: 17px; }
 h3 { margin: 15px 0 7px; font-size: 13px; }
 p { line-height: 1.45; }
-.eyebrow { margin: 0; color: var(--blue); font: 700 10px ui-monospace, monospace; letter-spacing: .12em; overflow-wrap: anywhere; }
+.eyebrow { margin: 0; color: var(--blue); font: 400 16px "Source Code Pro", ui-monospace, monospace; letter-spacing: .08em; text-transform: uppercase; overflow-wrap: anywhere; }
 .title-row { align-items: flex-start; margin-bottom: 12px; }
 .title-row p { margin: 4px 0; color: var(--muted); font-size: 12px; }
 .section-heading { align-items: flex-end; margin-bottom: 9px; }
@@ -111,7 +112,7 @@ button.link span, button.link strong { display: block; }
 .artifact-choice code { max-width: 52%; overflow: hidden; color: var(--muted); text-overflow: ellipsis; white-space: nowrap; }
 .preview { margin-top: 11px; padding-top: 11px; border-top: 1px solid var(--line); }
 .preview h3 { margin: 2px 0; overflow-wrap: anywhere; }
-code, pre { font-family: ui-monospace, "SFMono-Regular", monospace; }
+code, pre, kbd { font-family: "Source Code Pro", ui-monospace, monospace; }
 code { overflow-wrap: anywhere; color: var(--blue); }
 pre { max-height: 350px; padding: 10px; overflow: auto; border: 1px solid var(--line); border-radius: 6px; background: var(--surface-2); color: var(--ink); font-size: 10px; white-space: pre-wrap; overflow-wrap: anywhere; }
 dl div { display: grid; grid-template-columns: 65px 1fr; gap: 6px; margin: 4px 0; font-size: 11px; }

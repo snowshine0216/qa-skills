@@ -1,4 +1,25 @@
 const DISPOSITIONS = new Set(['staged', 'approved', 'rejected', 'not-eligible', 'needs-review'])
+export const NAVIGATION_IDS = Object.freeze(['inventory', 'sync', 'evaluation', 'retrieval', 'activity'])
+
+export const createInitialState = theme => ({
+  view: 'inventory', theme, modalStack: [], artifactSearch: '', releaseSearch: '', releaseFilter: 'all',
+  inventory: { query: '', status: 'all', type: 'all', sort: 'recent', includeSystem: false, selectedArtifactId: null },
+  preview: null, hierarchyLabelMode: 'expanded', page: null, evalRun: null, evalCase: null,
+  evaluationSuite: 'all', evaluationJobs: [], evaluationJob: null, retrieval: null, retrievalQuery: '', retrievalLimit: 5,
+  evaluationCatalog: { suites: [], cases: [] },
+  retrievalRun: '', retrievalCase: 'P0-document-object', sync: null, syncRuns: [], selectedSync: null,
+  bundles: [], selectedBundle: null, reviewReason: '', glossary: { entries: [] },
+  glossaryDraft: { action: 'insert', abbreviation: '', expansion: '', reason: '' },
+  glossaryPreview: null, journey: [], journeyFilters: { type: '', run: '', artifact: '' },
+  activityType: '', activityQuery: '',
+  message: '', error: '',
+})
+
+export const openModal = (state, modal) => ({ ...state, modalStack: [...(state.modalStack ?? []), { ...modal }] })
+
+export const closeTopModal = state => ({ ...state, modalStack: (state.modalStack ?? []).slice(0, -1) })
+
+export const isInventorySearchShortcut = event => (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k'
 
 const pageSearchValues = page => [
   page.feature_key,
@@ -42,6 +63,19 @@ export const deriveViewState = state => {
   const page = selectVisiblePage(filteredPages, state.page)
   const selectionChanged = page?.page_id !== state.page?.page_id
   const releaseFilterCounts = Object.fromEntries(['all', 'attention', 'resolved'].map(filter => [filter, filterReleasePages(pages, '', filter).length]))
+  const inventoryQuery = normalizeSearchText(state.inventory?.query)
+  const inventoryMatches = artifacts.filter(item => (
+    (state.inventory?.includeSystem || item.category !== 'system')
+    && (state.inventory?.status === 'all' || item.status === state.inventory?.status)
+    && (state.inventory?.type === 'all' || item.category === state.inventory?.type)
+    && (!inventoryQuery || includesQuery([item.title, item.source, item.artifact_id, item.path, ...(item.tags ?? [])], inventoryQuery))
+  ))
+  const sortedOperators = inventoryMatches.filter(item => item.category !== 'system').toSorted((left, right) => state.inventory?.sort === 'title'
+    ? left.title.localeCompare(right.title)
+    : state.inventory?.sort === 'status' ? left.status.localeCompare(right.status) || left.title.localeCompare(right.title) : String(right.updated_at ?? '').localeCompare(String(left.updated_at ?? '')))
+  const sortedSystems = inventoryMatches.filter(item => item.category === 'system').toSorted((left, right) => left.title.localeCompare(right.title))
+  const visibleInventory = [...sortedSystems, ...sortedOperators]
+  const selectedArtifactId = visibleInventory.some(item => item.artifact_id === state.inventory?.selectedArtifactId) ? state.inventory.selectedArtifactId : null
   return {
     ...state,
     artifactKinds: countBy(artifacts, artifact => artifact.kind),
@@ -51,5 +85,14 @@ export const deriveViewState = state => {
     releaseFilterCounts,
     page,
     preview: selectionChanged ? null : state.preview ?? null,
+    visibleInventory,
+    inventory: { ...state.inventory, selectedArtifactId },
+    inventoryCounts: {
+      operator: artifacts.filter(item => item.category !== 'system').length,
+      system: artifacts.filter(item => item.category === 'system').length,
+      processed: artifacts.filter(item => item.status === 'processed').length,
+      needsReview: artifacts.filter(item => item.status === 'needs-review').length,
+      needsUpdate: artifacts.filter(item => item.status === 'needs-update').length,
+    },
   }
 }

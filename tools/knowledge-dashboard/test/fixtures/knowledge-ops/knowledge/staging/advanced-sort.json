@@ -1,0 +1,17 @@
+{
+  "article": {
+    "body_path": "staging/advanced-sort.md",
+    "body_preview": "# Column-axis metric sorting in Advanced Sort\n\nAdvanced Sort may order metrics on the column axis while preserving the selected attribute hierarchy. Sorting applies to visible metric values and remains stable after reopen.\n\nSubtotal and null-value behavior still require a reusable invariant.",
+    "status": "staging",
+    "title": "Column-axis metric sorting in Advanced Sort",
+    "type": "domain"
+  },
+  "classification": {
+    "class": "concise-domain-proposal",
+    "evidence": ["BCIN-8337"]
+  },
+  "disposition": {
+    "kind": "update",
+    "reason": "review required before retrieval eligibility"
+  }
+}

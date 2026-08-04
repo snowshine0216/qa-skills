@@ -4,6 +4,8 @@ export const normalizeTheme = value => value === 'light' ? 'light' : 'dark'
 
 export const nextTheme = theme => normalizeTheme(theme) === 'dark' ? 'light' : 'dark'
 
+export const themeToggleLabel = theme => `Switch to ${nextTheme(theme)} theme`
+
 export const readStoredTheme = storage => {
   try { return normalizeTheme(storage?.getItem(THEME_STORAGE_KEY)) } catch { return 'dark' }
 }
