@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "run_id": "sync-all-a193",
+  "scope": "all-configured-sources",
+  "release_filter": null,
+  "counts": {
+    "discovered": 7,
+    "unchanged": 1,
+    "changed": 1,
+    "conflicts": 1,
+    "blocked": 1
+  },
+  "blocked_items": [
+    {
+      "source_id": "source-blocked",
+      "reason": "credentials unavailable"
+    }
+  ],
+  "bundle_digests": [
+    "sha256:fixture-source-bundle",
+    "sha256:fixture-result-bundle"
+  ],
+  "guards": [
+    "no-auto-approve",
+    "append-only-evidence"
+  ]
+}

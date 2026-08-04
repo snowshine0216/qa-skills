@@ -48,11 +48,7 @@ export async function emitObjectsManifest({ planPath, outputPath, featureId, bas
     return { written: false, reason: 'plan declares no fixtures required', fixturesRequired: false, dependencyClassification: 'not_requested' }
   }
 
-  // Pre-landing review: `baselinePath || planPath` would silently restore the
-  // livelock when a caller passes '' or null, because planPath at the
-  // finalization-companion step is the file that pass just rewrote. `undefined`
-  // is the documented default (every pre-existing caller omits it); anything
-  // else falsy is a programming error and says so.
+  // Only undefined defaults; another falsy value could restore the finalization livelock.
   if (baselinePath !== undefined && !baselinePath) {
     return {
       written: false,

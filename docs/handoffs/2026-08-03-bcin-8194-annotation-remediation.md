@@ -1,5 +1,17 @@
 # Handoff — BCIN-8194 annotation remediation
 
+## 2026-08-05 dashboard-regression continuation
+
+- Active plan: `docs/superpowers/plans/2026-08-03-bcin-8194-dashboard-regression-remediation.md`.
+- Stage 1 PR #626 and Stage 2 PR #628 are merged. Stage 3 implementation and verification are complete on `codex/bcin-8194-dashboard-regression-remediation-s3`; the remaining action is its reviewed PR and authorized merge to `main`.
+- Authoritative rerun: `/Users/xuyin/Documents/Repository/qa-skills/output/qa-plan-orchestrator/BCIN-8194/runs/20260804T150842Z-d00df121`; final report `pass`, zero violations, exit verifier 19/19, default attempt ceiling 5, maximum attempt 3.
+- Rejected reruns remain diagnostic only: `20260804T070954Z-978e2c00` exceeded the attempt ceiling; `20260804T121337Z-20db7926` exposed the pre-spawn Phase 0 request-persistence defect and passed only 15/19 checks.
+- Markdown verification opened every row in both the annotated archive and authoritative rerun before and after a dashboard restart: archived 70 served + 15 expected missing, fresh 60 served + 5 expected missing, zero unexpected failures and zero browser errors in all four sweeps.
+- Root cause of the critical UI escape: server and client halves were unit-tested independently, while the long-lived server reread a newly changed HTML client and returned old raw Markdown to code that assumed JSON. The new full asset-revision pin, content-type fallback, real openArtifact seam tests, all-Markdown sweeps, and restart replay cover that failure mode.
+- Requested accounting is visible and verified: every one of 14 phase headlines places walltime and input+output tokens after the disposition; Agent Calls explicitly labels Input tokens, Output tokens, Input + output tokens, Cache read tokens, Cache creation tokens, and Token source.
+- Post-merge gates: both ratchets; all three offline evaluations; 1,513 Vitest files / 17,714 tests; 151 Bats; isolation; cleanup 13/13; Chromium compatibility; and focused dashboard 391/391 pass.
+- Release target is `0.16.19.0` because upstream advanced through `0.16.18.0` during this run.
+
 ## Goal
 Resolve every item in the August 1 BCIN-8194 run annotation archive, then prove the fixes with a fresh normal-lane BCIN-8194 run using supplied local Figma frames. Plan: `docs/superpowers/plans/2026-08-03-bcin-8194-annotation-remediation.md`.
 
