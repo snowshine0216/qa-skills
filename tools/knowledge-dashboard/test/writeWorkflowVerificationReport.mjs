@@ -19,6 +19,7 @@ const validateInput = input => {
 export function buildVerificationReport(input) {
   validateInput(input)
   const sequence = `absent → ${input.imported.runs.length} imported → ${input.evaluation.run_id}`
+  const evaluationOutput = `<mainRoot>/output/knowledge-corpus/${input.evaluation.run_id}`
   const markdown = `# Final verification — QA knowledge sync and evaluation workflow
 
 Status: complete on merged main
@@ -33,7 +34,7 @@ ${input.stages.map(stageRow).join('\n')}
 
 - Sequence: **${sequence}**.
 - Historical policy: \`${input.imported.policy}\`; imported runs remain comparison-only.
-- New run: \`${input.evaluation.run_id}\` at \`${input.evaluation.output_root}\`.
+- New run: \`${input.evaluation.run_id}\` at \`${evaluationOutput}\`.
 - Result: **${input.evaluation.case_count} cases · ${input.evaluation.mutation_count} mutations · ${input.evaluation.network_attempts} network attempts**.
 - Stable digest: \`${input.evaluation.result_digest}\`.
 

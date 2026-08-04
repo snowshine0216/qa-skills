@@ -17,6 +17,8 @@ describe('workflow verification report', () => {
     expect(report.markdown).toContain('Stage 4')
     expect(report.markdown).toContain('absent → 5 imported → eval-all-1')
     expect(report.markdown).toContain('33 cases · 11 mutations · 0 network attempts')
+    expect(report.markdown).toContain('<mainRoot>/output/knowledge-corpus/eval-all-1')
+    expect(report.markdown).not.toContain('undefined')
   })
 
   it('fails closed when the real evaluator or merge record is incomplete', () => {

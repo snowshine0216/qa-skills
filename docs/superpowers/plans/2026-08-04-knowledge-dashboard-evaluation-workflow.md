@@ -619,7 +619,7 @@ API additions:
 - [x] Write one canonical `tools/knowledge-dashboard/README.md`: prerequisites, main-root rule, startup, sync S1–S5/parallelism/repeated runs, XMind-only golden policy, full-hierarchy/leaf-projection model, glossary lifecycle/expansion, XMind recovery, artifact reviews, apply boundary, journal, evaluation, output map, verification order, and troubleshooting.
 - [x] Align `strategy-knowledge` help/SKILL, Usage, and Evaluation with the README through doc-contract tests.
 - [x] Run focused, accessibility, changed-module functional-size, whitespace, and full repository gates; add the final-report generator for post-merge four-PR evidence.
-- [ ] Open, review, merge the stage PR and verify behavior from merged `main` in a fresh process.
+- [x] Open, review, merge the stage PR and verify behavior from merged `main` in a fresh process.
 
 **Verification — automated (blocking):**
 
