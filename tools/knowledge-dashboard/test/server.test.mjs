@@ -28,7 +28,7 @@ describe('knowledge dashboard API', () => {
   it('serves only the explicit static asset allowlist with the existing CSP', async () => {
     const staticAssets = [
       'index.html', 'app.js', 'api.js', 'render.js', 'styles.css',
-      'theme-bootstrap.js', 'theme.js', 'theme.css',
+      'theme-bootstrap.js', 'theme.js', 'theme.css', 'viewState.js',
     ]
     const csp = "default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"
 
