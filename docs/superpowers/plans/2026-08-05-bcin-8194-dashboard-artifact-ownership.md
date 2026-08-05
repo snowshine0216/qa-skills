@@ -291,7 +291,7 @@ Expected projection: no missing violation; source state `relocated`; destination
 
 **Branch:** `codex/bcin-8194-dashboard-artifact-ownership-s3`
 
-**Verified:** all Stage 3 gates are green; PR creation and landing are the only remaining delivery steps.
+**Landed:** PR [#645](https://github.com/xuyin_mstr/qa-skills/pull/645), merge commit `cd5a0e8eb225c28c73306e46a8020139ed88b038`.
 
 **Files touched:**
 
