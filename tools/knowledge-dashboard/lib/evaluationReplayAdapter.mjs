@@ -67,7 +67,7 @@ const resultSummary = (result, digest) => ({
 
 export function createEvaluationReplayAdapter({
   roots, catalog, drafts, runnerVersion = 'knowledge-corpus-v1',
-  runCase = runOfflineCase, writeArtifacts = writeEvaluationArtifacts,
+  runCase = runOfflineCase, writeArtifacts = writeEvaluationArtifacts, hooks = {},
 }) {
   const resolveSource = request => request.definition_origin === 'governed'
     ? governedSource(catalog, request.case_id)
@@ -110,7 +110,9 @@ export function createEvaluationReplayAdapter({
       ...(input.manifest.retry_of ? { retry_of: input.manifest.retry_of } : {}),
     })
     await update({ phase: 'artifacts', percent: 90, completed: 1, total: 1 })
-    const digest = await writeArtifacts(input.runRoot, result)
+    const digest = await writeArtifacts(input.runRoot, result, {
+      beforePublish: hooks.beforeArtifactPublish,
+    })
     return Object.freeze({
       ...resultSummary(result, digest),
       suite: input.manifest.suite,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises'
+import { access, mkdtemp, readFile, readdir, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -135,6 +135,41 @@ describe('evaluationSuite', () => {
         'eval-report.html', 'eval-report.md', 'result-digest.txt', 'result.json', 'traces',
       ]))
       expect(await readdir(resolve(output, 'traces'))).toEqual(['P0-status-single.json'])
+    } finally {
+      await rm(output, { recursive: true, force: true })
+    }
+  })
+
+  it('publishes no partial final artifact set when durable staging fails', async () => {
+    const output = await mkdtemp(resolve(tmpdir(), 'knowledge-corpus-atomic-'))
+    try {
+      const result = await runOfflineCase(corpusRoot, 'phase0', guardedDefinition())
+      await expect(writeEvaluationArtifacts(output, result, {
+        beforePublish: async () => {
+          for (const name of ['result.json', 'result-digest.txt', 'eval-report.md', 'eval-report.html', 'traces', 'artifacts']) {
+            await expect(access(resolve(output, name))).rejects.toMatchObject({ code: 'ENOENT' })
+          }
+          throw new Error('injected durable publication failure')
+        },
+      })).rejects.toThrow('injected durable publication failure')
+
+      expect(await readdir(output)).toEqual([])
+    } finally {
+      await rm(output, { recursive: true, force: true })
+    }
+  })
+
+  it('atomically replaces a previously published evaluation artifact set', async () => {
+    const output = await mkdtemp(resolve(tmpdir(), 'knowledge-corpus-replace-'))
+    try {
+      const first = await runOfflineCase(corpusRoot, 'phase0', guardedDefinition())
+      await writeEvaluationArtifacts(output, first)
+      const second = { ...first, request_id: 'replacement-request' }
+
+      await writeEvaluationArtifacts(output, second)
+
+      expect(JSON.parse(await readFile(resolve(output, 'result.json'), 'utf8'))).toEqual(second)
+      expect((await readdir(output)).filter(name => name.endsWith('.published'))).toHaveLength(1)
     } finally {
       await rm(output, { recursive: true, force: true })
     }

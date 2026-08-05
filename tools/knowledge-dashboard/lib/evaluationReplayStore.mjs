@@ -42,6 +42,7 @@ const track = (executions, promise) => {
 export async function createEvaluationReplayStore({
   roots, adapter, operationLock, persistActivity = async () => null,
   identity = defaultReplayIdentity, now = () => new Date(),
+  afterJobPersisted = async () => {},
 }) {
   const persistence = await createReplayPersistence(roots.stateRoot)
   const lock = operationLock ?? createSyncOperationLock({ syncRoot: roots.stateRoot })
@@ -82,19 +83,38 @@ export async function createEvaluationReplayStore({
     }
   }
   const persistCreated = async ({ input, effect, runId, prepared, lease }) => {
+    let job
+    let durableJob = false
     try {
       const created = timestamp(now)
-      const job = createReplayJob({
+      job = createReplayJob({
         runId, manifest: prepared.manifest,
         outputPath: join(roots.evaluationRoot, runId), createdAt: created,
       })
       await persistence.saveJob(job)
+      durableJob = true
+      await afterJobPersisted({ job })
       await persistence.saveRequest({ schema_version: 1, request_id: input.request_id, effect, run_id: runId })
       track(executions, execute(job, lease))
       return Object.freeze({ disposition: 'created', job })
     } catch (error) {
-      await lease.release()
-      throw persistenceError(error)
+      let failure = error
+      if (durableJob) {
+        const ended = timestamp(now)
+        try {
+          await persistence.saveJob(Object.freeze({
+            ...job, status: 'failed', retryable: true,
+            error: error instanceof Error ? error.message : String(error),
+            ended_at: ended, updated_at: ended,
+          }))
+        } catch (terminalError) {
+          failure = new Error(`Replay request journal failed and job terminalization failed: ${terminalError.message}`, { cause: error })
+        }
+      }
+      try { await lease.release() } catch (releaseError) {
+        failure = new Error(`${failure.message}; operation lease release failed: ${releaseError.message}`, { cause: failure })
+      }
+      throw persistenceError(failure)
     }
   }
   const submit = body => mutex.run(async () => {
@@ -105,12 +125,13 @@ export async function createEvaluationReplayStore({
     const source = await adapter.resolve(input)
     const runId = identity({ suite: source.suite, now })
     const lease = await acquireLease(runId)
+    let prepared
     try {
-      const prepared = await adapter.prepare({
+      prepared = await adapter.prepare({
         runId, requestId: input.request_id, request: input, source,
       })
-      return persistCreated({ input, effect, runId, prepared, lease })
     } catch (error) { await lease.release(); throw persistenceError(error) }
+    return persistCreated({ input, effect, runId, prepared, lease })
   })
   const retry = (runId, body) => mutex.run(async () => {
     const input = normalizeRetryRequest(runId, body)
@@ -121,12 +142,13 @@ export async function createEvaluationReplayStore({
     if (!prior.retryable || !['failed', 'interrupted'].includes(prior.status)) throw notRetryable(prior)
     const nextRunId = identity({ suite: prior.suite, now })
     const lease = await acquireLease(nextRunId)
+    let prepared
     try {
-      const prepared = await adapter.prepareRetry({
+      prepared = await adapter.prepareRetry({
         runId: nextRunId, requestId: input.request_id, retryOf: prior.run_id,
       })
-      return persistCreated({ input, effect, runId: nextRunId, prepared, lease })
     } catch (error) { await lease.release(); throw persistenceError(error) }
+    return persistCreated({ input, effect, runId: nextRunId, prepared, lease })
   })
   return Object.freeze({
     submit, retry,

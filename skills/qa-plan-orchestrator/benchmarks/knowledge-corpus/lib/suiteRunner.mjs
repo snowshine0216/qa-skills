@@ -1,4 +1,3 @@
-import { mkdir, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { loadCaseFile } from './caseLoader.mjs'
 import { createNetworkGuard } from './networkGuard.mjs'
@@ -11,6 +10,7 @@ import { summarizeRetrievalCases, runMutationCases } from './evaluationSuite.mjs
 import { runGoldenSuite } from './goldenSuite.mjs'
 import { renderHtmlReport, renderMarkdownReport } from './reportBuilder.mjs'
 import { stableDigest, stableStringify } from './suite.mjs'
+import { publishEvaluationArtifacts, publishEvaluationFile } from './evaluationArtifactPublisher.mjs'
 
 const retrievalDefinition = (corpusRoot, suite) => loadCaseFile(join(corpusRoot, 'cases', `${suite}-retrieval.json`))
 
@@ -75,19 +75,21 @@ export async function runOfflineCase(_corpusRoot, suite, definition) {
   return { ...result, passed: suitePassed(result) }
 }
 
-export async function writeEvaluationArtifacts(outputDir, result) {
-  const tracesDir = resolve(outputDir, 'traces')
+export async function writeEvaluationArtifacts(outputDir, result, { beforePublish = async () => {} } = {}) {
   const digest = stableDigest(result)
   const markdown = renderMarkdownReport(result.suites, result.mutations, result.network_attempts)
   const html = renderHtmlReport(result.suites, result.mutations, result.network_attempts)
-  await Promise.all([mkdir(outputDir, { recursive: true }), mkdir(tracesDir, { recursive: true })])
-  await Promise.all([
-    writeFile(resolve(outputDir, 'result.json'), stableStringify(result)),
-    writeFile(resolve(outputDir, 'result-digest.txt'), `${digest}\n`),
-    writeFile(resolve(outputDir, 'eval-report.md'), markdown),
-    writeFile(resolve(outputDir, 'eval-report.html'), html),
-    ...traceCases(result).map(({ id, trace }) => writeFile(resolve(tracesDir, `${id}.json`), stableStringify(trace))),
-  ])
-  if (result.suite === 'all') await writeFile(resolve(outputDir, '..', 'case-matrix.html'), html)
+  await publishEvaluationArtifacts({
+    outputDir,
+    files: {
+      'result.json': stableStringify(result),
+      'result-digest.txt': `${digest}\n`,
+      'eval-report.md': markdown,
+      'eval-report.html': html,
+    },
+    traces: Object.fromEntries(traceCases(result).map(({ id, trace }) => [`${id}.json`, stableStringify(trace)])),
+    beforePublish,
+  })
+  if (result.suite === 'all') await publishEvaluationFile(resolve(outputDir, '..', 'case-matrix.html'), html)
   return digest
 }

@@ -1,9 +1,10 @@
 import { randomUUID } from 'node:crypto'
 import { execFile } from 'node:child_process'
-import { open, mkdir, readFile, unlink } from 'node:fs/promises'
+import { link, mkdir, open, readFile, unlink } from 'node:fs/promises'
 import { hostname } from 'node:os'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
+import { createProcessMutex } from './processMutex.mjs'
 
 const execute = promisify(execFile)
 const processStart = async pid => {
@@ -13,15 +14,38 @@ const processStart = async pid => {
     return stdout.trim() || null
   } catch { return null }
 }
+const processIsAlive = pid => {
+  if (!Number.isSafeInteger(pid) || pid < 1) return false
+  try { process.kill(pid, 0); return true } catch (error) {
+    if (error.code === 'ESRCH') return false
+    if (error.code === 'EPERM') return true
+    return null
+  }
+}
+const validOwner = owner => owner && typeof owner === 'object' && !Array.isArray(owner)
+  && Number.isSafeInteger(owner.pid) && owner.pid > 0
+  && typeof owner.token === 'string' && owner.token.length > 0
 const readOwner = async path => {
-  try { return JSON.parse(await readFile(path, 'utf8')) } catch (error) {
-    if (error.code === 'ENOENT') return null
+  try {
+    const owner = JSON.parse(await readFile(path, 'utf8'))
+    return validOwner(owner)
+      ? Object.freeze({ owner, malformed: false })
+      : Object.freeze({ owner: null, malformed: true })
+  } catch (error) {
+    if (error.code === 'ENOENT') return Object.freeze({ owner: null, malformed: false })
+    if (error instanceof SyntaxError) return Object.freeze({ owner: null, malformed: true })
     throw error
   }
 }
 const syncDirectory = async root => {
   const handle = await open(root, 'r')
   try { await handle.sync() } finally { await handle.close() }
+}
+const removeIfPresent = async path => {
+  try { await unlink(path); return true } catch (error) {
+    if (error.code === 'ENOENT') return false
+    throw error
+  }
 }
 
 export class OperationLockBusyError extends Error {
@@ -34,36 +58,71 @@ export class OperationLockBusyError extends Error {
 export function createSyncOperationLock({
   syncRoot, now = () => new Date().toISOString(), host = hostname(), pid = process.pid,
   readProcessStart = processStart, processStart: ownerProcessStart,
+  processIsAlive: isAlive = processIsAlive, fenceOptions = {},
+  afterOwnerRead = async () => {}, afterTemporaryWritten = async () => {},
 } = {}) {
   const path = join(syncRoot, 'operation.lock')
+  const fence = createProcessMutex(syncRoot, 'operation-lock-file', {
+    operationType: 'operation-lock.mutate', busyLabel: 'Operation lock file fence',
+    ...fenceOptions,
+  })
   const ownerIdentity = async () => ownerProcessStart ?? await readProcessStart(pid)
-  const inspect = async () => {
-    const owner = await readOwner(path)
-    if (!owner) return Object.freeze({ owner: null, state: 'absent' })
-    if (owner.host !== host) return Object.freeze({ owner, state: 'unverifiable' })
+  const classifyOwner = async owner => {
+    const legacy = owner.schema_version === 1 || !owner.host || !owner.process_start
+    if (!legacy && owner.host !== host) return 'unverifiable'
     const observed = await readProcessStart(owner.pid)
-    return Object.freeze({ owner, state: observed && observed === owner.process_start ? 'live' : 'stale' })
+    if (legacy) {
+      if (observed) return 'unverifiable'
+      return await isAlive(owner.pid) === false ? 'stale' : 'unverifiable'
+    }
+    if (observed) return observed === owner.process_start ? 'live' : 'stale'
+    return await isAlive(owner.pid) === false ? 'stale' : 'unverifiable'
   }
-  const removeOwned = async owner => {
+  const inspectUnsafe = async () => {
+    const record = await readOwner(path)
+    if (record.malformed) return Object.freeze({ owner: null, state: 'unverifiable', malformed: true })
+    if (!record.owner) return Object.freeze({ owner: null, state: 'absent' })
+    return Object.freeze({ owner: record.owner, state: await classifyOwner(record.owner) })
+  }
+  const removeOwnedUnsafe = async (owner, purpose) => {
+    const first = await readOwner(path)
+    if (first.malformed || first.owner?.token !== owner?.token) return false
+    await afterOwnerRead({ purpose, owner, current: first.owner })
     const current = await readOwner(path)
-    if (current?.token !== owner?.token) return false
+    if (current.malformed || current.owner?.token !== owner?.token) return false
     await unlink(path)
     await syncDirectory(syncRoot)
     return true
   }
-  const reclaimStale = async () => {
-    const status = await inspect()
+  const publishClaimUnsafe = async owner => {
+    const temporaryPath = join(syncRoot, `.operation.lock.${owner.token}.tmp`)
+    const handle = await open(temporaryPath, 'wx', 0o600)
+    try {
+      await handle.writeFile(`${JSON.stringify(owner, null, 2)}\n`)
+      await handle.sync()
+    } finally { await handle.close() }
+    try {
+      await afterTemporaryWritten({ owner, path, temporaryPath })
+      await link(temporaryPath, path)
+      await syncDirectory(syncRoot)
+    } finally {
+      if (await removeIfPresent(temporaryPath)) await syncDirectory(syncRoot)
+    }
+  }
+  const reclaimUnsafe = async () => {
+    const status = await inspectUnsafe()
     if (status.state !== 'stale') return status
-    const reclaimed = await removeOwned(status.owner)
+    const reclaimed = await removeOwnedUnsafe(status.owner, 'reclaim')
     return reclaimed
       ? Object.freeze({ ...status, reclaimed: true })
-      : Object.freeze({ ...await inspect(), reclaimed: false })
+      : Object.freeze({ ...await inspectUnsafe(), reclaimed: false })
   }
+  const inspect = () => fence.run(inspectUnsafe)
+  const reclaimStale = () => fence.run(reclaimUnsafe)
   const acquire = async ({ runId, mode, operation }) => {
     await mkdir(syncRoot, { recursive: true })
     const started = await ownerIdentity()
     if (!started) throw new Error('Operation lock process start identity is unavailable')
-    const token = randomUUID()
     const owner = Object.freeze({
       schema_version: 2,
       operation_id: runId,
@@ -73,26 +132,23 @@ export function createSyncOperationLock({
       host,
       pid,
       process_start: started,
-      token,
+      token: randomUUID(),
       acquired_at: now(),
     })
-    const claim = async () => {
-      const handle = await open(path, 'wx', 0o600)
-      try { await handle.writeFile(`${JSON.stringify(owner, null, 2)}\n`); await handle.sync() } finally { await handle.close() }
-      await syncDirectory(syncRoot)
-    }
-    try { await claim() } catch (error) {
-      if (error.code !== 'EEXIST') throw error
-      const status = await reclaimStale()
-      if (!status.reclaimed) throw new OperationLockBusyError(status.owner)
-      try { await claim() } catch (retryError) {
-        if (retryError.code === 'EEXIST') throw new OperationLockBusyError((await inspect()).owner)
-        throw retryError
+    await fence.run(async () => {
+      try { await publishClaimUnsafe(owner); return } catch (error) {
+        if (error.code !== 'EEXIST') throw error
       }
-    }
+      const status = await reclaimUnsafe()
+      if (!status.reclaimed) throw new OperationLockBusyError(status.owner)
+      try { await publishClaimUnsafe(owner) } catch (error) {
+        if (error.code === 'EEXIST') throw new OperationLockBusyError((await inspectUnsafe()).owner)
+        throw error
+      }
+    })
     return Object.freeze({
       owner,
-      release: async () => { await removeOwned(owner) },
+      release: () => fence.run(() => removeOwnedUnsafe(owner, 'release')),
     })
   }
   return Object.freeze({

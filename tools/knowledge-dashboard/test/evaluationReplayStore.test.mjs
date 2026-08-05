@@ -334,6 +334,77 @@ describe('evaluation replay repository', () => {
     expect(persistActivity).toHaveBeenCalledTimes(2)
     expect(persistActivity.mock.calls[1][0]).toEqual(persistActivity.mock.calls[0][0])
   })
+
+  it('terminalizes a job when request journaling fails and permits immediate retry from immutable input', async () => {
+    const roots = freshRoots()
+    let failOnce = true
+    const runCase = vi.fn(async (_corpusRoot, suite, definition) => successfulResult(suite, definition))
+    const store = await createEvaluationReplayStore({
+      roots,
+      adapter: createTrustedAdapter({ roots, runCase }),
+      identity: sequenceIdentity('eval-phase0-partial', 'eval-phase0-partial-retry'),
+      afterJobPersisted: async () => {
+        if (!failOnce) return
+        failOnce = false
+        throw new Error('injected request journal failure')
+      },
+    })
+    const body = { request_id: randomUUID(), definition_origin: 'governed', case_id: governedRecord.case_id }
+
+    await expect(store.submit(body)).rejects.toMatchObject({ code: 'EVALUATION_PERSISTENCE_FAILED' })
+    const failed = await store.get('eval-phase0-partial')
+    expect(failed).toMatchObject({
+      status: 'failed', retryable: true, error: expect.stringMatching(/request journal failure/),
+    })
+    expect((await store.list()).filter(job => ['queued', 'running'].includes(job.status))).toEqual([])
+    expect(await store.submit(body)).toMatchObject({
+      disposition: 'existing', job: { run_id: failed.run_id, status: 'failed', retryable: true },
+    })
+    const retried = await store.retry(failed.run_id, { request_id: randomUUID() })
+    expect(retried).toMatchObject({
+      disposition: 'created', job: { run_id: 'eval-phase0-partial-retry', retry_of: failed.run_id },
+    })
+    expect(await waitForTerminal(store, retried.job.run_id)).toMatchObject({ status: 'completed' })
+    expect(runCase).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not complete or append Activity until the full artifact set publishes atomically', async () => {
+    const roots = freshRoots()
+    let failOnce = true
+    const persistActivity = vi.fn()
+    const adapter = createTrustedAdapter({
+      roots,
+      hooks: {
+        beforeArtifactPublish: async () => {
+          if (!failOnce) return
+          failOnce = false
+          throw new Error('injected artifact publication failure')
+        },
+      },
+    })
+    const store = await createEvaluationReplayStore({
+      roots, adapter, persistActivity,
+      identity: sequenceIdentity('eval-phase0-publish-failed', 'eval-phase0-publish-retry'),
+    })
+    const started = await store.submit({
+      request_id: randomUUID(), definition_origin: 'governed', case_id: governedRecord.case_id,
+    })
+    const failed = await waitForTerminal(store, started.job.run_id)
+
+    expect(failed).toMatchObject({ status: 'failed', retryable: true, error: expect.stringMatching(/publication failure/) })
+    expect(persistActivity).not.toHaveBeenCalled()
+    for (const name of ['result.json', 'result-digest.txt', 'eval-report.md', 'eval-report.html', 'traces', 'artifacts']) {
+      expect(existsSync(join(failed.output_path, name))).toBe(false)
+    }
+
+    const retried = await store.retry(failed.run_id, { request_id: randomUUID() })
+    const completed = await waitForTerminal(store, retried.job.run_id)
+    expect(completed).toMatchObject({ status: 'completed', result_digest: expect.stringMatching(/^sha256:/) })
+    expect(persistActivity).toHaveBeenCalledTimes(1)
+    for (const name of ['result.json', 'result-digest.txt', 'eval-report.md', 'eval-report.html', 'traces', 'artifacts']) {
+      expect(existsSync(join(completed.output_path, name))).toBe(true)
+    }
+  })
 })
 
 describe('evaluation replay startup reconciliation', () => {
