@@ -48,16 +48,19 @@ interaction, and curated visual evidence preserved before merge.
 - Stage 1 Task 4 review round 5 removes the reproduced 390×844 artifact-dialog
   overflow: long proposal IDs wrap, all three tabs remain visible, and the
   Review & feedback control is reachable without horizontal scrolling.
+- Stage 1 Tasks 1–5 are implemented and reviewer-clean at tested build
+  `6126d0fcc2739a32230b6de24fa90e0549ec6966`. The final A1–A5 gate passed,
+  and all four exact-build screenshots were inspected and copied to
+  `docs/stage-evidence/knowledge-dashboard-workflow-s1/` with checksums and
+  provenance in `manifest.md`.
 
 ## Remaining Stage 1 tasks
 
-1. Share the proposal publication resolver and prove byte parity.
-2. Display `draft` and make feedback eligibility explicit for every status.
-3. Add exact proposal preview plus idempotent universal feedback APIs.
-4. Replace the artifact modal workflow and remove Summary.
-5. Capture, inspect, curate, and checksum browser evidence.
-6. Run the Stage 1 blocking gate, review the whole branch, ship the PR, merge
-   it, and attach post-merge smoke evidence to the PR.
+1. Review the complete Stage 1 branch.
+2. Open and merge the Stage 1 pull request to `main`.
+3. Run the Stage 1 post-merge smoke and attach its preserved output to the
+   merged pull request.
+4. Start Stage 2 from the updated `origin/main`.
 
 ## Deviations and decisions
 
@@ -97,7 +100,15 @@ merge to `main`, and continuous execution without intermediate stops.
 | Stage 1 Task 4 review round 5 | visual/interaction | Playwright CLI headed, 390×844, light theme, exact `proposal:2dad…c9e2` | PASS — title wrapped to three lines; all tabs visible; Review & feedback opened; inspected `output/playwright/knowledge-dashboard-workflow/round-5/` screenshots |
 | Stage 1 Task 4 review round 5 | browser matrix | `npx playwright test tools/knowledge-dashboard/test/browser/dashboard.browser.test.mjs tools/knowledge-dashboard/test/browser/designParity.browser.test.mjs tools/knowledge-dashboard/test/browser/finalReview.browser.test.mjs --workers=1` | PASS — 703 tests, zero retries |
 | Stage 1 Task 4 review round 5 | full verify | `npm test` | PASS — 1,523 Vitest files and 17,989 tests; 12 isolation suites; 153 Bats checks; 13 cleanup checks |
+| Stage 1 Task 5 | visual capture | `bash skills/strategy-knowledge/scripts/run.sh dashboard --port 4319` plus fresh `playwright-cli -s=stage1final` snapshots and screenshots at 1440×1000 dark and 390×844 light | PASS — Inventory, needs-review candidate content, and corrected mobile modal captured from exact build `6126d0fc`; all images directly inspected |
+| Stage 1 Task 5 | feedback capture | Real dashboard at build `6126d0fc` with committed deterministic fixture; UI submissions for processed, rejected, current system, and draft | PASS — all four persisted feedback and explicitly retained their original status; inspected contact sheet is `docs/stage-evidence/knowledge-dashboard-workflow-s1/feedback-statuses.png` |
+| Stage 1 Task 5 A1 | verify | `npx vitest run skills/strategy-knowledge/scripts/test/corpus/publishProposal.test.mjs` | PASS — 1 file, 20 tests |
+| Stage 1 Task 5 A2 | verify | `npx vitest run tools/knowledge-dashboard/test/knowledgeInventory.test.mjs tools/knowledge-dashboard/test/readers.test.mjs tools/knowledge-dashboard/test/server.test.mjs` | PASS — 3 files, 30 tests |
+| Stage 1 Task 5 A3 | verify | `npx vitest run tools/knowledge-dashboard/test/browser/knowledgeOpsContract.test.mjs tools/knowledge-dashboard/test/browser/knowledgeOpsFixture.test.mjs tools/knowledge-dashboard/test/browser/knowledgeOpsOracle.test.mjs && npx playwright test tools/knowledge-dashboard/test/browser/dashboard.browser.test.mjs tools/knowledge-dashboard/test/browser/designParity.browser.test.mjs tools/knowledge-dashboard/test/browser/finalReview.browser.test.mjs --workers=1` | PASS — 3 static files, 12 tests; 703 browser tests, zero retries |
+| Stage 1 Task 5 A4 | verify | `git diff --check` | PASS — exit 0 |
+| Stage 1 Task 5 A5 | verify | `npm test` | PASS — 1,523 Vitest files and 17,989 tests; 12 isolation suites; 153 Bats checks; 13 cleanup checks |
 
 ## Next command
 
-Generate the Stage 1 Task 1 SDD brief and dispatch its test-first implementer.
+Run the complete Stage 1 branch review against the integration base, then ship
+the Stage 1 pull request to `main`.
