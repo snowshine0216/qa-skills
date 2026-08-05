@@ -622,9 +622,10 @@ const openPhase45Dossier = async page => {
 
 test('PW-EVAL-001 shows all suites and exact case inputs at a glance without a dropdown', async ({ page }, testInfo) => {
   await openEvaluations(page)
-  await expect(page.locator('.evaluation-suite-card')).toHaveCount(4)
-  await expect(page.locator('.evaluation-suite-card')).toContainText(['All suites', 'Phase 0', 'Phase 4.5', 'Golden plans'])
-  await expect(page.locator('.evaluation-case-row')).toHaveCount(3)
+  await expect(page.locator('.evaluation-suite-card')).toHaveCount(3)
+  await expect(page.locator('.evaluation-suite-card')).toContainText(['All retrieval', 'Phase 0', 'Phase 4.5'])
+  await expect(page.locator('.evaluation-page')).not.toContainText('Golden plans')
+  await expect(page.locator('.evaluation-case-row')).toHaveCount(2)
   const phase45 = page.locator('.evaluation-case-row').filter({ hasText: 'XF-BCIN-8211-error-dismiss' })
   await expect(phase45).toContainText('What should be tested when an inline error can be dismissed')
   await expect(phase45).toContainText('exclude unrelated upload security guidance')
@@ -684,28 +685,29 @@ test('PW-EVAL-006 opens the exact specified evaluation JSON in the shared viewer
   await capture(page, 'production', 'stage-5-exact-json', testInfo.project.name, { fullPage: false })
 })
 
-test('PW-EVAL-007 opens exact golden component content from the dossier', async ({ page }) => {
+test('PW-EVAL-007 runs the retrieval-only aggregate and persists current evidence', async ({ page }) => {
   await openEvaluations(page)
-  await page.locator('.evaluation-case-row').filter({ hasText: 'GOLDEN-BCVE-6124' }).click()
-  const dossier = page.getByRole('dialog', { name: 'GOLDEN-BCVE-6124' })
-  await expect(dossier.getByRole('button', { name: /Open exact component/ })).toHaveCount(3)
-  await dossier.getByRole('button', { name: /Open exact component/ }).nth(1).click()
-  await expect(page.getByRole('dialog').locator('pre')).toContainText('"accepted_obligations": 212')
+  await page.getByRole('button', { name: 'Run All retrieval' }).click()
+  await expect(page.locator('.evaluation-job')).toContainText('completed', { timeout: 10_000 })
+  const inventory = await page.request.get(`${productionUrl}/api/eval-runs`).then(response => response.json())
+  expect(inventory.runs[0]).toMatchObject({ suite: 'retrieval-all', current_retrieval: true, case_count: 2 })
 })
 
 test('PW-EVAL-008 focuses inline required validation for a new case draft', async ({ page }) => {
   await openEvaluations(page)
   await page.getByRole('button', { name: 'Add evaluation case' }).click()
   await expect(page.getByRole('textbox', { name: 'Case ID' })).toBeFocused()
-  await page.getByRole('button', { name: 'Save disabled draft' }).click()
-  await expect(page.getByRole('textbox', { name: 'Case ID' })).toBeFocused()
-  await expect(page.getByRole('alert')).toContainText('case id is required')
+  await expect(page.getByRole('button', { name: 'Save disabled draft' })).toBeDisabled()
+  const advanced = await page.getByRole('textbox', { name: 'Advanced evaluator JSON' }).inputValue()
+  expect(advanced).not.toMatch(/P0-document-object|XF-BCIN-8211-error-dismiss|knowledge:document|xf:error-dismiss/)
 })
 
 test('PW-EVAL-009 prefills every governed field when editing as a disabled draft', async ({ page }) => {
   const dialog = await openPhase45Dossier(page)
   await dialog.getByRole('button', { name: 'Edit as draft' }).click()
   await expect(page.getByRole('textbox', { name: 'Case ID' })).toHaveValue('XF-BCIN-8211-error-dismiss')
+  await expect(page.getByRole('textbox', { name: 'Case ID' })).toHaveAttribute('readonly', '')
+  await expect(page.getByRole('dialog', { name: 'Edit evaluation case' }).getByText('knowledge/cross-functional/', { exact: true })).toBeVisible()
   await expect(page.getByRole('textbox', { name: 'Query' })).toContainText('inline error can be dismissed')
   await expect(page.getByRole('textbox', { name: 'Required positives' })).toHaveValue('xf:error-dismiss')
   await expect(page.getByRole('textbox', { name: 'Hard negatives' })).toHaveValue('xf:upload-security')
@@ -735,7 +737,23 @@ for (const candidate of [
     await dialog.getByRole('combobox', { name: 'Suite', exact: true }).selectOption(candidate.suite)
     await dialog.getByRole('textbox', { name: 'Case ID' }).fill(candidate.caseId)
     await dialog.getByRole('textbox', { name: 'Query' }).fill(`${candidate.label} complete new-case query`)
-    await expect(dialog.getByRole('textbox', { name: 'Advanced evaluator JSON' })).toHaveValue(new RegExp(candidate.suiteField))
+    await dialog.getByRole('textbox', { name: 'Expected result' }).fill(`${candidate.label} expected retrieval behavior`)
+    await dialog.getByRole('textbox', { name: 'Required positives' }).fill(`${candidate.suite}:positive`)
+    await dialog.getByRole('textbox', { name: 'Hard negatives' }).fill(`${candidate.suite}:negative`)
+    const advancedField = dialog.getByRole('textbox', { name: 'Advanced evaluator JSON' })
+    const advanced = JSON.parse(await advancedField.inputValue())
+    await advancedField.fill(JSON.stringify({
+      ...advanced,
+      evidence_fixture: `${candidate.label} operator fixture`, required_negatives: 'Unrelated evidence must not rank.',
+      primary_assertion: 'The required positive is selected.', as_of: '2026-08-05T00:00:00.000Z',
+      source_snapshot_id: 'source-new-v1', knowledge_snapshot_id: 'knowledge-new-v1', limit: 10,
+      fixtures: [
+        { artifact_id: `${candidate.suite}:positive`, label: 'positive', search_text: `${candidate.label} complete new-case query` },
+        { artifact_id: `${candidate.suite}:negative`, label: 'negative', search_text: 'unrelated evidence' },
+      ],
+    }, null, 2))
+    await expect(advancedField).toHaveValue(new RegExp(candidate.suiteField))
+    await expect(dialog.getByRole('button', { name: 'Save disabled draft' })).toBeEnabled()
     await dialog.getByRole('button', { name: 'Save disabled draft' }).click()
 
     const saved = page.getByRole('dialog', { name: candidate.caseId })

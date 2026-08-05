@@ -6,6 +6,7 @@ import {
   RETRIEVAL_SUITES,
 } from '../../../skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/lib/evaluationCaseDefinition.mjs'
 import { EvaluationError } from './evaluationErrors.mjs'
+import { isCurrentRetrievalResult } from './evalReader.mjs'
 import { referenceId } from './referenceReader.mjs'
 
 const SUITES = Object.freeze({
@@ -134,6 +135,7 @@ const latestResult = async (evaluationRoot, suite, caseId) => {
     const path = join(evaluationRoot, entry.name, 'result.json')
     if (!await exists(path)) continue
     const result = await parse(path)
+    if (!isCurrentRetrievalResult(result)) continue
     const suiteResult = (result.suites ?? []).find(item => item.suite === suite)
     const found = (suiteResult?.cases ?? []).find(item => item.case_id === caseId)
     if (found) return { run_id: entry.name, ...found }

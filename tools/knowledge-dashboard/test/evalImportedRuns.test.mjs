@@ -68,11 +68,26 @@ describe('historical evaluation importer', () => {
     expect((await readEvalInventory({ evaluationRoot: destinationRoot })).runs[0]).not.toHaveProperty('legacy-mixed')
   })
 
-  it('does not label a non-imported all run even when it contains Golden', async () => {
+  it('classifies all plus Golden by actual content even without import metadata', async () => {
     const evaluationRoot = makeRoot('eval-live-destination-')
     writeRun(evaluationRoot, 'all-live', 'all', { nestedSuites: ['phase0', 'phase45', 'golden'] })
 
-    expect((await readEvalInventory({ evaluationRoot })).runs[0]).not.toHaveProperty('legacy-mixed')
+    expect((await readEvalInventory({ evaluationRoot })).runs[0]).toMatchObject({
+      'legacy-mixed': true,
+      current_retrieval: false,
+    })
+  })
+
+  it('marks only single retrieval suites and retrieval-all results as current retrieval evidence', async () => {
+    const evaluationRoot = makeRoot('eval-current-destination-')
+    writeRun(evaluationRoot, 'all-retrieval-only', 'all', { nestedSuites: ['phase0', 'phase45'] })
+    writeRun(evaluationRoot, 'retrieval-all-current', 'retrieval-all', { nestedSuites: ['phase0', 'phase45'] })
+    writeRun(evaluationRoot, 'phase0-current', 'phase0')
+
+    const byId = Object.fromEntries((await readEvalInventory({ evaluationRoot })).runs.map(run => [run.run_id, run]))
+    expect(byId['all-retrieval-only'].current_retrieval).toBe(false)
+    expect(byId['retrieval-all-current'].current_retrieval).toBe(true)
+    expect(byId['phase0-current'].current_retrieval).toBe(true)
   })
 
   it('is idempotent for identical bytes and refuses an occupied mismatched target', async () => {

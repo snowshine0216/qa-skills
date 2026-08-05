@@ -1,6 +1,9 @@
 import { clearOperationError, setOperationError } from './operationState.js'
 
 const replaceById = (items, value) => [value, ...items.filter(item => item.run_id !== value.run_id)]
+export const selectCurrentRetrievalRun = runs => runs.find(run => run.current_retrieval === true && run.suite === 'retrieval-all')
+  ?? runs.find(run => run.current_retrieval === true)
+  ?? null
 const SOURCES = Object.freeze({
   load: 'jobs:load', syncPoll: 'jobs:sync-poll', evaluationPoll: 'jobs:evaluation-poll',
   evaluationRun: 'jobs:evaluation-run', syncRun: 'jobs:sync-run', syncScan: 'jobs:sync-scan',
@@ -25,7 +28,7 @@ export const createDashboardJobsController = ({ api, getState, setState, draw, s
     const inventory = await api.evalRuns()
     return {
       evalRuns: inventory.runs, evalState: inventory.state, evalDiagnostics: inventory.diagnostics,
-      retrievalRun: inventory.runs.find(run => run.suite === 'all')?.run_id ?? inventory.runs[0]?.run_id ?? '',
+      retrievalRun: selectCurrentRetrievalRun(inventory.runs)?.run_id ?? '',
     }
   }
 
@@ -62,7 +65,7 @@ export const createDashboardJobsController = ({ api, getState, setState, draw, s
       api.summary(), api.releases(), api.artifacts(), api.evalRuns(), api.evaluationJobs(), api.evaluationSuites(), api.feedback(), api.syncRuns(),
       api.reviewBundles(), api.glossary(), api.journey(), api.syncScan(),
     ])
-    const defaultEvalRun = evalInventory.runs.find(run => run.suite === 'all') ?? evalInventory.runs[0]
+    const defaultEvalRun = selectCurrentRetrievalRun(evalInventory.runs)
     const sync = syncRuns.runs.find(run => ['queued', 'running'].includes(run.status)) ?? syncRuns.runs[0] ?? null
     const evaluationJob = evaluationJobs.jobs.find(job => ['queued', 'running'].includes(job.status)) ?? evaluationJobs.jobs[0] ?? null
     succeed(SOURCES.load, {

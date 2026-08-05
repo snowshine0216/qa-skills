@@ -4,18 +4,40 @@ import { clearOperationError, setOperationError } from './operationState.js'
 const errorMessage = error => error instanceof Error ? error.message : String(error)
 const replaceTopModal = (state, modal) => ({ ...state, modalStack: [...state.modalStack.slice(0, -1), modal] })
 
-const draftFrom = (item, template = item) => {
-  const source = item ?? template
-  const definition = source?.definition ?? {}
+const DATASETS = Object.freeze({ phase0: 'knowledge/inventory/artifacts.json', phase45: 'knowledge/cross-functional/' })
+const neutralDefinition = suite => ({
+  case_id: '', query: '', evidence_fixture: '', required_behavior: '', required_negatives: '', primary_assertion: '',
+  as_of: '', source_snapshot_id: '', knowledge_snapshot_id: '', limit: 0,
+  positives: [], negatives: [], gates: { recall: 1, precision: 1, ndcg: 1 }, fixtures: [], expected_empty: false,
+  ...(suite === 'phase0'
+    ? { required_facets: {}, assert_selected_facets: {}, excluded_keys: [] }
+    : { min_overlap: 1, expected_projection_errors: 0 }),
+})
+
+const draftFrom = (item, suite = item?.suite ?? 'phase0') => {
+  const definition = item?.definition ?? neutralDefinition(suite)
   return {
-    case_id: item?.case_id ?? '', suite: source?.suite ?? 'phase0', query: source?.query ?? '', dataset: source?.dataset ?? '',
-    expected_result: source?.expected_result ?? '', required_positives: (source?.required_positives ?? []).join(', '),
-    hard_negatives: (source?.hard_negatives ?? []).join(', '), gates: JSON.stringify(source?.gates ?? { recall: 1, precision: 1, ndcg: 1 }, null, 2),
+    case_id: item?.case_id ?? '', suite, query: item?.query ?? '', dataset: DATASETS[suite],
+    expected_result: item?.expected_result ?? '', required_positives: (item?.required_positives ?? []).join(', '),
+    hard_negatives: (item?.hard_negatives ?? []).join(', '), gates: JSON.stringify(item?.gates ?? definition.gates, null, 2),
     advanced: JSON.stringify(definition, null, 2), definition,
   ...(item ? {
     base_case_id: item.case_id, base_case_digest: item.definition_digest,
   } : {}),
   }
+}
+
+const parseObject = value => { try { const result = JSON.parse(value); return result && typeof result === 'object' && !Array.isArray(result) ? result : null } catch { return null } }
+const nonEmpty = value => typeof value === 'string' && value.trim().length > 0
+const completeFixture = value => value && ['artifact_id', 'label', 'search_text'].every(key => nonEmpty(value[key]))
+const draftCanSave = draft => {
+  if (!['case_id', 'query', 'expected_result', 'required_positives', 'hard_negatives'].every(key => nonEmpty(draft[key]))) return false
+  const gates = parseObject(draft.gates)
+  const advanced = parseObject(draft.advanced)
+  if (!gates || !advanced || !['recall', 'precision', 'ndcg'].every(key => Number.isFinite(gates[key]))) return false
+  if (!['evidence_fixture', 'required_negatives', 'primary_assertion', 'as_of', 'source_snapshot_id', 'knowledge_snapshot_id'].every(key => nonEmpty(advanced[key]))) return false
+  return Number.isInteger(advanced.limit) && advanced.limit > 0
+    && Array.isArray(advanced.fixtures) && advanced.fixtures.length > 0 && advanced.fixtures.every(completeFixture)
 }
 
 const splitList = value => value.split(',').map(item => item.trim()).filter(Boolean)
@@ -62,7 +84,7 @@ export const createSupportModalController = ({ api, getState, setState, draw, ac
 
   const saveEvaluationDraft = async () => {
     const modal = getState().modalStack.at(-1)
-    const missing = ['case_id', 'query', 'dataset', 'expected_result', 'required_positives', 'hard_negatives'].find(key => !modal.draft[key]?.trim())
+    const missing = ['case_id', 'query', 'expected_result', 'required_positives', 'hard_negatives'].find(key => !modal.draft[key]?.trim())
     if (missing) { patch({ error: `${missing.replaceAll('_', ' ')} is required.`, errorField: missing }); focus(`#eval-draft-${missing}`); return }
     let gates
     try { gates = JSON.parse(modal.draft.gates) } catch { patch({ error: 'Objective gates must be valid JSON.', errorField: 'gates' }); focus('#eval-draft-gates'); return }
@@ -71,6 +93,11 @@ export const createSupportModalController = ({ api, getState, setState, draw, ac
       advanced = JSON.parse(modal.draft.advanced)
       if (!advanced || typeof advanced !== 'object' || Array.isArray(advanced)) throw new Error()
     } catch { patch({ error: 'Advanced evaluator JSON must be a valid object.', errorField: 'advanced' }); focus('#eval-draft-advanced'); return }
+    if (!draftCanSave(modal.draft)) {
+      patch({ error: 'Complete the required evaluator fields, snapshots, cutoff, and fixtures before saving.', errorField: 'advanced' })
+      focus('#eval-draft-advanced')
+      return
+    }
     try {
       const saved = await api.saveEvaluationDraft(draftRequest(modal, gates, advanced))
       patch({ saved, error: '', errorField: '' }); focus('#modal-close')
@@ -94,8 +121,8 @@ export const createSupportModalController = ({ api, getState, setState, draw, ac
     showEvaluationCase: (trigger, id) => openAsync('support:evaluation-case', trigger, () => api.evaluationCase(id), dossier => ({ id: 'evaluation-case', dossier })),
     showEvaluationDraft: (trigger, caseId) => {
       const source = getState().evaluationCatalog.cases.find(item => item.case_id === caseId)
-      const template = source ?? getState().evaluationCatalog.cases.find(item => item.suite === 'phase0')
-      open(trigger, { id: 'evaluation-draft', draft: draftFrom(source, template), editing: Boolean(source), triggerId: trigger.id || 'add-evaluation-case' }, '#eval-draft-case_id')
+      const draft = draftFrom(source)
+      open(trigger, { id: 'evaluation-draft', draft, canSave: draftCanSave(draft), editing: Boolean(source), triggerId: trigger.id || 'add-evaluation-case' }, '#eval-draft-case_id')
     },
     saveEvaluationDraft,
     showRetrievalFeedback: (trigger, id) => {
@@ -107,11 +134,12 @@ export const createSupportModalController = ({ api, getState, setState, draw, ac
     updateEvaluationDraft: (key, value) => {
       const modal = getState().modalStack.at(-1)
       if (key === 'suite' && !modal.editing) {
-        const template = getState().evaluationCatalog.cases.find(item => item.suite === value)
-        patch({ draft: draftFrom(null, template), error: '', errorField: '' })
+        const draft = draftFrom(null, value)
+        patch({ draft, canSave: false, error: '', errorField: '' })
         return
       }
-      patch({ draft: { ...modal.draft, [key]: value }, error: '', errorField: '' })
+      const draft = { ...modal.draft, [key]: value }
+      patch({ draft, canSave: draftCanSave(draft), error: '', errorField: '' })
     },
     updateRetrievalFeedback: note => patch({ note, error: '' }),
   })

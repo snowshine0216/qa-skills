@@ -1,6 +1,6 @@
 import { badge, empty, escapeHtml } from './renderShared.js'
 
-const suiteNames = Object.freeze({ all: 'All suites', 'retrieval-all': 'All retrieval', phase0: 'Phase 0', phase45: 'Phase 4.5', golden: 'Golden plans' })
+const suiteNames = Object.freeze({ all: 'Legacy all', 'retrieval-all': 'All retrieval', phase0: 'Phase 0', phase45: 'Phase 4.5' })
 const gates = value => Object.entries(value ?? {}).map(([key, threshold]) => `${key.replaceAll('_', ' ')} ${threshold}`).join(' · ')
 
 const evaluationJob = state => !state.evaluationJob ? '' : `<article class="panel evaluation-job">
@@ -22,7 +22,8 @@ const caseRow = testCase => `<button id="evaluation-case-${escapeHtml(testCase.c
   <span><small>Objective gates</small>${escapeHtml(gates(testCase.gates))}</span><span aria-hidden="true">›</span>
 </button>`
 
-const runHistory = state => state.evalRuns.length ? `<section class="evaluation-history panel"><div class="title-row"><h2>Recent evidence runs</h2>${badge(`${state.evalRuns.length} runs`)}</div>${state.evalRuns.slice(0, 4).map(run => `<div><strong>${escapeHtml(run.suite)}</strong><span>${escapeHtml(run.passed_cases)}/${escapeHtml(run.case_count)} cases</span><code>${escapeHtml(run.run_id)}</code></div>`).join('')}</section>` : ''
+const runLabel = run => run['legacy-mixed'] ? 'Legacy mixed' : suiteNames[run.suite] ?? run.suite
+const runHistory = state => state.evalRuns.length ? `<section class="evaluation-history panel"><div class="title-row"><h2>Recent evidence runs</h2>${badge(`${state.evalRuns.length} runs`)}</div>${state.evalRuns.slice(0, 4).map(run => `<div><strong>${escapeHtml(runLabel(run))}</strong><span>${escapeHtml(run.passed_cases)}/${escapeHtml(run.case_count)} cases</span><code>${escapeHtml(run.run_id)}</code></div>`).join('')}</section>` : ''
 
 export const evaluation = state => {
   const catalog = state.evaluationCatalog ?? { suites: [], cases: [] }

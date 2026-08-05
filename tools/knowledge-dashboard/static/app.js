@@ -114,7 +114,7 @@ node.addEventListener('click', event => {
   if (action === 'eval-case') return jobsController.selectEvaluationCase(button.dataset.id)
   if (action === 'eval-artifact') return jobsController.selectEvaluationArtifact(button.dataset.kind)
   if (action === 'refresh-evaluation') return jobsController.refreshEvaluation()
-  if (action === 'run-evaluation') return jobsController.startEvaluation(button.dataset.suite ?? 'all')
+  if (action === 'run-evaluation') return jobsController.startEvaluation(button.dataset.suite ?? 'retrieval-all')
   if (action === 'open-usage') return transition({ view: 'usage' })
   if (action === 'open-reviews') return transition({ view: 'reviews' })
   if (action === 'sync') return jobsController.startSync()

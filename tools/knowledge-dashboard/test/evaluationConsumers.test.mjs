@@ -58,6 +58,10 @@ describe('evaluation catalog consumers', () => {
       draw: vi.fn(), activateModal: vi.fn(), document: { querySelector: vi.fn(() => null) }, window: { scrollY: 0 },
     })
     controller.showEvaluationDraft({ id: 'case-trigger' }, row.case_id)
+    const editHtml = renderModal(state)
+    expect(editHtml).toMatch(/id="eval-draft-case_id"[^>]*readonly/)
+    expect(editHtml).toContain('knowledge/inventory/artifacts.json')
+    expect(editHtml).not.toContain('id="eval-draft-dataset"')
     controller.updateEvaluationDraft('query', 'edited complete query')
 
     await controller.saveEvaluationDraft()
@@ -76,7 +80,32 @@ describe('evaluation catalog consumers', () => {
     })
   })
 
-  it('builds complete canonical Phase 0 and Phase 4.5 new-case unions without offering Golden', async () => {
+  it('starts new cases from neutral suite templates and blocks incomplete saves', async () => {
+    const catalog = await createCatalog().list()
+    for (const suite of ['phase0', 'phase45']) {
+      const saveEvaluationDraft = vi.fn(async body => ({
+        draft_id: `draft-${suite}`, case_id: body.definition.case_id, enabled: false,
+      }))
+      let state = { evaluationCatalog: catalog, modalStack: [], error: '', errorSource: '' }
+      const controller = createSupportModalController({
+        api: { saveEvaluationDraft }, getState: () => state, setState: next => { state = next },
+        draw: vi.fn(), activateModal: vi.fn(), document: { querySelector: vi.fn(() => null) }, window: { scrollY: 0 },
+      })
+      controller.showEvaluationDraft({ id: 'add-evaluation-case' })
+      if (suite === 'phase45') controller.updateEvaluationDraft('suite', suite)
+      const initial = state.modalStack.at(-1)
+      expect(initial.canSave).toBe(false)
+      expect(initial.draft).toMatchObject({ case_id: '', query: '', expected_result: '', required_positives: '', hard_negatives: '' })
+      expect(initial.draft.advanced).not.toContain('P0-document-object')
+      expect(initial.draft.advanced).not.toContain('XF-BCIN-8211-error-dismiss')
+      expect(initial.draft.advanced).not.toContain('knowledge:document')
+      expect(initial.draft.advanced).not.toContain('xf:error-dismiss')
+      await controller.saveEvaluationDraft()
+      expect(saveEvaluationDraft).not.toHaveBeenCalled()
+    }
+  })
+
+  it('saves complete neutral Phase 0 and Phase 4.5 definitions as inactive drafts', async () => {
     const catalog = await createCatalog().list()
     for (const suite of ['phase0', 'phase45']) {
       const saveEvaluationDraft = vi.fn(async body => ({
@@ -91,10 +120,26 @@ describe('evaluation catalog consumers', () => {
       if (suite === 'phase45') controller.updateEvaluationDraft('suite', suite)
       controller.updateEvaluationDraft('case_id', suite === 'phase0' ? 'P0-new-browser' : 'XF-new-browser')
       controller.updateEvaluationDraft('query', `${suite} complete browser query`)
+      controller.updateEvaluationDraft('expected_result', `${suite} expected retrieval behavior`)
+      controller.updateEvaluationDraft('required_positives', `${suite}:positive`)
+      controller.updateEvaluationDraft('hard_negatives', `${suite}:negative`)
+      const complete = {
+        ...JSON.parse(state.modalStack.at(-1).draft.advanced),
+        evidence_fixture: `${suite} neutral operator fixture`, required_negatives: `${suite} negative must not rank`,
+        primary_assertion: `${suite} positive is selected`, as_of: '2026-08-05T00:00:00.000Z',
+        source_snapshot_id: 'source-new-v1', knowledge_snapshot_id: 'knowledge-new-v1', limit: 10,
+        fixtures: [
+          { artifact_id: `${suite}:positive`, label: 'positive', search_text: `${suite} complete browser query` },
+          { artifact_id: `${suite}:negative`, label: 'negative', search_text: 'unrelated evidence' },
+        ],
+      }
+      controller.updateEvaluationDraft('advanced', JSON.stringify(complete, null, 2))
+      expect(state.modalStack.at(-1).canSave).toBe(true)
 
       const modalHtml = renderModal(state)
       expect(modalHtml).toContain('Advanced evaluator JSON')
       expect(modalHtml).not.toContain('Golden plans')
+      expect(modalHtml).not.toContain('id="eval-draft-dataset"')
       await controller.saveEvaluationDraft()
 
       const request = saveEvaluationDraft.mock.calls[0][0]

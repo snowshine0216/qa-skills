@@ -502,6 +502,24 @@ describe('evaluation draft store', () => {
     await expect(unexpected.store.list()).rejects.toMatchObject({ code: 'EVALUATION_PERSISTENCE_FAILED', statusCode: 500 })
   })
 
+  it('rejects an evaluation-drafts root symlink for both reads and writes', async () => {
+    const readable = await setup()
+    const outsideRead = join(readable.root, 'outside-read')
+    await mkdir(outsideRead)
+    await symlink(outsideRead, join(readable.root, 'state', 'evaluation-drafts'))
+    await expect(readable.store.list()).rejects.toMatchObject({ code: 'EVALUATION_PERSISTENCE_FAILED', statusCode: 500 })
+
+    const writable = await setup()
+    const outsideWrite = join(writable.root, 'outside-write')
+    await mkdir(outsideWrite)
+    await symlink(outsideWrite, join(writable.root, 'state', 'evaluation-drafts'))
+    await expect(writable.store.save({
+      kind: 'new', target_suite: 'phase0', actor: 'qa-operator',
+      definition: { ...phase0Definition(), case_id: 'P0-root-symlink' },
+    })).rejects.toMatchObject({ code: 'EVALUATION_PERSISTENCE_FAILED', statusCode: 500 })
+    expect(await readdir(outsideWrite)).toEqual([])
+  })
+
   it('reconciles one stable Activity event after a durable draft write fails before journaling', async () => {
     const root = await mkdtemp(join(tmpdir(), 'evaluation-draft-activity-'))
     roots.push(root)

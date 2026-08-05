@@ -23,7 +23,7 @@ describe('evaluation run registry', () => {
       return { status: 'completed', result_digest: 'sha256:done', case_count: 33, mutation_count: 11, network_attempts: 0 }
     }
     const registry = await createEvaluationRunRegistry({ roots, adapter, journal, identity: fixedId })
-    const started = await registry.start({ suite: 'all' })
+    const started = await registry.start({ suite: 'retrieval-all' })
     await vi.waitUntil(async () => (await registry.get(started.run_id)).status === 'completed')
     await registry.waitForIdle()
     const complete = await registry.get(started.run_id)
@@ -42,7 +42,9 @@ describe('evaluation run registry', () => {
     const adapter = async () => { throw new Error('fixture evaluation failed') }
     const registry = await createEvaluationRunRegistry({ roots, adapter, operationLock, identity: fixedId })
     await expect(registry.start({ suite: 'admission' })).rejects.toThrow(/supported suite/i)
-    const started = await registry.start({ suite: 'golden' })
+    await expect(registry.start({ suite: 'golden' })).rejects.toThrow(/supported suite/i)
+    await expect(registry.start({ suite: 'all' })).rejects.toThrow(/supported suite/i)
+    const started = await registry.start({ suite: 'phase45' })
     await vi.waitUntil(async () => (await registry.get(started.run_id)).status === 'failed')
     await registry.waitForIdle()
     expect(await registry.get(started.run_id)).toMatchObject({ status: 'failed', error: 'fixture evaluation failed' })
@@ -58,7 +60,7 @@ describe('evaluation run registry', () => {
       roots, operationLock, identity: fixedId, adapter: async () => ({ status: 'completed' }),
     })
     try {
-      await expect(registry.start({ suite: 'all' })).rejects.toThrow(/active sync/i)
+      await expect(registry.start({ suite: 'retrieval-all' })).rejects.toThrow(/active sync/i)
     } finally { await syncLease.release() }
   })
 
@@ -74,7 +76,7 @@ describe('evaluation run registry', () => {
       adapter: async () => ({ status: 'completed' }),
     })
 
-    await registry.start({ suite: 'all' })
+    await registry.start({ suite: 'retrieval-all' })
     await registry.waitForIdle()
 
     expect(order.indexOf('lease-released')).toBeLessThan(order.indexOf('evaluation.completed'))

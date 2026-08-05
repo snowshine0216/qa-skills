@@ -237,15 +237,21 @@ describe('knowledge dashboard API', () => {
     const headers = { 'content-type': 'application/json', origin: baseUrl }
     const invalid = await json('/api/evaluation-jobs', { method: 'POST', headers, body: JSON.stringify({ suite: 'admission' }) })
     expect(invalid.response.status).toBe(400)
-    const started = await json('/api/evaluation-jobs', { method: 'POST', headers, body: JSON.stringify({ suite: 'all' }) })
+    for (const suite of ['all', 'golden']) {
+      const rejected = await json('/api/evaluation-jobs', { method: 'POST', headers, body: JSON.stringify({ suite }) })
+      expect(rejected.response.status).toBe(400)
+    }
+    const started = await json('/api/evaluation-jobs', { method: 'POST', headers, body: JSON.stringify({ suite: 'retrieval-all' }) })
     expect(started.response.status).toBe(202)
-    const duplicate = await json('/api/evaluation-jobs', { method: 'POST', headers, body: JSON.stringify({ suite: 'all' }) })
+    const duplicate = await json('/api/evaluation-jobs', { method: 'POST', headers, body: JSON.stringify({ suite: 'retrieval-all' }) })
     expect(duplicate.response.status).toBe(409)
     await expect.poll(async () => (await json(`/api/evaluation-jobs/${started.body.run_id}`)).body.status).toBe('completed')
     const job = (await json(`/api/evaluation-jobs/${started.body.run_id}`)).body
-    expect(job).toMatchObject({ suite: 'all', percent: 100, case_count: 1, network_attempts: 0 })
+    expect(job).toMatchObject({ suite: 'retrieval-all', percent: 100, case_count: 2, network_attempts: 0 })
     expect(job.output_path.startsWith(join(stateRoot, 'absent-evaluation'))).toBe(true)
-    expect((await json('/api/eval-runs')).body.runs).toEqual([expect.objectContaining({ run_id: started.body.run_id, case_count: 1 })])
+    expect((await json('/api/eval-runs')).body.runs).toEqual([expect.objectContaining({
+      run_id: started.body.run_id, suite: 'retrieval-all', case_count: 2, current_retrieval: true,
+    })])
   })
 
   it('serves retrieval-only suites and complete canonical list/detail case definitions', async () => {

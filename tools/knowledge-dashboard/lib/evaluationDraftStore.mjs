@@ -1,7 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto'
-import { constants } from 'node:fs'
-import { link, mkdir, open, readFile, readdir, unlink } from 'node:fs/promises'
-import { isAbsolute, join, relative, resolve } from 'node:path'
+import { readFile } from 'node:fs/promises'
+import { join } from 'node:path'
 import { definitionDigest } from '../../../skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/lib/evaluationCaseDefinition.mjs'
 import {
   assertDraftTransition,
@@ -12,6 +11,7 @@ import {
   normalizeDraftSaveInput,
 } from './evaluationDraftModel.mjs'
 import { validateDraftGraph, validatePersistedDraftRecord } from './evaluationDraftPersistence.mjs'
+import { ensureDraftRoot, readDraftFiles, writeExclusive } from './evaluationDraftIo.mjs'
 import { EvaluationError } from './evaluationErrors.mjs'
 import { createProcessMutex } from './processMutex.mjs'
 
@@ -25,61 +25,11 @@ const persistenceError = (action, error) => error instanceof EvaluationError
       statusCode: 500, details: { reason: error instanceof Error ? error.message : String(error) },
     })
 
-const syncDirectory = async root => {
-  const directory = await open(root, 'r')
-  try { await directory.sync() } finally { await directory.close() }
-}
-
-const removeIfPresent = async path => {
-  try { await unlink(path) } catch (error) { if (error.code !== 'ENOENT') throw error }
-}
-
-const writeExclusive = async (root, name, value) => {
-  await mkdir(root, { recursive: true })
-  const path = join(root, name)
-  const temporaryPath = join(root, `.${name}.${randomUUID()}.tmp`)
+const readRecords = async (stateRoot, root) => {
   try {
-    const handle = await open(temporaryPath, 'wx', 0o600)
-    try {
-      await handle.writeFile(`${JSON.stringify(value, null, 2)}\n`, 'utf8')
-      await handle.sync()
-    } finally {
-      await handle.close()
-    }
-    await link(temporaryPath, path)
-    await syncDirectory(root)
-  } finally {
-    await removeIfPresent(temporaryPath)
-    await syncDirectory(root)
-  }
-}
-
-const confinedPath = (root, name) => {
-  const path = resolve(root, name)
-  const offset = relative(resolve(root), path)
-  if (!offset || offset.startsWith('..') || isAbsolute(offset)) throw new Error('Evaluation draft path escapes its state root')
-  return path
-}
-
-const readRegularFile = async (root, entry) => {
-  if (!entry.isFile() || entry.isSymbolicLink()) throw new Error(`Evaluation draft ${entry.name} is not a regular file`)
-  const handle = await open(confinedPath(root, entry.name), constants.O_RDONLY | constants.O_NOFOLLOW)
-  try {
-    if (!(await handle.stat()).isFile()) throw new Error(`Evaluation draft ${entry.name} changed file type`)
-    return await handle.readFile('utf8')
-  } finally {
-    await handle.close()
-  }
-}
-
-const readRecords = async root => {
-  try {
-    const entries = (await readdir(root, { withFileTypes: true }))
-      .filter(entry => entry.name.endsWith('.json')).toSorted((left, right) => left.name.localeCompare(right.name))
-    return await Promise.all(entries.map(async (entry) => {
-      const record = JSON.parse(await readRegularFile(root, entry))
-      return validatePersistedDraftRecord(record, entry.name.slice(0, -'.json'.length))
-    }))
+    if (!await ensureDraftRoot(stateRoot, root, false)) return []
+    return (await readDraftFiles(root)).map(({ name, text }) =>
+      validatePersistedDraftRecord(JSON.parse(text), name.slice(0, -'.json'.length)))
   } catch (error) {
     if (error.code === 'ENOENT') return []
     throw persistenceError('read', error)
@@ -147,7 +97,7 @@ export function createEvaluationDraftStore({
   const recordsWithContext = async (cases = null) => {
     const governedCases = cases ?? await catalogCases(catalog)
     try {
-      return validateDraftGraph((await readRecords(root)).map(record => describeDraftRecord(record, governedCases)))
+      return validateDraftGraph((await readRecords(stateRoot, root)).map(record => describeDraftRecord(record, governedCases)))
     } catch (error) {
       throw persistenceError('read', error)
     }
@@ -159,6 +109,7 @@ export function createEvaluationDraftStore({
     return result
   }
   const save = async (body) => {
+    try { await ensureDraftRoot(stateRoot, root, true) } catch (error) { throw persistenceError('persist', error) }
     const initialCases = await catalogCases(catalog)
     const initialGoverned = body?.kind === 'edit' ? initialCases.find(item => item.case_id === body.base_case_id) : null
     const initialInput = normalizeDraftSaveInput(body, initialGoverned)

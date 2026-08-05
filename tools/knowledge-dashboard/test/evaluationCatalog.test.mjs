@@ -110,6 +110,27 @@ describe('evaluation catalog', () => {
     expect(JSON.stringify(dossier)).not.toMatch(/Evaluation role|Why here|must not be retrieved/)
   })
 
+  it('ignores historical mixed all results when selecting the latest current case result', async () => {
+    const { root, catalog } = await setup()
+    const writeResult = async (runId, suite, nestedSuites) => {
+      const directory = join(root, 'runs', runId)
+      await mkdir(directory, { recursive: true })
+      await writeFile(join(directory, 'result.json'), `${JSON.stringify({
+        schema_version: 1, suite, passed: true, offline: true, mutations: [], network_attempts: [],
+        suites: nestedSuites.map(nestedSuite => ({
+          suite: nestedSuite,
+          cases: nestedSuite === 'phase45' ? [{ case_id: 'XF-BCIN-8211-error-dismiss', passed: true, marker: runId }] : [],
+        })),
+      }, null, 2)}\n`)
+    }
+    await writeResult('z-legacy-all', 'all', ['phase0', 'phase45', 'golden'])
+    await writeResult('a-current-retrieval-all', 'retrieval-all', ['phase0', 'phase45'])
+
+    expect((await catalog.dossier('XF-BCIN-8211-error-dismiss')).latest_result).toMatchObject({
+      run_id: 'a-current-retrieval-all', marker: 'a-current-retrieval-all',
+    })
+  })
+
   it('does not expose Golden through retrieval-case detail', async () => {
     const { catalog } = await setup()
     await expect(catalog.dossier('GOLDEN-BCVE-6124')).rejects.toThrow(/Unknown evaluation case/)
