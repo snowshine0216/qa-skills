@@ -72,9 +72,9 @@ interaction, and curated visual evidence preserved before merge.
   and prove bidirectional deep independence of normalized cases.
 - Stage 2 Task 2 adds the `retrieval-all` benchmark and CLI selector for Phase
   0 plus Phase 4.5 only, preserves the historical `all` selector as Phase 0
-  plus Phase 4.5 plus Golden, and additively labels imported historical `all`
-  dashboard runs with `legacy-mixed: true` only when their persisted nested
-  suite results actually contain Golden.
+  plus Phase 4.5 plus Golden, and labels every persisted historical `all` run
+  containing a nested Golden result as `legacy-mixed: true`, regardless of its
+  import flag.
 - Stage 2 Task 3 makes the dashboard evaluation catalog consume Task 1's
   canonical Phase 0/4.5 normalizer and digest. Retrieval case rows retain the
   complete executable definition separately from derived display metadata;
@@ -139,11 +139,28 @@ interaction, and curated visual evidence preserved before merge.
   child `exit`, and declares the repository-derived 45-second budget for its
   separate two-child race. This is test stability only; production feedback
   behavior is unchanged.
+- Stage 2 final review fixes are committed at
+  `34568ba7d0818d6012e1a6d3e97263ecc3ea59f4`. Dashboard run IDs accept only
+  `phase0`, `phase45`, and `retrieval-all`; historical mixed `all` runs are
+  excluded from current summaries, controller selection, latest results, and
+  replay. The Evaluations page now has exactly three retrieval cards and no
+  Golden plan surface.
+- New evaluation cases now open from explicit neutral per-suite templates,
+  block incomplete saves, retain read-only identity/dataset fields for edits,
+  and prove complete Phase 0 and Phase 4.5 saves. Draft-root access rejects an
+  `evaluation-drafts` symlink outside the configured state root on every read
+  and write path.
+- Final Stage 2 verification is preserved in
+  `docs/stage-evidence/knowledge-dashboard-workflow-s2/verification.json`.
+  The clean A5 gate passed 18,055 Vitest tests, 12 isolation suites, 153 Bats
+  checks, and 13 cleanup checks. Full browser verification passed 18 dashboard,
+  702 design-parity, and 3 final-review cases; three exact-build screenshots
+  were visually inspected at desktop and mobile sizes.
 
 ## Remaining tasks
 
-1. Review Stage 2 Task 4 and complete the Stage 2 evidence manifest.
-2. Verify and merge the Stage 2 pull request to `main`.
+1. Open, review, and merge the completed Stage 2 pull request to `main`.
+2. Preserve post-merge smoke evidence for the exact merged commit.
 3. Continue Stages 3–5 sequentially from each merged `origin/main`.
 
 ## Deviations and decisions
@@ -264,8 +281,14 @@ merge to `main`, and continuous execution without intermediate stops.
 | Stage 2 Task 4 review round 3 | initial A5 | Serial `npm test` | Existing feedbackStore `feedback_append` crash-boundary test timed out at 35,006 ms under full load; 18,049 tests passed/12 skipped and all auxiliary gates passed. Exact case passed alone 1/1 in 74 ms. |
 | Stage 2 Task 4 review round 3 | test-stability red/green | FeedbackStore plus unbounded-exec and spawn-budget guards | EXPECTED RED — timeout-budget guard reported 40,000 ms of child budget needed at least 45,000 ms; PASS after fix — 3 files, 18/18 |
 | Stage 2 Task 4 review round 3 | final A5 | Fresh serial `npm test` | PASS — 1,527 Vitest files passed/1 skipped; 18,050 tests passed/12 skipped; 12 isolation suites; 153 Bats checks; 13 cleanup checks |
+| Stage 2 final review fixes | focused behavior | Registry/adapter/server; imported runs/catalog/controllers; draft store/catalog/server; consumers | PASS — dashboard selectors reject `all`/`golden`; current retrieval excludes every legacy mixed run; neutral Phase 0/4.5 cases save only when complete; draft-root symlink reads/writes fail closed |
+| Stage 2 final review fixes | browser | Dashboard compatibility, full design-parity matrix, and final-review specs | PASS — 18/18, 702/702, and 3/3; zero failures |
+| Stage 2 final review fixes | visual | Headed Playwright CLI at 1440×1000 and 390×844 | PASS — three-card retrieval overview and neutral disabled-save modal inspected; curated screenshots preserved under `docs/stage-evidence/knowledge-dashboard-workflow-s2/final-fix/` |
+| Stage 2 final review fixes | A1–A4 | Stage 2 plan commands | PASS — A1 19/19; A2 8/8; A3 55/55; diff-check exit 0 |
+| Stage 2 final review fixes | A5 | Attached tee-logged `npm test` with true pipeline exit | PASS — exit 0; 1,527 Vitest files passed/1 skipped; 18,055 tests passed/12 skipped; 12 isolation suites; 153 Bats checks; 13 cleanup checks |
 
 ## Next command
 
-Review Stage 2 Task 4, preserve the Stage 2 evidence manifest, and run the
-stage-level A1–A5 verification before opening the Stage 2 pull request.
+Open the Stage 2 pull request from `codex/knowledge-dashboard-evaluation-domain-s2`,
+review it against the preserved manifest, merge it to `main`, and run the
+post-merge smoke before starting Stage 3.

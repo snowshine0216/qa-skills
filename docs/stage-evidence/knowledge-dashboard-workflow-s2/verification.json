@@ -2,7 +2,7 @@
   "schema_version": 1,
   "stage": 2,
   "branch": "codex/knowledge-dashboard-evaluation-domain-s2",
-  "tested_application_commit": "3a0af4832e4c6e630e14d766aed599571f6f9951",
+  "tested_application_commit": "34568ba7d0818d6012e1a6d3e97263ecc3ea59f4",
   "base_commit": "ed1ac490e192ccacb514858513c950a8aa8afe35",
   "pull_request_url": null,
   "result": "pass",
@@ -25,7 +25,7 @@
       "gate": "A3",
       "command": "npx vitest run tools/knowledge-dashboard/test/evaluationDraftStore.test.mjs tools/knowledge-dashboard/test/evaluationCatalog.test.mjs tools/knowledge-dashboard/test/server.test.mjs",
       "exit_code": 0,
-      "passed": 53,
+      "passed": 55,
       "failed": 0
     },
     {
@@ -40,35 +40,51 @@
       "exit_code": 0,
       "vitest_files_passed": 1527,
       "vitest_files_skipped": 1,
-      "vitest_tests_passed": 18050,
+      "vitest_tests_passed": 18055,
       "vitest_tests_skipped": 12,
       "isolation_suites_passed": 12,
       "bats_passed": 153,
       "cleanup_passed": 13
     }
   ],
-  "supplemental_browser": {
-    "command": "npx playwright test tools/knowledge-dashboard/test/browser/designParity.browser.test.mjs --workers=1 --grep 'PW-EVAL-011|PW-EVAL-012'",
-    "exit_code": 0,
-    "passed": 2,
-    "failed": 0
-  },
+  "supplemental_browser": [
+    {
+      "command": "npx playwright test tools/knowledge-dashboard/test/browser/designParity.browser.test.mjs --project=MX-01 --workers=1 --grep 'PW-EVAL'",
+      "exit_code": 0,
+      "passed": 12,
+      "failed": 0
+    },
+    {
+      "command": "npx playwright test tools/knowledge-dashboard/test/browser/dashboard.browser.test.mjs --workers=1",
+      "exit_code": 0,
+      "passed": 18,
+      "failed": 0
+    },
+    {
+      "command": "npx playwright test tools/knowledge-dashboard/test/browser/designParity.browser.test.mjs --workers=1",
+      "exit_code": 0,
+      "passed": 702,
+      "failed": 0
+    },
+    {
+      "command": "npx playwright test tools/knowledge-dashboard/test/browser/finalReview.browser.test.mjs --workers=1",
+      "exit_code": 0,
+      "passed": 3,
+      "failed": 0
+    }
+  ],
   "curated_evidence": [
     {
-      "path": "docs/stage-evidence/knowledge-dashboard-workflow-s2/fix-round-1/new-case-desktop.png",
-      "sha256": "5b8f058e8f12c967bca1d6cf9c9cb3d630a714e0abb9ca9f3877e82c2aacf5fd"
+      "path": "docs/stage-evidence/knowledge-dashboard-workflow-s2/final-fix/evaluations-desktop.png",
+      "sha256": "1ff049bb0129e385dd8dd62639947f9a8e347741eea5e7389b906040123d8d56"
     },
     {
-      "path": "docs/stage-evidence/knowledge-dashboard-workflow-s2/fix-round-1/new-case-mobile.png",
-      "sha256": "88858e1eeac8a55792550b77951d11ef9aee0f8d0d5336e8c7c8a60f24e76eb6"
+      "path": "docs/stage-evidence/knowledge-dashboard-workflow-s2/final-fix/new-case-desktop.png",
+      "sha256": "9b7a0186b933537da7545504c05fe01ba8901549abb1b73274464603a9fa8e53"
     },
     {
-      "path": "docs/stage-evidence/knowledge-dashboard-workflow-s2/fix-round-1/saved-draft-desktop.png",
-      "sha256": "0338100f2d1e97ce200aacee186ed402c02ef29ac822e8d26119a721af60d523"
-    },
-    {
-      "path": "docs/stage-evidence/knowledge-dashboard-workflow-s2/fix-round-1/draft-activity-desktop.png",
-      "sha256": "45f068a70e4743dc8fbff0d7eb9d53cf3492257d1d6e4685d8720c9050984e76"
+      "path": "docs/stage-evidence/knowledge-dashboard-workflow-s2/final-fix/new-case-mobile.png",
+      "sha256": "12dae1e80e922b090730a134f162fe66b1bc73ac58de3da613969d53f0bbe042"
     }
   ],
   "deferred_optional": [
