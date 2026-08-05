@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "reservoir_size": 0,
+  "applied": 0,
+  "already_covered": 0,
+  "skipped": 0,
+  "overridden_by_review": 0,
+  "scenarios_injected": 0,
+  "cross_cut_bullets_attached": 0,
+  "wall_clock_ms": 45,
+  "verdict_drift_count": 0
+}

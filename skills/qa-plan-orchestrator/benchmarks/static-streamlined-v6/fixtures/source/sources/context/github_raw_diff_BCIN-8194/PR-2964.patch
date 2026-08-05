@@ -1,0 +1,388 @@
+From 2bcacfd167cd226a4212c63732fa52d93e431b8d Mon Sep 17 00:00:00 2001
+From: miyan_mstr <miyan@microstrategy.com>
+Date: Thu, 9 Jul 2026 18:32:44 +0800
+Subject: [PATCH 1/3] BCDA-293; Allow to create snapshot subscriptions with the
+ option to enable or disable email notifications
+
+---
+ ...sierSubscriptionEditorViewController.swift | 30 +++++++++++++++++--
+ .../Subscription/DossierSubscription.swift    |  5 ++++
+ .../Common/FeatureFlags+CommonSupport.swift   |  1 +
+ .../Utils/Common/FeatureFlags.swift           | 17 +++++++++++
+ .../AppAccessibilityIdentifiers.swift         |  1 +
+ .../DossierController/MockFeatureFlags.swift  |  5 ++++
+ 6 files changed, 57 insertions(+), 2 deletions(-)
+
+diff --git a/production/Mobile_Client/iOS/MicroStrategyMobileSDK/UI/Dossier/Controller/Subscription/DossierSubscriptionEditorViewController.swift b/production/Mobile_Client/iOS/MicroStrategyMobileSDK/UI/Dossier/Controller/Subscription/DossierSubscriptionEditorViewController.swift
+index 2ed2ea742d7..fdb7d9458e8 100644
+--- a/production/Mobile_Client/iOS/MicroStrategyMobileSDK/UI/Dossier/Controller/Subscription/DossierSubscriptionEditorViewController.swift
++++ b/production/Mobile_Client/iOS/MicroStrategyMobileSDK/UI/Dossier/Controller/Subscription/DossierSubscriptionEditorViewController.swift
+@@ -31,6 +31,7 @@ class DossierSubscriptionEditorViewController: UIViewController {
+         case deliverTo
+         case allowUnsubscribe
+         case sendNow
++        case emailNotification
+         case noteTitle
+         case note
+ 
+@@ -56,6 +57,8 @@ class DossierSubscriptionEditorViewController: UIViewController {
+                 return "SUBSCRIPTION_DELIVER_TO".localized("Deliver To")
+             case .sendNow:
+                 return "SUBSCRIPTION_SEND_NOW_TO_ALL".localized("Send Preview Now To All Recipients")
++            case .emailNotification:
++                return "EMAIL_NOTIFICATION".localized("Email Notification")
+             case .allowUnsubscribe:
+                 return "ALLOW_UNSUBSCRIBE".localized("Allow Recipients To Unsubscribe")
+             case .noteTitle:
+@@ -147,6 +150,7 @@ class DossierSubscriptionEditorViewController: UIViewController {
+     private var rangeCellIndexes: [IndexPath] = []
+     private var scheduleCellIndexes: [IndexPath] = []
+     private var deliverToCellIndexes: [IndexPath] = []
++    private var emailNotificationCellIndexes: [IndexPath] = []
+ 
+     // - editing subscription info
+ 
+@@ -212,6 +216,7 @@ class DossierSubscriptionEditorViewController: UIViewController {
+     private lazy var allowUnsubscribeSwitch: UISwitch = createSwitch()
+     private lazy var sendNowSwitch: UISwitch = createSwitch()
+     private lazy var useRecipientTimezoneSwitch: UISwitch = createSwitch()
++    private lazy var emailNotificationSwitch: UISwitch = createSwitch()
+ 
+     private lazy var cancelItem: UIBarButtonItem = {
+         let item = UIBarButtonItem(title: "CANCEL".localized("Cancel"),
+@@ -393,6 +398,8 @@ class DossierSubscriptionEditorViewController: UIViewController {
+         if hasSendPreviewNowPrivilege {
+             deliveryCellArray.append(.sendNow)
+         }
++        let emailNotificationCellIndex = sections.count + deliveryCellArray.count
++        deliveryCellArray.append(.emailNotification)
+         sections.append(contentsOf: deliveryCellArray)
+ 
+         sections.append(.noteTitle)
+@@ -404,6 +411,7 @@ class DossierSubscriptionEditorViewController: UIViewController {
+         formatCellIndexes = [IndexPath(row: formatCellIndex, section: 0), IndexPath(row: formatCellIndex + 1, section: 0)]
+         scheduleCellIndexes = [IndexPath(row: scheduleCellIndex, section: 0)]
+         deliverToCellIndexes = [IndexPath(row: deliverToCellIndex, section: 0), IndexPath(row: deliverToCellIndex + 1, section: 0)]
++        emailNotificationCellIndexes = [IndexPath(row: emailNotificationCellIndex, section: 0)]
+         allFieldsAndIndexPaths = [(nameField, IndexPath(row: nameCellIndex, section: 0)),
+                                   (bookmarkNameField, IndexPath(row: bookmarkNameFieldIndex, section: 0)),
+                                   (noteField, IndexPath(row: noteFieldCellIndex, section: 0))]
+@@ -777,6 +785,8 @@ class DossierSubscriptionEditorViewController: UIViewController {
+             editingSubscription.sendNow = sendNowSwitch.isOn
+         case useRecipientTimezoneSwitch:
+             editingSubscription.delivery.useRecipientTimezone = useRecipientTimezoneSwitch.isOn
++        case emailNotificationSwitch:
++            editingSubscription.emailNotification = emailNotificationSwitch.isOn
+         default:
+             break
+         }
+@@ -837,6 +847,9 @@ class DossierSubscriptionEditorViewController: UIViewController {
+         // send now
+         editingSubscription.sendNow = sendNowSwitch.isOn
+ 
++        // email notification
++        editingSubscription.emailNotification = emailNotificationSwitch.isOn
++
+         // recipients
+         editingSubscription.recipients = selectedRecipients
+         // allow recipients to unsubscribe
+@@ -1102,6 +1115,8 @@ extension DossierSubscriptionEditorViewController: UITableViewDataSource, UITabl
+             return max(44, noteField.intrinsicContentSize.height)
+         case .useRecipientTimezone:
+             return FeatureFlagsImpl().useRecipientTimezone.isEnabled(forProject: currentProjectInfo) ? 44 : 0
++        case .emailNotification:
++            return FeatureFlagsImpl().emailNotification.isEnabled(forProject: currentProjectInfo) && editingSubscription.isSnapshotSubscription && hasSubscibeEmailPrivilege ? 44 : 0
+         default:
+             return 44
+         }
+@@ -1197,6 +1212,17 @@ extension DossierSubscriptionEditorViewController: UITableViewDataSource, UITabl
+             // Update trailing constraint when adding switch to avoid overlap. Using horizontalPadding + width of switch + 15(for spacing)
+             let trailingPadding: CGFloat = horizontalPadding + sendNowSwitch.bounds.width + 15
+             cell.updateTitleLabelTrailing(with: trailingPadding)
++        case .emailNotification:
++            emailNotificationSwitch.isOn = editingSubscription.emailNotification
++            emailNotificationSwitch.accessibilityIdentifier = AppAccessibilityIdentifiers.emailNotificationSwitch
++
++            cell.contentView.addSubview(emailNotificationSwitch)
++            emailNotificationSwitch.trailingAnchor.constraint(equalTo: cell.contentView.trailingAnchor,
++                                                              constant: -horizontalPadding).isActive = true
++            emailNotificationSwitch.centerYAnchor.constraint(equalTo: cell.contentView.centerYAnchor).isActive = true
++            // Update trailing constraint when adding switch to avoid overlap. Using horizontalPadding + width of switch + 15(for spacing)
++            let emailNotificationTrailingPadding: CGFloat = horizontalPadding + emailNotificationSwitch.bounds.width + 15
++            cell.updateTitleLabelTrailing(with: emailNotificationTrailingPadding)
+         case .useRecipientTimezone:
+             useRecipientTimezoneSwitch.isOn = editingSubscription.delivery.useRecipientTimezone
+             useRecipientTimezoneSwitch.accessibilityIdentifier = AppAccessibilityIdentifiers.useRecipientTimezoneSwitch
+@@ -1458,7 +1484,7 @@ extension DossierSubscriptionEditorViewController: DossierSubscriptionSelectForm
+     func didSelect(format: DossierExportType) {
+         guard format != .snapshot else {
+             prepareForSnapshotFormat()
+-            tableView.reloadRows(at: formatCellIndexes, with: .automatic)
++            tableView.reloadRows(at: formatCellIndexes + emailNotificationCellIndexes, with: .automatic)
+             return
+         }
+         selectedPersonalization.formatType = format.rawValue
+@@ -1479,7 +1505,7 @@ extension DossierSubscriptionEditorViewController: DossierSubscriptionSelectForm
+         fillInExportToExcelSettingsIfNeeded()
+ 
+         // reload format related cells
+-        tableView.reloadRows(at: formatCellIndexes, with: .automatic)
++        tableView.reloadRows(at: formatCellIndexes + emailNotificationCellIndexes, with: .automatic)
+     }
+ 
+     private func fillInExportToExcelSettingsIfNeeded() {
+diff --git a/production/Mobile_Client/iOS/MicroStrategyMobileSDK/UI/Dossier/Model/Subscription/DossierSubscription.swift b/production/Mobile_Client/iOS/MicroStrategyMobileSDK/UI/Dossier/Model/Subscription/DossierSubscription.swift
+index ece613eff2a..e883479f034 100644
+--- a/production/Mobile_Client/iOS/MicroStrategyMobileSDK/UI/Dossier/Model/Subscription/DossierSubscription.swift
++++ b/production/Mobile_Client/iOS/MicroStrategyMobileSDK/UI/Dossier/Model/Subscription/DossierSubscription.swift
+@@ -17,6 +17,7 @@ struct DossierSubscriptionJSONKey {
+     static let allowPersonalizationChanges = "allowPersonalizationChanges"
+     static let allowUnsubscribe = "allowUnsubscribe"
+     static let sendNow = "sendNow"
++    static let emailNotification = "emailNotification"
+     static let owner = "owner"
+     static let id = "id"
+     static let projectId = "projectId"
+@@ -547,6 +548,7 @@ class DossierSubscription {
+     var allowDeliveryChanges: Bool = false
+     var allowPersonalizationChanges: Bool = false
+     var allowUnsubscribe: Bool = true
++    var emailNotification: Bool = true
+     var dateCreated: Date?
+     var dateModified: Date?
+     var nextDelivery: Date?
+@@ -577,6 +579,7 @@ class DossierSubscription {
+         allowDeliveryChanges = json[DossierSubscriptionJSONKey.allowDeliveryChanges] as? Bool ?? false
+         allowPersonalizationChanges = json[DossierSubscriptionJSONKey.allowPersonalizationChanges] as? Bool ?? false
+         allowUnsubscribe = json[DossierSubscriptionJSONKey.allowUnsubscribe] as? Bool ?? true
++        emailNotification = json[DossierSubscriptionJSONKey.emailNotification] as? Bool ?? true
+         sendNow = json[DossierSubscriptionJSONKey.sendNow] as? Bool ?? false
+ 
+         if let dateCreatedString = json[DossierSubscriptionJSONKey.dateCreated] as? String {
+@@ -642,6 +645,7 @@ class DossierSubscription {
+         allowDeliveryChanges = anotherSubscription.allowDeliveryChanges
+         allowPersonalizationChanges = anotherSubscription.allowPersonalizationChanges
+         allowUnsubscribe = anotherSubscription.allowUnsubscribe
++        emailNotification = anotherSubscription.emailNotification
+         dateCreated = anotherSubscription.dateCreated
+         dateModified = anotherSubscription.dateModified
+ 
+@@ -663,6 +667,7 @@ class DossierSubscription {
+         jsonDict[DossierSubscriptionJSONKey.multipleContents] = multipleContents
+         jsonDict[DossierSubscriptionJSONKey.contents] = contents.map({ $0.getJSON() })
+         jsonDict[DossierSubscriptionJSONKey.allowUnsubscribe] = allowUnsubscribe
++        jsonDict[DossierSubscriptionJSONKey.emailNotification] = emailNotification
+ 
+         // owner info
+         var ownerJSON = JSONDictionary()
+diff --git a/production/Mobile_Client/iOS/MicroStrategyMobileSDK/Utils/Common/FeatureFlags+CommonSupport.swift b/production/Mobile_Client/iOS/MicroStrategyMobileSDK/Utils/Common/FeatureFlags+CommonSupport.swift
+index 20f0fb6557b..5813db8074b 100644
+--- a/production/Mobile_Client/iOS/MicroStrategyMobileSDK/Utils/Common/FeatureFlags+CommonSupport.swift
++++ b/production/Mobile_Client/iOS/MicroStrategyMobileSDK/Utils/Common/FeatureFlags+CommonSupport.swift
+@@ -36,6 +36,7 @@ open class ServerVersion: NSObject {
+     @objc public static let v25Oct = "11.5.1000.0000"
+     @objc public static let v25Nov = "11.5.1100.0000"
+     @objc public static let v26Jun = "11.6.0600.0000"
++    @objc public static let v26Aug = "11.6.0800.0000"
+ }
+ 
+ // protocol for all feature
+diff --git a/production/Mobile_Client/iOS/MicroStrategyMobileSDK/Utils/Common/FeatureFlags.swift b/production/Mobile_Client/iOS/MicroStrategyMobileSDK/Utils/Common/FeatureFlags.swift
+index ae3b1e7d562..f0fc5338c55 100644
+--- a/production/Mobile_Client/iOS/MicroStrategyMobileSDK/Utils/Common/FeatureFlags.swift
++++ b/production/Mobile_Client/iOS/MicroStrategyMobileSDK/Utils/Common/FeatureFlags.swift
+@@ -383,6 +383,10 @@ public class FeatureFlagsImpl: NSObject, FeatureFlags {
+         return FeatureUseRecipientTimezone()
+     }
+ 
++    var emailNotification: Feature {
++        return FeatureEmailNotification()
++    }
++
+     var newSearchGDDE: Feature {
+         return FeatureNewSearchGDDE()
+     }
+@@ -1234,6 +1238,19 @@ class FeatureUseRecipientTimezone: Feature {
+     }
+ }
+ 
++class FeatureEmailNotification: Feature {
++    func isEnabled() -> Bool {
++        return isEnabled(forProject: DossierDevicePreference.getActiveProject())
++    }
++
++    func isEnabled(forProject project: MSIProjectInfo?) -> Bool {
++        guard let project = project,
++              !project.isReadOnly(),
++              MSIStringUtils.compareIServerVersion(project.getServerVersion(), toVersion: ServerVersion.v26Aug) >= 0 else { return false }
++        return true
++    }
++}
++
+ class FeatureNewSearchGDDE: Feature {
+     func isEnabled() -> Bool {
+         guard let activeProject = DossierDevicePreference.getActiveProject() else { return false }
+diff --git a/production/Mobile_Client/iOS/MicroStrategyMobileSDK/Utils/UITestHelper/AppAccessibilityIdentifiers.swift b/production/Mobile_Client/iOS/MicroStrategyMobileSDK/Utils/UITestHelper/AppAccessibilityIdentifiers.swift
+index 7603b25add7..bf7747e0a4d 100644
+--- a/production/Mobile_Client/iOS/MicroStrategyMobileSDK/Utils/UITestHelper/AppAccessibilityIdentifiers.swift
++++ b/production/Mobile_Client/iOS/MicroStrategyMobileSDK/Utils/UITestHelper/AppAccessibilityIdentifiers.swift
+@@ -375,6 +375,7 @@ struct AppAccessibilityIdentifiers {
+     static let useRecipientTimezoneSwitch = "useRecipientTimezoneSwitch"
+     static let notesField = "SubscriptionNotesField"
+     static let allowUnsubscribeSwitch = "SubscriptionAllowUnsubscribe"
++    static let emailNotificationSwitch = "SubscriptionEmailNotification"
+     static let runNowIcon = "RUN_NOW_ITEM"
+     static let editIcon = "EDIT_ITEM"
+     static let unsubscribeIcon = "UNSUBSCRIBE_ITEM"
+diff --git a/production/Mobile_Client/iOS/MicroStrategyMobileSDKTests/IntegrationTests/DossierController/MockFeatureFlags.swift b/production/Mobile_Client/iOS/MicroStrategyMobileSDKTests/IntegrationTests/DossierController/MockFeatureFlags.swift
+index ffdc88e6c9c..18428d7ed75 100644
+--- a/production/Mobile_Client/iOS/MicroStrategyMobileSDKTests/IntegrationTests/DossierController/MockFeatureFlags.swift
++++ b/production/Mobile_Client/iOS/MicroStrategyMobileSDKTests/IntegrationTests/DossierController/MockFeatureFlags.swift
+@@ -99,6 +99,7 @@ public class MockFeatureFlags: FeatureFlags {
+     var isFavoriteBookmarkEnabled = false
+     var isShareSearchWithCacheEnabled = false
+     var isUseRecipientTimezoneEnabled = false
++    var isEmailNotificationEnabled = false
+     var isNewSearchGDDEEnabled = false
+     var isNewLibrarySearchEnabled = true
+     var isNewPromptsParameterInDashboardExecution = false
+@@ -464,6 +465,10 @@ public class MockFeatureFlags: FeatureFlags {
+         return MockFeature(isFeatureEnabled: isUseRecipientTimezoneEnabled)
+     }
+ 
++    public var emailNotification: Feature {
++        return MockFeature(isFeatureEnabled: isEmailNotificationEnabled)
++    }
++
+     public var newSearchGDDE: Feature {
+         return MockFeature(isFeatureEnabled: isNewSearchGDDEEnabled)
+     }
+
+From 75ca1e6662e6dfe5edb347969db9e6585115ad8d Mon Sep 17 00:00:00 2001
+From: miyan_mstr <miyan@microstrategy.com>
+Date: Fri, 10 Jul 2026 09:46:42 +0800
+Subject: [PATCH 2/3] BCDA-293; swiftlint
+
+---
+ .../Utils/UITestHelper/AppAccessibilityIdentifiers.swift        | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/production/Mobile_Client/iOS/MicroStrategyMobileSDK/Utils/UITestHelper/AppAccessibilityIdentifiers.swift b/production/Mobile_Client/iOS/MicroStrategyMobileSDK/Utils/UITestHelper/AppAccessibilityIdentifiers.swift
+index bf7747e0a4d..4a52e3cd68c 100644
+--- a/production/Mobile_Client/iOS/MicroStrategyMobileSDK/Utils/UITestHelper/AppAccessibilityIdentifiers.swift
++++ b/production/Mobile_Client/iOS/MicroStrategyMobileSDK/Utils/UITestHelper/AppAccessibilityIdentifiers.swift
+@@ -505,7 +505,7 @@ struct AppAccessibilityIdentifiers {
+ 
+     static let bookmarkMultiScheduleDone = "bookmarkMultiScheduleDone"
+     static let bookmarkMultiScheduleCancel = "bookmarkMultiScheduleCancel"
+-    
++
+     static let bookmarkSchedule = "bookmarkSchedule"
+ }
+ 
+
+From 074e844780be5b5f91d52080c0a7ec1d1582f649 Mon Sep 17 00:00:00 2001
+From: miyan_mstr <miyan@microstrategy.com>
+Date: Wed, 15 Jul 2026 11:06:25 +0800
+Subject: [PATCH 3/3] BCDA-10608; integrate with rest api; update the display
+ to Snapshot and add filter type with Snapshot
+
+---
+ .../Subscription/SubscriptionSortManager.swift       |  8 +++++---
+ .../Model/Subscription/DossierSubscription.swift     | 12 +++++++++---
+ .../Model/LibrarySortFilterState+More.swift          |  5 +++++
+ 3 files changed, 19 insertions(+), 6 deletions(-)
+
+diff --git a/production/Mobile_Client/iOS/MicroStrategyMobileSDK/UI/Dossier/Controller/Subscription/SubscriptionSortManager.swift b/production/Mobile_Client/iOS/MicroStrategyMobileSDK/UI/Dossier/Controller/Subscription/SubscriptionSortManager.swift
+index adb812e5199..755d8efeeb1 100644
+--- a/production/Mobile_Client/iOS/MicroStrategyMobileSDK/UI/Dossier/Controller/Subscription/SubscriptionSortManager.swift
++++ b/production/Mobile_Client/iOS/MicroStrategyMobileSDK/UI/Dossier/Controller/Subscription/SubscriptionSortManager.swift
+@@ -275,9 +275,11 @@ class SubscriptionsSortManager {
+             return true
+         }
+ 
+-        //special handling for alert subscription
+-        let typeValue = subscription.subscriptionType().stringValue
+-        let found = types.firstIndex(where: { $0.stringValue == typeValue }) != nil
++        // snapshot subscriptions share delivery.mode "EMAIL" with email subscriptions;
++        // resolve them to .snapshot so they match the snapshot filter option independently.
++        // special handling for alert subscription is preserved via subscriptionType() which returns .alert when subscription.alert == true.
++        let effectiveType: SubscriptionType = subscription.isSnapshotSubscription ? .snapshot : subscription.subscriptionType()
++        let found = types.contains(effectiveType)
+         return found == !isExcluded
+     }
+ }
+diff --git a/production/Mobile_Client/iOS/MicroStrategyMobileSDK/UI/Dossier/Model/Subscription/DossierSubscription.swift b/production/Mobile_Client/iOS/MicroStrategyMobileSDK/UI/Dossier/Model/Subscription/DossierSubscription.swift
+index e883479f034..5eed4471e43 100644
+--- a/production/Mobile_Client/iOS/MicroStrategyMobileSDK/UI/Dossier/Model/Subscription/DossierSubscription.swift
++++ b/production/Mobile_Client/iOS/MicroStrategyMobileSDK/UI/Dossier/Model/Subscription/DossierSubscription.swift
+@@ -17,7 +17,7 @@ struct DossierSubscriptionJSONKey {
+     static let allowPersonalizationChanges = "allowPersonalizationChanges"
+     static let allowUnsubscribe = "allowUnsubscribe"
+     static let sendNow = "sendNow"
+-    static let emailNotification = "emailNotification"
++    static let notSendEmail = "notSendEmail"
+     static let owner = "owner"
+     static let id = "id"
+     static let projectId = "projectId"
+@@ -579,7 +579,10 @@ class DossierSubscription {
+         allowDeliveryChanges = json[DossierSubscriptionJSONKey.allowDeliveryChanges] as? Bool ?? false
+         allowPersonalizationChanges = json[DossierSubscriptionJSONKey.allowPersonalizationChanges] as? Bool ?? false
+         allowUnsubscribe = json[DossierSubscriptionJSONKey.allowUnsubscribe] as? Bool ?? true
+-        emailNotification = json[DossierSubscriptionJSONKey.emailNotification] as? Bool ?? true
++        // notSendEmail is the inverse of emailNotification; default to false (email ON) when absent
++        if let notSendEmail = json[DossierSubscriptionJSONKey.notSendEmail] as? Bool {
++            emailNotification = !notSendEmail
++        }
+         sendNow = json[DossierSubscriptionJSONKey.sendNow] as? Bool ?? false
+ 
+         if let dateCreatedString = json[DossierSubscriptionJSONKey.dateCreated] as? String {
+@@ -667,7 +670,7 @@ class DossierSubscription {
+         jsonDict[DossierSubscriptionJSONKey.multipleContents] = multipleContents
+         jsonDict[DossierSubscriptionJSONKey.contents] = contents.map({ $0.getJSON() })
+         jsonDict[DossierSubscriptionJSONKey.allowUnsubscribe] = allowUnsubscribe
+-        jsonDict[DossierSubscriptionJSONKey.emailNotification] = emailNotification
++        jsonDict[DossierSubscriptionJSONKey.notSendEmail] = !emailNotification
+ 
+         // owner info
+         var ownerJSON = JSONDictionary()
+@@ -712,6 +715,9 @@ class DossierSubscription {
+ 
+             return DossierDateFormatterCollection.shortDateTimeFormatter.string(from: nextDelivery)
+         case .type:
++            if isSnapshotSubscription {
++                return DossierExportType.snapshot.displayValue
++            }
+             return subscriptionType().localizedString()
+         case .content:
+             // just need to ensure return value is non-nil when there's any content
+diff --git a/production/Mobile_Client/iOS/MicroStrategyMobileSDK/UI/DossierFolder/View/SortAndFilter/Model/LibrarySortFilterState+More.swift b/production/Mobile_Client/iOS/MicroStrategyMobileSDK/UI/DossierFolder/View/SortAndFilter/Model/LibrarySortFilterState+More.swift
+index 27e1de0eba4..ae01aa84999 100644
+--- a/production/Mobile_Client/iOS/MicroStrategyMobileSDK/UI/DossierFolder/View/SortAndFilter/Model/LibrarySortFilterState+More.swift
++++ b/production/Mobile_Client/iOS/MicroStrategyMobileSDK/UI/DossierFolder/View/SortAndFilter/Model/LibrarySortFilterState+More.swift
+@@ -226,6 +226,7 @@ enum SubscriptionType: Int, CaseIterable, FileType {
+     case cache = 4
+     case mobile = 8
+     case email = 16
++    case snapshot = 1024
+     case file = 32
+     case ftp = 64
+     case print = 128
+@@ -244,6 +245,8 @@ enum SubscriptionType: Int, CaseIterable, FileType {
+             return "MOBILE"
+         case .email:
+             return "EMAIL"
++        case .snapshot:
++            return "SNAPSHOT"
+         case .file:
+             return "FILE"
+         case .ftp:
+@@ -342,6 +345,8 @@ enum SubscriptionType: Int, CaseIterable, FileType {
+             return "PRINT".localized("Print")
+         case .alert:
+             return "ALERT".localized("Alert")
++        case .snapshot:
++            return "SNAPSHOT".localized("Snapshot")
+         case .sharedLink:
+             // no need to show this option
+             return ""

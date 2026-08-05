@@ -1,0 +1,391 @@
+From 7189cb18957516e0ef124545183e157dbfdf09f7 Mon Sep 17 00:00:00 2001
+From: zhe <zhe@microstrategy.com>
+Date: Thu, 9 Jul 2026 11:11:16 +0800
+Subject: [PATCH 1/4] m2021; serialize snapshot email suppression flag
+
+---
+ .../utils/subscription/SubscriptionParserTags.java        | 2 ++
+ .../objects/WebContentPersonalizationTransformation.java  | 5 +++++
+ .../web/objects/WebIServerSubscriptionImpl.java           | 8 ++++++++
+ 3 files changed, 15 insertions(+)
+
+diff --git a/BIWebSDK/code/java/src/com/microstrategy/utils/subscription/SubscriptionParserTags.java b/BIWebSDK/code/java/src/com/microstrategy/utils/subscription/SubscriptionParserTags.java
+index d01991382ca..299bc47ece2 100644
+--- a/BIWebSDK/code/java/src/com/microstrategy/utils/subscription/SubscriptionParserTags.java
++++ b/BIWebSDK/code/java/src/com/microstrategy/utils/subscription/SubscriptionParserTags.java
+@@ -294,6 +294,8 @@ public interface SubscriptionParserTags {
+ 
+     public static final String Tag_GoogleSheets = "GoogleSheets";
+ 
++    public static final String Tag_NotSendEmail = "NotSendEmail";
++
+     /**
+      * @since MicroStrategy Web 11.5.0500
+      */
+diff --git a/BIWebSDK/code/java/src/com/microstrategy/web/objects/WebContentPersonalizationTransformation.java b/BIWebSDK/code/java/src/com/microstrategy/web/objects/WebContentPersonalizationTransformation.java
+index edddd017e0f..da7587b8abb 100644
+--- a/BIWebSDK/code/java/src/com/microstrategy/web/objects/WebContentPersonalizationTransformation.java
++++ b/BIWebSDK/code/java/src/com/microstrategy/web/objects/WebContentPersonalizationTransformation.java
+@@ -16,6 +16,7 @@ public class WebContentPersonalizationTransformation {
+ 	private List<WebSubscriptionMacro> mFileNameMacros = null;
+ 	private boolean mMustInAttachment = false;
+ 	private boolean mSendToGoogleSheets = false;
++	private boolean mNotSendEmail = false;
+ 
+ 	/*
+ 	 * @see com.microstrategy.web.objects.WebSubscriptionProperties#getBadgeMetricId()
+@@ -94,4 +95,8 @@ public int getFileFormat() {
+ 	public void setSendToGoogleSheets(boolean sendToGoogleSheets) { mSendToGoogleSheets = sendToGoogleSheets; }
+ 
+ 	public boolean isSendToGoogleSheets() { return mSendToGoogleSheets; }
++
++	public void setNotSendEmail(boolean notSendEmail) { mNotSendEmail = notSendEmail; }
++
++	public boolean isNotSendEmail() { return mNotSendEmail; }
+ }
+diff --git a/BIWebSDK/code/java/src/com/microstrategy/web/objects/WebIServerSubscriptionImpl.java b/BIWebSDK/code/java/src/com/microstrategy/web/objects/WebIServerSubscriptionImpl.java
+index b92d25c1e2a..8aa78eab13b 100644
+--- a/BIWebSDK/code/java/src/com/microstrategy/web/objects/WebIServerSubscriptionImpl.java
++++ b/BIWebSDK/code/java/src/com/microstrategy/web/objects/WebIServerSubscriptionImpl.java
+@@ -1497,6 +1497,12 @@ private void buildSubscriptionPersonalizationMCS(WebXMLBuilder builder, boolean
+                     builder.closeElement();
+                 }
+ 
++                if (lContentPls.getTransformation().isNotSendEmail()) {
++                    builder.addChild(SubscriptionParserTags.Tag_NotSendEmail);
++                    builder.addText("1");
++                    builder.closeElement();
++                }
++
+             }
+ 
+             if (emmaCubeOptions != null) {
+@@ -2909,6 +2915,8 @@ else if (SubscriptionParserTags.TAG_CONTENT_MODE.equals(local)) {
+                 contentPlsTranformation.setMustInAttachment("1".equals(getText()));
+             } else if (SubscriptionParserTags.Tag_GoogleSheets.equals(local)) {
+                 contentPlsTranformation.setSendToGoogleSheets("1".equals(getText()));
++            } else if (SubscriptionParserTags.Tag_NotSendEmail.equals(local)) {
++                contentPlsTranformation.setNotSendEmail("1".equals(getText()));
+             }
+         }
+ 
+
+From 65638fbba67cd8198bda46b79a9a6a0a72f57d9e Mon Sep 17 00:00:00 2001
+From: zhe <zhe@microstrategy.com>
+Date: Thu, 9 Jul 2026 14:06:08 +0800
+Subject: [PATCH 2/4] m2021; store email suppression in instance
+ personalization
+
+---
+ ...bContentPersonalizationTransformation.java |  4 ----
+ .../objects/WebIServerSubscriptionImpl.java   | 22 ++++++++++++-------
+ .../objects/WebInstancePersonalization.java   |  8 +++++++
+ ...InstancePersonalizationTransformation.java |  9 ++++++++
+ 4 files changed, 31 insertions(+), 12 deletions(-)
+
+diff --git a/BIWebSDK/code/java/src/com/microstrategy/web/objects/WebContentPersonalizationTransformation.java b/BIWebSDK/code/java/src/com/microstrategy/web/objects/WebContentPersonalizationTransformation.java
+index da7587b8abb..3791cf6df29 100644
+--- a/BIWebSDK/code/java/src/com/microstrategy/web/objects/WebContentPersonalizationTransformation.java
++++ b/BIWebSDK/code/java/src/com/microstrategy/web/objects/WebContentPersonalizationTransformation.java
+@@ -16,7 +16,6 @@ public class WebContentPersonalizationTransformation {
+ 	private List<WebSubscriptionMacro> mFileNameMacros = null;
+ 	private boolean mMustInAttachment = false;
+ 	private boolean mSendToGoogleSheets = false;
+-	private boolean mNotSendEmail = false;
+ 
+ 	/*
+ 	 * @see com.microstrategy.web.objects.WebSubscriptionProperties#getBadgeMetricId()
+@@ -96,7 +95,4 @@ public int getFileFormat() {
+ 
+ 	public boolean isSendToGoogleSheets() { return mSendToGoogleSheets; }
+ 
+-	public void setNotSendEmail(boolean notSendEmail) { mNotSendEmail = notSendEmail; }
+-
+-	public boolean isNotSendEmail() { return mNotSendEmail; }
+ }
+diff --git a/BIWebSDK/code/java/src/com/microstrategy/web/objects/WebIServerSubscriptionImpl.java b/BIWebSDK/code/java/src/com/microstrategy/web/objects/WebIServerSubscriptionImpl.java
+index 8aa78eab13b..90f435d6cb3 100644
+--- a/BIWebSDK/code/java/src/com/microstrategy/web/objects/WebIServerSubscriptionImpl.java
++++ b/BIWebSDK/code/java/src/com/microstrategy/web/objects/WebIServerSubscriptionImpl.java
+@@ -1497,12 +1497,6 @@ private void buildSubscriptionPersonalizationMCS(WebXMLBuilder builder, boolean
+                     builder.closeElement();
+                 }
+ 
+-                if (lContentPls.getTransformation().isNotSendEmail()) {
+-                    builder.addChild(SubscriptionParserTags.Tag_NotSendEmail);
+-                    builder.addText("1");
+-                    builder.closeElement();
+-                }
+-
+             }
+ 
+             if (emmaCubeOptions != null) {
+@@ -1534,6 +1528,13 @@ private void buildSubscriptionPersonalizationMCS(WebXMLBuilder builder, boolean
+             builder.closeElement();
+         }
+ 
++        if (instancePls != null && instancePls.getTransformation() != null
++                && instancePls.getTransformation().isNotSendEmail()) {
++            builder.addChild(SubscriptionParserTags.Tag_NotSendEmail);
++            builder.addText("1");
++            builder.closeElement();
++        }
++
+ 
+         if (getDeliveryMode().getMode() == EnumDSSXMLSubscriptionDeliveryType.DssXmlDeliveryTypeCache
+             && getTargetOiImpl().getType() == EnumDSSXMLObjectTypes.DssXmlTypeDocumentDefinition)
+@@ -2672,6 +2673,13 @@ else if (SubscriptionParserTags.Tag_ReUseDataSetCache.equals(local)) {
+             } else if (SubscriptionParserTags.Tag_MobileClientType.equals(local) && delSettings != null
+                     && delSettings.getMode() == EnumDSSXMLSubscriptionDeliveryType.DssXmlDeliveryTypeMobile) {
+                 ((WebIServerSubscriptionDeliveryModeMobilePropertiesImpl) delSettings).setMobileClientType(Integer.parseInt(getText()));
++            } else if (SubscriptionParserTags.Tag_NotSendEmail.equals(local)) {
++                WebInstancePersonalizationTransformation transformation = instancePls.getTransformation();
++                if (transformation == null) {
++                    transformation = new WebInstancePersonalizationTransformation();
++                    instancePls.setTransformation(transformation);
++                }
++                transformation.setNotSendEmail("1".equals(getText()));
+             }
+         }
+ 
+@@ -2915,8 +2923,6 @@ else if (SubscriptionParserTags.TAG_CONTENT_MODE.equals(local)) {
+                 contentPlsTranformation.setMustInAttachment("1".equals(getText()));
+             } else if (SubscriptionParserTags.Tag_GoogleSheets.equals(local)) {
+                 contentPlsTranformation.setSendToGoogleSheets("1".equals(getText()));
+-            } else if (SubscriptionParserTags.Tag_NotSendEmail.equals(local)) {
+-                contentPlsTranformation.setNotSendEmail("1".equals(getText()));
+             }
+         }
+ 
+diff --git a/BIWebSDK/code/java/src/com/microstrategy/web/objects/WebInstancePersonalization.java b/BIWebSDK/code/java/src/com/microstrategy/web/objects/WebInstancePersonalization.java
+index af64b868cd3..7c252bb2bcb 100644
+--- a/BIWebSDK/code/java/src/com/microstrategy/web/objects/WebInstancePersonalization.java
++++ b/BIWebSDK/code/java/src/com/microstrategy/web/objects/WebInstancePersonalization.java
+@@ -24,4 +24,12 @@ public void setDeltaXML(String iDeltaXML) {
+ 	public String getDeltaXML() {
+ 		return mDeltaXML;
+ 	}
++
++	public void setTransformation(WebInstancePersonalizationTransformation transformation) {
++		mInstancePersonalizationTrans = transformation;
++	}
++
++	public WebInstancePersonalizationTransformation getTransformation() {
++		return mInstancePersonalizationTrans;
++	}
+ }
+diff --git a/BIWebSDK/code/java/src/com/microstrategy/web/objects/WebInstancePersonalizationTransformation.java b/BIWebSDK/code/java/src/com/microstrategy/web/objects/WebInstancePersonalizationTransformation.java
+index 54a452c4285..57f8987102a 100644
+--- a/BIWebSDK/code/java/src/com/microstrategy/web/objects/WebInstancePersonalizationTransformation.java
++++ b/BIWebSDK/code/java/src/com/microstrategy/web/objects/WebInstancePersonalizationTransformation.java
+@@ -13,6 +13,7 @@ public class WebInstancePersonalizationTransformation {
+ 	private boolean mIsLinkIncluded;
+ 	private boolean mIsDataIncluded;
+ 	private boolean mIsSentToInbox;
++	private boolean mNotSendEmail;
+ 
+ 	public void setReuseDataSetCache(boolean isReuseDataSetCache) {
+ 		_isReuseDataSetCache = isReuseDataSetCache;
+@@ -62,4 +63,12 @@ public boolean isSendToInbox() {
+ 	public void setSendToInbox(boolean value) {
+ 		mIsSentToInbox = value;
+ 	}
++
++	public void setNotSendEmail(boolean notSendEmail) {
++		mNotSendEmail = notSendEmail;
++	}
++
++	public boolean isNotSendEmail() {
++		return mNotSendEmail;
++	}
+ }
+
+From f580217f9191d086eb2ba362ca6893f427bda4db Mon Sep 17 00:00:00 2001
+From: zhe <zhe@microstrategy.com>
+Date: Thu, 9 Jul 2026 17:11:36 +0800
+Subject: [PATCH 3/4] m2021; serialize explicit email suppression updates
+
+---
+ .../web/objects/WebIServerSubscriptionImpl.java           | 4 ++--
+ .../objects/WebInstancePersonalizationTransformation.java | 8 ++++++--
+ 2 files changed, 8 insertions(+), 4 deletions(-)
+
+diff --git a/BIWebSDK/code/java/src/com/microstrategy/web/objects/WebIServerSubscriptionImpl.java b/BIWebSDK/code/java/src/com/microstrategy/web/objects/WebIServerSubscriptionImpl.java
+index 90f435d6cb3..52f7c73b800 100644
+--- a/BIWebSDK/code/java/src/com/microstrategy/web/objects/WebIServerSubscriptionImpl.java
++++ b/BIWebSDK/code/java/src/com/microstrategy/web/objects/WebIServerSubscriptionImpl.java
+@@ -1529,9 +1529,9 @@ private void buildSubscriptionPersonalizationMCS(WebXMLBuilder builder, boolean
+         }
+ 
+         if (instancePls != null && instancePls.getTransformation() != null
+-                && instancePls.getTransformation().isNotSendEmail()) {
++                && instancePls.getTransformation().hasNotSendEmailSetting()) {
+             builder.addChild(SubscriptionParserTags.Tag_NotSendEmail);
+-            builder.addText("1");
++            builder.addText(instancePls.getTransformation().isNotSendEmail() ? "1" : "0");
+             builder.closeElement();
+         }
+ 
+diff --git a/BIWebSDK/code/java/src/com/microstrategy/web/objects/WebInstancePersonalizationTransformation.java b/BIWebSDK/code/java/src/com/microstrategy/web/objects/WebInstancePersonalizationTransformation.java
+index 57f8987102a..28c3f56b819 100644
+--- a/BIWebSDK/code/java/src/com/microstrategy/web/objects/WebInstancePersonalizationTransformation.java
++++ b/BIWebSDK/code/java/src/com/microstrategy/web/objects/WebInstancePersonalizationTransformation.java
+@@ -13,7 +13,7 @@ public class WebInstancePersonalizationTransformation {
+ 	private boolean mIsLinkIncluded;
+ 	private boolean mIsDataIncluded;
+ 	private boolean mIsSentToInbox;
+-	private boolean mNotSendEmail;
++	private Boolean mNotSendEmail;
+ 
+ 	public void setReuseDataSetCache(boolean isReuseDataSetCache) {
+ 		_isReuseDataSetCache = isReuseDataSetCache;
+@@ -69,6 +69,10 @@ public void setNotSendEmail(boolean notSendEmail) {
+ 	}
+ 
+ 	public boolean isNotSendEmail() {
+-		return mNotSendEmail;
++		return Boolean.TRUE.equals(mNotSendEmail);
++	}
++
++	public boolean hasNotSendEmailSetting() {
++		return mNotSendEmail != null;
+ 	}
+ }
+
+From ddf57860f4a33f37c6a7a56c40ad71b34d49bc52 Mon Sep 17 00:00:00 2001
+From: zhe <zhe@microstrategy.com>
+Date: Mon, 13 Jul 2026 14:09:45 +0800
+Subject: [PATCH 4/4] fix comments
+
+---
+ .../objects/WebIServerSubscriptionImpl.java   | 23 ++++++++++---------
+ .../objects/WebInstancePersonalization.java   |  8 -------
+ ...InstancePersonalizationTransformation.java | 13 -----------
+ .../web/objects/WebSubscription.java          | 13 +++++++++++
+ 4 files changed, 25 insertions(+), 32 deletions(-)
+
+diff --git a/BIWebSDK/code/java/src/com/microstrategy/web/objects/WebIServerSubscriptionImpl.java b/BIWebSDK/code/java/src/com/microstrategy/web/objects/WebIServerSubscriptionImpl.java
+index 52f7c73b800..cf6f72b1df6 100644
+--- a/BIWebSDK/code/java/src/com/microstrategy/web/objects/WebIServerSubscriptionImpl.java
++++ b/BIWebSDK/code/java/src/com/microstrategy/web/objects/WebIServerSubscriptionImpl.java
+@@ -87,6 +87,7 @@ class WebIServerSubscriptionImpl extends WebIServerSubscriptionComponentImpl imp
+     private boolean sendPromptAnswersViaXml;   // see WebSubscription.getSendPromptAnswersViaXml()
+ 
+     private boolean _isReuseDataSetCache;
++    private Boolean _notSendEmail;
+ 
+     private boolean _isBursting = false;
+     private boolean invalidScheduleFlag = false;
+@@ -1528,11 +1529,8 @@ private void buildSubscriptionPersonalizationMCS(WebXMLBuilder builder, boolean
+             builder.closeElement();
+         }
+ 
+-        if (instancePls != null && instancePls.getTransformation() != null
+-                && instancePls.getTransformation().hasNotSendEmailSetting()) {
+-            builder.addChild(SubscriptionParserTags.Tag_NotSendEmail);
+-            builder.addText(instancePls.getTransformation().isNotSendEmail() ? "1" : "0");
+-            builder.closeElement();
++        if (_notSendEmail != null) {
++            builder.addValueTag(SubscriptionParserTags.Tag_NotSendEmail, _notSendEmail ? 1 : 0);
+         }
+ 
+ 
+@@ -2674,12 +2672,7 @@ else if (SubscriptionParserTags.Tag_ReUseDataSetCache.equals(local)) {
+                     && delSettings.getMode() == EnumDSSXMLSubscriptionDeliveryType.DssXmlDeliveryTypeMobile) {
+                 ((WebIServerSubscriptionDeliveryModeMobilePropertiesImpl) delSettings).setMobileClientType(Integer.parseInt(getText()));
+             } else if (SubscriptionParserTags.Tag_NotSendEmail.equals(local)) {
+-                WebInstancePersonalizationTransformation transformation = instancePls.getTransformation();
+-                if (transformation == null) {
+-                    transformation = new WebInstancePersonalizationTransformation();
+-                    instancePls.setTransformation(transformation);
+-                }
+-                transformation.setNotSendEmail("1".equals(getText()));
++                setNotSendEmail("1".equals(getText()));
+             }
+         }
+ 
+@@ -3486,6 +3479,14 @@ public void setReuseDataSetCache(boolean isReuseDataSetCache) {
+     public boolean isReuseDataSetCache() {
+         return _isReuseDataSetCache;
+     }
++
++    public void setNotSendEmail(Boolean notSendEmail) {
++        _notSendEmail = notSendEmail;
++    }
++
++    public Boolean getNotSendEmail() {
++        return _notSendEmail;
++    }
+ 	
+     // DE73638: For personal view subscriptions, we should pass child subscription ID.
+     public String getRecipientSubscriptionIDForPersonalView() {
+diff --git a/BIWebSDK/code/java/src/com/microstrategy/web/objects/WebInstancePersonalization.java b/BIWebSDK/code/java/src/com/microstrategy/web/objects/WebInstancePersonalization.java
+index 7c252bb2bcb..af64b868cd3 100644
+--- a/BIWebSDK/code/java/src/com/microstrategy/web/objects/WebInstancePersonalization.java
++++ b/BIWebSDK/code/java/src/com/microstrategy/web/objects/WebInstancePersonalization.java
+@@ -24,12 +24,4 @@ public void setDeltaXML(String iDeltaXML) {
+ 	public String getDeltaXML() {
+ 		return mDeltaXML;
+ 	}
+-
+-	public void setTransformation(WebInstancePersonalizationTransformation transformation) {
+-		mInstancePersonalizationTrans = transformation;
+-	}
+-
+-	public WebInstancePersonalizationTransformation getTransformation() {
+-		return mInstancePersonalizationTrans;
+-	}
+ }
+diff --git a/BIWebSDK/code/java/src/com/microstrategy/web/objects/WebInstancePersonalizationTransformation.java b/BIWebSDK/code/java/src/com/microstrategy/web/objects/WebInstancePersonalizationTransformation.java
+index 28c3f56b819..54a452c4285 100644
+--- a/BIWebSDK/code/java/src/com/microstrategy/web/objects/WebInstancePersonalizationTransformation.java
++++ b/BIWebSDK/code/java/src/com/microstrategy/web/objects/WebInstancePersonalizationTransformation.java
+@@ -13,7 +13,6 @@ public class WebInstancePersonalizationTransformation {
+ 	private boolean mIsLinkIncluded;
+ 	private boolean mIsDataIncluded;
+ 	private boolean mIsSentToInbox;
+-	private Boolean mNotSendEmail;
+ 
+ 	public void setReuseDataSetCache(boolean isReuseDataSetCache) {
+ 		_isReuseDataSetCache = isReuseDataSetCache;
+@@ -63,16 +62,4 @@ public boolean isSendToInbox() {
+ 	public void setSendToInbox(boolean value) {
+ 		mIsSentToInbox = value;
+ 	}
+-
+-	public void setNotSendEmail(boolean notSendEmail) {
+-		mNotSendEmail = notSendEmail;
+-	}
+-
+-	public boolean isNotSendEmail() {
+-		return Boolean.TRUE.equals(mNotSendEmail);
+-	}
+-
+-	public boolean hasNotSendEmailSetting() {
+-		return mNotSendEmail != null;
+-	}
+ }
+diff --git a/BIWebSDK/code/java/src/com/microstrategy/web/objects/WebSubscription.java b/BIWebSDK/code/java/src/com/microstrategy/web/objects/WebSubscription.java
+index 5e427c60b8e..df85a52aa2a 100644
+--- a/BIWebSDK/code/java/src/com/microstrategy/web/objects/WebSubscription.java
++++ b/BIWebSDK/code/java/src/com/microstrategy/web/objects/WebSubscription.java
+@@ -431,6 +431,19 @@ public interface WebSubscription extends WebSubscriptionProperties, WebSubscript
+      * @return
+      */
+     public boolean isReuseDataSetCache();
++
++    /**
++     * Sets whether email delivery should be suppressed for a Library Snapshot subscription.
++     * A null value means the setting is omitted from the instance transformation settings.
++     * @param notSendEmail the suppression setting
++     */
++    public void setNotSendEmail(Boolean notSendEmail);
++
++    /**
++     * Returns whether email delivery should be suppressed for a Library Snapshot subscription.
++     * @return the suppression setting, or null when it was not specified
++     */
++    public Boolean getNotSendEmail();
+     
+     /**
+      * Returns the subscription ID of recipient for personal view subscription.

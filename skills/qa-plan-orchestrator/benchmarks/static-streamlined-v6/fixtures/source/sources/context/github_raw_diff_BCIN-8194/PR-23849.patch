@@ -1,0 +1,1271 @@
+From 80c52929d500ca0571d662024d711a0025f817e1 Mon Sep 17 00:00:00 2001
+From: zzhou <zzhou@strategy.com>
+Date: Wed, 15 Jul 2026 11:32:25 +0800
+Subject: [PATCH 1/8] BCIN-9056; snapshot type create
+
+---
+ .../ContentFormatSelect.tsx                   |  4 +-
+ .../ContentPersonalization.tsx                | 22 ++++++---
+ .../SnapshotEmailNotificationToggle.tsx       | 35 ++++++++++++++
+ .../SubscriptionDeliverySettings/index.tsx    |  5 +-
+ .../SubscriptionDeliveryType.tsx              | 46 +++++++++++++++----
+ .../subscription/actionConstants.ts           |  1 +
+ .../components/subscription/actionCreators.ts |  8 ++++
+ .../src/components/subscription/models.ts     |  1 +
+ .../src/components/subscription/reducer.ts    | 38 ++++++++++-----
+ .../src/components/subscription/selectors.ts  |  2 +
+ 10 files changed, 135 insertions(+), 27 deletions(-)
+ create mode 100644 production/src/react/src/components/subscription/SubscriptionDeliverySettings/SnapshotEmailNotificationToggle.tsx
+
+diff --git a/production/src/react/src/components/subscription/SubscriptionContentSettings/ContentFormatSelect.tsx b/production/src/react/src/components/subscription/SubscriptionContentSettings/ContentFormatSelect.tsx
+index afac4e1b1fdf..4a5a7b1d1691 100644
+--- a/production/src/react/src/components/subscription/SubscriptionContentSettings/ContentFormatSelect.tsx
++++ b/production/src/react/src/components/subscription/SubscriptionContentSettings/ContentFormatSelect.tsx
+@@ -15,6 +15,7 @@ import { updateFormatType } from '../actionCreators';
+ import { getDisabledFormats } from '../../../services/DossierServices';
+ import { reportFormatValidStatus } from '../../subscription/subscriptionEditInfos/actionCreator';
+ import { getAvailableFormats, formats } from '../utils';
++import { selectIsSnapshotType } from '../selectors';
+ 
+ interface ContentFormatSelectProps {
+     value?: ContentFormatType;
+@@ -50,6 +51,7 @@ export default function ContentFormatSelect({ value, content, onChange }: Conten
+     }, [content]);
+ 
+     const showSnapshotOption = useShowSnapshotOption();
++    const isSnapshotType = useAppSelector(selectIsSnapshotType) ?? false;
+     const email = useEmailSettings();
+     const mode = get(subscription, 'contents[0].personalization.contentModes[0]');
+     const isBookmarkSubscription = mode === 'bookmark';
+@@ -58,7 +60,7 @@ export default function ContentFormatSelect({ value, content, onChange }: Conten
+     // Get available formats using the shared utility function
+     const availableFormats = getAvailableFormats(content, subscription, {
+         disabledFormats,
+-        showSnapshotOption,
++        showSnapshotOption: showSnapshotOption && isSnapshotType,
+     });
+ 
+     // Determine the selected value based on content type
+diff --git a/production/src/react/src/components/subscription/SubscriptionContentSettings/ContentPersonalization.tsx b/production/src/react/src/components/subscription/SubscriptionContentSettings/ContentPersonalization.tsx
+index ba5eca324ed4..c74f50a43704 100644
+--- a/production/src/react/src/components/subscription/SubscriptionContentSettings/ContentPersonalization.tsx
++++ b/production/src/react/src/components/subscription/SubscriptionContentSettings/ContentPersonalization.tsx
+@@ -20,6 +20,7 @@ import ContentFileName from './ContentFileName';
+ import ContentFileNameDelimiter from './ContentFileNameDelimiter';
+ import { initializeForLibraryReportExcel, initializeForLibraryReportGoogleSheet } from '../utils';
+ import { SubscriptionContext } from '../context';
++import { selectIsSnapshotType } from '../selectors';
+ 
+ interface ContentPersonalizationProps {
+     content: Content;
+@@ -101,14 +102,23 @@ const ContentPersonalization = React.forwardRef<ContentPersonalizationRef, Conte
+         const contentType = content.type;
+         const contentId = content.id + '_' + content.projectId;
+         const currentFormatType = useAppSelector((state) => state.subscription.currentFormatType);
++        const isSnapshotType = useAppSelector(selectIsSnapshotType) ?? false;
++
++        const bookmarkSection =
++            (contentType === ContentType.Dossier ||
++                contentType === ContentType.Report ||
++                contentType === ContentType.Document) &&
++            personalization.contentModes?.includes(ContentMode.Bookmark) ? (
++                <DossierBookmark content={content} personalization={personalization} />
++            ) : null;
++
++        if (isSnapshotType) {
++            return <>{bookmarkSection}</>;
++        }
++
+         return (
+             <>
+-                {(contentType === ContentType.Dossier ||
+-                    contentType === ContentType.Report ||
+-                    contentType === ContentType.Document) &&
+-                    personalization.contentModes?.includes(ContentMode.Bookmark) && (
+-                        <DossierBookmark content={content} personalization={personalization} />
+-                    )}
++                {bookmarkSection}
+                 <ContentFormatSelect value={formatType} content={content} onChange={handleFormatTypeChange} />
+                 {formatType !== ContentFormatType.Mstr && currentFormatType !== ContentFormatType.Snapshot && (
+                     <ContentRangeSettings
+diff --git a/production/src/react/src/components/subscription/SubscriptionDeliverySettings/SnapshotEmailNotificationToggle.tsx b/production/src/react/src/components/subscription/SubscriptionDeliverySettings/SnapshotEmailNotificationToggle.tsx
+new file mode 100644
+index 000000000000..dae68680a50c
+--- /dev/null
++++ b/production/src/react/src/components/subscription/SubscriptionDeliverySettings/SnapshotEmailNotificationToggle.tsx
+@@ -0,0 +1,35 @@
++import React from 'react';
++
++import { formatMessage } from '../../../utils/Intl/IntlUtils';
++import Switch from '../../base/Switch';
++
++import { Field } from '../SubscriptionForm';
++import { SubscriptionContext } from '../context';
++
++export default function SnapshotEmailNotificationToggle(): JSX.Element {
++    const labelId = React.useId();
++    const subscription = React.useContext(SubscriptionContext);
++    const enabled = subscription.delivery.notificationEnabled !== false;
++
++    const handleToggle = (checked: boolean): void => {
++        const email = subscription.delivery?.email;
++        if (!email) {
++            return;
++        }
++
++        if (checked) {
++            delete email.notSendEmail;
++        } else {
++            email.notSendEmail = true;
++        }
++    };
++
++    return (
++        <Field reversed>
++            <label id={labelId}>{formatMessage(6388, "Send notification to user's address")}</label>
++            <Switch defaultChecked={enabled} onChange={handleToggle} aria-labelledby={labelId} />
++        </Field>
++    );
++}
++
++
+diff --git a/production/src/react/src/components/subscription/SubscriptionDeliverySettings/index.tsx b/production/src/react/src/components/subscription/SubscriptionDeliverySettings/index.tsx
+index 60f94badd5bc..5ee997b02415 100644
+--- a/production/src/react/src/components/subscription/SubscriptionDeliverySettings/index.tsx
++++ b/production/src/react/src/components/subscription/SubscriptionDeliverySettings/index.tsx
+@@ -11,9 +11,10 @@ import SubscriptionScheduleSelect from './SubscriptionScheduleSelect';
+ import SubscriptionEmailSubjectInput from './SubscriptionEmailSubjectInput';
+ import SubscriptionNoteTextarea from './SubscriptionNoteTextarea';
+ import DeliveryCheckboxSettings from './DeliveryCheckboxSettings';
++import SnapshotEmailNotificationToggle from './SnapshotEmailNotificationToggle';
+ 
+ import { ContentFormatType, DeliveryMode } from '../models';
+-import { selectCurrentDeliveryType, selectCurrentFormatType } from '../selectors';
++import { selectCurrentDeliveryType, selectCurrentFormatType, selectIsSnapshotType } from '../selectors';
+ import './styles.scss';
+ 
+ const bemRoot = bem('SubscriptionDeliverySettings');
+@@ -23,6 +24,7 @@ export default function SubscriptionDeliveryEditor(): JSX.Element {
+     const subscription = React.useContext(SubscriptionContext);
+ 
+     const currentFormatType = useAppSelector(selectCurrentFormatType);
++    const isSnapshotType = useAppSelector(selectIsSnapshotType) ?? false;
+ 
+     const deliveryMode = useAppSelector(selectCurrentDeliveryType) ?? DeliveryMode.Email;
+ 
+@@ -31,6 +33,7 @@ export default function SubscriptionDeliveryEditor(): JSX.Element {
+     const renderDefaultSettings = (): JSX.Element => {
+         return (
+             <>
++                {isSnapshotType && <SnapshotEmailNotificationToggle />}
+                 <SubscriptionEmailSubjectInput />
+                 {!subscription.multipleContents && currentFormatType !== ContentFormatType.Snapshot && (
+                     <SubscriptionSendSelect />
+diff --git a/production/src/react/src/components/subscription/SubscriptionTopSettings/SubscriptionDeliveryType.tsx b/production/src/react/src/components/subscription/SubscriptionTopSettings/SubscriptionDeliveryType.tsx
+index f3e5c7f52375..1fc18803f328 100644
+--- a/production/src/react/src/components/subscription/SubscriptionTopSettings/SubscriptionDeliveryType.tsx
++++ b/production/src/react/src/components/subscription/SubscriptionTopSettings/SubscriptionDeliveryType.tsx
+@@ -1,7 +1,7 @@
+ import React from 'react';
+ import { get } from 'lodash';
+ 
+-import { useAppSelector, useAppSelectorWithArgs } from '../../../store/hooks';
++import { useAppDispatch, useAppSelector, useAppSelectorWithArgs } from '../../../store/hooks';
+ import { formatMessage } from '../../../utils/Intl/IntlUtils';
+ import { Select } from '../../base/Select';
+ import { Area } from '../SubscriptionForm';
+@@ -19,25 +19,37 @@ import {
+     selectHasWebScheduleFilePrivilege,
+     selectHasWebScheduleFTPPrivilege,
+ } from '../../user/UserProfileContainer/selectors';
+-import { selectCurrentFormatType, selectProjectId } from '../selectors';
++import { selectCurrentFormatType, selectIsSnapshotType, selectProjectId } from '../selectors';
+ import { getAvailableFormats } from '../utils';
+ import FT from '../../../utils/pendo/constants';
+ import type { PersonalAddressItem } from '../../library/recipients/models';
++import { setSnapshotType } from '../actionCreators';
++
++const SnapshotDeliveryTypeValue = 'SNAPSHOT';
++type DeliveryTypeValue = DeliveryMode | typeof SnapshotDeliveryTypeValue;
+ 
+ interface SubscriptionDeliveryTypeProps {
+     onDeliveryChange(newValue: DeliveryMode): void;
+ }
+ 
+ export default function SubscriptionDeliveryType({ onDeliveryChange }: SubscriptionDeliveryTypeProps): JSX.Element {
++    const dispatch = useAppDispatch();
+     const labelId = React.useId();
+     const subscription = React.useContext(SubscriptionContext);
+     const contentPersonalizationRef = React.useContext(ContentPersonalizationRefContext);
+-    const [selected, setSelected] = React.useState<DeliveryMode>(subscription.delivery.mode);
++    const isSnapshotType = useAppSelector(selectIsSnapshotType) ?? false;
++    const [selected, setSelected] = React.useState<DeliveryTypeValue>(
++        isSnapshotType ? SnapshotDeliveryTypeValue : subscription.delivery.mode
++    );
+ 
+     const projectId = useAppSelector(selectProjectId);
+     const hasWebScheduleFTPPrivilege = useAppSelectorWithArgs(selectHasWebScheduleFTPPrivilege, [projectId]);
+     const hasWebScheduleFilePrivilege = useAppSelectorWithArgs(selectHasWebScheduleFilePrivilege, [projectId]);
+ 
++    React.useEffect(() => {
++        setSelected(isSnapshotType ? SnapshotDeliveryTypeValue : subscription.delivery.mode);
++    }, [isSnapshotType, subscription.delivery.mode]);
++
+     const items = useSelectOptions(
+         () => [
+             {
+@@ -57,6 +69,10 @@ export default function SubscriptionDeliveryType({ onDeliveryChange }: Subscript
+                 featureTagId: FT.LIBRARY_SUBSCRIPTION_FILE_OPTION,
+                 disabled: !hasWebScheduleFilePrivilege,
+             },
++            {
++                value: SnapshotDeliveryTypeValue,
++                text: formatMessage(5543, 'Snapshot'),
++            },
+         ],
+         selected
+     );
+@@ -77,10 +93,16 @@ export default function SubscriptionDeliveryType({ onDeliveryChange }: Subscript
+         (!hasWebScheduleFTPPrivilege && !hasWebScheduleFilePrivilege) ||
+         get(subscription, 'contents[0].type') === ContentType.Document;
+ 
+-    const handleChange = (newValue: DeliveryMode): void => {
++    const handleChange = (newValue: DeliveryTypeValue): void => {
+         setSelected(newValue);
++        const isSnapshot = newValue === SnapshotDeliveryTypeValue;
++        dispatch(setSnapshotType(isSnapshot));
++
+         // 1. Update subscription delivery mode
+-        subscription.delivery.mode = newValue;
++        subscription.delivery.mode = isSnapshot ? DeliveryMode.Email : newValue;
++
++        // Only pass the extra notification flag when disabled in snapshot mode.
++        delete subscription.delivery.notificationEnabled;
+ 
+         // 2. Clear existing recipients
+         subscription.recipients = [];
+@@ -96,6 +118,12 @@ export default function SubscriptionDeliveryType({ onDeliveryChange }: Subscript
+             }
+         };
+ 
++        const ensureSnapshotFormat = (): void => {
++            if (isSnapshot) {
++                contentPersonalizationRef?.current?.handleFormatTypeChange(ContentFormatType.Snapshot);
++            }
++        };
++
+         const ensureFirstAvailableFormat = (): void => {
+             if (formatType === ContentFormatType.Snapshot || formatType === ContentFormatType.GoogleSheet) {
+                 const content = subscription.contents[0];
+@@ -121,18 +149,20 @@ export default function SubscriptionDeliveryType({ onDeliveryChange }: Subscript
+             addRecipients(ftpPersonalAddress);
+             // If changing to FTP and current format is Snapshot, change format to the first available format
+             ensureFirstAvailableFormat();
+-        } else if (newValue === DeliveryMode.Email) {
++        } else if (newValue === DeliveryMode.Email || isSnapshot) {
+             addRecipients(personalAddresses);
+         }
+ 
++        ensureSnapshotFormat();
++
+         // 4. Notify parent component
+-        onDeliveryChange(newValue);
++        onDeliveryChange(isSnapshot ? DeliveryMode.Email : newValue);
+     };
+ 
+     return (
+         <Area className={bemRoot('deliveryType')}>
+             <label id={labelId}>{formatMessage(2651, 'Type')}</label>
+-            <Select
++            <Select<DeliveryTypeValue>
+                 items={items}
+                 onChange={handleChange}
+                 aria-labelledby={labelId}
+diff --git a/production/src/react/src/components/subscription/actionConstants.ts b/production/src/react/src/components/subscription/actionConstants.ts
+index c1edd145cd4c..948629e9f486 100644
+--- a/production/src/react/src/components/subscription/actionConstants.ts
++++ b/production/src/react/src/components/subscription/actionConstants.ts
+@@ -11,4 +11,5 @@ export const enum ActionConstants {
+     SET_FTP_LOCATION_FROM_TYPE = 'SET_FTP_LOCATION_FROM_TYPE',
+     SET_FILE_LOCATION_FROM_TYPE = 'SET_FILE_LOCATION_FROM_TYPE',
+     SET_SUBFOLDER_FILE_ADDRESS_SETTINGS = 'SET_SUBFOLDER_FILE_ADDRESS_SETTINGS',
++    SET_SNAPSHOT_TYPE = 'SET_SNAPSHOT_TYPE',
+ }
+diff --git a/production/src/react/src/components/subscription/actionCreators.ts b/production/src/react/src/components/subscription/actionCreators.ts
+index ce3d90099ec6..1b07eb11f7f9 100644
+--- a/production/src/react/src/components/subscription/actionCreators.ts
++++ b/production/src/react/src/components/subscription/actionCreators.ts
+@@ -308,3 +308,11 @@ export function updateDeliveryMode(deliveryMode: DeliveryMode): AnyAction {
+         deliveryMode,
+     };
+ }
++
++export function setSnapshotType(isSnapshotType: boolean): AnyAction {
++    return {
++        type: ActionConstants.SET_SNAPSHOT_TYPE,
++        isSnapshotType,
++    };
++}
++
+diff --git a/production/src/react/src/components/subscription/models.ts b/production/src/react/src/components/subscription/models.ts
+index 402622d3df27..06f1072def31 100644
+--- a/production/src/react/src/components/subscription/models.ts
++++ b/production/src/react/src/components/subscription/models.ts
+@@ -293,6 +293,7 @@ export interface EmailDeliverySettings {
+     sendContentAs?: EmailSendContentAs;
+     zip?: ZipSettings;
+     libraryUrl?: string;
++    notSendEmail?: boolean;
+ }
+ 
+ export interface FTPDeliverySettings {
+diff --git a/production/src/react/src/components/subscription/reducer.ts b/production/src/react/src/components/subscription/reducer.ts
+index 093278059907..ebd705ab2a43 100644
+--- a/production/src/react/src/components/subscription/reducer.ts
++++ b/production/src/react/src/components/subscription/reducer.ts
+@@ -6,10 +6,9 @@ import type {
+     EmailSendContentAs,
+     ScheduleItemMap,
+     Subscription,
+-    ContentFormatType,
+-    DeliveryMode,
+     LocationFromType,
+ } from './models';
++import { ContentFormatType, DeliveryMode } from './models';
+ import subscriptionEditInfos from './subscriptionEditInfos/reducer';
+ import FETCH_STATUS from '../../constants/FetchStatus';
+ import type { PersonalAddressSettings } from './PersonalAddressEditor/models';
+@@ -23,6 +22,7 @@ type DeliverySettings = {
+ 
+ export interface SubscriptionState {
+     open: boolean;
++    isSnapshotType: any;
+     openerId?: string;
+     projectId: string;
+     current: Subscription;
+@@ -34,6 +34,8 @@ export interface SubscriptionState {
+     subfolderFileAddressSettings?: PersonalAddressSettings;
+     ftpLocationFromType?: LocationFromType;
+     fileLocationFromType?: LocationFromType;
++    /** Whether the user selected the Snapshot delivery type in the type dropdown (UI-only concept). */
++    isSnapshotType?: boolean;
+ }
+ 
+ const initialState: SubscriptionState = {
+@@ -46,21 +48,30 @@ const initialState: SubscriptionState = {
+     subfolderFileAddressSettings: undefined,
+     ftpLocationFromType: undefined,
+     fileLocationFromType: undefined,
++    isSnapshotType: false,
+ };
+ 
+ export default function (state = initialState, action: AnyAction): SubscriptionState {
+     const { scheduleItems, error } = action;
+     switch (action.type) {
+         case ActionConstants.OPEN_SUBSCRIPTION_DIALOG:
+-            return {
+-                ...state,
+-                open: true,
+-                openerId: action['openerId'],
+-                projectId: action['projectId'],
+-                current: action['subscription'],
+-                currentFormatType: action['subscription']?.contents?.[0]?.personalization?.formatType,
+-                currentDeliveryType: action['subscription']?.delivery?.mode,
+-            };
++            {
++                const currentFormatType = action['subscription']?.contents?.[0]?.personalization?.formatType;
++                const currentDeliveryType = action['subscription']?.delivery?.mode;
++                const isSnapshotType =
++                    currentDeliveryType === DeliveryMode.Email && currentFormatType === ContentFormatType.Snapshot;
++
++                return {
++                    ...state,
++                    open: true,
++                    openerId: action['openerId'],
++                    projectId: action['projectId'],
++                    current: action['subscription'],
++                    currentFormatType,
++                    currentDeliveryType,
++                    isSnapshotType,
++                };
++            }
+         case ActionConstants.CLOSE_SUBSCRIPTION_DIALOG:
+             return initialState;
+         case ActionConstants.FETCH_SUBSCRIPTION_SCHEDULES:
+@@ -127,6 +138,11 @@ export default function (state = initialState, action: AnyAction): SubscriptionS
+                 ...state,
+                 fileLocationFromType: action['locationFromType'],
+             };
++        case ActionConstants.SET_SNAPSHOT_TYPE:
++            return {
++                ...state,
++                isSnapshotType: action['isSnapshotType'],
++            };
+         default:
+             const editInfos = subscriptionEditInfos(state.editInfos, action);
+             if (editInfos !== state.editInfos) {
+diff --git a/production/src/react/src/components/subscription/selectors.ts b/production/src/react/src/components/subscription/selectors.ts
+index 6dc97c3d1567..61d428acce96 100644
+--- a/production/src/react/src/components/subscription/selectors.ts
++++ b/production/src/react/src/components/subscription/selectors.ts
+@@ -25,6 +25,8 @@ export const selectCurrentDeliveryType = createSelector(
+     (subscription) => subscription.currentDeliveryType
+ );
+ 
++export const selectIsSnapshotType = createSelector(selectSubscriptionState, (subscription) => subscription.isSnapshotType);
++
+ export const selectSubfolderFtpAddressSettings = createSelector(
+     selectSubscriptionState,
+     (subscription) => subscription.subfolderFtpAddressSettings
+
+From 21107b7e2d3c41f97acfac0f4acf7b6faf0e935c Mon Sep 17 00:00:00 2001
+From: zzhou <zzhou@strategy.com>
+Date: Wed, 15 Jul 2026 13:39:18 +0800
+Subject: [PATCH 2/8] subscription snapshot list - edit, filter
+
+---
+ .../SubscriptionListContainer/constants.js    |  3 +
+ .../SubscriptionListContainer/utils.js        |  4 ++
+ .../filterTemplate.js                         |  7 ++
+ .../SnapshotEmailNotificationToggle.tsx       |  2 +-
+ .../SubscriptionDeliveryType.tsx              | 64 ++++++++++++++-----
+ .../src/components/subscription/reducer.ts    | 14 ++--
+ 6 files changed, 73 insertions(+), 21 deletions(-)
+
+diff --git a/production/src/react/src/components/library/SubscriptionListContainer/constants.js b/production/src/react/src/components/library/SubscriptionListContainer/constants.js
+index 8ceecd0bf68d..d58990d3b903 100644
+--- a/production/src/react/src/components/library/SubscriptionListContainer/constants.js
++++ b/production/src/react/src/components/library/SubscriptionListContainer/constants.js
+@@ -96,6 +96,7 @@ export const SubscriptionType2Name = {
+     [DeliveryMode.SHARED_LINK]: descriptors.shareLink,
+     [DeliveryMode.CACHE]: descriptors.cache,
+     [DeliveryMode.EMAIL]: descriptors.email,
++    [DeliveryMode.SNAPSHOT]: descriptors.snapshot,
+     [DeliveryMode.FILE]: descriptors.file,
+     [DeliveryMode.FTP]: descriptors.ftp,
+     [DeliveryMode.HISTORY_LIST]: descriptors.historyList,
+@@ -149,6 +150,7 @@ export const SUBSCRIPTION_FILTER_TYPE_ITEMS = (() => {
+         DeliveryMode.ALERT,
+         DeliveryMode.MOBILE,
+         DeliveryMode.EMAIL,
++        DeliveryMode.SNAPSHOT,
+         DeliveryMode.FILE,
+         DeliveryMode.FTP,
+         DeliveryMode.PRINTER,
+@@ -175,6 +177,7 @@ export const SUBSCRIPTION_FILTER_ITEMS = (() => {
+         DeliveryMode.CACHE,
+         DeliveryMode.MOBILE,
+         DeliveryMode.EMAIL,
++        DeliveryMode.SNAPSHOT,
+         DeliveryMode.FILE,
+         DeliveryMode.FTP,
+         DeliveryMode.PRINTER,
+diff --git a/production/src/react/src/components/library/SubscriptionListContainer/utils.js b/production/src/react/src/components/library/SubscriptionListContainer/utils.js
+index 48696ec34538..86612d4ff2ef 100644
+--- a/production/src/react/src/components/library/SubscriptionListContainer/utils.js
++++ b/production/src/react/src/components/library/SubscriptionListContainer/utils.js
+@@ -38,6 +38,10 @@ export function getSubscriptionRawMode(subscription) {
+         return DeliveryMode.ALERT;
+     }
+     const rawMode = get(subscription, 'delivery.mode');
++    const sendContentAs = get(subscription, 'delivery.email.sendContentAs');
++    if (rawMode === DeliveryMode.EMAIL && sendContentAs === SEND_CONTENT_AS_TYPE.SNAPSHOT) {
++        return DeliveryMode.SNAPSHOT;
++    }
+     return rawMode;
+ }
+ 
+diff --git a/production/src/react/src/components/library/search/SearchFilterNavItemContainer/filterTemplate.js b/production/src/react/src/components/library/search/SearchFilterNavItemContainer/filterTemplate.js
+index 0fcc3511aa41..f48ebbfc9aac 100644
+--- a/production/src/react/src/components/library/search/SearchFilterNavItemContainer/filterTemplate.js
++++ b/production/src/react/src/components/library/search/SearchFilterNavItemContainer/filterTemplate.js
+@@ -153,6 +153,7 @@ export const SUBSCRIPTION_FILTER_OPTION_TYPE = {
+     FILE: 7,
+     FTP: 8,
+     PRINTER: 9,
++    SNAPSHOT: 10,
+ };
+ 
+ export const SUBSCRIPTION_TYPE_ELEM_MAP = {
+@@ -186,6 +187,10 @@ export const SUBSCRIPTION_TYPE_ELEM_MAP = {
+         shortcutType: SUBSCRIPTION_FILTER_OPTION_TYPE.EMAIL,
+         featureTagId: FT.LIBRARY_FILTER_SUBSCRIPTIONS_TYPE_EMAIL_OPTION,
+     },
++    [SUBSCRIPTION_FILTER_OPTION_TYPE.SNAPSHOT]: {
++        name: subscriptionDescriptors.snapshot,
++        shortcutType: SUBSCRIPTION_FILTER_OPTION_TYPE.SNAPSHOT,
++    },
+     [SUBSCRIPTION_FILTER_OPTION_TYPE.FILE]: {
+         name: subscriptionDescriptors.file,
+         shortcutType: SUBSCRIPTION_FILTER_OPTION_TYPE.FILE,
+@@ -211,6 +216,7 @@ export const SUBSCRIPTION_TYPE_CODE_TO_NAME = {
+     [SUBSCRIPTION_FILTER_OPTION_TYPE.ALERT]: DeliveryMode.ALERT,
+     [SUBSCRIPTION_FILTER_OPTION_TYPE.MOBILE]: DeliveryMode.MOBILE,
+     [SUBSCRIPTION_FILTER_OPTION_TYPE.EMAIL]: DeliveryMode.EMAIL,
++    [SUBSCRIPTION_FILTER_OPTION_TYPE.SNAPSHOT]: DeliveryMode.SNAPSHOT,
+     [SUBSCRIPTION_FILTER_OPTION_TYPE.FILE]: DeliveryMode.FILE,
+     [SUBSCRIPTION_FILTER_OPTION_TYPE.FTP]: DeliveryMode.FTP,
+     [SUBSCRIPTION_FILTER_OPTION_TYPE.PRINTER]: DeliveryMode.PRINTER,
+@@ -324,6 +330,7 @@ export const SUBSCRIPTION_TYPE_FILTER = {
+         SUBSCRIPTION_TYPE_ELEM_MAP[SUBSCRIPTION_FILTER_OPTION_TYPE.ALERT],
+         SUBSCRIPTION_TYPE_ELEM_MAP[SUBSCRIPTION_FILTER_OPTION_TYPE.MOBILE],
+         SUBSCRIPTION_TYPE_ELEM_MAP[SUBSCRIPTION_FILTER_OPTION_TYPE.EMAIL],
++        SUBSCRIPTION_TYPE_ELEM_MAP[SUBSCRIPTION_FILTER_OPTION_TYPE.SNAPSHOT],
+         SUBSCRIPTION_TYPE_ELEM_MAP[SUBSCRIPTION_FILTER_OPTION_TYPE.FILE],
+         SUBSCRIPTION_TYPE_ELEM_MAP[SUBSCRIPTION_FILTER_OPTION_TYPE.FTP],
+         SUBSCRIPTION_TYPE_ELEM_MAP[SUBSCRIPTION_FILTER_OPTION_TYPE.PRINTER],
+diff --git a/production/src/react/src/components/subscription/SubscriptionDeliverySettings/SnapshotEmailNotificationToggle.tsx b/production/src/react/src/components/subscription/SubscriptionDeliverySettings/SnapshotEmailNotificationToggle.tsx
+index dae68680a50c..6203cf49b6e5 100644
+--- a/production/src/react/src/components/subscription/SubscriptionDeliverySettings/SnapshotEmailNotificationToggle.tsx
++++ b/production/src/react/src/components/subscription/SubscriptionDeliverySettings/SnapshotEmailNotificationToggle.tsx
+@@ -9,7 +9,7 @@ import { SubscriptionContext } from '../context';
+ export default function SnapshotEmailNotificationToggle(): JSX.Element {
+     const labelId = React.useId();
+     const subscription = React.useContext(SubscriptionContext);
+-    const enabled = subscription.delivery.notificationEnabled !== false;
++    const enabled = subscription.delivery?.email?.notSendEmail !== true;
+ 
+     const handleToggle = (checked: boolean): void => {
+         const email = subscription.delivery?.email;
+diff --git a/production/src/react/src/components/subscription/SubscriptionTopSettings/SubscriptionDeliveryType.tsx b/production/src/react/src/components/subscription/SubscriptionTopSettings/SubscriptionDeliveryType.tsx
+index 1fc18803f328..7f8534ddedb1 100644
+--- a/production/src/react/src/components/subscription/SubscriptionTopSettings/SubscriptionDeliveryType.tsx
++++ b/production/src/react/src/components/subscription/SubscriptionTopSettings/SubscriptionDeliveryType.tsx
+@@ -4,6 +4,7 @@ import { get } from 'lodash';
+ import { useAppDispatch, useAppSelector, useAppSelectorWithArgs } from '../../../store/hooks';
+ import { formatMessage } from '../../../utils/Intl/IntlUtils';
+ import { Select } from '../../base/Select';
++import type { SelectOption } from '../../base/Select/models';
+ import { Area } from '../SubscriptionForm';
+ import { ContentFormatType, DeliveryMode, RecipientIncludeType, RecipientType, ContentType } from '../models';
+ import { useSelectOptions } from '../../base/Select/utils';
+@@ -25,7 +26,7 @@ import FT from '../../../utils/pendo/constants';
+ import type { PersonalAddressItem } from '../../library/recipients/models';
+ import { setSnapshotType } from '../actionCreators';
+ 
+-const SnapshotDeliveryTypeValue = 'SNAPSHOT';
++const SnapshotDeliveryTypeValue = 'SNAPSHOT' as const;
+ type DeliveryTypeValue = DeliveryMode | typeof SnapshotDeliveryTypeValue;
+ 
+ interface SubscriptionDeliveryTypeProps {
+@@ -50,13 +51,28 @@ export default function SubscriptionDeliveryType({ onDeliveryChange }: Subscript
+         setSelected(isSnapshotType ? SnapshotDeliveryTypeValue : subscription.delivery.mode);
+     }, [isSnapshotType, subscription.delivery.mode]);
+ 
+-    const items = useSelectOptions(
+-        () => [
++    const isEditingExistingEmailTypeSubscription =
++        subscription.id !== undefined && subscription.delivery.mode === DeliveryMode.Email;
++
++    const items = useSelectOptions<DeliveryTypeValue>(() => {
++        const emailAndSnapshotItems: SelectOption<DeliveryTypeValue>[] = [
+             {
+                 value: DeliveryMode.Email,
+                 text: formatMessage(1443, 'Email'),
+                 featureTagId: FT.LIBRARY_SUBSCRIPTION_EMAIL_OPTION,
+             },
++            {
++                value: SnapshotDeliveryTypeValue,
++                text: formatMessage(5543, 'Snapshot'),
++            },
++        ];
++
++        if (isEditingExistingEmailTypeSubscription) {
++            return emailAndSnapshotItems;
++        }
++
++        return [
++            ...emailAndSnapshotItems,
+             {
+                 value: DeliveryMode.Ftp,
+                 text: formatMessage(3332, 'FTP'),
+@@ -69,13 +85,8 @@ export default function SubscriptionDeliveryType({ onDeliveryChange }: Subscript
+                 featureTagId: FT.LIBRARY_SUBSCRIPTION_FILE_OPTION,
+                 disabled: !hasWebScheduleFilePrivilege,
+             },
+-            {
+-                value: SnapshotDeliveryTypeValue,
+-                text: formatMessage(5543, 'Snapshot'),
+-            },
+-        ],
+-        selected
+-    );
++        ];
++    }, selected);
+ 
+     const personalAddresses = useAppSelector(selectPersonalAddressItems);
+     const ftpPersonalAddress = useAppSelector(selectFTPPersonalAddressItems);
+@@ -84,13 +95,12 @@ export default function SubscriptionDeliveryType({ onDeliveryChange }: Subscript
+     const formatType = useAppSelector(selectCurrentFormatType);
+ 
+     // Disable changing delivery type if
+-    // 1. subscription already exists
++    // 1. subscription already exists and is not Email/Snapshot
+     // 2. user does not have FTP/File scheduling privilege
+-    // 3. content format is Snapshot
+-    // 4. content type is Document
++    // 3. content type is Document
+     const disabled =
+-        subscription.id !== undefined ||
+-        (!hasWebScheduleFTPPrivilege && !hasWebScheduleFilePrivilege) ||
++        (subscription.id !== undefined && !isEditingExistingEmailTypeSubscription) ||
++        (!isEditingExistingEmailTypeSubscription && !hasWebScheduleFTPPrivilege && !hasWebScheduleFilePrivilege) ||
+         get(subscription, 'contents[0].type') === ContentType.Document;
+ 
+     const handleChange = (newValue: DeliveryTypeValue): void => {
+@@ -124,6 +134,21 @@ export default function SubscriptionDeliveryType({ onDeliveryChange }: Subscript
+             }
+         };
+ 
++        const ensureEmailFormatWhenExitSnapshot = (): void => {
++            if (newValue === DeliveryMode.Email && !isSnapshot && formatType === ContentFormatType.Snapshot) {
++                const content = subscription.contents[0];
++                if (content) {
++                    const availableFormats = getAvailableFormats(content, subscription, {
++                        showSnapshotOption: false,
++                    });
++                    const firstAvailableFormat = availableFormats[0];
++                    if (firstAvailableFormat) {
++                        contentPersonalizationRef?.current?.handleFormatTypeChange(firstAvailableFormat.value);
++                    }
++                }
++            }
++        };
++
+         const ensureFirstAvailableFormat = (): void => {
+             if (formatType === ContentFormatType.Snapshot || formatType === ContentFormatType.GoogleSheet) {
+                 const content = subscription.contents[0];
+@@ -139,6 +164,14 @@ export default function SubscriptionDeliveryType({ onDeliveryChange }: Subscript
+             }
+         };
+ 
++        // Keep existing recipients when editing an Email/Snapshot subscription.
++        if (isEditingExistingEmailTypeSubscription && (newValue === DeliveryMode.Email || isSnapshot)) {
++            ensureEmailFormatWhenExitSnapshot();
++            ensureSnapshotFormat();
++            onDeliveryChange(DeliveryMode.Email);
++            return;
++        }
++
+         // 3. Add current user as recipient if personal address exists for the selected delivery type
+         if (newValue === DeliveryMode.File) {
+             addRecipients(filePersonalAddress);
+@@ -153,6 +186,7 @@ export default function SubscriptionDeliveryType({ onDeliveryChange }: Subscript
+             addRecipients(personalAddresses);
+         }
+ 
++        ensureEmailFormatWhenExitSnapshot();
+         ensureSnapshotFormat();
+ 
+         // 4. Notify parent component
+diff --git a/production/src/react/src/components/subscription/reducer.ts b/production/src/react/src/components/subscription/reducer.ts
+index ebd705ab2a43..c760af8b9f9a 100644
+--- a/production/src/react/src/components/subscription/reducer.ts
++++ b/production/src/react/src/components/subscription/reducer.ts
+@@ -3,12 +3,11 @@ import type { AnyAction } from 'redux';
+ import { ActionConstants } from './actionConstants';
+ import { subscriptionPlaceholder } from './constants';
+ import type {
+-    EmailSendContentAs,
+     ScheduleItemMap,
+     Subscription,
+     LocationFromType,
+ } from './models';
+-import { ContentFormatType, DeliveryMode } from './models';
++import { ContentFormatType, DeliveryMode, EmailSendContentAs } from './models';
+ import subscriptionEditInfos from './subscriptionEditInfos/reducer';
+ import FETCH_STATUS from '../../constants/FetchStatus';
+ import type { PersonalAddressSettings } from './PersonalAddressEditor/models';
+@@ -22,7 +21,6 @@ type DeliverySettings = {
+ 
+ export interface SubscriptionState {
+     open: boolean;
+-    isSnapshotType: any;
+     openerId?: string;
+     projectId: string;
+     current: Subscription;
+@@ -56,10 +54,16 @@ export default function (state = initialState, action: AnyAction): SubscriptionS
+     switch (action.type) {
+         case ActionConstants.OPEN_SUBSCRIPTION_DIALOG:
+             {
+-                const currentFormatType = action['subscription']?.contents?.[0]?.personalization?.formatType;
+                 const currentDeliveryType = action['subscription']?.delivery?.mode;
++                const isSnapshotSendContentAs =
++                    currentDeliveryType === DeliveryMode.Email &&
++                    action['subscription']?.delivery?.email?.sendContentAs === EmailSendContentAs.LibrarySnapshot;
++                const currentFormatType =
++                    action['subscription']?.contents?.[0]?.personalization?.formatType ??
++                    (isSnapshotSendContentAs ? ContentFormatType.Snapshot : undefined);
+                 const isSnapshotType =
+-                    currentDeliveryType === DeliveryMode.Email && currentFormatType === ContentFormatType.Snapshot;
++                    currentDeliveryType === DeliveryMode.Email &&
++                    (currentFormatType === ContentFormatType.Snapshot || isSnapshotSendContentAs);
+ 
+                 return {
+                     ...state,
+
+From 3f1e64b2c864874221021bd89ae0a96e37c08283 Mon Sep 17 00:00:00 2001
+From: zzhou <zzhou@strategy.com>
+Date: Wed, 15 Jul 2026 14:13:42 +0800
+Subject: [PATCH 3/8] do not clear recipient when switching email and snapshot
+
+---
+ .../SubscriptionDeliveryType.tsx                  | 15 ++++++++++++---
+ 1 file changed, 12 insertions(+), 3 deletions(-)
+
+diff --git a/production/src/react/src/components/subscription/SubscriptionTopSettings/SubscriptionDeliveryType.tsx b/production/src/react/src/components/subscription/SubscriptionTopSettings/SubscriptionDeliveryType.tsx
+index 7f8534ddedb1..923a270e1a20 100644
+--- a/production/src/react/src/components/subscription/SubscriptionTopSettings/SubscriptionDeliveryType.tsx
++++ b/production/src/react/src/components/subscription/SubscriptionTopSettings/SubscriptionDeliveryType.tsx
+@@ -108,14 +108,19 @@ export default function SubscriptionDeliveryType({ onDeliveryChange }: Subscript
+         const isSnapshot = newValue === SnapshotDeliveryTypeValue;
+         dispatch(setSnapshotType(isSnapshot));
+ 
++        // When editing an Email/Snapshot subscription, preserve existing recipients
++        const existingRecipients = isEditingExistingEmailTypeSubscription ? subscription.recipients : undefined;
++
+         // 1. Update subscription delivery mode
+         subscription.delivery.mode = isSnapshot ? DeliveryMode.Email : newValue;
+ 
+         // Only pass the extra notification flag when disabled in snapshot mode.
+         delete subscription.delivery.notificationEnabled;
+ 
+-        // 2. Clear existing recipients
+-        subscription.recipients = [];
++        // 2. Clear existing recipients (unless editing Email/Snapshot)
++        if (!isEditingExistingEmailTypeSubscription) {
++            subscription.recipients = [];
++        }
+ 
+         const addRecipients = (inputAddress: Record<string, PersonalAddressItem> | undefined): void => {
+             if (inputAddress && Object.keys(inputAddress).length > 0) {
+@@ -164,10 +169,14 @@ export default function SubscriptionDeliveryType({ onDeliveryChange }: Subscript
+             }
+         };
+ 
+-        // Keep existing recipients when editing an Email/Snapshot subscription.
++        // When editing Email/Snapshot, only handle format changes
+         if (isEditingExistingEmailTypeSubscription && (newValue === DeliveryMode.Email || isSnapshot)) {
+             ensureEmailFormatWhenExitSnapshot();
+             ensureSnapshotFormat();
++            // Restore recipients
++            if (existingRecipients) {
++                subscription.recipients = existingRecipients;
++            }
+             onDeliveryChange(DeliveryMode.Email);
+             return;
+         }
+
+From e29c8cb717e1b386f72833f2ddb39c900f908f7a Mon Sep 17 00:00:00 2001
+From: zzhou <zzhou@strategy.com>
+Date: Wed, 15 Jul 2026 14:15:52 +0800
+Subject: [PATCH 4/8] lint
+
+---
+ .../SnapshotEmailNotificationToggle.tsx       |  2 -
+ .../components/subscription/actionCreators.ts |  1 -
+ .../src/components/subscription/reducer.ts    | 51 +++++++++----------
+ .../src/components/subscription/selectors.ts  |  5 +-
+ 4 files changed, 27 insertions(+), 32 deletions(-)
+
+diff --git a/production/src/react/src/components/subscription/SubscriptionDeliverySettings/SnapshotEmailNotificationToggle.tsx b/production/src/react/src/components/subscription/SubscriptionDeliverySettings/SnapshotEmailNotificationToggle.tsx
+index 6203cf49b6e5..32fefe0eba47 100644
+--- a/production/src/react/src/components/subscription/SubscriptionDeliverySettings/SnapshotEmailNotificationToggle.tsx
++++ b/production/src/react/src/components/subscription/SubscriptionDeliverySettings/SnapshotEmailNotificationToggle.tsx
+@@ -31,5 +31,3 @@ export default function SnapshotEmailNotificationToggle(): JSX.Element {
+         </Field>
+     );
+ }
+-
+-
+diff --git a/production/src/react/src/components/subscription/actionCreators.ts b/production/src/react/src/components/subscription/actionCreators.ts
+index 1b07eb11f7f9..56ccd28b4896 100644
+--- a/production/src/react/src/components/subscription/actionCreators.ts
++++ b/production/src/react/src/components/subscription/actionCreators.ts
+@@ -315,4 +315,3 @@ export function setSnapshotType(isSnapshotType: boolean): AnyAction {
+         isSnapshotType,
+     };
+ }
+-
+diff --git a/production/src/react/src/components/subscription/reducer.ts b/production/src/react/src/components/subscription/reducer.ts
+index c760af8b9f9a..7977b8ee5f77 100644
+--- a/production/src/react/src/components/subscription/reducer.ts
++++ b/production/src/react/src/components/subscription/reducer.ts
+@@ -2,11 +2,7 @@ import type { AnyAction } from 'redux';
+ 
+ import { ActionConstants } from './actionConstants';
+ import { subscriptionPlaceholder } from './constants';
+-import type {
+-    ScheduleItemMap,
+-    Subscription,
+-    LocationFromType,
+-} from './models';
++import type { ScheduleItemMap, Subscription, LocationFromType } from './models';
+ import { ContentFormatType, DeliveryMode, EmailSendContentAs } from './models';
+ import subscriptionEditInfos from './subscriptionEditInfos/reducer';
+ import FETCH_STATUS from '../../constants/FetchStatus';
+@@ -52,30 +48,29 @@ const initialState: SubscriptionState = {
+ export default function (state = initialState, action: AnyAction): SubscriptionState {
+     const { scheduleItems, error } = action;
+     switch (action.type) {
+-        case ActionConstants.OPEN_SUBSCRIPTION_DIALOG:
+-            {
+-                const currentDeliveryType = action['subscription']?.delivery?.mode;
+-                const isSnapshotSendContentAs =
+-                    currentDeliveryType === DeliveryMode.Email &&
+-                    action['subscription']?.delivery?.email?.sendContentAs === EmailSendContentAs.LibrarySnapshot;
+-                const currentFormatType =
+-                    action['subscription']?.contents?.[0]?.personalization?.formatType ??
+-                    (isSnapshotSendContentAs ? ContentFormatType.Snapshot : undefined);
+-                const isSnapshotType =
+-                    currentDeliveryType === DeliveryMode.Email &&
+-                    (currentFormatType === ContentFormatType.Snapshot || isSnapshotSendContentAs);
++        case ActionConstants.OPEN_SUBSCRIPTION_DIALOG: {
++            const currentDeliveryType = action['subscription']?.delivery?.mode;
++            const isSnapshotSendContentAs =
++                currentDeliveryType === DeliveryMode.Email &&
++                action['subscription']?.delivery?.email?.sendContentAs === EmailSendContentAs.LibrarySnapshot;
++            const currentFormatType =
++                action['subscription']?.contents?.[0]?.personalization?.formatType ??
++                (isSnapshotSendContentAs ? ContentFormatType.Snapshot : undefined);
++            const isSnapshotType =
++                currentDeliveryType === DeliveryMode.Email &&
++                (currentFormatType === ContentFormatType.Snapshot || isSnapshotSendContentAs);
+ 
+-                return {
+-                    ...state,
+-                    open: true,
+-                    openerId: action['openerId'],
+-                    projectId: action['projectId'],
+-                    current: action['subscription'],
+-                    currentFormatType,
+-                    currentDeliveryType,
+-                    isSnapshotType,
+-                };
+-            }
++            return {
++                ...state,
++                open: true,
++                openerId: action['openerId'],
++                projectId: action['projectId'],
++                current: action['subscription'],
++                currentFormatType,
++                currentDeliveryType,
++                isSnapshotType,
++            };
++        }
+         case ActionConstants.CLOSE_SUBSCRIPTION_DIALOG:
+             return initialState;
+         case ActionConstants.FETCH_SUBSCRIPTION_SCHEDULES:
+diff --git a/production/src/react/src/components/subscription/selectors.ts b/production/src/react/src/components/subscription/selectors.ts
+index 61d428acce96..48cde0b1e9f2 100644
+--- a/production/src/react/src/components/subscription/selectors.ts
++++ b/production/src/react/src/components/subscription/selectors.ts
+@@ -25,7 +25,10 @@ export const selectCurrentDeliveryType = createSelector(
+     (subscription) => subscription.currentDeliveryType
+ );
+ 
+-export const selectIsSnapshotType = createSelector(selectSubscriptionState, (subscription) => subscription.isSnapshotType);
++export const selectIsSnapshotType = createSelector(
++    selectSubscriptionState,
++    (subscription) => subscription.isSnapshotType
++);
+ 
+ export const selectSubfolderFtpAddressSettings = createSelector(
+     selectSubscriptionState,
+
+From e5459801993951fd2a50eec0fafc00b24b211b49 Mon Sep 17 00:00:00 2001
+From: zzhou <zzhou@strategy.com>
+Date: Wed, 15 Jul 2026 15:35:30 +0800
+Subject: [PATCH 5/8] ut
+
+---
+ .../SubscriptionContentSettings.test.tsx      | 49 ++++++++++++++++---
+ 1 file changed, 41 insertions(+), 8 deletions(-)
+
+diff --git a/production/src/react/src/components/subscription/SubscriptionContentSettings/__tests__/SubscriptionContentSettings.test.tsx b/production/src/react/src/components/subscription/SubscriptionContentSettings/__tests__/SubscriptionContentSettings.test.tsx
+index 06180971625a..6ea68367df89 100644
+--- a/production/src/react/src/components/subscription/SubscriptionContentSettings/__tests__/SubscriptionContentSettings.test.tsx
++++ b/production/src/react/src/components/subscription/SubscriptionContentSettings/__tests__/SubscriptionContentSettings.test.tsx
+@@ -67,6 +67,7 @@ jest.mock('../../../navbar/bookmark/BookmarkDropdownMenuContainer/selectors', ()
+ jest.mock('../../subscriptionEditInfos/selectors', () => ({
+     selectCurrentSubscriptionMacroInfo: jest.fn(),
+     selectIsBurstingRecipientMode: jest.fn(),
++    selectIsSubscriptionvalid: jest.fn(),
+ }));
+ 
+ jest.mock('../../subscriptionEditInfos/actionCreator', () => ({
+@@ -97,6 +98,7 @@ jest.mock('../../SubscriptionDialog/hooks', () => ({
+ 
+ jest.mock('../../SubscriptionDeliverySettings/selectors', () => ({
+     selectSubscriptionScheduleItems: jest.fn(),
++    selectSubscriptionSendContentAs: jest.fn(),
+ }));
+ 
+ jest.mock('../../../library/schedules/actionCreators', () => ({
+@@ -111,6 +113,7 @@ jest.mock('../../selectors', () => ({
+     selectProjectId: jest.fn(),
+     selectCurrentSubscription: jest.fn(),
+     selectCurrentDeliveryType: jest.fn(),
++    selectIsSnapshotType: jest.fn(),
+ }));
+ 
+ jest.mock('../../AddressSelectGroup/hooks', () => ({
+@@ -152,7 +155,7 @@ jest.mock('../../../../services/DossierServices.js', () => ({
+ }));
+ 
+ const { useAppDispatch, useAppSelector, useAppSelectorWithArgs } = jest.mocked(StoreHooks, { shallow: true });
+-const { selectCurrentSubscription } = jest.mocked(SubscriptionSelectors, { shallow: true });
++const { selectCurrentSubscription, selectIsSnapshotType } = jest.mocked(SubscriptionSelectors, { shallow: true });
+ const {
+     useCurrentSubscription,
+     useIsOwner,
+@@ -161,12 +164,14 @@ const {
+     useIsBookmarkSubscription,
+ } = jest.mocked(Hooks, { shallow: true });
+ const { reportPlaintextDelimiterValidStatus } = jest.mocked(SubscriptionEditInfoActionCreators);
+-const { selectCurrentSubscriptionMacroInfo, selectContentRangeInfo, selectIsBurstingRecipientMode } = jest.mocked(
+-    SubscriptionEditInfoSelectors,
+-    {
+-        shallow: true,
+-    }
+-);
++const {
++    selectCurrentSubscriptionMacroInfo,
++    selectContentRangeInfo,
++    selectIsBurstingRecipientMode,
++    selectIsSubscriptionvalid,
++} = jest.mocked(SubscriptionEditInfoSelectors, {
++    shallow: true,
++});
+ const { useRangeOptions } = jest.mocked(ContentRangeHooks, { shallow: true });
+ const { useDossierBookmarks } = jest.mocked(DossierBookmarkHooks, { shallow: true });
+ 
+@@ -191,6 +196,8 @@ const fakeStore = new Map<Function, unknown>([
+     [selectCurrentSubscriptionMacroInfo, macroSuggestions as unknown],
+     [selectCurrentDeliveryType, DeliveryMode.Email],
+     [selectContentRangeInfo, rangeInfo as unknown],
++    [selectIsSnapshotType, false as unknown],
++    [selectIsSubscriptionvalid, true as unknown],
+ ]);
+ 
+ function clearProperties(obj: RangeInfo) {
+@@ -199,9 +206,35 @@ function clearProperties(obj: RangeInfo) {
+     delete obj.enablePageBy;
+ }
+ 
++const mockState = {
++    subscription: {
++        currentFormatType: undefined,
++    },
++    prompt: {
++        prompts: undefined,
++    },
++};
++
+ beforeAll(() => {
+     useAppDispatch.mockReturnValue(dispatch);
+-    useAppSelector.mockImplementation((selector) => fakeStore.get(selector));
++
++    // Enhanced mock for useAppSelector to handle both registered selectors and inline selectors
++    useAppSelector.mockImplementation((selector: any) => {
++        // First check if selector is registered in fakeStore
++        if (fakeStore.has(selector)) {
++            return fakeStore.get(selector);
++        }
++        // For inline selectors (functions), try to execute them with mockState
++        if (typeof selector === 'function') {
++            try {
++                return selector(mockState);
++            } catch (e) {
++                // If execution fails, return undefined (will be handled by ?? operators in code)
++                return undefined;
++            }
++        }
++        return undefined;
++    });
+ 
+     useAppSelectorWithArgs.mockImplementation((selector) => fakeStore.get(selector));
+     useRangeOptions.mockReturnValue([]);
+
+From a0921e0235c7d8339946960b0513fe7c410af3cd Mon Sep 17 00:00:00 2001
+From: zzhou <zzhou@strategy.com>
+Date: Wed, 15 Jul 2026 16:23:15 +0800
+Subject: [PATCH 6/8] ut
+
+---
+ .../SubscriptionDialog/__tests__/SubscriptionDialog.test.tsx     | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/production/src/react/src/components/subscription/SubscriptionDialog/__tests__/SubscriptionDialog.test.tsx b/production/src/react/src/components/subscription/SubscriptionDialog/__tests__/SubscriptionDialog.test.tsx
+index 149680eed065..5c39fc014bba 100644
+--- a/production/src/react/src/components/subscription/SubscriptionDialog/__tests__/SubscriptionDialog.test.tsx
++++ b/production/src/react/src/components/subscription/SubscriptionDialog/__tests__/SubscriptionDialog.test.tsx
+@@ -24,6 +24,7 @@ jest.mock('../actionCreators', () => ({
+ 
+ jest.mock('../../actionCreators', () => ({
+     updateDeliveryMode: jest.fn(),
++    setSnapshotType: jest.fn(),
+ }));
+ 
+ jest.mock('../hooks', () => ({
+
+From 9b0972b501e0ab7c4bbee555cd670d7be7f1080c Mon Sep 17 00:00:00 2001
+From: zzhou <zzhou@strategy.com>
+Date: Wed, 15 Jul 2026 17:02:35 +0800
+Subject: [PATCH 7/8] ut
+
+---
+ .../subscriptionInfos.test.js.snap            |  2 +-
+ .../SnapshotEmailNotificationToggle.tsx       | 10 ++-
+ .../SubscriptionDeliverySettings.test.tsx     | 81 ++++++++++++++++++-
+ .../SubscriptionDeliverySettings/index.tsx    | 20 ++++-
+ 4 files changed, 106 insertions(+), 7 deletions(-)
+
+diff --git a/production/src/react/src/components/library/recommendations/SubscriptionInfos/__tests__/__snapshots__/subscriptionInfos.test.js.snap b/production/src/react/src/components/library/recommendations/SubscriptionInfos/__tests__/__snapshots__/subscriptionInfos.test.js.snap
+index 357b154e5701..b060550db747 100644
+--- a/production/src/react/src/components/library/recommendations/SubscriptionInfos/__tests__/__snapshots__/subscriptionInfos.test.js.snap
++++ b/production/src/react/src/components/library/recommendations/SubscriptionInfos/__tests__/__snapshots__/subscriptionInfos.test.js.snap
+@@ -121,7 +121,7 @@ exports[`Subscription Info Component should render subscription info 1`] = `
+                 style="line-height: 1.3; height: 1.3em; overflow: hidden;"
+               >
+                 <p>
+-                  Email
++                  Snapshot
+                 </p>
+               </div>
+             </div>
+diff --git a/production/src/react/src/components/subscription/SubscriptionDeliverySettings/SnapshotEmailNotificationToggle.tsx b/production/src/react/src/components/subscription/SubscriptionDeliverySettings/SnapshotEmailNotificationToggle.tsx
+index 32fefe0eba47..d43190a0dfbf 100644
+--- a/production/src/react/src/components/subscription/SubscriptionDeliverySettings/SnapshotEmailNotificationToggle.tsx
++++ b/production/src/react/src/components/subscription/SubscriptionDeliverySettings/SnapshotEmailNotificationToggle.tsx
+@@ -6,7 +6,11 @@ import Switch from '../../base/Switch';
+ import { Field } from '../SubscriptionForm';
+ import { SubscriptionContext } from '../context';
+ 
+-export default function SnapshotEmailNotificationToggle(): JSX.Element {
++interface SnapshotEmailNotificationToggleProps {
++    onChange?: (enabled: boolean) => void;
++}
++
++export default function SnapshotEmailNotificationToggle({ onChange }: SnapshotEmailNotificationToggleProps): JSX.Element {
+     const labelId = React.useId();
+     const subscription = React.useContext(SubscriptionContext);
+     const enabled = subscription.delivery?.email?.notSendEmail !== true;
+@@ -22,11 +26,13 @@ export default function SnapshotEmailNotificationToggle(): JSX.Element {
+         } else {
+             email.notSendEmail = true;
+         }
++
++        onChange?.(checked);
+     };
+ 
+     return (
+         <Field reversed>
+-            <label id={labelId}>{formatMessage(6388, "Send notification to user's address")}</label>
++            <label id={labelId}>{formatMessage(7318, "Email Notification")}</label>
+             <Switch defaultChecked={enabled} onChange={handleToggle} aria-labelledby={labelId} />
+         </Field>
+     );
+diff --git a/production/src/react/src/components/subscription/SubscriptionDeliverySettings/__tests__/SubscriptionDeliverySettings.test.tsx b/production/src/react/src/components/subscription/SubscriptionDeliverySettings/__tests__/SubscriptionDeliverySettings.test.tsx
+index bb1fcbb53926..d795576449a9 100644
+--- a/production/src/react/src/components/subscription/SubscriptionDeliverySettings/__tests__/SubscriptionDeliverySettings.test.tsx
++++ b/production/src/react/src/components/subscription/SubscriptionDeliverySettings/__tests__/SubscriptionDeliverySettings.test.tsx
+@@ -8,11 +8,12 @@ import { clear, type } from '../../../base/TextAssistant/testUtils';
+ import type { Suggestion } from '../../../base/TextAssistant/models';
+ 
+ import { selectCurrentSubscriptionMacroInfo } from '../../subscriptionEditInfos/selectors';
+-import { DeliveryMode, EmailSendContentAs, type Subscription } from '../../models';
++import { ContentFormatType, DeliveryMode, EmailSendContentAs, type Subscription } from '../../models';
+ import { MacroType } from '../../macros';
+ 
+ import * as Hooks from '../../SubscriptionDialog/hooks';
+ import { SubscriptionDialog } from '../../SubscriptionDialog';
++import { selectCurrentDeliveryType, selectCurrentFormatType, selectIsSnapshotType } from '../../selectors';
+ import { selectSubscriptionScheduleItems } from '../selectors';
+ jest.mock('../../../../store/hooks', () => ({
+     useAppDispatch: jest.fn(),
+@@ -137,6 +138,9 @@ const macroSuggestions: Suggestion[] = [
+ const fakeStore = new Map<Function, unknown>([
+     [selectSubscriptionScheduleItems, [] as unknown],
+     [selectCurrentSubscriptionMacroInfo, macroSuggestions as unknown],
++    [selectCurrentDeliveryType, DeliveryMode.Email as unknown],
++    [selectCurrentFormatType, ContentFormatType.Pdf as unknown],
++    [selectIsSnapshotType, false as unknown],
+ ]);
+ 
+ beforeAll(() => {
+@@ -337,4 +341,79 @@ describe('Subscription Delivery Settings', () => {
+         });
+         expect(timezoneCheckbox).toBeChecked();
+     });
++
++    it('hides Email Subject and Message while keeping them mounted for snapshot subscriptions when notification is off', () => {
++        const snapshotSub: Subscription = {
++            ...subs,
++            delivery: {
++                ...subs.delivery,
++                email: {
++                    ...subs.delivery.email,
++                    notSendEmail: true,
++                },
++            },
++        };
++
++        useCurrentSubscription.mockReturnValue(snapshotSub);
++        fakeStore.set(selectIsSnapshotType, true);
++
++        cleanup();
++        render(<SubscriptionDialog />);
++
++        expect(screen.queryByRole('textbox', { name: 'Email Subject' })).not.toBeInTheDocument();
++        expect(screen.queryByRole('textbox', { name: 'Message' })).not.toBeInTheDocument();
++        expect(screen.getByRole('textbox', { name: 'Email Subject', hidden: true })).toBeInTheDocument();
++        expect(screen.getByRole('textbox', { name: 'Message', hidden: true })).toBeInTheDocument();
++    });
++
++    it('shows Email Subject and Message after enabling snapshot email notification', async () => {
++        const snapshotSub: Subscription = {
++            ...subs,
++            delivery: {
++                ...subs.delivery,
++                email: {
++                    ...subs.delivery.email,
++                    notSendEmail: true,
++                },
++            },
++        };
++
++        useCurrentSubscription.mockReturnValue(snapshotSub);
++        fakeStore.set(selectIsSnapshotType, true);
++
++        cleanup();
++        render(<SubscriptionDialog />);
++
++        await userEvent.click(screen.getByRole('switch', { name: /Email Notification|Send notification to user's address/i }));
++
++        expect(snapshotSub.delivery.email?.notSendEmail).toBeUndefined();
++        expect(screen.getByRole('textbox', { name: 'Email Subject' })).toBeInTheDocument();
++        expect(screen.getByRole('textbox', { name: 'Message' })).toBeInTheDocument();
++    });
++
++    it('keeps Email Subject and Message mounted while hidden when snapshot email notification is turned off', async () => {
++        const snapshotSub: Subscription = {
++            ...subs,
++            delivery: {
++                ...subs.delivery,
++                email: {
++                    ...subs.delivery.email,
++                },
++            },
++        };
++
++        useCurrentSubscription.mockReturnValue(snapshotSub);
++        fakeStore.set(selectIsSnapshotType, true);
++
++        cleanup();
++        render(<SubscriptionDialog />);
++
++        const toggle = screen.getByRole('switch', { name: /Email Notification|Send notification to user's address/i });
++        await userEvent.click(toggle);
++
++        expect(screen.queryByRole('textbox', { name: 'Email Subject' })).not.toBeInTheDocument();
++        expect(screen.queryByRole('textbox', { name: 'Message' })).not.toBeInTheDocument();
++        expect(screen.getByRole('textbox', { name: 'Email Subject', hidden: true })).toBeInTheDocument();
++        expect(screen.getByRole('textbox', { name: 'Message', hidden: true })).toBeInTheDocument();
++    });
+ });
+diff --git a/production/src/react/src/components/subscription/SubscriptionDeliverySettings/index.tsx b/production/src/react/src/components/subscription/SubscriptionDeliverySettings/index.tsx
+index 5ee997b02415..e05401d223fd 100644
+--- a/production/src/react/src/components/subscription/SubscriptionDeliverySettings/index.tsx
++++ b/production/src/react/src/components/subscription/SubscriptionDeliverySettings/index.tsx
+@@ -27,14 +27,26 @@ export default function SubscriptionDeliveryEditor(): JSX.Element {
+     const isSnapshotType = useAppSelector(selectIsSnapshotType) ?? false;
+ 
+     const deliveryMode = useAppSelector(selectCurrentDeliveryType) ?? DeliveryMode.Email;
++    const [snapshotNotificationEnabled, setSnapshotNotificationEnabled] = React.useState(
++        subscription.delivery?.email?.notSendEmail !== true
++    );
+ 
+     const isOtherDelivery = deliveryMode === DeliveryMode.Ftp || deliveryMode === DeliveryMode.File;
++    const showEmailContent = !isSnapshotType || snapshotNotificationEnabled;
++
++    React.useEffect(() => {
++        if (isSnapshotType) {
++            setSnapshotNotificationEnabled(subscription.delivery?.email?.notSendEmail !== true);
++        }
++    }, [isSnapshotType, subscription]);
+ 
+     const renderDefaultSettings = (): JSX.Element => {
+         return (
+             <>
+-                {isSnapshotType && <SnapshotEmailNotificationToggle />}
+-                <SubscriptionEmailSubjectInput />
++                {isSnapshotType && <SnapshotEmailNotificationToggle onChange={setSnapshotNotificationEnabled} />}
++                <div hidden={!showEmailContent}>
++                    <SubscriptionEmailSubjectInput />
++                </div>
+                 {!subscription.multipleContents && currentFormatType !== ContentFormatType.Snapshot && (
+                     <SubscriptionSendSelect />
+                 )}
+@@ -42,7 +54,9 @@ export default function SubscriptionDeliveryEditor(): JSX.Element {
+                     <SubscriptionScheduleSelect />
+                     <DeliveryCheckboxSettings />
+                 </div>
+-                <SubscriptionNoteTextarea />
++                <div hidden={!showEmailContent}>
++                    <SubscriptionNoteTextarea />
++                </div>
+             </>
+         );
+     };
+
+From 3da69c8088e7b8d06f776c6a02f464f56279d095 Mon Sep 17 00:00:00 2001
+From: zzhou <zzhou@strategy.com>
+Date: Wed, 15 Jul 2026 17:03:33 +0800
+Subject: [PATCH 8/8] lint
+
+---
+ .../SnapshotEmailNotificationToggle.tsx                     | 6 ++++--
+ .../__tests__/SubscriptionDeliverySettings.test.tsx         | 4 +++-
+ 2 files changed, 7 insertions(+), 3 deletions(-)
+
+diff --git a/production/src/react/src/components/subscription/SubscriptionDeliverySettings/SnapshotEmailNotificationToggle.tsx b/production/src/react/src/components/subscription/SubscriptionDeliverySettings/SnapshotEmailNotificationToggle.tsx
+index d43190a0dfbf..f46e9d098ea4 100644
+--- a/production/src/react/src/components/subscription/SubscriptionDeliverySettings/SnapshotEmailNotificationToggle.tsx
++++ b/production/src/react/src/components/subscription/SubscriptionDeliverySettings/SnapshotEmailNotificationToggle.tsx
+@@ -10,7 +10,9 @@ interface SnapshotEmailNotificationToggleProps {
+     onChange?: (enabled: boolean) => void;
+ }
+ 
+-export default function SnapshotEmailNotificationToggle({ onChange }: SnapshotEmailNotificationToggleProps): JSX.Element {
++export default function SnapshotEmailNotificationToggle({
++    onChange,
++}: SnapshotEmailNotificationToggleProps): JSX.Element {
+     const labelId = React.useId();
+     const subscription = React.useContext(SubscriptionContext);
+     const enabled = subscription.delivery?.email?.notSendEmail !== true;
+@@ -32,7 +34,7 @@ export default function SnapshotEmailNotificationToggle({ onChange }: SnapshotEm
+ 
+     return (
+         <Field reversed>
+-            <label id={labelId}>{formatMessage(7318, "Email Notification")}</label>
++            <label id={labelId}>{formatMessage(7318, 'Email Notification')}</label>
+             <Switch defaultChecked={enabled} onChange={handleToggle} aria-labelledby={labelId} />
+         </Field>
+     );
+diff --git a/production/src/react/src/components/subscription/SubscriptionDeliverySettings/__tests__/SubscriptionDeliverySettings.test.tsx b/production/src/react/src/components/subscription/SubscriptionDeliverySettings/__tests__/SubscriptionDeliverySettings.test.tsx
+index d795576449a9..48e83a11779a 100644
+--- a/production/src/react/src/components/subscription/SubscriptionDeliverySettings/__tests__/SubscriptionDeliverySettings.test.tsx
++++ b/production/src/react/src/components/subscription/SubscriptionDeliverySettings/__tests__/SubscriptionDeliverySettings.test.tsx
+@@ -384,7 +384,9 @@ describe('Subscription Delivery Settings', () => {
+         cleanup();
+         render(<SubscriptionDialog />);
+ 
+-        await userEvent.click(screen.getByRole('switch', { name: /Email Notification|Send notification to user's address/i }));
++        await userEvent.click(
++            screen.getByRole('switch', { name: /Email Notification|Send notification to user's address/i })
++        );
+ 
+         expect(snapshotSub.delivery.email?.notSendEmail).toBeUndefined();
+         expect(screen.getByRole('textbox', { name: 'Email Subject' })).toBeInTheDocument();

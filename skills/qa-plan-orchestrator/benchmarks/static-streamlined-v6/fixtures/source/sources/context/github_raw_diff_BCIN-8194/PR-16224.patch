@@ -1,0 +1,74 @@
+From c778a763c259e0929ea8c7882ab3a4268f1efa11 Mon Sep 17 00:00:00 2001
+From: "Yan, Min (Nancy)" <miyan@Strategy.com>
+Date: Mon, 13 Jul 2026 08:49:10 +0000
+Subject: [PATCH] iOS - Possibility to create snapshot subscriptions with the
+ option to enable or disable email notifications
+
+---
+ IOS_DOSSIER/Statuses.fdb | 20 ++++++++++++++++++++
+ IOS_DOSSIER/Strings.fdb  | 21 +++++++++++++++++++++
+ 2 files changed, 41 insertions(+)
+
+diff --git a/IOS_DOSSIER/Statuses.fdb b/IOS_DOSSIER/Statuses.fdb
+index d6b60ed5b5..8788d45c91 100644
+--- a/IOS_DOSSIER/Statuses.fdb
++++ b/IOS_DOSSIER/Statuses.fdb
+@@ -54340,6 +54340,26 @@ $Statuses={
+       93,
+       93,
+     ],
++    [
++      2718,
++      'Email_Notification',
++      100,
++      88,
++      88,
++      95,
++      88,
++      93,
++      88,
++      85,
++      93,
++      89,
++      88,
++      95,
++      95,
++      93,
++      88,
++      100,
++    ],
+   ],
+   'TABLE_INFO'=>[
+     [
+diff --git a/IOS_DOSSIER/Strings.fdb b/IOS_DOSSIER/Strings.fdb
+index a74e4dec41..097b6e682f 100644
+--- a/IOS_DOSSIER/Strings.fdb
++++ b/IOS_DOSSIER/Strings.fdb
+@@ -56826,6 +56826,27 @@ Previous only viz support filter summay. Its title is "VIEW_FIlter", namely "VIE
+       'Bytt til rutenettvisning',
+       'Passer à la vue Grille',
+     ],
++    [
++      2718,
++      'Email_Notification',
++      'Title;Title for enable or disable email notifications switch;https://microstrategy.atlassian.net/wiki/spaces/TECCLIENTSMOBILECTCiOSANA/pages/6479675735/iOS+part+of+BCIN-8194+-+Allow+to+create+snapshot+subscriptions+with+the+option+to+enable+or+disable+email+notifications;BCDA-10608;miyan_mstr',
++      'Email Notification',
++      'E-mailmelding',
++      'E-mail notifikation',
++      'E-Mail-Benachrichtigung',
++      'Notification par e-mail',
++      '이메일 알림',
++      'E-postnotifikation',
++      'Notifica email',
++      'Notificación de correo electrónico',
++      'メール通知設定',
++      'Notificação de e-mail',
++      '电子邮件通知',
++      '電子郵件通知',
++      'Powiadomienie e-mail',
++      'E-postvarsling',
++      'Email Notification',
++    ],
+   ],
+   'TABLE_INFO'=>[
+     [

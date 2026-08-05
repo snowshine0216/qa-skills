@@ -1,0 +1,73 @@
+From 27486ff171fa04e30991ebbf1ed8c1a23d5bfcda Mon Sep 17 00:00:00 2001
+From: zzhou <zzhou@strategy.com>
+Date: Tue, 21 Jul 2026 14:45:56 +0800
+Subject: [PATCH 1/3] BCIN-9138; report subscription - default to email
+
+---
+ .../src/react/src/components/subscription/actionCreators.ts | 6 ++----
+ 1 file changed, 2 insertions(+), 4 deletions(-)
+
+diff --git a/production/src/react/src/components/subscription/actionCreators.ts b/production/src/react/src/components/subscription/actionCreators.ts
+index 56ccd28b4896..befd5891e8f8 100644
+--- a/production/src/react/src/components/subscription/actionCreators.ts
++++ b/production/src/react/src/components/subscription/actionCreators.ts
+@@ -97,11 +97,9 @@ export function subscribeToCurrentDossier(openerId?: string): AppThunkAction<Pro
+ 
+         let contentModes: ContentMode[] | undefined;
+         let bookmarkIds: string[] | undefined;
+-        // Document and Report only support snapshot subscription for now
++        // Document only supports snapshot subscription for now
+         const defaultFormatType =
+-            contentType === ContentType.Report || contentType === ContentType.Document
+-                ? ContentFormatType.Snapshot
+-                : ContentFormatType.Excel;
++            contentType === ContentType.Document ? ContentFormatType.Snapshot : ContentFormatType.Excel;
+ 
+         if (
+             contentType === ContentType.Dossier ||
+
+From 26f506d6c67bb1c225d5a0d112abc93b76c1a006 Mon Sep 17 00:00:00 2001
+From: zzhou <zzhou@strategy.com>
+Date: Tue, 21 Jul 2026 15:45:58 +0800
+Subject: [PATCH 2/3] BCIN-9138; ut
+
+---
+ .../components/subscription/__tests__/actionCreators.test.ts    | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/production/src/react/src/components/subscription/__tests__/actionCreators.test.ts b/production/src/react/src/components/subscription/__tests__/actionCreators.test.ts
+index 5272eb6473b1..e8397b68c04e 100644
+--- a/production/src/react/src/components/subscription/__tests__/actionCreators.test.ts
++++ b/production/src/react/src/components/subscription/__tests__/actionCreators.test.ts
+@@ -203,7 +203,7 @@ describe('#subscribeToCurrentDossier()', () => {
+                             bookmarkIds: ['fake-bk-id'],
+                             contentModes: ['bookmark'],
+                             formatMode: ContentFormatMode.AllPages,
+-                            formatType: ContentFormatType.Snapshot,
++                             formatType: ContentFormatType.Excel,
+                         },
+                     },
+                 ],
+
+From 8bc0781bb3cd56847d2d5a9ac3865029be1ce792 Mon Sep 17 00:00:00 2001
+From: zzhou <zzhou@strategy.com>
+Date: Tue, 21 Jul 2026 16:41:42 +0800
+Subject: [PATCH 3/3] BCIN-9138; ut
+
+---
+ .../components/subscription/__tests__/actionCreators.test.ts    | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/production/src/react/src/components/subscription/__tests__/actionCreators.test.ts b/production/src/react/src/components/subscription/__tests__/actionCreators.test.ts
+index e8397b68c04e..c345e2837677 100644
+--- a/production/src/react/src/components/subscription/__tests__/actionCreators.test.ts
++++ b/production/src/react/src/components/subscription/__tests__/actionCreators.test.ts
+@@ -203,7 +203,7 @@ describe('#subscribeToCurrentDossier()', () => {
+                             bookmarkIds: ['fake-bk-id'],
+                             contentModes: ['bookmark'],
+                             formatMode: ContentFormatMode.AllPages,
+-                             formatType: ContentFormatType.Excel,
++                            formatType: ContentFormatType.Excel,
+                         },
+                     },
+                 ],

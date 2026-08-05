@@ -1,0 +1,183 @@
+From 905c694bed624b1542817a62f338a36ea050adca Mon Sep 17 00:00:00 2001
+From: haoxu_mstr <120676325+haoxu_mstr@users.noreply.github.com>
+Date: Fri, 17 Jul 2026 11:34:09 +0800
+Subject: [PATCH 1/3] BCIN-7815; distinguish snapshot subscription type from
+ email in monitor and editor
+
+---
+ production/locale/en-US.json                    |  1 +
+ .../content-popover/content-popover-helper.ts   |  4 ++--
+ .../type-selector-dropdown-helper.ts            | 17 ++++++++++++-----
+ .../use-get-subscription-type-options.ts        |  4 +++-
+ .../services/transform-subscription-data.ts     |  8 +++++++-
+ .../types/data-model/api-response-model.ts      |  1 +
+ 6 files changed, 26 insertions(+), 9 deletions(-)
+
+diff --git a/production/locale/en-US.json b/production/locale/en-US.json
+index 015ca06d4..381959907 100644
+--- a/production/locale/en-US.json
++++ b/production/locale/en-US.json
+@@ -672,6 +672,7 @@
+    "viewSelected": "View Selected",
+    "update": "Update",
+    "Alert": "Alert",
++   "Snapshot": "Snapshot",
+    "Attribute": "Attribute",
+    "Metric": "Metric",
+    "Default": "Default",
+diff --git a/production/src/features/subscription-editor/components/popovers/content-popover/content-popover-helper.ts b/production/src/features/subscription-editor/components/popovers/content-popover/content-popover-helper.ts
+index fe825e1b6..85b725731 100644
+--- a/production/src/features/subscription-editor/components/popovers/content-popover/content-popover-helper.ts
++++ b/production/src/features/subscription-editor/components/popovers/content-popover/content-popover-helper.ts
+@@ -500,8 +500,8 @@ class ContentPopoverHelper {
+       store.dispatch(modifyPersonalizationSettings({ contentUuid, payload: newSettings }));
+     }
+ 
+-    if (isLibrarySubscription && selectedValue === FormatType.SNAPSHOT) {
+-      store.dispatch(setSendContentAs(FormatType.SNAPSHOT));
++    if (isLibrarySubscription) {
++      store.dispatch(setSendContentAs(selectedValue === FormatType.SNAPSHOT ? FormatType.SNAPSHOT : 'data'));
+     }
+ 
+     if (isGoogleSheets && isLibrarySubscription && deliveryMode === DeliveryMode.EMAIL) {
+diff --git a/production/src/features/subscription-editor/components/type-selector-dropdown/type-selector-dropdown-helper.ts b/production/src/features/subscription-editor/components/type-selector-dropdown/type-selector-dropdown-helper.ts
+index aa72d4754..94e264e9b 100644
+--- a/production/src/features/subscription-editor/components/type-selector-dropdown/type-selector-dropdown-helper.ts
++++ b/production/src/features/subscription-editor/components/type-selector-dropdown/type-selector-dropdown-helper.ts
+@@ -33,7 +33,8 @@ class TypeSelectorDropdownHelper {
+     supportedFunctionalities: SupportedFunctionalities,
+     deliveryMode: DeliveryMode,
+     isLibrarySubscription: boolean,
+-    allProjects: ProjectWithConnectedStatus[]
++    allProjects: ProjectWithConnectedStatus[],
++    sendContentAs?: string
+   ): SubscriptionTypeOption[] {
+     const {
+       isCacheSubscriptionSupported,
+@@ -71,14 +72,20 @@ class TypeSelectorDropdownHelper {
+       (isGoogleDriveSubscriptionSupported && canCreateGoogleDriveSubscription) ||
+       (isGCSSubscriptionSupported && canCreateGCSSubscription);
+ 
++    const getEmailTypeDisplayValue = (): string => {
++      if (isLibrarySubscription && deliveryMode === DeliveryMode.EMAIL) {
++        return sendContentAs === 'library_snapshot'
++          ? t('Snapshot')
++          : this.getLibrarySubscriptionTypeDisplayName(DeliveryMode.EMAIL);
++      }
++      return t('Email');
++    };
++
+     const conditionsAndTypeOptions: ConditionsAndTypeOptions[] = [
+       {
+         condition: canCreateEmailSubscription,
+         option: {
+-          value:
+-            isLibrarySubscription && deliveryMode === DeliveryMode.EMAIL
+-              ? this.getLibrarySubscriptionTypeDisplayName(DeliveryMode.EMAIL)
+-              : t('Email'),
++          value: getEmailTypeDisplayValue(),
+           key: DeliveryMode.EMAIL,
+         },
+       },
+diff --git a/production/src/features/subscription-editor/components/type-selector-dropdown/use-get-subscription-type-options.ts b/production/src/features/subscription-editor/components/type-selector-dropdown/use-get-subscription-type-options.ts
+index ac1bf3e03..025166d06 100644
+--- a/production/src/features/subscription-editor/components/type-selector-dropdown/use-get-subscription-type-options.ts
++++ b/production/src/features/subscription-editor/components/type-selector-dropdown/use-get-subscription-type-options.ts
+@@ -21,13 +21,15 @@ const useGetSubscriptionTypeOptions = (): SubscriptionTypeOption[] => {
+   const deliveryMode = useSelector(deliveryReducerSelector.getDeliveryMode);
+   const isLibrarySubscription = useSelector(displayReducerSelector.getIsLibrarySubscription);
+   const allProjects = useSelector(contextReducerSelector.getLoadedProjects);
++  const sendContentAs = useSelector(deliveryReducerSelector.getSendContentAs);
+ 
+   return typeSelectorDropdownHelper.getOptions(
+     ownerPrivileges,
+     supportedFunctionalities,
+     deliveryMode,
+     isLibrarySubscription,
+-    allProjects
++    allProjects,
++    sendContentAs
+   );
+ };
+ 
+diff --git a/production/src/features/subscription-monitor/services/transform-subscription-data.ts b/production/src/features/subscription-monitor/services/transform-subscription-data.ts
+index 21730f8c2..67bf55bda 100644
+--- a/production/src/features/subscription-monitor/services/transform-subscription-data.ts
++++ b/production/src/features/subscription-monitor/services/transform-subscription-data.ts
+@@ -68,12 +68,18 @@ export const isAlertSubscription = (subscription: Subscription): boolean => subs
+  * @param mode Delivery mode
+  * @returns Name of the delivery type
+  */
++export const isSnapshotSubscription = (subscription: Subscription): boolean =>
++  subscription.delivery?.mode === DeliveryType.Email &&
++  subscription.delivery?.email?.sendContentAs === 'library_snapshot';
++
+ export const getDeliveryTypeName = (subscription: Subscription, mode: DeliveryType): string => {
+   const { t } = locale;
+-  // As an Alert subscription can also be a Library subscription, we first need to determine whether it is an Alert subscription or not.
+   if (isAlertSubscription(subscription)) {
+     return t('Alert');
+   }
++  if (isLibrarySubscription(subscription) && isSnapshotSubscription(subscription)) {
++    return t('Snapshot');
++  }
+   if (isLibrarySubscription(subscription)) {
+     return `${t(mapDeliveryTypeName(mode))} (${t('Library')})`;
+   }
+diff --git a/production/src/features/subscription-monitor/types/data-model/api-response-model.ts b/production/src/features/subscription-monitor/types/data-model/api-response-model.ts
+index 551004df7..c2cc27e94 100644
+--- a/production/src/features/subscription-monitor/types/data-model/api-response-model.ts
++++ b/production/src/features/subscription-monitor/types/data-model/api-response-model.ts
+@@ -117,6 +117,7 @@ export interface EmailProperties {
+   message?: string;
+   filename?: string;
+   spaceDelimiter?: string;
++  sendContentAs?: string;
+   includeLink?: boolean;
+   includeData?: boolean;
+   sendToInbox?: boolean;
+
+From b20829dfbf25f0fc4a4559e60cba58e3cb1ed6e5 Mon Sep 17 00:00:00 2001
+From: haoxu_mstr <120676325+haoxu_mstr@users.noreply.github.com>
+Date: Fri, 17 Jul 2026 11:35:03 +0800
+Subject: [PATCH 2/3] BCIN-7815; revert auto-managed locale file change
+
+---
+ production/locale/en-US.json | 1 -
+ 1 file changed, 1 deletion(-)
+
+diff --git a/production/locale/en-US.json b/production/locale/en-US.json
+index 381959907..015ca06d4 100644
+--- a/production/locale/en-US.json
++++ b/production/locale/en-US.json
+@@ -672,7 +672,6 @@
+    "viewSelected": "View Selected",
+    "update": "Update",
+    "Alert": "Alert",
+-   "Snapshot": "Snapshot",
+    "Attribute": "Attribute",
+    "Metric": "Metric",
+    "Default": "Default",
+
+From 1cff7501553035ad3636a4c2dcc0009c5fea42d1 Mon Sep 17 00:00:00 2001
+From: haoxu_mstr <120676325+haoxu_mstr@users.noreply.github.com>
+Date: Mon, 20 Jul 2026 09:51:15 +0800
+Subject: [PATCH 3/3] BCIN-7815; mock setSendContentAs in google sheets library
+ email test
+
+---
+ .../popovers/content-popover/content-popover-helper.test.ts      | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/production/src/features/subscription-editor/components/popovers/content-popover/content-popover-helper.test.ts b/production/src/features/subscription-editor/components/popovers/content-popover/content-popover-helper.test.ts
+index 58ff4f121..79cbb7f25 100644
+--- a/production/src/features/subscription-editor/components/popovers/content-popover/content-popover-helper.test.ts
++++ b/production/src/features/subscription-editor/components/popovers/content-popover/content-popover-helper.test.ts
+@@ -601,6 +601,7 @@ describe('ContentPopoverHelper', () => {
+     jest
+       .spyOn(contentSlice, 'modifyPersonalizationSettings')
+       .mockImplementation(() => ({ type: 'NOT_SUPPORTED', payload: null }));
++    jest.spyOn(deliverySlice, 'setSendContentAs').mockImplementation(() => ({ type: 'NOT_SUPPORTED', payload: null }));
+     const filterRecipientsSpy = jest.spyOn(settingsSlice, 'removeUnsupportedGoogleSheetsRecipients');
+ 
+     contentPopoverHelper.setFormatTypeAndSaveToRedux(

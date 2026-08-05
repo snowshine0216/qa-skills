@@ -1,0 +1,120 @@
+From bf8ebd09092930c6dabaa3133f1349266668ef21 Mon Sep 17 00:00:00 2001
+From: whua_mstr <whua@strategy.com>
+Date: Fri, 3 Jul 2026 05:24:49 -0400
+Subject: [PATCH 1/3] Check NotSendEmail in Instance level PSL
+
+---
+ .../MSIDeliveryEngineMainMaster.cpp           | 24 +++++++++++++++++--
+ 1 file changed, 22 insertions(+), 2 deletions(-)
+
+diff --git a/Kernel/SourceCode/MSIDeliveryEngine/MSIDeliveryEngineMainMaster.cpp b/Kernel/SourceCode/MSIDeliveryEngine/MSIDeliveryEngineMainMaster.cpp
+index bbb4879f035e..366d5e7f915a 100644
+--- a/Kernel/SourceCode/MSIDeliveryEngine/MSIDeliveryEngineMainMaster.cpp
++++ b/Kernel/SourceCode/MSIDeliveryEngine/MSIDeliveryEngineMainMaster.cpp
+@@ -181,8 +181,28 @@ HRESULT MSIDeliveryEngineMainMaster::hDeliveryTransmission(ICDSSSubscriptionInst
+ 			|| lDeliveryType == DssDeliveryTypeGoogleDrive
+ 			|| lDeliveryType == DssDeliveryTypeGCS)
+ 		{
+-			auto lDeliveryMaskPtr = DeliveryMask::Create(lDeliveryType);
+-			hr = MMSIDeliveryEngine::g_pGlobalWrapper->hDeliveryAux(mpJob, mpJobTask, lDeliveryMaskPtr.Get(), irDelStatus);
++			bool lbDoNotDeliver = false;
++			if (ipChildSubInstance->IsSnapshotInLibrary())
++			{
++				CComPtr<ICDSSSubscriptionPersonalization> lSubscriptionPersonalizationCPtr;
++				hr = ipChildSubInstance->get_SubscriptionPersonalization(&lSubscriptionPersonalizationCPtr);
++				_ASSERT(SUCCEEDED(hr) && lSubscriptionPersonalizationCPtr.p != nullptr);
++				if (FAILED(hr))
++				{
++					LOG_MESSAGE(DistributionService, Error, "MSIDeliveryEngineMainMaster::hDeliveryTransmission(): Failed to get SubscriptionPersonalization for snapshot in library. hr= %1.<%2>", << hr << lSubscriptionInfoStr);
++					return hr;
++				}
++				if(!lSubscriptionPersonalizationCPtr) return E_UNEXPECTED;
++				CComBSTR lDoNotSendEmail;
++				hr = lSubscriptionPersonalizationCPtr->get_TransformationSettingsByName(true, L"NotSendEmail", &lDoNotSendEmail);
++				if (hr == S_OK && lDoNotSendEmail == L"1")
++					lbDoNotDeliver = true;
++			}
++			if (!lbDoNotDeliver)
++			{
++				auto lDeliveryMaskPtr = DeliveryMask::Create(lDeliveryType);
++				hr = MMSIDeliveryEngine::g_pGlobalWrapper->hDeliveryAux(mpJob, mpJobTask, lDeliveryMaskPtr.Get(), irDelStatus);
++			}
+ 			if (hr != S_OK)
+ 			{
+ 				CComPtr<ICDSSProcessContext> lCDSSProcessContextPtr;
+
+From 122c42831d5544d5a5822b3c1c627882e5e5bf18 Mon Sep 17 00:00:00 2001
+From: whua_mstr <whua@strategy.com>
+Date: Fri, 3 Jul 2026 05:31:10 -0400
+Subject: [PATCH 2/3] Update the var's name
+
+---
+ .../MSIDeliveryEngine/MSIDeliveryEngineMainMaster.cpp       | 6 +++---
+ 1 file changed, 3 insertions(+), 3 deletions(-)
+
+diff --git a/Kernel/SourceCode/MSIDeliveryEngine/MSIDeliveryEngineMainMaster.cpp b/Kernel/SourceCode/MSIDeliveryEngine/MSIDeliveryEngineMainMaster.cpp
+index 366d5e7f915a..a0c81d26c605 100644
+--- a/Kernel/SourceCode/MSIDeliveryEngine/MSIDeliveryEngineMainMaster.cpp
++++ b/Kernel/SourceCode/MSIDeliveryEngine/MSIDeliveryEngineMainMaster.cpp
+@@ -181,7 +181,7 @@ HRESULT MSIDeliveryEngineMainMaster::hDeliveryTransmission(ICDSSSubscriptionInst
+ 			|| lDeliveryType == DssDeliveryTypeGoogleDrive
+ 			|| lDeliveryType == DssDeliveryTypeGCS)
+ 		{
+-			bool lbDoNotDeliver = false;
++			bool lbDoDeliveryInMaster = true;
+ 			if (ipChildSubInstance->IsSnapshotInLibrary())
+ 			{
+ 				CComPtr<ICDSSSubscriptionPersonalization> lSubscriptionPersonalizationCPtr;
+@@ -196,9 +196,9 @@ HRESULT MSIDeliveryEngineMainMaster::hDeliveryTransmission(ICDSSSubscriptionInst
+ 				CComBSTR lDoNotSendEmail;
+ 				hr = lSubscriptionPersonalizationCPtr->get_TransformationSettingsByName(true, L"NotSendEmail", &lDoNotSendEmail);
+ 				if (hr == S_OK && lDoNotSendEmail == L"1")
+-					lbDoNotDeliver = true;
++					lbDoDeliveryInMaster = false;
+ 			}
+-			if (!lbDoNotDeliver)
++			if (lbDoDeliveryInMaster)
+ 			{
+ 				auto lDeliveryMaskPtr = DeliveryMask::Create(lDeliveryType);
+ 				hr = MMSIDeliveryEngine::g_pGlobalWrapper->hDeliveryAux(mpJob, mpJobTask, lDeliveryMaskPtr.Get(), irDelStatus);
+
+From 1a2b4e98ed103d8f4ab20ab7a9bebbc402a4a8b2 Mon Sep 17 00:00:00 2001
+From: whua_mstr <whua@strategy.com>
+Date: Mon, 6 Jul 2026 06:15:24 -0400
+Subject: [PATCH 3/3] Simplify the code
+
+---
+ .../MSIDeliveryEngineMainMaster.cpp                 | 13 +++----------
+ 1 file changed, 3 insertions(+), 10 deletions(-)
+
+diff --git a/Kernel/SourceCode/MSIDeliveryEngine/MSIDeliveryEngineMainMaster.cpp b/Kernel/SourceCode/MSIDeliveryEngine/MSIDeliveryEngineMainMaster.cpp
+index a0c81d26c605..142d8d8a418f 100644
+--- a/Kernel/SourceCode/MSIDeliveryEngine/MSIDeliveryEngineMainMaster.cpp
++++ b/Kernel/SourceCode/MSIDeliveryEngine/MSIDeliveryEngineMainMaster.cpp
+@@ -35,6 +35,8 @@
+ #include "MSIUserManager/CDSSServerMessage.h"
+ #include "MSIUserManager/MsiWorkingSet.h"
+ 
++#include "MSINCSObjects/SubscriptionTransformationSettingsHelper.h"
++
+ #ifdef MSIDELIVERYENGINE_UNIT_TEST
+ #define LOG_MESSAGE(logger, dispatcher, message, params) MMSIDeliveryEngine::g_pGlobalWrapper->LogMessage(#logger, #dispatcher, message, #params)
+ #define ReportDSError(iChildSubInstance, iProcessContext, iErrorCode, ipDescription, iStopComponent) MMSIDeliveryEngine::g_pGlobalWrapper->ReportDSErrorFunc("", "", iErrorCode, ipDescription, iStopComponent)
+@@ -187,16 +189,7 @@ HRESULT MSIDeliveryEngineMainMaster::hDeliveryTransmission(ICDSSSubscriptionInst
+ 				CComPtr<ICDSSSubscriptionPersonalization> lSubscriptionPersonalizationCPtr;
+ 				hr = ipChildSubInstance->get_SubscriptionPersonalization(&lSubscriptionPersonalizationCPtr);
+ 				_ASSERT(SUCCEEDED(hr) && lSubscriptionPersonalizationCPtr.p != nullptr);
+-				if (FAILED(hr))
+-				{
+-					LOG_MESSAGE(DistributionService, Error, "MSIDeliveryEngineMainMaster::hDeliveryTransmission(): Failed to get SubscriptionPersonalization for snapshot in library. hr= %1.<%2>", << hr << lSubscriptionInfoStr);
+-					return hr;
+-				}
+-				if(!lSubscriptionPersonalizationCPtr) return E_UNEXPECTED;
+-				CComBSTR lDoNotSendEmail;
+-				hr = lSubscriptionPersonalizationCPtr->get_TransformationSettingsByName(true, L"NotSendEmail", &lDoNotSendEmail);
+-				if (hr == S_OK && lDoNotSendEmail == L"1")
+-					lbDoDeliveryInMaster = false;
++				lbDoDeliveryInMaster = !SubscriptionTransformationSettingsHelper::IsFlagEnabled(lSubscriptionPersonalizationCPtr, L"NotSendEmail");
+ 			}
+ 			if (lbDoDeliveryInMaster)
+ 			{
