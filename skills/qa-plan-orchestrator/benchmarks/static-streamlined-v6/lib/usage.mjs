@@ -21,11 +21,22 @@ function exactClassification(runtimeUsage) {
   }
 }
 
+const unmeasurableDocument = (classification) => ({
+  schema_version: 1,
+  source: 'unmeasurable',
+  measurable: false,
+  reason: classification.tokens?.reason ?? 'token usage could not be measured',
+  input_tokens: null,
+  output_tokens: null,
+  cache_read_tokens: null,
+  cache_creation_tokens: null,
+})
+
 export async function writeUsageSidecar({ promptPath, outputPath, runtimeUsage, path } = {}) {
   const [outputText, promptText] = await Promise.all([readOptional(outputPath), readOptional(promptPath)])
   const classification = exactClassification(runtimeUsage) ?? classifyTokens({ outputText, promptText })
-  const document = buildUsageSidecarDocument(classification)
+  const document = buildUsageSidecarDocument(classification) ?? unmeasurableDocument(classification)
   const target = path ?? usageSidecarPath(outputPath)
-  if (document) await writeFile(target, `${JSON.stringify(document, null, 2)}\n`, 'utf8')
-  return { document, classification, path: document ? target : null }
+  await writeFile(target, `${JSON.stringify(document, null, 2)}\n`, 'utf8')
+  return { document, classification, path: target }
 }

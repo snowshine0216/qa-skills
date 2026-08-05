@@ -43,3 +43,12 @@ export async function validatePersistedManifest(runDir, pending) {
     return ['persisted call manifest is missing or malformed']
   }
 }
+
+export async function validateRenderedPrompt(runDir, manifest) {
+  try {
+    const actual = sha256(await readFile(join(runDir, manifest.prompt_path)))
+    return actual === manifest.rendered_prompt_sha256 ? [] : ['rendered prompt digest mismatch']
+  } catch {
+    return ['rendered prompt is missing']
+  }
+}

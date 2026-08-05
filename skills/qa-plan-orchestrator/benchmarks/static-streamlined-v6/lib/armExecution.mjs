@@ -4,8 +4,9 @@ import { buildLlmRecord } from '../../../../../lib/run-trace/events.mjs'
 import { appendTrace } from '../../../../../lib/run-trace/writer.mjs'
 import { mandatoryOutputsFor, validateOutputSet } from './artifactContracts.mjs'
 import { buildGenerationPrompt } from './prompts.mjs'
-import { validateManifestIdentity, validateManifestInputs, validatePersistedManifest } from './manifestContract.mjs'
+import { validateManifestIdentity, validateManifestInputs, validatePersistedManifest, validateRenderedPrompt } from './manifestContract.mjs'
 import { validateProfile } from './profileContract.mjs'
+import { validatePinnedInputs } from './pinnedInputs.mjs'
 import {
   closeStage, failStage, now, openStage, readJson, refreshReport, sha256,
   traceFile, traceGate, traceStep, writeJson,
@@ -59,20 +60,26 @@ export async function dispatchNext(runDir) {
   ])
   if (task.invalid) throw new Error('trial is invalid; in-trial retry is forbidden')
   if (task.pending_action) throw new Error(`call already pending: ${task.pending_action.responsibility}`)
-  const profileViolations = validateProfile(profile)
+  const profileViolations = [...validateProfile(profile), ...await validatePinnedInputs(runDir, run)]
+  if (profileViolations.length > 0) {
+    await traceGate(runDir, 'experiment_prepare', 'pinned_input_identity', 'fail', profileViolations)
+    await writeJson(join(runDir, 'task.json'), { ...task, invalid: true, failure: { responsibility: 'experiment_prepare', violations: profileViolations } })
+    await refreshReport(runDir)
+  }
   if (profileViolations.length > 0) throw new Error(profileViolations.join('; '))
   const decision = nextStaticCall(profile, task.static_state)
   if (decision.complete) return decision
   const prefix = prefixFor(decision.sequence_index, decision.responsibility)
   const outputPaths = mandatoryOutputsFor(decision.responsibility)
-  const manifest = {
+  const baseManifest = {
     call_manifest_schema_version: 1, ...identity(profile, run.experiment.trial_id, decision),
     call_budget: profile.call_budget, input_paths: await inputRows(runDir, decision.responsibility, profile.profile_id),
     output_paths: outputPaths, usage_sidecar_paths: [`${prefix}.usage.json`],
     prompt_path: `${prefix}.prompt.md`, manifest_path: `${prefix}.manifest.json`,
     output_receipt_path: `${prefix}.output-receipt.json`, run_dir: runDir,
   }
-  const prompt = buildGenerationPrompt({ basePrompt: prompts[decision.responsibility], manifest })
+  const prompt = buildGenerationPrompt({ basePrompt: prompts[decision.responsibility], manifest: baseManifest })
+  const manifest = { ...baseManifest, rendered_prompt_sha256: sha256(`${prompt}\n`) }
   await Promise.all([
     writeFile(join(runDir, manifest.prompt_path), `${prompt}\n`, 'utf8'),
     writeJson(join(runDir, manifest.manifest_path), manifest),
@@ -132,6 +139,7 @@ export async function completeAction(runDir, responsibility, { runtimeUsage } = 
     ...validateManifestIdentity(profile, run.experiment.trial_id, manifest, manifest.sequence_index, responsibility),
     ...await validatePersistedManifest(runDir, manifest),
     ...await validateManifestInputs(runDir, manifest),
+    ...await validateRenderedPrompt(runDir, manifest),
   ]
   if (manifestViolations.length > 0) {
     await invalidate(runDir, run, task, manifest, usage, manifestViolations)
@@ -150,6 +158,7 @@ export async function completeAction(runDir, responsibility, { runtimeUsage } = 
   const receipt = {
     output_receipt_schema_version: 1, status: 'accepted', ...identity(profile, manifest.trial_id, manifest),
     outputs: await outputRows(runDir, manifest), usage_sidecar_path: manifest.usage_sidecar_paths[0],
+    rendered_prompt_sha256: manifest.rendered_prompt_sha256,
     token_source: usage.classification.tokenSource, model_id: runtimeUsage?.model ?? 'unreported',
   }
   await writeJson(join(runDir, manifest.output_receipt_path), receipt)

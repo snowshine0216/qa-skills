@@ -39,14 +39,14 @@ async function writeGenerationOutputs(manifest) {
   const coordinateIds = inventory.coordinates.map((row) => row.coordinate_id)
   const baseJson = { artifact_identity: identity }
   const values = {
-    'coverage_spine.json': { ...baseJson, coverage_spine_schema_version: 1, coordinates: coordinateIds.map((coordinate_id) => ({ coordinate_id, risk_ids: ['RISK-001'], source_refs: ['sources/context/jira_issue_BCIN-8194.md'] })) },
-    'coverage_ledger.json': { ...baseJson, coverage_ledger_schema_version: 1, coordinates: coordinateIds.map((coordinate_id) => ({ coordinate_id, disposition: 'covered', scenario_ids: ['S-001'], source_refs: ['sources/context/jira_issue_BCIN-8194.md'], risk_ids: ['RISK-001'], execution_route: 'Library', observable_oracle: 'saved state' })), risks: [{ risk_id: 'RISK-001', scenario_ids: ['S-001'] }] },
+    'coverage_spine.json': { ...baseJson, coverage_spine_schema_version: 1, coordinates: coordinateIds.map((coordinate_id) => ({ coordinate_id, risk_ids: ['RISK-001'], source_refs: ['sources/context/jira_issue_BCIN-8194.md'], declared_interactions: [], boundary_values: [] })) },
+    'coverage_ledger.json': { ...baseJson, coverage_ledger_schema_version: 1, coordinates: coordinateIds.map((coordinate_id) => ({ coordinate_id, disposition: 'covered', scenario_ids: ['S-001'], source_refs: ['sources/context/jira_issue_BCIN-8194.md'], risk_ids: ['RISK-001'], declared_interactions: [], boundary_values: [], execution_route: 'Library', observable_oracle: 'saved state' })), risks: [{ risk_id: 'RISK-001', scenario_ids: ['S-001'] }] },
     'matrix_coverage.json': { ...baseJson, matrix_coverage_schema_version: 1, coordinate_ids: coordinateIds },
     'draft_validation.json': { ...baseJson, draft_validation_schema_version: 1, violations: [] },
     'audit_package.json': { ...baseJson, audit_package_schema_version: 1, responsibilities: Object.fromEntries(['coverage', 'xf', 'checkpoint', 'quality'].map((name) => [name, { status: 'pass', findings: [] }])) },
     'coverage_xf_audit.json': { ...baseJson, audit_package_schema_version: 1, responsibilities: { coverage: { status: 'pass', findings: [] }, xf: { status: 'pass', findings: [] } } },
     'checkpoint_quality_audit.json': { ...baseJson, audit_package_schema_version: 1, responsibilities: { checkpoint: { status: 'pass', findings: [] }, quality: { status: 'pass', findings: [] } } },
-    'checkpoint_review.json': { ...baseJson, checkpoint_review_schema_version: 1, status: 'pass', publish_authorization: 'not_requested_benchmark', findings: [] },
+    'checkpoint_review.json': { ...baseJson, checkpoint_review_schema_version: 1, status: 'pass', publish_authorization: 'not_requested_benchmark', evidence_completeness: [], risk_waiver_ownership: [], residual_blockers: [], publish_readiness_findings: [] },
     'finding_resolutions.json': { ...baseJson, finding_resolutions_schema_version: 1, resolutions: [] },
     'final_validation.json': { ...baseJson, final_validation_schema_version: 1, violations: [] },
   }
@@ -108,9 +108,12 @@ describe('static streamlined v6 CLI harness', () => {
       expect(await runCli(['next', '--run-dir', prepared.run_dir], nextIo)).toBe(0)
       const manifestPath = nextIo.lines[0].replace('SPAWN_MANIFEST: ', '')
       const manifest = JSON.parse(await readFile(manifestPath, 'utf8'))
+      const generatedPrompt = await readFile(join(prepared.run_dir, manifest.prompt_path), 'utf8')
       expect(manifest).toMatchObject({ call_manifest_schema_version: 1, responsibility, trial_id: 's4-pilot-1' })
       expect(manifest.input_paths.every((row) => /^[a-f0-9]{64}$/.test(row.sha256))).toBe(true)
       expect(manifest.usage_sidecar_paths).toHaveLength(1)
+      for (const row of manifest.input_paths) expect(generatedPrompt).toContain(join(prepared.run_dir, row.path))
+      for (const outputPath of manifest.output_paths) expect(generatedPrompt).toContain(join(prepared.run_dir, outputPath))
       await writeGenerationOutputs(manifest)
       expect(await runCli(['complete', '--run-dir', prepared.run_dir, '--responsibility', responsibility, '--usage-path', usagePath], io())).toBe(0)
     }
@@ -123,6 +126,8 @@ describe('static streamlined v6 CLI harness', () => {
       const prompt = await readFile(join(prepared.run_dir, manifest.prompt_path), 'utf8')
       expect(manifest.reference_count).toBe(53)
       expect(prompt).not.toMatch(/static-s4|profile_id|arm_id/i)
+      for (const row of manifest.input_paths) expect(prompt).toContain(join(prepared.run_dir, row.path))
+      expect(prompt).toContain(join(prepared.run_dir, manifest.output_path))
       await writeFile(join(prepared.run_dir, manifest.output_path), json({
         evaluator_output_schema_version: 1,
         metadata: { agent_name: 'qa-plan-comparator', model_id: 'gpt-test', reasoning_effort: 'high' },
@@ -138,7 +143,14 @@ describe('static streamlined v6 CLI harness', () => {
     const report = JSON.parse(await readFile(join(prepared.run_dir, 'run_report.json'), 'utf8'))
     const trace = (await readFile(join(prepared.run_dir, 'trace.jsonl'), 'utf8')).trim().split('\n').map(JSON.parse)
     expect(task.static_state.completed_calls.map((row) => row.responsibility)).toEqual(['coverage_spine', 'coverage_package', 'unified_audit', 'final_refactor'])
-    expect(report.stages.map((row) => row.stage)).toEqual(['experiment_prepare', 'coverage_spine', 'coverage_package', 'unified_audit', 'final_refactor', 'semantic_evaluator_1', 'semantic_evaluator_2', 'experiment_finalize'])
+    expect(report.stages.map((row) => row.stage)).toEqual([
+      'experiment_prepare', 'coverage_spine', 'coverage_package', 'coverage_ledger', 'canonical_draft',
+      'unified_audit', 'coverage_xf_audit', 'checkpoint_quality_audit', 'final_refactor',
+      'semantic_evaluator_1', 'semantic_evaluator_2', 'experiment_finalize',
+    ])
+    expect(report.stages.filter((row) => row.outcome === 'not_reserved').map((row) => row.stage)).toEqual([
+      'coverage_ledger', 'canonical_draft', 'coverage_xf_audit', 'checkpoint_quality_audit',
+    ])
     expect(report.stages.some((row) => row.outcome === 'skipped')).toBe(false)
     expect(trace.filter((row) => row.kind === 'llm' && row.lifecycle === 'completed')).toHaveLength(6)
     expect(trace.filter((row) => row.kind === 'stage' && row.lifecycle === 'close').map((row) => row.stage)).toContain('experiment_finalize')
@@ -198,6 +210,40 @@ describe('static streamlined v6 CLI harness', () => {
     await expect(runCli(['prepare-evaluation', '--run-dir', runDir, '--evaluator', 'evaluator-1'], io())).rejects.toThrow(/invalid/)
   })
 
+  it('terminally rejects a missing evaluator output with an unmeasurable usage sidecar', async () => {
+    const { runCli } = await loadSubject()
+    const outputRoot = await mkdtemp(join(tmpdir(), 'qpo-v6-missing-evaluator-output-'))
+    const { runDir } = await completeS4Generation(runCli, outputRoot, 's4-missing-evaluator-output')
+    const evalIo = io()
+    await runCli(['prepare-evaluation', '--run-dir', runDir, '--evaluator', 'evaluator-1'], evalIo)
+    const manifest = JSON.parse(await readFile(evalIo.lines[0].replace('SPAWN_MANIFEST: ', ''), 'utf8'))
+
+    await expect(runCli(['complete-evaluation', '--run-dir', runDir, '--evaluator', 'evaluator-1'], io())).rejects.toThrow()
+    expect(JSON.parse(await readFile(join(runDir, manifest.usage_sidecar_path), 'utf8'))).toMatchObject({ source: 'unmeasurable', measurable: false })
+    expect(JSON.parse(await readFile(join(runDir, 'task.json'), 'utf8'))).toMatchObject({ invalid: true, pending_evaluation: null })
+  })
+
+  it('terminally rejects a missing generation output with an unmeasurable usage sidecar', async () => {
+    const { runCli } = await loadSubject()
+    const outputRoot = await mkdtemp(join(tmpdir(), 'qpo-v6-missing-output-'))
+    const prepIo = io()
+    await runCli(['prepare', '--output-root', outputRoot, '--profile', 'static-s4', '--trial-id', 's4-missing-output'], prepIo)
+    const { run_dir: runDir } = JSON.parse(prepIo.lines[0])
+    const nextIo = io()
+    await runCli(['next', '--run-dir', runDir], nextIo)
+    const manifest = JSON.parse(await readFile(nextIo.lines[0].replace('SPAWN_MANIFEST: ', ''), 'utf8'))
+
+    await expect(runCli(['complete', '--run-dir', runDir, '--responsibility', 'coverage_spine'], io())).rejects.toThrow()
+    const task = JSON.parse(await readFile(join(runDir, 'task.json'), 'utf8'))
+    const sidecar = JSON.parse(await readFile(join(runDir, manifest.usage_sidecar_paths[0]), 'utf8'))
+    const trace = (await readFile(join(runDir, 'trace.jsonl'), 'utf8')).trim().split('\n').map(JSON.parse)
+    expect(task).toMatchObject({ invalid: true, pending_action: null })
+    expect(sidecar).toMatchObject({ schema_version: 1, source: 'unmeasurable', measurable: false })
+    expect(trace).toContainEqual(expect.objectContaining({ kind: 'llm', lifecycle: 'failed', stage: 'coverage_spine' }))
+    expect(trace).toContainEqual(expect.objectContaining({ kind: 'stage', lifecycle: 'fail', stage: 'coverage_spine' }))
+    await expect(runCli(['next', '--run-dir', runDir], io())).rejects.toThrow(/invalid/)
+  })
+
   it('rejects an input changed after manifest emission and forbids another call in that trial', async () => {
     const { runCli } = await loadSubject()
     const outputRoot = await mkdtemp(join(tmpdir(), 'qpo-v6-input-drift-'))
@@ -220,6 +266,20 @@ describe('static streamlined v6 CLI harness', () => {
     await expect(runCli(['next', '--run-dir', runDir], io())).rejects.toThrow(/invalid/)
   })
 
+  it('rejects frozen source drift before dispatch and terminally invalidates the trial', async () => {
+    const { runCli } = await loadSubject()
+    const outputRoot = await mkdtemp(join(tmpdir(), 'qpo-v6-frozen-drift-'))
+    const prepIo = io()
+    await runCli(['prepare', '--output-root', outputRoot, '--profile', 'static-s4', '--trial-id', 's4-frozen-drift'], prepIo)
+    const { run_dir: runDir } = JSON.parse(prepIo.lines[0])
+    const snapshotPath = join(runDir, 'source_snapshot.json')
+    await writeFile(snapshotPath, `${await readFile(snapshotPath, 'utf8')}\n`, 'utf8')
+
+    await expect(runCli(['next', '--run-dir', runDir], io())).rejects.toThrow(/source snapshot bytes digest mismatch/)
+    expect(JSON.parse(await readFile(join(runDir, 'task.json'), 'utf8'))).toMatchObject({ invalid: true, pending_action: null })
+    await expect(runCli(['next', '--run-dir', runDir], io())).rejects.toThrow(/invalid/)
+  })
+
   it('re-verifies call identity from persisted manifests', async () => {
     const { runCli } = await loadSubject()
     const outputRoot = await mkdtemp(join(tmpdir(), 'qpo-v6-manifest-drift-'))
@@ -232,6 +292,18 @@ describe('static streamlined v6 CLI harness', () => {
 
     expect(await runCli(['verify', '--run-dir', runDir], verifyIo)).toBe(1)
     expect(JSON.parse(verifyIo.lines[0]).violations).toContain('call identity mismatch at sequence index 0')
+  })
+
+  it('re-verifies the exact rendered generation prompt bytes', async () => {
+    const { runCli } = await loadSubject()
+    const outputRoot = await mkdtemp(join(tmpdir(), 'qpo-v6-generation-prompt-drift-'))
+    const runDir = await completeS4Trial(runCli, outputRoot, 's4-generation-prompt-drift')
+    const promptPath = join(runDir, '01-coverage_spine.prompt.md')
+    await writeFile(promptPath, `${await readFile(promptPath, 'utf8')}\ndrift`, 'utf8')
+    const verifyIo = io()
+
+    expect(await runCli(['verify', '--run-dir', runDir], verifyIo)).toBe(1)
+    expect(JSON.parse(verifyIo.lines[0]).violations).toContain('coverage_spine: rendered prompt digest mismatch')
   })
 
   it('re-verifies evaluator bundle identity and distinct seeds from persisted receipts', async () => {
@@ -248,5 +320,32 @@ describe('static streamlined v6 CLI harness', () => {
     const violations = JSON.parse(verifyIo.lines[0]).violations
     expect(violations).toContain('evaluator randomization seeds must be distinct')
     expect(violations).toContain('evaluation bundle identity mismatch')
+  })
+
+  it('revalidates persisted evaluator rows and recomputes the conservative comparison', async () => {
+    const { runCli } = await loadSubject()
+    const outputRoot = await mkdtemp(join(tmpdir(), 'qpo-v6-evaluator-output-drift-'))
+    const runDir = await completeS4Trial(runCli, outputRoot, 's4-evaluator-output-drift')
+    const outputPath = join(runDir, 'semantic-1.output.json')
+    const output = JSON.parse(await readFile(outputPath, 'utf8'))
+    await writeFile(outputPath, json({ ...output, verdicts: output.verdicts.map((row, index) => index === 0 ? { ...row, verdict: 'missing' } : row) }), 'utf8')
+    const verifyIo = io()
+
+    expect(await runCli(['verify', '--run-dir', runDir], verifyIo)).toBe(1)
+    const violations = JSON.parse(verifyIo.lines[0]).violations
+    expect(violations).toContain('evaluator-1 output digest mismatch')
+    expect(violations).toContain('semantic comparison does not match evaluator outputs')
+  })
+
+  it('rejects pinned evaluator prompt drift before evaluator dispatch', async () => {
+    const { runCli } = await loadSubject()
+    const outputRoot = await mkdtemp(join(tmpdir(), 'qpo-v6-evaluator-prompt-drift-'))
+    const { runDir } = await completeS4Generation(runCli, outputRoot, 's4-evaluator-prompt-drift')
+    const promptPath = join(runDir, 'semantic-evaluator-prompt-v1.md')
+    await writeFile(promptPath, `${await readFile(promptPath, 'utf8')}\ndrift`, 'utf8')
+
+    await expect(runCli(['prepare-evaluation', '--run-dir', runDir, '--evaluator', 'evaluator-1'], io()))
+      .rejects.toThrow(/semantic-evaluator-prompt-v1.md bytes digest mismatch/)
+    expect(JSON.parse(await readFile(join(runDir, 'task.json'), 'utf8'))).toMatchObject({ invalid: true, pending_evaluation: null })
   })
 })

@@ -1325,7 +1325,7 @@ describe('which report you are looking at', () => {
     rmSync(join(mainRoot, 'output', 'some-unregistered-skill'), { recursive: true, force: true })
   })
 
-  it('recomputes a v6 run from only its pinned profile stages', async () => {
+  it('recomputes a v6 run with absent profile stages visibly not_reserved', async () => {
     const v6Skill = 'qa-plan-orchestrator-static-streamlined-v6'
     const v6Dir = join(mainRoot, 'output', v6Skill, FEATURE, 'runs', RUN2)
     mkdirSync(v6Dir, { recursive: true })
@@ -1334,9 +1334,9 @@ describe('which report you are looking at', () => {
     }), 'utf8')
 
     const body = (await get(`/api/run/${v6Skill}/${FEATURE}/${RUN2}`)).json()
-    expect(body.detail.phases.map((row) => row.stage)).toEqual([
-      'experiment_prepare', 'coverage_spine', 'coverage_package', 'unified_audit', 'final_refactor',
-      'semantic_evaluator_1', 'semantic_evaluator_2', 'experiment_finalize',
+    expect(body.detail.phases).toHaveLength(12)
+    expect(body.detail.phases.filter((row) => row.disposition === 'not_reserved').map((row) => row.stage)).toEqual([
+      'coverage_ledger', 'canonical_draft', 'coverage_xf_audit', 'checkpoint_quality_audit',
     ])
     expect(body.detail.phases.some((row) => row.outcome === 'skipped')).toBe(false)
     rmSync(join(mainRoot, 'output', v6Skill), { recursive: true, force: true })

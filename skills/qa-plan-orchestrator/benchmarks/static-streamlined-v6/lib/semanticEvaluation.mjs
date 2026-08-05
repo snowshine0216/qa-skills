@@ -47,10 +47,18 @@ export function blindCandidate(text) {
     .replace(/static-s[456]|dynamic-template-v5/gi, '[identity removed]')
 }
 
-export function buildBlindEvaluationPrompt({ candidateText, references, evaluatorPrompt, evaluatorRubric }) {
+export function buildBlindEvaluationPrompt({ candidateText, references, evaluatorPrompt, evaluatorRubric, inputPaths = [], outputPath }) {
   return [
     evaluatorPrompt,
     evaluatorRubric,
+    `Read only these exact absolute benchmark inputs:\n${inputPaths.map((path) => `- ${path}`).join('\n')}`,
+    `Write exactly one JSON result to this absolute path: ${outputPath}`,
+    'Required output shape:',
+    JSON.stringify({
+      evaluator_output_schema_version: 1,
+      metadata: { agent_name: 'qa-plan-comparator', model_id: '<runtime model id>', reasoning_effort: 'high' },
+      verdicts: [{ reference_id: 'REF-001', verdict: 'full | partial | missing | skipped', rationale: '<concise evidence>' }],
+    }, null, 2),
     'Candidate plan:',
     blindCandidate(candidateText),
     'Reference scenarios in randomized order:',
@@ -70,11 +78,12 @@ export function validateEvaluatorOutput(output, references) {
   for (const row of rows) {
     if (!referenceIds.includes(row.reference_id)) violations.push(`unknown evaluator reference: ${row.reference_id}`)
     if (!SEMANTIC_VERDICTS.includes(row.verdict)) violations.push(`invalid evaluator verdict: ${row.reference_id}`)
+    if (!String(row.rationale ?? '').trim()) violations.push(`evaluator rationale is required: ${row.reference_id}`)
   }
   if (output?.evaluator_output_schema_version !== 1) violations.push('evaluator output schema version must be 1')
   if (output?.metadata?.agent_name !== 'qa-plan-comparator') violations.push('evaluator agent_name must be qa-plan-comparator')
   if (!String(output?.metadata?.model_id ?? '').trim()) violations.push('evaluator model_id is required')
-  if (!String(output?.metadata?.reasoning_effort ?? '').trim()) violations.push('evaluator reasoning_effort is required')
+  if (output?.metadata?.reasoning_effort !== 'high') violations.push('evaluator reasoning_effort must be high')
   return { ok: violations.length === 0, violations }
 }
 

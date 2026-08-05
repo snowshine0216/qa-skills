@@ -34,10 +34,16 @@ describe('blind semantic evaluation', () => {
       candidateText: '# Candidate\nprofile static-s4\narm_id: dynamic-template-v5',
       references: [{ reference_id: 'REF-001', priority: 'P0', title: 'Scenario one' }],
       evaluatorPrompt: 'Compare candidate coverage.', evaluatorRubric: 'full | partial | missing | skipped', seed: 'static-s4/evaluator-1',
+      inputPaths: ['/tmp/qpo/candidate.md', '/tmp/qpo/reference.md'], outputPath: '/tmp/qpo/semantic-1.output.json',
     })
 
     expect(prompt).toContain('REF-001')
     expect(prompt).not.toMatch(/static-s4|dynamic-template-v5|profile_id|arm_id/i)
+    expect(prompt).toContain('/tmp/qpo/candidate.md')
+    expect(prompt).toContain('/tmp/qpo/reference.md')
+    expect(prompt).toContain('/tmp/qpo/semantic-1.output.json')
+    expect(prompt).toContain('"agent_name": "qa-plan-comparator"')
+    expect(prompt).toContain('"reasoning_effort": "high"')
   })
 
   it('requires one valid row per reference plus declared evaluator metadata', async () => {

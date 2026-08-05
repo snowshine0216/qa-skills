@@ -4,6 +4,7 @@ import { buildGenerationPrompt } from '../lib/prompts.mjs'
 const manifest = (responsibility, outputs) => ({
   call_manifest_schema_version: 1, profile_id: 'static-s4', profile_revision: 1, cohort_generation: 1,
   profile_sha256: 'a'.repeat(64), trial_id: 'trial-1', sequence_index: 1, responsibility, call_budget: 4,
+  run_dir: '/tmp/qpo-v6/trial-1',
   input_paths: [{ path: 'source_snapshot.json', sha256: 'b'.repeat(64) }], output_paths: outputs,
 })
 
@@ -17,6 +18,13 @@ describe('profile-bound generation prompts', () => {
     expect(prompt).toContain('coordinate_id, disposition, source_refs, risk_ids, scenario_ids, declared_interactions, boundary_values, execution_route, observable_oracle')
     expect(prompt).toContain('matrix_coverage_schema_version: 1')
     expect(prompt).toContain('No generated field can select or skip a call')
+  })
+
+  it('names every exact absolute execution input and mandatory output destination', () => {
+    const outputs = ['coverage_ledger.json', 'coverage_ledger.md', 'matrix_coverage.json', 'qa_plan_draft.md']
+    const prompt = buildGenerationPrompt({ basePrompt: 'Build coverage.', manifest: manifest('coverage_package', outputs) })
+    expect(prompt).toContain('/tmp/qpo-v6/trial-1/source_snapshot.json')
+    for (const output of outputs) expect(prompt).toContain(`/tmp/qpo-v6/trial-1/${output}`)
   })
 
   it('states audit closure and final benchmark authorization contracts', () => {

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 const loadSubject = async () => import('../lib/scoring.mjs').catch(() => ({
   scoreAnalyst: () => ({ total: -1 }),
   scoreCohort: () => ({ verdict: 'module_missing' }),
+  analystPredicates: () => ({}),
 }))
 
 const perfectRun = (trialId, overrides = {}) => ({
@@ -70,6 +71,16 @@ describe('analyst score rubric v1', () => {
     })
     expect(result.total).toBe(25 + 10 + 7.5 + 6)
   })
+
+  it('derives final, binding, and audit predicates from their exact contract violations', async () => {
+    const { analystPredicates } = await loadSubject()
+    const audits = Object.fromEntries(['coverage', 'xf', 'checkpoint', 'quality'].map((name) => [name, { status: name === 'coverage' ? 'blocking' : 'pass', findings: [] }]))
+    expect(analystPredicates({ planViolations: [], artifactViolations: [], audits, journeyOk: true, receiptsComplete: true }))
+      .toEqual({ final_contract_ok: true, binding_ok: true, audit_closure_ok: true, journey_ok: true, receipts_complete: true })
+    expect(analystPredicates({ planViolations: [], artifactViolations: ['matrix coverage does not equal the deterministic inventory'], audits }).final_contract_ok).toBe(false)
+    expect(analystPredicates({ planViolations: [], artifactViolations: ['final disposition remains blocked: coord-1'], audits }).final_contract_ok).toBe(false)
+    expect(analystPredicates({ planViolations: [], artifactViolations: ['covered coordinate coord-1 has no final scenario'], audits }).binding_ok).toBe(false)
+  })
 })
 
 describe('cohort gate', () => {
@@ -119,5 +130,18 @@ describe('cohort gate', () => {
     const result = scoreCohort([perfectRun('r1'), perfectRun('r2', { reference_sha256: '8'.repeat(64) }), perfectRun('r3')])
     expect(result).toMatchObject({ verdict: 'halt', next_profile: null })
     expect(result.failure_classes).toEqual(['reference_uncertainty'])
+  })
+
+  it('retains every co-occurring diagnostic class while contract precedence halts action', async () => {
+    const { scoreCohort } = await loadSubject()
+    const result = scoreCohort([
+      perfectRun('r1', { contract_ok: false, agreement: 0.7, conservative_retention: 0.7, structural_violations: 2, analyst_score: 70, audit_closure_ok: false }),
+      perfectRun('r2', { conservative_retention: 0.7, structural_violations: 1, analyst_score: 70 }),
+      perfectRun('r3', { conservative_retention: 0.7, structural_violations: 1, analyst_score: 70 }),
+    ])
+    expect(result).toMatchObject({ verdict: 'halt', next_profile: null })
+    expect(result.failure_classes).toEqual(expect.arrayContaining([
+      'contract_or_harness', 'reference_uncertainty', 'coverage_construction', 'audit_capacity',
+    ]))
   })
 })

@@ -27,6 +27,13 @@ describe('final plan deterministic validation', () => {
     expect(result.journey_scenario_ids).toEqual(['S-001', 'S-002'])
   })
 
+  it('awards applied source rows only when their binding resolves to a ledger coordinate or scenario ID', () => {
+    const invalid = validPlan().replaceAll('| S-001 | evidence |', '| DOES-NOT-EXIST | evidence |')
+    const result = validateFinalPlan(invalid, { templateSha256: 'template-1', existingPaths, ledgerBindingIds: new Set(['coord-1']) })
+    expect(result.valid_source_families).toBe(0)
+    expect(result.violations).toContain('invalid source traceability disposition: jira')
+  })
+
   it.each([
     ['duplicate canonical layer', (text) => `${text}\n- EndToEnd\n    * <P1> [S-999] Duplicate`, 'canonical layer must occur exactly once: EndToEnd'],
     ['missing source binding', (text) => text.replace('| xf | applied | sources/xf.md | S-001 | evidence |', '| xf | missing | nowhere | | |'), 'invalid source traceability disposition: xf'],

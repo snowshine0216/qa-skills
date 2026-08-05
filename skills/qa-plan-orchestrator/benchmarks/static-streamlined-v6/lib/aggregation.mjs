@@ -7,10 +7,9 @@ import { verifyRun } from './verification.mjs'
 const metric = (report, name) => report?.metrics?.[name]?.measurable ? report.metrics[name].value : null
 
 async function trialRow(runDir) {
-  const [profile, run, verification, comparison, report, evaluationReceipt] = await Promise.all([
+  const [profile, run, verification, report, evaluationReceipt] = await Promise.all([
     readJson(join(runDir, 'profile.json')), readJson(join(runDir, 'run.json')), verifyRun(runDir),
-    readJson(join(runDir, 'semantic_comparison.json')), readJson(join(runDir, 'run_report.json')),
-    readJson(join(runDir, 'semantic-1.output-receipt.json')),
+    readJson(join(runDir, 'run_report.json')), readJson(join(runDir, 'semantic-1.output-receipt.json')),
   ])
   return {
     trial_id: run.experiment.trial_id, profile_id: profile.profile_id, profile_revision: profile.profile_revision,
@@ -23,14 +22,14 @@ async function trialRow(runDir) {
     reference_sha256: evaluationReceipt.reference_sha256,
     contract_ok: verification.contract_ok, call_sequence_ok: verification.violations.every((row) => !/sequence|call order/.test(row)),
     unmeasured_calls: verification.violations.filter((row) => /unmeasured/.test(row)).length,
-    conservative_retention: comparison.conservative_retention, agreement: comparison.agreement,
-    missing: comparison.summary.missing, skipped: comparison.summary.skipped,
+    conservative_retention: verification.conservative_retention, agreement: verification.agreement,
+    missing: verification.missing, skipped: verification.skipped,
     structural_violations: verification.quality_violations.length,
     scenario_count: verification.scenario_count, p0_count: verification.p0_count,
     analyst_score: verification.analyst_score, audit_closure_ok: verification.audit_closure_ok,
     calls_used: verification.calls_used, wall_clock_ms: metric(report, 'wall_clock_ms'),
     tokens_total: metric(report, 'llm_tokens_total')?.total ?? null,
-    comparison_rows: comparison.rows,
+    comparison_rows: verification.comparison_rows,
   }
 }
 

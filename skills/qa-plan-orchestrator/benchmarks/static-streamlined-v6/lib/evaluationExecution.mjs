@@ -3,21 +3,25 @@ import { join } from 'node:path'
 import { buildLlmRecord } from '../../../../../lib/run-trace/events.mjs'
 import { appendTrace } from '../../../../../lib/run-trace/writer.mjs'
 import {
-  buildBlindEvaluationPrompt, conservativeSemanticJoin, extractReferenceRows,
+  buildBlindEvaluationPrompt, extractReferenceRows,
   randomizeReferences, validateDistinctSeeds, validateEvaluatorOutput,
 } from './semanticEvaluation.mjs'
 import {
-  BENCHMARK_ROOT, closeStage, failStage, now, openStage, readJson, refreshReport,
-  sha256, traceFile, traceGate, traceStep, writeJson,
+  closeStage, failStage, now, openStage, readJson, refreshReport,
+  sha256, traceFile, traceGate, writeJson,
 } from './runContext.mjs'
 import { nextStaticCall } from './staticWorkflow.mjs'
 import { writeUsageSidecar } from './usage.mjs'
+import { validatePinnedInputs } from './pinnedInputs.mjs'
+import { finalizeSemanticComparison } from './evaluationFinalization.mjs'
 
 const EVALUATORS = Object.freeze(['evaluator-1', 'evaluator-2'])
 const stageFor = (evaluator) => `semantic_${evaluator.replace('-', '_')}`
 const evaluatorNumber = (evaluator) => EVALUATORS.indexOf(evaluator) + 1
-const configPath = (name) => join(BENCHMARK_ROOT, 'config', name)
-const controlPath = join(BENCHMARK_ROOT, 'fixtures', 'baselines', 'v4-control.md')
+const EVALUATION_INPUT_PATHS = Object.freeze([
+  'qa_plan_final_candidate.md', 'semantic-reference-v4-control.md',
+  'semantic-evaluator-prompt-v1.md', 'semantic-evaluator-rubric-v1.md',
+])
 
 const bundleBytes = (prompt, rubric) => Buffer.concat([
   Buffer.from(`${Buffer.byteLength(prompt)}:${prompt}\n`),
@@ -26,8 +30,7 @@ const bundleBytes = (prompt, rubric) => Buffer.concat([
 
 async function evaluationInputs(runDir) {
   const [candidate, control, prompt, rubric] = await Promise.all([
-    readFile(join(runDir, 'qa_plan_final_candidate.md'), 'utf8'), readFile(controlPath, 'utf8'),
-    readFile(configPath('semantic-evaluator-prompt-v1.md'), 'utf8'), readFile(configPath('semantic-evaluator-rubric-v1.md'), 'utf8'),
+    ...EVALUATION_INPUT_PATHS.map((path) => readFile(join(runDir, path), 'utf8')),
   ])
   return { candidate, control, prompt, rubric }
 }
@@ -60,6 +63,13 @@ export async function prepareEvaluation(runDir, evaluator, { seed } = {}) {
   if (task.pending_action || task.pending_evaluation) throw new Error('another call is already pending')
   if (!nextStaticCall(profile, task.static_state).complete) throw new Error('generation sequence is incomplete')
   validateEvaluatorOrder(task, evaluator)
+  const pinnedViolations = await validatePinnedInputs(runDir, run)
+  if (pinnedViolations.length > 0) {
+    await traceGate(runDir, 'experiment_finalize', 'pinned_input_identity', 'fail', pinnedViolations)
+    await writeJson(join(runDir, 'task.json'), { ...task, invalid: true, failure: { evaluator, violations: pinnedViolations } })
+    await refreshReport(runDir)
+    throw new Error(pinnedViolations.join('; '))
+  }
   const inputs = await evaluationInputs(runDir)
   const references = extractReferenceRows(inputs.control)
   if (references.length !== 53) throw new Error(`expected exactly 53 reference rows, found ${references.length}`)
@@ -71,20 +81,24 @@ export async function prepareEvaluation(runDir, evaluator, { seed } = {}) {
   }
   const randomized = randomizeReferences(references, orderSeed)
   const prefix = `semantic-${evaluatorNumber(evaluator)}`
-  const manifest = {
+  const inputPaths = EVALUATION_INPUT_PATHS.map((path) => ({ path, sha256: sha256(inputs[path === 'qa_plan_final_candidate.md' ? 'candidate' : path === 'semantic-reference-v4-control.md' ? 'control' : path === 'semantic-evaluator-prompt-v1.md' ? 'prompt' : 'rubric']) }))
+  const baseManifest = {
     evaluation_manifest_schema_version: 1, evaluator, trial_id: run.experiment.trial_id,
     reference_count: references.length, reference_ids: randomized.map((row) => row.reference_id),
     randomized_order_seed: orderSeed, agent_name: 'qa-plan-comparator',
     evaluator_prompt_sha256: sha256(inputs.prompt), evaluator_rubric_sha256: sha256(inputs.rubric),
     evaluation_bundle_sha256: sha256(bundleBytes(inputs.prompt, inputs.rubric)),
     candidate_sha256: sha256(inputs.candidate), reference_sha256: sha256(inputs.control),
+    input_paths: inputPaths,
     prompt_path: `${prefix}.prompt.md`, manifest_path: `${prefix}.manifest.json`, output_path: `${prefix}.output.json`,
     usage_sidecar_path: `${prefix}.usage.json`, output_receipt_path: `${prefix}.output-receipt.json`, run_dir: runDir,
   }
   const promptText = buildBlindEvaluationPrompt({
     candidateText: inputs.candidate, references: randomized, evaluatorPrompt: inputs.prompt,
     evaluatorRubric: inputs.rubric, seed: orderSeed,
+    inputPaths: inputPaths.map((row) => join(runDir, row.path)), outputPath: join(runDir, baseManifest.output_path),
   })
+  const manifest = { ...baseManifest, rendered_prompt_sha256: sha256(`${promptText}\n`) }
   await Promise.all([
     writeFile(join(runDir, manifest.prompt_path), `${promptText}\n`, 'utf8'),
     writeJson(join(runDir, manifest.manifest_path), manifest),
@@ -108,26 +122,8 @@ async function contractViolations(runDir, manifest, output, inputs) {
   if (manifest.evaluation_bundle_sha256 !== sha256(bundleBytes(inputs.prompt, inputs.rubric))) violations.push('evaluation bundle digest mismatch')
   if (manifest.candidate_sha256 !== sha256(inputs.candidate)) violations.push('candidate digest mismatch')
   if (manifest.reference_sha256 !== sha256(inputs.control)) violations.push('reference artifact mismatch')
+  if (manifest.rendered_prompt_sha256 !== sha256(await readFile(join(runDir, manifest.prompt_path)))) violations.push('rendered evaluator prompt digest mismatch')
   return violations
-}
-
-async function finalizeSemanticComparison(runDir, task) {
-  const [left, right, control] = await Promise.all([
-    readJson(join(runDir, 'semantic-1.output.json')), readJson(join(runDir, 'semantic-2.output.json')), readFile(controlPath, 'utf8'),
-  ])
-  const result = conservativeSemanticJoin(left.verdicts, right.verdicts, extractReferenceRows(control))
-  await writeJson(join(runDir, 'semantic_comparison.json'), { semantic_comparison_schema_version: 1, ...result })
-  if (result.adjudication_required) {
-    await writeJson(join(runDir, 'semantic_adjudication_required.json'), { semantic_adjudication_schema_version: 1, evaluator_1: left.verdicts, evaluator_2: right.verdicts })
-  }
-  await openStage(runDir, 'experiment_finalize', 'join blind evaluations and close benchmark-only trial')
-  await traceFile(runDir, 'experiment_finalize', 'out', join(runDir, 'semantic_comparison.json'))
-  await traceGate(runDir, 'experiment_finalize', 'semantic_agreement', result.adjudication_required ? 'fail' : 'pass', result.adjudication_required ? ['evaluator agreement below 80%'] : [])
-  await traceStep(runDir, 'experiment_finalize', 'publish_authorization', 'ok', 'not_requested_benchmark')
-  await closeStage(runDir, 'experiment_finalize', 'dry-run finalization complete; no publish or notification')
-  const run = await readJson(join(runDir, 'run.json'))
-  await writeJson(join(runDir, 'run.json'), { ...run, finalized_at: now(), publish_authorization: 'not_requested_benchmark' })
-  await writeJson(join(runDir, 'task.json'), { ...task, current_phase: 'experiment_finalize' })
 }
 
 async function rejectEvaluation({ runDir, run, task, manifest, usage, output, violations }) {
@@ -173,6 +169,7 @@ export async function completeEvaluation(runDir, evaluator, { runtimeUsage } = {
     agent_name: output.metadata.agent_name, model_id: output.metadata.model_id, reasoning_effort: output.metadata.reasoning_effort,
     randomized_order_seed: manifest.randomized_order_seed, evaluator_prompt_sha256: manifest.evaluator_prompt_sha256,
     evaluator_rubric_sha256: manifest.evaluator_rubric_sha256, evaluation_bundle_sha256: manifest.evaluation_bundle_sha256,
+    rendered_prompt_sha256: manifest.rendered_prompt_sha256,
     candidate_sha256: manifest.candidate_sha256, reference_sha256: manifest.reference_sha256,
     output_sha256: sha256(await readFile(join(runDir, manifest.output_path))), usage_sidecar_path: manifest.usage_sidecar_path,
   }

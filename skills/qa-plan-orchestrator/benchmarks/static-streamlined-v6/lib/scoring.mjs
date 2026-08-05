@@ -13,6 +13,24 @@ const qualityPoints = (input) => (
   (input.receipts_complete ? 1 : 0)
 )
 
+const has = (violations, pattern) => violations.some((row) => pattern.test(row))
+
+export function analystPredicates({
+  planViolations = [], artifactViolations = [], audits = {}, journeyOk = false, receiptsComplete = false,
+} = {}) {
+  const finalArtifactFailure = has(artifactViolations, /matrix coverage|source_gap|final disposition remains|not_applicable coordinate lacks positive evidence/)
+  const bindingFailure = has(artifactViolations, /final scenario has no ledger coordinate|covered coordinate .* has no final scenario/)
+  const auditFailure = has(artifactViolations, /audit|finding|resolution|closure check/)
+  const auditObjectsComplete = ['coverage', 'xf', 'checkpoint', 'quality'].every((name) => audits[name])
+  return {
+    final_contract_ok: planViolations.length === 0 && !finalArtifactFailure,
+    binding_ok: !bindingFailure,
+    audit_closure_ok: auditObjectsComplete && !auditFailure,
+    journey_ok: journeyOk,
+    receipts_complete: receiptsComplete,
+  }
+}
+
 export function scoreAnalyst(input = {}) {
   const components = {
     conservative_semantic_retention: 50 * Math.max(0, Math.min(1, Number(input.conservative_retention) || 0)),
@@ -68,18 +86,24 @@ export function scoreCohort(trials = []) {
     analyst_score: rangeSummary(trials.map((trial) => trial.analyst_score)),
   }
   const contract = contractViolations(trials)
-  if (contract.length > 0) return { verdict: 'halt', terminal: true, selected_profile: null, next_profile: null, violations: contract, failure_classes: ['contract_or_harness'], metrics }
   const referenceMismatch = !sameIdentity(trials, 'reference_sha256')
-  if (referenceMismatch || trials.some((trial) => trial.agreement < 0.8)) {
-    const violations = [referenceMismatch ? 'reference artifact mismatch' : null, trials.some((trial) => trial.agreement < 0.8) ? 'evaluator agreement below 80%' : null].filter(Boolean)
-    return { verdict: 'halt', terminal: true, selected_profile: null, next_profile: null, violations, failure_classes: ['reference_uncertainty'], metrics }
-  }
+  const agreementFailure = trials.some((trial) => trial.agreement < 0.8)
+  const reference = [referenceMismatch ? 'reference artifact mismatch' : null, agreementFailure ? 'evaluator agreement below 80%' : null].filter(Boolean)
   const quality = qualityViolations(trials, metrics)
   const profileId = trials[0].profile_id
+  const failureClasses = [
+    ...(contract.length > 0 ? ['contract_or_harness'] : []),
+    ...(reference.length > 0 ? ['reference_uncertainty'] : []),
+    ...classifyQuality(trials, quality),
+  ]
+  const violations = [...contract, ...reference, ...quality]
+  if (contract.length > 0 || reference.length > 0) {
+    return { verdict: 'halt', terminal: true, selected_profile: null, next_profile: null, violations, failure_classes: [...new Set(failureClasses)], metrics }
+  }
   if (quality.length === 0) return { verdict: 'pass', terminal: true, selected_profile: profileId, next_profile: null, violations: [], failure_classes: [], metrics }
   return {
     verdict: 'fail', terminal: profileId === 'static-s6', selected_profile: null,
-    next_profile: nextProfile(profileId), violations: quality,
-    failure_classes: classifyQuality(trials, quality), metrics,
+    next_profile: nextProfile(profileId), violations,
+    failure_classes: [...new Set(failureClasses)], metrics,
   }
 }

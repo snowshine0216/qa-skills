@@ -47,7 +47,7 @@ describe('stage artifact contracts', () => {
       output_paths: ['coverage_spine.json', 'coverage_spine.md'],
     }
     const outputs = {
-      'coverage_spine.json': jsonOutput({ coverage_spine_schema_version: 1, coordinates: [] }),
+      'coverage_spine.json': jsonOutput({ coverage_spine_schema_version: 1, coordinates: [{ coordinate_id: 'coord-1', risk_ids: ['RISK-001'], source_refs: ['sources/jira.md'], declared_interactions: [], boundary_values: [] }] }),
       'coverage_spine.md': markdownOutput(),
     }
 
@@ -61,6 +61,50 @@ describe('stage artifact contracts', () => {
       ...outputs,
       'coverage_spine.json': jsonOutput({ coverage_spine_schema_version: 1, coordinates: [{}] }),
     })).toContain('coverage_spine coordinate requires coordinate_id, risk_ids, and source_refs')
+  })
+
+  it('rejects empty or shallow normative bodies for every responsibility', async () => {
+    const { validateOutputSet } = await loadSubject()
+    const check = (responsibility, outputPaths, outputs) => validateOutputSet({
+      call_manifest_schema_version: 1, ...identity, responsibility, output_paths: outputPaths,
+    }, outputs)
+    const jsonFor = (responsibility, extra) => jsonOutput(extra, { responsibility })
+    const mdFor = (responsibility, body = '') => markdownOutput(body, { responsibility })
+
+    expect(check('coverage_package', ['coverage_ledger.json', 'coverage_ledger.md', 'matrix_coverage.json', 'qa_plan_draft.md'], {
+      'coverage_ledger.json': jsonFor('coverage_package', { coverage_ledger_schema_version: 1 }),
+      'coverage_ledger.md': mdFor('coverage_package'),
+      'matrix_coverage.json': jsonFor('coverage_package', { matrix_coverage_schema_version: 1 }),
+      'qa_plan_draft.md': mdFor('coverage_package'),
+    })).toEqual(expect.arrayContaining(['coverage ledger requires non-empty coordinates and risks', 'matrix coverage requires non-empty unique coordinate_ids', 'qa_plan_draft.md body is empty']))
+    expect(check('coverage_ledger', ['coverage_ledger.json', 'coverage_ledger.md', 'matrix_coverage.json'], {
+      'coverage_ledger.json': jsonFor('coverage_ledger', { coverage_ledger_schema_version: 1, coordinates: [], risks: [] }),
+      'coverage_ledger.md': mdFor('coverage_ledger'),
+      'matrix_coverage.json': jsonFor('coverage_ledger', { matrix_coverage_schema_version: 1, coordinate_ids: [] }),
+    })).toContain('coverage ledger requires non-empty coordinates and risks')
+    expect(check('canonical_draft', ['qa_plan_draft.md', 'draft_validation.json'], {
+      'qa_plan_draft.md': mdFor('canonical_draft'),
+      'draft_validation.json': jsonFor('canonical_draft', { draft_validation_schema_version: 1 }),
+    })).toContain('draft_validation.json violations must be an array')
+    expect(check('unified_audit', ['audit_package.json', 'audit_package.md', 'checkpoint_review.json'], {
+      'audit_package.json': jsonFor('unified_audit', { audit_package_schema_version: 1, responsibilities: { coverage: { status: 'pass', findings: [] }, xf: { status: 'pass', findings: [] }, checkpoint: { status: 'pass', findings: [] }, quality: { status: 'pass', findings: [] } } }),
+      'audit_package.md': mdFor('unified_audit', '# audit'),
+      'checkpoint_review.json': jsonFor('unified_audit', { checkpoint_review_schema_version: 1, publish_authorization: 'not_requested_benchmark' }),
+    })).toContain('checkpoint_review.json requires evidence, ownership, blocker, and publish-readiness arrays')
+    expect(check('coverage_xf_audit', ['coverage_xf_audit.json', 'coverage_xf_audit.md'], {
+      'coverage_xf_audit.json': jsonFor('coverage_xf_audit', { audit_package_schema_version: 1, responsibilities: { coverage: {}, xf: {} } }),
+      'coverage_xf_audit.md': mdFor('coverage_xf_audit'),
+    })).toContain('coverage_xf_audit.json responsibilities do not satisfy the normative audit schema')
+    expect(check('checkpoint_quality_audit', ['checkpoint_quality_audit.json', 'checkpoint_quality_audit.md', 'checkpoint_review.json'], {
+      'checkpoint_quality_audit.json': jsonFor('checkpoint_quality_audit', { audit_package_schema_version: 1, responsibilities: { checkpoint: {}, quality: {} } }),
+      'checkpoint_quality_audit.md': mdFor('checkpoint_quality_audit'),
+      'checkpoint_review.json': jsonFor('checkpoint_quality_audit', { checkpoint_review_schema_version: 1, publish_authorization: 'not_requested_benchmark' }),
+    })).toContain('checkpoint_quality_audit.json responsibilities do not satisfy the normative audit schema')
+    expect(check('final_refactor', ['qa_plan_final_candidate.md', 'finding_resolutions.json', 'final_validation.json'], {
+      'qa_plan_final_candidate.md': mdFor('final_refactor'),
+      'finding_resolutions.json': jsonFor('final_refactor', { finding_resolutions_schema_version: 1 }),
+      'final_validation.json': jsonFor('final_refactor', { final_validation_schema_version: 1 }),
+    })).toEqual(expect.arrayContaining(['qa_plan_final_candidate.md body is empty', 'finding_resolutions.json resolutions must be an array', 'final_validation.json violations must be an array']))
   })
 
   it('validates spine/ledger/final binding, audit objects, matrix coverage, findings, and final dispositions', async () => {

@@ -28,7 +28,7 @@ function canonicalResult(text) {
   return { violations, populated }
 }
 
-function sourceResult(text, existingPaths) {
+function sourceResult(text, existingPaths, validBindings) {
   const section = text.split(/^## Source Traceability Audit\s*$/m)[1]?.split(/^## /m)[0] ?? ''
   const rows = section.split('\n').filter((line) => /^\|.*\|\s*$/.test(line)).map((line) => line.slice(1, -1).split('|').map((cell) => cell.trim()))
   const data = rows.filter((cells) => SOURCE_FAMILIES.includes(sourceFamily(cells[0])))
@@ -39,7 +39,8 @@ function sourceResult(text, existingPaths) {
     if (matches.length !== 1) { violations.push(`source family must occur exactly once: ${family}`); continue }
     const [, disposition, artifact, binding, reason] = matches[0]
     const pathExists = existingPaths.has(artifact)
-    const applied = disposition === 'applied' && pathExists && Boolean(binding)
+    const bindingResolves = String(binding ?? '').split(/[\s,;]+/).filter(Boolean).some((token) => validBindings.has(token))
+    const applied = disposition === 'applied' && pathExists && bindingResolves
     const notApplicable = disposition === 'not_applicable' && pathExists && Boolean(reason)
     if (!applied && !notApplicable) violations.push(`invalid source traceability disposition: ${family}`)
     else valid += 1
@@ -70,11 +71,12 @@ function journeyResult(text, scenarios) {
   return { violations, scenarioIds: [...new Set(scenarioIds)] }
 }
 
-export function validateFinalPlan(text, { templateSha256, existingPaths = new Set() } = {}) {
+export function validateFinalPlan(text, { templateSha256, existingPaths = new Set(), ledgerBindingIds = new Set() } = {}) {
   const content = String(text ?? '')
   const scenarios = extractScenarioRows(content)
   const canonical = canonicalResult(content)
-  const sources = sourceResult(content, existingPaths)
+  const validBindings = new Set([...ledgerBindingIds, ...scenarios.map((row) => row.scenario_id).filter(Boolean)])
+  const sources = sourceResult(content, existingPaths, validBindings)
   const journey = journeyResult(content, scenarios)
   const violations = [...canonical.violations, ...sources.violations, ...journey.violations]
   if (count(content, /^Feature QA Plan \(BCIN-8194\)\s*$/gm) !== 1) violations.push('exact BCIN-8194 title must occur once')

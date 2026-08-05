@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url'
 import { validateSnapshot } from '../../ablation-v4/lib/sourceSnapshot.mjs'
 import { PROFILE_IDENTITIES, SOURCE_SNAPSHOT_SHA256, buildProfile, validateProfile } from './profileContract.mjs'
 import { expandRegistry, sourceEvidenceFromSnapshot, validateMatrixInventory, validateRegistryBytes } from './matrixRegistry.mjs'
+import { PINNED_INPUTS_FILE, buildPinnedInputs } from './pinnedInputs.mjs'
 
 const benchmarkRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const fixtureRoot = join(benchmarkRoot, 'fixtures')
@@ -79,6 +80,9 @@ async function copyRunInputs(runDir) {
     cp(join(fixtureRoot, 'source', 'source_snapshot.json'), join(runDir, 'source_snapshot.json')),
     cp(templatePath, join(runDir, 'qa-plan-coverage-boilerplate.md')),
     cp(join(configRoot, 'matrix-registry-v1.json'), join(runDir, 'matrix-registry-v1.json')),
+    cp(join(configRoot, 'semantic-evaluator-prompt-v1.md'), join(runDir, 'semantic-evaluator-prompt-v1.md')),
+    cp(join(configRoot, 'semantic-evaluator-rubric-v1.md'), join(runDir, 'semantic-evaluator-rubric-v1.md')),
+    cp(join(fixtureRoot, 'baselines', 'v4-control.md'), join(runDir, 'semantic-reference-v4-control.md')),
   ])
 }
 
@@ -105,5 +109,12 @@ export async function prepareExperiment({ outputRoot, profileId = 'static-s4', t
     writeJson(join(runDir, 'profile.json'), profile), writeFile(join(runDir, 'profile.sha256'), `${profile.profile_sha256}\n`, 'utf8'),
     writeJson(join(runDir, 'matrix_inventory.json'), inventory), writeJson(join(runDir, 'prompts.json'), prompts),
   ])
+  const pinnedPaths = [
+    'profile.json', 'profile.sha256', 'source_snapshot.json', 'qa-plan-coverage-boilerplate.md',
+    'matrix-registry-v1.json', 'matrix_inventory.json', 'prompts.json',
+    'semantic-evaluator-prompt-v1.md', 'semantic-evaluator-rubric-v1.md', 'semantic-reference-v4-control.md',
+    ...sourceSnapshot.files.map((file) => `sources/${file.path}`),
+  ]
+  await writeJson(join(runDir, PINNED_INPUTS_FILE), await buildPinnedInputs(runDir, pinnedPaths))
   return Object.freeze({ experiment_id: 'qpo-static-streamlined-v6', trial_id: trialId, run_dir: runDir, source_snapshot_sha256: sourceSnapshot.sha256, template_sha256: profile.template_sha256, matrix_registry_sha256: profile.matrix_registry_sha256, profile_sha256: profile.profile_sha256 })
 }

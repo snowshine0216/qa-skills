@@ -7,7 +7,8 @@ import { buildCloseEvent, buildFailEvent, buildOpenEvent } from '../../../../../
 import { buildGateRecord, buildIoRecord, buildStageRecord, buildStepRecord } from '../../../../../lib/run-trace/events.mjs'
 import { generateRunReport } from '../../../../../lib/run-trace/reportIo.mjs'
 import { appendTrace } from '../../../../../lib/run-trace/writer.mjs'
-import { reservedPipelineForProfile } from './pipeline.mjs'
+import { pipelineForProfile } from './pipeline.mjs'
+import { PINNED_INPUTS_FILE } from './pinnedInputs.mjs'
 import { initialWorkflowState } from './staticWorkflow.mjs'
 
 export const BENCHMARK_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
@@ -31,7 +32,7 @@ const gitSha = () => {
   try { return execFileSync('git', ['rev-parse', 'HEAD'], { cwd: BENCHMARK_ROOT, encoding: 'utf8' }).trim() } catch { return null }
 }
 
-const experimentMetadata = (manifest, profile) => ({
+const experimentMetadata = (manifest, profile, pinnedInputsSha256) => ({
   experiment_id: EXPERIMENT,
   arm_id: profile.profile_id,
   trial_id: manifest.trial_id,
@@ -44,17 +45,20 @@ const experimentMetadata = (manifest, profile) => ({
   template_sha256: profile.template_sha256,
   matrix_registry_sha256: profile.matrix_registry_sha256,
   prompt_bundle_sha256: profile.prompt_bundle_sha256,
+  pinned_inputs_sha256: pinnedInputsSha256,
   subagent_budget: profile.call_budget,
   subagent_calls_used: 0,
 })
 
 export async function initializePreparedRun(manifest) {
   const runDir = manifest.run_dir
-  const profile = await readJson(join(runDir, 'profile.json'))
+  const [profile, pinnedInputs] = await Promise.all([
+    readJson(join(runDir, 'profile.json')), readFile(join(runDir, PINNED_INPUTS_FILE)),
+  ])
   await Promise.all([
     writeJson(join(runDir, 'run.json'), {
       run_key: randomUUID(), started_at: now(), finalized_at: null, git_sha: gitSha(),
-      flags: ['--static-streamlined-v6'], experiment: experimentMetadata(manifest, profile),
+      flags: ['--static-streamlined-v6'], experiment: experimentMetadata(manifest, profile, sha256(pinnedInputs)),
     }),
     writeJson(join(runDir, 'task.json'), {
       current_phase: 'experiment_prepare', pending_action: null, pending_evaluation: null,
@@ -62,7 +66,7 @@ export async function initializePreparedRun(manifest) {
     }),
   ])
   await openStage(runDir, 'experiment_prepare', 'bind immutable profile, source, template, prompt, and matrix identities')
-  for (const name of ['profile.json', 'profile.sha256', 'source_snapshot.json', 'qa-plan-coverage-boilerplate.md', 'matrix-registry-v1.json', 'matrix_inventory.json', 'prompts.json']) {
+  for (const name of ['profile.json', 'profile.sha256', PINNED_INPUTS_FILE, 'source_snapshot.json', 'qa-plan-coverage-boilerplate.md', 'matrix-registry-v1.json', 'matrix_inventory.json', 'prompts.json', 'semantic-evaluator-prompt-v1.md', 'semantic-evaluator-rubric-v1.md', 'semantic-reference-v4-control.md']) {
     await traceFile(runDir, 'experiment_prepare', 'in', join(runDir, name))
   }
   await traceGate(runDir, 'experiment_prepare', 'static_identity', 'pass')
@@ -110,7 +114,7 @@ export async function traceStep(runDir, stage, name, status, reason) {
 
 export async function refreshReport(runDir) {
   const profile = await readJson(join(runDir, 'profile.json'))
-  return generateRunReport({ runDir, pipeline: reservedPipelineForProfile(profile.profile_id) })
+  return generateRunReport({ runDir, pipeline: pipelineForProfile(profile.profile_id) })
 }
 
 export async function recordRunFailure(runDir, error) {

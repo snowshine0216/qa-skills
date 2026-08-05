@@ -43,14 +43,15 @@ const identityOf = (manifest) => Object.fromEntries([
 ].map((field) => [field, manifest[field]]))
 
 export function buildGenerationPrompt({ basePrompt, manifest }) {
-  const inputs = manifest.input_paths.map((row) => `- ${row.path} sha256:${row.sha256}`).join('\n')
-  const outputs = manifest.output_paths.map((path) => `- ${path}`).join('\n')
+  const inputs = manifest.input_paths.map((row) => `- ${join(manifest.run_dir, row.path)} sha256:${row.sha256}`).join('\n')
+  const outputs = manifest.output_paths.map((path) => `- ${join(manifest.run_dir, path)}`).join('\n')
   return [
     basePrompt,
     `Pinned responsibility: ${manifest.responsibility} (${manifest.sequence_index + 1}/${manifest.call_budget}).`,
-    `Inputs:\n${inputs}`,
-    `Mandatory outputs:\n${outputs}`,
+    `Read these exact absolute inputs:\n${inputs}`,
+    `Write these exact absolute mandatory outputs:\n${outputs}`,
     `Responsibility contract:\n${CONTRACTS[manifest.responsibility]}`,
     outputContract(manifest),
   ].join('\n\n')
 }
+import { join } from 'node:path'
