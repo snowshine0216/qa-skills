@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { access, mkdtemp, readFile, readdir, rm } from 'node:fs/promises'
+import { access, lstat, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { basename, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -7,6 +7,7 @@ import { definitionDigest } from '../lib/evaluationCaseDefinition.mjs'
 import { summarizeRetrievalCases, runMutationCases } from '../lib/evaluationSuite.mjs'
 import { runOfflineCase, runOfflineSuite, writeEvaluationArtifacts } from '../lib/suiteRunner.mjs'
 import { publishEvaluationArtifacts } from '../lib/evaluationArtifactPublisher.mjs'
+import { stableDigest, stableStringify } from '../lib/suite.mjs'
 import { commonDefinition } from './evaluationCaseDefinition.fixture.mjs'
 
 const corpusRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
@@ -41,6 +42,19 @@ const guardedDefinition = () => ({
     },
   ],
 })
+
+const seedLegacyArtifacts = async (output, result) => {
+  const traces = result.suites.flatMap(suite => suite.cases)
+    .filter(testCase => testCase.trace)
+  await mkdir(resolve(output, 'traces'))
+  await Promise.all([
+    writeFile(resolve(output, 'result.json'), stableStringify(result)),
+    writeFile(resolve(output, 'result-digest.txt'), `${stableDigest(result)}\n`),
+    writeFile(resolve(output, 'eval-report.md'), '# Legacy report\n'),
+    writeFile(resolve(output, 'eval-report.html'), '<h1>Legacy report</h1>\n'),
+    ...traces.map(testCase => writeFile(resolve(output, 'traces', `${testCase.case_id}.json`), stableStringify(testCase.trace))),
+  ])
+}
 
 describe('evaluationSuite', () => {
   it('summarizes deterministic case gates', () => {
@@ -154,7 +168,7 @@ describe('evaluationSuite', () => {
         },
       })).rejects.toThrow('injected durable publication failure')
 
-      expect(await readdir(output)).toEqual([])
+      expect(await readdir(output)).toEqual(['.evaluation-artifact-publish.mutex.sqlite'])
     } finally {
       await rm(output, { recursive: true, force: true })
     }
@@ -171,6 +185,118 @@ describe('evaluationSuite', () => {
 
       expect(JSON.parse(await readFile(resolve(output, 'result.json'), 'utf8'))).toEqual(second)
       expect((await readdir(output)).filter(name => name.endsWith('.published'))).toHaveLength(1)
+    } finally {
+      await rm(output, { recursive: true, force: true })
+    }
+  })
+
+  it('migrates and replaces one complete legacy artifact set while preserving unrelated entries', async () => {
+    const output = await mkdtemp(resolve(tmpdir(), 'knowledge-corpus-legacy-migrate-'))
+    try {
+      const legacy = await runOfflineCase(corpusRoot, 'phase0', guardedDefinition())
+      const next = { ...legacy, request_id: 'migrated-request' }
+      await seedLegacyArtifacts(output, legacy)
+      await writeFile(resolve(output, 'operator-note.txt'), 'preserve me\n')
+
+      await writeEvaluationArtifacts(output, next)
+
+      expect(JSON.parse(await readFile(resolve(output, 'result.json'), 'utf8'))).toEqual(next)
+      expect(await readFile(resolve(output, 'operator-note.txt'), 'utf8')).toBe('preserve me\n')
+      expect(await readdir(resolve(output, 'traces'))).toEqual(['P0-status-single.json'])
+      expect((await lstat(resolve(output, 'result.json'))).isSymbolicLink()).toBe(true)
+    } finally {
+      await rm(output, { recursive: true, force: true })
+    }
+  })
+
+  it('refuses a partial legacy layout without deleting or replacing any existing entry', async () => {
+    const output = await mkdtemp(resolve(tmpdir(), 'knowledge-corpus-legacy-partial-'))
+    try {
+      await writeFile(resolve(output, 'result.json'), '{"legacy":true}\n')
+      await writeFile(resolve(output, 'operator-note.txt'), 'preserve me\n')
+
+      await expect(writeEvaluationArtifacts(output, await runOfflineCase(corpusRoot, 'phase0', guardedDefinition())))
+        .rejects.toThrow(/partial legacy|refus/i)
+
+      expect(await readFile(resolve(output, 'result.json'), 'utf8')).toBe('{"legacy":true}\n')
+      expect(await readFile(resolve(output, 'operator-note.txt'), 'utf8')).toBe('preserve me\n')
+      await expect(access(resolve(output, 'artifacts'))).rejects.toMatchObject({ code: 'ENOENT' })
+    } finally {
+      await rm(output, { recursive: true, force: true })
+    }
+  })
+
+  it('refuses an unknown legacy trace entry without deleting the complete recognized set', async () => {
+    const output = await mkdtemp(resolve(tmpdir(), 'knowledge-corpus-legacy-unknown-'))
+    try {
+      const legacy = await runOfflineCase(corpusRoot, 'phase0', guardedDefinition())
+      await seedLegacyArtifacts(output, legacy)
+      await writeFile(resolve(output, 'traces', 'operator-note.txt'), 'not a trace\n')
+
+      await expect(writeEvaluationArtifacts(output, { ...legacy, request_id: 'must-refuse' }))
+        .rejects.toThrow(/unknown|conflicting|refus/i)
+
+      expect(JSON.parse(await readFile(resolve(output, 'result.json'), 'utf8'))).toEqual(legacy)
+      expect(await readFile(resolve(output, 'traces', 'operator-note.txt'), 'utf8')).toBe('not a trace\n')
+      await expect(access(resolve(output, 'artifacts'))).rejects.toMatchObject({ code: 'ENOENT' })
+    } finally {
+      await rm(output, { recursive: true, force: true })
+    }
+  })
+
+  it('supports a second rerun after migrating the complete legacy artifact layout', async () => {
+    const output = await mkdtemp(resolve(tmpdir(), 'knowledge-corpus-legacy-repeat-'))
+    try {
+      const legacy = await runOfflineCase(corpusRoot, 'phase0', guardedDefinition())
+      const second = { ...legacy, request_id: 'second-request' }
+      const third = { ...legacy, request_id: 'third-request' }
+      await seedLegacyArtifacts(output, legacy)
+
+      await writeEvaluationArtifacts(output, second)
+      await writeEvaluationArtifacts(output, third)
+
+      expect(JSON.parse(await readFile(resolve(output, 'result.json'), 'utf8'))).toEqual(third)
+      expect((await readdir(output)).filter(name => name.endsWith('.published'))).toHaveLength(1)
+    } finally {
+      await rm(output, { recursive: true, force: true })
+    }
+  })
+
+  it('serializes concurrent legacy reruns under the durable output fence', async () => {
+    const output = await mkdtemp(resolve(tmpdir(), 'knowledge-corpus-legacy-fence-'))
+    try {
+      const legacy = await runOfflineCase(corpusRoot, 'phase0', guardedDefinition())
+      const contenders = [
+        { ...legacy, request_id: 'fenced-a' },
+        { ...legacy, request_id: 'fenced-b' },
+      ]
+      await seedLegacyArtifacts(output, legacy)
+
+      await Promise.all(contenders.map(result => writeEvaluationArtifacts(output, result)))
+
+      const stored = JSON.parse(await readFile(resolve(output, 'result.json'), 'utf8'))
+      expect(contenders).toContainEqual(stored)
+      expect((await readdir(output)).filter(name => name.endsWith('.published'))).toHaveLength(1)
+    } finally {
+      await rm(output, { recursive: true, force: true })
+    }
+  })
+
+  it('keeps the complete legacy set readable after interruption and resumes migration on rerun', async () => {
+    const output = await mkdtemp(resolve(tmpdir(), 'knowledge-corpus-legacy-resume-'))
+    try {
+      const legacy = await runOfflineCase(corpusRoot, 'phase0', guardedDefinition())
+      const next = { ...legacy, request_id: 'resumed-request' }
+      await seedLegacyArtifacts(output, legacy)
+
+      await expect(writeEvaluationArtifacts(output, next, {
+        afterLegacyPointer: async () => { throw new Error('injected migration interruption') },
+      })).rejects.toThrow('injected migration interruption')
+      expect(JSON.parse(await readFile(resolve(output, 'result.json'), 'utf8'))).toEqual(legacy)
+      expect(await readdir(resolve(output, 'traces'))).toEqual(['P0-status-single.json'])
+
+      await writeEvaluationArtifacts(output, next)
+      expect(JSON.parse(await readFile(resolve(output, 'result.json'), 'utf8'))).toEqual(next)
     } finally {
       await rm(output, { recursive: true, force: true })
     }

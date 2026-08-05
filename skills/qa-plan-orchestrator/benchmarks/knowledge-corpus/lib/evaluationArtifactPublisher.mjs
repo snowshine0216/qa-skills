@@ -1,6 +1,12 @@
 import { randomUUID } from 'node:crypto'
-import { mkdir, open, readlink, rename, rm, symlink, unlink } from 'node:fs/promises'
+import { mkdir, open, rename, rm, symlink, unlink } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
+import {
+  isManagedPublication,
+  prepareArtifactCompatibility,
+  removeCompatibilityEntries,
+  withArtifactFence,
+} from './evaluationArtifactMigration.mjs'
 
 const syncDirectory = async root => {
   const handle = await open(root, 'r')
@@ -31,38 +37,17 @@ const assertArtifactMaps = (files, traces) => {
   assertArtifactMap('file', files, new Set(['artifacts', 'traces']))
   assertArtifactMap('trace', traces)
 }
-const linkNames = files => [...Object.keys(files), 'traces']
-const expectedLink = name => join('artifacts', name)
-const ensureCompatibilityLinks = async (outputDir, files) => {
-  const created = []
-  try {
-    for (const name of linkNames(files)) {
-      try {
-        await symlink(expectedLink(name), join(outputDir, name))
-        created.push(name)
-      } catch (error) {
-        if (error.code !== 'EEXIST' || await readlink(join(outputDir, name)) !== expectedLink(name)) throw error
-      }
-    }
-    return Object.freeze(created)
-  } catch (error) {
-    await Promise.all(created.map(name => removeIfPresent(join(outputDir, name))))
-    throw error
-  }
-}
-const currentTarget = async outputDir => {
-  try { return await readlink(join(outputDir, 'artifacts')) } catch (error) {
-    if (error.code === 'ENOENT') return null
-    throw error
-  }
-}
-const managedPublication = name => /^\.artifacts\.[0-9a-f-]+\.published$/.test(name)
-
 export async function publishEvaluationArtifacts({
-  outputDir, files, traces, beforePublish = async () => {},
+  outputDir, files, traces, beforePublish = async () => {}, afterLegacyPointer = async () => {},
 }) {
   assertArtifactMaps(files, traces)
   await mkdir(outputDir, { recursive: true })
+  return withArtifactFence(outputDir, () => publishFenced({
+    outputDir, files, traces, beforePublish, afterLegacyPointer,
+  }))
+}
+
+async function publishFenced({ outputDir, files, traces, beforePublish, afterLegacyPointer }) {
   const id = randomUUID()
   const stagingRoot = join(outputDir, `.artifacts.${id}.tmp`)
   const publishedName = `.artifacts.${id}.published`
@@ -70,7 +55,7 @@ export async function publishEvaluationArtifacts({
   const pointer = join(outputDir, `.artifacts.${id}.link`)
   await mkdir(stagingRoot)
   await mkdir(join(stagingRoot, 'traces'))
-  let links = []
+  let compatibility = Object.freeze({ priorTarget: null, created: [], retired: [] })
   let switched = false
   let priorTarget = null
   try {
@@ -82,14 +67,15 @@ export async function publishEvaluationArtifacts({
     await syncDirectory(stagingRoot)
     await beforePublish({ outputDir, stagingRoot })
     await rename(stagingRoot, publishedRoot)
-    links = await ensureCompatibilityLinks(outputDir, files)
-    priorTarget = await currentTarget(outputDir)
+    compatibility = await prepareArtifactCompatibility({ outputDir, files, traces, afterLegacyPointer })
+    priorTarget = compatibility.priorTarget
     await symlink(publishedName, pointer)
     await syncDirectory(outputDir)
     await rename(pointer, join(outputDir, 'artifacts'))
     switched = true
     await syncDirectory(outputDir)
-    if (managedPublication(priorTarget) && priorTarget !== publishedName) {
+    await removeCompatibilityEntries(compatibility.retired)
+    if (isManagedPublication(priorTarget) && priorTarget !== publishedName) {
       await rm(join(outputDir, priorTarget), { recursive: true, force: true })
       await syncDirectory(outputDir)
     }
@@ -98,7 +84,7 @@ export async function publishEvaluationArtifacts({
     await rm(stagingRoot, { recursive: true, force: true })
     if (!switched) {
       await rm(publishedRoot, { recursive: true, force: true })
-      await Promise.all(links.map(name => removeIfPresent(join(outputDir, name))))
+      await removeCompatibilityEntries(compatibility.created)
     }
     await syncDirectory(outputDir)
     throw error
