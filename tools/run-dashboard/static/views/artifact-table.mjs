@@ -104,7 +104,16 @@ export function renderArtifacts(ctx, onAnnotate) {
     ]))
   }
 
-  box.appendChild(el(ctx, 'table', {}, [
+  box.appendChild(el(ctx, 'table', { cls: 'bounded-table artifact-table' }, [
+    el(ctx, 'colgroup', {}, [
+      el(ctx, 'col', { cls: 'col-annotate' }),
+      el(ctx, 'col', { cls: 'col-path' }),
+      el(ctx, 'col', { cls: 'col-origin' }),
+      el(ctx, 'col', { cls: 'col-touched' }),
+      el(ctx, 'col', { cls: 'col-bytes' }),
+      el(ctx, 'col', { cls: 'col-state' }),
+      el(ctx, 'col', { cls: 'col-impact' }),
+    ]),
     el(ctx, 'thead', {}, [el(ctx, 'tr', {}, [
       el(ctx, 'th', { text: '' }), el(ctx, 'th', { text: 'Path' }), el(ctx, 'th', { text: 'Origin' }), el(ctx, 'th', { text: 'Touched by' }),
       el(ctx, 'th', { cls: 'num', text: 'Bytes' }), el(ctx, 'th', { text: 'On disk' }), el(ctx, 'th', { text: 'Absence / impact' }),

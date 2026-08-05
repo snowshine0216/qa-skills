@@ -39,6 +39,38 @@ export function runtimeEvidenceCard(ctx, evidence) {
   ])
 }
 
+const findingsColumnGroup = (ctx) => el(ctx, 'colgroup', {}, [
+  el(ctx, 'col', { cls: 'col-unit' }),
+  el(ctx, 'col', { cls: 'col-kind' }),
+  el(ctx, 'col', { cls: 'col-finding-type' }),
+  el(ctx, 'col', { cls: 'col-count' }),
+  el(ctx, 'col', { cls: 'col-artifact' }),
+])
+
+const findingsTable = (ctx, run, rows) => {
+  if (rows.length === 0) return null
+  const body = el(ctx, 'tbody')
+  for (const unit of rows) {
+    body.appendChild(el(ctx, 'tr', {}, [
+      el(ctx, 'td', { text: unit.unit_id || 'unknown unit' }),
+      el(ctx, 'td', { text: unit.unit_type || 'unknown' }),
+      el(ctx, 'td', { text: (unit.finding_types || []).join(', ') || 'unknown' }),
+      el(ctx, 'td', { cls: 'num', text: String(unit.count || 0) }),
+      el(ctx, 'td', {}, [unit.artifact_path
+        ? artifactAnchor(ctx, run, unit.artifact_path, basename(ctx, unit.artifact_path))
+        : el(ctx, 'span', { cls: 'fainter', text: '—' })]),
+    ]))
+  }
+  return el(ctx, 'table', { cls: 'bounded-table findings-table' }, [
+    findingsColumnGroup(ctx),
+    el(ctx, 'thead', {}, [el(ctx, 'tr', {}, [
+      el(ctx, 'th', { text: 'Unit' }), el(ctx, 'th', { text: 'Kind' }), el(ctx, 'th', { text: 'Finding type' }),
+      el(ctx, 'th', { cls: 'num', text: 'Count' }), el(ctx, 'th', { text: 'Artifact' }),
+    ])]),
+    body,
+  ])
+}
+
 export function findingsSummaryCard(ctx, run, summary) {
   if (!summary) return el(ctx, 'div', { cls: 'card' }, [
     el(ctx, 'div', { cls: 'card-hd' }, [el(ctx, 'h3', { text: 'Findings' })]),
@@ -54,18 +86,6 @@ export function findingsSummaryCard(ctx, run, summary) {
   const badgeText = authoritativeFailed
     ? 'findings telemetry invalid'
     : total + (total === 1 ? ' finding captured' : ' findings captured')
-  const body = el(ctx, 'tbody')
-  for (const unit of rows) {
-    body.appendChild(el(ctx, 'tr', {}, [
-      el(ctx, 'td', { text: unit.unit_id || 'unknown unit' }),
-      el(ctx, 'td', { text: unit.unit_type || 'unknown' }),
-      el(ctx, 'td', { text: (unit.finding_types || []).join(', ') || 'unknown' }),
-      el(ctx, 'td', { cls: 'num', text: String(unit.count || 0) }),
-      el(ctx, 'td', {}, [unit.artifact_path
-        ? artifactAnchor(ctx, run, unit.artifact_path, basename(ctx, unit.artifact_path))
-        : el(ctx, 'span', { cls: 'fainter', text: '—' })]),
-    ]))
-  }
   return el(ctx, 'div', { cls: 'card' }, [
     el(ctx, 'div', { cls: 'card-hd' }, [
       el(ctx, 'h3', { text: 'Findings' }), el(ctx, 'span', { cls: 'spacer' }),
@@ -78,13 +98,7 @@ export function findingsSummaryCard(ctx, run, summary) {
       authoritativeFailed && (summary.reconciliation_errors || []).length > 0
         ? el(ctx, 'p', { cls: 'red', text: 'Errors: ' + summary.reconciliation_errors.join(' | ') })
         : null,
-      rows.length === 0 ? null : el(ctx, 'table', {}, [
-        el(ctx, 'thead', {}, [el(ctx, 'tr', {}, [
-          el(ctx, 'th', { text: 'Unit' }), el(ctx, 'th', { text: 'Kind' }), el(ctx, 'th', { text: 'Finding type' }),
-          el(ctx, 'th', { cls: 'num', text: 'Count' }), el(ctx, 'th', { text: 'Artifact' }),
-        ])]),
-        body,
-      ]),
+      findingsTable(ctx, run, rows),
     ]),
   ])
 }
