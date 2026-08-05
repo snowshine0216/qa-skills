@@ -2,7 +2,7 @@
   "schema_version": 1,
   "stage": 2,
   "branch": "codex/knowledge-dashboard-evaluation-domain-s2",
-  "tested_application_commit": "34568ba7d0818d6012e1a6d3e97263ecc3ea59f4",
+  "tested_application_commit": "58c0721593173be0926fed54ae6dc2f43bb69814",
   "base_commit": "ed1ac490e192ccacb514858513c950a8aa8afe35",
   "pull_request_url": null,
   "result": "pass",
@@ -38,38 +38,32 @@
       "gate": "A5",
       "command": "npm test",
       "exit_code": 0,
-      "vitest_files_passed": 1527,
+      "vitest_files_passed": 1528,
       "vitest_files_skipped": 1,
-      "vitest_tests_passed": 18055,
+      "vitest_tests_passed": 18060,
       "vitest_tests_skipped": 12,
       "isolation_suites_passed": 12,
       "bats_passed": 153,
       "cleanup_passed": 13
     }
   ],
+  "supplemental_unit": {
+    "command": "npx vitest run tools/knowledge-dashboard/test/evaluationExpectedEmptyConsumers.test.mjs tools/knowledge-dashboard/test/evaluationConsumers.test.mjs tools/knowledge-dashboard/test/browser/knowledgeOpsContract.test.mjs tools/knowledge-dashboard/test/verificationScripts.test.mjs",
+    "exit_code": 0,
+    "passed": 17,
+    "failed": 0
+  },
   "supplemental_browser": [
     {
-      "command": "npx playwright test tools/knowledge-dashboard/test/browser/designParity.browser.test.mjs --project=MX-01 --workers=1 --grep 'PW-EVAL'",
+      "command": "npx playwright test tools/knowledge-dashboard/test/browser/designParity.browser.test.mjs --project=MX-01 --workers=1 --grep 'PW-EVAL-013|PW-EVAL-014'",
       "exit_code": 0,
-      "passed": 12,
-      "failed": 0
-    },
-    {
-      "command": "npx playwright test tools/knowledge-dashboard/test/browser/dashboard.browser.test.mjs --workers=1",
-      "exit_code": 0,
-      "passed": 18,
+      "passed": 2,
       "failed": 0
     },
     {
       "command": "npx playwright test tools/knowledge-dashboard/test/browser/designParity.browser.test.mjs --workers=1",
       "exit_code": 0,
-      "passed": 702,
-      "failed": 0
-    },
-    {
-      "command": "npx playwright test tools/knowledge-dashboard/test/browser/finalReview.browser.test.mjs --workers=1",
-      "exit_code": 0,
-      "passed": 3,
+      "passed": 720,
       "failed": 0
     }
   ],
@@ -85,6 +79,14 @@
     {
       "path": "docs/stage-evidence/knowledge-dashboard-workflow-s2/final-fix/new-case-mobile.png",
       "sha256": "12dae1e80e922b090730a134f162fe66b1bc73ac58de3da613969d53f0bbe042"
+    },
+    {
+      "path": "docs/stage-evidence/knowledge-dashboard-workflow-s2/expected-empty-followup/edit-expected-empty-desktop.png",
+      "sha256": "c65523ff026afae887f249241fa776eac06364fb2d9222a118f307044cc189f9"
+    },
+    {
+      "path": "docs/stage-evidence/knowledge-dashboard-workflow-s2/expected-empty-followup/edit-expected-empty-mobile.png",
+      "sha256": "35b57b7e8df8377bce0d8623042477bde06c060ddd5e020f16674e008f293d6b"
     }
   ],
   "deferred_optional": [

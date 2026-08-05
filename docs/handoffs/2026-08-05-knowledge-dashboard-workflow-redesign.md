@@ -152,10 +152,16 @@ interaction, and curated visual evidence preserved before merge.
   and write path.
 - Final Stage 2 verification is preserved in
   `docs/stage-evidence/knowledge-dashboard-workflow-s2/verification.json`.
-  The clean A5 gate passed 18,055 Vitest tests, 12 isolation suites, 153 Bats
-  checks, and 13 cleanup checks. Full browser verification passed 18 dashboard,
-  702 design-parity, and 3 final-review cases; three exact-build screenshots
-  were visually inspected at desktop and mobile sizes.
+  The expected-empty follow-up is committed at
+  `58c0721593173be0926fed54ae6dc2f43bb69814`: blank required positives are
+  accepted only when the parsed complete Advanced definition has the boolean
+  `expected_empty: true`. Governed edits and new cases persist canonical empty
+  `positives` arrays; false, absent, and malformed Advanced definitions remain
+  disabled and are rejected before submission.
+- The final clean A5 gate passed 18,060 Vitest tests, 12 isolation suites, 153
+  Bats checks, and 13 cleanup checks. Full browser verification passed all 720
+  design-parity cases. Two exact-build expected-empty screenshots were
+  inspected at desktop and 390×844 and added to the tracked evidence set.
 
 ## Remaining tasks
 
@@ -286,6 +292,12 @@ merge to `main`, and continuous execution without intermediate stops.
 | Stage 2 final review fixes | visual | Headed Playwright CLI at 1440×1000 and 390×844 | PASS — three-card retrieval overview and neutral disabled-save modal inspected; curated screenshots preserved under `docs/stage-evidence/knowledge-dashboard-workflow-s2/final-fix/` |
 | Stage 2 final review fixes | A1–A4 | Stage 2 plan commands | PASS — A1 19/19; A2 8/8; A3 55/55; diff-check exit 0 |
 | Stage 2 final review fixes | A5 | Attached tee-logged `npm test` with true pipeline exit | PASS — exit 0; 1,527 Vitest files passed/1 skipped; 18,055 tests passed/12 skipped; 12 isolation suites; 153 Bats checks; 13 cleanup checks |
+| Stage 2 expected-empty follow-up | red/green | Governed expected-empty consumer tracer, then focused consumer/static suite | EXPECTED RED — blank positives produced `canSave=false`; PASS after fix — 4 files, 17/17, with canonical edit/new requests and false/absent/malformed negatives |
+| Stage 2 expected-empty follow-up | browser target | `npx playwright test tools/knowledge-dashboard/test/browser/designParity.browser.test.mjs --project=MX-01 --workers=1 --grep 'PW-EVAL-013|PW-EVAL-014'` | PASS — 2/2 governed-edit and new-case expected-empty drafts persisted complete and inactive |
+| Stage 2 expected-empty follow-up | browser matrix | `npx playwright test tools/knowledge-dashboard/test/browser/designParity.browser.test.mjs --workers=1` | PASS — 720/720 in 6.7 minutes, zero failures |
+| Stage 2 expected-empty follow-up | visual | Headed real dashboard at desktop and 390×844 | PASS — blank positives, canonical `expected_empty: true`, enabled save, reachability, and no mobile overflow inspected; two screenshots preserved |
+| Stage 2 expected-empty follow-up | A1–A4 | Stage 2 plan commands | PASS — A1 19/19; A2 8/8; A3 55/55; diff-check exit 0 |
+| Stage 2 expected-empty follow-up | A5 | Attached tee-logged `npm test` with true pipeline exit | PASS — exit 0; 1,528 Vitest files passed/1 skipped; 18,060 tests passed/12 skipped; 12 isolation suites; 153 Bats checks; 13 cleanup checks |
 
 ## Next command
 
