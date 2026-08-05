@@ -6,6 +6,7 @@ import {
   buildProfile,
   canonicalPromptBundle,
   profileSha256,
+  PROFILE_IDENTITIES,
   validateProfile,
 } from '../lib/profileContract.mjs'
 
@@ -29,8 +30,14 @@ describe('profile contract', () => {
       })
       expect(profile.call_sequence).toEqual(callSequence)
       expect(profile.call_budget).toBe(callSequence.length)
-      expect(validateProfile(profile)).toEqual([])
     }
+  })
+
+  it('accepts a profile assembled from the pinned prompt and registry bytes', async () => {
+    const prompts = JSON.parse(await readFile(new URL('../config/profile-prompts-v1.json', import.meta.url), 'utf8'))
+    const registryBytes = await readFile(new URL('../config/matrix-registry-v1.json', import.meta.url))
+    const profile = buildProfile({ profileId: 'static-s5', profileRevision: 1, cohortGeneration: 2, prompts, matrixRegistryBytes: registryBytes })
+    expect(validateProfile(profile)).toEqual([])
   })
 
   it('hashes the prompt bundle in pinned call order with unambiguous canonical framing', () => {
@@ -56,6 +63,14 @@ describe('profile contract', () => {
     expect(validateProfile({ ...profile, profile_revision: 0 })).toContain('profile revision must be a positive integer')
     expect(validateProfile({ ...profile, cohort_generation: 0 })).toContain('cohort generation must be a positive integer')
     expect(validateProfile({ ...profile, profile_sha256: '0'.repeat(64) })).toContain('profile digest mismatch')
+    const forged = { ...profile, prompt_bundle_sha256: 'a'.repeat(64), matrix_registry_sha256: 'b'.repeat(64) }
+    forged.profile_sha256 = profileSha256(forged)
+    expect(validateProfile(forged)).toContain('prompt bundle digest does not match static-s4 revision identity')
+    expect(validateProfile(forged)).toContain('matrix registry digest does not match static-s4 revision identity')
+    expect(validateProfile({ ...profile, unexpected: true, profile_sha256: profileSha256({ ...profile, unexpected: true }) }))
+      .toContain('profile contains unexpected fields')
+    expect(Object.isFrozen(profile.call_sequence)).toBe(true)
+    expect(PROFILE_IDENTITIES['static-s4'].profile_revision).toBe(1)
   })
 
   it('binds the committed template and baseline identities without absolute paths', async () => {

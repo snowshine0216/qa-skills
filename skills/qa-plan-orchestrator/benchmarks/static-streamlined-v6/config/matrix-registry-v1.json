@@ -46,8 +46,19 @@
       "expansion_mode": "locale_ui_state",
       "allowed_source_families": ["github", "figma", "confluence"],
       "source_gap_is_blocking": true,
-      "required_values": { "surface": ["Workstation", "iOS", "Android"], "shipped_locale": ["en-US"], "ui_state": ["create", "edit", "list", "detail", "filter", "disabled", "error"], "fallback_pairs": [] },
-      "source_anchors": [{ "family": "github", "path": "context/github_raw_diff_BCIN-8194/PR-1900.patch", "locator": "production/locale/en-US.json" }, { "family": "figma", "path": "context/figma_metadata_BCIN-8194.md", "locator": "Visible UX Flows and States" }]
+      "required_values": { "surface": ["Workstation", "iOS", "Android"], "shipped_locale": [], "ui_state": ["create", "edit", "list", "detail", "filter", "disabled", "error"], "fallback_pairs": [] },
+      "blocking_source_gaps": [
+        {
+          "id": "locale-shipped-and-fallback-manifest",
+          "reason": "Frozen translated-resource diffs do not provide a committed changed-resource manifest that maps locale slots to the complete shipped-locale and fallback inventory.",
+          "required_values": ["shipped_locale", "fallback_pairs"],
+          "source_anchors": [
+            { "family": "github", "path": "context/github_raw_diff_BCIN-8194/PR-16262.patch", "locator": "WORKSTATION_DS/Strings.fdb" },
+            { "family": "github", "path": "context/github_raw_diff_BCIN-8194/PR-16224.patch", "locator": "IOS_DOSSIER/Strings.fdb" },
+            { "family": "github", "path": "context/github_raw_diff_BCIN-8194/PR-16244.patch", "locator": "ANDROID_DOSSIER/Strings.fdb" }
+          ]
+        }
+      ]
     },
     {
       "id": "biweb-saved-variant",
@@ -82,7 +93,14 @@
       "allowed_source_families": ["xf", "wiki"],
       "source_gap_is_blocking": true,
       "required_values": { "gate": ["security", "recovery", "scalability", "compliance", "accessibility"], "binding": ["owner", "evidence", "terminal-status"] },
-      "source_anchors": [{ "family": "xf", "path": "xf_audit.json", "locator": "reservoir_status" }, { "family": "wiki", "path": "context/wiki_knowledge_BCIN-8194.md", "locator": "release-governance" }]
+      "blocking_source_gaps": [
+        {
+          "id": "owner-bound-release-evidence",
+          "reason": "The frozen XF reservoir is explicitly empty, so no owner, evidence, or terminal-status release-gate coordinates are grounded.",
+          "required_values": ["gate", "binding"],
+          "source_anchors": [{ "family": "xf", "path": "xf_audit.json", "locator": "\"reservoir_status\": \"empty\"" }]
+        }
+      ]
     }
   ]
 }
