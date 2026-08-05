@@ -2,13 +2,14 @@
 
 ## Build identity
 
-- Tested stage head: `775e79f47b8c6a2effc0f46f2afb42cee621b4e9`
+- Tested application build: `775e79f47b8c6a2effc0f46f2afb42cee621b4e9`
+- Evidence refresh commit: `acf25337b698b69265e60c61768588286eda9d86`
 - Branch: `codex/knowledge-dashboard-inventory-s1`
 - Runtime: Node.js 25.8.1
 - Browser driver: `playwright-cli` 0.1.8 with Chrome
 - Application URL: `http://127.0.0.1:4319/`
 - Application command: `bash skills/strategy-knowledge/scripts/run.sh dashboard --port 4319`
-- Pull request URL: pending; Task 5 was explicitly scoped to evidence capture before the Stage 1 PR is opened.
+- Pull request URL: https://github.com/xuyin_mstr/qa-skills/pull/649
 - Merge SHA: not available and intentionally not asserted.
 
 The Inventory, candidate-content, and mobile captures used the configured real

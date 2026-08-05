@@ -61,7 +61,7 @@ interaction, and curated visual evidence preserved before merge.
 
 ## Remaining Stage 1 tasks
 
-1. Open and merge the Stage 1 pull request to `main`.
+1. Merge Stage 1 pull request [#649](https://github.com/xuyin_mstr/qa-skills/pull/649) to `main`.
 2. Run the Stage 1 post-merge smoke and attach its preserved output to the
    merged pull request.
 3. Start Stage 2 from the updated `origin/main`.
@@ -127,4 +127,4 @@ merge to `main`, and continuous execution without intermediate stops.
 
 ## Next command
 
-Ship the reviewer-clean Stage 1 pull request to `main`.
+Merge reviewer-clean Stage 1 pull request #649 to `main` after required checks pass.
