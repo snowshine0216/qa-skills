@@ -1,3 +1,9 @@
+## [0.16.21.1] - 2026-08-05
+
+### Docs
+
+- **Knowledge Ops workflow redesign has a reviewed implementation contract.** The staged plan covers universal artifact feedback, immutable evaluation drafts and replay evidence, a dedicated Golden Plans destination, guarded promotion apply, direct-to-main stage delivery, and durable verification evidence.
+
 ## [0.16.21.0] - 2026-08-05
 
 ### Added
