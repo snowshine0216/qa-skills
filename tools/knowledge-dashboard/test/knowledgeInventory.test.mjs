@@ -48,6 +48,23 @@ describe('repository knowledge inventory', () => {
     expect(withSystem.slice(0, 2).map(item => item.kind)).toEqual(['system-file', 'system-file'])
   })
 
+  it('sorts draft-filtered records deterministically by status sort', () => {
+    const draftInventory = normalizeInventory([
+      ...records,
+      { artifact_id: 'accessibility-draft', title: 'Accessibility review notes', kind: 'live-article', status: 'draft' },
+    ])
+    const state = { query: '', status: 'draft', type: 'all', sort: 'status', includeSystem: false, selectedArtifactId: null }
+
+    expect(selectInventory(draftInventory, state).items.map(item => item.artifact_id)).toEqual(['accessibility-draft', 'session-timeout'])
+  })
+
+  it('preserves a legacy raw status while displaying it as a non-searchable draft', () => {
+    const legacyRecord = { artifact_id: 'legacy-draft', kind: 'staging-proposal', status: 'needs-update' }
+
+    expect(normalizeInventory([legacyRecord])).toEqual([expect.objectContaining({ status: 'draft', searchable: false, feedback_allowed: true })])
+    expect(legacyRecord).toEqual({ artifact_id: 'legacy-draft', kind: 'staging-proposal', status: 'needs-update' })
+  })
+
   it('keeps feedback eligible for rejected, current, unknown, and missing statuses', () => {
     const recordsWithUnrecognizedStatuses = normalizeInventory([
       { artifact_id: 'rejected', kind: 'live-article', status: 'rejected' },
