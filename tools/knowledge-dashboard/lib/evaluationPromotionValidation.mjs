@@ -7,7 +7,7 @@ const TERMINAL_DECISIONS = Object.freeze(['changes-requested', 'rejected', 'appr
 const safeId = value => typeof value === 'string' && /^[a-zA-Z0-9][a-zA-Z0-9-]{0,127}$/.test(value)
 const invalid = message => { throw new Error(`Persisted evaluation promotion is invalid: ${message}`) }
 
-export const validatePromotionPacket = packet => {
+export const validatePromotionPacket = (packet, sourcePromotionId = packet?.promotion_id) => {
   if (!packet || typeof packet !== 'object' || Array.isArray(packet)) invalid('packet must be an object')
   const { promotion_digest: storedDigest, ...payload } = packet
   if (!SHA256.test(storedDigest ?? '') || promotionDigest(payload) !== storedDigest) {
@@ -15,6 +15,7 @@ export const validatePromotionPacket = packet => {
   }
   if (packet.schema_version !== 1) invalid('schema_version must equal 1')
   if (!safeId(packet.promotion_id)) invalid('promotion_id is invalid')
+  if (packet.promotion_id !== sourcePromotionId) invalid('promotion_id does not match source filename')
   if (!safeId(packet.draft_id)) invalid('draft_id is invalid')
   if (!UUID.test(packet.request_id ?? '')) invalid('request_id is invalid')
   if (!['phase0', 'phase45'].includes(packet.target_suite)) invalid('target_suite is unsupported')
@@ -31,7 +32,7 @@ export const validatePromotionPacket = packet => {
   return packet
 }
 
-export const validatePromotionDecision = (decision, packet) => {
+export const validatePromotionDecision = (decision, packet, sourcePromotionId = packet.promotion_id) => {
   if (!decision) return null
   if (typeof decision !== 'object' || Array.isArray(decision)) invalid('decision must be an object')
   const { decision_digest: storedDigest, ...payload } = decision
@@ -39,6 +40,7 @@ export const validatePromotionDecision = (decision, packet) => {
     invalid('decision digest does not match effect')
   }
   if (decision.schema_version !== 1
+    || decision.promotion_id !== sourcePromotionId
     || decision.promotion_id !== packet.promotion_id
     || decision.promotion_digest !== packet.promotion_digest
     || !TERMINAL_DECISIONS.includes(decision.decision)) {

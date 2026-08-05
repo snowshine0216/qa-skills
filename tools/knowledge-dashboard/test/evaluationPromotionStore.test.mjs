@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, readFile, rm, unlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -98,6 +98,12 @@ const setupPair = async (options = {}) => {
     ...options,
   })
   return { root, store }
+}
+
+const redirectPromotionPacket = async (root, promotionId, embeddedPromotionId) => {
+  const path = join(root, 'state', 'evaluation-promotions', 'promotions', `${promotionId}.json`)
+  const packet = JSON.parse(await readFile(path, 'utf8'))
+  await writeFile(path, `${JSON.stringify({ ...packet, promotion_id: embeddedPromotionId })}\n`)
 }
 
 afterEach(() => Promise.all(roots.splice(0).map(root => rm(root, { recursive: true, force: true }))))
@@ -659,6 +665,137 @@ describe('evaluation promotion terminal decisions', () => {
   })
 })
 
+describe('evaluation promotion global request recovery', () => {
+  const approve = (promotion, requestId) => ({
+    request_id: requestId,
+    decision: 'approved',
+    reviewer: 'global-reviewer',
+    expected_promotion_digest: promotion.promotion_digest,
+  })
+
+  it('conflicts decision B after decision A became durable without its journal, then repairs exact A', async () => {
+    let failOnce = true
+    const { root, store } = await setupPair({
+      afterDecisionPersisted: async () => {
+        if (!failOnce) return
+        failOnce = false
+        throw new Error('injected decision journal gap')
+      },
+    })
+    const createdA = await store.create(draft.draft_id, { request_id: randomUUID(), actor: 'author-a' })
+    const createdB = await store.create(secondDraft.draft_id, { request_id: randomUUID(), actor: 'author-b' })
+    const requestId = randomUUID()
+    const bodyA = approve(createdA.promotion, requestId)
+
+    await expect(store.decide(createdA.promotion.promotion_id, bodyA))
+      .rejects.toMatchObject({ code: 'EVALUATION_PERSISTENCE_FAILED' })
+    await expect(store.decide(createdB.promotion.promotion_id, approve(createdB.promotion, requestId)))
+      .rejects.toMatchObject({ code: 'EVALUATION_REQUEST_ID_REUSED', statusCode: 409 })
+    await expect(readFile(join(
+      root, 'state', 'evaluation-promotions', 'decisions', `${createdB.promotion.promotion_id}.jsonl`,
+    ))).rejects.toMatchObject({ code: 'ENOENT' })
+    await expect(store.decide(createdA.promotion.promotion_id, bodyA)).resolves.toMatchObject({
+      disposition: 'existing', promotion: { promotion_id: createdA.promotion.promotion_id, status: 'approved' },
+    })
+    expect(JSON.parse(await readFile(join(
+      root, 'state', 'evaluation-promotions', 'requests', `${requestId}.json`,
+    ), 'utf8'))).toEqual({
+      schema_version: 1,
+      request_id: requestId,
+      effect: {
+        kind: 'decision', promotion_id: createdA.promotion.promotion_id,
+        decision: 'approved', reviewer: 'global-reviewer', reason: null,
+        expected_promotion_digest: createdA.promotion.promotion_digest,
+      },
+      promotion_id: createdA.promotion.promotion_id,
+    })
+  })
+
+  it('conflicts creation after a decision became durable without its journal', async () => {
+    let failOnce = true
+    const { root, store } = await setupPair({
+      afterDecisionPersisted: async () => {
+        if (!failOnce) return
+        failOnce = false
+        throw new Error('injected decision journal gap')
+      },
+    })
+    const created = await store.create(draft.draft_id, { request_id: randomUUID(), actor: 'author-a' })
+    const requestId = randomUUID()
+    await expect(store.decide(created.promotion.promotion_id, approve(created.promotion, requestId)))
+      .rejects.toMatchObject({ code: 'EVALUATION_PERSISTENCE_FAILED' })
+
+    await expect(store.create(secondDraft.draft_id, { request_id: requestId, actor: 'author-b' }))
+      .rejects.toMatchObject({ code: 'EVALUATION_REQUEST_ID_REUSED', statusCode: 409 })
+    expect(await store.list()).toHaveLength(1)
+    await expect(readFile(join(
+      root, 'state', 'evaluation-promotions', 'promotions', 'promotion-b.json',
+    ))).rejects.toMatchObject({ code: 'ENOENT' })
+  })
+
+  it('conflicts a decision after creation became durable without its journal', async () => {
+    const failedDraftId = draft.draft_id
+    const { root, store } = await setupPair({
+      afterPromotionPersisted: async ({ packet }) => {
+        if (packet.draft_id === failedDraftId) throw new Error('injected creation journal gap')
+      },
+    })
+    const decisionTarget = await store.create(secondDraft.draft_id, {
+      request_id: randomUUID(), actor: 'author-b',
+    })
+    const requestId = randomUUID()
+    await expect(store.create(draft.draft_id, { request_id: requestId, actor: 'author-a' }))
+      .rejects.toMatchObject({ code: 'EVALUATION_PERSISTENCE_FAILED' })
+
+    await expect(store.decide(
+      decisionTarget.promotion.promotion_id,
+      approve(decisionTarget.promotion, requestId),
+    )).rejects.toMatchObject({ code: 'EVALUATION_REQUEST_ID_REUSED', statusCode: 409 })
+    await expect(readFile(join(
+      root, 'state', 'evaluation-promotions', 'decisions', `${decisionTarget.promotion.promotion_id}.jsonl`,
+    ))).rejects.toMatchObject({ code: 'ENOENT' })
+  })
+
+  it('conflicts creation B after creation A became durable without its journal', async () => {
+    let failOnce = true
+    const { store } = await setupPair({
+      afterPromotionPersisted: async () => {
+        if (!failOnce) return
+        failOnce = false
+        throw new Error('injected creation journal gap')
+      },
+    })
+    const requestId = randomUUID()
+    await expect(store.create(draft.draft_id, { request_id: requestId, actor: 'author' }))
+      .rejects.toMatchObject({ code: 'EVALUATION_PERSISTENCE_FAILED' })
+
+    await expect(store.create(secondDraft.draft_id, { request_id: requestId, actor: 'author' }))
+      .rejects.toMatchObject({ code: 'EVALUATION_REQUEST_ID_REUSED', statusCode: 409 })
+    expect(await store.list()).toHaveLength(1)
+  })
+
+  it('fails persistence when multiple durable effects claim one missing request journal', async () => {
+    const { root, store } = await setupPair()
+    const bodyA = { request_id: randomUUID(), actor: 'author-a' }
+    const bodyB = { request_id: randomUUID(), actor: 'author-b' }
+    const createdA = await store.create(draft.draft_id, bodyA)
+    const createdB = await store.create(secondDraft.draft_id, bodyB)
+    const packetBPath = join(
+      root, 'state', 'evaluation-promotions', 'promotions', `${createdB.promotion.promotion_id}.json`,
+    )
+    const packetB = JSON.parse(await readFile(packetBPath, 'utf8'))
+    await writeFile(packetBPath, `${JSON.stringify({ ...packetB, request_id: bodyA.request_id })}\n`)
+    await unlink(join(root, 'state', 'evaluation-promotions', 'requests', `${bodyA.request_id}.json`))
+
+    await expect(store.create(draft.draft_id, bodyA)).rejects.toMatchObject({
+      code: 'EVALUATION_PERSISTENCE_FAILED', statusCode: 500,
+      details: { reason: expect.stringMatching(/multiple.*request/i) },
+    })
+    expect((await store.get(createdA.promotion.promotion_id)).promotion_id)
+      .toBe(createdA.promotion.promotion_id)
+  })
+})
+
 describe('evaluation promotion durable integrity', () => {
   it('recreates the store from one immutable packet and one terminal decision', async () => {
     const { root, store } = await setup()
@@ -702,6 +839,72 @@ describe('evaluation promotion durable integrity', () => {
     await expect(store.get('promotion-001')).rejects.toMatchObject({
       code: 'EVALUATION_PERSISTENCE_FAILED', statusCode: 500,
       details: { reason: expect.stringMatching(/promotion.*digest/i) },
+    })
+  })
+
+  it('binds a loaded promotion packet identity to the requested source filename', async () => {
+    const { root, store } = await setup()
+    const { promotion } = await store.create(draft.draft_id, {
+      request_id: randomUUID(), actor: 'promotion-author',
+    })
+    await redirectPromotionPacket(root, promotion.promotion_id, 'promotion-redirected')
+
+    await expect(store.get(promotion.promotion_id)).rejects.toMatchObject({
+      code: 'EVALUATION_PERSISTENCE_FAILED', statusCode: 500,
+      details: { reason: expect.stringMatching(/promotion.*source|source.*promotion/i) },
+    })
+  })
+
+  it('binds every listed promotion packet identity to its source filename', async () => {
+    const { root, store } = await setup()
+    const { promotion } = await store.create(draft.draft_id, {
+      request_id: randomUUID(), actor: 'promotion-author',
+    })
+    await redirectPromotionPacket(root, promotion.promotion_id, 'promotion-redirected')
+
+    await expect(store.list()).rejects.toMatchObject({
+      code: 'EVALUATION_PERSISTENCE_FAILED', statusCode: 500,
+      details: { reason: expect.stringMatching(/promotion.*source|source.*promotion/i) },
+    })
+  })
+
+  it('rejects a redirected packet before writing a decision under its embedded identity', async () => {
+    const { root, store } = await setup()
+    const { promotion } = await store.create(draft.draft_id, {
+      request_id: randomUUID(), actor: 'promotion-author',
+    })
+    await redirectPromotionPacket(root, promotion.promotion_id, 'promotion-redirected')
+
+    await expect(store.decide(promotion.promotion_id, {
+      request_id: randomUUID(), decision: 'approved', reviewer: 'promotion-reviewer',
+      expected_promotion_digest: promotion.promotion_digest,
+    })).rejects.toMatchObject({ code: 'EVALUATION_PERSISTENCE_FAILED', statusCode: 500 })
+    await expect(readFile(join(
+      root, 'state', 'evaluation-promotions', 'decisions', 'promotion-redirected.jsonl',
+    ))).rejects.toMatchObject({ code: 'ENOENT' })
+    await expect(readFile(join(
+      root, 'state', 'evaluation-promotions', 'decisions', `${promotion.promotion_id}.jsonl`,
+    ))).rejects.toMatchObject({ code: 'ENOENT' })
+  })
+
+  it('binds a terminal decision identity to its source filename', async () => {
+    const { root, store } = await setup()
+    const { promotion } = await store.create(draft.draft_id, {
+      request_id: randomUUID(), actor: 'promotion-author',
+    })
+    await store.decide(promotion.promotion_id, {
+      request_id: randomUUID(), decision: 'approved', reviewer: 'promotion-reviewer',
+      expected_promotion_digest: promotion.promotion_digest,
+    })
+    const path = join(root, 'state', 'evaluation-promotions', 'decisions', `${promotion.promotion_id}.jsonl`)
+    const decision = JSON.parse((await readFile(path, 'utf8')).trim())
+    const redirected = { ...decision, promotion_id: 'promotion-redirected' }
+    const { decision_digest: _digest, ...payload } = redirected
+    await writeFile(path, `${JSON.stringify({ ...payload, decision_digest: decisionDigest(payload) })}\n`)
+
+    await expect(store.get(promotion.promotion_id)).rejects.toMatchObject({
+      code: 'EVALUATION_PERSISTENCE_FAILED', statusCode: 500,
+      details: { reason: expect.stringMatching(/decision.*promotion|promotion.*decision/i) },
     })
   })
 

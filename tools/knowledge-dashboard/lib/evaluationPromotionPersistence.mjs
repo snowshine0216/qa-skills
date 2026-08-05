@@ -36,9 +36,12 @@ export const createPromotionPersistence = async stateRoot => {
   ])
   const savePromotion = packet => exclusiveJson(promotionsRoot, `${packet.promotion_id}.json`, packet)
   const getPromotion = promotionId => optionalJson(join(promotionsRoot, `${promotionId}.json`))
-  const listPromotions = async () => Promise.all(
+  const listPromotionEntries = async () => Promise.all(
     (await readdir(promotionsRoot)).filter(name => name.endsWith('.json')).toSorted()
-      .map(name => readJson(join(promotionsRoot, name))),
+      .map(async name => Object.freeze({
+        source_id: name.slice(0, -'.json'.length),
+        record: await readJson(join(promotionsRoot, name)),
+      })),
   )
   const saveRequest = record => exclusiveJson(requestsRoot, `${record.request_id}.json`, record)
   const getRequest = requestId => optionalJson(join(requestsRoot, `${requestId}.json`))
@@ -46,6 +49,13 @@ export const createPromotionPersistence = async stateRoot => {
     join(decisionsRoot, `${decision.promotion_id}.jsonl`), decision,
   )
   const listDecisions = promotionId => readDurableJsonl(join(decisionsRoot, `${promotionId}.jsonl`))
+  const listDecisionEntries = async () => Promise.all(
+    (await readdir(decisionsRoot)).filter(name => name.endsWith('.jsonl')).toSorted()
+      .map(async name => Object.freeze({
+        source_id: name.slice(0, -'.jsonl'.length),
+        records: Object.freeze(await readDurableJsonl(join(decisionsRoot, name))),
+      })),
+  )
   const getDecision = async promotionId => {
     const decisions = await listDecisions(promotionId)
     if (decisions.length > 1) throw new Error('Promotion has multiple terminal decisions')
@@ -53,7 +63,7 @@ export const createPromotionPersistence = async stateRoot => {
   }
   return Object.freeze({
     root, promotionsRoot, requestsRoot, decisionsRoot,
-    savePromotion, getPromotion, listPromotions, saveRequest, getRequest,
-    appendDecision, listDecisions, getDecision,
+    savePromotion, getPromotion, listPromotionEntries, saveRequest, getRequest,
+    appendDecision, listDecisions, listDecisionEntries, getDecision,
   })
 }
