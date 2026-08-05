@@ -134,13 +134,13 @@ Approach 1 is chosen because the hypothesis is about information-bearing structu
 
 **Steps:**
 
-- [ ] Write failing tests proving the lens registry contains exactly the nine stable IDs described in Context and that IDs/layers are unique.
-- [ ] Write failing tests rejecting a coverage brief with a missing source family, missing risk source reference, unknown lens, missing lens disposition, or `not_applicable` without both reason and source refs.
-- [ ] Implement the immutable lens registry and pure brief validator.
-- [ ] Write the experiment-only boilerplate with exact `Feature QA Plan (<FEATURE_ID>)`, `## Pre-Requisites`, `## Coverage Draft`, ten canonical layers, standard Platform/Upgrade/UI Responsive/Pendo stubs, `## Coverage Lens Dispositions`, `## Source Traceability Audit`, and the exact six-column `## Journey Synthesis Table` header.
-- [ ] Add explicit boilerplate instructions that unsupported lenses are dispositioned under Out of Scope rather than converted into speculative scenarios.
-- [ ] Implement analyze and draft prompts that cite the frozen snapshot digest, list every source artifact path, require stable `RISK-###` IDs, and bind the output to the v5 boilerplate digest.
-- [ ] Run `npx vitest run skills/qa-plan-orchestrator/benchmarks/dynamic-template-v5/test/coverageLenses.test.mjs skills/qa-plan-orchestrator/benchmarks/dynamic-template-v5/test/analysisContract.test.mjs skills/qa-plan-orchestrator/benchmarks/dynamic-template-v5/test/prompts.test.mjs` and require exit 0.
+- [x] Write failing tests proving the lens registry contains exactly the nine stable IDs described in Context and that IDs/layers are unique.
+- [x] Write failing tests rejecting a coverage brief with a missing source family, missing risk source reference, unknown lens, missing lens disposition, or `not_applicable` without both reason and source refs.
+- [x] Implement the immutable lens registry and pure brief validator.
+- [x] Write the experiment-only boilerplate with exact `Feature QA Plan (<FEATURE_ID>)`, `## Pre-Requisites`, `## Coverage Draft`, ten canonical layers, standard Platform/Upgrade/UI Responsive/Pendo stubs, `## Coverage Lens Dispositions`, `## Source Traceability Audit`, and the exact six-column `## Journey Synthesis Table` header.
+- [x] Add explicit boilerplate instructions that unsupported lenses are dispositioned under Out of Scope rather than converted into speculative scenarios.
+- [x] Implement analyze and draft prompts that cite the frozen snapshot digest, list every source artifact path, require stable `RISK-###` IDs, and bind the output to the v5 boilerplate digest.
+- [x] Run `npx vitest run skills/qa-plan-orchestrator/benchmarks/dynamic-template-v5/test/coverageLenses.test.mjs skills/qa-plan-orchestrator/benchmarks/dynamic-template-v5/test/analysisContract.test.mjs skills/qa-plan-orchestrator/benchmarks/dynamic-template-v5/test/prompts.test.mjs` and require exit 0.
 
 **Verification — automated (blocking)**
 
@@ -181,14 +181,14 @@ Approach 1 is chosen because the hypothesis is about information-bearing structu
 
 **Steps:**
 
-- [ ] Write failing plan-contract tests for the exact feature title, Pre-Requisites form, priority scenarios, six-family traceability, ten canonical layers, Platform/Upgrade/UI Responsive/Pendo dispositions, every `RISK-###`, all nine lens IDs, Journey Synthesis header/rows, verbatim scenario-title chains, Unicode arrows, and zero unresolved placeholders.
-- [ ] Implement the plan contract as small pure validators returning named blocking gaps rather than one Boolean.
-- [ ] Write failing router tests proving analyze/draft are mandatory, a fully valid draft completes in two calls, any contract gap selects review, blocking review findings select refactor, and a fifth completion is refused.
-- [ ] Implement the pure router with the validation object as its only quality input; do not read the golden or control plan.
-- [ ] Write failing usage tests for exact runtime counters, estimated fallback from persisted prompt/output, zero-counter rejection, missing-output unmeasurable state, and source propagation into the LLM completion trace.
-- [ ] Implement usage sidecars with `classifyTokens`, `buildUsageSidecarDocument`, and `usageSidecarPath` from `lib/run-trace/llm.mjs`.
-- [ ] Emit ordinary stage, step, gate, I/O, and LLM rows for every route decision and validation result.
-- [ ] Run `npx vitest run skills/qa-plan-orchestrator/benchmarks/dynamic-template-v5/test/planContract.test.mjs skills/qa-plan-orchestrator/benchmarks/dynamic-template-v5/test/workflow.test.mjs skills/qa-plan-orchestrator/benchmarks/dynamic-template-v5/test/usage.test.mjs skills/qa-plan-orchestrator/benchmarks/dynamic-template-v5/test/armExecution.test.mjs` and require exit 0.
+- [x] Write failing plan-contract tests for the exact feature title, Pre-Requisites form, priority scenarios, six-family traceability, ten canonical layers, Platform/Upgrade/UI Responsive/Pendo dispositions, every `RISK-###`, all nine lens IDs, Journey Synthesis header/rows, verbatim scenario-title chains, Unicode arrows, and zero unresolved placeholders.
+- [x] Implement the plan contract as small pure validators returning named blocking gaps rather than one Boolean.
+- [x] Write failing router tests proving analyze/draft are mandatory, a fully valid draft completes in two calls, any contract gap selects review, blocking review findings select refactor, and a fifth completion is refused.
+- [x] Implement the pure router with the validation object as its only quality input; do not read the golden or control plan.
+- [x] Write failing usage tests for exact runtime counters, estimated fallback from persisted prompt/output, zero-counter rejection, missing-output unmeasurable state, and source propagation into the LLM completion trace.
+- [x] Implement usage sidecars with `classifyTokens`, `buildUsageSidecarDocument`, and `usageSidecarPath` from `lib/run-trace/llm.mjs`.
+- [x] Emit ordinary stage, step, gate, I/O, and LLM rows for every route decision and validation result.
+- [x] Run `npx vitest run skills/qa-plan-orchestrator/benchmarks/dynamic-template-v5/test/planContract.test.mjs skills/qa-plan-orchestrator/benchmarks/dynamic-template-v5/test/workflow.test.mjs skills/qa-plan-orchestrator/benchmarks/dynamic-template-v5/test/usage.test.mjs skills/qa-plan-orchestrator/benchmarks/dynamic-template-v5/test/armExecution.test.mjs` and require exit 0.
 
 **Verification — automated (blocking)**
 
