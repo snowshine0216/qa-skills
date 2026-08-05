@@ -55,7 +55,10 @@ const draftDossier = draft => ({
 export const createEvaluationLifecycleController = ({ api, getState, setState, draw, activateModal, document, window, randomUUID, setTimer = setTimeout }) => {
   const commit = next => { setState(next); draw() }
   const patch = values => commit(replaceTop(getState(), { ...getState().modalStack.at(-1), ...values }))
-  const focus = selector => window.requestAnimationFrame(() => document.querySelector(selector)?.focus({ preventScroll: true }))
+  const stillCurrent = instanceId => getState().modalStack.at(-1)?.instanceId === instanceId
+  const focus = (selector, instanceId = getState().modalStack.at(-1)?.instanceId) => window.requestAnimationFrame(() => {
+    if (stillCurrent(instanceId)) document.querySelector(selector)?.focus({ preventScroll: true })
+  })
   const catalogs = async () => {
     const [drafts, replays, promotions] = await Promise.all([api.evaluationDrafts(), api.evaluationReplays(), api.evaluationPromotions()])
     return { drafts: drafts.drafts, replays: replays.jobs, promotions: promotions.promotions }
@@ -99,19 +102,23 @@ export const createEvaluationLifecycleController = ({ api, getState, setState, d
     patch({ pendingAction: 'save', error: '', errorField: '' })
     try {
       const saved = await api.saveEvaluationDraft(draftRequest(modal, gates, advanced))
+      if (!stillCurrent(modal.instanceId)) return
       const governed = getState().evaluationCatalog.cases.find(item => item.case_id === saved.base_case_id)
       const dossier = governed ? await api.evaluationCase(governed.case_id) : draftDossier(saved)
+      if (!stillCurrent(modal.instanceId)) return
       const next = await lifecycle(dossier, { savedDraftId: saved.draft_id })
+      if (!stillCurrent(modal.instanceId)) return
       commit(replaceTop(getState(), { ...next, triggerId: modal.triggerId, scrollY: modal.scrollY }))
-      focus('#modal-close')
-    } catch (error) { patch({ pendingAction: '', error: errorMessage(error), errorField: '' }) }
+      focus('#modal-close', next.instanceId)
+    } catch (error) { if (stillCurrent(modal.instanceId)) patch({ pendingAction: '', error: errorMessage(error), errorField: '' }) }
   }
-  const stillCurrent = instanceId => getState().modalStack.at(-1)?.instanceId === instanceId
-  const waitForReplay = async runId => {
+  const waitForReplay = async (runId, instanceId) => {
     const job = await api.evaluationReplay(runId)
+    if (!stillCurrent(instanceId)) return null
     if (!['queued', 'running'].includes(job.status)) return job
     await new Promise(resolve => setTimer(resolve, 100))
-    return waitForReplay(runId)
+    if (!stillCurrent(instanceId)) return null
+    return waitForReplay(runId, instanceId)
   }
   const replay = async button => {
     const modal = getState().modalStack.at(-1)
@@ -122,9 +129,11 @@ export const createEvaluationLifecycleController = ({ api, getState, setState, d
     patch({ pendingAction: `replay:${origin}`, error: '' })
     try {
       const started = await api.replayEvaluation(body)
-      const job = await waitForReplay(started.job.run_id)
       if (!stillCurrent(modal.instanceId)) return
+      const job = await waitForReplay(started.job.run_id, modal.instanceId)
+      if (!stillCurrent(modal.instanceId) || !job) return
       const next = await catalogs()
+      if (!stillCurrent(modal.instanceId)) return
       patch({ ...next, pendingAction: '', error: job.status === 'failed' ? job.error : '' })
     } catch (error) {
       if (!stillCurrent(modal.instanceId)) return
@@ -138,13 +147,20 @@ export const createEvaluationLifecycleController = ({ api, getState, setState, d
     try {
       await api.promoteEvaluationDraft(button.dataset.draftId, { request_id: randomUUID(), actor: 'local-operator' })
       if (!stillCurrent(modal.instanceId)) return
-      patch({ ...await catalogs(), pendingAction: '' })
+      const next = await catalogs()
+      if (!stillCurrent(modal.instanceId)) return
+      patch({ ...next, pendingAction: '' })
     } catch (error) { if (stillCurrent(modal.instanceId)) patch({ pendingAction: '', error: errorMessage(error) }) }
   }
   const decide = async button => {
     const modal = getState().modalStack.at(-1)
-    const promotion = modal.promotions.find(value => value.status === 'proposed')
+    const promotion = modal.promotions.find(value => value.promotion_id === button.dataset.promotionId)
     const decision = button.dataset.decision
+    if (!promotion || promotion.status !== 'proposed' || promotion.draft_id !== button.dataset.draftId
+      || promotion.promotion_digest !== button.dataset.expectedPromotionDigest) {
+      patch({ error: 'This promotion review is stale or unavailable. Refresh the case before deciding.' })
+      return
+    }
     if (decision !== 'approved' && !modal.reviewReason?.trim()) { patch({ reviewError: 'Review reason is required.' }); focus('#evaluation-promotion-reason'); return }
     patch({ pendingAction: `decision:${decision}`, reviewError: '', error: '' })
     try {
@@ -153,7 +169,9 @@ export const createEvaluationLifecycleController = ({ api, getState, setState, d
         expected_promotion_digest: promotion.promotion_digest,
       })
       if (!stillCurrent(modal.instanceId)) return
-      patch({ ...await catalogs(), pendingAction: '' })
+      const next = await catalogs()
+      if (!stillCurrent(modal.instanceId)) return
+      patch({ ...next, pendingAction: '' })
     } catch (error) { if (stillCurrent(modal.instanceId)) patch({ pendingAction: '', error: errorMessage(error) }) }
   }
   return Object.freeze({ showCase, showSavedDraft, showDraft, saveDraft, replay, promote, decide,

@@ -168,6 +168,23 @@ describe('evaluation lifecycle rendering oracle', () => {
     expect(html).toContain('disabled>Propose for review')
   })
 
+  test('binds review actions to the exact promotion and expected digest of their draft', () => {
+    const other = {
+      promotion_id: 'promotion-other-first', draft_id: 'draft-other',
+      definition_digest: digest('d'), promotion_digest: digest('e'), status: 'proposed',
+    }
+    const visible = {
+      promotion_id: 'promotion-visible', draft_id: draft.draft_id,
+      definition_digest: draft.definition_digest, promotion_digest: digest('f'), status: 'proposed',
+    }
+    const html = lifecycleModal({ drafts: [draft], replays: [replay], promotions: [other, visible] })
+
+    expect(html).toContain('data-promotion-id="promotion-visible"')
+    expect(html).toContain(`data-expected-promotion-digest="${visible.promotion_digest}"`)
+    expect(html).toMatch(new RegExp(`data-action="decide-evaluation-promotion"[^>]*data-draft-id="${draft.draft_id}"`))
+    expect(html).not.toContain('data-promotion-id="promotion-other-first"')
+  })
+
   test('shows approved promotion as pending apply without inventing the Stage 5 command', () => {
     const promotion = {
       promotion_id: 'promotion-xf-001', draft_id: draft.draft_id,

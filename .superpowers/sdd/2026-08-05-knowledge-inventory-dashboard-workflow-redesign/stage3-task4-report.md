@@ -25,6 +25,12 @@ recorded below.
   first-class dashboard state.
 - Protected stale replay completion, API failure, keyboard/focus ownership,
   exact close behavior, and desktop/mobile overflow in both themes.
+- Review fix round 1 binds each terminal review action to its exact promotion,
+  draft, and expected promotion digest. Unknown, cross-draft, and stale bindings
+  fail visibly without issuing a decision write.
+- Every save, replay, promotion, and decision refresh revalidates its captured
+  modal instance after each asynchronous boundary and before its final commit or
+  scheduled focus, so a closed or replacement modal remains untouched.
 
 ## TDD evidence
 
@@ -72,6 +78,15 @@ enough visual separation. A static oracle first captured the required compound
 control contract, then the control received responsive inline spacing.
 ```
 
+Review fix round 1 RED:
+
+```text
+The two-promotion harness selected promotion-other instead of the visible
+promotion-visible packet. Four deferred controller tests then showed save
+reopening a closed modal, replay and decision refreshes patching replacement
+modals, and promotion refresh reopening an empty modal.
+```
+
 ## Verification
 
 - Exact lifecycle static command: 3 files, 16 tests passed.
@@ -82,8 +97,12 @@ control contract, then the control received responsive inline spacing.
   through MX-09.
 - Post-spacing browser slice: 9 tests passed across MX-01, MX-04, and MX-05,
   covering the lifecycle dossier, exact JSON action, and 390px overflow.
+- Review fix static/controller/consumer/server slice: 8 files, 64 tests passed.
+- Review fix all-MX lifecycle browser slice: 54 tests passed across MX-01
+  through MX-09, covering save, replay, promotion decision, error focus,
+  mobile overflow, and replacement-modal ownership.
 - `git diff --check`: exit 0.
-- Full `npm test`: exit 0; 1,532 Vitest files passed, 1 skipped; 18,196
+- Review fix full `npm test`: exit 0; 1,533 Vitest files passed, 1 skipped; 18,204
   Vitest tests passed, 12 skipped; 12 isolation tests, 153 Bats tests, and 13
   cleanup-policy tests passed.
 - Headed Playwright CLI walkthrough: desktop and 390x844 mobile lifecycle and
@@ -91,10 +110,12 @@ control contract, then the control received responsive inline spacing.
   deterministic Escape focus restoration, and no page or modal horizontal
   overflow. Six screenshots are stored under
   `output/playwright/knowledge-dashboard-workflow/stage-3/`.
+- Review fix round 1 has no visual change, so the six approved Stage 3 CLI
+  screenshots were neither altered nor recopied.
 
 ## Self-review
 
-- New production modules are 74 and 167 lines. Pure parsing, normalization,
+- New production modules are 76 and 185 lines. Pure parsing, normalization,
   eligibility, and rendering helpers remain separate from API, timer, focus,
   and state effects.
 - The UI calls only the persisted replay and promotion APIs; it never fabricates

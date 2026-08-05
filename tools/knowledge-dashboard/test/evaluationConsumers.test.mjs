@@ -155,4 +155,28 @@ describe('evaluation catalog consumers', () => {
       expect(state.modalStack.at(-1)).toMatchObject({ id: 'evaluation-lifecycle', drafts: [expect.objectContaining({ enabled: false })] })
     }
   })
+
+  it('decides the exact visible promotion when another proposed packet is first', async () => {
+    const other = { promotion_id: 'promotion-other', draft_id: 'draft-other', promotion_digest: `sha256:${'a'.repeat(64)}`, status: 'proposed' }
+    const visible = { promotion_id: 'promotion-visible', draft_id: 'draft-visible', promotion_digest: `sha256:${'b'.repeat(64)}`, status: 'proposed' }
+    const decideEvaluationPromotion = vi.fn(async () => ({ promotion: { ...visible, status: 'approved' } }))
+    let state = {
+      modalStack: [{ id: 'evaluation-lifecycle', instanceId: 'instance-visible', promotions: [other, visible], reviewReason: '' }],
+    }
+    const controller = createEvaluationLifecycleController({
+      api: { ...emptyCatalogApis, decideEvaluationPromotion }, getState: () => state,
+      setState: next => { state = next }, draw: vi.fn(), activateModal: vi.fn(),
+      document: { querySelector: vi.fn(() => null) }, window: browserWindow, randomUUID: () => 'request-1',
+    })
+
+    await controller.decide({ dataset: {
+      decision: 'approved', promotionId: visible.promotion_id, draftId: visible.draft_id,
+      expectedPromotionDigest: visible.promotion_digest,
+    } })
+
+    expect(decideEvaluationPromotion).toHaveBeenCalledWith(visible.promotion_id, {
+      request_id: 'request-1', decision: 'approved', reviewer: 'local-operator', reason: '',
+      expected_promotion_digest: visible.promotion_digest,
+    })
+  })
 })

@@ -18,10 +18,11 @@ const promotionReview = (promotion, modal) => {
   if (!promotion) return ''
   if (promotion.status === 'approved') return `<section class="promotion-review pending-apply"><div>${badge('Pending apply', 'warn')}<h3>Approved, not active</h3></div><p>Guarded apply tooling is unavailable until installed. Approval does not change the governed definition.</p><code>${escapeHtml(promotion.promotion_id)}</code></section>`
   if (['rejected', 'changes-requested'].includes(promotion.status)) return `<section class="promotion-review"><div>${badge(statusLabel(promotion.status), 'warn')}<h3>Terminal review recorded</h3></div><p>This draft remains inactive and the governed definition is unchanged.</p></section>`
+  const binding = `data-promotion-id="${escapeHtml(promotion.promotion_id)}" data-draft-id="${escapeHtml(promotion.draft_id)}" data-expected-promotion-digest="${escapeHtml(promotion.promotion_digest)}"`
   return `<section class="promotion-review"><div>${badge('Proposed')}<h3>Promotion review</h3></div><p>Review is terminal. Approval records pending apply; it does not activate this definition.</p>
     <label>Review reason <textarea id="evaluation-promotion-reason" placeholder="Required for request changes or reject">${escapeHtml(modal.reviewReason ?? '')}</textarea></label>
     ${modal.reviewError ? `<p class="field-error" role="alert">${escapeHtml(modal.reviewError)}</p>` : ''}
-    <div class="review-action-bar"><button data-action="decide-evaluation-promotion" data-decision="changes-requested">Request changes</button><button data-action="decide-evaluation-promotion" data-decision="rejected">Reject promotion</button><button class="primary" data-action="decide-evaluation-promotion" data-decision="approved">Approve promotion</button></div>
+    <div class="review-action-bar"><button data-action="decide-evaluation-promotion" data-decision="changes-requested" ${binding}>Request changes</button><button data-action="decide-evaluation-promotion" data-decision="rejected" ${binding}>Reject promotion</button><button class="primary" data-action="decide-evaluation-promotion" data-decision="approved" ${binding}>Approve promotion</button></div>
   </section>`
 }
 

@@ -1,0 +1,182 @@
+import { describe, expect, it, vi } from 'vitest'
+import { createEvaluationLifecycleController } from '../static/evaluationLifecycleController.js'
+
+const digest = character => `sha256:${character.repeat(64)}`
+const deferred = () => {
+  let resolve
+  const promise = new Promise(resolvePromise => { resolve = resolvePromise })
+  return { promise, resolve }
+}
+
+const catalogGate = () => {
+  const response = deferred()
+  const started = deferred()
+  return {
+    response,
+    started: started.promise,
+    api: {
+      evaluationDrafts: async () => ({ drafts: [] }),
+      evaluationReplays: async () => ({ jobs: [] }),
+      evaluationPromotions: vi.fn(() => { started.resolve(); return response.promise }),
+    },
+  }
+}
+
+const lifecycle = overrides => ({
+  id: 'evaluation-lifecycle', instanceId: 'instance-1', drafts: [], replays: [], promotions: [], reviewReason: '',
+  ...overrides,
+})
+
+const editor = () => ({
+  id: 'evaluation-draft', instanceId: 'instance-1', editing: true, triggerId: 'case-trigger', scrollY: 0,
+  draft: {
+    case_id: 'P0-instance-guard', suite: 'phase0', query: 'instance guard query',
+    expected_result: 'Retrieve the guarded result.', required_positives: 'knowledge:positive',
+    hard_negatives: 'knowledge:negative', gates: JSON.stringify({ recall: 1, precision: 1, ndcg: 1 }),
+    base_case_id: 'P0-instance-guard', base_case_digest: digest('a'),
+    advanced: JSON.stringify({
+      case_id: 'P0-instance-guard', query: 'instance guard query', evidence_fixture: 'guard fixture',
+      required_behavior: 'Retrieve the guarded result.', required_negatives: 'Exclude the negative.',
+      primary_assertion: 'Select the positive.', as_of: '2026-08-06T00:00:00.000Z',
+      source_snapshot_id: 'source-v1', knowledge_snapshot_id: 'knowledge-v1', limit: 10,
+      positives: ['knowledge:positive'], negatives: ['knowledge:negative'], gates: { recall: 1, precision: 1, ndcg: 1 },
+      fixtures: [{ artifact_id: 'knowledge:positive', label: 'Positive', search_text: 'instance guard query' }],
+      required_facets: {}, assert_selected_facets: {}, excluded_keys: [], expected_empty: false,
+    }),
+  },
+})
+
+const harness = ({ modal, api }) => {
+  let state = { evaluationCatalog: { cases: [] }, modalStack: [modal] }
+  const document = { querySelector: vi.fn(() => null) }
+  const setState = vi.fn(next => { state = next })
+  const controller = createEvaluationLifecycleController({
+    api, getState: () => state, setState, draw: vi.fn(), activateModal: vi.fn(), document,
+    window: { scrollY: 0, requestAnimationFrame: operation => operation() }, randomUUID: () => 'request-1',
+  })
+  return {
+    controller, document, state: () => state,
+    replace: replacement => { state = { ...state, modalStack: replacement ? [replacement] : [] }; return state },
+  }
+}
+
+const expectUnchanged = (subject, baseline, focusCalls) => {
+  expect(subject.state()).toBe(baseline)
+  expect(subject.document.querySelector).toHaveBeenCalledTimes(focusCalls)
+}
+
+describe('evaluation lifecycle async modal ownership', () => {
+  it('does not reopen or focus an editor that closes while its save is pending', async () => {
+    const save = deferred()
+    const saved = {
+      draft_id: 'draft-1', case_id: 'P0-instance-guard', target_suite: 'phase0', definition_digest: digest('b'),
+      definition: JSON.parse(editor().draft.advanced),
+    }
+    const subject = harness({
+      modal: editor(),
+      api: {
+        saveEvaluationDraft: vi.fn(() => save.promise), evaluationDrafts: async () => ({ drafts: [] }),
+        evaluationReplays: async () => ({ jobs: [] }), evaluationPromotions: async () => ({ promotions: [] }),
+      },
+    })
+
+    const pending = subject.controller.saveDraft()
+    const baseline = subject.replace(null)
+    const focusCalls = subject.document.querySelector.mock.calls.length
+    save.resolve(saved)
+    await pending
+
+    expectUnchanged(subject, baseline, focusCalls)
+  })
+
+  it('does not overwrite a replacement modal after replay catalog refresh', async () => {
+    const gate = catalogGate()
+    const subject = harness({
+      modal: lifecycle(),
+      api: {
+        ...gate.api, replayEvaluation: async () => ({ job: { run_id: 'run-1' } }),
+        evaluationReplay: async () => ({ run_id: 'run-1', status: 'completed', passed: true }),
+      },
+    })
+
+    const pending = subject.controller.replay({ dataset: { origin: 'governed', caseId: 'P0-instance-guard' } })
+    await gate.started
+    const baseline = subject.replace({ id: 'help', instanceId: 'replacement-1' })
+    const focusCalls = subject.document.querySelector.mock.calls.length
+    gate.response.resolve({ promotions: [] })
+    await pending
+
+    expectUnchanged(subject, baseline, focusCalls)
+  })
+
+  it('does not reopen a closed modal after promotion catalog refresh', async () => {
+    const gate = catalogGate()
+    const subject = harness({
+      modal: lifecycle(),
+      api: { ...gate.api, promoteEvaluationDraft: async () => ({ promotion: { promotion_id: 'promotion-1' } }) },
+    })
+
+    const pending = subject.controller.promote({ dataset: { draftId: 'draft-1' } })
+    await gate.started
+    const baseline = subject.replace(null)
+    const focusCalls = subject.document.querySelector.mock.calls.length
+    gate.response.resolve({ promotions: [] })
+    await pending
+
+    expectUnchanged(subject, baseline, focusCalls)
+  })
+
+  it('does not overwrite a replacement modal after decision catalog refresh', async () => {
+    const gate = catalogGate()
+    const promotion = { promotion_id: 'promotion-1', draft_id: 'draft-1', promotion_digest: digest('c'), status: 'proposed' }
+    const subject = harness({
+      modal: lifecycle({ promotions: [promotion] }),
+      api: { ...gate.api, decideEvaluationPromotion: async () => ({ promotion: { ...promotion, status: 'approved' } }) },
+    })
+
+    const pending = subject.controller.decide({ dataset: {
+      decision: 'approved', promotionId: promotion.promotion_id, draftId: promotion.draft_id,
+      expectedPromotionDigest: promotion.promotion_digest,
+    } })
+    await gate.started
+    const baseline = subject.replace({ id: 'artifact', instanceId: 'replacement-2' })
+    const focusCalls = subject.document.querySelector.mock.calls.length
+    gate.response.resolve({ promotions: [] })
+    await pending
+
+    expectUnchanged(subject, baseline, focusCalls)
+  })
+
+  it('shows a stale binding error without writing a promotion decision', async () => {
+    const decideEvaluationPromotion = vi.fn()
+    const promotion = { promotion_id: 'promotion-1', draft_id: 'draft-1', promotion_digest: digest('d'), status: 'proposed' }
+    const subject = harness({
+      modal: lifecycle({ promotions: [promotion] }),
+      api: { decideEvaluationPromotion },
+    })
+
+    await subject.controller.decide({ dataset: {
+      decision: 'approved', promotionId: promotion.promotion_id, draftId: promotion.draft_id,
+      expectedPromotionDigest: digest('e'),
+    } })
+
+    expect(decideEvaluationPromotion).not.toHaveBeenCalled()
+    expect(subject.state().modalStack.at(-1).error).toContain('stale or unavailable')
+  })
+
+  it('rejects a promotion action bound to a different draft without an API write', async () => {
+    const decideEvaluationPromotion = vi.fn()
+    const promotion = {
+      promotion_id: 'promotion-1', draft_id: 'draft-visible', promotion_digest: digest('f'), status: 'proposed',
+    }
+    const subject = harness({ modal: lifecycle({ promotions: [promotion] }), api: { decideEvaluationPromotion } })
+
+    await subject.controller.decide({ dataset: {
+      decision: 'approved', promotionId: promotion.promotion_id, draftId: 'draft-other',
+      expectedPromotionDigest: promotion.promotion_digest,
+    } })
+
+    expect(decideEvaluationPromotion).not.toHaveBeenCalled()
+    expect(subject.state().modalStack.at(-1).error).toContain('stale or unavailable')
+  })
+})
