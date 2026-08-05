@@ -1,3 +1,9 @@
+## [0.16.23.1] - 2026-08-05
+
+### Fixed
+
+- **Run-detail tables keep long evidence inside their columns.** Artifact paths, provenance explanations, finding identifiers, and metric JSON now use bounded column tracks and wrap without widening the page or painting beneath the right-hand analysis rail.
+
 ## [0.16.23.0] - 2026-08-05
 
 ### Added
