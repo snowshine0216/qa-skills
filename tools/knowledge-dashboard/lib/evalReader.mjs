@@ -35,6 +35,10 @@ const importMetadata = async root => {
     throw error
   }
 }
+const classifyImportedRun = (result, metadata) => ({
+  ...metadata,
+  ...(metadata.imported === true && result.suite === 'all' ? { 'legacy-mixed': true } : {}),
+})
 
 const validateResult = result => {
   if (result?.schema_version !== RESULT_SCHEMA) return 'UNSUPPORTED_SCHEMA'
@@ -60,7 +64,7 @@ const summarize = async (root, result) => {
     mutation_count: result.mutations.length,
     modified_at: modified,
     artifacts: await artifactRows(root),
-    ...await importMetadata(root),
+    ...classifyImportedRun(result, await importMetadata(root)),
   }
 }
 

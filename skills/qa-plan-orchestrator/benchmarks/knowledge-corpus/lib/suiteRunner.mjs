@@ -10,7 +10,9 @@ import { stableDigest, stableStringify } from './suite.mjs'
 const retrievalDefinition = (corpusRoot, suite) => loadCaseFile(join(corpusRoot, 'cases', `${suite}-retrieval.json`))
 
 async function evaluateRequested(corpusRoot, requested) {
-  const names = requested === 'all' ? ['phase0', 'phase45', 'golden'] : [requested]
+  const names = requested === 'all'
+    ? ['phase0', 'phase45', 'golden']
+    : requested === 'retrieval-all' ? ['phase0', 'phase45'] : [requested]
   const definitions = await Promise.all(names.filter((name) => name !== 'golden').map((name) => retrievalDefinition(corpusRoot, name)))
   const retrieval = definitions.map((definition) => summarizeRetrievalCases(definition.suite, definition.cases))
   const golden = names.includes('golden') ? [await runGoldenSuite(corpusRoot)] : []

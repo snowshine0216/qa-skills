@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
+import { dirname, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { summarizeRetrievalCases, runMutationCases } from '../lib/evaluationSuite.mjs'
+import { runOfflineSuite } from '../lib/suiteRunner.mjs'
+
+const corpusRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 
 const record = {
   case_id: 'P0-status', feature_id: 'BCIN-1', query: 'status twin', as_of: '2026-08-03T00:00:00.000Z',
@@ -18,5 +23,19 @@ describe('evaluationSuite', () => {
 
   it('requires every labeled guard mutation to make its case fail', () => {
     expect(runMutationCases([record])).toEqual([expect.objectContaining({ case_id: 'P0-status', guard: 'status', mutation_detected: true })])
+  })
+
+  it('runs only retrieval suites for the retrieval-all selector', async () => {
+    const result = await runOfflineSuite(corpusRoot, 'retrieval-all')
+
+    expect(result.suite).toBe('retrieval-all')
+    expect(result.suites.map(({ suite }) => suite)).toEqual(['phase0', 'phase45'])
+  })
+
+  it('keeps the legacy all selector mixed with Golden', async () => {
+    const result = await runOfflineSuite(corpusRoot, 'all')
+
+    expect(result.suite).toBe('all')
+    expect(result.suites.map(({ suite }) => suite)).toEqual(['phase0', 'phase45', 'golden'])
   })
 })

@@ -70,11 +70,15 @@ interaction, and curated visual evidence preserved before merge.
 - Stage 2 Task 1 review fixes retain the legacy non-empty positive/negative
   label rules, centralize the evaluator's shared mutation-guard vocabulary,
   and prove bidirectional deep independence of normalized cases.
+- Stage 2 Task 2 adds the `retrieval-all` benchmark and CLI selector for Phase
+  0 plus Phase 4.5 only, preserves the historical `all` selector as Phase 0
+  plus Phase 4.5 plus Golden, and additively labels imported historical `all`
+  dashboard runs with `legacy-mixed: true`.
 
 ## Remaining tasks
 
-1. Complete Stage 2 Tasks 2–4: retrieval-only selection, governed raw-case
-   dossiers, and immutable schema-v2 drafts.
+1. Complete Stage 2 Tasks 3–4: governed raw-case dossiers and immutable
+   schema-v2 drafts.
 2. Verify and merge the Stage 2 pull request to `main`.
 3. Continue Stages 3–5 sequentially from each merged `origin/main`.
 
@@ -146,7 +150,13 @@ merge to `main`, and continuous execution without intermediate stops.
 | Stage 2 Task 1 review fix | nearby compatibility | Focused contract, case loader, evaluation suite, snapshot filter, and retrieval engine tests | PASS — 5 files, 31 tests |
 | Stage 2 Task 1 review fix | knowledge-corpus regression | `npx vitest run skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/test` | PASS — 17 files, 62 tests |
 | Stage 2 Task 1 review fix | formatting guard | `git diff --check` | PASS — exit 0 |
+| Stage 2 Task 2 | red — runner | `npx vitest run skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/test/evaluationSuite.test.mjs` | EXPECTED FAIL — `retrieval-all` attempted to load nonexistent `retrieval-all-retrieval.json`; 1 failed, 2 passed |
+| Stage 2 Task 2 | red — CLI | `npx vitest run skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/test/suite.test.mjs` | EXPECTED FAIL — CLI rejected `retrieval-all` as unsupported; 1 failed, 2 passed |
+| Stage 2 Task 2 | red — imported run | `npx vitest run tools/knowledge-dashboard/test/evalImportedRuns.test.mjs` | EXPECTED FAIL — imported historical `all` inventory omitted `legacy-mixed`; 1 failed, 3 passed |
+| Stage 2 Task 2 | focused green | `npx vitest run skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/test/suite.test.mjs skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/test/evaluationSuite.test.mjs tools/knowledge-dashboard/test/evalImportedRuns.test.mjs` | PASS — 3 files, 12 tests |
+| Stage 2 Task 2 | knowledge-corpus regression | `npx vitest run skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/test tools/knowledge-dashboard/test/evalImportedRuns.test.mjs` | PASS — 18 files, 70 tests |
+| Stage 2 Task 2 | formatting guard | `git diff --check` | PASS — exit 0 |
 
 ## Next command
 
-Start Stage 2 Task 2 with the `retrieval-all` compatibility RED tests.
+Start Stage 2 Task 3 with raw retrieval case and derived dossier API RED tests.

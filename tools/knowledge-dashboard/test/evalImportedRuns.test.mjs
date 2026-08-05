@@ -45,7 +45,9 @@ describe('historical evaluation importer', () => {
     expect(manifest.rejected).toEqual([expect.objectContaining({ source_name: 'bad', code: 'DIGEST_MISMATCH' })])
     expect(readFileSync(join(source, 'result.json'))).toEqual(before)
     const inventory = await readEvalInventory({ evaluationRoot: destinationRoot })
-    expect(inventory.runs).toEqual([expect.objectContaining({ run_id: 'legacy-v1-all-1', policy: 'legacy-v1/non-xmind-policy', imported: true })])
+    expect(inventory.runs).toEqual([expect.objectContaining({
+      run_id: 'legacy-v1-all-1', policy: 'legacy-v1/non-xmind-policy', imported: true, 'legacy-mixed': true,
+    })])
     expect((await readEvalRun({ evaluationRoot: destinationRoot, runId: 'legacy-v1-all-1' })).result.suite).toBe('all')
   })
 
@@ -58,6 +60,7 @@ describe('historical evaluation importer', () => {
     await importHistoricalEvaluations(args)
     const second = await importHistoricalEvaluations(args)
     expect(second.runs[0].status).toBe('already-present')
+    expect((await readEvalInventory({ evaluationRoot: destinationRoot })).runs[0]).not.toHaveProperty('legacy-mixed')
     writeFileSync(join(destinationRoot, 'legacy-v1-phase0', 'eval-report.md'), 'changed\n')
     await expect(importHistoricalEvaluations(args)).rejects.toThrow(/occupied.*differs/i)
   })

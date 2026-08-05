@@ -9,7 +9,8 @@ import { runOfflineSuite, writeEvaluationArtifacts } from '../lib/suiteRunner.mj
 const args = process.argv.slice(2)
 const valueAfter = (flag) => args[args.indexOf(flag) + 1]
 const requested = valueAfter('--suite')
-if (!['admission', 'phase0', 'phase45', 'golden', 'all'].includes(requested)) throw new Error('supported suites: admission, phase0, phase45, golden, all')
+const supported = ['admission', 'phase0', 'phase45', 'golden', 'retrieval-all', 'all']
+if (!supported.includes(requested)) throw new Error(`supported suites: ${supported.join(', ')}`)
 if (!args.includes('--offline')) throw new Error('--offline is required')
 const outputDir = resolve(valueAfter('--output') || `output/knowledge-corpus/${requested}`)
 const corpusRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')

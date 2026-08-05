@@ -1,5 +1,22 @@
+import { spawnSync } from 'node:child_process'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { buildAdmissionResult, stableDigest } from '../lib/suite.mjs'
+
+const corpusRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
+const suiteScript = join(corpusRoot, 'scripts', 'run-suite.mjs')
+const runSuiteCli = suite => {
+  const output = mkdtempSync(join(tmpdir(), 'knowledge-corpus-suite-'))
+  try {
+    const command = spawnSync(process.execPath, [suiteScript, '--suite', suite, '--offline', '--output', output], { encoding: 'utf8' })
+    return { ...command, json: command.stdout ? JSON.parse(command.stdout) : null }
+  } finally {
+    rmSync(output, { recursive: true, force: true })
+  }
+}
 
 const caseRecord = (id, status = 'approved') => ({
   case_id: id,
@@ -21,5 +38,21 @@ describe('admission suite', () => {
 
   it('produces stable digests independent of object key insertion order', () => {
     expect(stableDigest({ a: 1, b: 2 })).toBe(stableDigest({ b: 2, a: 1 }))
+  })
+
+  it('accepts retrieval-all in the CLI and reports retrieval suites only', () => {
+    const command = runSuiteCli('retrieval-all')
+
+    expect(command.stderr).toBe('')
+    expect(command.status).toBe(0)
+    expect(command.json.suites.map(({ suite }) => suite)).toEqual(['phase0', 'phase45'])
+  })
+
+  it('keeps the CLI all selector backward compatible with Golden', () => {
+    const command = runSuiteCli('all')
+
+    expect(command.stderr).toBe('')
+    expect(command.status).toBe(0)
+    expect(command.json.suites.map(({ suite }) => suite)).toEqual(['phase0', 'phase45', 'golden'])
   })
 })
