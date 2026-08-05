@@ -20,9 +20,15 @@ export const ticket = (ctx) => ctx.transition((state) => ({ ...state, nav: state
 export const current = (ctx, issued) => issued === ctx.state.nav
 
 export function show(ctx, level) {
-  ctx.transition({ level })
+  const priorLevel = ctx.state.level
+  const priorScroll = Number.isFinite(ctx.window.scrollY) ? ctx.window.scrollY : 0
+  const next = ctx.transition((state) => ({
+    ...state,
+    level,
+    scrollByLevel: { ...state.scrollByLevel, [priorLevel]: priorScroll },
+  }))
   for (const id of ['L0', 'L1', 'L2', 'L3']) $(ctx, id).classList.toggle('hidden', Number(id[1]) !== level)
-  ctx.window.scrollTo(0, 0)
+  ctx.window.scrollTo(0, next.scrollByLevel[level] || 0)
   renderCrumbs(ctx)
 }
 

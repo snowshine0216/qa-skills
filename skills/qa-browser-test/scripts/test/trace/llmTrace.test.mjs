@@ -76,6 +76,9 @@ describe('recordManifestDispatch', () => {
       manifest_path: manifestPath,
     })
     expect(rows[0].output_path).toBe(join(runDir, '.staging', 'classifier-output.json'))
+    const persisted = JSON.parse(readFileSync(manifestPath, 'utf8'))
+    expect(persisted.requests[0].openclaw.args.dispatch_receipt_path)
+      .toBe(`${join(runDir, '.staging', 'classifier-output.json')}.dispatch-receipt.json`)
   })
 
   // The prompt was only ever inline in the manifest. A record whose prompt_path

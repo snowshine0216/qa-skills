@@ -10,8 +10,8 @@ export const PHASE_FILTERS = {
 export function applyLedgerTracks(ctx, box, phases) {
   const widest = (values) => values.reduce((longest, value) => Math.max(longest, String(value || '').length), 0)
   const labels = phases.filter((phase) => phase.label !== phase.stage).map((phase) => phase.label)
-  box.style.setProperty('--ph-nm', widest(labels) + 'ch')
-  box.style.setProperty('--ph-stg', Math.max(12, widest(phases.map((phase) => phase.stage)) + 2) + 'ch')
+  box.style.setProperty('--ph-nm', Math.min(8, widest(labels)) + 'ch')
+  box.style.setProperty('--ph-stg', Math.min(22, Math.max(12, widest(phases.map((phase) => phase.stage)) + 2)) + 'ch')
 }
 
 export function renderPhases(ctx, onAnnotate) {

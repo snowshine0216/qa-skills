@@ -23,7 +23,7 @@ const phaseFilters = (ctx) => {
 
 const detailGrid = (ctx, view, openAnnotation) => el(ctx, 'div', { cls: 'grid2' }, [
   el(ctx, 'div', {}, [
-    el(ctx, 'div', { cls: 'card' }, [
+    el(ctx, 'div', { cls: 'card phase-ledger-card' }, [
       el(ctx, 'div', { cls: 'card-hd' }, [
         el(ctx, 'h3', { text: 'Phase ledger' }), el(ctx, 'span', { cls: 'spacer' }),
         el(ctx, 'span', { cls: 'fainter', id: 'phcount' }),

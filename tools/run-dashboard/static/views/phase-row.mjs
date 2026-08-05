@@ -28,10 +28,10 @@ const phaseTimingSourceLabel = (ctx, phase) => {
 }
 
 const tokenHeadline = (ctx, phase) => {
-  if (phase.llm_calls.length === 0) return '0 input + output tokens'
-  if (typeof phase.tokens_total !== 'number') return 'input + output tokens unmeasured'
-  if (phase.tokens_total === 0 && phase.unmeasured_call_count === 0) return 'input + output tokens measured: 0'
-  const lowerBound = compactNum(ctx, phase.tokens_total) + ' input + output tokens'
+  if (phase.llm_calls.length === 0) return '0 tokens'
+  if (typeof phase.tokens_total !== 'number') return 'tokens unmeasured'
+  if (phase.tokens_total === 0 && phase.unmeasured_call_count === 0) return 'tokens measured: 0'
+  const lowerBound = compactNum(ctx, phase.tokens_total) + ' tokens'
   return phase.unmeasured_call_count > 0
     ? 'at least ' + lowerBound + ' · ' + phase.unmeasured_call_count
       + (phase.unmeasured_call_count === 1 ? ' call unmeasured' : ' calls unmeasured')

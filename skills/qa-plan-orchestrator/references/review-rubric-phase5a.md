@@ -171,6 +171,8 @@ Allowed `disposition` values: `pass`, `rewrite_required`.
 
 Allowed `prior_round_status` / `current_round_status` values: `present`, `preserved`, `clarified`, `split`, `drift`, `removed`, `deferred`, `out_of_scope` (and synonyms — see `classifyAuditCurrentStatus` in qaPlanValidators.mjs).
 
+When several prior scenarios are consolidated into one survivor, describe each losing row as `removed` and require the refactor audit sidecar to use `merged-into` (or `superseded-by`) with the exact surviving `target_title`. `clarified` is reserved for one scenario whose body survives a retitle. For compatibility with already-produced review notes, the validator also accepts `clarified` only when that sidecar names a target that exists in the rewritten draft; a missing or stale target still fails.
+
 The `disposition` column is the ACTION verdict (does this row require a rewrite?), distinct from `current_round_status` which is a DESCRIPTIVE status of the scenario itself. Do not put `pass`/`rewrite_required` in `current_round_status` or `present`/`drift` in `disposition` — the validator parses by column position and the wrong column produces "invalid disposition" errors.
 
 Worked example:

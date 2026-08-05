@@ -656,13 +656,13 @@ describe('phase headline accounting and Agent Calls provenance', () => {
     ...overrides,
   })
 
-  it('places Phase 0 wall time and exact input + output accounting immediately after disposition', () => {
+  it('places Phase 0 wall time and exact token accounting immediately after disposition', () => {
     // Production mutation caught: leaving phase accounting only in expanded
     // attempt details or placing it after the attempt/status chips.
     const node = win.phaseRow(detail().run, projectedPhase({ stage: 'phase0', label: 'P0' }))
     const headline = node.querySelector('.ph-hd').textContent.replace(/\s+/g, ' ').trim()
 
-    expect(headline).toMatch(/closed\s*·\s*wall 2m 14s\s*·\s*18\.6k input \+ output tokens/i)
+    expect(headline).toMatch(/closed\s*·\s*wall 2m 14s\s*·\s*18\.6k tokens/i)
     expect(headline.indexOf('wall 2m 14s')).toBeLessThan(headline.indexOf('1 attempt'))
     expect(node.textContent).toMatch(/cost events/i)
   })
@@ -708,12 +708,12 @@ describe('phase headline accounting and Agent Calls provenance', () => {
   })
 
   it.each([
-    [{ tokens_input: 12_000, tokens_output: 6_600, tokens_total: 18_600, unmeasured_call_count: 1, unmeasured_call_ids: ['partial'] }, 'at least 18.6k input + output tokens · 1 call unmeasured'],
-    [{ tokens_input: null, tokens_output: null, tokens_total: null, unmeasured_call_count: 1, unmeasured_call_ids: ['missing'] }, 'input + output tokens unmeasured'],
+    [{ tokens_input: 12_000, tokens_output: 6_600, tokens_total: 18_600, unmeasured_call_count: 1, unmeasured_call_ids: ['partial'] }, 'at least 18.6k tokens · 1 call unmeasured'],
+    [{ tokens_input: null, tokens_output: null, tokens_total: null, unmeasured_call_count: 1, unmeasured_call_ids: ['missing'] }, 'tokens unmeasured'],
   ])('keeps partial and absent phase token usage honest in headline copy', (accounting, expected) => {
     const text = win.phaseRow(detail().run, projectedPhase(accounting)).querySelector('.ph-hd').textContent
     expect(text).toContain(expected)
-    expect(text).not.toContain('0 input + output tokens')
+    expect(text).not.toContain('input + output tokens')
   })
 
   it('uses exact zero token copy for a phase with no agent calls', () => {
@@ -724,15 +724,15 @@ describe('phase headline accounting and Agent Calls provenance', () => {
     })
 
     expect(win.phaseRow(detail().run, phase).querySelector('.ph-hd').textContent)
-      .toContain('0 input + output tokens')
+      .toContain('0 tokens')
   })
 
   it('distinguishes a measured zero-token call from a phase that made no calls', () => {
     const phase = projectedPhase({ tokens_input: 0, tokens_output: 0, tokens_total: 0 })
     const text = win.phaseRow(detail().run, phase).querySelector('.ph-hd').textContent
 
-    expect(text).toContain('input + output tokens measured: 0')
-    expect(text).not.toContain('· 0 input + output tokens')
+    expect(text).toContain('tokens measured: 0')
+    expect(text).not.toContain('input + output tokens')
   })
 
   it('renders all six explicit token accounting/provenance columns and receipt-attested model source', () => {
@@ -860,7 +860,7 @@ describe('phase headline accounting and Agent Calls provenance', () => {
 })
 
 describe('Phase 0 wiki retrieval explanation', () => {
-  it('shows query-source chips and selected/rejected decisions without linking rejected rows', () => {
+  it('shows selected decisions and keeps rejected decisions collapsed by default', () => {
     const view = detail()
     const run = {
       ...view.run,
@@ -891,5 +891,10 @@ describe('Phase 0 wiki retrieval explanation', () => {
     expect(node.textContent).toContain('snapshot:title +5.2 (df 4)')
     expect(node.querySelectorAll('.wiki-selected a')).toHaveLength(1)
     expect(node.querySelectorAll('.wiki-rejected a')).toHaveLength(0)
+    const rejected = node.querySelector('details.wiki-rejected-panel')
+    expect(rejected).not.toBeNull()
+    expect(rejected.open).toBe(false)
+    expect(rejected.querySelector('summary').textContent).toContain('rejected')
+    expect(rejected.querySelector('table').textContent).toContain('insufficient_coherent_overlap')
   })
 })

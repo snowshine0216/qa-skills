@@ -50,7 +50,13 @@ function collectCoveragePreservationRowShapeFailures(auditRows) {
   return failures;
 }
 
-function validateCoveragePreservationRowForEntry(beforeEntry, { rowsByPath, afterEntries }) {
+function hasAuditedMergeTarget(beforeEntry, afterEntries, auditSidecar) {
+  const audit = auditedRemovals(auditSidecar).get(beforeEntry.title);
+  if (!audit || !['merged-into', 'superseded-by'].includes(audit.disposition)) return false;
+  return afterEntries.some((entry) => entry.title === audit.target_title);
+}
+
+function validateCoveragePreservationRowForEntry(beforeEntry, { rowsByPath, afterEntries, auditSidecar }) {
   const failures = [];
   const auditRow = rowsByPath.get(beforeEntry.path);
   if (!auditRow) {
@@ -67,11 +73,14 @@ function validateCoveragePreservationRowForEntry(beforeEntry, { rowsByPath, afte
   // title, even if the retitle drops title-token overlap below the equivalence gate.
   const clarifiedBodyPreserved = statusClass === 'clarified'
     && afterEntries.some((entry) => isClarifiedBodyPreserved(beforeEntry, entry));
+  const clarifiedByAuditedMerge = statusClass === 'clarified'
+    && hasAuditedMergeTarget(beforeEntry, afterEntries, auditSidecar);
   const movedToOutOfScope = movedEntry?.topLayer === 'Out of Scope / Assumptions'
     || equivalentEntry?.topLayer === 'Out of Scope / Assumptions'
     || statusClass === 'out_of_scope';
 
-  if ((statusClass === 'preserved' || statusClass === 'clarified') && !equivalentEntry && !clarifiedBodyPreserved) {
+  if ((statusClass === 'preserved' || statusClass === 'clarified')
+    && !equivalentEntry && !clarifiedBodyPreserved && !clarifiedByAuditedMerge) {
     failures.push(`Coverage Preservation Audit row claims ${statusClass} but the rewritten draft does not preserve the scenario: ${beforeEntry.path}`);
     return failures;
   }
@@ -96,7 +105,7 @@ function validateCoveragePreservationRowForEntry(beforeEntry, { rowsByPath, afte
   return failures;
 }
 
-export function validateCoveragePreservationAudit(reviewNotesContent, beforeDraftContent, afterDraftContent) {
+export function validateCoveragePreservationAudit(reviewNotesContent, beforeDraftContent, afterDraftContent, options = {}) {
   const failures = validateCoveragePreservationAuditHeader(reviewNotesContent);
   const beforeEntries = parseDraftScenarioEntries(beforeDraftContent);
   const afterEntries = parseDraftScenarioEntries(afterDraftContent);
@@ -112,7 +121,9 @@ export function validateCoveragePreservationAudit(reviewNotesContent, beforeDraf
   failures.push(...collectCoveragePreservationRowShapeFailures(auditRows));
 
   for (const beforeEntry of missingEntries) {
-    failures.push(...validateCoveragePreservationRowForEntry(beforeEntry, { rowsByPath, afterEntries }));
+    failures.push(...validateCoveragePreservationRowForEntry(beforeEntry, {
+      rowsByPath, afterEntries, auditSidecar: options.auditSidecar,
+    }));
   }
 
   return { ok: failures.length === 0, failures, warnings: [] };

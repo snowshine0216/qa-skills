@@ -1,4 +1,7 @@
 /* ── phase accordion (L2) ── */
+.grid2>div{min-width:0}
+.phase-ledger-card{max-width:100%;overflow:hidden}
+#phases{max-width:100%;overflow-x:auto}
 .ph{border-bottom:1px solid var(--rule)}
 /* SIX tracks for six cells — annotate, caret, label, stage, disposition, chips.
    It declared five while phaseRow appended six, so grid ran out of tracks and
@@ -36,9 +39,21 @@
 .ph.notrun .ph-hd .said{color:var(--dimmer);font-style:italic}
 .ph.errored .ph-hd .said{color:var(--amber)}
 .ph.failed .ph-hd .said{color:var(--red)}
+@media(max-width:600px){
+  .ph-hd{grid-template-columns:auto 16px auto minmax(0,1fr) auto;
+    grid-template-areas:"annotate caret nm stg chips" ". said said said said";align-items:start}
+  .ph-hd .annotate{grid-area:annotate}
+  .ph-hd .caret{grid-area:caret}
+  .ph-hd .nm{grid-area:nm}
+  .ph-hd .stg{grid-area:stg}
+  .ph-hd .said{grid-area:said}
+  .ph-hd .chips{grid-area:chips}
+}
 .ph-bd{display:none;padding:6px 12px 20px 40px;background:linear-gradient(180deg,var(--panel2),transparent 70%)}
 .ph.open .ph-bd{display:block}
 .blk{margin-top:14px}
+.wiki-rejected-panel{margin-top:14px}
+.wiki-rejected-panel>summary{cursor:pointer;list-style-position:inside}
 .blk h4{font-size:9px;letter-spacing:.14em;text-transform:uppercase;color:var(--dimmer);
   margin-bottom:6px;padding-bottom:4px;border-bottom:1px solid var(--rule)}
 .io{display:grid;grid-template-columns:1fr 1fr;gap:14px}

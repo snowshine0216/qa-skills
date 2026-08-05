@@ -342,13 +342,17 @@ function routeFeature(res, { mainRoot, floor, query }, skill, feature) {
 function routeRun(res, { mainRoot }, skill, feature, runId) {
   const found = reportFor({ mainRoot, skill, feature, runId })
   if (!found) return sendError(res, 404, 'NO_SUCH_RUN', `${skill}/${feature}/${runId} is not on disk`)
+  const profile = skillProfile(skill)
 
   // The walk happens HERE, at the edge, and is handed to the reducer as data.
   // buildRunDetail is pinned pure, so it cannot look at the disk itself — which
   // is the property that lets it run against a half-written run directory. The
   // ledger alone shows only what a phase declared: 26 files on BCIN-8194's
   // pilot against 190 actually there.
-  const scanned = scanRunDir(found.run_dir)
+  const resolveOwnership = profile.shouldProjectArtifactOwnership?.(found.report)
+    ? (file) => profile.resolveArtifactOwnership(file, { runDir: found.run_dir })
+    : undefined
+  const scanned = scanRunDir(found.run_dir, { resolveOwnership })
   const manifestPath = join(found.run_dir, 'coverage_execution_manifest.json')
   let coverageManifest = null
   if (skill === 'qa-browser-test' && existsSync(manifestPath)) {
@@ -359,7 +363,7 @@ function routeRun(res, { mainRoot }, skill, feature, runId) {
     : null
   const executionEvidence = skill === 'qa-browser-test'
     ? resolveExecutionEvidence(collectRunInputs(found.run_dir, {
-        costEventsFilename: skillProfile(skill).costEvents,
+        costEventsFilename: profile.costEvents,
       }))
     : null
   const readOptionalJson = (relativePath) => {
@@ -374,7 +378,7 @@ function routeRun(res, { mainRoot }, skill, feature, runId) {
   } : null
   const detail = buildRunDetail({
     report: found.report,
-    phaseNotes: skillProfile(skill).phaseNotes,
+    phaseNotes: profile.phaseNotes,
     scanned,
     executionContract,
     executionEvidence,

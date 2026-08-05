@@ -29,7 +29,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname, isAbsolute, resolve } from 'node:path'
 import { nowIso } from '../../../../../lib/json-io.mjs'
 import { appendTrace } from '../../../../../lib/run-trace/writer.mjs'
-import { resolveAgentModel } from '../../../../../lib/run-trace/agentRegistry.mjs'
+import { resolveRuntimeAgentModel, withDispatchReceiptPaths } from '../../../../../lib/run-trace/agentRegistry.mjs'
 import { buildLlmDispatch, llmCallsFromManifest } from '../../../../../lib/run-trace/llm.mjs'
 import { recordTraceWriteFailure } from '../../../../../lib/run-trace/stickyFlag.mjs'
 import { unitCallIdentityFromRequest } from './unitCallIdentity.mjs'
@@ -90,6 +90,18 @@ async function readManifest(runDir, manifestPath) {
   }
 }
 
+async function persistReceiptProtocol(runDir, manifestPath, manifest) {
+  const enriched = withDispatchReceiptPaths(manifest)
+  try {
+    await writeFile(manifestPath, `${JSON.stringify(enriched, null, 2)}\n`, 'utf8')
+  } catch (error) {
+    const reason = `dispatch receipt paths not written to ${manifestPath}: ${describe(error)}`
+    warn(runDir, reason)
+    await recordTraceWriteFailure(runDir, { reason, at: nowIso() })
+  }
+  return enriched
+}
+
 /**
  * Record the dispatch half for every request in one spawn manifest, writing each
  * request's prompt to a readable sidecar first. Never throws.
@@ -106,8 +118,9 @@ async function readManifest(runDir, manifestPath) {
 export async function recordManifestDispatch(runDir, { stage, attempt, manifestPath } = {}) {
   if (!runDir) return
   try {
-    const manifest = await readManifest(runDir, manifestPath)
-    if (!manifest) return
+    const loaded = await readManifest(runDir, manifestPath)
+    if (!loaded) return
+    const manifest = await persistReceiptProtocol(runDir, manifestPath, loaded)
 
     const calls = llmCallsFromManifest(manifest, { stage, attempt })
     const requests = Array.isArray(manifest.requests) ? manifest.requests : []
@@ -118,7 +131,12 @@ export async function recordManifestDispatch(runDir, { stage, attempt, manifestP
       const request = requests.find((entry) => entry?.openclaw?.args?.output_file === call.outputPath)
       const outputPath = runPath(runDir, call.outputPath)
       const promptPath = await writePromptSidecar(runDir, runPath(runDir, call.promptPath), promptTextOf(request))
-      const { model, modelSource } = resolveAgentModel(call.agentName)
+      const resolvedModel = await resolveRuntimeAgentModel({
+        agentId: call.agentId,
+        agentName: call.agentName,
+        outputPath,
+        runtime: process.env.SUBAGENT_RUNTIME ?? null,
+      })
       const unitIdentity = unitCallIdentityFromRequest({ stage, attempt, request })
 
       await appendTrace(runDir, buildLlmDispatch({
@@ -127,8 +145,8 @@ export async function recordManifestDispatch(runDir, { stage, attempt, manifestP
         timestamp: nowIso(),
         callId: unitIdentity?.callId ?? call.callId,
         agentName: call.agentName,
-        model,
-        modelSource,
+        model: resolvedModel.model,
+        modelSource: resolvedModel.modelSource,
         manifestPath,
         outputPath,
         promptPath,

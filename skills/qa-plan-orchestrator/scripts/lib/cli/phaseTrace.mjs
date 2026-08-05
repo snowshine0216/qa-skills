@@ -35,6 +35,7 @@ import { phaseInvocationParams } from './phaseInvocationParams.mjs'
 import { resolveReadablePhasePrerequisiteFiles } from '../promptDrafting/phasePaths.mjs'
 import { inspectTracePath } from './materializedInputTrace.mjs'
 import { refreshArtifactLookupLifecycle } from '../artifact/artifactLookupLifecycle.mjs'
+import { beginArtifactCapture, captureArtifactOutputs } from '../../../../../lib/run-trace/artifactCapture.mjs'
 export { traceMaterializedInput } from './materializedInputTrace.mjs'
 
 export const SPAWN_PAUSE_STEP = 'spawn_pause'
@@ -54,9 +55,6 @@ function readTask(runDir) {
   }
 }
 
-// bytes/sha are only meaningful for a file that is actually there. `present:
-// false` with null bytes is a declared artifact that did not land; `bytes: 0`
-// would claim a real empty file (see buildIoRecord).
 function stageRecord(ctx, lifecycle, error) {
   return buildStageRecord({
     stage: ctx.stage,
@@ -159,6 +157,7 @@ export async function beginPhaseTrace(phaseId, featureId, runDir) {
   await appendTrace(runDir, stageRecord(ctx, 'open'))
   await appendInvocation(ctx)
   await appendDeclaredIo(ctx, 'in')
+  await beginArtifactCapture(runDir, phaseId)
   return ctx
 }
 
@@ -187,6 +186,7 @@ export async function endPhaseTrace(ctx, error) {
   await appendDeclaredIo(ctx, 'out')
   if (!error) await refreshArtifactLookupLifecycle(ctx)
   await closeOpenLlmCalls(ctx.runDir, { phaseId: ctx.stage, attempt: ctx.attempt, stageFailed: Boolean(error) })
+  await captureArtifactOutputs(ctx.runDir, { stage: ctx.stage, attempt: ctx.attempt })
 }
 
 /**

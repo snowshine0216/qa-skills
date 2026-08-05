@@ -81,6 +81,24 @@ describe('validateCoveragePreservationAudit', () => {
     expect(result.ok).toBe(false)
     expect(result.failures.some((f) => f.includes('Missing coverage audit row'))).toBe(true)
   })
+
+  it('accepts a clarified merge only when the audit sidecar names a surviving target', () => {
+    const afterDraft = '- Top\n    * Sub\n        - <P1> Combined Scenario\n            - exercise scenario A and its boundary\n'
+    const notes = [
+      '## Coverage Preservation Audit',
+      '| rendered_plan_path | prior_round_status | current_round_status | evidence_source | disposition | reason |',
+      '| --- | --- | --- | --- | --- | --- |',
+      '| Top > Sub > Scenario A | preserved | clarified | context.md | pass | consolidated without losing coverage |',
+    ].join('\n')
+    const auditSidecar = { removed: [{
+      removed_title: 'Scenario A', disposition: 'merged-into', target_title: 'Combined Scenario', reason: 'consolidated',
+    }] }
+
+    expect(validateCoveragePreservationAudit(notes, BEFORE_DRAFT, afterDraft, { auditSidecar }).ok).toBe(true)
+    expect(validateCoveragePreservationAudit(notes, BEFORE_DRAFT, afterDraft, { auditSidecar: {
+      removed: [{ ...auditSidecar.removed[0], target_title: 'Missing Scenario' }],
+    } }).ok).toBe(false)
+  })
 })
 
 describe('validateDraftCoveragePreservation', () => {

@@ -40,6 +40,7 @@ import { PHASE_LEGEND_NOTES } from '../../skills/qa-plan-orchestrator/scripts/li
 import { TRACE_PIPELINE as BROWSER_TEST_PIPELINE } from '../../skills/qa-browser-test/scripts/lib/run-context/stagePipeline.mjs'
 import { STAGE_LEGEND_NOTES } from '../../skills/qa-browser-test/scripts/lib/docs/stageLegendNotes.mjs'
 import { COST_EVENTS_FILENAME } from '../../lib/run-trace/reportIo.mjs'
+import { resolveQpoArtifactOwnership, shouldProjectQpoArtifactOwnership } from './artifactOwnership.mjs'
 
 // The legend's notes are HTML fragments — the doc they are spliced into is
 // HTML. The dashboard renders every string through textContent, so they are
@@ -60,6 +61,8 @@ const REGISTRY = Object.freeze({
     pipeline: TRACE_PIPELINE,
     phaseNotes: Object.freeze(flattenNotes(PHASE_LEGEND_NOTES)),
     costEvents: COST_EVENTS_FILENAME,
+    resolveArtifactOwnership: resolveQpoArtifactOwnership,
+    shouldProjectArtifactOwnership: shouldProjectQpoArtifactOwnership,
   }),
   // These notes are NOT flattened. qa-plan-orchestrator's are HTML fragments
   // spliced into an HTML card, so they arrive here needing stripMarkup;

@@ -12,6 +12,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { foldLlmRecords } from '../../../../../lib/run-trace/llm.mjs'
+import { dispatchReceiptPath } from '../../../../../lib/run-trace/agentRegistry.mjs'
 import { isUnmeasurable, validateRecord } from '../../../../../lib/run-trace/schema.mjs'
 import {
   PROMPT_SIDECAR_STEP,
@@ -139,6 +140,27 @@ describe('recordLlmDispatch', () => {
 })
 
 describe('recordLlmCompletion', () => {
+  it('accepts a receipt with unavailable profile digest without recording a failed validation step', async () => {
+    const outputFile = join(runDir, 'phase5b_refactor_output_r1.md')
+    const manifestPath = join(runDir, '.orch-phase5b-refactor-manifest.json')
+    const call = { ...CALL, phaseId: 'phase5b', agentId: 'refactor', agentName: 'qa-refactor', outputFile, manifestPath }
+    writeFileSync(manifestPath, JSON.stringify({ requests: [{ openclaw: { args: {
+      output_file: outputFile, dispatch_receipt_path: dispatchReceiptPath(outputFile),
+    } } }] }), 'utf8')
+    writeFileSync(dispatchReceiptPath(outputFile), JSON.stringify({
+      schema_version: 1, runtime: 'codex', agent_id: 'refactor', agent_type: 'qa-refactor',
+      model: 'gpt-5.6-sol', model_source: 'parent_attested_runtime', profile_digest: '',
+      dispatched_at: '2026-08-04T08:22:48.000Z', output_path: outputFile,
+    }), 'utf8')
+
+    await recordLlmCompletion(runDir, { ...call, output: '# refactored' })
+
+    expect(llmOf(runDir)[0]).toMatchObject({
+      model: { measurable: true, value: 'gpt-5.6-sol' }, model_source: 'dispatch_receipt',
+    })
+    expect(traceOf(runDir).filter((row) => row.kind === 'step' && row.name === 'dispatch_receipt_validation')).toEqual([])
+  })
+
   it('measures tokens from the real output and marks the estimate as estimated', async () => {
     const output = 'x'.repeat(4000)
     await recordLlmCompletion(runDir, { ...CALL, output })

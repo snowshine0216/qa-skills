@@ -51,6 +51,18 @@ async function withRunDir(files, fn) {
 }
 
 describe('beginPhaseTrace / endPhaseTrace — the three terminal shapes', () => {
+  it('declares every dynamically named artifact produced before a phase closes', async () => {
+    await withRunDir({}, async (runDir) => {
+      const ctx = await beginPhaseTrace('phase7', FEATURE, runDir)
+      const output = join(runDir, 'context', `final_plan_summary_${FEATURE}.md`)
+      writeFileSync(output, '# summary')
+      await endPhaseTrace(ctx, null)
+
+      expect(readTrace(runDir).find((row) => row.kind === 'io' && row.path === output)).toMatchObject({
+        stage: 'phase7', direction: 'out', declared: true, present: true,
+      })
+    })
+  })
   it('a phase that completes writes open then close', async () => {
     await withRunDir({}, async (runDir) => {
       const ctx = await beginPhaseTrace('phase2', FEATURE, runDir)
@@ -319,7 +331,8 @@ describe('declared io', () => {
     await withRunDir({}, async (runDir) => {
       const ctx = await beginPhaseTrace('phase2', FEATURE, runDir)
       await endPhaseTrace(ctx, new Error('boom'))
-      expect(ios(readTrace(runDir)).filter((r) => r.direction === 'out')).toHaveLength(1)
+      const outputs = ios(readTrace(runDir)).filter((r) => r.direction === 'out')
+      expect(outputs.some((row) => row.path.endsWith(`artifact_lookup_${FEATURE}.md`))).toBe(true)
     })
   })
 })
