@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { access, mkdtemp, readFile, readdir, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { dirname, resolve } from 'node:path'
+import { basename, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { definitionDigest } from '../lib/evaluationCaseDefinition.mjs'
 import { summarizeRetrievalCases, runMutationCases } from '../lib/evaluationSuite.mjs'
 import { runOfflineCase, runOfflineSuite, writeEvaluationArtifacts } from '../lib/suiteRunner.mjs'
+import { publishEvaluationArtifacts } from '../lib/evaluationArtifactPublisher.mjs'
 import { commonDefinition } from './evaluationCaseDefinition.fixture.mjs'
 
 const corpusRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
@@ -170,6 +171,71 @@ describe('evaluationSuite', () => {
 
       expect(JSON.parse(await readFile(resolve(output, 'result.json'), 'utf8'))).toEqual(second)
       expect((await readdir(output)).filter(name => name.endsWith('.published'))).toHaveLength(1)
+    } finally {
+      await rm(output, { recursive: true, force: true })
+    }
+  })
+
+  it('maps a traversal-shaped canonical case ID to one confined deterministic trace name', async () => {
+    const output = await mkdtemp(resolve(tmpdir(), 'knowledge-corpus-trace-path-'))
+    const escaped = resolve(output, '..', `${basename(output)}-escaped-by-trace.json`)
+    try {
+      const caseId = `../../../${basename(output)}-escaped-by-trace`
+      const result = await runOfflineCase(corpusRoot, 'phase0', { ...guardedDefinition(), case_id: caseId })
+
+      await writeEvaluationArtifacts(output, result)
+
+      const names = await readdir(resolve(output, 'traces'))
+      expect(names).toEqual([expect.stringMatching(/^case-[a-f0-9]{64}\.json$/)])
+      expect(JSON.parse(await readFile(resolve(output, 'traces', names[0]), 'utf8'))).toEqual(expect.any(Object))
+      expect(JSON.parse(await readFile(resolve(output, 'result.json'), 'utf8')).suites[0].cases[0].case_id).toBe(caseId)
+      await expect(access(escaped)).rejects.toMatchObject({ code: 'ENOENT' })
+    } finally {
+      await rm(output, { recursive: true, force: true })
+      await rm(escaped, { force: true })
+    }
+  })
+
+  it.each([
+    ['files', '../escape.json'],
+    ['files', '/absolute.json'],
+    ['files', 'nested/name.json'],
+    ['files', 'nested\\name.json'],
+    ['files', '.'],
+    ['files', '..'],
+    ['files', 'traces'],
+    ['files', 'artifacts'],
+    ['traces', '../escape.json'],
+    ['traces', '/absolute.json'],
+    ['traces', 'nested/name.json'],
+    ['traces', 'nested\\name.json'],
+  ])('rejects an unsafe %s map key %s before staging', async (map, name) => {
+    const output = await mkdtemp(resolve(tmpdir(), 'knowledge-corpus-map-policy-'))
+    try {
+      const input = {
+        outputDir: output,
+        files: map === 'files' ? { [name]: 'unsafe' } : { 'result.json': '{}' },
+        traces: map === 'traces' ? { [name]: 'unsafe' } : {},
+      }
+      await expect(publishEvaluationArtifacts(input)).rejects.toThrow(/unsafe|reserved/i)
+      expect(await readdir(output)).toEqual([])
+    } finally {
+      await rm(output, { recursive: true, force: true })
+    }
+  })
+
+  it('rejects colliding trace artifact names instead of overwriting one case trace', async () => {
+    const output = await mkdtemp(resolve(tmpdir(), 'knowledge-corpus-trace-collision-'))
+    try {
+      const result = await runOfflineCase(corpusRoot, 'phase0', guardedDefinition())
+      const [testCase] = result.suites[0].cases
+      const duplicate = {
+        ...result,
+        suites: [{ ...result.suites[0], cases: [testCase, { ...testCase, trace: { duplicate: true } }] }],
+      }
+
+      await expect(writeEvaluationArtifacts(output, duplicate)).rejects.toThrow(/trace artifact collision/i)
+      expect(await readdir(output)).toEqual([])
     } finally {
       await rm(output, { recursive: true, force: true })
     }

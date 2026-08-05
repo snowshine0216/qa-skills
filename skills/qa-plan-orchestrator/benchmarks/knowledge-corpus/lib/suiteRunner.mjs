@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { join, resolve } from 'node:path'
 import { loadCaseFile } from './caseLoader.mjs'
 import { createNetworkGuard } from './networkGuard.mjs'
@@ -47,6 +48,22 @@ const suitePassed = ({ suites, mutations, network_attempts: attempts }) => (
 const traceCases = (result) => result.suites.flatMap((suite) => suite.cases
   .filter(({ trace }) => trace)
   .map((record) => ({ id: record.case_id, trace: record.trace })))
+const legacyTraceId = id => typeof id === 'string'
+  && /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(id)
+  && Buffer.byteLength(id) <= 180
+  && !/^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])$/i.test(id)
+const traceName = id => legacyTraceId(id)
+  ? `${id}.json`
+  : `case-${createHash('sha256').update(id).digest('hex')}.json`
+const traceArtifacts = result => {
+  const owners = new Map()
+  return Object.fromEntries(traceCases(result).map(({ id, trace }) => {
+    const name = traceName(id)
+    if (owners.has(name)) throw new Error(`Trace artifact collision: ${id} and ${owners.get(name)} map to ${name}`)
+    owners.set(name, id)
+    return [name, stableStringify(trace)]
+  }))
+}
 
 export async function runOfflineSuite(corpusRoot, requested) {
   const guard = createNetworkGuard()
@@ -87,7 +104,7 @@ export async function writeEvaluationArtifacts(outputDir, result, { beforePublis
       'eval-report.md': markdown,
       'eval-report.html': html,
     },
-    traces: Object.fromEntries(traceCases(result).map(({ id, trace }) => [`${id}.json`, stableStringify(trace)])),
+    traces: traceArtifacts(result),
     beforePublish,
   })
   if (result.suite === 'all') await publishEvaluationFile(resolve(outputDir, '..', 'case-matrix.html'), html)

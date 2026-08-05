@@ -15,6 +15,22 @@ const removeIfPresent = async path => {
     if (error.code !== 'ENOENT') throw error
   }
 }
+const SAFE_ARTIFACT_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]*$/
+const assertArtifactMap = (label, value, reserved = new Set()) => {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    throw new Error(`${label} artifact map must be an object`)
+  }
+  for (const name of Object.keys(value)) {
+    if (!SAFE_ARTIFACT_NAME.test(name) || Buffer.byteLength(name) > 240) {
+      throw new Error(`Unsafe ${label} artifact name: ${name}`)
+    }
+    if (reserved.has(name)) throw new Error(`Reserved ${label} artifact name: ${name}`)
+  }
+}
+const assertArtifactMaps = (files, traces) => {
+  assertArtifactMap('file', files, new Set(['artifacts', 'traces']))
+  assertArtifactMap('trace', traces)
+}
 const linkNames = files => [...Object.keys(files), 'traces']
 const expectedLink = name => join('artifacts', name)
 const ensureCompatibilityLinks = async (outputDir, files) => {
@@ -40,10 +56,12 @@ const currentTarget = async outputDir => {
     throw error
   }
 }
+const managedPublication = name => /^\.artifacts\.[0-9a-f-]+\.published$/.test(name)
 
 export async function publishEvaluationArtifacts({
   outputDir, files, traces, beforePublish = async () => {},
 }) {
+  assertArtifactMaps(files, traces)
   await mkdir(outputDir, { recursive: true })
   const id = randomUUID()
   const stagingRoot = join(outputDir, `.artifacts.${id}.tmp`)
@@ -71,7 +89,7 @@ export async function publishEvaluationArtifacts({
     await rename(pointer, join(outputDir, 'artifacts'))
     switched = true
     await syncDirectory(outputDir)
-    if (priorTarget?.startsWith('.artifacts.') && priorTarget !== publishedName) {
+    if (managedPublication(priorTarget) && priorTarget !== publishedName) {
       await rm(join(outputDir, priorTarget), { recursive: true, force: true })
       await syncDirectory(outputDir)
     }

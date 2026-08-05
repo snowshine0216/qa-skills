@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, unlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, unlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -405,6 +405,42 @@ describe('evaluation replay repository', () => {
       expect(existsSync(join(completed.output_path, name))).toBe(true)
     }
   })
+
+  it('confines a malicious draft case trace without weakening the canonical case ID', async () => {
+    const roots = freshRoots()
+    const caseId = '../../../escaped-by-trace'
+    const maliciousDraft = {
+      ...draftRecord,
+      draft_id: 'draft-trace-traversal',
+      case_id: caseId,
+      definition: { ...phase45Definition, case_id: caseId },
+    }
+    const adapter = createTrustedAdapter({
+      roots,
+      drafts: { get: vi.fn(async () => maliciousDraft) },
+      runCase: async (_corpusRoot, suite, definition) => {
+        const result = successfulResult(suite, definition)
+        return {
+          ...result,
+          suites: [{ ...result.suites[0], cases: [{ ...result.suites[0].cases[0], trace: { ranked: [] } }] }],
+        }
+      },
+    })
+    const store = await createEvaluationReplayStore({
+      roots, adapter, identity: sequenceIdentity('eval-phase45-trace-traversal'),
+    })
+
+    const started = await store.submit({
+      request_id: randomUUID(), definition_origin: 'draft', draft_id: maliciousDraft.draft_id,
+    })
+    const completed = await waitForTerminal(store, started.job.run_id)
+
+    expect(completed).toMatchObject({ status: 'completed', case_id: caseId })
+    expect(existsSync(join(roots.evaluationRoot, 'escaped-by-trace.json'))).toBe(false)
+    const traceNames = readdirSync(join(completed.output_path, 'traces'))
+    expect(traceNames).toEqual([expect.stringMatching(/^case-[a-f0-9]{64}\.json$/)])
+    expect(JSON.parse(readFileSync(join(completed.output_path, 'result.json'), 'utf8')).suites[0].cases[0].case_id).toBe(caseId)
+  })
 })
 
 describe('evaluation replay startup reconciliation', () => {
@@ -441,6 +477,7 @@ describe('evaluation replay startup reconciliation', () => {
     const lock = createSyncOperationLock({
       syncRoot: roots.stateRoot, host: 'local-test', pid: 4242,
       processStart: 'original-start', readProcessStart: async () => observedStart,
+      processIsAlive: () => false,
     })
     await lock.acquire({ runId: seeded.run_id, mode: 'start', operation: 'evaluation-replay' })
 
@@ -470,6 +507,7 @@ describe('evaluation replay startup reconciliation', () => {
     const lock = createSyncOperationLock({
       syncRoot: roots.stateRoot, host: 'local-test', pid: 4343,
       processStart: 'same-start', readProcessStart: async () => 'same-start',
+      processIsAlive: () => true,
     })
     await lock.acquire({ runId: seeded.run_id, mode: 'start', operation: 'evaluation-replay' })
 
@@ -508,6 +546,7 @@ describe('evaluation replay startup reconciliation', () => {
         }
         return pid === replacement.pid ? replacement.process_start : null
       },
+      processIsAlive: pid => pid === replacement.pid,
     })
 
     const result = await lock.reclaimStale()
