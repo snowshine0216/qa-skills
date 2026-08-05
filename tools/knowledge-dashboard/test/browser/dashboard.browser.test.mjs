@@ -410,16 +410,20 @@ test('narrow long proposal keeps its title and complete tab strip inside the dia
   const previews = await Promise.all(needsReview.map(item => (
     page.request.get(`${baseUrl}/api/artifacts/${encodeURIComponent(item.artifact_id)}/preview`).then(response => response.json())
   )))
-  const proposal = previews.filter(item => item.promotion_preview).sort((left, right) => right.title.length - left.title.length)[0]
+  const proposal = previews.find(item => item.promotion_preview)
   expect(proposal).toBeTruthy()
 
   await page.getByRole('searchbox', { name: 'Search inventory' }).fill(proposal.artifact_id)
   await page.locator('.inventory-row').filter({ hasText: proposal.title }).click()
   const dialog = page.getByRole('dialog')
+  await dialog.locator('#artifact-heading').evaluate(node => {
+    node.textContent = `proposal:${'unbroken'.repeat(20)}`
+  })
   const geometry = await dialog.evaluate(node => {
     const documentElement = node.ownerDocument.documentElement
     const heading = node.querySelector('#artifact-heading')
     const tablist = node.querySelector('[role="tablist"]')
+    const dialogBounds = node.getBoundingClientRect()
     const tablistBounds = tablist.getBoundingClientRect()
     const titleRange = node.ownerDocument.createRange()
     titleRange.selectNodeContents(heading)
@@ -430,15 +434,29 @@ test('narrow long proposal keeps its title and complete tab strip inside the dia
       titleFits: heading.scrollWidth <= heading.clientWidth,
       titleLines: titleRange.getClientRects().length,
       tablistFits: tablist.scrollWidth <= tablist.clientWidth,
+      tabCount: tabs.length,
+      dialogInsideViewport: dialogBounds.left >= 0
+        && dialogBounds.right <= window.innerWidth
+        && dialogBounds.top >= 0
+        && dialogBounds.bottom <= window.innerHeight,
       tabsVisible: tabs.every(tab => {
         const bounds = tab.getBoundingClientRect()
-        return bounds.left >= tablistBounds.left && bounds.right <= tablistBounds.right
+        return bounds.left >= tablistBounds.left
+          && bounds.right <= tablistBounds.right
+          && bounds.left >= 0
+          && bounds.right <= window.innerWidth
       }),
     }
   })
 
   expect(geometry).toMatchObject({
-    documentFits: true, dialogFits: true, titleFits: true, tablistFits: true, tabsVisible: true,
+    documentFits: true,
+    dialogFits: true,
+    titleFits: true,
+    tablistFits: true,
+    tabCount: 3,
+    dialogInsideViewport: true,
+    tabsVisible: true,
   })
   expect(geometry.titleLines).toBeGreaterThan(1)
   await dialog.getByRole('tab', { name: 'Review & feedback' }).click()
