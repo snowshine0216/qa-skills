@@ -12,6 +12,11 @@ const V2_COMMON_KEYS = Object.freeze([
   'target_suite', 'definition', 'definition_digest', 'enabled', 'application_state',
   'completeness', 'replay_eligibility', 'actor', 'created_at', 'series_id',
 ])
+const LEGACY_DERIVED_KEYS = Object.freeze([
+  'definition_schema_version', 'kind', 'target_suite', 'definition', 'definition_digest',
+  'completeness', 'replay_eligibility', 'series_id', 'base_case_id', 'base_case_digest',
+  'supersedes_draft_id', 'legacy_source_draft_id', 'rehydration', 'is_latest',
+])
 
 const invalid = message => { throw new Error(`Persisted evaluation draft is invalid: ${message}`) }
 const assertKeys = (record, keys) => {
@@ -25,6 +30,9 @@ const assertText = (value, field) => {
 const canonicalTimestamp = value => {
   try { return typeof value === 'string' && new Date(value).toISOString() === value } catch { return false }
 }
+const sanitizeLegacy = record => Object.fromEntries(
+  Object.entries(record).filter(([key]) => !LEGACY_DERIVED_KEYS.includes(key)),
+)
 
 const validateLegacy = (record, fileDraftId) => {
   if (!DRAFT_ID.test(record.draft_id ?? '') || record.draft_id !== fileDraftId) invalid('legacy filename must equal draft_id')
@@ -35,7 +43,7 @@ const validateLegacy = (record, fileDraftId) => {
     invalid('legacy application_state must be not-enabled')
   }
   if (!canonicalTimestamp(record.created_at)) invalid('legacy created_at must be canonical ISO-8601')
-  return record
+  return sanitizeLegacy(record)
 }
 
 const validateDefinition = (record) => {
@@ -94,10 +102,31 @@ const validateEdges = (records, byId) => {
     if (!predecessor) invalid(`missing predecessor ${record.supersedes_draft_id}`)
     if (predecessor.series_id !== record.series_id) invalid('predecessor belongs to a different series')
     if (record.created_at < predecessor.created_at) invalid('successor created_at precedes its predecessor')
+    if (predecessor.schema_version === 1 && record.legacy_source_draft_id !== predecessor.draft_id) {
+      invalid('schema-v2 bridge must identify its legacy predecessor')
+    }
+    if (predecessor.schema_version === 2 && record.legacy_source_draft_id !== undefined) {
+      invalid('schema-v2 successor cannot identify a legacy source')
+    }
     childCounts.set(predecessor.draft_id, (childCounts.get(predecessor.draft_id) ?? 0) + 1)
   })
   if ([...childCounts.values()].some(count => count > 1)) invalid('supersession graph contains a fork')
   return childCounts
+}
+
+const revisionOrder = (left, right) => `${left.created_at}\u0000${left.draft_id}`
+  .localeCompare(`${right.created_at}\u0000${right.draft_id}`)
+
+const validateLegacyBridge = (records, byId, seriesId) => {
+  const series = records.filter(record => record.series_id === seriesId)
+  const legacy = series.filter(record => record.schema_version === 1).toSorted(revisionOrder)
+  const v2 = series.filter(record => record.schema_version === 2)
+  if (!legacy.length || !v2.length) return
+  const roots = v2.filter(record => byId.get(record.supersedes_draft_id)?.schema_version !== 2)
+  const latestLegacy = legacy.at(-1)
+  if (roots.length !== 1 || roots[0].supersedes_draft_id !== latestLegacy.draft_id) {
+    invalid('first schema-v2 revision must supersede the latest legacy revision')
+  }
 }
 
 const validateCycles = (records, byId) => {
@@ -121,6 +150,7 @@ export const validateDraftGraph = (records) => {
   validateCycles(records, byId)
   const seriesIds = [...new Set(records.filter(record => record.schema_version === 2).map(record => record.series_id))]
   seriesIds.forEach((seriesId) => {
+    validateLegacyBridge(records, byId, seriesId)
     const tips = records.filter(record => record.schema_version === 2
       && record.series_id === seriesId && !childCounts.has(record.draft_id))
     if (tips.length !== 1) invalid('schema-v2 series must have exactly one latest revision')

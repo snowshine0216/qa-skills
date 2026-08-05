@@ -135,6 +135,10 @@ const activityEffect = record => ({
   application_state: 'not-enabled',
 })
 
+const persistRecordActivity = async (persistActivity, record) => {
+  try { await persistActivity(activityEffect(record)) } catch (error) { throw persistenceError('persist', error) }
+}
+
 export function createEvaluationDraftStore({
   stateRoot, catalog, now = () => new Date().toISOString(), identity = randomUUID,
   persistActivity = async () => null, afterDraftPersisted = async () => {},
@@ -169,10 +173,11 @@ export function createEvaluationDraftStore({
       const records = await recordsWithContext(cases)
       const latest = latestDraftInSeries(records, draftSeriesId(input))
       if (sameSaveEffect(input, latest)) {
-        try { await persistActivity(activityEffect(latest)) } catch (error) { throw persistenceError('persist', error) }
+        await persistRecordActivity(persistActivity, latest)
         return Object.freeze({ ...latest, is_latest: true })
       }
       const transition = assertDraftTransition(input, records)
+      if (latest?.schema_version === 2) await persistRecordActivity(persistActivity, latest)
       const record = createDraftRevision({
         input, draftId: safeDraftId(identity()), createdAt: now(),
         legacySourceDraftId: transition.legacySourceDraftId,
@@ -183,7 +188,7 @@ export function createEvaluationDraftStore({
         }
         await writeExclusive(root, `${record.draft_id}.json`, record)
         await afterDraftPersisted({ record })
-        await persistActivity(activityEffect(record))
+        await persistRecordActivity(persistActivity, record)
       } catch (error) {
         throw persistenceError('persist', error)
       }

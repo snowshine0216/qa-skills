@@ -117,6 +117,15 @@ interaction, and curated visual evidence preserved before merge.
   `docs/stage-evidence/knowledge-dashboard-workflow-s2/fix-round-1/`. The clean
   final repository gate passed 18,041 tests with 12 skipped, plus all isolation,
   Bats, and cleanup checks.
+- Stage 2 Task 4 review round 2 sanitizes schema-v2 provenance and derived
+  fields from legacy-v1 records before identity/latest derivation. A mixed
+  legacy/v2 series is valid only when its first v2 revision supersedes the
+  deterministic latest legacy root, and `legacy_source_draft_id` is now
+  required exactly for a v1 predecessor and forbidden for a v2 predecessor.
+- Successor saves now reconcile the current v2 predecessor's stable Activity
+  event after transition validation but before draft-ID allocation or durable
+  successor write. Failed reconciliation leaves no successor; exact retries
+  retain one immutable revision and one idempotent Activity event.
 
 ## Remaining tasks
 
@@ -228,6 +237,14 @@ merge to `main`, and continuous execution without intermediate stops.
 | Stage 2 Task 4 review round 1 | browser target | `npx playwright test tools/knowledge-dashboard/test/browser/designParity.browser.test.mjs --grep 'PW-EVAL-011|PW-EVAL-012' --project=MX-01 --workers=1` | PASS — 2 tests |
 | Stage 2 Task 4 review round 1 | headed interaction | Playwright CLI, isolated fixture server, desktop 1440×1000 and mobile 390×844 | PASS — Phase 0/4.5 template switching, disabled save, and durable Activity evidence inspected and preserved |
 | Stage 2 Task 4 review round 1 | final A5 | `npm test` | PASS — 1,527 Vitest files passed/1 skipped; 18,041 tests passed/12 skipped; 12 isolation suites; 153 Bats checks; 13 cleanup checks |
+| Stage 2 Task 4 review round 2 | red | Focused graph-provenance and predecessor-Activity tests | EXPECTED FAIL — all 6 new regressions failed against the prior implementation |
+| Stage 2 Task 4 review round 2 | focused green | Draft store plus catalog, consumers, and server | PASS — store 21/21; combined 4 files, 53/53 |
+| Stage 2 Task 4 review round 2 | A1 | `npx vitest run skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/test/evaluationCaseDefinition.test.mjs` | PASS — 19/19 |
+| Stage 2 Task 4 review round 2 | A2 | Retrieval selector compatibility command from the plan | PASS — 2 files, 8/8 |
+| Stage 2 Task 4 review round 2 | A3 | Draft/API persistence command from the plan | PASS — 3 files, 50/50 |
+| Stage 2 Task 4 review round 2 | A4 | `git diff --check` | PASS — exit 0 |
+| Stage 2 Task 4 review round 2 | A5 diagnostics | First two `npm test` attempts plus isolated reproductions | Existing async evaluation cleanup emitted one unhandled rejection after 18,047 passing assertions; its exact test passed alone 1/1 in 215 ms. The next run hit the known `feedback_fsync` 35,005 ms load timeout; its exact test passed alone 1/1 in 126 ms. |
+| Stage 2 Task 4 review round 2 | final A5 | Fresh serial `npm test` | PASS — 1,527 Vitest files passed/1 skipped; 18,047 tests passed/12 skipped; 12 isolation suites; 153 Bats checks; 13 cleanup checks |
 
 ## Next command
 

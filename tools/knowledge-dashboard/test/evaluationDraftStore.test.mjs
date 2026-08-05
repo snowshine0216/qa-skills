@@ -49,6 +49,11 @@ const makeCatalog = ({ cases = [
   { case_id: 'P0-document-object', suite: 'phase0', definition: phase0Definition(), definition_digest: definitionDigest(phase0Definition()) },
   { case_id: 'XF-BCIN-8211-error-dismiss', suite: 'phase45', definition: phase45Definition(), definition_digest: definitionDigest(phase45Definition()) },
 ] } = {}) => Object.freeze({ list: async () => ({ cases }) })
+const legacyDraft = (draftId, createdAt, overrides = {}) => ({
+  schema_version: 1, draft_id: draftId, case_id: 'P0-document-object', suite: 'phase0',
+  query: 'legacy query', enabled: false, application_state: 'not-enabled', created_at: createdAt,
+  ...overrides,
+})
 const setup = async ({ catalog = makeCatalog(), identities = ['draft-001', 'draft-002', 'draft-003'], storeOptions = {} } = {}) => {
   const root = await mkdtemp(join(tmpdir(), 'evaluation-draft-store-'))
   roots.push(root)
@@ -384,6 +389,105 @@ describe('evaluation draft store', () => {
     await expect(legacy.store.list()).rejects.toMatchObject({ code: 'EVALUATION_PERSISTENCE_FAILED', statusCode: 500 })
   })
 
+  it('sanitizes schema-v2 provenance fields from inspectable legacy records', async () => {
+    const { root, store } = await setup()
+    const draftRoot = join(root, 'state', 'evaluation-drafts')
+    await mkdir(draftRoot, { recursive: true })
+    await writeFile(join(draftRoot, 'legacy-forged.json'), `${JSON.stringify(legacyDraft(
+      'legacy-forged', '2026-08-04T10:00:00.000Z', {
+        supersedes_draft_id: 'legacy-other', series_id: 'new:phase45:forged',
+        legacy_source_draft_id: 'legacy-other', definition_schema_version: 1,
+        definition: phase45Definition(), definition_digest: definitionDigest(phase45Definition()),
+        completeness: 'complete', replay_eligibility: { eligible: true, refusal: null },
+        kind: 'new', target_suite: 'phase45', base_case_id: 'forged',
+        base_case_digest: `sha256:${'0'.repeat(64)}`,
+      },
+    ))}\n`)
+
+    const [legacy] = await store.list()
+    expect(legacy).toMatchObject({
+      draft_id: 'legacy-forged', kind: 'edit', target_suite: 'phase0',
+      series_id: 'edit:phase0:P0-document-object', completeness: 'legacy-incomplete', is_latest: true,
+    })
+    expect(legacy).not.toHaveProperty('supersedes_draft_id')
+    expect(legacy).not.toHaveProperty('legacy_source_draft_id')
+    expect(legacy).not.toHaveProperty('definition')
+    expect(legacy).not.toHaveProperty('definition_digest')
+    expect(legacy).not.toHaveProperty('base_case_digest')
+  })
+
+  it('rejects an unlinked first schema-v2 root alongside legacy revisions in the same series', async () => {
+    const { root, store } = await setup()
+    await store.save({
+      kind: 'edit', base_case_id: 'P0-document-object',
+      expected_base_digest: definitionDigest(phase0Definition()),
+      definition: phase0Definition(), actor: 'qa-operator',
+    })
+    const draftRoot = join(root, 'state', 'evaluation-drafts')
+    await writeFile(join(draftRoot, 'legacy-root.json'), `${JSON.stringify(
+      legacyDraft('legacy-root', '2026-08-04T10:00:00.000Z'),
+    )}\n`)
+
+    await expect(store.list()).rejects.toMatchObject({ code: 'EVALUATION_PERSISTENCE_FAILED', statusCode: 500 })
+  })
+
+  it('requires the first schema-v2 revision to supersede the deterministic latest legacy root', async () => {
+    const { root, store } = await setup()
+    const draftRoot = join(root, 'state', 'evaluation-drafts')
+    await mkdir(draftRoot, { recursive: true })
+    await writeFile(join(draftRoot, 'legacy-old.json'), `${JSON.stringify(
+      legacyDraft('legacy-old', '2026-08-03T10:00:00.000Z'),
+    )}\n`)
+    await store.save({
+      kind: 'edit', base_case_id: 'P0-document-object',
+      expected_base_digest: definitionDigest(phase0Definition()), supersedes_draft_id: 'legacy-old',
+      definition: phase0Definition(), actor: 'qa-operator',
+    })
+    await writeFile(join(draftRoot, 'legacy-latest.json'), `${JSON.stringify(
+      legacyDraft('legacy-latest', '2026-08-04T10:00:00.000Z'),
+    )}\n`)
+
+    await expect(store.list()).rejects.toMatchObject({ code: 'EVALUATION_PERSISTENCE_FAILED', statusCode: 500 })
+  })
+
+  it('requires exact legacy-source provenance on a schema-v2 bridge from a legacy predecessor', async () => {
+    const { root, store } = await setup()
+    const draftRoot = join(root, 'state', 'evaluation-drafts')
+    await mkdir(draftRoot, { recursive: true })
+    await writeFile(join(draftRoot, 'legacy-root.json'), `${JSON.stringify(
+      legacyDraft('legacy-root', '2026-08-04T10:00:00.000Z'),
+    )}\n`)
+    const bridge = await store.save({
+      kind: 'edit', base_case_id: 'P0-document-object',
+      expected_base_digest: definitionDigest(phase0Definition()), supersedes_draft_id: 'legacy-root',
+      definition: phase0Definition(), actor: 'qa-operator',
+    })
+    const bridgePath = join(draftRoot, `${bridge.draft_id}.json`)
+    const record = JSON.parse(await readFile(bridgePath, 'utf8'))
+    const { legacy_source_draft_id: omitted, ...withoutLegacySource } = record
+    expect(omitted).toBe('legacy-root')
+    await writeFile(bridgePath, `${JSON.stringify(withoutLegacySource)}\n`)
+
+    await expect(store.list()).rejects.toMatchObject({ code: 'EVALUATION_PERSISTENCE_FAILED', statusCode: 500 })
+  })
+
+  it('forbids legacy-source provenance when the predecessor is schema-v2', async () => {
+    const { root, store } = await setup()
+    const first = await store.save({
+      kind: 'new', target_suite: 'phase0', actor: 'qa-operator',
+      definition: { ...phase0Definition(), case_id: 'P0-v2-chain' },
+    })
+    const second = await store.save({
+      kind: 'new', target_suite: 'phase0', actor: 'qa-operator', supersedes_draft_id: first.draft_id,
+      definition: { ...first.definition, query: 'schema-v2 successor' },
+    })
+    const path = join(root, 'state', 'evaluation-drafts', `${second.draft_id}.json`)
+    const record = JSON.parse(await readFile(path, 'utf8'))
+    await writeFile(path, `${JSON.stringify({ ...record, legacy_source_draft_id: first.draft_id })}\n`)
+
+    await expect(store.list()).rejects.toMatchObject({ code: 'EVALUATION_PERSISTENCE_FAILED', statusCode: 500 })
+  })
+
   it('rejects symlinked and unexpected-type draft entries without reading outside the state root', async () => {
     const escaped = await setup()
     const draftRoot = join(escaped.root, 'state', 'evaluation-drafts')
@@ -444,6 +548,54 @@ describe('evaluation draft store', () => {
       .rejects.toMatchObject({ code: 'DRAFT_SUPERSESSION_STALE', statusCode: 409 })
     expect(await store.list()).toHaveLength(1)
     expect(await journal.read()).toHaveLength(1)
+  })
+
+  it('reconciles predecessor Activity before writing a successor and keeps retries idempotent', async () => {
+    const journalRoot = await mkdtemp(join(tmpdir(), 'evaluation-draft-predecessor-activity-'))
+    roots.push(journalRoot)
+    const journal = createJourneyJournal(join(journalRoot, 'journal'), { now: () => '2026-08-05T10:00:09.000Z' })
+    let predecessorFailures = 2
+    const persistActivity = async effect => {
+      if (effect.event_id === 'journey:evaluation-draft:draft-a' && predecessorFailures > 0) {
+        predecessorFailures -= 1
+        throw new Error('injected predecessor Activity failure')
+      }
+      return journal.append(effect)
+    }
+    const { store } = await setup({
+      identities: ['draft-a', 'draft-b'],
+      storeOptions: { persistActivity, now: () => '2026-08-05T10:00:01.000Z' },
+    })
+    const firstBody = {
+      kind: 'new', target_suite: 'phase45', actor: 'qa-operator',
+      definition: { ...phase45Definition(), case_id: 'XF-predecessor-activity' },
+    }
+
+    await expect(store.save(firstBody)).rejects.toMatchObject({ code: 'EVALUATION_PERSISTENCE_FAILED' })
+    const [first] = await store.list()
+    expect(first.draft_id).toBe('draft-a')
+    expect(await journal.read()).toEqual([])
+
+    const secondBody = {
+      ...firstBody, supersedes_draft_id: first.draft_id,
+      definition: { ...firstBody.definition, query: 'successor query' },
+    }
+    await expect(store.save(secondBody)).rejects.toMatchObject({ code: 'EVALUATION_PERSISTENCE_FAILED' })
+    expect((await store.list()).map(record => record.draft_id)).toEqual(['draft-a'])
+    expect(await journal.read()).toEqual([])
+
+    const second = await store.save(secondBody)
+    const repeated = await store.save(secondBody)
+    expect(repeated.draft_id).toBe(second.draft_id)
+    expect((await store.list()).map(record => record.draft_id)).toEqual(['draft-a', 'draft-b'])
+    expect((await journal.read()).map(event => event.event_id)).toEqual([
+      'journey:evaluation-draft:draft-a', 'journey:evaluation-draft:draft-b',
+    ])
+
+    await expect(store.save({ ...secondBody, definition: { ...secondBody.definition, query: 'stale fork' } }))
+      .rejects.toMatchObject({ code: 'DRAFT_SUPERSESSION_STALE', statusCode: 409 })
+    expect(await store.list()).toHaveLength(2)
+    expect(await journal.read()).toHaveLength(2)
   })
 
   it('uses the governed catalog read boundary without changing either suite file', async () => {
