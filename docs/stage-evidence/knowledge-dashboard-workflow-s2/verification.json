@@ -4,7 +4,7 @@
   "branch": "codex/knowledge-dashboard-evaluation-domain-s2",
   "tested_application_commit": "58c0721593173be0926fed54ae6dc2f43bb69814",
   "base_commit": "ed1ac490e192ccacb514858513c950a8aa8afe35",
-  "pull_request_url": null,
+  "pull_request_url": "https://github.com/xuyin_mstr/qa-skills/pull/650",
   "result": "pass",
   "automated": [
     {

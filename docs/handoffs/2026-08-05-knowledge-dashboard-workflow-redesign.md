@@ -301,6 +301,6 @@ merge to `main`, and continuous execution without intermediate stops.
 
 ## Next command
 
-Open the Stage 2 pull request from `codex/knowledge-dashboard-evaluation-domain-s2`,
-review it against the preserved manifest, merge it to `main`, and run the
+Merge reviewer-clean Stage 2 pull request
+[#650](https://github.com/xuyin_mstr/qa-skills/pull/650), then run the
 post-merge smoke before starting Stage 3.
