@@ -49,7 +49,7 @@ interaction, and curated visual evidence preserved before merge.
   overflow: long proposal IDs wrap, all three tabs remain visible, and the
   Review & feedback control is reachable without horizontal scrolling.
 - Stage 1 Tasks 1–5 are implemented and reviewer-clean at tested build
-  `6126d0fcc2739a32230b6de24fa90e0549ec6966`. The final A1–A5 gate passed,
+  `775e79f47b8c6a2effc0f46f2afb42cee621b4e9`. The final A1–A5 gate passed,
   and all four exact-build screenshots were inspected and copied to
   `docs/stage-evidence/knowledge-dashboard-workflow-s1/` with checksums and
   provenance in `manifest.md`.
@@ -61,11 +61,10 @@ interaction, and curated visual evidence preserved before merge.
 
 ## Remaining Stage 1 tasks
 
-1. Review the complete Stage 1 branch.
-2. Open and merge the Stage 1 pull request to `main`.
-3. Run the Stage 1 post-merge smoke and attach its preserved output to the
+1. Open and merge the Stage 1 pull request to `main`.
+2. Run the Stage 1 post-merge smoke and attach its preserved output to the
    merged pull request.
-4. Start Stage 2 from the updated `origin/main`.
+3. Start Stage 2 from the updated `origin/main`.
 
 ## Deviations and decisions
 
@@ -105,13 +104,13 @@ merge to `main`, and continuous execution without intermediate stops.
 | Stage 1 Task 4 review round 5 | visual/interaction | Playwright CLI headed, 390×844, light theme, exact `proposal:2dad…c9e2` | PASS — title wrapped to three lines; all tabs visible; Review & feedback opened; inspected `output/playwright/knowledge-dashboard-workflow/round-5/` screenshots |
 | Stage 1 Task 4 review round 5 | browser matrix | `npx playwright test tools/knowledge-dashboard/test/browser/dashboard.browser.test.mjs tools/knowledge-dashboard/test/browser/designParity.browser.test.mjs tools/knowledge-dashboard/test/browser/finalReview.browser.test.mjs --workers=1` | PASS — 703 tests, zero retries |
 | Stage 1 Task 4 review round 5 | full verify | `npm test` | PASS — 1,523 Vitest files and 17,989 tests; 12 isolation suites; 153 Bats checks; 13 cleanup checks |
-| Stage 1 Task 5 | visual capture | `bash skills/strategy-knowledge/scripts/run.sh dashboard --port 4319` plus fresh `playwright-cli -s=stage1final` snapshots and screenshots at 1440×1000 dark and 390×844 light | PASS — Inventory, needs-review candidate content, and corrected mobile modal captured from exact build `6126d0fc`; all images directly inspected |
-| Stage 1 Task 5 | feedback capture | Real dashboard at build `6126d0fc` with committed deterministic fixture; UI submissions for processed, rejected, current system, and draft | PASS — all four persisted feedback and explicitly retained their original status; inspected contact sheet is `docs/stage-evidence/knowledge-dashboard-workflow-s1/feedback-statuses.png` |
+| Stage 1 Task 5 refresh | visual capture | `bash skills/strategy-knowledge/scripts/run.sh dashboard --port 4319` plus fresh `playwright-cli -s=stage1refresh` snapshots and screenshots at 1440×1000 dark and 390×844 light | PASS — all curated images recaptured from exact reviewer-clean build `775e79f4`; needs-review visibly includes source title, artifact ID, source snapshot/digest, and body source path; all images directly inspected |
+| Stage 1 Task 5 refresh | feedback capture | Real dashboard at build `775e79f4` with committed deterministic fixture; UI submissions for processed, rejected, current system, and draft | PASS — all four persisted feedback and explicitly retained their original status; contact sheet regenerated and inspected |
 | Stage 1 Task 5 A1 | verify | `npx vitest run skills/strategy-knowledge/scripts/test/corpus/publishProposal.test.mjs` | PASS — 1 file, 20 tests |
-| Stage 1 Task 5 A2 | verify | `npx vitest run tools/knowledge-dashboard/test/knowledgeInventory.test.mjs tools/knowledge-dashboard/test/readers.test.mjs tools/knowledge-dashboard/test/server.test.mjs` | PASS — 3 files, 30 tests |
-| Stage 1 Task 5 A3 | verify | `npx vitest run tools/knowledge-dashboard/test/browser/knowledgeOpsContract.test.mjs tools/knowledge-dashboard/test/browser/knowledgeOpsFixture.test.mjs tools/knowledge-dashboard/test/browser/knowledgeOpsOracle.test.mjs && npx playwright test tools/knowledge-dashboard/test/browser/dashboard.browser.test.mjs tools/knowledge-dashboard/test/browser/designParity.browser.test.mjs tools/knowledge-dashboard/test/browser/finalReview.browser.test.mjs --workers=1` | PASS — 3 static files, 12 tests; 703 browser tests, zero retries |
+| Stage 1 Task 5 A2 | verify | `npx vitest run tools/knowledge-dashboard/test/knowledgeInventory.test.mjs tools/knowledge-dashboard/test/readers.test.mjs tools/knowledge-dashboard/test/server.test.mjs` | PASS — superseded by final-review-fix verification below: 3 files, 32 tests |
+| Stage 1 Task 5 A3 | verify | `npx vitest run tools/knowledge-dashboard/test/browser/knowledgeOpsContract.test.mjs tools/knowledge-dashboard/test/browser/knowledgeOpsFixture.test.mjs tools/knowledge-dashboard/test/browser/knowledgeOpsOracle.test.mjs && npx playwright test tools/knowledge-dashboard/test/browser/dashboard.browser.test.mjs tools/knowledge-dashboard/test/browser/designParity.browser.test.mjs tools/knowledge-dashboard/test/browser/finalReview.browser.test.mjs --workers=1` | PASS — superseded by final-review-fix verification below: 3 static files, 12 tests; 705 browser tests, zero failures |
 | Stage 1 Task 5 A4 | verify | `git diff --check` | PASS — exit 0 |
-| Stage 1 Task 5 A5 | verify | `npm test` | PASS — 1,523 Vitest files and 17,989 tests; 12 isolation suites; 153 Bats checks; 13 cleanup checks |
+| Stage 1 Task 5 A5 | verify | `npm test` | PASS — superseded by final-review-fix verification below: 1,523 Vitest files and 17,993 tests; 12 isolation suites; 153 Bats checks; 13 cleanup checks |
 | Stage 1 final review fixes | red — status | `npx vitest run tools/knowledge-dashboard/test/knowledgeInventory.test.mjs` | EXPECTED FAIL — 1 blank-status regression failed; 9 existing tests passed |
 | Stage 1 final review fixes | red — provenance | `npx vitest run tools/knowledge-dashboard/test/readers.test.mjs tools/knowledge-dashboard/test/browser/knowledgeOpsOracle.test.mjs` | EXPECTED FAIL — reader and renderer provenance regressions failed; 8 existing tests passed |
 | Stage 1 final review fixes | red — deferred modal | `npx vitest run tools/knowledge-dashboard/test/artifactModalController.test.mjs` | EXPECTED FAIL — close and switch transitions failed; 10 existing tests passed |
@@ -128,5 +127,4 @@ merge to `main`, and continuous execution without intermediate stops.
 
 ## Next command
 
-Run the complete Stage 1 branch review against the integration base, then ship
-the Stage 1 pull request to `main`.
+Ship the reviewer-clean Stage 1 pull request to `main`.

@@ -2,7 +2,7 @@
 
 ## Build identity
 
-- Tested stage head: `6126d0fcc2739a32230b6de24fa90e0549ec6966`
+- Tested stage head: `775e79f47b8c6a2effc0f46f2afb42cee621b4e9`
 - Branch: `codex/knowledge-dashboard-inventory-s1`
 - Runtime: Node.js 25.8.1
 - Browser driver: `playwright-cli` 0.1.8 with Chrome
@@ -24,9 +24,9 @@ statuses without mutating configured knowledge.
 | File | Source output | SHA-256 | Viewport | Theme | Inspection verdict |
 |---|---|---|---|---|---|
 | `inventory-desktop-dark.png` | `output/playwright/knowledge-dashboard-workflow/stage-1/inventory-desktop-dark.png` | `ad9b68d60f670ea4a6d4ea29a80ac55a47b5aacb73fe1458bdbee8726359527d` | 1440×1000 | dark | PASS — Draft is visible in the summary and rows, Needs update is absent, controls and rows align, and document width equals viewport width. |
-| `needs-review-content.png` | `output/playwright/knowledge-dashboard-workflow/stage-1/needs-review-content.png` | `5b8fabf07872151d9b78d1b2903f97dcbea6fbd6abae71076c570a9002497fcf` | 1440×1000 | dark | PASS — Knowledge content is selected; Candidate publication precedes bounded source JSON; target, digest, and body-path origin are visible; Summary is absent; Close owns focus; dialog and page do not overflow. |
+| `needs-review-content.png` | `output/playwright/knowledge-dashboard-workflow/stage-1/needs-review-content.png` | `9a1158c04adaa59d61250b6eb7b22dad5df4904937db217d1ae8bca1a43ad8f1` | 1440×1000 | dark | PASS — Knowledge content is selected; Candidate publication is primary; Source artifact title, Source artifact ID, Source snapshot/digest, and Body source path are all visible; bounded source JSON remains below; Summary is absent; Close owns focus; dialog and page do not overflow. |
 | `feedback-statuses.png` | `output/playwright/knowledge-dashboard-workflow/stage-1/feedback-statuses.png` | `3426d61653c3bbcf2c7dd172d3c014c4facf013c394ef511b941ab132077ef40` | 1258×1108 contact sheet from four 1200×900 real-browser captures | dark | PASS — processed, rejected, current system, and draft submissions show the same append-only feedback success semantics; every panel states the original status remains unchanged and no knowledge or governance state changed. |
-| `artifact-mobile-light.png` | `output/playwright/knowledge-dashboard-workflow/stage-1/artifact-mobile-light.png` | `28c599c0cdad1acccd380e9c12e9cf29522dd467b73fdb45b89a428a43878041` | 390×844 | light | PASS — the dialog is bounded at x=8..386, page and dialog have zero horizontal overflow, exactly three tabs fit inside the viewport, Knowledge content is selected, and Close is visible and focused. |
+| `artifact-mobile-light.png` | `output/playwright/knowledge-dashboard-workflow/stage-1/artifact-mobile-light.png` | `b7f657788868e4fa59a762e19ee404656ddabab0c68fa3ffafe620572cc65f6b` | 390×844 | light | PASS — the dialog is bounded at x=8..386, page and dialog have zero horizontal overflow, exactly three tabs fit inside the viewport, Knowledge content is selected, provenance content remains readable, and Close is visible and focused. |
 
 ## Capture commands and interaction sequence
 
@@ -34,29 +34,29 @@ All interactions used fresh `playwright-cli snapshot` output after navigation or
 a major state change. The exact session initialization was:
 
 ```bash
-playwright-cli -s=stage1final delete-data
-playwright-cli -s=stage1final open http://127.0.0.1:4319/ --browser=chrome
-playwright-cli -s=stage1final resize 1440 1000
-playwright-cli -s=stage1final snapshot --filename=output/playwright/knowledge-dashboard-workflow/stage-1/final-inventory.yml
+playwright-cli -s=stage1refresh delete-data
+playwright-cli -s=stage1refresh open http://127.0.0.1:4319/ --browser=chrome
+playwright-cli -s=stage1refresh resize 1440 1000
+playwright-cli -s=stage1refresh snapshot --filename=output/playwright/knowledge-dashboard-workflow/stage-1/refresh-inventory.yml
 ```
 
 The three direct application captures used:
 
 ```bash
-playwright-cli -s=stage1final screenshot --filename=output/playwright/knowledge-dashboard-workflow/stage-1/inventory-desktop-dark.png
-playwright-cli -s=stage1final select e61 needs-review
-playwright-cli -s=stage1final snapshot --filename=output/playwright/knowledge-dashboard-workflow/stage-1/final-needs-review-list.yml
-playwright-cli -s=stage1final click e741
-playwright-cli -s=stage1final snapshot --filename=output/playwright/knowledge-dashboard-workflow/stage-1/final-needs-review-open.yml
-playwright-cli -s=stage1final screenshot --filename=output/playwright/knowledge-dashboard-workflow/stage-1/needs-review-content.png
-playwright-cli -s=stage1final click e1092
-playwright-cli -s=stage1final snapshot --filename=output/playwright/knowledge-dashboard-workflow/stage-1/final-after-close.yml
-playwright-cli -s=stage1final click e1134
-playwright-cli -s=stage1final resize 390 844
-playwright-cli -s=stage1final snapshot --filename=output/playwright/knowledge-dashboard-workflow/stage-1/final-mobile-list.yml
-playwright-cli -s=stage1final click e1401
-playwright-cli -s=stage1final snapshot --filename=output/playwright/knowledge-dashboard-workflow/stage-1/final-mobile-open.yml
-playwright-cli -s=stage1final screenshot --filename=output/playwright/knowledge-dashboard-workflow/stage-1/artifact-mobile-light.png
+playwright-cli -s=stage1refresh screenshot --filename=output/playwright/knowledge-dashboard-workflow/stage-1/inventory-desktop-dark.png
+playwright-cli -s=stage1refresh select e61 needs-review
+playwright-cli -s=stage1refresh snapshot --filename=output/playwright/knowledge-dashboard-workflow/stage-1/refresh-needs-review-list.yml
+playwright-cli -s=stage1refresh click e741
+playwright-cli -s=stage1refresh snapshot --filename=output/playwright/knowledge-dashboard-workflow/stage-1/refresh-needs-review-open.yml
+playwright-cli -s=stage1refresh screenshot --filename=output/playwright/knowledge-dashboard-workflow/stage-1/needs-review-content.png
+playwright-cli -s=stage1refresh click e1092
+playwright-cli -s=stage1refresh snapshot --filename=output/playwright/knowledge-dashboard-workflow/stage-1/refresh-after-close.yml
+playwright-cli -s=stage1refresh click e1153
+playwright-cli -s=stage1refresh resize 390 844
+playwright-cli -s=stage1refresh snapshot --filename=output/playwright/knowledge-dashboard-workflow/stage-1/refresh-mobile-list.yml
+playwright-cli -s=stage1refresh click e1420
+playwright-cli -s=stage1refresh snapshot --filename=output/playwright/knowledge-dashboard-workflow/stage-1/refresh-mobile-open.yml
+playwright-cli -s=stage1refresh screenshot --filename=output/playwright/knowledge-dashboard-workflow/stage-1/artifact-mobile-light.png
 ```
 
 For feedback, the server was restarted on port 4319 with
@@ -70,18 +70,18 @@ and snapshots remain under the source output directory. The four raw images
 were placed unchanged into the contact-sheet HTML and captured with:
 
 ```bash
-playwright-cli -s=stage1final goto http://127.0.0.1:4322/
-playwright-cli -s=stage1final resize 1258 1040
-playwright-cli -s=stage1final snapshot --filename=output/playwright/knowledge-dashboard-workflow/stage-1/final-feedback-statuses-sheet.yml
-playwright-cli -s=stage1final run-code "async page => { await page.screenshot({ path: 'output/playwright/knowledge-dashboard-workflow/stage-1/feedback-statuses.png', fullPage: true, animations: 'disabled', caret: 'hide', scale: 'css' }) }"
+playwright-cli -s=stage1refresh goto http://127.0.0.1:4322/
+playwright-cli -s=stage1refresh resize 1258 1040
+playwright-cli -s=stage1refresh snapshot --filename=output/playwright/knowledge-dashboard-workflow/stage-1/refresh-feedback-statuses-sheet.yml
+playwright-cli -s=stage1refresh run-code "async page => { await page.screenshot({ path: 'output/playwright/knowledge-dashboard-workflow/stage-1/feedback-statuses.png', fullPage: true, animations: 'disabled', caret: 'hide', scale: 'css' }) }"
 ```
 
 ## Automated verification
 
 | Gate | Result | Preserved output |
 |---|---|---|
-| A1 — publisher/candidate parity | PASS — 1 file, 20 tests | `output/playwright/knowledge-dashboard-workflow/stage-1/A1-publish-proposal.txt` |
-| A2 — inventory and feedback API | PASS — 3 files, 30 tests | `output/playwright/knowledge-dashboard-workflow/stage-1/A2-inventory-feedback-api.txt` |
-| A3 — static/browser contracts | PASS — 3 static files, 12 tests; 703 browser tests, zero retries | `output/playwright/knowledge-dashboard-workflow/stage-1/A3-static-browser.txt` |
-| A4 — formatting | PASS — `git diff --check` exit 0 | `output/playwright/knowledge-dashboard-workflow/stage-1/A4-git-diff-check.txt` |
-| A5 — repository suite | PASS — 1,523 Vitest files, 17,989 tests; 12 isolation suites; 153 Bats checks; 13 cleanup checks | `output/playwright/knowledge-dashboard-workflow/stage-1/A5-npm-test.txt` |
+| A1 — publisher/candidate parity | PASS — 1 file, 20 tests | Final-review-fix command ledger in `docs/handoffs/2026-08-05-knowledge-dashboard-workflow-redesign.md` |
+| A2 — inventory and feedback API | PASS — 3 files, 32 tests | Final-review-fix command ledger in `docs/handoffs/2026-08-05-knowledge-dashboard-workflow-redesign.md` |
+| A3 — static/browser contracts | PASS — 3 static files, 12 tests; 705 browser tests, zero failures | Final-review-fix command ledger in `docs/handoffs/2026-08-05-knowledge-dashboard-workflow-redesign.md` |
+| A4 — formatting | PASS — `git diff --check` exit 0 | Final-review-fix command ledger in `docs/handoffs/2026-08-05-knowledge-dashboard-workflow-redesign.md` |
+| A5 — repository suite | PASS — 1,523 Vitest files, 17,993 tests; 12 isolation suites; 153 Bats checks; 13 cleanup checks | Final-review-fix command ledger in `docs/handoffs/2026-08-05-knowledge-dashboard-workflow-redesign.md` |
