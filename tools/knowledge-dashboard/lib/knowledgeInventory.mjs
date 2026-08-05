@@ -19,7 +19,9 @@ const categoryFor = record => {
   return 'domain'
 }
 
-const normalizedStatus = record => STATUS[record.status] ?? record.status ?? 'draft'
+const normalizedStatus = record => typeof record.status === 'string' && !record.status.trim()
+  ? 'draft'
+  : STATUS[record.status] ?? record.status ?? 'draft'
 
 const normalizeRecord = record => {
   const category = categoryFor(record)

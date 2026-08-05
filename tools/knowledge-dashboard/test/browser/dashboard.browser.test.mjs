@@ -222,6 +222,78 @@ test('artifact feedback keeps a newer edit when an older request completes', asy
   expect(submitted.note).toBe('Original pending feedback.')
 })
 
+test('artifact feedback completion survives closing its modal', async ({ page }) => {
+  let releaseResponse
+  let observeRequest
+  const responseGate = new Promise(resolveResponse => { releaseResponse = resolveResponse })
+  const requestSeen = new Promise(resolveRequest => { observeRequest = resolveRequest })
+  await page.route('**/api/feedback', async route => {
+    if (route.request().method() !== 'POST') return route.continue()
+    observeRequest(route.request().postDataJSON())
+    await responseGate
+    return route.continue()
+  })
+  await openDashboard(page)
+  await page.locator('.inventory-row').filter({ hasText: 'session-timeout-handling' }).first().click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('tab', { name: 'Review & feedback' }).click()
+  await dialog.getByRole('textbox', { name: 'Required feedback' }).fill('Persist after modal close.')
+  await dialog.getByRole('button', { name: 'Submit feedback' }).click()
+  const submitted = await requestSeen
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+
+  const response = page.waitForResponse(value => value.url().endsWith('/api/feedback') && value.request().method() === 'POST')
+  releaseResponse()
+  await response
+
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(page.locator('.notice')).toContainText('Feedback recorded')
+  await page.getByRole('button', { name: 'Activity', exact: true }).click()
+  const persisted = page.locator('.activity-event').filter({ hasText: `Feedback recorded for ${submitted.artifact_id}` })
+    .filter({ hasText: 'Persist after modal close.' })
+  await expect(persisted).toHaveCount(1)
+})
+
+test('artifact feedback completion does not patch a subsequently opened artifact', async ({ page }) => {
+  let releaseResponse
+  let observeRequest
+  const responseGate = new Promise(resolveResponse => { releaseResponse = resolveResponse })
+  const requestSeen = new Promise(resolveRequest => { observeRequest = resolveRequest })
+  await page.route('**/api/feedback', async route => {
+    if (route.request().method() !== 'POST') return route.continue()
+    observeRequest(route.request().postDataJSON())
+    await responseGate
+    return route.continue()
+  })
+  await openDashboard(page)
+  await page.locator('.inventory-row').filter({ hasText: 'session-timeout-handling' }).first().click()
+  let dialog = page.getByRole('dialog')
+  await dialog.getByRole('tab', { name: 'Review & feedback' }).click()
+  await dialog.getByRole('textbox', { name: 'Required feedback' }).fill('Persist after artifact switch.')
+  await dialog.getByRole('button', { name: 'Submit feedback' }).click()
+  await requestSeen
+  await page.keyboard.press('Escape')
+
+  const otherId = 'live:cross_functional/xf_error_dialog_dismiss_must_clear_inflight_loading_state.md'
+  await page.getByRole('searchbox', { name: 'Search inventory' }).fill(otherId)
+  await page.locator('.inventory-row').filter({ hasText: otherId }).click()
+  dialog = page.getByRole('dialog')
+  await expect(dialog.getByRole('heading', { level: 2 })).toHaveText(otherId)
+  await dialog.getByRole('tab', { name: 'Review & feedback' }).click()
+  const otherNote = dialog.getByRole('textbox', { name: 'Required feedback' })
+  await otherNote.fill('Keep this newer artifact draft.')
+
+  const response = page.waitForResponse(value => value.url().endsWith('/api/feedback') && value.request().method() === 'POST')
+  releaseResponse()
+  await response
+
+  await expect(dialog.getByRole('heading', { level: 2 })).toHaveText(otherId)
+  await expect(otherNote).toHaveValue('Keep this newer artifact draft.')
+  await expect(dialog.getByRole('status')).toHaveCount(0)
+  await expect(page.locator('.notice')).toContainText('Feedback recorded')
+})
+
 test('successful dashboard operation clears its prior visible failure', async ({ page }) => {
   await openDashboard(page)
   let attempts = 0

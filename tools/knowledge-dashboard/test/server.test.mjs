@@ -40,7 +40,7 @@ const feedbackRecords = [
   title: `${artifact_id} feedback fixture`, ...(status ? { status } : {}),
 }))
 
-const startFeedbackFixture = async () => {
+const startFeedbackFixture = async (serverOptions = {}) => {
   const root = mkdtempSync(join(tmpdir(), 'knowledge-dashboard-feedback-'))
   const knowledgeRoot = join(root, 'knowledge')
   mkdirSync(join(knowledgeRoot, 'inventory'), { recursive: true })
@@ -54,7 +54,7 @@ const startFeedbackFixture = async () => {
     stateRoot: join(root, 'state'), syncRoot: join(root, 'state', 'sync'),
     evaluationRoot: join(root, 'state', 'evaluation'),
   })
-  const fixtureServer = await startServer({ testRoots: roots, port: 0, syncMode: 'fixture' })
+  const fixtureServer = await startServer({ testRoots: roots, port: 0, syncMode: 'fixture', ...serverOptions })
   return { root, knowledgeRoot, server: fixtureServer, baseUrl: `http://127.0.0.1:${fixtureServer.address().port}` }
 }
 
@@ -280,6 +280,63 @@ describe('knowledge dashboard API', () => {
     expect(conflict.response.status).toBe(409)
     expect(conflict.body.error).toMatch(/conflict/i)
     expect((await fetch(`${baseUrl}/api/publish`, { method: 'POST', headers })).status).toBe(404)
+  })
+
+  it('reconciles a durable feedback claim after the artifact changes before Activity retry', async () => {
+    let failOnce = true
+    const fixture = await startFeedbackFixture({
+      feedbackRequestOptions: {
+        afterFeedbackPersisted: async () => {
+          if (!failOnce) return
+          failOnce = false
+          throw new Error('injected after feedback persistence')
+        },
+      },
+    })
+    const fixtureJson = async (path, options) => {
+      const response = await fetch(`${fixture.baseUrl}${path}`, options)
+      return { response, body: await response.json() }
+    }
+    const headers = { 'content-type': 'application/json', origin: fixture.baseUrl }
+    try {
+      const before = (await fixtureJson('/api/artifacts/draft/preview')).body
+      const payload = {
+        request_id: randomUUID(), artifact_id: 'draft', artifact_digest: before.digest,
+        reviewer: 'inventory-reviewer', note: 'Complete this exact durable request.',
+      }
+      const first = await fixtureJson('/api/feedback', { method: 'POST', headers, body: JSON.stringify(payload) })
+      expect(first.response.status).toBe(400)
+      expect(first.body.error).toContain('injected after feedback persistence')
+
+      const artifactPath = join(fixture.knowledgeRoot, 'domain', 'draft.md')
+      writeFileSync(artifactPath, 'artifact changed after feedback persistence\n')
+      const changedBytes = readFileSync(artifactPath)
+      const retry = await fixtureJson('/api/feedback', { method: 'POST', headers, body: JSON.stringify(payload) })
+      expect(retry.response.status).toBe(201)
+      expect(retry.body).toMatchObject({
+        event: { event_id: `feedback:${payload.request_id}` },
+        activity_event: { event_id: `journey:feedback:${payload.request_id}` },
+        deduplicated: true,
+      })
+      expect(readFileSync(artifactPath)).toEqual(changedBytes)
+
+      const feedback = (await fixtureJson('/api/feedback')).body.events
+        .filter(event => event.artifact_id === payload.artifact_id)
+      const activity = (await fixtureJson('/api/journey')).body.events
+        .filter(event => event.type === 'artifact.feedback' && event.artifact_id === payload.artifact_id)
+      expect(feedback).toHaveLength(1)
+      expect(activity).toHaveLength(1)
+
+      const conflict = await fixtureJson('/api/feedback', {
+        method: 'POST', headers, body: JSON.stringify({ ...payload, note: 'Different request body.' }),
+      })
+      expect(conflict.response.status).toBe(409)
+      expect(readFileSync(artifactPath)).toEqual(changedBytes)
+      expect((await fixtureJson('/api/feedback')).body.events.filter(event => event.artifact_id === payload.artifact_id)).toHaveLength(1)
+    } finally {
+      await new Promise(resolveClose => fixture.server.close(resolveClose))
+      rmSync(fixture.root, { recursive: true, force: true })
+    }
   })
 
   it('persists feedback for every inventory status without changing knowledge or governance', async () => {

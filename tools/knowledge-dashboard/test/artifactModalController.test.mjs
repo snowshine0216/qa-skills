@@ -84,6 +84,40 @@ describe('artifact feedback request lifecycle', () => {
     expect(state.feedback).toEqual([])
   })
 
+  it('merges a completed request globally after its artifact modal closes', () => {
+    const saved = { event: { event_id: 'event-closed', artifact_id: artifact.artifact_id } }
+    const state = { artifacts: [artifact], feedback: [], journey: [], message: '', modalStack: [] }
+
+    const next = applyArtifactFeedbackSuccess({
+      state, saved, journey: [{ event_id: 'journey-closed' }],
+      submittedArtifact: artifact, submittedRequestId: 'request-closed',
+    })
+
+    expect(next.modalStack).toEqual([])
+    expect(next.feedback).toEqual([saved.event])
+    expect(next.journey).toEqual([{ event_id: 'journey-closed' }])
+    expect(next.message).toContain('draft status is unchanged')
+  })
+
+  it('does not patch a newly opened artifact when an older request completes', () => {
+    const otherArtifact = { artifact_id: 'domain:other', digest: 'sha256:other', status: 'processed' }
+    const otherSession = { requestId: 'request-other', note: 'Other note.', error: '', saved: null }
+    const modal = { id: 'artifact', artifact: otherArtifact, feedbackSession: otherSession, tab: 'review' }
+    const saved = { event: { event_id: 'event-old', artifact_id: artifact.artifact_id } }
+    const state = { artifacts: [artifact, otherArtifact], feedback: [], journey: [], message: '', modalStack: [modal] }
+
+    const next = applyArtifactFeedbackSuccess({
+      state, saved, journey: [{ event_id: 'journey-old' }],
+      submittedArtifact: artifact, submittedRequestId: 'request-old',
+      feedbackSession: { requestId: 'request-old', note: 'Old note.', error: '', saved },
+    })
+
+    expect(next.modalStack.at(-1)).toEqual(modal)
+    expect(next.feedback).toEqual([saved.event])
+    expect(next.journey).toEqual([{ event_id: 'journey-old' }])
+    expect(next.message).toContain('draft status is unchanged')
+  })
+
   it('commits failure and retries one intent with the same exact request', async () => {
     const requests = []
     const sessions = []

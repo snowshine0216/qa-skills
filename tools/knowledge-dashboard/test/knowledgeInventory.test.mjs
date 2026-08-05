@@ -76,6 +76,17 @@ describe('repository knowledge inventory', () => {
     expect(recordsWithUnrecognizedStatuses.map(item => item.feedback_allowed)).toEqual([true, true, true, true])
   })
 
+  it('normalizes empty status text to draft while preserving unknown non-empty text verbatim', () => {
+    const normalized = normalizeInventory([
+      { artifact_id: 'empty', kind: 'live-article', status: '' },
+      { artifact_id: 'whitespace', kind: 'live-article', status: ' \t\n ' },
+      { artifact_id: 'unknown', kind: 'live-article', status: ' future-state ' },
+    ])
+
+    expect(normalized.map(item => item.status)).toEqual(['draft', 'draft', ' future-state '])
+    expect(normalized.map(item => item.searchable)).toEqual([false, false, false])
+  })
+
   it('sorts predictably and preserves only a still-visible explicit selection', () => {
     const byTitle = selectInventory(inventory, { query: '', status: 'all', type: 'all', sort: 'title', includeSystem: false, selectedArtifactId: 'advanced-sort' })
     expect(byTitle.items.map(item => item.title)).toEqual([...byTitle.items.map(item => item.title)].sort((a, b) => a.localeCompare(b)))

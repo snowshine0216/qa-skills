@@ -88,6 +88,17 @@ const publishClaim = async (root, record) => {
   }
 }
 
+const readClaim = async (root, record) => {
+  try {
+    const existing = JSON.parse(await readFile(join(root, `${record.request_id}.json`), 'utf8'))
+    if (existing.payload_digest !== record.payload_digest) throw conflictError(existing, record)
+    return Object.freeze(existing)
+  } catch (error) {
+    if (error.code === 'ENOENT') return null
+    throw error
+  }
+}
+
 const feedbackEffect = (request, claim) => ({
   ...request, action: 'feedback', event_id: claim.feedback_event_id,
 })
@@ -105,9 +116,14 @@ export function createFeedbackRequestStore({
   afterClaimPersisted = async () => {}, afterFeedbackPersisted = async () => {},
   now = () => new Date().toISOString(),
 }) {
-  const submit = async input => {
+  const submit = async (input, { validateNew } = {}) => {
     const request = canonicalRequest(input)
-    const claim = await publishClaim(root, claimRecord(request, now()))
+    const candidate = claimRecord(request, now())
+    const existing = await readClaim(root, candidate)
+    if (!existing) await validateNew?.(request)
+    const claim = existing
+      ? { record: existing, deduplicated: true }
+      : await publishClaim(root, candidate)
     await afterClaimPersisted({ request, claim: claim.record })
     const event = await persistFeedback(feedbackEffect(request, claim.record))
     await afterFeedbackPersisted({ request, claim: claim.record, event })

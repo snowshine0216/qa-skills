@@ -53,6 +53,11 @@ interaction, and curated visual evidence preserved before merge.
   and all four exact-build screenshots were inspected and copied to
   `docs/stage-evidence/knowledge-dashboard-workflow-s1/` with checksums and
   provenance in `manifest.md`.
+- The Stage 1 complete-branch review's four blocking findings are fixed: a
+  durable feedback claim now reconciles after the artifact changes, proposal
+  provenance is explicit, deferred feedback completion is safe after modal
+  close or artifact switch, and blank statuses normalize to `draft`. The fresh
+  final gate passes 705 browser tests and 17,993 Vitest tests.
 
 ## Remaining Stage 1 tasks
 
@@ -107,6 +112,19 @@ merge to `main`, and continuous execution without intermediate stops.
 | Stage 1 Task 5 A3 | verify | `npx vitest run tools/knowledge-dashboard/test/browser/knowledgeOpsContract.test.mjs tools/knowledge-dashboard/test/browser/knowledgeOpsFixture.test.mjs tools/knowledge-dashboard/test/browser/knowledgeOpsOracle.test.mjs && npx playwright test tools/knowledge-dashboard/test/browser/dashboard.browser.test.mjs tools/knowledge-dashboard/test/browser/designParity.browser.test.mjs tools/knowledge-dashboard/test/browser/finalReview.browser.test.mjs --workers=1` | PASS — 3 static files, 12 tests; 703 browser tests, zero retries |
 | Stage 1 Task 5 A4 | verify | `git diff --check` | PASS — exit 0 |
 | Stage 1 Task 5 A5 | verify | `npm test` | PASS — 1,523 Vitest files and 17,989 tests; 12 isolation suites; 153 Bats checks; 13 cleanup checks |
+| Stage 1 final review fixes | red — status | `npx vitest run tools/knowledge-dashboard/test/knowledgeInventory.test.mjs` | EXPECTED FAIL — 1 blank-status regression failed; 9 existing tests passed |
+| Stage 1 final review fixes | red — provenance | `npx vitest run tools/knowledge-dashboard/test/readers.test.mjs tools/knowledge-dashboard/test/browser/knowledgeOpsOracle.test.mjs` | EXPECTED FAIL — reader and renderer provenance regressions failed; 8 existing tests passed |
+| Stage 1 final review fixes | red — deferred modal | `npx vitest run tools/knowledge-dashboard/test/artifactModalController.test.mjs` | EXPECTED FAIL — close and switch transitions failed; 10 existing tests passed |
+| Stage 1 final review fixes | red — deferred browser | `npx playwright test tools/knowledge-dashboard/test/browser/dashboard.browser.test.mjs --workers=1 --grep 'survives closing\|subsequently opened'` | EXPECTED FAIL — close completion lost its global success state; switch passed |
+| Stage 1 final review fixes | red — durable retry | `npx vitest run tools/knowledge-dashboard/test/server.test.mjs --testNamePattern 'reconciles a durable feedback claim'` | EXPECTED FAIL — failure hook was not wired, so the first request returned 201 instead of the injected partial failure |
+| Stage 1 final review fixes | focused green | Inventory, reader/oracle, controller, server-reconciliation, and deferred browser commands above | PASS — 10 inventory, 10 reader/oracle, 12 controller, 1 server, and 2 browser tests |
+| Stage 1 final review fixes A1 | verify | `npx vitest run skills/strategy-knowledge/scripts/test/corpus/publishProposal.test.mjs` | PASS — 1 file, 20 tests |
+| Stage 1 final review fixes A2 | verify | `npx vitest run tools/knowledge-dashboard/test/knowledgeInventory.test.mjs tools/knowledge-dashboard/test/readers.test.mjs tools/knowledge-dashboard/test/server.test.mjs` | PASS — 3 files, 32 tests |
+| Stage 1 final review fixes A3 | verify | `npx vitest run tools/knowledge-dashboard/test/browser/knowledgeOpsContract.test.mjs tools/knowledge-dashboard/test/browser/knowledgeOpsFixture.test.mjs tools/knowledge-dashboard/test/browser/knowledgeOpsOracle.test.mjs` | PASS — 3 files, 12 tests |
+| Stage 1 final review fixes A3 | diagnostic browser | Exact Stage 1 Playwright command | 704/705 passed — the new assertion counted prior Activity rows for the shared artifact; production behavior passed and the assertion was narrowed to its unique note |
+| Stage 1 final review fixes A3 | fresh browser verify | `npx playwright test tools/knowledge-dashboard/test/browser/dashboard.browser.test.mjs tools/knowledge-dashboard/test/browser/designParity.browser.test.mjs tools/knowledge-dashboard/test/browser/finalReview.browser.test.mjs --workers=1` | PASS — 705 tests in a fresh process, zero failures |
+| Stage 1 final review fixes A4 | verify | `git diff --check` | PASS — exit 0 |
+| Stage 1 final review fixes A5 | verify | `npm test` | PASS — 1,523 Vitest files passed with 1 skipped; 17,993 tests passed with 12 skipped; 12 isolation suites; 153 Bats checks; 13 cleanup checks |
 
 ## Next command
 

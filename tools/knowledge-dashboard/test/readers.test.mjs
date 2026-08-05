@@ -67,6 +67,10 @@ describe('dashboard readers over the committed corpus', () => {
       candidate_content: expect.any(String),
       candidate_digest: expect.stringMatching(/^sha256:[a-f0-9]{64}$/),
       body_source: expect.stringMatching(/^body-(path|preview)$/),
+      body_source_path: expect.any(String),
+      source_artifact_title: expect.any(String),
+      source_artifact_id: expect.any(String),
+      source_snapshot: expect.stringMatching(/^sha256:[a-f0-9]{64}$/),
     })
   })
 

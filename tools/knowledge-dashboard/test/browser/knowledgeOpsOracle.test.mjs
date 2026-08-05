@@ -85,6 +85,9 @@ describe('artifact detail rendering oracle', () => {
         body_source: 'body-preview',
         body_source_path: 'staging/missing.md',
         fallback_reason: 'ENOENT',
+        source_artifact_title: 'Original fixture source',
+        source_artifact_id: 'source:fixture@v3',
+        source_snapshot: `sha256:${'c'.repeat(64)}`,
       },
     }))
 
@@ -93,6 +96,14 @@ describe('artifact detail rendering oracle', () => {
     expect(html.indexOf('Candidate publication')).toBeLessThan(html.indexOf('Bounded source proposal JSON'))
     expect(html).toContain('Preview fallback used')
     expect(html).toContain('ENOENT')
+    expect(html).toContain('Source artifact title')
+    expect(html).toContain('Original fixture source')
+    expect(html).toContain('Source artifact ID')
+    expect(html).toContain('source:fixture@v3')
+    expect(html).toContain('Source snapshot / digest')
+    expect(html).toContain(`sha256:${'c'.repeat(64)}`)
+    expect(html).toContain('Body source path')
+    expect(html).toContain('staging/missing.md')
     expect(html).toContain('&lt;script&gt;alert(1)&lt;/script&gt;')
     expect(html).not.toContain('<script>alert(1)</script>')
   })

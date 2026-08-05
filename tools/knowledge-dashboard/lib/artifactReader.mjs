@@ -120,8 +120,15 @@ export function createArtifactReader(context) {
         ? await readConfinedPreview(context.knowledgeRoot, artifact.path, { maxBytes: REVIEW_MAX_BYTES })
         : preview
       if (proposalPreview.truncated) throw new Error(`Staging proposal exceeds the ${REVIEW_MAX_BYTES} bytes limit`)
-      promotionPreview = await resolveCandidatePublication({
-        knowledgeRoot: context.knowledgeRoot, proposal: JSON.parse(proposalPreview.bytes.toString('utf8')),
+      const proposal = JSON.parse(proposalPreview.bytes.toString('utf8'))
+      const resolved = await resolveCandidatePublication({
+        knowledgeRoot: context.knowledgeRoot, proposal,
+      })
+      promotionPreview = Object.freeze({
+        ...resolved,
+        source_artifact_title: proposal.source?.title ?? null,
+        source_artifact_id: proposal.source?.artifact_id ?? null,
+        source_snapshot: proposal.source_snapshot ?? artifact.source_snapshot ?? null,
       })
     }
     return {

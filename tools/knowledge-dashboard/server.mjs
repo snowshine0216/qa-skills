@@ -58,7 +58,7 @@ const assertMutation = request => {
 
 const routeSegments = pathname => pathname.split('/').filter(Boolean).map(decodeURIComponent)
 
-async function createContext({ roots, syncMode }) {
+async function createContext({ roots, syncMode, feedbackRequestOptions = {} }) {
   const config = JSON.parse(await readFile(join(roots.configRoot, 'confluence-sources.json'), 'utf8'))
   const configured = config.sources.map(source => ({ source_id: source.id, release: source.pilot_release }))
   const adapter = syncMode === 'fixture' ? createFixtureSyncAdapter() : createCliSyncAdapter({ roots })
@@ -74,6 +74,7 @@ async function createContext({ roots, syncMode }) {
   const evaluationRegistry = await createEvaluationRunRegistry({ roots, adapter: evaluationAdapter, journal: governance.journal, operationLock })
   const feedbackRoot = join(roots.stateRoot, 'feedback')
   const feedbackRequests = createFeedbackRequestStore({
+    ...feedbackRequestOptions,
     root: join(feedbackRoot, 'requests'),
     persistFeedback: input => appendFeedback(feedbackRoot, input),
     persistActivity: governance.journal.append,
@@ -197,9 +198,12 @@ async function mutationRoute(request, response, url, parts, context) {
   }
   if (url.pathname === '/api/feedback') {
     if (!exactKeys(body, ['request_id', 'artifact_id', 'artifact_digest', 'reviewer', 'note'])) throw new Error('Feedback contains unknown fields')
-    const current = await context.artifacts.inventoryPreview(body.artifact_id)
-    if (current.digest !== body.artifact_digest) throw new Error('Artifact digest is stale')
-    return json(response, 201, await context.feedbackRequests.submit(body))
+    return json(response, 201, await context.feedbackRequests.submit(body, {
+      validateNew: async requestBody => {
+        const current = await context.artifacts.inventoryPreview(requestBody.artifact_id)
+        if (current.digest !== requestBody.artifact_digest) throw new Error('Artifact digest is stale')
+      },
+    }))
   }
   return json(response, 404, { error: 'Not found' })
 }
@@ -224,8 +228,8 @@ async function handler(request, response, context) {
 
 const resolveServerRoots = testRoots => testRoots ?? createDashboardRoots({ codeRoot: join(TOOL_ROOT, '..', '..') })
 
-export async function startServer({ testRoots, port = 4319, syncMode = 'cli' } = {}) {
-  const context = await createContext({ roots: resolveServerRoots(testRoots), syncMode })
+export async function startServer({ testRoots, port = 4319, syncMode = 'cli', feedbackRequestOptions } = {}) {
+  const context = await createContext({ roots: resolveServerRoots(testRoots), syncMode, feedbackRequestOptions })
   const server = createServer((request, response) => void handler(request, response, context))
   await new Promise((resolve, reject) => { server.once('error', reject); server.listen(port, '127.0.0.1', resolve) })
   return server

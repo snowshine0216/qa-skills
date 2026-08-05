@@ -64,15 +64,23 @@ export const createArtifactFeedbackSubmitter = ({ api, reviewer }) => async ({ a
 
 const mergeFeedback = (events, event) => [...events.filter(item => item.event_id !== event.event_id), event]
 
-export const applyArtifactFeedbackSuccess = ({ state, saved, journey, feedbackSession }) => {
+export const applyArtifactFeedbackSuccess = ({
+  state, saved, journey, feedbackSession, submittedArtifact, submittedRequestId,
+}) => {
   const modal = state.modalStack.at(-1)
-  const completedSession = feedbackSession ?? completeArtifactFeedback(modal.feedbackSession, saved)
-  return replaceTopModal({
+  const sourceArtifact = submittedArtifact ?? modal?.artifact
+  const requestId = submittedRequestId ?? feedbackSession?.requestId ?? modal?.feedbackSession?.requestId
+  const next = {
     ...state,
     feedback: mergeFeedback(state.feedback, saved.event),
     journey,
-    message: `Feedback recorded; ${modal.artifact.status} status is unchanged.`,
-  }, { ...modal, feedbackSession: completedSession })
+    message: `Feedback recorded; ${sourceArtifact?.status ?? 'artifact'} status is unchanged.`,
+  }
+  const matches = modal?.artifact?.artifact_id === sourceArtifact?.artifact_id
+    && modal?.feedbackSession?.requestId === requestId
+  if (!matches) return next
+  const completedSession = feedbackSession ?? completeArtifactFeedback(modal.feedbackSession, saved)
+  return replaceTopModal(next, { ...modal, feedbackSession: completedSession })
 }
 
 const applyReviewSuccess = ({ state, result, journey }) => {
@@ -128,7 +136,10 @@ export const createArtifactModalController = ({ api, getState, setState, draw, a
         if (value.phase === 'success') {
           const currentSession = getState().modalStack.at(-1)?.feedbackSession
           const feedbackSession = currentSession?.requestId === value.session.requestId ? value.session : currentSession
-          commit(applyArtifactFeedbackSuccess({ state: getState(), saved: value.saved, journey: value.journey, feedbackSession }))
+          commit(applyArtifactFeedbackSuccess({
+            state: getState(), saved: value.saved, journey: value.journey, feedbackSession,
+            submittedArtifact: modal.artifact, submittedRequestId: value.session.requestId,
+          }))
           return
         }
         if (value.phase !== 'failure' || isCurrentModalRequest(value.session.requestId)) patch({ feedbackSession: value.session })
