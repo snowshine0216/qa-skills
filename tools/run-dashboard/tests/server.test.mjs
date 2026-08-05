@@ -1130,6 +1130,155 @@ describe('which report you are looking at', () => {
       expect(body.provenance.differences).toEqual([])
     })
 
+    it('projects live relocation lineage over a fresh legacy committed artifact ledger', async () => {
+      const sourcePath = join(runDir2(), 'context', 'review_delta_BCIN-9999_phase5a_r1.md')
+      const relocatedTo = `${sourcePath}.rejected-20260804_160841Z`
+      mkdirSync(join(runDir2(), 'context'), { recursive: true })
+      writeFileSync(relocatedTo, '# rejected delta', 'utf8')
+      const io = (path, present, relocation = null, declared = true) => ({
+        schema_version: 1,
+        kind: 'io',
+        ts: '2026-08-04T16:08:41.000Z',
+        run_id: null,
+        stage: 'phase5a',
+        attempt: 1,
+        direction: 'out',
+        path,
+        sha256: null,
+        bytes: null,
+        declared,
+        present,
+        relocated_to: relocation,
+      })
+      const stage = (lifecycle) => ({
+        schema_version: 1,
+        kind: 'stage',
+        ts: '2026-08-04T16:08:41.000Z',
+        run_id: null,
+        stage: 'phase5a',
+        attempt: 1,
+        lifecycle,
+        reason: null,
+        error: null,
+      })
+      writeFileSync(join(runDir2(), 'trace.jsonl'), [
+        stage('open'),
+        io(sourcePath, false),
+        io(sourcePath, false, relocatedTo),
+        io(sourcePath, false),
+        io(relocatedTo, true, null, false),
+        stage('close'),
+      ].map(JSON.stringify).join('\n') + '\n', 'utf8')
+      writeFileSync(join(runDir2(), 'cost_events.jsonl'), [
+        { kind: 'start', stage: 'phase5a', attempt: 1, timestamp: '2026-08-04T16:08:41.000Z', lifecycle: 'open' },
+        { kind: 'end', stage: 'phase5a', attempt: 1, timestamp: '2026-08-04T16:08:42.000Z', lifecycle: 'close' },
+      ].map(JSON.stringify).join('\n') + '\n', 'utf8')
+      const recomputed = await recomputedFor(RUN2)
+      const legacySource = {
+        ...recomputed.artifacts.find((row) => row.path === sourcePath),
+        relocated_to: null,
+        missing: true,
+        // Genuine legacy committed rows predate attempt-scoped output state.
+        // JSON serialization drops this key, forcing the live overlay to
+        // restore it from the immutable trace.
+        state_key: undefined,
+      }
+      commit({
+        ...committedLike(recomputed, recomputed.completeness),
+        artifacts: recomputed.artifacts.map((row) => ({
+          ...(row.path === sourcePath ? legacySource : row),
+          declared: row.origin === 'declared',
+        })),
+        stages: recomputed.phases.map((stage) => stage.stage === 'phase5a' ? {
+          ...stage,
+          attempts: stage.attempts.map((attempt) => ({
+            ...attempt,
+            artifacts: { ...attempt.artifact_counts, declared_out: 3, missing_out: 3 },
+            llm_calls: attempt.llm_counts,
+          })),
+        } : {
+          ...stage,
+          attempts: stage.attempts.map((attempt) => ({
+            ...attempt,
+            artifacts: attempt.artifact_counts,
+            llm_calls: attempt.llm_counts,
+          })),
+        }),
+        metrics: {
+          ...Object.fromEntries(recomputed.metrics.map((row) => [row.id, {
+            measurable: row.measurable,
+            value: row.value,
+            reason: row.reason,
+          }])),
+          artifacts_missing: { measurable: true, value: 1, reason: null },
+        },
+      })
+
+      const body = await detailFor(RUN2)
+      expect(body.source).toBe('on_disk')
+      expect(body.detail.artifacts.find((row) => row.path === sourcePath)).toMatchObject({
+        artifact_state: 'relocated', relocated_to: relocatedTo, missing: false,
+      })
+      expect(body.detail.phases.find((row) => row.stage === 'phase5a').attempts[0].artifact_counts)
+        .toMatchObject({ declared_out: 1, missing_out: 0 })
+      expect(body.detail.metrics.find((row) => row.id === 'artifacts_missing'))
+        .toMatchObject({ measurable: true, value: 0 })
+
+      rmSync(relocatedTo)
+      const deleted = await detailFor(RUN2)
+      expect(deleted.detail.artifacts.find((row) => row.path === sourcePath)).toMatchObject({
+        artifact_state: 'missing_required', relocation_present: false, missing: true,
+      })
+      expect(deleted.detail.metrics.find((row) => row.id === 'artifacts_missing'))
+        .toMatchObject({ measurable: true, value: 1 })
+      expect(deleted.detail.completeness).toMatchObject({ verdict: 'fail', evaluated: true })
+      const deletedPhase = deleted.detail.phases.find((row) => row.stage === 'phase5a')
+      expect(deletedPhase.attempts[0].artifact_counts)
+        .toMatchObject({ missing_out: 1 })
+      expect(deletedPhase.outstanding_count).toBe(1)
+    })
+
+    it('does not let a committed dangling relocation pointer suppress a real missing output', async () => {
+      const sourcePath = join(runDir2(), 'context', 'review_delta_BCIN-9999_phase5a_r1.md')
+      mkdirSync(join(runDir2(), 'context'), { recursive: true })
+      writeFileSync(join(runDir2(), 'trace.jsonl'), JSON.stringify({
+        schema_version: 1,
+        kind: 'io',
+        ts: '2026-08-04T16:08:41.000Z',
+        run_id: null,
+        stage: 'phase5a',
+        attempt: 1,
+        direction: 'out',
+        path: sourcePath,
+        sha256: null,
+        bytes: null,
+        declared: true,
+        present: false,
+        relocated_to: `${sourcePath}.rejected-missing`,
+      }) + '\n', 'utf8')
+      const recomputed = await recomputedFor(RUN2)
+      commit({
+        ...committedLike(recomputed, { verdict: 'pass', evaluated: true, reason: null, violations: [] }),
+        artifacts: recomputed.artifacts.map((row) => row.path === sourcePath ? {
+          ...row,
+          declared: true,
+          relocation_present: true,
+          missing: false,
+        } : { ...row, declared: row.origin === 'declared' }),
+        metrics: { artifacts_missing: { measurable: true, value: 0, reason: null } },
+      })
+
+      const body = await detailFor(RUN2)
+      expect(body.detail.artifacts.find((row) => row.path === sourcePath)).toMatchObject({
+        artifact_state: 'missing_required',
+        relocation_present: false,
+        missing: true,
+      })
+      expect(body.detail.metrics.find((row) => row.id === 'artifacts_missing'))
+        .toMatchObject({ measurable: true, value: 1 })
+      expect(body.detail.completeness).toMatchObject({ verdict: 'fail', evaluated: true })
+    })
+
     it('carries provenance on the stamped fixture, and none on a recompute', async () => {
       expect((await detailFor(RUN_ID)).provenance.stamped).toBe(true)
       expect((await detailFor(RUN2)).provenance).toBeNull()

@@ -16,8 +16,8 @@ export function artifactStateTag(ctx, artifact) {
   const artifactState = artifact.artifact_state || (artifact.missing ? 'missing_required' : 'present')
   const stateClass = artifactState === 'missing_required' ? 'red'
     : artifactState === 'present' ? 'green'
-      : artifactState === 'skipped' ? 'amber' : null
-  return tag(ctx, artifactState, stateClass)
+      : artifactState === 'skipped' || artifactState === 'relocated' ? 'amber' : null
+  return tag(ctx, artifactState === 'relocated' ? 'relocated/rejected' : artifactState, stateClass)
 }
 
 export function artifactApplicabilityText(ctx, artifact) {
@@ -29,6 +29,7 @@ export function artifactApplicabilityText(ctx, artifact) {
       : null
   return [
     ownership,
+    artifact.relocated_to ? 'relocated to: ' + artifact.relocated_to : null,
     artifact.artifact_state_source ? 'state source: ' + artifact.artifact_state_source : null,
     artifact.applicability_reason ? 'reason: ' + artifact.applicability_reason : null,
     artifact.activation_condition || causality.activation_condition

@@ -19,9 +19,8 @@
 // "paused for a subagent" apart from "crashed leaving the stage open" without
 // widening the closed four-verb stage lifecycle or touching cost_events, which
 // must stay byte-stable as the gate's independent oracle.
-// Every record is built through lib/run-trace/events.mjs. A hand-rolled object
-// literal that failed validateRecord would be REFUSED by the writer, and the
-// refusal itself counts as a trace loss.
+// Every record is built through lib/run-trace/events.mjs; invalid hand-rolled
+// records are refused by the writer and count as trace loss.
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { nowIso } from '../../../../../lib/json-io.mjs'
@@ -36,10 +35,10 @@ import { resolveReadablePhasePrerequisiteFiles } from '../promptDrafting/phasePa
 import { inspectTracePath } from './materializedInputTrace.mjs'
 import { refreshArtifactLookupLifecycle } from '../artifact/artifactLookupLifecycle.mjs'
 import { beginArtifactCapture, captureArtifactOutputs } from '../../../../../lib/run-trace/artifactCapture.mjs'
+import { reconcileProducerArtifacts } from './producerArtifactReconciliation.mjs'
 export { traceMaterializedInput } from './materializedInputTrace.mjs'
 
 export const SPAWN_PAUSE_STEP = 'spawn_pause'
-
 const PAUSE_REASON = 'stage paused for a subagent; the resumed process closes it. SPAWN_MANIFEST:'
 
 function describeError(error) {
@@ -187,6 +186,7 @@ export async function endPhaseTrace(ctx, error) {
   if (!error) await refreshArtifactLookupLifecycle(ctx)
   await closeOpenLlmCalls(ctx.runDir, { phaseId: ctx.stage, attempt: ctx.attempt, stageFailed: Boolean(error) })
   await captureArtifactOutputs(ctx.runDir, { stage: ctx.stage, attempt: ctx.attempt })
+  await reconcileProducerArtifacts(ctx.runDir, { phaseId: ctx.stage, attempt: ctx.attempt })
 }
 
 /**

@@ -5,12 +5,13 @@ import { buildIoRecord } from '../../../../../lib/run-trace/events.mjs'
 import { appendTrace } from '../../../../../lib/run-trace/writer.mjs'
 import { resolveTraceAttempt } from '../workflowState/phaseLifecycle.mjs'
 
-export function inspectTracePath(path) {
+export function inspectTracePath(path, { maxHashBytes = Number.POSITIVE_INFINITY } = {}) {
   try {
+    const bytes = statSync(path).size
     return {
       present: true,
-      bytes: statSync(path).size,
-      sha256: createHash('sha256').update(readFileSync(path)).digest('hex'),
+      bytes,
+      sha256: bytes <= maxHashBytes ? createHash('sha256').update(readFileSync(path)).digest('hex') : null,
     }
   } catch {
     return { present: false, bytes: null, sha256: null }

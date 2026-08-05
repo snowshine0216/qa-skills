@@ -1,3 +1,14 @@
+## [0.16.22.0] - 2026-08-05
+
+### Added
+
+- **Future producer artifacts reconcile at phase close.** Pre-existing resume outputs, every Phase 6 preservation audit, Phase 7 companions, supplied Phase 0 frames, and post-finalization suggestions receive append-only producer evidence without declaring absent conditional files.
+
+### Fixed
+
+- **Relocation truth is consistent from trace to screen.** Attempt-scoped relocation chains require a present terminal destination; canonical recreation, dangling/deleted destinations, phase counts, missing metrics, and completeness verdicts now agree.
+- **Resume and suggestion tracing is bounded and idempotent.** Producer reconciliation detects pause-time changes with capped fingerprints, while Phase 7 output tracing distinguishes absent from unreadable files and avoids duplicate evidence for unchanged bytes.
+
 ## [0.16.21.0] - 2026-08-05
 
 ### Added

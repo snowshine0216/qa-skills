@@ -4,7 +4,7 @@
 // Fire-and-forget: any failure logs a warning and exits 0 to never fail the
 // parent run.sh flow.
 
-import { appendFile, access, mkdir, readFile, writeFile } from 'node:fs/promises'
+import { appendFile, mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import {
   buildStartEvent,
@@ -25,6 +25,7 @@ import { buildSuggestionManifest } from '../../../../../lib/cost-tracker/suggest
 import { runGithubIssuesStage } from '../../../../../lib/github-issue-creator/stageRunner.mjs'
 import { buildStageFileMap } from './costHookBridge.mjs'
 import { isMainModule } from '../../../../../lib/isMainModule.mjs'
+import { suggestionArtifactReadiness, tracePhase7Output } from './suggestionArtifactTrace.mjs'
 import {
   readTask,
   readEvents,
@@ -94,11 +95,13 @@ async function cmdSuggest(runDir, runId) {
   // Idempotent: if the suggester has already written its output, don't
   // re-emit SPAWN_MANIFEST — otherwise run.sh would loop forever on resume.
   const suggestionsPath = join(runDir, 'improvement_suggestions.md')
-  try {
-    await access(suggestionsPath)
+  const readiness = await suggestionArtifactReadiness(runDir, suggestionsPath)
+  if (readiness === 'unreadable') return
+  if (readiness === 'present') {
+    await tracePhase7Output(runDir, suggestionsPath)
     process.stdout.write(`SUGGESTIONS_READY: ${suggestionsPath}\n`)
     return
-  } catch { /* file missing — build manifest below */ }
+  }
 
   const manifest = buildSuggestionManifest({
     skillName: 'qa-plan-orchestrator',
@@ -109,6 +112,7 @@ async function cmdSuggest(runDir, runId) {
   })
   const manifestPath = join(runDir, 'suggestion_manifest.json')
   await writeFile(manifestPath, JSON.stringify(manifest, null, 2), 'utf8')
+  await tracePhase7Output(runDir, manifestPath)
   process.stdout.write(`SPAWN_MANIFEST: ${manifestPath}\n`)
 }
 

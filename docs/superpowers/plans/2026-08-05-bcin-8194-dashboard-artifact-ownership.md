@@ -96,6 +96,8 @@ The operator subsequently authorized commit, push, PR creation, and merging each
 
 **Branch:** `codex/bcin-8194-dashboard-artifact-ownership-s1`
 
+**Landed:** PR [#642](https://github.com/xuyin_mstr/qa-skills/pull/642), merge commit `1d2c7e6110f81229fad50ce472a3c7f635f71bd2`.
+
 **Files touched:**
 
 - `skills/qa-plan-orchestrator/scripts/lib/cli/phaseArtifactOwnership.mjs`
@@ -218,23 +220,23 @@ Projected row shape:
 
 #### Task 2.1 — Reproduce missing deterministic and multi-round outputs
 
-- [ ] Add failing tests for Phase 0 frames, Phase 5a feedback/halt/lint, all Phase 6 audits, and every Phase 7 companion.
-- [ ] Seed Phase 6 rounds 1–3 under one stage attempt and assert all three audits become outputs.
-- [ ] Seed a completed suggestion manifest/output after Phase 7 closes and assert the post-finalization hook records them under Phase 7.
+- [x] Add failing tests for Phase 0 frames, Phase 5a feedback/halt/lint, all Phase 6 audits, and every Phase 7 companion.
+- [x] Seed Phase 6 rounds 1–3 under one stage attempt and assert all three audits become outputs.
+- [x] Seed a completed suggestion manifest/output after Phase 7 closes and assert the post-finalization hook records them under Phase 7.
 
 #### Task 2.2 — Share the ownership contract with forward tracing
 
-- [ ] Use producer-owned resolver functions for known deterministic paths.
-- [ ] Preserve recursive snapshot capture for dynamically named artifacts.
-- [ ] Add a terminal reconciliation that compares changed physical paths with traced outputs and records any producer-owned path that the ordinary declaration table missed.
-- [ ] Do not declare absent conditional outputs merely because a filename pattern exists.
+- [x] Use the pure producer ownership contract for known deterministic paths.
+- [x] Preserve recursive snapshot capture for dynamically named artifacts.
+- [x] Add a terminal reconciliation that compares present physical paths with traced outputs and records any producer-owned path that the ordinary declaration table missed, including files already present at resume.
+- [x] Do not declare absent conditional outputs merely because a filename pattern exists.
 
 #### Task 2.3 — Make relocations first-class ledger state
 
-- [ ] Add a failing artifact-ledger test with the exact sequence: declared missing, relocation to `.rejected-*`, later repeated missing declaration.
-- [ ] Preserve `relocated_to` and prevent a later `present:false` restatement from turning the relocated source into `missing_required`.
-- [ ] Confirm a still-later `present:true` recreation supersedes the relocation and becomes present.
-- [ ] Project the source as `relocated/rejected` and the destination as a declared Phase output.
+- [x] Add a failing artifact-ledger test with the exact sequence: declared missing, relocation to `.rejected-*`, later repeated missing declaration.
+- [x] Preserve `relocated_to` and prevent a later `present:false` restatement from turning the relocated source into `missing_required`.
+- [x] Confirm a still-later `present:true` recreation supersedes the relocation and becomes present.
+- [x] Project the source as `relocated/rejected` and the destination as a present Phase output; fresh runs reconcile the destination as declared at the producing boundary.
 
 Regression sequence:
 
@@ -253,6 +255,10 @@ Regression sequence:
 
 Expected projection: no missing violation; source state `relocated`; destination present under `phase5a`.
 
+**Execution evidence (2026-08-05):** the initial Stage 2 red gate failed nine assertions covering Phase 0 pre-ingested frames, resumed Phase 5a/6/7 artifacts, the exact relocation/restatement/recreation sequence, and both suggestion-hook paths. After implementation and adversarial hardening, the final focused gate passed 421 tests across nine files, the timeout/ratchet follow-up passed 23 tests, and both `ratchet:trace` and `ratchet:qpo` passed (`32` trace calls across `17` modules, zero stale baseline entries). The full repository gate passed 17,890 Vitest tests with 12 skipped, 12 isolation suites, 151 Bats checks with 2 skipped, and 13 cleanup checks. Code review, silent-failure review, and adversarial review all returned PASS. The live read-only BCIN-8194 API returned `source:on_disk`, completeness pass with zero violations, 196 artifacts, 0 undeclared, 0 missing, all six Phase 5a r1 sources as `relocated` with exact `.rejected-*` destinations, all three Phase 6 audits present, all requested Phase 7 companions owned, and all 12 Figma frames under Phase 0. Final browser evidence is saved as `output/playwright/bcin-8194-dashboard-artifact-ownership/s2-final-phase5a-relocations.png`, `s2-final-phase7-outputs.png`, and `s2-final-mobile-relocation.png`; the browser console reported zero errors and zero warnings.
+
+**Verification-depth decision:** mocks/temp runs are sufficient for producer-boundary and reducer invariants because all required archived bytes already exist and the historical run must remain immutable. They are supplemented by the real archived API and browser checks above. A full QPO rerun is unnecessary; Stage 3 still requires the planned minimal real Codex dispatch because receipt provenance cannot be proven by mock data alone.
+
 **Verification — automated (blocking)**
 
 | # | Check | Command | Pass criterion |
@@ -266,7 +272,7 @@ Expected projection: no missing violation; source state `relocated`; destination
 
 | # | What to look at | How to get there | What good looks like | Evidence artifact |
 |---|---|---|---|---|
-| S2-E1 | Phase 5a rejected round | Expand Phase 5a attempt 1 in the archived run | Review notes, review delta, draft, reviewer/refactor output, and audit say relocated/rejected; none says missing required | `output/playwright/bcin-8194-dashboard-artifact-ownership/s2-phase5a-relocations.png` |
+| S2-E1 | Phase 5a rejected round | Expand Phase 5a attempt 1 in the archived run | Review notes, review delta, draft, reviewer/refactor output, and audit say relocated/rejected; none says missing required | `output/playwright/bcin-8194-dashboard-artifact-ownership/s2-final-phase5a-relocations.png` |
 | S2-E2 | Phase 6 internal rounds | Expand Phase 6 | `coverage_preservation_audit_phase6_r1.json`, `r2.json`, and `r3.json` are all visible under Phase 6 | `output/playwright/bcin-8194-dashboard-artifact-ownership/s2-phase6-rounds.png` |
 
 **Coverage map**
