@@ -14,6 +14,9 @@ import { nextStaticCall } from './staticWorkflow.mjs'
 import { writeUsageSidecar } from './usage.mjs'
 import { validatePinnedInputs } from './pinnedInputs.mjs'
 import { finalizeSemanticComparison } from './evaluationFinalization.mjs'
+import {
+  cleanupEvaluationStaging, createEvaluationStaging, ingestEvaluationOutput,
+} from './evaluationStaging.mjs'
 
 const EVALUATORS = Object.freeze(['evaluator-1', 'evaluator-2'])
 const stageFor = (evaluator) => `semantic_${evaluator.replace('-', '_')}`
@@ -43,7 +46,7 @@ function llmRecord(run, manifest, lifecycle, usage = {}) {
     agentName: 'qa-plan-comparator', model: usage.model ?? 'unreported',
     modelSource: usage.model ? 'evaluator-output' : 'harness-default', runtime: 'codex', lifecycle,
     manifestPath: join(manifest.run_dir, manifest.manifest_path), promptPath: join(manifest.run_dir, manifest.prompt_path),
-    outputPath: join(manifest.run_dir, manifest.output_path), receiptRequired: true,
+    outputPath: manifest.staging_output_path, receiptRequired: true,
     receiptStatus: lifecycle === 'dispatched' ? 'pending' : 'verified', tokens: usage.tokens,
     tokenSource: usage.tokenSource, verdict: usage.verdict, reason: 'blind 53-row semantic comparison',
   })
@@ -81,6 +84,7 @@ export async function prepareEvaluation(runDir, evaluator, { seed } = {}) {
   }
   const randomized = randomizeReferences(references, orderSeed)
   const prefix = `semantic-${evaluatorNumber(evaluator)}`
+  const staging = await createEvaluationStaging()
   const inputPaths = EVALUATION_INPUT_PATHS.map((path) => ({ path, sha256: sha256(inputs[path === 'qa_plan_final_candidate.md' ? 'candidate' : path === 'semantic-reference-v4-control.md' ? 'control' : path === 'semantic-evaluator-prompt-v1.md' ? 'prompt' : 'rubric']) }))
   const baseManifest = {
     evaluation_manifest_schema_version: 1, evaluator, trial_id: run.experiment.trial_id,
@@ -91,12 +95,13 @@ export async function prepareEvaluation(runDir, evaluator, { seed } = {}) {
     candidate_sha256: sha256(inputs.candidate), reference_sha256: sha256(inputs.control),
     input_paths: inputPaths,
     prompt_path: `${prefix}.prompt.md`, manifest_path: `${prefix}.manifest.json`, output_path: `${prefix}.output.json`,
+    final_output_path: `${prefix}.output.json`, ...staging,
     usage_sidecar_path: `${prefix}.usage.json`, output_receipt_path: `${prefix}.output-receipt.json`, run_dir: runDir,
   }
   const promptText = buildBlindEvaluationPrompt({
     candidateText: inputs.candidate, references: randomized, evaluatorPrompt: inputs.prompt,
     evaluatorRubric: inputs.rubric, seed: orderSeed,
-    inputPaths: inputPaths.map((row) => join(runDir, row.path)), outputPath: join(runDir, baseManifest.output_path),
+    outputPath: baseManifest.staging_output_path,
   })
   const manifest = { ...baseManifest, rendered_prompt_sha256: sha256(`${promptText}\n`) }
   await Promise.all([
@@ -126,12 +131,21 @@ async function contractViolations(runDir, manifest, output, inputs) {
   return violations
 }
 
-async function rejectEvaluation({ runDir, run, task, manifest, usage, output, violations }) {
+const outputBindings = (manifest, outputSha256 = null) => ({
+  staging_workspace_path: manifest.staging_workspace_path,
+  staging_output_path: manifest.staging_output_path,
+  final_output_path: manifest.output_path,
+  staging_output_sha256: outputSha256,
+  output_sha256: outputSha256,
+})
+
+async function rejectEvaluation({ runDir, run, task, manifest, usage, output, outputSha256, violations }) {
   const stage = stageFor(manifest.evaluator)
   await writeJson(join(runDir, manifest.output_receipt_path), {
     evaluation_receipt_schema_version: 1, status: 'rejected', evaluator: manifest.evaluator, violations,
-    usage_sidecar_path: manifest.usage_sidecar_path,
+    usage_sidecar_path: manifest.usage_sidecar_path, ...outputBindings(manifest, outputSha256),
   })
+  if (outputSha256) await traceFile(runDir, stage, 'out', join(runDir, manifest.output_path))
   await traceFile(runDir, stage, 'out', join(runDir, manifest.usage_sidecar_path))
   await traceFile(runDir, stage, 'out', join(runDir, manifest.output_receipt_path))
   await traceGate(runDir, stage, 'evaluation_output_contract', 'fail', violations)
@@ -151,17 +165,27 @@ export async function completeEvaluation(runDir, evaluator, { runtimeUsage } = {
   const manifest = task.pending_evaluation
   if (!manifest || manifest.evaluator !== evaluator) throw new Error(`pending evaluator mismatch: expected ${manifest?.evaluator ?? 'none'}, received ${evaluator}`)
   const inputs = await evaluationInputs(runDir)
-  const usage = await writeUsageSidecar({ promptPath: join(runDir, manifest.prompt_path), outputPath: join(runDir, manifest.output_path), runtimeUsage, path: join(runDir, manifest.usage_sidecar_path) })
-  let output
-  try { output = await readJson(join(runDir, manifest.output_path)) } catch (error) {
+  let ingested
+  try { ingested = await ingestEvaluationOutput(runDir, manifest) } catch (error) {
+    const usage = await writeUsageSidecar({ promptPath: join(runDir, manifest.prompt_path), outputPath: manifest.staging_output_path, runtimeUsage, path: join(runDir, manifest.usage_sidecar_path) })
     const violations = [`malformed evaluator output: ${error.message}`]
-    await rejectEvaluation({ runDir, run, task, manifest, usage, output: null, violations })
+    await cleanupEvaluationStaging(manifest)
+    await rejectEvaluation({ runDir, run, task, manifest, usage, output: null, outputSha256: null, violations })
+    throw error
+  }
+  await cleanupEvaluationStaging(manifest)
+  const outputSha256 = sha256(ingested.bytes)
+  const usage = await writeUsageSidecar({ promptPath: join(runDir, manifest.prompt_path), outputPath: ingested.finalPath, runtimeUsage, path: join(runDir, manifest.usage_sidecar_path) })
+  let output
+  try { output = JSON.parse(ingested.bytes.toString('utf8')) } catch (error) {
+    const violations = [`malformed evaluator output: ${error.message}`]
+    await rejectEvaluation({ runDir, run, task, manifest, usage, output: null, outputSha256, violations })
     throw error
   }
   const violations = await contractViolations(runDir, manifest, output, inputs)
   const stage = stageFor(evaluator)
   if (violations.length > 0) {
-    await rejectEvaluation({ runDir, run, task, manifest, usage, output, violations })
+    await rejectEvaluation({ runDir, run, task, manifest, usage, output, outputSha256, violations })
     throw new Error(violations.join('; '))
   }
   const receipt = {
@@ -171,7 +195,7 @@ export async function completeEvaluation(runDir, evaluator, { runtimeUsage } = {
     evaluator_rubric_sha256: manifest.evaluator_rubric_sha256, evaluation_bundle_sha256: manifest.evaluation_bundle_sha256,
     rendered_prompt_sha256: manifest.rendered_prompt_sha256,
     candidate_sha256: manifest.candidate_sha256, reference_sha256: manifest.reference_sha256,
-    output_sha256: sha256(await readFile(join(runDir, manifest.output_path))), usage_sidecar_path: manifest.usage_sidecar_path,
+    ...outputBindings(manifest, outputSha256), usage_sidecar_path: manifest.usage_sidecar_path,
   }
   await writeJson(join(runDir, manifest.output_receipt_path), receipt)
   for (const path of [manifest.output_path, manifest.usage_sidecar_path, manifest.output_receipt_path]) await traceFile(runDir, stage, 'out', join(runDir, path))

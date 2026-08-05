@@ -47,11 +47,10 @@ export function blindCandidate(text) {
     .replace(/static-s[456]|dynamic-template-v5/gi, '[identity removed]')
 }
 
-export function buildBlindEvaluationPrompt({ candidateText, references, evaluatorPrompt, evaluatorRubric, inputPaths = [], outputPath }) {
+export function buildBlindEvaluationPrompt({ candidateText, references, evaluatorPrompt, evaluatorRubric, outputPath }) {
   return [
     evaluatorPrompt,
     evaluatorRubric,
-    `Read only these exact absolute benchmark inputs:\n${inputPaths.map((path) => `- ${path}`).join('\n')}`,
     `Write exactly one JSON result to this absolute path: ${outputPath}`,
     'Required output shape:',
     JSON.stringify({

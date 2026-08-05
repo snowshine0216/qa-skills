@@ -81,7 +81,7 @@ async function completeS4Trial(runCli, outputRoot, trialId) {
     const evalIo = io()
     await runCli(['prepare-evaluation', '--run-dir', runDir, '--evaluator', evaluator], evalIo)
     const manifest = JSON.parse(await readFile(evalIo.lines[0].replace('SPAWN_MANIFEST: ', ''), 'utf8'))
-    await writeFile(join(runDir, manifest.output_path), json({
+    await writeFile(manifest.staging_output_path, json({
       evaluator_output_schema_version: 1,
       metadata: { agent_name: 'qa-plan-comparator', model_id: 'gpt-test', reasoning_effort: 'high' },
       verdicts: manifest.reference_ids.map((reference_id) => ({ reference_id, verdict: 'full', rationale: 'covered' })),
@@ -125,15 +125,28 @@ describe('static streamlined v6 CLI harness', () => {
       const manifest = JSON.parse(await readFile(manifestPath, 'utf8'))
       const prompt = await readFile(join(prepared.run_dir, manifest.prompt_path), 'utf8')
       expect(manifest.reference_count).toBe(53)
-      expect(prompt).not.toMatch(/static-s4|profile_id|arm_id/i)
-      for (const row of manifest.input_paths) expect(prompt).toContain(join(prepared.run_dir, row.path))
-      expect(prompt).toContain(join(prepared.run_dir, manifest.output_path))
-      await writeFile(join(prepared.run_dir, manifest.output_path), json({
+      for (const identity of [
+        'static-s4', 'static-s5', 'static-s6', 's4-pilot-1', 'static-streamlined-v6', prepared.run_dir,
+        ...manifest.input_paths.map((row) => row.path),
+      ]) expect(prompt).not.toContain(identity)
+      expect(prompt).not.toMatch(/(?:^|[/_-])s[456](?=$|[/_-])/im)
+      expect(manifest.staging_output_path.startsWith(prepared.run_dir)).toBe(false)
+      expect(prompt).toContain(manifest.staging_output_path)
+      expect(prompt).not.toContain(join(prepared.run_dir, manifest.output_path))
+      await writeFile(manifest.staging_output_path, json({
         evaluator_output_schema_version: 1,
         metadata: { agent_name: 'qa-plan-comparator', model_id: 'gpt-test', reasoning_effort: 'high' },
         verdicts: manifest.reference_ids.map((reference_id) => ({ reference_id, verdict: 'full', rationale: 'covered' })),
       }), 'utf8')
       expect(await runCli(['complete-evaluation', '--run-dir', prepared.run_dir, '--evaluator', evaluator, '--usage-path', usagePath], io())).toBe(0)
+      const receipt = JSON.parse(await readFile(join(prepared.run_dir, manifest.output_receipt_path), 'utf8'))
+      expect(receipt).toMatchObject({
+        staging_workspace_path: manifest.staging_workspace_path,
+        staging_output_path: manifest.staging_output_path,
+        final_output_path: manifest.output_path,
+      })
+      expect(await readFile(join(prepared.run_dir, manifest.output_path), 'utf8')).toContain('evaluator_output_schema_version')
+      await expect(readFile(manifest.staging_output_path, 'utf8')).rejects.toThrow()
     }
 
     const verifyIo = io()
@@ -196,14 +209,21 @@ describe('static streamlined v6 CLI harness', () => {
     const evalIo = io()
     await runCli(['prepare-evaluation', '--run-dir', runDir, '--evaluator', 'evaluator-1'], evalIo)
     const manifest = JSON.parse(await readFile(evalIo.lines[0].replace('SPAWN_MANIFEST: ', ''), 'utf8'))
-    await writeFile(join(runDir, manifest.output_path), '{not-json', 'utf8')
+    await writeFile(manifest.staging_output_path, '{not-json', 'utf8')
 
     await expect(runCli(['complete-evaluation', '--run-dir', runDir, '--evaluator', 'evaluator-1', '--usage-path', usagePath], io())).rejects.toThrow()
     const task = JSON.parse(await readFile(join(runDir, 'task.json'), 'utf8'))
     const receipt = JSON.parse(await readFile(join(runDir, manifest.output_receipt_path), 'utf8'))
     const trace = (await readFile(join(runDir, 'trace.jsonl'), 'utf8')).trim().split('\n').map(JSON.parse)
     expect(task).toMatchObject({ invalid: true, pending_evaluation: null })
-    expect(receipt).toMatchObject({ status: 'rejected', evaluator: 'evaluator-1' })
+    expect(receipt).toMatchObject({
+      status: 'rejected', evaluator: 'evaluator-1',
+      staging_workspace_path: manifest.staging_workspace_path,
+      staging_output_path: manifest.staging_output_path,
+      final_output_path: manifest.output_path,
+    })
+    expect(await readFile(join(runDir, manifest.output_path), 'utf8')).toBe('{not-json')
+    await expect(readFile(manifest.staging_output_path, 'utf8')).rejects.toThrow()
     expect(await readFile(join(runDir, manifest.usage_sidecar_path), 'utf8')).toContain('input_tokens')
     expect(trace).toContainEqual(expect.objectContaining({ kind: 'llm', lifecycle: 'failed', stage: 'semantic_evaluator_1' }))
     expect(trace).toContainEqual(expect.objectContaining({ kind: 'stage', lifecycle: 'fail', stage: 'semantic_evaluator_1' }))
@@ -221,6 +241,14 @@ describe('static streamlined v6 CLI harness', () => {
     await expect(runCli(['complete-evaluation', '--run-dir', runDir, '--evaluator', 'evaluator-1'], io())).rejects.toThrow()
     expect(JSON.parse(await readFile(join(runDir, manifest.usage_sidecar_path), 'utf8'))).toMatchObject({ source: 'unmeasurable', measurable: false })
     expect(JSON.parse(await readFile(join(runDir, 'task.json'), 'utf8'))).toMatchObject({ invalid: true, pending_evaluation: null })
+    const receipt = JSON.parse(await readFile(join(runDir, manifest.output_receipt_path), 'utf8'))
+    expect(receipt).toMatchObject({
+      status: 'rejected', staging_output_path: manifest.staging_output_path, final_output_path: manifest.output_path,
+    })
+    const trace = (await readFile(join(runDir, 'trace.jsonl'), 'utf8')).trim().split('\n').map(JSON.parse)
+    expect(trace).toContainEqual(expect.objectContaining({ kind: 'llm', lifecycle: 'failed', stage: 'semantic_evaluator_1' }))
+    expect(trace).toContainEqual(expect.objectContaining({ kind: 'stage', lifecycle: 'fail', stage: 'semantic_evaluator_1' }))
+    await expect(readFile(manifest.staging_output_path, 'utf8')).rejects.toThrow()
   })
 
   it('terminally rejects a missing generation output with an unmeasurable usage sidecar', async () => {
@@ -313,13 +341,19 @@ describe('static streamlined v6 CLI harness', () => {
     const first = JSON.parse(await readFile(join(runDir, 'semantic-1.output-receipt.json'), 'utf8'))
     const secondPath = join(runDir, 'semantic-2.output-receipt.json')
     const second = JSON.parse(await readFile(secondPath, 'utf8'))
-    await writeFile(secondPath, json({ ...second, randomized_order_seed: first.randomized_order_seed, evaluation_bundle_sha256: '0'.repeat(64) }), 'utf8')
+    await writeFile(secondPath, json({
+      ...second, randomized_order_seed: first.randomized_order_seed,
+      evaluation_bundle_sha256: '0'.repeat(64), staging_output_path: '/tmp/forged/result.json',
+      staging_output_sha256: 'f'.repeat(64),
+    }), 'utf8')
     const verifyIo = io()
 
     expect(await runCli(['verify', '--run-dir', runDir], verifyIo)).toBe(1)
     const violations = JSON.parse(verifyIo.lines[0]).violations
     expect(violations).toContain('evaluator randomization seeds must be distinct')
     expect(violations).toContain('evaluation bundle identity mismatch')
+    expect(violations).toContain('evaluator-2 receipt staging_output_path mismatch')
+    expect(violations).toContain('evaluator-2 staging output digest mismatch')
   })
 
   it('revalidates persisted evaluator rows and recomputes the conservative comparison', async () => {

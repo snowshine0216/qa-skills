@@ -31,17 +31,18 @@ describe('blind semantic evaluation', () => {
   it('blinds profile and arm identity from evaluator prompt inputs', async () => {
     const { buildBlindEvaluationPrompt } = await loadSubject()
     const prompt = buildBlindEvaluationPrompt({
-      candidateText: '# Candidate\nprofile static-s4\narm_id: dynamic-template-v5',
+      candidateText: '# Candidate\nprofile static-s4 static-s5 static-s6\narm_id: dynamic-template-v5',
       references: [{ reference_id: 'REF-001', priority: 'P0', title: 'Scenario one' }],
       evaluatorPrompt: 'Compare candidate coverage.', evaluatorRubric: 'full | partial | missing | skipped', seed: 'static-s4/evaluator-1',
-      inputPaths: ['/tmp/qpo/candidate.md', '/tmp/qpo/reference.md'], outputPath: '/tmp/qpo/semantic-1.output.json',
+      outputPath: '/tmp/qpo-evaluator-staging/01234567-89ab-cdef-0123-456789abcdef/result.json',
     })
 
     expect(prompt).toContain('REF-001')
-    expect(prompt).not.toMatch(/static-s4|dynamic-template-v5|profile_id|arm_id/i)
-    expect(prompt).toContain('/tmp/qpo/candidate.md')
-    expect(prompt).toContain('/tmp/qpo/reference.md')
-    expect(prompt).toContain('/tmp/qpo/semantic-1.output.json')
+    expect(prompt).not.toMatch(/static-s[456]|dynamic-template-v5|profile_id|arm_id/i)
+    expect(prompt).not.toContain('candidate.md')
+    expect(prompt).not.toContain('reference.md')
+    expect(prompt).not.toContain('Read only these exact absolute benchmark inputs')
+    expect(prompt).toContain('/tmp/qpo-evaluator-staging/01234567-89ab-cdef-0123-456789abcdef/result.json')
     expect(prompt).toContain('"agent_name": "qa-plan-comparator"')
     expect(prompt).toContain('"reasoning_effort": "high"')
   })

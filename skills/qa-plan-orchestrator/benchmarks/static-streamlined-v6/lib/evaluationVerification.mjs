@@ -13,8 +13,12 @@ const RECEIPT_FIELDS = Object.freeze([
   'agent_name', 'model_id', 'reasoning_effort', 'randomized_order_seed',
   'evaluator_prompt_sha256', 'evaluator_rubric_sha256', 'evaluation_bundle_sha256',
   'candidate_sha256', 'reference_sha256', 'rendered_prompt_sha256',
+  'staging_workspace_path', 'staging_output_path', 'final_output_path',
+  'staging_output_sha256', 'output_sha256',
 ])
-const BOUND_FIELDS = new Set(RECEIPT_FIELDS.filter((field) => !['model_id', 'reasoning_effort'].includes(field)))
+const BOUND_FIELDS = new Set(RECEIPT_FIELDS.filter((field) => ![
+  'model_id', 'reasoning_effort', 'staging_output_sha256', 'output_sha256',
+].includes(field)))
 
 async function verifyOne(runDir, completion, index, references) {
   const expected = `evaluator-${index + 1}`
@@ -31,6 +35,8 @@ async function verifyOne(runDir, completion, index, references) {
   violations.push(...(await validateManifestInputs(runDir, manifest)).map((row) => `${expected}: ${row}`))
   for (const field of RECEIPT_FIELDS) if (!receipt?.[field]) violations.push(`${expected} receipt is missing ${field}`)
   for (const field of BOUND_FIELDS) if (manifest[field] !== receipt?.[field]) violations.push(`${expected} receipt ${field} mismatch`)
+  if (manifest.output_path !== manifest.final_output_path) violations.push(`${expected} final output path mismatch`)
+  if (receipt?.staging_output_sha256 !== receipt?.output_sha256) violations.push(`${expected} staging output digest mismatch`)
   const promptBytes = await readFile(join(runDir, manifest.prompt_path)).catch(() => null)
   if (!promptBytes || sha256(promptBytes) !== manifest.rendered_prompt_sha256) violations.push(`${expected} rendered prompt digest mismatch`)
   const outputBytes = await readFile(join(runDir, manifest.output_path)).catch(() => null)
