@@ -37,7 +37,12 @@ const importMetadata = async root => {
 }
 const classifyImportedRun = (result, metadata) => ({
   ...metadata,
-  ...(metadata.imported === true && result.suite === 'all' ? { 'legacy-mixed': true } : {}),
+  ...(metadata.imported === true
+    && result?.suite === 'all'
+    && Array.isArray(result.suites)
+    && result.suites.some(suite => suite?.suite === 'golden')
+    ? { 'legacy-mixed': true }
+    : {}),
 })
 
 const validateResult = result => {

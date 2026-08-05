@@ -9,11 +9,15 @@ import { readEvalInventory, readEvalRun } from '../lib/evalReader.mjs'
 const roots = []
 afterEach(() => roots.splice(0).forEach(root => rmSync(root, { recursive: true, force: true })))
 const makeRoot = name => { const root = mkdtempSync(join(tmpdir(), name)); roots.push(root); return root }
-const result = suite => ({ schema_version: 1, suite, offline: true, passed: true, suites: [{ suite, summary: { failed: 0 }, cases: [{ case_id: `${suite}-1`, passed: true }] }], mutations: [], network_attempts: [] })
-const writeRun = (root, name, suite, { corrupt = false } = {}) => {
+const result = (suite, nestedSuites = [suite]) => ({
+  schema_version: 1, suite, offline: true, passed: true,
+  suites: nestedSuites.map(nested => ({ suite: nested, summary: { failed: 0 }, cases: [{ case_id: `${nested}-1`, passed: true }] })),
+  mutations: [], network_attempts: [],
+})
+const writeRun = (root, name, suite, { corrupt = false, nestedSuites = [suite] } = {}) => {
   const directory = join(root, name)
   mkdirSync(join(directory, 'traces'), { recursive: true })
-  const bytes = `${JSON.stringify(result(suite), null, 2)}\n`
+  const bytes = `${JSON.stringify(result(suite, nestedSuites), null, 2)}\n`
   writeFileSync(join(directory, 'result.json'), bytes)
   writeFileSync(join(directory, 'result-digest.txt'), corrupt ? 'bad\n' : `${createHash('sha256').update(bytes).digest('hex')}\n`)
   writeFileSync(join(directory, 'eval-report.md'), `# ${suite}\n`)
@@ -32,7 +36,7 @@ describe('historical evaluation importer', () => {
     const sourceRoot = makeRoot('eval-import-source-')
     const destinationRoot = makeRoot('eval-import-destination-')
     const evidenceRoot = makeRoot('eval-import-evidence-')
-    const source = writeRun(sourceRoot, 'all-1', 'all')
+    const source = writeRun(sourceRoot, 'all-1', 'all', { nestedSuites: ['phase0', 'phase45', 'golden'] })
     writeRun(sourceRoot, 'bad', 'phase0', { corrupt: true })
     const before = readFileSync(join(source, 'result.json'))
 
@@ -49,6 +53,26 @@ describe('historical evaluation importer', () => {
       run_id: 'legacy-v1-all-1', policy: 'legacy-v1/non-xmind-policy', imported: true, 'legacy-mixed': true,
     })])
     expect((await readEvalRun({ evaluationRoot: destinationRoot, runId: 'legacy-v1-all-1' })).result.suite).toBe('all')
+  })
+
+  it('does not label an imported all run when its nested results omit Golden', async () => {
+    const sourceRoot = makeRoot('eval-import-source-')
+    const destinationRoot = makeRoot('eval-import-destination-')
+    const evidenceRoot = makeRoot('eval-import-evidence-')
+    writeRun(sourceRoot, 'all-retrieval-only', 'all', { nestedSuites: ['phase0', 'phase45'] })
+
+    await importHistoricalEvaluations({
+      sourceRoot, destinationRoot, emptyEvidencePath: writeEmptyEvidence(evidenceRoot),
+    })
+
+    expect((await readEvalInventory({ evaluationRoot: destinationRoot })).runs[0]).not.toHaveProperty('legacy-mixed')
+  })
+
+  it('does not label a non-imported all run even when it contains Golden', async () => {
+    const evaluationRoot = makeRoot('eval-live-destination-')
+    writeRun(evaluationRoot, 'all-live', 'all', { nestedSuites: ['phase0', 'phase45', 'golden'] })
+
+    expect((await readEvalInventory({ evaluationRoot })).runs[0]).not.toHaveProperty('legacy-mixed')
   })
 
   it('is idempotent for identical bytes and refuses an occupied mismatched target', async () => {

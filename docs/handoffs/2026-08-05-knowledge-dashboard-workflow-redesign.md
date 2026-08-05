@@ -73,7 +73,8 @@ interaction, and curated visual evidence preserved before merge.
 - Stage 2 Task 2 adds the `retrieval-all` benchmark and CLI selector for Phase
   0 plus Phase 4.5 only, preserves the historical `all` selector as Phase 0
   plus Phase 4.5 plus Golden, and additively labels imported historical `all`
-  dashboard runs with `legacy-mixed: true`.
+  dashboard runs with `legacy-mixed: true` only when their persisted nested
+  suite results actually contain Golden.
 
 ## Remaining tasks
 
@@ -156,6 +157,10 @@ merge to `main`, and continuous execution without intermediate stops.
 | Stage 2 Task 2 | focused green | `npx vitest run skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/test/suite.test.mjs skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/test/evaluationSuite.test.mjs tools/knowledge-dashboard/test/evalImportedRuns.test.mjs` | PASS — 3 files, 12 tests |
 | Stage 2 Task 2 | knowledge-corpus regression | `npx vitest run skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/test tools/knowledge-dashboard/test/evalImportedRuns.test.mjs` | PASS — 18 files, 70 tests |
 | Stage 2 Task 2 | formatting guard | `git diff --check` | PASS — exit 0 |
+| Stage 2 Task 2 review fix | red — truthful classification | `npx vitest run tools/knowledge-dashboard/test/evalImportedRuns.test.mjs` | EXPECTED FAIL — imported top-level `all` without a nested Golden result was incorrectly labeled; 1 failed, 5 passed |
+| Stage 2 Task 2 review fix | focused green | `npx vitest run skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/test/suite.test.mjs skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/test/evaluationSuite.test.mjs tools/knowledge-dashboard/test/evalImportedRuns.test.mjs` | PASS — 3 files, 14 tests |
+| Stage 2 Task 2 review fix | knowledge-corpus regression | `npx vitest run skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/test tools/knowledge-dashboard/test/evalImportedRuns.test.mjs` | PASS — 18 files, 72 tests |
+| Stage 2 Task 2 review fix | formatting guard | `git diff --check` | PASS — exit 0 |
 
 ## Next command
 
