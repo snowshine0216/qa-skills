@@ -4,9 +4,11 @@ import { lstat, open, readFile, readdir, readlink, rename, rm, symlink, unlink }
 import { join } from 'node:path'
 
 const JOURNAL = '.evaluation-trace-migration.json'
-const BACKUP = /^\.legacy-traces\.[0-9a-f-]+\.backup$/
-const PREPARED = /^\.legacy-traces\.[0-9a-f-]+\.link$/
-const MANAGED = /^\.artifacts\.[0-9a-f-]+\.published$/
+const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}'
+const BACKUP = new RegExp(`^\\.legacy-traces\\.(${UUID})\\.backup$`)
+const PREPARED = new RegExp(`^\\.legacy-traces\\.(${UUID})\\.link$`)
+const MANAGED = new RegExp(`^\\.artifacts\\.${UUID}\\.published$`)
+const TRACE_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]*\.json$/
 const expectedLink = join('artifacts', 'traces')
 const syncDirectory = async root => {
   const handle = await open(root, 'r')
@@ -27,8 +29,10 @@ const journalPath = outputDir => join(outputDir, JOURNAL)
 const readJournal = async outputDir => {
   try {
     const value = JSON.parse(await readFile(journalPath(outputDir), 'utf8'))
-    if (value.schema_version !== 1 || !BACKUP.test(value.backup_name)
-      || !PREPARED.test(value.prepared_name) || !MANAGED.test(value.target_name)) {
+    const backup = BACKUP.exec(value.backup_name)
+    const prepared = PREPARED.exec(value.prepared_name)
+    if (value.schema_version !== 1 || !backup || !prepared
+      || backup[1] !== prepared[1] || !MANAGED.test(value.target_name)) {
       throw new Error('Evaluation trace migration journal is invalid')
     }
     return value
@@ -43,39 +47,101 @@ const writeJournal = async (outputDir, value) => {
   await rename(temporary, journalPath(outputDir))
   await syncDirectory(outputDir)
 }
-const verifyTraceSet = async (outputDir, targetName, expectedNames) => {
+const readTraceSet = async (root, label, allowSymlinks = false) => {
+  const rootState = await state(root)
+  if (!rootState?.isDirectory() || rootState.isSymbolicLink()) {
+    throw new Error(`Evaluation ${label} trace directory is invalid`)
+  }
+  const entries = await readdir(root, { withFileTypes: true })
+  if (entries.some(entry => !TRACE_NAME.test(entry.name)
+    || (!entry.isFile() && !(allowSymlinks && entry.isSymbolicLink())))) {
+    throw new Error(`Evaluation ${label} trace set is invalid`)
+  }
+  const files = await Promise.all(entries.map(async entry => Object.freeze({
+    name: entry.name, body: await readFile(join(root, entry.name)),
+  })))
+  return Object.freeze(files.toSorted((left, right) => left.name.localeCompare(right.name)))
+}
+const assertSameTraceSet = (candidate, target, label) => {
+  if (!sameNames(candidate.map(file => file.name), target.map(file => file.name))) {
+    throw new Error(`Evaluation ${label} trace set conflicts with the managed target`)
+  }
+  for (let index = 0; index < candidate.length; index += 1) {
+    if (!candidate[index].body.equals(target[index].body)) {
+      throw new Error(`Evaluation ${label} trace content conflicts with the managed target: ${candidate[index].name}`)
+    }
+  }
+}
+const validatePrepared = async (prepared, preparedState) => {
+  if (!preparedState?.isSymbolicLink()) throw new Error('Evaluation trace migration prepared link is missing')
+  if (await readlink(prepared) !== expectedLink) throw new Error('Evaluation trace migration prepared link target is invalid')
+}
+const validateTarget = async (outputDir, journal) => {
+  const artifacts = join(outputDir, 'artifacts')
+  const artifactsState = await state(artifacts)
+  if (!artifactsState?.isSymbolicLink()) throw new Error('Evaluation artifacts current target is invalid')
+  if (await readlink(artifacts) !== journal.target_name) {
+    throw new Error('Evaluation trace migration journal target is not the current artifacts target')
+  }
+  const target = join(outputDir, journal.target_name)
+  const targetState = await state(target)
+  if (!targetState?.isDirectory() || targetState.isSymbolicLink()) {
+    throw new Error('Evaluation trace migration managed target is invalid')
+  }
+  return readTraceSet(join(target, 'traces'), 'managed target')
+}
+const validateSwap = async (outputDir, journal, expectedNames) => {
+  const traces = join(outputDir, 'traces')
+  const backup = join(outputDir, journal.backup_name)
+  const prepared = join(outputDir, journal.prepared_name)
+  const targetSet = await validateTarget(outputDir, journal)
+  if (expectedNames && !sameNames(targetSet.map(file => file.name), expectedNames)) {
+    throw new Error('Evaluation trace migration target set changed before recovery')
+  }
+  const tracesState = await state(traces)
+  const backupState = await state(backup)
+  const preparedState = await state(prepared)
+  if (tracesState?.isDirectory() && !tracesState.isSymbolicLink()) {
+    if (backupState) throw new Error('Evaluation trace migration backup conflicts with the public directory')
+    await validatePrepared(prepared, preparedState)
+    assertSameTraceSet(await readTraceSet(traces, 'public', true), targetSet, 'public')
+    return Object.freeze({ mode: 'directory', targetSet })
+  }
+  if (!tracesState) {
+    await validatePrepared(prepared, preparedState)
+    assertSameTraceSet(await readTraceSet(backup, 'backup', true), targetSet, 'backup')
+    return Object.freeze({ mode: 'missing', targetSet })
+  }
+  if (!tracesState.isSymbolicLink() || await readlink(traces) !== expectedLink) {
+    throw new Error('Evaluation traces public entry conflicts with migration recovery')
+  }
+  if (preparedState) await validatePrepared(prepared, preparedState)
+  if (backupState) assertSameTraceSet(await readTraceSet(backup, 'backup', true), targetSet, 'backup')
+  return Object.freeze({ mode: 'linked', targetSet })
+}
+const verifyTraceSet = async (outputDir, targetName, targetSet) => {
   const publicRoot = join(outputDir, 'traces')
   const targetRoot = join(outputDir, targetName, 'traces')
   if (await readlink(publicRoot) !== expectedLink) throw new Error('Evaluation traces compatibility link is invalid')
-  const names = await readdir(publicRoot)
-  if (!sameNames(names, expectedNames)) throw new Error('Evaluation traces compatibility set is incomplete')
-  for (const name of names) {
-    if (!(await readFile(join(publicRoot, name))).equals(await readFile(join(targetRoot, name)))) {
-      throw new Error(`Evaluation trace compatibility content differs: ${name}`)
-    }
-  }
+  assertSameTraceSet(await readTraceSet(targetRoot, 'managed target'), targetSet, 'managed target')
+  const publicSet = await Promise.all(targetSet.map(async file => Object.freeze({
+    name: file.name, body: await readFile(join(publicRoot, file.name)),
+  })))
+  assertSameTraceSet(publicSet, targetSet, 'public')
 }
 const finishSwap = async (outputDir, journal, expectedNames) => {
   const traces = join(outputDir, 'traces')
   const backup = join(outputDir, journal.backup_name)
   const prepared = join(outputDir, journal.prepared_name)
-  const tracesState = await state(traces)
-  const backupState = await state(backup)
-  if (tracesState?.isDirectory() && !tracesState.isSymbolicLink()) {
-    if (backupState) throw new Error('Evaluation trace migration backup conflicts with the public directory')
-    if (!(await state(prepared))?.isSymbolicLink()) throw new Error('Evaluation trace migration prepared link is missing')
+  const validated = await validateSwap(outputDir, journal, expectedNames)
+  if (validated.mode === 'directory') {
     renameSync(traces, backup)
     renameSync(prepared, traces)
-  } else if (!tracesState) {
-    if (!backupState?.isDirectory() || !(await state(prepared))?.isSymbolicLink()) {
-      throw new Error('Evaluation trace migration cannot recover the missing public entry')
-    }
+  } else if (validated.mode === 'missing') {
     renameSync(prepared, traces)
-  } else if (!tracesState.isSymbolicLink() || await readlink(traces) !== expectedLink) {
-    throw new Error('Evaluation traces public entry conflicts with migration recovery')
   }
   await syncDirectory(outputDir)
-  await verifyTraceSet(outputDir, journal.target_name, expectedNames)
+  await verifyTraceSet(outputDir, journal.target_name, validated.targetSet)
   await rm(backup, { recursive: true, force: true })
   try { await unlink(prepared) } catch (error) { if (error.code !== 'ENOENT') throw error }
   await unlink(journalPath(outputDir))
@@ -85,8 +151,7 @@ const finishSwap = async (outputDir, journal, expectedNames) => {
 export async function recoverTraceMigration(outputDir) {
   const journal = await readJournal(outputDir)
   if (!journal) return false
-  const targetNames = await readdir(join(outputDir, journal.target_name, 'traces'))
-  await finishSwap(outputDir, journal, targetNames)
+  await finishSwap(outputDir, journal)
   return true
 }
 
