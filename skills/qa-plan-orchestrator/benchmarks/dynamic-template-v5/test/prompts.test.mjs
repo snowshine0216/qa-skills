@@ -15,6 +15,8 @@ const snapshot = {
 const loadSubject = async () => import('../lib/prompts.mjs').catch(() => ({
   buildAnalyzePrompt: () => '',
   buildDraftPrompt: () => '',
+  buildReviewPrompt: () => '',
+  buildRefactorPrompt: () => '',
 }))
 
 describe('dynamic-template-v5 prompts', () => {
@@ -47,5 +49,20 @@ describe('dynamic-template-v5 prompts', () => {
     expect(prompt).toContain('/run/coverage_brief.json')
     expect(prompt).toContain('/run/qa-plan-coverage-boilerplate.md')
     expect(prompt).toContain('/run/qa_plan_final.md')
+  })
+
+  it('binds conditional review and refactor to deterministic findings without exposing the control', async () => {
+    const { buildReviewPrompt, buildRefactorPrompt } = await loadSubject()
+    const review = buildReviewPrompt({ briefPath: '/run/coverage_brief.json', planPath: '/run/qa_plan_final.md', validationPath: '/run/plan_validation.json', outputPath: '/run/review_findings.md' })
+    const refactor = buildRefactorPrompt({ briefPath: '/run/coverage_brief.json', planPath: '/run/qa_plan_final.md', validationPath: '/run/plan_validation.json', reviewPath: '/run/review_findings.md', outputPath: '/run/qa_plan_refactored.md' })
+    for (const prompt of [review, refactor]) {
+      expect(prompt).toContain('/run/coverage_brief.json')
+      expect(prompt).toContain('/run/qa_plan_final.md')
+      expect(prompt).toContain('/run/plan_validation.json')
+      expect(prompt).not.toMatch(/control plan|golden plan/i)
+    }
+    expect(review).toContain('/run/review_findings.md')
+    expect(refactor).toContain('/run/review_findings.md')
+    expect(refactor).toContain('/run/qa_plan_refactored.md')
   })
 })

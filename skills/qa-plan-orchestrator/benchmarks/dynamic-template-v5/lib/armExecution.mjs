@@ -1,140 +1,206 @@
-import { readFile, writeFile } from 'node:fs/promises'
+import { copyFile, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import {
-  buildGateRecord,
-  buildIoRecord,
-  buildLlmRecord,
-  buildStageRecord,
-  buildStepRecord,
-} from '../../../../../lib/run-trace/events.mjs'
+import { buildGateRecord, buildIoRecord, buildLlmRecord, buildStepRecord } from '../../../../../lib/run-trace/events.mjs'
 import { appendTrace } from '../../../../../lib/run-trace/writer.mjs'
 import { renderCoverageBrief, validateCoverageBrief } from './analysisContract.mjs'
+import { coverageLenses } from './coverageLenses.mjs'
+import { validateDynamicPlan } from './planContract.mjs'
+import { buildAnalyzePrompt, buildDraftPrompt, buildRefactorPrompt, buildReviewPrompt } from './prompts.mjs'
+import {
+  closeStage, now, openStage, outputNameFor, refreshReport, stageFor,
+} from './runContext.mjs'
 import { writeUsageSidecar } from './usage.mjs'
 import { nextAction, recordCompletion } from './workflow.mjs'
 
-const stageFor = (action) => ({
-  analyze: 'evidence_analysis',
-  draft: 'plan_generation',
-  review: 'conditional_review',
-  refactor: 'conditional_review',
-})[action]
-
+const REQUIRED_FAMILIES = Object.freeze(['jira', 'confluence', 'github', 'figma', 'wiki', 'xf'])
 const readJson = async (path) => JSON.parse(await readFile(path, 'utf8'))
 const writeJson = (path, value) => writeFile(path, `${JSON.stringify(value, null, 2)}\n`, 'utf8')
+
+async function buildPrompt(runDir, action, run) {
+  const snapshot = await readJson(join(runDir, 'source_snapshot.json'))
+  const outputPath = join(runDir, outputNameFor(action))
+  const common = {
+    briefPath: join(runDir, 'coverage_brief.json'),
+    planPath: join(runDir, 'qa_plan_final.md'),
+    validationPath: join(runDir, 'plan_validation.json'),
+    outputPath,
+  }
+  if (action === 'analyze') {
+    return {
+      outputPath,
+      prompt: buildAnalyzePrompt({
+        snapshot,
+        lensRegistry: coverageLenses(),
+        outputJsonPath: outputPath,
+        outputMarkdownPath: join(runDir, 'coverage_brief.md'),
+      }),
+    }
+  }
+  if (action === 'draft') {
+    return {
+      outputPath,
+      prompt: buildDraftPrompt({
+        snapshot,
+        briefPath: common.briefPath,
+        templatePath: join(runDir, 'qa-plan-coverage-boilerplate.md'),
+        templateSha256: run.experiment.template_sha256,
+        outputPath,
+      }),
+    }
+  }
+  if (action === 'review') return { outputPath, prompt: buildReviewPrompt(common) }
+  return {
+    outputPath,
+    prompt: buildRefactorPrompt({
+      ...common,
+      reviewPath: join(runDir, 'review_findings.md'),
+    }),
+  }
+}
+
+function llmRecord(run, pending, action, lifecycle, extra = {}) {
+  return buildLlmRecord({
+    runId: run.run_key,
+    stage: stageFor(action),
+    attempt: 1,
+    timestamp: now(),
+    callId: `dynamic-template-v5:${action}`,
+    agentName: 'default',
+    model: extra.model ?? 'unreported',
+    modelSource: extra.model ? 'runtime' : 'harness-default',
+    runtime: 'codex',
+    lifecycle,
+    manifestPath: pending.manifest_path,
+    promptPath: pending.prompt_path,
+    outputPath: pending.output_path,
+    receiptRequired: true,
+    receiptStatus: lifecycle === 'dispatched' ? 'pending' : 'verified',
+    reason: pending.reason,
+    ...extra,
+  })
+}
+
+export async function dispatchNext(runDir) {
+  const [run, task] = await Promise.all([
+    readJson(join(runDir, 'run.json')),
+    readJson(join(runDir, 'task.json')),
+  ])
+  if (task.pending_action) return task.pending_action
+  const decision = nextAction(task.dynamic_state)
+  if (decision.action === 'complete') return decision
+  const used = Number(run.experiment.subagent_calls_used) || 0
+  if (used >= run.experiment.subagent_budget) throw new Error(`subagent budget exhausted: ${used}/${run.experiment.subagent_budget}`)
+  const { outputPath, prompt } = await buildPrompt(runDir, decision.action, run)
+  const promptPath = join(runDir, `${decision.action}.prompt.md`)
+  const manifestPath = join(runDir, `${decision.action}.manifest.json`)
+  const pending = {
+    action: decision.action,
+    prompt_path: promptPath,
+    output_path: outputPath,
+    manifest_path: manifestPath,
+    reason: decision.reason,
+  }
+  await writeFile(promptPath, `${prompt}\n`, 'utf8')
+  await writeJson(manifestPath, { schema_version: '1.0.0', agent: 'default', ...pending })
+  await openStage(runDir, stageFor(decision.action), decision.reason)
+  await appendTrace(runDir, llmRecord(run, pending, decision.action, 'dispatched'))
+  await writeJson(join(runDir, 'run.json'), {
+    ...run,
+    experiment: { ...run.experiment, subagent_calls_used: used + 1 },
+  })
+  await writeJson(join(runDir, 'task.json'), { ...task, pending_action: pending })
+  await refreshReport(runDir)
+  return pending
+}
 
 async function promoteAnalysis(runDir, outputText) {
   const parsed = JSON.parse(outputText)
   const validation = validateCoverageBrief(parsed)
   if (!validation.ok) throw new Error(`invalid coverage brief: ${validation.errors.join('; ')}`)
   await writeFile(join(runDir, 'coverage_brief.md'), renderCoverageBrief(validation.brief), 'utf8')
-  return validation
+  return { coverageValidation: validation, statePatch: {} }
 }
 
-function completionRecord(run, pending, action, usage, runtimeUsage) {
-  return buildLlmRecord({
-    runId: run.run_key,
-    stage: stageFor(action),
-    attempt: 1,
-    timestamp: new Date().toISOString(),
-    callId: `dynamic-template-v5:${action}`,
-    agentName: 'default',
-    model: runtimeUsage?.model ?? 'unreported',
-    modelSource: runtimeUsage?.model ? 'runtime' : 'harness-default',
-    runtime: 'codex',
-    lifecycle: 'completed',
-    manifestPath: pending.manifest_path,
-    promptPath: pending.prompt_path,
-    outputPath: pending.output_path,
-    tokens: usage.classification.tokens,
-    tokenSource: usage.classification.tokenSource,
-    verdict: 'completed',
-    receiptRequired: true,
-    receiptStatus: 'verified',
+async function validatePlanOutput(runDir, outputText, run, action) {
+  const brief = await readJson(join(runDir, 'coverage_brief.json'))
+  const validation = validateDynamicPlan(outputText, {
+    brief,
+    requiredFamilies: REQUIRED_FAMILIES,
+    templateSha256: run.experiment.template_sha256,
   })
+  await writeJson(join(runDir, 'plan_validation.json'), validation)
+  if (action === 'refactor') await copyFile(join(runDir, 'qa_plan_refactored.md'), join(runDir, 'qa_plan_final.md'))
+  return { planValidation: validation, statePatch: { validation } }
 }
 
-function traceMeta(run, action) {
-  return { runId: run.run_key, stage: stageFor(action), attempt: 1 }
+const reviewFindings = (text) => String(text).split('\n')
+  .filter((line) => /^\s*(?:[-*]\s*)?BLOCKING_FINDING\b/i.test(line))
+  .map((line) => line.trim())
+
+async function evaluateOutput(runDir, action, outputText, run) {
+  if (action === 'analyze') return promoteAnalysis(runDir, outputText)
+  if (action === 'draft' || action === 'refactor') return validatePlanOutput(runDir, outputText, run, action)
+  return { statePatch: { review: { blocking_findings: reviewFindings(outputText) } } }
 }
 
-async function recordSuccessfulBoundary(runDir, { run, pending, action, usage, validation, elapsedMs }) {
-  const meta = traceMeta(run, action)
-  const timestamp = () => new Date().toISOString()
-  const outputBytes = Buffer.byteLength(await readFile(pending.output_path, 'utf8'))
-  const gate = action === 'analyze' ? {
-    gate: 'coverage_brief_contract',
-    verdict: validation?.ok ? 'pass' : 'fail',
-    violations: validation?.errors ?? [],
-  } : {
-    gate: 'action_output_contract',
-    verdict: 'pass',
-    violations: [],
+function gateFor(action, evaluation) {
+  if (action === 'analyze') {
+    return { gate: 'coverage_brief_contract', verdict: evaluation.coverageValidation.ok ? 'pass' : 'fail', violations: evaluation.coverageValidation.errors }
   }
-  const records = [
-    buildStageRecord({ ...meta, timestamp: timestamp(), lifecycle: 'open', reason: 'resuming a completed dynamic action' }),
-    buildStepRecord({ ...meta, timestamp: timestamp(), name: `${action}_output_validation`, status: 'ok', durationMs: elapsedMs }),
-    buildGateRecord({ ...meta, timestamp: timestamp(), ...gate }),
-    buildIoRecord({ ...meta, timestamp: timestamp(), direction: 'out', path: pending.output_path, bytes: outputBytes, declared: true, present: true }),
-    buildStageRecord({ ...meta, timestamp: timestamp(), lifecycle: 'close', reason: 'action output accepted' }),
-  ]
-  for (const record of records) await appendTrace(runDir, record)
+  if (action === 'draft' || action === 'refactor') {
+    const gaps = evaluation.planValidation.blocking_gaps
+    return { gate: 'dynamic_plan_contract', verdict: gaps.length === 0 ? 'pass' : 'fail', violations: gaps }
+  }
+  return { gate: 'conditional_review_findings', verdict: 'pass', violations: [] }
 }
 
-async function writeRunReport(runDir, { run, action, next, usage, dynamicState }) {
-  await writeJson(join(runDir, 'run_report.json'), {
-    schema_version: '1.0.0',
-    run_key: run.run_key,
-    experiment: run.experiment,
-    route: {
-      completed_action: action,
-      next_action: next.action,
-      reason: next.reason,
-      calls_used: dynamicState.calls.length,
-      calls_remaining: next.calls_remaining,
-    },
-    usage: {
-      source: usage.classification.tokenSource,
-      tokens: usage.classification.tokens,
-      sidecar_path: usage.path,
-    },
-  })
+async function recordSuccessfulBoundary(runDir, { run, pending, action, usage, evaluation, elapsedMs }) {
+  const meta = { runId: run.run_key, stage: stageFor(action), attempt: 1 }
+  const gate = gateFor(action, evaluation)
+  const outputBytes = Buffer.byteLength(await readFile(pending.output_path, 'utf8'))
+  const records = [
+    buildStepRecord({ ...meta, timestamp: now(), name: `${action}_output_validation`, status: gate.verdict === 'pass' ? 'ok' : 'failed', reason: `${gate.violations.length} blocking gaps`, durationMs: elapsedMs }),
+    buildGateRecord({ ...meta, timestamp: now(), ...gate }),
+    buildIoRecord({ ...meta, timestamp: now(), direction: 'out', path: pending.output_path, bytes: outputBytes, declared: true, present: true }),
+  ]
+  if (usage.path) {
+    const bytes = Buffer.byteLength(await readFile(usage.path, 'utf8'))
+    records.push(buildIoRecord({ ...meta, timestamp: now(), direction: 'out', path: usage.path, bytes, declared: true, present: true }))
+  }
+  for (const record of records) await appendTrace(runDir, record)
 }
 
 export async function completeAction(runDir, action, { runtimeUsage } = {}) {
   const startedAt = Date.now()
   const taskPath = join(runDir, 'task.json')
-  const [run, task] = await Promise.all([
-    readJson(join(runDir, 'run.json')),
-    readJson(taskPath),
-  ])
+  const [run, task] = await Promise.all([readJson(join(runDir, 'run.json')), readJson(taskPath)])
   const pending = task.pending_action
-  if (!pending || pending.action !== action) {
-    throw new Error(`pending action mismatch: expected ${pending?.action ?? 'none'}, received ${action}`)
-  }
-
+  if (!pending || pending.action !== action) throw new Error(`pending action mismatch: expected ${pending?.action ?? 'none'}, received ${action}`)
   const outputText = await readFile(pending.output_path, 'utf8')
-  const usage = await writeUsageSidecar({
-    promptPath: pending.prompt_path,
-    outputPath: pending.output_path,
-    runtimeUsage,
-  })
-  const validation = action === 'analyze' ? await promoteAnalysis(runDir, outputText) : task.dynamic_state.validation
-  const dynamicState = recordCompletion({ ...task.dynamic_state, validation }, {
-    action,
-    output_path: pending.output_path,
-  })
-
-  await recordSuccessfulBoundary(runDir, {
-    run,
-    pending,
-    action,
-    usage,
-    validation,
-    elapsedMs: Date.now() - startedAt,
-  })
-  await appendTrace(runDir, completionRecord(run, pending, action, usage, runtimeUsage))
+  const usage = await writeUsageSidecar({ promptPath: pending.prompt_path, outputPath: pending.output_path, runtimeUsage })
+  const evaluation = await evaluateOutput(runDir, action, outputText, run)
+  const stateBeforeCompletion = { ...task.dynamic_state, ...evaluation.statePatch }
+  const dynamicState = recordCompletion(stateBeforeCompletion, { action, output_path: pending.output_path })
+  await recordSuccessfulBoundary(runDir, { run, pending, action, usage, evaluation, elapsedMs: Date.now() - startedAt })
+  await appendTrace(runDir, llmRecord(run, pending, action, 'completed', {
+    model: runtimeUsage?.model,
+    tokens: usage.classification.tokens,
+    tokenSource: usage.classification.tokenSource,
+    verdict: 'completed',
+  }))
+  await closeStage(runDir, stageFor(action), `${action} output and validators observed`)
   await writeJson(taskPath, { ...task, pending_action: null, dynamic_state: dynamicState })
   const next = nextAction(dynamicState)
-  await writeRunReport(runDir, { run, action, next, usage, dynamicState })
+  await appendTrace(runDir, buildStepRecord({
+    runId: run.run_key,
+    stage: stageFor(action),
+    attempt: 1,
+    timestamp: now(),
+    name: `route_${next.action}`,
+    status: next.action === 'complete' ? 'skipped' : 'ok',
+    reason: next.reason,
+    durationMs: 0,
+  }))
+  await refreshReport(runDir)
   return next
 }

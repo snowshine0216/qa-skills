@@ -17,6 +17,40 @@ const brief = {
   lens_dispositions: lensIds.map((lens_id) => ({ lens_id, status: 'covered', reason: 'Evidence-backed.', source_refs: ['jira:AC2'] })),
 }
 
+const layers = [
+  'EndToEnd', 'Core Functional Flows', 'Error Handling / Recovery', 'Regression / Known Risks',
+  'Compatibility', 'Security', 'i18n', 'Accessibility', 'Performance / Resilience',
+  'Out of Scope / Assumptions', 'Platform', 'Upgrade', 'UI Responsive', 'Pendo',
+]
+
+const validPlan = (templateSha) => [
+  'Feature QA Plan (BCIN-8194)',
+  `<!-- template_sha256: ${templateSha} -->`,
+  '## Pre-Requisites',
+  '> No additional fixtures required — existing objects are sufficient.',
+  '## Coverage Draft',
+  ...layers.flatMap((layer, index) => [
+    `- ${layer}`,
+    '    - Coverage disposition',
+    `        * <P2> ${index === 0 ? 'Snapshot happy path' : `${layer} disposition`}`,
+    '            - Perform the evidence-backed check',
+    '                - The observable result matches the cited contract',
+    `            <!-- RISK-001; lens:${lensIds[index % lensIds.length]}; source:jira:AC2 -->`,
+  ]),
+  '## Coverage Lens Dispositions',
+  '| lens_id | status | scenario_or_exclusion | reason | source_refs |',
+  '|---|---|---|---|---|',
+  ...lensIds.map((id) => `| ${id} | covered | ${id} disposition | evidence-backed | jira:AC2 |`),
+  '## Source Traceability Audit',
+  '| source_family | disposition | scenario_or_exclusion_refs |',
+  '|---|---|---|',
+  ...['jira', 'confluence', 'github', 'figma', 'wiki', 'xf'].map((id) => `| ${id} | used | Snapshot happy path |`),
+  '## Journey Synthesis Table',
+  '| journey_name | happy_path_chain | interruption_chain | recovery_chain | evidence_source | na_justification |',
+  '|---|---|---|---|---|---|',
+  '| Snapshot delivery | Snapshot happy path | — | — | jira:AC2 | source-backed N/A |',
+].join('\n')
+
 const loadSubject = async () => import('../lib/armExecution.mjs').catch(() => ({ completeAction: () => ({ action: 'missing' }) }))
 
 describe('completeAction', () => {
@@ -48,7 +82,46 @@ describe('completeAction', () => {
     expect(completion.tokens.measurable).toBe(true)
     expect(JSON.parse(await readFile(`${outputPath}.usage.json`, 'utf8')).source).toBe('estimated')
     expect(await readFile(join(runDir, 'coverage_brief.md'), 'utf8')).toContain('RISK-001')
-    expect(report.route).toMatchObject({ completed_action: 'analyze', next_action: 'draft', calls_used: 1 })
-    expect(report.usage).toMatchObject({ source: 'estimated' })
+    expect(trace).toContainEqual(expect.objectContaining({ kind: 'step', name: 'route_draft', status: 'ok' }))
+    expect(report.metrics.llm_tokens_source.value).toBe('estimated')
+  })
+
+  it('dispatches the mandatory analysis call with experiment telemetry', async () => {
+    const { dispatchNext } = await loadSubject()
+    const runDir = await mkdtemp(join(tmpdir(), 'qpo-v5-dispatch-'))
+    await writeFile(join(runDir, 'run.json'), `${JSON.stringify({ run_key: 'run-2', experiment: { subagent_budget: 4, subagent_calls_used: 0, template_sha256: 'template-sha' } })}\n`, 'utf8')
+    await writeFile(join(runDir, 'task.json'), `${JSON.stringify({ pending_action: null, dynamic_state: { calls: [], validation: null, review: null, max_calls: 4 } })}\n`, 'utf8')
+    await writeFile(join(runDir, 'source_snapshot.json'), `${JSON.stringify({ sha256: 'source-sha', files: [{ family: 'jira', path: 'context/jira.md' }] })}\n`, 'utf8')
+    await writeFile(join(runDir, 'qa-plan-coverage-boilerplate.md'), '# template\n', 'utf8')
+
+    const pending = await dispatchNext(runDir)
+    const run = JSON.parse(await readFile(join(runDir, 'run.json'), 'utf8'))
+    const trace = (await readFile(join(runDir, 'trace.jsonl'), 'utf8')).trim().split('\n').map(JSON.parse)
+
+    expect(pending.action).toBe('analyze')
+    expect(pending.manifest_path).toMatch(/analyze\.manifest\.json$/)
+    expect(run.experiment.subagent_calls_used).toBe(1)
+    expect(trace).toContainEqual(expect.objectContaining({ kind: 'llm', lifecycle: 'dispatched', call_id: 'dynamic-template-v5:analyze' }))
+  })
+
+  it('validates a draft against brief, source families, and template before completing', async () => {
+    const { completeAction } = await loadSubject()
+    const runDir = await mkdtemp(join(tmpdir(), 'qpo-v5-draft-'))
+    const outputPath = join(runDir, 'qa_plan_final.md')
+    const promptPath = join(runDir, 'draft.prompt.md')
+    await writeFile(outputPath, validPlan('template-sha'), 'utf8')
+    await writeFile(promptPath, 'Draft from the frozen brief.', 'utf8')
+    await writeFile(join(runDir, 'coverage_brief.json'), `${JSON.stringify(brief)}\n`, 'utf8')
+    await writeFile(join(runDir, 'run.json'), `${JSON.stringify({ run_key: 'run-3', experiment: { subagent_calls_used: 2, template_sha256: 'template-sha' } })}\n`, 'utf8')
+    await writeFile(join(runDir, 'task.json'), `${JSON.stringify({
+      pending_action: { action: 'draft', prompt_path: promptPath, output_path: outputPath, manifest_path: join(runDir, 'draft.manifest.json') },
+      dynamic_state: { calls: [{ action: 'analyze' }], validation: null, review: null, max_calls: 4 },
+    })}\n`, 'utf8')
+
+    const next = await completeAction(runDir, 'draft')
+    const task = JSON.parse(await readFile(join(runDir, 'task.json'), 'utf8'))
+    expect(next.action).toBe('complete')
+    expect(task.dynamic_state.validation.blocking_gaps).toEqual([])
+    expect(JSON.parse(await readFile(join(runDir, 'plan_validation.json'), 'utf8')).deterministic_quality).toBe(1)
   })
 })

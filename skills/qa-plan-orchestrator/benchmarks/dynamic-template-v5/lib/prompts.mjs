@@ -33,3 +33,26 @@ export function buildDraftPrompt({ snapshot, briefPath, templatePath, templateSh
     `Write only the final plan to ${outputPath}.`,
   ].join('\n\n')
 }
+
+export function buildReviewPrompt({ briefPath, planPath, validationPath, outputPath }) {
+  return [
+    'Review the BCIN-8194 candidate against its typed coverage brief and deterministic validation gaps.',
+    `Coverage brief: ${briefPath}`,
+    `Candidate plan: ${planPath}`,
+    `Deterministic validation: ${validationPath}`,
+    'For each genuine blocking omission, write one line beginning `BLOCKING_FINDING`. Do not invent unsupported behavior.',
+    `Write only the review findings to ${outputPath}.`,
+  ].join('\n\n')
+}
+
+export function buildRefactorPrompt({ briefPath, planPath, validationPath, reviewPath, outputPath }) {
+  return [
+    'Refactor the BCIN-8194 candidate only to resolve the supplied deterministic gaps and blocking findings.',
+    `Coverage brief: ${briefPath}`,
+    `Candidate plan: ${planPath}`,
+    `Deterministic validation: ${validationPath}`,
+    `Review findings: ${reviewPath}`,
+    'Preserve supported scenarios and source traceability. Resolve unsupported requirements with source-backed exclusions, never speculation.',
+    `Write only the refactored final plan to ${outputPath}.`,
+  ].join('\n\n')
+}

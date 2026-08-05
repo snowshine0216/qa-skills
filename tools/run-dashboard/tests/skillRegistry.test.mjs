@@ -20,7 +20,12 @@ import { describe, it, expect } from 'vitest'
 import { skillProfile } from '../skillRegistry.mjs'
 import { COST_EVENTS_FILENAME } from '../../../lib/run-trace/reportIo.mjs'
 
-const REGISTERED = ['qa-plan-orchestrator', 'qa-browser-test', 'qa-plan-orchestrator-ablation-v4']
+const REGISTERED = [
+  'qa-plan-orchestrator',
+  'qa-browser-test',
+  'qa-plan-orchestrator-ablation-v4',
+  'qa-plan-orchestrator-dynamic-template-v5',
+]
 
 describe('skillProfile', () => {
   it.each(REGISTERED)('%s reserves a non-empty pipeline', (skill) => {
@@ -36,6 +41,7 @@ describe('skillProfile', () => {
     expect(skillProfile('qa-plan-orchestrator').costEvents).toBe(COST_EVENTS_FILENAME)
     expect(skillProfile('qa-browser-test').costEvents).toBe('events.jsonl')
     expect(skillProfile('qa-plan-orchestrator-ablation-v4').costEvents).toBe(COST_EVENTS_FILENAME)
+    expect(skillProfile('qa-plan-orchestrator-dynamic-template-v5').costEvents).toBe(COST_EVENTS_FILENAME)
   })
 
   it('registers historical artifact ownership only for qa-plan-orchestrator', () => {

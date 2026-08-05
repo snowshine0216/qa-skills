@@ -229,14 +229,14 @@ Approach 1 is chosen because the hypothesis is about information-bearing structu
 
 **Steps:**
 
-- [ ] Write failing preparation tests that reject missing source families, a source digest other than the pinned v4 digest, an existing trial ID, a changed boilerplate digest, and a run lacking experiment metadata.
-- [ ] Implement preparation by reusing the v4 frozen-source builder without modifying the v4 configuration or outputs.
-- [ ] Write failing comparison tests that extract exactly the control's 53 priority-marked scenarios and exclude category headers and explicit-exclusion metadata from the denominator.
-- [ ] Implement full/partial/missing/skipped normalization and weighted retention `(full + 0.5 × partial) / non-skipped`.
-- [ ] Implement the CLI and README commands with fixed pilot ID `v5-pilot-1` and repeat IDs `v5-repeat-1`, `v5-repeat-2`, and `v5-repeat-3`.
-- [ ] Register `qa-plan-orchestrator-dynamic-template-v5` in the dashboard skill registry with stages `experiment_prepare`, `evidence_analysis`, `plan_generation`, `conditional_review`, and `experiment_score`.
-- [ ] Add verification that the source digest, template digest, call budget, calls used, model/token source, artifacts, and comparison output are present in `run_report.json`.
-- [ ] Run the focused harness and dashboard tests and require exit 0.
+- [x] Write failing preparation tests that reject missing source families, a source digest other than the pinned v4 digest, an existing trial ID, a changed boilerplate digest, and a run lacking experiment metadata.
+- [x] Implement preparation by reusing the v4 frozen-source builder without modifying the v4 configuration or outputs.
+- [x] Write failing comparison tests that extract exactly the control's 53 priority-marked scenarios and exclude category headers and explicit-exclusion metadata from the denominator.
+- [x] Implement full/partial/missing/skipped normalization and weighted retention `(full + 0.5 × partial) / non-skipped`.
+- [x] Implement the CLI and README commands with fixed pilot ID `v5-pilot-1` and repeat IDs `v5-repeat-1`, `v5-repeat-2`, and `v5-repeat-3`.
+- [x] Register `qa-plan-orchestrator-dynamic-template-v5` in the dashboard skill registry with stages `experiment_prepare`, `evidence_analysis`, `plan_generation`, `conditional_review`, and `experiment_score`.
+- [x] Add verification that the source digest, template digest, call budget, calls used, model/token source, artifacts, and comparison output are present in `run_report.json`.
+- [x] Run the focused harness and dashboard tests and require exit 0.
 
 **Verification — automated (blocking)**
 

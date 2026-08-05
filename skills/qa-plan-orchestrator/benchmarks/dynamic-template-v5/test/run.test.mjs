@@ -1,0 +1,80 @@
+import { createHash } from 'node:crypto'
+import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+import { describe, expect, it } from 'vitest'
+import { buildSourceSnapshot } from '../../ablation-v4/lib/sourceSnapshot.mjs'
+import { coverageBrief, validPlan } from './fixtures.mjs'
+
+const write = async (path, text) => {
+  await mkdir(dirname(path), { recursive: true })
+  await writeFile(path, text, 'utf8')
+}
+
+async function fixture() {
+  const root = await mkdtemp(join(tmpdir(), 'qpo-v5-cli-'))
+  const mainRoot = join(root, 'main')
+  const sourceRunDir = join(root, 'source-run')
+  const sourceRows = [
+    ['jira', 'context/jira_issue_BCIN-8194.md'], ['confluence', 'context/confluence_design_BCIN-8194.md'],
+    ['github', 'context/github_diff_BCIN-8194.md'], ['figma', 'context/figma_metadata_BCIN-8194.md'],
+    ['wiki', 'context/wiki_knowledge_BCIN-8194.md'], ['xf', 'xf_audit.json'],
+  ]
+  for (const [family, path] of sourceRows) await write(join(sourceRunDir, path), `${family} evidence\n`)
+  const snapshot = await buildSourceSnapshot({ sourceRunDir, outputDir: join(root, 'expected'), featureId: 'BCIN-8194' })
+  const templatePath = new URL('../templates/qa-plan-coverage-boilerplate.md', import.meta.url).pathname
+  const templateSha = createHash('sha256').update(await readFile(templatePath)).digest('hex')
+  return { root, mainRoot, sourceRunDir, snapshot, templateSha }
+}
+
+const logger = () => {
+  const lines = []
+  return { lines, log: (line) => lines.push(line) }
+}
+
+describe('v5 CLI lifecycle', () => {
+  it('prepares, advances, completes two calls, verifies, and compares one trial', async () => {
+    const { runCli } = await import('../run.mjs')
+    const context = await fixture()
+    const prepareIo = logger()
+    expect(await runCli([
+      'prepare', '--main-root', context.mainRoot, '--source-run-dir', context.sourceRunDir,
+      '--trial-id', 'v5-pilot-1', '--expected-source-sha', context.snapshot.sha256,
+    ], prepareIo)).toBe(0)
+    const manifest = JSON.parse(prepareIo.lines[0])
+
+    const analyzeIo = logger()
+    expect(await runCli(['next', '--run-dir', manifest.run_dir], analyzeIo)).toBe(0)
+    expect(analyzeIo.lines[0]).toMatch(/^SPAWN_MANIFEST: /)
+    await writeFile(join(manifest.run_dir, 'coverage_brief.json'), `${JSON.stringify(coverageBrief)}\n`, 'utf8')
+    expect(await runCli(['complete', '--run-dir', manifest.run_dir, '--action', 'analyze'], logger())).toBe(0)
+
+    expect(await runCli(['next', '--run-dir', manifest.run_dir], logger())).toBe(0)
+    await writeFile(join(manifest.run_dir, 'qa_plan_final.md'), validPlan(context.templateSha), 'utf8')
+    expect(await runCli(['complete', '--run-dir', manifest.run_dir, '--action', 'draft'], logger())).toBe(0)
+    expect(await runCli([
+      'verify', '--main-root', context.mainRoot, '--trial-id', 'v5-pilot-1',
+      '--expected-source-sha', context.snapshot.sha256,
+    ], logger())).toBe(0)
+
+    const controlPath = join(context.root, 'control.md')
+    const verdictPath = join(context.root, 'verdicts.json')
+    await writeFile(controlPath, Array.from({ length: 53 }, (_, index) => `* <P1> Control scenario ${index + 1}`).join('\n'), 'utf8')
+    await writeFile(verdictPath, `${JSON.stringify(Array.from({ length: 53 }, (_, index) => ({ reference_id: `S${String(index + 1).padStart(3, '0')}`, verdict: index < 45 ? 'full' : 'missing' })))}\n`, 'utf8')
+    const compareIo = logger()
+    expect(await runCli(['compare', '--run-dir', manifest.run_dir, '--control-plan-path', controlPath, '--verdict-path', verdictPath], compareIo)).toBe(0)
+    expect(JSON.parse(compareIo.lines[0]).summary).toMatchObject({ reference_scenarios: 53, missing: 8 })
+
+    const report = JSON.parse(await readFile(join(manifest.run_dir, 'run_report.json'), 'utf8'))
+    expect(report.run.provenance.experiment).toMatchObject({ subagent_budget: 4, subagent_calls_used: 2 })
+    expect(report.metrics.llm_tokens_source.value).toBe('estimated')
+  })
+
+  it('rejects a completed-looking run with no experiment metadata', async () => {
+    const { verifyRun } = await import('../lib/verification.mjs')
+    const runDir = await mkdtemp(join(tmpdir(), 'qpo-v5-no-metadata-'))
+    await writeFile(join(runDir, 'run.json'), '{}\n', 'utf8')
+    await writeFile(join(runDir, 'task.json'), `${JSON.stringify({ dynamic_state: { calls: [], validation: { blocking_gaps: [] } } })}\n`, 'utf8')
+    expect((await verifyRun(runDir)).violations).toContain('missing experiment metadata')
+  })
+})

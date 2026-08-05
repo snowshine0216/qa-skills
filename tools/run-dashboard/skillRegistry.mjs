@@ -45,6 +45,10 @@ import {
   ABLATION_PHASE_NOTES,
   ABLATION_PIPELINE,
 } from '../../skills/qa-plan-orchestrator/benchmarks/ablation-v4/lib/pipeline.mjs'
+import {
+  V5_PHASE_NOTES,
+  V5_PIPELINE,
+} from '../../skills/qa-plan-orchestrator/benchmarks/dynamic-template-v5/lib/pipeline.mjs'
 
 // The legend's notes are HTML fragments — the doc they are spliced into is
 // HTML. The dashboard renders every string through textContent, so they are
@@ -90,6 +94,11 @@ const REGISTRY = Object.freeze({
   'qa-plan-orchestrator-ablation-v4': Object.freeze({
     pipeline: ABLATION_PIPELINE,
     phaseNotes: ABLATION_PHASE_NOTES,
+    costEvents: COST_EVENTS_FILENAME,
+  }),
+  'qa-plan-orchestrator-dynamic-template-v5': Object.freeze({
+    pipeline: V5_PIPELINE,
+    phaseNotes: V5_PHASE_NOTES,
     costEvents: COST_EVENTS_FILENAME,
   }),
 })
