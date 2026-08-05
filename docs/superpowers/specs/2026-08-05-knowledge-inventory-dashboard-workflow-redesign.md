@@ -134,6 +134,8 @@ For a staging proposal, Knowledge content begins with:
 
 Review & feedback always renders a feedback form. Governance controls render only when the existing review lifecycle allows them.
 
+Artifact feedback is a feedback-only idempotent command. Its request includes a client UUID `request_id`; it cannot carry `approve`, `request-changes`, `reject`, or any other governance action. The server acquires an atomic request-level claim before consulting or writing the request journal, feedback log, and Activity reconciliation. The journal binds the request ID to the normalized artifact ID, digest, reviewer, and note. Concurrent identical requests converge on one feedback event and one stable Activity event; a loser reconciles or returns the existing durable result. If the feedback event is durable but the Activity append is interrupted, retry reconciles the same pair instead of appending duplicate feedback. Reusing the request ID with different content returns a conflict.
+
 ### Evaluations
 
 Evaluations gains two internal catalogs:
@@ -179,6 +181,8 @@ All new API and state-record digest fields use the literal form `sha256:<64 lowe
 - `candidate_digest` hashes the exact UTF-8 bytes of the serialized candidate publication shown to the reviewer.
 - `promotion_digest` hashes the `stableStringify()` output of the promotion's semantic fields: draft ID and digest, optional base case ID and digest, target suite, replay IDs, and definition delta. IDs used only for transport, request idempotency keys, timestamps, and decisions are excluded.
 - Legacy evaluation `result-digest.txt` files remain byte-compatible bare hex. API responses normalize them by adding `sha256:` without rewriting historical files.
+
+Although the definition digest intentionally covers only the raw executable case bytes, every lookup, replay-eligibility check, uniqueness key, request journal, promotion key, and apply assertion binds it as the tuple `(trusted_suite, definition_digest)`. Identical raw JSON in different suites cannot satisfy or collide with one another.
 
 ### Canonical case definition
 
@@ -266,6 +270,8 @@ Every replay request carries a client-generated UUID `request_id`. Repeating the
 
 A failed terminal run is retried through `POST /api/evaluation-replays/:runId/retry` with a new `request_id`. Retry creates a new run with `retry_of: <failed-run-id>` and the exact same persisted input definition and origin. It never mutates the failed run. “Replay again” after any terminal result uses the normal replay endpoint and the current selected definition rather than the retry endpoint.
 
+On dashboard startup, replay registry reconciliation inspects every durable `queued` or `running` job together with the shared operation lock. Lock ownership records host, PID, process start identity, operation ID, and type. A dead or process-start-mismatched same-host owner is durably reclaimed; a verifiably live owner is never stolen and the new process reports the operation busy. Only after safe lock reconciliation does the registry atomically append an `interrupted` terminal event with restart diagnostics while preserving the input manifest and definition. Interrupted jobs are retryable through the existing retry endpoint; they never remain permanently running after process death or leave an orphan lock blocking later replay/sync work.
+
 ### Promotion
 
 A draft can be proposed only when a completed replay exists for its current definition digest. “Completed” includes a persisted passing or failing evaluation result; infrastructure-failed or interrupted jobs do not qualify.
@@ -280,13 +286,13 @@ The promotion packet includes:
 - current-versus-proposed definition delta;
 - actor and timestamps.
 
-One effective promotion may exist per draft definition digest. Repeating creation with the same request ID returns that promotion; another creation attempt returns `409 PROMOTION_ALREADY_EXISTS` with its ID.
+One effective promotion may exist per draft definition digest. Repeating creation with the same request ID returns that promotion; another creation attempt returns `409 PROMOTION_ALREADY_EXISTS` with its ID. Draft successor saves and promotion creation each acquire an atomic series-level claim before reading the latest revision/effective promotion and writing the successor. The compare-and-write decision occurs inside that claim, so concurrent requests cannot fork one revision series or create two effective promotions.
 
 The promotion state machine is:
 
 `proposed -> changes-requested | rejected | approved -> applied-to-worktree -> active`
 
-- `changes-requested`, `rejected`, and `approved` are terminal review decisions for that promotion ID. A second decision returns `409 PROMOTION_DECISION_TERMINAL`.
+- `changes-requested`, `rejected`, and `approved` are terminal review decisions for that promotion ID. Decision handling acquires an atomic promotion-level claim and performs the proposed-state check plus terminal append within the claim, so concurrent approve/reject requests cannot both win. A second or losing decision returns `409 PROMOTION_DECISION_TERMINAL` or the idempotent existing response for the same request ID.
 - After changes requested or rejection, re-proposal requires a successor draft revision and therefore a new definition digest and promotion ID.
 - `approved` is displayed as `pending-apply`. Approval records the decision and exposes the offline apply command; it schedules no background job and edits no governed file.
 - Apply failure leaves the promotion approved/pending-apply and appends a failed apply attempt. It can be retried after remediation.
@@ -300,7 +306,7 @@ For a new case, both base fields are absent. Proposal, approval, and apply each 
 
 Activation remains outside the dashboard request path. Approval does not queue or schedule execution; it only makes the promotion eligible for this explicit command:
 
-`node skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/scripts/apply-evaluation-promotion.mjs --promotion <absolute-promotion-json> --repo-root <absolute-feature-worktree>`
+`node skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/scripts/apply-evaluation-promotion.mjs --state-root <absolute-authoritative-dashboard-state-root> --promotion <promotion-id> --repo-root <absolute-feature-worktree>`
 
 The command is owned by the knowledge-corpus benchmark and:
 
@@ -311,21 +317,23 @@ The command is owned by the knowledge-corpus benchmark and:
 5. appends an Activity event;
 6. refuses stale, rejected, untested, unknown-suite, or already-conflicting input.
 
-`--repo-root` is mandatory. The command resolves it as a Git worktree, requires a named non-protected branch, and refuses detached HEAD, `main`, `master`, or `m2021`. It confines the governed target to `skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/cases/phase0-retrieval.json` or `phase45-retrieval.json` under that exact root. It never defaults to the dashboard's `mainRoot` or the command's `codeRoot`.
+`--state-root`, `--promotion`, and `--repo-root` are mandatory. `--promotion` is an opaque ID, not a caller-selected file path. The command resolves the promotion, draft, replay, decision, request journal, and attempt records beneath the explicitly supplied authoritative state root using confined server-owned paths and validates their digest and hash-chain relationships. It never trusts a state-root value embedded in a promotion packet. The dashboard emits the exact command using its configured authoritative state root.
 
-The absolute promotion file must be inside the authoritative dashboard state root recorded in the promotion itself. The command verifies that the target worktree's governed base digest (or new-case absence) matches what the dashboard reviewed, atomically updates the selected JSON, and records the target worktree path, branch, resulting digest, and attempt outcome back in append-only dashboard state. Applying to a feature worktree does not make the main-root dashboard display “Active”; activation is reconciled only after that digest appears in the authoritative catalog, normally after review and merge.
+The command resolves `--repo-root` as a Git worktree, requires a named non-protected branch, and refuses detached HEAD, `main`, `master`, or `m2021`. It confines the governed target to `skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/cases/phase0-retrieval.json` or `phase45-retrieval.json` under that exact root. It never defaults to the dashboard's `mainRoot` or the command's `codeRoot`.
+
+The command verifies that the target worktree's governed base digest (or new-case absence) matches what the dashboard reviewed, atomically updates the selected JSON, and records the target worktree path, branch, resulting digest, and attempt outcome back in append-only dashboard state. Applying to a feature worktree does not make the main-root dashboard display “Active”; activation is reconciled only after that digest appears in the authoritative catalog, normally after review and merge.
 
 Because the governed worktree and dashboard state cannot participate in one filesystem transaction, apply uses an idempotent write-ahead attempt protocol. Before creating an attempt, the command acquires an atomic exclusive claim keyed by the promotion digest, target root, and target file. The claim is stored under the authoritative dashboard state root, records the owner host/process, start time, promotion ID, target, and eventual `attempt_id`, and is acquired with exclusive file creation.
 
-Only the claim owner may create or advance an attempt. A concurrent loser first reconciles any complete attempt or an already-matching target digest and returns `already-applied`; otherwise it returns retryable `APPLY_IN_PROGRESS` with the owning `attempt_id` when available and does not create a second attempt. Stale-claim recovery is allowed only after checking same-host process liveness and proving that the target digest is still either the recorded before digest or intended after digest. Any third digest returns `APPLY_WRITE_CONFLICT`. The claim is released only after the attempt reaches durable `complete` or a classified terminal conflict, including from a `finally` recovery path. This guarantees one effective attempt journal and one stable Activity event ID for a promotion-target pair.
+Only the claim owner may create or advance an attempt. A concurrent loser first reconciles any complete attempt or an already-matching target digest and returns `already-applied`; otherwise it returns retryable `APPLY_IN_PROGRESS` with the owning `attempt_id` when available and does not create a second attempt. Same-host stale-claim recovery requires a process-start identity check, not PID alone, plus proof that the target digest is still either the recorded before digest or intended after digest. Cross-host or otherwise unverifiable ownership is never broken by this command because the original process cannot be safely fenced from a local filesystem transition. It returns `APPLY_CLAIM_OWNER_UNVERIFIABLE` with the owner metadata and requires external administrator proof that the remote owner is terminated before the claim file is removed outside the command and the ordinary apply is retried. Any third digest returns `APPLY_WRITE_CONFLICT`. The claim is released only after the attempt reaches durable `complete` or a classified terminal conflict, including from a `finally` recovery path. This guarantees one effective attempt journal and one stable Activity event ID for a promotion-target pair.
 
 After acquiring the claim, the command runs the write-ahead protocol:
 
-1. create an immutable `attempt_id` and atomically persist a `prepared` attempt containing promotion digest, target root and branch, target file, before-file digest, and intended after-file digest;
-2. write the complete new governed JSON to a sibling temporary file, fsync/close it, and atomically rename it over the target;
-3. atomically append a `worktree-written` attempt event containing the observed after-file digest;
-4. append one Activity event whose stable event ID is derived from `attempt_id`;
-5. append `complete`.
+1. create an immutable `attempt_id` and atomically persist a `prepared` attempt containing promotion digest, target root and branch, target file, before-file digest, and intended after-file digest; fsync the record and its parent directory before proceeding;
+2. write the complete new governed JSON to a sibling temporary file, fsync/close it, atomically rename it over the target, and fsync the target parent directory so the rename is durable;
+3. atomically append a `worktree-written` attempt event containing the observed after-file digest, then fsync the event file and state directory;
+4. append one Activity event whose stable event ID is derived from `attempt_id`; extend the journey journal boundary to accept that stable ID, reject a different payload under the same ID, reconcile an identical existing event, and use recoverable stale-lock ownership;
+5. append `complete`, fsync the journal and directory, then release and durably remove the claim with a parent-directory fsync.
 
 Retry and crash recovery inspect both the latest attempt event and the target-file digest:
 
@@ -345,7 +353,7 @@ The command always emits one JSON object on stdout. Success is `{ ok: true, stat
 | 3 | Stale base, case collision, terminal state, or write conflict |
 | 4 | Filesystem/state persistence failure; retry uses the attempt journal |
 
-CLI-only error codes include `APPLY_TARGET_UNSAFE`, `APPLY_IN_PROGRESS`, `APPLY_WRITE_CONFLICT`, and `APPLY_PERSISTENCE_FAILED`. `GOVERNED_BASE_STALE` and `NEW_CASE_ID_COLLISION` are shared domain codes emitted by both the HTTP API and CLI envelopes with the same meaning and detail fields.
+CLI-only error codes include `APPLY_TARGET_UNSAFE`, `APPLY_IN_PROGRESS`, `APPLY_CLAIM_OWNER_UNVERIFIABLE`, `APPLY_WRITE_CONFLICT`, and `APPLY_PERSISTENCE_FAILED`. `GOVERNED_BASE_STALE` and `NEW_CASE_ID_COLLISION` are shared domain codes emitted by both the HTTP API and CLI envelopes with the same meaning and detail fields.
 
 After approval, the dashboard shows the exact apply command and “Awaiting apply.” It shows “Active” only after the governed catalog reflects the applied digest.
 
@@ -363,6 +371,8 @@ Exports should separate pure transforms from I/O:
 - fall back to `body_preview`;
 - serialize the candidate article;
 - return body-source metadata.
+
+Target slug and `body_path` are untrusted proposal data. Absolute paths, traversal, symlink escape, and targets outside the supplied knowledge root fail closed. Only a genuine missing optional body file (`ENOENT`/`ENOTDIR`) may select the bounded `body_preview` fallback. Permission, corruption, unexpected file type, and other read failures propagate as classified errors and never masquerade as a fallback preview.
 
 `publishProposal.mjs` and the dashboard must call the same resolver. Existing publisher behavior remains byte-compatible for valid proposals.
 
@@ -390,6 +400,8 @@ Add focused modules rather than expanding `evaluationCatalog.mjs`:
 - promotion decision repository.
 
 Pure validation and transition functions must be isolated from filesystem writes.
+
+Draft series and promotion-definition uniqueness use atomic claim repositories with stale-owner recovery. The latest-revision/effective-promotion check and the new immutable write occur within one claim. Replay registry startup reconciliation is a separate effect boundary that turns orphaned queued/running records into retryable interrupted records without changing their persisted inputs.
 
 Draft definitions and promotion decisions remain under authoritative `output/knowledge-dashboard/`. Replay outputs remain under authoritative `output/knowledge-corpus/<run-id>/`.
 
@@ -423,9 +435,9 @@ Add or extend these local endpoints:
 | GET | `/api/golden-plans` | Case-level Golden Plan catalog |
 | GET | `/api/golden-plans/:caseId` | Purpose summary and exact components |
 
-Reuse `POST /api/feedback` for artifact feedback. Do not introduce a second feedback store.
+Reuse `POST /api/feedback` for artifact feedback. Its exact body is `{ request_id, artifact_id, artifact_digest, reviewer, note }`; it has no action field and cannot perform governance decisions. Do not introduce a second feedback store.
 
-Every POST route rejects unknown fields, confines paths, validates current digests, and appends the appropriate Activity event after durable success.
+Every POST route rejects unknown fields, confines paths, validates current digests, and appends the appropriate Activity event after durable success. The body reader permits at most 1 MiB for evaluation-draft definitions and retains the existing 64 KiB limit for other mutations; excess input returns `413 REQUEST_BODY_TOO_LARGE` before JSON parsing or state writes.
 
 Replay request bodies are discriminated unions:
 
@@ -442,7 +454,9 @@ All API errors use `{ error: { code, message, retryable, details } }`. Required 
 | HTTP | Code | Meaning |
 |---:|---|---|
 | 400 | `INVALID_EVALUATION_INPUT` | Unknown fields, invalid suite, malformed definition, or invalid UUID |
+| 413 | `REQUEST_BODY_TOO_LARGE` | Mutation body exceeds its route-specific byte limit |
 | 404 | `EVALUATION_CASE_NOT_FOUND` | Governed case, draft, replay, or promotion does not exist |
+| 409 | `FEEDBACK_REQUEST_ID_REUSED` | Feedback request ID exists with different normalized content |
 | 409 | `EVALUATION_REQUEST_ID_REUSED` | Request ID exists with a different normalized request |
 | 409 | `EVALUATION_OPERATION_BUSY` | A different evaluation or sync operation owns the global lock |
 | 409 | `DRAFT_SUPERSESSION_STALE` | Saved successor does not name the latest draft revision |
@@ -452,6 +466,7 @@ All API errors use `{ error: { code, message, retryable, details } }`. Required 
 | 409 | `GOVERNED_BASE_STALE` | Existing case digest differs from the reviewed base digest |
 | 409 | `NEW_CASE_ID_COLLISION` | A supposedly new case ID now exists |
 | 422 | `REPLAY_NOT_RETRYABLE` | Retry target is not terminal infrastructure-failed/interrupted |
+| 500 | `FEEDBACK_PERSISTENCE_FAILED` | Feedback/Activity reconciliation could not reach one durable pair |
 | 500 | `EVALUATION_PERSISTENCE_FAILED` | A durable write failed; no success Activity event was appended |
 
 ## Browser state and rendering
@@ -481,7 +496,9 @@ No production HTML file embeds CSS or JavaScript.
 
 - **Promotion body missing:** show the bounded preview with an explicit fallback warning and source path. Never label fallback content “exact full content.”
 - **Feedback failure:** retain the typed note, focus the error, and do not append an optimistic Activity entry.
+- **Feedback partial failure:** retry the same request ID to reconcile one durable feedback event and one stable Activity event; never append a duplicate.
 - **Replay failure:** persist the failed job, diagnostics, definition origin, and digest; expose retry without mutating the definition.
+- **Replay process restart:** startup reconciliation marks orphaned queued/running jobs interrupted and retryable while preserving their exact input.
 - **Draft changed after replay:** disable promotion until a replay for the new digest completes.
 - **Governed base changed:** reject proposal/approval/apply as stale.
 - **Concurrent replay:** only the same persisted `request_id` can return `disposition: 'existing'`. A different request blocked by the global operation lock returns `409 EVALUATION_OPERATION_BUSY` with the active operation ID and type for diagnosis; it never claims the unrelated job represents the requested definition.
@@ -513,9 +530,10 @@ No production HTML file embeds CSS or JavaScript.
    - focused strategy-knowledge publisher/resolver tests
    - focused knowledge-corpus apply tests
 2. **Dashboard browser suite**
-   - `npx playwright test tools/knowledge-dashboard/test/browser --workers=1`
+   - `npx vitest run tools/knowledge-dashboard/test/browser/knowledgeOpsContract.test.mjs tools/knowledge-dashboard/test/browser/knowledgeOpsFixture.test.mjs tools/knowledge-dashboard/test/browser/knowledgeOpsOracle.test.mjs`
+   - `npx playwright test tools/knowledge-dashboard/test/browser/dashboard.browser.test.mjs tools/knowledge-dashboard/test/browser/designParity.browser.test.mjs tools/knowledge-dashboard/test/browser/finalReview.browser.test.mjs --workers=1`
 3. **Accessibility**
-   - `node tools/knowledge-dashboard/test/run-a11y.mjs --main-evidence output/playwright/knowledge-dashboard-workflow/a11y.json`
+   - `node tools/knowledge-dashboard/test/run-a11y.mjs --output output/playwright/knowledge-dashboard-workflow/a11y.json`
 4. **Full repository gate**
    - `npm test`
 
@@ -523,8 +541,9 @@ Required automated assertions include:
 
 - no rendered or API-normalized `needs-update` for raw draft records;
 - draft count/filter/sort correctness;
-- feedback acceptance and persistence for each status;
+- feedback-only acceptance, idempotent persistence, and partial-failure reconciliation for each known, unknown, and missing status; governance actions are rejected at this endpoint;
 - exact candidate publication parity with the publisher;
+- candidate target/body path confinement, symlink escape refusal, missing-only fallback, and propagation of permission/read errors;
 - Summary tab absent and Knowledge content selected;
 - governed replay input identity and persisted evidence;
 - trusted suite identity persisted in the replay input manifest and bound to every replay result;
@@ -534,11 +553,12 @@ Required automated assertions include:
 - `legacy-incomplete` drafts remain inspectable, cannot replay or promote, and can be rehydrated from the governed case into a complete successor revision;
 - replay evidence bound to the draft digest;
 - replay request idempotency, request-ID conflict detection, and retry identity via `retry_of`;
+- restart reconciliation changes orphaned queued/running replays to interrupted without altering their inputs;
 - `retrieval-all` excludes Golden while historical `all` runs remain labeled Legacy mixed and excluded from current retrieval summaries;
 - promotion blocked before replay and after draft/base staleness;
-- terminal promotion decisions, successor-revision re-proposal, and new-case collision checks across both retrieval suites;
+- terminal promotion decisions, atomic concurrent successor/promotion claims, successor-revision re-proposal, and new-case collision/stale-base checks at proposal and approval across both retrieval suites;
 - approval does not alter governed case files;
-- separate apply refuses protected/detached worktrees, recovers every prepared/write/audit crash boundary idempotently, and never overwrites a third digest;
+- separate apply derives records from the trusted `--state-root`, refuses forged/unconfined state and protected/detached worktrees, durably fsyncs file and directory boundaries, recovers every prepared/write/audit crash boundary idempotently, and never overwrites a third digest;
 - simultaneous apply invocations for the same promotion and target converge on one durable attempt journal and one Activity event;
 - Golden Plans absent from retrieval suites;
 - Golden case components complete, ordered, and expanded;
@@ -565,6 +585,8 @@ Capture under `output/playwright/knowledge-dashboard-workflow/` at representativ
 13. Narrow-layout modal scrolling, focus restoration, keyboard navigation, and zero horizontal overflow.
 
 Each interaction must use fresh snapshot refs. Every captured screenshot must be opened and inspected for hierarchy, clipping, overflow, focus, status copy, and state transitions.
+
+Generated working evidence remains under `output/playwright/knowledge-dashboard-workflow/`. At each stage, copy the curated screenshots and a machine-readable manifest into tracked `docs/stage-evidence/knowledge-dashboard-workflow-s<N>/`. Before merge, the manifest records SHA-256 checksums, source output paths, stage-head commit, PR URL, server/build identity, exact capture commands, viewport/theme, and inspection verdict; the stage PR cannot merge until those tracked files are committed. After merge, the exact merge SHA and post-merge smoke output are attached to the already-merged PR as a durable comment and added to the tracked handoff by the next stage. Stage 5's merge metadata remains in its durable PR comment and retained local handoff because no fabricated pre-merge merge SHA can be committed in its own PR. Thus a fresh checkout retains the curated pre-merge proof, while GitHub retains the exact post-merge proof even if the worktree or ignored output tree is lost.
 
 ## Out of scope
 
