@@ -203,7 +203,7 @@ Projected row shape:
 
 **Branch:** `codex/bcin-8194-dashboard-artifact-ownership-s2`
 
-**PR:** [#644](https://github.com/xuyin_mstr/qa-skills/pull/644) — all local gates and independent reviews passed; ready to merge into `main`.
+**Landed:** PR [#644](https://github.com/xuyin_mstr/qa-skills/pull/644), merge commit `2e4bef9bb5aa22874be74b0f5ba89def4a7b34c1`.
 
 **Files touched:**
 
@@ -291,39 +291,47 @@ Expected projection: no missing violation; source state `relocated`; destination
 
 **Branch:** `codex/bcin-8194-dashboard-artifact-ownership-s3`
 
+**Landed:** PR [#645](https://github.com/xuyin_mstr/qa-skills/pull/645), merge commit `cd5a0e8eb225c28c73306e46a8020139ed88b038`.
+
 **Files touched:**
 
 - `skills/qa-plan-orchestrator/scripts/verification/bcin8194ExitReport.mjs`
-- `skills/qa-plan-orchestrator/scripts/test/verification/bcin8194ExitReport.test.mjs`
+- `skills/qa-plan-orchestrator/scripts/verification/bcin8194ExitSnapshot.mjs`
+- `skills/qa-plan-orchestrator/scripts/verification/bcin8194DashboardAcceptance.mjs`
+- `skills/qa-plan-orchestrator/scripts/test/verification/verifyBcin8194AnnotationExit.test.mjs`
+- `skills/qa-plan-orchestrator/scripts/test/verification/bcin8194DashboardAcceptance.test.mjs`
+- `skills/qa-plan-orchestrator/scripts/lib/trace/llmModelResolution.mjs`
+- `skills/qa-plan-orchestrator/scripts/lib/trace/llmReceiptProtocol.mjs`
 - `tools/run-dashboard/static/core/format.mjs`
+- `tools/run-dashboard/static/views/agent-calls.mjs`
 - `tools/run-dashboard/tests/phaseCardRender.test.mjs`
 - `docs/reference/codex-subagent-dispatch.md`
 - `docs/handoffs/<date>-bcin-8194-dashboard-artifact-ownership.md`
 
 #### Task 3.1 — Make missing receipts actionable and blocking for fresh receipt-aware calls
 
-- [ ] Add a failing verifier test: a completed call whose manifest requested `dispatch_receipt_path` but whose receipt is absent must fail the fresh-run provenance check.
-- [ ] Preserve legacy handling for manifests that never requested a receipt.
-- [ ] Change dashboard copy from `runtime unmeasured · unknown_runtime` to `dispatch receipt missing · model unknown` while retaining the machine value in the API.
-- [ ] Verify validated receipts still render `<model> receipt-attested`.
+- [x] Add a failing verifier test: a completed call whose manifest requested `dispatch_receipt_path` but whose receipt is absent must fail the fresh-run provenance check.
+- [x] Preserve legacy handling for manifests that never requested a receipt.
+- [x] Change dashboard copy from `runtime unmeasured · unknown_runtime` to `dispatch receipt missing · model unknown` while retaining the machine value in the API.
+- [x] Verify validated receipts still render `<model> receipt-attested`.
 
 #### Task 3.2 — Run one minimal real Codex dispatch
 
-- [ ] Use a temporary run directory outside the repository and a one-request manifest targeting a repository Codex role.
-- [ ] Dispatch the role through Codex, write the parent-attested receipt before publishing its output, and resume the small trace harness.
-- [ ] Confirm the dashboard API reports `model_source: dispatch_receipt`, `receipt_status: validated`, and the configured Codex model.
-- [ ] Keep the output and receipt only under `output/verification/bcin-8194-dashboard-artifact-ownership/runtime-receipt/`; do not add them to git.
+- [x] Use an ignored verification directory and a one-request manifest targeting the repository `qa-reviewer` Codex role.
+- [x] Dispatch the role through Codex, write the parent-attested receipt before publishing its output, and resume the small trace harness.
+- [x] Confirm the dashboard API reports `runtime: codex`, `receipt_required: true`, `model_source: dispatch_receipt`, `receipt_status: validated`, and `model: gpt-5.6-sol`.
+- [x] Keep the output and receipt only under `output/verification/bcin-8194-dashboard-artifact-ownership/runtime-receipt/`; do not add them to git.
 
 This is deliberately a real dispatch rather than a mock because the defect is at the parent/runtime boundary. It does not execute the QA-plan-orchestrator pipeline.
 
 #### Task 3.3 — Verify the existing archive read-only
 
-- [ ] Start the dashboard on port 4318 against `/Users/xuyin/Documents/Repository/qa-skills`.
-- [ ] Query the exact archived run through `/api/run/qa-plan-orchestrator/BCIN-8194/20260804T150842Z-d00df121`.
-- [ ] Assert all requested paths have their expected owner and no requested artifact remains `undeclared`.
-- [ ] Assert Phase 5a has zero false missing artifacts after relocation projection.
-- [ ] Assert the historical receipt-less Phase 6 call remains unknown with the actionable receipt-missing explanation.
-- [ ] Use the `playwright` skill and fresh snapshots to capture desktop and mobile evidence.
+- [x] Start the dashboard on port 4318 against `/Users/xuyin/Documents/Repository/qa-skills`.
+- [x] Query the exact archived run through `/api/run/qa-plan-orchestrator/BCIN-8194/20260804T150842Z-d00df121`.
+- [x] Assert all requested paths have their expected owner and no requested artifact remains `undeclared`.
+- [x] Assert Phase 5a has zero false missing artifacts after relocation projection.
+- [x] Assert the historical receipt-less Phase 6 call remains unknown with the actionable receipt-missing explanation.
+- [x] Use the `playwright` skill and fresh snapshots to capture desktop and mobile evidence.
 
 Server command:
 
@@ -340,16 +348,22 @@ curl -fsS http://127.0.0.1:4318/api/run/qa-plan-orchestrator/BCIN-8194/20260804T
 
 #### Task 3.4 — Run repository gates and record evidence
 
-- [ ] Run focused dashboard/trace/QPO suites.
-- [ ] Run both architecture ratchets.
-- [ ] Run `npm test` and record the exact pass/fail counts.
-- [ ] Write a handoff containing commands, results, evidence paths, remaining limitations, and the immutable historical-runtime caveat.
+- [x] Run focused dashboard/trace/QPO suites.
+- [x] Run both architecture ratchets.
+- [x] Run `npm test` and record the exact pass/fail counts.
+- [x] Write a handoff containing commands, results, evidence paths, remaining limitations, and the immutable historical-runtime caveat.
+
+**Execution evidence (2026-08-05):** the final focused gate passed 700 tests across 16 files. `ratchet:trace` passed with 32 calls across 17 modules and zero improvable baseline entries; `ratchet:qpo` reported no regressions. The full repository gate passed 17,919 Vitest tests with 12 skipped, 12 poisoned-root isolation suites, 151 Bats checks with 2 skipped, and 13 cleanup checks. Independent code review and adversarial receipt-bypass review both returned PASS; the latter replayed manifest mutation, missing-manifest, forged runtime/model, malformed declaration, duplicate request, and receipt-marker downgrade cases. The immutable archived API acceptance command returned `{ "ok": true, "failures": [] }`. The real minimal Codex dispatch produced `gpt-5.6-sol` with `runtime: codex`, `receipt_required: true`, `model_source: dispatch_receipt`, and `receipt_status: validated`. Browser evidence is saved as `s3-desktop-complete.png`, `s3-mobile-complete.png`, `s3-historical-runtime-unknown.png`, and `s3-runtime-provenance.png` under the required Playwright output directory; the final browser console contained zero errors and zero warnings.
+
+**Landed-service evidence:** the clean main checkout was fast-forwarded to documentation merge `117e770a266343952c0dc2936e302edb9a230e3e` and port 4317 was restarted from `VERSION 0.16.23.0`. Its archived-run API returned `source: on_disk`, completeness `pass`, 196 artifacts, 0 undeclared, and 0 missing; the same executable acceptance command returned no failures. A headed Playwright interaction opened the exact run, expanded Phase 6, and observed `dispatch receipt missing · model unknown`; the viewport is `output/playwright/bcin-8194-dashboard-artifact-ownership/s3-live-4317-runtime-unknown.png`. The only console entry was the pre-existing `/favicon.ico` 404.
+
+**Verification-depth decision:** mocks and temporary runs are sufficient for producer matching, receipt folding, verifier failure modes, and UI copy because those are deterministic reducers and the complete archived byte set already exists. They are not sufficient for the parent/runtime handshake. Therefore verification also includes one minimal native Codex dispatch with a parent-written receipt plus one read-only acceptance pass over the immutable BCIN-8194 archive. A full QPO rerun would add cost and mutate the evidence set without covering a boundary not already exercised.
 
 **Verification — automated (blocking)**
 
 | # | Check | Command | Pass criterion |
 |---|---|---|---|
-| S3-A1 | Runtime receipt rules and rendering | `npx vitest run lib/run-trace/tests/dispatchReceipt.test.mjs skills/qa-plan-orchestrator/scripts/test/verification/bcin8194ExitReport.test.mjs tools/run-dashboard/tests/phaseCardRender.test.mjs` | Exit 0; fresh missing receipt fails, validated receipt renders measured model |
+| S3-A1 | Runtime receipt rules and rendering | `npx vitest run lib/run-trace/tests/dispatchReceipt.test.mjs skills/qa-plan-orchestrator/scripts/test/verification/verifyBcin8194AnnotationExit.test.mjs tools/run-dashboard/tests/phaseCardRender.test.mjs` | Exit 0; fresh missing receipt fails, validated receipt renders measured model |
 | S3-A2 | Full focused regression | `npx vitest run skills/qa-plan-orchestrator/scripts/test/cli/phaseArtifactOwnership.test.mjs skills/qa-plan-orchestrator/scripts/test/cli/phaseDeclaredIo*.test.mjs skills/qa-plan-orchestrator/scripts/test/cli/phaseTrace.test.mjs lib/run-trace/tests/artifactLedger.test.mjs lib/run-trace/tests/completeness.test.mjs lib/run-trace/tests/dashboardViewModel.test.mjs tools/run-dashboard/tests/runDirScan.test.mjs tools/run-dashboard/tests/server.test.mjs tools/run-dashboard/tests/phaseCardRender.test.mjs` | Exit 0; zero failures |
 | S3-A3 | Architecture ratchets | `npm run ratchet:trace && npm run ratchet:qpo` | Both exit 0 |
 | S3-A4 | Repository gate | `npm test` | Exit 0; zero failures |
@@ -362,7 +376,7 @@ curl -fsS http://127.0.0.1:4318/api/run/qa-plan-orchestrator/BCIN-8194/20260804T
 |---|---|---|---|---|
 | S3-E1 | Complete desktop phase ownership | Open the archived run at 1440×1000; inspect Phases 0, 5a, 6, and 7 | Requested artifacts appear under correct phases; historical projection labels are readable; no false missing badges | `output/playwright/bcin-8194-dashboard-artifact-ownership/s3-desktop-complete.png` |
 | S3-E2 | Mobile readability | Open the same run at 390×844 | Owner/source and relocation labels wrap without horizontal clipping | `output/playwright/bcin-8194-dashboard-artifact-ownership/s3-mobile-complete.png` |
-| S3-E3 | Runtime provenance rows | Open the minimal receipt test run and the archived Phase 6 call | Fresh row says configured model + receipt-attested; historical row says receipt missing + model unknown | `output/playwright/bcin-8194-dashboard-artifact-ownership/s3-runtime-provenance.png` |
+| S3-E3 | Runtime provenance rows | Open the minimal receipt test run and the archived Phase 6 call | Fresh row says configured model + receipt-attested; historical row says receipt missing + model unknown | `output/playwright/bcin-8194-dashboard-artifact-ownership/s3-runtime-provenance.png`; `output/playwright/bcin-8194-dashboard-artifact-ownership/s3-historical-runtime-unknown.png` |
 
 **Coverage map**
 
@@ -386,15 +400,15 @@ A full BCIN-8194 pipeline rerun is unnecessary because the requested artifact by
 
 ## Final acceptance checklist
 
-- [ ] Phase 0 shows all supplied Figma frame files.
-- [ ] Phase 5a shows validator feedback, round feedback, gesture lint, halt, and every review/refactor round.
-- [ ] Phase 5a rejected round-1 artifacts are relocated, not missing.
-- [ ] Phase 6 shows preservation audits for rounds 1, 2, and 3.
-- [ ] `risk_traceability_BCIN-8194.json` belongs to Phase 6 in the archived run.
-- [ ] Phase 7 shows both final XMind artifacts, execution contract, classifier outputs/receipt, summaries, smoke test, halt, and improvement suggestions.
-- [ ] No requested material artifact remains unexplained or undeclared.
-- [ ] Run-system files are visible with an explicit system owner and are not mixed into material outputs.
-- [ ] Historical calls without receipts do not display a fabricated model.
-- [ ] One fresh minimal Codex call displays a receipt-attested configured model.
-- [ ] Focused tests, ratchets, and `npm test` all pass.
-- [ ] Desktop and mobile screenshots are captured and visually inspected.
+- [x] Phase 0 shows all supplied Figma frame files.
+- [x] Phase 5a shows validator feedback, round feedback, gesture lint, halt, and every review/refactor round.
+- [x] Phase 5a rejected round-1 artifacts are relocated, not missing.
+- [x] Phase 6 shows preservation audits for rounds 1, 2, and 3.
+- [x] `risk_traceability_BCIN-8194.json` belongs to Phase 6 in the archived run.
+- [x] Phase 7 shows both final XMind artifacts, execution contract, classifier outputs/receipt, summaries, smoke test, halt, and improvement suggestions.
+- [x] No requested material artifact remains unexplained or undeclared.
+- [x] Run-system files are visible with an explicit system owner and are not mixed into material outputs.
+- [x] Historical calls without receipts do not display a fabricated model.
+- [x] One fresh minimal Codex call displays a receipt-attested configured model.
+- [x] Focused tests, ratchets, and `npm test` all pass.
+- [x] Desktop and mobile screenshots are captured and visually inspected.

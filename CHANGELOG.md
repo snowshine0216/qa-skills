@@ -1,3 +1,20 @@
+## [0.16.23.1] - 2026-08-05
+
+### Fixed
+
+- **Run-detail tables keep long evidence inside their columns.** Artifact paths, provenance explanations, finding identifiers, and metric JSON now use bounded column tracks and wrap without widening the page or painting beneath the right-hand analysis rail.
+
+## [0.16.23.0] - 2026-08-05
+
+### Added
+
+- **Receipt validation is durable run evidence.** Fresh receipt-aware Codex calls project an additive `receipt_status`, and the BCIN-8194 exit verifier rejects completed calls whose parent-written dispatch receipt is missing or invalid.
+- **BCIN-8194 dashboard acceptance is executable.** A read-only acceptance command checks every requested Phase 0, 5a, 6, and 7 artifact, relocation truth, completeness, and historical runtime provenance against a captured dashboard API response.
+
+### Fixed
+
+- **Unknown historical runtimes are actionable without invented attribution.** The agent column now says `dispatch receipt missing · model unknown`; fresh receipt-backed calls show the attested model and receipt source.
+
 ## [0.16.22.0] - 2026-08-05
 
 ### Added

@@ -9,6 +9,31 @@ pre.prompt{white-space:pre-wrap;word-break:break-word;font-size:11px;line-height
 .amendment{margin-top:10px;border-left:2px solid var(--amber);padding-left:10px}
 .amendment b{color:var(--amber);font-weight:400;font-size:10px}
 
+/* Dense run-detail tables must take their width from the containing grid track,
+   not from long paths, identifiers, or JSON values. Each table declares its
+   own column tracks below; content wraps without being clipped or ellipsed. */
+table.bounded-table{table-layout:fixed;max-width:100%}
+table.bounded-table th,table.bounded-table td{min-width:0;max-width:100%;white-space:normal;
+  overflow-wrap:anywhere;word-break:break-word}
+table.bounded-table .tag{max-width:100%;white-space:normal;overflow-wrap:anywhere}
+
+table.artifact-table .col-annotate{width:40px}
+table.artifact-table .col-path{width:33%}
+table.artifact-table .col-origin{width:10%}
+table.artifact-table .col-touched{width:19%}
+table.artifact-table .col-bytes{width:7%}
+table.artifact-table .col-state{width:10%}
+table.artifact-table .col-impact{width:18%}
+
+table.findings-table .col-unit{width:32%}
+table.findings-table .col-kind{width:18%}
+table.findings-table .col-finding-type{width:20%}
+table.findings-table .col-count{width:10%}
+table.findings-table .col-artifact{width:20%}
+
+table.metrics-table .col-metric{width:45%}
+table.metrics-table .col-value{width:55%}
+
 /* The agent-file tables (prompts in, subagent outputs out). Tighter than the
    L1 tables — these sit inside an already-indented phase card, and the file
    column has to keep a long basename on one line without pushing the card

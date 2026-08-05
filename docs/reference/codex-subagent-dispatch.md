@@ -27,6 +27,13 @@ For every request in `manifest.requests`:
    timestamp, and `output_path` copied byte-for-byte from `args.output_file`.
    If the parent cannot attest the runtime/model, leave the receipt absent; the
    dashboard will report honest unknown rather than borrowing a Claude model.
+   A fresh receipt-aware verification run will fail its provenance gate until
+   the parent writes and validates this receipt. Legacy manifests that never
+   requested `dispatch_receipt_path` remain outside that gate.
+   Receipt intent is persisted on the trace call as `receipt_required`; folding
+   is monotonic (`true` outranks unknown, which outranks `false`), so rewriting
+   a manifest after dispatch cannot downgrade the gate. Exit verification uses
+   this durable call evidence and never reinterprets a mutable manifest.
 4. Run independent requests concurrently, then wait for all of them.
 5. If `request.openclaw.args.output_file` is present and the task expects a
    response handoff, write the response exactly there. If the task tells the

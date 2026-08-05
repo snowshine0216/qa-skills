@@ -45,6 +45,14 @@ export function metricsCard(ctx, metrics, headline) {
       tag(ctx, headline.metrics_total + ' metrics · ' + headline.metrics_unmeasurable + ' unmeasurable',
         headline.metrics_unmeasurable === 0 ? 'green' : 'amber'),
     ]),
-    el(ctx, 'div', { cls: 'card-bd', style: 'max-height:420px;overflow:auto' }, [el(ctx, 'table', {}, [body])]),
+    el(ctx, 'div', { cls: 'card-bd', style: 'max-height:420px;overflow:auto' }, [
+      el(ctx, 'table', { cls: 'bounded-table metrics-table' }, [
+        el(ctx, 'colgroup', {}, [
+          el(ctx, 'col', { cls: 'col-metric' }),
+          el(ctx, 'col', { cls: 'col-value' }),
+        ]),
+        body,
+      ]),
+    ]),
   ])
 }

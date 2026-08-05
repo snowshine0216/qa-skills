@@ -89,9 +89,11 @@ async function closeOne(runDir, phaseId, call, stageFailed, relocations) {
   await recordLlmCompletion(runDir, {
     phaseId,
     callId: call.call_id,
+    agentId: call.agent_id ?? call.call_id.split('::')[2] ?? null,
     agentName: call.agent_name,
     manifestPath: call.manifest_path,
     outputFile: resolvedPath,
+    receiptOutputFile: call.output_path,
     output,
     lifecycle: output === null ? 'failed' : 'completed',
     reason: output === null

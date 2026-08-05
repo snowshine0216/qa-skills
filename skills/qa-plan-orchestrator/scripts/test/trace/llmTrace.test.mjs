@@ -157,8 +157,38 @@ describe('recordLlmCompletion', () => {
 
     expect(llmOf(runDir)[0]).toMatchObject({
       model: { measurable: true, value: 'gpt-5.6-sol' }, model_source: 'dispatch_receipt',
+      runtime: 'codex',
+      receipt_required: true,
+      receipt_status: 'validated',
     })
     expect(traceOf(runDir).filter((row) => row.kind === 'step' && row.name === 'dispatch_receipt_validation')).toEqual([])
+  })
+
+  it('does not persist a malformed receipt declaration as a legacy exemption', async () => {
+    const outputFile = join(runDir, 'malformed.md')
+    const manifestPath = join(runDir, 'malformed-manifest.json')
+    writeFileSync(manifestPath, JSON.stringify({ requests: [{ openclaw: { args: {
+      output_file: outputFile, dispatch_receipt_path: '',
+    } } }] }))
+
+    await recordLlmCompletion(runDir, { ...CALL, outputFile, manifestPath, output: 'body' })
+
+    expect(llmOf(runDir)[0].receipt_required).toBeNull()
+    expect(traceOf(runDir).find((row) => row.kind === 'step' && row.name === 'dispatch_receipt_validation')?.status)
+      .toBe('failed')
+  })
+
+  it('requires a receipt when any duplicate matching declaration requests one', async () => {
+    const outputFile = join(runDir, 'duplicate.md')
+    const manifestPath = join(runDir, 'duplicate-manifest.json')
+    writeFileSync(manifestPath, JSON.stringify({ requests: [
+      { openclaw: { args: { output_file: outputFile } } },
+      { openclaw: { args: { output_file: outputFile, dispatch_receipt_path: dispatchReceiptPath(outputFile) } } },
+    ] }))
+
+    await recordLlmCompletion(runDir, { ...CALL, outputFile, manifestPath, output: 'body' })
+
+    expect(llmOf(runDir)[0]).toMatchObject({ receipt_required: true, receipt_status: 'missing' })
   })
 
   it('measures tokens from the real output and marks the estimate as estimated', async () => {
@@ -292,6 +322,7 @@ describe('a resumed run produces ONE joined record, not two halves', () => {
     expect(folded[0].model).toMatchObject({ value: null, measurable: false })
     expect(folded[0].model.reason).toMatch(/runtime was not attested/)
     expect(folded[0].model_source).toBe('unknown_runtime')
+    expect(folded[0].receipt_status).toBe('missing')
     expect(folded[0].token_source).toBe('estimated')
     expect(folded[0].duration_ms).not.toBeNull()
   }, 45000)
