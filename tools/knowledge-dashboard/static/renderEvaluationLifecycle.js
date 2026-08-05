@@ -4,6 +4,7 @@ const suiteNames = Object.freeze({ phase0: 'Phase 0', phase45: 'Phase 4.5' })
 const label = value => suiteNames[value] ?? value
 const draftValue = (draft, key) => escapeHtml(draft?.[key] ?? '')
 const statusLabel = value => value === 'pending-apply' ? 'Pending apply' : String(value ?? '').replaceAll('-', ' ')
+const sentenceLabel = value => `${statusLabel(value).charAt(0).toUpperCase()}${statusLabel(value).slice(1)}`
 
 const replayCard = replay => `<article class="evaluation-replay-result" data-origin="${escapeHtml(replay.definition_origin)}">
   <header><div><p class="eyebrow">${replay.definition_origin === 'draft' ? 'Draft definition' : 'Governed definition'}</p><strong>${escapeHtml(label(replay.suite))}</strong></div>${badge(replay.status === 'completed' ? 'Completed' : replay.status, replay.status === 'failed' ? 'warn' : replay.status === 'completed' ? 'good' : '')}</header>
@@ -14,10 +15,10 @@ const replayHistory = replays => replays.length
   ? `<section class="lifecycle-section"><div class="section-heading"><h3>Persisted replay evidence</h3>${badge(`${replays.length} runs`)}</div><div class="evaluation-replay-list">${replays.map(replayCard).join('')}</div></section>`
   : `<section class="lifecycle-section empty-lifecycle"><h3>Persisted replay evidence</h3><p>No replay has been persisted for this case yet.</p></section>`
 
-const promotionReview = (promotion, modal) => {
+const promotionReview = (promotion, modal, draft) => {
   if (!promotion) return ''
   if (promotion.status === 'approved') return `<section class="promotion-review pending-apply"><div>${badge('Pending apply', 'warn')}<h3>Approved, not active</h3></div><p>Guarded apply tooling is unavailable until installed. Approval does not change the governed definition.</p><code>${escapeHtml(promotion.promotion_id)}</code></section>`
-  if (['rejected', 'changes-requested'].includes(promotion.status)) return `<section class="promotion-review"><div>${badge(statusLabel(promotion.status), 'warn')}<h3>Terminal review recorded</h3></div><p>This draft remains inactive and the governed definition is unchanged.</p></section>`
+  if (['rejected', 'changes-requested'].includes(promotion.status)) return `<section class="promotion-review"><div>${badge(sentenceLabel(promotion.status), 'warn')}<h3>Terminal review recorded</h3></div><p>This draft remains inactive and the governed definition is unchanged.</p>${draft.is_latest === false ? '' : `<button data-action="revise-evaluation-draft" data-draft-id="${escapeHtml(draft.draft_id)}" ${modal.pendingAction ? 'disabled' : ''}>Revise draft</button>`}</section>`
   const binding = `data-promotion-id="${escapeHtml(promotion.promotion_id)}" data-draft-id="${escapeHtml(promotion.draft_id)}" data-expected-promotion-digest="${escapeHtml(promotion.promotion_digest)}"`
   return `<section class="promotion-review"><div>${badge('Proposed')}<h3>Promotion review</h3></div><p>Review is terminal. Approval records pending apply; it does not activate this definition.</p>
     <label>Review reason <textarea id="evaluation-promotion-reason" placeholder="Required for request changes or reject">${escapeHtml(modal.reviewReason ?? '')}</textarea></label>
@@ -34,7 +35,7 @@ const draftCard = ({ draft, replays, promotion, modal }) => {
     <dl><div><dt>Suite</dt><dd>${escapeHtml(label(draft.target_suite))}</dd></div><div><dt>Draft ID</dt><dd><code>${escapeHtml(draft.draft_id)}</code></dd></div><div><dt>Definition digest</dt><dd><code>${escapeHtml(draft.definition_digest)}</code></dd></div></dl>
     <div class="lifecycle-actions"><button data-action="replay-evaluation" data-origin="draft" data-draft-id="${escapeHtml(draft.draft_id)}" ${modal.pendingAction ? 'disabled' : ''}>Replay draft</button><button data-action="propose-evaluation-draft" data-draft-id="${escapeHtml(draft.draft_id)}" ${eligible && !promotion && !modal.pendingAction ? '' : 'disabled'}>Propose for review</button></div>
     <p class="promotion-gate ${eligible ? 'eligible' : ''}">${eligible ? 'Eligible for promotion · matching completed replay found.' : 'Run this exact draft before promotion. A completed pass or fail qualifies.'}</p>
-    ${promotionReview(promotion, modal)}
+    ${promotionReview(promotion, modal, draft)}
   </article>`
 }
 
@@ -65,7 +66,7 @@ export const renderEvaluationLifecycle = modal => {
   </div><footer class="dialog-actions"><button class="primary" data-action="close-modal">Close</button></footer></section></div>`
 }
 
-export const renderEvaluationDraft = modal => `<div class="modal-layer" data-modal-layer><section class="dialog draft-dialog" role="dialog" aria-modal="true" aria-labelledby="evaluation-draft-heading"><header class="dialog-header"><div><p class="eyebrow">INACTIVE DRAFT</p><h2 id="evaluation-draft-heading">${modal.editing ? 'Edit evaluation case' : 'Add evaluation case'}</h2><p>Saving creates an inactive revision with no effective change and does not replay automatically.</p></div><button id="modal-close" data-action="close-modal">Close</button></header><div class="dialog-body evaluation-draft-form">
+export const renderEvaluationDraft = modal => `<div class="modal-layer" data-modal-layer><section class="dialog draft-dialog" role="dialog" aria-modal="true" aria-labelledby="evaluation-draft-heading"><header class="dialog-header"><div><p class="eyebrow">INACTIVE DRAFT</p><h2 id="evaluation-draft-heading">${modal.revising ? 'Revise evaluation draft' : modal.editing ? 'Edit evaluation case' : 'Add evaluation case'}</h2><p>Saving creates an inactive revision with no effective change and does not replay automatically.</p></div><button id="modal-close" data-action="close-modal">Close</button></header><div class="dialog-body evaluation-draft-form">
   <label>Case ID<input id="eval-draft-case_id" value="${draftValue(modal.draft, 'case_id')}" aria-invalid="${modal.errorField === 'case_id'}" ${modal.editing ? 'readonly' : ''}></label>
   <label>Suite<select id="eval-draft-suite" aria-label="Suite" ${modal.editing ? 'disabled' : ''}><option value="phase0" ${modal.draft.suite === 'phase0' ? 'selected' : ''}>Phase 0</option><option value="phase45" ${modal.draft.suite === 'phase45' ? 'selected' : ''}>Phase 4.5</option></select></label>
   <label class="wide">Query<textarea id="eval-draft-query" aria-invalid="${modal.errorField === 'query'}">${draftValue(modal.draft, 'query')}</textarea></label><label class="wide">Expected result<textarea id="eval-draft-expected_result" aria-invalid="${modal.errorField === 'expected_result'}">${draftValue(modal.draft, 'expected_result')}</textarea></label>

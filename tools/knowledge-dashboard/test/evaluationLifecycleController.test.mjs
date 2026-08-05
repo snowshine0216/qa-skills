@@ -46,6 +46,13 @@ const editor = () => ({
   },
 })
 
+const savedDraft = (overrides = {}) => ({
+  schema_version: 2, draft_id: 'draft-latest', kind: 'edit', case_id: 'P0-instance-guard',
+  base_case_id: 'P0-instance-guard', base_case_digest: digest('a'), target_suite: 'phase0',
+  definition_digest: digest('b'), definition: JSON.parse(editor().draft.advanced), is_latest: true,
+  ...overrides,
+})
+
 const harness = ({ modal, api }) => {
   let state = { evaluationCatalog: { cases: [] }, modalStack: [modal] }
   const document = { querySelector: vi.fn(() => null) }
@@ -66,6 +73,109 @@ const expectUnchanged = (subject, baseline, focusCalls) => {
 }
 
 describe('evaluation lifecycle async modal ownership', () => {
+  it('revises a changes-requested latest draft and saves an exact successor', async () => {
+    const predecessor = savedDraft()
+    const successor = savedDraft({
+      draft_id: 'draft-successor', supersedes_draft_id: predecessor.draft_id,
+      definition_digest: digest('c'), definition: { ...predecessor.definition, query: 'revised query' },
+    })
+    const promotion = {
+      promotion_id: 'promotion-1', draft_id: predecessor.draft_id,
+      promotion_digest: digest('d'), status: 'changes-requested',
+    }
+    const saveEvaluationDraft = vi.fn(async () => successor)
+    const subject = harness({
+      modal: lifecycle({ drafts: [predecessor], promotions: [promotion] }),
+      api: {
+        saveEvaluationDraft,
+        evaluationDrafts: async () => ({ drafts: [{ ...predecessor, is_latest: false }, successor] }),
+        evaluationReplays: async () => ({ jobs: [] }),
+        evaluationPromotions: async () => ({ promotions: [] }),
+      },
+    })
+
+    subject.controller.reviseDraft({ dataset: { draftId: predecessor.draft_id } })
+    expect(subject.state().modalStack.at(-1)).toMatchObject({
+      id: 'evaluation-draft', revising: true, editing: true,
+      draft: {
+        case_id: predecessor.case_id, query: predecessor.definition.query,
+        base_case_id: predecessor.base_case_id, base_case_digest: predecessor.base_case_digest,
+        supersedes_draft_id: predecessor.draft_id,
+      },
+    })
+
+    subject.controller.updateDraft('query', 'revised query')
+    await subject.controller.saveDraft()
+
+    expect(saveEvaluationDraft).toHaveBeenCalledWith(expect.objectContaining({
+      kind: 'edit', base_case_id: predecessor.base_case_id,
+      expected_base_digest: predecessor.base_case_digest,
+      supersedes_draft_id: predecessor.draft_id,
+      definition: expect.objectContaining({ query: 'revised query' }),
+    }))
+    expect(subject.state().modalStack.at(-1)).toMatchObject({
+      id: 'evaluation-lifecycle', savedDraftId: successor.draft_id,
+      drafts: [
+        expect.objectContaining({ draft_id: predecessor.draft_id, is_latest: false }),
+        expect.objectContaining({ draft_id: successor.draft_id, is_latest: true }),
+      ],
+    })
+  })
+
+  it('keeps a stale predecessor editor open when another successor wins first', async () => {
+    const predecessor = savedDraft()
+    const promotion = {
+      promotion_id: 'promotion-1', draft_id: predecessor.draft_id,
+      promotion_digest: digest('d'), status: 'changes-requested',
+    }
+    const evaluationDrafts = vi.fn()
+    const subject = harness({
+      modal: lifecycle({ drafts: [predecessor], promotions: [promotion] }),
+      api: {
+        saveEvaluationDraft: vi.fn(async () => { throw new Error('Evaluation draft successor does not name the latest revision') }),
+        evaluationDrafts,
+      },
+    })
+
+    subject.controller.reviseDraft({ dataset: { draftId: predecessor.draft_id } })
+    subject.controller.updateDraft('query', 'operator changes retained')
+    await subject.controller.saveDraft()
+
+    expect(evaluationDrafts).not.toHaveBeenCalled()
+    expect(subject.state().modalStack.at(-1)).toMatchObject({
+      id: 'evaluation-draft', revising: true, pendingAction: '',
+      error: 'Evaluation draft successor does not name the latest revision',
+      draft: { query: 'operator changes retained', supersedes_draft_id: predecessor.draft_id },
+    })
+  })
+
+  it('preserves a new-case draft series when saving its successor', async () => {
+    const predecessor = savedDraft({
+      kind: 'new', base_case_id: undefined, base_case_digest: undefined,
+      case_id: 'XF-new-series', target_suite: 'phase45',
+      definition: { ...JSON.parse(editor().draft.advanced), case_id: 'XF-new-series' },
+    })
+    const promotion = { promotion_id: 'promotion-new', draft_id: predecessor.draft_id, status: 'rejected' }
+    const successor = { ...predecessor, draft_id: 'draft-new-successor', supersedes_draft_id: predecessor.draft_id }
+    const saveEvaluationDraft = vi.fn(async () => successor)
+    const subject = harness({
+      modal: lifecycle({ drafts: [predecessor], promotions: [promotion] }),
+      api: {
+        saveEvaluationDraft,
+        evaluationDrafts: async () => ({ drafts: [{ ...predecessor, is_latest: false }, successor] }),
+        evaluationReplays: async () => ({ jobs: [] }), evaluationPromotions: async () => ({ promotions: [] }),
+      },
+    })
+
+    subject.controller.reviseDraft({ dataset: { draftId: predecessor.draft_id } })
+    await subject.controller.saveDraft()
+
+    expect(saveEvaluationDraft).toHaveBeenCalledWith(expect.objectContaining({
+      kind: 'new', target_suite: 'phase45', supersedes_draft_id: predecessor.draft_id,
+    }))
+    expect(saveEvaluationDraft.mock.calls[0][0]).not.toHaveProperty('base_case_id')
+  })
+
   it('does not reopen or focus an editor that closes while its save is pending', async () => {
     const save = deferred()
     const saved = {

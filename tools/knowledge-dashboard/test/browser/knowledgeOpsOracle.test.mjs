@@ -198,4 +198,17 @@ describe('evaluation lifecycle rendering oracle', () => {
     expect(html).not.toContain('Active')
     expect(html).not.toContain('apply-evaluation-promotion')
   })
+
+  test('offers a successor revision from a terminal changes-requested latest draft', () => {
+    const promotion = {
+      promotion_id: 'promotion-xf-changes', draft_id: draft.draft_id,
+      definition_digest: draft.definition_digest, promotion_digest: digest('d'),
+      status: 'changes-requested', application_state: 'not-applied', latest_replay: replay,
+    }
+    const html = lifecycleModal({ drafts: [{ ...draft, is_latest: true }], replays: [replay], promotions: [promotion] })
+
+    expect(html).toContain('Changes requested')
+    expect(html).toContain(`data-action="revise-evaluation-draft" data-draft-id="${draft.draft_id}"`)
+    expect(html).toContain('>Revise draft</button>')
+  })
 })

@@ -86,6 +86,7 @@ node.addEventListener('click', event => {
   if (action === 'evaluation-case') return evaluationLifecycleController.showCase(button, button.dataset.id)
   if (action === 'evaluation-draft-lifecycle') return evaluationLifecycleController.showSavedDraft(button, button.dataset.draftId)
   if (action === 'open-evaluation-draft') return evaluationLifecycleController.showDraft(button, button.dataset.caseId)
+  if (action === 'revise-evaluation-draft') return evaluationLifecycleController.reviseDraft(button)
   if (action === 'save-evaluation-draft') return evaluationLifecycleController.saveDraft()
   if (action === 'replay-evaluation') return evaluationLifecycleController.replay(button)
   if (action === 'propose-evaluation-draft') return evaluationLifecycleController.promote(button)

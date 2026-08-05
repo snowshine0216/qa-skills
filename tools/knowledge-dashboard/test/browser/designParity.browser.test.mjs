@@ -961,6 +961,47 @@ test('PW-EVAL-019 ignores a replay completion after its lifecycle modal is repla
   await expect(replacement).not.toContainText('XF-BCIN-8211-error-dismiss')
 })
 
+test('PW-EVAL-020 revises a changes-requested draft into a linked latest successor', async ({ page }) => {
+  const dossier = await openPhase45Dossier(page)
+  await dossier.getByRole('button', { name: 'Edit as draft' }).click()
+  await page.getByRole('textbox', { name: 'Query' }).fill('review predecessor query')
+  await page.getByRole('button', { name: 'Save inactive draft' }).click()
+
+  const lifecycle = page.getByRole('dialog', { name: 'XF-BCIN-8211-error-dismiss' })
+  await lifecycle.getByRole('button', { name: 'Replay draft' }).click()
+  await expect(lifecycle.locator('.evaluation-replay-result').filter({ hasText: 'Draft definition' })).toContainText('Completed', { timeout: 10_000 })
+  await lifecycle.getByRole('button', { name: 'Propose for review' }).click()
+  await lifecycle.getByRole('textbox', { name: 'Review reason' }).fill('Strengthen the recovery wording.')
+  await lifecycle.getByRole('button', { name: 'Request changes' }).click()
+
+  await expect(lifecycle).toContainText('Changes requested')
+  await lifecycle.getByRole('button', { name: 'Revise draft' }).click()
+  const editor = page.getByRole('dialog', { name: 'Revise evaluation draft' })
+  await expect(editor.getByRole('textbox', { name: 'Query' })).toHaveValue('review predecessor query')
+  await expect(editor.getByRole('textbox', { name: 'Case ID' })).toHaveAttribute('readonly', '')
+  await expect(editor.getByRole('combobox', { name: 'Suite', exact: true })).toBeDisabled()
+  await editor.getByRole('textbox', { name: 'Query' }).fill('review successor query')
+  await editor.getByRole('button', { name: 'Save inactive draft' }).click()
+
+  await expect(editor).toBeHidden()
+  await expect.poll(async () => {
+    const response = await page.request.get(`${productionUrl}/api/evaluation-drafts`).then(value => value.json())
+    const revisions = response.drafts.filter(item => item.case_id === 'XF-BCIN-8211-error-dismiss')
+    return {
+      count: revisions.length,
+      predecessorLatest: revisions.find(item => item.definition.query === 'review predecessor query')?.is_latest,
+      successorLatest: revisions.find(item => item.definition.query === 'review successor query')?.is_latest,
+    }
+  }).toEqual({ count: 2, predecessorLatest: false, successorLatest: true })
+  const records = await page.request.get(`${productionUrl}/api/evaluation-drafts`).then(response => response.json())
+  const revisions = records.drafts.filter(item => item.case_id === 'XF-BCIN-8211-error-dismiss')
+  const predecessor = revisions.find(item => item.definition.query === 'review predecessor query')
+  const successor = revisions.find(item => item.definition.query === 'review successor query')
+  expect(predecessor).toMatchObject({ is_latest: false })
+  expect(successor).toMatchObject({ is_latest: true, supersedes_draft_id: predecessor.draft_id })
+  await expect(page.getByRole('dialog', { name: 'XF-BCIN-8211-error-dismiss' })).toContainText(successor.draft_id)
+})
+
 const openRetrieval = async page => {
   await openProduction(page)
   await page.getByRole('button', { name: 'Retrieval lab', exact: true }).click()
