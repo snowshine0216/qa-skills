@@ -255,7 +255,7 @@ The dashboard registry at `tools/run-dashboard/skillRegistry.mjs` currently unde
 - [x] Cluster missing and partial reference scenarios and assign coverage-construction, audit-capacity, contract/harness, or reference-uncertainty causes.
 - [x] Verify all v6 runs at `http://127.0.0.1:4317/` and capture representative desktop evidence.
 - [x] Run focused tests, ratchets, and full `npm test`; inspect the final diff for secrets and unrelated changes.
-- [ ] Commit the harness, fixtures, plans, reports, and findings without pushing.
+- [x] Commit the harness, fixtures, plans, reports, and findings without pushing.
 
 **Verification — automated (blocking)**
 
