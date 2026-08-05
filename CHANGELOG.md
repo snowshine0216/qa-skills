@@ -9,6 +9,12 @@
 - **Relocation truth is consistent from trace to screen.** Attempt-scoped relocation chains require a present terminal destination; canonical recreation, dangling/deleted destinations, phase counts, missing metrics, and completeness verdicts now agree.
 - **Resume and suggestion tracing is bounded and idempotent.** Producer reconciliation detects pause-time changes with capped fingerprints, while Phase 7 output tracing distinguishes absent from unreadable files and avoids duplicate evidence for unchanged bytes.
 
+## [0.16.21.1] - 2026-08-05
+
+### Docs
+
+- **Knowledge Ops workflow redesign has a reviewed implementation contract.** The staged plan covers universal artifact feedback, immutable evaluation drafts and replay evidence, a dedicated Golden Plans destination, guarded promotion apply, direct-to-main stage delivery, and durable verification evidence.
+
 ## [0.16.21.0] - 2026-08-05
 
 ### Added
