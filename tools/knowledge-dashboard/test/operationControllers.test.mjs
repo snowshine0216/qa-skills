@@ -1,7 +1,19 @@
 import { describe, expect, it, vi } from 'vitest'
 import { createDashboardJobsController } from '../static/dashboardJobsController.js'
 import { createGovernanceController } from '../static/governanceController.js'
-import { clearOperationError, setOperationError } from '../static/operationState.js'
+import { createArtifactModalController } from '../static/artifactModalController.js'
+import { clearOperationError, runOwnedOperation, setOperationError } from '../static/operationState.js'
+import { createSupportModalController } from '../static/supportModalController.js'
+
+const deferred = () => {
+  let resolve
+  let reject
+  const promise = new Promise((resolvePromise, rejectPromise) => {
+    resolve = resolvePromise
+    reject = rejectPromise
+  })
+  return { promise, resolve, reject }
+}
 
 const harness = initial => {
   let state = initial
@@ -40,6 +52,76 @@ describe('operation error lifecycle', () => {
     expect(context.getState()).toMatchObject({ error: 'scan unavailable', errorSource: 'jobs:sync-scan', selectedSync: { run_id: 'sync-1' } })
     await controller.scanSync()
     expect(context.getState()).toMatchObject({ error: '', errorSource: '', syncScan: { configured_count: 2 } })
+  })
+
+  it('preserves a newer dashboard job failure when an older request succeeds', async () => {
+    const selected = deferred()
+    const context = harness({ error: '', errorSource: '', syncScan: null, selectedSync: null })
+    const controller = createDashboardJobsController({
+      api: {
+        syncRun: vi.fn(() => selected.promise),
+        syncScan: vi.fn().mockRejectedValue(new Error('newer scan failure')),
+      },
+      ...context,
+    })
+
+    const pendingSelection = controller.selectSyncRun('sync-1')
+    await controller.scanSync()
+    expect(context.getState()).toMatchObject({ error: 'newer scan failure', errorSource: 'jobs:sync-scan' })
+
+    selected.resolve({ run_id: 'sync-1', status: 'completed' })
+    await pendingSelection
+
+    expect(context.getState()).toMatchObject({
+      error: 'newer scan failure', errorSource: 'jobs:sync-scan', selectedSync: { run_id: 'sync-1' },
+    })
+  })
+
+  it('preserves a newer failure when an app operation succeeds', async () => {
+    const retrieval = deferred()
+    const context = harness({ error: '', errorSource: '', retrieval: null })
+    const pendingRetrieval = runOwnedOperation({
+      source: 'app:retrieve',
+      getState: context.getState,
+      commit: context.setState,
+      load: () => retrieval.promise,
+      apply: (state, result) => ({ ...state, retrieval: result }),
+    })
+    context.setState(setOperationError(context.getState(), 'jobs:sync-scan', new Error('newer scan failure')))
+
+    retrieval.resolve({ query: 'quality' })
+    await pendingRetrieval
+
+    expect(context.getState()).toMatchObject({
+      error: 'newer scan failure', errorSource: 'jobs:sync-scan', retrieval: { query: 'quality' },
+    })
+  })
+
+  it('clears artifact and support errors when their retries start', async () => {
+    const artifact = deferred()
+    const artifactContext = harness({
+      error: 'artifact unavailable', errorSource: 'artifact:open', inventory: {}, modalStack: [],
+    })
+    const artifactController = createArtifactModalController({
+      api: { preview: vi.fn(() => artifact.promise) }, ...artifactContext,
+      activateModal: vi.fn(), randomUUID: () => 'request-1',
+      document: { querySelector: vi.fn(() => null) }, window: { scrollY: 0 },
+    })
+    const pendingArtifact = artifactController.open({ id: 'artifact-trigger' }, 'artifact-1')
+    expect(artifactContext.getState()).toMatchObject({ error: '', errorSource: '' })
+
+    const reference = deferred()
+    const supportContext = harness({ error: 'reference unavailable', errorSource: 'support:reference', modalStack: [] })
+    const supportController = createSupportModalController({
+      api: { reference: vi.fn(() => reference.promise) }, ...supportContext,
+      activateModal: vi.fn(), document: { querySelector: vi.fn(() => null) }, window: { scrollY: 0 },
+    })
+    const pendingReference = supportController.showReference({ id: 'reference-trigger' }, 'reference-1')
+    expect(supportContext.getState()).toMatchObject({ error: '', errorSource: '' })
+
+    artifact.resolve({ artifact_id: 'artifact-1', status: 'draft' })
+    reference.resolve({ reference_id: 'reference-1' })
+    await Promise.all([pendingArtifact, pendingReference])
   })
 
   it('preserves a governance failure across local and unrelated success and clears its retry', async () => {

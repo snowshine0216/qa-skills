@@ -192,6 +192,36 @@ test('artifact feedback mints a new request after an attempted note changes', as
   await expect(row.locator('.badge')).toHaveText(status)
 })
 
+test('artifact feedback keeps a newer edit when an older request completes', async ({ page }) => {
+  let releaseResponse
+  let observeRequest
+  const responseGate = new Promise(resolveResponse => { releaseResponse = resolveResponse })
+  const requestSeen = new Promise(resolveRequest => { observeRequest = resolveRequest })
+  await page.route('**/api/feedback', async route => {
+    if (route.request().method() !== 'POST') return route.continue()
+    observeRequest(route.request().postDataJSON())
+    await responseGate
+    return route.continue()
+  })
+  await openDashboard(page)
+  await page.locator('.inventory-row').filter({ hasText: 'session-timeout-handling' }).first().click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('tab', { name: 'Review & feedback' }).click()
+  const note = dialog.getByRole('textbox', { name: 'Required feedback' })
+  await note.fill('Original pending feedback.')
+  await dialog.getByRole('button', { name: 'Submit feedback' }).click()
+  const submitted = await requestSeen
+
+  await note.fill('Newer feedback intent while pending.')
+  const response = page.waitForResponse(value => value.url().endsWith('/api/feedback') && value.request().method() === 'POST')
+  releaseResponse()
+  await response
+
+  await expect(note).toHaveValue('Newer feedback intent while pending.')
+  await expect(note).toBeFocused()
+  expect(submitted.note).toBe('Original pending feedback.')
+})
+
 test('successful dashboard operation clears its prior visible failure', async ({ page }) => {
   await openDashboard(page)
   let attempts = 0
@@ -233,6 +263,35 @@ test('unrelated successful operation preserves the current owned failure', async
   await page.getByRole('button', { name: 'Sync', exact: true }).click()
   await page.getByRole('button', { name: 'Scan again' }).click()
   await expect(page.locator('.error')).toHaveCount(0)
+})
+
+test('older retrieval completion preserves a newer owned failure', async ({ page }) => {
+  let releaseRetrieval
+  let observeRetrieval
+  const retrievalGate = new Promise(resolveRetrieval => { releaseRetrieval = resolveRetrieval })
+  const retrievalSeen = new Promise(resolveRequest => { observeRetrieval = resolveRequest })
+  await page.route('**/api/retrieval-lab', async route => {
+    observeRetrieval()
+    await retrievalGate
+    return route.continue()
+  })
+  await openDashboard(page)
+  await page.route('**/api/sync-scan', route => route.fulfill({
+    status: 500, contentType: 'application/json', body: JSON.stringify({ error: 'Newer owned scan failure' }),
+  }))
+  await page.getByRole('button', { name: 'Retrieval lab', exact: true }).click()
+  await page.getByRole('textbox', { name: 'Ask the knowledge inventory' }).fill('recoverable error retry')
+  await page.getByRole('button', { name: 'Retrieve knowledge' }).click()
+  await retrievalSeen
+
+  await page.getByRole('button', { name: 'Sync', exact: true }).click()
+  await page.getByRole('button', { name: 'Scan again' }).click()
+  await expect(page.locator('.error')).toContainText('Newer owned scan failure')
+
+  const response = page.waitForResponse(value => value.url().endsWith('/api/retrieval-lab'))
+  releaseRetrieval()
+  await response
+  await expect(page.locator('.error')).toContainText('Newer owned scan failure')
 })
 
 test('artifact modal keeps live focus ownership across every redraw and nested return', async ({ page }) => {

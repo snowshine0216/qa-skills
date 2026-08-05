@@ -7,7 +7,7 @@ import { render } from './render.js'
 import { createSupportModalController } from './supportModalController.js'
 import { applyTheme, nextTheme, readThemePreference, writeThemePreference } from './theme.js'
 import { closeTopModal, createInitialState, deriveViewState, isInventorySearchShortcut, openModal } from './viewState.js'
-import { clearOperationError, setOperationError } from './operationState.js'
+import { clearOperationError, runOwnedOperation, setOperationError } from './operationState.js'
 
 const node = document.querySelector('#app')
 let state = createInitialState(readThemePreference(globalThis))
@@ -48,7 +48,13 @@ const focusInventorySearch = () => {
   document.querySelector('#inventory-search')?.focus({ preventScroll: true })
 }
 
-const retrieve = async () => protect('app:retrieve', async () => { state = { ...state, retrieval: await api.retrieve({ query: state.retrievalQuery, limit: state.retrievalLimit }) } })
+const retrieve = async () => {
+  const request = { query: state.retrievalQuery, limit: state.retrievalLimit }
+  return runOwnedOperation({
+    source: 'app:retrieve', getState: () => state, commit: next => { state = next; draw() },
+    load: () => api.retrieve(request), apply: (current, retrieval) => ({ ...current, retrieval }),
+  })
+}
 
 const dismissModal = () => {
   if (!state.modalStack.length) return
@@ -140,6 +146,9 @@ node.addEventListener('input', event => {
   }
   else if (inputId === 'artifact-feedback-note') {
     artifactController.updateFeedback(event.target.value); restoreInput(focus); return
+  }
+  else if (inputId === 'feedback-note') {
+    artifactController.updatePreviewFeedback(event.target.value); restoreInput(focus); return
   }
   else if (inputId === 'retrieval-query') { state = { ...state, retrievalQuery: event.target.value }; return }
   else if (inputId === 'activity-query') state = { ...state, activityQuery: event.target.value }

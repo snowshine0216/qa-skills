@@ -94,8 +94,15 @@ export const createArtifactModalController = ({ api, getState, setState, draw, a
   const patch = values => commit(patchTopModal(getState(), values))
   const session = () => createArtifactFeedbackSession(randomUUID)
   const submitFeedbackIntent = createArtifactFeedbackSubmitter({ api, reviewer: 'local-operator' })
+  const begin = source => {
+    const started = clearOperationError(getState(), source)
+    if (started !== getState()) commit(started)
+  }
+  const isCurrentModalRequest = requestId => getState().modalStack.at(-1)?.feedbackSession?.requestId === requestId
+  const isCurrentPreviewRequest = requestId => getState().previewFeedbackSession?.requestId === requestId
 
   const open = async (trigger, id) => {
+    begin(sources.open)
     try {
       const artifact = await api.preview(id)
       const modal = artifactModal({ artifact, feedbackSession: session(), triggerId: trigger.id, scrollY: window.scrollY })
@@ -117,14 +124,21 @@ export const createArtifactModalController = ({ api, getState, setState, draw, a
     const result = await submitFeedbackIntent({
       artifact: modal.artifact,
       session: modal.feedbackSession,
-      commit: value => value.phase === 'success'
-        ? commit(applyArtifactFeedbackSuccess({ state: getState(), saved: value.saved, journey: value.journey, feedbackSession: value.session }))
-        : patch({ feedbackSession: value.session }),
+      commit: value => {
+        if (value.phase === 'success') {
+          const currentSession = getState().modalStack.at(-1)?.feedbackSession
+          const feedbackSession = currentSession?.requestId === value.session.requestId ? value.session : currentSession
+          commit(applyArtifactFeedbackSuccess({ state: getState(), saved: value.saved, journey: value.journey, feedbackSession }))
+          return
+        }
+        if (value.phase !== 'failure' || isCurrentModalRequest(value.session.requestId)) patch({ feedbackSession: value.session })
+      },
     })
-    focus(result.phase === 'success' ? '#modal-close' : '#artifact-feedback-note')
+    focus(result.phase === 'success' && isCurrentModalRequest(result.session.requestId) ? '#modal-close' : '#artifact-feedback-note')
   }
 
   const submitReview = async (action, reason = '') => {
+    begin(sources.review)
     try {
       const artifact = getState().modalStack.at(-1).artifact
       const result = await api.reviewArtifact(artifact.artifact_id, { action, reviewer: 'local-operator', reason, expected_digest: artifact.digest })
@@ -145,21 +159,39 @@ export const createArtifactModalController = ({ api, getState, setState, draw, a
     commit({ ...getState(), preview: artifact, previewFeedbackSession: session(), hierarchyLabelMode: 'expanded', message: '' })
   }
 
+  const updatePreviewFeedback = note => {
+    const state = getState()
+    const current = state.previewFeedbackSession ?? session()
+    commit({ ...state, previewFeedbackSession: setArtifactFeedbackNote(current, note, randomUUID) })
+  }
+
   const submitPreviewFeedback = async note => {
     const state = getState()
     const current = setArtifactFeedbackNote(state.previewFeedbackSession ?? session(), note, randomUUID)
     return submitFeedbackIntent({
       artifact: state.preview,
       session: current,
-      commit: value => value.phase === 'success' ? commit({
-        ...getState(), feedback: mergeFeedback(getState().feedback, value.saved.event), journey: value.journey,
-        previewFeedbackSession: session(), message: `Feedback queued for ${state.preview.digest}; ${state.preview.status} status is unchanged and apply-feedback remains required.`,
-      }) : commit({ ...getState(), previewFeedbackSession: value.session }),
+      commit: value => {
+        if (value.phase === 'success') {
+          const active = isCurrentPreviewRequest(value.session.requestId)
+          const latest = getState()
+          commit({
+            ...latest, feedback: mergeFeedback(latest.feedback, value.saved.event), journey: value.journey,
+            previewFeedbackSession: active ? session() : latest.previewFeedbackSession,
+            message: `Feedback queued for ${state.preview.digest}; ${state.preview.status} status is unchanged and apply-feedback remains required.`,
+          })
+          return
+        }
+        if (value.phase !== 'failure' || isCurrentPreviewRequest(value.session.requestId)) {
+          commit({ ...getState(), previewFeedbackSession: value.session })
+        }
+      },
     })
   }
 
   return Object.freeze({
-    open, selectTab, updateFeedback, submitFeedback, submitReview, submitChangeRequest, selectPreview, submitPreviewFeedback,
+    open, selectTab, updateFeedback, submitFeedback, submitReview, submitChangeRequest, selectPreview,
+    updatePreviewFeedback, submitPreviewFeedback,
     showChangeRequest: () => { patch({ reviewMode: 'request', reviewReason: '', reviewError: '' }); focus('#change-request-reason') },
     cancelChangeRequest: () => patch({ reviewMode: null, reviewReason: '', reviewError: '' }),
     updateChangeRequest: reviewReason => patch({ reviewReason, reviewError: '' }),

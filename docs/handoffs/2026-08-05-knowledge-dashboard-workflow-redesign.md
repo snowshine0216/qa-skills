@@ -42,6 +42,9 @@ interaction, and curated visual evidence preserved before merge.
   files passed with 1 skipped; 17,854 tests passed with 12 skipped; 12
   isolation suites, 151 Bats checks, and 13 cleanup checks passed.
 - Stage 1 Task 0 initialized this handoff before the first red test.
+- Stage 1 Task 4 review round 4 now commits async success against post-await
+  state, clears artifact/support-owned errors when retries start, and preserves
+  newer modal and legacy-preview feedback intent when an older request settles.
 
 ## Remaining Stage 1 tasks
 
@@ -81,6 +84,11 @@ merge to `main`, and continuous execution without intermediate stops.
 | Stage/task | Phase | Command | Result |
 |---|---|---|---|
 | Baseline | verify | `npm test` | PASS — 17,854 tests passed, 12 skipped; all auxiliary gates passed |
+| Stage 1 Task 4 review round 4 | red | `npx vitest run tools/knowledge-dashboard/test/operationControllers.test.mjs tools/knowledge-dashboard/test/artifactModalController.test.mjs` | EXPECTED FAIL — 5 new race/lifecycle tests failed; 11 passed |
+| Stage 1 Task 4 review round 4 | green | `npx vitest run tools/knowledge-dashboard/test/operationControllers.test.mjs tools/knowledge-dashboard/test/artifactModalController.test.mjs` | PASS — 2 files, 16 tests |
+| Stage 1 Task 4 review round 4 | browser target | `npx playwright test tools/knowledge-dashboard/test/browser/dashboard.browser.test.mjs --grep 'artifact feedback keeps a newer edit\|older retrieval completion' --workers=1` | PASS — 2 tests |
+| Stage 1 Task 4 review round 4 | browser matrix | `npx playwright test tools/knowledge-dashboard/test/browser/dashboard.browser.test.mjs tools/knowledge-dashboard/test/browser/designParity.browser.test.mjs tools/knowledge-dashboard/test/browser/finalReview.browser.test.mjs --workers=1` | PASS — 702 tests, zero retries |
+| Stage 1 Task 4 review round 4 | full verify | `npm test` | PASS — 1,523 Vitest files and 17,989 tests; 12 isolation suites; 153 Bats checks; 13 cleanup checks |
 
 ## Next command
 

@@ -15,6 +15,12 @@ import { artifacts as renderLegacyArtifacts } from '../static/renderEvidence.js'
 
 const artifact = Object.freeze({ artifact_id: 'domain:fixture', digest: 'sha256:fixture', status: 'draft' })
 
+const deferred = () => {
+  let resolve
+  const promise = new Promise(resolvePromise => { resolve = resolvePromise })
+  return { promise, resolve }
+}
+
 describe('artifact feedback request lifecycle', () => {
   it('builds the exact append-only request contract', () => {
     const session = { requestId: 'request-1', note: 'Preserve the exact recovery invariant.', error: '', saved: null }
@@ -161,6 +167,65 @@ describe('artifact feedback request lifecycle', () => {
     expect(requests.map(request => [request.request_id, request.note])).toEqual([
       ['request-1', 'Original attempted note.'], ['request-2', 'Edited after failure.'],
     ])
+    expect(state.preview.status).toBe('draft')
+  })
+
+  it('preserves a modal edit made while an older feedback request is pending', async () => {
+    const response = deferred()
+    const randomUUID = vi.fn().mockReturnValueOnce('request-1').mockReturnValueOnce('request-2')
+    const initial = setArtifactFeedbackNote(createArtifactFeedbackSession(randomUUID), 'Original note.', randomUUID)
+    let state = {
+      artifacts: [artifact], feedback: [], journey: [], message: '',
+      modalStack: [{ id: 'artifact', artifact, feedbackSession: initial }],
+    }
+    const controller = createArtifactModalController({
+      api: {
+        artifactFeedback: vi.fn(() => response.promise),
+        journey: vi.fn(async () => ({ events: [{ type: 'feedback.recorded' }] })),
+      },
+      getState: () => state, setState: next => { state = next }, draw: vi.fn(), activateModal: vi.fn(), randomUUID,
+      document: { querySelector: vi.fn(() => null) }, window: { scrollY: 0 },
+    })
+
+    const pending = controller.submitFeedback()
+    controller.updateFeedback('Edited while pending.')
+    expect(state.modalStack.at(-1).feedbackSession).toMatchObject({ requestId: 'request-2', note: 'Edited while pending.' })
+
+    response.resolve({ event: { event_id: 'event-1', note: 'Original note.' } })
+    await pending
+
+    expect(state.modalStack.at(-1).feedbackSession).toMatchObject({
+      requestId: 'request-2', note: 'Edited while pending.', saved: null,
+    })
+    expect(state.feedback).toContainEqual({ event_id: 'event-1', note: 'Original note.' })
+    expect(state.modalStack.at(-1).artifact.status).toBe('draft')
+  })
+
+  it('preserves a legacy preview edit made while an older request is pending', async () => {
+    const response = deferred()
+    const randomUUID = vi.fn().mockReturnValueOnce('request-1').mockReturnValueOnce('request-2')
+    let state = {
+      preview: artifact, previewFeedbackSession: createArtifactFeedbackSession(randomUUID),
+      feedback: [], journey: [], message: '', modalStack: [], artifacts: [artifact],
+    }
+    const controller = createArtifactModalController({
+      api: {
+        artifactFeedback: vi.fn(() => response.promise),
+        journey: vi.fn(async () => ({ events: [{ type: 'feedback.recorded' }] })),
+      },
+      getState: () => state, setState: next => { state = next }, draw: vi.fn(), activateModal: vi.fn(), randomUUID,
+      document: { querySelector: vi.fn(() => null) }, window: { scrollY: 0 },
+    })
+
+    const pending = controller.submitPreviewFeedback('Original preview note.')
+    controller.updatePreviewFeedback('Edited preview note.')
+    expect(state.previewFeedbackSession).toMatchObject({ requestId: 'request-2', note: 'Edited preview note.' })
+
+    response.resolve({ event: { event_id: 'event-2', note: 'Original preview note.' } })
+    await pending
+
+    expect(state.previewFeedbackSession).toMatchObject({ requestId: 'request-2', note: 'Edited preview note.', saved: null })
+    expect(state.feedback).toContainEqual({ event_id: 'event-2', note: 'Original preview note.' })
     expect(state.preview.status).toBe('draft')
   })
 

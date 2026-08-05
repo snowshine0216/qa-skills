@@ -26,6 +26,8 @@ export const createSupportModalController = ({ api, getState, setState, draw, ac
     activate(trigger, initialFocus)
   }
   const openAsync = async (source, trigger, load, toModal) => {
+    const started = clearOperationError(getState(), source)
+    if (started !== getState()) commit(started)
     try { open(trigger, toModal(await load()), '#modal-close', source) } catch (error) { commit(setOperationError(getState(), source, error)) }
   }
 
