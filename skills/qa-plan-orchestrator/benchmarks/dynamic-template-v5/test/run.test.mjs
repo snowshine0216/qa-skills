@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises'
+import { cp, mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -68,6 +68,20 @@ describe('v5 CLI lifecycle', () => {
     const report = JSON.parse(await readFile(join(manifest.run_dir, 'run_report.json'), 'utf8'))
     expect(report.run.provenance.experiment).toMatchObject({ subagent_budget: 4, subagent_calls_used: 2 })
     expect(report.metrics.llm_tokens_source.value).toBe('estimated')
+
+    const repeatIds = ['v5-repeat-1', 'v5-repeat-2', 'v5-repeat-3']
+    for (const trialId of repeatIds) {
+      const repeatDir = join(context.mainRoot, 'output/qa-plan-orchestrator-dynamic-template-v5/BCIN-8194/runs', `dynamic-template-v5-${trialId}`)
+      await cp(manifest.run_dir, repeatDir, { recursive: true })
+      const run = JSON.parse(await readFile(join(repeatDir, 'run.json'), 'utf8'))
+      await writeFile(join(repeatDir, 'run.json'), `${JSON.stringify({ ...run, experiment: { ...run.experiment, trial_id: trialId } }, null, 2)}\n`, 'utf8')
+    }
+    const cohortIo = logger()
+    expect(await runCli([
+      'compare', '--main-root', context.mainRoot, '--cohort', repeatIds.join(','),
+      '--expected-source-sha', context.snapshot.sha256, '--expected-template-sha', context.templateSha,
+    ], cohortIo)).toBe(0)
+    expect(JSON.parse(cohortIo.lines[0])).toMatchObject({ ok: true, trial_count: 3, official_score_status: 'unscored' })
   })
 
   it('rejects a completed-looking run with no experiment metadata', async () => {

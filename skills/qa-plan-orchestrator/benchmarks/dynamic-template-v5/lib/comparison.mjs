@@ -5,10 +5,11 @@ import { createHash } from 'node:crypto'
 import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { closeStage, now, openStage, refreshReport, traceFile, traceGate, traceStep } from './runContext.mjs'
+import { verifyRun } from './verification.mjs'
 
 const cleanTitle = (value) => String(value)
   .replace(/<!--.*?-->/g, '')
-  .replace(/^\[[^\]]+\]\s*/g, '')
+  .replace(/^(?:\[[^\]]+\]\s*)+/, '')
   .trim()
 
 export function extractPriorityScenarios(text) {
@@ -44,6 +45,87 @@ export function summarizeVerdicts(verdicts) {
     reference_scenarios: verdicts.length,
     ...counts,
     weighted_retention: denominator === 0 ? 0 : (counts.full + (0.5 * counts.partial)) / denominator,
+  }
+}
+
+const numericSummary = (values) => {
+  const sorted = [...values].sort((left, right) => left - right)
+  const middle = Math.floor(sorted.length / 2)
+  const median = sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2
+  return { median, min: sorted[0], max: sorted.at(-1) }
+}
+
+const identityViolations = (trials, field, label) => new Set(trials.map((trial) => trial[field])).size === 1
+  ? []
+  : [`${label} identity mismatch`]
+
+const trialViolations = (trial) => [
+  !trial.verification_ok ? `${trial.trial_id}: verification failed` : null,
+  trial.calls_used > 4 ? `${trial.trial_id}: call budget exceeded (${trial.calls_used}/4)` : null,
+  !trial.comparison?.target_passed ? `${trial.trial_id}: semantic target failed` : null,
+  trial.unmeasured_calls > 0 ? `${trial.trial_id}: ${trial.unmeasured_calls} unmeasured calls` : null,
+].filter(Boolean)
+
+export function summarizeCohort(trials) {
+  const violations = [
+    ...(trials.length === 3 ? [] : [`expected 3 repeat trials, found ${trials.length}`]),
+    ...identityViolations(trials, 'source_snapshot_sha256', 'source snapshot'),
+    ...identityViolations(trials, 'template_sha256', 'template'),
+    ...trials.flatMap(trialViolations),
+  ]
+  const metric = (selector) => numericSummary(trials.map(selector))
+  const tokenSources = trials.reduce((counts, { token_source: source }) => ({ ...counts, [source]: (counts[source] ?? 0) + 1 }), {})
+  return {
+    ok: violations.length === 0,
+    violations,
+    trial_count: trials.length,
+    token_sources: tokenSources,
+    metrics: {
+      weighted_retention: metric((trial) => trial.comparison.summary.weighted_retention),
+      full: metric((trial) => trial.comparison.summary.full),
+      partial: metric((trial) => trial.comparison.summary.partial),
+      missing: metric((trial) => trial.comparison.summary.missing),
+      skipped: metric((trial) => trial.comparison.summary.skipped),
+      wall_clock_ms: metric((trial) => trial.wall_clock_ms),
+      calls_used: metric((trial) => trial.calls_used),
+      tokens_total: metric((trial) => trial.tokens_total),
+    },
+  }
+}
+
+const metricValue = (report, name) => report?.metrics?.[name]?.measurable ? report.metrics[name].value : null
+
+async function cohortTrial(runDir, verificationOptions) {
+  const [run, report, comparison, verification] = await Promise.all([
+    readFile(join(runDir, 'run.json'), 'utf8').then(JSON.parse),
+    readFile(join(runDir, 'run_report.json'), 'utf8').then(JSON.parse),
+    readFile(join(runDir, 'semantic_comparison.json'), 'utf8').then(JSON.parse),
+    verifyRun(runDir, verificationOptions),
+  ])
+  const experiment = run.experiment ?? {}
+  return {
+    trial_id: experiment.trial_id,
+    source_snapshot_sha256: experiment.source_snapshot_sha256,
+    template_sha256: experiment.template_sha256,
+    verification_ok: verification.ok,
+    verification_violations: verification.violations,
+    calls_used: experiment.subagent_calls_used,
+    wall_clock_ms: metricValue(report, 'wall_clock_ms'),
+    tokens_total: metricValue(report, 'llm_tokens_total')?.total ?? null,
+    token_source: metricValue(report, 'llm_tokens_source'),
+    unmeasured_calls: metricValue(report, 'llm_tokens_unmeasured_calls'),
+    comparison,
+  }
+}
+
+export async function compareCohort({ runDirs, expectedSourceSha, expectedTemplateSha }) {
+  const verificationOptions = { expectedSourceSha, expectedTemplateSha }
+  const trials = await Promise.all(runDirs.map((runDir) => cohortTrial(runDir, verificationOptions)))
+  return {
+    ...summarizeCohort(trials),
+    official_score_status: 'unscored',
+    reason: 'BCIN-8194 golden obligations are not human-approved',
+    trials,
   }
 }
 

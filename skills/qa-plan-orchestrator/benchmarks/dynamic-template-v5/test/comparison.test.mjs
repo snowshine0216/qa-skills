@@ -19,6 +19,16 @@ describe('semantic comparison denominator', () => {
     expect(rows.at(-1)).toMatchObject({ priority: 'P1', title: 'Scenario 53' })
   })
 
+  it('normalizes every leading trace tag before matching gap-miner scenario titles', async () => {
+    const { extractPriorityScenarios, verdictsFromGapMiner } = await loadSubject()
+    const references = extractPriorityScenarios('* <P0> [source:jira] [AC2,AC3] Tagged scenario')
+    expect(references[0].title).toBe('Tagged scenario')
+    expect(verdictsFromGapMiner({
+      references,
+      comparison: { already_covered: [{ scenario_in_reference: 'Tagged scenario' }] },
+    })[0].verdict).toBe('full')
+  })
+
   it('calculates full/partial/missing/skipped and weighted retention over non-skipped rows', async () => {
     const { summarizeVerdicts } = await loadSubject()
     const verdicts = [
@@ -57,5 +67,58 @@ describe('semantic comparison denominator', () => {
     expect(verdicts).toHaveLength(53)
     expect(verdicts.slice(0, 3).map(({ verdict }) => verdict)).toEqual(['missing', 'partial', 'full'])
     expect(verdicts.at(-1).verdict).toBe('skipped')
+  })
+
+  it('summarizes a three-trial cohort with medians, ranges, and telemetry source counts', async () => {
+    const { summarizeCohort } = await loadSubject()
+    const trial = (id, overrides = {}) => ({
+      trial_id: id,
+      source_snapshot_sha256: 'source-sha',
+      template_sha256: 'template-sha',
+      verification_ok: true,
+      calls_used: 3,
+      wall_clock_ms: 200,
+      tokens_total: 20,
+      token_source: 'estimated',
+      unmeasured_calls: 0,
+      comparison: {
+        target_passed: true,
+        summary: { full: 31, partial: 17, missing: 3, skipped: 2, weighted_retention: 0.75 },
+      },
+      ...overrides,
+    })
+    const result = summarizeCohort([
+      trial('v5-repeat-1', { calls_used: 2, wall_clock_ms: 100, tokens_total: 10, token_source: 'exact', comparison: { target_passed: true, summary: { full: 30, partial: 18, missing: 4, skipped: 1, weighted_retention: 0.7 } } }),
+      trial('v5-repeat-2'),
+      trial('v5-repeat-3', { calls_used: 4, wall_clock_ms: 300, tokens_total: 30, comparison: { target_passed: true, summary: { full: 32, partial: 16, missing: 2, skipped: 3, weighted_retention: 0.8 } } }),
+    ])
+    expect(result.ok).toBe(true)
+    expect(result.metrics.weighted_retention).toEqual({ median: 0.75, min: 0.7, max: 0.8 })
+    expect(result.metrics.missing).toEqual({ median: 3, min: 2, max: 4 })
+    expect(result.metrics.wall_clock_ms).toEqual({ median: 200, min: 100, max: 300 })
+    expect(result.metrics.calls_used).toEqual({ median: 3, min: 2, max: 4 })
+    expect(result.metrics.tokens_total).toEqual({ median: 20, min: 10, max: 30 })
+    expect(result.token_sources).toEqual({ exact: 1, estimated: 2 })
+  })
+
+  it('fails a cohort when a trial changes identity, misses target, breaches budget, or has unmeasured calls', async () => {
+    const { summarizeCohort } = await loadSubject()
+    const base = {
+      source_snapshot_sha256: 'source-sha', template_sha256: 'template-sha', verification_ok: true,
+      calls_used: 2, wall_clock_ms: 100, tokens_total: 10, token_source: 'estimated', unmeasured_calls: 0,
+      comparison: { target_passed: true, summary: { full: 30, partial: 18, missing: 4, skipped: 1, weighted_retention: 0.7 } },
+    }
+    const result = summarizeCohort([
+      { ...base, trial_id: 'v5-repeat-1' },
+      { ...base, trial_id: 'v5-repeat-2', template_sha256: 'changed', calls_used: 5 },
+      { ...base, trial_id: 'v5-repeat-3', unmeasured_calls: 1, comparison: { ...base.comparison, target_passed: false } },
+    ])
+    expect(result.ok).toBe(false)
+    expect(result.violations).toEqual(expect.arrayContaining([
+      expect.stringContaining('template identity mismatch'),
+      expect.stringContaining('call budget exceeded'),
+      expect.stringContaining('semantic target failed'),
+      expect.stringContaining('unmeasured calls'),
+    ]))
   })
 })

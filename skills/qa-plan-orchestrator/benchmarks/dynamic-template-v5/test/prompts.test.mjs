@@ -66,7 +66,10 @@ describe('dynamic-template-v5 prompts', () => {
       expect(prompt).not.toMatch(/control plan|golden plan/i)
     }
     expect(review).toContain('/run/review_findings.md')
+    expect(review).toContain('Every deterministic validation gap is blocking')
+    expect(review).toContain('Do not dismiss parser-required serialization as a false positive')
     expect(refactor).toContain('/run/review_findings.md')
     expect(refactor).toContain('/run/qa_plan_refactored.md')
+    expect(refactor).toContain('clear every deterministic validation gap')
   })
 })

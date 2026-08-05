@@ -49,7 +49,9 @@ export function buildReviewPrompt({ briefPath, planPath, validationPath, outputP
     `Coverage brief: ${briefPath}`,
     `Candidate plan: ${planPath}`,
     `Deterministic validation: ${validationPath}`,
-    'For each genuine blocking omission, write one line beginning `BLOCKING_FINDING`. Do not invent unsupported behavior.',
+    'Every deterministic validation gap is blocking for this experiment. Emit one actionable line beginning `BLOCKING_FINDING` for each gap.',
+    'Do not dismiss parser-required serialization as a false positive. If a gap also exposes a validator defect, note it separately but still require contract-compatible output.',
+    'Do not invent unsupported behavior.',
     `Write only the review findings to ${outputPath}.`,
   ].join('\n\n')
 }
@@ -61,6 +63,7 @@ export function buildRefactorPrompt({ briefPath, planPath, validationPath, revie
     `Candidate plan: ${planPath}`,
     `Deterministic validation: ${validationPath}`,
     `Review findings: ${reviewPath}`,
+    'The deterministic contract is authoritative: clear every deterministic validation gap, even when the review disputes its representation.',
     'Preserve supported scenarios and source traceability. Resolve unsupported requirements with source-backed exclusions, never speculation.',
     `Write only the refactored final plan to ${outputPath}.`,
   ].join('\n\n')

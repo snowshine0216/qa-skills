@@ -5,7 +5,7 @@ import { isMainModule } from '../../../../lib/isMainModule.mjs'
 import { resolveMainRepoRoot } from '../../../../lib/run-trace/paths.mjs'
 import { runDirFor } from '../../../../lib/run-trace/layout.mjs'
 import { completeAction, dispatchNext } from './lib/armExecution.mjs'
-import { compareToControl } from './lib/comparison.mjs'
+import { compareCohort, compareToControl } from './lib/comparison.mjs'
 import { prepareExperiment } from './lib/preparation.mjs'
 import { FEATURE, SKILL, json, recordRunFailure, runIdFor } from './lib/runContext.mjs'
 import { verifyExperiment } from './lib/verification.mjs'
@@ -66,6 +66,16 @@ export async function runCli(argv = process.argv.slice(2), io = console) {
     return result.ok ? 0 : 1
   }
   if (options.command === 'compare') {
+    if (options.cohort) {
+      const trialIds = options.cohort.split(',').map((trial) => trial.trim()).filter(Boolean)
+      const result = await compareCohort({
+        runDirs: trialIds.map((trialId) => resolvedRunDir({ trialId }, mainRoot)),
+        expectedSourceSha: options.expectedSourceSha,
+        expectedTemplateSha: options.expectedTemplateSha,
+      })
+      io.log(json(result).trim())
+      return result.ok ? 0 : 1
+    }
     const runDir = resolvedRunDir(options, mainRoot)
     const result = await compareToControl({
       runDir,

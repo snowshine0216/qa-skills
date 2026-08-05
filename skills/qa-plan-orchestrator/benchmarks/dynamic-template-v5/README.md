@@ -46,7 +46,24 @@ Allowed verdicts are `full`, `partial`, `missing`, and `skipped`. Duplicate, mis
 node skills/qa-plan-orchestrator/benchmarks/dynamic-template-v5/run.mjs compare --trial-id v5-pilot-1
 ```
 
+When qa-plan-gap-miner produced the adjudication, bind its normalized output directly:
+
+```sh
+node skills/qa-plan-orchestrator/benchmarks/dynamic-template-v5/run.mjs compare \
+  --trial-id v5-pilot-1 \
+  --gap-comparison-path output/qa-plan-gap-miner/compare/<comparison>/plan_comparison.json
+```
+
 Repeat IDs are `v5-repeat-1`, `v5-repeat-2`, and `v5-repeat-3`. Repeats begin only after the pilot passes the structural and semantic target.
+
+After all three repeat comparisons pass independently, calculate the cohort gate and its median/range metrics:
+
+```sh
+node skills/qa-plan-orchestrator/benchmarks/dynamic-template-v5/run.mjs compare \
+  --cohort v5-repeat-1,v5-repeat-2,v5-repeat-3
+```
+
+The cohort command fails if any repeat fails verification or the semantic target, changes source/template identity, exceeds four calls, or leaves a completed call token-unmeasured. It reports medians and ranges for semantic verdicts, weighted retention, wall time, calls, and token totals without converting estimated usage into exact usage.
 
 ## Observability
 

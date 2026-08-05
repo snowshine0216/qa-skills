@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use `superpowers:subagent-driven-development` (recommended) or `superpowers:executing-plans` to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Status:** Approved by operator on 2026-08-05; execution in progress.
+**Status:** Completed on 2026-08-05; final report ready for operator review.
 
 **Goal:** Test whether a coverage-aware boilerplate lets the dynamic workflow recover the important information missing from `dynamic-lt5` while retaining its four-call ceiling and fully instrumented runtime.
 
@@ -315,12 +315,12 @@ Approach 1 is chosen because the hypothesis is about information-bearing structu
 
 **Steps:**
 
-- [ ] Run the identical workflow with trial IDs `v5-repeat-1`, `v5-repeat-2`, and `v5-repeat-3` against the same source and template digests.
-- [ ] Verify each trial independently; do not average away a failed digest, gate, missing call receipt, or budget breach.
-- [ ] Compute median and range for weighted retention, full/partial/missing scenarios, wall time, calls, and token totals, retaining exact-versus-estimated source labels.
-- [ ] Separate responsibilities into `retained`, `replaced by boilerplate/gate`, `still missing`, and `cannot conclude` rather than declaring whole numbered phases obsolete.
-- [ ] Write the final report with a decision table for coverage spine, coverage ledger, canonical grouping, XF audit, review/refactor, checkpoint, quality refactor, and finalization responsibilities.
-- [ ] Keep official aggregate score `unscored` unless a human-approved golden and per-arm mappings are supplied.
+- [x] Run the identical workflow with trial IDs `v5-repeat-1`, `v5-repeat-2`, and `v5-repeat-3` against the same source and template digests.
+- [x] Verify each trial independently; do not average away a failed digest, gate, missing call receipt, or budget breach.
+- [x] Compute median and range for weighted retention, full/partial/missing scenarios, wall time, calls, and token totals, retaining exact-versus-estimated source labels.
+- [x] Separate responsibilities into `retained`, `replaced by boilerplate/gate`, `still missing`, and `cannot conclude` rather than declaring whole numbered phases obsolete.
+- [x] Write the final report with a decision table for coverage spine, coverage ledger, canonical grouping, XF audit, review/refactor, checkpoint, quality refactor, and finalization responsibilities.
+- [x] Keep official aggregate score `unscored` unless a human-approved golden and per-arm mappings are supplied.
 
 **Verification — automated (blocking)**
 
