@@ -75,6 +75,23 @@ interaction, and curated visual evidence preserved before merge.
   writer. Golden and aggregate selectors fail before definition inspection.
   Immutable replay-manifest suite/digest matching remains explicitly scoped to
   Task 2, where that manifest first exists.
+- Stage 3 Task 2 adds the trusted replay adapter and durable replay repository.
+  Governed and immutable-draft requests are exact UUID-bearing unions; suite
+  and executable definition come only from the catalog/draft repositories.
+  Inputs are staged, fsynced, and atomically installed before the runner, with
+  suite/digest binding checked again on read. Exact request retries return the
+  existing job, changed reuse conflicts, and failed/interrupted retries create
+  a fresh job with byte-identical definition input plus `retry_of`.
+- Replay completion is persisted before its stable Activity event. Exact
+  request retry and startup both reconcile a missing Activity append without
+  duplicating the event. The shared global lock records host, PID,
+  process-start identity, operation ID/type, and token; startup reclaims only
+  proven stale same-host owners, preserves live/unverifiable owners, and marks
+  orphaned jobs interrupted/retryable without changing immutable input.
+- Replay HTTP routes now return 202 created, 200 exact existing, structured 409
+  request/busy conflicts, and 422 for non-retryable targets. The fresh Task 2
+  gate passed 49 focused tests, 284 dashboard tests, 76 corpus tests, and the
+  complete 18,092-test repository gate plus all auxiliary checks.
 - Stage 2 Task 1 adds a pure canonical executable-definition contract for
   Phase 0 and Phase 4.5. It rejects unknown suites and fields, validates the
   complete nested schema-v1 evaluator shape, preserves definition and array
@@ -177,9 +194,10 @@ interaction, and curated visual evidence preserved before merge.
 
 ## Remaining tasks
 
-1. Open, review, and merge the completed Stage 2 pull request to `main`.
-2. Preserve post-merge smoke evidence for the exact merged commit.
-3. Continue Stages 3–5 sequentially from each merged `origin/main`.
+1. Review Stage 3 Task 2 and address any replay durability findings.
+2. Implement Stage 3 Task 3 promotion packets and terminal decisions.
+3. Complete Stage 3 browser lifecycle, evidence, PR, merge, and post-merge smoke.
+4. Continue Stages 4–5 sequentially from each merged `origin/main`.
 
 ## Deviations and decisions
 
@@ -314,7 +332,18 @@ merge to `main`, and continuous execution without intermediate stops.
 | Stage 3 Task 1 | focused green | `npx vitest run skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/test/evaluationSuite.test.mjs skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/test/suite.test.mjs` | PASS — 2 files, 18 tests |
 | Stage 3 Task 1 | knowledge-corpus regression | `npx vitest run skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/test` | PASS — 17 files, 76 tests |
 | Stage 3 Task 1 | formatting guard | `git diff --check` | PASS — exit 0 |
+| Stage 3 Task 2 | initial RED | `npx vitest run tools/knowledge-dashboard/test/evaluationReplayStore.test.mjs` | EXPECTED FAIL — missing replay modules, then 18/18 assertion-level contract failures |
+| Stage 3 Task 2 | route RED | Focused new replay server cases | EXPECTED FAIL — 3/3 routes returned 404 before wiring |
+| Stage 3 Task 2 | focused GREEN | `npx vitest run tools/knowledge-dashboard/test/evaluationReplayStore.test.mjs tools/knowledge-dashboard/test/evalRunRegistry.test.mjs tools/knowledge-dashboard/test/server.test.mjs` | PASS — 3 files, 49/49 |
+| Stage 3 Task 2 | nearby regression | Adapter, legacy registry, sync registry, draft/catalog, replay, and server | PASS — 7 files, 89/89 |
+| Stage 3 Task 2 | dashboard regression | `npx vitest run tools/knowledge-dashboard/test` | PASS — 39 files, 284/284 |
+| Stage 3 Task 2 | corpus regression | `npx vitest run skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/test` | PASS — 17 files, 76/76 |
+| Stage 3 Task 2 | A1 | Single-case evaluation suite command | PASS — 1 file, 14/14 |
+| Stage 3 Task 2 | initial A5 | `npm test` | EXPECTED INTEGRATION FAIL — 18,090 passed/2 failed; legacy 120 ms fixture completed before its duplicate request and its valid second job blocked the next replay |
+| Stage 3 Task 2 | deterministic integration fix | Exact two server tests, then focused command | PASS — exact 2/2; focused 49/49; injected gated legacy adapter preserved the 409 assertion |
+| Stage 3 Task 2 | final A4 | `git diff --check` | PASS — exit 0 |
+| Stage 3 Task 2 | final A5 | Fresh serial `npm test` | PASS — 1,529 files passed/1 skipped; 18,092 tests passed/12 skipped; isolation 12, Bats 153, cleanup 13 |
 
 ## Next command
 
-Review Stage 3 Task 1, then start Task 2 with immutable replay inputs and idempotent jobs.
+Review Stage 3 Task 2, then start Task 3 with promotion packets and terminal decisions.

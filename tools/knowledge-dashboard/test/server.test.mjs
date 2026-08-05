@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { randomUUID } from 'node:crypto'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -6,6 +6,8 @@ import { join, resolve } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { startServer } from '../server.mjs'
 import { createDashboardRoots } from '../lib/dashboardRoots.mjs'
+import { definitionDigest } from '../../../skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/lib/evaluationCaseDefinition.mjs'
+import { createFixtureEvaluationAdapter } from '../lib/evalRunAdapter.mjs'
 
 const repoRoot = resolve(import.meta.dirname, '..', '..', '..')
 let server
@@ -234,24 +236,224 @@ describe('knowledge dashboard API', () => {
   }, 30_000)
 
   it('starts one allowlisted offline evaluation and reconnects to durable progress', async () => {
-    const headers = { 'content-type': 'application/json', origin: baseUrl }
-    const invalid = await json('/api/evaluation-jobs', { method: 'POST', headers, body: JSON.stringify({ suite: 'admission' }) })
-    expect(invalid.response.status).toBe(400)
-    for (const suite of ['all', 'golden']) {
-      const rejected = await json('/api/evaluation-jobs', { method: 'POST', headers, body: JSON.stringify({ suite }) })
-      expect(rejected.response.status).toBe(400)
+    const isolatedRoot = mkdtempSync(join(tmpdir(), 'knowledge-dashboard-evaluation-job-'))
+    const roots = Object.freeze({
+      ...createDashboardRoots({ codeRoot: repoRoot, mainRoot: repoRoot }),
+      stateRoot: join(isolatedRoot, 'state'), syncRoot: join(isolatedRoot, 'state', 'sync'),
+      evaluationRoot: join(isolatedRoot, 'evaluation'),
+    })
+    let release
+    const fixtureAdapter = createFixtureEvaluationAdapter({ delay: 0 })
+    const adapter = async input => {
+      await new Promise(resolveRun => { release = resolveRun })
+      return fixtureAdapter(input)
     }
-    const started = await json('/api/evaluation-jobs', { method: 'POST', headers, body: JSON.stringify({ suite: 'retrieval-all' }) })
-    expect(started.response.status).toBe(202)
-    const duplicate = await json('/api/evaluation-jobs', { method: 'POST', headers, body: JSON.stringify({ suite: 'retrieval-all' }) })
-    expect(duplicate.response.status).toBe(409)
-    await expect.poll(async () => (await json(`/api/evaluation-jobs/${started.body.run_id}`)).body.status).toBe('completed')
-    const job = (await json(`/api/evaluation-jobs/${started.body.run_id}`)).body
-    expect(job).toMatchObject({ suite: 'retrieval-all', percent: 100, case_count: 2, network_attempts: 0 })
-    expect(job.output_path.startsWith(join(stateRoot, 'absent-evaluation'))).toBe(true)
-    expect((await json('/api/eval-runs')).body.runs).toEqual([expect.objectContaining({
-      run_id: started.body.run_id, suite: 'retrieval-all', case_count: 2, current_retrieval: true,
-    })])
+    const isolated = await startServer({
+      testRoots: roots, port: 0, syncMode: 'fixture', evaluationJobOptions: { adapter },
+    })
+    const isolatedUrl = `http://127.0.0.1:${isolated.address().port}`
+    const isolatedJson = async (path, options) => {
+      const response = await fetch(`${isolatedUrl}${path}`, options)
+      return { response, body: await response.json() }
+    }
+    const headers = { 'content-type': 'application/json', origin: isolatedUrl }
+    try {
+      const invalid = await isolatedJson('/api/evaluation-jobs', { method: 'POST', headers, body: JSON.stringify({ suite: 'admission' }) })
+      expect(invalid.response.status).toBe(400)
+      for (const suite of ['all', 'golden']) {
+        const rejected = await isolatedJson('/api/evaluation-jobs', { method: 'POST', headers, body: JSON.stringify({ suite }) })
+        expect(rejected.response.status).toBe(400)
+      }
+      const started = await isolatedJson('/api/evaluation-jobs', { method: 'POST', headers, body: JSON.stringify({ suite: 'retrieval-all' }) })
+      expect(started.response.status).toBe(202)
+      const duplicate = await isolatedJson('/api/evaluation-jobs', { method: 'POST', headers, body: JSON.stringify({ suite: 'retrieval-all' }) })
+      expect(duplicate.response.status).toBe(409)
+      await vi.waitUntil(() => typeof release === 'function')
+      release()
+      await expect.poll(async () => (await isolatedJson(`/api/evaluation-jobs/${started.body.run_id}`)).body.status).toBe('completed')
+      const job = (await isolatedJson(`/api/evaluation-jobs/${started.body.run_id}`)).body
+      expect(job).toMatchObject({ suite: 'retrieval-all', percent: 100, case_count: 2, network_attempts: 0 })
+      expect(job.output_path.startsWith(roots.evaluationRoot)).toBe(true)
+      expect((await isolatedJson('/api/eval-runs')).body.runs).toEqual([expect.objectContaining({
+        run_id: started.body.run_id, suite: 'retrieval-all', case_count: 2, current_retrieval: true,
+      })])
+    } finally {
+      release?.()
+      await new Promise(resolveClose => isolated.close(resolveClose))
+      rmSync(isolatedRoot, { recursive: true, force: true })
+    }
+  })
+
+  it('creates idempotent governed and draft replay jobs without accepting executable client input', async () => {
+    const headers = { 'content-type': 'application/json', origin: baseUrl }
+    const governed = (await json('/api/evaluation-cases')).body.cases[0]
+    const governedRequest = {
+      request_id: randomUUID(), definition_origin: 'governed', case_id: governed.case_id,
+    }
+    const created = await json('/api/evaluation-replays', {
+      method: 'POST', headers, body: JSON.stringify(governedRequest),
+    })
+    expect(created.response.status).toBe(202)
+    expect(created.body).toMatchObject({
+      disposition: 'created',
+      job: {
+        definition_origin: 'governed', case_id: governed.case_id,
+        suite: governed.suite, definition_digest: governed.definition_digest,
+      },
+    })
+    const existing = await json('/api/evaluation-replays', {
+      method: 'POST', headers, body: JSON.stringify(governedRequest),
+    })
+    expect(existing.response.status).toBe(200)
+    expect(existing.body).toMatchObject({ disposition: 'existing', job: { run_id: created.body.job.run_id } })
+
+    const conflict = await json('/api/evaluation-replays', {
+      method: 'POST', headers,
+      body: JSON.stringify({ request_id: governedRequest.request_id, definition_origin: 'draft', draft_id: 'another-draft' }),
+    })
+    expect(conflict.response.status).toBe(409)
+    expect(conflict.body.error).toMatchObject({ code: 'EVALUATION_REQUEST_ID_REUSED', retryable: false })
+
+    for (const extra of [
+      { suite: governed.suite },
+      { definition: governed.definition },
+    ]) {
+      const rejected = await json('/api/evaluation-replays', {
+        method: 'POST', headers,
+        body: JSON.stringify({ ...governedRequest, request_id: randomUUID(), ...extra }),
+      })
+      expect(rejected.response.status).toBe(400)
+      expect(rejected.body.error).toMatchObject({ code: 'INVALID_EVALUATION_INPUT' })
+    }
+
+    await expect.poll(async () => (await json(`/api/evaluation-replays/${created.body.job.run_id}`)).body.status).toBe('completed')
+    const completed = (await json(`/api/evaluation-replays/${created.body.job.run_id}`)).body
+    const manifest = JSON.parse(readFileSync(join(completed.output_path, 'input', 'manifest.json'), 'utf8'))
+    expect(manifest).toMatchObject({
+      request_id: governedRequest.request_id,
+      definition_origin: 'governed', suite: governed.suite,
+      definition_digest: governed.definition_digest,
+      runner_version: expect.any(String),
+    })
+    expect(JSON.parse(readFileSync(join(completed.output_path, 'input', 'definition.json'), 'utf8'))).toEqual(governed.definition)
+    expect((await json('/api/journey')).body.events).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        event_id: `journey:evaluation-replay:${completed.run_id}`,
+        type: 'evaluation.replay.completed', run_id: completed.run_id,
+      }),
+    ]))
+
+    const draftSave = await json('/api/evaluation-drafts', {
+      method: 'POST', headers,
+      body: JSON.stringify({
+        kind: 'new', target_suite: governed.suite, actor: 'replay-author',
+        definition: { ...governed.definition, case_id: `replay-new-${randomUUID()}` },
+      }),
+    })
+    expect(draftSave.response.status).toBe(201)
+    const draftReplay = await json('/api/evaluation-replays', {
+      method: 'POST', headers,
+      body: JSON.stringify({ request_id: randomUUID(), definition_origin: 'draft', draft_id: draftSave.body.draft_id }),
+    })
+    expect(draftReplay.response.status).toBe(202)
+    expect(draftReplay.body.job).toMatchObject({
+      definition_origin: 'draft', draft_id: draftSave.body.draft_id,
+      definition_digest: draftSave.body.definition_digest,
+    })
+    await expect.poll(async () => (await json(`/api/evaluation-replays/${draftReplay.body.job.run_id}`)).body.status).toBe('completed')
+  })
+
+  it('returns stable busy diagnostics for a different replay operation', async () => {
+    const isolatedRoot = mkdtempSync(join(tmpdir(), 'knowledge-dashboard-replay-busy-'))
+    const roots = Object.freeze({
+      ...createDashboardRoots({ codeRoot: repoRoot, mainRoot: repoRoot }),
+      stateRoot: join(isolatedRoot, 'state'), syncRoot: join(isolatedRoot, 'state', 'sync'),
+      evaluationRoot: join(isolatedRoot, 'evaluation'),
+    })
+    let finish
+    const isolated = await startServer({
+      testRoots: roots, port: 0, syncMode: 'fixture',
+      evaluationReplayOptions: {
+        runCase: (_corpusRoot, suite, definition) => new Promise(resolveRun => {
+          finish = () => resolveRun({
+            schema_version: 1, suite, offline: true,
+            definition_digest: definitionDigest(definition),
+            suites: [{ suite, summary: { failed: 0 }, cases: [{ case_id: definition.case_id, passed: true }] }],
+            mutations: [], network_attempts: [], passed: true,
+          })
+        }),
+      },
+    })
+    const isolatedUrl = `http://127.0.0.1:${isolated.address().port}`
+    const request = async body => {
+      const response = await fetch(`${isolatedUrl}/api/evaluation-replays`, {
+        method: 'POST', headers: { 'content-type': 'application/json', origin: isolatedUrl }, body: JSON.stringify(body),
+      })
+      return { response, body: await response.json() }
+    }
+    try {
+      const cases = await fetch(`${isolatedUrl}/api/evaluation-cases`).then(response => response.json())
+      const first = await request({ request_id: randomUUID(), definition_origin: 'governed', case_id: cases.cases[0].case_id })
+      expect(first.response.status).toBe(202)
+      const busy = await request({ request_id: randomUUID(), definition_origin: 'governed', case_id: cases.cases[1].case_id })
+      expect(busy.response.status).toBe(409)
+      expect(busy.body).toEqual({ error: {
+        code: 'EVALUATION_OPERATION_BUSY', message: 'Another evaluation or sync operation is active',
+        retryable: true,
+        details: { operation_id: first.body.job.run_id, operation_type: 'evaluation-replay' },
+      } })
+      await vi.waitUntil(() => typeof finish === 'function')
+      finish()
+      await expect.poll(async () => fetch(`${isolatedUrl}/api/evaluation-replays/${first.body.job.run_id}`).then(response => response.json()).then(job => job.status)).toBe('completed')
+    } finally {
+      await new Promise(resolveClose => isolated.close(resolveClose))
+      rmSync(isolatedRoot, { recursive: true, force: true })
+    }
+  })
+
+  it('retries only failed replay jobs with a fresh request and persisted retry_of input', async () => {
+    const isolatedRoot = mkdtempSync(join(tmpdir(), 'knowledge-dashboard-replay-retry-'))
+    const roots = Object.freeze({
+      ...createDashboardRoots({ codeRoot: repoRoot, mainRoot: repoRoot }),
+      stateRoot: join(isolatedRoot, 'state'), syncRoot: join(isolatedRoot, 'state', 'sync'),
+      evaluationRoot: join(isolatedRoot, 'evaluation'),
+    })
+    const ids = ['eval-phase0-http-failed', 'eval-phase0-http-retry']
+    const isolated = await startServer({
+      testRoots: roots, port: 0, syncMode: 'fixture',
+      evaluationReplayOptions: {
+        identity: () => ids.shift(),
+        runCase: async () => { throw new Error('injected replay failure') },
+      },
+    })
+    const isolatedUrl = `http://127.0.0.1:${isolated.address().port}`
+    const post = async (path, body) => {
+      const response = await fetch(`${isolatedUrl}${path}`, {
+        method: 'POST', headers: { 'content-type': 'application/json', origin: isolatedUrl }, body: JSON.stringify(body),
+      })
+      return { response, body: await response.json() }
+    }
+    try {
+      const cases = await fetch(`${isolatedUrl}/api/evaluation-cases`).then(response => response.json())
+      const started = await post('/api/evaluation-replays', {
+        request_id: randomUUID(), definition_origin: 'governed', case_id: cases.cases[0].case_id,
+      })
+      await expect.poll(async () => fetch(`${isolatedUrl}/api/evaluation-replays/${started.body.job.run_id}`).then(response => response.json()).then(job => job.status)).toBe('failed')
+      const retried = await post(`/api/evaluation-replays/${started.body.job.run_id}/retry`, { request_id: randomUUID() })
+      expect(retried.response.status).toBe(202)
+      expect(retried.body).toMatchObject({
+        disposition: 'created', job: { run_id: 'eval-phase0-http-retry', retry_of: started.body.job.run_id },
+      })
+      const manifest = JSON.parse(readFileSync(join(roots.evaluationRoot, 'eval-phase0-http-retry', 'input', 'manifest.json'), 'utf8'))
+      expect(manifest.retry_of).toBe(started.body.job.run_id)
+      const invalid = await post(`/api/evaluation-replays/${retried.body.job.run_id}/retry`, { request_id: randomUUID() })
+      expect(invalid.response.status).toBe(422)
+      expect(invalid.body.error).toMatchObject({ code: 'REPLAY_NOT_RETRYABLE' })
+      await expect.poll(async () => fetch(`${isolatedUrl}/api/evaluation-replays/${retried.body.job.run_id}`).then(response => response.json()).then(job => job.status)).toBe('failed')
+    } finally {
+      await new Promise(resolveClose => isolated.close(resolveClose))
+      rmSync(isolatedRoot, { recursive: true, force: true })
+    }
   })
 
   it('serves retrieval-only suites and complete canonical list/detail case definitions', async () => {

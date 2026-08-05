@@ -1,0 +1,447 @@
+import { randomUUID } from 'node:crypto'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, unlinkSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { definitionDigest } from '../../../skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/lib/evaluationCaseDefinition.mjs'
+import { createEvaluationReplayAdapter } from '../lib/evaluationReplayAdapter.mjs'
+import { createEvaluationReplayStore } from '../lib/evaluationReplayStore.mjs'
+import { createSyncOperationLock } from '../lib/syncOperationLock.mjs'
+
+const temporaryRoots = []
+const freshRoots = () => {
+  const outputRoot = mkdtempSync(join(tmpdir(), 'evaluation-replay-'))
+  temporaryRoots.push(outputRoot)
+  return {
+    outputRoot,
+    stateRoot: join(outputRoot, 'knowledge-dashboard'),
+    evaluationRoot: join(outputRoot, 'knowledge-corpus'),
+    corpusRoot: join(outputRoot, 'corpus'),
+  }
+}
+afterEach(() => temporaryRoots.splice(0).forEach(root => rmSync(root, { recursive: true, force: true })))
+
+const phase0Definition = Object.freeze({
+  case_id: 'P0-replay',
+  query: 'replay the governed case',
+  evidence_fixture: 'fixture-p0',
+  required_behavior: 'Return the governed result.',
+  required_negatives: 'Exclude the hard negative.',
+  primary_assertion: 'rank',
+  as_of: '2026-08-05',
+  source_snapshot_id: 'sha256:source-p0',
+  knowledge_snapshot_id: 'sha256:knowledge-p0',
+  limit: 5,
+  positives: ['knowledge:positive'],
+  negatives: ['knowledge:negative'],
+  gates: { recall: 1, precision: 1, ndcg: 1 },
+  fixtures: [
+    { artifact_id: 'knowledge:positive', label: 'Positive', search_text: 'governed result', status: 'processed', facets: {} },
+    { artifact_id: 'knowledge:negative', label: 'Negative', search_text: 'unrelated', status: 'processed', facets: {} },
+  ],
+})
+const phase45Definition = Object.freeze({
+  ...phase0Definition,
+  case_id: 'XF-replay-draft',
+  query: 'replay the immutable draft',
+  evidence_fixture: 'fixture-xf',
+  source_snapshot_id: 'sha256:source-xf',
+  knowledge_snapshot_id: 'sha256:knowledge-xf',
+  min_overlap: 1,
+})
+const governedRecord = Object.freeze({
+  case_id: phase0Definition.case_id,
+  suite: 'phase0',
+  definition: phase0Definition,
+  definition_digest: definitionDigest(phase0Definition),
+})
+const draftRecord = Object.freeze({
+  schema_version: 2,
+  draft_id: 'draft-xf-1',
+  case_id: phase45Definition.case_id,
+  target_suite: 'phase45',
+  definition: phase45Definition,
+  definition_digest: definitionDigest(phase45Definition),
+  base_case_id: phase45Definition.case_id,
+  base_case_digest: `sha256:${'b'.repeat(64)}`,
+  replay_eligibility: { eligible: true, refusal: null },
+})
+
+const successfulResult = (suite, definition) => ({
+  schema_version: 1,
+  suite,
+  offline: true,
+  definition_digest: definitionDigest(definition),
+  suites: [{ suite, summary: { failed: 0 }, cases: [{ case_id: definition.case_id, passed: true }] }],
+  mutations: [],
+  network_attempts: [],
+  passed: true,
+})
+
+const createTrustedAdapter = ({ roots, runCase, writeArtifacts, catalog, drafts, hooks } = {}) => createEvaluationReplayAdapter({
+  roots,
+  catalog: catalog ?? {
+    dossier: vi.fn(async caseId => {
+      if (caseId !== governedRecord.case_id) throw new Error(`unknown governed ${caseId}`)
+      return governedRecord
+    }),
+  },
+  drafts: drafts ?? {
+    get: vi.fn(async draftId => {
+      if (draftId !== draftRecord.draft_id) throw new Error(`unknown draft ${draftId}`)
+      return draftRecord
+    }),
+  },
+  runnerVersion: 'runner-v1',
+  runCase: runCase ?? (async (_corpusRoot, suite, definition) => successfulResult(suite, definition)),
+  writeArtifacts,
+  hooks,
+})
+
+const sequenceIdentity = (...ids) => {
+  const remaining = [...ids]
+  return () => remaining.shift()
+}
+
+const waitForTerminal = async (store, runId) => {
+  await vi.waitUntil(async () => ['completed', 'failed', 'interrupted'].includes((await store.get(runId)).status))
+  await store.waitForIdle()
+  return store.get(runId)
+}
+
+describe('evaluation replay trusted adapter', () => {
+  it('resolves exact governed and draft origins only from authoritative repositories', async () => {
+    const roots = freshRoots()
+    const catalog = { dossier: vi.fn(async () => governedRecord) }
+    const drafts = { get: vi.fn(async () => draftRecord) }
+    const adapter = createTrustedAdapter({ roots, catalog, drafts })
+
+    const governed = await adapter.prepare({
+      runId: 'eval-phase0-governed', requestId: randomUUID(),
+      request: { definition_origin: 'governed', case_id: governedRecord.case_id },
+    })
+    const draft = await adapter.prepare({
+      runId: 'eval-phase45-draft', requestId: randomUUID(),
+      request: { definition_origin: 'draft', draft_id: draftRecord.draft_id },
+    })
+
+    expect(catalog.dossier).toHaveBeenCalledWith(governedRecord.case_id)
+    expect(drafts.get).toHaveBeenCalledWith(draftRecord.draft_id)
+    expect(governed.manifest).toMatchObject({
+      suite: 'phase0', definition_origin: 'governed', case_id: governedRecord.case_id,
+      definition_digest: governedRecord.definition_digest,
+    })
+    expect(draft.manifest).toMatchObject({
+      suite: 'phase45', definition_origin: 'draft', draft_id: draftRecord.draft_id,
+      definition_digest: draftRecord.definition_digest, base_case_id: draftRecord.base_case_id,
+      base_case_digest: draftRecord.base_case_digest,
+    })
+    expect(governed.manifest).not.toHaveProperty('definition')
+    expect(draft.manifest).not.toHaveProperty('definition')
+  })
+
+  it('atomically persists immutable definition and manifest before invoking the runner', async () => {
+    const roots = freshRoots()
+    let observed
+    const runCase = vi.fn(async (_corpusRoot, suite, definition) => {
+      const inputRoot = join(roots.evaluationRoot, 'eval-phase0-atomic', 'input')
+      observed = {
+        definition: JSON.parse(readFileSync(join(inputRoot, 'definition.json'), 'utf8')),
+        manifest: JSON.parse(readFileSync(join(inputRoot, 'manifest.json'), 'utf8')),
+      }
+      return successfulResult(suite, definition)
+    })
+    const adapter = createTrustedAdapter({ roots, runCase })
+    const requestId = randomUUID()
+    await adapter.prepare({
+      runId: 'eval-phase0-atomic', requestId,
+      request: { definition_origin: 'governed', case_id: governedRecord.case_id },
+    })
+    const result = await adapter.execute({ runId: 'eval-phase0-atomic', update: async () => {} })
+
+    expect(observed.definition).toEqual(phase0Definition)
+    expect(observed.manifest).toMatchObject({ request_id: requestId, runner_version: 'runner-v1' })
+    expect(result).toMatchObject({
+      suite: 'phase0', definition_origin: 'governed', definition_digest: governedRecord.definition_digest,
+      request_id: requestId, case_count: 1,
+    })
+    expect(existsSync(join(roots.evaluationRoot, 'eval-phase0-atomic', 'result.json'))).toBe(true)
+  })
+
+  it.each([
+    ['suite', manifest => ({ ...manifest, suite: 'phase45' }), 'suite'],
+    ['definition digest', manifest => ({ ...manifest, definition_digest: `sha256:${'0'.repeat(64)}` }), 'digest'],
+  ])('rejects a persisted manifest %s mismatch before execution', async (_label, tamper, message) => {
+    const roots = freshRoots()
+    const runCase = vi.fn()
+    const adapter = createTrustedAdapter({ roots, runCase })
+    await adapter.prepare({
+      runId: 'eval-phase0-tampered', requestId: randomUUID(),
+      request: { definition_origin: 'governed', case_id: governedRecord.case_id },
+    })
+    const manifestPath = join(roots.evaluationRoot, 'eval-phase0-tampered', 'input', 'manifest.json')
+    writeFileSync(manifestPath, `${JSON.stringify(tamper(JSON.parse(readFileSync(manifestPath, 'utf8'))), null, 2)}\n`)
+
+    await expect(adapter.execute({ runId: 'eval-phase0-tampered', update: async () => {} })).rejects.toThrow(new RegExp(message, 'i'))
+    expect(runCase).not.toHaveBeenCalled()
+  })
+
+  it('copies the exact persisted input for retry and changes only request identity and retry provenance', async () => {
+    const roots = freshRoots()
+    const adapter = createTrustedAdapter({ roots })
+    const originalRequest = randomUUID()
+    const retryRequest = randomUUID()
+    await adapter.prepare({
+      runId: 'eval-phase45-original', requestId: originalRequest,
+      request: { definition_origin: 'draft', draft_id: draftRecord.draft_id },
+    })
+    await adapter.prepareRetry({
+      runId: 'eval-phase45-retry', requestId: retryRequest, retryOf: 'eval-phase45-original',
+    })
+
+    const originalRoot = join(roots.evaluationRoot, 'eval-phase45-original', 'input')
+    const retryRoot = join(roots.evaluationRoot, 'eval-phase45-retry', 'input')
+    expect(readFileSync(join(retryRoot, 'definition.json'), 'utf8')).toBe(readFileSync(join(originalRoot, 'definition.json'), 'utf8'))
+    const original = JSON.parse(readFileSync(join(originalRoot, 'manifest.json'), 'utf8'))
+    const retry = JSON.parse(readFileSync(join(retryRoot, 'manifest.json'), 'utf8'))
+    expect(retry).toEqual({ ...original, request_id: retryRequest, retry_of: 'eval-phase45-original' })
+  })
+})
+
+describe('evaluation replay repository', () => {
+  it.each([
+    [{ definition_origin: 'governed', case_id: governedRecord.case_id }, 'request_id'],
+    [{ request_id: 'not-a-uuid', definition_origin: 'governed', case_id: governedRecord.case_id }, 'UUID'],
+    [{ request_id: randomUUID(), definition_origin: 'governed', case_id: governedRecord.case_id, suite: 'phase0' }, 'suite'],
+    [{ request_id: randomUUID(), definition_origin: 'governed', case_id: governedRecord.case_id, definition: phase0Definition }, 'definition'],
+    [{ request_id: randomUUID(), definition_origin: 'draft', draft_id: draftRecord.draft_id, case_id: draftRecord.case_id }, 'case_id'],
+    [{ request_id: randomUUID(), definition_origin: 'unknown', case_id: governedRecord.case_id }, 'definition_origin'],
+  ])('rejects invalid replay input %#', async (body, field) => {
+    const roots = freshRoots()
+    const store = await createEvaluationReplayStore({ roots, adapter: createTrustedAdapter({ roots }) })
+    await expect(store.submit(body)).rejects.toMatchObject({ code: 'INVALID_EVALUATION_INPUT', statusCode: 400 })
+    await expect(store.submit(body)).rejects.toThrow(new RegExp(field, 'i'))
+    expect(await store.list()).toEqual([])
+  })
+
+  it('returns created then existing for the same request/body and conflicts on changed content', async () => {
+    const roots = freshRoots()
+    let finish
+    const adapter = createTrustedAdapter({
+      roots,
+      runCase: (_corpusRoot, suite, definition) => new Promise(resolve => {
+        finish = () => resolve(successfulResult(suite, definition))
+      }),
+    })
+    const store = await createEvaluationReplayStore({
+      roots, adapter, identity: sequenceIdentity('eval-phase0-idempotent'),
+    })
+    const body = { request_id: randomUUID(), definition_origin: 'governed', case_id: governedRecord.case_id }
+    const created = await store.submit(body)
+    const existing = await store.submit(body)
+
+    expect(created).toMatchObject({ disposition: 'created', job: { run_id: 'eval-phase0-idempotent', status: 'queued' } })
+    expect(existing).toMatchObject({ disposition: 'existing', job: { run_id: 'eval-phase0-idempotent' } })
+    await expect(store.submit({ request_id: body.request_id, definition_origin: 'draft', draft_id: draftRecord.draft_id }))
+      .rejects.toMatchObject({ code: 'EVALUATION_REQUEST_ID_REUSED', statusCode: 409 })
+    await vi.waitUntil(() => typeof finish === 'function')
+    finish()
+    await store.waitForIdle()
+    expect(await store.list()).toHaveLength(1)
+  })
+
+  it('returns a stable global busy error for a different request without treating it as existing', async () => {
+    const roots = freshRoots()
+    let finish
+    const adapter = createTrustedAdapter({
+      roots,
+      runCase: (_corpusRoot, suite, definition) => new Promise(resolve => {
+        finish = () => resolve(successfulResult(suite, definition))
+      }),
+    })
+    const store = await createEvaluationReplayStore({
+      roots, adapter,
+      identity: sequenceIdentity('eval-phase0-busy-a', 'eval-phase45-busy-b'),
+    })
+    await store.submit({ request_id: randomUUID(), definition_origin: 'governed', case_id: governedRecord.case_id })
+
+    await expect(store.submit({ request_id: randomUUID(), definition_origin: 'draft', draft_id: draftRecord.draft_id }))
+      .rejects.toMatchObject({
+        code: 'EVALUATION_OPERATION_BUSY', statusCode: 409, retryable: true,
+        details: { operation_id: 'eval-phase0-busy-a', operation_type: 'evaluation-replay' },
+      })
+    await vi.waitUntil(() => typeof finish === 'function')
+    finish()
+    await store.waitForIdle()
+    expect(await store.list()).toHaveLength(1)
+  })
+
+  it('creates a fresh retry job from infrastructure failure without mutating either input', async () => {
+    const roots = freshRoots()
+    let calls = 0
+    const adapter = createTrustedAdapter({
+      roots,
+      runCase: async (_corpusRoot, suite, definition) => {
+        calls += 1
+        if (calls === 1) throw new Error('worker crashed')
+        return successfulResult(suite, definition)
+      },
+    })
+    const store = await createEvaluationReplayStore({
+      roots, adapter,
+      identity: sequenceIdentity('eval-phase45-failed', 'eval-phase45-retry'),
+    })
+    const original = await store.submit({ request_id: randomUUID(), definition_origin: 'draft', draft_id: draftRecord.draft_id })
+    const failed = await waitForTerminal(store, original.job.run_id)
+    const originalDefinition = readFileSync(join(failed.output_path, 'input', 'definition.json'), 'utf8')
+
+    expect(failed).toMatchObject({ status: 'failed', retryable: true, error: 'worker crashed' })
+    const retried = await store.retry(failed.run_id, { request_id: randomUUID() })
+    expect(retried).toMatchObject({ disposition: 'created', job: { run_id: 'eval-phase45-retry', retry_of: failed.run_id } })
+    const completed = await waitForTerminal(store, retried.job.run_id)
+    expect(completed).toMatchObject({ status: 'completed', retryable: false, retry_of: failed.run_id })
+    expect(readFileSync(join(failed.output_path, 'input', 'definition.json'), 'utf8')).toBe(originalDefinition)
+    expect(readFileSync(join(completed.output_path, 'input', 'definition.json'), 'utf8')).toBe(originalDefinition)
+    await expect(store.retry(completed.run_id, { request_id: randomUUID() }))
+      .rejects.toMatchObject({ code: 'REPLAY_NOT_RETRYABLE', statusCode: 422 })
+  })
+
+  it('appends one stable Activity event only after durable completion and repairs an interrupted append', async () => {
+    const roots = freshRoots()
+    const observed = []
+    let failOnce = true
+    let store
+    const persistActivity = vi.fn(async event => {
+      observed.push({ event, job: await store.get(event.run_id) })
+      if (failOnce) { failOnce = false; throw new Error('activity interrupted') }
+      return event
+    })
+    store = await createEvaluationReplayStore({
+      roots, adapter: createTrustedAdapter({ roots }), persistActivity,
+      identity: sequenceIdentity('eval-phase0-activity'),
+    })
+    const body = { request_id: randomUUID(), definition_origin: 'governed', case_id: governedRecord.case_id }
+    const started = await store.submit(body)
+    await waitForTerminal(store, started.job.run_id)
+
+    expect(observed[0].job).toMatchObject({ status: 'completed', result_digest: expect.stringMatching(/^sha256:/) })
+    expect(observed[0].event).toMatchObject({
+      event_id: 'journey:evaluation-replay:eval-phase0-activity',
+      type: 'evaluation.replay.completed', run_id: 'eval-phase0-activity',
+    })
+    const existing = await store.submit(body)
+    expect(existing.disposition).toBe('existing')
+    expect(persistActivity).toHaveBeenCalledTimes(2)
+    expect(persistActivity.mock.calls[1][0]).toEqual(persistActivity.mock.calls[0][0])
+  })
+})
+
+describe('evaluation replay startup reconciliation', () => {
+  const seedActiveJob = async ({ roots, adapter, runId, requestId, status }) => {
+    await adapter.prepare({
+      runId, requestId,
+      request: { definition_origin: 'governed', case_id: governedRecord.case_id },
+    })
+    const created = '2026-08-05T00:00:00.000Z'
+    const job = {
+      schema_version: 2, run_id: runId, request_id: requestId,
+      definition_origin: 'governed', case_id: governedRecord.case_id,
+      suite: 'phase0', definition_digest: governedRecord.definition_digest,
+      status, retryable: false, percent: status === 'running' ? 25 : 0, progress: [],
+      output_path: join(roots.evaluationRoot, runId), retry_of: null,
+      created_at: created, updated_at: created, ended_at: null, error: null,
+    }
+    const jobsRoot = join(roots.stateRoot, 'evaluation-replays', 'jobs')
+    const { mkdirSync } = await import('node:fs')
+    mkdirSync(jobsRoot, { recursive: true })
+    writeFileSync(join(jobsRoot, `${runId}.json`), `${JSON.stringify(job, null, 2)}\n`)
+    return job
+  }
+
+  it.each([
+    ['dead owner', null],
+    ['process-start-mismatched owner', 'different-start'],
+  ])('reclaims a %s and marks queued/running input-preserving jobs interrupted', async (_label, observedStart) => {
+    const roots = freshRoots()
+    const adapter = createTrustedAdapter({ roots })
+    const requestId = randomUUID()
+    const seeded = await seedActiveJob({ roots, adapter, runId: 'eval-phase0-orphan', requestId, status: 'running' })
+    const beforeDefinition = readFileSync(join(seeded.output_path, 'input', 'definition.json'), 'utf8')
+    const lock = createSyncOperationLock({
+      syncRoot: roots.stateRoot, host: 'local-test', pid: 4242,
+      processStart: 'original-start', readProcessStart: async () => observedStart,
+    })
+    await lock.acquire({ runId: seeded.run_id, mode: 'start', operation: 'evaluation-replay' })
+
+    const store = await createEvaluationReplayStore({ roots, adapter, operationLock: lock })
+    const interrupted = await store.get(seeded.run_id)
+
+    expect(interrupted).toMatchObject({
+      status: 'interrupted', retryable: true,
+      error: expect.stringMatching(/restart|owner/i),
+    })
+    expect(readFileSync(join(seeded.output_path, 'input', 'definition.json'), 'utf8')).toBe(beforeDefinition)
+    expect(await lock.current()).toBe(null)
+    const existing = await store.submit({
+      request_id: requestId, definition_origin: 'governed', case_id: governedRecord.case_id,
+    })
+    expect(existing).toMatchObject({
+      disposition: 'existing', job: { run_id: seeded.run_id, status: 'interrupted' },
+    })
+  })
+
+  it('preserves a verifiably live owner and leaves its active job untouched', async () => {
+    const roots = freshRoots()
+    const adapter = createTrustedAdapter({ roots })
+    const seeded = await seedActiveJob({
+      roots, adapter, runId: 'eval-phase0-live', requestId: randomUUID(), status: 'queued',
+    })
+    const lock = createSyncOperationLock({
+      syncRoot: roots.stateRoot, host: 'local-test', pid: 4343,
+      processStart: 'same-start', readProcessStart: async () => 'same-start',
+    })
+    await lock.acquire({ runId: seeded.run_id, mode: 'start', operation: 'evaluation-replay' })
+
+    const store = await createEvaluationReplayStore({ roots, adapter, operationLock: lock })
+
+    expect(await store.get(seeded.run_id)).toMatchObject({ status: 'queued', retryable: false })
+    expect(await lock.current()).toMatchObject({
+      operation_id: seeded.run_id, operation_type: 'evaluation-replay',
+      host: 'local-test', pid: 4343, process_start: 'same-start',
+    })
+    await expect(store.submit({ request_id: randomUUID(), definition_origin: 'governed', case_id: governedRecord.case_id }))
+      .rejects.toMatchObject({ code: 'EVALUATION_OPERATION_BUSY' })
+  })
+
+  it('does not report a stale owner reclaimed when a replacement wins the ownership race', async () => {
+    const roots = freshRoots()
+    mkdirSync(roots.stateRoot, { recursive: true })
+    const lockPath = join(roots.stateRoot, 'operation.lock')
+    const oldOwner = {
+      schema_version: 2, operation_id: 'old-operation', operation_type: 'evaluation-replay',
+      run_id: 'old-operation', mode: 'start', host: 'local-test', pid: 4444,
+      process_start: 'old-start', token: 'old-token', acquired_at: '2026-08-05T00:00:00.000Z',
+    }
+    const replacement = {
+      ...oldOwner, operation_id: 'replacement-operation', run_id: 'replacement-operation',
+      pid: 4555, process_start: 'replacement-start', token: 'replacement-token',
+    }
+    writeFileSync(lockPath, `${JSON.stringify(oldOwner)}\n`)
+    const lock = createSyncOperationLock({
+      syncRoot: roots.stateRoot, host: 'local-test', pid: 4666, processStart: 'caller-start',
+      readProcessStart: async pid => {
+        if (pid === oldOwner.pid) {
+          unlinkSync(lockPath)
+          writeFileSync(lockPath, `${JSON.stringify(replacement)}\n`)
+          return null
+        }
+        return pid === replacement.pid ? replacement.process_start : null
+      },
+    })
+
+    const result = await lock.reclaimStale()
+
+    expect(result.reclaimed).toBe(false)
+    expect(await lock.current()).toMatchObject({ operation_id: replacement.operation_id, token: replacement.token })
+  })
+})
