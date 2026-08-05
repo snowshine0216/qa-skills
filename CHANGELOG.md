@@ -1,3 +1,20 @@
+## [0.16.24.0] - 2026-08-05
+
+### Added
+
+- **Knowledge artifact feedback is universal and append-only.** Processed, rejected, current, draft, system, unknown, and review-ready artifacts accept digest-bound, idempotent feedback without changing artifact or governance state.
+- **Review-ready artifacts show exact publication candidates.** The dashboard and publisher share one confined resolver, so candidate bytes, digests, provenance, body source, and fallback behavior remain aligned.
+
+### Changed
+
+- **Inventory now displays Draft directly.** The previous Needs update presentation is removed while processed-only retrieval behavior remains unchanged.
+- **Artifact details lead with Knowledge content.** Summary is removed, source lineage remains available, and feedback is separated from governance actions.
+
+### Fixed
+
+- **Feedback recovery is durable across retries and crashes.** Request claims, process-aware mutexes, stable Activity IDs, and torn-safe journals prevent duplicate feedback while allowing interrupted requests to reconcile.
+- **Artifact dialogs remain safe during asynchronous work.** Late responses cannot overwrite a newly edited intent, another artifact modal, or a newer operation error, and narrow layouts keep titles and all three tabs inside the viewport.
+
 ## [0.16.23.1] - 2026-08-05
 
 ### Fixed

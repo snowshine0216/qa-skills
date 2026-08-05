@@ -11,6 +11,7 @@ import { createGovernanceContext } from './lib/governanceContext.mjs'
 import { governanceGetRoute, governanceMutationRoute } from './lib/governanceRoutes.mjs'
 import { readEvalArtifact, readEvalCase, readOptionalEvalInventory, readEvalRun } from './lib/evalReader.mjs'
 import { appendFeedback, readFeedback } from './lib/feedbackStore.mjs'
+import { createFeedbackRequestStore } from './lib/feedbackRequestStore.mjs'
 import { readRelease } from './lib/releaseReader.mjs'
 import { retrieveInventory } from './lib/retrievalLab.mjs'
 import { createCliSyncAdapter, createFixtureSyncAdapter } from './lib/syncRunAdapter.mjs'
@@ -23,7 +24,8 @@ const TOOL_ROOT = dirname(fileURLToPath(import.meta.url))
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' }
 const STATIC_ASSETS = new Set([
   'index.html', 'app.js', 'api.js', 'theme-bootstrap.js', 'theme.js', 'viewState.js',
-  'renderShared.js', 'renderInventory.js', 'renderEvidence.js', 'renderEvaluation.js', 'renderRetrieval.js', 'renderActivity.js', 'renderSync.js', 'renderGovernance.js', 'renderModal.js', 'render.js', 'focusManager.js',
+  'renderShared.js', 'renderInventory.js', 'renderEvidence.js', 'renderEvaluation.js', 'renderRetrieval.js', 'renderActivity.js', 'renderSync.js', 'renderGovernance.js', 'renderArtifactDetail.js', 'renderModal.js', 'render.js', 'focusManager.js',
+  'artifactModalController.js', 'dashboardJobsController.js', 'governanceController.js', 'supportModalController.js', 'operationState.js',
   'favicon.svg', 'theme.css', 'styles.css', 'components.css', 'modal.css', 'responsive.css', 'assets/fonts.css',
   'assets/fonts/bricolage-grotesque-latin-400.woff2', 'assets/fonts/bricolage-grotesque-latin-500.woff2',
   'assets/fonts/source-code-pro-latin-400.woff2', 'assets/fonts/source-code-pro-latin-500.woff2',
@@ -56,7 +58,7 @@ const assertMutation = request => {
 
 const routeSegments = pathname => pathname.split('/').filter(Boolean).map(decodeURIComponent)
 
-async function createContext({ roots, syncMode }) {
+async function createContext({ roots, syncMode, feedbackRequestOptions = {} }) {
   const config = JSON.parse(await readFile(join(roots.configRoot, 'confluence-sources.json'), 'utf8'))
   const configured = config.sources.map(source => ({ source_id: source.id, release: source.pilot_release }))
   const adapter = syncMode === 'fixture' ? createFixtureSyncAdapter() : createCliSyncAdapter({ roots })
@@ -70,6 +72,13 @@ async function createContext({ roots, syncMode }) {
   const governance = await createGovernanceContext({ roots, artifactReader: artifacts })
   const registry = await createSyncRunRegistry({ roots, configured, adapter, journal: governance.syncJournal, operationLock })
   const evaluationRegistry = await createEvaluationRunRegistry({ roots, adapter: evaluationAdapter, journal: governance.journal, operationLock })
+  const feedbackRoot = join(roots.stateRoot, 'feedback')
+  const feedbackRequests = createFeedbackRequestStore({
+    ...feedbackRequestOptions,
+    root: join(feedbackRoot, 'requests'),
+    persistFeedback: input => appendFeedback(feedbackRoot, input),
+    persistActivity: governance.journal.append,
+  })
   return {
     roots,
     repoRoot: roots.mainRoot,
@@ -82,7 +91,8 @@ async function createContext({ roots, syncMode }) {
     artifacts,
     references,
     ...governance,
-    feedbackRoot: join(roots.stateRoot, 'feedback'),
+    feedbackRoot,
+    feedbackRequests,
   }
 }
 
@@ -93,11 +103,16 @@ async function readAll(context) {
   const [artifacts, evalInventory, syncRuns, rawFeedback] = await Promise.all([
     context.artifacts.inventory(), readOptionalEvalInventory(context), context.registry.list(), readFeedback(context.feedbackRoot),
   ])
-  const currentDigests = new Map(await Promise.all([...new Set(rawFeedback.map(event => event.artifact_id))].map(async id => {
-    try { return [id, (await context.artifacts.preview(id)).digest] } catch { return [id, null] }
-  })))
-  const feedback = await readFeedback(context.feedbackRoot, currentDigests)
+  const feedback = await feedbackWithCurrentDigests(context, rawFeedback)
   return { releases, artifacts, evalInventory, syncRuns, feedback, roots: context.roots }
+}
+
+const feedbackWithCurrentDigests = async (context, events = null) => {
+  const feedback = events ?? await readFeedback(context.feedbackRoot)
+  const currentDigests = new Map(await Promise.all([...new Set(feedback.map(event => event.artifact_id))].map(async id => {
+    try { return [id, (await context.artifacts.inventoryPreview(id)).digest] } catch { return [id, null] }
+  })))
+  return readFeedback(context.feedbackRoot, currentDigests)
 }
 
 async function apiRoute(request, response, url, context) {
@@ -133,7 +148,7 @@ async function apiRoute(request, response, url, context) {
   if (request.method === 'GET' && parts[1] === 'eval-runs' && parts[3] === 'artifacts') return json(response, 200, await readEvalArtifact({ ...context, runId: parts[2], kind: parts[4] }))
   if (request.method === 'GET' && parts[1] === 'eval-runs' && parts.length === 3) return json(response, 200, await readEvalRun({ ...context, runId: parts[2] }))
   if (request.method === 'GET' && parts[1] === 'eval-runs' && parts[3] === 'cases') return json(response, 200, await readEvalCase({ ...context, runId: parts[2], caseId: parts[4] }))
-  if (request.method === 'GET' && url.pathname === '/api/feedback') return json(response, 200, { events: (await readAll(context)).feedback })
+  if (request.method === 'GET' && url.pathname === '/api/feedback') return json(response, 200, { events: await feedbackWithCurrentDigests(context) })
   if (request.method === 'GET' && parts[1] === 'sync-runs' && parts.length === 3) return json(response, 200, await context.registry.get(parts[2]))
   if (request.method === 'GET' && url.pathname === '/api/sync-runs') return json(response, 200, { runs: await context.registry.list() })
   if (request.method === 'GET' && url.pathname === '/api/sync-scan') return json(response, 200, await context.registry.scanAll())
@@ -182,16 +197,13 @@ async function mutationRoute(request, response, url, parts, context) {
     return json(response, 201, { event, activity_event: activityEvent })
   }
   if (url.pathname === '/api/feedback') {
-    if (!exactKeys(body, ['action', 'artifact_id', 'artifact_digest', 'reviewer', 'note'])) throw new Error('Feedback contains unknown fields')
-    const current = await context.artifacts.preview(body.artifact_id)
-    if (current.digest !== body.artifact_digest) throw new Error('Artifact digest is stale')
-    const event = await appendFeedback(context.feedbackRoot, body)
-    await context.journal.append({
-      type: body.action === 'approve' ? 'review.approved' : 'review.feedback', actor: body.reviewer,
-      summary: body.note || `${body.artifact_id} approved`, artifact_id: body.artifact_id,
-      artifact_digest: body.artifact_digest, application_state: 'not-applied',
-    })
-    return json(response, 201, { event })
+    if (!exactKeys(body, ['request_id', 'artifact_id', 'artifact_digest', 'reviewer', 'note'])) throw new Error('Feedback contains unknown fields')
+    return json(response, 201, await context.feedbackRequests.submit(body, {
+      validateNew: async requestBody => {
+        const current = await context.artifacts.inventoryPreview(requestBody.artifact_id)
+        if (current.digest !== requestBody.artifact_digest) throw new Error('Artifact digest is stale')
+      },
+    }))
   }
   return json(response, 404, { error: 'Not found' })
 }
@@ -209,15 +221,15 @@ async function handler(request, response, context) {
     }); response.end(body)
   } catch (error) {
     const missing = /^(Unknown (artifact|reference|release|review bundle|sync run)|Unknown evaluation (run|job|case|artifact) ")/i.test(error.message)
-    const status = /active sync/i.test(error.message) ? 409 : missing ? 404 : 400
+    const status = /(active sync|request ID conflict)/i.test(error.message) ? 409 : missing ? 404 : 400
     json(response, status, { error: error.message })
   }
 }
 
 const resolveServerRoots = testRoots => testRoots ?? createDashboardRoots({ codeRoot: join(TOOL_ROOT, '..', '..') })
 
-export async function startServer({ testRoots, port = 4319, syncMode = 'cli' } = {}) {
-  const context = await createContext({ roots: resolveServerRoots(testRoots), syncMode })
+export async function startServer({ testRoots, port = 4319, syncMode = 'cli', feedbackRequestOptions } = {}) {
+  const context = await createContext({ roots: resolveServerRoots(testRoots), syncMode, feedbackRequestOptions })
   const server = createServer((request, response) => void handler(request, response, context))
   await new Promise((resolve, reject) => { server.once('error', reject); server.listen(port, '127.0.0.1', resolve) })
   return server

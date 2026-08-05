@@ -17,14 +17,19 @@ describe('repository knowledge inventory', () => {
 
   it('classifies operator and system records without mutating indexed input', () => {
     expect(records[0]).not.toHaveProperty('category')
-    expect(inventory.find(item => item.artifact_id === 'error-dismiss')).toMatchObject({ category: 'cross-functional', status: 'processed', searchable: true, governable: false })
-    expect(inventory.find(item => item.artifact_id === 'advanced-sort')).toMatchObject({ category: 'domain', status: 'needs-review', searchable: false, governable: true })
-    expect(inventory.find(item => item.artifact_id === 'system-inventory')).toMatchObject({ category: 'system', searchable: false, governable: false })
+    expect(inventory.find(item => item.artifact_id === 'error-dismiss')).toMatchObject({ category: 'cross-functional', status: 'processed', searchable: true, governable: false, feedback_allowed: true })
+    expect(inventory.find(item => item.artifact_id === 'advanced-sort')).toMatchObject({ category: 'domain', status: 'needs-review', searchable: false, governable: true, feedback_allowed: true })
+    expect(inventory.find(item => item.artifact_id === 'session-timeout')).toMatchObject({ status: 'draft', searchable: false, feedback_allowed: true })
+    expect(inventory.find(item => item.artifact_id === 'system-inventory')).toMatchObject({ category: 'system', status: 'current', searchable: false, governable: false, feedback_allowed: true })
   })
 
-  it('counts rejected records under All without inventing a rejected filter', () => {
-    expect(inventoryCounts(inventory)).toEqual({ operator: 6, needsReview: 2, needsUpdate: 1, processed: 2, rejected: 1, system: 2 })
+  it('counts draft records under All without inventing a rejected filter', () => {
+    expect(inventoryCounts(inventory)).toEqual({ operator: 6, needsReview: 2, draft: 1, processed: 2, rejected: 1, system: 2 })
     expect(selectInventory(inventory, { query: '', status: 'all', type: 'all', sort: 'recent', includeSystem: false, selectedArtifactId: null }).items).toHaveLength(6)
+  })
+
+  it('exposes only processed records for retrieval', () => {
+    expect(inventory.filter(item => item.searchable).map(item => item.artifact_id)).toEqual(['save-as-state', 'error-dismiss'])
   })
 
   it('searches title, source, feature ID, and tag deterministically', () => {
@@ -36,11 +41,50 @@ describe('repository knowledge inventory', () => {
   it('filters every accepted status and type and pins included system files', () => {
     const selected = state => selectInventory(inventory, { query: '', sort: 'recent', includeSystem: false, ...state }).items.map(item => item.artifact_id)
     expect(selected({ status: 'needs-review', type: 'all' })).toEqual(['advanced-sort', 'golden-map'])
-    expect(selected({ status: 'needs-update', type: 'all' })).toEqual(['session-timeout'])
+    expect(selected({ status: 'draft', type: 'all' })).toEqual(['session-timeout'])
     expect(selected({ status: 'processed', type: 'all' })).toEqual(['save-as-state', 'error-dismiss'])
     expect(selected({ status: 'all', type: 'cross-functional' })).toEqual(['error-dismiss'])
     const withSystem = selectInventory(inventory, { query: '', status: 'all', type: 'all', sort: 'recent', includeSystem: true }).items
     expect(withSystem.slice(0, 2).map(item => item.kind)).toEqual(['system-file', 'system-file'])
+  })
+
+  it('sorts draft-filtered records deterministically by status sort', () => {
+    const draftInventory = normalizeInventory([
+      ...records,
+      { artifact_id: 'accessibility-draft', title: 'Accessibility review notes', kind: 'live-article', status: 'draft' },
+    ])
+    const state = { query: '', status: 'draft', type: 'all', sort: 'status', includeSystem: false, selectedArtifactId: null }
+
+    expect(selectInventory(draftInventory, state).items.map(item => item.artifact_id)).toEqual(['accessibility-draft', 'session-timeout'])
+  })
+
+  it('preserves a legacy raw status while displaying it as a non-searchable draft', () => {
+    const legacyRecord = { artifact_id: 'legacy-draft', kind: 'staging-proposal', status: 'needs-update' }
+
+    expect(normalizeInventory([legacyRecord])).toEqual([expect.objectContaining({ status: 'draft', searchable: false, feedback_allowed: true })])
+    expect(legacyRecord).toEqual({ artifact_id: 'legacy-draft', kind: 'staging-proposal', status: 'needs-update' })
+  })
+
+  it('keeps feedback eligible for rejected, current, unknown, and missing statuses', () => {
+    const recordsWithUnrecognizedStatuses = normalizeInventory([
+      { artifact_id: 'rejected', kind: 'live-article', status: 'rejected' },
+      { artifact_id: 'current', kind: 'live-article', status: 'current' },
+      { artifact_id: 'unknown', kind: 'live-article', status: 'unexpected-status' },
+      { artifact_id: 'missing', kind: 'live-article' },
+    ])
+
+    expect(recordsWithUnrecognizedStatuses.map(item => item.feedback_allowed)).toEqual([true, true, true, true])
+  })
+
+  it('normalizes empty status text to draft while preserving unknown non-empty text verbatim', () => {
+    const normalized = normalizeInventory([
+      { artifact_id: 'empty', kind: 'live-article', status: '' },
+      { artifact_id: 'whitespace', kind: 'live-article', status: ' \t\n ' },
+      { artifact_id: 'unknown', kind: 'live-article', status: ' future-state ' },
+    ])
+
+    expect(normalized.map(item => item.status)).toEqual(['draft', 'draft', ' future-state '])
+    expect(normalized.map(item => item.searchable)).toEqual([false, false, false])
   })
 
   it('sorts predictably and preserves only a still-visible explicit selection', () => {

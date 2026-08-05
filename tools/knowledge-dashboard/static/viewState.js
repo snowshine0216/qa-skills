@@ -4,7 +4,7 @@ export const NAVIGATION_IDS = Object.freeze(['inventory', 'sync', 'evaluation', 
 export const createInitialState = theme => ({
   view: 'inventory', theme, modalStack: [], artifactSearch: '', releaseSearch: '', releaseFilter: 'all',
   inventory: { query: '', status: 'all', type: 'all', sort: 'recent', includeSystem: false, selectedArtifactId: null },
-  preview: null, hierarchyLabelMode: 'expanded', page: null, evalRun: null, evalCase: null,
+  preview: null, previewFeedbackSession: null, hierarchyLabelMode: 'expanded', page: null, evalRun: null, evalCase: null,
   evaluationSuite: 'all', evaluationJobs: [], evaluationJob: null, retrieval: null, retrievalQuery: '', retrievalLimit: 5,
   evaluationCatalog: { suites: [], cases: [] },
   retrievalRun: '', retrievalCase: 'P0-document-object', sync: null, syncRuns: [], selectedSync: null,
@@ -12,10 +12,15 @@ export const createInitialState = theme => ({
   glossaryDraft: { action: 'insert', abbreviation: '', expansion: '', reason: '' },
   glossaryPreview: null, journey: [], journeyFilters: { type: '', run: '', artifact: '' },
   activityType: '', activityQuery: '',
-  message: '', error: '',
+  message: '', error: '', errorSource: '',
 })
 
 export const openModal = (state, modal) => ({ ...state, modalStack: [...(state.modalStack ?? []), { ...modal }] })
+
+export const artifactModal = ({ artifact, feedbackSession, triggerId, scrollY }) => Object.freeze({
+  id: 'artifact', artifact, tab: 'content', feedbackSession,
+  triggerId, scrollY,
+})
 
 export const closeTopModal = state => ({ ...state, modalStack: (state.modalStack ?? []).slice(0, -1) })
 
@@ -92,7 +97,7 @@ export const deriveViewState = state => {
       system: artifacts.filter(item => item.category === 'system').length,
       processed: artifacts.filter(item => item.status === 'processed').length,
       needsReview: artifacts.filter(item => item.status === 'needs-review').length,
-      needsUpdate: artifacts.filter(item => item.status === 'needs-update').length,
+      draft: artifacts.filter(item => item.status === 'draft').length,
     },
   }
 }

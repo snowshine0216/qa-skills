@@ -49,9 +49,9 @@ const writeEvidenceFixture = root => {
 }
 
 describe('knowledge ops Stage 7 evidence contract', () => {
-  it('requires exactly 72 distinct contracts across all nine projects with no retries', () => {
+  it('requires exactly 76 distinct contracts across all nine projects with no retries', () => {
     const summary = summarizeEvidence(completeResults())
-    expect(summary).toMatchObject({ complete: true, expected_id_count: 72, observed_id_count: 72, expected_result_count: 648, passed_result_count: 648, retry_count: 0 })
+    expect(summary).toMatchObject({ complete: true, expected_id_count: 76, observed_id_count: 76, expected_result_count: 684, passed_result_count: 684, retry_count: 0 })
     expect(summarizeEvidence([...completeResults(), { ...completeResults()[0], retry: 1 }])).toMatchObject({ complete: false, retry_count: 1 })
   })
 
