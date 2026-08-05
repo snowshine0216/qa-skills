@@ -13,10 +13,10 @@ interaction, and curated visual evidence preserved before merge.
 
 - Baseline documentation PR: #643, merged to `main` as
   `ec4866928a65b1a4bc15b3a3b87ebbf332f3f33d`.
-- Current stage: Stage 1 — Inventory draft and feedback workflow.
-- Current branch: `codex/knowledge-dashboard-inventory-s1`.
-- Stage 1 base SHA: `ec4866928a65b1a4bc15b3a3b87ebbf332f3f33d`.
-- Next stages: Stage 2 evaluation domain; Stage 3 replay and promotion;
+- Current stage: Stage 2 — Retrieval evaluation definitions and immutable drafts.
+- Current branch: `codex/knowledge-dashboard-evaluation-domain-s2`.
+- Stage 2 base SHA: `ed1ac490e192ccacb514858513c950a8aa8afe35`.
+- Next stages: Stage 3 replay and promotion;
   Stage 4 Golden Plans; Stage 5 guarded apply and release verification.
 - Integration branch: `main`, by explicit user instruction.
 - Worktree retained at `/Users/xuyin/.codex/worktrees/9e4c/qa-skills`.
@@ -63,11 +63,16 @@ interaction, and curated visual evidence preserved before merge.
   The preserved post-merge smoke passed 27/27 tests and is attached to the PR.
 - Stage 2 branch `codex/knowledge-dashboard-evaluation-domain-s2` starts from
   merged Stage 1 commit `ed1ac490e192ccacb514858513c950a8aa8afe35`.
+- Stage 2 Task 1 adds a pure canonical executable-definition contract for
+  Phase 0 and Phase 4.5. It rejects unknown suites and fields, validates the
+  complete nested schema-v1 evaluator shape, preserves definition and array
+  order, and emits `sha256:`-prefixed canonical definition digests.
 
 ## Remaining tasks
 
-1. Implement and verify Stage 2 retrieval evaluation definitions and immutable drafts.
-2. Open and merge the Stage 2 pull request to `main`.
+1. Complete Stage 2 Tasks 2–4: retrieval-only selection, governed raw-case
+   dossiers, and immutable schema-v2 drafts.
+2. Verify and merge the Stage 2 pull request to `main`.
 3. Continue Stages 3–5 sequentially from each merged `origin/main`.
 
 ## Deviations and decisions
@@ -128,7 +133,11 @@ merge to `main`, and continuous execution without intermediate stops.
 | Stage 1 final review fixes A3 | fresh browser verify | `npx playwright test tools/knowledge-dashboard/test/browser/dashboard.browser.test.mjs tools/knowledge-dashboard/test/browser/designParity.browser.test.mjs tools/knowledge-dashboard/test/browser/finalReview.browser.test.mjs --workers=1` | PASS — 705 tests in a fresh process, zero failures |
 | Stage 1 final review fixes A4 | verify | `git diff --check` | PASS — exit 0 |
 | Stage 1 final review fixes A5 | verify | `npm test` | PASS — 1,523 Vitest files passed with 1 skipped; 17,993 tests passed with 12 skipped; 12 isolation suites; 153 Bats checks; 13 cleanup checks |
+| Stage 2 Task 1 | red slices | Focused `evaluationCaseDefinition.test.mjs` runs | EXPECTED FAIL — assertion-level REDs covered unsupported suite (1 failed/2 passed), unknown keys (1/3), missing fixture field (1/4), wrong nested type (1/5), missing common field (1/6), common shapes (1/7), fixture shapes (1/8), suite-specific shapes (2/9), and missing digest export (1/12) |
+| Stage 2 Task 1 | focused green | `npx vitest run skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/test/evaluationCaseDefinition.test.mjs` | PASS — 1 file, 16 tests; every governed Phase 0 and Phase 4.5 case accepted |
+| Stage 2 Task 1 | nearby compatibility | `npx vitest run skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/test/evaluationCaseDefinition.test.mjs skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/test/caseLoader.test.mjs skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/test/evaluationSuite.test.mjs` | PASS — 3 files, 24 tests |
+| Stage 2 Task 1 | formatting guard | `git diff --check` | PASS — exit 0 |
 
 ## Next command
 
-Start Stage 2 Task 1 with the canonical executable case contract RED tests.
+Start Stage 2 Task 2 with the `retrieval-all` compatibility RED tests.
