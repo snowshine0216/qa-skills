@@ -26,17 +26,39 @@ export const buildArtifactFeedbackRequest = ({ artifact, session, reviewer }) =>
   note: session.note,
 })
 
+export const createArtifactFeedbackSubmitter = ({ api, reviewer }) => async ({ artifact, session, commit }) => {
+  const validation = validateArtifactFeedback(session)
+  if (!validation.valid) {
+    const result = Object.freeze({ phase: 'validation', session: validation.session })
+    commit(result)
+    return result
+  }
+  let saved
+  let journey
+  try {
+    saved = await api.artifactFeedback(buildArtifactFeedbackRequest({ artifact, session: validation.session, reviewer }))
+    journey = (await api.journey()).events
+  } catch (error) {
+    const result = Object.freeze({ phase: 'failure', session: failArtifactFeedback(validation.session, error) })
+    commit(result)
+    return result
+  }
+  const result = Object.freeze({ phase: 'success', session: completeArtifactFeedback(validation.session, saved), saved, journey })
+  commit(result)
+  return result
+}
+
 const mergeFeedback = (events, event) => [...events.filter(item => item.event_id !== event.event_id), event]
 
-export const applyArtifactFeedbackSuccess = ({ state, saved, journey }) => {
+export const applyArtifactFeedbackSuccess = ({ state, saved, journey, feedbackSession }) => {
   const modal = state.modalStack.at(-1)
-  const feedbackSession = completeArtifactFeedback(modal.feedbackSession, saved)
+  const completedSession = feedbackSession ?? completeArtifactFeedback(modal.feedbackSession, saved)
   return replaceTopModal({
     ...state,
     feedback: mergeFeedback(state.feedback, saved.event),
     journey,
     message: `Feedback recorded; ${modal.artifact.status} status is unchanged.`,
-  }, { ...modal, feedbackSession })
+  }, { ...modal, feedbackSession: completedSession })
 }
 
 const applyReviewSuccess = ({ state, result, journey }) => {
@@ -56,7 +78,7 @@ export const createArtifactModalController = ({ api, getState, setState, draw, a
   const focus = selector => document.querySelector(selector)?.focus()
   const patch = values => commit(patchTopModal(getState(), values))
   const session = () => createArtifactFeedbackSession(randomUUID)
-  const sendFeedback = (artifact, feedbackSession) => api.artifactFeedback(buildArtifactFeedbackRequest({ artifact, session: feedbackSession, reviewer: 'local-operator' }))
+  const submitFeedbackIntent = createArtifactFeedbackSubmitter({ api, reviewer: 'local-operator' })
 
   const open = async (trigger, id) => {
     try {
@@ -76,14 +98,14 @@ export const createArtifactModalController = ({ api, getState, setState, draw, a
 
   const submitFeedback = async () => {
     const modal = getState().modalStack.at(-1)
-    const validation = validateArtifactFeedback(modal.feedbackSession)
-    if (!validation.valid) { patch({ feedbackSession: validation.session }); focus('#artifact-feedback-note'); return }
-    try {
-      const saved = await sendFeedback(modal.artifact, validation.session)
-      const journey = (await api.journey()).events
-      commit(applyArtifactFeedbackSuccess({ state: getState(), saved, journey }))
-      focus('#modal-close')
-    } catch (error) { patch({ feedbackSession: failArtifactFeedback(validation.session, error) }); focus('#artifact-feedback-note') }
+    const result = await submitFeedbackIntent({
+      artifact: modal.artifact,
+      session: modal.feedbackSession,
+      commit: value => value.phase === 'success'
+        ? commit(applyArtifactFeedbackSuccess({ state: getState(), saved: value.saved, journey: value.journey, feedbackSession: value.session }))
+        : patch({ feedbackSession: value.session }),
+    })
+    focus(result.phase === 'success' ? '#modal-close' : '#artifact-feedback-note')
   }
 
   const submitReview = async (action, reason = '') => {
@@ -110,13 +132,13 @@ export const createArtifactModalController = ({ api, getState, setState, draw, a
   const submitPreviewFeedback = async note => {
     const state = getState()
     const current = setArtifactFeedbackNote(state.previewFeedbackSession ?? session(), note)
-    const validation = validateArtifactFeedback(current)
-    if (!validation.valid) { commit({ ...state, previewFeedbackSession: validation.session }); return }
-    const saved = await sendFeedback(state.preview, validation.session)
-    const journey = (await api.journey()).events
-    commit({
-      ...getState(), feedback: mergeFeedback(getState().feedback, saved.event), journey,
-      previewFeedbackSession: session(), message: `Feedback queued for ${state.preview.digest}; apply-feedback remains required.`,
+    return submitFeedbackIntent({
+      artifact: state.preview,
+      session: current,
+      commit: value => value.phase === 'success' ? commit({
+        ...getState(), feedback: mergeFeedback(getState().feedback, value.saved.event), journey: value.journey,
+        previewFeedbackSession: session(), message: `Feedback queued for ${state.preview.digest}; ${state.preview.status} status is unchanged and apply-feedback remains required.`,
+      }) : commit({ ...getState(), previewFeedbackSession: value.session }),
     })
   }
 

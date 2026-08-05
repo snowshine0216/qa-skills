@@ -111,7 +111,7 @@ node.addEventListener('click', event => {
   if (action === 'sync') return jobsController.startSync()
   if (action === 'resume-sync') return jobsController.resumeSync()
   if (action === 'retry-sync') return jobsController.retrySync()
-  if (action === 'feedback') return protect(async () => artifactController.submitPreviewFeedback(document.querySelector('#feedback-note')?.value ?? ''))
+  if (action === 'feedback') return artifactController.submitPreviewFeedback(document.querySelector('#feedback-note')?.value ?? '')
 })
 
 node.addEventListener('submit', event => {

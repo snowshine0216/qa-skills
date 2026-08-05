@@ -25,13 +25,14 @@ const hierarchyPreview = state => {
 const preview = state => {
   if (!state.preview) return empty('Select an artifact to preview its immutable content and digest.')
   const fallback = `Binary artifact · ${state.preview.bytes} bytes. Content is not rendered.`
+  const feedback = state.previewFeedbackSession ?? { note: '', error: '' }
   return `<section class="preview">
     <div class="preview-head"><div><p class="eyebrow">${escapeHtml(state.preview.preview_kind)}</p><h3>${escapeHtml(state.preview.artifact_id)}</h3></div>${badge(state.preview.status)}</div>
     <dl><div><dt>Digest</dt><dd><code>${escapeHtml(state.preview.digest)}</code></dd></div><div><dt>Snapshot</dt><dd><code>${escapeHtml(state.preview.source_snapshot)}</code></dd></div></dl>
     ${hierarchyPreview(state) ?? `<pre>${escapeHtml(state.preview.content ?? fallback)}</pre>`}
     <div class="review">
       <button class="primary" data-action="open-reviews">Open governed Reviews</button>
-      <label>Feedback for selected digest<textarea id="feedback-note" placeholder="Describe a missing tag, incorrect content, or retrieval expectation"></textarea></label>
+      <label>Feedback for selected digest<textarea id="feedback-note" aria-invalid="${Boolean(feedback.error)}" placeholder="Describe a missing tag, incorrect content, or retrieval expectation">${escapeHtml(feedback.note)}</textarea>${feedback.error ? `<span class="field-error" role="alert">${escapeHtml(feedback.error)}</span>` : ''}</label>
       <button data-action="feedback">Submit feedback</button>
       <small>Immutable sources and individual components are feedback-only. Approve or reject the complete promotion unit in Reviews; this dashboard never publishes.</small>
     </div>

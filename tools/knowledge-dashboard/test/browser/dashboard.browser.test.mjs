@@ -133,6 +133,54 @@ test('artifact detail opens on content and records feedback without changing sta
   await expect(row).toContainText('processed')
 })
 
+test('artifact feedback keeps one request intent and note across failure and retry', async ({ page }) => {
+  const requests = []
+  await page.route('**/api/feedback', async route => {
+    if (route.request().method() !== 'POST') return route.continue()
+    requests.push(route.request().postDataJSON())
+    if (requests.length === 1) return route.fulfill({
+      status: 500, contentType: 'application/json', body: JSON.stringify({ error: 'Temporary feedback outage' }),
+    })
+    return route.continue()
+  })
+  await openDashboard(page)
+  const row = page.locator('.inventory-row').filter({ hasText: 'session-timeout-handling' }).first()
+  const status = await row.locator('.badge').textContent()
+  await row.click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('tab', { name: 'Review & feedback' }).click()
+  const note = dialog.getByRole('textbox', { name: 'Required feedback' })
+  await note.fill('Retry the same exact feedback intent.')
+  await dialog.getByRole('button', { name: 'Submit feedback' }).click()
+  await expect(dialog.getByRole('alert')).toContainText('Temporary feedback outage')
+  await expect(note).toHaveValue('Retry the same exact feedback intent.')
+  await dialog.getByRole('button', { name: 'Submit feedback' }).click()
+  await expect(dialog.getByRole('status')).toContainText(`Artifact status remains ${status}`)
+  expect(requests).toHaveLength(2)
+  expect(requests[1].request_id).toBe(requests[0].request_id)
+  expect(requests[1].note).toBe(requests[0].note)
+  await page.keyboard.press('Escape')
+  await expect(row.locator('.badge')).toHaveText(status)
+})
+
+test('successful dashboard operation clears its prior visible failure', async ({ page }) => {
+  await openDashboard(page)
+  let attempts = 0
+  await page.route('**/api/sync-scan', route => {
+    attempts += 1
+    if (attempts === 1) return route.fulfill({
+      status: 500, contentType: 'application/json', body: JSON.stringify({ error: 'Temporary scan outage' }),
+    })
+    return route.continue()
+  })
+  await page.getByRole('button', { name: 'Sync', exact: true }).click()
+  await page.getByRole('button', { name: 'Scan again' }).click()
+  await expect(page.locator('.error')).toContainText('Temporary scan outage')
+  await page.getByRole('button', { name: 'Scan again' }).click()
+  await expect(page.locator('.error')).toHaveCount(0)
+  await expect(page.locator('.notice')).toContainText('Scanned')
+})
+
 test('artifact modal keeps live focus ownership across every redraw and nested return', async ({ page }) => {
   await openDashboard(page)
   const inventory = await page.request.get(`${baseUrl}/api/artifacts`).then(response => response.json())

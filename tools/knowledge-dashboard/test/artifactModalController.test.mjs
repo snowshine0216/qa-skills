@@ -3,11 +3,14 @@ import {
   applyArtifactFeedbackSuccess,
   buildArtifactFeedbackRequest,
   completeArtifactFeedback,
+  createArtifactFeedbackSubmitter,
   createArtifactFeedbackSession,
+  createArtifactModalController,
   failArtifactFeedback,
   setArtifactFeedbackNote,
   validateArtifactFeedback,
 } from '../static/artifactModalController.js'
+import { artifacts as renderLegacyArtifacts } from '../static/renderEvidence.js'
 
 const artifact = Object.freeze({ artifact_id: 'domain:fixture', digest: 'sha256:fixture', status: 'draft' })
 
@@ -57,5 +60,75 @@ describe('artifact feedback request lifecycle', () => {
     expect(next.modalStack.at(-1).feedbackSession.saved).toBe(saved)
     expect(next.message).toContain('draft status is unchanged')
     expect(state.feedback).toEqual([])
+  })
+
+  it('commits failure and retries one intent with the same exact request', async () => {
+    const requests = []
+    const sessions = []
+    const api = {
+      artifactFeedback: vi.fn(async request => {
+        requests.push(request)
+        if (requests.length === 1) throw new Error('temporary feedback outage')
+        return { event: { event_id: 'event-1', note: request.note } }
+      }),
+      journey: vi.fn(async () => ({ events: [{ type: 'feedback.recorded' }] })),
+    }
+    const submit = createArtifactFeedbackSubmitter({ api, reviewer: 'local-operator' })
+    const initial = setArtifactFeedbackNote(createArtifactFeedbackSession(() => 'request-1'), 'Retry this intent.')
+    const failed = await submit({ artifact, session: initial, commit: value => sessions.push(value) })
+    const succeeded = await submit({ artifact, session: failed.session, commit: value => sessions.push(value) })
+
+    expect(requests).toHaveLength(2)
+    expect(requests.map(request => request.request_id)).toEqual(['request-1', 'request-1'])
+    expect(sessions[0]).toMatchObject({ phase: 'failure', session: { requestId: 'request-1', note: 'Retry this intent.', error: 'temporary feedback outage' } })
+    expect(sessions[1]).toMatchObject({ phase: 'success', session: { requestId: 'request-1', note: 'Retry this intent.', error: '' } })
+    expect(succeeded.journey).toEqual([{ type: 'feedback.recorded' }])
+    expect(artifact.status).toBe('draft')
+  })
+
+  it('keeps preview feedback state across failure and resets only after success', async () => {
+    const requests = []
+    let state = {
+      preview: artifact, previewFeedbackSession: createArtifactFeedbackSession(() => 'request-1'),
+      feedback: [], journey: [], message: '', modalStack: [], artifacts: [artifact],
+    }
+    const randomUUID = vi.fn().mockReturnValue('request-2')
+    const controller = createArtifactModalController({
+      api: {
+        artifactFeedback: vi.fn(async request => {
+          requests.push(request)
+          if (requests.length === 1) throw new Error('preview feedback unavailable')
+          return { event: { event_id: 'event-1', note: request.note } }
+        }),
+        journey: vi.fn(async () => ({ events: [{ type: 'feedback.recorded' }] })),
+      },
+      getState: () => state,
+      setState: next => { state = next },
+      draw: vi.fn(), activateModal: vi.fn(), randomUUID,
+      document: { querySelector: vi.fn(() => null) }, window: { scrollY: 0 },
+    })
+
+    await controller.submitPreviewFeedback('Keep preview status stable.')
+    expect(state.previewFeedbackSession).toMatchObject({ requestId: 'request-1', note: 'Keep preview status stable.', error: 'preview feedback unavailable' })
+    expect(state.preview.status).toBe('draft')
+
+    await controller.submitPreviewFeedback(state.previewFeedbackSession.note)
+    expect(requests.map(request => request.request_id)).toEqual(['request-1', 'request-1'])
+    expect(state.previewFeedbackSession).toMatchObject({ requestId: 'request-2', note: '', error: '' })
+    expect(state.preview.status).toBe('draft')
+    expect(randomUUID).toHaveBeenCalledTimes(1)
+  })
+
+  it('renders the stored preview note and inline failure', () => {
+    const html = renderLegacyArtifacts({
+      preview: artifact,
+      previewFeedbackSession: { requestId: 'request-1', note: '<keep this note>', error: 'feedback unavailable', saved: null },
+      summary: { roots: { knowledge_root: '/knowledge' } }, filteredArtifacts: [],
+    })
+
+    expect(html).toContain('&lt;keep this note&gt;')
+    expect(html).not.toContain('<keep this note>')
+    expect(html).toContain('role="alert"')
+    expect(html).toContain('feedback unavailable')
   })
 })

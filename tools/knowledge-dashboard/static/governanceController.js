@@ -1,9 +1,10 @@
-const errorMessage = error => error instanceof Error ? error.message : String(error)
+import { clearOperationError, setOperationError } from './operationState.js'
 
 export const createGovernanceController = ({ api, getState, setState, draw, document }) => {
   const commit = next => { setState(next); draw() }
+  const succeed = next => commit(clearOperationError(next))
   const attempt = async operation => {
-    try { await operation() } catch (error) { commit({ ...getState(), error: errorMessage(error) }) }
+    try { await operation() } catch (error) { commit(setOperationError(getState(), error)) }
   }
   const draftFromDocument = () => ({
     action: document.querySelector('#glossary-action').value,
@@ -17,7 +18,7 @@ export const createGovernanceController = ({ api, getState, setState, draw, docu
     chooseGlossaryAction: (action, abbreviation) => {
       const state = getState()
       const entry = state.glossary.entries.find(item => item.abbreviation === abbreviation)
-      commit({ ...state, glossaryDraft: { action, abbreviation, expansion: entry?.expansion ?? '', reason: '', expected_digest: state.glossary.digest }, glossaryPreview: null })
+      succeed({ ...state, glossaryDraft: { action, abbreviation, expansion: entry?.expansion ?? '', reason: '', expected_digest: state.glossary.digest }, glossaryPreview: null })
     },
     decideBundle: decision => attempt(async () => {
       const state = getState()
@@ -25,18 +26,18 @@ export const createGovernanceController = ({ api, getState, setState, draw, docu
       const saved = await api.decideBundle(state.selectedBundle.bundle_id, input)
       const journey = (await api.journey()).events
       const label = { approve: 'Approval', reject: 'Bundle rejected', feedback: 'Bundle feedback' }[decision]
-      commit({ ...getState(), selectedBundle: saved.bundle, bundles: state.bundles.map(bundle => bundle.bundle_id === saved.bundle.bundle_id ? saved.bundle : bundle), journey, message: `${label} recorded; bundle is not applied.` })
+      succeed({ ...getState(), selectedBundle: saved.bundle, bundles: state.bundles.map(bundle => bundle.bundle_id === saved.bundle.bundle_id ? saved.bundle : bundle), journey, message: `${label} recorded; bundle is not applied.` })
     }),
     previewGlossary: () => attempt(async () => {
       const glossaryDraft = draftFromDocument()
       const glossaryPreview = await api.previewGlossary(glossaryDraft)
-      commit({ ...getState(), glossaryDraft, glossaryPreview, message: 'Glossary change previewed; canonical knowledge is unchanged.' })
+      succeed({ ...getState(), glossaryDraft, glossaryPreview, message: 'Glossary change previewed; canonical knowledge is unchanged.' })
     }),
     saveGlossary: () => attempt(async () => {
       const state = getState()
       const glossary = await api.mutateGlossary(state.glossaryDraft)
       const [journey, bundles] = await Promise.all([api.journey(), api.reviewBundles()])
-      commit({
+      succeed({
         ...getState(), glossary, glossaryDraft: { action: 'insert', abbreviation: '', expansion: '', reason: '', expected_digest: glossary.digest },
         glossaryPreview: null, journey: journey.events, bundles: bundles.bundles,
         selectedBundle: bundles.bundles.find(bundle => bundle.bundle_id === state.selectedBundle?.bundle_id) ?? state.selectedBundle,
