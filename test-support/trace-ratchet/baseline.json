@@ -43,6 +43,14 @@
       "count": 6
     },
     {
+      "path": "skills/qa-plan-orchestrator/scripts/lib/cli/producerArtifactReconciliation.mjs",
+      "count": 1
+    },
+    {
+      "path": "skills/qa-plan-orchestrator/scripts/lib/cost/suggestionArtifactTrace.mjs",
+      "count": 1
+    },
+    {
       "path": "skills/qa-plan-orchestrator/scripts/lib/evidence/rawDiffLedger.mjs",
       "count": 1
     },

@@ -356,12 +356,12 @@ describe('v3 execution and applicability are explicit on the phase card', () => 
   })
 
   it('uses red only for missing-required across every presentation state', () => {
-    const rendered = ['present', 'not_supplied', 'not_applicable', 'skipped', 'missing_required']
+    const rendered = ['present', 'not_supplied', 'not_applicable', 'skipped', 'relocated', 'missing_required']
       .map((artifact_state) => win.artifactStateTag({ artifact_state, missing: artifact_state === 'missing_required' }))
     expect(rendered.map((tag) => tag.textContent)).toEqual([
-      'present', 'not_supplied', 'not_applicable', 'skipped', 'missing_required',
+      'present', 'not_supplied', 'not_applicable', 'skipped', 'relocated/rejected', 'missing_required',
     ])
-    expect(rendered.map((tag) => tag.className.includes('red'))).toEqual([false, false, false, false, true])
+    expect(rendered.map((tag) => tag.className.includes('red'))).toEqual([false, false, false, false, false, true])
   })
 })
 

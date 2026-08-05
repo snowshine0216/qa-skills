@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { spawnSync } from 'node:child_process'
-import { mkdtemp, writeFile, readFile, rm, mkdir } from 'node:fs/promises'
+import { chmod, mkdtemp, writeFile, readFile, rm, mkdir } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -108,6 +108,13 @@ describe('costTrackerHook subprocess', () => {
       const manifest = JSON.parse(await readFile(manifestPath, 'utf8'))
       expect(manifest.requests[0].openclaw.agentName).toBe('improvement-suggester')
       expect(manifest.requests[0].openclaw.args.output_file).toMatch(/improvement_suggestions\.md$/)
+      const trace = (await readFile(join(runDir, 'trace.jsonl'), 'utf8')).trim().split('\n').map(JSON.parse)
+      expect(trace.find((row) => row.path === manifestPath)).toMatchObject({
+        kind: 'io', stage: 'phase7', direction: 'out', declared: true, present: true,
+      })
+      expect(runHook(['suggest', runDir, '--run-id', 'BCIN-1']).status).toBe(0)
+      const repeated = (await readFile(join(runDir, 'trace.jsonl'), 'utf8')).trim().split('\n').map(JSON.parse)
+      expect(repeated.filter((row) => row.path === manifestPath)).toHaveLength(1)
     } finally {
       await rm(runDir, { recursive: true, force: true })
     }
@@ -121,7 +128,55 @@ describe('costTrackerHook subprocess', () => {
       expect(result.status).toBe(0)
       expect(result.stdout).toMatch(/^SUGGESTIONS_READY: /m)
       expect(result.stdout).not.toMatch(/^SPAWN_MANIFEST: /m)
+      const trace = (await readFile(join(runDir, 'trace.jsonl'), 'utf8')).trim().split('\n').map(JSON.parse)
+      expect(trace.find((row) => row.path === join(runDir, 'improvement_suggestions.md'))).toMatchObject({
+        kind: 'io', stage: 'phase7', direction: 'out', declared: true, present: true,
+      })
+      expect(runHook(['suggest', runDir, '--run-id', 'BCIN-1']).status).toBe(0)
+      const repeated = (await readFile(join(runDir, 'trace.jsonl'), 'utf8')).trim().split('\n').map(JSON.parse)
+      expect(repeated.filter((row) => row.path === join(runDir, 'improvement_suggestions.md'))).toHaveLength(1)
+      await writeFile(join(runDir, 'improvement_suggestions.md'), '## 2. done\n', 'utf8')
+      expect(runHook(['suggest', runDir, '--run-id', 'BCIN-1']).status).toBe(0)
+      const changed = (await readFile(join(runDir, 'trace.jsonl'), 'utf8')).trim().split('\n').map(JSON.parse)
+      expect(changed.filter((row) => row.path === join(runDir, 'improvement_suggestions.md'))).toHaveLength(2)
     } finally {
+      await rm(runDir, { recursive: true, force: true })
+    }
+  }, 50000)
+
+  it('keeps suggestion tracing non-fatal but records malformed trace input in sticky health', async () => {
+    const runDir = await mkdtemp(join(tmpdir(), 'cost-hook-smoke-'))
+    try {
+      await writeFile(join(runDir, 'run.json'), '{}', 'utf8')
+      await writeFile(join(runDir, 'trace.jsonl'), '{ broken\n', 'utf8')
+      await writeFile(join(runDir, 'improvement_suggestions.md'), '## 1. done\n', 'utf8')
+
+      const result = runHook(['suggest', runDir, '--run-id', 'BCIN-1'])
+      expect(result.status).toBe(0)
+      expect(result.stdout).toMatch(/^SUGGESTIONS_READY: /m)
+      const run = JSON.parse(await readFile(join(runDir, 'run.json'), 'utf8'))
+      expect(run.trace_write_failures).toMatchObject({ count: 1 })
+      expect(run.trace_write_failures.last_reason).toMatch(/suggestion artifact trace failed/)
+    } finally {
+      await rm(runDir, { recursive: true, force: true })
+    }
+  })
+
+  it.skipIf(process.getuid?.() === 0)('does not replace an unreadable suggestions artifact with a manifest', async () => {
+    const runDir = await mkdtemp(join(tmpdir(), 'cost-hook-smoke-'))
+    const suggestionsPath = join(runDir, 'improvement_suggestions.md')
+    try {
+      await writeFile(join(runDir, 'run.json'), '{}', 'utf8')
+      await writeFile(suggestionsPath, '## protected\n', 'utf8')
+      await chmod(suggestionsPath, 0o000)
+
+      const result = runHook(['suggest', runDir, '--run-id', 'BCIN-1'])
+      expect(result.status).toBe(0)
+      expect(result.stdout).not.toMatch(/SPAWN_MANIFEST:/)
+      const run = JSON.parse(await readFile(join(runDir, 'run.json'), 'utf8'))
+      expect(run.trace_write_failures.last_reason).toMatch(/suggestion artifact access failed/)
+    } finally {
+      await chmod(suggestionsPath, 0o600).catch(() => {})
       await rm(runDir, { recursive: true, force: true })
     }
   })

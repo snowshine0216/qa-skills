@@ -151,6 +151,56 @@ function indexOf({ mainRoot, floor, now, skill = null, feature = null }) {
 // and the answer rides on the response as `provenance`. `provenance` is null on
 // the recompute branches: there the served numbers ARE the reduction, so there is
 // no second claim to check.
+function withLiveRelocationLineage(committed, recomputed) {
+  const recomputedArtifacts = Array.isArray(recomputed?.artifacts) ? recomputed.artifacts : []
+  const recomputedByPath = new Map(recomputedArtifacts.filter((row) => row?.path).map((row) => [row.path, row]))
+  const relocationRows = new Map(recomputedArtifacts
+    .filter((row) => row?.path && row.relocated_to)
+    .map((row) => [row.path, row]))
+  const committedArtifacts = Array.isArray(committed?.artifacts) ? committed.artifacts : []
+  const committedRelocations = committedArtifacts.filter((row) => row?.path && row.relocated_to)
+  if (relocationRows.size === 0 && committedRelocations.length === 0) return committed
+  const committedPaths = new Set(committedArtifacts.map((row) => row?.path).filter(Boolean))
+  const artifactRows = committedArtifacts.map((row) => {
+    const current = relocationRows.get(row?.path)
+      ?? (row?.relocated_to ? recomputedByPath.get(row.path) : null)
+    return current ? {
+      ...row,
+      present: current.present,
+      state_key: current.state_key ?? row.state_key ?? null,
+      relocated_to: current.relocated_to,
+      relocation_present: current.relocation_present === true,
+      missing: current.missing === true,
+    } : row
+  })
+  const restoredRows = [...relocationRows.values()].filter((row) => !committedPaths.has(row.path))
+  const recomputedStages = new Map((Array.isArray(recomputed?.stages) ? recomputed.stages : [])
+    .map((stage) => [stage.stage, stage]))
+  const stages = (Array.isArray(committed?.stages) ? committed.stages : []).map((stage) => {
+    const live = recomputedStages.get(stage?.stage)
+    if (!live) return stage
+    const attempts = new Map((Array.isArray(live.attempts) ? live.attempts : [])
+      .map((attempt) => [attempt.attempt, attempt]))
+    return {
+      ...stage,
+      attempts: (Array.isArray(stage.attempts) ? stage.attempts : []).map((attempt) => ({
+        ...attempt,
+        artifacts: attempts.get(attempt.attempt)?.artifacts ?? attempt.artifacts,
+      })),
+    }
+  })
+  return {
+    ...committed,
+    artifacts: [...artifactRows, ...restoredRows],
+    stages,
+    metrics: {
+      ...(committed?.metrics ?? {}),
+      artifacts_missing: recomputed?.metrics?.artifacts_missing ?? committed?.metrics?.artifacts_missing,
+    },
+    completeness: recomputed?.completeness ?? committed?.completeness,
+  }
+}
+
 function reportFor({ mainRoot, skill, feature, runId }) {
   const runDir = runDirFor(mainRoot, skill, feature, runId)
   if (!existsSync(runDir)) return null
@@ -175,7 +225,12 @@ function reportFor({ mainRoot, skill, feature, runId }) {
     const { report: recomputed } = computed(runDir, skill)
     const provenance = reportProvenance({ committed, recomputed })
     return {
-      report: committed,
+      // Preserve the committed reduction, but repair additive relocation
+      // lineage from the same immutable trace used for provenance comparison.
+      // Older reducers dropped relocated_to while later false restatements
+      // stayed fresh on disk; serving that stale field creates false missing
+      // rows even when the committed completeness verdict correctly passed.
+      report: withLiveRelocationLineage(committed, recomputed),
       source: onDiskSource(staleness, provenance),
       // `differences` already carries both numbers per field, labelled which is
       // which. Shipping the whole recomputed report beside it would double the
