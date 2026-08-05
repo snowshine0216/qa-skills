@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto'
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
-import { hostname, tmpdir } from 'node:os'
+import { spawn } from 'node:child_process'
+import { once } from 'node:events'
+import { appendFileSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { createFeedbackRequestStore } from '../lib/feedbackRequestStore.mjs'
@@ -8,7 +10,21 @@ import { appendFeedback, readFeedback } from '../lib/feedbackStore.mjs'
 import { createJourneyJournal } from '../lib/journeyJournal.mjs'
 
 const roots = []
+// Measured worst focused child: 178ms; 5s preserves >28x headroom under normal gate load.
+const KNOWLEDGE_DASHBOARD_CHILD_TIMEOUT_MS = 5_000
+const holdFeedbackLock = join(import.meta.dirname, 'helpers', 'holdFeedbackLock.mjs')
+const holdFeedbackBoundary = join(import.meta.dirname, 'helpers', 'holdFeedbackBoundary.mjs')
+const submitFeedbackRequest = join(import.meta.dirname, 'helpers', 'submitFeedbackRequest.mjs')
 const freshRoot = () => { const root = mkdtempSync(join(tmpdir(), 'feedback-request-')); roots.push(root); return root }
+const waitForFile = async path => {
+  await expect.poll(() => {
+    try { return readFileSync(path, 'utf8') } catch { return '' }
+  }).not.toBe('')
+}
+const spawnNode = arguments_ => spawn(process.execPath, arguments_, {
+  stdio: ['ignore', 'pipe', 'pipe'], timeout: KNOWLEDGE_DASHBOARD_CHILD_TIMEOUT_MS, killSignal: 'SIGKILL',
+})
+const waitForExit = child => once(child, 'exit')
 afterEach(() => roots.splice(0).forEach(root => rmSync(root, { recursive: true, force: true })))
 
 const payload = (requestId = randomUUID(), note = 'Explain why this is useful.') => ({
@@ -29,6 +45,25 @@ const createStore = (root, options = {}) => {
 }
 
 describe('feedback request store', () => {
+  it('recovers one unterminated trailing record but rejects malformed committed records', async () => {
+    const root = freshRoot()
+    const feedbackRoot = join(root, 'feedback')
+    const first = payload()
+    await appendFeedback(feedbackRoot, { ...first, action: 'feedback', event_id: `feedback:${first.request_id}` })
+    const path = join(feedbackRoot, 'feedback-events.jsonl')
+    appendFileSync(path, '{"partial":')
+
+    expect(await readFeedback(feedbackRoot)).toHaveLength(1)
+    const second = payload()
+    await appendFeedback(feedbackRoot, { ...second, action: 'feedback', event_id: `feedback:${second.request_id}` })
+    expect(await readFeedback(feedbackRoot)).toHaveLength(2)
+    expect(readFileSync(path, 'utf8')).not.toContain('{"partial":')
+
+    const [firstLine, secondLine] = readFileSync(path, 'utf8').trimEnd().split('\n')
+    writeFileSync(path, `${firstLine}\n{"malformed":}\n${secondLine}\n`)
+    await expect(readFeedback(feedbackRoot)).rejects.toThrow(/committed|JSON/i)
+  })
+
   it('rejects a non-UUID request before creating a claim or effects', async () => {
     const root = freshRoot()
     const { feedbackRoot, journal, store } = createStore(root)
@@ -37,6 +72,31 @@ describe('feedback request store', () => {
     expect(await readFeedback(feedbackRoot)).toEqual([])
     expect(await journal.read()).toEqual([])
     expect(() => readdirSync(join(feedbackRoot, 'requests'))).toThrow()
+  })
+
+  it('recovers a claimed request after its feedback lock owner is killed', async () => {
+    const root = freshRoot()
+    const readyPath = join(root, 'feedback-lock-ready')
+    const request = payload()
+    const child = spawn(process.execPath, [holdFeedbackLock, root, readyPath, JSON.stringify(request)], {
+      stdio: ['ignore', 'pipe', 'pipe'], timeout: KNOWLEDGE_DASHBOARD_CHILD_TIMEOUT_MS, killSignal: 'SIGKILL',
+    })
+    try {
+      await waitForFile(readyPath)
+      child.kill('SIGKILL')
+      await once(child, 'exit')
+
+      const { feedbackRoot, journal, store } = createStore(root)
+      const recovered = await store.submit(request)
+      expect(recovered).toMatchObject({
+        event: { event_id: `feedback:${request.request_id}` },
+        activity_event: { event_id: `journey:feedback:${request.request_id}` },
+      })
+      expect(await readFeedback(feedbackRoot)).toHaveLength(1)
+      expect(await journal.read()).toHaveLength(1)
+    } finally {
+      if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL')
+    }
   })
 
   it('retries after feedback persistence with one feedback and one stable Activity event', async () => {
@@ -56,13 +116,6 @@ describe('feedback request store', () => {
     expect(await journal.read()).toHaveLength(0)
     const claimPath = join(feedbackRoot, 'requests', `${request.request_id}.json`)
     const claimBytes = readFileSync(claimPath)
-    const journalRoot = join(root, 'journal')
-    mkdirSync(journalRoot, { recursive: true })
-    writeFileSync(join(journalRoot, '.journal.lock'), JSON.stringify({
-      schema_version: 1, host: hostname(), pid: 2_147_483_647,
-      process_start: 'killed-process', operation_id: randomUUID(),
-      operation_type: 'journey.append', acquired_at: '2026-08-05T00:00:00.000Z',
-    }))
 
     const retried = await store.submit(request)
     expect(retried).toMatchObject({
@@ -92,8 +145,70 @@ describe('feedback request store', () => {
     expect(await journal.read()).toHaveLength(1)
     expect(readdirSync(join(feedbackRoot, 'requests'))).toEqual([`${request.request_id}.json`])
 
-    await expect(store.submit({ ...request, note: 'A conflicting note.' })).rejects.toThrow(/conflict/i)
+    await expect(store.submit({ ...request, note: 'A conflicting note.' })).rejects.toThrow(/conflict.*note/i)
     expect(await readFeedback(feedbackRoot)).toHaveLength(1)
     expect(await journal.read()).toHaveLength(1)
   })
+
+  it('serializes an independent two-process request race with stable effects and a conflict diff', async () => {
+    const root = freshRoot(), barrier = join(root, 'go'), request = payload()
+    const processes = [0, 1].map(index => spawnNode([
+      submitFeedbackRequest, root, barrier, join(root, `started-${index}`), join(root, `output-${index}`), JSON.stringify(request),
+    ]))
+    try {
+      await Promise.all([0, 1].map(index => waitForFile(join(root, `started-${index}`))))
+      const exits = processes.map(waitForExit)
+      writeFileSync(barrier, 'go\n')
+      await Promise.all(exits)
+      const results = [0, 1].map(index => JSON.parse(readFileSync(join(root, `output-${index}`), 'utf8')).result)
+      expect(results.map(result => result.deduplicated).sort()).toEqual([false, true])
+      expect(new Set(results.map(result => result.event.event_id))).toEqual(new Set([`feedback:${request.request_id}`]))
+      expect(new Set(results.map(result => result.activity_event.event_id))).toEqual(new Set([`journey:feedback:${request.request_id}`]))
+      const { feedbackRoot, journal } = createStore(root)
+      expect(readdirSync(join(feedbackRoot, 'requests')).filter(name => name.endsWith('.json'))).toEqual([`${request.request_id}.json`])
+      expect(await readFeedback(feedbackRoot)).toHaveLength(1)
+      expect(await journal.read()).toHaveLength(1)
+
+      const conflictBarrier = join(root, 'conflict-go'), conflictOutput = join(root, 'conflict-output')
+      writeFileSync(conflictBarrier, 'go\n')
+      const conflict = spawnNode([
+        submitFeedbackRequest, root, conflictBarrier, join(root, 'conflict-started'), conflictOutput,
+        JSON.stringify({ ...request, note: 'A conflicting note.' }),
+      ])
+      await waitForExit(conflict)
+      expect(JSON.parse(readFileSync(conflictOutput, 'utf8')).error).toEqual({
+        message: expect.stringMatching(/conflict.*note/i), code: 'FEEDBACK_REQUEST_CONFLICT',
+        diff: {
+          request_id: request.request_id, differing_fields: ['note'],
+          existing_payload_digest: expect.stringMatching(/^sha256:/), received_payload_digest: expect.stringMatching(/^sha256:/),
+        },
+      })
+    } finally {
+      processes.forEach(child => { if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL') })
+    }
+  })
+
+  it.each(['claim', 'feedback_append', 'feedback_fsync', 'activity_append', 'activity_fsync'])(
+    'retries exactly once after a subprocess crash at the %s durability boundary', async boundary => {
+      const root = freshRoot(), readyPath = join(root, `${boundary}-ready`), request = payload()
+      const child = spawnNode([holdFeedbackBoundary, root, readyPath, boundary, JSON.stringify(request)])
+      try {
+        await waitForFile(readyPath)
+        const exited = waitForExit(child)
+        child.kill('SIGKILL')
+        await exited
+        const { feedbackRoot, journal, store } = createStore(root)
+        const result = await store.submit(request)
+        expect(result).toMatchObject({
+          event: { event_id: `feedback:${request.request_id}` },
+          activity_event: { event_id: `journey:feedback:${request.request_id}` },
+        })
+        expect(readdirSync(join(feedbackRoot, 'requests')).filter(name => name.endsWith('.json'))).toEqual([`${request.request_id}.json`])
+        expect(await readFeedback(feedbackRoot)).toHaveLength(1)
+        expect(await journal.read()).toHaveLength(1)
+      } finally {
+        if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL')
+      }
+    },
+  )
 })

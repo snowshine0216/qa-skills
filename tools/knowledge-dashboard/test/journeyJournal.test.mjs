@@ -1,20 +1,43 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { randomUUID } from 'node:crypto'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { hostname, tmpdir } from 'node:os'
+import { appendFileSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { NODE_TIMEOUT_MS } from '../../../test-support/childTimeouts.mjs'
 import { createJourneyJournal } from '../lib/journeyJournal.mjs'
 
 const roots = []
+// Measured three-process barrier: 344ms; each 5s child bound leaves >14x headroom.
+const KNOWLEDGE_DASHBOARD_CHILD_TIMEOUT_MS = 5_000
+const holdJourneyMutex = join(import.meta.dirname, 'helpers', 'holdJourneyMutex.mjs')
 const freshRoot = () => { const root = mkdtempSync(join(tmpdir(), 'journey-journal-')); roots.push(root); return root }
+const waitForFile = path => expect.poll(() => existsSync(path)).toBe(true)
+const spawnHolder = (root, ready, release, summary) => spawn(
+  process.execPath, [holdJourneyMutex, root, ready, release, summary],
+  { stdio: ['ignore', 'pipe', 'pipe'], timeout: KNOWLEDGE_DASHBOARD_CHILD_TIMEOUT_MS, killSignal: 'SIGKILL' },
+)
 afterEach(() => roots.splice(0).forEach(root => rmSync(root, { recursive: true, force: true })))
 
 const entry = (summary, extra = {}) => ({ type: 'review.feedback', actor: 'qa-owner', summary, ...extra })
 
 describe('journey journal', () => {
+  it('recovers one unterminated trailing record but rejects malformed committed records', async () => {
+    const root = freshRoot()
+    const journal = createJourneyJournal(root)
+    await journal.append(entry('one'))
+    const path = join(root, 'events.jsonl')
+    appendFileSync(path, '{"partial":')
+
+    expect(await journal.read()).toHaveLength(1)
+    await journal.append(entry('two'))
+    expect(await journal.read()).toHaveLength(2)
+    expect(readFileSync(path, 'utf8')).not.toContain('{"partial":')
+
+    const [firstLine, secondLine] = readFileSync(path, 'utf8').trimEnd().split('\n')
+    writeFileSync(path, `${firstLine}\n{"malformed":}\n${secondLine}\n`)
+    await expect(journal.read()).rejects.toThrow(/committed|JSON/i)
+  })
+
   it('serializes concurrent events into one verifiable chain and filters projections', async () => {
     const journal = createJourneyJournal(freshRoot(), { now: () => '2026-08-04T00:00:00.000Z' })
     await Promise.all([journal.append(entry('one', { run_id: 'run-1' })), journal.append(entry('two', { artifact_id: 'artifact-2' }))])
@@ -44,58 +67,48 @@ describe('journey journal', () => {
     await expect(journal.append(entry('two'))).rejects.toThrow(/hash chain/i)
   })
 
-  it('reclaims a same-host process-start mismatch but preserves a verifiably live owner', async () => {
+  it('atomically replaces a killed owner while a third process waits for the live replacement', async () => {
     const root = freshRoot()
-    const path = join(root, '.journal.lock')
-    const staleOwner = {
-      schema_version: 1, host: 'test-host', pid: 41, process_start: 'old-start',
-      operation_id: randomUUID(), operation_type: 'journey.append', acquired_at: 't0',
-    }
-    writeFileSync(path, JSON.stringify(staleOwner))
-    const journal = createJourneyJournal(root, {
-      host: 'test-host', pid: 42, lockAttempts: 2,
-      processAlive: () => true,
-      processStart: async processId => processId === 41 ? 'new-start' : 'current-start',
-    })
-
-    await expect(journal.append(entry('reconciled'))).resolves.toMatchObject({ summary: 'reconciled' })
-
-    const liveOwner = { ...staleOwner, process_start: 'new-start', operation_id: randomUUID() }
-    writeFileSync(path, JSON.stringify(liveOwner))
-    await expect(journal.append(entry('must wait'))).rejects.toThrow(/busy/i)
-    expect(JSON.parse(readFileSync(path, 'utf8'))).toEqual(liveOwner)
-
-    const remoteOwner = { ...liveOwner, host: 'remote-host', operation_id: randomUUID() }
-    writeFileSync(path, JSON.stringify(remoteOwner))
-    await expect(journal.append(entry('must not steal remote'))).rejects.toThrow(/busy/i)
-    expect(JSON.parse(readFileSync(path, 'utf8'))).toEqual(remoteOwner)
-  })
-
-  it('recovers after the prior same-host journal lock owner is killed', async () => {
-    const root = freshRoot()
-    const script = [
-      "const { execFileSync } = require('node:child_process')",
-      "const { writeFileSync } = require('node:fs')",
-      "const { hostname } = require('node:os')",
-      "const { join } = require('node:path')",
-      "const root = process.argv[1]",
-      "const processStart = execFileSync('/bin/ps', ['-p', String(process.pid), '-o', 'lstart='], { encoding: 'utf8' }).trim()",
-      "writeFileSync(join(root, '.journal.lock'), JSON.stringify({ schema_version: 1, host: hostname(), pid: process.pid, process_start: processStart, operation_id: 'child-operation', operation_type: 'journey.append', acquired_at: new Date().toISOString() }))",
-      "process.stdout.write('ready\\n')",
-      'setInterval(() => {}, 1000)',
-    ].join(';')
-    const child = spawn(process.execPath, ['-e', script, root], {
-      stdio: ['ignore', 'pipe', 'pipe'], timeout: NODE_TIMEOUT_MS, killSignal: 'SIGKILL',
-    })
+    const paths = Object.fromEntries(['a-ready', 'a-release', 'b-ready', 'b-release', 'c-ready', 'c-release'].map(name => [name, join(root, name)]))
+    const ownerA = spawnHolder(root, paths['a-ready'], paths['a-release'], 'stale A')
+    const children = [ownerA]
     try {
-      await once(child.stdout, 'data')
-      child.kill('SIGKILL')
-      await once(child, 'exit')
+      await waitForFile(paths['a-ready'])
+      const ownerAExit = once(ownerA, 'exit')
+      ownerA.kill('SIGKILL')
+      await ownerAExit
 
-      const event = await createJourneyJournal(root).append(entry('after killed owner'))
-      expect(event).toMatchObject({ summary: 'after killed owner' })
+      const ownerB = spawnHolder(root, paths['b-ready'], paths['b-release'], 'live B')
+      children.push(ownerB)
+      await waitForFile(paths['b-ready'])
+      const ownerC = spawnHolder(root, paths['c-ready'], paths['c-release'], 'waiting C')
+      children.push(ownerC)
+      await new Promise(resolve => setTimeout(resolve, 150))
+      expect(existsSync(paths['c-ready'])).toBe(false)
+
+      const ownerBExit = once(ownerB, 'exit')
+      writeFileSync(paths['b-release'], 'release\n')
+      await ownerBExit
+      await waitForFile(paths['c-ready'])
+      const ownerCExit = once(ownerC, 'exit')
+      writeFileSync(paths['c-release'], 'release\n')
+      await ownerCExit
+
+      const owners = [paths['a-ready'], paths['b-ready'], paths['c-ready']].map(path => JSON.parse(readFileSync(path, 'utf8')))
+      expect(owners).toEqual(owners.map(owner => expect.objectContaining({
+        host: expect.any(String), pid: expect.any(Number), process_start: expect.any(String),
+        operation_id: expect.any(String), operation_type: 'journey.append', acquired_at: expect.any(String),
+      })))
+      const events = await createJourneyJournal(root).read()
+      expect(events.map(event => event.summary)).toEqual(['live B', 'waiting C'])
+      expect(events[1].previous_hash).toBe(events[0].event_hash)
+      const { DatabaseSync } = await import('node:sqlite')
+      const database = new DatabaseSync(join(root, '.journey.mutex.sqlite'))
+      try { expect(database.prepare('SELECT * FROM mutex_owner').all()).toEqual([]) } finally { database.close() }
     } finally {
-      if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL')
+      children.forEach(child => {
+        if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL')
+      })
     }
   })
 })

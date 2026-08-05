@@ -11,6 +11,16 @@ const stable = value => Array.isArray(value)
     ? `{${Object.keys(value).sort().map(key => `${JSON.stringify(key)}:${stable(value[key])}`).join(',')}}`
     : JSON.stringify(value)
 const digest = value => `sha256:${createHash('sha256').update(stable(value)).digest('hex')}`
+const conflictError = (existing, received) => {
+  const differingFields = REQUEST_KEYS.filter(key => existing.payload?.[key] !== received.payload[key])
+  return Object.assign(new Error(`Feedback request ID conflict: differing fields [${differingFields.join(', ')}]`), {
+    code: 'FEEDBACK_REQUEST_CONFLICT',
+    diff: Object.freeze({
+      request_id: received.request_id, differing_fields: differingFields,
+      existing_payload_digest: existing.payload_digest, received_payload_digest: received.payload_digest,
+    }),
+  })
+}
 
 const requiredText = (value, label) => {
   if (typeof value !== 'string' || !value.trim()) throw new Error(`${label} is required`)
@@ -71,7 +81,7 @@ const publishClaim = async (root, record) => {
   } catch (error) {
     if (error.code !== 'EEXIST') throw error
     const existing = JSON.parse(await readFile(finalPath, 'utf8'))
-    if (existing.payload_digest !== record.payload_digest) throw new Error('Feedback request ID conflict')
+    if (existing.payload_digest !== record.payload_digest) throw conflictError(existing, record)
     return { record: Object.freeze(existing), deduplicated: true }
   } finally {
     await removeTemporary(temporaryPath)
@@ -92,11 +102,13 @@ const activityEffect = (request, claim) => ({
 
 export function createFeedbackRequestStore({
   root, persistFeedback, persistActivity,
-  afterFeedbackPersisted = async () => {}, now = () => new Date().toISOString(),
+  afterClaimPersisted = async () => {}, afterFeedbackPersisted = async () => {},
+  now = () => new Date().toISOString(),
 }) {
   const submit = async input => {
     const request = canonicalRequest(input)
     const claim = await publishClaim(root, claimRecord(request, now()))
+    await afterClaimPersisted({ request, claim: claim.record })
     const event = await persistFeedback(feedbackEffect(request, claim.record))
     await afterFeedbackPersisted({ request, claim: claim.record, event })
     const activityEvent = await persistActivity(activityEffect(request, claim.record))
