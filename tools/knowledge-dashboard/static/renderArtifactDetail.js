@@ -44,11 +44,12 @@ const lineagePane = artifact => `<dl class="lineage"><div><dt>Artifact ID</dt><d
 
 const feedbackPane = (artifact, modal) => {
   if (artifact.feedback_allowed !== true) return ''
-  if (modal.feedbackSaved) return `<section class="artifact-feedback" aria-labelledby="artifact-feedback-heading"><h3 id="artifact-feedback-heading">Append-only feedback</h3><aside class="feedback-success" role="status"><strong>Feedback recorded</strong><p>The request was appended for this digest. Artifact status remains ${escapeHtml(artifact.status)}; no knowledge or governance state changed.</p></aside></section>`
+  const feedback = modal.feedbackSession ?? { note: '', error: '', saved: null }
+  if (feedback.saved) return `<section class="artifact-feedback" aria-labelledby="artifact-feedback-heading"><h3 id="artifact-feedback-heading">Append-only feedback</h3><aside class="feedback-success" role="status"><strong>Feedback recorded</strong><p>The request was appended for this digest. Artifact status remains ${escapeHtml(artifact.status)}; no knowledge or governance state changed.</p></aside></section>`
   return `<section class="artifact-feedback" aria-labelledby="artifact-feedback-heading">
     <h3 id="artifact-feedback-heading">Append-only feedback</h3>
     <p>Record a missing fact, correction, or retrieval expectation for this exact digest.</p>
-    <label class="review-request"><span>Required feedback</span><textarea id="artifact-feedback-note" aria-invalid="${Boolean(modal.feedbackError)}" placeholder="Describe the reusable correction or expected behavior">${escapeHtml(modal.feedbackNote ?? '')}</textarea>${modal.feedbackError ? `<span class="field-error" role="alert">${escapeHtml(modal.feedbackError)}</span>` : '<small>Submitting feedback cannot approve, reject, publish, or change this artifact status.</small>'}</label>
+    <label class="review-request"><span>Required feedback</span><textarea id="artifact-feedback-note" aria-invalid="${Boolean(feedback.error)}" placeholder="Describe the reusable correction or expected behavior">${escapeHtml(feedback.note)}</textarea>${feedback.error ? `<span class="field-error" role="alert">${escapeHtml(feedback.error)}</span>` : '<small>Submitting feedback cannot approve, reject, publish, or change this artifact status.</small>'}</label>
     <div class="review-action-bar"><button class="primary" data-action="submit-artifact-feedback">Submit feedback</button></div>
   </section>`
 }

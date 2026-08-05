@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { chromium, expect, test } from '@playwright/test'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
@@ -15,6 +15,17 @@ const closeServer = value => new Promise(resolveClose => value.close(resolveClos
 const openDashboard = async page => {
   await page.goto(baseUrl)
   await expect(page.getByRole('heading', { name: 'Knowledge inventory' })).toBeVisible()
+}
+
+const assertModalFocusWrap = async (page, dialog) => {
+  const focusable = dialog.locator('button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')
+  const first = focusable.first()
+  const last = focusable.last()
+  await last.focus()
+  await page.keyboard.press('Tab')
+  await expect(first).toBeFocused()
+  await page.keyboard.press('Shift+Tab')
+  await expect(last).toBeFocused()
 }
 
 test.use({ reducedMotion: 'reduce' })
@@ -78,6 +89,33 @@ test('explicit themes and the five current destinations survive reload', async (
   }
 })
 
+test('stored themes survive persistent Chromium profile restarts', async () => {
+  const profileRoot = mkdtempSync(join(tmpdir(), 'knowledge-dashboard-theme-profile-'))
+  let context
+  try {
+    context = await chromium.launchPersistentContext(profileRoot, { reducedMotion: 'reduce' })
+    let profilePage = context.pages()[0]
+    await profilePage.goto(baseUrl)
+    await profilePage.getByRole('button', { name: 'Switch to light theme' }).click()
+    await context.close()
+
+    context = await chromium.launchPersistentContext(profileRoot, { reducedMotion: 'reduce' })
+    profilePage = context.pages()[0]
+    await profilePage.goto(baseUrl)
+    await expect(profilePage.locator('html')).toHaveAttribute('data-theme', 'light')
+    await profilePage.getByRole('button', { name: 'Switch to dark theme' }).click()
+    await context.close()
+
+    context = await chromium.launchPersistentContext(profileRoot, { reducedMotion: 'reduce' })
+    profilePage = context.pages()[0]
+    await profilePage.goto(baseUrl)
+    await expect(profilePage.locator('html')).toHaveAttribute('data-theme', 'dark')
+  } finally {
+    await context?.close().catch(() => {})
+    rmSync(profileRoot, { recursive: true, force: true })
+  }
+})
+
 test('artifact detail opens on content and records feedback without changing status', async ({ page }) => {
   await openDashboard(page)
   const row = page.locator('.inventory-row').filter({ hasText: 'session-timeout-handling' }).first()
@@ -95,13 +133,85 @@ test('artifact detail opens on content and records feedback without changing sta
   await expect(row).toContainText('processed')
 })
 
-test('inventory and preview APIs retain explicit feedback and governance capabilities', async ({ request }) => {
+test('artifact modal keeps live focus ownership across every redraw and nested return', async ({ page }) => {
+  await openDashboard(page)
+  const inventory = await page.request.get(`${baseUrl}/api/artifacts`).then(response => response.json())
+  const previews = await Promise.all(inventory.artifacts.filter(item => item.status === 'needs-review').map(item => (
+    page.request.get(`${baseUrl}/api/artifacts/${encodeURIComponent(item.artifact_id)}/preview`).then(response => response.json())
+  )))
+  const governable = previews.find(item => item.review?.governable && item.references?.length)
+  expect(governable).toBeTruthy()
+  await page.locator('.inventory-row').filter({ hasText: governable.title }).click()
+  let dialog = page.getByRole('dialog')
+  await dialog.getByRole('tab', { name: 'Review & feedback' }).click()
+  await assertModalFocusWrap(page, dialog)
+
+  const feedback = dialog.getByRole('textbox', { name: 'Required feedback' })
+  await feedback.fill('Check the live dialog after input redraw.')
+  dialog = page.getByRole('dialog')
+  await assertModalFocusWrap(page, dialog)
+
+  await dialog.getByRole('textbox', { name: 'Required feedback' }).fill('')
+  await dialog.getByRole('button', { name: 'Submit feedback' }).click()
+  await expect(dialog.getByRole('alert')).toContainText('required')
+  await assertModalFocusWrap(page, dialog)
+
+  await dialog.getByRole('button', { name: 'Request changes' }).click()
+  await dialog.getByRole('textbox', { name: 'Required change request' }).fill('Keep the invariant explicit.')
+  await dialog.getByRole('button', { name: 'Submit request' }).click()
+  dialog = page.getByRole('dialog')
+  await expect(dialog.getByRole('button', { name: 'Retract request' })).toBeVisible()
+  await assertModalFocusWrap(page, dialog)
+
+  await dialog.getByRole('tab', { name: 'Lineage' }).click()
+  await dialog.getByRole('button', { name: /Open exact reference/ }).click()
+  await expect(page.getByRole('dialog')).toContainText('EXACT REPOSITORY REFERENCE')
+  await page.keyboard.press('Escape')
+  dialog = page.getByRole('dialog')
+  await expect(dialog.getByRole('tab', { name: 'Lineage' })).toBeVisible()
+  await expect(dialog.getByRole('button', { name: /Open exact reference/ })).toBeFocused()
+  await assertModalFocusWrap(page, dialog)
+})
+
+test('every inventory artifact previews successfully with explicit capabilities', async ({ request }) => {
   const inventory = await request.get(`${baseUrl}/api/artifacts`).then(response => response.json())
   expect(inventory.artifacts.length).toBeGreaterThan(50)
   expect(inventory.artifacts.every(item => item.feedback_allowed === true)).toBe(true)
-  const immutable = inventory.artifacts.find(item => item.status === 'processed')
-  const preview = await request.get(`${baseUrl}/api/artifacts/${encodeURIComponent(immutable.artifact_id)}/preview`).then(response => response.json())
-  expect(preview).toMatchObject({ feedback_allowed: true, governable: false, review: { governable: false, available_actions: [] } })
+  for (const artifact of inventory.artifacts) {
+    const response = await request.get(`${baseUrl}/api/artifacts/${encodeURIComponent(artifact.artifact_id)}/preview`)
+    expect(response.status(), artifact.artifact_id).toBe(200)
+    const preview = await response.json()
+    expect(preview).toMatchObject({ artifact_id: artifact.artifact_id, feedback_allowed: true })
+    expect(preview.review?.governable).toBe(artifact.governable)
+  }
+})
+
+test('representative current artifact categories and statuses open through Inventory', async ({ page }) => {
+  await openDashboard(page)
+  const inventory = await page.request.get(`${baseUrl}/api/artifacts`).then(response => response.json())
+  const categories = [...new Set(inventory.artifacts.map(item => item.category))]
+  const statuses = [...new Set(inventory.artifacts.map(item => item.status))]
+  expect(categories).toEqual(expect.arrayContaining(['cross-functional', 'domain', 'operational', 'system']))
+  expect(statuses).toEqual(expect.arrayContaining(['draft', 'processed', 'needs-review', 'current']))
+
+  const representatives = new Map()
+  for (const value of [...categories.map(category => ['category', category]), ...statuses.map(status => ['status', status])]) {
+    const item = inventory.artifacts.find(artifact => artifact[value[0]] === value[1])
+    representatives.set(item.artifact_id, item)
+  }
+  await page.getByRole('checkbox', { name: 'Include system files' }).check()
+  const search = page.getByRole('searchbox', { name: 'Search inventory' })
+  for (const artifact of representatives.values()) {
+    await search.fill(artifact.artifact_id)
+    const row = page.locator('.inventory-row').filter({ hasText: artifact.title }).first()
+    await expect(row).toContainText(artifact.status)
+    await row.click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog.getByRole('heading', { name: artifact.title })).toBeVisible()
+    await expect(dialog.getByRole('tabpanel')).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(row).toBeFocused()
+  }
 })
 
 test('legacy evaluation evidence remains inspectable through the current catalog', async ({ page }) => {
