@@ -57,12 +57,13 @@ const harness = ({ modal, api }) => {
   let state = { evaluationCatalog: { cases: [] }, modalStack: [modal] }
   const document = { querySelector: vi.fn(() => null) }
   const setState = vi.fn(next => { state = next })
+  const draw = vi.fn()
   const controller = createEvaluationLifecycleController({
-    api, getState: () => state, setState, draw: vi.fn(), activateModal: vi.fn(), document,
+    api, getState: () => state, setState, draw, activateModal: vi.fn(), document,
     window: { scrollY: 0, requestAnimationFrame: operation => operation() }, randomUUID: () => 'request-1',
   })
   return {
-    controller, document, state: () => state,
+    controller, document, draw, state: () => state,
     replace: replacement => { state = { ...state, modalStack: replacement ? [replacement] : [] }; return state },
   }
 }
@@ -73,6 +74,16 @@ const expectUnchanged = (subject, baseline, focusCalls) => {
 }
 
 describe('evaluation lifecycle async modal ownership', () => {
+  it('preserves live draft input state without replacing the active field', () => {
+    const subject = harness({ modal: editor(), api: {} })
+
+    const canSave = subject.controller.updateDraft('query', 'changed immediately before save')
+
+    expect(subject.state().modalStack.at(-1).draft.query).toBe('changed immediately before save')
+    expect(canSave).toBe(true)
+    expect(subject.draw).not.toHaveBeenCalled()
+  })
+
   it('revises a changes-requested latest draft and saves an exact successor', async () => {
     const predecessor = savedDraft()
     const successor = savedDraft({

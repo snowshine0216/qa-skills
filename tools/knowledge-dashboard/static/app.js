@@ -149,7 +149,10 @@ node.addEventListener('input', event => {
   }
   else if (inputId.startsWith('eval-draft-')) {
     const key = inputId.slice('eval-draft-'.length)
-    evaluationLifecycleController.updateDraft(key, event.target.value); restoreInput(focus); return
+    const canSave = evaluationLifecycleController.updateDraft(key, event.target.value)
+    document.querySelector('[data-action="save-evaluation-draft"]')?.toggleAttribute('disabled', !canSave)
+    event.target.setAttribute('aria-invalid', 'false')
+    return
   }
   else if (inputId === 'retrieval-feedback-note') {
     supportModalController.updateRetrievalFeedback(event.target.value); restoreInput(focus); return

@@ -150,12 +150,18 @@ export const createEvaluationLifecycleController = ({ api, getState, setState, d
       patch({ ...next, pendingAction: '' })
     } catch (error) { if (stillCurrent(modal.instanceId)) patch({ pendingAction: '', error: errorMessage(error) }) }
   }
+  const updateDraft = (key, value) => {
+    const modal = getState().modalStack.at(-1)
+    const draft = key === 'suite' && !modal.editing
+      ? createEvaluationDraftState(null, value)
+      : { ...modal.draft, [key]: value }
+    const next = { ...modal, draft, canSave: canSaveEvaluationDraft(draft), error: '', errorField: '' }
+    if (key === 'suite') commit(replaceTop(getState(), next))
+    else setState(replaceTop(getState(), next))
+    return next.canSave
+  }
   return Object.freeze({ showCase, showSavedDraft, showDraft, reviseDraft, saveDraft, replay, promote, decide,
-    updateDraft: (key, value) => {
-      const modal = getState().modalStack.at(-1)
-      const draft = key === 'suite' && !modal.editing ? createEvaluationDraftState(null, value) : { ...modal.draft, [key]: value }
-      patch({ draft, canSave: canSaveEvaluationDraft(draft), error: '', errorField: '' })
-    },
+    updateDraft,
     updateReviewReason: value => patch({ reviewReason: value, reviewError: '' }),
   })
 }
