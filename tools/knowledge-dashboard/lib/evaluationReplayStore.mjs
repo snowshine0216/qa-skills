@@ -44,7 +44,7 @@ export async function createEvaluationReplayStore({
   identity = defaultReplayIdentity, now = () => new Date(),
   afterJobPersisted = async () => {},
 }) {
-  const persistence = await createReplayPersistence(roots.stateRoot)
+  const persistence = await createReplayPersistence(roots.stateRoot, { readInput: adapter.readInput })
   const lock = operationLock ?? createSyncOperationLock({ syncRoot: roots.stateRoot })
   const mutex = createProcessMutex(persistence.root, 'evaluation-replay-submit', {
     operationType: 'evaluation-replay.submit', busyLabel: 'Evaluation replay submission',
@@ -73,6 +73,15 @@ export async function createEvaluationReplayStore({
     }
     if (!sameRequestEffect(record.effect, effect)) throw requestConflict(input.request_id)
     const job = await persistence.getJob(record.run_id)
+    if (job.request_id !== record.request_id) {
+      throw persistenceError(new Error('Replay request journal does not match its durable job request'))
+    }
+    const jobEffect = requestEffect(job.retry_of
+      ? { request_id: job.request_id, retry_of: job.retry_of }
+      : job)
+    if (job.run_id !== record.run_id || !sameRequestEffect(jobEffect, record.effect)) {
+      throw persistenceError(new Error('Replay request journal effect does not match its durable job'))
+    }
     await reconcileReplayActivity(persistActivity, job)
     return Object.freeze({ disposition: 'existing', job })
   }

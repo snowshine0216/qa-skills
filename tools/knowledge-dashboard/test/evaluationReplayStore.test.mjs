@@ -250,6 +250,212 @@ describe('evaluation replay repository', () => {
     expect(await store.list()).toHaveLength(1)
   })
 
+  it('rejects a request journal redirected to another request durable job', async () => {
+    const roots = freshRoots()
+    const originalRequest = randomUUID()
+    const redirectedRequest = randomUUID()
+    const store = await createEvaluationReplayStore({
+      roots, adapter: createTrustedAdapter({ roots }),
+      identity: sequenceIdentity('eval-phase0-request-redirect'),
+    })
+    const body = { definition_origin: 'governed', case_id: governedRecord.case_id }
+    const created = await store.submit({ request_id: originalRequest, ...body })
+    await waitForTerminal(store, created.job.run_id)
+    const requestsRoot = join(roots.stateRoot, 'evaluation-replays', 'requests')
+    writeFileSync(join(requestsRoot, `${redirectedRequest}.json`), `${JSON.stringify({
+      schema_version: 1,
+      request_id: redirectedRequest,
+      effect: { kind: 'replay', ...body },
+      run_id: created.job.run_id,
+    }, null, 2)}\n`)
+
+    await expect(store.submit({ request_id: redirectedRequest, ...body })).rejects.toMatchObject({
+      code: 'EVALUATION_PERSISTENCE_FAILED',
+      details: { reason: expect.stringMatching(/request.*job|job.*request/i) },
+    })
+  })
+
+  it('rejects a request journal whose embedded ID differs from its filename', async () => {
+    const roots = freshRoots()
+    const originalRequest = randomUUID()
+    const forgedFilename = randomUUID()
+    const store = await createEvaluationReplayStore({
+      roots, adapter: createTrustedAdapter({ roots }),
+      identity: sequenceIdentity('eval-phase0-request-filename'),
+    })
+    const body = { definition_origin: 'governed', case_id: governedRecord.case_id }
+    const created = await store.submit({ request_id: originalRequest, ...body })
+    await waitForTerminal(store, created.job.run_id)
+    const requestsRoot = join(roots.stateRoot, 'evaluation-replays', 'requests')
+    writeFileSync(join(requestsRoot, `${forgedFilename}.json`), `${JSON.stringify({
+      schema_version: 1,
+      request_id: originalRequest,
+      effect: { kind: 'replay', ...body },
+      run_id: created.job.run_id,
+    }, null, 2)}\n`)
+
+    await expect(store.submit({ request_id: forgedFilename, ...body })).rejects.toMatchObject({
+      code: 'EVALUATION_PERSISTENCE_FAILED',
+      details: { reason: expect.stringMatching(/filename|embedded.*request/i) },
+    })
+  })
+
+  it('rejects a request journal with an invalid persisted effect schema', async () => {
+    const roots = freshRoots()
+    const requestId = randomUUID()
+    const store = await createEvaluationReplayStore({
+      roots, adapter: createTrustedAdapter({ roots }),
+      identity: sequenceIdentity('eval-phase0-request-effect'),
+    })
+    const body = { request_id: requestId, definition_origin: 'governed', case_id: governedRecord.case_id }
+    const created = await store.submit(body)
+    await waitForTerminal(store, created.job.run_id)
+    const requestPath = join(roots.stateRoot, 'evaluation-replays', 'requests', `${requestId}.json`)
+    writeFileSync(requestPath, `${JSON.stringify({
+      schema_version: 1,
+      request_id: requestId,
+      effect: { kind: 'replay', definition_origin: 'governed', case_id: governedRecord.case_id, draft_id: draftRecord.draft_id },
+      run_id: created.job.run_id,
+    }, null, 2)}\n`)
+
+    await expect(store.submit(body)).rejects.toMatchObject({
+      code: 'EVALUATION_PERSISTENCE_FAILED',
+      details: { reason: expect.stringMatching(/request.*schema|effect/i) },
+    })
+  })
+
+  it('rejects a request whose persisted effect does not match its durable job', async () => {
+    const roots = freshRoots()
+    const requestId = randomUUID()
+    const runId = 'eval-phase0-effect-redirect'
+    const store = await createEvaluationReplayStore({
+      roots, adapter: createTrustedAdapter({ roots }), identity: sequenceIdentity(runId),
+    })
+    const body = { request_id: requestId, definition_origin: 'governed', case_id: governedRecord.case_id }
+    const created = await store.submit(body)
+    await waitForTerminal(store, created.job.run_id)
+    const jobPath = join(roots.stateRoot, 'evaluation-replays', 'jobs', `${runId}.json`)
+    const job = JSON.parse(readFileSync(jobPath, 'utf8'))
+    writeFileSync(jobPath, `${JSON.stringify({ ...job, case_id: 'P0-forged-other-case' }, null, 2)}\n`)
+
+    await expect(store.submit(body)).rejects.toMatchObject({
+      code: 'EVALUATION_PERSISTENCE_FAILED',
+      details: { reason: expect.stringMatching(/effect.*job|job.*effect|input manifest/i) },
+    })
+  })
+
+  it('rejects a durable job whose embedded run ID differs from its filename', async () => {
+    const roots = freshRoots()
+    const runId = 'eval-phase0-job-filename'
+    const store = await createEvaluationReplayStore({
+      roots, adapter: createTrustedAdapter({ roots }), identity: sequenceIdentity(runId),
+    })
+    const created = await store.submit({
+      request_id: randomUUID(), definition_origin: 'governed', case_id: governedRecord.case_id,
+    })
+    await waitForTerminal(store, created.job.run_id)
+    const jobsRoot = join(roots.stateRoot, 'evaluation-replays', 'jobs')
+    const forgedFilename = 'eval-phase0-forged-filename'
+    writeFileSync(join(jobsRoot, `${forgedFilename}.json`), readFileSync(join(jobsRoot, `${runId}.json`), 'utf8'))
+
+    await expect(store.list()).rejects.toMatchObject({
+      code: 'EVALUATION_PERSISTENCE_FAILED',
+      details: { reason: expect.stringMatching(/filename|embedded.*run/i) },
+    })
+  })
+
+  it('rejects a durable job whose run identity is bound to a different suite', async () => {
+    const roots = freshRoots()
+    const runId = 'eval-phase0-suite-binding'
+    const store = await createEvaluationReplayStore({
+      roots, adapter: createTrustedAdapter({ roots }), identity: sequenceIdentity(runId),
+    })
+    const created = await store.submit({
+      request_id: randomUUID(), definition_origin: 'governed', case_id: governedRecord.case_id,
+    })
+    await waitForTerminal(store, created.job.run_id)
+    const jobPath = join(roots.stateRoot, 'evaluation-replays', 'jobs', `${runId}.json`)
+    const job = JSON.parse(readFileSync(jobPath, 'utf8'))
+    writeFileSync(jobPath, `${JSON.stringify({ ...job, suite: 'phase45' }, null, 2)}\n`)
+
+    await expect(store.list()).rejects.toMatchObject({
+      code: 'EVALUATION_PERSISTENCE_FAILED',
+      details: { reason: expect.stringMatching(/job.*schema|suite|run/i) },
+    })
+  })
+
+  it('rejects a forged completed job without valid terminal evidence from list results', async () => {
+    const roots = freshRoots()
+    const store = await createEvaluationReplayStore({ roots, adapter: createTrustedAdapter({ roots }) })
+    const runId = 'eval-phase0-forged-completed'
+    const created = '2026-08-05T00:00:00.000Z'
+    const forged = {
+      schema_version: 2,
+      run_id: runId,
+      request_id: randomUUID(),
+      definition_origin: 'governed',
+      case_id: governedRecord.case_id,
+      suite: 'phase0',
+      definition_digest: governedRecord.definition_digest,
+      status: 'completed',
+      passed: true,
+      retryable: false,
+      percent: 0,
+      progress: [],
+      output_path: join(roots.evaluationRoot, runId),
+      retry_of: null,
+      created_at: created,
+      updated_at: created,
+      ended_at: null,
+      error: null,
+    }
+    const jobsRoot = join(roots.stateRoot, 'evaluation-replays', 'jobs')
+    writeFileSync(join(jobsRoot, `${runId}.json`), `${JSON.stringify(forged, null, 2)}\n`)
+
+    await expect(store.list()).rejects.toMatchObject({
+      code: 'EVALUATION_PERSISTENCE_FAILED',
+      details: { reason: expect.stringMatching(/completed|terminal|job.*schema/i) },
+    })
+  })
+
+  it('rejects a valid-looking completed job without its immutable input and result artifacts', async () => {
+    const roots = freshRoots()
+    const store = await createEvaluationReplayStore({ roots, adapter: createTrustedAdapter({ roots }) })
+    const runId = 'eval-phase0-forged-artifacts'
+    const ended = '2026-08-05T00:00:01.000Z'
+    const forged = {
+      schema_version: 2,
+      run_id: runId,
+      request_id: randomUUID(),
+      definition_origin: 'governed',
+      case_id: governedRecord.case_id,
+      suite: 'phase0',
+      definition_digest: governedRecord.definition_digest,
+      status: 'completed',
+      passed: true,
+      case_count: 1,
+      mutation_count: 0,
+      network_attempts: 0,
+      result_digest: `sha256:${'f'.repeat(64)}`,
+      retryable: false,
+      percent: 100,
+      progress: [],
+      output_path: join(roots.evaluationRoot, runId),
+      retry_of: null,
+      created_at: '2026-08-05T00:00:00.000Z',
+      updated_at: ended,
+      ended_at: ended,
+      error: null,
+    }
+    const jobsRoot = join(roots.stateRoot, 'evaluation-replays', 'jobs')
+    writeFileSync(join(jobsRoot, `${runId}.json`), `${JSON.stringify(forged, null, 2)}\n`)
+
+    await expect(store.list()).rejects.toMatchObject({
+      code: 'EVALUATION_PERSISTENCE_FAILED',
+      details: { reason: expect.stringMatching(/input|manifest|result|artifact/i) },
+    })
+  })
+
   it('returns a stable global busy error for a different request without treating it as existing', async () => {
     const roots = freshRoots()
     let finish
