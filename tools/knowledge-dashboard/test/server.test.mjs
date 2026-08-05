@@ -456,6 +456,121 @@ describe('knowledge dashboard API', () => {
     }
   })
 
+  it('creates and terminally reviews a replayed promotion without changing governed cases', async () => {
+    const headers = { 'content-type': 'application/json', origin: baseUrl }
+    const casesBefore = (await json('/api/evaluation-cases')).body.cases
+    const template = casesBefore.find(item => item.suite === 'phase0')
+    const caseId = `P0-promotion-${randomUUID()}`
+    const draftSave = await json('/api/evaluation-drafts', {
+      method: 'POST', headers,
+      body: JSON.stringify({
+        kind: 'new', target_suite: 'phase0', actor: 'promotion-author',
+        definition: { ...template.definition, case_id: caseId, query: 'promotion route query' },
+      }),
+    })
+    const replayed = await json('/api/evaluation-replays', {
+      method: 'POST', headers,
+      body: JSON.stringify({
+        request_id: randomUUID(), definition_origin: 'draft', draft_id: draftSave.body.draft_id,
+      }),
+    })
+    await expect.poll(async () => (
+      await json(`/api/evaluation-replays/${replayed.body.job.run_id}`)
+    ).body.status).toBe('completed')
+    const createBody = { request_id: randomUUID(), actor: 'promotion-author' }
+
+    const created = await json(`/api/evaluation-drafts/${draftSave.body.draft_id}/promotions`, {
+      method: 'POST', headers, body: JSON.stringify(createBody),
+    })
+    expect(created.response.status).toBe(201)
+    expect(created.body).toMatchObject({
+      disposition: 'created',
+      promotion: {
+        draft_id: draftSave.body.draft_id, case_id: caseId,
+        definition_digest: draftSave.body.definition_digest,
+        status: 'proposed', application_state: 'not-enabled',
+      },
+    })
+    const existing = await json(`/api/evaluation-drafts/${draftSave.body.draft_id}/promotions`, {
+      method: 'POST', headers, body: JSON.stringify(createBody),
+    })
+    expect(existing.response.status).toBe(200)
+    expect(existing.body.promotion.promotion_id).toBe(created.body.promotion.promotion_id)
+
+    const missingReason = await json(`/api/evaluation-promotions/${created.body.promotion.promotion_id}/decisions`, {
+      method: 'POST', headers,
+      body: JSON.stringify({
+        request_id: randomUUID(), decision: 'rejected', reviewer: 'promotion-reviewer',
+        expected_promotion_digest: created.body.promotion.promotion_digest,
+      }),
+    })
+    expect(missingReason.response.status).toBe(400)
+    expect(missingReason.body.error).toMatchObject({ code: 'INVALID_EVALUATION_INPUT', details: { field: 'reason' } })
+
+    const decisionBody = {
+      request_id: randomUUID(), decision: 'approved', reviewer: 'promotion-reviewer',
+      expected_promotion_digest: created.body.promotion.promotion_digest,
+    }
+    const approved = await json(`/api/evaluation-promotions/${created.body.promotion.promotion_id}/decisions`, {
+      method: 'POST', headers, body: JSON.stringify(decisionBody),
+    })
+    expect(approved.response.status).toBe(201)
+    expect(approved.body).toMatchObject({
+      disposition: 'created',
+      promotion: { status: 'approved', application_state: 'pending-apply' },
+    })
+    const repeated = await json(`/api/evaluation-promotions/${created.body.promotion.promotion_id}/decisions`, {
+      method: 'POST', headers, body: JSON.stringify(decisionBody),
+    })
+    expect(repeated.response.status).toBe(200)
+    expect(repeated.body.promotion.status).toBe('approved')
+    expect((await json('/api/evaluation-cases')).body.cases).toEqual(casesBefore)
+    expect((await json('/api/journey')).body.events).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        event_id: `journey:evaluation-promotion:${created.body.promotion.promotion_id}:proposed`,
+        type: 'evaluation.promotion.proposed', application_state: 'not-enabled',
+      }),
+      expect.objectContaining({
+        event_id: `journey:evaluation-promotion:${created.body.promotion.promotion_id}:decision`,
+        type: 'evaluation.promotion.decided', application_state: 'pending-apply', review_status: 'approved',
+      }),
+    ]))
+  })
+
+  it('returns stable promotion errors for untested drafts and unknown promotion IDs', async () => {
+    const headers = { 'content-type': 'application/json', origin: baseUrl }
+    const template = (await json('/api/evaluation-cases')).body.cases.find(item => item.suite === 'phase45')
+    const saved = await json('/api/evaluation-drafts', {
+      method: 'POST', headers,
+      body: JSON.stringify({
+        kind: 'new', target_suite: 'phase45', actor: 'promotion-author',
+        definition: { ...template.definition, case_id: `XF-promotion-${randomUUID()}` },
+      }),
+    })
+    const untested = await json(`/api/evaluation-drafts/${saved.body.draft_id}/promotions`, {
+      method: 'POST', headers,
+      body: JSON.stringify({ request_id: randomUUID(), actor: 'promotion-author' }),
+    })
+    expect(untested.response.status).toBe(409)
+    expect(untested.body.error).toMatchObject({
+      code: 'DRAFT_REPLAY_REQUIRED', retryable: false,
+      details: { draft_id: saved.body.draft_id, suite: 'phase45' },
+    })
+
+    const unknown = await json('/api/evaluation-promotions/not-a-promotion/decisions', {
+      method: 'POST', headers,
+      body: JSON.stringify({
+        request_id: randomUUID(), decision: 'approved', reviewer: 'promotion-reviewer',
+        expected_promotion_digest: `sha256:${'a'.repeat(64)}`,
+      }),
+    })
+    expect(unknown.response.status).toBe(404)
+    expect(unknown.body.error).toEqual({
+      code: 'EVALUATION_CASE_NOT_FOUND', message: 'Unknown evaluation promotion "not-a-promotion"',
+      retryable: false, details: { promotion_id: 'not-a-promotion' },
+    })
+  })
+
   it('serves retrieval-only suites and complete canonical list/detail case definitions', async () => {
     const catalog = await json('/api/evaluation-suites')
     expect(catalog.response.status).toBe(200)

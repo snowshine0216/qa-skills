@@ -10,6 +10,7 @@ import { createEvaluationCatalog } from './lib/evaluationCatalog.mjs'
 import { createEvaluationDraftStore } from './lib/evaluationDraftStore.mjs'
 import { createEvaluationReplayAdapter } from './lib/evaluationReplayAdapter.mjs'
 import { createEvaluationReplayStore } from './lib/evaluationReplayStore.mjs'
+import { createEvaluationPromotionStore } from './lib/evaluationPromotionStore.mjs'
 import { asEvaluationReadError, EvaluationError, evaluationErrorEnvelope } from './lib/evaluationErrors.mjs'
 import { createGovernanceContext } from './lib/governanceContext.mjs'
 import { governanceGetRoute, governanceMutationRoute } from './lib/governanceRoutes.mjs'
@@ -66,7 +67,7 @@ const routeSegments = pathname => pathname.split('/').filter(Boolean).map(decode
 
 async function createContext({
   roots, syncMode, feedbackRequestOptions = {}, evaluationDraftOptions = {},
-  evaluationReplayOptions = {}, evaluationJobOptions = {},
+  evaluationReplayOptions = {}, evaluationPromotionOptions = {}, evaluationJobOptions = {},
 }) {
   const config = JSON.parse(await readFile(join(roots.configRoot, 'confluence-sources.json'), 'utf8'))
   const configured = config.sources.map(source => ({ source_id: source.id, release: source.pilot_release }))
@@ -105,6 +106,14 @@ async function createContext({
     persistActivity: replayActivity,
     operationLock,
   })
+  const evaluationPromotions = await createEvaluationPromotionStore({
+    ...evaluationPromotionOptions,
+    stateRoot: roots.stateRoot,
+    drafts: evaluationDrafts,
+    replays: evaluationReplays,
+    catalog: evaluations,
+    persistActivity: evaluationPromotionOptions.persistActivity ?? governance.journal.append,
+  })
   const references = createReferenceReader(uniqueReferences([...await artifacts.referenceEntries(), ...await evaluations.referenceEntries()]))
   const registry = await createSyncRunRegistry({ roots, configured, adapter, journal: governance.syncJournal, operationLock })
   const evaluationRegistry = await createEvaluationRunRegistry({ roots, adapter: evaluationAdapter, journal: governance.journal, operationLock })
@@ -126,6 +135,7 @@ async function createContext({
     evaluations,
     evaluationDrafts,
     evaluationReplays,
+    evaluationPromotions,
     artifacts,
     references,
     ...governance,
@@ -207,6 +217,8 @@ async function mutationRoute(request, response, url, parts, context) {
   if (request.method !== 'POST') return json(response, 404, { error: 'Not found' })
   const evaluationRequest = url.pathname === '/api/evaluation-drafts' || url.pathname === '/api/evaluation-replays'
     || (parts[1] === 'evaluation-replays' && parts[3] === 'retry')
+    || (parts[1] === 'evaluation-drafts' && parts[3] === 'promotions')
+    || (parts[1] === 'evaluation-promotions' && parts[3] === 'decisions')
   const evaluationDraftRequest = url.pathname === '/api/evaluation-drafts'
   assertMutation(request, evaluationRequest)
   const body = await readMutationBody(request, {
@@ -227,6 +239,14 @@ async function mutationRoute(request, response, url, parts, context) {
   if (parts[1] === 'evaluation-replays' && parts[3] === 'retry' && parts.length === 4) {
     const result = await context.evaluationReplays.retry(parts[2], body)
     return json(response, result.disposition === 'created' ? 202 : 200, result)
+  }
+  if (parts[1] === 'evaluation-drafts' && parts[3] === 'promotions' && parts.length === 4) {
+    const result = await context.evaluationPromotions.create(parts[2], body)
+    return json(response, result.disposition === 'created' ? 201 : 200, result)
+  }
+  if (parts[1] === 'evaluation-promotions' && parts[3] === 'decisions' && parts.length === 4) {
+    const result = await context.evaluationPromotions.decide(parts[2], body)
+    return json(response, result.disposition === 'created' ? 201 : 200, result)
   }
   if (url.pathname === '/api/sync-runs') {
     if (!exactKeys(body, ['scope']) || body.scope !== 'all-configured-sources') throw new Error('Sync accepts only scope all-configured-sources')
@@ -291,11 +311,11 @@ const resolveServerRoots = testRoots => testRoots ?? createDashboardRoots({ code
 
 export async function startServer({
   testRoots, port = 4319, syncMode = 'cli', feedbackRequestOptions,
-  evaluationDraftOptions, evaluationReplayOptions, evaluationJobOptions,
+  evaluationDraftOptions, evaluationReplayOptions, evaluationPromotionOptions, evaluationJobOptions,
 } = {}) {
   const context = await createContext({
     roots: resolveServerRoots(testRoots), syncMode, feedbackRequestOptions,
-    evaluationDraftOptions, evaluationReplayOptions, evaluationJobOptions,
+    evaluationDraftOptions, evaluationReplayOptions, evaluationPromotionOptions, evaluationJobOptions,
   })
   const server = createServer((request, response) => void handler(request, response, context))
   await new Promise((resolve, reject) => { server.once('error', reject); server.listen(port, '127.0.0.1', resolve) })

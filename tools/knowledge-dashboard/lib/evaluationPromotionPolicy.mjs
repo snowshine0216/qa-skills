@@ -1,0 +1,147 @@
+import { createHash } from 'node:crypto'
+import { definitionDigest } from '../../../skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/lib/evaluationCaseDefinition.mjs'
+import { EvaluationError } from './evaluationErrors.mjs'
+
+const hash = value => createHash('sha256').update(value).digest('hex')
+const safeId = value => typeof value === 'string' && /^[a-zA-Z0-9][a-zA-Z0-9-]{0,127}$/.test(value)
+
+export const promotionPersistenceError = error => error instanceof EvaluationError
+  ? error
+  : new EvaluationError('EVALUATION_PERSISTENCE_FAILED', 'Unable to persist evaluation promotion', {
+      details: { reason: error instanceof Error ? error.message : String(error) },
+    })
+
+export const matchingPromotionReplays = (jobs, draft) => jobs.filter(job =>
+  job.status === 'completed'
+  && job.definition_origin === 'draft'
+  && job.suite === draft.target_suite
+  && job.definition_digest === draft.definition_digest)
+
+export const replayRequired = draft => new EvaluationError(
+  'DRAFT_REPLAY_REQUIRED', `Evaluation draft "${draft.draft_id}" requires a completed replay`, {
+    statusCode: 409,
+    details: {
+      draft_id: draft.draft_id, suite: draft.target_suite,
+      definition_digest: draft.definition_digest,
+    },
+  },
+)
+
+export const staleDraft = (draft, currentDigest) => new EvaluationError(
+  'DRAFT_DIGEST_STALE', `Evaluation draft "${draft.draft_id}" digest is stale`, {
+    statusCode: 409,
+    details: {
+      draft_id: draft.draft_id, expected_digest: draft.definition_digest,
+      current_digest: currentDigest,
+    },
+  },
+)
+
+export const assertDraftDigest = draft => {
+  const currentDigest = definitionDigest(draft.definition)
+  if (draft.schema_version !== 2 || currentDigest !== draft.definition_digest) throw staleDraft(draft, currentDigest)
+}
+
+export const assertDraftMatchesPacket = (draft, packet) => {
+  assertDraftDigest(draft)
+  if (draft.definition_digest !== packet.definition_digest
+    || draft.target_suite !== packet.target_suite || draft.case_id !== packet.case_id) {
+    throw staleDraft({ ...draft, definition_digest: packet.definition_digest }, draft.definition_digest)
+  }
+}
+
+export const assertDraftBinding = (draft, expected) => {
+  assertDraftDigest(draft)
+  if (draft.definition_digest !== expected.definition_digest
+    || draft.target_suite !== expected.target_suite || draft.case_id !== expected.case_id) {
+    throw staleDraft({ ...draft, definition_digest: expected.definition_digest }, draft.definition_digest)
+  }
+}
+
+export const currentGoverned = async (catalog, draft) => {
+  const cases = (await catalog.list()).cases
+  if (draft.kind === 'new') {
+    if (cases.some(item => item.case_id === draft.case_id)) {
+      throw new EvaluationError('NEW_CASE_ID_COLLISION', `Evaluation case ID "${draft.case_id}" already exists`, {
+        statusCode: 409, details: { case_id: draft.case_id },
+      })
+    }
+    return null
+  }
+  const governed = cases.find(item => item.case_id === draft.base_case_id && item.suite === draft.target_suite) ?? null
+  if (governed?.definition_digest !== draft.base_case_digest) {
+    throw new EvaluationError('GOVERNED_BASE_STALE', `Governed evaluation case "${draft.base_case_id}" has changed`, {
+      statusCode: 409,
+      details: {
+        case_id: draft.base_case_id, expected_digest: draft.base_case_digest,
+        current_digest: governed?.definition_digest ?? null,
+      },
+    })
+  }
+  return governed
+}
+
+export const definitionClaimName = draft => `evaluation-promotion-${hash(`${draft.target_suite}\u0000${draft.definition_digest}`)}`
+export const requestClaimName = requestId => `evaluation-promotion-request-${hash(requestId)}`
+export const decisionClaimName = promotionId => `evaluation-promotion-decision-${hash(promotionId)}`
+export const createEffect = (draftId, request) => Object.freeze({
+  kind: 'create', draft_id: draftId, actor: request.actor,
+})
+export const decisionEffect = (promotionId, request) => Object.freeze({
+  kind: 'decision', promotion_id: promotionId, decision: request.decision,
+  reviewer: request.reviewer, reason: request.reason,
+  expected_promotion_digest: request.expected_promotion_digest,
+})
+export const samePromotionEffect = (left, right) => JSON.stringify(left) === JSON.stringify(right)
+
+export const requestConflict = requestId => new EvaluationError(
+  'EVALUATION_REQUEST_ID_REUSED', 'Evaluation promotion request ID already exists with different input', {
+    statusCode: 409, details: { request_id: requestId },
+  },
+)
+export const promotionAlreadyExists = packet => new EvaluationError(
+  'PROMOTION_ALREADY_EXISTS', 'An effective promotion already exists for this evaluation definition', {
+    statusCode: 409,
+    details: {
+      promotion_id: packet.promotion_id, suite: packet.target_suite,
+      definition_digest: packet.definition_digest,
+    },
+  },
+)
+export const unknownPromotion = promotionId => new EvaluationError(
+  'EVALUATION_CASE_NOT_FOUND', `Unknown evaluation promotion "${promotionId}"`, {
+    statusCode: 404, details: { promotion_id: promotionId },
+  },
+)
+export const stalePromotionDigest = (packet, expected) => new EvaluationError(
+  'PROMOTION_DIGEST_STALE', `Evaluation promotion "${packet.promotion_id}" digest is stale`, {
+    statusCode: 409,
+    details: {
+      promotion_id: packet.promotion_id, expected_digest: expected,
+      current_digest: packet.promotion_digest,
+    },
+  },
+)
+export const terminalDecision = (packet, decision) => new EvaluationError(
+  'PROMOTION_DECISION_TERMINAL', `Evaluation promotion "${packet.promotion_id}" already has a terminal decision`, {
+    statusCode: 409, details: { promotion_id: packet.promotion_id, decision: decision.decision },
+  },
+)
+export const confinedPromotionId = value => {
+  if (!safeId(value)) throw promotionPersistenceError(new Error('Promotion identity is not a confined opaque ID'))
+  return value
+}
+export const isSafePromotionId = safeId
+
+export const validatePromotionRequestRecord = record => {
+  if (!record || typeof record !== 'object' || Array.isArray(record)) {
+    throw new Error('Persisted evaluation promotion request is invalid: record must be an object')
+  }
+  if (record.schema_version !== 1 || !safeId(record.promotion_id)) {
+    throw new Error('Persisted evaluation promotion request is invalid: promotion_id')
+  }
+  if (!['create', 'decision'].includes(record.effect?.kind)) {
+    throw new Error('Persisted evaluation promotion request is invalid: effect')
+  }
+  return record
+}
