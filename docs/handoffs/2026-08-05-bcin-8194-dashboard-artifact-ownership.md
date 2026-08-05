@@ -21,8 +21,8 @@ Fix the error-analysis dashboard so every BCIN-8194 artifact is shown under its 
 
 ## Environment & ports
 
-- Existing dashboard: `http://127.0.0.1:4317/` (left untouched during verification).
-- Stage 1 verification server: `http://127.0.0.1:4318/`, using main root `/Users/xuyin/Documents/Repository/qa-skills`.
+- Landed dashboard: `http://127.0.0.1:4317/`, restarted from clean `main` at `117e770a266343952c0dc2936e302edb9a230e3e` (`VERSION 0.16.23.0`).
+- Temporary verification servers were stopped after the landed 4317 check.
 - Archived run, read only: `/Users/xuyin/Documents/Repository/qa-skills/output/qa-plan-orchestrator/BCIN-8194/runs/20260804T150842Z-d00df121`.
 - Dependencies were absent initially; `npm ci` installed them. The initial `npm test` setup failure was Vitest exit 127 plus a missing isolation module, not a product failure.
 
@@ -56,10 +56,12 @@ Fix the error-analysis dashboard so every BCIN-8194 artifact is shown under its 
 - [x] Historical Phase 6 attempt 3 remains `unknown_runtime` in the API and renders `dispatch receipt missing · model unknown`; no model was reconstructed from current profiles.
 - [x] Stage 3 visual evidence — `output/playwright/bcin-8194-dashboard-artifact-ownership/s3-desktop-complete.png`, `s3-mobile-complete.png`, `s3-historical-runtime-unknown.png`, and `s3-runtime-provenance.png`; final console count was zero errors and zero warnings.
 - [x] Stage 3 landed directly in `main` through PR #645 at merge commit `cd5a0e8eb225c28c73306e46a8020139ed88b038`.
+- [x] Live 4317 landed-revision acceptance — `source:on_disk`, completeness pass, 196 artifacts, zero undeclared, zero missing, and executable acceptance `{ "ok": true, "failures": [] }`.
+- [x] Headed live interaction — opened the exact BCIN-8194 run, expanded Phase 6, and observed `dispatch receipt missing · model unknown`; evidence is `output/playwright/bcin-8194-dashboard-artifact-ownership/s3-live-4317-runtime-unknown.png`. The only console entry was the pre-existing favicon 404.
 
-## Remaining (ordered)
+## Remaining
 
-- [ ] Restart port 4317 from the landed revision and verify the exact archived run one final time.
+- None. All three implementation stages, the durable landing record, and the live 4317 deployment check are complete.
 
 ## Deviations
 
@@ -86,5 +88,5 @@ Fix the error-analysis dashboard so every BCIN-8194 artifact is shown under its 
 ## Next command to run
 
 ```bash
-git diff --check && git status --short
+curl -fsS http://127.0.0.1:4317/api/run/qa-plan-orchestrator/BCIN-8194/20260804T150842Z-d00df121 | jq '.detail.artifact_totals, .detail.completeness.verdict'
 ```
