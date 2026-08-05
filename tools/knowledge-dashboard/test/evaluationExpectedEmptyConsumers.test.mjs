@@ -2,7 +2,7 @@ import { resolve } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import { normalizeEvaluationCaseDefinition } from '../../../skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/lib/evaluationCaseDefinition.mjs'
 import { createEvaluationCatalog } from '../lib/evaluationCatalog.mjs'
-import { createSupportModalController } from '../static/supportModalController.js'
+import { createEvaluationLifecycleController } from '../static/evaluationLifecycleController.js'
 
 const repoRoot = resolve(import.meta.dirname, '..', '..', '..')
 const createCatalog = () => createEvaluationCatalog({
@@ -14,25 +14,38 @@ const createCatalog = () => createEvaluationCatalog({
 
 const createHarness = async () => {
   const evaluationCatalog = await createCatalog().list()
-  const saveEvaluationDraft = vi.fn(async body => ({
-    draft_id: `draft-${body.definition.case_id}`, case_id: body.definition.case_id, enabled: false,
-  }))
+  let saved
+  const saveEvaluationDraft = vi.fn(async body => {
+    saved = {
+      draft_id: `draft-${body.definition.case_id}`, case_id: body.definition.case_id,
+      base_case_id: body.base_case_id,
+      target_suite: body.target_suite ?? (body.definition.case_id.startsWith('P0-') ? 'phase0' : 'phase45'),
+      definition: body.definition, definition_digest: `sha256:${'a'.repeat(64)}`, enabled: false,
+    }
+    return saved
+  })
   let state = { evaluationCatalog, modalStack: [], error: '', errorSource: '' }
-  const controller = createSupportModalController({
-    api: { saveEvaluationDraft }, getState: () => state, setState: next => { state = next },
-    draw: vi.fn(), activateModal: vi.fn(), document: { querySelector: vi.fn(() => null) }, window: { scrollY: 0 },
+  const controller = createEvaluationLifecycleController({
+    api: {
+      saveEvaluationDraft, evaluationDrafts: async () => ({ drafts: saved ? [saved] : [] }),
+      evaluationReplays: async () => ({ jobs: [] }), evaluationPromotions: async () => ({ promotions: [] }),
+      evaluationCase: caseId => createCatalog().dossier(caseId),
+    },
+    getState: () => state, setState: next => { state = next }, draw: vi.fn(), activateModal: vi.fn(),
+    document: { querySelector: vi.fn(() => null) },
+    window: { scrollY: 0, requestAnimationFrame: operation => operation() }, randomUUID: () => 'instance-1',
   })
   return { controller, saveEvaluationDraft, getState: () => state }
 }
 
 const completeNewDraft = (controller, getState, expectedEmpty) => {
-  controller.showEvaluationDraft({ id: 'add-evaluation-case' })
-  controller.updateEvaluationDraft('suite', 'phase45')
-  controller.updateEvaluationDraft('case_id', 'XF-new-expected-empty')
-  controller.updateEvaluationDraft('query', 'valid query with no eligible patterns')
-  controller.updateEvaluationDraft('expected_result', 'Return an explicit empty result.')
-  controller.updateEvaluationDraft('required_positives', '')
-  controller.updateEvaluationDraft('hard_negatives', 'xf:empty-candidate')
+  controller.showDraft({ id: 'add-evaluation-case' })
+  controller.updateDraft('suite', 'phase45')
+  controller.updateDraft('case_id', 'XF-new-expected-empty')
+  controller.updateDraft('query', 'valid query with no eligible patterns')
+  controller.updateDraft('expected_result', 'Return an explicit empty result.')
+  controller.updateDraft('required_positives', '')
+  controller.updateDraft('hard_negatives', 'xf:empty-candidate')
   const advanced = {
     ...JSON.parse(getState().modalStack.at(-1).draft.advanced),
     evidence_fixture: 'Expected-empty fixture', required_negatives: 'Weak unrelated candidate.',
@@ -42,19 +55,19 @@ const completeNewDraft = (controller, getState, expectedEmpty) => {
     ...(expectedEmpty === undefined ? {} : { expected_empty: expectedEmpty }),
   }
   if (expectedEmpty === undefined) delete advanced.expected_empty
-  controller.updateEvaluationDraft('advanced', JSON.stringify(advanced, null, 2))
+  controller.updateDraft('advanced', JSON.stringify(advanced, null, 2))
 }
 
 describe('expected-empty evaluation draft consumers', () => {
   it('saves a governed expected-empty edit with an intentionally blank positives field', async () => {
     const { controller, saveEvaluationDraft, getState } = await createHarness()
     const row = getState().evaluationCatalog.cases.find(item => item.case_id === 'P0-sparse-net-new')
-    controller.showEvaluationDraft({ id: 'expected-empty-trigger' }, row.case_id)
+    controller.showDraft({ id: 'expected-empty-trigger' }, row.case_id)
 
     expect(getState().modalStack.at(-1).draft.required_positives).toBe('')
     expect(getState().modalStack.at(-1).canSave).toBe(true)
-    controller.updateEvaluationDraft('query', 'edited expected-empty query')
-    await controller.saveEvaluationDraft()
+    controller.updateDraft('query', 'edited expected-empty query')
+    await controller.saveDraft()
 
     const request = saveEvaluationDraft.mock.calls[0][0]
     expect(request).toMatchObject({
@@ -69,7 +82,7 @@ describe('expected-empty evaluation draft consumers', () => {
     completeNewDraft(controller, getState, true)
 
     expect(getState().modalStack.at(-1).canSave).toBe(true)
-    await controller.saveEvaluationDraft()
+    await controller.saveDraft()
 
     const request = saveEvaluationDraft.mock.calls[0][0]
     expect(request).toMatchObject({
@@ -77,7 +90,7 @@ describe('expected-empty evaluation draft consumers', () => {
       definition: { case_id: 'XF-new-expected-empty', expected_empty: true, positives: [] },
     })
     expect(() => normalizeEvaluationCaseDefinition('phase45', request.definition)).not.toThrow()
-    expect(getState().modalStack.at(-1).saved).toMatchObject({ enabled: false })
+    expect(getState().modalStack.at(-1)).toMatchObject({ id: 'evaluation-lifecycle', savedDraftId: 'draft-XF-new-expected-empty' })
   })
 
   it.each([
@@ -88,7 +101,7 @@ describe('expected-empty evaluation draft consumers', () => {
     completeNewDraft(controller, getState, expectedEmpty)
 
     expect(getState().modalStack.at(-1).canSave).toBe(false)
-    await controller.saveEvaluationDraft()
+    await controller.saveDraft()
 
     expect(saveEvaluationDraft).not.toHaveBeenCalled()
     expect(getState().modalStack.at(-1)).toMatchObject({
@@ -99,10 +112,10 @@ describe('expected-empty evaluation draft consumers', () => {
   it('keeps malformed Advanced JSON disabled and rejects submission', async () => {
     const { controller, saveEvaluationDraft, getState } = await createHarness()
     completeNewDraft(controller, getState, true)
-    controller.updateEvaluationDraft('advanced', '{"expected_empty":true')
+    controller.updateDraft('advanced', '{"expected_empty":true')
 
     expect(getState().modalStack.at(-1).canSave).toBe(false)
-    await controller.saveEvaluationDraft()
+    await controller.saveDraft()
 
     expect(saveEvaluationDraft).not.toHaveBeenCalled()
     expect(getState().modalStack.at(-1)).toMatchObject({

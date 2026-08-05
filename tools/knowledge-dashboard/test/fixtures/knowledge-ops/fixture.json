@@ -33,6 +33,48 @@
       { "id": "retrieval-all", "paths": ["evaluation/phase0.json", "evaluation/phase45.json"] },
       { "id": "phase0", "path": "evaluation/phase0.json" },
       { "id": "phase45", "path": "evaluation/phase45.json" }
-    ]
+    ],
+    "lifecycle": {
+      "governed": {
+        "case_id": "XF-BCIN-8211-error-dismiss",
+        "suite": "phase45",
+        "definition_digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "draft": {
+        "draft_id": "draft-xf-001",
+        "case_id": "XF-BCIN-8211-error-dismiss",
+        "target_suite": "phase45",
+        "definition_digest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "enabled": false,
+        "application_state": "not-enabled"
+      },
+      "replays": [
+        {
+          "run_id": "eval-phase45-governed-001",
+          "definition_origin": "governed",
+          "suite": "phase45",
+          "definition_digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "status": "completed",
+          "passed": true
+        },
+        {
+          "run_id": "eval-phase45-draft-001",
+          "definition_origin": "draft",
+          "draft_id": "draft-xf-001",
+          "suite": "phase45",
+          "definition_digest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "status": "completed",
+          "passed": false
+        }
+      ],
+      "promotion": {
+        "promotion_id": "promotion-xf-001",
+        "draft_id": "draft-xf-001",
+        "definition_digest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "promotion_digest": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        "status": "approved",
+        "application_state": "pending-apply"
+      }
+    }
   }
 }

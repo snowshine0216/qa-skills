@@ -2,7 +2,7 @@ import { resolve } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import { normalizeEvaluationCaseDefinition } from '../../../skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/lib/evaluationCaseDefinition.mjs'
 import { createEvaluationCatalog } from '../lib/evaluationCatalog.mjs'
-import { createSupportModalController } from '../static/supportModalController.js'
+import { createEvaluationLifecycleController } from '../static/evaluationLifecycleController.js'
 import { evaluation } from '../static/renderEvaluation.js'
 import { renderModal } from '../static/renderModal.js'
 
@@ -13,6 +13,11 @@ const createCatalog = () => createEvaluationCatalog({
   evaluationRoot: resolve(repoRoot, 'output', 'absent-evaluation-consumer'),
   stateRoot: resolve(repoRoot, 'output', 'absent-evaluation-consumer-state'),
 })
+const browserWindow = { scrollY: 0, requestAnimationFrame: operation => operation() }
+const emptyCatalogApis = Object.freeze({
+  evaluationDrafts: async () => ({ drafts: [] }), evaluationReplays: async () => ({ jobs: [] }),
+  evaluationPromotions: async () => ({ promotions: [] }),
+})
 
 describe('evaluation catalog consumers', () => {
   it('renders current list, detail, and draft initialization from canonical catalog records', async () => {
@@ -20,24 +25,24 @@ describe('evaluation catalog consumers', () => {
     const row = catalog.cases.find(item => item.case_id === 'P0-document-object')
     const detail = await createCatalog().dossier('XF-BCIN-8211-error-dismiss')
 
-    const listHtml = evaluation({ evaluationCatalog: catalog, evaluationJob: null, evalRuns: [] })
+    const listHtml = evaluation({ evaluationCatalog: catalog, evaluationDrafts: [], evaluationJob: null, evalRuns: [] })
     expect(listHtml).toContain('All retrieval')
     expect(listHtml).toContain('microstrategy document prompt layout')
     expect(listHtml).toContain('Retrieve document-specific knowledge.')
     expect(listHtml).not.toContain('undefined')
 
-    const detailHtml = renderModal({ modalStack: [{ id: 'evaluation-case', dossier: detail }] })
+    const detailHtml = renderModal({ modalStack: [{ id: 'evaluation-lifecycle', dossier: detail, drafts: [], replays: [], promotions: [] }] })
     expect(detailHtml).toContain('recoverable error dialog dismiss re-entry loading')
     expect(detailHtml).toContain('Retrieve error-dialog dismissal and re-entry pattern.')
     expect(detailHtml).toContain('evaluation/phase45-retrieval.json')
     expect(detailHtml).not.toContain('undefined')
 
     let state = { evaluationCatalog: catalog, modalStack: [], error: '', errorSource: '' }
-    const controller = createSupportModalController({
+    const controller = createEvaluationLifecycleController({
       api: {}, getState: () => state, setState: next => { state = next }, draw: vi.fn(), activateModal: vi.fn(),
-      document: { querySelector: vi.fn(() => null) }, window: { scrollY: 0 },
+      document: { querySelector: vi.fn(() => null) }, window: browserWindow, randomUUID: () => 'instance-1',
     })
-    controller.showEvaluationDraft({ id: 'case-trigger' }, row.case_id)
+    controller.showDraft({ id: 'case-trigger' }, row.case_id)
     expect(state.modalStack.at(-1).draft).toMatchObject({
       case_id: 'P0-document-object', suite: 'phase0', query: 'microstrategy document prompt layout',
       dataset: 'knowledge/inventory/artifacts.json', expected_result: 'Retrieve document-specific knowledge.',
@@ -51,20 +56,21 @@ describe('evaluation catalog consumers', () => {
   it('submits an exact edit union while preserving untouched evaluator fields', async () => {
     const catalog = await createCatalog().list()
     const row = catalog.cases.find(item => item.case_id === 'P0-document-object')
-    const saveEvaluationDraft = vi.fn(async body => ({ draft_id: 'draft-001', case_id: body.definition.case_id }))
+    const saved = { draft_id: 'draft-001', case_id: row.case_id, base_case_id: row.case_id, target_suite: 'phase0' }
+    const saveEvaluationDraft = vi.fn(async () => saved)
     let state = { evaluationCatalog: catalog, modalStack: [], error: '', errorSource: '' }
-    const controller = createSupportModalController({
-      api: { saveEvaluationDraft }, getState: () => state, setState: next => { state = next },
-      draw: vi.fn(), activateModal: vi.fn(), document: { querySelector: vi.fn(() => null) }, window: { scrollY: 0 },
+    const controller = createEvaluationLifecycleController({
+      api: { ...emptyCatalogApis, saveEvaluationDraft, evaluationCase: async () => createCatalog().dossier(row.case_id) }, getState: () => state, setState: next => { state = next },
+      draw: vi.fn(), activateModal: vi.fn(), document: { querySelector: vi.fn(() => null) }, window: browserWindow, randomUUID: () => 'instance-1',
     })
-    controller.showEvaluationDraft({ id: 'case-trigger' }, row.case_id)
+    controller.showDraft({ id: 'case-trigger' }, row.case_id)
     const editHtml = renderModal(state)
     expect(editHtml).toMatch(/id="eval-draft-case_id"[^>]*readonly/)
     expect(editHtml).toContain('knowledge/inventory/artifacts.json')
     expect(editHtml).not.toContain('id="eval-draft-dataset"')
-    controller.updateEvaluationDraft('query', 'edited complete query')
+    controller.updateDraft('query', 'edited complete query')
 
-    await controller.saveEvaluationDraft()
+    await controller.saveDraft()
 
     expect(saveEvaluationDraft).toHaveBeenCalledWith({
       kind: 'edit', base_case_id: row.case_id, expected_base_digest: row.definition_digest,
@@ -83,16 +89,14 @@ describe('evaluation catalog consumers', () => {
   it('starts new cases from neutral suite templates and blocks incomplete saves', async () => {
     const catalog = await createCatalog().list()
     for (const suite of ['phase0', 'phase45']) {
-      const saveEvaluationDraft = vi.fn(async body => ({
-        draft_id: `draft-${suite}`, case_id: body.definition.case_id, enabled: false,
-      }))
+      const saveEvaluationDraft = vi.fn()
       let state = { evaluationCatalog: catalog, modalStack: [], error: '', errorSource: '' }
-      const controller = createSupportModalController({
-        api: { saveEvaluationDraft }, getState: () => state, setState: next => { state = next },
-        draw: vi.fn(), activateModal: vi.fn(), document: { querySelector: vi.fn(() => null) }, window: { scrollY: 0 },
+      const controller = createEvaluationLifecycleController({
+        api: { ...emptyCatalogApis, saveEvaluationDraft }, getState: () => state, setState: next => { state = next },
+        draw: vi.fn(), activateModal: vi.fn(), document: { querySelector: vi.fn(() => null) }, window: browserWindow, randomUUID: () => 'instance-1',
       })
-      controller.showEvaluationDraft({ id: 'add-evaluation-case' })
-      if (suite === 'phase45') controller.updateEvaluationDraft('suite', suite)
+      controller.showDraft({ id: 'add-evaluation-case' })
+      if (suite === 'phase45') controller.updateDraft('suite', suite)
       const initial = state.modalStack.at(-1)
       expect(initial.canSave).toBe(false)
       expect(initial.draft).toMatchObject({ case_id: '', query: '', expected_result: '', required_positives: '', hard_negatives: '' })
@@ -100,7 +104,7 @@ describe('evaluation catalog consumers', () => {
       expect(initial.draft.advanced).not.toContain('XF-BCIN-8211-error-dismiss')
       expect(initial.draft.advanced).not.toContain('knowledge:document')
       expect(initial.draft.advanced).not.toContain('xf:error-dismiss')
-      await controller.saveEvaluationDraft()
+      await controller.saveDraft()
       expect(saveEvaluationDraft).not.toHaveBeenCalled()
     }
   })
@@ -108,21 +112,23 @@ describe('evaluation catalog consumers', () => {
   it('saves complete neutral Phase 0 and Phase 4.5 definitions as inactive drafts', async () => {
     const catalog = await createCatalog().list()
     for (const suite of ['phase0', 'phase45']) {
-      const saveEvaluationDraft = vi.fn(async body => ({
-        draft_id: `draft-${suite}`, case_id: body.definition.case_id, enabled: false,
-      }))
-      let state = { evaluationCatalog: catalog, modalStack: [], error: '', errorSource: '' }
-      const controller = createSupportModalController({
-        api: { saveEvaluationDraft }, getState: () => state, setState: next => { state = next },
-        draw: vi.fn(), activateModal: vi.fn(), document: { querySelector: vi.fn(() => null) }, window: { scrollY: 0 },
+      let saved
+      const saveEvaluationDraft = vi.fn(async body => {
+        saved = { schema_version: 2, draft_id: `draft-${suite}`, case_id: body.definition.case_id, target_suite: suite, definition: body.definition, definition_digest: `sha256:${'a'.repeat(64)}`, enabled: false, application_state: 'not-enabled', is_latest: true }
+        return saved
       })
-      controller.showEvaluationDraft({ id: 'add-evaluation-case' })
-      if (suite === 'phase45') controller.updateEvaluationDraft('suite', suite)
-      controller.updateEvaluationDraft('case_id', suite === 'phase0' ? 'P0-new-browser' : 'XF-new-browser')
-      controller.updateEvaluationDraft('query', `${suite} complete browser query`)
-      controller.updateEvaluationDraft('expected_result', `${suite} expected retrieval behavior`)
-      controller.updateEvaluationDraft('required_positives', `${suite}:positive`)
-      controller.updateEvaluationDraft('hard_negatives', `${suite}:negative`)
+      let state = { evaluationCatalog: catalog, modalStack: [], error: '', errorSource: '' }
+      const controller = createEvaluationLifecycleController({
+        api: { ...emptyCatalogApis, saveEvaluationDraft, evaluationDrafts: async () => ({ drafts: saved ? [saved] : [] }) }, getState: () => state, setState: next => { state = next },
+        draw: vi.fn(), activateModal: vi.fn(), document: { querySelector: vi.fn(() => null) }, window: browserWindow, randomUUID: () => 'instance-1',
+      })
+      controller.showDraft({ id: 'add-evaluation-case' })
+      if (suite === 'phase45') controller.updateDraft('suite', suite)
+      controller.updateDraft('case_id', suite === 'phase0' ? 'P0-new-browser' : 'XF-new-browser')
+      controller.updateDraft('query', `${suite} complete browser query`)
+      controller.updateDraft('expected_result', `${suite} expected retrieval behavior`)
+      controller.updateDraft('required_positives', `${suite}:positive`)
+      controller.updateDraft('hard_negatives', `${suite}:negative`)
       const complete = {
         ...JSON.parse(state.modalStack.at(-1).draft.advanced),
         evidence_fixture: `${suite} neutral operator fixture`, required_negatives: `${suite} negative must not rank`,
@@ -133,20 +139,20 @@ describe('evaluation catalog consumers', () => {
           { artifact_id: `${suite}:negative`, label: 'negative', search_text: 'unrelated evidence' },
         ],
       }
-      controller.updateEvaluationDraft('advanced', JSON.stringify(complete, null, 2))
+      controller.updateDraft('advanced', JSON.stringify(complete, null, 2))
       expect(state.modalStack.at(-1).canSave).toBe(true)
 
       const modalHtml = renderModal(state)
       expect(modalHtml).toContain('Advanced evaluator JSON')
       expect(modalHtml).not.toContain('Golden plans')
       expect(modalHtml).not.toContain('id="eval-draft-dataset"')
-      await controller.saveEvaluationDraft()
+      await controller.saveDraft()
 
       const request = saveEvaluationDraft.mock.calls[0][0]
       expect(request).toMatchObject({ kind: 'new', target_suite: suite, actor: 'local-operator' })
       expect(() => normalizeEvaluationCaseDefinition(suite, request.definition)).not.toThrow()
       expect(request.definition.case_id).toBe(suite === 'phase0' ? 'P0-new-browser' : 'XF-new-browser')
-      expect(state.modalStack.at(-1).saved).toMatchObject({ enabled: false })
+      expect(state.modalStack.at(-1)).toMatchObject({ id: 'evaluation-lifecycle', drafts: [expect.objectContaining({ enabled: false })] })
     }
   })
 })

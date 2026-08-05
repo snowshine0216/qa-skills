@@ -65,6 +65,7 @@ test.afterAll(async () => {
 test.beforeEach(async ({ page }, testInfo) => {
   await fixture.resetReviewState()
   await fixture.resetSyncState()
+  await fixture.resetEvaluationState()
   const theme = testInfo.project.metadata.theme ?? 'dark'
   await page.addInitScript(selected => {
     if (sessionStorage.getItem('knowledge-ops-theme-seeded')) return
@@ -697,31 +698,42 @@ test('PW-EVAL-008 focuses inline required validation for a new case draft', asyn
   await openEvaluations(page)
   await page.getByRole('button', { name: 'Add evaluation case' }).click()
   await expect(page.getByRole('textbox', { name: 'Case ID' })).toBeFocused()
-  await expect(page.getByRole('button', { name: 'Save disabled draft' })).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Save inactive draft' })).toBeDisabled()
   const advanced = await page.getByRole('textbox', { name: 'Advanced evaluator JSON' }).inputValue()
   expect(advanced).not.toMatch(/P0-document-object|XF-BCIN-8211-error-dismiss|knowledge:document|xf:error-dismiss/)
 })
 
-test('PW-EVAL-009 prefills every governed field when editing as a disabled draft', async ({ page }) => {
+test('PW-EVAL-009 prefills every governed field when editing as an inactive draft', async ({ page }) => {
   const dialog = await openPhase45Dossier(page)
   await dialog.getByRole('button', { name: 'Edit as draft' }).click()
   await expect(page.getByRole('textbox', { name: 'Case ID' })).toHaveValue('XF-BCIN-8211-error-dismiss')
   await expect(page.getByRole('textbox', { name: 'Case ID' })).toHaveAttribute('readonly', '')
+  await expect(page.getByRole('combobox', { name: 'Suite', exact: true })).toBeDisabled()
   await expect(page.getByRole('dialog', { name: 'Edit evaluation case' }).getByText('knowledge/cross-functional/', { exact: true })).toBeVisible()
   await expect(page.getByRole('textbox', { name: 'Query' })).toContainText('inline error can be dismissed')
   await expect(page.getByRole('textbox', { name: 'Required positives' })).toHaveValue('xf:error-dismiss')
   await expect(page.getByRole('textbox', { name: 'Hard negatives' })).toHaveValue('xf:upload-security')
 })
 
-test('PW-EVAL-010 saves a valid draft as explicitly not enabled and does not claim it will run', async ({ page }, testInfo) => {
+test('PW-EVAL-010 saves without replay and offers separate governed and draft replay controls', async ({ page }, testInfo) => {
+  let replayRequests = 0
+  await page.route('**/api/evaluation-replays', async route => {
+    if (route.request().method() === 'POST') replayRequests += 1
+    await route.continue()
+  })
   const dialog = await openPhase45Dossier(page)
   await dialog.getByRole('button', { name: 'Edit as draft' }).click()
   await page.getByRole('textbox', { name: 'Query' }).fill('edited inline error dismissal query')
-  await page.getByRole('button', { name: 'Save disabled draft' }).click()
+  await page.getByRole('button', { name: 'Save inactive draft' }).click()
   const saved = page.getByRole('dialog', { name: 'XF-BCIN-8211-error-dismiss' })
-  await expect(saved).toContainText('Not enabled')
-  await expect(saved).toContainText('will not run automatically')
+  await expect(saved).toContainText('Inactive draft')
+  await expect(saved).toContainText('no effective change')
+  await expect(saved).toContainText('does not replay automatically')
+  await expect(saved.getByRole('button', { name: 'Replay draft' })).toBeVisible()
+  await expect(saved.getByRole('button', { name: 'Replay governed case' })).toBeVisible()
+  await expect(saved.getByRole('button', { name: 'Propose for review' })).toBeDisabled()
   await expect(saved).not.toContainText(/queued to run|will run automatically/i)
+  expect(replayRequests).toBe(0)
   await capture(page, 'production', 'stage-5-evaluation-draft', testInfo.project.name, { fullPage: false })
 })
 
@@ -753,12 +765,12 @@ for (const candidate of [
       ],
     }, null, 2))
     await expect(advancedField).toHaveValue(new RegExp(candidate.suiteField))
-    await expect(dialog.getByRole('button', { name: 'Save disabled draft' })).toBeEnabled()
-    await dialog.getByRole('button', { name: 'Save disabled draft' }).click()
+    await expect(dialog.getByRole('button', { name: 'Save inactive draft' })).toBeEnabled()
+    await dialog.getByRole('button', { name: 'Save inactive draft' }).click()
 
     const saved = page.getByRole('dialog', { name: candidate.caseId })
-    await expect(saved).toContainText('Not enabled')
-    await expect(saved).toContainText('will not run automatically')
+    await expect(saved).toContainText('Inactive draft')
+    await expect(saved).toContainText('does not replay automatically')
     const response = await page.request.get(`${productionUrl}/api/evaluation-drafts`)
     const record = (await response.json()).drafts.find(item => item.case_id === candidate.caseId)
     expect(record).toMatchObject({
@@ -785,12 +797,12 @@ test('PW-EVAL-013 saves a governed expected-empty edit with blank required posit
   const draft = page.getByRole('dialog', { name: 'Edit evaluation case' })
   await expect(draft.getByRole('textbox', { name: 'Required positives' })).toHaveValue('')
   await expect(draft.getByRole('textbox', { name: 'Advanced evaluator JSON' })).toHaveValue(/"expected_empty": true/)
-  await expect(draft.getByRole('button', { name: 'Save disabled draft' })).toBeEnabled()
+  await expect(draft.getByRole('button', { name: 'Save inactive draft' })).toBeEnabled()
   await draft.getByRole('textbox', { name: 'Query' }).fill('edited governed expected-empty query')
-  await draft.getByRole('button', { name: 'Save disabled draft' }).click()
+  await draft.getByRole('button', { name: 'Save inactive draft' }).click()
 
   const saved = page.getByRole('dialog', { name: 'P0-empty-result' })
-  await expect(saved).toContainText('Not enabled')
+  await expect(saved).toContainText('Inactive draft')
   const response = await page.request.get(`${productionUrl}/api/evaluation-drafts`)
   const record = (await response.json()).drafts.find(item => item.case_id === 'P0-empty-result')
   expect(record).toMatchObject({
@@ -819,17 +831,134 @@ test('PW-EVAL-014 saves a complete new expected-empty case with blank required p
   }, null, 2))
 
   await expect(dialog.getByRole('textbox', { name: 'Required positives' })).toHaveValue('')
-  await expect(dialog.getByRole('button', { name: 'Save disabled draft' })).toBeEnabled()
-  await dialog.getByRole('button', { name: 'Save disabled draft' }).click()
+  await expect(dialog.getByRole('button', { name: 'Save inactive draft' })).toBeEnabled()
+  await dialog.getByRole('button', { name: 'Save inactive draft' }).click()
 
   const saved = page.getByRole('dialog', { name: 'XF-new-expected-empty' })
-  await expect(saved).toContainText('Not enabled')
+  await expect(saved).toContainText('Inactive draft')
   const response = await page.request.get(`${productionUrl}/api/evaluation-drafts`)
   const record = (await response.json()).drafts.find(item => item.case_id === 'XF-new-expected-empty')
   expect(record).toMatchObject({
     schema_version: 2, kind: 'new', target_suite: 'phase45', enabled: false, completeness: 'complete',
     definition: { expected_empty: true, positives: [] },
   })
+})
+
+test('PW-EVAL-015 replays governed and draft definitions as separate persisted evidence', async ({ page }, testInfo) => {
+  const dossier = await openPhase45Dossier(page)
+  await expect(dossier.getByRole('button', { name: 'Replay governed case' })).toBeVisible()
+  await dossier.getByRole('button', { name: 'Replay governed case' }).click()
+  await expect(dossier.locator('.evaluation-replay-result').filter({ hasText: 'Governed definition' })).toContainText('Completed', { timeout: 10_000 })
+
+  await dossier.getByRole('button', { name: 'Edit as draft' }).click()
+  await page.getByRole('textbox', { name: 'Query' }).fill('edited replay provenance query')
+  await page.getByRole('button', { name: 'Save inactive draft' }).click()
+  const lifecycle = page.getByRole('dialog', { name: 'XF-BCIN-8211-error-dismiss' })
+  await lifecycle.getByRole('button', { name: 'Replay draft' }).click()
+  const draftResult = lifecycle.locator('.evaluation-replay-result').filter({ hasText: 'Draft definition' })
+  await expect(draftResult).toContainText('Completed', { timeout: 10_000 })
+  await expect(draftResult).toContainText('Phase 4.5')
+  await expect(draftResult).toContainText(/sha256:[a-f0-9]{64}/)
+  await expect(draftResult).toContainText(/eval-phase45-/)
+  await expect(draftResult).toContainText(/Passed|Failed/)
+
+  const jobs = await page.request.get(`${productionUrl}/api/evaluation-replays`).then(response => response.json())
+  expect(jobs.jobs.map(job => job.definition_origin).toSorted()).toEqual(['draft', 'governed'])
+  expect(jobs.jobs.every(job => (
+    job.status === 'completed'
+    && typeof job.passed === 'boolean'
+    && /^sha256:[a-f0-9]{64}$/.test(job.definition_digest)
+  ))).toBe(true)
+  await capture(page, 'production', 'stage-3-evaluation-replay-provenance', testInfo.project.name, { fullPage: false })
+})
+
+test('PW-EVAL-016 gates promotion on matching completed draft replay then approves as pending apply', async ({ page }, testInfo) => {
+  const dossier = await openPhase45Dossier(page)
+  await dossier.getByRole('button', { name: 'Edit as draft' }).click()
+  await page.getByRole('textbox', { name: 'Query' }).fill('promotion lifecycle replay query')
+  await page.getByRole('button', { name: 'Save inactive draft' }).click()
+  const lifecycle = page.getByRole('dialog', { name: 'XF-BCIN-8211-error-dismiss' })
+  const propose = lifecycle.getByRole('button', { name: 'Propose for review' })
+  await expect(propose).toBeDisabled()
+  await expect(lifecycle).toContainText('Run this exact draft before promotion')
+
+  await lifecycle.getByRole('button', { name: 'Replay draft' }).click()
+  await expect(lifecycle.locator('.evaluation-replay-result').filter({ hasText: 'Draft definition' })).toContainText('Completed', { timeout: 10_000 })
+  await expect(propose).toBeEnabled()
+  await propose.click()
+  await expect(lifecycle).toContainText('Promotion review')
+  await lifecycle.getByRole('button', { name: 'Approve promotion' }).click()
+  await expect(lifecycle).toContainText('Pending apply')
+  await expect(lifecycle).toContainText('Guarded apply tooling is unavailable until installed')
+  await expect(lifecycle).not.toContainText(/Active|apply-evaluation-promotion/)
+  await expect(lifecycle.getByRole('button', { name: /Apply/ })).toHaveCount(0)
+  await capture(page, 'production', 'stage-3-promotion-pending-apply', testInfo.project.name, { fullPage: false })
+})
+
+test('PW-EVAL-017 preserves replay API errors and keyboard focus without fabricating evidence', async ({ page }) => {
+  let releaseReplay
+  await page.route('**/api/evaluation-replays', async route => {
+    if (route.request().method() !== 'POST') return route.continue()
+    await new Promise(resolve => { releaseReplay = resolve })
+    return route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ error: 'Replay service unavailable' }) })
+  })
+  const dialog = await openPhase45Dossier(page)
+  const replay = dialog.getByRole('button', { name: 'Replay governed case' })
+  await replay.focus()
+  await page.keyboard.press('Enter')
+  await expect(replay).toBeDisabled()
+  releaseReplay()
+  await expect(dialog.getByRole('alert')).toContainText('Replay service unavailable')
+  await expect(replay).toBeFocused()
+  await expect(dialog.locator('.evaluation-replay-result')).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(page.locator('.evaluation-case-row').filter({ hasText: 'XF-BCIN-8211-error-dismiss' })).toBeFocused()
+})
+
+test('PW-EVAL-018 keeps lifecycle and editor within a 390px viewport in both themes', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  for (const theme of ['dark', 'light']) {
+    await page.goto(productionUrl)
+    await expect(page.locator('#knowledge-ops-console[data-design-contract="knowledge-ops-console"]')).toBeVisible()
+    await page.getByRole('button', { name: 'Evaluations', exact: true }).click()
+    await expect(page.getByRole('heading', { name: 'Evaluations', exact: true })).toBeVisible()
+    const current = await page.locator('html').getAttribute('data-theme')
+    if (current !== theme) await page.getByRole('button', { name: `Switch to ${theme} theme` }).click()
+    await page.locator('.evaluation-case-row').filter({ hasText: 'XF-BCIN-8211-error-dismiss' }).click()
+    const lifecycle = page.getByRole('dialog', { name: 'XF-BCIN-8211-error-dismiss' })
+    expect(await lifecycle.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true)
+    await lifecycle.getByRole('button', { name: 'Edit as draft' }).click()
+    const editor = page.getByRole('dialog', { name: 'Edit evaluation case' })
+    await expect(editor.getByRole('textbox', { name: 'Advanced evaluator JSON' })).toBeVisible()
+    expect(await editor.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+    await page.keyboard.press('Escape')
+  }
+})
+
+test('PW-EVAL-019 ignores a replay completion after its lifecycle modal is replaced', async ({ page }) => {
+  let releaseReplay
+  let markStarted
+  const started = new Promise(resolve => { markStarted = resolve })
+  await page.route('**/api/evaluation-replays', async route => {
+    if (route.request().method() !== 'POST') return route.continue()
+    markStarted()
+    await new Promise(resolve => { releaseReplay = resolve })
+    return route.continue()
+  })
+  const first = await openPhase45Dossier(page)
+  await first.getByRole('button', { name: 'Replay governed case' }).click()
+  await started
+  await page.keyboard.press('Escape')
+  await page.locator('.evaluation-case-row').filter({ hasText: 'P0-empty-result' }).click()
+  const replacement = page.getByRole('dialog', { name: 'P0-empty-result' })
+  await expect(replacement).toBeVisible()
+  const response = page.waitForResponse(value => value.url().endsWith('/api/evaluation-replays') && value.request().method() === 'POST')
+  releaseReplay()
+  await response
+  await expect(replacement).toBeVisible()
+  await expect(replacement).not.toContainText('XF-BCIN-8211-error-dismiss')
 })
 
 const openRetrieval = async page => {

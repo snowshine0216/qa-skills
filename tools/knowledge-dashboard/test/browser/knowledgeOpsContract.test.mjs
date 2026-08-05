@@ -14,6 +14,18 @@ describe('knowledge operations design fixtures', () => {
     expect(fixture.inventory.filter(item => item.category === 'system')).toHaveLength(2)
     expect(fixture.sync.items.map(item => item.status)).toEqual(['unchanged', 'changed', 'conflict', 'blocked'])
     expect(fixture.evaluation.suites.map(suite => suite.id)).toEqual(['retrieval-all', 'phase0', 'phase45'])
+    expect(fixture.evaluation.suites.some(suite => suite.id === 'golden')).toBe(false)
+    expect(fixture.evaluation.lifecycle).toMatchObject({
+      governed: { suite: 'phase45', definition_digest: expect.stringMatching(/^sha256:[a-f0-9]{64}$/) },
+      draft: { target_suite: 'phase45', enabled: false, application_state: 'not-enabled' },
+      promotion: { status: 'approved', application_state: 'pending-apply' },
+    })
+    expect(fixture.evaluation.lifecycle.replays.map(run => run.definition_origin)).toEqual(['governed', 'draft'])
+    expect(fixture.evaluation.lifecycle.replays.every(run => (
+      run.status === 'completed'
+      && typeof run.passed === 'boolean'
+      && /^sha256:[a-f0-9]{64}$/.test(run.definition_digest)
+    ))).toBe(true)
   })
 
   test('pins the focused artifact detail workflow and explicit capabilities', async () => {

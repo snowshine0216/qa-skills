@@ -519,6 +519,20 @@ describe('knowledge dashboard API', () => {
       disposition: 'created',
       promotion: { status: 'approved', application_state: 'pending-apply' },
     })
+    const promotionList = await json('/api/evaluation-promotions')
+    expect(promotionList.response.status).toBe(200)
+    expect(promotionList.body.promotions).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        promotion_id: created.body.promotion.promotion_id,
+        status: 'approved', application_state: 'pending-apply',
+      }),
+    ]))
+    const promotionDetail = await json(`/api/evaluation-promotions/${created.body.promotion.promotion_id}`)
+    expect(promotionDetail.response.status).toBe(200)
+    expect(promotionDetail.body).toMatchObject({
+      promotion_id: created.body.promotion.promotion_id,
+      status: 'approved', application_state: 'pending-apply',
+    })
     const repeated = await json(`/api/evaluation-promotions/${created.body.promotion.promotion_id}/decisions`, {
       method: 'POST', headers, body: JSON.stringify(decisionBody),
     })
