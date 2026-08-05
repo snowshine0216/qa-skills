@@ -45,6 +45,9 @@ interaction, and curated visual evidence preserved before merge.
 - Stage 1 Task 4 review round 4 now commits async success against post-await
   state, clears artifact/support-owned errors when retries start, and preserves
   newer modal and legacy-preview feedback intent when an older request settles.
+- Stage 1 Task 4 review round 5 removes the reproduced 390×844 artifact-dialog
+  overflow: long proposal IDs wrap, all three tabs remain visible, and the
+  Review & feedback control is reachable without horizontal scrolling.
 
 ## Remaining Stage 1 tasks
 
@@ -89,6 +92,11 @@ merge to `main`, and continuous execution without intermediate stops.
 | Stage 1 Task 4 review round 4 | browser target | `npx playwright test tools/knowledge-dashboard/test/browser/dashboard.browser.test.mjs --grep 'artifact feedback keeps a newer edit\|older retrieval completion' --workers=1` | PASS — 2 tests |
 | Stage 1 Task 4 review round 4 | browser matrix | `npx playwright test tools/knowledge-dashboard/test/browser/dashboard.browser.test.mjs tools/knowledge-dashboard/test/browser/designParity.browser.test.mjs tools/knowledge-dashboard/test/browser/finalReview.browser.test.mjs --workers=1` | PASS — 702 tests, zero retries |
 | Stage 1 Task 4 review round 4 | full verify | `npm test` | PASS — 1,523 Vitest files and 17,989 tests; 12 isolation suites; 153 Bats checks; 13 cleanup checks |
+| Stage 1 Task 4 review round 5 | red | `npx playwright test tools/knowledge-dashboard/test/browser/dashboard.browser.test.mjs --grep 'narrow long proposal' --workers=1` | EXPECTED FAIL — document fit, but dialog/title/tablist/last-tab geometry overflowed |
+| Stage 1 Task 4 review round 5 | green | `npx playwright test tools/knowledge-dashboard/test/browser/dashboard.browser.test.mjs --grep 'narrow long proposal' --workers=1` | PASS — 1 test |
+| Stage 1 Task 4 review round 5 | visual/interaction | Playwright CLI headed, 390×844, light theme, exact `proposal:2dad…c9e2` | PASS — title wrapped to three lines; all tabs visible; Review & feedback opened; inspected `output/playwright/knowledge-dashboard-workflow/round-5/` screenshots |
+| Stage 1 Task 4 review round 5 | browser matrix | `npx playwright test tools/knowledge-dashboard/test/browser/dashboard.browser.test.mjs tools/knowledge-dashboard/test/browser/designParity.browser.test.mjs tools/knowledge-dashboard/test/browser/finalReview.browser.test.mjs --workers=1` | PASS — 703 tests, zero retries |
+| Stage 1 Task 4 review round 5 | full verify | `npm test` | PASS — 1,523 Vitest files and 17,989 tests; 12 isolation suites; 153 Bats checks; 13 cleanup checks |
 
 ## Next command
 

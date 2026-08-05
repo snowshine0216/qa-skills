@@ -401,3 +401,46 @@ test('narrow artifact workflow keeps tabs content and feedback inside the viewpo
   await expect(dialog.getByRole('textbox', { name: 'Required feedback' })).toBeVisible()
   expect(await dialog.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true)
 })
+
+test('narrow long proposal keeps its title and complete tab strip inside the dialog', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await openDashboard(page)
+  const inventory = await page.request.get(`${baseUrl}/api/artifacts`).then(response => response.json())
+  const needsReview = inventory.artifacts.filter(item => item.status === 'needs-review')
+  const previews = await Promise.all(needsReview.map(item => (
+    page.request.get(`${baseUrl}/api/artifacts/${encodeURIComponent(item.artifact_id)}/preview`).then(response => response.json())
+  )))
+  const proposal = previews.filter(item => item.promotion_preview).sort((left, right) => right.title.length - left.title.length)[0]
+  expect(proposal).toBeTruthy()
+
+  await page.getByRole('searchbox', { name: 'Search inventory' }).fill(proposal.artifact_id)
+  await page.locator('.inventory-row').filter({ hasText: proposal.title }).click()
+  const dialog = page.getByRole('dialog')
+  const geometry = await dialog.evaluate(node => {
+    const documentElement = node.ownerDocument.documentElement
+    const heading = node.querySelector('#artifact-heading')
+    const tablist = node.querySelector('[role="tablist"]')
+    const tablistBounds = tablist.getBoundingClientRect()
+    const titleRange = node.ownerDocument.createRange()
+    titleRange.selectNodeContents(heading)
+    const tabs = [...tablist.querySelectorAll('[role="tab"]')]
+    return {
+      documentFits: documentElement.scrollWidth <= documentElement.clientWidth,
+      dialogFits: node.scrollWidth <= node.clientWidth,
+      titleFits: heading.scrollWidth <= heading.clientWidth,
+      titleLines: titleRange.getClientRects().length,
+      tablistFits: tablist.scrollWidth <= tablist.clientWidth,
+      tabsVisible: tabs.every(tab => {
+        const bounds = tab.getBoundingClientRect()
+        return bounds.left >= tablistBounds.left && bounds.right <= tablistBounds.right
+      }),
+    }
+  })
+
+  expect(geometry).toMatchObject({
+    documentFits: true, dialogFits: true, titleFits: true, tablistFits: true, tabsVisible: true,
+  })
+  expect(geometry.titleLines).toBeGreaterThan(1)
+  await dialog.getByRole('tab', { name: 'Review & feedback' }).click()
+  await expect(dialog.getByRole('textbox', { name: 'Required feedback' })).toBeVisible()
+})
