@@ -9,7 +9,7 @@ Fix the error-analysis dashboard so every BCIN-8194 artifact is shown under its 
 - Plan: `docs/superpowers/plans/2026-08-05-bcin-8194-dashboard-artifact-ownership.md`
 - Landed: **Stage 1 — Producer ownership and historical projection** via PR [#642](https://github.com/xuyin_mstr/qa-skills/pull/642), merge commit `1d2c7e6110f81229fad50ce472a3c7f635f71bd2`.
 - Landed: **Stage 2 — Forward declarations and relocation truth** via PR [#644](https://github.com/xuyin_mstr/qa-skills/pull/644), merge commit `2e4bef9bb5aa22874be74b0f5ba89def4a7b34c1`.
-- Verified, delivery pending: **Stage 3 — Receipt-attested runtime and verification**
+- Landed: **Stage 3 — Receipt-attested runtime and verification** via PR [#645](https://github.com/xuyin_mstr/qa-skills/pull/645), merge commit `cd5a0e8eb225c28c73306e46a8020139ed88b038`.
 - Integration branch: direct sequential PRs to `main` by explicit operator instruction; worktree kept at `/Users/xuyin/.codex/worktrees/e338/qa-skills`.
 
 ## Branch + PR
@@ -17,7 +17,7 @@ Fix the error-analysis dashboard so every BCIN-8194 artifact is shown under its 
 - Branch: `codex/bcin-8194-dashboard-artifact-ownership-s3`
 - Stage 1 PR: [#642](https://github.com/xuyin_mstr/qa-skills/pull/642), merged into `main` at `1d2c7e6110f81229fad50ce472a3c7f635f71bd2`.
 - Stage 2 PR: [#644](https://github.com/xuyin_mstr/qa-skills/pull/644), merged into `main` at `2e4bef9bb5aa22874be74b0f5ba89def4a7b34c1`.
-- Stage 3 branch: `codex/bcin-8194-dashboard-artifact-ownership-s3`; all implementation and verification gates pass, PR creation/merge remains.
+- Stage 3 PR: [#645](https://github.com/xuyin_mstr/qa-skills/pull/645), merged into `main` at `cd5a0e8eb225c28c73306e46a8020139ed88b038`.
 
 ## Environment & ports
 
@@ -55,10 +55,10 @@ Fix the error-analysis dashboard so every BCIN-8194 artifact is shown under its 
 - [x] One native `qa-reviewer` Codex dispatch wrote its parent-attested receipt before output publication. The live API reports `model: gpt-5.6-sol`, `runtime: codex`, `receipt_required: true`, `model_source: dispatch_receipt`, and `receipt_status: validated`.
 - [x] Historical Phase 6 attempt 3 remains `unknown_runtime` in the API and renders `dispatch receipt missing · model unknown`; no model was reconstructed from current profiles.
 - [x] Stage 3 visual evidence — `output/playwright/bcin-8194-dashboard-artifact-ownership/s3-desktop-complete.png`, `s3-mobile-complete.png`, `s3-historical-runtime-unknown.png`, and `s3-runtime-provenance.png`; final console count was zero errors and zero warnings.
+- [x] Stage 3 landed directly in `main` through PR #645 at merge commit `cd5a0e8eb225c28c73306e46a8020139ed88b038`.
 
 ## Remaining (ordered)
 
-- [ ] Create and merge the verified Stage 3 PR directly into `main`.
 - [ ] Restart port 4317 from the landed revision and verify the exact archived run one final time.
 
 ## Deviations
