@@ -10,10 +10,18 @@ const frozenEvidence = (snapshot) => [
 
 export function buildAnalyzePrompt({ snapshot, lensRegistry, outputJsonPath, outputMarkdownPath }) {
   const lenses = lensRegistry.map((lens) => `- ${lens.id} → ${lens.canonical_layer}: ${lens.explanation}`).join('\n')
+  const contract = [
+    "Root: { schema_version: '1.0.0', feature_id: 'BCIN-8194', source_families: SourceFamily[], risks: Risk[], lens_dispositions: LensDisposition[] }",
+    "SourceFamily: { id: 'jira' | 'confluence' | 'github' | 'figma' | 'wiki' | 'xf', disposition: 'used', source_refs: string[] }",
+    "Risk: { id: 'RISK-###', priority: 'P0' | 'P1' | 'P2' | 'P3', statement: string, source_refs: string[], surfaces: string[], lens_ids: string[] }",
+    "LensDisposition: { lens_id: string, status: 'covered' | 'not_applicable', reason: string, source_refs: string[] }",
+    'Every source_refs array must be non-empty. Emit exactly one SourceFamily per required family and one LensDisposition per required lens.',
+  ].join('\n')
   return [
     'Analyze BCIN-8194 evidence into a typed coverage brief before drafting any scenarios.',
     frozenEvidence(snapshot),
     `Required coverage lenses:\n${lenses}`,
+    `Required JSON contract:\n${contract}`,
     'Assign stable sequential risk IDs RISK-001, RISK-002, and so on. Every risk and lens disposition must cite source_refs.',
     'Each lens status is covered or not_applicable. not_applicable requires a concrete reason and source references; never invent behavior to populate a lens.',
     `Write schema-version 1.0.0 JSON to ${outputJsonPath}.`,
@@ -28,6 +36,7 @@ export function buildDraftPrompt({ snapshot, briefPath, templatePath, templateSh
     `Coverage brief: ${briefPath}`,
     `Coverage boilerplate: ${templatePath}`,
     `Coverage boilerplate SHA-256: ${templateSha256}`,
+    `Include the exact binding comment near the title: <!-- template_sha256: ${templateSha256} -->`,
     'Preserve every RISK-### ID, lens disposition, source-family trace, canonical layer, and Journey Synthesis row required by the boilerplate.',
     'When evidence does not support a scenario, write an explicit source-backed exclusion under Out of Scope / Assumptions; do not speculate.',
     `Write only the final plan to ${outputPath}.`,

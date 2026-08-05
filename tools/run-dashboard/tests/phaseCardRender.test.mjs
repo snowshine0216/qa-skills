@@ -244,6 +244,7 @@ describe('workflow state is legible on the run card', () => {
       experiment: {
         experiment_id: 'qpo-ablation-v4', arm_id: 'dynamic-lt5', trial_id: 'smoke-1',
         source_snapshot_sha256: 'c'.repeat(64), workflow_id: 'adaptive-gated-v1',
+        template_sha256: 'd'.repeat(64),
         subagent_budget: 4, subagent_calls_used: 3,
       },
     }
@@ -252,6 +253,7 @@ describe('workflow state is legible on the run card', () => {
     expect(experimentText).toContain('dynamic-lt5')
     expect(experimentText).toContain('smoke-1')
     expect(experimentText).toContain('c'.repeat(64))
+    expect(experimentText).toContain('d'.repeat(64))
     expect(experimentText).toContain('adaptive-gated-v1')
     expect(experimentText).toContain('3 / 4')
   })

@@ -30,6 +30,9 @@ describe('dynamic-template-v5 prompts', () => {
     expect(prompt).toContain(snapshot.sha256)
     for (const file of snapshot.files) expect(prompt).toContain(`sources/${file.path}`)
     expect(prompt).toContain('bounded-recovery')
+    expect(prompt).toContain('source_families')
+    expect(prompt).toContain('lens_dispositions')
+    expect(prompt).toContain("status: 'covered' | 'not_applicable'")
     expect(prompt).toContain('/run/coverage_brief.json')
     expect(prompt).toContain('/run/coverage_brief.md')
   })
@@ -46,6 +49,7 @@ describe('dynamic-template-v5 prompts', () => {
 
     expect(prompt).toContain(snapshot.sha256)
     expect(prompt).toContain('template-sha-123')
+    expect(prompt).toContain('<!-- template_sha256: template-sha-123 -->')
     expect(prompt).toContain('/run/coverage_brief.json')
     expect(prompt).toContain('/run/qa-plan-coverage-boilerplate.md')
     expect(prompt).toContain('/run/qa_plan_final.md')

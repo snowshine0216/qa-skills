@@ -47,6 +47,27 @@ export function summarizeVerdicts(verdicts) {
   }
 }
 
+function gapMinerRows(comparison) {
+  const missing = (comparison?.missing_scenarios ?? []).map((row) => ({
+    row,
+    location: row.section_in_reference,
+    verdict: row.verdict === 'partially_covered' ? 'partial' : 'missing',
+  }))
+  const covered = (comparison?.already_covered ?? []).map((row) => ({ row, location: row.scenario_in_reference, verdict: 'full' }))
+  const skipped = (comparison?.skipped_in_reference ?? []).map((row) => ({ row, location: row.scenario_in_reference, verdict: 'skipped' }))
+  return [...missing, ...covered, ...skipped]
+}
+
+export function verdictsFromGapMiner({ references, comparison }) {
+  const rows = gapMinerRows(comparison)
+  return references.map((reference) => {
+    const matches = rows.filter(({ location }) => String(location ?? '').includes(reference.title))
+    if (matches.length !== 1) throw new Error(`expected one gap-miner verdict for ${reference.id} ${reference.title}, found ${matches.length}`)
+    const [{ row, verdict }] = matches
+    return { reference_id: reference.id, verdict, evaluator_row: row }
+  })
+}
+
 export function buildComparison({ controlText, verdicts }) {
   const references = extractPriorityScenarios(controlText)
   const validation = validateVerdicts(verdicts, references)
@@ -56,12 +77,15 @@ export function buildComparison({ controlText, verdicts }) {
 
 const sha256 = (text) => createHash('sha256').update(text).digest('hex')
 
-export async function compareToControl({ candidatePlanPath, controlPlanPath, verdictPath, runDir }) {
-  const [candidateText, controlText, verdicts] = await Promise.all([
+export async function compareToControl({ candidatePlanPath, controlPlanPath, verdictPath, gapComparisonPath, runDir }) {
+  const [candidateText, controlText] = await Promise.all([
     readFile(candidatePlanPath, 'utf8'),
     readFile(controlPlanPath, 'utf8'),
-    readFile(verdictPath, 'utf8').then(JSON.parse),
   ])
+  const references = extractPriorityScenarios(controlText)
+  const verdicts = gapComparisonPath
+    ? verdictsFromGapMiner({ references, comparison: JSON.parse(await readFile(gapComparisonPath, 'utf8')) })
+    : JSON.parse(await readFile(verdictPath, 'utf8'))
   const comparison = buildComparison({ controlText, verdicts })
   const thresholds = { missing_max: 8, weighted_retention_min: 0.6 }
   const targetPassed = comparison.summary.missing <= thresholds.missing_max && comparison.summary.weighted_retention >= thresholds.weighted_retention_min

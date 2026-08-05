@@ -72,6 +72,7 @@ export async function runCli(argv = process.argv.slice(2), io = console) {
       candidatePlanPath: options.candidatePlanPath || join(runDir, 'qa_plan_final.md'),
       controlPlanPath: options.controlPlanPath || join(mainRoot, 'output/qa-plan-orchestrator/BCIN-8194/runs/ablation-v4-control-pilot-1/qa_plan_final.md'),
       verdictPath: options.verdictPath || join(runDir, 'semantic_verdicts.json'),
+      gapComparisonPath: options.gapComparisonPath,
     })
     io.log(json(result).trim())
     return result.target_passed ? 0 : 1

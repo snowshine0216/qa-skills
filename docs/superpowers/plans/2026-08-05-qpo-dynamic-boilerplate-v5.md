@@ -251,7 +251,7 @@ Approach 1 is chosen because the hypothesis is about information-bearing structu
 
 | # | What to look at | How to get there | What good looks like | Evidence artifact |
 |---|---|---|---|---|
-| E1 | V5 dashboard fixture | Open the v5 fixture run card produced by the dashboard test | Experiment, workflow, trial, source/template digest, call budget, route decisions, token source, and validation gates are legible | `docs/superpowers/plans/evidence/qpo-dynamic-template-v5/stage-3-dashboard.png` |
+| E1 | V5 dashboard fixture | Open the v5 fixture run card produced by the dashboard test | Experiment, workflow, trial, source/template digest, call budget, route decisions, token source, and validation gates are legible | `docs/superpowers/plans/evidence/qpo-dynamic-template-v5/stage-3-dashboard-review.md` |
 
 **Coverage map**
 
@@ -271,14 +271,14 @@ Approach 1 is chosen because the hypothesis is about information-bearing structu
 
 **Steps:**
 
-- [ ] Run `node skills/qa-plan-orchestrator/benchmarks/dynamic-template-v5/run.mjs prepare --source-run-dir /Users/xuyin/Documents/Repository/qa-skills/output/qa-plan-orchestrator/BCIN-8194/runs/20260804T150842Z-d00df121 --trial-id v5-pilot-1`.
-- [ ] Advance `analyze` and dispatch exactly the emitted manifest; save both typed JSON and readable Markdown analysis artifacts.
-- [ ] Advance `draft` and dispatch exactly the emitted manifest using the frozen v5 boilerplate.
-- [ ] Allow the deterministic router to skip or select review/refactor; never force either decision manually.
-- [ ] Run `node skills/qa-plan-orchestrator/benchmarks/dynamic-template-v5/run.mjs verify --trial-id v5-pilot-1` and require exit 0.
-- [ ] Compare the candidate plan to the v4 control and v4 dynamic plan through qa-plan-gap-miner; normalize the report to the control's 53 scenarios.
-- [ ] Write `docs/superpowers/plans/evidence/qpo-dynamic-template-v5/pilot-analysis.md` with scenario totals/priorities/layers, full/partial/missing/skipped counts, time, calls, exact-or-estimated tokens, and lens dispositions.
-- [ ] Capture the run in the live dashboard at `http://127.0.0.1:4317/`.
+- [x] Run `node skills/qa-plan-orchestrator/benchmarks/dynamic-template-v5/run.mjs prepare --source-run-dir /Users/xuyin/Documents/Repository/qa-skills/output/qa-plan-orchestrator/BCIN-8194/runs/20260804T150842Z-d00df121 --trial-id v5-pilot-1`.
+- [x] Advance `analyze` and dispatch exactly the emitted manifest; save both typed JSON and readable Markdown analysis artifacts.
+- [x] Advance `draft` and dispatch exactly the emitted manifest using the frozen v5 boilerplate.
+- [x] Allow the deterministic router to skip or select review/refactor; never force either decision manually.
+- [x] Run `node skills/qa-plan-orchestrator/benchmarks/dynamic-template-v5/run.mjs verify --trial-id v5-pilot-1` and require exit 0.
+- [x] Compare the candidate plan to the v4 control and v4 dynamic plan through qa-plan-gap-miner; normalize the report to the control's 53 scenarios.
+- [x] Write `docs/superpowers/plans/evidence/qpo-dynamic-template-v5/pilot-analysis.md` with scenario totals/priorities/layers, full/partial/missing/skipped counts, time, calls, exact-or-estimated tokens, and lens dispositions.
+- [x] Capture the run in the live dashboard at `http://127.0.0.1:4317/`.
 
 **Verification — automated (blocking)**
 

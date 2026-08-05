@@ -80,6 +80,7 @@ const experimentRows = (ctx, run) => {
     ...recordRow(ctx, 'arm', experiment.arm_id),
     ...recordRow(ctx, 'trial', experiment.trial_id),
     ...recordRow(ctx, 'source snapshot sha256', experiment.source_snapshot_sha256),
+    ...recordRow(ctx, 'template sha256', experiment.template_sha256),
     ...recordRow(ctx, 'workflow', experiment.workflow_id),
     ...recordRow(ctx, 'subagent calls', budget),
   ]

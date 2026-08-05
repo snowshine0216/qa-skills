@@ -40,4 +40,22 @@ describe('semantic comparison denominator', () => {
     expect(validateVerdicts([{ reference_id: 'S001', verdict: 'full' }, { reference_id: 'S001', verdict: 'partial' }], refs).ok).toBe(false)
     expect(validateVerdicts([{ reference_id: 'S001', verdict: 'invented' }, { reference_id: 'S002', verdict: 'full' }], refs).ok).toBe(false)
   })
+
+  it('normalizes gap-miner rows onto only executable control scenarios', async () => {
+    const { extractPriorityScenarios, verdictsFromGapMiner } = await loadSubject()
+    const references = extractPriorityScenarios(control)
+    const comparison = {
+      missing_scenarios: [
+        { section_in_reference: `Layer > ${references[0].title}`, verdict: 'missing' },
+        { section_in_reference: `Layer > ${references[1].title}`, verdict: 'partially_covered' },
+        { section_in_reference: 'Category-only bullet without priority', verdict: 'missing' },
+      ],
+      already_covered: references.slice(2, 52).map(({ title }) => ({ scenario_in_reference: `Layer > ${title}` })),
+      skipped_in_reference: [{ scenario_in_reference: `Layer > ${references[52].title}`, reason_to_skip: 'source-backed exclusion' }],
+    }
+    const verdicts = verdictsFromGapMiner({ references, comparison })
+    expect(verdicts).toHaveLength(53)
+    expect(verdicts.slice(0, 3).map(({ verdict }) => verdict)).toEqual(['missing', 'partial', 'full'])
+    expect(verdicts.at(-1).verdict).toBe('skipped')
+  })
 })
