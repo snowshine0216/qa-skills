@@ -101,7 +101,6 @@ const validateEdges = (records, byId) => {
     const predecessor = byId.get(record.supersedes_draft_id)
     if (!predecessor) invalid(`missing predecessor ${record.supersedes_draft_id}`)
     if (predecessor.series_id !== record.series_id) invalid('predecessor belongs to a different series')
-    if (record.created_at < predecessor.created_at) invalid('successor created_at precedes its predecessor')
     if (predecessor.schema_version === 1 && record.legacy_source_draft_id !== predecessor.draft_id) {
       invalid('schema-v2 bridge must identify its legacy predecessor')
     }

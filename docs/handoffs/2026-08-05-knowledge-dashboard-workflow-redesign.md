@@ -126,6 +126,19 @@ interaction, and curated visual evidence preserved before merge.
   event after transition validation but before draft-ID allocation or durable
   successor write. Failed reconciliation leaves no successor; exact retries
   retain one immutable revision and one idempotent Activity event.
+- Stage 2 Task 4 review round 3 makes supersession topology authoritative over
+  wall-clock order. Legacy-only series still select deterministically by
+  `created_at` then draft ID; after a valid bridge, the unique schema-v2 graph
+  tip is latest even when audit timestamps are future-dated or equal.
+- Save now validates the normalized candidate envelope and the complete
+  candidate graph before writing its JSON or candidate Activity event, so every
+  returned revision is immediately readable and reports the same `is_latest`
+  value through save, list, and get.
+- The Stage 2 integration run also hardened the feedbackStore crash-boundary
+  test: it uses the shared Node child budget, cannot miss an already-emitted
+  child `exit`, and declares the repository-derived 45-second budget for its
+  separate two-child race. This is test stability only; production feedback
+  behavior is unchanged.
 
 ## Remaining tasks
 
@@ -245,6 +258,12 @@ merge to `main`, and continuous execution without intermediate stops.
 | Stage 2 Task 4 review round 2 | A4 | `git diff --check` | PASS — exit 0 |
 | Stage 2 Task 4 review round 2 | A5 diagnostics | First two `npm test` attempts plus isolated reproductions | Existing async evaluation cleanup emitted one unhandled rejection after 18,047 passing assertions; its exact test passed alone 1/1 in 215 ms. The next run hit the known `feedback_fsync` 35,005 ms load timeout; its exact test passed alone 1/1 in 126 ms. |
 | Stage 2 Task 4 review round 2 | final A5 | Fresh serial `npm test` | PASS — 1,527 Vitest files passed/1 skipped; 18,047 tests passed/12 skipped; 12 isolation suites; 153 Bats checks; 13 cleanup checks |
+| Stage 2 Task 4 review round 3 | red | Future-dated bridge, equal-timestamp roots/bridge, and invalid candidate graph | EXPECTED FAIL — 3/3 regressions failed: immediate read rejection, save/get latest disagreement, and invalid durable write/Activity |
+| Stage 2 Task 4 review round 3 | focused green | Draft store plus catalog, consumers, and server | PASS — store 24/24; combined 4 files, 56/56 |
+| Stage 2 Task 4 review round 3 | A1–A4 | Stage 2 plan commands | PASS — A1 19/19; A2 8/8; A3 53/53; diff-check exit 0 |
+| Stage 2 Task 4 review round 3 | initial A5 | Serial `npm test` | Existing feedbackStore `feedback_append` crash-boundary test timed out at 35,006 ms under full load; 18,049 tests passed/12 skipped and all auxiliary gates passed. Exact case passed alone 1/1 in 74 ms. |
+| Stage 2 Task 4 review round 3 | test-stability red/green | FeedbackStore plus unbounded-exec and spawn-budget guards | EXPECTED RED — timeout-budget guard reported 40,000 ms of child budget needed at least 45,000 ms; PASS after fix — 3 files, 18/18 |
+| Stage 2 Task 4 review round 3 | final A5 | Fresh serial `npm test` | PASS — 1,527 Vitest files passed/1 skipped; 18,050 tests passed/12 skipped; 12 isolation suites; 153 Bats checks; 13 cleanup checks |
 
 ## Next command
 

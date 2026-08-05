@@ -183,6 +183,7 @@ export function createEvaluationDraftStore({
         legacySourceDraftId: transition.legacySourceDraftId,
       })
       try {
+        validateDraftGraph([...records, validatePersistedDraftRecord(record, record.draft_id)])
         if (await exists(join(root, `${record.draft_id}.json`))) {
           throw new EvaluationError('EVALUATION_PERSISTENCE_FAILED', 'Evaluation draft ID already exists')
         }

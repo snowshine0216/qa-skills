@@ -133,7 +133,9 @@ const revisionOrder = (left, right) => `${left.created_at ?? ''}\u0000${left.dra
 export const latestDraftInSeries = (records, seriesId) => {
   const series = records.filter(record => record.series_id === seriesId)
   const supersededIds = new Set(series.map(record => record.supersedes_draft_id).filter(Boolean))
-  return series.filter(record => !supersededIds.has(record.draft_id)).toSorted(revisionOrder).at(-1)
+  const v2 = series.filter(record => record.schema_version === 2)
+  const candidates = v2.length ? v2 : series
+  return candidates.filter(record => !supersededIds.has(record.draft_id)).toSorted(revisionOrder).at(-1)
 }
 
 export const assertDraftTransition = (input, records) => {

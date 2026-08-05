@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { mkdir, mkdtemp, readFile, rename, rm, symlink, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, readdir, rename, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -375,10 +375,6 @@ describe('evaluation draft store', () => {
     await expectGraphFailure(async ({ draftRoot, first }) => {
       await writeFile(join(draftRoot, 'draft-other-tip.json'), `${JSON.stringify({ ...first, draft_id: 'draft-other-tip', created_at: '2026-08-05T10:00:09.000Z' })}\n`)
     })
-    await expectGraphFailure(async ({ draftRoot, first, second }) => {
-      await writeFile(join(draftRoot, `${second.draft_id}.json`), `${JSON.stringify({ ...second, created_at: '2026-08-05T09:00:00.000Z' })}\n`)
-    })
-
     const legacy = await setup()
     const draftRoot = join(legacy.root, 'state', 'evaluation-drafts')
     await mkdir(draftRoot, { recursive: true })
@@ -644,5 +640,68 @@ describe('evaluation draft store', () => {
     })).rejects.toMatchObject({
       code: 'DRAFT_SUPERSESSION_STALE', details: { latest_draft_id: 'legacy-newest' },
     })
+  })
+
+  it('keeps a schema-v2 bridge latest when its legacy predecessor has a future audit timestamp', async () => {
+    const { root, store } = await setup()
+    const draftRoot = join(root, 'state', 'evaluation-drafts')
+    await mkdir(draftRoot, { recursive: true })
+    await writeFile(join(draftRoot, 'legacy-future.json'), `${JSON.stringify(
+      legacyDraft('legacy-future', '2036-08-04T10:00:00.000Z'),
+    )}\n`)
+
+    const saved = await store.save({
+      kind: 'edit', base_case_id: 'P0-document-object',
+      expected_base_digest: definitionDigest(phase0Definition()), supersedes_draft_id: 'legacy-future',
+      definition: phase0Definition(), actor: 'qa-operator',
+    })
+
+    expect(saved.is_latest).toBe(true)
+    expect(await store.get(saved.draft_id)).toMatchObject({ draft_id: saved.draft_id, is_latest: true })
+    expect((await store.list()).filter(record => record.is_latest).map(record => record.draft_id))
+      .toEqual([saved.draft_id])
+  })
+
+  it('uses the unique schema-v2 tip after bridging equal-timestamp legacy roots', async () => {
+    const timestamp = '2026-08-05T10:00:00.000Z'
+    const { root, store } = await setup({ storeOptions: { now: () => timestamp } })
+    const draftRoot = join(root, 'state', 'evaluation-drafts')
+    await mkdir(draftRoot, { recursive: true })
+    await Promise.all([
+      writeFile(join(draftRoot, 'legacy-a.json'), `${JSON.stringify(legacyDraft('legacy-a', timestamp))}\n`),
+      writeFile(join(draftRoot, 'legacy-z.json'), `${JSON.stringify(legacyDraft('legacy-z', timestamp))}\n`),
+    ])
+
+    expect((await store.list()).find(record => record.is_latest)?.draft_id).toBe('legacy-z')
+    const saved = await store.save({
+      kind: 'edit', base_case_id: 'P0-document-object',
+      expected_base_digest: definitionDigest(phase0Definition()), supersedes_draft_id: 'legacy-z',
+      definition: phase0Definition(), actor: 'qa-operator',
+    })
+
+    expect(saved.is_latest).toBe(true)
+    expect(await store.get(saved.draft_id)).toMatchObject({ draft_id: saved.draft_id, is_latest: true })
+    expect((await store.list()).filter(record => record.is_latest).map(record => record.draft_id))
+      .toEqual([saved.draft_id])
+  })
+
+  it('validates the complete candidate graph before writing a draft or its Activity event', async () => {
+    const activity = []
+    const { root, store } = await setup({
+      storeOptions: {
+        now: () => 'not-a-canonical-timestamp',
+        persistActivity: async effect => { activity.push(effect) },
+      },
+    })
+
+    await expect(store.save({
+      kind: 'new', target_suite: 'phase0', actor: 'qa-operator',
+      definition: { ...phase0Definition(), case_id: 'P0-invalid-candidate' },
+    })).rejects.toMatchObject({ code: 'EVALUATION_PERSISTENCE_FAILED', statusCode: 500 })
+
+    const draftRoot = join(root, 'state', 'evaluation-drafts')
+    const entries = await readdir(draftRoot, { recursive: true })
+    expect(entries.filter(name => name.endsWith('.json'))).toEqual([])
+    expect(activity).toEqual([])
   })
 })
