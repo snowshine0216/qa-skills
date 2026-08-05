@@ -83,6 +83,12 @@ interaction, and curated visual evidence preserved before merge.
   absent from list/detail and suite references, and a cross-suite case-ID
   collision fails deterministically with HTTP 409 instead of selecting by
   file order.
+- Stage 2 Task 3 review fixes keep the current pre-Stage-3 evaluation list,
+  detail modal, and draft initialization populated through additive aliases
+  derived from the canonical display/dossier records. Evaluation list/detail
+  GET failures now have stable structured envelopes; unknown cases remain 404,
+  collisions remain 409, and malformed or invalid governed data fails as 500.
+  Unrelated API error bodies retain their existing contract.
 
 ## Remaining tasks
 
@@ -173,6 +179,11 @@ merge to `main`, and continuous execution without intermediate stops.
 | Stage 2 Task 3 | dashboard regression | `npx vitest run tools/knowledge-dashboard/test/*.test.mjs` | PASS — 31 files, 212 tests |
 | Stage 2 Task 3 | knowledge-corpus regression | `npx vitest run skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/test` | PASS — 17 files, 66 tests |
 | Stage 2 Task 3 | formatting guard | `git diff --check` | PASS — exit 0 |
+| Stage 2 Task 3 review fix | red | `npx vitest run tools/knowledge-dashboard/test/evaluationCatalog.test.mjs tools/knowledge-dashboard/test/evaluationConsumers.test.mjs tools/knowledge-dashboard/test/server.test.mjs` | EXPECTED FAIL — 5 review regressions failed and 27 tests passed; current consumers were blank and evaluation errors were unstructured/incorrectly classified |
+| Stage 2 Task 3 review fix | focused green | Same consumer/catalog/server command | PASS — 3 files, 32 tests |
+| Stage 2 Task 3 review fix | dashboard regression | `npx vitest run tools/knowledge-dashboard/test/*.test.mjs` | PASS — 32 files, 215 tests |
+| Stage 2 Task 3 review fix | knowledge-corpus regression | `npx vitest run skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/test` | PASS — 17 files, 66 tests |
+| Stage 2 Task 3 review fix | formatting guard | `git diff --check` | PASS — exit 0 |
 
 ## Next command
 

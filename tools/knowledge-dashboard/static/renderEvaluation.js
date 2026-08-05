@@ -1,6 +1,6 @@
 import { badge, empty, escapeHtml } from './renderShared.js'
 
-const suiteNames = Object.freeze({ all: 'All suites', phase0: 'Phase 0', phase45: 'Phase 4.5', golden: 'Golden plans' })
+const suiteNames = Object.freeze({ all: 'All suites', 'retrieval-all': 'All retrieval', phase0: 'Phase 0', phase45: 'Phase 4.5', golden: 'Golden plans' })
 const gates = value => Object.entries(value ?? {}).map(([key, threshold]) => `${key.replaceAll('_', ' ')} ${threshold}`).join(' · ')
 
 const evaluationJob = state => !state.evaluationJob ? '' : `<article class="panel evaluation-job">

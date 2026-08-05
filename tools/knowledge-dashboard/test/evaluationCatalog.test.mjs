@@ -77,7 +77,8 @@ describe('evaluation catalog', () => {
     const { catalog } = await setup()
     const rows = (await catalog.list()).cases
     expect(rows).toHaveLength(2)
-    expect(rows.find(row => row.case_id === 'P0-document-object')).toEqual({
+    const row = rows.find(item => item.case_id === 'P0-document-object')
+    expect(row).toMatchObject({
       case_id: 'P0-document-object', suite: 'phase0',
       definition: phase0Definition(), definition_digest: definitionDigest(phase0Definition()),
       display: {
@@ -87,7 +88,12 @@ describe('evaluation catalog', () => {
         snapshots: { as_of: '2026-08-03T00:00:00.000Z', source_snapshot_id: 'source-26.08-v1', knowledge_snapshot_id: 'knowledge-26.08-v1' },
         json_reference: expect.objectContaining({ label: 'evaluation/phase0.json' }),
       },
+      query: 'microstrategy document prompt layout', expected_result: 'Retrieve document-specific knowledge.',
+      dataset: 'knowledge/inventory/artifacts.json', cutoff: 5,
+      required_positives: ['domain:session-filtering'], hard_negatives: ['xf:upload-security'],
     })
+    row.gates.recall = 0.25
+    expect(row.definition.gates.recall).toBe(1)
   })
 
   it('preserves Phase 4.5 projection fields and adds detail-only source evidence without mutating the definition', async () => {

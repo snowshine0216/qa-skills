@@ -58,6 +58,26 @@ const startFeedbackFixture = async (serverOptions = {}) => {
   return { root, knowledgeRoot, server: fixtureServer, baseUrl: `http://127.0.0.1:${fixtureServer.address().port}` }
 }
 
+const startEvaluationCaseFixture = async () => {
+  const root = mkdtempSync(join(tmpdir(), 'knowledge-dashboard-evaluation-cases-'))
+  const caseRoot = join(root, 'cases')
+  mkdirSync(caseRoot, { recursive: true })
+  const governedRoot = join(repoRoot, 'skills', 'qa-plan-orchestrator', 'benchmarks', 'knowledge-corpus', 'cases')
+  const phase0 = JSON.parse(readFileSync(join(governedRoot, 'phase0-retrieval.json'), 'utf8'))
+  const phase45 = JSON.parse(readFileSync(join(governedRoot, 'phase45-retrieval.json'), 'utf8'))
+  writeFileSync(join(caseRoot, 'phase0.json'), JSON.stringify(phase0))
+  writeFileSync(join(caseRoot, 'phase45.json'), JSON.stringify(phase45))
+  const roots = Object.freeze({
+    ...createDashboardRoots({ codeRoot: repoRoot, mainRoot: repoRoot }),
+    stateRoot: join(root, 'state'), syncRoot: join(root, 'state', 'sync'), evaluationRoot: caseRoot,
+  })
+  const fixtureServer = await startServer({ testRoots: roots, port: 0, syncMode: 'fixture' })
+  return {
+    root, caseRoot, phase0, phase45, server: fixtureServer,
+    baseUrl: `http://127.0.0.1:${fixtureServer.address().port}`,
+  }
+}
+
 describe('knowledge dashboard API', () => {
   it('reports strict root-discovery startup failure without an unhandled rejection', () => {
     const result = spawnSync(process.execPath, [join(repoRoot, 'tools', 'knowledge-dashboard', 'server.mjs')], {
@@ -265,39 +285,77 @@ describe('knowledge dashboard API', () => {
 
     const unknown = await json('/api/evaluation-cases/not-a-case')
     expect(unknown.response.status).toBe(404)
-    expect(unknown.body.error).toBe('Unknown evaluation case "not-a-case"')
+    expect(unknown.body).toEqual({ error: {
+      code: 'EVALUATION_CASE_NOT_FOUND', message: 'Unknown evaluation case "not-a-case"',
+      retryable: false, details: { case_id: 'not-a-case' },
+    } })
   })
 
   it('returns a deterministic conflict when governed retrieval suites reuse a case ID', async () => {
-    const isolatedRoot = mkdtempSync(join(tmpdir(), 'knowledge-dashboard-case-collision-'))
-    const caseRoot = join(isolatedRoot, 'cases')
-    mkdirSync(caseRoot, { recursive: true })
-    const governedRoot = join(repoRoot, 'skills', 'qa-plan-orchestrator', 'benchmarks', 'knowledge-corpus', 'cases')
-    const phase0 = JSON.parse(readFileSync(join(governedRoot, 'phase0-retrieval.json'), 'utf8'))
-    const phase45 = JSON.parse(readFileSync(join(governedRoot, 'phase45-retrieval.json'), 'utf8'))
-    writeFileSync(join(caseRoot, 'phase0.json'), JSON.stringify(phase0))
-    writeFileSync(join(caseRoot, 'phase45.json'), JSON.stringify(phase45))
-    const roots = Object.freeze({
-      ...createDashboardRoots({ codeRoot: repoRoot, mainRoot: repoRoot }),
-      stateRoot: join(isolatedRoot, 'state'), syncRoot: join(isolatedRoot, 'state', 'sync'),
-      evaluationRoot: caseRoot,
-    })
-    const isolated = await startServer({ testRoots: roots, port: 0, syncMode: 'fixture' })
-    const isolatedUrl = `http://127.0.0.1:${isolated.address().port}`
+    const fixture = await startEvaluationCaseFixture()
     try {
       const colliding = {
-        ...phase45,
-        cases: [{ ...phase45.cases[0], case_id: phase0.cases[0].case_id }, ...phase45.cases.slice(1)],
+        ...fixture.phase45,
+        cases: [{ ...fixture.phase45.cases[0], case_id: fixture.phase0.cases[0].case_id }, ...fixture.phase45.cases.slice(1)],
       }
-      writeFileSync(join(caseRoot, 'phase45.json'), JSON.stringify(colliding))
-      const response = await fetch(`${isolatedUrl}/api/evaluation-cases`)
+      writeFileSync(join(fixture.caseRoot, 'phase45.json'), JSON.stringify(colliding))
+      const response = await fetch(`${fixture.baseUrl}/api/evaluation-cases`)
       expect(response.status).toBe(409)
       expect(await response.json()).toEqual({
-        error: `Evaluation case ID "${phase0.cases[0].case_id}" exists in both phase0 and phase45`,
+        error: {
+          code: 'EVALUATION_CASE_ID_COLLISION',
+          message: `Evaluation case ID "${fixture.phase0.cases[0].case_id}" exists in both phase0 and phase45`,
+          retryable: false,
+          details: { case_id: fixture.phase0.cases[0].case_id, suites: ['phase0', 'phase45'] },
+        },
       })
     } finally {
-      await new Promise(resolveClose => isolated.close(resolveClose))
-      rmSync(isolatedRoot, { recursive: true, force: true })
+      await new Promise(resolveClose => fixture.server.close(resolveClose))
+      rmSync(fixture.root, { recursive: true, force: true })
+    }
+  })
+
+  it('returns a stable server error for malformed governed evaluation JSON', async () => {
+    const fixture = await startEvaluationCaseFixture()
+    try {
+      writeFileSync(join(fixture.caseRoot, 'phase0.json'), '{"schema_version":1,')
+      const response = await fetch(`${fixture.baseUrl}/api/evaluation-cases`)
+      expect(response.status).toBe(500)
+      expect(await response.json()).toEqual({ error: {
+        code: 'EVALUATION_SUITE_JSON_INVALID',
+        message: 'Governed phase0 evaluation suite phase0.json contains invalid JSON',
+        retryable: false,
+        details: { suite: 'phase0', file: 'phase0.json' },
+      } })
+    } finally {
+      await new Promise(resolveClose => fixture.server.close(resolveClose))
+      rmSync(fixture.root, { recursive: true, force: true })
+    }
+  })
+
+  it('returns a stable server error for an invalid canonical governed case', async () => {
+    const fixture = await startEvaluationCaseFixture()
+    try {
+      const invalid = {
+        ...fixture.phase45,
+        cases: [{ ...fixture.phase45.cases[0], expected_projection_errors: 'one' }, ...fixture.phase45.cases.slice(1)],
+      }
+      writeFileSync(join(fixture.caseRoot, 'phase45.json'), JSON.stringify(invalid))
+      const response = await fetch(`${fixture.baseUrl}/api/evaluation-cases/${encodeURIComponent(fixture.phase45.cases[0].case_id)}`)
+      expect(response.status).toBe(500)
+      expect(await response.json()).toEqual({ error: {
+        code: 'EVALUATION_CASE_DEFINITION_INVALID',
+        message: `Governed phase45 evaluation case "${fixture.phase45.cases[0].case_id}" is invalid`,
+        retryable: false,
+        details: {
+          suite: 'phase45', file: 'phase45.json', index: 0,
+          case_id: fixture.phase45.cases[0].case_id,
+          reason: 'expected_projection_errors must be a non-negative integer',
+        },
+      } })
+    } finally {
+      await new Promise(resolveClose => fixture.server.close(resolveClose))
+      rmSync(fixture.root, { recursive: true, force: true })
     }
   })
 

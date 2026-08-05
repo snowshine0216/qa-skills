@@ -5,6 +5,7 @@ import {
   normalizeEvaluationCaseDefinition,
   RETRIEVAL_SUITES,
 } from '../../../skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/lib/evaluationCaseDefinition.mjs'
+import { EvaluationError } from './evaluationErrors.mjs'
 import { referenceId } from './referenceReader.mjs'
 
 const SUITES = Object.freeze({
@@ -25,25 +26,26 @@ const exists = async path => { try { await access(path); return true } catch (er
 const parse = async path => JSON.parse(await readFile(path, 'utf8'))
 const jsonLabel = name => `evaluation/${name}`
 
-class EvaluationCatalogError extends Error {
-  constructor(message, { code, statusCode }) {
-    super(message)
-    this.code = code
-    this.statusCode = statusCode
-  }
-}
-
 const findFile = async (root, names) => {
   for (const name of names) if (await exists(join(root, name))) return name
-  throw new EvaluationCatalogError(`Missing governed evaluation suite: ${names[0]}`, {
-    code: 'EVALUATION_SUITE_MISSING', statusCode: 500,
+  throw new EvaluationError('EVALUATION_SUITE_MISSING', `Missing governed evaluation suite: ${names[0]}`, {
+    details: { suite: names[0].split('-')[0].split('.')[0], candidates: [...names] },
   })
 }
 
-const assertSuiteDocument = (suite, value) => {
+const parseSuite = async (caseRoot, suite, file) => {
+  try { return await parse(join(caseRoot, file)) } catch (error) {
+    if (!(error instanceof SyntaxError)) throw error
+    throw new EvaluationError('EVALUATION_SUITE_JSON_INVALID', `Governed ${suite} evaluation suite ${file} contains invalid JSON`, {
+      details: { suite, file },
+    })
+  }
+}
+
+const assertSuiteDocument = (suite, file, value) => {
   if (value?.schema_version !== 1 || value?.suite !== suite || !Array.isArray(value?.cases)) {
-    throw new EvaluationCatalogError(`Invalid governed ${suite} schema-v1 evaluation suite`, {
-      code: 'EVALUATION_SUITE_INVALID', statusCode: 500,
+    throw new EvaluationError('EVALUATION_SUITE_INVALID', `Invalid governed ${suite} schema-v1 evaluation suite`, {
+      details: { suite, file },
     })
   }
 }
@@ -64,13 +66,28 @@ const caseDisplay = (suite, definition, file) => Object.freeze({
   json_reference: { reference_id: referenceId('evaluation-cases', file), label: jsonLabel(file) },
 })
 
+const withDisplayAliases = record => Object.freeze({
+  ...record,
+  ...record.display,
+  required_positives: [...record.definition.positives],
+  hard_negatives: [...record.definition.negatives],
+})
+
+const normalizeCase = (suite, file, candidate, index) => {
+  try { return normalizeEvaluationCaseDefinition(suite, candidate) } catch (error) {
+    throw new EvaluationError('EVALUATION_CASE_DEFINITION_INVALID', `Governed ${suite} evaluation case "${candidate?.case_id ?? index}" is invalid`, {
+      details: { suite, file, index, case_id: candidate?.case_id ?? null, reason: error.message },
+    })
+  }
+}
+
 const readSuite = async (caseRoot, suite) => {
   const file = await findFile(caseRoot, FILES[suite])
-  const value = await parse(join(caseRoot, file))
-  assertSuiteDocument(suite, value)
-  return value.cases.map((candidate) => {
-    const definition = normalizeEvaluationCaseDefinition(suite, candidate)
-    return Object.freeze({
+  const value = await parseSuite(caseRoot, suite, file)
+  assertSuiteDocument(suite, file, value)
+  return value.cases.map((candidate, index) => {
+    const definition = normalizeCase(suite, file, candidate, index)
+    return withDisplayAliases({
       case_id: definition.case_id,
       suite,
       definition,
@@ -84,9 +101,10 @@ const assertUniqueCaseIds = (cases) => {
   cases.reduce((seen, testCase) => {
     const existing = seen.get(testCase.case_id)
     if (existing) {
-      throw new EvaluationCatalogError(
+      throw new EvaluationError(
+        'EVALUATION_CASE_ID_COLLISION',
         `Evaluation case ID "${testCase.case_id}" exists in both ${existing.suite} and ${testCase.suite}`,
-        { code: 'EVALUATION_CASE_ID_COLLISION', statusCode: 409 },
+        { statusCode: 409, details: { case_id: testCase.case_id, suites: [existing.suite, testCase.suite] } },
       )
     }
     return new Map([...seen, [testCase.case_id, testCase]])
@@ -148,13 +166,14 @@ export function createEvaluationCatalog({ caseRoot, knowledgeRoot, evaluationRoo
   }
   const dossier = async caseId => {
     const testCase = (await loadDefinitions(caseRoot)).find(item => item.case_id === caseId)
-    if (!testCase) throw new EvaluationCatalogError(`Unknown evaluation case "${caseId}"`, { code: 'EVALUATION_CASE_NOT_FOUND', statusCode: 404 })
+    if (!testCase) throw new EvaluationError('EVALUATION_CASE_NOT_FOUND', `Unknown evaluation case "${caseId}"`, { statusCode: 404, details: { case_id: caseId } })
     const [positives, negatives, result] = await Promise.all([
       Promise.all(testCase.definition.positives.map(id => sourceReference(knowledgeRoot, id))),
       Promise.all(testCase.definition.negatives.map(id => sourceReference(knowledgeRoot, id))),
       latestResult(evaluationRoot, testCase.suite, caseId),
     ])
-    return Object.freeze({ ...testCase, dossier: Object.freeze({ required_positive_references: positives, hard_negative_references: negatives, latest_result: result }) })
+    const dossier = Object.freeze({ required_positive_references: positives, hard_negative_references: negatives, latest_result: result })
+    return Object.freeze({ ...testCase, ...dossier, dossier })
   }
   const referenceEntries = async () => {
     const files = await Promise.all(RETRIEVAL_SUITES.map(suite => findFile(caseRoot, FILES[suite])))
