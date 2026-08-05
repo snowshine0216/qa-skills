@@ -9,7 +9,9 @@ import { readJson, refreshReport, sha256, writeJson } from './runContext.mjs'
 import { analystPredicates, scoreAnalyst } from './scoring.mjs'
 import { verifyEvaluations } from './evaluationVerification.mjs'
 import { validateStaticWorkflow } from './staticWorkflow.mjs'
-import { validateExpandedSourceInputs } from './sourceInputContract.mjs'
+import {
+  validateExpandedSourceInputs, validateRuntimeSourceSnapshotIdentity,
+} from './sourceInputContract.mjs'
 
 const exists = async (path) => { try { await access(path); return true } catch { return false } }
 const traceRows = async (runDir) => {
@@ -23,7 +25,7 @@ async function outputsFor(runDir, manifest) {
   })))
 }
 
-async function generationContract(runDir, profile, task, trialId) {
+async function generationContract(runDir, profile, task, trialId, verifiedSnapshot) {
   const violations = []
   for (const [index, completion] of task.static_state.completed_calls.entries()) {
     const manifest = await readJson(join(runDir, completion.manifest_path)).catch(() => null)
@@ -33,7 +35,7 @@ async function generationContract(runDir, profile, task, trialId) {
     const identityViolations = validateManifestIdentity(profile, trialId, manifest, index, profile.call_sequence[index])
     if (identityViolations.length > 0) violations.push(`call identity mismatch at sequence index ${index}`)
     violations.push(...(await validateManifestInputs(runDir, manifest)).map((row) => `${manifest.responsibility}: ${row}`))
-    violations.push(...(await validateExpandedSourceInputs(runDir, manifest)).map((row) => `${manifest.responsibility}: ${row}`))
+    violations.push(...(await validateExpandedSourceInputs(runDir, manifest, verifiedSnapshot)).map((row) => `${manifest.responsibility}: ${row}`))
     violations.push(...(await validateRenderedPrompt(runDir, manifest)).map((row) => `${manifest.responsibility}: ${row}`))
     let outputs
     try { outputs = await outputsFor(runDir, manifest) } catch { violations.push(`missing output for ${manifest.responsibility}`); continue }
@@ -122,13 +124,15 @@ export async function verifyRun(runDir) {
     readJson(join(runDir, 'run.json')), readJson(join(runDir, 'task.json')),
     readJson(join(runDir, 'profile.json')), traceRows(runDir),
   ])
+  const verifiedSnapshot = await validateRuntimeSourceSnapshotIdentity(runDir, { profile, run })
   const evaluation = await verifyEvaluations(runDir, task)
   const violations = [
     ...validateProfile(profile), ...await validatePinnedInputs(runDir, run), ...validateStaticWorkflow(profile, task.static_state),
+    ...verifiedSnapshot.violations,
     ...(task.invalid ? ['trial is marked invalid'] : []),
     ...(task.pending_action || task.pending_evaluation ? ['a call remains pending'] : []),
     ...(task.static_state.completed_calls.length === profile.call_budget ? [] : ['generation sequence is incomplete']),
-    ...await generationContract(runDir, profile, task, run.experiment.trial_id), ...evaluation.violations,
+    ...await generationContract(runDir, profile, task, run.experiment.trial_id, verifiedSnapshot), ...evaluation.violations,
   ]
   const evaluationCount = task.evaluations_completed?.length ?? 0
   if (evaluationCount !== 2) violations.push(`expected 2 completed evaluations, found ${evaluationCount}`)

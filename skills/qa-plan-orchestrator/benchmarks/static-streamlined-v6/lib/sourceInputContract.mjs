@@ -28,24 +28,26 @@ export function inputPathsForResponsibility(responsibility, profileId) {
     : frozenPaths('qa_plan_draft.md', 'audit_package.json', 'checkpoint_review.json')
 }
 
-async function directInputRows(runDir, paths) {
+async function directInputRows(runDir, paths, verifiedSnapshot) {
   return Promise.all(paths.map(async (path) => ({
     path,
-    sha256: sha256(await readFile(join(runDir, path))),
+    sha256: sha256(path === SOURCE_SNAPSHOT ? verifiedSnapshot.bytes : await readFile(join(runDir, path))),
   })))
 }
 
-async function snapshotInputRows(runDir) {
-  const snapshot = JSON.parse(await readFile(join(runDir, SOURCE_SNAPSHOT), 'utf8'))
+function snapshotInputRows(snapshot) {
   return (snapshot.files ?? []).map((row) => ({
     path: sourcePath(row.path), family: row.family, sha256: row.sha256,
   }))
 }
 
-export async function buildGenerationInputRows(runDir, paths) {
-  const direct = await directInputRows(runDir, paths)
+export async function buildGenerationInputRows(runDir, paths, verifiedSnapshot) {
+  if (paths.includes(SOURCE_SNAPSHOT) && !verifiedSnapshot?.snapshot) {
+    throw new Error('verified runtime source snapshot is required before expansion')
+  }
+  const direct = await directInputRows(runDir, paths, verifiedSnapshot)
   if (!paths.includes(SOURCE_SNAPSHOT)) return direct
-  return [...direct, ...await snapshotInputRows(runDir)]
+  return [...direct, ...snapshotInputRows(verifiedSnapshot.snapshot)]
 }
 
 const sourceRows = (manifest) => (manifest?.input_paths ?? []).filter((row) => row.path?.startsWith('sources/'))
@@ -76,15 +78,30 @@ function pinnedViolations(expected, pinned) {
   })
 }
 
-async function readContracts(runDir) {
-  const [snapshot, pinned] = await Promise.all([
-    readFile(join(runDir, SOURCE_SNAPSHOT), 'utf8').then(JSON.parse),
-    readFile(join(runDir, PINNED_INPUTS_FILE), 'utf8').then(JSON.parse),
-  ])
-  return { snapshot, pinned }
+async function readPinnedInputs(runDir) {
+  return readFile(join(runDir, PINNED_INPUTS_FILE), 'utf8').then(JSON.parse)
 }
 
-export async function validateExpandedSourceInputs(runDir, manifest) {
+export async function validateRuntimeSourceSnapshotIdentity(runDir, { profile, run }) {
+  let snapshot
+  let bytes
+  try {
+    bytes = await readFile(join(runDir, SOURCE_SNAPSHOT))
+    snapshot = JSON.parse(bytes.toString('utf8'))
+    await validateSnapshot(snapshot, runDir)
+  } catch (error) {
+    return { snapshot: null, bytes: null, violations: [`runtime source snapshot is invalid: ${error.message}`] }
+  }
+  const profileDigest = profile?.source_snapshot_sha256
+  const runDigest = run?.experiment?.source_snapshot_sha256
+  const violations = profileDigest === runDigest ? [] : ['run source snapshot digest does not match profile identity']
+  if (snapshot.sha256 !== profileDigest || snapshot.sha256 !== runDigest) {
+    violations.push('runtime source snapshot digest does not match independently pinned profile/run identity')
+  }
+  return { snapshot, bytes, violations }
+}
+
+export async function validateExpandedSourceInputs(runDir, manifest, verifiedSnapshot) {
   const rows = sourceRows(manifest)
   const violations = (manifest?.input_paths ?? []).filter((row) => forbiddenSynthesisInput(row.path)).map((row) => `forbidden synthesis input: ${row.path}`)
   let required
@@ -95,10 +112,11 @@ export async function validateExpandedSourceInputs(runDir, manifest) {
     return [...violations, ...rows.map((row) => `unexpected expanded source input: ${row.path}`)]
   }
   if (!snapshotDeclared) violations.push('missing declared source snapshot input')
-  let contracts
-  try { contracts = await readContracts(runDir) } catch (error) { return [...violations, `source input contract is unreadable: ${error.message}`] }
-  const expected = metadataRows(contracts.snapshot)
-  violations.push(...metadataViolations(expected, rows), ...pinnedViolations(expected, contracts.pinned))
-  try { await validateSnapshot(contracts.snapshot, runDir) } catch (error) { violations.push(error.message) }
+  if (!verifiedSnapshot?.snapshot) return [...violations, 'verified runtime source snapshot is required']
+  violations.push(...verifiedSnapshot.violations)
+  let pinned
+  try { pinned = await readPinnedInputs(runDir) } catch (error) { return [...violations, `source input contract is unreadable: ${error.message}`] }
+  const expected = metadataRows(verifiedSnapshot.snapshot)
+  violations.push(...metadataViolations(expected, rows), ...pinnedViolations(expected, pinned))
   return violations
 }

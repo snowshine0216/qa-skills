@@ -3,6 +3,10 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { basename, isAbsolute, join, relative } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { buildGenerationPrompt } from '../lib/prompts.mjs'
+import {
+  buildGenerationInputRows, validateRuntimeSourceSnapshotIdentity,
+} from '../lib/sourceInputContract.mjs'
 
 const loadSubject = async () => import('../run.mjs').catch(() => ({
   runCli: async () => { throw new Error('run module missing') },
@@ -14,6 +18,87 @@ const identityFrom = (manifest) => Object.fromEntries([
 ].map((field) => [field, manifest[field]]))
 const json = (value) => `${JSON.stringify(value, null, 2)}\n`
 const sha256 = (value) => createHash('sha256').update(value).digest('hex')
+
+async function rewriteRuntimeSourceSnapshotAndPin(runDir) {
+  const snapshotPath = join(runDir, 'source_snapshot.json')
+  const snapshot = JSON.parse(await readFile(snapshotPath, 'utf8'))
+  const removed = snapshot.files.find((row) => row.family === 'github')
+  const { sha256: _priorDigest, ...unsigned } = snapshot
+  const rewrittenUnsigned = {
+    ...unsigned,
+    families: unsigned.families.map((family) => ({
+      ...family, files: family.files.filter((path) => path !== removed.path),
+    })),
+    files: unsigned.files.filter((row) => row.path !== removed.path),
+  }
+  const rewritten = { ...rewrittenUnsigned, sha256: sha256(JSON.stringify(rewrittenUnsigned)) }
+  const snapshotBytes = json(rewritten)
+  const pinnedPath = join(runDir, 'pinned_inputs.json')
+  const pinned = JSON.parse(await readFile(pinnedPath, 'utf8'))
+  const rewrittenPinned = {
+    ...pinned,
+    files: pinned.files.map((row) => row.path === 'source_snapshot.json'
+      ? { ...row, sha256: sha256(snapshotBytes) }
+      : row),
+  }
+  const pinnedBytes = json(rewrittenPinned)
+  const runPath = join(runDir, 'run.json')
+  const run = JSON.parse(await readFile(runPath, 'utf8'))
+  await Promise.all([
+    writeFile(snapshotPath, snapshotBytes, 'utf8'),
+    writeFile(pinnedPath, pinnedBytes, 'utf8'),
+    writeFile(runPath, json({
+      ...run, experiment: { ...run.experiment, pinned_inputs_sha256: sha256(pinnedBytes) },
+    }), 'utf8'),
+  ])
+  return { removed, rewritten, snapshotBytes }
+}
+
+async function rewrittenGenerationContract(runDir, manifest, rewrite) {
+  const inputPaths = manifest.input_paths
+    .filter((row) => row.path !== `sources/${rewrite.removed.path}`)
+    .map((row) => row.path === 'source_snapshot.json'
+      ? { ...row, sha256: sha256(rewrite.snapshotBytes) }
+      : row)
+  const rewrittenBase = { ...manifest, input_paths: inputPaths }
+  const prompts = JSON.parse(await readFile(join(runDir, 'prompts.json'), 'utf8'))
+  const promptBytes = `${buildGenerationPrompt({
+    basePrompt: prompts[manifest.responsibility], manifest: rewrittenBase,
+  })}\n`
+  const rewrittenManifest = { ...rewrittenBase, rendered_prompt_sha256: sha256(promptBytes) }
+  return { manifest: rewrittenManifest, promptBytes }
+}
+
+async function rewritePendingManifestForSnapshot(runDir, manifest, rewrite) {
+  const rewritten = await rewrittenGenerationContract(runDir, manifest, rewrite)
+  const taskPath = join(runDir, 'task.json')
+  const task = JSON.parse(await readFile(taskPath, 'utf8'))
+  await Promise.all([
+    writeFile(join(runDir, manifest.manifest_path), json(rewritten.manifest), 'utf8'),
+    writeFile(join(runDir, manifest.prompt_path), rewritten.promptBytes, 'utf8'),
+    writeFile(taskPath, json({ ...task, pending_action: rewritten.manifest }), 'utf8'),
+  ])
+  return rewritten.manifest
+}
+
+async function rewritePersistedGenerationContractsForSnapshot(runDir, rewrite) {
+  const task = JSON.parse(await readFile(join(runDir, 'task.json'), 'utf8'))
+  await Promise.all(task.static_state.completed_calls.map(async (completion) => {
+    const manifestPath = join(runDir, completion.manifest_path)
+    const manifest = JSON.parse(await readFile(manifestPath, 'utf8'))
+    if (!manifest.input_paths.some((row) => row.path === 'source_snapshot.json')) return
+    const rewritten = await rewrittenGenerationContract(runDir, manifest, rewrite)
+    const receiptPath = join(runDir, completion.receipt_path)
+    const receipt = JSON.parse(await readFile(receiptPath, 'utf8'))
+    await Promise.all([
+      writeFile(manifestPath, json(rewritten.manifest), 'utf8'),
+      writeFile(join(runDir, manifest.prompt_path), rewritten.promptBytes, 'utf8'),
+      writeFile(receiptPath, json({
+        ...receipt, rendered_prompt_sha256: rewritten.manifest.rendered_prompt_sha256,
+      }), 'utf8'),
+    ])
+  }))
+}
 
 const plan = (identity) => [
   `<!-- artifact_identity: ${JSON.stringify(identity)} -->`,
@@ -249,6 +334,75 @@ describe('static streamlined v6 CLI harness', () => {
       await writeGenerationOutputs(manifest)
       await runCli(['complete', '--run-dir', runDir, '--responsibility', responsibility, '--usage-path', usagePath], io())
     }
+  })
+
+  it('rejects a self-consistent 41-row runtime snapshot rewrite before source expansion', async () => {
+    const { runCli } = await loadSubject()
+    const outputRoot = await mkdtemp(join(tmpdir(), 'qpo-v6-source-identity-dispatch-'))
+    const prepIo = io()
+    await runCli(['prepare', '--output-root', outputRoot, '--profile', 'static-s4', '--trial-id', 's4-source-identity-dispatch'], prepIo)
+    const { run_dir: runDir } = JSON.parse(prepIo.lines[0])
+    const { rewritten } = await rewriteRuntimeSourceSnapshotAndPin(runDir)
+
+    expect(rewritten.files).toHaveLength(41)
+    expect(new Set(rewritten.files.map((row) => row.family))).toEqual(new Set(['jira', 'confluence', 'github', 'figma', 'wiki', 'xf']))
+    await expect(runCli(['next', '--run-dir', runDir], io()))
+      .rejects.toThrow(/runtime source snapshot digest does not match independently pinned profile\/run identity/)
+    expect(JSON.parse(await readFile(join(runDir, 'task.json'), 'utf8')))
+      .toMatchObject({ invalid: true, pending_action: null })
+  })
+
+  it('derives source expansion from the already-verified runtime snapshot object', async () => {
+    const { runCli } = await loadSubject()
+    const outputRoot = await mkdtemp(join(tmpdir(), 'qpo-v6-source-identity-handoff-'))
+    const prepIo = io()
+    await runCli(['prepare', '--output-root', outputRoot, '--profile', 'static-s4', '--trial-id', 's4-source-identity-handoff'], prepIo)
+    const { run_dir: runDir } = JSON.parse(prepIo.lines[0])
+    const [profile, run] = await Promise.all([
+      readFile(join(runDir, 'profile.json'), 'utf8').then(JSON.parse),
+      readFile(join(runDir, 'run.json'), 'utf8').then(JSON.parse),
+    ])
+    const verified = await validateRuntimeSourceSnapshotIdentity(runDir, { profile, run })
+    await rewriteRuntimeSourceSnapshotAndPin(runDir)
+    const inputRows = await buildGenerationInputRows(runDir, ['source_snapshot.json'], verified)
+
+    expect(verified.violations).toEqual([])
+    expect(verified.snapshot.files).toHaveLength(42)
+    expect(inputRows.filter((row) => row.path.startsWith('sources/'))).toHaveLength(42)
+    expect(inputRows.find((row) => row.path === 'source_snapshot.json')?.sha256).toBe(sha256(verified.bytes))
+  })
+
+  it('rejects a self-consistent 41-row runtime snapshot and pending-manifest rewrite at completion', async () => {
+    const { runCli } = await loadSubject()
+    const outputRoot = await mkdtemp(join(tmpdir(), 'qpo-v6-source-identity-completion-'))
+    const prepIo = io()
+    await runCli(['prepare', '--output-root', outputRoot, '--profile', 'static-s4', '--trial-id', 's4-source-identity-completion'], prepIo)
+    const { run_dir: runDir } = JSON.parse(prepIo.lines[0])
+    const nextIo = io()
+    await runCli(['next', '--run-dir', runDir], nextIo)
+    const manifest = JSON.parse(await readFile(nextIo.lines[0].replace('SPAWN_MANIFEST: ', ''), 'utf8'))
+    const rewrite = await rewriteRuntimeSourceSnapshotAndPin(runDir)
+    const rewrittenManifest = await rewritePendingManifestForSnapshot(runDir, manifest, rewrite)
+    await writeGenerationOutputs(rewrittenManifest)
+
+    expect(rewrittenManifest.input_paths.filter((row) => row.path.startsWith('sources/'))).toHaveLength(41)
+    await expect(runCli(['complete', '--run-dir', runDir, '--responsibility', 'coverage_spine'], io()))
+      .rejects.toThrow(/runtime source snapshot digest does not match independently pinned profile\/run identity/)
+    expect(JSON.parse(await readFile(join(runDir, 'task.json'), 'utf8')))
+      .toMatchObject({ invalid: true, pending_action: null })
+  })
+
+  it('rejects a self-consistent 41-row runtime snapshot and persisted-contract rewrite during verification', async () => {
+    const { runCli } = await loadSubject()
+    const outputRoot = await mkdtemp(join(tmpdir(), 'qpo-v6-source-identity-verification-'))
+    const runDir = await completeS4Trial(runCli, outputRoot, 's4-source-identity-verification')
+    const rewrite = await rewriteRuntimeSourceSnapshotAndPin(runDir)
+    await rewritePersistedGenerationContractsForSnapshot(runDir, rewrite)
+    const verifyIo = io()
+
+    expect(await runCli(['verify', '--run-dir', runDir], verifyIo)).toBe(1)
+    expect(JSON.parse(verifyIo.lines[0]).violations)
+      .toContain('runtime source snapshot digest does not match independently pinned profile/run identity')
   })
 
   it('aggregates exactly three repeat trials and writes every cohort contract', async () => {

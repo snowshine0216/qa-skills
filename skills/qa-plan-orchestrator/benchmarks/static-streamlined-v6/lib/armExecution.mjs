@@ -15,11 +15,12 @@ import { nextStaticCall, recordStaticCompletion } from './staticWorkflow.mjs'
 import { writeUsageSidecar } from './usage.mjs'
 import {
   buildGenerationInputRows, inputPathsForResponsibility, validateExpandedSourceInputs,
+  validateRuntimeSourceSnapshotIdentity,
 } from './sourceInputContract.mjs'
 
-async function inputRows(runDir, responsibility, profileId) {
+async function inputRows(runDir, responsibility, profileId, verifiedSnapshot) {
   const names = inputPathsForResponsibility(responsibility, profileId)
-  return buildGenerationInputRows(runDir, names)
+  return buildGenerationInputRows(runDir, names, verifiedSnapshot)
 }
 
 const prefixFor = (sequenceIndex, responsibility) => `${String(sequenceIndex + 1).padStart(2, '0')}-${responsibility}`
@@ -49,7 +50,12 @@ export async function dispatchNext(runDir) {
   ])
   if (task.invalid) throw new Error('trial is invalid; in-trial retry is forbidden')
   if (task.pending_action) throw new Error(`call already pending: ${task.pending_action.responsibility}`)
-  const profileViolations = [...validateProfile(profile), ...await validatePinnedInputs(runDir, run)]
+  const verifiedSnapshot = await validateRuntimeSourceSnapshotIdentity(runDir, { profile, run })
+  const profileViolations = [
+    ...validateProfile(profile),
+    ...await validatePinnedInputs(runDir, run),
+    ...verifiedSnapshot.violations,
+  ]
   if (profileViolations.length > 0) {
     await traceGate(runDir, 'experiment_prepare', 'pinned_input_identity', 'fail', profileViolations)
     await writeJson(join(runDir, 'task.json'), { ...task, invalid: true, failure: { responsibility: 'experiment_prepare', violations: profileViolations } })
@@ -62,12 +68,13 @@ export async function dispatchNext(runDir) {
   const outputPaths = mandatoryOutputsFor(decision.responsibility)
   const baseManifest = {
     call_manifest_schema_version: 1, ...identity(profile, run.experiment.trial_id, decision),
-    call_budget: profile.call_budget, input_paths: await inputRows(runDir, decision.responsibility, profile.profile_id),
+    call_budget: profile.call_budget,
+    input_paths: await inputRows(runDir, decision.responsibility, profile.profile_id, verifiedSnapshot),
     output_paths: outputPaths, usage_sidecar_paths: [`${prefix}.usage.json`],
     prompt_path: `${prefix}.prompt.md`, manifest_path: `${prefix}.manifest.json`,
     output_receipt_path: `${prefix}.output-receipt.json`, run_dir: runDir,
   }
-  const sourceViolations = await validateExpandedSourceInputs(runDir, baseManifest)
+  const sourceViolations = await validateExpandedSourceInputs(runDir, baseManifest, verifiedSnapshot)
   if (sourceViolations.length > 0) {
     await traceGate(runDir, 'experiment_prepare', 'expanded_source_inputs', 'fail', sourceViolations)
     await writeJson(join(runDir, 'task.json'), { ...task, invalid: true, failure: { responsibility: decision.responsibility, violations: sourceViolations } })
@@ -130,12 +137,14 @@ export async function completeAction(runDir, responsibility, { runtimeUsage } = 
     promptPath: join(runDir, manifest.prompt_path), outputPath: join(runDir, manifest.output_paths[0]),
     runtimeUsage, path: join(runDir, manifest.usage_sidecar_paths[0]),
   })
+  const verifiedSnapshot = await validateRuntimeSourceSnapshotIdentity(runDir, { profile, run })
   const manifestViolations = [
     ...validateProfile(profile),
+    ...verifiedSnapshot.violations,
     ...validateManifestIdentity(profile, run.experiment.trial_id, manifest, manifest.sequence_index, responsibility),
     ...await validatePersistedManifest(runDir, manifest),
     ...await validateManifestInputs(runDir, manifest),
-    ...await validateExpandedSourceInputs(runDir, manifest),
+    ...await validateExpandedSourceInputs(runDir, manifest, verifiedSnapshot),
     ...await validateRenderedPrompt(runDir, manifest),
   ]
   if (manifestViolations.length > 0) {
