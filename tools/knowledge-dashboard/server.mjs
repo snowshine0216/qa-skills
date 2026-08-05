@@ -7,7 +7,8 @@ import { createReferenceReader } from './lib/referenceReader.mjs'
 import { createCliEvaluationAdapter, createFixtureEvaluationAdapter } from './lib/evalRunAdapter.mjs'
 import { createEvaluationRunRegistry } from './lib/evalRunRegistry.mjs'
 import { createEvaluationCatalog } from './lib/evaluationCatalog.mjs'
-import { asEvaluationReadError, evaluationErrorEnvelope } from './lib/evaluationErrors.mjs'
+import { createEvaluationDraftStore } from './lib/evaluationDraftStore.mjs'
+import { asEvaluationReadError, EvaluationError, evaluationErrorEnvelope } from './lib/evaluationErrors.mjs'
 import { createGovernanceContext } from './lib/governanceContext.mjs'
 import { governanceGetRoute, governanceMutationRoute } from './lib/governanceRoutes.mjs'
 import { readEvalArtifact, readEvalCase, readOptionalEvalInventory, readEvalRun } from './lib/evalReader.mjs'
@@ -20,6 +21,7 @@ import { createSyncOperationLock } from './lib/syncOperationLock.mjs'
 import { createSyncRunRegistry } from './lib/syncRunRegistry.mjs'
 import { buildSummary, publicArtifact } from './lib/viewModels.mjs'
 import { createDashboardRoots } from './lib/dashboardRoots.mjs'
+import { EVALUATION_DRAFT_BODY_LIMIT, MUTATION_BODY_LIMIT, readMutationBody } from './lib/requestBody.mjs'
 
 const TOOL_ROOT = dirname(fileURLToPath(import.meta.url))
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' }
@@ -42,21 +44,6 @@ const evaluationRead = async (response, operation) => {
   }
 }
 
-const readBody = request => new Promise((resolve, reject) => {
-  let body = ''
-  let overflow = false
-  request.on('data', chunk => {
-    if (overflow) return
-    body += chunk
-    if (body.length > 64_000) { overflow = true; body = '' }
-  })
-  request.on('end', () => {
-    if (overflow) return reject(new Error('Request body is too large'))
-    try { resolve(body ? JSON.parse(body) : {}) } catch { reject(new Error('Request body must be valid JSON')) }
-  })
-  request.on('error', reject)
-})
-
 const assertMutation = request => {
   if (request.headers['content-type']?.split(';')[0] !== 'application/json') throw new Error('Mutation requests require application/json')
   const origin = new URL(request.headers.origin ?? 'http://invalid')
@@ -74,7 +61,8 @@ async function createContext({ roots, syncMode, feedbackRequestOptions = {} }) {
   const artifacts = createArtifactReader({ repoRoot: roots.mainRoot, knowledgeRoot: roots.knowledgeRoot, sourceId: config.default_source })
   const fixtureCases = await exists(join(roots.evaluationRoot, 'phase0.json'))
   const caseRoot = fixtureCases ? roots.evaluationRoot : join(roots.mainRoot, 'skills', 'qa-plan-orchestrator', 'benchmarks', 'knowledge-corpus', 'cases')
-  const evaluations = createEvaluationCatalog({ caseRoot, knowledgeRoot: roots.knowledgeRoot, evaluationRoot: roots.evaluationRoot, stateRoot: roots.stateRoot, repoRoot: roots.mainRoot })
+  const evaluations = createEvaluationCatalog({ caseRoot, knowledgeRoot: roots.knowledgeRoot, evaluationRoot: roots.evaluationRoot })
+  const evaluationDrafts = createEvaluationDraftStore({ stateRoot: roots.stateRoot, catalog: evaluations })
   const references = createReferenceReader(uniqueReferences([...await artifacts.referenceEntries(), ...await evaluations.referenceEntries()]))
   const governance = await createGovernanceContext({ roots, artifactReader: artifacts })
   const registry = await createSyncRunRegistry({ roots, configured, adapter, journal: governance.syncJournal, operationLock })
@@ -95,6 +83,7 @@ async function createContext({ roots, syncMode, feedbackRequestOptions = {} }) {
     registry,
     evaluationRegistry,
     evaluations,
+    evaluationDrafts,
     artifacts,
     references,
     ...governance,
@@ -151,6 +140,8 @@ async function apiRoute(request, response, url, context) {
   if (request.method === 'GET' && url.pathname === '/api/evaluation-suites') return evaluationRead(response, () => context.evaluations.list())
   if (request.method === 'GET' && url.pathname === '/api/evaluation-cases') return evaluationRead(response, async () => ({ cases: (await context.evaluations.list()).cases }))
   if (request.method === 'GET' && parts[1] === 'evaluation-cases' && parts.length === 3) return evaluationRead(response, () => context.evaluations.dossier(parts[2]))
+  if (request.method === 'GET' && url.pathname === '/api/evaluation-drafts') return evaluationRead(response, async () => ({ drafts: await context.evaluationDrafts.list() }))
+  if (request.method === 'GET' && parts[1] === 'evaluation-drafts' && parts.length === 3) return evaluationRead(response, () => context.evaluationDrafts.get(parts[2]))
   if (request.method === 'GET' && url.pathname === '/api/evaluation-jobs') return json(response, 200, { jobs: await context.evaluationRegistry.list() })
   if (request.method === 'GET' && parts[1] === 'evaluation-jobs' && parts.length === 3) return json(response, 200, await context.evaluationRegistry.get(parts[2]))
   if (request.method === 'GET' && parts[1] === 'eval-runs' && parts[3] === 'artifacts') return json(response, 200, await readEvalArtifact({ ...context, runId: parts[2], kind: parts[4] }))
@@ -168,14 +159,18 @@ async function apiRoute(request, response, url, context) {
 async function mutationRoute(request, response, url, parts, context) {
   if (request.method !== 'POST') return json(response, 404, { error: 'Not found' })
   assertMutation(request)
-  const body = await readBody(request)
+  const evaluationDraftRequest = url.pathname === '/api/evaluation-drafts'
+  const body = await readMutationBody(request, {
+    limitBytes: evaluationDraftRequest ? EVALUATION_DRAFT_BODY_LIMIT : MUTATION_BODY_LIMIT,
+    evaluation: evaluationDraftRequest,
+  })
   const governed = await governanceMutationRoute({ request, url, parts, body, context })
   if (governed) return json(response, governed.status, governed.body)
   if (url.pathname === '/api/evaluation-jobs') {
     if (!exactKeys(body, ['suite']) || !body.suite) throw new Error('Evaluation accepts only one supported suite')
     return json(response, 202, await context.evaluationRegistry.start(body))
   }
-  if (url.pathname === '/api/evaluation-case-drafts') return json(response, 201, await context.evaluations.saveDraft(body))
+  if (url.pathname === '/api/evaluation-drafts') return json(response, 201, await context.evaluationDrafts.save(body))
   if (url.pathname === '/api/sync-runs') {
     if (!exactKeys(body, ['scope']) || body.scope !== 'all-configured-sources') throw new Error('Sync accepts only scope all-configured-sources')
     return json(response, 202, await context.registry.startAll(body))
@@ -228,6 +223,7 @@ async function handler(request, response, context) {
       'content-security-policy': "default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'",
     }); response.end(body)
   } catch (error) {
+    if (error instanceof EvaluationError) return json(response, error.statusCode, evaluationErrorEnvelope(error))
     const missing = /^(Unknown (artifact|reference|release|review bundle|sync run)|Unknown evaluation (run|job|case|artifact) ")/i.test(error.message)
     const status = /(active sync|request ID conflict)/i.test(error.message) ? 409 : missing ? 404 : 400
     json(response, status, { error: error.message })

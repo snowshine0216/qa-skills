@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
+import { NODE_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs'
 import { buildAdmissionResult, stableDigest } from '../lib/suite.mjs'
 
 const corpusRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
@@ -11,7 +12,10 @@ const suiteScript = join(corpusRoot, 'scripts', 'run-suite.mjs')
 const runSuiteCli = suite => {
   const output = mkdtempSync(join(tmpdir(), 'knowledge-corpus-suite-'))
   try {
-    const command = spawnSync(process.execPath, [suiteScript, '--suite', suite, '--offline', '--output', output], { encoding: 'utf8' })
+    const command = spawnSync(process.execPath, [suiteScript, '--suite', suite, '--offline', '--output', output], {
+      encoding: 'utf8',
+      timeout: NODE_TIMEOUT_MS,
+    })
     return { ...command, json: command.stdout ? JSON.parse(command.stdout) : null }
   } finally {
     rmSync(output, { recursive: true, force: true })

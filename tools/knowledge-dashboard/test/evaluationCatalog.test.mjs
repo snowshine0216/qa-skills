@@ -1,5 +1,4 @@
-import { createHash } from 'node:crypto'
-import { cp, mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
+import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -57,8 +56,6 @@ const setup = async ({ phase0 = [phase0Definition()], phase45 = [phase45Definiti
     catalog: createEvaluationCatalog({ caseRoot: join(root, 'cases'), knowledgeRoot: join(root, 'knowledge'), evaluationRoot: join(root, 'runs'), stateRoot: join(root, 'state'), now: () => '2026-08-04T09:00:00.000Z', identity: () => 'draft-001' }),
   }
 }
-const digest = async path => createHash('sha256').update(await readFile(path)).digest('hex')
-
 afterEach(() => Promise.all(roots.splice(0).map(root => rm(root, { recursive: true, force: true }))))
 
 describe('evaluation catalog', () => {
@@ -149,25 +146,4 @@ describe('evaluation catalog', () => {
     expect(listed.cases.map(({ suite, definition }) => ({ suite, definition }))).toEqual(sourceCases)
   })
 
-  it('validates exact draft fields and writes a disabled draft without mutating governed JSON', async () => {
-    const { root, catalog } = await setup()
-    const governed = join(root, 'cases', 'phase45.json')
-    const before = await digest(governed)
-    const draft = await catalog.saveDraft({
-      case_id: 'XF-new-recovery', suite: 'phase45', query: 'How should a retry recover?', dataset: 'knowledge/cross-functional/',
-      expected_result: 'Return the approved recovery pattern.', required_positives: ['xf:error-dismiss'], hard_negatives: ['xf:upload-security'], gates: { required_recall: 1, hard_negative_count: 0 },
-    })
-    expect(draft).toMatchObject({ draft_id: 'draft-001', application_state: 'not-enabled', enabled: false })
-    expect(await digest(governed)).toBe(before)
-    await expect(stat(join(root, 'state', 'evaluation-drafts', 'draft-001.json'))).resolves.toBeDefined()
-  })
-
-  it.each([
-    [{}, 'case_id'],
-    [{ case_id: 'x', suite: 'phase45', query: '', dataset: 'd', expected_result: 'e', required_positives: [], hard_negatives: [], gates: {} }, 'query'],
-    [{ case_id: 'x', suite: 'other', query: 'q', dataset: 'd', expected_result: 'e', required_positives: [], hard_negatives: [], gates: {} }, 'suite'],
-  ])('rejects incomplete or unsupported drafts', async (body, field) => {
-    const { catalog } = await setup()
-    await expect(catalog.saveDraft(body)).rejects.toThrow(new RegExp(field, 'i'))
-  })
 })

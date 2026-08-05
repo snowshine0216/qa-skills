@@ -8,7 +8,32 @@ const draftFrom = item => ({
   case_id: item?.case_id ?? '', suite: item?.suite ?? 'phase45', query: item?.query ?? '', dataset: item?.dataset ?? '',
   expected_result: item?.expected_result ?? '', required_positives: (item?.required_positives ?? []).join(', '),
   hard_negatives: (item?.hard_negatives ?? []).join(', '), gates: JSON.stringify(item?.gates ?? { recall: 1 }, null, 2),
+  ...(item ? {
+    base_case_id: item.case_id, base_case_digest: item.definition_digest,
+    definition: item.definition,
+  } : {}),
 })
+
+const splitList = value => value.split(',').map(item => item.trim()).filter(Boolean)
+const completeDefinition = (draft, gates) => ({
+  ...(draft.definition ?? {}),
+  case_id: draft.case_id,
+  query: draft.query,
+  required_behavior: draft.expected_result,
+  positives: splitList(draft.required_positives),
+  negatives: splitList(draft.hard_negatives),
+  gates,
+})
+const draftRequest = (modal, gates) => modal.editing
+  ? {
+      kind: 'edit', base_case_id: modal.draft.base_case_id,
+      expected_base_digest: modal.draft.base_case_digest,
+      definition: completeDefinition(modal.draft, gates), actor: 'local-operator',
+    }
+  : {
+      kind: 'new', target_suite: modal.draft.suite,
+      definition: completeDefinition(modal.draft, gates), actor: 'local-operator',
+    }
 
 export const createSupportModalController = ({ api, getState, setState, draw, activateModal, document, window }) => {
   const commit = next => { setState(next); draw() }
@@ -38,8 +63,7 @@ export const createSupportModalController = ({ api, getState, setState, draw, ac
     let gates
     try { gates = JSON.parse(modal.draft.gates) } catch { patch({ error: 'Objective gates must be valid JSON.', errorField: 'gates' }); focus('#eval-draft-gates'); return }
     try {
-      const split = value => value.split(',').map(item => item.trim()).filter(Boolean)
-      const saved = await api.saveEvaluationDraft({ ...modal.draft, required_positives: split(modal.draft.required_positives), hard_negatives: split(modal.draft.hard_negatives), gates })
+      const saved = await api.saveEvaluationDraft(draftRequest(modal, gates))
       patch({ saved, error: '', errorField: '' }); focus('#modal-close')
     } catch (error) { patch({ error: errorMessage(error), errorField: '' }) }
   }

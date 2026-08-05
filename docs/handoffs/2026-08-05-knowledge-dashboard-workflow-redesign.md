@@ -93,10 +93,21 @@ interaction, and curated visual evidence preserved before merge.
   error responses in the browser API client. Failed responses with absent or
   malformed JSON use the stable HTTP-status fallback rather than leaking a
   parse error, while malformed successful responses still fail closed.
+- Stage 2 Task 4 adds immutable schema-v2 evaluation draft revisions with exact
+  edit/new unions and complete executable definitions. Governed edits are
+  digest-bound, revisions use deterministic latest/supersession semantics, and
+  an atomic per-series claim prevents concurrent forks. Legacy schema-v1 drafts
+  remain inspectable as `legacy-incomplete` with explicit replay refusal and
+  rehydration metadata.
+- The dashboard now exposes stable list/get/post `/api/evaluation-drafts`
+  routes. Evaluation draft bodies have a 1 MiB byte limit while all other
+  mutations retain 64 KiB. Saving remains inactive: it does not replay, enable,
+  promote, or change governed content. Stage 2 Task 4 passed its focused 39-test
+  gate, targeted Playwright 2/2, and the complete repository A5 gate.
 
 ## Remaining tasks
 
-1. Complete Stage 2 Task 4: immutable schema-v2 drafts.
+1. Review Stage 2 Task 4 and complete the Stage 2 evidence manifest.
 2. Verify and merge the Stage 2 pull request to `main`.
 3. Continue Stages 3–5 sequentially from each merged `origin/main`.
 
@@ -192,7 +203,15 @@ merge to `main`, and continuous execution without intermediate stops.
 | Stage 2 Task 3 review fix round 2 | focused green | `npx vitest run tools/knowledge-dashboard/test/api.test.mjs tools/knowledge-dashboard/test/evaluationCatalog.test.mjs tools/knowledge-dashboard/test/evaluationConsumers.test.mjs tools/knowledge-dashboard/test/server.test.mjs` | PASS — 4 files, 34 tests |
 | Stage 2 Task 3 review fix round 2 | dashboard regression | `npx vitest run tools/knowledge-dashboard/test/*.test.mjs` | PASS — 33 files, 217 tests |
 | Stage 2 Task 3 review fix round 2 | formatting guard | `git diff --check` | PASS — exit 0 |
+| Stage 2 Task 4 | red slices | Focused draft-store, server, consumer, and migration runs | EXPECTED FAIL — missing module; stale fork accepted; missing legacy refusal/rehydration; both concurrent successors succeeded; new route 404 and 70 KiB rejected; lossy browser request; ambiguous legacy latest roots |
+| Stage 2 Task 4 | focused green | `npx vitest run tools/knowledge-dashboard/test/evaluationDraftStore.test.mjs tools/knowledge-dashboard/test/evaluationCatalog.test.mjs tools/knowledge-dashboard/test/server.test.mjs` | PASS — 3 files, 39 tests |
+| Stage 2 Task 4 | browser contracts | Browser fixture/contract/oracle plus targeted `MX-01`, `PW-EVAL-009`, and `PW-EVAL-010` Playwright | PASS — static 3 files/12 tests; Playwright 2/2 |
+| Stage 2 Task 4 | headed interaction | Real isolated server; Evaluations → Phase 4.5 → Edit → Save | PASS — inactive saved state and unchanged governed-content copy verified; screenshot inspected under `output/playwright/knowledge-dashboard-workflow/stage-2/` |
+| Stage 2 Task 4 | initial A5 | `npm test` | EXPECTED INTEGRATION FAIL — 1 failed/18,034 passed/12 skipped; unbounded-exec guard found Task 2 `spawnSync()` without timeout |
+| Stage 2 Task 4 | integration fix | Knowledge-corpus suite uses shared measured `NODE_TIMEOUT_MS`; focused suite plus unbounded-exec guard | PASS — 2 files, 7 tests |
+| Stage 2 Task 4 | final A5 | `npm test` | PASS — 1,527 Vitest files passed/1 skipped; 18,035 tests passed/12 skipped; 12 isolation suites; 153 Bats checks; 13 cleanup checks |
 
 ## Next command
 
-Start Stage 2 Task 4 with immutable schema-v2 draft revision RED tests.
+Review Stage 2 Task 4, preserve the Stage 2 evidence manifest, and run the
+stage-level A1–A5 verification before opening the Stage 2 pull request.

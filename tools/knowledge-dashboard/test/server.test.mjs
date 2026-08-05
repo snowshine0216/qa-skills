@@ -359,17 +359,69 @@ describe('knowledge dashboard API', () => {
     }
   })
 
-  it('saves exact-key evaluation case drafts as not enabled and rejects invalid schemas', async () => {
+  it('lists, gets, and saves exact schema-v2 evaluation draft revisions with nested errors', async () => {
     const headers = { 'content-type': 'application/json', origin: baseUrl }
+    const governed = (await json('/api/evaluation-cases')).body.cases[0]
     const body = {
-      case_id: 'XF-new-recovery', suite: 'phase45', query: 'How should retry recover?', dataset: 'knowledge/cross-functional/',
-      expected_result: 'Return the approved recovery pattern.', required_positives: ['xf:error-dismiss'], hard_negatives: ['xf:upload-security'], gates: { recall: 1 },
+      kind: 'edit', base_case_id: governed.case_id, expected_base_digest: governed.definition_digest,
+      definition: { ...governed.definition, query: `${governed.definition.query} edited` }, actor: 'qa-operator',
     }
-    const saved = await json('/api/evaluation-case-drafts', { method: 'POST', headers, body: JSON.stringify(body) })
+    const saved = await json('/api/evaluation-drafts', { method: 'POST', headers, body: JSON.stringify(body) })
     expect(saved.response.status).toBe(201)
-    expect(saved.body).toMatchObject({ application_state: 'not-enabled', enabled: false })
-    const invalid = await json('/api/evaluation-case-drafts', { method: 'POST', headers, body: JSON.stringify({ ...body, enabled: true }) })
+    expect(saved.body).toMatchObject({ schema_version: 2, application_state: 'not-enabled', enabled: false, definition: body.definition })
+    expect((await json(`/api/evaluation-drafts/${saved.body.draft_id}`)).body).toMatchObject({ draft_id: saved.body.draft_id, is_latest: true })
+    expect((await json('/api/evaluation-drafts')).body.drafts).toEqual(expect.arrayContaining([
+      expect.objectContaining({ draft_id: saved.body.draft_id }),
+    ]))
+
+    const invalid = await json('/api/evaluation-drafts', { method: 'POST', headers, body: JSON.stringify({ ...body, enabled: true }) })
     expect(invalid.response.status).toBe(400)
+    expect(invalid.body).toEqual({ error: {
+      code: 'INVALID_EVALUATION_INPUT', message: 'Unknown evaluation draft field: enabled',
+      retryable: false, details: { field: 'enabled' },
+    } })
+    const missing = await json('/api/evaluation-drafts/not-a-draft')
+    expect(missing.response.status).toBe(404)
+    expect(missing.body.error).toMatchObject({ code: 'EVALUATION_CASE_NOT_FOUND', retryable: false, details: { draft_id: 'not-a-draft' } })
+    expect((await fetch(`${baseUrl}/api/evaluation-case-drafts`, { method: 'POST', headers, body: JSON.stringify(body) })).status).toBe(404)
+  })
+
+  it('uses a 1 MiB evaluation-draft body limit while other mutations stay at 64 KiB', async () => {
+    const headers = { 'content-type': 'application/json', origin: baseUrl }
+    const governed = (await json('/api/evaluation-cases')).body.cases[0]
+    const underLimit = {
+      kind: 'new', target_suite: governed.suite, actor: 'qa-operator',
+      definition: { ...governed.definition, case_id: 'P0-large-draft', query: 'q'.repeat(70_000) },
+    }
+    const accepted = await json('/api/evaluation-drafts', { method: 'POST', headers, body: JSON.stringify(underLimit) })
+    expect(accepted.response.status).toBe(201)
+
+    const malformed = await json('/api/evaluation-drafts', { method: 'POST', headers, body: '{"kind":' })
+    expect(malformed.response.status).toBe(400)
+    expect(malformed.body).toEqual({ error: {
+      code: 'INVALID_EVALUATION_INPUT', message: 'Evaluation draft body must be valid JSON',
+      retryable: false, details: {},
+    } })
+
+    const ordinary = await json('/api/retrieval-lab', {
+      method: 'POST', headers, body: JSON.stringify({ query: 'q'.repeat(70_000), limit: 5 }),
+    })
+    expect(ordinary.response.status).toBe(413)
+    expect(ordinary.body).toEqual({ error: {
+      code: 'REQUEST_BODY_TOO_LARGE', message: 'Request body exceeds 65536 bytes',
+      retryable: false, details: { limit_bytes: 65_536 },
+    } })
+
+    const before = (await json('/api/evaluation-drafts')).body.drafts.length
+    const oversized = await json('/api/evaluation-drafts', {
+      method: 'POST', headers, body: JSON.stringify({ ...underLimit, actor: 'x'.repeat(1_048_576) }),
+    })
+    expect(oversized.response.status).toBe(413)
+    expect(oversized.body).toEqual({ error: {
+      code: 'REQUEST_BODY_TOO_LARGE', message: 'Request body exceeds 1048576 bytes',
+      retryable: false, details: { limit_bytes: 1_048_576 },
+    } })
+    expect((await json('/api/evaluation-drafts')).body.drafts).toHaveLength(before)
   })
 
   it('accepts digest-bound feedback without accepting governance actions', async () => {

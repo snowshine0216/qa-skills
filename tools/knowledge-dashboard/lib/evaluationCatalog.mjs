@@ -1,4 +1,4 @@
-import { access, mkdir, readFile, readdir, writeFile } from 'node:fs/promises'
+import { access, readFile, readdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import {
   definitionDigest,
@@ -21,7 +21,6 @@ const SOURCES = Object.freeze({
   'xf:error-dismiss': 'cross-functional/error-dismiss.md',
   'xf:upload-security': 'cross-functional/upload-security-recovery.md',
 })
-const REQUIRED_DRAFT_KEYS = Object.freeze(['case_id', 'suite', 'query', 'dataset', 'expected_result', 'required_positives', 'hard_negatives', 'gates'])
 const exists = async path => { try { await access(path); return true } catch (error) { if (['ENOENT', 'ENOTDIR'].includes(error.code)) return false; throw error } }
 const parse = async path => JSON.parse(await readFile(path, 'utf8'))
 const jsonLabel = name => `evaluation/${name}`
@@ -148,18 +147,7 @@ const sourceReference = async (knowledgeRoot, artifactId) => {
   return { artifact_id: artifactId, source: `knowledge/${path}`, reference_id: referenceId('knowledge', path), content: await readFile(join(knowledgeRoot, path), 'utf8') }
 }
 
-const assertDraft = body => {
-  const keys = Object.keys(body ?? {})
-  const unknown = keys.find(key => !REQUIRED_DRAFT_KEYS.includes(key))
-  if (unknown) throw new Error(`Unknown evaluation draft field: ${unknown}`)
-  const missing = REQUIRED_DRAFT_KEYS.find(key => body?.[key] === undefined || (typeof body[key] === 'string' && !body[key].trim()))
-  if (missing) throw new Error(`Evaluation draft requires ${missing}`)
-  if (!RETRIEVAL_SUITES.includes(body.suite)) throw new Error('Evaluation draft suite is unsupported')
-  if (!Array.isArray(body.required_positives) || !Array.isArray(body.hard_negatives) || !body.gates || Array.isArray(body.gates) || typeof body.gates !== 'object') throw new Error('Evaluation draft positives, negatives, and gates are invalid')
-  return Object.freeze({ ...body, required_positives: [...body.required_positives], hard_negatives: [...body.hard_negatives], gates: { ...body.gates } })
-}
-
-export function createEvaluationCatalog({ caseRoot, knowledgeRoot, evaluationRoot, stateRoot, now = () => new Date().toISOString(), identity = () => crypto.randomUUID() }) {
+export function createEvaluationCatalog({ caseRoot, knowledgeRoot, evaluationRoot }) {
   const list = async () => {
     const cases = await loadDefinitions(caseRoot)
     return Object.freeze({ suites: suiteRows(cases), cases: Object.freeze(cases) })
@@ -181,13 +169,5 @@ export function createEvaluationCatalog({ caseRoot, knowledgeRoot, evaluationRoo
     const sourceEntries = (await Promise.all(Object.entries(SOURCES).map(async ([artifactId, path]) => await exists(join(knowledgeRoot, path)) ? { id: referenceId('knowledge', path), root: knowledgeRoot, path, label: `knowledge/${path}`, content_type: path.endsWith('.json') ? 'application/json' : 'text/markdown', artifact_id: artifactId } : null))).filter(Boolean)
     return [...caseEntries, ...sourceEntries]
   }
-  const saveDraft = async body => {
-    const value = assertDraft(body)
-    const draft = Object.freeze({ schema_version: 1, draft_id: identity(), ...value, application_state: 'not-enabled', enabled: false, created_at: now() })
-    const root = join(stateRoot, 'evaluation-drafts')
-    await mkdir(root, { recursive: true })
-    await writeFile(join(root, `${draft.draft_id}.json`), `${JSON.stringify(draft, null, 2)}\n`, { flag: 'wx' })
-    return draft
-  }
-  return Object.freeze({ list, dossier, referenceEntries, saveDraft })
+  return Object.freeze({ list, dossier, referenceEntries })
 }

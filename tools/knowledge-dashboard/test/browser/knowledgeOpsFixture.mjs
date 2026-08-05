@@ -122,7 +122,7 @@ export async function createKnowledgeOpsFixture() {
 }
 
 export async function seedLegacyEvaluation(evaluationRoot) {
-  const phaseZero = JSON.parse(await readFile(join(fixtureRoot, 'evaluation', 'phase0.json'), 'utf8'))
+  const phaseZero = JSON.parse(await readFile(join(fixtureRoot, 'evaluation', 'phase0.json'), 'utf8')).cases[0]
   const runRoot = join(evaluationRoot, legacyRunId)
   await mkdir(runRoot, { recursive: true })
   await writeLegacyArtifacts(runRoot, legacyResult(phaseZero))
