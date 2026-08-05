@@ -373,6 +373,13 @@ describe('knowledge dashboard API', () => {
     expect((await json('/api/evaluation-drafts')).body.drafts).toEqual(expect.arrayContaining([
       expect.objectContaining({ draft_id: saved.body.draft_id }),
     ]))
+    expect((await json('/api/journey')).body.events).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        event_id: `journey:evaluation-draft:${saved.body.draft_id}`,
+        type: 'evaluation.draft.saved', artifact_id: saved.body.draft_id,
+        artifact_digest: saved.body.definition_digest, application_state: 'not-enabled',
+      }),
+    ]))
 
     const invalid = await json('/api/evaluation-drafts', { method: 'POST', headers, body: JSON.stringify({ ...body, enabled: true }) })
     expect(invalid.response.status).toBe(400)
@@ -422,6 +429,32 @@ describe('knowledge dashboard API', () => {
       retryable: false, details: { limit_bytes: 1_048_576 },
     } })
     expect((await json('/api/evaluation-drafts')).body.drafts).toHaveLength(before)
+  })
+
+  it('returns nested evaluation errors for draft mutation preflight while unrelated routes stay unchanged', async () => {
+    const missingType = await json('/api/evaluation-drafts', {
+      method: 'POST', headers: { origin: baseUrl }, body: '{}',
+    })
+    expect(missingType.response.status).toBe(400)
+    expect(missingType.body).toEqual({ error: {
+      code: 'INVALID_EVALUATION_INPUT', message: 'Mutation requests require application/json',
+      retryable: false, details: {},
+    } })
+
+    const wrongOrigin = await json('/api/evaluation-drafts', {
+      method: 'POST', headers: { 'content-type': 'application/json', origin: 'http://example.test' }, body: '{}',
+    })
+    expect(wrongOrigin.response.status).toBe(400)
+    expect(wrongOrigin.body).toEqual({ error: {
+      code: 'INVALID_EVALUATION_INPUT', message: 'Mutation origin is not allowed',
+      retryable: false, details: {},
+    } })
+
+    const unrelated = await json('/api/retrieval-lab', {
+      method: 'POST', headers: { origin: baseUrl }, body: '{}',
+    })
+    expect(unrelated.response.status).toBe(400)
+    expect(unrelated.body).toEqual({ error: 'Mutation requests require application/json' })
   })
 
   it('accepts digest-bound feedback without accepting governance actions', async () => {

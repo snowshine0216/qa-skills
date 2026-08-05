@@ -1,6 +1,8 @@
 import { createHash, randomUUID } from 'node:crypto'
+import { constants } from 'node:fs'
 import { link, mkdir, open, readFile, readdir, unlink } from 'node:fs/promises'
-import { join } from 'node:path'
+import { isAbsolute, join, relative, resolve } from 'node:path'
+import { definitionDigest } from '../../../skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/lib/evaluationCaseDefinition.mjs'
 import {
   assertDraftTransition,
   createDraftRevision,
@@ -9,6 +11,7 @@ import {
   latestDraftInSeries,
   normalizeDraftSaveInput,
 } from './evaluationDraftModel.mjs'
+import { validateDraftGraph, validatePersistedDraftRecord } from './evaluationDraftPersistence.mjs'
 import { EvaluationError } from './evaluationErrors.mjs'
 import { createProcessMutex } from './processMutex.mjs'
 
@@ -51,10 +54,32 @@ const writeExclusive = async (root, name, value) => {
   }
 }
 
+const confinedPath = (root, name) => {
+  const path = resolve(root, name)
+  const offset = relative(resolve(root), path)
+  if (!offset || offset.startsWith('..') || isAbsolute(offset)) throw new Error('Evaluation draft path escapes its state root')
+  return path
+}
+
+const readRegularFile = async (root, entry) => {
+  if (!entry.isFile() || entry.isSymbolicLink()) throw new Error(`Evaluation draft ${entry.name} is not a regular file`)
+  const handle = await open(confinedPath(root, entry.name), constants.O_RDONLY | constants.O_NOFOLLOW)
+  try {
+    if (!(await handle.stat()).isFile()) throw new Error(`Evaluation draft ${entry.name} changed file type`)
+    return await handle.readFile('utf8')
+  } finally {
+    await handle.close()
+  }
+}
+
 const readRecords = async root => {
   try {
-    const names = (await readdir(root)).filter(name => name.endsWith('.json')).toSorted()
-    return await Promise.all(names.map(async name => JSON.parse(await readFile(join(root, name), 'utf8'))))
+    const entries = (await readdir(root, { withFileTypes: true }))
+      .filter(entry => entry.name.endsWith('.json')).toSorted((left, right) => left.name.localeCompare(right.name))
+    return await Promise.all(entries.map(async (entry) => {
+      const record = JSON.parse(await readRegularFile(root, entry))
+      return validatePersistedDraftRecord(record, entry.name.slice(0, -'.json'.length))
+    }))
   } catch (error) {
     if (error.code === 'ENOENT') return []
     throw persistenceError('read', error)
@@ -91,11 +116,37 @@ const assertNewCaseAvailable = (input, cases) => {
   })
 }
 
-export function createEvaluationDraftStore({ stateRoot, catalog, now = () => new Date().toISOString(), identity = () => crypto.randomUUID() }) {
+const sameSaveEffect = (input, record) => record?.schema_version === 2
+  && record.kind === input.kind
+  && record.target_suite === input.target_suite
+  && record.actor === input.actor
+  && record.case_id === input.definition.case_id
+  && record.definition_digest === definitionDigest(input.definition)
+  && record.supersedes_draft_id === input.supersedes_draft_id
+  && record.base_case_id === input.base_case_id
+  && record.base_case_digest === input.base_case_digest
+
+const activityEffect = record => ({
+  event_id: `journey:evaluation-draft:${record.draft_id}`,
+  type: 'evaluation.draft.saved', actor: record.actor,
+  summary: `Saved inactive evaluation draft ${record.draft_id}`,
+  artifact_id: record.draft_id, artifact_digest: record.definition_digest,
+  evidence_refs: record.supersedes_draft_id ? [record.supersedes_draft_id] : [],
+  application_state: 'not-enabled',
+})
+
+export function createEvaluationDraftStore({
+  stateRoot, catalog, now = () => new Date().toISOString(), identity = randomUUID,
+  persistActivity = async () => null, afterDraftPersisted = async () => {},
+}) {
   const root = join(stateRoot, 'evaluation-drafts')
   const recordsWithContext = async (cases = null) => {
     const governedCases = cases ?? await catalogCases(catalog)
-    return (await readRecords(root)).map(record => describeDraftRecord(record, governedCases))
+    try {
+      return validateDraftGraph((await readRecords(root)).map(record => describeDraftRecord(record, governedCases)))
+    } catch (error) {
+      throw persistenceError('read', error)
+    }
   }
   const list = async () => withLatest(await recordsWithContext())
   const get = async (draftId) => {
@@ -116,6 +167,11 @@ export function createEvaluationDraftStore({ stateRoot, catalog, now = () => new
       const input = normalizeDraftSaveInput(body, governed)
       assertNewCaseAvailable(input, cases)
       const records = await recordsWithContext(cases)
+      const latest = latestDraftInSeries(records, draftSeriesId(input))
+      if (sameSaveEffect(input, latest)) {
+        try { await persistActivity(activityEffect(latest)) } catch (error) { throw persistenceError('persist', error) }
+        return Object.freeze({ ...latest, is_latest: true })
+      }
       const transition = assertDraftTransition(input, records)
       const record = createDraftRevision({
         input, draftId: safeDraftId(identity()), createdAt: now(),
@@ -126,6 +182,8 @@ export function createEvaluationDraftStore({ stateRoot, catalog, now = () => new
           throw new EvaluationError('EVALUATION_PERSISTENCE_FAILED', 'Evaluation draft ID already exists')
         }
         await writeExclusive(root, `${record.draft_id}.json`, record)
+        await afterDraftPersisted({ record })
+        await persistActivity(activityEffect(record))
       } catch (error) {
         throw persistenceError('persist', error)
       }

@@ -44,27 +44,40 @@ const evaluationRead = async (response, operation) => {
   }
 }
 
-const assertMutation = request => {
-  if (request.headers['content-type']?.split(';')[0] !== 'application/json') throw new Error('Mutation requests require application/json')
-  const origin = new URL(request.headers.origin ?? 'http://invalid')
-  if (!['127.0.0.1', 'localhost'].includes(origin.hostname) || origin.host !== request.headers.host) throw new Error('Mutation origin is not allowed')
+const mutationInputError = (message, evaluation) => evaluation
+  ? new EvaluationError('INVALID_EVALUATION_INPUT', message, { statusCode: 400 })
+  : new Error(message)
+const assertMutation = (request, evaluation = false) => {
+  if (request.headers['content-type']?.split(';')[0] !== 'application/json') {
+    throw mutationInputError('Mutation requests require application/json', evaluation)
+  }
+  let origin
+  try { origin = new URL(request.headers.origin ?? 'http://invalid') } catch {
+    throw mutationInputError('Mutation origin is not allowed', evaluation)
+  }
+  if (!['127.0.0.1', 'localhost'].includes(origin.hostname) || origin.host !== request.headers.host) {
+    throw mutationInputError('Mutation origin is not allowed', evaluation)
+  }
 }
 
 const routeSegments = pathname => pathname.split('/').filter(Boolean).map(decodeURIComponent)
 
-async function createContext({ roots, syncMode, feedbackRequestOptions = {} }) {
+async function createContext({ roots, syncMode, feedbackRequestOptions = {}, evaluationDraftOptions = {} }) {
   const config = JSON.parse(await readFile(join(roots.configRoot, 'confluence-sources.json'), 'utf8'))
   const configured = config.sources.map(source => ({ source_id: source.id, release: source.pilot_release }))
   const adapter = syncMode === 'fixture' ? createFixtureSyncAdapter() : createCliSyncAdapter({ roots })
   const evaluationAdapter = syncMode === 'fixture' ? createFixtureEvaluationAdapter() : createCliEvaluationAdapter(roots)
   const operationLock = createSyncOperationLock({ syncRoot: roots.stateRoot })
   const artifacts = createArtifactReader({ repoRoot: roots.mainRoot, knowledgeRoot: roots.knowledgeRoot, sourceId: config.default_source })
+  const governance = await createGovernanceContext({ roots, artifactReader: artifacts })
   const fixtureCases = await exists(join(roots.evaluationRoot, 'phase0.json'))
   const caseRoot = fixtureCases ? roots.evaluationRoot : join(roots.mainRoot, 'skills', 'qa-plan-orchestrator', 'benchmarks', 'knowledge-corpus', 'cases')
   const evaluations = createEvaluationCatalog({ caseRoot, knowledgeRoot: roots.knowledgeRoot, evaluationRoot: roots.evaluationRoot })
-  const evaluationDrafts = createEvaluationDraftStore({ stateRoot: roots.stateRoot, catalog: evaluations })
+  const evaluationDrafts = createEvaluationDraftStore({
+    ...evaluationDraftOptions, stateRoot: roots.stateRoot, catalog: evaluations,
+    persistActivity: governance.journal.append,
+  })
   const references = createReferenceReader(uniqueReferences([...await artifacts.referenceEntries(), ...await evaluations.referenceEntries()]))
-  const governance = await createGovernanceContext({ roots, artifactReader: artifacts })
   const registry = await createSyncRunRegistry({ roots, configured, adapter, journal: governance.syncJournal, operationLock })
   const evaluationRegistry = await createEvaluationRunRegistry({ roots, adapter: evaluationAdapter, journal: governance.journal, operationLock })
   const feedbackRoot = join(roots.stateRoot, 'feedback')
@@ -158,8 +171,8 @@ async function apiRoute(request, response, url, context) {
 
 async function mutationRoute(request, response, url, parts, context) {
   if (request.method !== 'POST') return json(response, 404, { error: 'Not found' })
-  assertMutation(request)
   const evaluationDraftRequest = url.pathname === '/api/evaluation-drafts'
+  assertMutation(request, evaluationDraftRequest)
   const body = await readMutationBody(request, {
     limitBytes: evaluationDraftRequest ? EVALUATION_DRAFT_BODY_LIMIT : MUTATION_BODY_LIMIT,
     evaluation: evaluationDraftRequest,
@@ -232,8 +245,8 @@ async function handler(request, response, context) {
 
 const resolveServerRoots = testRoots => testRoots ?? createDashboardRoots({ codeRoot: join(TOOL_ROOT, '..', '..') })
 
-export async function startServer({ testRoots, port = 4319, syncMode = 'cli', feedbackRequestOptions } = {}) {
-  const context = await createContext({ roots: resolveServerRoots(testRoots), syncMode, feedbackRequestOptions })
+export async function startServer({ testRoots, port = 4319, syncMode = 'cli', feedbackRequestOptions, evaluationDraftOptions } = {}) {
+  const context = await createContext({ roots: resolveServerRoots(testRoots), syncMode, feedbackRequestOptions, evaluationDraftOptions })
   const server = createServer((request, response) => void handler(request, response, context))
   await new Promise((resolve, reject) => { server.once('error', reject); server.listen(port, '127.0.0.1', resolve) })
   return server

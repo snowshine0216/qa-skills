@@ -104,6 +104,19 @@ interaction, and curated visual evidence preserved before merge.
   mutations retain 64 KiB. Saving remains inactive: it does not replay, enable,
   promote, or change governed content. Stage 2 Task 4 passed its focused 39-test
   gate, targeted Playwright 2/2, and the complete repository A5 gate.
+- Stage 2 Task 4 review round 1 now validates every persisted schema-v2
+  envelope and its complete revision graph before reads or writes, admits only
+  minimally valid legacy-v1 records, and uses no-follow confined reads for
+  every draft JSON candidate. Evaluation-draft validation errors preserve the
+  nested structured API envelope without changing unrelated mutation errors.
+- New Phase 0 and Phase 4.5 cases now start from their complete governed
+  evaluator templates, expose Advanced evaluator JSON, and never offer Golden.
+  Draft persistence records a durable `evaluation.draft.saved` Activity event;
+  identical retries reconcile that event without creating another revision.
+- Review-round evidence is tracked under
+  `docs/stage-evidence/knowledge-dashboard-workflow-s2/fix-round-1/`. The clean
+  final repository gate passed 18,041 tests with 12 skipped, plus all isolation,
+  Bats, and cleanup checks.
 
 ## Remaining tasks
 
@@ -210,6 +223,11 @@ merge to `main`, and continuous execution without intermediate stops.
 | Stage 2 Task 4 | initial A5 | `npm test` | EXPECTED INTEGRATION FAIL — 1 failed/18,034 passed/12 skipped; unbounded-exec guard found Task 2 `spawnSync()` without timeout |
 | Stage 2 Task 4 | integration fix | Knowledge-corpus suite uses shared measured `NODE_TIMEOUT_MS`; focused suite plus unbounded-exec guard | PASS — 2 files, 7 tests |
 | Stage 2 Task 4 | final A5 | `npm test` | PASS — 1,527 Vitest files passed/1 skipped; 18,035 tests passed/12 skipped; 12 isolation suites; 153 Bats checks; 13 cleanup checks |
+| Stage 2 Task 4 review round 1 | red slices | Focused persistence-envelope/graph, no-follow, nested-error, durable-Activity, and new-case consumer runs | EXPECTED FAIL — each new regression failed against the prior implementation before its scoped fix |
+| Stage 2 Task 4 review round 1 | focused green | `npx vitest run tools/knowledge-dashboard/test/evaluationDraftStore.test.mjs tools/knowledge-dashboard/test/evaluationCatalog.test.mjs tools/knowledge-dashboard/test/evaluationConsumers.test.mjs tools/knowledge-dashboard/test/server.test.mjs` | PASS — 4 files, 47 tests |
+| Stage 2 Task 4 review round 1 | browser target | `npx playwright test tools/knowledge-dashboard/test/browser/designParity.browser.test.mjs --grep 'PW-EVAL-011|PW-EVAL-012' --project=MX-01 --workers=1` | PASS — 2 tests |
+| Stage 2 Task 4 review round 1 | headed interaction | Playwright CLI, isolated fixture server, desktop 1440×1000 and mobile 390×844 | PASS — Phase 0/4.5 template switching, disabled save, and durable Activity evidence inspected and preserved |
+| Stage 2 Task 4 review round 1 | final A5 | `npm test` | PASS — 1,527 Vitest files passed/1 skipped; 18,041 tests passed/12 skipped; 12 isolation suites; 153 Bats checks; 13 cleanup checks |
 
 ## Next command
 

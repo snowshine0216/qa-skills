@@ -1,5 +1,6 @@
 import { resolve } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
+import { normalizeEvaluationCaseDefinition } from '../../../skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/lib/evaluationCaseDefinition.mjs'
 import { createEvaluationCatalog } from '../lib/evaluationCatalog.mjs'
 import { createSupportModalController } from '../static/supportModalController.js'
 import { evaluation } from '../static/renderEvaluation.js'
@@ -73,5 +74,34 @@ describe('evaluation catalog consumers', () => {
       fixtures: row.definition.fixtures, mutation_guard: row.definition.mutation_guard,
       required_facets: row.definition.required_facets, assert_selected_facets: row.definition.assert_selected_facets,
     })
+  })
+
+  it('builds complete canonical Phase 0 and Phase 4.5 new-case unions without offering Golden', async () => {
+    const catalog = await createCatalog().list()
+    for (const suite of ['phase0', 'phase45']) {
+      const saveEvaluationDraft = vi.fn(async body => ({
+        draft_id: `draft-${suite}`, case_id: body.definition.case_id, enabled: false,
+      }))
+      let state = { evaluationCatalog: catalog, modalStack: [], error: '', errorSource: '' }
+      const controller = createSupportModalController({
+        api: { saveEvaluationDraft }, getState: () => state, setState: next => { state = next },
+        draw: vi.fn(), activateModal: vi.fn(), document: { querySelector: vi.fn(() => null) }, window: { scrollY: 0 },
+      })
+      controller.showEvaluationDraft({ id: 'add-evaluation-case' })
+      if (suite === 'phase45') controller.updateEvaluationDraft('suite', suite)
+      controller.updateEvaluationDraft('case_id', suite === 'phase0' ? 'P0-new-browser' : 'XF-new-browser')
+      controller.updateEvaluationDraft('query', `${suite} complete browser query`)
+
+      const modalHtml = renderModal(state)
+      expect(modalHtml).toContain('Advanced evaluator JSON')
+      expect(modalHtml).not.toContain('Golden plans')
+      await controller.saveEvaluationDraft()
+
+      const request = saveEvaluationDraft.mock.calls[0][0]
+      expect(request).toMatchObject({ kind: 'new', target_suite: suite, actor: 'local-operator' })
+      expect(() => normalizeEvaluationCaseDefinition(suite, request.definition)).not.toThrow()
+      expect(request.definition.case_id).toBe(suite === 'phase0' ? 'P0-new-browser' : 'XF-new-browser')
+      expect(state.modalStack.at(-1).saved).toMatchObject({ enabled: false })
+    }
   })
 })

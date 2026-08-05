@@ -723,6 +723,40 @@ test('PW-EVAL-010 saves a valid draft as explicitly not enabled and does not cla
   await capture(page, 'production', 'stage-5-evaluation-draft', testInfo.project.name, { fullPage: false })
 })
 
+for (const candidate of [
+  { id: 'PW-EVAL-011', suite: 'phase0', label: 'Phase 0', caseId: 'P0-new-complete', suiteField: 'required_facets' },
+  { id: 'PW-EVAL-012', suite: 'phase45', label: 'Phase 4.5', caseId: 'XF-new-complete', suiteField: 'expected_projection_errors' },
+]) {
+  test(`${candidate.id} saves a complete inactive ${candidate.label} new-case draft`, async ({ page }) => {
+    await openEvaluations(page)
+    await page.getByRole('button', { name: 'Add evaluation case' }).click()
+    const dialog = page.getByRole('dialog', { name: 'Add evaluation case' })
+    await expect(dialog.getByRole('option', { name: 'Golden plans' })).toHaveCount(0)
+    await dialog.getByRole('combobox', { name: 'Suite', exact: true }).selectOption(candidate.suite)
+    await dialog.getByRole('textbox', { name: 'Case ID' }).fill(candidate.caseId)
+    await dialog.getByRole('textbox', { name: 'Query' }).fill(`${candidate.label} complete new-case query`)
+    await expect(dialog.getByRole('textbox', { name: 'Advanced evaluator JSON' })).toHaveValue(new RegExp(candidate.suiteField))
+    await dialog.getByRole('button', { name: 'Save disabled draft' }).click()
+
+    const saved = page.getByRole('dialog', { name: candidate.caseId })
+    await expect(saved).toContainText('Not enabled')
+    await expect(saved).toContainText('will not run automatically')
+    const response = await page.request.get(`${productionUrl}/api/evaluation-drafts`)
+    const record = (await response.json()).drafts.find(item => item.case_id === candidate.caseId)
+    expect(record).toMatchObject({
+      schema_version: 2, kind: 'new', target_suite: candidate.suite,
+      enabled: false, application_state: 'not-enabled', completeness: 'complete',
+    })
+    expect(record.definition).toMatchObject({
+      case_id: candidate.caseId, query: `${candidate.label} complete new-case query`,
+      evidence_fixture: expect.any(String), required_behavior: expect.any(String),
+      positives: expect.any(Array), negatives: expect.any(Array), fixtures: expect.any(Array),
+      gates: { recall: expect.any(Number), precision: expect.any(Number), ndcg: expect.any(Number) },
+    })
+    expect(record.definition).toHaveProperty(candidate.suiteField)
+  })
+}
+
 const openRetrieval = async page => {
   await openProduction(page)
   await page.getByRole('button', { name: 'Retrieval lab', exact: true }).click()

@@ -1,11 +1,12 @@
 import { createHash } from 'node:crypto'
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rename, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { definitionDigest } from '../../../skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/lib/evaluationCaseDefinition.mjs'
 import { createEvaluationCatalog } from '../lib/evaluationCatalog.mjs'
 import { createEvaluationDraftStore } from '../lib/evaluationDraftStore.mjs'
+import { createJourneyJournal } from '../lib/journeyJournal.mjs'
 
 const roots = []
 const phase0Definition = () => ({
@@ -48,7 +49,7 @@ const makeCatalog = ({ cases = [
   { case_id: 'P0-document-object', suite: 'phase0', definition: phase0Definition(), definition_digest: definitionDigest(phase0Definition()) },
   { case_id: 'XF-BCIN-8211-error-dismiss', suite: 'phase45', definition: phase45Definition(), definition_digest: definitionDigest(phase45Definition()) },
 ] } = {}) => Object.freeze({ list: async () => ({ cases }) })
-const setup = async ({ catalog = makeCatalog(), identities = ['draft-001', 'draft-002', 'draft-003'] } = {}) => {
+const setup = async ({ catalog = makeCatalog(), identities = ['draft-001', 'draft-002', 'draft-003'], storeOptions = {} } = {}) => {
   const root = await mkdtemp(join(tmpdir(), 'evaluation-draft-store-'))
   roots.push(root)
   await mkdir(join(root, 'state'), { recursive: true })
@@ -58,6 +59,7 @@ const setup = async ({ catalog = makeCatalog(), identities = ['draft-001', 'draf
     store: createEvaluationDraftStore({
       stateRoot: join(root, 'state'), catalog,
       now: () => `2026-08-05T10:00:0${index}.000Z`, identity: () => identities[index++],
+      ...storeOptions,
     }),
   }
 }
@@ -277,6 +279,171 @@ describe('evaluation draft store', () => {
       kind: 'new', target_suite: 'phase0', actor: 'qa-operator',
       definition: { ...phase0Definition(), case_id: 'P0-confined' },
     })).rejects.toMatchObject({ code: 'EVALUATION_PERSISTENCE_FAILED', statusCode: 500 })
+  })
+
+  it('fails closed when a persisted schema-v2 envelope is forged or its filename changes identity', async () => {
+    const mutations = [
+      record => ({ ...record, series_id: 'new:phase45:forged' }),
+      record => ({ ...record, definition_digest: `sha256:${'0'.repeat(64)}` }),
+      record => ({ ...record, enabled: true }),
+      record => ({ ...record, case_id: 'P0-forged-identity' }),
+      record => ({ ...record, schema_version: 3 }),
+      record => ({ ...record, definition_schema_version: 2 }),
+      record => ({ ...record, definition: { ...record.definition, limit: 0 } }),
+      record => ({ ...record, replay_eligibility: { eligible: false, refusal: null } }),
+      record => ({ ...record, application_state: 'enabled' }),
+      record => ({ ...record, actor: '' }),
+      record => ({ ...record, created_at: 'not-a-date' }),
+      record => ({ ...record, unexpected_field: true }),
+    ]
+    for (const mutate of mutations) {
+      const { root, store } = await setup()
+      const saved = await store.save({
+        kind: 'new', target_suite: 'phase0', actor: 'qa-operator',
+        definition: { ...phase0Definition(), case_id: 'P0-envelope' },
+      })
+      const path = join(root, 'state', 'evaluation-drafts', `${saved.draft_id}.json`)
+      const record = JSON.parse(await readFile(path, 'utf8'))
+      await writeFile(path, `${JSON.stringify(mutate(record))}\n`)
+      await expect(store.list()).rejects.toMatchObject({ code: 'EVALUATION_PERSISTENCE_FAILED', statusCode: 500 })
+    }
+
+    const mismatch = await setup()
+    const saved = await mismatch.store.save({
+      kind: 'new', target_suite: 'phase0', actor: 'qa-operator',
+      definition: { ...phase0Definition(), case_id: 'P0-filename' },
+    })
+    const root = join(mismatch.root, 'state', 'evaluation-drafts')
+    await rename(join(root, `${saved.draft_id}.json`), join(root, 'different-name.json'))
+    await expect(mismatch.store.list()).rejects.toMatchObject({ code: 'EVALUATION_PERSISTENCE_FAILED', statusCode: 500 })
+
+    const editIdentity = await setup()
+    const edit = await editIdentity.store.save({
+      kind: 'edit', base_case_id: phase0Definition().case_id,
+      expected_base_digest: definitionDigest(phase0Definition()),
+      definition: phase0Definition(), actor: 'qa-operator',
+    })
+    const editPath = join(editIdentity.root, 'state', 'evaluation-drafts', `${edit.draft_id}.json`)
+    const editRecord = JSON.parse(await readFile(editPath, 'utf8'))
+    await writeFile(editPath, `${JSON.stringify({ ...editRecord, base_case_id: 'P0-forged-base' })}\n`)
+    await expect(editIdentity.store.list()).rejects.toMatchObject({ code: 'EVALUATION_PERSISTENCE_FAILED', statusCode: 500 })
+  })
+
+  it('fails closed for corrupt supersession graphs and invalid legacy identities', async () => {
+    const expectGraphFailure = async mutate => {
+      const { root, store } = await setup()
+      const first = await store.save({
+        kind: 'new', target_suite: 'phase0', actor: 'qa-operator',
+        definition: { ...phase0Definition(), case_id: 'P0-graph' },
+      })
+      const second = await store.save({
+        kind: 'new', target_suite: 'phase0', actor: 'qa-operator', supersedes_draft_id: first.draft_id,
+        definition: { ...phase0Definition(), case_id: 'P0-graph', query: 'successor' },
+      })
+      const draftRoot = join(root, 'state', 'evaluation-drafts')
+      const records = Object.fromEntries(await Promise.all([first, second].map(async saved => [
+        saved.draft_id, JSON.parse(await readFile(join(draftRoot, `${saved.draft_id}.json`), 'utf8')),
+      ])))
+      await mutate({ draftRoot, first: records[first.draft_id], second: records[second.draft_id] })
+      await expect(store.list()).rejects.toMatchObject({ code: 'EVALUATION_PERSISTENCE_FAILED', statusCode: 500 })
+    }
+
+    await expectGraphFailure(async ({ draftRoot, first, second }) => {
+      await writeFile(join(draftRoot, `${first.draft_id}.json`), `${JSON.stringify({ ...first, supersedes_draft_id: second.draft_id })}\n`)
+    })
+    await expectGraphFailure(async ({ draftRoot, first, second }) => {
+      await writeFile(join(draftRoot, `${second.draft_id}.json`), `${JSON.stringify({ ...second, supersedes_draft_id: 'missing-draft' })}\n`)
+    })
+    await expectGraphFailure(async ({ draftRoot, first, second }) => {
+      await writeFile(join(draftRoot, 'draft-fork.json'), `${JSON.stringify({ ...second, draft_id: 'draft-fork' })}\n`)
+    })
+    await expectGraphFailure(async ({ draftRoot, first }) => {
+      await writeFile(join(draftRoot, 'draft-duplicate.json'), `${JSON.stringify(first)}\n`)
+    })
+    await expectGraphFailure(async ({ draftRoot, first, second }) => {
+      const definition = { ...second.definition, case_id: 'P0-other-series' }
+      await writeFile(join(draftRoot, `${second.draft_id}.json`), `${JSON.stringify({
+        ...second, case_id: definition.case_id, definition,
+        definition_digest: definitionDigest(definition), series_id: 'new:phase0:P0-other-series',
+      })}\n`)
+    })
+    await expectGraphFailure(async ({ draftRoot, first }) => {
+      await writeFile(join(draftRoot, 'draft-other-tip.json'), `${JSON.stringify({ ...first, draft_id: 'draft-other-tip', created_at: '2026-08-05T10:00:09.000Z' })}\n`)
+    })
+    await expectGraphFailure(async ({ draftRoot, first, second }) => {
+      await writeFile(join(draftRoot, `${second.draft_id}.json`), `${JSON.stringify({ ...second, created_at: '2026-08-05T09:00:00.000Z' })}\n`)
+    })
+
+    const legacy = await setup()
+    const draftRoot = join(legacy.root, 'state', 'evaluation-drafts')
+    await mkdir(draftRoot, { recursive: true })
+    await writeFile(join(draftRoot, 'legacy-invalid.json'), `${JSON.stringify({
+      schema_version: 1, draft_id: 'legacy-invalid', case_id: '', suite: 'golden',
+      enabled: true, created_at: 'not-a-date',
+    })}\n`)
+    await expect(legacy.store.list()).rejects.toMatchObject({ code: 'EVALUATION_PERSISTENCE_FAILED', statusCode: 500 })
+  })
+
+  it('rejects symlinked and unexpected-type draft entries without reading outside the state root', async () => {
+    const escaped = await setup()
+    const draftRoot = join(escaped.root, 'state', 'evaluation-drafts')
+    await mkdir(draftRoot, { recursive: true })
+    const outside = join(escaped.root, 'outside.json')
+    await writeFile(outside, `${JSON.stringify({
+      schema_version: 1, draft_id: 'outside', case_id: 'P0-outside', suite: 'phase0',
+      enabled: false, created_at: '2026-08-04T10:00:00.000Z',
+    })}\n`)
+    await symlink(outside, join(draftRoot, 'outside.json'))
+    await expect(escaped.store.list()).rejects.toMatchObject({ code: 'EVALUATION_PERSISTENCE_FAILED', statusCode: 500 })
+
+    const unexpected = await setup()
+    const unexpectedRoot = join(unexpected.root, 'state', 'evaluation-drafts')
+    await mkdir(join(unexpectedRoot, 'directory.json'), { recursive: true })
+    await expect(unexpected.store.list()).rejects.toMatchObject({ code: 'EVALUATION_PERSISTENCE_FAILED', statusCode: 500 })
+  })
+
+  it('reconciles one stable Activity event after a durable draft write fails before journaling', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'evaluation-draft-activity-'))
+    roots.push(root)
+    const stateRoot = join(root, 'state')
+    await mkdir(stateRoot, { recursive: true })
+    const journal = createJourneyJournal(join(stateRoot, 'journal'), { now: () => '2026-08-05T10:00:05.000Z' })
+    let failAfterWrite = true
+    const store = createEvaluationDraftStore({
+      stateRoot, catalog: makeCatalog(), identity: () => 'draft-activity',
+      now: () => '2026-08-05T10:00:01.000Z', persistActivity: journal.append,
+      afterDraftPersisted: async () => {
+        if (!failAfterWrite) return
+        failAfterWrite = false
+        throw new Error('injected after durable draft write')
+      },
+    })
+    const body = {
+      kind: 'new', target_suite: 'phase45', actor: 'qa-operator',
+      definition: { ...phase45Definition(), case_id: 'XF-activity-draft' },
+    }
+
+    await expect(store.save(body)).rejects.toMatchObject({ code: 'EVALUATION_PERSISTENCE_FAILED', statusCode: 500 })
+    expect(await store.list()).toHaveLength(1)
+    expect(await journal.read()).toEqual([])
+
+    const recovered = await store.save(body)
+    const repeated = await store.save(body)
+    expect(recovered.draft_id).toBe('draft-activity')
+    expect(repeated.draft_id).toBe(recovered.draft_id)
+    expect(await store.list()).toHaveLength(1)
+    expect(await journal.read()).toEqual([
+      expect.objectContaining({
+        event_id: 'journey:evaluation-draft:draft-activity', type: 'evaluation.draft.saved',
+        actor: 'qa-operator', artifact_id: 'draft-activity',
+        artifact_digest: recovered.definition_digest, application_state: 'not-enabled',
+      }),
+    ])
+
+    await expect(store.save({ ...body, definition: { ...body.definition, query: 'conflicting retry' } }))
+      .rejects.toMatchObject({ code: 'DRAFT_SUPERSESSION_STALE', statusCode: 409 })
+    expect(await store.list()).toHaveLength(1)
+    expect(await journal.read()).toHaveLength(1)
   })
 
   it('uses the governed catalog read boundary without changing either suite file', async () => {
