@@ -4,6 +4,8 @@ import { EvaluationError } from './evaluationErrors.mjs'
 
 const hash = value => createHash('sha256').update(value).digest('hex')
 const safeId = value => typeof value === 'string' && /^[a-zA-Z0-9][a-zA-Z0-9-]{0,127}$/.test(value)
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
+const persistedRequestInvalid = field => { throw new Error(`Persisted evaluation promotion request is invalid: ${field}`) }
 
 export const promotionPersistenceError = error => error instanceof EvaluationError
   ? error
@@ -87,10 +89,17 @@ export const decisionClaimName = promotionId => `evaluation-promotion-decision-$
 export const createEffect = (draftId, request) => Object.freeze({
   kind: 'create', draft_id: draftId, actor: request.actor,
 })
+export const createEffectFromPacket = packet => createEffect(packet.draft_id, { actor: packet.actor })
 export const decisionEffect = (promotionId, request) => Object.freeze({
   kind: 'decision', promotion_id: promotionId, decision: request.decision,
   reviewer: request.reviewer, reason: request.reason,
   expected_promotion_digest: request.expected_promotion_digest,
+})
+export const decisionEffectFromRecord = decision => decisionEffect(decision.promotion_id, {
+  decision: decision.decision,
+  reviewer: decision.reviewer,
+  reason: decision.reason,
+  expected_promotion_digest: decision.promotion_digest,
 })
 export const samePromotionEffect = (left, right) => JSON.stringify(left) === JSON.stringify(right)
 
@@ -133,15 +142,36 @@ export const confinedPromotionId = value => {
 }
 export const isSafePromotionId = safeId
 
-export const validatePromotionRequestRecord = record => {
+const exactEffectKeys = (effect, expected) => JSON.stringify(Object.keys(effect ?? {}).toSorted())
+  === JSON.stringify([...expected].toSorted())
+
+export const validatePromotionRequestRecord = (record, expectedRequestId) => {
   if (!record || typeof record !== 'object' || Array.isArray(record)) {
-    throw new Error('Persisted evaluation promotion request is invalid: record must be an object')
+    persistedRequestInvalid('record must be an object')
   }
-  if (record.schema_version !== 1 || !safeId(record.promotion_id)) {
-    throw new Error('Persisted evaluation promotion request is invalid: promotion_id')
-  }
-  if (!['create', 'decision'].includes(record.effect?.kind)) {
-    throw new Error('Persisted evaluation promotion request is invalid: effect')
-  }
+  if (record.schema_version !== 1) persistedRequestInvalid('schema_version')
+  if (!UUID.test(record.request_id ?? '') || record.request_id !== expectedRequestId) persistedRequestInvalid('request_id')
+  if (!safeId(record.promotion_id)) persistedRequestInvalid('promotion_id')
+  const createKeys = ['kind', 'draft_id', 'actor']
+  const decisionKeys = ['kind', 'promotion_id', 'decision', 'reviewer', 'reason', 'expected_promotion_digest']
+  if (record.effect?.kind === 'create' && exactEffectKeys(record.effect, createKeys)) return record
+  if (record.effect?.kind === 'decision' && exactEffectKeys(record.effect, decisionKeys)) return record
+  persistedRequestInvalid('effect')
   return record
+}
+
+export const assertCreateRequestBinding = (record, packet) => {
+  if (record.promotion_id !== packet.promotion_id
+    || record.request_id !== packet.request_id
+    || !samePromotionEffect(record.effect, createEffectFromPacket(packet))) {
+    persistedRequestInvalid('creation packet binding')
+  }
+}
+
+export const assertDecisionRequestBinding = (record, packet, decision) => {
+  if (!decision || record.promotion_id !== packet.promotion_id
+    || record.request_id !== decision.request_id
+    || !samePromotionEffect(record.effect, decisionEffectFromRecord(decision))) {
+    persistedRequestInvalid('decision binding')
+  }
 }

@@ -4,6 +4,12 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { definitionDigest } from '../../../skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/lib/evaluationCaseDefinition.mjs'
+import {
+  decisionDigest,
+  promotionDigest,
+  promotionSemanticProjection,
+} from '../lib/evaluationPromotionModel.mjs'
+import { validatePromotionPacket } from '../lib/evaluationPromotionValidation.mjs'
 import { createEvaluationPromotionStore } from '../lib/evaluationPromotionStore.mjs'
 
 const roots = []
@@ -58,7 +64,123 @@ const setup = async ({ draftRecord = draft, cases = [governed], jobs = [replay()
   return { root, store }
 }
 
+const secondDefinition = Object.freeze({ ...proposedDefinition, case_id: 'P0-promotion-second', query: 'second proposal' })
+const secondDraft = Object.freeze({
+  ...draft,
+  draft_id: 'draft-promotion-second',
+  kind: 'new',
+  case_id: secondDefinition.case_id,
+  base_case_id: undefined,
+  base_case_digest: undefined,
+  definition: secondDefinition,
+  definition_digest: definitionDigest(secondDefinition),
+})
+
+const setupPair = async (options = {}) => {
+  const root = await mkdtemp(join(tmpdir(), 'evaluation-promotion-pair-'))
+  roots.push(root)
+  const drafts = new Map([[draft.draft_id, draft], [secondDraft.draft_id, secondDraft]])
+  const jobs = [
+    replay(),
+    replay({
+      run_id: 'eval-phase0-promotion-second', draft_id: secondDraft.draft_id,
+      definition_digest: secondDraft.definition_digest,
+    }),
+  ]
+  const ids = ['promotion-a', 'promotion-b']
+  const store = await createEvaluationPromotionStore({
+    stateRoot: join(root, 'state'),
+    drafts: { get: async draftId => drafts.get(draftId) },
+    catalog: { list: async () => ({ cases: [governed] }) },
+    replays: { list: async () => jobs },
+    identity: () => ids.shift(),
+    now: () => '2026-08-06T02:00:00.000Z',
+    ...options,
+  })
+  return { root, store }
+}
+
 afterEach(() => Promise.all(roots.splice(0).map(root => rm(root, { recursive: true, force: true }))))
+
+describe('evaluation promotion semantic digest', () => {
+  const semanticPacket = Object.freeze({
+    schema_version: 1,
+    promotion_id: 'promotion-transport-a',
+    request_id: '11111111-1111-4111-8111-111111111111',
+    draft_id: draft.draft_id,
+    case_id: draft.case_id,
+    definition_digest: draft.definition_digest,
+    base_case_id: draft.base_case_id,
+    base_case_digest: draft.base_case_digest,
+    target_suite: draft.target_suite,
+    replay_ids: ['eval-phase0-a', 'eval-phase0-b'],
+    latest_replay: {
+      run_id: 'eval-phase0-b', passed: true,
+      result_digest: `sha256:${'a'.repeat(64)}`, ended_at: '2026-08-06T01:00:00.000Z',
+    },
+    definition_delta: { kind: 'edit', current: baseDefinition, proposed: proposedDefinition },
+    actor: 'author-a',
+    created_at: '2026-08-06T02:00:00.000Z',
+  })
+
+  it('hashes only the approved semantic promotion projection', () => {
+    const transportVariant = {
+      ...semanticPacket,
+      promotion_id: 'promotion-transport-b',
+      request_id: '22222222-2222-4222-8222-222222222222',
+      actor: 'author-b',
+      created_at: '2026-08-06T03:00:00.000Z',
+      latest_replay: {
+        ...semanticPacket.latest_replay, passed: false,
+        result_digest: `sha256:${'b'.repeat(64)}`, ended_at: '2026-08-06T04:00:00.000Z',
+      },
+    }
+
+    expect(promotionSemanticProjection(semanticPacket)).toEqual({
+      draft_id: draft.draft_id,
+      definition_digest: draft.definition_digest,
+      base_case_id: draft.base_case_id,
+      base_case_digest: draft.base_case_digest,
+      target_suite: draft.target_suite,
+      replay_ids: semanticPacket.replay_ids,
+      definition_delta: semanticPacket.definition_delta,
+    })
+    expect(promotionDigest(transportVariant)).toBe(promotionDigest(semanticPacket))
+  })
+
+  it.each([
+    ['draft ID', packet => ({ ...packet, draft_id: 'draft-other' })],
+    ['definition digest', packet => ({ ...packet, definition_digest: `sha256:${'c'.repeat(64)}` })],
+    ['base case ID', packet => ({ ...packet, base_case_id: 'P0-other' })],
+    ['base digest', packet => ({ ...packet, base_case_digest: `sha256:${'d'.repeat(64)}` })],
+    ['target suite', packet => ({ ...packet, target_suite: 'phase45' })],
+    ['replay IDs', packet => ({ ...packet, replay_ids: [...packet.replay_ids, 'eval-phase0-c'] })],
+    ['definition delta', packet => ({
+      ...packet,
+      definition_delta: { ...packet.definition_delta, proposed: { ...proposedDefinition, query: 'semantic change' } },
+    })],
+  ])('changes when the semantic %s changes', (_label, mutate) => {
+    expect(promotionDigest(mutate(semanticPacket))).not.toBe(promotionDigest(semanticPacket))
+  })
+
+  it('validates a persisted packet with changed transport and audit metadata against the semantic digest', () => {
+    const promotion_digest = promotionDigest(semanticPacket)
+    const variant = {
+      ...semanticPacket,
+      promotion_id: 'promotion-transport-c',
+      request_id: '33333333-3333-4333-8333-333333333333',
+      actor: 'author-c',
+      created_at: '2026-08-06T05:00:00.000Z',
+      latest_replay: {
+        ...semanticPacket.latest_replay, passed: false,
+        result_digest: `sha256:${'e'.repeat(64)}`, ended_at: '2026-08-06T06:00:00.000Z',
+      },
+      promotion_digest,
+    }
+
+    expect(validatePromotionPacket(variant)).toBe(variant)
+  })
+})
 
 describe('evaluation promotion eligibility', () => {
   it('requires a completed draft replay with the trusted suite and definition digest', async () => {
@@ -249,6 +371,33 @@ describe('evaluation promotion proposal claims and requests', () => {
     expect(activity).toHaveLength(2)
     expect(activity[1]).toEqual(activity[0])
     expect(await store.list()).toHaveLength(1)
+  })
+
+  it('recovers a post-packet request-journal gap only for the packet canonical effect', async () => {
+    let failOnce = true
+    const { root, store } = await setup({ options: {
+      afterPromotionPersisted: async () => {
+        if (!failOnce) return
+        failOnce = false
+        throw new Error('injected post-packet journal gap')
+      },
+    } })
+    const body = { request_id: randomUUID(), actor: 'promotion-author' }
+
+    await expect(store.create(draft.draft_id, body)).rejects.toMatchObject({
+      code: 'EVALUATION_PERSISTENCE_FAILED',
+      details: { reason: 'injected post-packet journal gap' },
+    })
+    await expect(readFile(join(
+      root, 'state', 'evaluation-promotions', 'requests', `${body.request_id}.json`,
+    ))).rejects.toMatchObject({ code: 'ENOENT' })
+    await expect(store.create(draft.draft_id, { ...body, actor: 'changed-author' }))
+      .rejects.toMatchObject({ code: 'EVALUATION_REQUEST_ID_REUSED', statusCode: 409 })
+    await expect(store.create('different-draft', body))
+      .rejects.toMatchObject({ code: 'EVALUATION_REQUEST_ID_REUSED', statusCode: 409 })
+    await expect(store.create(draft.draft_id, body)).resolves.toMatchObject({
+      disposition: 'existing', promotion: { promotion_id: 'promotion-001' },
+    })
   })
 })
 
@@ -475,6 +624,39 @@ describe('evaluation promotion terminal decisions', () => {
     expect(decisionEffects).toHaveLength(2)
     expect(decisionEffects[1]).toEqual(decisionEffects[0])
   })
+
+  it('recovers a post-decision request-journal gap only for the decision canonical effect', async () => {
+    let failOnce = true
+    const { root, store } = await setup({ options: {
+      afterDecisionPersisted: async () => {
+        if (!failOnce) return
+        failOnce = false
+        throw new Error('injected post-decision journal gap')
+      },
+    } })
+    const { promotion } = await store.create(draft.draft_id, {
+      request_id: randomUUID(), actor: 'promotion-author',
+    })
+    const body = decisionBody(promotion, { reason: 'Approved with evidence.' })
+
+    await expect(store.decide(promotion.promotion_id, body)).rejects.toMatchObject({
+      code: 'EVALUATION_PERSISTENCE_FAILED',
+      details: { reason: 'injected post-decision journal gap' },
+    })
+    await expect(readFile(join(
+      root, 'state', 'evaluation-promotions', 'requests', `${body.request_id}.json`,
+    ))).rejects.toMatchObject({ code: 'ENOENT' })
+    await expect(store.decide(promotion.promotion_id, {
+      ...body, decision: 'rejected', reason: 'Changed to reject.',
+    })).rejects.toMatchObject({ code: 'EVALUATION_REQUEST_ID_REUSED', statusCode: 409 })
+    await expect(store.decide(promotion.promotion_id, { ...body, reviewer: 'changed-reviewer' }))
+      .rejects.toMatchObject({ code: 'EVALUATION_REQUEST_ID_REUSED', statusCode: 409 })
+    await expect(store.decide(promotion.promotion_id, { ...body, reason: 'Changed approval reason.' }))
+      .rejects.toMatchObject({ code: 'EVALUATION_REQUEST_ID_REUSED', statusCode: 409 })
+    await expect(store.decide(promotion.promotion_id, body)).resolves.toMatchObject({
+      disposition: 'existing', promotion: { status: 'approved' },
+    })
+  })
 })
 
 describe('evaluation promotion durable integrity', () => {
@@ -544,6 +726,114 @@ describe('evaluation promotion durable integrity', () => {
     await expect(store.create(draft.draft_id, body)).rejects.toMatchObject({
       code: 'EVALUATION_PERSISTENCE_FAILED', statusCode: 500,
       details: { reason: expect.stringMatching(/request.*promotion_id/i) },
+    })
+  })
+
+  it('fails closed when a valid-looking creation request redirects promotion A to B', async () => {
+    const { root, store } = await setupPair()
+    const bodyA = { request_id: randomUUID(), actor: 'author-a' }
+    const bodyB = { request_id: randomUUID(), actor: 'author-b' }
+    await store.create(draft.draft_id, bodyA)
+    await store.create(secondDraft.draft_id, bodyB)
+    const path = join(root, 'state', 'evaluation-promotions', 'requests', `${bodyA.request_id}.json`)
+    const record = JSON.parse(await readFile(path, 'utf8'))
+    await writeFile(path, `${JSON.stringify({ ...record, promotion_id: 'promotion-b' })}\n`)
+
+    await expect(store.create(draft.draft_id, bodyA)).rejects.toMatchObject({
+      code: 'EVALUATION_PERSISTENCE_FAILED', statusCode: 500,
+      details: { reason: expect.stringMatching(/creation packet binding/i) },
+    })
+  })
+
+  it('binds a creation request record to its filename UUID and canonical effect', async () => {
+    const { root, store } = await setup()
+    const body = { request_id: randomUUID(), actor: 'promotion-author' }
+    await store.create(draft.draft_id, body)
+    const path = join(root, 'state', 'evaluation-promotions', 'requests', `${body.request_id}.json`)
+    const record = JSON.parse(await readFile(path, 'utf8'))
+
+    await writeFile(path, `${JSON.stringify({ ...record, request_id: randomUUID() })}\n`)
+    await expect(store.create(draft.draft_id, body)).rejects.toMatchObject({
+      code: 'EVALUATION_PERSISTENCE_FAILED', statusCode: 500,
+      details: { reason: expect.stringMatching(/request_id/i) },
+    })
+
+    await writeFile(path, `${JSON.stringify({
+      ...record, effect: { ...record.effect, actor: 'tampered-author' },
+    })}\n`)
+    await expect(store.create(draft.draft_id, body)).rejects.toMatchObject({
+      code: 'EVALUATION_PERSISTENCE_FAILED', statusCode: 500,
+      details: { reason: expect.stringMatching(/creation packet binding/i) },
+    })
+  })
+
+  it('binds the creation packet request UUID to its request journal', async () => {
+    const { root, store } = await setup()
+    const body = { request_id: randomUUID(), actor: 'promotion-author' }
+    const { promotion } = await store.create(draft.draft_id, body)
+    const path = join(root, 'state', 'evaluation-promotions', 'promotions', `${promotion.promotion_id}.json`)
+    const packet = JSON.parse(await readFile(path, 'utf8'))
+    await writeFile(path, `${JSON.stringify({ ...packet, request_id: randomUUID() })}\n`)
+
+    await expect(store.create(draft.draft_id, body)).rejects.toMatchObject({
+      code: 'EVALUATION_PERSISTENCE_FAILED', statusCode: 500,
+      details: { reason: expect.stringMatching(/creation packet binding/i) },
+    })
+  })
+
+  it('fails closed when a valid-looking decision request redirects promotion A to B', async () => {
+    const { root, store } = await setupPair()
+    const createdA = await store.create(draft.draft_id, { request_id: randomUUID(), actor: 'author-a' })
+    const createdB = await store.create(secondDraft.draft_id, { request_id: randomUUID(), actor: 'author-b' })
+    const bodyA = {
+      request_id: randomUUID(), decision: 'approved', reviewer: 'reviewer-a',
+      expected_promotion_digest: createdA.promotion.promotion_digest,
+    }
+    const bodyB = {
+      request_id: randomUUID(), decision: 'approved', reviewer: 'reviewer-b',
+      expected_promotion_digest: createdB.promotion.promotion_digest,
+    }
+    await store.decide(createdA.promotion.promotion_id, bodyA)
+    await store.decide(createdB.promotion.promotion_id, bodyB)
+    const path = join(root, 'state', 'evaluation-promotions', 'requests', `${bodyA.request_id}.json`)
+    const record = JSON.parse(await readFile(path, 'utf8'))
+    await writeFile(path, `${JSON.stringify({ ...record, promotion_id: createdB.promotion.promotion_id })}\n`)
+
+    await expect(store.decide(createdA.promotion.promotion_id, bodyA)).rejects.toMatchObject({
+      code: 'EVALUATION_PERSISTENCE_FAILED', statusCode: 500,
+      details: { reason: expect.stringMatching(/decision binding/i) },
+    })
+  })
+
+  it('binds a terminal decision request UUID to its persisted decision effect', async () => {
+    const { root, store } = await setup()
+    const { promotion } = await store.create(draft.draft_id, {
+      request_id: randomUUID(), actor: 'promotion-author',
+    })
+    const body = {
+      request_id: randomUUID(), decision: 'approved', reviewer: 'reviewer-a', reason: 'Reviewed.',
+      expected_promotion_digest: promotion.promotion_digest,
+    }
+    await store.decide(promotion.promotion_id, body)
+    const path = join(root, 'state', 'evaluation-promotions', 'decisions', `${promotion.promotion_id}.jsonl`)
+    const decision = JSON.parse((await readFile(path, 'utf8')).trim())
+    const changed = { ...decision, request_id: randomUUID() }
+    const { decision_digest: _digest, ...payload } = changed
+    await writeFile(path, `${JSON.stringify({ ...payload, decision_digest: decisionDigest(payload) })}\n`)
+
+    await expect(store.decide(promotion.promotion_id, body)).rejects.toMatchObject({
+      code: 'EVALUATION_PERSISTENCE_FAILED', statusCode: 500,
+      details: { reason: expect.stringMatching(/decision binding/i) },
+    })
+
+    const changedReviewer = { ...decision, reviewer: 'tampered-reviewer' }
+    const { decision_digest: _reviewerDigest, ...reviewerPayload } = changedReviewer
+    await writeFile(path, `${JSON.stringify({
+      ...reviewerPayload, decision_digest: decisionDigest(reviewerPayload),
+    })}\n`)
+    await expect(store.decide(promotion.promotion_id, body)).rejects.toMatchObject({
+      code: 'EVALUATION_PERSISTENCE_FAILED', statusCode: 500,
+      details: { reason: expect.stringMatching(/decision binding/i) },
     })
   })
 })

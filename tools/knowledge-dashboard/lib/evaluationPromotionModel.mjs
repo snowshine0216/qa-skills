@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { definitionDigest } from '../../../skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/lib/evaluationCaseDefinition.mjs'
+import { stableStringify } from '../../../skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/lib/suite.mjs'
 import { EvaluationError } from './evaluationErrors.mjs'
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
@@ -69,7 +69,20 @@ export const normalizePromotionDecision = body => {
   })
 }
 
-export const promotionDigest = packet => `sha256:${createHash('sha256').update(stable(packet)).digest('hex')}`
+export const promotionSemanticProjection = packet => Object.freeze({
+  draft_id: packet.draft_id,
+  definition_digest: packet.definition_digest,
+  ...(packet.base_case_id ? {
+    base_case_id: packet.base_case_id,
+    base_case_digest: packet.base_case_digest,
+  } : {}),
+  target_suite: packet.target_suite,
+  replay_ids: Object.freeze([...(packet.replay_ids ?? [])]),
+  definition_delta: packet.definition_delta,
+})
+
+export const promotionDigest = packet => `sha256:${createHash('sha256')
+  .update(stableStringify(promotionSemanticProjection(packet))).digest('hex')}`
 export const decisionDigest = decision => `sha256:${createHash('sha256').update(stable(decision)).digest('hex')}`
 
 export const createPromotionPacket = ({ promotionId, request, draft, replays, governed, createdAt }) => {
@@ -151,44 +164,3 @@ export const decisionActivity = decision => Object.freeze({
   reason: decision.reason,
   status: decision.decision,
 })
-
-const persistedInvalid = message => { throw new Error(`Persisted evaluation promotion is invalid: ${message}`) }
-
-export const validatePromotionPacket = packet => {
-  if (!packet || typeof packet !== 'object' || Array.isArray(packet)) persistedInvalid('packet must be an object')
-  const { promotion_digest: storedDigest, ...payload } = packet
-  if (!SHA256.test(storedDigest ?? '') || promotionDigest(payload) !== storedDigest) {
-    persistedInvalid('promotion digest does not match packet')
-  }
-  if (packet.schema_version !== 1) persistedInvalid('schema_version must equal 1')
-  if (!/^[a-zA-Z0-9][a-zA-Z0-9-]{0,127}$/.test(packet.promotion_id ?? '')) persistedInvalid('promotion_id is invalid')
-  if (!/^[a-zA-Z0-9][a-zA-Z0-9-]{0,127}$/.test(packet.draft_id ?? '')) persistedInvalid('draft_id is invalid')
-  if (!['phase0', 'phase45'].includes(packet.target_suite)) persistedInvalid('target_suite is unsupported')
-  if (!packet.definition_delta?.proposed || packet.definition_delta.proposed.case_id !== packet.case_id) {
-    persistedInvalid('proposed definition identity does not match case_id')
-  }
-  if (definitionDigest(packet.definition_delta.proposed) !== packet.definition_digest) {
-    persistedInvalid('definition digest does not match proposed definition')
-  }
-  if (!Array.isArray(packet.replay_ids) || !packet.replay_ids.length
-    || !packet.replay_ids.includes(packet.latest_replay?.run_id)) {
-    persistedInvalid('replay evidence is incomplete')
-  }
-  return packet
-}
-
-export const validatePromotionDecision = (decision, packet) => {
-  if (!decision) return null
-  if (typeof decision !== 'object' || Array.isArray(decision)) persistedInvalid('decision must be an object')
-  const { decision_digest: storedDigest, ...payload } = decision
-  if (!SHA256.test(storedDigest ?? '') || decisionDigest(payload) !== storedDigest) {
-    persistedInvalid('decision digest does not match effect')
-  }
-  if (decision.schema_version !== 1
-    || decision.promotion_id !== packet.promotion_id
-    || decision.promotion_digest !== packet.promotion_digest
-    || !TERMINAL_DECISIONS.includes(decision.decision)) {
-    persistedInvalid('decision does not bind to its promotion')
-  }
-  return decision
-}

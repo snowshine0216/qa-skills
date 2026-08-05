@@ -4,12 +4,15 @@ import { createProcessMutex } from '../../../lib/processMutex.mjs'
 import {
   createPromotionDecision, createPromotionPacket, decisionActivity,
   normalizePromotionDecision, normalizePromotionRequest, projectPromotion,
-  promotionActivity, validatePromotionDecision, validatePromotionPacket,
+  promotionActivity,
 } from './evaluationPromotionModel.mjs'
 import { createPromotionPersistence } from './evaluationPromotionPersistence.mjs'
+import { validatePromotionDecision, validatePromotionPacket } from './evaluationPromotionValidation.mjs'
 import {
-  assertDraftBinding, assertDraftDigest, assertDraftMatchesPacket, confinedPromotionId, createEffect,
-  currentGoverned, decisionClaimName, decisionEffect, definitionClaimName,
+  assertCreateRequestBinding, assertDecisionRequestBinding, assertDraftBinding,
+  assertDraftDigest, assertDraftMatchesPacket, confinedPromotionId, createEffect,
+  createEffectFromPacket, currentGoverned, decisionClaimName, decisionEffect,
+  decisionEffectFromRecord, definitionClaimName,
   isSafePromotionId, matchingPromotionReplays, promotionAlreadyExists,
   promotionPersistenceError, replayRequired, requestClaimName, requestConflict,
   samePromotionEffect, stalePromotionDigest, terminalDecision, unknownPromotion,
@@ -45,6 +48,7 @@ const createReaders = persistence => {
 export async function createEvaluationPromotionStore({
   stateRoot, drafts, replays, catalog, persistActivity = async () => null,
   identity = randomUUID, now = () => new Date().toISOString(),
+  afterPromotionPersisted = async () => {}, afterDecisionPersisted = async () => {},
 }) {
   const persistence = await createPromotionPersistence(stateRoot)
   const readers = createReaders(persistence)
@@ -54,8 +58,11 @@ export async function createEvaluationPromotionStore({
   const getRequest = async requestId => {
     try {
       const record = await persistence.getRequest(requestId)
-      return record ? validatePromotionRequestRecord(record) : null
+      return record ? validatePromotionRequestRecord(record, requestId) : null
     } catch (error) { throw promotionPersistenceError(error) }
+  }
+  const assertBinding = operation => {
+    try { return operation() } catch (error) { throw promotionPersistenceError(error) }
   }
 
   const list = async () => Promise.all((await readers.listPackets()).map(readers.projection))
@@ -69,11 +76,14 @@ export async function createEvaluationPromotionStore({
     if (!record) {
       const recovered = (await readers.listPackets()).find(packet => packet.request_id === request.request_id)
       if (!recovered) return null
-      record = requestRecord(request.request_id, effect, recovered.promotion_id)
+      const canonicalEffect = createEffectFromPacket(recovered)
+      if (!samePromotionEffect(canonicalEffect, effect)) throw requestConflict(request.request_id)
+      record = requestRecord(request.request_id, canonicalEffect, recovered.promotion_id)
       await persistence.saveRequest(record)
     }
-    if (!samePromotionEffect(record.effect, effect)) throw requestConflict(request.request_id)
     const packet = await readers.getPacket(record.promotion_id)
+    assertBinding(() => assertCreateRequestBinding(record, packet))
+    if (!samePromotionEffect(record.effect, effect)) throw requestConflict(request.request_id)
     try { await persistActivity(promotionActivity(packet)) } catch (error) { throw promotionPersistenceError(error) }
     return Object.freeze({ disposition: 'existing', promotion: await readers.projection(packet) })
   }
@@ -92,6 +102,7 @@ export async function createEvaluationPromotionStore({
     })
     try {
       await persistence.savePromotion(packet)
+      await afterPromotionPersisted({ packet })
       await persistence.saveRequest(requestRecord(request.request_id, effect, packet.promotion_id))
       await persistActivity(promotionActivity(packet))
     } catch (error) { throw promotionPersistenceError(error) }
@@ -115,12 +126,14 @@ export async function createEvaluationPromotionStore({
     if (!record) {
       const recovered = readers.checkedDecision(await persistence.getDecision(packet.promotion_id), packet)
       if (recovered?.request_id !== request.request_id) return null
-      record = requestRecord(request.request_id, effect, packet.promotion_id)
+      const canonicalEffect = decisionEffectFromRecord(recovered)
+      if (!samePromotionEffect(canonicalEffect, effect)) throw requestConflict(request.request_id)
+      record = requestRecord(request.request_id, canonicalEffect, packet.promotion_id)
       await persistence.saveRequest(record)
     }
+    const decision = readers.checkedDecision(await persistence.getDecision(packet.promotion_id), packet)
+    assertBinding(() => assertDecisionRequestBinding(record, packet, decision))
     if (!samePromotionEffect(record.effect, effect)) throw requestConflict(request.request_id)
-    const decision = readers.checkedDecision(await persistence.getDecision(record.promotion_id), packet)
-    if (!decision) throw promotionPersistenceError(new Error('Promotion decision request references a missing effect'))
     try { await persistActivity(decisionActivity(decision)) } catch (error) { throw promotionPersistenceError(error) }
     return Object.freeze({ disposition: 'existing', promotion: projectPromotion(packet, decision) })
   }
@@ -134,6 +147,7 @@ export async function createEvaluationPromotionStore({
     const decision = createPromotionDecision({ packet, request, decidedAt: now() })
     try {
       await persistence.appendDecision(decision)
+      await afterDecisionPersisted({ packet, decision })
       await persistence.saveRequest(requestRecord(request.request_id, effect, packet.promotion_id))
       await persistActivity(decisionActivity(decision))
     } catch (error) { throw promotionPersistenceError(error) }
