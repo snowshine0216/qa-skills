@@ -1,3 +1,21 @@
+## [0.16.25.0] - 2026-08-05
+
+### Added
+
+- **Retrieval evaluations now use complete canonical definitions.** Phase 0 and Phase 4.5 cases retain every executable field, share canonical digests, and are exposed through retrieval-only list and detail APIs without Golden data.
+- **Evaluation drafts are immutable, inactive revisions.** Edit and new-case drafts persist complete schema-v2 definitions with atomic successor claims, durable Activity events, stable error envelopes, and explicit not-enabled semantics.
+- **A retrieval-only aggregate preserves CLI compatibility.** Dashboard `retrieval-all` runs Phase 0 and Phase 4.5, while the historical CLI `all` selector continues to include Golden for existing callers.
+
+### Changed
+
+- **Legacy mixed runs are historical evidence only.** Runs containing Golden remain visible and labelled but cannot seed current retrieval summaries or latest case results.
+- **New evaluation cases start from neutral suite templates.** Phase-specific fields require operator completion, governed identities and datasets are read-only, and expected-empty definitions correctly allow no positive labels.
+
+### Fixed
+
+- **Draft persistence fails closed on corrupt or escaped state.** Schema graphs, identities, digests, provenance, symlinks, roots, causal successors, and topological latest selection are validated before reads or writes.
+- **Draft recovery preserves one revision and one Activity event.** Interrupted saves reconcile stable events before successors can be written, without changing governed evaluation JSON.
+
 ## [0.16.24.0] - 2026-08-05
 
 ### Added
