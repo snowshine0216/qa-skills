@@ -1,4 +1,5 @@
 import { stableDigest } from './suite.mjs'
+import { supportsMutationGuard } from './mutationGuards.mjs'
 
 export const RETRIEVAL_SUITES = Object.freeze(['phase0', 'phase45'])
 
@@ -75,6 +76,10 @@ const assertCommonShapes = (value) => {
   if (!Number.isInteger(value.limit) || value.limit <= 0) throw new Error('limit must be a positive integer')
   assertStringArray(value.positives, 'positives')
   assertStringArray(value.negatives, 'negatives')
+  if (value.positives.length === 0 && value.expected_empty !== true) {
+    throw new Error('positives must be non-empty unless expected_empty is true')
+  }
+  if (value.negatives.length === 0) throw new Error('negatives must be a non-empty array of strings')
   if (!Array.isArray(value.fixtures) || value.fixtures.length === 0) throw new Error('fixtures must be a non-empty array')
 }
 
@@ -107,7 +112,12 @@ const assertSharedOptionalShapes = (value) => {
   if (value.expected_empty !== undefined && typeof value.expected_empty !== 'boolean') {
     throw new Error('expected_empty must be a boolean')
   }
-  if (value.mutation_guard !== undefined) assertNonEmptyString(value.mutation_guard, 'mutation_guard')
+}
+
+const assertMutationGuard = (suite, guard) => {
+  if (guard === undefined) return
+  assertNonEmptyString(guard, 'mutation_guard')
+  if (!supportsMutationGuard(guard)) throw new Error(`mutation_guard ${guard} is not supported for ${suite}`)
 }
 
 const assertPhase0Shapes = (value) => {
@@ -136,6 +146,7 @@ export function normalizeEvaluationCaseDefinition(suite, value) {
   assertGates(value.gates)
   value.fixtures.forEach(assertFixture)
   assertSharedOptionalShapes(value)
+  assertMutationGuard(suite, value.mutation_guard)
   if (suite === 'phase0') assertPhase0Shapes(value)
   else assertPhase45Shapes(value)
   return cloneValue(value)

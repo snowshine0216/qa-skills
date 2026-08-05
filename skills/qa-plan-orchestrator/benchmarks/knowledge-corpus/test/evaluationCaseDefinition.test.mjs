@@ -5,37 +5,7 @@ import {
   RETRIEVAL_SUITES,
   normalizeEvaluationCaseDefinition,
 } from '../lib/evaluationCaseDefinition.mjs'
-
-const commonDefinition = () => ({
-  case_id: 'P0-complete',
-  feature_id: 'BCIN-100',
-  query: 'snapshot subscription recovery',
-  evidence_fixture: 'Pinned retrieval evidence',
-  required_behavior: 'Retrieve the intended article.',
-  required_negatives: 'Exclude the misleading article.',
-  primary_assertion: 'Required Recall@5 = 1.00',
-  as_of: '2026-08-03T00:00:00.000Z',
-  source_snapshot_id: 'source-26.08-v1',
-  knowledge_snapshot_id: 'knowledge-26.08-v1',
-  limit: 5,
-  positives: ['knowledge:intended'],
-  negatives: ['knowledge:misleading'],
-  gates: { recall: 1, precision: 0.8, ndcg: 0.9 },
-  fixtures: [{
-    artifact_id: 'knowledge:intended',
-    label: 'positive',
-    search_text: 'snapshot subscription recovery',
-    facets: { product_objects: ['prompt', 'document'] },
-    feature_keys: ['BCIN-100'],
-    lineage_keys: ['BCIN-99'],
-    knowledge_snapshot_id: 'knowledge-26.08-v1',
-    available_at: '2026-08-02T00:00:00.000Z',
-    status: 'reviewed',
-    applies: true,
-    boost: 2,
-    projection_valid: true,
-  }],
-})
+import { commonDefinition } from './evaluationCaseDefinition.fixture.mjs'
 
 const expectInvalid = (change, error, suite = 'phase0') => expect(
   () => normalizeEvaluationCaseDefinition(suite, { ...commonDefinition(), ...change }),
@@ -112,6 +82,14 @@ describe('evaluation case definition schema v1', () => {
     expectInvalid({ fixtures: {} }, /fixtures must be a non-empty array/)
   })
 
+  it('preserves the legacy positive and negative label constraints', () => {
+    expectInvalid({ positives: [] }, /positives must be non-empty unless expected_empty is true/)
+    expectInvalid({ negatives: [] }, /negatives must be a non-empty array of strings/)
+
+    const expectedEmpty = { ...commonDefinition(), expected_empty: true, positives: [] }
+    expect(normalizeEvaluationCaseDefinition('phase0', expectedEmpty)).toEqual(expectedEmpty)
+  })
+
   it('validates fixture evaluator shapes recursively', () => {
     const [fixture] = commonDefinition().fixtures
     expectInvalid({ fixtures: [{ ...fixture, lineage_keys: 'BCIN-99' }] },
@@ -135,6 +113,16 @@ describe('evaluation case definition schema v1', () => {
     expectInvalid({ expected_empty: 'false' }, /expected_empty must be a boolean/, 'phase45')
   })
 
+  it('rejects unknown guards and accepts the evaluator shared cross-suite vocabulary', () => {
+    expectInvalid({ mutation_guard: 'not-a-guard' },
+      /mutation_guard not-a-guard is not supported for phase0/)
+
+    const phase0Overlap = { ...commonDefinition(), mutation_guard: 'overlap' }
+    const phase45Facets = { ...commonDefinition(), mutation_guard: 'facets' }
+    expect(normalizeEvaluationCaseDefinition('phase0', phase0Overlap)).toEqual(phase0Overlap)
+    expect(normalizeEvaluationCaseDefinition('phase45', phase45Facets)).toEqual(phase45Facets)
+  })
+
   it('rejects evaluator fields from the other retrieval suite', () => {
     expectInvalid({ min_overlap: 2 }, /unknown field: min_overlap/)
     expectInvalid({ required_facets: { product_objects: ['prompt'] } },
@@ -156,6 +144,24 @@ describe('evaluation case definition schema v1', () => {
     expect(normalized.positives).toEqual(['knowledge:second', 'knowledge:first'])
     expect(normalized.fixtures.map(({ artifact_id }) => artifact_id))
       .toEqual(['knowledge:intended', 'knowledge:second'])
+  })
+
+  it('keeps nested input and normalized output independent in both directions', () => {
+    const input = commonDefinition()
+    const normalized = normalizeEvaluationCaseDefinition('phase0', input)
+
+    normalized.positives.push('knowledge:output-only')
+    normalized.fixtures[0].artifact_id = 'knowledge:output-fixture'
+    normalized.fixtures[0].facets.product_objects.push('output-facet')
+    normalized.gates.recall = 0.5
+    expect(input).toEqual(commonDefinition())
+
+    const outputAfterMutation = structuredClone(normalized)
+    input.negatives.push('knowledge:input-only')
+    input.fixtures[0].lineage_keys.push('BCIN-input')
+    input.fixtures[0].facets.product_objects[0] = 'input-facet'
+    input.gates.precision = 0.25
+    expect(normalized).toEqual(outputAfterMutation)
   })
 
   it('returns the canonical prefixed SHA-256 digest while retaining array significance', () => {

@@ -1,5 +1,6 @@
 import { partitionSnapshot } from './snapshotFilter.mjs'
 import { computeRetrievalMetrics } from './retrievalMetrics.mjs'
+import { MUTATION_GUARDS } from './mutationGuards.mjs'
 
 const tokenize = (value) => new Set(String(value || '').toLowerCase().match(/[a-z0-9]+/g) || [])
 
@@ -53,7 +54,7 @@ export function runRetrievalCase(record, mutations = {}) {
   }
   const partition = partitionSnapshot((record.fixtures || []).map((fixture) => fixtureRow(record, fixture)), context, mutations)
   const queryTerms = tokenize(record.query)
-  const minOverlap = (mutations.disabled || []).includes('overlap') ? 0 : (record.min_overlap ?? 1)
+  const minOverlap = (mutations.disabled || []).includes(MUTATION_GUARDS.overlap) ? 0 : (record.min_overlap ?? 1)
   const ranked = partition.eligible
     .map((row) => scoreRow(row, queryTerms))
     .filter(({ matched_terms: terms }) => terms.length >= minOverlap)

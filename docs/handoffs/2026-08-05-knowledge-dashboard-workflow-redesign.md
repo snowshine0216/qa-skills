@@ -67,6 +67,9 @@ interaction, and curated visual evidence preserved before merge.
   Phase 0 and Phase 4.5. It rejects unknown suites and fields, validates the
   complete nested schema-v1 evaluator shape, preserves definition and array
   order, and emits `sha256:`-prefixed canonical definition digests.
+- Stage 2 Task 1 review fixes retain the legacy non-empty positive/negative
+  label rules, centralize the evaluator's shared mutation-guard vocabulary,
+  and prove bidirectional deep independence of normalized cases.
 
 ## Remaining tasks
 
@@ -137,6 +140,12 @@ merge to `main`, and continuous execution without intermediate stops.
 | Stage 2 Task 1 | focused green | `npx vitest run skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/test/evaluationCaseDefinition.test.mjs` | PASS — 1 file, 16 tests; every governed Phase 0 and Phase 4.5 case accepted |
 | Stage 2 Task 1 | nearby compatibility | `npx vitest run skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/test/evaluationCaseDefinition.test.mjs skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/test/caseLoader.test.mjs skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/test/evaluationSuite.test.mjs` | PASS — 3 files, 24 tests |
 | Stage 2 Task 1 | formatting guard | `git diff --check` | PASS — exit 0 |
+| Stage 2 Task 1 review fix | red — labels | Focused `evaluationCaseDefinition.test.mjs` | EXPECTED FAIL — 1 new label-constraint test failed; 16 passed |
+| Stage 2 Task 1 review fix | red — mutation guards | Focused `evaluationCaseDefinition.test.mjs` | EXPECTED FAIL — unknown-guard validation failed with 1 new test failed/17 passed; shared cross-suite acceptance then failed with 1/18 |
+| Stage 2 Task 1 review fix | focused green | `npx vitest run skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/test/evaluationCaseDefinition.test.mjs` | PASS — 1 file, 19 tests; deep-independence regression passed without implementation change |
+| Stage 2 Task 1 review fix | nearby compatibility | Focused contract, case loader, evaluation suite, snapshot filter, and retrieval engine tests | PASS — 5 files, 31 tests |
+| Stage 2 Task 1 review fix | knowledge-corpus regression | `npx vitest run skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/test` | PASS — 17 files, 62 tests |
+| Stage 2 Task 1 review fix | formatting guard | `git diff --check` | PASS — exit 0 |
 
 ## Next command
 
