@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { mkdtemp, readFile, rm, unlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { definitionDigest } from '../../../skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/lib/evaluationCaseDefinition.mjs'
 import {
   decisionDigest,
@@ -711,6 +711,46 @@ describe('evaluation promotion global request recovery', () => {
     })
   })
 
+  it('returns stable reuse conflict when decision A journal UUID is used for decision B', async () => {
+    const { root, store } = await setupPair()
+    const createdA = await store.create(draft.draft_id, { request_id: randomUUID(), actor: 'author-a' })
+    const createdB = await store.create(secondDraft.draft_id, { request_id: randomUUID(), actor: 'author-b' })
+    const requestId = randomUUID()
+    await store.decide(createdA.promotion.promotion_id, approve(createdA.promotion, requestId))
+
+    await expect(store.decide(createdB.promotion.promotion_id, approve(createdB.promotion, requestId)))
+      .rejects.toMatchObject({ code: 'EVALUATION_REQUEST_ID_REUSED', statusCode: 409 })
+    await expect(readFile(join(
+      root, 'state', 'evaluation-promotions', 'decisions', `${createdB.promotion.promotion_id}.jsonl`,
+    ))).rejects.toMatchObject({ code: 'ENOENT' })
+  })
+
+  it('returns stable reuse conflict when a creation journal UUID is used for a decision', async () => {
+    const { root, store } = await setupPair()
+    const requestId = randomUUID()
+    await store.create(draft.draft_id, { request_id: requestId, actor: 'author-a' })
+    const createdB = await store.create(secondDraft.draft_id, { request_id: randomUUID(), actor: 'author-b' })
+
+    await expect(store.decide(createdB.promotion.promotion_id, approve(createdB.promotion, requestId)))
+      .rejects.toMatchObject({ code: 'EVALUATION_REQUEST_ID_REUSED', statusCode: 409 })
+    await expect(readFile(join(
+      root, 'state', 'evaluation-promotions', 'decisions', `${createdB.promotion.promotion_id}.jsonl`,
+    ))).rejects.toMatchObject({ code: 'ENOENT' })
+  })
+
+  it('returns stable reuse conflict when a decision journal UUID is used for creation', async () => {
+    const { root, store } = await setupPair()
+    const createdA = await store.create(draft.draft_id, { request_id: randomUUID(), actor: 'author-a' })
+    const requestId = randomUUID()
+    await store.decide(createdA.promotion.promotion_id, approve(createdA.promotion, requestId))
+
+    await expect(store.create(secondDraft.draft_id, { request_id: requestId, actor: 'author-b' }))
+      .rejects.toMatchObject({ code: 'EVALUATION_REQUEST_ID_REUSED', statusCode: 409 })
+    await expect(readFile(join(
+      root, 'state', 'evaluation-promotions', 'promotions', 'promotion-b.json',
+    ))).rejects.toMatchObject({ code: 'ENOENT' })
+  })
+
   it('conflicts creation after a decision became durable without its journal', async () => {
     let failOnce = true
     const { root, store } = await setupPair({
@@ -793,6 +833,55 @@ describe('evaluation promotion global request recovery', () => {
     })
     expect((await store.get(createdA.promotion.promotion_id)).promotion_id)
       .toBe(createdA.promotion.promotion_id)
+  })
+
+  it('takes a decision-first snapshot so a concurrent packet and decision stay self-consistent', async () => {
+    let releaseSnapshot
+    let gateArmed = false
+    let snapshotReached = false
+    const snapshotGate = new Promise(resolve => { releaseSnapshot = resolve })
+    const { root, store } = await setup({ options: {
+      afterDurableFirstSnapshot: async () => {
+        if (!gateArmed) return
+        snapshotReached = true
+        await snapshotGate
+      },
+    } })
+    await store.create(draft.draft_id, { request_id: randomUUID(), actor: 'author-a' })
+    gateArmed = true
+    const attempt = store.create(draft.draft_id, {
+      request_id: randomUUID(), actor: 'duplicate-author',
+    }).catch(error => error)
+    await vi.waitUntil(() => snapshotReached, { timeout: 500, interval: 5 })
+
+    const secondary = await createEvaluationPromotionStore({
+      stateRoot: join(root, 'state'),
+      drafts: { get: async draftId => draftId === secondDraft.draft_id ? secondDraft : draft },
+      catalog: { list: async () => ({ cases: [governed] }) },
+      replays: { list: async () => [
+        replay(),
+        replay({
+          run_id: 'eval-phase0-promotion-second', draft_id: secondDraft.draft_id,
+          definition_digest: secondDraft.definition_digest,
+        }),
+      ] },
+      identity: () => 'promotion-b',
+      now: () => '2026-08-06T02:00:00.000Z',
+    })
+    let createdB
+    try {
+      createdB = await secondary.create(secondDraft.draft_id, {
+        request_id: randomUUID(), actor: 'author-b',
+      })
+      await secondary.decide(createdB.promotion.promotion_id, approve(createdB.promotion, randomUUID()))
+    } finally { releaseSnapshot() }
+
+    await expect(attempt).resolves.toMatchObject({
+      code: 'PROMOTION_ALREADY_EXISTS', statusCode: 409,
+    })
+    await expect(store.get(createdB.promotion.promotion_id)).resolves.toMatchObject({
+      promotion_id: createdB.promotion.promotion_id, status: 'approved',
+    })
   })
 })
 

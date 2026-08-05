@@ -7,7 +7,7 @@ import {
   promotionActivity,
 } from './evaluationPromotionModel.mjs'
 import { createPromotionPersistence } from './evaluationPromotionPersistence.mjs'
-import { validatePromotionDecision, validatePromotionPacket } from './evaluationPromotionValidation.mjs'
+import { createPromotionReaders } from './evaluationPromotionReaders.mjs'
 import {
   assertCreateRequestBinding, assertDecisionRequestBinding, assertDraftBinding,
   assertDraftDigest, assertDraftMatchesPacket, confinedPromotionId, createEffect,
@@ -23,51 +23,14 @@ const requestRecord = (requestId, effect, promotionId) => Object.freeze({
   schema_version: 1, request_id: requestId, effect, promotion_id: promotionId,
 })
 
-const createReaders = persistence => {
-  const checkedDecision = (decision, packet, sourceId = packet.promotion_id) =>
-    validatePromotionDecision(decision, packet, sourceId)
-  const listPackets = async () => {
-    try {
-      return (await persistence.listPromotionEntries())
-        .map(entry => validatePromotionPacket(entry.record, entry.source_id))
-    } catch (error) {
-      throw promotionPersistenceError(error)
-    }
-  }
-  const getPacket = async promotionId => {
-    let packet
-    try { packet = await persistence.getPromotion(promotionId) } catch (error) { throw promotionPersistenceError(error) }
-    if (!packet) throw unknownPromotion(promotionId)
-    try { return validatePromotionPacket(packet, promotionId) } catch (error) { throw promotionPersistenceError(error) }
-  }
-  const getDecision = async packet => {
-    try { return checkedDecision(await persistence.getDecision(packet.promotion_id), packet) } catch (error) {
-      throw promotionPersistenceError(error)
-    }
-  }
-  const listDecisions = async packets => {
-    try {
-      const byId = new Map(packets.map(packet => [packet.promotion_id, packet]))
-      return (await persistence.listDecisionEntries()).flatMap(entry => {
-        if (entry.records.length > 1) throw new Error('Promotion has multiple terminal decisions')
-        if (!entry.records.length) return []
-        const packet = byId.get(entry.source_id)
-        if (!packet) throw new Error(`Promotion decision source "${entry.source_id}" has no packet`)
-        return [checkedDecision(entry.records[0], packet, entry.source_id)]
-      })
-    } catch (error) { throw promotionPersistenceError(error) }
-  }
-  const projection = async packet => projectPromotion(packet, await getDecision(packet))
-  return Object.freeze({ projection, listPackets, getPacket, getDecision, listDecisions })
-}
-
 export async function createEvaluationPromotionStore({
   stateRoot, drafts, replays, catalog, persistActivity = async () => null,
   identity = randomUUID, now = () => new Date().toISOString(),
   afterPromotionPersisted = async () => {}, afterDecisionPersisted = async () => {},
+  afterDurableFirstSnapshot = async () => {},
 }) {
   const persistence = await createPromotionPersistence(stateRoot)
-  const readers = createReaders(persistence)
+  const readers = createPromotionReaders(persistence)
   const claimsRoot = join(persistence.root, '.claims')
   const mutex = (name, operationType, busyLabel) => createProcessMutex(claimsRoot, name, { operationType, busyLabel })
   const requestMutex = requestId => mutex(requestClaimName(requestId), 'evaluation-promotion.request', 'Evaluation promotion request')
@@ -81,8 +44,10 @@ export async function createEvaluationPromotionStore({
     try { return operation() } catch (error) { throw promotionPersistenceError(error) }
   }
   const durableClaims = async () => {
+    const decisionEntries = await readers.listDecisionEntries()
+    await afterDurableFirstSnapshot()
     const packets = await readers.listPackets()
-    const decisions = await readers.listDecisions(packets)
+    const decisions = readers.bindDecisions(decisionEntries, packets)
     return Object.freeze([
       ...packets.map(packet => requestRecord(
         packet.request_id, createEffectFromPacket(packet), packet.promotion_id,
@@ -92,9 +57,22 @@ export async function createEvaluationPromotionStore({
       )),
     ])
   }
+  const validateRequestBinding = async record => {
+    const packet = await readers.getPacket(record.promotion_id)
+    if (record.effect.kind === 'create') {
+      assertBinding(() => assertCreateRequestBinding(record, packet))
+      return
+    }
+    const decision = await readers.getDecision(packet)
+    assertBinding(() => assertDecisionRequestBinding(record, packet, decision))
+  }
   const recoverRequest = async (requestId, effect) => {
     const existing = await getRequest(requestId)
-    if (existing) return existing
+    if (existing) {
+      await validateRequestBinding(existing)
+      if (!samePromotionEffect(existing.effect, effect)) throw requestConflict(requestId)
+      return existing
+    }
     const matches = (await durableClaims()).filter(record => record.request_id === requestId)
     if (matches.length > 1) {
       throw promotionPersistenceError(new Error(`Multiple durable effects claim request ${requestId}`))
