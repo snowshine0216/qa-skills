@@ -1,0 +1,180 @@
+{
+  "schema_version": 1,
+  "stage": 3,
+  "captured_at": "2026-08-05T23:20:29Z",
+  "source": {
+    "commit": "cdaa8ad873d332ecf4c86666a6a5c551e3ba8005",
+    "branch": "codex/knowledge-dashboard-evaluation-lifecycle-s3",
+    "dashboard_command": "node tools/knowledge-dashboard/server.mjs --port 4327",
+    "dashboard_url": "http://127.0.0.1:4327/",
+    "node_version": "v25.8.1"
+  },
+  "browser": {
+    "driver": "playwright-cli",
+    "version": "0.1.17",
+    "session": "s3-task5-final",
+    "headed": true,
+    "console": {
+      "errors": 0,
+      "warnings": 0
+    },
+    "note": "The local skill wrapper printed a non-blocking version-mismatch advisory; no tool or skill update was made during evidence capture."
+  },
+  "workflow": {
+    "case_id": "XF-BCIN-8211-synthetic-grid-a11y",
+    "initial_draft_id": "0fad672c-9231-4986-bcff-265b2bf5c351",
+    "successor_draft_id": "1ff8c83b-f45f-43de-b08f-2881b79dc368",
+    "successor_supersedes_draft_id": "0fad672c-9231-4986-bcff-265b2bf5c351",
+    "replay_run_id": "eval-phase45-20260805T230821507Z-f9b84931",
+    "successor_replay_run_id": "eval-phase45-20260805T231655810Z-347870f7",
+    "replay_result": "passed",
+    "promotion_id": "6df8ab50-380f-403f-aa6d-cbc76f9f53db",
+    "promotion_state": "pending_apply",
+    "governed_definition_activated": false,
+    "focus_restored_to_originating_row": true,
+    "immediate_query_input_preserved": true,
+    "predecessor_is_latest": false,
+    "successor_is_latest": true
+  },
+  "captures": [
+    {
+      "file": "evaluation-lifecycle-desktop.png",
+      "required": true,
+      "dimensions": [1440, 1000],
+      "viewport": [1440, 1000],
+      "theme": "dark",
+      "state": "Governed lifecycle overview for the synthetic-grid accessibility case.",
+      "sha256": "d930af53ba07dd5309b125f816db9053a056f408cc8fbb9dce931772ef68720d",
+      "visual_inspection": true,
+      "diagnostics": {
+        "document_scroll_width": 1440,
+        "document_client_width": 1440,
+        "dialog_width": 1040,
+        "dialog_scroll_width": 1038,
+        "dialog_client_width": 1038
+      }
+    },
+    {
+      "file": "draft-replay-result.png",
+      "required": true,
+      "dimensions": [1440, 1000],
+      "viewport": [1440, 1000],
+      "theme": "dark",
+      "state": "Inactive draft and persisted matching replay, visibly Completed and Passed.",
+      "sha256": "90d34282b63ae1a81b9e3817c20dfad7107dd46da4216d467d7e9adad40dacdd",
+      "visual_inspection": true,
+      "diagnostics": {
+        "document_scroll_width": 1440,
+        "document_client_width": 1440,
+        "dialog_scroll_width": 1038,
+        "dialog_client_width": 1038,
+        "persisted_replay_heading_present": true,
+        "completed_present": true,
+        "passed_present": true
+      }
+    },
+    {
+      "file": "promotion-review.png",
+      "required": true,
+      "dimensions": [1440, 1000],
+      "viewport": [1440, 1000],
+      "theme": "dark",
+      "state": "Terminal approval visibly marked Pending apply and Approved, not active, with the governed definition unchanged.",
+      "sha256": "f263e1cd34513e263d90f7a49355033affd9fbe007fa27261363db10d53f0b2b",
+      "visual_inspection": true,
+      "diagnostics": {
+        "document_scroll_width": 1440,
+        "document_client_width": 1440,
+        "dialog_scroll_width": 1038,
+        "dialog_client_width": 1038,
+        "terminal_review_panel_fully_visible": true,
+        "pending_apply_present": true,
+        "approved_not_active_present": true,
+        "governed_unchanged_copy_present": true,
+        "governed_query": "synthetic grid keyboard focus screen reader aria"
+      }
+    },
+    {
+      "file": "evaluation-mobile-light.png",
+      "required": true,
+      "dimensions": [390, 844],
+      "viewport": [390, 844],
+      "theme": "light",
+      "state": "Mobile draft editor with read-only identity, Advanced evaluator JSON, validation guidance, and actions visible/reachable.",
+      "sha256": "303e37870d3fdbcdd0b7fbc236b0511a4f98460d5e8b51985224d90dd6bcdef5",
+      "visual_inspection": true,
+      "diagnostics": {
+        "document_scroll_width": 390,
+        "document_client_width": 390,
+        "dialog_left": 8,
+        "dialog_right": 386,
+        "dialog_width": 378,
+        "dialog_scroll_width": 376,
+        "dialog_client_width": 376,
+        "case_id_read_only": true,
+        "suite_disabled": true,
+        "advanced_json_visible": true,
+        "validation_guidance_visible": true,
+        "cancel_action_visible": true,
+        "save_action_visible": true
+      }
+    },
+    {
+      "file": "evaluation-mobile-light-identity.png",
+      "required": false,
+      "dimensions": [390, 844],
+      "viewport": [390, 844],
+      "theme": "light",
+      "state": "Supplemental mobile editor top with the existing Case ID read-only and Suite disabled.",
+      "sha256": "c9259a67ee40c19b0e1a9c817997b88e7b11f46c36f1e4dabf407bf6b06d6d90",
+      "visual_inspection": true,
+      "diagnostics": {
+        "document_scroll_width": 390,
+        "document_client_width": 390,
+        "dialog_left": 8,
+        "dialog_right": 386,
+        "dialog_width": 378,
+        "dialog_scroll_width": 376,
+        "dialog_client_width": 376,
+        "case_id_read_only": true,
+        "case_id_value": "XF-BCIN-8211-synthetic-grid-a11y",
+        "suite_disabled": true,
+        "suite_value": "phase45"
+      }
+    },
+    {
+      "file": "successor-draft-editor.png",
+      "required": false,
+      "dimensions": [1440, 1000],
+      "viewport": [1440, 1000],
+      "theme": "dark",
+      "state": "Changes-requested successor revision with the revised Query retained and focused.",
+      "sha256": "d274285cb0b45970bb39c729106da6da41ea5da1a83c458af775a38d20bf9848",
+      "visual_inspection": true,
+      "diagnostics": {
+        "query_value": "synthetic grid keyboard focus screen reader aria successor evidence revised",
+        "query_active": true,
+        "document_scroll_width": 1440,
+        "document_client_width": 1440
+      }
+    },
+    {
+      "file": "successor-draft-saved.png",
+      "required": false,
+      "dimensions": [1440, 1000],
+      "viewport": [1440, 1000],
+      "theme": "dark",
+      "state": "Latest saved successor with its own replay-before-promotion gate.",
+      "sha256": "ac77836a45922b3e48dbb432acfc585f3db76192c1618a18f5103ead6b3c90e6",
+      "visual_inspection": true,
+      "diagnostics": {
+        "successor_id_visible": true,
+        "replay_gate_visible": true,
+        "document_scroll_width": 1440,
+        "document_client_width": 1440,
+        "dialog_scroll_width": 1038,
+        "dialog_client_width": 1038
+      }
+    }
+  ]
+}
