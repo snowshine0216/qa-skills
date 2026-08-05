@@ -68,6 +68,13 @@ interaction, and curated visual evidence preserved before merge.
   The preserved post-merge smoke passed 74/74 tests and is attached to the PR.
 - Stage 3 branch `codex/knowledge-dashboard-evaluation-lifecycle-s3` starts
   from merged Stage 2 commit `6b4e448bddbf967e994c5af2652e0a0d98ec2bc5`.
+- Stage 3 Task 1 adds the trusted three-argument single-case runner for Phase 0
+  and Phase 4.5. It normalizes the raw executable definition, exposes its
+  canonical digest, evaluates exactly one case with the existing mutation and
+  network guards, and remains compatible with the existing result/report/trace
+  writer. Golden and aggregate selectors fail before definition inspection.
+  Immutable replay-manifest suite/digest matching remains explicitly scoped to
+  Task 2, where that manifest first exists.
 - Stage 2 Task 1 adds a pure canonical executable-definition contract for
   Phase 0 and Phase 4.5. It rejects unknown suites and fields, validates the
   complete nested schema-v1 evaluator shape, preserves definition and array
@@ -303,7 +310,11 @@ merge to `main`, and continuous execution without intermediate stops.
 | Stage 2 expected-empty follow-up | visual | Headed real dashboard at desktop and 390×844 | PASS — blank positives, canonical `expected_empty: true`, enabled save, reachability, and no mobile overflow inspected; two screenshots preserved |
 | Stage 2 expected-empty follow-up | A1–A4 | Stage 2 plan commands | PASS — A1 19/19; A2 8/8; A3 55/55; diff-check exit 0 |
 | Stage 2 expected-empty follow-up | A5 | Attached tee-logged `npm test` with true pipeline exit | PASS — exit 0; 1,528 Vitest files passed/1 skipped; 18,060 tests passed/12 skipped; 12 isolation suites; 153 Bats checks; 13 cleanup checks |
+| Stage 3 Task 1 | red | Focused evaluation suite and CLI selector command | EXPECTED FAIL — 10 new single-case tests failed because `runOfflineCase` was absent; 8 existing tests passed |
+| Stage 3 Task 1 | focused green | `npx vitest run skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/test/evaluationSuite.test.mjs skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/test/suite.test.mjs` | PASS — 2 files, 18 tests |
+| Stage 3 Task 1 | knowledge-corpus regression | `npx vitest run skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/test` | PASS — 17 files, 76 tests |
+| Stage 3 Task 1 | formatting guard | `git diff --check` | PASS — exit 0 |
 
 ## Next command
 
-Start Stage 3 Task 1 with the trusted single-case runner RED tests.
+Review Stage 3 Task 1, then start Task 2 with immutable replay inputs and idempotent jobs.

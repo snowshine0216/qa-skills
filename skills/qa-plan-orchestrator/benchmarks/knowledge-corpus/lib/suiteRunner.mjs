@@ -2,12 +2,21 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { loadCaseFile } from './caseLoader.mjs'
 import { createNetworkGuard } from './networkGuard.mjs'
+import {
+  definitionDigest,
+  normalizeEvaluationCaseDefinition,
+  RETRIEVAL_SUITES,
+} from './evaluationCaseDefinition.mjs'
 import { summarizeRetrievalCases, runMutationCases } from './evaluationSuite.mjs'
 import { runGoldenSuite } from './goldenSuite.mjs'
 import { renderHtmlReport, renderMarkdownReport } from './reportBuilder.mjs'
 import { stableDigest, stableStringify } from './suite.mjs'
 
 const retrievalDefinition = (corpusRoot, suite) => loadCaseFile(join(corpusRoot, 'cases', `${suite}-retrieval.json`))
+
+const assertRetrievalSuite = (suite) => {
+  if (!RETRIEVAL_SUITES.includes(suite)) throw new Error(`unsupported retrieval suite: ${suite}`)
+}
 
 async function evaluateRequested(corpusRoot, requested) {
   const names = requested === 'all'
@@ -18,6 +27,15 @@ async function evaluateRequested(corpusRoot, requested) {
   const golden = names.includes('golden') ? [await runGoldenSuite(corpusRoot)] : []
   const mutations = runMutationCases(definitions.flatMap(({ cases }) => cases))
   return { suites: [...retrieval, ...golden], mutations }
+}
+
+const evaluateSingleCase = (suite, value) => {
+  const definition = normalizeEvaluationCaseDefinition(suite, value)
+  return {
+    definition_digest: definitionDigest(definition),
+    suites: [summarizeRetrievalCases(suite, [definition])],
+    mutations: runMutationCases([definition]),
+  }
 }
 
 const suitePassed = ({ suites, mutations, network_attempts: attempts }) => (
@@ -36,6 +54,20 @@ export async function runOfflineSuite(corpusRoot, requested) {
   const result = {
     schema_version: 1,
     suite: requested,
+    offline: true,
+    ...evaluated,
+    network_attempts: guard.attempts(),
+  }
+  return { ...result, passed: suitePassed(result) }
+}
+
+export async function runOfflineCase(_corpusRoot, suite, definition) {
+  assertRetrievalSuite(suite)
+  const guard = createNetworkGuard()
+  const evaluated = await guard.run(() => evaluateSingleCase(suite, definition))
+  const result = {
+    schema_version: 1,
+    suite,
     offline: true,
     ...evaluated,
     network_attempts: guard.attempts(),

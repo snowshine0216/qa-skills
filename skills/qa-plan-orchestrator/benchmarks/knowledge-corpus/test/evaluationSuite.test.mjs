@@ -1,8 +1,12 @@
 import { describe, expect, it } from 'vitest'
+import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { definitionDigest } from '../lib/evaluationCaseDefinition.mjs'
 import { summarizeRetrievalCases, runMutationCases } from '../lib/evaluationSuite.mjs'
-import { runOfflineSuite } from '../lib/suiteRunner.mjs'
+import { runOfflineCase, runOfflineSuite, writeEvaluationArtifacts } from '../lib/suiteRunner.mjs'
+import { commonDefinition } from './evaluationCaseDefinition.fixture.mjs'
 
 const corpusRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 
@@ -15,6 +19,27 @@ const record = {
     { artifact_id: 'bad', search_text: 'status twin', status: 'candidate', boost: 20 },
   ],
 }
+
+const passingDefinition = () => {
+  const definition = commonDefinition()
+  return {
+    ...definition,
+    fixtures: definition.fixtures.map(fixture => ({ ...fixture, status: 'approved' })),
+  }
+}
+
+const guardedDefinition = () => ({
+  ...passingDefinition(),
+  case_id: 'P0-status-single',
+  mutation_guard: 'status',
+  fixtures: [
+    ...passingDefinition().fixtures,
+    {
+      artifact_id: 'knowledge:misleading', label: 'negative',
+      search_text: 'snapshot subscription recovery', status: 'candidate', boost: 20,
+    },
+  ],
+})
 
 describe('evaluationSuite', () => {
   it('summarizes deterministic case gates', () => {
@@ -37,5 +62,81 @@ describe('evaluationSuite', () => {
 
     expect(result.suite).toBe('all')
     expect(result.suites.map(({ suite }) => suite)).toEqual(['phase0', 'phase45', 'golden'])
+  })
+
+  it.each(['golden', 'all', 'retrieval-all', 'unknown'])('rejects the non-retrieval %s suite before inspecting a definition', async (suite) => {
+    await expect(runOfflineCase(corpusRoot, suite, null))
+      .rejects.toThrow(`unsupported retrieval suite: ${suite}`)
+  })
+
+  it.each(['phase0', 'phase45'])('runs one normalized case under the separate trusted %s suite literal', async (suite) => {
+    const definition = { ...passingDefinition(), case_id: `${suite}-single` }
+    const result = await runOfflineCase(corpusRoot, suite, definition)
+
+    expect(definition).not.toHaveProperty('suite')
+    expect(result).toMatchObject({
+      schema_version: 1,
+      suite,
+      definition_digest: definitionDigest(definition),
+      offline: true,
+      passed: true,
+      network_attempts: [],
+    })
+    expect(result.suites).toHaveLength(1)
+    expect(result.suites[0]).toMatchObject({ suite, summary: { total: 1, passed: 1, failed: 0 } })
+    expect(result.suites[0].cases).toHaveLength(1)
+    expect(result.suites[0].cases[0].case_id).toBe(`${suite}-single`)
+  })
+
+  it('rejects a definition that cannot match the canonical schema and digest contract', async () => {
+    await expect(runOfflineCase(corpusRoot, 'phase0', {
+      ...commonDefinition(),
+      dashboard_only: 'not executable',
+    })).rejects.toThrow(/unknown field: dashboard_only/)
+  })
+
+  it('runs the requested case mutation guard without loading sibling definitions', async () => {
+    const result = await runOfflineCase(corpusRoot, 'phase0', guardedDefinition())
+
+    expect(result.passed).toBe(true)
+    expect(result.mutations).toEqual([expect.objectContaining({
+      case_id: 'P0-status-single',
+      guard: 'status',
+      mutation_detected: true,
+    })])
+  })
+
+  it('denies network access while normalizing and evaluating a single case', async () => {
+    const originalFetch = globalThis.fetch
+    const definition = commonDefinition()
+    Object.defineProperty(definition, 'query', {
+      enumerable: true,
+      get: () => {
+        fetch('https://example.invalid/single-case')
+        return 'snapshot subscription recovery'
+      },
+    })
+
+    await expect(runOfflineCase(corpusRoot, 'phase0', definition))
+      .rejects.toThrow('offline network denied: fetch:https://example.invalid/single-case')
+    expect(globalThis.fetch).toBe(originalFetch)
+  })
+
+  it('writes the existing result, reports, digest, and sole-case trace artifacts', async () => {
+    const output = await mkdtemp(resolve(tmpdir(), 'knowledge-corpus-single-'))
+    try {
+      const result = await runOfflineCase(corpusRoot, 'phase0', guardedDefinition())
+      const digest = await writeEvaluationArtifacts(output, result)
+      const stored = JSON.parse(await readFile(resolve(output, 'result.json'), 'utf8'))
+
+      expect(digest).toMatch(/^[a-f0-9]{64}$/)
+      expect(stored).toEqual(result)
+      expect(await readdir(output)).toEqual(expect.arrayContaining([
+        'eval-report.html', 'eval-report.md', 'result-digest.txt', 'result.json', 'traces',
+      ]))
+      expect(await readdir(resolve(output, 'traces'))).toEqual(['P0-status-single.json'])
+    } finally {
+      await rm(output, { recursive: true, force: true })
+    }
   })
 })
