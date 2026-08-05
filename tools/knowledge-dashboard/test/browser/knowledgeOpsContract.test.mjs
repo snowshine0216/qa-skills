@@ -16,6 +16,22 @@ describe('knowledge operations design fixtures', () => {
     expect(fixture.evaluation.suites.map(suite => suite.id)).toEqual(['phase0', 'phase45', 'golden'])
   })
 
+  test('pins the focused artifact detail workflow and explicit capabilities', async () => {
+    const fixture = await readJson('fixture.json')
+
+    expect(fixture.artifact_detail).toEqual({
+      tabs: ['Knowledge content', 'Lineage', 'Review & feedback'],
+      initial_tab: 'content',
+    })
+    expect(fixture.artifact_detail.tabs).not.toContain('Summary')
+    expect(fixture.inventory.every(item => item.feedback_allowed === true)).toBe(true)
+    expect(fixture.inventory.filter(item => item.governable).map(item => item.artifact_id)).toEqual([
+      'proposal:upload-recovery',
+      'operational:sync-recovery',
+      'golden:BCVE-6124',
+    ])
+  })
+
   test('pin exact all-source manifest evidence', async () => {
     const manifest = await readJson('knowledge/runs/sync-all-a193/manifest.json')
 

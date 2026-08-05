@@ -2,7 +2,7 @@ import { api } from './api.js'
 import { activateModal, deactivateModal } from './focusManager.js'
 import { render } from './render.js'
 import { applyTheme, nextTheme, readThemePreference, writeThemePreference } from './theme.js'
-import { closeTopModal, createInitialState, deriveViewState, isInventorySearchShortcut, openModal } from './viewState.js'
+import { artifactModal, closeTopModal, createInitialState, deriveViewState, isInventorySearchShortcut, openModal } from './viewState.js'
 
 const node = document.querySelector('#app')
 let state = createInitialState(readThemePreference(globalThis))
@@ -139,7 +139,8 @@ const showArtifact = async (trigger, id) => {
   try {
     state.error = ''
     const artifact = await api.preview(id)
-    state = openModal({ ...state, inventory: { ...state.inventory, selectedArtifactId: id } }, { id: 'artifact', artifact, tab: 'summary', triggerId: trigger.id, scrollY: globalThis.scrollY })
+    const modal = artifactModal({ artifact, feedbackRequestId: globalThis.crypto.randomUUID(), triggerId: trigger.id, scrollY: globalThis.scrollY })
+    state = openModal({ ...state, inventory: { ...state.inventory, selectedArtifactId: id } }, modal)
     draw()
     activateModal({ dialog: document.querySelector('[role="dialog"]'), initialFocus: '#modal-close', trigger, scrollY: globalThis.scrollY })
   } catch (error) { state.error = error.message; draw() }
@@ -214,6 +215,25 @@ const submitRetrievalFeedback = async () => {
   } catch (error) { patchTopModal({ error: error.message }) }
 }
 
+const submitArtifactFeedback = async () => {
+  const modal = state.modalStack.at(-1)
+  if (!modal.feedbackNote?.trim()) { patchTopModal({ feedbackError: 'Feedback is required.' }); document.querySelector('#artifact-feedback-note')?.focus(); return }
+  try {
+    const saved = await api.artifactFeedback({
+      request_id: modal.feedbackRequestId,
+      artifact_id: modal.artifact.artifact_id,
+      artifact_digest: modal.artifact.digest,
+      reviewer: 'local-operator',
+      note: modal.feedbackNote,
+    })
+    state.feedback = [...state.feedback.filter(event => event.event_id !== saved.event.event_id), saved.event]
+    state.journey = (await api.journey()).events
+    state.message = `Feedback recorded; ${modal.artifact.status} status is unchanged.`
+    patchTopModal({ feedbackSaved: saved, feedbackError: '' })
+    document.querySelector('#modal-close')?.focus()
+  } catch (error) { patchTopModal({ feedbackError: error.message }); document.querySelector('#artifact-feedback-note')?.focus() }
+}
+
 const patchTopModal = patch => { const top = state.modalStack.at(-1); state = { ...state, modalStack: [...state.modalStack.slice(0, -1), { ...top, ...patch }] }; draw() }
 
 const applyReviewResult = async (result, focusSelector) => {
@@ -267,10 +287,11 @@ node.addEventListener('click', event => {
   if (action === 'save-evaluation-draft') return saveEvaluationDraft()
   if (action === 'open-retrieval-feedback') return showRetrievalFeedback(button, button.dataset.id)
   if (action === 'submit-retrieval-feedback') return submitRetrievalFeedback()
+  if (action === 'submit-artifact-feedback') return submitArtifactFeedback()
   if (action === 'artifact-tab') {
     const top = state.modalStack.at(-1)
     state = { ...state, modalStack: [...state.modalStack.slice(0, -1), { ...top, tab: button.dataset.tab }] }
-    draw(); return
+    draw(); document.querySelector(`[data-action="artifact-tab"][data-tab="${button.dataset.tab}"]`)?.focus(); return
   }
   if (action === 'show-change-request') { patchTopModal({ reviewMode: 'request', reviewReason: '', reviewError: '' }); document.querySelector('#change-request-reason')?.focus(); return }
   if (action === 'cancel-change-request') return patchTopModal({ reviewMode: null, reviewReason: '', reviewError: '' })
@@ -346,7 +367,7 @@ node.addEventListener('click', event => {
   if (action === 'retry-sync') return protect(async () => { state.sync = await api.retrySync((state.selectedSync ?? state.sync).run_id); replaceSyncRun(state.sync); pollSync() })
   if (action === 'feedback') return protect(async () => {
     const note = document.querySelector('#feedback-note')?.value ?? ''
-    const saved = await api.addFeedback({ action: 'feedback', artifact_id: state.preview.artifact_id, artifact_digest: state.preview.digest, reviewer: 'local-operator', note })
+    const saved = await api.artifactFeedback({ request_id: globalThis.crypto.randomUUID(), artifact_id: state.preview.artifact_id, artifact_digest: state.preview.digest, reviewer: 'local-operator', note })
     state.feedback = [...state.feedback, saved.event]; state.message = `Feedback queued for ${state.preview.digest}; apply-feedback remains required.`
   })
 })
@@ -378,6 +399,11 @@ node.addEventListener('input', event => {
     state = { ...state, modalStack: [...state.modalStack.slice(0, -1), { ...top, note: event.target.value, error: '' }] }
     draw(); restoreInput(focus); return
   }
+  else if (inputId === 'artifact-feedback-note') {
+    const top = state.modalStack.at(-1)
+    state = { ...state, modalStack: [...state.modalStack.slice(0, -1), { ...top, feedbackNote: event.target.value, feedbackError: '' }] }
+    draw(); restoreInput(focus); return
+  }
   else if (inputId === 'retrieval-query') { state = { ...state, retrievalQuery: event.target.value }; return }
   else if (inputId === 'activity-query') state = { ...state, activityQuery: event.target.value }
   else if (inputId === 'release-search') state = { ...state, releaseSearch: event.target.value }
@@ -407,6 +433,15 @@ node.addEventListener('change', event => {
 })
 
 document.addEventListener('keydown', event => {
+  if (event.target.matches('[data-action="artifact-tab"]') && ['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) {
+    event.preventDefault()
+    const tabs = [...document.querySelectorAll('[data-action="artifact-tab"]')]
+    const current = tabs.indexOf(event.target)
+    const index = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1
+      : (current + (event.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length
+    tabs[index]?.click()
+    return
+  }
   if (event.key === 'Escape' && state.modalStack.length) { event.preventDefault(); dismissModal(); return }
   if (isInventorySearchShortcut(event) && !state.modalStack.length) { event.preventDefault(); focusInventorySearch() }
 })

@@ -16,12 +16,10 @@ const contrast = (foreground, background) => {
   return (values[0] + 0.05) / (values[1] + 0.05)
 }
 const renderedContrast = page => page.evaluate(() => {
-  const metadata = document.querySelector('.section-heading small')
-  const currentStep = document.querySelector('.pipeline-step.current > span')
+  const title = document.querySelector('.row-title')
   const style = element => getComputedStyle(element)
   return {
-    metadata: [style(metadata).color, style(metadata.closest('.panel')).backgroundColor],
-    currentStep: [style(currentStep).color, style(currentStep).backgroundColor],
+    title: [style(title).color, style(title.closest('.inventory-list')).backgroundColor],
   }
 })
 
@@ -41,20 +39,17 @@ test.afterAll(async () => {
   rmSync(stateRoot, { recursive: true, force: true })
 })
 
-test('search-driven page selection removes its stale artifact review controls', async ({ page }) => {
+test('inventory search closes over the current artifact selection without stale modal controls', async ({ page }) => {
   await page.goto(baseUrl)
-  await page.getByRole('button', { name: 'Release inventory' }).click()
-  const rows = page.locator('tbody tr')
-  await rows.first().getByRole('button').click()
-  await page.locator('.artifact-choice').first().click()
-  await expect(page.getByRole('button', { name: 'Open governed Reviews' })).toBeVisible()
-  const nextFeature = await rows.nth(1).locator('strong').first().textContent()
-
-  await page.getByRole('searchbox', { name: 'Search feature or artifact' }).fill(nextFeature)
-
-  await expect(page.locator('.detail h2')).toHaveText(nextFeature)
-  await expect(page.getByText('Select an artifact to preview its immutable content and digest.', { exact: true })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Open governed Reviews' })).toHaveCount(0)
+  const row = page.locator('.inventory-row').first()
+  await row.click()
+  await page.getByRole('tab', { name: 'Review & feedback' }).click()
+  await expect(page.getByRole('button', { name: 'Submit feedback' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  const nextTitle = await page.locator('.row-title').nth(1).textContent()
+  await page.getByRole('searchbox', { name: 'Search inventory' }).fill(nextTitle)
+  await expect(page.locator('.inventory-row')).toHaveCount(1)
+  await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Submit feedback' })).toHaveCount(0)
 })
 
@@ -67,24 +62,23 @@ test('throwing localStorage getter leaves bootstrap and toggles coherent', async
   }))
 
   await page.goto(baseUrl)
-  await expect(page.getByRole('heading', { name: '26.08 knowledge inventory' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Knowledge inventory' })).toBeVisible()
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
-  await page.getByRole('button', { name: 'Switch to white theme' }).click()
+  await page.getByRole('button', { name: 'Switch to light theme' }).click()
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
-  await expect(page.getByRole('button', { name: 'Switch to black theme' })).toHaveAttribute('aria-pressed', 'true')
-  await page.getByRole('button', { name: 'Switch to black theme' }).click()
+  await expect(page.getByRole('button', { name: 'Switch to dark theme' })).toHaveAttribute('aria-pressed', 'true')
+  await page.getByRole('button', { name: 'Switch to dark theme' }).click()
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
-  await expect(page.getByRole('button', { name: 'Switch to white theme' })).toHaveAttribute('aria-pressed', 'false')
+  await expect(page.getByRole('button', { name: 'Switch to light theme' })).toHaveAttribute('aria-pressed', 'false')
   expect(errors).toEqual([])
 })
 
-test('rendered metadata and current pipeline numbers meet WCAG AA in both themes', async ({ page }) => {
+test('rendered inventory titles meet WCAG AA in both themes', async ({ page }) => {
   await page.goto(baseUrl)
-  await expect(page.getByRole('heading', { name: '26.08 knowledge inventory' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Knowledge inventory' })).toBeVisible()
   for (const theme of ['dark', 'light']) {
-    if (theme === 'light') await page.getByRole('button', { name: 'Switch to white theme' }).click()
+    if (theme === 'light') await page.getByRole('button', { name: 'Switch to light theme' }).click()
     const pairs = await renderedContrast(page)
-    expect(contrast(...pairs.metadata), `${theme} metadata`).toBeGreaterThanOrEqual(4.5)
-    expect(contrast(...pairs.currentStep), `${theme} current step`).toBeGreaterThanOrEqual(4.5)
+    expect(contrast(...pairs.title), `${theme} title`).toBeGreaterThanOrEqual(4.5)
   }
 })

@@ -1,3 +1,4 @@
+import { renderArtifactDetail } from './renderArtifactDetail.js'
 import { escapeHtml } from './renderShared.js'
 
 const rootPath = state => state.summary?.roots?.knowledge_display_root ?? state.summary?.roots?.knowledge_root ?? 'knowledge/'
@@ -20,38 +21,6 @@ const help = state => `<div class="modal-layer" data-modal-layer>
     <footer class="dialog-actions"><button class="primary" data-action="close-modal">Got it</button></footer>
   </section>
 </div>`
-
-const tabs = (modal, system) => ['summary', 'content', 'lineage', ...(system ? [] : ['review'])].map(tab => `<button data-action="artifact-tab" data-tab="${tab}" role="tab" aria-selected="${modal.tab === tab}">${tab === 'content' ? 'Knowledge content' : tab[0].toUpperCase() + tab.slice(1)}</button>`).join('')
-
-const summaryPane = artifact => `<div class="detail-grid"><div><span>Status</span><strong>${escapeHtml(artifact.status)}</strong></div><div><span>Type</span><strong>${escapeHtml(artifact.category)}</strong></div><div><span>Source</span><strong>${escapeHtml(artifact.source)}</strong></div><div><span>Updated</span><strong>${escapeHtml(artifact.updated_at ?? 'Not recorded')}</strong></div></div><p>${artifact.searchable ? 'Processed and eligible for local retrieval.' : artifact.category === 'system' ? 'Read-only repository infrastructure. Excluded from retrieval and governance.' : 'Not eligible for retrieval until its review state permits it.'}</p>`
-
-const contentPane = artifact => `<div class="exact-content"><div class="exact-toolbar"><strong>Exact source content</strong><code>${escapeHtml(artifact.path)}</code></div><pre>${escapeHtml(artifact.content ?? 'Binary content is not rendered.')}</pre></div>`
-
-const lineagePane = artifact => `<dl class="lineage"><div><dt>Artifact ID</dt><dd><code>${escapeHtml(artifact.artifact_id)}</code></dd></div><div><dt>Digest</dt><dd><code>${escapeHtml(artifact.digest)}</code></dd></div><div><dt>Repository path</dt><dd><code>${escapeHtml(artifact.path)}</code></dd></div></dl><div class="reference-list">${(artifact.references ?? []).map(reference => `<button id="reference-${escapeHtml(reference.reference_id.replace(':', '-'))}" data-action="open-reference" data-id="${escapeHtml(reference.reference_id)}"><span>Open exact reference</span><code>${escapeHtml(reference.label)}</code></button>`).join('')}</div>`
-
-const reviewPane = (artifact, modal) => artifact.review?.governable
-  ? `<p>Review this digest directly. Approval queues a decision for the separate apply workflow; rejection preserves source evidence and removes the candidate from retrieval.</p>
-    ${artifact.review.active_change_request ? `<aside class="active-request"><strong>Changes requested</strong><p>${escapeHtml(artifact.review.active_change_request.reason)}</p></aside>` : ''}
-    ${modal.reviewMode === 'request' ? `<label class="review-request"><span>Required change request</span><textarea id="change-request-reason" aria-invalid="${Boolean(modal.reviewError)}" placeholder="Describe the reusable correction that is required">${escapeHtml(modal.reviewReason ?? '')}</textarea>${modal.reviewError ? `<span class="field-error" role="alert">${escapeHtml(modal.reviewError)}</span>` : '<small>This note is recorded in Activity and can be retracted later.</small>'}</label>` : ''}
-    <div class="review-action-bar">
-      ${artifact.review.available_actions.includes('approve') ? '<button data-action="artifact-review" data-review-action="approve">Approve</button>' : ''}
-      ${artifact.review.available_actions.includes('request-changes') && modal.reviewMode !== 'request' ? '<button data-action="show-change-request">Request changes</button>' : ''}
-      ${modal.reviewMode === 'request' ? '<button class="primary" data-action="submit-change-request">Submit request</button><button data-action="cancel-change-request">Cancel</button>' : ''}
-      ${artifact.review.available_actions.includes('retract-change-request') ? '<button id="retract-change-request" data-action="artifact-review" data-review-action="retract-change-request">Retract request</button>' : ''}
-      ${artifact.review.available_actions.includes('reject') ? '<button data-action="artifact-review" data-review-action="reject">Reject</button>' : ''}
-    </div>`
-  : artifact.review?.status === 'approved'
-    ? '<p><strong>Approved.</strong> This digest-bound decision is queued for the separate apply workflow. No knowledge file was published or changed by this review.</p>'
-    : artifact.review?.status === 'rejected'
-      ? '<p><strong>Rejected.</strong> The candidate remains preserved for audit, is excluded from retrieval, and no source evidence was deleted.</p>'
-      : '<p>This artifact is immutable or already processed. It can receive feedback, but it cannot be approved or rejected from this panel.</p>'
-
-const artifact = (state, modal) => {
-  const item = modal.artifact
-  const system = item.category === 'system'
-  const panes = { summary: summaryPane, content: contentPane, lineage: lineagePane, review: item => reviewPane(item, modal) }
-  return `<div class="modal-layer" data-modal-layer><section class="dialog artifact-dialog" role="dialog" aria-modal="true" aria-labelledby="artifact-heading"><header class="dialog-header"><div><p class="eyebrow">${system ? 'READ-ONLY SYSTEM FILE' : 'KNOWLEDGE ARTIFACT'}</p><h2 id="artifact-heading">${escapeHtml(item.title)}</h2><p>${escapeHtml(item.source)} · ${escapeHtml(item.review?.status ?? item.status)}</p></div><button id="modal-close" data-action="close-modal" aria-label="Close artifact details">Close</button></header><nav class="dialog-tabs" role="tablist">${tabs(modal, system)}</nav><div class="dialog-body" role="tabpanel">${panes[modal.tab](item)}</div></section></div>`
-}
 
 const reference = modal => `<div class="modal-layer nested" data-modal-layer><section class="dialog reference-dialog" role="dialog" aria-modal="true" aria-labelledby="reference-heading"><header class="dialog-header"><div><p class="eyebrow">EXACT REPOSITORY REFERENCE</p><h2 id="reference-heading">${escapeHtml(modal.reference.label)}</h2><p>${escapeHtml(modal.reference.total_bytes)} bytes · ${escapeHtml(modal.reference.digest)}</p></div><button id="modal-close" data-action="close-modal" aria-label="Close exact reference">Close</button></header><div class="dialog-body"><pre class="reference-content">${escapeHtml(modal.reference.content)}</pre></div></section></div>`
 
@@ -90,7 +59,7 @@ export const renderModal = state => {
   const modal = state.modalStack?.at(-1)
   if (!modal) return ''
   if (modal.id === 'help') return help(state)
-  if (modal.id === 'artifact') return artifact(state, modal)
+  if (modal.id === 'artifact') return renderArtifactDetail(modal)
   if (modal.id === 'reference') return reference(modal)
   if (modal.id === 'sync-item') return syncItem(modal)
   if (modal.id === 'evaluation-case') return evaluationCase(modal)

@@ -17,6 +17,11 @@ export const createInitialState = theme => ({
 
 export const openModal = (state, modal) => ({ ...state, modalStack: [...(state.modalStack ?? []), { ...modal }] })
 
+export const artifactModal = ({ artifact, feedbackRequestId, triggerId, scrollY }) => Object.freeze({
+  id: 'artifact', artifact, tab: 'content', feedbackRequestId, feedbackNote: '', feedbackError: '',
+  triggerId, scrollY,
+})
+
 export const closeTopModal = state => ({ ...state, modalStack: (state.modalStack ?? []).slice(0, -1) })
 
 export const isInventorySearchShortcut = event => (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k'

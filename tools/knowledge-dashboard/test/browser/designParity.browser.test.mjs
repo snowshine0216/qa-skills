@@ -44,7 +44,7 @@ const visualDifference = async (page, expected, actual, threshold = 0.15) => pag
 const closeServer = server => new Promise(resolve => server.close(resolve))
 const openProduction = async page => {
   await page.goto(productionUrl)
-  await expect(page.locator('[data-design-contract="knowledge-ops-console"]')).toBeVisible()
+  await expect(page.locator('#knowledge-ops-console[data-design-contract="knowledge-ops-console"]')).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Knowledge inventory' })).toBeVisible()
 }
 
@@ -256,13 +256,14 @@ test('PW-SYSTEM-002 pins all included system files above operator artifacts', as
   await capture(page, 'production', 'stage-2-system-included', testInfo.project.name)
 })
 
-test('PW-SYSTEM-003 removes review actions from system detail', async ({ page }, testInfo) => {
+test('PW-SYSTEM-003 keeps system feedback while removing governance actions', async ({ page }, testInfo) => {
   await openProduction(page)
   await page.getByRole('checkbox', { name: 'Include system files' }).check()
   await page.locator('.system-row').filter({ hasText: 'sync manifest' }).click()
   const dialog = page.getByRole('dialog')
   await expect(dialog).toContainText('READ-ONLY SYSTEM FILE')
-  await expect(dialog.getByRole('tab', { name: 'Review' })).toHaveCount(0)
+  await dialog.getByRole('tab', { name: 'Review & feedback' }).click()
+  await expect(dialog.getByRole('textbox', { name: 'Required feedback' })).toBeVisible()
   await expect(dialog.getByRole('button', { name: /approve|reject/i })).toHaveCount(0)
   await capture(page, 'production', 'stage-2-system-detail', testInfo.project.name, { fullPage: false })
 })
@@ -275,12 +276,39 @@ test('PW-DETAIL-001 opens selected artifact in a focused modal', async ({ page }
   await expect(page.locator('.app-content')).toHaveAttribute('inert', '')
 })
 
-test('PW-DETAIL-002 exposes Summary Knowledge content Lineage and eligible Review tabs', async ({ page }) => {
+test('PW-DETAIL-002 opens Knowledge content on the exact focused tab set', async ({ page }) => {
   await openProduction(page)
   await page.locator('.inventory-row').filter({ hasText: 'Advanced Sort' }).click()
-  await expect(page.getByRole('tab')).toHaveText(['Summary', 'Knowledge content', 'Lineage', 'Review'])
-  await page.getByRole('tab', { name: 'Knowledge content' }).click()
+  await expect(page.getByRole('tab')).toHaveText(['Knowledge content', 'Lineage', 'Review & feedback'])
+  await expect(page.getByRole('tab', { name: 'Knowledge content' })).toHaveAttribute('aria-selected', 'true')
+  await expect(page.getByRole('tab', { name: 'Summary' })).toHaveCount(0)
   await expect(page.getByRole('tabpanel')).toContainText('Advanced Sort may order metrics')
+})
+
+test('PW-DETAIL-004 renders the exact candidate before bounded source proposal JSON', async ({ page }) => {
+  await openProduction(page)
+  await page.locator('.inventory-row').filter({ hasText: 'Advanced Sort' }).click()
+  const panel = page.getByRole('tabpanel')
+  await expect(panel.getByText('Candidate publication', { exact: true })).toBeVisible()
+  await expect(panel.getByText('Bounded source proposal JSON', { exact: true })).toBeVisible()
+  await expect(panel.locator('.candidate-publication pre')).toContainText('status: reviewed')
+  await expect(panel.locator('.source-proposal pre')).toContainText('"status": "staging"')
+  expect(await panel.evaluate(node => Boolean(node.querySelector('.candidate-publication').compareDocumentPosition(node.querySelector('.source-proposal')) & Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true)
+})
+
+test('PW-DETAIL-005 discloses shared-resolver preview fallback explicitly', async ({ page }) => {
+  await page.route('**/api/artifacts/*/preview', async route => {
+    const response = await route.fetch()
+    const body = await response.json()
+    await route.fulfill({ response, json: body.promotion_preview ? {
+      ...body,
+      promotion_preview: { ...body.promotion_preview, body_source: 'body-preview', body_source_path: 'staging/missing.md', fallback_reason: 'ENOENT' },
+    } : body })
+  })
+  await openProduction(page)
+  await page.locator('.inventory-row').filter({ hasText: 'Advanced Sort' }).click()
+  await expect(page.getByRole('note')).toContainText('Preview fallback used')
+  await expect(page.getByRole('note')).toContainText('ENOENT')
 })
 
 test('PW-DETAIL-003 shows concise domain knowledge without copied QA-plan steps', async ({ page }, testInfo) => {
@@ -347,13 +375,50 @@ test('PW-MODAL-002 restores nested focus to the artifact then to its row', async
 const openAdvancedSortReview = async page => {
   await openProduction(page)
   await page.locator('.inventory-row').filter({ hasText: 'Advanced Sort' }).click()
-  await page.getByRole('tab', { name: 'Review' }).click()
+  await page.getByRole('tab', { name: 'Review & feedback' }).click()
 }
+
+test('PW-FEED-INV-001 exposes the same feedback form across artifact statuses', async ({ page }) => {
+  await openProduction(page)
+  const cases = [
+    ['Save As preserves', false],
+    ['Advanced Sort', true],
+    ['Session timeout', false],
+    ['Snapshot subscription', false],
+  ]
+  for (const [title, governable] of cases) {
+    await page.locator('.inventory-row').filter({ hasText: title }).click()
+    await page.getByRole('tab', { name: 'Review & feedback' }).click()
+    await expect(page.getByRole('textbox', { name: 'Required feedback' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Submit feedback' })).toBeVisible()
+    await expect(page.getByRole('button', { name: /Approve|Request changes|Reject/ })).toHaveCount(governable ? 3 : 0)
+    await page.keyboard.press('Escape')
+  }
+  await page.getByRole('checkbox', { name: 'Include system files' }).check()
+  await page.locator('.system-row').first().click()
+  await page.getByRole('tab', { name: 'Review & feedback' }).click()
+  await expect(page.getByRole('textbox', { name: 'Required feedback' })).toBeVisible()
+  await expect(page.getByRole('button', { name: /Approve|Request changes|Reject/ })).toHaveCount(0)
+})
+
+test('PW-FEED-INV-002 records feedback without changing the displayed status', async ({ page }) => {
+  await openProduction(page)
+  const row = page.locator('.inventory-row').filter({ hasText: 'Session timeout' })
+  await expect(row).toContainText('draft')
+  await row.click()
+  await page.getByRole('tab', { name: 'Review & feedback' }).click()
+  await page.getByRole('textbox', { name: 'Required feedback' }).fill('Keep recovery steps explicit for relogin.')
+  await page.getByRole('button', { name: 'Submit feedback' }).click()
+  await expect(page.getByRole('dialog').getByRole('status')).toContainText('Artifact status remains draft')
+  await expect(page.getByRole('dialog')).toContainText('Runbook · draft')
+  await page.keyboard.press('Escape')
+  await expect(row).toContainText('draft')
+})
 
 test('PW-REV-001 reviews governable candidates directly inside Inventory details', async ({ page }) => {
   await openAdvancedSortReview(page)
   const panel = page.getByRole('tabpanel')
-  await expect(panel.getByRole('button')).toHaveText(['Approve', 'Request changes', 'Reject'])
+  await expect(panel.locator('.artifact-governance').getByRole('button')).toHaveText(['Approve', 'Request changes', 'Reject'])
   await expect(panel).toContainText('separate apply workflow')
 })
 
@@ -402,7 +467,7 @@ test('PW-REV-006 derives an active request again after reload', async ({ page })
   await page.getByRole('button', { name: 'Submit request' }).click()
   await page.reload()
   await page.locator('.inventory-row').filter({ hasText: 'Advanced Sort' }).click()
-  await page.getByRole('tab', { name: 'Review' }).click()
+  await page.getByRole('tab', { name: 'Review & feedback' }).click()
   await expect(page.getByText('Changes requested', { exact: true })).toBeVisible()
   await expect(page.getByText('Keep null sorting stable.')).toBeVisible()
 })
@@ -444,7 +509,9 @@ test('PW-REV-009 rejection preserves source evidence and system records stay act
   await page.getByRole('button', { name: 'Close artifact details' }).click()
   await page.getByRole('checkbox', { name: 'Include system files' }).check()
   await page.locator('.system-row').first().click()
-  await expect(page.getByRole('dialog').getByRole('tab', { name: 'Review' })).toHaveCount(0)
+  await page.getByRole('dialog').getByRole('tab', { name: 'Review & feedback' }).click()
+  await expect(page.getByRole('dialog').getByRole('textbox', { name: 'Required feedback' })).toBeVisible()
+  await expect(page.getByRole('dialog').getByRole('button', { name: /approve|reject/i })).toHaveCount(0)
 })
 
 const openSyncPage = async page => {

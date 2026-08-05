@@ -3,16 +3,20 @@
     "contract": "knowledge-ops-console",
     "version": "2026-08-04-v1"
   },
+  "artifact_detail": {
+    "tabs": ["Knowledge content", "Lineage", "Review & feedback"],
+    "initial_tab": "content"
+  },
   "inventory": [
-    { "artifact_id": "domain:session-filtering", "title": "Session-aware filtering", "type": "domain", "category": "operator", "status": "processed", "source": "knowledge/domain/session-aware-filtering.md", "updated_at": "2026-08-04T08:00:00.000Z", "searchable": true, "governable": false },
-    { "artifact_id": "proposal:upload-recovery", "title": "Upload recovery proposal", "type": "domain", "category": "operator", "status": "needs-review", "source": "knowledge/staging/upload-recovery.md", "updated_at": "2026-08-04T08:05:00.000Z", "searchable": false, "governable": true },
-    { "artifact_id": "operational:sync-recovery", "title": "Synchronization recovery", "type": "operational", "category": "operator", "status": "needs-update", "source": "knowledge/operational/sync-recovery.md", "updated_at": "2026-08-04T08:10:00.000Z", "searchable": false, "governable": true },
-    { "artifact_id": "xf:error-dismiss", "title": "Dismissible error recovery", "type": "cross-functional", "category": "operator", "status": "processed", "source": "knowledge/cross-functional/error-dismiss.md", "updated_at": "2026-08-04T08:15:00.000Z", "searchable": true, "governable": false },
-    { "artifact_id": "golden:BCVE-6124", "title": "BCVE-6124 golden dataset", "type": "golden", "category": "operator", "status": "needs-review", "source": "skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/cases/BCVE-6124/case.json", "updated_at": "2026-08-04T08:20:00.000Z", "searchable": false, "governable": true },
-    { "artifact_id": "domain:legacy-upload", "title": "Legacy upload behavior", "type": "domain", "category": "operator", "status": "rejected", "source": "knowledge/staging/legacy-upload.md", "updated_at": "2026-08-04T08:25:00.000Z", "searchable": false, "governable": false },
-    { "artifact_id": "domain:export-guard", "title": "Export guardrails", "type": "domain", "category": "operator", "status": "processed", "source": "knowledge/domain/export-guardrails.md", "updated_at": "2026-08-04T08:30:00.000Z", "searchable": true, "governable": false },
-    { "artifact_id": "system:sync-manifest", "title": "All-source sync manifest", "type": "system", "category": "system", "status": "current", "source": "knowledge/runs/sync-all-a193/manifest.json", "updated_at": "2026-08-04T08:35:00.000Z", "searchable": false, "governable": false },
-    { "artifact_id": "system:artifact-index", "title": "Artifact index", "type": "system", "category": "system", "status": "current", "source": "knowledge/inventory/artifacts.json", "updated_at": "2026-08-04T08:40:00.000Z", "searchable": false, "governable": false }
+    { "artifact_id": "domain:session-filtering", "title": "Session-aware filtering", "type": "domain", "category": "operator", "status": "processed", "source": "knowledge/domain/session-aware-filtering.md", "updated_at": "2026-08-04T08:00:00.000Z", "searchable": true, "governable": false, "feedback_allowed": true },
+    { "artifact_id": "proposal:upload-recovery", "title": "Upload recovery proposal", "type": "domain", "category": "operator", "status": "needs-review", "source": "knowledge/staging/upload-recovery.md", "updated_at": "2026-08-04T08:05:00.000Z", "searchable": false, "governable": true, "feedback_allowed": true },
+    { "artifact_id": "operational:sync-recovery", "title": "Synchronization recovery", "type": "operational", "category": "operator", "status": "needs-update", "source": "knowledge/operational/sync-recovery.md", "updated_at": "2026-08-04T08:10:00.000Z", "searchable": false, "governable": true, "feedback_allowed": true },
+    { "artifact_id": "xf:error-dismiss", "title": "Dismissible error recovery", "type": "cross-functional", "category": "operator", "status": "processed", "source": "knowledge/cross-functional/error-dismiss.md", "updated_at": "2026-08-04T08:15:00.000Z", "searchable": true, "governable": false, "feedback_allowed": true },
+    { "artifact_id": "golden:BCVE-6124", "title": "BCVE-6124 golden dataset", "type": "golden", "category": "operator", "status": "needs-review", "source": "skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/cases/BCVE-6124/case.json", "updated_at": "2026-08-04T08:20:00.000Z", "searchable": false, "governable": true, "feedback_allowed": true },
+    { "artifact_id": "domain:legacy-upload", "title": "Legacy upload behavior", "type": "domain", "category": "operator", "status": "rejected", "source": "knowledge/staging/legacy-upload.md", "updated_at": "2026-08-04T08:25:00.000Z", "searchable": false, "governable": false, "feedback_allowed": true },
+    { "artifact_id": "domain:export-guard", "title": "Export guardrails", "type": "domain", "category": "operator", "status": "processed", "source": "knowledge/domain/export-guardrails.md", "updated_at": "2026-08-04T08:30:00.000Z", "searchable": true, "governable": false, "feedback_allowed": true },
+    { "artifact_id": "system:sync-manifest", "title": "All-source sync manifest", "type": "system", "category": "system", "status": "current", "source": "knowledge/runs/sync-all-a193/manifest.json", "updated_at": "2026-08-04T08:35:00.000Z", "searchable": false, "governable": false, "feedback_allowed": true },
+    { "artifact_id": "system:artifact-index", "title": "Artifact index", "type": "system", "category": "system", "status": "current", "source": "knowledge/inventory/artifacts.json", "updated_at": "2026-08-04T08:40:00.000Z", "searchable": false, "governable": false, "feedback_allowed": true }
   ],
   "sync": {
     "run_id": "sync-all-a193",
