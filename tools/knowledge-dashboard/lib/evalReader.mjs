@@ -35,6 +35,23 @@ const importMetadata = async root => {
     throw error
   }
 }
+const nestedSuiteIds = result => Array.isArray(result?.suites) ? result.suites.map(suite => suite?.suite) : []
+export const isCurrentRetrievalResult = result => {
+  const nested = nestedSuiteIds(result)
+  if (['phase0', 'phase45'].includes(result?.suite)) return nested.length === 1 && nested[0] === result.suite
+  return result?.suite === 'retrieval-all'
+    && nested.length === 2
+    && nested.includes('phase0')
+    && nested.includes('phase45')
+}
+const classifyRun = (result, metadata) => ({
+  ...metadata,
+  current_retrieval: isCurrentRetrievalResult(result),
+  ...(result?.suite === 'all'
+    && nestedSuiteIds(result).includes('golden')
+    ? { 'legacy-mixed': true }
+    : {}),
+})
 
 const validateResult = result => {
   if (result?.schema_version !== RESULT_SCHEMA) return 'UNSUPPORTED_SCHEMA'
@@ -60,7 +77,7 @@ const summarize = async (root, result) => {
     mutation_count: result.mutations.length,
     modified_at: modified,
     artifacts: await artifactRows(root),
-    ...await importMetadata(root),
+    ...classifyRun(result, await importMetadata(root)),
   }
 }
 

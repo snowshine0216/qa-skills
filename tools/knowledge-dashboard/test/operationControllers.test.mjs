@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { createDashboardJobsController } from '../static/dashboardJobsController.js'
+import { createDashboardJobsController, selectCurrentRetrievalRun } from '../static/dashboardJobsController.js'
 import { createGovernanceController } from '../static/governanceController.js'
 import { createArtifactModalController } from '../static/artifactModalController.js'
 import { clearOperationError, runOwnedOperation, setOperationError } from '../static/operationState.js'
@@ -25,6 +25,18 @@ const harness = initial => {
 }
 
 describe('operation error lifecycle', () => {
+  it('selects retrieval-all or a single retrieval suite without using historical mixed evidence', () => {
+    const runs = [
+      { run_id: 'legacy', suite: 'all', 'legacy-mixed': true, current_retrieval: false },
+      { run_id: 'phase0', suite: 'phase0', current_retrieval: true },
+      { run_id: 'aggregate', suite: 'retrieval-all', current_retrieval: true },
+    ]
+
+    expect(selectCurrentRetrievalRun(runs)).toMatchObject({ run_id: 'aggregate' })
+    expect(selectCurrentRetrievalRun(runs.slice(0, 2))).toMatchObject({ run_id: 'phase0' })
+    expect(selectCurrentRetrievalRun(runs.slice(0, 1))).toBeNull()
+  })
+
   it('allows only the owning operation to clear an error', () => {
     const state = setOperationError({ error: '', errorSource: '', message: 'keep this' }, 'jobs:sync-scan', new Error('scan failure'))
     const unrelated = clearOperationError(state, 'jobs:evaluation-refresh')

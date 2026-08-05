@@ -58,6 +58,26 @@ const startFeedbackFixture = async (serverOptions = {}) => {
   return { root, knowledgeRoot, server: fixtureServer, baseUrl: `http://127.0.0.1:${fixtureServer.address().port}` }
 }
 
+const startEvaluationCaseFixture = async () => {
+  const root = mkdtempSync(join(tmpdir(), 'knowledge-dashboard-evaluation-cases-'))
+  const caseRoot = join(root, 'cases')
+  mkdirSync(caseRoot, { recursive: true })
+  const governedRoot = join(repoRoot, 'skills', 'qa-plan-orchestrator', 'benchmarks', 'knowledge-corpus', 'cases')
+  const phase0 = JSON.parse(readFileSync(join(governedRoot, 'phase0-retrieval.json'), 'utf8'))
+  const phase45 = JSON.parse(readFileSync(join(governedRoot, 'phase45-retrieval.json'), 'utf8'))
+  writeFileSync(join(caseRoot, 'phase0.json'), JSON.stringify(phase0))
+  writeFileSync(join(caseRoot, 'phase45.json'), JSON.stringify(phase45))
+  const roots = Object.freeze({
+    ...createDashboardRoots({ codeRoot: repoRoot, mainRoot: repoRoot }),
+    stateRoot: join(root, 'state'), syncRoot: join(root, 'state', 'sync'), evaluationRoot: caseRoot,
+  })
+  const fixtureServer = await startServer({ testRoots: roots, port: 0, syncMode: 'fixture' })
+  return {
+    root, caseRoot, phase0, phase45, server: fixtureServer,
+    baseUrl: `http://127.0.0.1:${fixtureServer.address().port}`,
+  }
+}
+
 describe('knowledge dashboard API', () => {
   it('reports strict root-discovery startup failure without an unhandled rejection', () => {
     const result = spawnSync(process.execPath, [join(repoRoot, 'tools', 'knowledge-dashboard', 'server.mjs')], {
@@ -217,44 +237,230 @@ describe('knowledge dashboard API', () => {
     const headers = { 'content-type': 'application/json', origin: baseUrl }
     const invalid = await json('/api/evaluation-jobs', { method: 'POST', headers, body: JSON.stringify({ suite: 'admission' }) })
     expect(invalid.response.status).toBe(400)
-    const started = await json('/api/evaluation-jobs', { method: 'POST', headers, body: JSON.stringify({ suite: 'all' }) })
+    for (const suite of ['all', 'golden']) {
+      const rejected = await json('/api/evaluation-jobs', { method: 'POST', headers, body: JSON.stringify({ suite }) })
+      expect(rejected.response.status).toBe(400)
+    }
+    const started = await json('/api/evaluation-jobs', { method: 'POST', headers, body: JSON.stringify({ suite: 'retrieval-all' }) })
     expect(started.response.status).toBe(202)
-    const duplicate = await json('/api/evaluation-jobs', { method: 'POST', headers, body: JSON.stringify({ suite: 'all' }) })
+    const duplicate = await json('/api/evaluation-jobs', { method: 'POST', headers, body: JSON.stringify({ suite: 'retrieval-all' }) })
     expect(duplicate.response.status).toBe(409)
     await expect.poll(async () => (await json(`/api/evaluation-jobs/${started.body.run_id}`)).body.status).toBe('completed')
     const job = (await json(`/api/evaluation-jobs/${started.body.run_id}`)).body
-    expect(job).toMatchObject({ suite: 'all', percent: 100, case_count: 1, network_attempts: 0 })
+    expect(job).toMatchObject({ suite: 'retrieval-all', percent: 100, case_count: 2, network_attempts: 0 })
     expect(job.output_path.startsWith(join(stateRoot, 'absent-evaluation'))).toBe(true)
-    expect((await json('/api/eval-runs')).body.runs).toEqual([expect.objectContaining({ run_id: started.body.run_id, case_count: 1 })])
+    expect((await json('/api/eval-runs')).body.runs).toEqual([expect.objectContaining({
+      run_id: started.body.run_id, suite: 'retrieval-all', case_count: 2, current_retrieval: true,
+    })])
   })
 
-  it('serves explicit evaluation suites and an exact case dossier', async () => {
+  it('serves retrieval-only suites and complete canonical list/detail case definitions', async () => {
     const catalog = await json('/api/evaluation-suites')
     expect(catalog.response.status).toBe(200)
-    expect(catalog.body.suites.map(item => item.id)).toEqual(['all', 'phase0', 'phase45', 'golden'])
-    expect(catalog.body.cases.find(item => item.case_id === 'P0-document-object')).toMatchObject({
-      query: 'microstrategy document prompt layout', dataset: 'knowledge/inventory/artifacts.json',
-      expected_result: 'Retrieve document-specific knowledge.', json_reference: expect.objectContaining({ label: 'evaluation/phase0-retrieval.json' }),
+    expect(catalog.body.suites.map(item => item.id)).toEqual(['retrieval-all', 'phase0', 'phase45'])
+
+    const cases = await json('/api/evaluation-cases')
+    expect(cases.response.status).toBe(200)
+    expect(cases.body.cases.some(item => item.case_id.startsWith('GOLDEN-'))).toBe(false)
+    expect(cases.body.cases.find(item => item.case_id === 'P0-document-object')).toMatchObject({
+      suite: 'phase0',
+      definition: {
+        query: 'microstrategy document prompt layout', mutation_guard: 'facets',
+        required_facets: { product_objects: ['document'] },
+        assert_selected_facets: { product_objects: ['document'] },
+        fixtures: expect.arrayContaining([expect.objectContaining({ artifact_id: 'knowledge:document', facets: { product_objects: ['document'] } })]),
+      },
+      definition_digest: expect.stringMatching(/^sha256:[a-f0-9]{64}$/),
+      display: {
+        expected_result: 'Retrieve document-specific knowledge.', dataset: 'knowledge/inventory/artifacts.json',
+        cutoff: 5, json_reference: expect.objectContaining({ label: 'evaluation/phase0-retrieval.json' }),
+      },
     })
-    const dossier = await json('/api/evaluation-cases/XF-BCIN-8211-error-dismiss')
+
+    const dossier = await json('/api/evaluation-cases/XF-invalid-projection')
     expect(dossier.response.status).toBe(200)
     expect(dossier.body).toMatchObject({
-      cutoff: 100, required_positive_references: [expect.objectContaining({ artifact_id: 'xf:error-dismiss' })],
-      hard_negative_references: [expect.objectContaining({ artifact_id: 'xf:upload-security' })],
+      suite: 'phase45',
+      definition: {
+        mutation_guard: 'projection', expected_projection_errors: 1,
+        fixtures: expect.arrayContaining([expect.objectContaining({ artifact_id: 'xf:projection-invalid', projection_valid: false })]),
+      },
+      dossier: { required_positive_references: expect.any(Array), hard_negative_references: expect.any(Array), latest_result: null },
     })
+    expect(JSON.stringify(dossier.body)).not.toContain('GOLDEN-')
+
+    const unknown = await json('/api/evaluation-cases/not-a-case')
+    expect(unknown.response.status).toBe(404)
+    expect(unknown.body).toEqual({ error: {
+      code: 'EVALUATION_CASE_NOT_FOUND', message: 'Unknown evaluation case "not-a-case"',
+      retryable: false, details: { case_id: 'not-a-case' },
+    } })
   })
 
-  it('saves exact-key evaluation case drafts as not enabled and rejects invalid schemas', async () => {
-    const headers = { 'content-type': 'application/json', origin: baseUrl }
-    const body = {
-      case_id: 'XF-new-recovery', suite: 'phase45', query: 'How should retry recover?', dataset: 'knowledge/cross-functional/',
-      expected_result: 'Return the approved recovery pattern.', required_positives: ['xf:error-dismiss'], hard_negatives: ['xf:upload-security'], gates: { recall: 1 },
+  it('returns a deterministic conflict when governed retrieval suites reuse a case ID', async () => {
+    const fixture = await startEvaluationCaseFixture()
+    try {
+      const colliding = {
+        ...fixture.phase45,
+        cases: [{ ...fixture.phase45.cases[0], case_id: fixture.phase0.cases[0].case_id }, ...fixture.phase45.cases.slice(1)],
+      }
+      writeFileSync(join(fixture.caseRoot, 'phase45.json'), JSON.stringify(colliding))
+      const response = await fetch(`${fixture.baseUrl}/api/evaluation-cases`)
+      expect(response.status).toBe(409)
+      expect(await response.json()).toEqual({
+        error: {
+          code: 'EVALUATION_CASE_ID_COLLISION',
+          message: `Evaluation case ID "${fixture.phase0.cases[0].case_id}" exists in both phase0 and phase45`,
+          retryable: false,
+          details: { case_id: fixture.phase0.cases[0].case_id, suites: ['phase0', 'phase45'] },
+        },
+      })
+    } finally {
+      await new Promise(resolveClose => fixture.server.close(resolveClose))
+      rmSync(fixture.root, { recursive: true, force: true })
     }
-    const saved = await json('/api/evaluation-case-drafts', { method: 'POST', headers, body: JSON.stringify(body) })
+  })
+
+  it('returns a stable server error for malformed governed evaluation JSON', async () => {
+    const fixture = await startEvaluationCaseFixture()
+    try {
+      writeFileSync(join(fixture.caseRoot, 'phase0.json'), '{"schema_version":1,')
+      const response = await fetch(`${fixture.baseUrl}/api/evaluation-cases`)
+      expect(response.status).toBe(500)
+      expect(await response.json()).toEqual({ error: {
+        code: 'EVALUATION_SUITE_JSON_INVALID',
+        message: 'Governed phase0 evaluation suite phase0.json contains invalid JSON',
+        retryable: false,
+        details: { suite: 'phase0', file: 'phase0.json' },
+      } })
+    } finally {
+      await new Promise(resolveClose => fixture.server.close(resolveClose))
+      rmSync(fixture.root, { recursive: true, force: true })
+    }
+  })
+
+  it('returns a stable server error for an invalid canonical governed case', async () => {
+    const fixture = await startEvaluationCaseFixture()
+    try {
+      const invalid = {
+        ...fixture.phase45,
+        cases: [{ ...fixture.phase45.cases[0], expected_projection_errors: 'one' }, ...fixture.phase45.cases.slice(1)],
+      }
+      writeFileSync(join(fixture.caseRoot, 'phase45.json'), JSON.stringify(invalid))
+      const response = await fetch(`${fixture.baseUrl}/api/evaluation-cases/${encodeURIComponent(fixture.phase45.cases[0].case_id)}`)
+      expect(response.status).toBe(500)
+      expect(await response.json()).toEqual({ error: {
+        code: 'EVALUATION_CASE_DEFINITION_INVALID',
+        message: `Governed phase45 evaluation case "${fixture.phase45.cases[0].case_id}" is invalid`,
+        retryable: false,
+        details: {
+          suite: 'phase45', file: 'phase45.json', index: 0,
+          case_id: fixture.phase45.cases[0].case_id,
+          reason: 'expected_projection_errors must be a non-negative integer',
+        },
+      } })
+    } finally {
+      await new Promise(resolveClose => fixture.server.close(resolveClose))
+      rmSync(fixture.root, { recursive: true, force: true })
+    }
+  })
+
+  it('lists, gets, and saves exact schema-v2 evaluation draft revisions with nested errors', async () => {
+    const headers = { 'content-type': 'application/json', origin: baseUrl }
+    const governed = (await json('/api/evaluation-cases')).body.cases[0]
+    const body = {
+      kind: 'edit', base_case_id: governed.case_id, expected_base_digest: governed.definition_digest,
+      definition: { ...governed.definition, query: `${governed.definition.query} edited` }, actor: 'qa-operator',
+    }
+    const saved = await json('/api/evaluation-drafts', { method: 'POST', headers, body: JSON.stringify(body) })
     expect(saved.response.status).toBe(201)
-    expect(saved.body).toMatchObject({ application_state: 'not-enabled', enabled: false })
-    const invalid = await json('/api/evaluation-case-drafts', { method: 'POST', headers, body: JSON.stringify({ ...body, enabled: true }) })
+    expect(saved.body).toMatchObject({ schema_version: 2, application_state: 'not-enabled', enabled: false, definition: body.definition })
+    expect((await json(`/api/evaluation-drafts/${saved.body.draft_id}`)).body).toMatchObject({ draft_id: saved.body.draft_id, is_latest: true })
+    expect((await json('/api/evaluation-drafts')).body.drafts).toEqual(expect.arrayContaining([
+      expect.objectContaining({ draft_id: saved.body.draft_id }),
+    ]))
+    expect((await json('/api/journey')).body.events).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        event_id: `journey:evaluation-draft:${saved.body.draft_id}`,
+        type: 'evaluation.draft.saved', artifact_id: saved.body.draft_id,
+        artifact_digest: saved.body.definition_digest, application_state: 'not-enabled',
+      }),
+    ]))
+
+    const invalid = await json('/api/evaluation-drafts', { method: 'POST', headers, body: JSON.stringify({ ...body, enabled: true }) })
     expect(invalid.response.status).toBe(400)
+    expect(invalid.body).toEqual({ error: {
+      code: 'INVALID_EVALUATION_INPUT', message: 'Unknown evaluation draft field: enabled',
+      retryable: false, details: { field: 'enabled' },
+    } })
+    const missing = await json('/api/evaluation-drafts/not-a-draft')
+    expect(missing.response.status).toBe(404)
+    expect(missing.body.error).toMatchObject({ code: 'EVALUATION_CASE_NOT_FOUND', retryable: false, details: { draft_id: 'not-a-draft' } })
+    expect((await fetch(`${baseUrl}/api/evaluation-case-drafts`, { method: 'POST', headers, body: JSON.stringify(body) })).status).toBe(404)
+  })
+
+  it('uses a 1 MiB evaluation-draft body limit while other mutations stay at 64 KiB', async () => {
+    const headers = { 'content-type': 'application/json', origin: baseUrl }
+    const governed = (await json('/api/evaluation-cases')).body.cases[0]
+    const underLimit = {
+      kind: 'new', target_suite: governed.suite, actor: 'qa-operator',
+      definition: { ...governed.definition, case_id: 'P0-large-draft', query: 'q'.repeat(70_000) },
+    }
+    const accepted = await json('/api/evaluation-drafts', { method: 'POST', headers, body: JSON.stringify(underLimit) })
+    expect(accepted.response.status).toBe(201)
+
+    const malformed = await json('/api/evaluation-drafts', { method: 'POST', headers, body: '{"kind":' })
+    expect(malformed.response.status).toBe(400)
+    expect(malformed.body).toEqual({ error: {
+      code: 'INVALID_EVALUATION_INPUT', message: 'Evaluation draft body must be valid JSON',
+      retryable: false, details: {},
+    } })
+
+    const ordinary = await json('/api/retrieval-lab', {
+      method: 'POST', headers, body: JSON.stringify({ query: 'q'.repeat(70_000), limit: 5 }),
+    })
+    expect(ordinary.response.status).toBe(413)
+    expect(ordinary.body).toEqual({ error: {
+      code: 'REQUEST_BODY_TOO_LARGE', message: 'Request body exceeds 65536 bytes',
+      retryable: false, details: { limit_bytes: 65_536 },
+    } })
+
+    const before = (await json('/api/evaluation-drafts')).body.drafts.length
+    const oversized = await json('/api/evaluation-drafts', {
+      method: 'POST', headers, body: JSON.stringify({ ...underLimit, actor: 'x'.repeat(1_048_576) }),
+    })
+    expect(oversized.response.status).toBe(413)
+    expect(oversized.body).toEqual({ error: {
+      code: 'REQUEST_BODY_TOO_LARGE', message: 'Request body exceeds 1048576 bytes',
+      retryable: false, details: { limit_bytes: 1_048_576 },
+    } })
+    expect((await json('/api/evaluation-drafts')).body.drafts).toHaveLength(before)
+  })
+
+  it('returns nested evaluation errors for draft mutation preflight while unrelated routes stay unchanged', async () => {
+    const missingType = await json('/api/evaluation-drafts', {
+      method: 'POST', headers: { origin: baseUrl }, body: '{}',
+    })
+    expect(missingType.response.status).toBe(400)
+    expect(missingType.body).toEqual({ error: {
+      code: 'INVALID_EVALUATION_INPUT', message: 'Mutation requests require application/json',
+      retryable: false, details: {},
+    } })
+
+    const wrongOrigin = await json('/api/evaluation-drafts', {
+      method: 'POST', headers: { 'content-type': 'application/json', origin: 'http://example.test' }, body: '{}',
+    })
+    expect(wrongOrigin.response.status).toBe(400)
+    expect(wrongOrigin.body).toEqual({ error: {
+      code: 'INVALID_EVALUATION_INPUT', message: 'Mutation origin is not allowed',
+      retryable: false, details: {},
+    } })
+
+    const unrelated = await json('/api/retrieval-lab', {
+      method: 'POST', headers: { origin: baseUrl }, body: '{}',
+    })
+    expect(unrelated.response.status).toBe(400)
+    expect(unrelated.body).toEqual({ error: 'Mutation requests require application/json' })
   })
 
   it('accepts digest-bound feedback without accepting governance actions', async () => {

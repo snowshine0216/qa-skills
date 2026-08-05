@@ -5,13 +5,13 @@ import { appendFileSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFi
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
+import { NODE_TIMEOUT_MS } from '../../../test-support/childTimeouts.mjs'
 import { createFeedbackRequestStore } from '../lib/feedbackRequestStore.mjs'
 import { appendFeedback, readFeedback } from '../lib/feedbackStore.mjs'
 import { createJourneyJournal } from '../lib/journeyJournal.mjs'
 
 const roots = []
-// Measured worst focused child: 178ms; 5s preserves >28x headroom under normal gate load.
-const KNOWLEDGE_DASHBOARD_CHILD_TIMEOUT_MS = 5_000
+const TWO_NODE_TEST_TIMEOUT_MS = NODE_TIMEOUT_MS * 2 + 5_000
 const holdFeedbackLock = join(import.meta.dirname, 'helpers', 'holdFeedbackLock.mjs')
 const holdFeedbackBoundary = join(import.meta.dirname, 'helpers', 'holdFeedbackBoundary.mjs')
 const submitFeedbackRequest = join(import.meta.dirname, 'helpers', 'submitFeedbackRequest.mjs')
@@ -22,9 +22,11 @@ const waitForFile = async path => {
   }).not.toBe('')
 }
 const spawnNode = arguments_ => spawn(process.execPath, arguments_, {
-  stdio: ['ignore', 'pipe', 'pipe'], timeout: KNOWLEDGE_DASHBOARD_CHILD_TIMEOUT_MS, killSignal: 'SIGKILL',
+  stdio: ['ignore', 'pipe', 'pipe'], timeout: NODE_TIMEOUT_MS, killSignal: 'SIGKILL',
 })
-const waitForExit = child => once(child, 'exit')
+const waitForExit = child => child.exitCode !== null || child.signalCode !== null
+  ? Promise.resolve([child.exitCode, child.signalCode])
+  : once(child, 'exit')
 afterEach(() => roots.splice(0).forEach(root => rmSync(root, { recursive: true, force: true })))
 
 const payload = (requestId = randomUUID(), note = 'Explain why this is useful.') => ({
@@ -88,7 +90,7 @@ describe('feedback request store', () => {
     const readyPath = join(root, 'feedback-lock-ready')
     const request = payload()
     const child = spawn(process.execPath, [holdFeedbackLock, root, readyPath, JSON.stringify(request)], {
-      stdio: ['ignore', 'pipe', 'pipe'], timeout: KNOWLEDGE_DASHBOARD_CHILD_TIMEOUT_MS, killSignal: 'SIGKILL',
+      stdio: ['ignore', 'pipe', 'pipe'], timeout: NODE_TIMEOUT_MS, killSignal: 'SIGKILL',
     })
     try {
       await waitForFile(readyPath)
@@ -159,7 +161,9 @@ describe('feedback request store', () => {
     expect(await journal.read()).toHaveLength(1)
   })
 
-  it('serializes an independent two-process request race with stable effects and a conflict diff', async () => {
+  it('serializes an independent two-process request race with stable effects and a conflict diff', {
+    timeout: TWO_NODE_TEST_TIMEOUT_MS,
+  }, async () => {
     const root = freshRoot(), barrier = join(root, 'go'), request = payload()
     const processes = [0, 1].map(index => spawnNode([
       submitFeedbackRequest, root, barrier, join(root, `started-${index}`), join(root, `output-${index}`), JSON.stringify(request),

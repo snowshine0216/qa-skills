@@ -30,9 +30,9 @@
   },
   "evaluation": {
     "suites": [
+      { "id": "retrieval-all", "paths": ["evaluation/phase0.json", "evaluation/phase45.json"] },
       { "id": "phase0", "path": "evaluation/phase0.json" },
-      { "id": "phase45", "path": "evaluation/phase45.json" },
-      { "id": "golden", "path": "evaluation/golden.json" }
+      { "id": "phase45", "path": "evaluation/phase45.json" }
     ]
   }
 }

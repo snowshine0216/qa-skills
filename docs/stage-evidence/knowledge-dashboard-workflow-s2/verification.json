@@ -1,0 +1,95 @@
+{
+  "schema_version": 1,
+  "stage": 2,
+  "branch": "codex/knowledge-dashboard-evaluation-domain-s2",
+  "tested_application_commit": "58c0721593173be0926fed54ae6dc2f43bb69814",
+  "base_commit": "ed1ac490e192ccacb514858513c950a8aa8afe35",
+  "pull_request_url": "https://github.com/xuyin_mstr/qa-skills/pull/650",
+  "result": "pass",
+  "automated": [
+    {
+      "gate": "A1",
+      "command": "npx vitest run skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/test/evaluationCaseDefinition.test.mjs",
+      "exit_code": 0,
+      "passed": 19,
+      "failed": 0
+    },
+    {
+      "gate": "A2",
+      "command": "npx vitest run skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/test/suite.test.mjs skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/test/evaluationSuite.test.mjs",
+      "exit_code": 0,
+      "passed": 8,
+      "failed": 0
+    },
+    {
+      "gate": "A3",
+      "command": "npx vitest run tools/knowledge-dashboard/test/evaluationDraftStore.test.mjs tools/knowledge-dashboard/test/evaluationCatalog.test.mjs tools/knowledge-dashboard/test/server.test.mjs",
+      "exit_code": 0,
+      "passed": 55,
+      "failed": 0
+    },
+    {
+      "gate": "A4",
+      "command": "git diff --check",
+      "exit_code": 0,
+      "failed": 0
+    },
+    {
+      "gate": "A5",
+      "command": "npm test",
+      "exit_code": 0,
+      "vitest_files_passed": 1528,
+      "vitest_files_skipped": 1,
+      "vitest_tests_passed": 18060,
+      "vitest_tests_skipped": 12,
+      "isolation_suites_passed": 12,
+      "bats_passed": 153,
+      "cleanup_passed": 13
+    }
+  ],
+  "supplemental_unit": {
+    "command": "npx vitest run tools/knowledge-dashboard/test/evaluationExpectedEmptyConsumers.test.mjs tools/knowledge-dashboard/test/evaluationConsumers.test.mjs tools/knowledge-dashboard/test/browser/knowledgeOpsContract.test.mjs tools/knowledge-dashboard/test/verificationScripts.test.mjs",
+    "exit_code": 0,
+    "passed": 17,
+    "failed": 0
+  },
+  "supplemental_browser": [
+    {
+      "command": "npx playwright test tools/knowledge-dashboard/test/browser/designParity.browser.test.mjs --project=MX-01 --workers=1 --grep 'PW-EVAL-013|PW-EVAL-014'",
+      "exit_code": 0,
+      "passed": 2,
+      "failed": 0
+    },
+    {
+      "command": "npx playwright test tools/knowledge-dashboard/test/browser/designParity.browser.test.mjs --workers=1",
+      "exit_code": 0,
+      "passed": 720,
+      "failed": 0
+    }
+  ],
+  "curated_evidence": [
+    {
+      "path": "docs/stage-evidence/knowledge-dashboard-workflow-s2/final-fix/evaluations-desktop.png",
+      "sha256": "1ff049bb0129e385dd8dd62639947f9a8e347741eea5e7389b906040123d8d56"
+    },
+    {
+      "path": "docs/stage-evidence/knowledge-dashboard-workflow-s2/final-fix/new-case-desktop.png",
+      "sha256": "9b7a0186b933537da7545504c05fe01ba8901549abb1b73274464603a9fa8e53"
+    },
+    {
+      "path": "docs/stage-evidence/knowledge-dashboard-workflow-s2/final-fix/new-case-mobile.png",
+      "sha256": "12dae1e80e922b090730a134f162fe66b1bc73ac58de3da613969d53f0bbe042"
+    },
+    {
+      "path": "docs/stage-evidence/knowledge-dashboard-workflow-s2/expected-empty-followup/edit-expected-empty-desktop.png",
+      "sha256": "c65523ff026afae887f249241fa776eac06364fb2d9222a118f307044cc189f9"
+    },
+    {
+      "path": "docs/stage-evidence/knowledge-dashboard-workflow-s2/expected-empty-followup/edit-expected-empty-mobile.png",
+      "sha256": "35b57b7e8df8377bce0d8623042477bde06c060ddd5e020f16674e008f293d6b"
+    }
+  ],
+  "deferred_optional": [
+    "fsync stateRoot after first creation of the evaluation-drafts directory"
+  ]
+}

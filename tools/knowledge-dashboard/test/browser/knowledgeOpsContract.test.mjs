@@ -13,7 +13,7 @@ describe('knowledge operations design fixtures', () => {
     expect(fixture.inventory.filter(item => item.category === 'operator')).toHaveLength(7)
     expect(fixture.inventory.filter(item => item.category === 'system')).toHaveLength(2)
     expect(fixture.sync.items.map(item => item.status)).toEqual(['unchanged', 'changed', 'conflict', 'blocked'])
-    expect(fixture.evaluation.suites.map(suite => suite.id)).toEqual(['phase0', 'phase45', 'golden'])
+    expect(fixture.evaluation.suites.map(suite => suite.id)).toEqual(['retrieval-all', 'phase0', 'phase45'])
   })
 
   test('pins the focused artifact detail workflow and explicit capabilities', async () => {

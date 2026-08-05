@@ -66,7 +66,7 @@ test('recorded empty evaluation state remains usable through the current destina
     expect(summary.roots).toMatchObject({ evaluation_root: roots.evaluationRoot, state_root: roots.stateRoot })
     await page.getByRole('button', { name: 'Evaluations', exact: true }).click()
     await expect(page.getByRole('heading', { name: 'Evaluations' })).toBeVisible()
-    await expect(page.locator('.evaluation-suite-card')).toHaveCount(4)
+    await expect(page.locator('.evaluation-suite-card')).toHaveCount(3)
     await expect(page.locator('.evaluation-history')).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'Add evaluation case' })).toBeEnabled()
   } finally {
@@ -451,6 +451,7 @@ test('legacy evaluation evidence remains inspectable through the current catalog
   await openDashboard(page)
   await page.getByRole('button', { name: 'Evaluations', exact: true }).click()
   await expect(page.locator('.evaluation-history')).toContainText('legacy-v1-all-fixture')
+  await expect(page.locator('.evaluation-history')).toContainText('Legacy mixed')
   const firstCase = page.locator('.evaluation-case-row').first()
   await firstCase.click()
   await expect(page.getByRole('dialog')).toContainText('Objective pass gates')

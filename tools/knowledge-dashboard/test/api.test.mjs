@@ -1,0 +1,33 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { api } from '../static/api.js'
+
+const failedResponse = (status, body) => ({
+  ok: false,
+  status,
+  json: vi.fn().mockResolvedValue(body),
+})
+
+afterEach(() => vi.unstubAllGlobals())
+
+describe('dashboard API error messages', () => {
+  it('reads structured and legacy string error messages without object coercion', async () => {
+    const fetch = vi.fn()
+      .mockResolvedValueOnce(failedResponse(404, { error: { code: 'EVALUATION_CASE_NOT_FOUND', message: 'Unknown evaluation case', retryable: false, details: {} } }))
+      .mockResolvedValueOnce(failedResponse(409, { error: 'Request ID conflict' }))
+    vi.stubGlobal('fetch', fetch)
+
+    await expect(api.evaluationCase('missing')).rejects.toThrow('Unknown evaluation case')
+    await expect(api.evaluationCase('legacy')).rejects.toThrow('Request ID conflict')
+  })
+
+  it('uses the status fallback for absent or malformed error bodies', async () => {
+    const malformed = failedResponse(503, null)
+    malformed.json.mockRejectedValue(new SyntaxError('Unexpected end of JSON input'))
+    vi.stubGlobal('fetch', vi.fn()
+      .mockResolvedValueOnce(failedResponse(502, {}))
+      .mockResolvedValueOnce(malformed))
+
+    await expect(api.evaluationCase('absent')).rejects.toThrow('Request failed: 502')
+    await expect(api.evaluationCase('malformed')).rejects.toThrow('Request failed: 503')
+  })
+})

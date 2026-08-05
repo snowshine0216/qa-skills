@@ -2,7 +2,7 @@ import { spawn } from 'node:child_process'
 import { readFile } from 'node:fs/promises'
 import { isAbsolute, join, relative, resolve } from 'node:path'
 
-export const EVALUATION_SUITES = Object.freeze(['phase0', 'phase45', 'golden', 'all'])
+export const EVALUATION_SUITES = Object.freeze(['phase0', 'phase45', 'retrieval-all'])
 const MAX_LOG_BYTES = 256 * 1024
 const inside = (root, candidate) => {
   const offset = relative(resolve(root), resolve(candidate))
@@ -60,8 +60,12 @@ export const createFixtureEvaluationAdapter = ({ delay = 40 } = {}) => async ({ 
   const { mkdir, writeFile } = await import('node:fs/promises')
   const pause = () => new Promise(resolvePause => setTimeout(resolvePause, delay))
   for (const patch of [{ phase: 'prepare', percent: 10 }, { phase: 'suite', percent: 55 }, { phase: 'artifacts', percent: 90 }]) { await pause(); await update(patch) }
-  const testCase = { case_id: `${suite}-fixture`, passed: true, metrics: { recall: 1 } }
-  const result = { schema_version: 1, suite, offline: true, passed: true, suites: [{ suite, summary: { failed: 0 }, cases: [testCase] }], mutations: [], network_attempts: [] }
+  const selectedSuites = suite === 'retrieval-all' ? ['phase0', 'phase45'] : [suite]
+  const suites = selectedSuites.map(selectedSuite => ({
+    suite: selectedSuite, summary: { failed: 0 },
+    cases: [{ case_id: `${selectedSuite}-fixture`, passed: true, metrics: { recall: 1 } }],
+  }))
+  const result = { schema_version: 1, suite, offline: true, passed: true, suites, mutations: [], network_attempts: [] }
   const bytes = `${JSON.stringify(result, null, 2)}\n`
   const { createHash } = await import('node:crypto')
   const digest = createHash('sha256').update(bytes).digest('hex')
@@ -70,5 +74,5 @@ export const createFixtureEvaluationAdapter = ({ delay = 40 } = {}) => async ({ 
     writeFile(join(runDir, 'result.json'), bytes), writeFile(join(runDir, 'result-digest.txt'), `${digest}\n`),
     writeFile(join(runDir, 'eval-report.md'), `# ${suite}\n`), writeFile(join(runDir, 'eval-report.html'), `<h1>${suite}</h1>\n`),
   ])
-  return { status: 'completed', result_digest: `sha256:${digest}`, case_count: 1, mutation_count: 0, network_attempts: 0, logs: { stdout: '', stderr: '', truncated: false } }
+  return { status: 'completed', result_digest: `sha256:${digest}`, case_count: suites.length, mutation_count: 0, network_attempts: 0, logs: { stdout: '', stderr: '', truncated: false } }
 }

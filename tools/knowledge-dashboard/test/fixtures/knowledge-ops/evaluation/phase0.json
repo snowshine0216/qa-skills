@@ -1,11 +1,68 @@
 {
-  "case_id": "P0-document-object",
+  "schema_version": 1,
   "suite": "phase0",
-  "query": "What reusable knowledge applies to document object filtering?",
-  "expected_result": "Return session-aware filtering guidance from approved domain knowledge.",
-  "dataset": "knowledge/inventory/artifacts.json",
-  "cutoff": 50,
-  "required_positives": ["domain:session-filtering"],
-  "hard_negatives": ["xf:upload-security"],
-  "gates": { "required_recall": 1, "hard_negative_count": 0 }
+  "cases": [
+    {
+      "case_id": "P0-document-object",
+      "feature_id": "BCIN-9005",
+      "query": "What reusable knowledge applies to document object filtering?",
+      "evidence_fixture": "MicroStrategy document object filtering",
+      "required_behavior": "Return session-aware filtering guidance from approved domain knowledge.",
+      "required_negatives": "Exclude unrelated upload security guidance.",
+      "primary_assertion": "The document-specific domain article ranks first.",
+      "as_of": "2026-08-03T00:00:00.000Z",
+      "source_snapshot_id": "source-fixture-v1",
+      "knowledge_snapshot_id": "knowledge-fixture-v1",
+      "limit": 50,
+      "required_facets": { "product_objects": ["document"] },
+      "assert_selected_facets": { "product_objects": ["document"] },
+      "expected_empty": false,
+      "mutation_guard": "facets",
+      "positives": ["domain:session-filtering"],
+      "negatives": ["xf:upload-security"],
+      "gates": { "recall": 1, "precision": 1, "ndcg": 1 },
+      "fixtures": [
+        {
+          "artifact_id": "domain:session-filtering",
+          "label": "positive",
+          "search_text": "document object filtering session state",
+          "facets": { "product_objects": ["document"] }
+        },
+        {
+          "artifact_id": "xf:upload-security",
+          "label": "negative",
+          "search_text": "malicious file upload security",
+          "facets": { "product_objects": ["dashboard"] }
+        }
+      ]
+    },
+    {
+      "case_id": "P0-empty-result",
+      "feature_id": "BCIN-9999",
+      "query": "What should happen when no governed knowledge is eligible?",
+      "evidence_fixture": "Valid query with no eligible governed articles",
+      "required_behavior": "Return an explicit empty result with trace evidence.",
+      "required_negatives": "Exclude the unrelated upload security candidate.",
+      "primary_assertion": "Selected count = 0.",
+      "as_of": "2026-08-06T00:00:00.000Z",
+      "source_snapshot_id": "source-fixture-v1",
+      "knowledge_snapshot_id": "knowledge-fixture-v1",
+      "limit": 50,
+      "required_facets": {},
+      "assert_selected_facets": {},
+      "excluded_keys": [],
+      "expected_empty": true,
+      "positives": [],
+      "negatives": ["xf:upload-security"],
+      "gates": { "recall": 1, "precision": 1, "ndcg": 1 },
+      "fixtures": [
+        {
+          "artifact_id": "xf:upload-security",
+          "label": "negative",
+          "search_text": "malicious file upload security",
+          "facets": { "product_objects": ["dashboard"] }
+        }
+      ]
+    }
+  ]
 }
