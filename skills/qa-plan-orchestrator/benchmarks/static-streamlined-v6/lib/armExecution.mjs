@@ -3,9 +3,9 @@ import { join } from 'node:path'
 import { buildLlmRecord } from '../../../../../lib/run-trace/events.mjs'
 import { appendTrace } from '../../../../../lib/run-trace/writer.mjs'
 import { mandatoryOutputsFor, validateOutputSet } from './artifactContracts.mjs'
-import { buildGenerationPrompt } from './prompts.mjs'
+import { renderGenerationPrompt } from './prompts.mjs'
 import { validateManifestIdentity, validateManifestInputs, validatePersistedManifest, validateRenderedPrompt } from './manifestContract.mjs'
-import { validateProfile } from './profileContract.mjs'
+import { validateProfile, validateProfilePromptBundle } from './profileContract.mjs'
 import { validatePinnedInputs } from './pinnedInputs.mjs'
 import {
   closeStage, failStage, now, openStage, readJson, refreshReport, sha256,
@@ -44,15 +44,16 @@ function llmRecord(run, manifest, lifecycle, usage = {}) {
 }
 
 export async function dispatchNext(runDir) {
-  const [run, task, profile, prompts] = await Promise.all([
+  const [run, task, profile, promptTemplates] = await Promise.all([
     readJson(join(runDir, 'run.json')), readJson(join(runDir, 'task.json')),
-    readJson(join(runDir, 'profile.json')), readJson(join(runDir, 'prompts.json')),
+    readJson(join(runDir, 'profile.json')), readJson(join(runDir, 'prompt_templates.json')),
   ])
   if (task.invalid) throw new Error('trial is invalid; in-trial retry is forbidden')
   if (task.pending_action) throw new Error(`call already pending: ${task.pending_action.responsibility}`)
   const verifiedSnapshot = await validateRuntimeSourceSnapshotIdentity(runDir, { profile, run })
   const profileViolations = [
     ...validateProfile(profile),
+    ...validateProfilePromptBundle(profile, promptTemplates),
     ...await validatePinnedInputs(runDir, run),
     ...verifiedSnapshot.violations,
   ]
@@ -81,7 +82,9 @@ export async function dispatchNext(runDir) {
     await refreshReport(runDir)
     throw new Error(sourceViolations.join('; '))
   }
-  const prompt = buildGenerationPrompt({ basePrompt: prompts[decision.responsibility], manifest: baseManifest })
+  const prompt = renderGenerationPrompt({
+    promptTemplate: promptTemplates[decision.responsibility], manifest: baseManifest,
+  })
   const manifest = { ...baseManifest, rendered_prompt_sha256: sha256(`${prompt}\n`) }
   await Promise.all([
     writeFile(join(runDir, manifest.prompt_path), `${prompt}\n`, 'utf8'),
@@ -128,8 +131,9 @@ async function invalidate(runDir, run, task, manifest, usage, violations) {
 }
 
 export async function completeAction(runDir, responsibility, { runtimeUsage } = {}) {
-  const [run, task, profile] = await Promise.all([
-    readJson(join(runDir, 'run.json')), readJson(join(runDir, 'task.json')), readJson(join(runDir, 'profile.json')),
+  const [run, task, profile, promptTemplates] = await Promise.all([
+    readJson(join(runDir, 'run.json')), readJson(join(runDir, 'task.json')),
+    readJson(join(runDir, 'profile.json')), readJson(join(runDir, 'prompt_templates.json')),
   ])
   const manifest = task.pending_action
   if (!manifest || manifest.responsibility !== responsibility) throw new Error(`pending responsibility mismatch: expected ${manifest?.responsibility ?? 'none'}, received ${responsibility}`)
@@ -140,6 +144,7 @@ export async function completeAction(runDir, responsibility, { runtimeUsage } = 
   const verifiedSnapshot = await validateRuntimeSourceSnapshotIdentity(runDir, { profile, run })
   const manifestViolations = [
     ...validateProfile(profile),
+    ...validateProfilePromptBundle(profile, promptTemplates),
     ...verifiedSnapshot.violations,
     ...validateManifestIdentity(profile, run.experiment.trial_id, manifest, manifest.sequence_index, responsibility),
     ...await validatePersistedManifest(runDir, manifest),

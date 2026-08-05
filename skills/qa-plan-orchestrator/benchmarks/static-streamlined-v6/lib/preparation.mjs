@@ -3,9 +3,13 @@ import { cp, mkdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { validateSnapshot } from '../../ablation-v4/lib/sourceSnapshot.mjs'
-import { PROFILE_IDENTITIES, SOURCE_SNAPSHOT_SHA256, buildProfile, validateProfile } from './profileContract.mjs'
+import {
+  CALL_SEQUENCES, PROFILE_IDENTITIES, SOURCE_SNAPSHOT_SHA256,
+  buildProfile, validateProfile, validateProfilePromptBundle,
+} from './profileContract.mjs'
 import { expandRegistry, sourceEvidenceFromSnapshot, validateMatrixInventory, validateRegistryBytes } from './matrixRegistry.mjs'
 import { PINNED_INPUTS_FILE, buildPinnedInputs } from './pinnedInputs.mjs'
+import { buildGenerationPromptTemplates } from './prompts.mjs'
 
 const benchmarkRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const fixtureRoot = join(benchmarkRoot, 'fixtures')
@@ -86,7 +90,7 @@ async function copyRunInputs(runDir) {
   ])
 }
 
-export async function prepareExperiment({ outputRoot, profileId = 'static-s4', trialId, profileRevision = 2, cohortGeneration = 1 } = {}) {
+export async function prepareExperiment({ outputRoot, profileId = 'static-s4', trialId, profileRevision = 3, cohortGeneration = 1 } = {}) {
   if (!outputRoot) throw new Error('outputRoot is required')
   if (!trialId) throw new Error('trialId is required')
   const fixtures = await verifyFixtures()
@@ -94,8 +98,11 @@ export async function prepareExperiment({ outputRoot, profileId = 'static-s4', t
   const { registryBytes, registry, prompts, sourceSnapshot, profileIdentityViolations, registryIdentityViolations, sourceEvidence } = await frozenInputs()
   if (profileIdentityViolations.length > 0) throw new Error(profileIdentityViolations.join('; '))
   if (registryIdentityViolations.length > 0) throw new Error(registryIdentityViolations.join('; '))
-  const profile = buildProfile({ profileId, profileRevision, cohortGeneration, prompts, matrixRegistryBytes: registryBytes })
-  const profileViolations = validateProfile(profile)
+  const promptTemplates = buildGenerationPromptTemplates(CALL_SEQUENCES[profileId] ?? [], prompts)
+  const profile = buildProfile({
+    profileId, profileRevision, cohortGeneration, prompts, promptTemplates, matrixRegistryBytes: registryBytes,
+  })
+  const profileViolations = [...validateProfile(profile), ...validateProfilePromptBundle(profile, promptTemplates)]
   if (profileViolations.length > 0) throw new Error(profileViolations.join('; '))
   const inventory = expandRegistry(registry, sourceEvidence)
   const inventoryViolations = validateMatrixInventory(registry, inventory, sourceEvidence)
@@ -108,10 +115,11 @@ export async function prepareExperiment({ outputRoot, profileId = 'static-s4', t
   await Promise.all([
     writeJson(join(runDir, 'profile.json'), profile), writeFile(join(runDir, 'profile.sha256'), `${profile.profile_sha256}\n`, 'utf8'),
     writeJson(join(runDir, 'matrix_inventory.json'), inventory), writeJson(join(runDir, 'prompts.json'), prompts),
+    writeJson(join(runDir, 'prompt_templates.json'), promptTemplates),
   ])
   const pinnedPaths = [
     'profile.json', 'profile.sha256', 'source_snapshot.json', 'qa-plan-coverage-boilerplate.md',
-    'matrix-registry-v1.json', 'matrix_inventory.json', 'prompts.json',
+    'matrix-registry-v1.json', 'matrix_inventory.json', 'prompts.json', 'prompt_templates.json',
     'semantic-evaluator-prompt-v1.md', 'semantic-evaluator-rubric-v1.md', 'semantic-reference-v4-control.md',
     ...sourceSnapshot.files.map((file) => `sources/${file.path}`),
   ]

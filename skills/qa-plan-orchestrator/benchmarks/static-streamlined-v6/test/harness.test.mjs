@@ -18,6 +18,7 @@ const identityFrom = (manifest) => Object.fromEntries([
 ].map((field) => [field, manifest[field]]))
 const json = (value) => `${JSON.stringify(value, null, 2)}\n`
 const sha256 = (value) => createHash('sha256').update(value).digest('hex')
+const SOURCE_REF = 'sources/context/jira_issue_BCIN-8194.md#AC-1'
 
 async function rewriteRuntimeSourceSnapshotAndPin(runDir) {
   const snapshotPath = join(runDir, 'source_snapshot.json')
@@ -126,8 +127,8 @@ async function writeGenerationOutputs(manifest) {
   const coordinateIds = inventory.coordinates.map((row) => row.coordinate_id)
   const baseJson = { artifact_identity: identity }
   const values = {
-    'coverage_spine.json': { ...baseJson, coverage_spine_schema_version: 1, coordinates: coordinateIds.map((coordinate_id) => ({ coordinate_id, risk_ids: ['RISK-001'], source_refs: ['sources/context/jira_issue_BCIN-8194.md'], declared_interactions: [], boundary_values: [] })) },
-    'coverage_ledger.json': { ...baseJson, coverage_ledger_schema_version: 1, coordinates: coordinateIds.map((coordinate_id) => ({ coordinate_id, disposition: 'covered', scenario_ids: ['S-001'], source_refs: ['sources/context/jira_issue_BCIN-8194.md'], risk_ids: ['RISK-001'], declared_interactions: [], boundary_values: [], execution_route: 'Library', observable_oracle: 'saved state' })), risks: [{ risk_id: 'RISK-001', scenario_ids: ['S-001'] }] },
+    'coverage_spine.json': { ...baseJson, coverage_spine_schema_version: 1, coordinates: coordinateIds.map((coordinate_id) => ({ coordinate_id, risk_ids: ['RISK-001'], source_refs: [SOURCE_REF], declared_interactions: [], boundary_values: [] })), risks: [{ risk_id: 'RISK-001', priority: 'P1', statement: 'Saved state can be lost', source_refs: [SOURCE_REF] }] },
+    'coverage_ledger.json': { ...baseJson, coverage_ledger_schema_version: 1, coordinates: coordinateIds.map((coordinate_id) => ({ coordinate_id, disposition: 'covered', scenario_ids: ['S-001'], source_refs: [SOURCE_REF], risk_ids: ['RISK-001'], declared_interactions: [], boundary_values: [], execution_route: 'Library', observable_oracle: 'saved state' })), risks: [{ risk_id: 'RISK-001', scenario_ids: ['S-001'] }] },
     'matrix_coverage.json': { ...baseJson, matrix_coverage_schema_version: 1, coordinate_ids: coordinateIds },
     'draft_validation.json': { ...baseJson, draft_validation_schema_version: 1, violations: [] },
     'audit_package.json': { ...baseJson, audit_package_schema_version: 1, responsibilities: Object.fromEntries(['coverage', 'xf', 'checkpoint', 'quality'].map((name) => [name, { status: 'pass', findings: [] }])) },
@@ -280,19 +281,19 @@ describe('static streamlined v6 CLI harness', () => {
     expect(await readFile(join(outputDir, 'final_report.md'), 'utf8')).toContain('Awaiting cohorts')
   })
 
-  it('rejects revision 1 and accepts revision 2 through the CLI preparation boundary', async () => {
+  it('rejects historical revision 2 and accepts revision 3 through the CLI preparation boundary', async () => {
     const { runCli } = await loadSubject()
     const outputRoot = await mkdtemp(join(tmpdir(), 'qpo-v6-cli-revision-'))
     await expect(runCli([
-      'prepare', '--output-root', outputRoot, '--profile', 'static-s4', '--trial-id', 's4-revision-1', '--profile-revision', '1',
+      'prepare', '--output-root', outputRoot, '--profile', 'static-s4', '--trial-id', 's4-revision-2', '--profile-revision', '2',
     ], io())).rejects.toThrow(/revision identity/)
     const prepIo = io()
     expect(await runCli([
-      'prepare', '--output-root', outputRoot, '--profile', 'static-s4', '--trial-id', 's4-revision-2', '--profile-revision', '2',
+      'prepare', '--output-root', outputRoot, '--profile', 'static-s4', '--trial-id', 's4-revision-3', '--profile-revision', '3',
     ], prepIo)).toBe(0)
     const prepared = JSON.parse(prepIo.lines[0])
     expect(JSON.parse(await readFile(join(prepared.run_dir, 'profile.json'), 'utf8')))
-      .toMatchObject({ profile_revision: 2, cohort_generation: 1 })
+      .toMatchObject({ profile_revision: 3, cohort_generation: 1 })
   })
 
   it('resolves a relative output root before rendering absolute synthesis paths', async () => {
@@ -632,6 +633,41 @@ describe('static streamlined v6 CLI harness', () => {
     await expect(runCli(['next', '--run-dir', runDir], io())).rejects.toThrow(/source snapshot bytes digest mismatch/)
     expect(JSON.parse(await readFile(join(runDir, 'task.json'), 'utf8'))).toMatchObject({ invalid: true, pending_action: null })
     await expect(runCli(['next', '--run-dir', runDir], io())).rejects.toThrow(/invalid/)
+  })
+
+  it('rejects a contract-field rename even after a coordinated mutable pin rewrite', async () => {
+    const { runCli } = await loadSubject()
+    const outputRoot = await mkdtemp(join(tmpdir(), 'qpo-v6-template-contract-drift-'))
+    const prepIo = io()
+    await runCli(['prepare', '--output-root', outputRoot, '--profile', 'static-s4', '--trial-id', 's4-template-contract-drift'], prepIo)
+    const { run_dir: runDir } = JSON.parse(prepIo.lines[0])
+    const templatesPath = join(runDir, 'prompt_templates.json')
+    const templates = JSON.parse(await readFile(templatesPath, 'utf8'))
+    const changedTemplates = json({
+      ...templates,
+      coverage_spine: templates.coverage_spine.replace('"coordinates"', '"authoritative_coordinates"'),
+    })
+    const pinnedPath = join(runDir, 'pinned_inputs.json')
+    const pinned = JSON.parse(await readFile(pinnedPath, 'utf8'))
+    const changedPinned = json({
+      ...pinned,
+      files: pinned.files.map((row) => row.path === 'prompt_templates.json'
+        ? { ...row, sha256: sha256(changedTemplates) }
+        : row),
+    })
+    const runPath = join(runDir, 'run.json')
+    const run = JSON.parse(await readFile(runPath, 'utf8'))
+    await Promise.all([
+      writeFile(templatesPath, changedTemplates, 'utf8'),
+      writeFile(pinnedPath, changedPinned, 'utf8'),
+      writeFile(runPath, json({
+        ...run, experiment: { ...run.experiment, pinned_inputs_sha256: sha256(changedPinned) },
+      }), 'utf8'),
+    ])
+
+    await expect(runCli(['next', '--run-dir', runDir], io()))
+      .rejects.toThrow(/runtime prompt template bundle digest mismatch/)
+    expect(JSON.parse(await readFile(join(runDir, 'task.json'), 'utf8'))).toMatchObject({ invalid: true })
   })
 
   it('re-verifies call identity from persisted manifests', async () => {

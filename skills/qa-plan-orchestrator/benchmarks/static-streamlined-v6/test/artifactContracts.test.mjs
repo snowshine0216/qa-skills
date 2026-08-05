@@ -7,9 +7,13 @@ const loadSubject = async () => import('../lib/artifactContracts.mjs').catch(() 
 }))
 
 const identity = Object.freeze({
-  profile_id: 'static-s4', profile_revision: 1, cohort_generation: 1,
+  profile_id: 'static-s4', profile_revision: 3, cohort_generation: 1,
   profile_sha256: 'a'.repeat(64), trial_id: 's4-repeat-1', sequence_index: 0,
   responsibility: 'coverage_spine',
+})
+const SOURCE_REF = 'sources/context/jira_issue_BCIN-8194.md#AC-1'
+const SPINE_RISK = Object.freeze({
+  risk_id: 'RISK-001', priority: 'P1', statement: 'Saved state can be lost', source_refs: [SOURCE_REF],
 })
 
 const jsonOutput = (extra = {}, identityPatch = {}) => ({
@@ -47,7 +51,7 @@ describe('stage artifact contracts', () => {
       output_paths: ['coverage_spine.json', 'coverage_spine.md'],
     }
     const outputs = {
-      'coverage_spine.json': jsonOutput({ coverage_spine_schema_version: 1, coordinates: [{ coordinate_id: 'coord-1', risk_ids: ['RISK-001'], source_refs: ['sources/jira.md'], declared_interactions: [], boundary_values: [] }] }),
+      'coverage_spine.json': jsonOutput({ coverage_spine_schema_version: 1, coordinates: [{ coordinate_id: 'coord-1', risk_ids: ['RISK-001'], source_refs: [SOURCE_REF], declared_interactions: [], boundary_values: [] }], risks: [SPINE_RISK] }),
       'coverage_spine.md': markdownOutput(),
     }
 
@@ -59,8 +63,8 @@ describe('stage artifact contracts', () => {
     })).toContain('coverage_spine.json producer identity mismatch')
     expect(validateOutputSet(manifest, {
       ...outputs,
-      'coverage_spine.json': jsonOutput({ coverage_spine_schema_version: 1, coordinates: [{}] }),
-    })).toContain('coverage_spine coordinate requires coordinate_id, risk_ids, and source_refs')
+      'coverage_spine.json': jsonOutput({ coverage_spine_schema_version: 1, coordinates: [{}], risks: [SPINE_RISK] }),
+    })).toContain('coverage_spine coordinates must be non-empty and use the normative coordinate schema')
   })
 
   it('rejects empty or shallow normative bodies for every responsibility', async () => {
@@ -110,9 +114,9 @@ describe('stage artifact contracts', () => {
   it('validates spine/ledger/final binding, audit objects, matrix coverage, findings, and final dispositions', async () => {
     const { validateRunArtifacts } = await loadSubject()
     const artifacts = {
-      spine: { coordinates: [{ coordinate_id: 'coord-1', risk_ids: ['RISK-001'], source_refs: ['sources/jira.md'] }] },
+      spine: { coordinates: [{ coordinate_id: 'coord-1', risk_ids: ['RISK-001'], source_refs: [SOURCE_REF] }] },
       ledger: {
-        coordinates: [{ coordinate_id: 'coord-1', disposition: 'covered', scenario_ids: ['S-001'], source_refs: ['sources/jira.md'], risk_ids: ['RISK-001'], execution_route: 'Library', observable_oracle: 'saved state' }],
+        coordinates: [{ coordinate_id: 'coord-1', disposition: 'covered', scenario_ids: ['S-001'], source_refs: [SOURCE_REF], risk_ids: ['RISK-001'], execution_route: 'Library', observable_oracle: 'saved state' }],
         risks: [{ risk_id: 'RISK-001', scenario_ids: ['S-001'] }],
       },
       matrixInventory: { coordinates: [{ coordinate_id: 'coord-1' }], blocking_source_gaps: [] },
@@ -124,7 +128,7 @@ describe('stage artifact contracts', () => {
 
     expect(validateRunArtifacts(artifacts)).toEqual([])
     expect(validateRunArtifacts({ ...artifacts, finalScenarioIds: [] })).toContain('covered coordinate coord-1 has no final scenario')
-    expect(validateRunArtifacts({ ...artifacts, spine: { coordinates: [...artifacts.spine.coordinates, { coordinate_id: 'coord-2', risk_ids: ['RISK-002'], source_refs: ['sources/jira.md'] }] } }))
+    expect(validateRunArtifacts({ ...artifacts, spine: { coordinates: [...artifacts.spine.coordinates, { coordinate_id: 'coord-2', risk_ids: ['RISK-002'], source_refs: [SOURCE_REF] }] } }))
       .toContain('spine coordinate has no ledger disposition: coord-2')
     expect(validateRunArtifacts({ ...artifacts, ledger: { ...artifacts.ledger, risks: [] } }))
       .toContain('spine risk has no ledger/scenario binding: RISK-001')
@@ -139,20 +143,20 @@ describe('stage artifact contracts', () => {
   it('executes every audit closure check against final artifacts', async () => {
     const { validateRunArtifacts } = await loadSubject()
     const finding = {
-      finding_id: 'FIND-001', severity: 'important', source_refs: ['sources/jira.md'], ledger_refs: ['coord-1'],
+      finding_id: 'FIND-001', severity: 'important', source_refs: [SOURCE_REF], ledger_refs: ['coord-1'],
       requested_change: 'Retain the saved-state scenario',
       closure_checks: [
         { type: 'scenario_exists', scenario_id: 'S-001' },
         { type: 'ledger_binding_exists', coordinate_id: 'coord-1', scenario_id: 'S-001' },
-        { type: 'source_ref_exists', source_ref: 'sources/jira.md' },
+        { type: 'source_ref_exists', source_ref: SOURCE_REF },
         { type: 'matrix_row_covered', coordinate_id: 'coord-1' },
         { type: 'journey_chain_exists', scenario_id: 'S-001' },
         { type: 'text_contains', text: 'saved state' },
       ],
     }
     const artifacts = {
-      spine: { coordinates: [{ coordinate_id: 'coord-1', risk_ids: ['RISK-001'], source_refs: ['sources/jira.md'] }] },
-      ledger: { coordinates: [{ coordinate_id: 'coord-1', disposition: 'covered', scenario_ids: ['S-001'], source_refs: ['sources/jira.md'], risk_ids: ['RISK-001'], execution_route: 'Library', observable_oracle: 'saved state' }], risks: [{ risk_id: 'RISK-001', scenario_ids: ['S-001'] }] },
+      spine: { coordinates: [{ coordinate_id: 'coord-1', risk_ids: ['RISK-001'], source_refs: [SOURCE_REF] }] },
+      ledger: { coordinates: [{ coordinate_id: 'coord-1', disposition: 'covered', scenario_ids: ['S-001'], source_refs: [SOURCE_REF], risk_ids: ['RISK-001'], execution_route: 'Library', observable_oracle: 'saved state' }], risks: [{ risk_id: 'RISK-001', scenario_ids: ['S-001'] }] },
       matrixInventory: { coordinates: [{ coordinate_id: 'coord-1' }], blocking_source_gaps: [] },
       matrixCoverage: { coordinate_ids: ['coord-1'] }, finalScenarioIds: ['S-001'], journeyScenarioIds: ['S-001'], finalText: 'observable saved state',
       audits: { coverage: { status: 'blocking', findings: [finding] }, xf: { status: 'pass', findings: [] }, checkpoint: { status: 'pass', findings: [] }, quality: { status: 'pass', findings: [] } },

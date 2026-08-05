@@ -1,6 +1,13 @@
 const list = (value) => Array.isArray(value) ? value : []
 const string = (value) => typeof value === 'string' && value.trim().length > 0
 const ownArray = (row, field) => Object.hasOwn(row ?? {}, field) && Array.isArray(row[field])
+const stringArray = (value) => Array.isArray(value) && value.every(string)
+const sourceRef = (value) => {
+  if (!string(value) || /[<>]/.test(value)) return false
+  const match = value.match(/^sources\/([^#\r\n]+)#[^#\r\n]+$/)
+  return Boolean(match) && match[1].split('/').every((segment) => segment && !['.', '..'].includes(segment))
+}
+const sourceRefs = (value) => Array.isArray(value) && value.length > 0 && value.every(sourceRef)
 const same = (left, right) => JSON.stringify(left) === JSON.stringify(right)
 const CLOSURE_FIELDS = Object.freeze({
   scenario_exists: ['scenario_id'], ledger_binding_exists: ['coordinate_id', 'scenario_id'],
@@ -21,26 +28,39 @@ const markdownViolation = (outputs, name) => markdownBody(outputs, name)
   : [`${name} body is empty`]
 
 const validSpineRow = (row) => string(row?.coordinate_id)
-  && list(row?.risk_ids).length > 0
-  && list(row?.source_refs).length > 0
+  && stringArray(row?.risk_ids) && row.risk_ids.length > 0
+  && sourceRefs(row?.source_refs)
   && ownArray(row, 'declared_interactions')
   && ownArray(row, 'boundary_values')
 
+const validSpineRisk = (row) => string(row?.risk_id)
+  && ['P0', 'P1', 'P2', 'P3'].includes(row?.priority)
+  && string(row?.statement)
+  && sourceRefs(row?.source_refs)
+
 const spineViolations = (outputs) => {
-  const rows = list(outputs['coverage_spine.json']?.coordinates)
+  const spine = outputs['coverage_spine.json']
+  const rows = list(spine?.coordinates)
+  const risks = list(spine?.risks)
   return [
     ...version(outputs, 'coverage_spine.json', 'coverage_spine_schema_version'),
     ...(rows.length > 0 && rows.every(validSpineRow)
-      ? [] : ['coverage_spine coordinate requires coordinate_id, risk_ids, and source_refs']),
+      ? [] : ['coverage_spine coordinates must be non-empty and use the normative coordinate schema']),
+    ...(risks.length > 0 && risks.every(validSpineRisk)
+      ? [] : ['coverage_spine risks must be non-empty and use the normative risk schema']),
+    ...(Object.hasOwn(spine ?? {}, 'authoritative_coordinates') ? ['coverage_spine authoritative_coordinates alias is forbidden; use coordinates'] : []),
+    ...(Object.hasOwn(spine ?? {}, 'risk_catalog') ? ['coverage_spine risk_catalog alias is forbidden; use risks'] : []),
     ...markdownViolation(outputs, 'coverage_spine.md'),
   ]
 }
 
 const validLedgerRow = (row) => string(row?.coordinate_id)
   && ['covered', 'not_applicable', 'deferred', 'blocked'].includes(row?.disposition)
-  && ownArray(row, 'source_refs') && ownArray(row, 'risk_ids') && ownArray(row, 'scenario_ids')
+  && sourceRefs(row?.source_refs) && stringArray(row?.risk_ids) && stringArray(row?.scenario_ids)
   && ownArray(row, 'declared_interactions') && ownArray(row, 'boundary_values')
   && string(row?.execution_route) && string(row?.observable_oracle)
+
+const validLedgerRisk = (row) => string(row?.risk_id) && stringArray(row?.scenario_ids)
 
 const ledgerViolations = (outputs, responsibility) => {
   const ledger = outputs['coverage_ledger.json']
@@ -51,7 +71,7 @@ const ledgerViolations = (outputs, responsibility) => {
     ...version(outputs, 'coverage_ledger.json', 'coverage_ledger_schema_version'),
     ...version(outputs, 'matrix_coverage.json', 'matrix_coverage_schema_version'),
     ...(coordinates.length > 0 && risks.length > 0 ? [] : ['coverage ledger requires non-empty coordinates and risks']),
-    ...(coordinates.every(validLedgerRow) && risks.every((row) => string(row?.risk_id) && ownArray(row, 'scenario_ids'))
+    ...(coordinates.every(validLedgerRow) && risks.every(validLedgerRisk)
       ? [] : ['coverage ledger rows do not satisfy the normative coordinate/risk schema']),
     ...(ids.length > 0 && new Set(ids).size === ids.length && ids.every(string)
       ? [] : ['matrix coverage requires non-empty unique coordinate_ids']),
@@ -61,11 +81,12 @@ const ledgerViolations = (outputs, responsibility) => {
 }
 
 const validClosureCheck = (check) => CLOSURE_FIELDS[check?.type]?.every((field) => string(check[field])) === true
+  && (check?.type !== 'source_ref_exists' || sourceRef(check.source_ref))
 
 const validFinding = (finding) => string(finding?.finding_id)
   && string(finding?.severity)
-  && list(finding?.source_refs).length > 0
-  && list(finding?.ledger_refs).length > 0
+  && sourceRefs(finding?.source_refs)
+  && stringArray(finding?.ledger_refs) && finding.ledger_refs.length > 0
   && string(finding?.requested_change)
   && list(finding?.closure_checks).length > 0
   && finding.closure_checks.every(validClosureCheck)
@@ -100,7 +121,9 @@ const checkpointViolations = (outputs) => {
 const resolutionViolations = (outputs) => {
   const resolutions = outputs['finding_resolutions.json']?.resolutions
   const valid = Array.isArray(resolutions) && resolutions.every((row) => string(row?.finding_id)
-    && row?.status === 'resolved' && list(row?.final_plan_sections).length > 0 && list(row?.scenario_ids).length > 0)
+    && row?.status === 'resolved'
+    && stringArray(row?.final_plan_sections) && row.final_plan_sections.length > 0
+    && stringArray(row?.scenario_ids) && row.scenario_ids.length > 0)
   return [
     ...version(outputs, 'finding_resolutions.json', 'finding_resolutions_schema_version'),
     ...(valid ? [] : ['finding_resolutions.json resolutions must be an array']),

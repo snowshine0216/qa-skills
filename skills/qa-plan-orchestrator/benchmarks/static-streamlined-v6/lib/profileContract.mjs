@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto'
+import { buildGenerationPromptTemplates } from './prompts.mjs'
 
 export const SOURCE_SNAPSHOT_SHA256 = '494820dc299a3c01c3e8eb83c2763b0c89fc02c98fb65b392d1132f45ebe00d0'
 export const TEMPLATE_SHA256 = '7900a598e3ad481ff778be8ead61808513fa5a460f6db3741b28cf2ab1f8e3a2'
@@ -8,9 +9,9 @@ export const CALL_SEQUENCES = Object.freeze({
   'static-s6': Object.freeze(['coverage_spine', 'coverage_ledger', 'canonical_draft', 'coverage_xf_audit', 'checkpoint_quality_audit', 'final_refactor']),
 })
 export const PROFILE_IDENTITIES = Object.freeze({
-  'static-s4': Object.freeze({ profile_revision: 2, prompt_bundle_sha256: 'e59f82925774d904e3a5164a5a0c767ec12261db77e236d906ad90b8e8070bb7', matrix_registry_sha256: 'caf21a30f2be4bef6743d82a8ca7f21dbfd84f25fda5cf2fadb20f9120c0615d' }),
-  'static-s5': Object.freeze({ profile_revision: 2, prompt_bundle_sha256: '9b70b07e942bbc488f14e2fd9ade4d47f5abb42fdc227a1803087f154f3d64ed', matrix_registry_sha256: 'caf21a30f2be4bef6743d82a8ca7f21dbfd84f25fda5cf2fadb20f9120c0615d' }),
-  'static-s6': Object.freeze({ profile_revision: 2, prompt_bundle_sha256: '8e4ed01bfe784879b090d6b51ccb6322adf08aa8f4417d1d44d8de04ae398a69', matrix_registry_sha256: 'caf21a30f2be4bef6743d82a8ca7f21dbfd84f25fda5cf2fadb20f9120c0615d' }),
+  'static-s4': Object.freeze({ profile_revision: 3, prompt_bundle_sha256: '87d6e4ce387e5db72bf19669e1bc91f7fa32d5b2ed37c2f8d80a40f874e23d4e', matrix_registry_sha256: 'caf21a30f2be4bef6743d82a8ca7f21dbfd84f25fda5cf2fadb20f9120c0615d' }),
+  'static-s5': Object.freeze({ profile_revision: 3, prompt_bundle_sha256: '8aca390bd2e561dbe8243787ec4b389f8ba6a750a1162fa0c9ef8044cc54d26d', matrix_registry_sha256: 'caf21a30f2be4bef6743d82a8ca7f21dbfd84f25fda5cf2fadb20f9120c0615d' }),
+  'static-s6': Object.freeze({ profile_revision: 3, prompt_bundle_sha256: '383c30ccb2c2a1559baef5ef63031b86ba63aaad0f979bc0794042a78e3c0e93', matrix_registry_sha256: 'caf21a30f2be4bef6743d82a8ca7f21dbfd84f25fda5cf2fadb20f9120c0615d' }),
 })
 
 const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex')
@@ -23,11 +24,11 @@ const positiveInteger = (value) => Number.isInteger(value) && value > 0
 const hexDigest = (value) => /^[a-f0-9]{64}$/.test(value)
 const profileFields = Object.freeze(['profile_schema_version', 'profile_id', 'profile_revision', 'cohort_generation', 'call_sequence', 'call_budget', 'source_snapshot_sha256', 'template_sha256', 'prompt_bundle_sha256', 'matrix_registry_version', 'matrix_registry_sha256', 'profile_sha256'])
 
-export function canonicalPromptBundle(callSequence, prompts) {
+export function canonicalPromptBundle(callSequence, promptTemplates) {
   return Buffer.concat(callSequence.flatMap((call) => {
-    const prompt = prompts[call]
-    if (typeof prompt !== 'string') throw new Error(`missing prompt: ${call}`)
-    return [Buffer.from(`${call.length}:${call}\n`), Buffer.from(`${Buffer.byteLength(prompt)}:${prompt}\n`)]
+    const template = promptTemplates[call]
+    if (typeof template !== 'string') throw new Error(`missing prompt template: ${call}`)
+    return [Buffer.from(`${call.length}:${call}\n`), Buffer.from(`${Buffer.byteLength(template)}:${template}\n`)]
   }))
 }
 
@@ -36,17 +37,29 @@ export function profileSha256(profile) {
   return sha256(stableJson(identity))
 }
 
-export function buildProfile({ profileId, profileRevision, cohortGeneration, prompts, matrixRegistryBytes }) {
+export function buildProfile({
+  profileId, profileRevision, cohortGeneration, prompts, promptTemplates, matrixRegistryBytes,
+}) {
   const callSequence = CALL_SEQUENCES[profileId]
   if (!callSequence) throw new Error(`unknown profile: ${profileId}`)
+  const templates = promptTemplates ?? buildGenerationPromptTemplates(callSequence, prompts)
   const profile = {
     profile_schema_version: 1, profile_id: profileId, profile_revision: profileRevision, cohort_generation: cohortGeneration,
     call_sequence: Object.freeze([...callSequence]), call_budget: callSequence.length,
     source_snapshot_sha256: SOURCE_SNAPSHOT_SHA256, template_sha256: TEMPLATE_SHA256,
-    prompt_bundle_sha256: sha256(canonicalPromptBundle(callSequence, prompts)), matrix_registry_version: 1,
+    prompt_bundle_sha256: sha256(canonicalPromptBundle(callSequence, templates)), matrix_registry_version: 1,
     matrix_registry_sha256: sha256(matrixRegistryBytes),
   }
   return Object.freeze({ ...profile, profile_sha256: profileSha256(profile) })
+}
+
+export function validateProfilePromptBundle(profile, promptTemplates) {
+  try {
+    const digest = sha256(canonicalPromptBundle(profile?.call_sequence ?? [], promptTemplates ?? {}))
+    return digest === profile?.prompt_bundle_sha256 ? [] : ['runtime prompt template bundle digest mismatch']
+  } catch (error) {
+    return [`runtime prompt template bundle is invalid: ${error.message}`]
+  }
 }
 
 export function validateProfile(profile) {

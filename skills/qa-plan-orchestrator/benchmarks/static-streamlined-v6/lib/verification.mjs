@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { validateOutputSet, validateRunArtifacts } from './artifactContracts.mjs'
 import { validateFinalPlan } from './planValidation.mjs'
 import { validateManifestIdentity, validateManifestInputs, validateRenderedPrompt } from './manifestContract.mjs'
-import { validateProfile } from './profileContract.mjs'
+import { validateProfile, validateProfilePromptBundle } from './profileContract.mjs'
 import { validatePinnedInputs } from './pinnedInputs.mjs'
 import { readJson, refreshReport, sha256, writeJson } from './runContext.mjs'
 import { analystPredicates, scoreAnalyst } from './scoring.mjs'
@@ -120,14 +120,16 @@ function traceContract(trace, expectedCalls) {
 }
 
 export async function verifyRun(runDir) {
-  const [run, task, profile, trace] = await Promise.all([
+  const [run, task, profile, trace, promptTemplates] = await Promise.all([
     readJson(join(runDir, 'run.json')), readJson(join(runDir, 'task.json')),
     readJson(join(runDir, 'profile.json')), traceRows(runDir),
+    readJson(join(runDir, 'prompt_templates.json')),
   ])
   const verifiedSnapshot = await validateRuntimeSourceSnapshotIdentity(runDir, { profile, run })
   const evaluation = await verifyEvaluations(runDir, task)
   const violations = [
-    ...validateProfile(profile), ...await validatePinnedInputs(runDir, run), ...validateStaticWorkflow(profile, task.static_state),
+    ...validateProfile(profile), ...validateProfilePromptBundle(profile, promptTemplates),
+    ...await validatePinnedInputs(runDir, run), ...validateStaticWorkflow(profile, task.static_state),
     ...verifiedSnapshot.violations,
     ...(task.invalid ? ['trial is marked invalid'] : []),
     ...(task.pending_action || task.pending_evaluation ? ['a call remains pending'] : []),
