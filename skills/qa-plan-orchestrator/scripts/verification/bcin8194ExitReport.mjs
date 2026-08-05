@@ -1,5 +1,8 @@
+import { CODEX_MODEL_FAMILY_ALIASES } from '../../../../lib/run-trace/agentRegistry.mjs'
+
 const check = (id, ok, detail) => ({ id, ok, detail })
 const nonEmpty = (value) => typeof value === 'string' && value.trim() !== ''
+const allowedCodexModels = new Set(CODEX_MODEL_FAMILY_ALIASES)
 
 function finalizedRun(snapshot) {
   const run = snapshot.report?.run || {}
@@ -66,6 +69,33 @@ function phase1Models(snapshot) {
   )
 }
 
+function receiptProvenance(snapshot) {
+  const required = new Set(Array.isArray(snapshot.receiptProtocolCallIds) ? snapshot.receiptProtocolCallIds : [])
+  const inspectionFailures = Array.isArray(snapshot.receiptProtocolInspectionFailures)
+    ? snapshot.receiptProtocolInspectionFailures
+    : []
+  const completed = (snapshot.report?.llm_calls || []).filter((row) => (
+    row.lifecycle === 'completed' && required.has(row.call_id)
+  ))
+  const invalid = completed.filter((row) => (
+    row.model_source !== 'dispatch_receipt'
+    || row.runtime !== 'codex'
+    || row.receipt_status !== 'validated'
+    || row.model?.measurable !== true
+    || !nonEmpty(String(row.model?.value ?? ''))
+    || !allowedCodexModels.has(String(row.model?.value ?? ''))
+  ))
+  return check(
+    'receipt-provenance',
+    inspectionFailures.length === 0 && invalid.length === 0,
+    inspectionFailures.length > 0
+      ? inspectionFailures.map((row) => `${row.callId}: ${row.reason}`).join('; ')
+      : invalid.length === 0
+      ? `${completed.length}/${completed.length} completed receipt-aware calls validated their parent receipt`
+      : `missing or invalid parent receipt for ${invalid.map((row) => row.call_id).join(', ')}`,
+  )
+}
+
 function timingProvenance(snapshot) {
   const attempts = (snapshot.report?.stages || []).flatMap((stage) => stage.attempts || [])
   const measured = attempts.filter((attempt) => Number.isFinite(attempt.duration_ms))
@@ -99,6 +129,6 @@ function attemptCeiling(snapshot) {
 export function reportChecks(snapshot) {
   return [
     reportLinks(snapshot), phaseParams(snapshot), codexModels(snapshot), finalizedRun(snapshot),
-    phase1Models(snapshot), timingProvenance(snapshot), attemptCeiling(snapshot),
+    phase1Models(snapshot), receiptProvenance(snapshot), timingProvenance(snapshot), attemptCeiling(snapshot),
   ]
 }

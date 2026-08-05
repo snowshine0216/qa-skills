@@ -26,7 +26,6 @@
 import { readFile } from 'node:fs/promises'
 import { nowIso } from '../../../../../lib/json-io.mjs'
 import { appendTrace } from '../../../../../lib/run-trace/writer.mjs'
-import { resolveAgentModel, resolveRuntimeAgentModel } from '../../../../../lib/run-trace/agentRegistry.mjs'
 import {
   buildLlmCompletion,
   buildLlmDispatch,
@@ -36,6 +35,7 @@ import {
   usageSidecarPath,
 } from '../../../../../lib/run-trace/llm.mjs'
 import { resolveTraceAttempt } from '../workflowState/phaseLifecycle.mjs'
+import { resolveLlmModel } from './llmModelResolution.mjs'
 import { recordStep } from './stepTrace.mjs'
 
 export const PROMPT_SIDECAR_STEP = 'prompt_sidecar'
@@ -47,38 +47,12 @@ function warn(runDir, detail) {
   console.log(`WARN [run-trace] ${runDir}: llm record not written (${detail})`)
 }
 
-// The identity both processes compute independently and identically. The
-// attempt comes from resolveTraceAttempt — the open cost event run.sh wrote —
-// never from a counter invented here, or the llm rows would not join the stage
-// rows they belong to.
-async function usesReceiptProtocol(manifestPath, outputFile) {
-  const text = await readIfPresent(manifestPath)
-  if (text === null) return false
-  try {
-    return JSON.parse(text).requests?.some((request) => {
-      const args = request?.openclaw?.args
-      return args?.output_file === outputFile && typeof args?.dispatch_receipt_path === 'string'
-    }) === true
-  } catch { return false }
-}
-
-async function resolveModel(call) {
-  if (!await usesReceiptProtocol(call.manifestPath, call.outputFile)) {
-    return { ...resolveAgentModel(call.agentName), receiptWarning: null }
-  }
-  const resolved = await resolveRuntimeAgentModel({
-    agentId: call.agentId,
-    agentName: call.agentName,
-    outputPath: call.outputFile,
-    runtime: call.runtime ?? process.env.SUBAGENT_RUNTIME ?? null,
-  })
-  return { model: resolved.model, modelSource: resolved.modelSource, receiptWarning: resolved.warning }
-}
-
-async function identify(runDir, { phaseId, agentId, agentName, outputFile, manifestPath, callId, runtime }) {
+async function identify(runDir, {
+  phaseId, agentId, agentName, outputFile, receiptOutputFile, manifestPath, callId, runtime,
+}) {
   const attempt = await resolveTraceAttempt(runDir, phaseId)
-  const { model, modelSource, receiptWarning } = await resolveModel({
-    agentId, agentName, outputFile, manifestPath, runtime,
+  const { model, modelSource, runtime: attestedRuntime, receiptRequired, receiptStatus, receiptWarning } = await resolveLlmModel({
+    agentId, agentName, outputFile, receiptOutputFile, manifestPath, runtime,
   })
   return {
     stage: phaseId,
@@ -87,9 +61,13 @@ async function identify(runDir, { phaseId, agentId, agentName, outputFile, manif
     // call whose id the dispatching process already minted — re-deriving it
     // there would risk two spellings of one call.
     callId: callId ?? deriveCallId({ stage: phaseId, attempt, agentId, outputPath: outputFile }),
+    agentId: agentId ?? null,
     agentName: agentName ?? null,
     model,
     modelSource,
+    runtime: attestedRuntime,
+    receiptRequired,
+    receiptStatus,
     manifestPath: manifestPath ?? null,
     timestamp: nowIso(),
     receiptWarning,

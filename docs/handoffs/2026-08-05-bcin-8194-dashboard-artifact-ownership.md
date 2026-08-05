@@ -8,16 +8,16 @@ Fix the error-analysis dashboard so every BCIN-8194 artifact is shown under its 
 
 - Plan: `docs/superpowers/plans/2026-08-05-bcin-8194-dashboard-artifact-ownership.md`
 - Landed: **Stage 1 — Producer ownership and historical projection** via PR [#642](https://github.com/xuyin_mstr/qa-skills/pull/642), merge commit `1d2c7e6110f81229fad50ce472a3c7f635f71bd2`.
-- In progress: **Stage 2 — Forward declarations and relocation truth**
-  - Milestone: "New traces declare every requested artifact at the producing boundary, all Phase 6 internal rounds remain visible, and rejected Phase 5a outputs render as relocated instead of missing."
-- Remaining after that: Stage 3 — Receipt-attested runtime and verification
+- Landed: **Stage 2 — Forward declarations and relocation truth** via PR [#644](https://github.com/xuyin_mstr/qa-skills/pull/644), merge commit `2e4bef9bb5aa22874be74b0f5ba89def4a7b34c1`.
+- Verified, delivery pending: **Stage 3 — Receipt-attested runtime and verification**
 - Integration branch: direct sequential PRs to `main` by explicit operator instruction; worktree kept at `/Users/xuyin/.codex/worktrees/e338/qa-skills`.
 
 ## Branch + PR
 
-- Branch: `codex/bcin-8194-dashboard-artifact-ownership-s2`
+- Branch: `codex/bcin-8194-dashboard-artifact-ownership-s3`
 - Stage 1 PR: [#642](https://github.com/xuyin_mstr/qa-skills/pull/642), merged into `main` at `1d2c7e6110f81229fad50ce472a3c7f635f71bd2`.
-- Stage 2 PR: [#644](https://github.com/xuyin_mstr/qa-skills/pull/644), verified and ready to merge.
+- Stage 2 PR: [#644](https://github.com/xuyin_mstr/qa-skills/pull/644), merged into `main` at `2e4bef9bb5aa22874be74b0f5ba89def4a7b34c1`.
+- Stage 3 branch: `codex/bcin-8194-dashboard-artifact-ownership-s3`; all implementation and verification gates pass, PR creation/merge remains.
 
 ## Environment & ports
 
@@ -46,11 +46,20 @@ Fix the error-analysis dashboard so every BCIN-8194 artifact is shown under its 
 - [x] Independent pre-landing reviews — code review PASS, silent-failure review PASS, adversarial review PASS.
 - [x] Live archived API — `source:on_disk`, completeness pass, 196 artifacts, zero undeclared, zero missing, six Phase 5a sources relocated, Phase 6 audits r1/r2/r3 present, requested Phase 7 companions owned, and 12 Figma frames attached to Phase 0.
 - [x] Final Stage 2 browser evidence — `output/playwright/bcin-8194-dashboard-artifact-ownership/s2-final-phase5a-relocations.png`, `s2-final-phase7-outputs.png`, and `s2-final-mobile-relocation.png`; console reported zero errors and warnings.
+- [x] Stage 2 landed directly in `main` through PR #644 at merge commit `2e4bef9bb5aa22874be74b0f5ba89def4a7b34c1`.
+- [x] Stage 3 focused regression — 700 tests passed across 16 files.
+- [x] Stage 3 architecture gates — trace ratchet passed with 32 calls across 17 modules and zero improvable entries; QPO ratchet reported no regressions.
+- [x] Stage 3 full repository gate — 17,919 Vitest tests passed with 12 skipped; 12 isolation suites passed; 151 Bats checks passed with 2 skipped; 13 cleanup checks passed.
+- [x] Stage 3 independent reviews — code review PASS and adversarial receipt-bypass review PASS.
+- [x] The archived-run acceptance command returned `{ "ok": true, "failures": [] }` against `output/verification/bcin-8194-dashboard-artifact-ownership/archived-run-detail.json`.
+- [x] One native `qa-reviewer` Codex dispatch wrote its parent-attested receipt before output publication. The live API reports `model: gpt-5.6-sol`, `runtime: codex`, `receipt_required: true`, `model_source: dispatch_receipt`, and `receipt_status: validated`.
+- [x] Historical Phase 6 attempt 3 remains `unknown_runtime` in the API and renders `dispatch receipt missing · model unknown`; no model was reconstructed from current profiles.
+- [x] Stage 3 visual evidence — `output/playwright/bcin-8194-dashboard-artifact-ownership/s3-desktop-complete.png`, `s3-mobile-complete.png`, `s3-historical-runtime-unknown.png`, and `s3-runtime-provenance.png`; final console count was zero errors and zero warnings.
 
 ## Remaining (ordered)
 
-- [ ] Complete pre-landing review, full repository gate, and merge Stage 2 directly into `main`.
-- [ ] Branch from the Stage 2 merge and execute Stage 3 runtime receipt enforcement and the minimal real Codex dispatch.
+- [ ] Create and merge the verified Stage 3 PR directly into `main`.
+- [ ] Restart port 4317 from the landed revision and verify the exact archived run one final time.
 
 ## Deviations
 
@@ -71,9 +80,11 @@ Fix the error-analysis dashboard so every BCIN-8194 artifact is shown under its 
 - The final Stage 2 browser session reported no console errors or warnings.
 - Stage 2 preserves `.rejected-*` lineage; the archived dashboard now shows all six Phase 5a source paths as `relocated/rejected` with exact destinations.
 - Historical projection is limited to finalized runs carrying an exact valid four-part `version_at_start` at or before `0.16.20.0`; active, unstamped, malformed-version, and `0.16.21.0+` runs must rely on trace declarations.
+- Fresh receipt intent is persisted in trace evidence as `receipt_required`. Its fold lattice is `true > null > false`, so a later mutable manifest cannot downgrade a receipt-aware dispatch. Exit verification reads this durable marker and does not reinterpret the manifest at verification time.
+- Mock/temp evidence is sufficient for deterministic ownership, reducer, and verifier invariants, but not for the parent/runtime receipt handshake. The real minimal dispatch and immutable archive acceptance close those two boundaries; a full QPO rerun is intentionally unnecessary.
 
 ## Next command to run
 
 ```bash
-git status --short && git diff --check
+git diff --check && git status --short
 ```
