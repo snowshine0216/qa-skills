@@ -22,7 +22,13 @@ export function artifactStateTag(ctx, artifact) {
 
 export function artifactApplicabilityText(ctx, artifact) {
   const causality = artifact.causality || {}
+  const ownership = artifact.origin === 'producer-attributed'
+    ? 'producer-attributed (historical): ' + (artifact.ownership_reason || artifact.ownership_source || 'producer contract')
+    : artifact.origin === 'run-system'
+      ? 'run-system metadata: ' + (artifact.ownership_reason || 'not a phase deliverable')
+      : null
   return [
+    ownership,
     artifact.artifact_state_source ? 'state source: ' + artifact.artifact_state_source : null,
     artifact.applicability_reason ? 'reason: ' + artifact.applicability_reason : null,
     artifact.activation_condition || causality.activation_condition

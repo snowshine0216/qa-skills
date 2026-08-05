@@ -252,6 +252,80 @@ describe('GET /api/run/:skill/:feature/:runId', () => {
   it('404s an unknown run', async () => {
     expect((await get(`/api/run/${SKILL}/${FEATURE}/20260101T000000Z-00000000`)).status).toBe(404)
   })
+
+  it('projects QPO producer ownership through the real API boundary', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'run-dashboard-ownership-'))
+    const feature = 'BCIN-8194'
+    const runId = '20260804T150842Z-d00df121'
+    const ownedRunDir = join(root, 'output', SKILL, feature, 'runs', runId)
+    const stage = (phase, index) => ({
+      gate: `gate_${phase}`,
+      stage: phase,
+      index,
+      post_completion: false,
+      ran: true,
+      outcome: 'closed',
+      attempts: [{
+        attempt: 1,
+        key: `${phase}::1`,
+        outcome: 'closed',
+        traced: true,
+        opened_at: null,
+        ended_at: null,
+        duration_ms: null,
+        steps: { ok: 1, failed: 0, skipped: 0 },
+        gates: { pass: 1, fail: 0, not_yet_evaluated: 0 },
+        artifacts: { declared_in: 0, declared_out: 0, missing_out: 0 },
+        llm_calls: { total: 0, without_output: 0 },
+      }],
+    })
+    mkdirSync(join(ownedRunDir, 'context', 'figma_frames'), { recursive: true })
+    writeFileSync(join(ownedRunDir, 'context', 'figma_frames', 'frame.png'), 'png', 'utf8')
+    writeFileSync(join(ownedRunDir, 'context', 'phase5a_round_feedback.md'), 'feedback', 'utf8')
+    writeFileSync(join(ownedRunDir, 'context', `risk_traceability_${feature}.json`), JSON.stringify({ phase: 'phase6' }), 'utf8')
+    writeFileSync(join(ownedRunDir, 'qa_execution_contract.json'), '{}', 'utf8')
+    writeFileSync(join(ownedRunDir, 'unknown.bin'), 'unknown', 'utf8')
+    writeFileSync(join(ownedRunDir, 'run_report.json'), JSON.stringify({
+      report_schema_version: 1,
+      generated_at: '2026-08-04T17:08:09.000Z',
+      run: {
+        skill: SKILL,
+        feature,
+        run_id: runId,
+        status: 'finalized',
+        provenance: { version_at_start: '0.16.12.0' },
+      },
+      stages: ['phase0', 'phase5a', 'phase6', 'phase7'].map(stage),
+      units: [],
+      artifacts: [],
+      llm_calls: [],
+      errors: { failed_stages: [], gate_failures: [], steps_by_path: [] },
+      metrics: {},
+      completeness: { verdict: 'pass', evaluated: true, reason: null, violations: [] },
+      trace_health: { lines_total: 0, unparsable_lines: 0, write_failures: [] },
+    }), 'utf8')
+
+    const isolated = startServer({ mainRoot: root, port: 0, floor: null })
+    try {
+      await new Promise((resolve) => isolated.once('listening', resolve))
+      const response = await fetch(`http://127.0.0.1:${isolated.address().port}/api/run/${SKILL}/${feature}/${runId}`)
+      const { detail } = await response.json()
+      const ownerOf = (relPath) => detail.artifacts.find((row) => row.rel_path === relPath)
+      const phaseOutputs = (phase) => detail.phases.find((row) => row.stage === phase).artifacts.out
+
+      expect(response.status).toBe(200)
+      expect(ownerOf('context/figma_frames/frame.png')).toMatchObject({ origin: 'producer-attributed' })
+      expect(phaseOutputs('phase0')).toEqual([])
+      expect(detail.phases.find((row) => row.stage === 'phase0').artifacts.in.map((row) => row.name)).toContain('frame.png')
+      expect(ownerOf('context/phase5a_round_feedback.md').touched_by[0].key).toBe('phase5a::1')
+      expect(ownerOf(`context/risk_traceability_${feature}.json`).touched_by[0].key).toBe('phase6::1')
+      expect(phaseOutputs('phase7').map((row) => row.name)).toContain('qa_execution_contract.json')
+      expect(ownerOf('unknown.bin').origin).toBe('undeclared')
+    } finally {
+      await new Promise((resolve) => isolated.close(resolve))
+      rmSync(root, { recursive: true, force: true })
+    }
+  })
 })
 
 // The consolidated view. Until this route existed, an annotation was only

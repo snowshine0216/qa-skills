@@ -37,6 +37,11 @@ describe('skillProfile', () => {
     expect(skillProfile('qa-browser-test').costEvents).toBe('events.jsonl')
   })
 
+  it('registers historical artifact ownership only for qa-plan-orchestrator', () => {
+    expect(skillProfile('qa-plan-orchestrator').resolveArtifactOwnership).toBeTypeOf('function')
+    expect(skillProfile('qa-browser-test').resolveArtifactOwnership).toBeUndefined()
+  })
+
   it.each(REGISTERED)('%s documents every stage it reserves', (skill) => {
     const { pipeline, phaseNotes } = skillProfile(skill)
     const undocumented = pipeline.filter((entry) => !phaseNotes[entry.gate]).map((entry) => entry.stage)

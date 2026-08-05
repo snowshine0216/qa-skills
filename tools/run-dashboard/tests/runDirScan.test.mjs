@@ -67,6 +67,37 @@ describe('scanRunDir', () => {
     expect(scanRunDir(root).files).toEqual(scanRunDir(root).files)
   })
 
+  it('attaches ownership supplied by the caller without learning a skill contract', () => {
+    const resolveOwnership = ({ rel_path: relPath }) => relPath === 'trace.jsonl'
+      ? { owner: null, role: 'run_system', source: 'producer_contract' }
+      : null
+    const { files } = scanRunDir(root, { resolveOwnership })
+
+    expect(files.find((file) => file.rel_path === 'trace.jsonl').ownership).toEqual({
+      owner: null,
+      role: 'run_system',
+      source: 'producer_contract',
+    })
+    expect(files.find((file) => file.rel_path === 'task.json')).not.toHaveProperty('ownership')
+  })
+
+  it('keeps walking when a caller ownership resolver fails for one file', () => {
+    const { files, errors } = scanRunDir(root, {
+      resolveOwnership: ({ rel_path: relPath }) => {
+        if (relPath === 'task.json') throw new Error('bad metadata')
+        return null
+      },
+    })
+
+    expect(files.map((file) => file.rel_path)).toContain('task.json')
+    expect(errors).toContainEqual(expect.objectContaining({ code: 'OWNERSHIP_RESOLUTION_FAILED' }))
+  })
+
+  it('records a useful message when an ownership resolver throws a primitive', () => {
+    const { errors } = scanRunDir(root, { resolveOwnership: () => { throw 'bad metadata' } })
+    expect(errors[0]).toMatchObject({ code: 'OWNERSHIP_RESOLUTION_FAILED', message: 'bad metadata' })
+  })
+
   it('answers an empty listing for a directory that does not exist, with the errno', () => {
     const { files, errors } = scanRunDir(join(root, 'nope'))
     expect(files).toEqual([])

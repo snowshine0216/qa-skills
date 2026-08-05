@@ -54,7 +54,11 @@ const isDirectory = (entry) => entry.isDirectory()
  * case, so a file that vanishes between readdir and stat is expected, not
  * exceptional.
  */
-export function scanRunDir(runDir, { maxDepth = MAX_DEPTH, maxEntries = MAX_ENTRIES } = {}) {
+export function scanRunDir(runDir, {
+  maxDepth = MAX_DEPTH,
+  maxEntries = MAX_ENTRIES,
+  resolveOwnership = () => null,
+} = {}) {
   const files = []
   const errors = []
   let truncated = null
@@ -99,12 +103,23 @@ export function scanRunDir(runDir, { maxDepth = MAX_DEPTH, maxEntries = MAX_ENTR
       try {
         const stats = statSync(full)
         if (!stats.isFile()) continue
-        files.push({
+        const file = {
           path: full,
           rel_path: relative(runDir, full).split(sep).join('/'),
           bytes: stats.size,
           mtime: new Date(stats.mtimeMs).toISOString(),
-        })
+        }
+        try {
+          const ownership = resolveOwnership(file)
+          files.push(ownership ? { ...file, ownership } : file)
+        } catch (error) {
+          files.push(file)
+          errors.push({
+            dir: full,
+            code: 'OWNERSHIP_RESOLUTION_FAILED',
+            message: error instanceof Error ? error.message : String(error),
+          })
+        }
       } catch (error) {
         errors.push({ dir: full, code: error.code ?? 'UNKNOWN', message: error.message })
       }
