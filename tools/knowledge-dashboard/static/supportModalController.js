@@ -1,4 +1,5 @@
 import { openModal } from './viewState.js'
+import { clearOperationError, setOperationError } from './operationState.js'
 
 const errorMessage = error => error instanceof Error ? error.message : String(error)
 const replaceTopModal = (state, modal) => ({ ...state, modalStack: [...state.modalStack.slice(0, -1), modal] })
@@ -19,12 +20,13 @@ export const createSupportModalController = ({ api, getState, setState, draw, ac
   const activate = (trigger, initialFocus) => activateModal({
     dialog: document.querySelector('[role="dialog"]'), initialFocus, trigger, scrollY: window.scrollY,
   })
-  const open = (trigger, modal, initialFocus = '#modal-close') => {
-    commit(openModal(getState(), { ...modal, triggerId: trigger.id, scrollY: window.scrollY }))
+  const open = (trigger, modal, initialFocus = '#modal-close', source = '') => {
+    const state = source ? clearOperationError(getState(), source) : getState()
+    commit(openModal(state, { ...modal, triggerId: trigger.id, scrollY: window.scrollY }))
     activate(trigger, initialFocus)
   }
-  const openAsync = async (trigger, load, toModal) => {
-    try { open(trigger, toModal(await load())) } catch (error) { commit({ ...getState(), error: errorMessage(error) }) }
+  const openAsync = async (source, trigger, load, toModal) => {
+    try { open(trigger, toModal(await load()), '#modal-close', source) } catch (error) { commit(setOperationError(getState(), source, error)) }
   }
 
   const saveEvaluationDraft = async () => {
@@ -53,8 +55,8 @@ export const createSupportModalController = ({ api, getState, setState, draw, ac
 
   return Object.freeze({
     showHelp: trigger => open(trigger, { id: 'help' }),
-    showReference: (trigger, id) => openAsync(trigger, () => api.reference(id), reference => ({ id: 'reference', reference })),
-    showEvaluationCase: (trigger, id) => openAsync(trigger, () => api.evaluationCase(id), dossier => ({ id: 'evaluation-case', dossier })),
+    showReference: (trigger, id) => openAsync('support:reference', trigger, () => api.reference(id), reference => ({ id: 'reference', reference })),
+    showEvaluationCase: (trigger, id) => openAsync('support:evaluation-case', trigger, () => api.evaluationCase(id), dossier => ({ id: 'evaluation-case', dossier })),
     showEvaluationDraft: (trigger, caseId) => {
       const source = getState().evaluationCatalog.cases.find(item => item.case_id === caseId)
       open(trigger, { id: 'evaluation-draft', draft: draftFrom(source), editing: Boolean(source), triggerId: trigger.id || 'add-evaluation-case' }, '#eval-draft-case_id')

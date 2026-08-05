@@ -7,6 +7,7 @@ import { render } from './render.js'
 import { createSupportModalController } from './supportModalController.js'
 import { applyTheme, nextTheme, readThemePreference, writeThemePreference } from './theme.js'
 import { closeTopModal, createInitialState, deriveViewState, isInventorySearchShortcut, openModal } from './viewState.js'
+import { clearOperationError, setOperationError } from './operationState.js'
 
 const node = document.querySelector('#app')
 let state = createInitialState(readThemePreference(globalThis))
@@ -25,8 +26,10 @@ const toggleTheme = () => {
   writeThemePreference(globalThis, theme)
   transition({ theme })
 }
-const protect = async operation => {
-  try { state.error = ''; await operation() } catch (error) { state.error = error.message } finally { draw() }
+const protect = async (source, operation) => {
+  const started = clearOperationError(state, source)
+  if (started !== state) { state = started; draw() }
+  try { await operation(); state = clearOperationError(state, source) } catch (error) { state = setOperationError(state, source, error) } finally { draw() }
 }
 const artifactController = createArtifactModalController({
   api, getState: () => state, setState: next => { state = next }, draw, activateModal,
@@ -45,7 +48,7 @@ const focusInventorySearch = () => {
   document.querySelector('#inventory-search')?.focus({ preventScroll: true })
 }
 
-const retrieve = async () => protect(async () => { state.retrieval = await api.retrieve({ query: state.retrievalQuery, limit: state.retrievalLimit }) })
+const retrieve = async () => protect('app:retrieve', async () => { state = { ...state, retrieval: await api.retrieve({ query: state.retrievalQuery, limit: state.retrievalLimit }) } })
 
 const dismissModal = () => {
   if (!state.modalStack.length) return
@@ -83,7 +86,7 @@ node.addEventListener('click', event => {
   if (action === 'release-filter') return transition({ releaseFilter: button.dataset.filter })
   if (action === 'reset-release-filter') return transition({ releaseSearch: '', releaseFilter: 'all' })
   if (action === 'page') { state.page = state.release.pages.find(page => page.page_id === button.dataset.id); state.preview = null; draw(); return }
-  if (action === 'artifact') return protect(async () => artifactController.selectPreview(button.dataset.id))
+  if (action === 'artifact') return protect('app:legacy-preview', async () => artifactController.selectPreview(button.dataset.id))
   if (action === 'review-bundle') return transition({ selectedBundle: state.bundles.find(bundle => bundle.bundle_id === button.dataset.id), reviewReason: '', glossaryPreview: null })
   if (action === 'bundle-approve') return governanceController.decideBundle('approve')
   if (action === 'bundle-reject') return governanceController.decideBundle('reject')

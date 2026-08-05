@@ -12,7 +12,7 @@ export const createInitialState = theme => ({
   glossaryDraft: { action: 'insert', abbreviation: '', expansion: '', reason: '' },
   glossaryPreview: null, journey: [], journeyFilters: { type: '', run: '', artifact: '' },
   activityType: '', activityQuery: '',
-  message: '', error: '',
+  message: '', error: '', errorSource: '',
 })
 
 export const openModal = (state, modal) => ({ ...state, modalStack: [...(state.modalStack ?? []), { ...modal }] })

@@ -1,14 +1,25 @@
 import { clearOperationError, setOperationError } from './operationState.js'
 
 const replaceById = (items, value) => [value, ...items.filter(item => item.run_id !== value.run_id)]
+const SOURCES = Object.freeze({
+  load: 'jobs:load', syncPoll: 'jobs:sync-poll', evaluationPoll: 'jobs:evaluation-poll',
+  evaluationRun: 'jobs:evaluation-run', syncRun: 'jobs:sync-run', syncScan: 'jobs:sync-scan',
+  syncStart: 'jobs:sync-start', syncResume: 'jobs:sync-resume', syncRetry: 'jobs:sync-retry',
+  evaluationCase: 'jobs:evaluation-case', evaluationArtifact: 'jobs:evaluation-artifact',
+  evaluationRefresh: 'jobs:evaluation-refresh', evaluationStart: 'jobs:evaluation-start',
+})
 
 export const createDashboardJobsController = ({ api, getState, setState, draw, setTimer = setTimeout, clearTimer = clearTimeout }) => {
   let syncTimer
   let evaluationTimer
   const commit = next => { setState(next); draw() }
-  const succeed = next => commit(clearOperationError(next))
-  const fail = error => commit(setOperationError(getState(), error))
-  const attempt = async operation => { try { await operation() } catch (error) { fail(error) } }
+  const succeed = (source, next) => commit(clearOperationError(next, source))
+  const fail = (source, error) => commit(setOperationError(getState(), source, error))
+  const attempt = async (source, operation) => {
+    const started = clearOperationError(getState(), source)
+    if (started !== getState()) commit(started)
+    try { await operation() } catch (error) { fail(source, error) }
+  }
 
   const refreshEvaluationResults = async state => {
     const inventory = await api.evalRuns()
@@ -22,12 +33,12 @@ export const createDashboardJobsController = ({ api, getState, setState, draw, s
     clearTimer(syncTimer)
     const current = getState().sync
     if (!current || !['queued', 'running'].includes(current.status)) return
-    syncTimer = setTimer(() => attempt(async () => {
+    syncTimer = setTimer(() => attempt(SOURCES.syncPoll, async () => {
       const sync = await api.syncRun(getState().sync.run_id)
-      if (['queued', 'running'].includes(sync.status)) { succeed({ ...getState(), sync }); pollSync(); return }
+      if (['queued', 'running'].includes(sync.status)) { succeed(SOURCES.syncPoll, { ...getState(), sync }); pollSync(); return }
       const syncRuns = (await api.syncRuns()).runs
       const summary = await api.summary()
-      succeed({ ...getState(), sync, syncRuns, selectedSync: syncRuns.find(run => run.run_id === sync.run_id) ?? sync, summary, message: `Sync ${sync.status}; release-gate blockers remain a separate decision.` })
+      succeed(SOURCES.syncPoll, { ...getState(), sync, syncRuns, selectedSync: syncRuns.find(run => run.run_id === sync.run_id) ?? sync, summary, message: `Sync ${sync.status}; release-gate blockers remain a separate decision.` })
     }), 100)
   }
 
@@ -35,11 +46,11 @@ export const createDashboardJobsController = ({ api, getState, setState, draw, s
     clearTimer(evaluationTimer)
     const current = getState().evaluationJob
     if (!current || !['queued', 'running'].includes(current.status)) return
-    evaluationTimer = setTimer(() => attempt(async () => {
+    evaluationTimer = setTimer(() => attempt(SOURCES.evaluationPoll, async () => {
       const evaluationJob = await api.evaluationJob(getState().evaluationJob.run_id)
       let next = { ...getState(), evaluationJob, evaluationJobs: replaceById(getState().evaluationJobs, evaluationJob) }
       if (evaluationJob.status === 'completed') next = await refreshEvaluationResults(next)
-      succeed(next)
+      succeed(SOURCES.evaluationPoll, next)
       if (['queued', 'running'].includes(evaluationJob.status)) pollEvaluation()
     }), 100)
   }
@@ -52,7 +63,7 @@ export const createDashboardJobsController = ({ api, getState, setState, draw, s
     const defaultEvalRun = evalInventory.runs.find(run => run.suite === 'all') ?? evalInventory.runs[0]
     const sync = syncRuns.runs.find(run => ['queued', 'running'].includes(run.status)) ?? syncRuns.runs[0] ?? null
     const evaluationJob = evaluationJobs.jobs.find(job => ['queued', 'running'].includes(job.status)) ?? evaluationJobs.jobs[0] ?? null
-    succeed({
+    succeed(SOURCES.load, {
       ...getState(), summary, release: releases.releases[0], artifacts: artifacts.artifacts, evalRuns: evalInventory.runs,
       evalState: evalInventory.state, evalDiagnostics: evalInventory.diagnostics, evaluationJobs: evaluationJobs.jobs,
       evaluationCatalog, evaluationJob, retrievalRun: defaultEvalRun?.run_id ?? '', feedback: feedback.events,
@@ -65,30 +76,30 @@ export const createDashboardJobsController = ({ api, getState, setState, draw, s
     pollEvaluation()
   }
 
-  const startSyncOperation = method => attempt(async () => {
+  const startSyncOperation = (source, method) => attempt(source, async () => {
     const sync = await method()
-    succeed({ ...getState(), sync, syncRuns: replaceById(getState().syncRuns, sync), selectedSync: sync, message: '' })
+    succeed(source, { ...getState(), sync, syncRuns: replaceById(getState().syncRuns, sync), selectedSync: sync, message: '' })
     pollSync()
   })
 
   return Object.freeze({
     load,
-    selectEvaluationRun: id => attempt(async () => succeed({ ...getState(), evalRun: await api.evalRun(id), evalCase: null, evalArtifact: null, view: 'evaluation' })),
-    selectSyncRun: id => attempt(async () => succeed({ ...getState(), selectedSync: await api.syncRun(id) })),
-    scanSync: () => attempt(async () => { const syncScan = await api.syncScan(); succeed({ ...getState(), syncScan, message: `Scanned ${syncScan.configured_count} configured sources without writing knowledge.` }) }),
-    startSync: () => startSyncOperation(() => api.startSync()),
-    resumeSync: () => startSyncOperation(() => api.resumeSync((getState().selectedSync ?? getState().sync).run_id)),
-    retrySync: () => startSyncOperation(() => api.retrySync((getState().selectedSync ?? getState().sync).run_id)),
-    selectEvaluationCase: id => attempt(async () => succeed({ ...getState(), evalCase: await api.evalCase(getState().evalRun.run_id, id), evalArtifact: null })),
-    selectEvaluationArtifact: kind => attempt(async () => succeed({ ...getState(), evalArtifact: await api.evalArtifact(getState().evalRun.run_id, kind), evalCase: null })),
-    refreshEvaluation: () => attempt(async () => {
+    selectEvaluationRun: id => attempt(SOURCES.evaluationRun, async () => succeed(SOURCES.evaluationRun, { ...getState(), evalRun: await api.evalRun(id), evalCase: null, evalArtifact: null, view: 'evaluation' })),
+    selectSyncRun: id => attempt(SOURCES.syncRun, async () => succeed(SOURCES.syncRun, { ...getState(), selectedSync: await api.syncRun(id) })),
+    scanSync: () => attempt(SOURCES.syncScan, async () => { const syncScan = await api.syncScan(); succeed(SOURCES.syncScan, { ...getState(), syncScan, message: `Scanned ${syncScan.configured_count} configured sources without writing knowledge.` }) }),
+    startSync: () => startSyncOperation(SOURCES.syncStart, () => api.startSync()),
+    resumeSync: () => startSyncOperation(SOURCES.syncResume, () => api.resumeSync((getState().selectedSync ?? getState().sync).run_id)),
+    retrySync: () => startSyncOperation(SOURCES.syncRetry, () => api.retrySync((getState().selectedSync ?? getState().sync).run_id)),
+    selectEvaluationCase: id => attempt(SOURCES.evaluationCase, async () => succeed(SOURCES.evaluationCase, { ...getState(), evalCase: await api.evalCase(getState().evalRun.run_id, id), evalArtifact: null })),
+    selectEvaluationArtifact: kind => attempt(SOURCES.evaluationArtifact, async () => succeed(SOURCES.evaluationArtifact, { ...getState(), evalArtifact: await api.evalArtifact(getState().evalRun.run_id, kind), evalCase: null })),
+    refreshEvaluation: () => attempt(SOURCES.evaluationRefresh, async () => {
       const refreshed = await refreshEvaluationResults(getState())
       const summary = await api.summary()
-      succeed({ ...refreshed, evalRun: null, evalCase: null, evalArtifact: null, retrieval: null, summary, message: refreshed.evalRuns.length ? `Loaded ${refreshed.evalRuns.length} evaluation runs.` : 'Evaluation has not been run yet.' })
+      succeed(SOURCES.evaluationRefresh, { ...refreshed, evalRun: null, evalCase: null, evalArtifact: null, retrieval: null, summary, message: refreshed.evalRuns.length ? `Loaded ${refreshed.evalRuns.length} evaluation runs.` : 'Evaluation has not been run yet.' })
     }),
-    startEvaluation: suite => attempt(async () => {
+    startEvaluation: suite => attempt(SOURCES.evaluationStart, async () => {
       const evaluationJob = await api.startEvaluation(suite)
-      succeed({ ...getState(), evaluationSuite: suite, evaluationJob, evaluationJobs: replaceById(getState().evaluationJobs, evaluationJob), message: `Offline ${suite} evaluation queued.` })
+      succeed(SOURCES.evaluationStart, { ...getState(), evaluationSuite: suite, evaluationJob, evaluationJobs: replaceById(getState().evaluationJobs, evaluationJob), message: `Offline ${suite} evaluation queued.` })
       pollEvaluation()
     }),
   })

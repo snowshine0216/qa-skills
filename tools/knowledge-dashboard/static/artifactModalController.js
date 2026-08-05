@@ -1,14 +1,21 @@
 import { artifactModal, openModal } from './viewState.js'
+import { clearOperationError, setOperationError } from './operationState.js'
 
 const replaceTopModal = (state, modal) => ({ ...state, modalStack: [...state.modalStack.slice(0, -1), modal] })
 const patchTopModal = (state, patch) => replaceTopModal(state, { ...state.modalStack.at(-1), ...patch })
 const errorMessage = error => error instanceof Error ? error.message : String(error)
 
 export const createArtifactFeedbackSession = randomUUID => Object.freeze({
-  requestId: randomUUID(), note: '', error: '', saved: null,
+  requestId: randomUUID(), note: '', error: '', saved: null, attemptedPayload: null,
 })
 
-export const setArtifactFeedbackNote = (session, note) => Object.freeze({ ...session, note, error: '' })
+export const setArtifactFeedbackNote = (session, note, randomUUID) => {
+  const changedAttempt = session.attemptedPayload && session.attemptedPayload.note !== note
+  return Object.freeze({
+    ...session, requestId: changedAttempt ? randomUUID() : session.requestId,
+    note, error: '', saved: null, attemptedPayload: changedAttempt ? null : session.attemptedPayload ?? null,
+  })
+}
 
 export const validateArtifactFeedback = session => session.note?.trim()
   ? Object.freeze({ valid: true, session })
@@ -26,6 +33,11 @@ export const buildArtifactFeedbackRequest = ({ artifact, session, reviewer }) =>
   note: session.note,
 })
 
+export const markArtifactFeedbackAttempt = ({ artifact, session, reviewer }) => {
+  const request = buildArtifactFeedbackRequest({ artifact, session, reviewer })
+  return Object.freeze({ request, session: Object.freeze({ ...session, error: '', attemptedPayload: request }) })
+}
+
 export const createArtifactFeedbackSubmitter = ({ api, reviewer }) => async ({ artifact, session, commit }) => {
   const validation = validateArtifactFeedback(session)
   if (!validation.valid) {
@@ -33,17 +45,19 @@ export const createArtifactFeedbackSubmitter = ({ api, reviewer }) => async ({ a
     commit(result)
     return result
   }
+  const attempt = markArtifactFeedbackAttempt({ artifact, session: validation.session, reviewer })
+  commit(Object.freeze({ phase: 'attempt', session: attempt.session }))
   let saved
   let journey
   try {
-    saved = await api.artifactFeedback(buildArtifactFeedbackRequest({ artifact, session: validation.session, reviewer }))
+    saved = await api.artifactFeedback(attempt.request)
     journey = (await api.journey()).events
   } catch (error) {
-    const result = Object.freeze({ phase: 'failure', session: failArtifactFeedback(validation.session, error) })
+    const result = Object.freeze({ phase: 'failure', session: failArtifactFeedback(attempt.session, error) })
     commit(result)
     return result
   }
-  const result = Object.freeze({ phase: 'success', session: completeArtifactFeedback(validation.session, saved), saved, journey })
+  const result = Object.freeze({ phase: 'success', session: completeArtifactFeedback(attempt.session, saved), saved, journey })
   commit(result)
   return result
 }
@@ -74,6 +88,7 @@ const applyReviewSuccess = ({ state, result, journey }) => {
 }
 
 export const createArtifactModalController = ({ api, getState, setState, draw, activateModal, randomUUID, document, window }) => {
+  const sources = Object.freeze({ open: 'artifact:open', review: 'artifact:review' })
   const commit = next => { setState(next); draw() }
   const focus = selector => document.querySelector(selector)?.focus()
   const patch = values => commit(patchTopModal(getState(), values))
@@ -84,9 +99,10 @@ export const createArtifactModalController = ({ api, getState, setState, draw, a
     try {
       const artifact = await api.preview(id)
       const modal = artifactModal({ artifact, feedbackSession: session(), triggerId: trigger.id, scrollY: window.scrollY })
-      commit(openModal({ ...getState(), error: '', inventory: { ...getState().inventory, selectedArtifactId: id } }, modal))
+      const state = clearOperationError(getState(), sources.open)
+      commit(openModal({ ...state, inventory: { ...state.inventory, selectedArtifactId: id } }, modal))
       activateModal({ dialog: document.querySelector('[role="dialog"]'), initialFocus: '#modal-close', trigger, scrollY: window.scrollY })
-    } catch (error) { commit({ ...getState(), error: errorMessage(error) }) }
+    } catch (error) { commit(setOperationError(getState(), sources.open, error)) }
   }
 
   const selectTab = tab => {
@@ -94,7 +110,7 @@ export const createArtifactModalController = ({ api, getState, setState, draw, a
     focus(`[data-action="artifact-tab"][data-tab="${tab}"]`)
   }
 
-  const updateFeedback = note => patch({ feedbackSession: setArtifactFeedbackNote(getState().modalStack.at(-1).feedbackSession, note) })
+  const updateFeedback = note => patch({ feedbackSession: setArtifactFeedbackNote(getState().modalStack.at(-1).feedbackSession, note, randomUUID) })
 
   const submitFeedback = async () => {
     const modal = getState().modalStack.at(-1)
@@ -113,9 +129,9 @@ export const createArtifactModalController = ({ api, getState, setState, draw, a
       const artifact = getState().modalStack.at(-1).artifact
       const result = await api.reviewArtifact(artifact.artifact_id, { action, reviewer: 'local-operator', reason, expected_digest: artifact.digest })
       const journey = (await api.journey()).events
-      commit(applyReviewSuccess({ state: getState(), result, journey }))
+      commit(applyReviewSuccess({ state: clearOperationError(getState(), sources.review), result, journey }))
       focus(action === 'request-changes' ? '#retract-change-request' : '#modal-close')
-    } catch (error) { commit({ ...getState(), error: errorMessage(error) }) }
+    } catch (error) { commit(setOperationError(getState(), sources.review, error)) }
   }
 
   const submitChangeRequest = () => {
@@ -131,7 +147,7 @@ export const createArtifactModalController = ({ api, getState, setState, draw, a
 
   const submitPreviewFeedback = async note => {
     const state = getState()
-    const current = setArtifactFeedbackNote(state.previewFeedbackSession ?? session(), note)
+    const current = setArtifactFeedbackNote(state.previewFeedbackSession ?? session(), note, randomUUID)
     return submitFeedbackIntent({
       artifact: state.preview,
       session: current,

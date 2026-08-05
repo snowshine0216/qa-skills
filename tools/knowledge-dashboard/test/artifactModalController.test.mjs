@@ -7,6 +7,7 @@ import {
   createArtifactFeedbackSession,
   createArtifactModalController,
   failArtifactFeedback,
+  markArtifactFeedbackAttempt,
   setArtifactFeedbackNote,
   validateArtifactFeedback,
 } from '../static/artifactModalController.js'
@@ -41,6 +42,21 @@ describe('artifact feedback request lifecycle', () => {
     expect(succeeded).toMatchObject({ error: '', saved: { event: { event_id: 'event-1' } } })
 
     expect(createArtifactFeedbackSession(randomUUID).requestId).toBe('request-2')
+    expect(randomUUID).toHaveBeenCalledTimes(2)
+  })
+
+  it('keeps a pre-attempt UUID but mints after an attempted payload changes', () => {
+    const randomUUID = vi.fn().mockReturnValueOnce('request-1').mockReturnValueOnce('request-2')
+    const initial = createArtifactFeedbackSession(randomUUID)
+    const firstEdit = setArtifactFeedbackNote(initial, 'First draft.', randomUUID)
+    const secondEdit = setArtifactFeedbackNote(firstEdit, 'Ready to send.', randomUUID)
+    const attempted = markArtifactFeedbackAttempt({ artifact, session: secondEdit, reviewer: 'local-operator' })
+    const exactRetry = setArtifactFeedbackNote(attempted.session, 'Ready to send.', randomUUID)
+    const changedRetry = setArtifactFeedbackNote(exactRetry, 'Corrected after failure.', randomUUID)
+
+    expect([initial.requestId, firstEdit.requestId, secondEdit.requestId, exactRetry.requestId]).toEqual(Array(4).fill('request-1'))
+    expect(attempted.session.attemptedPayload).toEqual(attempted.request)
+    expect(changedRetry).toMatchObject({ requestId: 'request-2', note: 'Corrected after failure.', attemptedPayload: null })
     expect(randomUUID).toHaveBeenCalledTimes(2)
   })
 
@@ -80,8 +96,9 @@ describe('artifact feedback request lifecycle', () => {
 
     expect(requests).toHaveLength(2)
     expect(requests.map(request => request.request_id)).toEqual(['request-1', 'request-1'])
-    expect(sessions[0]).toMatchObject({ phase: 'failure', session: { requestId: 'request-1', note: 'Retry this intent.', error: 'temporary feedback outage' } })
-    expect(sessions[1]).toMatchObject({ phase: 'success', session: { requestId: 'request-1', note: 'Retry this intent.', error: '' } })
+    expect(sessions.map(value => value.phase)).toEqual(['attempt', 'failure', 'attempt', 'success'])
+    expect(sessions[1]).toMatchObject({ phase: 'failure', session: { requestId: 'request-1', note: 'Retry this intent.', error: 'temporary feedback outage' } })
+    expect(sessions[3]).toMatchObject({ phase: 'success', session: { requestId: 'request-1', note: 'Retry this intent.', error: '' } })
     expect(succeeded.journey).toEqual([{ type: 'feedback.recorded' }])
     expect(artifact.status).toBe('draft')
   })
@@ -117,6 +134,34 @@ describe('artifact feedback request lifecycle', () => {
     expect(state.previewFeedbackSession).toMatchObject({ requestId: 'request-2', note: '', error: '' })
     expect(state.preview.status).toBe('draft')
     expect(randomUUID).toHaveBeenCalledTimes(1)
+  })
+
+  it('mints a new preview request when a failed attempted note changes', async () => {
+    const requests = []
+    let state = {
+      preview: artifact, previewFeedbackSession: createArtifactFeedbackSession(() => 'request-1'),
+      feedback: [], journey: [], message: '', modalStack: [], artifacts: [artifact],
+    }
+    const controller = createArtifactModalController({
+      api: {
+        artifactFeedback: vi.fn(async request => {
+          requests.push(request)
+          if (requests.length === 1) throw new Error('ambiguous failure')
+          return { event: { event_id: 'event-2', note: request.note } }
+        }),
+        journey: vi.fn(async () => ({ events: [{ type: 'feedback.recorded' }] })),
+      },
+      getState: () => state, setState: next => { state = next }, draw: vi.fn(), activateModal: vi.fn(),
+      randomUUID: () => 'request-2', document: { querySelector: vi.fn(() => null) }, window: { scrollY: 0 },
+    })
+
+    await controller.submitPreviewFeedback('Original attempted note.')
+    await controller.submitPreviewFeedback('Edited after failure.')
+
+    expect(requests.map(request => [request.request_id, request.note])).toEqual([
+      ['request-1', 'Original attempted note.'], ['request-2', 'Edited after failure.'],
+    ])
+    expect(state.preview.status).toBe('draft')
   })
 
   it('renders the stored preview note and inline failure', () => {

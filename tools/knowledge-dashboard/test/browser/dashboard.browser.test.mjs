@@ -163,6 +163,35 @@ test('artifact feedback keeps one request intent and note across failure and ret
   await expect(row.locator('.badge')).toHaveText(status)
 })
 
+test('artifact feedback mints a new request after an attempted note changes', async ({ page }) => {
+  const requests = []
+  await page.route('**/api/feedback', async route => {
+    if (route.request().method() !== 'POST') return route.continue()
+    requests.push(route.request().postDataJSON())
+    if (requests.length === 1) return route.fulfill({
+      status: 500, contentType: 'application/json', body: JSON.stringify({ error: 'Ambiguous feedback response' }),
+    })
+    return route.continue()
+  })
+  await openDashboard(page)
+  const row = page.locator('.inventory-row').filter({ hasText: 'session-timeout-handling' }).first()
+  const status = await row.locator('.badge').textContent()
+  await row.click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('tab', { name: 'Review & feedback' }).click()
+  const note = dialog.getByRole('textbox', { name: 'Required feedback' })
+  await note.fill('Original attempted note.')
+  await dialog.getByRole('button', { name: 'Submit feedback' }).click()
+  await expect(dialog.getByRole('alert')).toContainText('Ambiguous feedback response')
+  await note.fill('Edited after the ambiguous response.')
+  await dialog.getByRole('button', { name: 'Submit feedback' }).click()
+  await expect(dialog.getByRole('status')).toContainText(`Artifact status remains ${status}`)
+  expect(requests.map(request => request.note)).toEqual(['Original attempted note.', 'Edited after the ambiguous response.'])
+  expect(requests[1].request_id).not.toBe(requests[0].request_id)
+  await page.keyboard.press('Escape')
+  await expect(row.locator('.badge')).toHaveText(status)
+})
+
 test('successful dashboard operation clears its prior visible failure', async ({ page }) => {
   await openDashboard(page)
   let attempts = 0
@@ -179,6 +208,31 @@ test('successful dashboard operation clears its prior visible failure', async ({
   await page.getByRole('button', { name: 'Scan again' }).click()
   await expect(page.locator('.error')).toHaveCount(0)
   await expect(page.locator('.notice')).toContainText('Scanned')
+})
+
+test('unrelated successful operation preserves the current owned failure', async ({ page }) => {
+  await openDashboard(page)
+  let attempts = 0
+  await page.route('**/api/sync-scan', route => {
+    attempts += 1
+    if (attempts === 1) return route.fulfill({
+      status: 500, contentType: 'application/json', body: JSON.stringify({ error: 'Owned scan failure' }),
+    })
+    return route.continue()
+  })
+  await page.getByRole('button', { name: 'Sync', exact: true }).click()
+  await page.getByRole('button', { name: 'Scan again' }).click()
+  await expect(page.locator('.error')).toContainText('Owned scan failure')
+
+  await page.getByRole('button', { name: 'Retrieval lab', exact: true }).click()
+  await page.getByRole('textbox', { name: 'Ask the knowledge inventory' }).fill('recoverable error retry')
+  await page.getByRole('button', { name: 'Retrieve knowledge' }).click()
+  await expect(page.locator('.retrieval-result')).toHaveCount(5)
+  await expect(page.locator('.error')).toContainText('Owned scan failure')
+
+  await page.getByRole('button', { name: 'Sync', exact: true }).click()
+  await page.getByRole('button', { name: 'Scan again' }).click()
+  await expect(page.locator('.error')).toHaveCount(0)
 })
 
 test('artifact modal keeps live focus ownership across every redraw and nested return', async ({ page }) => {
