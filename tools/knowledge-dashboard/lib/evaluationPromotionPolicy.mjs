@@ -16,6 +16,7 @@ export const promotionPersistenceError = error => error instanceof EvaluationErr
 export const matchingPromotionReplays = (jobs, draft) => jobs.filter(job =>
   job.status === 'completed'
   && job.definition_origin === 'draft'
+  && job.draft_id === draft.draft_id
   && job.suite === draft.target_suite
   && job.definition_digest === draft.definition_digest)
 

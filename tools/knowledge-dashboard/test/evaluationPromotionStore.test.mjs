@@ -206,6 +206,18 @@ describe('evaluation promotion eligibility', () => {
     expect(await store.list()).toEqual([])
   })
 
+  it('rejects a completed replay from another draft revision with the same suite and digest', async () => {
+    const { store } = await setup({ jobs: [replay({ draft_id: 'draft-predecessor' })] })
+
+    await expect(store.create(draft.draft_id, {
+      request_id: randomUUID(), actor: 'promotion-author',
+    })).rejects.toMatchObject({
+      code: 'DRAFT_REPLAY_REQUIRED', statusCode: 409,
+      details: { draft_id: draft.draft_id, suite: 'phase0', definition_digest: proposedDigest },
+    })
+    expect(await store.list()).toEqual([])
+  })
+
   it.each([true, false])('accepts a completed matching replay when passed is %s', async passed => {
     const { store } = await setup({ jobs: [replay({ passed })] })
 
