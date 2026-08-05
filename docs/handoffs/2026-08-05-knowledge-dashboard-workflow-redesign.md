@@ -13,9 +13,9 @@ interaction, and curated visual evidence preserved before merge.
 
 - Baseline documentation PR: #643, merged to `main` as
   `ec4866928a65b1a4bc15b3a3b87ebbf332f3f33d`.
-- Current stage: Stage 2 — Retrieval evaluation definitions and immutable drafts.
-- Current branch: `codex/knowledge-dashboard-evaluation-domain-s2`.
-- Stage 2 base SHA: `ed1ac490e192ccacb514858513c950a8aa8afe35`.
+- Current stage: Stage 3 — Evaluation replay and promotion workflow.
+- Current branch: `codex/knowledge-dashboard-evaluation-lifecycle-s3`.
+- Stage 3 base SHA: `6b4e448bddbf967e994c5af2652e0a0d98ec2bc5`.
 - Next stages: Stage 3 replay and promotion;
   Stage 4 Golden Plans; Stage 5 guarded apply and release verification.
 - Integration branch: `main`, by explicit user instruction.
@@ -63,6 +63,11 @@ interaction, and curated visual evidence preserved before merge.
   The preserved post-merge smoke passed 27/27 tests and is attached to the PR.
 - Stage 2 branch `codex/knowledge-dashboard-evaluation-domain-s2` starts from
   merged Stage 1 commit `ed1ac490e192ccacb514858513c950a8aa8afe35`.
+- Stage 2 PR [#650](https://github.com/xuyin_mstr/qa-skills/pull/650)
+  merged to `main` as `6b4e448bddbf967e994c5af2652e0a0d98ec2bc5`.
+  The preserved post-merge smoke passed 74/74 tests and is attached to the PR.
+- Stage 3 branch `codex/knowledge-dashboard-evaluation-lifecycle-s3` starts
+  from merged Stage 2 commit `6b4e448bddbf967e994c5af2652e0a0d98ec2bc5`.
 - Stage 2 Task 1 adds a pure canonical executable-definition contract for
   Phase 0 and Phase 4.5. It rejects unknown suites and fields, validates the
   complete nested schema-v1 evaluator shape, preserves definition and array
@@ -301,6 +306,4 @@ merge to `main`, and continuous execution without intermediate stops.
 
 ## Next command
 
-Merge reviewer-clean Stage 2 pull request
-[#650](https://github.com/xuyin_mstr/qa-skills/pull/650), then run the
-post-merge smoke before starting Stage 3.
+Start Stage 3 Task 1 with the trusted single-case runner RED tests.
