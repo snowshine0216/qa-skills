@@ -19,6 +19,7 @@ const exactRules = new Map([
   ['halt_phase7.md', result('phase7', 'diagnostic', 'phase7 halt record')],
   ['improvement_suggestions.md', result('phase7', 'material', 'phase7 improvement suggestions')],
   ['objects_classifier_output.md', result('phase7', 'material', 'phase7 classifier narrative')],
+  ['objects_to_create.json', result('phase7', 'material', 'phase7 object creation manifest')],
   ['phase4a_subcategory_breakdown.json', result('phase4a', 'supporting', 'phase4a subcategory breakdown')],
   ['qa_execution_contract.json', result('phase7', 'material', 'phase7 execution contract')],
   ['qa_plan_final.xmind', result('phase7', 'material', 'phase7 final XMind export')],

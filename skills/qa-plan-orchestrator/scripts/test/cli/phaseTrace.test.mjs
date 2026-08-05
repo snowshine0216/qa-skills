@@ -17,7 +17,7 @@
 import { describe, it, expect } from 'vitest'
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync, readFileSync, existsSync, chmodSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { OrchestratorSpawnSignal } from '../../lib/spawnAgents.mjs'
 import { beginPhaseTrace, endPhaseTrace, traceMaterializedInput, tracePhaseSpawnPause } from '../../lib/cli/phaseTrace.mjs'
 import { PHASE_TO_GATE } from '../../lib/workflowState/phasePipeline.mjs'
@@ -30,7 +30,9 @@ function makeRunDir(files = {}) {
   mkdirSync(join(runDir, 'context'), { recursive: true })
   mkdirSync(join(runDir, 'drafts'), { recursive: true })
   for (const [name, body] of Object.entries(files)) {
-    writeFileSync(join(runDir, name), body, 'utf8')
+    const path = join(runDir, name)
+    mkdirSync(dirname(path), { recursive: true })
+    writeFileSync(path, body, 'utf8')
   }
   return runDir
 }
@@ -546,6 +548,244 @@ describe('the shared run-dir artifacts are traced by every phase that reads them
       const rows = ios(await tracePipeline(runDir))
         .filter((r) => r.direction === 'in' && r.path.endsWith('/coverage_spine.json'))
       expect(rows.every((r) => r.present === true && r.bytes > 0)).toBe(true)
+    })
+  })
+})
+
+describe('producer-owned terminal reconciliation', () => {
+  it('records pre-ingested local frames as Phase 0 inputs on close', async () => {
+    await withRunDir({
+      'task.json': JSON.stringify({ provided_figma_frames_manifest: `context/figma_frames_manifest_${FEATURE}.json` }),
+      [`context/figma_frames_manifest_${FEATURE}.json`]: JSON.stringify({
+        frames: [{ filename: 'frame-a.png' }, { filename: 'frame-b.png' }],
+      }),
+      'context/figma_frames/frame-a.png': 'a',
+      'context/figma_frames/frame-b.png': 'bb',
+    }, async (runDir) => {
+      const ctx = await beginPhaseTrace('phase0', FEATURE, runDir)
+      await endPhaseTrace(ctx, null)
+
+      const frames = ios(readTrace(runDir)).filter((row) => row.path.includes('/context/figma_frames/'))
+      expect(frames.map((row) => [row.direction, row.path.split('/').at(-1)])).toEqual([
+        ['in', 'frame-a.png'],
+        ['in', 'frame-b.png'],
+      ])
+      expect(frames.every((row) => row.stage === 'phase0' && row.declared && row.present)).toBe(true)
+    })
+  })
+
+  it('restores explicit Phase 5a round ownership for artifacts present before a resumed attempt', async () => {
+    await withRunDir({
+      'cost_events.jsonl': '{"kind":"start","stage":"phase5a","attempt":3,"timestamp":"2026-08-05T00:00:00.000Z","lifecycle":"open"}\n',
+      [`context/review_notes_${FEATURE}_phase5a_r1.md`]: '# notes',
+      [`context/review_delta_${FEATURE}_phase5a_r1.md`]: '# delta',
+      'drafts/qa_plan_phase5a_r1.md': '# draft',
+      'phase5a_review_output_r1.md': '# review',
+      'phase5a_refactor_output_r1.md': '# refactor',
+      'coverage_preservation_audit_phase5a_r1.json': '{}',
+      [`context/gesture_lint_${FEATURE}.md`]: '# lint',
+      [`context/validator_feedback_phase5a_${FEATURE}.md`]: '# feedback',
+      'context/phase5a_round_feedback.md': '# round feedback',
+      'halt_phase5a.md': '# halt',
+    }, async (runDir) => {
+      const ctx = await beginPhaseTrace('phase5a', FEATURE, runDir)
+      await endPhaseTrace(ctx, null)
+
+      const roundOne = ios(readTrace(runDir)).filter((row) => row.path.includes('_r1.') && row.present === true)
+      expect(roundOne).toHaveLength(6)
+      expect(roundOne.every((row) => row.stage === 'phase5a' && row.attempt === 1 && row.declared && row.present)).toBe(true)
+      const sidecars = ios(readTrace(runDir)).filter((row) => [
+        `gesture_lint_${FEATURE}.md`,
+        `validator_feedback_phase5a_${FEATURE}.md`,
+        'phase5a_round_feedback.md',
+        'halt_phase5a.md',
+      ].includes(row.path.split('/').at(-1)) && row.present === true)
+      expect(sidecars).toHaveLength(4)
+      expect(sidecars.every((row) => row.stage === 'phase5a' && row.attempt === 3 && row.declared)).toBe(true)
+    })
+  })
+
+  it('keeps every pre-existing Phase 6 internal audit under the active stage attempt', async () => {
+    await withRunDir({
+      'coverage_preservation_audit_phase6_r1.json': '{"round":1}',
+      'coverage_preservation_audit_phase6_r2.json': '{"round":2}',
+      'coverage_preservation_audit_phase6_r3.json': '{"round":3}',
+    }, async (runDir) => {
+      const ctx = await beginPhaseTrace('phase6', FEATURE, runDir)
+      await endPhaseTrace(ctx, null)
+
+      const audits = ios(readTrace(runDir)).filter((row) => row.path.includes('coverage_preservation_audit_phase6_'))
+      expect(audits.map((row) => row.path.split('/').at(-1))).toEqual([
+        'coverage_preservation_audit_phase6_r1.json',
+        'coverage_preservation_audit_phase6_r2.json',
+        'coverage_preservation_audit_phase6_r3.json',
+      ])
+      expect(audits.every((row) => row.stage === 'phase6' && row.attempt === ctx.attempt && row.declared && row.present)).toBe(true)
+    })
+  })
+
+  it('declares every materialized Phase 7 companion even when a resume baseline already contains it', async () => {
+    const companions = [
+      'qa_plan_final.xmindmark',
+      'qa_plan_final.xmind',
+      'qa_execution_contract.json',
+      'objects_to_create.json',
+      'objects_classifier_output.md',
+      '.staging/objects-to-create/classifier-output.json.dispatch-receipt.json',
+      `context/final_plan_summary_${FEATURE}.md`,
+      `context/finalization_record_${FEATURE}.md`,
+      `context/developer_smoke_test_${FEATURE}.md`,
+      'halt_phase7.md',
+      'refine_evidence_manifest.json',
+    ]
+    await withRunDir(Object.fromEntries(companions.map((path) => [path, path.endsWith('.json') ? '{}' : '# artifact'])), async (runDir) => {
+      const ctx = await beginPhaseTrace('phase7', FEATURE, runDir)
+      await endPhaseTrace(ctx, null)
+
+      const declared = new Set(ios(readTrace(runDir))
+        .filter((row) => row.stage === 'phase7' && row.direction === 'out' && row.declared && row.present)
+        .map((row) => row.path.slice(runDir.length + 1)))
+      expect([...declared].filter((path) => companions.includes(path)).sort()).toEqual([...companions].sort())
+    })
+  })
+
+  it('does not reattribute an unchanged persistent output to every resumed attempt', async () => {
+    await withRunDir({
+      [`context/gesture_lint_${FEATURE}.md`]: '# unchanged lint',
+    }, async (runDir) => {
+      const path = join(runDir, 'context', `gesture_lint_${FEATURE}.md`)
+      const first = await beginPhaseTrace('phase5a', FEATURE, runDir)
+      await endPhaseTrace(first, null)
+      writeFileSync(join(runDir, 'cost_events.jsonl'), [
+        JSON.stringify({ kind: 'start', stage: 'phase5a', attempt: 2, timestamp: '2026-08-05T01:00:00.000Z', lifecycle: 'open' }),
+      ].join('\n') + '\n')
+      const resumed = await beginPhaseTrace('phase5a', FEATURE, runDir)
+      await endPhaseTrace(resumed, null)
+
+      const declarations = ios(readTrace(runDir)).filter((row) => row.path === path && row.present === true)
+      expect(declarations).toHaveLength(1)
+      expect(declarations[0].attempt).toBe(1)
+    })
+  })
+
+  it('attributes a genuinely changed persistent output to the resumed attempt', async () => {
+    await withRunDir({
+      [`context/gesture_lint_${FEATURE}.md`]: '# first lint',
+    }, async (runDir) => {
+      const path = join(runDir, 'context', `gesture_lint_${FEATURE}.md`)
+      const first = await beginPhaseTrace('phase5a', FEATURE, runDir)
+      await endPhaseTrace(first, null)
+      writeFileSync(join(runDir, 'cost_events.jsonl'), [
+        JSON.stringify({ kind: 'start', stage: 'phase5a', attempt: 2, timestamp: '2026-08-05T01:00:00.000Z', lifecycle: 'open' }),
+      ].join('\n') + '\n')
+      const resumed = await beginPhaseTrace('phase5a', FEATURE, runDir)
+      writeFileSync(path, '# changed lint with a different size')
+      await endPhaseTrace(resumed, null)
+
+      const declarations = ios(readTrace(runDir)).filter((row) => row.path === path && row.present === true)
+      expect([...new Set(declarations.map((row) => row.attempt))]).toEqual([1, 2])
+      expect(declarations.at(-1).sha256).toMatch(/^[0-9a-f]{64}$/)
+    })
+  })
+
+  it('attributes an output changed while paused before the resumed baseline', async () => {
+    await withRunDir({
+      [`context/gesture_lint_${FEATURE}.md`]: '# first lint',
+    }, async (runDir) => {
+      const path = join(runDir, 'context', `gesture_lint_${FEATURE}.md`)
+      const first = await beginPhaseTrace('phase5a', FEATURE, runDir)
+      await endPhaseTrace(first, null)
+      writeFileSync(path, '# changed before resume baseline')
+      writeFileSync(join(runDir, 'cost_events.jsonl'), JSON.stringify({
+        kind: 'start', stage: 'phase5a', attempt: 2, timestamp: '2026-08-05T01:00:00.000Z', lifecycle: 'open',
+      }) + '\n')
+      const resumed = await beginPhaseTrace('phase5a', FEATURE, runDir)
+      await endPhaseTrace(resumed, null)
+
+      const declarations = ios(readTrace(runDir)).filter((row) => row.path === path && row.present === true)
+      expect(declarations.at(-1)).toMatchObject({ attempt: 2, bytes: 32 })
+      expect(declarations.at(-1).sha256).toMatch(/^[0-9a-f]{64}$/)
+    })
+  })
+
+  it('records a canonical recreation after the latest trace observation relocated it', async () => {
+    await withRunDir({
+      [`context/gesture_lint_${FEATURE}.md`]: '# recreated lint',
+    }, async (runDir) => {
+      const path = join(runDir, 'context', `gesture_lint_${FEATURE}.md`)
+      const first = await beginPhaseTrace('phase5a', FEATURE, runDir)
+      await endPhaseTrace(first, null)
+      const tracePath = join(runDir, 'trace.jsonl')
+      const relocatedTo = `${path}.rejected-ts`
+      writeFileSync(relocatedTo, '# rejected')
+      writeFileSync(tracePath, readFileSync(tracePath, 'utf8') + JSON.stringify({
+        schema_version: 1,
+        kind: 'io',
+        ts: '2026-08-05T00:30:00.000Z',
+        run_id: null,
+        stage: 'phase5a',
+        attempt: 1,
+        direction: 'out',
+        path,
+        sha256: null,
+        bytes: null,
+        declared: true,
+        present: false,
+        relocated_to: relocatedTo,
+      }) + '\n')
+      writeFileSync(join(runDir, 'cost_events.jsonl'), JSON.stringify({
+        kind: 'start', stage: 'phase5a', attempt: 2, timestamp: '2026-08-05T01:00:00.000Z', lifecycle: 'open',
+      }) + '\n')
+      const resumed = await beginPhaseTrace('phase5a', FEATURE, runDir)
+      await endPhaseTrace(resumed, null)
+
+      const current = ios(readTrace(runDir)).filter((row) => row.path === path).at(-1)
+      expect(current).toMatchObject({ attempt: 2, declared: true, present: true })
+    })
+  })
+
+  it('does not reattribute unchanged Phase 6 audits to a resumed attempt', async () => {
+    await withRunDir({
+      'coverage_preservation_audit_phase6_r1.json': '{"round":1}',
+    }, async (runDir) => {
+      const path = join(runDir, 'coverage_preservation_audit_phase6_r1.json')
+      const first = await beginPhaseTrace('phase6', FEATURE, runDir)
+      await endPhaseTrace(first, null)
+      writeFileSync(join(runDir, 'cost_events.jsonl'), JSON.stringify({
+        kind: 'start', stage: 'phase6', attempt: 2, timestamp: '2026-08-05T01:00:00.000Z', lifecycle: 'open',
+      }) + '\n')
+      const resumed = await beginPhaseTrace('phase6', FEATURE, runDir)
+      await endPhaseTrace(resumed, null)
+
+      expect(ios(readTrace(runDir)).filter((row) => row.path === path && row.present === true))
+        .toHaveLength(1)
+    })
+  })
+
+  it('records malformed producer metadata as sticky trace-health loss without failing the phase', async () => {
+    await withRunDir({
+      'run.json': '{}',
+      [`context/risk_traceability_${FEATURE}.json`]: '{ broken',
+    }, async (runDir) => {
+      const ctx = await beginPhaseTrace('phase5a', FEATURE, runDir)
+      await expect(endPhaseTrace(ctx, null)).resolves.toBeUndefined()
+
+      const run = JSON.parse(readFileSync(join(runDir, 'run.json'), 'utf8'))
+      expect(run.trace_write_failures).toMatchObject({ count: 1 })
+      expect(run.trace_write_failures.last_reason).toMatch(/producer artifact reconciliation failed/)
+    })
+  })
+
+  it('bounds close-time producer traversal and records the cap as sticky trace-health loss', async () => {
+    await withRunDir({ 'run.json': '{}' }, async (runDir) => {
+      const deep = join(runDir, ...Array.from({ length: 10 }, (_, index) => `d${index}`))
+      mkdirSync(deep, { recursive: true })
+      writeFileSync(join(deep, 'artifact.md'), '# deep')
+      const ctx = await beginPhaseTrace('phase5a', FEATURE, runDir)
+      await expect(endPhaseTrace(ctx, null)).resolves.toBeUndefined()
+
+      const run = JSON.parse(readFileSync(join(runDir, 'run.json'), 'utf8'))
+      expect(run.trace_write_failures.last_reason).toMatch(/artifact walk exceeded depth/)
     })
   })
 })

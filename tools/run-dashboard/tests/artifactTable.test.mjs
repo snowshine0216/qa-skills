@@ -25,6 +25,12 @@ describe('artifact origin vocabulary', () => {
     })).toContain('producer-attributed (historical)')
   })
 
+  it('names the rejected destination for a relocated source', () => {
+    expect(artifactExplanationText(null, {
+      relocated_to: '/run/context/review.md.rejected-20260804_160841Z',
+    })).toContain('relocated to: /run/context/review.md.rejected-20260804_160841Z')
+  })
+
   it('does not describe an ownership-classification failure as a hidden directory', () => {
     const summary = scanFailureSummary({
       errors: [{ code: 'OWNERSHIP_RESOLUTION_FAILED' }],
