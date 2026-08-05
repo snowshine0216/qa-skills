@@ -3,6 +3,7 @@ import { extname, join } from 'node:path'
 import { normalizeInventory } from './knowledgeInventory.mjs'
 import { readConfinedPreview } from './pathPolicy.mjs'
 import { referenceId } from './referenceReader.mjs'
+import { resolveCandidatePublication } from '../../../skills/strategy-knowledge/scripts/lib/corpus/proposalPublication.mjs'
 
 const TEXT_EXTENSIONS = new Set(['.md', '.json', '.txt', '.html', '.csv', '.yaml', '.yml'])
 const REVIEW_MAX_BYTES = 16 * 1024 * 1024
@@ -112,7 +113,23 @@ export function createArtifactReader(context) {
     const artifact = await inventoryGet(artifactId)
     const preview = await readConfinedPreview(context.knowledgeRoot, artifact.path)
     const isText = TEXT_EXTENSIONS.has(extname(artifact.path).toLowerCase())
-    return { ...artifact, content: isText ? preview.bytes.toString('utf8') : null, bytes: preview.bytes.length, total_bytes: preview.totalBytes, truncated: preview.truncated, digest: preview.digest, preview_kind: isText ? 'text' : 'binary-metadata' }
+    const content = isText ? preview.bytes.toString('utf8') : null
+    let promotionPreview = null
+    if (artifact.kind === 'staging-proposal') {
+      const proposalPreview = preview.truncated
+        ? await readConfinedPreview(context.knowledgeRoot, artifact.path, { maxBytes: REVIEW_MAX_BYTES })
+        : preview
+      if (proposalPreview.truncated) throw new Error(`Staging proposal exceeds the ${REVIEW_MAX_BYTES} bytes limit`)
+      promotionPreview = await resolveCandidatePublication({
+        knowledgeRoot: context.knowledgeRoot, proposal: JSON.parse(proposalPreview.bytes.toString('utf8')),
+      })
+    }
+    return {
+      ...artifact, content, bytes: preview.bytes.length, total_bytes: preview.totalBytes,
+      truncated: preview.truncated, digest: preview.digest,
+      preview_kind: isText ? 'text' : 'binary-metadata',
+      ...(promotionPreview ? { promotion_preview: promotionPreview } : {}),
+    }
   }
   return { list, get, preview, readForReview, digestMap, inventory, inventoryGet, inventoryPreview, referenceEntries }
 }

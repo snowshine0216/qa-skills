@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { randomUUID } from 'node:crypto'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { spawnSync } from 'node:child_process'
@@ -29,6 +30,32 @@ afterAll(async () => {
 const json = async (path, options) => {
   const response = await fetch(`${baseUrl}${path}`, options)
   return { response, body: await response.json() }
+}
+
+const feedbackRecords = [
+  ['processed', 'published'], ['needs-review', 'staged'], ['draft', 'draft'],
+  ['rejected', 'rejected'], ['unknown-status', 'unexpected-status'], ['missing-status'],
+].map(([artifact_id, status]) => ({
+  artifact_id, kind: 'live-article', path: `domain/${artifact_id}.md`,
+  title: `${artifact_id} feedback fixture`, ...(status ? { status } : {}),
+}))
+
+const startFeedbackFixture = async () => {
+  const root = mkdtempSync(join(tmpdir(), 'knowledge-dashboard-feedback-'))
+  const knowledgeRoot = join(root, 'knowledge')
+  mkdirSync(join(knowledgeRoot, 'inventory'), { recursive: true })
+  mkdirSync(join(knowledgeRoot, 'domain'), { recursive: true })
+  mkdirSync(join(knowledgeRoot, 'glossary'), { recursive: true })
+  writeFileSync(join(knowledgeRoot, 'inventory', 'artifacts.json'), JSON.stringify({ artifacts: feedbackRecords }))
+  for (const record of feedbackRecords) writeFileSync(join(knowledgeRoot, record.path), `feedback fixture ${record.artifact_id}\n`)
+  writeFileSync(join(knowledgeRoot, 'glossary', 'company-abbreviations.json'), JSON.stringify({ schema_version: 1, entries: [] }))
+  const roots = Object.freeze({
+    ...createDashboardRoots({ codeRoot: repoRoot, mainRoot: repoRoot }), knowledgeRoot,
+    stateRoot: join(root, 'state'), syncRoot: join(root, 'state', 'sync'),
+    evaluationRoot: join(root, 'state', 'evaluation'),
+  })
+  const fixtureServer = await startServer({ testRoots: roots, port: 0, syncMode: 'fixture' })
+  return { root, knowledgeRoot, server: fixtureServer, baseUrl: `http://127.0.0.1:${fixtureServer.address().port}` }
 }
 
 describe('knowledge dashboard API', () => {
@@ -71,6 +98,22 @@ describe('knowledge dashboard API', () => {
     expect((await json('/api/eval-runs')).body).toEqual({ state: 'not-run', runs: [], diagnostics: [] })
     const page = await fetch(baseUrl)
     expect(page.headers.get('content-security-policy')).toContain("default-src 'self'")
+  })
+
+  it('returns the exact candidate publication preview only for staging proposals', async () => {
+    const artifacts = (await json('/api/artifacts')).body.artifacts
+    const proposal = artifacts.find(item => item.kind === 'staging-proposal')
+    const proposalPreview = (await json(`/api/artifacts/${encodeURIComponent(proposal.artifact_id)}/preview`)).body
+    const live = artifacts.find(item => item.kind === 'live-article')
+    const livePreview = (await json(`/api/artifacts/${encodeURIComponent(live.artifact_id)}/preview`)).body
+
+    expect(proposalPreview.promotion_preview).toMatchObject({
+      target_path: expect.stringMatching(/\.md$/),
+      candidate_content: expect.any(String),
+      candidate_digest: expect.stringMatching(/^sha256:[a-f0-9]{64}$/),
+      body_source: expect.stringMatching(/^body-(path|preview)$/),
+    })
+    expect(livePreview).not.toHaveProperty('promotion_preview')
   })
 
   it('keeps inventory available when evaluation storage is unreadable', async () => {
@@ -214,16 +257,73 @@ describe('knowledge dashboard API', () => {
     expect(invalid.response.status).toBe(400)
   })
 
-  it('binds feedback to the indexed artifact digest and exposes no publish endpoint', async () => {
+  it('accepts digest-bound feedback without accepting governance actions', async () => {
     const artifact = (await json('/api/artifacts')).body.artifacts.find(item => item.kind === 'live-article')
     const preview = (await json(`/api/artifacts/${encodeURIComponent(artifact.artifact_id)}/preview`)).body
     const headers = { 'content-type': 'application/json', origin: baseUrl }
-    const saved = await json('/api/feedback', { method: 'POST', headers, body: JSON.stringify({
-      action: 'approve', artifact_id: artifact.artifact_id, artifact_digest: preview.digest, reviewer: 'browser-reviewer',
-    }) })
+    const payload = {
+      request_id: randomUUID(), artifact_id: artifact.artifact_id,
+      artifact_digest: preview.digest, reviewer: 'browser-reviewer', note: 'Useful knowledge.',
+    }
+    for (const action of ['approve', 'request-changes', 'reject']) {
+      const invalid = await json('/api/feedback', { method: 'POST', headers, body: JSON.stringify({ ...payload, request_id: randomUUID(), action }) })
+      expect(invalid.response.status).toBe(400)
+    }
+    const saved = await json('/api/feedback', { method: 'POST', headers, body: JSON.stringify(payload) })
     expect(saved.response.status).toBe(201)
-    expect(saved.body.event.status).toBe('pending')
+    expect(saved.body.event).toMatchObject({ action: 'feedback', status: 'pending', note: 'Useful knowledge.' })
+    const retried = await json('/api/feedback', { method: 'POST', headers, body: JSON.stringify(payload) })
+    expect(retried.response.status).toBe(201)
+    expect(retried.body.event.event_id).toBe(saved.body.event.event_id)
+    expect(retried.body.activity_event.event_id).toBe(saved.body.activity_event.event_id)
+    const conflict = await json('/api/feedback', { method: 'POST', headers, body: JSON.stringify({ ...payload, note: 'Different note.' }) })
+    expect(conflict.response.status).toBe(409)
+    expect(conflict.body.error).toMatch(/conflict/i)
     expect((await fetch(`${baseUrl}/api/publish`, { method: 'POST', headers })).status).toBe(404)
+  })
+
+  it('persists feedback for every inventory status without changing knowledge or governance', async () => {
+    const fixture = await startFeedbackFixture()
+    const fixtureJson = async (path, options) => {
+      const response = await fetch(`${fixture.baseUrl}${path}`, options)
+      return { response, body: await response.json() }
+    }
+    const headers = { 'content-type': 'application/json', origin: fixture.baseUrl }
+    const retrieve = () => fixtureJson('/api/retrieval-lab', {
+      method: 'POST', headers, body: JSON.stringify({ query: 'feedback fixture', limit: 20 }),
+    })
+    try {
+      const inventory = (await fixtureJson('/api/artifacts')).body.artifacts
+      const cases = [
+        ['processed', 'processed'], ['needs-review', 'needs-review'], ['draft', 'draft'],
+        ['rejected', 'rejected'], ['system-inventory', 'current'],
+        ['unknown-status', 'unexpected-status'], ['missing-status', 'draft'],
+      ]
+      const retrievalBefore = (await retrieve()).body
+      for (const [artifactId, status] of cases) {
+        const encoded = encodeURIComponent(artifactId)
+        const before = (await fixtureJson(`/api/artifacts/${encoded}/preview`)).body
+        const reviewBefore = (await fixtureJson(`/api/artifacts/${encoded}/reviews`)).body.review
+        const artifact = inventory.find(item => item.artifact_id === artifactId)
+        const originalBytes = readFileSync(join(fixture.knowledgeRoot, artifact.path))
+        expect(before).toMatchObject({ status, feedback_allowed: true })
+        const saved = await fixtureJson('/api/feedback', { method: 'POST', headers, body: JSON.stringify({
+          request_id: randomUUID(), artifact_id: artifactId, artifact_digest: before.digest,
+          reviewer: 'inventory-reviewer', note: `Feedback for ${artifactId}`,
+        }) })
+        expect(saved.response.status).toBe(201)
+        const after = (await fixtureJson(`/api/artifacts/${encoded}/preview`)).body
+        expect(after).toMatchObject({ status, digest: before.digest, content: before.content })
+        expect(readFileSync(join(fixture.knowledgeRoot, artifact.path))).toEqual(originalBytes)
+        expect((await fixtureJson(`/api/artifacts/${encoded}/reviews`)).body.review).toEqual(reviewBefore)
+      }
+      expect((await retrieve()).body).toEqual(retrievalBefore)
+      const events = (await fixtureJson('/api/feedback')).body.events
+      expect(events.filter(event => cases.some(([artifactId]) => artifactId === event.artifact_id))).toHaveLength(cases.length)
+    } finally {
+      await new Promise(resolveClose => fixture.server.close(resolveClose))
+      rmSync(fixture.root, { recursive: true, force: true })
+    }
   })
 
   it('rejects governance actions on system and immutable artifacts while keeping retractions append-only', async () => {

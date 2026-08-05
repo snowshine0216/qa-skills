@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { resolve } from 'node:path'
 import { createArtifactReader } from '../lib/artifactReader.mjs'
@@ -55,6 +55,45 @@ describe('dashboard readers over the committed corpus', () => {
     expect(JSON.parse(reviewInput.content).nodes.length).toBeGreaterThan(1_000)
     expect(reviewInput.digest).toBe(boundedPreview.digest)
     await expect(reader.preview('../unknown')).rejects.toThrow(/unknown artifact/i)
+  })
+
+  it('previews the exact candidate publication for a staging proposal', async () => {
+    const reader = createArtifactReader({ repoRoot, knowledgeRoot, sourceId: 'cqt-feature-qa' })
+    const proposal = (await reader.inventory()).find(item => item.kind === 'staging-proposal')
+    const preview = await reader.inventoryPreview(proposal.artifact_id)
+
+    expect(preview.promotion_preview).toMatchObject({
+      target_path: expect.stringMatching(/\.md$/),
+      candidate_content: expect.any(String),
+      candidate_digest: expect.stringMatching(/^sha256:[a-f0-9]{64}$/),
+      body_source: expect.stringMatching(/^body-(path|preview)$/),
+    })
+  })
+
+  it('keeps source preview bounded while resolving candidate bytes from the complete proposal', async () => {
+    const isolatedKnowledgeRoot = resolve(temporaryRoot, 'large-proposal-knowledge')
+    await mkdir(resolve(isolatedKnowledgeRoot, 'inventory'), { recursive: true })
+    await mkdir(resolve(isolatedKnowledgeRoot, 'staging'), { recursive: true })
+    const body = `${'candidate body '.repeat(45_000)}tail\n`
+    const proposal = {
+      semantic_digest: `sha256:${'a'.repeat(64)}`, source_snapshot: `sha256:${'b'.repeat(64)}`,
+      source: { artifact_id: 'source:large-proposal' },
+      article: {
+        title: 'Large proposal', type: 'domain', slug: 'large-proposal', compatibility_tags: [],
+        available_at: '2026-08-05T00:00:00.000Z', facets: {}, body_path: null, body_preview: body,
+      },
+    }
+    const artifact = {
+      artifact_id: 'proposal:large', kind: 'staging-proposal', status: 'staged', path: 'staging/large.json',
+    }
+    await writeFile(resolve(isolatedKnowledgeRoot, artifact.path), JSON.stringify(proposal))
+    await writeFile(resolve(isolatedKnowledgeRoot, 'inventory', 'artifacts.json'), JSON.stringify({ artifacts: [artifact] }))
+
+    const preview = await createArtifactReader({
+      repoRoot, knowledgeRoot: isolatedKnowledgeRoot, sourceId: 'cqt-feature-qa',
+    }).inventoryPreview(artifact.artifact_id)
+    expect(preview).toMatchObject({ truncated: true, bytes: 512 * 1024 })
+    expect(preview.promotion_preview.candidate_content).toContain(body)
   })
 
   it('makes each latest evaluation case and report reachable', async () => {

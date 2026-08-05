@@ -32,6 +32,17 @@ const validate = event => {
   if (event.query !== undefined && (!event.query?.trim() || !event.result_id || event.result_id !== event.artifact_id)) throw new Error('Retrieval feedback query and matching result are required')
 }
 
+const sameEffect = (event, input) => (
+  event.action === input.action
+  && event.artifact_id === input.artifact_id
+  && event.artifact_digest === input.artifact_digest
+  && event.reviewer === input.reviewer
+  && event.note === (input.note?.trim() ?? '')
+  && event.request_id === (input.request_id ?? null)
+  && event.query === (input.query?.trim() ?? null)
+  && event.result_id === (input.result_id ?? null)
+)
+
 export async function readFeedback(root, currentDigests = new Map()) {
   let body = ''
   try { body = await readFile(eventsPath(root), 'utf8') } catch (error) {
@@ -56,12 +67,15 @@ export async function appendFeedback(root, input, { now = new Date().toISOString
   validate(input)
   return withLock(root, async () => {
     const existing = await readFeedback(root)
+    const duplicate = input.event_id ? existing.find(event => event.event_id === input.event_id) : null
+    if (duplicate && !sameEffect(duplicate, input)) throw new Error('Feedback event ID conflict')
+    if (duplicate) return { ...duplicate, deduplicated: true }
     const payload = {
-      schema_version: 1, event_id: `feedback:${randomUUID()}`, action: input.action,
+      schema_version: 1, event_id: input.event_id ?? `feedback:${randomUUID()}`, action: input.action,
       artifact_id: input.artifact_id, artifact_digest: input.artifact_digest,
       reviewer: input.reviewer, note: input.note?.trim() ?? '', created_at: now,
       query: input.query?.trim() ?? null, result_id: input.result_id ?? null,
-      previous_hash: existing.at(-1)?.event_hash ?? null, status: 'pending',
+      request_id: input.request_id ?? null, previous_hash: existing.at(-1)?.event_hash ?? null, status: 'pending',
     }
     const event = { ...payload, event_hash: hash(stable(payload)) }
     await appendFile(eventsPath(root), `${JSON.stringify(event)}\n`, 'utf8')
