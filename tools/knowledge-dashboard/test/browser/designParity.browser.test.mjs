@@ -1002,6 +1002,42 @@ test('PW-EVAL-020 revises a changes-requested draft into a linked latest success
   await expect(page.getByRole('dialog', { name: 'XF-BCIN-8211-error-dismiss' })).toContainText(successor.draft_id)
 })
 
+test('PW-EVAL-021 preserves an immediate mobile query edit through the draft POST', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.addInitScript(() => {
+    const nativeFrame = window.requestAnimationFrame.bind(window)
+    const callbacks = []
+    let held = false
+    window.__testFocusFrame = {
+      hold: () => { held = true },
+      flush: () => {
+        held = false
+        callbacks.splice(0).forEach(callback => callback(performance.now()))
+      },
+    }
+    window.requestAnimationFrame = callback => held ? callbacks.push(callback) : nativeFrame(callback)
+  })
+  let postedDraft
+  await page.route('**/api/evaluation-drafts', async route => {
+    if (route.request().method() === 'POST') postedDraft = route.request().postDataJSON()
+    await route.continue()
+  })
+  const dossier = await openPhase45Dossier(page)
+  await page.evaluate(() => window.__testFocusFrame.hold())
+  await dossier.getByRole('button', { name: 'Edit as draft' }).click()
+  const editor = page.getByRole('dialog', { name: 'Edit evaluation case' })
+  const query = editor.getByRole('textbox', { name: 'Query' })
+
+  await query.click()
+  await page.evaluate(() => window.__testFocusFrame.flush())
+  await page.keyboard.press(process.platform === 'darwin' ? 'Meta+A' : 'Control+A')
+  await page.keyboard.type('immediate mobile query edit')
+  await expect(query).toHaveValue('immediate mobile query edit')
+  await editor.getByRole('button', { name: 'Save inactive draft' }).click()
+
+  await expect.poll(() => postedDraft?.definition?.query).toBe('immediate mobile query edit')
+})
+
 const openRetrieval = async page => {
   await openProduction(page)
   await page.getByRole('button', { name: 'Retrieval lab', exact: true }).click()

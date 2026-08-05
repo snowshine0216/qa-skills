@@ -17,7 +17,9 @@ export const createEvaluationLifecycleController = ({ api, getState, setState, d
   const patch = values => commit(replaceTop(getState(), { ...getState().modalStack.at(-1), ...values }))
   const stillCurrent = instanceId => getState().modalStack.at(-1)?.instanceId === instanceId
   const focus = (selector, instanceId = getState().modalStack.at(-1)?.instanceId) => window.requestAnimationFrame(() => {
-    if (stillCurrent(instanceId)) document.querySelector(selector)?.focus({ preventScroll: true })
+    if (!stillCurrent(instanceId)) return
+    const dialog = document.querySelector('[role="dialog"]')
+    if (!dialog?.contains(document.activeElement)) document.querySelector(selector)?.focus({ preventScroll: true })
   })
   const catalogs = async () => {
     const [drafts, replays, promotions] = await Promise.all([api.evaluationDrafts(), api.evaluationReplays(), api.evaluationPromotions()])
