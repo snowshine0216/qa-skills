@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, unlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -382,6 +382,189 @@ describe('evaluation replay repository', () => {
       code: 'EVALUATION_PERSISTENCE_FAILED',
       details: { reason: expect.stringMatching(/job.*schema|suite|run/i) },
     })
+  })
+
+  it.each([
+    ['base case ID', job => ({ ...job, base_case_id: 'XF-forged-base' })],
+    ['base case digest', job => ({ ...job, base_case_digest: `sha256:${'0'.repeat(64)}` })],
+    ['missing base case ID', ({ base_case_id: _removed, ...job }) => job],
+    ['missing base case digest', ({ base_case_digest: _removed, ...job }) => job],
+  ])('rejects a completed draft job whose %s does not exactly match its immutable manifest', async (_label, tamper) => {
+    const roots = freshRoots()
+    const runId = 'eval-phase45-base-binding'
+    const store = await createEvaluationReplayStore({
+      roots, adapter: createTrustedAdapter({ roots }), identity: sequenceIdentity(runId),
+    })
+    const started = await store.submit({
+      request_id: randomUUID(), definition_origin: 'draft', draft_id: draftRecord.draft_id,
+    })
+    await waitForTerminal(store, started.job.run_id)
+    const jobPath = join(roots.stateRoot, 'evaluation-replays', 'jobs', `${runId}.json`)
+    const job = JSON.parse(readFileSync(jobPath, 'utf8'))
+    writeFileSync(jobPath, `${JSON.stringify(tamper(job), null, 2)}\n`)
+
+    await expect(store.list()).rejects.toMatchObject({
+      code: 'EVALUATION_PERSISTENCE_FAILED',
+      details: { reason: expect.stringMatching(/schema|base|manifest|immutable input/i) },
+    })
+    await expect(createEvaluationReplayStore({ roots, adapter: createTrustedAdapter({ roots }) }))
+      .rejects.toMatchObject({ code: 'EVALUATION_PERSISTENCE_FAILED' })
+  })
+
+  it.each([
+    ['base case ID', manifest => ({ ...manifest, base_case_id: 'XF-forged-base' })],
+    ['base case digest', manifest => ({ ...manifest, base_case_digest: `sha256:${'0'.repeat(64)}` })],
+    ['missing base case ID', ({ base_case_id: _removed, ...manifest }) => manifest],
+    ['missing base case digest', ({ base_case_digest: _removed, ...manifest }) => manifest],
+  ])('rejects a draft manifest whose %s does not exactly match its durable job', async (_label, tamper) => {
+    const roots = freshRoots()
+    const runId = 'eval-phase45-manifest-base-binding'
+    const store = await createEvaluationReplayStore({
+      roots, adapter: createTrustedAdapter({ roots }), identity: sequenceIdentity(runId),
+    })
+    const started = await store.submit({
+      request_id: randomUUID(), definition_origin: 'draft', draft_id: draftRecord.draft_id,
+    })
+    await waitForTerminal(store, started.job.run_id)
+    const manifestPath = join(roots.evaluationRoot, runId, 'input', 'manifest.json')
+    const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
+    writeFileSync(manifestPath, `${JSON.stringify(tamper(manifest), null, 2)}\n`)
+
+    await expect(store.list()).rejects.toMatchObject({ code: 'EVALUATION_PERSISTENCE_FAILED' })
+    await expect(createEvaluationReplayStore({ roots, adapter: createTrustedAdapter({ roots }) }))
+      .rejects.toMatchObject({ code: 'EVALUATION_PERSISTENCE_FAILED' })
+  })
+
+  it('rejects a rehashed completed result whose base digest differs from its job and manifest', async () => {
+    const roots = freshRoots()
+    const runId = 'eval-phase45-result-base-binding'
+    const store = await createEvaluationReplayStore({
+      roots, adapter: createTrustedAdapter({ roots }), identity: sequenceIdentity(runId),
+    })
+    const started = await store.submit({
+      request_id: randomUUID(), definition_origin: 'draft', draft_id: draftRecord.draft_id,
+    })
+    const completed = await waitForTerminal(store, started.job.run_id)
+    const resultPath = join(completed.output_path, 'result.json')
+    const result = JSON.parse(readFileSync(resultPath, 'utf8'))
+    const bytes = `${JSON.stringify({ ...result, base_case_digest: `sha256:${'0'.repeat(64)}` }, null, 2)}\n`
+    const digest = `sha256:${createHash('sha256').update(bytes).digest('hex')}`
+    writeFileSync(resultPath, bytes)
+    writeFileSync(join(completed.output_path, 'result-digest.txt'), `${digest}\n`)
+    const jobPath = join(roots.stateRoot, 'evaluation-replays', 'jobs', `${runId}.json`)
+    const job = JSON.parse(readFileSync(jobPath, 'utf8'))
+    writeFileSync(jobPath, `${JSON.stringify({ ...job, result_digest: digest }, null, 2)}\n`)
+
+    await expect(store.list()).rejects.toMatchObject({
+      code: 'EVALUATION_PERSISTENCE_FAILED',
+      details: { reason: expect.stringMatching(/result|base|artifact/i) },
+    })
+    await expect(createEvaluationReplayStore({ roots, adapter: createTrustedAdapter({ roots }) }))
+      .rejects.toMatchObject({ code: 'EVALUATION_PERSISTENCE_FAILED' })
+  })
+
+  it('reloads draft-new replays without a base binding and legacy edit results that omit the optional base digest', async () => {
+    const newRoots = freshRoots()
+    const { base_case_id: _baseId, base_case_digest: _baseDigest, ...draftWithoutBase } = draftRecord
+    const newDefinition = { ...phase45Definition, case_id: 'XF-replay-new' }
+    const newDraft = {
+      ...draftWithoutBase, draft_id: 'draft-xf-new', case_id: newDefinition.case_id,
+      definition: newDefinition, definition_digest: definitionDigest(newDefinition),
+    }
+    const newAdapter = createTrustedAdapter({
+      roots: newRoots, drafts: { get: vi.fn(async () => newDraft) },
+    })
+    const newStore = await createEvaluationReplayStore({
+      roots: newRoots, adapter: newAdapter, identity: sequenceIdentity('eval-phase45-draft-new'),
+    })
+    const newStarted = await newStore.submit({
+      request_id: randomUUID(), definition_origin: 'draft', draft_id: newDraft.draft_id,
+    })
+    const newCompleted = await waitForTerminal(newStore, newStarted.job.run_id)
+    expect(newCompleted).not.toHaveProperty('base_case_id')
+    expect(newCompleted).not.toHaveProperty('base_case_digest')
+    const reloadedNew = await createEvaluationReplayStore({ roots: newRoots, adapter: newAdapter })
+    await expect(reloadedNew.get(newCompleted.run_id)).resolves.toMatchObject({ status: 'completed' })
+
+    const legacyRoots = freshRoots()
+    const legacyAdapter = createTrustedAdapter({ roots: legacyRoots })
+    const legacyStore = await createEvaluationReplayStore({
+      roots: legacyRoots, adapter: legacyAdapter, identity: sequenceIdentity('eval-phase45-legacy-result'),
+    })
+    const legacyStarted = await legacyStore.submit({
+      request_id: randomUUID(), definition_origin: 'draft', draft_id: draftRecord.draft_id,
+    })
+    const legacyCompleted = await waitForTerminal(legacyStore, legacyStarted.job.run_id)
+    const resultPath = join(legacyCompleted.output_path, 'result.json')
+    const result = JSON.parse(readFileSync(resultPath, 'utf8'))
+    const { base_case_digest: _removed, ...legacyResult } = result
+    const bytes = `${JSON.stringify(legacyResult, null, 2)}\n`
+    const digest = `sha256:${createHash('sha256').update(bytes).digest('hex')}`
+    writeFileSync(resultPath, bytes)
+    writeFileSync(join(legacyCompleted.output_path, 'result-digest.txt'), `${digest}\n`)
+    const jobPath = join(legacyRoots.stateRoot, 'evaluation-replays', 'jobs', `${legacyCompleted.run_id}.json`)
+    const job = JSON.parse(readFileSync(jobPath, 'utf8'))
+    writeFileSync(jobPath, `${JSON.stringify({ ...job, result_digest: digest }, null, 2)}\n`)
+
+    await expect(legacyStore.list()).resolves.toEqual([expect.objectContaining({ status: 'completed' })])
+    const reloadedLegacy = await createEvaluationReplayStore({ roots: legacyRoots, adapter: legacyAdapter })
+    await expect(reloadedLegacy.get(legacyCompleted.run_id)).resolves.toMatchObject({ status: 'completed' })
+  })
+
+  it.each(['case_count', 'mutation_count', 'network_attempts'])(
+    'rejects a completed replay with negative %s on list and restart',
+    async field => {
+      const roots = freshRoots()
+      const runId = 'eval-phase0-negative-count'
+      const store = await createEvaluationReplayStore({
+        roots, adapter: createTrustedAdapter({ roots }), identity: sequenceIdentity(runId),
+      })
+      const started = await store.submit({
+        request_id: randomUUID(), definition_origin: 'governed', case_id: governedRecord.case_id,
+      })
+      await waitForTerminal(store, started.job.run_id)
+      const jobPath = join(roots.stateRoot, 'evaluation-replays', 'jobs', `${runId}.json`)
+      const job = JSON.parse(readFileSync(jobPath, 'utf8'))
+      writeFileSync(jobPath, `${JSON.stringify({ ...job, [field]: -1 }, null, 2)}\n`)
+
+      await expect(store.list()).rejects.toMatchObject({ code: 'EVALUATION_PERSISTENCE_FAILED' })
+      await expect(createEvaluationReplayStore({ roots, adapter: createTrustedAdapter({ roots }) }))
+        .rejects.toMatchObject({ code: 'EVALUATION_PERSISTENCE_FAILED' })
+    },
+  )
+
+  it.each([
+    ['case count', result => ({
+      ...result,
+      suites: result.suites.map((suite, index) => index === 0
+        ? { ...suite, cases: [...suite.cases, { ...suite.cases[0], case_id: 'P0-forged-extra' }] }
+        : suite),
+    })],
+    ['mutation count', result => ({ ...result, mutations: [{ mutation_id: 'forged-mutation' }] })],
+    ['network-attempt count', result => ({ ...result, network_attempts: [{ url: 'https://forged.invalid' }] })],
+  ])('rejects a rehashed completed result whose %s differs from the durable job', async (_label, tamper) => {
+    const roots = freshRoots()
+    const runId = 'eval-phase0-result-count-binding'
+    const store = await createEvaluationReplayStore({
+      roots, adapter: createTrustedAdapter({ roots }), identity: sequenceIdentity(runId),
+    })
+    const started = await store.submit({
+      request_id: randomUUID(), definition_origin: 'governed', case_id: governedRecord.case_id,
+    })
+    const completed = await waitForTerminal(store, started.job.run_id)
+    const resultPath = join(completed.output_path, 'result.json')
+    const result = JSON.parse(readFileSync(resultPath, 'utf8'))
+    const bytes = `${JSON.stringify(tamper(result), null, 2)}\n`
+    const digest = `sha256:${createHash('sha256').update(bytes).digest('hex')}`
+    writeFileSync(resultPath, bytes)
+    writeFileSync(join(completed.output_path, 'result-digest.txt'), `${digest}\n`)
+    const jobPath = join(roots.stateRoot, 'evaluation-replays', 'jobs', `${runId}.json`)
+    const job = JSON.parse(readFileSync(jobPath, 'utf8'))
+    writeFileSync(jobPath, `${JSON.stringify({ ...job, result_digest: digest }, null, 2)}\n`)
+
+    await expect(store.list()).rejects.toMatchObject({ code: 'EVALUATION_PERSISTENCE_FAILED' })
+    await expect(createEvaluationReplayStore({ roots, adapter: createTrustedAdapter({ roots }) }))
+      .rejects.toMatchObject({ code: 'EVALUATION_PERSISTENCE_FAILED' })
   })
 
   it('rejects a forged completed job without valid terminal evidence from list results', async () => {

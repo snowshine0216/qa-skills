@@ -50,9 +50,12 @@ const validEffect = effect => {
 const validOrigin = job => job.definition_origin === 'governed'
   ? nonEmpty(job.case_id) && job.draft_id === undefined
   : job.definition_origin === 'draft' && nonEmpty(job.case_id) && nonEmpty(job.draft_id)
+const validBaseBinding = job => (job.base_case_id === undefined && job.base_case_digest === undefined)
+  || (nonEmpty(job.base_case_id) && DIGEST.test(job.base_case_digest))
 const validCommonJob = job => job.schema_version === 2
   && Object.keys(job).every(key => JOB_KEYS.has(key))
   && REQUEST_ID.test(job.request_id) && validOrigin(job)
+  && validBaseBinding(job)
   && SUITES.has(job.suite) && job.run_id.startsWith(`eval-${job.suite}-`)
   && DIGEST.test(job.definition_digest) && STATUSES.has(job.status)
   && typeof job.retryable === 'boolean' && Number.isFinite(job.percent) && job.percent >= 0 && job.percent <= 100
@@ -61,10 +64,11 @@ const validCommonJob = job => job.schema_version === 2
   && nonEmpty(job.created_at) && nonEmpty(job.updated_at)
   && (job.ended_at === null || nonEmpty(job.ended_at))
   && (job.error === null || nonEmpty(job.error))
+const nonNegativeInteger = value => Number.isInteger(value) && value >= 0
 const validTerminalJob = job => {
   if (job.status === 'completed') return job.retryable === false && job.percent === 100
     && typeof job.passed === 'boolean' && DIGEST.test(job.result_digest)
-    && job.case_count === 1 && Number.isInteger(job.mutation_count) && Number.isInteger(job.network_attempts)
+    && job.case_count === 1 && nonNegativeInteger(job.mutation_count) && nonNegativeInteger(job.network_attempts)
     && nonEmpty(job.ended_at) && job.error === null
   if (['failed', 'interrupted'].includes(job.status)) {
     return job.retryable === true && nonEmpty(job.ended_at) && nonEmpty(job.error)
@@ -100,8 +104,15 @@ const jobMatchesInput = (job, input) => {
     && job.request_id === manifest.request_id && job.suite === manifest.suite
     && job.definition_origin === manifest.definition_origin && job.case_id === manifest.case_id
     && job.draft_id === manifest.draft_id && job.definition_digest === manifest.definition_digest
+    && job.base_case_id === manifest.base_case_id && job.base_case_digest === manifest.base_case_digest
     && job.retry_of === (manifest.retry_of ?? null)
 }
+const resultCountsMatch = (job, result) => Array.isArray(result.suites)
+  && result.suites.every(suite => Array.isArray(suite?.cases))
+  && Array.isArray(result.mutations) && Array.isArray(result.network_attempts)
+  && job.case_count === result.suites.reduce((count, suite) => count + suite.cases.length, 0)
+  && job.mutation_count === result.mutations.length
+  && job.network_attempts === result.network_attempts.length
 const validateCompletedArtifacts = async (job, runRoot) => {
   const resultBytes = await readFile(join(runRoot, 'result.json'))
   const result = JSON.parse(resultBytes.toString('utf8'))
@@ -111,7 +122,8 @@ const validateCompletedArtifacts = async (job, runRoot) => {
     || result.request_id !== job.request_id || result.suite !== job.suite
     || result.definition_origin !== job.definition_origin || result.definition_digest !== job.definition_digest
     || result.draft_id !== job.draft_id || result.retry_of !== (job.retry_of ?? undefined)
-    || result.passed !== job.passed) {
+    || (result.base_case_digest !== undefined && result.base_case_digest !== job.base_case_digest)
+    || result.passed !== job.passed || !resultCountsMatch(job, result)) {
     throw persistenceFailed('Persisted completed replay result artifacts do not match the durable job')
   }
 }
