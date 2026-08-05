@@ -45,6 +45,7 @@ elif [[ -z "${_node_runtime_dir}" ]]; then
   _node_runtime_dir='/' # a root child ('/nodeRuntime.sh')
 fi
 : "${NODE_RUNTIME_NVMRC:="${_node_runtime_dir}/../../.nvmrc"}"
+_NODE_RUNTIME_SUPPORTED='22.13-22.x or 23.4+'
 unset _node_runtime_dir
 
 # Reads the major/minor version floor from .nvmrc using only builtins — `cat`, `head`
@@ -71,6 +72,12 @@ _node_version_floor() {
   fi
   while [[ "${major}" == 0* && "${#major}" -gt 1 ]]; do major="${major#0}"; done
   while [[ "${minor}" == 0* && "${#minor}" -gt 1 ]]; do minor="${minor#0}"; done
+  if ((major < 22 || (major == 22 && minor < 13))); then
+    major=22
+    minor=13
+  elif ((major == 23 && minor < 4)); then
+    minor=4
+  fi
   if ((minor == 0)); then printf '%s' "${major}"; else printf '%s.%s' "${major}" "${minor}"; fi
 }
 
@@ -92,6 +99,13 @@ _node_version_satisfies() {
   IFS=. read -r required_major required_minor <<< "$2"
   current_minor="${current_minor:-0}"
   required_minor="${required_minor:-0}"
+  if ! ((
+    (current_major == 22 && current_minor >= 13)
+    || (current_major == 23 && current_minor >= 4)
+    || current_major >= 24
+  )); then
+    return 1
+  fi
   ((current_major > required_major || (current_major == required_major && current_minor >= required_minor)))
 }
 
@@ -119,7 +133,7 @@ load_node_runtime() {
   if current="$(_node_version_on_path)" && _node_version_satisfies "${current}" "${required}"; then
     return 0
   fi
-  printf 'Node.js %s or newer is required; install it with nvm or add it to PATH.\n' \
-    "${required}" >&2
+  printf 'Node.js %s is required (.nvmrc floor: %s); install it with nvm or add it to PATH.\n' \
+    "${_NODE_RUNTIME_SUPPORTED}" "${required}" >&2
   return 2
 }

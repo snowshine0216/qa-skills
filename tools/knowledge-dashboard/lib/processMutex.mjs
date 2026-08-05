@@ -9,6 +9,7 @@ import { promisify } from 'node:util'
 const execute = promisify(execFile)
 const require = createRequire(import.meta.url)
 const delay = milliseconds => new Promise(resolve => setTimeout(resolve, milliseconds))
+export const SUPPORTED_NODE_ENGINE = '>=22.13 <23 || >=23.4'
 const sqliteAvailable = version => {
   const [major, minor] = version.split('.').map(Number)
   return major > 23 || (major === 23 && minor >= 4) || (major === 22 && minor >= 13)
@@ -16,7 +17,7 @@ const sqliteAvailable = version => {
 
 export const assertSqliteRuntime = (version = process.versions.node) => {
   if (!sqliteAvailable(version)) {
-    throw new Error(`DURABLE_MUTEX_NODE_VERSION_UNSUPPORTED: Node ${version}; require Node >=22.13, >=23.4, or >=24`)
+    throw new Error(`DURABLE_MUTEX_NODE_VERSION_UNSUPPORTED: Node ${version}; require Node ${SUPPORTED_NODE_ENGINE}`)
   }
 }
 
