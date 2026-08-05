@@ -203,6 +203,8 @@ Projected row shape:
 
 **Branch:** `codex/bcin-8194-dashboard-artifact-ownership-s2`
 
+**PR:** [#644](https://github.com/xuyin_mstr/qa-skills/pull/644) — all local gates and independent reviews passed; ready to merge into `main`.
+
 **Files touched:**
 
 - `skills/qa-plan-orchestrator/scripts/lib/cli/phaseDeclaredIo.mjs`

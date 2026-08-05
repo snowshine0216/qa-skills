@@ -17,7 +17,7 @@ Fix the error-analysis dashboard so every BCIN-8194 artifact is shown under its 
 
 - Branch: `codex/bcin-8194-dashboard-artifact-ownership-s2`
 - Stage 1 PR: [#642](https://github.com/xuyin_mstr/qa-skills/pull/642), merged into `main` at `1d2c7e6110f81229fad50ce472a3c7f635f71bd2`.
-- Stage 2 PR: not opened yet.
+- Stage 2 PR: [#644](https://github.com/xuyin_mstr/qa-skills/pull/644), verified and ready to merge.
 
 ## Environment & ports
 
