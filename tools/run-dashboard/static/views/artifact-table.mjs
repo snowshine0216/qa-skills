@@ -5,9 +5,42 @@ import { annotateButton } from './annotations-popover.mjs'
 import { artifactAnchor, artifactExplanationText, artifactStateTag } from './artifact-links.mjs'
 
 export const ORIGIN_TAG = {
-  declared: { cls: 'green', title: 'an io record in the trace names this file' },
-  referenced: { cls: 'cyan', title: 'an llm record names this file — an agent prompt, a manifest, or a subagent output' },
-  undeclared: { cls: null, title: 'on disk, and nothing in the trace names it' },
+  declared: { cls: 'green', label: 'declared', countKey: 'declared', title: 'an io record in the trace names this file' },
+  referenced: { cls: 'cyan', label: 'referenced', countKey: 'referenced', title: 'an llm record names this file — an agent prompt, a manifest, or a subagent output' },
+  'producer-attributed': {
+    cls: 'cyan',
+    label: 'producer-attributed (historical)',
+    countKey: 'producer_attributed',
+    title: 'the producer contract owns this historical file; the archived trace itself did not declare it',
+  },
+  'run-system': {
+    cls: null,
+    label: 'run-system',
+    countKey: 'run_system',
+    title: 'run-level trace or cost metadata, visible here but not owned by a phase',
+  },
+  undeclared: { cls: null, label: 'undeclared', countKey: 'undeclared', title: 'on disk, and nothing in the trace or producer contract names it' },
+}
+
+const ORIGINS = Object.keys(ORIGIN_TAG)
+
+export const scanFailureSummary = (scan) => {
+  const errors = Array.isArray(scan?.errors) ? scan.errors : []
+  const ownership = errors.filter((error) => error.code === 'OWNERSHIP_RESOLUTION_FAILED')
+  const walk = errors.filter((error) => error.code !== 'OWNERSHIP_RESOLUTION_FAILED')
+  return [
+    scan?.truncated,
+    walk.length ? `${walk.length} scan location${walk.length === 1 ? '' : 's'} could not be read (${walk.map((error) => error.code).join(', ')})` : null,
+    ownership.length ? `${ownership.length} file${ownership.length === 1 ? '' : 's'} remain visible but unexplained because producer ownership could not be resolved` : null,
+  ].filter(Boolean).join('; ') + '.'
+}
+
+export const scanFailureTitle = (scan) => {
+  const errors = Array.isArray(scan?.errors) ? scan.errors : []
+  const ownershipOnly = !scan?.truncated
+    && errors.length > 0
+    && errors.every((error) => error.code === 'OWNERSHIP_RESOLUTION_FAILED')
+  return ownershipOnly ? 'Artifact ownership is incomplete. ' : 'This list is incomplete. '
 }
 
 export function artifactCard(ctx, view, onAnnotate, onRender) {
@@ -22,19 +55,17 @@ export function artifactCard(ctx, view, onAnnotate, onRender) {
     // Blindness reported as completeness is the failure this tool exists to
     // remove, so a walk that could not read a directory says so before the list.
     scan.ran && !scan.complete ? el(ctx, 'div', { cls: 'callout red' }, [
-      el(ctx, 'b', { text: 'This list is incomplete. ' }),
-      [scan.truncated, scan.errors.length ? scan.errors.length + ' director' + (scan.errors.length === 1 ? 'y' : 'ies')
-        + ' could not be read (' + scan.errors.map((error) => error.code).join(', ') + ')' : null]
-        .filter(Boolean).join('; ') + '. Files under them are missing from every count here.',
+      el(ctx, 'b', { text: scanFailureTitle(scan) }),
+      scanFailureSummary(scan),
     ]) : null,
     !scan.ran ? el(ctx, 'div', { cls: 'callout amber' }, [el(ctx, 'b', { text: 'Declared only. ' }), scan.reason]) : null,
     el(ctx, 'div', { cls: 'filt-bar', id: 'artfilters' }, [
       el(ctx, 'span', { cls: 'lbl', text: 'origin' }),
-      ...['declared', 'referenced', 'undeclared'].map((origin) => el(ctx, 'button', {
+      ...ORIGINS.map((origin) => el(ctx, 'button', {
         cls: 'chip', type: 'button',
         'aria-pressed': String(ctx.state.artifactFilter.includes(origin)),
         title: ORIGIN_TAG[origin].title,
-        text: origin + ' ' + totals[origin],
+        text: ORIGIN_TAG[origin].label + ' ' + totals[ORIGIN_TAG[origin].countKey],
         on: { click: loud(ctx, () => {
           const artifactFilter = ctx.state.artifactFilter.includes(origin)
             ? ctx.state.artifactFilter.filter((entry) => entry !== origin)
@@ -65,7 +96,7 @@ export function renderArtifacts(ctx, onAnnotate) {
         kind: 'artifact', ref: artifact.path, label: artifact.rel_path || artifact.name,
       }, onAnnotate)]),
       el(ctx, 'td', {}, [artifactAnchor(ctx, view.run, artifact.path, artifact.rel_path || artifact.name)]),
-      el(ctx, 'td', {}, [tag(ctx, artifact.origin, origin.cls)]),
+      el(ctx, 'td', {}, [tag(ctx, origin.label, origin.cls)]),
       el(ctx, 'td', { cls: 'muted', text: attributed.join(', ') || '—' }),
       el(ctx, 'td', { cls: 'num nowrap', text: bytes(ctx, artifact.bytes) }),
       el(ctx, 'td', {}, [artifactStateTag(ctx, artifact)]),
