@@ -1,3 +1,14 @@
+## [0.16.21.0] - 2026-08-05
+
+### Added
+
+- **Historical QPO artifacts expose producer-grounded provenance.** The run dashboard distinguishes trace-declared, referenced, producer-attributed historical, run-system, and genuinely undeclared files without rewriting archived evidence.
+
+### Fixed
+
+- **BCIN-8194 artifacts appear under their real pipeline phase.** Supplied Figma frames render as Phase 0 inputs, Phase 5a/log rounds retain their attempt, Phase 6 audits and risk traceability stay with Phase 6, and Phase 7 companion files are no longer shown as undeclared.
+- **Compatibility inference fails closed outside the legacy boundary.** Active, new, unstamped, malformed, oversized, or out-of-run metadata cannot hide fresh declaration gaps, while real trace and LLM touches remain authoritative and visible.
+
 ## [0.16.20.0] - 2026-08-05
 
 ### Added
