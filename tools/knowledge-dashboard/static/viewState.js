@@ -92,7 +92,7 @@ export const deriveViewState = state => {
       system: artifacts.filter(item => item.category === 'system').length,
       processed: artifacts.filter(item => item.status === 'processed').length,
       needsReview: artifacts.filter(item => item.status === 'needs-review').length,
-      needsUpdate: artifacts.filter(item => item.status === 'needs-update').length,
+      draft: artifacts.filter(item => item.status === 'draft').length,
     },
   }
 }
