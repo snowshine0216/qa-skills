@@ -189,8 +189,8 @@ All coding must follow TDD. Tests are written before implementation.
 ## Node.js Environment
 
 - **Version manager**: nvm (Node Version Manager)
-- **Node version**: 22+ (minimum; set in `.nvmrc`)
-- **Switch versions**: `nvm install 22 && nvm use 22` (or use the version in `.nvmrc`)
+- **Node version**: 22.13+ (minimum; set in `.nvmrc`)
+- **Switch versions**: `nvm install 22.13 && nvm use 22.13` (or use the version in `.nvmrc`)
 - **Never install Node globally via brew** — use nvm so per-project `.nvmrc` works
 - **Module system**: ESM (`"type": "module"` in package.json)
 - **Constants**: `const` by default
@@ -198,7 +198,7 @@ All coding must follow TDD. Tests are written before implementation.
 - **Test runner**: vitest (`npm test`)
 - **Sourcing nvm in scripts**: `export NVM_DIR="$HOME/.nvm" && [ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"`
 
-Node 18 EOL April 2025. Node 22 EOL October 2025. Minimum supported by this repo: Node 22 (for compatibility with existing installs). Prefer Node 25+ when available.
+Node 18 EOL April 2025. Node 22 EOL October 2025. Minimum supported by this repo: Node 22.13 (for unflagged `node:sqlite` compatibility). Prefer Node 25+ when available.
 
 ---
 

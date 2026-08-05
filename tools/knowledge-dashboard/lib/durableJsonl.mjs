@@ -44,6 +44,21 @@ export async function readDurableJsonl(path) {
   return (await inspect(path)).records
 }
 
+export async function syncExistingDurableJsonl(path, record, {
+  assertFence = async () => {}, afterFsync = async () => {},
+} = {}) {
+  const state = await inspect(path)
+  await assertFence()
+  await recoverTail(path, state)
+  const handle = await open(path, 'r')
+  try {
+    await handle.sync()
+    await syncDirectory(dirname(path))
+    await afterFsync(record, { mode: 'existing' })
+  } finally { await handle.close() }
+  return record
+}
+
 export async function appendDurableJsonl(path, record, {
   assertFence = async () => {}, afterAppend = async () => {}, afterFsync = async () => {},
 } = {}) {
@@ -57,7 +72,7 @@ export async function appendDurableJsonl(path, record, {
     await afterAppend(record)
     await handle.sync()
     if (created) await syncDirectory(dirname(path))
-    await afterFsync(record)
+    await afterFsync(record, { mode: 'append' })
   } finally {
     await handle.close()
   }

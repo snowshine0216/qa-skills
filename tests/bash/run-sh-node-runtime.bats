@@ -114,6 +114,25 @@ teardown() {
     }
 }
 
+@test "helper enforces the minor-version floor declared by .nvmrc" {
+    printf '22.13\n' > "${TMP}/.nvmrc"
+    write_harness "${TMP}" "${TMP}/.nvmrc"
+
+    stub_node "${TMP}" 'v22.12.9'
+    run_harness_trace "${TMP}/bin:${PATH}"
+    [ "${trace_hits}" != "0" ] || {
+        echo "FAILED: node v22.12.9 does not satisfy .nvmrc 22.13, but nvm was not reached"
+        return 1
+    }
+
+    stub_node "${TMP}" 'v22.13.0'
+    run_harness_trace "${TMP}/bin:${PATH}"
+    [ "${trace_hits}" = "0" ] || {
+        echo "FAILED: node v22.13.0 satisfies .nvmrc 22.13, but nvm was reached"
+        return 1
+    }
+}
+
 @test "helper falls back to nvm when PATH node is older than .nvmrc" {
     stub_node "${TMP}" 'v18.20.0'
     printf '22\n' > "${TMP}/.nvmrc"
@@ -161,7 +180,7 @@ teardown() {
     }
 }
 
-@test "helper treats a junk or absent .nvmrc as the documented floor of 22" {
+@test "helper treats a junk or absent .nvmrc as the documented floor of 22.13" {
     # Accepting ANY node when .nvmrc is unparseable is the unsafe direction, so
     # both spellings must still reject node v18.
     stub_node "${TMP}" 'v18.20.0'
@@ -169,14 +188,14 @@ teardown() {
     write_harness "${TMP}" "${TMP}/.nvmrc"
     run_harness_trace "${TMP}/bin:${PATH}"
     [ "${trace_hits}" != "0" ] || {
-        echo "FAILED: junk .nvmrc accepted node v18; the floor must default to 22"
+        echo "FAILED: junk .nvmrc accepted node v18; the floor must default to 22.13"
         return 1
     }
 
     write_harness "${TMP}" "${TMP}/absent-nvmrc"
     run_harness_trace "${TMP}/bin:${PATH}"
     [ "${trace_hits}" != "0" ] || {
-        echo "FAILED: absent .nvmrc accepted node v18; the floor must default to 22"
+        echo "FAILED: absent .nvmrc accepted node v18; the floor must default to 22.13"
         return 1
     }
 }

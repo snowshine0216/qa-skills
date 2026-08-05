@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { join } from 'node:path'
-import { appendDurableJsonl, readDurableJsonl } from './durableJsonl.mjs'
+import { appendDurableJsonl, readDurableJsonl, syncExistingDurableJsonl } from './durableJsonl.mjs'
 import { createProcessMutex } from './processMutex.mjs'
 
 const eventsPath = root => join(root, 'feedback-events.jsonl')
@@ -51,7 +51,10 @@ export async function appendFeedback(root, input, { now = new Date().toISOString
     const existing = await readFeedback(root)
     const duplicate = input.event_id ? existing.find(event => event.event_id === input.event_id) : null
     if (duplicate && !sameEffect(duplicate, input)) throw new Error('Feedback event ID conflict')
-    if (duplicate) return { ...duplicate, deduplicated: true }
+    if (duplicate) {
+      await syncExistingDurableJsonl(eventsPath(root), duplicate, { ...durableHooks, assertFence: assertOwned })
+      return { ...duplicate, deduplicated: true }
+    }
     const payload = {
       schema_version: 1, event_id: input.event_id ?? `feedback:${randomUUID()}`, action: input.action,
       artifact_id: input.artifact_id, artifact_digest: input.artifact_digest,

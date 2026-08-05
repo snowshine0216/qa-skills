@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { join } from 'node:path'
-import { appendDurableJsonl, readDurableJsonl } from './durableJsonl.mjs'
+import { appendDurableJsonl, readDurableJsonl, syncExistingDurableJsonl } from './durableJsonl.mjs'
 import { createProcessMutex } from './processMutex.mjs'
 
 const stable = value => Array.isArray(value)
@@ -48,9 +48,15 @@ export function createJourneyJournal(root, { now = () => new Date().toISOString(
     const events = validateChain(await loadRows(root))
     const stableDuplicate = input.event_id ? events.find(event => event.event_id === input.event_id) : null
     if (stableDuplicate && !sameEffect(stableDuplicate, input)) throw new Error('Journey event ID conflict')
-    if (stableDuplicate) return { ...stableDuplicate, deduplicated: true }
+    if (stableDuplicate) {
+      await syncExistingDurableJsonl(eventPath(root), stableDuplicate, { ...durableHooks, assertFence: assertOwned })
+      return { ...stableDuplicate, deduplicated: true }
+    }
     const duplicate = previewDuplicate(events, input)
-    if (duplicate) return { ...duplicate, deduplicated: true }
+    if (duplicate) {
+      await syncExistingDurableJsonl(eventPath(root), duplicate, { ...durableHooks, assertFence: assertOwned })
+      return { ...duplicate, deduplicated: true }
+    }
     const payload = {
       schema_version: 1, event_id: input.event_id ?? `journey:${randomUUID()}`, previous_hash: events.at(-1)?.event_hash ?? null,
       created_at: now(), type: input.type, actor: input.actor, summary: input.summary,

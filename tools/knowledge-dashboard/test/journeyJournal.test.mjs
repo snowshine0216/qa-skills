@@ -12,8 +12,10 @@ const KNOWLEDGE_DASHBOARD_CHILD_TIMEOUT_MS = 5_000
 const holdJourneyMutex = join(import.meta.dirname, 'helpers', 'holdJourneyMutex.mjs')
 const freshRoot = () => { const root = mkdtempSync(join(tmpdir(), 'journey-journal-')); roots.push(root); return root }
 const waitForFile = path => expect.poll(() => existsSync(path)).toBe(true)
-const spawnHolder = (root, ready, release, summary) => spawn(
-  process.execPath, [holdJourneyMutex, root, ready, release, summary],
+const spawnHolder = (root, paths, prefix, summary) => spawn(
+  process.execPath, [holdJourneyMutex, root,
+    paths[`${prefix}-attempting`], paths[`${prefix}-blocked`], paths[`${prefix}-acquired`],
+    paths[`${prefix}-release`], paths[`${prefix}-written`], summary],
   { stdio: ['ignore', 'pipe', 'pipe'], timeout: KNOWLEDGE_DASHBOARD_CHILD_TIMEOUT_MS, killSignal: 'SIGKILL' },
 )
 afterEach(() => roots.splice(0).forEach(root => rmSync(root, { recursive: true, force: true })))
@@ -69,32 +71,36 @@ describe('journey journal', () => {
 
   it('atomically replaces a killed owner while a third process waits for the live replacement', async () => {
     const root = freshRoot()
-    const paths = Object.fromEntries(['a-ready', 'a-release', 'b-ready', 'b-release', 'c-ready', 'c-release'].map(name => [name, join(root, name)]))
-    const ownerA = spawnHolder(root, paths['a-ready'], paths['a-release'], 'stale A')
+    const pathNames = ['attempting', 'blocked', 'acquired', 'release', 'written']
+    const paths = Object.fromEntries(['a', 'b', 'c'].flatMap(prefix => pathNames.map(name => [`${prefix}-${name}`, join(root, `${prefix}-${name}`)])))
+    const ownerA = spawnHolder(root, paths, 'a', 'stale A')
     const children = [ownerA]
     try {
-      await waitForFile(paths['a-ready'])
+      await waitForFile(paths['a-acquired'])
       const ownerAExit = once(ownerA, 'exit')
       ownerA.kill('SIGKILL')
       await ownerAExit
 
-      const ownerB = spawnHolder(root, paths['b-ready'], paths['b-release'], 'live B')
+      const ownerB = spawnHolder(root, paths, 'b', 'live B')
       children.push(ownerB)
-      await waitForFile(paths['b-ready'])
-      const ownerC = spawnHolder(root, paths['c-ready'], paths['c-release'], 'waiting C')
+      await waitForFile(paths['b-acquired'])
+      const ownerC = spawnHolder(root, paths, 'c', 'waiting C')
       children.push(ownerC)
-      await new Promise(resolve => setTimeout(resolve, 150))
-      expect(existsSync(paths['c-ready'])).toBe(false)
+      await waitForFile(paths['c-attempting'])
+      await waitForFile(paths['c-blocked'])
+      expect(existsSync(paths['c-acquired'])).toBe(false)
+      expect(existsSync(paths['c-written'])).toBe(false)
 
       const ownerBExit = once(ownerB, 'exit')
       writeFileSync(paths['b-release'], 'release\n')
       await ownerBExit
-      await waitForFile(paths['c-ready'])
+      await waitForFile(paths['c-acquired'])
       const ownerCExit = once(ownerC, 'exit')
       writeFileSync(paths['c-release'], 'release\n')
       await ownerCExit
+      await waitForFile(paths['c-written'])
 
-      const owners = [paths['a-ready'], paths['b-ready'], paths['c-ready']].map(path => JSON.parse(readFileSync(path, 'utf8')))
+      const owners = [paths['a-acquired'], paths['b-acquired'], paths['c-acquired']].map(path => JSON.parse(readFileSync(path, 'utf8')))
       expect(owners).toEqual(owners.map(owner => expect.objectContaining({
         host: expect.any(String), pid: expect.any(Number), process_start: expect.any(String),
         operation_id: expect.any(String), operation_type: 'journey.append', acquired_at: expect.any(String),

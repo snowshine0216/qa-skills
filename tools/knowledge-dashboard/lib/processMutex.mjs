@@ -41,7 +41,7 @@ const openDatabase = path => {
   return database
 }
 
-const initialize = async (path, attempts, retryMs) => {
+const initialize = async (path, attempts, retryMs, afterBlocked) => {
   for (let attempt = 0; attempt < attempts; attempt += 1) {
     let database
     try {
@@ -51,18 +51,20 @@ const initialize = async (path, attempts, retryMs) => {
     } catch (error) {
       database?.close()
       if (!busy(error) || attempt === attempts - 1) throw error
+      await afterBlocked(error)
       await delay(retryMs)
     }
   }
 }
 
-const begin = async (database, attempts, retryMs, busyMessage) => {
+const begin = async (database, attempts, retryMs, busyMessage, afterBlocked) => {
   for (let attempt = 0; attempt < attempts; attempt += 1) {
     try { database.exec('BEGIN IMMEDIATE'); return } catch (error) {
       if (!busy(error) || attempt === attempts - 1) {
         if (busy(error)) throw new Error(busyMessage, { cause: error })
         throw error
       }
+      await afterBlocked(error)
       await delay(retryMs)
     }
   }
@@ -78,7 +80,8 @@ export function createProcessMutex(root, name, {
   now = () => new Date().toISOString(), host = hostname(), pid = process.pid,
   readProcessStart = processStart, processStart: processStartOverride,
   lockAttempts = 500, retryMs = 10, busyLabel = name,
-  operationType = `${name}.append`, afterAcquire = async () => {},
+  operationType = `${name}.append`, beforeAcquireAttempt = async () => {},
+  afterAcquireBlocked = async () => {}, afterAcquire = async () => {},
 } = {}) {
   const path = join(root, `.${name}.mutex.sqlite`)
   const run = async operation => {
@@ -92,9 +95,10 @@ export function createProcessMutex(root, name, {
       operation_id: randomUUID(), operation_type: operationType,
       host, pid, process_start: startedAt, acquired_at: now(),
     })
-    const database = await initialize(path, lockAttempts, retryMs)
+    await beforeAcquireAttempt(owner)
+    const database = await initialize(path, lockAttempts, retryMs, error => afterAcquireBlocked({ owner, error }))
     try {
-      await begin(database, lockAttempts, retryMs, `${busyLabel} is busy`)
+      await begin(database, lockAttempts, retryMs, `${busyLabel} is busy`, error => afterAcquireBlocked({ owner, error }))
       database.prepare('DELETE FROM mutex_owner').run()
       database.prepare('INSERT INTO mutex_owner VALUES (?, ?, ?, ?, ?, ?)').run(
         owner.operation_id, owner.operation_type, owner.host, owner.pid, owner.process_start, owner.acquired_at,

@@ -33,13 +33,18 @@ const payload = (requestId = randomUUID(), note = 'Explain why this is useful.')
 })
 
 const createStore = (root, options = {}) => {
+  const { feedbackOptions = {}, journalOptions = {}, ...storeOptions } = options
   const feedbackRoot = join(root, 'feedback')
-  const journal = createJourneyJournal(join(root, 'journal'), { now: () => '2026-08-05T00:00:01.000Z' })
+  const journal = createJourneyJournal(join(root, 'journal'), {
+    now: () => '2026-08-05T00:00:01.000Z', ...journalOptions,
+  })
   const store = createFeedbackRequestStore({
     root: join(feedbackRoot, 'requests'),
-    persistFeedback: input => appendFeedback(feedbackRoot, input, { now: '2026-08-05T00:00:00.000Z' }),
+    persistFeedback: input => appendFeedback(feedbackRoot, input, {
+      now: '2026-08-05T00:00:00.000Z', ...feedbackOptions,
+    }),
     persistActivity: journal.append,
-    ...options,
+    ...storeOptions,
   })
   return { feedbackRoot, journal, store }
 }
@@ -49,11 +54,15 @@ describe('feedback request store', () => {
     const root = freshRoot()
     const feedbackRoot = join(root, 'feedback')
     const first = payload()
-    await appendFeedback(feedbackRoot, { ...first, action: 'feedback', event_id: `feedback:${first.request_id}` })
+    const firstInput = { ...first, action: 'feedback', event_id: `feedback:${first.request_id}` }
+    await appendFeedback(feedbackRoot, firstInput)
     const path = join(feedbackRoot, 'feedback-events.jsonl')
     appendFileSync(path, '{"partial":')
 
     expect(await readFeedback(feedbackRoot)).toHaveLength(1)
+    await expect(appendFeedback(feedbackRoot, firstInput)).resolves.toMatchObject({ deduplicated: true })
+    expect(readFileSync(path, 'utf8')).not.toContain('{"partial":')
+    appendFileSync(path, '{"partial":')
     const second = payload()
     await appendFeedback(feedbackRoot, { ...second, action: 'feedback', event_id: `feedback:${second.request_id}` })
     expect(await readFeedback(feedbackRoot)).toHaveLength(2)
@@ -197,7 +206,15 @@ describe('feedback request store', () => {
         const exited = waitForExit(child)
         child.kill('SIGKILL')
         await exited
-        const { feedbackRoot, journal, store } = createStore(root)
+        const feedbackFsyncModes = [], activityFsyncModes = []
+        const { feedbackRoot, journal, store } = createStore(root, {
+          feedbackOptions: { durableHooks: {
+            afterFsync: (_event, detail) => feedbackFsyncModes.push(detail?.mode),
+          } },
+          journalOptions: { durableHooks: {
+            afterFsync: (_event, detail) => activityFsyncModes.push(detail?.mode),
+          } },
+        })
         const result = await store.submit(request)
         expect(result).toMatchObject({
           event: { event_id: `feedback:${request.request_id}` },
@@ -206,6 +223,10 @@ describe('feedback request store', () => {
         expect(readdirSync(join(feedbackRoot, 'requests')).filter(name => name.endsWith('.json'))).toEqual([`${request.request_id}.json`])
         expect(await readFeedback(feedbackRoot)).toHaveLength(1)
         expect(await journal.read()).toHaveLength(1)
+        expect(feedbackFsyncModes).toEqual([boundary === 'claim' ? 'append' : 'existing'])
+        expect(activityFsyncModes).toEqual([
+          ['activity_append', 'activity_fsync'].includes(boundary) ? 'existing' : 'append',
+        ])
       } finally {
         if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL')
       }

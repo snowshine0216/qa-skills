@@ -47,33 +47,52 @@ fi
 : "${NODE_RUNTIME_NVMRC:="${_node_runtime_dir}/../../.nvmrc"}"
 unset _node_runtime_dir
 
-# Reads the major-version floor from .nvmrc using only builtins — `cat`, `head`
+# Reads the major/minor version floor from .nvmrc using only builtins — `cat`, `head`
 # and `sed` are each an EXEC (~0.25s under load; see
 # tests/bash/run-sh-usage-exec-budget.bats), while `read` costs nothing.
-_node_major_floor() {
-  local nvmrc="$1" line='' digits=''
+_node_version_floor() {
+  local nvmrc="$1" line='' major='' minor='' remainder=''
   if [[ -f "${nvmrc}" && -r "${nvmrc}" ]]; then
     read -r line < "${nvmrc}" || true # a 0-byte .nvmrc makes `read` false
   fi
-  line="${line#v}"             # 'v22' -> '22'
-  digits="${line%%[!0-9]*}"    # '22.1' / '22\r' -> '22'
+  line="${line#v}"             # 'v22.13' -> '22.13'
+  major="${line%%.*}"
+  if [[ "${line}" == *.* ]]; then
+    remainder="${line#*.}"
+    minor="${remainder%%.*}"
+  else
+    minor=0
+  fi
   # An unreadable or non-numeric .nvmrc falls back to the documented repo
-  # minimum (CLAUDE.md "Node.js Environment") rather than accepting any node.
-  [[ -n "${digits}" ]] || digits=22
-  while [[ "${digits}" == 0* && "${#digits}" -gt 1 ]]; do digits="${digits#0}"; done
-  printf '%s' "${digits}"
+  # minimum rather than accepting any node.
+  if [[ -z "${major}" || "${major}" == *[!0-9]* || -z "${minor}" || "${minor}" == *[!0-9]* ]]; then
+    major=22
+    minor=13
+  fi
+  while [[ "${major}" == 0* && "${#major}" -gt 1 ]]; do major="${major#0}"; done
+  while [[ "${minor}" == 0* && "${#minor}" -gt 1 ]]; do minor="${minor#0}"; done
+  if ((minor == 0)); then printf '%s' "${major}"; else printf '%s.%s' "${major}" "${minor}"; fi
 }
 
-_node_major_on_path() {
-  local current=''
+_node_version_on_path() {
+  local current='' major='' minor='' remainder=''
   command -v node >/dev/null 2>&1 || return 1
   current="$(node -v 2>/dev/null || true)"
   current="${current#v}"
-  current="${current%%.*}"
-  case "${current}" in
-    '' | *[!0-9]*) return 1 ;;
-  esac
-  printf '%s' "${current}"
+  major="${current%%.*}"
+  remainder="${current#*.}"
+  minor="${remainder%%.*}"
+  [[ -n "${major}" && "${major}" != *[!0-9]* && -n "${minor}" && "${minor}" != *[!0-9]* ]] || return 1
+  printf '%s.%s' "${major}" "${minor}"
+}
+
+_node_version_satisfies() {
+  local current_major current_minor required_major required_minor
+  IFS=. read -r current_major current_minor <<< "$1"
+  IFS=. read -r required_major required_minor <<< "$2"
+  current_minor="${current_minor:-0}"
+  required_minor="${required_minor:-0}"
+  ((current_major > required_major || (current_major == required_major && current_minor >= required_minor)))
 }
 
 # Ensures `node` is on PATH, preferring one that is already there.
@@ -82,9 +101,8 @@ _node_major_on_path() {
 # `set -Eeuo pipefail` — see the explicit `return 0` below.
 load_node_runtime() {
   local required current=''
-  required="$(_node_major_floor "${NODE_RUNTIME_NVMRC}")"
-  # Major only: .nvmrc pins '22' as a FLOOR, so a newer major satisfies it.
-  if current="$(_node_major_on_path)" && ((current >= required)); then
+  required="$(_node_version_floor "${NODE_RUNTIME_NVMRC}")"
+  if current="$(_node_version_on_path)" && _node_version_satisfies "${current}" "${required}"; then
     return 0
   fi
   # Fallback: no node, or one too old for .nvmrc. Respect a caller-set NVM_DIR.
@@ -98,7 +116,7 @@ load_node_runtime() {
     # shellcheck disable=SC1091
     \. "$NVM_DIR/nvm.sh" || return $?
   fi
-  if current="$(_node_major_on_path)" && ((current >= required)); then
+  if current="$(_node_version_on_path)" && _node_version_satisfies "${current}" "${required}"; then
     return 0
   fi
   printf 'Node.js %s or newer is required; install it with nvm or add it to PATH.\n' \
