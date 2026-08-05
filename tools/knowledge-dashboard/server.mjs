@@ -142,6 +142,7 @@ async function apiRoute(request, response, url, context) {
   }
   if (request.method === 'GET' && url.pathname === '/api/eval-runs') return json(response, 200, await readOptionalEvalInventory(context))
   if (request.method === 'GET' && url.pathname === '/api/evaluation-suites') return json(response, 200, await context.evaluations.list())
+  if (request.method === 'GET' && url.pathname === '/api/evaluation-cases') return json(response, 200, { cases: (await context.evaluations.list()).cases })
   if (request.method === 'GET' && parts[1] === 'evaluation-cases' && parts.length === 3) return json(response, 200, await context.evaluations.dossier(parts[2]))
   if (request.method === 'GET' && url.pathname === '/api/evaluation-jobs') return json(response, 200, { jobs: await context.evaluationRegistry.list() })
   if (request.method === 'GET' && parts[1] === 'evaluation-jobs' && parts.length === 3) return json(response, 200, await context.evaluationRegistry.get(parts[2]))
@@ -221,7 +222,7 @@ async function handler(request, response, context) {
     }); response.end(body)
   } catch (error) {
     const missing = /^(Unknown (artifact|reference|release|review bundle|sync run)|Unknown evaluation (run|job|case|artifact) ")/i.test(error.message)
-    const status = /(active sync|request ID conflict)/i.test(error.message) ? 409 : missing ? 404 : 400
+    const status = error.statusCode ?? (/(active sync|request ID conflict)/i.test(error.message) ? 409 : missing ? 404 : 400)
     json(response, status, { error: error.message })
   }
 }

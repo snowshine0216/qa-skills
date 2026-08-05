@@ -75,11 +75,18 @@ interaction, and curated visual evidence preserved before merge.
   plus Phase 4.5 plus Golden, and additively labels imported historical `all`
   dashboard runs with `legacy-mixed: true` only when their persisted nested
   suite results actually contain Golden.
+- Stage 2 Task 3 makes the dashboard evaluation catalog consume Task 1's
+  canonical Phase 0/4.5 normalizer and digest. Retrieval case rows retain the
+  complete executable definition separately from derived display metadata;
+  detail adds source/result dossier evidence without mutating that definition.
+  `GET /api/evaluation-cases` lists only governed retrieval cases, Golden is
+  absent from list/detail and suite references, and a cross-suite case-ID
+  collision fails deterministically with HTTP 409 instead of selecting by
+  file order.
 
 ## Remaining tasks
 
-1. Complete Stage 2 Tasks 3–4: governed raw-case dossiers and immutable
-   schema-v2 drafts.
+1. Complete Stage 2 Task 4: immutable schema-v2 drafts.
 2. Verify and merge the Stage 2 pull request to `main`.
 3. Continue Stages 3–5 sequentially from each merged `origin/main`.
 
@@ -161,7 +168,12 @@ merge to `main`, and continuous execution without intermediate stops.
 | Stage 2 Task 2 review fix | focused green | `npx vitest run skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/test/suite.test.mjs skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/test/evaluationSuite.test.mjs tools/knowledge-dashboard/test/evalImportedRuns.test.mjs` | PASS — 3 files, 14 tests |
 | Stage 2 Task 2 review fix | knowledge-corpus regression | `npx vitest run skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/test tools/knowledge-dashboard/test/evalImportedRuns.test.mjs` | PASS — 18 files, 72 tests |
 | Stage 2 Task 2 review fix | formatting guard | `git diff --check` | PASS — exit 0 |
+| Stage 2 Task 3 | red | `npx vitest run tools/knowledge-dashboard/test/evaluationCatalog.test.mjs tools/knowledge-dashboard/test/server.test.mjs` | EXPECTED FAIL — 9 new contract tests failed and 20 existing tests passed; failures proved Golden/all exposure, lossy definitions, first-match collision behavior, and the absent list route |
+| Stage 2 Task 3 | focused green | `npx vitest run tools/knowledge-dashboard/test/evaluationCatalog.test.mjs tools/knowledge-dashboard/test/server.test.mjs` | PASS — 2 files, 29 tests |
+| Stage 2 Task 3 | dashboard regression | `npx vitest run tools/knowledge-dashboard/test/*.test.mjs` | PASS — 31 files, 212 tests |
+| Stage 2 Task 3 | knowledge-corpus regression | `npx vitest run skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/test` | PASS — 17 files, 66 tests |
+| Stage 2 Task 3 | formatting guard | `git diff --check` | PASS — exit 0 |
 
 ## Next command
 
-Start Stage 2 Task 3 with raw retrieval case and derived dossier API RED tests.
+Start Stage 2 Task 4 with immutable schema-v2 draft revision RED tests.

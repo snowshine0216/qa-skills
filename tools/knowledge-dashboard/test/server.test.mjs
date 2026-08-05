@@ -228,20 +228,77 @@ describe('knowledge dashboard API', () => {
     expect((await json('/api/eval-runs')).body.runs).toEqual([expect.objectContaining({ run_id: started.body.run_id, case_count: 1 })])
   })
 
-  it('serves explicit evaluation suites and an exact case dossier', async () => {
+  it('serves retrieval-only suites and complete canonical list/detail case definitions', async () => {
     const catalog = await json('/api/evaluation-suites')
     expect(catalog.response.status).toBe(200)
-    expect(catalog.body.suites.map(item => item.id)).toEqual(['all', 'phase0', 'phase45', 'golden'])
-    expect(catalog.body.cases.find(item => item.case_id === 'P0-document-object')).toMatchObject({
-      query: 'microstrategy document prompt layout', dataset: 'knowledge/inventory/artifacts.json',
-      expected_result: 'Retrieve document-specific knowledge.', json_reference: expect.objectContaining({ label: 'evaluation/phase0-retrieval.json' }),
+    expect(catalog.body.suites.map(item => item.id)).toEqual(['retrieval-all', 'phase0', 'phase45'])
+
+    const cases = await json('/api/evaluation-cases')
+    expect(cases.response.status).toBe(200)
+    expect(cases.body.cases.some(item => item.case_id.startsWith('GOLDEN-'))).toBe(false)
+    expect(cases.body.cases.find(item => item.case_id === 'P0-document-object')).toMatchObject({
+      suite: 'phase0',
+      definition: {
+        query: 'microstrategy document prompt layout', mutation_guard: 'facets',
+        required_facets: { product_objects: ['document'] },
+        assert_selected_facets: { product_objects: ['document'] },
+        fixtures: expect.arrayContaining([expect.objectContaining({ artifact_id: 'knowledge:document', facets: { product_objects: ['document'] } })]),
+      },
+      definition_digest: expect.stringMatching(/^sha256:[a-f0-9]{64}$/),
+      display: {
+        expected_result: 'Retrieve document-specific knowledge.', dataset: 'knowledge/inventory/artifacts.json',
+        cutoff: 5, json_reference: expect.objectContaining({ label: 'evaluation/phase0-retrieval.json' }),
+      },
     })
-    const dossier = await json('/api/evaluation-cases/XF-BCIN-8211-error-dismiss')
+
+    const dossier = await json('/api/evaluation-cases/XF-invalid-projection')
     expect(dossier.response.status).toBe(200)
     expect(dossier.body).toMatchObject({
-      cutoff: 100, required_positive_references: [expect.objectContaining({ artifact_id: 'xf:error-dismiss' })],
-      hard_negative_references: [expect.objectContaining({ artifact_id: 'xf:upload-security' })],
+      suite: 'phase45',
+      definition: {
+        mutation_guard: 'projection', expected_projection_errors: 1,
+        fixtures: expect.arrayContaining([expect.objectContaining({ artifact_id: 'xf:projection-invalid', projection_valid: false })]),
+      },
+      dossier: { required_positive_references: expect.any(Array), hard_negative_references: expect.any(Array), latest_result: null },
     })
+    expect(JSON.stringify(dossier.body)).not.toContain('GOLDEN-')
+
+    const unknown = await json('/api/evaluation-cases/not-a-case')
+    expect(unknown.response.status).toBe(404)
+    expect(unknown.body.error).toBe('Unknown evaluation case "not-a-case"')
+  })
+
+  it('returns a deterministic conflict when governed retrieval suites reuse a case ID', async () => {
+    const isolatedRoot = mkdtempSync(join(tmpdir(), 'knowledge-dashboard-case-collision-'))
+    const caseRoot = join(isolatedRoot, 'cases')
+    mkdirSync(caseRoot, { recursive: true })
+    const governedRoot = join(repoRoot, 'skills', 'qa-plan-orchestrator', 'benchmarks', 'knowledge-corpus', 'cases')
+    const phase0 = JSON.parse(readFileSync(join(governedRoot, 'phase0-retrieval.json'), 'utf8'))
+    const phase45 = JSON.parse(readFileSync(join(governedRoot, 'phase45-retrieval.json'), 'utf8'))
+    writeFileSync(join(caseRoot, 'phase0.json'), JSON.stringify(phase0))
+    writeFileSync(join(caseRoot, 'phase45.json'), JSON.stringify(phase45))
+    const roots = Object.freeze({
+      ...createDashboardRoots({ codeRoot: repoRoot, mainRoot: repoRoot }),
+      stateRoot: join(isolatedRoot, 'state'), syncRoot: join(isolatedRoot, 'state', 'sync'),
+      evaluationRoot: caseRoot,
+    })
+    const isolated = await startServer({ testRoots: roots, port: 0, syncMode: 'fixture' })
+    const isolatedUrl = `http://127.0.0.1:${isolated.address().port}`
+    try {
+      const colliding = {
+        ...phase45,
+        cases: [{ ...phase45.cases[0], case_id: phase0.cases[0].case_id }, ...phase45.cases.slice(1)],
+      }
+      writeFileSync(join(caseRoot, 'phase45.json'), JSON.stringify(colliding))
+      const response = await fetch(`${isolatedUrl}/api/evaluation-cases`)
+      expect(response.status).toBe(409)
+      expect(await response.json()).toEqual({
+        error: `Evaluation case ID "${phase0.cases[0].case_id}" exists in both phase0 and phase45`,
+      })
+    } finally {
+      await new Promise(resolveClose => isolated.close(resolveClose))
+      rmSync(isolatedRoot, { recursive: true, force: true })
+    }
   })
 
   it('saves exact-key evaluation case drafts as not enabled and rejects invalid schemas', async () => {
