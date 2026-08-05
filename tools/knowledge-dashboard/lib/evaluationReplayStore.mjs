@@ -15,7 +15,7 @@ import {
   sameRequestEffect,
 } from './evaluationReplayModel.mjs'
 import { createReplayPersistence } from './evaluationReplayPersistence.mjs'
-import { createProcessMutex } from './processMutex.mjs'
+import { createProcessMutex } from '../../../lib/processMutex.mjs'
 import { createSyncOperationLock, OperationLockBusyError } from './syncOperationLock.mjs'
 
 const persistenceError = error => error instanceof EvaluationError

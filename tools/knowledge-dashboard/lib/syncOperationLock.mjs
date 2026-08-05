@@ -4,7 +4,7 @@ import { link, mkdir, open, readFile, unlink } from 'node:fs/promises'
 import { hostname } from 'node:os'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
-import { createProcessMutex } from './processMutex.mjs'
+import { createProcessMutex } from '../../../lib/processMutex.mjs'
 
 const execute = promisify(execFile)
 const processStart = async pid => {

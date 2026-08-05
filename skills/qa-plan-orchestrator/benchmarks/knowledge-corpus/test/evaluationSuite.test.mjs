@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest'
-import { access, lstat, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
+import { describe, expect, it, vi } from 'vitest'
+import { access, lstat, mkdir, mkdtemp, readFile, readdir, rename, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { basename, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -54,6 +54,19 @@ const seedLegacyArtifacts = async (output, result) => {
     writeFile(resolve(output, 'eval-report.html'), '<h1>Legacy report</h1>\n'),
     ...traces.map(testCase => writeFile(resolve(output, 'traces', `${testCase.case_id}.json`), stableStringify(testCase.trace))),
   ])
+}
+const pathState = async path => {
+  const linked = await lstat(path).then(() => true, error => error.code === 'ENOENT' ? false : Promise.reject(error))
+  const readable = await access(path).then(() => true, error => error.code === 'ENOENT' ? false : Promise.reject(error))
+  return { linked, readable }
+}
+const withAdditionalTrace = (result, caseId) => {
+  const [suite] = result.suites
+  const [testCase] = suite.cases
+  return {
+    ...result,
+    suites: [{ ...suite, cases: [...suite.cases, { ...testCase, case_id: caseId, trace: { added: caseId } }] }],
+  }
 }
 
 describe('evaluationSuite', () => {
@@ -204,6 +217,7 @@ describe('evaluationSuite', () => {
       expect(await readFile(resolve(output, 'operator-note.txt'), 'utf8')).toBe('preserve me\n')
       expect(await readdir(resolve(output, 'traces'))).toEqual(['P0-status-single.json'])
       expect((await lstat(resolve(output, 'result.json'))).isSymbolicLink()).toBe(true)
+      expect((await lstat(resolve(output, 'traces'))).isSymbolicLink()).toBe(true)
     } finally {
       await rm(output, { recursive: true, force: true })
     }
@@ -297,6 +311,86 @@ describe('evaluationSuite', () => {
 
       await writeEvaluationArtifacts(output, next)
       expect(JSON.parse(await readFile(resolve(output, 'result.json'), 'utf8'))).toEqual(next)
+    } finally {
+      await rm(output, { recursive: true, force: true })
+    }
+  })
+
+  it('recovers a durable trace-directory swap interrupted after preserving the legacy directory', async () => {
+    const output = await mkdtemp(resolve(tmpdir(), 'knowledge-corpus-trace-swap-resume-'))
+    try {
+      const legacy = await runOfflineCase(corpusRoot, 'phase0', guardedDefinition())
+      const next = { ...legacy, request_id: 'trace-swap-resumed-request' }
+      await seedLegacyArtifacts(output, legacy)
+      await expect(writeEvaluationArtifacts(output, next, {
+        afterLegacyPointer: async () => { throw new Error('stop before trace conversion') },
+      })).rejects.toThrow('stop before trace conversion')
+      const [targetName] = (await readdir(output)).filter(name => name.endsWith('.published'))
+      const id = '00000000-0000-4000-8000-000000000001'
+      const backupName = `.legacy-traces.${id}.backup`
+      const preparedName = `.legacy-traces.${id}.link`
+      await rename(resolve(output, 'traces'), resolve(output, backupName))
+      await symlink('artifacts/traces', resolve(output, preparedName))
+      await writeFile(resolve(output, '.evaluation-trace-migration.json'), `${JSON.stringify({
+        schema_version: 1, backup_name: backupName, prepared_name: preparedName, target_name: targetName,
+      })}\n`)
+
+      await writeEvaluationArtifacts(output, next)
+
+      expect(JSON.parse(await readFile(resolve(output, 'result.json'), 'utf8'))).toEqual(next)
+      expect((await lstat(resolve(output, 'traces'))).isSymbolicLink()).toBe(true)
+      for (const name of [backupName, preparedName, '.evaluation-trace-migration.json']) {
+        await expect(access(resolve(output, name))).rejects.toMatchObject({ code: 'ENOENT' })
+      }
+    } finally {
+      await rm(output, { recursive: true, force: true })
+    }
+  })
+
+  it('never exposes a dangling added trace while a legacy-migrated rerun waits at the pointer gate', async () => {
+    const output = await mkdtemp(resolve(tmpdir(), 'knowledge-corpus-trace-add-gate-'))
+    try {
+      const legacy = await runOfflineCase(corpusRoot, 'phase0', guardedDefinition())
+      const next = withAdditionalTrace(legacy, 'P0-added-trace')
+      await seedLegacyArtifacts(output, legacy)
+      await writeEvaluationArtifacts(output, legacy)
+      let entered = false
+      let release
+      const gate = new Promise(resolveGate => { release = resolveGate })
+
+      const pending = writeEvaluationArtifacts(output, next, {
+        beforePointerSwitch: async () => { entered = true; await gate },
+      })
+      await vi.waitUntil(() => entered, { timeout: 500 })
+      expect(await pathState(resolve(output, 'traces', 'P0-status-single.json'))).toEqual({ linked: true, readable: true })
+      expect(await pathState(resolve(output, 'traces', 'P0-added-trace.json'))).toEqual({ linked: false, readable: false })
+      release()
+      await pending
+      expect(await pathState(resolve(output, 'traces', 'P0-added-trace.json'))).toEqual({ linked: true, readable: true })
+    } finally {
+      await rm(output, { recursive: true, force: true })
+    }
+  })
+
+  it('never exposes a dangling removed trace while a legacy-migrated rerun waits after the pointer switch', async () => {
+    const output = await mkdtemp(resolve(tmpdir(), 'knowledge-corpus-trace-remove-gate-'))
+    try {
+      const base = await runOfflineCase(corpusRoot, 'phase0', guardedDefinition())
+      const legacy = withAdditionalTrace(base, 'P0-removed-trace')
+      await seedLegacyArtifacts(output, legacy)
+      await writeEvaluationArtifacts(output, legacy)
+      let entered = false
+      let release
+      const gate = new Promise(resolveGate => { release = resolveGate })
+
+      const pending = writeEvaluationArtifacts(output, base, {
+        afterPointerSwitch: async () => { entered = true; await gate },
+      })
+      await vi.waitUntil(() => entered, { timeout: 500 })
+      expect(await pathState(resolve(output, 'traces', 'P0-status-single.json'))).toEqual({ linked: true, readable: true })
+      expect(await pathState(resolve(output, 'traces', 'P0-removed-trace.json'))).toEqual({ linked: false, readable: false })
+      release()
+      await pending
     } finally {
       await rm(output, { recursive: true, force: true })
     }

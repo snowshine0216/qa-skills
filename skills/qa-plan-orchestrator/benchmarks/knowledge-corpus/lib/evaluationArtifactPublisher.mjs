@@ -39,15 +39,18 @@ const assertArtifactMaps = (files, traces) => {
 }
 export async function publishEvaluationArtifacts({
   outputDir, files, traces, beforePublish = async () => {}, afterLegacyPointer = async () => {},
+  beforePointerSwitch = async () => {}, afterPointerSwitch = async () => {},
 }) {
   assertArtifactMaps(files, traces)
   await mkdir(outputDir, { recursive: true })
   return withArtifactFence(outputDir, () => publishFenced({
-    outputDir, files, traces, beforePublish, afterLegacyPointer,
+    outputDir, files, traces, beforePublish, afterLegacyPointer, beforePointerSwitch, afterPointerSwitch,
   }))
 }
 
-async function publishFenced({ outputDir, files, traces, beforePublish, afterLegacyPointer }) {
+async function publishFenced({
+  outputDir, files, traces, beforePublish, afterLegacyPointer, beforePointerSwitch, afterPointerSwitch,
+}) {
   const id = randomUUID()
   const stagingRoot = join(outputDir, `.artifacts.${id}.tmp`)
   const publishedName = `.artifacts.${id}.published`
@@ -71,9 +74,11 @@ async function publishFenced({ outputDir, files, traces, beforePublish, afterLeg
     priorTarget = compatibility.priorTarget
     await symlink(publishedName, pointer)
     await syncDirectory(outputDir)
+    await beforePointerSwitch({ outputDir, publishedName, priorTarget })
     await rename(pointer, join(outputDir, 'artifacts'))
     switched = true
     await syncDirectory(outputDir)
+    await afterPointerSwitch({ outputDir, publishedName, priorTarget })
     await removeCompatibilityEntries(compatibility.retired)
     if (isManagedPublication(priorTarget) && priorTarget !== publishedName) {
       await rm(join(outputDir, priorTarget), { recursive: true, force: true })

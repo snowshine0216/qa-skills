@@ -94,6 +94,7 @@ export async function runOfflineCase(_corpusRoot, suite, definition) {
 
 export async function writeEvaluationArtifacts(outputDir, result, {
   beforePublish = async () => {}, afterLegacyPointer = async () => {},
+  beforePointerSwitch = async () => {}, afterPointerSwitch = async () => {},
 } = {}) {
   const digest = stableDigest(result)
   const markdown = renderMarkdownReport(result.suites, result.mutations, result.network_attempts)
@@ -109,6 +110,8 @@ export async function writeEvaluationArtifacts(outputDir, result, {
     traces: traceArtifacts(result),
     beforePublish,
     afterLegacyPointer,
+    beforePointerSwitch,
+    afterPointerSwitch,
   })
   if (result.suite === 'all') await publishEvaluationFile(resolve(outputDir, '..', 'case-matrix.html'), html)
   return digest

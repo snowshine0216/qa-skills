@@ -1,7 +1,8 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { lstat, mkdir, open, readFile, readdir, readlink, rename, rm, symlink, unlink } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
-import { createProcessMutex } from '../../../../../tools/knowledge-dashboard/lib/processMutex.mjs'
+import { createProcessMutex } from '../../../../../lib/processMutex.mjs'
+import { convertTraceDirectory, recoverTraceMigration } from './evaluationTraceMigration.mjs'
 
 const LEGACY_FILES = Object.freeze(['eval-report.html', 'eval-report.md', 'result-digest.txt', 'result.json'])
 const MANAGED = /^\.artifacts\.[0-9a-f-]+\.published$/
@@ -23,7 +24,6 @@ const state = async path => {
 const sorted = values => [...values].toSorted()
 const sameNames = (left, right) => JSON.stringify(sorted(left)) === JSON.stringify(sorted(right))
 const expectedRootLink = name => join('artifacts', name)
-const expectedTraceLink = name => join('..', 'artifacts', 'traces', name)
 const managedTarget = async outputDir => {
   const target = await readlink(join(outputDir, 'artifacts'))
   if (!MANAGED.test(target)) throw new Error(`Conflicting evaluation artifacts pointer: ${target}`)
@@ -41,6 +41,7 @@ const publicationNames = async (outputDir, target) => {
   return Object.freeze({ files: files.map(entry => entry.name), traces: traceEntries.map(entry => entry.name) })
 }
 const classify = async outputDir => {
+  await recoverTraceMigration(outputDir)
   const artifactState = await state(join(outputDir, 'artifacts'))
   const rootStates = await Promise.all(LEGACY_FILES.map(name => state(join(outputDir, name))))
   const tracesState = await state(join(outputDir, 'traces'))
@@ -124,16 +125,8 @@ const reconcileManaged = async (outputDir, layout, files) => {
     return Object.freeze({ ...layout, traceMode: 'link' })
   }
   if (!tracesState?.isDirectory()) throw new Error('Conflicting evaluation traces entry')
-  const entries = await readdir(tracesPath, { withFileTypes: true })
-  for (const entry of entries) {
-    const path = join(tracesPath, entry.name)
-    if (!layout.names.traces.includes(entry.name)) {
-      if (!entry.isSymbolicLink() || await readlink(path) !== expectedTraceLink(entry.name)) throw new Error(`Unknown evaluation trace entry: ${entry.name}`)
-      continue
-    }
-    await replaceWithLink(outputDir, path, expectedTraceLink(entry.name), join(outputDir, layout.target, 'traces', entry.name))
-  }
-  return Object.freeze({ ...layout, traceMode: 'directory' })
+  await convertTraceDirectory(outputDir, layout.target, layout.names.traces)
+  return Object.freeze({ ...layout, traceMode: 'link' })
 }
 
 export const isManagedPublication = name => MANAGED.test(name)
@@ -141,7 +134,7 @@ export const withArtifactFence = (outputDir, operation) => createProcessMutex(ou
   operationType: 'evaluation-artifact.publish', busyLabel: 'Evaluation artifact publication',
 }).run(operation)
 
-export async function prepareArtifactCompatibility({ outputDir, files, traces, afterLegacyPointer = async () => {} }) {
+export async function prepareArtifactCompatibility({ outputDir, files, afterLegacyPointer = async () => {} }) {
   let layout = await classify(outputDir)
   if (layout.kind === 'fresh') {
     const created = []
@@ -161,18 +154,7 @@ export async function prepareArtifactCompatibility({ outputDir, files, traces, a
     layout = await copyLegacy(outputDir, afterLegacyPointer)
   }
   const managed = await reconcileManaged(outputDir, layout, files)
-  if (managed.traceMode === 'link') return Object.freeze({ priorTarget: managed.target, created: [], retired: [] })
-  const directory = join(outputDir, 'traces')
-  const present = (await readdir(directory)).filter(name => !name.startsWith('.compat-'))
-  const created = []
-  for (const name of Object.keys(traces).filter(name => !present.includes(name))) {
-    const path = join(directory, name)
-    await symlink(expectedTraceLink(name), path)
-    created.push(path)
-  }
-  const retired = present.filter(name => !Object.hasOwn(traces, name)).map(name => join(directory, name))
-  await syncDirectory(directory)
-  return Object.freeze({ priorTarget: managed.target, created, retired })
+  return Object.freeze({ priorTarget: managed.target, created: [], retired: [] })
 }
 
 export const removeCompatibilityEntries = async paths => {
