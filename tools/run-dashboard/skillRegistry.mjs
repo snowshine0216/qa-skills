@@ -49,6 +49,12 @@ import {
   V5_PHASE_NOTES,
   V5_PIPELINE,
 } from '../../skills/qa-plan-orchestrator/benchmarks/dynamic-template-v5/lib/pipeline.mjs'
+import {
+  V6_PHASE_NOTES,
+  V6_PIPELINE,
+  pipelineForProfile as v6PipelineForProfile,
+  reservedPipelineForProfile as reservedV6PipelineForProfile,
+} from '../../skills/qa-plan-orchestrator/benchmarks/static-streamlined-v6/lib/pipeline.mjs'
 
 // The legend's notes are HTML fragments — the doc they are spliced into is
 // HTML. The dashboard renders every string through textContent, so they are
@@ -99,6 +105,13 @@ const REGISTRY = Object.freeze({
   'qa-plan-orchestrator-dynamic-template-v5': Object.freeze({
     pipeline: V5_PIPELINE,
     phaseNotes: V5_PHASE_NOTES,
+    costEvents: COST_EVENTS_FILENAME,
+  }),
+  'qa-plan-orchestrator-static-streamlined-v6': Object.freeze({
+    pipeline: V6_PIPELINE,
+    pipelineForProfile: v6PipelineForProfile,
+    pipelineForRun: (runJson) => reservedV6PipelineForProfile(runJson?.experiment?.profile_id),
+    phaseNotes: V6_PHASE_NOTES,
     costEvents: COST_EVENTS_FILENAME,
   }),
 })

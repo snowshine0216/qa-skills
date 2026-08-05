@@ -25,6 +25,7 @@ const REGISTERED = [
   'qa-browser-test',
   'qa-plan-orchestrator-ablation-v4',
   'qa-plan-orchestrator-dynamic-template-v5',
+  'qa-plan-orchestrator-static-streamlined-v6',
 ]
 
 describe('skillProfile', () => {
@@ -42,6 +43,7 @@ describe('skillProfile', () => {
     expect(skillProfile('qa-browser-test').costEvents).toBe('events.jsonl')
     expect(skillProfile('qa-plan-orchestrator-ablation-v4').costEvents).toBe(COST_EVENTS_FILENAME)
     expect(skillProfile('qa-plan-orchestrator-dynamic-template-v5').costEvents).toBe(COST_EVENTS_FILENAME)
+    expect(skillProfile('qa-plan-orchestrator-static-streamlined-v6').costEvents).toBe(COST_EVENTS_FILENAME)
   })
 
   it('registers historical artifact ownership only for qa-plan-orchestrator', () => {
@@ -75,6 +77,19 @@ describe('skillProfile', () => {
     expect(skillProfile('not-a-skill')).toEqual({
       pipeline: [], phaseNotes: {}, costEvents: COST_EVENTS_FILENAME,
     })
+  })
+
+  it('reserves only pinned v6 profile stages and marks absent stages not_reserved', () => {
+    const profile = skillProfile('qa-plan-orchestrator-static-streamlined-v6')
+    const s4 = profile.pipelineForProfile('static-s4')
+    expect(s4.filter((row) => row.reservation === 'reserved').map((row) => row.stage)).toEqual([
+      'experiment_prepare', 'coverage_spine', 'coverage_package', 'unified_audit', 'final_refactor',
+      'semantic_evaluator_1', 'semantic_evaluator_2', 'experiment_finalize',
+    ])
+    expect(s4.filter((row) => row.reservation === 'not_reserved').map((row) => row.stage)).toEqual([
+      'coverage_ledger', 'canonical_draft', 'coverage_xf_audit', 'checkpoint_quality_audit',
+    ])
+    expect(s4.some((row) => row.reservation === 'skipped')).toBe(false)
   })
 
   // The skill name is read off a directory listing, so a directory literally
