@@ -35,6 +35,34 @@
           "facets": { "product_objects": ["dashboard"] }
         }
       ]
+    },
+    {
+      "case_id": "P0-empty-result",
+      "feature_id": "BCIN-9999",
+      "query": "What should happen when no governed knowledge is eligible?",
+      "evidence_fixture": "Valid query with no eligible governed articles",
+      "required_behavior": "Return an explicit empty result with trace evidence.",
+      "required_negatives": "Exclude the unrelated upload security candidate.",
+      "primary_assertion": "Selected count = 0.",
+      "as_of": "2026-08-06T00:00:00.000Z",
+      "source_snapshot_id": "source-fixture-v1",
+      "knowledge_snapshot_id": "knowledge-fixture-v1",
+      "limit": 50,
+      "required_facets": {},
+      "assert_selected_facets": {},
+      "excluded_keys": [],
+      "expected_empty": true,
+      "positives": [],
+      "negatives": ["xf:upload-security"],
+      "gates": { "recall": 1, "precision": 1, "ndcg": 1 },
+      "fixtures": [
+        {
+          "artifact_id": "xf:upload-security",
+          "label": "negative",
+          "search_text": "malicious file upload security",
+          "facets": { "product_objects": ["dashboard"] }
+        }
+      ]
     }
   ]
 }

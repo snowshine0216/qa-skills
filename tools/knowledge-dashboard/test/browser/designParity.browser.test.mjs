@@ -625,7 +625,7 @@ test('PW-EVAL-001 shows all suites and exact case inputs at a glance without a d
   await expect(page.locator('.evaluation-suite-card')).toHaveCount(3)
   await expect(page.locator('.evaluation-suite-card')).toContainText(['All retrieval', 'Phase 0', 'Phase 4.5'])
   await expect(page.locator('.evaluation-page')).not.toContainText('Golden plans')
-  await expect(page.locator('.evaluation-case-row')).toHaveCount(2)
+  await expect(page.locator('.evaluation-case-row')).toHaveCount(3)
   const phase45 = page.locator('.evaluation-case-row').filter({ hasText: 'XF-BCIN-8211-error-dismiss' })
   await expect(phase45).toContainText('What should be tested when an inline error can be dismissed')
   await expect(phase45).toContainText('exclude unrelated upload security guidance')
@@ -774,6 +774,63 @@ for (const candidate of [
     expect(record.definition).toHaveProperty(candidate.suiteField)
   })
 }
+
+test('PW-EVAL-013 saves a governed expected-empty edit with blank required positives', async ({ page }) => {
+  await openEvaluations(page)
+  await page.locator('.evaluation-case-row').filter({ hasText: 'P0-empty-result' }).click()
+  const dossier = page.getByRole('dialog', { name: 'P0-empty-result' })
+  await expect(dossier).toContainText('Return an explicit empty result with trace evidence.')
+  await dossier.getByRole('button', { name: 'Edit as draft' }).click()
+
+  const draft = page.getByRole('dialog', { name: 'Edit evaluation case' })
+  await expect(draft.getByRole('textbox', { name: 'Required positives' })).toHaveValue('')
+  await expect(draft.getByRole('textbox', { name: 'Advanced evaluator JSON' })).toHaveValue(/"expected_empty": true/)
+  await expect(draft.getByRole('button', { name: 'Save disabled draft' })).toBeEnabled()
+  await draft.getByRole('textbox', { name: 'Query' }).fill('edited governed expected-empty query')
+  await draft.getByRole('button', { name: 'Save disabled draft' }).click()
+
+  const saved = page.getByRole('dialog', { name: 'P0-empty-result' })
+  await expect(saved).toContainText('Not enabled')
+  const response = await page.request.get(`${productionUrl}/api/evaluation-drafts`)
+  const record = (await response.json()).drafts.find(item => item.case_id === 'P0-empty-result')
+  expect(record).toMatchObject({
+    schema_version: 2, kind: 'edit', enabled: false, completeness: 'complete',
+    definition: { expected_empty: true, positives: [], query: 'edited governed expected-empty query' },
+  })
+})
+
+test('PW-EVAL-014 saves a complete new expected-empty case with blank required positives', async ({ page }) => {
+  await openEvaluations(page)
+  await page.getByRole('button', { name: 'Add evaluation case' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Add evaluation case' })
+  await dialog.getByRole('combobox', { name: 'Suite', exact: true }).selectOption('phase45')
+  await dialog.getByRole('textbox', { name: 'Case ID' }).fill('XF-new-expected-empty')
+  await dialog.getByRole('textbox', { name: 'Query' }).fill('valid query with no eligible patterns')
+  await dialog.getByRole('textbox', { name: 'Expected result' }).fill('Return an explicit empty result.')
+  await dialog.getByRole('textbox', { name: 'Hard negatives' }).fill('xf:empty-candidate')
+  const advancedField = dialog.getByRole('textbox', { name: 'Advanced evaluator JSON' })
+  const advanced = JSON.parse(await advancedField.inputValue())
+  await advancedField.fill(JSON.stringify({
+    ...advanced, expected_empty: true, evidence_fixture: 'Expected-empty fixture',
+    required_negatives: 'Weak unrelated candidate.', primary_assertion: 'Selected count = 0',
+    as_of: '2026-08-06T00:00:00.000Z', source_snapshot_id: 'source-empty-v1',
+    knowledge_snapshot_id: 'knowledge-empty-v1', limit: 10,
+    fixtures: [{ artifact_id: 'xf:empty-candidate', label: 'negative', search_text: 'empty candidate' }],
+  }, null, 2))
+
+  await expect(dialog.getByRole('textbox', { name: 'Required positives' })).toHaveValue('')
+  await expect(dialog.getByRole('button', { name: 'Save disabled draft' })).toBeEnabled()
+  await dialog.getByRole('button', { name: 'Save disabled draft' }).click()
+
+  const saved = page.getByRole('dialog', { name: 'XF-new-expected-empty' })
+  await expect(saved).toContainText('Not enabled')
+  const response = await page.request.get(`${productionUrl}/api/evaluation-drafts`)
+  const record = (await response.json()).drafts.find(item => item.case_id === 'XF-new-expected-empty')
+  expect(record).toMatchObject({
+    schema_version: 2, kind: 'new', target_suite: 'phase45', enabled: false, completeness: 'complete',
+    definition: { expected_empty: true, positives: [] },
+  })
+})
 
 const openRetrieval = async page => {
   await openProduction(page)

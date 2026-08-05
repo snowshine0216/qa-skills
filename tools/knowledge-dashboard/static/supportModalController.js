@@ -30,11 +30,15 @@ const draftFrom = (item, suite = item?.suite ?? 'phase0') => {
 const parseObject = value => { try { const result = JSON.parse(value); return result && typeof result === 'object' && !Array.isArray(result) ? result : null } catch { return null } }
 const nonEmpty = value => typeof value === 'string' && value.trim().length > 0
 const completeFixture = value => value && ['artifact_id', 'label', 'search_text'].every(key => nonEmpty(value[key]))
+const missingRequiredField = (draft, advanced) => [
+  'case_id', 'query', 'expected_result', 'hard_negatives',
+  ...(advanced?.expected_empty === true ? [] : ['required_positives']),
+].find(key => !nonEmpty(draft[key]))
 const draftCanSave = draft => {
-  if (!['case_id', 'query', 'expected_result', 'required_positives', 'hard_negatives'].every(key => nonEmpty(draft[key]))) return false
   const gates = parseObject(draft.gates)
   const advanced = parseObject(draft.advanced)
-  if (!gates || !advanced || !['recall', 'precision', 'ndcg'].every(key => Number.isFinite(gates[key]))) return false
+  if (!gates || !advanced || missingRequiredField(draft, advanced)) return false
+  if (!['recall', 'precision', 'ndcg'].every(key => Number.isFinite(gates[key]))) return false
   if (!['evidence_fixture', 'required_negatives', 'primary_assertion', 'as_of', 'source_snapshot_id', 'knowledge_snapshot_id'].every(key => nonEmpty(advanced[key]))) return false
   return Number.isInteger(advanced.limit) && advanced.limit > 0
     && Array.isArray(advanced.fixtures) && advanced.fixtures.length > 0 && advanced.fixtures.every(completeFixture)
@@ -84,8 +88,8 @@ export const createSupportModalController = ({ api, getState, setState, draw, ac
 
   const saveEvaluationDraft = async () => {
     const modal = getState().modalStack.at(-1)
-    const missing = ['case_id', 'query', 'expected_result', 'required_positives', 'hard_negatives'].find(key => !modal.draft[key]?.trim())
-    if (missing) { patch({ error: `${missing.replaceAll('_', ' ')} is required.`, errorField: missing }); focus(`#eval-draft-${missing}`); return }
+    const missingCommon = ['case_id', 'query', 'expected_result', 'hard_negatives'].find(key => !modal.draft[key]?.trim())
+    if (missingCommon) { patch({ error: `${missingCommon.replaceAll('_', ' ')} is required.`, errorField: missingCommon }); focus(`#eval-draft-${missingCommon}`); return }
     let gates
     try { gates = JSON.parse(modal.draft.gates) } catch { patch({ error: 'Objective gates must be valid JSON.', errorField: 'gates' }); focus('#eval-draft-gates'); return }
     let advanced
@@ -93,6 +97,8 @@ export const createSupportModalController = ({ api, getState, setState, draw, ac
       advanced = JSON.parse(modal.draft.advanced)
       if (!advanced || typeof advanced !== 'object' || Array.isArray(advanced)) throw new Error()
     } catch { patch({ error: 'Advanced evaluator JSON must be a valid object.', errorField: 'advanced' }); focus('#eval-draft-advanced'); return }
+    const missing = missingRequiredField(modal.draft, advanced)
+    if (missing) { patch({ error: `${missing.replaceAll('_', ' ')} is required.`, errorField: missing }); focus(`#eval-draft-${missing}`); return }
     if (!draftCanSave(modal.draft)) {
       patch({ error: 'Complete the required evaluator fields, snapshots, cutoff, and fixtures before saving.', errorField: 'advanced' })
       focus('#eval-draft-advanced')
