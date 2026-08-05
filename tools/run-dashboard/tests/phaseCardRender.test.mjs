@@ -840,7 +840,7 @@ describe('phase headline accounting and Agent Calls provenance', () => {
 
   it('keeps an unknown runtime and its reason without inventing model provenance', () => {
     const call = {
-      attempt: 1, agent_name: 'qa-agent', model: null, model_source: null,
+      attempt: 1, agent_name: 'qa-agent', model: null, model_source: 'unknown_runtime',
       model_reason: 'dispatch receipt did not record a runtime model',
       tokens_input: null, tokens_output: null, tokens_total: null,
       tokens_cache_read: null, tokens_cache_creation: null,
@@ -852,10 +852,46 @@ describe('phase headline accounting and Agent Calls provenance', () => {
     const cells = [...table.querySelectorAll('tbody tr td')]
     const model = cells[headers.indexOf('Model')]
 
-    expect(model.textContent).toContain('runtime unmeasured · source not recorded')
+    expect(model.textContent).toContain('dispatch receipt missing · model unknown')
+    expect(model.textContent).not.toContain('unknown_runtime')
     expect(model.textContent).not.toContain('source unknown')
     expect(model.querySelector('[title]').getAttribute('title'))
       .toBe('dispatch receipt did not record a runtime model')
+  })
+
+  it('distinguishes an invalid receipt from a missing receipt', () => {
+    const call = {
+      attempt: 1, agent_name: 'qa-agent', model: null, model_source: 'unknown_runtime', receipt_status: 'invalid',
+      model_reason: 'dispatch receipt schema_version must be 1',
+      tokens_input: null, tokens_output: null, tokens_total: null,
+      tokens_cache_read: null, tokens_cache_creation: null,
+      tokens_reason: 'not observed', token_source: null, duration_ms: 1_000, timing_source: null,
+      lifecycle: 'completed', prompt_path: null, manifest_path: null, output_path: null,
+    }
+    const table = win.llmBlock(detail().run, [call])
+    const headers = [...table.querySelectorAll('thead th')].map((cell) => cell.textContent.trim())
+    const cells = [...table.querySelectorAll('tbody tr td')]
+
+    expect(cells[headers.indexOf('Model')].textContent.trim()).toBe('dispatch receipt invalid · model unknown')
+  })
+
+  it.each([
+    ['invalid', 'dispatch receipt invalid'],
+    ['missing', 'dispatch receipt missing'],
+  ])('keeps an explicit %s receipt warning visible beside a measured fallback model', (receiptStatus, warning) => {
+    const call = {
+      attempt: 1, agent_name: 'qa-agent', model: 'gpt-5.6-terra',
+      model_source: 'declared_codex_profile', receipt_status: receiptStatus,
+      tokens_input: 1, tokens_output: 1, tokens_total: 2,
+      tokens_cache_read: 0, tokens_cache_creation: 0, tokens_reason: null, token_source: 'estimated',
+      duration_ms: 1_000, timing_source: null, lifecycle: 'completed',
+      prompt_path: null, manifest_path: null, output_path: null,
+    }
+    const table = win.llmBlock(detail().run, [call])
+    const headers = [...table.querySelectorAll('thead th')].map((cell) => cell.textContent.trim())
+    const cells = [...table.querySelectorAll('tbody tr td')]
+
+    expect(cells[headers.indexOf('Model')].textContent).toContain(warning)
   })
 })
 

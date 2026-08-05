@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { verifyBcin8194Snapshot } from '../../verification/bcin8194ExitChecks.mjs'
-import { normalizedRequestHash, uxClaimLines } from '../../verification/bcin8194ExitSnapshot.mjs'
+import { inspectReceiptProtocolCalls, normalizedRequestHash, uxClaimLines } from '../../verification/bcin8194ExitSnapshot.mjs'
 import { hardeningFailureCases, hash, passingSnapshot } from './bcin8194ExitFixture.mjs'
 
 describe('verifyBcin8194Snapshot', () => {
@@ -74,6 +74,89 @@ Source route: approved hash-bound local snapshots. No Figma session or browser w
     const snapshot = passingSnapshot()
     snapshot.report.llm_calls[0].model_source = null
     expect(verifyBcin8194Snapshot(snapshot).failures.map((row) => row.id)).toContain('phase1-models')
+  })
+
+  it('fails a completed receipt-aware call whose required receipt is missing', () => {
+    const snapshot = passingSnapshot()
+    snapshot.report.llm_calls[0] = {
+      ...snapshot.report.llm_calls[0],
+      model: { value: null, measurable: false, reason: 'subagent runtime was not attested' },
+      model_source: 'unknown_runtime',
+      receipt_status: 'missing',
+    }
+
+    const result = verifyBcin8194Snapshot(snapshot, { only: 'receipt-provenance' })
+
+    expect(result.failures).toHaveLength(1)
+    expect(result.failures[0].detail).toContain('phase1::1::jira')
+  })
+
+  it('rejects a validated receipt that claims the placeholder model unknown', () => {
+    const snapshot = passingSnapshot()
+    snapshot.report.llm_calls[0].model = { value: 'unknown', measurable: true, reason: null }
+
+    expect(verifyBcin8194Snapshot(snapshot, { only: 'receipt-provenance' }).failures).toHaveLength(1)
+  })
+
+  it('rejects a validated receipt whose attested runtime is not Codex', () => {
+    const snapshot = passingSnapshot()
+    snapshot.report.llm_calls[0].runtime = 'claude'
+
+    expect(verifyBcin8194Snapshot(snapshot, { only: 'receipt-provenance' }).failures).toHaveLength(1)
+  })
+
+  it('does not apply the fresh receipt gate to a historical manifest that never requested one', () => {
+    const snapshot = passingSnapshot()
+    snapshot.receiptProtocolCallIds = []
+    snapshot.report.llm_calls[0] = {
+      ...snapshot.report.llm_calls[0],
+      model: { value: null, measurable: false, reason: 'legacy runtime not recorded' },
+      model_source: 'unknown_runtime',
+    }
+
+    expect(verifyBcin8194Snapshot(snapshot, { only: 'receipt-provenance' }).failures).toEqual([])
+  })
+
+  it('fails closed when a completed call manifest cannot be inspected', () => {
+    const snapshot = passingSnapshot()
+    snapshot.receiptProtocolCallIds = []
+    snapshot.receiptProtocolInspectionFailures = [{ callId: 'phase1::1::jira', reason: 'manifest is invalid JSON' }]
+
+    const result = verifyBcin8194Snapshot(snapshot, { only: 'receipt-provenance' })
+
+    expect(result.failures).toHaveLength(1)
+    expect(result.failures[0].detail).toContain('manifest is invalid JSON')
+  })
+
+  it('uses the durable per-call receipt marker and preserves an explicit legacy exemption', async () => {
+    const result = await inspectReceiptProtocolCalls({ llm_calls: [
+      { call_id: 'phase5a::1::review::review.md', lifecycle: 'completed', receipt_required: true },
+      { call_id: 'phase5a::1::legacy::legacy.md', lifecycle: 'completed', receipt_required: false },
+    ] })
+
+    expect(result).toEqual({ requiredCallIds: ['phase5a::1::review::review.md'], failures: [] })
+  })
+
+  it('does not reinterpret overwritten shared manifests for earlier completed rounds', async () => {
+    const sharedManifest = '/run/.orch-phase6-phase6-manifest.json'
+    const result = await inspectReceiptProtocolCalls({ llm_calls: [
+      { call_id: 'phase6::1::phase6::r1.md', lifecycle: 'completed', receipt_required: true, manifest_path: sharedManifest },
+      { call_id: 'phase6::1::phase6::r2.md', lifecycle: 'completed', receipt_required: true, manifest_path: sharedManifest },
+    ] })
+
+    expect(result).toEqual({
+      requiredCallIds: ['phase6::1::phase6::r1.md', 'phase6::1::phase6::r2.md'],
+      failures: [],
+    })
+  })
+
+  it('fails closed when a completed call has no durable receipt-protocol marker', async () => {
+    const result = await inspectReceiptProtocolCalls({ llm_calls: [
+      { call_id: 'phase6::1::phase6::r1.md', lifecycle: 'completed' },
+    ] })
+
+    expect(result.requiredCallIds).toEqual([])
+    expect(result.failures[0].reason).toContain('receipt_required')
   })
 
   it('fails when a Phase 7 owner/schema promotion error survives anywhere in trace or report', () => {

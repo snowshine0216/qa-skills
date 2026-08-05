@@ -10,6 +10,7 @@ import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renam
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { foldLlmRecords } from '../../../../../lib/run-trace/llm.mjs'
+import { dispatchReceiptPath } from '../../../../../lib/run-trace/agentRegistry.mjs'
 import { isUnmeasurable } from '../../../../../lib/run-trace/schema.mjs'
 import { recordLlmCompletion, recordLlmDispatch } from '../../lib/trace/llmTrace.mjs'
 import { closeOpenLlmCalls } from '../../lib/trace/llmSweep.mjs'
@@ -45,6 +46,32 @@ describe('closeOpenLlmCalls — the sweep at stage close', () => {
     })
   }
 
+  const writeReceiptManifest = (outputFile) => {
+    writeFileSync(join(runDir, '.orch-phase4a-phase4a-manifest.json'), JSON.stringify({ requests: [{
+      openclaw: {
+        agentName: 'qa-spine-resolver',
+        args: {
+          label: 'phase4a', output_file: outputFile,
+          dispatch_receipt_path: dispatchReceiptPath(outputFile),
+        },
+      },
+    }] }), 'utf8')
+  }
+
+  const writeReceipt = (outputFile) => {
+    writeFileSync(dispatchReceiptPath(outputFile), JSON.stringify({
+      schema_version: 1,
+      runtime: 'codex',
+      agent_id: 'phase4a',
+      agent_type: 'qa-spine-resolver',
+      model: 'gpt-5.6-sol',
+      model_source: 'parent_attested_runtime',
+      profile_digest: '',
+      dispatched_at: '2026-08-05T00:00:00.000Z',
+      output_path: outputFile,
+    }), 'utf8')
+  }
+
   it('completes a dispatched call whose artifact landed without re-entering the spawn hook', async () => {
     const outputFile = join(runDir, 'phase4a_output_r1.md')
     await dispatchInto(runDir, outputFile)
@@ -72,7 +99,9 @@ describe('closeOpenLlmCalls — the sweep at stage close', () => {
   it('completes from a traced relocation and exposes the real archived output path', async () => {
     const outputFile = join(runDir, 'ux_access_probe_BCIN-8194.json')
     const archived = join(runDir, 'ux_access_probe_pre-decision_20260801.json')
+    writeReceiptManifest(outputFile)
     await dispatchInto(runDir, outputFile)
+    writeReceipt(outputFile)
     writeFileSync(outputFile, '{"reached":true}', 'utf8')
     renameSync(outputFile, archived)
     appendFileSync(join(runDir, 'trace.jsonl'), JSON.stringify({
@@ -94,6 +123,32 @@ describe('closeOpenLlmCalls — the sweep at stage close', () => {
     expect(folded.lifecycle).toBe('completed')
     expect(folded.output_path).toBe(archived)
     expect(folded.reason).toContain('relocated from')
+    expect(folded.agent_id).toBe('phase4a')
+    expect(folded.receipt_status).toBe('validated')
+    expect(folded.model_source).toBe('dispatch_receipt')
+    expect(folded.model).toMatchObject({ measurable: true, value: 'gpt-5.6-sol' })
+  })
+
+  it('keeps a relocated receipt-aware completion explicitly unvalidated when the receipt is missing', async () => {
+    const outputFile = join(runDir, 'review.md')
+    const archived = join(runDir, 'review.md.rejected-20260805')
+    writeReceiptManifest(outputFile)
+    await dispatchInto(runDir, outputFile)
+    writeFileSync(archived, 'review', 'utf8')
+    appendFileSync(join(runDir, 'trace.jsonl'), `${JSON.stringify({
+      schema_version: 1, kind: 'io', ts: '2026-08-05T00:00:01.000Z',
+      stage: 'phase4a', attempt: 1, direction: 'out', path: outputFile,
+      declared: true, present: false, relocated_to: archived,
+    })}\n`)
+
+    await closeOpenLlmCalls(runDir, { phaseId: 'phase4a', attempt: 1 })
+
+    const [folded] = foldLlmRecords(llmOf(runDir))
+    expect(folded.lifecycle).toBe('completed')
+    expect(folded.output_path).toBe(archived)
+    expect(folded.receipt_status).toBe('missing')
+    expect(folded.model_source).toBe('unknown_runtime')
+    expect(folded.model).toMatchObject({ measurable: false, value: null })
   })
 
   it('is idempotent — a call already completed by the spawn hook is not swept again', async () => {

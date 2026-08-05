@@ -29,6 +29,20 @@ export const modelSourceLabel = (ctx, source) => (
   source ? (MODEL_SOURCE_LABELS[source] ?? source) : 'source not recorded'
 )
 
+export const unmeasuredModelLabel = (ctx, source, receiptStatus) => {
+  if (receiptStatus === 'invalid') return 'dispatch receipt invalid · model unknown'
+  if (receiptStatus === 'missing') return 'dispatch receipt missing · model unknown'
+  return source === 'unknown_runtime'
+    ? 'dispatch receipt missing · model unknown'
+    : `model unknown · ${modelSourceLabel(ctx, source)}`
+}
+
+export const receiptStatusLabel = (ctx, status) => (
+  status === 'invalid' ? 'dispatch receipt invalid'
+    : status === 'missing' ? 'dispatch receipt missing'
+      : null
+)
+
 export const compactNum = (ctx, value) => {
   if (typeof value !== 'number') return '—'
   return Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 }).format(value).toLowerCase()

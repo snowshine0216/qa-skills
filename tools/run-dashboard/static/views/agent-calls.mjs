@@ -1,5 +1,7 @@
 import { el, tag } from '../core/dom.mjs'
-import { basename, bytes, dur, modelSourceLabel, num, timingSourceLabel } from '../core/format.mjs'
+import {
+  basename, bytes, dur, modelSourceLabel, num, receiptStatusLabel, timingSourceLabel, unmeasuredModelLabel,
+} from '../core/format.mjs'
 import { artifactAnchor } from './artifact-links.mjs'
 
 export function paramsBlock(ctx, invocation) {
@@ -95,10 +97,12 @@ const measuredCell = (ctx, value, reason) => el(ctx, 'td', { cls: 'num' }, [
 const modelCell = (ctx, call) => call.model
   ? el(ctx, 'td', {}, [tag(ctx, call.model, 'cyan'), ' ', el(ctx, 'span', {
     cls: 'fainter', text: modelSourceLabel(ctx, call.model_source),
-  })])
+  }), receiptStatusLabel(ctx, call.receipt_status)
+    ? el(ctx, 'span', { cls: 'fainter', text: ` · ${receiptStatusLabel(ctx, call.receipt_status)}` })
+    : null])
   : el(ctx, 'td', {}, [el(ctx, 'span', {
     cls: 'fainter', title: call.model_reason || '',
-    text: 'runtime unmeasured · ' + modelSourceLabel(ctx, call.model_source),
+    text: unmeasuredModelLabel(ctx, call.model_source, call.receipt_status),
   })])
 
 const tokenCells = (ctx, call) => [

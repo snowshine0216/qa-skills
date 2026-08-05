@@ -99,6 +99,23 @@ async function rootManifestNames(runDir) {
   try { return (await readdir(runDir)).filter((name) => name.startsWith('.orch-') && name.endsWith('-manifest.json')) } catch { return [] }
 }
 
+function inspectReceiptCall(call) {
+  if (!call?.call_id) return { failure: { callId: '<missing-call-id>', reason: 'completed call has no call_id' } }
+  if (call.receipt_required === true) return { requiredCallId: call.call_id }
+  if (call.receipt_required === false) return {}
+  return { failure: { callId: call.call_id, reason: 'completed call has no durable receipt_required marker' } }
+}
+
+export async function inspectReceiptProtocolCalls(report) {
+  const calls = (Array.isArray(report?.llm_calls) ? report.llm_calls : [])
+    .filter((call) => call.lifecycle === 'completed')
+  const inspected = calls.map(inspectReceiptCall)
+  return {
+    requiredCallIds: inspected.map((row) => row.requiredCallId).filter(Boolean),
+    failures: inspected.map((row) => row.failure).filter(Boolean),
+  }
+}
+
 export async function loadBcin8194Snapshot(runDir) {
   const context = join(runDir, 'context')
   const [task, run, report, executionContract, frameManifest, rawTrace, figma, design, githubText, ledger, lookup, siblingManifest, finalPlan] = await Promise.all([
@@ -112,11 +129,14 @@ export async function loadBcin8194Snapshot(runDir) {
   ])
   const trace = traceRows(rawTrace)
   const designClaims = uxClaimLines(design).filter((line) => /\.png\b|figma/i.test(line))
+  const receiptInspection = await inspectReceiptProtocolCalls(report, runDir)
   return {
     requestHash: normalizedRequestHash(task.raw_user_request_text), task, run, report, executionContract, frameManifest,
     copiedFrames: await copiedFrames(runDir, frameManifest),
     figmaClaims: [...uxClaimLines(figma), ...designClaims], trace,
     manifestNames: await rootManifestNames(runDir),
+    receiptProtocolCallIds: receiptInspection.requiredCallIds,
+    receiptProtocolInspectionFailures: receiptInspection.failures,
     reportArtifacts: await reportArtifactState(report, trace),
     github: githubSnapshot(githubText, ledger), artifactLookup: lookup, siblingManifest,
     siblingXmindPaths: await siblingXmindPaths(join(context, 'sibling_plans_BCIN-8194')),
