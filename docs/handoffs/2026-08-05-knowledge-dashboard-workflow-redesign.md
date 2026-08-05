@@ -89,6 +89,10 @@ interaction, and curated visual evidence preserved before merge.
   GET failures now have stable structured envelopes; unknown cases remain 404,
   collisions remain 409, and malformed or invalid governed data fails as 500.
   Unrelated API error bodies retain their existing contract.
+- Stage 2 Task 3 review round 2 normalizes both structured and legacy-string
+  error responses in the browser API client. Failed responses with absent or
+  malformed JSON use the stable HTTP-status fallback rather than leaking a
+  parse error, while malformed successful responses still fail closed.
 
 ## Remaining tasks
 
@@ -184,6 +188,10 @@ merge to `main`, and continuous execution without intermediate stops.
 | Stage 2 Task 3 review fix | dashboard regression | `npx vitest run tools/knowledge-dashboard/test/*.test.mjs` | PASS — 32 files, 215 tests |
 | Stage 2 Task 3 review fix | knowledge-corpus regression | `npx vitest run skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/test` | PASS — 17 files, 66 tests |
 | Stage 2 Task 3 review fix | formatting guard | `git diff --check` | PASS — exit 0 |
+| Stage 2 Task 3 review fix round 2 | red | `npx vitest run tools/knowledge-dashboard/test/api.test.mjs` | EXPECTED FAIL — 2 tests failed; structured errors rendered `[object Object]` and malformed JSON leaked its parser error |
+| Stage 2 Task 3 review fix round 2 | focused green | `npx vitest run tools/knowledge-dashboard/test/api.test.mjs tools/knowledge-dashboard/test/evaluationCatalog.test.mjs tools/knowledge-dashboard/test/evaluationConsumers.test.mjs tools/knowledge-dashboard/test/server.test.mjs` | PASS — 4 files, 34 tests |
+| Stage 2 Task 3 review fix round 2 | dashboard regression | `npx vitest run tools/knowledge-dashboard/test/*.test.mjs` | PASS — 33 files, 217 tests |
+| Stage 2 Task 3 review fix round 2 | formatting guard | `git diff --check` | PASS — exit 0 |
 
 ## Next command
 
