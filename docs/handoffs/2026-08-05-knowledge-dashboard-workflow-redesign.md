@@ -58,13 +58,17 @@ interaction, and curated visual evidence preserved before merge.
   provenance is explicit, deferred feedback completion is safe after modal
   close or artifact switch, and blank statuses normalize to `draft`. The fresh
   final gate passes 705 browser tests and 17,993 Vitest tests.
+- Stage 1 PR [#649](https://github.com/xuyin_mstr/qa-skills/pull/649)
+  merged to `main` as `ed1ac490e192ccacb514858513c950a8aa8afe35`.
+  The preserved post-merge smoke passed 27/27 tests and is attached to the PR.
+- Stage 2 branch `codex/knowledge-dashboard-evaluation-domain-s2` starts from
+  merged Stage 1 commit `ed1ac490e192ccacb514858513c950a8aa8afe35`.
 
-## Remaining Stage 1 tasks
+## Remaining tasks
 
-1. Merge Stage 1 pull request [#649](https://github.com/xuyin_mstr/qa-skills/pull/649) to `main`.
-2. Run the Stage 1 post-merge smoke and attach its preserved output to the
-   merged pull request.
-3. Start Stage 2 from the updated `origin/main`.
+1. Implement and verify Stage 2 retrieval evaluation definitions and immutable drafts.
+2. Open and merge the Stage 2 pull request to `main`.
+3. Continue Stages 3–5 sequentially from each merged `origin/main`.
 
 ## Deviations and decisions
 
@@ -127,4 +131,4 @@ merge to `main`, and continuous execution without intermediate stops.
 
 ## Next command
 
-Merge reviewer-clean Stage 1 pull request #649 to `main` after required checks pass.
+Start Stage 2 Task 1 with the canonical executable case contract RED tests.
