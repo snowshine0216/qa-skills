@@ -9,6 +9,7 @@ import { readJson, refreshReport, sha256, writeJson } from './runContext.mjs'
 import { analystPredicates, scoreAnalyst } from './scoring.mjs'
 import { verifyEvaluations } from './evaluationVerification.mjs'
 import { validateStaticWorkflow } from './staticWorkflow.mjs'
+import { validateExpandedSourceInputs } from './sourceInputContract.mjs'
 
 const exists = async (path) => { try { await access(path); return true } catch { return false } }
 const traceRows = async (runDir) => {
@@ -32,6 +33,7 @@ async function generationContract(runDir, profile, task, trialId) {
     const identityViolations = validateManifestIdentity(profile, trialId, manifest, index, profile.call_sequence[index])
     if (identityViolations.length > 0) violations.push(`call identity mismatch at sequence index ${index}`)
     violations.push(...(await validateManifestInputs(runDir, manifest)).map((row) => `${manifest.responsibility}: ${row}`))
+    violations.push(...(await validateExpandedSourceInputs(runDir, manifest)).map((row) => `${manifest.responsibility}: ${row}`))
     violations.push(...(await validateRenderedPrompt(runDir, manifest)).map((row) => `${manifest.responsibility}: ${row}`))
     let outputs
     try { outputs = await outputsFor(runDir, manifest) } catch { violations.push(`missing output for ${manifest.responsibility}`); continue }

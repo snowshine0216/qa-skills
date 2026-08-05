@@ -1,6 +1,7 @@
-import { mkdtemp, readFile, writeFile } from 'node:fs/promises'
+import { createHash } from 'node:crypto'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { basename, join } from 'node:path'
+import { basename, isAbsolute, join, relative } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 const loadSubject = async () => import('../run.mjs').catch(() => ({
@@ -12,6 +13,7 @@ const identityFrom = (manifest) => Object.fromEntries([
   'profile_id', 'profile_revision', 'cohort_generation', 'profile_sha256', 'trial_id', 'sequence_index', 'responsibility',
 ].map((field) => [field, manifest[field]]))
 const json = (value) => `${JSON.stringify(value, null, 2)}\n`
+const sha256 = (value) => createHash('sha256').update(value).digest('hex')
 
 const plan = (identity) => [
   `<!-- artifact_identity: ${JSON.stringify(identity)} -->`,
@@ -102,6 +104,7 @@ describe('static streamlined v6 CLI harness', () => {
     expect(await runCli(['verify-fixtures'], prepIo)).toBe(0)
     expect(await runCli(['prepare', '--output-root', outputRoot, '--profile', 'static-s4', '--trial-id', 's4-pilot-1'], prepIo)).toBe(0)
     const prepared = JSON.parse(prepIo.lines.at(-1))
+    const sourceSnapshot = JSON.parse(await readFile(join(prepared.run_dir, 'source_snapshot.json'), 'utf8'))
 
     for (const responsibility of ['coverage_spine', 'coverage_package', 'unified_audit', 'final_refactor']) {
       const nextIo = io()
@@ -113,6 +116,20 @@ describe('static streamlined v6 CLI harness', () => {
       expect(manifest.input_paths.every((row) => /^[a-f0-9]{64}$/.test(row.sha256))).toBe(true)
       expect(manifest.usage_sidecar_paths).toHaveLength(1)
       for (const row of manifest.input_paths) expect(generatedPrompt).toContain(join(prepared.run_dir, row.path))
+      expect(generatedPrompt).not.toMatch(/semantic-(?:evaluator|reference)|(?:^|\/)golden(?:\/|$)/i)
+      const sourceRows = manifest.input_paths.filter((row) => row.path.startsWith('sources/'))
+      if (['coverage_spine', 'coverage_package', 'unified_audit'].includes(responsibility)) {
+        expect(sourceRows).toHaveLength(42)
+        expect(new Set(sourceRows.map((row) => row.family))).toEqual(new Set(['jira', 'confluence', 'github', 'figma', 'wiki', 'xf']))
+        expect(sourceRows.map((row) => row.path).sort()).toEqual(sourceSnapshot.files.map((row) => `sources/${row.path}`).sort())
+        for (const row of sourceRows) {
+          const snapshotRow = sourceSnapshot.files.find((file) => `sources/${file.path}` === row.path)
+          expect(row.sha256).toBe(snapshotRow.sha256)
+          expect(generatedPrompt).toContain(`family:${row.family} sha256:${row.sha256}`)
+        }
+        expect(generatedPrompt).toContain('All listed source artifacts are required intake')
+        expect(generatedPrompt).toContain('Visually inspect every listed Figma PNG at its exact file path')
+      } else expect(sourceRows).toEqual([])
       for (const outputPath of manifest.output_paths) expect(generatedPrompt).toContain(join(prepared.run_dir, outputPath))
       await writeGenerationOutputs(manifest)
       expect(await runCli(['complete', '--run-dir', prepared.run_dir, '--responsibility', responsibility, '--usage-path', usagePath], io())).toBe(0)
@@ -176,6 +193,62 @@ describe('static streamlined v6 CLI harness', () => {
     expect(await runCli(['final-report', '--output-dir', outputDir], reportIo)).toBe(0)
     expect(JSON.parse(reportIo.lines[0])).toMatchObject({ report_schema_version: 1, status: 'awaiting_cohorts', official_score_status: 'unscored' })
     expect(await readFile(join(outputDir, 'final_report.md'), 'utf8')).toContain('Awaiting cohorts')
+  })
+
+  it('rejects revision 1 and accepts revision 2 through the CLI preparation boundary', async () => {
+    const { runCli } = await loadSubject()
+    const outputRoot = await mkdtemp(join(tmpdir(), 'qpo-v6-cli-revision-'))
+    await expect(runCli([
+      'prepare', '--output-root', outputRoot, '--profile', 'static-s4', '--trial-id', 's4-revision-1', '--profile-revision', '1',
+    ], io())).rejects.toThrow(/revision identity/)
+    const prepIo = io()
+    expect(await runCli([
+      'prepare', '--output-root', outputRoot, '--profile', 'static-s4', '--trial-id', 's4-revision-2', '--profile-revision', '2',
+    ], prepIo)).toBe(0)
+    const prepared = JSON.parse(prepIo.lines[0])
+    expect(JSON.parse(await readFile(join(prepared.run_dir, 'profile.json'), 'utf8')))
+      .toMatchObject({ profile_revision: 2, cohort_generation: 1 })
+  })
+
+  it('resolves a relative output root before rendering absolute synthesis paths', async () => {
+    const { runCli } = await loadSubject()
+    const absoluteRoot = await mkdtemp(join(tmpdir(), 'qpo-v6-relative-root-'))
+    const prepIo = io()
+    await runCli([
+      'prepare', '--output-root', relative(process.cwd(), absoluteRoot), '--profile', 'static-s4', '--trial-id', 's4-relative-root',
+    ], prepIo)
+    const prepared = JSON.parse(prepIo.lines[0])
+    expect(isAbsolute(prepared.run_dir)).toBe(true)
+    const nextIo = io()
+    await runCli(['next', '--run-dir', prepared.run_dir], nextIo)
+    const manifest = JSON.parse(await readFile(nextIo.lines[0].replace('SPAWN_MANIFEST: ', ''), 'utf8'))
+    const prompt = await readFile(join(prepared.run_dir, manifest.prompt_path), 'utf8')
+    for (const row of manifest.input_paths) {
+      expect(isAbsolute(join(manifest.run_dir, row.path))).toBe(true)
+      expect(prompt).toContain(join(manifest.run_dir, row.path))
+    }
+  })
+
+  it('expands frozen sources only for S6 responsibilities that declare the snapshot', async () => {
+    const { runCli } = await loadSubject()
+    const outputRoot = await mkdtemp(join(tmpdir(), 'qpo-v6-s6-source-expansion-'))
+    const prepIo = io()
+    await runCli(['prepare', '--output-root', outputRoot, '--profile', 'static-s6', '--trial-id', 's6-source-expansion'], prepIo)
+    const { run_dir: runDir } = JSON.parse(prepIo.lines[0])
+    const usagePath = join(outputRoot, 'usage.json')
+    await writeFile(usagePath, json(usage), 'utf8')
+    const expanded = new Set(['coverage_spine', 'coverage_ledger', 'coverage_xf_audit'])
+
+    for (const responsibility of ['coverage_spine', 'coverage_ledger', 'canonical_draft', 'coverage_xf_audit', 'checkpoint_quality_audit', 'final_refactor']) {
+      const nextIo = io()
+      await runCli(['next', '--run-dir', runDir], nextIo)
+      const manifest = JSON.parse(await readFile(nextIo.lines[0].replace('SPAWN_MANIFEST: ', ''), 'utf8'))
+      expect(manifest.responsibility).toBe(responsibility)
+      expect(manifest.input_paths.filter((row) => row.path.startsWith('sources/')))
+        .toHaveLength(expanded.has(responsibility) ? 42 : 0)
+      await writeGenerationOutputs(manifest)
+      await runCli(['complete', '--run-dir', runDir, '--responsibility', responsibility, '--usage-path', usagePath], io())
+    }
   })
 
   it('aggregates exactly three repeat trials and writes every cohort contract', async () => {
@@ -294,6 +367,105 @@ describe('static streamlined v6 CLI harness', () => {
     await expect(runCli(['next', '--run-dir', runDir], io())).rejects.toThrow(/invalid/)
   })
 
+  it('rejects expanded source metadata drift at completion', async () => {
+    const { runCli } = await loadSubject()
+    const outputRoot = await mkdtemp(join(tmpdir(), 'qpo-v6-source-metadata-drift-'))
+    const prepIo = io()
+    await runCli(['prepare', '--output-root', outputRoot, '--profile', 'static-s4', '--trial-id', 's4-source-metadata-drift'], prepIo)
+    const { run_dir: runDir } = JSON.parse(prepIo.lines[0])
+    const nextIo = io()
+    await runCli(['next', '--run-dir', runDir], nextIo)
+    const manifestPath = nextIo.lines[0].replace('SPAWN_MANIFEST: ', '')
+    const manifest = JSON.parse(await readFile(manifestPath, 'utf8'))
+    const drifted = {
+      ...manifest,
+      input_paths: manifest.input_paths.map((row) => row.path.startsWith('sources/') ? { ...row, family: 'forged' } : row),
+    }
+    const taskPath = join(runDir, 'task.json')
+    const task = JSON.parse(await readFile(taskPath, 'utf8'))
+    await Promise.all([
+      writeFile(manifestPath, json(drifted), 'utf8'),
+      writeFile(taskPath, json({ ...task, pending_action: drifted }), 'utf8'),
+    ])
+    await writeGenerationOutputs(drifted)
+
+    await expect(runCli(['complete', '--run-dir', runDir, '--responsibility', 'coverage_spine'], io()))
+      .rejects.toThrow(/source input family mismatch/)
+    expect(JSON.parse(await readFile(taskPath, 'utf8'))).toMatchObject({ invalid: true, pending_action: null })
+  })
+
+  it('cannot remove the declared snapshot and all expanded sources from a source-consuming call', async () => {
+    const { runCli } = await loadSubject()
+    const outputRoot = await mkdtemp(join(tmpdir(), 'qpo-v6-source-removal-'))
+    const prepIo = io()
+    await runCli(['prepare', '--output-root', outputRoot, '--profile', 'static-s4', '--trial-id', 's4-source-removal'], prepIo)
+    const { run_dir: runDir } = JSON.parse(prepIo.lines[0])
+    const nextIo = io()
+    await runCli(['next', '--run-dir', runDir], nextIo)
+    const manifestPath = nextIo.lines[0].replace('SPAWN_MANIFEST: ', '')
+    const manifest = JSON.parse(await readFile(manifestPath, 'utf8'))
+    const stripped = {
+      ...manifest,
+      input_paths: manifest.input_paths.filter((row) => row.path !== 'source_snapshot.json' && !row.path.startsWith('sources/')),
+    }
+    const taskPath = join(runDir, 'task.json')
+    const task = JSON.parse(await readFile(taskPath, 'utf8'))
+    await Promise.all([
+      writeFile(manifestPath, json(stripped), 'utf8'),
+      writeFile(taskPath, json({ ...task, pending_action: stripped }), 'utf8'),
+    ])
+    await writeGenerationOutputs(stripped)
+
+    await expect(runCli(['complete', '--run-dir', runDir, '--responsibility', 'coverage_spine'], io()))
+      .rejects.toThrow(/missing declared source snapshot input/)
+    expect(JSON.parse(await readFile(taskPath, 'utf8'))).toMatchObject({ invalid: true, pending_action: null })
+  })
+
+  it('rejects an expanded source that no longer matches the pinned-input manifest at completion', async () => {
+    const { runCli } = await loadSubject()
+    const outputRoot = await mkdtemp(join(tmpdir(), 'qpo-v6-source-pinned-drift-'))
+    const prepIo = io()
+    await runCli(['prepare', '--output-root', outputRoot, '--profile', 'static-s4', '--trial-id', 's4-source-pinned-drift'], prepIo)
+    const { run_dir: runDir } = JSON.parse(prepIo.lines[0])
+    const nextIo = io()
+    await runCli(['next', '--run-dir', runDir], nextIo)
+    const manifest = JSON.parse(await readFile(nextIo.lines[0].replace('SPAWN_MANIFEST: ', ''), 'utf8'))
+    const pinnedPath = join(runDir, 'pinned_inputs.json')
+    const pinned = JSON.parse(await readFile(pinnedPath, 'utf8'))
+    const changed = {
+      ...pinned,
+      files: pinned.files.map((row) => row.path.startsWith('sources/') ? { ...row, sha256: '0'.repeat(64) } : row),
+    }
+    const changedBytes = json(changed)
+    const runPath = join(runDir, 'run.json')
+    const run = JSON.parse(await readFile(runPath, 'utf8'))
+    await Promise.all([
+      writeFile(pinnedPath, changedBytes, 'utf8'),
+      writeFile(runPath, json({ ...run, experiment: { ...run.experiment, pinned_inputs_sha256: sha256(changedBytes) } }), 'utf8'),
+    ])
+    await writeGenerationOutputs(manifest)
+
+    await expect(runCli(['complete', '--run-dir', runDir, '--responsibility', 'coverage_spine'], io()))
+      .rejects.toThrow(/expanded source pinned digest mismatch/)
+    expect(JSON.parse(await readFile(join(runDir, 'task.json'), 'utf8'))).toMatchObject({ invalid: true, pending_action: null })
+  })
+
+  it.each([
+    ['missing', async (path) => rm(path)],
+    ['digest-drifted', async (path) => writeFile(path, 'drift', 'utf8')],
+  ])('terminally rejects a %s frozen source before dispatch', async (_case, mutate) => {
+    const { runCli } = await loadSubject()
+    const outputRoot = await mkdtemp(join(tmpdir(), 'qpo-v6-source-preflight-'))
+    const prepIo = io()
+    await runCli(['prepare', '--output-root', outputRoot, '--profile', 'static-s4', '--trial-id', `s4-source-${_case}`], prepIo)
+    const { run_dir: runDir } = JSON.parse(prepIo.lines[0])
+    const snapshot = JSON.parse(await readFile(join(runDir, 'source_snapshot.json'), 'utf8'))
+    await mutate(join(runDir, 'sources', snapshot.files[0].path))
+
+    await expect(runCli(['next', '--run-dir', runDir], io())).rejects.toThrow(/missing pinned input|bytes digest mismatch/)
+    expect(JSON.parse(await readFile(join(runDir, 'task.json'), 'utf8'))).toMatchObject({ invalid: true, pending_action: null })
+  })
+
   it('rejects frozen source drift before dispatch and terminally invalidates the trial', async () => {
     const { runCli } = await loadSubject()
     const outputRoot = await mkdtemp(join(tmpdir(), 'qpo-v6-frozen-drift-'))
@@ -320,6 +492,23 @@ describe('static streamlined v6 CLI harness', () => {
 
     expect(await runCli(['verify', '--run-dir', runDir], verifyIo)).toBe(1)
     expect(JSON.parse(verifyIo.lines[0]).violations).toContain('call identity mismatch at sequence index 0')
+  })
+
+  it('re-verifies expanded source metadata from persisted manifests', async () => {
+    const { runCli } = await loadSubject()
+    const outputRoot = await mkdtemp(join(tmpdir(), 'qpo-v6-source-manifest-verify-'))
+    const runDir = await completeS4Trial(runCli, outputRoot, 's4-source-manifest-verify')
+    const manifestPath = join(runDir, '01-coverage_spine.manifest.json')
+    const manifest = JSON.parse(await readFile(manifestPath, 'utf8'))
+    await writeFile(manifestPath, json({
+      ...manifest,
+      input_paths: manifest.input_paths.map((row) => row.path.startsWith('sources/') ? { ...row, family: 'forged' } : row),
+    }), 'utf8')
+    const verifyIo = io()
+
+    expect(await runCli(['verify', '--run-dir', runDir], verifyIo)).toBe(1)
+    expect(JSON.parse(verifyIo.lines[0]).violations)
+      .toContain(`coverage_spine: source input family mismatch: ${manifest.input_paths.find((row) => row.path.startsWith('sources/')).path}`)
   })
 
   it('re-verifies the exact rendered generation prompt bytes', async () => {

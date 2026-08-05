@@ -13,24 +13,13 @@ import {
 } from './runContext.mjs'
 import { nextStaticCall, recordStaticCompletion } from './staticWorkflow.mjs'
 import { writeUsageSidecar } from './usage.mjs'
-
-const INPUTS = Object.freeze({
-  coverage_spine: ['source_snapshot.json', 'matrix_inventory.json'],
-  coverage_package: ['coverage_spine.json', 'source_snapshot.json', 'qa-plan-coverage-boilerplate.md', 'matrix-registry-v1.json', 'matrix_inventory.json'],
-  coverage_ledger: ['coverage_spine.json', 'source_snapshot.json', 'matrix-registry-v1.json', 'matrix_inventory.json'],
-  canonical_draft: ['coverage_ledger.json', 'coverage_ledger.md', 'qa-plan-coverage-boilerplate.md'],
-  unified_audit: ['coverage_ledger.json', 'qa_plan_draft.md', 'matrix_inventory.json', 'source_snapshot.json'],
-  coverage_xf_audit: ['coverage_ledger.json', 'qa_plan_draft.md', 'matrix_inventory.json', 'source_snapshot.json'],
-  checkpoint_quality_audit: ['coverage_ledger.json', 'qa_plan_draft.md', 'coverage_xf_audit.json'],
-})
-
-const finalInputs = (profileId) => profileId === 'static-s6'
-  ? ['qa_plan_draft.md', 'coverage_xf_audit.json', 'checkpoint_quality_audit.json', 'checkpoint_review.json']
-  : ['qa_plan_draft.md', 'audit_package.json', 'checkpoint_review.json']
+import {
+  buildGenerationInputRows, inputPathsForResponsibility, validateExpandedSourceInputs,
+} from './sourceInputContract.mjs'
 
 async function inputRows(runDir, responsibility, profileId) {
-  const names = responsibility === 'final_refactor' ? finalInputs(profileId) : INPUTS[responsibility]
-  return Promise.all(names.map(async (path) => ({ path, sha256: sha256(await readFile(join(runDir, path))) })))
+  const names = inputPathsForResponsibility(responsibility, profileId)
+  return buildGenerationInputRows(runDir, names)
 }
 
 const prefixFor = (sequenceIndex, responsibility) => `${String(sequenceIndex + 1).padStart(2, '0')}-${responsibility}`
@@ -77,6 +66,13 @@ export async function dispatchNext(runDir) {
     output_paths: outputPaths, usage_sidecar_paths: [`${prefix}.usage.json`],
     prompt_path: `${prefix}.prompt.md`, manifest_path: `${prefix}.manifest.json`,
     output_receipt_path: `${prefix}.output-receipt.json`, run_dir: runDir,
+  }
+  const sourceViolations = await validateExpandedSourceInputs(runDir, baseManifest)
+  if (sourceViolations.length > 0) {
+    await traceGate(runDir, 'experiment_prepare', 'expanded_source_inputs', 'fail', sourceViolations)
+    await writeJson(join(runDir, 'task.json'), { ...task, invalid: true, failure: { responsibility: decision.responsibility, violations: sourceViolations } })
+    await refreshReport(runDir)
+    throw new Error(sourceViolations.join('; '))
   }
   const prompt = buildGenerationPrompt({ basePrompt: prompts[decision.responsibility], manifest: baseManifest })
   const manifest = { ...baseManifest, rendered_prompt_sha256: sha256(`${prompt}\n`) }
@@ -139,6 +135,7 @@ export async function completeAction(runDir, responsibility, { runtimeUsage } = 
     ...validateManifestIdentity(profile, run.experiment.trial_id, manifest, manifest.sequence_index, responsibility),
     ...await validatePersistedManifest(runDir, manifest),
     ...await validateManifestInputs(runDir, manifest),
+    ...await validateExpandedSourceInputs(runDir, manifest),
     ...await validateRenderedPrompt(runDir, manifest),
   ]
   if (manifestViolations.length > 0) {

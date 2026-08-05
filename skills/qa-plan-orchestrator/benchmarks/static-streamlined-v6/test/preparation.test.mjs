@@ -10,11 +10,23 @@ describe('static streamlined preparation', () => {
     const manifest = await prepareExperiment({ outputRoot, profileId: 'static-s6', trialId: 's6-pilot-1' })
     const profile = JSON.parse(await readFile(join(manifest.run_dir, 'profile.json'), 'utf8'))
     const inventory = JSON.parse(await readFile(join(manifest.run_dir, 'matrix_inventory.json'), 'utf8'))
-    expect(profile).toMatchObject({ profile_id: 'static-s6', profile_revision: 1, cohort_generation: 1, call_budget: 6 })
+    expect(profile).toMatchObject({ profile_id: 'static-s6', profile_revision: 2, cohort_generation: 1, call_budget: 6 })
     expect(inventory.coordinates).toHaveLength(54)
     expect(inventory.blocking_source_gaps).toHaveLength(2)
     expect(manifest.source_snapshot_sha256).toBe('494820dc299a3c01c3e8eb83c2763b0c89fc02c98fb65b392d1132f45ebe00d0')
     expect(await readFile(join(manifest.run_dir, 'source_snapshot.json'), 'utf8')).not.toContain('/Users/')
+  })
+
+  it('accepts revision 2 and rejects revision 1 for new runs', async () => {
+    const outputRoot = await mkdtemp(join(tmpdir(), 'qpo-v6-revision-'))
+    await expect(prepareExperiment({
+      outputRoot, profileId: 'static-s4', trialId: 'revision-1', profileRevision: 1,
+    })).rejects.toThrow(/revision identity/)
+    const prepared = await prepareExperiment({
+      outputRoot, profileId: 'static-s4', trialId: 'revision-2', profileRevision: 2,
+    })
+    expect(JSON.parse(await readFile(join(prepared.run_dir, 'profile.json'), 'utf8')))
+      .toMatchObject({ profile_id: 'static-s4', profile_revision: 2, cohort_generation: 1 })
   })
 
   it('refuses fixture digest drift before preparation', async () => {

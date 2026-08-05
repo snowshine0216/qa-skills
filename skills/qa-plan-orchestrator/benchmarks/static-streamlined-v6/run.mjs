@@ -39,7 +39,7 @@ export async function runCli(argv = process.argv.slice(2), io = console) {
     const outputRoot = options.outputRoot ?? join(resolveMainRepoRoot(), 'output')
     const manifest = await prepareExperiment({
       outputRoot, profileId: options.profile ?? 'static-s4', trialId: options.trialId ?? 's4-pilot-1',
-      profileRevision: Number(options.profileRevision ?? 1), cohortGeneration: Number(options.cohortGeneration ?? 1),
+      profileRevision: Number(options.profileRevision ?? 2), cohortGeneration: Number(options.cohortGeneration ?? 1),
     })
     await initializePreparedRun(manifest)
     io.log(json(manifest).trim())

@@ -43,15 +43,20 @@ const identityOf = (manifest) => Object.fromEntries([
 ].map((field) => [field, manifest[field]]))
 
 export function buildGenerationPrompt({ basePrompt, manifest }) {
-  const inputs = manifest.input_paths.map((row) => `- ${join(manifest.run_dir, row.path)} sha256:${row.sha256}`).join('\n')
+  const inputs = manifest.input_paths.map((row) => `- ${join(manifest.run_dir, row.path)}${row.family ? ` family:${row.family}` : ''} sha256:${row.sha256}`).join('\n')
   const outputs = manifest.output_paths.map((path) => `- ${join(manifest.run_dir, path)}`).join('\n')
+  const sourceIntake = manifest.input_paths.some((row) => row.family) ? [
+    'All listed source artifacts are required intake. Consume every listed source artifact and disposition its evidence in the declared outputs.',
+    'Visually inspect every listed Figma PNG at its exact file path before dispositioning its evidence.',
+  ].join('\n') : null
   return [
     basePrompt,
     `Pinned responsibility: ${manifest.responsibility} (${manifest.sequence_index + 1}/${manifest.call_budget}).`,
     `Read these exact absolute inputs:\n${inputs}`,
+    sourceIntake,
     `Write these exact absolute mandatory outputs:\n${outputs}`,
     `Responsibility contract:\n${CONTRACTS[manifest.responsibility]}`,
     outputContract(manifest),
-  ].join('\n\n')
+  ].filter(Boolean).join('\n\n')
 }
 import { join } from 'node:path'

@@ -8,9 +8,9 @@ export const CALL_SEQUENCES = Object.freeze({
   'static-s6': Object.freeze(['coverage_spine', 'coverage_ledger', 'canonical_draft', 'coverage_xf_audit', 'checkpoint_quality_audit', 'final_refactor']),
 })
 export const PROFILE_IDENTITIES = Object.freeze({
-  'static-s4': Object.freeze({ profile_revision: 1, prompt_bundle_sha256: 'e59f82925774d904e3a5164a5a0c767ec12261db77e236d906ad90b8e8070bb7', matrix_registry_sha256: 'caf21a30f2be4bef6743d82a8ca7f21dbfd84f25fda5cf2fadb20f9120c0615d' }),
-  'static-s5': Object.freeze({ profile_revision: 1, prompt_bundle_sha256: '9b70b07e942bbc488f14e2fd9ade4d47f5abb42fdc227a1803087f154f3d64ed', matrix_registry_sha256: 'caf21a30f2be4bef6743d82a8ca7f21dbfd84f25fda5cf2fadb20f9120c0615d' }),
-  'static-s6': Object.freeze({ profile_revision: 1, prompt_bundle_sha256: '8e4ed01bfe784879b090d6b51ccb6322adf08aa8f4417d1d44d8de04ae398a69', matrix_registry_sha256: 'caf21a30f2be4bef6743d82a8ca7f21dbfd84f25fda5cf2fadb20f9120c0615d' }),
+  'static-s4': Object.freeze({ profile_revision: 2, prompt_bundle_sha256: 'e59f82925774d904e3a5164a5a0c767ec12261db77e236d906ad90b8e8070bb7', matrix_registry_sha256: 'caf21a30f2be4bef6743d82a8ca7f21dbfd84f25fda5cf2fadb20f9120c0615d' }),
+  'static-s5': Object.freeze({ profile_revision: 2, prompt_bundle_sha256: '9b70b07e942bbc488f14e2fd9ade4d47f5abb42fdc227a1803087f154f3d64ed', matrix_registry_sha256: 'caf21a30f2be4bef6743d82a8ca7f21dbfd84f25fda5cf2fadb20f9120c0615d' }),
+  'static-s6': Object.freeze({ profile_revision: 2, prompt_bundle_sha256: '8e4ed01bfe784879b090d6b51ccb6322adf08aa8f4417d1d44d8de04ae398a69', matrix_registry_sha256: 'caf21a30f2be4bef6743d82a8ca7f21dbfd84f25fda5cf2fadb20f9120c0615d' }),
 })
 
 const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex')

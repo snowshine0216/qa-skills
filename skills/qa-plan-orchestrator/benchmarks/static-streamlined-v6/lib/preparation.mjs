@@ -86,7 +86,7 @@ async function copyRunInputs(runDir) {
   ])
 }
 
-export async function prepareExperiment({ outputRoot, profileId = 'static-s4', trialId, profileRevision = 1, cohortGeneration = 1 } = {}) {
+export async function prepareExperiment({ outputRoot, profileId = 'static-s4', trialId, profileRevision = 2, cohortGeneration = 1 } = {}) {
   if (!outputRoot) throw new Error('outputRoot is required')
   if (!trialId) throw new Error('trialId is required')
   const fixtures = await verifyFixtures()
@@ -101,7 +101,7 @@ export async function prepareExperiment({ outputRoot, profileId = 'static-s4', t
   const inventoryViolations = validateMatrixInventory(registry, inventory, sourceEvidence)
   const contractViolations = inventoryViolations.filter((violation) => violation !== 'source_gap')
   if (contractViolations.length > 0) throw new Error(contractViolations.join('; '))
-  const runDir = join(outputRoot, 'qa-plan-orchestrator-static-streamlined-v6', 'BCIN-8194', 'runs', trialId)
+  const runDir = resolve(outputRoot, 'qa-plan-orchestrator-static-streamlined-v6', 'BCIN-8194', 'runs', trialId)
   await mkdir(dirname(runDir), { recursive: true })
   await mkdir(runDir)
   await copyRunInputs(runDir)

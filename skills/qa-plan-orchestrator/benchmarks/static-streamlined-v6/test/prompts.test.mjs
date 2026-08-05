@@ -1,14 +1,22 @@
 import { describe, expect, it } from 'vitest'
 import { buildGenerationPrompt } from '../lib/prompts.mjs'
+import { inputPathsForResponsibility } from '../lib/sourceInputContract.mjs'
 
 const manifest = (responsibility, outputs) => ({
-  call_manifest_schema_version: 1, profile_id: 'static-s4', profile_revision: 1, cohort_generation: 1,
+  call_manifest_schema_version: 1, profile_id: 'static-s4', profile_revision: 2, cohort_generation: 1,
   profile_sha256: 'a'.repeat(64), trial_id: 'trial-1', sequence_index: 1, responsibility, call_budget: 4,
   run_dir: '/tmp/qpo-v6/trial-1',
   input_paths: [{ path: 'source_snapshot.json', sha256: 'b'.repeat(64) }], output_paths: outputs,
 })
 
 describe('profile-bound generation prompts', () => {
+  it('keeps responsibility input declarations immutable', () => {
+    const paths = inputPathsForResponsibility('coverage_spine', 'static-s4')
+    expect(Object.isFrozen(paths)).toBe(true)
+    expect(() => paths.splice(0, 1)).toThrow()
+    expect(inputPathsForResponsibility('coverage_spine', 'static-s4')).toContain('source_snapshot.json')
+  })
+
   it('states the executable ledger and matrix contracts without granting routing authority', () => {
     const prompt = buildGenerationPrompt({
       basePrompt: 'Build coverage.',
