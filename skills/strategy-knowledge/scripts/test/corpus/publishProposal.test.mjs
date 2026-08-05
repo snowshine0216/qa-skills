@@ -4,50 +4,13 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
-import { buildProposal } from '../../lib/corpus/proposalBuilder.mjs'
-import { createFeedbackEvent, applyFeedback } from '../../lib/corpus/feedback.mjs'
+import { applyFeedback, createFeedbackEvent } from '../../lib/corpus/feedback.mjs'
 import { resolveCandidatePublication } from '../../lib/corpus/proposalPublication.mjs'
+import { createFifo, publicationFixtures, releaseFifoReader } from './proposalPublicationTestSupport.mjs'
 
 const roots = []
 afterEach(() => roots.splice(0).forEach(root => rmSync(root, { recursive: true, force: true })))
-
-const proposal = () => ({
-  ...buildProposal({
-    source: { artifact_id: 'source:page:1@v1', page_id: '1', version: 1, title: 'BCIN-1 Summary', body_path: 'sources/page.md', body_sha256: 'a' },
-    snapshotId: 'sha256:s', classification: { class: 'feature-qa-summary', evidence: [] },
-    facets: { execution_planes: ['server'], client_surfaces: [], backend_components: [], product_objects: ['report'], quality_dimensions: ['functional'], source_artifact_kinds: ['confluence-page'] },
-    body: '# Summary\nExpected behavior.', availableAt: '2026-08-03T00:00:00Z',
-  }),
-  disposition: { kind: 'new', reason: 'no match' },
-  knowledge_disposition: 'staged',
-})
-
-const reviewedCandidate = body => `---
-title: BCIN-1 Summary
-type: domain
-tags: [plane:server, object:report, quality:functional, artifact:confluence-page]
-status: reviewed
-available_at: 2026-08-03T00:00:00Z
-semantic_digest: sha256:a5f52c49365a6bb5ecbbdf7a96e969f7c5263082788405852545ab77a90127fd
-source_snapshot: sha256:s
-source_artifacts: [source:page:1@v1]
-backend_components: []
-client_surfaces: []
-execution_planes: [server]
-product_objects: [report]
-quality_dimensions: [functional]
-source_artifact_kinds: [confluence-page]
----
-${body}`
-const knowledgeRoot = prefix => {
-  const root = mkdtempSync(join(tmpdir(), prefix))
-  roots.push(root)
-  ;['sources', 'domain', 'operational', 'feedback'].forEach(name => mkdirSync(join(root, name), { recursive: true }))
-  return root
-}
-const approval = candidate => createFeedbackEvent({
-  proposal: candidate, decision: 'approve', reviewer: 'qa-owner', createdAt: '2026-08-03T01:00:00Z',
-})
+const { approval, knowledgeRoot, proposal, reviewedCandidate } = publicationFixtures(roots)
 describe('candidate publication resolution', () => {
   it('publishes the byte-identical full body candidate described by the preview contract', async () => {
     const root = knowledgeRoot('candidate-body-path-')
@@ -103,6 +66,12 @@ describe('candidate publication resolution', () => {
     const unsafe = { ...candidate, article: changeArticle(candidate) }
     await expect(resolveCandidatePublication({ knowledgeRoot: root, proposal: unsafe })).rejects.toThrow(message)
   })
+  it.each([{}, [], 42, true])('rejects non-string body_path value %#', async bodyPath => {
+    const root = knowledgeRoot('candidate-invalid-body-value-')
+    const base = proposal()
+    const candidate = { ...base, article: { ...base.article, body_path: bodyPath } }
+    await expect(resolveCandidatePublication({ knowledgeRoot: root, proposal: candidate })).rejects.toThrow('string')
+  })
   it('rejects body and target symlink escapes', async () => {
     const root = knowledgeRoot('candidate-symlink-')
     const outside = knowledgeRoot('candidate-symlink-outside-')
@@ -145,6 +114,18 @@ describe('candidate publication resolution', () => {
     const base = proposal()
     const directory = { ...base, article: { ...base.article, body_path: 'sources' } }
     await expect(resolveCandidatePublication({ knowledgeRoot: root, proposal: directory })).rejects.toThrow('regular file')
+  })
+  it('rejects a FIFO before a blocking body open', async () => {
+    const root = knowledgeRoot('candidate-fifo-')
+    const fifoPath = join(root, 'sources', 'body.fifo')
+    createFifo(fifoPath)
+    const base = proposal()
+    const candidate = { ...base, article: { ...base.article, body_path: 'sources/body.fifo' } }
+    const resolution = resolveCandidatePublication({ knowledgeRoot: root, proposal: candidate }).then(() => null, error => error)
+    const outcome = await Promise.race([resolution, new Promise(resolve => setTimeout(() => resolve('blocked'), 250))])
+    if (outcome === 'blocked') { releaseFifoReader(fifoPath); await resolution }
+    expect(outcome).toBeInstanceOf(Error)
+    expect(outcome.message).toContain('regular file')
   })
 })
 describe('append-only feedback and guarded publication', () => {

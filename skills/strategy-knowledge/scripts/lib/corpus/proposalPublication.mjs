@@ -42,7 +42,8 @@ const assertSegment = (value, label) => {
 }
 
 const assertRelativeBodyPath = bodyPath => {
-  if (typeof bodyPath !== 'string' || !bodyPath) return null
+  if (bodyPath == null || bodyPath === '') return null
+  if (typeof bodyPath !== 'string') throw new Error('candidate body path must be a string when provided')
   if (isAbsolute(bodyPath) || win32.isAbsolute(bodyPath)) {
     throw new Error('candidate body path must be relative to the knowledge root')
   }
@@ -108,6 +109,8 @@ const readBody = async ({ knowledgeRoot, proposal }) => {
   try {
     const canonicalPath = await realpath(bodySourcePath)
     assertConfined(realRoot, canonicalPath, 'candidate body path')
+    const pathMetadata = await lstat(canonicalPath)
+    if (!pathMetadata.isFile()) throw new Error('candidate body path must reference a regular file')
     const handle = await open(canonicalPath, constants.O_RDONLY | constants.O_NOFOLLOW)
     try {
       const metadata = await handle.stat()
