@@ -33,6 +33,15 @@
 // is resolved against it, both sides are realpath'd, and anything landing
 // outside is 403 — not 404, which would read as "no such file" and hide the
 // attempt.
+//
+// IT SERVES RAW BYTES, INCLUDING CREDENTIAL-BEARING ONES. This is a deliberate
+// product decision (design doc §3.2), not an oversight: the route used to scan
+// textual bytes for persisted secrets and refuse them with 403
+// SENSITIVE_ARTIFACT, which also made `coverage_spine.json` unreadable through
+// the viewer. This is a localhost-only operator tool; the scan is gone, and
+// what remains is confinement, the size cap, `nosniff` and `no-store` — never
+// a redaction, and never described as one. A browser extension, local process,
+// screenshot, or screen share can observe whatever this route serves.
 import { createServer } from 'node:http'
 import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
@@ -53,9 +62,8 @@ import { isMainModule } from '../../lib/isMainModule.mjs'
 import { scanRunDir } from './runDirScan.mjs'
 import { skillProfile } from './skillRegistry.mjs'
 import { resolveExecutionContract, resolveExecutionEvidence } from '../../lib/run-trace/executionContract.mjs'
-import { credentialFindingsInText } from '../../lib/credentialExposure.mjs'
-import { discoverCredentialValues } from '../../lib/credentialExposureIo.mjs'
 import { renderMarkdown } from './markdownRenderer.mjs'
+import { decorateArtifactOpenPaths } from './artifactOpenPath.mjs'
 import {
   DASHBOARD_ASSET_MANIFEST,
   DASHBOARD_REVISION_HEADER,
@@ -442,8 +450,20 @@ function routeRun(res, { mainRoot }, skill, feature, runId) {
     runtimeEvidence,
   })
   if (!detail) return sendError(res, 404, 'NO_REPORT', `${runId} has no report and none could be computed`)
+  // Server-edge decoration, AFTER the pure view model has already reduced the
+  // run report (design §3.3). `buildRunDetail` may only PROPOSE a relocation
+  // candidate — it cannot touch disk — so this is where that candidate is
+  // resolved and confined against the run directory before the page ever
+  // sees a link. A dangling or outside-run candidate becomes no `open_path`
+  // at all, never a link built from a string prefix.
+  const decoratedDetail = { ...detail, artifacts: decorateArtifactOpenPaths({
+    artifacts: detail.artifacts,
+    runDir: found.run_dir,
+    confineFile: confineExistingFile,
+    sha256File: sha256ExistingFile,
+  }) }
   return sendJson(res, 200, {
-    detail,
+    detail: decoratedDetail,
     source: found.source,
     // Null on every recompute branch: there the served numbers ARE the
     // reduction, so there is no committed claim to check them against.
@@ -471,6 +491,28 @@ function confine(runDir, requested) {
   return real === root || real.startsWith(root + sep) ? real : null
 }
 
+// `decorateArtifactOpenPaths` needs both halves of "is this openable" — inside
+// the run directory AND actually a file on disk right now — collapsed into
+// one injected function, so the pure decorator never has to know about `fs`.
+// `confine` alone answers the first question; a relocation destination that
+// was never written, or was since cleaned up, passes it (it is still a
+// syntactically in-run path) and must not become a link anyway.
+function confineExistingFile(runDir, requested) {
+  const real = confine(runDir, requested)
+  if (!real) return null
+  try { return statSync(real).isFile() ? real : null } catch { return null }
+}
+
+function sha256ExistingFile(path) {
+  try {
+    const { size } = statSync(path)
+    if (size > MAX_ARTIFACT_BYTES) return null
+    return createHash('sha256').update(readFileSync(path)).digest('hex')
+  } catch {
+    return null
+  }
+}
+
 // `diff`/`patch` are here for the raw change diffs phase 1 saves alongside its
 // prose summary. Served as octet-stream they DOWNLOAD instead of opening in the
 // viewer, which defeats the reason for keeping them: checking a traceability
@@ -479,15 +521,22 @@ function confine(runDir, requested) {
 // nosniff` still goes out on every response, so nothing here becomes an active
 // document on this origin.
 const TEXTUAL = /\.(md|json|jsonl|txt|ya?ml|csv|xmindmark|log|prompt|html?|mjs|js|diff|patch)$/i
-const artifactContentType = (path) => {
-  if (/\.png$/i.test(path)) return 'image/png'
-  return TEXTUAL.test(path) ? 'text/plain; charset=utf-8' : 'application/octet-stream'
-}
 
-const credentialFormat = (path) => {
-  if (/\.jsonl$/i.test(path)) return 'jsonl'
-  if (/\.json$/i.test(path)) return 'json'
-  return 'text'
+// `roundArchival.mjs` renames a rejected round's output to
+// `<original-name>.rejected-<compact-timestamp>` (workflowStateDefaults.mjs's
+// `nowCompactTimestamp`), never touching the original extension. A served
+// `open_path` for a relocated row is that archived sibling, so classifying it
+// by its own filename would call a rejected `.md` an octet-stream and the
+// rendered-Markdown negotiation below would fail on real bytes for no reason
+// tied to size, confinement or content — only to a filename convention this
+// route already knows.
+const REJECTED_ARCHIVE_SUFFIX = /\.rejected-\d{8}_\d{6}Z$/
+const withoutArchiveSuffix = (path) => path.replace(REJECTED_ARCHIVE_SUFFIX, '')
+
+const artifactContentType = (path) => {
+  const named = withoutArchiveSuffix(path)
+  if (/\.png$/i.test(named)) return 'image/png'
+  return TEXTUAL.test(named) ? 'text/plain; charset=utf-8' : 'application/octet-stream'
 }
 
 // The page renders an artifact into ONE text node, and `trace.jsonl` on a long
@@ -520,14 +569,7 @@ function routeArtifact(res, { mainRoot, query }) {
   }
 
   const bytes = readFileSync(target)
-  const secretValues = discoverCredentialValues({ roots: [join(mainRoot, 'environments')] })
-  const credentialFindings = TEXTUAL.test(target)
-    ? credentialFindingsInText(bytes, { format: credentialFormat(target), secretValues })
-    : []
-  if (credentialFindings.length > 0) {
-    return sendError(res, 403, 'SENSITIVE_ARTIFACT', `${requested} contains persisted runtime credentials and cannot be served`)
-  }
-  if (query.get('view') === 'rendered' && /\.md$/i.test(target)) {
+  if (query.get('view') === 'rendered' && /\.md$/i.test(withoutArchiveSuffix(target))) {
     const raw = bytes.toString('utf8')
     return sendJson(res, 200, { kind: 'markdown', raw, html: renderMarkdown(raw) }, {
       'x-content-type-options': 'nosniff',

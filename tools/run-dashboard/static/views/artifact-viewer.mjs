@@ -52,10 +52,25 @@ export function releaseArtifactObjectUrl(ctx) {
   ctx.transition({ artifactObjectUrl: null })
 }
 
+// Identity and served provenance are kept apart (design §3.3): a relocated
+// row's `servedPath` legitimately differs from its canonical `identityPath`,
+// and comparing their hashes there would report a false "BYTES DIFFER" for
+// the expected, intentional case of a rejected artifact archived elsewhere.
+//
+// `artifact.relocated` is an explicit flag from the ledger's own
+// `artifact_state`, not `servedPath !== identityPath`: the server realpaths
+// every `open_path`, including a present row's own canonical path, so string
+// comparison alone calls an ordinary artifact "relocated" wherever the run
+// tree sits behind a symlink (`/tmp` → `/private/tmp` on macOS).
 export function $L3(ctx, artifact, status, servedSha, text) {
   const root = $(ctx, 'L3')
   clear(ctx, root)
-  const matches = servedSha && artifact.sha256 ? servedSha === artifact.sha256 : null
+  const identityPath = artifact.identityPath ?? artifact.path
+  const identitySha256 = artifact.identitySha256 ?? artifact.sha256 ?? null
+  const servedPath = artifact.servedPath ?? artifact.path
+  const liveServedSha256 = servedSha ?? artifact.servedSha256 ?? null
+  const relocated = artifact.relocated === true
+  const matches = !relocated && liveServedSha256 && identitySha256 ? liveServedSha256 === identitySha256 : null
 
   root.appendChild(el(ctx, 'div', { cls: 'sect' }, [
     el(ctx, 'div', { cls: 'sect-hd' }, [
@@ -64,13 +79,16 @@ export function $L3(ctx, artifact, status, servedSha, text) {
     ]),
     el(ctx, 'div', { cls: 'viewer' }, [
       el(ctx, 'div', { cls: 'viewer-hd' }, [
-        el(ctx, 'span', { cls: 'path', text: artifact.path }),
+        el(ctx, 'div', { cls: 'path-block' }, [
+          el(ctx, 'span', { cls: 'path', text: identityPath }),
+          relocated ? el(ctx, 'span', { cls: 'path path-served', text: 'served from ' + servedPath }) : null,
+        ]),
         el(ctx, 'span', { cls: 'meta', text: 'HTTP ' + status }),
       ]),
       artifactViewerContent(ctx, ctx.state.detail && ctx.state.detail.run, artifact, status, text),
       el(ctx, 'div', { cls: 'viewer-ft' }, [
-        el(ctx, 'span', { text: 'sha256 on disk  ' + (servedSha || '—') }),
-        el(ctx, 'span', { text: 'sha256 in report  ' + (artifact.sha256 || '—') }),
+        el(ctx, 'span', { text: 'sha256 on disk  ' + (liveServedSha256 || '—') }),
+        el(ctx, 'span', { text: 'sha256 in report  ' + (identitySha256 || '—') }),
         matches === null ? null : tag(ctx, matches ? 'bytes match the report' : 'BYTES DIFFER FROM THE REPORT', matches ? 'green' : 'red'),
       ]),
     ]),

@@ -95,3 +95,114 @@ test('long run-detail values wrap inside every column without widening the page'
     expect(geometry.pathLines, `path does not wrap at ${viewport.width}px`).toBeGreaterThan(1)
   }
 })
+
+// The real L0 shape: the BCIN-8194 row, five skill-variant badges, and all
+// eight declared columns. This is the exact row design §3.1 names — desktop
+// must show every column with no document scroll, and mobile may scroll only
+// inside `.tbl-wrap`, never the document.
+test('the real BCIN-8194 L0 row keeps every column bounded and wraps its skills naturally', async ({ page }) => {
+  await page.goto(baseUrl)
+  await page.evaluate(() => {
+    const skills = [
+      'qa-plan-orchestrator ×2', 'qa-browser-test ×1', 'qa-plan-orchestrator-static-streamlined-v6 ×1',
+      'qa-browser-test-repro ×1', 'qa-plan-orchestrator ×1',
+    ]
+    document.querySelector('main').innerHTML = `
+      <div class="sect"><div class="tbl-wrap">
+        <table class="bounded-table l0-table">
+          <colgroup>
+            <col class="col-dot"><col class="col-feature"><col class="col-skills"><col class="col-runs">
+            <col class="col-population"><col class="col-status"><col class="col-notes"><col class="col-gate">
+          </colgroup>
+          <thead><tr>
+            <th></th><th>Feature</th><th>Skills</th><th class="num">Runs</th><th class="num">Population</th>
+            <th>Status</th><th>Notes</th><th>Gate</th>
+          </tr></thead>
+          <tbody><tr>
+            <td><span class="dot bad"></span></td>
+            <td class="key">BCIN-8194</td>
+            <td><div class="skill-badges">${skills.map((label) => `<span class="skill-badge">${label}</span>`).join('')}</div></td>
+            <td class="num">5</td>
+            <td class="num">5 / 5</td>
+            <td><span class="tag green">3 finalized</span><span class="tag">1 in_progress</span><span class="tag">1 abandoned</span></td>
+            <td><span class="tag amber">2 notes</span></td>
+            <td><span class="tag red">1 gate fail</span></td>
+          </tr></tbody>
+        </table>
+      </div></div>`
+  })
+
+  for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+    await page.setViewportSize(viewport)
+    const geometry = await page.evaluate(() => {
+      const wrap = document.querySelector('.tbl-wrap')
+      const table = document.querySelector('.l0-table')
+      const headers = [...table.querySelectorAll('thead th')]
+      const skillsCell = table.querySelector('tbody td:nth-child(3)')
+      const badges = [...table.querySelectorAll('.skill-badge')]
+      return {
+        doc: { scrollWidth: document.documentElement.scrollWidth, clientWidth: document.documentElement.clientWidth },
+        wrap: { scrollWidth: wrap.scrollWidth, clientWidth: wrap.clientWidth },
+        wrapRect: wrap.getBoundingClientRect(),
+        tableRect: table.getBoundingClientRect(),
+        headers: headers.map((header) => {
+          const style = getComputedStyle(header)
+          const padding = Number.parseFloat(style.paddingTop) + Number.parseFloat(style.paddingBottom)
+          return {
+            text: header.textContent,
+            rect: header.getBoundingClientRect(),
+            clientWidth: header.clientWidth,
+            scrollWidth: header.scrollWidth,
+            contentLines: (header.clientHeight - padding) / Number.parseFloat(style.fontSize),
+            overflowWrap: style.overflowWrap,
+            wordBreak: style.wordBreak,
+          }
+        }),
+        gateRect: headers[7].getBoundingClientRect(),
+        skillsCellRect: skillsCell.getBoundingClientRect(),
+        skillsCellLineHeight: Number.parseFloat(getComputedStyle(skillsCell).lineHeight) || 16,
+        badgeSizes: badges.map((b) => ({
+          scrollWidth: b.scrollWidth, clientWidth: b.clientWidth, scrollHeight: b.scrollHeight, clientHeight: b.clientHeight,
+        })),
+      }
+    })
+
+    // Common to both viewports: the document itself never scrolls sideways,
+    // every declared header keeps a positive bounded box, and no skill badge
+    // is clipped or forced to scroll within itself.
+    expect(geometry.doc.scrollWidth, `document scrolls sideways at ${viewport.width}px`).toBe(geometry.doc.clientWidth)
+    expect(geometry.headers, `expected 8 header cells at ${viewport.width}px`).toHaveLength(8)
+    for (const header of geometry.headers) expect(header.rect.width, `header has no width at ${viewport.width}px`).toBeGreaterThan(0)
+    for (const badge of geometry.badgeSizes) {
+      expect(badge.scrollWidth, `a skill badge overflows itself at ${viewport.width}px`).toBeLessThanOrEqual(badge.clientWidth)
+      expect(badge.scrollHeight, `a skill badge clips itself at ${viewport.width}px`).toBeLessThanOrEqual(badge.clientHeight)
+    }
+
+    if (viewport.width === 1440) {
+      // Desktop: the table sits fully inside its wrapper — no header spills
+      // out to the right — and headers do not overlap each other.
+      expect(geometry.tableRect.right, 'table right edge escapes .tbl-wrap').toBeLessThanOrEqual(geometry.wrapRect.right + 0.5)
+      expect(geometry.tableRect.left, 'table left edge escapes .tbl-wrap').toBeGreaterThanOrEqual(geometry.wrapRect.left - 0.5)
+      const sorted = geometry.headers.map(({ rect }) => rect).sort((a, b) => a.left - b.left)
+      for (let index = 1; index < sorted.length; index += 1) {
+        expect(sorted[index].left, 'two header cells overlap').toBeGreaterThanOrEqual(sorted[index - 1].right - 0.5)
+      }
+      expect(geometry.gateRect.right, 'Gate spills past the wrapper').toBeLessThanOrEqual(geometry.wrapRect.right + 0.5)
+      // Five badges do not fit on one line at desktop width — the Skills
+      // cell must grow taller than a single computed line to hold them.
+      expect(geometry.skillsCellRect.height, 'Skills cell stayed one line').toBeGreaterThan(geometry.skillsCellLineHeight)
+    } else {
+      // Mobile: the wrapper, not the document, owns the horizontal scroll.
+      // Header words must remain intact rather than stacking one letter per
+      // line under the generic bounded-cell `overflow-wrap:anywhere` rule.
+      expect(geometry.wrap.scrollWidth, 'mobile L0 wrapper does not expose its horizontal overflow')
+        .toBeGreaterThan(geometry.wrap.clientWidth)
+      for (const header of geometry.headers.filter(({ text }) => text)) {
+        expect(header.wordBreak, `${header.text} breaks inside words`).toBe('normal')
+        expect(header.overflowWrap, `${header.text} uses character-level emergency wrapping`).toBe('normal')
+        expect(header.scrollWidth, `${header.text} is clipped inside its track`).toBeLessThanOrEqual(header.clientWidth)
+        expect(header.contentLines, `${header.text} is letter-stacked vertically`).toBeLessThanOrEqual(2.5)
+      }
+    }
+  }
+})

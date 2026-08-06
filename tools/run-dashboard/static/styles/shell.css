@@ -35,7 +35,14 @@ main{padding:0 20px 80px}
 .filt-grp{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 .filt-grp .lbl{font-size:9px;letter-spacing:.14em;text-transform:uppercase;color:var(--dimmer)}
 .filt-bar{display:flex;gap:14px;align-items:center;flex-wrap:wrap;padding:10px 0 4px}
-.skill-badge{font-size:9px;padding:2px 7px;border-radius:9px;border:1px solid var(--rule-hi);color:var(--dim);white-space:nowrap}
+/* The Skills cell used to be one unbroken inline run of nowrap badges, which
+   is what let it size the whole L0 table (design §3.1 / §2.1). The group now
+   wraps as a flex row, and a badge's own text wraps too rather than
+   overflowing its box when a skill name is unusually long — natural growth,
+   never a clamp. */
+.skill-badges{display:flex;flex-wrap:wrap;gap:4px 6px;max-width:100%}
+.skill-badge{font-size:9px;padding:2px 7px;border-radius:9px;border:1px solid var(--rule-hi);color:var(--dim);
+  white-space:normal;overflow-wrap:anywhere;max-width:100%}
 /* An unstamped run is LISTED, and looks different from an admitted one so the
    difference is visible without reading the admission column. */
 .unstamped td{color:var(--dimmer)}

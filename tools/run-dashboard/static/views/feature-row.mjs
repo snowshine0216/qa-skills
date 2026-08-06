@@ -13,11 +13,11 @@ export function featureRow(ctx, feature, onOpen) {
   return el(ctx, 'tr', { cls: 'clickable', on: { click: loud(ctx, () => onOpen(feature.feature)) } }, [
     el(ctx, 'td', {}, [dot(ctx, feature.needs_attention ? 'bad' : 'ok')]),
     el(ctx, 'td', { cls: 'key', text: feature.feature }),
-    el(ctx, 'td', {}, feature.skills.map((track) => el(ctx, 'span', {
+    el(ctx, 'td', {}, [el(ctx, 'div', { cls: 'skill-badges' }, feature.skills.map((track) => el(ctx, 'span', {
       cls: 'skill-badge',
       title: track.run_count + ' run' + (track.run_count === 1 ? '' : 's'),
       text: track.skill + ' ×' + track.run_count,
-    }))),
+    })))]),
     el(ctx, 'td', { cls: 'num', text: feature.matched_runs === feature.run_count ? feature.run_count : feature.matched_runs + ' / ' + feature.run_count }),
     el(ctx, 'td', { cls: 'num' }, [el(ctx, 'span', {
       cls: feature.population === 0 ? 'fainter' : '',
