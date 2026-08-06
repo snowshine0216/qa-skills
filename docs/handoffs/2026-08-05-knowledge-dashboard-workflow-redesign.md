@@ -512,10 +512,44 @@ merge to `main`, and continuous execution without intermediate stops.
 | Stage 5 Task 5 evidence | `(cd docs/stage-evidence/knowledge-dashboard-workflow-s5 && shasum -a 256 -c SHA256SUMS)` | Curated evidence checksum validation | PASS — 20/20; 18 tracked PNGs, 28 originals and 3 matrices inspected; focused browser 26/26; console/network clean |
 | Stage 5 release records | `git diff --check` | Documentation formatting guard | PASS — no output after the release-record commit |
 
+## Stage 5 merge blocker — kernel-level publication semantics
+
+The final whole-branch review found four apply-path races that cannot be made
+atomic by reordering Node filesystem calls:
+
+1. a direct writer can change the governed target between the last digest read
+   and `rename`;
+2. a stale-fence remover can move a successor owner between pathname read and
+   rename/unlink;
+3. the trusted state-root pathname can be retargeted between validation and the
+   first mutation-capable `mkdir`;
+4. the other governed suite can gain a cross-suite case collision between its
+   last pathname read and publication of the target suite.
+
+Commits `674b02d0` and `9beca61f` substantially harden the boundary and add the
+complete evidence graph, safe CLI owner diagnostics, state/sibling rechecks,
+fence retirement, replay summary binding, and view-owned lifecycle requests.
+The controller's final focused evidence on this candidate is 309/309 behavior
+tests and 105/105 policy/config tests, with syntax and `git diff --check`
+passing. The scoped reviewer correctly withheld approval because synchronous
+read-then-rename is not a kernel compare-and-swap and pathname operations are
+not directory-identity pinned.
+
+Do not create or merge the Stage 5 PR until one of these architecture contracts
+is explicitly selected:
+
+- add a supported native filesystem transaction helper using atomic exchange
+  plus dirfd-relative operations on Darwin/Linux; or
+- narrow the product contract to cooperative writers that all honor the same
+  worktree/state locks, and update the specification and adversarial tests to
+  say that direct uncooperative filesystem mutation is outside the guarantee.
+
+The curated UI evidence remains valid and unchanged. Delivery logs, including
+RED/GREEN residual evidence and the 309-test run, are preserved under
+`output/playwright/knowledge-dashboard-workflow/stage-5/delivery/`.
+
 ## Next command
 
-Generate the whole-branch review package from `origin/main...HEAD`:
-
-```bash
-git diff origin/main...HEAD
-```
+After the architecture decision, continue from branch
+`codex/knowledge-dashboard-apply-and-verification-s5` and implement the selected
+transaction boundary before rerunning the full Stage 5 delivery gates.
