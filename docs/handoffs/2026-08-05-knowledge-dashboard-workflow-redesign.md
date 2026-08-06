@@ -13,12 +13,17 @@ interaction, and curated visual evidence preserved before merge.
 
 - Baseline documentation PR: #643, merged to `main` as
   `ec4866928a65b1a4bc15b3a3b87ebbf332f3f33d`.
-- Current stage: Stage 3 — Evaluation replay and promotion workflow, ready for
-  PR and merge.
-- Current branch: `codex/knowledge-dashboard-evaluation-lifecycle-s3`.
-- Stage 3 base SHA: `6b4e448bddbf967e994c5af2652e0a0d98ec2bc5`.
-- Next stages: Stage 4 Golden Plans; Stage 5 guarded apply and release
-  verification.
+- Just closed: Stage 3 — Evaluation replay and promotion workflow, PR
+  [#651](https://github.com/xuyin_mstr/qa-skills/pull/651), merged to `main`
+  as `b0b21d4894bad3cc6194566f9f574618a028b089`.
+- Current stage: Stage 4 — Dedicated Golden Plans destination.
+- Milestone: Golden Plans has its own catalog and detail modal with
+  deterministic origin/purpose copy, manifest skips separated from cases,
+  every component expanded by default, and an honest unavailable-comparison
+  placeholder.
+- Current branch: `codex/knowledge-dashboard-golden-plans-s4`.
+- Stage 4 base SHA: `b0b21d4894bad3cc6194566f9f574618a028b089`.
+- Remaining after Stage 4: Stage 5 guarded apply and release verification.
 - Integration branch: `main`, by explicit user instruction.
 - Worktree retained at `/Users/xuyin/.codex/worktrees/9e4c/qa-skills`.
 
@@ -122,6 +127,11 @@ interaction, and curated visual evidence preserved before merge.
   modal, clears only catalog-observed jobs, retains lease cleanup across every
   post-acquire pre-execution failure, and tags new artifact generations with
   ownership markers so recovery can clean only positively managed debris.
+- Stage 3 PR [#651](https://github.com/xuyin_mstr/qa-skills/pull/651)
+  merged to `main` as `b0b21d4894bad3cc6194566f9f574618a028b089`.
+  Its post-merge smoke ran on that fetched merge commit, passed 160/160 replay,
+  promotion, and API tests, and is preserved in the merged PR comment and at
+  `output/playwright/knowledge-dashboard-workflow/stage-3/post-merge-smoke.txt`.
 - Stage 2 Task 1 adds a pure canonical executable-definition contract for
   Phase 0 and Phase 4.5. It rejects unknown suites and fields, validates the
   complete nested schema-v1 evaluator shape, preserves definition and array
@@ -224,8 +234,8 @@ interaction, and curated visual evidence preserved before merge.
 
 ## Remaining tasks
 
-1. Open and merge the Stage 3 PR, then preserve its post-merge smoke.
-2. Continue Stages 4–5 sequentially from each merged `origin/main`.
+1. Implement, verify, evidence, review, and merge Stage 4.
+2. Continue Stage 5 from the fetched Stage 4 merge commit.
 
 ## Deviations and decisions
 
@@ -384,8 +394,8 @@ merge to `main`, and continuous execution without intermediate stops.
 | Stage 3 pre-landing A5 | Fresh serial `npm test` | Complete repository gate before ship-review hardening | PASS — 1,533 Vitest files passed/1 skipped; 18,234 tests passed/12 skipped; 12 isolation suites; 153 Bats checks; 13 cleanup checks |
 | Stage 3 ship review fixes | focused RED/GREEN | Promotion integrity, artifact crash/debris recovery, replay background/lease recovery, mutation retry identity, and fetch abort | PASS — promotion/server 100/100; final artifact 51/51; final replay/server 87/87; UI/API 18/18 plus modal-scope 17/17; managed markers prevent ambiguous deletion and repeated crash accumulation; three independent final acceptance reviews were CLEAN (111/111, 77/77, and 68/68 focused tests) |
 | Stage 3 final A5 | Fresh serial `npm test` after all ship-review fixes | Complete repository gate | PASS — exit 0; JavaScript/Vitest, isolation, 153 Bats checks, and 13 cleanup checks all passed |
+| Stage 3 post-merge smoke | Fetched merge `b0b21d4894bad3cc6194566f9f574618a028b089` | Replay, promotion, and API command from the plan | PASS — 3 files, 160/160; attached to PR #651 comment `issuecomment-5199272456` |
 
 ## Next command
 
-Commit release metadata, open and merge the Stage 3 PR, attach the post-merge
-smoke, then start Stage 4 from the fetched merge commit.
+npx vitest run tools/knowledge-dashboard/test/goldenPlanCatalog.test.mjs
