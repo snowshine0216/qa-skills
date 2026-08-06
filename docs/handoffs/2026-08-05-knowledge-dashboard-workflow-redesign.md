@@ -19,14 +19,17 @@ interaction, and curated visual evidence preserved before merge.
 - Stage 5 — Guarded apply, accessibility, and release verification, PR
   [#658](https://github.com/xuyin_mstr/qa-skills/pull/658), merged to `main` as
   `b31bd840dc69c3b0277f0a3248e7388d685d8829`.
-- Current stage: Knowledge Dashboard Regression Recovery Stage 4 is in progress
-  on the current recovery branch. Recovery PRs [#659](https://github.com/xuyin_mstr/qa-skills/pull/659),
+- Current stage: Knowledge Dashboard Regression Recovery Stage 4 is complete.
+  Recovery PRs [#659](https://github.com/xuyin_mstr/qa-skills/pull/659),
   [#660](https://github.com/xuyin_mstr/qa-skills/pull/660),
   [#661](https://github.com/xuyin_mstr/qa-skills/pull/661),
   [#662](https://github.com/xuyin_mstr/qa-skills/pull/662),
   [#663](https://github.com/xuyin_mstr/qa-skills/pull/663),
   [#664](https://github.com/xuyin_mstr/qa-skills/pull/664), and
   [#665](https://github.com/xuyin_mstr/qa-skills/pull/665) are already merged.
+- Final recovery PR [#666](https://github.com/xuyin_mstr/qa-skills/pull/666)
+  merged to `main` as `32b973453a35a20824b6cb9c6a39d1ef06d63c04`; the
+  provenance follow-up branch is recording the fetched-merge smoke below.
 - Recovery merge ledger, verified with `gh pr view <number> --json
   mergeCommit,mergedAt`: #659 → `183e67bca342a79803092654747d5d5f4d0f0ed9`,
   #660 → `f3627a81ee2d03d2303d137ba7f1e8388b32e054`, #661 →
@@ -39,7 +42,7 @@ interaction, and curated visual evidence preserved before merge.
   concurrency-safe command in a non-protected feature worktree, the dashboard
   reconciles pending/applied/active states truthfully, and the full application
   passes repository, browser, accessibility, responsive, and evidence gates.
-- Current branch: `codex/knowledge-dashboard-regression-s4`.
+- Current branch: `codex/knowledge-dashboard-regression-s4-provenance`.
 - Stage 5 original base SHA: `ab65c998b1e7c7bf3abedecf6fd071b8dac33c83`.
   The final latest-main integration base is
   `0998dba9e60173be45850c5954ba87f6a8153bdc`.
@@ -47,8 +50,8 @@ interaction, and curated visual evidence preserved before merge.
   `496c150762e41c287f3254ff14ba177a7d4c43c4`. Its source capture head is
   `3a5e6d9943335f8bc30a0b180e41a1276235a143`.
 - Current release version: `0.16.33.0`.
-- Stage 5 delivery is complete. Remaining work is the current Regression
-  Recovery Stage 4 implementation, review, and evidence capture.
+- Stage 5 delivery and Regression Recovery Stage 4 are complete. The remaining
+  provenance follow-up records the fetched merge and final smoke only.
 - Integration branch: `main`, by explicit user instruction.
 - Worktree: `/Users/xuyin/.codex/worktrees/2e43/qa-skills`.
 
@@ -525,6 +528,7 @@ merge to `main`, and continuous execution without intermediate stops.
 | Stage 5 Task 5 evidence | `(cd docs/stage-evidence/knowledge-dashboard-workflow-s5 && shasum -a 256 -c SHA256SUMS)` | Curated evidence checksum validation | PASS — 20/20; 18 tracked PNGs, 28 originals and 3 matrices inspected; focused browser 26/26; console/network clean |
 | Stage 5 release records | `git diff --check` | Documentation formatting guard | PASS — no output after the release-record commit |
 | Stage 5 post-merge recheck | `git cat-file -t b31bd840dc69c3b0277f0a3248e7388d685d8829` plus `npx vitest run skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/test/evaluationPromotionApply.test.mjs` | Verify the recorded #658 merge and the guarded apply contract after merge | PASS — merge object exists; 1 file, 94/94 tests; output captured during the Stage 4 recovery run |
+| Recovery Stage 4 post-merge smoke | `git rev-parse origin/main` plus the three focused dashboard/sync commands from the recovery plan | Verify fetched PR #666 contains the recovery evidence, handoff update, and all previously merged behavior | PASS — `origin/main` is `32b973453a35a20824b6cb9c6a39d1ef06d63c04`; dashboard 47/47, release/sync 20/20, server/readers/registry 57/57, and `git diff --check` exit 0 |
 
 ## Historical Stage 5 merge blocker — kernel-level publication semantics
 
