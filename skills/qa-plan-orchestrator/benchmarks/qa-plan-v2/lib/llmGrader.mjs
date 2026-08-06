@@ -133,7 +133,15 @@ export async function spawnLlmGrader({ phaseId, featureId, runDir, opaqueCaseId 
 
   let projection = null
   if (phaseId === 'phase5a') {
-    const caseId = opaqueCaseId || process.env.PHASE5A_GRADER_OPAQUE_CASE_ID || `phase5a-${featureId}`
+    const caseId = opaqueCaseId || process.env.PHASE5A_GRADER_OPAQUE_CASE_ID || null
+    if (!caseId || String(caseId).trim() === '') {
+      return {
+        mode,
+        error: 'GRADING_OPAQUE_ID_REQUIRED: pass opaqueCaseId or set PHASE5A_GRADER_OPAQUE_CASE_ID (featureId fallback refused)',
+        scores: {},
+        rationale: '',
+      }
+    }
     try {
       projection = buildPhase5aGradingProjection({ notes: artifactContent, opaqueCaseId: caseId })
       artifactContent = projection.projectedNotes

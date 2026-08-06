@@ -2,6 +2,7 @@
  * Paired experiment comparison and exit gates.
  * tokens_total = input + output; cache fields are diagnostic only.
  */
+import { attestCohortDigests, invalidateUnattestedExecutions } from './attestation.mjs'
 
 const DEFAULT_GATES = Object.freeze({
   aggregateRatioMax: 0.8,
@@ -68,14 +69,18 @@ function qualityFailures(treatment, control, gates) {
 
 /**
  * @param {Array<object>} executions
- * @param {Partial<typeof DEFAULT_GATES>} [gateOverrides]
+ * @param {Partial<typeof DEFAULT_GATES> & { digests?: object }} [gateOverrides]
  */
 export function compareExperiment(executions, gateOverrides = {}) {
-  const gates = { ...DEFAULT_GATES, ...gateOverrides }
+  const { digests: cohortDigests, ...gateFields } = gateOverrides
+  const gates = { ...DEFAULT_GATES, ...gateFields }
   const invalidations = []
   const pairs = new Map()
+  const attested = cohortDigests
+    ? invalidateUnattestedExecutions(executions, cohortDigests)
+    : executions
 
-  for (const execution of executions) {
+  for (const execution of attested) {
     if (execution.invalid) {
       invalidations.push({
         execution_id: execution.execution_id,
@@ -167,8 +172,12 @@ export function compareExperiment(executions, gateOverrides = {}) {
   }
 }
 
-export function verifyExitGates(report) {
+export function verifyExitGates(report, { digests } = {}) {
   const failures = []
+  if (digests !== undefined) {
+    const attest = attestCohortDigests(digests)
+    if (!attest.ok) failures.push(...attest.failures)
+  }
   if ((report.invalidations || []).length > 0) {
     for (const row of report.invalidations) {
       failures.push(`invalidated: ${row.execution_id} (${row.reason})`)

@@ -6,9 +6,14 @@ shell-outs).
 
 ## Commands
 
+Requires `PHASE5A_EXPERIMENT_MODEL` (attested cohort; `unspecified` fails verify)
+and `--source-root` or `config.json` `source_root` / per-run `path` (no hardcoded
+machine paths).
+
 ```bash
 node skills/qa-plan-orchestrator/benchmarks/phase5a-review-seed/run.mjs prepare \
-  --experiment-id bcin-8194-phase5a-seed-20260806
+  --experiment-id bcin-8194-phase5a-seed-20260806 \
+  --source-root /path/to/repo-with-archived-runs
 
 node skills/qa-plan-orchestrator/benchmarks/phase5a-review-seed/run.mjs next \
   --experiment-id bcin-8194-phase5a-seed-20260806

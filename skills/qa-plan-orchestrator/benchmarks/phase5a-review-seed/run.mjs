@@ -27,12 +27,12 @@ import {
   statePathFor,
   writeExperimentState,
 } from './lib/experimentState.mjs'
-import { snapshotPrePhase5aRun } from './lib/fixtureSnapshot.mjs'
+import { snapshotPrePhase5aRun, assertFixtureUnchanged } from './lib/fixtureSnapshot.mjs'
 import { collectPhase5aMetrics } from './lib/metrics.mjs'
+import { attestCohortDigests } from './lib/attestation.mjs'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const CONFIG_PATH = join(__dirname, 'config.json')
-const DEFAULT_SOURCE_ROOT = '/Users/xuyin/Documents/Repository/qa-skills'
 
 function parseArgs(argv) {
   const [command, ...rest] = argv
@@ -66,23 +66,35 @@ async function pathExists(path) {
   }
 }
 
-async function resolveSourceRunDir(mainRoot, entry) {
-  const candidates = [
-    join(DEFAULT_SOURCE_ROOT, entry.relative_hint),
-    join(mainRoot, entry.relative_hint),
-    entry.path,
-  ].filter(Boolean)
-  for (const candidate of candidates) {
+async function resolveSourceRunDir(mainRoot, entry, sourceRoot) {
+  const candidates = []
+  if (entry.path) candidates.push(entry.path)
+  if (sourceRoot && entry.relative_hint) candidates.push(join(sourceRoot, entry.relative_hint))
+  if (entry.relative_hint) candidates.push(join(mainRoot, entry.relative_hint))
+  for (const candidate of candidates.filter(Boolean)) {
     if (await pathExists(join(candidate, 'task.json'))) return candidate
   }
-  throw new Error(`SOURCE_RUN_MISSING: ${entry.id}`)
+  throw new Error(
+    `SOURCE_RUN_MISSING: ${entry.id} (pass --source-root or config source_root/path; no hardcoded default)`,
+  )
 }
 
 async function digestFile(path) {
   return createHash('sha256').update(await readFile(path)).digest('hex')
 }
 
-export async function prepareExperiment({ mainRoot, experimentId, config }) {
+function requireAttestedDigests(env = process.env) {
+  const digests = {
+    code: null,
+    agent: 'orchestrator-dispatch',
+    model: env.PHASE5A_EXPERIMENT_MODEL || null,
+    runtime: env.PHASE5A_EXPERIMENT_RUNTIME || 'orchestrator',
+    evaluator: null,
+  }
+  return digests
+}
+
+export async function prepareExperiment({ mainRoot, experimentId, config, sourceRoot }) {
   const root = experimentRoot(mainRoot, experimentId)
   if (await pathExists(statePathFor(root))) {
     throw new Error(`experiment already prepared: ${experimentId}`)
@@ -90,9 +102,14 @@ export async function prepareExperiment({ mainRoot, experimentId, config }) {
   await mkdir(root, { recursive: true })
   const fixtures = []
   for (const entry of config.source_runs) {
-    const sourceRunDir = await resolveSourceRunDir(mainRoot, entry)
+    const sourceRunDir = await resolveSourceRunDir(
+      mainRoot,
+      entry,
+      sourceRoot || config.source_root || null,
+    )
     const fixtureDir = join(fixturesRoot(mainRoot), entry.id)
     const manifest = await snapshotPrePhase5aRun({ sourceRunDir, fixtureDir, mainRoot })
+    await assertFixtureUnchanged(fixtureDir, manifest)
     fixtures.push({
       id: entry.id,
       fixture_digest: manifest.fixture_digest,
@@ -106,11 +123,13 @@ export async function prepareExperiment({ mainRoot, experimentId, config }) {
     )
   }
   const digests = {
+    ...requireAttestedDigests(),
     code: await digestFile(join(__dirname, 'lib/fixtureSnapshot.mjs')),
-    agent: 'orchestrator-dispatch',
-    model: process.env.PHASE5A_EXPERIMENT_MODEL || 'unspecified',
-    runtime: process.env.PHASE5A_EXPERIMENT_RUNTIME || 'orchestrator',
     evaluator: await digestFile(join(__dirname, '../qa-plan-v2/perPhase/phase5a.mjs')),
+  }
+  const attest = attestCohortDigests(digests)
+  if (!attest.ok) {
+    throw new Error(`UNATTESTED_COHORT: ${attest.failures.join('; ')} (set PHASE5A_EXPERIMENT_MODEL)`)
   }
   const state = createExperimentState({
     experimentId,
@@ -122,9 +141,16 @@ export async function prepareExperiment({ mainRoot, experimentId, config }) {
   return { experiment_id: experimentId, fixtures: fixtures.map((f) => f.id), executions: state.schedule.length }
 }
 
+async function loadFixtureManifest(fixture) {
+  if (fixture.manifest) return fixture.manifest
+  return JSON.parse(await readFile(join(fixture.path, 'fixture_manifest.json'), 'utf8'))
+}
+
 async function materializeExecution(state, execution, root) {
   if (execution.run_dir && await pathExists(execution.run_dir)) return { state, execution }
   const fixture = state.fixtures.find((f) => f.id === execution.fixture_id)
+  const manifest = await loadFixtureManifest(fixture)
+  await assertFixtureUnchanged(fixture.path, manifest)
   const runDir = join(root, 'runs', execution.execution_id)
   await mkdir(dirname(runDir), { recursive: true })
   if (!(await pathExists(runDir))) {
@@ -153,11 +179,16 @@ async function materializeExecution(state, execution, root) {
 async function finishExecution(state, execution, root, featureId) {
   const metrics = await collectPhase5aMetrics(execution.run_dir)
   let quality = { deterministic_ok: false, grader: { actionability: null, citation: null } }
+  const prevOpaque = process.env.PHASE5A_GRADER_OPAQUE_CASE_ID
+  process.env.PHASE5A_GRADER_OPAQUE_CASE_ID = execution.opaque_case_id
   try {
     const evaluation = await evaluatePhase5a({ runDir: execution.run_dir, featureId })
     quality.deterministic_ok = !evaluation.missing && evaluation.validators.every((v) => v.ok)
   } catch {
     quality.deterministic_ok = false
+  } finally {
+    if (prevOpaque === undefined) delete process.env.PHASE5A_GRADER_OPAQUE_CASE_ID
+    else process.env.PHASE5A_GRADER_OPAQUE_CASE_ID = prevOpaque
   }
   // Blind grader scores are filled by complete --grader-scores when available.
   if (execution.quality?.grader) quality = { ...quality, grader: execution.quality.grader }
@@ -165,16 +196,20 @@ async function finishExecution(state, execution, root, featureId) {
   const digestOk = state.digests
     && execution.fixture_digest
     && state.fixtures.find((f) => f.id === execution.fixture_id)?.fixture_digest === execution.fixture_digest
+  const attest = attestCohortDigests(state.digests)
+  const invalidReason = !attest.ok
+    ? attest.failures[0]
+    : (!digestOk
+      ? 'fixture digest mismatch'
+      : (!metrics.token_measurement_complete ? 'incomplete token measurement' : null))
 
   const next = completeExecution(state, execution.execution_id, {
     metrics,
     quality,
     halt_reason: metrics.halt_reason,
     run_dir: execution.run_dir,
-    invalid: !digestOk || !metrics.token_measurement_complete,
-    invalid_reason: !digestOk
-      ? 'fixture digest mismatch'
-      : (!metrics.token_measurement_complete ? 'incomplete token measurement' : null),
+    invalid: Boolean(invalidReason),
+    invalid_reason: invalidReason,
   })
   // Attach flattened metrics onto schedule row for compareExperiment
   next.schedule = next.schedule.map((row) => {
@@ -187,6 +222,7 @@ async function finishExecution(state, execution, root, featureId) {
       cache: metrics.cache,
       halt_reason: metrics.halt_reason,
       quality,
+      digests: state.digests,
     }
   })
   await writeExperimentState(statePathFor(root), next)
@@ -205,6 +241,10 @@ export async function dispatchNext({ mainRoot, experimentId, config }) {
 
   const seedFlag = execution.arm === 'treatment' ? '1' : '0'
   process.env.FQPO_PHASE5A_REVIEW_SEED = seedFlag
+  if (!execution.opaque_case_id) {
+    throw new Error(`OPAQUE_CASE_ID_REQUIRED: ${execution.execution_id}`)
+  }
+  process.env.PHASE5A_GRADER_OPAQUE_CASE_ID = execution.opaque_case_id
 
   try {
     await runSpawnPhase(config.feature_id, execution.run_dir, 'phase5a')
@@ -280,6 +320,7 @@ export function executionsForCompare(state) {
     cache: row.cache || null,
     halt_reason: row.halt_reason || null,
     quality: row.quality || null,
+    digests: row.digests || state.digests || null,
     invalid: row.invalid === true || row.status === 'invalid',
     invalid_reason: row.invalid_reason || null,
   }))
@@ -294,11 +335,19 @@ export async function writeReports({ mainRoot, experimentId, config }) {
     pairRatioMax: config.gates.pair_ratio_max,
     graderMin: config.gates.grader_min,
     graderDeltaFloor: config.gates.grader_delta_floor,
+    digests: state.digests,
   })
   const md = renderComparisonMarkdown(report, { experimentId, executions })
   await writeFile(join(root, 'comparison.json'), `${JSON.stringify({ report, executions, digests: state.digests }, null, 2)}\n`, 'utf8')
   await writeFile(join(root, 'comparison.md'), md, 'utf8')
-  return { report, path: join(root, 'comparison.md') }
+  return { report, path: join(root, 'comparison.md'), digests: state.digests }
+}
+
+async function assertAllFixturesUnchanged(state) {
+  for (const fixture of state.fixtures) {
+    const manifest = await loadFixtureManifest(fixture)
+    await assertFixtureUnchanged(fixture.path, manifest)
+  }
 }
 
 export async function verifyExperiment({ mainRoot, experimentId, config }) {
@@ -307,8 +356,13 @@ export async function verifyExperiment({ mainRoot, experimentId, config }) {
   if (!experimentComplete(state)) {
     return { ok: false, failures: ['experiment incomplete'] }
   }
-  const { report } = await writeReports({ mainRoot, experimentId, config })
-  return verifyExitGates(report)
+  const attest = attestCohortDigests(state.digests)
+  if (!attest.ok) {
+    return { ok: false, failures: attest.failures }
+  }
+  await assertAllFixturesUnchanged(state)
+  const { report, digests } = await writeReports({ mainRoot, experimentId, config })
+  return verifyExitGates(report, { digests })
 }
 
 export async function runCli(argv = process.argv.slice(2), io = console) {
@@ -316,9 +370,10 @@ export async function runCli(argv = process.argv.slice(2), io = console) {
   const mainRoot = resolve(options.mainRoot || resolveMainRepoRoot())
   const config = await loadConfig()
   const experimentId = options.experimentId || config.experiment_id
+  const sourceRoot = options.sourceRoot || config.source_root || null
 
   if (options.command === 'prepare') {
-    const result = await prepareExperiment({ mainRoot, experimentId, config })
+    const result = await prepareExperiment({ mainRoot, experimentId, config, sourceRoot })
     io.log(JSON.stringify(result, null, 2))
     return 0
   }
@@ -354,7 +409,7 @@ export async function runCli(argv = process.argv.slice(2), io = console) {
     io.log(JSON.stringify(result, null, 2))
     return result.ok ? 0 : 1
   }
-  throw new Error('usage: run.mjs <prepare|next|complete|report|verify> --experiment-id <id>')
+  throw new Error('usage: run.mjs <prepare|next|complete|report|verify> --experiment-id <id> [--source-root <path>]')
 }
 
 if (isMainModule(import.meta.url)) {

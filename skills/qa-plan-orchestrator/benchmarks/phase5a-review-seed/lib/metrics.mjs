@@ -20,15 +20,57 @@ function isPhase5aRecord(record) {
   return phase === 'phase5a' || phase === 'phase_5a_review_refactor'
 }
 
+function attemptKey(event) {
+  return event.attempt ?? event.call_id ?? 'default'
+}
+
+function parseTs(value) {
+  if (value == null) return null
+  const ms = Date.parse(value) || Number(value)
+  return Number.isFinite(ms) ? ms : null
+}
+
+/** Prefer start/end elapsed time; fall back to duration_ms. Never sum both. */
+function wallTimeFromAttempts(phaseCosts) {
+  const openStarts = new Map()
+  const byKey = new Map()
+
+  for (const event of phaseCosts) {
+    const key = attemptKey(event)
+    const row = byKey.get(key) || {}
+    if (event.event === 'start' || event.lifecycle === 'start') {
+      openStarts.set(key, event.ts || event.timestamp || event.t)
+    }
+    if (event.event === 'end' || event.lifecycle === 'end') {
+      const start = openStarts.get(key)
+      const end = event.ts || event.timestamp || event.t
+      const startMs = parseTs(start)
+      const endMs = parseTs(end)
+      if (startMs != null && endMs != null && endMs >= startMs) {
+        row.startEndMs = endMs - startMs
+      }
+    }
+    if (Number.isFinite(event.duration_ms)) {
+      row.durationMs = Number(event.duration_ms)
+    }
+    byKey.set(key, row)
+  }
+
+  let wallTimeMs = 0
+  for (const row of byKey.values()) {
+    if (Number.isFinite(row.startEndMs)) wallTimeMs += row.startEndMs
+    else if (Number.isFinite(row.durationMs)) wallTimeMs += row.durationMs
+  }
+  return wallTimeMs
+}
+
 export async function collectPhase5aMetrics(runDir) {
   const costEvents = await readJsonl(join(runDir, 'cost_events.jsonl'))
   const phaseCosts = costEvents.filter(isPhase5aRecord)
   let tokensTotal = 0
   let cacheRead = 0
   let cacheCreation = 0
-  let wallTimeMs = 0
   let measurementComplete = true
-  const openStarts = new Map()
 
   for (const event of phaseCosts) {
     if (event.kind === 'llm' || event.type === 'llm_usage' || event.usage) {
@@ -47,23 +89,8 @@ export async function collectPhase5aMetrics(runDir) {
         measurementComplete = false
       }
     }
-    if (event.event === 'start' || event.lifecycle === 'start') {
-      openStarts.set(event.attempt ?? event.call_id ?? 'default', event.ts || event.timestamp || event.t)
-    }
-    if (event.event === 'end' || event.lifecycle === 'end') {
-      const key = event.attempt ?? event.call_id ?? 'default'
-      const start = openStarts.get(key)
-      const end = event.ts || event.timestamp || event.t
-      if (start != null && end != null) {
-        const startMs = Date.parse(start) || Number(start)
-        const endMs = Date.parse(end) || Number(end)
-        if (Number.isFinite(startMs) && Number.isFinite(endMs) && endMs >= startMs) {
-          wallTimeMs += endMs - startMs
-        }
-      }
-    }
-    if (Number.isFinite(event.duration_ms)) wallTimeMs += Number(event.duration_ms)
   }
+  const wallTimeMs = wallTimeFromAttempts(phaseCosts)
 
   let haltReason = null
   try {

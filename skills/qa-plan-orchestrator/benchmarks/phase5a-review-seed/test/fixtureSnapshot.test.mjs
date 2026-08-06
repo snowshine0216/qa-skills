@@ -60,6 +60,9 @@ describe('fixtureSnapshot safety', () => {
     expect(manifest.generator_sha256).toMatch(/^[a-f0-9]{64}$/)
     expect(manifest.fixture_digest).toMatch(/^[a-f0-9]{64}$/)
 
+    const { assertFixtureUnchanged } = await import('../lib/fixtureSnapshot.mjs')
+    await expect(assertFixtureUnchanged(fixtureDir, manifest)).resolves.toBe(true)
+
     const task = JSON.parse(await readFile(join(fixtureDir, 'task.json'), 'utf8'))
     expect(task.phase5a_round).toBe(0)
     expect(task.current_phase).toBe('phase_5a_review_refactor')
