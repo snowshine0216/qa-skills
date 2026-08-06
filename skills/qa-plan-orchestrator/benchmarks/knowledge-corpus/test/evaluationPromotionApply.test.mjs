@@ -659,6 +659,25 @@ describe('evaluation promotion write-ahead apply protocol', () => {
     expect(await activityEvents(fixture.stateRoot)).toHaveLength(1)
   })
 
+  it('preserves the prepared raw-byte baseline through post-rename recovery', async () => {
+    const fixture = await setup({ serializeSuite: value => `${JSON.stringify(value, null, 2)}\n` })
+
+    await expect(apply({
+      stateRoot: fixture.stateRoot, promotionId: 'promotion-apply', repoRoot: fixture.repoRoot,
+    }, failAfter('renamed', injectedRuntime({ pid: 8151, processStart: 'dead-owner' }))))
+      .rejects.toMatchObject({ code: 'APPLY_PERSISTENCE_FAILED', retryable: true })
+
+    await expect(apply({
+      stateRoot: fixture.stateRoot, promotionId: 'promotion-apply', repoRoot: fixture.repoRoot,
+    }, injectedRuntime({ pid: 8152, processStart: 'recovery-owner' })))
+      .resolves.toMatchObject({ status: 'already-applied' })
+
+    const events = await attemptEvents(fixture.stateRoot)
+    expect(events.map(event => event.phase)).toEqual(['prepared', 'worktree-written', 'complete'])
+    expect(events.map(event => event.before_file_digest))
+      .toEqual(Array(3).fill(digestBytes(fixture.originalBytes)))
+  })
+
   it('never steals a process-start-matching live owner and later recovers the same claim after PID reuse', async () => {
     const fixture = await setup()
     await expect(apply({
@@ -1065,6 +1084,18 @@ describe('evaluation promotion write-ahead apply protocol', () => {
       ...(field === 'intended_after_file_digest' && event.phase !== 'prepared'
         ? { observed_after_file_digest: 'not-a-sha256-digest' } : {}),
     }))
+
+    await expect(readEvaluationPromotionApplyAttemptEntries(fixture.stateRoot)).rejects.toMatchObject({
+      code: 'APPLY_PERSISTENCE_FAILED', retryable: true,
+    })
+  })
+
+  it('rejects a hash-valid attempt journal whose later phases diverge from the prepared baseline', async () => {
+    const fixture = await setup()
+    await apply({ stateRoot: fixture.stateRoot, promotionId: 'promotion-apply', repoRoot: fixture.repoRoot })
+    await rewriteAttemptEvents(fixture, event => event.phase === 'prepared'
+      ? event
+      : { ...event, before_file_digest: event.intended_after_file_digest })
 
     await expect(readEvaluationPromotionApplyAttemptEntries(fixture.stateRoot)).rejects.toMatchObject({
       code: 'APPLY_PERSISTENCE_FAILED', retryable: true,

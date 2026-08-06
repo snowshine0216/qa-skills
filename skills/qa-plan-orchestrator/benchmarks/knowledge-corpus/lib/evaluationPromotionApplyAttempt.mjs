@@ -57,6 +57,7 @@ const validateEvents = (events, prepared, identity) => {
       || event.event_id !== `${identity.attempt_id}:${event.phase}` || !eventMatches(event, prepared, identity)
       || event.observed_after_file_digest !== (index === 0 ? null : prepared.resulting_digest)
       || event.previous_hash !== (index === 0 ? null : events[index - 1].event_hash)
+      || event.before_file_digest !== events[0].before_file_digest
       || !safeId(event.promotion_id) || !validDigests(event)
       || !canonicalAbsolutePath(event.canonical_target_root) || !canonicalAbsolutePath(event.target_file)
       || !confinedPath(event.canonical_target_root, event.target_file)
@@ -109,12 +110,12 @@ const readFirstRecord = async path => {
   }
 }
 
-const eventFor = ({ phase, previous, prepared, identity, now }) => {
+const eventFor = ({ phase, previous, prepared, identity, beforeFileDigest, now }) => {
   const payload = {
     schema_version: 1, event_id: `${identity.attempt_id}:${phase}`, phase,
     attempt_id: identity.attempt_id, promotion_id: prepared.promotion_id,
     promotion_digest: prepared.promotion_digest, canonical_target_root: prepared.canonical_target_root,
-    branch: prepared.branch, target_file: prepared.target_file, before_file_digest: prepared.original_digest,
+    branch: prepared.branch, target_file: prepared.target_file, before_file_digest: beforeFileDigest,
     intended_after_file_digest: prepared.resulting_digest,
     resulting_definition_digest: prepared.resulting_definition_digest,
     observed_after_file_digest: phase === 'prepared' ? null : prepared.resulting_digest,
@@ -137,7 +138,10 @@ export const createEvaluationPromotionApplyAttempt = async ({ stateRoot, prepare
     if (existing) return events
     if (PHASES[events.length] !== phase) failure('Evaluation promotion attempt phase is reordered', { phase })
     await lease.assertOwned()
-    const event = eventFor({ phase, previous: events.at(-1), prepared, identity, now })
+    const event = eventFor({
+      phase, previous: events.at(-1), prepared, identity,
+      beforeFileDigest: events[0]?.before_file_digest ?? prepared.original_digest, now,
+    })
     await appendDurableJsonl(path, event, { assertFence: lease.assertOwned, afterFsync: lease.assertOwned })
     await syncDirectory(roots.attempts)
     return Object.freeze([...events, event])
