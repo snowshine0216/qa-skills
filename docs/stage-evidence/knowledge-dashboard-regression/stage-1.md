@@ -1,9 +1,10 @@
 # Stage 1 Evidence — Home Resilience and Glossary
 
-**Status:** Final pre-merge evidence captured
+**Status:** Post-merge evidence captured
 **Base SHA:** `183e67bca342a79803092654747d5d5f4d0f0ed9`
 **Branch:** `codex/knowledge-dashboard-regression-s1`
 **Application head at final evidence capture:** `6a8291c67cdd32ec008a19129b7e64b743588ec8`
+**Fetched merge SHA:** `f3627a81ee2d03d2303d137ba7f1e8388b32e054`
 **URL:** `http://127.0.0.1:4319/`
 **Headed browser session:** `regressionfinal4` (available and used)
 **QA runner:** `output/playwright/qa-run-XXa9Cw/qa-cli`
