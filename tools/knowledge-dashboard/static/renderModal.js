@@ -1,5 +1,6 @@
 import { renderArtifactDetail } from './renderArtifactDetail.js'
 import { renderEvaluationDraft, renderEvaluationLifecycle } from './renderEvaluationLifecycle.js'
+import { renderGoldenPlanDetail } from './renderGoldenPlanDetail.js'
 import { escapeHtml } from './renderShared.js'
 
 const rootPath = state => state.summary?.roots?.knowledge_display_root ?? state.summary?.roots?.knowledge_root ?? 'knowledge/'
@@ -9,11 +10,17 @@ const help = state => `<div class="modal-layer" data-modal-layer><section class=
   <article><strong>Sync</strong><p>Scans every configured source tree across releases, reuses unchanged snapshots, and creates concise proposals for changed domain knowledge. It never approves or publishes automatically.</p></article>
   <article><strong>Reviews</strong><p>Approve queues a digest-bound proposal for application. Request changes requires an operator note and can be retracted. Reject preserves source evidence for audit but keeps the proposal out of retrieval.</p></article>
   <article><strong>Evaluations</strong><p>Loads pinned case definitions from <code>skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/cases/*.json</code>, then records the exact query, labels, snapshots, gates, and result for each case.</p></article>
+  <article><strong>Golden Plans</strong><p>Shows human-curated reference plans for backtest comparison. They are not retrieval evaluation cases and cannot be replayed or scored here.</p></article>
   <article><strong>Retrieval lab</strong><p>Runs your free-form query against processed searchable knowledge in the inventory. Pending, rejected, source QA plans, and system files are not returned. Results include their artifact source and matching evidence.</p></article>
   <article><strong>Feedback</strong><p>Captures the query, selected result, and expected behavior as a digest-bound review task. Feedback never edits the corpus directly.</p></article>
 </div><aside class="help-rule"><strong>Retrieval boundary</strong><p>All dashboard retrieval is local and corpus-backed. This interface does not search the internet or silently use unreviewed proposals.</p></aside></div><footer class="dialog-actions"><button class="primary" data-action="close-modal">Got it</button></footer></section></div>`
 
-const reference = modal => `<div class="modal-layer nested" data-modal-layer><section class="dialog reference-dialog" role="dialog" aria-modal="true" aria-labelledby="reference-heading"><header class="dialog-header"><div><p class="eyebrow">EXACT REPOSITORY REFERENCE</p><h2 id="reference-heading">${escapeHtml(modal.reference.label)}</h2><p>${escapeHtml(modal.reference.total_bytes)} bytes · ${escapeHtml(modal.reference.digest)}</p></div><button id="modal-close" data-action="close-modal" aria-label="Close exact reference">Close</button></header><div class="dialog-body"><pre class="reference-content">${escapeHtml(modal.reference.content)}</pre></div></section></div>`
+const referenceState = reference => reference.truncated ? 'Truncated' : reference.complete ? 'Complete' : 'Partial'
+const reference = modal => {
+  const state = referenceState(modal.reference)
+  const bounded = modal.previewLimit === undefined ? '' : `<p>Bounded to ${escapeHtml(modal.previewLimit)} bytes · ${state}</p>`
+  return `<div class="modal-layer nested" data-modal-layer><section class="dialog reference-dialog" role="dialog" aria-modal="true" aria-labelledby="reference-heading"><header class="dialog-header"><div><p class="eyebrow">${escapeHtml(modal.kicker ?? 'EXACT REPOSITORY REFERENCE')}</p><h2 id="reference-heading">${escapeHtml(modal.reference.label)}</h2><p>${escapeHtml(modal.reference.total_bytes)} bytes · ${escapeHtml(modal.reference.digest)}</p>${bounded}</div><button id="modal-close" data-action="close-modal" aria-label="Close exact reference">Close</button></header><div class="dialog-body"><pre class="reference-content" tabindex="0" aria-label="${escapeHtml(modal.reference.label)} content · ${state}">${escapeHtml(modal.reference.content)}</pre></div></section></div>`
+}
 
 const syncItem = modal => `<div class="modal-layer" data-modal-layer><section class="dialog sync-item-dialog" role="dialog" aria-modal="true" aria-labelledby="sync-item-heading"><header class="dialog-header"><div><p class="eyebrow">SYNC ITEM DIAGNOSIS</p><h2 id="sync-item-heading">${escapeHtml(modal.item.title ?? modal.item.item_id)}</h2><p>${escapeHtml(modal.item.source_id)} · release ${escapeHtml(modal.item.release)} · ${escapeHtml(modal.item.state)}</p></div><button id="modal-close" data-action="close-modal" aria-label="Close sync item details">Close</button></header><div class="dialog-body"><div class="detail-grid"><div><span>Parent run</span><strong>${escapeHtml(modal.run.run_id)}</strong></div><div><span>Result state</span><strong>${escapeHtml(modal.item.state)}</strong></div><div><span>Produced artifacts</span><strong>${escapeHtml(modal.item.produced_artifacts?.length ?? 0)}</strong></div><div><span>Recovery</span><strong>${modal.item.retry_eligible ? 'Retry eligible' : 'Completed; excluded from retry'}</strong></div></div>${modal.item.diagnosis ? `<aside class="diagnosis"><strong>Diagnosis and remediation</strong><p>${escapeHtml(modal.item.diagnosis)}</p></aside>` : '<p>No diagnosis is required. The retained evidence confirms this item completed without a blocking change.</p>'}<div class="reference-list">${(modal.item.references ?? []).map(value => `<button id="sync-reference-${escapeHtml(value.reference_id.replace(':', '-'))}" data-action="open-reference" data-id="${escapeHtml(value.reference_id)}"><span>Open exact evidence</span><code>${escapeHtml(value.label)}</code></button>`).join('')}</div>${modal.item.retry_eligible ? `<div class="review-action-bar"><button data-action="retry-sync">Retry failed items</button>${modal.item.resume_eligible ? '<button data-action="resume-sync">Resume interrupted run</button>' : ''}</div>` : ''}</div></section></div>`
 
@@ -24,6 +31,7 @@ const retrievalFeedback = modal => modal.saved
 const renderers = Object.freeze({
   help, artifact: modal => renderArtifactDetail(modal), reference, 'sync-item': syncItem,
   'evaluation-lifecycle': renderEvaluationLifecycle, 'evaluation-draft': renderEvaluationDraft,
+  'golden-plan': renderGoldenPlanDetail,
   'retrieval-feedback': retrievalFeedback,
 })
 

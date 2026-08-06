@@ -44,6 +44,24 @@ describe('knowledge operations design fixtures', () => {
     ])
   })
 
+  test('pins Golden Plans as a separate backtest reference contract', async () => {
+    const fixture = await readJson('fixture.json')
+
+    expect(fixture.golden_plans).toMatchObject({
+      comparison: { state: 'unavailable' },
+      cases: [
+        { case_id: 'BCVE-6124', status: 'candidate', source_kind: 'xmindmark' },
+        { case_id: 'BCED-1804', status: 'approved', source_kind: 'xmindmark' },
+      ],
+      skips: [{ case_id: 'BCIN-8038', page_id: '6506250359', skip_reason: 'no-xmind-source' }],
+    })
+    expect(fixture.golden_plans.detail.components).toEqual([
+      'case.json', 'source-manifest.json', 'source-hierarchy.json', 'coverage-obligations.json',
+      'glossary-expansions.json', 'adjudication.json', 'reference-plan.md',
+    ])
+    expect(fixture.evaluation.suites.map(suite => suite.id)).not.toContain('golden')
+  })
+
   test('pin exact all-source manifest evidence', async () => {
     const manifest = await readJson('knowledge/runs/sync-all-a193/manifest.json')
 

@@ -1,0 +1,76 @@
+Session identity and CLI wrapper:
+PWCLI=/Users/xuyin/.agents/skills/playwright/scripts/playwright_cli.sh
+
+Actual authoritative-corpus server (only workflow state isolated; exact command):
+node --input-type=module -e "import { startServer } from './tools/knowledge-dashboard/server.mjs'; import { createDashboardRoots } from './tools/knowledge-dashboard/lib/dashboardRoots.mjs'; const worktree=process.cwd(); const roots=createDashboardRoots({codeRoot:worktree,mainRoot:'/Users/xuyin/Documents/Repository/qa-skills'}); const server=await startServer({testRoots:{...roots,stateRoot:worktree+'/output/playwright/knowledge-dashboard-workflow/stage-4/isolated-state'},port:4319}); console.log('Stage 4 isolated-state dashboard: http://127.0.0.1:4319'); const stop=()=>server.close(()=>process.exit(0)); process.on('SIGINT',stop);process.on('SIGTERM',stop);"
+
+Primary real-corpus capture sessions (headed):
+"$PWCLI" -s=s4evidenceisolated open http://127.0.0.1:4319/ --headed
+"$PWCLI" -s=s4evidenceisolated resize 1440 1000
+"$PWCLI" -s=s4evidenceisolated snapshot --filename=output/playwright/knowledge-dashboard-workflow/stage-4/evidence-isolated-initial.yaml
+"$PWCLI" -s=s4evidenceisolated click e26
+"$PWCLI" -s=s4evidenceisolated snapshot --filename=output/playwright/knowledge-dashboard-workflow/stage-4/evidence-real-catalog.yaml
+"$PWCLI" -s=s4evidenceisolated screenshot --filename=output/playwright/knowledge-dashboard-workflow/stage-4/golden-catalog.png
+"$PWCLI" -s=s4evidenceisolated click e714
+"$PWCLI" -s=s4evidenceisolated snapshot --filename=output/playwright/knowledge-dashboard-workflow/stage-4/evidence-real-detail-top.yaml
+"$PWCLI" -s=s4evidenceisolated screenshot --filename=output/playwright/knowledge-dashboard-workflow/stage-4/golden-detail-top.png
+"$PWCLI" -s=s4evidenceisolated mousemove 1200 850
+"$PWCLI" -s=s4evidenceisolated mousewheel 0 1300
+"$PWCLI" -s=s4evidenceisolated snapshot --filename=output/playwright/knowledge-dashboard-workflow/stage-4/evidence-real-components.yaml
+"$PWCLI" -s=s4evidenceisolated screenshot --filename=output/playwright/knowledge-dashboard-workflow/stage-4/golden-components.png
+"$PWCLI" -s=s4evidenceisolated console
+
+Final real-corpus recaptures that produced the tracked full catalog, component, and mobile artifacts:
+"$PWCLI" -s=s4catalogfull open http://127.0.0.1:4319/ --headed
+"$PWCLI" -s=s4catalogfull resize 1440 1000
+"$PWCLI" -s=s4catalogfull snapshot --filename=output/playwright/knowledge-dashboard-workflow/stage-4/evidence-real-catalog-full-initial.yaml
+"$PWCLI" -s=s4catalogfull click "getByRole('button', { name: 'Golden Plans' })"
+"$PWCLI" -s=s4catalogfull snapshot --filename=output/playwright/knowledge-dashboard-workflow/stage-4/evidence-real-catalog-full.yaml
+"$PWCLI" -s=s4catalogfull screenshot "#main" --filename=output/playwright/knowledge-dashboard-workflow/stage-4/golden-catalog.png
+"$PWCLI" -s=s4catalogfull eval "JSON.stringify({document_scroll_width: document.documentElement.scrollWidth, document_client_width: document.documentElement.clientWidth, active_id: document.activeElement?.id ?? null, dialog: Boolean(document.querySelector('[role=dialog]'))})"
+"$PWCLI" -s=s4catalogfull click "getByRole('button', { name: 'BCVE-6124 xmindmark Status' })"
+"$PWCLI" -s=s4catalogfull snapshot --filename=output/playwright/knowledge-dashboard-workflow/stage-4/evidence-real-components-full.yaml
+"$PWCLI" -s=s4catalogfull eval "JSON.stringify((() => { const d=document.querySelector('[role=dialog]'); return {document_scroll_width:document.documentElement.scrollWidth,document_client_width:document.documentElement.clientWidth,dialog_left:Math.round(d.getBoundingClientRect().left),dialog_right:Math.round(d.getBoundingClientRect().right),dialog_width:Math.round(d.getBoundingClientRect().width),dialog_scroll_width:d.scrollWidth,dialog_client_width:d.clientWidth,open_details:[...document.querySelectorAll('.golden-component')].length,all_details_open:[...document.querySelectorAll('.golden-component')].every(x=>x.open),reference_plan_open:[...document.querySelectorAll('.golden-component')].at(-1)?.open ?? false}})())"
+"$PWCLI" -s=s4catalogfull press Escape
+"$PWCLI" -s=s4catalogfull snapshot --filename=output/playwright/knowledge-dashboard-workflow/stage-4/evidence-real-return-focus-final.yaml
+"$PWCLI" -s=s4catalogfull click "getByRole('button', { name: 'Switch to light theme' })"
+"$PWCLI" -s=s4catalogfull snapshot --filename=output/playwright/knowledge-dashboard-workflow/stage-4/evidence-real-light-final.yaml
+"$PWCLI" -s=s4catalogfull click "getByRole('button', { name: 'BCVE-6124 xmindmark Status' })"
+"$PWCLI" -s=s4catalogfull resize 390 844
+"$PWCLI" -s=s4catalogfull snapshot --filename=output/playwright/knowledge-dashboard-workflow/stage-4/evidence-real-mobile-light-final.yaml
+"$PWCLI" -s=s4catalogfull screenshot --filename=output/playwright/knowledge-dashboard-workflow/stage-4/golden-mobile-light.png
+"$PWCLI" -s=s4catalogfull eval "JSON.stringify((() => { const d=document.querySelector('[role=dialog]'); return {document_scroll_width:document.documentElement.scrollWidth,document_client_width:document.documentElement.clientWidth,dialog_left:Math.round(d.getBoundingClientRect().left),dialog_right:Math.round(d.getBoundingClientRect().right),dialog_width:Math.round(d.getBoundingClientRect().width),dialog_scroll_width:d.scrollWidth,dialog_client_width:d.clientWidth,active_id:document.activeElement?.id ?? null}})())"
+"$PWCLI" -s=s4catalogfull console
+
+Fresh final real-corpus lower-component session (fresh snapshots before each click):
+"$PWCLI" -s=s4evidenceamend open http://127.0.0.1:4319/ --headed
+"$PWCLI" -s=s4evidenceamend resize 1440 1000
+"$PWCLI" -s=s4evidenceamend snapshot --filename=output/playwright/knowledge-dashboard-workflow/stage-4/evidence-amend-initial.yaml
+"$PWCLI" -s=s4evidenceamend click "getByRole('button', { name: 'Golden Plans' })"
+"$PWCLI" -s=s4evidenceamend snapshot --filename=output/playwright/knowledge-dashboard-workflow/stage-4/evidence-amend-catalog.yaml
+"$PWCLI" -s=s4evidenceamend click "getByRole('button', { name: 'BCVE-6124 xmindmark Status' })"
+"$PWCLI" -s=s4evidenceamend snapshot --filename=output/playwright/knowledge-dashboard-workflow/stage-4/evidence-amend-detail.yaml
+"$PWCLI" -s=s4evidenceamend mousemove 1200 850
+"$PWCLI" -s=s4evidenceamend mousewheel 0 50000
+"$PWCLI" -s=s4evidenceamend snapshot --filename=output/playwright/knowledge-dashboard-workflow/stage-4/evidence-amend-lower-reference.yaml
+"$PWCLI" -s=s4evidenceamend screenshot --filename=output/playwright/knowledge-dashboard-workflow/stage-4/golden-components-lower.png
+"$PWCLI" -s=s4evidenceamend eval "JSON.stringify((() => { const d=document.querySelector('[role=dialog]'); const reference=[...document.querySelectorAll('.golden-component')].at(-1); return {document_scroll_width:document.documentElement.scrollWidth,document_client_width:document.documentElement.clientWidth,dialog_scroll_width:d.scrollWidth,dialog_client_width:d.clientWidth,reference_plan_open:reference?.open ?? false,reference_plan_visible:!!reference && reference.getBoundingClientRect().top < innerHeight && reference.getBoundingClientRect().bottom > 0}})())"
+"$PWCLI" -s=s4evidenceamend console
+
+Fixture-only partial-fault server/capture (never used for primary catalog/detail images):
+node output/playwright/knowledge-dashboard-workflow/stage-4/start-fault-server.mjs
+"$PWCLI" -s=s4fault open http://127.0.0.1:4319/ --headed
+"$PWCLI" -s=s4fault resize 1440 1000
+"$PWCLI" -s=s4fault snapshot --filename=output/playwright/knowledge-dashboard-workflow/stage-4/evidence-fixture-initial.yaml
+"$PWCLI" -s=s4fault click "getByRole('button', { name: 'Golden Plans' })"
+"$PWCLI" -s=s4fault snapshot --filename=output/playwright/knowledge-dashboard-workflow/stage-4/evidence-fixture-catalog.yaml
+"$PWCLI" -s=s4fault click "getByRole('button', { name: 'BCVE-6124 xmindmark Status' })"
+"$PWCLI" -s=s4fault snapshot --filename=output/playwright/knowledge-dashboard-workflow/stage-4/evidence-fixture-fault-detail.yaml
+"$PWCLI" -s=s4fault mousemove 1200 850
+"$PWCLI" -s=s4fault mousewheel 0 1300
+"$PWCLI" -s=s4fault screenshot --filename=output/playwright/knowledge-dashboard-workflow/stage-4/golden-components-partial-fault-fixture.png
+"$PWCLI" -s=s4fault console
+
+Validation:
+node -e "JSON.parse(require('fs').readFileSync('docs/stage-evidence/knowledge-dashboard-workflow-s4/manifest.json')); console.log('manifest.json: valid')"
+cd docs/stage-evidence/knowledge-dashboard-workflow-s4 && shasum -a 256 -c SHA256SUMS

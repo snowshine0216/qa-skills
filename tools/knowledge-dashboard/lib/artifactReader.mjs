@@ -41,6 +41,21 @@ export const loadPilotArtifacts = async repoRoot => {
   }))).flat().sort((left, right) => left.artifact_id.localeCompare(right.artifact_id))
 }
 
+export const goldenReferenceEntries = async ({ catalog, repoRoot, previewLimit = 512 * 1024 }) => {
+  const { cases } = await catalog.list()
+  const details = await Promise.all(cases.map(item => catalog.get(item.case_id)))
+  return details.flatMap(detail => detail.components
+    .filter(component => ['available', 'truncated'].includes(component.state))
+    .map(component => {
+      const path = join(detail.case.path, component.name)
+      return Object.freeze({
+        id: referenceId('golden', path), root: repoRoot, path,
+        label: `golden/${detail.case.case_id}/${component.name}`,
+        content_type: component.media_type, max_bytes: previewLimit,
+      })
+    }))
+}
+
 export function createArtifactReader(context) {
   const list = async () => [
     ...(await loadIndex(context.knowledgeRoot)).artifacts,

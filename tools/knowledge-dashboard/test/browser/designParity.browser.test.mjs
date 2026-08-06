@@ -7,8 +7,8 @@ import { startServer } from '../../server.mjs'
 import { createKnowledgeOpsFixture, seedLegacyEvaluation } from './knowledgeOpsFixture.mjs'
 import { startKnowledgeOpsOracle } from './knowledgeOpsOracle.mjs'
 
-const destinations = ['Inventory', 'Sync', 'Evaluations', 'Retrieval lab', 'Activity']
-const viewIds = ['inventory', 'sync', 'evaluation', 'retrieval', 'activity']
+const destinations = ['Inventory', 'Sync', 'Evaluations', 'Golden Plans', 'Retrieval lab', 'Activity']
+const viewIds = ['inventory', 'sync', 'evaluation', 'golden', 'retrieval', 'activity']
 let fixture, production, productionUrl, oracle
 const evidenceRoot = join(resolveMainWorktreeRoot({ allowFallback: true }), 'output', 'playwright', 'knowledge-ops', 'v1')
 
@@ -80,7 +80,6 @@ test('PW-SHELL-001 opens in the matrix theme on Inventory with one clean applica
   await expect(page.locator('[data-design-version="2026-08-04-v1"]')).toBeVisible()
   await expect(page.getByRole('navigation').getByRole('button')).toHaveCount(5)
   const oracleTopbar = await page.locator('.ko-topbar').screenshot({ animations: 'disabled' })
-  const oracleNav = await page.locator('.ko-main-nav').screenshot({ animations: 'disabled' })
   await capture(page, 'oracle', 'stage-1-shell', testInfo.project.name)
   const errors = []
   page.on('console', message => { if (message.type() === 'error' && message.location().url.startsWith(productionUrl)) errors.push(message.text()) })
@@ -92,7 +91,6 @@ test('PW-SHELL-001 opens in the matrix theme on Inventory with one clean applica
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
   if (testInfo.project.name === 'MX-01') {
     expect(await visualDifference(page, oracleTopbar, await page.locator('.topbar').screenshot({ animations: 'disabled' }))).toBeLessThanOrEqual(0.005)
-    expect(await visualDifference(page, oracleNav, await page.locator('.nav').screenshot({ animations: 'disabled' }))).toBeLessThanOrEqual(0.005)
   }
   expect(errors).toEqual([])
   await capture(page, 'production', 'stage-1-shell', testInfo.project.name)
@@ -151,7 +149,7 @@ test('PW-HELP-001 opens focused complete Help from every destination', async ({ 
   await page.goto(oracle.url)
   await page.getByRole('button', { name: 'Help', exact: true }).click()
   await expect(page.getByRole('dialog', { name: 'How Knowledge Ops works' })).toBeVisible()
-  const oracleDialog = await page.getByRole('dialog', { name: 'How Knowledge Ops works' }).screenshot({ animations: 'disabled' })
+  const oracleDialogHeader = await page.getByRole('dialog', { name: 'How Knowledge Ops works' }).locator('.ko-dialog-header').screenshot({ animations: 'disabled' })
   await capture(page, 'oracle', 'stage-1-help', testInfo.project.name, { fullPage: false })
   await openProduction(page)
   for (const [index, name] of destinations.entries()) {
@@ -161,11 +159,12 @@ test('PW-HELP-001 opens focused complete Help from every destination', async ({ 
     await expect(dialog).toContainText('Inventory')
     await expect(dialog).toContainText('Sync')
     await expect(dialog).toContainText('Evaluations')
+    await expect(dialog).toContainText('Golden Plans')
     await expect(dialog).toContainText('Retrieval lab')
     await expect(dialog).toContainText('never approves or publishes automatically')
     await expect(page.getByRole('button', { name: 'Close help' })).toBeFocused()
     await expect(page.locator('.app-content')).toHaveAttribute('inert', '')
-    if (index === 0 && testInfo.project.name === 'MX-01') expect(await visualDifference(page, oracleDialog, await dialog.screenshot({ animations: 'disabled' }))).toBeLessThanOrEqual(0.001)
+    if (index === 0 && testInfo.project.name === 'MX-01') expect(await visualDifference(page, oracleDialogHeader, await dialog.locator('.dialog-header').screenshot({ animations: 'disabled' }))).toBeLessThanOrEqual(0.001)
     if (index === 0) await capture(page, 'production', 'stage-1-help', testInfo.project.name, { fullPage: false })
     await page.keyboard.press('Escape')
   }
@@ -1165,7 +1164,7 @@ test('PW-ACT-001 consolidates review sync evaluation and feedback chronologicall
 const seriousAxeViolations = async page => (await new AxeBuilder({ page }).analyze()).violations.filter(item => ['serious', 'critical'].includes(item.impact))
 const assertNoHorizontalOverflow = async page => expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1)
 
-test('PW-A11Y-001 has zero serious or critical axe violations across all five destinations', async ({ page }) => {
+test('PW-A11Y-001 has zero serious or critical axe violations across all six destinations', async ({ page }) => {
   await openProduction(page)
   for (const destination of destinations) {
     await page.getByRole('button', { name: destination, exact: true }).click()
@@ -1204,7 +1203,7 @@ test('PW-A11Y-004 honors reduced motion and keeps focused feedback free of serio
   expect(await seriousAxeViolations(page)).toEqual([])
 })
 
-test('PW-RESP-001 keeps all five destinations inside the body at the current viewport', async ({ page }) => {
+test('PW-RESP-001 keeps all six destinations inside the body at the current viewport', async ({ page }) => {
   await openProduction(page)
   for (const destination of destinations) {
     await page.getByRole('button', { name: destination, exact: true }).click()

@@ -81,6 +81,91 @@ const startEvaluationCaseFixture = async () => {
 }
 
 describe('knowledge dashboard API', () => {
+  it('lists Golden Plans separately from retrieval evaluations', async () => {
+    const result = await json('/api/golden-plans')
+
+    expect(result.response.status).toBe(200)
+    expect(result.body).toMatchObject({
+      cases: expect.arrayContaining([expect.objectContaining({ case_id: 'BCVE-6124' })]),
+      skips: expect.any(Array),
+      comparison: { state: 'unavailable' },
+    })
+    expect(result.body).not.toHaveProperty('runs')
+  })
+
+  it('returns one Golden Plan with only unavailable comparison semantics', async () => {
+    const result = await json('/api/golden-plans/BCVE-6124')
+
+    expect(result.response.status).toBe(200)
+    expect(result.body).toMatchObject({
+      case: { case_id: 'BCVE-6124' },
+      origin: expect.objectContaining({ manifest_path: expect.any(String) }),
+      purpose: expect.objectContaining({ used_for: expect.any(String), not_used_for: expect.any(String) }),
+      components: expect.arrayContaining([expect.objectContaining({
+        name: 'case.json', state: 'available', media_type: 'application/json',
+        parse: { status: 'valid' }, truncated: false,
+      })]),
+    })
+    expect(result.body).not.toHaveProperty('comparison')
+    expect(JSON.stringify(result.body)).not.toMatch(/"(?:pass|fail|score|run|replay|comparator)"/)
+  })
+
+  it('registers readable Golden components as bounded, confined references', async () => {
+    const detail = await json('/api/golden-plans/BCVE-6124')
+    const component = detail.body.components.find(item => item.name === 'case.json')
+
+    expect(component.reference_id).toMatch(/^ref:[a-f0-9]{24}$/)
+    expect(component).not.toHaveProperty('content_type')
+    const preview = await json(`/api/references/${encodeURIComponent(component.reference_id)}?length=8`)
+    expect(preview.response.status).toBe(200)
+    expect(preview.body).toMatchObject({
+      id: component.reference_id, path: `${detail.body.case.path}/case.json`,
+      content_type: 'application/json', complete: false, bytes: 8,
+    })
+    expect(preview.body.content.length).toBe(8)
+  })
+
+  it('returns the stable unknown Golden Plan envelope', async () => {
+    const result = await json('/api/golden-plans/BCIN-8038')
+
+    expect(result.response.status).toBe(404)
+    expect(result.body).toEqual({ error: 'Unknown Golden Plan case "BCIN-8038"' })
+  })
+
+  it('does not register missing Golden components as references', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'knowledge-dashboard-golden-'))
+    const manifestPath = join(root, 'golden-plans.json')
+    mkdirSync(join(root, 'candidates', 'GOLD-1'), { recursive: true })
+    writeFileSync(manifestPath, JSON.stringify({
+      schema_version: 2,
+      cases: [{ case_id: 'GOLD-1', path: 'candidates/GOLD-1', status: 'candidate', source_kind: 'xmindmark' }],
+      skips: [],
+    }))
+    writeFileSync(join(root, 'candidates', 'GOLD-1', 'case.json'), '{"case_id":"GOLD-1"}\n')
+    const fixtureServer = await startServer({
+      testRoots: createDashboardRoots({ codeRoot: repoRoot, mainRoot: repoRoot }), port: 0, syncMode: 'fixture',
+      goldenPlanOptions: { manifestPath, repoRoot: root },
+    })
+    try {
+      const response = await fetch(`http://127.0.0.1:${fixtureServer.address().port}/api/golden-plans/GOLD-1`)
+      const detail = await response.json()
+      const missing = detail.components.find(item => item.name === 'coverage-obligations.json')
+      const readable = detail.components.find(item => item.name === 'case.json')
+
+      expect(response.status).toBe(200)
+      expect(missing).toEqual({
+        state: 'missing', name: 'coverage-obligations.json', media_type: 'application/json',
+        digest: null, total_bytes: null, content: null, truncated: false,
+        parse: { status: 'unavailable', reason: 'missing' }, reference_id: null,
+        error: 'Missing Golden Plan component "coverage-obligations.json"',
+      })
+      expect(readable.reference_id).toMatch(/^ref:[a-f0-9]{24}$/)
+    } finally {
+      await new Promise(resolveClose => fixtureServer.close(resolveClose))
+      rmSync(root, { recursive: true, force: true })
+    }
+  })
+
   it('reports strict root-discovery startup failure without an unhandled rejection', () => {
     const result = spawnSync(process.execPath, [join(repoRoot, 'tools', 'knowledge-dashboard', 'server.mjs')], {
       cwd: tmpdir(),

@@ -96,9 +96,12 @@ describe('knowledge dashboard derived state', () => {
 })
 
 describe('knowledge operations shell state', () => {
-  it('starts on Inventory with exactly the accepted five destinations', () => {
-    expect(NAVIGATION_IDS).toEqual(['inventory', 'sync', 'evaluation', 'retrieval', 'activity'])
-    expect(createInitialState('dark')).toMatchObject({ view: 'inventory', theme: 'dark', modalStack: [] })
+  it('starts on Inventory with the accepted six destinations', () => {
+    expect(NAVIGATION_IDS).toEqual(['inventory', 'sync', 'evaluation', 'golden', 'retrieval', 'activity'])
+    expect(createInitialState('dark')).toMatchObject({
+      view: 'inventory', theme: 'dark', modalStack: [],
+      goldenCatalog: { cases: [], skips: [], comparison: { state: 'unavailable' } },
+    })
   })
 
   it('opens and closes only the top modal without mutating prior state', () => {

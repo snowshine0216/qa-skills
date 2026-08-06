@@ -10,6 +10,23 @@ const failedResponse = (status, body) => ({
 afterEach(() => vi.unstubAllGlobals())
 
 describe('dashboard API error messages', () => {
+  it('requests Golden catalogs, details, and bounded exact components', async () => {
+    const fetch = vi.fn().mockResolvedValue({
+      ok: true, status: 200, json: vi.fn().mockResolvedValue({}),
+    })
+    vi.stubGlobal('fetch', fetch)
+
+    await api.goldenPlans()
+    await api.goldenPlan('BCVE/6124')
+    await api.reference('ref:golden', 0, 512 * 1024)
+
+    expect(fetch.mock.calls.map(([path]) => path)).toEqual([
+      '/api/golden-plans',
+      '/api/golden-plans/BCVE%2F6124',
+      '/api/references/ref%3Agolden?offset=0&length=524288',
+    ])
+  })
+
   it('reads structured and legacy string error messages without object coercion', async () => {
     const fetch = vi.fn()
       .mockResolvedValueOnce(failedResponse(404, { error: { code: 'EVALUATION_CASE_NOT_FOUND', message: 'Unknown evaluation case', retryable: false, details: {} } }))

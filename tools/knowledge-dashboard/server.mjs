@@ -2,8 +2,9 @@ import { createServer } from 'node:http'
 import { access, readFile } from 'node:fs/promises'
 import { dirname, extname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { createArtifactReader } from './lib/artifactReader.mjs'
-import { createReferenceReader } from './lib/referenceReader.mjs'
+import { createArtifactReader, goldenReferenceEntries } from './lib/artifactReader.mjs'
+import { createGoldenPlanCatalog } from './lib/goldenPlanCatalog.mjs'
+import { createReferenceReader, referenceId } from './lib/referenceReader.mjs'
 import { createCliEvaluationAdapter, createFixtureEvaluationAdapter } from './lib/evalRunAdapter.mjs'
 import { createEvaluationRunRegistry } from './lib/evalRunRegistry.mjs'
 import { createEvaluationCatalog } from './lib/evaluationCatalog.mjs'
@@ -30,7 +31,7 @@ const TOOL_ROOT = dirname(fileURLToPath(import.meta.url))
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' }
 const STATIC_ASSETS = new Set([
   'index.html', 'app.js', 'api.js', 'theme-bootstrap.js', 'theme.js', 'viewState.js',
-  'renderShared.js', 'renderInventory.js', 'renderEvidence.js', 'renderEvaluation.js', 'renderRetrieval.js', 'renderActivity.js', 'renderSync.js', 'renderGovernance.js', 'renderArtifactDetail.js', 'renderModal.js', 'render.js', 'focusManager.js',
+  'renderShared.js', 'renderInventory.js', 'renderEvidence.js', 'renderEvaluation.js', 'renderGoldenPlans.js', 'renderGoldenPlanDetail.js', 'renderRetrieval.js', 'renderActivity.js', 'renderSync.js', 'renderGovernance.js', 'renderArtifactDetail.js', 'renderModal.js', 'render.js', 'focusManager.js',
   'artifactModalController.js', 'dashboardJobsController.js', 'governanceController.js', 'supportModalController.js', 'evaluationLifecycleController.js', 'evaluationDraftState.js', 'renderEvaluationLifecycle.js', 'operationState.js',
   'favicon.svg', 'theme.css', 'styles.css', 'components.css', 'modal.css', 'responsive.css', 'assets/fonts.css',
   'assets/fonts/bricolage-grotesque-latin-400.woff2', 'assets/fonts/bricolage-grotesque-latin-500.woff2',
@@ -40,6 +41,15 @@ const json = (response, status, body) => { response.writeHead(status, { 'content
 const exactKeys = (value, keys) => Object.keys(value).every(key => keys.includes(key))
 const exists = async path => { try { await access(path); return true } catch (error) { if (['ENOENT', 'ENOTDIR'].includes(error.code)) return false; throw error } }
 const uniqueReferences = entries => [...new Map(entries.map(entry => [entry.id, entry])).values()]
+const goldenDetailWithReferences = detail => Object.freeze({
+  ...detail,
+  components: Object.freeze(detail.components.map(component => Object.freeze({
+    ...component,
+    reference_id: ['available', 'truncated'].includes(component.state)
+      ? referenceId('golden', join(detail.case.path, component.name))
+      : null,
+  }))),
+})
 const evaluationRead = async (response, operation) => {
   try { return json(response, 200, await operation()) } catch (error) {
     const result = asEvaluationReadError(error)
@@ -67,7 +77,7 @@ const routeSegments = pathname => pathname.split('/').filter(Boolean).map(decode
 
 async function createContext({
   roots, syncMode, feedbackRequestOptions = {}, evaluationDraftOptions = {},
-  evaluationReplayOptions = {}, evaluationPromotionOptions = {}, evaluationJobOptions = {},
+  evaluationReplayOptions = {}, evaluationPromotionOptions = {}, evaluationJobOptions = {}, goldenPlanOptions = {},
 }) {
   const config = JSON.parse(await readFile(join(roots.configRoot, 'confluence-sources.json'), 'utf8'))
   const configured = config.sources.map(source => ({ source_id: source.id, release: source.pilot_release }))
@@ -76,6 +86,11 @@ async function createContext({
     ?? (syncMode === 'fixture' ? createFixtureEvaluationAdapter() : createCliEvaluationAdapter(roots))
   const operationLock = createSyncOperationLock({ syncRoot: roots.stateRoot })
   const artifacts = createArtifactReader({ repoRoot: roots.mainRoot, knowledgeRoot: roots.knowledgeRoot, sourceId: config.default_source })
+  const goldens = createGoldenPlanCatalog({
+    manifestPath: join(roots.mainRoot, 'skills', 'qa-plan-orchestrator', 'benchmarks', 'knowledge-corpus', 'cases', 'golden-plans.json'),
+    repoRoot: roots.mainRoot,
+    ...goldenPlanOptions,
+  })
   const governance = await createGovernanceContext({ roots, artifactReader: artifacts })
   const fixtureCases = await exists(join(roots.evaluationRoot, 'phase0.json'))
   const caseRoot = fixtureCases ? roots.evaluationRoot : join(roots.mainRoot, 'skills', 'qa-plan-orchestrator', 'benchmarks', 'knowledge-corpus', 'cases')
@@ -114,7 +129,13 @@ async function createContext({
     catalog: evaluations,
     persistActivity: evaluationPromotionOptions.persistActivity ?? governance.journal.append,
   })
-  const references = createReferenceReader(uniqueReferences([...await artifacts.referenceEntries(), ...await evaluations.referenceEntries()]))
+  const references = createReferenceReader(uniqueReferences([
+    ...await artifacts.referenceEntries(), ...await evaluations.referenceEntries(),
+    ...await goldenReferenceEntries({
+      catalog: goldens, repoRoot: goldenPlanOptions.repoRoot ?? roots.mainRoot,
+      previewLimit: goldenPlanOptions.previewLimit ?? 512 * 1024,
+    }),
+  ]))
   const registry = await createSyncRunRegistry({ roots, configured, adapter, journal: governance.syncJournal, operationLock })
   const evaluationRegistry = await createEvaluationRunRegistry({ roots, adapter: evaluationAdapter, journal: governance.journal, operationLock })
   const feedbackRoot = join(roots.stateRoot, 'feedback')
@@ -137,6 +158,7 @@ async function createContext({
     evaluationReplays,
     evaluationPromotions,
     artifacts,
+    goldens,
     references,
     ...governance,
     feedbackRoot,
@@ -176,6 +198,8 @@ async function apiRoute(request, response, url, context) {
     return json(response, 200, release)
   }
   if (request.method === 'GET' && url.pathname === '/api/artifacts') return json(response, 200, { artifacts: (await context.artifacts.inventory()).map(publicArtifact) })
+  if (request.method === 'GET' && url.pathname === '/api/golden-plans') return json(response, 200, await context.goldens.list())
+  if (request.method === 'GET' && parts[1] === 'golden-plans' && parts.length === 3) return json(response, 200, goldenDetailWithReferences(await context.goldens.get(parts[2])))
   if (request.method === 'GET' && parts[1] === 'artifacts' && parts.at(-1) === 'preview') {
     const preview = await context.artifacts.inventoryPreview(parts[2])
     const review = await context.decisions.artifactState(parts[2])
@@ -303,7 +327,7 @@ async function handler(request, response, context) {
     }); response.end(body)
   } catch (error) {
     if (error instanceof EvaluationError) return json(response, error.statusCode, evaluationErrorEnvelope(error))
-    const missing = /^(Unknown (artifact|reference|release|review bundle|sync run)|Unknown evaluation (run|job|case|artifact) ")/i.test(error.message)
+    const missing = /^(Unknown (artifact|reference|release|review bundle|sync run|Golden Plan case)|Unknown evaluation (run|job|case|artifact) ")/i.test(error.message)
     const status = /(active sync|request ID conflict)/i.test(error.message) ? 409 : missing ? 404 : 400
     json(response, status, { error: error.message })
   }
@@ -313,11 +337,11 @@ const resolveServerRoots = testRoots => testRoots ?? createDashboardRoots({ code
 
 export async function startServer({
   testRoots, port = 4319, syncMode = 'cli', feedbackRequestOptions,
-  evaluationDraftOptions, evaluationReplayOptions, evaluationPromotionOptions, evaluationJobOptions,
+  evaluationDraftOptions, evaluationReplayOptions, evaluationPromotionOptions, evaluationJobOptions, goldenPlanOptions,
 } = {}) {
   const context = await createContext({
     roots: resolveServerRoots(testRoots), syncMode, feedbackRequestOptions,
-    evaluationDraftOptions, evaluationReplayOptions, evaluationPromotionOptions, evaluationJobOptions,
+    evaluationDraftOptions, evaluationReplayOptions, evaluationPromotionOptions, evaluationJobOptions, goldenPlanOptions,
   })
   const server = createServer((request, response) => void handler(request, response, context))
   await new Promise((resolve, reject) => { server.once('error', reject); server.listen(port, '127.0.0.1', resolve) })

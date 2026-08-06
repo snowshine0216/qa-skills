@@ -33,6 +33,25 @@ describe('knowledge operations fixture workspace', () => {
     }
   })
 
+  test('serves the focused Golden Plans renderer modules', async () => {
+    const fixture = await createKnowledgeOpsFixture()
+    const server = await startServer({ testRoots: fixture.roots, port: 0, syncMode: 'fixture' })
+    try {
+      const baseUrl = `http://127.0.0.1:${server.address().port}`
+      const responses = await Promise.all([
+        fetch(`${baseUrl}/renderGoldenPlans.js`),
+        fetch(`${baseUrl}/renderGoldenPlanDetail.js`),
+      ])
+      expect(responses.map(response => response.status)).toEqual([200, 200])
+      expect(await Promise.all(responses.map(response => response.text()))).toEqual([
+        expect.stringContaining('export'), expect.stringContaining('export'),
+      ])
+    } finally {
+      await new Promise(resolveClose => server.close(resolveClose))
+      await fixture.dispose()
+    }
+  })
+
   test('seeds the legacy browser evaluation from deterministic tracked inputs', async () => {
     const fixture = await createKnowledgeOpsFixture()
     try {
