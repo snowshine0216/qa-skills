@@ -46,6 +46,10 @@ table.l0-table .col-population{width:10%}
 table.l0-table .col-status{width:14%}
 table.l0-table .col-notes{width:10%}
 table.l0-table .col-gate{width:12%}
+table.l0-table th{overflow-wrap:normal;word-break:normal}
+@media(max-width:600px){
+  table.l0-table{min-width:900px;max-width:none}
+}
 
 /* The agent-file tables (prompts in, subagent outputs out). Tighter than the
    L1 tables — these sit inside an already-indented phase card, and the file

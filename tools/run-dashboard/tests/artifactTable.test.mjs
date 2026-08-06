@@ -46,8 +46,8 @@ describe('artifact origin vocabulary', () => {
 
 // The canonical row's annotation identity must never change, but opening it
 // has to reach the confined physical bytes — never the stale identity path
-// (design §3.3). `artifactAnchor`'s optional `openPath`/`identitySha256` are
-// the seam that carries the server's decoration into the click that fetches.
+// (design §3.3). `artifactAnchor` consumes the server-decorated presentation
+// fields directly; the response SHA still wins after the bytes are fetched.
 describe('canonical relocated artifacts open confined bytes distinct from identity', () => {
   const RUN = { skill: 'qa-plan-orchestrator', feature: 'BCIN-8194', run_id: 'run-1' }
   const IDENTITY_PATH = '/run/context/review_delta_BCIN-8194_phase5a_r1.json'
@@ -59,23 +59,25 @@ describe('canonical relocated artifacts open confined bytes distinct from identi
     win = createDashboardWindow().window
   })
 
-  const clickAndInspect = async ({ path, label, openPath, identitySha256, relocated, responseFor }) => {
+  const clickAndInspect = async ({ path, label, openPath, servedPath, identitySha256, servedSha256, relocated, responseFor }) => {
     const requests = []
     win.fetch = async (url) => {
       requests.push(String(url))
       return responseFor(String(url))
     }
-    const anchor = win.artifactAnchor(RUN, path, label, { openPath, identitySha256, relocated })
+    const anchor = win.artifactAnchor(RUN, path, label, {
+      openPath, servedPath, identitySha256, servedSha256, relocated,
+    })
     anchor.click()
     await new Promise((resolve) => setTimeout(resolve, 0))
     return { requests, l3: win.document.getElementById('L3') }
   }
 
-  it('fetches the confined open_path, never the stale canonical identity path', async () => {
+  it('fetches the decorated served_path, never the stale canonical identity path', async () => {
     const { requests } = await clickAndInspect({
       path: IDENTITY_PATH,
       label: 'review_delta_BCIN-8194_phase5a_r1.json',
-      openPath: OPEN_PATH,
+      servedPath: OPEN_PATH,
       responseFor: () => new Response('{"rejected":true}', {
         status: 200,
         headers: { 'content-type': 'text/plain; charset=utf-8', 'x-artifact-sha256': 'served-sha' },
@@ -92,6 +94,7 @@ describe('canonical relocated artifacts open confined bytes distinct from identi
       label: 'review_delta_BCIN-8194_phase5a_r1.json',
       openPath: OPEN_PATH,
       identitySha256: 'identity-sha-unrelated-to-served-bytes',
+      servedSha256: 'sha-at-run-load',
       relocated: true,
       responseFor: () => new Response('{"rejected":true}', {
         status: 200,
@@ -104,6 +107,22 @@ describe('canonical relocated artifacts open confined bytes distinct from identi
     expect(l3.textContent).toContain('sha256 on disk  served-sha')
     expect(l3.textContent).toContain('sha256 in report  identity-sha-unrelated-to-served-bytes')
     expect(l3.textContent).not.toContain('BYTES DIFFER')
+  })
+
+  it('uses served_sha256 as presentation fallback when a response omits its live SHA header', async () => {
+    const { l3 } = await clickAndInspect({
+      path: IDENTITY_PATH,
+      label: 'review_delta_BCIN-8194_phase5a_r1.json',
+      servedPath: OPEN_PATH,
+      servedSha256: 'sha-at-run-load',
+      relocated: true,
+      responseFor: () => new Response('{"rejected":true}', {
+        status: 200,
+        headers: { 'content-type': 'text/plain; charset=utf-8' },
+      }),
+    })
+
+    expect(l3.textContent).toContain('sha256 on disk  sha-at-run-load')
   })
 
   it('shows a single path and still flags a genuine mismatch when nothing was relocated', async () => {

@@ -61,30 +61,38 @@ describe('artifactOpenCandidate — pure selection, no disk access', () => {
 })
 
 describe('decorateArtifactOpenPaths — server-edge confinement over the pure candidate', () => {
-  it('confines a present relocation target and adds it as open_path, alongside identity_path/identity_sha256', () => {
+  it('adds the complete identity/open/served presentation contract for a relocated target', () => {
     const confineFile = (runDir, requested) => (runDir === RUN_DIR && requested.startsWith(RUN_DIR) ? requested : null)
-    const [row] = decorateArtifactOpenPaths({ artifacts: [relocated()], runDir: RUN_DIR, confineFile })
+    const sha256File = (path) => path.endsWith('.rejected-20260804_160841Z') ? 'served-relocation-sha' : null
+    const [row] = decorateArtifactOpenPaths({ artifacts: [relocated()], runDir: RUN_DIR, confineFile, sha256File })
 
     expect(row.identity_path).toBe(`${RUN_DIR}/context/review_delta_BCIN-8194_phase5a_r1.md`)
     expect(row.identity_sha256).toBe('identity-sha')
     expect(row.open_path).toBe(`${RUN_DIR}/context/review_delta_BCIN-8194_phase5a_r1.md.rejected-20260804_160841Z`)
+    expect(row.served_path).toBe(row.open_path)
+    expect(row.served_sha256).toBe('served-relocation-sha')
     // Canonical fields are preserved, not replaced — annotations key off `path`/identity_path.
     expect(row.path).toBe(`${RUN_DIR}/context/review_delta_BCIN-8194_phase5a_r1.md`)
   })
 
-  it('confines a present canonical artifact to itself', () => {
+  it('confines a present canonical artifact and exposes its served path and hash', () => {
     const confineFile = (runDir, requested) => requested
-    const [row] = decorateArtifactOpenPaths({ artifacts: [present()], runDir: RUN_DIR, confineFile })
+    const sha256File = () => 'served-spine-sha'
+    const [row] = decorateArtifactOpenPaths({ artifacts: [present()], runDir: RUN_DIR, confineFile, sha256File })
     expect(row.open_path).toBe(`${RUN_DIR}/coverage_spine.json`)
+    expect(row.served_path).toBe(row.open_path)
+    expect(row.served_sha256).toBe('served-spine-sha')
   })
 
-  it('produces no open_path for a dangling relocation target the confiner cannot find', () => {
+  it('produces null open and served fields for a dangling relocation target', () => {
     // The confiner stands in for the real one: it returns null for anything
     // that does not resolve to a real file, exactly what a dangling
     // `.rejected-*` destination looks like at the server edge.
     const confineFile = () => null
     const [row] = decorateArtifactOpenPaths({ artifacts: [relocated()], runDir: RUN_DIR, confineFile })
     expect(row.open_path).toBeNull()
+    expect(row.served_path).toBeNull()
+    expect(row.served_sha256).toBeNull()
   })
 
   it('produces no open_path for a relocation target the confiner reports as outside the run', () => {
@@ -92,6 +100,8 @@ describe('decorateArtifactOpenPaths — server-edge confinement over the pure ca
     const confineFile = (runDir, requested) => (requested.startsWith(runDir) ? requested : null)
     const [row] = decorateArtifactOpenPaths({ artifacts: [outside], runDir: RUN_DIR, confineFile })
     expect(row.open_path).toBeNull()
+    expect(row.served_path).toBeNull()
+    expect(row.served_sha256).toBeNull()
   })
 
   it('never calls confineFile for an artifact with no candidate at all', () => {

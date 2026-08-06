@@ -79,36 +79,30 @@ export function artifactCard(ctx, view, onAnnotate, onRender) {
   ])
 }
 
-export function renderArtifacts(ctx, onAnnotate) {
-  const box = $(ctx, 'artifacts')
-  if (!box) return
-  clear(ctx, box)
-  const view = ctx.state.detail
-  const keep = ctx.state.artifactFilter
-  const shown = view.artifacts.filter((row) => keep.length === 0 || keep.includes(row.origin))
+function artifactRow(ctx, view, artifact, onAnnotate) {
+  const origin = ORIGIN_TAG[artifact.origin] || ORIGIN_TAG.undeclared
+  const attributed = [...new Set(artifact.touched_by.map((touch) => touch.key))]
+  return el(ctx, 'tr', {}, [
+    el(ctx, 'td', {}, [annotateButton(ctx, view.run, {
+      kind: 'artifact', ref: artifact.path, label: artifact.rel_path || artifact.name,
+    }, onAnnotate)]),
+    el(ctx, 'td', {}, [artifactAnchor(ctx, view.run, artifact.path, artifact.rel_path || artifact.name, {
+      openPath: artifact.open_path,
+      servedPath: artifact.served_path,
+      identitySha256: artifact.identity_sha256,
+      servedSha256: artifact.served_sha256,
+      relocated: artifact.artifact_state === 'relocated',
+    })]),
+    el(ctx, 'td', {}, [tag(ctx, origin.label, origin.cls)]),
+    el(ctx, 'td', { cls: 'muted', text: attributed.join(', ') || '—' }),
+    el(ctx, 'td', { cls: 'num nowrap', text: bytes(ctx, artifact.bytes) }),
+    el(ctx, 'td', {}, [artifactStateTag(ctx, artifact)]),
+    el(ctx, 'td', { cls: 'muted', text: artifactExplanationText(ctx, artifact) }),
+  ])
+}
 
-  const body = el(ctx, 'tbody')
-  for (const artifact of shown) {
-    const origin = ORIGIN_TAG[artifact.origin] || ORIGIN_TAG.undeclared
-    const attributed = [...new Set(artifact.touched_by.map((touch) => touch.key))]
-    body.appendChild(el(ctx, 'tr', {}, [
-      el(ctx, 'td', {}, [annotateButton(ctx, view.run, {
-        kind: 'artifact', ref: artifact.path, label: artifact.rel_path || artifact.name,
-      }, onAnnotate)]),
-      el(ctx, 'td', {}, [artifactAnchor(ctx, view.run, artifact.path, artifact.rel_path || artifact.name, {
-        openPath: artifact.open_path,
-        identitySha256: artifact.identity_sha256,
-        relocated: artifact.artifact_state === 'relocated',
-      })]),
-      el(ctx, 'td', {}, [tag(ctx, origin.label, origin.cls)]),
-      el(ctx, 'td', { cls: 'muted', text: attributed.join(', ') || '—' }),
-      el(ctx, 'td', { cls: 'num nowrap', text: bytes(ctx, artifact.bytes) }),
-      el(ctx, 'td', {}, [artifactStateTag(ctx, artifact)]),
-      el(ctx, 'td', { cls: 'muted', text: artifactExplanationText(ctx, artifact) }),
-    ]))
-  }
-
-  box.appendChild(el(ctx, 'table', { cls: 'bounded-table artifact-table' }, [
+function artifactTable(ctx, body) {
+  return el(ctx, 'table', { cls: 'bounded-table artifact-table' }, [
     el(ctx, 'colgroup', {}, [
       el(ctx, 'col', { cls: 'col-annotate' }),
       el(ctx, 'col', { cls: 'col-path' }),
@@ -123,7 +117,19 @@ export function renderArtifacts(ctx, onAnnotate) {
       el(ctx, 'th', { cls: 'num', text: 'Bytes' }), el(ctx, 'th', { text: 'On disk' }), el(ctx, 'th', { text: 'Absence / impact' }),
     ])]),
     body,
-  ]))
+  ])
+}
+
+export function renderArtifacts(ctx, onAnnotate) {
+  const box = $(ctx, 'artifacts')
+  if (!box) return
+  clear(ctx, box)
+  const view = ctx.state.detail
+  const keep = ctx.state.artifactFilter
+  const shown = view.artifacts.filter((row) => keep.length === 0 || keep.includes(row.origin))
+  const body = el(ctx, 'tbody')
+  for (const artifact of shown) body.appendChild(artifactRow(ctx, view, artifact, onAnnotate))
+  box.appendChild(artifactTable(ctx, body))
   $(ctx, 'artcount').textContent = shown.length + ' of ' + view.artifact_totals.total + ' shown'
     + (view.artifact_scan.ran ? '' : ' (declared ledger only)')
 }

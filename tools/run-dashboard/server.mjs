@@ -460,6 +460,7 @@ function routeRun(res, { mainRoot }, skill, feature, runId) {
     artifacts: detail.artifacts,
     runDir: found.run_dir,
     confineFile: confineExistingFile,
+    sha256File: sha256ExistingFile,
   }) }
   return sendJson(res, 200, {
     detail: decoratedDetail,
@@ -500,6 +501,16 @@ function confineExistingFile(runDir, requested) {
   const real = confine(runDir, requested)
   if (!real) return null
   try { return statSync(real).isFile() ? real : null } catch { return null }
+}
+
+function sha256ExistingFile(path) {
+  try {
+    const { size } = statSync(path)
+    if (size > MAX_ARTIFACT_BYTES) return null
+    return createHash('sha256').update(readFileSync(path)).digest('hex')
+  } catch {
+    return null
+  }
 }
 
 // `diff`/`patch` are here for the raw change diffs phase 1 saves alongside its

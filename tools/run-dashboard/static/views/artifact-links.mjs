@@ -12,9 +12,15 @@ import { openArtifact } from './artifact-viewer.mjs'
 // behind a symlink (`/tmp` → `/private/tmp` on macOS) that comparison would
 // call an ordinary, un-relocated artifact "relocated" for spelling its own
 // path two ways.
-export function artifactAnchor(ctx, run, path, label, { openPath = null, identitySha256 = null, relocated = false } = {}) {
-  const servedPath = openPath || path
-  const query = new URLSearchParams({ skill: run.skill, feature: run.feature, run: run.run_id, path: servedPath })
+export function artifactAnchor(ctx, run, path, label, {
+  openPath = null,
+  servedPath = null,
+  identitySha256 = null,
+  servedSha256 = null,
+  relocated = false,
+} = {}) {
+  const targetPath = servedPath ?? openPath ?? path
+  const query = new URLSearchParams({ skill: run.skill, feature: run.feature, run: run.run_id, path: targetPath })
   return el(ctx, 'a', {
     text: label,
     title: path,
@@ -23,7 +29,8 @@ export function artifactAnchor(ctx, run, path, label, { openPath = null, identit
       path,
       identityPath: path,
       identitySha256,
-      servedPath,
+      servedPath: targetPath,
+      servedSha256,
       relocated,
     }, '/api/artifact?' + query.toString())) },
   })
@@ -70,7 +77,9 @@ export function artifactLink(ctx, run, artifact) {
   return el(ctx, 'li', {}, [
     artifactAnchor(ctx, run, artifact.path, artifact.name, {
       openPath: artifact.open_path,
+      servedPath: artifact.served_path,
       identitySha256: artifact.identity_sha256,
+      servedSha256: artifact.served_sha256,
       relocated: artifact.artifact_state === 'relocated',
     }),
     artifactStateTag(ctx, artifact),

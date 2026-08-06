@@ -68,8 +68,9 @@ export function $L3(ctx, artifact, status, servedSha, text) {
   const identityPath = artifact.identityPath ?? artifact.path
   const identitySha256 = artifact.identitySha256 ?? artifact.sha256 ?? null
   const servedPath = artifact.servedPath ?? artifact.path
+  const liveServedSha256 = servedSha ?? artifact.servedSha256 ?? null
   const relocated = artifact.relocated === true
-  const matches = !relocated && servedSha && identitySha256 ? servedSha === identitySha256 : null
+  const matches = !relocated && liveServedSha256 && identitySha256 ? liveServedSha256 === identitySha256 : null
 
   root.appendChild(el(ctx, 'div', { cls: 'sect' }, [
     el(ctx, 'div', { cls: 'sect-hd' }, [
@@ -86,7 +87,7 @@ export function $L3(ctx, artifact, status, servedSha, text) {
       ]),
       artifactViewerContent(ctx, ctx.state.detail && ctx.state.detail.run, artifact, status, text),
       el(ctx, 'div', { cls: 'viewer-ft' }, [
-        el(ctx, 'span', { text: 'sha256 on disk  ' + (servedSha || '—') }),
+        el(ctx, 'span', { text: 'sha256 on disk  ' + (liveServedSha256 || '—') }),
         el(ctx, 'span', { text: 'sha256 in report  ' + (identitySha256 || '—') }),
         matches === null ? null : tag(ctx, matches ? 'bytes match the report' : 'BYTES DIFFER FROM THE REPORT', matches ? 'green' : 'red'),
       ]),

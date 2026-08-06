@@ -142,9 +142,22 @@ test('the real BCIN-8194 L0 row keeps every column bounded and wraps its skills 
       const badges = [...table.querySelectorAll('.skill-badge')]
       return {
         doc: { scrollWidth: document.documentElement.scrollWidth, clientWidth: document.documentElement.clientWidth },
+        wrap: { scrollWidth: wrap.scrollWidth, clientWidth: wrap.clientWidth },
         wrapRect: wrap.getBoundingClientRect(),
         tableRect: table.getBoundingClientRect(),
-        headerRects: headers.map((h) => h.getBoundingClientRect()),
+        headers: headers.map((header) => {
+          const style = getComputedStyle(header)
+          const padding = Number.parseFloat(style.paddingTop) + Number.parseFloat(style.paddingBottom)
+          return {
+            text: header.textContent,
+            rect: header.getBoundingClientRect(),
+            clientWidth: header.clientWidth,
+            scrollWidth: header.scrollWidth,
+            contentLines: (header.clientHeight - padding) / Number.parseFloat(style.fontSize),
+            overflowWrap: style.overflowWrap,
+            wordBreak: style.wordBreak,
+          }
+        }),
         gateRect: headers[7].getBoundingClientRect(),
         skillsCellRect: skillsCell.getBoundingClientRect(),
         skillsCellLineHeight: Number.parseFloat(getComputedStyle(skillsCell).lineHeight) || 16,
@@ -158,8 +171,8 @@ test('the real BCIN-8194 L0 row keeps every column bounded and wraps its skills 
     // every declared header keeps a positive bounded box, and no skill badge
     // is clipped or forced to scroll within itself.
     expect(geometry.doc.scrollWidth, `document scrolls sideways at ${viewport.width}px`).toBe(geometry.doc.clientWidth)
-    expect(geometry.headerRects, `expected 8 header cells at ${viewport.width}px`).toHaveLength(8)
-    for (const rect of geometry.headerRects) expect(rect.width, `header has no width at ${viewport.width}px`).toBeGreaterThan(0)
+    expect(geometry.headers, `expected 8 header cells at ${viewport.width}px`).toHaveLength(8)
+    for (const header of geometry.headers) expect(header.rect.width, `header has no width at ${viewport.width}px`).toBeGreaterThan(0)
     for (const badge of geometry.badgeSizes) {
       expect(badge.scrollWidth, `a skill badge overflows itself at ${viewport.width}px`).toBeLessThanOrEqual(badge.clientWidth)
       expect(badge.scrollHeight, `a skill badge clips itself at ${viewport.width}px`).toBeLessThanOrEqual(badge.clientHeight)
@@ -170,7 +183,7 @@ test('the real BCIN-8194 L0 row keeps every column bounded and wraps its skills 
       // out to the right — and headers do not overlap each other.
       expect(geometry.tableRect.right, 'table right edge escapes .tbl-wrap').toBeLessThanOrEqual(geometry.wrapRect.right + 0.5)
       expect(geometry.tableRect.left, 'table left edge escapes .tbl-wrap').toBeGreaterThanOrEqual(geometry.wrapRect.left - 0.5)
-      const sorted = [...geometry.headerRects].sort((a, b) => a.left - b.left)
+      const sorted = geometry.headers.map(({ rect }) => rect).sort((a, b) => a.left - b.left)
       for (let index = 1; index < sorted.length; index += 1) {
         expect(sorted[index].left, 'two header cells overlap').toBeGreaterThanOrEqual(sorted[index - 1].right - 0.5)
       }
@@ -178,6 +191,18 @@ test('the real BCIN-8194 L0 row keeps every column bounded and wraps its skills 
       // Five badges do not fit on one line at desktop width — the Skills
       // cell must grow taller than a single computed line to hold them.
       expect(geometry.skillsCellRect.height, 'Skills cell stayed one line').toBeGreaterThan(geometry.skillsCellLineHeight)
+    } else {
+      // Mobile: the wrapper, not the document, owns the horizontal scroll.
+      // Header words must remain intact rather than stacking one letter per
+      // line under the generic bounded-cell `overflow-wrap:anywhere` rule.
+      expect(geometry.wrap.scrollWidth, 'mobile L0 wrapper does not expose its horizontal overflow')
+        .toBeGreaterThan(geometry.wrap.clientWidth)
+      for (const header of geometry.headers.filter(({ text }) => text)) {
+        expect(header.wordBreak, `${header.text} breaks inside words`).toBe('normal')
+        expect(header.overflowWrap, `${header.text} uses character-level emergency wrapping`).toBe('normal')
+        expect(header.scrollWidth, `${header.text} is clipped inside its track`).toBeLessThanOrEqual(header.clientWidth)
+        expect(header.contentLines, `${header.text} is letter-stacked vertically`).toBeLessThanOrEqual(2.5)
+      }
     }
   }
 })

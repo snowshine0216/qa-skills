@@ -239,6 +239,21 @@ describe('GET /api/run/:skill/:feature/:runId', () => {
     expect(phase5a.disposition_label).toMatch(/recovered on attempt 2 of 2/)
   })
 
+  it('exposes the complete artifact presentation contract for a present row', async () => {
+    const { detail } = (await get(`/api/run/${SKILL}/${FEATURE}/${RUN_ID}`)).json()
+    const identity = join(runDir, 'context', 'evidence.md')
+    const row = detail.artifacts.find((artifact) => artifact.path === identity)
+    const sha256 = createHash('sha256').update(ARTIFACT_BODY).digest('hex')
+
+    expect(row).toMatchObject({
+      identity_path: identity,
+      identity_sha256: sha256,
+      open_path: realpathSync(identity),
+      served_path: realpathSync(identity),
+      served_sha256: sha256,
+    })
+  })
+
   it('labels each phase from the skill\'s own committed phase legend', async () => {
     const { detail } = (await get(`/api/run/${SKILL}/${FEATURE}/${RUN_ID}`)).json()
     const phase4c = detail.phases.find((row) => row.stage === 'phase4c')
@@ -649,14 +664,17 @@ describe('canonical relocated artifacts open their confined physical bytes', () 
   })
   afterEach(() => rmSync(join(mainRoot, 'output', SKILL, RELOC_FEATURE), { recursive: true, force: true }))
 
-  it('decorates the canonical row with a confined open_path distinct from identity_path', async () => {
+  it('decorates the canonical row with distinct identity and confined served-byte provenance', async () => {
     const { detail } = (await get(`/api/run/${SKILL}/${RELOC_FEATURE}/${RELOC_RUN}`)).json()
     const row = detail.artifacts.find((artifact) => artifact.path === identityPath())
+    const servedSha256 = createHash('sha256').update(REJECTED_BODY).digest('hex')
 
     expect(row.artifact_state).toBe('relocated')
     expect(row.identity_path).toBe(identityPath())
     expect(row.open_path).toBe(realpathSync(relocatedTo()))
     expect(row.open_path).not.toBe(row.identity_path)
+    expect(row.served_path).toBe(row.open_path)
+    expect(row.served_sha256).toBe(servedSha256)
   })
 
   it('serves the relocated bytes when /api/artifact is asked for the decorated open_path', async () => {
@@ -675,11 +693,13 @@ describe('canonical relocated artifacts open their confined physical bytes', () 
     expect((await fetch(`${base}${identityQuery}`)).status).not.toBe(200)
   })
 
-  it('produces no open_path once the relocated destination is removed — never a link to bytes that are not there', async () => {
+  it('produces null open and served fields once the relocated destination is removed', async () => {
     rmSync(relocatedTo())
     const { detail } = (await get(`/api/run/${SKILL}/${RELOC_FEATURE}/${RELOC_RUN}`)).json()
     const row = detail.artifacts.find((artifact) => artifact.path === identityPath())
     expect(row.open_path).toBeNull()
+    expect(row.served_path).toBeNull()
+    expect(row.served_sha256).toBeNull()
   })
 
   // Production mutation this test would have caught: `roundArchival.mjs`

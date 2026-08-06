@@ -37,16 +37,19 @@ export function artifactOpenCandidate(artifact) {
 // `path`/`sha256` fields (never replacing them) so annotations — which are
 // keyed to `identity_path` — keep pointing at the canonical row regardless of
 // where its bytes are actually served from.
-export function decorateArtifactOpenPaths({ artifacts, runDir, confineFile }) {
+export function decorateArtifactOpenPaths({ artifacts, runDir, confineFile, sha256File = () => null }) {
   const rows = Array.isArray(artifacts) ? artifacts : []
   return rows.map((artifact) => {
     const candidate = artifactOpenCandidate(artifact)
     const openPath = candidate ? confineFile(runDir, candidate) : null
+    const servedSha256 = openPath ? sha256File(openPath) : null
     return {
       ...artifact,
       identity_path: artifact.path ?? null,
       identity_sha256: artifact.sha256 ?? null,
       open_path: openPath,
+      served_path: openPath,
+      served_sha256: servedSha256,
     }
   })
 }
