@@ -1,9 +1,11 @@
 # Stage 4 Evidence — Final Browser, Handoff, and Release Verification
 
-**Status:** Pre-merge evidence captured
+**Status:** Post-merge evidence captured
 **Base SHA:** `77e6ff5b03796ae220fa132e116f9a8c76621e72`
 **Branch:** `codex/knowledge-dashboard-regression-s4`
 **Branch head at evidence capture:** `2f9aefc0f23f71d5f53471bbb213c8fd0a2a58de`
+**Fetched merge SHA:** `32b973453a35a20824b6cb9c6a39d1ef06d63c04`
+**Provenance branch:** `codex/knowledge-dashboard-regression-s4-provenance`
 **URL:** `http://127.0.0.1:4319/`
 **Headed browser session:** `regression-s4`
 **QA runner:** `output/playwright/qa-run-XXa9Cw/qa-cli`
@@ -29,6 +31,9 @@
   `b31bd840dc69c3b0277f0a3248e7388d685d8829`. The handoff no longer reports its
   PR or merge as pending; it now records the fresh 94-test guarded-apply
   post-merge recheck.
+- Recovery PR #666 was fetched after merge as
+  `32b973453a35a20824b6cb9c6a39d1ef06d63c04`; the final focused fetched-merge
+  smoke is recorded below.
 
 ## Automated verification
 
@@ -38,6 +43,7 @@
 | `npx vitest run skills/strategy-knowledge/scripts/test/confluence-sync/releaseDiscovery.test.mjs skills/strategy-knowledge/scripts/test/confluence-sync/sourceAdapters.test.mjs skills/strategy-knowledge/scripts/test/confluence-sync/sync-lifecycle.test.mjs` | 0 | `3 files passed; 20 tests passed` |
 | `npx vitest run tools/knowledge-dashboard/test/syncRunRegistry.test.mjs tools/knowledge-dashboard/test/syncRunAdapter.test.mjs tools/knowledge-dashboard/test/readers.test.mjs tools/knowledge-dashboard/test/server.test.mjs` | 0 | `4 files passed; 57 tests passed` |
 | `git cat-file -t b31bd840dc69c3b0277f0a3248e7388d685d8829` plus `npx vitest run skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/test/evaluationPromotionApply.test.mjs` | 0 | Recorded Stage 5 merge object exists; `1 file passed; 94 tests passed` |
+| Fetched-merge smoke at `origin/main=32b973453a35a20824b6cb9c6a39d1ef06d63c04`: the three focused dashboard/sync commands from the recovery plan | 0 | Dashboard `47/47`; release/sync `20/20`; server/readers/registry `57/57`; `git diff --check` clean |
 | `npm test` | 0 | Vitest `1,584 files passed, 1 skipped; 18,799 tests passed, 12 skipped`; isolation `12 suites green`; Bats `153 passed`; cleanup `13 passed`; all four gates passed |
 | `git diff --check` | 0 | no output |
 
