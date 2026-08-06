@@ -14,8 +14,8 @@ function decision(state, action, reason) {
 }
 
 export function nextDynamicAction(state = {}) {
-  if (!completed(state, 'analyze')) return decision(state, 'analyze', 'mandatory evidence and risk synthesis has not run')
-  if (!completed(state, 'draft')) return decision(state, 'draft', 'mandatory plan drafting has not run')
+  if (!completed(state, 'analyze')) return decision(state, 'analyze', 'mandatory evidence and risk synthesis is required before continuing')
+  if (!completed(state, 'draft')) return decision(state, 'draft', 'mandatory plan drafting is required before continuing')
   const gaps = list(state.validation?.blocking_gaps)
   if (gaps.length === 0) return decision(state, 'complete', 'deterministic draft validation found no blocking gaps')
   if (!completed(state, 'review')) return decision(state, 'review', `deterministic validation found: ${gaps.join('; ')}`)

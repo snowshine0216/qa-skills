@@ -15,8 +15,8 @@ function decision(state, action, reason) {
 }
 
 export function nextAction(state = {}) {
-  if (!completed(state, 'analyze')) return decision(state, 'analyze', 'typed evidence analysis has not run')
-  if (!completed(state, 'draft')) return decision(state, 'draft', 'coverage-boilerplate drafting has not run')
+  if (!completed(state, 'analyze')) return decision(state, 'analyze', 'typed evidence analysis is required before continuing')
+  if (!completed(state, 'draft')) return decision(state, 'draft', 'coverage-boilerplate drafting is required before continuing')
   const gaps = list(state.validation?.blocking_gaps)
   if (gaps.length === 0) return decision(state, 'complete', 'draft satisfies structural, lens, journey, and traceability gates')
   if (!completed(state, 'review')) return decision(state, 'review', `deterministic validation found: ${gaps.join('; ')}`)
