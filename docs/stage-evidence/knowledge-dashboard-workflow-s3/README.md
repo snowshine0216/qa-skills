@@ -2,6 +2,8 @@
 
 This evidence set records the evaluation lifecycle on source commit `cdaa8ad873d332ecf4c86666a6a5c551e3ba8005` using the real Knowledge Ops dashboard in a headed Playwright session.
 
+It accompanies [Stage 3 PR #651](https://github.com/xuyin_mstr/qa-skills/pull/651). The complete repository gate passed at pre-delivery head `d7b3f69fba29614e2465c350fd6eb126379b7e49`; the manifest keeps that nonvisual verification head distinct from the exact visually captured source commit.
+
 ## Curated captures
 
 - `evaluation-lifecycle-desktop.png` — governed case lifecycle at 1440×1000 in the dark theme.

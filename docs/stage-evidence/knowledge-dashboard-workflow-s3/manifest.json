@@ -9,6 +9,11 @@
     "dashboard_url": "http://127.0.0.1:4327/",
     "node_version": "v25.8.1"
   },
+  "delivery": {
+    "pull_request_url": "https://github.com/xuyin_mstr/qa-skills/pull/651",
+    "verified_head_before_delivery_metadata": "d7b3f69fba29614e2465c350fd6eb126379b7e49",
+    "note": "The source commit above is the exact visually captured build. The verified head includes subsequent nonvisual durability hardening and passed the complete repository gate before this delivery-only metadata update."
+  },
   "browser": {
     "driver": "playwright-cli",
     "version": "0.1.17",
