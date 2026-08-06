@@ -34,6 +34,7 @@ export const createEvaluationLifecycleController = ({
   api, getState, setState, draw, activateModal, document, window, randomUUID,
   setTimer = setTimeout, clearTimer = clearTimeout, now = () => Date.now(), replayPolling = {},
   createAbortController = () => new AbortController(),
+  copyText = value => globalThis.navigator.clipboard.writeText(value),
 }) => {
   let replayRequest = null
   let promotionRequest = null
@@ -206,6 +207,21 @@ export const createEvaluationLifecycleController = ({
       if (decisionRequest === request) decisionRequest = null
     } catch (error) { if (stillCurrent(modal.instanceId)) patch({ pendingAction: '', error: errorMessage(error) }) }
   }
+  const copyApplyCommand = async button => {
+    const modal = getState().modalStack.at(-1)
+    const promotion = modal.promotions.find(value => value.promotion_id === button.dataset.promotionId)
+    if (!promotion?.apply_command || promotion.status !== 'approved') {
+      patch({ applyCopyStatus: 'This apply command is stale or unavailable. Refresh the case.' })
+      return
+    }
+    patch({ applyCopyStatus: 'Copying apply command…' })
+    try {
+      await copyText(promotion.apply_command)
+      if (stillCurrent(modal.instanceId)) patch({ applyCopyStatus: 'Apply command copied.' })
+    } catch (error) {
+      if (stillCurrent(modal.instanceId)) patch({ applyCopyStatus: `Unable to copy apply command: ${errorMessage(error)}` })
+    }
+  }
   const updateDraft = (key, value) => {
     const modal = getState().modalStack.at(-1)
     const draft = key === 'suite' && !modal.editing
@@ -216,7 +232,7 @@ export const createEvaluationLifecycleController = ({
     else setState(replaceTop(getState(), next))
     return next.canSave
   }
-  return Object.freeze({ showCase, showSavedDraft, showDraft, reviseDraft, saveDraft, replay, promote, decide,
+  return Object.freeze({ showCase, showSavedDraft, showDraft, reviseDraft, saveDraft, replay, promote, decide, copyApplyCommand,
     updateDraft,
     updateReviewReason: value => patch({ reviewReason: value, reviewError: '' }),
   })

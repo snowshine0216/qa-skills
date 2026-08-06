@@ -100,6 +100,11 @@ const validateRecords = ({ packet, decision, draft, replays, promotionId }) => {
   let approval
   if (decision !== null) exactEnvelope(decision, DECISION_KEYS, 'Promotion decision')
   try { approval = validatePromotionDecision(decision, packet, promotionId) } catch (error) { invalid(error.message) }
+  if (approval && approval.decision !== 'approved') {
+    failure('PROMOTION_DECISION_TERMINAL', `Evaluation promotion is terminally ${approval.decision}; approved decision required`, {
+      promotion_id: packet.promotion_id,
+    })
+  }
   if (approval?.decision !== 'approved' || approval.application_state !== 'pending-apply') {
     invalid('Evaluation promotion must have one terminal approved decision')
   }

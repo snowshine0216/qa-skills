@@ -129,8 +129,18 @@ export const createEvaluationPromotionApplyAttempt = async ({ stateRoot, prepare
 
 export const readEvaluationPromotionApplyAttemptEntries = async stateRoot => {
   const roots = evaluationPromotionApplyRoots(stateRoot)
-  await ensureRealDirectory(roots.attempts)
-  const names = (await readdir(roots.attempts)).filter(name => name.endsWith('.jsonl')).toSorted()
+  let names
+  try {
+    const entry = await lstat(roots.attempts)
+    if (entry.isSymbolicLink() || !entry.isDirectory() || await realpath(roots.attempts) !== resolve(roots.attempts)) {
+      failure('Evaluation promotion attempt root is redirected or unsafe')
+    }
+    names = (await readdir(roots.attempts)).filter(name => name.endsWith('.jsonl')).toSorted()
+  } catch (error) {
+    if (error.code === 'ENOENT') return Object.freeze([])
+    if (error instanceof EvaluationPromotionApplyError) throw error
+    failure('Unable to list evaluation promotion attempt journals', { reason: error.message })
+  }
   return Promise.all(names.map(async name => {
     const first = await readFirstRecord(join(roots.attempts, name))
     const prepared = {

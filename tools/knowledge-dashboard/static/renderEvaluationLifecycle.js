@@ -15,9 +15,38 @@ const replayHistory = replays => replays.length
   ? `<section class="lifecycle-section"><div class="section-heading"><h3>Persisted replay evidence</h3>${badge(`${replays.length} runs`)}</div><div class="evaluation-replay-list">${replays.map(replayCard).join('')}</div></section>`
   : `<section class="lifecycle-section empty-lifecycle"><h3>Persisted replay evidence</h3><p>No replay has been persisted for this case yet.</p></section>`
 
+const applicationCopy = promotion => {
+  if (promotion.application_state === 'active') return Object.freeze({
+    heading: 'Authoritative governed digest observed', tone: 'good', className: 'active',
+    detail: 'The proposed definition digest now exists in the authoritative governed suite.',
+  })
+  if (promotion.application_state === 'applied-to-worktree') return Object.freeze({
+    heading: 'Applied to a feature worktree, not authoritative', tone: '', className: 'applied-to-worktree',
+    detail: 'The durable apply attempt is complete. Active remains false until the authoritative governed digest is observed after merge and reconciliation.',
+  })
+  return Object.freeze({
+    heading: promotion.apply_attempt ? 'Apply recovery required' : 'Approved, awaiting apply',
+    tone: 'warn', className: 'pending-apply',
+    detail: 'Approval records pending apply; it does not change the governed corpus.',
+  })
+}
+
+const applyCommand = (promotion, modal) => {
+  if (!promotion.apply_command) return ''
+  const statusId = `evaluation-apply-copy-status-${promotion.promotion_id}`
+  return `<div class="evaluation-apply-command"><p class="eyebrow">OPERATOR COMMAND</p><code>${escapeHtml(promotion.apply_command)}</code><button data-action="copy-evaluation-apply-command" data-promotion-id="${escapeHtml(promotion.promotion_id)}" aria-describedby="${escapeHtml(statusId)}">Copy apply command</button><p id="${escapeHtml(statusId)}" role="status" aria-live="polite">${escapeHtml(modal.applyCopyStatus ?? '')}</p></div>`
+}
+
+const approvedPromotion = (promotion, modal) => {
+  const copy = applicationCopy(promotion)
+  const recovery = promotion.apply_attempt?.recovery_guidance
+    ? `<p class="apply-recovery">${escapeHtml(promotion.apply_attempt.recovery_guidance)}</p>` : ''
+  return `<section class="promotion-review ${copy.className}"><div>${badge(promotion.application_label, copy.tone)}<h3>${escapeHtml(copy.heading)}</h3></div><p>${escapeHtml(copy.detail)}</p>${recovery}<p>Apply writes only the operator-supplied feature worktree.</p><p>Active appears only after the authoritative governed digest is observed.</p>${applyCommand(promotion, modal)}</section>`
+}
+
 const promotionReview = (promotion, modal, draft) => {
   if (!promotion) return ''
-  if (promotion.status === 'approved') return `<section class="promotion-review pending-apply"><div>${badge('Pending apply', 'warn')}<h3>Approved, not active</h3></div><p>Guarded apply tooling is unavailable until installed. Approval does not change the governed definition.</p><code>${escapeHtml(promotion.promotion_id)}</code></section>`
+  if (promotion.status === 'approved') return approvedPromotion(promotion, modal)
   if (['rejected', 'changes-requested'].includes(promotion.status)) return `<section class="promotion-review"><div>${badge(sentenceLabel(promotion.status), 'warn')}<h3>Terminal review recorded</h3></div><p>This draft remains inactive and the governed definition is unchanged.</p>${draft.is_latest === false ? '' : `<button data-action="revise-evaluation-draft" data-draft-id="${escapeHtml(draft.draft_id)}" ${modal.pendingAction ? 'disabled' : ''}>Revise draft</button>`}</section>`
   const binding = `data-promotion-id="${escapeHtml(promotion.promotion_id)}" data-draft-id="${escapeHtml(promotion.draft_id)}" data-expected-promotion-digest="${escapeHtml(promotion.promotion_digest)}"`
   return `<section class="promotion-review"><div>${badge('Proposed')}<h3>Promotion review</h3></div><p>Review is terminal. Approval records pending apply; it does not activate this definition.</p>

@@ -454,6 +454,44 @@ describe('evaluation lifecycle async modal ownership', () => {
     expectUnchanged(subject, baseline, focusCalls)
   })
 
+  it('copies only the apply command bound to the visible promotion and reports status accessibly', async () => {
+    const copyText = vi.fn(async () => {})
+    const promotion = {
+      promotion_id: 'promotion-visible', draft_id: 'draft-1', status: 'approved',
+      apply_command: "node apply --promotion 'promotion-visible'",
+    }
+    const subject = harness({
+      modal: lifecycle({ promotions: [promotion] }), api: {}, controllerOptions: { copyText },
+    })
+
+    await subject.controller.copyApplyCommand({ dataset: { promotionId: promotion.promotion_id } })
+
+    expect(copyText).toHaveBeenCalledWith(promotion.apply_command)
+    expect(subject.state().modalStack.at(-1)).toMatchObject({ applyCopyStatus: 'Apply command copied.' })
+  })
+
+  it('does not copy a stale command or attach a completed copy response to another modal', async () => {
+    const copy = deferred()
+    const copyText = vi.fn(() => copy.promise)
+    const promotion = {
+      promotion_id: 'promotion-visible', draft_id: 'draft-1', status: 'approved',
+      apply_command: "node apply --promotion 'promotion-visible'",
+    }
+    const subject = harness({
+      modal: lifecycle({ promotions: [promotion] }), api: {}, controllerOptions: { copyText },
+    })
+
+    await subject.controller.copyApplyCommand({ dataset: { promotionId: 'promotion-stale' } })
+    expect(copyText).not.toHaveBeenCalled()
+    expect(subject.state().modalStack.at(-1).applyCopyStatus).toContain('stale')
+
+    const pending = subject.controller.copyApplyCommand({ dataset: { promotionId: promotion.promotion_id } })
+    const baseline = subject.replace({ id: 'artifact', instanceId: 'replacement-copy' })
+    copy.resolve()
+    await pending
+    expect(subject.state()).toBe(baseline)
+  })
+
   it('reuses decision request identity only for an unchanged failed semantic intent', async () => {
     const randomUUID = vi.fn()
       .mockReturnValueOnce('decision-request-1')

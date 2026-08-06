@@ -152,6 +152,7 @@ node.addEventListener('click', event => {
   if (action === 'replay-evaluation') return evaluationLifecycleController.replay(button)
   if (action === 'propose-evaluation-draft') return evaluationLifecycleController.promote(button)
   if (action === 'decide-evaluation-promotion') return evaluationLifecycleController.decide(button)
+  if (action === 'copy-evaluation-apply-command') return evaluationLifecycleController.copyApplyCommand(button)
   if (action === 'open-retrieval-feedback') return supportModalController.showRetrievalFeedback(button, button.dataset.id)
   if (action === 'submit-retrieval-feedback') return supportModalController.submitRetrievalFeedback()
   if (action === 'submit-artifact-feedback') return artifactController.submitFeedback()
