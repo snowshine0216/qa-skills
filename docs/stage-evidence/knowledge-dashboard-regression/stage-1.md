@@ -3,9 +3,9 @@
 **Status:** Final pre-merge evidence captured
 **Base SHA:** `183e67bca342a79803092654747d5d5f4d0f0ed9`
 **Branch:** `codex/knowledge-dashboard-regression-s1`
-**Application head at final evidence capture:** `3d585bbd99327b56b149243651a5125d995a1f76`
+**Application head at final evidence capture:** `6a8291c67cdd32ec008a19129b7e64b743588ec8`
 **URL:** `http://127.0.0.1:4319/`
-**Headed browser session:** `regressionfinal3` (available and used)
+**Headed browser session:** `regressionfinal4` (available and used)
 **QA runner:** `output/playwright/qa-run-XXa9Cw/qa-cli`
 **Tracked manifest:** this file (`docs/stage-evidence/knowledge-dashboard-regression/stage-1.md`)
 
@@ -70,6 +70,19 @@ Observed final state:
 | `output/playwright/qa-run-XXa9Cw/evidence/.playwright-cli/console-2026-08-06T16-36-11-853Z.log` | `7e90b9f2fa6db23d3fd53c54951762407b3061ce37bb56a50c1eacc69017c14b` |
 
 ## Concerns
+
+## Post-review P2 evidence refresh
+
+- Commit `6a8291c67cdd32ec008a19129b7e64b743588ec8` now returns required inventory state before optional diagnostics settle; the controller regression covers the latency boundary.
+- A fresh headed Home capture at `#/inventory` still shows `Knowledge inventory`, 74 operator artifacts, and the expected degraded diagnostic state. A fresh Glossary navigation at `#/glossary` still shows `Company glossary`.
+- The fresh Home capture reported exactly one expected HTTP 500 console error from the fail-closed evaluation-promotions endpoint and zero warnings.
+
+| File | SHA-256 |
+|---|---|
+| `output/playwright/knowledge-dashboard-regression/stage-1/home-postfix.png` | `1f81bc07b556e4753efeef1bebe069f5f3176255333892f8693834bbf3e49572` |
+| `output/playwright/knowledge-dashboard-regression/stage-1/home-postfix.yml` | `3d9ee0d76e39ff5dab8afc4286d22774ef1a0e6d160deaed01540adcda39e060` |
+| `output/playwright/knowledge-dashboard-regression/stage-1/glossary-postfix.yml` | `432ee6e2b26acca03c59ad6ae3021a5e698b537c063f5f63d6488f7e195e38aa` |
+| `output/playwright/qa-run-XXa9Cw/evidence/.playwright-cli/console-2026-08-06T16-55-01-632Z.log` | `e8fc457a97e5d738f2179291409e2ce1887e334fb45862a1469f67c3abf4380c` |
 
 - The promotion endpoint remains intentionally fail-closed and currently returns HTTP 500 for the corrupt historical packet; this is the expected degraded diagnostic, not a server-side validation bypass. No server or validation code changed in application commit `4e108a462995633d43e759b9ecb9ae2d9643c75d`.
 - The complete-count state is covered by the controller retry regression and app-visible retry regression; the live fixture remains degraded because the server endpoint is intentionally failing.
