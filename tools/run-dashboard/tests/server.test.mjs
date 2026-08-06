@@ -25,7 +25,7 @@
 // process actually listens; the in-process tests exercise the routes.
 import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach } from 'vitest'
 import { spawnSync } from 'node:child_process'
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, readdirSync, rmSync, symlinkSync, utimesSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, readdirSync, realpathSync, rmSync, symlinkSync, utimesSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { createServer as createHttpServer, request as httpRequest } from 'node:http'
 import { tmpdir } from 'node:os'
@@ -414,34 +414,45 @@ describe('GET /api/artifact', () => {
     expect(readFileSync(join(runDir, 'context', 'evidence.md'), 'utf8')).toBe(ARTIFACT_BODY)
   })
 
-  it('refuses to serve JSON artifacts containing persisted credentials', async () => {
+  // The approved product decision (design §3.2) is to serve credential-bearing
+  // artifacts raw, locally, rather than refuse them: this is a localhost
+  // operator tool, and `coverage_spine.json` was unreadable through the
+  // dashboard for exactly the reason these three tests used to assert. What
+  // still stands between a request and the bytes is confinement, the size cap,
+  // `nosniff`, and `no-store` — never a content scan.
+  it('serves a JSON artifact shaped like a credential dump, raw and exact', async () => {
     const sensitive = join(mainRoot, 'output', SKILL, FEATURE, 'runs', RUN_ID, 'profiles_snapshot.json')
-    writeFileSync(sensitive, JSON.stringify({ profiles: { default: { password: 'do-not-serve' } } }))
+    const body = JSON.stringify({ profiles: { default: { password: 'do-not-serve' } } })
+    writeFileSync(sensitive, body)
     try {
-      const response = await get(query('profiles_snapshot.json'))
-      expect(response.status).toBe(403)
-      expect(response.json().error).toBe('SENSITIVE_ARTIFACT')
-      expect(response.text).not.toContain('do-not-serve')
+      const response = await fetch(`${base}${query('profiles_snapshot.json')}`)
+      expect(response.status).toBe(200)
+      expect(await response.text()).toBe(body)
+      expect(response.headers.get('x-artifact-sha256')).toBe(createHash('sha256').update(body).digest('hex'))
+      expect(response.headers.get('x-content-type-options')).toBe('nosniff')
+      expect(response.headers.get('cache-control')).toBe('no-store')
     } finally {
       rmSync(sensitive, { force: true })
     }
   })
 
-  it('refuses JSONL and generic text artifacts containing inventory credential values', async () => {
+  it('serves JSONL and generic text artifacts containing inventory credential values, raw and exact', async () => {
     const inventoryDir = join(mainRoot, 'environments', 'tec-l-test', 'inventory')
     const secret = 'inventory-secret-sentinel'
     mkdirSync(inventoryDir, { recursive: true })
     writeFileSync(join(inventoryDir, 'users.json'), JSON.stringify({ objects: [{ username: 'lane-1', password: secret }] }))
     const jsonl = join(runDir, 'trace-secret.jsonl')
     const prompt = join(runDir, 'creator-secret.prompt')
-    writeFileSync(jsonl, `${JSON.stringify({ detail: secret })}\n`)
-    writeFileSync(prompt, `generic field accidentally contains ${secret}\n`)
+    const jsonlBody = `${JSON.stringify({ detail: secret })}\n`
+    const promptBody = `generic field accidentally contains ${secret}\n`
+    writeFileSync(jsonl, jsonlBody)
+    writeFileSync(prompt, promptBody)
     try {
-      for (const path of ['trace-secret.jsonl', 'creator-secret.prompt']) {
-        const response = await get(query(path))
-        expect(response.status).toBe(403)
-        expect(response.json().error).toBe('SENSITIVE_ARTIFACT')
-        expect(response.text).not.toContain(secret)
+      for (const [path, body] of [['trace-secret.jsonl', jsonlBody], ['creator-secret.prompt', promptBody]]) {
+        const response = await fetch(`${base}${query(path)}`)
+        expect(response.status, path).toBe(200)
+        expect(await response.text(), path).toBe(body)
+        expect(response.headers.get('x-artifact-sha256'), path).toBe(createHash('sha256').update(body).digest('hex'))
       }
     } finally {
       rmSync(join(mainRoot, 'environments'), { recursive: true, force: true })
@@ -450,17 +461,49 @@ describe('GET /api/artifact', () => {
     }
   })
 
-  it('refuses an unknown plain-text credential assignment without echoing its value', async () => {
+  it('serves a plain-text credential assignment raw, with rendered Markdown still using no-store', async () => {
     const secret = 'previously-unknown-value'
     const artifact = join(runDir, 'unknown-secret.log')
-    writeFileSync(artifact, `password: ${secret}\n`)
+    const body = `password: ${secret}\n`
+    writeFileSync(artifact, body)
     try {
-      const response = await get(query('unknown-secret.log'))
-      expect(response.status).toBe(403)
-      expect(response.json().error).toBe('SENSITIVE_ARTIFACT')
-      expect(response.text).not.toContain(secret)
+      const response = await fetch(`${base}${query('unknown-secret.log')}`)
+      expect(response.status).toBe(200)
+      expect(await response.text()).toBe(body)
+      expect(response.headers.get('cache-control')).toBe('no-store')
     } finally {
       rmSync(artifact, { force: true })
+    }
+  })
+
+  it('renders a credential-bearing Markdown artifact through the safe adapter, still with no-store', async () => {
+    const artifact = join(runDir, 'coverage_spine_notes.md')
+    const secret = 'md-embedded-secret'
+    const body = `# notes\n\npassword: ${secret}\n`
+    writeFileSync(artifact, body, 'utf8')
+    try {
+      const response = await fetch(`${base}${query('coverage_spine_notes.md')}&view=rendered`)
+      expect(response.status).toBe(200)
+      expect(response.headers.get('cache-control')).toBe('no-store')
+      const rendered = await response.json()
+      expect(rendered.raw).toContain(secret)
+    } finally {
+      rmSync(artifact, { force: true })
+    }
+  })
+
+  // Removing the credential scan must not have removed the boundary that
+  // actually protects this tool: a request whose bytes never touched THIS run
+  // directory is still refused, whatever they contain.
+  it('still refuses a credential-shaped file outside the run directory, unserved and unread', async () => {
+    const outside = join(mainRoot, 'output', SKILL, FEATURE, 'runs', 'other-secret.json')
+    writeFileSync(outside, JSON.stringify({ password: 'outside-the-run' }))
+    try {
+      const response = await get(query('../other-secret.json'))
+      expect(response.status).toBe(403)
+      expect(response.json().error).toBe('OUTSIDE_RUN_DIR')
+    } finally {
+      rmSync(outside, { force: true })
     }
   })
 
@@ -575,6 +618,88 @@ describe('GET /api/artifact', () => {
     const names = response.rawHeaders.filter((value, index) => index % 2 === 0 && value.toLowerCase() === 'x-content-type-options')
 
     expect(names).toHaveLength(1)
+  })
+})
+
+// The canonical `review_delta_..._phase5a_r1.md` row is marked
+// relocated/rejected in the ledger, but its bytes live only at the
+// timestamped `.rejected-*` destination. `/api/run` decorates the canonical
+// row with a confined `open_path`; `/api/artifact` then re-confines whatever
+// path it is given, so the two routes agree end to end (design §3.3).
+describe('canonical relocated artifacts open their confined physical bytes', () => {
+  const RELOC_FEATURE = 'BCIN-8194'
+  const RELOC_RUN = '20260804T121337Z-20db7926'
+  const relocRunDir = () => join(mainRoot, 'output', SKILL, RELOC_FEATURE, 'runs', RELOC_RUN)
+  const identityPath = () => join(relocRunDir(), 'context', 'review_delta_BCIN-8194_phase5a_r1.md')
+  const relocatedTo = () => `${identityPath()}.rejected-20260804_160841Z`
+  const REJECTED_BODY = '# rejected round 1\n\nreviewer notes stay legible after archival.\n'
+
+  beforeEach(() => {
+    mkdirSync(join(relocRunDir(), 'context'), { recursive: true })
+    writeFileSync(relocatedTo(), REJECTED_BODY, 'utf8')
+    writeFileSync(join(relocRunDir(), 'run.json'), JSON.stringify({ run_id: RELOC_RUN, version_at_start: '0.16.12.0' }), 'utf8')
+    writeFileSync(join(relocRunDir(), 'trace.jsonl'), [
+      { schema_version: 1, kind: 'stage', ts: '2026-08-04T16:08:40.000Z', run_id: null, stage: 'phase5a', attempt: 1, lifecycle: 'open', reason: null, error: null },
+      {
+        schema_version: 1, kind: 'io', ts: '2026-08-04T16:08:41.000Z', run_id: null, stage: 'phase5a', attempt: 1,
+        direction: 'out', path: identityPath(), sha256: null, bytes: null, declared: true, present: false, relocated_to: relocatedTo(),
+      },
+      { schema_version: 1, kind: 'stage', ts: '2026-08-04T16:08:42.000Z', run_id: null, stage: 'phase5a', attempt: 1, lifecycle: 'close', reason: null, error: null },
+    ].map((row) => JSON.stringify(row)).join('\n') + '\n', 'utf8')
+  })
+  afterEach(() => rmSync(join(mainRoot, 'output', SKILL, RELOC_FEATURE), { recursive: true, force: true }))
+
+  it('decorates the canonical row with a confined open_path distinct from identity_path', async () => {
+    const { detail } = (await get(`/api/run/${SKILL}/${RELOC_FEATURE}/${RELOC_RUN}`)).json()
+    const row = detail.artifacts.find((artifact) => artifact.path === identityPath())
+
+    expect(row.artifact_state).toBe('relocated')
+    expect(row.identity_path).toBe(identityPath())
+    expect(row.open_path).toBe(realpathSync(relocatedTo()))
+    expect(row.open_path).not.toBe(row.identity_path)
+  })
+
+  it('serves the relocated bytes when /api/artifact is asked for the decorated open_path', async () => {
+    const { detail } = (await get(`/api/run/${SKILL}/${RELOC_FEATURE}/${RELOC_RUN}`)).json()
+    const row = detail.artifacts.find((artifact) => artifact.path === identityPath())
+
+    const openQuery = `/api/artifact?skill=${SKILL}&feature=${RELOC_FEATURE}&run=${RELOC_RUN}&path=${encodeURIComponent(row.open_path)}`
+    const response = await fetch(`${base}${openQuery}`)
+    expect(response.status).toBe(200)
+    expect(await response.text()).toBe(REJECTED_BODY)
+
+    // The stale canonical path no longer exists — asking for IT directly
+    // never serves 200, which is exactly why the row needed its own
+    // open_path rather than reusing `identity_path` for the link.
+    const identityQuery = `/api/artifact?skill=${SKILL}&feature=${RELOC_FEATURE}&run=${RELOC_RUN}&path=${encodeURIComponent(identityPath())}`
+    expect((await fetch(`${base}${identityQuery}`)).status).not.toBe(200)
+  })
+
+  it('produces no open_path once the relocated destination is removed — never a link to bytes that are not there', async () => {
+    rmSync(relocatedTo())
+    const { detail } = (await get(`/api/run/${SKILL}/${RELOC_FEATURE}/${RELOC_RUN}`)).json()
+    const row = detail.artifacts.find((artifact) => artifact.path === identityPath())
+    expect(row.open_path).toBeNull()
+  })
+
+  // Production mutation this test would have caught: `roundArchival.mjs`
+  // appends `.rejected-<timestamp>` AFTER the original extension, so the
+  // physical file's own name no longer ends in `.md`. Classifying it by that
+  // name alone served it as `application/octet-stream` and silently broke the
+  // client's rendered-Markdown negotiation (`readMarkdownResponse` rejects
+  // that Content-Type) for every relocated Markdown artifact — caught only by
+  // driving a real browser through S1-E4, not by any narrower unit test.
+  it('still recognizes the relocated bytes as Markdown despite the archival suffix', async () => {
+    const openQuery = `/api/artifact?skill=${SKILL}&feature=${RELOC_FEATURE}&run=${RELOC_RUN}&path=${encodeURIComponent(relocatedTo())}`
+
+    const raw = await fetch(`${base}${openQuery}`)
+    expect(raw.status).toBe(200)
+    expect(raw.headers.get('content-type')).toBe('text/plain; charset=utf-8')
+
+    const rendered = await fetch(`${base}${openQuery}&view=rendered`)
+    expect(rendered.status).toBe(200)
+    expect(rendered.headers.get('content-type')).toBe('application/json; charset=utf-8')
+    expect(await rendered.json()).toMatchObject({ kind: 'markdown', raw: REJECTED_BODY })
   })
 })
 
@@ -1219,6 +1344,12 @@ describe('which report you are looking at', () => {
       expect(body.detail.artifacts.find((row) => row.path === sourcePath)).toMatchObject({
         artifact_state: 'relocated', relocated_to: relocatedTo, missing: false,
       })
+      // The canonical row keeps its identity fields AND gets a server-confined
+      // open_path pointing at the physical, timestamped destination — the
+      // whole point of decorateArtifactOpenPaths (design §3.3).
+      const relocatedRow = body.detail.artifacts.find((row) => row.path === sourcePath)
+      expect(relocatedRow.identity_path).toBe(sourcePath)
+      expect(relocatedRow.open_path).toBe(realpathSync(relocatedTo))
       expect(body.detail.phases.find((row) => row.stage === 'phase5a').attempts[0].artifact_counts)
         .toMatchObject({ declared_out: 1, missing_out: 0 })
       expect(body.detail.metrics.find((row) => row.id === 'artifacts_missing'))
@@ -1229,6 +1360,9 @@ describe('which report you are looking at', () => {
       expect(deleted.detail.artifacts.find((row) => row.path === sourcePath)).toMatchObject({
         artifact_state: 'missing_required', relocation_present: false, missing: true,
       })
+      // Once the physical destination is gone, the row is non-openable —
+      // never a link to bytes that used to be there.
+      expect(deleted.detail.artifacts.find((row) => row.path === sourcePath).open_path).toBeNull()
       expect(deleted.detail.metrics.find((row) => row.id === 'artifacts_missing'))
         .toMatchObject({ measurable: true, value: 1 })
       expect(deleted.detail.completeness).toMatchObject({ verdict: 'fail', evaluated: true })
@@ -1274,6 +1408,7 @@ describe('which report you are looking at', () => {
         relocation_present: false,
         missing: true,
       })
+      expect(body.detail.artifacts.find((row) => row.path === sourcePath).open_path).toBeNull()
       expect(body.detail.metrics.find((row) => row.id === 'artifacts_missing'))
         .toMatchObject({ measurable: true, value: 1 })
       expect(body.detail.completeness).toMatchObject({ verdict: 'fail', evaluated: true })

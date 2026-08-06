@@ -34,6 +34,19 @@ table.findings-table .col-artifact{width:20%}
 table.metrics-table .col-metric{width:45%}
 table.metrics-table .col-value{width:55%}
 
+/* The L0 feature board. Weighted toward Feature and Skills — the two columns
+   with the widest real content — while every other declared column still
+   keeps a fixed, non-zero share instead of being sized by whatever the
+   longest Skills cell contains. */
+table.l0-table .col-dot{width:20px}
+table.l0-table .col-feature{width:16%}
+table.l0-table .col-skills{width:30%}
+table.l0-table .col-runs{width:8%}
+table.l0-table .col-population{width:10%}
+table.l0-table .col-status{width:14%}
+table.l0-table .col-notes{width:10%}
+table.l0-table .col-gate{width:12%}
+
 /* The agent-file tables (prompts in, subagent outputs out). Tighter than the
    L1 tables — these sit inside an already-indented phase card, and the file
    column has to keep a long basename on one line without pushing the card

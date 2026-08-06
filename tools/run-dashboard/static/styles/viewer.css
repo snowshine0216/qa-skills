@@ -1,7 +1,9 @@
 .viewer{border:1px solid var(--rule-hi);background:var(--ink)}
 .viewer-hd{display:flex;align-items:center;gap:10px;padding:8px 12px;border-bottom:1px solid var(--rule);
   background:var(--panel2);flex-wrap:wrap}
+.viewer-hd .path-block{display:flex;flex-direction:column;gap:2px;min-width:0}
 .viewer-hd .path{color:var(--cyan);font-size:11px;word-break:break-all}
+.viewer-hd .path-served{color:var(--amber)}
 .viewer-hd .meta{color:var(--dimmer);font-size:10px}
 .viewer-bd{max-height:560px;overflow:auto;padding:14px 16px;font-size:11px;line-height:1.75;white-space:pre-wrap;word-break:break-word}
 .viewer-ft{padding:7px 12px;border-top:1px solid var(--rule);color:var(--dimmer);font-size:10px;display:flex;gap:14px;align-items:center;flex-wrap:wrap}

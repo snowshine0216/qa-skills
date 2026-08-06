@@ -95,7 +95,11 @@ export function renderArtifacts(ctx, onAnnotate) {
       el(ctx, 'td', {}, [annotateButton(ctx, view.run, {
         kind: 'artifact', ref: artifact.path, label: artifact.rel_path || artifact.name,
       }, onAnnotate)]),
-      el(ctx, 'td', {}, [artifactAnchor(ctx, view.run, artifact.path, artifact.rel_path || artifact.name)]),
+      el(ctx, 'td', {}, [artifactAnchor(ctx, view.run, artifact.path, artifact.rel_path || artifact.name, {
+        openPath: artifact.open_path,
+        identitySha256: artifact.identity_sha256,
+        relocated: artifact.artifact_state === 'relocated',
+      })]),
       el(ctx, 'td', {}, [tag(ctx, origin.label, origin.cls)]),
       el(ctx, 'td', { cls: 'muted', text: attributed.join(', ') || '—' }),
       el(ctx, 'td', { cls: 'num nowrap', text: bytes(ctx, artifact.bytes) }),

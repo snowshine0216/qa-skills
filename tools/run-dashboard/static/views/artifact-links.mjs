@@ -3,12 +3,29 @@ import { el, tag } from '../core/dom.mjs'
 import { bytes } from '../core/format.mjs'
 import { openArtifact } from './artifact-viewer.mjs'
 
-export function artifactAnchor(ctx, run, path, label) {
-  const query = new URLSearchParams({ skill: run.skill, feature: run.feature, run: run.run_id, path })
+// `path` is the canonical identity path — the annotation and provenance key.
+// `openPath` (design §3.3) is the server-confined physical target to actually
+// fetch; it defaults to `path` so every existing caller keeps fetching what it
+// names. `relocated` is an explicit flag, NOT inferred from `openPath !==
+// path`: `decorateArtifactOpenPaths` realpaths every open_path, including a
+// present row's own canonical path, so on a host where the run tree sits
+// behind a symlink (`/tmp` → `/private/tmp` on macOS) that comparison would
+// call an ordinary, un-relocated artifact "relocated" for spelling its own
+// path two ways.
+export function artifactAnchor(ctx, run, path, label, { openPath = null, identitySha256 = null, relocated = false } = {}) {
+  const servedPath = openPath || path
+  const query = new URLSearchParams({ skill: run.skill, feature: run.feature, run: run.run_id, path: servedPath })
   return el(ctx, 'a', {
     text: label,
     title: path,
-    on: { click: loud(ctx, () => openArtifact(ctx, { name: label, path }, '/api/artifact?' + query.toString())) },
+    on: { click: loud(ctx, () => openArtifact(ctx, {
+      name: label,
+      path,
+      identityPath: path,
+      identitySha256,
+      servedPath,
+      relocated,
+    }, '/api/artifact?' + query.toString())) },
   })
 }
 
@@ -51,7 +68,11 @@ export function artifactExplanationText(ctx, artifact) {
 export function artifactLink(ctx, run, artifact) {
   const explanation = artifactApplicabilityText(ctx, artifact)
   return el(ctx, 'li', {}, [
-    artifactAnchor(ctx, run, artifact.path, artifact.name),
+    artifactAnchor(ctx, run, artifact.path, artifact.name, {
+      openPath: artifact.open_path,
+      identitySha256: artifact.identity_sha256,
+      relocated: artifact.artifact_state === 'relocated',
+    }),
     artifactStateTag(ctx, artifact),
     el(ctx, 'span', { cls: 'sz', text: bytes(ctx, artifact.bytes) }),
     explanation ? el(ctx, 'span', { cls: 'muted', text: explanation }) : null,

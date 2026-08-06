@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it } from 'vitest'
 import { ORIGIN_TAG, scanFailureSummary, scanFailureTitle } from '../static/views/artifact-table.mjs'
 import { artifactExplanationText } from '../static/views/artifact-links.mjs'
+import { createDashboardWindow } from './dashboardHarness.mjs'
 
 describe('artifact origin vocabulary', () => {
   it('labels compatibility ownership as historical rather than trace-declared', () => {
@@ -40,5 +41,110 @@ describe('artifact origin vocabulary', () => {
     expect(summary).not.toContain('directories')
     expect(scanFailureTitle({ errors: [{ code: 'OWNERSHIP_RESOLUTION_FAILED' }], truncated: null }))
       .toBe('Artifact ownership is incomplete. ')
+  })
+})
+
+// The canonical row's annotation identity must never change, but opening it
+// has to reach the confined physical bytes — never the stale identity path
+// (design §3.3). `artifactAnchor`'s optional `openPath`/`identitySha256` are
+// the seam that carries the server's decoration into the click that fetches.
+describe('canonical relocated artifacts open confined bytes distinct from identity', () => {
+  const RUN = { skill: 'qa-plan-orchestrator', feature: 'BCIN-8194', run_id: 'run-1' }
+  const IDENTITY_PATH = '/run/context/review_delta_BCIN-8194_phase5a_r1.json'
+  const OPEN_PATH = '/run/context/review_delta_BCIN-8194_phase5a_r1.json.rejected-20260804_160841Z'
+
+  let win
+
+  beforeAll(() => {
+    win = createDashboardWindow().window
+  })
+
+  const clickAndInspect = async ({ path, label, openPath, identitySha256, relocated, responseFor }) => {
+    const requests = []
+    win.fetch = async (url) => {
+      requests.push(String(url))
+      return responseFor(String(url))
+    }
+    const anchor = win.artifactAnchor(RUN, path, label, { openPath, identitySha256, relocated })
+    anchor.click()
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    return { requests, l3: win.document.getElementById('L3') }
+  }
+
+  it('fetches the confined open_path, never the stale canonical identity path', async () => {
+    const { requests } = await clickAndInspect({
+      path: IDENTITY_PATH,
+      label: 'review_delta_BCIN-8194_phase5a_r1.json',
+      openPath: OPEN_PATH,
+      responseFor: () => new Response('{"rejected":true}', {
+        status: 200,
+        headers: { 'content-type': 'text/plain; charset=utf-8', 'x-artifact-sha256': 'served-sha' },
+      }),
+    })
+
+    expect(requests).toHaveLength(1)
+    expect(new URL(requests[0], 'http://localhost').searchParams.get('path')).toBe(OPEN_PATH)
+  })
+
+  it('shows identity and served paths separately without a false hash-mismatch flag on relocation', async () => {
+    const { l3 } = await clickAndInspect({
+      path: IDENTITY_PATH,
+      label: 'review_delta_BCIN-8194_phase5a_r1.json',
+      openPath: OPEN_PATH,
+      identitySha256: 'identity-sha-unrelated-to-served-bytes',
+      relocated: true,
+      responseFor: () => new Response('{"rejected":true}', {
+        status: 200,
+        headers: { 'content-type': 'text/plain; charset=utf-8', 'x-artifact-sha256': 'served-sha' },
+      }),
+    })
+
+    expect(l3.querySelector('.path').textContent).toBe(IDENTITY_PATH)
+    expect(l3.querySelector('.path-served').textContent).toContain(OPEN_PATH)
+    expect(l3.textContent).toContain('sha256 on disk  served-sha')
+    expect(l3.textContent).toContain('sha256 in report  identity-sha-unrelated-to-served-bytes')
+    expect(l3.textContent).not.toContain('BYTES DIFFER')
+  })
+
+  it('shows a single path and still flags a genuine mismatch when nothing was relocated', async () => {
+    const { l3 } = await clickAndInspect({
+      path: '/run/context/evidence.json',
+      label: 'evidence.json',
+      identitySha256: 'expected-sha',
+      responseFor: () => new Response('drifted bytes', {
+        status: 200,
+        headers: { 'content-type': 'text/plain; charset=utf-8', 'x-artifact-sha256': 'actual-sha' },
+      }),
+    })
+
+    expect(l3.querySelector('.path').textContent).toBe('/run/context/evidence.json')
+    expect(l3.querySelector('.path-served')).toBeNull()
+    expect(l3.textContent).toContain('BYTES DIFFER FROM THE REPORT')
+  })
+
+  // Production mutation this test would have caught: `decorateArtifactOpenPaths`
+  // realpaths every `open_path`, including a PRESENT (non-relocated) row's own
+  // canonical path — so on a host where the run tree sits behind a symlink
+  // (`/tmp` → `/private/tmp` on macOS) `openPath` is a different STRING than
+  // `path` despite naming the identical file. Inferring "relocated" from that
+  // string inequality would show a spurious "served from" line and suppress a
+  // real hash-mismatch check on every ordinary artifact on such a host.
+  it('does not treat a present artifact as relocated merely because its confined open_path was realpathed', async () => {
+    const { l3 } = await clickAndInspect({
+      path: '/tmp/run/context/evidence.json',
+      label: 'evidence.json',
+      openPath: '/private/tmp/run/context/evidence.json',
+      identitySha256: 'expected-sha',
+      relocated: false,
+      responseFor: () => new Response('{"ok":true}', {
+        status: 200,
+        headers: { 'content-type': 'text/plain; charset=utf-8', 'x-artifact-sha256': 'expected-sha' },
+      }),
+    })
+
+    expect(l3.querySelector('.path').textContent).toBe('/tmp/run/context/evidence.json')
+    expect(l3.querySelector('.path-served')).toBeNull()
+    expect(l3.textContent).toContain('bytes match the report')
+    expect(l3.textContent).not.toContain('BYTES DIFFER')
   })
 })
