@@ -358,6 +358,26 @@ describe('knowledge dashboard API', () => {
     }
   })
 
+  it('returns the classified evaluation error when the promotions directory is unreadable', async () => {
+    const fixture = await startEvaluationCaseFixture()
+    const promotionsRoot = join(fixture.root, 'state', 'evaluation-promotions', 'promotions')
+    rmSync(promotionsRoot, { recursive: true, force: true })
+    writeFileSync(promotionsRoot, 'not a directory')
+    try {
+      const response = await fetch(`${fixture.baseUrl}/api/evaluation-promotions`)
+      const body = await response.json()
+
+      expect(response.status).toBe(500)
+      expect(body.error).toMatchObject({
+        code: 'EVALUATION_PERSISTENCE_FAILED',
+        details: { reason: expect.stringMatching(/not a directory/i) },
+      })
+    } finally {
+      await new Promise(resolveClose => fixture.server.close(resolveClose))
+      rmSync(fixture.root, { recursive: true, force: true })
+    }
+  })
+
   it('rejects unknown retrieval-lab fields instead of treating them as filesystem or command input', async () => {
     const headers = { 'content-type': 'application/json', origin: baseUrl }
     const result = await json('/api/retrieval-lab', { method: 'POST', headers, body: JSON.stringify({

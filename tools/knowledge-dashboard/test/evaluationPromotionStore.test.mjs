@@ -342,6 +342,23 @@ describe('historical evaluation promotion profiles', () => {
       }],
     })
   })
+
+  it('fails closed on tampered expanded v1 evidence during reads and recovery', async () => {
+    const { root, store } = await setup()
+    const fixturesRoot = join(import.meta.dirname, 'fixtures', 'evaluation-promotions')
+    const packet = JSON.parse(await readFile(join(fixturesRoot, 'v1-semantic-expanded.json'), 'utf8'))
+    const changed = { ...packet, injected: true }
+    const tampered = { ...changed, promotion_digest: promotionDigest(changed) }
+    const path = join(root, 'state', 'evaluation-promotions', 'promotions', `${packet.promotion_id}.json`)
+    await writeFile(path, JSON.stringify(tampered))
+
+    await expect(store.get(packet.promotion_id)).rejects.toMatchObject({
+      code: 'EVALUATION_PERSISTENCE_FAILED', statusCode: 500,
+    })
+    await expect(store.create(draft.draft_id, {
+      request_id: randomUUID(), actor: 'promotion-author',
+    })).rejects.toMatchObject({ code: 'EVALUATION_PERSISTENCE_FAILED', statusCode: 500 })
+  })
 })
 
 describe('evaluation promotion eligibility', () => {

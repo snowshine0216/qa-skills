@@ -10,13 +10,16 @@ import { validatePromotionDecision, validatePromotionPacket } from './evaluation
 import { validatePersistedPromotion } from './evaluationPromotionSchemas.mjs'
 
 export const createPromotionReaders = (persistence, { stateRoot, catalog }) => {
+  const strictPersistenceError = error => ['INVALID_PERSISTED_PROMOTION', 'AMBIGUOUS_PROMOTION_SCHEMA'].includes(error?.code)
+    ? promotionPersistenceError(new Error(error.message))
+    : promotionPersistenceError(error)
   const checkedDecision = (decision, packet, sourceId = packet.promotion_id) =>
     validatePromotionDecision(decision, packet, sourceId)
   const listPackets = async () => {
     try {
       return (await persistence.listPromotionEntries())
         .map(entry => validatePromotionPacket(entry.record, entry.source_id))
-    } catch (error) { throw promotionPersistenceError(error) }
+    } catch (error) { throw strictPersistenceError(error) }
   }
   const listValidatedEntries = async () => {
     try { return await persistence.listPromotionEntries() } catch (error) { throw promotionPersistenceError(error) }
@@ -25,7 +28,7 @@ export const createPromotionReaders = (persistence, { stateRoot, catalog }) => {
     let packet
     try { packet = await persistence.getPromotion(promotionId) } catch (error) { throw promotionPersistenceError(error) }
     if (!packet) throw unknownPromotion(promotionId)
-    try { return validatePromotionPacket(packet, promotionId) } catch (error) { throw promotionPersistenceError(error) }
+    try { return validatePromotionPacket(packet, promotionId) } catch (error) { throw strictPersistenceError(error) }
   }
   const getDecision = async packet => {
     try { return checkedDecision(await persistence.getDecision(packet.promotion_id), packet) } catch (error) {

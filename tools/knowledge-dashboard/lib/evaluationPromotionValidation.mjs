@@ -38,10 +38,10 @@ const validReplayEvidence = replay => exactKeys(replay, REPLAY_KEYS)
 
 export const validatePromotionPacket = (packet, sourcePromotionId = packet?.promotion_id) => {
   if (!packet || typeof packet !== 'object' || Array.isArray(packet)) invalid('packet must be an object')
-  const compactReplay = packet.schema_version === 1
-    && JSON.stringify(Object.keys(packet.latest_replay ?? {}).toSorted())
-      === JSON.stringify(['run_id', 'passed', 'result_digest', 'ended_at'].toSorted())
-  if (compactReplay) return validatePersistedPromotion(packet, sourcePromotionId).packet
+  let persistedV1Error = null
+  if (packet.schema_version === 1) {
+    try { return validatePersistedPromotion(packet, sourcePromotionId).packet } catch (error) { persistedV1Error = error }
+  }
   const { promotion_digest: storedDigest, ...payload } = packet
   const calculatedDigest = packet.schema_version === 1 ? promotionDigest(payload) : createPromotionDigest(payload)
   if (!SHA256.test(storedDigest ?? '') || calculatedDigest !== storedDigest) {
@@ -67,6 +67,7 @@ export const validatePromotionPacket = (packet, sourcePromotionId = packet?.prom
   }
   if (!validReplayEvidence(packet.latest_replay)) invalid('replay evidence snapshot is invalid')
   if (!replayIdentityMatches(packet.latest_replay, packet)) invalid('replay evidence identity does not match promotion')
+  if (persistedV1Error) throw persistedV1Error
   return packet
 }
 
