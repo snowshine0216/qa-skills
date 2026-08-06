@@ -351,3 +351,75 @@ describe('runReviewRefactorRound', () => {
     })).rejects.toThrow(/ROUND_ARCHIVE_INCOMPLETE/)
   })
 })
+
+describe('runReviewRefactorRound — Phase 5a seeded recovery matrix', () => {
+  let runDir
+
+  afterEach(async () => {
+    if (runDir) await rm(runDir, { recursive: true, force: true })
+    runDir = undefined
+  })
+
+  async function seededFixture() {
+    const fixture = await buildFixture()
+    runDir = fixture.runDir
+    fixture.task.phase5a_review_seed_enabled = true
+    await writeFile(join(runDir, 'task.json'), `${JSON.stringify(fixture.task, null, 2)}\n`, 'utf8')
+    await writeFile(join(runDir, 'context', `coverage_ledger_${FEATURE_ID}.md`), [
+      '## Acceptance Criteria Traceability',
+      '| ac_id | ac_text | source |',
+      '| --- | --- | --- |',
+      '| AC1 | Works | explicit |',
+    ].join('\n'), 'utf8')
+    await writeFile(join(runDir, 'context', `coverage_ledger_${FEATURE_ID}.json`), JSON.stringify({
+      risk_vectors: [{ display_id: 'RISK-001', priority: 'P1' }],
+    }), 'utf8')
+    return fixture
+  }
+
+  it('absent seed + absent review dispatches reviewer after creating a seed', async () => {
+    const fixture = await seededFixture()
+    const args = { phaseId: 'phase5a', featureId: FEATURE_ID, runDir, task: fixture.task }
+    const signal = await captureSignal(() => runReviewRefactorRound(args))
+    const manifest = JSON.parse(await readFile(signal.manifestPath, 'utf8'))
+    expect(manifest.requests[0].openclaw.agentName).toBe('qa-reviewer')
+    const seedMd = join(runDir, 'seeds', 'phase5a_review_r1.md')
+    await expect(readFile(seedMd, 'utf8')).resolves.toContain('__PHASE5A_UNRESOLVED__')
+  })
+
+  it('archives occupied partial review triad before redispatch when seed is missing', async () => {
+    const fixture = await seededFixture()
+    const args = { phaseId: 'phase5a', featureId: FEATURE_ID, runDir, task: fixture.task }
+    const paths = reviewRoundPaths({ ...args, round: 1 })
+    await writeFile(paths.reviewOutput, '## Review Summary\n', 'utf8')
+    await writeFile(paths.reviewNotes, '# notes only\n', 'utf8')
+
+    const signal = await captureSignal(() => runReviewRefactorRound(args))
+    const manifest = JSON.parse(await readFile(signal.manifestPath, 'utf8'))
+    expect(manifest.requests[0].openclaw.agentName).toBe('qa-reviewer')
+    await expect(readFile(paths.reviewOutput, 'utf8')).rejects.toMatchObject({ code: 'ENOENT' })
+    await expect(readFile(paths.reviewNotes, 'utf8')).rejects.toMatchObject({ code: 'ENOENT' })
+  })
+
+  it('blocks refactor and archives when hydration is invalid after reviewer', async () => {
+    const fixture = await seededFixture()
+    const args = { phaseId: 'phase5a', featureId: FEATURE_ID, runDir, task: fixture.task }
+    const paths = reviewRoundPaths({ ...args, round: 1 })
+
+    await captureSignal(() => runReviewRefactorRound(args))
+    await writeFile(paths.reviewOutput, '## Review Summary\n- BF-1\n', 'utf8')
+    await writeFile(paths.reviewNotes, '## Blocking Findings\n- incomplete hydration\n', 'utf8')
+    await writeFile(paths.reviewDelta, '## Final Disposition\n- return phase5a\n', 'utf8')
+
+    let caught = null
+    try {
+      await runReviewRefactorRound(args)
+    } catch (error) {
+      caught = error
+    }
+    expect(caught?.code || String(caught?.message)).toMatch(/PHASE5A_HYDRATION_INVALID/)
+    await expect(readFile(paths.reviewNotes, 'utf8')).rejects.toMatchObject({ code: 'ENOENT' })
+    await expect(readFile(join(runDir, 'seeds', 'phase5a_review_r1.md'), 'utf8'))
+      .rejects.toMatchObject({ code: 'ENOENT' })
+  })
+})

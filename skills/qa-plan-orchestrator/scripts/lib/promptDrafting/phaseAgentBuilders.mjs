@@ -20,6 +20,11 @@ import {
   resolveReadableReviewRoundPaths,
   reviewRoundPaths,
 } from '../reviewLoop/reviewRoundPaths.mjs'
+import { isPhase5aReviewSeedEnabled } from './phase5aReviewSeedEnv.mjs'
+import {
+  buildSeedHydrationInstructions,
+  ensureSeedAfterPrepasses,
+} from './phase5aSeedPrompt.mjs'
 
 // Batch-5: split out of promptBuilders.mjs -- the two public per-phase agent-descriptor
 // builders. buildSinglePhaseReviewAgent was 61 lines (over the 50-line limit); its
@@ -53,8 +58,8 @@ export async function buildSinglePhaseAgent(phaseId, featureId, runDir, task, op
 
 // Batch-5 split of buildSinglePhaseReviewAgent's phase5a branch: the duplicate-gate
 // pre-pass (mechanical overlapRatio scan + overflow-sidecar write) and the phase5a review
-// description text.
-async function buildPhase5aReviewDescription(featureId, runDir, paths, roundPaths) {
+// description text. When seeding is enabled, seed hashing runs AFTER both prepasses.
+async function buildPhase5aReviewDescription(featureId, runDir, paths, roundPaths, options = {}) {
     // Task 3.4 (spec §4 duplicate gate): mechanical overlapRatio pre-pass over
     // the input draft's real scenarios, rendered with the same formatter
     // phaseDescriptions/phase5a.mjs uses so both prompt-building paths stay
@@ -70,7 +75,19 @@ async function buildPhase5aReviewDescription(featureId, runDir, paths, roundPath
       await writeFile(overflowSidecarPath, formatOverflowSidecar(overflowPairs), 'utf8')
     }
     const collapseAdvisoryPath = await writeCollapseEvidenceAdvisories(featureId, runDir)
-    return `First, read the raw source evidence artifacts directly — ${runDir}/context/confluence_design_${featureId}.md, ${runDir}/context/jira_issue_${featureId}.md, ${runDir}/context/jira_related_issues_${featureId}.md — and count the distinct testable behaviors described. Then: read every intermediate context artifact already present under ${runDir}/context, including ${collapseAdvisoryPath} (advisory-only collapse-evidence topicality findings), audit ${runDir}/context/artifact_lookup_${featureId}.md with a section-by-section review against ${join(SKILL_ROOT, 'references', 'review-rubric-phase5a.md')}, and write ${roundPaths.reviewNotes} and ${roundPaths.reviewDelta}. Do NOT write or modify the draft — findings only. The review_delta must end with an explicit disposition of either accept or return phase5a.${duplicateCandidatesBlock}`
+
+    let seedBlock = ''
+    if (options.phase5aReviewSeed) {
+      const { seedPaths, seedDigest } = await ensureSeedAfterPrepasses({
+        featureId,
+        runDir,
+        round,
+        priorDraftPath: paths.inputDraftPath,
+      })
+      seedBlock = buildSeedHydrationInstructions({ seedPaths, seedDigest })
+    }
+
+    return `First, read the raw source evidence artifacts directly — ${runDir}/context/confluence_design_${featureId}.md, ${runDir}/context/jira_issue_${featureId}.md, ${runDir}/context/jira_related_issues_${featureId}.md — and count the distinct testable behaviors described. Then: read every intermediate context artifact already present under ${runDir}/context, including ${collapseAdvisoryPath} (advisory-only collapse-evidence topicality findings), audit ${runDir}/context/artifact_lookup_${featureId}.md with a section-by-section review against ${join(SKILL_ROOT, 'references', 'review-rubric-phase5a.md')}, and write ${roundPaths.reviewNotes} and ${roundPaths.reviewDelta}. Do NOT write or modify the draft — findings only. The review_delta must end with an explicit disposition of either accept or return phase5a.${duplicateCandidatesBlock}${seedBlock}`
 }
 
 async function writeCollapseEvidenceAdvisories(featureId, runDir) {
@@ -125,8 +142,10 @@ export async function buildSinglePhaseReviewAgent(phaseId, featureId, runDir, ta
     await resolveReviewRoundContext(phaseId, featureId, runDir, task, options)
   const refBlock = getPhaseReferenceInstructions(phaseId, SKILL_ROOT)
   const checklistPath = join(SKILL_ROOT, 'references', 'subagent-quick-checklist.md')
+  const phase5aReviewSeed = options.phase5aReviewSeed === true
+    || isPhase5aReviewSeedEnabled(task)
   const description = phaseId === 'phase5a'
-    ? await buildPhase5aReviewDescription(featureId, runDir, paths, roundPaths)
+    ? await buildPhase5aReviewDescription(featureId, runDir, paths, roundPaths, { phase5aReviewSeed })
     : buildPhase5bReviewDescription(paths, phase5aArtifacts, roundPaths)
 
   const prompt = `Role: ${phaseId} reviewer for feature QA planning (report-only).
