@@ -1,10 +1,10 @@
 # Stage 3 Evidence — Partitioned Storage and Aggregated Readers
 
-**Status:** Pre-merge evidence captured
+**Status:** Post-merge evidence captured
 **Base SHA:** `5f776a29192278eaa2af6ac865e2f9e74b3a6c16`
 **Branch:** `codex/knowledge-dashboard-regression-s3`
 **Branch head at evidence capture:** `5e7a226ede3db7ef066127d868ae87190cf39d91`
-**Fetched merge SHA:** pending Stage 3 PR merge
+**Fetched merge SHA:** `4f9136c8b3fec3021266752fad97ed88b8c87aa3`
 **URL:** `http://127.0.0.1:4319/`
 **Tracked manifest:** this file (`docs/stage-evidence/knowledge-dashboard-regression/stage-3.md`)
 
@@ -39,4 +39,3 @@ Stage 3 is a storage and reader contract stage. No new curated screenshot or API
 ## Final evidence files and SHA-256
 
 No Stage 3 screenshot or API-capture files exist; therefore this section has no SHA-256 rows.
-
