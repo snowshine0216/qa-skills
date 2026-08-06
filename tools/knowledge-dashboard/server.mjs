@@ -1,5 +1,5 @@
 import { createServer } from 'node:http'
-import { access, readFile } from 'node:fs/promises'
+import { access, readFile, readdir } from 'node:fs/promises'
 import { dirname, extname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createArtifactReader, goldenReferenceEntries } from './lib/artifactReader.mjs'
@@ -171,9 +171,22 @@ async function createContext({
   }
 }
 
+const partitionRoot = context => join(context.roots.outputRoot, 'strategy-knowledge', 'confluence-sync', 'staging')
+const releasePartitions = async context => Promise.all(context.config.sources.map(async source => {
+  const root = join(partitionRoot(context), source.id)
+  const releases = await readdir(root, { withFileTypes: true }).catch(error => {
+    if (error.code === 'ENOENT') return []
+    throw error
+  })
+  const discovered = releases.filter(item => item.isDirectory()).map(item => item.name)
+  const configured = [...new Set([...discovered, source.pilot_release])].sort()
+  return configured.map(release => ({ source, release, partitionRoot: discovered.includes(release) ? join(root, release) : null }))
+})).then(groups => groups.flat())
+
 async function readAll(context) {
-  const releases = await Promise.all(context.config.sources.map(source => readRelease({
-    repoRoot: context.repoRoot, knowledgeRoot: context.knowledgeRoot, sourceId: source.id, release: source.pilot_release,
+  const releases = await Promise.all((await releasePartitions(context)).map(({ source, release, partitionRoot: selectedPartition }) => readRelease({
+    repoRoot: context.repoRoot, knowledgeRoot: context.knowledgeRoot, sourceId: source.id, release,
+    ...(selectedPartition ? { partitionRoot: selectedPartition } : {}),
   })))
   const [artifacts, evalInventory, syncRuns, rawFeedback] = await Promise.all([
     context.artifacts.inventory(), readOptionalEvalInventory(context), context.registry.list(), readFeedback(context.feedbackRoot),

@@ -255,6 +255,29 @@ describe('knowledge dashboard API', () => {
     expect(page.headers.get('content-security-policy')).toContain("default-src 'self'")
   })
 
+  it('exposes every configured source/release partition through summary and releases', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'knowledge-dashboard-partitions-'))
+    const partition = join(root, 'strategy-knowledge', 'confluence-sync', 'staging', 'cqt-feature-qa', '26.07')
+    mkdirSync(join(partition, 'inventory', 'releases'), { recursive: true })
+    writeFileSync(join(partition, 'manifest.json'), JSON.stringify({ release: '26.07', snapshot_id: 'snapshot-26.07', counts: { frozen_discovered: 1, terminally_accounted: 1, mirrored: 1 }, pages: [{ page_id: '2607', title: 'BCIN-2607', attachments: [] }] }))
+    writeFileSync(join(partition, 'inventory', 'releases', '26.07.json'), JSON.stringify({ pages: [{ page_id: '2607', title: 'BCIN-2607', attachment_status: { unresolved: 0, xmind: 0 } }] }))
+    writeFileSync(join(partition, 'inventory', 'artifacts.json'), JSON.stringify({ artifacts: [{ artifact_id: 'cqt-feature-qa:26.07:page:2607', page_id: '2607', kind: 'source-page' }] }))
+    writeFileSync(join(partition, 'inventory', 'lineage.json'), JSON.stringify({ edges: [] }))
+    const roots = Object.freeze({ ...createDashboardRoots({ codeRoot: repoRoot, mainRoot: repoRoot }), outputRoot: root, stateRoot: join(root, 'state'), syncRoot: join(root, 'sync'), evaluationRoot: join(root, 'evaluation') })
+    const isolated = await startServer({ testRoots: roots, port: 0, syncMode: 'fixture' })
+    try {
+      const isolatedUrl = `http://127.0.0.1:${isolated.address().port}`
+      const releases = await fetch(`${isolatedUrl}/api/releases`).then(response => response.json())
+      const summary = await fetch(`${isolatedUrl}/api/summary`).then(response => response.json())
+      expect(releases.releases.map(item => [item.source_id, item.release])).toEqual([['cqt-feature-qa', '26.07'], ['cqt-feature-qa', '26.08']])
+      expect(summary.counts.releases).toBe(2)
+      expect(summary.counts.pages).toBe(18)
+    } finally {
+      await new Promise(resolveClose => isolated.close(resolveClose))
+      rmSync(root, { recursive: true, force: true })
+    }
+  })
+
   it('returns the exact candidate publication preview only for staging proposals', async () => {
     const artifacts = (await json('/api/artifacts')).body.artifacts
     const proposal = artifacts.find(item => item.kind === 'staging-proposal')

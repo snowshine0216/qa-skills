@@ -35,6 +35,30 @@ describe('dashboard readers over the committed corpus', () => {
     expect(release.pages.some(page => page.facets.product_objects.includes('document'))).toBe(true)
   })
 
+  it('reads source/release partitions without colliding qualified indexes', async () => {
+    const root = resolve(temporaryRoot, 'partitioned')
+    for (const release of ['26.07', '26.08']) {
+      const partition = resolve(root, 'cqt-feature-qa', release)
+      await mkdir(resolve(partition, 'sources', 'cqt-feature-qa'), { recursive: true })
+      await mkdir(resolve(partition, 'inventory', 'releases'), { recursive: true })
+      await mkdir(resolve(partition, 'inventory'), { recursive: true })
+      await writeFile(resolve(partition, 'manifest.json'), JSON.stringify({ release, snapshot_id: `snapshot-${release}`, counts: { frozen_discovered: 1, terminally_accounted: 1, mirrored: 1 }, pages: [{ page_id: release, title: `BCIN-${release}`, attachments: [], attachment_status: { unresolved: 0, xmind: 0 }, classification: 'feature-qa-plan', knowledge_disposition: 'staged' }] }))
+      await writeFile(resolve(partition, 'inventory', 'releases', `${release}.json`), JSON.stringify({ pages: [{ page_id: release, title: `BCIN-${release}`, attachment_status: { unresolved: 0, xmind: 0 } }] }))
+      await writeFile(resolve(partition, 'inventory', 'artifacts.json'), JSON.stringify({ artifacts: [{ artifact_id: `cqt-feature-qa:${release}:page:${release}`, page_id: release, kind: 'source-page' }] }))
+      await writeFile(resolve(partition, 'inventory', 'lineage.json'), JSON.stringify({ edges: [] }))
+    }
+    const results = await Promise.all(['26.08', '26.07'].map(release => readRelease({ repoRoot, knowledgeRoot: root, sourceId: 'cqt-feature-qa', release, partitionRoot: resolve(root, 'cqt-feature-qa', release) })))
+    expect(results.map(item => item.release)).toEqual(['26.08', '26.07'])
+    expect(results.flatMap(item => item.pages).map(page => page.generated_artifacts[0].artifact_id)).toEqual(['cqt-feature-qa:26.08:page:26.08', 'cqt-feature-qa:26.07:page:26.07'])
+  })
+
+  it('does not fall back to legacy data for an incomplete partition', async () => {
+    const root = resolve(temporaryRoot, 'partial')
+    const partition = resolve(root, 'cqt-feature-qa', '26.07')
+    await mkdir(partition, { recursive: true })
+    await expect(readRelease({ repoRoot, knowledgeRoot: root, sourceId: 'cqt-feature-qa', release: '26.07', partitionRoot: partition })).rejects.toThrow(/partial|incomplete/i)
+  })
+
   it('lists every indexed artifact and previews content by stable ID', async () => {
     const reader = createArtifactReader({ repoRoot, knowledgeRoot, sourceId: 'cqt-feature-qa' })
     const artifacts = await reader.list()
