@@ -109,6 +109,29 @@ describe('dashboard readers over the committed corpus', () => {
     ]))
   })
 
+  it('keeps partition references unique when rows omit source and release fields', async () => {
+    const partitions = ['26.07', '26.08'].map(release => resolve(temporaryRoot, `reference-${release}`))
+    await Promise.all(partitions.map(async (partition, index) => {
+      await mkdir(resolve(partition, 'inventory'), { recursive: true })
+      await writeFile(resolve(partition, 'shared.md'), `partition ${index}`)
+      await writeFile(resolve(partition, 'inventory', 'artifacts.json'), JSON.stringify({ artifacts: [{
+        artifact_id: `source-b:${['26.07', '26.08'][index]}:article:shared`, kind: 'live-article', status: 'published',
+        path: 'shared.md', title: `Shared ${index}`,
+      }] }))
+    }))
+    const reader = createArtifactReader({
+      repoRoot, knowledgeRoot, sourceId: 'cqt-feature-qa',
+      partitionRootProvider: async () => partitions.map((root, index) => ({ sourceId: 'source-b', release: ['26.07', '26.08'][index], root })),
+    })
+    const items = await reader.inventory()
+    const partitionItems = items.filter(item => item.artifact_id.startsWith('source-b:'))
+    const references = (await reader.referenceEntries()).filter(item => item.path === 'shared.md')
+    expect(partitionItems.every(item => !Object.hasOwn(item, 'root'))).toBe(true)
+    expect(references.map(item => item.id)).toHaveLength(2)
+    expect(new Set(references.map(item => item.id)).size).toBe(2)
+    expect(references.map(item => item.root)).toEqual(expect.arrayContaining(partitions))
+  })
+
   it('previews the exact candidate publication for a staging proposal', async () => {
     const reader = createArtifactReader({ repoRoot, knowledgeRoot, sourceId: 'cqt-feature-qa' })
     const proposal = (await reader.inventory()).find(item => item.kind === 'staging-proposal')

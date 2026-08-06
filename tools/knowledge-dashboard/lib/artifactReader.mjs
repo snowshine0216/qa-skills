@@ -61,6 +61,8 @@ export const goldenReferenceEntries = async ({ catalog, repoRoot, previewLimit =
 
 export function createArtifactReader(context) {
   const partitionRecords = async () => Promise.all((await context.partitionRootProvider?.() ?? []).map(async partition => ({
+    sourceId: partition.sourceId,
+    release: partition.release,
     root: partition.root,
     artifacts: (await loadIndex(partition.root)).artifacts,
   })))
@@ -70,7 +72,9 @@ export function createArtifactReader(context) {
     ])
     const candidates = [
       ...legacy.artifacts.map(artifact => ({ artifact, root: null })),
-      ...partitions.flatMap(partition => partition.artifacts.map(artifact => ({ artifact, root: partition.root }))),
+      ...partitions.flatMap(partition => partition.artifacts.map(artifact => ({
+        artifact, root: partition.root, sourceId: partition.sourceId, release: partition.release,
+      }))),
       ...pilot.map(artifact => ({ artifact, root: context.repoRoot })),
     ].sort((left, right) => left.artifact.artifact_id.localeCompare(right.artifact.artifact_id) || String(left.root).localeCompare(String(right.root)))
     return [...new Map(candidates.map(record => [record.artifact.artifact_id, record])).values()]
@@ -124,17 +128,25 @@ export function createArtifactReader(context) {
       return { artifact_id, title, path, kind: 'system-file', status: 'current', source: `knowledge/${path}`, updated_at: metadata.mtime.toISOString() }
     } catch { return null }
   }))).filter(Boolean)
-  const inventory = async () => normalizeInventory([
-    ...(await records()).filter(record => ['live-article', 'staging-proposal', 'golden-dataset'].includes(record.artifact.kind)).map(publicArtifact),
-    ...(await systemRecords()),
-  ]).map(item => ({
-    ...item,
-    references: item.path ? [{
-      reference_id: referenceId('knowledge', item.source_id && item.release ? `${item.source_id}:${item.release}:${item.path}` : item.path),
-      label: `knowledge/${item.path}`,
-      media_type: TEXT_EXTENSIONS.has(extname(item.path).toLowerCase()) ? extname(item.path).toLowerCase() === '.json' ? 'application/json' : 'text/markdown' : 'application/octet-stream',
-    }] : [],
-  }))
+  const inventory = async () => {
+    const all = await records()
+    const selected = all.filter(record => ['live-article', 'staging-proposal', 'golden-dataset'].includes(record.artifact.kind))
+    const sourceRecords = new Map(selected.map(record => [record.artifact.artifact_id, record]))
+    return normalizeInventory([...selected.map(publicArtifact), ...(await systemRecords())]).map(item => {
+      const owner = sourceRecords.get(item.artifact_id)
+      const identity = owner?.root
+        ? `${owner.sourceId ?? owner.root}:${owner.release ?? ''}:${item.artifact_id}:${item.path}`
+        : item.path
+      return {
+        ...item,
+        references: item.path ? [{
+          reference_id: referenceId('knowledge', identity),
+          label: `knowledge/${item.path}`,
+          media_type: TEXT_EXTENSIONS.has(extname(item.path).toLowerCase()) ? extname(item.path).toLowerCase() === '.json' ? 'application/json' : 'text/markdown' : 'application/octet-stream',
+        }] : [],
+      }
+    })
+  }
   const referenceEntries = async () => {
     const [items, all] = await Promise.all([inventory(), records()])
     const roots = new Map(all.map(record => [record.artifact.artifact_id, record.root]))
