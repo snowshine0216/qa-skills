@@ -107,6 +107,8 @@ describe('knowledge operations shell state', () => {
   it('reads a direct glossary hash route without changing the selected term state', () => {
     expect(routeFromHash('#/glossary')).toBe('glossary')
     expect(routeFromHash('#/glossary?term=DDA')).toBe('glossary')
+    expect(routeFromHash('#/%')).toBe('%')
+    expect(routeFromHash('#/glossary/extra')).toBe('glossary/extra')
   })
 
   it('opens and closes only the top modal without mutating prior state', () => {

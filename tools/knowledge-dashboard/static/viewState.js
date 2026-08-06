@@ -2,8 +2,12 @@ const DISPOSITIONS = new Set(['staged', 'approved', 'rejected', 'not-eligible', 
 export const NAVIGATION_IDS = Object.freeze(['inventory', 'sync', 'evaluation', 'golden', 'retrieval', 'glossary', 'activity'])
 
 export const routeFromHash = hash => {
-  const match = String(hash ?? '').match(/^#\/?([^/?#]+)/)
-  return match ? decodeURIComponent(match[1]) : null
+  const value = String(hash ?? '')
+  if (!value.startsWith('#/')) return null
+  const routeFragment = value.slice(2)
+  const match = routeFragment.match(/^([^/?#]+)(?:\?[^#]*)?$/)
+  if (!match) return routeFragment || 'unknown'
+  try { return decodeURIComponent(match[1]) } catch { return match[1] }
 }
 
 export const createInitialState = theme => ({
