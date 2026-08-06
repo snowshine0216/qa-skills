@@ -258,7 +258,11 @@ describe('knowledge dashboard API', () => {
   it('exposes every configured source/release partition through summary and releases', async () => {
     const root = mkdtempSync(join(tmpdir(), 'knowledge-dashboard-partitions-'))
     const partition = join(root, 'strategy-knowledge', 'confluence-sync', 'staging', 'cqt-feature-qa', '26.07')
+    mkdirSync(join(root, 'strategy-knowledge', 'confluence-sync', 'staging', 'cqt-feature-qa', 'operator-notes'), { recursive: true })
     mkdirSync(join(partition, 'inventory', 'releases'), { recursive: true })
+    mkdirSync(join(partition, 'staging'), { recursive: true })
+    mkdirSync(join(partition, 'feedback'), { recursive: true })
+    writeFileSync(join(partition, 'feedback', 'events.jsonl'), '')
     writeFileSync(join(partition, 'manifest.json'), JSON.stringify({ release: '26.07', snapshot_id: 'snapshot-26.07', counts: { frozen_discovered: 1, terminally_accounted: 1, mirrored: 1 }, pages: [{ page_id: '2607', title: 'BCIN-2607', attachments: [] }] }))
     writeFileSync(join(partition, 'inventory', 'releases', '26.07.json'), JSON.stringify({ pages: [{ page_id: '2607', title: 'BCIN-2607', attachment_status: { unresolved: 0, xmind: 0 } }] }))
     writeFileSync(join(partition, 'inventory', 'artifacts.json'), JSON.stringify({ artifacts: [{ artifact_id: 'cqt-feature-qa:26.07:page:2607', page_id: '2607', kind: 'source-page' }] }))

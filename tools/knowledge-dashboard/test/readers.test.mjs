@@ -42,6 +42,9 @@ describe('dashboard readers over the committed corpus', () => {
       await mkdir(resolve(partition, 'sources', 'cqt-feature-qa'), { recursive: true })
       await mkdir(resolve(partition, 'inventory', 'releases'), { recursive: true })
       await mkdir(resolve(partition, 'inventory'), { recursive: true })
+      await mkdir(resolve(partition, 'staging'), { recursive: true })
+      await mkdir(resolve(partition, 'feedback'), { recursive: true })
+      await writeFile(resolve(partition, 'feedback', 'events.jsonl'), '')
       await writeFile(resolve(partition, 'manifest.json'), JSON.stringify({ release, snapshot_id: `snapshot-${release}`, counts: { frozen_discovered: 1, terminally_accounted: 1, mirrored: 1 }, pages: [{ page_id: release, title: `BCIN-${release}`, attachments: [], attachment_status: { unresolved: 0, xmind: 0 }, classification: 'feature-qa-plan', knowledge_disposition: 'staged' }] }))
       await writeFile(resolve(partition, 'inventory', 'releases', `${release}.json`), JSON.stringify({ pages: [{ page_id: release, title: `BCIN-${release}`, attachment_status: { unresolved: 0, xmind: 0 } }] }))
       await writeFile(resolve(partition, 'inventory', 'artifacts.json'), JSON.stringify({ artifacts: [{ artifact_id: `cqt-feature-qa:${release}:page:${release}`, page_id: release, kind: 'source-page' }] }))
@@ -55,7 +58,11 @@ describe('dashboard readers over the committed corpus', () => {
   it('does not fall back to legacy data for an incomplete partition', async () => {
     const root = resolve(temporaryRoot, 'partial')
     const partition = resolve(root, 'cqt-feature-qa', '26.07')
-    await mkdir(partition, { recursive: true })
+    await mkdir(resolve(partition, 'inventory', 'releases'), { recursive: true })
+    await writeFile(resolve(partition, 'manifest.json'), JSON.stringify({ release: '26.07', pages: [], counts: {} }))
+    await writeFile(resolve(partition, 'inventory', 'releases', '26.07.json'), JSON.stringify({ pages: [] }))
+    await writeFile(resolve(partition, 'inventory', 'artifacts.json'), JSON.stringify({ artifacts: [] }))
+    await writeFile(resolve(partition, 'inventory', 'lineage.json'), JSON.stringify({ edges: [] }))
     await expect(readRelease({ repoRoot, knowledgeRoot: root, sourceId: 'cqt-feature-qa', release: '26.07', partitionRoot: partition })).rejects.toThrow(/partial|incomplete/i)
   })
 
