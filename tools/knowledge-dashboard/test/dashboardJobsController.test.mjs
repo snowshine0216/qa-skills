@@ -39,6 +39,47 @@ const apiFixture = () => ({
 })
 
 describe('dashboard jobs loading', () => {
+  it('turns a never-resolving optional read into a diagnostic without hiding inventory', async () => {
+    const api = apiFixture()
+    api.summary = () => new Promise(() => {})
+    api.evaluationPromotions = async () => ({ promotions: [] })
+    const context = harness({ error: '', errorSource: '' })
+    const controller = createDashboardJobsController({ api, ...context, optionalTimeoutMs: 5 })
+
+    await controller.load()
+
+    expect(context.getState()).toMatchObject({
+      artifacts: [{ artifact_id: 'article-1' }],
+      diagnostics: [{ job: 'summary', message: 'Optional dashboard read "summary" timed out after 5ms' }],
+      countConfidence: 'degraded',
+    })
+  })
+
+  it.each([
+    ['summary', () => ({ roots: 'malformed' }), () => ({ roots: { knowledge_display_root: 'knowledge/' } })],
+    ['releases', () => ({ releases: 'malformed' }), () => ({ releases: [{ pages: [{ page_id: 'article-1' }] }] })],
+    ['evaluationPromotions', () => ({ promotions: 'malformed' }), () => ({ promotions: [{ promotion_id: 'promotion-1' }] })],
+  ])('degrades malformed %s responses and recovers through retry', async (job, malformed, valid) => {
+    const api = apiFixture()
+    api[job] = malformed
+    if (job !== 'evaluationPromotions') api.evaluationPromotions = async () => ({ promotions: [] })
+    const context = harness({ error: '', errorSource: '' })
+    const controller = createDashboardJobsController({ api, ...context })
+
+    await controller.load()
+
+    expect(context.getState()).toMatchObject({
+      artifacts: [{ artifact_id: 'article-1' }],
+      diagnostics: [{ job, message: `Invalid ${job} response shape` }],
+      countConfidence: 'degraded',
+    })
+
+    api[job] = valid
+    await controller.retryOptionalDiagnostics()
+
+    expect(context.getState()).toMatchObject({ diagnostics: [], countConfidence: 'complete' })
+  })
+
   it('keeps required artifacts when evaluation promotions fail', async () => {
     const context = harness({ error: '', errorSource: '' })
     const controller = createDashboardJobsController({ api: apiFixture(), ...context })

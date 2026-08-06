@@ -2,6 +2,13 @@ import { clearOperationError, setOperationError } from './operationState.js'
 
 const replaceById = (items, value) => [value, ...items.filter(item => item.run_id !== value.run_id)]
 const normalizePromotions = value => Array.isArray(value) ? value : (Array.isArray(value?.promotions) ? value.promotions : [])
+const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value)
+const isEmptyObject = value => isObject(value) && Object.keys(value).length === 0
+const optionalResponseValidators = Object.freeze({
+  summary: value => isEmptyObject(value) || (isObject(value) && isObject(value.roots)),
+  releases: value => isEmptyObject(value) || (isObject(value) && Array.isArray(value.releases)),
+  evaluationPromotions: value => Array.isArray(value) || (isObject(value) && Array.isArray(value.promotions)),
+})
 export const selectCurrentRetrievalRun = runs => runs.find(run => run.current_retrieval === true && run.suite === 'retrieval-all')
   ?? runs.find(run => run.current_retrieval === true)
   ?? null
@@ -13,12 +20,30 @@ const SOURCES = Object.freeze({
   evaluationRefresh: 'jobs:evaluation-refresh', evaluationStart: 'jobs:evaluation-start',
 })
 
-const optionalJob = async (job, operation) => {
-  try { return { job, value: await operation() } }
-  catch (error) { return { job, diagnostic: { job, message: error instanceof Error ? error.message : String(error) } } }
+const withinDeadline = (promise, timeoutMs, timeoutError, setTimer, clearTimer) => new Promise((resolve, reject) => {
+  const timer = setTimer(() => reject(timeoutError), timeoutMs)
+  Promise.resolve(promise).then(
+    value => { clearTimer(timer); resolve(value) },
+    error => { clearTimer(timer); reject(error) },
+  )
+})
+
+const readOptionalJob = async (job, operation, timeoutMs, setTimer, clearTimer) => {
+  try {
+    const value = await withinDeadline(
+      operation(), timeoutMs, new Error(`Optional dashboard read "${job}" timed out after ${timeoutMs}ms`), setTimer, clearTimer,
+    )
+    if (!optionalResponseValidators[job](value)) throw new Error(`Invalid ${job} response shape`)
+    return { job, value }
+  } catch (error) {
+    return { job, diagnostic: { job, message: error instanceof Error ? error.message : String(error) } }
+  }
 }
 
-export const createDashboardJobsController = ({ api, getState, setState, draw, setTimer = setTimeout, clearTimer = clearTimeout }) => {
+export const createDashboardJobsController = ({
+  api, getState, setState, draw, setTimer = setTimeout, clearTimer = clearTimeout,
+  optionalTimeoutMs = 5_000, setOptionalTimer = setTimeout, clearOptionalTimer = clearTimeout,
+}) => {
   let syncTimer
   let evaluationTimer
   let optionalDiagnosticsGeneration = 0
@@ -63,7 +88,9 @@ export const createDashboardJobsController = ({ api, getState, setState, draw, s
     }
   }
 
-  const readOptional = jobs => Promise.all(jobs.map(job => optionalJob(job, optionalOperations[job])))
+  const readOptional = jobs => Promise.all(jobs.map(job => readOptionalJob(
+    job, optionalOperations[job], optionalTimeoutMs, setOptionalTimer, clearOptionalTimer,
+  )))
 
   const pollSync = () => {
     clearTimer(syncTimer)
