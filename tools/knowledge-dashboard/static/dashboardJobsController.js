@@ -1,6 +1,7 @@
 import { clearOperationError, setOperationError } from './operationState.js'
 
 const replaceById = (items, value) => [value, ...items.filter(item => item.run_id !== value.run_id)]
+const normalizePromotions = value => Array.isArray(value) ? value : (Array.isArray(value?.promotions) ? value.promotions : [])
 export const selectCurrentRetrievalRun = runs => runs.find(run => run.current_retrieval === true && run.suite === 'retrieval-all')
   ?? runs.find(run => run.current_retrieval === true)
   ?? null
@@ -20,6 +21,7 @@ const optionalJob = async (job, operation) => {
 export const createDashboardJobsController = ({ api, getState, setState, draw, setTimer = setTimeout, clearTimer = clearTimeout }) => {
   let syncTimer
   let evaluationTimer
+  let optionalDiagnosticsGeneration = 0
   const optionalOperations = Object.freeze({
     summary: () => api.summary(),
     releases: () => api.releases(),
@@ -48,7 +50,7 @@ export const createDashboardJobsController = ({ api, getState, setState, draw, s
     const nextDiagnostics = [...(current.diagnostics ?? []).filter(diagnostic => !results.some(result => result.job === diagnostic.job)), ...diagnostics]
     const summary = values.summary ?? current.summary ?? null
     const releases = values.releases ?? (current.release ? { releases: [current.release] } : { releases: [] })
-    const promotions = values.evaluationPromotions ?? current.evaluationPromotions ?? []
+    const promotions = normalizePromotions(values.evaluationPromotions ?? current.evaluationPromotions ?? [])
     return {
       summary,
       release: releases.releases?.[0] ?? null,
@@ -118,10 +120,12 @@ export const createDashboardJobsController = ({ api, getState, setState, draw, s
   }
 
   const retryOptionalDiagnostics = async () => {
+    const generation = ++optionalDiagnosticsGeneration
     const jobs = (getState().diagnostics ?? []).map(diagnostic => diagnostic.job).filter(job => optionalOperations[job])
     if (!jobs.length) return
     commit({ ...getState(), message: 'Retrying unavailable dashboard data; inventory remains visible.' })
     const results = await readOptional(jobs)
+    if (generation !== optionalDiagnosticsGeneration) return
     commit({ ...getState(), ...optionalState(getState(), results) })
   }
 

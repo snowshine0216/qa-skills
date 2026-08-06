@@ -10,6 +10,16 @@ const harness = initial => {
   }
 }
 
+const deferred = () => {
+  let resolve
+  let reject
+  const promise = new Promise((resolvePromise, rejectPromise) => {
+    resolve = resolvePromise
+    reject = rejectPromise
+  })
+  return { promise, resolve, reject }
+}
+
 const apiFixture = () => ({
   summary: async () => ({ roots: { knowledge_display_root: 'knowledge/' } }),
   releases: async () => ({ releases: [{ pages: [{ page_id: 'article-1' }] }] }),
@@ -53,6 +63,17 @@ describe('dashboard jobs loading', () => {
     expect(context.getState().evaluationPromotions).toEqual([{ promotion_id: 'promotion-1' }])
   })
 
+  it('normalizes the real evaluation promotions response envelope into state', async () => {
+    const api = apiFixture()
+    api.evaluationPromotions = async () => ({ promotions: [{ promotion_id: 'promotion-1' }] })
+    const context = harness({ error: '', errorSource: '' })
+    const controller = createDashboardJobsController({ api, ...context })
+
+    await controller.load()
+
+    expect(context.getState().evaluationPromotions).toEqual([{ promotion_id: 'promotion-1' }])
+  })
+
   it('retries failed optional diagnostics through the controller and preserves inventory', async () => {
     let promotionAttempts = 0
     const api = apiFixture()
@@ -75,5 +96,35 @@ describe('dashboard jobs loading', () => {
     })
     expect(context.getState().message).toBe('')
     expect(promotionAttempts).toBe(2)
+  })
+
+  it('does not let an older retry failure overwrite a newer success', async () => {
+    const older = deferred()
+    const newer = deferred()
+    let promotionAttempts = 0
+    const api = apiFixture()
+    api.evaluationPromotions = () => {
+      promotionAttempts += 1
+      return promotionAttempts === 1 ? older.promise : newer.promise
+    }
+    const context = harness({
+      error: '', errorSource: '', artifacts: [{ artifact_id: 'article-1' }],
+      evaluationPromotions: [], diagnostics: [{ job: 'evaluationPromotions', message: 'previous failure' }],
+    })
+    const controller = createDashboardJobsController({ api, ...context })
+
+    const olderRetry = controller.retryOptionalDiagnostics()
+    const newerRetry = controller.retryOptionalDiagnostics()
+    newer.resolve([{ promotion_id: 'promotion-newer' }])
+    await newerRetry
+    older.reject(new Error('stale failure'))
+    await olderRetry
+
+    expect(context.getState()).toMatchObject({
+      artifacts: [{ artifact_id: 'article-1' }],
+      evaluationPromotions: [{ promotion_id: 'promotion-newer' }],
+      diagnostics: [],
+      countConfidence: 'complete',
+    })
   })
 })
