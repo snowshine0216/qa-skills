@@ -1,5 +1,11 @@
 # TODOS
 
+## Knowledge inventory Golden Plans follow-ups (v0.16.27.0)
+
+- [ ] **Reconcile Golden exact-reference registrations when corpus files change at runtime.** The catalog rereads manifests and components per request, while the confined reference registry is built at server startup; either snapshot both surfaces consistently or refresh registrations atomically so newly added/moved components do not produce a detail link that returns 404 and removed components do not remain readable until restart.
+- [ ] **Reject ambiguous Golden manifest case identities and shared paths.** Manifest validation now requires explicit `cases` and `skips` arrays, but duplicate `case_id` rows or distinct IDs sharing one component path can still make detail selection or reference ownership ambiguous; validate unique case IDs and define whether shared paths are forbidden or deliberately shared before catalog publication.
+- [ ] **Preserve bounded UTF-8 component previews at byte boundaries.** A preview cut through a multibyte code point currently renders a replacement character; carry incomplete bytes into the next bounded chunk or expose byte-safe encoding so malformed JSON and reference text remain exactly recoverable without exceeding the preview ceiling.
+
 ## Run dashboard landing follow-ups (v0.16.7.0)
 
 - [ ] **Prevent stale feature navigation from opening the wrong run.** Rapid hash changes can let an older `openFeatureTrack()` resolution continue into `openRun()` after a newer feature selection won; bind the run-open continuation to the current navigation ticket so URL, displayed run, and annotation target cannot diverge.
