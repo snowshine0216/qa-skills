@@ -1,5 +1,14 @@
 const DISPOSITIONS = new Set(['staged', 'approved', 'rejected', 'not-eligible', 'needs-review'])
-export const NAVIGATION_IDS = Object.freeze(['inventory', 'sync', 'evaluation', 'golden', 'retrieval', 'activity'])
+export const NAVIGATION_IDS = Object.freeze(['inventory', 'sync', 'evaluation', 'golden', 'retrieval', 'glossary', 'activity'])
+
+export const routeFromHash = hash => {
+  const value = String(hash ?? '')
+  if (!value.startsWith('#/')) return null
+  const routeFragment = value.slice(2)
+  const match = routeFragment.match(/^([^/?#]+)(?:\?[^#]*)?$/)
+  if (!match) return routeFragment || 'unknown'
+  try { return decodeURIComponent(match[1]) } catch { return match[1] }
+}
 
 export const createInitialState = theme => ({
   view: 'inventory', theme, modalStack: [], artifactSearch: '', releaseSearch: '', releaseFilter: 'all',

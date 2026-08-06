@@ -15,6 +15,8 @@ import {
 } from '../reviewLoop/reviewRoundPaths.mjs'
 import { isExhaustiveMode } from '../promptDrafting/exhaustiveDraftEnv.mjs'
 import { isDraftOverPriorityBudget } from '../promptDrafting/priorityBudget.mjs'
+import { parseRoundFromDraftPath } from '../reviewContracts/phase5aAcceptanceGateContract.mjs'
+import { validateCoverageCompletenessLensAudit } from '../coveragePreservation/coverageCompletenessLensAuditContract.mjs'
 import { writeArtifactLookup } from '../artifact/artifactLookup.mjs'
 import { runValidations, formatStructuredHalt } from './validationRunner.mjs'
 import { readRequiredText } from './requiredTextReader.mjs'
@@ -24,6 +26,7 @@ import { archiveReviewRoundMaterials } from '../reviewLoop/archiveReviewRound.mj
 import { isPhase5aReviewSeedEnabled } from '../promptDrafting/phase5aReviewSeedEnv.mjs'
 import { assertPhase5aSeedEvidenceIntact } from './phase5aSeedPostValidate.mjs'
 import { buildPhase5aValidationBundle } from './phase5aValidationBundle.mjs'
+import { loadAuditSidecar, buildAuditSidecarShapeCheck } from './auditSidecarShapeCheck.mjs'
 
 const PHASE5A_AUDIT_EXCLUDED_PREFIXES = [
   'runtime_setup_',
@@ -70,10 +73,17 @@ function resolveOverLensBudget(task, afterContent) {
 async function runPhase5aValidations(featureId, runDir, state, ctx) {
   const auditReqs = await listContextAuditRequirements(runDir, featureId)
   const overLensBudget = resolveOverLensBudget(state.task, ctx.afterContent)
+  const afterPath = ctx.afterPath
+  const phase5aAuditSidecar = await loadAuditSidecar(runDir, 'phase5a', parseRoundFromDraftPath(afterPath))
+  const advisoryContext = { run: state.run, phaseId: 'phase5a' }
+  const lensAuditCheck = { label: 'phase5a coverage completeness lens audit', result: validateCoverageCompletenessLensAudit(ctx.reviewNotesContent, { overBudget: overLensBudget }), advisoryContext }
   const { checks, failedOutputFiles } = await buildPhase5aValidationBundle(
-    featureId, runDir, state, { ...ctx, auditReqs, overLensBudget },
+    featureId, runDir, state, { ...ctx, auditReqs, phase5aAuditSidecar, lensAuditCheck },
   )
-  await runValidations('phase5a', runDir, checks, { failedOutputFiles })
+  await runValidations('phase5a', runDir, [
+    ...checks,
+    ...buildAuditSidecarShapeCheck('phase5a audit sidecar shape', phase5aAuditSidecar, advisoryContext),
+  ], { failedOutputFiles })
 }
 
 async function haltPhase5aNoDiff(args) {

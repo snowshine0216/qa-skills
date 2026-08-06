@@ -7,12 +7,12 @@ import { createEvaluationLifecycleController } from './evaluationLifecycleContro
 import { render } from './render.js'
 import { createSupportModalController } from './supportModalController.js'
 import { applyTheme, nextTheme, readThemePreference, writeThemePreference } from './theme.js'
-import { closeTopModal, createInitialState, deriveViewState, isInventorySearchShortcut, openModal } from './viewState.js'
+import { closeTopModal, createInitialState, deriveViewState, isInventorySearchShortcut, openModal, routeFromHash } from './viewState.js'
 import { clearOperationError, runOwnedOperation, setOperationError } from './operationState.js'
 
 const node = document.querySelector('#app')
 let state = createInitialState(readThemePreference(globalThis))
-state.view = sessionStorage.getItem('knowledge-ops-view') ?? state.view
+state.view = routeFromHash(globalThis.location?.hash) ?? sessionStorage.getItem('knowledge-ops-view') ?? state.view
 let startupPending = true
 let goldenPlanRequestId = 0
 let goldenComponentRequestId = 0
@@ -23,6 +23,21 @@ const draw = () => {
   node.innerHTML = render(state)
 }
 const transition = patch => { state = { ...state, ...patch }; draw() }
+const persistView = (view, updateHash = true) => {
+  sessionStorage.setItem('knowledge-ops-view', view)
+  if (updateHash && globalThis.location) globalThis.location.hash = `/${view}`
+}
+const handleHashChange = () => {
+  const view = routeFromHash(globalThis.location?.hash)
+  if (!view) return
+  persistView(view, false)
+  if (view === state.view) return
+  goldenPlanRequestId += 1
+  goldenComponentRequestId += 1
+  evaluationLifecycleController.invalidateLifecycleOpen()
+  state = { ...state, view }
+  draw()
+}
 const restoreInput = ({ id, selectionStart, selectionEnd }) => {
   const input = document.querySelector(`#${id}`)
   input?.focus({ preventScroll: true })
@@ -53,6 +68,8 @@ const evaluationLifecycleController = createEvaluationLifecycleController({
 const jobsController = createDashboardJobsController({ api, getState: () => state, setState: next => { state = next }, draw })
 const governanceController = createGovernanceController({ api, getState: () => state, setState: next => { state = next }, draw, document })
 const GOLDEN_COMPONENT_PREVIEW_LIMIT = 512 * 1024
+
+globalThis.addEventListener('hashchange', handleHashChange)
 
 const openLoadedModal = (triggerId, modal) => {
   const trigger = document.getElementById(triggerId)
@@ -106,7 +123,7 @@ const loadGoldenCatalog = async () => {
 const focusInventorySearch = () => {
   evaluationLifecycleController.invalidateLifecycleOpen()
   state = { ...state, view: 'inventory' }
-  sessionStorage.setItem('knowledge-ops-view', 'inventory')
+  persistView('inventory')
   draw()
   document.querySelector('#inventory-search')?.focus({ preventScroll: true })
 }
@@ -136,7 +153,7 @@ node.addEventListener('click', event => {
   const button = event.target.closest('[data-action]')
   if (!button) return
   const action = button.dataset.action
-  if (action === 'nav') { goldenPlanRequestId += 1; goldenComponentRequestId += 1; evaluationLifecycleController.invalidateLifecycleOpen(); state.view = button.dataset.view; sessionStorage.setItem('knowledge-ops-view', state.view); draw(); return }
+  if (action === 'nav') { goldenPlanRequestId += 1; goldenComponentRequestId += 1; evaluationLifecycleController.invalidateLifecycleOpen(); state.view = button.dataset.view; persistView(state.view); draw(); return }
   if (action === 'theme') return toggleTheme()
   if (action === 'focus-search') return focusInventorySearch()
   if (action === 'help') return supportModalController.showHelp(button)
@@ -193,6 +210,7 @@ node.addEventListener('click', event => {
   if (action === 'sync') return jobsController.startSync()
   if (action === 'resume-sync') return jobsController.resumeSync()
   if (action === 'retry-sync') return jobsController.retrySync()
+  if (action === 'retry-diagnostics') return jobsController.retryOptionalDiagnostics()
   if (action === 'feedback') return artifactController.submitPreviewFeedback(document.querySelector('#feedback-note')?.value ?? '')
 })
 
@@ -271,6 +289,11 @@ document.addEventListener('keydown', event => {
   if (isInventorySearchShortcut(event) && !state.modalStack.length) { event.preventDefault(); focusInventorySearch() }
 })
 
-Promise.all([jobsController.load(), loadGoldenCatalog()])
-  .then(() => { startupPending = false; draw() })
+Promise.allSettled([jobsController.load(), loadGoldenCatalog()])
+  .then(results => {
+    const failed = results.find(result => result.status === 'rejected')
+    if (failed) throw failed.reason
+    startupPending = false
+    draw()
+  })
   .catch(error => { startupPending = false; node.innerHTML = `<p class="error">Dashboard failed to load: ${error.message}</p>` })

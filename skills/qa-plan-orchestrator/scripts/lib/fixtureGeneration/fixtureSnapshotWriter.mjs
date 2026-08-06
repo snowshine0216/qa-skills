@@ -33,8 +33,7 @@ import { buildPhaseSnapshotPlan } from './fixtureManifestPlan.mjs'
 // fixture go stale on almost any unrelated edit in this skill, which is the
 // "pulls in half the tree" impracticality called out in the review — so it
 // stays hashed directly, as it always was. Batches 5-9 must revisit this list
-// when runPhase.mjs itself gets hollowed (see "Known work for Batch 9" in the
-// progress doc above).
+// when runPhase.mjs itself gets hollowed (see the progress doc above).
 export const EVIDENCE_SOURCE_FILES = [
   'scripts/lib/runPhase.mjs',
   'scripts/lib/runtimeSetup/runtimeEnv.mjs',
@@ -56,6 +55,7 @@ export const EVIDENCE_SOURCE_FILES = [
   'scripts/lib/workflowState/validationHistory.mjs',
   'scripts/lib/runtimeSetup/runtimeSetupReport.mjs',
   'scripts/lib/runtimeSetup/sourceCommandRegistry.mjs',
+  'scripts/lib/promptDrafting/phase5aReviewSeedEnv.mjs',
   'scripts/lib/workflowState/workflowStateDefaults.mjs',
   // contextRules.mjs leaves (Batch 3)
   'scripts/lib/context/contextEvidenceCompletenessContract.mjs',

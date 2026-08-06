@@ -1,3 +1,9 @@
+## [0.16.34.0] - 2026-08-06
+
+### Fixed
+
+- **Knowledge dashboard regression recovery.** Home now renders required inventory before optional diagnostics settle, the Glossary route survives hash navigation and reload, and final Stage 1 evidence is tracked with retry/degraded-state coverage.
+
 ## [0.16.33.0] - 2026-08-06
 
 ### Added
