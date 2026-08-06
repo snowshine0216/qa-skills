@@ -334,6 +334,30 @@ describe('knowledge dashboard API', () => {
     }
   })
 
+  it('returns valid promotion siblings and diagnostics from the promotions route', async () => {
+    const fixture = await startEvaluationCaseFixture()
+    const promotionsRoot = join(fixture.root, 'state', 'evaluation-promotions', 'promotions')
+    const fixturesRoot = join(repoRoot, 'tools', 'knowledge-dashboard', 'test', 'fixtures', 'evaluation-promotions')
+    const full = JSON.parse(readFileSync(join(fixturesRoot, 'v1-full-packet.json'), 'utf8'))
+    const compact = JSON.parse(readFileSync(join(fixturesRoot, 'v1-semantic-compact.json'), 'utf8'))
+    writeFileSync(join(promotionsRoot, 'historical-full.json'), JSON.stringify(full))
+    writeFileSync(join(promotionsRoot, 'historical-compact.json'), JSON.stringify(compact))
+    writeFileSync(join(promotionsRoot, 'broken-record.json'), JSON.stringify({ ...full, promotion_id: undefined }))
+    try {
+      const response = await fetch(`${fixture.baseUrl}/api/evaluation-promotions`)
+      const body = await response.json()
+
+      expect(response.status).toBe(200)
+      expect(body).toMatchObject({
+        promotions: [{ promotion_id: 'historical-compact' }, { promotion_id: 'historical-full' }],
+        diagnostics: [{ promotion_id: null, source_id: 'broken-record', code: 'INVALID_PERSISTED_PROMOTION' }],
+      })
+    } finally {
+      await new Promise(resolveClose => fixture.server.close(resolveClose))
+      rmSync(fixture.root, { recursive: true, force: true })
+    }
+  })
+
   it('rejects unknown retrieval-lab fields instead of treating them as filesystem or command input', async () => {
     const headers = { 'content-type': 'application/json', origin: baseUrl }
     const result = await json('/api/retrieval-lab', { method: 'POST', headers, body: JSON.stringify({

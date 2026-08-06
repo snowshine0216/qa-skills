@@ -10,6 +10,7 @@ import {
   promotionSemanticProjection,
 } from '../lib/evaluationPromotionModel.mjs'
 import { validatePromotionPacket } from '../lib/evaluationPromotionValidation.mjs'
+import { validatePersistedPromotion } from '../lib/evaluationPromotionSchemas.mjs'
 import { createEvaluationPromotionStore } from '../lib/evaluationPromotionStore.mjs'
 import { createEvaluationPromotionApplyAttempt } from '../../../skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/lib/evaluationPromotionApplyAttempt.mjs'
 
@@ -278,6 +279,68 @@ describe('evaluation promotion semantic digest', () => {
     const packet = { ...changed, promotion_digest: promotionDigest(changed) }
 
     expect(() => validatePromotionPacket(packet)).toThrow(/replay evidence/i)
+  })
+})
+
+describe('historical evaluation promotion profiles', () => {
+  const profiles = [
+    ['v1-full-packet.json', 'v1-full-packet'],
+    ['v1-semantic-compact.json', 'v1-semantic-compact'],
+    ['v1-semantic-expanded.json', 'v1-semantic-expanded'],
+  ]
+
+  it.each(profiles)('validates %s without changing its fixture bytes', async (filename, evidenceSchema) => {
+    const path = join(import.meta.dirname, 'fixtures', 'evaluation-promotions', filename)
+    const before = await readFile(path, 'utf8')
+    const packet = JSON.parse(before)
+
+    expect(validatePersistedPromotion(packet, packet.promotion_id)).toMatchObject({
+      packet,
+      evidence_schema: evidenceSchema,
+      compatibility: 'legacy-valid',
+    })
+    expect(await readFile(path, 'utf8')).toBe(before)
+  })
+
+  it.each(profiles)('rejects a tampered %s', async filename => {
+    const packet = JSON.parse(await readFile(join(
+      import.meta.dirname, 'fixtures', 'evaluation-promotions', filename,
+    ), 'utf8'))
+    const tampered = {
+      ...packet,
+      definition_delta: {
+        ...packet.definition_delta,
+        proposed: { ...packet.definition_delta.proposed, query: 'tampered query' },
+      },
+    }
+
+    expect(() => validatePersistedPromotion(tampered, packet.promotion_id)).toThrow(/known schema profile/i)
+  })
+
+  it('lists valid siblings while reporting an invalid persisted record', async () => {
+    const { root, store } = await setup()
+    const fixturesRoot = join(import.meta.dirname, 'fixtures', 'evaluation-promotions')
+    const promotionsRoot = join(root, 'state', 'evaluation-promotions', 'promotions')
+    const full = JSON.parse(await readFile(join(fixturesRoot, 'v1-full-packet.json'), 'utf8'))
+    const compact = JSON.parse(await readFile(join(fixturesRoot, 'v1-semantic-compact.json'), 'utf8'))
+    const broken = { ...full, promotion_id: undefined }
+    await Promise.all([
+      writeFile(join(promotionsRoot, 'historical-full.json'), JSON.stringify(full)),
+      writeFile(join(promotionsRoot, 'historical-compact.json'), JSON.stringify(compact)),
+      writeFile(join(promotionsRoot, 'broken-record.json'), JSON.stringify(broken)),
+    ])
+
+    await expect(store.listResult()).resolves.toMatchObject({
+      promotions: [
+        { promotion_id: 'historical-compact', evidence_schema: 'v1-semantic-compact' },
+        { promotion_id: 'historical-full', evidence_schema: 'v1-full-packet' },
+      ],
+      diagnostics: [{
+        promotion_id: null,
+        source_id: 'broken-record',
+        code: 'INVALID_PERSISTED_PROMOTION',
+      }],
+    })
   })
 })
 

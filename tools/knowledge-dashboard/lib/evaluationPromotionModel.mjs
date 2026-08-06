@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import { stableStringify } from '../../../skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/lib/suite.mjs'
 import { EvaluationError } from './evaluationErrors.mjs'
+import { createPromotionDigest } from './evaluationPromotionSchemas.mjs'
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 const SHA256 = /^sha256:[a-f0-9]{64}$/
@@ -110,7 +111,7 @@ export const createPromotionPacket = ({ promotionId, request, draft, replays, go
   const latest = replays.toSorted((left, right) => `${left.ended_at ?? ''}\u0000${left.run_id}`
     .localeCompare(`${right.ended_at ?? ''}\u0000${right.run_id}`)).at(-1)
   const packet = Object.freeze({
-    schema_version: 1,
+    schema_version: 2,
     promotion_id: promotionId,
     request_id: request.request_id,
     draft_id: draft.draft_id,
@@ -131,7 +132,7 @@ export const createPromotionPacket = ({ promotionId, request, draft, replays, go
     actor: request.actor,
     created_at: createdAt,
   })
-  return Object.freeze({ ...packet, promotion_digest: promotionDigest(packet) })
+  return Object.freeze({ ...packet, promotion_digest: createPromotionDigest(packet) })
 }
 
 export const projectPromotion = (packet, decision = null) => Object.freeze({

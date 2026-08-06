@@ -257,7 +257,7 @@ async function apiRoute(request, response, url, context) {
   if (request.method === 'GET' && parts[1] === 'evaluation-drafts' && parts.length === 3) return evaluationRead(response, () => context.evaluationDrafts.get(parts[2]))
   if (request.method === 'GET' && url.pathname === '/api/evaluation-replays') return evaluationRead(response, async () => ({ jobs: await context.evaluationReplays.list() }))
   if (request.method === 'GET' && parts[1] === 'evaluation-replays' && parts.length === 3) return evaluationRead(response, () => context.evaluationReplays.get(parts[2]))
-  if (request.method === 'GET' && url.pathname === '/api/evaluation-promotions') return evaluationRead(response, async () => ({ promotions: await context.evaluationPromotions.list() }))
+  if (request.method === 'GET' && url.pathname === '/api/evaluation-promotions') return evaluationRead(response, () => context.evaluationPromotions.listResult())
   if (request.method === 'GET' && parts[1] === 'evaluation-promotions' && parts.length === 3) return evaluationRead(response, () => context.evaluationPromotions.get(parts[2]))
   if (request.method === 'GET' && url.pathname === '/api/evaluation-jobs') return json(response, 200, { jobs: await context.evaluationRegistry.list() })
   if (request.method === 'GET' && parts[1] === 'evaluation-jobs' && parts.length === 3) return json(response, 200, await context.evaluationRegistry.get(parts[2]))
