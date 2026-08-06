@@ -21,6 +21,22 @@ const SNAPSHOT_KEYS = Object.freeze([
   'base_case_id', 'base_case_digest', 'retry_of', 'status', 'passed', 'result_digest', 'case_count',
   'mutation_count', 'network_attempts', 'ended_at',
 ])
+const PACKET_KEYS = Object.freeze([
+  'schema_version', 'promotion_id', 'request_id', 'draft_id', 'case_id', 'definition_digest',
+  'target_suite', 'replay_ids', 'latest_replay', 'definition_delta', 'actor', 'created_at',
+  'promotion_digest',
+])
+const DECISION_KEYS = Object.freeze([
+  'schema_version', 'promotion_id', 'promotion_digest', 'request_id', 'decision', 'reviewer',
+  'reason', 'decided_at', 'application_state', 'decision_digest',
+])
+const REPLAY_REQUIRED_KEYS = Object.freeze([
+  'schema_version', 'run_id', 'request_id', 'definition_origin', 'case_id', 'draft_id', 'suite',
+  'definition_digest', 'status', 'retryable', 'percent', 'progress', 'output_path', 'retry_of',
+  'created_at', 'updated_at', 'ended_at', 'error', 'result_digest', 'passed', 'case_count',
+  'mutation_count', 'network_attempts',
+])
+const REPLAY_OPTIONAL_KEYS = Object.freeze(['base_case_id', 'base_case_digest', 'phase', 'completed', 'total'])
 
 export { EvaluationPromotionApplyError }
 
@@ -31,6 +47,19 @@ const parseJson = (text, label) => {
   try { return JSON.parse(text) } catch { return invalid(`${label} is not valid JSON`) }
 }
 const same = (left, right) => stableStringify(left) === stableStringify(right)
+const objectKeys = value => value && typeof value === 'object' && !Array.isArray(value)
+  ? Object.keys(value) : null
+const exactEnvelope = (value, expected, label) => {
+  const actual = objectKeys(value)
+  if (!actual || !same(actual.toSorted(), [...expected].toSorted())) invalid(`${label} envelope fields are invalid`)
+}
+const allowedEnvelope = (value, required, optional, label) => {
+  const actual = objectKeys(value)
+  const allowed = new Set([...required, ...optional])
+  if (!actual || required.some(key => !actual.includes(key)) || actual.some(key => !allowed.has(key))) {
+    invalid(`${label} envelope fields are invalid`)
+  }
+}
 
 const parseDecision = text => {
   if (text === null) return null
@@ -42,12 +71,18 @@ const parseDecision = text => {
 
 const replaySnapshot = replay => Object.fromEntries(SNAPSHOT_KEYS.map(key => [key, replay[key] ?? null]))
 const validateReplay = (replay, packet, sourceId) => {
+  const baseKeys = packet.base_case_id === undefined && packet.base_case_digest === undefined
+    ? [] : ['base_case_id', 'base_case_digest']
+  allowedEnvelope(replay, [...REPLAY_REQUIRED_KEYS, ...baseKeys], REPLAY_OPTIONAL_KEYS, 'Persisted replay')
   if (!replay || replay.schema_version !== 2 || replay.run_id !== sourceId || replay.status !== 'completed'
     || replay.definition_origin !== 'draft' || replay.case_id !== packet.case_id
     || replay.draft_id !== packet.draft_id || replay.suite !== packet.target_suite
     || replay.definition_digest !== packet.definition_digest
     || (replay.base_case_id ?? null) !== (packet.base_case_id ?? null)
     || (replay.base_case_digest ?? null) !== (packet.base_case_digest ?? null)
+    || replay.retryable !== false || replay.percent !== 100 || !Array.isArray(replay.progress)
+    || typeof replay.output_path !== 'string' || replay.output_path.length === 0 || replay.error !== null
+    || typeof replay.ended_at !== 'string' || replay.ended_at.length === 0
     || typeof replay.passed !== 'boolean' || !DIGEST.test(replay.result_digest ?? '')
     || replay.case_count !== 1 || !Number.isInteger(replay.mutation_count) || replay.mutation_count < 0
     || !Number.isInteger(replay.network_attempts) || replay.network_attempts < 0) {
@@ -57,8 +92,13 @@ const validateReplay = (replay, packet, sourceId) => {
 }
 
 const validateRecords = ({ packet, decision, draft, replays, promotionId }) => {
+  const packetBaseKeys = packet?.base_case_id === undefined && packet?.base_case_digest === undefined
+    ? [] : ['base_case_id', 'base_case_digest']
+  exactEnvelope(packet, [...PACKET_KEYS, ...packetBaseKeys], 'Promotion packet')
+  exactEnvelope(packet.definition_delta, ['kind', 'current', 'proposed'], 'Promotion definition delta')
   try { validatePromotionPacket(packet, promotionId) } catch (error) { invalid(error.message) }
   let approval
+  if (decision !== null) exactEnvelope(decision, DECISION_KEYS, 'Promotion decision')
   try { approval = validatePromotionDecision(decision, packet, promotionId) } catch (error) { invalid(error.message) }
   if (approval?.decision !== 'approved' || approval.application_state !== 'pending-apply') {
     invalid('Evaluation promotion must have one terminal approved decision')
@@ -84,6 +124,7 @@ const validateRecords = ({ packet, decision, draft, replays, promotionId }) => {
 
 const parseSuite = (text, suite) => {
   const document = parseJson(text, `Governed ${suite} suite`)
+  exactEnvelope(document, ['schema_version', 'suite', 'cases'], `Governed ${suite} suite`)
   if (document?.schema_version !== 1 || document.suite !== suite || !Array.isArray(document.cases)) {
     invalid(`Governed ${suite} suite is malformed`)
   }
@@ -118,7 +159,7 @@ export const prepareEvaluationPromotionTransformation = ({ packet, draft, suiteD
     if (index >= 0 || otherCases.some(value => value.case_id === packet.case_id)) {
       failure('NEW_CASE_ID_COLLISION', `Evaluation case ID "${packet.case_id}" already exists`)
     }
-    cases = [...suiteDocument.cases, proposed].toSorted((left, right) => left.case_id.localeCompare(right.case_id))
+    cases = [...suiteDocument.cases, proposed]
   }
   const resultingBytes = stableStringify({ schema_version: 1, suite: packet.target_suite, cases })
   const baseDigest = digestBytes(targetBytes)

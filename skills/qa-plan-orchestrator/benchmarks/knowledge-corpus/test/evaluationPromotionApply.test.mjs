@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { execFile } from 'node:child_process'
-import { mkdir, mkdtemp, readFile, rm, symlink, unlink, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, realpath, rm, symlink, unlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { promisify } from 'node:util'
@@ -100,7 +100,7 @@ const saveRecords = async ({ stateRoot, draft, replay, decision = 'approved', mu
 }
 
 const setup = async ({ suite = 'phase0', kind = 'edit', branch = 'feature/apply', decision = 'approved', mutatePacket } = {}) => {
-  const root = await mkdtemp(join(tmpdir(), 'evaluation-promotion-apply-'))
+  const root = await realpath(await mkdtemp(join(tmpdir(), 'evaluation-promotion-apply-')))
   roots.push(root)
   const repoRoot = join(root, 'repo')
   const stateRoot = join(root, 'state')
@@ -154,18 +154,86 @@ describe('approved evaluation promotion apply preparation', () => {
     expect(await Promise.all([fixture.targetFile, ...Object.values(fixture.paths)].map(path => readFile(path, 'utf8')))).toEqual(before)
   })
 
-  it('uses only the supplied trusted roots when a valid packet embeds forged root hints', async () => {
+  it('rejects packet fields outside the exact persisted envelope even when its semantic digest still matches', async () => {
     const fixture = await setup()
     const packet = JSON.parse(await readFile(fixture.paths.promotion, 'utf8'))
     await writeFile(fixture.paths.promotion, `${JSON.stringify({
       ...packet, state_root: '/forged/state', repo_root: '/forged/repository',
     })}\n`)
 
-    const prepared = await prepare({
+    await expect(prepare({
       stateRoot: fixture.stateRoot, promotionId: 'promotion-apply', repoRoot: fixture.repoRoot,
-    })
+    })).rejects.toThrow(/packet.*field|envelope|unknown/i)
+  })
 
-    expect(prepared.target_file).toBe(fixture.targetFile)
+  it('rejects a digest-valid decision field outside the exact persisted envelope', async () => {
+    const fixture = await setup()
+    const storedDecision = JSON.parse(await readFile(fixture.paths.decision, 'utf8'))
+    const { decision_digest: _decisionDigest, ...decisionPayload } = storedDecision
+    const extendedDecision = { ...decisionPayload, unexpected: true }
+    await writeFile(fixture.paths.decision, `${JSON.stringify({
+      ...extendedDecision, decision_digest: decisionDigest(extendedDecision),
+    })}\n`)
+    await expect(prepare({
+      stateRoot: fixture.stateRoot, promotionId: 'promotion-apply', repoRoot: fixture.repoRoot,
+    })).rejects.toThrow(/decision.*field|envelope|unknown/i)
+  })
+
+  it('rejects a digest-valid definition-delta field outside the exact persisted envelope', async () => {
+    const fixture = await setup()
+    const storedPacket = JSON.parse(await readFile(fixture.paths.promotion, 'utf8'))
+    const changedPacket = {
+      ...storedPacket, definition_delta: { ...storedPacket.definition_delta, unexpected: true },
+    }
+    const reboundPacket = { ...changedPacket, promotion_digest: promotionDigest(changedPacket) }
+    await writeFile(fixture.paths.promotion, `${JSON.stringify(reboundPacket)}\n`)
+    const oldDecision = JSON.parse(await readFile(fixture.paths.decision, 'utf8'))
+    const { decision_digest: _oldDigest, ...oldDecisionPayload } = oldDecision
+    const reboundDecision = { ...oldDecisionPayload, promotion_digest: reboundPacket.promotion_digest }
+    await writeFile(fixture.paths.decision, `${JSON.stringify({
+      ...reboundDecision, decision_digest: decisionDigest(reboundDecision),
+    })}\n`)
+    await expect(prepare({
+      stateRoot: fixture.stateRoot, promotionId: 'promotion-apply', repoRoot: fixture.repoRoot,
+    })).rejects.toThrow(/delta.*field|envelope|unknown/i)
+  })
+
+  it('rejects a field outside the exact governed suite envelope', async () => {
+    const fixture = await setup()
+    const suite = JSON.parse(await readFile(fixture.targetFile, 'utf8'))
+    await writeFile(fixture.targetFile, stableStringify({ ...suite, unexpected: true }))
+    await expect(prepare({
+      stateRoot: fixture.stateRoot, promotionId: 'promotion-apply', repoRoot: fixture.repoRoot,
+    })).rejects.toThrow(/suite.*field|envelope|unknown|malformed/i)
+  })
+
+  it.each([
+    ['unknown field', replay => ({ ...replay, unexpected: true })],
+    ['missing required field', replay => {
+      const { retryable: _retryable, ...missing } = replay
+      return missing
+    }],
+  ])('fully validates a non-latest replay with an %s', async (_label, tamper) => {
+    const fixture = await setup()
+    const older = tamper(replayJob(fixture.draft, {
+      run_id: 'eval-phase0-older', ended_at: '2026-08-06T00:30:00.000Z',
+    }))
+    const olderPath = join(fixture.stateRoot, 'evaluation-replays/jobs/eval-phase0-older.json')
+    await writeFile(olderPath, `${JSON.stringify(older)}\n`)
+    const packet = JSON.parse(await readFile(fixture.paths.promotion, 'utf8'))
+    const withOlder = { ...packet, replay_ids: ['eval-phase0-apply', 'eval-phase0-older'] }
+    const reboundPacket = { ...withOlder, promotion_digest: promotionDigest(withOlder) }
+    await writeFile(fixture.paths.promotion, `${JSON.stringify(reboundPacket)}\n`)
+    const decision = JSON.parse(await readFile(fixture.paths.decision, 'utf8'))
+    const { decision_digest: _storedDigest, ...decisionPayload } = decision
+    const reboundDecision = { ...decisionPayload, promotion_digest: reboundPacket.promotion_digest }
+    await writeFile(fixture.paths.decision, `${JSON.stringify({
+      ...reboundDecision, decision_digest: decisionDigest(reboundDecision),
+    })}\n`)
+
+    await expect(prepare({
+      stateRoot: fixture.stateRoot, promotionId: 'promotion-apply', repoRoot: fixture.repoRoot,
+    })).rejects.toThrow(/replay.*field|envelope|schema|invalid/i)
   })
 
   it.each([
@@ -283,11 +351,19 @@ describe('approved evaluation promotion apply preparation', () => {
     }
   })
 
-  it('prepares a deterministic sorted insertion and rejects stale bases and new-case collisions', async () => {
+  it('appends a new case deterministically without changing existing semantic order', async () => {
     const inserted = await setup({ kind: 'new' })
+    await writeFile(inserted.targetFile, stableStringify({
+      schema_version: 1, suite: 'phase0', cases: [
+        definition('P0-zulu', 'zulu query'), definition('P0-alpha', 'alpha query'),
+      ],
+    }))
     const prepared = await prepare({ stateRoot: inserted.stateRoot, promotionId: 'promotion-apply', repoRoot: inserted.repoRoot })
-    expect(JSON.parse(prepared.resulting_bytes).cases.map(item => item.case_id)).toEqual(['P0-apply', 'P0-other'])
+    expect(JSON.parse(prepared.resulting_bytes).cases.map(item => item.case_id))
+      .toEqual(['P0-zulu', 'P0-alpha', 'P0-apply'])
+  })
 
+  it('rejects stale bases and new-case collisions', async () => {
     const stale = await setup()
     const document = JSON.parse(await readFile(stale.targetFile, 'utf8'))
     document.cases[0] = definition(stale.base.case_id, 'changed after approval')
@@ -337,6 +413,15 @@ describe('approved evaluation promotion apply preparation', () => {
     await symlink(linkedRoot.repoRoot, alias)
     await expect(prepare({ stateRoot: linkedRoot.stateRoot, promotionId: 'promotion-apply', repoRoot: alias }))
       .rejects.toMatchObject({ code: 'APPLY_TARGET_UNSAFE' })
+
+    const linkedAncestor = await setup()
+    const aliasParent = join(linkedAncestor.root, 'ancestor-link')
+    await symlink(linkedAncestor.root, aliasParent)
+    await expect(prepare({
+      stateRoot: linkedAncestor.stateRoot,
+      promotionId: 'promotion-apply',
+      repoRoot: join(aliasParent, 'repo'),
+    })).rejects.toMatchObject({ code: 'APPLY_TARGET_UNSAFE' })
 
     const linkedTarget = await setup()
     const outside = join(linkedTarget.root, 'outside-suite.json')

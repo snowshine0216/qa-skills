@@ -67,6 +67,9 @@ const gitText = async (repoRoot, args) => {
 const inspectWorktree = async repoRoot => {
   if (!isAbsolute(repoRoot ?? '')) failure('APPLY_TARGET_UNSAFE', 'Repository root must be absolute')
   const inspected = await inspectRealDirectory(repoRoot, 'Repository root', 'APPLY_TARGET_UNSAFE')
+  if (inspected.path !== inspected.canonical) {
+    failure('APPLY_TARGET_UNSAFE', 'Repository root path must not contain symlinked components')
+  }
   const [inside, bare, topLevel, branch] = await Promise.all([
     gitText(inspected.canonical, ['rev-parse', '--is-inside-work-tree']),
     gitText(inspected.canonical, ['rev-parse', '--is-bare-repository']),
