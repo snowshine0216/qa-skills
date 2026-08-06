@@ -31,7 +31,7 @@ const aggregateFields = results => ({
   snapshots: results.map(result => result.snapshot_id).filter(Boolean),
 })
 
-export async function createSyncRunRegistry({ roots, configured = [], adapter, operationLock, journal, identity = createRunId, now = () => new Date() }) {
+const createRegistry = async ({ roots, configured = [], adapter, operationLock, journal, identity = createRunId, now = () => new Date() }) => {
   const store = await createSyncRunStore(roots.syncRoot)
   const lock = operationLock ?? createSyncOperationLock({ syncRoot: roots.syncRoot })
   const boundary = typeof adapter === 'function' ? { start: adapter, discover: async () => configured } : adapter
@@ -102,3 +102,5 @@ export async function createSyncRunRegistry({ roots, configured = [], adapter, o
   }
   return { scanAll, startScope, startAll: request => startScope(request?.scope === 'all-configured-sources' ? { scope: 'all-releases' } : request), start: input => startScope({ scope: 'release', release: input.release }), get: async id => classifySyncRun(await store.get(id)), list, resume: id => restart(id, 'resume'), retryFailed: id => restart(id, 'retry-failed'), waitForIdle: () => Promise.all([...executions]), syncRoot: store.syncRoot }
 }
+
+export const createSyncRunRegistry = input => createRegistry(input)
