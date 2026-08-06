@@ -13,18 +13,19 @@ interaction, and curated visual evidence preserved before merge.
 
 - Baseline documentation PR: #643, merged to `main` as
   `ec4866928a65b1a4bc15b3a3b87ebbf332f3f33d`.
-- Previously closed: Stage 3 — Evaluation replay and promotion workflow, PR
-  [#651](https://github.com/xuyin_mstr/qa-skills/pull/651), merged to `main`
-  as `b0b21d4894bad3cc6194566f9f574618a028b089`.
-- Current stage: Stage 4 — Dedicated Golden Plans destination, implementation,
-  evidence, release gates, and final review complete; delivery is in progress.
-- Milestone: Golden Plans has its own catalog and detail modal with
-  deterministic origin/purpose copy, manifest skips separated from cases,
-  every component expanded by default, and an honest unavailable-comparison
-  placeholder.
-- Current branch: `codex/knowledge-dashboard-golden-plans-s4`.
-- Stage 4 base SHA: `b0b21d4894bad3cc6194566f9f574618a028b089`.
-- Remaining after Stage 4: Stage 5 guarded apply and release verification.
+- Just closed: Stage 4 — Dedicated Golden Plans destination, PR
+  [#653](https://github.com/xuyin_mstr/qa-skills/pull/653), merged to `main`
+  as `ab65c998b1e7c7bf3abedecf6fd071b8dac33c83`.
+- Current stage: Stage 5 — Guarded apply, accessibility, and release
+  verification.
+- Milestone: Approved promotions can be applied only by a crash-safe,
+  concurrency-safe command in a non-protected feature worktree, the dashboard
+  reconciles pending/applied/active states truthfully, and the full application
+  passes repository, browser, accessibility, responsive, and evidence gates.
+- Current branch: `codex/knowledge-dashboard-apply-and-verification-s5`.
+- Stage 5 base SHA: `ab65c998b1e7c7bf3abedecf6fd071b8dac33c83`.
+- Remaining after Stage 5: no implementation stage; close the final stage with
+  its fetched-merge smoke and retained evidence record.
 - Integration branch: `main`, by explicit user instruction.
 - Worktree retained at `/Users/xuyin/.codex/worktrees/9e4c/qa-skills`.
 
@@ -160,6 +161,13 @@ interaction, and curated visual evidence preserved before merge.
   pass. Only workflow state was isolated because three preserved historical
   promotion packets predate the complete replay-evidence digest; no migration
   or packet mutation is claimed.
+- Stage 4 PR [#653](https://github.com/xuyin_mstr/qa-skills/pull/653)
+  merged to `main` as `ab65c998b1e7c7bf3abedecf6fd071b8dac33c83`.
+  The fetched-merge smoke passed 47/47 Golden catalog, reference-reader, and
+  API tests. Its full output is retained at
+  `output/playwright/knowledge-dashboard-workflow/stage-4/post-merge-smoke.txt`
+  and attached to the merged PR in
+  [comment 5200290379](https://github.com/xuyin_mstr/qa-skills/pull/653#issuecomment-5200290379).
 - Stage 2 Task 1 adds a pure canonical executable-definition contract for
   Phase 0 and Phase 4.5. It rejects unknown suites and fields, validates the
   complete nested schema-v1 evaluator shape, preserves definition and array
@@ -262,15 +270,20 @@ interaction, and curated visual evidence preserved before merge.
 
 ## Remaining tasks
 
-1. Finish the Stage 4 final branch review, PR, merge, and fetched-merge
-   post-smoke evidence.
-2. Continue Stage 5 from the fetched Stage 4 merge commit.
+1. Execute Stage 5 Tasks 1–3 with red-green-refactor and task-scoped review:
+   pure apply preparation, crash/concurrency-safe attempt protocol, CLI, and
+   dashboard reconciliation.
+2. Run the complete automated, browser, accessibility, and repository gates.
+3. Capture and inspect the final visual matrix, preserve curated tracked
+   evidence, ship PR #5 to `main`, merge it, and run the fetched-merge smoke.
 
 ## Deviations and decisions
 
 - The generic stage template's integration-branch topology is superseded by the
   user's direct-to-`main` delivery instruction.
-- No implementation deviation is currently recorded.
+- Stage 4 merged the latest `origin/main` immediately before delivery and
+  resolved the release-number collision by advancing the stage version from
+  `0.16.27.0` to `0.16.28.0`.
 
 ## Awaiting human input
 
@@ -288,6 +301,12 @@ merge to `main`, and continuous execution without intermediate stops.
   under `docs/stage-evidence/` before the stage commit.
 - Candidate fallback is allowed only for `ENOENT` and `ENOTDIR`; confinement and
   non-missing read errors must fail closed.
+- `origin/main` advanced during Stage 4 and caused a `CHANGELOG.md` conflict;
+  fetch and integrate the latest `origin/main` immediately before Stage 5 ship,
+  then rerun every blocking gate.
+- Three authoritative historical promotion packets predate the current replay
+  evidence schema and can make `/api/evaluation-promotions` fail closed. They
+  are preserved evidence: do not migrate, delete, or rewrite them in Stage 5.
 
 ## Command ledger
 
@@ -433,9 +452,12 @@ merge to `main`, and continuous execution without intermediate stops.
 | Stage 4 final review fixes | Component union, manifest validation, and nested request ownership | RED: focused contract 8 failed/48 passed and delayed browser 1 failed; GREEN: exact A1/A2/A3 plus full browser | PASS — fix-only re-review ready to merge with no Critical/Important findings; adversarial P1/P2 follow-ups recorded in `TODOS.md` |
 | Stage 4 final A5 | Fresh serial `npm test` with tee-logged output after all review fixes | Complete repository gate | PASS — exit 0; 1,534 Vitest files passed/1 skipped; 18,306 tests passed/12 skipped; 12 isolation suites; 153 Bats checks; 13 cleanup checks |
 | Stage 4 latest-main integration | Merge `origin/main` at `9655859a`, resolve the release-number collision as `0.16.28.0`, then rerun focused and full gates | Golden/API/static 70/70; Golden browser 8/8; fresh serial `npm test` | PASS — exit 0; 1,563 Vitest files passed/1 skipped; 18,485 tests passed/12 skipped; 12 isolation suites; 153 Bats checks; 13 cleanup checks |
+| Stage 4 post-merge smoke | Fetched merge `ab65c998b1e7c7bf3abedecf6fd071b8dac33c83` | Golden catalog, reference reader, and API smoke from the plan | PASS — 3 files, 47/47; attached to PR #653 comment `issuecomment-5200290379` |
 
 ## Next command
 
-Generate the Stage 4 whole-branch review package from base
-`b0b21d4894bad3cc6194566f9f574618a028b089`, resolve any findings, then ship
-and merge version `0.16.28.0` before starting Stage 5 from the fetched merge.
+Run the Stage 5 Task 1 red test:
+
+```bash
+npx vitest run skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/test/evaluationPromotionApply.test.mjs
+```
