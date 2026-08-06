@@ -56,6 +56,7 @@ export const EVIDENCE_SOURCE_FILES = [
   'scripts/lib/workflowState/validationHistory.mjs',
   'scripts/lib/runtimeSetup/runtimeSetupReport.mjs',
   'scripts/lib/runtimeSetup/sourceCommandRegistry.mjs',
+  'scripts/lib/promptDrafting/phase5aReviewSeedEnv.mjs',
   'scripts/lib/workflowState/workflowStateDefaults.mjs',
   // contextRules.mjs leaves (Batch 3)
   'scripts/lib/context/contextEvidenceCompletenessContract.mjs',
