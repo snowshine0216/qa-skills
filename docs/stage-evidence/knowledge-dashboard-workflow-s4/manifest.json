@@ -5,7 +5,11 @@
   "source": {
     "visual_commit": "a3f2fb6ced048c8993adf625545376a5cd6f429a",
     "branch": "codex/knowledge-dashboard-golden-plans-s4",
-    "delivery": { "pull_request_url": null },
+    "delivery": {
+      "pull_request_url": "https://github.com/xuyin_mstr/qa-skills/pull/653",
+      "verified_head_before_delivery_metadata": "caab0a37fdd0cf07805a1b720c3d698aab5c8246",
+      "note": "visual_commit is the exact captured build. The verified head adds nonvisual request-ownership, response-union, manifest-validation, release, and documentation hardening and passed the final 812-case browser matrix plus complete repository gate before this delivery-only metadata update."
+    },
     "dashboard_url": "http://127.0.0.1:4319/",
     "node_version": "v25.8.1",
     "browser": { "driver": "playwright-cli", "resolved_version": "0.1.17", "headed": true }

@@ -1,6 +1,6 @@
 # Knowledge dashboard workflow — Stage 4 evidence
 
-These original-resolution captures verify the dedicated Golden Plans destination on visual commit `a3f2fb6ced048c8993adf625545376a5cd6f429a`. The PR URL remains `null` until delivery, intentionally separate from visual provenance.
+These original-resolution captures verify the dedicated Golden Plans destination on visual commit `a3f2fb6ced048c8993adf625545376a5cd6f429a`. Delivery is tracked in [PR #653](https://github.com/xuyin_mstr/qa-skills/pull/653), intentionally separate from visual provenance; the manifest records the later fully verified nonvisual head.
 
 Primary captures use the actual authoritative repository, knowledge root, and Golden corpus. Only dashboard workflow state was redirected to the ignored Stage 4 isolated-state directory because legacy local promotion packets predate the final `latest_replay` integrity hardening; they were preserved unchanged. No claim is made that those packets were migrated.
 
