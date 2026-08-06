@@ -19,6 +19,8 @@
 import { mkdir, readdir, readFile, stat, writeFile } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { resolveLatestPhase5aReviewArtifacts } from '../../phase5a-review-seed/lib/resolveLatestPhase5aReview.mjs'
+import { buildPhase5aGradingProjection } from '../../phase5a-review-seed/lib/gradingProjection.mjs'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const PROMPTS_DIR = resolve(__dirname, '..', 'perPhase', 'graderPrompts')
@@ -33,7 +35,10 @@ async function artifactPathForGrader(phaseId, runDir, featureId) {
     case 'phase3':  return join(runDir, 'context', `coverage_ledger_${featureId}.md`)
     case 'phase4a': return findLatestDraftPath(runDir, 'phase4a')
     case 'phase4b': return findLatestDraftPath(runDir, 'phase4b')
-    case 'phase5a': return join(runDir, 'context', `review_notes_${featureId}.md`)
+    case 'phase5a': {
+      const resolved = await resolveLatestPhase5aReviewArtifacts({ runDir, featureId })
+      return resolved.reviewNotes
+    }
     case 'phase5b': return join(runDir, 'context', `checkpoint_audit_${featureId}.md`)
     case 'phase6':  return findLatestDraftPath(runDir, 'phase6')
     case 'phase7':  return join(runDir, 'context', `final_plan_summary_${featureId}.md`)
@@ -106,8 +111,11 @@ async function pollForGraderOutput(outputPath, timeoutMs) {
  *   { mode, scores, rationale, lowest_examples, error?, prompt_path?, output_path? }
  *
  * Never throws — wrap any failure inside the returned object.
+ *
+ * For phase5a, pass opaqueCaseId so arm metadata is stripped via
+ * buildPhase5aGradingProjection before the grader prompt is filled.
  */
-export async function spawnLlmGrader({ phaseId, featureId, runDir }) {
+export async function spawnLlmGrader({ phaseId, featureId, runDir, opaqueCaseId = null }) {
   const mode = process.env.LLM_GRADER_BRIDGE || 'manifest'
   const evalDir = join(runDir, 'eval')
   await mkdir(evalDir, { recursive: true }).catch(() => {})
@@ -118,9 +126,28 @@ export async function spawnLlmGrader({ phaseId, featureId, runDir }) {
   }
 
   const artifactPath = await artifactPathForGrader(phaseId, runDir, featureId)
-  const artifactContent = await readArtifactSafely(artifactPath)
+  let artifactContent = await readArtifactSafely(artifactPath)
   if (!artifactContent) {
     return { mode, error: `Artifact for ${phaseId} not found at ${artifactPath}`, scores: {}, rationale: '' }
+  }
+
+  let projection = null
+  if (phaseId === 'phase5a') {
+    const caseId = opaqueCaseId || process.env.PHASE5A_GRADER_OPAQUE_CASE_ID || null
+    if (!caseId || String(caseId).trim() === '') {
+      return {
+        mode,
+        error: 'GRADING_OPAQUE_ID_REQUIRED: pass opaqueCaseId or set PHASE5A_GRADER_OPAQUE_CASE_ID (featureId fallback refused)',
+        scores: {},
+        rationale: '',
+      }
+    }
+    try {
+      projection = buildPhase5aGradingProjection({ notes: artifactContent, opaqueCaseId: caseId })
+      artifactContent = projection.projectedNotes
+    } catch (error) {
+      return { mode, error: error.message, scores: {}, rationale: '' }
+    }
   }
 
   const filledPrompt = template.replace('{{artifact_content}}', artifactContent)
@@ -128,7 +155,13 @@ export async function spawnLlmGrader({ phaseId, featureId, runDir }) {
   await writeFile(promptPath, filledPrompt, 'utf8')
 
   if (mode === 'stub') {
-    return { mode: 'stub', scores: {}, rationale: 'LLM_GRADER_BRIDGE=stub — no grading performed', prompt_path: promptPath }
+    return {
+      mode: 'stub',
+      scores: {},
+      rationale: 'LLM_GRADER_BRIDGE=stub — no grading performed',
+      prompt_path: promptPath,
+      opaque_case_id: projection?.opaqueCaseId ?? null,
+    }
   }
 
   // Manifest mode: write a request the outer orchestrator can pick up.
@@ -137,6 +170,7 @@ export async function spawnLlmGrader({ phaseId, featureId, runDir }) {
     schema_version: 1,
     phase: phaseId,
     feature_id: featureId,
+    opaque_case_id: projection?.opaqueCaseId ?? null,
     requests: [{
       openclaw: {
         agentName: 'general-purpose',

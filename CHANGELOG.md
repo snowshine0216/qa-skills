@@ -1,3 +1,19 @@
+## [0.16.32.0] - 2026-08-06
+
+### Added
+
+- **Phase 5a review-seed paired experiment harness.** `prepare|next|complete|report|verify` CLI with immutable fixtures under gitignored output, AB/BA schedule, cohort attestation, blind opaque grader ids, and exact unrounded time/token comparison gates.
+- **Round-aware Phase 5a evaluator and blind grading projection.** Latest round review notes/delta resolve through the production review-round resolver; `QPO_PHASE5A_EVAL_META` is stripped before grading.
+
+### Fixed
+
+- **Phase 5a refactor resume revalidates seed digests.** Resume no longer skips prepare/hydration gates when refactor output already exists; seed archival asserts sentinels moved.
+- **Experiment harness attestation and metrics.** Verify refuses unattested cohorts; source roots are config/CLI-only; wall-time no longer double-counts attempt durations.
+
+### Notes
+
+- Production unset `FQPO_PHASE5A_REVIEW_SEED` remains **false** until a live `verify` exit 0; explicit `0` rollback retained.
+
 ## [0.16.31.0] - 2026-08-06
 
 ### Added

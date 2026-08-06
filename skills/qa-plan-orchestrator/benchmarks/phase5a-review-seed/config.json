@@ -1,0 +1,29 @@
+{
+  "schema_version": "1.0.0",
+  "experiment_id": "bcin-8194-phase5a-seed-20260806",
+  "feature_id": "BCIN-8194",
+  "output_root_relative": "output/eval-harness/phase5a-review-seed",
+  "source_runs": [
+    {
+      "id": "20260804T121337Z-20db7926",
+      "relative_hint": "output/qa-plan-orchestrator/BCIN-8194/runs/20260804T121337Z-20db7926"
+    },
+    {
+      "id": "20260804T150842Z-d00df121",
+      "relative_hint": "output/qa-plan-orchestrator/BCIN-8194/runs/20260804T150842Z-d00df121"
+    }
+  ],
+  "arms": ["control", "treatment"],
+  "repetitions": 2,
+  "counterbalance": {
+    "1": ["control", "treatment"],
+    "2": ["treatment", "control"]
+  },
+  "gates": {
+    "aggregate_ratio_max": 0.8,
+    "pair_ratio_max": 1.05,
+    "grader_min": 4,
+    "grader_delta_floor": -0.5
+  },
+  "token_metric": "input_plus_output"
+}

@@ -49,4 +49,25 @@ describe('perPhase/phase5a — review/refactor', () => {
     const result = await evaluate({ runDir: tmp, featureId: 'X-2', task: {}, run: {} })
     expect(result.validators.find((v) => v.name === 'verdict_present').ok).toBe(false)
   })
+
+  it('prefers the latest round-specific review artifacts over legacy stable paths', async () => {
+    const tmp = mkdtempSync(join(tmpdir(), 'phase5a-round-'))
+    mkdirSync(join(tmp, 'context'), { recursive: true })
+    writeFileSync(join(tmp, 'context', 'review_notes_X-3.md'), '# stale legacy\n', 'utf8')
+    writeFileSync(join(tmp, 'context', 'review_delta_X-3.md'), '## Verdict\nreject\n', 'utf8')
+    writeFileSync(
+      join(tmp, 'context', 'review_notes_X-3_phase5a_r2.md'),
+      '# Round 2\n\n## Coverage Preservation Audit\n\n`a` `b` `c` `d` `e`\n',
+      'utf8',
+    )
+    writeFileSync(
+      join(tmp, 'context', 'review_delta_X-3_phase5a_r2.md'),
+      '# Delta\n\n## Verdict After Refactor\n\naccept\n',
+      'utf8',
+    )
+    const result = await evaluate({ runDir: tmp, featureId: 'X-3', task: {}, run: {} })
+    expect(result.missing).toBe(false)
+    expect(result.quantitative.verdict).toBe('accept')
+    expect(result.artifact_paths.some((p) => p.includes('phase5a_r2'))).toBe(true)
+  })
 })

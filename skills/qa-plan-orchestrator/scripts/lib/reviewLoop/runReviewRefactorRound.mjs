@@ -91,14 +91,11 @@ async function runSeededPhase5aRound({
   const hasRefactorOutput = await hasContent(paths.refactorOutput)
   const hasDraft = await hasContent(paths.draft)
 
+  // Orphan refactor without draft is unsafe to resume; archive before prepare.
+  // Never short-circuit on refactor+draft — prepare must reassess seed digest
+  // and gate must persist/confirm hydrated-notes SHA before any refactor leg.
   if (hasRefactorOutput && !hasDraft) {
     await archiveCachedAgentOutput({ outputPath: paths.refactorOutput, phaseId, runDir })
-  }
-
-  if (hasRefactorOutput && hasDraft) {
-    return dispatchRefactorLeg({
-      phaseId, featureId, runDir, task, round, paths, runSingleAgentFn, includeSeedsOnFail: true,
-    })
   }
 
   const prepared = await preparePhase5aSeededRound({

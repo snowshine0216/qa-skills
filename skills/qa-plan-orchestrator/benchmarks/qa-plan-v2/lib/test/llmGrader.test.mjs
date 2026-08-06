@@ -12,12 +12,12 @@ import { join } from 'node:path'
 
 // Invoke spawnLlmGrader in stub mode so it exercises artifactPathForGrader
 // (which now calls findLatestDraftPath) without spawning a real LLM.
-async function runGrader(phaseId, runDir, featureId = 'TEST-1') {
+async function runGrader(phaseId, runDir, featureId = 'TEST-1', opaqueCaseId = null) {
   process.env.ENABLE_LLM_GRADER = 'true'
   process.env.LLM_GRADER_BRIDGE = 'stub'
   try {
     const { spawnLlmGrader } = await import('../llmGrader.mjs')
-    return spawnLlmGrader({ phaseId, featureId, runDir })
+    return spawnLlmGrader({ phaseId, featureId, runDir, opaqueCaseId })
   } finally {
     delete process.env.ENABLE_LLM_GRADER
     delete process.env.LLM_GRADER_BRIDGE
@@ -63,5 +63,32 @@ describe('llmGrader.findLatestDraftPath (via spawnLlmGrader stub)', () => {
     // drafts/ is empty — no phase6 draft
     const result = await runGrader('phase6', runDir)
     expect(result.error).toMatch(/not found|Artifact/i)
+  })
+
+  it('resolves round-specific phase5a notes and strips eval meta from the prompt', async () => {
+    writeFileSync(
+      join(runDir, 'context', 'review_notes_TEST-1_phase5a_r2.md'),
+      [
+        '<!-- QPO_PHASE5A_EVAL_META arm=treatment -->',
+        '## Coverage Preservation Audit',
+        '- access control remains explicit',
+      ].join('\n'),
+      'utf8',
+    )
+    writeFileSync(join(runDir, 'context', 'review_delta_TEST-1_phase5a_r2.md'), '## Verdict\naccept\n', 'utf8')
+    const result = await runGrader('phase5a', runDir, 'TEST-1', 'opaque-case-7')
+    expect(result.error).toBeUndefined()
+    const prompt = await import('node:fs/promises').then((fs) => fs.readFile(result.prompt_path, 'utf8'))
+    expect(prompt).toContain('access control')
+    expect(prompt).not.toContain('QPO_PHASE5A_EVAL_META')
+    expect(prompt).not.toContain('arm=treatment')
+  })
+
+  it('refuses phase5a featureId fallback when opaque id is missing', async () => {
+    writeFileSync(join(runDir, 'context', 'review_notes_TEST-1_phase5a_r1.md'), '# notes\n', 'utf8')
+    writeFileSync(join(runDir, 'context', 'review_delta_TEST-1_phase5a_r1.md'), '## Verdict\naccept\n', 'utf8')
+    delete process.env.PHASE5A_GRADER_OPAQUE_CASE_ID
+    const result = await runGrader('phase5a', runDir, 'TEST-1', null)
+    expect(result.error).toMatch(/GRADING_OPAQUE_ID_REQUIRED|featureId fallback refused/)
   })
 })
