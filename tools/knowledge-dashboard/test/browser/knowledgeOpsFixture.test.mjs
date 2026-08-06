@@ -1,4 +1,4 @@
-import { access, readFile } from 'node:fs/promises'
+import { access, readFile, realpath } from 'node:fs/promises'
 import { join } from 'node:path'
 import { describe, expect, test } from 'vitest'
 import { startServer } from '../../server.mjs'
@@ -11,6 +11,7 @@ describe('knowledge operations fixture workspace', () => {
       const index = JSON.parse(await readFile(join(fixture.roots.knowledgeRoot, 'inventory', 'artifacts.json'), 'utf8'))
       expect(index.snapshot_id).toBe('sha256:fixture-knowledge-inventory')
       await expect(access(fixture.roots.stateRoot)).resolves.toBeUndefined()
+      expect(fixture.root).toBe(await realpath(fixture.root))
       expect(fixture.roots.stateRoot).toContain(fixture.root)
       expect(fixture.roots.syncRoot).toContain(fixture.root)
       expect(fixture.roots.evaluationRoot).toContain(fixture.root)

@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { cp, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
+import { cp, mkdir, mkdtemp, readFile, readdir, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 
@@ -89,7 +89,7 @@ const seed = async root => {
 }
 
 export async function createKnowledgeOpsFixture() {
-  const root = await mkdtemp(join(tmpdir(), 'knowledge-ops-fixture-'))
+  const root = await realpath(await mkdtemp(join(tmpdir(), 'knowledge-ops-fixture-')))
   const mutable = await seed(root)
   const roots = Object.freeze({
     codeRoot: repositoryRoot,
