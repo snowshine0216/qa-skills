@@ -116,8 +116,16 @@ describe('phase ledger row', () => {
 
   it('moves the disposition onto a full-width line on narrow screens', () => {
     const css = readFileSync(LEDGER_CSS, 'utf8')
-    expect(css).toMatch(/@media\(max-width:600px\)\{[\s\S]*?\.ph-hd\{[^}]*grid-template-areas:[^}]*said said said said/)
+    expect(css).toMatch(/@media\(max-width:600px\)\{[\s\S]*?\.ph-hd\{[^}]*grid-template-areas:[^}]*said said said/)
     expect(css).toMatch(/@media\(max-width:600px\)\{[\s\S]*?\.ph-hd \.said\{grid-area:said/)
+  })
+
+  it('moves chips off the identity row on narrow screens so stage ids keep usable width', () => {
+    const css = readFileSync(LEDGER_CSS, 'utf8')
+    const mobile = css.match(/@media\(max-width:600px\)\{([\s\S]*?)\n\}/)?.[1] ?? ''
+    expect(mobile).toMatch(/grid-template-columns:auto 16px auto minmax\(0,1fr\)/)
+    expect(mobile).toMatch(/grid-template-areas:[^;}]*"annotate caret nm stg"[^;}]*"\. chips chips chips"/)
+    expect(mobile).toMatch(/\.ph-hd \.chips\{grid-area:chips;justify-content:flex-start/)
   })
 })
 

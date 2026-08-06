@@ -281,8 +281,10 @@ function computed(runDir, skill) {
   // reports all 13 reserved phases `not_run` — a healthy run rendered as one
   // that never started. skillRegistry.mjs says why the gate registers the name
   // rather than trying both.
-  const { pipeline, costEvents } = skillProfile(skill)
+  const profile = skillProfile(skill)
+  const { costEvents } = profile
   const inputs = collectRunInputs(runDir, { costEventsFilename: costEvents })
+  const pipeline = profile.pipelineForRun ? profile.pipelineForRun(inputs.runJson) : profile.pipeline
   return {
     report: buildRunReport({ ...inputs, pipeline, generatedAt: new Date().toISOString() }),
     // Without a pipeline there is no RESERVED row set, so a phase that never

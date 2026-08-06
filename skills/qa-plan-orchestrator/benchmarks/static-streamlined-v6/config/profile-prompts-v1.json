@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "coverage_spine": "Build the authoritative coverage spine from the frozen six-family source snapshot and report only source-anchored coordinates.",
+  "coverage_package": "Build the authoritative coverage ledger and canonical draft together from the spine, frozen sources, boilerplate, and matrix registry.",
+  "coverage_ledger": "Build the authoritative coverage ledger from the spine, frozen sources, and matrix registry without drafting a plan.",
+  "canonical_draft": "Write the canonical QA plan draft from the completed ledger and frozen coverage boilerplate.",
+  "unified_audit": "Audit coverage, XF, checkpoint, and quality responsibilities without editing the draft.",
+  "coverage_xf_audit": "Audit coverage and XF responsibilities without editing the draft.",
+  "checkpoint_quality_audit": "Audit checkpoint and quality responsibilities without editing the draft.",
+  "final_refactor": "Apply the complete audit package to the draft and emit the final candidate plus deterministic closure evidence."
+}

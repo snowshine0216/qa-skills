@@ -41,6 +41,19 @@ import { TRACE_PIPELINE as BROWSER_TEST_PIPELINE } from '../../skills/qa-browser
 import { STAGE_LEGEND_NOTES } from '../../skills/qa-browser-test/scripts/lib/docs/stageLegendNotes.mjs'
 import { COST_EVENTS_FILENAME } from '../../lib/run-trace/reportIo.mjs'
 import { resolveQpoArtifactOwnership, shouldProjectQpoArtifactOwnership } from './artifactOwnership.mjs'
+import {
+  ABLATION_PHASE_NOTES,
+  ABLATION_PIPELINE,
+} from '../../skills/qa-plan-orchestrator/benchmarks/ablation-v4/lib/pipeline.mjs'
+import {
+  V5_PHASE_NOTES,
+  V5_PIPELINE,
+} from '../../skills/qa-plan-orchestrator/benchmarks/dynamic-template-v5/lib/pipeline.mjs'
+import {
+  V6_PHASE_NOTES,
+  V6_PIPELINE,
+  pipelineForProfile as v6PipelineForProfile,
+} from '../../skills/qa-plan-orchestrator/benchmarks/static-streamlined-v6/lib/pipeline.mjs'
 
 // The legend's notes are HTML fragments — the doc they are spliced into is
 // HTML. The dashboard renders every string through textContent, so they are
@@ -82,6 +95,23 @@ const REGISTRY = Object.freeze({
     pipeline: BROWSER_TEST_PIPELINE,
     phaseNotes: STAGE_LEGEND_NOTES,
     costEvents: 'events.jsonl',
+  }),
+  'qa-plan-orchestrator-ablation-v4': Object.freeze({
+    pipeline: ABLATION_PIPELINE,
+    phaseNotes: ABLATION_PHASE_NOTES,
+    costEvents: COST_EVENTS_FILENAME,
+  }),
+  'qa-plan-orchestrator-dynamic-template-v5': Object.freeze({
+    pipeline: V5_PIPELINE,
+    phaseNotes: V5_PHASE_NOTES,
+    costEvents: COST_EVENTS_FILENAME,
+  }),
+  'qa-plan-orchestrator-static-streamlined-v6': Object.freeze({
+    pipeline: V6_PIPELINE,
+    pipelineForProfile: v6PipelineForProfile,
+    pipelineForRun: (runJson) => v6PipelineForProfile(runJson?.experiment?.profile_id),
+    phaseNotes: V6_PHASE_NOTES,
+    costEvents: COST_EVENTS_FILENAME,
   }),
 })
 

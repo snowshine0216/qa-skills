@@ -1,0 +1,334 @@
+{
+  "schema_version": "1.0.0",
+  "feature_id": "BCIN-8194",
+  "source_run_id": "20260804T150842Z-d00df121",
+  "families": [
+    {
+      "id": "jira",
+      "files": [
+        "context/jira_issue_BCIN-8194.md",
+        "context/jira_related_issues_BCIN-8194.md"
+      ]
+    },
+    {
+      "id": "confluence",
+      "files": [
+        "context/confluence_design_BCIN-8194.md"
+      ]
+    },
+    {
+      "id": "github",
+      "files": [
+        "context/github_diff_BCIN-8194.md",
+        "context/github_raw_diff_BCIN-8194/PR-11062.patch",
+        "context/github_raw_diff_BCIN-8194/PR-12863.patch",
+        "context/github_raw_diff_BCIN-8194/PR-16224.patch",
+        "context/github_raw_diff_BCIN-8194/PR-16244.patch",
+        "context/github_raw_diff_BCIN-8194/PR-16262.patch",
+        "context/github_raw_diff_BCIN-8194/PR-16279.patch",
+        "context/github_raw_diff_BCIN-8194/PR-1900.patch",
+        "context/github_raw_diff_BCIN-8194/PR-23849.patch",
+        "context/github_raw_diff_BCIN-8194/PR-23871.patch",
+        "context/github_raw_diff_BCIN-8194/PR-23950.patch",
+        "context/github_raw_diff_BCIN-8194/PR-23969.patch",
+        "context/github_raw_diff_BCIN-8194/PR-2964.patch",
+        "context/github_raw_diff_BCIN-8194/PR-2972.patch",
+        "context/github_raw_diff_BCIN-8194/PR-2984.patch",
+        "context/github_raw_diff_BCIN-8194/PR-33402.patch",
+        "context/github_raw_diff_BCIN-8194/PR-3812.patch",
+        "context/github_raw_diff_BCIN-8194/PR-3813.patch",
+        "context/github_raw_diff_BCIN-8194/PR-3814.patch",
+        "context/github_raw_diff_BCIN-8194/index.md",
+        "context/github_traceability_BCIN-8194.md"
+      ]
+    },
+    {
+      "id": "figma",
+      "files": [
+        "context/figma_frames/Screenshot 2026-07-17 at 10.02.26.png",
+        "context/figma_frames/Screenshot 2026-07-17 at 10.02.30.png",
+        "context/figma_frames/Screenshot 2026-07-17 at 10.02.34.png",
+        "context/figma_frames/Screenshot 2026-07-17 at 10.02.42.png",
+        "context/figma_frames/Screenshot 2026-07-17 at 10.02.45.png",
+        "context/figma_frames/Screenshot 2026-07-17 at 10.02.49.png",
+        "context/figma_frames/Screenshot 2026-07-17 at 10.02.58.png",
+        "context/figma_frames/Screenshot 2026-07-17 at 10.03.02.png",
+        "context/figma_frames/Screenshot 2026-07-17 at 10.03.10.png",
+        "context/figma_frames/Screenshot 2026-07-17 at 10.03.16.png",
+        "context/figma_frames/Screenshot 2026-07-17 at 10.03.20.png",
+        "context/figma_frames/Screenshot 2026-07-17 at 10.03.24.png",
+        "context/figma_frames_manifest_BCIN-8194.json",
+        "context/figma_metadata_BCIN-8194.md"
+      ]
+    },
+    {
+      "id": "wiki",
+      "files": [
+        "context/wiki_knowledge_BCIN-8194.md"
+      ]
+    },
+    {
+      "id": "xf",
+      "files": [
+        "xf_audit.json",
+        "xf_audit_summary.json",
+        "xf_feature_keyword_bag.json"
+      ]
+    }
+  ],
+  "files": [
+    {
+      "path": "context/confluence_design_BCIN-8194.md",
+      "family": "confluence",
+      "bytes": 5777,
+      "sha256": "9d054fb0a23bb03cfaa7b41779913d50268697d85ea7bf661c932663128c6db8"
+    },
+    {
+      "path": "context/figma_frames/Screenshot 2026-07-17 at 10.02.26.png",
+      "family": "figma",
+      "bytes": 403138,
+      "sha256": "c8ea559d14a255f1f4ff2a19e7fbb159578cb9336424f3c2734ef197b6e5a355"
+    },
+    {
+      "path": "context/figma_frames/Screenshot 2026-07-17 at 10.02.30.png",
+      "family": "figma",
+      "bytes": 329689,
+      "sha256": "e8dcf9a6ebbd202ec0b4ce6ab49b813a19db5b2cf4aeea29ab11a3e1506fbdcd"
+    },
+    {
+      "path": "context/figma_frames/Screenshot 2026-07-17 at 10.02.34.png",
+      "family": "figma",
+      "bytes": 302130,
+      "sha256": "70e994abe03233d395b5283f607ff29252fab87aa861043eb2579d8757a39808"
+    },
+    {
+      "path": "context/figma_frames/Screenshot 2026-07-17 at 10.02.42.png",
+      "family": "figma",
+      "bytes": 801116,
+      "sha256": "92b520d9087fab9ba6ac8214c2a6ed9955c2a529037f0603dd154831ba3c1fe1"
+    },
+    {
+      "path": "context/figma_frames/Screenshot 2026-07-17 at 10.02.45.png",
+      "family": "figma",
+      "bytes": 209962,
+      "sha256": "0ef257e02f1d47b4c4ef5dbc5651aa2909f0964fe78944c95d19a6b0bdb6c0fb"
+    },
+    {
+      "path": "context/figma_frames/Screenshot 2026-07-17 at 10.02.49.png",
+      "family": "figma",
+      "bytes": 777136,
+      "sha256": "7951a70f21d0d869cd8e2d95a4f3e3c70fd90e58590ba9ac038809ab89fe169a"
+    },
+    {
+      "path": "context/figma_frames/Screenshot 2026-07-17 at 10.02.58.png",
+      "family": "figma",
+      "bytes": 300789,
+      "sha256": "8ec946b9612713a02418eb6ab4690c309f4be77b96f3b54c02de57c913092d65"
+    },
+    {
+      "path": "context/figma_frames/Screenshot 2026-07-17 at 10.03.02.png",
+      "family": "figma",
+      "bytes": 382598,
+      "sha256": "1f1a6ebaae504ba3980d02cbe41ff9e55c4c457107834b49c38b72bbd8ebb4a4"
+    },
+    {
+      "path": "context/figma_frames/Screenshot 2026-07-17 at 10.03.10.png",
+      "family": "figma",
+      "bytes": 591226,
+      "sha256": "74684e823fd76f617ec90065b0d8670a5a2abb31af64563bc75a2e46d29a04d1"
+    },
+    {
+      "path": "context/figma_frames/Screenshot 2026-07-17 at 10.03.16.png",
+      "family": "figma",
+      "bytes": 326468,
+      "sha256": "fa8736cfbb74ed479f94005d60cef43a3f2cebd3e6ee9e127e44bf6437bf5472"
+    },
+    {
+      "path": "context/figma_frames/Screenshot 2026-07-17 at 10.03.20.png",
+      "family": "figma",
+      "bytes": 523543,
+      "sha256": "28f65785e2ad98bd52cf5e40e7b0b2937bff91c9af2487361f9e280196ba164b"
+    },
+    {
+      "path": "context/figma_frames/Screenshot 2026-07-17 at 10.03.24.png",
+      "family": "figma",
+      "bytes": 211200,
+      "sha256": "7669c2d834558b81991a840b5ff1799f35e253dfb591d74b7257a833dff15d2f"
+    },
+    {
+      "path": "context/figma_frames_manifest_BCIN-8194.json",
+      "family": "figma",
+      "bytes": 2403,
+      "sha256": "e1b0b8d888c3743a12b91d36280bbed5c2c4677cd70c00502b10ee8bb1c761e0"
+    },
+    {
+      "path": "context/figma_metadata_BCIN-8194.md",
+      "family": "figma",
+      "bytes": 6569,
+      "sha256": "b80993db07297cf3efedaf073410754302fdc6c418aa61f0bd16435bea502ea5"
+    },
+    {
+      "path": "context/github_diff_BCIN-8194.md",
+      "family": "github",
+      "bytes": 5771,
+      "sha256": "92d01b58289ae8aa29e4ce63303ef588db347b3f2ed6bb6f33f4635113f6430f"
+    },
+    {
+      "path": "context/github_raw_diff_BCIN-8194/PR-11062.patch",
+      "family": "github",
+      "bytes": 81916,
+      "sha256": "c77cf9c547643b6d0e57491910e35e43bab4e021348adf12b46937d5e63bc059"
+    },
+    {
+      "path": "context/github_raw_diff_BCIN-8194/PR-12863.patch",
+      "family": "github",
+      "bytes": 6274,
+      "sha256": "6debcb7822c4b9c0d02aff24205e083eab84952ec8fd5434f9a74d834c02303f"
+    },
+    {
+      "path": "context/github_raw_diff_BCIN-8194/PR-16224.patch",
+      "family": "github",
+      "bytes": 2147,
+      "sha256": "388f3ff761c8282efb3ba36c17ed64aad249b0bbba69b972859bc3df0220da32"
+    },
+    {
+      "path": "context/github_raw_diff_BCIN-8194/PR-16244.patch",
+      "family": "github",
+      "bytes": 2016,
+      "sha256": "a0ac257fb64513a44c70da27945904ef2e84fa3b674bfde92add927a27f098a0"
+    },
+    {
+      "path": "context/github_raw_diff_BCIN-8194/PR-16262.patch",
+      "family": "github",
+      "bytes": 1636,
+      "sha256": "3f70ecb9239ed795f2e2d831a4fc75ec5fdc39cea6302d3359b57a2bea39a7ff"
+    },
+    {
+      "path": "context/github_raw_diff_BCIN-8194/PR-16279.patch",
+      "family": "github",
+      "bytes": 1347,
+      "sha256": "8eb6a11a0784d131b0639f10541b5ba139b6100c74ba79bed55788236af2df5c"
+    },
+    {
+      "path": "context/github_raw_diff_BCIN-8194/PR-1900.patch",
+      "family": "github",
+      "bytes": 9205,
+      "sha256": "b70fd666e6938192f9693fdaca8edd726bbe184b1a0a9627a1a6c495125e5522"
+    },
+    {
+      "path": "context/github_raw_diff_BCIN-8194/PR-23849.patch",
+      "family": "github",
+      "bytes": 63444,
+      "sha256": "7f1417a1158a928131eec86d03dbd1e3e7ec27f1eb9143f10db4b80221d1d1f2"
+    },
+    {
+      "path": "context/github_raw_diff_BCIN-8194/PR-23871.patch",
+      "family": "github",
+      "bytes": 46728,
+      "sha256": "16106d8b2e9dfd7a6503974cf2e3f58b2ab5e86024df9a95df4d849295d410cd"
+    },
+    {
+      "path": "context/github_raw_diff_BCIN-8194/PR-23950.patch",
+      "family": "github",
+      "bytes": 3721,
+      "sha256": "dbc12749efe0fe185219c11d4254b32652818f87228b70a2c1109b182faa5006"
+    },
+    {
+      "path": "context/github_raw_diff_BCIN-8194/PR-23969.patch",
+      "family": "github",
+      "bytes": 7759,
+      "sha256": "36d4953af3b551bc16b2a2635d94785642674876ab3b55ffb8b89e87c6863211"
+    },
+    {
+      "path": "context/github_raw_diff_BCIN-8194/PR-2964.patch",
+      "family": "github",
+      "bytes": 22611,
+      "sha256": "c68ea0e07621db73708e22a27956b54ad114c84fe80b2741e17671c1902dfb2a"
+    },
+    {
+      "path": "context/github_raw_diff_BCIN-8194/PR-2972.patch",
+      "family": "github",
+      "bytes": 6867,
+      "sha256": "e1e55b59a3dd290eaf2289046c1f5075f0c3bfb908ddaaebde9a123431f7be52"
+    },
+    {
+      "path": "context/github_raw_diff_BCIN-8194/PR-2984.patch",
+      "family": "github",
+      "bytes": 10396,
+      "sha256": "f98357eb81d85742dec0b818ac161654b7c9f74dbefceeef93bdd401f000169b"
+    },
+    {
+      "path": "context/github_raw_diff_BCIN-8194/PR-33402.patch",
+      "family": "github",
+      "bytes": 19329,
+      "sha256": "bf3cf70cf156bf67d765ba772ef21f5dbcd15d13a5e5d46ca15e475bf214c87c"
+    },
+    {
+      "path": "context/github_raw_diff_BCIN-8194/PR-3812.patch",
+      "family": "github",
+      "bytes": 52744,
+      "sha256": "46b91fbd6e414f02aa95a9f2160cd1571c5d80cc05bc63a99d6d57cbd2fec803"
+    },
+    {
+      "path": "context/github_raw_diff_BCIN-8194/PR-3813.patch",
+      "family": "github",
+      "bytes": 1726,
+      "sha256": "153c4094baf655f96bb8b15d416345e4e28d01783b2ce45c8ec6d7fde748a1e8"
+    },
+    {
+      "path": "context/github_raw_diff_BCIN-8194/PR-3814.patch",
+      "family": "github",
+      "bytes": 1432,
+      "sha256": "7f0e62c1eaa63c08c3573d3c35bf20379406f4ed677d56a50ef944d1803babab"
+    },
+    {
+      "path": "context/github_raw_diff_BCIN-8194/index.md",
+      "family": "github",
+      "bytes": 2105,
+      "sha256": "42bf9a076695ab00534d523cc2e3aa799b3954a366e29ce094bd0bb426bdefbf"
+    },
+    {
+      "path": "context/github_traceability_BCIN-8194.md",
+      "family": "github",
+      "bytes": 6018,
+      "sha256": "4bef2067a20674f52fbb04cf9b02ff084ec70f67e82aff0ac2970c5d6d9dc36a"
+    },
+    {
+      "path": "context/jira_issue_BCIN-8194.md",
+      "family": "jira",
+      "bytes": 6612,
+      "sha256": "3aac0a9a550a79d660244c1e046e90f24284edfa2b7eb4676cce16958ac42954"
+    },
+    {
+      "path": "context/jira_related_issues_BCIN-8194.md",
+      "family": "jira",
+      "bytes": 2637,
+      "sha256": "c07b43a3baa2de2df6cf32a3c4100f3ed661f6493da6d66dda04e45a3e45ac5c"
+    },
+    {
+      "path": "context/wiki_knowledge_BCIN-8194.md",
+      "family": "wiki",
+      "bytes": 33873,
+      "sha256": "fbf40e29f3859083826a0dbe4595b4a455dfcdc2bd0aa3c7672264070fc9f46a"
+    },
+    {
+      "path": "xf_audit.json",
+      "family": "xf",
+      "bytes": 128,
+      "sha256": "0be852e75b0b5bd2bf824f3cd32b48f448d1f49d5d2959c3361383e009e52ba2"
+    },
+    {
+      "path": "xf_audit_summary.json",
+      "family": "xf",
+      "bytes": 247,
+      "sha256": "a65fb7007a14f4508d197586c1ef21191a5ca1d6be8096d346d37166c85a4ad6"
+    },
+    {
+      "path": "xf_feature_keyword_bag.json",
+      "family": "xf",
+      "bytes": 7123,
+      "sha256": "0b4ff46aaebfb6609f66f373fdc3fc86c3346fdc1d79b86ed679301744eafa84"
+    }
+  ],
+  "sha256": "494820dc299a3c01c3e8eb83c2763b0c89fc02c98fb65b392d1132f45ebe00d0"
+}

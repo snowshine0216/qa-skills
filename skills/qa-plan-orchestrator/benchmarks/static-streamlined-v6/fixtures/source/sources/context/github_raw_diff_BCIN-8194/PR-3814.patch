@@ -1,0 +1,24 @@
+From 8acfffe6a588be2ca2e0c4987b3eef626638f860 Mon Sep 17 00:00:00 2001
+From: "Qi, Jianxiao" <jqi@strategy.com>
+Date: Mon, 20 Jul 2026 13:53:31 +0800
+Subject: [PATCH] BCIN-9107; check both iServer  and Web server version for
+ subscription disabling email
+
+---
+ .../java/com/microstrategy/android/utils/FeatureFlags.java    | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/production/Mobile_Client/Android/MSTRAndroidLibrary/src/main/java/com/microstrategy/android/utils/FeatureFlags.java b/production/Mobile_Client/Android/MSTRAndroidLibrary/src/main/java/com/microstrategy/android/utils/FeatureFlags.java
+index 41452b2158..d4af720cc8 100644
+--- a/production/Mobile_Client/Android/MSTRAndroidLibrary/src/main/java/com/microstrategy/android/utils/FeatureFlags.java
++++ b/production/Mobile_Client/Android/MSTRAndroidLibrary/src/main/java/com/microstrategy/android/utils/FeatureFlags.java
+@@ -334,7 +334,7 @@ public static boolean isShareSearchWithCacheEnabled() {
+     }
+ 
+     public static boolean isSubscriptionDisableEmailEnabled() {
+-        MobileServerSettings serverSettings = getCurrentServer();
+-        return serverSettings != null && serverSettings.isWebServerEqualOrAbove(MobileServerSettings.VERSION_26_08);
++        MobileServerSettings currentServer = getCurrentServer();
++        return currentServer != null && currentServer.isServerEqualOrAbove(MobileServerSettings.VERSION_26_08);
+     }
+ }

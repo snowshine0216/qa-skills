@@ -1,0 +1,79 @@
+import { createHash } from 'node:crypto'
+import { access, copyFile, cp, mkdir, mkdtemp, readFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+import { runDirFor } from '../../../../../lib/run-trace/layout.mjs'
+import { buildSourceSnapshot, validateSnapshot } from '../../ablation-v4/lib/sourceSnapshot.mjs'
+import {
+  EXPERIMENT, FEATURE, SKILL, TEMPLATE_PATH, closeStage, initialRun, openStage, refreshReport,
+  runIdFor, traceFile, traceGate, traceStep, writeJson,
+} from './runContext.mjs'
+
+const digest = (bytes) => createHash('sha256').update(bytes).digest('hex')
+
+async function exists(path) {
+  try { await access(path); return true } catch { return false }
+}
+
+async function freezeSnapshot(sourceRunDir) {
+  const temp = await mkdtemp(join(tmpdir(), 'qpo-v5-snapshot-'))
+  const snapshot = await buildSourceSnapshot({ sourceRunDir, outputDir: temp, featureId: FEATURE })
+  await validateSnapshot(snapshot, temp)
+  return { temp, snapshot }
+}
+
+async function initializeRun({ mainRoot, experimentDir, snapshot, trialId, templateSha }) {
+  const runDir = runDirFor(mainRoot, SKILL, FEATURE, runIdFor(trialId))
+  if (await exists(runDir)) throw new Error(`trial already exists: ${trialId}`)
+  await mkdir(dirname(runDir), { recursive: true })
+  await mkdir(runDir, { recursive: false })
+  await cp(join(experimentDir, 'sources'), join(runDir, 'sources'), { recursive: true })
+  await copyFile(join(experimentDir, 'source_snapshot.json'), join(runDir, 'source_snapshot.json'))
+  await copyFile(TEMPLATE_PATH, join(runDir, 'qa-plan-coverage-boilerplate.md'))
+  await writeJson(join(runDir, 'run.json'), initialRun(trialId, snapshot.sha256, templateSha))
+  await writeJson(join(runDir, 'task.json'), {
+    current_phase: 'experiment_prepare',
+    pending_action: null,
+    dynamic_state: { calls: [], validation: null, review: null, max_calls: 4 },
+  })
+  await openStage(runDir, 'experiment_prepare', 'bind the pinned six-family evidence and coverage boilerplate')
+  await traceFile(runDir, 'experiment_prepare', 'in', join(runDir, 'source_snapshot.json'))
+  await traceFile(runDir, 'experiment_prepare', 'in', join(runDir, 'qa-plan-coverage-boilerplate.md'))
+  for (const file of snapshot.files) await traceFile(runDir, 'experiment_prepare', 'in', join(runDir, 'sources', file.path))
+  await traceGate(runDir, 'experiment_prepare', 'six_source_families', 'pass')
+  await traceGate(runDir, 'experiment_prepare', 'source_and_template_identity', 'pass')
+  await traceStep(runDir, 'experiment_prepare', 'frozen_inputs_bound', 'ok', `${snapshot.sha256}; ${templateSha}`)
+  await closeStage(runDir, 'experiment_prepare', 'frozen inputs ready')
+  await refreshReport(runDir)
+  return runDir
+}
+
+export async function prepareExperiment({
+  mainRoot,
+  sourceRunDir,
+  trialId = 'v5-pilot-1',
+  expectedSourceSha = '494820dc299a3c01c3e8eb83c2763b0c89fc02c98fb65b392d1132f45ebe00d0',
+  expectedTemplateSha = '7900a598e3ad481ff778be8ead61808513fa5a460f6db3741b28cf2ab1f8e3a2',
+} = {}) {
+  const experimentDir = join(mainRoot, 'output', SKILL, FEATURE, 'experiments', EXPERIMENT, trialId)
+  const runDir = runDirFor(mainRoot, SKILL, FEATURE, runIdFor(trialId))
+  if (await exists(experimentDir) || await exists(runDir)) throw new Error(`trial already exists: ${trialId}`)
+  const templateSha = digest(await readFile(TEMPLATE_PATH))
+  if (templateSha !== expectedTemplateSha) throw new Error(`template digest mismatch: expected ${expectedTemplateSha}, got ${templateSha}`)
+  const { temp, snapshot } = await freezeSnapshot(sourceRunDir)
+  if (snapshot.sha256 !== expectedSourceSha) throw new Error(`source snapshot digest mismatch: expected ${expectedSourceSha}, got ${snapshot.sha256}`)
+  await mkdir(dirname(experimentDir), { recursive: true })
+  await cp(temp, experimentDir, { recursive: true, errorOnExist: true, force: false })
+  const initializedRunDir = await initializeRun({ mainRoot, experimentDir, snapshot, trialId, templateSha })
+  const manifest = {
+    experiment_id: EXPERIMENT,
+    workflow_id: 'adaptive-coverage-boilerplate-v2',
+    trial_id: trialId,
+    source_snapshot_sha256: snapshot.sha256,
+    template_sha256: templateSha,
+    source_run_dir: sourceRunDir,
+    run_dir: initializedRunDir,
+  }
+  await writeJson(join(experimentDir, 'experiment_manifest.json'), manifest)
+  return manifest
+}
