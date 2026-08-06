@@ -387,7 +387,7 @@ export function createGoldenPlanCatalog({ manifestPath, repoRoot, previewLimit }
 // GET /api/golden-plans/:caseId
 ```
 
-- [ ] **Task 1: Build a resilient case-level Golden catalog**
+- [x] **Task 1: Build a resilient case-level Golden catalog**
 
 Add failing tests for all manifest cases regardless of status, separate skips, deterministic origin fields from row + source manifest, ordered six JSON components plus reference plan, missing files, malformed JSON raw content, bounded truncation, full-file digest, and unaffected sibling components. Implement the available/missing/truncated response union. Run:
 
@@ -395,7 +395,7 @@ Add failing tests for all manifest cases regardless of status, separate skips, d
 npx vitest run tools/knowledge-dashboard/test/goldenPlanCatalog.test.mjs
 ```
 
-- [ ] **Task 2: Add confined Golden APIs and references**
+- [x] **Task 2: Add confined Golden APIs and references**
 
 Add failing server tests for list/detail, unknown case, component provenance, and no runnable-comparison fields. Register only existing confined references, preserving preview limits. Run:
 
@@ -403,7 +403,7 @@ Add failing server tests for list/detail, unknown case, component provenance, an
 npx vitest run tools/knowledge-dashboard/test/goldenPlanCatalog.test.mjs tools/knowledge-dashboard/test/server.test.mjs tools/knowledge-dashboard/test/referenceReader.test.mjs
 ```
 
-- [ ] **Task 3: Implement the dedicated destination and expanded detail**
+- [x] **Task 3: Implement the dedicated destination and expanded detail**
 
 Add failing browser tests for the Golden Plans nav tab, master catalog, separate skipped-source section, status/source snapshot, fixed use/not-use copy, unavailable comparator, native `details open` for all JSON, separate expanded reference-plan disclosure, and nested exact viewer. Extend `run-a11y.mjs` destinations and modal states to cover Golden Plans and the changed artifact/evaluation details. Implement the focused renderers and state/actions. Run:
 
@@ -412,7 +412,7 @@ npx vitest run tools/knowledge-dashboard/test/browser/knowledgeOpsContract.test.
 npx playwright test tools/knowledge-dashboard/test/browser/dashboard.browser.test.mjs tools/knowledge-dashboard/test/browser/designParity.browser.test.mjs tools/knowledge-dashboard/test/browser/finalReview.browser.test.mjs --workers=1
 ```
 
-- [ ] **Task 4: Capture and inspect Stage 4 evidence**
+- [x] **Task 4: Capture and inspect Stage 4 evidence**
 
 Use Playwright CLI to capture catalog, full detail at the top and scrolled component area, malformed/missing fixture states, mobile, and both themes under `output/playwright/knowledge-dashboard-workflow/stage-4/`. Copy curated images and a checksum/build/command manifest into `docs/stage-evidence/knowledge-dashboard-workflow-s4/`.
 
@@ -432,7 +432,7 @@ Use Playwright CLI to capture catalog, full detail at the top and scrolled compo
 |---|---|---|---|---|
 | E1 | Golden catalog and skips | `http://127.0.0.1:4319/` → Golden Plans | Cases and skipped sources are clearly separate; no retrieval/run controls | `output/playwright/knowledge-dashboard-workflow/stage-4/golden-catalog.png` |
 | E2 | Origin, purpose, and placeholder | Open a Golden case | Origin is factual; use/not-use semantics are explicit; result says comparison unavailable | `output/playwright/knowledge-dashboard-workflow/stage-4/golden-detail-top.png` |
-| E3 | Expanded components | Scroll detail modal | Every JSON and reference plan is open, readable, independently fault-tolerant | `output/playwright/knowledge-dashboard-workflow/stage-4/golden-components.png` |
+| E3 | Expanded components | Scroll detail modal | Every JSON and reference plan is open, readable, independently fault-tolerant | `output/playwright/knowledge-dashboard-workflow/stage-4/golden-components.png` and `golden-components-lower.png` |
 | E4 | Mobile Golden detail | Repeat E2 at 390×844 | Modal scrolls vertically with no horizontal overflow or clipped summaries | `output/playwright/knowledge-dashboard-workflow/stage-4/golden-mobile-light.png` |
 
 **Coverage map**

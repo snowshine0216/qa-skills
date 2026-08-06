@@ -1,3 +1,19 @@
+## [0.16.27.0] - 2026-08-05
+
+### Added
+
+- **Golden Plans now has a dedicated reference library.** Every manifest case appears in its own catalog, while skipped sources remain visible as non-selectable context outside retrieval evaluations.
+- **Golden detail exposes deterministic source evidence.** Origin metadata, intended backtest use, all six JSON components, and the reference plan are independently inspectable and expanded by default.
+
+### Changed
+
+- **Golden plans are framed as backtest comparison references.** The dashboard explicitly separates them from retrieval evaluation cases and reserves comparison results for a future persisted backtest comparison workflow.
+
+### Fixed
+
+- **Partial Golden component faults remain isolated.** Missing, malformed, oversized, or structurally invalid component files cannot hide readable sibling evidence or borrow unrelated snapshot provenance.
+- **Golden modal requests preserve ownership.** Late detail responses cannot reopen a closed modal or replace a newer case, and exact component viewers disclose bounded preview completeness with keyboard-safe focus restoration.
+
 ## [0.16.26.0] - 2026-08-05
 
 ### Added
