@@ -20,6 +20,11 @@ const optionalJob = async (job, operation) => {
 export const createDashboardJobsController = ({ api, getState, setState, draw, setTimer = setTimeout, clearTimer = clearTimeout }) => {
   let syncTimer
   let evaluationTimer
+  const optionalOperations = Object.freeze({
+    summary: () => api.summary(),
+    releases: () => api.releases(),
+    evaluationPromotions: () => api.evaluationPromotions(),
+  })
   const commit = next => { setState(next); draw() }
   const succeed = (source, next) => commit(clearOperationError(next, source))
   const fail = (source, error) => commit(setOperationError(getState(), source, error))
@@ -36,6 +41,27 @@ export const createDashboardJobsController = ({ api, getState, setState, draw, s
       retrievalRun: selectCurrentRetrievalRun(inventory.runs)?.run_id ?? '',
     }
   }
+
+  const optionalState = (current, results) => {
+    const values = Object.fromEntries(results.filter(result => result.value).map(result => [result.job, result.value]))
+    const diagnostics = results.filter(result => result.diagnostic).map(result => result.diagnostic)
+    const nextDiagnostics = [...(current.diagnostics ?? []).filter(diagnostic => !results.some(result => result.job === diagnostic.job)), ...diagnostics]
+    const summary = values.summary ?? current.summary ?? null
+    const releases = values.releases ?? (current.release ? { releases: [current.release] } : { releases: [] })
+    const promotions = values.evaluationPromotions?.promotions ?? current.evaluationPromotions ?? []
+    return {
+      summary,
+      release: releases.releases?.[0] ?? null,
+      evaluationPromotions: promotions,
+      diagnostics: nextDiagnostics,
+      countConfidence: nextDiagnostics.length ? 'degraded' : 'complete',
+      message: nextDiagnostics.length
+        ? `Some dashboard data is unavailable; displayed inventory count is degraded/incomplete: ${nextDiagnostics.map(({ job, message }) => `${job}: ${message}`).join('; ')}`
+        : '',
+    }
+  }
+
+  const readOptional = jobs => Promise.all(jobs.map(job => optionalJob(job, optionalOperations[job])))
 
   const pollSync = () => {
     clearTimer(syncTimer)
@@ -70,16 +96,9 @@ export const createDashboardJobsController = ({ api, getState, setState, draw, s
       api.artifacts(), api.evalRuns(), api.evaluationJobs(), api.evaluationSuites(), api.evaluationDrafts(),
       api.evaluationReplays(), api.feedback(), api.syncRuns(), api.reviewBundles(), api.glossary(), api.journey(), api.syncScan(),
     ])
-    const optional = await Promise.all([
-      optionalJob('summary', () => api.summary()), optionalJob('releases', () => api.releases()),
-      optionalJob('evaluationPromotions', () => api.evaluationPromotions()),
-    ])
-    const optionalValues = Object.fromEntries(optional.filter(result => result.value).map(result => [result.job, result.value]))
-    const diagnostics = optional.filter(result => result.diagnostic).map(result => result.diagnostic)
-    const summary = optionalValues.summary ?? null
-    const releases = optionalValues.releases ?? { releases: [] }
-    const evaluationPromotions = optionalValues.evaluationPromotions ?? { promotions: [] }
-    const release = releases.releases?.[0] ?? null
+    const optional = await readOptional(Object.keys(optionalOperations))
+    const optionalPatch = optionalState(getState(), optional)
+    const { summary, release, evaluationPromotions, diagnostics, message, countConfidence } = optionalPatch
     const defaultEvalRun = selectCurrentRetrievalRun(evalInventory.runs)
     const sync = syncRuns.runs.find(run => ['queued', 'running'].includes(run.status)) ?? syncRuns.runs[0] ?? null
     const evaluationJob = evaluationJobs.jobs.find(job => ['queued', 'running'].includes(job.status)) ?? evaluationJobs.jobs[0] ?? null
@@ -92,11 +111,18 @@ export const createDashboardJobsController = ({ api, getState, setState, draw, s
       glossaryDraft: { action: 'insert', abbreviation: '', expansion: '', reason: '', expected_digest: glossary.digest },
       journey: journey.events, syncScan, page: release?.pages?.[0] ?? null, syncRuns: syncRuns.runs,
       sync, selectedSync: syncRuns.runs[0] ?? null,
-      diagnostics,
-      message: diagnostics.length ? `Some dashboard data is unavailable: ${diagnostics.map(({ job, message }) => `${job}: ${message}`).join('; ')}` : '',
+      diagnostics, countConfidence, message,
     })
     pollSync()
     pollEvaluation()
+  }
+
+  const retryOptionalDiagnostics = async () => {
+    const jobs = (getState().diagnostics ?? []).map(diagnostic => diagnostic.job).filter(job => optionalOperations[job])
+    if (!jobs.length) return
+    commit({ ...getState(), message: 'Retrying unavailable dashboard data; inventory remains visible.' })
+    const results = await readOptional(jobs)
+    commit({ ...getState(), ...optionalState(getState(), results) })
   }
 
   const startSyncOperation = (source, method) => attempt(source, async () => {
@@ -107,6 +133,7 @@ export const createDashboardJobsController = ({ api, getState, setState, draw, s
 
   return Object.freeze({
     load,
+    retryOptionalDiagnostics,
     selectEvaluationRun: id => attempt(SOURCES.evaluationRun, async () => {
       const evalRun = await api.evalRun(id)
       succeed(SOURCES.evaluationRun, { ...getState(), evalRun, evalCase: null, evalArtifact: null, view: 'evaluation' })

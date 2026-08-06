@@ -19,7 +19,7 @@ const controls = state => `<section class="inventory-controls" aria-label="Inven
 </section>`
 
 export const inventory = state => `<section class="inventory-page">
-  <div class="title-row"><div><p class="eyebrow">REPOSITORY KNOWLEDGE</p><h1>Knowledge inventory</h1><p>All operator artifacts under <code>${escapeHtml(state.summary?.roots?.knowledge_display_root ?? 'knowledge/')}</code>, independent of release or sync status.</p></div><span class="count-pill">${escapeHtml(state.inventoryCounts.operator)} operator artifacts</span></div>
+  <div class="title-row"><div><p class="eyebrow">REPOSITORY KNOWLEDGE</p><h1>Knowledge inventory</h1><p>All operator artifacts under <code>${escapeHtml(state.summary?.roots?.knowledge_display_root ?? 'knowledge/')}</code>, independent of release or sync status.</p></div><span class="count-pill">${escapeHtml(state.inventoryCounts.operator)} operator artifacts · count ${state.countConfidence === 'degraded' ? 'degraded/incomplete' : 'complete'}</span></div>
   <section class="inventory-stats" aria-label="Inventory summary">${stat('Operator artifacts', state.inventoryCounts.operator, 'blue')}${stat('Needs review', state.inventoryCounts.needsReview, 'warn')}${stat('Draft', state.inventoryCounts.draft)}${stat('Processed', state.inventoryCounts.processed, 'good')}</section>
   ${controls(state)}
   <section class="inventory-list" aria-live="polite"><header><strong>${escapeHtml(state.visibleInventory.length)} results</strong><span>Select an item for focused details and exact source content.</span></header>${state.visibleInventory.length ? state.visibleInventory.map(item => row(state, item)).join('') : empty('No artifacts match these filters.')}</section>

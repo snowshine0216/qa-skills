@@ -37,6 +37,8 @@ describe('dashboard startup', () => {
 
     await vi.waitFor(() => expect(document.querySelector('#knowledge-ops-console')?.textContent).toContain('Inventory article'))
     expect(document.querySelector('#knowledge-ops-console').textContent).toContain('evaluationPromotions: EVALUATION_PERSISTENCE_FAILED')
+    expect(document.querySelector('#knowledge-ops-console').textContent).toContain('degraded/incomplete')
+    expect(document.querySelector('[data-action="retry-diagnostics"]')).not.toBeNull()
     expect(document.querySelector('.error')).toBeNull()
   })
 
@@ -49,6 +51,27 @@ describe('dashboard startup', () => {
     await vi.waitFor(() => expect(document.querySelector('#knowledge-ops-console')?.textContent).toContain('Inventory article'))
     expect(document.querySelector('#knowledge-ops-console').textContent).toContain('summary: SUMMARY_UNAVAILABLE')
     expect(document.querySelector('#knowledge-ops-console').textContent).toContain('releases: RELEASE_UNAVAILABLE')
+    expect(document.querySelector('#knowledge-ops-console').textContent).toContain('degraded/incomplete')
     expect(document.querySelector('.error')).toBeNull()
+  })
+
+  it('retries failed diagnostics from the visible Home action without hiding inventory', async () => {
+    const api = apiFixture()
+    let attempts = 0
+    api.evaluationPromotions = async () => {
+      attempts += 1
+      if (attempts === 1) throw new Error('EVALUATION_PERSISTENCE_FAILED')
+      return { promotions: [] }
+    }
+    await loadApp(api)
+
+    await vi.waitFor(() => expect(document.querySelector('[data-action="retry-diagnostics"]')).not.toBeNull())
+    document.querySelector('[data-action="retry-diagnostics"]').click()
+
+    await vi.waitFor(() => expect(document.querySelector('#knowledge-ops-console').textContent).not.toContain('degraded/incomplete'))
+    expect(document.querySelector('#knowledge-ops-console').textContent).toContain('Inventory article')
+    expect(document.querySelector('#knowledge-ops-console').textContent).toContain('count complete')
+    expect(document.querySelector('[data-action="retry-diagnostics"]')).toBeNull()
+    expect(attempts).toBe(2)
   })
 })

@@ -15,5 +15,6 @@ const unknownRoute = route => `<section class="error route-diagnostic"><h1>Unkno
 export function render(state) {
   const content = views[state.view] ?? (() => unknownRoute(state.view))
   const inert = state.modalStack?.length ? ' inert' : ''
-  return `<div id="knowledge-ops-console" class="shell" data-design-contract="knowledge-ops-console" data-design-version="2026-08-04-v1"><div class="app-content"${inert}>${header(state)}${nav(state)}<main id="main" data-view-panel="${escapeHtml(state.view)}">${syncPanel(state)}${state.message ? `<p class="notice">${escapeHtml(state.message)}</p>` : ''}${state.error ? `<p class="error">${escapeHtml(state.error)}</p>` : ''}${content(state)}</main></div>${renderModal(state)}</div>`
+  const retry = state.diagnostics?.length ? '<button data-action="retry-diagnostics">Retry unavailable data</button>' : ''
+  return `<div id="knowledge-ops-console" class="shell" data-design-contract="knowledge-ops-console" data-design-version="2026-08-04-v1"><div class="app-content"${inert}>${header(state)}${nav(state)}<main id="main" data-view-panel="${escapeHtml(state.view)}">${syncPanel(state)}${state.message ? `<p class="notice">${escapeHtml(state.message)} ${retry}</p>` : retry}${state.error ? `<p class="error">${escapeHtml(state.error)}</p>` : ''}${content(state)}</main></div>${renderModal(state)}</div>`
 }

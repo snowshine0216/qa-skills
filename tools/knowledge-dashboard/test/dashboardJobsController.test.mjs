@@ -38,6 +38,31 @@ describe('dashboard jobs loading', () => {
     expect(context.getState()).toMatchObject({
       artifacts: [{ artifact_id: 'article-1' }],
       diagnostics: [{ job: 'evaluationPromotions', message: 'EVALUATION_PERSISTENCE_FAILED' }],
+      countConfidence: 'degraded',
     })
+  })
+
+  it('retries failed optional diagnostics through the controller and preserves inventory', async () => {
+    let promotionAttempts = 0
+    const api = apiFixture()
+    api.evaluationPromotions = async () => {
+      promotionAttempts += 1
+      if (promotionAttempts === 1) throw new Error('EVALUATION_PERSISTENCE_FAILED')
+      return { promotions: [{ promotion_id: 'promotion-1' }] }
+    }
+    const context = harness({ error: '', errorSource: '' })
+    const controller = createDashboardJobsController({ api, ...context })
+
+    await controller.load()
+    await controller.retryOptionalDiagnostics()
+
+    expect(context.getState()).toMatchObject({
+      artifacts: [{ artifact_id: 'article-1' }],
+      evaluationPromotions: [{ promotion_id: 'promotion-1' }],
+      diagnostics: [],
+      countConfidence: 'complete',
+    })
+    expect(context.getState().message).toBe('')
+    expect(promotionAttempts).toBe(2)
   })
 })
