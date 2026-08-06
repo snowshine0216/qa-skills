@@ -91,4 +91,40 @@ describe('mirrorPage', () => {
     expect(readFileSync(join(root, 'pages/201/versions/4/page.md'), 'utf8')).toBe('first')
     rmSync(root, { recursive: true, force: true })
   })
+
+  it('qualifies page and attachment identities by release while preserving legacy callers', async () => {
+    const legacyRoot = mkdtempSync(join(tmpdir(), 'sync-mirror-legacy-'))
+    const julyRoot = mkdtempSync(join(tmpdir(), 'sync-mirror-july-'))
+    const augustRoot = mkdtempSync(join(tmpdir(), 'sync-mirror-august-'))
+    const base = {
+      sourceId: 'fixture',
+      page: { page_id: '201', title: 'BCIN-7289', version: 4 },
+      body: 'body',
+      attachments: [{ id: 'a1', version: 1, title: 'plan.xmind' }],
+      loadAttachment: async () => Buffer.from('bytes'),
+    }
+
+    await mirrorPage({ ...base, mirrorRoot: legacyRoot })
+    await mirrorPage({ ...base, mirrorRoot: julyRoot, release: '26.07' })
+    await mirrorPage({ ...base, mirrorRoot: augustRoot, release: '26.08' })
+
+    expect(JSON.parse(readFileSync(join(legacyRoot, 'pages/201/versions/4/source.json'), 'utf8')).artifact_id)
+      .toBe('fixture:page:201@v4')
+    expect(JSON.parse(readFileSync(join(julyRoot, 'pages/201/versions/4/source.json'), 'utf8')).artifact_id)
+      .toBe('fixture:26.07:page:201@v4')
+    expect(JSON.parse(readFileSync(join(augustRoot, 'pages/201/versions/4/source.json'), 'utf8')).artifact_id)
+      .toBe('fixture:26.08:page:201@v4')
+    const julyAttachment = JSON.parse(readFileSync(
+      join(julyRoot, 'pages/201/attachments/a1/versions/1/source.json'), 'utf8',
+    ))
+    const augustAttachment = JSON.parse(readFileSync(
+      join(augustRoot, 'pages/201/attachments/a1/versions/1/source.json'), 'utf8',
+    ))
+    expect(julyAttachment.artifact_id).toBe('fixture:26.07:attachment:a1@v1')
+    expect(augustAttachment.artifact_id).toBe('fixture:26.08:attachment:a1@v1')
+    expect(julyAttachment.artifact_id).not.toBe(augustAttachment.artifact_id)
+    rmSync(legacyRoot, { recursive: true, force: true })
+    rmSync(julyRoot, { recursive: true, force: true })
+    rmSync(augustRoot, { recursive: true, force: true })
+  })
 })
