@@ -187,6 +187,7 @@ without treating the promotion as corrupt.
   "diagnostics": [
     {
       "promotion_id": "record-id",
+      "source_id": "record-id",
       "code": "INVALID_PERSISTED_PROMOTION",
       "message": "promotion digest does not match a known schema profile"
     }
@@ -196,7 +197,9 @@ without treating the promotion as corrupt.
 
 Valid siblings remain available. Store-level failures still return the classified
 evaluation error. The Evaluations surface displays record diagnostics; Inventory
-does not consume them as count-confidence evidence.
+does not consume them as count-confidence evidence. If a malformed record has no
+valid `promotion_id`, diagnostics set `promotion_id` to `null` and identify it with
+the confined filename stem in `source_id`.
 
 ## Inventory confidence and root display
 
@@ -275,10 +278,15 @@ deterministically sorted release catalog:
 ```
 
 `target_count` always equals `items.length`. `target_key` is the unique
-`source_id::release` identity. Items are sorted by `source_id`, then `release`,
-then numeric/string `page_id`, then `title`; releases are sorted by normalized
-release key. `state` is `changed` or `unchanged` relative to the latest completed
-run for that exact target.
+`source_id::release` identity. Duplicate target keys fail discovery with
+`DUPLICATE_SYNC_TARGET`; they are never silently collapsed. Items are sorted by
+`source_id`, then release, then numeric/string `page_id`, then `title`.
+
+Release comparison tokenizes consecutive ASCII digits and non-digits. Numeric
+tokens compare by integer value and then original width; non-digit tokens compare
+by lowercase Unicode code point and then original code point. This makes `26.9`
+sort before `26.10` without locale dependence. `state` is `changed` or `unchanged`
+relative to the latest completed run for that exact target.
 
 The UI selector always begins with `All releases`, followed by every discovered
 release. Selecting a release synchronizes that release for every configured source
@@ -316,11 +324,14 @@ Each target also has one `target_result` with `target_key`, `source_id`, `releas
 Target-result statuses are `queued`, `running`, `awaiting-review`, `partial`,
 `failed`, or `interrupted`.
 
-Parent aggregation is deterministic: `awaiting-review` only when every target is
-`awaiting-review`; `failed` when every frozen target is `failed`; `partial` when
-terminal results mix success with `partial`, `failed`, or `interrupted`; and
-`interrupted` when execution stops before every frozen target has a terminal result.
-`queued` and `running` are the only active parent states.
+Parent aggregation is total and deterministic. `queued` and `running` are the only
+active parent states. If execution stops before every frozen target has a terminal
+result, the parent is `interrupted`. Once every target is terminal:
+
+- all `awaiting-review` -> `awaiting-review`;
+- all `failed` -> `failed`;
+- every other combination containing `partial`, `failed`, or `interrupted` ->
+  `partial`.
 
 Existing runs are never rewritten. A pure read classifier maps:
 
@@ -388,6 +399,7 @@ New retrieval feedback uses a versioned event with the selected result only:
   "schema_version": 2,
   "request_id": "ecb2e777-58e7-4d9b-b4a2-93d69f627f3f",
   "event_id": "feedback:ecb2e777-58e7-4d9b-b4a2-93d69f627f3f",
+  "created_at": "2026-08-07T00:00:00.000Z",
   "action": "feedback",
   "query": "web history",
   "reviewer": "local-operator",
@@ -447,17 +459,23 @@ activity_event }`; an idempotent replay returns HTTP 200 with `disposition:
 
 A retrieval-feedback request store uses the existing request-claim pattern. The
 request record binds `request_id` to the canonical effect digest and stable
-`feedback_event_id` plus `activity_event_id`. Under the request mutex:
+`feedback_event_id` plus `activity_event_id`. For a new request, the server validates
+the rerun result before creating the claim. The claim then stores the canonical
+client effect, complete server-derived selected-result snapshot, stable
+`created_at`, and complete feedback and Activity event payloads. Under the request
+mutex:
 
-1. persist or recover the request claim;
+1. load an existing claim, or validate retrieval and persist a complete new claim;
 2. append the feedback event idempotently by stable event ID;
 3. append the Activity event idempotently by stable event ID;
 4. mark the request effects complete.
 
 A crash after either append is recovered by the same `request_id`; existing effects
-are detected and only the missing effect is written. Reusing a request ID with a
-different canonical effect returns HTTP 409 `REQUEST_ID_CONFLICT`. This makes
-`Activity exactly once` testable without pretending two JSONL appends are atomic.
+are detected and only the missing effect is written from the claim. Recovery never
+reruns retrieval and therefore cannot change the claimed snapshot or timestamp.
+Reusing a request ID with a different canonical client effect returns HTTP 409
+`REQUEST_ID_CONFLICT`. This makes `Activity exactly once` testable without pretending
+two JSONL appends are atomic.
 
 Existing events containing `query`, `result_id`, and digest remain visible as
 legacy entries. Their UI explicitly states `Selected-result snapshot was not
@@ -465,9 +483,46 @@ recorded for this legacy feedback`.
 
 ### Read model and placement
 
-`GET /api/retrieval-feedback` returns the complete local ledger, newest first by
-`created_at` and then `event_id`, plus record-level diagnostics. It applies no hidden
-limit; the client applies no slice. Retrieval owns a `retrievalFeedback` state collection.
+`GET /api/retrieval-feedback` returns this exact envelope:
+
+```json
+{
+  "entries": [
+    {
+      "schema_version": 2,
+      "event_id": "feedback:ecb2e777-58e7-4d9b-b4a2-93d69f627f3f",
+      "request_id": "ecb2e777-58e7-4d9b-b4a2-93d69f627f3f",
+      "created_at": "2026-08-07T00:00:00.000Z",
+      "query": "web history",
+      "reviewer": "local-operator",
+      "note": "Expected the release history guidance first.",
+      "selected_result": {
+        "rank": 1,
+        "score": 12,
+        "artifact_id": "live:domain/example.md",
+        "artifact_digest": "sha256:...",
+        "title": "MicroStrategy Web history list",
+        "path": "domain/example.md",
+        "category": "domain",
+        "excerpt": "...",
+        "matches": [
+          { "field": "title", "tokens": ["web", "history"] }
+        ]
+      },
+      "legacy": false,
+      "limitation": null
+    }
+  ],
+  "diagnostics": []
+}
+```
+
+It returns the complete local ledger, newest first by `created_at` and then
+`event_id`. It applies no hidden limit; the client applies no slice. A legacy entry
+uses its original `created_at`, `selected_result: null`, `legacy: true`, and the
+stable limitation string defined above. Each diagnostic has exactly `source_id`,
+nullable `event_id`, `code`, and `message`. Retrieval owns a `retrievalFeedback`
+state collection.
 After submission, the saved normalized event is inserted immediately and Activity
 is refreshed without navigating away.
 
@@ -489,7 +544,7 @@ The approved layout is the integrated ledger beneath Retrieval results:
 - Optional-domain diagnostics do not affect Inventory count claims.
 - A stale release selection is rejected before a run directory is reserved.
 - A child failure produces a partial parent while retaining successful target output.
-- Retry processes only failed/interrupted eligible targets.
+- Retry processes only eligible `partial`, `failed`, or `interrupted` targets.
 - Retrieval displays captured historical context even if the live artifact changes.
 - A knowledge display path that escapes `mainRoot` fails closed.
 
@@ -500,7 +555,7 @@ The HTTP and UI outcomes for boundary failures are fixed:
 | Sync/evaluation lock held | 409 `ACTIVE_SYNC_OPERATION` | None | Preserve selector/history; show retryable inline error |
 | Release discovery fails | 502 `SYNC_DISCOVERY_FAILED` | No run reserved | Preserve previous scan/history; show source-scoped diagnostic |
 | Discovery returns zero targets | 409 `NO_SYNC_TARGETS` | No run reserved | Disable Sync action and explain that no releases were discovered |
-| Selected release disappears | 409 `STALE_RELEASE_SCOPE` | No run reserved | Retain selection/note and request a rescan |
+| Selected release disappears | 409 `STALE_RELEASE_SCOPE` | No run reserved | Retain selection and request a rescan |
 | Parent finishes with failed child | Start remains 202; later GET is 200 with `partial` | Successful targets retained | Show failed targets and enable retry when eligible |
 | Sync retry has no eligible target | 409 `NO_ELIGIBLE_SYNC_TARGETS` | None | Keep run detail open; explain why retry is unavailable |
 | Feedback field/size is invalid | 400 `INVALID_RETRIEVAL_FEEDBACK` | None | Keep dialog note and focus the invalid field |
