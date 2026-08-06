@@ -12,6 +12,24 @@ const countsFor = results => results.reduce((sum, result) => ({ writes: sum.writ
 const updateAttempt = (run, status, at, errorMessage = null) => ({ ...run, status, error: errorMessage, updated_at: at, attempts: run.attempts.map((attempt, index) => index === run.attempts.length - 1 ? { ...attempt, status, ended_at: at, error: errorMessage } : attempt) })
 const attemptFor = (run, mode, keys, at) => ({ ...run, status: 'queued', error: null, updated_at: at, attempts: [...run.attempts, { attempt_id: createAttemptId(run.run_id, run.attempts.length + 1), mode, status: 'queued', started_at: at, ended_at: null, error: null, target_keys: keys }] })
 const discoveryError = caught => caught.code ? caught : Object.assign(new Error(caught.message), { code: 'SYNC_DISCOVERY_FAILED' })
+const completedStates = new Set(['awaiting-review', 'partial', 'failed', 'interrupted'])
+const latestTargetStates = runs => runs.reduce((states, run) => {
+  for (const result of run.target_results ?? []) if (!states.has(result.target_key) && completedStates.has(result.status)) states.set(result.target_key, result.status)
+  return states
+}, new Map())
+const mergeResults = (run, results) => {
+  const byKey = new Map(run.target_results.map(result => [result.target_key, result]))
+  for (const result of results) byKey.set(result.target_key, result)
+  return run.targets.map(target => byKey.get(target.target_key) ?? { target_key: target.target_key, source_id: target.source_id, release: target.release, status: 'queued', counts: { writes: 0, downloads: 0 }, retry_eligible: false, resume_eligible: false })
+}
+const phaseProgress = (phases, patch) => phases.map(phase => phase.phase_id === patch.phase_id ? { ...phase, ...patch, status: patch.status ?? 'running' } : phase)
+const aggregateFields = results => ({
+  counts: countsFor(results),
+  items: results.flatMap(result => result.items ?? []),
+  blockers: results.flatMap(result => result.blockers ?? []),
+  artifacts: results.flatMap(result => result.artifacts ?? []),
+  snapshots: results.map(result => result.snapshot_id).filter(Boolean),
+})
 
 export async function createSyncRunRegistry({ roots, configured = [], adapter, operationLock, journal, identity = createRunId, now = () => new Date() }) {
   const store = await createSyncRunStore(roots.syncRoot)
@@ -23,8 +41,8 @@ export async function createSyncRunRegistry({ roots, configured = [], adapter, o
     let targets
     try { targets = normalizeDiscoveredTargets(await boundary.discover({ configured, scope: 'all-releases', now })) } catch (caught) { throw discoveryError(caught) }
     const history = await store.list()
-    const completed = new Set(history.flatMap(run => (run.target_results ?? []).filter(result => result.status === 'awaiting-review').map(result => result.target_key)))
-    const items = Object.freeze(targets.map(target => Object.freeze({ ...target, state: completed.has(target.target_key) ? 'unchanged' : 'changed' })))
+    const states = latestTargetStates(history)
+    const items = Object.freeze(targets.map(target => Object.freeze({ ...target, state: states.get(target.target_key) === 'awaiting-review' ? 'unchanged' : 'changed' })))
     const releaseMap = new Map()
     for (const item of items) { const prior = releaseMap.get(item.release) ?? []; releaseMap.set(item.release, [...prior, item.source_id]) }
     const releases = [...releaseMap].sort(([a], [b]) => compareRelease(a, b)).map(([release, source_ids]) => ({ release, target_count: source_ids.length, source_ids: [...new Set(source_ids)].sort() }))
@@ -36,15 +54,18 @@ export async function createSyncRunRegistry({ roots, configured = [], adapter, o
       current = await persist({ ...current, status: 'running', updated_at: timestamp(now) }, 'attempt-started')
       const results = []
       for (const target of current.targets.filter(item => keys.includes(item.target_key))) {
-        const result = await boundary.start({ ...target, run_id: current.run_id, mode: current.attempts.at(-1).mode, runDir: `${store.syncRoot}/runs/${current.run_id}/targets/${target.target_key}`, operationLease: lease, update: async () => {} })
+        const update = async patch => {
+          const live = await store.get(run.run_id)
+          await persist({ ...live, phases: patch.phase_id ? phaseProgress(live.phases, patch) : live.phases, updated_at: timestamp(now) }, 'phase-progress')
+        }
+        const result = await boundary.start({ ...target, run_id: current.run_id, mode: current.attempts.at(-1).mode, runDir: `${store.syncRoot}/runs/${current.run_id}/targets/${target.target_key}`, operationLease: lease, update })
         results.push({ target_key: target.target_key, source_id: target.source_id, release: target.release, status: result.status ?? 'awaiting-review', snapshot_id: result.snapshot_id ?? null, counts: result.counts ?? { writes: 0, downloads: 0 }, retry_eligible: result.retry_eligible ?? ['partial', 'failed', 'interrupted'].includes(result.status), resume_eligible: result.resume_eligible ?? result.status === 'interrupted', ...result })
       }
       current = await store.get(run.run_id)
-      const byKey = new Map(current.target_results.map(result => [result.target_key, result])); for (const result of results) byKey.set(result.target_key, result)
-      const target_results = current.targets.map(target => byKey.get(target.target_key) ?? { target_key: target.target_key, source_id: target.source_id, release: target.release, status: 'queued', counts: { writes: 0, downloads: 0 }, retry_eligible: false, resume_eligible: false })
+      const target_results = mergeResults(current, results)
       const done = target_results.filter(isTerminalTarget); const status = done.length === target_results.length ? aggregateTargetStatus(target_results) : 'interrupted'
       await lease.release()
-      await persist(updateAttempt({ ...current, target_results, completed_targets: done.length, total_targets: current.targets.length, counts: countsFor(results), status }, status, timestamp(now)), 'attempt-finished')
+      await persist(updateAttempt({ ...current, target_results, completed_targets: done.length, total_targets: current.targets.length, ...aggregateFields(target_results), status, phases: current.phases.map(phase => phase.status === 'running' ? { ...phase, status: 'complete' } : phase) }, status, timestamp(now)), 'attempt-finished')
     } catch (caught) {
       await lease.release().catch(() => {})
       const current = await store.get(run.run_id)
@@ -67,15 +88,17 @@ export async function createSyncRunRegistry({ roots, configured = [], adapter, o
   }
   const restart = async (runId, mode) => {
     const run = await store.get(runId); if (active.has(run.status)) throw error('ACTIVE_SYNC_OPERATION', 'An active sync operation exists')
-    const eligible = run.target_results.filter(result => mode === 'resume' ? result.resume_eligible : result.retry_eligible && ['partial', 'failed', 'interrupted'].includes(result.status)).map(result => result.target_key)
+    const interrupted = run.status === 'interrupted' || run.target_results.some(result => result.status === 'interrupted')
+    const eligible = run.target_results.filter(result => mode === 'resume' ? interrupted && result.resume_eligible : result.retry_eligible && ['partial', 'failed', 'interrupted'].includes(result.status)).map(result => result.target_key)
     if (!eligible.length) throw error('NO_ELIGIBLE_SYNC_TARGETS', 'No eligible sync targets')
     const lease = await lock.acquire({ runId, mode }).catch(() => { throw error('ACTIVE_SYNC_OPERATION', 'An active sync operation exists') })
     const queued = attemptFor(run, mode, eligible, timestamp(now)); await persist(queued, 'attempt-queued'); track(execute(queued, eligible, lease)); return queued
   }
   const list = async () => {
     const rows = await store.list()
-    const latest = new Set(rows.flatMap(run => run.targets?.map(target => target.target_key) ?? []).filter((key, index, keys) => index === keys.indexOf(key)))
-    return rows.map(run => ({ ...classifySyncRun(run), is_latest: (run.targets ?? []).some(target => latest.has(target.target_key)) }))
+    const latest = new Map()
+    for (const run of rows) for (const target of run.targets ?? []) if (!latest.has(target.target_key)) latest.set(target.target_key, run.run_id)
+    return rows.map(run => ({ ...classifySyncRun(run), is_latest: (run.targets ?? []).some(target => latest.get(target.target_key) === run.run_id) }))
   }
   return { scanAll, startScope, startAll: request => startScope(request?.scope === 'all-configured-sources' ? { scope: 'all-releases' } : request), start: input => startScope({ scope: 'release', release: input.release }), get: async id => classifySyncRun(await store.get(id)), list, resume: id => restart(id, 'resume'), retryFailed: id => restart(id, 'retry-failed'), waitForIdle: () => Promise.all([...executions]), syncRoot: store.syncRoot }
 }

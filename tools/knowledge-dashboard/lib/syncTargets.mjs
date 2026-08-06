@@ -6,6 +6,14 @@ const trim = (value, name) => {
   return result
 }
 const tokens = value => String(value).match(/\d+|[^\d]+/g) ?? []
+const codePointCompare = (left, right) => {
+  const a = [...left]; const b = [...right]
+  for (let index = 0; index < Math.min(a.length, b.length); index += 1) {
+    const difference = a[index].codePointAt(0) - b[index].codePointAt(0)
+    if (difference) return difference
+  }
+  return a.length - b.length
+}
 export const compareRelease = (left, right) => {
   const a = tokens(left); const b = tokens(right)
   for (let index = 0; index < Math.min(a.length, b.length); index += 1) {
@@ -15,16 +23,16 @@ export const compareRelease = (left, right) => {
       const numeric = BigInt(x) < BigInt(y) ? -1 : BigInt(x) > BigInt(y) ? 1 : x.length - y.length
       if (numeric) return numeric
     } else {
-      const folded = x.toLowerCase().localeCompare(y.toLowerCase(), 'en-US', { sensitivity: 'variant' })
+      const folded = codePointCompare(x.toLowerCase(), y.toLowerCase())
       if (folded) return folded
-      const exact = x.localeCompare(y, 'en-US', { sensitivity: 'variant' })
+      const exact = codePointCompare(x, y)
       if (exact) return exact
     }
   }
   return a.length - b.length
 }
 export const targetKey = ({ source_id, release }) => `${encodeURIComponent(trim(source_id, 'source_id'))}::${encodeURIComponent(trim(release, 'release'))}`
-const compareTarget = (a, b) => a.source_id.localeCompare(b.source_id) || compareRelease(a.release, b.release) || String(a.page_id ?? '').localeCompare(String(b.page_id ?? ''), undefined, { numeric: true }) || String(a.title ?? '').localeCompare(String(b.title ?? ''))
+const compareTarget = (a, b) => codePointCompare(a.source_id, b.source_id) || compareRelease(a.release, b.release) || String(a.page_id ?? '').localeCompare(String(b.page_id ?? ''), undefined, { numeric: true }) || codePointCompare(String(a.title ?? ''), String(b.title ?? ''))
 export const normalizeDiscoveredTargets = rows => {
   if (!Array.isArray(rows)) throw fail('SYNC_DISCOVERY_FAILED', 'Release discovery must return targets')
   const keys = new Set()

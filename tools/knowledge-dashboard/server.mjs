@@ -312,7 +312,7 @@ async function mutationRoute(request, response, url, parts, context) {
     return json(response, 202, await context.registry.startScope(body))
   }
   if (parts[1] === 'sync-runs' && ['resume', 'retry-failed'].includes(parts[3])) {
-    if (Object.keys(body).length > 0) throw new Error('Sync resume/retry accepts no request fields')
+    if (!body || Array.isArray(body) || Object.getPrototypeOf(body) !== Object.prototype || Object.keys(body).length > 0) throw new Error('Sync resume/retry accepts exact body {}')
     const run = parts[3] === 'resume' ? await context.registry.resume(parts[2]) : await context.registry.retryFailed(parts[2])
     return json(response, 202, run)
   }
