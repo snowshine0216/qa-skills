@@ -9,6 +9,7 @@ import { riskIdsFromAnalysis, validateGeneratedPlan } from './planValidation.mjs
 import { buildDynamicPrompt, buildTemplateOnlyPrompt } from './prompts.mjs'
 import { REQUIRED_SOURCE_FAMILIES } from './contracts.mjs'
 import { buildExperimentComparison, buildObservedCoverage, scoreArm } from './scoring.mjs'
+import { commitPendingDispatch, reconcilePendingDispatchBudget } from '../../lib/dispatchCommit.mjs'
 import {
   CANDIDATE_PATH, CONFIG_PATH, EXPERIMENT, closeStage, json, now, openStage, outputNameFor,
   readJson, refreshReport, stageFor, traceFile, traceGate, traceStep, writeJson,
@@ -39,7 +40,7 @@ async function actionForRun(runDir) {
 export async function dispatchNext(runDir) {
   const run = await readJson(join(runDir, 'run.json'))
   const task = await readJson(join(runDir, 'task.json'))
-  if (task.pending_action) return task.pending_action
+  if (task.pending_action) return reconcilePendingDispatchBudget({ runDir, task, run, writeJson })
   const decision = await actionForRun(runDir)
   await traceStep(runDir, stageFor(decision.action) ?? 'experiment_score', `route_${decision.action}`, decision.action === 'complete' ? 'skipped' : 'ok', decision.reason)
   if (decision.action === 'complete') return decision
@@ -59,10 +60,9 @@ export async function dispatchNext(runDir) {
     agentName: 'default', runtime: 'codex', lifecycle: 'dispatched', manifestPath, promptPath, outputPath,
     receiptRequired: true, receiptStatus: 'pending', reason: decision.reason,
   }))
-  await writeJson(join(runDir, 'run.json'), { ...run, experiment: { ...run.experiment, subagent_calls_used: used + 1 } })
-  await writeJson(join(runDir, 'task.json'), { ...task, pending_action: pending })
+  const committed = await commitPendingDispatch({ runDir, run, task, pending, used, writeJson })
   refreshReport(runDir)
-  return pending
+  return committed
 }
 
 const blockingFindings = (text) => String(text).split('\n')

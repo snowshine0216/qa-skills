@@ -11,6 +11,7 @@ import {
 } from './runContext.mjs'
 import { writeUsageSidecar } from './usage.mjs'
 import { nextAction, recordCompletion } from './workflow.mjs'
+import { commitPendingDispatch, reconcilePendingDispatchBudget } from '../../lib/dispatchCommit.mjs'
 
 const REQUIRED_FAMILIES = Object.freeze(['jira', 'confluence', 'github', 'figma', 'wiki', 'xf'])
 const readJson = async (path) => JSON.parse(await readFile(path, 'utf8'))
@@ -85,7 +86,7 @@ export async function dispatchNext(runDir) {
     readJson(join(runDir, 'run.json')),
     readJson(join(runDir, 'task.json')),
   ])
-  if (task.pending_action) return task.pending_action
+  if (task.pending_action) return reconcilePendingDispatchBudget({ runDir, task, run, writeJson })
   const decision = nextAction(task.dynamic_state)
   if (decision.action === 'complete') return decision
   const used = Number(run.experiment.subagent_calls_used) || 0
@@ -104,13 +105,9 @@ export async function dispatchNext(runDir) {
   await writeJson(manifestPath, { schema_version: '1.0.0', agent: 'default', ...pending })
   await openStage(runDir, stageFor(decision.action), decision.reason)
   await appendTrace(runDir, llmRecord(run, pending, decision.action, 'dispatched'))
-  await writeJson(join(runDir, 'run.json'), {
-    ...run,
-    experiment: { ...run.experiment, subagent_calls_used: used + 1 },
-  })
-  await writeJson(join(runDir, 'task.json'), { ...task, pending_action: pending })
+  const committed = await commitPendingDispatch({ runDir, run, task, pending, used, writeJson })
   await refreshReport(runDir)
-  return pending
+  return committed
 }
 
 async function promoteAnalysis(runDir, outputText) {

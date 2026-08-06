@@ -102,6 +102,7 @@ describe('completeAction', () => {
     expect(pending.manifest_path).toMatch(/analyze\.manifest\.json$/)
     expect(run.experiment.subagent_calls_used).toBe(1)
     expect(trace).toContainEqual(expect.objectContaining({ kind: 'llm', lifecycle: 'dispatched', call_id: 'dynamic-template-v5:analyze' }))
+    expect(JSON.parse(await readFile(join(runDir, 'task.json'), 'utf8')).pending_action.budget_reserved).toBe(1)
   })
 
   it('validates a draft against brief, source families, and template before completing', async () => {
