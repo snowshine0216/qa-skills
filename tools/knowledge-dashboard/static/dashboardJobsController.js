@@ -3,10 +3,9 @@ import { clearOperationError, setOperationError } from './operationState.js'
 const replaceById = (items, value) => [value, ...items.filter(item => item.run_id !== value.run_id)]
 const normalizePromotions = value => Array.isArray(value) ? value : (Array.isArray(value?.promotions) ? value.promotions : [])
 const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value)
-const isEmptyObject = value => isObject(value) && Object.keys(value).length === 0
 const optionalResponseValidators = Object.freeze({
-  summary: value => isEmptyObject(value) || (isObject(value) && isObject(value.roots)),
-  releases: value => isEmptyObject(value) || (isObject(value) && Array.isArray(value.releases)),
+  summary: value => isObject(value) && isObject(value.roots),
+  releases: value => isObject(value) && Array.isArray(value.releases),
   evaluationPromotions: value => Array.isArray(value) || (isObject(value) && Array.isArray(value.promotions)),
 })
 export const selectCurrentRetrievalRun = runs => runs.find(run => run.current_retrieval === true && run.suite === 'retrieval-all')

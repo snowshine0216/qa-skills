@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const apiFixture = ({ summary = {}, releases = {} } = {}) => ({
+const apiFixture = ({ summary = { roots: { knowledge_display_root: 'knowledge/' } }, releases = { releases: [] } } = {}) => ({
   summary: async () => summary,
   releases: async () => releases,
   artifacts: async () => ({ artifacts: [{ artifact_id: 'article-1', title: 'Inventory article', category: 'domain', status: 'processed', updated_at: '2026-08-06' }] }),
