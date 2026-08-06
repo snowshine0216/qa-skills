@@ -13,6 +13,27 @@ import { selectReleaseFolders } from './releaseTargets.mjs'
 const readJson = async path => JSON.parse(await readFile(path, 'utf8'))
 const releaseKey = value => String(value ?? '').match(/^(\d{2})[._](\d{2})/)?.slice(1, 3).join('.')
 
+const rootFailure = (rootPageId, error) => {
+  const wrapped = new Error(`configured root "${rootPageId}" is not accessible`, { cause: error })
+  wrapped.code = error?.code ?? 'CONFIGURED_ROOT_INACCESSIBLE'
+  wrapped.details = {
+    ...(error?.details ?? {}),
+    root_page_id: rootPageId,
+    operation: 'listChildren',
+  }
+  return wrapped
+}
+
+const releaseCollision = (release, rootPageId, diagnostics) => {
+  const diagnostic = diagnostics.find(item => item.code === 'RELEASE_KEY_COLLISION')
+  if (!diagnostic) return null
+  const error = new Error(`Configured release "${release}" is ambiguous below root ${rootPageId}`)
+  error.code = diagnostic.code
+  error.details = diagnostic
+  error.diagnostics = diagnostics
+  return error
+}
+
 export async function createFixtureAdapter(fixtureDir) {
   const tree = await readJson(join(fixtureDir, 'tree.json'))
   const pageById = new Map(tree.pages.map(page => [String(page.id), page]))
@@ -45,14 +66,17 @@ export function createLiveAdapter({ source, env = process.env, fetchImpl = fetch
       const children = await allChildren({ config, pageId: rootPageId, fetchImpl })
       return selectReleaseFolders(children, source.release_folder_pattern)
     } catch (error) {
-      throw new Error(`configured root "${rootPageId}" is not accessible`)
+      throw rootFailure(rootPageId, error)
     }
   }
   return {
     listReleaseFolders: releaseFolders,
     listPages: async release => {
       const rootChildren = await allChildren({ config, pageId: rootPageId, fetchImpl })
-      const { folders } = selectReleaseFolders(rootChildren, source.release_folder_pattern)
+      const selection = selectReleaseFolders(rootChildren, source.release_folder_pattern)
+      const collision = releaseCollision(release, rootPageId, selection.diagnostics)
+      if (collision) throw collision
+      const { folders } = selection
       const releaseFolder = folders.find(page => releaseKey(page.title) === releaseKey(release))
       if (!releaseFolder) throw new Error(`Configured release "${release}" was not found below root ${rootPageId}`)
       const releasePage = rootChildren.find(page => String(page.id) === releaseFolder.page_id)

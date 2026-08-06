@@ -142,6 +142,98 @@ describe('createLiveAdapter', () => {
     expect(releaseTargets.selectReleaseFolders).not.toHaveBeenCalled()
   })
 
+  it.each([
+    {
+      name: 'root pagination failure',
+      code: 'CONFLUENCE_ROOT_PAGINATION_FAILED',
+      details: { cursor: 50, next_start: 50 },
+    },
+    {
+      name: 'root auth failure',
+      code: 'CONFLUENCE_AUTH_FAILED',
+      details: { status: 401, operation: 'listChildren' },
+    },
+    {
+      name: 'malformed root response',
+      code: 'CONFLUENCE_RESPONSE_MALFORMED',
+      details: { field: 'results', operation: 'listChildren' },
+    },
+  ])('preserves typed details for $name while failing closed', async ({ code, details }) => {
+    resolveConfluenceReadConfig.mockReturnValue({ site: 'configured' })
+    const rootFailure = Object.assign(new Error(`${code} detail`), { code, details })
+    listChildren.mockRejectedValueOnce(rootFailure)
+
+    const adapter = createLiveAdapter({
+      source: { root_page_id: '999', release_folder_pattern: releaseFolderPattern },
+      env: {},
+      fetchImpl: vi.fn(),
+    })
+
+    await expect(adapter.listReleaseFolders()).rejects.toMatchObject({
+      code,
+      details: expect.objectContaining({ ...details, root_page_id: '999', operation: 'listChildren' }),
+      cause: rootFailure,
+    })
+    expect(releaseTargets.selectReleaseFolders).not.toHaveBeenCalled()
+  })
+
+  it('fails closed with the selector collision diagnostic for explicit releases', async () => {
+    resolveConfluenceReadConfig.mockReturnValue({ site: 'configured' })
+    listChildren.mockResolvedValueOnce({
+      rows: [{ id: '51', title: '26.8' }, { id: '52', title: '26.08' }],
+      nextStart: null,
+    })
+    const collision = {
+      code: 'RELEASE_KEY_COLLISION',
+      release_key: '26.08',
+      page_ids: ['51', '52'],
+      titles: ['26.8', '26.08'],
+    }
+    releaseTargets.selectReleaseFolders.mockReturnValue({ folders: [], diagnostics: [collision] })
+
+    const adapter = createLiveAdapter({
+      source: { root_page_id: '999', release_folder_pattern: releaseFolderPattern },
+      env: {},
+      fetchImpl: vi.fn(),
+    })
+
+    await expect(adapter.listPages('26.08')).rejects.toMatchObject({
+      code: 'RELEASE_KEY_COLLISION',
+      details: collision,
+    })
+    expect(listChildren).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps configured roots isolated across concurrent live adapters', async () => {
+    resolveConfluenceReadConfig.mockReturnValue({ site: 'configured' })
+    listChildren.mockImplementation(async ({ pageId }) => ({
+      rows: [{ id: `${pageId}-release`, title: '26.08' }],
+      nextStart: null,
+    }))
+    releaseTargets.selectReleaseFolders.mockImplementation(children => ({
+      folders: [{ page_id: children[0].id, title: children[0].title, release_key: '26.08' }],
+      diagnostics: [],
+    }))
+
+    const first = createLiveAdapter({
+      source: { root_page_id: 'root-a', release_folder_pattern: releaseFolderPattern },
+      env: {},
+      fetchImpl: vi.fn(),
+    })
+    const second = createLiveAdapter({
+      source: { root_page_id: 'root-b', release_folder_pattern: releaseFolderPattern },
+      env: {},
+      fetchImpl: vi.fn(),
+    })
+
+    await expect(Promise.all([first.listReleaseFolders(), second.listReleaseFolders()])).resolves.toEqual([
+      { folders: [{ page_id: 'root-a-release', title: '26.08', release_key: '26.08' }], diagnostics: [] },
+      { folders: [{ page_id: 'root-b-release', title: '26.08', release_key: '26.08' }], diagnostics: [] },
+    ])
+    expect(listChildren).toHaveBeenCalledWith(expect.objectContaining({ pageId: 'root-a' }))
+    expect(listChildren).toHaveBeenCalledWith(expect.objectContaining({ pageId: 'root-b' }))
+  })
+
   it('keeps explicit listPages(release) behavior', async () => {
     resolveConfluenceReadConfig.mockReturnValue({ site: 'configured' })
     listChildren
