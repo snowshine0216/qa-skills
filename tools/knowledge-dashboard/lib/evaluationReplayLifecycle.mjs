@@ -2,6 +2,16 @@ import { replayActivity } from './evaluationReplayModel.mjs'
 
 const active = new Set(['queued', 'running'])
 const timestamp = now => now().toISOString()
+const combinedFailure = (message, failures) => failures.length === 1
+  ? failures[0]
+  : new AggregateError(failures, message)
+class ReplayBackgroundError extends AggregateError {
+  constructor(code, message, failures) {
+    const details = failures.map(error => error instanceof Error ? error.message : String(error)).join('; ')
+    super(failures, `${message}: ${details}`)
+    this.code = code
+  }
+}
 
 export const reconcileReplayActivity = (persistActivity, job) => job.status === 'completed'
   ? persistActivity(replayActivity(job))
@@ -17,7 +27,7 @@ export const reconcileReplayStartup = async ({ persistence, lock, now, persistAc
   }
   for (const job of await persistence.listJobs()) {
     if (job.status === 'completed') {
-      try { await reconcileReplayActivity(persistActivity, job) } catch { /* exact request retry repairs Activity */ }
+      await reconcileReplayActivity(persistActivity, job)
       continue
     }
     if (!active.has(job.status)) continue
@@ -46,8 +56,28 @@ const leaseReleaser = lease => {
   }
 }
 
+const releaseLease = async release => {
+  const failures = []
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try { await release(); return } catch (error) { failures.push(error) }
+  }
+  throw combinedFailure('Evaluation replay lease release failure after retry', failures)
+}
+
+const terminalizeFailure = async ({ persistence, initial, error, now }) => {
+  const live = await persistence.getJob(initial.run_id)
+  const ended = timestamp(now)
+  await persistence.saveJob({
+    ...live, status: 'failed', retryable: true,
+    error: error instanceof Error ? error.message : String(error),
+    ended_at: ended, updated_at: ended,
+  })
+}
+
 export const createReplayExecutor = ({ persistence, adapter, persistActivity, now }) => async (initial, lease) => {
   const release = leaseReleaser(lease)
+  let completionPersisted = false
+  let backgroundFailure = null
   try {
     await persistence.saveJob({ ...initial, status: 'running', updated_at: timestamp(now) })
     const update = async patch => {
@@ -58,20 +88,33 @@ export const createReplayExecutor = ({ persistence, adapter, persistActivity, no
     const { manifest: _manifest, ...result } = await adapter.execute({ runId: initial.run_id, update })
     const live = await persistence.getJob(initial.run_id)
     const ended = timestamp(now)
-    const completed = await persistence.saveJob({
+    const completedJob = await persistence.saveJob({
       ...live, ...result, status: 'completed', retryable: false, percent: 100,
       ended_at: ended, updated_at: ended, error: null,
     })
-    await release()
-    try { await reconcileReplayActivity(persistActivity, completed) } catch { /* exact request retry repairs Activity */ }
+    completionPersisted = true
+    await reconcileReplayActivity(persistActivity, completedJob)
   } catch (error) {
-    try { await release() } catch { /* final release retries below */ }
-    const live = await persistence.getJob(initial.run_id)
-    const ended = timestamp(now)
-    await persistence.saveJob({
-      ...live, status: 'failed', retryable: true,
-      error: error instanceof Error ? error.message : String(error),
-      ended_at: ended, updated_at: ended,
-    })
-  } finally { await release() }
+    if (completionPersisted) {
+      backgroundFailure = new ReplayBackgroundError(
+        'EVALUATION_REPLAY_ACTIVITY_FAILED', 'Evaluation replay Activity persistence failed', [error],
+      )
+    }
+    else {
+      try { await terminalizeFailure({ persistence, initial, error, now }) } catch (terminalError) {
+        backgroundFailure = new ReplayBackgroundError(
+          'EVALUATION_REPLAY_TERMINALIZATION_FAILED',
+          'Evaluation replay failed and terminalization failed', [error, terminalError],
+        )
+      }
+    }
+  }
+  try { await releaseLease(release) } catch (releaseError) {
+    backgroundFailure = new ReplayBackgroundError(
+      'EVALUATION_REPLAY_LEASE_RELEASE_FAILED',
+      'Evaluation replay background work and lease release failed',
+      [backgroundFailure, releaseError].filter(Boolean),
+    )
+  }
+  if (backgroundFailure) throw backgroundFailure
 }

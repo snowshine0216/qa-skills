@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { definitionDigest } from '../../../skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/lib/evaluationCaseDefinition.mjs'
 import { createEvaluationReplayAdapter } from '../lib/evaluationReplayAdapter.mjs'
+import { createReplayExecutor } from '../lib/evaluationReplayLifecycle.mjs'
 import { createEvaluationReplayStore } from '../lib/evaluationReplayStore.mjs'
 import { createSyncOperationLock } from '../lib/syncOperationLock.mjs'
 
@@ -711,7 +712,8 @@ describe('evaluation replay repository', () => {
     })
     const body = { request_id: randomUUID(), definition_origin: 'governed', case_id: governedRecord.case_id }
     const started = await store.submit(body)
-    await waitForTerminal(store, started.job.run_id)
+    await expect(store.waitForIdle()).rejects.toThrow(/activity interrupted/)
+    expect(await store.get(started.job.run_id)).toMatchObject({ status: 'completed' })
 
     expect(observed[0].job).toMatchObject({ status: 'completed', result_digest: expect.stringMatching(/^sha256:/) })
     expect(observed[0].event).toMatchObject({
@@ -722,6 +724,61 @@ describe('evaluation replay repository', () => {
     expect(existing.disposition).toBe('existing')
     expect(persistActivity).toHaveBeenCalledTimes(2)
     expect(persistActivity.mock.calls[1][0]).toEqual(persistActivity.mock.calls[0][0])
+    await expect(store.waitForIdle()).resolves.toBeUndefined()
+  })
+
+  it('keeps durable completion when lease release repeatedly fails and observes the background failure', async () => {
+    const roots = freshRoots()
+    const release = vi.fn(async () => { throw new Error('injected lease release failure') })
+    const operationLock = {
+      inspect: vi.fn(async () => ({ owner: null, state: 'absent' })),
+      reclaimStale: vi.fn(),
+      acquire: vi.fn(async () => ({ owner: { operation_id: 'eval-phase0-release-failed' }, release })),
+    }
+    const store = await createEvaluationReplayStore({
+      roots, adapter: createTrustedAdapter({ roots }), operationLock,
+      identity: sequenceIdentity('eval-phase0-release-failed'),
+    })
+    const unhandled = []
+    const observeUnhandled = error => unhandled.push(error)
+    process.on('unhandledRejection', observeUnhandled)
+
+    try {
+      const started = await store.submit({
+        request_id: randomUUID(), definition_origin: 'governed', case_id: governedRecord.case_id,
+      })
+      await expect(store.waitForIdle()).rejects.toThrow(/lease release failure/)
+      await new Promise(resolve => setImmediate(resolve))
+
+      expect(await store.get(started.job.run_id)).toMatchObject({ status: 'completed', retryable: false })
+      expect(release).toHaveBeenCalledTimes(2)
+      expect(unhandled).toEqual([])
+    } finally {
+      process.off('unhandledRejection', observeUnhandled)
+    }
+  })
+
+  it('reports execution, terminalization, and repeated release failures together', async () => {
+    const initial = { run_id: 'eval-phase0-compound-failure', progress: [] }
+    const persistence = {
+      saveJob: vi.fn()
+        .mockResolvedValueOnce({ ...initial, status: 'running' })
+        .mockRejectedValueOnce(new Error('terminal persistence unavailable')),
+      getJob: vi.fn(async () => ({ ...initial, status: 'running' })),
+    }
+    const adapter = { execute: vi.fn(async () => { throw new Error('worker execution failed') }) }
+    const release = vi.fn(async () => { throw new Error('lease store unavailable') })
+    const execute = createReplayExecutor({ persistence, adapter, persistActivity: vi.fn(), now: () => new Date(0) })
+
+    await expect(execute(initial, { release })).rejects.toSatisfy(error => {
+      const messages = [error, ...(error.errors ?? [])]
+        .flatMap(value => [value.message, ...(value.errors ?? []).map(nested => nested.message)])
+        .join(' ')
+      return messages.includes('worker execution failed')
+        && messages.includes('terminal persistence unavailable')
+        && messages.includes('lease store unavailable')
+    })
+    expect(release).toHaveBeenCalledTimes(2)
   })
 
   it('terminalizes a job when request journaling fails and permits immediate retry from immutable input', async () => {
@@ -853,6 +910,34 @@ describe('evaluation replay startup reconciliation', () => {
     writeFileSync(join(jobsRoot, `${runId}.json`), `${JSON.stringify(job, null, 2)}\n`)
     return job
   }
+
+  it('surfaces a repeated Activity outage on startup and repairs from the completed job later', async () => {
+    const roots = freshRoots()
+    const adapter = createTrustedAdapter({ roots })
+    let failuresRemaining = 2
+    const persistActivity = vi.fn(async event => {
+      if (failuresRemaining > 0) {
+        failuresRemaining -= 1
+        throw new Error('activity store unavailable')
+      }
+      return event
+    })
+    const body = { request_id: randomUUID(), definition_origin: 'governed', case_id: governedRecord.case_id }
+    const first = await createEvaluationReplayStore({
+      roots, adapter, persistActivity, identity: sequenceIdentity('eval-phase0-activity-recovery'),
+    })
+    const started = await first.submit(body)
+    await expect(first.waitForIdle()).rejects.toThrow(/activity store unavailable/)
+    expect(await first.get(started.job.run_id)).toMatchObject({ status: 'completed' })
+
+    await expect(createEvaluationReplayStore({ roots, adapter, persistActivity }))
+      .rejects.toThrow(/activity store unavailable/)
+    const recovered = await createEvaluationReplayStore({ roots, adapter, persistActivity })
+
+    expect(await recovered.get(started.job.run_id)).toMatchObject({ status: 'completed' })
+    expect(persistActivity).toHaveBeenCalledTimes(3)
+    expect(persistActivity.mock.calls[2][0]).toEqual(persistActivity.mock.calls[0][0])
+  })
 
   it.each([
     ['dead owner', null],

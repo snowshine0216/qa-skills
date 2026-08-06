@@ -53,14 +53,15 @@ const savedDraft = (overrides = {}) => ({
   ...overrides,
 })
 
-const harness = ({ modal, api }) => {
+const harness = ({ modal, api, randomUUID = () => 'request-1', controllerOptions = {} }) => {
   let state = { evaluationCatalog: { cases: [] }, modalStack: [modal] }
   const document = { querySelector: vi.fn(() => null) }
   const setState = vi.fn(next => { state = next })
   const draw = vi.fn()
   const controller = createEvaluationLifecycleController({
     api, getState: () => state, setState, draw, activateModal: vi.fn(), document,
-    window: { scrollY: 0, requestAnimationFrame: operation => operation() }, randomUUID: () => 'request-1',
+    window: { scrollY: 0, requestAnimationFrame: operation => operation() }, randomUUID,
+    ...controllerOptions,
   })
   return {
     controller, document, draw, state: () => state,
@@ -228,6 +229,102 @@ describe('evaluation lifecycle async modal ownership', () => {
     await pending
 
     expectUnchanged(subject, baseline, focusCalls)
+  })
+
+  it('reuses replay request identity after failure and renews it after intent change or success', async () => {
+    const randomUUID = vi.fn()
+      .mockReturnValueOnce('request-1')
+      .mockReturnValueOnce('request-2')
+      .mockReturnValueOnce('request-3')
+    let attempt = 0
+    const replayEvaluation = vi.fn(async () => {
+      attempt += 1
+      if (attempt <= 3 || attempt === 5) throw new Error('transport unavailable')
+      return { job: { run_id: 'run-1' } }
+    })
+    const api = {
+      replayEvaluation,
+      evaluationReplay: async () => ({ run_id: 'run-1', status: 'completed', passed: true }),
+      evaluationDrafts: async () => ({ drafts: [] }), evaluationReplays: async () => ({ jobs: [] }),
+      evaluationPromotions: async () => ({ promotions: [] }),
+    }
+    const subject = harness({ modal: lifecycle(), api, randomUUID })
+    const governed = { dataset: { origin: 'governed', caseId: 'P0-instance-guard' } }
+    const draft = { dataset: { origin: 'draft', draftId: 'draft-1' } }
+
+    await subject.controller.replay(governed)
+    await subject.controller.replay(governed)
+    await subject.controller.replay(draft)
+    await subject.controller.replay(draft)
+    await subject.controller.replay(draft)
+
+    expect(replayEvaluation.mock.calls.map(([body]) => body.request_id))
+      .toEqual(['request-1', 'request-1', 'request-2', 'request-2', 'request-3'])
+    expect(randomUUID).toHaveBeenCalledTimes(3)
+  })
+
+  it('backs off replay polling and reports an actionable deadline', async () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date(0))
+    const pollTimes = []
+    const evaluationReplay = vi.fn(async () => {
+      pollTimes.push(Date.now())
+      return { run_id: 'run-stuck', status: 'running' }
+    })
+    const subject = harness({
+      modal: lifecycle(),
+      api: {
+        replayEvaluation: async () => ({ job: { run_id: 'run-stuck' } }), evaluationReplay,
+      },
+      controllerOptions: { now: () => Date.now() },
+    })
+
+    try {
+      const pending = subject.controller.replay({
+        dataset: { origin: 'governed', caseId: 'P0-instance-guard' },
+      })
+      await vi.runAllTimersAsync()
+      await pending
+
+      expect(evaluationReplay.mock.calls.length).toBeGreaterThan(5)
+      expect(evaluationReplay.mock.calls.length).toBeLessThan(40)
+      expect(pollTimes.slice(0, 5)).toEqual([0, 100, 300, 700, 1_500])
+      expect(subject.state().modalStack.at(-1)).toMatchObject({
+        pendingAction: '',
+        error: expect.stringMatching(/30 seconds.*still be running.*refresh/i),
+      })
+    } finally {
+      subject.replace(null)
+      vi.clearAllTimers()
+      vi.useRealTimers()
+    }
+  })
+
+  it('bounds a replay status request that never settles', async () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date(0))
+    const subject = harness({
+      modal: lifecycle(),
+      api: {
+        replayEvaluation: async () => ({ job: { run_id: 'run-unreachable' } }),
+        evaluationReplay: vi.fn(() => new Promise(() => {})),
+      },
+      controllerOptions: { now: () => Date.now() },
+    })
+
+    try {
+      const pending = subject.controller.replay({
+        dataset: { origin: 'governed', caseId: 'P0-instance-guard' },
+      })
+      await vi.advanceTimersByTimeAsync(30_000)
+      await pending
+
+      expect(subject.state().modalStack.at(-1).error)
+        .toMatch(/30 seconds.*still be running.*refresh/i)
+    } finally {
+      vi.clearAllTimers()
+      vi.useRealTimers()
+    }
   })
 
   it('does not reopen a closed modal after promotion catalog refresh', async () => {

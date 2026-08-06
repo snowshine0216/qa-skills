@@ -34,9 +34,13 @@ const notRetryable = job => new EvaluationError(
   },
 )
 const timestamp = now => now().toISOString()
-const track = (executions, promise) => {
-  executions.add(promise)
-  void promise.finally(() => executions.delete(promise))
+const track = (executions, failures, runId, promise) => {
+  let observed
+  observed = promise.then(
+    () => executions.delete(observed),
+    error => { failures.set(runId, error); executions.delete(observed) },
+  )
+  executions.add(observed)
 }
 
 export async function createEvaluationReplayStore({
@@ -50,6 +54,7 @@ export async function createEvaluationReplayStore({
     operationType: 'evaluation-replay.submit', busyLabel: 'Evaluation replay submission',
   })
   const executions = new Set()
+  const executionFailures = new Map()
   await reconcileReplayStartup({ persistence, lock, now, persistActivity })
 
   const execute = createReplayExecutor({ persistence, adapter, persistActivity, now })
@@ -83,6 +88,9 @@ export async function createEvaluationReplayStore({
       throw persistenceError(new Error('Replay request journal effect does not match its durable job'))
     }
     await reconcileReplayActivity(persistActivity, job)
+    if (executionFailures.get(job.run_id)?.code === 'EVALUATION_REPLAY_ACTIVITY_FAILED') {
+      executionFailures.delete(job.run_id)
+    }
     return Object.freeze({ disposition: 'existing', job })
   }
   const acquireLease = async runId => {
@@ -104,7 +112,7 @@ export async function createEvaluationReplayStore({
       durableJob = true
       await afterJobPersisted({ job })
       await persistence.saveRequest({ schema_version: 1, request_id: input.request_id, effect, run_id: runId })
-      track(executions, execute(job, lease))
+      track(executions, executionFailures, job.run_id, execute(job, lease))
       return Object.freeze({ disposition: 'created', job })
     } catch (error) {
       let failure = error
@@ -159,10 +167,16 @@ export async function createEvaluationReplayStore({
     } catch (error) { await lease.release(); throw persistenceError(error) }
     return persistCreated({ input, effect, runId: nextRunId, prepared, lease })
   })
+  const waitForIdle = async () => {
+    await Promise.all([...executions])
+    const failures = [...executionFailures.values()]
+    if (failures.length === 1) throw failures[0]
+    if (failures.length > 1) throw new AggregateError(failures, 'Evaluation replay background executions failed')
+  }
   return Object.freeze({
     submit, retry,
     get: persistence.getJob,
     list: persistence.listJobs,
-    waitForIdle: () => Promise.all([...executions]),
+    waitForIdle,
   })
 }

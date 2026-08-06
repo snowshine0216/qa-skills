@@ -11,8 +11,25 @@ import {
 
 const errorMessage = error => error instanceof Error ? error.message : String(error)
 const replaceTop = (state, modal) => ({ ...state, modalStack: [...state.modalStack.slice(0, -1), modal] })
+const DEFAULT_REPLAY_POLLING = Object.freeze({ initialDelayMs: 100, maxDelayMs: 1_000, deadlineMs: 30_000 })
+const replayTimeout = (runId, deadlineMs) => new Error(
+  `Evaluation replay "${runId}" did not finish within ${deadlineMs / 1_000} seconds. It may still be running; refresh the case to inspect its persisted status.`,
+)
+const wait = (setTimer, delayMs) => new Promise(resolve => setTimer(resolve, delayMs))
+const withinDeadline = (promise, remainingMs, error, setTimer, clearTimer) => new Promise((resolve, reject) => {
+  const timer = setTimer(() => reject(error), remainingMs)
+  promise.then(
+    value => { clearTimer(timer); resolve(value) },
+    failure => { clearTimer(timer); reject(failure) },
+  )
+})
 
-export const createEvaluationLifecycleController = ({ api, getState, setState, draw, activateModal, document, window, randomUUID, setTimer = setTimeout }) => {
+export const createEvaluationLifecycleController = ({
+  api, getState, setState, draw, activateModal, document, window, randomUUID,
+  setTimer = setTimeout, clearTimer = clearTimeout, now = () => Date.now(), replayPolling = {},
+}) => {
+  let replayRequest = null
+  const polling = Object.freeze({ ...DEFAULT_REPLAY_POLLING, ...replayPolling })
   const commit = next => { setState(next); draw() }
   const patch = values => commit(replaceTop(getState(), { ...getState().modalStack.at(-1), ...values }))
   const stillCurrent = instanceId => getState().modalStack.at(-1)?.instanceId === instanceId
@@ -90,29 +107,43 @@ export const createEvaluationLifecycleController = ({ api, getState, setState, d
       focus('#modal-close', next.instanceId)
     } catch (error) { if (stillCurrent(modal.instanceId)) patch({ pendingAction: '', error: errorMessage(error), errorField: '' }) }
   }
-  const waitForReplay = async (runId, instanceId) => {
-    const job = await api.evaluationReplay(runId)
+  const waitForReplay = async (
+    runId, instanceId, startedAt = now(), delayMs = polling.initialDelayMs,
+  ) => {
+    const remainingMs = polling.deadlineMs - (now() - startedAt)
+    const timeout = replayTimeout(runId, polling.deadlineMs)
+    if (remainingMs <= 0) throw timeout
+    const job = await withinDeadline(api.evaluationReplay(runId), remainingMs, timeout, setTimer, clearTimer)
     if (!stillCurrent(instanceId)) return null
     if (!['queued', 'running'].includes(job.status)) return job
-    await new Promise(resolve => setTimer(resolve, 100))
+    const pauseMs = Math.min(delayMs, polling.deadlineMs - (now() - startedAt))
+    if (pauseMs <= 0) throw timeout
+    await wait(setTimer, pauseMs)
     if (!stillCurrent(instanceId)) return null
-    return waitForReplay(runId, instanceId)
+    return waitForReplay(runId, instanceId, startedAt, Math.min(delayMs * 2, polling.maxDelayMs))
+  }
+  const requestForReplay = intent => {
+    const key = JSON.stringify(intent)
+    if (replayRequest?.key !== key) replayRequest = { key, body: { request_id: randomUUID(), ...intent } }
+    return replayRequest
   }
   const replay = async button => {
     const modal = getState().modalStack.at(-1)
     const origin = button.dataset.origin
-    const body = origin === 'draft'
-      ? { request_id: randomUUID(), definition_origin: 'draft', draft_id: button.dataset.draftId }
-      : { request_id: randomUUID(), definition_origin: 'governed', case_id: button.dataset.caseId }
+    const intent = origin === 'draft'
+      ? { definition_origin: 'draft', draft_id: button.dataset.draftId }
+      : { definition_origin: 'governed', case_id: button.dataset.caseId }
+    const request = requestForReplay(intent)
     patch({ pendingAction: `replay:${origin}`, error: '' })
     try {
-      const started = await api.replayEvaluation(body)
+      const started = await api.replayEvaluation(request.body)
       if (!stillCurrent(modal.instanceId)) return
       const job = await waitForReplay(started.job.run_id, modal.instanceId)
       if (!stillCurrent(modal.instanceId) || !job) return
       const next = await catalogs()
       if (!stillCurrent(modal.instanceId)) return
       patch({ ...next, pendingAction: '', error: job.status === 'failed' ? job.error : '' })
+      if (replayRequest === request) replayRequest = null
     } catch (error) {
       if (!stillCurrent(modal.instanceId)) return
       patch({ pendingAction: '', error: errorMessage(error) })
