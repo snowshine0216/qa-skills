@@ -7,7 +7,6 @@ import {
 } from '../workflowState/requestFulfillmentTracking.mjs'
 import { collectUnresolvedPackRows } from '../coveragePreservation/coverageLedger.mjs'
 import { validateCoveragePreservationAudit } from '../coveragePreservation/coveragePreservationContract.mjs'
-import { validateCoverageCompletenessLensAudit } from '../coveragePreservation/coverageCompletenessLensAuditContract.mjs'
 import { validateAcceptanceCriteriaCoverageAudit } from '../reviewContracts/acceptanceCriteriaAuditContract.mjs'
 import { validateContextCoverageAudit, validateArtifactInventoryCoverage } from '../context/contextCoverageAuditContract.mjs'
 import { validateSectionReviewChecklist } from '../reviewContracts/sectionReviewChecklistContract.mjs'
@@ -18,7 +17,6 @@ import { validatePhase5aAcceptanceGate, validateRoundProgression, parseRoundFrom
 import { buildFixtureCompatibilityCheck } from '../reviewContracts/fixtureCompatibilityContract.mjs'
 import { buildVacuityLintCheck } from '../reviewContracts/fixtureVacuityContract.mjs'
 import { loadDesignVocabulary } from '../promptDrafting/designVocabulary.mjs'
-import { loadAuditSidecar, buildAuditSidecarShapeCheck } from './auditSidecarShapeCheck.mjs'
 import { buildRiskTraceabilityChecks } from './riskTraceabilityGate.mjs'
 import { buildFixtureFeasibilityChecks } from './fixtureFeasibilityGate.mjs'
 import { loadCoverageLedgerDocument } from '../spine/coverageLedgerMapping.mjs'
@@ -29,8 +27,8 @@ import { phase5aFailedOutputFiles } from './phase5aSeedPostValidate.mjs'
 
 function buildPhase5aChecks({
   state, reviewNotesContent, reviewDeltaContent, beforeContent, afterContent,
-  auditReqs, overLensBudget, roundProgression, requestFulfillment, coverageLedger,
-  acAudit, designVocab, phase5aAuditSidecar, riskTraceabilityChecks, fixtureFeasibility,
+  auditReqs, roundProgression, requestFulfillment, coverageLedger,
+  acAudit, designVocab, phase5aAuditSidecar, lensAuditCheck, riskTraceabilityChecks, fixtureFeasibility,
 }) {
   return [
     { label: 'phase5a context coverage audit', result: validateContextCoverageAudit(reviewNotesContent, auditReqs, {
@@ -51,9 +49,8 @@ function buildPhase5aChecks({
       unmappedAcIds: acAudit.unmappedAcIds,
     }) },
     { label: 'phase5a AC coverage audit', result: acAudit },
-    { label: 'phase5a coverage completeness lens audit', result: validateCoverageCompletenessLensAudit(reviewNotesContent, { overBudget: overLensBudget }), advisoryContext: { run: state.run, phaseId: 'phase5a' } },
+    lensAuditCheck,
     { label: 'phase5a draft usage section', result: validateNoDraftUsageSection(afterContent) },
-    ...buildAuditSidecarShapeCheck('phase5a audit sidecar shape', phase5aAuditSidecar),
     ...riskTraceabilityChecks,
     ...fixtureFeasibility,
     ...buildFixtureCompatibilityCheck('phase5a fixture capability compatibility', afterContent, { run: state.run, phaseId: 'phase5a' }),
@@ -63,7 +60,8 @@ function buildPhase5aChecks({
 
 export async function buildPhase5aValidationBundle(featureId, runDir, state, ctx) {
   const {
-    reviewNotesContent, reviewDeltaContent, beforeContent, afterContent, afterPath, auditReqs, overLensBudget,
+    reviewNotesContent, reviewDeltaContent, beforeContent, afterContent, afterPath, auditReqs,
+    phase5aAuditSidecar, lensAuditCheck,
   } = ctx
   const roundProgression = validateRoundProgression({
     task: state.task, phaseId: 'phase5a', producedDraftPath: afterPath, expectedDraftPath: '',
@@ -72,7 +70,6 @@ export async function buildPhase5aValidationBundle(featureId, runDir, state, ctx
   const coverageLedger = await loadCoverageLedgerDocument(featureId, runDir)
   const acAudit = validateAcceptanceCriteriaCoverageAudit(reviewNotesContent)
   const designVocab = await loadDesignVocabulary(runDir, featureId)
-  const phase5aAuditSidecar = await loadAuditSidecar(runDir, 'phase5a', parseRoundFromDraftPath(afterPath))
   const round = parseRoundFromDraftPath(afterPath)
   const roundPaths = reviewRoundPaths({ phaseId: 'phase5a', featureId, runDir, round })
   const riskTraceabilityChecks = await buildRiskTraceabilityChecks({
@@ -82,8 +79,8 @@ export async function buildPhase5aValidationBundle(featureId, runDir, state, ctx
   const fixtureFeasibility = await buildFixtureFeasibilityChecks({ featureId, runDir, phaseId: 'phase5a' })
   const checks = buildPhase5aChecks({
     state, reviewNotesContent, reviewDeltaContent, beforeContent, afterContent,
-    auditReqs, overLensBudget, roundProgression, requestFulfillment, coverageLedger,
-    acAudit, designVocab, phase5aAuditSidecar, riskTraceabilityChecks, fixtureFeasibility,
+    auditReqs, roundProgression, requestFulfillment, coverageLedger,
+    acAudit, designVocab, phase5aAuditSidecar, lensAuditCheck, riskTraceabilityChecks, fixtureFeasibility,
   })
   return {
     checks,
