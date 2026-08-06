@@ -40,6 +40,16 @@ describe('exact reference reader', () => {
     expect(first.content + second.content).toBe('{"scope":"all"}\n')
   })
 
+  it('does not let a bounded reference ID expose bytes beyond its preview limit', async () => {
+    const { entries } = await fixture()
+    const entry = { ...entries[0], max_bytes: 8 }
+    const reader = createReferenceReader([entry])
+
+    const preview = await reader.read(entry.id, { limit: 16 })
+    expect(preview).toMatchObject({ content: '{"scope"', bytes: 8, total_bytes: 16, complete: true, next_offset: null, truncated: true })
+    await expect(reader.read(entry.id, { offset: 8, limit: 8 })).rejects.toThrow('preview limit')
+  })
+
   it('rejects unknown IDs before resolving any attacker-controlled path', async () => {
     const { reader } = await fixture()
     await expect(reader.read(referenceId('knowledge', '../escape'))).rejects.toThrow('Unknown reference')
