@@ -157,13 +157,14 @@ export async function executeSyncMirror({ context, run, onPagesComplete = async 
   ))
   const args = {
     records: runnable, adapter: context.adapter, outputDir: context.outputDir,
-    source: context.source, scratchDir: run.scratchDir, queueCoordinator: run.coordinator,
+    source: context.source, release: context.release, scratchDir: run.scratchDir,
+    queueCoordinator: run.coordinator,
   }
   const pagePool = await runPageWorkers(args)
   await onPagesComplete(pagePool.results.filter(result => !result.error).length)
   const attachmentPool = await runAttachmentWorkers({
     pageResults: pagePool.results, adapter: context.adapter, outputDir: context.outputDir,
-    source: context.source, scratchDir: run.scratchDir,
+    source: context.source, release: context.release, scratchDir: run.scratchDir,
   })
   for (const result of pagePool.results.filter(row => !row.error)) {
     const failures = attachmentPool.results.filter(row => row.page.page_id === result.page.page_id && row.error)
