@@ -9,7 +9,8 @@
 import { getSection } from '../qaPlanGrammar/qaPlanSectionGrammar.mjs';
 import { extractTableRows } from '../qaPlanGrammar/qaPlanTableGrammar.mjs';
 
-const ALLOWED_DISPOSITIONS = new Set(['mapped', 'unmapped', 'out_of_scope']);
+export const AC_COVERAGE_DISPOSITIONS = Object.freeze(['mapped', 'unmapped', 'out_of_scope']);
+const ALLOWED_DISPOSITIONS = new Set(AC_COVERAGE_DISPOSITIONS);
 
 function collectInvalidAcDispositionFailures(rows) {
   const failures = [];

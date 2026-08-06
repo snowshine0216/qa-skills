@@ -6,6 +6,13 @@
 import { getSection, hasNonEmptyBullet, listMissingHeadings } from '../qaPlanGrammar/qaPlanSectionGrammar.mjs';
 import { extractTableRows, extractRowsForSection } from '../qaPlanGrammar/qaPlanTableGrammar.mjs';
 
+export const CONTEXT_COVERAGE_DISPOSITIONS = Object.freeze([
+  'consumed',
+  'referenced',
+  'excluded',
+  'out_of_scope',
+])
+
 const REQUIRED_CONTEXT_HEADINGS = [
   '## Feature Summary',
   '## Feature Classification',

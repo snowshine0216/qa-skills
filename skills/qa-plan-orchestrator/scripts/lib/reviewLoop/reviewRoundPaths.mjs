@@ -7,6 +7,7 @@ export function reviewRoundPaths({ phaseId, featureId, runDir, round }) {
   const isCheckpoint = phaseId === 'phase5b'
   const artifactStem = isCheckpoint ? 'checkpoint' : 'review'
   const notesStem = isCheckpoint ? 'audit' : 'notes'
+  const seedPaths = resolvePhase5aSeedPaths({ runDir, round })
 
   return {
     reviewOutput: join(runDir, `${phaseId}_review_output_r${round}.md`),
@@ -15,6 +16,16 @@ export function reviewRoundPaths({ phaseId, featureId, runDir, round }) {
     reviewDelta: join(runDir, 'context', `${artifactStem}_delta_${featureId}_${phaseId}_r${round}.md`),
     draft: join(runDir, 'drafts', `qa_plan_${phaseId}_r${round}.md`),
     preservationAudit: join(runDir, `coverage_preservation_audit_${phaseId}_r${round}.json`),
+    seedMarkdown: seedPaths.markdown,
+    seedManifest: seedPaths.manifest,
+  }
+}
+
+/** Orchestrator-owned immutable Phase 5a review-seed pair (outside context/). */
+export function resolvePhase5aSeedPaths({ runDir, round }) {
+  return {
+    markdown: join(runDir, 'seeds', `phase5a_review_r${round}.md`),
+    manifest: join(runDir, 'seeds', `phase5a_review_r${round}.json`),
   }
 }
 
