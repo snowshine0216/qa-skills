@@ -1,10 +1,10 @@
 # Stage 2 Evidence — All-Release Discovery and Target Expansion
 
-**Status:** Pre-merge evidence captured
+**Status:** Post-merge evidence captured
 **Base SHA:** `c4712bf32dbfde02a07599dff752d1127a81cb0f`
 **Branch:** `codex/knowledge-dashboard-regression-s2`
 **Branch head at evidence capture:** `474a0cc7bb0205ae1ae63d44693314f73670286b`
-**Fetched merge SHA:** pending Stage 2 PR merge
+**Fetched merge SHA:** `e1413d8ef53f19d26428bc3c110c9b718341eb2b`
 **URL:** `http://127.0.0.1:4319/`
 **Tracked manifest:** this file (`docs/stage-evidence/knowledge-dashboard-regression/stage-2.md`)
 
@@ -39,4 +39,3 @@ Stage 2 is an adapter and orchestration contract stage. No new curated screensho
 ## Final evidence files and SHA-256
 
 No Stage 2 screenshot or API-capture files exist; therefore this stage has no SHA-256 rows in this section.
-
