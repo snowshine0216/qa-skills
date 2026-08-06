@@ -2,11 +2,12 @@ import { randomUUID } from 'node:crypto'
 import { mkdir, open, rename, rm, symlink, unlink } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
 import {
-  isManagedPublication,
   installFreshArtifactCompatibility,
   prepareArtifactCompatibility,
   removeCompatibilityEntries,
+  removeManagedGenerations,
   withArtifactFence,
+  writeManagedGenerationMarker,
 } from './evaluationArtifactMigration.mjs'
 
 const syncDirectory = async root => {
@@ -59,13 +60,14 @@ async function publishFenced({
   const pointer = join(outputDir, `.artifacts.${id}.link`)
   await mkdir(stagingRoot)
   await mkdir(join(stagingRoot, 'traces'))
-  let compatibility = Object.freeze({ priorTarget: null, created: [], retired: [] })
+  let compatibility = Object.freeze({ priorTarget: null, created: [], retired: [], retiredGenerations: [] })
   let switched = false
   let priorTarget = null
   try {
     await Promise.all([
       ...Object.entries(files).map(([name, value]) => durableFile(join(stagingRoot, name), value)),
       ...Object.entries(traces).map(([name, value]) => durableFile(join(stagingRoot, 'traces', name), value)),
+      writeManagedGenerationMarker(stagingRoot, publishedName),
     ])
     await syncDirectory(join(stagingRoot, 'traces'))
     await syncDirectory(stagingRoot)
@@ -84,10 +86,7 @@ async function publishFenced({
     await afterPointerSwitch({ outputDir, publishedName, priorTarget })
     if (compatibility.deferred) await installFreshArtifactCompatibility({ outputDir, files })
     await removeCompatibilityEntries(compatibility.retired)
-    if (isManagedPublication(priorTarget) && priorTarget !== publishedName) {
-      await rm(join(outputDir, priorTarget), { recursive: true, force: true })
-      await syncDirectory(outputDir)
-    }
+    await removeManagedGenerations(outputDir, compatibility.retiredGenerations)
   } catch (error) {
     await removeIfPresent(pointer)
     await rm(stagingRoot, { recursive: true, force: true })

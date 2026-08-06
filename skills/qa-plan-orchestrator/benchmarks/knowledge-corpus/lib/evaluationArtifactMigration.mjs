@@ -5,8 +5,11 @@ import { createProcessMutex } from '../../../../../lib/processMutex.mjs'
 import { convertTraceDirectory, recoverTraceMigration } from './evaluationTraceMigration.mjs'
 
 const LEGACY_FILES = Object.freeze(['eval-report.html', 'eval-report.md', 'result-digest.txt', 'result.json'])
-const MANAGED = /^\.artifacts\.[0-9a-f-]+\.published$/
-const PREPARED_POINTER = /^\.artifacts\.[0-9a-f-]+\.link$/
+const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}'
+const MANAGED = new RegExp(`^\\.artifacts\\.${UUID}\\.published$`)
+const PREPARED_POINTER = new RegExp(`^\\.artifacts\\.${UUID}\\.link$`)
+const MANAGED_MARKER = '.evaluation-artifact-generation.json'
+const MARKER_KIND = 'evaluation-artifact-generation'
 const TRACE_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]*\.json$/
 const syncDirectory = async root => {
   const handle = await open(root, 'r')
@@ -25,9 +28,22 @@ const state = async path => {
 const sorted = values => [...values].toSorted()
 const sameNames = (left, right) => JSON.stringify(sorted(left)) === JSON.stringify(sorted(right))
 const expectedRootLink = name => join('artifacts', name)
-const removeFreshDebris = async (outputDir, names) => {
-  await Promise.all(names.map(name => rm(join(outputDir, name), { recursive: true, force: true })))
-  if (names.length) await syncDirectory(outputDir)
+const markerValue = generation => `${JSON.stringify({
+  schema_version: 1, kind: MARKER_KIND, generation,
+})}\n`
+const markerStatus = async (outputDir, generation) => {
+  const metadata = await state(join(outputDir, generation, MANAGED_MARKER))
+  if (!metadata) return 'absent'
+  if (!metadata.isFile() || metadata.isSymbolicLink()) return 'invalid'
+  try {
+    const marker = JSON.parse(await readFile(join(outputDir, generation, MANAGED_MARKER), 'utf8'))
+    const exactKeys = sameNames(Object.keys(marker ?? {}), ['schema_version', 'kind', 'generation'])
+    return exactKeys && marker.schema_version === 1 && marker.kind === MARKER_KIND
+      && marker.generation === generation ? 'valid' : 'invalid'
+  } catch (error) {
+    if (error instanceof SyntaxError) return 'invalid'
+    throw error
+  }
 }
 const managedTarget = async outputDir => {
   const target = await readlink(join(outputDir, 'artifacts'))
@@ -38,8 +54,10 @@ const managedTarget = async outputDir => {
 }
 const publicationNames = async (outputDir, target) => {
   const root = join(outputDir, target)
+  const rootState = await state(root)
+  if (!rootState?.isDirectory() || rootState.isSymbolicLink()) throw new Error('Managed evaluation artifact generation is invalid')
   const entries = await readdir(root, { withFileTypes: true })
-  const files = entries.filter(entry => entry.name !== 'traces')
+  const files = entries.filter(entry => !['traces', MANAGED_MARKER].includes(entry.name))
   if (files.some(entry => !entry.isFile() || entry.isSymbolicLink())) throw new Error('Managed evaluation artifact files are invalid')
   const tracesRoot = join(root, 'traces')
   const tracesState = await state(tracesRoot)
@@ -71,16 +89,39 @@ const preFixFreshDebris = async ({ outputDir, entries, rootStates, files, traces
   const pointers = entries.filter(entry => PREPARED_POINTER.test(entry.name))
   if (!published.length || published.some(entry => !entry.isDirectory() || entry.isSymbolicLink())) return null
   const publishedNames = new Set(published.map(entry => entry.name))
-  const pointerTargets = await Promise.all(pointers.map(async entry => entry.isSymbolicLink()
-    ? readlink(join(outputDir, entry.name)) : null))
-  if (pointerTargets.some(target => !publishedNames.has(target))) return null
+  const pointerPairs = await Promise.all(pointers.map(async entry => Object.freeze({
+    name: entry.name,
+    target: entry.isSymbolicLink() ? await readlink(join(outputDir, entry.name)) : null,
+  })))
+  if (pointerPairs.some(({ name, target }) => target !== name.replace(/\.link$/, '.published')
+    || !publishedNames.has(target))) return null
   const layouts = await Promise.all(published.map(entry => recoverablePublicationNames(outputDir, entry.name)))
-  if (layouts.some(layout => !layout || !sameNames(layout.files, Object.keys(files))
-    || !sameNames(layout.traces, Object.keys(traces)))) return null
+  const markers = await Promise.all(published.map(entry => markerStatus(outputDir, entry.name)))
+  const pointerTargets = new Set(pointerPairs.map(pair => pair.target))
+  if (layouts.some((layout, index) => {
+    const marker = markers[index]
+    const markerOwned = marker === 'valid'
+    const pointerOwned = marker === 'absent' && pointerTargets.has(published[index].name)
+    return !layout || (!markerOwned && !pointerOwned) || !sameNames(layout.files, Object.keys(files))
+      || (!markerOwned && !sameNames(layout.traces, Object.keys(traces)))
+  })) return null
   return Object.freeze({
     kind: 'fresh-debris',
-    debris: [...publishedNames, ...pointers.map(entry => entry.name), ...presentNames],
+    generations: [...publishedNames],
+    links: [...pointers.map(entry => entry.name), ...presentNames],
   })
+}
+const markedRetirements = async ({ outputDir, currentPublishedName, files }) => {
+  const entries = await readdir(outputDir, { withFileTypes: true })
+  const candidates = entries.filter(entry => MANAGED.test(entry.name) && entry.name !== currentPublishedName)
+  const markers = await Promise.all(candidates.map(entry => markerStatus(outputDir, entry.name)))
+  if (markers.includes('invalid')) throw new Error('Conflicting managed generation marker; refusing retirement')
+  const marked = candidates.filter((_entry, index) => markers[index] === 'valid')
+  const layouts = await Promise.all(marked.map(entry => recoverablePublicationNames(outputDir, entry.name)))
+  if (layouts.some(layout => !layout || !sameNames(layout.files, Object.keys(files)))) {
+    throw new Error('Conflicting marked evaluation artifact generation; refusing retirement')
+  }
+  return marked.map(entry => entry.name)
 }
 const classify = async ({ outputDir, files, traces, currentPublishedName }) => {
   await recoverTraceMigration(outputDir)
@@ -105,6 +146,9 @@ const classify = async ({ outputDir, files, traces, currentPublishedName }) => {
   }
   if (!artifactState.isSymbolicLink()) throw new Error('Conflicting evaluation artifacts entry; refusing migration')
   const target = await managedTarget(outputDir)
+  if (await markerStatus(outputDir, target) === 'invalid') {
+    throw new Error('Conflicting managed generation marker; refusing migration')
+  }
   return Object.freeze({ kind: 'managed', target, names: await publicationNames(outputDir, target) })
 }
 const validateLegacy = async outputDir => {
@@ -130,6 +174,7 @@ const copyLegacy = async (outputDir, afterLegacyPointer) => {
     await Promise.all([
       ...LEGACY_FILES.map(async name => durableFile(join(staging, name), await readFile(join(outputDir, name)))),
       ...traceNames.map(async name => durableFile(join(staging, 'traces', name), await readFile(join(outputDir, 'traces', name)))),
+      writeManagedGenerationMarker(staging, publishedName),
     ])
     await syncDirectory(join(staging, 'traces'))
     await syncDirectory(staging)
@@ -191,6 +236,12 @@ const reconcileManaged = async (outputDir, layout, files) => {
 }
 
 export const isManagedPublication = name => MANAGED.test(name)
+export const writeManagedGenerationMarker = (generationRoot, generation) =>
+  durableFile(join(generationRoot, MANAGED_MARKER), markerValue(generation))
+export const removeManagedGenerations = async (outputDir, generations) => {
+  await Promise.all(generations.map(generation => rm(join(outputDir, generation), { recursive: true, force: true })))
+  if (generations.length) await syncDirectory(outputDir)
+}
 export const withArtifactFence = (outputDir, operation) => createProcessMutex(outputDir, 'evaluation-artifact-publish', {
   operationType: 'evaluation-artifact.publish', busyLabel: 'Evaluation artifact publication',
 }).run(operation)
@@ -200,18 +251,20 @@ export async function prepareArtifactCompatibility({
 }) {
   let layout = await classify({ outputDir, files, traces, currentPublishedName })
   if (layout.kind === 'fresh-debris') {
-    await removeFreshDebris(outputDir, layout.debris)
+    await removeManagedGenerations(outputDir, layout.generations)
+    await removeCompatibilityEntries(layout.links.map(name => join(outputDir, name)))
     layout = Object.freeze({ kind: 'fresh' })
   }
   if (layout.kind === 'fresh') {
-    return Object.freeze({ priorTarget: null, created: [], retired: [], deferred: true })
+    return Object.freeze({ priorTarget: null, created: [], retired: [], retiredGenerations: [], deferred: true })
   }
   if (layout.kind === 'legacy') {
     if (!sameNames(Object.keys(files), LEGACY_FILES)) throw new Error('Legacy evaluation file set conflicts with this publication')
     layout = await copyLegacy(outputDir, afterLegacyPointer)
   }
   const managed = await reconcileManaged(outputDir, layout, files)
-  return Object.freeze({ priorTarget: managed.target, created: [], retired: [] })
+  const retiredGenerations = await markedRetirements({ outputDir, currentPublishedName, files })
+  return Object.freeze({ priorTarget: managed.target, created: [], retired: [], retiredGenerations })
 }
 
 export const installFreshArtifactCompatibility = async ({ outputDir, files }) => {

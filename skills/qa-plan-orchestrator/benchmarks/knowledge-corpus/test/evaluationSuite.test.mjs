@@ -14,6 +14,7 @@ import { commonDefinition } from './evaluationCaseDefinition.fixture.mjs'
 
 const corpusRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const crashWorker = resolve(corpusRoot, 'test', 'fixtures', 'evaluationArtifactCrashWorker.mjs')
+const managedGenerationMarker = '.evaluation-artifact-generation.json'
 
 const record = {
   case_id: 'P0-status', feature_id: 'BCIN-1', query: 'status twin', as_of: '2026-08-03T00:00:00.000Z',
@@ -190,6 +191,25 @@ describe('evaluationSuite', () => {
     }
   })
 
+  it('writes a generation-bound ownership marker before publication', async () => {
+    const output = await mkdtemp(resolve(tmpdir(), 'knowledge-corpus-generation-marker-'))
+    try {
+      const result = await runOfflineCase(corpusRoot, 'phase0', guardedDefinition())
+      await writeEvaluationArtifacts(output, result, {
+        beforePublish: async ({ stagingRoot }) => {
+          const marker = JSON.parse(await readFile(resolve(stagingRoot, managedGenerationMarker), 'utf8'))
+          expect(marker).toEqual({
+            schema_version: 1,
+            kind: 'evaluation-artifact-generation',
+            generation: basename(stagingRoot).replace(/\.tmp$/, '.published'),
+          })
+        },
+      })
+    } finally {
+      await rm(output, { recursive: true, force: true })
+    }
+  })
+
   it('recovers a fresh publication after its process is killed before the pointer switch', async () => {
     const root = await mkdtemp(resolve(tmpdir(), 'knowledge-corpus-fresh-crash-'))
     const output = resolve(root, 'output')
@@ -253,6 +273,42 @@ describe('evaluationSuite', () => {
     }
   })
 
+  it('retires all marked generations after repeated post-pointer crashes', async () => {
+    const root = await mkdtemp(resolve(tmpdir(), 'knowledge-corpus-repeated-post-switch-crash-'))
+    const output = resolve(root, 'output')
+    const resultPath = resolve(root, 'result.json')
+    const crashAfterSwitch = async (result, readyName) => {
+      const ready = resolve(root, readyName)
+      await writeFile(resultPath, stableStringify(result))
+      const child = spawn(process.execPath, [crashWorker, output, ready, resultPath, 'after-pointer-switch'], {
+        stdio: ['ignore', 'pipe', 'pipe'],
+      })
+      await vi.waitUntil(() => access(ready).then(() => true, () => false), { timeout: 2_000 })
+      const exited = once(child, 'exit')
+      child.kill('SIGKILL')
+      const [, signal] = await exited
+      expect(signal).toBe('SIGKILL')
+    }
+    try {
+      await mkdir(output)
+      const first = await runOfflineCase(corpusRoot, 'phase0', guardedDefinition())
+      const second = { ...first, request_id: 'second-post-switch-crash' }
+      const recovered = { ...first, request_id: 'repeated-post-switch-recovery' }
+
+      await crashAfterSwitch(first, 'ready-1')
+      expect((await readdir(output)).filter(name => name.endsWith('.published'))).toHaveLength(1)
+      await crashAfterSwitch(second, 'ready-2')
+      expect((await readdir(output)).filter(name => name.endsWith('.published'))).toHaveLength(2)
+
+      await writeEvaluationArtifacts(output, recovered)
+
+      expect(JSON.parse(await readFile(resolve(output, 'result.json'), 'utf8'))).toEqual(recovered)
+      expect((await readdir(output)).filter(name => name.endsWith('.published'))).toHaveLength(1)
+    } finally {
+      await rm(root, { recursive: true, force: true })
+    }
+  })
+
   it('recovers provably managed pre-fix fresh-publication debris', async () => {
     const output = await mkdtemp(resolve(tmpdir(), 'knowledge-corpus-prefix-debris-'))
     try {
@@ -260,6 +316,7 @@ describe('evaluationSuite', () => {
       const second = { ...first, request_id: 'pre-fix-debris-recovery' }
       await writeEvaluationArtifacts(output, first)
       const publishedName = await readlink(resolve(output, 'artifacts'))
+      await unlink(resolve(output, publishedName, managedGenerationMarker))
       await unlink(resolve(output, 'artifacts'))
       await symlink(publishedName, resolve(output, publishedName.replace('.published', '.link')))
 
@@ -284,6 +341,27 @@ describe('evaluationSuite', () => {
       await expect(writeEvaluationArtifacts(output, result)).rejects.toThrow(/conflicting|refus/i)
 
       expect(await readFile(resolve(output, publishedName, 'operator-note.txt'), 'utf8')).toBe('preserve me\n')
+    } finally {
+      await rm(output, { recursive: true, force: true })
+    }
+  })
+
+  it('preserves an unmarked canonical generation even when its topology matches', async () => {
+    const output = await mkdtemp(resolve(tmpdir(), 'knowledge-corpus-unmarked-generation-'))
+    const publishedName = '.artifacts.00000000-0000-4000-8000-000000000000.published'
+    const publishedRoot = resolve(output, publishedName)
+    try {
+      const result = await runOfflineCase(corpusRoot, 'phase0', guardedDefinition())
+      await mkdir(resolve(publishedRoot, 'traces'), { recursive: true })
+      await Promise.all([
+        ...['eval-report.html', 'eval-report.md', 'result-digest.txt', 'result.json']
+          .map(name => writeFile(resolve(publishedRoot, name), 'operator sentinel\n')),
+        writeFile(resolve(publishedRoot, 'traces', 'P0-status-single.json'), 'operator sentinel\n'),
+      ])
+
+      await expect(writeEvaluationArtifacts(output, result)).rejects.toThrow(/conflicting|refus/i)
+
+      expect(await readFile(resolve(publishedRoot, 'result.json'), 'utf8')).toBe('operator sentinel\n')
     } finally {
       await rm(output, { recursive: true, force: true })
     }
