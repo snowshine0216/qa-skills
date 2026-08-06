@@ -101,7 +101,10 @@ describe('knowledge dashboard API', () => {
       case: { case_id: 'BCVE-6124' },
       origin: expect.objectContaining({ manifest_path: expect.any(String) }),
       purpose: expect.objectContaining({ used_for: expect.any(String), not_used_for: expect.any(String) }),
-      components: expect.arrayContaining([expect.objectContaining({ name: 'case.json', state: 'available' })]),
+      components: expect.arrayContaining([expect.objectContaining({
+        name: 'case.json', state: 'available', media_type: 'application/json',
+        parse: { status: 'valid' }, truncated: false,
+      })]),
     })
     expect(result.body).not.toHaveProperty('comparison')
     expect(JSON.stringify(result.body)).not.toMatch(/"(?:pass|fail|score|run|replay|comparator)"/)
@@ -112,9 +115,13 @@ describe('knowledge dashboard API', () => {
     const component = detail.body.components.find(item => item.name === 'case.json')
 
     expect(component.reference_id).toMatch(/^ref:[a-f0-9]{24}$/)
+    expect(component).not.toHaveProperty('content_type')
     const preview = await json(`/api/references/${encodeURIComponent(component.reference_id)}?length=8`)
     expect(preview.response.status).toBe(200)
-    expect(preview.body).toMatchObject({ id: component.reference_id, path: `${detail.body.case.path}/case.json`, complete: false, bytes: 8 })
+    expect(preview.body).toMatchObject({
+      id: component.reference_id, path: `${detail.body.case.path}/case.json`,
+      content_type: 'application/json', complete: false, bytes: 8,
+    })
     expect(preview.body.content.length).toBe(8)
   })
 
@@ -146,7 +153,12 @@ describe('knowledge dashboard API', () => {
       const readable = detail.components.find(item => item.name === 'case.json')
 
       expect(response.status).toBe(200)
-      expect(missing).toMatchObject({ state: 'missing', reference_id: null })
+      expect(missing).toEqual({
+        state: 'missing', name: 'coverage-obligations.json', media_type: 'application/json',
+        digest: null, total_bytes: null, content: null, truncated: false,
+        parse: { status: 'unavailable', reason: 'missing' }, reference_id: null,
+        error: 'Missing Golden Plan component "coverage-obligations.json"',
+      })
       expect(readable.reference_id).toMatch(/^ref:[a-f0-9]{24}$/)
     } finally {
       await new Promise(resolveClose => fixtureServer.close(resolveClose))

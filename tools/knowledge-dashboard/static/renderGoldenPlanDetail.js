@@ -11,14 +11,12 @@ const toneFor = status => status === 'approved' || status === 'available' ? 'goo
 const componentState = component => {
   if (component.state === 'missing') return { id: 'missing', label: 'Component missing' }
   if (component.state === 'truncated' || component.truncated) return { id: 'truncated', label: 'Preview truncated' }
-  if (component.content_type === 'application/json') {
-    try { JSON.parse(component.content); return { id: 'available', label: 'Available' } } catch { return { id: 'malformed', label: 'Malformed JSON preview' } }
-  }
+  if (component.parse?.status === 'invalid') return { id: 'malformed', label: 'Malformed JSON preview' }
   return { id: 'available', label: 'Available' }
 }
 
 const componentId = name => String(name).replaceAll(/[^a-zA-Z0-9_-]/g, '-')
-const bytes = component => component.total_bytes === undefined ? '' : `${component.total_bytes} bytes`
+const bytes = component => component.total_bytes === undefined || component.total_bytes === null ? '' : `${component.total_bytes} bytes`
 const componentBody = component => {
   const state = componentState(component)
   if (state.id === 'missing') return '<p class="golden-component-note bad-text">This component is missing from the manifest case path. Other components remain independently inspectable.</p>'
@@ -31,7 +29,7 @@ const componentBody = component => {
 
 const componentDisclosure = component => {
   const state = componentState(component)
-  return `<details open class="golden-component" data-component-state="${state.id}"><summary><span><strong>${escapeHtml(component.name)}</strong><small>${escapeHtml(component.content_type)}</small></span><span>${badge(state.label, toneFor(state.id))}<small>${escapeHtml(bytes(component))}</small></span></summary><div>${componentBody(component)}</div></details>`
+  return `<details open class="golden-component" data-component-state="${state.id}"><summary><span><strong>${escapeHtml(component.name)}</strong><small>${escapeHtml(component.media_type)}</small></span><span>${badge(state.label, toneFor(state.id))}<small>${escapeHtml(bytes(component))}</small></span></summary><div>${componentBody(component)}</div></details>`
 }
 
 const fact = (label, value) => `<div><dt>${escapeHtml(label)}</dt><dd>${escapeHtml(available(value))}</dd></div>`

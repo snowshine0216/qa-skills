@@ -190,19 +190,81 @@ test('Golden Plan detail owns only the latest pending case request', async ({ pa
   await expect(page.getByRole('dialog')).toHaveCount(0)
 })
 
+test('exact Golden component response remains owned by its parent case', async ({ page }) => {
+  await openDashboard(page)
+  await page.getByRole('button', { name: 'Golden Plans', exact: true }).click()
+  const rows = page.locator('.golden-plan-row')
+  const caseIds = await Promise.all([0, 1].map(index => rows.nth(index).getAttribute('data-case-id')))
+  const openCase = async index => {
+    await rows.nth(index).click()
+    const dialog = page.getByRole('dialog', { name: new RegExp(caseIds[index]) })
+    await expect(dialog).toBeVisible()
+    return dialog
+  }
+  let parent = await openCase(0)
+  const exactId = await parent.getByRole('button', { name: 'Open exact component case.json' }).getAttribute('data-id')
+  const exactBody = await page.request
+    .get(`${baseUrl}/api/references/${encodeURIComponent(exactId)}?offset=0&length=${512 * 1024}`)
+    .then(response => response.json())
+  const pending = []
+  const settleUi = () => page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+  await page.route('**/api/references/*', async route => {
+    await new Promise(resolve => pending.push({ route, resolve }))
+  })
+  const beginExact = async () => {
+    await parent.getByRole('button', { name: 'Open exact component case.json' }).click()
+    await expect.poll(() => pending.length).toBe(1)
+  }
+  const settleExact = async ({ status = 200, body = exactBody } = {}) => {
+    const request = pending.shift()
+    await request.route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) })
+    request.resolve()
+    await settleUi()
+  }
+
+  await beginExact()
+  await page.getByRole('button', { name: 'Close Golden Plan details' }).click()
+  let current = await openCase(1)
+  await settleExact()
+  await expect(page.getByRole('dialog')).toHaveCount(1)
+  await expect(current).toBeVisible()
+  await expect(page.getByText('EXACT GOLDEN PLAN COMPONENT', { exact: true })).toHaveCount(0)
+  await expect(page.locator('.app-content .error')).toHaveCount(0)
+
+  await page.getByRole('button', { name: 'Close Golden Plan details' }).click()
+  parent = await openCase(0)
+  await beginExact()
+  await page.getByRole('button', { name: 'Close Golden Plan details' }).click()
+  current = await openCase(1)
+  await settleExact({ status: 500, body: { error: 'stale exact failure' } })
+  await expect(page.getByRole('dialog')).toHaveCount(1)
+  await expect(current).toBeVisible()
+  await expect(page.locator('.app-content .error')).toHaveCount(0)
+})
+
 test('Golden Plan detail keeps partial component failures isolated', async ({ page }) => {
+  const component = (name, overrides = {}) => ({
+    state: 'available', name, media_type: name.endsWith('.md') ? 'text/markdown' : 'application/json',
+    digest: `sha256:${'a'.repeat(64)}`, total_bytes: 2, content: name.endsWith('.md') ? '# Reference' : '{}',
+    truncated: false, parse: name.endsWith('.md') ? { status: 'not-applicable' } : { status: 'valid' },
+    reference_id: `ref:${name}`, ...overrides,
+  })
   const detail = {
     case: { case_id: 'GOLD-PARTIAL', path: 'candidates/GOLD-PARTIAL', status: 'candidate', source_kind: 'xmindmark' },
     origin: { manifest_path: null, source_kind: null, source_snapshot_id: null, page_id: null, jira_keys: [], attachments: [] },
     purpose: { used_for: 'server copy', not_used_for: 'server copy' },
     components: [
-      { name: 'case.json', content_type: 'application/json', state: 'available', content: '{}', reference_id: 'ref:case' },
-      { name: 'source-manifest.json', content_type: 'application/json', state: 'available', content: '{bad-json', reference_id: 'ref:manifest' },
-      { name: 'source-hierarchy.json', content_type: 'application/json', state: 'missing', reference_id: null },
-      { name: 'coverage-obligations.json', content_type: 'application/json', state: 'truncated', content: '{"partial":', truncated: true, total_bytes: 900000, reference_id: 'ref:coverage' },
-      { name: 'glossary-expansions.json', content_type: 'application/json', state: 'available', content: '{}', reference_id: 'ref:glossary' },
-      { name: 'adjudication.json', content_type: 'application/json', state: 'available', content: '{}', reference_id: 'ref:adjudication' },
-      { name: 'reference-plan.md', content_type: 'text/markdown', state: 'available', content: '# Reference', reference_id: 'ref:reference' },
+      component('case.json'),
+      component('source-manifest.json', { parse: { status: 'invalid', error: 'fixture invalid JSON' } }),
+      component('source-hierarchy.json', {
+        state: 'missing', digest: null, total_bytes: null, content: null, reference_id: null,
+        parse: { status: 'unavailable', reason: 'missing' }, error: 'fixture missing',
+      }),
+      component('coverage-obligations.json', {
+        state: 'truncated', content: '{"partial":', truncated: true, total_bytes: 900000,
+        parse: { status: 'unavailable', reason: 'truncated' },
+      }),
+      component('glossary-expansions.json'), component('adjudication.json'), component('reference-plan.md'),
     ],
   }
   await page.route('**/api/golden-plans', route => route.fulfill({

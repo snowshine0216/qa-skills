@@ -51,7 +51,7 @@ export const goldenReferenceEntries = async ({ catalog, repoRoot, previewLimit =
       return Object.freeze({
         id: referenceId('golden', path), root: repoRoot, path,
         label: `golden/${detail.case.case_id}/${component.name}`,
-        content_type: component.content_type, max_bytes: previewLimit,
+        content_type: component.media_type, max_bytes: previewLimit,
       })
     }))
 }

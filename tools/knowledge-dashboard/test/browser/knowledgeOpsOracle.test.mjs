@@ -70,9 +70,10 @@ const lifecycleModal = overrides => renderModal({
 })
 
 const component = (name, overrides = {}) => ({
-  name, content_type: name.endsWith('.md') ? 'text/markdown' : 'application/json',
+  name, media_type: name.endsWith('.md') ? 'text/markdown' : 'application/json',
   state: 'available', content: name.endsWith('.md') ? '# Reference plan' : '{}',
-  bytes: 2, total_bytes: 2, truncated: false, digest: digest('d'),
+  total_bytes: 2, truncated: false, digest: digest('d'),
+  parse: name.endsWith('.md') ? { status: 'not-applicable' } : { status: 'valid' },
   reference_id: `ref:${name.replaceAll(/[^a-z]/g, '')}`,
   ...overrides,
 })
@@ -111,9 +112,15 @@ describe('Golden Plan detail rendering oracle', () => {
     const html = renderGoldenPlanDetail(goldenDetail({
       components: [
         component('case.json'),
-        component('source-manifest.json', { content: '{bad-json' }),
-        component('source-hierarchy.json', { state: 'missing', content: undefined, reference_id: null }),
-        component('coverage-obligations.json', { state: 'truncated', content: '{"partial":', truncated: true, total_bytes: 900_000 }),
+        component('source-manifest.json', { content: '{}', parse: { status: 'invalid', error: 'fixture invalid JSON' } }),
+        component('source-hierarchy.json', {
+          state: 'missing', content: null, digest: null, total_bytes: null, reference_id: null,
+          parse: { status: 'unavailable', reason: 'missing' }, error: 'fixture missing',
+        }),
+        component('coverage-obligations.json', {
+          state: 'truncated', content: '{"partial":', truncated: true, total_bytes: 900_000,
+          parse: { status: 'unavailable', reason: 'truncated' },
+        }),
         component('glossary-expansions.json'), component('adjudication.json'), component('reference-plan.md'),
       ],
     }))

@@ -13,8 +13,9 @@ const components = [
 const setup = async ({ previewLimit = 512 } = {}) => {
   const root = await mkdtemp(join(tmpdir(), 'golden-plan-catalog-'))
   roots.push(root)
+  const manifestPath = join(root, 'golden-plans.json')
   await mkdir(join(root, 'candidates', 'BCVE-6124'), { recursive: true })
-  await writeFile(join(root, 'golden-plans.json'), JSON.stringify({
+  await writeFile(manifestPath, JSON.stringify({
     schema_version: 2,
     source_snapshot_id: 'sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
     cases: [
@@ -36,9 +37,9 @@ const setup = async ({ previewLimit = 512 } = {}) => {
     writeFile(join(root, 'candidates', 'BCVE-6124', 'reference-plan.md'), '# Reference plan\n'),
   ])
   return {
-    root,
+    root, manifestPath,
     componentPath: name => join(root, 'candidates', 'BCVE-6124', name),
-    catalog: createGoldenPlanCatalog({ manifestPath: join(root, 'golden-plans.json'), repoRoot: root, previewLimit }),
+    catalog: createGoldenPlanCatalog({ manifestPath, repoRoot: root, previewLimit }),
   }
 }
 
@@ -77,10 +78,22 @@ describe('Golden Plan catalog', () => {
     const result = await catalog.get('BCVE-6124')
     expect(result.components.map(component => component.name)).toEqual(components)
     expect(result.components.every(component => component.state === 'available')).toBe(true)
-    expect(result.components.map(component => component.content_type)).toEqual([
+    expect(result.components.map(component => component.media_type)).toEqual([
       'application/json', 'application/json', 'application/json', 'application/json',
       'application/json', 'application/json', 'text/markdown',
     ])
+    const json = result.components.find(component => component.name === 'case.json')
+    expect(json).toEqual({
+      state: 'available', name: 'case.json', media_type: 'application/json',
+      digest: expect.stringMatching(/^sha256:[a-f0-9]{64}$/), total_bytes: 24,
+      content: '{"case_id":"BCVE-6124"}\n', truncated: false,
+      parse: { status: 'valid' }, reference_id: expect.stringMatching(/^ref:[a-f0-9]{24}$/),
+    })
+    expect(result.components.find(component => component.name === 'reference-plan.md')).toMatchObject({
+      state: 'available', media_type: 'text/markdown', parse: { status: 'not-applicable' },
+    })
+    expect(Object.isFrozen(json)).toBe(true)
+    expect(Object.isFrozen(json.parse)).toBe(true)
   })
 
   it('keeps a full-file digest while bounding previews and preserving raw malformed JSON', async () => {
@@ -91,9 +104,15 @@ describe('Golden Plan catalog', () => {
     const result = await catalog.get('BCVE-6124')
     const malformed = result.components.find(component => component.name === 'source-hierarchy.json')
     const reference = result.components.find(component => component.name === 'reference-plan.md')
-    expect(malformed).toMatchObject({ state: 'available', content: '{bad-json-contents-and-a-long-tail', truncated: false })
+    expect(malformed).toMatchObject({
+      state: 'available', content: '{bad-json-contents-and-a-long-tail', truncated: false,
+      parse: { status: 'invalid', error: expect.any(String) },
+    })
     expect(malformed.digest).toMatch(/^sha256:[a-f0-9]{64}$/)
-    expect(reference).toMatchObject({ state: 'truncated', content: 'x'.repeat(64), truncated: true, total_bytes: 100 })
+    expect(reference).toMatchObject({
+      state: 'truncated', content: 'x'.repeat(64), truncated: true, total_bytes: 100,
+      parse: { status: 'unavailable', reason: 'truncated' },
+    })
     expect(reference.digest).toMatch(/^sha256:[a-f0-9]{64}$/)
   })
 
@@ -103,7 +122,10 @@ describe('Golden Plan catalog', () => {
 
     const result = await catalog.get('BCVE-6124')
     expect(result.components.find(component => component.name === 'coverage-obligations.json')).toEqual({
-      name: 'coverage-obligations.json', content_type: 'application/json', state: 'missing',
+      state: 'missing', name: 'coverage-obligations.json', media_type: 'application/json',
+      digest: null, total_bytes: null, content: null, truncated: false,
+      parse: { status: 'unavailable', reason: 'missing' }, reference_id: null,
+      error: 'Missing Golden Plan component "coverage-obligations.json"',
     })
     expect(result.components.find(component => component.name === 'case.json')).toMatchObject({
       state: 'available', content: '{"case_id":"BCVE-6124"}\n', truncated: false,
@@ -154,5 +176,29 @@ describe('Golden Plan catalog', () => {
   it('rejects an unknown Golden Plan case', async () => {
     const { catalog } = await setup()
     await expect(catalog.get('BCIN-8038')).rejects.toThrow('Unknown Golden Plan case "BCIN-8038"')
+  })
+
+  it('fails closed when required manifest collections are missing or the wrong type', async () => {
+    const { catalog, manifestPath } = await setup()
+    const invalid = [
+      { schema_version: 2, skips: [] },
+      { schema_version: 2, cases: [] },
+      { schema_version: 2, cases: {}, skips: [] },
+      { schema_version: 2, cases: [], skips: 'none' },
+    ]
+
+    for (const manifest of invalid) {
+      await writeFile(manifestPath, JSON.stringify(manifest))
+      await expect(catalog.list()).rejects.toThrow('Golden Plan manifest requires "cases" and "skips" arrays')
+    }
+  })
+
+  it('accepts explicitly empty required manifest collections', async () => {
+    const { catalog, manifestPath } = await setup()
+    await writeFile(manifestPath, JSON.stringify({ schema_version: 2, cases: [], skips: [] }))
+
+    await expect(catalog.list()).resolves.toEqual({
+      cases: [], skips: [], comparison: { state: 'unavailable' },
+    })
   })
 })
