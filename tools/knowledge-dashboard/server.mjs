@@ -87,7 +87,13 @@ async function createContext({
   const evaluationAdapter = evaluationJobOptions.adapter
     ?? (syncMode === 'fixture' ? createFixtureEvaluationAdapter() : createCliEvaluationAdapter(roots))
   const operationLock = createSyncOperationLock({ syncRoot: roots.stateRoot })
-  const artifacts = createArtifactReader({ repoRoot: roots.mainRoot, knowledgeRoot: roots.knowledgeRoot, sourceId: config.default_source })
+  const partitionRootProvider = () => releasePartitions({ roots, config })
+  const artifacts = createArtifactReader({
+    repoRoot: roots.mainRoot, knowledgeRoot: roots.knowledgeRoot, sourceId: config.default_source,
+    partitionRootProvider: async () => (await partitionRootProvider()).filter(item => item.partitionRoot).map(item => ({
+      sourceId: item.source.id, release: item.release, root: item.partitionRoot,
+    })),
+  })
   const goldens = createGoldenPlanCatalog({
     manifestPath: join(roots.mainRoot, 'skills', 'qa-plan-orchestrator', 'benchmarks', 'knowledge-corpus', 'cases', 'golden-plans.json'),
     repoRoot: roots.mainRoot,
@@ -165,6 +171,7 @@ async function createContext({
     ...governance,
     feedbackRoot,
     feedbackRequests,
+    partitionRootProvider,
     waitForIdle: () => Promise.all([
       registry.waitForIdle(), evaluationRegistry.waitForIdle(), evaluationReplays.waitForIdle(),
     ]),
@@ -187,8 +194,9 @@ const releasePartitions = async context => Promise.all(context.config.sources.ma
   return configured.map(release => ({ source, release, partitionRoot: discovered.includes(release) ? join(root, release) : null }))
 })).then(groups => groups.flat())
 
+// Provider contract: returns { source, release, partitionRoot } records; null means legacy pilot data.
 async function readAll(context) {
-  const releases = await Promise.all((await releasePartitions(context)).map(({ source, release, partitionRoot: selectedPartition }) => readRelease({
+  const releases = await Promise.all((await context.partitionRootProvider()).map(({ source, release, partitionRoot: selectedPartition }) => readRelease({
     repoRoot: context.repoRoot, knowledgeRoot: context.knowledgeRoot, sourceId: source.id, release,
     ...(selectedPartition ? { partitionRoot: selectedPartition } : {}),
   })))
@@ -211,9 +219,16 @@ async function apiRoute(request, response, url, context) {
   const parts = routeSegments(url.pathname)
   if (request.method === 'GET' && url.pathname === '/api/summary') return json(response, 200, buildSummary(await readAll(context)))
   if (request.method === 'GET' && url.pathname === '/api/releases') return json(response, 200, { releases: (await readAll(context)).releases })
+  if (request.method === 'GET' && parts[1] === 'releases' && parts.length === 4) {
+    const release = (await readAll(context)).releases.find(item => item.source_id === parts[2] && item.release === parts[3])
+    if (!release) throw new Error(`Unknown release "${parts[2]}/${parts[3]}"`)
+    return json(response, 200, release)
+  }
   if (request.method === 'GET' && parts[1] === 'releases' && parts.length === 3) {
-    const release = (await readAll(context)).releases.find(item => item.release === parts[2])
-    if (!release) throw new Error(`Unknown release "${parts[2]}"`)
+    const matches = (await readAll(context)).releases.filter(item => item.release === parts[2])
+    if (matches.length === 0) throw new Error(`Unknown release "${parts[2]}"`)
+    if (matches.length > 1) throw new Error(`Ambiguous release "${parts[2]}"; use /api/releases/:sourceId/:release`)
+    const [release] = matches
     return json(response, 200, release)
   }
   if (request.method === 'GET' && url.pathname === '/api/artifacts') return json(response, 200, { artifacts: (await context.artifacts.inventory()).map(publicArtifact) })

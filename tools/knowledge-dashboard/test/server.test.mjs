@@ -263,9 +263,13 @@ describe('knowledge dashboard API', () => {
     mkdirSync(join(partition, 'staging'), { recursive: true })
     mkdirSync(join(partition, 'feedback'), { recursive: true })
     writeFileSync(join(partition, 'feedback', 'events.jsonl'), '')
+    writeFileSync(join(partition, 'partition.md'), 'partition artifact body')
     writeFileSync(join(partition, 'manifest.json'), JSON.stringify({ release: '26.07', snapshot_id: 'snapshot-26.07', counts: { frozen_discovered: 1, terminally_accounted: 1, mirrored: 1 }, pages: [{ page_id: '2607', title: 'BCIN-2607', attachments: [] }] }))
     writeFileSync(join(partition, 'inventory', 'releases', '26.07.json'), JSON.stringify({ pages: [{ page_id: '2607', title: 'BCIN-2607', attachment_status: { unresolved: 0, xmind: 0 } }] }))
-    writeFileSync(join(partition, 'inventory', 'artifacts.json'), JSON.stringify({ artifacts: [{ artifact_id: 'cqt-feature-qa:26.07:page:2607', page_id: '2607', kind: 'source-page' }] }))
+    writeFileSync(join(partition, 'inventory', 'artifacts.json'), JSON.stringify({ artifacts: [{
+      artifact_id: 'cqt-feature-qa:26.07:article:partition', kind: 'live-article', status: 'published',
+      path: 'partition.md', title: 'Partition article', source_id: 'cqt-feature-qa', release: '26.07',
+    }] }))
     writeFileSync(join(partition, 'inventory', 'lineage.json'), JSON.stringify({ edges: [] }))
     const roots = Object.freeze({ ...createDashboardRoots({ codeRoot: repoRoot, mainRoot: repoRoot }), outputRoot: root, stateRoot: join(root, 'state'), syncRoot: join(root, 'sync'), evaluationRoot: join(root, 'evaluation') })
     const isolated = await startServer({ testRoots: roots, port: 0, syncMode: 'fixture' })
@@ -276,6 +280,16 @@ describe('knowledge dashboard API', () => {
       expect(releases.releases.map(item => [item.source_id, item.release])).toEqual([['cqt-feature-qa', '26.07'], ['cqt-feature-qa', '26.08']])
       expect(summary.counts.releases).toBe(2)
       expect(summary.counts.pages).toBe(18)
+      expect(summary.counts.artifacts).toBe(75)
+      expect((await fetch(`${isolatedUrl}/api/releases/cqt-feature-qa/26.07`)).status).toBe(200)
+      const artifacts = await fetch(`${isolatedUrl}/api/artifacts`).then(response => response.json())
+      const partitionArtifact = artifacts.artifacts.find(item => item.artifact_id === 'cqt-feature-qa:26.07:article:partition')
+      expect(partitionArtifact).toBeDefined()
+      expect(partitionArtifact).not.toHaveProperty('root')
+      const preview = await fetch(`${isolatedUrl}/api/artifacts/${encodeURIComponent(partitionArtifact.artifact_id)}/preview`).then(response => response.json())
+      expect(preview.content).toBe('partition artifact body')
+      const reference = partitionArtifact.references[0].reference_id
+      expect((await fetch(`${isolatedUrl}/api/references/${encodeURIComponent(reference)}`)).status).toBe(200)
     } finally {
       await new Promise(resolveClose => isolated.close(resolveClose))
       rmSync(root, { recursive: true, force: true })

@@ -88,6 +88,27 @@ describe('dashboard readers over the committed corpus', () => {
     await expect(reader.preview('../unknown')).rejects.toThrow(/unknown artifact/i)
   })
 
+  it('aggregates provider partitions and previews them from their owning root', async () => {
+    const partition = resolve(temporaryRoot, 'artifact-partition')
+    await mkdir(resolve(partition, 'inventory'), { recursive: true })
+    await writeFile(resolve(partition, 'partition.md'), 'partition artifact body')
+    await writeFile(resolve(partition, 'inventory', 'artifacts.json'), JSON.stringify({ artifacts: [{
+      artifact_id: 'source-b:26.07:article:partition', kind: 'live-article', status: 'published',
+      path: 'partition.md', title: 'Partition article', source_id: 'source-b', release: '26.07',
+    }] }))
+    const reader = createArtifactReader({
+      repoRoot, knowledgeRoot, sourceId: 'cqt-feature-qa',
+      partitionRootProvider: async () => [{ sourceId: 'source-b', release: '26.07', root: partition }],
+    })
+    const artifact = (await reader.inventory()).find(item => item.artifact_id === 'source-b:26.07:article:partition')
+    expect(artifact).toBeDefined()
+    expect(artifact).not.toHaveProperty('root')
+    await expect(reader.inventoryPreview(artifact.artifact_id)).resolves.toMatchObject({ content: 'partition artifact body' })
+    await expect(reader.referenceEntries()).resolves.toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: artifact.references[0].reference_id, root: partition, path: 'partition.md' }),
+    ]))
+  })
+
   it('previews the exact candidate publication for a staging proposal', async () => {
     const reader = createArtifactReader({ repoRoot, knowledgeRoot, sourceId: 'cqt-feature-qa' })
     const proposal = (await reader.inventory()).find(item => item.kind === 'staging-proposal')

@@ -9,10 +9,13 @@ const TEXT_EXTENSIONS = new Set(['.md', '.json', '.txt', '.html', '.csv', '.yaml
 const REVIEW_MAX_BYTES = 16 * 1024 * 1024
 
 const rootFor = ({ repoRoot, knowledgeRoot, sourceId }, artifact) => {
+  if (artifact.kind === 'system-file') return knowledgeRoot
   if (artifact.kind?.startsWith('source-')) return join(knowledgeRoot, 'sources', sourceId)
   if (['live-article', 'staging-proposal'].includes(artifact.kind)) return knowledgeRoot
   return repoRoot
 }
+
+const publicArtifact = record => ({ ...record.artifact })
 
 const loadIndex = async knowledgeRoot => {
   const body = await readFile(join(knowledgeRoot, 'inventory', 'artifacts.json'), 'utf8')
@@ -57,19 +60,39 @@ export const goldenReferenceEntries = async ({ catalog, repoRoot, previewLimit =
 }
 
 export function createArtifactReader(context) {
-  const list = async () => [
-    ...(await loadIndex(context.knowledgeRoot)).artifacts,
-    ...(await loadPilotArtifacts(context.repoRoot)),
-  ].sort((left, right) => left.artifact_id.localeCompare(right.artifact_id))
+  const partitionRecords = async () => Promise.all((await context.partitionRootProvider?.() ?? []).map(async partition => ({
+    root: partition.root,
+    artifacts: (await loadIndex(partition.root)).artifacts,
+  })))
+  const records = async () => {
+    const [legacy, partitions, pilot] = await Promise.all([
+      loadIndex(context.knowledgeRoot), partitionRecords(), loadPilotArtifacts(context.repoRoot),
+    ])
+    const candidates = [
+      ...legacy.artifacts.map(artifact => ({ artifact, root: null })),
+      ...partitions.flatMap(partition => partition.artifacts.map(artifact => ({ artifact, root: partition.root }))),
+      ...pilot.map(artifact => ({ artifact, root: context.repoRoot })),
+    ].sort((left, right) => left.artifact.artifact_id.localeCompare(right.artifact.artifact_id) || String(left.root).localeCompare(String(right.root)))
+    return [...new Map(candidates.map(record => [record.artifact.artifact_id, record])).values()]
+  }
+  const list = async () => (await records()).map(publicArtifact)
   const get = async artifactId => {
-    const artifact = (await list()).find(item => item.artifact_id === artifactId)
-    if (!artifact) throw new Error(`Unknown artifact "${artifactId}"`)
-    return artifact
+    const record = (await records()).find(item => item.artifact.artifact_id === artifactId)
+    if (!record) throw new Error(`Unknown artifact "${artifactId}"`)
+    return publicArtifact(record)
+  }
+  const getRecord = async artifactId => {
+    const record = (await records()).find(item => item.artifact.artifact_id === artifactId)
+    if (record) return record
+    const system = (await systemRecords()).find(item => item.artifact_id === artifactId)
+    if (system) return { artifact: system, root: null }
+    throw new Error(`Unknown artifact "${artifactId}"`)
   }
   const readArtifact = async (artifactId, options) => {
-    const artifact = await get(artifactId)
+    const record = await getRecord(artifactId)
+    const artifact = publicArtifact(record)
     if (!artifact.path) return { ...artifact, digest: null, content: null, preview_kind: 'metadata' }
-    const preview = await readConfinedPreview(rootFor(context, artifact), artifact.path, options)
+    const preview = await readConfinedPreview(record.root ?? rootFor(context, artifact), artifact.path, options)
     const bytes = preview.bytes
     const isText = TEXT_EXTENSIONS.has(extname(artifact.path).toLowerCase())
     return {
@@ -102,23 +125,27 @@ export function createArtifactReader(context) {
     } catch { return null }
   }))).filter(Boolean)
   const inventory = async () => normalizeInventory([
-    ...(await loadIndex(context.knowledgeRoot)).artifacts.filter(item => ['live-article', 'staging-proposal', 'golden-dataset'].includes(item.kind)),
+    ...(await records()).filter(record => ['live-article', 'staging-proposal', 'golden-dataset'].includes(record.artifact.kind)).map(publicArtifact),
     ...(await systemRecords()),
   ]).map(item => ({
     ...item,
     references: item.path ? [{
-      reference_id: referenceId('knowledge', item.path),
+      reference_id: referenceId('knowledge', item.source_id && item.release ? `${item.source_id}:${item.release}:${item.path}` : item.path),
       label: `knowledge/${item.path}`,
       media_type: TEXT_EXTENSIONS.has(extname(item.path).toLowerCase()) ? extname(item.path).toLowerCase() === '.json' ? 'application/json' : 'text/markdown' : 'application/octet-stream',
     }] : [],
   }))
-  const referenceEntries = async () => (await inventory()).flatMap(item => item.references.map(reference => ({
-    id: reference.reference_id,
-    root: context.knowledgeRoot,
+  const referenceEntries = async () => {
+    const [items, all] = await Promise.all([inventory(), records()])
+    const roots = new Map(all.map(record => [record.artifact.artifact_id, record.root]))
+    return items.flatMap(item => item.references.map(reference => ({
+      id: reference.reference_id,
+      root: roots.get(item.artifact_id) ?? context.knowledgeRoot,
     path: item.path,
     label: reference.label,
     content_type: reference.media_type,
-  })))
+    })))
+  }
   const inventoryGet = async artifactId => {
     const artifact = (await inventory()).find(item => item.artifact_id === artifactId)
     if (!artifact) throw new Error(`Unknown artifact "${artifactId}"`)
@@ -126,18 +153,20 @@ export function createArtifactReader(context) {
   }
   const inventoryPreview = async artifactId => {
     const artifact = await inventoryGet(artifactId)
-    const preview = await readConfinedPreview(context.knowledgeRoot, artifact.path)
+    const record = await getRecord(artifactId)
+    const root = record.root ?? context.knowledgeRoot
+    const preview = await readConfinedPreview(root, artifact.path)
     const isText = TEXT_EXTENSIONS.has(extname(artifact.path).toLowerCase())
     const content = isText ? preview.bytes.toString('utf8') : null
     let promotionPreview = null
     if (artifact.kind === 'staging-proposal') {
       const proposalPreview = preview.truncated
-        ? await readConfinedPreview(context.knowledgeRoot, artifact.path, { maxBytes: REVIEW_MAX_BYTES })
+        ? await readConfinedPreview(root, artifact.path, { maxBytes: REVIEW_MAX_BYTES })
         : preview
       if (proposalPreview.truncated) throw new Error(`Staging proposal exceeds the ${REVIEW_MAX_BYTES} bytes limit`)
       const proposal = JSON.parse(proposalPreview.bytes.toString('utf8'))
       const resolved = await resolveCandidatePublication({
-        knowledgeRoot: context.knowledgeRoot, proposal,
+        knowledgeRoot: root, proposal,
       })
       promotionPreview = Object.freeze({
         ...resolved,
