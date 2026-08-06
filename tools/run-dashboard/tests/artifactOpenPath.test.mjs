@@ -75,13 +75,42 @@ describe('decorateArtifactOpenPaths — server-edge confinement over the pure ca
     expect(row.path).toBe(`${RUN_DIR}/context/review_delta_BCIN-8194_phase5a_r1.md`)
   })
 
-  it('confines a present canonical artifact and exposes its served path and hash', () => {
-    const confineFile = (runDir, requested) => requested
-    const sha256File = () => 'served-spine-sha'
+  it('reuses identity_sha256 for a present canonical artifact without hashing', () => {
+    // Non-relocated open targets are the identity file. Re-hashing every row
+    // on /api/run stalls L2 on real runs — reuse the ledger digest instead.
+    const confineFile = (_runDir, requested) => requested
+    const sha256File = () => {
+      throw new Error('sha256File must not be called for non-relocated open targets')
+    }
     const [row] = decorateArtifactOpenPaths({ artifacts: [present()], runDir: RUN_DIR, confineFile, sha256File })
     expect(row.open_path).toBe(`${RUN_DIR}/coverage_spine.json`)
     expect(row.served_path).toBe(row.open_path)
-    expect(row.served_sha256).toBe('served-spine-sha')
+    expect(row.served_sha256).toBe('spine-sha')
+  })
+
+  it('reuses identity_sha256 when confine realpaths the same identity file', () => {
+    // On macOS `/tmp` → `/private/tmp`, confine returns a different string for
+    // the identical inode. That must still count as non-relocated — no hash.
+    const confineFile = (_runDir, requested) => requested.replace(`${RUN_DIR}/`, `/private${RUN_DIR}/`)
+    const sha256File = () => {
+      throw new Error('sha256File must not be called when open_path is the identity realpath')
+    }
+    const [row] = decorateArtifactOpenPaths({ artifacts: [present()], runDir: RUN_DIR, confineFile, sha256File })
+    expect(row.open_path).toBe(`/private${RUN_DIR}/coverage_spine.json`)
+    expect(row.served_path).toBe(row.open_path)
+    expect(row.served_sha256).toBe('spine-sha')
+  })
+
+  it('hashes only when the confined open target is a distinct relocated path', () => {
+    const confineFile = (_runDir, requested) => requested
+    let hashCalls = 0
+    const sha256File = (path) => {
+      hashCalls += 1
+      return path.endsWith('.rejected-20260804_160841Z') ? 'served-relocation-sha' : 'unexpected'
+    }
+    const [row] = decorateArtifactOpenPaths({ artifacts: [relocated()], runDir: RUN_DIR, confineFile, sha256File })
+    expect(hashCalls).toBe(1)
+    expect(row.served_sha256).toBe('served-relocation-sha')
   })
 
   it('produces null open and served fields for a dangling relocation target', () => {

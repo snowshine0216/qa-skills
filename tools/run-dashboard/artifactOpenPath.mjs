@@ -36,20 +36,52 @@ export function artifactOpenCandidate(artifact) {
 // `identity_path`/`identity_sha256` are added alongside the existing
 // `path`/`sha256` fields (never replacing them) so annotations — which are
 // keyed to `identity_path` — keep pointing at the canonical row regardless of
-// where its bytes are actually served from.
+// where its bytes are actually served from. `sha256File` runs only for a
+// confined open target that is a distinct relocated path; same-file opens
+// reuse `identity_sha256` so `/api/run` does not sync-read every artifact.
 export function decorateArtifactOpenPaths({ artifacts, runDir, confineFile, sha256File = () => null }) {
   const rows = Array.isArray(artifacts) ? artifacts : []
   return rows.map((artifact) => {
+    const identityPath = artifact.path ?? null
+    const identitySha256 = artifact.sha256 ?? null
     const candidate = artifactOpenCandidate(artifact)
     const openPath = candidate ? confineFile(runDir, candidate) : null
-    const servedSha256 = openPath ? sha256File(openPath) : null
+    // No openable bytes → null served provenance. Same file as identity
+    // (non-relocated candidate, or confined identity realpath matches) →
+    // reuse the ledger digest. Only a distinct relocated open target is
+    // hashed — full sync reads on every /api/run row stall L2.
+    const servedSha256 = resolveServedSha256({
+      openPath,
+      candidate,
+      identityPath,
+      identitySha256,
+      runDir,
+      confineFile,
+      sha256File,
+    })
     return {
       ...artifact,
-      identity_path: artifact.path ?? null,
-      identity_sha256: artifact.sha256 ?? null,
+      identity_path: identityPath,
+      identity_sha256: identitySha256,
       open_path: openPath,
       served_path: openPath,
       served_sha256: servedSha256,
     }
   })
+}
+
+function resolveServedSha256({
+  openPath,
+  candidate,
+  identityPath,
+  identitySha256,
+  runDir,
+  confineFile,
+  sha256File,
+}) {
+  if (!openPath) return null
+  if (candidate === identityPath) return identitySha256 ?? null
+  const identityReal = identityPath ? confineFile(runDir, identityPath) : null
+  if (identityReal && identityReal === openPath) return identitySha256 ?? null
+  return sha256File(openPath)
 }

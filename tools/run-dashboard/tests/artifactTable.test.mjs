@@ -129,6 +129,7 @@ describe('canonical relocated artifacts open confined bytes distinct from identi
     const { l3 } = await clickAndInspect({
       path: '/run/context/evidence.json',
       label: 'evidence.json',
+      openPath: '/run/context/evidence.json',
       identitySha256: 'expected-sha',
       responseFor: () => new Response('drifted bytes', {
         status: 200,
@@ -165,5 +166,16 @@ describe('canonical relocated artifacts open confined bytes distinct from identi
     expect(l3.querySelector('.path-served')).toBeNull()
     expect(l3.textContent).toContain('bytes match the report')
     expect(l3.textContent).not.toContain('BYTES DIFFER')
+  })
+
+  it('renders plain text instead of a link when decoration says there are no openable bytes', () => {
+    const node = win.artifactAnchor(RUN, IDENTITY_PATH, 'review_delta_BCIN-8194_phase5a_r1.json', {
+      openPath: null,
+      servedPath: null,
+    })
+    expect(node.tagName).toBe('SPAN')
+    expect(node.textContent).toBe('review_delta_BCIN-8194_phase5a_r1.json')
+    expect(node.getAttribute('href')).toBeNull()
+    expect(node.title).toBe(IDENTITY_PATH)
   })
 })
