@@ -145,8 +145,5 @@ export function collectRiskFailures(row) {
   if (!isSubstantive(row.route)) {
     failures.push(`Risk ${row.key}: route must be substantive`)
   }
-  if ((row.disposition === 'deferred' || row.disposition === 'out_of_scope') && !isSubstantive(row.route)) {
-    failures.push(`Risk ${row.key}: ${row.disposition} requires deferral/evidence text`)
-  }
   return failures
 }
