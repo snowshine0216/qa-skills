@@ -42,6 +42,28 @@ describe('dashboard startup', () => {
     expect(document.querySelector('.error')).toBeNull()
   })
 
+  it('keeps Home inventory visible and retries a malformed glossary read', async () => {
+    const api = apiFixture()
+    let attempts = 0
+    api.glossary = async () => {
+      attempts += 1
+      return attempts === 1 ? { digest: 'malformed', entries: null } : { digest: 'sha256:recovered', entries: [] }
+    }
+    await loadApp(api)
+
+    await vi.waitFor(() => expect(document.querySelector('#knowledge-ops-console')?.textContent).toContain('Inventory article'))
+    expect(document.querySelector('#knowledge-ops-console').textContent).toContain('glossary: Invalid glossary response shape')
+    expect(document.querySelector('[data-action="retry-diagnostics"]')).not.toBeNull()
+    expect(document.querySelector('.error')).toBeNull()
+
+    document.querySelector('[data-action="retry-diagnostics"]').click()
+
+    await vi.waitFor(() => expect(document.querySelector('#knowledge-ops-console').textContent).not.toContain('degraded/incomplete'))
+    expect(document.querySelector('#knowledge-ops-console').textContent).toContain('Inventory article')
+    expect(document.querySelector('[data-action="retry-diagnostics"]')).toBeNull()
+    expect(attempts).toBe(2)
+  })
+
   it('renders inventory articles with degraded-data diagnostics when summary and release reads fail', async () => {
     const api = apiFixture()
     api.summary = async () => { throw new Error('SUMMARY_UNAVAILABLE') }

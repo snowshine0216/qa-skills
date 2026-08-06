@@ -55,6 +55,59 @@ describe('dashboard jobs loading', () => {
     })
   })
 
+  it('keeps inventory and a safe glossary fallback when glossary is malformed, then recovers on retry', async () => {
+    const api = apiFixture()
+    api.glossary = async () => ({ digest: 'malformed', entries: 'malformed' })
+    api.evaluationPromotions = async () => ({ promotions: [] })
+    const context = harness({ error: '', errorSource: '' })
+    const controller = createDashboardJobsController({ api, ...context })
+
+    await controller.load()
+
+    expect(context.getState()).toMatchObject({
+      artifacts: [{ artifact_id: 'article-1' }],
+      glossary: { entries: [] },
+      diagnostics: [{ job: 'glossary', message: 'Invalid glossary response shape' }],
+      countConfidence: 'degraded',
+    })
+
+    api.glossary = async () => ({ digest: 'sha256:recovered', entries: [{ abbreviation: 'QA' }] })
+    await controller.retryOptionalDiagnostics()
+
+    expect(context.getState()).toMatchObject({
+      glossary: { digest: 'sha256:recovered', entries: [{ abbreviation: 'QA' }] },
+      diagnostics: [],
+      countConfidence: 'complete',
+    })
+  })
+
+  it('clears an optional timeout handle when the timeout fires', async () => {
+    const api = apiFixture()
+    api.summary = () => new Promise(() => {})
+    const timerCallbacks = []
+    const timerHandles = []
+    const clearOptionalTimer = vi.fn()
+    const context = harness({ error: '', errorSource: '' })
+    const controller = createDashboardJobsController({
+      api, ...context, optionalTimeoutMs: 5,
+      setOptionalTimer: (callback, timeoutMs) => {
+        timerCallbacks.push({ callback, timeoutMs })
+        const handle = Symbol('optional-timeout')
+        timerHandles.push(handle)
+        return handle
+      },
+      clearOptionalTimer,
+    })
+
+    const loading = controller.load()
+    await vi.waitFor(() => expect(timerCallbacks.length).toBe(4))
+    timerCallbacks[0].callback()
+    await loading
+
+    expect(timerCallbacks[0].timeoutMs).toBe(5)
+    expect(clearOptionalTimer).toHaveBeenCalledWith(timerHandles[0])
+  })
+
   it.each([
     ['summary', () => ({ roots: 'malformed' }), () => ({ roots: { knowledge_display_root: 'knowledge/' } })],
     ['releases', () => ({ releases: 'malformed' }), () => ({ releases: [{ pages: [{ page_id: 'article-1' }] }] })],
@@ -78,6 +131,24 @@ describe('dashboard jobs loading', () => {
     await controller.retryOptionalDiagnostics()
 
     expect(context.getState()).toMatchObject({ diagnostics: [], countConfidence: 'complete' })
+  })
+
+  it.each([
+    ['array', [{ promotion_id: 'promotion-1' }, null]],
+    ['envelope', { promotions: [{ promotion_id: 'promotion-1' }, 'malformed'] }],
+  ])('rejects %s promotion responses containing non-object entries', async (_shape, malformed) => {
+    const api = apiFixture()
+    api.evaluationPromotions = async () => malformed
+    const context = harness({ error: '', errorSource: '' })
+    const controller = createDashboardJobsController({ api, ...context })
+
+    await controller.load()
+
+    expect(context.getState()).toMatchObject({
+      artifacts: [{ artifact_id: 'article-1' }],
+      diagnostics: [{ job: 'evaluationPromotions', message: 'Invalid evaluationPromotions response shape' }],
+      countConfidence: 'degraded',
+    })
   })
 
   it('keeps required artifacts when evaluation promotions fail', async () => {

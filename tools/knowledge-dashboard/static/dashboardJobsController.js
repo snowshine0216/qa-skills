@@ -1,12 +1,18 @@
 import { clearOperationError, setOperationError } from './operationState.js'
 
 const replaceById = (items, value) => [value, ...items.filter(item => item.run_id !== value.run_id)]
-const normalizePromotions = value => Array.isArray(value) ? value : (Array.isArray(value?.promotions) ? value.promotions : [])
 const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value)
+const promotionEntries = value => Array.isArray(value) ? value : value?.promotions
+const normalizePromotions = value => {
+  const promotions = promotionEntries(value)
+  return Array.isArray(promotions) && promotions.every(isObject) ? promotions : []
+}
+const normalizeGlossary = value => isObject(value) && Array.isArray(value.entries) ? value : null
 const optionalResponseValidators = Object.freeze({
   summary: value => isObject(value) && isObject(value.roots),
   releases: value => isObject(value) && Array.isArray(value.releases),
-  evaluationPromotions: value => Array.isArray(value) || (isObject(value) && Array.isArray(value.promotions)),
+  evaluationPromotions: value => Array.isArray(promotionEntries(value)) && promotionEntries(value).every(isObject),
+  glossary: value => normalizeGlossary(value) !== null,
 })
 export const selectCurrentRetrievalRun = runs => runs.find(run => run.current_retrieval === true && run.suite === 'retrieval-all')
   ?? runs.find(run => run.current_retrieval === true)
@@ -20,7 +26,7 @@ const SOURCES = Object.freeze({
 })
 
 const withinDeadline = (promise, timeoutMs, timeoutError, setTimer, clearTimer) => new Promise((resolve, reject) => {
-  const timer = setTimer(() => reject(timeoutError), timeoutMs)
+  const timer = setTimer(() => { clearTimer(timer); reject(timeoutError) }, timeoutMs)
   Promise.resolve(promise).then(
     value => { clearTimer(timer); resolve(value) },
     error => { clearTimer(timer); reject(error) },
@@ -50,6 +56,7 @@ export const createDashboardJobsController = ({
     summary: () => api.summary(),
     releases: () => api.releases(),
     evaluationPromotions: () => api.evaluationPromotions(),
+    glossary: () => api.glossary(),
   })
   const commit = next => { setState(next); draw() }
   const succeed = (source, next) => commit(clearOperationError(next, source))
@@ -75,10 +82,12 @@ export const createDashboardJobsController = ({
     const summary = values.summary ?? current.summary ?? null
     const releases = values.releases ?? (current.release ? { releases: [current.release] } : { releases: [] })
     const promotions = normalizePromotions(values.evaluationPromotions ?? current.evaluationPromotions ?? [])
+    const glossary = normalizeGlossary(values.glossary) ?? current.glossary ?? { entries: [] }
     return {
       summary,
       release: releases.releases?.[0] ?? null,
       evaluationPromotions: promotions,
+      glossary,
       diagnostics: nextDiagnostics,
       countConfidence: nextDiagnostics.length ? 'degraded' : 'complete',
       message: nextDiagnostics.length
@@ -120,13 +129,13 @@ export const createDashboardJobsController = ({
   }
 
   const load = async () => {
-    const [artifacts, evalInventory, evaluationJobs, evaluationCatalog, evaluationDrafts, evaluationReplays, feedback, syncRuns, bundles, glossary, journey, syncScan] = await Promise.all([
+    const [artifacts, evalInventory, evaluationJobs, evaluationCatalog, evaluationDrafts, evaluationReplays, feedback, syncRuns, bundles, journey, syncScan] = await Promise.all([
       api.artifacts(), api.evalRuns(), api.evaluationJobs(), api.evaluationSuites(), api.evaluationDrafts(),
-      api.evaluationReplays(), api.feedback(), api.syncRuns(), api.reviewBundles(), api.glossary(), api.journey(), api.syncScan(),
+      api.evaluationReplays(), api.feedback(), api.syncRuns(), api.reviewBundles(), api.journey(), api.syncScan(),
     ])
     const optional = await readOptional(Object.keys(optionalOperations))
     const optionalPatch = optionalState(getState(), optional)
-    const { summary, release, evaluationPromotions, diagnostics, message, countConfidence } = optionalPatch
+    const { summary, release, evaluationPromotions, glossary, diagnostics, message, countConfidence } = optionalPatch
     const defaultEvalRun = selectCurrentRetrievalRun(evalInventory.runs)
     const sync = syncRuns.runs.find(run => ['queued', 'running'].includes(run.status)) ?? syncRuns.runs[0] ?? null
     const evaluationJob = evaluationJobs.jobs.find(job => ['queued', 'running'].includes(job.status)) ?? evaluationJobs.jobs[0] ?? null
