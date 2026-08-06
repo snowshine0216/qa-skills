@@ -1,0 +1,34 @@
+{
+  "schema_version": 1,
+  "stage": 4,
+  "captured_at": "2026-08-06T02:47:24Z",
+  "source": {
+    "visual_commit": "a3f2fb6ced048c8993adf625545376a5cd6f429a",
+    "branch": "codex/knowledge-dashboard-golden-plans-s4",
+    "delivery": { "pull_request_url": null },
+    "dashboard_url": "http://127.0.0.1:4319/",
+    "node_version": "v25.8.1",
+    "browser": { "driver": "playwright-cli", "resolved_version": "0.1.17", "headed": true }
+  },
+  "roots": {
+    "authoritative_main_root": "/Users/xuyin/Documents/Repository/qa-skills",
+    "knowledge_root": "/Users/xuyin/Documents/Repository/qa-skills/knowledge",
+    "golden_corpus_root": "/Users/xuyin/Documents/Repository/qa-skills/skills/qa-plan-orchestrator/benchmarks/knowledge-corpus",
+    "isolated_state_root": "output/playwright/knowledge-dashboard-workflow/stage-4/isolated-state",
+    "isolation_reason": "Pre-hardening local evaluation-promotion packets were created before latest_replay integrity expansion and are preserved unchanged; only workflow state was isolated. This is not a migration claim."
+  },
+  "diagnostics": {
+    "console": { "errors": 0, "warnings": 0 },
+    "desktop": { "document_scroll_width": 1440, "document_client_width": 1440, "dialog_left": 306, "dialog_right": 1426, "dialog_width": 1120, "dialog_scroll_width": 1118, "dialog_client_width": 1118 },
+    "mobile": { "document_scroll_width": 390, "document_client_width": 390, "dialog_left": 8, "dialog_right": 386, "dialog_width": 378, "dialog_scroll_width": 376, "dialog_client_width": 376 },
+    "expanded_components": { "count": 7, "all_open": true, "reference_plan_open": true },
+    "focus": { "initial_modal_focus": "modal-close", "escape_restored_to_originating_case_row": true }
+  },
+  "captures": [
+    { "file": "golden-catalog.png", "dimensions": [1438, 1652], "theme": "dark", "state": "Actual authoritative corpus: eight Golden cases and nine skipped sources are separately visible.", "fixture": false, "inspected_original_resolution": true, "sha256": "7790197fadea7e4df4c2b9be4dbb8e17b62a5c7ce6951430b2ce181259350ac3" },
+    { "file": "golden-detail-top.png", "dimensions": [1440, 1000], "theme": "dark", "state": "Actual BCVE-6124 detail showing deterministic origin, use/not-use copy, and unavailable comparison.", "fixture": false, "inspected_original_resolution": true, "sha256": "156817b1408fb1183ba2a755cfbcd7271b9db8762af9c7a11a26b4f72f94183d" },
+    { "file": "golden-components.png", "dimensions": [1440, 1000], "theme": "light", "state": "Actual BCVE-6124 expanded component area; seven disclosures, including the reference plan, were verified open.", "fixture": false, "inspected_original_resolution": true, "sha256": "38cf423c4c7de01339569af043b2f4956b31d7b22e109f4c6168e47524fdd403" },
+    { "file": "golden-mobile-light.png", "dimensions": [390, 844], "theme": "light", "state": "Actual BCVE-6124 detail at 390x844.", "fixture": false, "inspected_original_resolution": true, "sha256": "32832b1a5907c3f13d64696885a27a6a10cedcb64d96eb7715e6326e3d97246a" },
+    { "file": "golden-components-partial-fault-fixture.png", "dimensions": [1440, 1000], "theme": "dark", "state": "Fixture-backed real server only: malformed source-hierarchy JSON and missing coverage obligations retain available siblings.", "fixture": true, "inspected_original_resolution": true, "sha256": "97637b89a52761f8430c1051fae70e12f8043a19c4b7724a9ca63f8ef1769f02" }
+  ]
+}

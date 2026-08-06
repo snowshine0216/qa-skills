@@ -1,0 +1,8 @@
+Real authoritative-corpus server (isolated workflow state only):
+node --input-type=module -e "import { startServer } from './tools/knowledge-dashboard/server.mjs'; import { createDashboardRoots } from './tools/knowledge-dashboard/lib/dashboardRoots.mjs'; const worktree=process.cwd(); const roots=createDashboardRoots({codeRoot:worktree,mainRoot:'/Users/xuyin/Documents/Repository/qa-skills'}); await startServer({testRoots:{...roots,stateRoot:worktree+'/output/playwright/knowledge-dashboard-workflow/stage-4/isolated-state'},port:4319})"
+
+Fresh headed Playwright sessions used snapshots before every ref interaction, desktop 1440x1000 and mobile 390x844. Captures: Golden Plans catalog, BCVE-6124 detail top, components area, mobile light. Console checks after each state reported 0 errors and 0 warnings.
+
+Fixture-only partial fault server: `startServer({ testRoots: fixture.roots, syncMode: 'fixture', goldenPlanOptions: { manifestPath, repoRoot } })`; its isolated Golden copy intentionally malformed `source-hierarchy.json` and omitted `coverage-obligations.json`.
+
+Validation: `node -e "JSON.parse(require('fs').readFileSync('docs/stage-evidence/knowledge-dashboard-workflow-s4/manifest.json'))"`; `cd docs/stage-evidence/knowledge-dashboard-workflow-s4 && shasum -a 256 -c SHA256SUMS`.
