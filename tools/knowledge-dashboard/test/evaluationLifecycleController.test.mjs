@@ -303,11 +303,15 @@ describe('evaluation lifecycle async modal ownership', () => {
   it('bounds a replay status request that never settles', async () => {
     vi.useFakeTimers()
     vi.setSystemTime(new Date(0))
+    let capturedSignal
     const subject = harness({
       modal: lifecycle(),
       api: {
         replayEvaluation: async () => ({ job: { run_id: 'run-unreachable' } }),
-        evaluationReplay: vi.fn(() => new Promise(() => {})),
+        evaluationReplay: vi.fn((_runId, { signal } = {}) => {
+          capturedSignal = signal
+          return new Promise((resolve, reject) => signal?.addEventListener('abort', () => reject(signal.reason)))
+        }),
       },
       controllerOptions: { now: () => Date.now() },
     })
@@ -321,6 +325,9 @@ describe('evaluation lifecycle async modal ownership', () => {
 
       expect(subject.state().modalStack.at(-1).error)
         .toMatch(/30 seconds.*still be running.*refresh/i)
+      expect(capturedSignal).toMatchObject({ aborted: true })
+      expect(capturedSignal.reason).toBeInstanceOf(Error)
+      expect(capturedSignal.reason.message).toMatch(/30 seconds.*refresh/i)
     } finally {
       vi.clearAllTimers()
       vi.useRealTimers()
@@ -344,6 +351,43 @@ describe('evaluation lifecycle async modal ownership', () => {
     expectUnchanged(subject, baseline, focusCalls)
   })
 
+  it('reuses promotion request identity after failure and renews it after intent change or success', async () => {
+    const randomUUID = vi.fn()
+      .mockReturnValueOnce('promotion-request-1')
+      .mockReturnValueOnce('promotion-request-2')
+      .mockReturnValueOnce('promotion-request-3')
+    let attempt = 0
+    const promoteEvaluationDraft = vi.fn(async () => {
+      attempt += 1
+      if (attempt <= 3 || attempt === 5) throw new Error('promotion transport unavailable')
+      return { promotion: { promotion_id: 'promotion-1' } }
+    })
+    const subject = harness({
+      modal: lifecycle(), randomUUID,
+      api: {
+        promoteEvaluationDraft,
+        evaluationDrafts: async () => ({ drafts: [] }), evaluationReplays: async () => ({ jobs: [] }),
+        evaluationPromotions: async () => ({ promotions: [] }),
+      },
+    })
+    const first = { dataset: { draftId: 'draft-1' } }
+    const second = { dataset: { draftId: 'draft-2' } }
+
+    await subject.controller.promote(first)
+    await subject.controller.promote(first)
+    await subject.controller.promote(second)
+    await subject.controller.promote(second)
+    await subject.controller.promote(second)
+
+    expect(promoteEvaluationDraft.mock.calls.map(([draftId, body]) => [draftId, body.request_id]))
+      .toEqual([
+        ['draft-1', 'promotion-request-1'], ['draft-1', 'promotion-request-1'],
+        ['draft-2', 'promotion-request-2'], ['draft-2', 'promotion-request-2'],
+        ['draft-2', 'promotion-request-3'],
+      ])
+    expect(randomUUID).toHaveBeenCalledTimes(3)
+  })
+
   it('does not overwrite a replacement modal after decision catalog refresh', async () => {
     const gate = catalogGate()
     const promotion = { promotion_id: 'promotion-1', draft_id: 'draft-1', promotion_digest: digest('c'), status: 'proposed' }
@@ -363,6 +407,55 @@ describe('evaluation lifecycle async modal ownership', () => {
     await pending
 
     expectUnchanged(subject, baseline, focusCalls)
+  })
+
+  it('reuses decision request identity only for an unchanged failed semantic intent', async () => {
+    const randomUUID = vi.fn()
+      .mockReturnValueOnce('decision-request-1')
+      .mockReturnValueOnce('decision-request-2')
+      .mockReturnValueOnce('decision-request-3')
+      .mockReturnValueOnce('decision-request-4')
+    const promotion = {
+      promotion_id: 'promotion-1', draft_id: 'draft-1', promotion_digest: digest('c'), status: 'proposed',
+    }
+    let attempt = 0
+    const decideEvaluationPromotion = vi.fn(async () => {
+      attempt += 1
+      if (attempt !== 5) throw new Error('decision transport unavailable')
+      return { promotion: { ...promotion, status: 'approved' } }
+    })
+    const subject = harness({
+      modal: lifecycle({ promotions: [promotion], reviewReason: 'reason-a' }), randomUUID,
+      api: {
+        decideEvaluationPromotion,
+        evaluationDrafts: async () => ({ drafts: [] }), evaluationReplays: async () => ({ jobs: [] }),
+        evaluationPromotions: async () => ({ promotions: [promotion] }),
+      },
+    })
+    const button = decision => ({ dataset: {
+      decision, promotionId: promotion.promotion_id, draftId: promotion.draft_id,
+      expectedPromotionDigest: promotion.promotion_digest,
+    } })
+
+    await subject.controller.decide(button('approved'))
+    await subject.controller.decide(button('approved'))
+    subject.controller.updateReviewReason('reason-b')
+    await subject.controller.decide(button('approved'))
+    await subject.controller.decide(button('rejected'))
+    await subject.controller.decide(button('rejected'))
+    await subject.controller.decide(button('rejected'))
+
+    expect(decideEvaluationPromotion.mock.calls.map(([promotionId, body]) => ({
+      promotionId, requestId: body.request_id, decision: body.decision, reason: body.reason,
+    }))).toEqual([
+      { promotionId: 'promotion-1', requestId: 'decision-request-1', decision: 'approved', reason: 'reason-a' },
+      { promotionId: 'promotion-1', requestId: 'decision-request-1', decision: 'approved', reason: 'reason-a' },
+      { promotionId: 'promotion-1', requestId: 'decision-request-2', decision: 'approved', reason: 'reason-b' },
+      { promotionId: 'promotion-1', requestId: 'decision-request-3', decision: 'rejected', reason: 'reason-b' },
+      { promotionId: 'promotion-1', requestId: 'decision-request-3', decision: 'rejected', reason: 'reason-b' },
+      { promotionId: 'promotion-1', requestId: 'decision-request-4', decision: 'rejected', reason: 'reason-b' },
+    ])
+    expect(randomUUID).toHaveBeenCalledTimes(4)
   })
 
   it('shows a stale binding error without writing a promotion decision', async () => {

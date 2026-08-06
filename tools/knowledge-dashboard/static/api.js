@@ -33,7 +33,7 @@ export const api = {
   evaluationDraft: id => request(`/api/evaluation-drafts/${encodeURIComponent(id)}`),
   saveEvaluationDraft: body => post('/api/evaluation-drafts', body),
   evaluationReplays: () => request('/api/evaluation-replays'),
-  evaluationReplay: id => request(`/api/evaluation-replays/${encodeURIComponent(id)}`),
+  evaluationReplay: (id, options = {}) => request(`/api/evaluation-replays/${encodeURIComponent(id)}`, options),
   replayEvaluation: body => post('/api/evaluation-replays', body),
   evaluationPromotions: () => request('/api/evaluation-promotions'),
   evaluationPromotion: id => request(`/api/evaluation-promotions/${encodeURIComponent(id)}`),

@@ -30,4 +30,19 @@ describe('dashboard API error messages', () => {
     await expect(api.evaluationCase('absent')).rejects.toThrow('Request failed: 502')
     await expect(api.evaluationCase('malformed')).rejects.toThrow('Request failed: 503')
   })
+
+  it('forwards an optional abort signal for replay status reads', async () => {
+    const fetch = vi.fn().mockResolvedValue({
+      ok: true, status: 200, json: vi.fn().mockResolvedValue({ run_id: 'eval-phase0-signal' }),
+    })
+    vi.stubGlobal('fetch', fetch)
+    const controller = new AbortController()
+
+    await expect(api.evaluationReplay('eval-phase0-signal', { signal: controller.signal }))
+      .resolves.toMatchObject({ run_id: 'eval-phase0-signal' })
+
+    expect(fetch).toHaveBeenCalledWith('/api/evaluation-replays/eval-phase0-signal', {
+      signal: controller.signal,
+    })
+  })
 })

@@ -16,8 +16,14 @@ const replayTimeout = (runId, deadlineMs) => new Error(
   `Evaluation replay "${runId}" did not finish within ${deadlineMs / 1_000} seconds. It may still be running; refresh the case to inspect its persisted status.`,
 )
 const wait = (setTimer, delayMs) => new Promise(resolve => setTimer(resolve, delayMs))
-const withinDeadline = (promise, remainingMs, error, setTimer, clearTimer) => new Promise((resolve, reject) => {
-  const timer = setTimer(() => reject(error), remainingMs)
+const requestForIntent = (current, intent, body, randomUUID) => {
+  const key = JSON.stringify(intent)
+  return current?.key === key ? current : { key, body: { request_id: randomUUID(), ...body } }
+}
+const withinDeadline = (
+  promise, remainingMs, error, abort, setTimer, clearTimer,
+) => new Promise((resolve, reject) => {
+  const timer = setTimer(() => { abort(error); reject(error) }, remainingMs)
   promise.then(
     value => { clearTimer(timer); resolve(value) },
     failure => { clearTimer(timer); reject(failure) },
@@ -27,8 +33,11 @@ const withinDeadline = (promise, remainingMs, error, setTimer, clearTimer) => ne
 export const createEvaluationLifecycleController = ({
   api, getState, setState, draw, activateModal, document, window, randomUUID,
   setTimer = setTimeout, clearTimer = clearTimeout, now = () => Date.now(), replayPolling = {},
+  createAbortController = () => new AbortController(),
 }) => {
   let replayRequest = null
+  let promotionRequest = null
+  let decisionRequest = null
   const polling = Object.freeze({ ...DEFAULT_REPLAY_POLLING, ...replayPolling })
   const commit = next => { setState(next); draw() }
   const patch = values => commit(replaceTop(getState(), { ...getState().modalStack.at(-1), ...values }))
@@ -113,7 +122,11 @@ export const createEvaluationLifecycleController = ({
     const remainingMs = polling.deadlineMs - (now() - startedAt)
     const timeout = replayTimeout(runId, polling.deadlineMs)
     if (remainingMs <= 0) throw timeout
-    const job = await withinDeadline(api.evaluationReplay(runId), remainingMs, timeout, setTimer, clearTimer)
+    const abortController = createAbortController()
+    const job = await withinDeadline(
+      api.evaluationReplay(runId, { signal: abortController.signal }), remainingMs, timeout,
+      error => abortController.abort(error), setTimer, clearTimer,
+    )
     if (!stillCurrent(instanceId)) return null
     if (!['queued', 'running'].includes(job.status)) return job
     const pauseMs = Math.min(delayMs, polling.deadlineMs - (now() - startedAt))
@@ -123,8 +136,7 @@ export const createEvaluationLifecycleController = ({
     return waitForReplay(runId, instanceId, startedAt, Math.min(delayMs * 2, polling.maxDelayMs))
   }
   const requestForReplay = intent => {
-    const key = JSON.stringify(intent)
-    if (replayRequest?.key !== key) replayRequest = { key, body: { request_id: randomUUID(), ...intent } }
+    replayRequest = requestForIntent(replayRequest, intent, intent, randomUUID)
     return replayRequest
   }
   const replay = async button => {
@@ -152,13 +164,18 @@ export const createEvaluationLifecycleController = ({
   }
   const promote = async button => {
     const modal = getState().modalStack.at(-1)
+    const actor = 'local-operator'
+    const intent = { draft_id: button.dataset.draftId, actor }
+    const request = requestForIntent(promotionRequest, intent, { actor }, randomUUID)
+    promotionRequest = request
     patch({ pendingAction: 'promote', error: '' })
     try {
-      await api.promoteEvaluationDraft(button.dataset.draftId, { request_id: randomUUID(), actor: 'local-operator' })
+      await api.promoteEvaluationDraft(button.dataset.draftId, request.body)
       if (!stillCurrent(modal.instanceId)) return
       const next = await catalogs()
       if (!stillCurrent(modal.instanceId)) return
       patch({ ...next, pendingAction: '' })
+      if (promotionRequest === request) promotionRequest = null
     } catch (error) { if (stillCurrent(modal.instanceId)) patch({ pendingAction: '', error: errorMessage(error) }) }
   }
   const decide = async button => {
@@ -171,16 +188,21 @@ export const createEvaluationLifecycleController = ({
       return
     }
     if (decision !== 'approved' && !modal.reviewReason?.trim()) { patch({ reviewError: 'Review reason is required.' }); focus('#evaluation-promotion-reason'); return }
+    const body = {
+      decision, reviewer: 'local-operator', reason: modal.reviewReason ?? '',
+      expected_promotion_digest: promotion.promotion_digest,
+    }
+    const intent = { promotion_id: promotion.promotion_id, ...body }
+    const request = requestForIntent(decisionRequest, intent, body, randomUUID)
+    decisionRequest = request
     patch({ pendingAction: `decision:${decision}`, reviewError: '', error: '' })
     try {
-      await api.decideEvaluationPromotion(promotion.promotion_id, {
-        request_id: randomUUID(), decision, reviewer: 'local-operator', reason: modal.reviewReason ?? '',
-        expected_promotion_digest: promotion.promotion_digest,
-      })
+      await api.decideEvaluationPromotion(promotion.promotion_id, request.body)
       if (!stillCurrent(modal.instanceId)) return
       const next = await catalogs()
       if (!stillCurrent(modal.instanceId)) return
       patch({ ...next, pendingAction: '' })
+      if (decisionRequest === request) decisionRequest = null
     } catch (error) { if (stillCurrent(modal.instanceId)) patch({ pendingAction: '', error: errorMessage(error) }) }
   }
   const updateDraft = (key, value) => {
