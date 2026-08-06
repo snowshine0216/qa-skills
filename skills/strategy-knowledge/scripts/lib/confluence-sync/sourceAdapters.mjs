@@ -8,6 +8,7 @@ import {
 } from '../../../../../lib/confluence/read-client.mjs'
 import { resolveConfluenceReadConfig } from '../../../../../lib/confluence/read-config.mjs'
 import { collectPaginated } from './discovery.mjs'
+import { selectReleaseFolders } from './releaseTargets.mjs'
 
 const readJson = async path => JSON.parse(await readFile(path, 'utf8'))
 const releaseKey = value => String(value ?? '').match(/^(\d{2})[._](\d{2})/)?.slice(1, 3).join('.')
@@ -38,13 +39,25 @@ const allAttachments = ({ config, pageId, fetchImpl }) => collectPaginated(start
 
 export function createLiveAdapter({ source, env = process.env, fetchImpl = fetch, confluenceBin }) {
   const config = resolveConfluenceReadConfig({ envConfig: env })
+  const rootPageId = String(source.root_page_id)
+  const releaseFolders = async () => {
+    try {
+      const children = await allChildren({ config, pageId: rootPageId, fetchImpl })
+      return selectReleaseFolders(children, source.release_folder_pattern)
+    } catch (error) {
+      throw new Error(`configured root "${rootPageId}" is not accessible`)
+    }
+  }
   return {
+    listReleaseFolders: releaseFolders,
     listPages: async release => {
-      const rootChildren = await allChildren({ config, pageId: source.root_page_id, fetchImpl })
-      const releasePage = rootChildren.find(page => releaseKey(page.title) === releaseKey(release))
-      if (!releasePage) throw new Error(`Configured release "${release}" was not found below root ${source.root_page_id}`)
-      const releaseChildren = await allChildren({ config, pageId: releasePage.id, fetchImpl })
-      return [releasePage, ...releaseChildren]
+      const rootChildren = await allChildren({ config, pageId: rootPageId, fetchImpl })
+      const { folders } = selectReleaseFolders(rootChildren, source.release_folder_pattern)
+      const releaseFolder = folders.find(page => releaseKey(page.title) === releaseKey(release))
+      if (!releaseFolder) throw new Error(`Configured release "${release}" was not found below root ${rootPageId}`)
+      const releasePage = rootChildren.find(page => String(page.id) === releaseFolder.page_id)
+      const releaseChildren = await allChildren({ config, pageId: releaseFolder.page_id, fetchImpl })
+      return [releasePage ?? releaseFolder, ...releaseChildren]
     },
     loadBody: async (page, scratchDir) => {
       const outputPath = join(scratchDir, `${page.page_id}.page.md`)
