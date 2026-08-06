@@ -53,6 +53,21 @@ test('inventory search closes over the current artifact selection without stale 
   await expect(page.getByRole('button', { name: 'Submit feedback' })).toHaveCount(0)
 })
 
+test('Golden Plan comparison remains visibly unavailable without a runnable action', async ({ page }) => {
+  const requests = []
+  page.on('request', request => {
+    if (request.method() !== 'GET') requests.push(`${request.method()} ${new URL(request.url()).pathname}`)
+  })
+  await page.goto(baseUrl)
+  await page.getByRole('button', { name: 'Golden Plans', exact: true }).click()
+  await page.locator('.golden-plan-row').first().click()
+
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.getByRole('button', { name: 'Compare backtest plan' })).toBeDisabled()
+  await expect(dialog.getByRole('button', { name: /run|replay|score/i })).toHaveCount(0)
+  expect(requests).toEqual([])
+})
+
 test('throwing localStorage getter leaves bootstrap and toggles coherent', async ({ page }) => {
   const errors = []
   page.on('pageerror', error => errors.push(error.message))

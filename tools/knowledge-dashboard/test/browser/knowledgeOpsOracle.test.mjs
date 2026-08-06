@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, test } from 'vitest'
+import { renderGoldenPlanDetail } from '../../static/renderGoldenPlanDetail.js'
 import { renderModal } from '../../static/renderModal.js'
 import { startKnowledgeOpsOracle } from './knowledgeOpsOracle.mjs'
 
@@ -66,6 +67,64 @@ const lifecycleModal = overrides => renderModal({
     id: 'evaluation-lifecycle', dossier: governedCase, drafts: [], replays: [], promotions: [],
     ...overrides,
   }],
+})
+
+const component = (name, overrides = {}) => ({
+  name, content_type: name.endsWith('.md') ? 'text/markdown' : 'application/json',
+  state: 'available', content: name.endsWith('.md') ? '# Reference plan' : '{}',
+  bytes: 2, total_bytes: 2, truncated: false, digest: digest('d'),
+  reference_id: `ref:${name.replaceAll(/[^a-z]/g, '')}`,
+  ...overrides,
+})
+const goldenDetail = overrides => ({
+  id: 'golden-plan', triggerId: 'golden-plan-BCVE-6124',
+  detail: {
+    case: { case_id: 'BCVE-6124', path: 'candidates/BCVE-6124', status: 'candidate', source_kind: 'xmindmark' },
+    origin: {
+      manifest_path: 'candidates/BCVE-6124', source_kind: 'xmindmark',
+      source_snapshot_id: digest('a'), page_id: '6252429596', jira_keys: ['BCVE-6124'], attachments: [],
+    },
+    components: [
+      component('case.json'), component('source-manifest.json'), component('source-hierarchy.json'),
+      component('coverage-obligations.json'), component('glossary-expansions.json'),
+      component('adjudication.json'), component('reference-plan.md'),
+    ],
+    ...overrides,
+  },
+})
+
+describe('Golden Plan detail rendering oracle', () => {
+  test('renders fixed backtest semantics and seven expanded component disclosures', () => {
+    const html = renderGoldenPlanDetail(goldenDetail())
+
+    expect(html).toContain('Backtest comparison result')
+    expect(html).toContain('No comparison run is configured yet. This placeholder will later show the candidate plan, comparison method, coverage deltas, and persisted result.')
+    expect(html).toContain('Compare coverage, organization, and traceability against a QA plan produced during backtesting.')
+    expect(html).toContain('Retrieval evaluation, retrieval scoring, evaluation replay, or changing Golden admission/governance.')
+    expect(html.match(/<details open/g)).toHaveLength(7)
+    expect(html.match(/data-action="open-golden-component"/g)).toHaveLength(7)
+    expect(html).toContain('disabled aria-disabled="true">Compare backtest plan</button>')
+    expect(html).not.toContain('data-action="compare')
+  })
+
+  test('keeps malformed, missing, and truncated components independent', () => {
+    const html = renderGoldenPlanDetail(goldenDetail({
+      components: [
+        component('case.json'),
+        component('source-manifest.json', { content: '{bad-json' }),
+        component('source-hierarchy.json', { state: 'missing', content: undefined, reference_id: null }),
+        component('coverage-obligations.json', { state: 'truncated', content: '{"partial":', truncated: true, total_bytes: 900_000 }),
+        component('glossary-expansions.json'), component('adjudication.json'), component('reference-plan.md'),
+      ],
+    }))
+
+    expect(html.match(/<details open/g)).toHaveLength(7)
+    expect(html).toContain('Malformed JSON preview')
+    expect(html).toContain('Component missing')
+    expect(html).toContain('Preview truncated')
+    expect(html).toContain('case.json')
+    expect(html).toContain('reference-plan.md')
+  })
 })
 
 describe('artifact detail rendering oracle', () => {

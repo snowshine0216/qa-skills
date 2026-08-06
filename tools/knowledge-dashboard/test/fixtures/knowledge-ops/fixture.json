@@ -76,5 +76,32 @@
         "application_state": "pending-apply"
       }
     }
+  },
+  "golden_plans": {
+    "comparison": { "state": "unavailable" },
+    "cases": [
+      { "case_id": "BCVE-6124", "status": "candidate", "source_kind": "xmindmark" },
+      { "case_id": "BCED-1804", "status": "approved", "source_kind": "xmindmark" }
+    ],
+    "skips": [
+      { "case_id": "BCIN-8038", "page_id": "6506250359", "status": "skipped", "skip_reason": "no-xmind-source" }
+    ],
+    "detail": {
+      "case": { "case_id": "BCVE-6124", "status": "candidate", "source_kind": "xmindmark" },
+      "origin": {
+        "manifest_path": "skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/candidates/BCVE-6124",
+        "source_snapshot_id": "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+        "page_id": "6252429596"
+      },
+      "components": [
+        "case.json",
+        "source-manifest.json",
+        "source-hierarchy.json",
+        "coverage-obligations.json",
+        "glossary-expansions.json",
+        "adjudication.json",
+        "reference-plan.md"
+      ]
+    }
   }
 }

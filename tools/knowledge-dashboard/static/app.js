@@ -13,8 +13,13 @@ import { clearOperationError, runOwnedOperation, setOperationError } from './ope
 const node = document.querySelector('#app')
 let state = createInitialState(readThemePreference(globalThis))
 state.view = sessionStorage.getItem('knowledge-ops-view') ?? state.view
+let startupPending = true
 
-const draw = () => { state = deriveViewState(state); node.innerHTML = render(state) }
+const draw = () => {
+  if (startupPending) return
+  state = deriveViewState(state)
+  node.innerHTML = render(state)
+}
 const transition = patch => { state = { ...state, ...patch }; draw() }
 const restoreInput = ({ id, selectionStart, selectionEnd }) => {
   const input = document.querySelector(`#${id}`)
@@ -45,6 +50,35 @@ const evaluationLifecycleController = createEvaluationLifecycleController({
 })
 const jobsController = createDashboardJobsController({ api, getState: () => state, setState: next => { state = next }, draw })
 const governanceController = createGovernanceController({ api, getState: () => state, setState: next => { state = next }, draw, document })
+const GOLDEN_COMPONENT_PREVIEW_LIMIT = 512 * 1024
+
+const openLoadedModal = (triggerId, modal) => {
+  const trigger = document.getElementById(triggerId)
+  state = openModal(state, { ...modal, triggerId, scrollY: globalThis.scrollY })
+  draw()
+  activateModal({ dialog: document.querySelector('[role="dialog"]'), initialFocus: '#modal-close', trigger: trigger ?? { id: triggerId }, scrollY: globalThis.scrollY })
+}
+
+const openGoldenPlan = async (trigger, caseId) => {
+  const triggerId = trigger.id
+  try {
+    const detail = await api.goldenPlan(caseId)
+    if (state.view === 'golden') openLoadedModal(triggerId, { id: 'golden-plan', detail })
+  } catch (error) { state = setOperationError(state, 'app:golden-plan', error); draw() }
+}
+
+const openGoldenComponent = async trigger => {
+  const triggerId = trigger.id
+  try {
+    const reference = await api.reference(trigger.dataset.id, 0, GOLDEN_COMPONENT_PREVIEW_LIMIT)
+    if (state.modalStack.at(-1)?.id === 'golden-plan') openLoadedModal(triggerId, { id: 'reference', reference, kicker: 'EXACT GOLDEN PLAN COMPONENT' })
+  } catch (error) { state = setOperationError(state, 'app:golden-component', error); draw() }
+}
+
+const loadGoldenCatalog = async () => {
+  try { state = { ...state, goldenCatalog: await api.goldenPlans() }; draw() }
+  catch (error) { state = setOperationError(state, 'app:golden-catalog', error); draw() }
+}
 
 const focusInventorySearch = () => {
   state = { ...state, view: 'inventory' }
@@ -83,6 +117,8 @@ node.addEventListener('click', event => {
   if (action === 'close-modal') return dismissModal()
   if (action === 'open-artifact') return artifactController.open(button, button.dataset.id)
   if (action === 'open-reference') return supportModalController.showReference(button, button.dataset.id)
+  if (action === 'open-golden-plan') return openGoldenPlan(button, button.dataset.caseId)
+  if (action === 'open-golden-component') return openGoldenComponent(button)
   if (action === 'evaluation-case') return evaluationLifecycleController.showCase(button, button.dataset.id)
   if (action === 'evaluation-draft-lifecycle') return evaluationLifecycleController.showSavedDraft(button, button.dataset.draftId)
   if (action === 'open-evaluation-draft') return evaluationLifecycleController.showDraft(button, button.dataset.caseId)
@@ -208,4 +244,6 @@ document.addEventListener('keydown', event => {
   if (isInventorySearchShortcut(event) && !state.modalStack.length) { event.preventDefault(); focusInventorySearch() }
 })
 
-jobsController.load().catch(error => { node.innerHTML = `<p class="error">Dashboard failed to load: ${error.message}</p>` })
+Promise.all([jobsController.load(), loadGoldenCatalog()])
+  .then(() => { startupPending = false; draw() })
+  .catch(error => { startupPending = false; node.innerHTML = `<p class="error">Dashboard failed to load: ${error.message}</p>` })

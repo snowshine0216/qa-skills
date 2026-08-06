@@ -75,7 +75,7 @@ test('recorded empty evaluation state remains usable through the current destina
   }
 })
 
-test('explicit themes and the five current destinations survive reload', async ({ page }) => {
+test('explicit themes and the six current destinations survive reload', async ({ page }) => {
   await openDashboard(page)
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
   await page.getByRole('button', { name: 'Switch to light theme' }).click()
@@ -83,9 +83,102 @@ test('explicit themes and the five current destinations survive reload', async (
   await page.reload()
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
   await page.getByRole('button', { name: 'Switch to dark theme' }).click()
-  for (const destination of ['Inventory', 'Sync', 'Evaluations', 'Retrieval lab', 'Activity']) {
+  for (const destination of ['Inventory', 'Sync', 'Evaluations', 'Golden Plans', 'Retrieval lab', 'Activity']) {
     await page.getByRole('button', { name: destination, exact: true }).click()
     await expect(page.locator('.nav [aria-current="page"]')).toHaveText(destination)
+  }
+})
+
+test('Golden Plans lists every manifest case and keeps skipped sources non-selectable', async ({ page }) => {
+  await openDashboard(page)
+  const catalog = await page.request.get(`${baseUrl}/api/golden-plans`).then(response => response.json())
+  await page.getByRole('button', { name: 'Golden Plans', exact: true }).click()
+
+  await expect(page.getByRole('heading', { name: 'Golden Plans', exact: true })).toBeVisible()
+  await expect(page.getByText('BACKTEST REFERENCE LIBRARY', { exact: true })).toBeVisible()
+  await expect(page.getByText('Human-curated reference plans used to compare a generated backtest QA plan—not retrieval evaluation cases.', { exact: true })).toBeVisible()
+  await expect(page.locator('.golden-plan-row')).toHaveCount(catalog.cases.length)
+  await expect(page.locator('.golden-skip-row')).toHaveCount(catalog.skips.length)
+  await expect(page.locator('.golden-skip-row button')).toHaveCount(0)
+  for (const skipped of catalog.skips) {
+    const row = page.locator('.golden-skip-row').filter({ hasText: skipped.case_id })
+    await expect(row).toContainText(skipped.page_id)
+    await expect(row).toContainText(skipped.skip_reason)
+  }
+})
+
+test('Golden Plan detail exposes expanded components and restores focus through its exact viewer', async ({ page }) => {
+  await openDashboard(page)
+  await page.getByRole('button', { name: 'Golden Plans', exact: true }).click()
+  const row = page.locator('.golden-plan-row').first()
+  const caseId = await row.getAttribute('data-case-id')
+  const exactRequest = page.waitForRequest(request => request.url().includes('/api/references/'))
+  await row.click()
+
+  let dialog = page.getByRole('dialog', { name: new RegExp(caseId) })
+  await expect(page.getByRole('button', { name: 'Close Golden Plan details' })).toBeFocused()
+  await expect(dialog.getByText('Backtest comparison result', { exact: true })).toBeVisible()
+  await expect(dialog.getByRole('button', { name: 'Compare backtest plan' })).toBeDisabled()
+  await expect(dialog.locator('details')).toHaveCount(7)
+  await expect(dialog.locator('details:not([open])')).toHaveCount(0)
+  await expect(dialog.locator('.golden-origin')).toContainText('Source snapshot')
+  await expect(dialog.locator('.golden-origin')).not.toContainText('undefined')
+
+  const exact = dialog.getByRole('button', { name: 'Open exact component case.json' })
+  await exact.click()
+  expect(new URL((await exactRequest).url()).searchParams.get('length')).toBe('524288')
+  await expect(page.getByRole('dialog')).toContainText('EXACT GOLDEN PLAN COMPONENT')
+  await page.keyboard.press('Escape')
+  dialog = page.getByRole('dialog', { name: new RegExp(caseId) })
+  await expect(dialog.getByRole('button', { name: 'Open exact component case.json' })).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(row).toBeFocused()
+})
+
+test('Golden Plan detail keeps partial component failures isolated', async ({ page }) => {
+  const detail = {
+    case: { case_id: 'GOLD-PARTIAL', path: 'candidates/GOLD-PARTIAL', status: 'candidate', source_kind: 'xmindmark' },
+    origin: { manifest_path: null, source_kind: null, source_snapshot_id: null, page_id: null, jira_keys: [], attachments: [] },
+    purpose: { used_for: 'server copy', not_used_for: 'server copy' },
+    components: [
+      { name: 'case.json', content_type: 'application/json', state: 'available', content: '{}', reference_id: 'ref:case' },
+      { name: 'source-manifest.json', content_type: 'application/json', state: 'available', content: '{bad-json', reference_id: 'ref:manifest' },
+      { name: 'source-hierarchy.json', content_type: 'application/json', state: 'missing', reference_id: null },
+      { name: 'coverage-obligations.json', content_type: 'application/json', state: 'truncated', content: '{"partial":', truncated: true, total_bytes: 900000, reference_id: 'ref:coverage' },
+      { name: 'glossary-expansions.json', content_type: 'application/json', state: 'available', content: '{}', reference_id: 'ref:glossary' },
+      { name: 'adjudication.json', content_type: 'application/json', state: 'available', content: '{}', reference_id: 'ref:adjudication' },
+      { name: 'reference-plan.md', content_type: 'text/markdown', state: 'available', content: '# Reference', reference_id: 'ref:reference' },
+    ],
+  }
+  await page.route('**/api/golden-plans', route => route.fulfill({
+    contentType: 'application/json', body: JSON.stringify({ cases: [detail.case], skips: [], comparison: { state: 'unavailable' } }),
+  }))
+  await page.route('**/api/golden-plans/GOLD-PARTIAL', route => route.fulfill({ contentType: 'application/json', body: JSON.stringify(detail) }))
+  await openDashboard(page)
+  await page.getByRole('button', { name: 'Golden Plans', exact: true }).click()
+  await page.locator('.golden-plan-row').click()
+
+  const dialog = page.getByRole('dialog', { name: /GOLD-PARTIAL/ })
+  await expect(dialog.locator('details')).toHaveCount(7)
+  await expect(dialog.locator('details:not([open])')).toHaveCount(0)
+  await expect(dialog).toContainText('Malformed JSON preview')
+  await expect(dialog).toContainText('Component missing')
+  await expect(dialog).toContainText('Preview truncated')
+  await expect(dialog).toContainText('Unavailable')
+})
+
+test('Golden Plans and its detail avoid narrow horizontal overflow in both themes', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await openDashboard(page)
+  for (const theme of ['dark', 'light']) {
+    const current = await page.locator('html').getAttribute('data-theme')
+    if (current !== theme) await page.locator('.theme-toggle').click()
+    await page.getByRole('button', { name: 'Golden Plans', exact: true }).click()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true)
+    await page.locator('.golden-plan-row').first().click()
+    const dialog = page.getByRole('dialog')
+    expect(await dialog.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true)
+    await page.keyboard.press('Escape')
   }
 })
 

@@ -21,7 +21,12 @@ const output = mainEvidence
   : directOutput
     ? resolve(directOutput)
     : resolveAuthoritativeOutputPath(mainRoot, 'verification', 'playwright', 'knowledge-ops', 'v1', 'a11y.json')
-const destinations = ['Inventory', 'Sync', 'Evaluations', 'Retrieval lab', 'Activity']
+const destinations = ['Inventory', 'Sync', 'Evaluations', 'Golden Plans', 'Retrieval lab', 'Activity']
+const modalStates = [
+  { id: 'Artifact detail', destination: 'Inventory', selector: '.inventory-row' },
+  { id: 'Evaluation detail', destination: 'Evaluations', selector: '.evaluation-case-row' },
+  { id: 'Golden Plan detail', destination: 'Golden Plans', selector: '.golden-plan-row' },
+]
 const viewports = [{ id: 'desktop', width: 1440, height: 900 }, { id: 'mobile', width: 390, height: 844 }]
 const themes = ['dark', 'light']
 const fixture = await createKnowledgeOpsFixture()
@@ -30,19 +35,41 @@ const server = await startServer({ testRoots: fixture.roots, port: 0, syncMode: 
 const baseUrl = `http://127.0.0.1:${server.address().port}`
 const closeServer = () => new Promise(resolveClose => server.close(resolveClose))
 
-const inspect = async (browser, viewport, theme, destination) => {
+const analyze = async (page, viewport, theme, state, kind) => {
+  const analysis = await new AxeBuilder({ page }).analyze()
+  const violations = analysis.violations
+    .filter(item => ['serious', 'critical'].includes(item.impact))
+    .map(item => ({ id: item.id, impact: item.impact, targets: item.nodes.flatMap(node => node.target) }))
+  const overflowPx = await page.evaluate(() => {
+    const documentOverflow = Math.max(0, document.documentElement.scrollWidth - document.documentElement.clientWidth)
+    const dialog = document.querySelector('[role="dialog"]')
+    return Math.max(documentOverflow, dialog ? dialog.scrollWidth - dialog.clientWidth : 0)
+  })
+  return { viewport: viewport.id, theme, state, kind, serious_or_critical: violations, horizontal_overflow_px: overflowPx }
+}
+
+const inspectDestination = async (browser, viewport, theme, destination) => {
   const context = await browser.newContext({ viewport, reducedMotion: 'reduce' })
   const page = await context.newPage()
   await page.addInitScript(selected => localStorage.setItem('qa-knowledge-dashboard-theme', selected), theme)
   await page.goto(baseUrl)
   await page.getByRole('heading', { name: 'Knowledge inventory' }).waitFor()
   await page.getByRole('button', { name: destination, exact: true }).click()
-  const analysis = await new AxeBuilder({ page }).analyze()
-  const violations = analysis.violations
-    .filter(item => ['serious', 'critical'].includes(item.impact))
-    .map(item => ({ id: item.id, impact: item.impact, targets: item.nodes.flatMap(node => node.target) }))
-  const overflowPx = await page.evaluate(() => Math.max(0, document.documentElement.scrollWidth - document.documentElement.clientWidth))
-  const result = { viewport: viewport.id, theme, destination, serious_or_critical: violations, horizontal_overflow_px: overflowPx }
+  const result = await analyze(page, viewport, theme, destination, 'destination')
+  await context.close()
+  return result
+}
+
+const inspectModal = async (browser, viewport, theme, modal) => {
+  const context = await browser.newContext({ viewport, reducedMotion: 'reduce' })
+  const page = await context.newPage()
+  await page.addInitScript(selected => localStorage.setItem('qa-knowledge-dashboard-theme', selected), theme)
+  await page.goto(baseUrl)
+  await page.getByRole('heading', { name: 'Knowledge inventory' }).waitFor()
+  await page.getByRole('button', { name: modal.destination, exact: true }).click()
+  await page.locator(modal.selector).first().click()
+  await page.getByRole('dialog').waitFor()
+  const result = await analyze(page, viewport, theme, modal.id, 'modal')
   await context.close()
   return result
 }
@@ -52,7 +79,8 @@ try {
   const results = []
   for (const viewport of viewports) {
     for (const theme of themes) {
-      for (const destination of destinations) results.push(await inspect(browser, viewport, theme, destination))
+      for (const destination of destinations) results.push(await inspectDestination(browser, viewport, theme, destination))
+      for (const modal of modalStates) results.push(await inspectModal(browser, viewport, theme, modal))
     }
   }
   await browser.close()

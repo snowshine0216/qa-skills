@@ -1,5 +1,5 @@
 const DISPOSITIONS = new Set(['staged', 'approved', 'rejected', 'not-eligible', 'needs-review'])
-export const NAVIGATION_IDS = Object.freeze(['inventory', 'sync', 'evaluation', 'retrieval', 'activity'])
+export const NAVIGATION_IDS = Object.freeze(['inventory', 'sync', 'evaluation', 'golden', 'retrieval', 'activity'])
 
 export const createInitialState = theme => ({
   view: 'inventory', theme, modalStack: [], artifactSearch: '', releaseSearch: '', releaseFilter: 'all',
@@ -7,6 +7,7 @@ export const createInitialState = theme => ({
   preview: null, previewFeedbackSession: null, hierarchyLabelMode: 'expanded', page: null, evalRun: null, evalCase: null,
   evaluationSuite: 'all', evaluationJobs: [], evaluationJob: null, retrieval: null, retrievalQuery: '', retrievalLimit: 5,
   evaluationCatalog: { suites: [], cases: [] }, evaluationDrafts: [], evaluationReplays: [], evaluationPromotions: [],
+  goldenCatalog: { cases: [], skips: [], comparison: { state: 'unavailable' } },
   retrievalRun: '', retrievalCase: 'P0-document-object', sync: null, syncRuns: [], selectedSync: null,
   bundles: [], selectedBundle: null, reviewReason: '', glossary: { entries: [] },
   glossaryDraft: { action: 'insert', abbreviation: '', expansion: '', reason: '' },
