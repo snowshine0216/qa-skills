@@ -36,6 +36,28 @@ describe('scoped sync', () => {
     expect((await registry.scanAll()).items[0].state).toBe('unchanged')
   })
 
+  it('marks a target changed when its newer completed result is partial after an older success', async () => {
+    const rows = configured.slice(0, 1)
+    const ids = [
+      'sync-scan-20260804T000000123Z-11111111',
+      'sync-scan-20260804T000000123Z-22222222',
+    ]
+    let calls = 0
+    const registry = await createSyncRunRegistry({
+      roots: fresh(), configured: rows, identity: () => ids.shift(),
+      now: () => new Date('2026-08-04T00:00:00.000Z'),
+      adapter: { discover: async () => rows, start: async () => ({ status: calls++ === 0 ? 'awaiting-review' : 'partial' }) },
+    })
+    await registry.startScope({ scope: 'all-releases' }); await registry.waitForIdle()
+    await registry.startScope({ scope: 'all-releases' }); await registry.waitForIdle()
+
+    expect((await registry.list()).map(run => [run.run_id, run.status])).toEqual([
+      ['sync-scan-20260804T000000123Z-22222222', 'partial'],
+      ['sync-scan-20260804T000000123Z-11111111', 'awaiting-review'],
+    ])
+    expect((await registry.scanAll()).items[0].state).toBe('changed')
+  })
+
   it('retains target result evidence and monotonic phase events in the parent aggregate', async () => {
     const seen = []
     const registry = await createSyncRunRegistry({
