@@ -127,12 +127,67 @@ test('Golden Plan detail exposes expanded components and restores focus through 
   const exact = dialog.getByRole('button', { name: 'Open exact component case.json' })
   await exact.click()
   expect(new URL((await exactRequest).url()).searchParams.get('length')).toBe('524288')
-  await expect(page.getByRole('dialog')).toContainText('EXACT GOLDEN PLAN COMPONENT')
+  const exactDialog = page.getByRole('dialog').last()
+  await expect(exactDialog).toContainText('EXACT GOLDEN PLAN COMPONENT')
+  await expect(exactDialog).toContainText('Bounded to 524288 bytes · Complete')
+  await expect(exactDialog.locator('.reference-content')).toHaveAttribute('tabindex', '0')
+  await expect(exactDialog.locator('.reference-content')).toHaveAttribute('aria-label', /case\.json content · Complete/)
   await page.keyboard.press('Escape')
   dialog = page.getByRole('dialog', { name: new RegExp(caseId) })
   await expect(dialog.getByRole('button', { name: 'Open exact component case.json' })).toBeFocused()
   await page.keyboard.press('Escape')
   await expect(row).toBeFocused()
+})
+
+test('Golden Plan detail owns only the latest pending case request', async ({ page }) => {
+  await openDashboard(page)
+  await page.getByRole('button', { name: 'Golden Plans', exact: true }).click()
+  const rows = page.locator('.golden-plan-row')
+  const caseIds = await Promise.all([0, 1].map(index => rows.nth(index).getAttribute('data-case-id')))
+  const details = await Promise.all(caseIds.map(caseId => page.request
+    .get(`${baseUrl}/api/golden-plans/${encodeURIComponent(caseId)}`)
+    .then(response => response.json())))
+  const settleUi = () => page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+  const pending = new Map()
+  await page.route('**/api/golden-plans/*', async route => {
+    const caseId = decodeURIComponent(new URL(route.request().url()).pathname.split('/').at(-1))
+    await new Promise(resolve => pending.set(caseId, async () => {
+      pending.delete(caseId)
+      await route.fulfill({ contentType: 'application/json', body: JSON.stringify(details[caseIds.indexOf(caseId)]) })
+      resolve()
+    }))
+  })
+
+  await rows.nth(0).click()
+  await expect.poll(() => pending.has(caseIds[0])).toBe(true)
+  await rows.nth(1).click()
+  await expect.poll(() => pending.has(caseIds[1])).toBe(true)
+  await pending.get(caseIds[1])()
+  await expect(page.getByRole('dialog', { name: new RegExp(caseIds[1]) })).toBeVisible()
+  await pending.get(caseIds[0])()
+  await settleUi()
+  await expect(page.getByRole('dialog')).toHaveCount(1)
+  await expect(page.getByRole('dialog', { name: new RegExp(caseIds[1]) })).toBeVisible()
+  await page.getByRole('button', { name: 'Close Golden Plan details' }).click()
+
+  await rows.nth(0).click()
+  await expect.poll(() => pending.has(caseIds[0])).toBe(true)
+  await rows.nth(1).click()
+  await expect.poll(() => pending.has(caseIds[1])).toBe(true)
+  await pending.get(caseIds[1])()
+  await expect(page.getByRole('dialog', { name: new RegExp(caseIds[1]) })).toBeVisible()
+  await page.getByRole('button', { name: 'Close Golden Plan details' }).click()
+  await pending.get(caseIds[0])()
+  await settleUi()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+
+  await rows.nth(0).click()
+  await expect.poll(() => pending.has(caseIds[0])).toBe(true)
+  await page.getByRole('button', { name: 'Inventory', exact: true }).click()
+  await pending.get(caseIds[0])()
+  await settleUi()
+  await expect(page.getByRole('heading', { name: 'Knowledge inventory' })).toBeVisible()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
 })
 
 test('Golden Plan detail keeps partial component failures isolated', async ({ page }) => {
@@ -180,6 +235,16 @@ test('Golden Plans and its detail avoid narrow horizontal overflow in both theme
     expect(await dialog.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true)
     await page.keyboard.press('Escape')
   }
+})
+
+test('Golden Plans and detail avoid horizontal overflow at 1440 by 1000', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 })
+  await openDashboard(page)
+  await page.getByRole('button', { name: 'Golden Plans', exact: true }).click()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true)
+  await page.locator('.golden-plan-row').first().click()
+  const dialog = page.getByRole('dialog')
+  expect(await dialog.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true)
 })
 
 test('stored themes survive persistent Chromium profile restarts', async () => {

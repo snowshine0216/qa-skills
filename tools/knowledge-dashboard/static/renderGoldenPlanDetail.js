@@ -1,8 +1,8 @@
 import { badge, escapeHtml } from './renderShared.js'
 
 const PREVIEW_LIMIT = 512 * 1024
-const USED_FOR = 'Compare coverage, organization, and traceability against a QA plan produced during backtesting.'
-const NOT_USED_FOR = 'Retrieval evaluation, retrieval scoring, evaluation replay, or changing Golden admission/governance.'
+const USED_FOR = 'compare coverage, organization, and traceability against a QA plan produced during backtesting.'
+const NOT_USED_FOR = 'retrieval evaluation, retrieval scoring, evaluation replay, or changing Golden admission/governance.'
 const COMPARISON_PLACEHOLDER = 'No comparison run is configured yet. This placeholder will later show the candidate plan, comparison method, coverage deltas, and persisted result.'
 const available = value => value ?? 'Unavailable'
 const toneFor = status => status === 'approved' || status === 'available' ? 'good'

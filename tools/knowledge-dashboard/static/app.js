@@ -14,6 +14,7 @@ const node = document.querySelector('#app')
 let state = createInitialState(readThemePreference(globalThis))
 state.view = sessionStorage.getItem('knowledge-ops-view') ?? state.view
 let startupPending = true
+let goldenPlanRequestId = 0
 
 const draw = () => {
   if (startupPending) return
@@ -60,18 +61,24 @@ const openLoadedModal = (triggerId, modal) => {
 }
 
 const openGoldenPlan = async (trigger, caseId) => {
+  const requestId = ++goldenPlanRequestId
   const triggerId = trigger.id
   try {
     const detail = await api.goldenPlan(caseId)
-    if (state.view === 'golden') openLoadedModal(triggerId, { id: 'golden-plan', detail })
-  } catch (error) { state = setOperationError(state, 'app:golden-plan', error); draw() }
+    const ownsRequest = requestId === goldenPlanRequestId && state.view === 'golden' && !state.modalStack.length
+    if (ownsRequest) openLoadedModal(triggerId, { id: 'golden-plan', detail })
+  } catch (error) {
+    if (requestId === goldenPlanRequestId) { state = setOperationError(state, 'app:golden-plan', error); draw() }
+  }
 }
 
 const openGoldenComponent = async trigger => {
   const triggerId = trigger.id
   try {
     const reference = await api.reference(trigger.dataset.id, 0, GOLDEN_COMPONENT_PREVIEW_LIMIT)
-    if (state.modalStack.at(-1)?.id === 'golden-plan') openLoadedModal(triggerId, { id: 'reference', reference, kicker: 'EXACT GOLDEN PLAN COMPONENT' })
+    if (state.modalStack.at(-1)?.id === 'golden-plan') openLoadedModal(triggerId, {
+      id: 'reference', reference, kicker: 'EXACT GOLDEN PLAN COMPONENT', previewLimit: GOLDEN_COMPONENT_PREVIEW_LIMIT,
+    })
   } catch (error) { state = setOperationError(state, 'app:golden-component', error); draw() }
 }
 
@@ -97,6 +104,7 @@ const retrieve = async () => {
 
 const dismissModal = () => {
   if (!state.modalStack.length) return
+  goldenPlanRequestId += 1
   const closing = state.modalStack.at(-1)
   state = closeTopModal(state)
   const selectedRowId = state.view === 'inventory' && state.inventory.selectedArtifactId ? `artifact-${state.inventory.selectedArtifactId.replaceAll(':', '-')}` : null
@@ -110,7 +118,7 @@ node.addEventListener('click', event => {
   const button = event.target.closest('[data-action]')
   if (!button) return
   const action = button.dataset.action
-  if (action === 'nav') { state.view = button.dataset.view; sessionStorage.setItem('knowledge-ops-view', state.view); draw(); return }
+  if (action === 'nav') { goldenPlanRequestId += 1; state.view = button.dataset.view; sessionStorage.setItem('knowledge-ops-view', state.view); draw(); return }
   if (action === 'theme') return toggleTheme()
   if (action === 'focus-search') return focusInventorySearch()
   if (action === 'help') return supportModalController.showHelp(button)

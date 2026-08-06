@@ -26,8 +26,9 @@ const modalStates = [
   { id: 'Artifact detail', destination: 'Inventory', selector: '.inventory-row' },
   { id: 'Evaluation detail', destination: 'Evaluations', selector: '.evaluation-case-row' },
   { id: 'Golden Plan detail', destination: 'Golden Plans', selector: '.golden-plan-row' },
+  { id: 'Golden exact component', destination: 'Golden Plans', selector: '.golden-plan-row', nestedSelector: '[data-action="open-golden-component"]' },
 ]
-const viewports = [{ id: 'desktop', width: 1440, height: 900 }, { id: 'mobile', width: 390, height: 844 }]
+const viewports = [{ id: 'desktop', width: 1440, height: 1000 }, { id: 'mobile', width: 390, height: 844 }]
 const themes = ['dark', 'light']
 const fixture = await createKnowledgeOpsFixture()
 await seedLegacyEvaluation(fixture.roots.evaluationRoot)
@@ -42,8 +43,9 @@ const analyze = async (page, viewport, theme, state, kind) => {
     .map(item => ({ id: item.id, impact: item.impact, targets: item.nodes.flatMap(node => node.target) }))
   const overflowPx = await page.evaluate(() => {
     const documentOverflow = Math.max(0, document.documentElement.scrollWidth - document.documentElement.clientWidth)
-    const dialog = document.querySelector('[role="dialog"]')
-    return Math.max(documentOverflow, dialog ? dialog.scrollWidth - dialog.clientWidth : 0)
+    const dialogOverflow = [...document.querySelectorAll('[role="dialog"]')]
+      .reduce((maximum, dialog) => Math.max(maximum, dialog.scrollWidth - dialog.clientWidth), 0)
+    return Math.max(documentOverflow, dialogOverflow)
   })
   return { viewport: viewport.id, theme, state, kind, serious_or_critical: violations, horizontal_overflow_px: overflowPx }
 }
@@ -69,6 +71,10 @@ const inspectModal = async (browser, viewport, theme, modal) => {
   await page.getByRole('button', { name: modal.destination, exact: true }).click()
   await page.locator(modal.selector).first().click()
   await page.getByRole('dialog').waitFor()
+  if (modal.nestedSelector) {
+    await page.getByRole('dialog').last().locator(modal.nestedSelector).first().click()
+    await page.getByRole('dialog').last().locator('.reference-content').waitFor()
+  }
   const result = await analyze(page, viewport, theme, modal.id, 'modal')
   await context.close()
   return result

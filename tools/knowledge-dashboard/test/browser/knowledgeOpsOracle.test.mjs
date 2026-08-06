@@ -99,8 +99,8 @@ describe('Golden Plan detail rendering oracle', () => {
 
     expect(html).toContain('Backtest comparison result')
     expect(html).toContain('No comparison run is configured yet. This placeholder will later show the candidate plan, comparison method, coverage deltas, and persisted result.')
-    expect(html).toContain('Compare coverage, organization, and traceability against a QA plan produced during backtesting.')
-    expect(html).toContain('Retrieval evaluation, retrieval scoring, evaluation replay, or changing Golden admission/governance.')
+    expect(html).toContain('compare coverage, organization, and traceability against a QA plan produced during backtesting.')
+    expect(html).toContain('retrieval evaluation, retrieval scoring, evaluation replay, or changing Golden admission/governance.')
     expect(html.match(/<details open/g)).toHaveLength(7)
     expect(html.match(/data-action="open-golden-component"/g)).toHaveLength(7)
     expect(html).toContain('disabled aria-disabled="true">Compare backtest plan</button>')
@@ -124,6 +124,22 @@ describe('Golden Plan detail rendering oracle', () => {
     expect(html).toContain('Preview truncated')
     expect(html).toContain('case.json')
     expect(html).toContain('reference-plan.md')
+  })
+
+  test('labels bounded exact components as truncated and keyboard scrollable', () => {
+    const html = renderModal({
+      modalStack: [{
+        id: 'reference', kicker: 'EXACT GOLDEN PLAN COMPONENT', previewLimit: 524_288,
+        reference: {
+          label: 'golden/BCVE-6124/source-hierarchy.json', content: '{"partial":true}',
+          total_bytes: 900_000, digest: digest('e'), complete: true, truncated: true,
+        },
+      }],
+    })
+
+    expect(html).toContain('Bounded to 524288 bytes · Truncated')
+    expect(html).toContain('class="reference-content" tabindex="0"')
+    expect(html).toContain('aria-label="golden/BCVE-6124/source-hierarchy.json content · Truncated"')
   })
 })
 
