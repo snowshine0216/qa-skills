@@ -114,21 +114,43 @@ Release discovery ──> deterministic targets ──> one-release/all-release 
 `schema_version: 1` is ambiguous because multiple incompatible writers existed.
 The reader recognizes only exact, known profiles from repository history:
 
-1. `v1-full-packet`: the original stable digest over the packet payload with the
-   compact four-field `latest_replay` snapshot.
-2. `v1-semantic-compact`: the semantic digest excluding `latest_replay`, with the
-   compact snapshot. This is the profile observed in authoritative state.
-3. `v1-semantic-expanded`: the current semantic digest including the exact expanded
-   replay snapshot.
+1. `v1-full-packet`: SHA-256 over the entire packet after removing only
+   `promotion_digest`, using the historical recursive serializer that sorts object
+   keys lexically and preserves array order. `latest_replay` has exactly
+   `run_id`, `passed`, `result_digest`, and `ended_at`.
+2. `v1-semantic-compact`: SHA-256 using the benchmark `stableStringify` over exactly
+   `draft_id`, `definition_digest`, the optional `base_case_id` plus
+   `base_case_digest` pair, `target_suite`, `replay_ids`, and `definition_delta`.
+   It excludes `latest_replay`; the stored replay snapshot is the same compact
+   four-field shape. This is the profile observed in authoritative state.
+3. `v1-semantic-expanded`: SHA-256 using `stableStringify` over the same semantic
+   fields plus an exact expanded `latest_replay` containing `run_id`, `request_id`,
+   `definition_origin`, `case_id`, `draft_id`, `suite`, `definition_digest`,
+   `base_case_id`, `base_case_digest`, `retry_of`, `status`, `passed`,
+   `result_digest`, `case_count`, `mutation_count`, `network_attempts`, and
+   `ended_at`.
+
+All v1 packets have exactly these top-level keys: `schema_version`, `promotion_id`,
+`request_id`, `draft_id`, `case_id`, `definition_digest`, the optional base-case
+pair, `target_suite`, `replay_ids`, `latest_replay`, `definition_delta`, `actor`,
+`created_at`, and `promotion_digest`. `definition_delta` has exactly `kind`,
+`current`, and `proposed`. Unknown keys, a half-present base-case pair, duplicate or
+unsorted `replay_ids`, or a replay shape from another profile invalidates the
+record before digest comparison.
 
 Detection is not permissive fallback. Each profile has exact shape checks and its
-own digest function. A record is valid only when one known profile matches its
-stored bytes, source filename, definition digest, replay identity constraints
-available to that profile, and decision binding.
+own digest function. All structurally applicable profiles are evaluated without
+short-circuiting. A record is valid only when exactly one profile matches its stored
+digest, source filename, definition digest, replay identity constraints available
+to that profile, and decision binding. Zero matches produces
+`INVALID_PERSISTED_PROMOTION`; more than one produces
+`AMBIGUOUS_PROMOTION_SCHEMA`. Neither condition is silently normalized.
 
 New packets use `schema_version: 2` and the expanded replay snapshot. The v2 digest
-includes the selected replay evidence and definition delta. New decisions bind to
-that exact v2 promotion digest.
+uses `stableStringify` over the literal `schema_version: 2` plus the exact
+v1-semantic-expanded projection. Including the version prevents a v2 packet from
+sharing digest semantics with an ambiguous v1 profile. New decisions bind to that
+exact v2 promotion digest.
 
 ### Normalized read result
 
@@ -139,14 +161,21 @@ The read model adds non-persisted compatibility metadata:
   "evidence_schema": "v1-semantic-compact",
   "promotion": {},
   "decision": {},
-  "compatibility": "legacy-valid"
+  "compatibility": "legacy-valid",
+  "replay_evidence": {
+    "source": "replay-store",
+    "limitation": null
+  }
 }
 ```
 
 Legacy replay context may be enriched from the referenced durable replay job only
 after the compact packet validates. Enrichment never changes the promotion digest
-or persisted packet. A missing enrichment source leaves the legacy projection
-readable with an explicit evidence limitation.
+or persisted packet. `replay_evidence.source` is one of `packet`, `replay-store`, or
+`unavailable`. When unavailable, `limitation` is the stable string
+`Referenced replay evidence is unavailable; compact promotion evidence remains
+valid.` Otherwise `limitation` is `null`. The Evaluations UI displays a limitation
+without treating the promotion as corrupt.
 
 ### Partial diagnostics
 
@@ -189,9 +218,13 @@ optional failure is rendered only in the owning destination or a neutral global
 availability notice that makes no claim about artifact counts.
 
 `createDashboardRoots` produces a safe display label by computing the relative
-path from `mainRoot` to `knowledgeRoot`, verifying that the result is confined,
-normalizing separators, and adding a trailing slash. Inventory normally renders
-`knowledge/`. Help continues to render the resolved absolute `knowledge_root` for
+path from the canonical `realpath(mainRoot)` to `realpath(knowledgeRoot)`, verifying
+that the result is confined, normalizing platform separators to `/`, and adding a
+trailing slash. Inventory normally renders `knowledge/`. Identical canonical roots
+render `./`. A lexical or symlink escape fails startup with
+`ROOT_OUTSIDE_REPOSITORY`; a missing root preserves the lexical confinement check
+and surfaces the underlying missing-root diagnostic instead of resolving through a
+different path. Help continues to render the resolved absolute `knowledge_root` for
 operator provenance. Tests use arbitrary roots; no `/Users/<name>/...` literal is
 allowed in production UI or browser fixtures.
 
@@ -212,9 +245,40 @@ deterministically sorted release catalog:
     { "release": "26.07", "target_count": 1, "source_ids": ["cqt-feature-qa"] },
     { "release": "26.08", "target_count": 1, "source_ids": ["cqt-feature-qa"] }
   ],
-  "items": []
+  "items": [
+    {
+      "target_key": "cqt-feature-qa::26.06",
+      "source_id": "cqt-feature-qa",
+      "release": "26.06",
+      "page_id": "1001",
+      "title": "26.06 Feature QA Summary",
+      "state": "changed"
+    },
+    {
+      "target_key": "cqt-feature-qa::26.07",
+      "source_id": "cqt-feature-qa",
+      "release": "26.07",
+      "page_id": "1002",
+      "title": "26.07 Feature QA Summary",
+      "state": "unchanged"
+    },
+    {
+      "target_key": "cqt-feature-qa::26.08",
+      "source_id": "cqt-feature-qa",
+      "release": "26.08",
+      "page_id": "1003",
+      "title": "26.08 Feature QA Summary",
+      "state": "changed"
+    }
+  ]
 }
 ```
+
+`target_count` always equals `items.length`. `target_key` is the unique
+`source_id::release` identity. Items are sorted by `source_id`, then `release`,
+then numeric/string `page_id`, then `title`; releases are sorted by normalized
+release key. `state` is `changed` or `unchanged` relative to the latest completed
+run for that exact target.
 
 The UI selector always begins with `All releases`, followed by every discovered
 release. Selecting a release synchronizes that release for every configured source
@@ -247,13 +311,26 @@ New parent runs use a new schema and persist:
 - `completed_targets` and `total_targets`
 - aggregate writes, downloads, snapshots, blockers, and items
 
+Each target also has one `target_result` with `target_key`, `source_id`, `release`,
+`status`, `snapshot_id`, `counts`, `retry_eligible`, and `resume_eligible`.
+Target-result statuses are `queued`, `running`, `awaiting-review`, `partial`,
+`failed`, or `interrupted`.
+
+Parent aggregation is deterministic: `awaiting-review` only when every target is
+`awaiting-review`; `failed` when every frozen target is `failed`; `partial` when
+terminal results mix success with `partial`, `failed`, or `interrupted`; and
+`interrupted` when execution stops before every frozen target has a terminal result.
+`queued` and `running` are the only active parent states.
+
 Existing runs are never rewritten. A pure read classifier maps:
 
 - legacy `scope: all-configured-sources` to a legacy all-release parent;
 - records with a concrete `source_id` and `release` to release-scoped runs;
 - new records directly from their discriminator.
 
-The default history filter is `All scopes`. No client slice hides records. Each row
+The default history filter is `All scopes`. The API and client return/render the
+complete local ledger; neither applies an implicit limit. Rows are ordered by
+`created_at` descending and then `run_id` descending as a stable tie-breaker. Each row
 shows human-readable scope, source/release target count, timestamp, compact status,
 and write/download summary. Release rows never show `0/0 sources`. The selected
 detail header and retry action use the same classified scope.
@@ -262,19 +339,43 @@ detail header and retry action use the same classified scope.
 
 Synchronization is effect-idempotent, not history-deduplicated:
 
-- every accepted invocation creates a new immutable audit run;
+- every accepted **start** creates a new run directory and immutable `run_id`;
 - targets are sorted deterministically by source ID and release;
 - the same source snapshot and configuration produce identical knowledge and
   artifact digests;
 - a repeated unchanged run reports zero content writes and zero downloads;
 - an all-release run is the deterministic aggregation of the same release-scoped
   child operations;
-- retries retain the logical run ID and add an attempt, processing only eligible
-  failed/interrupted targets;
+- resume/retry is not a new start: it retains the logical `run_id`, freezes the
+  original target set, and adds an attempt journal entry;
 - one mutation lock prevents concurrent sync or evaluation effects.
 
 A second unchanged run that rewrites content, changes resulting digests, downloads
 unchanged bytes, or loses the first run from history violates the contract.
+
+Run state uses the existing crash-recovery pattern: `run.json` is an atomically
+replaced current snapshot, while `events.jsonl` and the `attempts` array are the
+durable audit trail. “Append-only” describes journals and evidence events, not the
+derived `run.json` snapshot.
+
+### Resume and retry contract
+
+Existing endpoints remain:
+
+- `POST /api/sync-runs/:runId/resume` with exact body `{}`;
+- `POST /api/sync-runs/:runId/retry-failed` with exact body `{}`.
+
+Both return HTTP 202 with the updated run snapshot. They never perform fresh
+release discovery and never add a target that was not frozen by the original start.
+Each attempt has exactly `attempt_id`, `mode`, `status`, `started_at`, `ended_at`,
+`error`, and `target_keys`. `mode` is `start`, `resume`, or `retry-failed`.
+
+`resume` is allowed only when the run or at least one target is `interrupted` and
+processes targets whose `resume_eligible` is true. `retry-failed` is allowed only
+for target results in `partial`, `failed`, or `interrupted` with `retry_eligible`
+true. Successful `awaiting-review` targets are carried forward without execution.
+No eligible target returns HTTP 409 `NO_ELIGIBLE_SYNC_TARGETS`. An active run or
+held mutation lock returns HTTP 409 `ACTIVE_SYNC_OPERATION`.
 
 ## Retrieval feedback ledger
 
@@ -285,6 +386,8 @@ New retrieval feedback uses a versioned event with the selected result only:
 ```json
 {
   "schema_version": 2,
+  "request_id": "ecb2e777-58e7-4d9b-b4a2-93d69f627f3f",
+  "event_id": "feedback:ecb2e777-58e7-4d9b-b4a2-93d69f627f3f",
   "action": "feedback",
   "query": "web history",
   "reviewer": "local-operator",
@@ -305,11 +408,56 @@ New retrieval feedback uses a versioned event with the selected result only:
 }
 ```
 
-The server derives the snapshot from the current owned Retrieval result rather than
-trusting arbitrary client fields. The request identifies the query, selected result,
-rank, and digest; the server reruns or validates the owned result context before
-persisting the normalized snapshot. The snapshot is historical evidence and is not
-replaced with live artifact data later.
+The exact write contract is:
+
+```http
+POST /api/retrieval-feedback
+Content-Type: application/json
+```
+
+```json
+{
+  "request_id": "ecb2e777-58e7-4d9b-b4a2-93d69f627f3f",
+  "query": "web history",
+  "limit": 5,
+  "rank": 1,
+  "result_id": "live:domain/example.md",
+  "result_digest": "sha256:...",
+  "reviewer": "local-operator",
+  "note": "Expected the release history guidance first."
+}
+```
+
+No other keys are accepted. `request_id` is a UUID, `query` is 1–2,000 trimmed
+characters, `limit` is one of 3, 5, 10, or 20, `rank` is an integer from 1 through
+`limit`, `reviewer` is 1–128 characters, and `note` is 1–4,000 trimmed characters.
+
+The server deterministically reruns `retrieveInventory` with the submitted query and
+limit, selects `results[rank - 1]`, and verifies both artifact ID and digest. It never
+accepts client-supplied title, score, path, excerpt, category, or matches. A mismatch
+returns HTTP 409 `RETRIEVAL_RESULT_STALE`; the UI retains the note and prompts the
+operator to rerun the query. The validated server result becomes the immutable
+snapshot and is never replaced with live artifact data later.
+
+HTTP 201 returns a normalized `{ disposition: "created", feedback,
+activity_event }`; an idempotent replay returns HTTP 200 with `disposition:
+"existing"` and the same identifiers.
+
+### Exactly-once side effects and recovery
+
+A retrieval-feedback request store uses the existing request-claim pattern. The
+request record binds `request_id` to the canonical effect digest and stable
+`feedback_event_id` plus `activity_event_id`. Under the request mutex:
+
+1. persist or recover the request claim;
+2. append the feedback event idempotently by stable event ID;
+3. append the Activity event idempotently by stable event ID;
+4. mark the request effects complete.
+
+A crash after either append is recovered by the same `request_id`; existing effects
+are detected and only the missing effect is written. Reusing a request ID with a
+different canonical effect returns HTTP 409 `REQUEST_ID_CONFLICT`. This makes
+`Activity exactly once` testable without pretending two JSONL appends are atomic.
 
 Existing events containing `query`, `result_id`, and digest remain visible as
 legacy entries. Their UI explicitly states `Selected-result snapshot was not
@@ -317,8 +465,9 @@ recorded for this legacy feedback`.
 
 ### Read model and placement
 
-`GET /api/retrieval-feedback` returns newest-first normalized entries and any
-record-level diagnostics. Retrieval owns a `retrievalFeedback` state collection.
+`GET /api/retrieval-feedback` returns the complete local ledger, newest first by
+`created_at` and then `event_id`, plus record-level diagnostics. It applies no hidden
+limit; the client applies no slice. Retrieval owns a `retrievalFeedback` state collection.
 After submission, the saved normalized event is inserted immediately and Activity
 is refreshed without navigating away.
 
@@ -343,6 +492,25 @@ The approved layout is the integrated ledger beneath Retrieval results:
 - Retry processes only failed/interrupted eligible targets.
 - Retrieval displays captured historical context even if the live artifact changes.
 - A knowledge display path that escapes `mainRoot` fails closed.
+
+The HTTP and UI outcomes for boundary failures are fixed:
+
+| Condition | HTTP/code | Mutation | UI behavior |
+|---|---|---|---|
+| Sync/evaluation lock held | 409 `ACTIVE_SYNC_OPERATION` | None | Preserve selector/history; show retryable inline error |
+| Release discovery fails | 502 `SYNC_DISCOVERY_FAILED` | No run reserved | Preserve previous scan/history; show source-scoped diagnostic |
+| Discovery returns zero targets | 409 `NO_SYNC_TARGETS` | No run reserved | Disable Sync action and explain that no releases were discovered |
+| Selected release disappears | 409 `STALE_RELEASE_SCOPE` | No run reserved | Retain selection/note and request a rescan |
+| Parent finishes with failed child | Start remains 202; later GET is 200 with `partial` | Successful targets retained | Show failed targets and enable retry when eligible |
+| Sync retry has no eligible target | 409 `NO_ELIGIBLE_SYNC_TARGETS` | None | Keep run detail open; explain why retry is unavailable |
+| Feedback field/size is invalid | 400 `INVALID_RETRIEVAL_FEEDBACK` | None | Keep dialog note and focus the invalid field |
+| Feedback result no longer matches | 409 `RETRIEVAL_RESULT_STALE` | None | Keep note; prompt operator to rerun query |
+| Feedback request ID conflicts | 409 `REQUEST_ID_CONFLICT` | None | Keep note and report the conflict |
+| One feedback ledger record is invalid | GET remains 200 with diagnostic | None | Valid entries render; diagnostic is scoped to Retrieval |
+
+All query, note, title, path, excerpt, match, release, and diagnostic strings are
+rendered through the existing HTML escaping boundary. The server stores at most 240
+characters of normalized result excerpt and only server-derived match fields/tokens.
 
 ## UX details
 
@@ -392,6 +560,8 @@ TDD is mandatory for each behavior change.
 
 - Prove the server persists the agreed selected-result snapshot and rejects a stale
   digest or unowned rank.
+- Prove request replay recovers each partial-write boundary without duplicate
+  feedback or Activity events, and conflicting effects return 409.
 - Prove the normalized ledger reads both v2 and legacy events.
 - Prove submission updates Retrieval immediately and Activity exactly once.
 - Prove reload preserves the ledger and historical snapshot.
@@ -412,6 +582,21 @@ The final gate runs the focused dashboard unit tests, full `npm test`, and the
 changed browser suites. A passing unit suite does not replace visual inspection of
 the captured desktop and mobile screenshots.
 
+## Goal traceability
+
+| Goal | Owning unit | Public boundary | Acceptance evidence |
+|---|---|---|---|
+| Read valid historical promotions | Promotion profile validator and reader | `GET /api/evaluation-promotions` | Byte-faithful v1 profile tests; authoritative-style endpoint returns 200 |
+| Reject tampered evidence without hiding siblings | Promotion reader diagnostics | Evaluation promotions response envelope | One-byte mutation fixture plus mixed valid/invalid list test |
+| Keep Inventory counts truthful | Dashboard jobs availability reducer | Required artifacts load and optional job states | Independent optional-failure controller and browser tests |
+| Remove user-specific Inventory path | Dashboard roots/display-path helper | Summary roots read model and Inventory copy | Arbitrary-root, symlink-confinement, and literal-scan tests |
+| List and sync one or all releases | Discovery target normalizer and scope filter | `GET /api/sync-scan`, `POST /api/sync-runs` | Multi-source/release contract tests and selector browser flow |
+| Preserve complete truthful history | Sync run classifier and renderer | `GET /api/sync-runs` | Five-record mixed legacy/new fixture with row-count and label assertions |
+| Guarantee effect-idempotent sync | Sync executor and target result aggregation | Start, run detail, retry endpoints | Consecutive unchanged-run digest/write/download assertions |
+| Retain selected retrieval result context | Retrieval feedback request store and normalizer | GET/POST `/api/retrieval-feedback` | Snapshot, stale-result, reload, and legacy-entry tests |
+| Mirror feedback to Activity exactly once | Request recovery and journey journal | POST response plus `GET /api/journey` | Crash-boundary recovery matrix and duplicate-event assertions |
+| Verify usable responsive UI | Sync/Retrieval renderers and scoped CSS | Browser routes and controls | Desktop/mobile screenshots plus interaction and accessibility checks |
+
 ## Delivery shape
 
 Implementation should be staged so each milestone is independently reviewable:
@@ -421,4 +606,3 @@ Implementation should be staged so each milestone is independently reviewable:
 3. release discovery, scope contracts, run classification, and idempotence;
 4. integrated Retrieval feedback ledger;
 5. browser verification, documentation, and regression closure.
-
