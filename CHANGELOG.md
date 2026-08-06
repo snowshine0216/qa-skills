@@ -1,3 +1,11 @@
+## [0.16.37.0] - 2026-08-06
+
+### Fixed
+
+- **Knowledge dashboard regression recovery evidence.** Reconciled the historical
+  Stage 5 handoff, recorded its merged state and post-merge recheck, and
+  preserved fresh Home, Glossary, all-source sync, responsive, and API evidence.
+
 ## [0.16.36.0] - 2026-08-06
 
 ### Fixed
