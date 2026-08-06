@@ -130,7 +130,7 @@ const appendAttempt = async (root, promotion, phases = ['prepared', 'worktree-wr
     promotion_id: promotion.promotion_id, promotion_digest: promotion.promotion_digest,
     canonical_target_root: canonicalTargetRoot, branch: 'feature/reconcile-dashboard',
     target_file: join(canonicalTargetRoot, targetRelativeFile),
-    base_digest: digest('4'), resulting_digest: digest('5'),
+    base_digest: digest('4'), original_digest: digest('4'), resulting_digest: digest('5'),
     resulting_definition_digest: promotion.definition_digest,
     ...overrides,
   }

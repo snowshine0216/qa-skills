@@ -42,7 +42,8 @@ const appendCompleteApplyAttempt = async promotion => {
     promotion_id: promotion.promotion_id, promotion_digest: promotion.promotion_digest,
     canonical_target_root: targetRoot, branch: 'feature/dashboard-route-reconcile',
     target_file: join(targetRoot, 'skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/cases/phase0-retrieval.json'),
-    base_digest: `sha256:${'4'.repeat(64)}`, resulting_digest: `sha256:${'5'.repeat(64)}`,
+    base_digest: `sha256:${'4'.repeat(64)}`, original_digest: `sha256:${'4'.repeat(64)}`,
+    resulting_digest: `sha256:${'5'.repeat(64)}`,
     resulting_definition_digest: promotion.definition_digest,
   }
   const attempt = await createEvaluationPromotionApplyAttempt({ stateRoot: canonicalStateRoot, prepared })
