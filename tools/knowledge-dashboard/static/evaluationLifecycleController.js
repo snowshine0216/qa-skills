@@ -49,6 +49,7 @@ export const createEvaluationLifecycleController = ({
   })
   const catalogs = async () => {
     const [drafts, replays, promotions] = await Promise.all([api.evaluationDrafts(), api.evaluationReplays(), api.evaluationPromotions()])
+    if (replays.jobs.some(job => job.request_id === replayRequest?.body.request_id)) replayRequest = null
     return { drafts: drafts.drafts, replays: replays.jobs, promotions: promotions.promotions }
   }
   const lifecycle = async (dossier, values = {}) => ({
@@ -135,8 +136,8 @@ export const createEvaluationLifecycleController = ({
     if (!stillCurrent(instanceId)) return null
     return waitForReplay(runId, instanceId, startedAt, Math.min(delayMs * 2, polling.maxDelayMs))
   }
-  const requestForReplay = intent => {
-    replayRequest = requestForIntent(replayRequest, intent, intent, randomUUID)
+  const requestForReplay = (intent, instanceId) => {
+    replayRequest = requestForIntent(replayRequest, { instanceId, intent }, intent, randomUUID)
     return replayRequest
   }
   const replay = async button => {
@@ -145,7 +146,7 @@ export const createEvaluationLifecycleController = ({
     const intent = origin === 'draft'
       ? { definition_origin: 'draft', draft_id: button.dataset.draftId }
       : { definition_origin: 'governed', case_id: button.dataset.caseId }
-    const request = requestForReplay(intent)
+    const request = requestForReplay(intent, modal.instanceId)
     patch({ pendingAction: `replay:${origin}`, error: '' })
     try {
       const started = await api.replayEvaluation(request.body)

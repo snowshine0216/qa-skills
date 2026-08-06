@@ -263,6 +263,51 @@ describe('evaluation lifecycle async modal ownership', () => {
     expect(randomUUID).toHaveBeenCalledTimes(3)
   })
 
+  it('renews replay request identity after the lifecycle modal closes and reopens', async () => {
+    const randomUUID = vi.fn()
+      .mockReturnValueOnce('request-first-modal')
+      .mockReturnValueOnce('request-reopened-modal')
+    const replayEvaluation = vi.fn(async () => { throw new Error('transport unavailable') })
+    const subject = harness({ modal: lifecycle(), api: { replayEvaluation }, randomUUID })
+    const button = { dataset: { origin: 'governed', caseId: 'P0-instance-guard' } }
+
+    await subject.controller.replay(button)
+    subject.replace(null)
+    subject.replace(lifecycle({ instanceId: 'instance-2' }))
+    await subject.controller.replay(button)
+
+    expect(replayEvaluation.mock.calls.map(([body]) => body.request_id))
+      .toEqual(['request-first-modal', 'request-reopened-modal'])
+  })
+
+  it('renews replay request identity after a refreshed catalog observes its durable result', async () => {
+    const randomUUID = vi.fn()
+      .mockReturnValueOnce('request-uncertain')
+      .mockReturnValueOnce('promotion-request')
+      .mockReturnValueOnce('request-after-refresh')
+    const replayEvaluation = vi.fn(async () => { throw new Error('transport unavailable') })
+    const subject = harness({
+      modal: lifecycle(), randomUUID,
+      api: {
+        replayEvaluation,
+        promoteEvaluationDraft: async () => ({}),
+        evaluationDrafts: async () => ({ drafts: [] }),
+        evaluationReplays: async () => ({
+          jobs: [{ run_id: 'run-observed', request_id: 'request-uncertain', status: 'completed' }],
+        }),
+        evaluationPromotions: async () => ({ promotions: [] }),
+      },
+    })
+    const button = { dataset: { origin: 'governed', caseId: 'P0-instance-guard' } }
+
+    await subject.controller.replay(button)
+    await subject.controller.promote({ dataset: { draftId: 'draft-1' } })
+    await subject.controller.replay(button)
+
+    expect(replayEvaluation.mock.calls.map(([body]) => body.request_id))
+      .toEqual(['request-uncertain', 'request-after-refresh'])
+  })
+
   it('backs off replay polling and reports an actionable deadline', async () => {
     vi.useFakeTimers()
     vi.setSystemTime(new Date(0))
