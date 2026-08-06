@@ -114,13 +114,27 @@ const boardCount = (ctx, view, shown) => filtersActive(ctx)
   : view.totals.feature_keys + ' feature keys · ' + view.totals.features + ' skill×feature tracks · '
     + view.totals.runs + ' runs listed · ' + view.totals.population + ' in the metrics population'
 
+// Eight declared tracks, one per header — the bounded-table contract
+// tables.css already established for run-detail tables (design §3.1). Before
+// this, the table had no `colgroup` at all: the Skills cell's badges sized
+// the column to fit themselves, and Runs/Population/Status/Notes/Gate were
+// pushed outside the viewport. `table-layout:fixed` with an explicit track
+// per column makes every column's width a fact about the table, not a
+// consequence of whatever the longest Skills cell happens to contain.
+const l0Colgroup = (ctx) => el(ctx, 'colgroup', {}, [
+  el(ctx, 'col', { cls: 'col-dot' }), el(ctx, 'col', { cls: 'col-feature' }), el(ctx, 'col', { cls: 'col-skills' }),
+  el(ctx, 'col', { cls: 'col-runs' }), el(ctx, 'col', { cls: 'col-population' }), el(ctx, 'col', { cls: 'col-status' }),
+  el(ctx, 'col', { cls: 'col-notes' }), el(ctx, 'col', { cls: 'col-gate' }),
+])
+
 const featureTable = (ctx, view, shown, body) => shown.length === 0 ? el(ctx, 'div', { cls: 'callout amber' }, [
   el(ctx, 'b', { text: 'No feature matches these filters. ' }),
   'The board holds ' + view.totals.feature_keys + ' feature keys and ' + view.totals.runs
   + ' runs — this is a filtered view, not an empty tree.',
-]) : el(ctx, 'div', { cls: 'tbl-wrap' }, [el(ctx, 'table', {}, [
+]) : el(ctx, 'div', { cls: 'tbl-wrap' }, [el(ctx, 'table', { cls: 'bounded-table l0-table' }, [
+  l0Colgroup(ctx),
   el(ctx, 'thead', {}, [el(ctx, 'tr', {}, [
-    el(ctx, 'th', { style: 'width:20px' }), el(ctx, 'th', { text: 'Feature' }), el(ctx, 'th', { text: 'Skills' }),
+    el(ctx, 'th', {}), el(ctx, 'th', { text: 'Feature' }), el(ctx, 'th', { text: 'Skills' }),
     el(ctx, 'th', { cls: 'num', text: 'Runs' }), el(ctx, 'th', { cls: 'num', text: 'Population' }),
     el(ctx, 'th', { text: 'Status' }), el(ctx, 'th', { text: 'Notes' }), el(ctx, 'th', { text: 'Gate' }),
   ])]), body,

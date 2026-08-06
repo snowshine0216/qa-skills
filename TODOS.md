@@ -1,5 +1,15 @@
 # TODOS
 
+## Phase 5a Stage 2 follow-ups (v0.16.30.0)
+
+- [ ] **Tighten lens hydration evidence rule to applicable rows only** if product wants parity with design §3.4 (current fail-closed requires evidence even when `applicable=no`).
+- [ ] **Stage 3 must wire seed archival intentionally** — do not re-add seed keys to generic `reviewRoundPaths` without phase gating.
+
+## Run-dashboard Stage 1 follow-ups (v0.16.29.0)
+
+- [ ] **Log confine/hash I/O failures distinctly from missing files.** `confineExistingFile` / `sha256ExistingFile` currently collapse `EACCES`/`EMFILE`/oversize into null decoration with no server log, so operators cannot tell deleted bytes from permission errors.
+- [ ] **Surface integrity drift for relocated opens when decoration SHA is stale.** L3 skips hash compare for relocated rows and may miss post-load tampering relative to stamped `served_sha256`.
+
 ## Knowledge inventory Golden Plans follow-ups (v0.16.28.0)
 
 - [ ] **Reconcile Golden exact-reference registrations when corpus files change at runtime.** The catalog rereads manifests and components per request, while the confined reference registry is built at server startup; either snapshot both surfaces consistently or refresh registrations atomically so newly added/moved components do not produce a detail link that returns 404 and removed components do not remain readable until restart.

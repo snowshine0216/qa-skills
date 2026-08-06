@@ -21,6 +21,8 @@ const cases = [
   ['context/validator_feedback_phase5a_BCIN-8194.md', expected('phase5a', 'diagnostic')],
   ['coverage_preservation_audit_phase6_r1.json', expected('phase6', 'diagnostic')],
   ['coverage_preservation_audit_phase6_r2.json', expected('phase6', 'diagnostic')],
+  ['seeds/phase5a_review_r1.md', expected('phase5a', 'supporting')],
+  ['seeds/phase5a_review_r1.json', expected('phase5a', 'supporting')],
   ['halt_phase5a.md', expected('phase5a', 'diagnostic')],
   ['halt_phase7.md', expected('phase7', 'diagnostic')],
   ['improvement_suggestions.md', expected('phase7')],
@@ -83,8 +85,8 @@ describe('classifyQpoArtifact', () => {
     expect(classifyQpoArtifact({ relPath, metadata: metadataFor(relPath) })).toMatchObject(shape)
   })
 
-  it('classifies all 66 formerly undeclared BCIN-8194 paths', () => {
-    expect(archivedInventory).toHaveLength(66)
+  it('classifies all 68 formerly undeclared BCIN-8194 paths', () => {
+    expect(archivedInventory).toHaveLength(68)
     expect(archivedInventory.filter(([relPath]) => !classifyQpoArtifact({
       relPath,
       metadata: metadataFor(relPath),
@@ -121,7 +123,19 @@ describe('classifyQpoArtifact', () => {
   it('preserves phase5a attempt numbers without treating phase6 internal rounds as attempts', () => {
     expect(classifyQpoArtifact({ relPath: 'logs/phase5a-r2.log' })).toMatchObject({ attempt: 2 })
     expect(classifyQpoArtifact({ relPath: 'coverage_preservation_audit_phase5a_r1.json' })).toMatchObject({ attempt: 1 })
+    expect(classifyQpoArtifact({ relPath: 'seeds/phase5a_review_r2.md' })).toMatchObject({ attempt: 2 })
+    expect(classifyQpoArtifact({ relPath: 'seeds/phase5a_review_r3.json' })).toMatchObject({ attempt: 3 })
     expect(classifyQpoArtifact({ relPath: 'coverage_preservation_audit_phase6_r2.json' })).not.toHaveProperty('attempt')
+  })
+
+  it('keeps phase5a seed paths outside context-audit inputs', () => {
+    const md = classifyQpoArtifact({ relPath: 'seeds/phase5a_review_r1.md' })
+    const json = classifyQpoArtifact({ relPath: 'seeds/phase5a_review_r1.json' })
+    expect(md).toMatchObject({ owner: 'phase5a', role: 'supporting', direction: 'out' })
+    expect(json).toMatchObject({ owner: 'phase5a', role: 'supporting', direction: 'out' })
+    expect(md.reason).toMatch(/review seed/i)
+    expect('seeds/phase5a_review_r1.md'.startsWith('context/')).toBe(false)
+    expect(classifyQpoArtifact({ relPath: 'context/seeds/phase5a_review_r1.md' })).toBeNull()
   })
 
   it.each(['../trace.jsonl', '/tmp/trace.jsonl', 'context/../../trace.jsonl', 'unknown.bin'])(

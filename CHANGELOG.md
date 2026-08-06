@@ -1,3 +1,31 @@
+## [0.16.30.0] - 2026-08-06
+
+### Added
+
+- **Phase 5a review-seed contracts.** Deterministic mechanical seed model, Markdown/JSON manifest digests, immutable `seeds/phase5a_review_rN.{md,json}` storage outside `context/`, and strict hydration validation that rejects incomplete or sentinel judgments without granting semantic credit.
+- **Seed ownership classification.** Seed paths register as phase 5a orchestrator supporting artifacts and stay outside reviewer-authored context audit inputs.
+
+### Fixed
+
+- **Generic review round paths no longer carry Phase 5a seed keys.** `resolvePhase5aSeedPaths` remains the Stage 2 API so `Object.values(paths)` archival cannot relocate seeds on non-5a failures.
+
+## [0.16.29.0] - 2026-08-06
+
+### Added
+
+- **Run-dashboard L0 feature table uses eight bounded column tracks.** Skills wrap naturally instead of shoving Runs/Population/Status/Notes/Gate off-screen.
+- **Artifact rows expose identity vs served provenance.** Decorated ledger fields `identity_path`, `identity_sha256`, `open_path`, `served_path`, and `served_sha256` keep annotation keys on the canonical identity while L3 opens confined relocated bytes.
+
+### Changed
+
+- **Local artifact viewer serves credential-bearing files raw.** Confined in-run bytes (including `coverage_spine.json`) return HTTP 200 with `nosniff` and `no-store`; the `SENSITIVE_ARTIFACT` content scan is removed for the loopback dashboard.
+
+### Fixed
+
+- **Canonical relocated/rejected artifacts open their physical bytes.** Server-edge `open_path` decoration re-confines relocation targets; dangling or outside-run targets render as non-links instead of 404 fallbacks.
+- **`/api/run` no longer eagerly hashes every openable artifact.** Same-file opens reuse `identity_sha256`; only distinct relocated paths are hashed for `served_sha256`.
+- **Mobile L0 headers stay word-legible.** Header cells keep normal word breaks while `.tbl-wrap` owns horizontal overflow at narrow viewports.
+
 ## [0.16.28.0] - 2026-08-06
 
 ### Added

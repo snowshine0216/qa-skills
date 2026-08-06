@@ -48,6 +48,7 @@ const pathRules = [
   [/^context\/validator_feedback_phase5a_[^/]+\.md$/, 'phase5a', 'diagnostic', 'phase5a validator feedback'],
   [/^coverage_preservation_audit_phase5a_r\d+\.json(?:\.rejected-.+)?$/, 'phase5a', 'diagnostic', 'phase5a coverage preservation audit'],
   [/^coverage_preservation_audit_phase6_r\d+\.json$/, 'phase6', 'diagnostic', 'phase6 coverage preservation audit'],
+  [/^seeds\/phase5a_review_r\d+\.(?:md|json)(?:\.rejected-.+)?$/, 'phase5a', 'supporting', 'phase5a review seed'],
   [/^(?:context\/)?(?:review_delta|review_notes)_[^/]+_phase5a_r\d+\.md(?:\.rejected-.+)?$/, 'phase5a', 'material', 'phase5a review artifact'],
   [/^(?:drafts\/)?qa_plan_phase5a_r\d+\.md(?:\.rejected-.+)?$/, 'phase5a', 'material', 'phase5a draft artifact'],
   [/^phase5a_(?:review|refactor)_output_r\d+\.md(?:\.rejected-.+)?$/, 'phase5a', 'material', 'phase5a review loop output'],

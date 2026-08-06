@@ -14,6 +14,15 @@ import { parseDeferredCoverage, evaluateRiskTraceabilityLedger } from '../risk/r
 
 export const RISK_TRACEABILITY_AUDIT_HEADING = '## Risk Traceability Audit'
 
+export const RISK_AUDIT_COVERAGES = Object.freeze(['direct', 'partial', 'deferred', 'none'])
+
+export const RISK_AUDIT_DISPOSITIONS = Object.freeze([
+  'pass',
+  'rewrite_required',
+  'deferred',
+  'out_of_scope',
+])
+
 // Reviewer evidence is separate from implementer output: when the risk
 // machinery is live, the phase-5a review notes MUST carry the audit section
 // (the reviewer re-derives coverage; the mechanical rows are cross-checked

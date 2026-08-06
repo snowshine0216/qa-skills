@@ -10,6 +10,8 @@ import { normalizeContent } from '../qaPlanGrammar/qaPlanSectionGrammar.mjs';
 import { extractRowsForSection } from '../qaPlanGrammar/qaPlanTableGrammar.mjs';
 import { CANONICAL_TOP_LAYERS } from '../layeringContracts/canonicalLayeringConstants.mjs';
 
+export const SECTION_CHECKLIST_STATUSES = Object.freeze(['pass', 'fail', 'n/a']);
+
 function validateBlockingFindingsRewritePairing(content) {
   const failures = [];
   const blockingRows = extractRowsForSection(content, '## Blocking Findings', 5).map((cells) => ({
