@@ -96,4 +96,16 @@ describe('dashboard startup', () => {
     expect(document.querySelector('[data-action="retry-diagnostics"]')).toBeNull()
     expect(attempts).toBe(2)
   })
+
+  it('updates the loaded dashboard when the browser hash changes to glossary', async () => {
+    window.location.hash = '#/inventory'
+    await loadApp(apiFixture())
+
+    await vi.waitFor(() => expect(document.querySelector('#knowledge-ops-console')?.textContent).toContain('Inventory article'))
+
+    window.location.hash = '#/glossary'
+
+    await vi.waitFor(() => expect(document.querySelector('#knowledge-ops-console h1')?.textContent).toBe('Company glossary'))
+    expect(sessionStorage.getItem('knowledge-ops-view')).toBe('glossary')
+  })
 })

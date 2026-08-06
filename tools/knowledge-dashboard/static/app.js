@@ -23,9 +23,20 @@ const draw = () => {
   node.innerHTML = render(state)
 }
 const transition = patch => { state = { ...state, ...patch }; draw() }
-const persistView = view => {
+const persistView = (view, updateHash = true) => {
   sessionStorage.setItem('knowledge-ops-view', view)
-  if (globalThis.location) globalThis.location.hash = `/${view}`
+  if (updateHash && globalThis.location) globalThis.location.hash = `/${view}`
+}
+const handleHashChange = () => {
+  const view = routeFromHash(globalThis.location?.hash)
+  if (!view) return
+  persistView(view, false)
+  if (view === state.view) return
+  goldenPlanRequestId += 1
+  goldenComponentRequestId += 1
+  evaluationLifecycleController.invalidateLifecycleOpen()
+  state = { ...state, view }
+  draw()
 }
 const restoreInput = ({ id, selectionStart, selectionEnd }) => {
   const input = document.querySelector(`#${id}`)
@@ -57,6 +68,8 @@ const evaluationLifecycleController = createEvaluationLifecycleController({
 const jobsController = createDashboardJobsController({ api, getState: () => state, setState: next => { state = next }, draw })
 const governanceController = createGovernanceController({ api, getState: () => state, setState: next => { state = next }, draw, document })
 const GOLDEN_COMPONENT_PREVIEW_LIMIT = 512 * 1024
+
+globalThis.addEventListener('hashchange', handleHashChange)
 
 const openLoadedModal = (triggerId, modal) => {
   const trigger = document.getElementById(triggerId)
