@@ -32,6 +32,7 @@ describe('dashboard root authority', () => {
 
   it.each([
     ['/repo/main', '/repo/main/knowledge', 'knowledge/'],
+    ['/repo/main', '/repo/main/..knowledge', '..knowledge/'],
     ['/repo/main', '/repo/main', './'],
     ['/repo/main', '/repo/main/missing-knowledge', 'missing-knowledge/'],
   ])('renders a portable confined display root for arbitrary paths', (mainRoot, knowledgeRoot, expected) => {

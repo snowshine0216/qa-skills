@@ -17,6 +17,7 @@ const optionalResponseValidators = Object.freeze({
   glossary: value => normalizeGlossary(value) !== null,
 })
 const OPTIONAL_JOBS = Object.freeze(['summary', 'releases', 'evaluationPromotions', 'glossary'])
+const availabilityMap = states => Object.freeze(Object.fromEntries(OPTIONAL_JOBS.map(job => [job, states[job] ?? 'available'])))
 export const selectCurrentRetrievalRun = runs => runs.find(run => run.current_retrieval === true && run.suite === 'retrieval-all')
   ?? runs.find(run => run.current_retrieval === true)
   ?? null
@@ -89,11 +90,11 @@ export const createDashboardJobsController = ({
       ? promotionDiagnostics(values.evaluationPromotions)
       : current.evaluationPromotionDiagnostics ?? []
     const glossary = normalizeGlossary(values.glossary) ?? current.glossary ?? { entries: [] }
-    const availability = Object.fromEntries(OPTIONAL_JOBS.map(job => {
+    const availability = availabilityMap(Object.fromEntries(OPTIONAL_JOBS.map(job => {
       const result = results.find(candidate => candidate.job === job)
       const degraded = Boolean(result?.diagnostic) || (job === 'evaluationPromotions' && evaluationPromotionDiagnostics.length > 0)
       return [job, degraded ? 'degraded' : 'available']
-    }))
+    })))
     return {
       summary,
       release: releases.releases?.[0] ?? null,
@@ -161,7 +162,7 @@ export const createDashboardJobsController = ({
       journey: journey.events, syncScan, page: current.release?.pages?.[0] ?? null, syncRuns: syncRuns.runs,
       sync, selectedSync: syncRuns.runs[0] ?? null,
       inventoryConfidence: 'complete',
-      availability: current.availability ?? Object.fromEntries(OPTIONAL_JOBS.map(job => [job, 'available'])),
+      availability: availabilityMap(current.availability ?? {}),
     }
     succeed(SOURCES.load, requiredState)
     readOptional(Object.keys(optionalOperations)).then(optional => {

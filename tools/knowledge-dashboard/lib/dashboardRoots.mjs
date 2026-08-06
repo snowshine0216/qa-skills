@@ -1,5 +1,5 @@
 import { existsSync, realpathSync } from 'node:fs'
-import { isAbsolute, join, relative, resolve } from 'node:path'
+import { isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { resolveMainWorktreeRoot } from '../../../lib/env.mjs'
 import { buildAuthoritativeOutputRoot, resolveAuthoritativeOutputPath } from '../../../lib/output.mjs'
 
@@ -12,7 +12,7 @@ const canonicalPath = path => existsSync(path) ? realpathSync(path) : path
 
 export const isConfinedPath = (root, candidate) => {
   const offset = relative(root, candidate)
-  return !offset.startsWith('..') && !isAbsolute(offset)
+  return offset !== '..' && !offset.startsWith(`..${sep}`) && !isAbsolute(offset)
 }
 
 export const knowledgeDisplayRoot = (mainRoot, knowledgeRoot) => {

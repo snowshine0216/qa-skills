@@ -65,6 +65,7 @@ describe('dashboard jobs loading', () => {
 
     const loading = controller.load()
     await vi.waitFor(() => expect(context.getState().artifacts).toMatchObject([{ artifact_id: 'article-1' }]))
+    expect(Object.isFrozen(context.getState().availability)).toBe(true)
     await loading
     expect(context.getState().artifacts).toEqual([{ artifact_id: 'article-1', category: 'domain', status: 'processed' }])
 
@@ -74,6 +75,7 @@ describe('dashboard jobs loading', () => {
       diagnostics: [],
       inventoryConfidence: 'complete',
     }))
+    expect(Object.isFrozen(context.getState().availability)).toBe(true)
   })
 
   it('keeps inventory and a safe glossary fallback when glossary is malformed, then recovers on retry', async () => {
