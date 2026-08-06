@@ -1,3 +1,35 @@
+## [0.16.33.0] - 2026-08-06
+
+### Added
+
+- **Guarded promotion apply.** Approved evaluation promotions now require an
+  explicit, crash-safe CLI invocation against a named non-protected feature
+  worktree, with append-only attempt and Activity audit evidence.
+- **Truthful lifecycle reconciliation.** Approval remains pending apply,
+  completed feature-worktree writes remain non-authoritative, and Active is
+  derived only after the governed digest is observed in the authoritative suite.
+- **Dedicated Golden Plans destination.** Golden reference plans are separated
+  from retrieval evaluation; comparison results remain intentionally unavailable
+  until a real Golden-versus-backtest comparator exists.
+
+### Changed
+
+- **All-status artifact feedback and review preview.** Feedback is digest-bound
+  and status-preserving for every artifact status, while `needs-review` shows
+  proposed/promoted content for inspection.
+
+### Fixed
+
+- **Accessibility and responsive hardening.** Final keyboard, focus,
+  reduced-motion, theme, mobile-overflow, and Golden Plan affordance coverage is
+  preserved with verified Stage 5 evidence.
+
+### Notes
+
+- Curated Stage 5 evidence is retained under
+  `docs/stage-evidence/knowledge-dashboard-workflow-s5/`; its checksums cover
+  the final visual and interaction matrix.
+
 ## [0.16.32.0] - 2026-08-06
 
 ### Added

@@ -1,6 +1,6 @@
 # QA knowledge inventory dashboard
 
-This dashboard is the local Knowledge Ops console for the complete repository knowledge inventory, all-source synchronization, governed review, explicit evaluation cases, free-form retrieval, and append-only activity. The five destinations are **Inventory**, **Sync**, **Evaluations**, **Retrieval lab**, and **Activity**. Help explains where each output comes from and what the console can and cannot mutate. The default theme is dark; the icon-only theme control preserves an explicit light preference.
+This dashboard is the local Knowledge Ops console for the complete repository knowledge inventory, all-source synchronization, governed review, explicit evaluation cases, free-form retrieval, Golden Plan reference inspection, and append-only activity. The six destinations are **Inventory**, **Sync**, **Evaluations**, **Golden Plans**, **Retrieval lab**, and **Activity**; there is no Summary tab. Help explains where each output comes from and what the console can and cannot mutate. The default theme is dark; the icon-only theme control preserves an explicit light preference.
 
 ## Prerequisites
 
@@ -96,14 +96,19 @@ Use the consolidated console together:
 - **Inventory** lists every operator artifact under the configured knowledge root, independently of sync state. Search and filters cover processing status, type, source, and deterministic sort order. System files are excluded by default; the adjacent tooltip explains exactly what changes when they are included.
 - Selecting any row opens a focused, keyboard-trapped detail window. Every reference opens its exact source content in the same window stack, including manifests and evaluation JSON.
 - Reviewable knowledge exposes digest-bound **approve**, **reject**, and **request changes** controls in the detail window. Request changes requires an explanation and can be retracted. System and processed files never show governance controls.
+- Every artifact status accepts digest-bound feedback, including processed,
+  rejected, draft, system, unknown, and `needs-review`. Feedback appends an
+  audit event and never changes the artifact or governance status. A
+  `needs-review` artifact includes its proposed/promoted content preview so the
+  operator can inspect the candidate before submitting feedback or a decision.
 - **Sync** combines scan, all-source execution, history, item status, diagnosis, and retry controls. Selecting a run or item opens persistent details; it never substitutes a toast for diagnostics.
 - **Activity** replaces the old Journey/Feedback split with chronological sync, review, evaluation, retraction, and retrieval-feedback events.
 
-An **approve**, **reject**, request-changes, retraction, or feedback action appends a digest-bound journal event. It does **not publish** or apply content. Domain and operational application remains owned by `strategy-knowledge`; cross-functional application remains owned by `qa-plan-gap-miner`; golden admission uses its separate governed baseline flow. Domain knowledge previews show the normalized domain-knowledge format rather than embedding the original QA plan.
+An **approve**, **reject**, request-changes, retraction, or feedback action appends a digest-bound, append-only journal event. It does **not publish** or apply content, and it does not mutate status as a side effect. Domain and operational application remains owned by `strategy-knowledge`; cross-functional application remains owned by `qa-plan-gap-miner`; golden admission uses its separate governed baseline flow. Domain knowledge previews show the normalized domain-knowledge format rather than embedding the original QA plan.
 
 ## Run optional evaluation
 
-In the dashboard, open **Evaluations**. All suites and cases are visible without a dropdown. Each case row shows its exact query, expected result, dataset, cutoff, required positives, hard negatives, criteria, snapshot, and latest result. Opening a case shows the complete dossier and direct source bodies; exact JSON and golden components open in the shared reference viewer. **Add evaluation case** and **Edit as draft** save disabled drafts and never imply that a draft will run automatically. **Run evaluation** creates a unique offline/network-denied run, confines output to main output, persists progress, and refreshes history when complete.
+In the dashboard, open **Evaluations**. All retrieval suites and cases are visible without a dropdown. Each case row shows its exact query, expected result, dataset, cutoff, required positives, hard negatives, criteria, snapshot, and latest result. Opening a case shows the complete dossier and direct source bodies. **Add evaluation case** and **Edit as draft** save inactive drafts; a replay persists exact-draft evidence and no saved draft runs automatically. A matching replay may be proposed and approved, but approval remains `pending-apply` until an explicit guarded CLI invocation succeeds. **Run evaluation** creates a unique offline/network-denied run, confines output to main output, persists progress, and refreshes history when complete.
 
 Suites:
 
@@ -118,7 +123,55 @@ The direct CLI uses the same benchmark. `--output` is optional and, when supplie
 bash skills/strategy-knowledge/scripts/run.sh evaluate-corpus --offline --suite all
 ```
 
-Every completed run contains `result.json`, `result-digest.txt`, `eval-report.md`, `eval-report.html`, and `traces/`. Golden cases link directly to the source tree, coverage obligations, and reference plan. **Retrieval lab** accepts any operator query and returns deterministic ranked artifacts from the eligible knowledge inventory; it is not limited to predefined evaluation cases. Contextual feedback requires an explanation, appends an Activity event, and does not silently edit knowledge or ranking.
+Every completed run contains `result.json`, `result-digest.txt`, `eval-report.md`, `eval-report.html`, and `traces/`. **Golden Plans** is a dedicated, non-retrieval destination for Golden reference plans, their source hierarchy, components, and intended backtest use. Its comparison result is intentionally unavailable until a real comparator exists; it is not a retrieval evaluation result. **Retrieval lab** accepts any operator query and returns deterministic ranked artifacts from the eligible knowledge inventory; it is not limited to predefined evaluation cases. Contextual feedback requires an explanation, appends an Activity event, and does not silently edit knowledge or ranking.
+
+## Apply an approved evaluation promotion
+
+Approval is review evidence, not an authoritative content change. The dashboard
+renders this exact command shape only after an approved promotion; replace the
+feature-worktree placeholder deliberately rather than applying from the main
+or a protected checkout:
+
+```bash
+node skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/scripts/apply-evaluation-promotion.mjs \
+  --state-root /absolute/authoritative-dashboard-state \
+  --promotion <promotion-id> \
+  --repo-root /absolute/non-protected-feature-worktree
+```
+
+All three flags are required exactly once. The command writes exactly one JSON
+object to stdout. Successful examples have this shape:
+
+```json
+{"ok":true,"status":"applied-to-worktree","attempt_id":"apply-…","target_file":"…","resulting_digest":"sha256:…"}
+```
+
+An idempotent retry reports `"status":"already-applied"`. A classified failure
+has this shape and uses only safe details:
+
+```json
+{"ok":false,"error":{"code":"APPLY_IN_PROGRESS","message":"…","retryable":true,"details":{}}}
+```
+
+| Exit code | Meaning |
+|---:|---|
+| 0 | Applied to the named feature worktree or idempotently reconciled. |
+| 1 | Usage or invalid promotion input. |
+| 2 | Unsafe target: protected branch, detached checkout, or invalid/confined path. |
+| 3 | Domain, ownership, terminal, or write conflict. |
+| 4 | Filesystem or state persistence failure; inspect the classified JSON and retry only when it is retryable. |
+
+The CLI refuses protected branches (`main`, `master`, and release `m` branches)
+and detached, bare, nested, symlinked, escaped, or otherwise unconfined
+worktrees. It writes a crash-safe, append-only attempt journal and reconciles a
+stable Activity event; it never truncates the governed file in place. If a
+durable attempt is incomplete, use the dashboard's recovery guidance to rerun
+the same command against the recorded original canonical feature-worktree root.
+Do not substitute the main checkout or infer an alternate target.
+
+An `applied-to-worktree` result is not Active. The dashboard labels it as
+non-authoritative until the proposed governed digest is observed in the
+authoritative governed suite; only that observation derives Active.
 
 Historical imported runs are labeled `legacy-v1/non-xmind-policy`. They are preserved for comparison and drill-down but never count as current XMind-only golden proof.
 

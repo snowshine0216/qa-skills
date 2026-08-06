@@ -477,7 +477,7 @@ node skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/scripts/apply-evalu
 { ok: false, error: { code, message, retryable, details } }
 ```
 
-- [ ] **Task 1: Implement pure apply preparation and safety validation**
+- [x] **Task 1: Implement pure apply preparation and safety validation**
 
 Add failing tests for approved/replayed input, trusted `--state-root` record resolution/hash relationships, forged embedded roots, unknown/unconfined promotion IDs, suite target mapping, base digest, new-case collision, deterministic replacement/insert, protected branch, detached head, escaped path, and unexpected third digest. Implement pure preparation separately from Git/filesystem effects. Run:
 
@@ -485,7 +485,7 @@ Add failing tests for approved/replayed input, trusted `--state-root` record res
 npx vitest run skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/test/evaluationPromotionApply.test.mjs
 ```
 
-- [ ] **Task 2: Implement the claim and write-ahead attempt protocol**
+- [x] **Task 2: Implement the claim and write-ahead attempt protocol**
 
 Add failure-injection tests for prepared, renamed, target-directory-fsynced, worktree-written, Activity-appended, complete, and claim-removal boundaries; retries must converge without duplicate events. Add simultaneous-process tests proving one exclusive promotion-target claim, one attempt journal, one stable Activity ID, `APPLY_IN_PROGRESS` for a live loser, process-start-aware same-host recovery, `APPLY_CLAIM_OWNER_UNVERIFIABLE` without mutation for cross-host ownership, and `APPLY_WRITE_CONFLICT` for a third digest. Implement sibling-temp write, file and parent-directory fsync, durable append-only attempt events, stable-ID journey reconciliation, and idempotent claim removal. Run:
 
@@ -493,7 +493,7 @@ Add failure-injection tests for prepared, renamed, target-directory-fsynced, wor
 npx vitest run skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/test/evaluationPromotionApply.test.mjs
 ```
 
-- [ ] **Task 3: Implement stable CLI output and dashboard reconciliation**
+- [x] **Task 3: Implement stable CLI output and dashboard reconciliation**
 
 Add CLI tests for exit codes 0–4 and one JSON stdout object. Add dashboard tests proving approved means pending-apply, complete worktree attempt means applied-to-worktree, and Active is derived only when the authoritative governed digest appears. Render the exact apply command and recovery copy after approval. Run:
 
@@ -501,7 +501,7 @@ Add CLI tests for exit codes 0–4 and one JSON stdout object. Add dashboard tes
 npx vitest run skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/test/applyEvaluationPromotionCli.test.mjs tools/knowledge-dashboard/test/evaluationPromotionStore.test.mjs tools/knowledge-dashboard/test/server.test.mjs
 ```
 
-- [ ] **Task 4: Run complete automated regression and accessibility gates**
+- [x] **Task 4: Run complete automated regression and accessibility gates**
 
 Run all focused tests, the dashboard browser suite, accessibility evidence generator, and full repository gate. Fix product defects with a new red-green cycle; do not weaken assertions.
 
@@ -513,11 +513,11 @@ node tools/knowledge-dashboard/test/run-a11y.mjs --output output/playwright/know
 npm test
 ```
 
-- [ ] **Task 5: Capture the final visual and interaction evidence matrix**
+- [x] **Task 5: Capture the final visual and interaction evidence matrix**
 
 Use Playwright CLI, fresh snapshot refs, headed rendering, desktop 1440×1000 and mobile 390×844, dark/light themes, and reduced motion. Capture every changed primary state under `output/playwright/knowledge-dashboard-workflow/stage-5/`, open each screenshot, and record inspection outcomes in `verification-manifest.md`. Copy the curated final matrix and manifest into tracked `docs/stage-evidence/knowledge-dashboard-workflow-s5/`.
 
-- [ ] **Task 6: Refresh the durable handoff and stage record**
+- [x] **Task 6: Refresh the durable handoff and stage record**
 
 Update `docs/handoffs/2026-08-05-knowledge-dashboard-workflow-redesign.md` with merged PR URLs, commits, exact commands/results, evidence paths, state roots, and remaining out-of-scope comparator work. Preserve the worktree and the entire `output/playwright/knowledge-dashboard-workflow/` tree.
 
