@@ -17,7 +17,7 @@ interaction, and curated visual evidence preserved before merge.
   [#651](https://github.com/xuyin_mstr/qa-skills/pull/651), merged to `main`
   as `b0b21d4894bad3cc6194566f9f574618a028b089`.
 - Current stage: Stage 4 — Dedicated Golden Plans destination, implementation,
-  evidence, and release gates complete; final review and delivery are in progress.
+  evidence, release gates, and final review complete; delivery is in progress.
 - Milestone: Golden Plans has its own catalog and detail modal with
   deterministic origin/purpose copy, manifest skips separated from cases,
   every component expanded by default, and an honest unavailable-comparison
@@ -143,8 +143,15 @@ interaction, and curated visual evidence preserved before merge.
 - Stage 4 browser ownership fixes prevent late case responses from reopening or
   replacing a newer Golden modal. Exact component viewers expose complete,
   partial, or truncated state, remain keyboard focusable, and restore focus
-  through nested close paths. The final Stage 4 browser matrix passed 811/811,
+  through nested close paths. The final Stage 4 browser matrix passed 812/812,
   and the static browser contract passed 23/23.
+- Stage 4 final review then completed the component response union promised by
+  the specification, including server-owned valid/invalid/truncated/missing and
+  non-JSON parse states, explicit missing fields, and consistent media types.
+  Golden manifest collections now fail closed when absent or malformed, and a
+  delayed exact-component success or failure cannot attach case A evidence to
+  an active case B modal. The fix-only re-review found no remaining Critical or
+  Important issue and assessed the branch ready to merge.
 - Curated Stage 4 evidence is tracked under
   `docs/stage-evidence/knowledge-dashboard-workflow-s4/`. Six original-resolution
   captures cover the catalog, origin/use boundary, upper and lower expanded
@@ -417,13 +424,14 @@ merge to `main`, and continuous execution without intermediate stops.
 | Stage 3 ship review fixes | focused RED/GREEN | Promotion integrity, artifact crash/debris recovery, replay background/lease recovery, mutation retry identity, and fetch abort | PASS — promotion/server 100/100; final artifact 51/51; final replay/server 87/87; UI/API 18/18 plus modal-scope 17/17; managed markers prevent ambiguous deletion and repeated crash accumulation; three independent final acceptance reviews were CLEAN (111/111, 77/77, and 68/68 focused tests) |
 | Stage 3 final A5 | Fresh serial `npm test` after all ship-review fixes | Complete repository gate | PASS — exit 0; JavaScript/Vitest, isolation, 153 Bats checks, and 13 cleanup checks all passed |
 | Stage 3 post-merge smoke | Fetched merge `b0b21d4894bad3cc6194566f9f574618a028b089` | Replay, promotion, and API command from the plan | PASS — 3 files, 160/160; attached to PR #651 comment `issuecomment-5199272456` |
-| Stage 4 final A1 | Golden catalog/component union | `npx vitest run tools/knowledge-dashboard/test/goldenPlanCatalog.test.mjs` | PASS — 1 file, 8/8 |
+| Stage 4 final A1 | Golden catalog/component union | `npx vitest run tools/knowledge-dashboard/test/goldenPlanCatalog.test.mjs` | PASS — 1 file, 10/10 |
 | Stage 4 final A2 | Golden API confinement | `npx vitest run tools/knowledge-dashboard/test/server.test.mjs tools/knowledge-dashboard/test/referenceReader.test.mjs` | PASS — 2 files, 37/37 |
 | Stage 4 final A3 static | Contract/fixture/oracle | Plan's three-file Vitest command | PASS — 3 files, 23/23 |
-| Stage 4 final A3 browser | Exact three-file Playwright matrix | Plan's final one-worker command after modal-ownership and accessibility fixes | PASS — 811/811 in 7.6 minutes, zero failures |
+| Stage 4 final A3 browser | Exact three-file Playwright matrix | Plan's final one-worker command after all review fixes | PASS — 812/812 in 9.6 minutes, zero failures |
 | Stage 4 Task 4 evidence | Six original-resolution captures plus exact named-session command ledger | Real authoritative corpus with only workflow state isolated; fixture server only for partial faults | PASS — independent re-review approved; JSON parses; all six SHA-256 values validate; console 0/0; historical packets untouched |
 | Stage 4 final A4 | `git diff --check` | Repository formatting guard | PASS — exit 0 |
-| Stage 4 final A5 | Fresh serial `npm test` with tee-logged output | Complete repository gate | PASS — exit 0; 1,534 Vitest files passed/1 skipped; 18,304 tests passed/12 skipped; 12 isolation suites; 153 Bats checks; 13 cleanup checks |
+| Stage 4 final review fixes | Component union, manifest validation, and nested request ownership | RED: focused contract 8 failed/48 passed and delayed browser 1 failed; GREEN: exact A1/A2/A3 plus full browser | PASS — fix-only re-review ready to merge with no Critical/Important findings; adversarial P1/P2 follow-ups recorded in `TODOS.md` |
+| Stage 4 final A5 | Fresh serial `npm test` with tee-logged output after all review fixes | Complete repository gate | PASS — exit 0; 1,534 Vitest files passed/1 skipped; 18,306 tests passed/12 skipped; 12 isolation suites; 153 Bats checks; 13 cleanup checks |
 
 ## Next command
 
