@@ -1,3 +1,20 @@
+## [0.16.27.0] - 2026-08-06
+
+### Added
+
+- **QPO ablation v4 benchmark harness.** Instrumented dynamic workflow experiment with frozen source snapshots, deterministic routing, plan validation, scoring, and run-trace emission for BCIN-8194.
+- **QPO dynamic boilerplate v5 benchmark.** Coverage-aware plan template, typed evidence analysis, structural/lens/journey gates, and pilot plus measured cohort comparison against v4 control.
+- **QPO static streamlined v6 benchmark.** Pinned S4/S5/S6 profile contracts, mechanical coverage-matrix expansion, blind dual-evaluator scoring, and committed digest-bound fixtures for repeatable cohort runs.
+- **Run-dashboard registry entries for QPO benchmarks.** v4, v5, and v6 experiments appear in the skill registry with profile-aware reserved stages and phase-card telemetry.
+
+### Changed
+
+- **Run-trace dashboard surfaces benchmark stage metrics.** Stage rollups, completeness checks, and report rendering now expose experiment-specific phase metadata for QPO harness runs.
+
+### Fixed
+
+- **Workflow routers clarify required-stage gating.** Analyze and draft steps report that continuation is blocked until mandatory stages complete, matching deterministic validation semantics.
+
 ## [0.16.26.0] - 2026-08-05
 
 ### Added
