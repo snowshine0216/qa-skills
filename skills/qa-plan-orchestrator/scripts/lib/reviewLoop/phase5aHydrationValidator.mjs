@@ -58,58 +58,70 @@ const identityPresenceFailures = (manifest, observedKeys) => {
 
 const hasSentinel = (value) => String(value || '').includes(PHASE5A_UNRESOLVED_SENTINEL)
 
+const mapContextRow = (cells) => ({
+  key: `${cells[0]}::${cells[1]}`,
+  artifactPath: cells[0],
+  artifactSection: cells[1],
+  disposition: cells[2],
+  mappedPlanSection: cells[3],
+  checkpoint: cells[4],
+  notes: cells[5],
+})
+
+const mapScenarioRow = (cells) => ({
+  key: `scenario:${cells[0]}`,
+  renderedPlanPath: cells[0],
+  priorRoundStatus: cells[1],
+  currentRoundStatus: cells[2],
+  evidenceSource: cells[3],
+  disposition: cells[4],
+  reason: cells[5],
+})
+
+const mapChecklistRow = (cells) => ({
+  key: `checklist:${cells[0]}`,
+  section: cells[0],
+  checkpoint: cells[1],
+  status: cells[2],
+  evidence: cells[3],
+  requiredAction: cells[4],
+})
+
+const mapAcRow = (cells) => ({
+  key: `ac:${cells[0]}`,
+  acId: cells[0],
+  acText: cells[1],
+  disposition: cells[2],
+  mappedScenarioTitles: cells[3],
+})
+
+const mapLensRow = (cells) => ({
+  key: `lens:${String(cells[0] || '').trim().toUpperCase()}`,
+  lensId: String(cells[0] || '').trim().toUpperCase(),
+  lensName: cells[1],
+  applicable: String(cells[2] || '').trim().toLowerCase(),
+  evidence: cells[3],
+  gapSummary: cells[4],
+  status: String(cells[5] || '').trim().toLowerCase(),
+})
+
+const mapRiskRow = (cells) => ({
+  key: `risk:${cells[0]}`,
+  riskId: cells[0],
+  priority: cells[1],
+  scenarioTitles: cells[2],
+  coverage: String(cells[3] || '').trim().toLowerCase(),
+  route: cells[4],
+  disposition: String(cells[5] || '').trim().toLowerCase(),
+})
+
 const collectRows = (notes) => ({
-  context: extractRowsForSection(notes, '## Context Artifact Coverage Audit', 6).map((cells) => ({
-    key: `${cells[0]}::${cells[1]}`,
-    artifactPath: cells[0],
-    artifactSection: cells[1],
-    disposition: cells[2],
-    mappedPlanSection: cells[3],
-    checkpoint: cells[4],
-    notes: cells[5],
-  })),
-  scenarios: extractRowsForSection(notes, '## Coverage Preservation Audit', 6).map((cells) => ({
-    key: `scenario:${cells[0]}`,
-    renderedPlanPath: cells[0],
-    priorRoundStatus: cells[1],
-    currentRoundStatus: cells[2],
-    evidenceSource: cells[3],
-    disposition: cells[4],
-    reason: cells[5],
-  })),
-  checklist: extractRowsForSection(notes, '## Section Review Checklist', 5).map((cells) => ({
-    key: `checklist:${cells[0]}`,
-    section: cells[0],
-    checkpoint: cells[1],
-    status: cells[2],
-    evidence: cells[3],
-    requiredAction: cells[4],
-  })),
-  ac: extractRowsForSection(notes, '## Acceptance Criteria Coverage Audit', 4).map((cells) => ({
-    key: `ac:${cells[0]}`,
-    acId: cells[0],
-    acText: cells[1],
-    disposition: cells[2],
-    mappedScenarioTitles: cells[3],
-  })),
-  lenses: extractRowsForSection(notes, '## Coverage Completeness Lens Audit', 6).map((cells) => ({
-    key: `lens:${String(cells[0] || '').trim().toUpperCase()}`,
-    lensId: String(cells[0] || '').trim().toUpperCase(),
-    lensName: cells[1],
-    applicable: String(cells[2] || '').trim().toLowerCase(),
-    evidence: cells[3],
-    gapSummary: cells[4],
-    status: String(cells[5] || '').trim().toLowerCase(),
-  })),
-  risks: extractRowsForSection(notes, '## Risk Traceability Audit', 6).map((cells) => ({
-    key: `risk:${cells[0]}`,
-    riskId: cells[0],
-    priority: cells[1],
-    scenarioTitles: cells[2],
-    coverage: String(cells[3] || '').trim().toLowerCase(),
-    route: cells[4],
-    disposition: String(cells[5] || '').trim().toLowerCase(),
-  })),
+  context: extractRowsForSection(notes, '## Context Artifact Coverage Audit', 6).map(mapContextRow),
+  scenarios: extractRowsForSection(notes, '## Coverage Preservation Audit', 6).map(mapScenarioRow),
+  checklist: extractRowsForSection(notes, '## Section Review Checklist', 5).map(mapChecklistRow),
+  ac: extractRowsForSection(notes, '## Acceptance Criteria Coverage Audit', 4).map(mapAcRow),
+  lenses: extractRowsForSection(notes, '## Coverage Completeness Lens Audit', 6).map(mapLensRow),
+  risks: extractRowsForSection(notes, '## Risk Traceability Audit', 6).map(mapRiskRow),
 })
 
 export function validatePhase5aHydration({ notes, manifest }) {

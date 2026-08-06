@@ -62,58 +62,62 @@ const renderInventory = (artifactSections) => {
   return lines.join('\n')
 }
 
+const buildSeedTableRows = (identities, s) => ({
+  context: identities.artifactSections.map((row) => (
+    `| ${escapeCell(row.artifactPath)} | ${escapeCell(row.artifactSection)} | ${s} | ${s} | ${s} | ${s} |`
+  )),
+  preservation: identities.scenarios.map((row) => (
+    `| ${escapeCell(row.renderedPlanPath)} | present | ${s} | ${s} | ${s} | ${s} |`
+  )),
+  checklist: identities.checklistSections.map((row) => (
+    `| ${escapeCell(row.section)} | ${s} | ${s} | ${s} | ${s} |`
+  )),
+  ac: identities.acceptanceCriteria.map((row) => (
+    `| ${escapeCell(row.acId)} | ${escapeCell(row.acText)} | ${s} | ${s} |`
+  )),
+  lenses: identities.lenses.map((row) => (
+    `| ${escapeCell(row.lensId)} | ${escapeCell(row.lensName)} | ${s} | ${s} | ${s} | ${s} |`
+  )),
+  risks: identities.risks.map((row) => (
+    `| ${escapeCell(row.riskId)} | ${escapeCell(row.priority)} | ${s} | ${s} | ${s} | ${s} |`
+  )),
+})
+
+const assembleSeedMarkdown = (identities, rows) => [
+  '<!-- QPO_PHASE5A_REVIEW_SEED: orchestrator-owned immutable template; do not edit -->',
+  '',
+  renderInventory(identities.artifactSections),
+  '',
+  '## Context Artifact Coverage Audit',
+  table(
+    ['artifact_path', 'artifact_section', 'disposition', 'mapped_plan_section', 'checkpoint', 'notes'],
+    rows.context,
+  ),
+  '',
+  '## Coverage Preservation Audit',
+  table(
+    ['rendered_plan_path', 'prior_round_status', 'current_round_status', 'evidence_source', 'disposition', 'reason'],
+    rows.preservation,
+  ),
+  '',
+  '## Section Review Checklist',
+  table(['section', 'checkpoint', 'status', 'evidence', 'required_action'], rows.checklist),
+  '',
+  '## Acceptance Criteria Coverage Audit',
+  table(['ac_id', 'ac_text', 'disposition', 'mapped_scenario_titles'], rows.ac),
+  '',
+  '## Coverage Completeness Lens Audit',
+  table(['lens_id', 'lens_name', 'applicable', 'evidence', 'gap_summary', 'status'], rows.lenses),
+  '',
+  '## Risk Traceability Audit',
+  table(['risk_id', 'priority', 'scenario_titles', 'coverage', 'route', 'disposition'], rows.risks),
+  '',
+].join('\n')
+
 export function renderPhase5aSeed(model) {
   const s = PHASE5A_UNRESOLVED_SENTINEL
   const { identities } = model
-  const contextRows = identities.artifactSections.map((row) => (
-    `| ${escapeCell(row.artifactPath)} | ${escapeCell(row.artifactSection)} | ${s} | ${s} | ${s} | ${s} |`
-  ))
-  const preservationRows = identities.scenarios.map((row) => (
-    `| ${escapeCell(row.renderedPlanPath)} | present | ${s} | ${s} | ${s} | ${s} |`
-  ))
-  const checklistRows = identities.checklistSections.map((row) => (
-    `| ${escapeCell(row.section)} | ${s} | ${s} | ${s} | ${s} |`
-  ))
-  const acRows = identities.acceptanceCriteria.map((row) => (
-    `| ${escapeCell(row.acId)} | ${escapeCell(row.acText)} | ${s} | ${s} |`
-  ))
-  const lensRows = identities.lenses.map((row) => (
-    `| ${escapeCell(row.lensId)} | ${escapeCell(row.lensName)} | ${s} | ${s} | ${s} | ${s} |`
-  ))
-  const riskRows = identities.risks.map((row) => (
-    `| ${escapeCell(row.riskId)} | ${escapeCell(row.priority)} | ${s} | ${s} | ${s} | ${s} |`
-  ))
-
-  return [
-    '<!-- QPO_PHASE5A_REVIEW_SEED: orchestrator-owned immutable template; do not edit -->',
-    '',
-    renderInventory(identities.artifactSections),
-    '',
-    '## Context Artifact Coverage Audit',
-    table(
-      ['artifact_path', 'artifact_section', 'disposition', 'mapped_plan_section', 'checkpoint', 'notes'],
-      contextRows,
-    ),
-    '',
-    '## Coverage Preservation Audit',
-    table(
-      ['rendered_plan_path', 'prior_round_status', 'current_round_status', 'evidence_source', 'disposition', 'reason'],
-      preservationRows,
-    ),
-    '',
-    '## Section Review Checklist',
-    table(['section', 'checkpoint', 'status', 'evidence', 'required_action'], checklistRows),
-    '',
-    '## Acceptance Criteria Coverage Audit',
-    table(['ac_id', 'ac_text', 'disposition', 'mapped_scenario_titles'], acRows),
-    '',
-    '## Coverage Completeness Lens Audit',
-    table(['lens_id', 'lens_name', 'applicable', 'evidence', 'gap_summary', 'status'], lensRows),
-    '',
-    '## Risk Traceability Audit',
-    table(['risk_id', 'priority', 'scenario_titles', 'coverage', 'route', 'disposition'], riskRows),
-    '',
-  ].join('\n')
+  return assembleSeedMarkdown(identities, buildSeedTableRows(identities, s))
 }
 
 export function buildPhase5aSeedManifest({ model, inputHashes, generatorDigest }) {
