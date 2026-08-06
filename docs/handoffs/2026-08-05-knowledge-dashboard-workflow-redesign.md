@@ -16,14 +16,30 @@ interaction, and curated visual evidence preserved before merge.
 - Just closed: Stage 4 — Dedicated Golden Plans destination, PR
   [#653](https://github.com/xuyin_mstr/qa-skills/pull/653), merged to `main`
   as `ab65c998b1e7c7bf3abedecf6fd071b8dac33c83`.
-- Current stage: Stage 5 — Guarded apply, accessibility, and release
-  verification; implementation, exhaustive QA, and curated evidence are
-  complete, while PR creation, merge, and fetched-merge smoke remain pending.
+- Stage 5 — Guarded apply, accessibility, and release verification, PR
+  [#658](https://github.com/xuyin_mstr/qa-skills/pull/658), merged to `main` as
+  `b31bd840dc69c3b0277f0a3248e7388d685d8829`.
+- Current stage: Knowledge Dashboard Regression Recovery Stage 4 is in progress
+  on the current recovery branch. Recovery PRs [#659](https://github.com/xuyin_mstr/qa-skills/pull/659),
+  [#660](https://github.com/xuyin_mstr/qa-skills/pull/660),
+  [#661](https://github.com/xuyin_mstr/qa-skills/pull/661),
+  [#662](https://github.com/xuyin_mstr/qa-skills/pull/662),
+  [#663](https://github.com/xuyin_mstr/qa-skills/pull/663),
+  [#664](https://github.com/xuyin_mstr/qa-skills/pull/664), and
+  [#665](https://github.com/xuyin_mstr/qa-skills/pull/665) are already merged.
+- Recovery merge ledger, verified with `gh pr view <number> --json
+  mergeCommit,mergedAt`: #659 → `183e67bca342a79803092654747d5d5f4d0f0ed9`,
+  #660 → `f3627a81ee2d03d2303d137ba7f1e8388b32e054`, #661 →
+  `c4712bf32dbfde02a07599dff752d1127a81cb0f`, #662 →
+  `e1413d8ef53f19d26428bc3c110c9b718341eb2b`, #663 →
+  `5f776a29192278eaa2af6ac865e2f9e74b3a6c16`, #664 →
+  `4f9136c8b3fec3021266752fad97ed88b8c87aa3`, and #665 →
+  `77e6ff5b03796ae220fa132e116f9a8c76621e72`.
 - Milestone: Approved promotions can be applied only by a crash-safe,
   concurrency-safe command in a non-protected feature worktree, the dashboard
   reconciles pending/applied/active states truthfully, and the full application
   passes repository, browser, accessibility, responsive, and evidence gates.
-- Current branch: `codex/knowledge-dashboard-apply-and-verification-s5`.
+- Current branch: `codex/knowledge-dashboard-regression-s4`.
 - Stage 5 original base SHA: `ab65c998b1e7c7bf3abedecf6fd071b8dac33c83`.
   The final latest-main integration base is
   `0998dba9e60173be45850c5954ba87f6a8153bdc`.
@@ -31,10 +47,10 @@ interaction, and curated visual evidence preserved before merge.
   `496c150762e41c287f3254ff14ba177a7d4c43c4`. Its source capture head is
   `3a5e6d9943335f8bc30a0b180e41a1276235a143`.
 - Current release version: `0.16.33.0`.
-- Remaining after Stage 5: whole-branch review, PR creation, merge, and the
-  fetched-merge smoke only; no additional implementation stage is planned.
+- Stage 5 delivery is complete. Remaining work is the current Regression
+  Recovery Stage 4 implementation, review, and evidence capture.
 - Integration branch: `main`, by explicit user instruction.
-- Worktree retained at `/Users/xuyin/.codex/worktrees/9e4c/qa-skills`.
+- Worktree: `/Users/xuyin/.codex/worktrees/2e43/qa-skills`.
 
 ## Environment and durable paths
 
@@ -214,8 +230,9 @@ interaction, and curated visual evidence preserved before merge.
   `docs/stage-evidence/knowledge-dashboard-workflow-s5/`. Full working evidence
   remains at `output/playwright/knowledge-dashboard-workflow/stage-5/` and
   `output/playwright/qa-run-9Gd6Un/evidence/`; do not remove either tree.
-- Stage 5 PR: pending. Stage 5 merge SHA: pending. Stage 5 post-merge smoke:
-  pending. No PR URL, merge SHA, or post-merge result has been fabricated.
+- Stage 5 PR [#658](https://github.com/xuyin_mstr/qa-skills/pull/658) merged to
+  `main` as `b31bd840dc69c3b0277f0a3248e7388d685d8829`. The post-merge smoke
+  recheck is recorded in the Stage 4 recovery ledger below.
 - Stage 2 Task 1 adds a pure canonical executable-definition contract for
   Phase 0 and Phase 4.5. It rejects unknown suites and fields, validates the
   complete nested schema-v1 evaluator shape, preserves definition and array
@@ -318,13 +335,9 @@ interaction, and curated visual evidence preserved before merge.
 
 ## Remaining tasks
 
-1. Generate and review the Stage 5 whole-branch review package from
-   `origin/main...HEAD`.
-2. Create the Stage 5 PR to `main`, verify its actual base and head, and wait
-   for required checks before any explicit merge decision.
-3. After merge, fetch the actual merge commit, run the Stage 5 post-merge smoke
-   from the plan, and record the real PR URL, merge SHA, and smoke result.
-4. The only remaining product work outside this delivery is to implement a real
+1. Continue Knowledge Dashboard Regression Recovery Stage 4 on the current
+   branch, including its implementation, review, and evidence gates.
+2. The only remaining product work outside this delivery is to implement a real
    Golden-versus-backtest comparator. The Golden Plans comparison result remains
    intentionally unavailable until then.
 
@@ -511,8 +524,14 @@ merge to `main`, and continuous execution without intermediate stops.
 | Stage 5 final A5 | `npm test` | Complete final-head repository gate | PASS — 18,661 tests; 12 isolation suites; 153 Bats; 13 cleanup |
 | Stage 5 Task 5 evidence | `(cd docs/stage-evidence/knowledge-dashboard-workflow-s5 && shasum -a 256 -c SHA256SUMS)` | Curated evidence checksum validation | PASS — 20/20; 18 tracked PNGs, 28 originals and 3 matrices inspected; focused browser 26/26; console/network clean |
 | Stage 5 release records | `git diff --check` | Documentation formatting guard | PASS — no output after the release-record commit |
+| Stage 5 post-merge recheck | `git cat-file -t b31bd840dc69c3b0277f0a3248e7388d685d8829` plus `npx vitest run skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/test/evaluationPromotionApply.test.mjs` | Verify the recorded #658 merge and the guarded apply contract after merge | PASS — merge object exists; 1 file, 94/94 tests; output captured during the Stage 4 recovery run |
 
-## Stage 5 merge blocker — kernel-level publication semantics
+## Historical Stage 5 merge blocker — kernel-level publication semantics
+
+This analysis is retained as historical detail from before Stage 5 PR #658.
+The Stage 5 delivery subsequently merged to `main` as
+`b31bd840dc69c3b0277f0a3248e7388d685d8829`; it is no longer a current delivery
+blocker.
 
 The final whole-branch review found four apply-path races that cannot be made
 atomic by reordering Node filesystem calls:
@@ -535,8 +554,8 @@ passing. The scoped reviewer correctly withheld approval because synchronous
 read-then-rename is not a kernel compare-and-swap and pathname operations are
 not directory-identity pinned.
 
-Do not create or merge the Stage 5 PR until one of these architecture contracts
-is explicitly selected:
+The pre-merge review required one of these architecture contracts to be
+explicitly selected:
 
 - add a supported native filesystem transaction helper using atomic exchange
   plus dirfd-relative operations on Darwin/Linux; or
@@ -550,6 +569,5 @@ RED/GREEN residual evidence and the 309-test run, are preserved under
 
 ## Next command
 
-After the architecture decision, continue from branch
-`codex/knowledge-dashboard-apply-and-verification-s5` and implement the selected
-transaction boundary before rerunning the full Stage 5 delivery gates.
+Continue from branch `codex/knowledge-dashboard-regression-s4` with the
+Regression Recovery Stage 4 plan and its focused verification commands.
