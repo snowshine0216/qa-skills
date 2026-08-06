@@ -37,9 +37,7 @@ describe('releaseTargets', () => {
 
     const result = selectReleaseFolders(children, '^(\\d{2})[._](\\d{1,2})$')
 
-    expect(result.folders).toEqual([
-      { page_id: '401', title: '26.8', release_key: '26.08' },
-    ])
+    expect(result.folders).toEqual([])
     expect(result.diagnostics).toEqual([
       {
         code: 'RELEASE_KEY_COLLISION',
@@ -48,6 +46,29 @@ describe('releaseTargets', () => {
         titles: ['26.8', '26.08'],
       },
     ])
+  })
+
+  it('fails closed on normalized-key collisions and keeps diagnostics canonical regardless of input order', () => {
+    const a = selectReleaseFolders([
+      { page_id: '402', title: '26.08', parent_id: '100' },
+      { page_id: '401', title: '26.8', parent_id: '100' },
+    ], '^(\\d{2})[._](\\d{1,2})$')
+    const b = selectReleaseFolders([
+      { page_id: '401', title: '26.8', parent_id: '100' },
+      { page_id: '402', title: '26.08', parent_id: '100' },
+    ], '^(\\d{2})[._](\\d{1,2})$')
+
+    expect(a.folders).toEqual([])
+    expect(b.folders).toEqual([])
+    expect(a.diagnostics).toEqual([
+      {
+        code: 'RELEASE_KEY_COLLISION',
+        release_key: '26.08',
+        page_ids: ['401', '402'],
+        titles: ['26.8', '26.08'],
+      },
+    ])
+    expect(b.diagnostics).toEqual(a.diagnostics)
   })
 
   it('expands every configured source into frozen deterministic targets', () => {

@@ -25,8 +25,12 @@ const sortFolders = folders => [...folders].sort((left, right) => (
 const collisionFor = (releaseKey, folders) => Object.freeze({
   code: 'RELEASE_KEY_COLLISION',
   release_key: releaseKey,
-  page_ids: folders.map(folder => folder.page_id),
-  titles: folders.map(folder => folder.title),
+  page_ids: [...folders]
+    .sort((left, right) => left.page_id.localeCompare(right.page_id) || left.title.localeCompare(right.title))
+    .map(folder => folder.page_id),
+  titles: [...folders]
+    .sort((left, right) => left.page_id.localeCompare(right.page_id) || left.title.localeCompare(right.title))
+    .map(folder => folder.title),
 })
 
 export function selectReleaseFolders(children, releaseFolderPattern) {
@@ -47,8 +51,11 @@ export function selectReleaseFolders(children, releaseFolderPattern) {
       return pageIds.size > 1
     })
     .map(([releaseKey, folders]) => collisionFor(releaseKey, folders))
+    .sort((left, right) => left.release_key.localeCompare(right.release_key))
 
-  const folders = sortFolders([...byKey.values()].flatMap(folders => [folders[0]]))
+  const folders = sortFolders([...byKey.entries()]
+    .filter(([, folders]) => new Set(folders.map(folder => folder.page_id)).size === 1)
+    .flatMap(([, folders]) => [folders[0]]))
   return Object.freeze({
     folders: Object.freeze(folders),
     diagnostics: Object.freeze(collisions),
