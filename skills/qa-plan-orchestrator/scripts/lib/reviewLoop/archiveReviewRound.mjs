@@ -35,11 +35,14 @@ export async function archivePhase5aSeedMaterials({
   timestamp = nowCompactTimestamp(),
 }) {
   const seedPaths = resolvePhase5aSeedPaths({ runDir, round })
-  return archiveFailedRoundOutputs(
-    [seedPaths.markdown, seedPaths.manifest, seedPaths.state],
+  const candidates = [seedPaths.markdown, seedPaths.manifest, seedPaths.state]
+  const archived = await archiveFailedRoundOutputs(
+    candidates,
     timestamp,
     { phaseId: 'phase5a', runDir },
   )
+  await assertCachedSentinelsMoved(candidates)
+  return archived
 }
 
 export async function archiveReviewRoundMaterials({

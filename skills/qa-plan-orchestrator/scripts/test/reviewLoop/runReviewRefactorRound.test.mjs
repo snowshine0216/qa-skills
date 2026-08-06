@@ -19,6 +19,7 @@ import {
 import { isCachedOutputResume } from '../../lib/spawn/maxAttemptsGuardrail.mjs'
 import {
   archiveCachedAgentOutput,
+  archivePhase5aSeedMaterials,
   archiveReviewRoundMaterials,
 } from '../../lib/reviewLoop/archiveReviewRound.mjs'
 import { gatherPhase5aSeedBundle } from '../../lib/reviewLoop/phase5aReviewSeedInputs.mjs'
@@ -360,6 +361,22 @@ describe('runReviewRefactorRound', () => {
       timestamp,
     })).rejects.toThrow(/ROUND_ARCHIVE_INCOMPLETE/)
   })
+
+  it('fails closed when phase 5a seed files cannot be archived', async () => {
+    const fixture = await buildFixture()
+    runDir = fixture.runDir
+    const seedPaths = resolvePhase5aSeedPaths({ runDir, round: 1 })
+    const timestamp = '20260731_160000Z'
+    await mkdir(join(runDir, 'seeds'), { recursive: true })
+    await writeFile(seedPaths.markdown, '# seed\n', 'utf8')
+    await mkdir(`${seedPaths.markdown}.rejected-${timestamp}`)
+
+    await expect(archivePhase5aSeedMaterials({
+      runDir,
+      round: 1,
+      timestamp,
+    })).rejects.toThrow(/ROUND_ARCHIVE_INCOMPLETE/)
+  })
 })
 
 describe('runReviewRefactorRound — Phase 5a seeded recovery matrix', () => {
@@ -592,6 +609,36 @@ describe('runReviewRefactorRound — Phase 5a seeded recovery matrix', () => {
     expect(dispatch.requests[0].openclaw.agentName).toBe('qa-reviewer')
     await expect(readFile(paths.reviewNotes, 'utf8')).rejects.toMatchObject({ code: 'ENOENT' })
     await expect(readFile(paths.reviewOutput, 'utf8')).rejects.toMatchObject({ code: 'ENOENT' })
+    const regenerated = JSON.parse(await readFile(seedPaths.manifest, 'utf8'))
+    expect(regenerated.seed_digest).not.toBe(digestBefore)
+  })
+
+  it('digest mismatch with existing refactor+draft archives and redispatches reviewer', async () => {
+    const fixture = await seededFixture()
+    const { args, paths, seedPaths, manifest } = await writeValidSeedAndHydratedTriad(fixture)
+    const digestBefore = manifest.seed_digest
+    await writeFile(paths.refactorOutput, '## Refactor Summary\n- stale resume\n', 'utf8')
+    await writeFile(
+      paths.draft,
+      '- Core\n    - Flow\n        - <P1> revised\n            - verify revised\n',
+      'utf8',
+    )
+
+    await writeFile(join(runDir, 'context', `coverage_ledger_${FEATURE_ID}.md`), [
+      '## Acceptance Criteria Traceability',
+      '| ac_id | ac_text | action |',
+      '| --- | --- | --- |',
+      '| AC1 | Works | explicit |',
+      '| AC2 | Extra criterion after seed | explicit |',
+    ].join('\n'), 'utf8')
+
+    const signal = await captureSignal(() => runReviewRefactorRound(args))
+    const dispatch = JSON.parse(await readFile(signal.manifestPath, 'utf8'))
+    expect(dispatch.requests[0].openclaw.agentName).toBe('qa-reviewer')
+    await expect(readFile(paths.reviewNotes, 'utf8')).rejects.toMatchObject({ code: 'ENOENT' })
+    await expect(readFile(paths.refactorOutput, 'utf8')).rejects.toMatchObject({ code: 'ENOENT' })
+    await expect(readFile(join(runDir, 'seeds', 'phase5a_review_r1.md'), 'utf8'))
+      .resolves.toContain('__PHASE5A_UNRESOLVED__')
     const regenerated = JSON.parse(await readFile(seedPaths.manifest, 'utf8'))
     expect(regenerated.seed_digest).not.toBe(digestBefore)
   })
