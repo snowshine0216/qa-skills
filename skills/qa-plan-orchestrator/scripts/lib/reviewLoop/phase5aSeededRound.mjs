@@ -1,6 +1,12 @@
 // Phase 5a seeded-round I/O: presence recovery, hydration gate, notes SHA persist.
 import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
+import { resolvePhasePaths } from '../promptDrafting/phasePaths.mjs'
+import { gatherPhase5aSeedBundle } from './phase5aReviewSeedInputs.mjs'
+import {
+  formatPhase5aSeedManifest,
+  renderPhase5aSeed,
+} from './phase5aReviewSeed.mjs'
 import { validatePhase5aHydration } from './phase5aHydrationValidator.mjs'
 import { decidePhase5aSeedRecovery } from './phase5aSeedRecovery.mjs'
 import { writePhase5aRoundState } from './phase5aRoundState.mjs'
@@ -35,13 +41,24 @@ function typedError(code, message) {
   return error
 }
 
-async function assessSeedPairPresence(seedPaths) {
+async function loadExpectedSeedPair({ featureId, runDir, priorDraftPath }) {
+  const { model, manifest } = await gatherPhase5aSeedBundle({
+    featureId, runDir, priorDraftPath,
+  })
+  return {
+    markdown: renderPhase5aSeed(model),
+    manifest: formatPhase5aSeedManifest(manifest),
+  }
+}
+
+async function assessSeedPairPresence(seedPaths, expectedPair) {
   const [md, mf] = await Promise.all([
     readOrNull(seedPaths.markdown),
     readOrNull(seedPaths.manifest),
   ])
   if (md === null && mf === null) return 'absent'
   if (md === null || mf === null) return 'partial'
+  if (md !== expectedPair.markdown || mf !== expectedPair.manifest) return 'digest_invalid'
   return 'complete_valid'
 }
 
@@ -88,9 +105,13 @@ async function throwIfHydrationInvalid({
  * Archive occupied partials per the recovery matrix (presence-based).
  * Complete-but-invalid hydration archives and throws PHASE5A_HYDRATION_INVALID.
  */
-export async function preparePhase5aSeededRound({ featureId, runDir, round, paths }) {
+export async function preparePhase5aSeededRound({ featureId, runDir, round, paths, task }) {
   const seedPaths = resolvePhase5aSeedPaths({ runDir, round })
-  const seedPairStatus = await assessSeedPairPresence(seedPaths)
+  const phasePaths = resolvePhasePaths('phase5a', featureId, runDir, task)
+  const expectedPair = await loadExpectedSeedPair({
+    featureId, runDir, priorDraftPath: phasePaths.inputDraftPath,
+  })
+  const seedPairStatus = await assessSeedPairPresence(seedPaths, expectedPair)
   const reviewTriadStatus = await assessReviewTriadStatus(paths)
   const hydrationStatus = reviewTriadStatus === 'complete' && seedPairStatus === 'complete_valid'
     ? await assessHydrationStatus({ paths, seedPaths })

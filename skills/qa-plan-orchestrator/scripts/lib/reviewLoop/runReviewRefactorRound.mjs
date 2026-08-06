@@ -106,6 +106,7 @@ async function runSeededPhase5aRound({
     runDir,
     round,
     paths,
+    task,
   })
 
   if (!prepared.skipReviewer) {
