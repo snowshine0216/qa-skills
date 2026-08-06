@@ -6,7 +6,7 @@ const trim = (value, name) => {
   return result
 }
 const tokens = value => String(value).match(/\d+|[^\d]+/g) ?? []
-const codePointCompare = (left, right) => {
+export const codePointCompare = (left, right) => {
   const a = [...left]; const b = [...right]
   for (let index = 0; index < Math.min(a.length, b.length); index += 1) {
     const difference = a[index].codePointAt(0) - b[index].codePointAt(0)
@@ -32,7 +32,15 @@ export const compareRelease = (left, right) => {
   return a.length - b.length
 }
 export const targetKey = ({ source_id, release }) => `${encodeURIComponent(trim(source_id, 'source_id'))}::${encodeURIComponent(trim(release, 'release'))}`
-const compareTarget = (a, b) => codePointCompare(a.source_id, b.source_id) || compareRelease(a.release, b.release) || String(a.page_id ?? '').localeCompare(String(b.page_id ?? ''), undefined, { numeric: true }) || codePointCompare(String(a.title ?? ''), String(b.title ?? ''))
+const comparePageId = (left, right) => {
+  const a = String(left ?? ''); const b = String(right ?? '')
+  if (/^\d+$/.test(a) && /^\d+$/.test(b)) {
+    const numeric = BigInt(a) < BigInt(b) ? -1 : BigInt(a) > BigInt(b) ? 1 : a.length - b.length
+    if (numeric) return numeric
+  }
+  return codePointCompare(a, b)
+}
+const compareTarget = (a, b) => codePointCompare(a.source_id, b.source_id) || compareRelease(a.release, b.release) || comparePageId(a.page_id, b.page_id) || codePointCompare(String(a.title ?? ''), String(b.title ?? ''))
 export const normalizeDiscoveredTargets = rows => {
   if (!Array.isArray(rows)) throw fail('SYNC_DISCOVERY_FAILED', 'Release discovery must return targets')
   const keys = new Set()

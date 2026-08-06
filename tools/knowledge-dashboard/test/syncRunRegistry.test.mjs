@@ -1,26 +1,234 @@
-import { afterEach, describe, expect, it } from 'vitest'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { createSyncRunRegistry } from '../lib/syncRunRegistry.mjs'
+import { runConfluenceSync } from '../../../skills/strategy-knowledge/scripts/lib/confluence-sync/syncCommand.mjs'
 
-const dirs = []; const fresh = () => { const outputRoot = mkdtempSync(join(tmpdir(), 'sync-registry-')); dirs.push(outputRoot); return { outputRoot, syncRoot: join(outputRoot, 'sync') } }
-afterEach(() => dirs.splice(0).forEach(dir => rmSync(dir, { recursive: true, force: true })))
-const target = { source_id: 'source', release: '26.08' }
+const directories = []
+const freshRoots = () => {
+  const outputRoot = mkdtempSync(join(tmpdir(), 'sync-registry-'))
+  directories.push(outputRoot)
+  return { outputRoot, syncRoot: join(outputRoot, 'sync') }
+}
+const targets = [
+  { source_id: 'source-a', release: '26.08', page_id: 'a', title: 'A' },
+  { source_id: 'source-b', release: '26.08', page_id: 'b', title: 'B' },
+]
+const fixtureDir = join(dirname(fileURLToPath(import.meta.url)), '../../../skills/strategy-knowledge/scripts/test/fixtures/confluence-tree')
+const fixtureConfig = join(fixtureDir, 'source-config.json')
+const identity = suffix => () => `sync-release-20260804T000000123Z-${suffix}`
+const syncAdapter = start => ({ discover: async () => targets, start })
 
-describe('sync run registry', () => {
-  it('rejects stale scopes before reserving a run', async () => {
-    const registry = await createSyncRunRegistry({ roots: fresh(), configured: [target], adapter: { discover: async () => [target], start: async () => ({}) } })
-    await expect(registry.startScope({ scope: 'release', release: '26.09' })).rejects.toMatchObject({ code: 'STALE_RELEASE_SCOPE' })
-    expect(await registry.list()).toEqual([])
-  })
-  it('retains run id and frozen target on retry only when eligible', async () => {
-    let calls = 0
-    const registry = await createSyncRunRegistry({ roots: fresh(), configured: [target], identity: () => 'source-26.08-20260804T000000123Z-11111111', adapter: { discover: async () => [target], start: async () => ({ status: calls++ ? 'awaiting-review' : 'failed', retry_eligible: true, counts: { writes: 0, downloads: 0 } }) } })
-    const started = await registry.startScope({ scope: 'all-releases' }); await registry.waitForIdle()
-    await registry.retryFailed(started.run_id); await registry.waitForIdle()
+afterEach(() => directories.splice(0).forEach(directory => rmSync(directory, { recursive: true, force: true })))
+
+describe('scoped sync run registry', () => {
+  it('persists an atomically indexed parent, append-only events, and all phase progress', async () => {
+    const roots = freshRoots()
+    const registry = await createSyncRunRegistry({
+      roots, configured: targets, identity: identity('11111111'),
+      adapter: syncAdapter(async ({ update }) => {
+        for (const [phase_id, phase_name] of [['S1', 'Freeze scope'], ['S2', 'Mirror evidence'], ['S3', 'Convert and diagnose'], ['S4', 'Derive candidates'], ['S5', 'Index and finalize']]) await update({ phase_id, phase_name, completed: 1, total: 1 })
+        return { status: 'awaiting-review', snapshot_id: 'sha256:snapshot', counts: { writes: 2, downloads: 1 } }
+      }),
+    })
+    const started = await registry.startScope({ scope: 'all-releases' })
+    await registry.waitForIdle()
+
+    const directory = join(roots.syncRoot, 'runs', started.run_id)
     const run = await registry.get(started.run_id)
-    expect(run.attempts.map(attempt => attempt.mode)).toEqual(['start', 'retry-failed'])
-    expect(run.targets).toHaveLength(1)
+    expect(existsSync(join(directory, 'run.json'))).toBe(true)
+    expect(readFileSync(join(roots.syncRoot, 'index.json'), 'utf8')).toContain(started.run_id)
+    expect(readFileSync(join(directory, 'events.jsonl'), 'utf8').trim().split('\n').map(JSON.parse).map(event => event.type))
+      .toEqual(expect.arrayContaining(['run-created', 'attempt-started', 'phase-progress', 'attempt-finished']))
+    expect(run.phases.map(phase => phase.status)).toEqual(['complete', 'complete', 'complete', 'complete', 'complete'])
+  })
+
+  it('aggregates every terminal child-state combination deterministically', async () => {
+    const statuses = ['awaiting-review', 'partial', 'failed', 'interrupted']
+    for (const left of statuses) for (const right of statuses) {
+      const roots = freshRoots()
+      const registry = await createSyncRunRegistry({
+        roots, configured: targets, identity: identity(`${left[0]}${right[0]}000000`),
+        adapter: syncAdapter(async ({ source_id }) => ({ status: source_id === 'source-a' ? left : right })),
+      })
+      const started = await registry.startScope({ scope: 'all-releases' })
+      await registry.waitForIdle()
+      const expected = left === 'awaiting-review' && right === 'awaiting-review'
+        ? 'awaiting-review' : left === 'failed' && right === 'failed' ? 'failed' : 'partial'
+      expect(await registry.get(started.run_id)).toMatchObject({ status: expected, completed_targets: 2, total_targets: 2 })
+    }
+  })
+
+  it('reports queued then running parent state from the active attempt, not child completion', async () => {
+    let release
+    let calls = 0
+    const registry = await createSyncRunRegistry({
+      roots: freshRoots(), configured: targets, identity: identity('22222222'),
+      adapter: syncAdapter(() => calls++ === 0
+        ? new Promise(resolve => { release = resolve })
+        : Promise.resolve({ status: 'awaiting-review' })),
+    })
+    const started = await registry.startScope({ scope: 'all-releases' })
+    expect((await registry.get(started.run_id)).status).toBe('queued')
+    await vi.waitUntil(() => typeof release === 'function')
+    expect((await registry.get(started.run_id)).status).toBe('running')
+    release({ status: 'awaiting-review' })
+    await registry.waitForIdle()
+  })
+
+  it('persists completed child evidence when a later child interrupts the active attempt', async () => {
+    const registry = await createSyncRunRegistry({
+      roots: freshRoots(), configured: targets, identity: identity('23232323'),
+      adapter: syncAdapter(async ({ source_id }) => {
+        if (source_id === 'source-b') throw new Error('network lost')
+        return { status: 'awaiting-review', snapshot_id: 'sha256:source-a', items: [{ item_id: 'source-a' }] }
+      }),
+    })
+    const started = await registry.startScope({ scope: 'all-releases' })
+    await registry.waitForIdle()
+    expect(await registry.get(started.run_id)).toMatchObject({
+      status: 'interrupted', completed_targets: 1,
+      target_results: expect.arrayContaining([expect.objectContaining({ target_key: 'source-a::26.08', status: 'awaiting-review' })]),
+    })
+  })
+
+  it('records two real unchanged audit runs with stable artifact/result digests and no second-run effects', async () => {
+    const ids = [identity('33333331'), identity('33333332')]
+    const roots = freshRoots()
+    const mirrorRoot = join(roots.outputRoot, 'mirror')
+    const registry = await createSyncRunRegistry({
+      roots, configured: [{ source_id: 'fixture-source', release: '26.08' }], identity: () => ids.shift()(),
+      adapter: {
+        discover: async () => [{ source_id: 'fixture-source', release: '26.08' }],
+        start: async ({ operationLease, release, run_id, update }) => {
+          const execution = await runConfluenceSync({
+            configPath: fixtureConfig, fixtureDir, outputDir: mirrorRoot, release, runId: run_id,
+            operationLease, onProgress: update,
+          })
+          return {
+            status: execution.report.status, snapshot_id: execution.manifest.snapshot_id,
+            result_digest: execution.manifest.snapshot_id, counts: execution.report.counts,
+            artifacts: execution.manifest.pages.map(page => ({ artifact_id: page.artifact_id, digest: page.body_sha256 })),
+          }
+        },
+      },
+    })
+    const first = await registry.startScope({ scope: 'all-releases' }); await registry.waitForIdle()
+    const second = await registry.startScope({ scope: 'all-releases' }); await registry.waitForIdle()
+    const [newest, older] = await registry.list()
+    expect([newest.run_id, older.run_id]).toEqual([second.run_id, first.run_id])
+    expect([newest.is_latest, older.is_latest]).toEqual([true, false])
+    expect(newest.counts).toEqual({ writes: 0, downloads: 0 })
+    expect(newest.target_results.map(result => [result.snapshot_id, result.result_digest, result.artifacts]))
+      .toEqual(older.target_results.map(result => [result.snapshot_id, result.result_digest, result.artifacts]))
+  })
+
+  it('freezes targets and retains the logical run ID while retrying only eligible targets', async () => {
+    const seen = []
+    let attempt = 0
+    let discoveries = 0
+    const registry = await createSyncRunRegistry({
+      roots: freshRoots(), configured: targets, identity: identity('44444444'),
+      adapter: {
+        discover: async () => discoveries++ === 0 ? targets : [{ source_id: 'new-source', release: '99.99' }],
+        start: async target => {
+          seen.push([attempt, target.target_key])
+          return attempt++ < 2 && target.source_id === 'source-a'
+            ? { status: 'failed', retry_eligible: true } : { status: 'awaiting-review' }
+        },
+      },
+    })
+    const started = await registry.startScope({ scope: 'all-releases' })
+    expect(started.targets.every(Object.isFrozen)).toBe(true)
+    await registry.waitForIdle()
+    const frozen = (await registry.get(started.run_id)).targets
+    attempt = 10
+    await registry.retryFailed(started.run_id)
+    await registry.waitForIdle()
+    const finished = await registry.get(started.run_id)
+    expect(finished.run_id).toBe(started.run_id)
+    expect(finished.targets).toEqual(frozen)
+    expect(finished.attempts.map(item => [item.mode, item.target_keys.length])).toEqual([['start', 2], ['retry-failed', 1]])
+    expect(seen.at(-1)[1]).toBe(frozen[0].target_key)
+  })
+
+  it('keeps complete history in deterministic created-at/run-ID order without a slice', async () => {
+    const ids = ['11111111', '22222222', '33333333'].map(identity)
+    const registry = await createSyncRunRegistry({
+      roots: freshRoots(), configured: targets.slice(0, 1), identity: () => ids.shift()(),
+      now: () => new Date('2026-08-04T00:00:00.000Z'),
+      adapter: syncAdapter(async () => ({ status: 'awaiting-review' })),
+    })
+    for (let index = 0; index < 3; index += 1) {
+      await registry.startScope({ scope: 'all-releases' })
+      await registry.waitForIdle()
+    }
+    expect((await registry.list()).map(run => run.run_id)).toEqual([
+      'sync-release-20260804T000000123Z-33333333',
+      'sync-release-20260804T000000123Z-22222222',
+      'sync-release-20260804T000000123Z-11111111',
+    ])
+  })
+
+  it('allows resume only for interrupted runs with resume-eligible frozen targets', async () => {
+    let calls = 0
+    const registry = await createSyncRunRegistry({
+      roots: freshRoots(), configured: targets.slice(0, 1), identity: identity('55555555'),
+      adapter: syncAdapter(async () => calls++ === 0 ? { status: 'interrupted', resume_eligible: true } : { status: 'awaiting-review' }),
+    })
+    const started = await registry.startScope({ scope: 'all-releases' }); await registry.waitForIdle()
+    await registry.resume(started.run_id); await registry.waitForIdle()
+    expect((await registry.get(started.run_id)).attempts.map(item => item.mode)).toEqual(['start', 'resume'])
+  })
+
+  it('fails closed for discovery, duplicate, zero-target, stale, and ineligible retry cases', async () => {
+    const roots = freshRoots()
+    const failedDiscovery = await createSyncRunRegistry({ roots, configured: targets, adapter: { discover: async () => { throw new Error('offline') }, start: vi.fn() } })
+    await expect(failedDiscovery.startScope({ scope: 'all-releases' })).rejects.toMatchObject({ code: 'SYNC_DISCOVERY_FAILED' })
+    expect(await failedDiscovery.list()).toEqual([])
+    const duplicate = await createSyncRunRegistry({ roots: freshRoots(), configured: targets, adapter: { discover: async () => [targets[0], targets[0]], start: vi.fn() } })
+    await expect(duplicate.startScope({ scope: 'all-releases' })).rejects.toMatchObject({ code: 'DUPLICATE_SYNC_TARGET' })
+    const empty = await createSyncRunRegistry({ roots: freshRoots(), configured: [], adapter: { discover: async () => [], start: vi.fn() } })
+    await expect(empty.startScope({ scope: 'all-releases' })).rejects.toMatchObject({ code: 'NO_SYNC_TARGETS' })
+    await expect(empty.startScope({ scope: 'release', release: '26.99' })).rejects.toMatchObject({ code: 'STALE_RELEASE_SCOPE' })
+    const complete = await createSyncRunRegistry({ roots: freshRoots(), configured: targets.slice(0, 1), identity: identity('66666666'), adapter: syncAdapter(async () => ({ status: 'awaiting-review' })) })
+    const started = await complete.startScope({ scope: 'all-releases' }); await complete.waitForIdle()
+    await expect(complete.retryFailed(started.run_id)).rejects.toMatchObject({ code: 'NO_ELIGIBLE_SYNC_TARGETS' })
+  })
+
+  it('enforces one shared operation lock and releases it before terminal publication', async () => {
+    const roots = freshRoots()
+    let finish
+    let calls = 0
+    const adapter = syncAdapter(() => calls++ === 0
+      ? new Promise(resolve => { finish = resolve })
+      : Promise.resolve({ status: 'awaiting-review' }))
+    const first = await createSyncRunRegistry({ roots, configured: targets, adapter, identity: identity('77777771') })
+    const second = await createSyncRunRegistry({ roots, configured: targets, adapter, identity: identity('77777772') })
+    await first.startScope({ scope: 'all-releases' })
+    await expect(second.startScope({ scope: 'all-releases' })).rejects.toMatchObject({ code: 'ACTIVE_SYNC_OPERATION' })
+    await vi.waitUntil(() => typeof finish === 'function')
+    finish({ status: 'awaiting-review' })
+    await first.waitForIdle()
+  })
+
+  it('discovers and freezes targets before creating the parent and releases before its terminal event', async () => {
+    const order = []
+    const registry = await createSyncRunRegistry({
+      roots: freshRoots(), configured: targets, identity: identity('88888888'),
+      adapter: {
+        discover: async () => { order.push('discovered'); return targets },
+        start: async () => ({ status: 'awaiting-review' }),
+      },
+      operationLock: { acquire: async () => ({ release: async () => { order.push('lease-released') } }) },
+      journal: { append: async event => { order.push(event.type) } },
+    })
+    const started = await registry.startScope({ scope: 'all-releases' })
+    expect(started.targets.every(Object.isFrozen)).toBe(true)
+    expect(order.indexOf('discovered')).toBeLessThan(order.indexOf('run-created'))
+    await registry.waitForIdle()
+    expect(order.indexOf('lease-released')).toBeLessThan(order.indexOf('attempt-finished'))
   })
 })

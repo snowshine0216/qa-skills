@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { classifySyncRun } from '../lib/syncRunViewModel.mjs'
 
 const runConfluenceSync = vi.fn()
 const liveAdapters = vi.hoisted(() => new Map())
@@ -39,6 +40,16 @@ describe('sync run adapter', () => {
     expect(runConfluenceSync).not.toHaveBeenCalled()
   })
 
+  it('classifies legacy aggregate, legacy concrete, and schema-v4 scopes without rewriting records', () => {
+    const aggregate = { scope: 'all-configured-sources', total_sources: 2, children: [{}, {}] }
+    const concrete = { source_id: 'source-a', release: '26.08', run_id: 'legacy-run' }
+    const current = { scope: 'release', selected_release: '26.09', total_targets: 3, targets: [{}, {}, {}] }
+    expect(classifySyncRun(aggregate)).toMatchObject({ scope: 'all-releases', scope_label: 'All releases', target_count: 2, legacy: true })
+    expect(classifySyncRun(concrete)).toMatchObject({ scope: 'release', selected_release: '26.08', scope_label: '26.08', target_count: 1, legacy: true })
+    expect(classifySyncRun(current)).toMatchObject({ scope: 'release', selected_release: '26.09', target_count: 3, legacy: false })
+    expect(aggregate).toEqual({ scope: 'all-configured-sources', total_sources: 2, children: [{}, {}] })
+  })
+
   it('discovers every release from full configured source definitions through one lazy live adapter per root', async () => {
     const { createCliSyncAdapter } = await importAdapter()
     const sourceA = {
@@ -61,7 +72,7 @@ describe('sync run adapter', () => {
 
     const adapter = createCliSyncAdapter({ roots: { mainRoot: '/main' }, sources: [sourceB, sourceA] })
     expect(createLiveAdapter).not.toHaveBeenCalled()
-    const discovered = await adapter.discover({ scope: 'all-configured-sources' })
+    const discovered = await adapter.discover({ scope: 'all-releases' })
 
     expect(discovered).toEqual([
       { source_id: 'source-a', release: '26.07', target_key: 'source-a::26.07', page_id: 'a07', title: '26.07' },

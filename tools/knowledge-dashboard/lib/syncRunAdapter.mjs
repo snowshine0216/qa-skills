@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { runConfluenceSync } from '../../../skills/strategy-knowledge/scripts/lib/confluence-sync/syncCommand.mjs'
 import { createLiveAdapter } from '../../../skills/strategy-knowledge/scripts/lib/confluence-sync/sourceAdapters.mjs'
 import { referenceId } from './referenceReader.mjs'
-import { compareRelease, targetKey } from './syncTargets.mjs'
+import { codePointCompare, compareRelease, targetKey } from './syncTargets.mjs'
 
 const delay = milliseconds => new Promise(resolve => setTimeout(resolve, milliseconds))
 
@@ -44,12 +44,18 @@ export const createFixtureSyncAdapter = ({ stepDelay = 20 } = {}) => async ({ up
 
 export const createDiscoveryAdapter = ({ configured }) => async ({ configured: sources = configured }) => sources.map(exactChild)
 
-const compareChildren = (left, right) => (
-  left.source_id.localeCompare(right.source_id)
+const comparePage = (left, right) => {
+  const a = String(left); const b = String(right)
+  if (/^\d+$/.test(a) && /^\d+$/.test(b)) {
+    const numeric = BigInt(a) < BigInt(b) ? -1 : BigInt(a) > BigInt(b) ? 1 : a.length - b.length
+    if (numeric) return numeric
+  }
+  return codePointCompare(a, b)
+}
+const compareChildren = (left, right) => codePointCompare(left.source_id, right.source_id)
   || compareRelease(left.release, right.release)
-  || left.page_id.localeCompare(right.page_id)
-  || left.title.localeCompare(right.title)
-)
+  || comparePage(left.page_id, right.page_id)
+  || codePointCompare(left.title, right.title)
 
 const typedDiscoveryError = (source, error, diagnostics = []) => {
   const wrapped = new Error(`Release discovery failed for source "${source.id}": ${error.message}`, { cause: error })

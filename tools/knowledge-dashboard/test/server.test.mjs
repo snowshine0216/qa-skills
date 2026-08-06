@@ -10,7 +10,7 @@ import { definitionDigest } from '../../../skills/qa-plan-orchestrator/benchmark
 import { createFixtureEvaluationAdapter } from '../lib/evalRunAdapter.mjs'
 import { createEvaluationPromotionApplyAttempt } from '../../../skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/lib/evaluationPromotionApplyAttempt.mjs'
 
-const cliAdapterState = vi.hoisted(() => ({ createArgs: [], discoveries: [], starts: [] }))
+const cliAdapterState = vi.hoisted(() => ({ createArgs: [], discoveries: [], starts: [], discoveryRows: null, discoveryError: null }))
 
 vi.mock('../lib/syncRunAdapter.mjs', async importOriginal => {
   const actual = await importOriginal()
@@ -21,7 +21,8 @@ vi.mock('../lib/syncRunAdapter.mjs', async importOriginal => {
       return {
         discover: async () => {
           cliAdapterState.discoveries.push(true)
-          return [
+          if (cliAdapterState.discoveryError) throw cliAdapterState.discoveryError
+          return cliAdapterState.discoveryRows ?? [
             { source_id: 'cqt-feature-qa', release: '26.07', target_key: 'cqt-feature-qa::26.07', page_id: 'release-2607', title: '26.07' },
             { source_id: 'cqt-feature-qa', release: '26.08', target_key: 'cqt-feature-qa::26.08', page_id: 'release-2608', title: '26.08' },
           ]
@@ -58,6 +59,8 @@ afterEach(() => {
   cliAdapterState.createArgs.splice(0)
   cliAdapterState.discoveries.splice(0)
   cliAdapterState.starts.splice(0)
+  cliAdapterState.discoveryRows = null
+  cliAdapterState.discoveryError = null
 })
 
 const json = async (path, options) => {
@@ -420,6 +423,67 @@ describe('knowledge dashboard API', () => {
     const duplicate = await json('/api/sync-runs', { method: 'POST', headers, body: JSON.stringify({ scope: 'all-releases' }) })
     expect(duplicate.response.status).toBe(409)
     await expect.poll(async () => (await json(`/api/sync-runs/${start.body.run_id}`)).body.status).not.toBe('running')
+  })
+
+  it('enforces exact scoped-start and empty restart bodies with typed sync errors', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'knowledge-dashboard-sync-contract-'))
+    const roots = Object.freeze({
+      ...createDashboardRoots({ codeRoot: repoRoot, mainRoot: repoRoot }),
+      stateRoot: join(root, 'state'), syncRoot: join(root, 'sync'), evaluationRoot: join(root, 'evaluation'),
+    })
+    const isolated = await startServer({ testRoots: roots, port: 0, syncMode: 'fixture' })
+    const url = `http://127.0.0.1:${isolated.address().port}`
+    const request = async (path, body) => {
+      const response = await fetch(`${url}${path}`, { method: 'POST', headers: { 'content-type': 'application/json', origin: url }, body: JSON.stringify(body) })
+      return { response, body: await response.json() }
+    }
+    try {
+      for (const body of [null, [], {}, { scope: 'all-releases', extra: true }, { scope: 'release' }, { scope: 'release', release: '26.08', extra: true }]) {
+        expect((await request('/api/sync-runs', body)).response.status).toBe(400)
+      }
+      const stale = await request('/api/sync-runs', { scope: 'release', release: '26.99' })
+      expect(stale).toMatchObject({ response: { status: 409 }, body: { code: 'STALE_RELEASE_SCOPE' } })
+      const started = await request('/api/sync-runs', { scope: 'release', release: '26.08' })
+      expect(started).toMatchObject({ response: { status: 202 }, body: { scope: 'release', selected_release: '26.08' } })
+      await expect.poll(async () => (await fetch(`${url}/api/sync-runs/${started.body.run_id}`)).json().then(run => run.status)).toBe('awaiting-review')
+      for (const action of ['resume', 'retry-failed']) for (const body of [null, [], { ignored: true }]) {
+        expect((await request(`/api/sync-runs/${started.body.run_id}/${action}`, body)).response.status).toBe(400)
+      }
+      const noEligible = await request(`/api/sync-runs/${started.body.run_id}/retry-failed`, {})
+      expect(noEligible).toMatchObject({ response: { status: 409 }, body: { code: 'NO_ELIGIBLE_SYNC_TARGETS' } })
+    } finally {
+      await new Promise(resolveClose => isolated.close(resolveClose))
+      rmSync(root, { recursive: true, force: true })
+    }
+  })
+
+  it('maps discovery and duplicate target failures to their public 502 envelopes', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'knowledge-dashboard-sync-errors-'))
+    const roots = Object.freeze({
+      ...createDashboardRoots({ codeRoot: repoRoot, mainRoot: repoRoot }),
+      stateRoot: join(root, 'state'), syncRoot: join(root, 'sync'), evaluationRoot: join(root, 'evaluation'),
+    })
+    const isolated = await startServer({ testRoots: roots, port: 0, syncMode: 'cli' })
+    const url = `http://127.0.0.1:${isolated.address().port}`
+    const start = async () => {
+      const response = await fetch(`${url}/api/sync-runs`, { method: 'POST', headers: { 'content-type': 'application/json', origin: url }, body: JSON.stringify({ scope: 'all-releases' }) })
+      return { response, body: await response.json() }
+    }
+    try {
+      cliAdapterState.discoveryError = Object.assign(new Error('offline'), { code: 'SYNC_DISCOVERY_FAILED' })
+      expect(await start()).toMatchObject({ response: { status: 502 }, body: { code: 'SYNC_DISCOVERY_FAILED' } })
+      cliAdapterState.discoveryError = null
+      cliAdapterState.discoveryRows = []
+      expect(await start()).toMatchObject({ response: { status: 409 }, body: { code: 'NO_SYNC_TARGETS' } })
+      cliAdapterState.discoveryRows = [
+        { source_id: 'cqt-feature-qa', release: '26.08' },
+        { source_id: 'cqt-feature-qa', release: '26.08' },
+      ]
+      expect(await start()).toMatchObject({ response: { status: 502 }, body: { code: 'DUPLICATE_SYNC_TARGET' } })
+    } finally {
+      await new Promise(resolveClose => isolated.close(resolveClose))
+      rmSync(root, { recursive: true, force: true })
+    }
   })
 
   it('passes full configured sources to production discovery and keeps the POST scope exact', async () => {
