@@ -277,16 +277,20 @@ deterministically sorted release catalog:
 }
 ```
 
-`target_count` always equals `items.length`. `target_key` is the unique
-`source_id::release` identity. Duplicate target keys fail discovery with
+`target_count` always equals `items.length`. `source_id` and `release` must be
+non-empty strings of at most 128 characters. `target_key` is the unique
+`${encodeURIComponent(source_id)}::${encodeURIComponent(release)}` identity, so a
+literal `::` inside either component cannot collide. Duplicate target keys fail discovery with
 `DUPLICATE_SYNC_TARGET`; they are never silently collapsed. Items are sorted by
 `source_id`, then release, then numeric/string `page_id`, then `title`.
 
-Release comparison tokenizes consecutive ASCII digits and non-digits. Numeric
+Each release entry's `source_ids` is unique and sorted ascending by Unicode code
+point. Release comparison tokenizes consecutive ASCII digits and non-digits. Numeric
 tokens compare by integer value and then original width; non-digit tokens compare
 by lowercase Unicode code point and then original code point. This makes `26.9`
 sort before `26.10` without locale dependence. `state` is `changed` or `unchanged`
-relative to the latest completed run for that exact target.
+relative to the latest completed run for that exact target. A target with no prior
+completed run is `changed`.
 
 The UI selector always begins with `All releases`, followed by every discovered
 release. Selecting a release synchronizes that release for every configured source
@@ -324,9 +328,12 @@ Each target also has one `target_result` with `target_key`, `source_id`, `releas
 Target-result statuses are `queued`, `running`, `awaiting-review`, `partial`,
 `failed`, or `interrupted`.
 
-Parent aggregation is total and deterministic. `queued` and `running` are the only
-active parent states. If execution stops before every frozen target has a terminal
-result, the parent is `interrupted`. Once every target is terminal:
+Parent active state follows the latest attempt lifecycle rather than an ambiguous
+mix of child states: while the latest attempt is `queued`, the parent is `queued`;
+after that attempt starts and until it ends, the parent is `running`, regardless of
+how many child targets remain queued or have completed. If the attempt stops before
+every frozen target has a terminal result, the parent and attempt become
+`interrupted`. Once every target is terminal, aggregation is total and deterministic:
 
 - all `awaiting-review` -> `awaiting-review`;
 - all `failed` -> `failed`;
@@ -479,7 +486,13 @@ two JSONL appends are atomic.
 
 Existing events containing `query`, `result_id`, and digest remain visible as
 legacy entries. Their UI explicitly states `Selected-result snapshot was not
-recorded for this legacy feedback`.
+recorded for this legacy feedback`. A valid legacy entry must contain non-empty
+`event_id`, `created_at`, `query`, `reviewer`, and `note`, plus `result_id` (or the
+equivalent `artifact_id`) and artifact digest. It normalizes to `schema_version: 1`,
+`request_id: null`, the original reviewer/note/query/identity fields,
+`selected_result: null`, `legacy: true`, and the stable limitation string. A legacy
+record missing any required field is excluded from entries and emitted as a
+record-level diagnostic; values are never invented.
 
 ### Read model and placement
 
@@ -517,8 +530,8 @@ recorded for this legacy feedback`.
 }
 ```
 
-It returns the complete local ledger, newest first by `created_at` and then
-`event_id`. It applies no hidden limit; the client applies no slice. A legacy entry
+It returns the complete local ledger ordered by `created_at` descending and then
+`event_id` descending. It applies no hidden limit; the client applies no slice. A legacy entry
 uses its original `created_at`, `selected_result: null`, `legacy: true`, and the
 stable limitation string defined above. Each diagnostic has exactly `source_id`,
 nullable `event_id`, `code`, and `message`. Retrieval owns a `retrievalFeedback`
@@ -543,7 +556,8 @@ The approved layout is the integrated ledger beneath Retrieval results:
 - Store-level promotion failures remain classified evaluation failures.
 - Optional-domain diagnostics do not affect Inventory count claims.
 - A stale release selection is rejected before a run directory is reserved.
-- A child failure produces a partial parent while retaining successful target output.
+- One or more child failures produce a `partial` parent while retaining successful
+  target output; if every frozen target fails, the parent is `failed`.
 - Retry processes only eligible `partial`, `failed`, or `interrupted` targets.
 - Retrieval displays captured historical context even if the live artifact changes.
 - A knowledge display path that escapes `mainRoot` fails closed.
@@ -554,6 +568,7 @@ The HTTP and UI outcomes for boundary failures are fixed:
 |---|---|---|---|
 | Sync/evaluation lock held | 409 `ACTIVE_SYNC_OPERATION` | None | Preserve selector/history; show retryable inline error |
 | Release discovery fails | 502 `SYNC_DISCOVERY_FAILED` | No run reserved | Preserve previous scan/history; show source-scoped diagnostic |
+| Discovery returns a duplicate target identity | 502 `DUPLICATE_SYNC_TARGET` | No run reserved | Preserve previous scan/history; identify the duplicate source/release target |
 | Discovery returns zero targets | 409 `NO_SYNC_TARGETS` | No run reserved | Disable Sync action and explain that no releases were discovered |
 | Selected release disappears | 409 `STALE_RELEASE_SCOPE` | No run reserved | Retain selection and request a rescan |
 | Parent finishes with failed child | Start remains 202; later GET is 200 with `partial` | Successful targets retained | Show failed targets and enable retry when eligible |
