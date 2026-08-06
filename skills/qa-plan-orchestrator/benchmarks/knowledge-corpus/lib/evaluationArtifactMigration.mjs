@@ -6,6 +6,7 @@ import { convertTraceDirectory, recoverTraceMigration } from './evaluationTraceM
 
 const LEGACY_FILES = Object.freeze(['eval-report.html', 'eval-report.md', 'result-digest.txt', 'result.json'])
 const MANAGED = /^\.artifacts\.[0-9a-f-]+\.published$/
+const PREPARED_POINTER = /^\.artifacts\.[0-9a-f-]+\.link$/
 const TRACE_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]*\.json$/
 const syncDirectory = async root => {
   const handle = await open(root, 'r')
@@ -24,6 +25,14 @@ const state = async path => {
 const sorted = values => [...values].toSorted()
 const sameNames = (left, right) => JSON.stringify(sorted(left)) === JSON.stringify(sorted(right))
 const expectedRootLink = name => join('artifacts', name)
+const removeFreshDebris = async (outputDir, currentPublishedName) => {
+  const entries = await readdir(outputDir, { withFileTypes: true })
+  const debris = entries.filter(entry =>
+    (MANAGED.test(entry.name) && entry.name !== currentPublishedName)
+    || PREPARED_POINTER.test(entry.name))
+  await Promise.all(debris.map(entry => rm(join(outputDir, entry.name), { recursive: true, force: true })))
+  if (debris.length) await syncDirectory(outputDir)
+}
 const managedTarget = async outputDir => {
   const target = await readlink(join(outputDir, 'artifacts'))
   if (!MANAGED.test(target)) throw new Error(`Conflicting evaluation artifacts pointer: ${target}`)
@@ -100,6 +109,12 @@ const copyLegacy = async (outputDir, afterLegacyPointer) => {
 }
 const replaceWithLink = async (outputDir, path, target, source) => {
   const current = await state(path)
+  if (!current) {
+    await symlink(target, path)
+    await syncDirectory(dirname(path))
+    if (dirname(path) !== outputDir) await syncDirectory(outputDir)
+    return
+  }
   if (current?.isSymbolicLink()) {
     if (await readlink(path) !== target) throw new Error(`Conflicting evaluation artifact link: ${path}`)
     return
@@ -120,6 +135,11 @@ const reconcileManaged = async (outputDir, layout, files) => {
   }
   const tracesPath = join(outputDir, 'traces')
   const tracesState = await state(tracesPath)
+  if (!tracesState) {
+    await symlink(expectedRootLink('traces'), tracesPath)
+    await syncDirectory(outputDir)
+    return Object.freeze({ ...layout, traceMode: 'link' })
+  }
   if (tracesState?.isSymbolicLink()) {
     if (await readlink(tracesPath) !== expectedRootLink('traces')) throw new Error('Conflicting evaluation traces link')
     return Object.freeze({ ...layout, traceMode: 'link' })
@@ -134,20 +154,13 @@ export const withArtifactFence = (outputDir, operation) => createProcessMutex(ou
   operationType: 'evaluation-artifact.publish', busyLabel: 'Evaluation artifact publication',
 }).run(operation)
 
-export async function prepareArtifactCompatibility({ outputDir, files, afterLegacyPointer = async () => {} }) {
+export async function prepareArtifactCompatibility({
+  outputDir, files, currentPublishedName, afterLegacyPointer = async () => {},
+}) {
   let layout = await classify(outputDir)
   if (layout.kind === 'fresh') {
-    const created = []
-    try {
-      for (const name of [...Object.keys(files), 'traces']) {
-        await symlink(expectedRootLink(name), join(outputDir, name))
-        created.push(join(outputDir, name))
-      }
-      return Object.freeze({ priorTarget: null, created, retired: [] })
-    } catch (error) {
-      await removeCompatibilityEntries(created)
-      throw error
-    }
+    await removeFreshDebris(outputDir, currentPublishedName)
+    return Object.freeze({ priorTarget: null, created: [], retired: [], deferred: true })
   }
   if (layout.kind === 'legacy') {
     if (!sameNames(Object.keys(files), LEGACY_FILES)) throw new Error('Legacy evaluation file set conflicts with this publication')
@@ -155,6 +168,20 @@ export async function prepareArtifactCompatibility({ outputDir, files, afterLega
   }
   const managed = await reconcileManaged(outputDir, layout, files)
   return Object.freeze({ priorTarget: managed.target, created: [], retired: [] })
+}
+
+export const installFreshArtifactCompatibility = async ({ outputDir, files }) => {
+  const created = []
+  try {
+    for (const name of [...Object.keys(files), 'traces']) {
+      await symlink(expectedRootLink(name), join(outputDir, name))
+      created.push(join(outputDir, name))
+    }
+    await syncDirectory(outputDir)
+  } catch (error) {
+    await removeCompatibilityEntries(created)
+    throw error
+  }
 }
 
 export const removeCompatibilityEntries = async paths => {

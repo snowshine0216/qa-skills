@@ -3,6 +3,7 @@ import { mkdir, open, rename, rm, symlink, unlink } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
 import {
   isManagedPublication,
+  installFreshArtifactCompatibility,
   prepareArtifactCompatibility,
   removeCompatibilityEntries,
   withArtifactFence,
@@ -70,7 +71,9 @@ async function publishFenced({
     await syncDirectory(stagingRoot)
     await beforePublish({ outputDir, stagingRoot })
     await rename(stagingRoot, publishedRoot)
-    compatibility = await prepareArtifactCompatibility({ outputDir, files, traces, afterLegacyPointer })
+    compatibility = await prepareArtifactCompatibility({
+      outputDir, files, traces, currentPublishedName: publishedName, afterLegacyPointer,
+    })
     priorTarget = compatibility.priorTarget
     await symlink(publishedName, pointer)
     await syncDirectory(outputDir)
@@ -79,6 +82,7 @@ async function publishFenced({
     switched = true
     await syncDirectory(outputDir)
     await afterPointerSwitch({ outputDir, publishedName, priorTarget })
+    if (compatibility.deferred) await installFreshArtifactCompatibility({ outputDir, files })
     await removeCompatibilityEntries(compatibility.retired)
     if (isManagedPublication(priorTarget) && priorTarget !== publishedName) {
       await rm(join(outputDir, priorTarget), { recursive: true, force: true })

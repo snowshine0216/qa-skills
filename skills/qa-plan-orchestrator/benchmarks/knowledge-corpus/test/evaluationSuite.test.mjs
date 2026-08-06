@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
-import { access, lstat, mkdir, mkdtemp, readFile, readdir, rename, rm, symlink, writeFile } from 'node:fs/promises'
+import { spawn } from 'node:child_process'
+import { once } from 'node:events'
+import { access, lstat, mkdir, mkdtemp, readFile, readdir, rename, rm, symlink, unlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { basename, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -11,6 +13,7 @@ import { stableDigest, stableStringify } from '../lib/suite.mjs'
 import { commonDefinition } from './evaluationCaseDefinition.fixture.mjs'
 
 const corpusRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
+const crashWorker = resolve(corpusRoot, 'test', 'fixtures', 'evaluationArtifactCrashWorker.mjs')
 
 const record = {
   case_id: 'P0-status', feature_id: 'BCIN-1', query: 'status twin', as_of: '2026-08-03T00:00:00.000Z',
@@ -182,6 +185,58 @@ describe('evaluationSuite', () => {
       })).rejects.toThrow('injected durable publication failure')
 
       expect(await readdir(output)).toEqual(['.evaluation-artifact-publish.mutex.sqlite'])
+    } finally {
+      await rm(output, { recursive: true, force: true })
+    }
+  })
+
+  it('recovers a fresh publication after its process is killed before the pointer switch', async () => {
+    const root = await mkdtemp(resolve(tmpdir(), 'knowledge-corpus-fresh-crash-'))
+    const output = resolve(root, 'output')
+    const ready = resolve(root, 'ready')
+    const resultPath = resolve(root, 'result.json')
+    let child
+    try {
+      await mkdir(output)
+      const result = await runOfflineCase(corpusRoot, 'phase0', guardedDefinition())
+      await writeFile(resultPath, stableStringify(result))
+      child = spawn(process.execPath, [crashWorker, output, ready, resultPath], {
+        stdio: ['ignore', 'pipe', 'pipe'],
+      })
+      await vi.waitUntil(() => access(ready).then(() => true, () => false), { timeout: 2_000 })
+      const exited = once(child, 'exit')
+      child.kill('SIGKILL')
+      const [, signal] = await exited
+      expect(signal).toBe('SIGKILL')
+
+      await expect(writeEvaluationArtifacts(output, result)).resolves.toMatch(/^[a-f0-9]{64}$/)
+
+      expect(JSON.parse(await readFile(resolve(output, 'result.json'), 'utf8'))).toEqual(result)
+      expect(await readdir(resolve(output, 'traces'))).toEqual(['P0-status-single.json'])
+      expect((await readdir(output)).filter(name => name.endsWith('.published'))).toHaveLength(1)
+    } finally {
+      if (child?.exitCode === null && child.signalCode === null) child.kill('SIGKILL')
+      await rm(root, { recursive: true, force: true })
+    }
+  })
+
+  it('repairs missing compatibility links around a valid managed publication', async () => {
+    const output = await mkdtemp(resolve(tmpdir(), 'knowledge-corpus-managed-repair-'))
+    try {
+      const first = await runOfflineCase(corpusRoot, 'phase0', guardedDefinition())
+      const second = { ...first, request_id: 'managed-repair-request' }
+      await writeEvaluationArtifacts(output, first)
+      await Promise.all([
+        unlink(resolve(output, 'result.json')),
+        unlink(resolve(output, 'traces')),
+      ])
+
+      await expect(writeEvaluationArtifacts(output, second)).resolves.toMatch(/^[a-f0-9]{64}$/)
+
+      expect(JSON.parse(await readFile(resolve(output, 'result.json'), 'utf8'))).toEqual(second)
+      expect(await readdir(resolve(output, 'traces'))).toEqual(['P0-status-single.json'])
+      expect((await lstat(resolve(output, 'result.json'))).isSymbolicLink()).toBe(true)
+      expect((await lstat(resolve(output, 'traces'))).isSymbolicLink()).toBe(true)
     } finally {
       await rm(output, { recursive: true, force: true })
     }
