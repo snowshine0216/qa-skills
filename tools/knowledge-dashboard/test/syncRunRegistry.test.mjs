@@ -147,6 +147,94 @@ describe('canonical sync run registry', () => {
     expect(order.indexOf('lease-released')).toBeLessThan(order.indexOf('attempt-finished'))
   })
 
+  it('freezes each discovered child before parent persistence and keeps discovery failures closed', async () => {
+    const roots = freshRoots()
+    const discovered = [
+      { source_id: 'source-b', release: '26.07', target_key: 'source-b/26.07', runDir: '/tmp/source-b' },
+      { source_id: 'source-a', release: '26.08', target_key: 'source-a/26.08', runDir: '/tmp/source-a' },
+    ]
+    const persistOrder = []
+    const adapter = {
+      discover: vi.fn(async ({ configured, scope }) => {
+        expect(scope).toBe('all-configured-sources')
+        expect(configured).toEqual(configuredSources)
+        return discovered
+      }),
+      start: vi.fn(async () => ({ status: 'awaiting-review', items: [] })),
+    }
+    const configuredSources = [
+      { source_id: 'source-a', release: '26.08' },
+      { source_id: 'source-b', release: '26.07' },
+    ]
+    const registry = await createSyncRunRegistry({
+      roots,
+      configured: configuredSources,
+      adapter,
+      journal: { append: async event => { persistOrder.push(event.type) } },
+      identity: () => 'sync-all-discovered',
+    })
+
+    const started = await registry.startAll({ scope: 'all-configured-sources' })
+    expect(started.children).toEqual([
+      { source_id: 'source-a', release: '26.08', target_key: 'source-a/26.08', runDir: '/tmp/source-a' },
+      { source_id: 'source-b', release: '26.07', target_key: 'source-b/26.07', runDir: '/tmp/source-b' },
+    ])
+    expect(adapter.discover).toHaveBeenCalledTimes(1)
+    expect(persistOrder).toEqual(['run-created'])
+
+    await registry.waitForIdle()
+    expect(persistOrder[0]).toBe('run-created')
+  })
+
+  it('fails closed when discovery rejects and does not create a partial parent run', async () => {
+    const roots = freshRoots()
+    const adapter = {
+      discover: vi.fn(async () => { throw new Error('discovery unavailable') }),
+      start: vi.fn(),
+    }
+    const registry = await createSyncRunRegistry({
+      roots,
+      configured,
+      adapter,
+      identity: fixedIdentity,
+    })
+
+    await expect(registry.startAll({ scope: 'all-configured-sources' })).rejects.toThrow('discovery unavailable')
+    expect(await registry.list()).toEqual([])
+    expect(adapter.start).not.toHaveBeenCalled()
+  })
+
+  it('keeps immutable children and preserves distinct target keys for repeated releases', async () => {
+    const roots = freshRoots()
+    const registry = await createSyncRunRegistry({
+      roots,
+      configured: [
+        { source_id: 'source-a', release: '26.08' },
+        { source_id: 'source-a', release: '26.07' },
+      ],
+      adapter: {
+        discover: vi.fn(async ({ configured }) => configured.map(source => ({
+          ...source,
+          target_key: `${source.source_id}/${source.release}`,
+          runDir: `${roots.syncRoot}/runs/${source.source_id}-${source.release}`,
+        }))),
+        start: vi.fn(async () => ({ status: 'awaiting-review', items: [] })),
+      },
+      identity: () => 'sync-all-immutable',
+    })
+
+    const started = await registry.startAll({ scope: 'all-configured-sources' })
+    expect(Object.isFrozen(started.children[0])).toBe(true)
+    await registry.waitForIdle()
+    const finished = await registry.get(started.run_id)
+
+    expect(finished.children.map(child => [child.source_id, child.release, child.target_key])).toEqual([
+      ['source-a', '26.07', 'source-a/26.07'],
+      ['source-a', '26.08', 'source-a/26.08'],
+    ])
+    expect(new Set(finished.children.map(child => child.runDir)).size).toBe(2)
+  })
+
   it('retries a transient lease release failure instead of marking a stuck lease released', async () => {
     const roots = freshRoots()
     let releases = 0

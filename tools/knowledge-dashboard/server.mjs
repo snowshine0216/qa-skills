@@ -20,7 +20,7 @@ import { appendFeedback, readFeedback } from './lib/feedbackStore.mjs'
 import { createFeedbackRequestStore } from './lib/feedbackRequestStore.mjs'
 import { readRelease } from './lib/releaseReader.mjs'
 import { retrieveInventory } from './lib/retrievalLab.mjs'
-import { createCliSyncAdapter, createFixtureSyncAdapter } from './lib/syncRunAdapter.mjs'
+import { createCliSyncAdapter, createDiscoveryAdapter, createFixtureSyncAdapter } from './lib/syncRunAdapter.mjs'
 import { createSyncOperationLock } from './lib/syncOperationLock.mjs'
 import { createSyncRunRegistry } from './lib/syncRunRegistry.mjs'
 import { buildSummary, publicArtifact } from './lib/viewModels.mjs'
@@ -81,7 +81,9 @@ async function createContext({
 }) {
   const config = JSON.parse(await readFile(join(roots.configRoot, 'confluence-sources.json'), 'utf8'))
   const configured = config.sources.map(source => ({ source_id: source.id, release: source.pilot_release }))
-  const adapter = syncMode === 'fixture' ? createFixtureSyncAdapter() : createCliSyncAdapter({ roots })
+  const adapter = syncMode === 'fixture'
+    ? { start: createFixtureSyncAdapter(), discover: createDiscoveryAdapter({ configured }) }
+    : { start: createCliSyncAdapter({ roots }), discover: createDiscoveryAdapter({ configured }) }
   const evaluationAdapter = evaluationJobOptions.adapter
     ?? (syncMode === 'fixture' ? createFixtureEvaluationAdapter() : createCliEvaluationAdapter(roots))
   const operationLock = createSyncOperationLock({ syncRoot: roots.stateRoot })

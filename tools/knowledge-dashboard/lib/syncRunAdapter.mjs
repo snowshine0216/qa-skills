@@ -5,7 +5,13 @@ import { referenceId } from './referenceReader.mjs'
 
 const delay = milliseconds => new Promise(resolve => setTimeout(resolve, milliseconds))
 
-export const createFixtureSyncAdapter = ({ stepDelay = 80 } = {}) => async ({ update }) => {
+const exactChild = source => ({
+  ...source,
+  target_key: source.target_key ?? `${source.source_id}/${source.release}`,
+  runDir: source.runDir ?? null,
+})
+
+export const createFixtureSyncAdapter = ({ stepDelay = 20 } = {}) => async ({ update }) => {
   const stages = [
     ['S1', 'Freeze scope', 12, 17], ['S2', 'Mirror evidence', 38, 17],
     ['S3', 'Convert and diagnose', 62, 17], ['S4', 'Derive candidates', 84, 17],
@@ -33,6 +39,8 @@ export const createFixtureSyncAdapter = ({ stepDelay = 80 } = {}) => async ({ up
     })),
   }
 }
+
+export const createDiscoveryAdapter = ({ configured }) => async ({ configured: sources = configured }) => sources.map(exactChild)
 
 export const createCliSyncAdapter = ({ roots }) => async ({ source_id, release, run_id, runDir, operationLease, update, mode }) => {
   await mkdir(runDir, { recursive: true })
