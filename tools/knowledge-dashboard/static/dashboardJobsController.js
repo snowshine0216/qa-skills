@@ -129,26 +129,29 @@ export const createDashboardJobsController = ({
   }
 
   const load = async () => {
+    const generation = ++optionalDiagnosticsGeneration
     const [artifacts, evalInventory, evaluationJobs, evaluationCatalog, evaluationDrafts, evaluationReplays, feedback, syncRuns, bundles, journey, syncScan] = await Promise.all([
       api.artifacts(), api.evalRuns(), api.evaluationJobs(), api.evaluationSuites(), api.evaluationDrafts(),
       api.evaluationReplays(), api.feedback(), api.syncRuns(), api.reviewBundles(), api.journey(), api.syncScan(),
     ])
-    const optional = await readOptional(Object.keys(optionalOperations))
-    const optionalPatch = optionalState(getState(), optional)
-    const { summary, release, evaluationPromotions, glossary, diagnostics, message, countConfidence } = optionalPatch
     const defaultEvalRun = selectCurrentRetrievalRun(evalInventory.runs)
     const sync = syncRuns.runs.find(run => ['queued', 'running'].includes(run.status)) ?? syncRuns.runs[0] ?? null
     const evaluationJob = evaluationJobs.jobs.find(job => ['queued', 'running'].includes(job.status)) ?? evaluationJobs.jobs[0] ?? null
-    succeed(SOURCES.load, {
-      ...getState(), summary, release, artifacts: artifacts.artifacts, evalRuns: evalInventory.runs,
+    const current = getState()
+    const requiredState = {
+      ...current, summary: current.summary ?? null, release: current.release ?? null, artifacts: artifacts.artifacts, evalRuns: evalInventory.runs,
       evalState: evalInventory.state, evalDiagnostics: evalInventory.diagnostics, evaluationJobs: evaluationJobs.jobs,
       evaluationCatalog, evaluationDrafts: evaluationDrafts.drafts, evaluationReplays: evaluationReplays.jobs,
-      evaluationPromotions, evaluationJob, retrievalRun: defaultEvalRun?.run_id ?? '', feedback: feedback.events,
-      bundles: bundles.bundles, selectedBundle: bundles.bundles[0] ?? null, glossary,
-      glossaryDraft: { action: 'insert', abbreviation: '', expansion: '', reason: '', expected_digest: glossary.digest },
-      journey: journey.events, syncScan, page: release?.pages?.[0] ?? null, syncRuns: syncRuns.runs,
+      evaluationPromotions: current.evaluationPromotions ?? [], evaluationJob, retrievalRun: defaultEvalRun?.run_id ?? '', feedback: feedback.events,
+      bundles: bundles.bundles, selectedBundle: bundles.bundles[0] ?? null, glossary: current.glossary ?? { entries: [] },
+      glossaryDraft: { action: 'insert', abbreviation: '', expansion: '', reason: '', expected_digest: (current.glossary ?? { entries: [] }).digest },
+      journey: journey.events, syncScan, page: current.release?.pages?.[0] ?? null, syncRuns: syncRuns.runs,
       sync, selectedSync: syncRuns.runs[0] ?? null,
-      diagnostics, countConfidence, message,
+    }
+    succeed(SOURCES.load, requiredState)
+    readOptional(Object.keys(optionalOperations)).then(optional => {
+      if (generation !== optionalDiagnosticsGeneration) return
+      commit({ ...getState(), ...optionalState(getState(), optional) })
     })
     pollSync()
     pollEvaluation()
