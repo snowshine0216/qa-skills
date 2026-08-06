@@ -1,5 +1,10 @@
 # TODOS
 
+## Phase 5a Stage 3 follow-ups (v0.16.31.0)
+
+- [ ] **Refresh stage-3-workflow-review.md counts** to cite fix-wave S3-A2 22 tests / `s3-a*-fix.log`.
+- [ ] **Add e2e row for complete-valid-seed + partial-triad** (pure decision covered; shared archive path).
+
 ## Phase 5a Stage 2 follow-ups (v0.16.30.0)
 
 - [ ] **Tighten lens hydration evidence rule to applicable rows only** if product wants parity with design §3.4 (current fail-closed requires evidence even when `applicable=no`).
