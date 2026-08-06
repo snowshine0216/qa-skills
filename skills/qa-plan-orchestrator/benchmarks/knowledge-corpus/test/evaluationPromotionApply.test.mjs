@@ -661,6 +661,29 @@ describe('evaluation promotion write-ahead apply protocol', () => {
     expect(await activityEvents(fixture.stateRoot)).toEqual([])
   })
 
+  it('gives unverifiable ownership precedence when the target already has the intended digest', async () => {
+    const fixture = await setup()
+    await expect(apply({
+      stateRoot: fixture.stateRoot, promotionId: 'promotion-apply', repoRoot: fixture.repoRoot,
+    }, failAfter('renamed', injectedRuntime({
+      pid: 8351, processStart: 'remote-start', host: 'remote-host',
+    })))).rejects.toMatchObject({ code: 'APPLY_PERSISTENCE_FAILED' })
+    const [claimName] = await stateFiles(fixture.stateRoot, 'claims')
+    const intendedBytes = await readFile(fixture.targetFile)
+
+    await expect(apply({
+      stateRoot: fixture.stateRoot, promotionId: 'promotion-apply', repoRoot: fixture.repoRoot,
+    }, injectedRuntime({ pid: 8352, processStart: 'local-start', host: 'local-host' })))
+      .rejects.toMatchObject({
+        code: 'APPLY_CLAIM_OWNER_UNVERIFIABLE', retryable: false,
+        details: { owner: { host: 'remote-host', pid: 8351, attempt_id: expect.any(String) } },
+      })
+    expect(await readFile(fixture.targetFile)).toEqual(intendedBytes)
+    expect(await stateFiles(fixture.stateRoot, 'claims')).toEqual([claimName])
+    expect((await attemptEvents(fixture.stateRoot)).map(event => event.phase)).toEqual(['prepared'])
+    expect(await activityEvents(fixture.stateRoot)).toEqual([])
+  })
+
   it('never steals a stale claim or overwrites the worktree when the target has a third digest', async () => {
     const fixture = await setup()
     await expect(apply({
@@ -679,6 +702,42 @@ describe('evaluation promotion write-ahead apply protocol', () => {
     expect(await readFile(fixture.targetFile, 'utf8')).toBe(thirdBytes)
     expect(await stateFiles(fixture.stateRoot, 'claims')).toHaveLength(1)
     expect((await attemptEvents(fixture.stateRoot)).map(event => event.phase)).toEqual(['prepared'])
+  })
+
+  it('binds recovery digests in a claim published before prepared and rejects a changed target as unverifiable', async () => {
+    const fixture = await setup()
+    await expect(apply({
+      stateRoot: fixture.stateRoot, promotionId: 'promotion-apply', repoRoot: fixture.repoRoot,
+    }, failAfter('claim-published', injectedRuntime({ pid: 8451, processStart: 'dead-owner' }))))
+      .rejects.toMatchObject({ code: 'APPLY_PERSISTENCE_FAILED', retryable: true })
+    expect(await stateFiles(fixture.stateRoot, 'attempts')).toEqual([])
+    const [claimName] = await stateFiles(fixture.stateRoot, 'claims')
+    const claimPath = join(applyRoot(fixture.stateRoot), 'claims', claimName)
+    const claim = JSON.parse(await readFile(claimPath, 'utf8'))
+    const prepared = await prepare({
+      stateRoot: fixture.stateRoot, promotionId: 'promotion-apply', repoRoot: fixture.repoRoot,
+    })
+    expect(claim).toMatchObject({
+      before_file_digest: prepared.base_digest,
+      intended_after_file_digest: prepared.resulting_digest,
+      resulting_definition_digest: prepared.resulting_definition_digest,
+    })
+
+    const thirdDocument = JSON.parse(fixture.originalBytes)
+    thirdDocument.cases[1] = definition('P0-other', 'changed after claim publication')
+    const thirdBytes = stableStringify(thirdDocument)
+    await writeFile(fixture.targetFile, thirdBytes)
+    await expect(apply({
+      stateRoot: fixture.stateRoot, promotionId: 'promotion-apply', repoRoot: fixture.repoRoot,
+    }, injectedRuntime({ pid: 8452, processStart: 'recovery-owner' })))
+      .rejects.toMatchObject({
+        code: 'APPLY_CLAIM_OWNER_UNVERIFIABLE', retryable: false,
+        details: { malformed: true },
+      })
+    expect(await readFile(fixture.targetFile, 'utf8')).toBe(thirdBytes)
+    expect(await stateFiles(fixture.stateRoot, 'claims')).toEqual([claimName])
+    expect(await stateFiles(fixture.stateRoot, 'attempts')).toEqual([])
+    expect(await activityEvents(fixture.stateRoot)).toEqual([])
   })
 
   it.each([
@@ -772,6 +831,26 @@ describe('evaluation promotion write-ahead apply protocol', () => {
     expect(recovered.birthtimeMs).toBe(renamed.birthtimeMs)
   })
 
+  it('fsyncs the target parent before recording worktree-written after a rename interruption', async () => {
+    const fixture = await setup()
+    await expect(apply({
+      stateRoot: fixture.stateRoot, promotionId: 'promotion-apply', repoRoot: fixture.repoRoot,
+    }, failAfter('renamed', injectedRuntime({ pid: 8661, processStart: 'dead-owner' }))))
+      .rejects.toMatchObject({ code: 'APPLY_PERSISTENCE_FAILED' })
+    const boundaries = []
+
+    await expect(apply({
+      stateRoot: fixture.stateRoot, promotionId: 'promotion-apply', repoRoot: fixture.repoRoot,
+    }, {
+      ...injectedRuntime({ pid: 8662, processStart: 'recovery-owner' }),
+      afterBoundary: async boundary => { boundaries.push(boundary) },
+    })).resolves.toMatchObject({ status: 'already-applied' })
+    expect(boundaries.indexOf('target-directory-fsynced')).toBeGreaterThanOrEqual(0)
+    expect(boundaries.indexOf('target-directory-fsynced')).toBeLessThan(boundaries.indexOf('worktree-written'))
+    expect((await attemptEvents(fixture.stateRoot)).map(event => event.phase))
+      .toEqual(['prepared', 'worktree-written', 'complete'])
+  })
+
   it('rejects a symlinked Activity root before creating a claim or touching the worktree', async () => {
     const fixture = await setup()
     const outside = join(fixture.root, 'outside-journal')
@@ -786,6 +865,50 @@ describe('evaluation promotion write-ahead apply protocol', () => {
     expect(await readdir(outside)).toEqual([])
     expect(await stateFiles(fixture.stateRoot, 'claims')).toEqual([])
     expect(await stateFiles(fixture.stateRoot, 'attempts')).toEqual([])
+  })
+
+  it('rejects a redirected Activity event file before creating a claim or touching the worktree', async () => {
+    const fixture = await setup()
+    const journalRoot = join(fixture.stateRoot, 'journal')
+    const outside = join(fixture.root, 'outside-events.jsonl')
+    await mkdir(journalRoot, { recursive: true })
+    await writeFile(outside, '')
+    await symlink(outside, join(journalRoot, 'events.jsonl'))
+    const before = await readFile(fixture.targetFile)
+
+    await expect(apply({
+      stateRoot: fixture.stateRoot, promotionId: 'promotion-apply', repoRoot: fixture.repoRoot,
+    })).rejects.toMatchObject({ code: 'APPLY_PERSISTENCE_FAILED', retryable: true })
+    expect(await readFile(fixture.targetFile)).toEqual(before)
+    expect(await readFile(outside, 'utf8')).toBe('')
+    expect(await stateFiles(fixture.stateRoot, 'claims')).toEqual([])
+    expect(await stateFiles(fixture.stateRoot, 'attempts')).toEqual([])
+  })
+
+  it('rejects malformed committed Activity before mutation and recovers a torn tail during preflight', async () => {
+    const malformed = await setup()
+    const malformedRoot = join(malformed.stateRoot, 'journal')
+    await mkdir(malformedRoot, { recursive: true })
+    await writeFile(join(malformedRoot, 'events.jsonl'), '{"malformed":}\n')
+    const before = await readFile(malformed.targetFile)
+    await expect(apply({
+      stateRoot: malformed.stateRoot, promotionId: 'promotion-apply', repoRoot: malformed.repoRoot,
+    })).rejects.toMatchObject({ code: 'APPLY_PERSISTENCE_FAILED', retryable: true })
+    expect(await readFile(malformed.targetFile)).toEqual(before)
+    expect(await stateFiles(malformed.stateRoot, 'claims')).toEqual([])
+    expect(await stateFiles(malformed.stateRoot, 'attempts')).toEqual([])
+
+    const torn = await setup()
+    const tornRoot = join(torn.stateRoot, 'journal')
+    const tornPath = join(tornRoot, 'events.jsonl')
+    await mkdir(tornRoot, { recursive: true })
+    await writeFile(tornPath, '{"partial":')
+    await expect(apply({
+      stateRoot: torn.stateRoot, promotionId: 'promotion-apply', repoRoot: torn.repoRoot,
+    }, failAfter('prepared', injectedRuntime({ pid: 8681, processStart: 'dead-owner' }))))
+      .rejects.toMatchObject({ code: 'APPLY_PERSISTENCE_FAILED' })
+    expect(await readFile(tornPath, 'utf8')).toBe('')
+    expect(await readFile(torn.targetFile, 'utf8')).toBe(torn.originalBytes)
   })
 
   it('does not treat an already-matching target as reconciled through a malformed claim', async () => {
@@ -870,29 +993,41 @@ describe('evaluation promotion write-ahead apply protocol', () => {
     })
   })
 
-  it('uses one effective claim, journal, and Activity across simultaneous independent Node processes', async () => {
+  it('uses one effective claim, journal, and Activity when independent Node processes leave one shared start barrier', async () => {
     const fixture = await setup()
-    const readyPath = join(fixture.root, 'owner-ready')
-    const releasePath = join(fixture.root, 'owner-release')
-    const owner = spawnApply(fixture, {
-      APPLY_TEST_PAUSE_BOUNDARY: 'prepared', APPLY_TEST_READY_PATH: readyPath, APPLY_TEST_RELEASE_PATH: releasePath,
-    })
-    const children = [owner]
-    const ownerResult = childResult(owner)
+    const startReleasePath = join(fixture.root, 'start-release')
+    const winnerReadyPath = join(fixture.root, 'winner-ready')
+    const winnerReleasePath = join(fixture.root, 'winner-release')
+    const children = Array.from({ length: 3 }, (_value, index) => spawnApply(fixture, {
+      APPLY_TEST_START_READY_PATH: join(fixture.root, `child-${index}-ready`),
+      APPLY_TEST_START_RELEASE_PATH: startReleasePath,
+      APPLY_TEST_PAUSE_BOUNDARY: 'prepared',
+      APPLY_TEST_READY_PATH: winnerReadyPath,
+      APPLY_TEST_RELEASE_PATH: winnerReleasePath,
+    }))
+    const results = children.map(childResult)
+    const observed = []
+    results.forEach(result => { result.then(value => observed.push(value)) })
     try {
-      await waitForPath(readyPath)
-      const loser = spawnApply(fixture)
-      children.push(loser)
-      const lost = await childResult(loser)
-      expect(lost).toMatchObject({
-        code: 0, value: { ok: false, error: {
-          code: 'APPLY_IN_PROGRESS', retryable: true, details: { attempt_id: expect.any(String) },
-        } },
-      })
+      await Promise.all(Array.from({ length: 3 }, (_value, index) => waitForPath(join(fixture.root, `child-${index}-ready`))))
+      await writeFile(startReleasePath, 'release\n')
+      await waitForPath(winnerReadyPath)
+      await expect.poll(() => observed.length, { timeout: NODE_TIMEOUT_MS }).toBe(2)
+      const losers = [...observed]
+      expect(losers).toHaveLength(2)
+      expect(losers).toEqual(losers.map(() => expect.objectContaining({
+        code: 0, value: expect.objectContaining({
+          ok: false, error: expect.objectContaining({
+            code: 'APPLY_IN_PROGRESS', retryable: true,
+            details: expect.objectContaining({ attempt_id: expect.any(String) }),
+          }),
+        }),
+      })))
       expect(await activityEvents(fixture.stateRoot)).toEqual([])
 
-      await writeFile(releasePath, 'release\n')
-      const won = await ownerResult
+      await writeFile(winnerReleasePath, 'release\n')
+      const settled = await Promise.all(results)
+      const [won] = settled.filter(value => value.value.ok)
       expect(won).toMatchObject({ code: 0, value: { ok: true, result: { status: 'applied-to-worktree' } } })
       const retry = spawnApply(fixture)
       children.push(retry)

@@ -1,8 +1,37 @@
-import { mkdir, open, readFile } from 'node:fs/promises'
-import { dirname } from 'node:path'
+import { constants } from 'node:fs'
+import { lstat, mkdir, open } from 'node:fs/promises'
+import { dirname, isAbsolute, relative, resolve } from 'node:path'
 
-const readBytes = async path => {
-  try { return await readFile(path) } catch (error) {
+const unsafe = message => { throw new Error(`Durable JSONL path is unsafe or redirected: ${message}`) }
+const validateSafeRoot = async (path, safeRoot) => {
+  if (!safeRoot) return
+  const root = resolve(safeRoot)
+  const offset = relative(root, resolve(path))
+  if (!offset || offset.startsWith('..') || isAbsolute(offset)) unsafe('file escapes its confined root')
+  const entry = await lstat(root)
+  if (entry.isSymbolicLink() || !entry.isDirectory()) {
+    unsafe('confined root is not a real directory')
+  }
+}
+const openExisting = async (path, flags, safeRoot) => {
+  await validateSafeRoot(path, safeRoot)
+  let handle
+  try { handle = await open(path, flags | constants.O_NOFOLLOW) } catch (error) {
+    if (['ELOOP', 'EMLINK'].includes(error.code)) unsafe('event file is symbolic')
+    throw error
+  }
+  const entry = await handle.stat()
+  if (!entry.isFile() || (safeRoot && entry.nlink !== 1)) {
+    await handle.close()
+    unsafe('event file is not one confined regular file')
+  }
+  return { handle, identity: `${entry.dev}:${entry.ino}` }
+}
+const readBytes = async (path, safeRoot) => {
+  try {
+    const opened = await openExisting(path, constants.O_RDONLY, safeRoot)
+    try { return { bytes: await opened.handle.readFile(), identity: opened.identity } } finally { await opened.handle.close() }
+  } catch (error) {
     if (error.code === 'ENOENT') return Buffer.alloc(0)
     throw error
   }
@@ -20,52 +49,75 @@ const parseCommitted = bytes => {
   return Object.freeze({ records, committedBytes, hasIncompleteTail: committedBytes < bytes.length })
 }
 
-const inspect = async path => parseCommitted(await readBytes(path))
+const inspect = async (path, safeRoot) => {
+  const result = await readBytes(path, safeRoot)
+  if (Buffer.isBuffer(result)) return { ...parseCommitted(result), identity: null }
+  return { ...parseCommitted(result.bytes), identity: result.identity }
+}
 
 const syncDirectory = async path => {
   const handle = await open(path, 'r')
   try { await handle.sync() } finally { await handle.close() }
 }
 
-const recoverTail = async (path, state) => {
+const recoverTail = async (path, state, safeRoot) => {
   if (!state.hasIncompleteTail) return
-  const handle = await open(path, 'r+')
-  try { await handle.truncate(state.committedBytes); await handle.sync() } finally { await handle.close() }
+  const opened = await openExisting(path, constants.O_RDWR, safeRoot)
+  if (opened.identity !== state.identity) { await opened.handle.close(); unsafe('event file changed during recovery') }
+  try { await opened.handle.truncate(state.committedBytes); await opened.handle.sync() } finally { await opened.handle.close() }
 }
 
-const openAppend = async path => {
-  try { return { handle: await open(path, 'ax', 0o600), created: true } } catch (error) {
+const openAppend = async (path, state, safeRoot) => {
+  await validateSafeRoot(path, safeRoot)
+  try {
+    const handle = await open(
+      path,
+      constants.O_APPEND | constants.O_CREAT | constants.O_EXCL | constants.O_WRONLY | constants.O_NOFOLLOW,
+      0o600,
+    )
+    if (state.identity) { await handle.close(); unsafe('event file disappeared during append') }
+    return { handle, created: true }
+  } catch (error) {
     if (error.code !== 'EEXIST') throw error
-    return { handle: await open(path, 'a'), created: false }
+    const opened = await openExisting(path, constants.O_APPEND | constants.O_WRONLY, safeRoot)
+    if (state.identity !== opened.identity) { await opened.handle.close(); unsafe('event file changed during append') }
+    return { handle: opened.handle, created: false }
   }
 }
 
-export async function readDurableJsonl(path) {
-  return (await inspect(path)).records
+export async function readDurableJsonl(path, { safeRoot } = {}) {
+  return (await inspect(path, safeRoot)).records
+}
+
+export async function preflightDurableJsonl(path, { safeRoot } = {}) {
+  const state = await inspect(path, safeRoot)
+  await recoverTail(path, state, safeRoot)
+  return state.records
 }
 
 export async function syncExistingDurableJsonl(path, record, {
-  assertFence = async () => {}, afterFsync = async () => {},
+  assertFence = async () => {}, afterFsync = async () => {}, safeRoot,
 } = {}) {
-  const state = await inspect(path)
+  const state = await inspect(path, safeRoot)
   await assertFence()
-  await recoverTail(path, state)
-  const handle = await open(path, 'r')
+  await recoverTail(path, state, safeRoot)
+  const opened = await openExisting(path, constants.O_RDONLY, safeRoot)
+  if (opened.identity !== state.identity) { await opened.handle.close(); unsafe('event file changed during sync') }
   try {
-    await handle.sync()
+    await opened.handle.sync()
     await syncDirectory(dirname(path))
     await afterFsync(record, { mode: 'existing' })
-  } finally { await handle.close() }
+  } finally { await opened.handle.close() }
   return record
 }
 
 export async function appendDurableJsonl(path, record, {
-  assertFence = async () => {}, afterAppend = async () => {}, afterFsync = async () => {},
+  assertFence = async () => {}, afterAppend = async () => {}, afterFsync = async () => {}, safeRoot,
 } = {}) {
   await mkdir(dirname(path), { recursive: true })
-  const state = await inspect(path)
-  await recoverTail(path, state)
-  const { handle, created } = await openAppend(path)
+  const state = await inspect(path, safeRoot)
+  await recoverTail(path, state, safeRoot)
+  const { handle, created } = await openAppend(path, state, safeRoot)
   try {
     await assertFence()
     await handle.writeFile(`${JSON.stringify(record)}\n`, 'utf8')

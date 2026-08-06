@@ -1,8 +1,13 @@
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { createJourneyJournal } from '../../../../../tools/knowledge-dashboard/lib/journeyJournal.mjs'
 import { createEvaluationPromotionApplyAttempt } from './evaluationPromotionApplyAttempt.mjs'
 import { createEvaluationPromotionApplyClaim } from './evaluationPromotionApplyClaim.mjs'
-import { ensureRealDirectory, publishGovernedTarget, readTargetDigest } from './evaluationPromotionApplyFile.mjs'
+import {
+  ensureRealDirectory,
+  publishGovernedTarget,
+  readTargetDigest,
+  syncDirectory,
+} from './evaluationPromotionApplyFile.mjs'
 import { EvaluationPromotionApplyError } from './evaluationPromotionApplyIo.mjs'
 
 const classified = (code, message, details = {}, retryable = false) => (
@@ -48,6 +53,7 @@ const acquireOrReconcile = async ({ claim, attempt, prepared }) => {
     const collision = await claim.acquire()
     if (collision.acquired) return Object.freeze({ lease: collision, reconciled: null })
     if (collision.malformed) throw loserError(collision)
+    if (collision.state === 'unverifiable') throw loserError(collision)
     const events = await attempt.read()
     const observed = await readTargetDigest(prepared)
     if (![prepared.base_digest, prepared.resulting_digest].includes(observed)) {
@@ -82,12 +88,17 @@ const runOwnedProtocol = async ({ prepared, lease, attempt, journal, afterBounda
   if (![prepared.base_digest, prepared.resulting_digest].includes(observedAtStart)) {
     throw writeConflict(observedAtStart, prepared)
   }
-  if (observedAtStart === prepared.base_digest) {
-    await publishGovernedTarget({ prepared, lease, afterBoundary })
-  }
+  const publishedNow = observedAtStart === prepared.base_digest
+    ? await publishGovernedTarget({ prepared, lease, afterBoundary })
+    : false
   const observedAfter = await readTargetDigest(prepared)
   if (observedAfter !== prepared.resulting_digest) throw writeConflict(observedAfter, prepared)
   if (!events.some(event => event.phase === 'worktree-written')) {
+    if (!publishedNow) {
+      await lease.assertOwned()
+      await syncDirectory(dirname(prepared.target_file))
+      await afterBoundary('target-directory-fsynced')
+    }
     events = await attempt.append('worktree-written', lease)
     await afterBoundary('worktree-written')
   }
@@ -115,13 +126,15 @@ export const executeEvaluationPromotionApply = async ({ prepared, stateRoot }, {
   let result
   let error
   try {
-    await ensureRealDirectory(join(stateRoot, 'journal'))
+    const journalRoot = await ensureRealDirectory(join(stateRoot, 'journal'))
+    const journal = createJourneyJournal(journalRoot, journeyOptions)
+    await journal.preflight()
     const claim = await createEvaluationPromotionApplyClaim({ stateRoot, prepared }, claimOptions)
     const attempt = await createEvaluationPromotionApplyAttempt({ stateRoot, prepared }, attemptOptions)
     const acquired = await acquireOrReconcile({ claim, attempt, prepared })
     if (acquired.reconciled) return acquired.reconciled
     lease = acquired.lease
-    const journal = createJourneyJournal(join(stateRoot, 'journal'), journeyOptions)
+    await afterBoundary('claim-published')
     try {
       result = await runOwnedProtocol({
         prepared, lease, attempt, journal, afterBoundary,

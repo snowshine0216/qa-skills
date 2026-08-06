@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
-import { appendFileSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { appendFileSync, existsSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createJourneyJournal } from '../lib/journeyJournal.mjs'
@@ -23,6 +23,25 @@ afterEach(() => roots.splice(0).forEach(root => rmSync(root, { recursive: true, 
 const entry = (summary, extra = {}) => ({ type: 'review.feedback', actor: 'qa-owner', summary, ...extra })
 
 describe('journey journal', () => {
+  it('preflights a confined event file, recovers a torn tail, and rejects redirects or malformed committed rows', async () => {
+    const tornRoot = freshRoot()
+    const tornPath = join(tornRoot, 'events.jsonl')
+    writeFileSync(tornPath, '{"partial":')
+    await createJourneyJournal(tornRoot).preflight()
+    expect(readFileSync(tornPath, 'utf8')).toBe('')
+
+    const malformedRoot = freshRoot()
+    writeFileSync(join(malformedRoot, 'events.jsonl'), '{"malformed":}\n')
+    await expect(createJourneyJournal(malformedRoot).preflight()).rejects.toThrow(/committed|JSON/i)
+
+    const redirectedRoot = freshRoot()
+    const outside = join(freshRoot(), 'outside-events.jsonl')
+    writeFileSync(outside, '')
+    symlinkSync(outside, join(redirectedRoot, 'events.jsonl'))
+    await expect(createJourneyJournal(redirectedRoot).preflight()).rejects.toThrow(/unsafe|redirect|symbolic/i)
+    expect(readFileSync(outside, 'utf8')).toBe('')
+  })
+
   it('recovers one unterminated trailing record but rejects malformed committed records', async () => {
     const root = freshRoot()
     const journal = createJourneyJournal(root)
