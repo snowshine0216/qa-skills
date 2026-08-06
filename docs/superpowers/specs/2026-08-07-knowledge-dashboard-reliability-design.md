@@ -326,7 +326,9 @@ New parent runs use a new schema and persist:
 Each target also has one `target_result` with `target_key`, `source_id`, `release`,
 `status`, `snapshot_id`, `counts`, `retry_eligible`, and `resume_eligible`.
 Target-result statuses are `queued`, `running`, `awaiting-review`, `partial`,
-`failed`, or `interrupted`.
+`failed`, or `interrupted`. `completed_targets` counts every terminal target result
+(`awaiting-review`, `partial`, `failed`, or `interrupted`) regardless of outcome;
+successful results can be derived by counting `awaiting-review` target results.
 
 Parent active state follows the latest attempt lifecycle rather than an ambiguous
 mix of child states: while the latest attempt is `queued`, the parent is `queued`;
@@ -387,6 +389,8 @@ Both return HTTP 202 with the updated run snapshot. They never perform fresh
 release discovery and never add a target that was not frozen by the original start.
 Each attempt has exactly `attempt_id`, `mode`, `status`, `started_at`, `ended_at`,
 `error`, and `target_keys`. `mode` is `start`, `resume`, or `retry-failed`.
+Attempt status is one of `queued`, `running`, `awaiting-review`, `partial`, `failed`,
+or `interrupted` and equals the parent outcome when the attempt ends.
 
 `resume` is allowed only when the run or at least one target is `interrupted` and
 processes targets whose `resume_eligible` is true. `retry-failed` is allowed only
@@ -536,6 +540,23 @@ uses its original `created_at`, `selected_result: null`, `legacy: true`, and the
 stable limitation string defined above. Each diagnostic has exactly `source_id`,
 nullable `event_id`, `code`, and `message`. Retrieval owns a `retrievalFeedback`
 state collection.
+
+For example, a valid normalized legacy entry is:
+
+```json
+{
+  "schema_version": 1,
+  "event_id": "feedback:legacy-id",
+  "request_id": null,
+  "created_at": "2026-08-06T21:57:11.366Z",
+  "query": "web history",
+  "reviewer": "local-operator",
+  "note": "Expected a different result.",
+  "selected_result": null,
+  "legacy": true,
+  "limitation": "Selected-result snapshot was not recorded for this legacy feedback"
+}
+```
 After submission, the saved normalized event is inserted immediately and Activity
 is refreshed without navigating away.
 
@@ -571,7 +592,7 @@ The HTTP and UI outcomes for boundary failures are fixed:
 | Discovery returns a duplicate target identity | 502 `DUPLICATE_SYNC_TARGET` | No run reserved | Preserve previous scan/history; identify the duplicate source/release target |
 | Discovery returns zero targets | 409 `NO_SYNC_TARGETS` | No run reserved | Disable Sync action and explain that no releases were discovered |
 | Selected release disappears | 409 `STALE_RELEASE_SCOPE` | No run reserved | Retain selection and request a rescan |
-| Parent finishes with failed child | Start remains 202; later GET is 200 with `partial` | Successful targets retained | Show failed targets and enable retry when eligible |
+| Parent has at least one failed child but not all targets failed | Start remains 202; later GET is 200 with `partial` | Successful targets retained | Show failed targets and enable retry when eligible |
 | Sync retry has no eligible target | 409 `NO_ELIGIBLE_SYNC_TARGETS` | None | Keep run detail open; explain why retry is unavailable |
 | Feedback field/size is invalid | 400 `INVALID_RETRIEVAL_FEEDBACK` | None | Keep dialog note and focus the invalid field |
 | Feedback result no longer matches | 409 `RETRIEVAL_RESULT_STALE` | None | Keep note; prompt operator to rerun query |
@@ -618,6 +639,8 @@ TDD is mandatory for each behavior change.
 ### Sync
 
 - Prove discovery returns all unique releases and deterministic targets.
+- Prove encoded target identities cannot collide, natural release ordering places
+  `26.9` before `26.10`, and a first-seen target is `changed`.
 - Prove one-release scope filters across sources and all-release scope keeps all
   targets.
 - Prove exact request validation and stale-release rejection.
