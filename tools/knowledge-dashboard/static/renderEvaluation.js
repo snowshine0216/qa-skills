@@ -25,6 +25,8 @@ const caseRow = testCase => `<button id="evaluation-case-${escapeHtml(testCase.c
 const runLabel = run => run['legacy-mixed'] ? 'Legacy mixed' : suiteNames[run.suite] ?? run.suite
 const runHistory = state => state.evalRuns.length ? `<section class="evaluation-history panel"><div class="title-row"><h2>Recent evidence runs</h2>${badge(`${state.evalRuns.length} runs`)}</div>${state.evalRuns.slice(0, 4).map(run => `<div><strong>${escapeHtml(runLabel(run))}</strong><span>${escapeHtml(run.passed_cases)}/${escapeHtml(run.case_count)} cases</span><code>${escapeHtml(run.run_id)}</code></div>`).join('')}</section>` : ''
 
+const promotionDiagnostics = state => !state.evaluationPromotionDiagnostics?.length ? '' : `<section class="panel evaluation-promotion-diagnostics"><h2>Promotion record diagnostics</h2><p>Valid promotion records remain available; these persisted records need attention.</p>${state.evaluationPromotionDiagnostics.map(diagnostic => `<p><code>${escapeHtml(diagnostic.code ?? 'PROMOTION_DIAGNOSTIC')}</code> ${escapeHtml(diagnostic.promotion_id ?? diagnostic.source_id ?? 'unknown record')}: ${escapeHtml(diagnostic.message ?? '')}</p>`).join('')}</section>`
+
 const draftCatalog = state => {
   const drafts = (state.evaluationDrafts ?? []).filter(draft => draft.is_latest !== false)
   if (!drafts.length) return ''
@@ -39,6 +41,7 @@ export const evaluation = state => {
     <div class="evaluation-suites">${catalog.suites.map(suite => suiteCard(state, suite)).join('')}</div>
     <section class="evaluation-cases"><header><div><h2>Case catalog</h2><p>Every row is a pinned, inspectable contract—not a run ID or hidden dropdown.</p></div>${badge(`${catalog.cases.length} cases`)}</header>${catalog.cases.length ? catalog.cases.map(caseRow).join('') : empty('No pinned evaluation cases were found.')}</section>
     ${draftCatalog(state)}
+    ${promotionDiagnostics(state)}
     ${runHistory(state)}
   </section>`
 }

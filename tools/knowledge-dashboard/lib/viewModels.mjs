@@ -2,7 +2,7 @@ const publicRoots = roots => ({
   code_root: roots.codeRoot,
   main_root: roots.mainRoot,
   knowledge_root: roots.knowledgeRoot,
-  knowledge_display_root: roots.displayKnowledgeRoot ?? roots.knowledgeRoot,
+  knowledge_display_root: roots.displayKnowledgeRoot ?? 'knowledge/',
   output_root: roots.outputRoot,
   evaluation_root: roots.evaluationRoot,
   state_root: roots.stateRoot,

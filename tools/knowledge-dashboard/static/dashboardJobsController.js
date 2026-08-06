@@ -3,17 +3,20 @@ import { clearOperationError, setOperationError } from './operationState.js'
 const replaceById = (items, value) => [value, ...items.filter(item => item.run_id !== value.run_id)]
 const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value)
 const promotionEntries = value => Array.isArray(value) ? value : value?.promotions
+const promotionDiagnostics = value => Array.isArray(value?.diagnostics) ? value.diagnostics : []
 const normalizePromotions = value => {
   const promotions = promotionEntries(value)
   return Array.isArray(promotions) && promotions.every(isObject) ? promotions : []
 }
 const normalizeGlossary = value => isObject(value) && Array.isArray(value.entries) ? value : null
+const hasValidPromotionDiagnostics = value => promotionDiagnostics(value).every(isObject)
 const optionalResponseValidators = Object.freeze({
   summary: value => isObject(value) && isObject(value.roots),
   releases: value => isObject(value) && Array.isArray(value.releases),
-  evaluationPromotions: value => Array.isArray(promotionEntries(value)) && promotionEntries(value).every(isObject),
+  evaluationPromotions: value => Array.isArray(promotionEntries(value)) && promotionEntries(value).every(isObject) && hasValidPromotionDiagnostics(value),
   glossary: value => normalizeGlossary(value) !== null,
 })
+const OPTIONAL_JOBS = Object.freeze(['summary', 'releases', 'evaluationPromotions', 'glossary'])
 export const selectCurrentRetrievalRun = runs => runs.find(run => run.current_retrieval === true && run.suite === 'retrieval-all')
   ?? runs.find(run => run.current_retrieval === true)
   ?? null
@@ -82,16 +85,26 @@ export const createDashboardJobsController = ({
     const summary = values.summary ?? current.summary ?? null
     const releases = values.releases ?? (current.release ? { releases: [current.release] } : { releases: [] })
     const promotions = normalizePromotions(values.evaluationPromotions ?? current.evaluationPromotions ?? [])
+    const evaluationPromotionDiagnostics = values.evaluationPromotions
+      ? promotionDiagnostics(values.evaluationPromotions)
+      : current.evaluationPromotionDiagnostics ?? []
     const glossary = normalizeGlossary(values.glossary) ?? current.glossary ?? { entries: [] }
+    const availability = Object.fromEntries(OPTIONAL_JOBS.map(job => {
+      const result = results.find(candidate => candidate.job === job)
+      const degraded = Boolean(result?.diagnostic) || (job === 'evaluationPromotions' && evaluationPromotionDiagnostics.length > 0)
+      return [job, degraded ? 'degraded' : 'available']
+    }))
     return {
       summary,
       release: releases.releases?.[0] ?? null,
       evaluationPromotions: promotions,
+      evaluationPromotionDiagnostics,
       glossary,
       diagnostics: nextDiagnostics,
-      countConfidence: nextDiagnostics.length ? 'degraded' : 'complete',
+      availability,
+      inventoryConfidence: 'complete',
       message: nextDiagnostics.length
-        ? `Some dashboard data is unavailable; displayed inventory count is degraded/incomplete: ${nextDiagnostics.map(({ job, message }) => `${job}: ${message}`).join('; ')}`
+        ? `Some dashboard data is unavailable: ${nextDiagnostics.map(({ job, message }) => `${job}: ${message}`).join('; ')}`
         : '',
     }
   }
@@ -147,6 +160,8 @@ export const createDashboardJobsController = ({
       glossaryDraft: { action: 'insert', abbreviation: '', expansion: '', reason: '', expected_digest: (current.glossary ?? { entries: [] }).digest },
       journey: journey.events, syncScan, page: current.release?.pages?.[0] ?? null, syncRuns: syncRuns.runs,
       sync, selectedSync: syncRuns.runs[0] ?? null,
+      inventoryConfidence: 'complete',
+      availability: current.availability ?? Object.fromEntries(OPTIONAL_JOBS.map(job => [job, 'available'])),
     }
     succeed(SOURCES.load, requiredState)
     readOptional(Object.keys(optionalOperations)).then(optional => {

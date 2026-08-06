@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import { cp, mkdir, mkdtemp, readFile, readdir, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
+import { knowledgeDisplayRoot } from '../../lib/dashboardRoots.mjs'
 
 const repositoryRoot = resolve(import.meta.dirname, '..', '..', '..', '..')
 const fixtureRoot = resolve(import.meta.dirname, '..', 'fixtures', 'knowledge-ops')
@@ -96,7 +97,7 @@ export async function createKnowledgeOpsFixture() {
     mainRoot: repositoryRoot,
     configRoot: join(root, 'config'),
     knowledgeRoot: join(root, 'knowledge'),
-    displayKnowledgeRoot: '/Users/xuyin/Documents/Repository/qa-skills/knowledge',
+    displayKnowledgeRoot: knowledgeDisplayRoot(root, join(root, 'knowledge')),
     outputRoot: join(root, 'state'),
     verificationRoot: join(root, 'verification'),
     ...mutable,
