@@ -510,7 +510,7 @@ merge to `main`, and continuous execution without intermediate stops.
 | Stage 5 final A4 | `node tools/knowledge-dashboard/test/run-a11y.mjs --output output/playwright/knowledge-dashboard-workflow/stage-5/a11y.json` | Accessibility across the final matrix | PASS — 40 states; zero serious/critical; 0px overflow |
 | Stage 5 final A5 | `npm test` | Complete final-head repository gate | PASS — 18,661 tests; 12 isolation suites; 153 Bats; 13 cleanup |
 | Stage 5 Task 5 evidence | `(cd docs/stage-evidence/knowledge-dashboard-workflow-s5 && shasum -a 256 -c SHA256SUMS)` | Curated evidence checksum validation | PASS — 20/20; 18 tracked PNGs, 28 originals and 3 matrices inspected; focused browser 26/26; console/network clean |
-| Stage 5 release records | `git diff --check` | Documentation formatting guard | Pending final release-record commit verification |
+| Stage 5 release records | `git diff --check` | Documentation formatting guard | PASS — no output after the release-record commit |
 
 ## Next command
 

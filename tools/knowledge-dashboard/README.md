@@ -114,14 +114,21 @@ Suites:
 
 - `phase0`: 14 retrieval cases for feature-purpose and source-family grounding.
 - `phase45`: 11 cross-functional retrieval and substitution cases.
-- `golden`: eight active XMind candidates with leaf and hierarchy compatibility checks.
-- `all`: all 33 cases plus 11 leak mutations; a valid run records zero network attempts.
+- `retrieval-all`: the current dashboard retrieval aggregate of `phase0` and
+  `phase45`; it is the only aggregate used for current dashboard retrieval
+  evidence.
 
 The direct CLI uses the same benchmark. `--output` is optional and, when supplied, is interpreted beneath the main worktree output:
 
 ```bash
-bash skills/strategy-knowledge/scripts/run.sh evaluate-corpus --offline --suite all
+bash skills/strategy-knowledge/scripts/run.sh evaluate-corpus --offline --suite retrieval-all
 ```
+
+The legacy CLI selector `all` remains available only for backward compatibility:
+it evaluates `phase0` + `phase45` + Golden. Those legacy mixed runs are
+preserved for drill-down but excluded from current dashboard retrieval evidence,
+summaries, latest results, and replay. Golden evidence belongs in the dedicated
+non-retrieval **Golden Plans** destination.
 
 Every completed run contains `result.json`, `result-digest.txt`, `eval-report.md`, `eval-report.html`, and `traces/`. **Golden Plans** is a dedicated, non-retrieval destination for Golden reference plans, their source hierarchy, components, and intended backtest use. Its comparison result is intentionally unavailable until a real comparator exists; it is not a retrieval evaluation result. **Retrieval lab** accepts any operator query and returns deterministic ranked artifacts from the eligible knowledge inventory; it is not limited to predefined evaluation cases. Contextual feedback requires an explanation, appends an Activity event, and does not silently edit knowledge or ranking.
 
