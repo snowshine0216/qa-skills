@@ -1,0 +1,11 @@
+{
+  "schema_version": "1.0.0",
+  "experiment_id": "qpo-dynamic-boilerplate-v5",
+  "feature_id": "BCIN-8194",
+  "workflow_id": "adaptive-coverage-boilerplate-v2",
+  "source_snapshot_sha256": "494820dc299a3c01c3e8eb83c2763b0c89fc02c98fb65b392d1132f45ebe00d0",
+  "template_sha256": "7900a598e3ad481ff778be8ead61808513fa5a460f6db3741b28cf2ab1f8e3a2",
+  "source_families": ["jira", "confluence", "github", "figma", "wiki", "xf"],
+  "subagent_budget": 4,
+  "semantic_targets": { "missing_max": 8, "weighted_retention_min": 0.6 }
+}

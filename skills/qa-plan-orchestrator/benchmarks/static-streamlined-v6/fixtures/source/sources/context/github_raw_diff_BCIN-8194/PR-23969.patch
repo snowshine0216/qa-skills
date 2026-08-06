@@ -1,0 +1,141 @@
+From aa7ad034a725b9789bdb2bb634cc02fa94bad6ba Mon Sep 17 00:00:00 2001
+From: zzhou <zzhou@strategy.com>
+Date: Tue, 21 Jul 2026 17:10:27 +0800
+Subject: [PATCH 1/2] BCIN-9138; snapshot subscription - hide bursting
+
+---
+ .../SubscriptionRecipientSettings.test.tsx       | 12 ++++++++++++
+ .../SubscriptionRecipientSettings/index.tsx      | 16 +++++++++++++---
+ 2 files changed, 25 insertions(+), 3 deletions(-)
+
+diff --git a/production/src/react/src/components/subscription/SubscriptionRecipientSettings/__tests__/SubscriptionRecipientSettings.test.tsx b/production/src/react/src/components/subscription/SubscriptionRecipientSettings/__tests__/SubscriptionRecipientSettings.test.tsx
+index 5d6b46a85669..3842943de67d 100644
+--- a/production/src/react/src/components/subscription/SubscriptionRecipientSettings/__tests__/SubscriptionRecipientSettings.test.tsx
++++ b/production/src/react/src/components/subscription/SubscriptionRecipientSettings/__tests__/SubscriptionRecipientSettings.test.tsx
+@@ -27,6 +27,7 @@ import {
+ import { Device, DeviceType } from '../../device';
+ import { selectSubscriptionScheduleItems } from '../../SubscriptionDeliverySettings/selectors';
+ import { selectHasSendPreviewNowPrivilege } from '../selectors';
++import { selectIsSnapshotType } from '../../selectors';
+ 
+ jest.mock('../../../../store/hooks', () => ({
+     useAppDispatch: jest.fn(),
+@@ -170,6 +171,7 @@ const fakeStore: Map<Function, unknown> = new Map([
+     [selectCurrentSubscriptionBurstDatasets, []],
+     [selectEmailDevices, devices],
+     [selectHasSendPreviewNowPrivilege, true],
++    [selectIsSnapshotType, false],
+ ]);
+ 
+ beforeAll(() => {
+@@ -350,4 +352,14 @@ describe('Subscription Recipient Settings', () => {
+         userEvent.click(employee);
+         expect(content.personalization?.bursting?.slicingAttributes).toStrictEqual(['manager~Manager']);
+     });
++
++    it('hides `Bursting` when subscription type is snapshot', () => {
++        cleanup();
++        fakeStore.set(selectIsSnapshotType, true);
++        render(<SubscriptionDialog />);
++
++        expect(screen.queryByRole('switch', { name: 'Bursting' })).toBeNull();
++        expect(screen.queryByRole('combobox', { name: 'Send By' })).toBeNull();
++        expect(screen.getByRole('grid', { name: 'To' })).toBeVisible();
++    });
+ });
+diff --git a/production/src/react/src/components/subscription/SubscriptionRecipientSettings/index.tsx b/production/src/react/src/components/subscription/SubscriptionRecipientSettings/index.tsx
+index 926a44d6e34d..330773727e0a 100644
+--- a/production/src/react/src/components/subscription/SubscriptionRecipientSettings/index.tsx
++++ b/production/src/react/src/components/subscription/SubscriptionRecipientSettings/index.tsx
+@@ -1,7 +1,7 @@
+ import React from 'react';
+ import { get } from 'lodash';
+ 
+-import { useAppDispatch } from '../../../store/hooks';
++import { useAppDispatch, useAppSelector } from '../../../store/hooks';
+ import { bem } from '../../../utils/CssUtils';
+ import { formatMessage } from '../../../utils/Intl/IntlUtils';
+ import { Form } from '../SubscriptionForm';
+@@ -13,6 +13,7 @@ import BurstingSettings from './BurstingSettings';
+ import CheckboxSettings from './CheckboxSettings';
+ import { SubscriptionContext, ContentPersonalizationRefContext } from '../context';
+ import { useIsOwner } from '../SubscriptionDialog/hooks';
++import { selectIsSnapshotType } from '../selectors';
+ import {
+     loadBurstingInfo,
+     removeBurstingSliceByFromMacros,
+@@ -37,6 +38,7 @@ export default function SubscriptionRecipientSettings(): JSX.Element {
+     const burstingStatus = !!get(subscription, 'contents[0].personalization.bursting.addressAttributeId');
+     const [bursting, setBursting] = React.useState(burstingStatus);
+     const isOwner = useIsOwner();
++    const isSnapshotType = useAppSelector(selectIsSnapshotType) ?? false;
+     const isCreate = !subscription.id;
+     const contentPersonalizationRef = React.useContext(ContentPersonalizationRefContext);
+     const isBookmarkSubscription = subscription.contents.some((content) =>
+@@ -47,6 +49,7 @@ export default function SubscriptionRecipientSettings(): JSX.Element {
+     // consume for bursting, so the toggle must not be offered when creating for report/document
+     // content. Editing an existing subscription is unaffected.
+     const isDashboardContent = subscription.contents.every((content) => content.type === ContentType.Dossier);
++    const showBursting = !isSnapshotType && ((isCreate && isDashboardContent) || (!isCreate && !isBookmarkSubscription));
+ 
+     const burstSwitchAction = (status: boolean): void => {
+         if (status) {
+@@ -103,14 +106,21 @@ export default function SubscriptionRecipientSettings(): JSX.Element {
+         burstSwitchAction(burstingStatus);
+     };
+ 
++    React.useEffect(() => {
++        if (isSnapshotType && bursting) {
++            onChangeBurstingSwitch(false);
++        }
++        // eslint-disable-next-line react-hooks/exhaustive-deps
++    }, [isSnapshotType, bursting]);
++
+     const InputGroup = isOwner ? RecipientInputGroup : AddressInputGroup;
+     return (
+         <Form className={bemRoot()} role="group" aria-labelledby={titleId}>
+             <h3 id={titleId}>{formatMessage(5785, 'Recipients')}</h3>
+-            {((isCreate && isDashboardContent) || (!isCreate && !isBookmarkSubscription)) && (
++            {showBursting && (
+                 <BurstingSwitch defaultChecked={bursting} onChange={onChangeBurstingSwitch} />
+             )}
+-            {bursting ? (
++            {showBursting && bursting ? (
+                 <>
+                     <BurstingSettings />
+                     {isOwner && <RecipientInputGroup bursting />}
+
+From 20c3082223d8470c7e541f1515e64c9ae7ef769a Mon Sep 17 00:00:00 2001
+From: zzhou <zzhou@strategy.com>
+Date: Tue, 21 Jul 2026 17:11:59 +0800
+Subject: [PATCH 2/2] BCIN-9138; snapshot subscription - hide bursting
+
+---
+ .../subscription/SubscriptionRecipientSettings/index.tsx   | 7 +++----
+ 1 file changed, 3 insertions(+), 4 deletions(-)
+
+diff --git a/production/src/react/src/components/subscription/SubscriptionRecipientSettings/index.tsx b/production/src/react/src/components/subscription/SubscriptionRecipientSettings/index.tsx
+index 330773727e0a..f50bb83c42df 100644
+--- a/production/src/react/src/components/subscription/SubscriptionRecipientSettings/index.tsx
++++ b/production/src/react/src/components/subscription/SubscriptionRecipientSettings/index.tsx
+@@ -49,7 +49,8 @@ export default function SubscriptionRecipientSettings(): JSX.Element {
+     // consume for bursting, so the toggle must not be offered when creating for report/document
+     // content. Editing an existing subscription is unaffected.
+     const isDashboardContent = subscription.contents.every((content) => content.type === ContentType.Dossier);
+-    const showBursting = !isSnapshotType && ((isCreate && isDashboardContent) || (!isCreate && !isBookmarkSubscription));
++    const showBursting =
++        !isSnapshotType && ((isCreate && isDashboardContent) || (!isCreate && !isBookmarkSubscription));
+ 
+     const burstSwitchAction = (status: boolean): void => {
+         if (status) {
+@@ -117,9 +118,7 @@ export default function SubscriptionRecipientSettings(): JSX.Element {
+     return (
+         <Form className={bemRoot()} role="group" aria-labelledby={titleId}>
+             <h3 id={titleId}>{formatMessage(5785, 'Recipients')}</h3>
+-            {showBursting && (
+-                <BurstingSwitch defaultChecked={bursting} onChange={onChangeBurstingSwitch} />
+-            )}
++            {showBursting && <BurstingSwitch defaultChecked={bursting} onChange={onChangeBurstingSwitch} />}
+             {showBursting && bursting ? (
+                 <>
+                     <BurstingSettings />

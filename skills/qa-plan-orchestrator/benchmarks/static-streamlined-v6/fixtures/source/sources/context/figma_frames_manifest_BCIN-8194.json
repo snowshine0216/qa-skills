@@ -1,0 +1,70 @@
+{
+  "schema_version": 1,
+  "source": {
+    "kind": "provided_local",
+    "declared_by": "cli",
+    "path": "/Users/xuyin/Documents/Repository/qa-skills/output/qa-plan-orchestrator/BCIN-8194/runs/20260717T011413Z-6d796d22/context/figma_frames"
+  },
+  "frames": [
+    {
+      "filename": "Screenshot 2026-07-17 at 10.02.26.png",
+      "bytes": 403138,
+      "sha256": "c8ea559d14a255f1f4ff2a19e7fbb159578cb9336424f3c2734ef197b6e5a355"
+    },
+    {
+      "filename": "Screenshot 2026-07-17 at 10.02.30.png",
+      "bytes": 329689,
+      "sha256": "e8dcf9a6ebbd202ec0b4ce6ab49b813a19db5b2cf4aeea29ab11a3e1506fbdcd"
+    },
+    {
+      "filename": "Screenshot 2026-07-17 at 10.02.34.png",
+      "bytes": 302130,
+      "sha256": "70e994abe03233d395b5283f607ff29252fab87aa861043eb2579d8757a39808"
+    },
+    {
+      "filename": "Screenshot 2026-07-17 at 10.02.42.png",
+      "bytes": 801116,
+      "sha256": "92b520d9087fab9ba6ac8214c2a6ed9955c2a529037f0603dd154831ba3c1fe1"
+    },
+    {
+      "filename": "Screenshot 2026-07-17 at 10.02.45.png",
+      "bytes": 209962,
+      "sha256": "0ef257e02f1d47b4c4ef5dbc5651aa2909f0964fe78944c95d19a6b0bdb6c0fb"
+    },
+    {
+      "filename": "Screenshot 2026-07-17 at 10.02.49.png",
+      "bytes": 777136,
+      "sha256": "7951a70f21d0d869cd8e2d95a4f3e3c70fd90e58590ba9ac038809ab89fe169a"
+    },
+    {
+      "filename": "Screenshot 2026-07-17 at 10.02.58.png",
+      "bytes": 300789,
+      "sha256": "8ec946b9612713a02418eb6ab4690c309f4be77b96f3b54c02de57c913092d65"
+    },
+    {
+      "filename": "Screenshot 2026-07-17 at 10.03.02.png",
+      "bytes": 382598,
+      "sha256": "1f1a6ebaae504ba3980d02cbe41ff9e55c4c457107834b49c38b72bbd8ebb4a4"
+    },
+    {
+      "filename": "Screenshot 2026-07-17 at 10.03.10.png",
+      "bytes": 591226,
+      "sha256": "74684e823fd76f617ec90065b0d8670a5a2abb31af64563bc75a2e46d29a04d1"
+    },
+    {
+      "filename": "Screenshot 2026-07-17 at 10.03.16.png",
+      "bytes": 326468,
+      "sha256": "fa8736cfbb74ed479f94005d60cef43a3f2cebd3e6ee9e127e44bf6437bf5472"
+    },
+    {
+      "filename": "Screenshot 2026-07-17 at 10.03.20.png",
+      "bytes": 523543,
+      "sha256": "28f65785e2ad98bd52cf5e40e7b0b2937bff91c9af2487361f9e280196ba164b"
+    },
+    {
+      "filename": "Screenshot 2026-07-17 at 10.03.24.png",
+      "bytes": 211200,
+      "sha256": "7669c2d834558b81991a840b5ff1799f35e253dfb591d74b7257a833dff15d2f"
+    }
+  ]
+}

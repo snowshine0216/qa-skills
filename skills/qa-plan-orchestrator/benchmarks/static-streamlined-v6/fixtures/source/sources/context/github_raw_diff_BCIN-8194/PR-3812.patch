@@ -1,0 +1,855 @@
+From 290aa91a44843c0c44ceacd0003963e2d9f50719 Mon Sep 17 00:00:00 2001
+From: "Qi, Jianxiao" <jqi@strategy.com>
+Date: Wed, 15 Jul 2026 17:25:39 +0800
+Subject: [PATCH 1/6] BCIN-9107; jqi; disable email in snapshot subscription
+
+---
+ .../adapter/SubscriptionInfoWindowAdapter.kt  |  3 +
+ .../helper/SubscriptionSortFilterHelper.kt    | 12 ++-
+ .../subscription/model/Subscription.kt        |  3 +-
+ .../model/SubscriptionRequestBody.kt          |  5 ++
+ .../subscription/CreateSubscriptionView.kt    | 67 +++++++++++++--
+ .../subscription/ViewSubscriptionDialog.kt    |  2 +
+ .../model/config/MobileServerSettings.java    |  1 +
+ .../android/subscription/ui/Converter.kt      |  3 +
+ .../android/utils/FeatureFlags.java           |  5 ++
+ .../application/font/CustomFontHandler.kt     | 12 +++
+ .../utils/application/theme/SwitchTheme.kt    |  2 +
+ .../res/layout/email_subscription_layout.xml  | 84 +++++++++++++------
+ .../src/main/res/values/strings.xml           |  1 +
+ .../CreateSubscriptionViewTest.kt             | 51 +++++++++++
+ 14 files changed, 220 insertions(+), 31 deletions(-)
+
+diff --git a/production/Mobile_Client/Android/MSTRAndroidLibrary/src/main/java/com/microstrategy/android/dossier/subscription/adapter/SubscriptionInfoWindowAdapter.kt b/production/Mobile_Client/Android/MSTRAndroidLibrary/src/main/java/com/microstrategy/android/dossier/subscription/adapter/SubscriptionInfoWindowAdapter.kt
+index cf290a778bd..72f5141fe64 100644
+--- a/production/Mobile_Client/Android/MSTRAndroidLibrary/src/main/java/com/microstrategy/android/dossier/subscription/adapter/SubscriptionInfoWindowAdapter.kt
++++ b/production/Mobile_Client/Android/MSTRAndroidLibrary/src/main/java/com/microstrategy/android/dossier/subscription/adapter/SubscriptionInfoWindowAdapter.kt
+@@ -13,6 +13,7 @@ import com.microstrategy.android.MstrApplication
+ import com.microstrategy.android.dossier.subscription.helper.SubscriptionPrivilegeChecker
+ import com.microstrategy.android.dossier.subscription.helper.SubscriptionSortFilterHelper
+ import com.microstrategy.android.dossier.subscription.model.Subscription
++import com.microstrategy.android.dossier.subscription.model.SubscriptionRequestBody
+ import com.microstrategy.android.dossier.ui.view.IconFontTextView
+ import com.microstrategy.android.dossier.ui.view.subscription.SubscriptionContextMenu
+ import com.microstrategy.android.dossier.ui.view.subscription.SubscriptionDataManager
+@@ -77,6 +78,8 @@ class SubscriptionInfoWindowAdapter(val attachedPopup: DialogFragment, val activ
+ 
+         val stringId = if (subscription.alert)
+             R.string.ALERT
++        else if(subscription.delivery?.email?.sendContentAs == SubscriptionRequestBody.LIBRARY_SNAPSHOT)
++            R.string.FORMAT_SNAPSHOT
+         else
+             SubscriptionSortFilterHelper.typeStringMapping.find {
+                 it.second == subscription.delivery?.mode
+diff --git a/production/Mobile_Client/Android/MSTRAndroidLibrary/src/main/java/com/microstrategy/android/dossier/subscription/helper/SubscriptionSortFilterHelper.kt b/production/Mobile_Client/Android/MSTRAndroidLibrary/src/main/java/com/microstrategy/android/dossier/subscription/helper/SubscriptionSortFilterHelper.kt
+index 6fc7c088bd2..8f31357dd3a 100644
+--- a/production/Mobile_Client/Android/MSTRAndroidLibrary/src/main/java/com/microstrategy/android/dossier/subscription/helper/SubscriptionSortFilterHelper.kt
++++ b/production/Mobile_Client/Android/MSTRAndroidLibrary/src/main/java/com/microstrategy/android/dossier/subscription/helper/SubscriptionSortFilterHelper.kt
+@@ -1,6 +1,7 @@
+ package com.microstrategy.android.dossier.subscription.helper
+ 
+ import com.microstrategy.android.dossier.subscription.model.Subscription
++import com.microstrategy.android.dossier.subscription.model.SubscriptionRequestBody
+ import com.microstrategy.android.folderbrowsing.data.model.BaseFilterItem
+ import com.microstrategy.android.folderbrowsing.data.model.ContentSortCondition
+ import com.microstrategy.android.folderbrowsing.data.model.SortFilterValue
+@@ -39,6 +40,8 @@ object SubscriptionSortFilterHelper {
+     const val FILTER_BY_TYPE_PRINT = 128
+     const val FILTER_BY_TYPE_ALERT = 256
+ 
++    const val FILTER_BY_TYPE_SNAPSHOT = 512
++
+     const val CONTENT_DOSSIER = "dossier"
+     const val CONTENT_DOCUMENT = "document"
+     const val CONTENT_REPORT = "report"
+@@ -51,6 +54,8 @@ object SubscriptionSortFilterHelper {
+     const val TYPE_FTP = "FTP"
+     const val TYPE_PERSONAL_VIEW = "PERSONAL_VIEW"
+     const val TYPE_EMAIL = "EMAIL"
++
++    const val TYPE_SNAPSHOT = "SNAPSHOT"
+     const val TYPE_FILE = "FILE"
+     const val TYPE_PRINT = "PRINTER"
+     const val TYPE_ALERT = "ALERT"
+@@ -71,6 +76,7 @@ object SubscriptionSortFilterHelper {
+         Pair(FILTER_BY_TYPE_CACHE, TYPE_CACHE),
+         Pair(FILTER_BY_TYPE_MOBILE, TYPE_MOBILE),
+         Pair(FILTER_BY_TYPE_EMAIL, TYPE_EMAIL),
++        Pair(FILTER_BY_TYPE_SNAPSHOT, TYPE_SNAPSHOT),
+         Pair(FILTER_BY_TYPE_FILE, TYPE_FILE),
+         Pair(FILTER_BY_TYPE_FTP, TYPE_FTP),
+         Pair(FILTER_BY_TYPE_PRINT, TYPE_PRINT),
+@@ -83,6 +89,7 @@ object SubscriptionSortFilterHelper {
+         Pair(R.string.CACHE_UPDATE, TYPE_CACHE),
+         Pair(R.string.MOBILE, TYPE_MOBILE),
+         Pair(R.string.EMAIL, TYPE_EMAIL),
++        Pair(R.string.FORMAT_SNAPSHOT, TYPE_SNAPSHOT),
+         Pair(R.string.FILE, TYPE_FILE),
+         Pair(R.string.FTP, TYPE_FTP),
+         Pair(R.string.PRINT, TYPE_PRINT),
+@@ -263,8 +270,11 @@ object SubscriptionSortFilterHelper {
+         }
+ 
+         val includesAlert = type and FILTER_BY_TYPE_ALERT != 0
++        val includeSnapshot = type and FILTER_BY_TYPE_SNAPSHOT != 0
+         return dataList.filter {
+-            it.alert && includesAlert || !it.alert && filterTypeList.any { pair ->
++            val isSnapshot =
++                it.delivery?.email?.sendContentAs == SubscriptionRequestBody.LIBRARY_SNAPSHOT
++            it.alert && includesAlert || isSnapshot && includeSnapshot || !isSnapshot && !it.alert && filterTypeList.any { pair ->
+                 type and pair.first == pair.first && it.delivery?.mode == pair.second
+             }
+         }
+diff --git a/production/Mobile_Client/Android/MSTRAndroidLibrary/src/main/java/com/microstrategy/android/dossier/subscription/model/Subscription.kt b/production/Mobile_Client/Android/MSTRAndroidLibrary/src/main/java/com/microstrategy/android/dossier/subscription/model/Subscription.kt
+index 972a72a293b..73489b929e5 100644
+--- a/production/Mobile_Client/Android/MSTRAndroidLibrary/src/main/java/com/microstrategy/android/dossier/subscription/model/Subscription.kt
++++ b/production/Mobile_Client/Android/MSTRAndroidLibrary/src/main/java/com/microstrategy/android/dossier/subscription/model/Subscription.kt
+@@ -81,7 +81,8 @@ data class Email(
+         val message: String = "",
+         val filename: String = "",
+         val sendContentAs: String = "",
+-        val overwriteOlderVersion: Boolean = false
++        val overwriteOlderVersion: Boolean = false,
++        val notSendEmail: Boolean? = false,
+ )
+ 
+ data class GetSubscriptionsResponse(
+diff --git a/production/Mobile_Client/Android/MSTRAndroidLibrary/src/main/java/com/microstrategy/android/dossier/subscription/model/SubscriptionRequestBody.kt b/production/Mobile_Client/Android/MSTRAndroidLibrary/src/main/java/com/microstrategy/android/dossier/subscription/model/SubscriptionRequestBody.kt
+index 74c787df1c8..ba2c7c507b0 100644
+--- a/production/Mobile_Client/Android/MSTRAndroidLibrary/src/main/java/com/microstrategy/android/dossier/subscription/model/SubscriptionRequestBody.kt
++++ b/production/Mobile_Client/Android/MSTRAndroidLibrary/src/main/java/com/microstrategy/android/dossier/subscription/model/SubscriptionRequestBody.kt
+@@ -42,6 +42,8 @@ open class SubscriptionRequestBody {
+     var objectType = "dossier"
+     var useRecipientsTimezones = false
+ 
++    var notSendEmail = false
++
+     fun generateRequestBody(): String {
+         return generateJsonObject().toString()
+     }
+@@ -119,6 +121,9 @@ open class SubscriptionRequestBody {
+             if (formatType == FORMAT_TYPE_SNAPSHOT) {
+                 emailObj.put("sendContentAs", LIBRARY_SNAPSHOT)
+                 emailObj.put("overwriteOlderVersion", isCubeBased)
++                if (notSendEmail) {
++                    emailObj.put("notSendEmail", true)
++                }
+             }
+ 
+             deliveryObj.put("email", emailObj)
+diff --git a/production/Mobile_Client/Android/MSTRAndroidLibrary/src/main/java/com/microstrategy/android/dossier/ui/view/subscription/CreateSubscriptionView.kt b/production/Mobile_Client/Android/MSTRAndroidLibrary/src/main/java/com/microstrategy/android/dossier/ui/view/subscription/CreateSubscriptionView.kt
+index 11a6fd3657b..20928ae7af8 100644
+--- a/production/Mobile_Client/Android/MSTRAndroidLibrary/src/main/java/com/microstrategy/android/dossier/ui/view/subscription/CreateSubscriptionView.kt
++++ b/production/Mobile_Client/Android/MSTRAndroidLibrary/src/main/java/com/microstrategy/android/dossier/ui/view/subscription/CreateSubscriptionView.kt
+@@ -73,6 +73,7 @@ import com.microstrategy.android.ui.activity.DocumentViewerActivity
+ import com.microstrategy.android.ui.fragment.DocumentFragment
+ import com.microstrategy.android.ui.view.ActionBarSharePopup
+ import com.microstrategy.android.utils.DossierPrivilegesManager
++import com.microstrategy.android.utils.FeatureFlags
+ import com.microstrategy.android.utils.application.theme.setBackgroundColorForAppTheme
+ import com.microstrategy.android.utils.application.theme.setBackgroundForAppTheme
+ import com.microstrategy.android.utils.application.theme.setCardBackgroundColorForAppTheme
+@@ -203,6 +204,7 @@ class CreateSubscriptionView @JvmOverloads constructor(
+                 formatIndex = position
+                 updateFormatText()
+                 toggleView(formatPair)
++                updateEmailNotificationVisibility()
+             }
+             TOGGLE_TYPE_SCHEDULE -> {
+                 scheduleIndex = position
+@@ -236,6 +238,7 @@ class CreateSubscriptionView @JvmOverloads constructor(
+         initFormat(null)
+ //        initSubscriptionSchedule()    // schedule is initialized outside, as we need to check schedule list to determine whether to show subscribe
+         initUseRecipientsTimezones(false)
++        initEmailNotification(true)
+         initDeliverToUser()
+         initRange()
+         initSendNowSetting(attachPop?.dossierInfo?.projectID ?: "")
+@@ -250,6 +253,10 @@ class CreateSubscriptionView @JvmOverloads constructor(
+             }
+             false
+         }
++        updateNoteVisibility()
++        findViewById<Switch>(R.id.email_notification_switch).setOnCheckedChangeListener { _, _ ->
++            updateNoteVisibility()
++        }
+ 
+         val views = listOf(
+             findViewById<EditText>(R.id.subscription_name_edit_text),
+@@ -464,6 +471,42 @@ class CreateSubscriptionView @JvmOverloads constructor(
+         }
+     }
+ 
++    private fun initEmailNotification(selected: Boolean) {
++        val isVisible = updateEmailNotificationVisibility()
++        if (isVisible) {
++            findViewById<Switch>(R.id.email_notification_switch).isChecked = selected
++        }
++    }
++
++    private fun updateEmailNotificationVisibility(): Boolean {
++        val hasEmailPrivilege =
++            (isEditSubscription && DossierPrivilegesManager.isPrivilegedForEmailSubscription(
++                subscription?.projectId
++            )) || attachPop?.isPrivilegedForEmailSubscription() == true
++        val isVisible =
++            FeatureFlags.isSubscriptionDisableEmailEnabled() && isSnapshotFormat() && hasEmailPrivilege
++        findViewById<View>(R.id.email_notification_layout).visibility = if (isVisible) VISIBLE else GONE
++        return isVisible
++    }
++
++    private fun updateNoteVisibility() {
++        val hasEmailPrivilege =
++            (isEditSubscription && DossierPrivilegesManager.isPrivilegedForEmailSubscription(
++                subscription?.projectId
++            )) || attachPop?.isPrivilegedForEmailSubscription() == true
++        val isNoteVisible = (!isSnapshotFormat() || isEmailNotificationEnabled()) && hasEmailPrivilege
++        findViewById<View>(R.id.create_subscription_note).visibility =
++            if (isNoteVisible) VISIBLE else GONE
++        findViewById<View>(R.id.email_subscription_note).visibility =
++            if (isNoteVisible) VISIBLE else GONE
++    }
++
++    private fun isEmailNotificationEnabled(): Boolean {
++        return findViewById<View>(R.id.email_notification_layout).isVisible && findViewById<Switch>(
++            R.id.email_notification_switch
++        ).isChecked
++    }
++
+     private fun initRange() {
+         if (!supportSelectRange()) {
+             findViewById<View>(R.id.range_title).visibility = View.GONE
+@@ -524,7 +567,7 @@ class CreateSubscriptionView @JvmOverloads constructor(
+                 }
+             }
+             if(activity is DocumentViewerActivity){
+-                return;
++                return
+             }
+ 
+             val chapters = DossierWebFragment.getDossier(activity)?.chapters
+@@ -552,7 +595,7 @@ class CreateSubscriptionView @JvmOverloads constructor(
+                     && hasChange
+                     && (!supportSelectRange() || rangeData.isNotEmpty() || isSnapshotFormat())
+         } else {
+-            var isBookmarkNameValid = true;
++            var isBookmarkNameValid = true
+             val emailSubscriptionNewBookmark =
+                 findViewById<EditText>(R.id.email_subscription_new_bookmark)
+             val bookmarkName = emailSubscriptionNewBookmark.text.toString()
+@@ -999,6 +1042,9 @@ class CreateSubscriptionView @JvmOverloads constructor(
+                 if (findViewById<View>(R.id.allow_unsubscribe_layout).visibility == VISIBLE)
+                     findViewById<Switch>(R.id.allow_unsubscribe_switch).isChecked else true
+             message = findViewById<EditText>(R.id.email_subscription_note).text.toString()
++            notSendEmail =
++                if (findViewById<View>(R.id.email_notification_layout).isVisible)
++                    !(findViewById<Switch>(R.id.email_notification_switch).isChecked) else false
+             if (scheduleIndex in scheduleList.indices) {
+                 scheduleId = scheduleList[scheduleIndex].id
+                 scheduleName = scheduleList[scheduleIndex].name
+@@ -1443,6 +1489,9 @@ class CreateSubscriptionView @JvmOverloads constructor(
+         // initialize timezone setting
+         initUseRecipientsTimezones(subscription.delivery?.useRecipientTimezone == true)
+ 
++        initEmailNotification(subscription.delivery?.email?.notSendEmail != true)
++        updateNoteVisibility()
++
+         // Initialize recipients setting
+         initDeliverToUser()
+ 
+@@ -1512,6 +1561,9 @@ class CreateSubscriptionView @JvmOverloads constructor(
+                         R.id.allow_unsubscribe_switch
+                     ).isChecked else true
+                 message = findViewById<EditText>(R.id.email_subscription_note).text.toString()
++                notSendEmail =
++                    if (findViewById<View>(R.id.email_notification_layout).isVisible)
++                        !(findViewById<Switch>(R.id.email_notification_switch).isChecked) else false
+                 if (scheduleIndex in scheduleList.indices) {
+                     scheduleId = scheduleList[scheduleIndex].id
+                     scheduleName = scheduleList[scheduleIndex].name
+@@ -1600,12 +1652,16 @@ class CreateSubscriptionView @JvmOverloads constructor(
+         val switchViews = listOf<Switch>(
+             findViewById(R.id.allow_unsubscribe_switch),
+             findViewById(R.id.send_immediately_switch),
+-            findViewById(R.id.use_recipients_timezones_switch)
++            findViewById(R.id.use_recipients_timezones_switch),
++            findViewById(R.id.email_notification_switch)
+         )
+         switchViews.forEach {
+-            it.setOnCheckedChangeListener { _, _ ->
++            it.setOnCheckedChangeListener { view, isChecked ->
+                 hasChange = true
+                 updateSubscribeButton()
++                if (view.id == R.id.email_notification_switch) {
++                    updateNoteVisibility()
++                }
+             }
+         }
+     }
+@@ -1668,7 +1724,8 @@ class CreateSubscriptionView @JvmOverloads constructor(
+         listOf(
+             R.id.allow_unsubscribe_switch,
+             R.id.send_immediately_switch,
+-            R.id.use_recipients_timezones_switch
++            R.id.use_recipients_timezones_switch,
++            R.id.email_notification_switch
+         ).forEach {
+             setSwitchThumbColorForAppTheme(findViewById(it), it)
+             setSwitchTrackColorForAppTheme(findViewById(it), it)
+diff --git a/production/Mobile_Client/Android/MSTRAndroidLibrary/src/main/java/com/microstrategy/android/dossier/ui/view/subscription/ViewSubscriptionDialog.kt b/production/Mobile_Client/Android/MSTRAndroidLibrary/src/main/java/com/microstrategy/android/dossier/ui/view/subscription/ViewSubscriptionDialog.kt
+index c4000e7990b..63c2b90a38c 100644
+--- a/production/Mobile_Client/Android/MSTRAndroidLibrary/src/main/java/com/microstrategy/android/dossier/ui/view/subscription/ViewSubscriptionDialog.kt
++++ b/production/Mobile_Client/Android/MSTRAndroidLibrary/src/main/java/com/microstrategy/android/dossier/ui/view/subscription/ViewSubscriptionDialog.kt
+@@ -146,6 +146,8 @@ class ViewSubscriptionDialog: MSTRDialog(), EditSubscriptionDialog.SubscriptionE
+             it.findViewById<TextView>(R.id.tab_name)?.text = ctx.getString(R.string.TYPE)
+             it.findViewById<TextView>(R.id.tab_content)?.text = if (subscriptionInfo.alert)
+                 ctx.getString(R.string.ALERT)
++            else if (subscriptionInfo.delivery?.email?.sendContentAs == SubscriptionRequestBody.LIBRARY_SNAPSHOT)
++                ctx.getString(R.string.FORMAT_SNAPSHOT)
+             else
+                 subscriptionInfo.delivery?.mode
+         }
+diff --git a/production/Mobile_Client/Android/MSTRAndroidLibrary/src/main/java/com/microstrategy/android/model/config/MobileServerSettings.java b/production/Mobile_Client/Android/MSTRAndroidLibrary/src/main/java/com/microstrategy/android/model/config/MobileServerSettings.java
+index 907e0bf83de..70056dcfaa3 100644
+--- a/production/Mobile_Client/Android/MSTRAndroidLibrary/src/main/java/com/microstrategy/android/model/config/MobileServerSettings.java
++++ b/production/Mobile_Client/Android/MSTRAndroidLibrary/src/main/java/com/microstrategy/android/model/config/MobileServerSettings.java
+@@ -140,6 +140,7 @@ public class MobileServerSettings extends BasicSettingCollection {
+ 	public static final String VERSION_25_10 = "11.5.1000";
+ 	public static final String VERSION_26_03 = "11.6.0300"; // the version supports Google Sheets export
+ 	public static final String VERSION_26_06 = "11.6.0600";
++	public static final String VERSION_26_08 = "11.6.0800";
+ 
+ 	public static final String VERSION_INFINITY = "99.9.9999";
+ 	public static final String FAST_MODE_OF_WEB_ACCESS_NATIVE_STATES = "11.4.0601";
+diff --git a/production/Mobile_Client/Android/MSTRAndroidLibrary/src/main/java/com/microstrategy/android/subscription/ui/Converter.kt b/production/Mobile_Client/Android/MSTRAndroidLibrary/src/main/java/com/microstrategy/android/subscription/ui/Converter.kt
+index 136e97500d7..ba96ab9fab0 100644
+--- a/production/Mobile_Client/Android/MSTRAndroidLibrary/src/main/java/com/microstrategy/android/subscription/ui/Converter.kt
++++ b/production/Mobile_Client/Android/MSTRAndroidLibrary/src/main/java/com/microstrategy/android/subscription/ui/Converter.kt
+@@ -5,6 +5,7 @@ import com.microstrategy.android.dossier.model.DossierUser
+ import com.microstrategy.android.dossier.subscription.helper.SubscriptionPrivilegeChecker
+ import com.microstrategy.android.dossier.subscription.helper.SubscriptionSortFilterHelper
+ import com.microstrategy.android.dossier.subscription.model.Subscription
++import com.microstrategy.android.dossier.subscription.model.SubscriptionRequestBody
+ import com.microstrategy.android.dossier.ui.view.subscription.SubscriptionDataManager
+ import com.microstrategy.android.subscription.data.model.SubscriptionModel
+ import com.microstrategy.android.websdk.R
+@@ -181,6 +182,8 @@ private fun getType(application: Application, subscription: Subscription): Strin
+     return when {
+         subscription.contents.isNotEmpty() && subscription.alert -> application.getString(R.string.ALERT)
+ 
++        subscription.delivery?.email?.sendContentAs == SubscriptionRequestBody.LIBRARY_SNAPSHOT -> application.getString(R.string.FORMAT_SNAPSHOT)
++
+         subscription.contents.isNotEmpty() -> subscription.delivery?.mode.orEmpty()
+         else -> ""
+     }
+diff --git a/production/Mobile_Client/Android/MSTRAndroidLibrary/src/main/java/com/microstrategy/android/utils/FeatureFlags.java b/production/Mobile_Client/Android/MSTRAndroidLibrary/src/main/java/com/microstrategy/android/utils/FeatureFlags.java
+index 84a24717b88..41452b21581 100644
+--- a/production/Mobile_Client/Android/MSTRAndroidLibrary/src/main/java/com/microstrategy/android/utils/FeatureFlags.java
++++ b/production/Mobile_Client/Android/MSTRAndroidLibrary/src/main/java/com/microstrategy/android/utils/FeatureFlags.java
+@@ -332,4 +332,9 @@ public static boolean isParallelRenderingEnabled() {
+     public static boolean isShareSearchWithCacheEnabled() {
+         return FeatureFlagsImpl.INSTANCE.checkServerFlag(SHARE_SEARCH_WITH_CACHE);
+     }
++
++    public static boolean isSubscriptionDisableEmailEnabled() {
++        MobileServerSettings serverSettings = getCurrentServer();
++        return serverSettings != null && serverSettings.isWebServerEqualOrAbove(MobileServerSettings.VERSION_26_08);
++    }
+ }
+diff --git a/production/Mobile_Client/Android/MSTRAndroidLibrary/src/main/java/com/microstrategy/android/utils/application/font/CustomFontHandler.kt b/production/Mobile_Client/Android/MSTRAndroidLibrary/src/main/java/com/microstrategy/android/utils/application/font/CustomFontHandler.kt
+index 07723c3b8da..49bfbf5e67f 100644
+--- a/production/Mobile_Client/Android/MSTRAndroidLibrary/src/main/java/com/microstrategy/android/utils/application/font/CustomFontHandler.kt
++++ b/production/Mobile_Client/Android/MSTRAndroidLibrary/src/main/java/com/microstrategy/android/utils/application/font/CustomFontHandler.kt
+@@ -198,6 +198,10 @@ object CustomFontHandler {
+                 fontList.add(currentAppFont)
+             }
+         }
++        if (fontList.isEmpty() || MstrApplication.getInstance().currentServer == null) {
++            finishCallback.invoke()
++            return
++        }
+ 
+         customFontStore.initFontProviders(
+             server = MstrApplication.getInstance().currentServer,
+@@ -218,6 +222,10 @@ object CustomFontHandler {
+         runCatching {
+             getFontNamesInLayoutData(docModel.data?.getLayout(currentLayoutKey), fontList)
+         }
++        if (fontList.isEmpty() || MstrApplication.getInstance().currentServer == null) {
++            finishCallback.invoke()
++            return
++        }
+ 
+         customFontStore.initFontProviders(
+             server = MstrApplication.getInstance().currentServer,
+@@ -245,6 +253,10 @@ object CustomFontHandler {
+                 }
+             }
+         }
++        if (fontList.isEmpty() || MstrApplication.getInstance().currentServer == null) {
++            finishCallback.invoke()
++            return
++        }
+ 
+         customFontStore.initFontProviders(
+             server = MstrApplication.getInstance().currentServer,
+diff --git a/production/Mobile_Client/Android/MSTRAndroidLibrary/src/main/java/com/microstrategy/android/utils/application/theme/SwitchTheme.kt b/production/Mobile_Client/Android/MSTRAndroidLibrary/src/main/java/com/microstrategy/android/utils/application/theme/SwitchTheme.kt
+index ed9bedef535..1c0faed7935 100644
+--- a/production/Mobile_Client/Android/MSTRAndroidLibrary/src/main/java/com/microstrategy/android/utils/application/theme/SwitchTheme.kt
++++ b/production/Mobile_Client/Android/MSTRAndroidLibrary/src/main/java/com/microstrategy/android/utils/application/theme/SwitchTheme.kt
+@@ -23,6 +23,7 @@ val idToSwitchThumbColorList =
+         R.id.library_search_filter_switch_item_switch to { getSwitchThumbColor() },
+         R.id.allow_unsubscribe_switch to { getSwitchThumbColor() },
+         R.id.send_immediately_switch to { getSwitchThumbColor() },
++        R.id.email_notification_switch to { getSwitchThumbColor() },
+         R.id.use_recipients_timezones_switch to { getSwitchThumbColor() },
+         R.id.promt_ae_panel_togglebutton to { getSwitchThumbColor() },
+         R.id.prompt_sub_panel_Calendar_togglebutton to { getSwitchThumbColor() },
+@@ -51,6 +52,7 @@ val idToSwitchTrackColorList =
+         R.id.library_search_filter_in_my_library_only_switch to { getSwitchTrackColor() },
+         R.id.allow_unsubscribe_switch to { getSwitchTrackColor() },
+         R.id.send_immediately_switch to { getSwitchTrackColor() },
++        R.id.email_notification_switch to { getSwitchTrackColor() },
+         R.id.use_recipients_timezones_switch to { getSwitchTrackColor() },
+         R.id.promt_ae_panel_togglebutton to { getSwitchTrackColor() },
+         R.id.prompt_sub_panel_Calendar_togglebutton to { getSwitchTrackColor() },
+diff --git a/production/Mobile_Client/Android/MSTRAndroidLibrary/src/main/res/layout/email_subscription_layout.xml b/production/Mobile_Client/Android/MSTRAndroidLibrary/src/main/res/layout/email_subscription_layout.xml
+index 46a7a95b9a5..39bf6287190 100644
+--- a/production/Mobile_Client/Android/MSTRAndroidLibrary/src/main/res/layout/email_subscription_layout.xml
++++ b/production/Mobile_Client/Android/MSTRAndroidLibrary/src/main/res/layout/email_subscription_layout.xml
+@@ -414,30 +414,6 @@
+ 
+                 </LinearLayout>
+ 
+-                <TextView
+-                    android:id="@+id/create_subscription_note"
+-                    android:text="@string/NOTE"
+-                    android:layout_marginTop="10dp"
+-                    android:height="30dp"
+-                    android:textSize="14sp"
+-                    android:gravity="bottom"
+-                    android:fontFamily="@string/font_family_regular"
+-                    android:textColor="@color/color_primary_text"
+-                    android:layout_width="match_parent"
+-                    android:layout_height="wrap_content" />
+-
+-                <EditText
+-                    android:id="@+id/email_subscription_note"
+-                    android:layout_width="match_parent"
+-                    android:layout_height="38dp"
+-                    android:background="@null"
+-                    android:hint="@string/SUBSCRIPTION_NOTE_HINT"
+-                    android:paddingTop="8dp"
+-                    android:scrollbars="vertical"
+-                    android:textColor="@color/color_primary_text"
+-                    android:textColorHint="@color/color_orange"
+-                    android:textSize="13sp" />
+-
+                 <View
+                     android:id="@+id/create_subscription_divider_3"
+                     android:background="@color/divider"
+@@ -561,6 +537,66 @@
+                     </LinearLayout>
+                 </LinearLayout>
+ 
++                <LinearLayout
++                    android:id="@+id/email_notification_layout"
++                    android:layout_width="match_parent"
++                    android:layout_height="wrap_content"
++                    android:layout_marginTop="16dp"
++                    android:orientation="vertical">
++
++                    <LinearLayout
++                        android:layout_width="match_parent"
++                        android:layout_height="wrap_content"
++                        android:orientation="horizontal">
++
++                        <TextView
++                            android:id="@+id/email_notification_text"
++                            android:text="@string/EMAIL_NOTIFICATION"
++                            android:textSize="14sp"
++                            android:gravity="center_vertical"
++                            android:textColor="@color/color_primary_text"
++                            android:layout_width="0dp"
++                            android:layout_weight="1"
++                            android:saveEnabled="false"
++                            android:layout_height="wrap_content"
++                            android:minHeight="30dp"/>
++
++                        <Switch
++                            android:id="@+id/email_notification_switch"
++                            android:layout_width="wrap_content"
++                            android:layout_height="match_parent"
++                            android:checked="true"
++                            android:paddingStart="12dp"
++                            android:paddingEnd="12dp" />
++
++                    </LinearLayout>
++                </LinearLayout>
++
++                <TextView
++                    android:id="@+id/create_subscription_note"
++                    android:text="@string/NOTE"
++                    android:layout_marginTop="10dp"
++                    android:height="30dp"
++                    android:textSize="14sp"
++                    android:gravity="bottom"
++                    android:fontFamily="@string/font_family_regular"
++                    android:textColor="@color/color_primary_text"
++                    android:layout_width="match_parent"
++                    android:layout_height="wrap_content" />
++
++                <EditText
++                    android:id="@+id/email_subscription_note"
++                    android:layout_width="match_parent"
++                    android:layout_height="38dp"
++                    android:background="@null"
++                    android:hint="@string/SUBSCRIPTION_NOTE_HINT"
++                    android:paddingTop="8dp"
++                    android:scrollbars="vertical"
++                    android:textColor="@color/color_primary_text"
++                    android:textColorHint="@color/color_orange"
++                    android:textSize="13sp" />
++
++
+             </LinearLayout>
+ 
+         </androidx.core.widget.NestedScrollView>
+diff --git a/production/Mobile_Client/Android/MSTRAndroidLibrary/src/main/res/values/strings.xml b/production/Mobile_Client/Android/MSTRAndroidLibrary/src/main/res/values/strings.xml
+index f8c7fdb5e67..a83cfe903f6 100644
+--- a/production/Mobile_Client/Android/MSTRAndroidLibrary/src/main/res/values/strings.xml
++++ b/production/Mobile_Client/Android/MSTRAndroidLibrary/src/main/res/values/strings.xml
+@@ -1867,6 +1867,7 @@ fit the container width. If unchecked, content may be cut off.</string>
+     <string name="USE_RECIPIENTS_TIMEZONES">Use Recipients\' Time Zones</string>
+     <string name="SEND_IMMEDIATELY">Send Preview Now to All Recipients</string>
+     <string name="INCLUDE_AS_BOOKMARK">Include current view as a bookmark</string>
++    <string name="EMAIL_NOTIFICATION">Email Notification</string>
+     <string name="NEW_BOOKMARK_X">Bookmark %d</string>
+ 
+     <string name="SUBSCRIPTION_DETAILS" comment="view subscription dialog title">Subscription Details</string>
+diff --git a/production/Mobile_Client/Android/MSTRAndroidLibrary/src/test/java/com/microstrategy/android/dossier/ui/view/subscription/CreateSubscriptionViewTest.kt b/production/Mobile_Client/Android/MSTRAndroidLibrary/src/test/java/com/microstrategy/android/dossier/ui/view/subscription/CreateSubscriptionViewTest.kt
+index 0fd5c508621..6feb8ef6f60 100644
+--- a/production/Mobile_Client/Android/MSTRAndroidLibrary/src/test/java/com/microstrategy/android/dossier/ui/view/subscription/CreateSubscriptionViewTest.kt
++++ b/production/Mobile_Client/Android/MSTRAndroidLibrary/src/test/java/com/microstrategy/android/dossier/ui/view/subscription/CreateSubscriptionViewTest.kt
+@@ -2,6 +2,7 @@ package com.microstrategy.android.dossier.ui.view.subscription
+ 
+ import android.view.View
+ import android.widget.EditText
++import android.widget.Switch
+ import androidx.test.core.app.ApplicationProvider
+ import androidx.test.ext.junit.runners.AndroidJUnit4
+ import com.microstrategy.android.MockMstrApplication
+@@ -79,4 +80,54 @@ class CreateSubscriptionViewTest {
+             createSubscriptionView.getSubscriptionRequestBody().applicationId
+         )
+     }
++
++    @Test
++    fun testSubscriptionRequestBodyNotSendEmailTrueWhenNotificationOff() {
++        val createSubscriptionView = sharePopup.subscriptionView
++        createSubscriptionView.findViewById<EditText>(R.id.subscription_name_edit_text)
++            .setText("test")
++        createSubscriptionView.setSelectedBookmark(
++            DossierBookmark(
++                "testId",
++                null,
++                null,
++                null,
++                false
++            )
++        )
++        createSubscriptionView.findViewById<View>(R.id.email_subscription_new_bookmark_with_line).visibility =
++            View.GONE
++        createSubscriptionView.findViewById<View>(R.id.email_notification_layout).visibility =
++            View.VISIBLE
++        createSubscriptionView.findViewById<Switch>(R.id.email_notification_switch).isChecked = false
++
++        createSubscriptionView.findViewById<View>(R.id.confirm_subscription_text).performClick()
++
++        Assert.assertTrue(createSubscriptionView.getSubscriptionRequestBody().notSendEmail)
++    }
++
++    @Test
++    fun testSubscriptionRequestBodyNotSendEmailFalseWhenNotificationOn() {
++        val createSubscriptionView = sharePopup.subscriptionView
++        createSubscriptionView.findViewById<EditText>(R.id.subscription_name_edit_text)
++            .setText("test")
++        createSubscriptionView.setSelectedBookmark(
++            DossierBookmark(
++                "testId",
++                null,
++                null,
++                null,
++                false
++            )
++        )
++        createSubscriptionView.findViewById<View>(R.id.email_subscription_new_bookmark_with_line).visibility =
++            View.GONE
++        createSubscriptionView.findViewById<View>(R.id.email_notification_layout).visibility =
++            View.VISIBLE
++        createSubscriptionView.findViewById<Switch>(R.id.email_notification_switch).isChecked = true
++
++        createSubscriptionView.findViewById<View>(R.id.confirm_subscription_text).performClick()
++
++        Assert.assertFalse(createSubscriptionView.getSubscriptionRequestBody().notSendEmail)
++    }
+ }
+\ No newline at end of file
+
+From e62d542b729b266b14630725eb2d09ee74354ee9 Mon Sep 17 00:00:00 2001
+From: "Qi, Jianxiao" <jqi@strategy.com>
+Date: Wed, 15 Jul 2026 17:56:57 +0800
+Subject: [PATCH 2/6] add version check
+
+---
+ .../dossier/subscription/model/SubscriptionRequestBody.kt      | 3 ++-
+ .../dossier/ui/view/subscription/CreateSubscriptionView.kt     | 2 +-
+ 2 files changed, 3 insertions(+), 2 deletions(-)
+
+diff --git a/production/Mobile_Client/Android/MSTRAndroidLibrary/src/main/java/com/microstrategy/android/dossier/subscription/model/SubscriptionRequestBody.kt b/production/Mobile_Client/Android/MSTRAndroidLibrary/src/main/java/com/microstrategy/android/dossier/subscription/model/SubscriptionRequestBody.kt
+index ba2c7c507b0..f443abd7a3b 100644
+--- a/production/Mobile_Client/Android/MSTRAndroidLibrary/src/main/java/com/microstrategy/android/dossier/subscription/model/SubscriptionRequestBody.kt
++++ b/production/Mobile_Client/Android/MSTRAndroidLibrary/src/main/java/com/microstrategy/android/dossier/subscription/model/SubscriptionRequestBody.kt
+@@ -3,6 +3,7 @@ package com.microstrategy.android.dossier.subscription.model
+ import com.microstrategy.android.dossier.model.DossierUser
+ import com.microstrategy.android.dossier.ui.view.export.ExportParams
+ import com.microstrategy.android.dossier.ui.view.export.PdfOptions
++import com.microstrategy.android.utils.FeatureFlags
+ import com.microstrategy.android.utils.GsonUtil
+ import com.microstrategy.android.utils.logging.MLog
+ import org.json.JSONArray
+@@ -121,7 +122,7 @@ open class SubscriptionRequestBody {
+             if (formatType == FORMAT_TYPE_SNAPSHOT) {
+                 emailObj.put("sendContentAs", LIBRARY_SNAPSHOT)
+                 emailObj.put("overwriteOlderVersion", isCubeBased)
+-                if (notSendEmail) {
++                if (notSendEmail && FeatureFlags.isSubscriptionDisableEmailEnabled()) {
+                     emailObj.put("notSendEmail", true)
+                 }
+             }
+diff --git a/production/Mobile_Client/Android/MSTRAndroidLibrary/src/main/java/com/microstrategy/android/dossier/ui/view/subscription/CreateSubscriptionView.kt b/production/Mobile_Client/Android/MSTRAndroidLibrary/src/main/java/com/microstrategy/android/dossier/ui/view/subscription/CreateSubscriptionView.kt
+index 20928ae7af8..185bae19030 100644
+--- a/production/Mobile_Client/Android/MSTRAndroidLibrary/src/main/java/com/microstrategy/android/dossier/ui/view/subscription/CreateSubscriptionView.kt
++++ b/production/Mobile_Client/Android/MSTRAndroidLibrary/src/main/java/com/microstrategy/android/dossier/ui/view/subscription/CreateSubscriptionView.kt
+@@ -494,7 +494,7 @@ class CreateSubscriptionView @JvmOverloads constructor(
+             (isEditSubscription && DossierPrivilegesManager.isPrivilegedForEmailSubscription(
+                 subscription?.projectId
+             )) || attachPop?.isPrivilegedForEmailSubscription() == true
+-        val isNoteVisible = (!isSnapshotFormat() || isEmailNotificationEnabled()) && hasEmailPrivilege
++        val isNoteVisible = (!FeatureFlags.isSubscriptionDisableEmailEnabled() || !isSnapshotFormat() || isEmailNotificationEnabled()) && hasEmailPrivilege
+         findViewById<View>(R.id.create_subscription_note).visibility =
+             if (isNoteVisible) VISIBLE else GONE
+         findViewById<View>(R.id.email_subscription_note).visibility =
+
+From ea0dd51db4806064e5df6fcb895ce50486506eea Mon Sep 17 00:00:00 2001
+From: "Qi, Jianxiao" <jqi@strategy.com>
+Date: Thu, 16 Jul 2026 10:26:10 +0800
+Subject: [PATCH 3/6] subscription list edit fix
+
+---
+ .../dossier/subscription/model/SubscriptionRequestBody.kt     | 4 ++--
+ .../dossier/ui/view/subscription/ViewSubscriptionDialog.kt    | 4 +++-
+ 2 files changed, 5 insertions(+), 3 deletions(-)
+
+diff --git a/production/Mobile_Client/Android/MSTRAndroidLibrary/src/main/java/com/microstrategy/android/dossier/subscription/model/SubscriptionRequestBody.kt b/production/Mobile_Client/Android/MSTRAndroidLibrary/src/main/java/com/microstrategy/android/dossier/subscription/model/SubscriptionRequestBody.kt
+index f443abd7a3b..607fb432c76 100644
+--- a/production/Mobile_Client/Android/MSTRAndroidLibrary/src/main/java/com/microstrategy/android/dossier/subscription/model/SubscriptionRequestBody.kt
++++ b/production/Mobile_Client/Android/MSTRAndroidLibrary/src/main/java/com/microstrategy/android/dossier/subscription/model/SubscriptionRequestBody.kt
+@@ -122,8 +122,8 @@ open class SubscriptionRequestBody {
+             if (formatType == FORMAT_TYPE_SNAPSHOT) {
+                 emailObj.put("sendContentAs", LIBRARY_SNAPSHOT)
+                 emailObj.put("overwriteOlderVersion", isCubeBased)
+-                if (notSendEmail && FeatureFlags.isSubscriptionDisableEmailEnabled()) {
+-                    emailObj.put("notSendEmail", true)
++                if (FeatureFlags.isSubscriptionDisableEmailEnabled()) {
++                    emailObj.put("notSendEmail", notSendEmail)
+                 }
+             }
+ 
+diff --git a/production/Mobile_Client/Android/MSTRAndroidLibrary/src/main/java/com/microstrategy/android/dossier/ui/view/subscription/ViewSubscriptionDialog.kt b/production/Mobile_Client/Android/MSTRAndroidLibrary/src/main/java/com/microstrategy/android/dossier/ui/view/subscription/ViewSubscriptionDialog.kt
+index 63c2b90a38c..f36f8d72a9c 100644
+--- a/production/Mobile_Client/Android/MSTRAndroidLibrary/src/main/java/com/microstrategy/android/dossier/ui/view/subscription/ViewSubscriptionDialog.kt
++++ b/production/Mobile_Client/Android/MSTRAndroidLibrary/src/main/java/com/microstrategy/android/dossier/ui/view/subscription/ViewSubscriptionDialog.kt
+@@ -25,6 +25,7 @@ import com.microstrategy.android.dossier.ui.view.IconFontTextView
+ import com.microstrategy.android.dossier.ui.view.MSTRDialog
+ import com.microstrategy.android.thread.UiThreadExecutor
+ import com.microstrategy.android.ui.DialogLibrary.DialogLibrary
++import com.microstrategy.android.utils.FeatureFlags
+ import com.microstrategy.android.utils.application.theme.setBackgroundColorForAppTheme
+ import com.microstrategy.android.utils.application.theme.setBackgroundForAppTheme
+ import com.microstrategy.android.utils.application.theme.setTextColorForAppTheme
+@@ -182,7 +183,8 @@ class ViewSubscriptionDialog: MSTRDialog(), EditSubscriptionDialog.SubscriptionE
+             recipientsNumber?.visibility = View.GONE
+         }
+         mainDialog.findViewById<LinearLayout>(R.id.note_tab)?.findViewById<TextView>(R.id.tab_content)?.text = subscriptionInfo.delivery?.email?.message
+-
++        mainDialog.findViewById<LinearLayout>(R.id.note_tab)?.visibility =
++            if (subscriptionInfo.delivery?.email?.notSendEmail == true && FeatureFlags.isSubscriptionDisableEmailEnabled()) View.GONE else View.VISIBLE
+         val clickListener = View.OnClickListener {
+             when(it.id) {
+                 R.id.run_now_button -> {
+
+From 34511c5883af69896b5b133e63ea683abddce602 Mon Sep 17 00:00:00 2001
+From: "Qi, Jianxiao" <jqi@strategy.com>
+Date: Thu, 16 Jul 2026 10:44:09 +0800
+Subject: [PATCH 4/6] color theme
+
+---
+ .../dossier/ui/view/subscription/CreateSubscriptionView.kt       | 1 +
+ .../theme/components/sidebar_items/SidebarItemTextTheme.kt       | 1 +
+ 2 files changed, 2 insertions(+)
+
+diff --git a/production/Mobile_Client/Android/MSTRAndroidLibrary/src/main/java/com/microstrategy/android/dossier/ui/view/subscription/CreateSubscriptionView.kt b/production/Mobile_Client/Android/MSTRAndroidLibrary/src/main/java/com/microstrategy/android/dossier/ui/view/subscription/CreateSubscriptionView.kt
+index 185bae19030..0089726dae0 100644
+--- a/production/Mobile_Client/Android/MSTRAndroidLibrary/src/main/java/com/microstrategy/android/dossier/ui/view/subscription/CreateSubscriptionView.kt
++++ b/production/Mobile_Client/Android/MSTRAndroidLibrary/src/main/java/com/microstrategy/android/dossier/ui/view/subscription/CreateSubscriptionView.kt
+@@ -1701,6 +1701,7 @@ class CreateSubscriptionView @JvmOverloads constructor(
+             R.id.create_subscription_deliver_to,
+             R.id.deliver_to_info,
+             R.id.send_immediately_text,
++            R.id.email_notification_text,
+             R.id.use_recipients_timezones_text,
+             R.id.subscription_include_as_bookmark_row_text,
+             R.id.confirm_subscription_text,
+diff --git a/production/Mobile_Client/Android/MSTRAndroidLibrary/src/main/java/com/microstrategy/android/utils/application/theme/components/sidebar_items/SidebarItemTextTheme.kt b/production/Mobile_Client/Android/MSTRAndroidLibrary/src/main/java/com/microstrategy/android/utils/application/theme/components/sidebar_items/SidebarItemTextTheme.kt
+index cb9e84c921f..b157d79343b 100644
+--- a/production/Mobile_Client/Android/MSTRAndroidLibrary/src/main/java/com/microstrategy/android/utils/application/theme/components/sidebar_items/SidebarItemTextTheme.kt
++++ b/production/Mobile_Client/Android/MSTRAndroidLibrary/src/main/java/com/microstrategy/android/utils/application/theme/components/sidebar_items/SidebarItemTextTheme.kt
+@@ -73,6 +73,7 @@ val sidebarItemIdToTextColorList = listOf<Pair<Int, (Any?) -> Int>>(
+     R.id.create_subscription_deliver_to to { getPanelColorOfCustomApp(1f, R.color.color_primary_text) },
+     R.id.deliver_to_info to { getAccentFillOfCustomApp(1f, R.color.color_primary_theme) },
+     R.id.send_immediately_text to { getPanelColorOfCustomApp(1f, R.color.color_primary_text) },
++    R.id.email_notification_text to { getPanelColorOfCustomApp(1f, R.color.color_primary_text) },
+     R.id.use_recipients_timezones_text to { getPanelColorOfCustomApp(1f, R.color.color_primary_text) },
+     R.id.subscription_deliver_to_edittext to { getEditorColor(it as Boolean)  },
+     R.id.email_subscription_new_bookmark to { getEditorColor(it as Boolean) },
+
+From 3de3718ada1562c7492ba35af4e87c011fbac233 Mon Sep 17 00:00:00 2001
+From: "Qi, Jianxiao" <jqi@strategy.com>
+Date: Thu, 16 Jul 2026 11:33:06 +0800
+Subject: [PATCH 5/6] schedule detail font fix
+
+---
+ .../dossier/ui/view/subscription/ViewSubscriptionDialog.kt  | 6 ++++++
+ .../theme/components/sidebar_items/SidebarItemTextTheme.kt  | 1 +
+ .../src/main/res/layout/subscription_schedule_layout.xml    | 2 +-
+ 3 files changed, 8 insertions(+), 1 deletion(-)
+
+diff --git a/production/Mobile_Client/Android/MSTRAndroidLibrary/src/main/java/com/microstrategy/android/dossier/ui/view/subscription/ViewSubscriptionDialog.kt b/production/Mobile_Client/Android/MSTRAndroidLibrary/src/main/java/com/microstrategy/android/dossier/ui/view/subscription/ViewSubscriptionDialog.kt
+index f36f8d72a9c..a0cb35eb180 100644
+--- a/production/Mobile_Client/Android/MSTRAndroidLibrary/src/main/java/com/microstrategy/android/dossier/ui/view/subscription/ViewSubscriptionDialog.kt
++++ b/production/Mobile_Client/Android/MSTRAndroidLibrary/src/main/java/com/microstrategy/android/dossier/ui/view/subscription/ViewSubscriptionDialog.kt
+@@ -393,6 +393,12 @@ class ViewSubscriptionDialog: MSTRDialog(), EditSubscriptionDialog.SubscriptionE
+ 
+     private inner class ScheduleViewHolder(itemView: View) : RecyclerView.ViewHolder(itemView) {
+         val scheduleName: TextView? = itemView.findViewById(R.id.schedule_name)
++
++        init {
++            scheduleName?.let {
++                setTextColorForAppTheme(it, R.id.schedule_name)
++            }
++        }
+     }
+ 
+     private inner class RecipientViewHolder(itemView: View) : RecyclerView.ViewHolder(itemView) {
+diff --git a/production/Mobile_Client/Android/MSTRAndroidLibrary/src/main/java/com/microstrategy/android/utils/application/theme/components/sidebar_items/SidebarItemTextTheme.kt b/production/Mobile_Client/Android/MSTRAndroidLibrary/src/main/java/com/microstrategy/android/utils/application/theme/components/sidebar_items/SidebarItemTextTheme.kt
+index b157d79343b..03aa53e63ab 100644
+--- a/production/Mobile_Client/Android/MSTRAndroidLibrary/src/main/java/com/microstrategy/android/utils/application/theme/components/sidebar_items/SidebarItemTextTheme.kt
++++ b/production/Mobile_Client/Android/MSTRAndroidLibrary/src/main/java/com/microstrategy/android/utils/application/theme/components/sidebar_items/SidebarItemTextTheme.kt
+@@ -38,6 +38,7 @@ val sidebarItemIdToTextColorList = listOf<Pair<Int, (Any?) -> Int>>(
+     R.id.subscription_dialog_title to { getPanelColorOfCustomApp(1f, R.color.color_primary_dark) },
+     R.id.subscription_name to { getPanelColorOfCustomApp(1f, R.color.color_primary_text)  },
+     R.id.tab_content to { getPanelColorOfCustomApp(1f, R.color.color_primary_text)  },
++    R.id.schedule_name to { getPanelColorOfCustomApp(1f, R.color.color_primary_text)  },
+     R.id.tab_name to { getPanelColorOfCustomApp(.6f, R.color.color_primary_text_60percent)  },
+     R.id.expand_button to { getPanelColorOfCustomApp(1f, R.color.color_primary_text_60percent)  },
+     R.id.content_number to { getPanelColorOfCustomApp(1f, R.color.color_primary_text_80percent)  },
+diff --git a/production/Mobile_Client/Android/MSTRAndroidLibrary/src/main/res/layout/subscription_schedule_layout.xml b/production/Mobile_Client/Android/MSTRAndroidLibrary/src/main/res/layout/subscription_schedule_layout.xml
+index 9b745b02f72..35b369c4aea 100644
+--- a/production/Mobile_Client/Android/MSTRAndroidLibrary/src/main/res/layout/subscription_schedule_layout.xml
++++ b/production/Mobile_Client/Android/MSTRAndroidLibrary/src/main/res/layout/subscription_schedule_layout.xml
+@@ -15,7 +15,7 @@
+         android:layout_height="wrap_content"
+         android:maxLines="1"
+         android:ellipsize="end"
+-        android:fontFamily="@string/font_family_medium"
++        android:fontFamily="@string/font_family_regular"
+         android:textColor="@color/color_primary_text"
+         android:textSize="14sp" />
+ 
+
+From 724702f3aa4574286a5a7199a7d9d940d82af779 Mon Sep 17 00:00:00 2001
+From: "Qi, Jianxiao" <jqi@strategy.com>
+Date: Thu, 16 Jul 2026 11:58:30 +0800
+Subject: [PATCH 6/6] send notSendEmail = true to server if user doesn't have
+ subscribe to email privilege
+
+---
+ .../subscription/CreateSubscriptionView.kt    | 33 +++++++++++--------
+ 1 file changed, 19 insertions(+), 14 deletions(-)
+
+diff --git a/production/Mobile_Client/Android/MSTRAndroidLibrary/src/main/java/com/microstrategy/android/dossier/ui/view/subscription/CreateSubscriptionView.kt b/production/Mobile_Client/Android/MSTRAndroidLibrary/src/main/java/com/microstrategy/android/dossier/ui/view/subscription/CreateSubscriptionView.kt
+index 0089726dae0..029e6c8ce67 100644
+--- a/production/Mobile_Client/Android/MSTRAndroidLibrary/src/main/java/com/microstrategy/android/dossier/ui/view/subscription/CreateSubscriptionView.kt
++++ b/production/Mobile_Client/Android/MSTRAndroidLibrary/src/main/java/com/microstrategy/android/dossier/ui/view/subscription/CreateSubscriptionView.kt
+@@ -479,21 +479,30 @@ class CreateSubscriptionView @JvmOverloads constructor(
+     }
+ 
+     private fun updateEmailNotificationVisibility(): Boolean {
+-        val hasEmailPrivilege =
+-            (isEditSubscription && DossierPrivilegesManager.isPrivilegedForEmailSubscription(
+-                subscription?.projectId
+-            )) || attachPop?.isPrivilegedForEmailSubscription() == true
++        val hasEmailPrivilege = hasEmailPrivilege()
+         val isVisible =
+             FeatureFlags.isSubscriptionDisableEmailEnabled() && isSnapshotFormat() && hasEmailPrivilege
+         findViewById<View>(R.id.email_notification_layout).visibility = if (isVisible) VISIBLE else GONE
+         return isVisible
+     }
+ 
++    private fun hasEmailPrivilege(): Boolean {
++        return (isEditSubscription && DossierPrivilegesManager.isPrivilegedForEmailSubscription(
++            subscription?.projectId
++        )) || attachPop?.isPrivilegedForEmailSubscription() == true
++    }
++
++    private fun getNotSendEmailValueFromUI(): Boolean {
++        if (!hasEmailPrivilege()) {
++            return true
++        }
++        val notSendEmailOnUI = if (findViewById<View>(R.id.email_notification_layout).isVisible)
++            !(findViewById<Switch>(R.id.email_notification_switch).isChecked) else false
++        return notSendEmailOnUI
++    }
++
+     private fun updateNoteVisibility() {
+-        val hasEmailPrivilege =
+-            (isEditSubscription && DossierPrivilegesManager.isPrivilegedForEmailSubscription(
+-                subscription?.projectId
+-            )) || attachPop?.isPrivilegedForEmailSubscription() == true
++        val hasEmailPrivilege = hasEmailPrivilege()
+         val isNoteVisible = (!FeatureFlags.isSubscriptionDisableEmailEnabled() || !isSnapshotFormat() || isEmailNotificationEnabled()) && hasEmailPrivilege
+         findViewById<View>(R.id.create_subscription_note).visibility =
+             if (isNoteVisible) VISIBLE else GONE
+@@ -1042,9 +1051,7 @@ class CreateSubscriptionView @JvmOverloads constructor(
+                 if (findViewById<View>(R.id.allow_unsubscribe_layout).visibility == VISIBLE)
+                     findViewById<Switch>(R.id.allow_unsubscribe_switch).isChecked else true
+             message = findViewById<EditText>(R.id.email_subscription_note).text.toString()
+-            notSendEmail =
+-                if (findViewById<View>(R.id.email_notification_layout).isVisible)
+-                    !(findViewById<Switch>(R.id.email_notification_switch).isChecked) else false
++            notSendEmail = getNotSendEmailValueFromUI()
+             if (scheduleIndex in scheduleList.indices) {
+                 scheduleId = scheduleList[scheduleIndex].id
+                 scheduleName = scheduleList[scheduleIndex].name
+@@ -1561,9 +1568,7 @@ class CreateSubscriptionView @JvmOverloads constructor(
+                         R.id.allow_unsubscribe_switch
+                     ).isChecked else true
+                 message = findViewById<EditText>(R.id.email_subscription_note).text.toString()
+-                notSendEmail =
+-                    if (findViewById<View>(R.id.email_notification_layout).isVisible)
+-                        !(findViewById<Switch>(R.id.email_notification_switch).isChecked) else false
++                notSendEmail = getNotSendEmailValueFromUI()
+                 if (scheduleIndex in scheduleList.indices) {
+                     scheduleId = scheduleList[scheduleIndex].id
+                     scheduleName = scheduleList[scheduleIndex].name

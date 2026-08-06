@@ -1,0 +1,17 @@
+{
+  "schema_version": "1.0.0",
+  "experiment_id": "qpo-ablation-v4",
+  "feature_id": "BCIN-8194",
+  "source_families": ["jira", "confluence", "github", "figma", "wiki", "xf"],
+  "arms": [
+    { "id": "control", "workflow_id": "qpo-current", "subagent_budget": null },
+    { "id": "template-only", "workflow_id": "template-direct-v1", "subagent_budget": 1 },
+    { "id": "dynamic-lt5", "workflow_id": "adaptive-gated-v1", "subagent_budget": 4 }
+  ],
+  "weights": {
+    "obligation_recall": 0.5,
+    "evidence_faithfulness": 0.2,
+    "deterministic_quality": 0.2,
+    "efficiency": 0.1
+  }
+}

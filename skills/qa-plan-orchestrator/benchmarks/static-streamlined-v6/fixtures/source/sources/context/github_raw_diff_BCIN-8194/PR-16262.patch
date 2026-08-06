@@ -1,0 +1,71 @@
+From a293caa5c4d1f8f7be245ddec6daad7f46452e22 Mon Sep 17 00:00:00 2001
+From: "Xu, Haocan" <haoxu+mstr@Strategy.com>
+Date: Fri, 17 Jul 2026 03:46:16 +0000
+Subject: [PATCH] BCIN-7815; add snapshot
+
+---
+ WORKSTATION_DS/Statuses.fdb | 19 +++++++++++++++++++
+ WORKSTATION_DS/Strings.fdb  | 20 ++++++++++++++++++++
+ 2 files changed, 39 insertions(+)
+
+diff --git a/WORKSTATION_DS/Statuses.fdb b/WORKSTATION_DS/Statuses.fdb
+index 72a8d7f900..7589c78c45 100644
+--- a/WORKSTATION_DS/Statuses.fdb
++++ b/WORKSTATION_DS/Statuses.fdb
+@@ -21983,6 +21983,25 @@ $Statuses={
+       95,
+       100,
+     ],
++    [
++      1193,
++      'Snapshot',
++      100,
++      88,
++      100,
++      100,
++      93,
++      95,
++      89,
++      94,
++      90,
++      100,
++      88,
++      95,
++      95,
++      100,
++      100,
++    ],
+   ],
+   'TABLE_INFO'=>[
+     [
+diff --git a/WORKSTATION_DS/Strings.fdb b/WORKSTATION_DS/Strings.fdb
+index 5837737063..e18b68945f 100644
+--- a/WORKSTATION_DS/Strings.fdb
++++ b/WORKSTATION_DS/Strings.fdb
+@@ -23140,6 +23140,26 @@ $Strings={
+       'Moje subskrypcje',
+       'My Subscriptions',
+     ],
++    [
++      1193,
++      'Snapshot',
++      'Option;Subscription Monitor - Type Column - Label for snapshot delivery type subscriptions;ENTER_FIGMA_LINK;BCIN-7815;haoxu_mstr',
++      'Snapshot',
++      'Snapshot',
++      'Snapshot',
++      'Snapshot',
++      'Instantané',
++      '스냅샷',
++      'Snapshot',
++      'Istantanea',
++      'Instantánea',
++      'スナップショット',
++      'Instantâneo',
++      '快照',
++      '快照',
++      'Snapshot',
++      'Snapshot',
++    ],
+   ],
+   'TABLE_INFO'=>[
+     [

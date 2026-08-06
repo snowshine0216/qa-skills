@@ -1,0 +1,23 @@
+From 4f8ff9339278a9a1054c2cfd133e2b950510f7de Mon Sep 17 00:00:00 2001
+From: "Qi, Jianxiao" <jqi@strategy.com>
+Date: Thu, 16 Jul 2026 13:57:28 +0800
+Subject: [PATCH] BCIN-9107; jqi; subscribe to email privilege compatibility
+ handle, show note if server version < 26.08
+
+---
+ .../dossier/ui/view/subscription/CreateSubscriptionView.kt      | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/production/Mobile_Client/Android/MSTRAndroidLibrary/src/main/java/com/microstrategy/android/dossier/ui/view/subscription/CreateSubscriptionView.kt b/production/Mobile_Client/Android/MSTRAndroidLibrary/src/main/java/com/microstrategy/android/dossier/ui/view/subscription/CreateSubscriptionView.kt
+index 029e6c8ce6..f1aa1e0810 100644
+--- a/production/Mobile_Client/Android/MSTRAndroidLibrary/src/main/java/com/microstrategy/android/dossier/ui/view/subscription/CreateSubscriptionView.kt
++++ b/production/Mobile_Client/Android/MSTRAndroidLibrary/src/main/java/com/microstrategy/android/dossier/ui/view/subscription/CreateSubscriptionView.kt
+@@ -503,7 +503,7 @@ class CreateSubscriptionView @JvmOverloads constructor(
+ 
+     private fun updateNoteVisibility() {
+         val hasEmailPrivilege = hasEmailPrivilege()
+-        val isNoteVisible = (!FeatureFlags.isSubscriptionDisableEmailEnabled() || !isSnapshotFormat() || isEmailNotificationEnabled()) && hasEmailPrivilege
++        val isNoteVisible = !FeatureFlags.isSubscriptionDisableEmailEnabled() || (!isSnapshotFormat() || isEmailNotificationEnabled()) && hasEmailPrivilege
+         findViewById<View>(R.id.create_subscription_note).visibility =
+             if (isNoteVisible) VISIBLE else GONE
+         findViewById<View>(R.id.email_subscription_note).visibility =

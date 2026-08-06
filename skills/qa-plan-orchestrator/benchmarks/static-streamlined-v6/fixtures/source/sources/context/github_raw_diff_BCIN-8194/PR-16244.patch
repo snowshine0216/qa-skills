@@ -1,0 +1,73 @@
+From 7ea5f7feaf21306c56be92d3d1acc16a50e660c0 Mon Sep 17 00:00:00 2001
+From: "Qi, Jianxiao" <jqi@Strategy.com>
+Date: Wed, 15 Jul 2026 10:04:12 +0000
+Subject: [PATCH] BCIN-9107; add string for disabling email notification
+
+---
+ ANDROID_DOSSIER/Statuses.fdb | 20 ++++++++++++++++++++
+ ANDROID_DOSSIER/Strings.fdb  | 21 +++++++++++++++++++++
+ 2 files changed, 41 insertions(+)
+
+diff --git a/ANDROID_DOSSIER/Statuses.fdb b/ANDROID_DOSSIER/Statuses.fdb
+index ecc8d2e4e9..fbe39735ef 100644
+--- a/ANDROID_DOSSIER/Statuses.fdb
++++ b/ANDROID_DOSSIER/Statuses.fdb
+@@ -34740,6 +34740,26 @@ $Statuses={
+       90,
+       100,
+     ],
++    [
++      1739,
++      'EMAIL_NOTIFICATION',
++      100,
++      88,
++      88,
++      95,
++      93,
++      100,
++      88,
++      90,
++      95,
++      88,
++      88,
++      93,
++      93,
++      89,
++      89,
++      100,
++    ],
+   ],
+   'TABLE_INFO'=>[
+     [
+diff --git a/ANDROID_DOSSIER/Strings.fdb b/ANDROID_DOSSIER/Strings.fdb
+index 93c9b9a6f8..b864341e18 100644
+--- a/ANDROID_DOSSIER/Strings.fdb
++++ b/ANDROID_DOSSIER/Strings.fdb
+@@ -36486,6 +36486,27 @@ eg. You have 6 new mentions in \'new topic\' in \'dossier test\'.',
+       'Legg til Library',
+       'Add Library',
+     ],
++    [
++      1739,
++      'EMAIL_NOTIFICATION',
++      'Message;text next to a toggle button to tell user we can disable or enable email notification;https://www.figma.com/design/bqGDtdDR9hYIczTfVcVWwc/Snapshot?node-id=4432-8662&t=OngCbnEu38Fgnm9L-0;BCIN-9107;jqi_mstr',
++      'Email Notification',
++      'E-mailnotificatie',
++      'E-mail notifikation',
++      'E-Mail-Benachrichtigung',
++      'Notification par e-mail',
++      '이메일 알림',
++      'E-postmeddelanden',
++      'Notifica email',
++      'Notificación por correo electrónico',
++      'メール通知',
++      'Notificação de e-mail',
++      '电子邮件通知',
++      '電子郵件通知',
++      'Powiadomienie e-mailowe',
++      'E-postvarsling',
++      'Email Notification',
++    ],
+   ],
+   'TABLE_INFO'=>[
+     [

@@ -1,0 +1,1676 @@
+From 02cfcb10fb8d3215176bacf28eb3dff0dde59339 Mon Sep 17 00:00:00 2001
+From: zhe <zhe@microstrategy.com>
+Date: Thu, 9 Jul 2026 11:11:10 +0800
+Subject: [PATCH 01/12] m2021; add snapshot email suppression flag
+
+---
+ .../subscriptions/ContentProperties.java      |  5 ++
+ .../model/subscriptions/Subscription.java     |  3 ++
+ .../service/impl/SubscriptionServiceImpl.java | 21 +++++++-
+ .../subscriptions/ContentPropertiesTest.java  | 13 +++++
+ .../impl/SubscriptionServiceImplTestNew.java  | 48 +++++++++++++++++++
+ 5 files changed, 89 insertions(+), 1 deletion(-)
+
+diff --git a/production/AdminRest/src/main/java/com/microstrategy/rest/model/subscriptions/ContentProperties.java b/production/AdminRest/src/main/java/com/microstrategy/rest/model/subscriptions/ContentProperties.java
+index a018c39e0bd..6831d5839f5 100644
+--- a/production/AdminRest/src/main/java/com/microstrategy/rest/model/subscriptions/ContentProperties.java
++++ b/production/AdminRest/src/main/java/com/microstrategy/rest/model/subscriptions/ContentProperties.java
+@@ -131,6 +131,11 @@ public class ContentProperties {
+     @JsonInclude(JsonInclude.Include.NON_NULL)
+     private Boolean sendToGoogleSheets;
+ 
++    @Schema(description = "When true, a Library snapshot subscription is created without sending an email.")
++    @JsonProperty
++    @JsonInclude(JsonInclude.Include.NON_NULL)
++    private Boolean notSendEmail;
++
+     public ContentProperties() {
+     }
+ 
+diff --git a/production/AdminRest/src/main/java/com/microstrategy/rest/model/subscriptions/Subscription.java b/production/AdminRest/src/main/java/com/microstrategy/rest/model/subscriptions/Subscription.java
+index 8dfe1f9e274..89c7d68a0d0 100644
+--- a/production/AdminRest/src/main/java/com/microstrategy/rest/model/subscriptions/Subscription.java
++++ b/production/AdminRest/src/main/java/com/microstrategy/rest/model/subscriptions/Subscription.java
+@@ -610,6 +610,9 @@ private void personalization(WebIServerSession serverSession, WebSubscription su
+         if (contentPersonalization.getTransformation().isSendToGoogleSheets()) {
+             contentUpdate.getPersonalization().setSendToGoogleSheets(true);
+         }
++        if (contentPersonalization.getTransformation().isNotSendEmail()) {
++            contentUpdate.getPersonalization().setNotSendEmail(true);
++        }
+         contentUpdate.getPersonalization().setManipulations(contentPersonalization.getDeltaXML());
+         contentUpdate.getPersonalization().setBurstingInfo(contentPersonalization);
+     }
+diff --git a/production/AdminRest/src/main/java/com/microstrategy/rest/service/impl/SubscriptionServiceImpl.java b/production/AdminRest/src/main/java/com/microstrategy/rest/service/impl/SubscriptionServiceImpl.java
+index 3ec83012933..e9d0ab5bffc 100644
+--- a/production/AdminRest/src/main/java/com/microstrategy/rest/service/impl/SubscriptionServiceImpl.java
++++ b/production/AdminRest/src/main/java/com/microstrategy/rest/service/impl/SubscriptionServiceImpl.java
+@@ -1766,7 +1766,8 @@ public Response createSubscription(ContainerRequestContext requestContext, HttpS
+         subscription.validateAndAdjustCrossProjectContents(projectIdInHeader);
+         subscription.setClientVersion(getClientVersion(requestContext));
+         subscription.adjustContentForScs();
+-        validateLibrarySubscription(subscription);
++        boolean isLibrarySubscription = validateLibrarySubscription(subscription);
++        normalizeNotSendEmail(subscription, isLibrarySubscription);
+         subscription.validateRichText();
+ 
+         WebSubscription createdSub;
+@@ -2786,6 +2787,7 @@ private void setSubscriptionPersonalizationByIndex(WebSubscription webSubscripti
+             contentPersonalizationTrans.setMustInAttachment(!webSubscription.getContent(index).isBodyContent());
+         }
+         contentPersonalizationTrans.setSendToGoogleSheets(Boolean.TRUE.equals(personalization.getSendToGoogleSheets()));
++        contentPersonalizationTrans.setNotSendEmail(Boolean.TRUE.equals(personalization.getNotSendEmail()));
+         contentPersonalization.setTransformation(contentPersonalizationTrans);
+         // Support MCS bursting
+         if (personalization.getBursting() != null && isRichTextSupported) {
+@@ -5139,6 +5141,23 @@ private boolean validateLibrarySubscription(Subscription subscription) {
+         return true;
+     }
+ 
++    void normalizeNotSendEmail(Subscription subscription, boolean isLibrarySubscription) {
++        EmailDeliveryProperties emailProperties = Optional.ofNullable(subscription.getDelivery())
++                .filter(delivery -> delivery.getMode() == EMAIL)
++                .map(DeliveryProperties::getEmail)
++                .orElse(null);
++        boolean isLibrarySnapshot = isLibrarySubscription
++                && emailProperties != null
++                && emailProperties.getSendContentAs() == LIBRARY_SNAPSHOT;
++        if (isLibrarySnapshot) {
++            return;
++        }
++        subscription.getAllContents().stream()
++                .map(Content::getPersonalization)
++                .filter(personalization -> personalization != null)
++                .forEach(personalization -> personalization.setNotSendEmail(null));
++    }
++
+     /**
+      * This method will check if the user is the owner of the given subscription.
+      * @param serverSession the session as the current user.
+diff --git a/production/AdminRest/src/test/java/com/microstrategy/rest/model/subscriptions/ContentPropertiesTest.java b/production/AdminRest/src/test/java/com/microstrategy/rest/model/subscriptions/ContentPropertiesTest.java
+index b4e35d9f1aa..f513ecd6ccd 100644
+--- a/production/AdminRest/src/test/java/com/microstrategy/rest/model/subscriptions/ContentPropertiesTest.java
++++ b/production/AdminRest/src/test/java/com/microstrategy/rest/model/subscriptions/ContentPropertiesTest.java
+@@ -451,6 +451,19 @@ public void testSendToGoogleSheetsSetTrue() {
+         assertEquals(true, contentProperties.getSendToGoogleSheets());
+     }
+ 
++    @Test
++    public void testNotSendEmailDefaultNull() {
++        ContentProperties contentProperties = new ContentProperties();
++        assertNull(contentProperties.getNotSendEmail());
++    }
++
++    @Test
++    public void testNotSendEmailSetTrue() {
++        ContentProperties contentProperties = new ContentProperties();
++        contentProperties.setNotSendEmail(true);
++        assertEquals(true, contentProperties.getNotSendEmail());
++    }
++
+     @Test
+     public void testIsLibraryContentWithBookmarkMode() {
+         ContentProperties contentProperties = new ContentProperties();
+diff --git a/production/AdminRest/src/test/java/com/microstrategy/rest/service/impl/SubscriptionServiceImplTestNew.java b/production/AdminRest/src/test/java/com/microstrategy/rest/service/impl/SubscriptionServiceImplTestNew.java
+index 4fb3dd61aad..8243e26e8cd 100644
+--- a/production/AdminRest/src/test/java/com/microstrategy/rest/service/impl/SubscriptionServiceImplTestNew.java
++++ b/production/AdminRest/src/test/java/com/microstrategy/rest/service/impl/SubscriptionServiceImplTestNew.java
+@@ -1013,4 +1013,52 @@ public void testCreateMcsSubscriptionWithPromptedContent() throws WebObjectsExce
+         }
+     }
+ 
++    @Test
++    public void normalizeNotSendEmail_librarySnapshot_preservesFlag() {
++        Subscription subscription = createSubscriptionForNotSendEmailTest(
++                EnumEmailDeliveryChannel.LIBRARY_SNAPSHOT, true);
++
++        service.normalizeNotSendEmail(subscription, true);
++
++        Assert.assertTrue(subscription.getContents().get(0).getPersonalization().getNotSendEmail());
++    }
++
++    @Test
++    public void normalizeNotSendEmail_nonSnapshotEmail_clearsFlag() {
++        Subscription subscription = createSubscriptionForNotSendEmailTest(EnumEmailDeliveryChannel.DATA, true);
++
++        service.normalizeNotSendEmail(subscription, true);
++
++        Assert.assertNull(subscription.getContents().get(0).getPersonalization().getNotSendEmail());
++    }
++
++    @Test
++    public void normalizeNotSendEmail_omittedFlag_preservesLegacyBehavior() {
++        Subscription subscription = createSubscriptionForNotSendEmailTest(
++                EnumEmailDeliveryChannel.LIBRARY_SNAPSHOT, null);
++
++        service.normalizeNotSendEmail(subscription, true);
++
++        Assert.assertNull(subscription.getContents().get(0).getPersonalization().getNotSendEmail());
++    }
++
++    private Subscription createSubscriptionForNotSendEmailTest(
++            EnumEmailDeliveryChannel sendContentAs, Boolean notSendEmail) {
++        ContentProperties personalization = new ContentProperties();
++        personalization.setNotSendEmail(notSendEmail);
++        Content content = new Content();
++        content.setPersonalization(personalization);
++
++        EmailDeliveryProperties email = new EmailDeliveryProperties();
++        email.setSendContentAs(sendContentAs);
++        DeliveryProperties delivery = new DeliveryProperties();
++        delivery.setMode(EnumDeliveryMode.EMAIL);
++        delivery.setEmail(email);
++
++        Subscription subscription = new Subscription();
++        subscription.setContents(Collections.singletonList(content));
++        subscription.setDelivery(delivery);
++        return subscription;
++    }
++
+ }
+
+From 81a1f5defee8649b387430c02715ad58e6c5cc4a Mon Sep 17 00:00:00 2001
+From: zhe <zhe@microstrategy.com>
+Date: Thu, 9 Jul 2026 13:43:12 +0800
+Subject: [PATCH 02/12] m2021; fix remove extra column javadoc
+
+---
+ .../rest/model/excel/report/RemoveExtraColumnOption.java        | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/production/AdminRest/src/main/java/com/microstrategy/rest/model/excel/report/RemoveExtraColumnOption.java b/production/AdminRest/src/main/java/com/microstrategy/rest/model/excel/report/RemoveExtraColumnOption.java
+index 2bded2cb3d5..062927d946b 100644
+--- a/production/AdminRest/src/main/java/com/microstrategy/rest/model/excel/report/RemoveExtraColumnOption.java
++++ b/production/AdminRest/src/main/java/com/microstrategy/rest/model/excel/report/RemoveExtraColumnOption.java
+@@ -6,7 +6,7 @@
+ /**
+  * Controls the no_metrics_column attribute in the Excel layout XML sent to iServer.
+  *
+- * iServer semantics:
++ * <p>iServer semantics:
+  *   0 = keep the metrics column
+  *   1 = remove the metrics column
+  *   3 = inherit from report template setting
+
+From b508a96ea8755151a3d7781169131b0f595de07c Mon Sep 17 00:00:00 2001
+From: zhe <zhe@microstrategy.com>
+Date: Thu, 9 Jul 2026 14:06:13 +0800
+Subject: [PATCH 03/12] m2021; map email suppression to instance
+ personalization
+
+---
+ .../model/subscriptions/Subscription.java     |  7 +++---
+ .../service/impl/SubscriptionServiceImpl.java | 22 ++++++++++++++++++-
+ .../impl/SubscriptionServiceImplTestNew.java  | 13 +++++++++++
+ 3 files changed, 38 insertions(+), 4 deletions(-)
+
+diff --git a/production/AdminRest/src/main/java/com/microstrategy/rest/model/subscriptions/Subscription.java b/production/AdminRest/src/main/java/com/microstrategy/rest/model/subscriptions/Subscription.java
+index 89c7d68a0d0..c881857cb3c 100644
+--- a/production/AdminRest/src/main/java/com/microstrategy/rest/model/subscriptions/Subscription.java
++++ b/production/AdminRest/src/main/java/com/microstrategy/rest/model/subscriptions/Subscription.java
+@@ -318,6 +318,10 @@ public Subscription(WebSubscription webSubscription, WebIServerSession serverSes
+         WebInstancePersonalization webInstancePersonalization = webSubscription.getInstancePersonalization();
+         if (webInstancePersonalization != null && contents.get(0).getPersonalization() != null) {
+             contents.get(0).getPersonalization().setManipulations(webInstancePersonalization.getDeltaXML());
++            if (webInstancePersonalization.getTransformation() != null
++                    && webInstancePersonalization.getTransformation().isNotSendEmail()) {
++                contents.get(0).getPersonalization().setNotSendEmail(true);
++            }
+         }
+         try {
+             if (webSubscription.isPersonalized()) {
+@@ -610,9 +614,6 @@ private void personalization(WebIServerSession serverSession, WebSubscription su
+         if (contentPersonalization.getTransformation().isSendToGoogleSheets()) {
+             contentUpdate.getPersonalization().setSendToGoogleSheets(true);
+         }
+-        if (contentPersonalization.getTransformation().isNotSendEmail()) {
+-            contentUpdate.getPersonalization().setNotSendEmail(true);
+-        }
+         contentUpdate.getPersonalization().setManipulations(contentPersonalization.getDeltaXML());
+         contentUpdate.getPersonalization().setBurstingInfo(contentPersonalization);
+     }
+diff --git a/production/AdminRest/src/main/java/com/microstrategy/rest/service/impl/SubscriptionServiceImpl.java b/production/AdminRest/src/main/java/com/microstrategy/rest/service/impl/SubscriptionServiceImpl.java
+index e9d0ab5bffc..28f6004516b 100644
+--- a/production/AdminRest/src/main/java/com/microstrategy/rest/service/impl/SubscriptionServiceImpl.java
++++ b/production/AdminRest/src/main/java/com/microstrategy/rest/service/impl/SubscriptionServiceImpl.java
+@@ -122,6 +122,8 @@
+ import com.microstrategy.web.objects.WebAttributeForms;
+ import com.microstrategy.web.objects.WebContactsSource;
+ import com.microstrategy.web.objects.WebIServerSession;
++import com.microstrategy.web.objects.WebInstancePersonalization;
++import com.microstrategy.web.objects.WebInstancePersonalizationTransformation;
+ import com.microstrategy.web.objects.WebObjectInfo;
+ import com.microstrategy.web.objects.WebObjectSource;
+ import com.microstrategy.rest.exceptions.RestError;
+@@ -2787,7 +2789,6 @@ private void setSubscriptionPersonalizationByIndex(WebSubscription webSubscripti
+             contentPersonalizationTrans.setMustInAttachment(!webSubscription.getContent(index).isBodyContent());
+         }
+         contentPersonalizationTrans.setSendToGoogleSheets(Boolean.TRUE.equals(personalization.getSendToGoogleSheets()));
+-        contentPersonalizationTrans.setNotSendEmail(Boolean.TRUE.equals(personalization.getNotSendEmail()));
+         contentPersonalization.setTransformation(contentPersonalizationTrans);
+         // Support MCS bursting
+         if (personalization.getBursting() != null && isRichTextSupported) {
+@@ -4539,6 +4540,7 @@ private WebSubscription createOrUpdateMultiContentSubscription(WebIServerSession
+                 //update webSubscription contents
+                 setExcelTemplateContents(serverSession, wos, webSubscription, subscription);
+                 setMultipleContents(serverSession, wos, webSubscription, subscription);
++                setNotSendEmail(webSubscription, subscription);
+                 setDeliveryProperties(webSubscription, subscription);
+ 
+                 boolean hasBurst = subscription.hasValidBursting();
+@@ -5158,6 +5160,24 @@ void normalizeNotSendEmail(Subscription subscription, boolean isLibrarySubscript
+                 .forEach(personalization -> personalization.setNotSendEmail(null));
+     }
+ 
++    void setNotSendEmail(WebSubscription webSubscription, Subscription subscription) {
++        boolean notSendEmail = subscription.getAllContents().stream()
++                .map(Content::getPersonalization)
++                .filter(personalization -> personalization != null)
++                .anyMatch(personalization -> Boolean.TRUE.equals(personalization.getNotSendEmail()));
++        WebInstancePersonalization instancePersonalization = webSubscription.getInstancePersonalization();
++        if (instancePersonalization == null) {
++            instancePersonalization = new WebInstancePersonalization();
++            webSubscription.setInstancePersonalization(instancePersonalization);
++        }
++        WebInstancePersonalizationTransformation transformation = instancePersonalization.getTransformation();
++        if (transformation == null) {
++            transformation = new WebInstancePersonalizationTransformation();
++            instancePersonalization.setTransformation(transformation);
++        }
++        transformation.setNotSendEmail(notSendEmail);
++    }
++
+     /**
+      * This method will check if the user is the owner of the given subscription.
+      * @param serverSession the session as the current user.
+diff --git a/production/AdminRest/src/test/java/com/microstrategy/rest/service/impl/SubscriptionServiceImplTestNew.java b/production/AdminRest/src/test/java/com/microstrategy/rest/service/impl/SubscriptionServiceImplTestNew.java
+index 8243e26e8cd..460138763bf 100644
+--- a/production/AdminRest/src/test/java/com/microstrategy/rest/service/impl/SubscriptionServiceImplTestNew.java
++++ b/production/AdminRest/src/test/java/com/microstrategy/rest/service/impl/SubscriptionServiceImplTestNew.java
+@@ -1042,6 +1042,19 @@ public void normalizeNotSendEmail_omittedFlag_preservesLegacyBehavior() {
+         Assert.assertNull(subscription.getContents().get(0).getPersonalization().getNotSendEmail());
+     }
+ 
++    @Test
++    public void setNotSendEmail_setsInstancePersonalizationTransformation() {
++        Subscription subscription = createSubscriptionForNotSendEmailTest(
++                EnumEmailDeliveryChannel.LIBRARY_SNAPSHOT, true);
++        WebInstancePersonalization instancePersonalization = new WebInstancePersonalization();
++        when(webSubscription.getInstancePersonalization()).thenReturn(instancePersonalization);
++
++        service.setNotSendEmail(webSubscription, subscription);
++
++        Assert.assertNotNull(instancePersonalization.getTransformation());
++        Assert.assertTrue(instancePersonalization.getTransformation().isNotSendEmail());
++    }
++
+     private Subscription createSubscriptionForNotSendEmailTest(
+             EnumEmailDeliveryChannel sendContentAs, Boolean notSendEmail) {
+         ContentProperties personalization = new ContentProperties();
+
+From fa6e80995da12280c3264b3038d9da4f914cbcbb Mon Sep 17 00:00:00 2001
+From: zhe <zhe@microstrategy.com>
+Date: Thu, 9 Jul 2026 14:29:59 +0800
+Subject: [PATCH 04/12] m2021; move email suppression to delivery settings
+
+---
+ .../SNAPSHOT_WITHOUT_EMAIL_DESIGN.md          | 311 ++++++++++++++++++
+ .../subscriptions/ContentProperties.java      |   5 -
+ .../EmailDeliveryProperties.java              |   6 +
+ .../model/subscriptions/Subscription.java     |  16 +-
+ .../service/impl/SubscriptionServiceImpl.java |  16 +-
+ .../subscriptions/ContentPropertiesTest.java  |  13 -
+ .../EmailDeliveryPropertiesTest.java          |  13 +
+ .../impl/SubscriptionServiceImplTestNew.java  |   8 +-
+ 8 files changed, 352 insertions(+), 36 deletions(-)
+ create mode 100644 production/AdminRest/SNAPSHOT_WITHOUT_EMAIL_DESIGN.md
+
+diff --git a/production/AdminRest/SNAPSHOT_WITHOUT_EMAIL_DESIGN.md b/production/AdminRest/SNAPSHOT_WITHOUT_EMAIL_DESIGN.md
+new file mode 100644
+index 00000000000..a8e104c2e80
+--- /dev/null
++++ b/production/AdminRest/SNAPSHOT_WITHOUT_EMAIL_DESIGN.md
+@@ -0,0 +1,311 @@
++# Snapshot Subscription Without Email
++
++## 1. Overview
++
++Library Snapshot subscriptions historically create a snapshot and send an email notification as one operation. This
++change allows a client to create the snapshot without sending the email.
++
++The REST API accepts a new optional flag:
++
++```json
++{
++    "delivery": {
++        "mode": "EMAIL",
++        "email": {
++            "sendContentAs": "library_snapshot",
++            "notSendEmail": true
++        }
++    }
++}
++```
++
++The flag is persisted as an instance-level subscription transformation setting:
++
++```xml
++<instance_psl>
++    <transformation_settings>
++        <NotSendEmail>1</NotSendEmail>
++    </transformation_settings>
++</instance_psl>
++```
++
++Delivery Engine reads this setting from `ICDSSSubscriptionPersonalization`. For a Library Snapshot, it skips the
++delivery call when `NotSendEmail` is enabled. Snapshot generation and persistence are not skipped.
++
++## 2. Goals
++
++- Allow `POST /api/subscriptions` to create a Library Snapshot without sending email.
++- Preserve email delivery when the new flag is absent or false.
++- Ignore the flag for subscription types other than Library Snapshot email subscriptions.
++- Persist the setting under `instance_psl`, where Delivery Engine reads subscription-level personalization.
++- Return the persisted setting through `GET /api/subscriptions/{id}`.
++- Expose the option with the email delivery settings that it controls.
++
++## 3. Non-Goals
++
++- No web-dossier UI changes.
++- No change to snapshot creation or scheduling.
++- No change to recipient validation.
++- No change to non-snapshot email subscriptions.
++- No change to Delivery Engine behavior beyond consuming its existing `NotSendEmail` setting.
++- Explicit update or PATCH semantics are not introduced by this design.
++
++## 4. API Contract
++
++### Request
++
++`notSendEmail` is an optional nullable Boolean in `delivery.email`.
++
++```json
++{
++    "name": "Daily Snapshot",
++    "multipleContents": true,
++    "contents": [
++        {
++            "id": "DOCUMENT_OR_REPORT_ID",
++            "type": "dossier",
++            "personalization": {
++                "contentModes": ["bookmark"],
++                "bookmarkIds": ["BOOKMARK_ID"]
++            }
++        }
++    ],
++    "delivery": {
++        "mode": "EMAIL",
++        "email": {
++            "sendContentAs": "library_snapshot",
++            "notSendEmail": true
++        }
++    }
++}
++```
++
++### Effective Behavior
++
++| Subscription | Request value | Persisted flag | Email |
++| --- | --- | --- | --- |
++| Library Snapshot email | `true` | `NotSendEmail=1` | Not sent |
++| Library Snapshot email | `false` | Absent | Sent |
++| Library Snapshot email | Omitted or `null` | Absent | Sent |
++| Other email subscription | `true` | Ignored | Existing behavior |
++| Non-email subscription | `true` | Ignored | Existing behavior |
++
++### Response
++
++When IServer returns `NotSendEmail=1` in instance personalization, AdminRest exposes:
++
++```json
++{
++    "delivery": {
++        "mode": "EMAIL",
++        "email": {
++            "sendContentAs": "library_snapshot",
++            "notSendEmail": true
++        }
++    }
++}
++```
++
++False and absent are equivalent. AdminRest does not need to emit `notSendEmail: false`.
++
++## 5. Component Responsibilities
++
++### AdminRest
++
++`EmailDeliveryProperties` defines the public JSON field. `SubscriptionServiceImpl` validates whether the subscription is a
++Library Snapshot and clears the field when it is not applicable.
++
++For a valid Library Snapshot, AdminRest maps the delivery setting into `WebInstancePersonalizationTransformation`.
++Both the REST field and persisted value are subscription-level settings.
++
++When reading a subscription, `Subscription` maps the instance-level value back into `delivery.email.notSendEmail`.
++
++### BIWeb SDK
++
++BIWeb owns the in-memory subscription personalization model and XML serialization:
++
++- `WebInstancePersonalization` exposes its transformation settings.
++- `WebInstancePersonalizationTransformation` stores `notSendEmail`.
++- `WebIServerSubscriptionImpl` writes and parses `NotSendEmail`.
++- `SubscriptionParserTags` defines the exact case-sensitive XML element name.
++
++The field must not be serialized under `contents_psl/content_psl`. Delivery Engine reads instance personalization,
++not content personalization, for this decision.
++
++### Intelligence Server and Delivery Engine
++
++IServer persists the instance-level transformation setting. Delivery Engine evaluates:
++
++```cpp
++lbDoDeliveryInMaster =
++    !SubscriptionTransformationSettingsHelper::IsFlagEnabled(
++        lSubscriptionPersonalizationCPtr,
++        L"NotSendEmail");
++```
++
++When enabled, `hDeliveryAux` is not called. The delivery status end time is still recorded and the method returns
++success, preserving the surrounding subscription execution workflow.
++
++## 6. Call Stack and Data Flow
++
++```mermaid
++flowchart TD
++    A["Client: POST /api/subscriptions"] --> B["SubscriptionResource.createSubscription"]
++    B --> C["SubscriptionServiceImpl.createSubscription"]
++    C --> D["validateLibrarySubscription"]
++    D --> E["normalizeNotSendEmail"]
++    E --> F{"EMAIL and library_snapshot?"}
++    F -- "No" --> G["Clear delivery.email.notSendEmail"]
++    F -- "Yes" --> H["Keep requested value"]
++    G --> I["createMultiContentSubscription"]
++    H --> I
++    I --> J["createOrUpdateMultiContentSubscription"]
++    J --> K["setMultipleContents"]
++    J --> L["setNotSendEmail"]
++    L --> M["WebSubscription.getInstancePersonalization"]
++    M --> N["WebInstancePersonalizationTransformation.setNotSendEmail"]
++    N --> O["WebSubscription.save"]
++    O --> P["WebIServerSubscriptionImpl.buildSubscriptionPersonalizationMCS"]
++    P --> Q["instance_psl / transformation_settings / NotSendEmail"]
++    Q --> R["IServer persists subscription definition"]
++    R --> S["MSIDeliveryEngineMainMaster.hDeliveryTransmission"]
++    S --> T["ICDSSSubscriptionInstance.get_SubscriptionPersonalization"]
++    T --> U["SubscriptionTransformationSettingsHelper.IsFlagEnabled"]
++    U --> V{"NotSendEmail enabled?"}
++    V -- "Yes" --> W["Skip hDeliveryAux; snapshot remains available"]
++    V -- "No" --> X["Call hDeliveryAux; send email"]
++
++    R --> Y["GET /api/subscriptions/{id}"]
++    Y --> Z["BIWeb InstanceTransformationSettingsHandler"]
++    Z --> AA["WebInstancePersonalizationTransformation.notSendEmail"]
++    AA --> AB["Subscription maps value to email delivery settings"]
++    AB --> AC["JSON: delivery.email.notSendEmail=true"]
++```
++
++## 7. XML Serialization
++
++For an MCS Library Snapshot, the relevant personalization structure is:
++
++```xml
++<psl>
++    <contents_psl>
++        <content_psl ref_id="CONTENT_REFERENCE_ID">
++            <pa/>
++            <transformation_settings>
++                <content_mode>2</content_mode>
++                <bmids>BOOKMARK_ID</bmids>
++                <!-- Content-specific transformation settings -->
++            </transformation_settings>
++        </content_psl>
++    </contents_psl>
++    <instance_psl>
++        <transformation_settings>
++            <NotSendEmail>1</NotSendEmail>
++            <!-- Delivery and other instance-level settings -->
++        </transformation_settings>
++    </instance_psl>
++</psl>
++```
++
++`NotSendEmail` is emitted only when true. Omitting the element preserves backward compatibility with older
++subscriptions and older clients.
++
++The XML tag is case-sensitive:
++
++```text
++NotSendEmail
++```
++
++## 8. Validation and Normalization
++
++AdminRest applies the flag only when all of these conditions are true:
++
++1. Existing Library subscription validation identifies the request as a Library subscription.
++2. `delivery.mode` is `EMAIL`.
++3. `delivery.email.sendContentAs` is `library_snapshot`.
++4. `delivery.email.notSendEmail` is `true`.
++
++If the first three conditions are not met, AdminRest clears the incoming value. The request is not rejected because
++the agreed API behavior is to ignore an inapplicable flag.
++
++This normalization happens before the WebObjects subscription is created, ensuring that BIWeb receives only an
++effective value rather than having to duplicate REST-specific validation.
++
++## 9. Read-Back Behavior
++
++BIWeb parses `NotSendEmail` inside `InstanceTransformationSettingsHandler` and stores it in
++`WebInstancePersonalizationTransformation`.
++
++AdminRest reads the transformation from `webSubscription.getInstancePersonalization()` and maps a true value to:
++
++```text
++delivery.email.notSendEmail
++```
++
++The value is intentionally not parsed from `WebContentPersonalizationTransformation`. That object represents
++`content_psl`, which is not the scope consumed by Delivery Engine.
++
++## 10. Compatibility
++
++- **Existing requests:** Unchanged. Omitted flag means email is sent.
++- **Existing subscriptions:** Unchanged. Missing XML tag is interpreted as disabled.
++- **Older AdminRest clients:** Continue to work because the JSON field is optional.
++- **Older BIWeb/IServer versions:** Coordinated deployment is required. AdminRest calls newly added BIWeb SDK methods.
++- **Non-snapshot subscriptions:** Unchanged because AdminRest removes the inapplicable value.
++- **REST response:** Additive nullable field; no existing field changes meaning.
++
++## 11. Testing Strategy
++
++### AdminRest
++
++- `EmailDeliveryProperties` defaults `notSendEmail` to null.
++- The model accepts and returns a true value.
++- Library Snapshot normalization preserves true.
++- Non-snapshot email normalization clears true.
++- Omitted input preserves legacy behavior.
++- The effective value is written to `WebInstancePersonalizationTransformation`.
++- GET mapping returns true from instance personalization.
++
++### BIWeb SDK
++
++- SDK compilation verifies the new public model methods and serializer integration.
++- Serialization must place `NotSendEmail` under `instance_psl/transformation_settings`.
++- Serialization must not place it under `content_psl/transformation_settings`.
++- Parsing `NotSendEmail=1` must restore the instance transformation value.
++- A missing element must leave the value false.
++
++### Integration
++
++Create two otherwise identical Library Snapshot subscriptions:
++
++1. `notSendEmail=true`: snapshot is created and no email is delivered.
++2. Flag omitted: snapshot is created and email is delivered.
++
++Inspect the saved subscription definition or IServer request XML to confirm the exact instance-level element.
++
++## 12. Deployment and Verification
++
++AdminRest and BIWeb must be built from compatible branches because AdminRest compiles against BIWeb SDK APIs.
++Delivery Engine must include support for `NotSendEmail`.
++
++Recommended verification order:
++
++1. Build BIWeb SDK.
++2. Publish or consume the matching BIWeb SDK artifact in AdminRest.
++3. Run AdminRest subscription tests.
++4. Create a Library Snapshot with `notSendEmail=true`.
++5. Confirm the generated XML location.
++6. Confirm the snapshot appears in Library.
++7. Confirm no email is transmitted.
++8. Fetch the subscription and confirm REST read-back.
++
++## 13. Risks
++
++| Risk | Mitigation |
++| --- | --- |
++| Flag serialized under content personalization | Serializer and parser explicitly use `instancePls` |
++| Flag affects ordinary email subscriptions | AdminRest normalization restricts it to Library Snapshot |
++| Missing field changes legacy behavior | Null and false omit the XML tag |
++| AdminRest and BIWeb artifact mismatch | Build and deploy coordinated versions |
++| Incorrect XML element casing | Central `Tag_NotSendEmail = "NotSendEmail"` constant |
++| Client sends the field at the wrong JSON level | Document `delivery.email.notSendEmail` |
+diff --git a/production/AdminRest/src/main/java/com/microstrategy/rest/model/subscriptions/ContentProperties.java b/production/AdminRest/src/main/java/com/microstrategy/rest/model/subscriptions/ContentProperties.java
+index 6831d5839f5..a018c39e0bd 100644
+--- a/production/AdminRest/src/main/java/com/microstrategy/rest/model/subscriptions/ContentProperties.java
++++ b/production/AdminRest/src/main/java/com/microstrategy/rest/model/subscriptions/ContentProperties.java
+@@ -131,11 +131,6 @@ public class ContentProperties {
+     @JsonInclude(JsonInclude.Include.NON_NULL)
+     private Boolean sendToGoogleSheets;
+ 
+-    @Schema(description = "When true, a Library snapshot subscription is created without sending an email.")
+-    @JsonProperty
+-    @JsonInclude(JsonInclude.Include.NON_NULL)
+-    private Boolean notSendEmail;
+-
+     public ContentProperties() {
+     }
+ 
+diff --git a/production/AdminRest/src/main/java/com/microstrategy/rest/model/subscriptions/EmailDeliveryProperties.java b/production/AdminRest/src/main/java/com/microstrategy/rest/model/subscriptions/EmailDeliveryProperties.java
+index 1f8607aa209..8d758089594 100644
+--- a/production/AdminRest/src/main/java/com/microstrategy/rest/model/subscriptions/EmailDeliveryProperties.java
++++ b/production/AdminRest/src/main/java/com/microstrategy/rest/model/subscriptions/EmailDeliveryProperties.java
+@@ -1,6 +1,7 @@
+ package com.microstrategy.rest.model.subscriptions;
+ 
+ import com.fasterxml.jackson.annotation.JsonIgnore;
++import com.fasterxml.jackson.annotation.JsonInclude;
+ import com.fasterxml.jackson.annotation.JsonProperty;
+ import com.fasterxml.jackson.core.JsonProcessingException;
+ import com.microstrategy.auth.util.ErrorCode;
+@@ -95,6 +96,11 @@ public class EmailDeliveryProperties {
+     @JsonProperty
+     private Boolean disableContentBorder;
+ 
++    @Schema(description = "When true, a Library snapshot subscription is created without sending an email.")
++    @JsonProperty
++    @JsonInclude(JsonInclude.Include.NON_NULL)
++    private Boolean notSendEmail;
++
+     public EmailDeliveryProperties() {
+     }
+ 
+diff --git a/production/AdminRest/src/main/java/com/microstrategy/rest/model/subscriptions/Subscription.java b/production/AdminRest/src/main/java/com/microstrategy/rest/model/subscriptions/Subscription.java
+index c881857cb3c..d46808af59b 100644
+--- a/production/AdminRest/src/main/java/com/microstrategy/rest/model/subscriptions/Subscription.java
++++ b/production/AdminRest/src/main/java/com/microstrategy/rest/model/subscriptions/Subscription.java
+@@ -259,6 +259,7 @@ public Subscription(WebSubscription webSubscription, WebIServerSession serverSes
+         } catch (WebObjectsException e) {
+             logger.error(EncodeUtils.encodeForLog(e.getMessage()), e);
+         }
++        setNotSendEmail(webSubscription);
+     }
+ 
+ 
+@@ -318,11 +319,8 @@ public Subscription(WebSubscription webSubscription, WebIServerSession serverSes
+         WebInstancePersonalization webInstancePersonalization = webSubscription.getInstancePersonalization();
+         if (webInstancePersonalization != null && contents.get(0).getPersonalization() != null) {
+             contents.get(0).getPersonalization().setManipulations(webInstancePersonalization.getDeltaXML());
+-            if (webInstancePersonalization.getTransformation() != null
+-                    && webInstancePersonalization.getTransformation().isNotSendEmail()) {
+-                contents.get(0).getPersonalization().setNotSendEmail(true);
+-            }
+         }
++        setNotSendEmail(webSubscription);
+         try {
+             if (webSubscription.isPersonalized()) {
+                 Prompt prompt = new Prompt();
+@@ -337,6 +335,16 @@ public Subscription(WebSubscription webSubscription, WebIServerSession serverSes
+         }
+     }
+ 
++    private void setNotSendEmail(WebSubscription webSubscription) {
++        WebInstancePersonalization instancePersonalization = webSubscription.getInstancePersonalization();
++        if (instancePersonalization == null || instancePersonalization.getTransformation() == null
++                || !instancePersonalization.getTransformation().isNotSendEmail()
++                || delivery == null || delivery.getEmail() == null) {
++            return;
++        }
++        delivery.getEmail().setNotSendEmail(true);
++    }
++
+     /**
+      * Subscription settings.
+      * @param webSubscription the web subscription
+diff --git a/production/AdminRest/src/main/java/com/microstrategy/rest/service/impl/SubscriptionServiceImpl.java b/production/AdminRest/src/main/java/com/microstrategy/rest/service/impl/SubscriptionServiceImpl.java
+index 28f6004516b..73c3f149d86 100644
+--- a/production/AdminRest/src/main/java/com/microstrategy/rest/service/impl/SubscriptionServiceImpl.java
++++ b/production/AdminRest/src/main/java/com/microstrategy/rest/service/impl/SubscriptionServiceImpl.java
+@@ -5151,20 +5151,16 @@ void normalizeNotSendEmail(Subscription subscription, boolean isLibrarySubscript
+         boolean isLibrarySnapshot = isLibrarySubscription
+                 && emailProperties != null
+                 && emailProperties.getSendContentAs() == LIBRARY_SNAPSHOT;
+-        if (isLibrarySnapshot) {
+-            return;
++        if (!isLibrarySnapshot && emailProperties != null) {
++            emailProperties.setNotSendEmail(null);
+         }
+-        subscription.getAllContents().stream()
+-                .map(Content::getPersonalization)
+-                .filter(personalization -> personalization != null)
+-                .forEach(personalization -> personalization.setNotSendEmail(null));
+     }
+ 
+     void setNotSendEmail(WebSubscription webSubscription, Subscription subscription) {
+-        boolean notSendEmail = subscription.getAllContents().stream()
+-                .map(Content::getPersonalization)
+-                .filter(personalization -> personalization != null)
+-                .anyMatch(personalization -> Boolean.TRUE.equals(personalization.getNotSendEmail()));
++        boolean notSendEmail = Optional.ofNullable(subscription.getDelivery())
++                .map(DeliveryProperties::getEmail)
++                .map(EmailDeliveryProperties::getNotSendEmail)
++                .orElse(false);
+         WebInstancePersonalization instancePersonalization = webSubscription.getInstancePersonalization();
+         if (instancePersonalization == null) {
+             instancePersonalization = new WebInstancePersonalization();
+diff --git a/production/AdminRest/src/test/java/com/microstrategy/rest/model/subscriptions/ContentPropertiesTest.java b/production/AdminRest/src/test/java/com/microstrategy/rest/model/subscriptions/ContentPropertiesTest.java
+index f513ecd6ccd..b4e35d9f1aa 100644
+--- a/production/AdminRest/src/test/java/com/microstrategy/rest/model/subscriptions/ContentPropertiesTest.java
++++ b/production/AdminRest/src/test/java/com/microstrategy/rest/model/subscriptions/ContentPropertiesTest.java
+@@ -451,19 +451,6 @@ public void testSendToGoogleSheetsSetTrue() {
+         assertEquals(true, contentProperties.getSendToGoogleSheets());
+     }
+ 
+-    @Test
+-    public void testNotSendEmailDefaultNull() {
+-        ContentProperties contentProperties = new ContentProperties();
+-        assertNull(contentProperties.getNotSendEmail());
+-    }
+-
+-    @Test
+-    public void testNotSendEmailSetTrue() {
+-        ContentProperties contentProperties = new ContentProperties();
+-        contentProperties.setNotSendEmail(true);
+-        assertEquals(true, contentProperties.getNotSendEmail());
+-    }
+-
+     @Test
+     public void testIsLibraryContentWithBookmarkMode() {
+         ContentProperties contentProperties = new ContentProperties();
+diff --git a/production/AdminRest/src/test/java/com/microstrategy/rest/model/subscriptions/EmailDeliveryPropertiesTest.java b/production/AdminRest/src/test/java/com/microstrategy/rest/model/subscriptions/EmailDeliveryPropertiesTest.java
+index 49f3a19265e..9d2b3aff848 100644
+--- a/production/AdminRest/src/test/java/com/microstrategy/rest/model/subscriptions/EmailDeliveryPropertiesTest.java
++++ b/production/AdminRest/src/test/java/com/microstrategy/rest/model/subscriptions/EmailDeliveryPropertiesTest.java
+@@ -49,6 +49,19 @@ public void testConstructorNullCheck() {
+         }};
+     }
+ 
++    @Test
++    public void testNotSendEmailDefaultNull() {
++        EmailDeliveryProperties deliveryProperties = new EmailDeliveryProperties();
++        Assert.assertNull(deliveryProperties.getNotSendEmail());
++    }
++
++    @Test
++    public void testNotSendEmailSetTrue() {
++        EmailDeliveryProperties deliveryProperties = new EmailDeliveryProperties();
++        deliveryProperties.setNotSendEmail(true);
++        Assert.assertTrue(deliveryProperties.getNotSendEmail());
++    }
++
+     @Test
+     public void testConstructor() {
+         new Expectations() {{
+diff --git a/production/AdminRest/src/test/java/com/microstrategy/rest/service/impl/SubscriptionServiceImplTestNew.java b/production/AdminRest/src/test/java/com/microstrategy/rest/service/impl/SubscriptionServiceImplTestNew.java
+index 460138763bf..8ee4befab78 100644
+--- a/production/AdminRest/src/test/java/com/microstrategy/rest/service/impl/SubscriptionServiceImplTestNew.java
++++ b/production/AdminRest/src/test/java/com/microstrategy/rest/service/impl/SubscriptionServiceImplTestNew.java
+@@ -1020,7 +1020,7 @@ public void normalizeNotSendEmail_librarySnapshot_preservesFlag() {
+ 
+         service.normalizeNotSendEmail(subscription, true);
+ 
+-        Assert.assertTrue(subscription.getContents().get(0).getPersonalization().getNotSendEmail());
++        Assert.assertTrue(subscription.getDelivery().getEmail().getNotSendEmail());
+     }
+ 
+     @Test
+@@ -1029,7 +1029,7 @@ public void normalizeNotSendEmail_nonSnapshotEmail_clearsFlag() {
+ 
+         service.normalizeNotSendEmail(subscription, true);
+ 
+-        Assert.assertNull(subscription.getContents().get(0).getPersonalization().getNotSendEmail());
++        Assert.assertNull(subscription.getDelivery().getEmail().getNotSendEmail());
+     }
+ 
+     @Test
+@@ -1039,7 +1039,7 @@ public void normalizeNotSendEmail_omittedFlag_preservesLegacyBehavior() {
+ 
+         service.normalizeNotSendEmail(subscription, true);
+ 
+-        Assert.assertNull(subscription.getContents().get(0).getPersonalization().getNotSendEmail());
++        Assert.assertNull(subscription.getDelivery().getEmail().getNotSendEmail());
+     }
+ 
+     @Test
+@@ -1058,12 +1058,12 @@ public void setNotSendEmail_setsInstancePersonalizationTransformation() {
+     private Subscription createSubscriptionForNotSendEmailTest(
+             EnumEmailDeliveryChannel sendContentAs, Boolean notSendEmail) {
+         ContentProperties personalization = new ContentProperties();
+-        personalization.setNotSendEmail(notSendEmail);
+         Content content = new Content();
+         content.setPersonalization(personalization);
+ 
+         EmailDeliveryProperties email = new EmailDeliveryProperties();
+         email.setSendContentAs(sendContentAs);
++        email.setNotSendEmail(notSendEmail);
+         DeliveryProperties delivery = new DeliveryProperties();
+         delivery.setMode(EnumDeliveryMode.EMAIL);
+         delivery.setEmail(email);
+
+From 97f34fe00837557a15c03bd1756a68093bd75639 Mon Sep 17 00:00:00 2001
+From: zhe <zhe@microstrategy.com>
+Date: Thu, 9 Jul 2026 14:34:18 +0800
+Subject: [PATCH 05/12] m2021; preserve email suppression during updates
+
+---
+ .../rest/service/impl/SubscriptionServiceImpl.java            | 4 +++-
+ 1 file changed, 3 insertions(+), 1 deletion(-)
+
+diff --git a/production/AdminRest/src/main/java/com/microstrategy/rest/service/impl/SubscriptionServiceImpl.java b/production/AdminRest/src/main/java/com/microstrategy/rest/service/impl/SubscriptionServiceImpl.java
+index 73c3f149d86..2ba6d276936 100644
+--- a/production/AdminRest/src/main/java/com/microstrategy/rest/service/impl/SubscriptionServiceImpl.java
++++ b/production/AdminRest/src/main/java/com/microstrategy/rest/service/impl/SubscriptionServiceImpl.java
+@@ -4540,7 +4540,9 @@ private WebSubscription createOrUpdateMultiContentSubscription(WebIServerSession
+                 //update webSubscription contents
+                 setExcelTemplateContents(serverSession, wos, webSubscription, subscription);
+                 setMultipleContents(serverSession, wos, webSubscription, subscription);
+-                setNotSendEmail(webSubscription, subscription);
++                if (webSubscriptionUpdate == null) {
++                    setNotSendEmail(webSubscription, subscription);
++                }
+                 setDeliveryProperties(webSubscription, subscription);
+ 
+                 boolean hasBurst = subscription.hasValidBursting();
+
+From 915e0aa426d57336368ee73470c908f13d4ba2b9 Mon Sep 17 00:00:00 2001
+From: zhe <zhe@microstrategy.com>
+Date: Thu, 9 Jul 2026 14:37:08 +0800
+Subject: [PATCH 06/12] m2021; ignore email suppression for non-email delivery
+
+---
+ .../rest/service/impl/SubscriptionServiceImpl.java    |  6 ++++--
+ .../service/impl/SubscriptionServiceImplTestNew.java  | 11 +++++++++++
+ 2 files changed, 15 insertions(+), 2 deletions(-)
+
+diff --git a/production/AdminRest/src/main/java/com/microstrategy/rest/service/impl/SubscriptionServiceImpl.java b/production/AdminRest/src/main/java/com/microstrategy/rest/service/impl/SubscriptionServiceImpl.java
+index 2ba6d276936..3cef3d4f3f7 100644
+--- a/production/AdminRest/src/main/java/com/microstrategy/rest/service/impl/SubscriptionServiceImpl.java
++++ b/production/AdminRest/src/main/java/com/microstrategy/rest/service/impl/SubscriptionServiceImpl.java
+@@ -5146,11 +5146,13 @@ private boolean validateLibrarySubscription(Subscription subscription) {
+     }
+ 
+     void normalizeNotSendEmail(Subscription subscription, boolean isLibrarySubscription) {
+-        EmailDeliveryProperties emailProperties = Optional.ofNullable(subscription.getDelivery())
+-                .filter(delivery -> delivery.getMode() == EMAIL)
++        DeliveryProperties deliveryProperties = subscription.getDelivery();
++        EmailDeliveryProperties emailProperties = Optional.ofNullable(deliveryProperties)
+                 .map(DeliveryProperties::getEmail)
+                 .orElse(null);
+         boolean isLibrarySnapshot = isLibrarySubscription
++                && deliveryProperties != null
++                && deliveryProperties.getMode() == EMAIL
+                 && emailProperties != null
+                 && emailProperties.getSendContentAs() == LIBRARY_SNAPSHOT;
+         if (!isLibrarySnapshot && emailProperties != null) {
+diff --git a/production/AdminRest/src/test/java/com/microstrategy/rest/service/impl/SubscriptionServiceImplTestNew.java b/production/AdminRest/src/test/java/com/microstrategy/rest/service/impl/SubscriptionServiceImplTestNew.java
+index 8ee4befab78..94efd39cf87 100644
+--- a/production/AdminRest/src/test/java/com/microstrategy/rest/service/impl/SubscriptionServiceImplTestNew.java
++++ b/production/AdminRest/src/test/java/com/microstrategy/rest/service/impl/SubscriptionServiceImplTestNew.java
+@@ -1032,6 +1032,17 @@ public void normalizeNotSendEmail_nonSnapshotEmail_clearsFlag() {
+         Assert.assertNull(subscription.getDelivery().getEmail().getNotSendEmail());
+     }
+ 
++    @Test
++    public void normalizeNotSendEmail_nonEmailDeliveryWithEmailSettings_clearsFlag() {
++        Subscription subscription = createSubscriptionForNotSendEmailTest(
++                EnumEmailDeliveryChannel.LIBRARY_SNAPSHOT, true);
++        subscription.getDelivery().setMode(EnumDeliveryMode.FTP);
++
++        service.normalizeNotSendEmail(subscription, false);
++
++        Assert.assertNull(subscription.getDelivery().getEmail().getNotSendEmail());
++    }
++
+     @Test
+     public void normalizeNotSendEmail_omittedFlag_preservesLegacyBehavior() {
+         Subscription subscription = createSubscriptionForNotSendEmailTest(
+
+From 5e55d84ee332c9c4c448ebc7f4af9da6d0ffe71f Mon Sep 17 00:00:00 2001
+From: zhe <zhe@microstrategy.com>
+Date: Thu, 9 Jul 2026 16:53:35 +0800
+Subject: [PATCH 07/12] m2021; avoid jackson subscription setter detection
+
+---
+ .../rest/model/subscriptions/Subscription.java |  6 +++---
+ .../model/subscriptions/SubscriptionTest.java  | 18 ++++++++++++++++++
+ 2 files changed, 21 insertions(+), 3 deletions(-)
+
+diff --git a/production/AdminRest/src/main/java/com/microstrategy/rest/model/subscriptions/Subscription.java b/production/AdminRest/src/main/java/com/microstrategy/rest/model/subscriptions/Subscription.java
+index d46808af59b..8489aa88199 100644
+--- a/production/AdminRest/src/main/java/com/microstrategy/rest/model/subscriptions/Subscription.java
++++ b/production/AdminRest/src/main/java/com/microstrategy/rest/model/subscriptions/Subscription.java
+@@ -259,7 +259,7 @@ public Subscription(WebSubscription webSubscription, WebIServerSession serverSes
+         } catch (WebObjectsException e) {
+             logger.error(EncodeUtils.encodeForLog(e.getMessage()), e);
+         }
+-        setNotSendEmail(webSubscription);
++        readNotSendEmail(webSubscription);
+     }
+ 
+ 
+@@ -320,7 +320,7 @@ public Subscription(WebSubscription webSubscription, WebIServerSession serverSes
+         if (webInstancePersonalization != null && contents.get(0).getPersonalization() != null) {
+             contents.get(0).getPersonalization().setManipulations(webInstancePersonalization.getDeltaXML());
+         }
+-        setNotSendEmail(webSubscription);
++        readNotSendEmail(webSubscription);
+         try {
+             if (webSubscription.isPersonalized()) {
+                 Prompt prompt = new Prompt();
+@@ -335,7 +335,7 @@ public Subscription(WebSubscription webSubscription, WebIServerSession serverSes
+         }
+     }
+ 
+-    private void setNotSendEmail(WebSubscription webSubscription) {
++    private void readNotSendEmail(WebSubscription webSubscription) {
+         WebInstancePersonalization instancePersonalization = webSubscription.getInstancePersonalization();
+         if (instancePersonalization == null || instancePersonalization.getTransformation() == null
+                 || !instancePersonalization.getTransformation().isNotSendEmail()
+diff --git a/production/AdminRest/src/test/java/com/microstrategy/rest/model/subscriptions/SubscriptionTest.java b/production/AdminRest/src/test/java/com/microstrategy/rest/model/subscriptions/SubscriptionTest.java
+index 215e01b3cbf..2690433e3a7 100644
+--- a/production/AdminRest/src/test/java/com/microstrategy/rest/model/subscriptions/SubscriptionTest.java
++++ b/production/AdminRest/src/test/java/com/microstrategy/rest/model/subscriptions/SubscriptionTest.java
+@@ -44,6 +44,24 @@ public Subscription createSubFromStr(String jsonString) {
+         }
+     }
+ 
++    @Test
++    public void testDeserializeNotSendEmailDeliverySetting() {
++        Subscription subscription = createSubFromStr("""
++                {
++                  "name": "Daily Snapshot",
++                  "delivery": {
++                    "mode": "EMAIL",
++                    "email": {
++                      "sendContentAs": "library_snapshot",
++                      "notSendEmail": true
++                    }
++                  }
++                }
++                """);
++
++        assertTrue(subscription.getDelivery().getEmail().getNotSendEmail());
++    }
++
+     @Test
+     public void testFillingRecipientNames_withSession_success() throws Exception {
+         String userId = "USER_ID_1";
+
+From 2c6d9f169ccb9d4a83754b45272aabe30a460935 Mon Sep 17 00:00:00 2001
+From: zhe <zhe@microstrategy.com>
+Date: Thu, 9 Jul 2026 17:11:46 +0800
+Subject: [PATCH 08/12] m2021; support email suppression updates
+
+---
+ .../SNAPSHOT_WITHOUT_EMAIL_DESIGN.md          | 24 +++++++++++----
+ .../service/impl/SubscriptionServiceImpl.java | 12 ++++----
+ .../impl/SubscriptionServiceImplTestNew.java  | 30 +++++++++++++++++++
+ 3 files changed, 55 insertions(+), 11 deletions(-)
+
+diff --git a/production/AdminRest/SNAPSHOT_WITHOUT_EMAIL_DESIGN.md b/production/AdminRest/SNAPSHOT_WITHOUT_EMAIL_DESIGN.md
+index a8e104c2e80..12593fefb9e 100644
+--- a/production/AdminRest/SNAPSHOT_WITHOUT_EMAIL_DESIGN.md
++++ b/production/AdminRest/SNAPSHOT_WITHOUT_EMAIL_DESIGN.md
+@@ -39,6 +39,7 @@ delivery call when `NotSendEmail` is enabled. Snapshot generation and persistenc
+ - Ignore the flag for subscription types other than Library Snapshot email subscriptions.
+ - Persist the setting under `instance_psl`, where Delivery Engine reads subscription-level personalization.
+ - Return the persisted setting through `GET /api/subscriptions/{id}`.
++- Allow `PUT /api/subscriptions/{id}` to enable or disable the setting explicitly.
+ - Expose the option with the email delivery settings that it controls.
+ 
+ ## 3. Non-Goals
+@@ -48,7 +49,7 @@ delivery call when `NotSendEmail` is enabled. Snapshot generation and persistenc
+ - No change to recipient validation.
+ - No change to non-snapshot email subscriptions.
+ - No change to Delivery Engine behavior beyond consuming its existing `NotSendEmail` setting.
+-- Explicit update or PATCH semantics are not introduced by this design.
++- PATCH semantics are not introduced by this design.
+ 
+ ## 4. API Contract
+ 
+@@ -85,7 +86,7 @@ delivery call when `NotSendEmail` is enabled. Snapshot generation and persistenc
+ | Subscription | Request value | Persisted flag | Email |
+ | --- | --- | --- | --- |
+ | Library Snapshot email | `true` | `NotSendEmail=1` | Not sent |
+-| Library Snapshot email | `false` | Absent | Sent |
++| Library Snapshot email create | `false` | `NotSendEmail=0` | Sent |
+ | Library Snapshot email | Omitted or `null` | Absent | Sent |
+ | Other email subscription | `true` | Ignored | Existing behavior |
+ | Non-email subscription | `true` | Ignored | Existing behavior |
+@@ -108,6 +109,16 @@ When IServer returns `NotSendEmail=1` in instance personalization, AdminRest exp
+ 
+ False and absent are equivalent. AdminRest does not need to emit `notSendEmail: false`.
+ 
++### Update
++
++PUT uses nullable tri-state semantics:
++
++- `true` enables email suppression.
++- `false` disables email suppression.
++- Omitted or `null` preserves the existing persisted value.
++
++The same Library Snapshot validation used by POST applies to PUT.
++
+ ## 5. Component Responsibilities
+ 
+ ### AdminRest
+@@ -157,7 +168,7 @@ flowchart TD
+     E --> F{"EMAIL and library_snapshot?"}
+     F -- "No" --> G["Clear delivery.email.notSendEmail"]
+     F -- "Yes" --> H["Keep requested value"]
+-    G --> I["createMultiContentSubscription"]
++    G --> I["create or update multi-content subscription"]
+     H --> I
+     I --> J["createOrUpdateMultiContentSubscription"]
+     J --> K["setMultipleContents"]
+@@ -207,8 +218,8 @@ For an MCS Library Snapshot, the relevant personalization structure is:
+ </psl>
+ ```
+ 
+-`NotSendEmail` is emitted only when true. Omitting the element preserves backward compatibility with older
+-subscriptions and older clients.
++`NotSendEmail` is emitted as `1` when enabled and `0` when explicitly disabled. Omitting the setting preserves
++backward compatibility with older subscriptions and older clients.
+ 
+ The XML tag is case-sensitive:
+ 
+@@ -248,6 +259,7 @@ The value is intentionally not parsed from `WebContentPersonalizationTransformat
+ ## 10. Compatibility
+ 
+ - **Existing requests:** Unchanged. Omitted flag means email is sent.
++- **Existing update clients:** Omitted flag preserves the existing setting.
+ - **Existing subscriptions:** Unchanged. Missing XML tag is interpreted as disabled.
+ - **Older AdminRest clients:** Continue to work because the JSON field is optional.
+ - **Older BIWeb/IServer versions:** Coordinated deployment is required. AdminRest calls newly added BIWeb SDK methods.
+@@ -305,7 +317,7 @@ Recommended verification order:
+ | --- | --- |
+ | Flag serialized under content personalization | Serializer and parser explicitly use `instancePls` |
+ | Flag affects ordinary email subscriptions | AdminRest normalization restricts it to Library Snapshot |
+-| Missing field changes legacy behavior | Null and false omit the XML tag |
++| Missing field changes legacy behavior | Null preserves legacy behavior; explicit false writes `0` |
+ | AdminRest and BIWeb artifact mismatch | Build and deploy coordinated versions |
+ | Incorrect XML element casing | Central `Tag_NotSendEmail = "NotSendEmail"` constant |
+ | Client sends the field at the wrong JSON level | Document `delivery.email.notSendEmail` |
+diff --git a/production/AdminRest/src/main/java/com/microstrategy/rest/service/impl/SubscriptionServiceImpl.java b/production/AdminRest/src/main/java/com/microstrategy/rest/service/impl/SubscriptionServiceImpl.java
+index 3cef3d4f3f7..5259bc1a438 100644
+--- a/production/AdminRest/src/main/java/com/microstrategy/rest/service/impl/SubscriptionServiceImpl.java
++++ b/production/AdminRest/src/main/java/com/microstrategy/rest/service/impl/SubscriptionServiceImpl.java
+@@ -4464,6 +4464,7 @@ private boolean isWebSubscriptionLibrarySubscription(WebSubscription webSubscrip
+     private void validUpdateMutilpleContent(WebSubscription webSubscription, Subscription subscription, String projectId) throws WebObjectsException {
+         subscription.validateAndAdjustCrossProjectContents(projectId);
+         boolean isUpdatedLibrarySubscription = validateLibrarySubscription(subscription);
++        normalizeNotSendEmail(subscription, isUpdatedLibrarySubscription);
+         boolean isOriginalLibrarySubscription = isWebSubscriptionLibrarySubscription(webSubscription);
+         if (isUpdatedLibrarySubscription != isOriginalLibrarySubscription) {
+             throw new RestException(ErrorCode.ERR_INVALID_INPUT,
+@@ -4540,9 +4541,7 @@ private WebSubscription createOrUpdateMultiContentSubscription(WebIServerSession
+                 //update webSubscription contents
+                 setExcelTemplateContents(serverSession, wos, webSubscription, subscription);
+                 setMultipleContents(serverSession, wos, webSubscription, subscription);
+-                if (webSubscriptionUpdate == null) {
+-                    setNotSendEmail(webSubscription, subscription);
+-                }
++                setNotSendEmail(webSubscription, subscription);
+                 setDeliveryProperties(webSubscription, subscription);
+ 
+                 boolean hasBurst = subscription.hasValidBursting();
+@@ -5161,10 +5160,13 @@ void normalizeNotSendEmail(Subscription subscription, boolean isLibrarySubscript
+     }
+ 
+     void setNotSendEmail(WebSubscription webSubscription, Subscription subscription) {
+-        boolean notSendEmail = Optional.ofNullable(subscription.getDelivery())
++        Boolean notSendEmail = Optional.ofNullable(subscription.getDelivery())
+                 .map(DeliveryProperties::getEmail)
+                 .map(EmailDeliveryProperties::getNotSendEmail)
+-                .orElse(false);
++                .orElse(null);
++        if (notSendEmail == null) {
++            return;
++        }
+         WebInstancePersonalization instancePersonalization = webSubscription.getInstancePersonalization();
+         if (instancePersonalization == null) {
+             instancePersonalization = new WebInstancePersonalization();
+diff --git a/production/AdminRest/src/test/java/com/microstrategy/rest/service/impl/SubscriptionServiceImplTestNew.java b/production/AdminRest/src/test/java/com/microstrategy/rest/service/impl/SubscriptionServiceImplTestNew.java
+index 94efd39cf87..7b7126b5aa0 100644
+--- a/production/AdminRest/src/test/java/com/microstrategy/rest/service/impl/SubscriptionServiceImplTestNew.java
++++ b/production/AdminRest/src/test/java/com/microstrategy/rest/service/impl/SubscriptionServiceImplTestNew.java
+@@ -1066,6 +1066,36 @@ public void setNotSendEmail_setsInstancePersonalizationTransformation() {
+         Assert.assertTrue(instancePersonalization.getTransformation().isNotSendEmail());
+     }
+ 
++    @Test
++    public void setNotSendEmail_omittedValue_preservesInstancePersonalizationTransformation() {
++        Subscription subscription = createSubscriptionForNotSendEmailTest(
++                EnumEmailDeliveryChannel.LIBRARY_SNAPSHOT, null);
++        WebInstancePersonalizationTransformation transformation = new WebInstancePersonalizationTransformation();
++        transformation.setNotSendEmail(true);
++        WebInstancePersonalization instancePersonalization = new WebInstancePersonalization();
++        instancePersonalization.setTransformation(transformation);
++        when(webSubscription.getInstancePersonalization()).thenReturn(instancePersonalization);
++
++        service.setNotSendEmail(webSubscription, subscription);
++
++        Assert.assertTrue(instancePersonalization.getTransformation().isNotSendEmail());
++    }
++
++    @Test
++    public void setNotSendEmail_falseValue_clearsInstancePersonalizationTransformation() {
++        Subscription subscription = createSubscriptionForNotSendEmailTest(
++                EnumEmailDeliveryChannel.LIBRARY_SNAPSHOT, false);
++        WebInstancePersonalizationTransformation transformation = new WebInstancePersonalizationTransformation();
++        transformation.setNotSendEmail(true);
++        WebInstancePersonalization instancePersonalization = new WebInstancePersonalization();
++        instancePersonalization.setTransformation(transformation);
++        when(webSubscription.getInstancePersonalization()).thenReturn(instancePersonalization);
++
++        service.setNotSendEmail(webSubscription, subscription);
++
++        Assert.assertFalse(instancePersonalization.getTransformation().isNotSendEmail());
++    }
++
+     private Subscription createSubscriptionForNotSendEmailTest(
+             EnumEmailDeliveryChannel sendContentAs, Boolean notSendEmail) {
+         ContentProperties personalization = new ContentProperties();
+
+From 866db7e49eb1eaffefe4cb84837ae9a593a1e282 Mon Sep 17 00:00:00 2001
+From: zhe <zhe@microstrategy.com>
+Date: Mon, 13 Jul 2026 10:16:19 +0800
+Subject: [PATCH 09/12] m2021; remove snapshot email design document
+
+---
+ .../SNAPSHOT_WITHOUT_EMAIL_DESIGN.md          | 323 ------------------
+ 1 file changed, 323 deletions(-)
+ delete mode 100644 production/AdminRest/SNAPSHOT_WITHOUT_EMAIL_DESIGN.md
+
+diff --git a/production/AdminRest/SNAPSHOT_WITHOUT_EMAIL_DESIGN.md b/production/AdminRest/SNAPSHOT_WITHOUT_EMAIL_DESIGN.md
+deleted file mode 100644
+index 12593fefb9e..00000000000
+--- a/production/AdminRest/SNAPSHOT_WITHOUT_EMAIL_DESIGN.md
++++ /dev/null
+@@ -1,323 +0,0 @@
+-# Snapshot Subscription Without Email
+-
+-## 1. Overview
+-
+-Library Snapshot subscriptions historically create a snapshot and send an email notification as one operation. This
+-change allows a client to create the snapshot without sending the email.
+-
+-The REST API accepts a new optional flag:
+-
+-```json
+-{
+-    "delivery": {
+-        "mode": "EMAIL",
+-        "email": {
+-            "sendContentAs": "library_snapshot",
+-            "notSendEmail": true
+-        }
+-    }
+-}
+-```
+-
+-The flag is persisted as an instance-level subscription transformation setting:
+-
+-```xml
+-<instance_psl>
+-    <transformation_settings>
+-        <NotSendEmail>1</NotSendEmail>
+-    </transformation_settings>
+-</instance_psl>
+-```
+-
+-Delivery Engine reads this setting from `ICDSSSubscriptionPersonalization`. For a Library Snapshot, it skips the
+-delivery call when `NotSendEmail` is enabled. Snapshot generation and persistence are not skipped.
+-
+-## 2. Goals
+-
+-- Allow `POST /api/subscriptions` to create a Library Snapshot without sending email.
+-- Preserve email delivery when the new flag is absent or false.
+-- Ignore the flag for subscription types other than Library Snapshot email subscriptions.
+-- Persist the setting under `instance_psl`, where Delivery Engine reads subscription-level personalization.
+-- Return the persisted setting through `GET /api/subscriptions/{id}`.
+-- Allow `PUT /api/subscriptions/{id}` to enable or disable the setting explicitly.
+-- Expose the option with the email delivery settings that it controls.
+-
+-## 3. Non-Goals
+-
+-- No web-dossier UI changes.
+-- No change to snapshot creation or scheduling.
+-- No change to recipient validation.
+-- No change to non-snapshot email subscriptions.
+-- No change to Delivery Engine behavior beyond consuming its existing `NotSendEmail` setting.
+-- PATCH semantics are not introduced by this design.
+-
+-## 4. API Contract
+-
+-### Request
+-
+-`notSendEmail` is an optional nullable Boolean in `delivery.email`.
+-
+-```json
+-{
+-    "name": "Daily Snapshot",
+-    "multipleContents": true,
+-    "contents": [
+-        {
+-            "id": "DOCUMENT_OR_REPORT_ID",
+-            "type": "dossier",
+-            "personalization": {
+-                "contentModes": ["bookmark"],
+-                "bookmarkIds": ["BOOKMARK_ID"]
+-            }
+-        }
+-    ],
+-    "delivery": {
+-        "mode": "EMAIL",
+-        "email": {
+-            "sendContentAs": "library_snapshot",
+-            "notSendEmail": true
+-        }
+-    }
+-}
+-```
+-
+-### Effective Behavior
+-
+-| Subscription | Request value | Persisted flag | Email |
+-| --- | --- | --- | --- |
+-| Library Snapshot email | `true` | `NotSendEmail=1` | Not sent |
+-| Library Snapshot email create | `false` | `NotSendEmail=0` | Sent |
+-| Library Snapshot email | Omitted or `null` | Absent | Sent |
+-| Other email subscription | `true` | Ignored | Existing behavior |
+-| Non-email subscription | `true` | Ignored | Existing behavior |
+-
+-### Response
+-
+-When IServer returns `NotSendEmail=1` in instance personalization, AdminRest exposes:
+-
+-```json
+-{
+-    "delivery": {
+-        "mode": "EMAIL",
+-        "email": {
+-            "sendContentAs": "library_snapshot",
+-            "notSendEmail": true
+-        }
+-    }
+-}
+-```
+-
+-False and absent are equivalent. AdminRest does not need to emit `notSendEmail: false`.
+-
+-### Update
+-
+-PUT uses nullable tri-state semantics:
+-
+-- `true` enables email suppression.
+-- `false` disables email suppression.
+-- Omitted or `null` preserves the existing persisted value.
+-
+-The same Library Snapshot validation used by POST applies to PUT.
+-
+-## 5. Component Responsibilities
+-
+-### AdminRest
+-
+-`EmailDeliveryProperties` defines the public JSON field. `SubscriptionServiceImpl` validates whether the subscription is a
+-Library Snapshot and clears the field when it is not applicable.
+-
+-For a valid Library Snapshot, AdminRest maps the delivery setting into `WebInstancePersonalizationTransformation`.
+-Both the REST field and persisted value are subscription-level settings.
+-
+-When reading a subscription, `Subscription` maps the instance-level value back into `delivery.email.notSendEmail`.
+-
+-### BIWeb SDK
+-
+-BIWeb owns the in-memory subscription personalization model and XML serialization:
+-
+-- `WebInstancePersonalization` exposes its transformation settings.
+-- `WebInstancePersonalizationTransformation` stores `notSendEmail`.
+-- `WebIServerSubscriptionImpl` writes and parses `NotSendEmail`.
+-- `SubscriptionParserTags` defines the exact case-sensitive XML element name.
+-
+-The field must not be serialized under `contents_psl/content_psl`. Delivery Engine reads instance personalization,
+-not content personalization, for this decision.
+-
+-### Intelligence Server and Delivery Engine
+-
+-IServer persists the instance-level transformation setting. Delivery Engine evaluates:
+-
+-```cpp
+-lbDoDeliveryInMaster =
+-    !SubscriptionTransformationSettingsHelper::IsFlagEnabled(
+-        lSubscriptionPersonalizationCPtr,
+-        L"NotSendEmail");
+-```
+-
+-When enabled, `hDeliveryAux` is not called. The delivery status end time is still recorded and the method returns
+-success, preserving the surrounding subscription execution workflow.
+-
+-## 6. Call Stack and Data Flow
+-
+-```mermaid
+-flowchart TD
+-    A["Client: POST /api/subscriptions"] --> B["SubscriptionResource.createSubscription"]
+-    B --> C["SubscriptionServiceImpl.createSubscription"]
+-    C --> D["validateLibrarySubscription"]
+-    D --> E["normalizeNotSendEmail"]
+-    E --> F{"EMAIL and library_snapshot?"}
+-    F -- "No" --> G["Clear delivery.email.notSendEmail"]
+-    F -- "Yes" --> H["Keep requested value"]
+-    G --> I["create or update multi-content subscription"]
+-    H --> I
+-    I --> J["createOrUpdateMultiContentSubscription"]
+-    J --> K["setMultipleContents"]
+-    J --> L["setNotSendEmail"]
+-    L --> M["WebSubscription.getInstancePersonalization"]
+-    M --> N["WebInstancePersonalizationTransformation.setNotSendEmail"]
+-    N --> O["WebSubscription.save"]
+-    O --> P["WebIServerSubscriptionImpl.buildSubscriptionPersonalizationMCS"]
+-    P --> Q["instance_psl / transformation_settings / NotSendEmail"]
+-    Q --> R["IServer persists subscription definition"]
+-    R --> S["MSIDeliveryEngineMainMaster.hDeliveryTransmission"]
+-    S --> T["ICDSSSubscriptionInstance.get_SubscriptionPersonalization"]
+-    T --> U["SubscriptionTransformationSettingsHelper.IsFlagEnabled"]
+-    U --> V{"NotSendEmail enabled?"}
+-    V -- "Yes" --> W["Skip hDeliveryAux; snapshot remains available"]
+-    V -- "No" --> X["Call hDeliveryAux; send email"]
+-
+-    R --> Y["GET /api/subscriptions/{id}"]
+-    Y --> Z["BIWeb InstanceTransformationSettingsHandler"]
+-    Z --> AA["WebInstancePersonalizationTransformation.notSendEmail"]
+-    AA --> AB["Subscription maps value to email delivery settings"]
+-    AB --> AC["JSON: delivery.email.notSendEmail=true"]
+-```
+-
+-## 7. XML Serialization
+-
+-For an MCS Library Snapshot, the relevant personalization structure is:
+-
+-```xml
+-<psl>
+-    <contents_psl>
+-        <content_psl ref_id="CONTENT_REFERENCE_ID">
+-            <pa/>
+-            <transformation_settings>
+-                <content_mode>2</content_mode>
+-                <bmids>BOOKMARK_ID</bmids>
+-                <!-- Content-specific transformation settings -->
+-            </transformation_settings>
+-        </content_psl>
+-    </contents_psl>
+-    <instance_psl>
+-        <transformation_settings>
+-            <NotSendEmail>1</NotSendEmail>
+-            <!-- Delivery and other instance-level settings -->
+-        </transformation_settings>
+-    </instance_psl>
+-</psl>
+-```
+-
+-`NotSendEmail` is emitted as `1` when enabled and `0` when explicitly disabled. Omitting the setting preserves
+-backward compatibility with older subscriptions and older clients.
+-
+-The XML tag is case-sensitive:
+-
+-```text
+-NotSendEmail
+-```
+-
+-## 8. Validation and Normalization
+-
+-AdminRest applies the flag only when all of these conditions are true:
+-
+-1. Existing Library subscription validation identifies the request as a Library subscription.
+-2. `delivery.mode` is `EMAIL`.
+-3. `delivery.email.sendContentAs` is `library_snapshot`.
+-4. `delivery.email.notSendEmail` is `true`.
+-
+-If the first three conditions are not met, AdminRest clears the incoming value. The request is not rejected because
+-the agreed API behavior is to ignore an inapplicable flag.
+-
+-This normalization happens before the WebObjects subscription is created, ensuring that BIWeb receives only an
+-effective value rather than having to duplicate REST-specific validation.
+-
+-## 9. Read-Back Behavior
+-
+-BIWeb parses `NotSendEmail` inside `InstanceTransformationSettingsHandler` and stores it in
+-`WebInstancePersonalizationTransformation`.
+-
+-AdminRest reads the transformation from `webSubscription.getInstancePersonalization()` and maps a true value to:
+-
+-```text
+-delivery.email.notSendEmail
+-```
+-
+-The value is intentionally not parsed from `WebContentPersonalizationTransformation`. That object represents
+-`content_psl`, which is not the scope consumed by Delivery Engine.
+-
+-## 10. Compatibility
+-
+-- **Existing requests:** Unchanged. Omitted flag means email is sent.
+-- **Existing update clients:** Omitted flag preserves the existing setting.
+-- **Existing subscriptions:** Unchanged. Missing XML tag is interpreted as disabled.
+-- **Older AdminRest clients:** Continue to work because the JSON field is optional.
+-- **Older BIWeb/IServer versions:** Coordinated deployment is required. AdminRest calls newly added BIWeb SDK methods.
+-- **Non-snapshot subscriptions:** Unchanged because AdminRest removes the inapplicable value.
+-- **REST response:** Additive nullable field; no existing field changes meaning.
+-
+-## 11. Testing Strategy
+-
+-### AdminRest
+-
+-- `EmailDeliveryProperties` defaults `notSendEmail` to null.
+-- The model accepts and returns a true value.
+-- Library Snapshot normalization preserves true.
+-- Non-snapshot email normalization clears true.
+-- Omitted input preserves legacy behavior.
+-- The effective value is written to `WebInstancePersonalizationTransformation`.
+-- GET mapping returns true from instance personalization.
+-
+-### BIWeb SDK
+-
+-- SDK compilation verifies the new public model methods and serializer integration.
+-- Serialization must place `NotSendEmail` under `instance_psl/transformation_settings`.
+-- Serialization must not place it under `content_psl/transformation_settings`.
+-- Parsing `NotSendEmail=1` must restore the instance transformation value.
+-- A missing element must leave the value false.
+-
+-### Integration
+-
+-Create two otherwise identical Library Snapshot subscriptions:
+-
+-1. `notSendEmail=true`: snapshot is created and no email is delivered.
+-2. Flag omitted: snapshot is created and email is delivered.
+-
+-Inspect the saved subscription definition or IServer request XML to confirm the exact instance-level element.
+-
+-## 12. Deployment and Verification
+-
+-AdminRest and BIWeb must be built from compatible branches because AdminRest compiles against BIWeb SDK APIs.
+-Delivery Engine must include support for `NotSendEmail`.
+-
+-Recommended verification order:
+-
+-1. Build BIWeb SDK.
+-2. Publish or consume the matching BIWeb SDK artifact in AdminRest.
+-3. Run AdminRest subscription tests.
+-4. Create a Library Snapshot with `notSendEmail=true`.
+-5. Confirm the generated XML location.
+-6. Confirm the snapshot appears in Library.
+-7. Confirm no email is transmitted.
+-8. Fetch the subscription and confirm REST read-back.
+-
+-## 13. Risks
+-
+-| Risk | Mitigation |
+-| --- | --- |
+-| Flag serialized under content personalization | Serializer and parser explicitly use `instancePls` |
+-| Flag affects ordinary email subscriptions | AdminRest normalization restricts it to Library Snapshot |
+-| Missing field changes legacy behavior | Null preserves legacy behavior; explicit false writes `0` |
+-| AdminRest and BIWeb artifact mismatch | Build and deploy coordinated versions |
+-| Incorrect XML element casing | Central `Tag_NotSendEmail = "NotSendEmail"` constant |
+-| Client sends the field at the wrong JSON level | Document `delivery.email.notSendEmail` |
+
+From 72971f6b7b73993358aa766ef30ee983cff35a48 Mon Sep 17 00:00:00 2001
+From: zhe <zhe@microstrategy.com>
+Date: Mon, 13 Jul 2026 10:20:37 +0800
+Subject: [PATCH 10/12] m2021; remove iserver semantics javadoc paragraph tag
+
+---
+ .../rest/model/excel/report/RemoveExtraColumnOption.java        | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/production/AdminRest/src/main/java/com/microstrategy/rest/model/excel/report/RemoveExtraColumnOption.java b/production/AdminRest/src/main/java/com/microstrategy/rest/model/excel/report/RemoveExtraColumnOption.java
+index 062927d946b..2bded2cb3d5 100644
+--- a/production/AdminRest/src/main/java/com/microstrategy/rest/model/excel/report/RemoveExtraColumnOption.java
++++ b/production/AdminRest/src/main/java/com/microstrategy/rest/model/excel/report/RemoveExtraColumnOption.java
+@@ -6,7 +6,7 @@
+ /**
+  * Controls the no_metrics_column attribute in the Excel layout XML sent to iServer.
+  *
+- * <p>iServer semantics:
++ * iServer semantics:
+  *   0 = keep the metrics column
+  *   1 = remove the metrics column
+  *   3 = inherit from report template setting
+
+From 4e4b573f308400bca2a612dbb17b6ba6ae1b6157 Mon Sep 17 00:00:00 2001
+From: zhe <zhe@microstrategy.com>
+Date: Mon, 13 Jul 2026 10:22:54 +0800
+Subject: [PATCH 11/12] m2021; keep javadoc checkstyle compliant
+
+---
+ .../rest/model/excel/report/RemoveExtraColumnOption.java         | 1 -
+ 1 file changed, 1 deletion(-)
+
+diff --git a/production/AdminRest/src/main/java/com/microstrategy/rest/model/excel/report/RemoveExtraColumnOption.java b/production/AdminRest/src/main/java/com/microstrategy/rest/model/excel/report/RemoveExtraColumnOption.java
+index 2bded2cb3d5..ab02fc7ea58 100644
+--- a/production/AdminRest/src/main/java/com/microstrategy/rest/model/excel/report/RemoveExtraColumnOption.java
++++ b/production/AdminRest/src/main/java/com/microstrategy/rest/model/excel/report/RemoveExtraColumnOption.java
+@@ -5,7 +5,6 @@
+ 
+ /**
+  * Controls the no_metrics_column attribute in the Excel layout XML sent to iServer.
+- *
+  * iServer semantics:
+  *   0 = keep the metrics column
+  *   1 = remove the metrics column
+
+From 0e057899a28730af354ea11d2ce4eca57f7d4149 Mon Sep 17 00:00:00 2001
+From: zhe <zhe@microstrategy.com>
+Date: Mon, 13 Jul 2026 14:09:45 +0800
+Subject: [PATCH 12/12] fix comments
+
+---
+ .../model/subscriptions/Subscription.java     |  4 +--
+ .../service/impl/SubscriptionServiceImpl.java | 14 +----------
+ .../impl/SubscriptionServiceImplTestNew.java  | 25 +++++--------------
+ 3 files changed, 8 insertions(+), 35 deletions(-)
+
+diff --git a/production/AdminRest/src/main/java/com/microstrategy/rest/model/subscriptions/Subscription.java b/production/AdminRest/src/main/java/com/microstrategy/rest/model/subscriptions/Subscription.java
+index 8489aa88199..6d7045f9ddf 100644
+--- a/production/AdminRest/src/main/java/com/microstrategy/rest/model/subscriptions/Subscription.java
++++ b/production/AdminRest/src/main/java/com/microstrategy/rest/model/subscriptions/Subscription.java
+@@ -336,9 +336,7 @@ public Subscription(WebSubscription webSubscription, WebIServerSession serverSes
+     }
+ 
+     private void readNotSendEmail(WebSubscription webSubscription) {
+-        WebInstancePersonalization instancePersonalization = webSubscription.getInstancePersonalization();
+-        if (instancePersonalization == null || instancePersonalization.getTransformation() == null
+-                || !instancePersonalization.getTransformation().isNotSendEmail()
++        if (!Boolean.TRUE.equals(webSubscription.getNotSendEmail())
+                 || delivery == null || delivery.getEmail() == null) {
+             return;
+         }
+diff --git a/production/AdminRest/src/main/java/com/microstrategy/rest/service/impl/SubscriptionServiceImpl.java b/production/AdminRest/src/main/java/com/microstrategy/rest/service/impl/SubscriptionServiceImpl.java
+index 5259bc1a438..311f64f72d9 100644
+--- a/production/AdminRest/src/main/java/com/microstrategy/rest/service/impl/SubscriptionServiceImpl.java
++++ b/production/AdminRest/src/main/java/com/microstrategy/rest/service/impl/SubscriptionServiceImpl.java
+@@ -122,8 +122,6 @@
+ import com.microstrategy.web.objects.WebAttributeForms;
+ import com.microstrategy.web.objects.WebContactsSource;
+ import com.microstrategy.web.objects.WebIServerSession;
+-import com.microstrategy.web.objects.WebInstancePersonalization;
+-import com.microstrategy.web.objects.WebInstancePersonalizationTransformation;
+ import com.microstrategy.web.objects.WebObjectInfo;
+ import com.microstrategy.web.objects.WebObjectSource;
+ import com.microstrategy.rest.exceptions.RestError;
+@@ -5167,17 +5165,7 @@ void setNotSendEmail(WebSubscription webSubscription, Subscription subscription)
+         if (notSendEmail == null) {
+             return;
+         }
+-        WebInstancePersonalization instancePersonalization = webSubscription.getInstancePersonalization();
+-        if (instancePersonalization == null) {
+-            instancePersonalization = new WebInstancePersonalization();
+-            webSubscription.setInstancePersonalization(instancePersonalization);
+-        }
+-        WebInstancePersonalizationTransformation transformation = instancePersonalization.getTransformation();
+-        if (transformation == null) {
+-            transformation = new WebInstancePersonalizationTransformation();
+-            instancePersonalization.setTransformation(transformation);
+-        }
+-        transformation.setNotSendEmail(notSendEmail);
++        webSubscription.setNotSendEmail(notSendEmail);
+     }
+ 
+     /**
+diff --git a/production/AdminRest/src/test/java/com/microstrategy/rest/service/impl/SubscriptionServiceImplTestNew.java b/production/AdminRest/src/test/java/com/microstrategy/rest/service/impl/SubscriptionServiceImplTestNew.java
+index 7b7126b5aa0..f695f065824 100644
+--- a/production/AdminRest/src/test/java/com/microstrategy/rest/service/impl/SubscriptionServiceImplTestNew.java
++++ b/production/AdminRest/src/test/java/com/microstrategy/rest/service/impl/SubscriptionServiceImplTestNew.java
+@@ -1054,46 +1054,33 @@ public void normalizeNotSendEmail_omittedFlag_preservesLegacyBehavior() {
+     }
+ 
+     @Test
+-    public void setNotSendEmail_setsInstancePersonalizationTransformation() {
++    public void setNotSendEmail_setsSubscriptionFlag() {
+         Subscription subscription = createSubscriptionForNotSendEmailTest(
+                 EnumEmailDeliveryChannel.LIBRARY_SNAPSHOT, true);
+-        WebInstancePersonalization instancePersonalization = new WebInstancePersonalization();
+-        when(webSubscription.getInstancePersonalization()).thenReturn(instancePersonalization);
+ 
+         service.setNotSendEmail(webSubscription, subscription);
+ 
+-        Assert.assertNotNull(instancePersonalization.getTransformation());
+-        Assert.assertTrue(instancePersonalization.getTransformation().isNotSendEmail());
++        verify(webSubscription).setNotSendEmail(true);
+     }
+ 
+     @Test
+-    public void setNotSendEmail_omittedValue_preservesInstancePersonalizationTransformation() {
++    public void setNotSendEmail_omittedValue_preservesExistingSubscriptionFlag() {
+         Subscription subscription = createSubscriptionForNotSendEmailTest(
+                 EnumEmailDeliveryChannel.LIBRARY_SNAPSHOT, null);
+-        WebInstancePersonalizationTransformation transformation = new WebInstancePersonalizationTransformation();
+-        transformation.setNotSendEmail(true);
+-        WebInstancePersonalization instancePersonalization = new WebInstancePersonalization();
+-        instancePersonalization.setTransformation(transformation);
+-        when(webSubscription.getInstancePersonalization()).thenReturn(instancePersonalization);
+ 
+         service.setNotSendEmail(webSubscription, subscription);
+ 
+-        Assert.assertTrue(instancePersonalization.getTransformation().isNotSendEmail());
++        Mockito.verify(webSubscription, Mockito.never()).setNotSendEmail(Mockito.any());
+     }
+ 
+     @Test
+-    public void setNotSendEmail_falseValue_clearsInstancePersonalizationTransformation() {
++    public void setNotSendEmail_falseValue_clearsSubscriptionFlag() {
+         Subscription subscription = createSubscriptionForNotSendEmailTest(
+                 EnumEmailDeliveryChannel.LIBRARY_SNAPSHOT, false);
+-        WebInstancePersonalizationTransformation transformation = new WebInstancePersonalizationTransformation();
+-        transformation.setNotSendEmail(true);
+-        WebInstancePersonalization instancePersonalization = new WebInstancePersonalization();
+-        instancePersonalization.setTransformation(transformation);
+-        when(webSubscription.getInstancePersonalization()).thenReturn(instancePersonalization);
+ 
+         service.setNotSendEmail(webSubscription, subscription);
+ 
+-        Assert.assertFalse(instancePersonalization.getTransformation().isNotSendEmail());
++        verify(webSubscription).setNotSendEmail(false);
+     }
+ 
+     private Subscription createSubscriptionForNotSendEmailTest(

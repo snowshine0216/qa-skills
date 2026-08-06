@@ -1325,6 +1325,23 @@ describe('which report you are looking at', () => {
     rmSync(join(mainRoot, 'output', 'some-unregistered-skill'), { recursive: true, force: true })
   })
 
+  it('recomputes a v6 run with absent profile stages visibly not_reserved', async () => {
+    const v6Skill = 'qa-plan-orchestrator-static-streamlined-v6'
+    const v6Dir = join(mainRoot, 'output', v6Skill, FEATURE, 'runs', RUN2)
+    mkdirSync(v6Dir, { recursive: true })
+    writeFileSync(join(v6Dir, 'run.json'), JSON.stringify({
+      experiment: { profile_id: 'static-s4', arm_id: 'static-s4' },
+    }), 'utf8')
+
+    const body = (await get(`/api/run/${v6Skill}/${FEATURE}/${RUN2}`)).json()
+    expect(body.detail.phases).toHaveLength(12)
+    expect(body.detail.phases.filter((row) => row.disposition === 'not_reserved').map((row) => row.stage)).toEqual([
+      'coverage_ledger', 'canonical_draft', 'coverage_xf_audit', 'checkpoint_quality_audit',
+    ])
+    expect(body.detail.phases.some((row) => row.outcome === 'skipped')).toBe(false)
+    rmSync(join(mainRoot, 'output', v6Skill), { recursive: true, force: true })
+  })
+
   // The BCIN-8194 failure, at the level it was invisible at. A qa-browser-test
   // run whose whole 531-line trace was healthy rendered a ZERO-row ledger and a
   // completeness gate reading `pass, 0 violations` — a gate passing over an

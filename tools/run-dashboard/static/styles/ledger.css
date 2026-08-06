@@ -40,14 +40,14 @@
 .ph.errored .ph-hd .said{color:var(--amber)}
 .ph.failed .ph-hd .said{color:var(--red)}
 @media(max-width:600px){
-  .ph-hd{grid-template-columns:auto 16px auto minmax(0,1fr) auto;
-    grid-template-areas:"annotate caret nm stg chips" ". said said said said";align-items:start}
+  .ph-hd{grid-template-columns:auto 16px auto minmax(0,1fr);
+    grid-template-areas:"annotate caret nm stg" ". chips chips chips" ". said said said";align-items:start}
   .ph-hd .annotate{grid-area:annotate}
   .ph-hd .caret{grid-area:caret}
   .ph-hd .nm{grid-area:nm}
   .ph-hd .stg{grid-area:stg}
   .ph-hd .said{grid-area:said}
-  .ph-hd .chips{grid-area:chips}
+  .ph-hd .chips{grid-area:chips;justify-content:flex-start}
 }
 .ph-bd{display:none;padding:6px 12px 20px 40px;background:linear-gradient(180deg,var(--panel2),transparent 70%)}
 .ph.open .ph-bd{display:block}

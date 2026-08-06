@@ -437,4 +437,4 @@ merge to `main`, and continuous execution without intermediate stops.
 
 Generate the Stage 4 whole-branch review package from base
 `b0b21d4894bad3cc6194566f9f574618a028b089`, resolve any findings, then ship
-and merge version `0.16.27.0` before starting Stage 5 from the fetched merge.
+and merge version `0.16.28.0` before starting Stage 5 from the fetched merge.

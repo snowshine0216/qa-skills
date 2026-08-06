@@ -1,0 +1,102 @@
+From 56c19c452479055880fba855974fbc3d2dad9419 Mon Sep 17 00:00:00 2001
+From: miyan_mstr <miyan@microstrategy.com>
+Date: Wed, 15 Jul 2026 18:28:01 +0800
+Subject: [PATCH] BCDA-10608; not show note field when email is off or not
+ show; adjust request
+
+---
+ ...ssierSubscriptionEditorViewController.swift |  8 +++++++-
+ .../Subscription/DossierSubscription.swift     | 18 ++++++++++++++----
+ 2 files changed, 21 insertions(+), 5 deletions(-)
+
+diff --git a/production/Mobile_Client/iOS/MicroStrategyMobileSDK/UI/Dossier/Controller/Subscription/DossierSubscriptionEditorViewController.swift b/production/Mobile_Client/iOS/MicroStrategyMobileSDK/UI/Dossier/Controller/Subscription/DossierSubscriptionEditorViewController.swift
+index fdb7d9458e8..78587f92213 100644
+--- a/production/Mobile_Client/iOS/MicroStrategyMobileSDK/UI/Dossier/Controller/Subscription/DossierSubscriptionEditorViewController.swift
++++ b/production/Mobile_Client/iOS/MicroStrategyMobileSDK/UI/Dossier/Controller/Subscription/DossierSubscriptionEditorViewController.swift
+@@ -151,6 +151,7 @@ class DossierSubscriptionEditorViewController: UIViewController {
+     private var scheduleCellIndexes: [IndexPath] = []
+     private var deliverToCellIndexes: [IndexPath] = []
+     private var emailNotificationCellIndexes: [IndexPath] = []
++    private var noteSectionCellIndexes: [IndexPath] = []
+ 
+     // - editing subscription info
+ 
+@@ -402,6 +403,7 @@ class DossierSubscriptionEditorViewController: UIViewController {
+         deliveryCellArray.append(.emailNotification)
+         sections.append(contentsOf: deliveryCellArray)
+ 
++        let noteTitleCellIndex = sections.count
+         sections.append(.noteTitle)
+ 
+         let noteFieldCellIndex = sections.count
+@@ -412,6 +414,7 @@ class DossierSubscriptionEditorViewController: UIViewController {
+         scheduleCellIndexes = [IndexPath(row: scheduleCellIndex, section: 0)]
+         deliverToCellIndexes = [IndexPath(row: deliverToCellIndex, section: 0), IndexPath(row: deliverToCellIndex + 1, section: 0)]
+         emailNotificationCellIndexes = [IndexPath(row: emailNotificationCellIndex, section: 0)]
++        noteSectionCellIndexes = [IndexPath(row: noteTitleCellIndex, section: 0), IndexPath(row: noteFieldCellIndex, section: 0)]
+         allFieldsAndIndexPaths = [(nameField, IndexPath(row: nameCellIndex, section: 0)),
+                                   (bookmarkNameField, IndexPath(row: bookmarkNameFieldIndex, section: 0)),
+                                   (noteField, IndexPath(row: noteFieldCellIndex, section: 0))]
+@@ -787,6 +790,7 @@ class DossierSubscriptionEditorViewController: UIViewController {
+             editingSubscription.delivery.useRecipientTimezone = useRecipientTimezoneSwitch.isOn
+         case emailNotificationSwitch:
+             editingSubscription.emailNotification = emailNotificationSwitch.isOn
++            tableView.reloadRows(at: noteSectionCellIndexes, with: .automatic)
+         default:
+             break
+         }
+@@ -1111,8 +1115,10 @@ extension DossierSubscriptionEditorViewController: UITableViewDataSource, UITabl
+             return selectedPersonalization.formatType == DossierExportType.pdf.rawValue ? 44 : 0
+         case .allowUnsubscribe:
+             return hasOtherRecipients() ? 44 : 0
++        case .noteTitle:
++            return editingSubscription.isSnapshotSubscription && (!editingSubscription.emailNotification || !hasSubscibeEmailPrivilege) ? 0 : 44
+         case .note:
+-            return max(44, noteField.intrinsicContentSize.height)
++            return editingSubscription.isSnapshotSubscription && (!editingSubscription.emailNotification || !hasSubscibeEmailPrivilege) ? 0 : max(44, noteField.intrinsicContentSize.height)
+         case .useRecipientTimezone:
+             return FeatureFlagsImpl().useRecipientTimezone.isEnabled(forProject: currentProjectInfo) ? 44 : 0
+         case .emailNotification:
+diff --git a/production/Mobile_Client/iOS/MicroStrategyMobileSDK/UI/Dossier/Model/Subscription/DossierSubscription.swift b/production/Mobile_Client/iOS/MicroStrategyMobileSDK/UI/Dossier/Model/Subscription/DossierSubscription.swift
+index 5eed4471e43..5329d01a811 100644
+--- a/production/Mobile_Client/iOS/MicroStrategyMobileSDK/UI/Dossier/Model/Subscription/DossierSubscription.swift
++++ b/production/Mobile_Client/iOS/MicroStrategyMobileSDK/UI/Dossier/Model/Subscription/DossierSubscription.swift
+@@ -579,8 +579,13 @@ class DossierSubscription {
+         allowDeliveryChanges = json[DossierSubscriptionJSONKey.allowDeliveryChanges] as? Bool ?? false
+         allowPersonalizationChanges = json[DossierSubscriptionJSONKey.allowPersonalizationChanges] as? Bool ?? false
+         allowUnsubscribe = json[DossierSubscriptionJSONKey.allowUnsubscribe] as? Bool ?? true
+-        // notSendEmail is the inverse of emailNotification; default to false (email ON) when absent
+-        if let notSendEmail = json[DossierSubscriptionJSONKey.notSendEmail] as? Bool {
++        // notSendEmail is nested inside delivery.email per the API contract;
++        // also check top-level for backward compatibility
++        if let deliveryDict = json[DossierSubscriptionJSONKey.delivery] as? JSONDictionary,
++           let emailDict = deliveryDict[DossierSubscriptionJSONKey.email] as? JSONDictionary,
++           let notSendEmail = emailDict[DossierSubscriptionJSONKey.notSendEmail] as? Bool {
++            emailNotification = !notSendEmail
++        } else if let notSendEmail = json[DossierSubscriptionJSONKey.notSendEmail] as? Bool {
+             emailNotification = !notSendEmail
+         }
+         sendNow = json[DossierSubscriptionJSONKey.sendNow] as? Bool ?? false
+@@ -670,7 +675,6 @@ class DossierSubscription {
+         jsonDict[DossierSubscriptionJSONKey.multipleContents] = multipleContents
+         jsonDict[DossierSubscriptionJSONKey.contents] = contents.map({ $0.getJSON() })
+         jsonDict[DossierSubscriptionJSONKey.allowUnsubscribe] = allowUnsubscribe
+-        jsonDict[DossierSubscriptionJSONKey.notSendEmail] = !emailNotification
+ 
+         // owner info
+         var ownerJSON = JSONDictionary()
+@@ -683,7 +687,13 @@ class DossierSubscription {
+ 
+         jsonDict[DossierSubscriptionJSONKey.recipients] = recipients.map({ $0.getJSON() })
+ 
+-        jsonDict[DossierSubscriptionJSONKey.delivery] = delivery.getJSON()
++        // notSendEmail belongs inside delivery.email per the API contract
++        var deliveryJSON = delivery.getJSON()
++        if var emailJSON = deliveryJSON[DossierSubscriptionJSONKey.email] as? JSONDictionary {
++            emailJSON[DossierSubscriptionJSONKey.notSendEmail] = !emailNotification
++            deliveryJSON[DossierSubscriptionJSONKey.email] = emailJSON
++        }
++        jsonDict[DossierSubscriptionJSONKey.delivery] = deliveryJSON
+         jsonDict[DossierSubscriptionJSONKey.sendNow] = sendNow
+ 
+         return jsonDict

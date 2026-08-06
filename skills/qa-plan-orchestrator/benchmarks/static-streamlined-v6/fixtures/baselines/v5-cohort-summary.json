@@ -1,0 +1,75 @@
+{
+  "experiment_id": "qpo-dynamic-boilerplate-v5",
+  "feature": "BCIN-8194",
+  "source_snapshot_sha256": "494820dc299a3c01c3e8eb83c2763b0c89fc02c98fb65b392d1132f45ebe00d0",
+  "template_sha256": "7900a598e3ad481ff778be8ead61808513fa5a460f6db3741b28cf2ab1f8e3a2",
+  "official_score_status": "unscored",
+  "reason": "BCIN-8194 golden obligations are not human-approved",
+  "cohort": {
+    "trial_count": 3,
+    "all_passed": true,
+    "token_sources": {
+      "estimated": 3
+    },
+    "metrics": {
+      "weighted_retention": { "median": 0.7211538461538461, "min": 0.7115384615384616, "max": 0.7843137254901961 },
+      "full": { "median": 29, "min": 27, "max": 31 },
+      "partial": { "median": 18, "min": 17, "max": 20 },
+      "missing": { "median": 5, "min": 2, "max": 6 },
+      "skipped": { "median": 1, "min": 1, "max": 2 },
+      "wall_clock_ms": { "median": 1862675, "min": 1806675, "max": 2499758 },
+      "calls_used": { "median": 4, "min": 4, "max": 4 },
+      "tokens_total": { "median": 31597, "min": 28941, "max": 38510 }
+    }
+  },
+  "trials": [
+    {
+      "trial_id": "v5-repeat-1",
+      "scenarios": 58,
+      "priorities": { "P0": 14, "P1": 35, "P2": 7, "P3": 2 },
+      "full": 31,
+      "partial": 18,
+      "missing": 2,
+      "skipped": 2,
+      "weighted_retention": 0.7843137254901961,
+      "wall_clock_ms": 1806675,
+      "calls_used": 4,
+      "tokens_total": 31597,
+      "token_source": "estimated",
+      "unmeasured_calls": 0,
+      "target_passed": true
+    },
+    {
+      "trial_id": "v5-repeat-2",
+      "scenarios": 45,
+      "priorities": { "P0": 1, "P1": 27, "P2": 17, "P3": 0 },
+      "full": 29,
+      "partial": 17,
+      "missing": 6,
+      "skipped": 1,
+      "weighted_retention": 0.7211538461538461,
+      "wall_clock_ms": 2499758,
+      "calls_used": 4,
+      "tokens_total": 38510,
+      "token_source": "estimated",
+      "unmeasured_calls": 0,
+      "target_passed": true
+    },
+    {
+      "trial_id": "v5-repeat-3",
+      "scenarios": 44,
+      "priorities": { "P0": 4, "P1": 23, "P2": 17, "P3": 0 },
+      "full": 27,
+      "partial": 20,
+      "missing": 5,
+      "skipped": 1,
+      "weighted_retention": 0.7115384615384616,
+      "wall_clock_ms": 1862675,
+      "calls_used": 4,
+      "tokens_total": 28941,
+      "token_source": "estimated",
+      "unmeasured_calls": 0,
+      "target_passed": true
+    }
+  ]
+}

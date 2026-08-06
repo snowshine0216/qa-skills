@@ -1,0 +1,106 @@
+{
+  "matrix_registry_version": 1,
+  "rows": [
+    {
+      "id": "model-state-transition",
+      "expansion_mode": "declared_tuples",
+      "allowed_source_families": ["jira", "github"],
+      "source_gap_is_blocking": true,
+      "required_values": { "action": ["SET_SNAPSHOT_TYPE", "toggle_email_notification", "default_report_delivery"], "from_state": ["Email", "notification-enabled", "Snapshot"], "to_state": ["Snapshot", "notification-disabled", "Email"], "obsolete_state_cleanup": ["notificationEnabled deleted", "Note hidden", "Snapshot default removed"] },
+      "required_tuples": [
+        { "action": "SET_SNAPSHOT_TYPE", "from_state": "Email", "to_state": "Snapshot", "obsolete_state_cleanup": "notificationEnabled deleted", "source_anchors": [{ "family": "github", "path": "context/github_diff_BCIN-8194.md", "locator": "PR-23849" }] },
+        { "action": "toggle_email_notification", "from_state": "notification-enabled", "to_state": "notification-disabled", "obsolete_state_cleanup": "Note hidden", "source_anchors": [{ "family": "github", "path": "context/github_diff_BCIN-8194.md", "locator": "PR-2972" }] },
+        { "action": "default_report_delivery", "from_state": "Snapshot", "to_state": "Email", "obsolete_state_cleanup": "Snapshot default removed", "source_anchors": [{ "family": "jira", "path": "context/jira_issue_BCIN-8194.md", "locator": "BCIN-9138" }] }
+      ]
+    },
+    {
+      "id": "deployment-family",
+      "expansion_mode": "cartesian",
+      "allowed_source_families": ["confluence", "wiki"],
+      "source_gap_is_blocking": true,
+      "required_values": { "family": ["VMWare internal testing/container", "MEP OnPrem", "MCE VM", "MCE container", "CMC container", "MCG FedRAMP container"], "dimension": ["identity", "routing", "configuration", "data", "delivery", "reopen"] },
+      "source_anchors": [{ "family": "confluence", "path": "context/confluence_design_BCIN-8194.md", "locator": "§2.2 Support" }]
+    },
+    {
+      "id": "history-list-compatibility",
+      "expansion_mode": "declared_tuples",
+      "allowed_source_families": ["confluence", "wiki", "github"],
+      "source_gap_is_blocking": true,
+      "required_values": { "surface": ["Web", "Library", "Workstation"], "content": ["Report", "Dashboard", "Intelligence Cube"], "notification": ["email", "none"], "serialization": ["HISTORY_LIST", "HTML", "email.sendContentAs=LibrarySnapshot"], "privilege": ["Web Subscribe to History List", "Use Distribution Services", "email-subscription privilege"], "version": ["11.3.4"] },
+      "required_tuples": [
+        { "surface": "Web", "content": "Report", "notification": "email", "serialization": "HISTORY_LIST", "privilege": "Web Subscribe to History List", "version": "11.3.4", "source_anchors": [{ "family": "wiki", "path": "context/wiki_knowledge_BCIN-8194.md", "locator": "history-list-create-privileges" }] },
+        { "surface": "Library", "content": "Dashboard", "notification": "none", "serialization": "email.sendContentAs=LibrarySnapshot", "privilege": "email-subscription privilege", "version": "11.3.4", "source_anchors": [{ "family": "confluence", "path": "context/confluence_design_BCIN-8194.md", "locator": "§3.1.1 Web Library" }] },
+        { "surface": "Workstation", "content": "Intelligence Cube", "notification": "email", "serialization": "HTML", "privilege": "Use Distribution Services", "version": "11.3.4", "source_anchors": [{ "family": "wiki", "path": "context/wiki_knowledge_BCIN-8194.md", "locator": "history-list-content-type-workstation" }] }
+      ]
+    },
+    {
+      "id": "exact-version-boundary",
+      "expansion_mode": "paired_boundary",
+      "allowed_source_families": ["confluence", "wiki"],
+      "source_gap_is_blocking": true,
+      "required_values": { "boundary": ["11.3.4"], "position": ["immediately-below", "at-boundary", "supported-above"] },
+      "boundaries": [{ "value": "11.3.4", "source_anchors": [{ "family": "wiki", "path": "context/wiki_knowledge_BCIN-8194.md", "locator": "history-list-version-gate" }] }]
+    },
+    {
+      "id": "locale-ui-state",
+      "expansion_mode": "locale_ui_state",
+      "allowed_source_families": ["github", "figma", "confluence"],
+      "source_gap_is_blocking": true,
+      "required_values": { "surface": ["Workstation", "iOS", "Android"], "shipped_locale": [], "ui_state": ["create", "edit", "list", "detail", "filter", "disabled", "error"], "fallback_pairs": [] },
+      "blocking_source_gaps": [
+        {
+          "id": "locale-shipped-and-fallback-manifest",
+          "reason": "Frozen translated-resource diffs do not provide a committed changed-resource manifest that maps locale slots to the complete shipped-locale and fallback inventory.",
+          "required_values": ["shipped_locale", "fallback_pairs"],
+          "source_anchors": [
+            { "family": "github", "path": "context/github_raw_diff_BCIN-8194/PR-16262.patch", "locator": "WORKSTATION_DS/Strings.fdb" },
+            { "family": "github", "path": "context/github_raw_diff_BCIN-8194/PR-16224.patch", "locator": "IOS_DOSSIER/Strings.fdb" },
+            { "family": "github", "path": "context/github_raw_diff_BCIN-8194/PR-16244.patch", "locator": "ANDROID_DOSSIER/Strings.fdb" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "biweb-saved-variant",
+      "expansion_mode": "cartesian",
+      "allowed_source_families": ["jira", "confluence", "github"],
+      "source_gap_is_blocking": true,
+      "required_values": { "notification": ["on", "off"], "action": ["save", "execute", "open-result"] },
+      "source_anchors": [{ "family": "github", "path": "context/github_diff_BCIN-8194.md", "locator": "PR-33402" }]
+    },
+    {
+      "id": "empty-list-lifecycle",
+      "expansion_mode": "ordered_sequence",
+      "allowed_source_families": ["jira", "figma", "github"],
+      "source_gap_is_blocking": true,
+      "required_values": { "lifecycle": ["empty-before", "create", "re-render", "persisted-after"] },
+      "source_anchors": [{ "family": "figma", "path": "context/figma_metadata_BCIN-8194.md", "locator": "Visible UX Flows and States" }]
+    },
+    {
+      "id": "documentation-reconciliation",
+      "expansion_mode": "declared_tuples",
+      "allowed_source_families": ["jira", "confluence"],
+      "source_gap_is_blocking": true,
+      "required_values": { "documented_surface": ["Workstation", "WorkstationWeb"], "snapshot_outcome": ["documented", "reconciled"], "notification_outcome": ["documented", "reconciled"] },
+      "required_tuples": [
+        { "documented_surface": "Workstation", "snapshot_outcome": "documented", "notification_outcome": "reconciled", "source_anchors": [{ "family": "jira", "path": "context/jira_issue_BCIN-8194.md", "locator": "2026-08-03" }] },
+        { "documented_surface": "WorkstationWeb", "snapshot_outcome": "reconciled", "notification_outcome": "documented", "source_anchors": [{ "family": "jira", "path": "context/jira_issue_BCIN-8194.md", "locator": "2026-08-03" }] }
+      ]
+    },
+    {
+      "id": "owner-bound-release-gate",
+      "expansion_mode": "cartesian",
+      "allowed_source_families": ["xf", "wiki"],
+      "source_gap_is_blocking": true,
+      "required_values": { "gate": ["security", "recovery", "scalability", "compliance", "accessibility"], "binding": ["owner", "evidence", "terminal-status"] },
+      "blocking_source_gaps": [
+        {
+          "id": "owner-bound-release-evidence",
+          "reason": "The frozen XF reservoir is explicitly empty, so no owner, evidence, or terminal-status release-gate coordinates are grounded.",
+          "required_values": ["gate", "binding"],
+          "source_anchors": [{ "family": "xf", "path": "xf_audit.json", "locator": "\"reservoir_status\": \"empty\"" }]
+        }
+      ]
+    }
+  ]
+}

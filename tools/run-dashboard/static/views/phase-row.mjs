@@ -87,6 +87,9 @@ const phaseNotices = (ctx, run, phase, notes, onAnnotate) => [
   phase.disposition === 'not_run' ? el(ctx, 'div', { cls: 'callout' }, [
     el(ctx, 'b', { text: 'Not run is not a failure. ' }), phase.not_run_reason,
   ]) : null,
+  phase.disposition === 'not_reserved' ? el(ctx, 'div', { cls: 'callout' }, [
+    el(ctx, 'b', { text: 'Not reserved. ' }), phase.not_reserved_reason,
+  ]) : null,
   recoveryNotice(ctx, phase),
   phase.return_resolution ? el(ctx, 'div', { cls: 'callout' }, [
     el(ctx, 'b', { text: 'Return request resolved. ' }),

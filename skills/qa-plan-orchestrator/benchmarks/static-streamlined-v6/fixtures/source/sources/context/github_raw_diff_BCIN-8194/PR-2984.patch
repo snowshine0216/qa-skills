@@ -1,0 +1,152 @@
+From 5db72459a085be7baca1f58bf586754123ef0149 Mon Sep 17 00:00:00 2001
+From: miyan_mstr <miyan@microstrategy.com>
+Date: Fri, 17 Jul 2026 09:48:49 +0800
+Subject: [PATCH 1/2] BCDA-10608; handle no send email case, privilege should
+ be
+
+---
+ .../FeatureRegression/T131_Bookmark/BookmarkDelete.swift       | 1 +
+ .../FeatureRegression/T131_BookmarkCache/BC03AutoRefresh.swift | 1 +
+ .../T296SchedulePrecache03BladeEror.swift                      | 2 +-
+ .../iOS/DossierUITests/Utils/ObjectClass/BookmarkPanel.swift   | 2 +-
+ .../Utils/ObjectClass/CollaborationDiscussion.swift            | 1 +
+ .../Subscription/DossierSubscriptionEditorViewController.swift | 3 +++
+ .../Controller/DossierLibraryFullSearchViewController.swift    | 2 +-
+ .../iOS/MicroStrategyMobileSDK/Utils/Common/FeatureFlags.swift | 2 +-
+ 8 files changed, 10 insertions(+), 4 deletions(-)
+
+diff --git a/production/Mobile_Client/iOS/DossierUITests/TestSuites/FeatureRegression/T131_Bookmark/BookmarkDelete.swift b/production/Mobile_Client/iOS/DossierUITests/TestSuites/FeatureRegression/T131_Bookmark/BookmarkDelete.swift
+index 9880a5a247e..08f4faf6b7b 100644
+--- a/production/Mobile_Client/iOS/DossierUITests/TestSuites/FeatureRegression/T131_Bookmark/BookmarkDelete.swift
++++ b/production/Mobile_Client/iOS/DossierUITests/TestSuites/FeatureRegression/T131_Bookmark/BookmarkDelete.swift
+@@ -50,6 +50,7 @@ class BookmarkDelete: LibraryBaseXCTest {
+         // Apply bookmark and multiple select
+         BookmarkPanel.applyBookmark("Bookmark 3")
+         BookmarkPanel.deleteMultipleBookmarks(names: ["Bookmark 1", "Bookmark 3", "Bookmark 4"], test: self)
++        sleep(1) // wait loading disapper
+         writeScreenshotLog(.tap, "Delete Multiple Bookmarks", "\(screenshotInfo)+05_Delete3Bookmarks", element: bookmarkPanel)
+         BookmarkPanel.close()
+         ToolUtils.verifyNotExist(app.navigationBars.staticTexts["  Bookmark 3"], test: self)
+diff --git a/production/Mobile_Client/iOS/DossierUITests/TestSuites/FeatureRegression/T131_BookmarkCache/BC03AutoRefresh.swift b/production/Mobile_Client/iOS/DossierUITests/TestSuites/FeatureRegression/T131_BookmarkCache/BC03AutoRefresh.swift
+index 821bbd9de58..fd9e49fba3a 100644
+--- a/production/Mobile_Client/iOS/DossierUITests/TestSuites/FeatureRegression/T131_BookmarkCache/BC03AutoRefresh.swift
++++ b/production/Mobile_Client/iOS/DossierUITests/TestSuites/FeatureRegression/T131_BookmarkCache/BC03AutoRefresh.swift
+@@ -46,6 +46,7 @@ class BC03AutoRefresh: LibraryBaseXCTest {
+         Dossier.browseIn(bookmarkCacheDossierName, reset: false, test: self)
+         Dossier.waitForValidationComplete()
+         BookmarkPanel.applyBookmark("bookmark 1")
++        sleep(1)
+         writeScreenshotLog(.tap, "Open and apply bookmark 1", "\(screenshotInfo)+02Open in main app and apply bookmark 1")
+ 
+         BookmarkPanel.applyBookmark("bookmark 2")
+diff --git a/production/Mobile_Client/iOS/DossierUITests/TestSuites/FeatureRegression/T296_SchedulePrecache/T296SchedulePrecache03BladeEror.swift b/production/Mobile_Client/iOS/DossierUITests/TestSuites/FeatureRegression/T296_SchedulePrecache/T296SchedulePrecache03BladeEror.swift
+index 8ec61807cd6..a3aaf2cb7a4 100644
+--- a/production/Mobile_Client/iOS/DossierUITests/TestSuites/FeatureRegression/T296_SchedulePrecache/T296SchedulePrecache03BladeEror.swift
++++ b/production/Mobile_Client/iOS/DossierUITests/TestSuites/FeatureRegression/T296_SchedulePrecache/T296SchedulePrecache03BladeEror.swift
+@@ -7,7 +7,7 @@
+ //
+ 
+ import XCTest
+-let schedulePrecacheScreenShotFolder = "T296_SchedulePrecache"
++let schedulePrecacheScreenShotFolder = ToolUtils.screenshotInfo("T296_SchedulePrecache")
+ 
+ final class T296SchedulePrecache03BladeEror: LibraryBaseXCTest, T421BookmarkBladeUtils {
+ 
+diff --git a/production/Mobile_Client/iOS/DossierUITests/Utils/ObjectClass/BookmarkPanel.swift b/production/Mobile_Client/iOS/DossierUITests/Utils/ObjectClass/BookmarkPanel.swift
+index b17a51a8ff5..83612a0f0fb 100644
+--- a/production/Mobile_Client/iOS/DossierUITests/Utils/ObjectClass/BookmarkPanel.swift
++++ b/production/Mobile_Client/iOS/DossierUITests/Utils/ObjectClass/BookmarkPanel.swift
+@@ -354,7 +354,7 @@ open class BookmarkPanel: ToolUtils {
+                 _ = app.buttons[addNewBtnLabel].firstMatch.waitForExistence(timeout: 10) // wait for getting bookmark list
+             }
+             if #available(iOS 26.0, *) {
+-                return app.otherElements["PopoverDismissRegion"].firstMatch.exists
++                return app.otherElements["PopoverDismissRegion"].firstMatch.exists || app.navigationBars["Bookmarks"].firstMatch.exists
+             } else {
+                 return app.navigationBars["MicroStrategyMobileSDK.DossierBookmarksView"].firstMatch.waitForExistence(timeout: 3)
+             }
+diff --git a/production/Mobile_Client/iOS/DossierUITests/Utils/ObjectClass/CollaborationDiscussion.swift b/production/Mobile_Client/iOS/DossierUITests/Utils/ObjectClass/CollaborationDiscussion.swift
+index d99ce0fa003..7afa145b3a5 100644
+--- a/production/Mobile_Client/iOS/DossierUITests/Utils/ObjectClass/CollaborationDiscussion.swift
++++ b/production/Mobile_Client/iOS/DossierUITests/Utils/ObjectClass/CollaborationDiscussion.swift
+@@ -367,6 +367,7 @@ class CollaborationDiscussion: CollaborationPanel {
+ 
+     open class func tapMentionButton() {
+         getDiscussionPanel().buttons["@"].tap()
++        waitElementDisappear(app.cells.staticTexts["Loading users..."].firstMatch, timeOut: 120)
+         TimeUtils.testSleep(#function, 2) // sleep to load initial results
+     }
+ 
+diff --git a/production/Mobile_Client/iOS/MicroStrategyMobileSDK/UI/Dossier/Controller/Subscription/DossierSubscriptionEditorViewController.swift b/production/Mobile_Client/iOS/MicroStrategyMobileSDK/UI/Dossier/Controller/Subscription/DossierSubscriptionEditorViewController.swift
+index 78587f92213..b7847208b0c 100644
+--- a/production/Mobile_Client/iOS/MicroStrategyMobileSDK/UI/Dossier/Controller/Subscription/DossierSubscriptionEditorViewController.swift
++++ b/production/Mobile_Client/iOS/MicroStrategyMobileSDK/UI/Dossier/Controller/Subscription/DossierSubscriptionEditorViewController.swift
+@@ -722,6 +722,9 @@ class DossierSubscriptionEditorViewController: UIViewController {
+                                                                                     : newBookmarkState.bookmark.name)
+         }
+ 
++        if !hasSubscibeEmailPrivilege {
++            subscription.emailNotification = false
++        }
+         DossierSubscriptionManager.shared.createOrUpdateSubscription(subscription, newBookmarkName: shouldCreateBookmark ? newBookmarkState?.bookmark.name : nil)
+ 
+         dismiss()
+diff --git a/production/Mobile_Client/iOS/MicroStrategyMobileSDK/UI/Dossier/View/Controller/DossierLibraryFullSearchViewController.swift b/production/Mobile_Client/iOS/MicroStrategyMobileSDK/UI/Dossier/View/Controller/DossierLibraryFullSearchViewController.swift
+index bd5fd06b84d..51ac48303b1 100644
+--- a/production/Mobile_Client/iOS/MicroStrategyMobileSDK/UI/Dossier/View/Controller/DossierLibraryFullSearchViewController.swift
++++ b/production/Mobile_Client/iOS/MicroStrategyMobileSDK/UI/Dossier/View/Controller/DossierLibraryFullSearchViewController.swift
+@@ -918,7 +918,7 @@ class DossierLibraryFullSearchViewController: UIViewController, DossierThemeCont
+         presented.popoverPresentationController?.sourceView = sender
+         presented.popoverPresentationController?.permittedArrowDirections = .up
+         presented.popoverPresentationController?.popoverBackgroundViewClass = DossierPopoverBackgroundView.self
+-        
++
+         if let buttonItem, FeatureLiquidGlass.enabled {
+             presented.popoverPresentationController?.sourceView = nil
+             presented.popoverPresentationController?.sourceItem = buttonItem
+diff --git a/production/Mobile_Client/iOS/MicroStrategyMobileSDK/Utils/Common/FeatureFlags.swift b/production/Mobile_Client/iOS/MicroStrategyMobileSDK/Utils/Common/FeatureFlags.swift
+index 6f8ba480777..9875abcbba5 100644
+--- a/production/Mobile_Client/iOS/MicroStrategyMobileSDK/Utils/Common/FeatureFlags.swift
++++ b/production/Mobile_Client/iOS/MicroStrategyMobileSDK/Utils/Common/FeatureFlags.swift
+@@ -41,7 +41,7 @@ public class FeatureFlagsImpl: NSObject, FeatureFlags {
+     @objc public func docAsHomeShowResetEnabled() -> Bool {
+         return activeWebServer?.isDocAsHomeShowResetEnabled ?? false
+     }
+-    
++
+     @objc public func gridTableEnabled() -> Bool {
+         return FeatureGridTable.isEnabled()
+     }
+
+From ff900fa529de9521d76a0be113b37a5819ab4f52 Mon Sep 17 00:00:00 2001
+From: miyan_mstr <miyan@microstrategy.com>
+Date: Fri, 17 Jul 2026 09:54:00 +0800
+Subject: [PATCH 2/2] BCDA-10608; update
+
+---
+ .../DossierSubscriptionEditorViewController.swift            | 5 +----
+ 1 file changed, 1 insertion(+), 4 deletions(-)
+
+diff --git a/production/Mobile_Client/iOS/MicroStrategyMobileSDK/UI/Dossier/Controller/Subscription/DossierSubscriptionEditorViewController.swift b/production/Mobile_Client/iOS/MicroStrategyMobileSDK/UI/Dossier/Controller/Subscription/DossierSubscriptionEditorViewController.swift
+index b7847208b0c..7e364e02138 100644
+--- a/production/Mobile_Client/iOS/MicroStrategyMobileSDK/UI/Dossier/Controller/Subscription/DossierSubscriptionEditorViewController.swift
++++ b/production/Mobile_Client/iOS/MicroStrategyMobileSDK/UI/Dossier/Controller/Subscription/DossierSubscriptionEditorViewController.swift
+@@ -722,9 +722,6 @@ class DossierSubscriptionEditorViewController: UIViewController {
+                                                                                     : newBookmarkState.bookmark.name)
+         }
+ 
+-        if !hasSubscibeEmailPrivilege {
+-            subscription.emailNotification = false
+-        }
+         DossierSubscriptionManager.shared.createOrUpdateSubscription(subscription, newBookmarkName: shouldCreateBookmark ? newBookmarkState?.bookmark.name : nil)
+ 
+         dismiss()
+@@ -855,7 +852,7 @@ class DossierSubscriptionEditorViewController: UIViewController {
+         editingSubscription.sendNow = sendNowSwitch.isOn
+ 
+         // email notification
+-        editingSubscription.emailNotification = emailNotificationSwitch.isOn
++        editingSubscription.emailNotification = hasSubscibeEmailPrivilege && emailNotificationSwitch.isOn
+ 
+         // recipients
+         editingSubscription.recipients = selectedRecipients

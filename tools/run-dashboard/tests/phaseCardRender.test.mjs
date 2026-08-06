@@ -237,6 +237,26 @@ describe('workflow state is legible on the run card', () => {
     expect(text()).toContain('119')
     expect(text()).toContain('manual evidence remains')
   })
+
+  it('shows experiment identity, frozen source digest, workflow, and truthful budget usage', () => {
+    const experimentRun = {
+      ...run,
+      experiment: {
+        experiment_id: 'qpo-ablation-v4', arm_id: 'dynamic-lt5', trial_id: 'smoke-1',
+        source_snapshot_sha256: 'c'.repeat(64), workflow_id: 'adaptive-gated-v1',
+        template_sha256: 'd'.repeat(64),
+        subagent_budget: 4, subagent_calls_used: 3,
+      },
+    }
+    const experimentText = win.runRecordCard(experimentRun, 'on_disk').textContent
+    expect(experimentText).toContain('qpo-ablation-v4')
+    expect(experimentText).toContain('dynamic-lt5')
+    expect(experimentText).toContain('smoke-1')
+    expect(experimentText).toContain('c'.repeat(64))
+    expect(experimentText).toContain('d'.repeat(64))
+    expect(experimentText).toContain('adaptive-gated-v1')
+    expect(experimentText).toContain('3 / 4')
+  })
 })
 
 describe('failed step details are rendered as failures', () => {

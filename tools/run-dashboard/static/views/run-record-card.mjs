@@ -69,11 +69,29 @@ const diagnosticRows = (ctx, run) => {
   ]
 }
 
+const experimentRows = (ctx, run) => {
+  const experiment = run.experiment || null
+  if (!experiment) return []
+  const budget = Number.isInteger(experiment.subagent_budget)
+    ? `${Number.isInteger(experiment.subagent_calls_used) ? experiment.subagent_calls_used : '?'} / ${experiment.subagent_budget}`
+    : null
+  return [
+    ...recordRow(ctx, 'experiment', experiment.experiment_id),
+    ...recordRow(ctx, 'arm', experiment.arm_id),
+    ...recordRow(ctx, 'trial', experiment.trial_id),
+    ...recordRow(ctx, 'source snapshot sha256', experiment.source_snapshot_sha256),
+    ...recordRow(ctx, 'template sha256', experiment.template_sha256),
+    ...recordRow(ctx, 'workflow', experiment.workflow_id),
+    ...recordRow(ctx, 'subagent calls', budget),
+  ]
+}
+
 export function runRecordCard(ctx, run, source) {
   const rows = [
     ...unreadableRows(ctx, run),
     ...workflowRows(ctx, run),
     ...identityRows(ctx, run),
+    ...experimentRows(ctx, run),
     ...diagnosticRows(ctx, run),
   ]
   return el(ctx, 'div', { cls: 'card' }, [

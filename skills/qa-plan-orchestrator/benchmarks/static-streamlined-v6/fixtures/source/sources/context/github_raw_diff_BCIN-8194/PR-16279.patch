@@ -1,0 +1,36 @@
+From f71be54d449ab9aa6fe128dd4df21cb16ae2e12c Mon Sep 17 00:00:00 2001
+From: miyan_mstr <miyan@strategy.com>
+Date: Mon, 20 Jul 2026 13:53:57 +0800
+Subject: [PATCH] BCDA-10608; should be in uppercase
+
+---
+ IOS_DOSSIER/Statuses.fdb | 2 +-
+ IOS_DOSSIER/Strings.fdb  | 2 +-
+ 2 files changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/IOS_DOSSIER/Statuses.fdb b/IOS_DOSSIER/Statuses.fdb
+index 8788d45c91..73236f6688 100644
+--- a/IOS_DOSSIER/Statuses.fdb
++++ b/IOS_DOSSIER/Statuses.fdb
+@@ -54342,7 +54342,7 @@ $Statuses={
+     ],
+     [
+       2718,
+-      'Email_Notification',
++      'EMAIL_NOTIFICATION',
+       100,
+       88,
+       88,
+diff --git a/IOS_DOSSIER/Strings.fdb b/IOS_DOSSIER/Strings.fdb
+index 097b6e682f..6d7820adb6 100644
+--- a/IOS_DOSSIER/Strings.fdb
++++ b/IOS_DOSSIER/Strings.fdb
+@@ -56828,7 +56828,7 @@ Previous only viz support filter summay. Its title is "VIEW_FIlter", namely "VIE
+     ],
+     [
+       2718,
+-      'Email_Notification',
++      'EMAIL_NOTIFICATION',
+       'Title;Title for enable or disable email notifications switch;https://microstrategy.atlassian.net/wiki/spaces/TECCLIENTSMOBILECTCiOSANA/pages/6479675735/iOS+part+of+BCIN-8194+-+Allow+to+create+snapshot+subscriptions+with+the+option+to+enable+or+disable+email+notifications;BCDA-10608;miyan_mstr',
+       'Email Notification',
+       'E-mailmelding',
