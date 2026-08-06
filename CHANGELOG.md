@@ -1,3 +1,10 @@
+## [0.16.31.0] - 2026-08-06
+
+### Added
+
+- **Phase 5a review-seed workflow wiring.** Sticky `FQPO_PHASE5A_REVIEW_SEED` / `phase5a_review_seed_enabled`, seed creation after artifact-producing prepasses, hydration gate before refactor, persisted hydrated-notes SHA, and post-refactor byte-equality before existing semantic validators.
+- **Phase 5a seed resume safety.** Archive-before-reuse for partial seed/triad states, I/O digest-invalid detection against current inputs, and explicit seed archival (`includePhase5aSeeds`) without placing seed keys on generic `reviewRoundPaths`.
+
 ## [0.16.30.0] - 2026-08-06
 
 ### Added

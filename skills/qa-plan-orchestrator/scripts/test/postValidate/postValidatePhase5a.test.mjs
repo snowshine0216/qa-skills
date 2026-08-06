@@ -478,3 +478,76 @@ describe('postValidatePhase5a — no-diff gate baselines on the phase\'s own inp
     expect(String(caught?.message ?? '')).not.toContain('phase5a-no-diff')
   })
 })
+
+describe('postValidatePhase5a — seed evidence byte equality and semantic separation', () => {
+  let runDir
+  afterEach(() => {
+    if (runDir) { rmSync(runDir, { recursive: true, force: true }); runDir = undefined }
+  })
+
+  it('fails PHASE5A_REVIEW_EVIDENCE_CHANGED when review notes bytes drift after refactor', async () => {
+    const featureId = 'TEST-5A-SEED-BYTE'
+    runDir = mkdtempSync(join(tmpdir(), 'phase5a-seed-byte-'))
+    mkdirSync(join(runDir, 'context'), { recursive: true })
+    mkdirSync(join(runDir, 'drafts'), { recursive: true })
+    mkdirSync(join(runDir, 'seeds'), { recursive: true })
+    writeFileSync(join(runDir, 'drafts', 'qa_plan_phase4b_r1.md'), TWO_SCENARIOS)
+    writeFileSync(join(runDir, 'drafts', 'qa_plan_phase5a_r1.md'), TWO_SCENARIOS.replace('step alpha', 'step alpha revised'))
+    const notesPath = join(runDir, 'context', `review_notes_${featureId}_phase5a_r1.md`)
+    const notes = '# notes\n'
+    writeFileSync(notesPath, notes)
+    writeFileSync(join(runDir, 'context', `review_delta_${featureId}_phase5a_r1.md`), REVIEW_DELTA_RETURN)
+    writeFileSync(join(runDir, 'seeds', 'phase5a_review_r1.json'), JSON.stringify({
+      schema_version: '1',
+      ordered_identities: [],
+      input_hashes: {},
+      generator_digest: 'abc',
+      seed_digest: '0'.repeat(64),
+    }))
+    writeFileSync(join(runDir, 'seeds', 'phase5a_review_r1.state.json'), JSON.stringify({
+      seed_digest: '0'.repeat(64),
+      hydrated_review_notes_sha256: 'deadbeef',
+      seed_schema_version: '1',
+    }))
+    writeFileSync(join(runDir, 'task.json'), JSON.stringify({
+      feature_id: featureId,
+      phase5a_review_seed_enabled: true,
+    }, null, 2))
+
+    let caught = null
+    try {
+      await postValidatePhase5a(featureId, runDir, await loadState(featureId, runDir))
+    } catch (err) {
+      caught = err
+    }
+    expect(caught?.code || String(caught?.message)).toMatch(/PHASE5A_REVIEW_EVIDENCE_CHANGED/)
+  })
+
+  it('still fails coverage-preservation for a complete but false clarified claim', async () => {
+    const featureId = 'TEST-5A-FALSE-CLARIFIED'
+    runDir = mkdtempSync(join(tmpdir(), 'phase5a-false-clarified-'))
+    mkdirSync(join(runDir, 'context'), { recursive: true })
+    mkdirSync(join(runDir, 'drafts'), { recursive: true })
+    writeFileSync(join(runDir, 'drafts', 'qa_plan_phase4b_r1.md'), TWO_SCENARIOS)
+    writeFileSync(join(runDir, 'drafts', 'qa_plan_phase5a_r1.md'), ONE_SCENARIO_SILENTLY_DROPPED)
+    const notes = [
+      '## Coverage Preservation Audit',
+      '| rendered_plan_path | prior_round_status | current_round_status | evidence_source | disposition | reason |',
+      '| --- | --- | --- | --- | --- | --- |',
+      '| Sorting > Ascending > scenario alpha | present | preserved | draft | pass | kept |',
+      '| Sorting > Ascending > scenario beta | present | clarified | draft | pass | falsely claims clarification |',
+      '',
+    ].join('\n')
+    writeFileSync(join(runDir, 'context', `review_notes_${featureId}_phase5a_r1.md`), notes)
+    writeFileSync(join(runDir, 'context', `review_delta_${featureId}_phase5a_r1.md`), REVIEW_DELTA_RETURN)
+    writeFileSync(join(runDir, 'task.json'), JSON.stringify({ feature_id: featureId }, null, 2))
+
+    let caught = null
+    try {
+      await postValidatePhase5a(featureId, runDir, await loadState(featureId, runDir))
+    } catch (err) {
+      caught = err
+    }
+    expect(String(caught?.message ?? '')).toMatch(/clarified|Coverage Preservation|does not preserve/i)
+  })
+})

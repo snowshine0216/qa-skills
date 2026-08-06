@@ -200,3 +200,26 @@ describe('formatStructuredHalt (runPhase.mjs:2178) — exact internal field orde
     expect(block.split('\n')).toEqual(['HALT_REASON: unknown', 'PHASE: unknown'])
   })
 })
+
+describe('FQPO_PHASE5A_REVIEW_SEED sticky stamp (Stage 3)', () => {
+  it('stamps phase5a_review_seed_enabled once and ignores later env flips on resume', async () => {
+    const { nextPhase5aReviewSeedStamp, phase5aReviewSeedContradictsEnv } = await import(
+      '../lib/promptDrafting/phase5aReviewSeedEnv.mjs'
+    )
+    let task = {}
+    task.phase5a_review_seed_enabled = nextPhase5aReviewSeedStamp(task, { FQPO_PHASE5A_REVIEW_SEED: '1' })
+    expect(task.phase5a_review_seed_enabled).toBe(true)
+    expect(phase5aReviewSeedContradictsEnv(task, { FQPO_PHASE5A_REVIEW_SEED: '0' })).toBe(true)
+    task.phase5a_review_seed_enabled = nextPhase5aReviewSeedStamp(task, { FQPO_PHASE5A_REVIEW_SEED: '0' })
+    expect(task.phase5a_review_seed_enabled).toBe(true)
+  })
+
+  it('production unset resolves false; benchmark unset throws', async () => {
+    const {
+      resolvePhase5aReviewSeed,
+      PHASE5A_REVIEW_SEED_UNSET_ERROR,
+    } = await import('../lib/promptDrafting/phase5aReviewSeedEnv.mjs')
+    expect(resolvePhase5aReviewSeed({}, { mode: 'production' })).toBe(false)
+    expect(() => resolvePhase5aReviewSeed({}, { mode: 'benchmark' })).toThrow(PHASE5A_REVIEW_SEED_UNSET_ERROR)
+  })
+})

@@ -54,6 +54,7 @@ describe('phasePaths.mjs (batch-5 leaf)', () => {
     expect(resolvePhase5aSeedPaths({ runDir: '/rd', round: 1 })).toEqual({
       markdown: '/rd/seeds/phase5a_review_r1.md',
       manifest: '/rd/seeds/phase5a_review_r1.json',
+      state: '/rd/seeds/phase5a_review_r1.state.json',
     })
   })
 })

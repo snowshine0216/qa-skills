@@ -1,8 +1,9 @@
 import { describe, it, expect, afterEach } from 'vitest'
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync, unlinkSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync, unlinkSync, readFileSync, existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { buildSinglePhaseAgent, buildSinglePhaseReviewAgent } from '../../lib/promptDrafting/phaseAgentBuilders.mjs'
+import { resolvePhase5aSeedPaths } from '../../lib/reviewLoop/reviewRoundPaths.mjs'
 
 let toCleanup = []
 function makeRunDir(featureId) {
@@ -22,12 +23,6 @@ afterEach(() => {
   while (toCleanup.length) rmSync(toCleanup.pop(), { recursive: true, force: true })
 })
 
-// Batch-5 fix (Finding 2): moved out of the promptBuildersSplit.test.mjs aggregate so this
-// leaf has its own mirrored test file (lib/promptDrafting/phaseAgentBuilders.mjs ->
-// test/promptDrafting/phaseAgentBuilders.test.mjs). This is the buildSinglePhaseAgent /
-// buildSinglePhaseReviewAgent half of the original combined
-// "phaseTaskPrompt.mjs / phaseAgentBuilders.mjs" test -- see phaseTaskPrompt.test.mjs for
-// the buildSingleRequest half. Sequencing and every write/assert step are unchanged.
 describe('phaseAgentBuilders.mjs (batch-5 leaf)', () => {
   it('builds phase5a reviewer paths with immutable phase and round identity', async () => {
     const dir = makeRunDir('FEAT1')
@@ -95,5 +90,48 @@ describe('phaseAgentBuilders.mjs (batch-5 leaf)', () => {
     expect(agent.prompt).toContain(join(dir, 'context', 'checkpoint_audit_FEAT1_phase5b_r2.md'))
     expect(agent.prompt).toContain(join(dir, 'context', 'checkpoint_delta_FEAT1_phase5b_r2.md'))
     expect(agent.prompt).not.toContain(join(dir, 'context', 'review_notes_FEAT1.md'))
+  })
+
+  it('seeds after collapse and duplicate prepasses and names seed paths/digest in the prompt', async () => {
+    const featureId = 'FEAT-SEED'
+    const dir = makeRunDir(featureId)
+    writeFileSync(join(dir, 'drafts', 'qa_plan_phase4b_r1.md'), [
+      '- EndToEnd',
+      '  - Flow',
+      '    * <P1> Scenario A',
+      '      - step',
+      '        - ok',
+      '    * <P1> Scenario A near duplicate',
+      '      - step',
+      '        - ok',
+    ].join('\n'))
+    writeFileSync(join(dir, 'context', `coverage_ledger_${featureId}.md`), [
+      '## Acceptance Criteria Traceability',
+      '| ac_id | ac_text | source |',
+      '| --- | --- | --- |',
+      '| AC1 | Works | explicit |',
+    ].join('\n'))
+    writeFileSync(join(dir, 'context', `coverage_ledger_${featureId}.json`), JSON.stringify({
+      risk_vectors: [{ display_id: 'RISK-001', priority: 'P1' }],
+    }))
+
+    const review = await buildSinglePhaseReviewAgent('phase5a', featureId, dir, {
+      feature_id: featureId,
+      phase5a_round: 0,
+      phase5a_disk_round: 0,
+      phase5a_review_seed_enabled: true,
+    })
+
+    expect(existsSync(join(dir, 'context', 'collapse_evidence_advisories.md'))).toBe(true)
+    const seedPaths = resolvePhase5aSeedPaths({ runDir: dir, round: 1 })
+    expect(existsSync(seedPaths.markdown)).toBe(true)
+    expect(existsSync(seedPaths.manifest)).toBe(true)
+    const manifest = JSON.parse(readFileSync(seedPaths.manifest, 'utf8'))
+    expect(review.prompt).toContain(seedPaths.markdown)
+    expect(review.prompt).toContain(seedPaths.manifest)
+    expect(review.prompt).toContain(manifest.seed_digest)
+    expect(review.prompt).toMatch(/Do NOT edit, overwrite, or relocate the seed pair/i)
+    expect(review.prompt).toContain('hydrate ordinary review notes')
+    expect(manifest.input_hashes.context_artifacts).toBeTruthy()
   })
 })

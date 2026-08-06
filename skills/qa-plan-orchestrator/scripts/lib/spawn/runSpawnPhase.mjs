@@ -1,18 +1,11 @@
 // Phase-spawn dispatcher — moved out of runPhase.mjs (batch-8, spawn/CLI seam).
-//
-// *** HIGH-RISK MOVE — signal-propagation invariant *** repairPoisonedCacheOnError's
-// catch holds one of this codebase's two `instanceof OrchestratorSpawnSignal` checks
-// (the other is runPhaseCli's own outer catch in runPhase.mjs, unmoved). Moved only
-// after batch-8 step 22 landed characterization tests (scripts/test/runPhase.test.mjs,
-// describe "repairPoisonedCacheOnError — OrchestratorSpawnSignal/
-// OrchestratorMaxAttemptsError bypass") pinning: a fresh signal or an already-decided
-// max-attempts error over cachedResume=true passes through untouched (no archive/
-// attempt/feedback), while a genuine poisoned-cache error IS repaired and rethrown
-// unmodified — never swallowed. The try/catch is relocated byte-for-byte.
+// repairPoisonedCacheOnError preserves OrchestratorSpawnSignal / max-attempts
+// bypass invariants (see runPhase.test.mjs characterization).
 import { loadState, saveState } from '../workflowState/runStateIO.mjs'
 import { isPhasePast } from '../workflowState/phaseOrder.mjs'
 import { nowCompactTimestamp } from '../workflowState/workflowStateDefaults.mjs'
 import { isExhaustiveMode, draftingModeContradictsEnv } from '../promptDrafting/exhaustiveDraftEnv.mjs'
+import { applyPhase5aReviewSeedStamp } from './phase5aReviewSeedStamp.mjs'
 import { buildSinglePhaseAgent } from '../promptDrafting/phaseAgentBuilders.mjs'
 import { resolvePhaseSpawnOutputFiles } from '../promptDrafting/phasePaths.mjs'
 import { runSingleAgent, OrchestratorSpawnSignal } from '../spawnAgents.mjs'
@@ -58,6 +51,10 @@ async function loadSpawnPhaseState(featureId, runDir, phaseId) {
   // already-stamped mode is a loud, non-fatal warning; the stamp always wins.
   if (draftingModeContradictsEnv(state.task, process.env)) {
     console.warn(`[${phaseId}] drafting_mode stamp ("${state.task.drafting_mode}") contradicts the current FQPO_EXHAUSTIVE_DRAFT env value — honoring the stamp for the remainder of this run.`)
+  }
+
+  if (phaseId === 'phase5a') {
+    await applyPhase5aReviewSeedStamp(state)
   }
 
   if (isPhasePast(state.task.current_phase, gate) && !rerunRequested) {

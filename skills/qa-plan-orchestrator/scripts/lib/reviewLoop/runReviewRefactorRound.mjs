@@ -1,13 +1,18 @@
 import { readFile } from 'node:fs/promises'
 import { seedOutputDraftCopy } from '../draftPaths/draftPathResolver.mjs'
 import { buildSinglePhaseReviewAgent } from '../promptDrafting/phaseAgentBuilders.mjs'
+import { isPhase5aReviewSeedEnabled } from '../promptDrafting/phase5aReviewSeedEnv.mjs'
 import { runSingleAgent } from '../spawnAgents.mjs'
 import { buildReviewRefactorAgent } from './refactorAgentBuilder.mjs'
 import {
   archiveCachedAgentOutput,
   archiveReviewRoundMaterials,
 } from './archiveReviewRound.mjs'
-import { resolveNextReviewRound, reviewRoundPaths } from './reviewRoundPaths.mjs'
+import { resolveNextReviewRound, resolvePhase5aSeedPaths, reviewRoundPaths } from './reviewRoundPaths.mjs'
+import {
+  gatePhase5aHydrationBeforeRefactor,
+  preparePhase5aSeededRound,
+} from './phase5aSeededRound.mjs'
 
 async function hasContent(path) {
   try {
@@ -35,15 +40,30 @@ async function dispatchAgent(agent, phaseId, runDir, runSingleAgentFn) {
   })
 }
 
-export async function runReviewRefactorRound({
-  phaseId,
-  featureId,
-  runDir,
-  task,
-  runSingleAgentFn = runSingleAgent,
+async function dispatchRefactorLeg({
+  phaseId, featureId, runDir, task, round, paths, runSingleAgentFn, includeSeedsOnFail,
 }) {
-  const round = await resolveNextReviewRound({ phaseId, runDir, task })
-  const paths = reviewRoundPaths({ phaseId, featureId, runDir, round })
+  let refactor
+  try {
+    refactor = await buildReviewRefactorAgent(phaseId, featureId, runDir, task, { round })
+    await assertReviewArtifacts(refactor)
+  } catch (error) {
+    await archiveReviewRoundMaterials({
+      phaseId, featureId, runDir, round, includePhase5aSeeds: includeSeedsOnFail,
+    })
+    throw error
+  }
+  await seedOutputDraftCopy({
+    inputDraftPath: refactor.inputDraftPath,
+    outputDraftPath: refactor.outputDraftPath,
+  })
+  await dispatchAgent(refactor, phaseId, runDir, runSingleAgentFn)
+  return paths
+}
+
+async function runLegacyReviewRefactorRound({
+  phaseId, featureId, runDir, task, round, paths, runSingleAgentFn,
+}) {
   const hasRefactorOutput = await hasContent(paths.refactorOutput)
   const hasDraft = await hasContent(paths.draft)
 
@@ -54,29 +74,83 @@ export async function runReviewRefactorRound({
   if (!hasRefactorOutput || !hasDraft) {
     const reviewer = await buildSinglePhaseReviewAgent(phaseId, featureId, runDir, task, { round })
     await dispatchAgent(reviewer, phaseId, runDir, runSingleAgentFn)
-
-    let refactor
-    try {
-      refactor = await buildReviewRefactorAgent(phaseId, featureId, runDir, task, { round })
-      await assertReviewArtifacts(refactor)
-    } catch (error) {
-      await archiveReviewRoundMaterials({ phaseId, featureId, runDir, round })
-      throw error
-    }
-    await seedOutputDraftCopy({
-      inputDraftPath: refactor.inputDraftPath,
-      outputDraftPath: refactor.outputDraftPath,
+    return dispatchRefactorLeg({
+      phaseId, featureId, runDir, task, round, paths, runSingleAgentFn, includeSeedsOnFail: false,
     })
-    await dispatchAgent(refactor, phaseId, runDir, runSingleAgentFn)
-    return paths
   }
 
-  try {
-    const refactor = await buildReviewRefactorAgent(phaseId, featureId, runDir, task, { round })
-    await dispatchAgent(refactor, phaseId, runDir, runSingleAgentFn)
-    return paths
-  } catch (error) {
-    await archiveReviewRoundMaterials({ phaseId, featureId, runDir, round })
-    throw error
+  return dispatchRefactorLeg({
+    phaseId, featureId, runDir, task, round, paths, runSingleAgentFn, includeSeedsOnFail: false,
+  })
+}
+
+async function runSeededPhase5aRound({
+  featureId, runDir, task, round, paths, runSingleAgentFn,
+}) {
+  const phaseId = 'phase5a'
+  const hasRefactorOutput = await hasContent(paths.refactorOutput)
+  const hasDraft = await hasContent(paths.draft)
+
+  if (hasRefactorOutput && !hasDraft) {
+    await archiveCachedAgentOutput({ outputPath: paths.refactorOutput, phaseId, runDir })
   }
+
+  if (hasRefactorOutput && hasDraft) {
+    return dispatchRefactorLeg({
+      phaseId, featureId, runDir, task, round, paths, runSingleAgentFn, includeSeedsOnFail: true,
+    })
+  }
+
+  const prepared = await preparePhase5aSeededRound({
+    featureId,
+    runDir,
+    round,
+    paths,
+    task,
+  })
+
+  if (!prepared.skipReviewer) {
+    const reviewer = await buildSinglePhaseReviewAgent(phaseId, featureId, runDir, task, {
+      round,
+      phase5aReviewSeed: true,
+    })
+    await dispatchAgent(reviewer, phaseId, runDir, runSingleAgentFn)
+  }
+
+  const seedPaths = prepared.seedPaths || resolvePhase5aSeedPaths({ runDir, round })
+  const manifest = JSON.parse(await readFile(seedPaths.manifest, 'utf8'))
+
+  await gatePhase5aHydrationBeforeRefactor({
+    featureId,
+    runDir,
+    round,
+    paths,
+    seedPaths,
+    manifest,
+  })
+
+  return dispatchRefactorLeg({
+    phaseId, featureId, runDir, task, round, paths, runSingleAgentFn, includeSeedsOnFail: true,
+  })
+}
+
+export async function runReviewRefactorRound({
+  phaseId,
+  featureId,
+  runDir,
+  task,
+  runSingleAgentFn = runSingleAgent,
+}) {
+  const round = await resolveNextReviewRound({ phaseId, runDir, task })
+  const paths = reviewRoundPaths({ phaseId, featureId, runDir, round })
+
+  if (phaseId === 'phase5a' && isPhase5aReviewSeedEnabled(task)) {
+    return runSeededPhase5aRound({
+      featureId, runDir, task, round, paths, runSingleAgentFn,
+    })
+  }
+
+  return runLegacyReviewRefactorRound({
+    phaseId, featureId, runDir, task, round, paths, runSingleAgentFn,
+  })
 }
