@@ -104,6 +104,7 @@ const loadGoldenCatalog = async () => {
 }
 
 const focusInventorySearch = () => {
+  evaluationLifecycleController.invalidateLifecycleOpen()
   state = { ...state, view: 'inventory' }
   sessionStorage.setItem('knowledge-ops-view', 'inventory')
   draw()
@@ -135,7 +136,7 @@ node.addEventListener('click', event => {
   const button = event.target.closest('[data-action]')
   if (!button) return
   const action = button.dataset.action
-  if (action === 'nav') { goldenPlanRequestId += 1; goldenComponentRequestId += 1; state.view = button.dataset.view; sessionStorage.setItem('knowledge-ops-view', state.view); draw(); return }
+  if (action === 'nav') { goldenPlanRequestId += 1; goldenComponentRequestId += 1; evaluationLifecycleController.invalidateLifecycleOpen(); state.view = button.dataset.view; sessionStorage.setItem('knowledge-ops-view', state.view); draw(); return }
   if (action === 'theme') return toggleTheme()
   if (action === 'focus-search') return focusInventorySearch()
   if (action === 'help') return supportModalController.showHelp(button)
@@ -152,6 +153,7 @@ node.addEventListener('click', event => {
   if (action === 'replay-evaluation') return evaluationLifecycleController.replay(button)
   if (action === 'propose-evaluation-draft') return evaluationLifecycleController.promote(button)
   if (action === 'decide-evaluation-promotion') return evaluationLifecycleController.decide(button)
+  if (action === 'copy-evaluation-apply-command') return evaluationLifecycleController.copyApplyCommand(button)
   if (action === 'open-retrieval-feedback') return supportModalController.showRetrievalFeedback(button, button.dataset.id)
   if (action === 'submit-retrieval-feedback') return supportModalController.submitRetrievalFeedback()
   if (action === 'submit-artifact-feedback') return artifactController.submitFeedback()
@@ -186,8 +188,8 @@ node.addEventListener('click', event => {
   if (action === 'eval-artifact') return jobsController.selectEvaluationArtifact(button.dataset.kind)
   if (action === 'refresh-evaluation') return jobsController.refreshEvaluation()
   if (action === 'run-evaluation') return jobsController.startEvaluation(button.dataset.suite ?? 'retrieval-all')
-  if (action === 'open-usage') return transition({ view: 'usage' })
-  if (action === 'open-reviews') return transition({ view: 'reviews' })
+  if (action === 'open-usage') { evaluationLifecycleController.invalidateLifecycleOpen(); return transition({ view: 'usage' }) }
+  if (action === 'open-reviews') { evaluationLifecycleController.invalidateLifecycleOpen(); return transition({ view: 'reviews' }) }
   if (action === 'sync') return jobsController.startSync()
   if (action === 'resume-sync') return jobsController.resumeSync()
   if (action === 'retry-sync') return jobsController.retrySync()

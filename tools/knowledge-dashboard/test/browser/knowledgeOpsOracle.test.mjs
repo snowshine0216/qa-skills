@@ -267,18 +267,54 @@ describe('evaluation lifecycle rendering oracle', () => {
     expect(html).not.toContain('data-promotion-id="promotion-other-first"')
   })
 
-  test('shows approved promotion as pending apply without inventing the Stage 5 command', () => {
+  test('shows approved promotion as awaiting apply with the exact operator command and truthful lifecycle copy', () => {
+    const applyCommand = "node skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/scripts/apply-evaluation-promotion.mjs --state-root '/absolute/dashboard-state' --promotion 'promotion-xf-001' --repo-root '/absolute/non-protected-feature-worktree'"
     const promotion = {
       promotion_id: 'promotion-xf-001', draft_id: draft.draft_id,
       definition_digest: draft.definition_digest, promotion_digest: digest('c'),
-      status: 'approved', application_state: 'pending-apply', latest_replay: replay,
+      status: 'approved', application_state: 'pending-apply', application_label: 'Awaiting apply',
+      apply_command: applyCommand, apply_attempt: null, latest_replay: replay,
     }
     const html = lifecycleModal({ drafts: [draft], replays: [replay], promotions: [promotion] })
 
-    expect(html).toContain('Pending apply')
-    expect(html).toContain('Guarded apply tooling is unavailable until installed')
-    expect(html).not.toContain('Active')
-    expect(html).not.toContain('apply-evaluation-promotion')
+    expect(html).toContain('Awaiting apply')
+    expect(html).toContain('Approval records pending apply; it does not change the governed corpus.')
+    expect(html).toContain('Apply writes only the operator-supplied feature worktree.')
+    expect(html).toContain('Active appears only after the authoritative governed digest is observed.')
+    expect(html).toContain(applyCommand.replaceAll('&', '&amp;').replaceAll("'", '&#39;'))
+    expect(html).toContain('data-action="copy-evaluation-apply-command"')
+    expect(html).not.toContain('<span class="badge good">Active')
+  })
+
+  test.each([
+    ['pending-apply', 'Awaiting apply', null, 'same original canonical target root'],
+    ['applied-to-worktree', 'Applied to worktree', 'complete', 'Applied to a feature worktree, not authoritative'],
+    ['active', 'Active', 'complete', 'Authoritative governed digest observed'],
+  ])('renders the %s lifecycle without conflating worktree application and activation', (applicationState, label, attemptStatus, expected) => {
+    const promotion = {
+      promotion_id: 'promotion-lifecycle', draft_id: draft.draft_id,
+      definition_digest: draft.definition_digest, promotion_digest: digest('e'), status: 'approved',
+      application_state: applicationState, application_label: label,
+      apply_command: "node apply --state-root '/state' --promotion 'promotion-lifecycle' --repo-root '/absolute/non-protected-feature-worktree'",
+      apply_attempt: attemptStatus ? {
+        attempt_id: 'apply-1', status: attemptStatus, phase: 'complete', target_file: '/feature/cases/phase45-retrieval.json',
+        resulting_digest: digest('f'), recovery_guidance: null,
+      } : {
+        attempt_id: 'apply-1', status: 'incomplete', phase: 'prepared',
+        canonical_target_root: '/absolute/operator-feature-worktree',
+        recovery_guidance: "Re-run the apply command to resume durable attempt apply-1 after prepared. Replace --repo-root '/absolute/non-protected-feature-worktree' with the same original canonical target root '/absolute/operator-feature-worktree'.",
+      },
+    }
+
+    const html = lifecycleModal({ drafts: [draft], replays: [replay], promotions: [promotion] })
+
+    expect(html).toContain(label)
+    expect(html).toContain(expected)
+    if (applicationState === 'pending-apply') {
+      expect(html).toContain('/absolute/non-protected-feature-worktree')
+      expect(html).toContain('/absolute/operator-feature-worktree')
+    }
+    if (applicationState !== 'active') expect(html).not.toContain('Authoritative governed digest observed')
   })
 
   test('offers a successor revision from a terminal changes-requested latest draft', () => {

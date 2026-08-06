@@ -4,8 +4,12 @@ import { createEvaluationLifecycleController } from '../static/evaluationLifecyc
 const digest = character => `sha256:${character.repeat(64)}`
 const deferred = () => {
   let resolve
-  const promise = new Promise(resolvePromise => { resolve = resolvePromise })
-  return { promise, resolve }
+  let reject
+  const promise = new Promise((resolvePromise, rejectPromise) => {
+    resolve = resolvePromise
+    reject = rejectPromise
+  })
+  return { promise, resolve, reject }
 }
 
 const catalogGate = () => {
@@ -54,7 +58,7 @@ const savedDraft = (overrides = {}) => ({
 })
 
 const harness = ({ modal, api, randomUUID = () => 'request-1', controllerOptions = {} }) => {
-  let state = { evaluationCatalog: { cases: [] }, modalStack: [modal] }
+  let state = { view: 'evaluations', evaluationCatalog: { cases: [] }, modalStack: modal === undefined ? [] : [modal] }
   const document = { querySelector: vi.fn(() => null) }
   const setState = vi.fn(next => { state = next })
   const draw = vi.fn()
@@ -66,6 +70,7 @@ const harness = ({ modal, api, randomUUID = () => 'request-1', controllerOptions
   return {
     controller, document, draw, state: () => state,
     replace: replacement => { state = { ...state, modalStack: replacement ? [replacement] : [] }; return state },
+    navigate: view => { state = { ...state, view }; return state },
   }
 }
 
@@ -75,6 +80,123 @@ const expectUnchanged = (subject, baseline, focusCalls) => {
 }
 
 describe('evaluation lifecycle async modal ownership', () => {
+  it.each([
+    ['case', (controller) => controller.showCase({ id: 'case-trigger' }, 'case-a'), 'evaluationCase'],
+    ['saved draft', (controller) => controller.showSavedDraft({ id: 'draft-trigger' }, 'draft-a'), 'evaluationDraft'],
+  ])('binds a pending %s lifecycle to its originating view generation', async (_label, start, method) => {
+    const slow = deferred()
+    const api = {
+      [method]: vi.fn(() => slow.promise),
+      evaluationCase: method === 'evaluationCase' ? vi.fn(() => slow.promise) : vi.fn(),
+      evaluationDrafts: async () => ({ drafts: [] }), evaluationReplays: async () => ({ jobs: [] }),
+      evaluationPromotions: async () => ({ promotions: [] }),
+    }
+    const subject = harness({ api })
+    const pending = start(subject.controller)
+    const baseline = subject.navigate('inventory')
+    slow.resolve(method === 'evaluationDraft'
+      ? savedDraft({ kind: 'new', base_case_id: undefined, base_case_digest: undefined })
+      : { case_id: 'case-a' })
+    await pending
+
+    expectUnchanged(subject, baseline, 0)
+    expect(subject.state()).not.toHaveProperty('error')
+  })
+
+  it.each(['success', 'failure'])('invalidates a pending case lifecycle on navigation before late %s', async outcome => {
+    const slowCase = deferred()
+    let observedSignal
+    const subject = harness({
+      api: {
+        evaluationCase: (_caseId, { signal }) => { observedSignal = signal; return slowCase.promise },
+        evaluationDrafts: async () => ({ drafts: [] }), evaluationReplays: async () => ({ jobs: [] }),
+        evaluationPromotions: async () => ({ promotions: [] }),
+      },
+    })
+    const pending = subject.controller.showCase({ id: 'case-trigger' }, 'case-a')
+
+    subject.controller.invalidateLifecycleOpen()
+    const baseline = subject.replace(undefined)
+    if (outcome === 'success') slowCase.resolve({ case_id: 'case-a' })
+    else slowCase.reject(new Error('late lifecycle failure'))
+    await pending
+
+    expect(observedSignal).toMatchObject({ aborted: true })
+    expectUnchanged(subject, baseline, 0)
+    expect(subject.state()).not.toHaveProperty('error')
+  })
+
+  it('keeps a newer case lifecycle open when an older case lookup resolves last', async () => {
+    const slowCase = deferred()
+    let olderSignal
+    const api = {
+      evaluationCase: vi.fn((caseId, { signal } = {}) => {
+        if (caseId === 'case-a') { olderSignal = signal; return slowCase.promise }
+        return Promise.resolve({ case_id: caseId })
+      }),
+      evaluationDrafts: async () => ({ drafts: [] }), evaluationReplays: async () => ({ jobs: [] }),
+      evaluationPromotions: async () => ({ promotions: [] }),
+    }
+    const subject = harness({ api })
+
+    const older = subject.controller.showCase({ id: 'trigger-a' }, 'case-a')
+    const newer = subject.controller.showCase({ id: 'trigger-b' }, 'case-b')
+    expect(olderSignal).toMatchObject({ aborted: true })
+    await newer
+    slowCase.resolve({ case_id: 'case-a' })
+    await older
+
+    expect(subject.state().modalStack).toHaveLength(1)
+    expect(subject.state().modalStack.at(-1)).toMatchObject({ dossier: { case_id: 'case-b' } })
+  })
+
+  it('keeps a newer saved-draft lifecycle open when an older draft lookup resolves last', async () => {
+    const slowDraft = deferred()
+    let olderSignal
+    const standalone = draftId => savedDraft({
+      draft_id: draftId, kind: 'new', case_id: draftId,
+      base_case_id: undefined, base_case_digest: undefined,
+      definition: { ...savedDraft().definition, case_id: draftId },
+    })
+    const api = {
+      evaluationDraft: vi.fn((draftId, { signal } = {}) => {
+        if (draftId === 'draft-a') { olderSignal = signal; return slowDraft.promise }
+        return Promise.resolve(standalone(draftId))
+      }),
+      evaluationDrafts: async () => ({ drafts: [] }), evaluationReplays: async () => ({ jobs: [] }),
+      evaluationPromotions: async () => ({ promotions: [] }),
+    }
+    const subject = harness({ api })
+
+    const older = subject.controller.showSavedDraft({ id: 'trigger-a' }, 'draft-a')
+    const newer = subject.controller.showSavedDraft({ id: 'trigger-b' }, 'draft-b')
+    expect(olderSignal).toMatchObject({ aborted: true })
+    await newer
+    slowDraft.resolve(standalone('draft-a'))
+    await older
+
+    expect(subject.state().modalStack).toHaveLength(1)
+    expect(subject.state().modalStack.at(-1)).toMatchObject({ savedDraftId: 'draft-b' })
+  })
+
+  it('does not open a slow case lifecycle over an unrelated replacement modal', async () => {
+    const slowCase = deferred()
+    const subject = harness({
+      api: {
+        evaluationCase: () => slowCase.promise,
+        evaluationDrafts: async () => ({ drafts: [] }), evaluationReplays: async () => ({ jobs: [] }),
+        evaluationPromotions: async () => ({ promotions: [] }),
+      },
+    })
+
+    const pending = subject.controller.showCase({ id: 'trigger-a' }, 'case-a')
+    const baseline = subject.replace({ id: 'help', instanceId: 'help-1' })
+    slowCase.resolve({ case_id: 'case-a' })
+    await pending
+
+    expect(subject.state()).toBe(baseline)
+  })
+
   it('preserves live draft input state without replacing the active field', () => {
     const subject = harness({ modal: editor(), api: {} })
 
@@ -452,6 +574,44 @@ describe('evaluation lifecycle async modal ownership', () => {
     await pending
 
     expectUnchanged(subject, baseline, focusCalls)
+  })
+
+  it('copies only the apply command bound to the visible promotion and reports status accessibly', async () => {
+    const copyText = vi.fn(async () => {})
+    const promotion = {
+      promotion_id: 'promotion-visible', draft_id: 'draft-1', status: 'approved',
+      apply_command: "node apply --promotion 'promotion-visible'",
+    }
+    const subject = harness({
+      modal: lifecycle({ promotions: [promotion] }), api: {}, controllerOptions: { copyText },
+    })
+
+    await subject.controller.copyApplyCommand({ dataset: { promotionId: promotion.promotion_id } })
+
+    expect(copyText).toHaveBeenCalledWith(promotion.apply_command)
+    expect(subject.state().modalStack.at(-1)).toMatchObject({ applyCopyStatus: 'Apply command copied.' })
+  })
+
+  it('does not copy a stale command or attach a completed copy response to another modal', async () => {
+    const copy = deferred()
+    const copyText = vi.fn(() => copy.promise)
+    const promotion = {
+      promotion_id: 'promotion-visible', draft_id: 'draft-1', status: 'approved',
+      apply_command: "node apply --promotion 'promotion-visible'",
+    }
+    const subject = harness({
+      modal: lifecycle({ promotions: [promotion] }), api: {}, controllerOptions: { copyText },
+    })
+
+    await subject.controller.copyApplyCommand({ dataset: { promotionId: 'promotion-stale' } })
+    expect(copyText).not.toHaveBeenCalled()
+    expect(subject.state().modalStack.at(-1).applyCopyStatus).toContain('stale')
+
+    const pending = subject.controller.copyApplyCommand({ dataset: { promotionId: promotion.promotion_id } })
+    const baseline = subject.replace({ id: 'artifact', instanceId: 'replacement-copy' })
+    copy.resolve()
+    await pending
+    expect(subject.state()).toBe(baseline)
   })
 
   it('reuses decision request identity only for an unchanged failed semantic intent', async () => {

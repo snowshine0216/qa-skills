@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { mkdtemp, readFile, rm, unlink, writeFile } from 'node:fs/promises'
+import { access, mkdir, mkdtemp, readFile, realpath, rename, rm, symlink, unlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -11,8 +11,10 @@ import {
 } from '../lib/evaluationPromotionModel.mjs'
 import { validatePromotionPacket } from '../lib/evaluationPromotionValidation.mjs'
 import { createEvaluationPromotionStore } from '../lib/evaluationPromotionStore.mjs'
+import { createEvaluationPromotionApplyAttempt } from '../../../skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/lib/evaluationPromotionApplyAttempt.mjs'
 
 const roots = []
+const digest = character => `sha256:${character.repeat(64)}`
 const baseDefinition = Object.freeze({ case_id: 'P0-promotion', query: 'governed query' })
 const proposedDefinition = Object.freeze({ ...baseDefinition, query: 'proposed query' })
 const baseDigest = definitionDigest(baseDefinition)
@@ -118,6 +120,36 @@ const redirectPromotionPacket = async (root, promotionId, embeddedPromotionId) =
   const path = join(root, 'state', 'evaluation-promotions', 'promotions', `${promotionId}.json`)
   const packet = JSON.parse(await readFile(path, 'utf8'))
   await writeFile(path, `${JSON.stringify({ ...packet, promotion_id: embeddedPromotionId })}\n`)
+}
+
+const targetRelativeFile = 'skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/cases/phase0-retrieval.json'
+const appendAttempt = async (root, promotion, phases = ['prepared', 'worktree-written', 'complete'], overrides = {}) => {
+  const canonicalRoot = await realpath(root)
+  const canonicalTargetRoot = join(canonicalRoot, 'feature-worktree')
+  const prepared = {
+    promotion_id: promotion.promotion_id, promotion_digest: promotion.promotion_digest,
+    canonical_target_root: canonicalTargetRoot, branch: 'feature/reconcile-dashboard',
+    target_file: join(canonicalTargetRoot, targetRelativeFile),
+    base_digest: digest('4'), original_digest: digest('4'), resulting_digest: digest('5'),
+    resulting_definition_digest: promotion.definition_digest,
+    ...overrides,
+  }
+  const attempt = await createEvaluationPromotionApplyAttempt({ stateRoot: join(canonicalRoot, 'state'), prepared }, {
+    now: () => '2026-08-06T04:00:00.000Z',
+  })
+  const lease = { assertOwned: async () => {} }
+  for (const phase of phases) await attempt.append(phase, lease)
+  return { attempt, prepared }
+}
+
+const approvePromotion = async store => {
+  const created = await store.create(draft.draft_id, { request_id: randomUUID(), actor: 'promotion-author' })
+  return (await store.decide(
+    created.promotion.promotion_id, {
+      request_id: randomUUID(), decision: 'approved', reviewer: 'promotion-reviewer',
+      expected_promotion_digest: created.promotion.promotion_digest,
+    },
+  )).promotion
 }
 
 afterEach(() => Promise.all(roots.splice(0).map(root => rm(root, { recursive: true, force: true }))))
@@ -775,6 +807,110 @@ describe('evaluation promotion terminal decisions', () => {
       .rejects.toMatchObject({ code: 'EVALUATION_REQUEST_ID_REUSED', statusCode: 409 })
     await expect(store.decide(promotion.promotion_id, body)).resolves.toMatchObject({
       disposition: 'existing', promotion: { status: 'approved' },
+    })
+  })
+})
+
+describe('evaluation promotion apply reconciliation', () => {
+  it('projects approved work as awaiting apply with a shell-safe explicit feature-worktree command and no read effects', async () => {
+    const { root, store } = await setup()
+    const promotion = await approvePromotion(store)
+    const appliesRoot = join(root, 'state', 'evaluation-promotion-applies')
+
+    const projected = await store.get(promotion.promotion_id)
+
+    expect(projected).toMatchObject({
+      application_state: 'pending-apply', application_label: 'Awaiting apply', apply_attempt: null,
+      apply_command: `node skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/scripts/apply-evaluation-promotion.mjs --state-root '${join(root, 'state')}' --promotion 'promotion-001' --repo-root '/absolute/non-protected-feature-worktree'`,
+    })
+    await expect(access(appliesRoot)).rejects.toMatchObject({ code: 'ENOENT' })
+  })
+
+  it('keeps an incomplete durable attempt pending and exposes exact journal recovery guidance', async () => {
+    const { root, store } = await setup()
+    const promotion = await approvePromotion(store)
+    const { attempt, prepared } = await appendAttempt(root, promotion, ['prepared'])
+
+    const projected = await store.get(promotion.promotion_id)
+
+    expect(projected).toMatchObject({
+      application_state: 'pending-apply', application_label: 'Awaiting apply',
+      apply_attempt: {
+        attempt_id: attempt.identity.attempt_id, status: 'incomplete', phase: 'prepared',
+        canonical_target_root: prepared.canonical_target_root,
+        recovery_guidance: `Re-run the apply command to resume durable attempt ${attempt.identity.attempt_id} after prepared. Replace --repo-root '/absolute/non-protected-feature-worktree' with the same original canonical target root '${prepared.canonical_target_root}'.`,
+      },
+    })
+    expect(projected.apply_command).toContain("--repo-root '/absolute/non-protected-feature-worktree'")
+    expect(projected.apply_command).not.toContain(`--repo-root '${prepared.canonical_target_root}'`)
+  })
+
+  it('projects a validated complete attempt as applied to a worktree without claiming authoritative activation', async () => {
+    const { root, store } = await setup()
+    const promotion = await approvePromotion(store)
+    const { attempt, prepared } = await appendAttempt(root, promotion)
+
+    await expect(store.list()).resolves.toEqual([
+      expect.objectContaining({
+        application_state: 'applied-to-worktree', application_label: 'Applied to worktree',
+        apply_attempt: {
+          attempt_id: attempt.identity.attempt_id, status: 'complete', phase: 'complete',
+          canonical_target_root: prepared.canonical_target_root,
+          target_file: prepared.target_file, resulting_digest: prepared.resulting_digest,
+          recovery_guidance: null,
+        },
+      }),
+    ])
+  })
+
+  it('derives Active only from the current authoritative suite digest and falls back when it changes', async () => {
+    let authoritative = [governed]
+    const { root, store } = await setup({ options: {
+      catalog: { list: async () => ({ cases: authoritative }) },
+    } })
+    const promotion = await approvePromotion(store)
+    await appendAttempt(root, promotion)
+    authoritative = [{
+      ...governed, definition: proposedDefinition, definition_digest: proposedDigest,
+    }]
+
+    await expect(store.get(promotion.promotion_id)).resolves.toMatchObject({
+      application_state: 'active', application_label: 'Active',
+    })
+    authoritative = [governed]
+    await expect(store.get(promotion.promotion_id)).resolves.toMatchObject({
+      application_state: 'applied-to-worktree', application_label: 'Applied to worktree',
+    })
+  })
+
+  it('fails closed on malformed, redirected, and promotion-mismatched durable attempts', async () => {
+    const malformed = await setup()
+    const malformedPromotion = await approvePromotion(malformed.store)
+    const attemptsRoot = join(malformed.root, 'state', 'evaluation-promotion-applies', 'attempts')
+    await mkdir(attemptsRoot, { recursive: true })
+    await writeFile(join(attemptsRoot, 'malformed.jsonl'), '{"partial":')
+    await expect(malformed.store.get(malformedPromotion.promotion_id)).rejects.toMatchObject({
+      code: 'EVALUATION_PERSISTENCE_FAILED', statusCode: 500,
+    })
+
+    const redirected = await setup()
+    const redirectedPromotion = await approvePromotion(redirected.store)
+    const { attempt } = await appendAttempt(redirected.root, redirectedPromotion)
+    const outside = join(redirected.root, 'outside-attempt.jsonl')
+    await rename(attempt.path, outside)
+    await symlink(outside, attempt.path)
+    await expect(redirected.store.list()).rejects.toMatchObject({
+      code: 'EVALUATION_PERSISTENCE_FAILED', statusCode: 500,
+    })
+
+    const mismatched = await setup()
+    const mismatchedPromotion = await approvePromotion(mismatched.store)
+    await appendAttempt(mismatched.root, mismatchedPromotion, ['prepared'], {
+      promotion_digest: digest('6'),
+    })
+    await expect(mismatched.store.get(mismatchedPromotion.promotion_id)).rejects.toMatchObject({
+      code: 'EVALUATION_PERSISTENCE_FAILED', statusCode: 500,
+      details: { reason: expect.stringMatching(/attempt.*promotion|promotion.*attempt/i) },
     })
   })
 })

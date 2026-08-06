@@ -1,6 +1,11 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { join } from 'node:path'
-import { appendDurableJsonl, readDurableJsonl, syncExistingDurableJsonl } from './durableJsonl.mjs'
+import {
+  appendDurableJsonl,
+  preflightDurableJsonl,
+  readDurableJsonl,
+  syncExistingDurableJsonl,
+} from './durableJsonl.mjs'
 import { createProcessMutex } from '../../../lib/processMutex.mjs'
 
 const stable = value => Array.isArray(value)
@@ -11,7 +16,7 @@ const stable = value => Array.isArray(value)
 const hash = value => `sha256:${createHash('sha256').update(stable(value)).digest('hex')}`
 const eventPath = root => join(root, 'events.jsonl')
 const loadRows = async root => {
-  return readDurableJsonl(eventPath(root))
+  return readDurableJsonl(eventPath(root), { safeRoot: root })
 }
 const validateChain = events => {
   events.forEach((event, index) => {
@@ -43,18 +48,25 @@ export function createJourneyJournal(root, { now = () => new Date().toISOString(
     now, operationType: 'journey.append', busyLabel: 'Journey journal', ...lockOptions,
   })
   const read = async (filters = {}) => validateChain(await loadRows(root)).filter(event => matches(event, filters))
+  const preflight = () => mutex.run(async () => validateChain(await preflightDurableJsonl(
+    eventPath(root), { safeRoot: root },
+  )))
   const append = input => mutex.run(async ({ assertOwned }) => {
     if (!input.type || !input.actor || !input.summary) throw new Error('Journey type, actor, and summary are required')
     const events = validateChain(await loadRows(root))
     const stableDuplicate = input.event_id ? events.find(event => event.event_id === input.event_id) : null
     if (stableDuplicate && !sameEffect(stableDuplicate, input)) throw new Error('Journey event ID conflict')
     if (stableDuplicate) {
-      await syncExistingDurableJsonl(eventPath(root), stableDuplicate, { ...durableHooks, assertFence: assertOwned })
+      await syncExistingDurableJsonl(eventPath(root), stableDuplicate, {
+        ...durableHooks, safeRoot: root, assertFence: assertOwned,
+      })
       return { ...stableDuplicate, deduplicated: true }
     }
     const duplicate = previewDuplicate(events, input)
     if (duplicate) {
-      await syncExistingDurableJsonl(eventPath(root), duplicate, { ...durableHooks, assertFence: assertOwned })
+      await syncExistingDurableJsonl(eventPath(root), duplicate, {
+        ...durableHooks, safeRoot: root, assertFence: assertOwned,
+      })
       return { ...duplicate, deduplicated: true }
     }
     const payload = {
@@ -66,8 +78,10 @@ export function createJourneyJournal(root, { now = () => new Date().toISOString(
       reason: input.reason ?? null, review_status: input.status ?? null,
     }
     const event = { ...payload, event_hash: hash(payload) }
-    await appendDurableJsonl(eventPath(root), event, { ...durableHooks, assertFence: assertOwned })
+    await appendDurableJsonl(eventPath(root), event, {
+      ...durableHooks, safeRoot: root, assertFence: assertOwned,
+    })
     return event
   })
-  return { append, read, root }
+  return { append, preflight, read, root }
 }

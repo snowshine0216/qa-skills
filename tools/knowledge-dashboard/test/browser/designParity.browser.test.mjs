@@ -42,6 +42,21 @@ const visualDifference = async (page, expected, actual, threshold = 0.15) => pag
 }, { expected: expected.toString('base64'), actual: actual.toString('base64'), threshold })
 
 const closeServer = server => new Promise(resolve => server.close(resolve))
+const prepareClipboardProbe = async (page, browserName) => {
+  if (browserName === 'chromium') {
+    await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: productionUrl })
+    return () => page.evaluate(() => navigator.clipboard.readText())
+  }
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: Object.freeze({
+        writeText: async text => { window.__qaClipboardText = String(text) },
+      }),
+    })
+  })
+  return () => page.evaluate(() => window.__qaClipboardText)
+}
 const openProduction = async page => {
   await page.goto(productionUrl)
   await expect(page.locator('#knowledge-ops-console[data-design-contract="knowledge-ops-console"]')).toBeVisible()
@@ -871,7 +886,8 @@ test('PW-EVAL-015 replays governed and draft definitions as separate persisted e
   await capture(page, 'production', 'stage-3-evaluation-replay-provenance', testInfo.project.name, { fullPage: false })
 })
 
-test('PW-EVAL-016 gates promotion on matching completed draft replay then approves as pending apply', async ({ page }, testInfo) => {
+test('PW-EVAL-016 gates promotion then exposes a copyable pending-apply command without claiming Active', async ({ page, browserName }, testInfo) => {
+  const readClipboard = await prepareClipboardProbe(page, browserName)
   const dossier = await openPhase45Dossier(page)
   await dossier.getByRole('button', { name: 'Edit as draft' }).click()
   await page.getByRole('textbox', { name: 'Query' }).fill('promotion lifecycle replay query')
@@ -887,11 +903,19 @@ test('PW-EVAL-016 gates promotion on matching completed draft replay then approv
   await propose.click()
   await expect(lifecycle).toContainText('Promotion review')
   await lifecycle.getByRole('button', { name: 'Approve promotion' }).click()
-  await expect(lifecycle).toContainText('Pending apply')
-  await expect(lifecycle).toContainText('Guarded apply tooling is unavailable until installed')
-  await expect(lifecycle).not.toContainText(/Active|apply-evaluation-promotion/)
-  await expect(lifecycle.getByRole('button', { name: /Apply/ })).toHaveCount(0)
-  await capture(page, 'production', 'stage-3-promotion-pending-apply', testInfo.project.name, { fullPage: false })
+  await expect(lifecycle).toContainText('Awaiting apply')
+  await expect(lifecycle).toContainText('Approval records pending apply; it does not change the governed corpus.')
+  const command = lifecycle.locator('.evaluation-apply-command code')
+  await expect(command).toContainText('apply-evaluation-promotion.mjs')
+  await expect(command).toContainText(`--state-root '${fixture.roots.stateRoot}'`)
+  await expect(command).toContainText("--repo-root '/absolute/non-protected-feature-worktree'")
+  await lifecycle.getByRole('button', { name: 'Copy apply command' }).click()
+  await expect(lifecycle.getByRole('status')).toContainText('Apply command copied.')
+  expect(await readClipboard()).toBe(await command.textContent())
+  await expect(lifecycle).not.toContainText('Authoritative governed digest observed')
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  expect(await lifecycle.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true)
+  await capture(page, 'production', 'stage-5-promotion-awaiting-apply', testInfo.project.name, { fullPage: false })
 })
 
 test('PW-EVAL-017 preserves replay API errors and keyboard focus without fabricating evidence', async ({ page }) => {

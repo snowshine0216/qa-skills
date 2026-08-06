@@ -543,6 +543,17 @@ describe('evaluation replay repository', () => {
     })],
     ['mutation count', result => ({ ...result, mutations: [{ mutation_id: 'forged-mutation' }] })],
     ['network-attempt count', result => ({ ...result, network_attempts: [{ url: 'https://forged.invalid' }] })],
+    ['suite summary', result => ({
+      ...result,
+      suites: result.suites.map(suite => ({ ...suite, summary: { ...suite.summary, failed: 999 } })),
+    })],
+    ['case outcome', result => ({
+      ...result,
+      suites: result.suites.map(suite => ({
+        ...suite,
+        cases: suite.cases.map(value => ({ ...value, passed: false })),
+      })),
+    })],
   ])('rejects a rehashed completed result whose %s differs from the durable job', async (_label, tamper) => {
     const roots = freshRoots()
     const runId = 'eval-phase0-result-count-binding'

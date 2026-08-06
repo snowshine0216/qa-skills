@@ -13,18 +13,26 @@ interaction, and curated visual evidence preserved before merge.
 
 - Baseline documentation PR: #643, merged to `main` as
   `ec4866928a65b1a4bc15b3a3b87ebbf332f3f33d`.
-- Previously closed: Stage 3 — Evaluation replay and promotion workflow, PR
-  [#651](https://github.com/xuyin_mstr/qa-skills/pull/651), merged to `main`
-  as `b0b21d4894bad3cc6194566f9f574618a028b089`.
-- Current stage: Stage 4 — Dedicated Golden Plans destination, implementation,
-  evidence, release gates, and final review complete; delivery is in progress.
-- Milestone: Golden Plans has its own catalog and detail modal with
-  deterministic origin/purpose copy, manifest skips separated from cases,
-  every component expanded by default, and an honest unavailable-comparison
-  placeholder.
-- Current branch: `codex/knowledge-dashboard-golden-plans-s4`.
-- Stage 4 base SHA: `b0b21d4894bad3cc6194566f9f574618a028b089`.
-- Remaining after Stage 4: Stage 5 guarded apply and release verification.
+- Just closed: Stage 4 — Dedicated Golden Plans destination, PR
+  [#653](https://github.com/xuyin_mstr/qa-skills/pull/653), merged to `main`
+  as `ab65c998b1e7c7bf3abedecf6fd071b8dac33c83`.
+- Current stage: Stage 5 — Guarded apply, accessibility, and release
+  verification; implementation, exhaustive QA, and curated evidence are
+  complete, while PR creation, merge, and fetched-merge smoke remain pending.
+- Milestone: Approved promotions can be applied only by a crash-safe,
+  concurrency-safe command in a non-protected feature worktree, the dashboard
+  reconciles pending/applied/active states truthfully, and the full application
+  passes repository, browser, accessibility, responsive, and evidence gates.
+- Current branch: `codex/knowledge-dashboard-apply-and-verification-s5`.
+- Stage 5 original base SHA: `ab65c998b1e7c7bf3abedecf6fd071b8dac33c83`.
+  The final latest-main integration base is
+  `0998dba9e60173be45850c5954ba87f6a8153bdc`.
+- Current pre-release-record evidence head:
+  `496c150762e41c287f3254ff14ba177a7d4c43c4`. Its source capture head is
+  `3a5e6d9943335f8bc30a0b180e41a1276235a143`.
+- Current release version: `0.16.33.0`.
+- Remaining after Stage 5: whole-branch review, PR creation, merge, and the
+  fetched-merge smoke only; no additional implementation stage is planned.
 - Integration branch: `main`, by explicit user instruction.
 - Worktree retained at `/Users/xuyin/.codex/worktrees/9e4c/qa-skills`.
 
@@ -160,6 +168,54 @@ interaction, and curated visual evidence preserved before merge.
   pass. Only workflow state was isolated because three preserved historical
   promotion packets predate the complete replay-evidence digest; no migration
   or packet mutation is claimed.
+- Stage 4 PR [#653](https://github.com/xuyin_mstr/qa-skills/pull/653)
+  merged to `main` as `ab65c998b1e7c7bf3abedecf6fd071b8dac33c83`.
+  The fetched-merge smoke passed 47/47 Golden catalog, reference-reader, and
+  API tests. Its full output is retained at
+  `output/playwright/knowledge-dashboard-workflow/stage-4/post-merge-smoke.txt`
+  and attached to the merged PR in
+  [comment 5200290379](https://github.com/xuyin_mstr/qa-skills/pull/653#issuecomment-5200290379).
+- Stage 5 Task 1 implemented pure, fail-closed apply preparation at
+  `7a38e386`, then hardened persisted-envelope validation, stable new-case
+  ordering, and canonical worktree resolution at `8ce10100`.
+- Stage 5 Task 2 implemented the exclusive claim and write-ahead attempt
+  protocol at `19abe8c3`, then hardened recovery fsync, confined Activity
+  preflight, digest-bound claims, process races, and unverifiable ownership at
+  `341442c4`.
+- Stage 5 Task 3 implemented the stable JSON CLI and dashboard lifecycle
+  reconciliation at `64433cb8`, then hardened CLI non-disclosure,
+  attempt-schema validation, modal ownership, and original-root recovery
+  guidance at `17942c5f`.
+- Stage 5 Task 4 integrated latest `origin/main` at `95ac5114`, then completed
+  browser/fixture, raw-byte apply, and mobile-affordance fixes at `22d20b10`,
+  `f921b4f8`, `3b16630a`, `f2f04436`, and `3018ccd8`. The final review fix,
+  `8fae0839`, preserves the immutable prepared raw-byte baseline throughout a
+  recovered attempt.
+- Stage 5 integrated latest `origin/main` again at `3a5e6d99` (base
+  `0998dba9e60173be45850c5954ba87f6a8153bdc`) before capturing final evidence.
+  Task 5 committed the curated evidence at
+  `496c150762e41c287f3254ff14ba177a7d4c43c4`.
+- The final Task 4 blocking results on `8fae0839` are: targeted Vitest
+  702/702; knowledge-ops contracts 26/26; browser matrix 813/813 with zero
+  retries/failures; accessibility across 40 states with zero serious/critical
+  violations and 0px maximum horizontal overflow; and `npm test` with 18,661
+  passing tests plus 12 isolation suites, 153 Bats cases, and 13 cleanup cases.
+  The final-head diff check was clean. Exact logs remain under
+  `output/playwright/knowledge-dashboard-workflow/stage-5/task-4/`.
+- Task 5 used the authoritative working transcript at
+  `output/playwright/knowledge-dashboard-workflow/stage-5/task-5/cli-transcript.log`.
+  It inspected 28 original-resolution captures and three matrices; the tracked
+  evidence contains 18 PNGs, `manifest.json`, `verification-manifest.md`, and
+  `SHA256SUMS`. The checksum command changes into that directory before checking
+  basename entries and passed 20/20; focused browser coverage passed 26/26;
+  final console/network diagnostics were clean. The ignored Task 5 report is a
+  working report, not a tracked artifact.
+- Curated Stage 5 evidence is
+  `docs/stage-evidence/knowledge-dashboard-workflow-s5/`. Full working evidence
+  remains at `output/playwright/knowledge-dashboard-workflow/stage-5/` and
+  `output/playwright/qa-run-9Gd6Un/evidence/`; do not remove either tree.
+- Stage 5 PR: pending. Stage 5 merge SHA: pending. Stage 5 post-merge smoke:
+  pending. No PR URL, merge SHA, or post-merge result has been fabricated.
 - Stage 2 Task 1 adds a pure canonical executable-definition contract for
   Phase 0 and Phase 4.5. It rejects unknown suites and fields, validates the
   complete nested schema-v1 evaluator shape, preserves definition and array
@@ -262,15 +318,23 @@ interaction, and curated visual evidence preserved before merge.
 
 ## Remaining tasks
 
-1. Finish the Stage 4 final branch review, PR, merge, and fetched-merge
-   post-smoke evidence.
-2. Continue Stage 5 from the fetched Stage 4 merge commit.
+1. Generate and review the Stage 5 whole-branch review package from
+   `origin/main...HEAD`.
+2. Create the Stage 5 PR to `main`, verify its actual base and head, and wait
+   for required checks before any explicit merge decision.
+3. After merge, fetch the actual merge commit, run the Stage 5 post-merge smoke
+   from the plan, and record the real PR URL, merge SHA, and smoke result.
+4. The only remaining product work outside this delivery is to implement a real
+   Golden-versus-backtest comparator. The Golden Plans comparison result remains
+   intentionally unavailable until then.
 
 ## Deviations and decisions
 
 - The generic stage template's integration-branch topology is superseded by the
   user's direct-to-`main` delivery instruction.
-- No implementation deviation is currently recorded.
+- Stage 4 merged the latest `origin/main` immediately before delivery and
+  resolved the release-number collision by advancing the stage version from
+  `0.16.27.0` to `0.16.28.0`.
 
 ## Awaiting human input
 
@@ -288,6 +352,12 @@ merge to `main`, and continuous execution without intermediate stops.
   under `docs/stage-evidence/` before the stage commit.
 - Candidate fallback is allowed only for `ENOENT` and `ENOTDIR`; confinement and
   non-missing read errors must fail closed.
+- `origin/main` advanced during Stage 4 and caused a `CHANGELOG.md` conflict;
+  fetch and integrate the latest `origin/main` immediately before Stage 5 ship,
+  then rerun every blocking gate.
+- Three authoritative historical promotion packets predate the current replay
+  evidence schema and can make `/api/evaluation-promotions` fail closed. They
+  are preserved evidence: do not migrate, delete, or rewrite them in Stage 5.
 
 ## Command ledger
 
@@ -433,9 +503,53 @@ merge to `main`, and continuous execution without intermediate stops.
 | Stage 4 final review fixes | Component union, manifest validation, and nested request ownership | RED: focused contract 8 failed/48 passed and delayed browser 1 failed; GREEN: exact A1/A2/A3 plus full browser | PASS — fix-only re-review ready to merge with no Critical/Important findings; adversarial P1/P2 follow-ups recorded in `TODOS.md` |
 | Stage 4 final A5 | Fresh serial `npm test` with tee-logged output after all review fixes | Complete repository gate | PASS — exit 0; 1,534 Vitest files passed/1 skipped; 18,306 tests passed/12 skipped; 12 isolation suites; 153 Bats checks; 13 cleanup checks |
 | Stage 4 latest-main integration | Merge `origin/main` at `9655859a`, resolve the release-number collision as `0.16.28.0`, then rerun focused and full gates | Golden/API/static 70/70; Golden browser 8/8; fresh serial `npm test` | PASS — exit 0; 1,563 Vitest files passed/1 skipped; 18,485 tests passed/12 skipped; 12 isolation suites; 153 Bats checks; 13 cleanup checks |
+| Stage 4 post-merge smoke | Fetched merge `ab65c998b1e7c7bf3abedecf6fd071b8dac33c83` | Golden catalog, reference reader, and API smoke from the plan | PASS — 3 files, 47/47; attached to PR #653 comment `issuecomment-5200290379` |
+| Stage 5 final A2 | `npx vitest run tools/knowledge-dashboard/test skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/test skills/strategy-knowledge/scripts/test/corpus/publishProposal.test.mjs` | Final-head targeted regression | PASS — 64 files, 702/702 |
+| Stage 5 final A3 static | Plan's knowledge-ops contract/fixture/oracle command | Final-head static browser contracts | PASS — 3 files, 26/26 |
+| Stage 5 final A3 browser | Plan's exact three-file one-worker Playwright command | Final-head browser matrix | PASS — 813/813; zero retries/failures |
+| Stage 5 final A4 | `node tools/knowledge-dashboard/test/run-a11y.mjs --output output/playwright/knowledge-dashboard-workflow/stage-5/a11y.json` | Accessibility across the final matrix | PASS — 40 states; zero serious/critical; 0px overflow |
+| Stage 5 final A5 | `npm test` | Complete final-head repository gate | PASS — 18,661 tests; 12 isolation suites; 153 Bats; 13 cleanup |
+| Stage 5 Task 5 evidence | `(cd docs/stage-evidence/knowledge-dashboard-workflow-s5 && shasum -a 256 -c SHA256SUMS)` | Curated evidence checksum validation | PASS — 20/20; 18 tracked PNGs, 28 originals and 3 matrices inspected; focused browser 26/26; console/network clean |
+| Stage 5 release records | `git diff --check` | Documentation formatting guard | PASS — no output after the release-record commit |
+
+## Stage 5 merge blocker — kernel-level publication semantics
+
+The final whole-branch review found four apply-path races that cannot be made
+atomic by reordering Node filesystem calls:
+
+1. a direct writer can change the governed target between the last digest read
+   and `rename`;
+2. a stale-fence remover can move a successor owner between pathname read and
+   rename/unlink;
+3. the trusted state-root pathname can be retargeted between validation and the
+   first mutation-capable `mkdir`;
+4. the other governed suite can gain a cross-suite case collision between its
+   last pathname read and publication of the target suite.
+
+Commits `674b02d0` and `9beca61f` substantially harden the boundary and add the
+complete evidence graph, safe CLI owner diagnostics, state/sibling rechecks,
+fence retirement, replay summary binding, and view-owned lifecycle requests.
+The controller's final focused evidence on this candidate is 309/309 behavior
+tests and 105/105 policy/config tests, with syntax and `git diff --check`
+passing. The scoped reviewer correctly withheld approval because synchronous
+read-then-rename is not a kernel compare-and-swap and pathname operations are
+not directory-identity pinned.
+
+Do not create or merge the Stage 5 PR until one of these architecture contracts
+is explicitly selected:
+
+- add a supported native filesystem transaction helper using atomic exchange
+  plus dirfd-relative operations on Darwin/Linux; or
+- narrow the product contract to cooperative writers that all honor the same
+  worktree/state locks, and update the specification and adversarial tests to
+  say that direct uncooperative filesystem mutation is outside the guarantee.
+
+The curated UI evidence remains valid and unchanged. Delivery logs, including
+RED/GREEN residual evidence and the 309-test run, are preserved under
+`output/playwright/knowledge-dashboard-workflow/stage-5/delivery/`.
 
 ## Next command
 
-Generate the Stage 4 whole-branch review package from base
-`b0b21d4894bad3cc6194566f9f574618a028b089`, resolve any findings, then ship
-and merge version `0.16.28.0` before starting Stage 5 from the fetched merge.
+After the architecture decision, continue from branch
+`codex/knowledge-dashboard-apply-and-verification-s5` and implement the selected
+transaction boundary before rerunning the full Stage 5 delivery gates.

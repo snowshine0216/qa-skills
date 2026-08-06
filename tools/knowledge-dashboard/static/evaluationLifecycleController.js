@@ -34,10 +34,12 @@ export const createEvaluationLifecycleController = ({
   api, getState, setState, draw, activateModal, document, window, randomUUID,
   setTimer = setTimeout, clearTimer = clearTimeout, now = () => Date.now(), replayPolling = {},
   createAbortController = () => new AbortController(),
+  copyText = value => globalThis.navigator.clipboard.writeText(value),
 }) => {
   let replayRequest = null
   let promotionRequest = null
   let decisionRequest = null
+  let lifecycleOpenRequest = null
   const polling = Object.freeze({ ...DEFAULT_REPLAY_POLLING, ...replayPolling })
   const commit = next => { setState(next); draw() }
   const patch = values => commit(replaceTop(getState(), { ...getState().modalStack.at(-1), ...values }))
@@ -47,29 +49,76 @@ export const createEvaluationLifecycleController = ({
     const dialog = document.querySelector('[role="dialog"]')
     if (!dialog?.contains(document.activeElement)) document.querySelector(selector)?.focus({ preventScroll: true })
   })
-  const catalogs = async () => {
-    const [drafts, replays, promotions] = await Promise.all([api.evaluationDrafts(), api.evaluationReplays(), api.evaluationPromotions()])
+  const catalogs = async (options = {}) => {
+    const [drafts, replays, promotions] = await Promise.all([
+      api.evaluationDrafts(options), api.evaluationReplays(options), api.evaluationPromotions(options),
+    ])
     if (replays.jobs.some(job => job.request_id === replayRequest?.body.request_id)) replayRequest = null
     return { drafts: drafts.drafts, replays: replays.jobs, promotions: promotions.promotions }
   }
-  const lifecycle = async (dossier, values = {}) => ({
-    id: 'evaluation-lifecycle', instanceId: randomUUID(), dossier, ...await catalogs(), reviewReason: '', ...values,
+  const lifecycle = async (dossier, values = {}, options = {}) => ({
+    id: 'evaluation-lifecycle', instanceId: randomUUID(), dossier, ...await catalogs(options), reviewReason: '', ...values,
   })
   const open = (trigger, modal, initialFocus) => {
     commit(openModal(getState(), { ...modal, triggerId: trigger.id, scrollY: window.scrollY }))
     activateModal({ dialog: document.querySelector('[role="dialog"]'), initialFocus, trigger, scrollY: window.scrollY })
   }
+  const beginLifecycleOpen = () => {
+    lifecycleOpenRequest?.abortController.abort()
+    const request = {
+      abortController: createAbortController(),
+      modalStack: getState().modalStack,
+      view: getState().view,
+    }
+    lifecycleOpenRequest = request
+    return request
+  }
+  const invalidateLifecycleOpen = () => {
+    lifecycleOpenRequest?.abortController.abort()
+    lifecycleOpenRequest = null
+  }
+  const ownsLifecycleOpen = request => lifecycleOpenRequest === request
+    && getState().modalStack === request.modalStack
+    && getState().view === request.view
+  const openLifecycle = (request, trigger, modal) => {
+    if (!ownsLifecycleOpen(request)) return false
+    lifecycleOpenRequest = null
+    open(trigger, modal, '#modal-close')
+    return true
+  }
+  const failLifecycleOpen = (request, error) => {
+    if (!ownsLifecycleOpen(request)) return
+    lifecycleOpenRequest = null
+    commit({ ...getState(), error: errorMessage(error), errorSource: 'evaluation:lifecycle' })
+  }
   const showCase = async (trigger, caseId) => {
-    try { open(trigger, await lifecycle(await api.evaluationCase(caseId)), '#modal-close') } catch (error) { commit({ ...getState(), error: errorMessage(error), errorSource: 'evaluation:lifecycle' }) }
+    const request = beginLifecycleOpen()
+    const options = { signal: request.abortController.signal }
+    try {
+      const dossier = await api.evaluationCase(caseId, options)
+      if (!ownsLifecycleOpen(request)) return
+      const modal = await lifecycle(dossier, {}, options)
+      if (!ownsLifecycleOpen(request)) return
+      openLifecycle(request, trigger, modal)
+    } catch (error) { failLifecycleOpen(request, error) }
   }
   const showSavedDraft = async (trigger, draftId) => {
+    const request = beginLifecycleOpen()
+    const options = { signal: request.abortController.signal }
     try {
-      const draft = await api.evaluationDraft(draftId)
-      const dossier = draft.base_case_id ? await api.evaluationCase(draft.base_case_id) : evaluationDraftDossier(draft)
-      open(trigger, await lifecycle(dossier, { savedDraftId: draftId }), '#modal-close')
-    } catch (error) { commit({ ...getState(), error: errorMessage(error), errorSource: 'evaluation:lifecycle' }) }
+      const draft = await api.evaluationDraft(draftId, options)
+      if (!ownsLifecycleOpen(request)) return
+      const dossier = draft.base_case_id
+        ? await api.evaluationCase(draft.base_case_id, options)
+        : evaluationDraftDossier(draft)
+      if (!ownsLifecycleOpen(request)) return
+      const modal = await lifecycle(dossier, { savedDraftId: draftId }, options)
+      if (!ownsLifecycleOpen(request)) return
+      openLifecycle(request, trigger, modal)
+    } catch (error) { failLifecycleOpen(request, error) }
   }
   const showDraft = (trigger, caseId) => {
+    invalidateLifecycleOpen()
     const source = getState().evaluationCatalog.cases.find(item => item.case_id === caseId)
     const draft = createEvaluationDraftState(source)
     const modal = { id: 'evaluation-draft', instanceId: randomUUID(), draft, canSave: canSaveEvaluationDraft(draft), editing: Boolean(source), triggerId: trigger.id || 'add-evaluation-case', scrollY: window.scrollY }
@@ -206,6 +255,21 @@ export const createEvaluationLifecycleController = ({
       if (decisionRequest === request) decisionRequest = null
     } catch (error) { if (stillCurrent(modal.instanceId)) patch({ pendingAction: '', error: errorMessage(error) }) }
   }
+  const copyApplyCommand = async button => {
+    const modal = getState().modalStack.at(-1)
+    const promotion = modal.promotions.find(value => value.promotion_id === button.dataset.promotionId)
+    if (!promotion?.apply_command || promotion.status !== 'approved') {
+      patch({ applyCopyStatus: 'This apply command is stale or unavailable. Refresh the case.' })
+      return
+    }
+    patch({ applyCopyStatus: 'Copying apply command…' })
+    try {
+      await copyText(promotion.apply_command)
+      if (stillCurrent(modal.instanceId)) patch({ applyCopyStatus: 'Apply command copied.' })
+    } catch (error) {
+      if (stillCurrent(modal.instanceId)) patch({ applyCopyStatus: `Unable to copy apply command: ${errorMessage(error)}` })
+    }
+  }
   const updateDraft = (key, value) => {
     const modal = getState().modalStack.at(-1)
     const draft = key === 'suite' && !modal.editing
@@ -216,7 +280,7 @@ export const createEvaluationLifecycleController = ({
     else setState(replaceTop(getState(), next))
     return next.canSave
   }
-  return Object.freeze({ showCase, showSavedDraft, showDraft, reviseDraft, saveDraft, replay, promote, decide,
+  return Object.freeze({ showCase, showSavedDraft, invalidateLifecycleOpen, showDraft, reviseDraft, saveDraft, replay, promote, decide, copyApplyCommand,
     updateDraft,
     updateReviewReason: value => patch({ reviewReason: value, reviewError: '' }),
   })

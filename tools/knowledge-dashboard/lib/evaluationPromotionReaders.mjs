@@ -1,8 +1,14 @@
+import { realpath } from 'node:fs/promises'
+import { readEvaluationPromotionApplyAttemptEntries } from '../../../skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/lib/evaluationPromotionApplyAttempt.mjs'
 import { projectPromotion } from './evaluationPromotionModel.mjs'
 import { promotionPersistenceError, unknownPromotion } from './evaluationPromotionPolicy.mjs'
+import {
+  bindEvaluationPromotionAttempts,
+  reconcileEvaluationPromotion,
+} from './evaluationPromotionReconciliation.mjs'
 import { validatePromotionDecision, validatePromotionPacket } from './evaluationPromotionValidation.mjs'
 
-export const createPromotionReaders = persistence => {
+export const createPromotionReaders = (persistence, { stateRoot, catalog }) => {
   const checkedDecision = (decision, packet, sourceId = packet.promotion_id) =>
     validatePromotionDecision(decision, packet, sourceId)
   const listPackets = async () => {
@@ -37,6 +43,44 @@ export const createPromotionReaders = persistence => {
       })
     } catch (error) { throw promotionPersistenceError(error) }
   }
-  const projection = async packet => projectPromotion(packet, await getDecision(packet))
-  return Object.freeze({ projection, listPackets, getPacket, getDecision, listDecisionEntries, bindDecisions })
+  const projectionContext = async packets => {
+    try {
+      const canonicalStateRoot = await realpath(stateRoot)
+      const [entries, governed] = await Promise.all([
+        readEvaluationPromotionApplyAttemptEntries(canonicalStateRoot),
+        catalog.list(),
+      ])
+      return Object.freeze({
+        attempts: bindEvaluationPromotionAttempts(entries, packets),
+        cases: governed.cases,
+      })
+    } catch (error) { throw promotionPersistenceError(error) }
+  }
+  const reconcile = (packet, decision, context) => {
+    try {
+      const promotion = projectPromotion(packet, decision)
+      return reconcileEvaluationPromotion({
+        promotion,
+        attempts: context.attempts.get(packet.promotion_id) ?? [],
+        cases: context.cases,
+        stateRoot,
+      })
+    } catch (error) { throw promotionPersistenceError(error) }
+  }
+  const projections = async packets => {
+    const [decisions, context] = await Promise.all([
+      Promise.all(packets.map(getDecision)),
+      projectionContext(packets),
+    ])
+    return packets.map((packet, index) => reconcile(packet, decisions[index], context))
+  }
+  const projectionFrom = async (packet, decision) => {
+    const packets = await listPackets()
+    return reconcile(packet, decision, await projectionContext(packets))
+  }
+  const projection = async packet => projectionFrom(packet, await getDecision(packet))
+  return Object.freeze({
+    projection, projectionFrom, projections,
+    listPackets, getPacket, getDecision, listDecisionEntries, bindDecisions,
+  })
 }

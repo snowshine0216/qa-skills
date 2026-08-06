@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { createProcessMutex } from '../../../lib/processMutex.mjs'
 import {
   createPromotionDecision, createPromotionPacket, decisionActivity,
-  normalizePromotionDecision, normalizePromotionRequest, projectPromotion,
+  normalizePromotionDecision, normalizePromotionRequest,
   promotionActivity,
 } from './evaluationPromotionModel.mjs'
 import { createPromotionPersistence } from './evaluationPromotionPersistence.mjs'
@@ -30,7 +30,7 @@ export async function createEvaluationPromotionStore({
   afterDurableFirstSnapshot = async () => {},
 }) {
   const persistence = await createPromotionPersistence(stateRoot)
-  const readers = createPromotionReaders(persistence)
+  const readers = createPromotionReaders(persistence, { stateRoot, catalog })
   const claimsRoot = join(persistence.root, '.claims')
   const mutex = (name, operationType, busyLabel) => createProcessMutex(claimsRoot, name, { operationType, busyLabel })
   const requestMutex = requestId => mutex(requestClaimName(requestId), 'evaluation-promotion.request', 'Evaluation promotion request')
@@ -83,7 +83,7 @@ export async function createEvaluationPromotionStore({
     try { await persistence.saveRequest(recovered) } catch (error) { throw promotionPersistenceError(error) }
     return recovered
   }
-  const list = async () => Promise.all((await readers.listPackets()).map(readers.projection))
+  const list = async () => readers.projections(await readers.listPackets())
   const get = async promotionId => {
     if (!isSafePromotionId(promotionId)) throw unknownPromotion(promotionId)
     return readers.projection(await readers.getPacket(promotionId))
@@ -116,7 +116,7 @@ export async function createEvaluationPromotionStore({
       await persistence.saveRequest(requestRecord(request.request_id, effect, packet.promotion_id))
       await persistActivity(promotionActivity(packet))
     } catch (error) { throw promotionPersistenceError(error) }
-    return Object.freeze({ disposition: 'created', promotion: projectPromotion(packet) })
+    return Object.freeze({ disposition: 'created', promotion: await readers.projectionFrom(packet, null) })
   }
 
   const create = async (draftId, body) => {
@@ -138,7 +138,7 @@ export async function createEvaluationPromotionStore({
     assertBinding(() => assertDecisionRequestBinding(record, packet, decision))
     if (!samePromotionEffect(record.effect, effect)) throw requestConflict(request.request_id)
     try { await persistActivity(decisionActivity(decision)) } catch (error) { throw promotionPersistenceError(error) }
-    return Object.freeze({ disposition: 'existing', promotion: projectPromotion(packet, decision) })
+    return Object.freeze({ disposition: 'existing', promotion: await readers.projectionFrom(packet, decision) })
   }
 
   const decideNew = async (packet, request, effect) => {
@@ -154,7 +154,7 @@ export async function createEvaluationPromotionStore({
       await persistence.saveRequest(requestRecord(request.request_id, effect, packet.promotion_id))
       await persistActivity(decisionActivity(decision))
     } catch (error) { throw promotionPersistenceError(error) }
-    return Object.freeze({ disposition: 'created', promotion: projectPromotion(packet, decision) })
+    return Object.freeze({ disposition: 'created', promotion: await readers.projectionFrom(packet, decision) })
   }
 
   const decide = async (promotionId, body) => {

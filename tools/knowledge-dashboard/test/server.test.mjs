@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { randomUUID } from 'node:crypto'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { spawnSync } from 'node:child_process'
@@ -8,6 +8,7 @@ import { startServer } from '../server.mjs'
 import { createDashboardRoots } from '../lib/dashboardRoots.mjs'
 import { definitionDigest } from '../../../skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/lib/evaluationCaseDefinition.mjs'
 import { createFixtureEvaluationAdapter } from '../lib/evalRunAdapter.mjs'
+import { createEvaluationPromotionApplyAttempt } from '../../../skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/lib/evaluationPromotionApplyAttempt.mjs'
 
 const repoRoot = resolve(import.meta.dirname, '..', '..', '..')
 let server
@@ -32,6 +33,23 @@ afterAll(async () => {
 const json = async (path, options) => {
   const response = await fetch(`${baseUrl}${path}`, options)
   return { response, body: await response.json() }
+}
+
+const appendCompleteApplyAttempt = async promotion => {
+  const canonicalStateRoot = realpathSync(stateRoot)
+  const targetRoot = join(canonicalStateRoot, 'operator-feature-worktree')
+  const prepared = {
+    promotion_id: promotion.promotion_id, promotion_digest: promotion.promotion_digest,
+    canonical_target_root: targetRoot, branch: 'feature/dashboard-route-reconcile',
+    target_file: join(targetRoot, 'skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/cases/phase0-retrieval.json'),
+    base_digest: `sha256:${'4'.repeat(64)}`, original_digest: `sha256:${'4'.repeat(64)}`,
+    resulting_digest: `sha256:${'5'.repeat(64)}`,
+    resulting_definition_digest: promotion.definition_digest,
+  }
+  const attempt = await createEvaluationPromotionApplyAttempt({ stateRoot: canonicalStateRoot, prepared })
+  const lease = { assertOwned: async () => {} }
+  for (const phase of ['prepared', 'worktree-written', 'complete']) await attempt.append(phase, lease)
+  return { attempt, prepared }
 }
 
 const feedbackRecords = [
@@ -602,7 +620,11 @@ describe('knowledge dashboard API', () => {
     expect(approved.response.status).toBe(201)
     expect(approved.body).toMatchObject({
       disposition: 'created',
-      promotion: { status: 'approved', application_state: 'pending-apply' },
+      promotion: {
+        status: 'approved', application_state: 'pending-apply', application_label: 'Awaiting apply',
+        apply_attempt: null,
+        apply_command: `node skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/scripts/apply-evaluation-promotion.mjs --state-root '${stateRoot}' --promotion '${created.body.promotion.promotion_id}' --repo-root '/absolute/non-protected-feature-worktree'`,
+      },
     })
     const promotionList = await json('/api/evaluation-promotions')
     expect(promotionList.response.status).toBe(200)
@@ -617,6 +639,16 @@ describe('knowledge dashboard API', () => {
     expect(promotionDetail.body).toMatchObject({
       promotion_id: created.body.promotion.promotion_id,
       status: 'approved', application_state: 'pending-apply',
+    })
+    const { attempt, prepared } = await appendCompleteApplyAttempt(approved.body.promotion)
+    const appliedDetail = await json(`/api/evaluation-promotions/${created.body.promotion.promotion_id}`)
+    expect(appliedDetail.response.status).toBe(200)
+    expect(appliedDetail.body).toMatchObject({
+      application_state: 'applied-to-worktree', application_label: 'Applied to worktree',
+      apply_attempt: {
+        attempt_id: attempt.identity.attempt_id, status: 'complete', phase: 'complete',
+        target_file: prepared.target_file, resulting_digest: prepared.resulting_digest,
+      },
     })
     const repeated = await json(`/api/evaluation-promotions/${created.body.promotion.promotion_id}/decisions`, {
       method: 'POST', headers, body: JSON.stringify(decisionBody),

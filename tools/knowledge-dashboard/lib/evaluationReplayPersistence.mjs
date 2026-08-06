@@ -2,6 +2,7 @@ import { createHash, randomUUID } from 'node:crypto'
 import { mkdir, open, readFile, readdir, rename } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 import { EvaluationError } from './evaluationErrors.mjs'
+import { requestEffect, sameRequestEffect } from './evaluationReplayModel.mjs'
 
 const RUN_ID = /^eval-(?:phase0|phase45)-[A-Za-z0-9._-]+$/
 const REQUEST_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
@@ -75,7 +76,7 @@ const validTerminalJob = job => {
   }
   return job.retryable === false && job.ended_at === null && job.error === null
 }
-const validateRequestIdentity = (record, expectedId) => {
+export const validateReplayRequestRecord = (record, expectedId) => {
   if (!exactKeys(record, ['schema_version', 'request_id', 'effect', 'run_id'])
     || record.schema_version !== 1 || !REQUEST_ID.test(record.request_id)
     || !validEffect(record.effect) || !RUN_ID.test(record.run_id)) {
@@ -86,7 +87,7 @@ const validateRequestIdentity = (record, expectedId) => {
   }
   return record
 }
-const validateJobIdentity = (record, expectedRunId) => {
+export const validateReplayJobRecord = (record, expectedRunId) => {
   if (!record || typeof record !== 'object' || Array.isArray(record) || !RUN_ID.test(record.run_id)
     || !validCommonJob(record) || !validTerminalJob(record)) {
     throw persistenceFailed('Persisted replay job schema is invalid')
@@ -98,7 +99,7 @@ const validateJobIdentity = (record, expectedRunId) => {
 }
 
 const normalizedDigest = value => `sha256:${String(value).trim().replace(/^sha256:/, '')}`
-const jobMatchesInput = (job, input) => {
+export const replayJobMatchesInput = (job, input) => {
   const manifest = input.manifest
   return job.output_path === input.runRoot
     && job.request_id === manifest.request_id && job.suite === manifest.suite
@@ -107,18 +108,43 @@ const jobMatchesInput = (job, input) => {
     && job.base_case_id === manifest.base_case_id && job.base_case_digest === manifest.base_case_digest
     && job.retry_of === (manifest.retry_of ?? null)
 }
+const summaryMatchesCases = (summary, cases) => {
+  if (!summary || typeof summary !== 'object' || Array.isArray(summary)) return false
+  const passed = cases.filter(value => value?.passed === true).length
+  const failed = cases.filter(value => value?.passed === false).length
+  if (passed + failed !== cases.length || summary.failed !== failed) return false
+  return (summary.total === undefined || summary.total === cases.length)
+    && (summary.passed === undefined || summary.passed === passed)
+}
 const resultCountsMatch = (job, result) => Array.isArray(result.suites)
-  && result.suites.every(suite => Array.isArray(suite?.cases))
+  && result.suites.every(suite => Array.isArray(suite?.cases)
+    && summaryMatchesCases(suite.summary, suite.cases))
+  && result.suites.length === 1 && result.suites[0].suite === job.suite
+  && result.suites[0].cases.length === 1 && result.suites[0].cases[0]?.case_id === job.case_id
+  && result.suites[0].cases[0]?.passed === result.passed
   && Array.isArray(result.mutations) && Array.isArray(result.network_attempts)
   && job.case_count === result.suites.reduce((count, suite) => count + suite.cases.length, 0)
   && job.mutation_count === result.mutations.length
   && job.network_attempts === result.network_attempts.length
-const validateCompletedArtifacts = async (job, runRoot) => {
-  const resultBytes = await readFile(join(runRoot, 'result.json'))
+const resultKeys = (job, result) => [
+  'schema_version', 'suite', 'offline', 'definition_digest', 'suites', 'mutations',
+  'network_attempts', 'passed', 'definition_origin', 'request_id',
+  ...(job.definition_origin === 'draft' ? ['draft_id'] : []),
+  ...(result?.base_case_digest === undefined ? [] : ['base_case_digest']),
+  ...(job.retry_of === null ? [] : ['retry_of']),
+]
+export const assertReplayRequestJobBinding = (request, job) => {
+  if (request.request_id !== job.request_id || request.run_id !== job.run_id
+    || !sameRequestEffect(request.effect, requestEffect(job))) {
+    throw persistenceFailed('Persisted replay request does not bind to its durable job')
+  }
+}
+export const validateCompletedReplayArtifacts = (job, resultBytes, resultDigestText) => {
   const result = JSON.parse(resultBytes.toString('utf8'))
-  const recordedDigest = normalizedDigest(await readFile(join(runRoot, 'result-digest.txt'), 'utf8'))
+  const recordedDigest = normalizedDigest(resultDigestText)
   const actualDigest = `sha256:${createHash('sha256').update(resultBytes).digest('hex')}`
-  if (recordedDigest !== actualDigest || job.result_digest !== actualDigest
+  if (!exactKeys(result, resultKeys(job, result)) || result.schema_version !== 1 || result.offline !== true
+    || recordedDigest !== actualDigest || job.result_digest !== actualDigest
     || result.request_id !== job.request_id || result.suite !== job.suite
     || result.definition_origin !== job.definition_origin || result.definition_digest !== job.definition_digest
     || result.draft_id !== job.draft_id || result.retry_of !== (job.retry_of ?? undefined)
@@ -126,13 +152,20 @@ const validateCompletedArtifacts = async (job, runRoot) => {
     || result.passed !== job.passed || !resultCountsMatch(job, result)) {
     throw persistenceFailed('Persisted completed replay result artifacts do not match the durable job')
   }
+  return Object.freeze(result)
 }
-const validateJobEvidence = async (job, readInput) => {
+export const validateReplayJobEvidence = async (job, readInput) => {
   const input = await readInput(job.run_id)
-  if (!jobMatchesInput(job, input)) {
+  if (!replayJobMatchesInput(job, input)) {
     throw persistenceFailed('Persisted replay job does not match its immutable input manifest')
   }
-  if (job.status === 'completed') await validateCompletedArtifacts(job, input.runRoot)
+  if (job.status === 'completed') {
+    validateCompletedReplayArtifacts(
+      job,
+      await readFile(join(input.runRoot, 'result.json')),
+      await readFile(join(input.runRoot, 'result-digest.txt'), 'utf8'),
+    )
+  }
   return job
 }
 
@@ -142,8 +175,8 @@ export const createReplayPersistence = async (stateRoot, { readInput }) => {
   const requestsRoot = join(root, 'requests')
   await Promise.all([mkdir(jobsRoot, { recursive: true }), mkdir(requestsRoot, { recursive: true })])
   const validateJob = async (job, expectedRunId) => {
-    const valid = validateJobIdentity(job, expectedRunId)
-    try { return await validateJobEvidence(valid, readInput) } catch (error) {
+    const valid = validateReplayJobRecord(job, expectedRunId)
+    try { return await validateReplayJobEvidence(valid, readInput) } catch (error) {
       throw error instanceof EvaluationError ? error : persistenceFailed(error.message)
     }
   }
@@ -169,13 +202,13 @@ export const createReplayPersistence = async (stateRoot, { readInput }) => {
     return rows.toSorted((left, right) => `${right.created_at}\u0000${right.run_id}`.localeCompare(`${left.created_at}\u0000${left.run_id}`))
   }
   const getRequest = async id => {
-    try { return validateRequestIdentity(await readJson(join(requestsRoot, `${id}.json`)), id) } catch (error) {
+    try { return validateReplayRequestRecord(await readJson(join(requestsRoot, `${id}.json`)), id) } catch (error) {
       if (error.code === 'ENOENT') return null
       throw error instanceof EvaluationError ? error : persistenceFailed(error.message)
     }
   }
   const saveRequest = record => {
-    const valid = validateRequestIdentity(record, record?.request_id)
+    const valid = validateReplayRequestRecord(record, record?.request_id)
     return atomicJson(requestsRoot, `${valid.request_id}.json`, valid)
   }
   return Object.freeze({ root, jobsRoot, requestsRoot, saveJob, getJob, listJobs, getRequest, saveRequest })
