@@ -110,6 +110,47 @@ describe('Golden Plan catalog', () => {
     })
   })
 
+  it('keeps readable siblings available when an oversized source manifest is truncated', async () => {
+    const { catalog, componentPath } = await setup({ previewLimit: 64 })
+    await writeFile(componentPath('source-manifest.json'), JSON.stringify({
+      page_id: '6252429596', roots: [], padding: 'x'.repeat(600 * 1024),
+    }))
+
+    const result = await catalog.get('BCVE-6124')
+    expect(result.origin).toMatchObject({ page_id: null, source_snapshot_id: null, attachments: [] })
+    expect(result.components.find(component => component.name === 'source-manifest.json')).toMatchObject({
+      state: 'truncated', truncated: true,
+    })
+    expect(result.components.find(component => component.name === 'case.json')).toMatchObject({
+      state: 'available', content: '{"case_id":"BCVE-6124"}\n',
+    })
+  })
+
+  it('renders origin fields unavailable when a parseable source manifest has an invalid roots shape', async () => {
+    const { catalog, componentPath } = await setup()
+    await writeFile(componentPath('source-manifest.json'), JSON.stringify({ page_id: '6252429596', roots: {} }))
+
+    const result = await catalog.get('BCVE-6124')
+    expect(result.origin).toMatchObject({ page_id: null, source_snapshot_id: null, attachments: [] })
+    expect(result.components.find(component => component.name === 'source-manifest.json')).toMatchObject({
+      state: 'available', content: '{"page_id":"6252429596","roots":{}}',
+    })
+    expect(result.components.find(component => component.name === 'reference-plan.md')).toMatchObject({
+      state: 'available', content: '# Reference plan\n',
+    })
+  })
+
+  it('does not borrow an origin snapshot from the top-level manifest', async () => {
+    const { catalog, componentPath } = await setup()
+    await writeFile(componentPath('source-manifest.json'), JSON.stringify({
+      page_id: '6252429596', roots: [],
+    }))
+
+    await expect(catalog.get('BCVE-6124')).resolves.toMatchObject({
+      origin: { source_snapshot_id: null, page_id: '6252429596', attachments: [] },
+    })
+  })
+
   it('rejects an unknown Golden Plan case', async () => {
     const { catalog } = await setup()
     await expect(catalog.get('BCIN-8038')).rejects.toThrow('Unknown Golden Plan case "BCIN-8038"')

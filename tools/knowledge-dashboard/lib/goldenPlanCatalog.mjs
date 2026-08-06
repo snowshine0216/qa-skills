@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { readConfinedBytes, readConfinedPreview } from './pathPolicy.mjs'
+import { readConfinedPreview } from './pathPolicy.mjs'
 
 const COMPONENTS = Object.freeze([
   Object.freeze({ name: 'case.json', content_type: 'application/json' }),
@@ -37,9 +37,9 @@ const attachment = root => Object.freeze({
   path: root?.path ?? null,
 })
 
-const originFor = (manifest, record, source) => Object.freeze({
+const originFor = (record, source) => Object.freeze({
   ...unavailableOrigin(record),
-  source_snapshot_id: source?.source_snapshot_id ?? manifest.source_snapshot_id ?? null,
+  source_snapshot_id: source?.source_snapshot_id ?? null,
   page_id: source?.page_id ?? null,
   attachments: Object.freeze((source?.roots ?? []).map(attachment)),
 })
@@ -62,11 +62,19 @@ const previewComponent = async (repoRoot, record, component, previewLimit) => {
   }
 }
 
-const readSourceManifest = async (repoRoot, record) => {
-  try { return JSON.parse((await readConfinedBytes(repoRoot, join(record.path, 'source-manifest.json'))).toString('utf8')) } catch (error) {
-    if (isMissing(error) || error instanceof SyntaxError) return null
-    throw error
-  }
+const validSourceManifest = source => source !== null
+  && typeof source === 'object'
+  && !Array.isArray(source)
+  && Array.isArray(source.roots)
+  && source.roots.every(root => root !== null && typeof root === 'object' && !Array.isArray(root))
+
+const sourceManifest = components => {
+  const source = components.find(component => component.name === 'source-manifest.json')
+  if (source?.state !== 'available') return null
+  try {
+    const parsed = JSON.parse(source.content)
+    return validSourceManifest(parsed) ? parsed : null
+  } catch { return null }
 }
 
 export function createGoldenPlanCatalog({ manifestPath, repoRoot, previewLimit = 512 * 1024 }) {
@@ -82,14 +90,10 @@ export function createGoldenPlanCatalog({ manifestPath, repoRoot, previewLimit =
     const manifest = await readManifest(manifestPath)
     const record = manifest.cases?.find(candidate => candidate.case_id === caseId)
     if (!record) throw new Error(`Unknown Golden Plan case "${caseId}"`)
-    const [source, componentRows] = await Promise.all([
-      readSourceManifest(repoRoot, record),
-      Promise.all(COMPONENTS.map(component => previewComponent(repoRoot, record, component, previewLimit))),
-    ])
-    const components = Object.freeze(componentRows)
+    const components = Object.freeze(await Promise.all(COMPONENTS.map(component => previewComponent(repoRoot, record, component, previewLimit))))
     return Object.freeze({
       case: Object.freeze({ ...record }),
-      origin: originFor(manifest, record, source),
+      origin: originFor(record, sourceManifest(components)),
       purpose: PURPOSE,
       components,
     })
