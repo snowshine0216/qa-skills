@@ -39,6 +39,7 @@ export const createEvaluationLifecycleController = ({
   let replayRequest = null
   let promotionRequest = null
   let decisionRequest = null
+  let lifecycleOpenRequest = null
   const polling = Object.freeze({ ...DEFAULT_REPLAY_POLLING, ...replayPolling })
   const commit = next => { setState(next); draw() }
   const patch = values => commit(replaceTop(getState(), { ...getState().modalStack.at(-1), ...values }))
@@ -48,29 +49,68 @@ export const createEvaluationLifecycleController = ({
     const dialog = document.querySelector('[role="dialog"]')
     if (!dialog?.contains(document.activeElement)) document.querySelector(selector)?.focus({ preventScroll: true })
   })
-  const catalogs = async () => {
-    const [drafts, replays, promotions] = await Promise.all([api.evaluationDrafts(), api.evaluationReplays(), api.evaluationPromotions()])
+  const catalogs = async (options = {}) => {
+    const [drafts, replays, promotions] = await Promise.all([
+      api.evaluationDrafts(options), api.evaluationReplays(options), api.evaluationPromotions(options),
+    ])
     if (replays.jobs.some(job => job.request_id === replayRequest?.body.request_id)) replayRequest = null
     return { drafts: drafts.drafts, replays: replays.jobs, promotions: promotions.promotions }
   }
-  const lifecycle = async (dossier, values = {}) => ({
-    id: 'evaluation-lifecycle', instanceId: randomUUID(), dossier, ...await catalogs(), reviewReason: '', ...values,
+  const lifecycle = async (dossier, values = {}, options = {}) => ({
+    id: 'evaluation-lifecycle', instanceId: randomUUID(), dossier, ...await catalogs(options), reviewReason: '', ...values,
   })
   const open = (trigger, modal, initialFocus) => {
     commit(openModal(getState(), { ...modal, triggerId: trigger.id, scrollY: window.scrollY }))
     activateModal({ dialog: document.querySelector('[role="dialog"]'), initialFocus, trigger, scrollY: window.scrollY })
   }
+  const beginLifecycleOpen = () => {
+    lifecycleOpenRequest?.abortController.abort()
+    const request = { abortController: createAbortController(), modalStack: getState().modalStack }
+    lifecycleOpenRequest = request
+    return request
+  }
+  const ownsLifecycleOpen = request => lifecycleOpenRequest === request
+    && getState().modalStack === request.modalStack
+  const openLifecycle = (request, trigger, modal) => {
+    if (!ownsLifecycleOpen(request)) return false
+    lifecycleOpenRequest = null
+    open(trigger, modal, '#modal-close')
+    return true
+  }
+  const failLifecycleOpen = (request, error) => {
+    if (!ownsLifecycleOpen(request)) return
+    lifecycleOpenRequest = null
+    commit({ ...getState(), error: errorMessage(error), errorSource: 'evaluation:lifecycle' })
+  }
   const showCase = async (trigger, caseId) => {
-    try { open(trigger, await lifecycle(await api.evaluationCase(caseId)), '#modal-close') } catch (error) { commit({ ...getState(), error: errorMessage(error), errorSource: 'evaluation:lifecycle' }) }
+    const request = beginLifecycleOpen()
+    const options = { signal: request.abortController.signal }
+    try {
+      const dossier = await api.evaluationCase(caseId, options)
+      if (!ownsLifecycleOpen(request)) return
+      const modal = await lifecycle(dossier, {}, options)
+      if (!ownsLifecycleOpen(request)) return
+      openLifecycle(request, trigger, modal)
+    } catch (error) { failLifecycleOpen(request, error) }
   }
   const showSavedDraft = async (trigger, draftId) => {
+    const request = beginLifecycleOpen()
+    const options = { signal: request.abortController.signal }
     try {
-      const draft = await api.evaluationDraft(draftId)
-      const dossier = draft.base_case_id ? await api.evaluationCase(draft.base_case_id) : evaluationDraftDossier(draft)
-      open(trigger, await lifecycle(dossier, { savedDraftId: draftId }), '#modal-close')
-    } catch (error) { commit({ ...getState(), error: errorMessage(error), errorSource: 'evaluation:lifecycle' }) }
+      const draft = await api.evaluationDraft(draftId, options)
+      if (!ownsLifecycleOpen(request)) return
+      const dossier = draft.base_case_id
+        ? await api.evaluationCase(draft.base_case_id, options)
+        : evaluationDraftDossier(draft)
+      if (!ownsLifecycleOpen(request)) return
+      const modal = await lifecycle(dossier, { savedDraftId: draftId }, options)
+      if (!ownsLifecycleOpen(request)) return
+      openLifecycle(request, trigger, modal)
+    } catch (error) { failLifecycleOpen(request, error) }
   }
   const showDraft = (trigger, caseId) => {
+    lifecycleOpenRequest?.abortController.abort()
+    lifecycleOpenRequest = null
     const source = getState().evaluationCatalog.cases.find(item => item.case_id === caseId)
     const draft = createEvaluationDraftState(source)
     const modal = { id: 'evaluation-draft', instanceId: randomUUID(), draft, canSave: canSaveEvaluationDraft(draft), editing: Boolean(source), triggerId: trigger.id || 'add-evaluation-case', scrollY: window.scrollY }

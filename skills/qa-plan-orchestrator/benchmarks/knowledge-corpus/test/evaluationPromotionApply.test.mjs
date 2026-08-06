@@ -20,6 +20,7 @@ import {
 import { createJourneyJournal } from '../../../../../tools/knowledge-dashboard/lib/journeyJournal.mjs'
 import {
   createEvaluationPromotionApplyClaim,
+  evaluationPromotionApplyIdentity,
 } from '../lib/evaluationPromotionApplyClaim.mjs'
 import {
   readEvaluationPromotionApplyAttemptEntries,
@@ -169,6 +170,38 @@ const attemptEvents = async stateRoot => {
   if (!name) return []
   return (await readFile(join(applyRoot(stateRoot), 'attempts', name), 'utf8'))
     .trimEnd().split('\n').filter(Boolean).map(JSON.parse)
+}
+const stableValue = value => Array.isArray(value)
+  ? `[${value.map(stableValue).join(',')}]`
+  : value && typeof value === 'object'
+    ? `{${Object.keys(value).sort().map(key => `${JSON.stringify(key)}:${stableValue(value[key])}`).join(',')}}`
+    : JSON.stringify(value)
+const attemptEventHash = value => `sha256:${createHash('sha256').update(stableValue(value)).digest('hex')}`
+const rewriteAttemptEvents = async (fixture, transform) => {
+  const [name] = await stateFiles(fixture.stateRoot, 'attempts')
+  const root = join(applyRoot(fixture.stateRoot), 'attempts')
+  const originalPath = join(root, name)
+  const transformed = (await attemptEvents(fixture.stateRoot)).map(transform)
+  const first = transformed[0]
+  const identity = evaluationPromotionApplyIdentity({
+    promotion_digest: first.promotion_digest,
+    canonical_target_root: first.canonical_target_root,
+    target_file: first.target_file,
+  })
+  let previousHash = null
+  const rewritten = transformed.map(event => {
+    const { event_hash: _eventHash, ...rest } = event
+    const payload = {
+      ...rest, attempt_id: identity.attempt_id,
+      event_id: `${identity.attempt_id}:${event.phase}`, previous_hash: previousHash,
+    }
+    const event_hash = attemptEventHash(payload)
+    previousHash = event_hash
+    return { ...payload, event_hash }
+  })
+  const targetPath = join(root, `${identity.key}.jsonl`)
+  if (targetPath !== originalPath) await unlink(originalPath)
+  await writeFile(targetPath, `${rewritten.map(JSON.stringify).join('\n')}\n`)
 }
 const activityEvents = async stateRoot => {
   try {
@@ -987,6 +1020,67 @@ describe('evaluation promotion write-ahead apply protocol', () => {
     const outside = join(fixture.root, 'outside-attempt.jsonl')
     await rename(path, outside)
     await symlink(outside, path)
+
+    await expect(readEvaluationPromotionApplyAttemptEntries(fixture.stateRoot)).rejects.toMatchObject({
+      code: 'APPLY_PERSISTENCE_FAILED', retryable: true,
+    })
+  })
+
+  it.each(['', '   '])('rejects a hash-valid attempt journal with an empty branch (%j)', async branch => {
+    const fixture = await setup()
+    await apply({ stateRoot: fixture.stateRoot, promotionId: 'promotion-apply', repoRoot: fixture.repoRoot })
+    await rewriteAttemptEvents(fixture, event => ({ ...event, branch }))
+
+    await expect(readEvaluationPromotionApplyAttemptEntries(fixture.stateRoot)).rejects.toMatchObject({
+      code: 'APPLY_PERSISTENCE_FAILED', retryable: true,
+    })
+  })
+
+  it.each([
+    'promotion_digest', 'before_file_digest', 'intended_after_file_digest', 'resulting_definition_digest',
+  ])('rejects a hash-valid attempt journal with malformed %s', async field => {
+    const fixture = await setup()
+    await apply({ stateRoot: fixture.stateRoot, promotionId: 'promotion-apply', repoRoot: fixture.repoRoot })
+    await rewriteAttemptEvents(fixture, event => ({
+      ...event, [field]: 'not-a-sha256-digest',
+      ...(field === 'intended_after_file_digest' && event.phase !== 'prepared'
+        ? { observed_after_file_digest: 'not-a-sha256-digest' } : {}),
+    }))
+
+    await expect(readEvaluationPromotionApplyAttemptEntries(fixture.stateRoot)).rejects.toMatchObject({
+      code: 'APPLY_PERSISTENCE_FAILED', retryable: true,
+    })
+  })
+
+  it('rejects a hash-valid attempt journal with an unsafe promotion ID', async () => {
+    const fixture = await setup()
+    await apply({ stateRoot: fixture.stateRoot, promotionId: 'promotion-apply', repoRoot: fixture.repoRoot })
+    await rewriteAttemptEvents(fixture, event => ({ ...event, promotion_id: '../../private-promotion' }))
+
+    await expect(readEvaluationPromotionApplyAttemptEntries(fixture.stateRoot)).rejects.toMatchObject({
+      code: 'APPLY_PERSISTENCE_FAILED', retryable: true,
+    })
+  })
+
+  it.each([
+    ['relative canonical target root', fixture => ({ canonical_target_root: 'relative/private-root' })],
+    ['non-canonical absolute target root', fixture => ({ canonical_target_root: `${fixture.repoRoot}/../private-root` })],
+    ['relative target file', fixture => ({ target_file: 'relative/private-target.json' })],
+    ['target file outside its canonical root', fixture => ({ target_file: join(fixture.root, 'outside-target.json') })],
+  ])('rejects a hash-valid attempt journal with a %s', async (_label, mutation) => {
+    const fixture = await setup()
+    await apply({ stateRoot: fixture.stateRoot, promotionId: 'promotion-apply', repoRoot: fixture.repoRoot })
+    await rewriteAttemptEvents(fixture, event => ({ ...event, ...mutation(fixture) }))
+
+    await expect(readEvaluationPromotionApplyAttemptEntries(fixture.stateRoot)).rejects.toMatchObject({
+      code: 'APPLY_PERSISTENCE_FAILED', retryable: true,
+    })
+  })
+
+  it('rejects a hash-valid attempt journal with an invalid timestamp', async () => {
+    const fixture = await setup()
+    await apply({ stateRoot: fixture.stateRoot, promotionId: 'promotion-apply', repoRoot: fixture.repoRoot })
+    await rewriteAttemptEvents(fixture, event => ({ ...event, created_at: 'not-an-iso-timestamp' }))
 
     await expect(readEvaluationPromotionApplyAttemptEntries(fixture.stateRoot)).rejects.toMatchObject({
       code: 'APPLY_PERSISTENCE_FAILED', retryable: true,

@@ -24,7 +24,7 @@ export const parseApplyEvaluationPromotionArguments = args => {
     const flag = args[index]
     const value = args[index + 1]
     const field = FLAGS[flag]
-    if (!field) throw usageError(`Unknown or positional apply argument: ${flag ?? ''}`)
+    if (!field) throw usageError('Unknown or positional apply argument')
     if (Object.hasOwn(parsed, field)) throw usageError(`Apply argument ${flag} must appear exactly once`)
     if (typeof value !== 'string' || !value.trim() || value.startsWith('--')) {
       throw usageError(`Apply argument ${flag} requires one non-empty value`)

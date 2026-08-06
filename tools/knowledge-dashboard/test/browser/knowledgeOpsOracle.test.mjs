@@ -287,7 +287,7 @@ describe('evaluation lifecycle rendering oracle', () => {
   })
 
   test.each([
-    ['pending-apply', 'Awaiting apply', null, 'Re-run the apply command to resume durable attempt apply-1 after prepared.'],
+    ['pending-apply', 'Awaiting apply', null, 'same original canonical target root'],
     ['applied-to-worktree', 'Applied to worktree', 'complete', 'Applied to a feature worktree, not authoritative'],
     ['active', 'Active', 'complete', 'Authoritative governed digest observed'],
   ])('renders the %s lifecycle without conflating worktree application and activation', (applicationState, label, attemptStatus, expected) => {
@@ -301,7 +301,8 @@ describe('evaluation lifecycle rendering oracle', () => {
         resulting_digest: digest('f'), recovery_guidance: null,
       } : {
         attempt_id: 'apply-1', status: 'incomplete', phase: 'prepared',
-        recovery_guidance: 'Re-run the apply command to resume durable attempt apply-1 after prepared.',
+        canonical_target_root: '/absolute/operator-feature-worktree',
+        recovery_guidance: "Re-run the apply command to resume durable attempt apply-1 after prepared. Replace --repo-root '/absolute/non-protected-feature-worktree' with the same original canonical target root '/absolute/operator-feature-worktree'.",
       },
     }
 
@@ -309,6 +310,10 @@ describe('evaluation lifecycle rendering oracle', () => {
 
     expect(html).toContain(label)
     expect(html).toContain(expected)
+    if (applicationState === 'pending-apply') {
+      expect(html).toContain('/absolute/non-protected-feature-worktree')
+      expect(html).toContain('/absolute/operator-feature-worktree')
+    }
     if (applicationState !== 'active') expect(html).not.toContain('Authoritative governed digest observed')
   })
 

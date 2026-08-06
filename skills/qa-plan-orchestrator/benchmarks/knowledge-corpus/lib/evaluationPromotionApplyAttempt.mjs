@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import { constants } from 'node:fs'
 import { lstat, open, readdir, realpath } from 'node:fs/promises'
-import { join, resolve } from 'node:path'
+import { isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { appendDurableJsonl } from '../../../../../tools/knowledge-dashboard/lib/durableJsonl.mjs'
 import { EvaluationPromotionApplyError } from './evaluationPromotionApplyIo.mjs'
 import {
@@ -25,6 +25,21 @@ const stable = value => Array.isArray(value)
 const hash = value => `sha256:${createHash('sha256').update(stable(value)).digest('hex')}`
 const exactKeys = value => value && typeof value === 'object' && !Array.isArray(value)
   && JSON.stringify(Object.keys(value).toSorted()) === JSON.stringify([...EVENT_KEYS].toSorted())
+const nonEmpty = value => typeof value === 'string' && value.trim().length > 0
+const safeId = value => typeof value === 'string' && /^[A-Za-z0-9][A-Za-z0-9-]{0,127}$/.test(value)
+const digest = value => /^sha256:[a-f0-9]{64}$/.test(value)
+const canonicalAbsolutePath = value => typeof value === 'string' && isAbsolute(value) && resolve(value) === value
+const confinedPath = (root, target) => {
+  const candidate = relative(root, target)
+  return candidate.length > 0 && !isAbsolute(candidate)
+    && candidate !== '..' && !candidate.startsWith(`..${sep}`)
+}
+const timestamp = value => typeof value === 'string' && !Number.isNaN(Date.parse(value))
+  && new Date(value).toISOString() === value
+const validDigests = event => [
+  event.promotion_digest, event.before_file_digest,
+  event.intended_after_file_digest, event.resulting_definition_digest,
+].every(digest)
 const failure = (message, details = {}) => {
   throw new EvaluationPromotionApplyError('APPLY_PERSISTENCE_FAILED', message, details, true)
 }
@@ -42,7 +57,10 @@ const validateEvents = (events, prepared, identity) => {
       || event.event_id !== `${identity.attempt_id}:${event.phase}` || !eventMatches(event, prepared, identity)
       || event.observed_after_file_digest !== (index === 0 ? null : prepared.resulting_digest)
       || event.previous_hash !== (index === 0 ? null : events[index - 1].event_hash)
-      || typeof event.created_at !== 'string' || event.created_at.length === 0) {
+      || !safeId(event.promotion_id) || !validDigests(event)
+      || !canonicalAbsolutePath(event.canonical_target_root) || !canonicalAbsolutePath(event.target_file)
+      || !confinedPath(event.canonical_target_root, event.target_file)
+      || !nonEmpty(event.branch) || !timestamp(event.created_at)) {
       failure('Evaluation promotion attempt journal identity or order is invalid', { attempt_id: identity.attempt_id })
     }
     const { event_hash: observed, ...payload } = event

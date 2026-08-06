@@ -829,7 +829,7 @@ describe('evaluation promotion apply reconciliation', () => {
   it('keeps an incomplete durable attempt pending and exposes exact journal recovery guidance', async () => {
     const { root, store } = await setup()
     const promotion = await approvePromotion(store)
-    const { attempt } = await appendAttempt(root, promotion, ['prepared'])
+    const { attempt, prepared } = await appendAttempt(root, promotion, ['prepared'])
 
     const projected = await store.get(promotion.promotion_id)
 
@@ -837,9 +837,12 @@ describe('evaluation promotion apply reconciliation', () => {
       application_state: 'pending-apply', application_label: 'Awaiting apply',
       apply_attempt: {
         attempt_id: attempt.identity.attempt_id, status: 'incomplete', phase: 'prepared',
-        recovery_guidance: `Re-run the apply command to resume durable attempt ${attempt.identity.attempt_id} after prepared.`,
+        canonical_target_root: prepared.canonical_target_root,
+        recovery_guidance: `Re-run the apply command to resume durable attempt ${attempt.identity.attempt_id} after prepared. Replace --repo-root '/absolute/non-protected-feature-worktree' with the same original canonical target root '${prepared.canonical_target_root}'.`,
       },
     })
+    expect(projected.apply_command).toContain("--repo-root '/absolute/non-protected-feature-worktree'")
+    expect(projected.apply_command).not.toContain(`--repo-root '${prepared.canonical_target_root}'`)
   })
 
   it('projects a validated complete attempt as applied to a worktree without claiming authoritative activation', async () => {
@@ -852,6 +855,7 @@ describe('evaluation promotion apply reconciliation', () => {
         application_state: 'applied-to-worktree', application_label: 'Applied to worktree',
         apply_attempt: {
           attempt_id: attempt.identity.attempt_id, status: 'complete', phase: 'complete',
+          canonical_target_root: prepared.canonical_target_root,
           target_file: prepared.target_file, resulting_digest: prepared.resulting_digest,
           recovery_guidance: null,
         },

@@ -64,10 +64,11 @@ const attemptProjection = entry => {
   const complete = phase === 'complete'
   return Object.freeze({
     attempt_id: first.attempt_id, status: complete ? 'complete' : 'incomplete', phase,
+    canonical_target_root: first.canonical_target_root,
     target_file: first.target_file, resulting_digest: first.intended_after_file_digest,
     recovery_guidance: complete
       ? null
-      : `Re-run the apply command to resume durable attempt ${first.attempt_id} after ${phase}.`,
+      : `Re-run the apply command to resume durable attempt ${first.attempt_id} after ${phase}. Replace --repo-root ${shellQuote(FEATURE_WORKTREE_PLACEHOLDER)} with the same original canonical target root ${shellQuote(first.canonical_target_root)}.`,
   })
 }
 

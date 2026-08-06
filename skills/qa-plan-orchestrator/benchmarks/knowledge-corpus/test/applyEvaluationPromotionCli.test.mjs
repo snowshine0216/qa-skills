@@ -77,6 +77,23 @@ describe('apply evaluation promotion CLI contract', () => {
     expectEnvelope(result)
   })
 
+  it.each([
+    ['absolute positional token', subject => [...subject.args, join(subject.root, 'private-positional')]],
+    ['unknown option containing a private path', subject => [
+      ...subject.args, `--packet=${join(subject.root, 'private-packet.json')}`,
+    ]],
+  ])('does not disclose an %s in usage-error stdout', async (_label, argsFor) => {
+    const subject = await fixture()
+    const privatePath = join(subject.root, _label.startsWith('absolute') ? 'private-positional' : 'private-packet.json')
+
+    const result = run(argsFor(subject))
+
+    expect(result.status).toBe(1)
+    expect(result.body.error).toMatchObject({ code: 'INVALID_EVALUATION_INPUT', retryable: false })
+    expect(result.stdout).not.toContain(privatePath)
+    expectEnvelope(result)
+  })
+
   it('maps unsafe worktrees to exit 2 without leaking the rejected absolute path', async () => {
     const subject = await fixture()
     const unsafe = join(subject.root, 'missing-private-worktree')
