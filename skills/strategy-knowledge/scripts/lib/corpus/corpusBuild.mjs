@@ -49,7 +49,7 @@ const pageContext = async ({ page, manifest, mirrorRoot, knowledgeRoot, entries,
     backendRegistry,
   })
   const source = {
-    artifact_id: `${manifest.source_id}:page:${page.page_id}@v${page.version}`,
+    artifact_id: `${manifest.source_id}:${manifest.release}:page:${page.page_id}@v${page.version}`,
     page_id: String(page.page_id), version: page.version, title: page.title,
     body_path: page.body_path ? relative(knowledgeRoot, join(mirrorRoot, page.body_path)) : null,
     body_sha256: page.body_sha256 ?? null,
@@ -84,16 +84,17 @@ const ensureFeedbackLog = async knowledgeRoot => {
 
 export async function buildReleaseCorpus({ mirrorRoot, knowledgeRoot, manifest, now = new Date().toISOString(), backendRegistry }) {
   const registry = backendRegistry ?? loadBackendComponentRegistry()
+  const stagingRoot = join(knowledgeRoot, 'staging')
   const { catalog } = await buildCatalog(knowledgeRoot)
   const contexts = await Promise.all(manifest.pages.map(page => pageContext({
     page, manifest, mirrorRoot, knowledgeRoot, entries: catalog.entries, backendRegistry: registry, now,
   })))
   const proposals = contexts.map(context => context.proposal).filter(Boolean)
   await Promise.all(proposals.map(proposal => atomicWriteJson(
-    join(knowledgeRoot, 'staging', `${proposal.proposal_id.slice('proposal:'.length)}.json`), proposal,
+    join(stagingRoot, `${proposal.proposal_id.slice('proposal:'.length)}.json`), proposal,
   )))
   const artifactIndex = buildArtifactIndex({
-    sourceId: manifest.source_id, snapshotId: manifest.snapshot_id, pageContexts: contexts,
+    sourceId: `${manifest.source_id}:${manifest.release}`, snapshotId: manifest.snapshot_id, pageContexts: contexts,
     proposals, catalogEntries: catalog.entries,
   })
   const lineageIndex = buildLineageIndex({ snapshotId: manifest.snapshot_id, proposals, catalogEntries: catalog.entries })
