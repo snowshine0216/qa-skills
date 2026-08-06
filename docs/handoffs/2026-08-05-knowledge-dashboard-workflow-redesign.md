@@ -432,6 +432,7 @@ merge to `main`, and continuous execution without intermediate stops.
 | Stage 4 final A4 | `git diff --check` | Repository formatting guard | PASS — exit 0 |
 | Stage 4 final review fixes | Component union, manifest validation, and nested request ownership | RED: focused contract 8 failed/48 passed and delayed browser 1 failed; GREEN: exact A1/A2/A3 plus full browser | PASS — fix-only re-review ready to merge with no Critical/Important findings; adversarial P1/P2 follow-ups recorded in `TODOS.md` |
 | Stage 4 final A5 | Fresh serial `npm test` with tee-logged output after all review fixes | Complete repository gate | PASS — exit 0; 1,534 Vitest files passed/1 skipped; 18,306 tests passed/12 skipped; 12 isolation suites; 153 Bats checks; 13 cleanup checks |
+| Stage 4 latest-main integration | Merge `origin/main` at `9655859a`, resolve the release-number collision as `0.16.28.0`, then rerun focused and full gates | Golden/API/static 70/70; Golden browser 8/8; fresh serial `npm test` | PASS — exit 0; 1,563 Vitest files passed/1 skipped; 18,485 tests passed/12 skipped; 12 isolation suites; 153 Bats checks; 13 cleanup checks |
 
 ## Next command
 
