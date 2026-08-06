@@ -1,3 +1,14 @@
+## [0.16.30.0] - 2026-08-06
+
+### Added
+
+- **Phase 5a review-seed contracts.** Deterministic mechanical seed model, Markdown/JSON manifest digests, immutable `seeds/phase5a_review_rN.{md,json}` storage outside `context/`, and strict hydration validation that rejects incomplete or sentinel judgments without granting semantic credit.
+- **Seed ownership classification.** Seed paths register as phase 5a orchestrator supporting artifacts and stay outside reviewer-authored context audit inputs.
+
+### Fixed
+
+- **Generic review round paths no longer carry Phase 5a seed keys.** `resolvePhase5aSeedPaths` remains the Stage 2 API so `Object.values(paths)` archival cannot relocate seeds on non-5a failures.
+
 ## [0.16.29.0] - 2026-08-06
 
 ### Added

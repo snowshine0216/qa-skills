@@ -21,6 +21,20 @@ import {
   classifyAuditCurrentStatus,
 } from '../scenarioOps/scenarioEquivalence.mjs';
 
+export const COVERAGE_PRESERVATION_CURRENT_STATUSES = Object.freeze([
+  'preserved',
+  'clarified',
+  'split',
+  'removed',
+  'deferred',
+  'out_of_scope',
+])
+
+export const COVERAGE_PRESERVATION_DISPOSITIONS = Object.freeze([
+  'pass',
+  'rewrite_required',
+])
+
 export function parseCoveragePreservationRows(content) {
   return extractRowsForSection(content, '## Coverage Preservation Audit', 6).map((cells) => ({
     renderedPlanPath: cells[0],

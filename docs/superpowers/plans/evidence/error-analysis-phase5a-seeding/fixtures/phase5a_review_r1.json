@@ -1,0 +1,138 @@
+{
+  "schema_version": "1",
+  "ordered_identities": [
+    {
+      "kind": "artifact_section",
+      "key": "context/coverage_ledger_BCIN-8194.md::## Feature Summary"
+    },
+    {
+      "kind": "artifact_section",
+      "key": "context/coverage_ledger_BCIN-8194.md::## Acceptance Criteria Traceability"
+    },
+    {
+      "kind": "artifact_section",
+      "key": "context/jira_issue_BCIN-8194.md::(document)"
+    },
+    {
+      "kind": "artifact_section",
+      "key": "context/notes_BCIN-8194.md::## Design Intent"
+    },
+    {
+      "kind": "artifact_section",
+      "key": "context/notes_BCIN-8194.md::## Open Questions"
+    },
+    {
+      "kind": "scenario",
+      "key": "scenario:EndToEnd > Copy Flows > Author copies group selectors"
+    },
+    {
+      "kind": "scenario",
+      "key": "scenario:EndToEnd > Copy Flows > Author copies a single selector"
+    },
+    {
+      "kind": "scenario",
+      "key": "scenario:Core Functional Flows > Copy Flows > Nested copy preserves metadata"
+    },
+    {
+      "kind": "checklist_section",
+      "key": "checklist:EndToEnd"
+    },
+    {
+      "kind": "checklist_section",
+      "key": "checklist:Core Functional Flows"
+    },
+    {
+      "kind": "checklist_section",
+      "key": "checklist:Error Handling / Recovery"
+    },
+    {
+      "kind": "checklist_section",
+      "key": "checklist:Regression / Known Risks"
+    },
+    {
+      "kind": "checklist_section",
+      "key": "checklist:Compatibility"
+    },
+    {
+      "kind": "checklist_section",
+      "key": "checklist:Security"
+    },
+    {
+      "kind": "checklist_section",
+      "key": "checklist:i18n"
+    },
+    {
+      "kind": "checklist_section",
+      "key": "checklist:Accessibility"
+    },
+    {
+      "kind": "checklist_section",
+      "key": "checklist:Performance / Resilience"
+    },
+    {
+      "kind": "checklist_section",
+      "key": "checklist:Out of Scope / Assumptions"
+    },
+    {
+      "kind": "acceptance_criterion",
+      "key": "ac:AC1"
+    },
+    {
+      "kind": "acceptance_criterion",
+      "key": "ac:AC2"
+    },
+    {
+      "kind": "lens",
+      "key": "lens:SET_MEMBERSHIP"
+    },
+    {
+      "kind": "lens",
+      "key": "lens:NEGATIVE_VISIBILITY"
+    },
+    {
+      "kind": "lens",
+      "key": "lens:INTERNAL_MODEL_PARITY"
+    },
+    {
+      "kind": "lens",
+      "key": "lens:COMPOSITION_MATRIX"
+    },
+    {
+      "kind": "lens",
+      "key": "lens:PATH_PARITY"
+    },
+    {
+      "kind": "lens",
+      "key": "lens:UNIT_VS_CONTAINER"
+    },
+    {
+      "kind": "lens",
+      "key": "lens:CROSS_BOUNDARY_REF_CLEARING"
+    },
+    {
+      "kind": "lens",
+      "key": "lens:NEGATIVE_OF_POSITIVE"
+    },
+    {
+      "kind": "lens",
+      "key": "lens:CROSS_REF_FAMILY_ENUMERATION"
+    },
+    {
+      "kind": "risk",
+      "key": "risk:RISK-001"
+    },
+    {
+      "kind": "risk",
+      "key": "risk:RISK-002"
+    }
+  ],
+  "input_hashes": {
+    "prior_draft": "de46b54430e32210775e6526eb05c8db974f1164048decd683c267af6f92ae16",
+    "context_artifacts": "46e5ac52f7812be58f50862d2a6eaa4170c415f4e25e19550ea532f6fd63d361",
+    "acceptance_criteria": "7b588c99f9a76727273b1a0d39382956eab3ee24bbfd937641bc7feae7aa08d0",
+    "risk_vectors": "ef138a5dcf58bf1e1a93ee8cb355ed28a3d6ef92737743da4b2fb9b2c1f19012"
+  },
+  "generator_digest": "08d2247eba8cf572b6650efcd3a8119ebe74e619fdc3b5fc975dd6cc0c3a3321",
+  "unresolved_sentinel": "__PHASE5A_UNRESOLVED__",
+  "seed_digest": "045be4f39e8a5723701513754ab67bb2b0f451fa393cee5202c7b943e8cd92af"
+}

@@ -1,5 +1,10 @@
 # TODOS
 
+## Phase 5a Stage 2 follow-ups (v0.16.30.0)
+
+- [ ] **Tighten lens hydration evidence rule to applicable rows only** if product wants parity with design §3.4 (current fail-closed requires evidence even when `applicable=no`).
+- [ ] **Stage 3 must wire seed archival intentionally** — do not re-add seed keys to generic `reviewRoundPaths` without phase gating.
+
 ## Run-dashboard Stage 1 follow-ups (v0.16.29.0)
 
 - [ ] **Log confine/hash I/O failures distinctly from missing files.** `confineExistingFile` / `sha256ExistingFile` currently collapse `EACCES`/`EMFILE`/oversize into null decoration with no server log, so operators cannot tell deleted bytes from permission errors.

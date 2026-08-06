@@ -8,6 +8,8 @@ export function reviewRoundPaths({ phaseId, featureId, runDir, round }) {
   const artifactStem = isCheckpoint ? 'checkpoint' : 'review'
   const notesStem = isCheckpoint ? 'audit' : 'notes'
 
+  // Seed paths stay off this bag: Object.values(paths) archival must not
+  // relocate phase5a seeds on phase5b (or other) failure. Use resolvePhase5aSeedPaths.
   return {
     reviewOutput: join(runDir, `${phaseId}_review_output_r${round}.md`),
     refactorOutput: join(runDir, `${phaseId}_refactor_output_r${round}.md`),
@@ -15,6 +17,14 @@ export function reviewRoundPaths({ phaseId, featureId, runDir, round }) {
     reviewDelta: join(runDir, 'context', `${artifactStem}_delta_${featureId}_${phaseId}_r${round}.md`),
     draft: join(runDir, 'drafts', `qa_plan_${phaseId}_r${round}.md`),
     preservationAudit: join(runDir, `coverage_preservation_audit_${phaseId}_r${round}.json`),
+  }
+}
+
+/** Orchestrator-owned immutable Phase 5a review-seed pair (outside context/). */
+export function resolvePhase5aSeedPaths({ runDir, round }) {
+  return {
+    markdown: join(runDir, 'seeds', `phase5a_review_r${round}.md`),
+    manifest: join(runDir, 'seeds', `phase5a_review_r${round}.json`),
   }
 }
 
