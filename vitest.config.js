@@ -8,6 +8,7 @@ export default defineConfig({
       '.claude/skills/**',
       '.claude/worktrees/**',
       '.github/**',
+      'output/**',
       // Executed only by Playwright's runner. Vitest importing this file makes
       // Playwright reject test.use() before either runner can collect a test.
       '**/*.browser.test.mjs',

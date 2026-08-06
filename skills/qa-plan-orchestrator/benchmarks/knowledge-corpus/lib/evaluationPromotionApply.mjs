@@ -7,10 +7,26 @@ import { definitionDigest, normalizeEvaluationCaseDefinition } from './evaluatio
 import {
   EvaluationPromotionApplyError,
   readEvaluationPromotionApplyContext,
+  revalidateEvaluationPromotionEvidence,
 } from './evaluationPromotionApplyIo.mjs'
 import { stableStringify } from './suite.mjs'
 import { prepareEvaluationPromotionTransformation } from './evaluationPromotionApplyTransform.mjs'
 import { executeEvaluationPromotionApply } from './evaluationPromotionApplyEffect.mjs'
+import {
+  assertCreateRequestBinding,
+  assertDecisionRequestBinding,
+  validatePromotionRequestRecord,
+} from '../../../../../tools/knowledge-dashboard/lib/evaluationPromotionPolicy.mjs'
+import {
+  assertReplayRequestJobBinding,
+  replayJobMatchesInput,
+  validateCompletedReplayArtifacts,
+  validateReplayJobRecord,
+  validateReplayRequestRecord,
+} from '../../../../../tools/knowledge-dashboard/lib/evaluationReplayPersistence.mjs'
+import {
+  validateReplayInputArtifacts,
+} from '../../../../../tools/knowledge-dashboard/lib/evaluationReplayInput.mjs'
 
 const DIGEST = /^sha256:[a-f0-9]{64}$/
 const TARGETS = Object.freeze({
@@ -31,14 +47,6 @@ const DECISION_KEYS = Object.freeze([
   'schema_version', 'promotion_id', 'promotion_digest', 'request_id', 'decision', 'reviewer',
   'reason', 'decided_at', 'application_state', 'decision_digest',
 ])
-const REPLAY_REQUIRED_KEYS = Object.freeze([
-  'schema_version', 'run_id', 'request_id', 'definition_origin', 'case_id', 'draft_id', 'suite',
-  'definition_digest', 'status', 'retryable', 'percent', 'progress', 'output_path', 'retry_of',
-  'created_at', 'updated_at', 'ended_at', 'error', 'result_digest', 'passed', 'case_count',
-  'mutation_count', 'network_attempts',
-])
-const REPLAY_OPTIONAL_KEYS = Object.freeze(['base_case_id', 'base_case_digest', 'phase', 'completed', 'total'])
-
 export { EvaluationPromotionApplyError }
 
 const failure = (code, message, details) => { throw new EvaluationPromotionApplyError(code, message, details) }
@@ -53,14 +61,6 @@ const exactEnvelope = (value, expected, label) => {
   const actual = objectKeys(value)
   if (!actual || !same(actual.toSorted(), [...expected].toSorted())) invalid(`${label} envelope fields are invalid`)
 }
-const allowedEnvelope = (value, required, optional, label) => {
-  const actual = objectKeys(value)
-  const allowed = new Set([...required, ...optional])
-  if (!actual || required.some(key => !actual.includes(key)) || actual.some(key => !allowed.has(key))) {
-    invalid(`${label} envelope fields are invalid`)
-  }
-}
-
 const parseDecision = text => {
   if (text === null) return null
   if (!text.endsWith('\n')) invalid('Promotion decision journal has an incomplete tail')
@@ -71,10 +71,11 @@ const parseDecision = text => {
 
 const replaySnapshot = replay => Object.fromEntries(SNAPSHOT_KEYS.map(key => [key, replay[key] ?? null]))
 const validateReplay = (replay, packet, sourceId) => {
-  const baseKeys = packet.base_case_id === undefined && packet.base_case_digest === undefined
-    ? [] : ['base_case_id', 'base_case_digest']
-  allowedEnvelope(replay, [...REPLAY_REQUIRED_KEYS, ...baseKeys], REPLAY_OPTIONAL_KEYS, 'Persisted replay')
-  if (!replay || replay.schema_version !== 2 || replay.run_id !== sourceId || replay.status !== 'completed'
+  let canonical
+  try { canonical = validateReplayJobRecord(replay, sourceId) } catch (error) {
+    invalid(`Persisted replay does not bind to the promoted draft revision: ${error.message}`)
+  }
+  if (canonical.status !== 'completed'
     || replay.definition_origin !== 'draft' || replay.case_id !== packet.case_id
     || replay.draft_id !== packet.draft_id || replay.suite !== packet.target_suite
     || replay.definition_digest !== packet.definition_digest
@@ -91,7 +92,40 @@ const validateReplay = (replay, packet, sourceId) => {
   return replay
 }
 
-const validateRecords = ({ packet, decision, draft, replays, promotionId }) => {
+const validateRequestGraph = ({ packet, decision, promotionRequest, decisionRequest }) => {
+  try {
+    const creation = validatePromotionRequestRecord(promotionRequest, packet.request_id)
+    assertCreateRequestBinding(creation, packet)
+    const terminal = validatePromotionRequestRecord(decisionRequest, decision.request_id)
+    assertDecisionRequestBinding(terminal, packet, decision)
+  } catch (error) { invalid(error.message) }
+}
+
+const validateReplayEvidence = evidence => {
+  const replay = validateReplayJobRecord(parseJson(evidence.jobFile.text, `Replay "${evidence.sourceId}"`), evidence.sourceId)
+  const request = validateReplayRequestRecord(
+    parseJson(evidence.requestFile.text, `Replay "${evidence.sourceId}" request`), replay.request_id,
+  )
+  assertReplayRequestJobBinding(request, replay)
+  const input = validateReplayInputArtifacts({
+    runRoot: evidence.runRoot,
+    manifest: parseJson(evidence.manifestFile.text, `Replay "${evidence.sourceId}" input manifest`),
+    rawDefinition: parseJson(evidence.definitionFile.text, `Replay "${evidence.sourceId}" input definition`),
+    definitionText: evidence.definitionFile.text,
+  })
+  if (!replayJobMatchesInput(replay, input)) invalid('Persisted replay job does not match its immutable input manifest')
+  const result = validateCompletedReplayArtifacts(
+    replay, evidence.resultFile.bytes, evidence.resultDigestFile.text,
+  )
+  if ((replay.base_case_digest ?? null) !== (result.base_case_digest ?? null)) {
+    invalid('Persisted completed replay result omits or changes the draft base identity')
+  }
+  return replay
+}
+
+const validateRecords = ({
+  packet, decision, draft, replays, promotionId, promotionRequest, decisionRequest,
+}) => {
   const packetBaseKeys = packet?.base_case_id === undefined && packet?.base_case_digest === undefined
     ? [] : ['base_case_id', 'base_case_digest']
   exactEnvelope(packet, [...PACKET_KEYS, ...packetBaseKeys], 'Promotion packet')
@@ -108,6 +142,7 @@ const validateRecords = ({ packet, decision, draft, replays, promotionId }) => {
   if (approval?.decision !== 'approved' || approval.application_state !== 'pending-apply') {
     invalid('Evaluation promotion must have one terminal approved decision')
   }
+  validateRequestGraph({ packet, decision: approval, promotionRequest, decisionRequest })
   let persistedDraft
   try { persistedDraft = validatePersistedDraftRecord(draft, packet.draft_id) } catch (error) { invalid(error.message) }
   if (persistedDraft.schema_version !== 2 || persistedDraft.replay_eligibility?.eligible !== true
@@ -152,21 +187,46 @@ export const classifyEvaluationPromotionTargetDigest = (observedDigest, prepared
 
 export { prepareEvaluationPromotionTransformation }
 
-export const prepareEvaluationPromotionApply = async ({ stateRoot, promotionId, repoRoot }) => {
+const prepareEvaluationPromotionApplyContext = async ({ stateRoot, promotionId, repoRoot }) => {
   const context = await readEvaluationPromotionApplyContext({ stateRoot, promotionId, repoRoot }, TARGETS)
-  const { packet, decisionText, draftText, replayTexts, targetBytes, otherBytes, target, otherSuite } = context
+  const {
+    packet, decisionText, draftText, promotionRequestText, decisionRequestText,
+    replayEvidence, targetBytes, otherBytes, target, otherSuite,
+  } = context
+  let replays
+  try { replays = replayEvidence.map(validateReplayEvidence) } catch (error) {
+    if (error instanceof EvaluationPromotionApplyError) throw error
+    invalid(`Persisted replay does not bind to the promoted draft revision: ${error.message}`)
+  }
   const records = validateRecords({
     packet, promotionId, decision: parseDecision(decisionText),
     draft: parseJson(draftText, 'Promotion draft'),
-    replays: replayTexts.map(({ sourceId, text }) => ({ sourceId, record: parseJson(text, `Replay "${sourceId}"`) })),
+    promotionRequest: parseJson(promotionRequestText, 'Promotion creation request'),
+    decisionRequest: parseJson(decisionRequestText, 'Promotion decision request'),
+    replays: replays.map((record, index) => ({ sourceId: replayEvidence[index].sourceId, record })),
   })
-  return prepareEvaluationPromotionTransformation({
+  const prepared = prepareEvaluationPromotionTransformation({
     ...records, suiteDocument: parseSuite(targetBytes, packet.target_suite),
     otherCases: parseSuite(otherBytes, otherSuite).cases,
     target, targetBytes,
   })
+  return Object.freeze({
+    prepared, stateRoot: context.stateRoot, evidenceFiles: context.evidenceFiles,
+    targetIdentity: Object.freeze({
+      root: target.root, branch: target.branch, head: target.head,
+      gitDir: target.gitDir, path: target.path, relative: target.relative,
+    }),
+  })
 }
 
-export const applyEvaluationPromotion = async (input, options) => executeEvaluationPromotionApply({
-  prepared: await prepareEvaluationPromotionApply(input), stateRoot: input.stateRoot,
-}, options)
+export const prepareEvaluationPromotionApply = async input => (
+  await prepareEvaluationPromotionApplyContext(input)
+).prepared
+
+export const applyEvaluationPromotion = async (input, options = {}) => {
+  const context = await prepareEvaluationPromotionApplyContext(input)
+  const { afterPreparation = async () => {}, ...effectOptions } = options
+  await afterPreparation(context.prepared)
+  await revalidateEvaluationPromotionEvidence(context)
+  return executeEvaluationPromotionApply(context, effectOptions)
+}

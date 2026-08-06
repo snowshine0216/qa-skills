@@ -149,6 +149,41 @@ describe('apply evaluation promotion CLI contract', () => {
     expectEnvelope(result)
   })
 
+  it('emits only the approved nested owner identity for an unverifiable cross-host claim', async () => {
+    const subject = await fixture()
+    const prepared = await prepareEvaluationPromotionApply({
+      stateRoot: subject.stateRoot, promotionId: 'promotion-cli', repoRoot: subject.repoRoot,
+    })
+    const claim = await createEvaluationPromotionApplyClaim({ stateRoot: subject.stateRoot, prepared }, {
+      host: 'foreign-host', pid: 424242, processStart: 'foreign-process-start',
+      now: () => '2026-08-06T04:00:00.000Z', token: () => 'private-claim-token',
+    })
+    const lease = await claim.acquire()
+    try {
+      const result = run(subject.args)
+
+      expect(result.status).toBe(3)
+      expect(result.body).toEqual({
+        ok: false,
+        error: {
+          code: 'APPLY_CLAIM_OWNER_UNVERIFIABLE',
+          message: expect.any(String), retryable: false,
+          details: {
+            owner: {
+              host: 'foreign-host', pid: 424242, process_start: 'foreign-process-start',
+              started_at: '2026-08-06T04:00:00.000Z', promotion_id: 'promotion-cli',
+              attempt_id: claim.identity.attempt_id,
+            },
+          },
+        },
+      })
+      expect(result.stdout).not.toContain('private-claim-token')
+      expect(result.stdout).not.toContain(subject.stateRoot)
+      expect(result.stdout).not.toContain(subject.repoRoot)
+      expectEnvelope(result)
+    } finally { await lease.release() }
+  })
+
   it('maps journal persistence failure to exit 4 and keeps absolute state paths out of the error', async () => {
     const subject = await fixture()
     const outside = join(subject.root, 'outside-journal')

@@ -137,6 +137,12 @@ describe('root and skill-local Vitest alignment', () => {
     expect(excludeBlock).not.toMatch(/qa-plan-orchestrator/)
   })
 
+  it('root excludes preserved output worktrees from source-test discovery', () => {
+    const rootConfig = readText(join(REPO_ROOT, 'vitest.config.js'))
+    const excludeBlock = rootConfig.match(/exclude:\s*\[([\s\S]*?)\]/)?.[1] ?? ''
+    expect(excludeBlock).toMatch(/['"]output\/\*\*['"]/)
+  })
+
   // Retargeted from the Vitest 3 per-pool thread cap to Vitest 4's `maxWorkers`
   // (#374 Task 2). The assertion is unchanged in strength and intent — all
   // three configs must declare the SAME worker cap, and non-vacuously — but

@@ -1,14 +1,21 @@
 import { dirname, join } from 'node:path'
 import { createJourneyJournal } from '../../../../../tools/knowledge-dashboard/lib/journeyJournal.mjs'
 import { createEvaluationPromotionApplyAttempt } from './evaluationPromotionApplyAttempt.mjs'
-import { createEvaluationPromotionApplyClaim } from './evaluationPromotionApplyClaim.mjs'
+import {
+  createEvaluationPromotionApplyClaim,
+  evaluationPromotionApplyIdentity,
+} from './evaluationPromotionApplyClaim.mjs'
+import { createEvaluationPromotionWorktreeFence } from './evaluationPromotionApplyFence.mjs'
 import {
   ensureRealDirectory,
   publishGovernedTarget,
   readTargetDigest,
   syncDirectory,
 } from './evaluationPromotionApplyFile.mjs'
-import { EvaluationPromotionApplyError } from './evaluationPromotionApplyIo.mjs'
+import {
+  EvaluationPromotionApplyError,
+  inspectEvaluationPromotionApplyTarget,
+} from './evaluationPromotionApplyIo.mjs'
 
 const classified = (code, message, details = {}, retryable = false) => (
   new EvaluationPromotionApplyError(code, message, details, retryable)
@@ -77,7 +84,9 @@ const acquireOrReconcile = async ({ claim, attempt, prepared }) => {
   }, true)
 }
 
-const runOwnedProtocol = async ({ prepared, lease, attempt, journal, afterBoundary, markComplete }) => {
+const runOwnedProtocol = async ({
+  prepared, lease, attempt, journal, afterBoundary, markComplete, revalidateTarget,
+}) => {
   const initialEvents = await attempt.read()
   let events = initialEvents
   if (events.some(event => event.phase === 'complete')) markComplete()
@@ -91,7 +100,7 @@ const runOwnedProtocol = async ({ prepared, lease, attempt, journal, afterBounda
     throw writeConflict(observedAtStart, prepared, expected)
   }
   const publishedNow = observedAtStart === expected
-    ? await publishGovernedTarget({ prepared, expectedDigest: expected, lease, afterBoundary })
+    ? await publishGovernedTarget({ prepared, expectedDigest: expected, lease, afterBoundary, revalidateTarget })
     : false
   const observedAfter = await readTargetDigest(prepared)
   if (observedAfter !== prepared.resulting_digest) throw writeConflict(observedAfter, prepared)
@@ -118,8 +127,20 @@ const runOwnedProtocol = async ({ prepared, lease, attempt, journal, afterBounda
   )
 }
 
-export const executeEvaluationPromotionApply = async ({ prepared, stateRoot }, {
-  claimOptions, attemptOptions, journeyOptions,
+const assertTargetIdentity = async ({ prepared, targetIdentity }) => {
+  const observed = await inspectEvaluationPromotionApplyTarget(targetIdentity.root)
+  if (observed.canonical !== targetIdentity.root || observed.branch !== targetIdentity.branch
+    || observed.head !== targetIdentity.head || observed.gitDir !== targetIdentity.gitDir
+    || prepared.canonical_target_root !== targetIdentity.root
+    || prepared.branch !== observed.branch || prepared.target_file !== targetIdentity.path
+    || join(observed.canonical, targetIdentity.relative) !== targetIdentity.path) {
+    throw classified('APPLY_TARGET_UNSAFE', 'Worktree identity changed after apply preparation')
+  }
+  await readTargetDigest(prepared)
+}
+
+const executeFencedProtocol = async ({ prepared, stateRoot, targetIdentity }, {
+  claimOptions, attemptOptions, journeyOptions, worktreeLease,
   afterBoundary = async () => {},
 } = {}) => {
   let lease = null
@@ -136,10 +157,18 @@ export const executeEvaluationPromotionApply = async ({ prepared, stateRoot }, {
     const acquired = await acquireOrReconcile({ claim, attempt, prepared })
     if (acquired.reconciled) return acquired.reconciled
     lease = acquired.lease
+    const protocolLease = Object.freeze({
+      owner: lease.owner,
+      assertOwned: async () => {
+        await lease.assertOwned()
+        await worktreeLease.assertOwned()
+      },
+    })
     await afterBoundary('claim-published')
     try {
       result = await runOwnedProtocol({
-        prepared, lease, attempt, journal, afterBoundary,
+        prepared, lease: protocolLease, attempt, journal, afterBoundary,
+        revalidateTarget: () => assertTargetIdentity({ prepared, targetIdentity }),
         markComplete: () => { releaseNeeded = true },
       })
     } catch (caught) {
@@ -165,5 +194,29 @@ export const executeEvaluationPromotionApply = async ({ prepared, stateRoot }, {
   if (releaseNeeded && !releaseBoundaryObserved) {
     throw classified('APPLY_PERSISTENCE_FAILED', 'Evaluation promotion apply claim removal was not observed', {}, true)
   }
+  return result
+}
+
+export const executeEvaluationPromotionApply = async (context, {
+  fenceOptions, ...protocolOptions
+} = {}) => {
+  const attemptId = evaluationPromotionApplyIdentity(context.prepared).attempt_id
+  const fence = await createEvaluationPromotionWorktreeFence({
+    targetIdentity: context.targetIdentity, attemptId,
+  }, fenceOptions)
+  const lease = await fence.acquire()
+  let result
+  let error
+  try {
+    await lease.assertOwned()
+    await assertTargetIdentity(context)
+    result = await executeFencedProtocol(context, { ...protocolOptions, worktreeLease: lease })
+  } catch (caught) { error = caught }
+  try {
+    if (!await lease.release()) throw persistenceError(new Error('Worktree mutation fence token no longer owns the lock'))
+  } catch (caught) {
+    if (!error) error = persistenceError(caught)
+  }
+  if (error) throw error
   return result
 }

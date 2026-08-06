@@ -13,6 +13,9 @@ const SAFE_DETAIL_FIELDS = new Set([
   'attempt_id', 'base_digest', 'case_id', 'current_digest', 'expected_digest', 'malformed',
   'observed_digest', 'phase', 'promotion_id', 'resulting_digest', 'suite', 'target_suite',
 ])
+const SAFE_OWNER_FIELDS = new Set([
+  'host', 'pid', 'process_start', 'started_at', 'promotion_id', 'attempt_id',
+])
 
 const usageError = message => new EvaluationPromotionApplyError(
   'INVALID_EVALUATION_INPUT', message, {}, false,
@@ -36,9 +39,17 @@ export const parseApplyEvaluationPromotionArguments = args => {
   return Object.freeze(parsed)
 }
 
-const safeDetails = details => Object.freeze(Object.fromEntries(
-  Object.entries(details ?? {}).filter(([key]) => SAFE_DETAIL_FIELDS.has(key)),
-))
+const safeOwner = owner => owner && typeof owner === 'object' && !Array.isArray(owner)
+  ? Object.freeze(Object.fromEntries(
+      Object.entries(owner).filter(([key, value]) => SAFE_OWNER_FIELDS.has(key) && value !== undefined),
+    ))
+  : null
+const safeDetails = details => Object.freeze({
+  ...Object.fromEntries(Object.entries(details ?? {}).filter(
+    ([key, value]) => SAFE_DETAIL_FIELDS.has(key) && (key !== 'malformed' || value === true),
+  )),
+  ...(safeOwner(details?.owner) ? { owner: safeOwner(details.owner) } : {}),
+})
 
 const classifiedError = error => error instanceof EvaluationPromotionApplyError
   ? error

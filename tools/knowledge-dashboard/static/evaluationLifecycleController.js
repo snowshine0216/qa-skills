@@ -69,6 +69,10 @@ export const createEvaluationLifecycleController = ({
     lifecycleOpenRequest = request
     return request
   }
+  const invalidateLifecycleOpen = () => {
+    lifecycleOpenRequest?.abortController.abort()
+    lifecycleOpenRequest = null
+  }
   const ownsLifecycleOpen = request => lifecycleOpenRequest === request
     && getState().modalStack === request.modalStack
   const openLifecycle = (request, trigger, modal) => {
@@ -109,8 +113,7 @@ export const createEvaluationLifecycleController = ({
     } catch (error) { failLifecycleOpen(request, error) }
   }
   const showDraft = (trigger, caseId) => {
-    lifecycleOpenRequest?.abortController.abort()
-    lifecycleOpenRequest = null
+    invalidateLifecycleOpen()
     const source = getState().evaluationCatalog.cases.find(item => item.case_id === caseId)
     const draft = createEvaluationDraftState(source)
     const modal = { id: 'evaluation-draft', instanceId: randomUUID(), draft, canSave: canSaveEvaluationDraft(draft), editing: Boolean(source), triggerId: trigger.id || 'add-evaluation-case', scrollY: window.scrollY }
@@ -272,7 +275,7 @@ export const createEvaluationLifecycleController = ({
     else setState(replaceTop(getState(), next))
     return next.canSave
   }
-  return Object.freeze({ showCase, showSavedDraft, showDraft, reviseDraft, saveDraft, replay, promote, decide, copyApplyCommand,
+  return Object.freeze({ showCase, showSavedDraft, invalidateLifecycleOpen, showDraft, reviseDraft, saveDraft, replay, promote, decide, copyApplyCommand,
     updateDraft,
     updateReviewReason: value => patch({ reviewReason: value, reviewError: '' }),
   })

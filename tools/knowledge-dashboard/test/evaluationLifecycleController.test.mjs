@@ -4,8 +4,12 @@ import { createEvaluationLifecycleController } from '../static/evaluationLifecyc
 const digest = character => `sha256:${character.repeat(64)}`
 const deferred = () => {
   let resolve
-  const promise = new Promise(resolvePromise => { resolve = resolvePromise })
-  return { promise, resolve }
+  let reject
+  const promise = new Promise((resolvePromise, rejectPromise) => {
+    resolve = resolvePromise
+    reject = rejectPromise
+  })
+  return { promise, resolve, reject }
 }
 
 const catalogGate = () => {
@@ -75,6 +79,29 @@ const expectUnchanged = (subject, baseline, focusCalls) => {
 }
 
 describe('evaluation lifecycle async modal ownership', () => {
+  it.each(['success', 'failure'])('invalidates a pending case lifecycle on navigation before late %s', async outcome => {
+    const slowCase = deferred()
+    let observedSignal
+    const subject = harness({
+      api: {
+        evaluationCase: (_caseId, { signal }) => { observedSignal = signal; return slowCase.promise },
+        evaluationDrafts: async () => ({ drafts: [] }), evaluationReplays: async () => ({ jobs: [] }),
+        evaluationPromotions: async () => ({ promotions: [] }),
+      },
+    })
+    const pending = subject.controller.showCase({ id: 'case-trigger' }, 'case-a')
+
+    subject.controller.invalidateLifecycleOpen()
+    const baseline = subject.replace(undefined)
+    if (outcome === 'success') slowCase.resolve({ case_id: 'case-a' })
+    else slowCase.reject(new Error('late lifecycle failure'))
+    await pending
+
+    expect(observedSignal).toMatchObject({ aborted: true })
+    expectUnchanged(subject, baseline, 0)
+    expect(subject.state()).not.toHaveProperty('error')
+  })
+
   it('keeps a newer case lifecycle open when an older case lookup resolves last', async () => {
     const slowCase = deferred()
     let olderSignal

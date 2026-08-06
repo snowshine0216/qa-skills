@@ -72,11 +72,17 @@ const writeTemporary = async (prepared, token) => {
   return path
 }
 
-export const publishGovernedTarget = async ({ prepared, expectedDigest, lease, afterBoundary }) => {
+export const publishGovernedTarget = async ({
+  prepared, expectedDigest, lease, afterBoundary, revalidateTarget = async () => {},
+}) => {
   const temporary = await writeTemporary(prepared, lease.owner.token)
   try {
     await afterBoundary('temporary-file-fsynced')
     await lease.assertOwned()
+    await revalidateTarget()
+    await afterBoundary('before-target-replace')
+    await lease.assertOwned()
+    await revalidateTarget()
     const observed = await readTargetDigest(prepared)
     if (observed === prepared.resulting_digest) return false
     if (observed !== expectedDigest) {

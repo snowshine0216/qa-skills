@@ -2,8 +2,11 @@ import { createHash } from 'node:crypto'
 import { execFile, spawn } from 'node:child_process'
 import { once } from 'node:events'
 import { existsSync } from 'node:fs'
-import { mkdir, mkdtemp, readFile, readdir, realpath, rename, rm, stat, symlink, unlink, writeFile } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
+import {
+  lstat, mkdir, mkdtemp, readFile, readdir, readlink, realpath, rename, rm, stat,
+  symlink, unlink, writeFile,
+} from 'node:fs/promises'
+import { hostname, tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { promisify } from 'node:util'
 import { afterEach, beforeAll, describe, expect, it } from 'vitest'
@@ -17,6 +20,16 @@ import {
   decisionDigest,
   promotionDigest,
 } from '../../../../../tools/knowledge-dashboard/lib/evaluationPromotionModel.mjs'
+import {
+  createEffectFromPacket,
+  decisionEffectFromRecord,
+} from '../../../../../tools/knowledge-dashboard/lib/evaluationPromotionPolicy.mjs'
+import {
+  requestEffect,
+} from '../../../../../tools/knowledge-dashboard/lib/evaluationReplayModel.mjs'
+import {
+  suiteDefinitionBinding,
+} from '../../../../../tools/knowledge-dashboard/lib/evaluationReplayInput.mjs'
 import { createJourneyJournal } from '../../../../../tools/knowledge-dashboard/lib/journeyJournal.mjs'
 import {
   createEvaluationPromotionApplyClaim,
@@ -67,6 +80,26 @@ const replayJob = (draft, overrides = {}) => ({
   case_count: 1, mutation_count: 0, network_attempts: 0,
   ...overrides,
 })
+const replayManifest = (draft, replay) => ({
+  schema_version: 1, suite: draft.target_suite, definition_origin: 'draft',
+  case_id: draft.case_id, draft_id: draft.draft_id, definition_digest: draft.definition_digest,
+  suite_definition_binding: suiteDefinitionBinding(draft.target_suite, draft.definition_digest),
+  ...(draft.base_case_id ? { base_case_id: draft.base_case_id, base_case_digest: draft.base_case_digest } : {}),
+  source_snapshot_id: draft.definition.source_snapshot_id,
+  knowledge_snapshot_id: draft.definition.knowledge_snapshot_id,
+  runner_version: 'knowledge-corpus-v1', request_id: replay.request_id,
+  ...(replay.retry_of ? { retry_of: replay.retry_of } : {}),
+})
+const replayResult = (draft, replay) => ({
+  schema_version: 1, suite: draft.target_suite, offline: true,
+  definition_digest: draft.definition_digest,
+  suites: [{ suite: draft.target_suite, summary: { failed: 0 }, cases: [{ case_id: draft.case_id, passed: true }] }],
+  mutations: [], network_attempts: [], passed: true, definition_origin: 'draft',
+  draft_id: draft.draft_id,
+  ...(draft.base_case_digest ? { base_case_digest: draft.base_case_digest } : {}),
+  request_id: replay.request_id,
+  ...(replay.retry_of ? { retry_of: replay.retry_of } : {}),
+})
 const persistedDraft = ({ suite, base, proposed, kind = 'edit' }) => ({
   schema_version: 2, definition_schema_version: 1, draft_id: 'draft-apply', kind,
   case_id: proposed.case_id, target_suite: suite, definition: proposed,
@@ -77,7 +110,33 @@ const persistedDraft = ({ suite, base, proposed, kind = 'edit' }) => ({
   ...(kind === 'edit' ? { base_case_id: base.case_id, base_case_digest: definitionDigest(base) } : {}),
 })
 
-const saveRecords = async ({ stateRoot, draft, replay, decision = 'approved', mutatePacket }) => {
+const saveReplayEvidence = async ({ stateRoot, evaluationRoot, draft, replay }) => {
+  const runRoot = join(evaluationRoot, replay.run_id)
+  const resultBytes = stableStringify(replayResult(draft, replay))
+  const paths = {
+    replay: join(stateRoot, `evaluation-replays/jobs/${replay.run_id}.json`),
+    replayRequest: join(stateRoot, `evaluation-replays/requests/${replay.request_id}.json`),
+    manifest: join(runRoot, 'input/manifest.json'),
+    definition: join(runRoot, 'input/definition.json'),
+    result: join(runRoot, 'result.json'),
+    resultDigest: join(runRoot, 'result-digest.txt'),
+  }
+  await Promise.all(Object.values(paths).map(path => mkdir(dirname(path), { recursive: true })))
+  await Promise.all([
+    writeFile(paths.replay, `${JSON.stringify(replay, null, 2)}\n`),
+    writeFile(paths.replayRequest, `${JSON.stringify({
+      schema_version: 1, request_id: replay.request_id,
+      effect: requestEffect(replay), run_id: replay.run_id,
+    }, null, 2)}\n`),
+    writeFile(paths.manifest, `${JSON.stringify(replayManifest(draft, replay), null, 2)}\n`),
+    writeFile(paths.definition, `${JSON.stringify(draft.definition, null, 2)}\n`),
+    writeFile(paths.result, resultBytes),
+    writeFile(paths.resultDigest, `${replay.result_digest}\n`),
+  ])
+  return paths
+}
+
+const saveRecords = async ({ stateRoot, evaluationRoot, draft, replay, decision = 'approved', mutatePacket }) => {
   const request = { request_id: '22222222-2222-4222-8222-222222222222', actor: 'author' }
   const rawPacket = createPromotionPacket({
     promotionId: 'promotion-apply', request, draft,
@@ -101,18 +160,32 @@ const saveRecords = async ({ stateRoot, draft, replay, decision = 'approved', mu
     },
     decidedAt: '2026-08-06T03:00:00.000Z',
   })
+  const decisionPaths = decisionRecord ? {
+    decision: join(stateRoot, 'evaluation-promotions/decisions/promotion-apply.jsonl'),
+    decisionRequest: join(stateRoot, `evaluation-promotions/requests/${decisionRecord.request_id}.json`),
+  } : {}
   const paths = {
     promotion: join(stateRoot, 'evaluation-promotions/promotions/promotion-apply.json'),
-    decision: join(stateRoot, 'evaluation-promotions/decisions/promotion-apply.jsonl'),
+    creationRequest: join(stateRoot, `evaluation-promotions/requests/${packet.request_id}.json`),
+    ...decisionPaths,
     draft: join(stateRoot, 'evaluation-drafts/draft-apply.json'),
-    replay: join(stateRoot, `evaluation-replays/jobs/${replay.run_id}.json`),
+    ...await saveReplayEvidence({ stateRoot, evaluationRoot, draft, replay }),
   }
   await Promise.all(Object.values(paths).map(path => mkdir(dirname(path), { recursive: true })))
   await Promise.all([
     writeFile(paths.promotion, `${JSON.stringify(packet, null, 2)}\n`),
+    writeFile(paths.creationRequest, `${JSON.stringify({
+      schema_version: 1, request_id: packet.request_id,
+      effect: createEffectFromPacket(packet), promotion_id: packet.promotion_id,
+    }, null, 2)}\n`),
     writeFile(paths.draft, `${JSON.stringify(draft, null, 2)}\n`),
-    writeFile(paths.replay, `${JSON.stringify(replay, null, 2)}\n`),
-    ...(decisionRecord ? [writeFile(paths.decision, `${JSON.stringify(decisionRecord)}\n`)] : []),
+    ...(decisionRecord ? [
+      writeFile(paths.decision, `${JSON.stringify(decisionRecord)}\n`),
+      writeFile(paths.decisionRequest, `${JSON.stringify({
+        schema_version: 1, request_id: decisionRecord.request_id,
+        effect: decisionEffectFromRecord(decisionRecord), promotion_id: packet.promotion_id,
+      }, null, 2)}\n`),
+    ] : []),
   ])
   return { packet, decision: decisionRecord, paths }
 }
@@ -125,12 +198,17 @@ const setup = async ({
   roots.push(root)
   const repoRoot = join(root, 'repo')
   const stateRoot = join(root, 'state')
+  const evaluationRoot = join(root, 'evaluation')
   await mkdir(repoRoot)
   await execute('git', ['init', '-q', '-b', branch], { cwd: repoRoot, timeout: SMALL_BINARY_TIMEOUT_MS })
   const base = definition(suite === 'phase0' ? 'P0-apply' : 'XF-apply', 'base query')
   const proposed = definition(base.case_id, 'promoted query')
   const draft = persistedDraft({ suite, base, proposed, kind })
-  const replay = replayJob(draft)
+  const runId = `eval-${draft.target_suite}-apply`
+  const resultBytes = stableStringify(replayResult(draft, replayJob(draft)))
+  const replay = replayJob(draft, {
+    run_id: runId, output_path: join(evaluationRoot, runId), result_digest: digestBytes(resultBytes),
+  })
   const targetFile = join(repoRoot, targetFor(suite))
   const other = definition(suite === 'phase0' ? 'P0-other' : 'XF-other', 'other query')
   const cases = kind === 'edit' ? [base, other] : [other]
@@ -142,8 +220,15 @@ const setup = async ({
       schema_version: 1, suite: suite === 'phase0' ? 'phase45' : 'phase0', cases: [],
     })),
   ])
-  const records = await saveRecords({ stateRoot, draft, replay, decision, mutatePacket: { base, ...mutatePacket } })
-  return { root, repoRoot, stateRoot, base, proposed, draft, replay, targetFile, originalBytes, ...records }
+  await git(repoRoot, 'add', '.')
+  await git(repoRoot, '-c', 'user.name=Test', '-c', 'user.email=test@example.com', 'commit', '-qm', 'fixture')
+  const records = await saveRecords({
+    stateRoot, evaluationRoot, draft, replay, decision, mutatePacket: { base, ...mutatePacket },
+  })
+  return {
+    root, repoRoot, stateRoot, evaluationRoot, base, proposed, draft, replay,
+    targetFile, originalBytes, ...records,
+  }
 }
 
 const injectedRuntime = ({
@@ -215,6 +300,16 @@ const activityEvents = async stateRoot => {
     throw error
   }
 }
+const snapshotTree = async root => {
+  const names = (await readdir(root, { recursive: true })).toSorted()
+  return Promise.all(names.map(async name => {
+    const path = join(root, name)
+    const entry = await lstat(path)
+    if (entry.isSymbolicLink()) return [name, 'symlink', await readlink(path)]
+    if (entry.isDirectory()) return [name, 'directory']
+    return [name, 'file', (await readFile(path)).toString('base64')]
+  }))
+}
 const waitForPath = path => expect.poll(() => existsSync(path), { timeout: NODE_TIMEOUT_MS }).toBe(true)
 const spawnApply = (fixture, extraEnv = {}) => spawn(process.execPath, [
   childApply, fixture.stateRoot, 'promotion-apply', fixture.repoRoot,
@@ -235,6 +330,69 @@ const childResult = async child => {
 afterEach(() => Promise.all(roots.splice(0).map(root => rm(root, { recursive: true, force: true }))))
 
 describe('approved evaluation promotion apply preparation', () => {
+  it('rejects a missing promotion creation request before creating apply state or changing governed bytes', async () => {
+    const fixture = await setup()
+    await unlink(fixture.paths.creationRequest)
+
+    await expect(apply({
+      stateRoot: fixture.stateRoot, promotionId: 'promotion-apply', repoRoot: fixture.repoRoot,
+    })).rejects.toMatchObject({ code: 'INVALID_EVALUATION_INPUT' })
+    expect(await readFile(fixture.targetFile, 'utf8')).toBe(fixture.originalBytes)
+    expect(existsSync(applyRoot(fixture.stateRoot))).toBe(false)
+    expect(await activityEvents(fixture.stateRoot)).toEqual([])
+  })
+
+  it.each([
+    ['redirected decision request', async fixture => {
+      const outside = join(fixture.root, 'redirected-decision-request.json')
+      await writeFile(outside, await readFile(fixture.paths.decisionRequest))
+      await unlink(fixture.paths.decisionRequest)
+      await symlink(outside, fixture.paths.decisionRequest)
+    }],
+    ['malformed replay request', fixture => writeFile(fixture.paths.replayRequest, '{malformed')],
+    ['tampered immutable input manifest', async fixture => {
+      const manifest = JSON.parse(await readFile(fixture.paths.manifest, 'utf8'))
+      await writeFile(fixture.paths.manifest, `${JSON.stringify({
+        ...manifest, request_id: '44444444-4444-4444-8444-444444444444',
+      })}\n`)
+    }],
+    ['tampered immutable input definition', async fixture => {
+      const definition = JSON.parse(await readFile(fixture.paths.definition, 'utf8'))
+      await writeFile(fixture.paths.definition, `${JSON.stringify({ ...definition, query: 'tampered query' })}\n`)
+    }],
+    ['tampered completed result', async fixture => {
+      const result = JSON.parse(await readFile(fixture.paths.result, 'utf8'))
+      await writeFile(fixture.paths.result, stableStringify({ ...result, passed: false }))
+    }],
+    ['malformed completed result digest', fixture => writeFile(fixture.paths.resultDigest, 'not-a-digest\n')],
+  ])('rejects %s before any claim, attempt, Activity, target, or evidence mutation', async (_label, arrange) => {
+    const fixture = await setup()
+    await arrange(fixture)
+    const beforeState = await snapshotTree(fixture.stateRoot)
+    const beforeEvaluation = await snapshotTree(fixture.evaluationRoot)
+
+    await expect(apply({
+      stateRoot: fixture.stateRoot, promotionId: 'promotion-apply', repoRoot: fixture.repoRoot,
+    })).rejects.toMatchObject({ code: 'INVALID_EVALUATION_INPUT' })
+    expect(await readFile(fixture.targetFile, 'utf8')).toBe(fixture.originalBytes)
+    expect(await snapshotTree(fixture.stateRoot)).toEqual(beforeState)
+    expect(await snapshotTree(fixture.evaluationRoot)).toEqual(beforeEvaluation)
+    expect(existsSync(applyRoot(fixture.stateRoot))).toBe(false)
+    expect(await activityEvents(fixture.stateRoot)).toEqual([])
+  })
+
+  it('rejects a non-canonical state-root spelling through an intermediate symlink without mutation', async () => {
+    const fixture = await setup()
+    const alias = join(fixture.root, 'state-parent-link')
+    await symlink(fixture.root, alias)
+
+    await expect(prepare({
+      stateRoot: join(alias, 'state'), promotionId: 'promotion-apply', repoRoot: fixture.repoRoot,
+    })).rejects.toMatchObject({ code: 'INVALID_EVALUATION_INPUT' })
+    expect(await readFile(fixture.targetFile, 'utf8')).toBe(fixture.originalBytes)
+    expect(existsSync(applyRoot(fixture.stateRoot))).toBe(false)
+  })
+
   it('prepares an immutable repeatable replacement without changing any persisted or governed bytes', async () => {
     const fixture = await setup()
     const before = await Promise.all([fixture.targetFile, ...Object.values(fixture.paths)].map(path => readFile(path, 'utf8')))
@@ -322,11 +480,16 @@ describe('approved evaluation promotion apply preparation', () => {
     }],
   ])('fully validates a non-latest replay with an %s', async (_label, tamper) => {
     const fixture = await setup()
-    const older = tamper(replayJob(fixture.draft, {
+    const validOlder = replayJob(fixture.draft, {
       run_id: 'eval-phase0-older', ended_at: '2026-08-06T00:30:00.000Z',
-    }))
-    const olderPath = join(fixture.stateRoot, 'evaluation-replays/jobs/eval-phase0-older.json')
-    await writeFile(olderPath, `${JSON.stringify(older)}\n`)
+      output_path: join(fixture.evaluationRoot, 'eval-phase0-older'),
+      result_digest: digestBytes(stableStringify(replayResult(fixture.draft, fixture.replay))),
+    })
+    const olderPaths = await saveReplayEvidence({
+      stateRoot: fixture.stateRoot, evaluationRoot: fixture.evaluationRoot,
+      draft: fixture.draft, replay: validOlder,
+    })
+    await writeFile(olderPaths.replay, `${JSON.stringify(tamper(validOlder))}\n`)
     const packet = JSON.parse(await readFile(fixture.paths.promotion, 'utf8'))
     const withOlder = { ...packet, replay_ids: ['eval-phase0-apply', 'eval-phase0-older'] }
     const reboundPacket = { ...withOlder, promotion_digest: promotionDigest(withOlder) }
@@ -378,7 +541,7 @@ describe('approved evaluation promotion apply preparation', () => {
     await writeFile(mismatched.paths.replay, `${JSON.stringify({ ...replay, draft_id: 'draft-other' })}\n`)
     await expect(prepare({ stateRoot: mismatched.stateRoot, promotionId: 'promotion-apply', repoRoot: mismatched.repoRoot }))
       .rejects.toThrow(/replay|draft|identity/i)
-  })
+  }, 53000)
 
   it('rejects a digest-valid packet whose delta kind contradicts the exact persisted draft', async () => {
     const fixture = await setup({
@@ -456,7 +619,7 @@ describe('approved evaluation promotion apply preparation', () => {
       await expect(prepare({ stateRoot: fixture.stateRoot, promotionId: 'promotion-apply', repoRoot: fixture.repoRoot }))
         .rejects.toThrow(/suite|target|unsupported/i)
     }
-  })
+  }, 77000)
 
   it('appends a new case deterministically without changing existing semantic order', async () => {
     const inserted = await setup({ kind: 'new' })
@@ -550,7 +713,7 @@ describe('approved evaluation promotion apply preparation', () => {
     await symlink(outsideCases, casesRoot)
     await expect(prepare({ stateRoot: escapedParent.stateRoot, promotionId: 'promotion-apply', repoRoot: escapedParent.repoRoot }))
       .rejects.toMatchObject({ code: 'APPLY_TARGET_UNSAFE' })
-  }, 55000)
+  }, 117000)
 
   it('classifies base, resulting, and third target digests without mutating the prepared value', async () => {
     const fixture = await setup()
@@ -575,6 +738,78 @@ describe('approved evaluation promotion apply preparation', () => {
 })
 
 describe('evaluation promotion write-ahead apply protocol', () => {
+  it('rejects state-root retargeting between preparation and effects without mutation', async () => {
+    const fixture = await setup()
+    const relocated = join(fixture.root, 'relocated-state')
+
+    await expect(apply({
+      stateRoot: fixture.stateRoot, promotionId: 'promotion-apply', repoRoot: fixture.repoRoot,
+    }, {
+      afterPreparation: async () => {
+        await rename(fixture.stateRoot, relocated)
+        await symlink(relocated, fixture.stateRoot)
+      },
+    })).rejects.toMatchObject({ code: 'INVALID_EVALUATION_INPUT' })
+    expect(await readFile(fixture.targetFile, 'utf8')).toBe(fixture.originalBytes)
+    expect(existsSync(applyRoot(relocated))).toBe(false)
+    expect(await activityEvents(relocated)).toEqual([])
+  })
+
+  it('preserves a contended conventional worktree fence and refuses publication', async () => {
+    const fixture = await setup()
+    const gitDir = await git(fixture.repoRoot, 'rev-parse', '--absolute-git-dir')
+    const lockPath = join(gitDir, 'index.lock')
+    const owner = {
+      schema_version: 1, operation: 'evaluation-promotion-apply', host: 'foreign-host', pid: 424242,
+      process_start: 'foreign-start', started_at: '2026-08-06T04:00:00.000Z',
+      token: 'foreign-private-token', attempt_id: 'apply-foreign',
+    }
+    const lockBytes = `${JSON.stringify(owner)}\n`
+    await writeFile(lockPath, lockBytes)
+
+    await expect(apply({
+      stateRoot: fixture.stateRoot, promotionId: 'promotion-apply', repoRoot: fixture.repoRoot,
+    })).rejects.toMatchObject({ code: 'APPLY_IN_PROGRESS', retryable: true })
+    expect(await readFile(lockPath, 'utf8')).toBe(lockBytes)
+    expect(await readFile(fixture.targetFile, 'utf8')).toBe(fixture.originalBytes)
+    expect(existsSync(applyRoot(fixture.stateRoot))).toBe(false)
+  })
+
+  it('durably reclaims stale owned fence debris and removes its retry fence after success', async () => {
+    const fixture = await setup()
+    const gitDir = await git(fixture.repoRoot, 'rev-parse', '--absolute-git-dir')
+    const lockPath = join(gitDir, 'index.lock')
+    await writeFile(lockPath, `${JSON.stringify({
+      schema_version: 1, operation: 'evaluation-promotion-apply', host: hostname(), pid: 434343,
+      process_start: 'prior-start', started_at: '2026-08-06T04:00:00.000Z',
+      token: 'stale-private-token', attempt_id: 'apply-stale',
+    })}\n`)
+
+    await expect(apply({
+      stateRoot: fixture.stateRoot, promotionId: 'promotion-apply', repoRoot: fixture.repoRoot,
+    }, {
+      fenceOptions: {
+        processIsAlive: candidate => candidate === 434343,
+        readProcessStart: async candidate => candidate === 434343 ? 'reused-process-start' : null,
+      },
+    })).resolves.toMatchObject({ status: 'applied-to-worktree' })
+    expect(existsSync(lockPath)).toBe(false)
+  })
+
+  it('rejects a branch switch after preparation and before any apply-state or target mutation', async () => {
+    const fixture = await setup()
+    await git(fixture.repoRoot, 'branch', 'main')
+
+    await expect(apply({
+      stateRoot: fixture.stateRoot, promotionId: 'promotion-apply', repoRoot: fixture.repoRoot,
+    }, {
+      afterPreparation: () => git(fixture.repoRoot, 'checkout', '-q', 'main'),
+    })).rejects.toMatchObject({ code: 'APPLY_TARGET_UNSAFE' })
+    expect(await git(fixture.repoRoot, 'branch', '--show-current')).toBe('main')
+    expect(await readFile(fixture.targetFile, 'utf8')).toBe(fixture.originalBytes)
+    expect(existsSync(applyRoot(fixture.stateRoot))).toBe(false)
+  })
+
   it('applies over the repository pretty-printed suite bytes validated during preparation', async () => {
     const fixture = await setup({ serializeSuite: value => `${JSON.stringify(value, null, 2)}\n` })
 
@@ -874,6 +1109,26 @@ describe('evaluation promotion write-ahead apply protocol', () => {
     }, {
       afterBoundary: async boundary => {
         if (boundary === 'temporary-file-fsynced') await writeFile(fixture.targetFile, thirdBytes)
+      },
+    })).rejects.toMatchObject({
+      code: 'APPLY_WRITE_CONFLICT', retryable: false,
+      details: { observed_digest: digestBytes(thirdBytes) },
+    })
+    expect(await readFile(fixture.targetFile, 'utf8')).toBe(thirdBytes)
+    expect((await attemptEvents(fixture.stateRoot)).map(event => event.phase)).toEqual(['prepared'])
+    expect(await stateFiles(fixture.stateRoot, 'claims')).toEqual([])
+    expect(await activityEvents(fixture.stateRoot)).toEqual([])
+  })
+
+  it('detects a third digest at the final pre-replace barrier without overwriting it', async () => {
+    const fixture = await setup()
+    const thirdBytes = `${fixture.originalBytes}\n`
+
+    await expect(apply({
+      stateRoot: fixture.stateRoot, promotionId: 'promotion-apply', repoRoot: fixture.repoRoot,
+    }, {
+      afterBoundary: async boundary => {
+        if (boundary === 'before-target-replace') await writeFile(fixture.targetFile, thirdBytes)
       },
     })).rejects.toMatchObject({
       code: 'APPLY_WRITE_CONFLICT', retryable: false,
