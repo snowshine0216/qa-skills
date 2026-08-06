@@ -1,0 +1,236 @@
+{
+  "schema_version": 1,
+  "branch": "codex/knowledge-dashboard-apply-and-verification-s5",
+  "source_head_sha": "3a5e6d9943335f8bc30a0b180e41a1276235a143",
+  "base_sha": "0998dba9e60173be45850c5954ba87f6a8153bdc",
+  "capture_timestamp": "2026-08-06T18:10:42+08:00",
+  "timezone": "Asia/Shanghai",
+  "route": "http://127.0.0.1:4319/",
+  "state_root_isolation_boundary": "output/playwright/knowledge-dashboard-workflow/stage-5/task-5/isolated-fixture/",
+  "feature_worktree_root": "output/playwright/knowledge-dashboard-workflow/stage-5/task-5/feature-worktree/",
+  "playwright": {
+    "wrapper": "/Users/xuyin/.agents/skills/playwright/scripts/playwright_cli.sh",
+    "version": "0.1.18",
+    "session": "kd-s5-task5-final-3a5e6d99",
+    "headed": true,
+    "commands": [
+      "open http://127.0.0.1:4319/ --headed",
+      "resize 1440 1000",
+      "snapshot before every reference interaction",
+      "screenshot --filename=<original working path>",
+      "resize 390 844",
+      "emulateMedia({ colorScheme, reducedMotion: 'reduce' })",
+      "console warning",
+      "requests",
+      "tracing-start / tracing-stop"
+    ]
+  },
+  "inspection": {
+    "viewer": "local image viewer, original detail",
+    "originals_inspected": 28,
+    "contact_sheets_inspected": 3,
+    "console_errors": 0,
+    "console_warnings": 0,
+    "failed_local_requests": 0
+  },
+  "artifacts": [
+    {
+      "path": "apply-lifecycle.png",
+      "role": "curated apply lifecycle contact sheet",
+      "viewport": "mixed desktop",
+      "theme": "dark",
+      "motion": "no-preference",
+      "dimensions": "1800x1200",
+      "original_working_path": "output/playwright/knowledge-dashboard-workflow/stage-5/task-5/apply-lifecycle.png",
+      "inspection_result": "PASS: four status treatments are distinct; recovery command and canonical-root guidance remain auditable in its original",
+      "sha256": "38400d8cd45a324966341d3255b6f89b21e6d60a13cc4ae62d543b4bb628061e"
+    },
+    {
+      "path": "desktop-theme-matrix.png",
+      "role": "desktop Inventory Evaluations Golden Plans theme matrix",
+      "viewport": "1440x1000 sources",
+      "theme": "dark/light",
+      "motion": "no-preference",
+      "dimensions": "1440x700",
+      "original_working_path": "output/playwright/knowledge-dashboard-workflow/stage-5/task-5/desktop-theme-matrix.png",
+      "inspection_result": "PASS: hierarchy, spacing, status color and dark/light parity remain visible",
+      "sha256": "52a9e09db06393ad2c56672150ebf925341d43fcaa7157a62992f98d9960e97a"
+    },
+    {
+      "path": "mobile-reduced-motion.png",
+      "role": "mobile primary lifecycle and Golden affordance matrix",
+      "viewport": "390x844 sources",
+      "theme": "dark/light",
+      "motion": "reduce",
+      "dimensions": "1170x1600",
+      "original_working_path": "output/playwright/knowledge-dashboard-workflow/stage-5/task-5/mobile-reduced-motion.png",
+      "inspection_result": "PASS: lifecycle scroll states and dark/light Golden rows remain readable without horizontal overflow",
+      "sha256": "a25a3b686bbe8815773b99c0a3e3907b2a5bb85bf93b5ef5eb5c5416aac6cbd7"
+    },
+    {
+      "path": "desktop-dark-awaiting-apply-panel.png",
+      "role": "Awaiting apply fine-text original",
+      "viewport": "1440x1000 element capture",
+      "theme": "dark",
+      "motion": "no-preference",
+      "dimensions": "931x396",
+      "original_working_path": "output/playwright/knowledge-dashboard-workflow/stage-5/task-5/originals/desktop-dark-awaiting-apply-panel.png",
+      "inspection_result": "PASS: exact command, placeholder, copy confirmation and three governance boundaries are complete",
+      "sha256": "a0800d7fae0f1074e689075edc76a994162763add942da187e6c1ed7dc7a8985"
+    },
+    {
+      "path": "desktop-dark-incomplete-recovery-status-visible.png",
+      "role": "durable incomplete recovery fine-text original",
+      "viewport": "1440x1000",
+      "theme": "dark",
+      "motion": "no-preference",
+      "dimensions": "1440x1000",
+      "original_working_path": "output/playwright/knowledge-dashboard-workflow/stage-5/task-5/originals/desktop-dark-incomplete-recovery-status-visible.png",
+      "inspection_result": "PASS: original canonical target root, prepared phase, placeholder command and copy control are simultaneously visible",
+      "sha256": "081976637e325c639b1ec72d5b05fe9722c9bb55b9221a3f71a2fef2758266a4"
+    },
+    {
+      "path": "desktop-dark-applied-to-worktree-panel.png",
+      "role": "applied-to-worktree not-Active fine-text original",
+      "viewport": "1440x1000 element capture",
+      "theme": "dark",
+      "motion": "no-preference",
+      "dimensions": "931x412",
+      "original_working_path": "output/playwright/knowledge-dashboard-workflow/stage-5/task-5/originals/desktop-dark-applied-to-worktree-panel.png",
+      "inspection_result": "PASS: complete attempt is explicitly non-authoritative and Active remains false",
+      "sha256": "284022c7f980888c4e64a41a23bf1136b6ed2ff88bba7d1a4c4216fd911dbd96"
+    },
+    {
+      "path": "desktop-dark-active-panel.png",
+      "role": "authoritative Active fine-text original",
+      "viewport": "1440x1000 element capture",
+      "theme": "dark",
+      "motion": "no-preference",
+      "dimensions": "931x392",
+      "original_working_path": "output/playwright/knowledge-dashboard-workflow/stage-5/task-5/originals/desktop-dark-active-panel.png",
+      "inspection_result": "PASS: Active is tied to observed authoritative governed digest",
+      "sha256": "9bc66388b052e6f41dc7ec4d753b70f85e464ba3ab861353c73378a773c6629a"
+    },
+    {
+      "path": "desktop-dark-feedback-processed.png",
+      "role": "processed feedback success original",
+      "viewport": "1440x1000",
+      "theme": "dark",
+      "motion": "no-preference",
+      "dimensions": "1440x1000",
+      "original_working_path": "output/playwright/knowledge-dashboard-workflow/stage-5/task-5/originals/desktop-dark-feedback-processed.png",
+      "inspection_result": "PASS: success status says processed remains unchanged",
+      "sha256": "3c5e2f7646b531d1cbbb65109c20e9242913aa737f8a310285a3b3ab25c71145"
+    },
+    {
+      "path": "desktop-dark-feedback-needs-review-promoted-content.png",
+      "role": "needs-review promoted-content feedback success original",
+      "viewport": "1440x1000",
+      "theme": "dark",
+      "motion": "no-preference",
+      "dimensions": "1440x1000",
+      "original_working_path": "output/playwright/knowledge-dashboard-workflow/stage-5/task-5/originals/desktop-dark-feedback-needs-review-promoted-content.png",
+      "inspection_result": "PASS: needs-review status and governance controls remain while success semantics say no state changed",
+      "sha256": "84fee0289883f6ae8b52c20d1fce591f4257a7331030e4e8a485c17cfd202c9b"
+    },
+    {
+      "path": "desktop-dark-feedback-draft.png",
+      "role": "draft feedback success original",
+      "viewport": "1440x1000",
+      "theme": "dark",
+      "motion": "no-preference",
+      "dimensions": "1440x1000",
+      "original_working_path": "output/playwright/knowledge-dashboard-workflow/stage-5/task-5/originals/desktop-dark-feedback-draft.png",
+      "inspection_result": "PASS: draft status remains unchanged and no governance state changed",
+      "sha256": "47432a24bcbc05ae256b6142f2a2ddda52314e8b5cce21462e39590b5d9cb132"
+    },
+    {
+      "path": "desktop-dark-feedback-rejected.png",
+      "role": "rejected feedback success original",
+      "viewport": "1440x1000",
+      "theme": "dark",
+      "motion": "no-preference",
+      "dimensions": "1440x1000",
+      "original_working_path": "output/playwright/knowledge-dashboard-workflow/stage-5/task-5/originals/desktop-dark-feedback-rejected.png",
+      "inspection_result": "PASS: rejected status remains unchanged and preserved-source governance explanation stays visible",
+      "sha256": "7eb743af1bb1f453255897ac3dc5a556118a9a364fb72ef190bb3702d4bbbf89"
+    },
+    {
+      "path": "desktop-dark-golden-detail.png",
+      "role": "Golden Plan detail origin purpose placeholder original",
+      "viewport": "1440x1000",
+      "theme": "dark",
+      "motion": "no-preference",
+      "dimensions": "1440x1000",
+      "original_working_path": "output/playwright/knowledge-dashboard-workflow/stage-5/task-5/originals/desktop-dark-golden-detail.png",
+      "inspection_result": "PASS: deterministic origin, source snapshot, purpose/not-used-for, unavailable placeholder and components are visible",
+      "sha256": "acd3e36afe59f1e6d241b1f98da773aa89d6deb99e3bc0e2306432e761e8d431"
+    },
+    {
+      "path": "desktop-dark-golden-expanded-reference-component.png",
+      "role": "expanded reference-plan component original",
+      "viewport": "1440x1000 element capture",
+      "theme": "dark",
+      "motion": "no-preference",
+      "dimensions": "1082x426",
+      "original_working_path": "output/playwright/knowledge-dashboard-workflow/stage-5/task-5/originals/desktop-dark-golden-expanded-reference-component.png",
+      "inspection_result": "PASS: filename, MIME type, byte count, preview, digest and exact-viewer control are complete",
+      "sha256": "f7cfd953aa2506fac854a5b4530ef1279d5c2dfe2d79142c4d4d9935a4b211d0"
+    },
+    {
+      "path": "desktop-dark-golden-exact-reference-viewer.png",
+      "role": "exact Golden reference viewer original",
+      "viewport": "1440x1000",
+      "theme": "dark",
+      "motion": "no-preference",
+      "dimensions": "1440x1000",
+      "original_working_path": "output/playwright/knowledge-dashboard-workflow/stage-5/task-5/originals/desktop-dark-golden-exact-reference-viewer.png",
+      "inspection_result": "PASS: exact path, digest, completeness, content and close control are visible",
+      "sha256": "8cf7a63a8792a0c829cd87e674f9f239217f6394545e65e667b809ed7f8cdea7"
+    },
+    {
+      "path": "desktop-light-skip-link-focus.png",
+      "role": "keyboard skip-link focus original",
+      "viewport": "1440x1000",
+      "theme": "light",
+      "motion": "no-preference",
+      "dimensions": "1440x1000",
+      "original_working_path": "output/playwright/knowledge-dashboard-workflow/stage-5/task-5/originals/desktop-light-skip-link-focus.png",
+      "inspection_result": "PASS: Skip to content is visible with a strong focus ring and preserved page hierarchy",
+      "sha256": "247845159177266121b412ac62fd896a0cd08c71ebfe761430bef3ef86e0932e"
+    },
+    {
+      "path": "mobile-dark-reduced-active-panel.png",
+      "role": "mobile Active lifecycle and copy control original",
+      "viewport": "390x844 element capture",
+      "theme": "dark",
+      "motion": "reduce",
+      "dimensions": "285x744",
+      "original_working_path": "output/playwright/knowledge-dashboard-workflow/stage-5/task-5/originals/mobile-dark-reduced-active-panel.png",
+      "inspection_result": "PASS: status semantics, wrapped command and copy control remain reachable without horizontal clipping",
+      "sha256": "0841c770c982beae1e0da1a7d66954ab994bee5c7c34e4b8aeee1dd84ee6210d"
+    },
+    {
+      "path": "mobile-dark-reduced-dialog-scrolled.png",
+      "role": "mobile vertically scrolled lifecycle original",
+      "viewport": "390x844",
+      "theme": "dark",
+      "motion": "reduce",
+      "dimensions": "390x844",
+      "original_working_path": "output/playwright/knowledge-dashboard-workflow/stage-5/task-5/originals/mobile-dark-reduced-dialog-scrolled.png",
+      "inspection_result": "PASS: internal dialog content scrolls vertically while 390/390 document and 376/376 dialog widths prevent horizontal overflow",
+      "sha256": "ba70912cbaa31698c0cacfc52ddda19aa4d715b34671e3c0731e2d995fc7b23a"
+    },
+    {
+      "path": "mobile-light-reduced-golden-catalog-chevron-fixed.png",
+      "role": "post-fix mobile-light Golden affordance original",
+      "viewport": "390x844",
+      "theme": "light",
+      "motion": "reduce",
+      "dimensions": "390x844",
+      "original_working_path": "output/playwright/knowledge-dashboard-workflow/stage-5/task-5/originals/mobile-light-reduced-golden-catalog-chevron-fixed.png",
+      "inspection_result": "PASS: chevrons are right-aligned inside source-shaped rows with 16px right inset and no horizontal overflow",
+      "sha256": "d08217bfb6ef13340f30e58cc23bdd38c961f1978fa58ac05c641a6a5f08d089"
+    }
+  ]
+}
