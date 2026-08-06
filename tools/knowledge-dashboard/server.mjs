@@ -309,8 +309,7 @@ async function mutationRoute(request, response, url, parts, context) {
     return json(response, result.disposition === 'created' ? 201 : 200, result)
   }
   if (url.pathname === '/api/sync-runs') {
-    if (!exactKeys(body, ['scope']) || body.scope !== 'all-configured-sources') throw new Error('Sync accepts only scope all-configured-sources')
-    return json(response, 202, await context.registry.startAll(body))
+    return json(response, 202, await context.registry.startScope(body))
   }
   if (parts[1] === 'sync-runs' && ['resume', 'retry-failed'].includes(parts[3])) {
     if (Object.keys(body).length > 0) throw new Error('Sync resume/retry accepts no request fields')
@@ -362,7 +361,8 @@ async function handler(request, response, context) {
   } catch (error) {
     if (error instanceof EvaluationError) return json(response, error.statusCode, evaluationErrorEnvelope(error))
     const missing = /^(Unknown (artifact|reference|release|review bundle|sync run|Golden Plan case)|Unknown evaluation (run|job|case|artifact) ")/i.test(error.message)
-    const status = /(active sync|request ID conflict)/i.test(error.message) ? 409 : missing ? 404 : 400
+    const status = error.code === 'SYNC_DISCOVERY_FAILED' || error.code === 'DUPLICATE_SYNC_TARGET' ? 502
+      : ['ACTIVE_SYNC_OPERATION', 'NO_SYNC_TARGETS', 'STALE_RELEASE_SCOPE', 'NO_ELIGIBLE_SYNC_TARGETS'].includes(error.code) || /(active sync|request ID conflict)/i.test(error.message) ? 409 : missing ? 404 : 400
     json(response, status, {
       error: error.message,
       ...(error.code ? {

@@ -415,9 +415,9 @@ describe('knowledge dashboard API', () => {
     const headers = { 'content-type': 'application/json', origin: baseUrl }
     const invalid = await json('/api/sync-runs', { method: 'POST', headers, body: JSON.stringify({ release: '26.08', root_page_id: '123' }) })
     expect(invalid.response.status).toBe(400)
-    const start = await json('/api/sync-runs', { method: 'POST', headers, body: JSON.stringify({ scope: 'all-configured-sources' }) })
+    const start = await json('/api/sync-runs', { method: 'POST', headers, body: JSON.stringify({ scope: 'all-releases' }) })
     expect(start.response.status).toBe(202)
-    const duplicate = await json('/api/sync-runs', { method: 'POST', headers, body: JSON.stringify({ scope: 'all-configured-sources' }) })
+    const duplicate = await json('/api/sync-runs', { method: 'POST', headers, body: JSON.stringify({ scope: 'all-releases' }) })
     expect(duplicate.response.status).toBe(409)
     await expect.poll(async () => (await json(`/api/sync-runs/${start.body.run_id}`)).body.status).not.toBe('running')
   })
@@ -435,13 +435,13 @@ describe('knowledge dashboard API', () => {
     try {
       const started = await (async () => {
         const response = await fetch(`${isolatedUrl}/api/sync-runs`, {
-          method: 'POST', headers, body: JSON.stringify({ scope: 'all-configured-sources' }),
+          method: 'POST', headers, body: JSON.stringify({ scope: 'all-releases' }),
         })
         return { response, body: await response.json() }
       })()
 
       expect(started.response.status).toBe(202)
-      expect(started.body.children).toEqual([
+      expect(started.body.targets).toEqual([
         expect.objectContaining({ source_id: 'cqt-feature-qa', release: '26.07', page_id: 'release-2607', title: '26.07', target_key: 'cqt-feature-qa::26.07' }),
         expect.objectContaining({ source_id: 'cqt-feature-qa', release: '26.08', page_id: 'release-2608', title: '26.08', target_key: 'cqt-feature-qa::26.08' }),
       ])
@@ -475,7 +475,7 @@ describe('knowledge dashboard API', () => {
     const headers = { 'content-type': 'application/json', origin: isolatedUrl }
     try {
       for (let index = 0; index < 20; index += 1) {
-        const sync = await isolatedJson('/api/sync-runs', { method: 'POST', headers, body: JSON.stringify({ scope: 'all-configured-sources' }) })
+        const sync = await isolatedJson('/api/sync-runs', { method: 'POST', headers, body: JSON.stringify({ scope: 'all-releases' }) })
         expect(sync.response.status).toBe(202)
         await expect.poll(async () => (await isolatedJson(`/api/sync-runs/${sync.body.run_id}`)).body.status).toBe('awaiting-review')
 

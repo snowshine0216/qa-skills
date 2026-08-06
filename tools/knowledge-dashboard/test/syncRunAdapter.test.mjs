@@ -34,7 +34,7 @@ describe('sync run adapter', () => {
       configured: [{ source_id: 'source-a', release: '26.08.1' }],
     })
     await expect(discovery({ configured: [{ source_id: 'source-a', release: '26.08.1' }] })).resolves.toEqual([
-      { source_id: 'source-a', release: '26.08.1', target_key: 'source-a/26.08.1', runDir: null },
+      { source_id: 'source-a', release: '26.08.1', target_key: 'source-a::26.08.1', runDir: null },
     ])
     expect(runConfluenceSync).not.toHaveBeenCalled()
   })

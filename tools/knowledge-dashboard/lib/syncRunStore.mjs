@@ -13,8 +13,11 @@ const summariesFor = runs => runs
   .sort((left, right) => right.created_at.localeCompare(left.created_at) || right.run_id.localeCompare(left.run_id))
 
 const latestFor = runs => Object.fromEntries(runs.reduce((entries, run) => {
-  const key = `${run.source_id}/${run.release}`
-  if (!entries.has(key)) entries.set(key, run.run_id)
+  const targets = run.targets ?? (run.source_id && run.release ? [{ source_id: run.source_id, release: run.release }] : [])
+  for (const target of targets) {
+    const key = `${target.source_id}/${target.release}`
+    if (!entries.has(key)) entries.set(key, run.run_id)
+  }
   return entries
 }, new Map()))
 
