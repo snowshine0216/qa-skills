@@ -296,7 +296,7 @@ export async function runOfflineCase(corpusRoot, suite, definition)
 // { request_id, decision, reviewer, reason, expected_promotion_digest }
 ```
 
-- [ ] **Task 1: Implement the trusted single-case runner**
+- [x] **Task 1: Implement the trusted single-case runner**
 
 Add failing tests proving suite is a separate trusted literal, unknown/Golden suites are rejected, the definition digest is checked, mutation/network guards still run, and the result has exactly one case. Implement `runOfflineCase()` beside `runOfflineSuite()`, reusing retrieval evaluation, reports, traces, and result writer. Run:
 
@@ -304,7 +304,7 @@ Add failing tests proving suite is a separate trusted literal, unknown/Golden su
 npx vitest run skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/test/evaluationSuite.test.mjs skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/test/suite.test.mjs
 ```
 
-- [ ] **Task 2: Persist immutable replay inputs and idempotent jobs**
+- [x] **Task 2: Persist immutable replay inputs and idempotent jobs**
 
 Add failing tests for governed/draft origins, trusted suite manifest, `(suite, definition_digest)` binding, request UUID validation, same-request existing disposition, different-body request-ID conflict, global-operation busy, failed-run retry with `retry_of`, and Activity-after-durable-success ordering. Kill/recreate the registry around durable queued/running fixtures and prove startup reconciliation reclaims a dead/process-start-mismatched operation lock, marks the job interrupted and retryable, and never changes input; prove a verifiably live other owner is not stolen. The adapter must atomically write `input/definition.json` and `input/manifest.json` before execution. Run:
 
@@ -312,7 +312,7 @@ Add failing tests for governed/draft origins, trusted suite manifest, `(suite, d
 npx vitest run tools/knowledge-dashboard/test/evaluationReplayStore.test.mjs tools/knowledge-dashboard/test/evalRunRegistry.test.mjs tools/knowledge-dashboard/test/server.test.mjs
 ```
 
-- [ ] **Task 3: Persist promotion packets and terminal decisions**
+- [x] **Task 3: Persist promotion packets and terminal decisions**
 
 Add failing tests for replay-required eligibility keyed by `(suite, definition_digest)`, pass/fail replay acceptance, stale draft digest, stale governed base at proposal and approval, new-case collision at proposal and approval, one effective promotion per suite/digest, simultaneous promotion creation, simultaneous approve-versus-reject with one terminal winner, idempotent request IDs, reason requirements, and zero governed-file mutation. Implement atomic definition-level creation and promotion-level decision claims, with pure transitions separately from append-only repository effects. Run:
 
@@ -320,7 +320,7 @@ Add failing tests for replay-required eligibility keyed by `(suite, definition_d
 npx vitest run tools/knowledge-dashboard/test/evaluationPromotionStore.test.mjs tools/knowledge-dashboard/test/server.test.mjs
 ```
 
-- [ ] **Task 4: Redesign the evaluation browser workflow**
+- [x] **Task 4: Redesign the evaluation browser workflow**
 
 Add failing browser tests proving Golden cards/cases are absent, All retrieval uses `retrieval-all`, existing case identity fields are read-only, save copy explicitly says inactive, governed and draft replay buttons are distinct, results persist with origin/digest, promotion stays disabled until matching replay, and approval displays pending apply rather than active. Stage 3 must not render a command for the not-yet-landed Stage 5 script; it shows pending-apply and states that guarded apply tooling is unavailable until installed. Stage 5 replaces that temporary release-safe copy with the exact working command. Implement governed/draft catalogs and lifecycle modal with full common controls plus Advanced evaluator JSON. Run:
 
@@ -329,7 +329,7 @@ npx vitest run tools/knowledge-dashboard/test/browser/knowledgeOpsContract.test.
 npx playwright test tools/knowledge-dashboard/test/browser/dashboard.browser.test.mjs tools/knowledge-dashboard/test/browser/designParity.browser.test.mjs tools/knowledge-dashboard/test/browser/finalReview.browser.test.mjs --workers=1
 ```
 
-- [ ] **Task 5: Capture and inspect Stage 3 evidence**
+- [x] **Task 5: Capture and inspect Stage 3 evidence**
 
 Use Playwright CLI against the real dashboard to capture governed detail, draft editor, saved inactive draft, draft replay result, promotion gate, terminal review, desktop/mobile, and both themes under `output/playwright/knowledge-dashboard-workflow/stage-3/`. Copy curated images and a checksum/build/command manifest into `docs/stage-evidence/knowledge-dashboard-workflow-s3/`.
 
