@@ -758,6 +758,91 @@ describe('evaluation replay repository', () => {
     }
   })
 
+  it('retries the original lease cleanup before a later replay acquires the global operation lock', async () => {
+    const roots = freshRoots()
+    const events = []
+    const releaseAttempts = new Map()
+    let activeOwner = null
+    const operationLock = {
+      inspect: vi.fn(async () => ({ owner: null, state: 'absent' })),
+      reclaimStale: vi.fn(),
+      acquire: vi.fn(async ({ runId, operation }) => {
+        events.push(`acquire:${runId}`)
+        if (activeOwner) {
+          const error = new Error('operation lock remains busy')
+          error.owner = activeOwner
+          throw error
+        }
+        activeOwner = { operation_id: runId, operation_type: operation }
+        return {
+          owner: activeOwner,
+          release: async () => {
+            const attempt = (releaseAttempts.get(runId) ?? 0) + 1
+            releaseAttempts.set(runId, attempt)
+            events.push(`release:${runId}:${attempt}`)
+            if (runId === 'eval-phase0-cleanup-first' && attempt <= 2) {
+              throw new Error('transient lease cleanup failure')
+            }
+            if (activeOwner?.operation_id === runId) activeOwner = null
+          },
+        }
+      }),
+    }
+    const store = await createEvaluationReplayStore({
+      roots, adapter: createTrustedAdapter({ roots }), operationLock,
+      identity: sequenceIdentity('eval-phase0-cleanup-first', 'eval-phase0-cleanup-second'),
+    })
+    const first = await store.submit({
+      request_id: randomUUID(), definition_origin: 'governed', case_id: governedRecord.case_id,
+    })
+    await expect(store.waitForIdle()).rejects.toMatchObject({
+      code: 'EVALUATION_REPLAY_LEASE_RELEASE_FAILED',
+    })
+    expect(await store.get(first.job.run_id)).toMatchObject({ status: 'completed', retryable: false })
+
+    const second = await store.submit({
+      request_id: randomUUID(), definition_origin: 'governed', case_id: governedRecord.case_id,
+    })
+    expect(second).toMatchObject({ disposition: 'created', job: { run_id: 'eval-phase0-cleanup-second' } })
+    expect(events.indexOf('release:eval-phase0-cleanup-first:3'))
+      .toBeLessThan(events.indexOf('acquire:eval-phase0-cleanup-second'))
+    expect(await waitForTerminal(store, second.job.run_id)).toMatchObject({ status: 'completed' })
+    await expect(store.waitForIdle()).resolves.toBeUndefined()
+  })
+
+  it('surfaces persistent same-token cleanup failure before another lock acquisition', async () => {
+    const roots = freshRoots()
+    const release = vi.fn(async () => { throw new Error('lease cleanup remains unavailable') })
+    const operationLock = {
+      inspect: vi.fn(async () => ({ owner: null, state: 'absent' })),
+      reclaimStale: vi.fn(),
+      acquire: vi.fn(async ({ runId }) => ({ owner: { operation_id: runId }, release })),
+    }
+    const store = await createEvaluationReplayStore({
+      roots, adapter: createTrustedAdapter({ roots }), operationLock,
+      identity: sequenceIdentity('eval-phase0-cleanup-persistent', 'eval-phase0-must-not-acquire'),
+    })
+    const first = await store.submit({
+      request_id: randomUUID(), definition_origin: 'governed', case_id: governedRecord.case_id,
+    })
+    await expect(store.waitForIdle()).rejects.toMatchObject({
+      code: 'EVALUATION_REPLAY_LEASE_RELEASE_FAILED',
+    })
+
+    await expect(store.submit({
+      request_id: randomUUID(), definition_origin: 'governed', case_id: governedRecord.case_id,
+    })).rejects.toMatchObject({
+      code: 'EVALUATION_REPLAY_CLEANUP_FAILED', statusCode: 409, retryable: true,
+      details: {
+        run_id: first.job.run_id,
+        reason: 'lease cleanup remains unavailable',
+      },
+    })
+    expect(operationLock.acquire).toHaveBeenCalledTimes(1)
+    expect(release).toHaveBeenCalledTimes(3)
+    expect(await store.get(first.job.run_id)).toMatchObject({ status: 'completed', retryable: false })
+  })
+
   it('reports execution, terminalization, and repeated release failures together', async () => {
     const initial = { run_id: 'eval-phase0-compound-failure', progress: [] }
     const persistence = {

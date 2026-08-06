@@ -1,4 +1,5 @@
 import { replayActivity } from './evaluationReplayModel.mjs'
+import { EvaluationError } from './evaluationErrors.mjs'
 
 const active = new Set(['queued', 'running'])
 const timestamp = now => now().toISOString()
@@ -12,6 +13,17 @@ class ReplayBackgroundError extends AggregateError {
     this.code = code
   }
 }
+export const replayCleanupError = (runId, error) => new EvaluationError(
+  'EVALUATION_REPLAY_CLEANUP_FAILED', 'Unable to release the completed evaluation replay operation lock', {
+    statusCode: 409, retryable: true,
+    details: { run_id: runId, reason: error instanceof Error ? error.message : String(error) },
+  },
+)
+export const replayResidualFailure = error => error?.code === 'EVALUATION_REPLAY_LEASE_RELEASE_FAILED'
+  ? error.errors?.find(failure => [
+      'EVALUATION_REPLAY_ACTIVITY_FAILED', 'EVALUATION_REPLAY_TERMINALIZATION_FAILED',
+    ].includes(failure?.code)) ?? null
+  : null
 
 export const reconcileReplayActivity = (persistActivity, job) => job.status === 'completed'
   ? persistActivity(replayActivity(job))

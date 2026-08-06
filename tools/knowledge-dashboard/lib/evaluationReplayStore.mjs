@@ -1,9 +1,8 @@
 import { join } from 'node:path'
 import { EvaluationError } from './evaluationErrors.mjs'
 import {
-  createReplayExecutor,
-  reconcileReplayActivity,
-  reconcileReplayStartup,
+  createReplayExecutor, reconcileReplayActivity, reconcileReplayStartup,
+  replayCleanupError, replayResidualFailure,
 } from './evaluationReplayLifecycle.mjs'
 import {
   createReplayJob,
@@ -34,11 +33,17 @@ const notRetryable = job => new EvaluationError(
   },
 )
 const timestamp = now => now().toISOString()
-const track = (executions, failures, runId, promise) => {
+const track = (executions, failures, cleanups, runId, release, promise) => {
   let observed
   observed = promise.then(
     () => executions.delete(observed),
-    error => { failures.set(runId, error); executions.delete(observed) },
+    error => {
+      failures.set(runId, error)
+      if (error?.code === 'EVALUATION_REPLAY_LEASE_RELEASE_FAILED') {
+        cleanups.set(runId, Object.freeze({ release, residual: replayResidualFailure(error) }))
+      }
+      executions.delete(observed)
+    },
   )
   executions.add(observed)
 }
@@ -55,9 +60,18 @@ export async function createEvaluationReplayStore({
   })
   const executions = new Set()
   const executionFailures = new Map()
+  const pendingLeaseCleanups = new Map()
   await reconcileReplayStartup({ persistence, lock, now, persistActivity })
 
   const execute = createReplayExecutor({ persistence, adapter, persistActivity, now })
+  const retryPendingLeaseCleanup = async () => {
+    for (const [runId, cleanup] of pendingLeaseCleanups) {
+      try { await cleanup.release() } catch (error) { throw replayCleanupError(runId, error) }
+      pendingLeaseCleanups.delete(runId)
+      if (cleanup.residual) executionFailures.set(runId, cleanup.residual)
+      else executionFailures.delete(runId)
+    }
+  }
 
   const existingRequest = async (input, effect) => {
     let record = await persistence.getRequest(input.request_id)
@@ -112,7 +126,10 @@ export async function createEvaluationReplayStore({
       durableJob = true
       await afterJobPersisted({ job })
       await persistence.saveRequest({ schema_version: 1, request_id: input.request_id, effect, run_id: runId })
-      track(executions, executionFailures, job.run_id, execute(job, lease))
+      track(
+        executions, executionFailures, pendingLeaseCleanups,
+        job.run_id, () => lease.release(), execute(job, lease),
+      )
       return Object.freeze({ disposition: 'created', job })
     } catch (error) {
       let failure = error
@@ -136,6 +153,7 @@ export async function createEvaluationReplayStore({
   }
   const submit = body => mutex.run(async () => {
     const input = normalizeReplayRequest(body)
+    await retryPendingLeaseCleanup()
     const effect = requestEffect(input)
     const existing = await existingRequest(input, effect)
     if (existing) return existing
@@ -152,6 +170,7 @@ export async function createEvaluationReplayStore({
   })
   const retry = (runId, body) => mutex.run(async () => {
     const input = normalizeRetryRequest(runId, body)
+    await retryPendingLeaseCleanup()
     const effect = requestEffect(input)
     const existing = await existingRequest(input, effect)
     if (existing) return existing
@@ -173,10 +192,5 @@ export async function createEvaluationReplayStore({
     if (failures.length === 1) throw failures[0]
     if (failures.length > 1) throw new AggregateError(failures, 'Evaluation replay background executions failed')
   }
-  return Object.freeze({
-    submit, retry,
-    get: persistence.getJob,
-    list: persistence.listJobs,
-    waitForIdle,
-  })
+  return Object.freeze({ submit, retry, get: persistence.getJob, list: persistence.listJobs, waitForIdle })
 }
