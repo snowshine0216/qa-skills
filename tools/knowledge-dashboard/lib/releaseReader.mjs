@@ -22,12 +22,20 @@ const goldenStatuses = async repoRoot => {
   ])
 }
 
-export async function readRelease({ repoRoot = join(process.cwd()), knowledgeRoot, sourceId, release }) {
-  const sourceRoot = join(knowledgeRoot, 'sources', sourceId)
+export async function readRelease({ repoRoot = join(process.cwd()), knowledgeRoot, sourceId, release, partitionRoot = null }) {
+  const sourceRoot = partitionRoot ?? join(knowledgeRoot, 'sources', sourceId)
+  const inventoryRoot = partitionRoot ? join(partitionRoot, 'inventory') : join(knowledgeRoot, 'inventory')
+  const proposalRoot = partitionRoot ? join(partitionRoot, 'staging') : knowledgeRoot
+  const required = partitionRoot
+    ? [join(partitionRoot, 'manifest.json'), join(inventoryRoot, 'releases', `${release}.json`), join(inventoryRoot, 'artifacts.json'), join(inventoryRoot, 'lineage.json'), join(partitionRoot, 'staging'), join(partitionRoot, 'feedback', 'events.jsonl')]
+    : []
+  if (required.length && !(await Promise.all(required.map(exists))).every(Boolean)) {
+    throw new Error(`Incomplete release partition for ${sourceId}/${release}`)
+  }
   const [manifest, inventory, artifactIndex, pilotArtifacts, statuses] = await Promise.all([
     readJson(join(sourceRoot, 'manifest.json')),
-    readJson(join(knowledgeRoot, 'inventory', 'releases', `${release}.json`)),
-    readJson(join(knowledgeRoot, 'inventory', 'artifacts.json')),
+    readJson(join(inventoryRoot, 'releases', `${release}.json`)),
+    readJson(join(inventoryRoot, 'artifacts.json')),
     loadPilotArtifacts(repoRoot),
     goldenStatuses(repoRoot),
   ])
@@ -35,7 +43,7 @@ export async function readRelease({ repoRoot = join(process.cwd()), knowledgeRoo
   const sourcePages = new Map(manifest.pages.map(page => [String(page.page_id), page]))
   const pages = await Promise.all(inventory.pages.map(async page => {
     const source = sourcePages.get(String(page.page_id))
-    const proposal = await proposalFor(knowledgeRoot, page.proposal_id)
+    const proposal = await proposalFor(proposalRoot, page.proposal_id)
     const key = featureKey(page.title)
     return {
       ...page,

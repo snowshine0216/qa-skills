@@ -32,7 +32,7 @@ const terminalRecord = record => ({
 
 export const terminalPageRecord = terminalRecord
 
-export async function runPageWorkers({ records, adapter, outputDir, source, scratchDir, queueCoordinator }) {
+export async function runPageWorkers({ records, adapter, outputDir, source, release, scratchDir, queueCoordinator }) {
   return runWorkerPool(records, {
     limit: source.sync.page_workers,
     keyOf: result => result.page.page_id,
@@ -41,7 +41,7 @@ export async function runPageWorkers({ records, adapter, outputDir, source, scra
       try {
         const bodyResult = await runWithRetry(() => adapter.loadBody(page, scratchDir), retryOptions(source))
         const attachments = await adapter.listAttachments(page)
-        const mirrored = await mirrorPageVersion(outputDir, source.id, page, bodyResult.value)
+        const mirrored = await mirrorPageVersion(outputDir, source.id, page, bodyResult.value, release)
         return { page, mirrored, attachments, attempts: bodyResult.attempts }
       } catch (error) {
         await queueCoordinator.transition(page.page_id, 'failed', {
@@ -55,7 +55,7 @@ export async function runPageWorkers({ records, adapter, outputDir, source, scra
   })
 }
 
-export async function runAttachmentWorkers({ pageResults, adapter, outputDir, source, scratchDir }) {
+export async function runAttachmentWorkers({ pageResults, adapter, outputDir, source, release, scratchDir }) {
   const items = pageResults.flatMap(result => result.error ? [] : (
     result.attachments.map(attachment => ({ page: result.page, attachment }))
   ))
@@ -69,7 +69,7 @@ export async function runAttachmentWorkers({ pageResults, adapter, outputDir, so
           retryOptions(source),
         )
         const mirrored = await mirrorAttachmentVersion(
-          outputDir, source.id, item.page, item.attachment, async () => loaded.value,
+          outputDir, source.id, item.page, item.attachment, async () => loaded.value, release,
         )
         return { ...item, ...mirrored, attempts: loaded.attempts }
       } catch (error) {

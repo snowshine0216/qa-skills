@@ -35,6 +35,37 @@ describe('dashboard readers over the committed corpus', () => {
     expect(release.pages.some(page => page.facets.product_objects.includes('document'))).toBe(true)
   })
 
+  it('reads source/release partitions without colliding qualified indexes', async () => {
+    const root = resolve(temporaryRoot, 'partitioned')
+    for (const release of ['26.07', '26.08']) {
+      const partition = resolve(root, 'cqt-feature-qa', release)
+      await mkdir(resolve(partition, 'sources', 'cqt-feature-qa'), { recursive: true })
+      await mkdir(resolve(partition, 'inventory', 'releases'), { recursive: true })
+      await mkdir(resolve(partition, 'inventory'), { recursive: true })
+      await mkdir(resolve(partition, 'staging'), { recursive: true })
+      await mkdir(resolve(partition, 'feedback'), { recursive: true })
+      await writeFile(resolve(partition, 'feedback', 'events.jsonl'), '')
+      await writeFile(resolve(partition, 'manifest.json'), JSON.stringify({ release, snapshot_id: `snapshot-${release}`, counts: { frozen_discovered: 1, terminally_accounted: 1, mirrored: 1 }, pages: [{ page_id: release, title: `BCIN-${release}`, attachments: [], attachment_status: { unresolved: 0, xmind: 0 }, classification: 'feature-qa-plan', knowledge_disposition: 'staged' }] }))
+      await writeFile(resolve(partition, 'inventory', 'releases', `${release}.json`), JSON.stringify({ pages: [{ page_id: release, title: `BCIN-${release}`, attachment_status: { unresolved: 0, xmind: 0 } }] }))
+      await writeFile(resolve(partition, 'inventory', 'artifacts.json'), JSON.stringify({ artifacts: [{ artifact_id: `cqt-feature-qa:${release}:page:${release}`, page_id: release, kind: 'source-page' }] }))
+      await writeFile(resolve(partition, 'inventory', 'lineage.json'), JSON.stringify({ edges: [] }))
+    }
+    const results = await Promise.all(['26.08', '26.07'].map(release => readRelease({ repoRoot, knowledgeRoot: root, sourceId: 'cqt-feature-qa', release, partitionRoot: resolve(root, 'cqt-feature-qa', release) })))
+    expect(results.map(item => item.release)).toEqual(['26.08', '26.07'])
+    expect(results.flatMap(item => item.pages).map(page => page.generated_artifacts[0].artifact_id)).toEqual(['cqt-feature-qa:26.08:page:26.08', 'cqt-feature-qa:26.07:page:26.07'])
+  })
+
+  it('does not fall back to legacy data for an incomplete partition', async () => {
+    const root = resolve(temporaryRoot, 'partial')
+    const partition = resolve(root, 'cqt-feature-qa', '26.07')
+    await mkdir(resolve(partition, 'inventory', 'releases'), { recursive: true })
+    await writeFile(resolve(partition, 'manifest.json'), JSON.stringify({ release: '26.07', pages: [], counts: {} }))
+    await writeFile(resolve(partition, 'inventory', 'releases', '26.07.json'), JSON.stringify({ pages: [] }))
+    await writeFile(resolve(partition, 'inventory', 'artifacts.json'), JSON.stringify({ artifacts: [] }))
+    await writeFile(resolve(partition, 'inventory', 'lineage.json'), JSON.stringify({ edges: [] }))
+    await expect(readRelease({ repoRoot, knowledgeRoot: root, sourceId: 'cqt-feature-qa', release: '26.07', partitionRoot: partition })).rejects.toThrow(/partial|incomplete/i)
+  })
+
   it('lists every indexed artifact and previews content by stable ID', async () => {
     const reader = createArtifactReader({ repoRoot, knowledgeRoot, sourceId: 'cqt-feature-qa' })
     const artifacts = await reader.list()
@@ -55,6 +86,50 @@ describe('dashboard readers over the committed corpus', () => {
     expect(JSON.parse(reviewInput.content).nodes.length).toBeGreaterThan(1_000)
     expect(reviewInput.digest).toBe(boundedPreview.digest)
     await expect(reader.preview('../unknown')).rejects.toThrow(/unknown artifact/i)
+  })
+
+  it('aggregates provider partitions and previews them from their owning root', async () => {
+    const partition = resolve(temporaryRoot, 'artifact-partition')
+    await mkdir(resolve(partition, 'inventory'), { recursive: true })
+    await writeFile(resolve(partition, 'partition.md'), 'partition artifact body')
+    await writeFile(resolve(partition, 'inventory', 'artifacts.json'), JSON.stringify({ artifacts: [{
+      artifact_id: 'source-b:26.07:article:partition', kind: 'live-article', status: 'published',
+      path: 'partition.md', title: 'Partition article', source_id: 'source-b', release: '26.07',
+    }] }))
+    const reader = createArtifactReader({
+      repoRoot, knowledgeRoot, sourceId: 'cqt-feature-qa',
+      partitionRootProvider: async () => [{ sourceId: 'source-b', release: '26.07', root: partition }],
+    })
+    const artifact = (await reader.inventory()).find(item => item.artifact_id === 'source-b:26.07:article:partition')
+    expect(artifact).toBeDefined()
+    expect(artifact).not.toHaveProperty('root')
+    await expect(reader.inventoryPreview(artifact.artifact_id)).resolves.toMatchObject({ content: 'partition artifact body' })
+    await expect(reader.referenceEntries()).resolves.toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: artifact.references[0].reference_id, root: partition, path: 'partition.md' }),
+    ]))
+  })
+
+  it('keeps partition references unique when rows omit source and release fields', async () => {
+    const partitions = ['26.07', '26.08'].map(release => resolve(temporaryRoot, `reference-${release}`))
+    await Promise.all(partitions.map(async (partition, index) => {
+      await mkdir(resolve(partition, 'inventory'), { recursive: true })
+      await writeFile(resolve(partition, 'shared.md'), `partition ${index}`)
+      await writeFile(resolve(partition, 'inventory', 'artifacts.json'), JSON.stringify({ artifacts: [{
+        artifact_id: `source-b:${['26.07', '26.08'][index]}:article:shared`, kind: 'live-article', status: 'published',
+        path: 'shared.md', title: `Shared ${index}`,
+      }] }))
+    }))
+    const reader = createArtifactReader({
+      repoRoot, knowledgeRoot, sourceId: 'cqt-feature-qa',
+      partitionRootProvider: async () => partitions.map((root, index) => ({ sourceId: 'source-b', release: ['26.07', '26.08'][index], root })),
+    })
+    const items = await reader.inventory()
+    const partitionItems = items.filter(item => item.artifact_id.startsWith('source-b:'))
+    const references = (await reader.referenceEntries()).filter(item => item.path === 'shared.md')
+    expect(partitionItems.every(item => !Object.hasOwn(item, 'root'))).toBe(true)
+    expect(references.map(item => item.id)).toHaveLength(2)
+    expect(new Set(references.map(item => item.id)).size).toBe(2)
+    expect(references.map(item => item.root)).toEqual(expect.arrayContaining(partitions))
   })
 
   it('previews the exact candidate publication for a staging proposal', async () => {

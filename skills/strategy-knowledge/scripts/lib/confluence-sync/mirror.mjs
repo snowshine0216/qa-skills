@@ -6,6 +6,9 @@ import { sanitizeAttachmentTitle } from './attachmentClassifier.mjs'
 const sha256 = value => createHash('sha256').update(value).digest('hex')
 const exists = path => access(path).then(() => true).catch(() => false)
 const json = value => `${JSON.stringify(value, null, 2)}\n`
+const artifactId = (sourceId, release, kind, id, version) => (
+  `${sourceId}:${release ? `${release}:` : ''}${kind}:${id}@v${version}`
+)
 
 const pageVersionPath = (root, page) => join(root, 'pages', page.page_id, 'versions', String(page.version))
 const attachmentVersionPath = (root, page, attachment) => (
@@ -29,7 +32,7 @@ async function writeImmutableDirectory(target, writeContents) {
   }
 }
 
-export async function mirrorPageVersion(root, sourceId, page, body) {
+export async function mirrorPageVersion(root, sourceId, page, body, release) {
   const target = pageVersionPath(root, page)
   const bodySha256 = sha256(body)
   if (await exists(target)) {
@@ -40,7 +43,7 @@ export async function mirrorPageVersion(root, sourceId, page, body) {
     return { writes: 0, body_sha256: bodySha256, body_path: join(target, 'page.md') }
   }
   const source = {
-    artifact_id: `${sourceId}:page:${page.page_id}@v${page.version}`,
+    artifact_id: artifactId(sourceId, release, 'page', page.page_id, page.version),
     source_id: sourceId,
     page_id: page.page_id,
     page_version: page.version,
@@ -69,7 +72,7 @@ async function storeBlob(root, bytes, digest) {
   return target
 }
 
-export async function mirrorAttachmentVersion(root, sourceId, page, attachment, loadAttachment) {
+export async function mirrorAttachmentVersion(root, sourceId, page, attachment, loadAttachment, release) {
   const target = attachmentVersionPath(root, page, attachment)
   if (await exists(target)) {
     const record = JSON.parse(await readFile(join(target, 'source.json'), 'utf8'))
@@ -86,7 +89,7 @@ export async function mirrorAttachmentVersion(root, sourceId, page, attachment, 
   const contentSha256 = sha256(bytes)
   const storedBlob = await storeBlob(root, bytes, contentSha256)
   const record = {
-    artifact_id: `${sourceId}:attachment:${attachment.id}@v${attachment.version}`,
+    artifact_id: artifactId(sourceId, release, 'attachment', attachment.id, attachment.version),
     attachment_id: String(attachment.id),
     attachment_version: attachment.version,
     title: sanitizeAttachmentTitle(attachment.title, {
@@ -105,11 +108,13 @@ export async function mirrorAttachmentVersion(root, sourceId, page, attachment, 
   return { record, writes: 1, downloads: 1 }
 }
 
-export async function mirrorPage({ mirrorRoot, sourceId, page, body, attachments, loadAttachment }) {
-  const pageResult = await mirrorPageVersion(mirrorRoot, sourceId, page, body)
+export async function mirrorPage({ mirrorRoot, sourceId, release, page, body, attachments, loadAttachment }) {
+  const pageResult = await mirrorPageVersion(mirrorRoot, sourceId, page, body, release)
   const attachmentResults = []
   for (const attachment of attachments) {
-    attachmentResults.push(await mirrorAttachmentVersion(mirrorRoot, sourceId, page, attachment, loadAttachment))
+    attachmentResults.push(await mirrorAttachmentVersion(
+      mirrorRoot, sourceId, page, attachment, loadAttachment, release,
+    ))
   }
   return {
     writes: pageResult.writes + attachmentResults.reduce((sum, result) => sum + result.writes, 0),

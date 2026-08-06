@@ -50,6 +50,21 @@ const waivedRecord = (record, waiver) => ({
   ...record, release_gate_impact: false, gate_resolution: 'approved-waiver', waiver,
 })
 
+const legacyAttachmentArtifactId = artifactId => {
+  const match = /^([^:]+):[^:]+:attachment:([^@]+)@v(.+)$/.exec(artifactId)
+  return match ? `${match[1]}:attachment:${match[2]}@v${match[3]}` : null
+}
+
+const resolveAttachmentWaiver = (waivers, attachment) => waivers.find(candidate => (
+  resolveSourceCorruptWaiver(candidate, {
+    artifactId: attachment.artifact_id,
+    sourceSha256: attachment.content_sha256,
+  }) || resolveSourceCorruptWaiver(candidate, {
+    artifactId: legacyAttachmentArtifactId(attachment.artifact_id) ?? attachment.artifact_id,
+    sourceSha256: attachment.content_sha256,
+  })
+))
+
 const recordForConversion = (base, conversion, mirrorRoot, outputPath, waiver) => {
   if (conversion.status === 'usable') return {
     ...base,
@@ -85,10 +100,7 @@ async function ingestXMind({ mirrorRoot, page, attachment, base, limits, waivers
     await atomicWriteJson(ingestPath, record)
     return record
   }
-  const waiver = waivers.find(candidate => resolveSourceCorruptWaiver(candidate, {
-    artifactId: attachment.artifact_id,
-    sourceSha256: attachment.content_sha256,
-  }))
+  const waiver = resolveAttachmentWaiver(waivers, attachment)
   if (existing?.hashes?.source_sha256 === attachment.content_sha256) {
     if (existing.status === 'converted' && existsSync(outputPath)) return existing
     if (existing.status !== 'converted' && waiver) {

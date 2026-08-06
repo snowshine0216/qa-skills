@@ -1,5 +1,5 @@
 import { createServer } from 'node:http'
-import { access, readFile } from 'node:fs/promises'
+import { access, readFile, readdir } from 'node:fs/promises'
 import { dirname, extname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createArtifactReader, goldenReferenceEntries } from './lib/artifactReader.mjs'
@@ -87,7 +87,13 @@ async function createContext({
   const evaluationAdapter = evaluationJobOptions.adapter
     ?? (syncMode === 'fixture' ? createFixtureEvaluationAdapter() : createCliEvaluationAdapter(roots))
   const operationLock = createSyncOperationLock({ syncRoot: roots.stateRoot })
-  const artifacts = createArtifactReader({ repoRoot: roots.mainRoot, knowledgeRoot: roots.knowledgeRoot, sourceId: config.default_source })
+  const partitionRootProvider = () => releasePartitions({ roots, config })
+  const artifacts = createArtifactReader({
+    repoRoot: roots.mainRoot, knowledgeRoot: roots.knowledgeRoot, sourceId: config.default_source,
+    partitionRootProvider: async () => (await partitionRootProvider()).filter(item => item.partitionRoot).map(item => ({
+      sourceId: item.source.id, release: item.release, root: item.partitionRoot,
+    })),
+  })
   const goldens = createGoldenPlanCatalog({
     manifestPath: join(roots.mainRoot, 'skills', 'qa-plan-orchestrator', 'benchmarks', 'knowledge-corpus', 'cases', 'golden-plans.json'),
     repoRoot: roots.mainRoot,
@@ -165,15 +171,34 @@ async function createContext({
     ...governance,
     feedbackRoot,
     feedbackRequests,
+    partitionRootProvider,
     waitForIdle: () => Promise.all([
       registry.waitForIdle(), evaluationRegistry.waitForIdle(), evaluationReplays.waitForIdle(),
     ]),
   }
 }
 
+const partitionRoot = context => join(context.roots.outputRoot, 'strategy-knowledge', 'confluence-sync', 'staging')
+const releaseFolder = source => {
+  try { return new RegExp(source.release_folder_pattern ?? '^\\d{2}[._]\\d{2}(?:\\s+Feature QA Summary)?$') }
+  catch { return /^$./ }
+}
+const releasePartitions = async context => Promise.all(context.config.sources.map(async source => {
+  const root = join(partitionRoot(context), source.id)
+  const releases = await readdir(root, { withFileTypes: true }).catch(error => {
+    if (error.code === 'ENOENT') return []
+    throw error
+  })
+  const discovered = releases.filter(item => item.isDirectory() && releaseFolder(source).test(item.name)).map(item => item.name)
+  const configured = [...new Set([...discovered, source.pilot_release])].sort()
+  return configured.map(release => ({ source, release, partitionRoot: discovered.includes(release) ? join(root, release) : null }))
+})).then(groups => groups.flat())
+
+// Provider contract: returns { source, release, partitionRoot } records; null means legacy pilot data.
 async function readAll(context) {
-  const releases = await Promise.all(context.config.sources.map(source => readRelease({
-    repoRoot: context.repoRoot, knowledgeRoot: context.knowledgeRoot, sourceId: source.id, release: source.pilot_release,
+  const releases = await Promise.all((await context.partitionRootProvider()).map(({ source, release, partitionRoot: selectedPartition }) => readRelease({
+    repoRoot: context.repoRoot, knowledgeRoot: context.knowledgeRoot, sourceId: source.id, release,
+    ...(selectedPartition ? { partitionRoot: selectedPartition } : {}),
   })))
   const [artifacts, evalInventory, syncRuns, rawFeedback] = await Promise.all([
     context.artifacts.inventory(), readOptionalEvalInventory(context), context.registry.list(), readFeedback(context.feedbackRoot),
@@ -194,9 +219,16 @@ async function apiRoute(request, response, url, context) {
   const parts = routeSegments(url.pathname)
   if (request.method === 'GET' && url.pathname === '/api/summary') return json(response, 200, buildSummary(await readAll(context)))
   if (request.method === 'GET' && url.pathname === '/api/releases') return json(response, 200, { releases: (await readAll(context)).releases })
+  if (request.method === 'GET' && parts[1] === 'releases' && parts.length === 4) {
+    const release = (await readAll(context)).releases.find(item => item.source_id === parts[2] && item.release === parts[3])
+    if (!release) throw new Error(`Unknown release "${parts[2]}/${parts[3]}"`)
+    return json(response, 200, release)
+  }
   if (request.method === 'GET' && parts[1] === 'releases' && parts.length === 3) {
-    const release = (await readAll(context)).releases.find(item => item.release === parts[2])
-    if (!release) throw new Error(`Unknown release "${parts[2]}"`)
+    const matches = (await readAll(context)).releases.filter(item => item.release === parts[2])
+    if (matches.length === 0) throw new Error(`Unknown release "${parts[2]}"`)
+    if (matches.length > 1) throw new Error(`Ambiguous release "${parts[2]}"; use /api/releases/:sourceId/:release`)
+    const [release] = matches
     return json(response, 200, release)
   }
   if (request.method === 'GET' && url.pathname === '/api/artifacts') return json(response, 200, { artifacts: (await context.artifacts.inventory()).map(publicArtifact) })

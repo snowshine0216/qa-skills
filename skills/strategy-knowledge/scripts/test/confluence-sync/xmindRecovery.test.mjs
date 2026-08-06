@@ -107,6 +107,8 @@ describe('XMind recovery policy', () => {
       release: '26.08',
     })
     expect(first.report.status).toBe('partial')
+    expect(first.ingestion.records.find(record => record.attachment_id === 'a2').artifact_id)
+      .toBe('fixture-source:26.08:attachment:a2@v1')
     const result = await runConfluenceSync({
       configPath: join(fixtureDir, 'source-config.json'), fixtureDir, outputDir,
       release: '26.08', waivers: [waiver],

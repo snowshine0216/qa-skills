@@ -1,3 +1,9 @@
+## [0.16.36.0] - 2026-08-06
+
+### Fixed
+
+- **Partition-safe knowledge readers.** Sync output is isolated by source and release, mirror identities cannot collide across releases, dashboard readers aggregate partitioned artifacts and release results, and ambiguous release detail routes fail closed while legacy layouts remain readable when partitions are absent.
+
 ## [0.16.35.0] - 2026-08-06
 
 ### Fixed

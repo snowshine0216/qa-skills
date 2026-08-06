@@ -48,6 +48,12 @@ describe('runConfluenceSync fixture integration', () => {
     expect(first.report.corpus).toMatchObject({ frozen: 6, accounted: 6, indexed: 6, dispositioned: 6, valid: true })
     expect(first.report.status).toBe('awaiting-review')
     expect(existsSync(join(outputDir, 'corpus', 'inventory', 'releases', '26.08.json'))).toBe(true)
+    expect(JSON.parse(readFileSync(
+      join(outputDir, 'pages/201/versions/4/source.json'), 'utf8',
+    )).artifact_id).toBe('fixture-source:26.08:page:201@v4')
+    expect(JSON.parse(readFileSync(
+      join(outputDir, 'pages/201/attachments/a1/versions/2/source.json'), 'utf8',
+    )).artifact_id).toBe('fixture-source:26.08:attachment:a1@v2')
     expect(second.report.counts).toMatchObject({ writes: 0, downloads: 0, unchanged: 6 })
     expect(second.manifest.snapshot_id).toBe(first.manifest.snapshot_id)
     expect(existsSync(join(outputDir, 'manifest.json'))).toBe(true)

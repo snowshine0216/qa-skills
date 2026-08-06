@@ -20,11 +20,18 @@ const adapterFor = async (source, options) => options.fixtureDir
     source, env: options.env, fetchImpl: options.fetchImpl, confluenceBin: options.confluenceBin,
   })
 
-export const resolveSyncDataPaths = ({ mainRoot, sourceId }) => {
+export const resolveSyncDataPaths = ({ mainRoot, sourceId, release }) => {
   const syncRoot = join(mainRoot, 'output', 'strategy-knowledge', 'confluence-sync')
-  return {
+  if (!release) return {
     outputDir: join(syncRoot, 'mirror', sourceId),
     knowledgeRoot: join(syncRoot, 'staging'),
+  }
+  const outputDir = join(syncRoot, 'mirror', sourceId, release)
+  const knowledgeRoot = join(syncRoot, 'staging', sourceId, release)
+  return {
+    outputDir, manifestPath: join(outputDir, 'manifest.json'), knowledgeRoot,
+    inventoryDir: join(knowledgeRoot, 'inventory'),
+    releaseIndexPath: join(knowledgeRoot, 'inventory', 'releases', `${release}.json`),
   }
 }
 
@@ -33,12 +40,16 @@ export async function loadSyncContext(options) {
   const registry = loadSourceRegistry(options.configPath)
   const source = resolveSource(registry, options.sourceId)
   const release = options.release ?? source.pilot_release
-  const productionPaths = resolveSyncDataPaths({ mainRoot, sourceId: source.id })
+  const productionPaths = resolveSyncDataPaths({ mainRoot, sourceId: source.id, release })
   const outputDir = options.outputDir ?? productionPaths.outputDir
   const knowledgeRoot = options.knowledgeRoot ?? (
     options.outputDir ? join(outputDir, 'corpus') : productionPaths.knowledgeRoot
   )
-  const manifestPath = join(outputDir, 'manifest.json')
+  const manifestPath = options.outputDir ? join(outputDir, 'manifest.json') : productionPaths.manifestPath
+  const legacyManifestPath = join(mainRoot, 'output', 'strategy-knowledge', 'confluence-sync', 'mirror', source.id, 'manifest.json')
+  if (!options.outputDir && existsSync(outputDir) && !existsSync(manifestPath) && existsSync(legacyManifestPath)) {
+    throw new Error(`incomplete partition for ${source.id}/${release}; refusing legacy fallback`)
+  }
   const waivers = options.waivers ?? (
     await readJsonIfPresent(join(mainRoot, 'knowledge', 'waivers', 'source-corrupt.json'))
   )?.waivers ?? []
@@ -146,13 +157,14 @@ export async function executeSyncMirror({ context, run, onPagesComplete = async 
   ))
   const args = {
     records: runnable, adapter: context.adapter, outputDir: context.outputDir,
-    source: context.source, scratchDir: run.scratchDir, queueCoordinator: run.coordinator,
+    source: context.source, release: context.release, scratchDir: run.scratchDir,
+    queueCoordinator: run.coordinator,
   }
   const pagePool = await runPageWorkers(args)
   await onPagesComplete(pagePool.results.filter(result => !result.error).length)
   const attachmentPool = await runAttachmentWorkers({
     pageResults: pagePool.results, adapter: context.adapter, outputDir: context.outputDir,
-    source: context.source, scratchDir: run.scratchDir,
+    source: context.source, release: context.release, scratchDir: run.scratchDir,
   })
   for (const result of pagePool.results.filter(row => !row.error)) {
     const failures = attachmentPool.results.filter(row => row.page.page_id === result.page.page_id && row.error)
