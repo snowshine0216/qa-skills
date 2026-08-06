@@ -1,0 +1,154 @@
+import { join } from 'node:path'
+import { createJourneyJournal } from '../../../../../tools/knowledge-dashboard/lib/journeyJournal.mjs'
+import { createEvaluationPromotionApplyAttempt } from './evaluationPromotionApplyAttempt.mjs'
+import { createEvaluationPromotionApplyClaim } from './evaluationPromotionApplyClaim.mjs'
+import { ensureRealDirectory, publishGovernedTarget, readTargetDigest } from './evaluationPromotionApplyFile.mjs'
+import { EvaluationPromotionApplyError } from './evaluationPromotionApplyIo.mjs'
+
+const classified = (code, message, details = {}, retryable = false) => (
+  new EvaluationPromotionApplyError(code, message, details, retryable)
+)
+const persistenceError = error => error instanceof EvaluationPromotionApplyError
+  ? error
+  : classified('APPLY_PERSISTENCE_FAILED', 'Evaluation promotion apply persistence failed', {
+    reason: error.message,
+  }, true)
+const resultFor = (prepared, attemptId, status) => Object.freeze({
+  status, attempt_id: attemptId, target_file: prepared.target_file,
+  resulting_digest: prepared.resulting_digest,
+})
+const writeConflict = (observed, prepared) => classified(
+  'APPLY_WRITE_CONFLICT', 'Governed target digest matches neither recorded apply state', {
+    observed_digest: observed, base_digest: prepared.base_digest,
+    resulting_digest: prepared.resulting_digest,
+  }, false,
+)
+const activityFor = (prepared, attemptId) => Object.freeze({
+  event_id: `journey:evaluation-promotion-apply:${attemptId}`,
+  type: 'evaluation.promotion.applied-to-worktree', actor: 'evaluation-promotion-apply',
+  summary: `Evaluation promotion ${prepared.promotion_id} applied to worktree`,
+  attempt_id: attemptId, artifact_id: prepared.promotion_id,
+  artifact_digest: prepared.resulting_digest, evidence_refs: [attemptId],
+  application_state: 'applied-to-worktree',
+})
+
+const loserError = collision => {
+  if (collision.state === 'live') {
+    return classified('APPLY_IN_PROGRESS', 'Evaluation promotion apply is already in progress', {
+      attempt_id: collision.safeOwner?.attempt_id ?? null, owner: collision.safeOwner,
+    }, true)
+  }
+  return classified('APPLY_CLAIM_OWNER_UNVERIFIABLE', 'Evaluation promotion apply claim owner cannot be safely verified', {
+    owner: collision.safeOwner, malformed: collision.malformed ?? false,
+  }, false)
+}
+
+const acquireOrReconcile = async ({ claim, attempt, prepared }) => {
+  for (let count = 0; count < 3; count += 1) {
+    const collision = await claim.acquire()
+    if (collision.acquired) return Object.freeze({ lease: collision, reconciled: null })
+    if (collision.malformed) throw loserError(collision)
+    const events = await attempt.read()
+    const observed = await readTargetDigest(prepared)
+    if (![prepared.base_digest, prepared.resulting_digest].includes(observed)) {
+      throw writeConflict(observed, prepared)
+    }
+    if (collision.state === 'stale') {
+      if (!await collision.reclaim()) continue
+      continue
+    }
+    if (observed === prepared.resulting_digest) {
+      return Object.freeze({
+        lease: null,
+        reconciled: resultFor(prepared, events[0]?.attempt_id ?? collision.safeOwner?.attempt_id ?? claim.identity.attempt_id, 'already-applied'),
+      })
+    }
+    throw loserError(collision)
+  }
+  throw classified('APPLY_IN_PROGRESS', 'Evaluation promotion apply ownership changed during recovery', {
+    attempt_id: claim.identity.attempt_id,
+  }, true)
+}
+
+const runOwnedProtocol = async ({ prepared, lease, attempt, journal, afterBoundary, markComplete }) => {
+  const initialEvents = await attempt.read()
+  let events = initialEvents
+  if (events.some(event => event.phase === 'complete')) markComplete()
+  if (events.length === 0) {
+    events = await attempt.append('prepared', lease)
+    await afterBoundary('prepared')
+  }
+  const observedAtStart = await readTargetDigest(prepared)
+  if (![prepared.base_digest, prepared.resulting_digest].includes(observedAtStart)) {
+    throw writeConflict(observedAtStart, prepared)
+  }
+  if (observedAtStart === prepared.base_digest) {
+    await publishGovernedTarget({ prepared, lease, afterBoundary })
+  }
+  const observedAfter = await readTargetDigest(prepared)
+  if (observedAfter !== prepared.resulting_digest) throw writeConflict(observedAfter, prepared)
+  if (!events.some(event => event.phase === 'worktree-written')) {
+    events = await attempt.append('worktree-written', lease)
+    await afterBoundary('worktree-written')
+  }
+  await lease.assertOwned()
+  await journal.append(activityFor(prepared, attempt.identity.attempt_id))
+  await afterBoundary('activity-appended')
+  if (!events.some(event => event.phase === 'complete')) {
+    await attempt.append('complete', lease)
+    markComplete()
+    await afterBoundary('complete')
+  }
+  return resultFor(
+    prepared, attempt.identity.attempt_id,
+    observedAtStart === prepared.resulting_digest ? 'already-applied' : 'applied-to-worktree',
+  )
+}
+
+export const executeEvaluationPromotionApply = async ({ prepared, stateRoot }, {
+  claimOptions, attemptOptions, journeyOptions,
+  afterBoundary = async () => {},
+} = {}) => {
+  let lease = null
+  let releaseNeeded = false
+  let releaseBoundaryObserved = false
+  let result
+  let error
+  try {
+    await ensureRealDirectory(join(stateRoot, 'journal'))
+    const claim = await createEvaluationPromotionApplyClaim({ stateRoot, prepared }, claimOptions)
+    const attempt = await createEvaluationPromotionApplyAttempt({ stateRoot, prepared }, attemptOptions)
+    const acquired = await acquireOrReconcile({ claim, attempt, prepared })
+    if (acquired.reconciled) return acquired.reconciled
+    lease = acquired.lease
+    const journal = createJourneyJournal(join(stateRoot, 'journal'), journeyOptions)
+    try {
+      result = await runOwnedProtocol({
+        prepared, lease, attempt, journal, afterBoundary,
+        markComplete: () => { releaseNeeded = true },
+      })
+    } catch (caught) {
+      error = persistenceError(caught)
+      if (error.code === 'APPLY_WRITE_CONFLICT') releaseNeeded = true
+    }
+  } catch (caught) {
+    error = persistenceError(caught)
+  } finally {
+    if (lease && releaseNeeded) {
+      try {
+        const released = await lease.release()
+        if (!released) throw new Error('Apply claim token no longer owns the claim')
+        releaseBoundaryObserved = true
+        await afterBoundary('claim-removal')
+      } catch (caught) {
+        try { await lease.release() } catch { /* the original cleanup failure remains authoritative */ }
+        if (!error) error = persistenceError(caught)
+      }
+    }
+  }
+  if (error) throw error
+  if (releaseNeeded && !releaseBoundaryObserved) {
+    throw classified('APPLY_PERSISTENCE_FAILED', 'Evaluation promotion apply claim removal was not observed', {}, true)
+  }
+  return result
+}

@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto'
 import { validatePersistedDraftRecord } from '../../../../../tools/knowledge-dashboard/lib/evaluationDraftPersistence.mjs'
 import {
   validatePromotionDecision,
@@ -10,6 +9,8 @@ import {
   readEvaluationPromotionApplyContext,
 } from './evaluationPromotionApplyIo.mjs'
 import { stableStringify } from './suite.mjs'
+import { prepareEvaluationPromotionTransformation } from './evaluationPromotionApplyTransform.mjs'
+import { executeEvaluationPromotionApply } from './evaluationPromotionApplyEffect.mjs'
 
 const DIGEST = /^sha256:[a-f0-9]{64}$/
 const TARGETS = Object.freeze({
@@ -42,7 +43,6 @@ export { EvaluationPromotionApplyError }
 
 const failure = (code, message, details) => { throw new EvaluationPromotionApplyError(code, message, details) }
 const invalid = (message, details) => failure('INVALID_EVALUATION_INPUT', message, details)
-const digestBytes = bytes => `sha256:${createHash('sha256').update(bytes).digest('hex')}`
 const parseJson = (text, label) => {
   try { return JSON.parse(text) } catch { return invalid(`${label} is not valid JSON`) }
 }
@@ -145,33 +145,7 @@ export const classifyEvaluationPromotionTargetDigest = (observedDigest, prepared
   })
 }
 
-export const prepareEvaluationPromotionTransformation = ({ packet, draft, suiteDocument, otherCases, target, targetBytes }) => {
-  const proposed = normalizeEvaluationCaseDefinition(packet.target_suite, draft.definition)
-  const index = suiteDocument.cases.findIndex(value => value.case_id === packet.case_id)
-  let cases
-  if (draft.kind === 'edit') {
-    if (index < 0 || definitionDigest(suiteDocument.cases[index]) !== packet.base_case_digest
-      || definitionDigest(packet.definition_delta.current) !== packet.base_case_digest) {
-      failure('GOVERNED_BASE_STALE', `Governed evaluation case "${packet.case_id}" has changed`)
-    }
-    cases = suiteDocument.cases.map((value, offset) => offset === index ? proposed : value)
-  } else {
-    if (index >= 0 || otherCases.some(value => value.case_id === packet.case_id)) {
-      failure('NEW_CASE_ID_COLLISION', `Evaluation case ID "${packet.case_id}" already exists`)
-    }
-    cases = [...suiteDocument.cases, proposed]
-  }
-  const resultingBytes = stableStringify({ schema_version: 1, suite: packet.target_suite, cases })
-  const baseDigest = digestBytes(targetBytes)
-  const prepared = Object.freeze({
-    promotion_id: packet.promotion_id, branch: target.branch, target_file: target.path,
-    target_relative_file: TARGETS[packet.target_suite], base_digest: baseDigest,
-    original_digest: baseDigest, promoted_definition_digest: packet.definition_digest,
-    resulting_bytes: resultingBytes, resulting_digest: digestBytes(resultingBytes),
-    digest_state: 'safe-to-apply',
-  })
-  return prepared
-}
+export { prepareEvaluationPromotionTransformation }
 
 export const prepareEvaluationPromotionApply = async ({ stateRoot, promotionId, repoRoot }) => {
   const context = await readEvaluationPromotionApplyContext({ stateRoot, promotionId, repoRoot }, TARGETS)
@@ -187,3 +161,7 @@ export const prepareEvaluationPromotionApply = async ({ stateRoot, promotionId, 
     target, targetBytes,
   })
 }
+
+export const applyEvaluationPromotion = async (input, options) => executeEvaluationPromotionApply({
+  prepared: await prepareEvaluationPromotionApply(input), stateRoot: input.stateRoot,
+}, options)

@@ -9,11 +9,11 @@ const SAFE_ID = /^[A-Za-z0-9][A-Za-z0-9-]{0,127}$/
 const RUN_ID = /^eval-(?:phase0|phase45)-[A-Za-z0-9._-]+$/
 
 export class EvaluationPromotionApplyError extends Error {
-  constructor(code, message, details = {}) {
+  constructor(code, message, details = {}, retryable = false) {
     super(message)
     this.name = 'EvaluationPromotionApplyError'
     this.code = code
-    this.retryable = false
+    this.retryable = retryable
     this.details = Object.freeze({ ...details })
   }
 }
@@ -114,6 +114,8 @@ export const readEvaluationPromotionApplyContext = async ({ stateRoot, promotion
   ])
   return Object.freeze({
     packet, promotionId, decisionText, draftText, replayTexts, targetBytes, otherBytes,
-    target: Object.freeze({ path: targetPath, branch: worktree.branch }), otherSuite,
+    target: Object.freeze({
+      path: targetPath, root: worktree.canonical, relative: targets[packet.target_suite], branch: worktree.branch,
+    }), otherSuite,
   })
 }
