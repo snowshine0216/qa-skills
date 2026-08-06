@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   NAVIGATION_IDS, closeTopModal, createInitialState, deriveViewState, filterReleasePages,
-  isInventorySearchShortcut, needsAttention, openModal, selectVisiblePage,
+  isInventorySearchShortcut, needsAttention, openModal, routeFromHash, selectVisiblePage,
 } from '../static/viewState.js'
 
 const page = overrides => ({
@@ -96,12 +96,17 @@ describe('knowledge dashboard derived state', () => {
 })
 
 describe('knowledge operations shell state', () => {
-  it('starts on Inventory with the accepted six destinations', () => {
-    expect(NAVIGATION_IDS).toEqual(['inventory', 'sync', 'evaluation', 'golden', 'retrieval', 'activity'])
+  it('starts on Inventory with the accepted seven destinations', () => {
+    expect(NAVIGATION_IDS).toEqual(['inventory', 'sync', 'evaluation', 'golden', 'retrieval', 'glossary', 'activity'])
     expect(createInitialState('dark')).toMatchObject({
       view: 'inventory', theme: 'dark', modalStack: [],
       goldenCatalog: { cases: [], skips: [], comparison: { state: 'unavailable' } },
     })
+  })
+
+  it('reads a direct glossary hash route without changing the selected term state', () => {
+    expect(routeFromHash('#/glossary')).toBe('glossary')
+    expect(routeFromHash('#/glossary?term=DDA')).toBe('glossary')
   })
 
   it('opens and closes only the top modal without mutating prior state', () => {

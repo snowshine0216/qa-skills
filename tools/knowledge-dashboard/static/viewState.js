@@ -1,5 +1,10 @@
 const DISPOSITIONS = new Set(['staged', 'approved', 'rejected', 'not-eligible', 'needs-review'])
-export const NAVIGATION_IDS = Object.freeze(['inventory', 'sync', 'evaluation', 'golden', 'retrieval', 'activity'])
+export const NAVIGATION_IDS = Object.freeze(['inventory', 'sync', 'evaluation', 'golden', 'retrieval', 'glossary', 'activity'])
+
+export const routeFromHash = hash => {
+  const match = String(hash ?? '').match(/^#\/?([^/?#]+)/)
+  return match ? decodeURIComponent(match[1]) : null
+}
 
 export const createInitialState = theme => ({
   view: 'inventory', theme, modalStack: [], artifactSearch: '', releaseSearch: '', releaseFilter: 'all',

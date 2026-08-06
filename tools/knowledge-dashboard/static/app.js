@@ -7,12 +7,12 @@ import { createEvaluationLifecycleController } from './evaluationLifecycleContro
 import { render } from './render.js'
 import { createSupportModalController } from './supportModalController.js'
 import { applyTheme, nextTheme, readThemePreference, writeThemePreference } from './theme.js'
-import { closeTopModal, createInitialState, deriveViewState, isInventorySearchShortcut, openModal } from './viewState.js'
+import { closeTopModal, createInitialState, deriveViewState, isInventorySearchShortcut, openModal, routeFromHash } from './viewState.js'
 import { clearOperationError, runOwnedOperation, setOperationError } from './operationState.js'
 
 const node = document.querySelector('#app')
 let state = createInitialState(readThemePreference(globalThis))
-state.view = sessionStorage.getItem('knowledge-ops-view') ?? state.view
+state.view = routeFromHash(globalThis.location?.hash) ?? sessionStorage.getItem('knowledge-ops-view') ?? state.view
 let startupPending = true
 let goldenPlanRequestId = 0
 let goldenComponentRequestId = 0
@@ -23,6 +23,10 @@ const draw = () => {
   node.innerHTML = render(state)
 }
 const transition = patch => { state = { ...state, ...patch }; draw() }
+const persistView = view => {
+  sessionStorage.setItem('knowledge-ops-view', view)
+  if (globalThis.location) globalThis.location.hash = `/${view}`
+}
 const restoreInput = ({ id, selectionStart, selectionEnd }) => {
   const input = document.querySelector(`#${id}`)
   input?.focus({ preventScroll: true })
@@ -106,7 +110,7 @@ const loadGoldenCatalog = async () => {
 const focusInventorySearch = () => {
   evaluationLifecycleController.invalidateLifecycleOpen()
   state = { ...state, view: 'inventory' }
-  sessionStorage.setItem('knowledge-ops-view', 'inventory')
+  persistView('inventory')
   draw()
   document.querySelector('#inventory-search')?.focus({ preventScroll: true })
 }
@@ -136,7 +140,7 @@ node.addEventListener('click', event => {
   const button = event.target.closest('[data-action]')
   if (!button) return
   const action = button.dataset.action
-  if (action === 'nav') { goldenPlanRequestId += 1; goldenComponentRequestId += 1; evaluationLifecycleController.invalidateLifecycleOpen(); state.view = button.dataset.view; sessionStorage.setItem('knowledge-ops-view', state.view); draw(); return }
+  if (action === 'nav') { goldenPlanRequestId += 1; goldenComponentRequestId += 1; evaluationLifecycleController.invalidateLifecycleOpen(); state.view = button.dataset.view; persistView(state.view); draw(); return }
   if (action === 'theme') return toggleTheme()
   if (action === 'focus-search') return focusInventorySearch()
   if (action === 'help') return supportModalController.showHelp(button)
