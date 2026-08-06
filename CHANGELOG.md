@@ -1,3 +1,26 @@
+## [0.16.32.0] - 2026-08-06
+
+### Added
+
+- **Phase 5a review-seed paired experiment harness.** `prepare|next|complete|report|verify` CLI with immutable fixtures under gitignored output, AB/BA schedule, cohort attestation, blind opaque grader ids, and exact unrounded time/token comparison gates.
+- **Round-aware Phase 5a evaluator and blind grading projection.** Latest round review notes/delta resolve through the production review-round resolver; `QPO_PHASE5A_EVAL_META` is stripped before grading.
+
+### Fixed
+
+- **Phase 5a refactor resume revalidates seed digests.** Resume no longer skips prepare/hydration gates when refactor output already exists; seed archival asserts sentinels moved.
+- **Experiment harness attestation and metrics.** Verify refuses unattested cohorts; source roots are config/CLI-only; wall-time no longer double-counts attempt durations.
+
+### Notes
+
+- Production unset `FQPO_PHASE5A_REVIEW_SEED` remains **false** until a live `verify` exit 0; explicit `0` rollback retained.
+
+## [0.16.31.0] - 2026-08-06
+
+### Added
+
+- **Phase 5a review-seed workflow wiring.** Sticky `FQPO_PHASE5A_REVIEW_SEED` / `phase5a_review_seed_enabled`, seed creation after artifact-producing prepasses, hydration gate before refactor, persisted hydrated-notes SHA, and post-refactor byte-equality before existing semantic validators.
+- **Phase 5a seed resume safety.** Archive-before-reuse for partial seed/triad states, I/O digest-invalid detection against current inputs, and explicit seed archival (`includePhase5aSeeds`) without placing seed keys on generic `reviewRoundPaths`.
+
 ## [0.16.30.0] - 2026-08-06
 
 ### Added

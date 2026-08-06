@@ -1,5 +1,17 @@
 # TODOS
 
+## Phase 5a Stage 4 follow-ups (v0.16.32.0)
+
+- [ ] **Complete live 8× paired experiment** `bcin-8194-phase5a-seed-20260806` via SPAWN_MANIFEST fills, then `verify` exit 0.
+- [ ] **TDD-flip production unset `FQPO_PHASE5A_REVIEW_SEED` to true** only after verify; keep explicit `0` rollback.
+- [ ] **Capture Stage 4 dashboard eyeball evidence** (treatment phase5a + relocations) after treatment runs complete.
+- [ ] **Align comparison.md Verify ok with CLI attestation digests** (minor: renderComparisonMarkdown currently omits digests).
+
+## Phase 5a Stage 3 follow-ups (v0.16.31.0)
+
+- [ ] **Refresh stage-3-workflow-review.md counts** to cite fix-wave S3-A2 22 tests / `s3-a*-fix.log`.
+- [ ] **Add e2e row for complete-valid-seed + partial-triad** (pure decision covered; shared archive path).
+
 ## Phase 5a Stage 2 follow-ups (v0.16.30.0)
 
 - [ ] **Tighten lens hydration evidence rule to applicable rows only** if product wants parity with design §3.4 (current fail-closed requires evidence even when `applicable=no`).

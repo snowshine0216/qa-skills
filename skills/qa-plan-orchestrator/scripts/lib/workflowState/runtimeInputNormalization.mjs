@@ -79,3 +79,6 @@ export function normalizeTopics(value) {
   const topics = Array.isArray(value) ? value : []
   return [...new Set(topics.map((item) => String(item || '').trim()).filter(Boolean))]
 }
+
+export { stampPhase5aReviewSeedEnabled } from '../promptDrafting/phase5aReviewSeedEnv.mjs'
+

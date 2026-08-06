@@ -1,10 +1,12 @@
 import { afterEach, describe, expect, it } from 'vitest'
+import { createHash } from 'node:crypto'
 import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { runReviewRefactorRound } from '../../lib/reviewLoop/runReviewRefactorRound.mjs'
 import {
   resolveNextReviewRound,
+  resolvePhase5aSeedPaths,
   resolveReadableReviewRoundPaths,
   reviewRoundPaths,
 } from '../../lib/reviewLoop/reviewRoundPaths.mjs'
@@ -17,8 +19,17 @@ import {
 import { isCachedOutputResume } from '../../lib/spawn/maxAttemptsGuardrail.mjs'
 import {
   archiveCachedAgentOutput,
+  archivePhase5aSeedMaterials,
   archiveReviewRoundMaterials,
 } from '../../lib/reviewLoop/archiveReviewRound.mjs'
+import { gatherPhase5aSeedBundle } from '../../lib/reviewLoop/phase5aReviewSeedInputs.mjs'
+import { ensurePhase5aSeed } from '../../lib/reviewLoop/phase5aReviewSeedStore.mjs'
+import {
+  PHASE5A_SEED_DIGEST_PREFIX,
+  renderPhase5aSeed,
+} from '../../lib/reviewLoop/phase5aReviewSeed.mjs'
+import { resolvePhase5aRoundStatePath } from '../../lib/reviewLoop/phase5aRoundState.mjs'
+import { validatePhase5aHydration } from '../../lib/reviewLoop/phase5aHydrationValidator.mjs'
 
 const FEATURE_ID = 'BCIN-ROUND-TEST'
 
@@ -349,5 +360,309 @@ describe('runReviewRefactorRound', () => {
       runDir,
       timestamp,
     })).rejects.toThrow(/ROUND_ARCHIVE_INCOMPLETE/)
+  })
+
+  it('fails closed when phase 5a seed files cannot be archived', async () => {
+    const fixture = await buildFixture()
+    runDir = fixture.runDir
+    const seedPaths = resolvePhase5aSeedPaths({ runDir, round: 1 })
+    const timestamp = '20260731_160000Z'
+    await mkdir(join(runDir, 'seeds'), { recursive: true })
+    await writeFile(seedPaths.markdown, '# seed\n', 'utf8')
+    await mkdir(`${seedPaths.markdown}.rejected-${timestamp}`)
+
+    await expect(archivePhase5aSeedMaterials({
+      runDir,
+      round: 1,
+      timestamp,
+    })).rejects.toThrow(/ROUND_ARCHIVE_INCOMPLETE/)
+  })
+})
+
+describe('runReviewRefactorRound — Phase 5a seeded recovery matrix', () => {
+  let runDir
+
+  afterEach(async () => {
+    if (runDir) await rm(runDir, { recursive: true, force: true })
+    runDir = undefined
+  })
+
+  async function seededFixture() {
+    const fixture = await buildFixture()
+    runDir = fixture.runDir
+    fixture.task.phase5a_review_seed_enabled = true
+    await writeFile(join(runDir, 'task.json'), `${JSON.stringify(fixture.task, null, 2)}\n`, 'utf8')
+    await writeFile(join(runDir, 'context', `coverage_ledger_${FEATURE_ID}.md`), [
+      '## Acceptance Criteria Traceability',
+      '| ac_id | ac_text | source |',
+      '| --- | --- | --- |',
+      '| AC1 | Works | explicit |',
+    ].join('\n'), 'utf8')
+    await writeFile(join(runDir, 'context', `coverage_ledger_${FEATURE_ID}.json`), JSON.stringify({
+      risk_vectors: [{ display_id: 'RISK-001', priority: 'P1' }],
+    }), 'utf8')
+    return fixture
+  }
+
+  function hydrateNotesFromModel(model, seedDigest) {
+    const plan = 'EndToEnd'
+    const contextRows = model.identities.artifactSections.map((row) => {
+      const disposition = row.artifactSection === '(document)' ? 'excluded' : 'consumed'
+      const mapped = disposition === 'excluded' ? '—' : plan
+      const checkpoint = disposition === 'excluded' ? 'n/a' : 'traced'
+      const notes = disposition === 'excluded'
+        ? 'Explicitly excluded by design'
+        : 'Concrete mapping notes'
+      return `| ${row.artifactPath} | ${row.artifactSection} | ${disposition} | ${mapped} | ${checkpoint} | ${notes} |`
+    })
+    const preservationRows = model.identities.scenarios.map((row) => (
+      `| ${row.renderedPlanPath} | present | preserved | draft comparison | pass | Scenario retained with same behavior |`
+    ))
+    const checklistRows = model.identities.checklistSections.map((row) => (
+      `| ${row.section} | Checkpoint 1 | pass | context/coverage_ledger_${FEATURE_ID}.md | none |`
+    ))
+    const acRows = model.identities.acceptanceCriteria.map((row) => (
+      `| ${row.acId} | ${row.acText} | mapped | ${model.identities.scenarios[0]?.renderedPlanPath || 'scenario'} |`
+    ))
+    const lensRows = model.identities.lenses.map((row) => (
+      `| ${row.lensId} | ${row.lensName} | yes | design §3 | none | pass |`
+    ))
+    const riskRows = model.identities.risks.map((row) => (
+      `| ${row.riskId} | ${row.priority} | original | direct | verified workstation route | pass |`
+    ))
+    return [
+      `<!-- ${PHASE5A_SEED_DIGEST_PREFIX}:${seedDigest} -->`,
+      '',
+      '## Context Artifact Coverage Audit',
+      '| artifact_path | artifact_section | disposition | mapped_plan_section | checkpoint | notes |',
+      '| --- | --- | --- | --- | --- | --- |',
+      ...contextRows,
+      '',
+      '## Coverage Preservation Audit',
+      '| rendered_plan_path | prior_round_status | current_round_status | evidence_source | disposition | reason |',
+      '| --- | --- | --- | --- | --- | --- |',
+      ...preservationRows,
+      '',
+      '## Section Review Checklist',
+      '| section | checkpoint | status | evidence | required_action |',
+      '| --- | --- | --- | --- | --- |',
+      ...checklistRows,
+      '',
+      '## Acceptance Criteria Coverage Audit',
+      '| ac_id | ac_text | disposition | mapped_scenario_titles |',
+      '| --- | --- | --- | --- |',
+      ...acRows,
+      '',
+      '## Coverage Completeness Lens Audit',
+      '| lens_id | lens_name | applicable | evidence | gap_summary | status |',
+      '| --- | --- | --- | --- | --- | --- |',
+      ...lensRows,
+      '',
+      '## Risk Traceability Audit',
+      '| risk_id | priority | scenario_titles | coverage | route | disposition |',
+      '| --- | --- | --- | --- | --- | --- |',
+      ...riskRows,
+      '',
+    ].join('\n')
+  }
+
+  async function writeValidSeedAndHydratedTriad(fixture) {
+    const args = { phaseId: 'phase5a', featureId: FEATURE_ID, runDir, task: fixture.task }
+    const paths = reviewRoundPaths({ ...args, round: 1 })
+    const seedPaths = resolvePhase5aSeedPaths({ runDir, round: 1 })
+    const { model, manifest } = await gatherPhase5aSeedBundle({
+      featureId: FEATURE_ID,
+      runDir,
+      priorDraftPath: fixture.task.latest_draft_path,
+    })
+    await ensurePhase5aSeed({ paths: seedPaths, model, manifest })
+    const notes = hydrateNotesFromModel(model, manifest.seed_digest)
+    expect(validatePhase5aHydration({ notes, manifest }).ok).toBe(true)
+    await writeFile(paths.reviewOutput, '## Review Summary\n- BF-1\n', 'utf8')
+    await writeFile(paths.reviewNotes, notes, 'utf8')
+    await writeFile(paths.reviewDelta, '## Final Disposition\n- return phase5a\n', 'utf8')
+    return { args, paths, seedPaths, model, manifest, notes }
+  }
+
+  it('absent seed + absent review dispatches reviewer after creating a seed', async () => {
+    const fixture = await seededFixture()
+    const args = { phaseId: 'phase5a', featureId: FEATURE_ID, runDir, task: fixture.task }
+    const signal = await captureSignal(() => runReviewRefactorRound(args))
+    const manifest = JSON.parse(await readFile(signal.manifestPath, 'utf8'))
+    expect(manifest.requests[0].openclaw.agentName).toBe('qa-reviewer')
+    const seedMd = join(runDir, 'seeds', 'phase5a_review_r1.md')
+    await expect(readFile(seedMd, 'utf8')).resolves.toContain('__PHASE5A_UNRESOLVED__')
+  })
+
+  it('archives occupied partial review triad before redispatch when seed is missing', async () => {
+    const fixture = await seededFixture()
+    const args = { phaseId: 'phase5a', featureId: FEATURE_ID, runDir, task: fixture.task }
+    const paths = reviewRoundPaths({ ...args, round: 1 })
+    await writeFile(paths.reviewOutput, '## Review Summary\n', 'utf8')
+    await writeFile(paths.reviewNotes, '# notes only\n', 'utf8')
+
+    const signal = await captureSignal(() => runReviewRefactorRound(args))
+    const manifest = JSON.parse(await readFile(signal.manifestPath, 'utf8'))
+    expect(manifest.requests[0].openclaw.agentName).toBe('qa-reviewer')
+    await expect(readFile(paths.reviewOutput, 'utf8')).rejects.toMatchObject({ code: 'ENOENT' })
+    await expect(readFile(paths.reviewNotes, 'utf8')).rejects.toMatchObject({ code: 'ENOENT' })
+  })
+
+  it('blocks refactor and archives when hydration is invalid after reviewer', async () => {
+    const fixture = await seededFixture()
+    const args = { phaseId: 'phase5a', featureId: FEATURE_ID, runDir, task: fixture.task }
+    const paths = reviewRoundPaths({ ...args, round: 1 })
+
+    await captureSignal(() => runReviewRefactorRound(args))
+    await writeFile(paths.reviewOutput, '## Review Summary\n- BF-1\n', 'utf8')
+    await writeFile(paths.reviewNotes, '## Blocking Findings\n- incomplete hydration\n', 'utf8')
+    await writeFile(paths.reviewDelta, '## Final Disposition\n- return phase5a\n', 'utf8')
+
+    let caught = null
+    try {
+      await runReviewRefactorRound(args)
+    } catch (error) {
+      caught = error
+    }
+    expect(caught?.code || String(caught?.message)).toMatch(/PHASE5A_HYDRATION_INVALID/)
+    await expect(readFile(paths.reviewNotes, 'utf8')).rejects.toMatchObject({ code: 'ENOENT' })
+    await expect(readFile(join(runDir, 'seeds', 'phase5a_review_r1.md'), 'utf8'))
+      .rejects.toMatchObject({ code: 'ENOENT' })
+  })
+
+  it('valid seed only reuses the seed pair and dispatches reviewer', async () => {
+    const fixture = await seededFixture()
+    const args = { phaseId: 'phase5a', featureId: FEATURE_ID, runDir, task: fixture.task }
+    const seedPaths = resolvePhase5aSeedPaths({ runDir, round: 1 })
+    // Prepass writes this advisory file; include it before seeding so reuse is byte-stable.
+    await writeFile(
+      join(runDir, 'context', 'collapse_evidence_advisories.md'),
+      '# Collapse evidence topicality advisories\n\n_no off-topic collapse evidence detected_\n',
+      'utf8',
+    )
+    const { model, manifest } = await gatherPhase5aSeedBundle({
+      featureId: FEATURE_ID,
+      runDir,
+      priorDraftPath: fixture.task.latest_draft_path,
+    })
+    await ensurePhase5aSeed({ paths: seedPaths, model, manifest })
+    const seedBefore = await readFile(seedPaths.markdown, 'utf8')
+
+    const signal = await captureSignal(() => runReviewRefactorRound(args))
+    const dispatch = JSON.parse(await readFile(signal.manifestPath, 'utf8'))
+    expect(dispatch.requests[0].openclaw.agentName).toBe('qa-reviewer')
+    expect(await readFile(seedPaths.markdown, 'utf8')).toBe(seedBefore)
+    expect(JSON.parse(await readFile(seedPaths.manifest, 'utf8')).seed_digest).toBe(manifest.seed_digest)
+  })
+
+  it('skip-reviewer continues to refactor and persists notes SHA first', async () => {
+    const fixture = await seededFixture()
+    const { args, paths, notes } = await writeValidSeedAndHydratedTriad(fixture)
+    const expectedSha = createHash('sha256').update(notes, 'utf8').digest('hex')
+
+    const signal = await captureSignal(() => runReviewRefactorRound(args))
+    const dispatch = JSON.parse(await readFile(signal.manifestPath, 'utf8'))
+    expect(dispatch.requests[0].openclaw.agentName).toBe('qa-refactor')
+    expect(dispatch.requests[0].openclaw.args.output_file).toBe(paths.refactorOutput)
+
+    const state = JSON.parse(await readFile(resolvePhase5aRoundStatePath({ runDir, round: 1 }), 'utf8'))
+    expect(state.hydrated_review_notes_sha256).toBe(expectedSha)
+  })
+
+  it('archives partial seed before reuse and redispatches reviewer', async () => {
+    const fixture = await seededFixture()
+    const args = { phaseId: 'phase5a', featureId: FEATURE_ID, runDir, task: fixture.task }
+    const paths = reviewRoundPaths({ ...args, round: 1 })
+    const seedPaths = resolvePhase5aSeedPaths({ runDir, round: 1 })
+    const { model } = await gatherPhase5aSeedBundle({
+      featureId: FEATURE_ID,
+      runDir,
+      priorDraftPath: fixture.task.latest_draft_path,
+    })
+    await mkdir(join(runDir, 'seeds'), { recursive: true })
+    await writeFile(seedPaths.markdown, renderPhase5aSeed(model), 'utf8')
+    await writeFile(paths.reviewOutput, '## Review Summary\npartial\n', 'utf8')
+
+    const signal = await captureSignal(() => runReviewRefactorRound(args))
+    const dispatch = JSON.parse(await readFile(signal.manifestPath, 'utf8'))
+    expect(dispatch.requests[0].openclaw.agentName).toBe('qa-reviewer')
+    await expect(readFile(paths.reviewOutput, 'utf8')).rejects.toMatchObject({ code: 'ENOENT' })
+    const regenerated = JSON.parse(await readFile(seedPaths.manifest, 'utf8'))
+    expect(regenerated.seed_digest).toMatch(/^[a-f0-9]{64}$/)
+  })
+
+  it('digest mismatch with complete hydration-valid triad archives and redispatches reviewer', async () => {
+    const fixture = await seededFixture()
+    const { args, paths, seedPaths, manifest } = await writeValidSeedAndHydratedTriad(fixture)
+    const digestBefore = manifest.seed_digest
+
+    await writeFile(join(runDir, 'context', `coverage_ledger_${FEATURE_ID}.md`), [
+      '## Acceptance Criteria Traceability',
+      '| ac_id | ac_text | action |',
+      '| --- | --- | --- |',
+      '| AC1 | Works | explicit |',
+      '| AC2 | Extra criterion after seed | explicit |',
+    ].join('\n'), 'utf8')
+
+    const signal = await captureSignal(() => runReviewRefactorRound(args))
+    const dispatch = JSON.parse(await readFile(signal.manifestPath, 'utf8'))
+    expect(dispatch.requests[0].openclaw.agentName).toBe('qa-reviewer')
+    await expect(readFile(paths.reviewNotes, 'utf8')).rejects.toMatchObject({ code: 'ENOENT' })
+    await expect(readFile(paths.reviewOutput, 'utf8')).rejects.toMatchObject({ code: 'ENOENT' })
+    const regenerated = JSON.parse(await readFile(seedPaths.manifest, 'utf8'))
+    expect(regenerated.seed_digest).not.toBe(digestBefore)
+  })
+
+  it('digest mismatch with existing refactor+draft archives and redispatches reviewer', async () => {
+    const fixture = await seededFixture()
+    const { args, paths, seedPaths, manifest } = await writeValidSeedAndHydratedTriad(fixture)
+    const digestBefore = manifest.seed_digest
+    await writeFile(paths.refactorOutput, '## Refactor Summary\n- stale resume\n', 'utf8')
+    await writeFile(
+      paths.draft,
+      '- Core\n    - Flow\n        - <P1> revised\n            - verify revised\n',
+      'utf8',
+    )
+
+    await writeFile(join(runDir, 'context', `coverage_ledger_${FEATURE_ID}.md`), [
+      '## Acceptance Criteria Traceability',
+      '| ac_id | ac_text | action |',
+      '| --- | --- | --- |',
+      '| AC1 | Works | explicit |',
+      '| AC2 | Extra criterion after seed | explicit |',
+    ].join('\n'), 'utf8')
+
+    const signal = await captureSignal(() => runReviewRefactorRound(args))
+    const dispatch = JSON.parse(await readFile(signal.manifestPath, 'utf8'))
+    expect(dispatch.requests[0].openclaw.agentName).toBe('qa-reviewer')
+    await expect(readFile(paths.reviewNotes, 'utf8')).rejects.toMatchObject({ code: 'ENOENT' })
+    await expect(readFile(paths.refactorOutput, 'utf8')).rejects.toMatchObject({ code: 'ENOENT' })
+    await expect(readFile(join(runDir, 'seeds', 'phase5a_review_r1.md'), 'utf8'))
+      .resolves.toContain('__PHASE5A_UNRESOLVED__')
+    const regenerated = JSON.parse(await readFile(seedPaths.manifest, 'utf8'))
+    expect(regenerated.seed_digest).not.toBe(digestBefore)
+  })
+
+  it('throws PHASE5A_PARTIAL_REVIEW_OUTPUT when reviewer returns an incomplete triad', async () => {
+    const fixture = await seededFixture()
+    const args = { phaseId: 'phase5a', featureId: FEATURE_ID, runDir, task: fixture.task }
+    const paths = reviewRoundPaths({ ...args, round: 1 })
+
+    let caught = null
+    try {
+      await runReviewRefactorRound({
+        ...args,
+        runSingleAgentFn: async (_agentId, _prompt, outputFile) => {
+          await writeFile(outputFile, '## Review Summary\npartial only\n', 'utf8')
+          await writeFile(paths.reviewNotes, '## Blocking Findings\n- BF-1\n', 'utf8')
+        },
+      })
+    } catch (error) {
+      caught = error
+    }
+    expect(caught?.code || String(caught?.message)).toMatch(/PHASE5A_PARTIAL_REVIEW_OUTPUT/)
+    await expect(readFile(paths.reviewOutput, 'utf8')).rejects.toMatchObject({ code: 'ENOENT' })
+    await expect(readFile(join(runDir, 'seeds', 'phase5a_review_r1.md'), 'utf8'))
+      .rejects.toMatchObject({ code: 'ENOENT' })
   })
 })

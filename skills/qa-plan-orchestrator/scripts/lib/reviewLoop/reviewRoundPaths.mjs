@@ -25,6 +25,8 @@ export function resolvePhase5aSeedPaths({ runDir, round }) {
   return {
     markdown: join(runDir, 'seeds', `phase5a_review_r${round}.md`),
     manifest: join(runDir, 'seeds', `phase5a_review_r${round}.json`),
+    // Round state sits beside seeds; Stage 3 archives it explicitly with the pair.
+    state: join(runDir, 'seeds', `phase5a_review_r${round}.state.json`),
   }
 }
 
