@@ -113,6 +113,12 @@ export async function createEvaluationReplayStore({
       throw error
     }
   }
+  const releaseOrRetain = async (runId, release, failure) => {
+    try { await release() } catch (_releaseError) {
+      pendingLeaseCleanups.set(runId, Object.freeze({ release, residual: null }))
+    }
+    throw persistenceError(failure)
+  }
   const persistCreated = async ({ input, effect, runId, prepared, lease }) => {
     let job
     let durableJob = false
@@ -128,7 +134,7 @@ export async function createEvaluationReplayStore({
       await persistence.saveRequest({ schema_version: 1, request_id: input.request_id, effect, run_id: runId })
       track(
         executions, executionFailures, pendingLeaseCleanups,
-        job.run_id, () => lease.release(), execute(job, lease),
+        job.run_id, lease.release, execute(job, lease),
       )
       return Object.freeze({ disposition: 'created', job })
     } catch (error) {
@@ -145,10 +151,7 @@ export async function createEvaluationReplayStore({
           failure = new Error(`Replay request journal failed and job terminalization failed: ${terminalError.message}`, { cause: error })
         }
       }
-      try { await lease.release() } catch (releaseError) {
-        failure = new Error(`${failure.message}; operation lease release failed: ${releaseError.message}`, { cause: failure })
-      }
-      throw persistenceError(failure)
+      await releaseOrRetain(runId, lease.release, failure)
     }
   }
   const submit = body => mutex.run(async () => {
@@ -165,7 +168,7 @@ export async function createEvaluationReplayStore({
       prepared = await adapter.prepare({
         runId, requestId: input.request_id, request: input, source,
       })
-    } catch (error) { await lease.release(); throw persistenceError(error) }
+    } catch (error) { return releaseOrRetain(runId, lease.release, error) }
     return persistCreated({ input, effect, runId, prepared, lease })
   })
   const retry = (runId, body) => mutex.run(async () => {
@@ -183,7 +186,7 @@ export async function createEvaluationReplayStore({
       prepared = await adapter.prepareRetry({
         runId: nextRunId, requestId: input.request_id, retryOf: prior.run_id,
       })
-    } catch (error) { await lease.release(); throw persistenceError(error) }
+    } catch (error) { return releaseOrRetain(nextRunId, lease.release, error) }
     return persistCreated({ input, effect, runId: nextRunId, prepared, lease })
   })
   const waitForIdle = async () => {

@@ -843,6 +843,155 @@ describe('evaluation replay repository', () => {
     expect(await store.get(first.job.run_id)).toMatchObject({ status: 'completed', retryable: false })
   })
 
+  it.each([
+    ['submit', 'adapter preparation'],
+    ['submit', 'input persistence'],
+    ['submit', 'job persistence'],
+    ['submit', 'request persistence'],
+    ['retry', 'adapter preparation'],
+    ['retry', 'input persistence'],
+    ['retry', 'job persistence'],
+    ['retry', 'request persistence'],
+  ])('retains the exact lease cleanup after %s %s failure', async (operation, failurePoint) => {
+    const roots = freshRoots()
+    const priorRunId = `eval-phase0-prior-${failurePoint.split(' ')[0]}`
+    if (operation === 'retry') {
+      const seed = await createEvaluationReplayStore({
+        roots,
+        adapter: createTrustedAdapter({ roots, runCase: async () => { throw new Error('seed retryable failure') } }),
+        identity: sequenceIdentity(priorRunId),
+      })
+      const started = await seed.submit({
+        request_id: randomUUID(), definition_origin: 'governed', case_id: governedRecord.case_id,
+      })
+      await expect(waitForTerminal(seed, started.job.run_id)).resolves.toMatchObject({ status: 'failed', retryable: true })
+    }
+    const suffix = `${operation}-${failurePoint.split(' ')[0]}`
+    const attemptRunId = `eval-phase0-${suffix}-failed`
+    const nextRunId = `eval-phase0-${suffix}-next`
+    const requestId = randomUUID()
+    const trusted = createTrustedAdapter({ roots })
+    let failPreparation = failurePoint === 'adapter preparation'
+    const prepareOnce = method => async input => {
+      if (failPreparation) {
+        failPreparation = false
+        throw new Error(`injected ${operation} preparation failure`)
+      }
+      return trusted[method](input)
+    }
+    const adapter = failurePoint === 'adapter preparation'
+      ? { ...trusted, [operation === 'submit' ? 'prepare' : 'prepareRetry']: prepareOnce(operation === 'submit' ? 'prepare' : 'prepareRetry') }
+      : trusted
+    const obstructedPath = failurePoint === 'input persistence'
+      ? join(roots.evaluationRoot, attemptRunId)
+      : failurePoint === 'job persistence'
+        ? join(roots.stateRoot, 'evaluation-replays', 'jobs', `${attemptRunId}.json`)
+        : failurePoint === 'request persistence'
+          ? join(roots.stateRoot, 'evaluation-replays', 'requests', `${requestId}.json`)
+          : null
+    const events = []
+    let activeOwner = null
+    let firstLease
+    const retainedRelease = vi.fn(async () => {
+      events.push('release:original')
+      if (retainedRelease.mock.calls.length === 1) throw new Error('injected lease release failure')
+      activeOwner = null
+    })
+    const replacementRelease = vi.fn(async () => { events.push('release:replacement') })
+    const operationLock = {
+      inspect: vi.fn(async () => ({ owner: null, state: 'absent' })),
+      reclaimStale: vi.fn(),
+      acquire: vi.fn(async ({ runId }) => {
+        events.push(`acquire:${runId}`)
+        if (activeOwner) {
+          const error = new Error('operation lock remains busy')
+          error.owner = activeOwner
+          throw error
+        }
+        activeOwner = { operation_id: runId, operation_type: 'evaluation-replay' }
+        if (!firstLease) {
+          if (obstructedPath) {
+            mkdirSync(obstructedPath, { recursive: true })
+            if (failurePoint === 'input persistence') writeFileSync(join(obstructedPath, 'operator-owned'), 'occupied\n')
+          }
+          firstLease = { owner: activeOwner, release: retainedRelease }
+          return firstLease
+        }
+        return { owner: activeOwner, release: async () => { activeOwner = null } }
+      }),
+    }
+    const store = await createEvaluationReplayStore({
+      roots, adapter, operationLock, identity: sequenceIdentity(attemptRunId, nextRunId),
+    })
+
+    const failed = operation === 'submit'
+      ? store.submit({ request_id: requestId, definition_origin: 'governed', case_id: governedRecord.case_id })
+      : store.retry(priorRunId, { request_id: requestId })
+    const failure = await failed.catch(error => error)
+
+    expect(failure).toMatchObject({ code: 'EVALUATION_PERSISTENCE_FAILED' })
+    expect(failure.message).not.toContain('lease release')
+    expect(failure.details?.reason ?? '').not.toContain('lease release')
+    expect(retainedRelease).toHaveBeenCalledTimes(1)
+    if (failurePoint === 'job persistence') rmSync(obstructedPath, { recursive: true, force: true })
+    firstLease.release = replacementRelease
+
+    const next = await store.submit({
+      request_id: randomUUID(), definition_origin: 'governed', case_id: governedRecord.case_id,
+    })
+    expect(next).toMatchObject({ disposition: 'created', job: { run_id: nextRunId } })
+    expect(events.lastIndexOf('release:original')).toBeLessThan(events.indexOf(`acquire:${nextRunId}`))
+    expect(retainedRelease).toHaveBeenCalledTimes(2)
+    expect(replacementRelease).not.toHaveBeenCalled()
+    await expect(waitForTerminal(store, next.job.run_id)).resolves.toMatchObject({ status: 'completed' })
+  })
+
+  it('blocks a later submit with structured cleanup failure without mutating the failed durable job', async () => {
+    const roots = freshRoots()
+    const firstRunId = 'eval-phase0-request-persistence-cleanup'
+    const requestId = randomUUID()
+    const release = vi.fn(async () => { throw new Error('lease cleanup remains unavailable') })
+    const blockedRequestPath = join(roots.stateRoot, 'evaluation-replays', 'requests', `${requestId}.json`)
+    let activeOwner = null
+    let obstructionInstalled = false
+    const operationLock = {
+      inspect: vi.fn(async () => ({ owner: null, state: 'absent' })),
+      reclaimStale: vi.fn(),
+      acquire: vi.fn(async ({ runId }) => {
+        if (activeOwner) {
+          const error = new Error('operation lock remains busy')
+          error.owner = activeOwner
+          throw error
+        }
+        activeOwner = { operation_id: runId, operation_type: 'evaluation-replay' }
+        if (!obstructionInstalled) {
+          mkdirSync(blockedRequestPath)
+          obstructionInstalled = true
+        }
+        return { owner: activeOwner, release }
+      }),
+    }
+    const store = await createEvaluationReplayStore({
+      roots, adapter: createTrustedAdapter({ roots }), operationLock,
+      identity: sequenceIdentity(firstRunId, 'eval-phase0-must-not-acquire-after-persistence'),
+    })
+
+    await expect(store.submit({
+      request_id: requestId, definition_origin: 'governed', case_id: governedRecord.case_id,
+    })).rejects.toMatchObject({ code: 'EVALUATION_PERSISTENCE_FAILED' })
+    const durableFailure = await store.get(firstRunId)
+
+    await expect(store.submit({
+      request_id: randomUUID(), definition_origin: 'governed', case_id: governedRecord.case_id,
+    })).rejects.toMatchObject({
+      code: 'EVALUATION_REPLAY_CLEANUP_FAILED', statusCode: 409, retryable: true,
+      details: { run_id: firstRunId, reason: 'lease cleanup remains unavailable' },
+    })
+    expect(operationLock.acquire).toHaveBeenCalledTimes(1)
+    expect(release).toHaveBeenCalledTimes(2)
+    expect(await store.get(firstRunId)).toEqual(durableFailure)
+  })
+
   it('reports execution, terminalization, and repeated release failures together', async () => {
     const initial = { run_id: 'eval-phase0-compound-failure', progress: [] }
     const persistence = {
