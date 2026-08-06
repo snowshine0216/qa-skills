@@ -15,6 +15,7 @@ import {
 import {
   EvaluationPromotionApplyError,
   inspectEvaluationPromotionApplyTarget,
+  revalidateEvaluationPromotionEvidence,
 } from './evaluationPromotionApplyIo.mjs'
 
 const classified = (code, message, details = {}, retryable = false) => (
@@ -127,7 +128,19 @@ const runOwnedProtocol = async ({
   )
 }
 
-const assertTargetIdentity = async ({ prepared, targetIdentity }) => {
+const assertOtherTarget = async ({ prepared, otherTarget }) => {
+  const observed = await readTargetDigest({
+    target_file: otherTarget.path,
+    canonical_target_root: prepared.canonical_target_root,
+  })
+  if (observed !== otherTarget.digest) {
+    throw classified('APPLY_WRITE_CONFLICT', 'Other governed suite changed after apply preparation', {
+      observed_digest: observed, base_digest: otherTarget.digest,
+    })
+  }
+}
+
+const assertTargetIdentity = async ({ prepared, targetIdentity, otherTarget }) => {
   const observed = await inspectEvaluationPromotionApplyTarget(targetIdentity.root)
   if (observed.canonical !== targetIdentity.root || observed.branch !== targetIdentity.branch
     || observed.head !== targetIdentity.head || observed.gitDir !== targetIdentity.gitDir
@@ -137,9 +150,10 @@ const assertTargetIdentity = async ({ prepared, targetIdentity }) => {
     throw classified('APPLY_TARGET_UNSAFE', 'Worktree identity changed after apply preparation')
   }
   await readTargetDigest(prepared)
+  await assertOtherTarget({ prepared, otherTarget })
 }
 
-const executeFencedProtocol = async ({ prepared, stateRoot, targetIdentity }, {
+const executeFencedProtocol = async ({ prepared, stateRoot, targetIdentity, otherTarget }, {
   claimOptions, attemptOptions, journeyOptions, worktreeLease,
   afterBoundary = async () => {},
 } = {}) => {
@@ -168,7 +182,7 @@ const executeFencedProtocol = async ({ prepared, stateRoot, targetIdentity }, {
     try {
       result = await runOwnedProtocol({
         prepared, lease: protocolLease, attempt, journal, afterBoundary,
-        revalidateTarget: () => assertTargetIdentity({ prepared, targetIdentity }),
+        revalidateTarget: () => assertTargetIdentity({ prepared, targetIdentity, otherTarget }),
         markComplete: () => { releaseNeeded = true },
       })
     } catch (caught) {
@@ -209,6 +223,9 @@ export const executeEvaluationPromotionApply = async (context, {
   let error
   try {
     await lease.assertOwned()
+    await assertTargetIdentity(context)
+    await protocolOptions.afterBoundary?.('before-state-effects')
+    await revalidateEvaluationPromotionEvidence(context)
     await assertTargetIdentity(context)
     result = await executeFencedProtocol(context, { ...protocolOptions, worktreeLease: lease })
   } catch (caught) { error = caught }

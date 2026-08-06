@@ -182,6 +182,7 @@ export const readEvaluationPromotionApplyContext = async ({ stateRoot, promotion
   const targetPath = join(worktree.path, targets[packet.target_suite])
   if (!confined(worktree.path, targetPath)) failure('APPLY_TARGET_UNSAFE', 'Governed target escapes the supplied worktree')
   const otherSuite = packet.target_suite === 'phase0' ? 'phase45' : 'phase0'
+  const otherPath = join(worktree.path, targets[otherSuite])
   const decisionFile = await readEvidence(
     trustedState, join(trustedState, 'evaluation-promotions/decisions', `${promotionId}.jsonl`),
     'Promotion decision', { optional: true },
@@ -195,7 +196,7 @@ export const readEvaluationPromotionApplyContext = async ({ stateRoot, promotion
     readEvidence(trustedState, join(trustedState, 'evaluation-drafts', `${packet.draft_id}.json`), 'Promotion draft'),
     Promise.all((packet.replay_ids ?? []).map(sourceId => readReplayEvidence(trustedState, sourceId))),
     readRegular(worktree.canonical, targetPath, 'Governed target', { unsafe: true }),
-    readRegular(worktree.canonical, join(worktree.path, targets[otherSuite]), 'Other governed retrieval suite', { unsafe: true }),
+    readRegular(worktree.canonical, otherPath, 'Other governed retrieval suite', { unsafe: true }),
   ])
   const evidenceFiles = Object.freeze([
     packetFile, decisionFile, creationRequestFile, decisionRequestFile, draftFile,
@@ -209,6 +210,7 @@ export const readEvaluationPromotionApplyContext = async ({ stateRoot, promotion
     promotionRequestText: creationRequestFile.text,
     decisionRequestText: decisionRequestFile?.text ?? null,
     replayEvidence: replays, targetBytes, otherBytes, stateRoot: trustedState, evidenceFiles,
+    otherTarget: Object.freeze({ path: otherPath, digest: digestBytes(otherBytes) }),
     target: Object.freeze({
       path: targetPath, root: worktree.canonical, relative: targets[packet.target_suite],
       branch: worktree.branch, head: worktree.head, gitDir: worktree.gitDir,

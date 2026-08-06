@@ -58,7 +58,7 @@ const savedDraft = (overrides = {}) => ({
 })
 
 const harness = ({ modal, api, randomUUID = () => 'request-1', controllerOptions = {} }) => {
-  let state = { evaluationCatalog: { cases: [] }, modalStack: modal === undefined ? [] : [modal] }
+  let state = { view: 'evaluations', evaluationCatalog: { cases: [] }, modalStack: modal === undefined ? [] : [modal] }
   const document = { querySelector: vi.fn(() => null) }
   const setState = vi.fn(next => { state = next })
   const draw = vi.fn()
@@ -70,6 +70,7 @@ const harness = ({ modal, api, randomUUID = () => 'request-1', controllerOptions
   return {
     controller, document, draw, state: () => state,
     replace: replacement => { state = { ...state, modalStack: replacement ? [replacement] : [] }; return state },
+    navigate: view => { state = { ...state, view }; return state },
   }
 }
 
@@ -79,6 +80,29 @@ const expectUnchanged = (subject, baseline, focusCalls) => {
 }
 
 describe('evaluation lifecycle async modal ownership', () => {
+  it.each([
+    ['case', (controller) => controller.showCase({ id: 'case-trigger' }, 'case-a'), 'evaluationCase'],
+    ['saved draft', (controller) => controller.showSavedDraft({ id: 'draft-trigger' }, 'draft-a'), 'evaluationDraft'],
+  ])('binds a pending %s lifecycle to its originating view generation', async (_label, start, method) => {
+    const slow = deferred()
+    const api = {
+      [method]: vi.fn(() => slow.promise),
+      evaluationCase: method === 'evaluationCase' ? vi.fn(() => slow.promise) : vi.fn(),
+      evaluationDrafts: async () => ({ drafts: [] }), evaluationReplays: async () => ({ jobs: [] }),
+      evaluationPromotions: async () => ({ promotions: [] }),
+    }
+    const subject = harness({ api })
+    const pending = start(subject.controller)
+    const baseline = subject.navigate('inventory')
+    slow.resolve(method === 'evaluationDraft'
+      ? savedDraft({ kind: 'new', base_case_id: undefined, base_case_digest: undefined })
+      : { case_id: 'case-a' })
+    await pending
+
+    expectUnchanged(subject, baseline, 0)
+    expect(subject.state()).not.toHaveProperty('error')
+  })
+
   it.each(['success', 'failure'])('invalidates a pending case lifecycle on navigation before late %s', async outcome => {
     const slowCase = deferred()
     let observedSignal

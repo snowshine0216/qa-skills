@@ -108,10 +108,20 @@ export const replayJobMatchesInput = (job, input) => {
     && job.base_case_id === manifest.base_case_id && job.base_case_digest === manifest.base_case_digest
     && job.retry_of === (manifest.retry_of ?? null)
 }
+const summaryMatchesCases = (summary, cases) => {
+  if (!summary || typeof summary !== 'object' || Array.isArray(summary)) return false
+  const passed = cases.filter(value => value?.passed === true).length
+  const failed = cases.filter(value => value?.passed === false).length
+  if (passed + failed !== cases.length || summary.failed !== failed) return false
+  return (summary.total === undefined || summary.total === cases.length)
+    && (summary.passed === undefined || summary.passed === passed)
+}
 const resultCountsMatch = (job, result) => Array.isArray(result.suites)
-  && result.suites.every(suite => Array.isArray(suite?.cases))
+  && result.suites.every(suite => Array.isArray(suite?.cases)
+    && summaryMatchesCases(suite.summary, suite.cases))
   && result.suites.length === 1 && result.suites[0].suite === job.suite
   && result.suites[0].cases.length === 1 && result.suites[0].cases[0]?.case_id === job.case_id
+  && result.suites[0].cases[0]?.passed === result.passed
   && Array.isArray(result.mutations) && Array.isArray(result.network_attempts)
   && job.case_count === result.suites.reduce((count, suite) => count + suite.cases.length, 0)
   && job.mutation_count === result.mutations.length

@@ -212,6 +212,7 @@ const prepareEvaluationPromotionApplyContext = async ({ stateRoot, promotionId, 
   })
   return Object.freeze({
     prepared, stateRoot: context.stateRoot, evidenceFiles: context.evidenceFiles,
+    otherTarget: context.otherTarget,
     targetIdentity: Object.freeze({
       root: target.root, branch: target.branch, head: target.head,
       gitDir: target.gitDir, path: target.path, relative: target.relative,

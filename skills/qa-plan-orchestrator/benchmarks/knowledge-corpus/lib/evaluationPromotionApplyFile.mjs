@@ -1,6 +1,8 @@
 import { createHash, randomUUID } from 'node:crypto'
-import { constants } from 'node:fs'
-import { lstat, mkdir, open, realpath, rename, unlink } from 'node:fs/promises'
+import {
+  closeSync, constants, fstatSync, lstatSync, openSync, readFileSync, realpathSync, renameSync,
+} from 'node:fs'
+import { lstat, mkdir, open, realpath, unlink } from 'node:fs/promises'
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import { EvaluationPromotionApplyError } from './evaluationPromotionApplyIo.mjs'
 
@@ -63,6 +65,41 @@ export const readTargetBytes = async prepared => {
 
 export const readTargetDigest = async prepared => digestBytes(await readTargetBytes(prepared))
 
+const readTargetBytesSync = prepared => {
+  const path = prepared.target_file
+  if (!confined(prepared.canonical_target_root, path)) {
+    failure('APPLY_TARGET_UNSAFE', 'Governed target escapes the canonical worktree')
+  }
+  let handle
+  try {
+    const entry = lstatSync(path)
+    if (entry.isSymbolicLink() || !entry.isFile() || realpathSync(path) !== resolve(path)) {
+      failure('APPLY_TARGET_UNSAFE', 'Governed target must remain a real regular file')
+    }
+    handle = openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW)
+    if (!fstatSync(handle).isFile()) failure('APPLY_TARGET_UNSAFE', 'Governed target changed file type')
+    return readFileSync(handle)
+  } catch (error) {
+    if (error instanceof EvaluationPromotionApplyError) throw error
+    failure('APPLY_TARGET_UNSAFE', 'Governed target is missing or unreadable', { reason: error.message })
+  } finally {
+    if (handle !== undefined) closeSync(handle)
+  }
+}
+
+const replaceIfDigestMatches = (prepared, temporary, expectedDigest) => {
+  const observed = digestBytes(readTargetBytesSync(prepared))
+  if (observed === prepared.resulting_digest) return false
+  if (observed !== expectedDigest) {
+    failure('APPLY_WRITE_CONFLICT', 'Governed target changed before atomic publication', {
+      observed_digest: observed, base_digest: expectedDigest,
+      resulting_digest: prepared.resulting_digest,
+    })
+  }
+  renameSync(temporary, prepared.target_file)
+  return true
+}
+
 const writeTemporary = async (prepared, token) => {
   const parent = dirname(prepared.target_file)
   const entry = await lstat(prepared.target_file)
@@ -91,7 +128,10 @@ export const publishGovernedTarget = async ({
         resulting_digest: prepared.resulting_digest,
       })
     }
-    await rename(temporary, prepared.target_file)
+    await afterBoundary('after-target-digest-validation')
+    await lease.assertOwned()
+    await revalidateTarget()
+    if (!replaceIfDigestMatches(prepared, temporary, expectedDigest)) return false
     await afterBoundary('renamed')
     await syncDirectory(dirname(prepared.target_file))
     await afterBoundary('target-directory-fsynced')

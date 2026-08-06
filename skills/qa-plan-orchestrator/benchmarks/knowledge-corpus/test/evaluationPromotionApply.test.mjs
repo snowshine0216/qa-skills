@@ -38,6 +38,7 @@ import {
 import {
   readEvaluationPromotionApplyAttemptEntries,
 } from '../lib/evaluationPromotionApplyAttempt.mjs'
+import { createEvaluationPromotionWorktreeFence } from '../lib/evaluationPromotionApplyFence.mjs'
 
 const execute = promisify(execFile)
 const roots = []
@@ -738,6 +739,24 @@ describe('approved evaluation promotion apply preparation', () => {
 })
 
 describe('evaluation promotion write-ahead apply protocol', () => {
+  it('rejects state-root retargeting at the final effect boundary without redirected mutation', async () => {
+    const fixture = await setup()
+    const relocated = join(fixture.root, 'effect-relocated-state')
+
+    await expect(apply({
+      stateRoot: fixture.stateRoot, promotionId: 'promotion-apply', repoRoot: fixture.repoRoot,
+    }, {
+      afterBoundary: async boundary => {
+        if (boundary !== 'before-state-effects') return
+        await rename(fixture.stateRoot, relocated)
+        await symlink(relocated, fixture.stateRoot)
+      },
+    })).rejects.toMatchObject({ code: 'INVALID_EVALUATION_INPUT' })
+    expect(await readFile(fixture.targetFile, 'utf8')).toBe(fixture.originalBytes)
+    expect(existsSync(applyRoot(relocated))).toBe(false)
+    expect(await activityEvents(relocated)).toEqual([])
+  })
+
   it('rejects state-root retargeting between preparation and effects without mutation', async () => {
     const fixture = await setup()
     const relocated = join(fixture.root, 'relocated-state')
@@ -793,6 +812,49 @@ describe('evaluation promotion write-ahead apply protocol', () => {
         readProcessStart: async candidate => candidate === 434343 ? 'reused-process-start' : null,
       },
     })).resolves.toMatchObject({ status: 'applied-to-worktree' })
+    expect(existsSync(lockPath)).toBe(false)
+  })
+
+  it('lets only one of two stale reclaimers replace the same worktree fence', async () => {
+    const fixture = await setup()
+    const gitDir = await git(fixture.repoRoot, 'rev-parse', '--absolute-git-dir')
+    const lockPath = join(gitDir, 'index.lock')
+    await writeFile(lockPath, `${JSON.stringify({
+      schema_version: 1, operation: 'evaluation-promotion-apply', host: 'test-host', pid: 999,
+      process_start: 'stale-start', started_at: '2026-08-06T04:00:00.000Z',
+      token: 'stale-token', attempt_id: 'apply-stale',
+    })}\n`)
+    let waiting = 0
+    let releaseBarrier
+    const barrier = new Promise(resolve => { releaseBarrier = resolve })
+    const options = (pid, processStart, token) => ({
+      host: 'test-host', pid, processStart, token: () => token,
+      readProcessStart: async candidate => candidate === 999 ? 'reused-start'
+        : candidate === pid ? processStart : null,
+      processIsAlive: () => true,
+      afterOwnerRead: async () => {
+        waiting += 1
+        if (waiting === 2) releaseBarrier()
+        await barrier
+      },
+    })
+    const first = await createEvaluationPromotionWorktreeFence({
+      targetIdentity: { gitDir }, attemptId: 'apply-first',
+    }, options(1001, 'first-start', 'first-token'))
+    const second = await createEvaluationPromotionWorktreeFence({
+      targetIdentity: { gitDir }, attemptId: 'apply-second',
+    }, options(1002, 'second-start', 'second-token'))
+
+    const settled = await Promise.allSettled([first.acquire(), second.acquire()])
+    expect(waiting).toBe(2)
+    const winners = settled.filter(result => result.status === 'fulfilled')
+    const losers = settled.filter(result => result.status === 'rejected')
+    expect(winners).toHaveLength(1)
+    expect(losers).toHaveLength(1)
+    expect(losers[0].reason).toMatchObject({ code: 'APPLY_IN_PROGRESS' })
+    const owner = JSON.parse(await readFile(lockPath, 'utf8'))
+    expect(['first-token', 'second-token']).toContain(owner.token)
+    expect(await winners[0].value.release()).toBe(true)
     expect(existsSync(lockPath)).toBe(false)
   })
 
@@ -1138,6 +1200,43 @@ describe('evaluation promotion write-ahead apply protocol', () => {
     expect((await attemptEvents(fixture.stateRoot)).map(event => event.phase)).toEqual(['prepared'])
     expect(await stateFiles(fixture.stateRoot, 'claims')).toEqual([])
     expect(await activityEvents(fixture.stateRoot)).toEqual([])
+  })
+
+  it('detects a third digest after final validation without overwriting it', async () => {
+    const fixture = await setup()
+    const thirdBytes = `${fixture.originalBytes}\n`
+
+    await expect(apply({
+      stateRoot: fixture.stateRoot, promotionId: 'promotion-apply', repoRoot: fixture.repoRoot,
+    }, {
+      afterBoundary: async boundary => {
+        if (boundary === 'after-target-digest-validation') await writeFile(fixture.targetFile, thirdBytes)
+      },
+    })).rejects.toMatchObject({
+      code: 'APPLY_WRITE_CONFLICT', retryable: false,
+      details: { observed_digest: digestBytes(thirdBytes) },
+    })
+    expect(await readFile(fixture.targetFile, 'utf8')).toBe(thirdBytes)
+  })
+
+  it('rejects a new-case collision introduced in the other suite after preparation', async () => {
+    const fixture = await setup({ kind: 'new' })
+    const otherFile = join(fixture.repoRoot, targetFor('phase45'))
+    const other = JSON.parse(await readFile(otherFile, 'utf8'))
+    const collidedBytes = stableStringify({
+      ...other,
+      cases: [...other.cases, definition(fixture.proposed.case_id, 'concurrent collision')],
+    })
+
+    await expect(apply({
+      stateRoot: fixture.stateRoot, promotionId: 'promotion-apply', repoRoot: fixture.repoRoot,
+    }, {
+      afterBoundary: async boundary => {
+        if (boundary === 'before-target-replace') await writeFile(otherFile, collidedBytes)
+      },
+    })).rejects.toMatchObject({ code: 'APPLY_WRITE_CONFLICT' })
+    expect(await readFile(otherFile, 'utf8')).toBe(collidedBytes)
+    expect(await readFile(fixture.targetFile, 'utf8')).toBe(fixture.originalBytes)
   })
 
   it('skips a second target replacement when recovery observes the intended digest', async () => {

@@ -65,7 +65,11 @@ export const createEvaluationLifecycleController = ({
   }
   const beginLifecycleOpen = () => {
     lifecycleOpenRequest?.abortController.abort()
-    const request = { abortController: createAbortController(), modalStack: getState().modalStack }
+    const request = {
+      abortController: createAbortController(),
+      modalStack: getState().modalStack,
+      view: getState().view,
+    }
     lifecycleOpenRequest = request
     return request
   }
@@ -75,6 +79,7 @@ export const createEvaluationLifecycleController = ({
   }
   const ownsLifecycleOpen = request => lifecycleOpenRequest === request
     && getState().modalStack === request.modalStack
+    && getState().view === request.view
   const openLifecycle = (request, trigger, modal) => {
     if (!ownsLifecycleOpen(request)) return false
     lifecycleOpenRequest = null

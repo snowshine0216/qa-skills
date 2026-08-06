@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { execFile } from 'node:child_process'
 import { constants } from 'node:fs'
-import { link, lstat, open, realpath, unlink } from 'node:fs/promises'
+import { link, lstat, open, realpath, rename } from 'node:fs/promises'
 import { hostname } from 'node:os'
 import { join, resolve } from 'node:path'
 import { promisify } from 'node:util'
@@ -69,11 +69,32 @@ const publish = async (path, owner, gitDir) => {
   } finally { await removeDurable(temporary) }
 }
 
-const removeOwned = async (path, token, gitDir) => {
+const restoreDisplaced = async (retired, path, gitDir) => {
+  try {
+    await link(retired, path)
+    await syncDirectory(gitDir)
+    await removeDurable(retired)
+    return false
+  } catch (error) {
+    if (error.code === 'EEXIST') {
+      throw persistenceFailure('Worktree mutation fence changed during owned removal')
+    }
+    throw error
+  }
+}
+
+const removeOwned = async (path, token, gitDir, afterOwnerRead = async () => {}) => {
   const current = await readOwner(path)
   if (current?.token !== token) return false
-  await unlink(path)
-  await syncDirectory(gitDir)
+  await afterOwnerRead(Object.freeze({ path, token, owner: current }))
+  const retired = join(gitDir, `.index.lock.${token}.${randomUUID()}.retired`)
+  try { await rename(path, retired) } catch (error) {
+    if (error.code === 'ENOENT') return false
+    throw persistenceFailure('Unable to retire the owned worktree mutation fence')
+  }
+  const moved = await readOwner(retired)
+  if (moved?.token !== token) return restoreDisplaced(retired, path, gitDir)
+  await removeDurable(retired)
   return true
 }
 
@@ -87,7 +108,7 @@ const staleOwner = async (owner, localHost, readStart, isAlive) => {
 export const createEvaluationPromotionWorktreeFence = async ({ targetIdentity, attemptId }, {
   host = hostname(), pid = process.pid, processStart: ownStart,
   readProcessStart = processStart, processIsAlive: isAlive = processIsAlive,
-  now = () => new Date().toISOString(), token = randomUUID,
+  now = () => new Date().toISOString(), token = randomUUID, afterOwnerRead = async () => {},
 } = {}) => {
   const path = join(targetIdentity.gitDir, 'index.lock')
   const started = ownStart ?? await processStart(pid)
@@ -105,14 +126,14 @@ export const createEvaluationPromotionWorktreeFence = async ({ targetIdentity, a
           assertOwned: async () => {
             if ((await readOwner(path))?.token !== owner.token) throw persistenceFailure('Worktree mutation fence ownership changed')
           },
-          release: () => removeOwned(path, owner.token, targetIdentity.gitDir),
+          release: () => removeOwned(path, owner.token, targetIdentity.gitDir, afterOwnerRead),
         })
       } catch (error) {
         if (error.code !== 'EEXIST') throw error instanceof EvaluationPromotionApplyError
           ? error : persistenceFailure('Unable to acquire the worktree mutation fence')
         const current = await readOwner(path)
         if (!await staleOwner(current, host, readProcessStart, isAlive)) throw busy(attemptId)
-        if (!await removeOwned(path, current.token, targetIdentity.gitDir)) continue
+        if (!await removeOwned(path, current.token, targetIdentity.gitDir, afterOwnerRead)) continue
       }
     }
     throw busy(attemptId)
