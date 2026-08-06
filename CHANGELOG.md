@@ -1,3 +1,9 @@
+## [0.16.35.0] - 2026-08-06
+
+### Fixed
+
+- **All-release Confluence sync discovery.** Default all-source runs now enumerate every release folder beneath every configured root, freeze deterministic child targets, preserve exact single-release sync, and fail closed with typed diagnostics for inaccessible roots or release-key collisions.
+
 ## [0.16.34.0] - 2026-08-06
 
 ### Fixed

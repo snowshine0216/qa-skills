@@ -4,6 +4,8 @@ import { createSyncRunStore } from './syncRunStore.mjs'
 
 const activeStatuses = new Set(['queued', 'running'])
 const configuredKey = input => `${input.source_id}/${input.release}`
+const targetKey = child => child.target_key ?? configuredKey(child)
+const childSortKey = child => `${child.source_id}/${child.release}/${targetKey(child)}`
 const phaseDefinitions = [
   ['S1', 'Freeze scope'], ['S2', 'Mirror evidence'], ['S3', 'Convert and diagnose'],
   ['S4', 'Derive candidates'], ['S5', 'Index and finalize'],
@@ -28,6 +30,13 @@ const appendAttempt = (run, mode, at) => {
   const attempt = { attempt_id: createAttemptId(run.run_id, run.attempts.length + 1), mode, status: 'queued', started_at: at, ended_at: null }
   return { ...run, attempts: [...run.attempts, attempt], status: 'queued', error: null, updated_at: at }
 }
+
+const freezeChildren = children => Object.freeze([...children].map(child => Object.freeze({ ...child })))
+const deterministicChildren = children => freezeChildren([...children].sort((left, right) => childSortKey(left).localeCompare(childSortKey(right))).map(child => ({
+  ...child,
+  target_key: targetKey(child),
+  runDir: child.runDir ?? child.run_dir ?? null,
+})))
 
 const finishAttempt = (run, status, at, error = null) => ({
   ...run, status, error, updated_at: at,
@@ -60,7 +69,7 @@ const createExecutor = ({ store, adapter, persist, timestamp }) => async (initia
       const phases = patch.phase_id ? updatePhase(live.phases, patch) : live.phases
       await persist({ ...live, ...patch, phases, status: 'running', updated_at: timestamp() }, 'phase-progress', patch)
     }
-    const result = await adapter({ ...current, mode, runDir: `${store.syncRoot}/runs/${current.run_id}`, operationLease: lease, update })
+    const result = await adapter.start({ ...current, mode, runDir: `${store.syncRoot}/runs/${current.run_id}`, operationLease: lease, update })
     const live = await get(initial.run_id)
     const terminal = result.status ?? 'awaiting-review'
     const finished = { ...live, ...result, phases: closeVisitedPhases(live.phases) }
@@ -110,9 +119,16 @@ export async function createSyncRunRegistry({ roots, configured, adapter, operat
   const store = await createSyncRunStore(roots.syncRoot)
   const lock = operationLock ?? createSyncOperationLock({ syncRoot: roots.syncRoot })
   const executions = new Set()
+  let allSyncActive = false
   const timestamp = () => now().toISOString()
   const persist = createPersistence({ store, journal })
-  const execute = createExecutor({ store, adapter, persist, timestamp })
+  const boundary = typeof adapter === 'function'
+    ? { start: adapter, discover: async ({ configured: sources }) => deterministicChildren(sources) }
+    : {
+        start: adapter.start,
+        discover: adapter.discover ?? (async ({ configured: sources }) => deterministicChildren(sources)),
+      }
+  const execute = createExecutor({ store, adapter: boundary, persist, timestamp })
   const start = createStarter({
     allowed: new Set(configured.map(configuredKey)), identity, now, lock, store,
     persist, execute, executions, timestamp,
@@ -127,7 +143,7 @@ export async function createSyncRunRegistry({ roots, configured, adapter, operat
   }
   const restart = async (runId, mode) => {
     const run = await get(runId)
-    if (activeStatuses.has(run.status)) throw new Error('Sync run is already active')
+    if (activeStatuses.has(run.status)) throw new Error('An active sync already exists')
     return launch(run, mode)
   }
   const list = () => listWithLatest(store)
@@ -154,7 +170,7 @@ export async function createSyncRunRegistry({ roots, configured, adapter, operat
           const percent = Math.min(99, Math.floor(((index + ((patch.percent ?? 0) / 100)) / initial.children.length) * 100))
           await persist({ ...live, ...patch, percent, phases: patch.phase_id ? updatePhase(live.phases, patch) : live.phases, status: 'running', updated_at: timestamp() }, 'phase-progress', { ...patch, percent, source_id: child.source_id })
         }
-        const result = await adapter({ ...child, run_id: initial.run_id, runDir: `${store.syncRoot}/runs/${initial.run_id}/children/${child.source_id}`, operationLease: lease, mode: 'start', update })
+        const result = await boundary.start({ ...child, run_id: initial.run_id, runDir: `${store.syncRoot}/runs/${initial.run_id}/children/${child.target_key}`, operationLease: lease, mode: 'start', update })
         results.push({ child, result })
         const live = await get(initial.run_id)
         await persist({ ...live, completed_sources: index + 1, updated_at: timestamp() }, 'source-completed', { source_id: child.source_id, status: result.status })
@@ -174,23 +190,33 @@ export async function createSyncRunRegistry({ roots, configured, adapter, operat
   }
   const startAll = async input => {
     if (input?.scope !== 'all-configured-sources' || Object.keys(input).length !== 1) throw new Error('Sync scope must be all-configured-sources')
+    if (allSyncActive) throw new Error('An active sync already exists')
+    allSyncActive = true
     const runId = identity({ sourceId: 'all-configured-sources', release: 'all', now })
-    const lease = await lock.acquire({ runId, mode: 'start-all' })
+    const lease = await lock.acquire({ runId: 'all-configured-sources', mode: 'start-all' })
     try {
+      const active = (await list()).find(run => run.scope === input.scope && activeStatuses.has(run.status))
+      if (active) throw new Error('An active sync already exists')
+      const discovered = await boundary.discover({ configured, scope: input.scope, now })
+      const children = deterministicChildren(discovered)
       const prior = (await list()).find(run => run.scope === input.scope)
       await store.reserve(runId)
       const created = timestamp()
       const base = {
         schema_version: 3, run_id: runId, scope: input.scope, source_id: 'all-configured-sources', release: 'all',
-        children: configured.map(child => ({ ...child })), status: 'queued', phases: initialPhases(), attempts: [],
+        children, status: 'queued', phases: initialPhases(), attempts: [],
         items: [], blockers: [], artifacts: [], previous_run_id: prior?.run_id ?? null,
-        completed_sources: 0, total_sources: configured.length, percent: 0, created_at: created, updated_at: created,
+        completed_sources: 0, total_sources: children.length, percent: 0, created_at: created, updated_at: created,
       }
       const attempted = appendAttempt(base, 'start-all', created)
       await persist(attempted, 'run-created', { mode: 'start-all', scope: input.scope })
-      track(executions, executeAll(attempted, lease))
+      track(executions, executeAll(attempted, lease).finally(() => { allSyncActive = false }))
       return attempted
-    } catch (error) { await lease.release(); throw error }
+    } catch (error) {
+      allSyncActive = false
+      await lease.release()
+      throw error
+    }
   }
   return {
     start, startAll, scanAll, get, list, waitForIdle, syncRoot: store.syncRoot,

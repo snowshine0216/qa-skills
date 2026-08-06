@@ -20,7 +20,7 @@ import { appendFeedback, readFeedback } from './lib/feedbackStore.mjs'
 import { createFeedbackRequestStore } from './lib/feedbackRequestStore.mjs'
 import { readRelease } from './lib/releaseReader.mjs'
 import { retrieveInventory } from './lib/retrievalLab.mjs'
-import { createCliSyncAdapter, createFixtureSyncAdapter } from './lib/syncRunAdapter.mjs'
+import { createCliSyncAdapter, createDiscoveryAdapter, createFixtureSyncAdapter } from './lib/syncRunAdapter.mjs'
 import { createSyncOperationLock } from './lib/syncOperationLock.mjs'
 import { createSyncRunRegistry } from './lib/syncRunRegistry.mjs'
 import { buildSummary, publicArtifact } from './lib/viewModels.mjs'
@@ -81,7 +81,9 @@ async function createContext({
 }) {
   const config = JSON.parse(await readFile(join(roots.configRoot, 'confluence-sources.json'), 'utf8'))
   const configured = config.sources.map(source => ({ source_id: source.id, release: source.pilot_release }))
-  const adapter = syncMode === 'fixture' ? createFixtureSyncAdapter() : createCliSyncAdapter({ roots })
+  const adapter = syncMode === 'fixture'
+    ? { start: createFixtureSyncAdapter(), discover: createDiscoveryAdapter({ configured }) }
+    : createCliSyncAdapter({ roots, sources: config.sources })
   const evaluationAdapter = evaluationJobOptions.adapter
     ?? (syncMode === 'fixture' ? createFixtureEvaluationAdapter() : createCliEvaluationAdapter(roots))
   const operationLock = createSyncOperationLock({ syncRoot: roots.stateRoot })
@@ -329,7 +331,14 @@ async function handler(request, response, context) {
     if (error instanceof EvaluationError) return json(response, error.statusCode, evaluationErrorEnvelope(error))
     const missing = /^(Unknown (artifact|reference|release|review bundle|sync run|Golden Plan case)|Unknown evaluation (run|job|case|artifact) ")/i.test(error.message)
     const status = /(active sync|request ID conflict)/i.test(error.message) ? 409 : missing ? 404 : 400
-    json(response, status, { error: error.message })
+    json(response, status, {
+      error: error.message,
+      ...(error.code ? {
+        code: error.code,
+        ...(error.details ? { details: error.details } : {}),
+        ...(error.diagnostics ? { diagnostics: error.diagnostics } : {}),
+      } : {}),
+    })
   }
 }
 

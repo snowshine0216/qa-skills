@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { randomUUID } from 'node:crypto'
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -9,6 +9,31 @@ import { createDashboardRoots } from '../lib/dashboardRoots.mjs'
 import { definitionDigest } from '../../../skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/lib/evaluationCaseDefinition.mjs'
 import { createFixtureEvaluationAdapter } from '../lib/evalRunAdapter.mjs'
 import { createEvaluationPromotionApplyAttempt } from '../../../skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/lib/evaluationPromotionApplyAttempt.mjs'
+
+const cliAdapterState = vi.hoisted(() => ({ createArgs: [], discoveries: [], starts: [] }))
+
+vi.mock('../lib/syncRunAdapter.mjs', async importOriginal => {
+  const actual = await importOriginal()
+  return {
+    ...actual,
+    createCliSyncAdapter: vi.fn(args => {
+      cliAdapterState.createArgs.push(args)
+      return {
+        discover: async () => {
+          cliAdapterState.discoveries.push(true)
+          return [
+            { source_id: 'cqt-feature-qa', release: '26.07', target_key: 'cqt-feature-qa::26.07', page_id: 'release-2607', title: '26.07' },
+            { source_id: 'cqt-feature-qa', release: '26.08', target_key: 'cqt-feature-qa::26.08', page_id: 'release-2608', title: '26.08' },
+          ]
+        },
+        start: async input => {
+          cliAdapterState.starts.push(input)
+          return { status: 'awaiting-review', items: [] }
+        },
+      }
+    }),
+  }
+})
 
 const repoRoot = resolve(import.meta.dirname, '..', '..', '..')
 let server
@@ -28,6 +53,11 @@ beforeAll(async () => {
 afterAll(async () => {
   await new Promise(resolveClose => server.close(resolveClose))
   rmSync(stateRoot, { recursive: true, force: true })
+})
+afterEach(() => {
+  cliAdapterState.createArgs.splice(0)
+  cliAdapterState.discoveries.splice(0)
+  cliAdapterState.starts.splice(0)
 })
 
 const json = async (path, options) => {
@@ -305,6 +335,42 @@ describe('knowledge dashboard API', () => {
     const duplicate = await json('/api/sync-runs', { method: 'POST', headers, body: JSON.stringify({ scope: 'all-configured-sources' }) })
     expect(duplicate.response.status).toBe(409)
     await expect.poll(async () => (await json(`/api/sync-runs/${start.body.run_id}`)).body.status).not.toBe('running')
+  })
+
+  it('passes full configured sources to production discovery and keeps the POST scope exact', async () => {
+    const isolatedRoot = mkdtempSync(join(tmpdir(), 'knowledge-dashboard-cli-discovery-'))
+    const roots = Object.freeze({
+      ...createDashboardRoots({ codeRoot: repoRoot, mainRoot: repoRoot }),
+      stateRoot: join(isolatedRoot, 'state'), syncRoot: join(isolatedRoot, 'sync'),
+      evaluationRoot: join(isolatedRoot, 'evaluation'),
+    })
+    const isolated = await startServer({ testRoots: roots, port: 0, syncMode: 'cli' })
+    const isolatedUrl = `http://127.0.0.1:${isolated.address().port}`
+    const headers = { 'content-type': 'application/json', origin: isolatedUrl }
+    try {
+      const started = await (async () => {
+        const response = await fetch(`${isolatedUrl}/api/sync-runs`, {
+          method: 'POST', headers, body: JSON.stringify({ scope: 'all-configured-sources' }),
+        })
+        return { response, body: await response.json() }
+      })()
+
+      expect(started.response.status).toBe(202)
+      expect(started.body.children).toEqual([
+        expect.objectContaining({ source_id: 'cqt-feature-qa', release: '26.07', page_id: 'release-2607', title: '26.07', target_key: 'cqt-feature-qa::26.07' }),
+        expect.objectContaining({ source_id: 'cqt-feature-qa', release: '26.08', page_id: 'release-2608', title: '26.08', target_key: 'cqt-feature-qa::26.08' }),
+      ])
+      expect(cliAdapterState.discoveries).toHaveLength(1)
+      expect(cliAdapterState.createArgs).toEqual([{
+        roots,
+        sources: [expect.objectContaining({
+          id: 'cqt-feature-qa', root_page_id: '4895441192', release_folder_pattern: expect.any(String),
+        })],
+      }])
+    } finally {
+      await new Promise(resolveClose => isolated.close(resolveClose))
+      rmSync(isolatedRoot, { recursive: true, force: true })
+    }
   })
 
   it('releases the operation lease before publishing terminal state', async () => {
