@@ -48,7 +48,7 @@ export const createDashboardJobsController = ({ api, getState, setState, draw, s
     const nextDiagnostics = [...(current.diagnostics ?? []).filter(diagnostic => !results.some(result => result.job === diagnostic.job)), ...diagnostics]
     const summary = values.summary ?? current.summary ?? null
     const releases = values.releases ?? (current.release ? { releases: [current.release] } : { releases: [] })
-    const promotions = values.evaluationPromotions?.promotions ?? current.evaluationPromotions ?? []
+    const promotions = values.evaluationPromotions ?? current.evaluationPromotions ?? []
     return {
       summary,
       release: releases.releases?.[0] ?? null,
@@ -106,7 +106,7 @@ export const createDashboardJobsController = ({ api, getState, setState, draw, s
       ...getState(), summary, release, artifacts: artifacts.artifacts, evalRuns: evalInventory.runs,
       evalState: evalInventory.state, evalDiagnostics: evalInventory.diagnostics, evaluationJobs: evaluationJobs.jobs,
       evaluationCatalog, evaluationDrafts: evaluationDrafts.drafts, evaluationReplays: evaluationReplays.jobs,
-      evaluationPromotions: evaluationPromotions.promotions, evaluationJob, retrievalRun: defaultEvalRun?.run_id ?? '', feedback: feedback.events,
+      evaluationPromotions, evaluationJob, retrievalRun: defaultEvalRun?.run_id ?? '', feedback: feedback.events,
       bundles: bundles.bundles, selectedBundle: bundles.bundles[0] ?? null, glossary,
       glossaryDraft: { action: 'insert', abbreviation: '', expansion: '', reason: '', expected_digest: glossary.digest },
       journey: journey.events, syncScan, page: release?.pages?.[0] ?? null, syncRuns: syncRuns.runs,
