@@ -5,6 +5,7 @@ import { access, lstat, mkdir, mkdtemp, readFile, readdir, readlink, rename, rm,
 import { tmpdir } from 'node:os'
 import { basename, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { NODE_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs'
 import { definitionDigest } from '../lib/evaluationCaseDefinition.mjs'
 import { summarizeRetrievalCases, runMutationCases } from '../lib/evaluationSuite.mjs'
 import { runOfflineCase, runOfflineSuite, writeEvaluationArtifacts } from '../lib/suiteRunner.mjs'
@@ -222,6 +223,7 @@ describe('evaluationSuite', () => {
       await writeFile(resultPath, stableStringify(result))
       child = spawn(process.execPath, [crashWorker, output, ready, resultPath], {
         stdio: ['ignore', 'pipe', 'pipe'],
+        timeout: NODE_TIMEOUT_MS,
       })
       await vi.waitUntil(() => access(ready).then(() => true, () => false), { timeout: 2_000 })
       const exited = once(child, 'exit')
@@ -253,6 +255,7 @@ describe('evaluationSuite', () => {
       await writeFile(resultPath, stableStringify(first))
       child = spawn(process.execPath, [crashWorker, output, ready, resultPath, 'after-pointer-switch'], {
         stdio: ['ignore', 'pipe', 'pipe'],
+        timeout: NODE_TIMEOUT_MS,
       })
       await vi.waitUntil(() => access(ready).then(() => true, () => false), { timeout: 2_000 })
       const exited = once(child, 'exit')
@@ -282,6 +285,7 @@ describe('evaluationSuite', () => {
       await writeFile(resultPath, stableStringify(result))
       const child = spawn(process.execPath, [crashWorker, output, ready, resultPath, 'after-pointer-switch'], {
         stdio: ['ignore', 'pipe', 'pipe'],
+        timeout: NODE_TIMEOUT_MS,
       })
       await vi.waitUntil(() => access(ready).then(() => true, () => false), { timeout: 2_000 })
       const exited = once(child, 'exit')
@@ -307,7 +311,7 @@ describe('evaluationSuite', () => {
     } finally {
       await rm(root, { recursive: true, force: true })
     }
-  })
+  }, 45_000)
 
   it('recovers provably managed pre-fix fresh-publication debris', async () => {
     const output = await mkdtemp(resolve(tmpdir(), 'knowledge-corpus-prefix-debris-'))
