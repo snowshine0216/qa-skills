@@ -38,14 +38,31 @@ const governed = Object.freeze({
 })
 const replay = (overrides = {}) => Object.freeze({
   run_id: 'eval-phase0-promotion',
+  request_id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
   definition_origin: 'draft',
+  case_id: draft.case_id,
   draft_id: draft.draft_id,
   suite: draft.target_suite,
   definition_digest: draft.definition_digest,
+  base_case_id: draft.base_case_id,
+  base_case_digest: draft.base_case_digest,
+  retry_of: null,
   status: 'completed',
   passed: true,
   result_digest: `sha256:${'a'.repeat(64)}`,
+  case_count: 1,
+  mutation_count: 0,
+  network_attempts: 0,
   ended_at: '2026-08-06T01:00:00.000Z',
+  ...overrides,
+})
+const replayForDraft = (record, overrides = {}) => replay({
+  case_id: record.case_id,
+  draft_id: record.draft_id,
+  suite: record.target_suite,
+  definition_digest: record.definition_digest,
+  base_case_id: record.base_case_id ?? null,
+  base_case_digest: record.base_case_digest ?? null,
   ...overrides,
 })
 
@@ -82,10 +99,7 @@ const setupPair = async (options = {}) => {
   const drafts = new Map([[draft.draft_id, draft], [secondDraft.draft_id, secondDraft]])
   const jobs = [
     replay(),
-    replay({
-      run_id: 'eval-phase0-promotion-second', draft_id: secondDraft.draft_id,
-      definition_digest: secondDraft.definition_digest,
-    }),
+    replayForDraft(secondDraft, { run_id: 'eval-phase0-promotion-second' }),
   ]
   const ids = ['promotion-a', 'promotion-b']
   const store = await createEvaluationPromotionStore({
@@ -121,25 +135,26 @@ describe('evaluation promotion semantic digest', () => {
     target_suite: draft.target_suite,
     replay_ids: ['eval-phase0-a', 'eval-phase0-b'],
     latest_replay: {
-      run_id: 'eval-phase0-b', passed: true,
+      run_id: 'eval-phase0-b', request_id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+      definition_origin: 'draft', case_id: draft.case_id, draft_id: draft.draft_id,
+      suite: draft.target_suite, definition_digest: draft.definition_digest,
+      base_case_id: draft.base_case_id, base_case_digest: draft.base_case_digest,
+      retry_of: null, status: 'completed', passed: true,
       result_digest: `sha256:${'a'.repeat(64)}`, ended_at: '2026-08-06T01:00:00.000Z',
+      case_count: 1, mutation_count: 0, network_attempts: 0,
     },
     definition_delta: { kind: 'edit', current: baseDefinition, proposed: proposedDefinition },
     actor: 'author-a',
     created_at: '2026-08-06T02:00:00.000Z',
   })
 
-  it('hashes only the approved semantic promotion projection', () => {
+  it('binds the complete latest replay snapshot while excluding transport metadata', () => {
     const transportVariant = {
       ...semanticPacket,
       promotion_id: 'promotion-transport-b',
       request_id: '22222222-2222-4222-8222-222222222222',
       actor: 'author-b',
       created_at: '2026-08-06T03:00:00.000Z',
-      latest_replay: {
-        ...semanticPacket.latest_replay, passed: false,
-        result_digest: `sha256:${'b'.repeat(64)}`, ended_at: '2026-08-06T04:00:00.000Z',
-      },
     }
 
     expect(promotionSemanticProjection(semanticPacket)).toEqual({
@@ -149,9 +164,14 @@ describe('evaluation promotion semantic digest', () => {
       base_case_digest: draft.base_case_digest,
       target_suite: draft.target_suite,
       replay_ids: semanticPacket.replay_ids,
+      latest_replay: semanticPacket.latest_replay,
       definition_delta: semanticPacket.definition_delta,
     })
     expect(promotionDigest(transportVariant)).toBe(promotionDigest(semanticPacket))
+    expect(promotionDigest({
+      ...semanticPacket,
+      latest_replay: { ...semanticPacket.latest_replay, passed: false },
+    })).not.toBe(promotionDigest(semanticPacket))
   })
 
   it.each([
@@ -169,7 +189,7 @@ describe('evaluation promotion semantic digest', () => {
     expect(promotionDigest(mutate(semanticPacket))).not.toBe(promotionDigest(semanticPacket))
   })
 
-  it('validates a persisted packet with changed transport and audit metadata against the semantic digest', () => {
+  it('validates changed transport metadata against the semantic digest', () => {
     const promotion_digest = promotionDigest(semanticPacket)
     const variant = {
       ...semanticPacket,
@@ -177,18 +197,71 @@ describe('evaluation promotion semantic digest', () => {
       request_id: '33333333-3333-4333-8333-333333333333',
       actor: 'author-c',
       created_at: '2026-08-06T05:00:00.000Z',
-      latest_replay: {
-        ...semanticPacket.latest_replay, passed: false,
-        result_digest: `sha256:${'e'.repeat(64)}`, ended_at: '2026-08-06T06:00:00.000Z',
-      },
       promotion_digest,
     }
 
     expect(validatePromotionPacket(variant)).toBe(variant)
   })
+
+  it('rejects recomputed packet digests whose replay identity does not bind to the promotion', () => {
+    const changed = {
+      ...semanticPacket,
+      latest_replay: { ...semanticPacket.latest_replay, draft_id: 'draft-other' },
+    }
+    const packet = { ...changed, promotion_digest: promotionDigest(changed) }
+
+    expect(() => validatePromotionPacket(packet)).toThrow(/replay evidence.*identity/i)
+  })
+
+  it('rejects a recomputed digest whose replay run ID contradicts its trusted suite', () => {
+    const runId = 'eval-phase45-cross-suite'
+    const changed = {
+      ...semanticPacket,
+      replay_ids: ['eval-phase0-a', runId],
+      latest_replay: { ...semanticPacket.latest_replay, run_id: runId },
+    }
+    const packet = { ...changed, promotion_digest: promotionDigest(changed) }
+
+    expect(() => validatePromotionPacket(packet)).toThrow(/replay evidence.*identity/i)
+  })
+
+  it.each([
+    ['missing request ID', replay => {
+      const { request_id: _requestId, ...rest } = replay
+      return rest
+    }],
+    ['unexpected field', replay => ({ ...replay, injected: true })],
+    ['invalid run ID', replay => ({ ...replay, run_id: '../escape' })],
+    ['invalid request ID', replay => ({ ...replay, request_id: 'not-a-uuid' })],
+    ['non-completed status', replay => ({ ...replay, status: 'failed' })],
+    ['non-boolean pass result', replay => ({ ...replay, passed: 'true' })],
+    ['invalid result digest', replay => ({ ...replay, result_digest: 'sha256:nope' })],
+    ['invalid case count', replay => ({ ...replay, case_count: 2 })],
+    ['invalid mutation count', replay => ({ ...replay, mutation_count: -1 })],
+    ['invalid network-attempt count', replay => ({ ...replay, network_attempts: -1 })],
+    ['missing end time', replay => ({ ...replay, ended_at: '' })],
+    ['invalid retry identity', replay => ({ ...replay, retry_of: '../escape' })],
+  ])('rejects a recomputed digest with %s in the complete replay snapshot', (_label, mutate) => {
+    const changed = { ...semanticPacket, latest_replay: mutate(semanticPacket.latest_replay) }
+    const packet = { ...changed, promotion_digest: promotionDigest(changed) }
+
+    expect(() => validatePromotionPacket(packet)).toThrow(/replay evidence/i)
+  })
 })
 
 describe('evaluation promotion eligibility', () => {
+  it('rejects a superseded draft at proposal time', async () => {
+    const { store } = await setup({ draftRecord: { ...draft, is_latest: false } })
+
+    await expect(store.create(draft.draft_id, {
+      request_id: randomUUID(), actor: 'promotion-author',
+    })).rejects.toMatchObject({
+      code: 'DRAFT_SUPERSESSION_STALE', statusCode: 409,
+      details: { draft_id: draft.draft_id },
+    })
+    expect(await store.list()).toEqual([])
+  })
+
   it('requires a completed draft replay with the trusted suite and definition digest', async () => {
     const { store } = await setup({ jobs: [
       replay({ status: 'failed' }),
@@ -230,7 +303,15 @@ describe('evaluation promotion eligibility', () => {
       promotion: {
         promotion_id: 'promotion-001', draft_id: draft.draft_id,
         target_suite: 'phase0', definition_digest: proposedDigest,
-        replay_ids: ['eval-phase0-promotion'], latest_replay: { passed },
+        replay_ids: ['eval-phase0-promotion'], latest_replay: {
+          run_id: 'eval-phase0-promotion', request_id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+          definition_origin: 'draft', case_id: draft.case_id, draft_id: draft.draft_id,
+          suite: 'phase0', definition_digest: proposedDigest,
+          base_case_id: draft.base_case_id, base_case_digest: draft.base_case_digest,
+          retry_of: null, status: 'completed', passed,
+          result_digest: `sha256:${'a'.repeat(64)}`, ended_at: '2026-08-06T01:00:00.000Z',
+          case_count: 1, mutation_count: 0, network_attempts: 0,
+        },
         status: 'proposed', application_state: 'not-enabled',
       },
     })
@@ -300,7 +381,7 @@ describe('evaluation promotion eligibility', () => {
     const { store } = await setup({
       draftRecord: newDraft,
       cases: [collision],
-      jobs: [replay({ suite: newDraft.target_suite, definition_digest: newDraft.definition_digest })],
+      jobs: [replayForDraft(newDraft)],
     })
 
     await expect(store.create(newDraft.draft_id, {
@@ -428,6 +509,27 @@ describe('evaluation promotion terminal decisions', () => {
     ...overrides,
   })
 
+  it('rejects a decision when the proposed draft was superseded after proposal', async () => {
+    let currentDraft = draft
+    const { root, store } = await setup({ options: {
+      drafts: { get: async () => currentDraft },
+    } })
+    const { promotion } = await store.create(draft.draft_id, {
+      request_id: randomUUID(), actor: 'promotion-author',
+    })
+    currentDraft = { ...draft, is_latest: false }
+
+    await expect(store.decide(promotion.promotion_id, decisionBody(promotion)))
+      .rejects.toMatchObject({
+        code: 'DRAFT_SUPERSESSION_STALE', statusCode: 409,
+        details: { draft_id: draft.draft_id },
+      })
+    await expect(readFile(join(
+      root, 'state', 'evaluation-promotions', 'decisions', `${promotion.promotion_id}.jsonl`,
+    ))).rejects.toMatchObject({ code: 'ENOENT' })
+    expect((await store.get(promotion.promotion_id)).status).toBe('proposed')
+  })
+
   it('approves as pending_apply with one append-only decision and zero governed mutation', async () => {
     const { root, store } = await setup()
     const governedPath = join(root, 'governed.json')
@@ -549,7 +651,7 @@ describe('evaluation promotion terminal decisions', () => {
     let cases = []
     const { store } = await setup({
       draftRecord: newDraft,
-      jobs: [replay({ suite: newDraft.target_suite, definition_digest: newDraft.definition_digest })],
+      jobs: [replayForDraft(newDraft)],
       options: { catalog: { list: async () => ({ cases }) } },
     })
     const { promotion } = await store.create(newDraft.draft_id, {
@@ -872,10 +974,7 @@ describe('evaluation promotion global request recovery', () => {
       catalog: { list: async () => ({ cases: [governed] }) },
       replays: { list: async () => [
         replay(),
-        replay({
-          run_id: 'eval-phase0-promotion-second', draft_id: secondDraft.draft_id,
-          definition_digest: secondDraft.definition_digest,
-        }),
+        replayForDraft(secondDraft, { run_id: 'eval-phase0-promotion-second' }),
       ] },
       identity: () => 'promotion-b',
       now: () => '2026-08-06T02:00:00.000Z',

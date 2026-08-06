@@ -45,8 +45,16 @@ export const assertDraftDigest = draft => {
   if (draft.schema_version !== 2 || currentDigest !== draft.definition_digest) throw staleDraft(draft, currentDigest)
 }
 
+const assertLatestDraft = draft => {
+  if (draft.is_latest === true) return
+  throw new EvaluationError('DRAFT_SUPERSESSION_STALE', `Evaluation draft "${draft.draft_id}" is not the latest revision`, {
+    statusCode: 409, details: { draft_id: draft.draft_id },
+  })
+}
+
 export const assertDraftMatchesPacket = (draft, packet) => {
   assertDraftDigest(draft)
+  assertLatestDraft(draft)
   if (draft.definition_digest !== packet.definition_digest
     || draft.target_suite !== packet.target_suite || draft.case_id !== packet.case_id) {
     throw staleDraft({ ...draft, definition_digest: packet.definition_digest }, draft.definition_digest)
@@ -55,6 +63,7 @@ export const assertDraftMatchesPacket = (draft, packet) => {
 
 export const assertDraftBinding = (draft, expected) => {
   assertDraftDigest(draft)
+  assertLatestDraft(draft)
   if (draft.definition_digest !== expected.definition_digest
     || draft.target_suite !== expected.target_suite || draft.case_id !== expected.case_id) {
     throw staleDraft({ ...draft, definition_digest: expected.definition_digest }, draft.definition_digest)

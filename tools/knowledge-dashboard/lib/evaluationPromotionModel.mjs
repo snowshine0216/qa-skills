@@ -78,12 +78,33 @@ export const promotionSemanticProjection = packet => Object.freeze({
   } : {}),
   target_suite: packet.target_suite,
   replay_ids: Object.freeze([...(packet.replay_ids ?? [])]),
+  latest_replay: packet.latest_replay,
   definition_delta: packet.definition_delta,
 })
 
 export const promotionDigest = packet => `sha256:${createHash('sha256')
   .update(stableStringify(promotionSemanticProjection(packet))).digest('hex')}`
 export const decisionDigest = decision => `sha256:${createHash('sha256').update(stable(decision)).digest('hex')}`
+
+const replaySnapshot = replay => Object.freeze({
+  run_id: replay.run_id,
+  request_id: replay.request_id,
+  definition_origin: replay.definition_origin,
+  case_id: replay.case_id,
+  draft_id: replay.draft_id,
+  suite: replay.suite,
+  definition_digest: replay.definition_digest,
+  base_case_id: replay.base_case_id ?? null,
+  base_case_digest: replay.base_case_digest ?? null,
+  retry_of: replay.retry_of ?? null,
+  status: replay.status,
+  passed: replay.passed,
+  result_digest: replay.result_digest,
+  case_count: replay.case_count,
+  mutation_count: replay.mutation_count,
+  network_attempts: replay.network_attempts,
+  ended_at: replay.ended_at,
+})
 
 export const createPromotionPacket = ({ promotionId, request, draft, replays, governed, createdAt }) => {
   const latest = replays.toSorted((left, right) => `${left.ended_at ?? ''}\u0000${left.run_id}`
@@ -101,12 +122,7 @@ export const createPromotionPacket = ({ promotionId, request, draft, replays, go
     } : {}),
     target_suite: draft.target_suite,
     replay_ids: Object.freeze(replays.map(item => item.run_id).toSorted()),
-    latest_replay: Object.freeze({
-      run_id: latest.run_id,
-      passed: latest.passed,
-      result_digest: latest.result_digest,
-      ended_at: latest.ended_at,
-    }),
+    latest_replay: replaySnapshot(latest),
     definition_delta: Object.freeze({
       kind: draft.kind,
       current: governed?.definition ?? null,
