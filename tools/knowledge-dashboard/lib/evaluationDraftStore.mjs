@@ -13,7 +13,7 @@ import {
 import { validateDraftGraph, validatePersistedDraftRecord } from './evaluationDraftPersistence.mjs'
 import { ensureDraftRoot, readDraftFiles, writeExclusive } from './evaluationDraftIo.mjs'
 import { EvaluationError } from './evaluationErrors.mjs'
-import { createProcessMutex } from './processMutex.mjs'
+import { createProcessMutex } from '../../../lib/processMutex.mjs'
 
 const exists = async path => {
   try { await readFile(path); return true } catch (error) { if (error.code === 'ENOENT') return false; throw error }

@@ -7,7 +7,7 @@ export const expectedKnowledgeOpsIds = Object.freeze([
   'PW-A11Y-001', 'PW-A11Y-002', 'PW-A11Y-003', 'PW-A11Y-004', 'PW-ACT-001',
   'PW-DETAIL-001', 'PW-DETAIL-002', 'PW-DETAIL-003', 'PW-DETAIL-004', 'PW-DETAIL-005',
   'PW-DIAG-001', 'PW-ERR-001', 'PW-ERR-002',
-  ...Array.from({ length: 14 }, (_, index) => `PW-EVAL-${String(index + 1).padStart(3, '0')}`),
+  ...Array.from({ length: 21 }, (_, index) => `PW-EVAL-${String(index + 1).padStart(3, '0')}`),
   'PW-FEED-001', 'PW-FEED-002', 'PW-FEED-003', 'PW-FEED-INV-001', 'PW-FEED-INV-002',
   'PW-HELP-001', 'PW-HELP-002',
   ...Array.from({ length: 7 }, (_, index) => `PW-INV-${String(index + 1).padStart(3, '0')}`),

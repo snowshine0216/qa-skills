@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 import { appendDurableJsonl, readDurableJsonl, syncExistingDurableJsonl } from './durableJsonl.mjs'
-import { createProcessMutex } from './processMutex.mjs'
+import { createProcessMutex } from '../../../lib/processMutex.mjs'
 
 const eventsPath = root => join(root, 'feedback-events.jsonl')
 const hash = value => `sha256:${createHash('sha256').update(value).digest('hex')}`

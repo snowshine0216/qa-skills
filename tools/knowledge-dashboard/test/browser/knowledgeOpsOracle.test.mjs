@@ -44,6 +44,30 @@ const renderArtifact = (value, modal = {}) => renderModal({
   modalStack: [{ id: 'artifact', artifact: value, feedbackNote: '', feedbackError: '', ...modal }],
 })
 
+const digest = character => `sha256:${character.repeat(64)}`
+const governedCase = Object.freeze({
+  case_id: 'XF-lifecycle', suite: 'phase45', definition_digest: digest('a'), query: 'governed query',
+  expected_result: 'governed result', dataset: 'knowledge/cross-functional/', cutoff: 10,
+  gates: { recall: 1, precision: 1, ndcg: 1 }, snapshots: {},
+  required_positive_references: [], hard_negative_references: [],
+  json_reference: { reference_id: 'ref:evaluation', label: 'evaluation/phase45.json' },
+})
+const draft = Object.freeze({
+  schema_version: 2, draft_id: 'draft-xf-lifecycle', kind: 'edit', case_id: governedCase.case_id,
+  target_suite: 'phase45', definition_digest: digest('b'), enabled: false,
+  application_state: 'not-enabled', completeness: 'complete', definition: {},
+})
+const replay = Object.freeze({
+  run_id: 'eval-phase45-draft-001', definition_origin: 'draft', draft_id: draft.draft_id,
+  suite: 'phase45', definition_digest: draft.definition_digest, status: 'completed', passed: false,
+})
+const lifecycleModal = overrides => renderModal({
+  modalStack: [{
+    id: 'evaluation-lifecycle', dossier: governedCase, drafts: [], replays: [], promotions: [],
+    ...overrides,
+  }],
+})
+
 describe('artifact detail rendering oracle', () => {
   test('opens on the exact focused tab set without Summary', () => {
     const html = renderArtifact(artifact())
@@ -106,5 +130,85 @@ describe('artifact detail rendering oracle', () => {
     expect(html).toContain('staging/missing.md')
     expect(html).toContain('&lt;script&gt;alert(1)&lt;/script&gt;')
     expect(html).not.toContain('<script>alert(1)</script>')
+  })
+})
+
+describe('evaluation lifecycle rendering oracle', () => {
+  test('separates governed identity, replay, and inactive draft editing without Summary', () => {
+    const html = lifecycleModal({ drafts: [draft] })
+
+    expect(html).toContain('Governed definition')
+    expect(html).toContain('Replay governed case')
+    expect(html).toContain('Inactive draft revisions')
+    expect(html).toContain('Edit as draft')
+    expect(html).toContain('class="compound-action"')
+    expect(html).not.toContain('>Summary<')
+    expect(html).not.toContain('Golden')
+  })
+
+  test('renders persisted replay provenance and accepts pass or fail for promotion eligibility', () => {
+    const html = lifecycleModal({ drafts: [draft], replays: [replay] })
+
+    expect(html).toContain('Replay draft')
+    expect(html).toContain('Draft definition')
+    expect(html).toContain('Phase 4.5')
+    expect(html).toContain(draft.definition_digest)
+    expect(html).toContain(replay.run_id)
+    expect(html).toContain('Failed')
+    expect(html).toContain('Eligible for promotion')
+    expect(html).toContain('data-action="propose-evaluation-draft"')
+    expect(html).not.toContain('disabled>Propose for review')
+  })
+
+  test('blocks promotion without a matching completed draft replay', () => {
+    const mismatch = { ...replay, definition_digest: digest('d') }
+    const html = lifecycleModal({ drafts: [draft], replays: [mismatch] })
+
+    expect(html).toContain('Run this exact draft before promotion')
+    expect(html).toContain('disabled>Propose for review')
+  })
+
+  test('binds review actions to the exact promotion and expected digest of their draft', () => {
+    const other = {
+      promotion_id: 'promotion-other-first', draft_id: 'draft-other',
+      definition_digest: digest('d'), promotion_digest: digest('e'), status: 'proposed',
+    }
+    const visible = {
+      promotion_id: 'promotion-visible', draft_id: draft.draft_id,
+      definition_digest: draft.definition_digest, promotion_digest: digest('f'), status: 'proposed',
+    }
+    const html = lifecycleModal({ drafts: [draft], replays: [replay], promotions: [other, visible] })
+
+    expect(html).toContain('data-promotion-id="promotion-visible"')
+    expect(html).toContain(`data-expected-promotion-digest="${visible.promotion_digest}"`)
+    expect(html).toMatch(new RegExp(`data-action="decide-evaluation-promotion"[^>]*data-draft-id="${draft.draft_id}"`))
+    expect(html).not.toContain('data-promotion-id="promotion-other-first"')
+  })
+
+  test('shows approved promotion as pending apply without inventing the Stage 5 command', () => {
+    const promotion = {
+      promotion_id: 'promotion-xf-001', draft_id: draft.draft_id,
+      definition_digest: draft.definition_digest, promotion_digest: digest('c'),
+      status: 'approved', application_state: 'pending-apply', latest_replay: replay,
+    }
+    const html = lifecycleModal({ drafts: [draft], replays: [replay], promotions: [promotion] })
+
+    expect(html).toContain('Pending apply')
+    expect(html).toContain('Guarded apply tooling is unavailable until installed')
+    expect(html).not.toContain('Active')
+    expect(html).not.toContain('apply-evaluation-promotion')
+  })
+
+  test('offers a successor revision from a terminal changes-requested latest draft', () => {
+    const promotion = {
+      promotion_id: 'promotion-xf-changes', draft_id: draft.draft_id,
+      definition_digest: draft.definition_digest, promotion_digest: digest('d'),
+      status: 'changes-requested', application_state: 'not-applied', latest_replay: replay,
+    }
+    const html = lifecycleModal({ drafts: [{ ...draft, is_latest: true }], replays: [replay], promotions: [promotion] })
+
+    expect(html).toContain('Changes requested')
+    expect(html).toContain(`data-action="revise-evaluation-draft" data-draft-id="${draft.draft_id}"`)
+    expect(html).toContain('>Revise draft</button>')
   })
 })

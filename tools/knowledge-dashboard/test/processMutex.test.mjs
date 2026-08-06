@@ -1,10 +1,15 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { assertSqliteRuntime, SUPPORTED_NODE_ENGINE } from '../lib/processMutex.mjs'
+import { assertSqliteRuntime, createProcessMutex, SUPPORTED_NODE_ENGINE } from '../../../lib/processMutex.mjs'
+import { createProcessMutex as compatibilityProcessMutex } from '../lib/processMutex.mjs'
 
 const readJson = relativePath => JSON.parse(readFileSync(new URL(`../../../${relativePath}`, import.meta.url), 'utf8'))
 
 describe('process mutex runtime contract', () => {
+  it('uses the shared lower-level implementation through the dashboard compatibility boundary', () => {
+    expect(compatibilityProcessMutex).toBe(createProcessMutex)
+  })
+
   it.each(['22.13.0', '22.22.2', '23.4.0', '24.0.0', '25.0.0'])(
     'accepts a Node runtime where node:sqlite is available without a flag: %s', version => {
       expect(() => assertSqliteRuntime(version)).not.toThrow()

@@ -61,8 +61,9 @@ export const createDashboardJobsController = ({ api, getState, setState, draw, s
   }
 
   const load = async () => {
-    const [summary, releases, artifacts, evalInventory, evaluationJobs, evaluationCatalog, feedback, syncRuns, bundles, glossary, journey, syncScan] = await Promise.all([
-      api.summary(), api.releases(), api.artifacts(), api.evalRuns(), api.evaluationJobs(), api.evaluationSuites(), api.feedback(), api.syncRuns(),
+    const [summary, releases, artifacts, evalInventory, evaluationJobs, evaluationCatalog, evaluationDrafts, evaluationReplays, evaluationPromotions, feedback, syncRuns, bundles, glossary, journey, syncScan] = await Promise.all([
+      api.summary(), api.releases(), api.artifacts(), api.evalRuns(), api.evaluationJobs(), api.evaluationSuites(),
+      api.evaluationDrafts(), api.evaluationReplays(), api.evaluationPromotions(), api.feedback(), api.syncRuns(),
       api.reviewBundles(), api.glossary(), api.journey(), api.syncScan(),
     ])
     const defaultEvalRun = selectCurrentRetrievalRun(evalInventory.runs)
@@ -71,7 +72,8 @@ export const createDashboardJobsController = ({ api, getState, setState, draw, s
     succeed(SOURCES.load, {
       ...getState(), summary, release: releases.releases[0], artifacts: artifacts.artifacts, evalRuns: evalInventory.runs,
       evalState: evalInventory.state, evalDiagnostics: evalInventory.diagnostics, evaluationJobs: evaluationJobs.jobs,
-      evaluationCatalog, evaluationJob, retrievalRun: defaultEvalRun?.run_id ?? '', feedback: feedback.events,
+      evaluationCatalog, evaluationDrafts: evaluationDrafts.drafts, evaluationReplays: evaluationReplays.jobs,
+      evaluationPromotions: evaluationPromotions.promotions, evaluationJob, retrievalRun: defaultEvalRun?.run_id ?? '', feedback: feedback.events,
       bundles: bundles.bundles, selectedBundle: bundles.bundles[0] ?? null, glossary,
       glossaryDraft: { action: 'insert', abbreviation: '', expansion: '', reason: '', expected_digest: glossary.digest },
       journey: journey.events, syncScan, page: releases.releases[0].pages[0], syncRuns: syncRuns.runs,

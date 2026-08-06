@@ -1,3 +1,22 @@
+## [0.16.26.0] - 2026-08-05
+
+### Added
+
+- **Retrieval cases have a complete replay lifecycle.** Operators can replay the governed definition, save an inactive draft, replay that exact draft, and inspect persisted suite, origin, digest, run ID, and pass/fail evidence.
+- **Draft promotion is reviewable without changing governed JSON.** Matching completed replays unlock a digest-bound proposal; terminal approval or rejection is append-only and approval remains explicitly pending guarded apply.
+
+### Changed
+
+- **Evaluations now separate governed and draft intent.** Case identity remains read-only, draft saves never take effect automatically, and governed versus draft replay actions are distinct.
+- **Golden cases are excluded from retrieval evaluation views.** The retrieval aggregate uses `retrieval-all`; Golden Plans move to their dedicated destination in the next stage.
+
+### Fixed
+
+- **Replay and promotion persistence survives interruption safely.** Immutable inputs, process-aware operation locks, atomic journals, idempotent request claims, and deterministic recovery prevent duplicate or cross-boundary effects.
+- **Evaluation dialogs reject stale asynchronous updates.** Review actions bind to the exact visible promotion, draft, and digest, while closed or replaced modals cannot be reopened or overwritten by late responses.
+- **Evaluation artifacts recover from interrupted first publication.** Pointer-first generations and exact managed-debris checks repair safe crash remnants while refusing legacy, conflicting, or operator-owned layouts.
+- **Retries preserve mutation identity and release resources.** Unchanged replay, promotion, and decision retries reuse their request IDs; timed-out status reads abort their fetches, and transient replay-lease cleanup is retried before the next operation.
+
 ## [0.16.25.0] - 2026-08-05
 
 ### Added

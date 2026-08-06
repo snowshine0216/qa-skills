@@ -13,11 +13,12 @@ interaction, and curated visual evidence preserved before merge.
 
 - Baseline documentation PR: #643, merged to `main` as
   `ec4866928a65b1a4bc15b3a3b87ebbf332f3f33d`.
-- Current stage: Stage 2 — Retrieval evaluation definitions and immutable drafts.
-- Current branch: `codex/knowledge-dashboard-evaluation-domain-s2`.
-- Stage 2 base SHA: `ed1ac490e192ccacb514858513c950a8aa8afe35`.
-- Next stages: Stage 3 replay and promotion;
-  Stage 4 Golden Plans; Stage 5 guarded apply and release verification.
+- Current stage: Stage 3 — Evaluation replay and promotion workflow, ready for
+  PR and merge.
+- Current branch: `codex/knowledge-dashboard-evaluation-lifecycle-s3`.
+- Stage 3 base SHA: `6b4e448bddbf967e994c5af2652e0a0d98ec2bc5`.
+- Next stages: Stage 4 Golden Plans; Stage 5 guarded apply and release
+  verification.
 - Integration branch: `main`, by explicit user instruction.
 - Worktree retained at `/Users/xuyin/.codex/worktrees/9e4c/qa-skills`.
 
@@ -63,6 +64,64 @@ interaction, and curated visual evidence preserved before merge.
   The preserved post-merge smoke passed 27/27 tests and is attached to the PR.
 - Stage 2 branch `codex/knowledge-dashboard-evaluation-domain-s2` starts from
   merged Stage 1 commit `ed1ac490e192ccacb514858513c950a8aa8afe35`.
+- Stage 2 PR [#650](https://github.com/xuyin_mstr/qa-skills/pull/650)
+  merged to `main` as `6b4e448bddbf967e994c5af2652e0a0d98ec2bc5`.
+  The preserved post-merge smoke passed 74/74 tests and is attached to the PR.
+- Stage 3 branch `codex/knowledge-dashboard-evaluation-lifecycle-s3` starts
+  from merged Stage 2 commit `6b4e448bddbf967e994c5af2652e0a0d98ec2bc5`.
+- Stage 3 Task 1 adds the trusted three-argument single-case runner for Phase 0
+  and Phase 4.5. It normalizes the raw executable definition, exposes its
+  canonical digest, evaluates exactly one case with the existing mutation and
+  network guards, and remains compatible with the existing result/report/trace
+  writer. Golden and aggregate selectors fail before definition inspection.
+  Immutable replay-manifest suite/digest matching remains explicitly scoped to
+  Task 2, where that manifest first exists.
+- Stage 3 Task 2 adds the trusted replay adapter and durable replay repository.
+  Governed and immutable-draft requests are exact UUID-bearing unions; suite
+  and executable definition come only from the catalog/draft repositories.
+  Inputs are staged, fsynced, and atomically installed before the runner, with
+  suite/digest binding checked again on read. Exact request retries return the
+  existing job, changed reuse conflicts, and failed/interrupted retries create
+  a fresh job with byte-identical definition input plus `retry_of`.
+- Replay completion is persisted before its stable Activity event. Exact
+  request retry and startup both reconcile a missing Activity append without
+  duplicating the event. The shared global lock records host, PID,
+  process-start identity, operation ID/type, and token; startup reclaims only
+  proven stale same-host owners, preserves live/unverifiable owners, and marks
+  orphaned jobs interrupted/retryable without changing immutable input.
+- Replay HTTP routes now return 202 created, 200 exact existing, structured 409
+  request/busy conflicts, and 422 for non-retryable targets. The fresh Task 2
+  gate passed 49 focused tests, 284 dashboard tests, 76 corpus tests, and the
+  complete 18,092-test repository gate plus all auxiliary checks.
+- Stage 3 Task 3 persists digest-bound promotion packets and terminal review
+  decisions without mutating governed definitions. Eligibility accepts pass or
+  fail evidence only from the exact draft revision; proposal and approval both
+  revalidate the governed base, case-ID availability, replay binding, and one
+  effective promotion invariant. Atomic request and decision claims make
+  concurrent create/approve/reject calls deterministic and idempotent.
+- Stage 3 Task 4 separates governed replay, inactive draft save, draft replay,
+  and promotion review in the Evaluation lifecycle. Persisted result cards name
+  the definition origin, suite, digest, run ID, and outcome. Approval is shown
+  as pending guarded apply and never as active. Golden cases remain absent from
+  retrieval evaluations pending their dedicated Stage 4 destination.
+- The Stage 3 complete-branch audit closed durability and UI gaps before
+  evidence capture: replay journals/jobs now validate filename identity and all
+  immutable request, effect, input, base, result, digest, and summary bindings;
+  promotion evidence is tied to the exact draft ID; terminal drafts expose an
+  exact-predecessor successor workflow; review buttons bind the visible packet;
+  stale asynchronous responses cannot replace another modal; and deferred
+  initial focus cannot steal and silently discard a fast operator edit.
+- The ship review then hardened the remaining failure boundaries: only latest
+  draft revisions may be proposed or approved; promotion digests bind the full
+  replay snapshot; first-publication crash debris is recovered only when its
+  complete topology proves it is managed; repeated replay-lease cleanup is
+  retried or surfaced as a structured actionable error; background failures
+  cannot become unhandled rejections; unchanged mutation retries retain their
+  idempotency IDs; and timed-out status reads abort the underlying request.
+- The final recovery review additionally scopes replay retries to the active
+  modal, clears only catalog-observed jobs, retains lease cleanup across every
+  post-acquire pre-execution failure, and tags new artifact generations with
+  ownership markers so recovery can clean only positively managed debris.
 - Stage 2 Task 1 adds a pure canonical executable-definition contract for
   Phase 0 and Phase 4.5. It rejects unknown suites and fields, validates the
   complete nested schema-v1 evaluator shape, preserves definition and array
@@ -165,9 +224,8 @@ interaction, and curated visual evidence preserved before merge.
 
 ## Remaining tasks
 
-1. Open, review, and merge the completed Stage 2 pull request to `main`.
-2. Preserve post-merge smoke evidence for the exact merged commit.
-3. Continue Stages 3–5 sequentially from each merged `origin/main`.
+1. Open and merge the Stage 3 PR, then preserve its post-merge smoke.
+2. Continue Stages 4–5 sequentially from each merged `origin/main`.
 
 ## Deviations and decisions
 
@@ -298,9 +356,36 @@ merge to `main`, and continuous execution without intermediate stops.
 | Stage 2 expected-empty follow-up | visual | Headed real dashboard at desktop and 390×844 | PASS — blank positives, canonical `expected_empty: true`, enabled save, reachability, and no mobile overflow inspected; two screenshots preserved |
 | Stage 2 expected-empty follow-up | A1–A4 | Stage 2 plan commands | PASS — A1 19/19; A2 8/8; A3 55/55; diff-check exit 0 |
 | Stage 2 expected-empty follow-up | A5 | Attached tee-logged `npm test` with true pipeline exit | PASS — exit 0; 1,528 Vitest files passed/1 skipped; 18,060 tests passed/12 skipped; 12 isolation suites; 153 Bats checks; 13 cleanup checks |
+| Stage 3 Task 1 | red | Focused evaluation suite and CLI selector command | EXPECTED FAIL — 10 new single-case tests failed because `runOfflineCase` was absent; 8 existing tests passed |
+| Stage 3 Task 1 | focused green | `npx vitest run skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/test/evaluationSuite.test.mjs skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/test/suite.test.mjs` | PASS — 2 files, 18 tests |
+| Stage 3 Task 1 | knowledge-corpus regression | `npx vitest run skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/test` | PASS — 17 files, 76 tests |
+| Stage 3 Task 1 | formatting guard | `git diff --check` | PASS — exit 0 |
+| Stage 3 Task 2 | initial RED | `npx vitest run tools/knowledge-dashboard/test/evaluationReplayStore.test.mjs` | EXPECTED FAIL — missing replay modules, then 18/18 assertion-level contract failures |
+| Stage 3 Task 2 | route RED | Focused new replay server cases | EXPECTED FAIL — 3/3 routes returned 404 before wiring |
+| Stage 3 Task 2 | focused GREEN | `npx vitest run tools/knowledge-dashboard/test/evaluationReplayStore.test.mjs tools/knowledge-dashboard/test/evalRunRegistry.test.mjs tools/knowledge-dashboard/test/server.test.mjs` | PASS — 3 files, 49/49 |
+| Stage 3 Task 2 | nearby regression | Adapter, legacy registry, sync registry, draft/catalog, replay, and server | PASS — 7 files, 89/89 |
+| Stage 3 Task 2 | dashboard regression | `npx vitest run tools/knowledge-dashboard/test` | PASS — 39 files, 284/284 |
+| Stage 3 Task 2 | corpus regression | `npx vitest run skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/test` | PASS — 17 files, 76/76 |
+| Stage 3 Task 2 | A1 | Single-case evaluation suite command | PASS — 1 file, 14/14 |
+| Stage 3 Task 2 | initial A5 | `npm test` | EXPECTED INTEGRATION FAIL — 18,090 passed/2 failed; legacy 120 ms fixture completed before its duplicate request and its valid second job blocked the next replay |
+| Stage 3 Task 2 | deterministic integration fix | Exact two server tests, then focused command | PASS — exact 2/2; focused 49/49; injected gated legacy adapter preserved the 409 assertion |
+| Stage 3 Task 2 | final A4 | `git diff --check` | PASS — exit 0 |
+| Stage 3 Task 2 | final A5 | Fresh serial `npm test` | PASS — 1,529 files passed/1 skipped; 18,092 tests passed/12 skipped; isolation 12, Bats 153, cleanup 13 |
+| Stage 3 Task 3 | focused and review fixes | Promotion store plus server, concurrency, recovery, and binding regressions | PASS — final focused reviewer run 83/83; exact-draft eligibility follow-up 57/57 |
+| Stage 3 Task 4 | browser lifecycle | Static/controller/consumer/server plus evaluation lifecycle across MX-01–MX-09 | PASS — exact promotion ownership, async modal ownership, successor revision, stale predecessor, and immediate-edit focus contracts |
+| Stage 3 durability audit | replay evidence bindings | Replay, promotion, and server suites plus independent tamper probes | PASS — 130/130; forged base provenance and counts rejected; compatible legacy omission retained |
+| Stage 3 focus audit | real browser stress | `PW-EVAL-020/021` full matrix and repeated MX-04/MX-05 | PASS — 18/18 full matrix, 54/54 repeated matrix; immediate Query value and POST body preserved |
+| Stage 3 Task 5 | headed visual/interaction | Real dashboard, desktop 1440×1000 dark and mobile 390×844 light | PASS — seven curated screenshots inspected; terminal Pending apply/not-active, replay evidence, successor linkage, read-only identity, Advanced JSON/actions, zero overflow and console diagnostics |
+| Stage 3 final A1 | single-case runner | `npx vitest run skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/test/evaluationSuite.test.mjs` | PASS — 51/51; the final combined timeout-guard run also passed 58/58 across three files |
+| Stage 3 final A2 | replay/promotion/API | `npx vitest run tools/knowledge-dashboard/test/evaluationReplayStore.test.mjs tools/knowledge-dashboard/test/evaluationPromotionStore.test.mjs tools/knowledge-dashboard/test/server.test.mjs` | PASS — 160/160 |
+| Stage 3 final A3 static | contract/fixture/oracle | Plan's three-file Vitest command | PASS — 18/18 |
+| Stage 3 final A3 browser | exact three-file Playwright matrix | First run asserted 804/804 but reporter exited 1 because PW-EVAL-020/021 were absent from its expected-ID registry; TDD updated the registry from 85 to 87 IDs, then the exact command passed with true exit 0 | PASS — 804/804 in 7.7 minutes, 87 IDs × 9 matrix projects, zero retries |
+| Stage 3 final A4 | `git diff --check` | Repository formatting guard | PASS — exit 0 |
+| Stage 3 pre-landing A5 | Fresh serial `npm test` | Complete repository gate before ship-review hardening | PASS — 1,533 Vitest files passed/1 skipped; 18,234 tests passed/12 skipped; 12 isolation suites; 153 Bats checks; 13 cleanup checks |
+| Stage 3 ship review fixes | focused RED/GREEN | Promotion integrity, artifact crash/debris recovery, replay background/lease recovery, mutation retry identity, and fetch abort | PASS — promotion/server 100/100; final artifact 51/51; final replay/server 87/87; UI/API 18/18 plus modal-scope 17/17; managed markers prevent ambiguous deletion and repeated crash accumulation; three independent final acceptance reviews were CLEAN (111/111, 77/77, and 68/68 focused tests) |
+| Stage 3 final A5 | Fresh serial `npm test` after all ship-review fixes | Complete repository gate | PASS — exit 0; JavaScript/Vitest, isolation, 153 Bats checks, and 13 cleanup checks all passed |
 
 ## Next command
 
-Merge reviewer-clean Stage 2 pull request
-[#650](https://github.com/xuyin_mstr/qa-skills/pull/650), then run the
-post-merge smoke before starting Stage 3.
+Commit release metadata, open and merge the Stage 3 PR, attach the post-merge
+smoke, then start Stage 4 from the fetched merge commit.

@@ -3,6 +3,7 @@ import { createArtifactModalController } from './artifactModalController.js'
 import { createDashboardJobsController } from './dashboardJobsController.js'
 import { activateModal, deactivateModal } from './focusManager.js'
 import { createGovernanceController } from './governanceController.js'
+import { createEvaluationLifecycleController } from './evaluationLifecycleController.js'
 import { render } from './render.js'
 import { createSupportModalController } from './supportModalController.js'
 import { applyTheme, nextTheme, readThemePreference, writeThemePreference } from './theme.js'
@@ -37,6 +38,10 @@ const artifactController = createArtifactModalController({
 })
 const supportModalController = createSupportModalController({
   api, getState: () => state, setState: next => { state = next }, draw, activateModal, document, window: globalThis,
+})
+const evaluationLifecycleController = createEvaluationLifecycleController({
+  api, getState: () => state, setState: next => { state = next }, draw, activateModal,
+  document, window: globalThis, randomUUID: () => globalThis.crypto.randomUUID(),
 })
 const jobsController = createDashboardJobsController({ api, getState: () => state, setState: next => { state = next }, draw })
 const governanceController = createGovernanceController({ api, getState: () => state, setState: next => { state = next }, draw, document })
@@ -78,9 +83,14 @@ node.addEventListener('click', event => {
   if (action === 'close-modal') return dismissModal()
   if (action === 'open-artifact') return artifactController.open(button, button.dataset.id)
   if (action === 'open-reference') return supportModalController.showReference(button, button.dataset.id)
-  if (action === 'evaluation-case') return supportModalController.showEvaluationCase(button, button.dataset.id)
-  if (action === 'open-evaluation-draft') return supportModalController.showEvaluationDraft(button, button.dataset.caseId)
-  if (action === 'save-evaluation-draft') return supportModalController.saveEvaluationDraft()
+  if (action === 'evaluation-case') return evaluationLifecycleController.showCase(button, button.dataset.id)
+  if (action === 'evaluation-draft-lifecycle') return evaluationLifecycleController.showSavedDraft(button, button.dataset.draftId)
+  if (action === 'open-evaluation-draft') return evaluationLifecycleController.showDraft(button, button.dataset.caseId)
+  if (action === 'revise-evaluation-draft') return evaluationLifecycleController.reviseDraft(button)
+  if (action === 'save-evaluation-draft') return evaluationLifecycleController.saveDraft()
+  if (action === 'replay-evaluation') return evaluationLifecycleController.replay(button)
+  if (action === 'propose-evaluation-draft') return evaluationLifecycleController.promote(button)
+  if (action === 'decide-evaluation-promotion') return evaluationLifecycleController.decide(button)
   if (action === 'open-retrieval-feedback') return supportModalController.showRetrievalFeedback(button, button.dataset.id)
   if (action === 'submit-retrieval-feedback') return supportModalController.submitRetrievalFeedback()
   if (action === 'submit-artifact-feedback') return artifactController.submitFeedback()
@@ -139,10 +149,16 @@ node.addEventListener('input', event => {
   }
   else if (inputId.startsWith('eval-draft-')) {
     const key = inputId.slice('eval-draft-'.length)
-    supportModalController.updateEvaluationDraft(key, event.target.value); restoreInput(focus); return
+    const canSave = evaluationLifecycleController.updateDraft(key, event.target.value)
+    document.querySelector('[data-action="save-evaluation-draft"]')?.toggleAttribute('disabled', !canSave)
+    event.target.setAttribute('aria-invalid', 'false')
+    return
   }
   else if (inputId === 'retrieval-feedback-note') {
     supportModalController.updateRetrievalFeedback(event.target.value); restoreInput(focus); return
+  }
+  else if (inputId === 'evaluation-promotion-reason') {
+    evaluationLifecycleController.updateReviewReason(event.target.value); restoreInput(focus); return
   }
   else if (inputId === 'artifact-feedback-note') {
     artifactController.updateFeedback(event.target.value); restoreInput(focus); return
@@ -169,7 +185,7 @@ node.addEventListener('change', event => {
   if (fields[event.target.id]) state = { ...state, inventory: { ...state.inventory, [fields[event.target.id]]: event.target.value } }
   else if (event.target.id === 'include-system') state = { ...state, inventory: { ...state.inventory, includeSystem: event.target.checked } }
   else if (event.target.id === 'eval-draft-suite') {
-    supportModalController.updateEvaluationDraft('suite', event.target.value)
+    evaluationLifecycleController.updateDraft('suite', event.target.value)
     return
   }
   else if (event.target.id === 'retrieval-limit') state = { ...state, retrievalLimit: Number(event.target.value) }
