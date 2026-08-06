@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
-import { access, lstat, mkdir, mkdtemp, readFile, readdir, rename, rm, symlink, unlink, writeFile } from 'node:fs/promises'
+import { access, lstat, mkdir, mkdtemp, readFile, readdir, readlink, rename, rm, symlink, unlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { basename, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -217,6 +217,128 @@ describe('evaluationSuite', () => {
     } finally {
       if (child?.exitCode === null && child.signalCode === null) child.kill('SIGKILL')
       await rm(root, { recursive: true, force: true })
+    }
+  })
+
+  it('recovers on the next publication after SIGKILL between pointer switch and compatibility links', async () => {
+    const root = await mkdtemp(resolve(tmpdir(), 'knowledge-corpus-post-switch-crash-'))
+    const output = resolve(root, 'output')
+    const ready = resolve(root, 'ready')
+    const resultPath = resolve(root, 'result.json')
+    let child
+    try {
+      await mkdir(output)
+      const first = await runOfflineCase(corpusRoot, 'phase0', guardedDefinition())
+      const second = { ...first, request_id: 'post-switch-recovery' }
+      await writeFile(resultPath, stableStringify(first))
+      child = spawn(process.execPath, [crashWorker, output, ready, resultPath, 'after-pointer-switch'], {
+        stdio: ['ignore', 'pipe', 'pipe'],
+      })
+      await vi.waitUntil(() => access(ready).then(() => true, () => false), { timeout: 2_000 })
+      const exited = once(child, 'exit')
+      child.kill('SIGKILL')
+      const [, signal] = await exited
+      expect(signal).toBe('SIGKILL')
+      expect((await lstat(resolve(output, 'artifacts'))).isSymbolicLink()).toBe(true)
+      await expect(access(resolve(output, 'result.json'))).rejects.toMatchObject({ code: 'ENOENT' })
+
+      await expect(writeEvaluationArtifacts(output, second)).resolves.toMatch(/^[a-f0-9]{64}$/)
+
+      expect(JSON.parse(await readFile(resolve(output, 'result.json'), 'utf8'))).toEqual(second)
+      expect(await readdir(resolve(output, 'traces'))).toEqual(['P0-status-single.json'])
+      expect((await readdir(output)).filter(name => name.endsWith('.published'))).toHaveLength(1)
+    } finally {
+      if (child?.exitCode === null && child.signalCode === null) child.kill('SIGKILL')
+      await rm(root, { recursive: true, force: true })
+    }
+  })
+
+  it('recovers provably managed pre-fix fresh-publication debris', async () => {
+    const output = await mkdtemp(resolve(tmpdir(), 'knowledge-corpus-prefix-debris-'))
+    try {
+      const first = await runOfflineCase(corpusRoot, 'phase0', guardedDefinition())
+      const second = { ...first, request_id: 'pre-fix-debris-recovery' }
+      await writeEvaluationArtifacts(output, first)
+      const publishedName = await readlink(resolve(output, 'artifacts'))
+      await unlink(resolve(output, 'artifacts'))
+      await symlink(publishedName, resolve(output, publishedName.replace('.published', '.link')))
+
+      await expect(writeEvaluationArtifacts(output, second)).resolves.toMatch(/^[a-f0-9]{64}$/)
+
+      expect(JSON.parse(await readFile(resolve(output, 'result.json'), 'utf8'))).toEqual(second)
+      expect((await readdir(output)).filter(name => name.endsWith('.published'))).toHaveLength(1)
+      expect((await readdir(output)).filter(name => name.endsWith('.link'))).toHaveLength(0)
+    } finally {
+      await rm(output, { recursive: true, force: true })
+    }
+  })
+
+  it('refuses managed-looking fresh debris whose topology is not provably managed', async () => {
+    const output = await mkdtemp(resolve(tmpdir(), 'knowledge-corpus-fresh-conflict-'))
+    const publishedName = '.artifacts.00000000-0000-4000-8000-000000000000.published'
+    try {
+      const result = await runOfflineCase(corpusRoot, 'phase0', guardedDefinition())
+      await mkdir(resolve(output, publishedName))
+      await writeFile(resolve(output, publishedName, 'operator-note.txt'), 'preserve me\n')
+
+      await expect(writeEvaluationArtifacts(output, result)).rejects.toThrow(/conflicting|refus/i)
+
+      expect(await readFile(resolve(output, publishedName, 'operator-note.txt'), 'utf8')).toBe('preserve me\n')
+    } finally {
+      await rm(output, { recursive: true, force: true })
+    }
+  })
+
+  it('refuses pre-fix debris when a public compatibility entry is operator-owned', async () => {
+    const output = await mkdtemp(resolve(tmpdir(), 'knowledge-corpus-prefix-conflict-'))
+    try {
+      const first = await runOfflineCase(corpusRoot, 'phase0', guardedDefinition())
+      await writeEvaluationArtifacts(output, first)
+      const publishedName = await readlink(resolve(output, 'artifacts'))
+      await unlink(resolve(output, 'artifacts'))
+      await unlink(resolve(output, 'result.json'))
+      await writeFile(resolve(output, 'result.json'), 'operator-owned\n')
+      await symlink(publishedName, resolve(output, publishedName.replace('.published', '.link')))
+
+      await expect(writeEvaluationArtifacts(output, { ...first, request_id: 'must-refuse-conflict' }))
+        .rejects.toThrow(/partial legacy|refus/i)
+
+      expect(await readFile(resolve(output, 'result.json'), 'utf8')).toBe('operator-owned\n')
+      expect(await access(resolve(output, publishedName)).then(() => true)).toBe(true)
+    } finally {
+      await rm(output, { recursive: true, force: true })
+    }
+  })
+
+  it.each([
+    ['a prepared pointer targets an unknown generation', async ({ output, pointerName }) => {
+      await symlink('.artifacts.operator-owned.published', resolve(output, pointerName))
+    }],
+    ['an orphan generation contains an unexpected file', async ({ output, publishedName, pointerName }) => {
+      await symlink(publishedName, resolve(output, pointerName))
+      await writeFile(resolve(output, publishedName, 'operator-note.txt'), 'preserve me\n')
+    }],
+    ['an orphan generation redirects its traces outside the generation', async ({ output, publishedName, pointerName }) => {
+      await symlink(publishedName, resolve(output, pointerName))
+      await rename(resolve(output, publishedName, 'traces'), resolve(output, 'operator-traces'))
+      await symlink('../operator-traces', resolve(output, publishedName, 'traces'))
+    }],
+  ])('refuses pre-fix debris when %s', async (_label, corrupt) => {
+    const output = await mkdtemp(resolve(tmpdir(), 'knowledge-corpus-prefix-malformed-'))
+    try {
+      const first = await runOfflineCase(corpusRoot, 'phase0', guardedDefinition())
+      await writeEvaluationArtifacts(output, first)
+      const publishedName = await readlink(resolve(output, 'artifacts'))
+      const pointerName = publishedName.replace('.published', '.link')
+      await unlink(resolve(output, 'artifacts'))
+      await corrupt({ output, publishedName, pointerName })
+
+      await expect(writeEvaluationArtifacts(output, { ...first, request_id: 'must-refuse-malformed' }))
+        .rejects.toThrow(/partial legacy|refus/i)
+
+      expect(await access(resolve(output, publishedName)).then(() => true)).toBe(true)
+    } finally {
+      await rm(output, { recursive: true, force: true })
     }
   })
 
