@@ -1,0 +1,43 @@
+import { describe, expect, it, vi } from 'vitest'
+import { createDashboardJobsController } from '../static/dashboardJobsController.js'
+
+const harness = initial => {
+  let state = initial
+  return {
+    getState: () => state,
+    setState: next => { state = next },
+    draw: vi.fn(),
+  }
+}
+
+const apiFixture = () => ({
+  summary: async () => ({ roots: { knowledge_display_root: 'knowledge/' } }),
+  releases: async () => ({ releases: [{ pages: [{ page_id: 'article-1' }] }] }),
+  artifacts: async () => ({ artifacts: [{ artifact_id: 'article-1', category: 'domain', status: 'processed' }] }),
+  evalRuns: async () => ({ runs: [], state: 'not-run', diagnostics: [] }),
+  evaluationJobs: async () => ({ jobs: [] }),
+  evaluationSuites: async () => ({ suites: [], cases: [] }),
+  evaluationDrafts: async () => ({ drafts: [] }),
+  evaluationReplays: async () => ({ jobs: [] }),
+  evaluationPromotions: async () => { throw new Error('EVALUATION_PERSISTENCE_FAILED') },
+  feedback: async () => ({ events: [] }),
+  syncRuns: async () => ({ runs: [] }),
+  reviewBundles: async () => ({ bundles: [] }),
+  glossary: async () => ({ digest: 'sha256:glossary', entries: [] }),
+  journey: async () => ({ events: [] }),
+  syncScan: async () => ({ configured_count: 0 }),
+})
+
+describe('dashboard jobs loading', () => {
+  it('keeps required artifacts when evaluation promotions fail', async () => {
+    const context = harness({ error: '', errorSource: '' })
+    const controller = createDashboardJobsController({ api: apiFixture(), ...context })
+
+    await controller.load()
+
+    expect(context.getState()).toMatchObject({
+      artifacts: [{ artifact_id: 'article-1' }],
+      diagnostics: [{ job: 'evaluationPromotions', message: 'EVALUATION_PERSISTENCE_FAILED' }],
+    })
+  })
+})

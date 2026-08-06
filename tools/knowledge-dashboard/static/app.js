@@ -271,6 +271,11 @@ document.addEventListener('keydown', event => {
   if (isInventorySearchShortcut(event) && !state.modalStack.length) { event.preventDefault(); focusInventorySearch() }
 })
 
-Promise.all([jobsController.load(), loadGoldenCatalog()])
-  .then(() => { startupPending = false; draw() })
+Promise.allSettled([jobsController.load(), loadGoldenCatalog()])
+  .then(results => {
+    const failed = results.find(result => result.status === 'rejected')
+    if (failed) throw failed.reason
+    startupPending = false
+    draw()
+  })
   .catch(error => { startupPending = false; node.innerHTML = `<p class="error">Dashboard failed to load: ${error.message}</p>` })
