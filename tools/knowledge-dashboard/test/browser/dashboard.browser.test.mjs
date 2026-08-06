@@ -107,6 +107,22 @@ test('Golden Plans lists every manifest case and keeps skipped sources non-selec
   }
 })
 
+test('Golden Plans keeps the mobile catalog affordance aligned with source shape', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await openDashboard(page)
+  await page.getByRole('button', { name: 'Golden Plans', exact: true }).click()
+
+  const geometry = await page.locator('.golden-plan-row').first().evaluate(row => {
+    const arrow = row.lastElementChild.getBoundingClientRect()
+    const bounds = row.getBoundingClientRect()
+    return { arrowRight: arrow.right, rowRight: bounds.right, arrowTop: arrow.top, rowTop: bounds.top, rowBottom: bounds.bottom }
+  })
+
+  expect(geometry.arrowRight).toBeGreaterThanOrEqual(geometry.rowRight - 24)
+  expect(geometry.arrowTop).toBeGreaterThanOrEqual(geometry.rowTop)
+  expect(geometry.arrowTop).toBeLessThan(geometry.rowBottom)
+})
+
 test('Golden Plan detail exposes expanded components and restores focus through its exact viewer', async ({ page }) => {
   await openDashboard(page)
   await page.getByRole('button', { name: 'Golden Plans', exact: true }).click()
