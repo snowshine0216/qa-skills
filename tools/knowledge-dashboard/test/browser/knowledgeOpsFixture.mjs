@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { cp, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 
@@ -117,12 +117,27 @@ export async function createKnowledgeOpsFixture() {
     await rm(join(mutable.syncRoot, 'runs'), { recursive: true, force: true })
     await mkdir(join(mutable.syncRoot, 'runs'), { recursive: true })
   }
+  const resetEvaluationState = async () => {
+    await Promise.all([
+      'evaluation-drafts', 'evaluation-replays', 'evaluation-promotions', 'evaluation-requests',
+    ].map(name => rm(join(mutable.stateRoot, name), { recursive: true, force: true })))
+    const entries = await readdir(mutable.evaluationRoot, { withFileTypes: true })
+    await Promise.all(entries.filter(entry => entry.isDirectory() && entry.name !== legacyRunId)
+      .map(entry => rm(join(mutable.evaluationRoot, entry.name), { recursive: true, force: true })))
+    await Promise.all([
+      join(mutable.stateRoot, 'evaluation-replays', 'jobs'),
+      join(mutable.stateRoot, 'evaluation-replays', 'requests'),
+      join(mutable.stateRoot, 'evaluation-promotions', 'promotions'),
+      join(mutable.stateRoot, 'evaluation-promotions', 'requests'),
+      join(mutable.stateRoot, 'evaluation-promotions', 'decisions'),
+    ].map(path => mkdir(path, { recursive: true })))
+  }
   const dispose = () => rm(root, { recursive: true, force: true })
-  return Object.freeze({ root, roots, reset, resetReviewState, resetSyncState, dispose })
+  return Object.freeze({ root, roots, reset, resetReviewState, resetSyncState, resetEvaluationState, dispose })
 }
 
 export async function seedLegacyEvaluation(evaluationRoot) {
-  const phaseZero = JSON.parse(await readFile(join(fixtureRoot, 'evaluation', 'phase0.json'), 'utf8'))
+  const phaseZero = JSON.parse(await readFile(join(fixtureRoot, 'evaluation', 'phase0.json'), 'utf8')).cases[0]
   const runRoot = join(evaluationRoot, legacyRunId)
   await mkdir(runRoot, { recursive: true })
   await writeLegacyArtifacts(runRoot, legacyResult(phaseZero))

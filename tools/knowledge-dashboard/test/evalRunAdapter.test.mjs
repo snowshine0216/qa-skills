@@ -19,16 +19,18 @@ describe('offline evaluation adapter', () => {
       writeFileSync(output + '/observed.json', JSON.stringify({ args: process.argv.slice(2), env: process.env.KNOWLEDGE_EVAL_OFFLINE }));
       process.stdout.write('x'.repeat(400000));
     `)
-    const runDir = join(root, 'evaluation', 'eval-all-fixed')
+    const runDir = join(root, 'evaluation', 'eval-retrieval-all-fixed')
     const updates = []
     const adapter = createCliEvaluationAdapter({ codeRoot: root, evaluationRoot: join(root, 'evaluation'), runnerPath: runner })
-    const result = await adapter({ suite: 'all', run_id: 'eval-all-fixed', runDir, update: patch => updates.push(patch) })
+    const result = await adapter({ suite: 'retrieval-all', run_id: 'eval-retrieval-all-fixed', runDir, update: patch => updates.push(patch) })
 
     const observed = JSON.parse(readFileSync(join(runDir, 'observed.json'), 'utf8'))
-    expect(observed).toEqual({ args: ['--suite', 'all', '--offline', '--output', runDir], env: '1' })
+    expect(observed).toEqual({ args: ['--suite', 'retrieval-all', '--offline', '--output', runDir], env: '1' })
     expect(result.logs.stdout.length).toBeLessThanOrEqual(256 * 1024)
     expect(result.logs.truncated).toBe(true)
     expect(updates.at(-1)).toMatchObject({ phase: 'artifacts', percent: 90 })
     await expect(adapter({ suite: '../bad', run_id: 'eval-bad', runDir: join(root, 'outside'), update: () => {} })).rejects.toThrow(/suite|confined/i)
+    await expect(adapter({ suite: 'golden', run_id: 'eval-golden', runDir: join(root, 'evaluation', 'eval-golden'), update: () => {} })).rejects.toThrow(/suite/i)
+    await expect(adapter({ suite: 'all', run_id: 'eval-all', runDir: join(root, 'evaluation', 'eval-all'), update: () => {} })).rejects.toThrow(/suite/i)
   })
 })

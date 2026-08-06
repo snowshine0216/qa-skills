@@ -4,7 +4,7 @@
   "description": "Consolidated QA skills monorepo — dual-channel notifications (Feishu + Teams), CLI utilities, Jenkins cron",
   "type": "module",
   "engines": {
-    "node": ">=22"
+    "node": ">=22.13 <23 || >=23.4"
   },
   "scripts": {
     "test": "./test-all.sh",

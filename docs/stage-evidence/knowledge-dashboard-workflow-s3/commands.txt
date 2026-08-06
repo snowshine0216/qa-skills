@@ -1,0 +1,89 @@
+# Run the real dashboard from the repository root.
+node tools/knowledge-dashboard/server.mjs --port 4327
+
+# Start the headed browser and establish the desktop viewport.
+/Users/xuyin/.agents/skills/playwright/scripts/playwright_cli.sh -s=s3-task5-final open http://127.0.0.1:4327/ --headed
+/Users/xuyin/.agents/skills/playwright/scripts/playwright_cli.sh -s=s3-task5-final resize 1440 1000
+
+# Before every ref-based action, take a fresh semantic snapshot. Snapshot refs are
+# session-ephemeral; representative refs from this capture are shown below.
+/Users/xuyin/.agents/skills/playwright/scripts/playwright_cli.sh -s=s3-task5-final snapshot
+/Users/xuyin/.agents/skills/playwright/scripts/playwright_cli.sh -s=s3-task5-final click e951
+/Users/xuyin/.agents/skills/playwright/scripts/playwright_cli.sh -s=s3-task5-final screenshot --filename output/playwright/knowledge-dashboard-workflow/stage-3/evaluation-lifecycle-desktop.png
+
+# Create the initial inactive draft and prove immediate input preservation.
+/Users/xuyin/.agents/skills/playwright/scripts/playwright_cli.sh -s=s3-task5-final snapshot
+/Users/xuyin/.agents/skills/playwright/scripts/playwright_cli.sh -s=s3-task5-final click e1618
+/Users/xuyin/.agents/skills/playwright/scripts/playwright_cli.sh -s=s3-task5-final snapshot
+/Users/xuyin/.agents/skills/playwright/scripts/playwright_cli.sh -s=s3-task5-final fill e2117 "synthetic grid keyboard focus screen reader aria successor evidence"
+/Users/xuyin/.agents/skills/playwright/scripts/playwright_cli.sh -s=s3-task5-final eval "() => [...document.querySelectorAll('[role=dialog] input,[role=dialog] textarea')].map((el)=>({id:el.id,value:el.value,active:el===document.activeElement}))"
+/Users/xuyin/.agents/skills/playwright/scripts/playwright_cli.sh -s=s3-task5-final snapshot
+/Users/xuyin/.agents/skills/playwright/scripts/playwright_cli.sh -s=s3-task5-final click e2135
+
+# Replay the exact draft, wait for persisted completion, and frame the evidence.
+/Users/xuyin/.agents/skills/playwright/scripts/playwright_cli.sh -s=s3-task5-final snapshot
+/Users/xuyin/.agents/skills/playwright/scripts/playwright_cli.sh -s=s3-task5-final click e2674
+/Users/xuyin/.agents/skills/playwright/scripts/playwright_cli.sh -s=s3-task5-final eval "async () => { const deadline=Date.now()+15000; while(Date.now()<deadline){ const text=document.querySelector('[role=dialog]')?.innerText||''; if(text.includes('Completed')||text.includes('Passed')||text.includes('Failed')) return text; await new Promise(r=>setTimeout(r,250)); } throw new Error('replay did not finish'); }"
+/Users/xuyin/.agents/skills/playwright/scripts/playwright_cli.sh -s=s3-task5-final eval "() => [...document.querySelectorAll('h1,h2,h3,h4')].find(el=>el.textContent.trim()==='Persisted replay evidence')?.scrollIntoView({block:'center'})"
+/Users/xuyin/.agents/skills/playwright/scripts/playwright_cli.sh -s=s3-task5-final screenshot --filename output/playwright/knowledge-dashboard-workflow/stage-3/draft-replay-result.png
+
+# Propose, capture review, request changes, and revise from the terminal draft.
+/Users/xuyin/.agents/skills/playwright/scripts/playwright_cli.sh -s=s3-task5-final snapshot
+/Users/xuyin/.agents/skills/playwright/scripts/playwright_cli.sh -s=s3-task5-final click e3221
+/Users/xuyin/.agents/skills/playwright/scripts/playwright_cli.sh -s=s3-task5-final eval "() => [...document.querySelectorAll('h3')].find(el=>el.textContent.trim()==='Promotion review')?.scrollIntoView({block:'center'})"
+/Users/xuyin/.agents/skills/playwright/scripts/playwright_cli.sh -s=s3-task5-final screenshot --filename output/playwright/knowledge-dashboard-workflow/stage-3/promotion-review.png
+/Users/xuyin/.agents/skills/playwright/scripts/playwright_cli.sh -s=s3-task5-final snapshot
+/Users/xuyin/.agents/skills/playwright/scripts/playwright_cli.sh -s=s3-task5-final fill e3795 "Curate the successor revision path before promotion."
+/Users/xuyin/.agents/skills/playwright/scripts/playwright_cli.sh -s=s3-task5-final snapshot
+/Users/xuyin/.agents/skills/playwright/scripts/playwright_cli.sh -s=s3-task5-final click e4374
+/Users/xuyin/.agents/skills/playwright/scripts/playwright_cli.sh -s=s3-task5-final snapshot
+/Users/xuyin/.agents/skills/playwright/scripts/playwright_cli.sh -s=s3-task5-final click e4948
+/Users/xuyin/.agents/skills/playwright/scripts/playwright_cli.sh -s=s3-task5-final snapshot
+/Users/xuyin/.agents/skills/playwright/scripts/playwright_cli.sh -s=s3-task5-final fill e5443 "synthetic grid keyboard focus screen reader aria successor evidence revised"
+/Users/xuyin/.agents/skills/playwright/scripts/playwright_cli.sh -s=s3-task5-final screenshot --filename output/playwright/knowledge-dashboard-workflow/stage-3/successor-draft-editor.png
+/Users/xuyin/.agents/skills/playwright/scripts/playwright_cli.sh -s=s3-task5-final snapshot
+/Users/xuyin/.agents/skills/playwright/scripts/playwright_cli.sh -s=s3-task5-final click e5461
+/Users/xuyin/.agents/skills/playwright/scripts/playwright_cli.sh -s=s3-task5-final eval "async () => { const data=await (await fetch('/api/evaluation-drafts')).json(); return data.drafts.filter(d=>d.base_case_id==='XF-BCIN-8211-synthetic-grid-a11y'); }"
+/Users/xuyin/.agents/skills/playwright/scripts/playwright_cli.sh -s=s3-task5-final screenshot --filename output/playwright/knowledge-dashboard-workflow/stage-3/successor-draft-saved.png
+
+# Verify focus restoration, then capture the light-theme mobile draft editor.
+/Users/xuyin/.agents/skills/playwright/scripts/playwright_cli.sh -s=s3-task5-final press Escape
+/Users/xuyin/.agents/skills/playwright/scripts/playwright_cli.sh -s=s3-task5-final eval "() => ({dialog:Boolean(document.querySelector('[role=dialog]')),activeText:document.activeElement?.innerText})"
+/Users/xuyin/.agents/skills/playwright/scripts/playwright_cli.sh -s=s3-task5-final resize 390 844
+/Users/xuyin/.agents/skills/playwright/scripts/playwright_cli.sh -s=s3-task5-final snapshot
+/Users/xuyin/.agents/skills/playwright/scripts/playwright_cli.sh -s=s3-task5-final click e6040
+/Users/xuyin/.agents/skills/playwright/scripts/playwright_cli.sh -s=s3-task5-final snapshot
+/Users/xuyin/.agents/skills/playwright/scripts/playwright_cli.sh -s=s3-task5-final click e6764
+/Users/xuyin/.agents/skills/playwright/scripts/playwright_cli.sh -s=s3-task5-final snapshot
+/Users/xuyin/.agents/skills/playwright/scripts/playwright_cli.sh -s=s3-task5-final click e2291
+/Users/xuyin/.agents/skills/playwright/scripts/playwright_cli.sh -s=s3-task5-final screenshot --filename output/playwright/knowledge-dashboard-workflow/stage-3/evaluation-mobile-light-identity.png
+/Users/xuyin/.agents/skills/playwright/scripts/playwright_cli.sh -s=s3-task5-final eval "() => { const caseId=document.querySelector('#eval-draft-case_id'); const suite=document.querySelector('#eval-draft-suite'); const advanced=document.querySelector('#eval-draft-advanced'); advanced?.scrollIntoView({block:'center'}); return {caseIdReadOnly:caseId?.readOnly,suiteDisabled:suite?.disabled,advancedReachable:Boolean(advanced)}; }"
+/Users/xuyin/.agents/skills/playwright/scripts/playwright_cli.sh -s=s3-task5-final screenshot --filename output/playwright/knowledge-dashboard-workflow/stage-3/evaluation-mobile-light.png
+
+# Return to desktop, replay and approve the successor, then capture terminal review.
+/Users/xuyin/.agents/skills/playwright/scripts/playwright_cli.sh -s=s3-task5-final snapshot
+/Users/xuyin/.agents/skills/playwright/scripts/playwright_cli.sh -s=s3-task5-final click e2854
+/Users/xuyin/.agents/skills/playwright/scripts/playwright_cli.sh -s=s3-task5-final press Escape
+/Users/xuyin/.agents/skills/playwright/scripts/playwright_cli.sh -s=s3-task5-final resize 1440 1000
+/Users/xuyin/.agents/skills/playwright/scripts/playwright_cli.sh -s=s3-task5-final snapshot
+/Users/xuyin/.agents/skills/playwright/scripts/playwright_cli.sh -s=s3-task5-final click e2868
+/Users/xuyin/.agents/skills/playwright/scripts/playwright_cli.sh -s=s3-task5-final snapshot
+/Users/xuyin/.agents/skills/playwright/scripts/playwright_cli.sh -s=s3-task5-final click e3598
+/Users/xuyin/.agents/skills/playwright/scripts/playwright_cli.sh -s=s3-task5-final snapshot
+/Users/xuyin/.agents/skills/playwright/scripts/playwright_cli.sh -s=s3-task5-final click e4321
+/Users/xuyin/.agents/skills/playwright/scripts/playwright_cli.sh -s=s3-task5-final snapshot
+/Users/xuyin/.agents/skills/playwright/scripts/playwright_cli.sh -s=s3-task5-final click e4894
+/Users/xuyin/.agents/skills/playwright/scripts/playwright_cli.sh -s=s3-task5-final snapshot
+/Users/xuyin/.agents/skills/playwright/scripts/playwright_cli.sh -s=s3-task5-final click e5496
+/Users/xuyin/.agents/skills/playwright/scripts/playwright_cli.sh -s=s3-task5-final eval "() => [...document.querySelectorAll('h3')].find(el=>el.textContent.trim()==='Approved, not active')?.parentElement?.parentElement?.scrollIntoView({block:'center'})"
+/Users/xuyin/.agents/skills/playwright/scripts/playwright_cli.sh -s=s3-task5-final screenshot --filename output/playwright/knowledge-dashboard-workflow/stage-3/promotion-review.png
+
+# Diagnostics repeated at each decisive state.
+/Users/xuyin/.agents/skills/playwright/scripts/playwright_cli.sh -s=s3-task5-final eval "() => ({viewport:[innerWidth,innerHeight],html:[document.documentElement.scrollWidth,document.documentElement.clientWidth],dialog:(()=>{const d=document.querySelector('[role=dialog]');const r=d?.getBoundingClientRect();return r?{left:r.left,right:r.right,width:r.width,scrollWidth:d.scrollWidth,clientWidth:d.clientWidth}:null})()})"
+/Users/xuyin/.agents/skills/playwright/scripts/playwright_cli.sh -s=s3-task5-final console
+/Users/xuyin/.agents/skills/playwright/scripts/playwright_cli.sh -s=s3-task5-final close
+
+# Artifact verification from docs/stage-evidence/knowledge-dashboard-workflow-s3.
+sips -g pixelWidth -g pixelHeight *.png
+shasum -a 256 -c SHA256SUMS
+node -e "JSON.parse(require('node:fs').readFileSync('manifest.json','utf8'))"

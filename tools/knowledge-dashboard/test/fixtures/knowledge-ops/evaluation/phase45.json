@@ -1,12 +1,40 @@
 {
-  "case_id": "XF-BCIN-8211-error-dismiss",
+  "schema_version": 1,
   "suite": "phase45",
-  "query": "What should be tested when an inline error can be dismissed and the operation retried?",
-  "expected_result": "Return dismissible error recovery and exclude unrelated upload security guidance.",
-  "dataset": "knowledge/cross-functional/",
-  "cutoff": 100,
-  "required_positives": ["xf:error-dismiss"],
-  "hard_negatives": ["xf:upload-security"],
-  "limit": 10,
-  "gates": { "required_recall": 1, "hard_negative_count": 0, "minimum_reciprocal_rank": 1 }
+  "cases": [
+    {
+      "case_id": "XF-BCIN-8211-error-dismiss",
+      "feature_id": "BCIN-8211",
+      "query": "What should be tested when an inline error can be dismissed and the operation retried?",
+      "evidence_fixture": "Dismissible inline error with retry",
+      "required_behavior": "Return dismissible error recovery and exclude unrelated upload security guidance.",
+      "required_negatives": "Exclude unrelated upload security guidance.",
+      "primary_assertion": "The recovery pattern is selected without the upload-security negative.",
+      "as_of": "2026-08-03T00:00:00.000Z",
+      "source_snapshot_id": "source-fixture-v1",
+      "knowledge_snapshot_id": "knowledge-fixture-v1",
+      "limit": 100,
+      "min_overlap": 2,
+      "expected_projection_errors": 1,
+      "expected_empty": false,
+      "mutation_guard": "projection",
+      "positives": ["xf:error-dismiss"],
+      "negatives": ["xf:upload-security"],
+      "gates": { "recall": 1, "precision": 1, "ndcg": 1 },
+      "fixtures": [
+        {
+          "artifact_id": "xf:error-dismiss",
+          "label": "positive",
+          "search_text": "inline error dismissed operation retry recovery",
+          "projection_valid": true
+        },
+        {
+          "artifact_id": "xf:upload-security",
+          "label": "negative",
+          "search_text": "malicious file upload security",
+          "projection_valid": false
+        }
+      ]
+    }
+  ]
 }

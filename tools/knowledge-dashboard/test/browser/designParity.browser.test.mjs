@@ -44,7 +44,7 @@ const visualDifference = async (page, expected, actual, threshold = 0.15) => pag
 const closeServer = server => new Promise(resolve => server.close(resolve))
 const openProduction = async page => {
   await page.goto(productionUrl)
-  await expect(page.locator('[data-design-contract="knowledge-ops-console"]')).toBeVisible()
+  await expect(page.locator('#knowledge-ops-console[data-design-contract="knowledge-ops-console"]')).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Knowledge inventory' })).toBeVisible()
 }
 
@@ -65,6 +65,7 @@ test.afterAll(async () => {
 test.beforeEach(async ({ page }, testInfo) => {
   await fixture.resetReviewState()
   await fixture.resetSyncState()
+  await fixture.resetEvaluationState()
   const theme = testInfo.project.metadata.theme ?? 'dark'
   await page.addInitScript(selected => {
     if (sessionStorage.getItem('knowledge-ops-theme-seeded')) return
@@ -256,13 +257,14 @@ test('PW-SYSTEM-002 pins all included system files above operator artifacts', as
   await capture(page, 'production', 'stage-2-system-included', testInfo.project.name)
 })
 
-test('PW-SYSTEM-003 removes review actions from system detail', async ({ page }, testInfo) => {
+test('PW-SYSTEM-003 keeps system feedback while removing governance actions', async ({ page }, testInfo) => {
   await openProduction(page)
   await page.getByRole('checkbox', { name: 'Include system files' }).check()
   await page.locator('.system-row').filter({ hasText: 'sync manifest' }).click()
   const dialog = page.getByRole('dialog')
   await expect(dialog).toContainText('READ-ONLY SYSTEM FILE')
-  await expect(dialog.getByRole('tab', { name: 'Review' })).toHaveCount(0)
+  await dialog.getByRole('tab', { name: 'Review & feedback' }).click()
+  await expect(dialog.getByRole('textbox', { name: 'Required feedback' })).toBeVisible()
   await expect(dialog.getByRole('button', { name: /approve|reject/i })).toHaveCount(0)
   await capture(page, 'production', 'stage-2-system-detail', testInfo.project.name, { fullPage: false })
 })
@@ -275,12 +277,44 @@ test('PW-DETAIL-001 opens selected artifact in a focused modal', async ({ page }
   await expect(page.locator('.app-content')).toHaveAttribute('inert', '')
 })
 
-test('PW-DETAIL-002 exposes Summary Knowledge content Lineage and eligible Review tabs', async ({ page }) => {
+test('PW-DETAIL-002 opens Knowledge content on the exact focused tab set', async ({ page }) => {
   await openProduction(page)
   await page.locator('.inventory-row').filter({ hasText: 'Advanced Sort' }).click()
-  await expect(page.getByRole('tab')).toHaveText(['Summary', 'Knowledge content', 'Lineage', 'Review'])
-  await page.getByRole('tab', { name: 'Knowledge content' }).click()
+  await expect(page.getByRole('tab')).toHaveText(['Knowledge content', 'Lineage', 'Review & feedback'])
+  await expect(page.getByRole('tab', { name: 'Knowledge content' })).toHaveAttribute('aria-selected', 'true')
+  await expect(page.getByRole('tab', { name: 'Summary' })).toHaveCount(0)
   await expect(page.getByRole('tabpanel')).toContainText('Advanced Sort may order metrics')
+})
+
+test('PW-DETAIL-004 renders the exact candidate before bounded source proposal JSON', async ({ page }) => {
+  await openProduction(page)
+  await page.locator('.inventory-row').filter({ hasText: 'Advanced Sort' }).click()
+  const panel = page.getByRole('tabpanel')
+  await expect(panel.getByText('Candidate publication', { exact: true })).toBeVisible()
+  await expect(panel.getByText('Bounded source proposal JSON', { exact: true })).toBeVisible()
+  await expect(panel.getByText('Source artifact title', { exact: true })).toBeVisible()
+  await expect(panel.getByText('Source artifact ID', { exact: true })).toBeVisible()
+  await expect(panel.getByText('Source snapshot / digest', { exact: true })).toBeVisible()
+  await expect(panel.getByText('Body source path', { exact: true })).toBeVisible()
+  await expect(panel.locator('.candidate-meta')).toContainText('sha256:')
+  await expect(panel.locator('.candidate-publication pre')).toContainText('status: reviewed')
+  await expect(panel.locator('.source-proposal pre')).toContainText('"status": "staging"')
+  expect(await panel.evaluate(node => Boolean(node.querySelector('.candidate-publication').compareDocumentPosition(node.querySelector('.source-proposal')) & Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true)
+})
+
+test('PW-DETAIL-005 discloses shared-resolver preview fallback explicitly', async ({ page }) => {
+  await page.route('**/api/artifacts/*/preview', async route => {
+    const response = await route.fetch()
+    const body = await response.json()
+    await route.fulfill({ response, json: body.promotion_preview ? {
+      ...body,
+      promotion_preview: { ...body.promotion_preview, body_source: 'body-preview', body_source_path: 'staging/missing.md', fallback_reason: 'ENOENT' },
+    } : body })
+  })
+  await openProduction(page)
+  await page.locator('.inventory-row').filter({ hasText: 'Advanced Sort' }).click()
+  await expect(page.getByRole('note')).toContainText('Preview fallback used')
+  await expect(page.getByRole('note')).toContainText('ENOENT')
 })
 
 test('PW-DETAIL-003 shows concise domain knowledge without copied QA-plan steps', async ({ page }, testInfo) => {
@@ -347,13 +381,50 @@ test('PW-MODAL-002 restores nested focus to the artifact then to its row', async
 const openAdvancedSortReview = async page => {
   await openProduction(page)
   await page.locator('.inventory-row').filter({ hasText: 'Advanced Sort' }).click()
-  await page.getByRole('tab', { name: 'Review' }).click()
+  await page.getByRole('tab', { name: 'Review & feedback' }).click()
 }
+
+test('PW-FEED-INV-001 exposes the same feedback form across artifact statuses', async ({ page }) => {
+  await openProduction(page)
+  const cases = [
+    ['Save As preserves', false],
+    ['Advanced Sort', true],
+    ['Session timeout', false],
+    ['Snapshot subscription', false],
+  ]
+  for (const [title, governable] of cases) {
+    await page.locator('.inventory-row').filter({ hasText: title }).click()
+    await page.getByRole('tab', { name: 'Review & feedback' }).click()
+    await expect(page.getByRole('textbox', { name: 'Required feedback' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Submit feedback' })).toBeVisible()
+    await expect(page.getByRole('button', { name: /Approve|Request changes|Reject/ })).toHaveCount(governable ? 3 : 0)
+    await page.keyboard.press('Escape')
+  }
+  await page.getByRole('checkbox', { name: 'Include system files' }).check()
+  await page.locator('.system-row').first().click()
+  await page.getByRole('tab', { name: 'Review & feedback' }).click()
+  await expect(page.getByRole('textbox', { name: 'Required feedback' })).toBeVisible()
+  await expect(page.getByRole('button', { name: /Approve|Request changes|Reject/ })).toHaveCount(0)
+})
+
+test('PW-FEED-INV-002 records feedback without changing the displayed status', async ({ page }) => {
+  await openProduction(page)
+  const row = page.locator('.inventory-row').filter({ hasText: 'Session timeout' })
+  await expect(row).toContainText('draft')
+  await row.click()
+  await page.getByRole('tab', { name: 'Review & feedback' }).click()
+  await page.getByRole('textbox', { name: 'Required feedback' }).fill('Keep recovery steps explicit for relogin.')
+  await page.getByRole('button', { name: 'Submit feedback' }).click()
+  await expect(page.getByRole('dialog').getByRole('status')).toContainText('Artifact status remains draft')
+  await expect(page.getByRole('dialog')).toContainText('Runbook · draft')
+  await page.keyboard.press('Escape')
+  await expect(row).toContainText('draft')
+})
 
 test('PW-REV-001 reviews governable candidates directly inside Inventory details', async ({ page }) => {
   await openAdvancedSortReview(page)
   const panel = page.getByRole('tabpanel')
-  await expect(panel.getByRole('button')).toHaveText(['Approve', 'Request changes', 'Reject'])
+  await expect(panel.locator('.artifact-governance').getByRole('button')).toHaveText(['Approve', 'Request changes', 'Reject'])
   await expect(panel).toContainText('separate apply workflow')
 })
 
@@ -402,7 +473,7 @@ test('PW-REV-006 derives an active request again after reload', async ({ page })
   await page.getByRole('button', { name: 'Submit request' }).click()
   await page.reload()
   await page.locator('.inventory-row').filter({ hasText: 'Advanced Sort' }).click()
-  await page.getByRole('tab', { name: 'Review' }).click()
+  await page.getByRole('tab', { name: 'Review & feedback' }).click()
   await expect(page.getByText('Changes requested', { exact: true })).toBeVisible()
   await expect(page.getByText('Keep null sorting stable.')).toBeVisible()
 })
@@ -444,7 +515,9 @@ test('PW-REV-009 rejection preserves source evidence and system records stay act
   await page.getByRole('button', { name: 'Close artifact details' }).click()
   await page.getByRole('checkbox', { name: 'Include system files' }).check()
   await page.locator('.system-row').first().click()
-  await expect(page.getByRole('dialog').getByRole('tab', { name: 'Review' })).toHaveCount(0)
+  await page.getByRole('dialog').getByRole('tab', { name: 'Review & feedback' }).click()
+  await expect(page.getByRole('dialog').getByRole('textbox', { name: 'Required feedback' })).toBeVisible()
+  await expect(page.getByRole('dialog').getByRole('button', { name: /approve|reject/i })).toHaveCount(0)
 })
 
 const openSyncPage = async page => {
@@ -550,8 +623,9 @@ const openPhase45Dossier = async page => {
 
 test('PW-EVAL-001 shows all suites and exact case inputs at a glance without a dropdown', async ({ page }, testInfo) => {
   await openEvaluations(page)
-  await expect(page.locator('.evaluation-suite-card')).toHaveCount(4)
-  await expect(page.locator('.evaluation-suite-card')).toContainText(['All suites', 'Phase 0', 'Phase 4.5', 'Golden plans'])
+  await expect(page.locator('.evaluation-suite-card')).toHaveCount(3)
+  await expect(page.locator('.evaluation-suite-card')).toContainText(['All retrieval', 'Phase 0', 'Phase 4.5'])
+  await expect(page.locator('.evaluation-page')).not.toContainText('Golden plans')
   await expect(page.locator('.evaluation-case-row')).toHaveCount(3)
   const phase45 = page.locator('.evaluation-case-row').filter({ hasText: 'XF-BCIN-8211-error-dismiss' })
   await expect(phase45).toContainText('What should be tested when an inline error can be dismissed')
@@ -574,7 +648,7 @@ test('PW-EVAL-003 exposes exact query expected result dataset cutoff gates snaps
   await expect(dialog).toContainText('Return dismissible error recovery')
   await expect(dialog).toContainText('knowledge/cross-functional/')
   await expect(dialog).toContainText('100')
-  await expect(dialog).toContainText('required_recall')
+  await expect(dialog).toContainText('recall')
   await expect(dialog).toContainText('Not run')
   await capture(page, 'production', 'stage-5-phase45-dossier', testInfo.project.name, { fullPage: false })
 })
@@ -607,48 +681,361 @@ test('PW-EVAL-006 opens the exact specified evaluation JSON in the shared viewer
   const dialog = page.getByRole('dialog', { name: 'evaluation/phase45.json' })
   await expect(dialog).toBeVisible()
   await expect(dialog.locator('pre')).toContainText('"case_id": "XF-BCIN-8211-error-dismiss"')
-  await expect(dialog.locator('pre')).toContainText('"hard_negatives"')
+  await expect(dialog.locator('pre')).toContainText('"negatives"')
   await dialog.locator('.reference-content').scrollIntoViewIfNeeded()
   await capture(page, 'production', 'stage-5-exact-json', testInfo.project.name, { fullPage: false })
 })
 
-test('PW-EVAL-007 opens exact golden component content from the dossier', async ({ page }) => {
+test('PW-EVAL-007 runs the retrieval-only aggregate and persists current evidence', async ({ page }) => {
   await openEvaluations(page)
-  await page.locator('.evaluation-case-row').filter({ hasText: 'GOLDEN-BCVE-6124' }).click()
-  const dossier = page.getByRole('dialog', { name: 'GOLDEN-BCVE-6124' })
-  await expect(dossier.getByRole('button', { name: /Open exact component/ })).toHaveCount(3)
-  await dossier.getByRole('button', { name: /Open exact component/ }).nth(1).click()
-  await expect(page.getByRole('dialog').locator('pre')).toContainText('"accepted_obligations": 212')
+  await page.getByRole('button', { name: 'Run All retrieval' }).click()
+  await expect(page.locator('.evaluation-job')).toContainText('completed', { timeout: 10_000 })
+  const inventory = await page.request.get(`${productionUrl}/api/eval-runs`).then(response => response.json())
+  expect(inventory.runs[0]).toMatchObject({ suite: 'retrieval-all', current_retrieval: true, case_count: 2 })
 })
 
 test('PW-EVAL-008 focuses inline required validation for a new case draft', async ({ page }) => {
   await openEvaluations(page)
   await page.getByRole('button', { name: 'Add evaluation case' }).click()
   await expect(page.getByRole('textbox', { name: 'Case ID' })).toBeFocused()
-  await page.getByRole('button', { name: 'Save disabled draft' }).click()
-  await expect(page.getByRole('textbox', { name: 'Case ID' })).toBeFocused()
-  await expect(page.getByRole('alert')).toContainText('case id is required')
+  await expect(page.getByRole('button', { name: 'Save inactive draft' })).toBeDisabled()
+  const advanced = await page.getByRole('textbox', { name: 'Advanced evaluator JSON' }).inputValue()
+  expect(advanced).not.toMatch(/P0-document-object|XF-BCIN-8211-error-dismiss|knowledge:document|xf:error-dismiss/)
 })
 
-test('PW-EVAL-009 prefills every governed field when editing as a disabled draft', async ({ page }) => {
+test('PW-EVAL-009 prefills every governed field when editing as an inactive draft', async ({ page }) => {
   const dialog = await openPhase45Dossier(page)
   await dialog.getByRole('button', { name: 'Edit as draft' }).click()
   await expect(page.getByRole('textbox', { name: 'Case ID' })).toHaveValue('XF-BCIN-8211-error-dismiss')
+  await expect(page.getByRole('textbox', { name: 'Case ID' })).toHaveAttribute('readonly', '')
+  await expect(page.getByRole('combobox', { name: 'Suite', exact: true })).toBeDisabled()
+  await expect(page.getByRole('dialog', { name: 'Edit evaluation case' }).getByText('knowledge/cross-functional/', { exact: true })).toBeVisible()
   await expect(page.getByRole('textbox', { name: 'Query' })).toContainText('inline error can be dismissed')
   await expect(page.getByRole('textbox', { name: 'Required positives' })).toHaveValue('xf:error-dismiss')
   await expect(page.getByRole('textbox', { name: 'Hard negatives' })).toHaveValue('xf:upload-security')
 })
 
-test('PW-EVAL-010 saves a valid draft as explicitly not enabled and does not claim it will run', async ({ page }, testInfo) => {
+test('PW-EVAL-010 saves without replay and offers separate governed and draft replay controls', async ({ page }, testInfo) => {
+  let replayRequests = 0
+  await page.route('**/api/evaluation-replays', async route => {
+    if (route.request().method() === 'POST') replayRequests += 1
+    await route.continue()
+  })
   const dialog = await openPhase45Dossier(page)
   await dialog.getByRole('button', { name: 'Edit as draft' }).click()
-  await page.getByRole('textbox', { name: 'Case ID' }).fill('XF-BCIN-8211-error-dismiss-draft')
-  await page.getByRole('button', { name: 'Save disabled draft' }).click()
-  const saved = page.getByRole('dialog', { name: 'XF-BCIN-8211-error-dismiss-draft' })
-  await expect(saved).toContainText('Not enabled')
-  await expect(saved).toContainText('will not run automatically')
+  await page.getByRole('textbox', { name: 'Query' }).fill('edited inline error dismissal query')
+  await page.getByRole('button', { name: 'Save inactive draft' }).click()
+  const saved = page.getByRole('dialog', { name: 'XF-BCIN-8211-error-dismiss' })
+  await expect(saved).toContainText('Inactive draft')
+  await expect(saved).toContainText('no effective change')
+  await expect(saved).toContainText('does not replay automatically')
+  await expect(saved.getByRole('button', { name: 'Replay draft' })).toBeVisible()
+  await expect(saved.getByRole('button', { name: 'Replay governed case' })).toBeVisible()
+  await expect(saved.getByRole('button', { name: 'Propose for review' })).toBeDisabled()
   await expect(saved).not.toContainText(/queued to run|will run automatically/i)
+  expect(replayRequests).toBe(0)
   await capture(page, 'production', 'stage-5-evaluation-draft', testInfo.project.name, { fullPage: false })
+})
+
+for (const candidate of [
+  { id: 'PW-EVAL-011', suite: 'phase0', label: 'Phase 0', caseId: 'P0-new-complete', suiteField: 'required_facets' },
+  { id: 'PW-EVAL-012', suite: 'phase45', label: 'Phase 4.5', caseId: 'XF-new-complete', suiteField: 'expected_projection_errors' },
+]) {
+  test(`${candidate.id} saves a complete inactive ${candidate.label} new-case draft`, async ({ page }) => {
+    await openEvaluations(page)
+    await page.getByRole('button', { name: 'Add evaluation case' }).click()
+    const dialog = page.getByRole('dialog', { name: 'Add evaluation case' })
+    await expect(dialog.getByRole('option', { name: 'Golden plans' })).toHaveCount(0)
+    await dialog.getByRole('combobox', { name: 'Suite', exact: true }).selectOption(candidate.suite)
+    await dialog.getByRole('textbox', { name: 'Case ID' }).fill(candidate.caseId)
+    await dialog.getByRole('textbox', { name: 'Query' }).fill(`${candidate.label} complete new-case query`)
+    await dialog.getByRole('textbox', { name: 'Expected result' }).fill(`${candidate.label} expected retrieval behavior`)
+    await dialog.getByRole('textbox', { name: 'Required positives' }).fill(`${candidate.suite}:positive`)
+    await dialog.getByRole('textbox', { name: 'Hard negatives' }).fill(`${candidate.suite}:negative`)
+    const advancedField = dialog.getByRole('textbox', { name: 'Advanced evaluator JSON' })
+    const advanced = JSON.parse(await advancedField.inputValue())
+    await advancedField.fill(JSON.stringify({
+      ...advanced,
+      evidence_fixture: `${candidate.label} operator fixture`, required_negatives: 'Unrelated evidence must not rank.',
+      primary_assertion: 'The required positive is selected.', as_of: '2026-08-05T00:00:00.000Z',
+      source_snapshot_id: 'source-new-v1', knowledge_snapshot_id: 'knowledge-new-v1', limit: 10,
+      fixtures: [
+        { artifact_id: `${candidate.suite}:positive`, label: 'positive', search_text: `${candidate.label} complete new-case query` },
+        { artifact_id: `${candidate.suite}:negative`, label: 'negative', search_text: 'unrelated evidence' },
+      ],
+    }, null, 2))
+    await expect(advancedField).toHaveValue(new RegExp(candidate.suiteField))
+    await expect(dialog.getByRole('button', { name: 'Save inactive draft' })).toBeEnabled()
+    await dialog.getByRole('button', { name: 'Save inactive draft' }).click()
+
+    const saved = page.getByRole('dialog', { name: candidate.caseId })
+    await expect(saved).toContainText('Inactive draft')
+    await expect(saved).toContainText('does not replay automatically')
+    const response = await page.request.get(`${productionUrl}/api/evaluation-drafts`)
+    const record = (await response.json()).drafts.find(item => item.case_id === candidate.caseId)
+    expect(record).toMatchObject({
+      schema_version: 2, kind: 'new', target_suite: candidate.suite,
+      enabled: false, application_state: 'not-enabled', completeness: 'complete',
+    })
+    expect(record.definition).toMatchObject({
+      case_id: candidate.caseId, query: `${candidate.label} complete new-case query`,
+      evidence_fixture: expect.any(String), required_behavior: expect.any(String),
+      positives: expect.any(Array), negatives: expect.any(Array), fixtures: expect.any(Array),
+      gates: { recall: expect.any(Number), precision: expect.any(Number), ndcg: expect.any(Number) },
+    })
+    expect(record.definition).toHaveProperty(candidate.suiteField)
+  })
+}
+
+test('PW-EVAL-013 saves a governed expected-empty edit with blank required positives', async ({ page }) => {
+  await openEvaluations(page)
+  await page.locator('.evaluation-case-row').filter({ hasText: 'P0-empty-result' }).click()
+  const dossier = page.getByRole('dialog', { name: 'P0-empty-result' })
+  await expect(dossier).toContainText('Return an explicit empty result with trace evidence.')
+  await dossier.getByRole('button', { name: 'Edit as draft' }).click()
+
+  const draft = page.getByRole('dialog', { name: 'Edit evaluation case' })
+  await expect(draft.getByRole('textbox', { name: 'Required positives' })).toHaveValue('')
+  await expect(draft.getByRole('textbox', { name: 'Advanced evaluator JSON' })).toHaveValue(/"expected_empty": true/)
+  await expect(draft.getByRole('button', { name: 'Save inactive draft' })).toBeEnabled()
+  await draft.getByRole('textbox', { name: 'Query' }).fill('edited governed expected-empty query')
+  await draft.getByRole('button', { name: 'Save inactive draft' }).click()
+
+  const saved = page.getByRole('dialog', { name: 'P0-empty-result' })
+  await expect(saved).toContainText('Inactive draft')
+  const response = await page.request.get(`${productionUrl}/api/evaluation-drafts`)
+  const record = (await response.json()).drafts.find(item => item.case_id === 'P0-empty-result')
+  expect(record).toMatchObject({
+    schema_version: 2, kind: 'edit', enabled: false, completeness: 'complete',
+    definition: { expected_empty: true, positives: [], query: 'edited governed expected-empty query' },
+  })
+})
+
+test('PW-EVAL-014 saves a complete new expected-empty case with blank required positives', async ({ page }) => {
+  await openEvaluations(page)
+  await page.getByRole('button', { name: 'Add evaluation case' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Add evaluation case' })
+  await dialog.getByRole('combobox', { name: 'Suite', exact: true }).selectOption('phase45')
+  await dialog.getByRole('textbox', { name: 'Case ID' }).fill('XF-new-expected-empty')
+  await dialog.getByRole('textbox', { name: 'Query' }).fill('valid query with no eligible patterns')
+  await dialog.getByRole('textbox', { name: 'Expected result' }).fill('Return an explicit empty result.')
+  await dialog.getByRole('textbox', { name: 'Hard negatives' }).fill('xf:empty-candidate')
+  const advancedField = dialog.getByRole('textbox', { name: 'Advanced evaluator JSON' })
+  const advanced = JSON.parse(await advancedField.inputValue())
+  await advancedField.fill(JSON.stringify({
+    ...advanced, expected_empty: true, evidence_fixture: 'Expected-empty fixture',
+    required_negatives: 'Weak unrelated candidate.', primary_assertion: 'Selected count = 0',
+    as_of: '2026-08-06T00:00:00.000Z', source_snapshot_id: 'source-empty-v1',
+    knowledge_snapshot_id: 'knowledge-empty-v1', limit: 10,
+    fixtures: [{ artifact_id: 'xf:empty-candidate', label: 'negative', search_text: 'empty candidate' }],
+  }, null, 2))
+
+  await expect(dialog.getByRole('textbox', { name: 'Required positives' })).toHaveValue('')
+  await expect(dialog.getByRole('button', { name: 'Save inactive draft' })).toBeEnabled()
+  await dialog.getByRole('button', { name: 'Save inactive draft' }).click()
+
+  const saved = page.getByRole('dialog', { name: 'XF-new-expected-empty' })
+  await expect(saved).toContainText('Inactive draft')
+  const response = await page.request.get(`${productionUrl}/api/evaluation-drafts`)
+  const record = (await response.json()).drafts.find(item => item.case_id === 'XF-new-expected-empty')
+  expect(record).toMatchObject({
+    schema_version: 2, kind: 'new', target_suite: 'phase45', enabled: false, completeness: 'complete',
+    definition: { expected_empty: true, positives: [] },
+  })
+})
+
+test('PW-EVAL-015 replays governed and draft definitions as separate persisted evidence', async ({ page }, testInfo) => {
+  const dossier = await openPhase45Dossier(page)
+  await expect(dossier.getByRole('button', { name: 'Replay governed case' })).toBeVisible()
+  await dossier.getByRole('button', { name: 'Replay governed case' }).click()
+  await expect(dossier.locator('.evaluation-replay-result').filter({ hasText: 'Governed definition' })).toContainText('Completed', { timeout: 10_000 })
+
+  await dossier.getByRole('button', { name: 'Edit as draft' }).click()
+  await page.getByRole('textbox', { name: 'Query' }).fill('edited replay provenance query')
+  await page.getByRole('button', { name: 'Save inactive draft' }).click()
+  const lifecycle = page.getByRole('dialog', { name: 'XF-BCIN-8211-error-dismiss' })
+  await lifecycle.getByRole('button', { name: 'Replay draft' }).click()
+  const draftResult = lifecycle.locator('.evaluation-replay-result').filter({ hasText: 'Draft definition' })
+  await expect(draftResult).toContainText('Completed', { timeout: 10_000 })
+  await expect(draftResult).toContainText('Phase 4.5')
+  await expect(draftResult).toContainText(/sha256:[a-f0-9]{64}/)
+  await expect(draftResult).toContainText(/eval-phase45-/)
+  await expect(draftResult).toContainText(/Passed|Failed/)
+
+  const jobs = await page.request.get(`${productionUrl}/api/evaluation-replays`).then(response => response.json())
+  expect(jobs.jobs.map(job => job.definition_origin).toSorted()).toEqual(['draft', 'governed'])
+  expect(jobs.jobs.every(job => (
+    job.status === 'completed'
+    && typeof job.passed === 'boolean'
+    && /^sha256:[a-f0-9]{64}$/.test(job.definition_digest)
+  ))).toBe(true)
+  await capture(page, 'production', 'stage-3-evaluation-replay-provenance', testInfo.project.name, { fullPage: false })
+})
+
+test('PW-EVAL-016 gates promotion on matching completed draft replay then approves as pending apply', async ({ page }, testInfo) => {
+  const dossier = await openPhase45Dossier(page)
+  await dossier.getByRole('button', { name: 'Edit as draft' }).click()
+  await page.getByRole('textbox', { name: 'Query' }).fill('promotion lifecycle replay query')
+  await page.getByRole('button', { name: 'Save inactive draft' }).click()
+  const lifecycle = page.getByRole('dialog', { name: 'XF-BCIN-8211-error-dismiss' })
+  const propose = lifecycle.getByRole('button', { name: 'Propose for review' })
+  await expect(propose).toBeDisabled()
+  await expect(lifecycle).toContainText('Run this exact draft before promotion')
+
+  await lifecycle.getByRole('button', { name: 'Replay draft' }).click()
+  await expect(lifecycle.locator('.evaluation-replay-result').filter({ hasText: 'Draft definition' })).toContainText('Completed', { timeout: 10_000 })
+  await expect(propose).toBeEnabled()
+  await propose.click()
+  await expect(lifecycle).toContainText('Promotion review')
+  await lifecycle.getByRole('button', { name: 'Approve promotion' }).click()
+  await expect(lifecycle).toContainText('Pending apply')
+  await expect(lifecycle).toContainText('Guarded apply tooling is unavailable until installed')
+  await expect(lifecycle).not.toContainText(/Active|apply-evaluation-promotion/)
+  await expect(lifecycle.getByRole('button', { name: /Apply/ })).toHaveCount(0)
+  await capture(page, 'production', 'stage-3-promotion-pending-apply', testInfo.project.name, { fullPage: false })
+})
+
+test('PW-EVAL-017 preserves replay API errors and keyboard focus without fabricating evidence', async ({ page }) => {
+  let releaseReplay
+  await page.route('**/api/evaluation-replays', async route => {
+    if (route.request().method() !== 'POST') return route.continue()
+    await new Promise(resolve => { releaseReplay = resolve })
+    return route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ error: 'Replay service unavailable' }) })
+  })
+  const dialog = await openPhase45Dossier(page)
+  const replay = dialog.getByRole('button', { name: 'Replay governed case' })
+  await replay.focus()
+  await page.keyboard.press('Enter')
+  await expect(replay).toBeDisabled()
+  releaseReplay()
+  await expect(dialog.getByRole('alert')).toContainText('Replay service unavailable')
+  await expect(replay).toBeFocused()
+  await expect(dialog.locator('.evaluation-replay-result')).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(page.locator('.evaluation-case-row').filter({ hasText: 'XF-BCIN-8211-error-dismiss' })).toBeFocused()
+})
+
+test('PW-EVAL-018 keeps lifecycle and editor within a 390px viewport in both themes', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  for (const theme of ['dark', 'light']) {
+    await page.goto(productionUrl)
+    await expect(page.locator('#knowledge-ops-console[data-design-contract="knowledge-ops-console"]')).toBeVisible()
+    await page.getByRole('button', { name: 'Evaluations', exact: true }).click()
+    await expect(page.getByRole('heading', { name: 'Evaluations', exact: true })).toBeVisible()
+    const current = await page.locator('html').getAttribute('data-theme')
+    if (current !== theme) await page.getByRole('button', { name: `Switch to ${theme} theme` }).click()
+    await page.locator('.evaluation-case-row').filter({ hasText: 'XF-BCIN-8211-error-dismiss' }).click()
+    const lifecycle = page.getByRole('dialog', { name: 'XF-BCIN-8211-error-dismiss' })
+    expect(await lifecycle.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true)
+    await lifecycle.getByRole('button', { name: 'Edit as draft' }).click()
+    const editor = page.getByRole('dialog', { name: 'Edit evaluation case' })
+    await expect(editor.getByRole('textbox', { name: 'Advanced evaluator JSON' })).toBeVisible()
+    expect(await editor.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+    await page.keyboard.press('Escape')
+  }
+})
+
+test('PW-EVAL-019 ignores a replay completion after its lifecycle modal is replaced', async ({ page }) => {
+  let releaseReplay
+  let markStarted
+  const started = new Promise(resolve => { markStarted = resolve })
+  await page.route('**/api/evaluation-replays', async route => {
+    if (route.request().method() !== 'POST') return route.continue()
+    markStarted()
+    await new Promise(resolve => { releaseReplay = resolve })
+    return route.continue()
+  })
+  const first = await openPhase45Dossier(page)
+  await first.getByRole('button', { name: 'Replay governed case' }).click()
+  await started
+  await page.keyboard.press('Escape')
+  await page.locator('.evaluation-case-row').filter({ hasText: 'P0-empty-result' }).click()
+  const replacement = page.getByRole('dialog', { name: 'P0-empty-result' })
+  await expect(replacement).toBeVisible()
+  const response = page.waitForResponse(value => value.url().endsWith('/api/evaluation-replays') && value.request().method() === 'POST')
+  releaseReplay()
+  await response
+  await expect(replacement).toBeVisible()
+  await expect(replacement).not.toContainText('XF-BCIN-8211-error-dismiss')
+})
+
+test('PW-EVAL-020 revises a changes-requested draft into a linked latest successor', async ({ page }) => {
+  const dossier = await openPhase45Dossier(page)
+  await dossier.getByRole('button', { name: 'Edit as draft' }).click()
+  await page.getByRole('textbox', { name: 'Query' }).fill('review predecessor query')
+  await page.getByRole('button', { name: 'Save inactive draft' }).click()
+
+  const lifecycle = page.getByRole('dialog', { name: 'XF-BCIN-8211-error-dismiss' })
+  await lifecycle.getByRole('button', { name: 'Replay draft' }).click()
+  await expect(lifecycle.locator('.evaluation-replay-result').filter({ hasText: 'Draft definition' })).toContainText('Completed', { timeout: 10_000 })
+  await lifecycle.getByRole('button', { name: 'Propose for review' }).click()
+  await lifecycle.getByRole('textbox', { name: 'Review reason' }).fill('Strengthen the recovery wording.')
+  await lifecycle.getByRole('button', { name: 'Request changes' }).click()
+
+  await expect(lifecycle).toContainText('Changes requested')
+  await lifecycle.getByRole('button', { name: 'Revise draft' }).click()
+  const editor = page.getByRole('dialog', { name: 'Revise evaluation draft' })
+  await expect(editor.getByRole('textbox', { name: 'Query' })).toHaveValue('review predecessor query')
+  await expect(editor.getByRole('textbox', { name: 'Case ID' })).toHaveAttribute('readonly', '')
+  await expect(editor.getByRole('combobox', { name: 'Suite', exact: true })).toBeDisabled()
+  await editor.getByRole('textbox', { name: 'Query' }).fill('review successor query')
+  await editor.getByRole('button', { name: 'Save inactive draft' }).click()
+
+  await expect(editor).toBeHidden()
+  await expect.poll(async () => {
+    const response = await page.request.get(`${productionUrl}/api/evaluation-drafts`).then(value => value.json())
+    const revisions = response.drafts.filter(item => item.case_id === 'XF-BCIN-8211-error-dismiss')
+    return {
+      count: revisions.length,
+      predecessorLatest: revisions.find(item => item.definition.query === 'review predecessor query')?.is_latest,
+      successorLatest: revisions.find(item => item.definition.query === 'review successor query')?.is_latest,
+    }
+  }).toEqual({ count: 2, predecessorLatest: false, successorLatest: true })
+  const records = await page.request.get(`${productionUrl}/api/evaluation-drafts`).then(response => response.json())
+  const revisions = records.drafts.filter(item => item.case_id === 'XF-BCIN-8211-error-dismiss')
+  const predecessor = revisions.find(item => item.definition.query === 'review predecessor query')
+  const successor = revisions.find(item => item.definition.query === 'review successor query')
+  expect(predecessor).toMatchObject({ is_latest: false })
+  expect(successor).toMatchObject({ is_latest: true, supersedes_draft_id: predecessor.draft_id })
+  await expect(page.getByRole('dialog', { name: 'XF-BCIN-8211-error-dismiss' })).toContainText(successor.draft_id)
+})
+
+test('PW-EVAL-021 preserves an immediate mobile query edit through the draft POST', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.addInitScript(() => {
+    const nativeFrame = window.requestAnimationFrame.bind(window)
+    const callbacks = []
+    let held = false
+    window.__testFocusFrame = {
+      hold: () => { held = true },
+      flush: () => {
+        held = false
+        callbacks.splice(0).forEach(callback => callback(performance.now()))
+      },
+    }
+    window.requestAnimationFrame = callback => held ? callbacks.push(callback) : nativeFrame(callback)
+  })
+  let postedDraft
+  await page.route('**/api/evaluation-drafts', async route => {
+    if (route.request().method() === 'POST') postedDraft = route.request().postDataJSON()
+    await route.continue()
+  })
+  const dossier = await openPhase45Dossier(page)
+  await page.evaluate(() => window.__testFocusFrame.hold())
+  await dossier.getByRole('button', { name: 'Edit as draft' }).click()
+  const editor = page.getByRole('dialog', { name: 'Edit evaluation case' })
+  const query = editor.getByRole('textbox', { name: 'Query' })
+
+  await query.click()
+  await page.evaluate(() => window.__testFocusFrame.flush())
+  await page.keyboard.press(process.platform === 'darwin' ? 'Meta+A' : 'Control+A')
+  await page.keyboard.type('immediate mobile query edit')
+  await expect(query).toHaveValue('immediate mobile query edit')
+  await editor.getByRole('button', { name: 'Save inactive draft' }).click()
+
+  await expect.poll(() => postedDraft?.definition?.query).toBe('immediate mobile query edit')
 })
 
 const openRetrieval = async page => {

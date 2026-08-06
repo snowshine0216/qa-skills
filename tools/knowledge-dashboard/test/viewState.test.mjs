@@ -80,6 +80,19 @@ describe('knowledge dashboard derived state', () => {
     expect(deriveViewState(state)).toMatchObject({ page: rows[1], preview: null })
     expect(state).toMatchObject({ page: rows[0], preview })
   })
+
+  it('counts drafts in inventory view state', () => {
+    const state = {
+      release: { pages: [] }, releaseSearch: '', releaseFilter: 'all', artifactSearch: '',
+      artifacts: [
+        { artifact_id: 'draft', category: 'domain', status: 'draft' },
+        { artifact_id: 'processed', category: 'domain', status: 'processed' },
+      ],
+      inventory: { query: '', status: 'all', type: 'all', sort: 'recent', includeSystem: false, selectedArtifactId: null },
+    }
+
+    expect(deriveViewState(state).inventoryCounts).toEqual({ operator: 2, system: 0, processed: 1, needsReview: 0, draft: 1 })
+  })
 })
 
 describe('knowledge operations shell state', () => {

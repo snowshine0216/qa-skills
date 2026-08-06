@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { EVALUATION_SUITES } from './evalRunAdapter.mjs'
 import { createSyncOperationLock } from './syncOperationLock.mjs'
 
-const RUN_ID = /^eval-(?:phase0|phase45|golden|all)-[A-Za-z0-9._-]+$/
+const RUN_ID = /^eval-(?:phase0|phase45|retrieval-all)-[A-Za-z0-9._-]+$/
 const atomicJson = async (path, value) => {
   const temporary = `${path}.${process.pid}.tmp`
   await writeFile(temporary, `${JSON.stringify(value, null, 2)}\n`)
@@ -73,7 +73,7 @@ export async function createEvaluationRunRegistry({ roots, adapter, operationLoc
     } finally { await releaseLease() }
   }
   const start = async ({ suite }) => {
-    if (!EVALUATION_SUITES.includes(suite)) throw new Error('Supported suite is phase0, phase45, golden, or all')
+    if (!EVALUATION_SUITES.includes(suite)) throw new Error('Supported suite is phase0, phase45, or retrieval-all')
     const created = now().toISOString()
     const runId = identity({ suite, now })
     const lease = await lock.acquire({ runId, mode: 'start', operation: 'evaluation' })

@@ -1,10 +1,13 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { randomUUID } from 'node:crypto'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { startServer } from '../server.mjs'
 import { createDashboardRoots } from '../lib/dashboardRoots.mjs'
+import { definitionDigest } from '../../../skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/lib/evaluationCaseDefinition.mjs'
+import { createFixtureEvaluationAdapter } from '../lib/evalRunAdapter.mjs'
 
 const repoRoot = resolve(import.meta.dirname, '..', '..', '..')
 let server
@@ -29,6 +32,52 @@ afterAll(async () => {
 const json = async (path, options) => {
   const response = await fetch(`${baseUrl}${path}`, options)
   return { response, body: await response.json() }
+}
+
+const feedbackRecords = [
+  ['processed', 'published'], ['needs-review', 'staged'], ['draft', 'draft'],
+  ['rejected', 'rejected'], ['unknown-status', 'unexpected-status'], ['missing-status'],
+].map(([artifact_id, status]) => ({
+  artifact_id, kind: 'live-article', path: `domain/${artifact_id}.md`,
+  title: `${artifact_id} feedback fixture`, ...(status ? { status } : {}),
+}))
+
+const startFeedbackFixture = async (serverOptions = {}) => {
+  const root = mkdtempSync(join(tmpdir(), 'knowledge-dashboard-feedback-'))
+  const knowledgeRoot = join(root, 'knowledge')
+  mkdirSync(join(knowledgeRoot, 'inventory'), { recursive: true })
+  mkdirSync(join(knowledgeRoot, 'domain'), { recursive: true })
+  mkdirSync(join(knowledgeRoot, 'glossary'), { recursive: true })
+  writeFileSync(join(knowledgeRoot, 'inventory', 'artifacts.json'), JSON.stringify({ artifacts: feedbackRecords }))
+  for (const record of feedbackRecords) writeFileSync(join(knowledgeRoot, record.path), `feedback fixture ${record.artifact_id}\n`)
+  writeFileSync(join(knowledgeRoot, 'glossary', 'company-abbreviations.json'), JSON.stringify({ schema_version: 1, entries: [] }))
+  const roots = Object.freeze({
+    ...createDashboardRoots({ codeRoot: repoRoot, mainRoot: repoRoot }), knowledgeRoot,
+    stateRoot: join(root, 'state'), syncRoot: join(root, 'state', 'sync'),
+    evaluationRoot: join(root, 'state', 'evaluation'),
+  })
+  const fixtureServer = await startServer({ testRoots: roots, port: 0, syncMode: 'fixture', ...serverOptions })
+  return { root, knowledgeRoot, server: fixtureServer, baseUrl: `http://127.0.0.1:${fixtureServer.address().port}` }
+}
+
+const startEvaluationCaseFixture = async () => {
+  const root = mkdtempSync(join(tmpdir(), 'knowledge-dashboard-evaluation-cases-'))
+  const caseRoot = join(root, 'cases')
+  mkdirSync(caseRoot, { recursive: true })
+  const governedRoot = join(repoRoot, 'skills', 'qa-plan-orchestrator', 'benchmarks', 'knowledge-corpus', 'cases')
+  const phase0 = JSON.parse(readFileSync(join(governedRoot, 'phase0-retrieval.json'), 'utf8'))
+  const phase45 = JSON.parse(readFileSync(join(governedRoot, 'phase45-retrieval.json'), 'utf8'))
+  writeFileSync(join(caseRoot, 'phase0.json'), JSON.stringify(phase0))
+  writeFileSync(join(caseRoot, 'phase45.json'), JSON.stringify(phase45))
+  const roots = Object.freeze({
+    ...createDashboardRoots({ codeRoot: repoRoot, mainRoot: repoRoot }),
+    stateRoot: join(root, 'state'), syncRoot: join(root, 'state', 'sync'), evaluationRoot: caseRoot,
+  })
+  const fixtureServer = await startServer({ testRoots: roots, port: 0, syncMode: 'fixture' })
+  return {
+    root, caseRoot, phase0, phase45, server: fixtureServer,
+    baseUrl: `http://127.0.0.1:${fixtureServer.address().port}`,
+  }
 }
 
 describe('knowledge dashboard API', () => {
@@ -71,6 +120,22 @@ describe('knowledge dashboard API', () => {
     expect((await json('/api/eval-runs')).body).toEqual({ state: 'not-run', runs: [], diagnostics: [] })
     const page = await fetch(baseUrl)
     expect(page.headers.get('content-security-policy')).toContain("default-src 'self'")
+  })
+
+  it('returns the exact candidate publication preview only for staging proposals', async () => {
+    const artifacts = (await json('/api/artifacts')).body.artifacts
+    const proposal = artifacts.find(item => item.kind === 'staging-proposal')
+    const proposalPreview = (await json(`/api/artifacts/${encodeURIComponent(proposal.artifact_id)}/preview`)).body
+    const live = artifacts.find(item => item.kind === 'live-article')
+    const livePreview = (await json(`/api/artifacts/${encodeURIComponent(live.artifact_id)}/preview`)).body
+
+    expect(proposalPreview.promotion_preview).toMatchObject({
+      target_path: expect.stringMatching(/\.md$/),
+      candidate_content: expect.any(String),
+      candidate_digest: expect.stringMatching(/^sha256:[a-f0-9]{64}$/),
+      body_source: expect.stringMatching(/^body-(path|preview)$/),
+    })
+    expect(livePreview).not.toHaveProperty('promotion_preview')
   })
 
   it('keeps inventory available when evaluation storage is unreadable', async () => {
@@ -171,59 +236,688 @@ describe('knowledge dashboard API', () => {
   }, 30_000)
 
   it('starts one allowlisted offline evaluation and reconnects to durable progress', async () => {
-    const headers = { 'content-type': 'application/json', origin: baseUrl }
-    const invalid = await json('/api/evaluation-jobs', { method: 'POST', headers, body: JSON.stringify({ suite: 'admission' }) })
-    expect(invalid.response.status).toBe(400)
-    const started = await json('/api/evaluation-jobs', { method: 'POST', headers, body: JSON.stringify({ suite: 'all' }) })
-    expect(started.response.status).toBe(202)
-    const duplicate = await json('/api/evaluation-jobs', { method: 'POST', headers, body: JSON.stringify({ suite: 'all' }) })
-    expect(duplicate.response.status).toBe(409)
-    await expect.poll(async () => (await json(`/api/evaluation-jobs/${started.body.run_id}`)).body.status).toBe('completed')
-    const job = (await json(`/api/evaluation-jobs/${started.body.run_id}`)).body
-    expect(job).toMatchObject({ suite: 'all', percent: 100, case_count: 1, network_attempts: 0 })
-    expect(job.output_path.startsWith(join(stateRoot, 'absent-evaluation'))).toBe(true)
-    expect((await json('/api/eval-runs')).body.runs).toEqual([expect.objectContaining({ run_id: started.body.run_id, case_count: 1 })])
+    const isolatedRoot = mkdtempSync(join(tmpdir(), 'knowledge-dashboard-evaluation-job-'))
+    const roots = Object.freeze({
+      ...createDashboardRoots({ codeRoot: repoRoot, mainRoot: repoRoot }),
+      stateRoot: join(isolatedRoot, 'state'), syncRoot: join(isolatedRoot, 'state', 'sync'),
+      evaluationRoot: join(isolatedRoot, 'evaluation'),
+    })
+    let release
+    const fixtureAdapter = createFixtureEvaluationAdapter({ delay: 0 })
+    const adapter = async input => {
+      await new Promise(resolveRun => { release = resolveRun })
+      return fixtureAdapter(input)
+    }
+    const isolated = await startServer({
+      testRoots: roots, port: 0, syncMode: 'fixture', evaluationJobOptions: { adapter },
+    })
+    const isolatedUrl = `http://127.0.0.1:${isolated.address().port}`
+    const isolatedJson = async (path, options) => {
+      const response = await fetch(`${isolatedUrl}${path}`, options)
+      return { response, body: await response.json() }
+    }
+    const headers = { 'content-type': 'application/json', origin: isolatedUrl }
+    try {
+      const invalid = await isolatedJson('/api/evaluation-jobs', { method: 'POST', headers, body: JSON.stringify({ suite: 'admission' }) })
+      expect(invalid.response.status).toBe(400)
+      for (const suite of ['all', 'golden']) {
+        const rejected = await isolatedJson('/api/evaluation-jobs', { method: 'POST', headers, body: JSON.stringify({ suite }) })
+        expect(rejected.response.status).toBe(400)
+      }
+      const started = await isolatedJson('/api/evaluation-jobs', { method: 'POST', headers, body: JSON.stringify({ suite: 'retrieval-all' }) })
+      expect(started.response.status).toBe(202)
+      const duplicate = await isolatedJson('/api/evaluation-jobs', { method: 'POST', headers, body: JSON.stringify({ suite: 'retrieval-all' }) })
+      expect(duplicate.response.status).toBe(409)
+      await vi.waitUntil(() => typeof release === 'function')
+      release()
+      await expect.poll(async () => (await isolatedJson(`/api/evaluation-jobs/${started.body.run_id}`)).body.status).toBe('completed')
+      const job = (await isolatedJson(`/api/evaluation-jobs/${started.body.run_id}`)).body
+      expect(job).toMatchObject({ suite: 'retrieval-all', percent: 100, case_count: 2, network_attempts: 0 })
+      expect(job.output_path.startsWith(roots.evaluationRoot)).toBe(true)
+      expect((await isolatedJson('/api/eval-runs')).body.runs).toEqual([expect.objectContaining({
+        run_id: started.body.run_id, suite: 'retrieval-all', case_count: 2, current_retrieval: true,
+      })])
+    } finally {
+      release?.()
+      await new Promise(resolveClose => isolated.close(resolveClose))
+      rmSync(isolatedRoot, { recursive: true, force: true })
+    }
   })
 
-  it('serves explicit evaluation suites and an exact case dossier', async () => {
+  it('creates idempotent governed and draft replay jobs without accepting executable client input', async () => {
+    const headers = { 'content-type': 'application/json', origin: baseUrl }
+    const governed = (await json('/api/evaluation-cases')).body.cases[0]
+    const governedRequest = {
+      request_id: randomUUID(), definition_origin: 'governed', case_id: governed.case_id,
+    }
+    const created = await json('/api/evaluation-replays', {
+      method: 'POST', headers, body: JSON.stringify(governedRequest),
+    })
+    expect(created.response.status).toBe(202)
+    expect(created.body).toMatchObject({
+      disposition: 'created',
+      job: {
+        definition_origin: 'governed', case_id: governed.case_id,
+        suite: governed.suite, definition_digest: governed.definition_digest,
+      },
+    })
+    const existing = await json('/api/evaluation-replays', {
+      method: 'POST', headers, body: JSON.stringify(governedRequest),
+    })
+    expect(existing.response.status).toBe(200)
+    expect(existing.body).toMatchObject({ disposition: 'existing', job: { run_id: created.body.job.run_id } })
+
+    const conflict = await json('/api/evaluation-replays', {
+      method: 'POST', headers,
+      body: JSON.stringify({ request_id: governedRequest.request_id, definition_origin: 'draft', draft_id: 'another-draft' }),
+    })
+    expect(conflict.response.status).toBe(409)
+    expect(conflict.body.error).toMatchObject({ code: 'EVALUATION_REQUEST_ID_REUSED', retryable: false })
+
+    for (const extra of [
+      { suite: governed.suite },
+      { definition: governed.definition },
+    ]) {
+      const rejected = await json('/api/evaluation-replays', {
+        method: 'POST', headers,
+        body: JSON.stringify({ ...governedRequest, request_id: randomUUID(), ...extra }),
+      })
+      expect(rejected.response.status).toBe(400)
+      expect(rejected.body.error).toMatchObject({ code: 'INVALID_EVALUATION_INPUT' })
+    }
+
+    await expect.poll(async () => (await json(`/api/evaluation-replays/${created.body.job.run_id}`)).body.status).toBe('completed')
+    const completed = (await json(`/api/evaluation-replays/${created.body.job.run_id}`)).body
+    const manifest = JSON.parse(readFileSync(join(completed.output_path, 'input', 'manifest.json'), 'utf8'))
+    expect(manifest).toMatchObject({
+      request_id: governedRequest.request_id,
+      definition_origin: 'governed', suite: governed.suite,
+      definition_digest: governed.definition_digest,
+      runner_version: expect.any(String),
+    })
+    expect(JSON.parse(readFileSync(join(completed.output_path, 'input', 'definition.json'), 'utf8'))).toEqual(governed.definition)
+    expect((await json('/api/journey')).body.events).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        event_id: `journey:evaluation-replay:${completed.run_id}`,
+        type: 'evaluation.replay.completed', run_id: completed.run_id,
+      }),
+    ]))
+
+    const draftSave = await json('/api/evaluation-drafts', {
+      method: 'POST', headers,
+      body: JSON.stringify({
+        kind: 'new', target_suite: governed.suite, actor: 'replay-author',
+        definition: { ...governed.definition, case_id: `replay-new-${randomUUID()}` },
+      }),
+    })
+    expect(draftSave.response.status).toBe(201)
+    const draftReplay = await json('/api/evaluation-replays', {
+      method: 'POST', headers,
+      body: JSON.stringify({ request_id: randomUUID(), definition_origin: 'draft', draft_id: draftSave.body.draft_id }),
+    })
+    expect(draftReplay.response.status).toBe(202)
+    expect(draftReplay.body.job).toMatchObject({
+      definition_origin: 'draft', draft_id: draftSave.body.draft_id,
+      definition_digest: draftSave.body.definition_digest,
+    })
+    await expect.poll(async () => (await json(`/api/evaluation-replays/${draftReplay.body.job.run_id}`)).body.status).toBe('completed')
+  })
+
+  it('returns stable busy diagnostics for a different replay operation', async () => {
+    const isolatedRoot = mkdtempSync(join(tmpdir(), 'knowledge-dashboard-replay-busy-'))
+    const roots = Object.freeze({
+      ...createDashboardRoots({ codeRoot: repoRoot, mainRoot: repoRoot }),
+      stateRoot: join(isolatedRoot, 'state'), syncRoot: join(isolatedRoot, 'state', 'sync'),
+      evaluationRoot: join(isolatedRoot, 'evaluation'),
+    })
+    let finish
+    const isolated = await startServer({
+      testRoots: roots, port: 0, syncMode: 'fixture',
+      evaluationReplayOptions: {
+        runCase: (_corpusRoot, suite, definition) => new Promise(resolveRun => {
+          finish = () => resolveRun({
+            schema_version: 1, suite, offline: true,
+            definition_digest: definitionDigest(definition),
+            suites: [{ suite, summary: { failed: 0 }, cases: [{ case_id: definition.case_id, passed: true }] }],
+            mutations: [], network_attempts: [], passed: true,
+          })
+        }),
+      },
+    })
+    const isolatedUrl = `http://127.0.0.1:${isolated.address().port}`
+    const request = async body => {
+      const response = await fetch(`${isolatedUrl}/api/evaluation-replays`, {
+        method: 'POST', headers: { 'content-type': 'application/json', origin: isolatedUrl }, body: JSON.stringify(body),
+      })
+      return { response, body: await response.json() }
+    }
+    try {
+      const cases = await fetch(`${isolatedUrl}/api/evaluation-cases`).then(response => response.json())
+      const first = await request({ request_id: randomUUID(), definition_origin: 'governed', case_id: cases.cases[0].case_id })
+      expect(first.response.status).toBe(202)
+      const busy = await request({ request_id: randomUUID(), definition_origin: 'governed', case_id: cases.cases[1].case_id })
+      expect(busy.response.status).toBe(409)
+      expect(busy.body).toEqual({ error: {
+        code: 'EVALUATION_OPERATION_BUSY', message: 'Another evaluation or sync operation is active',
+        retryable: true,
+        details: { operation_id: first.body.job.run_id, operation_type: 'evaluation-replay' },
+      } })
+      await vi.waitUntil(() => typeof finish === 'function')
+      finish()
+      await expect.poll(async () => fetch(`${isolatedUrl}/api/evaluation-replays/${first.body.job.run_id}`).then(response => response.json()).then(job => job.status)).toBe('completed')
+    } finally {
+      await new Promise(resolveClose => isolated.close(resolveClose))
+      rmSync(isolatedRoot, { recursive: true, force: true })
+    }
+  })
+
+  it('retries only failed replay jobs with a fresh request and persisted retry_of input', async () => {
+    const isolatedRoot = mkdtempSync(join(tmpdir(), 'knowledge-dashboard-replay-retry-'))
+    const roots = Object.freeze({
+      ...createDashboardRoots({ codeRoot: repoRoot, mainRoot: repoRoot }),
+      stateRoot: join(isolatedRoot, 'state'), syncRoot: join(isolatedRoot, 'state', 'sync'),
+      evaluationRoot: join(isolatedRoot, 'evaluation'),
+    })
+    const ids = ['eval-phase0-http-failed', 'eval-phase0-http-retry']
+    const isolated = await startServer({
+      testRoots: roots, port: 0, syncMode: 'fixture',
+      evaluationReplayOptions: {
+        identity: () => ids.shift(),
+        runCase: async () => { throw new Error('injected replay failure') },
+      },
+    })
+    const isolatedUrl = `http://127.0.0.1:${isolated.address().port}`
+    const post = async (path, body) => {
+      const response = await fetch(`${isolatedUrl}${path}`, {
+        method: 'POST', headers: { 'content-type': 'application/json', origin: isolatedUrl }, body: JSON.stringify(body),
+      })
+      return { response, body: await response.json() }
+    }
+    try {
+      const cases = await fetch(`${isolatedUrl}/api/evaluation-cases`).then(response => response.json())
+      const started = await post('/api/evaluation-replays', {
+        request_id: randomUUID(), definition_origin: 'governed', case_id: cases.cases[0].case_id,
+      })
+      await expect.poll(async () => fetch(`${isolatedUrl}/api/evaluation-replays/${started.body.job.run_id}`).then(response => response.json()).then(job => job.status)).toBe('failed')
+      const retried = await post(`/api/evaluation-replays/${started.body.job.run_id}/retry`, { request_id: randomUUID() })
+      expect(retried.response.status).toBe(202)
+      expect(retried.body).toMatchObject({
+        disposition: 'created', job: { run_id: 'eval-phase0-http-retry', retry_of: started.body.job.run_id },
+      })
+      const manifest = JSON.parse(readFileSync(join(roots.evaluationRoot, 'eval-phase0-http-retry', 'input', 'manifest.json'), 'utf8'))
+      expect(manifest.retry_of).toBe(started.body.job.run_id)
+      const invalid = await post(`/api/evaluation-replays/${retried.body.job.run_id}/retry`, { request_id: randomUUID() })
+      expect(invalid.response.status).toBe(422)
+      expect(invalid.body.error).toMatchObject({ code: 'REPLAY_NOT_RETRYABLE' })
+      await expect.poll(async () => fetch(`${isolatedUrl}/api/evaluation-replays/${retried.body.job.run_id}`).then(response => response.json()).then(job => job.status)).toBe('failed')
+    } finally {
+      await new Promise(resolveClose => isolated.close(resolveClose))
+      rmSync(isolatedRoot, { recursive: true, force: true })
+    }
+  })
+
+  it('creates and terminally reviews a replayed promotion without changing governed cases', async () => {
+    const headers = { 'content-type': 'application/json', origin: baseUrl }
+    const casesBefore = (await json('/api/evaluation-cases')).body.cases
+    const template = casesBefore.find(item => item.suite === 'phase0')
+    const caseId = `P0-promotion-${randomUUID()}`
+    const draftSave = await json('/api/evaluation-drafts', {
+      method: 'POST', headers,
+      body: JSON.stringify({
+        kind: 'new', target_suite: 'phase0', actor: 'promotion-author',
+        definition: { ...template.definition, case_id: caseId, query: 'promotion route query' },
+      }),
+    })
+    const replayed = await json('/api/evaluation-replays', {
+      method: 'POST', headers,
+      body: JSON.stringify({
+        request_id: randomUUID(), definition_origin: 'draft', draft_id: draftSave.body.draft_id,
+      }),
+    })
+    await expect.poll(async () => (
+      await json(`/api/evaluation-replays/${replayed.body.job.run_id}`)
+    ).body.status).toBe('completed')
+    const createBody = { request_id: randomUUID(), actor: 'promotion-author' }
+
+    const created = await json(`/api/evaluation-drafts/${draftSave.body.draft_id}/promotions`, {
+      method: 'POST', headers, body: JSON.stringify(createBody),
+    })
+    expect(created.response.status).toBe(201)
+    expect(created.body).toMatchObject({
+      disposition: 'created',
+      promotion: {
+        draft_id: draftSave.body.draft_id, case_id: caseId,
+        definition_digest: draftSave.body.definition_digest,
+        status: 'proposed', application_state: 'not-enabled',
+      },
+    })
+    const existing = await json(`/api/evaluation-drafts/${draftSave.body.draft_id}/promotions`, {
+      method: 'POST', headers, body: JSON.stringify(createBody),
+    })
+    expect(existing.response.status).toBe(200)
+    expect(existing.body.promotion.promotion_id).toBe(created.body.promotion.promotion_id)
+
+    const missingReason = await json(`/api/evaluation-promotions/${created.body.promotion.promotion_id}/decisions`, {
+      method: 'POST', headers,
+      body: JSON.stringify({
+        request_id: randomUUID(), decision: 'rejected', reviewer: 'promotion-reviewer',
+        expected_promotion_digest: created.body.promotion.promotion_digest,
+      }),
+    })
+    expect(missingReason.response.status).toBe(400)
+    expect(missingReason.body.error).toMatchObject({ code: 'INVALID_EVALUATION_INPUT', details: { field: 'reason' } })
+
+    const decisionBody = {
+      request_id: randomUUID(), decision: 'approved', reviewer: 'promotion-reviewer',
+      expected_promotion_digest: created.body.promotion.promotion_digest,
+    }
+    const approved = await json(`/api/evaluation-promotions/${created.body.promotion.promotion_id}/decisions`, {
+      method: 'POST', headers, body: JSON.stringify(decisionBody),
+    })
+    expect(approved.response.status).toBe(201)
+    expect(approved.body).toMatchObject({
+      disposition: 'created',
+      promotion: { status: 'approved', application_state: 'pending-apply' },
+    })
+    const promotionList = await json('/api/evaluation-promotions')
+    expect(promotionList.response.status).toBe(200)
+    expect(promotionList.body.promotions).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        promotion_id: created.body.promotion.promotion_id,
+        status: 'approved', application_state: 'pending-apply',
+      }),
+    ]))
+    const promotionDetail = await json(`/api/evaluation-promotions/${created.body.promotion.promotion_id}`)
+    expect(promotionDetail.response.status).toBe(200)
+    expect(promotionDetail.body).toMatchObject({
+      promotion_id: created.body.promotion.promotion_id,
+      status: 'approved', application_state: 'pending-apply',
+    })
+    const repeated = await json(`/api/evaluation-promotions/${created.body.promotion.promotion_id}/decisions`, {
+      method: 'POST', headers, body: JSON.stringify(decisionBody),
+    })
+    expect(repeated.response.status).toBe(200)
+    expect(repeated.body.promotion.status).toBe('approved')
+    expect((await json('/api/evaluation-cases')).body.cases).toEqual(casesBefore)
+    expect((await json('/api/journey')).body.events).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        event_id: `journey:evaluation-promotion:${created.body.promotion.promotion_id}:proposed`,
+        type: 'evaluation.promotion.proposed', application_state: 'not-enabled',
+      }),
+      expect.objectContaining({
+        event_id: `journey:evaluation-promotion:${created.body.promotion.promotion_id}:decision`,
+        type: 'evaluation.promotion.decided', application_state: 'pending-apply', review_status: 'approved',
+      }),
+    ]))
+  })
+
+  it('returns stable promotion errors for untested drafts and unknown promotion IDs', async () => {
+    const headers = { 'content-type': 'application/json', origin: baseUrl }
+    const template = (await json('/api/evaluation-cases')).body.cases.find(item => item.suite === 'phase45')
+    const saved = await json('/api/evaluation-drafts', {
+      method: 'POST', headers,
+      body: JSON.stringify({
+        kind: 'new', target_suite: 'phase45', actor: 'promotion-author',
+        definition: { ...template.definition, case_id: `XF-promotion-${randomUUID()}` },
+      }),
+    })
+    const untested = await json(`/api/evaluation-drafts/${saved.body.draft_id}/promotions`, {
+      method: 'POST', headers,
+      body: JSON.stringify({ request_id: randomUUID(), actor: 'promotion-author' }),
+    })
+    expect(untested.response.status).toBe(409)
+    expect(untested.body.error).toMatchObject({
+      code: 'DRAFT_REPLAY_REQUIRED', retryable: false,
+      details: { draft_id: saved.body.draft_id, suite: 'phase45' },
+    })
+
+    const unknown = await json('/api/evaluation-promotions/not-a-promotion/decisions', {
+      method: 'POST', headers,
+      body: JSON.stringify({
+        request_id: randomUUID(), decision: 'approved', reviewer: 'promotion-reviewer',
+        expected_promotion_digest: `sha256:${'a'.repeat(64)}`,
+      }),
+    })
+    expect(unknown.response.status).toBe(404)
+    expect(unknown.body.error).toEqual({
+      code: 'EVALUATION_CASE_NOT_FOUND', message: 'Unknown evaluation promotion "not-a-promotion"',
+      retryable: false, details: { promotion_id: 'not-a-promotion' },
+    })
+  })
+
+  it('serves retrieval-only suites and complete canonical list/detail case definitions', async () => {
     const catalog = await json('/api/evaluation-suites')
     expect(catalog.response.status).toBe(200)
-    expect(catalog.body.suites.map(item => item.id)).toEqual(['all', 'phase0', 'phase45', 'golden'])
-    expect(catalog.body.cases.find(item => item.case_id === 'P0-document-object')).toMatchObject({
-      query: 'microstrategy document prompt layout', dataset: 'knowledge/inventory/artifacts.json',
-      expected_result: 'Retrieve document-specific knowledge.', json_reference: expect.objectContaining({ label: 'evaluation/phase0-retrieval.json' }),
+    expect(catalog.body.suites.map(item => item.id)).toEqual(['retrieval-all', 'phase0', 'phase45'])
+
+    const cases = await json('/api/evaluation-cases')
+    expect(cases.response.status).toBe(200)
+    expect(cases.body.cases.some(item => item.case_id.startsWith('GOLDEN-'))).toBe(false)
+    expect(cases.body.cases.find(item => item.case_id === 'P0-document-object')).toMatchObject({
+      suite: 'phase0',
+      definition: {
+        query: 'microstrategy document prompt layout', mutation_guard: 'facets',
+        required_facets: { product_objects: ['document'] },
+        assert_selected_facets: { product_objects: ['document'] },
+        fixtures: expect.arrayContaining([expect.objectContaining({ artifact_id: 'knowledge:document', facets: { product_objects: ['document'] } })]),
+      },
+      definition_digest: expect.stringMatching(/^sha256:[a-f0-9]{64}$/),
+      display: {
+        expected_result: 'Retrieve document-specific knowledge.', dataset: 'knowledge/inventory/artifacts.json',
+        cutoff: 5, json_reference: expect.objectContaining({ label: 'evaluation/phase0-retrieval.json' }),
+      },
     })
-    const dossier = await json('/api/evaluation-cases/XF-BCIN-8211-error-dismiss')
+
+    const dossier = await json('/api/evaluation-cases/XF-invalid-projection')
     expect(dossier.response.status).toBe(200)
     expect(dossier.body).toMatchObject({
-      cutoff: 100, required_positive_references: [expect.objectContaining({ artifact_id: 'xf:error-dismiss' })],
-      hard_negative_references: [expect.objectContaining({ artifact_id: 'xf:upload-security' })],
+      suite: 'phase45',
+      definition: {
+        mutation_guard: 'projection', expected_projection_errors: 1,
+        fixtures: expect.arrayContaining([expect.objectContaining({ artifact_id: 'xf:projection-invalid', projection_valid: false })]),
+      },
+      dossier: { required_positive_references: expect.any(Array), hard_negative_references: expect.any(Array), latest_result: null },
     })
+    expect(JSON.stringify(dossier.body)).not.toContain('GOLDEN-')
+
+    const unknown = await json('/api/evaluation-cases/not-a-case')
+    expect(unknown.response.status).toBe(404)
+    expect(unknown.body).toEqual({ error: {
+      code: 'EVALUATION_CASE_NOT_FOUND', message: 'Unknown evaluation case "not-a-case"',
+      retryable: false, details: { case_id: 'not-a-case' },
+    } })
   })
 
-  it('saves exact-key evaluation case drafts as not enabled and rejects invalid schemas', async () => {
-    const headers = { 'content-type': 'application/json', origin: baseUrl }
-    const body = {
-      case_id: 'XF-new-recovery', suite: 'phase45', query: 'How should retry recover?', dataset: 'knowledge/cross-functional/',
-      expected_result: 'Return the approved recovery pattern.', required_positives: ['xf:error-dismiss'], hard_negatives: ['xf:upload-security'], gates: { recall: 1 },
+  it('returns a deterministic conflict when governed retrieval suites reuse a case ID', async () => {
+    const fixture = await startEvaluationCaseFixture()
+    try {
+      const colliding = {
+        ...fixture.phase45,
+        cases: [{ ...fixture.phase45.cases[0], case_id: fixture.phase0.cases[0].case_id }, ...fixture.phase45.cases.slice(1)],
+      }
+      writeFileSync(join(fixture.caseRoot, 'phase45.json'), JSON.stringify(colliding))
+      const response = await fetch(`${fixture.baseUrl}/api/evaluation-cases`)
+      expect(response.status).toBe(409)
+      expect(await response.json()).toEqual({
+        error: {
+          code: 'EVALUATION_CASE_ID_COLLISION',
+          message: `Evaluation case ID "${fixture.phase0.cases[0].case_id}" exists in both phase0 and phase45`,
+          retryable: false,
+          details: { case_id: fixture.phase0.cases[0].case_id, suites: ['phase0', 'phase45'] },
+        },
+      })
+    } finally {
+      await new Promise(resolveClose => fixture.server.close(resolveClose))
+      rmSync(fixture.root, { recursive: true, force: true })
     }
-    const saved = await json('/api/evaluation-case-drafts', { method: 'POST', headers, body: JSON.stringify(body) })
-    expect(saved.response.status).toBe(201)
-    expect(saved.body).toMatchObject({ application_state: 'not-enabled', enabled: false })
-    const invalid = await json('/api/evaluation-case-drafts', { method: 'POST', headers, body: JSON.stringify({ ...body, enabled: true }) })
-    expect(invalid.response.status).toBe(400)
   })
 
-  it('binds feedback to the indexed artifact digest and exposes no publish endpoint', async () => {
+  it('returns a stable server error for malformed governed evaluation JSON', async () => {
+    const fixture = await startEvaluationCaseFixture()
+    try {
+      writeFileSync(join(fixture.caseRoot, 'phase0.json'), '{"schema_version":1,')
+      const response = await fetch(`${fixture.baseUrl}/api/evaluation-cases`)
+      expect(response.status).toBe(500)
+      expect(await response.json()).toEqual({ error: {
+        code: 'EVALUATION_SUITE_JSON_INVALID',
+        message: 'Governed phase0 evaluation suite phase0.json contains invalid JSON',
+        retryable: false,
+        details: { suite: 'phase0', file: 'phase0.json' },
+      } })
+    } finally {
+      await new Promise(resolveClose => fixture.server.close(resolveClose))
+      rmSync(fixture.root, { recursive: true, force: true })
+    }
+  })
+
+  it('returns a stable server error for an invalid canonical governed case', async () => {
+    const fixture = await startEvaluationCaseFixture()
+    try {
+      const invalid = {
+        ...fixture.phase45,
+        cases: [{ ...fixture.phase45.cases[0], expected_projection_errors: 'one' }, ...fixture.phase45.cases.slice(1)],
+      }
+      writeFileSync(join(fixture.caseRoot, 'phase45.json'), JSON.stringify(invalid))
+      const response = await fetch(`${fixture.baseUrl}/api/evaluation-cases/${encodeURIComponent(fixture.phase45.cases[0].case_id)}`)
+      expect(response.status).toBe(500)
+      expect(await response.json()).toEqual({ error: {
+        code: 'EVALUATION_CASE_DEFINITION_INVALID',
+        message: `Governed phase45 evaluation case "${fixture.phase45.cases[0].case_id}" is invalid`,
+        retryable: false,
+        details: {
+          suite: 'phase45', file: 'phase45.json', index: 0,
+          case_id: fixture.phase45.cases[0].case_id,
+          reason: 'expected_projection_errors must be a non-negative integer',
+        },
+      } })
+    } finally {
+      await new Promise(resolveClose => fixture.server.close(resolveClose))
+      rmSync(fixture.root, { recursive: true, force: true })
+    }
+  })
+
+  it('lists, gets, and saves exact schema-v2 evaluation draft revisions with nested errors', async () => {
+    const headers = { 'content-type': 'application/json', origin: baseUrl }
+    const governed = (await json('/api/evaluation-cases')).body.cases[0]
+    const body = {
+      kind: 'edit', base_case_id: governed.case_id, expected_base_digest: governed.definition_digest,
+      definition: { ...governed.definition, query: `${governed.definition.query} edited` }, actor: 'qa-operator',
+    }
+    const saved = await json('/api/evaluation-drafts', { method: 'POST', headers, body: JSON.stringify(body) })
+    expect(saved.response.status).toBe(201)
+    expect(saved.body).toMatchObject({ schema_version: 2, application_state: 'not-enabled', enabled: false, definition: body.definition })
+    expect((await json(`/api/evaluation-drafts/${saved.body.draft_id}`)).body).toMatchObject({ draft_id: saved.body.draft_id, is_latest: true })
+    expect((await json('/api/evaluation-drafts')).body.drafts).toEqual(expect.arrayContaining([
+      expect.objectContaining({ draft_id: saved.body.draft_id }),
+    ]))
+    expect((await json('/api/journey')).body.events).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        event_id: `journey:evaluation-draft:${saved.body.draft_id}`,
+        type: 'evaluation.draft.saved', artifact_id: saved.body.draft_id,
+        artifact_digest: saved.body.definition_digest, application_state: 'not-enabled',
+      }),
+    ]))
+
+    const invalid = await json('/api/evaluation-drafts', { method: 'POST', headers, body: JSON.stringify({ ...body, enabled: true }) })
+    expect(invalid.response.status).toBe(400)
+    expect(invalid.body).toEqual({ error: {
+      code: 'INVALID_EVALUATION_INPUT', message: 'Unknown evaluation draft field: enabled',
+      retryable: false, details: { field: 'enabled' },
+    } })
+    const missing = await json('/api/evaluation-drafts/not-a-draft')
+    expect(missing.response.status).toBe(404)
+    expect(missing.body.error).toMatchObject({ code: 'EVALUATION_CASE_NOT_FOUND', retryable: false, details: { draft_id: 'not-a-draft' } })
+    expect((await fetch(`${baseUrl}/api/evaluation-case-drafts`, { method: 'POST', headers, body: JSON.stringify(body) })).status).toBe(404)
+  })
+
+  it('uses a 1 MiB evaluation-draft body limit while other mutations stay at 64 KiB', async () => {
+    const headers = { 'content-type': 'application/json', origin: baseUrl }
+    const governed = (await json('/api/evaluation-cases')).body.cases[0]
+    const underLimit = {
+      kind: 'new', target_suite: governed.suite, actor: 'qa-operator',
+      definition: { ...governed.definition, case_id: 'P0-large-draft', query: 'q'.repeat(70_000) },
+    }
+    const accepted = await json('/api/evaluation-drafts', { method: 'POST', headers, body: JSON.stringify(underLimit) })
+    expect(accepted.response.status).toBe(201)
+
+    const malformed = await json('/api/evaluation-drafts', { method: 'POST', headers, body: '{"kind":' })
+    expect(malformed.response.status).toBe(400)
+    expect(malformed.body).toEqual({ error: {
+      code: 'INVALID_EVALUATION_INPUT', message: 'Evaluation draft body must be valid JSON',
+      retryable: false, details: {},
+    } })
+
+    const ordinary = await json('/api/retrieval-lab', {
+      method: 'POST', headers, body: JSON.stringify({ query: 'q'.repeat(70_000), limit: 5 }),
+    })
+    expect(ordinary.response.status).toBe(413)
+    expect(ordinary.body).toEqual({ error: {
+      code: 'REQUEST_BODY_TOO_LARGE', message: 'Request body exceeds 65536 bytes',
+      retryable: false, details: { limit_bytes: 65_536 },
+    } })
+
+    const before = (await json('/api/evaluation-drafts')).body.drafts.length
+    const oversized = await json('/api/evaluation-drafts', {
+      method: 'POST', headers, body: JSON.stringify({ ...underLimit, actor: 'x'.repeat(1_048_576) }),
+    })
+    expect(oversized.response.status).toBe(413)
+    expect(oversized.body).toEqual({ error: {
+      code: 'REQUEST_BODY_TOO_LARGE', message: 'Request body exceeds 1048576 bytes',
+      retryable: false, details: { limit_bytes: 1_048_576 },
+    } })
+    expect((await json('/api/evaluation-drafts')).body.drafts).toHaveLength(before)
+  })
+
+  it('returns nested evaluation errors for draft mutation preflight while unrelated routes stay unchanged', async () => {
+    const missingType = await json('/api/evaluation-drafts', {
+      method: 'POST', headers: { origin: baseUrl }, body: '{}',
+    })
+    expect(missingType.response.status).toBe(400)
+    expect(missingType.body).toEqual({ error: {
+      code: 'INVALID_EVALUATION_INPUT', message: 'Mutation requests require application/json',
+      retryable: false, details: {},
+    } })
+
+    const wrongOrigin = await json('/api/evaluation-drafts', {
+      method: 'POST', headers: { 'content-type': 'application/json', origin: 'http://example.test' }, body: '{}',
+    })
+    expect(wrongOrigin.response.status).toBe(400)
+    expect(wrongOrigin.body).toEqual({ error: {
+      code: 'INVALID_EVALUATION_INPUT', message: 'Mutation origin is not allowed',
+      retryable: false, details: {},
+    } })
+
+    const unrelated = await json('/api/retrieval-lab', {
+      method: 'POST', headers: { origin: baseUrl }, body: '{}',
+    })
+    expect(unrelated.response.status).toBe(400)
+    expect(unrelated.body).toEqual({ error: 'Mutation requests require application/json' })
+  })
+
+  it('accepts digest-bound feedback without accepting governance actions', async () => {
     const artifact = (await json('/api/artifacts')).body.artifacts.find(item => item.kind === 'live-article')
     const preview = (await json(`/api/artifacts/${encodeURIComponent(artifact.artifact_id)}/preview`)).body
     const headers = { 'content-type': 'application/json', origin: baseUrl }
-    const saved = await json('/api/feedback', { method: 'POST', headers, body: JSON.stringify({
-      action: 'approve', artifact_id: artifact.artifact_id, artifact_digest: preview.digest, reviewer: 'browser-reviewer',
-    }) })
+    const payload = {
+      request_id: randomUUID(), artifact_id: artifact.artifact_id,
+      artifact_digest: preview.digest, reviewer: 'browser-reviewer', note: 'Useful knowledge.',
+    }
+    for (const action of ['approve', 'request-changes', 'reject']) {
+      const invalid = await json('/api/feedback', { method: 'POST', headers, body: JSON.stringify({ ...payload, request_id: randomUUID(), action }) })
+      expect(invalid.response.status).toBe(400)
+    }
+    const saved = await json('/api/feedback', { method: 'POST', headers, body: JSON.stringify(payload) })
     expect(saved.response.status).toBe(201)
-    expect(saved.body.event.status).toBe('pending')
+    expect(saved.body.event).toMatchObject({ action: 'feedback', status: 'pending', note: 'Useful knowledge.' })
+    const retried = await json('/api/feedback', { method: 'POST', headers, body: JSON.stringify(payload) })
+    expect(retried.response.status).toBe(201)
+    expect(retried.body.event.event_id).toBe(saved.body.event.event_id)
+    expect(retried.body.activity_event.event_id).toBe(saved.body.activity_event.event_id)
+    const conflict = await json('/api/feedback', { method: 'POST', headers, body: JSON.stringify({ ...payload, note: 'Different note.' }) })
+    expect(conflict.response.status).toBe(409)
+    expect(conflict.body.error).toMatch(/conflict/i)
     expect((await fetch(`${baseUrl}/api/publish`, { method: 'POST', headers })).status).toBe(404)
+  })
+
+  it('reconciles a durable feedback claim after the artifact changes before Activity retry', async () => {
+    let failOnce = true
+    const fixture = await startFeedbackFixture({
+      feedbackRequestOptions: {
+        afterFeedbackPersisted: async () => {
+          if (!failOnce) return
+          failOnce = false
+          throw new Error('injected after feedback persistence')
+        },
+      },
+    })
+    const fixtureJson = async (path, options) => {
+      const response = await fetch(`${fixture.baseUrl}${path}`, options)
+      return { response, body: await response.json() }
+    }
+    const headers = { 'content-type': 'application/json', origin: fixture.baseUrl }
+    try {
+      const before = (await fixtureJson('/api/artifacts/draft/preview')).body
+      const payload = {
+        request_id: randomUUID(), artifact_id: 'draft', artifact_digest: before.digest,
+        reviewer: 'inventory-reviewer', note: 'Complete this exact durable request.',
+      }
+      const first = await fixtureJson('/api/feedback', { method: 'POST', headers, body: JSON.stringify(payload) })
+      expect(first.response.status).toBe(400)
+      expect(first.body.error).toContain('injected after feedback persistence')
+
+      const artifactPath = join(fixture.knowledgeRoot, 'domain', 'draft.md')
+      writeFileSync(artifactPath, 'artifact changed after feedback persistence\n')
+      const changedBytes = readFileSync(artifactPath)
+      const retry = await fixtureJson('/api/feedback', { method: 'POST', headers, body: JSON.stringify(payload) })
+      expect(retry.response.status).toBe(201)
+      expect(retry.body).toMatchObject({
+        event: { event_id: `feedback:${payload.request_id}` },
+        activity_event: { event_id: `journey:feedback:${payload.request_id}` },
+        deduplicated: true,
+      })
+      expect(readFileSync(artifactPath)).toEqual(changedBytes)
+
+      const feedback = (await fixtureJson('/api/feedback')).body.events
+        .filter(event => event.artifact_id === payload.artifact_id)
+      const activity = (await fixtureJson('/api/journey')).body.events
+        .filter(event => event.type === 'artifact.feedback' && event.artifact_id === payload.artifact_id)
+      expect(feedback).toHaveLength(1)
+      expect(activity).toHaveLength(1)
+
+      const conflict = await fixtureJson('/api/feedback', {
+        method: 'POST', headers, body: JSON.stringify({ ...payload, note: 'Different request body.' }),
+      })
+      expect(conflict.response.status).toBe(409)
+      expect(readFileSync(artifactPath)).toEqual(changedBytes)
+      expect((await fixtureJson('/api/feedback')).body.events.filter(event => event.artifact_id === payload.artifact_id)).toHaveLength(1)
+    } finally {
+      await new Promise(resolveClose => fixture.server.close(resolveClose))
+      rmSync(fixture.root, { recursive: true, force: true })
+    }
+  })
+
+  it('persists feedback for every inventory status without changing knowledge or governance', async () => {
+    const fixture = await startFeedbackFixture()
+    const fixtureJson = async (path, options) => {
+      const response = await fetch(`${fixture.baseUrl}${path}`, options)
+      return { response, body: await response.json() }
+    }
+    const headers = { 'content-type': 'application/json', origin: fixture.baseUrl }
+    const retrieve = () => fixtureJson('/api/retrieval-lab', {
+      method: 'POST', headers, body: JSON.stringify({ query: 'feedback fixture', limit: 20 }),
+    })
+    try {
+      const inventory = (await fixtureJson('/api/artifacts')).body.artifacts
+      const cases = [
+        ['processed', 'processed'], ['needs-review', 'needs-review'], ['draft', 'draft'],
+        ['rejected', 'rejected'], ['system-inventory', 'current'],
+        ['unknown-status', 'unexpected-status'], ['missing-status', 'draft'],
+      ]
+      const retrievalBefore = (await retrieve()).body
+      for (const [artifactId, status] of cases) {
+        const encoded = encodeURIComponent(artifactId)
+        const before = (await fixtureJson(`/api/artifacts/${encoded}/preview`)).body
+        const reviewBefore = (await fixtureJson(`/api/artifacts/${encoded}/reviews`)).body.review
+        const artifact = inventory.find(item => item.artifact_id === artifactId)
+        const originalBytes = readFileSync(join(fixture.knowledgeRoot, artifact.path))
+        expect(before).toMatchObject({ status, feedback_allowed: true })
+        const saved = await fixtureJson('/api/feedback', { method: 'POST', headers, body: JSON.stringify({
+          request_id: randomUUID(), artifact_id: artifactId, artifact_digest: before.digest,
+          reviewer: 'inventory-reviewer', note: `Feedback for ${artifactId}`,
+        }) })
+        expect(saved.response.status).toBe(201)
+        const after = (await fixtureJson(`/api/artifacts/${encoded}/preview`)).body
+        expect(after).toMatchObject({ status, digest: before.digest, content: before.content })
+        expect(readFileSync(join(fixture.knowledgeRoot, artifact.path))).toEqual(originalBytes)
+        expect((await fixtureJson(`/api/artifacts/${encoded}/reviews`)).body.review).toEqual(reviewBefore)
+      }
+      expect((await retrieve()).body).toEqual(retrievalBefore)
+      const events = (await fixtureJson('/api/feedback')).body.events
+      expect(events.filter(event => cases.some(([artifactId]) => artifactId === event.artifact_id))).toHaveLength(cases.length)
+    } finally {
+      await new Promise(resolveClose => fixture.server.close(resolveClose))
+      rmSync(fixture.root, { recursive: true, force: true })
+    }
   })
 
   it('rejects governance actions on system and immutable artifacts while keeping retractions append-only', async () => {

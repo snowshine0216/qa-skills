@@ -1,3 +1,57 @@
+## [0.16.26.0] - 2026-08-05
+
+### Added
+
+- **Retrieval cases have a complete replay lifecycle.** Operators can replay the governed definition, save an inactive draft, replay that exact draft, and inspect persisted suite, origin, digest, run ID, and pass/fail evidence.
+- **Draft promotion is reviewable without changing governed JSON.** Matching completed replays unlock a digest-bound proposal; terminal approval or rejection is append-only and approval remains explicitly pending guarded apply.
+
+### Changed
+
+- **Evaluations now separate governed and draft intent.** Case identity remains read-only, draft saves never take effect automatically, and governed versus draft replay actions are distinct.
+- **Golden cases are excluded from retrieval evaluation views.** The retrieval aggregate uses `retrieval-all`; Golden Plans move to their dedicated destination in the next stage.
+
+### Fixed
+
+- **Replay and promotion persistence survives interruption safely.** Immutable inputs, process-aware operation locks, atomic journals, idempotent request claims, and deterministic recovery prevent duplicate or cross-boundary effects.
+- **Evaluation dialogs reject stale asynchronous updates.** Review actions bind to the exact visible promotion, draft, and digest, while closed or replaced modals cannot be reopened or overwritten by late responses.
+- **Evaluation artifacts recover from interrupted first publication.** Pointer-first generations and exact managed-debris checks repair safe crash remnants while refusing legacy, conflicting, or operator-owned layouts.
+- **Retries preserve mutation identity and release resources.** Unchanged replay, promotion, and decision retries reuse their request IDs; timed-out status reads abort their fetches, and transient replay-lease cleanup is retried before the next operation.
+
+## [0.16.25.0] - 2026-08-05
+
+### Added
+
+- **Retrieval evaluations now use complete canonical definitions.** Phase 0 and Phase 4.5 cases retain every executable field, share canonical digests, and are exposed through retrieval-only list and detail APIs without Golden data.
+- **Evaluation drafts are immutable, inactive revisions.** Edit and new-case drafts persist complete schema-v2 definitions with atomic successor claims, durable Activity events, stable error envelopes, and explicit not-enabled semantics.
+- **A retrieval-only aggregate preserves CLI compatibility.** Dashboard `retrieval-all` runs Phase 0 and Phase 4.5, while the historical CLI `all` selector continues to include Golden for existing callers.
+
+### Changed
+
+- **Legacy mixed runs are historical evidence only.** Runs containing Golden remain visible and labelled but cannot seed current retrieval summaries or latest case results.
+- **New evaluation cases start from neutral suite templates.** Phase-specific fields require operator completion, governed identities and datasets are read-only, and expected-empty definitions correctly allow no positive labels.
+
+### Fixed
+
+- **Draft persistence fails closed on corrupt or escaped state.** Schema graphs, identities, digests, provenance, symlinks, roots, causal successors, and topological latest selection are validated before reads or writes.
+- **Draft recovery preserves one revision and one Activity event.** Interrupted saves reconcile stable events before successors can be written, without changing governed evaluation JSON.
+
+## [0.16.24.0] - 2026-08-05
+
+### Added
+
+- **Knowledge artifact feedback is universal and append-only.** Processed, rejected, current, draft, system, unknown, and review-ready artifacts accept digest-bound, idempotent feedback without changing artifact or governance state.
+- **Review-ready artifacts show exact publication candidates.** The dashboard and publisher share one confined resolver, so candidate bytes, digests, provenance, body source, and fallback behavior remain aligned.
+
+### Changed
+
+- **Inventory now displays Draft directly.** The previous Needs update presentation is removed while processed-only retrieval behavior remains unchanged.
+- **Artifact details lead with Knowledge content.** Summary is removed, source lineage remains available, and feedback is separated from governance actions.
+
+### Fixed
+
+- **Feedback recovery is durable across retries and crashes.** Request claims, process-aware mutexes, stable Activity IDs, and torn-safe journals prevent duplicate feedback while allowing interrupted requests to reconcile.
+- **Artifact dialogs remain safe during asynchronous work.** Late responses cannot overwrite a newly edited intent, another artifact modal, or a newer operation error, and narrow layouts keep titles and all three tabs inside the viewport.
+
 ## [0.16.23.1] - 2026-08-05
 
 ### Fixed

@@ -1,7 +1,14 @@
+const responseBody = async response => {
+  try { return await response.json() } catch (error) { if (response.ok) throw error; return {} }
+}
+const responseError = (body, status) => typeof body?.error === 'string'
+  ? body.error
+  : body?.error?.message ?? `Request failed: ${status}`
+
 const request = async (path, options = {}) => {
   const response = await fetch(path, options)
-  const body = await response.json()
-  if (!response.ok) throw new Error(body.error ?? `Request failed: ${response.status}`)
+  const body = await responseBody(response)
+  if (!response.ok) throw new Error(responseError(body, response.status))
   return body
 }
 
@@ -22,7 +29,16 @@ export const api = {
   evalRuns: () => request('/api/eval-runs'),
   evaluationSuites: () => request('/api/evaluation-suites'),
   evaluationCase: id => request(`/api/evaluation-cases/${encodeURIComponent(id)}`),
-  saveEvaluationDraft: body => post('/api/evaluation-case-drafts', body),
+  evaluationDrafts: () => request('/api/evaluation-drafts'),
+  evaluationDraft: id => request(`/api/evaluation-drafts/${encodeURIComponent(id)}`),
+  saveEvaluationDraft: body => post('/api/evaluation-drafts', body),
+  evaluationReplays: () => request('/api/evaluation-replays'),
+  evaluationReplay: (id, options = {}) => request(`/api/evaluation-replays/${encodeURIComponent(id)}`, options),
+  replayEvaluation: body => post('/api/evaluation-replays', body),
+  evaluationPromotions: () => request('/api/evaluation-promotions'),
+  evaluationPromotion: id => request(`/api/evaluation-promotions/${encodeURIComponent(id)}`),
+  promoteEvaluationDraft: (id, body) => post(`/api/evaluation-drafts/${encodeURIComponent(id)}/promotions`, body),
+  decideEvaluationPromotion: (id, body) => post(`/api/evaluation-promotions/${encodeURIComponent(id)}/decisions`, body),
   evaluationJobs: () => request('/api/evaluation-jobs'),
   evaluationJob: id => request(`/api/evaluation-jobs/${encodeURIComponent(id)}`),
   startEvaluation: suite => post('/api/evaluation-jobs', { suite }),
@@ -38,7 +54,7 @@ export const api = {
   retrySync: id => post(`/api/sync-runs/${encodeURIComponent(id)}/retry-failed`, {}),
   retrieve: body => post('/api/retrieval-lab', body),
   retrievalFeedback: body => post('/api/retrieval-feedback', body),
-  addFeedback: body => post('/api/feedback', body),
+  artifactFeedback: body => post('/api/feedback', body),
   reviewBundles: () => request('/api/review-bundles'),
   reviewBundle: id => request(`/api/review-bundles/${encodeURIComponent(id)}`),
   decideBundle: (id, body) => post(`/api/review-bundles/${encodeURIComponent(id)}/decisions`, body),

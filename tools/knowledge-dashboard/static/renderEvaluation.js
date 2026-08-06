@@ -1,6 +1,6 @@
 import { badge, empty, escapeHtml } from './renderShared.js'
 
-const suiteNames = Object.freeze({ all: 'All suites', phase0: 'Phase 0', phase45: 'Phase 4.5', golden: 'Golden plans' })
+const suiteNames = Object.freeze({ all: 'Legacy all', 'retrieval-all': 'All retrieval', phase0: 'Phase 0', phase45: 'Phase 4.5' })
 const gates = value => Object.entries(value ?? {}).map(([key, threshold]) => `${key.replaceAll('_', ' ')} ${threshold}`).join(' · ')
 
 const evaluationJob = state => !state.evaluationJob ? '' : `<article class="panel evaluation-job">
@@ -22,7 +22,14 @@ const caseRow = testCase => `<button id="evaluation-case-${escapeHtml(testCase.c
   <span><small>Objective gates</small>${escapeHtml(gates(testCase.gates))}</span><span aria-hidden="true">›</span>
 </button>`
 
-const runHistory = state => state.evalRuns.length ? `<section class="evaluation-history panel"><div class="title-row"><h2>Recent evidence runs</h2>${badge(`${state.evalRuns.length} runs`)}</div>${state.evalRuns.slice(0, 4).map(run => `<div><strong>${escapeHtml(run.suite)}</strong><span>${escapeHtml(run.passed_cases)}/${escapeHtml(run.case_count)} cases</span><code>${escapeHtml(run.run_id)}</code></div>`).join('')}</section>` : ''
+const runLabel = run => run['legacy-mixed'] ? 'Legacy mixed' : suiteNames[run.suite] ?? run.suite
+const runHistory = state => state.evalRuns.length ? `<section class="evaluation-history panel"><div class="title-row"><h2>Recent evidence runs</h2>${badge(`${state.evalRuns.length} runs`)}</div>${state.evalRuns.slice(0, 4).map(run => `<div><strong>${escapeHtml(runLabel(run))}</strong><span>${escapeHtml(run.passed_cases)}/${escapeHtml(run.case_count)} cases</span><code>${escapeHtml(run.run_id)}</code></div>`).join('')}</section>` : ''
+
+const draftCatalog = state => {
+  const drafts = (state.evaluationDrafts ?? []).filter(draft => draft.is_latest !== false)
+  if (!drafts.length) return ''
+  return `<section class="evaluation-drafts panel"><div class="title-row"><div><h2>Inactive draft revisions</h2><p>Saved revisions have no effective change and never replay automatically.</p></div>${badge(`${drafts.length} drafts`)}</div><div class="evaluation-draft-list">${drafts.map(draft => `<button data-action="evaluation-draft-lifecycle" data-draft-id="${escapeHtml(draft.draft_id)}"><span><small>${escapeHtml(suiteNames[draft.target_suite])}</small><strong>${escapeHtml(draft.case_id)}</strong></span><code>${escapeHtml(draft.definition_digest)}</code><span>Inspect lifecycle ›</span></button>`).join('')}</div></section>`
+}
 
 export const evaluation = state => {
   const catalog = state.evaluationCatalog ?? { suites: [], cases: [] }
@@ -31,6 +38,7 @@ export const evaluation = state => {
     ${evaluationJob(state)}
     <div class="evaluation-suites">${catalog.suites.map(suite => suiteCard(state, suite)).join('')}</div>
     <section class="evaluation-cases"><header><div><h2>Case catalog</h2><p>Every row is a pinned, inspectable contract—not a run ID or hidden dropdown.</p></div>${badge(`${catalog.cases.length} cases`)}</header>${catalog.cases.length ? catalog.cases.map(caseRow).join('') : empty('No pinned evaluation cases were found.')}</section>
+    ${draftCatalog(state)}
     ${runHistory(state)}
   </section>`
 }

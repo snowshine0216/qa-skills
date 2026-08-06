@@ -4,7 +4,8 @@ const STATUS = Object.freeze({
   reviewed: 'processed',
   candidate: 'needs-review',
   staged: 'needs-review',
-  draft: 'needs-update',
+  draft: 'draft',
+  'needs-update': 'draft',
   rejected: 'rejected',
   current: 'current',
 })
@@ -18,7 +19,9 @@ const categoryFor = record => {
   return 'domain'
 }
 
-const normalizedStatus = record => STATUS[record.status] ?? record.status ?? 'needs-update'
+const normalizedStatus = record => typeof record.status === 'string' && !record.status.trim()
+  ? 'draft'
+  : STATUS[record.status] ?? record.status ?? 'draft'
 
 const normalizeRecord = record => {
   const category = categoryFor(record)
@@ -33,6 +36,7 @@ const normalizeRecord = record => {
     status,
     searchable: category !== 'system' && status === 'processed',
     governable,
+    feedback_allowed: true,
   })
 }
 
@@ -42,11 +46,11 @@ export const inventoryCounts = records => records.reduce((counts, record) => ({
   ...counts,
   operator: counts.operator + Number(record.category !== 'system'),
   needsReview: counts.needsReview + Number(record.status === 'needs-review'),
-  needsUpdate: counts.needsUpdate + Number(record.status === 'needs-update'),
+  draft: counts.draft + Number(record.status === 'draft'),
   processed: counts.processed + Number(record.status === 'processed'),
   rejected: counts.rejected + Number(record.status === 'rejected'),
   system: counts.system + Number(record.category === 'system'),
-}), { operator: 0, needsReview: 0, needsUpdate: 0, processed: 0, rejected: 0, system: 0 })
+}), { operator: 0, needsReview: 0, draft: 0, processed: 0, rejected: 0, system: 0 })
 
 const searchableText = item => [item.title, item.source, item.artifact_id, item.path, ...item.tags]
   .filter(Boolean).join(' ').toLocaleLowerCase()

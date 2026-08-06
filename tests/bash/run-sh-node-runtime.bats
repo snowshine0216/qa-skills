@@ -104,23 +104,64 @@ teardown() {
 }
 
 @test "helper skips nvm when PATH already satisfies .nvmrc" {
-    stub_node "${TMP}" 'v22.11.0'
-    printf '22\n' > "${TMP}/.nvmrc"
+    stub_node "${TMP}" 'v22.13.0'
+    printf '22.13\n' > "${TMP}/.nvmrc"
     write_harness "${TMP}" "${TMP}/.nvmrc"
     run_harness_trace "${TMP}/bin:${PATH}"
     [ "${trace_hits}" = "0" ] || {
-        echo "FAILED: reached the nvm fallback (${trace_hits} trace hits) despite node v22 on PATH"
+        echo "FAILED: reached the nvm fallback (${trace_hits} trace hits) despite node v22.13 on PATH"
         return 1
     }
 }
 
+@test "helper enforces the minor-version floor declared by .nvmrc" {
+    printf '22.13\n' > "${TMP}/.nvmrc"
+    write_harness "${TMP}" "${TMP}/.nvmrc"
+
+    stub_node "${TMP}" 'v22.12.9'
+    run_harness_trace "${TMP}/bin:${PATH}"
+    [ "${trace_hits}" != "0" ] || {
+        echo "FAILED: node v22.12.9 does not satisfy .nvmrc 22.13, but nvm was not reached"
+        return 1
+    }
+
+    stub_node "${TMP}" 'v22.13.0'
+    run_harness_trace "${TMP}/bin:${PATH}"
+    [ "${trace_hits}" = "0" ] || {
+        echo "FAILED: node v22.13.0 satisfies .nvmrc 22.13, but nvm was reached"
+        return 1
+    }
+}
+
+@test "helper rejects Node 23.0-23.3 and accepts every supported newer line" {
+    printf '22.13\n' > "${TMP}/.nvmrc"
+    write_harness "${TMP}" "${TMP}/.nvmrc"
+
+    stub_node "${TMP}" 'v23.3.0'
+    run_harness_trace "${TMP}/bin:${PATH}"
+    [ "${trace_hits}" != "0" ] || {
+        echo "FAILED: node v23.3.0 lacks unflagged node:sqlite, but nvm was not reached"
+        return 1
+    }
+
+    local version
+    for version in v23.4.0 v24.0.0 v25.0.0; do
+        stub_node "${TMP}" "${version}"
+        run_harness_trace "${TMP}/bin:${PATH}"
+        [ "${trace_hits}" = "0" ] || {
+            echo "FAILED: supported node ${version} reached the nvm fallback"
+            return 1
+        }
+    done
+}
+
 @test "helper falls back to nvm when PATH node is older than .nvmrc" {
     stub_node "${TMP}" 'v18.20.0'
-    printf '22\n' > "${TMP}/.nvmrc"
+    printf '22.13\n' > "${TMP}/.nvmrc"
     write_harness "${TMP}" "${TMP}/.nvmrc"
     run_harness_trace "${TMP}/bin:${PATH}"
     [ "${trace_hits}" != "0" ] || {
-        echo "FAILED: node v18 does not satisfy .nvmrc 22, but the nvm fallback was never reached"
+        echo "FAILED: node v18 does not satisfy .nvmrc 22.13, but the nvm fallback was never reached"
         return 1
     }
 }
@@ -130,7 +171,7 @@ teardown() {
     # PATH as run-sh-verb-usage-no-nvm.bats uses for its own fallback case.
     local bare_path="/usr/bin:/bin:/usr/sbin:/sbin"
     PATH="${bare_path}" command -v node >/dev/null && skip "this host has node in ${bare_path}"
-    printf '22\n' > "${TMP}/.nvmrc"
+    printf '22.13\n' > "${TMP}/.nvmrc"
     write_harness "${TMP}" "${TMP}/.nvmrc"
     run_harness_trace "${bare_path}"
     [ "${trace_hits}" != "0" ] || {
@@ -141,7 +182,7 @@ teardown() {
 
 @test "helper fails clearly when nvm cannot provide the required node" {
     stub_node "${TMP}" 'v18.20.0' # too old, so the fallback is definitely taken
-    printf '22\n' > "${TMP}/.nvmrc"
+    printf '22.13\n' > "${TMP}/.nvmrc"
     write_harness "${TMP}" "${TMP}/.nvmrc"
     mkdir -p "${TMP}/noop-nvm"
     printf 'return 0\n' > "${TMP}/noop-nvm/nvm.sh"
@@ -151,7 +192,7 @@ teardown() {
             echo "FAILED: unsupported node with NVM_DIR=${nvm_dir} exited ${status}: ${output}"
             return 1
         }
-        [[ "$output" == *"Node.js 22 or newer is required"* ]]
+        [[ "$output" == *"Node.js 22.13-22.x or 23.4+ is required (.nvmrc floor: 22.13)"* ]]
         [[ "$output" != *"HARNESS_OK"* ]]
     done
     run env -u HOME -u NVM_DIR PATH="${TMP}/bin:${PATH}" /bin/bash "${TMP}/harness.sh"
@@ -161,7 +202,7 @@ teardown() {
     }
 }
 
-@test "helper treats a junk or absent .nvmrc as the documented floor of 22" {
+@test "helper treats a junk or absent .nvmrc as the documented floor of 22.13" {
     # Accepting ANY node when .nvmrc is unparseable is the unsafe direction, so
     # both spellings must still reject node v18.
     stub_node "${TMP}" 'v18.20.0'
@@ -169,14 +210,14 @@ teardown() {
     write_harness "${TMP}" "${TMP}/.nvmrc"
     run_harness_trace "${TMP}/bin:${PATH}"
     [ "${trace_hits}" != "0" ] || {
-        echo "FAILED: junk .nvmrc accepted node v18; the floor must default to 22"
+        echo "FAILED: junk .nvmrc accepted node v18; the floor must default to 22.13"
         return 1
     }
 
     write_harness "${TMP}" "${TMP}/absent-nvmrc"
     run_harness_trace "${TMP}/bin:${PATH}"
     [ "${trace_hits}" != "0" ] || {
-        echo "FAILED: absent .nvmrc accepted node v18; the floor must default to 22"
+        echo "FAILED: absent .nvmrc accepted node v18; the floor must default to 22.13"
         return 1
     }
 }
