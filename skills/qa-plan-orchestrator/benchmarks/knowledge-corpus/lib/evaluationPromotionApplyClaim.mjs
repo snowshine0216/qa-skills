@@ -17,6 +17,7 @@ const CLAIM_KEYS = Object.freeze([
 ])
 const sameKeys = value => value && typeof value === 'object' && !Array.isArray(value)
   && JSON.stringify(Object.keys(value).toSorted()) === JSON.stringify([...CLAIM_KEYS].toSorted())
+const digest = value => /^sha256:[a-f0-9]{64}$/.test(value)
 const processStart = async pid => {
   if (!Number.isSafeInteger(pid) || pid < 1) return null
   try {
@@ -60,7 +61,7 @@ const validClaim = (owner, prepared, identity) => sameKeys(owner)
   && owner.promotion_digest === prepared.promotion_digest
   && owner.canonical_target_root === prepared.canonical_target_root
   && owner.target_file === prepared.target_file && owner.attempt_id === identity.attempt_id
-  && owner.before_file_digest === prepared.base_digest
+  && digest(owner.before_file_digest)
   && owner.intended_after_file_digest === prepared.resulting_digest
   && owner.resulting_definition_digest === prepared.resulting_definition_digest
   && typeof owner.host === 'string' && owner.host.length > 0
@@ -160,7 +161,7 @@ export const createEvaluationPromotionApplyClaim = async ({ stateRoot, prepared 
   const owner = Object.freeze({
     schema_version: 1, promotion_id: prepared.promotion_id, promotion_digest: prepared.promotion_digest,
     canonical_target_root: prepared.canonical_target_root, target_file: prepared.target_file,
-    before_file_digest: prepared.base_digest, intended_after_file_digest: prepared.resulting_digest,
+    before_file_digest: prepared.original_digest, intended_after_file_digest: prepared.resulting_digest,
     resulting_definition_digest: prepared.resulting_definition_digest,
     host, pid, process_start: started, started_at: now(), token: token(), attempt_id: identity.attempt_id,
   })

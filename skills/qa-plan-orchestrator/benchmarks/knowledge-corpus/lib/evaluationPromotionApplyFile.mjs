@@ -72,16 +72,16 @@ const writeTemporary = async (prepared, token) => {
   return path
 }
 
-export const publishGovernedTarget = async ({ prepared, lease, afterBoundary }) => {
+export const publishGovernedTarget = async ({ prepared, expectedDigest, lease, afterBoundary }) => {
   const temporary = await writeTemporary(prepared, lease.owner.token)
   try {
     await afterBoundary('temporary-file-fsynced')
     await lease.assertOwned()
     const observed = await readTargetDigest(prepared)
     if (observed === prepared.resulting_digest) return false
-    if (observed !== prepared.base_digest) {
+    if (observed !== expectedDigest) {
       failure('APPLY_WRITE_CONFLICT', 'Governed target changed before atomic publication', {
-        observed_digest: observed, base_digest: prepared.base_digest,
+        observed_digest: observed, base_digest: expectedDigest,
         resulting_digest: prepared.resulting_digest,
       })
     }

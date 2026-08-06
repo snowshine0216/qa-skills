@@ -47,7 +47,7 @@ const failure = (message, details = {}) => {
 const eventMatches = (event, prepared, identity) => event.attempt_id === identity.attempt_id
   && event.promotion_id === prepared.promotion_id && event.promotion_digest === prepared.promotion_digest
   && event.canonical_target_root === prepared.canonical_target_root && event.branch === prepared.branch
-  && event.target_file === prepared.target_file && event.before_file_digest === prepared.base_digest
+  && event.target_file === prepared.target_file
   && event.intended_after_file_digest === prepared.resulting_digest
   && event.resulting_definition_digest === prepared.resulting_definition_digest
 
@@ -114,7 +114,7 @@ const eventFor = ({ phase, previous, prepared, identity, now }) => {
     schema_version: 1, event_id: `${identity.attempt_id}:${phase}`, phase,
     attempt_id: identity.attempt_id, promotion_id: prepared.promotion_id,
     promotion_digest: prepared.promotion_digest, canonical_target_root: prepared.canonical_target_root,
-    branch: prepared.branch, target_file: prepared.target_file, before_file_digest: prepared.base_digest,
+    branch: prepared.branch, target_file: prepared.target_file, before_file_digest: prepared.original_digest,
     intended_after_file_digest: prepared.resulting_digest,
     resulting_definition_digest: prepared.resulting_definition_digest,
     observed_after_file_digest: phase === 'prepared' ? null : prepared.resulting_digest,

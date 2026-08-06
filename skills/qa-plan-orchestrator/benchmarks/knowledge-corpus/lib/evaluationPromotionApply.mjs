@@ -142,10 +142,10 @@ const parseSuite = (text, suite) => {
 }
 
 export const classifyEvaluationPromotionTargetDigest = (observedDigest, prepared) => {
-  if (observedDigest === prepared.base_digest) return 'safe-to-apply'
+  if (observedDigest === prepared.original_digest) return 'safe-to-apply'
   if (observedDigest === prepared.resulting_digest) return 'already-applied'
   return failure('APPLY_WRITE_CONFLICT', 'Governed target digest matches neither prepared state', {
-    observed_digest: observedDigest, base_digest: prepared.base_digest,
+    observed_digest: observedDigest, base_digest: prepared.original_digest,
     resulting_digest: prepared.resulting_digest,
   })
 }

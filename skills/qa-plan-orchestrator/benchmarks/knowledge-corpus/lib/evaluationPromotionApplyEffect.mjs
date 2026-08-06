@@ -22,9 +22,9 @@ const resultFor = (prepared, attemptId, status) => Object.freeze({
   status, attempt_id: attemptId, target_file: prepared.target_file,
   resulting_digest: prepared.resulting_digest,
 })
-const writeConflict = (observed, prepared) => classified(
+const writeConflict = (observed, prepared, expected = prepared.original_digest) => classified(
   'APPLY_WRITE_CONFLICT', 'Governed target digest matches neither recorded apply state', {
-    observed_digest: observed, base_digest: prepared.base_digest,
+    observed_digest: observed, base_digest: expected,
     resulting_digest: prepared.resulting_digest,
   }, false,
 )
@@ -56,8 +56,9 @@ const acquireOrReconcile = async ({ claim, attempt, prepared }) => {
     if (collision.state === 'unverifiable') throw loserError(collision)
     const events = await attempt.read()
     const observed = await readTargetDigest(prepared)
-    if (![prepared.base_digest, prepared.resulting_digest].includes(observed)) {
-      throw writeConflict(observed, prepared)
+    const expected = events[0]?.before_file_digest ?? collision.owner?.before_file_digest ?? prepared.original_digest
+    if (![expected, prepared.resulting_digest].includes(observed)) {
+      throw writeConflict(observed, prepared, expected)
     }
     if (collision.state === 'stale') {
       if (!await collision.reclaim()) continue
@@ -84,12 +85,13 @@ const runOwnedProtocol = async ({ prepared, lease, attempt, journal, afterBounda
     events = await attempt.append('prepared', lease)
     await afterBoundary('prepared')
   }
+  const expected = events[0].before_file_digest
   const observedAtStart = await readTargetDigest(prepared)
-  if (![prepared.base_digest, prepared.resulting_digest].includes(observedAtStart)) {
-    throw writeConflict(observedAtStart, prepared)
+  if (![expected, prepared.resulting_digest].includes(observedAtStart)) {
+    throw writeConflict(observedAtStart, prepared, expected)
   }
-  const publishedNow = observedAtStart === prepared.base_digest
-    ? await publishGovernedTarget({ prepared, lease, afterBoundary })
+  const publishedNow = observedAtStart === expected
+    ? await publishGovernedTarget({ prepared, expectedDigest: expected, lease, afterBoundary })
     : false
   const observedAfter = await readTargetDigest(prepared)
   if (observedAfter !== prepared.resulting_digest) throw writeConflict(observedAfter, prepared)

@@ -117,7 +117,10 @@ const saveRecords = async ({ stateRoot, draft, replay, decision = 'approved', mu
   return { packet, decision: decisionRecord, paths }
 }
 
-const setup = async ({ suite = 'phase0', kind = 'edit', branch = 'feature/apply', decision = 'approved', mutatePacket } = {}) => {
+const setup = async ({
+  suite = 'phase0', kind = 'edit', branch = 'feature/apply', decision = 'approved', mutatePacket,
+  serializeSuite = stableStringify,
+} = {}) => {
   const root = await realpath(await mkdtemp(join(tmpdir(), 'evaluation-promotion-apply-')))
   roots.push(root)
   const repoRoot = join(root, 'repo')
@@ -131,7 +134,7 @@ const setup = async ({ suite = 'phase0', kind = 'edit', branch = 'feature/apply'
   const targetFile = join(repoRoot, targetFor(suite))
   const other = definition(suite === 'phase0' ? 'P0-other' : 'XF-other', 'other query')
   const cases = kind === 'edit' ? [base, other] : [other]
-  const originalBytes = stableStringify({ schema_version: 1, suite, cases })
+  const originalBytes = serializeSuite({ schema_version: 1, suite, cases })
   await mkdir(dirname(targetFile), { recursive: true })
   await Promise.all([
     writeFile(targetFile, originalBytes),
@@ -572,6 +575,22 @@ describe('approved evaluation promotion apply preparation', () => {
 })
 
 describe('evaluation promotion write-ahead apply protocol', () => {
+  it('applies over the repository pretty-printed suite bytes validated during preparation', async () => {
+    const fixture = await setup({ serializeSuite: value => `${JSON.stringify(value, null, 2)}\n` })
+
+    const result = await apply({
+      stateRoot: fixture.stateRoot, promotionId: 'promotion-apply', repoRoot: fixture.repoRoot,
+    })
+
+    expect(result).toMatchObject({ status: 'applied-to-worktree' })
+    expect(JSON.parse(await readFile(fixture.targetFile, 'utf8')).cases)
+      .toEqual([fixture.proposed, definition('P0-other', 'other query')])
+    const events = await attemptEvents(fixture.stateRoot)
+    expect(events[0].before_file_digest).toBe(digestBytes(fixture.originalBytes))
+    expect(events.map(event => event.phase))
+      .toEqual(['prepared', 'worktree-written', 'complete'])
+  })
+
   it('durably applies once and reconciles an identical retry without duplicate audit effects', async () => {
     const fixture = await setup()
 
