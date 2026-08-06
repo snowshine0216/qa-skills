@@ -64,4 +64,23 @@ describe('llmGrader.findLatestDraftPath (via spawnLlmGrader stub)', () => {
     const result = await runGrader('phase6', runDir)
     expect(result.error).toMatch(/not found|Artifact/i)
   })
+
+  it('resolves round-specific phase5a notes and strips eval meta from the prompt', async () => {
+    writeFileSync(
+      join(runDir, 'context', 'review_notes_TEST-1_phase5a_r2.md'),
+      [
+        '<!-- QPO_PHASE5A_EVAL_META arm=treatment -->',
+        '## Coverage Preservation Audit',
+        '- access control remains explicit',
+      ].join('\n'),
+      'utf8',
+    )
+    writeFileSync(join(runDir, 'context', 'review_delta_TEST-1_phase5a_r2.md'), '## Verdict\naccept\n', 'utf8')
+    const result = await runGrader('phase5a', runDir, 'TEST-1')
+    expect(result.error).toBeUndefined()
+    const prompt = await import('node:fs/promises').then((fs) => fs.readFile(result.prompt_path, 'utf8'))
+    expect(prompt).toContain('access control')
+    expect(prompt).not.toContain('QPO_PHASE5A_EVAL_META')
+    expect(prompt).not.toContain('arm=treatment')
+  })
 })

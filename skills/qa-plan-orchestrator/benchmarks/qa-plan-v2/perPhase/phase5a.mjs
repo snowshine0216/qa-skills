@@ -1,23 +1,25 @@
 /**
  * phase5a evaluator — review/refactor.
  *
- * Reads `context/review_delta_<id>.md` (verdict) and
- * `context/review_notes_<id>.md` (audit findings). The structural checks:
+ * Resolves the latest round-specific review notes/delta through the production
+ * review-round resolver (with legacy stable-path fallback). Structural checks:
  *   1. review_delta exists with a recognised verdict.
  *   2. review_notes exists and cites at least N specific section names — a
  *      proxy for actionability. Vague reviews don't help the next round.
  *   3. The notes contain a "Coverage Preservation Audit" section — this is
  *      the smoking gun for review-time prompt drift.
  */
-import { contextPath, readTextIfExists, relativeTo } from './shared/readArtifact.mjs'
+import { resolveLatestPhase5aReviewArtifacts } from '../../phase5a-review-seed/lib/resolveLatestPhase5aReview.mjs'
+import { readTextIfExists, relativeTo } from './shared/readArtifact.mjs'
 import { countSectionCitations, countTopLevelSections, extractSection, extractVerdict } from './shared/verdict.mjs'
 
 const VERDICT_HEADINGS = ['## Verdict After Refactor', '## Final Disposition', '## Verdict']
 const MIN_SECTION_CITATIONS = 5
 
 export async function evaluate({ runDir, featureId }) {
-  const deltaPath = contextPath(runDir, `review_delta_${featureId}.md`)
-  const notesPath = contextPath(runDir, `review_notes_${featureId}.md`)
+  const resolved = await resolveLatestPhase5aReviewArtifacts({ runDir, featureId })
+  const deltaPath = resolved.reviewDelta
+  const notesPath = resolved.reviewNotes
   const [deltaContent, notesContent] = await Promise.all([
     readTextIfExists(deltaPath),
     readTextIfExists(notesPath),
