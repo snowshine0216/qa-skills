@@ -108,6 +108,25 @@ const startFeedbackFixture = async (serverOptions = {}) => {
   return { root, knowledgeRoot, server: fixtureServer, baseUrl: `http://127.0.0.1:${fixtureServer.address().port}` }
 }
 
+const startGovernanceFixture = async () => {
+  const root = mkdtempSync(join(tmpdir(), 'knowledge-dashboard-governance-'))
+  const knowledgeRoot = join(root, 'knowledge')
+  mkdirSync(join(knowledgeRoot, 'inventory'), { recursive: true })
+  mkdirSync(join(knowledgeRoot, 'domain'), { recursive: true })
+  mkdirSync(join(knowledgeRoot, 'glossary'), { recursive: true })
+  writeFileSync(join(knowledgeRoot, 'inventory', 'artifacts.json'), JSON.stringify({ artifacts: [{
+    artifact_id: 'review:one', kind: 'golden-dataset', status: 'needs-review', path: 'domain/review-one.md', title: 'Review one',
+  }] }))
+  writeFileSync(join(knowledgeRoot, 'domain', 'review-one.md'), 'Review fixture\n')
+  writeFileSync(join(knowledgeRoot, 'glossary', 'company-abbreviations.json'), JSON.stringify({ schema_version: 1, entries: [] }))
+  const roots = Object.freeze({
+    ...createDashboardRoots({ codeRoot: repoRoot, mainRoot: repoRoot }), knowledgeRoot,
+    stateRoot: join(root, 'state'), syncRoot: join(root, 'state', 'sync'), evaluationRoot: join(root, 'state', 'evaluation'),
+  })
+  const fixtureServer = await startServer({ testRoots: roots, port: 0, syncMode: 'fixture' })
+  return { root, server: fixtureServer, baseUrl: `http://127.0.0.1:${fixtureServer.address().port}` }
+}
+
 const startEvaluationCaseFixture = async () => {
   const root = mkdtempSync(join(tmpdir(), 'knowledge-dashboard-evaluation-cases-'))
   const caseRoot = join(root, 'cases')
@@ -1177,5 +1196,34 @@ describe('knowledge dashboard API', () => {
       expect((await postReview(artifact.artifact_id, { action: 'approve', reviewer: 'qa-owner', reason: '', expected_digest: digest })).response.status).toBe(400)
     }
     expect(readFileSync(join(repoRoot, 'knowledge', proposal.path))).toEqual(original)
+  })
+
+  it('maps typed stale and request conflicts from durable artifact reviews to HTTP 409', async () => {
+    const fixture = await startGovernanceFixture()
+    const fixtureJson = async (path, options) => {
+      const response = await fetch(`${fixture.baseUrl}${path}`, options)
+      return { response, body: await response.json() }
+    }
+    const headers = { 'content-type': 'application/json', origin: fixture.baseUrl }
+    try {
+      const preview = await fixtureJson('/api/artifacts/review%3Aone/preview')
+      const base = {
+        action: 'request-changes', actor: 'qa-owner', comment: 'Clarify source scope.',
+        expected_digest: preview.body.digest, expected_status: preview.body.status, request_id: 'http-review-1',
+      }
+      expect((await fixtureJson('/api/artifacts/review%3Aone/reviews', { method: 'POST', headers, body: JSON.stringify(base) })).response.status).toBe(201)
+      const conflict = await fixtureJson('/api/artifacts/review%3Aone/reviews', {
+        method: 'POST', headers, body: JSON.stringify({ ...base, comment: 'Different request payload.' }),
+      })
+      expect(conflict).toMatchObject({ response: { status: 409 }, body: { code: 'REVIEW_REQUEST_CONFLICT' } })
+      const stale = await fixtureJson('/api/artifacts/review%3Aone/reviews', {
+        method: 'POST', headers,
+        body: JSON.stringify({ ...base, action: 'approve', comment: 'Approve stale bytes.', expected_digest: 'sha256:stale', request_id: 'http-review-stale' }),
+      })
+      expect(stale).toMatchObject({ response: { status: 409 }, body: { code: 'REVIEW_STALE' } })
+    } finally {
+      await new Promise(resolveClose => fixture.server.close(resolveClose))
+      rmSync(fixture.root, { recursive: true, force: true })
+    }
   })
 })

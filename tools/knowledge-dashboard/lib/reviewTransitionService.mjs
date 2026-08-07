@@ -41,7 +41,7 @@ export function createReviewTransitionService({ artifactReader, journal, project
       expected(artifact, review, input)
       if (input.action !== 'feedback' && !review.available_actions.includes(input.action)) throw stale(`Review action "${input.action}" is not available`)
       const event = await (append ?? journal.append)(eventFor({ artifact, review, action: input.action, comment, actor: input.actor }))
-      return { event, status: event.status, review: deriveReviewState({ artifact, events: [...events, event] }) }
+      return { event, status: event.status ?? event.review_status, review: deriveReviewState({ artifact, events: [...events, event] }) }
     }
     return reservations.run(artifactId, request, async ({ record, replay, save }) => {
       if (replay) return { ...record.event, deduplicated: true }

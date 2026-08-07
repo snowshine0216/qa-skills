@@ -26,9 +26,12 @@ export function createReviewReservationStore({ root, now = () => new Date().toIS
     if (existing && existing.payload_digest !== digest(input)) throw conflict('Review request ID conflicts with an existing payload', existing, input)
     const active = (await artifactRecords(artifactId)).find(record => record.state === 'reserved' && record.request_id !== input.request_id)
     if (active) throw conflict('Artifact has an active review reservation', active, input)
-    const record = existing ?? { schema_version: 1, artifact_id: artifactId, request_id: input.request_id, payload_digest: digest(input), payload: input, state: 'reserved', created_at: now(), event: null }
+    let record = existing ?? { schema_version: 1, artifact_id: artifactId, request_id: input.request_id, payload_digest: digest(input), payload: input, state: 'reserved', created_at: now(), event: null }
     if (!existing) await write(record)
-    const save = async patch => write({ ...record, ...patch, updated_at: now() })
+    const save = async patch => {
+      record = await write({ ...record, ...patch, updated_at: now() })
+      return record
+    }
     return operation({ record, replay: record.state === 'completed', save })
   })
   const reserve = (artifactId, input) => run(artifactId, input, async ({ record, replay }) => ({ ...record, deduplicated: replay, in_progress: !replay && record.created_at !== now() }))
