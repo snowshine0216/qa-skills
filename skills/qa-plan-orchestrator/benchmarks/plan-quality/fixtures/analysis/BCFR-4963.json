@@ -1,0 +1,129 @@
+{
+  "schema_version": 1,
+  "case_id": "BCFR-4963",
+  "captured_at": "2026-08-07T09:01:47Z",
+  "invocation": {
+    "raw_input": "BCFR-4963",
+    "route_kind": "reporter_scope_single_key",
+    "feature_keys": [
+      "BCFR-4963"
+    ],
+    "overall_status": "completed"
+  },
+  "source_artifacts": {
+    "task": {
+      "path": "output/defects-analysis/BCFR-4963/task.json",
+      "sha256": "13c70bece8640d8adb4380fea0496a1f9bcd890fda61f24ac0edf1595e64c149"
+    },
+    "scope": {
+      "path": "output/defects-analysis/BCFR-4963/context/scope.json",
+      "sha256": "5c247426be698c119c9b44dabd1f8d615d725949dcd39119783948941a2463c6"
+    },
+    "defect_index": {
+      "path": "output/defects-analysis/BCFR-4963/context/defect_index.json",
+      "sha256": "63ca4e414b55b1f326e43559165c6bb1111406fdd5ebcd49c10de975580d3318"
+    },
+    "jira_raw": {
+      "path": "output/defects-analysis/BCFR-4963/context/jira_raw.json",
+      "sha256": "01de24d9f80b2eea17eae7bb23f9465e66b7ec42604cdaaa90ee13bd44638ead"
+    }
+  },
+  "final_report": {
+    "path": "skills/qa-plan-orchestrator/benchmarks/plan-quality/fixtures/defects/BCFR-4963_REPORT_FINAL.md",
+    "sha256": "c1c027c9d9e7d1a8467bac9b51b60ce0e50b770b73b2ad97cf592e201811a0ee",
+    "feature_key": "BCFR-4963",
+    "appendix_defect_keys": [
+      "BCFR-5705",
+      "BCFR-5719",
+      "BCFR-5621",
+      "BCFR-5641",
+      "BCFR-5645",
+      "BCFR-5707",
+      "BCFR-5742",
+      "BCFR-5759",
+      "BCFR-5766",
+      "BCFR-5794",
+      "BCFR-5800"
+    ]
+  },
+  "defect_count": 11,
+  "internal_issues": [
+    {
+      "key": "BCFR-5621",
+      "issue_type": "Defect",
+      "created": "2026-07-14T04:00:51.487-0400",
+      "created_utc": "2026-07-14T08:00:51.487Z",
+      "parent_key": "BCFR-4963"
+    },
+    {
+      "key": "BCFR-5641",
+      "issue_type": "Defect",
+      "created": "2026-07-15T22:25:18.961-0400",
+      "created_utc": "2026-07-16T02:25:18.961Z",
+      "parent_key": "BCFR-4963"
+    },
+    {
+      "key": "BCFR-5645",
+      "issue_type": "Defect",
+      "created": "2026-07-16T01:30:47.251-0400",
+      "created_utc": "2026-07-16T05:30:47.251Z",
+      "parent_key": "BCFR-4963"
+    },
+    {
+      "key": "BCFR-5705",
+      "issue_type": "Defect",
+      "created": "2026-07-21T03:08:06.915-0400",
+      "created_utc": "2026-07-21T07:08:06.915Z",
+      "parent_key": "BCFR-4963"
+    },
+    {
+      "key": "BCFR-5707",
+      "issue_type": "Defect",
+      "created": "2026-07-21T03:21:43.108-0400",
+      "created_utc": "2026-07-21T07:21:43.108Z",
+      "parent_key": "BCFR-4963"
+    },
+    {
+      "key": "BCFR-5719",
+      "issue_type": "Defect",
+      "created": "2026-07-21T22:06:31.419-0400",
+      "created_utc": "2026-07-22T02:06:31.419Z",
+      "parent_key": "BCFR-4963"
+    },
+    {
+      "key": "BCFR-5742",
+      "issue_type": "Defect",
+      "created": "2026-07-22T23:04:45.727-0400",
+      "created_utc": "2026-07-23T03:04:45.727Z",
+      "parent_key": "BCFR-4963"
+    },
+    {
+      "key": "BCFR-5759",
+      "issue_type": "Defect",
+      "created": "2026-07-23T05:34:54.238-0400",
+      "created_utc": "2026-07-23T09:34:54.238Z",
+      "parent_key": "BCFR-4963"
+    },
+    {
+      "key": "BCFR-5766",
+      "issue_type": "Defect",
+      "created": "2026-07-23T06:31:34.358-0400",
+      "created_utc": "2026-07-23T10:31:34.358Z",
+      "parent_key": "BCFR-4963"
+    },
+    {
+      "key": "BCFR-5794",
+      "issue_type": "Defect",
+      "created": "2026-07-27T01:28:33.138-0400",
+      "created_utc": "2026-07-27T05:28:33.138Z",
+      "parent_key": "BCFR-4963"
+    },
+    {
+      "key": "BCFR-5800",
+      "issue_type": "Defect",
+      "created": "2026-07-27T06:27:43.616-0400",
+      "created_utc": "2026-07-27T10:27:43.616Z",
+      "parent_key": "BCFR-4963"
+    }
+  ]
+}

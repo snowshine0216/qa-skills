@@ -40,7 +40,7 @@ const evaluateSingleCase = (suite, value) => {
 }
 
 const suitePassed = ({ suites, mutations, network_attempts: attempts }) => (
-  suites.every(({ summary }) => summary.failed === 0)
+  suites.every(({ summary }) => summary.failed === 0 && (summary.not_evaluated ?? 0) === 0)
   && mutations.every(({ mutation_detected: detected }) => detected)
   && attempts.length === 0
 )

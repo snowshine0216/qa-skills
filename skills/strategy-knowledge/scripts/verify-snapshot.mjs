@@ -22,10 +22,13 @@ export async function verifyPreviousSnapshot(
   const sourceSnapshot = JSON.parse(source)
   const unchanged = digest(previous) === digest(reloaded) && before.mtimeMs === after.mtimeMs
   return {
-    valid: unchanged && parsed.passed && parsed.network_attempts.length === 0 && digest(previous) === digest(current),
+    valid: unchanged && parsed.passed === true
+      && parsed.network_attempts.length === 0
+      && digest(previous) === digest(current),
     snapshot: 'previous', previous_path: previousPath, current_path: currentPath,
     previous_sha256: digest(previous), current_sha256: digest(current), source_snapshot: sourceSnapshot.snapshot_id,
-    immutable: before.mtimeMs === after.mtimeMs, unchanged, network_attempts: parsed.network_attempts.length,
+    immutable: before.mtimeMs === after.mtimeMs, unchanged, evaluation_passed: parsed.passed,
+    network_attempts: parsed.network_attempts.length,
   }
 }
 

@@ -10,7 +10,8 @@ export const evaluateGoldenCase = (definition, record, gates, glossaryDigest) =>
   const hierarchyMetrics = record.hierarchy ? computeHierarchyMetrics(record) : null
   const hierarchyFailures = record.hierarchy ? validateHierarchyCase(record, definition, glossaryDigest) : []
   if (definition.status !== 'approved') return {
-    case_id: definition.case_id, status: 'candidate', scored: false, passed: true,
+    case_id: definition.case_id, status: 'candidate', evaluation_status: 'not_evaluated',
+    scored: false, passed: null,
     hierarchy_metrics: hierarchyMetrics, compatibility_failures: hierarchyFailures,
   }
   const obligations = record.obligations.map((obligation) => ({ ...obligation, priority: obligation.priority || 'P1' }))
@@ -59,14 +60,17 @@ export async function runGoldenSuite(corpusRoot) {
   ])
   const byId = new Map(records.map((record) => [record.case_id, record]))
   const cases = spec.cases.map((definition) => evaluateGoldenCase(definition, byId.get(definition.case_id), spec.gates, spec.glossary_snapshot_digest))
+  const evaluated = cases.filter(({ passed }) => typeof passed === 'boolean')
   return {
     suite: 'golden',
     summary: {
       total: cases.length,
       approved: cases.filter(({ status }) => status === 'approved').length,
       candidates: cases.filter(({ status }) => status === 'candidate').length,
-      passed: cases.filter(({ passed }) => passed).length,
-      failed: cases.filter(({ passed }) => !passed).length,
+      evaluated: evaluated.length,
+      passed: evaluated.filter(({ passed }) => passed).length,
+      failed: evaluated.filter(({ passed }) => !passed).length,
+      not_evaluated: cases.length - evaluated.length,
     },
     cases,
   }

@@ -168,7 +168,9 @@ describe('knowledge dashboard API', () => {
 
     expect(result.response.status).toBe(200)
     expect(result.body).toMatchObject({
-      cases: expect.arrayContaining([expect.objectContaining({ case_id: 'BCVE-6124' })]),
+      cases: expect.arrayContaining([expect.objectContaining({
+        case_id: 'BCVE-6124', attachment_roots: 1, terminal_nodes: 212,
+      })]),
       skips: expect.any(Array),
       comparison: { state: 'unavailable' },
     })
