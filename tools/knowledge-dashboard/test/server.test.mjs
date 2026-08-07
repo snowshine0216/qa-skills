@@ -148,6 +148,52 @@ const startEvaluationCaseFixture = async () => {
 }
 
 describe('knowledge dashboard API', () => {
+  it('exposes deterministic Review Center projections and summary attention counts', async () => {
+    const summary = await json('/api/summary')
+    const fixture = await startGovernanceFixture()
+    const fixtureJson = async (path, options) => {
+      const response = await fetch(`${fixture.baseUrl}${path}`, options)
+      return { response, body: await response.json() }
+    }
+    const headers = { 'content-type': 'application/json', origin: fixture.baseUrl }
+    try {
+      const preview = await fixtureJson('/api/artifacts/review%3Aone/preview')
+      const review = await fixtureJson('/api/artifacts/review%3Aone/reviews', {
+        method: 'POST', headers, body: JSON.stringify({
+          action: 'request-changes', actor: 'qa-owner', comment: 'Clarify source scope.',
+          expected_digest: preview.body.digest, expected_status: preview.body.status, request_id: 'review-center-route',
+        }),
+      })
+      const feedback = await fixtureJson('/api/feedback', {
+        method: 'POST', headers, body: JSON.stringify({
+          request_id: randomUUID(), artifact_id: 'review:one', artifact_digest: preview.body.digest,
+          reviewer: 'qa-owner', note: 'Keep the source link.',
+        }),
+      })
+      const center = await fixtureJson('/api/review-center')
+      const feedbackRows = await fixtureJson('/api/review-center/feedback?artifact_id=review%3Aone')
+      const decisions = await fixtureJson('/api/review-center/decisions?status=changes-requested')
+
+      expect(review.response.status).toBe(201)
+      expect(feedback.response.status).toBe(201)
+      expect(center.response.status).toBe(200)
+      expect(center.body).toMatchObject({
+        queue: [expect.objectContaining({ artifact_id: 'review:one', visible_status: 'changes-requested', current: true })],
+        feedback: [expect.objectContaining({ event_id: feedback.body.event.event_id, current: true })],
+        decisions: [expect.objectContaining({ event_id: review.body.event.event_id, current: true })],
+        counts: expect.objectContaining({ 'changes-requested': 1 }), attention_count: 1,
+        roots: expect.objectContaining({ state_root: expect.any(String) }),
+      })
+      expect(feedbackRows.body.feedback).toEqual([expect.objectContaining({ event_id: feedback.body.event.event_id })])
+      expect(decisions.body.decisions).toEqual([expect.objectContaining({ event_id: review.body.event.event_id })])
+      expect(summary.response.status).toBe(200)
+      expect(summary.body.counts).toMatchObject({ attention_count: expect.any(Number) })
+    } finally {
+      await new Promise(resolveClose => fixture.server.close(resolveClose))
+      rmSync(fixture.root, { recursive: true, force: true })
+    }
+  })
+
   it('lists Golden Plans separately from retrieval evaluations', async () => {
     const result = await json('/api/golden-plans')
 

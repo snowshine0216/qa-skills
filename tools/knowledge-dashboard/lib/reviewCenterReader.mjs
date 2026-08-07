@@ -1,0 +1,89 @@
+import { join } from 'node:path'
+import { visibleStatus, visibleStatusCounts } from './knowledgeInventory.mjs'
+
+const STATUS_ORDER = Object.freeze([
+  'changes-requested', 'needs-review', 'needs-process', 'draft', 'published', 'processed', 'rejected',
+])
+const HUMAN_DECISIONS = new Set([
+  'review.approved', 'review.rejected', 'review.change-requested', 'review.change-request.retracted',
+])
+
+const records = value => Array.isArray(value) ? value : value?.records ?? value?.projection ?? []
+const timestamp = value => value.created_at ?? value.updated_at ?? ''
+const newestFirst = (left, right) => `${timestamp(right)}\u0000${right.event_id ?? ''}`.localeCompare(`${timestamp(left)}\u0000${left.event_id ?? ''}`)
+const queueOrder = (left, right) => STATUS_ORDER.indexOf(left.visible_status) - STATUS_ORDER.indexOf(right.visible_status)
+  || left.title.localeCompare(right.title) || left.artifact_id.localeCompare(right.artifact_id)
+const currentState = (artifact, digest) => artifact && artifact.digest === digest
+const evidencePaths = ({ artifact, roots }) => Object.freeze({
+  artifact_path: artifact?.path ? join(roots.knowledgeRoot, artifact.path) : null,
+  feedback_path: join(roots.stateRoot, 'feedback', 'feedback-events.jsonl'),
+  journal_path: join(roots.stateRoot, 'journal', 'events.jsonl'),
+  review_state_path: join(roots.reviewStateRoot ?? join(roots.stateRoot, 'review-state'), 'current.json'),
+})
+const matches = (row, filters = {}) => Object.entries(filters).every(([key, value]) => {
+  if (value === undefined || value === null || value === '' || value === 'all') return true
+  if (key === 'status') return row.visible_status === value || row.status === value
+  if (key === 'current') return row.current === (value === true || value === 'true')
+  return row[key] === value
+})
+const decisionStatus = type => ({
+  'review.approved': 'needs-process', 'review.rejected': 'rejected',
+  'review.change-requested': 'changes-requested', 'review.change-request.retracted': 'needs-review',
+})[type] ?? null
+
+const createArtifactIndex = artifacts => new Map(artifacts.map(artifact => [artifact.artifact_id, artifact]))
+const createStateIndex = states => new Map(states.map(state => [`${state.artifact_id}\u0000${state.artifact_digest}`, state]))
+const overlay = ({ artifact, stateIndex }) => stateIndex.get(`${artifact.artifact_id}\u0000${artifact.digest}`)
+const rowState = (artifact, digest) => currentState(artifact, digest) ? 'current' : 'stale'
+const artifactStatus = ({ artifact, state }) => state?.projected_status ?? visibleStatus(artifact)
+
+const queueRow = ({ artifact, stateIndex, roots }) => {
+  const state = overlay({ artifact, stateIndex })
+  const status = artifactStatus({ artifact, state })
+  return Object.freeze({
+    artifact_id: artifact.artifact_id, artifact_digest: artifact.digest, title: artifact.title ?? artifact.artifact_id,
+    kind: artifact.kind ?? null, source_path: state?.source_path ?? artifact.path ?? null,
+    visible_status: status, status, latest_comment: state?.comment ?? null, comment: state?.comment ?? null,
+    reason: state?.comment ?? null, actor: state?.actor ?? null, updated_at: state?.updated_at ?? null,
+    current: true, state: 'current', evidence_refs: Object.freeze([...(state?.evidence_refs ?? [])]),
+    evidence: evidencePaths({ artifact, roots }),
+  })
+}
+
+const eventRow = ({ event, artifacts, stateIndex, roots, decision = false }) => {
+  const artifact = artifacts.get(event.artifact_id)
+  const state = artifact && currentState(artifact, event.artifact_digest) ? overlay({ artifact, stateIndex }) : null
+  const status = decision ? decisionStatus(event.type) : artifact ? artifactStatus({ artifact, state }) : null
+  const current = currentState(artifact, event.artifact_digest)
+  return Object.freeze({
+    event_id: event.event_id, type: event.type ?? null, action: event.action ?? null,
+    artifact_id: event.artifact_id, artifact_digest: event.artifact_digest, title: artifact?.title ?? event.artifact_id,
+    kind: artifact?.kind ?? null, source_path: artifact?.path ?? null, visible_status: status, status,
+    latest_comment: event.note ?? event.reason ?? event.comment ?? null, comment: event.note ?? event.reason ?? event.comment ?? null,
+    reason: event.reason ?? event.comment ?? event.note ?? null, actor: event.reviewer ?? event.actor ?? null,
+    created_at: timestamp(event) || null, updated_at: event.updated_at ?? null, current, state: rowState(artifact, event.artifact_digest),
+    evidence_refs: Object.freeze([...(event.evidence_refs ?? [])]), evidence: evidencePaths({ artifact, roots }),
+  })
+}
+
+export function createReviewCenterReader({ artifacts = [], reviewState = [], feedback = [], journal = [], roots }) {
+  const artifactRows = Object.freeze([...artifacts])
+  const states = Object.freeze([...records(reviewState)])
+  const feedbackRows = Object.freeze([...feedback])
+  const journalRows = Object.freeze([...journal])
+  const artifactIndex = createArtifactIndex(artifactRows)
+  const stateIndex = createStateIndex(states)
+  const queue = Object.freeze(artifactRows.filter(artifact => artifact.category !== 'system')
+    .map(artifact => queueRow({ artifact, stateIndex, roots })).toSorted(queueOrder))
+  const feedbackProjection = Object.freeze(feedbackRows.map(event => eventRow({ event, artifacts: artifactIndex, stateIndex, roots })).toSorted(newestFirst))
+  const decisions = Object.freeze(journalRows.filter(event => HUMAN_DECISIONS.has(event.type))
+    .map(event => eventRow({ event, artifacts: artifactIndex, stateIndex, roots, decision: true })).toSorted(newestFirst))
+  const readQueue = filters => Object.freeze(queue.filter(row => matches(row, filters)))
+  const readFeedback = filters => Object.freeze(feedbackProjection.filter(row => matches(row, filters)))
+  const readDecisions = filters => Object.freeze(decisions.filter(row => matches(row, filters)))
+  const summary = () => {
+    const counts = visibleStatusCounts(queue.map(row => ({ status: row.visible_status })))
+    return Object.freeze({ counts: Object.freeze(counts), attention_count: counts['needs-review'] + counts['needs-process'] + counts['changes-requested'] })
+  }
+  return Object.freeze({ readQueue, readFeedback, readDecisions, summary })
+}

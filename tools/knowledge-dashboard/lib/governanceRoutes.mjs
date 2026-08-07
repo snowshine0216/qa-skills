@@ -1,3 +1,5 @@
+import { buildReviewCenter } from './viewModels.mjs'
+
 const exactKeys = (value, keys) => Object.keys(value).every(key => keys.includes(key))
 const glossaryKeys = ['action', 'abbreviation', 'expansion', 'reviewer', 'reason', 'expected_digest']
 const response = (status, body) => ({ status, body })
@@ -12,9 +14,21 @@ const reviewedBundles = async context => {
     return { ...bundle, decision_state: decisionName(decision), application_state: decision?.application_state ?? bundle.application_state }
   })
 }
+const reviewCenterFilters = url => {
+  const allowed = new Set(['artifact_id', 'status', 'current', 'kind'])
+  if ([...url.searchParams.keys()].some(key => !allowed.has(key))) throw new Error('Review Center contains unknown filters')
+  return Object.fromEntries(url.searchParams)
+}
 
 export async function governanceGetRoute({ request, url, parts, context }) {
   if (request.method !== 'GET') return null
+  if (url.pathname.startsWith('/api/review-center')) {
+    const reader = await context.reviewCenter()
+    const filters = reviewCenterFilters(url)
+    if (url.pathname === '/api/review-center') return response(200, buildReviewCenter({ reader, roots: context.roots, filters }))
+    if (url.pathname === '/api/review-center/feedback') return response(200, { feedback: reader.readFeedback(filters) })
+    if (url.pathname === '/api/review-center/decisions') return response(200, { decisions: reader.readDecisions(filters) })
+  }
   if (url.pathname === '/api/review-bundles') return response(200, { bundles: await reviewedBundles(context) })
   if (url.pathname === '/api/review-decisions') return response(200, { events: await context.decisions.list() })
   if (parts[1] === 'review-bundles' && parts.length === 3) return response(200, await context.bundles.get(parts[2]))

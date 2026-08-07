@@ -200,11 +200,11 @@ async function readAll(context) {
     repoRoot: context.repoRoot, knowledgeRoot: context.knowledgeRoot, sourceId: source.id, release,
     ...(selectedPartition ? { partitionRoot: selectedPartition } : {}),
   })))
-  const [artifacts, evalInventory, syncRuns, rawFeedback] = await Promise.all([
-    context.artifacts.inventory(), readOptionalEvalInventory(context), context.registry.list(), readFeedback(context.feedbackRoot),
+  const [artifacts, evalInventory, syncRuns, rawFeedback, reviewCenter] = await Promise.all([
+    context.artifacts.inventory(), readOptionalEvalInventory(context), context.registry.list(), readFeedback(context.feedbackRoot), context.reviewCenter(),
   ])
   const feedback = await feedbackWithCurrentDigests(context, rawFeedback)
-  return { releases, artifacts, evalInventory, syncRuns, feedback, roots: context.roots }
+  return { releases, artifacts, evalInventory, syncRuns, feedback, reviewCenter, roots: context.roots }
 }
 
 const feedbackWithCurrentDigests = async (context, events = null) => {
