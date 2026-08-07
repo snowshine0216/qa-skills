@@ -20,6 +20,7 @@ import {
   decisionDigest,
   promotionDigest,
 } from '../../../../../tools/knowledge-dashboard/lib/evaluationPromotionModel.mjs'
+import { createPromotionDigest } from '../../../../../tools/knowledge-dashboard/lib/evaluationPromotionSchemas.mjs'
 import {
   createEffectFromPacket,
   decisionEffectFromRecord,
@@ -43,6 +44,7 @@ import { createEvaluationPromotionWorktreeFence } from '../lib/evaluationPromoti
 const execute = promisify(execFile)
 const roots = []
 const digestBytes = value => `sha256:${createHash('sha256').update(value).digest('hex')}`
+const promotionDigestFor = packet => packet.schema_version === 2 ? createPromotionDigest(packet) : promotionDigest(packet)
 const targetFor = suite => `skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/cases/${suite}-retrieval.json`
 const applyRoot = stateRoot => join(stateRoot, 'evaluation-promotion-applies')
 const childApply = join(import.meta.dirname, 'helpers', 'applyEvaluationPromotionProcess.mjs')
@@ -149,9 +151,9 @@ const saveRecords = async ({ stateRoot, evaluationRoot, draft, replay, decision 
   const current = draft.kind === 'edit'
     ? { ...rawPacket, definition_delta: { ...rawPacket.definition_delta, current: mutatePacket?.base } }
     : rawPacket
-  let packet = current.promotion_digest === promotionDigest(current)
+  let packet = current.promotion_digest === promotionDigestFor(current)
     ? current
-    : { ...current, promotion_digest: promotionDigest(current) }
+    : { ...current, promotion_digest: promotionDigestFor(current) }
   if (mutatePacket?.apply) packet = mutatePacket.apply(packet)
   const decisionRecord = decision === null ? null : createPromotionDecision({
     packet,
@@ -451,7 +453,7 @@ describe('approved evaluation promotion apply preparation', () => {
     const changedPacket = {
       ...storedPacket, definition_delta: { ...storedPacket.definition_delta, unexpected: true },
     }
-    const reboundPacket = { ...changedPacket, promotion_digest: promotionDigest(changedPacket) }
+    const reboundPacket = { ...changedPacket, promotion_digest: promotionDigestFor(changedPacket) }
     await writeFile(fixture.paths.promotion, `${JSON.stringify(reboundPacket)}\n`)
     const oldDecision = JSON.parse(await readFile(fixture.paths.decision, 'utf8'))
     const { decision_digest: _oldDigest, ...oldDecisionPayload } = oldDecision
@@ -493,7 +495,7 @@ describe('approved evaluation promotion apply preparation', () => {
     await writeFile(olderPaths.replay, `${JSON.stringify(tamper(validOlder))}\n`)
     const packet = JSON.parse(await readFile(fixture.paths.promotion, 'utf8'))
     const withOlder = { ...packet, replay_ids: ['eval-phase0-apply', 'eval-phase0-older'] }
-    const reboundPacket = { ...withOlder, promotion_digest: promotionDigest(withOlder) }
+    const reboundPacket = { ...withOlder, promotion_digest: promotionDigestFor(withOlder) }
     await writeFile(fixture.paths.promotion, `${JSON.stringify(reboundPacket)}\n`)
     const decision = JSON.parse(await readFile(fixture.paths.decision, 'utf8'))
     const { decision_digest: _storedDigest, ...decisionPayload } = decision
@@ -532,7 +534,7 @@ describe('approved evaluation promotion apply preparation', () => {
     const original = JSON.parse(await readFile(redirected.paths.promotion, 'utf8'))
     const renamed = { ...original, promotion_id: 'promotion-other' }
     await writeFile(redirected.paths.promotion, `${JSON.stringify({
-      ...renamed, promotion_digest: promotionDigest(renamed),
+      ...renamed, promotion_digest: promotionDigestFor(renamed),
     })}\n`)
     await expect(prepare({ stateRoot: redirected.stateRoot, promotionId: 'promotion-apply', repoRoot: redirected.repoRoot }))
       .rejects.toThrow(/filename|promotion.*id|source/i)
@@ -549,7 +551,7 @@ describe('approved evaluation promotion apply preparation', () => {
       mutatePacket: {
         apply: packet => {
           const changed = { ...packet, definition_delta: { ...packet.definition_delta, kind: 'new' } }
-          return { ...changed, promotion_digest: promotionDigest(changed) }
+          return { ...changed, promotion_digest: promotionDigestFor(changed) }
         },
       },
     })
@@ -566,7 +568,7 @@ describe('approved evaluation promotion apply preparation', () => {
       mutatePacket: {
         apply: packet => {
           const changed = mutate(packet)
-          return { ...changed, promotion_digest: promotionDigest(changed) }
+          return { ...changed, promotion_digest: promotionDigestFor(changed) }
         },
       },
     })
@@ -616,7 +618,7 @@ describe('approved evaluation promotion apply preparation', () => {
       const fixture = await setup()
       const packet = JSON.parse(await readFile(fixture.paths.promotion, 'utf8'))
       const changed = { ...packet, target_suite: suite }
-      await writeFile(fixture.paths.promotion, `${JSON.stringify({ ...changed, promotion_digest: promotionDigest(changed) })}\n`)
+      await writeFile(fixture.paths.promotion, `${JSON.stringify({ ...changed, promotion_digest: promotionDigestFor(changed) })}\n`)
       await expect(prepare({ stateRoot: fixture.stateRoot, promotionId: 'promotion-apply', repoRoot: fixture.repoRoot }))
         .rejects.toThrow(/suite|target|unsupported/i)
     }

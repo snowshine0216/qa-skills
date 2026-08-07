@@ -31,6 +31,7 @@ const apiFixture = () => ({
   evaluationReplays: async () => ({ jobs: [] }),
   evaluationPromotions: async () => { throw new Error('EVALUATION_PERSISTENCE_FAILED') },
   feedback: async () => ({ events: [] }),
+  retrievalFeedback: async () => ({ entries: [], diagnostics: [] }),
   syncRuns: async () => ({ runs: [] }),
   reviewBundles: async () => ({ bundles: [] }),
   glossary: async () => ({ digest: 'sha256:glossary', entries: [] }),
@@ -39,6 +40,25 @@ const apiFixture = () => ({
 })
 
 describe('dashboard jobs loading', () => {
+  it('loads the retrieval feedback ledger and its diagnostics without coupling it to inventory availability', async () => {
+    const api = apiFixture()
+    api.evaluationPromotions = async () => ({ promotions: [] })
+    api.retrievalFeedback = async () => ({
+      entries: [{ event_id: 'feedback:current', query: 'session timeout', note: 'Prefer retry guidance.', reviewer: 'operator' }],
+      diagnostics: [{ source_id: 'broken-line', code: 'INVALID_RETRIEVAL_FEEDBACK', message: 'ignored malformed record' }],
+    })
+    const context = harness({ error: '', errorSource: '' })
+    const controller = createDashboardJobsController({ api, ...context })
+
+    await controller.load()
+
+    expect(context.getState()).toMatchObject({
+      retrievalFeedback: [{ event_id: 'feedback:current', query: 'session timeout' }],
+      retrievalFeedbackDiagnostics: [{ source_id: 'broken-line', code: 'INVALID_RETRIEVAL_FEEDBACK' }],
+      inventoryConfidence: 'complete',
+    })
+  })
+
   it('turns a never-resolving optional read into a diagnostic without hiding inventory', async () => {
     const api = apiFixture()
     api.summary = () => new Promise(() => {})
@@ -50,7 +70,8 @@ describe('dashboard jobs loading', () => {
     await vi.waitFor(() => expect(context.getState()).toMatchObject({
       artifacts: [{ artifact_id: 'article-1' }],
       diagnostics: [{ job: 'summary', message: 'Optional dashboard read "summary" timed out after 5ms' }],
-      countConfidence: 'degraded',
+      inventoryConfidence: 'complete',
+      availability: { summary: 'degraded', releases: 'available', evaluationPromotions: 'available', glossary: 'available' },
     }))
   })
 
@@ -64,6 +85,7 @@ describe('dashboard jobs loading', () => {
 
     const loading = controller.load()
     await vi.waitFor(() => expect(context.getState().artifacts).toMatchObject([{ artifact_id: 'article-1' }]))
+    expect(Object.isFrozen(context.getState().availability)).toBe(true)
     await loading
     expect(context.getState().artifacts).toEqual([{ artifact_id: 'article-1', category: 'domain', status: 'processed' }])
 
@@ -71,8 +93,9 @@ describe('dashboard jobs loading', () => {
     await vi.waitFor(() => expect(context.getState()).toMatchObject({
       summary: { roots: { knowledge_display_root: 'knowledge/' } },
       diagnostics: [],
-      countConfidence: 'complete',
+      inventoryConfidence: 'complete',
     }))
+    expect(Object.isFrozen(context.getState().availability)).toBe(true)
   })
 
   it('keeps inventory and a safe glossary fallback when glossary is malformed, then recovers on retry', async () => {
@@ -87,7 +110,8 @@ describe('dashboard jobs loading', () => {
       artifacts: [{ artifact_id: 'article-1' }],
       glossary: { entries: [] },
       diagnostics: [{ job: 'glossary', message: 'Invalid glossary response shape' }],
-      countConfidence: 'degraded',
+      inventoryConfidence: 'complete',
+      availability: { summary: 'available', releases: 'available', evaluationPromotions: 'available', glossary: 'degraded' },
     }))
 
     api.glossary = async () => ({ digest: 'sha256:recovered', entries: [{ abbreviation: 'QA' }] })
@@ -96,7 +120,7 @@ describe('dashboard jobs loading', () => {
     expect(context.getState()).toMatchObject({
       glossary: { digest: 'sha256:recovered', entries: [{ abbreviation: 'QA' }] },
       diagnostics: [],
-      countConfidence: 'complete',
+      inventoryConfidence: 'complete',
     })
   })
 
@@ -142,13 +166,13 @@ describe('dashboard jobs loading', () => {
     await vi.waitFor(() => expect(context.getState()).toMatchObject({
       artifacts: [{ artifact_id: 'article-1' }],
       diagnostics: [{ job, message: `Invalid ${job} response shape` }],
-      countConfidence: 'degraded',
+      inventoryConfidence: 'complete',
     }))
 
     api[job] = valid
     await controller.retryOptionalDiagnostics()
 
-    expect(context.getState()).toMatchObject({ diagnostics: [], countConfidence: 'complete' })
+    expect(context.getState()).toMatchObject({ diagnostics: [], inventoryConfidence: 'complete' })
   })
 
   it.each([
@@ -164,7 +188,7 @@ describe('dashboard jobs loading', () => {
     await vi.waitFor(() => expect(context.getState()).toMatchObject({
       artifacts: [{ artifact_id: 'article-1' }],
       diagnostics: [{ job: 'evaluationPromotions', message: 'Invalid evaluationPromotions response shape' }],
-      countConfidence: 'degraded',
+      inventoryConfidence: 'complete',
     }))
   })
 
@@ -176,7 +200,8 @@ describe('dashboard jobs loading', () => {
     await vi.waitFor(() => expect(context.getState()).toMatchObject({
       artifacts: [{ artifact_id: 'article-1' }],
       diagnostics: [{ job: 'evaluationPromotions', message: 'EVALUATION_PERSISTENCE_FAILED' }],
-      countConfidence: 'degraded',
+      inventoryConfidence: 'complete',
+      availability: { summary: 'available', releases: 'available', evaluationPromotions: 'degraded', glossary: 'available' },
     }))
   })
 
@@ -200,6 +225,25 @@ describe('dashboard jobs loading', () => {
     await vi.waitFor(() => expect(context.getState().evaluationPromotions).toEqual([{ promotion_id: 'promotion-1' }]))
   })
 
+  it('keeps promotion record diagnostics scoped to Evaluations without degrading Inventory', async () => {
+    const api = apiFixture()
+    api.evaluationPromotions = async () => ({
+      promotions: [{ promotion_id: 'promotion-1' }],
+      diagnostics: [{ promotion_id: 'broken-promotion', code: 'INVALID_PERSISTED_PROMOTION', message: 'digest mismatch' }],
+    })
+    const context = harness({ error: '', errorSource: '' })
+    const controller = createDashboardJobsController({ api, ...context })
+
+    await controller.load()
+    await vi.waitFor(() => expect(context.getState()).toMatchObject({
+      evaluationPromotions: [{ promotion_id: 'promotion-1' }],
+      evaluationPromotionDiagnostics: [{ promotion_id: 'broken-promotion', code: 'INVALID_PERSISTED_PROMOTION' }],
+      inventoryConfidence: 'complete',
+      availability: { evaluationPromotions: 'degraded' },
+    }))
+    expect(context.getState().message).not.toMatch(/inventory count is degraded|degraded\/incomplete/i)
+  })
+
   it('retries failed optional diagnostics through the controller and preserves inventory', async () => {
     let promotionAttempts = 0
     const api = apiFixture()
@@ -216,14 +260,14 @@ describe('dashboard jobs loading', () => {
       artifacts: [{ artifact_id: 'article-1' }],
       evaluationPromotions: [],
       diagnostics: [{ job: 'evaluationPromotions', message: 'EVALUATION_PERSISTENCE_FAILED' }],
-      countConfidence: 'degraded',
+      inventoryConfidence: 'complete',
     }))
     await controller.retryOptionalDiagnostics()
     await vi.waitFor(() => expect(context.getState()).toMatchObject({
       artifacts: [{ artifact_id: 'article-1' }],
       evaluationPromotions: [{ promotion_id: 'promotion-1' }],
       diagnostics: [],
-      countConfidence: 'complete',
+      inventoryConfidence: 'complete',
     }))
     expect(context.getState().message).toBe('')
     expect(promotionAttempts).toBe(2)
@@ -255,7 +299,7 @@ describe('dashboard jobs loading', () => {
       artifacts: [{ artifact_id: 'article-1' }],
       evaluationPromotions: [{ promotion_id: 'promotion-newer' }],
       diagnostics: [],
-      countConfidence: 'complete',
+      inventoryConfidence: 'complete',
     })
   })
 })

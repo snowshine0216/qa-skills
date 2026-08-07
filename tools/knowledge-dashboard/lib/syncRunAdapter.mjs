@@ -3,12 +3,13 @@ import { join } from 'node:path'
 import { runConfluenceSync } from '../../../skills/strategy-knowledge/scripts/lib/confluence-sync/syncCommand.mjs'
 import { createLiveAdapter } from '../../../skills/strategy-knowledge/scripts/lib/confluence-sync/sourceAdapters.mjs'
 import { referenceId } from './referenceReader.mjs'
+import { codePointCompare, compareRelease, targetKey } from './syncTargets.mjs'
 
 const delay = milliseconds => new Promise(resolve => setTimeout(resolve, milliseconds))
 
 const exactChild = source => ({
   ...source,
-  target_key: source.target_key ?? `${source.source_id}/${source.release}`,
+  target_key: source.target_key ?? targetKey(source),
   runDir: source.runDir ?? null,
 })
 
@@ -43,13 +44,18 @@ export const createFixtureSyncAdapter = ({ stepDelay = 20 } = {}) => async ({ up
 
 export const createDiscoveryAdapter = ({ configured }) => async ({ configured: sources = configured }) => sources.map(exactChild)
 
-const targetKeyFor = (sourceId, release) => `${sourceId}::${release}`
-const compareChildren = (left, right) => (
-  left.source_id.localeCompare(right.source_id)
-  || left.release.localeCompare(right.release)
-  || left.page_id.localeCompare(right.page_id)
-  || left.title.localeCompare(right.title)
-)
+const comparePage = (left, right) => {
+  const a = String(left); const b = String(right)
+  if (/^\d+$/.test(a) && /^\d+$/.test(b)) {
+    const numeric = BigInt(a) < BigInt(b) ? -1 : BigInt(a) > BigInt(b) ? 1 : a.length - b.length
+    if (numeric) return numeric
+  }
+  return codePointCompare(a, b)
+}
+const compareChildren = (left, right) => codePointCompare(left.source_id, right.source_id)
+  || compareRelease(left.release, right.release)
+  || comparePage(left.page_id, right.page_id)
+  || codePointCompare(left.title, right.title)
 
 const typedDiscoveryError = (source, error, diagnostics = []) => {
   const wrapped = new Error(`Release discovery failed for source "${source.id}": ${error.message}`, { cause: error })
@@ -70,7 +76,7 @@ const malformedDiscovery = source => {
 
 const childrenFor = (source, folders) => folders.map(folder => ({
   source_id: source.id, release: folder.release_key,
-  target_key: targetKeyFor(source.id, folder.release_key),
+  target_key: targetKey({ source_id: source.id, release: folder.release_key }),
   page_id: String(folder.page_id), title: String(folder.title),
 }))
 

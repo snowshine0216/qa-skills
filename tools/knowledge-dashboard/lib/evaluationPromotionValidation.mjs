@@ -1,5 +1,6 @@
 import { definitionDigest } from '../../../skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/lib/evaluationCaseDefinition.mjs'
 import { decisionDigest, promotionDigest } from './evaluationPromotionModel.mjs'
+import { createPromotionDigest, validatePersistedPromotion } from './evaluationPromotionSchemas.mjs'
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 const SHA256 = /^sha256:[a-f0-9]{64}$/
@@ -37,11 +38,16 @@ const validReplayEvidence = replay => exactKeys(replay, REPLAY_KEYS)
 
 export const validatePromotionPacket = (packet, sourcePromotionId = packet?.promotion_id) => {
   if (!packet || typeof packet !== 'object' || Array.isArray(packet)) invalid('packet must be an object')
+  let persistedV1Error = null
+  if (packet.schema_version === 1) {
+    try { return validatePersistedPromotion(packet, sourcePromotionId).packet } catch (error) { persistedV1Error = error }
+  }
   const { promotion_digest: storedDigest, ...payload } = packet
-  if (!SHA256.test(storedDigest ?? '') || promotionDigest(payload) !== storedDigest) {
+  const calculatedDigest = packet.schema_version === 1 ? promotionDigest(payload) : createPromotionDigest(payload)
+  if (!SHA256.test(storedDigest ?? '') || calculatedDigest !== storedDigest) {
     invalid('promotion digest does not match packet')
   }
-  if (packet.schema_version !== 1) invalid('schema_version must equal 1')
+  if (![1, 2].includes(packet.schema_version)) invalid('schema_version must equal 1 or 2')
   if (!safeId(packet.promotion_id)) invalid('promotion_id is invalid')
   if (packet.promotion_id !== sourcePromotionId) invalid('promotion_id does not match source filename')
   if (!safeId(packet.draft_id)) invalid('draft_id is invalid')
@@ -61,6 +67,7 @@ export const validatePromotionPacket = (packet, sourcePromotionId = packet?.prom
   }
   if (!validReplayEvidence(packet.latest_replay)) invalid('replay evidence snapshot is invalid')
   if (!replayIdentityMatches(packet.latest_replay, packet)) invalid('replay evidence identity does not match promotion')
+  if (persistedV1Error) throw persistedV1Error
   return packet
 }
 

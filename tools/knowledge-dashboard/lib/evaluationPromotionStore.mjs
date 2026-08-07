@@ -84,6 +84,7 @@ export async function createEvaluationPromotionStore({
     return recovered
   }
   const list = async () => readers.projections(await readers.listPackets())
+  const listResult = async () => readers.listResult()
   const get = async promotionId => {
     if (!isSafePromotionId(promotionId)) throw unknownPromotion(promotionId)
     return readers.projection(await readers.getPacket(promotionId))
@@ -173,5 +174,5 @@ export async function createEvaluationPromotionStore({
     })
   }
 
-  return Object.freeze({ create, decide, get, list })
+  return Object.freeze({ create, decide, get, list, listResult })
 }

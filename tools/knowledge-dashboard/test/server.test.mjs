@@ -1,27 +1,39 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { randomUUID } from 'node:crypto'
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { startServer } from '../server.mjs'
 import { createDashboardRoots } from '../lib/dashboardRoots.mjs'
+import { appendFeedback } from '../lib/feedbackStore.mjs'
 import { definitionDigest } from '../../../skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/lib/evaluationCaseDefinition.mjs'
 import { createFixtureEvaluationAdapter } from '../lib/evalRunAdapter.mjs'
 import { createEvaluationPromotionApplyAttempt } from '../../../skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/lib/evaluationPromotionApplyAttempt.mjs'
 
-const cliAdapterState = vi.hoisted(() => ({ createArgs: [], discoveries: [], starts: [] }))
+const cliAdapterState = vi.hoisted(() => ({ createArgs: [], discoveries: [], starts: [], discoveryRows: null, discoveryError: null }))
+const fixtureAdapterState = vi.hoisted(() => ({ gate: null, entered: null }))
 
 vi.mock('../lib/syncRunAdapter.mjs', async importOriginal => {
   const actual = await importOriginal()
   return {
     ...actual,
+    createFixtureSyncAdapter: vi.fn((...args) => {
+      const start = actual.createFixtureSyncAdapter(...args)
+      return async input => {
+        fixtureAdapterState.entered?.()
+        if (fixtureAdapterState.gate) await fixtureAdapterState.gate
+        return start(input)
+      }
+    }),
     createCliSyncAdapter: vi.fn(args => {
       cliAdapterState.createArgs.push(args)
       return {
         discover: async () => {
           cliAdapterState.discoveries.push(true)
-          return [
+          if (cliAdapterState.discoveryError) throw cliAdapterState.discoveryError
+          return cliAdapterState.discoveryRows ?? [
             { source_id: 'cqt-feature-qa', release: '26.07', target_key: 'cqt-feature-qa::26.07', page_id: 'release-2607', title: '26.07' },
             { source_id: 'cqt-feature-qa', release: '26.08', target_key: 'cqt-feature-qa::26.08', page_id: 'release-2608', title: '26.08' },
           ]
@@ -58,12 +70,18 @@ afterEach(() => {
   cliAdapterState.createArgs.splice(0)
   cliAdapterState.discoveries.splice(0)
   cliAdapterState.starts.splice(0)
+  cliAdapterState.discoveryRows = null
+  cliAdapterState.discoveryError = null
+  fixtureAdapterState.gate = null
+  fixtureAdapterState.entered = null
 })
 
 const json = async (path, options) => {
   const response = await fetch(`${baseUrl}${path}`, options)
   return { response, body: await response.json() }
 }
+
+const legacyFeedbackHash = payload => `sha256:${createHash('sha256').update(JSON.stringify(payload, Object.keys(payload).sort())).digest('hex')}`
 
 const appendCompleteApplyAttempt = async promotion => {
   const canonicalStateRoot = realpathSync(stateRoot)
@@ -80,6 +98,22 @@ const appendCompleteApplyAttempt = async promotion => {
   const lease = { assertOwned: async () => {} }
   for (const phase of ['prepared', 'worktree-written', 'complete']) await attempt.append(phase, lease)
   return { attempt, prepared }
+}
+
+const appendPreparedApplyAttempt = async (root, promotion) => {
+  const canonicalRoot = realpathSync(root)
+  const targetRoot = join(canonicalRoot, 'operator-feature-worktree')
+  const prepared = {
+    promotion_id: promotion.promotion_id, promotion_digest: promotion.promotion_digest,
+    canonical_target_root: targetRoot, branch: 'feature/dashboard-route-reconcile',
+    target_file: join(targetRoot, 'skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/cases/phase0-retrieval.json'),
+    base_digest: `sha256:${'4'.repeat(64)}`, original_digest: `sha256:${'4'.repeat(64)}`,
+    resulting_digest: `sha256:${'5'.repeat(64)}`,
+    resulting_definition_digest: promotion.definition_digest,
+  }
+  const attempt = await createEvaluationPromotionApplyAttempt({ stateRoot: join(canonicalRoot, 'state'), prepared })
+  await attempt.append('prepared', { assertOwned: async () => {} })
+  return attempt
 }
 
 const feedbackRecords = [
@@ -334,6 +368,93 @@ describe('knowledge dashboard API', () => {
     }
   })
 
+  it('returns valid promotion siblings and diagnostics from the promotions route', async () => {
+    const fixture = await startEvaluationCaseFixture()
+    const promotionsRoot = join(fixture.root, 'state', 'evaluation-promotions', 'promotions')
+    const fixturesRoot = join(repoRoot, 'tools', 'knowledge-dashboard', 'test', 'fixtures', 'evaluation-promotions')
+    const full = JSON.parse(readFileSync(join(fixturesRoot, 'v1-full-packet.json'), 'utf8'))
+    const compact = JSON.parse(readFileSync(join(fixturesRoot, 'v1-semantic-compact.json'), 'utf8'))
+    writeFileSync(join(promotionsRoot, 'historical-full.json'), JSON.stringify(full))
+    writeFileSync(join(promotionsRoot, 'historical-compact.json'), JSON.stringify(compact))
+    writeFileSync(join(promotionsRoot, 'broken-record.json'), JSON.stringify({ ...full, promotion_id: undefined }))
+    try {
+      const response = await fetch(`${fixture.baseUrl}/api/evaluation-promotions`)
+      const body = await response.json()
+
+      expect(response.status).toBe(200)
+      expect(body).toMatchObject({
+        promotions: [{ promotion_id: 'historical-compact' }, { promotion_id: 'historical-full' }],
+        diagnostics: [{ promotion_id: null, source_id: 'broken-record', code: 'INVALID_PERSISTED_PROMOTION' }],
+      })
+    } finally {
+      await new Promise(resolveClose => fixture.server.close(resolveClose))
+      rmSync(fixture.root, { recursive: true, force: true })
+    }
+  })
+
+  it('returns a valid historical sibling and orphaned-attempt diagnostic from the promotions route', async () => {
+    const fixture = await startEvaluationCaseFixture()
+    const promotionsRoot = join(fixture.root, 'state', 'evaluation-promotions', 'promotions')
+    const fixturesRoot = join(repoRoot, 'tools', 'knowledge-dashboard', 'test', 'fixtures', 'evaluation-promotions')
+    const full = JSON.parse(readFileSync(join(fixturesRoot, 'v1-full-packet.json'), 'utf8'))
+    const compact = JSON.parse(readFileSync(join(fixturesRoot, 'v1-semantic-compact.json'), 'utf8'))
+    writeFileSync(join(promotionsRoot, 'historical-full.json'), JSON.stringify(full))
+    writeFileSync(join(promotionsRoot, 'historical-compact.json'), JSON.stringify(compact))
+    const attempt = await appendPreparedApplyAttempt(fixture.root, full)
+    writeFileSync(join(promotionsRoot, 'historical-full.json'), JSON.stringify({
+      ...full,
+      definition_delta: {
+        ...full.definition_delta,
+        proposed: { ...full.definition_delta.proposed, query: 'tampered historical query' },
+      },
+    }))
+    try {
+      const response = await fetch(`${fixture.baseUrl}/api/evaluation-promotions`)
+      const body = await response.json()
+
+      expect(response.status).toBe(200)
+      expect(body).toEqual({
+        promotions: [expect.objectContaining({
+          promotion_id: 'historical-compact', evidence_schema: 'v1-semantic-compact',
+          application_state: 'not-enabled', apply_attempt: null,
+        })],
+        diagnostics: [
+          expect.objectContaining({
+            promotion_id: 'historical-full', source_id: 'historical-full',
+            code: 'INVALID_PERSISTED_PROMOTION',
+          }),
+          expect.objectContaining({
+            promotion_id: 'historical-full', source_id: attempt.identity.attempt_id,
+            code: 'INVALID_PERSISTED_APPLY_ATTEMPT',
+          }),
+        ],
+      })
+    } finally {
+      await new Promise(resolveClose => fixture.server.close(resolveClose))
+      rmSync(fixture.root, { recursive: true, force: true })
+    }
+  })
+
+  it('returns the classified evaluation error when the promotions directory is unreadable', async () => {
+    const fixture = await startEvaluationCaseFixture()
+    const promotionsRoot = join(fixture.root, 'state', 'evaluation-promotions', 'promotions')
+    rmSync(promotionsRoot, { recursive: true, force: true })
+    writeFileSync(promotionsRoot, 'not a directory')
+    try {
+      const response = await fetch(`${fixture.baseUrl}/api/evaluation-promotions`)
+      const body = await response.json()
+
+      expect(response.status).toBe(500)
+      expect(body.error).toMatchObject({
+        code: 'EVALUATION_PERSISTENCE_FAILED',
+        details: { reason: expect.stringMatching(/not a directory/i) },
+      })
+    } finally {
+      await new Promise(resolveClose => fixture.server.close(resolveClose))
+      rmSync(fixture.root, { recursive: true, force: true })
+    }
+  })
+
   it('rejects unknown retrieval-lab fields instead of treating them as filesystem or command input', async () => {
     const headers = { 'content-type': 'application/json', origin: baseUrl }
     const result = await json('/api/retrieval-lab', { method: 'POST', headers, body: JSON.stringify({
@@ -356,26 +477,136 @@ describe('knowledge dashboard API', () => {
     const search = () => json('/api/retrieval-lab', { method: 'POST', headers, body: JSON.stringify({ query: 'session timeout handling', limit: 5 }) })
     const before = (await search()).body
     const result = before.results[0]
-    const invalid = await json('/api/retrieval-feedback', { method: 'POST', headers, body: JSON.stringify({ query: before.query, result_id: result.artifact_id, result_digest: result.digest, reviewer: 'operator', note: ' ' }) })
+    const feedback = (note, requestId = randomUUID()) => ({ request_id: requestId, query: before.query, limit: before.limit, rank: 1, result_id: result.artifact_id, result_digest: result.digest, reviewer: 'operator', note })
+    const invalid = await json('/api/retrieval-feedback', { method: 'POST', headers, body: JSON.stringify(feedback(' ')) })
     expect(invalid.response.status).toBe(400)
-    const saved = await json('/api/retrieval-feedback', { method: 'POST', headers, body: JSON.stringify({ query: before.query, result_id: result.artifact_id, result_digest: result.digest, reviewer: 'operator', note: 'Expected session filtering first.' }) })
+    expect(invalid.body).toMatchObject({ code: 'INVALID_RETRIEVAL_FEEDBACK' })
+    const input = feedback('Expected session filtering first.')
+    const saved = await json('/api/retrieval-feedback', { method: 'POST', headers, body: JSON.stringify(input) })
     expect(saved.response.status).toBe(201)
-    expect(saved.body.event).toMatchObject({ query: before.query, result_id: result.artifact_id, note: 'Expected session filtering first.' })
+    expect(saved.body).toMatchObject({ disposition: 'created', feedback: { query: before.query, note: 'Expected session filtering first.', selected_result: { artifact_id: result.artifact_id, excerpt: expect.any(String) } } })
+    const replay = await json('/api/retrieval-feedback', { method: 'POST', headers, body: JSON.stringify(input) })
+    expect(replay.response.status).toBe(200)
+    expect(replay.body.disposition).toBe('existing')
+    const ledger = await json('/api/retrieval-feedback')
+    expect(ledger.body).toMatchObject({ entries: [expect.objectContaining({ request_id: input.request_id })], diagnostics: [] })
     expect((await search()).body).toEqual(before)
     const events = (await json('/api/journey')).body.events.filter(event => event.type === 'retrieval.feedback')
     expect(events).toHaveLength(1)
     expect(events[0]).toMatchObject({ artifact_id: result.artifact_id, application_state: 'not-applied' })
   })
 
+  it('returns only Retrieval diagnostics from a mixed shared feedback ledger', async () => {
+    const fixture = await startFeedbackFixture()
+    const headers = { 'content-type': 'application/json', origin: fixture.baseUrl }
+    const request = (path, options) => fetch(`${fixture.baseUrl}${path}`, options).then(async response => ({ response, body: await response.json() }))
+    try {
+      const search = await request('/api/retrieval-lab', { method: 'POST', headers, body: JSON.stringify({ query: 'feedback fixture', limit: 5 }) })
+      const selected = search.body.results[0]
+      const feedbackRoot = join(fixture.root, 'state', 'feedback')
+      await appendFeedback(feedbackRoot, { action: 'approve', event_id: 'feedback:approval', artifact_id: 'draft', artifact_digest: `sha256:${'a'.repeat(64)}`, reviewer: 'qa-owner' }, { now: '2026-08-07T00:00:00.000Z' })
+      await appendFeedback(feedbackRoot, { action: 'feedback', event_id: 'feedback:artifact', request_id: randomUUID(), artifact_id: 'draft', artifact_digest: `sha256:${'a'.repeat(64)}`, reviewer: 'qa-owner', note: 'ordinary artifact feedback' }, { now: '2026-08-07T00:00:01.000Z' })
+      const saved = await request('/api/retrieval-feedback', { method: 'POST', headers, body: JSON.stringify({
+        request_id: randomUUID(), query: search.body.query, limit: search.body.limit, rank: 1, result_id: selected.artifact_id,
+        result_digest: selected.digest, reviewer: 'qa-owner', note: 'retrieval feedback',
+      }) })
+      const malformed = {
+        schema_version: 1, event_id: 'feedback:malformed-retrieval', action: 'feedback', artifact_id: selected.artifact_id,
+        artifact_digest: selected.digest, reviewer: 'qa-owner', note: 'broken retrieval feedback', created_at: '2026-08-07T00:00:02.000Z',
+        query: ' ', result_id: selected.artifact_id, request_id: null, previous_hash: saved.body.feedback.event_hash, status: 'pending',
+      }
+      malformed.event_hash = legacyFeedbackHash(malformed)
+      appendFileSync(join(feedbackRoot, 'feedback-events.jsonl'), `${JSON.stringify(malformed)}\n`)
+      const ledger = await request('/api/retrieval-feedback')
+      expect(ledger.response.status).toBe(200)
+      expect(ledger.body.entries).toHaveLength(1)
+      expect(ledger.body.diagnostics).toEqual([
+        expect.objectContaining({ event_id: 'feedback:malformed-retrieval', code: 'INVALID_RETRIEVAL_FEEDBACK' }),
+      ])
+    } finally {
+      await new Promise(resolveClose => fixture.server.close(resolveClose))
+      rmSync(fixture.root, { recursive: true, force: true })
+    }
+  })
+
   it('rejects arbitrary sync input and duplicate active starts', async () => {
     const headers = { 'content-type': 'application/json', origin: baseUrl }
+    let release
+    const gate = new Promise(resolve => { release = resolve })
+    const adapterEntered = new Promise(resolve => { fixtureAdapterState.entered = resolve })
+    fixtureAdapterState.gate = gate
     const invalid = await json('/api/sync-runs', { method: 'POST', headers, body: JSON.stringify({ release: '26.08', root_page_id: '123' }) })
     expect(invalid.response.status).toBe(400)
-    const start = await json('/api/sync-runs', { method: 'POST', headers, body: JSON.stringify({ scope: 'all-configured-sources' }) })
-    expect(start.response.status).toBe(202)
-    const duplicate = await json('/api/sync-runs', { method: 'POST', headers, body: JSON.stringify({ scope: 'all-configured-sources' }) })
-    expect(duplicate.response.status).toBe(409)
-    await expect.poll(async () => (await json(`/api/sync-runs/${start.body.run_id}`)).body.status).not.toBe('running')
+    try {
+      const start = await json('/api/sync-runs', { method: 'POST', headers, body: JSON.stringify({ scope: 'all-releases' }) })
+      expect(start.response.status).toBe(202)
+      await adapterEntered
+      const duplicate = await json('/api/sync-runs', { method: 'POST', headers, body: JSON.stringify({ scope: 'all-releases' }) })
+      expect(duplicate.response.status).toBe(409)
+      release()
+      await expect.poll(async () => (await json(`/api/sync-runs/${start.body.run_id}`)).body.status).toBe('awaiting-review')
+    } finally { release?.() }
+  })
+
+  it('enforces exact scoped-start and empty restart bodies with typed sync errors', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'knowledge-dashboard-sync-contract-'))
+    const roots = Object.freeze({
+      ...createDashboardRoots({ codeRoot: repoRoot, mainRoot: repoRoot }),
+      stateRoot: join(root, 'state'), syncRoot: join(root, 'sync'), evaluationRoot: join(root, 'evaluation'),
+    })
+    const isolated = await startServer({ testRoots: roots, port: 0, syncMode: 'fixture' })
+    const url = `http://127.0.0.1:${isolated.address().port}`
+    const request = async (path, body) => {
+      const response = await fetch(`${url}${path}`, { method: 'POST', headers: { 'content-type': 'application/json', origin: url }, body: JSON.stringify(body) })
+      return { response, body: await response.json() }
+    }
+    try {
+      for (const body of [null, [], {}, { scope: 'all-releases', extra: true }, { scope: 'release' }, { scope: 'release', release: '26.08', extra: true }]) {
+        expect((await request('/api/sync-runs', body)).response.status).toBe(400)
+      }
+      const stale = await request('/api/sync-runs', { scope: 'release', release: '26.99' })
+      expect(stale).toMatchObject({ response: { status: 409 }, body: { code: 'STALE_RELEASE_SCOPE' } })
+      const started = await request('/api/sync-runs', { scope: 'release', release: '26.08' })
+      expect(started).toMatchObject({ response: { status: 202 }, body: { scope: 'release', selected_release: '26.08' } })
+      await expect.poll(async () => (await fetch(`${url}/api/sync-runs/${started.body.run_id}`)).json().then(run => run.status)).toBe('awaiting-review')
+      for (const action of ['resume', 'retry-failed']) for (const body of [null, [], { ignored: true }]) {
+        expect((await request(`/api/sync-runs/${started.body.run_id}/${action}`, body)).response.status).toBe(400)
+      }
+      const noEligible = await request(`/api/sync-runs/${started.body.run_id}/retry-failed`, {})
+      expect(noEligible).toMatchObject({ response: { status: 409 }, body: { code: 'NO_ELIGIBLE_SYNC_TARGETS' } })
+    } finally {
+      await new Promise(resolveClose => isolated.close(resolveClose))
+      rmSync(root, { recursive: true, force: true })
+    }
+  })
+
+  it('maps discovery and duplicate target failures to their public 502 envelopes', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'knowledge-dashboard-sync-errors-'))
+    const roots = Object.freeze({
+      ...createDashboardRoots({ codeRoot: repoRoot, mainRoot: repoRoot }),
+      stateRoot: join(root, 'state'), syncRoot: join(root, 'sync'), evaluationRoot: join(root, 'evaluation'),
+    })
+    const isolated = await startServer({ testRoots: roots, port: 0, syncMode: 'cli' })
+    const url = `http://127.0.0.1:${isolated.address().port}`
+    const start = async () => {
+      const response = await fetch(`${url}/api/sync-runs`, { method: 'POST', headers: { 'content-type': 'application/json', origin: url }, body: JSON.stringify({ scope: 'all-releases' }) })
+      return { response, body: await response.json() }
+    }
+    try {
+      cliAdapterState.discoveryError = Object.assign(new Error('offline'), { code: 'SYNC_DISCOVERY_FAILED' })
+      expect(await start()).toMatchObject({ response: { status: 502 }, body: { code: 'SYNC_DISCOVERY_FAILED' } })
+      cliAdapterState.discoveryError = null
+      cliAdapterState.discoveryRows = []
+      expect(await start()).toMatchObject({ response: { status: 409 }, body: { code: 'NO_SYNC_TARGETS' } })
+      cliAdapterState.discoveryRows = [
+        { source_id: 'cqt-feature-qa', release: '26.08' },
+        { source_id: 'cqt-feature-qa', release: '26.08' },
+      ]
+      expect(await start()).toMatchObject({ response: { status: 502 }, body: { code: 'DUPLICATE_SYNC_TARGET' } })
+    } finally {
+      await new Promise(resolveClose => isolated.close(resolveClose))
+      rmSync(root, { recursive: true, force: true })
+    }
   })
 
   it('passes full configured sources to production discovery and keeps the POST scope exact', async () => {
@@ -391,13 +622,13 @@ describe('knowledge dashboard API', () => {
     try {
       const started = await (async () => {
         const response = await fetch(`${isolatedUrl}/api/sync-runs`, {
-          method: 'POST', headers, body: JSON.stringify({ scope: 'all-configured-sources' }),
+          method: 'POST', headers, body: JSON.stringify({ scope: 'all-releases' }),
         })
         return { response, body: await response.json() }
       })()
 
       expect(started.response.status).toBe(202)
-      expect(started.body.children).toEqual([
+      expect(started.body.targets).toEqual([
         expect.objectContaining({ source_id: 'cqt-feature-qa', release: '26.07', page_id: 'release-2607', title: '26.07', target_key: 'cqt-feature-qa::26.07' }),
         expect.objectContaining({ source_id: 'cqt-feature-qa', release: '26.08', page_id: 'release-2608', title: '26.08', target_key: 'cqt-feature-qa::26.08' }),
       ])
@@ -431,7 +662,7 @@ describe('knowledge dashboard API', () => {
     const headers = { 'content-type': 'application/json', origin: isolatedUrl }
     try {
       for (let index = 0; index < 20; index += 1) {
-        const sync = await isolatedJson('/api/sync-runs', { method: 'POST', headers, body: JSON.stringify({ scope: 'all-configured-sources' }) })
+        const sync = await isolatedJson('/api/sync-runs', { method: 'POST', headers, body: JSON.stringify({ scope: 'all-releases' }) })
         expect(sync.response.status).toBe(202)
         await expect.poll(async () => (await isolatedJson(`/api/sync-runs/${sync.body.run_id}`)).body.status).toBe('awaiting-review')
 
