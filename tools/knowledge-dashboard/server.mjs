@@ -18,6 +18,8 @@ import { governanceGetRoute, governanceMutationRoute } from './lib/governanceRou
 import { readEvalArtifact, readEvalCase, readOptionalEvalInventory, readEvalRun } from './lib/evalReader.mjs'
 import { appendFeedback, readFeedback } from './lib/feedbackStore.mjs'
 import { createFeedbackRequestStore } from './lib/feedbackRequestStore.mjs'
+import { createRetrievalFeedbackRequestStore } from './lib/retrievalFeedbackRequestStore.mjs'
+import { normalizeRetrievalFeedback } from './lib/retrievalFeedbackModel.mjs'
 import { readRelease } from './lib/releaseReader.mjs'
 import { retrieveInventory } from './lib/retrievalLab.mjs'
 import { createCliSyncAdapter, createDiscoveryAdapter, createFixtureSyncAdapter } from './lib/syncRunAdapter.mjs'
@@ -76,7 +78,7 @@ const assertMutation = (request, evaluation = false) => {
 const routeSegments = pathname => pathname.split('/').filter(Boolean).map(decodeURIComponent)
 
 async function createContext({
-  roots, syncMode, feedbackRequestOptions = {}, evaluationDraftOptions = {},
+  roots, syncMode, feedbackRequestOptions = {}, retrievalFeedbackRequestOptions = {}, evaluationDraftOptions = {},
   evaluationReplayOptions = {}, evaluationPromotionOptions = {}, evaluationJobOptions = {}, goldenPlanOptions = {},
 }) {
   const config = JSON.parse(await readFile(join(roots.configRoot, 'confluence-sources.json'), 'utf8'))
@@ -153,6 +155,13 @@ async function createContext({
     persistFeedback: input => appendFeedback(feedbackRoot, input),
     persistActivity: governance.journal.append,
   })
+  const retrievalFeedbackRequests = createRetrievalFeedbackRequestStore({
+    ...retrievalFeedbackRequestOptions,
+    root: join(feedbackRoot, 'retrieval-requests'),
+    retrieve: input => retrieveInventory({ artifactReader: artifacts, ...input }),
+    persistFeedback: input => appendFeedback(feedbackRoot, input),
+    persistActivity: governance.journal.append,
+  })
   return {
     roots,
     repoRoot: roots.mainRoot,
@@ -171,6 +180,7 @@ async function createContext({
     ...governance,
     feedbackRoot,
     feedbackRequests,
+    retrievalFeedbackRequests,
     partitionRootProvider,
     waitForIdle: () => Promise.all([
       registry.waitForIdle(), evaluationRegistry.waitForIdle(), evaluationReplays.waitForIdle(),
@@ -265,6 +275,7 @@ async function apiRoute(request, response, url, context) {
   if (request.method === 'GET' && parts[1] === 'eval-runs' && parts.length === 3) return json(response, 200, await readEvalRun({ ...context, runId: parts[2] }))
   if (request.method === 'GET' && parts[1] === 'eval-runs' && parts[3] === 'cases') return json(response, 200, await readEvalCase({ ...context, runId: parts[2], caseId: parts[4] }))
   if (request.method === 'GET' && url.pathname === '/api/feedback') return json(response, 200, { events: await feedbackWithCurrentDigests(context) })
+  if (request.method === 'GET' && url.pathname === '/api/retrieval-feedback') return json(response, 200, normalizeRetrievalFeedback(await readFeedback(context.feedbackRoot)))
   if (request.method === 'GET' && parts[1] === 'sync-runs' && parts.length === 3) return json(response, 200, await context.registry.get(parts[2]))
   if (request.method === 'GET' && url.pathname === '/api/sync-runs') return json(response, 200, { runs: await context.registry.list() })
   if (request.method === 'GET' && url.pathname === '/api/sync-scan') return json(response, 200, await context.registry.scanAll())
@@ -321,19 +332,12 @@ async function mutationRoute(request, response, url, parts, context) {
     return json(response, 200, await retrieveInventory({ artifactReader: context.artifacts, query: body.query, limit: body.limit ?? 5 }))
   }
   if (url.pathname === '/api/retrieval-feedback') {
-    if (!exactKeys(body, ['query', 'result_id', 'result_digest', 'reviewer', 'note'])) throw new Error('Retrieval feedback contains unknown fields')
-    if (!body.note?.trim()) throw new Error('Retrieval feedback note is required')
-    const current = await context.artifacts.inventoryPreview(body.result_id)
-    if (current.digest !== body.result_digest) throw new Error('Retrieval result digest is stale')
-    const event = await appendFeedback(context.feedbackRoot, {
-      action: 'feedback', artifact_id: body.result_id, artifact_digest: body.result_digest,
-      reviewer: body.reviewer, note: body.note, query: body.query, result_id: body.result_id,
-    })
-    const activityEvent = await context.journal.append({
-      type: 'retrieval.feedback', actor: body.reviewer, summary: `Feedback recorded for ${body.result_id}`,
-      artifact_id: body.result_id, artifact_digest: body.result_digest, evidence_refs: [event.event_id], application_state: 'not-applied', reason: body.note,
-    })
-    return json(response, 201, { event, activity_event: activityEvent })
+    let result
+    try { result = await context.retrievalFeedbackRequests.submit(body) } catch (error) {
+      if (!error.code && /Retrieval feedback|Retrieved result/i.test(error.message)) error.code = 'INVALID_RETRIEVAL_FEEDBACK'
+      throw error
+    }
+    return json(response, result.disposition === 'created' ? 201 : 200, result)
   }
   if (url.pathname === '/api/feedback') {
     if (!exactKeys(body, ['request_id', 'artifact_id', 'artifact_digest', 'reviewer', 'note'])) throw new Error('Feedback contains unknown fields')
@@ -362,7 +366,7 @@ async function handler(request, response, context) {
     if (error instanceof EvaluationError) return json(response, error.statusCode, evaluationErrorEnvelope(error))
     const missing = /^(Unknown (artifact|reference|release|review bundle|sync run|Golden Plan case)|Unknown evaluation (run|job|case|artifact) ")/i.test(error.message)
     const status = error.code === 'SYNC_DISCOVERY_FAILED' || error.code === 'DUPLICATE_SYNC_TARGET' ? 502
-      : ['ACTIVE_SYNC_OPERATION', 'NO_SYNC_TARGETS', 'STALE_RELEASE_SCOPE', 'NO_ELIGIBLE_SYNC_TARGETS'].includes(error.code) || /(active sync|request ID conflict)/i.test(error.message) ? 409 : missing ? 404 : 400
+      : ['ACTIVE_SYNC_OPERATION', 'NO_SYNC_TARGETS', 'STALE_RELEASE_SCOPE', 'NO_ELIGIBLE_SYNC_TARGETS', 'RETRIEVAL_RESULT_STALE', 'REQUEST_ID_CONFLICT'].includes(error.code) || /(active sync|request ID conflict)/i.test(error.message) ? 409 : missing ? 404 : 400
     json(response, status, {
       error: error.message,
       ...(error.code ? {
@@ -378,10 +382,11 @@ const resolveServerRoots = testRoots => testRoots ?? createDashboardRoots({ code
 
 export async function startServer({
   testRoots, port = 4319, syncMode = 'cli', feedbackRequestOptions,
+  retrievalFeedbackRequestOptions,
   evaluationDraftOptions, evaluationReplayOptions, evaluationPromotionOptions, evaluationJobOptions, goldenPlanOptions,
 } = {}) {
   const context = await createContext({
-    roots: resolveServerRoots(testRoots), syncMode, feedbackRequestOptions,
+    roots: resolveServerRoots(testRoots), syncMode, feedbackRequestOptions, retrievalFeedbackRequestOptions,
     evaluationDraftOptions, evaluationReplayOptions, evaluationPromotionOptions, evaluationJobOptions, goldenPlanOptions,
   })
   const server = createServer((request, response) => void handler(request, response, context))
