@@ -9,6 +9,13 @@ const initial = () => ({
 const actions = Object.freeze([
   ['promote', 'promoteArtifact'], ['approve', 'reviewArtifact'], ['request-changes', 'reviewArtifact'], ['reject', 'reviewArtifact'], ['feedback', 'artifactFeedback'],
 ])
+const rejectedActions = Object.freeze([
+  ['promote', 'promoteArtifact', 'Promotion status is stale', 'PROMOTION_STALE'],
+  ['approve', 'reviewArtifact', 'Artifact status is stale', 'REVIEW_STALE'],
+  ['request-changes', 'reviewArtifact', 'Review state changed', 'REVIEW_STALE'],
+  ['reject', 'reviewArtifact', 'Artifact digest is stale', 'REVIEW_STALE'],
+  ['feedback', 'artifactFeedback', 'Artifact digest is stale', 'FEEDBACK_STALE'],
+])
 const deferred = () => {
   let resolve
   const promise = new Promise(next => { resolve = next })
@@ -119,6 +126,26 @@ describe('Review Center action dialog controller', () => {
     expect(api.reviewArtifact).not.toHaveBeenCalled()
     expect(api.artifactFeedback).not.toHaveBeenCalled()
     expect(stateRef.current.modalStack.at(-1)).toMatchObject({ error: 'A comment is required.', submitting: false })
+  })
+
+  it.each(rejectedActions)('keeps the %s dialog and entered comment after %s rejects', async (action, method, message, code) => {
+    const stateRef = { current: initial() }
+    const api = { ...successApi(), [method]: vi.fn(async () => { throw Object.assign(new Error(message), { code }) }) }
+    const controller = controllerFor(stateRef, api)
+
+    await controller.openActionDialog({ id: `${action}-trigger` }, 'proposal:one', action)
+    controller.updateComment('  Evidence remains valid after recheck.  ')
+    await controller.confirmAction()
+
+    expect(api[method]).toHaveBeenCalledTimes(1)
+    expect(stateRef.current.modalStack.at(-1)).toMatchObject({
+      id: 'review-action', action, requestId: 'request-1', comment: '  Evidence remains valid after recheck.  ', error: message, submitting: false,
+    })
+    expect(api.artifacts).not.toHaveBeenCalled()
+    expect(api.reviewCenter).not.toHaveBeenCalled()
+    expect(api.feedback).not.toHaveBeenCalled()
+    expect(api.journey).not.toHaveBeenCalled()
+    expect(api.summary).not.toHaveBeenCalled()
   })
 
   it('does not close a Review Center dialog while its action is submitting', () => {
