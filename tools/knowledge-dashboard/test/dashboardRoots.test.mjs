@@ -1,4 +1,4 @@
-import { mkdtempSync, mkdirSync, realpathSync, symlinkSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, realpathSync, rmSync, symlinkSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -41,6 +41,14 @@ describe('dashboard root authority', () => {
 
   it('fails closed when a lexical knowledge root escapes the repository', () => {
     expect(() => knowledgeDisplayRoot('/repo/main', '/repo/elsewhere/knowledge')).toThrow('ROOT_OUTSIDE_REPOSITORY')
+  })
+
+  it('accepts a missing child of a real temporary main root when macOS canonicalizes its parent', () => {
+    const mainRoot = mkdtempSync(join(tmpdir(), 'dashboard-roots-missing-'))
+    try {
+      const missingKnowledge = join(mainRoot, 'knowledge')
+      expect(knowledgeDisplayRoot(mainRoot, missingKnowledge)).toBe('knowledge/')
+    } finally { rmSync(mainRoot, { recursive: true, force: true }) }
   })
 
   it('fails closed when a knowledge symlink escapes the repository', () => {

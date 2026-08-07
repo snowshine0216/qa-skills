@@ -1,5 +1,5 @@
 import { existsSync, realpathSync } from 'node:fs'
-import { isAbsolute, join, relative, resolve, sep } from 'node:path'
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { resolveMainWorktreeRoot } from '../../../lib/env.mjs'
 import { buildAuthoritativeOutputRoot, resolveAuthoritativeOutputPath } from '../../../lib/output.mjs'
 
@@ -8,7 +8,11 @@ const requireAbsolute = (label, path) => {
   return resolve(path)
 }
 
-const canonicalPath = path => existsSync(path) ? realpathSync(path) : path
+const canonicalPath = path => {
+  if (existsSync(path)) return realpathSync(path)
+  const parent = dirname(path)
+  return parent === path ? path : join(canonicalPath(parent), basename(path))
+}
 
 export const isConfinedPath = (root, candidate) => {
   const offset = relative(root, candidate)
@@ -18,6 +22,7 @@ export const isConfinedPath = (root, candidate) => {
 export const knowledgeDisplayRoot = (mainRoot, knowledgeRoot) => {
   const normalizedMainRoot = requireAbsolute('Main worktree root', mainRoot)
   const normalizedKnowledgeRoot = requireAbsolute('Knowledge root', knowledgeRoot)
+  if (!isConfinedPath(normalizedMainRoot, normalizedKnowledgeRoot)) throw new Error('ROOT_OUTSIDE_REPOSITORY')
   const canonicalMainRoot = canonicalPath(normalizedMainRoot)
   const canonicalKnowledgeRoot = canonicalPath(normalizedKnowledgeRoot)
   if (!isConfinedPath(canonicalMainRoot, canonicalKnowledgeRoot)) throw new Error('ROOT_OUTSIDE_REPOSITORY')
