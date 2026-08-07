@@ -57,7 +57,7 @@ export const api = {
   resumeSync: id => post(`/api/sync-runs/${encodeURIComponent(id)}/resume`, {}),
   retrySync: id => post(`/api/sync-runs/${encodeURIComponent(id)}/retry-failed`, {}),
   retrieve: body => post('/api/retrieval-lab', body),
-  retrievalFeedback: body => post('/api/retrieval-feedback', body),
+  retrievalFeedback: body => body === undefined ? request('/api/retrieval-feedback') : post('/api/retrieval-feedback', body),
   artifactFeedback: body => post('/api/feedback', body),
   reviewBundles: () => request('/api/review-bundles'),
   reviewBundle: id => request(`/api/review-bundles/${encodeURIComponent(id)}`),

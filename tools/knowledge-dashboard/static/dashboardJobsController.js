@@ -149,9 +149,9 @@ export const createDashboardJobsController = ({
 
   const load = async () => {
     const generation = ++optionalDiagnosticsGeneration
-    const [artifacts, evalInventory, evaluationJobs, evaluationCatalog, evaluationDrafts, evaluationReplays, feedback, syncRuns, bundles, journey, syncScan] = await Promise.all([
+    const [artifacts, evalInventory, evaluationJobs, evaluationCatalog, evaluationDrafts, evaluationReplays, feedback, retrievalFeedback, syncRuns, bundles, journey, syncScan] = await Promise.all([
       api.artifacts(), api.evalRuns(), api.evaluationJobs(), api.evaluationSuites(), api.evaluationDrafts(),
-      api.evaluationReplays(), api.feedback(), api.syncRuns(), api.reviewBundles(), api.journey(), api.syncScan(),
+      api.evaluationReplays(), api.feedback(), api.retrievalFeedback?.() ?? { entries: [], diagnostics: [] }, api.syncRuns(), api.reviewBundles(), api.journey(), api.syncScan(),
     ])
     const defaultEvalRun = selectCurrentRetrievalRun(evalInventory.runs)
     const sync = syncRuns.runs.find(run => ['queued', 'running'].includes(run.status)) ?? syncRuns.runs[0] ?? null
@@ -162,6 +162,7 @@ export const createDashboardJobsController = ({
       evalState: evalInventory.state, evalDiagnostics: evalInventory.diagnostics, evaluationJobs: evaluationJobs.jobs,
       evaluationCatalog, evaluationDrafts: evaluationDrafts.drafts, evaluationReplays: evaluationReplays.jobs,
       evaluationPromotions: current.evaluationPromotions ?? [], evaluationJob, retrievalRun: defaultEvalRun?.run_id ?? '', feedback: feedback.events,
+      retrievalFeedback: retrievalFeedback.entries, retrievalFeedbackDiagnostics: retrievalFeedback.diagnostics,
       bundles: bundles.bundles, selectedBundle: bundles.bundles[0] ?? null, glossary: current.glossary ?? { entries: [] },
       glossaryDraft: { action: 'insert', abbreviation: '', expansion: '', reason: '', expected_digest: (current.glossary ?? { entries: [] }).digest },
       journey: journey.events, syncScan, page: current.release?.pages?.[0] ?? null, syncRuns: syncRuns.runs,

@@ -47,6 +47,18 @@ describe('knowledge dashboard route registry', () => {
     expect(output).toContain('<h1>Company glossary</h1>')
   })
 
+  it('renders escaped legacy Retrieval feedback with its exact snapshot limitation', () => {
+    const output = render(stateFor('retrieval', {
+      retrieval: { query: 'query <unsafe>', limit: 5, results: [] },
+      retrievalFeedback: [{ event_id: 'feedback:legacy', query: 'query <unsafe>', reviewer: 'operator', note: '<note>', created_at: '2026-08-07T00:00:00.000Z', selected_result: null, legacy: true, limitation: 'Selected-result snapshot was not recorded for this legacy feedback' }],
+    }))
+
+    expect(output).toContain('Selected-result snapshot was not recorded for this legacy feedback')
+    expect(output).toContain('aria-expanded="false"')
+    expect(output).toContain('&lt;note&gt;')
+    expect(output).not.toContain('<note>')
+  })
+
   it('preserves direct glossary reload state and targets mutation actions at the selected term', () => {
     expect(routeFromHash('#/glossary')).toBe('glossary')
     const output = render(stateFor('glossary', {

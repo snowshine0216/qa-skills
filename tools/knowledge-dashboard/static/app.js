@@ -59,7 +59,7 @@ const artifactController = createArtifactModalController({
   randomUUID: () => globalThis.crypto.randomUUID(), document, window: globalThis,
 })
 const supportModalController = createSupportModalController({
-  api, getState: () => state, setState: next => { state = next }, draw, activateModal, document, window: globalThis,
+  api, getState: () => state, setState: next => { state = next }, draw, activateModal, randomUUID: () => globalThis.crypto.randomUUID(), document, window: globalThis,
 })
 const evaluationLifecycleController = createEvaluationLifecycleController({
   api, getState: () => state, setState: next => { state = next }, draw, activateModal,
@@ -172,6 +172,7 @@ node.addEventListener('click', event => {
   if (action === 'decide-evaluation-promotion') return evaluationLifecycleController.decide(button)
   if (action === 'copy-evaluation-apply-command') return evaluationLifecycleController.copyApplyCommand(button)
   if (action === 'open-retrieval-feedback') return supportModalController.showRetrievalFeedback(button, button.dataset.id)
+  if (action === 'toggle-retrieval-feedback') return supportModalController.toggleRetrievalFeedback(button.dataset.id)
   if (action === 'submit-retrieval-feedback') return supportModalController.submitRetrievalFeedback()
   if (action === 'submit-artifact-feedback') return artifactController.submitFeedback()
   if (action === 'artifact-tab') return artifactController.selectTab(button.dataset.tab)
@@ -271,6 +272,7 @@ node.addEventListener('change', event => {
     return
   }
   else if (event.target.id === 'retrieval-limit') state = { ...state, retrievalLimit: Number(event.target.value) }
+  else if (event.target.id === 'retrieval-feedback-filter') state = { ...state, retrievalFeedbackFilter: event.target.value }
   else if (event.target.id === 'activity-type') state = { ...state, activityType: event.target.value }
   else if (event.target.id === 'sync-scope') state = { ...state, syncScope: event.target.value }
   else if (event.target.id === 'sync-history-scope') state = { ...state, syncHistoryScope: event.target.value }

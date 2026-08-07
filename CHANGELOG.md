@@ -1,3 +1,11 @@
+## [Unreleased]
+
+### Added
+
+- **Retrieval feedback ledger.** Retrieval now displays durable, filterable
+  selected-result feedback snapshots beneath the ranked results, with accessible
+  expansion, scoped diagnostics, and an immediate Activity refresh after save.
+
 ## [0.16.37.0] - 2026-08-06
 
 ### Fixed

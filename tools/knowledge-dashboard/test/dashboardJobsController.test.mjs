@@ -31,6 +31,7 @@ const apiFixture = () => ({
   evaluationReplays: async () => ({ jobs: [] }),
   evaluationPromotions: async () => { throw new Error('EVALUATION_PERSISTENCE_FAILED') },
   feedback: async () => ({ events: [] }),
+  retrievalFeedback: async () => ({ entries: [], diagnostics: [] }),
   syncRuns: async () => ({ runs: [] }),
   reviewBundles: async () => ({ bundles: [] }),
   glossary: async () => ({ digest: 'sha256:glossary', entries: [] }),
@@ -39,6 +40,25 @@ const apiFixture = () => ({
 })
 
 describe('dashboard jobs loading', () => {
+  it('loads the retrieval feedback ledger and its diagnostics without coupling it to inventory availability', async () => {
+    const api = apiFixture()
+    api.evaluationPromotions = async () => ({ promotions: [] })
+    api.retrievalFeedback = async () => ({
+      entries: [{ event_id: 'feedback:current', query: 'session timeout', note: 'Prefer retry guidance.', reviewer: 'operator' }],
+      diagnostics: [{ source_id: 'broken-line', code: 'INVALID_RETRIEVAL_FEEDBACK', message: 'ignored malformed record' }],
+    })
+    const context = harness({ error: '', errorSource: '' })
+    const controller = createDashboardJobsController({ api, ...context })
+
+    await controller.load()
+
+    expect(context.getState()).toMatchObject({
+      retrievalFeedback: [{ event_id: 'feedback:current', query: 'session timeout' }],
+      retrievalFeedbackDiagnostics: [{ source_id: 'broken-line', code: 'INVALID_RETRIEVAL_FEEDBACK' }],
+      inventoryConfidence: 'complete',
+    })
+  })
+
   it('turns a never-resolving optional read into a diagnostic without hiding inventory', async () => {
     const api = apiFixture()
     api.summary = () => new Promise(() => {})
