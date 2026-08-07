@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createSyncRunRegistry } from '../lib/syncRunRegistry.mjs'
+import { createSyncOperationLock } from '../lib/syncOperationLock.mjs'
 import { runConfluenceSync } from '../../../skills/strategy-knowledge/scripts/lib/confluence-sync/syncCommand.mjs'
 
 const directories = []
@@ -287,6 +288,87 @@ describe('scoped sync run registry', () => {
         retry_eligible: false, resume_eligible: false,
       })],
       attempts: [expect.objectContaining({ status: 'awaiting-review', error: null })],
+      recovery: { resume_eligible: false, retry_eligible: false, resume_target_keys: [], retry_target_keys: [] },
+    })
+    await expect(registry.resume(started.run_id)).rejects.toMatchObject({ code: 'NO_ELIGIBLE_SYNC_TARGETS' })
+    await expect(registry.retryFailed(started.run_id)).rejects.toMatchObject({ code: 'NO_ELIGIBLE_SYNC_TARGETS' })
+    expect(effects).toBe(1)
+  })
+
+  it('releases the real lease and resumes safely after attempt-started journal persistence fails', async () => {
+    const roots = freshRoots()
+    const lock = createSyncOperationLock({ syncRoot: roots.syncRoot })
+    let effects = 0
+    let failed = false
+    const registry = await createSyncRunRegistry({
+      roots, configured: targets.slice(0, 1), identity: identity('77777774'), operationLock: lock,
+      adapter: {
+        discover: async () => targets.slice(0, 1),
+        start: async () => {
+          effects += 1
+          return { status: 'awaiting-review', snapshot_id: 'sha256:resumed' }
+        },
+      },
+      journal: { append: async event => {
+        if (event.type === 'attempt-started' && !failed) {
+          failed = true
+          throw new Error('journal unavailable')
+        }
+      } },
+    })
+
+    const started = await registry.startScope({ scope: 'all-releases' })
+    await registry.waitForIdle()
+
+    const interrupted = await registry.get(started.run_id)
+    expect(await lock.inspect()).not.toMatchObject({ state: 'live' })
+    expect(interrupted).toMatchObject({
+      status: 'interrupted', target_results: [expect.objectContaining({
+        target_key: 'source-a::26.08', status: 'queued', resume_eligible: true,
+      })],
+      recovery: { resume_eligible: true, retry_eligible: false, resume_target_keys: ['source-a::26.08'], retry_target_keys: [] },
+    })
+    expect(effects).toBe(0)
+
+    await registry.resume(started.run_id)
+    await registry.waitForIdle()
+    expect(await lock.inspect()).not.toMatchObject({ state: 'live' })
+    expect((await registry.get(started.run_id)).recovery).toEqual({ resume_eligible: false, retry_eligible: false, resume_target_keys: [], retry_target_keys: [] })
+    expect(effects).toBe(1)
+  })
+
+  it('releases the real lease without re-executing a durable target after target-finished journal failure', async () => {
+    const roots = freshRoots()
+    const lock = createSyncOperationLock({ syncRoot: roots.syncRoot })
+    let effects = 0
+    let failed = false
+    const registry = await createSyncRunRegistry({
+      roots, configured: targets.slice(0, 1), identity: identity('77777775'), operationLock: lock,
+      adapter: {
+        discover: async () => targets.slice(0, 1),
+        start: async () => {
+          effects += 1
+          return { status: 'awaiting-review', snapshot_id: 'sha256:durable-target' }
+        },
+      },
+      journal: { append: async event => {
+        if (event.type === 'target-finished' && !failed) {
+          failed = true
+          throw new Error('journal unavailable')
+        }
+      } },
+    })
+
+    const started = await registry.startScope({ scope: 'all-releases' })
+    await registry.waitForIdle()
+
+    const completed = await registry.get(started.run_id)
+    expect(await lock.inspect()).not.toMatchObject({ state: 'live' })
+    expect(completed).toMatchObject({
+      status: 'awaiting-review', target_results: [expect.objectContaining({
+        target_key: 'source-a::26.08', status: 'awaiting-review', snapshot_id: 'sha256:durable-target',
+        retry_eligible: false, resume_eligible: false,
+      })],
       recovery: { resume_eligible: false, retry_eligible: false, resume_target_keys: [], retry_target_keys: [] },
     })
     await expect(registry.resume(started.run_id)).rejects.toMatchObject({ code: 'NO_ELIGIBLE_SYNC_TARGETS' })

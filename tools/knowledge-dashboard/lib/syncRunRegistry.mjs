@@ -69,6 +69,7 @@ const interruptedResults = (run, target, caught) => mergeResults(run, target ? [
 const releaseLease = async lease => {
   try { await lease.release() } catch (caught) { await lease.release() }
 }
+const executionError = (caught, target) => Object.assign(new Error(caught.message, { cause: caught }), { target })
 const finishedRun = ({ current, target_results, status, now, errorMessage = null }) => updateAttempt(
   {
     ...withTargetResults(current, target_results), status,
@@ -94,22 +95,30 @@ const createTargetExecution = ({ boundary, now, persist, store }) => async (run,
       }
     }
     results.push(result)
-    const live = await store.get(run.run_id)
-    current = await persist({ ...withTargetResults(live, mergeResults(live, [result])), updated_at: timestamp(now) }, 'target-finished')
+    try {
+      const live = await store.get(run.run_id)
+      current = await persist({ ...withTargetResults(live, mergeResults(live, [result])), updated_at: timestamp(now) }, 'target-finished')
+    } catch (caught) { throw executionError(caught, target) }
   }
   const target_results = mergeResults(current, results)
   return { current, target_results, status: completedStatus(target_results), errorMessage: null, event: 'attempt-finished' }
 }
+const interruptedOutcome = async ({ caught, now, run, store }) => {
+  const current = await store.get(run.run_id)
+  const durable = current.target_results?.find(result => result.target_key === caught.target?.target_key)
+  const target_results = interruptedResults(current, durable && isTerminalTarget(durable) ? null : caught.target, caught)
+  return { current, target_results, status: completedStatus(target_results), errorMessage: caught.message, event: 'attempt-failed', now }
+}
 const createExecute = ({ boundary, now, persist, store }) => async (run, keys, lease) => {
-  const outcome = await createTargetExecution({ boundary, now, persist, store })(run, keys, lease)
   try {
+    const outcome = await createTargetExecution({ boundary, now, persist, store })(run, keys, lease)
     await releaseLease(lease)
     await persist(finishedRun({ ...outcome, now }), outcome.event)
   } catch (caught) {
-    const current = await store.get(run.run_id)
-    const target_results = mergeResults(current, outcome.target_results)
-    const status = completedStatus(target_results)
-    await persist(finishedRun({ current, target_results, status, now, errorMessage: caught.message }), 'attempt-failed')
+    try {
+      await releaseLease(lease).catch(() => {})
+      await persist(finishedRun(await interruptedOutcome({ caught, now, run, store })), 'attempt-failed')
+    } finally { await releaseLease(lease).catch(() => {}) }
   }
 }
 const createTracker = () => {
