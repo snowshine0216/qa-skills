@@ -29,7 +29,7 @@ const submitAction = async (page, action, comment) => {
   await page.getByRole('button', { name: new RegExp(`Confirm ${action}`, 'i') }).click()
 }
 
-const collectStates = async (browser, baseUrl, viewport, theme) => {
+const collectStates = async (browser, baseUrl, viewport, theme, resetReviewFixture, makeDraftStale) => {
   const context = await browser.newContext({ viewport, reducedMotion: 'reduce' })
   const page = await context.newPage()
   await page.addInitScript(selected => localStorage.setItem('qa-knowledge-dashboard-theme', selected), theme)
@@ -54,17 +54,17 @@ const collectStates = async (browser, baseUrl, viewport, theme) => {
   await page.getByRole('tab', { name: 'Decision history', exact: true }).click()
   await page.locator('#review-center-status').selectOption('all')
   states.push(await image(page, page.locator('#review-center-panel-decisions'), 'event-panel', 'Decision history', viewport))
+  await resetReviewFixture()
   await openReviewCenter(page, baseUrl)
-  await page.locator('#review-center-status').selectOption('Needs review')
-  await page.getByRole('button', { name: 'Approve', exact: true }).first().click()
+  await page.locator('#review-center-status').selectOption('Draft')
+  await page.getByRole('button', { name: 'Promote', exact: true }).first().click()
   await page.getByRole('textbox', { name: 'Required operator comment' }).fill('Contact sheet stale evidence.')
-  await page.route('**/api/artifacts/*/reviews', route => route.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ error: 'Artifact digest is stale' }) }))
-  await page.getByRole('button', { name: /Confirm approve/i }).click()
-  await page.locator('.action-result').filter({ hasText: 'Artifact digest is stale' }).waitFor()
+  await makeDraftStale()
+  await page.getByRole('button', { name: /Confirm promote/i }).click()
+  await page.locator('.action-result').filter({ hasText: 'Draft is stale' }).waitFor()
   states.push(await image(page, page.locator('.review-action-dialog'), 'dialog', 'Stale error', viewport))
-  await page.unroute('**/api/artifacts/*/reviews')
   await page.route('**/api/artifacts/*/reviews', route => route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ error: 'Server processing error' }) }))
-  await page.getByRole('button', { name: /Confirm approve/i }).click()
+  await page.getByRole('button', { name: /Confirm promote/i }).click()
   await page.locator('.action-result').filter({ hasText: 'Server processing error' }).waitFor()
   states.push(await image(page, page.locator('.review-action-dialog'), 'dialog', 'Generic error', viewport))
   await context.close()
@@ -73,13 +73,13 @@ const collectStates = async (browser, baseUrl, viewport, theme) => {
 
 const asHtml = states => `<!doctype html><style>body{margin:12px;background:#151a21;color:#f6f7f9;font:16px system-ui}main{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}figure{margin:0;border:1px solid #617086}figcaption{padding:8px;font-weight:700}img{display:block;width:100%;height:300px;object-fit:contain;object-position:top;background:#000}</style><main>${states.map(({ label, png }) => `<figure><figcaption>${label}</figcaption><img src="data:image/png;base64,${png}"></figure>`).join('')}</main>`
 
-export const writeReviewCenterContactSheets = async ({ browser, baseUrl, outputRoot, viewports, themes, resetReviewFixture }) => {
+export const writeReviewCenterContactSheets = async ({ browser, baseUrl, outputRoot, viewports, themes, resetReviewFixture, makeDraftStale }) => {
   const directory = join(outputRoot, 'contact-sheets')
   await mkdir(directory, { recursive: true })
   const captures = []
   for (const viewport of viewports) for (const theme of themes) {
     await resetReviewFixture()
-    const states = await collectStates(browser, baseUrl, viewport, theme)
+    const states = await collectStates(browser, baseUrl, viewport, theme, resetReviewFixture, makeDraftStale)
     const page = await browser.newPage({ viewport })
     await page.setContent(asHtml(states))
     const path = join(directory, `review-center-${viewport.id}-${theme}.png`)

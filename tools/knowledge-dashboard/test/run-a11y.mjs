@@ -96,7 +96,7 @@ const inspectModal = async (browser, viewport, theme, modal) => {
 }
 
 const resetReviewFixture = async () => {
-  await fixture.resetReviewState()
+  await fixture.resetReviewCenterState()
   const artifacts = await (await fetch(`${baseUrl}/api/artifacts`)).json()
   await seedReviewCenterStatuses(fixture, artifacts.artifacts)
 }
@@ -182,7 +182,8 @@ try {
   const actionInteractions = {}
   for (const action of reviewActions) actionInteractions[action.id] = await inspectReviewAction(browser, action)
   const interaction = { actions: actionInteractions, success: await inspectSuccessfulReviewAction(browser) }
-  const contactSheets = await writeReviewCenterContactSheets({ browser, baseUrl, outputRoot: dirname(output), viewports, themes, resetReviewFixture })
+  const contactSheets = await writeReviewCenterContactSheets({ browser, baseUrl, outputRoot: dirname(output), viewports, themes, resetReviewFixture, makeDraftStale: fixture.makeDraftStale })
+  await fixture.assertImmutableStaging()
   await browser.close()
   const violationCount = results.reduce((total, result) => total + result.serious_or_critical.length, 0)
   const overflowPx = Math.max(...results.map(result => result.horizontal_overflow_px))

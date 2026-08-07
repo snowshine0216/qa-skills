@@ -38,7 +38,7 @@ test.afterAll(async () => {
 })
 
 test.beforeEach(async ({ page }) => {
-  await fixture.resetReviewState()
+  await fixture.resetReviewCenterState()
   const artifacts = await (await fetch(`${baseURL}/api/artifacts`)).json()
   await seedReviewCenterStatuses(fixture, artifacts.artifacts)
   page.on('console', message => {
@@ -48,6 +48,7 @@ test.beforeEach(async ({ page }) => {
 })
 
 test.afterEach(async ({}, testInfo) => {
+  await fixture.assertImmutableStaging()
   testResults.push({ title: testInfo.title, status: testInfo.status, duration_ms: testInfo.duration })
 })
 
@@ -65,6 +66,7 @@ test('review center exposes every lifecycle status and all action paths', async 
   await expect(page.getByRole('button', { name: 'Reject' }).first()).toBeVisible()
   await page.locator('#review-center-status').selectOption('Draft')
   await expect(page.getByRole('button', { name: 'Promote' }).first()).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Feedback' }).first()).toBeVisible()
   await page.locator('#review-center-status').selectOption('Needs review')
   await page.getByRole('button', { name: 'Feedback' }).first().click()
   const dialog = page.getByRole('dialog')
@@ -127,15 +129,15 @@ test('shows submitted feedback first without reloading Review Center', async ({ 
   await expect(page.locator('.notice')).toContainText('durable action result')
 }))
 
-test('keeps a stale action dialog open for correction', async ({ page }) => {
+test('keeps a real stale draft action dialog open for correction', async ({ page }) => {
   await page.goto(baseURL)
   await page.getByRole('button', { name: 'Review Center', exact: true }).click()
-  await page.locator('#review-center-status').selectOption('Needs review')
-  await page.getByRole('button', { name: 'Approve', exact: true }).first().click()
+  await page.locator('#review-center-status').selectOption('Draft')
+  await page.getByRole('button', { name: 'Promote', exact: true }).first().click()
   const dialog = page.getByRole('dialog')
   await dialog.getByRole('textbox', { name: 'Required operator comment' }).fill('Ready for the next stage.')
-  await page.route('**/api/artifacts/*/reviews', route => route.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ error: 'Artifact digest is stale' }) }))
-  await dialog.getByRole('button', { name: /Confirm approve/i }).click()
-  await expect(dialog).toContainText('Artifact digest is stale')
+  await fixture.makeDraftStale()
+  await dialog.getByRole('button', { name: /Confirm promote/i }).click()
+  await expect(dialog).toContainText('Draft is stale')
   await expect(dialog.getByRole('textbox', { name: 'Required operator comment' })).toBeFocused()
 })

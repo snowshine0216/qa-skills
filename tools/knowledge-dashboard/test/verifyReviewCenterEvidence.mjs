@@ -3,6 +3,7 @@ import { readFile, readdir, stat } from 'node:fs/promises'
 import { isAbsolute, join, resolve } from 'node:path'
 import { resolveMainWorktreeRoot } from '../../../lib/env.mjs'
 import { reviewCenterAcceptanceEvidence } from './reviewCenterAcceptanceEvidence.mjs'
+import { reviewCenterInteractionValid } from './a11yValidation.mjs'
 
 const requiredArtifacts = Object.freeze(['review-summary.md', 'acceptance-evidence.json', 'results.json', 'console.txt', 'failed-requests.json', 'a11y.json', 'review-center-queue.png', 'review-center-snapshot.txt'])
 const isNonemptyFile = async path => stat(path).then(item => item.isFile() && item.size > 0).catch(() => false)
@@ -50,6 +51,28 @@ const browserResultsValid = results => {
     && browserProofTitles.every(title => counts[title] === 1 && tests.find(test => test.title === title)?.status === 'passed')
 }
 
+const requiredViewports = Object.freeze(['desktop', 'tablet', 'mobile'])
+const requiredThemes = Object.freeze(['dark', 'light'])
+const targetsValid = targets => Array.isArray(targets) && targets.every(target => target?.valid === true && target.width >= 44 && target.height >= 44)
+const a11yEvidenceValid = report => {
+  const results = report?.results
+  const reviewCenterResults = Array.isArray(results) ? results.filter(result => result?.state === 'Review Center') : []
+  const requiredReviewCenterTargets = requiredViewports.every(viewport => requiredThemes.every(theme => reviewCenterResults.some(result => (
+    result.viewport === viewport && result.theme === theme && Array.isArray(result.targets) && result.targets.length > 0 && targetsValid(result.targets)
+  ))))
+  return report?.schema_version === 6
+    && report.checked_states === 78
+    && Array.isArray(results) && results.length === report.checked_states
+    && report.serious_or_critical === 0
+    && report.maximum_horizontal_overflow_px <= 1
+    && report.undersized_target_count === 0
+    && results.every(result => Array.isArray(result?.serious_or_critical) && result.serious_or_critical.length === 0 && result.horizontal_overflow_px <= 1 && targetsValid(result.targets ?? []))
+    && requiredReviewCenterTargets
+    && report.interaction_valid === true
+    && reviewCenterInteractionValid(report.review_center_interactions)
+    && report.valid === true
+}
+
 export const verifyReviewCenterEvidence = async rootPath => {
   const parts = rootPath.split('/').filter(Boolean)
   const relativeParts = parts[0] === 'output' ? parts.slice(1) : parts
@@ -75,7 +98,7 @@ export const verifyReviewCenterEvidence = async rootPath => {
     ...(browserResultsValid(results) ? [] : ['browser results contain failed, duplicate, missing, or incomplete tests']),
     ...(diagnostics.trim() === 'Unexpected console diagnostics: 0' ? [] : ['console diagnostics are nonempty']),
     ...(Array.isArray(failedRequests) && failedRequests.length === 0 ? [] : ['failed request diagnostics are nonempty']),
-    ...(a11y?.valid === true ? [] : ['a11y evidence is invalid']),
+    ...(a11yEvidenceValid(a11y) ? [] : ['a11y evidence is invalid or incomplete']),
     ...(contactSheets.length === 6 && nonemptySheets.every(Boolean) ? [] : ['exactly six nonempty contact sheets are required']),
   ]
   return { ok: errors.length === 0, acceptanceIds: unique, errors }

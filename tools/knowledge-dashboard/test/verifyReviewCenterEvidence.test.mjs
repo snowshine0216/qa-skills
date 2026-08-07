@@ -9,6 +9,28 @@ const roots = []
 const browserProofTitles = [...new Set(reviewCenterAcceptanceEvidence.flatMap(item => (Array.isArray(item.proof) ? item.proof : [item.proof]))
   .filter(proof => proof.source_file?.endsWith('reviewCenter.browser.test.mjs')).map(proof => proof.test_title))]
 const sheets = ['desktop-dark', 'desktop-light', 'tablet-dark', 'tablet-light', 'mobile-dark', 'mobile-light']
+const completeA11y = () => {
+  const viewports = ['desktop', 'tablet', 'mobile']
+  const themes = ['dark', 'light']
+  const actionProof = Object.freeze({ initial_textarea_focus: true, reverse_wrap: true, forward_wrap: true, close_returns_to_trigger: true })
+  return {
+    schema_version: 6,
+    checked_states: 78,
+    serious_or_critical: 0,
+    maximum_horizontal_overflow_px: 0,
+    undersized_target_count: 0,
+    review_center_interactions: {
+      actions: Object.fromEntries(['promote', 'approve', 'request-changes', 'reject', 'feedback'].map(action => [action, actionProof])),
+      success: { initial_status_region_count: 0, status_region_count: 1, meaningful_dynamic_announcements: 1, banner_close_focused: true, keyboard_banner_close: true },
+    },
+    interaction_valid: true,
+    valid: true,
+    results: Array.from({ length: 78 }, (_, index) => ({
+      viewport: viewports[index % viewports.length], theme: themes[index % themes.length],
+      state: 'Review Center', serious_or_critical: [], horizontal_overflow_px: 0, targets: [{ width: 44, height: 44, valid: true }],
+    })),
+  }
+}
 const freshRoot = () => {
   const root = mkdtempSync(join(tmpdir(), 'review-center-evidence-'))
   roots.push(root)
@@ -21,7 +43,7 @@ const writeFixture = root => {
   writeFileSync(join(root, 'results.json'), JSON.stringify({ status: 'passed', summary: { complete: true }, tests: browserProofTitles.map(title => ({ title, status: 'passed' })) }))
   writeFileSync(join(root, 'console.txt'), 'Unexpected console diagnostics: 0')
   writeFileSync(join(root, 'failed-requests.json'), '[]')
-  writeFileSync(join(root, 'a11y.json'), JSON.stringify({ valid: true }))
+  writeFileSync(join(root, 'a11y.json'), JSON.stringify(completeA11y()))
   writeFileSync(join(root, 'acceptance-evidence.json'), JSON.stringify(reviewCenterAcceptanceEvidence))
   writeFileSync(join(root, 'review-summary.md'), reviewCenterAcceptanceEvidence.map(item => (
     `Acceptance criterion ${item.id}: ${item.criterion}\nProof: ${(Array.isArray(item.proof) ? item.proof : [item.proof]).map(proof => proof.assertion).join('\nProof: ')}`
@@ -35,6 +57,16 @@ describe('verifyReviewCenterEvidence', () => {
     const root = freshRoot()
     writeFixture(root)
     await expect(verifyReviewCenterEvidence(root)).resolves.toMatchObject({ ok: true, acceptanceIds: Array.from({ length: 32 }, (_, index) => index + 1) })
+  })
+
+  it('rejects a bare valid a11y flag without the required accessibility evidence', async () => {
+    const root = freshRoot()
+    writeFixture(root)
+    writeFileSync(join(root, 'a11y.json'), JSON.stringify({ valid: true }))
+    await expect(verifyReviewCenterEvidence(root)).resolves.toMatchObject({
+      ok: false,
+      errors: expect.arrayContaining([expect.stringContaining('a11y evidence')]),
+    })
   })
 
   it('maps Approve to durable transition and frozen-input byte-drift rejection', () => {

@@ -1,5 +1,5 @@
 export const reviewCenterCriteria = Object.freeze([
-  'A Draft row exposes Promote, Request changes, Reject, and Submit feedback.',
+  'A Draft row exposes Promote and Submit feedback.',
   'A Needs review row exposes Approve, Request changes, Reject, and Submit feedback.',
   'Every governance and feedback action opens a confirmation dialog and rejects an empty comment in both client and server layers.',
   'Promote changes the selected Markdown frontmatter to `status: published`, records one durable decision, and displays Published.',
@@ -38,7 +38,7 @@ const browser = (testTitle, assertion) => ({ source_file: source, test_title: te
 const unit = (file, testTitle, assertion) => ({ source_file: file.startsWith('../../') ? file.slice(6) : `tools/knowledge-dashboard/test/${file}`, test_title: testTitle, assertion })
 
 export const reviewCenterProofs = Object.freeze([
-  browser('review center exposes every lifecycle status and all action paths', 'Draft filter renders Promote, Request changes, Reject, and Feedback controls.'),
+  browser('review center exposes every lifecycle status and all action paths', 'Draft filter renders the lifecycle-supported Promote and Feedback controls.'),
   browser('review center exposes every lifecycle status and all action paths', 'Needs review filter renders Approve, Request changes, Reject, and Feedback controls.'),
   browser('blank comments are rejected and close restores the action trigger', 'The blank confirmation button is disabled and the dialog preserves keyboard focus.'),
   unit('draftPromotion.test.mjs', 'changes only the draft frontmatter status and records both byte digests', 'Promotion changes only frontmatter to published and records reviewed/resulting byte digests.'),
@@ -54,7 +54,7 @@ export const reviewCenterProofs = Object.freeze([
   unit('reviewCenterReader.test.mjs', 'returns all seven exact display labels in summary counts', 'Published is a visible status label distinct from Processed for legacy knowledge.'),
   unit('retrievalLab.test.mjs', 'excludes system pending update and rejected records even when they match better', 'Retrieval eligibility excludes non-Published/non-Draft review statuses even when they score better.'),
   unit('reviewStateProjection.test.mjs', 'writes deterministic projection bytes', 'A valid journal rebuild serializes byte-deterministically.'),
-  browser('keeps a stale action dialog open for correction', 'A 409 stale digest leaves the dialog open and shows the stale diagnostic.'),
+  browser('keeps a real stale draft action dialog open for correction', 'A real prior digest leaves the dialog open and shows the stale diagnostic.'),
   unit('reviewReservationStore.test.mjs', 'deduplicates an identical request and rejects a different payload', 'Same payload replays while changed payload returns a conflict.'),
   browser('submits Promote and dismisses the durable success banner', 'Dismiss message removes only the visible success notice.'),
   unit('../../skills/strategy-knowledge/scripts/test/process/processingWorkflow.test.mjs', 'publishes only frozen Needs process sources, then appends one completion event', 'Processor selects frozen Needs process records and only acknowledges completion after output evidence.'),

@@ -1,19 +1,49 @@
+import { createHash } from 'node:crypto'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { createKnowledgeOpsFixture } from './knowledgeOpsFixture.mjs'
 
 export const REVIEW_CENTER_ACCEPTANCE_IDS = Object.freeze(Array.from({ length: 32 }, (_, index) => index + 1))
+const digest = bytes => `sha256:${createHash('sha256').update(bytes).digest('hex')}`
 
 export const createReviewCenterFixture = async () => {
   const fixture = await createKnowledgeOpsFixture()
   const draftPath = join(fixture.roots.knowledgeRoot, 'operational', 'session-timeout.md')
-  const draftBody = await readFile(draftPath, 'utf8')
-  await writeFile(draftPath, `---\nstatus: draft\n---\n\n${draftBody}`)
+  const priorDraftBytes = await readFile(draftPath)
+  const draftBytes = Buffer.from(`---\nstatus: draft\n---\n\n${priorDraftBytes.toString('utf8')}`, 'utf8')
+  const immutableStagingFile = join(fixture.roots.knowledgeRoot, 'staging', 'upload-recovery.json')
+  const immutableStagingBytes = await readFile(immutableStagingFile)
+  await writeFile(draftPath, draftBytes)
+  const staleReview = Object.freeze({
+    artifactId: 'operational:session-timeout',
+    digest: digest(priorDraftBytes),
+    sourcePath: 'knowledge/operational/session-timeout.md',
+  })
+  const makeDraftStale = async () => {
+    const current = await readFile(draftPath)
+    if (digest(current) !== digest(draftBytes)) throw new Error('Review Center draft fixture is not at its seeded digest')
+    const successor = Buffer.concat([current, Buffer.from('\nFixture stale successor.\n', 'utf8')])
+    await writeFile(draftPath, successor)
+    return digest(successor)
+  }
+  const assertImmutableStaging = async () => {
+    const current = await readFile(immutableStagingFile)
+    if (!current.equals(immutableStagingBytes)) throw new Error('Review Center immutable staging bytes changed')
+  }
+  const resetReviewCenterState = async () => {
+    await fixture.resetReviewState()
+    await writeFile(draftPath, draftBytes)
+  }
   return Object.freeze({
     ...fixture,
     statuses: Object.freeze(['Draft', 'Needs review', 'Needs process', 'Changes requested', 'Published', 'Processed', 'Rejected']),
-    staleDigest: 'sha256:stale-review-center-digest',
+    staleDigest: staleReview.digest,
+    staleReview,
     immutableStagingPath: 'knowledge/staging/upload-recovery.json',
+    immutableStagingBytes: Buffer.from(immutableStagingBytes),
+    makeDraftStale,
+    assertImmutableStaging,
+    resetReviewCenterState,
     acceptanceIds: REVIEW_CENTER_ACCEPTANCE_IDS,
   })
 }
@@ -42,7 +72,21 @@ export const seedReviewCenterStatuses = async (fixture, artifacts) => {
     updated_at: '2026-08-07T00:00:00.000Z',
     evidence_refs: [],
   }))
+  const staleRecord = {
+    artifact_id: fixture.staleReview.artifactId,
+    artifact_digest: fixture.staleReview.digest,
+    source_path: fixture.staleReview.sourcePath,
+    base_status: 'draft',
+    projected_status: 'draft',
+    latest_event_id: 'stage-6-stale-prior-digest',
+    latest_action: 'review.stale',
+    comment: 'Prior digest retained as stale review history.',
+    actor: 'stage-6-fixture',
+    updated_at: '2026-08-06T00:00:00.000Z',
+    evidence_refs: [],
+  }
   await mkdir(join(fixture.roots.stateRoot, 'review-state'), { recursive: true })
-  await writeFile(join(fixture.roots.stateRoot, 'review-state', 'current.json'), `${JSON.stringify({ schema_version: 1, records }, null, 2)}\n`)
-  return records
+  const withStaleHistory = [...records, staleRecord]
+  await writeFile(join(fixture.roots.stateRoot, 'review-state', 'current.json'), `${JSON.stringify({ schema_version: 1, records: withStaleHistory }, null, 2)}\n`)
+  return withStaleHistory
 }
