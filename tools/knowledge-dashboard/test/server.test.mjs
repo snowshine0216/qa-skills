@@ -13,11 +13,20 @@ import { createFixtureEvaluationAdapter } from '../lib/evalRunAdapter.mjs'
 import { createEvaluationPromotionApplyAttempt } from '../../../skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/lib/evaluationPromotionApplyAttempt.mjs'
 
 const cliAdapterState = vi.hoisted(() => ({ createArgs: [], discoveries: [], starts: [], discoveryRows: null, discoveryError: null }))
+const fixtureAdapterState = vi.hoisted(() => ({ gate: null, entered: null }))
 
 vi.mock('../lib/syncRunAdapter.mjs', async importOriginal => {
   const actual = await importOriginal()
   return {
     ...actual,
+    createFixtureSyncAdapter: vi.fn((...args) => {
+      const start = actual.createFixtureSyncAdapter(...args)
+      return async input => {
+        fixtureAdapterState.entered?.()
+        if (fixtureAdapterState.gate) await fixtureAdapterState.gate
+        return start(input)
+      }
+    }),
     createCliSyncAdapter: vi.fn(args => {
       cliAdapterState.createArgs.push(args)
       return {
@@ -63,6 +72,8 @@ afterEach(() => {
   cliAdapterState.starts.splice(0)
   cliAdapterState.discoveryRows = null
   cliAdapterState.discoveryError = null
+  fixtureAdapterState.gate = null
+  fixtureAdapterState.entered = null
 })
 
 const json = async (path, options) => {
@@ -520,13 +531,21 @@ describe('knowledge dashboard API', () => {
 
   it('rejects arbitrary sync input and duplicate active starts', async () => {
     const headers = { 'content-type': 'application/json', origin: baseUrl }
+    let release
+    const gate = new Promise(resolve => { release = resolve })
+    const adapterEntered = new Promise(resolve => { fixtureAdapterState.entered = resolve })
+    fixtureAdapterState.gate = gate
     const invalid = await json('/api/sync-runs', { method: 'POST', headers, body: JSON.stringify({ release: '26.08', root_page_id: '123' }) })
     expect(invalid.response.status).toBe(400)
-    const start = await json('/api/sync-runs', { method: 'POST', headers, body: JSON.stringify({ scope: 'all-releases' }) })
-    expect(start.response.status).toBe(202)
-    const duplicate = await json('/api/sync-runs', { method: 'POST', headers, body: JSON.stringify({ scope: 'all-releases' }) })
-    expect(duplicate.response.status).toBe(409)
-    await expect.poll(async () => (await json(`/api/sync-runs/${start.body.run_id}`)).body.status).not.toBe('running')
+    try {
+      const start = await json('/api/sync-runs', { method: 'POST', headers, body: JSON.stringify({ scope: 'all-releases' }) })
+      expect(start.response.status).toBe(202)
+      await adapterEntered
+      const duplicate = await json('/api/sync-runs', { method: 'POST', headers, body: JSON.stringify({ scope: 'all-releases' }) })
+      expect(duplicate.response.status).toBe(409)
+      release()
+      await expect.poll(async () => (await json(`/api/sync-runs/${start.body.run_id}`)).body.status).toBe('awaiting-review')
+    } finally { release?.() }
   })
 
   it('enforces exact scoped-start and empty restart bodies with typed sync errors', async () => {
