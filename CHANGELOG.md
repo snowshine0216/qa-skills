@@ -1,3 +1,18 @@
+## [0.16.40.0] - 2026-08-08
+
+### Added
+
+- **Cutoff-aware plan-quality benchmark.** Added four pinned cases with dedicated defects-analysis evidence, exact pre-defect cutoffs, optional later-Figma provenance, exact checks before two independent semantic judges, and an unscored preliminary report for human review.
+
+### Changed
+
+- **Golden source shape is explicit.** Golden Plans now report linked XMind attachments and terminal nodes, while candidate bundles remain fail-closed until human adjudication and evaluation evidence exist.
+
+### Fixed
+
+- **Cross-feature Golden contamination.** Corpus generation admits only page-linked XMind attachments, excludes historical and code/comment examples, and corrects BCDA-10101 and BCED-5432 to their single intended plan roots.
+- **Backtest provenance validation.** Snapshot rollback requires a passing evaluation; Figma and defect fixtures bind exact run, feature, scope, manifest, and file-set identities before reuse or emission.
+
 ## [0.16.39.0] - 2026-08-07
 
 ### Fixed

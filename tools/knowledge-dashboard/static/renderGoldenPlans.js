@@ -7,7 +7,7 @@ const rowId = caseId => `golden-plan-${String(caseId).replaceAll(/[^a-zA-Z0-9_-]
 const caseRow = item => `<button id="${rowId(item.case_id)}" class="golden-plan-row" data-action="open-golden-plan" data-case-id="${escapeHtml(item.case_id)}">
   <span class="golden-case-identity"><strong>${escapeHtml(item.case_id)}</strong><small>${escapeHtml(value(item.source_kind))}</small></span>
   <span><small>Status</small>${badge(value(item.status), toneFor(item.status))}</span>
-  <span><small>Source shape</small><strong>${escapeHtml(value(item.roots))} roots · ${escapeHtml(value(item.leaves))} leaves</strong></span>
+  <span><small>Source shape</small><strong>${escapeHtml(value(item.attachment_roots))} XMind attachment${item.attachment_roots === 1 ? '' : 's'} · ${escapeHtml(value(item.terminal_nodes))} terminal nodes</strong></span>
   <span aria-hidden="true">›</span>
 </button>`
 

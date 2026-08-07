@@ -23,7 +23,10 @@ const activeManifest = pilot => ({
   gates: { p0_p1_recall: 1, unsupported_scenario_rate_max: 0.05, duplicate_rate_max: 0.05, leakage_violations: 0 },
   cases: pilot.candidates.map(candidate => ({
     case_id: candidate.case.case_id, status: 'candidate', baseline: null,
-    source_kind: 'xmindmark', roots: candidate.hierarchy.roots.length,
+    source_kind: 'xmindmark',
+    attachment_roots: candidate.hierarchy.roots.length,
+    terminal_nodes: candidate.coverage.leaves.length,
+    roots: candidate.hierarchy.roots.length,
     leaves: candidate.coverage.leaves.length,
     path: relative(repoRoot, join(corpusRoot, 'candidates', candidate.case.case_id)),
   })),

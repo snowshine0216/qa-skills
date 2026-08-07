@@ -1,5 +1,9 @@
 # TODOS
 
+## Golden corpus reliability follow-ups (v0.16.40.0)
+
+- [ ] **Make corpus regeneration transactional.** Stage the complete candidate corpus in a sibling directory and atomically publish it, or add a builder lock plus atomic per-file replacement, so interruption and concurrent builders cannot expose a mixed old/new corpus to the dashboard or evaluation suite.
+
 ## Knowledge dashboard reliability follow-ups (v0.16.38.0)
 
 - [ ] **Preserve Sync lock acquisition diagnostics.** Map only genuine contention to `ACTIVE_SYNC_OPERATION`; retain permission, filesystem, and process-inspection failures so operators receive an actionable cause.

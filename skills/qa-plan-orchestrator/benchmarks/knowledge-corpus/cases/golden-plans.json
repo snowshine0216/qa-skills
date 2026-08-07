@@ -1,76 +1,92 @@
 {
   "cases": [
     {
+      "attachment_roots": 1,
       "baseline": null,
       "case_id": "BCVE-6124",
       "leaves": 212,
       "path": "skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/candidates/BCVE-6124",
       "roots": 1,
       "source_kind": "xmindmark",
-      "status": "candidate"
+      "status": "candidate",
+      "terminal_nodes": 212
     },
     {
+      "attachment_roots": 2,
       "baseline": null,
       "case_id": "BCED-1804",
       "leaves": 325,
       "path": "skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/candidates/BCED-1804",
       "roots": 2,
       "source_kind": "xmindmark",
-      "status": "candidate"
+      "status": "candidate",
+      "terminal_nodes": 325
     },
     {
+      "attachment_roots": 1,
       "baseline": null,
       "case_id": "BCVE-5671",
-      "leaves": 350,
+      "leaves": 121,
       "path": "skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/candidates/BCVE-5671",
-      "roots": 3,
+      "roots": 1,
       "source_kind": "xmindmark",
-      "status": "candidate"
+      "status": "candidate",
+      "terminal_nodes": 121
     },
     {
+      "attachment_roots": 1,
       "baseline": null,
       "case_id": "BCVE-8235",
-      "leaves": 236,
+      "leaves": 91,
       "path": "skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/candidates/BCVE-8235",
-      "roots": 2,
+      "roots": 1,
       "source_kind": "xmindmark",
-      "status": "candidate"
+      "status": "candidate",
+      "terminal_nodes": 91
     },
     {
+      "attachment_roots": 1,
       "baseline": null,
       "case_id": "BCFR-4963",
       "leaves": 118,
       "path": "skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/candidates/BCFR-4963",
       "roots": 1,
       "source_kind": "xmindmark",
-      "status": "candidate"
+      "status": "candidate",
+      "terminal_nodes": 118
     },
     {
+      "attachment_roots": 1,
       "baseline": null,
       "case_id": "BCVE-6862",
       "leaves": 29,
       "path": "skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/candidates/BCVE-6862",
       "roots": 1,
       "source_kind": "xmindmark",
-      "status": "candidate"
+      "status": "candidate",
+      "terminal_nodes": 29
     },
     {
+      "attachment_roots": 1,
       "baseline": null,
       "case_id": "BCED-5432",
-      "leaves": 1411,
+      "leaves": 171,
       "path": "skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/candidates/BCED-5432",
-      "roots": 10,
+      "roots": 1,
       "source_kind": "xmindmark",
-      "status": "candidate"
+      "status": "candidate",
+      "terminal_nodes": 171
     },
     {
+      "attachment_roots": 1,
       "baseline": null,
       "case_id": "BCDA-10101",
-      "leaves": 1416,
+      "leaves": 176,
       "path": "skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/candidates/BCDA-10101",
-      "roots": 10,
+      "roots": 1,
       "source_kind": "xmindmark",
-      "status": "candidate"
+      "status": "candidate",
+      "terminal_nodes": 176
     }
   ],
   "gates": {

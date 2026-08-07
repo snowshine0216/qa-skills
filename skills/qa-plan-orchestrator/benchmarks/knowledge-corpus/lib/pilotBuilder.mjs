@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { join, relative } from 'node:path'
+import MarkdownIt from 'markdown-it'
 import { snapshotGlossary } from '../../../../strategy-knowledge/scripts/lib/corpus/glossary.mjs'
 import { classifyGoldenEligibility } from '../../../../strategy-knowledge/scripts/lib/corpus/goldenEligibility.mjs'
 import { buildXmindForest, deriveLeafProjection } from '../../../../strategy-knowledge/scripts/lib/corpus/xmindHierarchy.mjs'
@@ -11,15 +12,57 @@ const digest = content => `sha256:${createHash('sha256').update(content).digest(
 const readJson = async path => JSON.parse(await readFile(path, 'utf8'))
 const featureKey = title => String(title).match(/\bBC[A-Z]+-\d+\b/)?.[0] ?? null
 const numberedId = (prefix, index) => `${prefix}-${String(index + 1).padStart(4, '0')}`
+const markdown = new MarkdownIt({ html: true })
+
+const attachmentTitle = href => {
+  const target = String(href).split(/[?#]/, 1)[0]
+  if (!target.startsWith('attachments/')) return null
+  try { return decodeURIComponent(target.slice('attachments/'.length)) }
+  catch { return target.slice('attachments/'.length) }
+}
+
+const visibleInlineSource = content => content
+  .replace(/<!--[\s\S]*?-->/g, '')
+  .replace(/(`+)[\s\S]*?\1/g, '')
+
+const confluenceAttachmentTitles = segments => segments
+  .flatMap(segment => [...visibleInlineSource(segment)
+    .matchAll(/(?<!!)(?<!\\)\[[^\]\n]*\]\(attachments\/([^\n)]+\.xmind)(?:[?#][^)]*)?\)/giu)])
+  .map(match => attachmentTitle(`attachments/${match[1]}`))
+
+export const linkedAttachmentTitles = body => {
+  const tokens = markdown.parse(body, {})
+  const children = tokens.flatMap(token => token.children ?? [])
+  return new Set([
+    ...children
+    .filter(token => token.type === 'link_open')
+    .map(token => attachmentTitle(token.attrGet('href')))
+    .filter(Boolean),
+    ...confluenceAttachmentTitles(tokens
+      .filter(token => token.type === 'inline')
+      .map(token => token.content)),
+  ])
+}
 
 const ingestPath = (mirrorRoot, page, attachment) => join(
   mirrorRoot, 'pages', String(page.page_id), 'attachments', attachment.attachment_id,
   'versions', String(attachment.attachment_version), 'ingest.json',
 )
 
-const loadIngest = async (mirrorRoot, page) => Promise.all((page.attachments ?? [])
-  .filter(attachment => attachment.media_type === 'application/x-xmind')
-  .map(attachment => readJson(ingestPath(mirrorRoot, page, attachment))))
+export async function loadPageIngestRecords({ mirrorRoot, page, linkedTitles, readIngest = readJson }) {
+  const xmind = (page.attachments ?? []).filter(attachment => attachment.media_type === 'application/x-xmind')
+  const boundAttachments = xmind.filter(attachment => linkedTitles.has(attachment.title))
+  return {
+    bound: await Promise.all(boundAttachments.map(attachment => readIngest(ingestPath(mirrorRoot, page, attachment)))),
+    excluded: xmind.filter(attachment => !linkedTitles.has(attachment.title)).map(attachment => ({
+      attachment_id: attachment.attachment_id,
+      attachment_version: attachment.attachment_version,
+      title: attachment.title,
+      status: 'not-loaded',
+      reason: 'not-linked-by-page-body',
+    })),
+  }
+}
 
 const loadAttachments = async (mirrorRoot, page, records) => Promise.all(records
   .filter(record => ['converted', 'repaired'].includes(record.status))
@@ -40,7 +83,7 @@ const renderReferencePlan = (caseId, hierarchy) => {
   return [`Feature QA Plan (${caseId})`, '', '## Pre-Requisites', '', '> Candidate generated from the pinned XMind forest; reviewer adjudication is required.', '', '- Functional', ...scenarios, ''].join('\n')
 }
 
-const sourceManifest = ({ repoRoot, mirrorRoot, manifest, page, caseId, attachments, hierarchy }) => ({
+const sourceManifest = ({ repoRoot, mirrorRoot, manifest, page, caseId, attachments, excludedAttachments, hierarchy }) => ({
   schema_version: 2, artifact_id: `${caseId}-xmind-forest`, source_kind: 'xmindmark',
   digest: digest(attachments.map(item => item.derived_sha256).join('|')),
   path: relative(repoRoot, mirrorRoot), page_id: String(page.page_id), page_version: page.version,
@@ -50,13 +93,14 @@ const sourceManifest = ({ repoRoot, mirrorRoot, manifest, page, caseId, attachme
     source_sha256: item.source_sha256, derived_sha256: item.derived_sha256,
     path: relative(repoRoot, join(mirrorRoot, item.output_path)),
   })),
+  excluded_attachments: excludedAttachments,
 })
 
-const candidateFrom = ({ repoRoot, mirrorRoot, manifest, page, attachments, glossarySnapshot }) => {
+const candidateFrom = ({ repoRoot, mirrorRoot, manifest, page, attachments, excludedAttachments, glossarySnapshot }) => {
   const caseId = featureKey(page.title)
   const hierarchy = buildXmindForest({ page: { page_id: page.page_id, feature_key: caseId }, attachments, glossarySnapshot })
   const leaves = deriveLeafProjection(hierarchy)
-  const source = sourceManifest({ repoRoot, mirrorRoot, manifest, page, caseId, attachments, hierarchy })
+  const source = sourceManifest({ repoRoot, mirrorRoot, manifest, page, caseId, attachments, excludedAttachments, hierarchy })
   const coverage = {
     schema_version: 2, case_id: caseId, hierarchy_digest: hierarchy.digest,
     glossary_snapshot_digest: glossarySnapshot.digest, leaves,
@@ -86,11 +130,24 @@ export async function buildPilotModel({ repoRoot, release }) {
   if (manifest.release !== release) throw new Error(`Release ${release} is not the mirrored release`)
   const glossarySnapshot = snapshotGlossary(glossary)
   const rows = await Promise.all(manifest.pages.map(async page => {
-    const ingestRecords = await loadIngest(mirrorRoot, page)
-    const eligibility = classifyGoldenEligibility({ page, ingestRecords })
+    const body = await readFile(join(mirrorRoot, page.body_path), 'utf8')
+    const linkedTitles = linkedAttachmentTitles(body)
+    const binding = await loadPageIngestRecords({ mirrorRoot, page, linkedTitles })
+    const boundPage = {
+      ...page,
+      attachments: (page.attachments ?? []).filter(attachment => linkedTitles.has(attachment.title)),
+    }
+    const eligibility = classifyGoldenEligibility({ page: boundPage, ingestRecords: binding.bound })
     if (eligibility.status !== 'candidate') return { page, eligibility }
-    const attachments = await loadAttachments(mirrorRoot, page, ingestRecords)
-    return { page, eligibility, candidate: candidateFrom({ repoRoot, mirrorRoot, manifest, page, attachments, glossarySnapshot }) }
+    const attachments = await loadAttachments(mirrorRoot, page, binding.bound)
+    return {
+      page,
+      eligibility,
+      candidate: candidateFrom({
+        repoRoot, mirrorRoot, manifest, page, attachments,
+        excludedAttachments: binding.excluded, glossarySnapshot,
+      }),
+    }
   }))
   const dispositions = rows.map(({ page, eligibility }) => ({
     page_id: String(page.page_id), case_id: featureKey(page.title), ...eligibility,

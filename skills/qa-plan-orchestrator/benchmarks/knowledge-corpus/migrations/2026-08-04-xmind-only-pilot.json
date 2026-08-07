@@ -1,6 +1,6 @@
 {
   "migration_id": "2026-08-04-xmind-only-pilot",
-  "new_manifest_digest": "sha256:d6a5b155e0d12c8905703e05ef80a9c718fb40a6f899a7a415f9c3a88a675962",
+  "new_manifest_digest": "sha256:56092201f00506a94f53edd5158735de12a3e1e2a798c757d507463c506ffd78",
   "old_manifest_digest": "sha256:c29498ab0967700c1ecde7ee274308605797b04981e17a86b41ac7ab46c4f758",
   "retained": [
     {

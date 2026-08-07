@@ -1,6 +1,7 @@
 {
   "artifact_id": "BCED-1804-xmind-forest",
   "digest": "sha256:0590850951c267df367b0b816c4e138a10e421a0a921b25804aae7068359f6eb",
+  "excluded_attachments": [],
   "forest_digest": "sha256:7abfa4d19b7e1d16b5a8ecfb444eabaf1af6602c99ce80921c93f7f4dc0a7cee",
   "page_id": "6458900620",
   "page_version": 3,
