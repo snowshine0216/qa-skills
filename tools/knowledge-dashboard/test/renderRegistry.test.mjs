@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createInitialState, routeFromHash } from '../static/viewState.js'
 import { render } from '../static/render.js'
 import { syncRuns } from '../static/renderSync.js'
+import { renderModal } from '../static/renderModal.js'
 import { createGovernanceController } from '../static/governanceController.js'
 
 const stateFor = (view, overrides = {}) => ({ ...createInitialState('dark'), view, ...overrides })
@@ -35,6 +36,34 @@ describe('knowledge dashboard route registry', () => {
 
   it('changes the action label for a selected release', () => {
     expect(syncRuns(stateFor('sync', { syncScope: '26.08', syncHistoryScope: 'all', syncScan: { releases: [{ release: '26.08' }] } }))).toContain('Sync 26.08')
+  })
+
+  it('renders a schema-v4 target status and only exposes eligible parent recovery', () => {
+    const target = {
+      target_key: 'source-a::26.08', source_id: 'source-a', release: '26.08', title: 'Release evidence',
+      status: 'failed', retry_eligible: true, resume_eligible: false, produced_artifacts: [],
+    }
+    const run = { run_id: 'v4-failed', status: 'failed', recovery: { retry_eligible: true, resume_eligible: false }, target_results: [target] }
+    const detail = renderModal(stateFor('sync', { modalStack: [{ id: 'sync-item', item: target, run }] }))
+    const exhausted = syncRuns(stateFor('sync', {
+      syncRuns: [{ ...run, run_id: 'exhausted', recovery: { retry_eligible: false, resume_eligible: false } }],
+      selectedSync: { ...run, run_id: 'exhausted', recovery: { retry_eligible: false, resume_eligible: false } },
+    }))
+
+    expect(detail).toContain('release 26.08 · failed')
+    expect(detail).toContain('Result state</span><strong>failed')
+    expect(detail).not.toContain('undefined')
+    expect(exhausted).not.toContain('Retry failed items')
+  })
+
+  it('keeps Help provenance absolute while Inventory uses its display root', () => {
+    const output = renderModal(stateFor('inventory', {
+      summary: { roots: { knowledge_root: '/repo/main/knowledge', knowledge_display_root: 'knowledge/' } },
+      modalStack: [{ id: 'help' }],
+    }))
+
+    expect(output).toContain('/repo/main/knowledge')
+    expect(output).not.toContain('Reads operator-facing artifacts from <code>knowledge/</code>')
   })
 
   it('labels and renders the Glossary destination', () => {

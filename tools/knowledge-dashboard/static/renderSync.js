@@ -1,4 +1,5 @@
 import { badge, empty, escapeHtml } from './renderShared.js'
+import { presentSyncRun, presentSyncTarget } from './syncPresentation.js'
 
 const statusTone = status => ['awaiting-review', 'unchanged', 'completed'].includes(status) ? 'good' : ['blocked', 'conflict', 'failed', 'partial'].includes(status) ? 'bad' : 'warn'
 
@@ -17,12 +18,18 @@ const scanSummary = state => state.syncScan ? `<section class="sync-scan panel">
 const runButton = (run, selected) => `<button class="sync-run-row ${selected ? 'selected' : ''}" data-action="sync-run" data-id="${escapeHtml(run.run_id)}"><span><strong>${escapeHtml(run.run_id)}</strong><small>${escapeHtml(run.created_at)}</small></span><span class="sync-run-meta">${badge(runScopeLabel(run), 'scope-badge scope')}${badge(run.status, statusTone(run.status))}</span><span>${escapeHtml(runCompletedCount(run))}/${escapeHtml(runTargetCount(run))} targets</span></button>`
 
 const itemRow = item => {
-  const id = item.item_id ?? item.target_key
-  const status = item.state ?? item.status
+  const target = presentSyncTarget(item)
+  const id = target.id
+  const status = target.status
   return `<button id="sync-item-${escapeHtml(id.replaceAll(':', '-'))}" class="sync-item-row" data-action="sync-item" data-id="${escapeHtml(id)}"><span><strong>${escapeHtml(item.title ?? id)}</strong><small>${escapeHtml(item.source_id)} · release ${escapeHtml(item.release)}</small></span>${badge(status, statusTone(status))}<span>${escapeHtml(item.produced_artifacts?.length ?? 0)} artifacts</span><span aria-hidden="true">›</span></button>`
 }
 
-const runDetail = run => !run ? empty('Run a release-scoped synchronization to see durable progress and every target result.') : `<section class="sync-run-detail"><header><div><p class="eyebrow">PARENT RUN · ${escapeHtml(runScopeLabel(run).toUpperCase())}</p><h2>${escapeHtml(run.run_id)}</h2><p>${escapeHtml(runCompletedCount(run))}/${escapeHtml(runTargetCount(run))} targets · ${escapeHtml(run.percent ?? 0)}% · ${escapeHtml(run.status)}</p></div>${['partial', 'failed', 'interrupted'].includes(run.status) ? `<button data-action="retry-sync">Retry failed items</button>` : ''}</header><div class="sync-items"><div class="sync-items-head"><strong>Every synchronized target</strong><span>${escapeHtml(runItems(run).length)} retained results</span></div>${runItems(run).length ? runItems(run).map(itemRow).join('') : empty('Items appear as the run advances.')}</div></section>`
+const recoveryAction = run => run.recovery.retryEligible ? '<button data-action="retry-sync">Retry failed items</button>' : ''
+const runDetail = rawRun => {
+  if (!rawRun) return empty('Run a release-scoped synchronization to see durable progress and every target result.')
+  const run = presentSyncRun(rawRun)
+  return `<section class="sync-run-detail"><header><div><p class="eyebrow">PARENT RUN · ${escapeHtml(runScopeLabel(run).toUpperCase())}</p><h2>${escapeHtml(run.run_id)}</h2><p>${escapeHtml(runCompletedCount(run))}/${escapeHtml(runTargetCount(run))} targets · ${escapeHtml(run.percent ?? 0)}% · ${escapeHtml(run.status)}</p></div>${recoveryAction(run)}</header><div class="sync-items"><div class="sync-items-head"><strong>Every synchronized target</strong><span>${escapeHtml(run.targets.length)} retained results</span></div>${run.targets.length ? run.targets.map(itemRow).join('') : empty('Items appear as the run advances.')}</div></section>`
+}
 
 export const syncRuns = state => {
   const runs = state.syncRuns ?? []
