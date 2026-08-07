@@ -13,6 +13,15 @@
 - Approved golden cases are governed benchmark references, not live articles.
   Candidates stay unscored until every terminal leaf is human-adjudicated.
 
+## Approved knowledge processing
+
+`process-approved` is an explicit operator CLI, not a dashboard action. It takes a
+digest-bound `Needs process` snapshot, persists input and proposed-output manifests
+before writing knowledge, and writes only Published articles. A source becomes
+Processed only through its durable `processing.completed` event after every attributed
+output digest verifies. Re-run with the same run ID to resume an interrupted batch;
+new approvals are intentionally deferred to a later run.
+
 ## Review checklist
 
 Preview exact content, artifact ID, source/semantic digests, source snapshot,

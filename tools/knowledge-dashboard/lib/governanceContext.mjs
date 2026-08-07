@@ -40,5 +40,7 @@ export async function createGovernanceContext({ roots, artifactReader }) {
   const reservations = createReviewReservationStore({ root: join(roots.stateRoot, 'review-reservations') })
   const transitions = createReviewTransitionService({ artifactReader, journal, projection: rebuild, reservations })
   const promotions = createDraftPromotion({ artifactReader, journal, reservations, roots })
-  return { journal, glossary, bundles, decisions, transitions, promotions, rebuildReviewState: rebuild, syncJournal: syncJournal(journal) }
+  // The dashboard exposes review state only. Consolidation is deliberately CLI-owned.
+  const processing = Object.freeze({ stateRoot: roots.stateRoot, reviewStatePath: join(roots.reviewStateRoot, 'current.json') })
+  return { journal, glossary, bundles, decisions, transitions, promotions, processing, rebuildReviewState: rebuild, syncJournal: syncJournal(journal) }
 }

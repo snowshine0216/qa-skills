@@ -9,11 +9,12 @@ const transitionStatus = event => ({
   'review.approved': 'needs-process', 'review.rejected': 'rejected',
   'review.change-requested': 'changes-requested', 'review.change-request.retracted': 'needs-review',
   'review.promoted': 'published',
+  'processing.completed': 'processed',
 }[event.type])
 
 export const reduceReviewState = ({ artifact, events = [] }) => {
   const base = visibleStatus(artifact)
-  const relevant = events.map(validateReviewEvent).filter(isTransitionEvent)
+  const relevant = events.map(validateReviewEvent).filter(event => isTransitionEvent(event) || event.type === 'processing.completed')
     .filter(event => event.artifact_id === artifact.artifact_id && event.artifact_digest === (artifact.digest ?? artifact.artifact_digest))
   const state = relevant.reduce((current, event) => ({
     ...current, projected_status: transitionStatus(event), latest_event_id: event.event_id,

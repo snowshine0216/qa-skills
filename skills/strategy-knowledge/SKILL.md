@@ -134,6 +134,15 @@ evaluation root never blocks inventory or review. Use `--port N` only to change
 the localhost port. The complete operator guide is
 [`tools/knowledge-dashboard/README.md`](../../tools/knowledge-dashboard/README.md).
 
+### `process-approved --state-root <dir> --knowledge-root <dir> --repo-root <dir> --processor-fixture <json> [--run-id <id>]`
+
+Run the operator-owned approved-knowledge consolidator. It freezes the current
+`Needs process` projection before invoking the supplied local processor fixture,
+then writes only `status: published` outputs and machine completion evidence.
+The dashboard has no processor trigger and never calls an LLM. Reuse `--run-id`
+after an interruption to verify durable outputs and resume without duplicate
+completion events.
+
 ### `evaluate-corpus --offline [--suite all|phase0|phase45|golden] [--output <dir>]`
 
 Runs the pinned `qa-plan-orchestrator` knowledge-corpus benchmark through the

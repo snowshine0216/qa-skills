@@ -40,6 +40,7 @@ const sameEffect = (event, input) => (
   && event.artifact_id === (input.artifact_id ?? input.bundle_id ?? null)
   && event.artifact_digest === (input.artifact_digest ?? null)
   && stable(event.evidence_refs) === stable(input.evidence_refs ?? [])
+  && stable(event.output_evidence) === stable(input.output_evidence ?? null)
   && event.application_state === (input.application_state ?? null)
   && event.reason === (input.reason ?? null) && event.review_status === (input.status ?? null)
   && event.reviewed_digest === (input.reviewed_digest ?? null) && event.resulting_digest === (input.resulting_digest ?? null)
@@ -76,6 +77,7 @@ export function createJourneyJournal(root, { now = () => new Date().toISOString(
       run_id: input.run_id ?? null, attempt_id: input.attempt_id ?? null,
       artifact_id: input.artifact_id ?? input.bundle_id ?? null, artifact_digest: input.artifact_digest ?? null,
       evidence_refs: input.evidence_refs ?? [], application_state: input.application_state ?? null,
+      output_evidence: input.output_evidence ?? null,
       reason: input.reason ?? null, review_status: input.status ?? null,
       reviewed_digest: input.reviewed_digest ?? null, resulting_digest: input.resulting_digest ?? null,
     }
