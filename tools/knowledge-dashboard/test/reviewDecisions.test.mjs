@@ -10,7 +10,7 @@ describe('review decision service', () => {
   it('appends digest-bound approve, reject, and feedback without applying content', async () => {
     const journal = { append: vi.fn(async event => ({ ...event, event_id: `e-${event.type}` })), read: vi.fn(async () => []) }
     const service = createReviewDecisionService({ bundleReader: { get: vi.fn(async () => bundle) }, journal })
-    for (const [decision, reason] of [['approve', ''], ['reject', 'Incorrect scope'], ['feedback', 'Add privilege coverage']]) {
+    for (const [decision, reason] of [['approve', 'Verified ready evidence.'], ['reject', 'Incorrect scope'], ['feedback', 'Add privilege coverage']]) {
       const result = await service.decide(bundle.bundle_id, {
         decision, reason, reviewer: 'qa-owner', expected_digest: bundle.bundle_digest,
       })

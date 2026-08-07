@@ -18,7 +18,7 @@ export async function governanceGetRoute({ request, url, parts, context }) {
   if (url.pathname === '/api/review-bundles') return response(200, { bundles: await reviewedBundles(context) })
   if (url.pathname === '/api/review-decisions') return response(200, { events: await context.decisions.list() })
   if (parts[1] === 'review-bundles' && parts.length === 3) return response(200, await context.bundles.get(parts[2]))
-  if (parts[1] === 'artifacts' && parts[3] === 'reviews' && parts.length === 4) return response(200, await context.decisions.artifactState(parts[2]))
+  if (parts[1] === 'artifacts' && parts[3] === 'reviews' && parts.length === 4) return response(200, await context.transitions.artifactState(parts[2]))
   if (url.pathname === '/api/glossary') return response(200, await context.glossary.read())
   if (url.pathname === '/api/journey') {
     const allowed = new Set(['run_id', 'artifact_id', 'type'])
@@ -39,7 +39,12 @@ export async function governanceMutationRoute({ request, url, parts, body, conte
     if (!legacy && !exactKeys(body, ['action', 'actor', 'comment', 'expected_digest', 'expected_status', 'expected_version', 'request_id'])) throw new Error('Artifact review contains unknown fields')
     if (legacy) {
       if (!body.reason?.trim()) throw new Error('Review comment is required')
-      return response(201, await context.decisions.reviewArtifact(parts[2], body))
+      const state = await context.transitions.artifactState(parts[2])
+      return response(201, await context.transitions.transition(parts[2], {
+        action: body.action, actor: body.reviewer, comment: body.reason, expected_digest: body.expected_digest,
+        expected_status: state.review.status, expected_version: state.artifact.version,
+        request_id: `legacy:${body.reviewer}:${body.action}:${body.expected_digest}:${body.reason.trim()}`,
+      }))
     }
     return response(201, await context.transitions.transition(parts[2], body))
   }

@@ -12,8 +12,8 @@ describe('review reservation store', () => {
   it('deduplicates an identical request and rejects a different payload', async () => {
     const store = createReviewReservationStore({ root: root() })
     const input = { request_id: 'r-1', action: 'approve', comment: 'Looks correct.', expected_digest: 'sha256:one', expected_version: 2 }
-    expect((await store.reserve('proposal:one', input)).deduplicated).toBe(false)
-    expect((await store.reserve('proposal:one', input)).deduplicated).toBe(true)
-    await expect(store.reserve('proposal:one', { ...input, comment: 'Different.' })).rejects.toMatchObject({ code: 'REVIEW_REQUEST_CONFLICT' })
+    expect(await store.run('proposal:one', input, async ({ replay, save }) => { await save({ state: 'completed', event: { ok: true } }); return replay })).toBe(false)
+    expect(await store.run('proposal:one', input, async ({ replay }) => replay)).toBe(true)
+    await expect(store.run('proposal:one', { ...input, comment: 'Different.' }, async () => {})).rejects.toMatchObject({ code: 'REVIEW_REQUEST_CONFLICT' })
   })
 })

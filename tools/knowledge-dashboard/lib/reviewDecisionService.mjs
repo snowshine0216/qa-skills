@@ -9,7 +9,7 @@ export function createReviewDecisionService({ bundleReader, artifactReader, jour
     const event = await journal.append({
       type: decision.event_type, actor: decision.actor, summary: decision.summary,
       bundle_id: decision.bundle_id, artifact_digest: decision.artifact_digest,
-      application_state: decision.application_state,
+      application_state: decision.application_state, reason: decision.reason, status: decision.status,
     })
     return { event, bundle: { ...bundle, decision_state: input.decision, application_state: 'not-applied' } }
   }

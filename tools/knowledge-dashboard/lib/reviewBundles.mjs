@@ -95,11 +95,11 @@ export function validateBundleDecision(bundle, input) {
   if (!input.reviewer?.trim()) throw new Error('Decision reviewer is required')
   if (input.expected_digest !== bundle.bundle_digest) throw new Error('Review bundle digest is stale')
   if (input.decision === 'approve' && !bundle.ready) throw new Error('Review bundle is not ready for approval')
-  if (['reject', 'feedback'].includes(input.decision) && !input.reason?.trim()) throw new Error('Decision reason is required')
+  if (!input.reason?.trim()) throw new Error('Decision reason is required')
   const eventType = { approve: 'review.approved', reject: 'review.rejected', feedback: 'review.feedback' }[input.decision]
   return {
     event_type: eventType,
     bundle_id: bundle.bundle_id, artifact_digest: bundle.bundle_digest, actor: input.reviewer.trim(),
-    summary: input.reason?.trim() || `${bundle.bundle_type} bundle approved`, application_state: 'not-applied',
+    summary: input.reason.trim(), reason: input.reason.trim(), status: input.decision === 'approve' ? 'needs-process' : input.decision === 'reject' ? 'rejected' : 'feedback', application_state: 'not-applied',
   }
 }
