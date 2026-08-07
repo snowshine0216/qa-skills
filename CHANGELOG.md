@@ -1,3 +1,9 @@
+## [0.16.39.0] - 2026-08-07
+
+### Fixed
+
+- **EKS collaboration recovery guidance.** Documented the canonical `collabServer` CR override, the CRD validation gap for invalid service names, race-safe correction and verification steps, and the distinction between liveness termination and OOM kills.
+
 ## [0.16.38.0] - 2026-08-07
 
 ### Added
