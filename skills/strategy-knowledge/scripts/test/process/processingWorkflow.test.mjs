@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { createProcessingWorkflow } from '../../lib/process/processingWorkflow.mjs'
 import { rebuildReviewState } from '../../../../../tools/knowledge-dashboard/lib/reviewStateProjection.mjs'
+import { createReviewCenterFixture } from '../../../../../tools/knowledge-dashboard/test/browser/reviewCenterFixtures.mjs'
 
 const digest = value => `sha256:${createHash('sha256').update(value).digest('hex')}`
 const setup = () => {
@@ -24,6 +25,36 @@ const events = root => existsSync(join(root, 'state', 'journal', 'events.jsonl')
   ? readFileSync(join(root, 'state', 'journal', 'events.jsonl'), 'utf8').trim().split('\n').filter(Boolean).map(JSON.parse) : []
 
 describe('approved knowledge processor', () => {
+  it('preserves the Review Center immutable staging baseline after processing', async () => {
+    const fixture = await createReviewCenterFixture()
+    try {
+      const input = {
+        artifact_id: 'proposal:upload-recovery', artifact_digest: digest(fixture.immutableStagingBytes),
+        projected_status: 'needs-process', source_path: 'staging/upload-recovery.json',
+      }
+      const workflow = createProcessingWorkflow({
+        stateRoot: fixture.roots.stateRoot,
+        knowledgeRoot: fixture.roots.knowledgeRoot,
+        readReviewState: async () => ({ records: [input], journal_digest: 'sha256:review-center-fixture' }),
+        llm: async () => { throw new Error('processor output must be supplied by the external worker') },
+      })
+      await fixture.runProcessorPath(() => workflow.run({
+        repoRoot: fixture.root,
+        processorId: 'operator',
+        runId: 'review-center-immutable-staging',
+        processorOutput: {
+          schema_version: 1,
+          outputs: [{
+            path: 'domain/upload-recovery.md',
+            content: '---\nstatus: draft\n---\n\nProcessed upload recovery evidence.\n',
+            source_artifact_ids: [input.artifact_id],
+          }],
+        },
+      }))
+      expect(readFileSync(join(fixture.roots.knowledgeRoot, 'staging', 'upload-recovery.json'))).toEqual(fixture.immutableStagingBytes)
+    } finally { await fixture.dispose() }
+  })
+
   it('publishes only frozen Needs process sources, then appends one completion event', async () => {
     const fixture = setup()
     try {

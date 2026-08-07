@@ -44,7 +44,7 @@ export const reviewCenterProofs = Object.freeze([
   unit('draftPromotion.test.mjs', 'changes only the draft frontmatter status and records both byte digests', 'Promotion changes only frontmatter to published and records reviewed/resulting byte digests.'),
   [
     unit('reviewTransitionService.test.mjs', 'serializes concurrent identical requests to one append and a completed replay', 'Approve records one durable transition result.'),
-    unit('../../skills/strategy-knowledge/scripts/test/process/processingManifest.test.mjs', 'rejects output attribution outside the frozen input set and staging byte drift', 'Frozen-input staging byte drift is rejected before any output attribution.'),
+    unit('../../skills/strategy-knowledge/scripts/test/process/processingWorkflow.test.mjs', 'preserves the Review Center immutable staging baseline after processing', 'The real processor preserves the retained upload-recovery staging bytes after completion.'),
   ],
   unit('reviewTransitionService.test.mjs', 'writes durable human-readable summaries for change requests and retractions', 'Change-request summaries preserve the required operator reason.'),
   unit('reviewDecisions.test.mjs', 'appends digest-bound approve, reject, and feedback without applying content', 'Rejected decisions retain their digest-bound human reason.'),

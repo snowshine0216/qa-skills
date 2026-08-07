@@ -69,7 +69,7 @@ describe('verifyReviewCenterEvidence', () => {
     })
   })
 
-  it('maps Approve to durable transition and frozen-input byte-drift rejection', () => {
+  it('maps Approve to durable transition and the immutable-staging processor proof', () => {
     const criterion = reviewCenterAcceptanceEvidence.find(item => item.id === 5)
     const proofs = Array.isArray(criterion?.proof) ? criterion.proof : [criterion?.proof]
     expect(proofs).toEqual(expect.arrayContaining([
@@ -78,9 +78,9 @@ describe('verifyReviewCenterEvidence', () => {
         test_title: 'serializes concurrent identical requests to one append and a completed replay',
       }),
       expect.objectContaining({
-        source_file: 'skills/strategy-knowledge/scripts/test/process/processingManifest.test.mjs',
-        test_title: 'rejects output attribution outside the frozen input set and staging byte drift',
-        assertion: expect.stringMatching(/byte drift.*reject/i),
+        source_file: 'skills/strategy-knowledge/scripts/test/process/processingWorkflow.test.mjs',
+        test_title: 'preserves the Review Center immutable staging baseline after processing',
+        assertion: expect.stringMatching(/processor preserves.*staging bytes/i),
       }),
     ]))
   })

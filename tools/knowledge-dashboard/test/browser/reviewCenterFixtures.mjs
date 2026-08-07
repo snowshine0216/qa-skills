@@ -30,6 +30,11 @@ export const createReviewCenterFixture = async () => {
     const current = await readFile(immutableStagingFile)
     if (!current.equals(immutableStagingBytes)) throw new Error('Review Center immutable staging bytes changed')
   }
+  const runProcessorPath = async processorRun => {
+    const result = await processorRun()
+    await assertImmutableStaging()
+    return result
+  }
   const resetReviewCenterState = async () => {
     await fixture.resetReviewState()
     await writeFile(draftPath, draftBytes)
@@ -43,6 +48,7 @@ export const createReviewCenterFixture = async () => {
     immutableStagingBytes: Buffer.from(immutableStagingBytes),
     makeDraftStale,
     assertImmutableStaging,
+    runProcessorPath,
     resetReviewCenterState,
     acceptanceIds: REVIEW_CENTER_ACCEPTANCE_IDS,
   })
