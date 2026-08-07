@@ -109,6 +109,12 @@ const interruptedOutcome = async ({ caught, now, run, store }) => {
   const target_results = interruptedResults(current, durable && isTerminalTarget(durable) ? null : caught.target, caught)
   return { current, target_results, status: completedStatus(target_results), errorMessage: caught.message, event: 'attempt-failed', now }
 }
+const interruptQueuedAttempt = async ({ caught, now, persist, queued, store }) => {
+  const current = await store.get(queued.run_id)
+  if (current.attempts.at(-1)?.attempt_id !== queued.attempts.at(-1).attempt_id) return
+  const target_results = interruptedResults(current, null, caught)
+  await persist(finishedRun({ current, target_results, status: 'interrupted', now, errorMessage: caught.message }), 'attempt-failed')
+}
 const createExecute = ({ boundary, now, persist, store }) => async (run, keys, lease) => {
   try {
     const outcome = await createTargetExecution({ boundary, now, persist, store })(run, keys, lease)
@@ -137,7 +143,7 @@ const createStartScope = ({ execute, identity, lock, now, persist, scanAll, stor
     const base = { schema_version: 4, run_id: runId, scope: request.scope, selected_release: request.scope === 'release' ? request.release.trim() : null, targets, target_results: [], completed_targets: 0, total_targets: targets.length, status: 'queued', phases: phases(), attempts: [], items: [], blockers: [], artifacts: [], counts: { writes: 0, downloads: 0 }, created_at: at, updated_at: at }
     const run = attemptFor(base, 'start', targets.map(target => target.target_key), at)
     await persist(run, 'run-created'); track(execute(run, run.attempts.at(-1).target_keys, lease)); return run
-  } catch (caught) { await lease.release().catch(() => {}); throw discoveryError(caught) }
+  } catch (caught) { await releaseLease(lease).catch(() => {}); throw discoveryError(caught) }
 }
 const eligibleKeys = (run, mode) => {
   const recovery = classifySyncRun(run).recovery
@@ -149,8 +155,16 @@ const createRestart = ({ execute, lock, now, persist, store, track }) => async (
   const keys = eligibleKeys(run, mode)
   if (!keys.length) throw error('NO_ELIGIBLE_SYNC_TARGETS', 'No eligible sync targets')
   const lease = await lock.acquire({ runId, mode }).catch(() => { throw error('ACTIVE_SYNC_OPERATION', 'An active sync operation exists') })
-  const queued = attemptFor(run, mode, keys, timestamp(now))
-  await persist(queued, 'attempt-queued'); track(execute(queued, keys, lease)); return queued
+  let queued
+  try {
+    queued = attemptFor(run, mode, keys, timestamp(now))
+    await persist(queued, 'attempt-queued'); track(execute(queued, keys, lease)); return queued
+  } catch (caught) {
+    try {
+      if (queued) await interruptQueuedAttempt({ caught, now, persist, queued, store })
+    } finally { await releaseLease(lease).catch(() => {}) }
+    throw caught
+  }
 }
 const createList = store => async () => {
   const rows = await store.list()
