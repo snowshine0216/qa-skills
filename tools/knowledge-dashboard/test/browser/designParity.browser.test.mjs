@@ -7,8 +7,8 @@ import { startServer } from '../../server.mjs'
 import { createKnowledgeOpsFixture, seedLegacyEvaluation, seedSyncLedger } from './knowledgeOpsFixture.mjs'
 import { startKnowledgeOpsOracle } from './knowledgeOpsOracle.mjs'
 
-const destinations = ['Inventory', 'Sync', 'Evaluations', 'Golden Plans', 'Retrieval lab', 'Activity']
-const viewIds = ['inventory', 'sync', 'evaluation', 'golden', 'retrieval', 'activity']
+const destinations = ['Inventory', 'Sync', 'Evaluations', 'Golden Plans', 'Retrieval lab', 'Glossary', 'Activity']
+const viewIds = ['inventory', 'sync', 'evaluation', 'golden', 'retrieval', 'glossary', 'activity']
 let fixture, production, productionUrl, oracle
 const evidenceRoot = join(resolveMainWorktreeRoot({ allowFallback: true }), 'output', 'playwright', 'knowledge-ops', 'v1')
 
@@ -199,7 +199,7 @@ test('PW-HELP-002 closes by Escape and Close and restores Help focus', async ({ 
 test('PW-INV-001 lists the complete operator fixture independently of system files', async ({ page }, testInfo) => {
   await openProduction(page)
   await expect(page.locator('.inventory-row')).toHaveCount(6)
-  await expect(page.getByText('6 operator artifacts', { exact: true })).toBeVisible()
+  await expect(page.getByText('6 operator artifacts · count complete', { exact: true })).toBeVisible()
   await expect(page.locator('.system-row')).toHaveCount(0)
   await capture(page, 'production', 'stage-2-inventory', testInfo.project.name)
 })

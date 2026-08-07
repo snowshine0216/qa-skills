@@ -1,7 +1,7 @@
 # Knowledge Dashboard Reliability and Scoped Sync Design
 
-**Date:** 2026-08-07  
-**Status:** Approved design; implementation not started  
+**Date:** 2026-08-07
+**Status:** Approved design; implementation not started
 **Surface:** `tools/knowledge-dashboard`
 
 ## Context
