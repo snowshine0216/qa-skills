@@ -252,6 +252,48 @@ describe('scoped sync run registry', () => {
     await first.waitForIdle()
   })
 
+  it('keeps completed targets terminal when transient lease cleanup succeeds on retry', async () => {
+    const roots = freshRoots()
+    let effects = 0
+    let releases = 0
+    const registry = await createSyncRunRegistry({
+      roots, configured: targets.slice(0, 1), identity: identity('77777773'),
+      adapter: {
+        discover: async () => targets.slice(0, 1),
+        start: async () => {
+          effects += 1
+          return { status: 'awaiting-review', snapshot_id: 'sha256:completed' }
+        },
+      },
+      operationLock: {
+        acquire: async () => ({
+          release: async () => {
+            releases += 1
+            if (releases === 1) throw new Error('temporary lease release failure')
+          },
+        }),
+      },
+    })
+
+    const started = await registry.startScope({ scope: 'all-releases' })
+    await registry.waitForIdle()
+
+    const completed = await registry.get(started.run_id)
+    expect(releases).toBe(2)
+    expect(completed).toMatchObject({
+      status: 'awaiting-review',
+      target_results: [expect.objectContaining({
+        target_key: 'source-a::26.08', status: 'awaiting-review',
+        retry_eligible: false, resume_eligible: false,
+      })],
+      attempts: [expect.objectContaining({ status: 'awaiting-review', error: null })],
+      recovery: { resume_eligible: false, retry_eligible: false, resume_target_keys: [], retry_target_keys: [] },
+    })
+    await expect(registry.resume(started.run_id)).rejects.toMatchObject({ code: 'NO_ELIGIBLE_SYNC_TARGETS' })
+    await expect(registry.retryFailed(started.run_id)).rejects.toMatchObject({ code: 'NO_ELIGIBLE_SYNC_TARGETS' })
+    expect(effects).toBe(1)
+  })
+
   it('discovers and freezes targets before creating the parent and releases before its terminal event', async () => {
     const order = []
     const registry = await createSyncRunRegistry({
