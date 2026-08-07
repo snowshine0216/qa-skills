@@ -6,8 +6,9 @@ import { visibleStatus } from './knowledgeInventory.mjs'
 
 const digest = value => `sha256:${createHash('sha256').update(JSON.stringify(value)).digest('hex')}`
 const transitionStatus = event => ({
-  'review.approved': 'published', 'review.rejected': 'rejected',
+  'review.approved': 'needs-process', 'review.rejected': 'rejected',
   'review.change-requested': 'changes-requested', 'review.change-request.retracted': 'needs-review',
+  'review.promoted': 'published',
 }[event.type])
 
 export const reduceReviewState = ({ artifact, events = [] }) => {

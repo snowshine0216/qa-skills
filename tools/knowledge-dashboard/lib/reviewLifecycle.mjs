@@ -35,7 +35,7 @@ export const validateReviewTransition = ({ artifact, current, action, reason = '
   if (expected_digest !== artifact.digest) throw new Error('Artifact digest is stale')
   if (!current.available_actions.includes(action)) throw new Error(`Review action "${action}" is not available`)
   const note = reason.trim()
-  if (action === 'request-changes' && !note) throw new Error('Request changes text is required')
+  if (!note) throw new Error('Review comment is required')
   const common = { artifact_id: artifact.artifact_id, artifact_digest: artifact.digest, reason: note || null }
   if (action === 'approve') return Object.freeze({ ...common, type: 'review.approved', status: 'approved', application_state: 'not-applied', evidence_refs: [] })
   if (action === 'reject') return Object.freeze({ ...common, type: 'review.rejected', status: 'rejected', application_state: 'preserved', evidence_refs: [] })

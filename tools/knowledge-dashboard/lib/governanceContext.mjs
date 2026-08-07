@@ -6,6 +6,9 @@ import { createReviewBundleReader } from './reviewBundleReader.mjs'
 import { createReviewDecisionService } from './reviewDecisionService.mjs'
 import { normalizeInventory } from './knowledgeInventory.mjs'
 import { rebuildReviewState } from './reviewStateProjection.mjs'
+import { createReviewReservationStore } from './reviewReservationStore.mjs'
+import { createReviewTransitionService } from './reviewTransitionService.mjs'
+import { createDraftPromotion } from './draftPromotion.mjs'
 
 const syncEventType = event => {
   if (event.type === 'run-created') return 'sync.started'
@@ -34,5 +37,8 @@ export async function createGovernanceContext({ roots, artifactReader }) {
   }
   const bundles = createReviewBundleReader({ artifactReader, glossaryStore: glossary })
   const decisions = createReviewDecisionService({ bundleReader: bundles, artifactReader, journal, rebuildProjection: rebuild })
-  return { journal, glossary, bundles, decisions, rebuildReviewState: rebuild, syncJournal: syncJournal(journal) }
+  const reservations = createReviewReservationStore({ root: join(roots.stateRoot, 'review-reservations') })
+  const transitions = createReviewTransitionService({ artifactReader, journal, projection: rebuild, reservations })
+  const promotions = createDraftPromotion({ artifactReader, journal, reservations, roots })
+  return { journal, glossary, bundles, decisions, transitions, promotions, rebuildReviewState: rebuild, syncJournal: syncJournal(journal) }
 }

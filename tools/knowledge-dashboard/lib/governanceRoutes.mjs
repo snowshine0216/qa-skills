@@ -35,9 +35,17 @@ export async function governanceMutationRoute({ request, url, parts, body, conte
     return response(201, await context.decisions.decide(parts[2], body))
   }
   if (parts[1] === 'artifacts' && parts[3] === 'reviews') {
-    if (!exactKeys(body, ['action', 'reviewer', 'reason', 'expected_digest'])) throw new Error('Artifact review contains unknown fields')
-    if (!body.reviewer) throw new Error('Artifact review requires a reviewer')
-    return response(201, await context.decisions.reviewArtifact(parts[2], body))
+    const legacy = exactKeys(body, ['action', 'reviewer', 'reason', 'expected_digest'])
+    if (!legacy && !exactKeys(body, ['action', 'actor', 'comment', 'expected_digest', 'expected_status', 'expected_version', 'request_id'])) throw new Error('Artifact review contains unknown fields')
+    if (legacy) {
+      if (!body.reason?.trim()) throw new Error('Review comment is required')
+      return response(201, await context.decisions.reviewArtifact(parts[2], body))
+    }
+    return response(201, await context.transitions.transition(parts[2], body))
+  }
+  if (parts[1] === 'artifacts' && parts[3] === 'promotions') {
+    if (!exactKeys(body, ['actor', 'comment', 'expected_digest', 'expected_version', 'request_id'])) throw new Error('Draft promotion contains unknown fields')
+    return response(201, await context.promotions.promote(parts[2], body))
   }
   if (['/api/glossary/preview', '/api/glossary/mutations'].includes(url.pathname)) {
     if (!exactKeys(body, glossaryKeys)) throw new Error('Glossary mutation contains unknown fields')

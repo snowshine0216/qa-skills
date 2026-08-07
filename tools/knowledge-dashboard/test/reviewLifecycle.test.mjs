@@ -24,13 +24,13 @@ describe('artifact review lifecycle', () => {
     const request = event('review.change-requested', { reason: 'Clarify null sorting.' })
     const current = deriveReviewState({ artifact: proposal, events: [request] })
     expect(current).toMatchObject({ status: 'changes-requested', active_change_request: request, available_actions: ['approve', 'retract-change-request', 'reject'] })
-    expect(validateReviewTransition({ artifact: proposal, current, action: 'retract-change-request', expected_digest: proposal.digest })).toMatchObject({ type: 'review.change-request.retracted', evidence_refs: [request.event_id], status: 'needs-review' })
+    expect(validateReviewTransition({ artifact: proposal, current, action: 'retract-change-request', reason: 'Correction is addressed.', expected_digest: proposal.digest })).toMatchObject({ type: 'review.change-request.retracted', evidence_refs: [request.event_id], status: 'needs-review' })
     expect(deriveReviewState({ artifact: proposal, events: [request, event('review.change-request.retracted', { evidence_refs: [request.event_id] })] })).toMatchObject({ status: 'needs-review', active_change_request: null })
   })
 
   it('makes approval and rejection terminal without implying application or deletion', () => {
     const fresh = deriveReviewState({ artifact: proposal, events: [] })
-    expect(validateReviewTransition({ artifact: proposal, current: fresh, action: 'approve', expected_digest: proposal.digest })).toMatchObject({ type: 'review.approved', application_state: 'not-applied', status: 'approved' })
+    expect(validateReviewTransition({ artifact: proposal, current: fresh, action: 'approve', reason: 'Approved after review.', expected_digest: proposal.digest })).toMatchObject({ type: 'review.approved', application_state: 'not-applied', status: 'approved' })
     expect(validateReviewTransition({ artifact: proposal, current: fresh, action: 'reject', reason: 'Duplicates existing knowledge.', expected_digest: proposal.digest })).toMatchObject({ type: 'review.rejected', application_state: 'preserved', status: 'rejected' })
     expect(deriveReviewState({ artifact: proposal, events: [event('review.approved')] }).available_actions).toEqual([])
     expect(deriveReviewState({ artifact: proposal, events: [event('review.rejected')] }).available_actions).toEqual([])

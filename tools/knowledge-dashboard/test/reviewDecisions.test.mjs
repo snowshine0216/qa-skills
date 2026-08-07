@@ -51,7 +51,7 @@ describe('review decision service', () => {
     const event = { event_id: 'review:1', type: 'review.approved', artifact_id: artifact.artifact_id, artifact_digest: artifact.digest }
     const rebuildProjection = vi.fn(async () => ({ projection: [{ artifact_id: artifact.artifact_id, artifact_digest: artifact.digest, projected_status: 'published' }] }))
     const service = createReviewDecisionService({ journal: { read: async () => [], append: async () => event }, artifactReader: { inventoryPreview: async () => artifact }, rebuildProjection })
-    const result = await service.reviewArtifact(artifact.artifact_id, { action: 'approve', expected_digest: artifact.digest, reviewer: 'qa' })
+    const result = await service.reviewArtifact(artifact.artifact_id, { action: 'approve', reason: 'Reviewed and approved.', expected_digest: artifact.digest, reviewer: 'qa' })
     expect(rebuildProjection).toHaveBeenCalledTimes(2)
     expect(result.review).toMatchObject({ status: 'published', projected: { artifact_id: artifact.artifact_id } })
   })

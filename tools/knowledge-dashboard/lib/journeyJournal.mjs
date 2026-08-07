@@ -42,6 +42,7 @@ const sameEffect = (event, input) => (
   && stable(event.evidence_refs) === stable(input.evidence_refs ?? [])
   && event.application_state === (input.application_state ?? null)
   && event.reason === (input.reason ?? null) && event.review_status === (input.status ?? null)
+  && event.reviewed_digest === (input.reviewed_digest ?? null) && event.resulting_digest === (input.resulting_digest ?? null)
 )
 
 export function createJourneyJournal(root, { now = () => new Date().toISOString(), durableHooks, ...lockOptions } = {}) {
@@ -52,9 +53,8 @@ export function createJourneyJournal(root, { now = () => new Date().toISOString(
   const preflight = () => mutex.run(async () => validateJourneyEvents(await preflightDurableJsonl(
     eventPath(root), { safeRoot: root },
   )))
-  const append = input => mutex.run(async ({ assertOwned }) => {
+  const appendLocked = async (events, input, assertOwned) => {
     if (!input.type || !input.actor || !input.summary) throw new Error('Journey type, actor, and summary are required')
-    const events = validateJourneyEvents(await loadRows(root))
     const stableDuplicate = input.event_id ? events.find(event => event.event_id === input.event_id) : null
     if (stableDuplicate && !sameEffect(stableDuplicate, input)) throw new Error('Journey event ID conflict')
     if (stableDuplicate) {
@@ -77,6 +77,7 @@ export function createJourneyJournal(root, { now = () => new Date().toISOString(
       artifact_id: input.artifact_id ?? input.bundle_id ?? null, artifact_digest: input.artifact_digest ?? null,
       evidence_refs: input.evidence_refs ?? [], application_state: input.application_state ?? null,
       reason: input.reason ?? null, review_status: input.status ?? null,
+      reviewed_digest: input.reviewed_digest ?? null, resulting_digest: input.resulting_digest ?? null,
     }
     const event = { ...payload, event_hash: hash(payload) }
     validateReviewEvent(event)
@@ -84,6 +85,11 @@ export function createJourneyJournal(root, { now = () => new Date().toISOString(
       ...durableHooks, safeRoot: root, assertFence: assertOwned,
     })
     return event
+  }
+  const append = input => mutex.run(async ({ assertOwned }) => appendLocked(validateJourneyEvents(await loadRows(root)), input, assertOwned))
+  const transact = operation => mutex.run(async ({ assertOwned }) => {
+    const events = validateJourneyEvents(await loadRows(root))
+    return operation({ read: async () => events, append: input => appendLocked(events, input, assertOwned) })
   })
-  return { append, preflight, read, root }
+  return { append, preflight, read, transact, root }
 }

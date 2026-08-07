@@ -362,7 +362,7 @@ async function handler(request, response, context) {
   } catch (error) {
     if (error instanceof EvaluationError) return json(response, error.statusCode, evaluationErrorEnvelope(error))
     const missing = /^(Unknown (artifact|reference|release|review bundle|sync run|Golden Plan case)|Unknown evaluation (run|job|case|artifact) ")/i.test(error.message)
-    const status = /(active sync|request ID conflict)/i.test(error.message) ? 409 : missing ? 404 : 400
+    const status = /(active sync|request ID conflict|REVIEW_STALE)/i.test(`${error.message} ${error.code ?? ''}`) ? 409 : missing ? 404 : 400
     json(response, status, {
       error: error.message,
       ...(error.code ? {
