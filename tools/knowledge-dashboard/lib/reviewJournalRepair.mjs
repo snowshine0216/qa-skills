@@ -1,40 +1,77 @@
-import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
-import { preflightDurableJsonl, readDurableJsonl } from './durableJsonl.mjs'
+import { preflightDurableJsonl } from './durableJsonl.mjs'
 import { validateJourneyEvents } from './journeyJournal.mjs'
 
-const boundary = bytes => ({ first_invalid_record: completeRows(bytes).length, byte_offset: bytes.lastIndexOf(0x0a) + 1, boundary: 'unterminated-tail' })
-const completeRows = bytes => bytes.subarray(0, bytes.lastIndexOf(0x0a) + 1).toString('utf8').trimEnd().split('\n').filter(Boolean)
-const inspectCommitted = bytes => {
-  const rows = completeRows(bytes)
-  const events = rows.map((row, index) => { try { return JSON.parse(row) } catch { throw Object.assign(new Error('Invalid committed JSON'), { record_index: index }) } })
-  try { validateJourneyEvents(events) } catch (error) { throw Object.assign(error, { record_index: error.record_index ?? 0 }) }
-  return events
+const committedRows = bytes => {
+  const rows = []
+  let start = 0
+  for (let end = bytes.indexOf(0x0a, start); end >= 0; end = bytes.indexOf(0x0a, start)) {
+    rows.push({ bytes: bytes.subarray(start, end), offset: start })
+    start = end + 1
+  }
+  return rows
 }
-const recordOffset = (bytes, index) => completeRows(bytes).slice(0, index).reduce((offset, row) => offset + Buffer.byteLength(row) + 1, 0)
+
+const tailOffset = bytes => bytes.lastIndexOf(0x0a) + 1
+const tailDiagnostics = bytes => ({
+  first_invalid_record: committedRows(bytes).length,
+  byte_offset: tailOffset(bytes),
+  boundary: 'unterminated-tail',
+})
+
+export class JournalIntegrityError extends Error {
+  constructor(message, { cause, diagnostics, quarantinePath } = {}) {
+    super(message, { cause })
+    this.name = 'JournalIntegrityError'
+    this.code = 'JOURNAL_INTEGRITY_ERROR'
+    this.diagnostics = diagnostics
+    this.quarantinePath = quarantinePath
+  }
+}
+
+const committedError = (cause, index, byteOffset) => new JournalIntegrityError(
+  `Journal repair failed closed: ${cause.message}`,
+  { cause, diagnostics: { record_index: index, byte_offset: byteOffset, boundary: 'committed-record' } },
+)
+
+const inspectCommitted = bytes => committedRows(bytes).reduce((events, row, index) => {
+  let event
+  try { event = JSON.parse(row.bytes.toString('utf8')) } catch { throw committedError(new Error('Invalid committed JSON'), index, row.offset) }
+  try { validateJourneyEvents([...events, event]) } catch (error) { throw committedError(error, error.record_index ?? index, row.offset) }
+  return [...events, event]
+}, [])
+
+const quarantine = async ({ quarantineRoot, name, bytes }) => {
+  const quarantinePath = join(quarantineRoot, name)
+  await mkdir(quarantineRoot, { recursive: true })
+  await writeFile(quarantinePath, bytes)
+  return quarantinePath
+}
 
 export const repairJournal = async ({ journalPath, quarantineRoot, now = () => Date.now() }) => {
   const bytes = await readFile(journalPath)
-  const tailOffset = bytes.lastIndexOf(0x0a) + 1
-  const hasTail = tailOffset < bytes.length
-  let quarantinePath = null
-  if (hasTail) {
-    quarantinePath = join(quarantineRoot, `${now()}-tail.jsonl`)
-    await mkdir(quarantineRoot, { recursive: true })
-    await writeFile(quarantinePath, bytes.subarray(tailOffset))
-  }
+  const hasTail = tailOffset(bytes) < bytes.length
   try {
     inspectCommitted(bytes)
-    const journal = await preflightDurableJsonl(journalPath, { safeRoot: dirname(journalPath) })
-    return { mode: hasTail ? 'quarantined-tail' : 'clean', restoredPath: journalPath, quarantinePath, diagnostics: { records: journal.length, ...(hasTail ? boundary(bytes) : {}) } }
   } catch (error) {
-    quarantinePath ??= join(quarantineRoot, `${now()}-invalid.jsonl`)
-    await mkdir(quarantineRoot, { recursive: true })
-    try { await copyFile(journalPath, quarantinePath) } catch {}
-    try { await readDurableJsonl(journalPath, { safeRoot: dirname(journalPath) }) } catch (readError) {
-      const index = error.record_index ?? 0
-      throw Object.assign(new Error(`Journal repair failed closed: ${readError.message}`), { cause: readError, quarantinePath, diagnostics: { record_index: index, byte_offset: recordOffset(bytes, index), boundary: 'committed-record' } })
-    }
-    return { mode: 'quarantined-tail', restoredPath: journalPath, quarantinePath, diagnostics: { error: error.message } }
+    const quarantinePath = await quarantine({
+      quarantineRoot, name: `${now()}-invalid.jsonl`, bytes,
+    })
+    throw new JournalIntegrityError(error.message, {
+      cause: error.cause ?? error,
+      diagnostics: error.diagnostics,
+      quarantinePath,
+    })
+  }
+  const quarantinePath = hasTail
+    ? await quarantine({ quarantineRoot, name: `${now()}-tail.jsonl`, bytes: bytes.subarray(tailOffset(bytes)) })
+    : null
+  const journal = await preflightDurableJsonl(journalPath, { safeRoot: dirname(journalPath) })
+  return {
+    mode: hasTail ? 'quarantined-tail' : 'clean',
+    restoredPath: journalPath,
+    quarantinePath,
+    diagnostics: { records: journal.length, ...(hasTail ? tailDiagnostics(bytes) : {}) },
   }
 }
