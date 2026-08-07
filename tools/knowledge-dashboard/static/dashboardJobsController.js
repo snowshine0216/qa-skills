@@ -1,6 +1,11 @@
 import { clearOperationError, setOperationError } from './operationState.js'
 
 const replaceById = (items, value) => [value, ...items.filter(item => item.run_id !== value.run_id)]
+const presentSync = sync => ({
+  ...sync,
+  completed: sync.completed_targets ?? sync.completed_sources ?? sync.completed,
+  total: sync.total_targets ?? sync.target_count ?? sync.total_sources ?? sync.total,
+})
 const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value)
 const promotionEntries = value => Array.isArray(value) ? value : value?.promotions
 const promotionDiagnostics = value => Array.isArray(value?.diagnostics) ? value.diagnostics : []
@@ -119,7 +124,7 @@ export const createDashboardJobsController = ({
     const current = getState().sync
     if (!current || !['queued', 'running'].includes(current.status)) return
     syncTimer = setTimer(() => attempt(SOURCES.syncPoll, async () => {
-      const sync = await api.syncRun(getState().sync.run_id)
+      const sync = presentSync(await api.syncRun(getState().sync.run_id))
       if (['queued', 'running'].includes(sync.status)) { succeed(SOURCES.syncPoll, { ...getState(), sync }); pollSync(); return }
       const syncRuns = (await api.syncRuns()).runs
       const summary = await api.summary()
@@ -184,7 +189,7 @@ export const createDashboardJobsController = ({
   }
 
   const startSyncOperation = (source, method) => attempt(source, async () => {
-    const sync = await method()
+    const sync = presentSync(await method())
     succeed(source, { ...getState(), sync, syncRuns: replaceById(getState().syncRuns, sync), selectedSync: sync, message: '' })
     pollSync()
   })
@@ -201,7 +206,7 @@ export const createDashboardJobsController = ({
       succeed(SOURCES.syncRun, { ...getState(), selectedSync })
     }),
     scanSync: () => attempt(SOURCES.syncScan, async () => { const syncScan = await api.syncScan(); succeed(SOURCES.syncScan, { ...getState(), syncScan, message: `Scanned ${syncScan.configured_count} configured sources without writing knowledge.` }) }),
-    startSync: () => startSyncOperation(SOURCES.syncStart, () => api.startSync()),
+    startSync: () => startSyncOperation(SOURCES.syncStart, () => api.startSync(getState().syncScope)),
     resumeSync: () => startSyncOperation(SOURCES.syncResume, () => api.resumeSync((getState().selectedSync ?? getState().sync).run_id)),
     retrySync: () => startSyncOperation(SOURCES.syncRetry, () => api.retrySync((getState().selectedSync ?? getState().sync).run_id)),
     selectEvaluationCase: id => attempt(SOURCES.evaluationCase, async () => {

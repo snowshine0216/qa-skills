@@ -195,7 +195,8 @@ node.addEventListener('click', event => {
   if (action === 'sync-run') return jobsController.selectSyncRun(button.dataset.id)
   if (action === 'scan-sync') return jobsController.scanSync()
   if (action === 'sync-item') {
-    const item = state.selectedSync?.items?.find(candidate => candidate.item_id === button.dataset.id)
+    const item = [...(state.selectedSync?.items ?? []), ...(state.selectedSync?.target_results ?? [])]
+      .find(candidate => (candidate.item_id ?? candidate.target_key) === button.dataset.id)
     if (!item) return
     state = openModal(state, { id: 'sync-item', item, run: state.selectedSync, triggerId: button.id, scrollY: globalThis.scrollY })
     draw(); activateModal({ dialog: document.querySelector('[role="dialog"]'), initialFocus: '#modal-close', trigger: button, scrollY: globalThis.scrollY }); return
@@ -271,6 +272,8 @@ node.addEventListener('change', event => {
   }
   else if (event.target.id === 'retrieval-limit') state = { ...state, retrievalLimit: Number(event.target.value) }
   else if (event.target.id === 'activity-type') state = { ...state, activityType: event.target.value }
+  else if (event.target.id === 'sync-scope') state = { ...state, syncScope: event.target.value }
+  else if (event.target.id === 'sync-history-scope') state = { ...state, syncHistoryScope: event.target.value }
   else return
   draw()
 })

@@ -51,7 +51,9 @@ export const api = {
   syncRuns: () => request('/api/sync-runs'),
   syncScan: () => request('/api/sync-scan'),
   syncRun: id => request(`/api/sync-runs/${encodeURIComponent(id)}`),
-  startSync: () => post('/api/sync-runs', { scope: 'all-configured-sources' }),
+  startSync: scope => post('/api/sync-runs', scope === 'all-releases'
+    ? { scope: 'all-releases' }
+    : { scope: 'release', release: scope }),
   resumeSync: id => post(`/api/sync-runs/${encodeURIComponent(id)}/resume`, {}),
   retrySync: id => post(`/api/sync-runs/${encodeURIComponent(id)}/retry-failed`, {}),
   retrieve: body => post('/api/retrieval-lab', body),

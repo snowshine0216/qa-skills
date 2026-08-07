@@ -2,11 +2,41 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createInitialState, routeFromHash } from '../static/viewState.js'
 import { render } from '../static/render.js'
+import { syncRuns } from '../static/renderSync.js'
 import { createGovernanceController } from '../static/governanceController.js'
 
 const stateFor = (view, overrides = {}) => ({ ...createInitialState('dark'), view, ...overrides })
 
 describe('knowledge dashboard route registry', () => {
+  it('renders every discovered release once with truthful scoped history', () => {
+    const runs = [
+      { run_id: 'all-new', created_at: '2026-08-07T10:00:00Z', scope: 'all-releases', scope_label: 'All releases', total_targets: 3, completed_targets: 3, status: 'awaiting-review' },
+      { run_id: 'release-new', created_at: '2026-08-07T09:00:00Z', scope: 'release', selected_release: '26.08', scope_label: '26.08', total_targets: 2, completed_targets: 2, status: 'partial' },
+      { run_id: 'legacy-all', created_at: '2026-08-07T08:00:00Z', scope: 'all-configured-sources', total_sources: 2, completed_sources: 2, status: 'awaiting-review' },
+      { run_id: 'legacy-release', created_at: '2026-08-07T07:00:00Z', source_id: 'source-a', release: '26.07', status: 'failed' },
+      { run_id: 'unknown-legacy', created_at: '2026-08-07T06:00:00Z', status: 'interrupted' },
+    ]
+    const output = syncRuns(stateFor('sync', {
+      syncScope: 'all-releases', syncHistoryScope: 'all', syncScan: { configured_count: 3, changed: 2, unchanged: 1, releases: [{ release: '26.08' }, { release: '26.07' }] },
+      syncRuns: runs, selectedSync: runs[0],
+    }))
+
+    expect(output).toContain('<option value="all-releases" selected>All releases</option>')
+    expect(output).toContain('<option value="26.08">26.08</option>')
+    expect(output).toContain('<option value="26.07">26.07</option>')
+    expect(output.match(/id="sync-scope"[^>]*>[\s\S]*?<\/select>/)?.[0].match(/<option value="26\.08">/g)).toHaveLength(1)
+    expect(output).toContain('Sync all releases')
+    expect(output).toContain('All scopes')
+    expect(output.match(/class="sync-run-row/g)).toHaveLength(5)
+    expect(output).not.toContain('0/0 sources')
+    expect(output).toContain('class="badge scope-badge')
+    expect(output).toContain('class="badge good')
+  })
+
+  it('changes the action label for a selected release', () => {
+    expect(syncRuns(stateFor('sync', { syncScope: '26.08', syncHistoryScope: 'all', syncScan: { releases: [{ release: '26.08' }] } }))).toContain('Sync 26.08')
+  })
+
   it('labels and renders the Glossary destination', () => {
     const output = render(stateFor('glossary', {
       glossary: { application_state: 'pending-apply', entries: [{ abbreviation: 'DDA', expansion: 'data-driven assurance', version: 1, status: 'active' }] },

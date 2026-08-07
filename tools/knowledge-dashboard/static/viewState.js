@@ -18,6 +18,7 @@ export const createInitialState = theme => ({
   evaluationCatalog: { suites: [], cases: [] }, evaluationDrafts: [], evaluationReplays: [], evaluationPromotions: [],
   goldenCatalog: { cases: [], skips: [], comparison: { state: 'unavailable' } },
   retrievalRun: '', retrievalCase: 'P0-document-object', sync: null, syncRuns: [], selectedSync: null,
+  syncScope: 'all-releases', syncHistoryScope: 'all',
   bundles: [], selectedBundle: null, reviewReason: '', glossary: { entries: [] },
   glossaryDraft: { action: 'insert', abbreviation: '', expansion: '', reason: '' },
   glossaryPreview: null, journey: [], journeyFilters: { type: '', run: '', artifact: '' },
