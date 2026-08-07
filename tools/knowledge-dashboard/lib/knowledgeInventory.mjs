@@ -1,7 +1,7 @@
 const STATUS = Object.freeze({
-  approved: 'processed',
-  published: 'processed',
-  reviewed: 'processed',
+  approved: 'published',
+  published: 'published',
+  reviewed: 'published',
   candidate: 'needs-review',
   staged: 'needs-review',
   draft: 'draft',
@@ -12,12 +12,12 @@ const STATUS = Object.freeze({
 
 const VISIBLE_STATUS = Object.freeze({
   draft: 'draft', 'needs-review': 'needs-review', 'needs-process': 'needs-process',
-  'changes-requested': 'changes-requested', processed: 'published', published: 'published',
+  'changes-requested': 'changes-requested', processed: 'processed', published: 'published',
   approved: 'published', reviewed: 'published', rejected: 'rejected',
 })
 
 export const visibleStatus = record => VISIBLE_STATUS[record?.status] ?? 'draft'
-export const isRetrievalEligible = record => !record || record.category === 'system' || record.governable === true
+export const isRetrievalEligible = record => !record || record.searchable !== true || record.category === 'system' || record.governable === true
   ? false : ['published', 'draft'].includes(visibleStatus(record))
 
 const categoryFor = record => {
@@ -44,7 +44,7 @@ const normalizeRecord = record => {
     tags: Object.freeze([...(record.tags ?? [])]),
     category,
     status,
-    searchable: category !== 'system' && status === 'processed',
+    searchable: category !== 'system' && status === 'published',
     governable,
     feedback_allowed: true,
   })
@@ -65,7 +65,7 @@ export const inventoryCounts = records => records.reduce((counts, record) => ({
 export const visibleStatusCounts = records => records.reduce((counts, record) => {
   const status = visibleStatus(record)
   return { ...counts, [status]: (counts[status] ?? 0) + 1 }
-}, { draft: 0, 'needs-review': 0, 'needs-process': 0, 'changes-requested': 0, published: 0, rejected: 0 })
+}, { draft: 0, 'needs-review': 0, 'needs-process': 0, 'changes-requested': 0, published: 0, processed: 0, rejected: 0 })
 
 const searchableText = item => [item.title, item.source, item.artifact_id, item.path, ...item.tags]
   .filter(Boolean).join(' ').toLocaleLowerCase()

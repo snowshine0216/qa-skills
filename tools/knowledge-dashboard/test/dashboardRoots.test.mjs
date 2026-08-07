@@ -13,6 +13,7 @@ describe('dashboard root authority', () => {
       syncRoot: '/repo/main/output/strategy-knowledge/confluence-sync',
       evaluationRoot: '/repo/main/output/knowledge-corpus',
       stateRoot: '/repo/main/output/knowledge-dashboard',
+      reviewStateRoot: '/repo/main/output/knowledge-dashboard/review-state',
       verificationRoot: '/repo/main/output/verification/knowledge-dashboard-evaluation-workflow',
     })
     expect(Object.isFrozen(roots)).toBe(true)

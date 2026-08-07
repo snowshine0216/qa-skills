@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { rankInventory } from '../lib/retrievalLab.mjs'
 
 const records = [
-  { artifact_id: 'domain:session-filtering', title: 'Session-aware filtering', source: 'knowledge/domain/session-aware-filtering.md', category: 'domain', status: 'processed', searchable: true, governable: false, tags: ['session', 'filter'], content: 'Keep selected filters stable after a session timeout.', digest: `sha256:${'a'.repeat(64)}` },
-  { artifact_id: 'xf:error-dismiss', title: 'Dismissible error recovery', source: 'knowledge/cross-functional/error-dismiss.md', category: 'cross-functional', status: 'processed', searchable: true, governable: false, tags: ['error', 'retry'], content: 'Dismiss a recoverable error and retry from a clean state.', digest: `sha256:${'b'.repeat(64)}` },
+  { artifact_id: 'domain:session-filtering', title: 'Session-aware filtering', source: 'knowledge/domain/session-aware-filtering.md', category: 'domain', status: 'published', searchable: true, governable: false, tags: ['session', 'filter'], content: 'Keep selected filters stable after a session timeout.', digest: `sha256:${'a'.repeat(64)}` },
+  { artifact_id: 'xf:error-dismiss', title: 'Dismissible error recovery', source: 'knowledge/cross-functional/error-dismiss.md', category: 'cross-functional', status: 'published', searchable: true, governable: false, tags: ['error', 'retry'], content: 'Dismiss a recoverable error and retry from a clean state.', digest: `sha256:${'b'.repeat(64)}` },
   { artifact_id: 'proposal:upload', title: 'Upload recovery proposal', category: 'domain', status: 'needs-review', searchable: false, governable: true, content: 'retry upload', digest: `sha256:${'c'.repeat(64)}` },
   { artifact_id: 'operational:sync', title: 'Sync recovery', category: 'operational', status: 'needs-update', searchable: false, governable: true, content: 'retry sync', digest: `sha256:${'d'.repeat(64)}` },
   { artifact_id: 'domain:rejected', title: 'Rejected retry', category: 'domain', status: 'rejected', searchable: false, governable: false, content: 'retry', digest: `sha256:${'e'.repeat(64)}` },
@@ -25,6 +25,11 @@ describe('arbitrary inventory retrieval', () => {
   it('excludes system pending update and rejected records even when they match better', () => {
     const result = rankInventory({ query: 'retry', limit: 20, records })
     expect(result.results.map(item => item.artifact_id)).toEqual(['xf:error-dismiss'])
+  })
+
+  it('requires explicit searchable safety even for Draft and Published records', () => {
+    const unsafe = [{ ...records[0], searchable: false }, { ...records[0], artifact_id: 'draft', status: 'draft', searchable: false }]
+    expect(rankInventory({ query: 'session', limit: 5, records: unsafe }).results).toEqual([])
   })
 
   it.each([

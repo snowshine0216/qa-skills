@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { rebuildReviewState, reduceReviewState } from '../lib/reviewStateProjection.mjs'
 
 const artifact = { artifact_id: 'draft:one', digest: 'sha256:one', status: 'draft' }
-const event = { schema_version: 1, event_id: 'review:1', type: 'review.change-requested', artifact_id: 'draft:one', artifact_digest: 'sha256:one', actor: 'reviewer', created_at: '2026-08-07T00:00:00Z', reason: 'Add evidence.', evidence_refs: ['evidence:1'] }
+const event = { schema_version: 1, event_id: 'review:1', type: 'review.change-requested', status: 'changes-requested', artifact_id: 'draft:one', artifact_digest: 'sha256:one', actor: 'reviewer', created_at: '2026-08-07T00:00:00Z', comment: 'Add evidence.', evidence_refs: ['evidence:1'] }
 
 describe('digest-bound review state projection', () => {
   it('reduces transitions only and ignores stale digests', () => {
@@ -15,6 +15,11 @@ describe('digest-bound review state projection', () => {
 
   it('rejects unsupported event schemas', () => {
     expect(() => reduceReviewState({ artifact, events: [{ ...event, schema_version: 2 }] })).toThrow('Unsupported')
+  })
+
+  it('validates feedback and preview schemas before treating them as status-neutral', () => {
+    expect(() => reduceReviewState({ artifact, events: [{ ...event, type: 'feedback.created', schema_version: 2 }] })).toThrow('Unsupported')
+    expect(() => reduceReviewState({ artifact, events: [{ ...event, type: 'artifact.previewed', schema_version: 2 }] })).toThrow('Unsupported')
   })
 
   it('writes deterministic projection bytes', async () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { inventoryCounts, normalizeInventory, selectInventory } from '../lib/knowledgeInventory.mjs'
+import { inventoryCounts, normalizeInventory, selectInventory, visibleStatus, visibleStatusCounts } from '../lib/knowledgeInventory.mjs'
 
 const records = [
   { artifact_id: 'save-as-state', title: 'Save As preserves execution and panel layout', kind: 'live-article', path: 'domain/save-as-state.md', status: 'published', source: 'BCIN-8324', updated_at: '2026-08-04T15:40:00Z', tags: ['save-as'] },
@@ -17,19 +17,25 @@ describe('repository knowledge inventory', () => {
 
   it('classifies operator and system records without mutating indexed input', () => {
     expect(records[0]).not.toHaveProperty('category')
-    expect(inventory.find(item => item.artifact_id === 'error-dismiss')).toMatchObject({ category: 'cross-functional', status: 'processed', searchable: true, governable: false, feedback_allowed: true })
+    expect(inventory.find(item => item.artifact_id === 'error-dismiss')).toMatchObject({ category: 'cross-functional', status: 'published', searchable: true, governable: false, feedback_allowed: true })
     expect(inventory.find(item => item.artifact_id === 'advanced-sort')).toMatchObject({ category: 'domain', status: 'needs-review', searchable: false, governable: true, feedback_allowed: true })
     expect(inventory.find(item => item.artifact_id === 'session-timeout')).toMatchObject({ status: 'draft', searchable: false, feedback_allowed: true })
     expect(inventory.find(item => item.artifact_id === 'system-inventory')).toMatchObject({ category: 'system', status: 'current', searchable: false, governable: false, feedback_allowed: true })
   })
 
   it('counts draft records under All without inventing a rejected filter', () => {
-    expect(inventoryCounts(inventory)).toEqual({ operator: 6, needsReview: 2, draft: 1, processed: 2, rejected: 1, system: 2 })
+    expect(inventoryCounts(inventory)).toEqual({ operator: 6, needsReview: 2, draft: 1, processed: 0, rejected: 1, system: 2 })
     expect(selectInventory(inventory, { query: '', status: 'all', type: 'all', sort: 'recent', includeSystem: false, selectedArtifactId: null }).items).toHaveLength(6)
   })
 
   it('exposes only processed records for retrieval', () => {
     expect(inventory.filter(item => item.searchable).map(item => item.artifact_id)).toEqual(['save-as-state', 'error-dismiss'])
+  })
+
+  it('counts all seven visible statuses and never exposes Reviewed', () => {
+    const statuses = normalizeInventory(['draft', 'needs-review', 'needs-process', 'changes-requested', 'published', 'processed', 'rejected'].map((status, index) => ({ artifact_id: `status:${index}`, kind: 'live-article', status })))
+    expect(visibleStatusCounts(statuses)).toEqual({ draft: 1, 'needs-review': 1, 'needs-process': 1, 'changes-requested': 1, published: 1, processed: 1, rejected: 1 })
+    expect(visibleStatus({ status: 'reviewed' })).toBe('published')
   })
 
   it('searches title, source, feature ID, and tag deterministically', () => {
@@ -42,7 +48,7 @@ describe('repository knowledge inventory', () => {
     const selected = state => selectInventory(inventory, { query: '', sort: 'recent', includeSystem: false, ...state }).items.map(item => item.artifact_id)
     expect(selected({ status: 'needs-review', type: 'all' })).toEqual(['advanced-sort', 'golden-map'])
     expect(selected({ status: 'draft', type: 'all' })).toEqual(['session-timeout'])
-    expect(selected({ status: 'processed', type: 'all' })).toEqual(['save-as-state', 'error-dismiss'])
+    expect(selected({ status: 'published', type: 'all' })).toEqual(['save-as-state', 'error-dismiss'])
     expect(selected({ status: 'all', type: 'cross-functional' })).toEqual(['error-dismiss'])
     const withSystem = selectInventory(inventory, { query: '', status: 'all', type: 'all', sort: 'recent', includeSystem: true }).items
     expect(withSystem.slice(0, 2).map(item => item.kind)).toEqual(['system-file', 'system-file'])

@@ -4,6 +4,8 @@ import { loadGlossaryCandidateMatches } from './glossaryImpactReader.mjs'
 import { createJourneyJournal } from './journeyJournal.mjs'
 import { createReviewBundleReader } from './reviewBundleReader.mjs'
 import { createReviewDecisionService } from './reviewDecisionService.mjs'
+import { normalizeInventory } from './knowledgeInventory.mjs'
+import { rebuildReviewState } from './reviewStateProjection.mjs'
 
 const syncEventType = event => {
   if (event.type === 'run-created') return 'sync.started'
@@ -28,5 +30,9 @@ export async function createGovernanceContext({ roots, artifactReader }) {
   })
   const bundles = createReviewBundleReader({ artifactReader, glossaryStore: glossary })
   const decisions = createReviewDecisionService({ bundleReader: bundles, artifactReader, journal })
-  return { journal, glossary, bundles, decisions, syncJournal: syncJournal(journal) }
+  const rebuild = async () => {
+    await journal.preflight()
+    return rebuildReviewState({ inventory: normalizeInventory(await artifactReader.inventory()), journal: await journal.read(), outputPath: join(roots.reviewStateRoot, 'current.json') })
+  }
+  return { journal, glossary, bundles, decisions, rebuildReviewState: rebuild, syncJournal: syncJournal(journal) }
 }

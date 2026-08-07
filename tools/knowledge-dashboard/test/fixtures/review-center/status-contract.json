@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "statuses": [
+    { "value": "draft", "label": "Draft", "retrieval_eligible": true, "actionable": false },
+    { "value": "needs-review", "label": "Needs review", "retrieval_eligible": false, "actionable": true },
+    { "value": "needs-process", "label": "Needs process", "retrieval_eligible": false, "actionable": false },
+    { "value": "changes-requested", "label": "Changes requested", "retrieval_eligible": false, "actionable": true },
+    { "value": "published", "label": "Published", "retrieval_eligible": true, "actionable": false },
+    { "value": "processed", "label": "Processed", "retrieval_eligible": false, "actionable": false },
+    { "value": "rejected", "label": "Rejected", "retrieval_eligible": false, "actionable": false }
+  ]
+}

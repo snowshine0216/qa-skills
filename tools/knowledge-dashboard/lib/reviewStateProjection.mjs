@@ -12,7 +12,7 @@ const transitionStatus = event => ({
 
 export const reduceReviewState = ({ artifact, events = [] }) => {
   const base = visibleStatus(artifact)
-  const relevant = events.filter(isTransitionEvent).map(validateReviewEvent)
+  const relevant = events.map(validateReviewEvent).filter(isTransitionEvent)
     .filter(event => event.artifact_id === artifact.artifact_id && event.artifact_digest === (artifact.digest ?? artifact.artifact_digest))
   const state = relevant.reduce((current, event) => ({
     ...current, projected_status: transitionStatus(event), latest_event_id: event.event_id,
