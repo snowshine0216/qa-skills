@@ -4,6 +4,7 @@ import { projectPromotion } from './evaluationPromotionModel.mjs'
 import { promotionPersistenceError, unknownPromotion } from './evaluationPromotionPolicy.mjs'
 import {
   bindEvaluationPromotionAttempts,
+  partitionEvaluationPromotionAttempts,
   reconcileEvaluationPromotion,
 } from './evaluationPromotionReconciliation.mjs'
 import { validatePromotionDecision, validatePromotionPacket } from './evaluationPromotionValidation.mjs'
@@ -63,6 +64,21 @@ export const createPromotionReaders = (persistence, { stateRoot, catalog }) => {
       })
     } catch (error) { throw promotionPersistenceError(error) }
   }
+  const listProjectionContext = async packets => {
+    try {
+      const canonicalStateRoot = await realpath(stateRoot)
+      const [entries, governed] = await Promise.all([
+        readEvaluationPromotionApplyAttemptEntries(canonicalStateRoot),
+        catalog.list(),
+      ])
+      const binding = partitionEvaluationPromotionAttempts(entries, packets)
+      return Object.freeze({
+        attempts: binding.attempts,
+        cases: governed.cases,
+        diagnostics: binding.diagnostics,
+      })
+    } catch (error) { throw promotionPersistenceError(error) }
+  }
   const reconcile = (packet, decision, context) => {
     try {
       const promotion = projectPromotion(packet, decision)
@@ -112,7 +128,7 @@ export const createPromotionReaders = (persistence, { stateRoot, catalog }) => {
     })
     const valid = outcomes.filter(outcome => outcome.persisted)
     const packets = valid.map(outcome => outcome.persisted.packet)
-    const context = await projectionContext(packets)
+    const context = await listProjectionContext(packets)
     const promotions = await Promise.all(valid.map(async outcome => {
       try {
         const decision = await getDecision(outcome.persisted.packet)
@@ -128,6 +144,7 @@ export const createPromotionReaders = (persistence, { stateRoot, catalog }) => {
       promotions: Object.freeze(promotions.filter(item => !Object.hasOwn(item, 'code'))),
       diagnostics: Object.freeze([
         ...outcomes.filter(outcome => outcome.error).map(outcome => diagnostic(outcome.entry, outcome.error)),
+        ...context.diagnostics,
         ...promotions.filter(item => Object.hasOwn(item, 'code')),
       ]),
     })

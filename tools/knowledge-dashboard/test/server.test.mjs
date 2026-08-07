@@ -89,6 +89,22 @@ const appendCompleteApplyAttempt = async promotion => {
   return { attempt, prepared }
 }
 
+const appendPreparedApplyAttempt = async (root, promotion) => {
+  const canonicalRoot = realpathSync(root)
+  const targetRoot = join(canonicalRoot, 'operator-feature-worktree')
+  const prepared = {
+    promotion_id: promotion.promotion_id, promotion_digest: promotion.promotion_digest,
+    canonical_target_root: targetRoot, branch: 'feature/dashboard-route-reconcile',
+    target_file: join(targetRoot, 'skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/cases/phase0-retrieval.json'),
+    base_digest: `sha256:${'4'.repeat(64)}`, original_digest: `sha256:${'4'.repeat(64)}`,
+    resulting_digest: `sha256:${'5'.repeat(64)}`,
+    resulting_definition_digest: promotion.definition_digest,
+  }
+  const attempt = await createEvaluationPromotionApplyAttempt({ stateRoot: join(canonicalRoot, 'state'), prepared })
+  await attempt.append('prepared', { assertOwned: async () => {} })
+  return attempt
+}
+
 const feedbackRecords = [
   ['processed', 'published'], ['needs-review', 'staged'], ['draft', 'draft'],
   ['rejected', 'rejected'], ['unknown-status', 'unexpected-status'], ['missing-status'],
@@ -358,6 +374,49 @@ describe('knowledge dashboard API', () => {
       expect(body).toMatchObject({
         promotions: [{ promotion_id: 'historical-compact' }, { promotion_id: 'historical-full' }],
         diagnostics: [{ promotion_id: null, source_id: 'broken-record', code: 'INVALID_PERSISTED_PROMOTION' }],
+      })
+    } finally {
+      await new Promise(resolveClose => fixture.server.close(resolveClose))
+      rmSync(fixture.root, { recursive: true, force: true })
+    }
+  })
+
+  it('returns a valid historical sibling and orphaned-attempt diagnostic from the promotions route', async () => {
+    const fixture = await startEvaluationCaseFixture()
+    const promotionsRoot = join(fixture.root, 'state', 'evaluation-promotions', 'promotions')
+    const fixturesRoot = join(repoRoot, 'tools', 'knowledge-dashboard', 'test', 'fixtures', 'evaluation-promotions')
+    const full = JSON.parse(readFileSync(join(fixturesRoot, 'v1-full-packet.json'), 'utf8'))
+    const compact = JSON.parse(readFileSync(join(fixturesRoot, 'v1-semantic-compact.json'), 'utf8'))
+    writeFileSync(join(promotionsRoot, 'historical-full.json'), JSON.stringify(full))
+    writeFileSync(join(promotionsRoot, 'historical-compact.json'), JSON.stringify(compact))
+    const attempt = await appendPreparedApplyAttempt(fixture.root, full)
+    writeFileSync(join(promotionsRoot, 'historical-full.json'), JSON.stringify({
+      ...full,
+      definition_delta: {
+        ...full.definition_delta,
+        proposed: { ...full.definition_delta.proposed, query: 'tampered historical query' },
+      },
+    }))
+    try {
+      const response = await fetch(`${fixture.baseUrl}/api/evaluation-promotions`)
+      const body = await response.json()
+
+      expect(response.status).toBe(200)
+      expect(body).toEqual({
+        promotions: [expect.objectContaining({
+          promotion_id: 'historical-compact', evidence_schema: 'v1-semantic-compact',
+          application_state: 'not-enabled', apply_attempt: null,
+        })],
+        diagnostics: [
+          expect.objectContaining({
+            promotion_id: 'historical-full', source_id: 'historical-full',
+            code: 'INVALID_PERSISTED_PROMOTION',
+          }),
+          expect.objectContaining({
+            promotion_id: 'historical-full', source_id: attempt.identity.attempt_id,
+            code: 'INVALID_PERSISTED_APPLY_ATTEMPT',
+          }),
+        ],
       })
     } finally {
       await new Promise(resolveClose => fixture.server.close(resolveClose))
