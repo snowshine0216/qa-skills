@@ -426,6 +426,53 @@ describe('scoped sync run registry', () => {
     expect(effects).toEqual([[started.run_id, 'source-a::26.08']])
   })
 
+  it('terminalizes a durable unscheduled start after run-created journal failure without masking it', async () => {
+    const roots = freshRoots()
+    const lock = createSyncOperationLock({ syncRoot: roots.syncRoot })
+    const runId = 'sync-release-20260804T000000123Z-77777777'
+    const journalError = new Error('journal unavailable')
+    const effects = []
+    let failed = false
+    const registry = await createSyncRunRegistry({
+      roots, configured: targets.slice(0, 1), identity: () => runId, operationLock: lock,
+      adapter: {
+        discover: async () => targets.slice(0, 1),
+        start: async target => {
+          effects.push([target.run_id, target.target_key])
+          return { status: 'awaiting-review', snapshot_id: 'sha256:recovered-start' }
+        },
+      },
+      journal: { append: async event => {
+        if (event.type === 'run-created' && !failed) {
+          failed = true
+          throw journalError
+        }
+      } },
+    })
+
+    await expect(registry.startScope({ scope: 'all-releases' })).rejects.toBe(journalError)
+
+    const interrupted = await registry.get(runId)
+    expect(await lock.inspect()).not.toMatchObject({ state: 'live' })
+    expect(effects).toEqual([])
+    expect(interrupted).toMatchObject({
+      run_id: runId, status: 'interrupted',
+      attempts: [expect.objectContaining({ mode: 'start', status: 'interrupted', error: 'journal unavailable' })],
+      target_results: [expect.objectContaining({
+        target_key: 'source-a::26.08', status: 'queued', resume_eligible: true, retry_eligible: false,
+      })],
+      recovery: { resume_eligible: true, retry_eligible: false, resume_target_keys: ['source-a::26.08'], retry_target_keys: [] },
+    })
+
+    await registry.resume(runId)
+    await registry.waitForIdle()
+    const recovered = await registry.get(runId)
+    expect(await lock.inspect()).not.toMatchObject({ state: 'live' })
+    expect(recovered).toMatchObject({ run_id: runId, targets: interrupted.targets, status: 'awaiting-review' })
+    expect(recovered.recovery).toEqual({ resume_eligible: false, retry_eligible: false, resume_target_keys: [], retry_target_keys: [] })
+    expect(effects).toEqual([[runId, 'source-a::26.08']])
+  })
+
   it('discovers and freezes targets before creating the parent and releases before its terminal event', async () => {
     const order = []
     const registry = await createSyncRunRegistry({
