@@ -15,6 +15,11 @@ const state = {
   },
   reviewCenterView: { tab: 'queue', filters: { status: 'all', kind: 'all', current: 'all' } },
 }
+const rejectedDialogs = Object.freeze([
+  ['promote', 'Published', 'Promotion status is stale'], ['approve', 'Needs process', 'Artifact status is stale'],
+  ['request-changes', 'Changes requested', 'Review state changed'], ['reject', 'Rejected', 'Artifact digest is stale'],
+  ['feedback', 'Status unchanged', 'Artifact digest is stale'],
+])
 
 describe('Review Center rendering', () => {
   it('renders Queue navigation, escaped queue context, filters, and mobile cards', () => {
@@ -45,5 +50,19 @@ describe('Review Center rendering', () => {
     expect(html).toContain('data-action="close-review-action" aria-label="Close confirmation" disabled')
     expect(html).toContain('data-action="close-review-action" disabled')
     expect(html).toContain('data-action="confirm-review-action" disabled')
+  })
+
+  it.each(rejectedDialogs)('renders the retained %s error through one owned status region', (action, resultingStatus, error) => {
+    const html = renderModal({ modalStack: [{
+      id: 'review-action', action, artifact: { artifact_id: 'proposal:one', digest: 'sha256:one', title: 'Proposal one' },
+      resulting_status: resultingStatus, comment: 'Evidence remains valid after recheck.', error, submitting: false,
+    }] })
+
+    expect(html.match(/role="status"/g)).toHaveLength(1)
+    expect(html).not.toContain('role="alert"')
+    expect(html).toContain(`CONFIRM ${action}`)
+    expect(html).toContain(`Result: ${resultingStatus}`)
+    expect(html).toContain('Evidence remains valid after recheck.')
+    expect(html).toContain(error)
   })
 })

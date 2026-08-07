@@ -10,11 +10,11 @@ const actions = Object.freeze([
   ['promote', 'promoteArtifact'], ['approve', 'reviewArtifact'], ['request-changes', 'reviewArtifact'], ['reject', 'reviewArtifact'], ['feedback', 'artifactFeedback'],
 ])
 const rejectedActions = Object.freeze([
-  ['promote', 'promoteArtifact', 'Promotion status is stale', 'PROMOTION_STALE'],
-  ['approve', 'reviewArtifact', 'Artifact status is stale', 'REVIEW_STALE'],
-  ['request-changes', 'reviewArtifact', 'Review state changed', 'REVIEW_STALE'],
-  ['reject', 'reviewArtifact', 'Artifact digest is stale', 'REVIEW_STALE'],
-  ['feedback', 'artifactFeedback', 'Artifact digest is stale', 'FEEDBACK_STALE'],
+  ['promote', 'promoteArtifact', 'Promotion status is stale', 'PROMOTION_STALE', { action: 'promote', actor: 'local-operator', comment: 'Evidence remains valid after recheck.', expected_digest: 'sha256:one', expected_status: 'needs-review', expected_version: 3, request_id: 'request-1' }],
+  ['approve', 'reviewArtifact', 'Artifact status is stale', 'REVIEW_STALE', { action: 'approve', actor: 'local-operator', comment: 'Evidence remains valid after recheck.', expected_digest: 'sha256:one', expected_status: 'needs-review', expected_version: 3, request_id: 'request-1' }],
+  ['request-changes', 'reviewArtifact', 'Review state changed', 'REVIEW_STALE', { action: 'request-changes', actor: 'local-operator', comment: 'Evidence remains valid after recheck.', expected_digest: 'sha256:one', expected_status: 'needs-review', expected_version: 3, request_id: 'request-1' }],
+  ['reject', 'reviewArtifact', 'Artifact digest is stale', 'REVIEW_STALE', { action: 'reject', actor: 'local-operator', comment: 'Evidence remains valid after recheck.', expected_digest: 'sha256:one', expected_status: 'needs-review', expected_version: 3, request_id: 'request-1' }],
+  ['feedback', 'artifactFeedback', 'Artifact digest is stale', 'FEEDBACK_STALE', { request_id: 'request-1', artifact_id: 'proposal:one', artifact_digest: 'sha256:one', reviewer: 'local-operator', note: 'Evidence remains valid after recheck.' }],
 ])
 const deferred = () => {
   let resolve
@@ -128,7 +128,7 @@ describe('Review Center action dialog controller', () => {
     expect(stateRef.current.modalStack.at(-1)).toMatchObject({ error: 'A comment is required.', submitting: false })
   })
 
-  it.each(rejectedActions)('keeps the %s dialog and entered comment after %s rejects', async (action, method, message, code) => {
+  it.each(rejectedActions)('keeps the %s dialog and entered comment after %s rejects', async (action, method, message, code, expectedRequest) => {
     const stateRef = { current: initial() }
     const api = { ...successApi(), [method]: vi.fn(async () => { throw Object.assign(new Error(message), { code }) }) }
     const controller = controllerFor(stateRef, api)
@@ -138,6 +138,8 @@ describe('Review Center action dialog controller', () => {
     await controller.confirmAction()
 
     expect(api[method]).toHaveBeenCalledTimes(1)
+    if (action === 'feedback') expect(api.artifactFeedback).toHaveBeenCalledWith(expectedRequest)
+    else expect(api[method]).toHaveBeenCalledWith('proposal:one', expectedRequest)
     expect(stateRef.current.modalStack.at(-1)).toMatchObject({
       id: 'review-action', action, requestId: 'request-1', comment: '  Evidence remains valid after recheck.  ', error: message, submitting: false,
     })
