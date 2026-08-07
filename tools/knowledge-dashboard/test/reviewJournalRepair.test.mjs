@@ -22,10 +22,19 @@ describe('review journal repair', () => {
     const journalPath = join(root, 'events.jsonl')
     await createJourneyJournal(root).append({ type: 'feedback.created', actor: 'test', summary: 'ok' })
     await appendFile(journalPath, '{"event_id":"torn"')
+    const original = await readFile(journalPath)
     const result = await repairJournal({ journalPath, quarantineRoot: join(root, 'quarantine'), now: () => 1 })
     expect(result.mode).toBe('quarantined-tail')
-    expect(await readFile(result.quarantinePath, 'utf8')).toBe('{"event_id":"torn"')
-    expect(await readFile(journalPath, 'utf8')).toContain('feedback.created')
+    expect(result).toMatchObject({
+      original_quarantine_path: join(root, 'quarantine', '1-original.jsonl'),
+      suffix_quarantine_path: join(root, 'quarantine', '1-suffix.jsonl'),
+      diagnostics: {
+        code: 'JOURNAL_TORN_TAIL', type: 'unterminated-tail', first_invalid_record: 1, byte_offset: expect.any(Number),
+      },
+    })
+    expect(await readFile(result.original_quarantine_path)).toEqual(original)
+    expect(await readFile(result.suffix_quarantine_path, 'utf8')).toBe('{"event_id":"torn"')
+    expect(await readFile(journalPath)).toEqual(original.subarray(0, original.lastIndexOf(0x0a) + 1))
     expect(result.diagnostics).toMatchObject({ first_invalid_record: 1, byte_offset: expect.any(Number) })
   })
 
@@ -33,7 +42,7 @@ describe('review journal repair', () => {
     const root = await mkdtemp(join(tmpdir(), 'review-repair-'))
     const journalPath = join(root, 'events.jsonl')
     await writeFile(journalPath, '{bad}\n')
-    await expect(repairJournal({ journalPath, quarantineRoot: join(root, 'quarantine') })).rejects.toMatchObject({ diagnostics: { record_index: 0, byte_offset: 0 } })
+    await expect(repairJournal({ journalPath, quarantineRoot: join(root, 'quarantine') })).rejects.toMatchObject({ diagnostics: { first_invalid_record: 0, byte_offset: 0 } })
   })
 
   it('fails closed at schema-invalid committed row 2 and preserves the original journal', async () => {
@@ -51,7 +60,7 @@ describe('review journal repair', () => {
 
     await expect(repairJournal({ journalPath, quarantineRoot: join(root, 'quarantine'), now: () => 2 })).rejects.toMatchObject({
       name: 'JournalIntegrityError',
-      diagnostics: { record_index: 2, byte_offset: expectedOffset, boundary: 'committed-record' },
+      diagnostics: { first_invalid_record: 2, byte_offset: expectedOffset, boundary: 'committed-record' },
       quarantinePath: join(root, 'quarantine', '2-invalid.jsonl'),
     })
     expect(await readFile(join(root, 'quarantine', '2-invalid.jsonl'), 'utf8')).toBe(original)
@@ -73,7 +82,7 @@ describe('review journal repair', () => {
 
     await expect(repairJournal({ journalPath, quarantineRoot: join(root, 'quarantine'), now: () => 3 })).rejects.toMatchObject({
       name: 'JournalIntegrityError',
-      diagnostics: { record_index: 3, byte_offset: expectedOffset, boundary: 'committed-record' },
+      diagnostics: { first_invalid_record: 3, byte_offset: expectedOffset, boundary: 'committed-record' },
       quarantinePath: join(root, 'quarantine', '3-invalid.jsonl'),
     })
   })

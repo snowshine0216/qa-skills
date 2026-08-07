@@ -10,21 +10,27 @@ const outputPath = join(fixture, 'review-state', 'current.json')
 const before = await rebuildReviewState({ inventory, journal })
 const result = await rebuildReviewState({ inventory, journal, outputPath })
 const repairDiagnostic = async journalName => {
+  const journalPath = join(fixture, journalName)
+  const original = await readFile(journalPath)
   try {
-    const result = await repairJournal({ journalPath: join(fixture, journalName), quarantineRoot: join(fixture, 'quarantine'), now: () => 1 })
+    const result = await repairJournal({ journalPath, quarantineRoot: join(fixture, 'quarantine'), now: () => 1 })
     return {
       diagnostics: result.diagnostics,
-      record_index: result.diagnostics.first_invalid_record,
+      first_invalid_record: result.diagnostics.first_invalid_record,
       byte_offset: result.diagnostics.byte_offset,
       quarantine_path: result.quarantinePath,
+      original_quarantine_path: result.original_quarantine_path,
+      suffix_quarantine_path: result.suffix_quarantine_path,
     }
   } catch (error) {
     return {
-      diagnostics: { type: error.name, code: error.code, ...error.diagnostics },
-      record_index: error.diagnostics.record_index,
+      diagnostics: { ...error.diagnostics, type: error.name, code: error.code },
+      first_invalid_record: error.diagnostics.first_invalid_record,
       byte_offset: error.diagnostics.byte_offset,
       quarantine_path: error.quarantinePath,
     }
+  } finally {
+    await writeFile(journalPath, original)
   }
 }
 const malformedCompleteRecord = await repairDiagnostic('journal-corrupt.jsonl')
