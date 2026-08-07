@@ -1,12 +1,10 @@
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { readEvalCase } from './evalReader.mjs'
+import { isRetrievalEligible } from './knowledgeInventory.mjs'
 
 const tokenize = value => [...new Set(String(value ?? '').toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [])]
-const eligible = record => record.category !== 'system'
-  && record.searchable === true
-  && ['processed', 'approved'].includes(record.status)
-  && record.governable !== true
+const eligible = isRetrievalEligible
 const validate = ({ query, limit }) => {
   if (!String(query ?? '').trim()) throw new Error('Retrieval query is required')
   if (!Number.isInteger(limit) || limit < 1 || limit > 20) throw new Error('Retrieval limit must be an integer from 1 to 20')

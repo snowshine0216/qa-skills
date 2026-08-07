@@ -1,0 +1,29 @@
+import { mkdtemp, readFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { describe, expect, it } from 'vitest'
+import { rebuildReviewState, reduceReviewState } from '../lib/reviewStateProjection.mjs'
+
+const artifact = { artifact_id: 'draft:one', digest: 'sha256:one', status: 'draft' }
+const event = { schema_version: 1, event_id: 'review:1', type: 'review.change-requested', artifact_id: 'draft:one', artifact_digest: 'sha256:one', actor: 'reviewer', created_at: '2026-08-07T00:00:00Z', reason: 'Add evidence.', evidence_refs: ['evidence:1'] }
+
+describe('digest-bound review state projection', () => {
+  it('reduces transitions only and ignores stale digests', () => {
+    expect(reduceReviewState({ artifact, events: [{ ...event, artifact_digest: 'sha256:old' }, { ...event, type: 'feedback.created' }] })).toMatchObject({ projected_status: 'draft', latest_event_id: null })
+    expect(reduceReviewState({ artifact, events: [event] })).toMatchObject({ projected_status: 'changes-requested', latest_event_id: 'review:1' })
+  })
+
+  it('rejects unsupported event schemas', () => {
+    expect(() => reduceReviewState({ artifact, events: [{ ...event, schema_version: 2 }] })).toThrow('Unsupported')
+  })
+
+  it('writes deterministic projection bytes', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'review-state-'))
+    const outputPath = join(root, 'current.json')
+    const first = await rebuildReviewState({ inventory: [artifact], journal: [event], outputPath })
+    const initial = await readFile(outputPath, 'utf8')
+    const second = await rebuildReviewState({ inventory: [artifact], journal: [event], outputPath })
+    expect(await readFile(outputPath, 'utf8')).toBe(initial)
+    expect(second.digest).toBe(first.digest)
+  })
+})
