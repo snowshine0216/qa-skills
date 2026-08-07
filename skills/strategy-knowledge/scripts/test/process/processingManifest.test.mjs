@@ -4,6 +4,8 @@ import {
   createProcessingManifest,
   createProposedOutputManifest,
   createRunId,
+  validateProcessingManifest,
+  validateProposedOutputManifest,
   verifyStagingInput,
 } from '../../lib/process/processingManifest.mjs'
 
@@ -25,9 +27,9 @@ describe('processing manifests', () => {
   })
 
   it('binds proposed output content and source attribution deterministically', () => {
-    const input = { artifact_id: 'proposal:a', artifact_digest: digest('input'), path: 'staging/a.json' }
+    const input = createProcessingManifest({ reviewState: { records: [{ artifact_id: 'proposal:a', artifact_digest: digest('input'), projected_status: 'needs-process', source_path: 'staging/a.json' }] }, journalDigest: 'sha256:journal', workflowId: 'approved-knowledge-v1' })
     const manifest = createProposedOutputManifest({
-      inputManifest: { batch_key: 'sha256:batch', inputs: [input] },
+      inputManifest: input,
       outputs: [{ path: 'domain/a.md', content: 'article', source_artifact_ids: ['proposal:a'] }],
     })
     expect(manifest.outputs).toEqual([{
@@ -38,15 +40,28 @@ describe('processing manifests', () => {
   })
 
   it('rejects output attribution outside the frozen input set and staging byte drift', () => {
-    const input = { artifact_id: 'proposal:a', artifact_digest: digest('input'), path: 'staging/a.json' }
+    const input = createProcessingManifest({ reviewState: { records: [{ artifact_id: 'proposal:a', artifact_digest: digest('input'), projected_status: 'needs-process', source_path: 'staging/a.json' }] }, journalDigest: 'sha256:journal', workflowId: 'approved-knowledge-v1' })
     expect(() => createProposedOutputManifest({
-      inputManifest: { batch_key: 'sha256:batch', inputs: [input] },
+      inputManifest: input,
       outputs: [{ path: 'domain/a.md', content: 'article', source_artifact_ids: ['proposal:other'] }],
     })).toThrow('not in frozen inputs')
-    expect(() => verifyStagingInput(input, Buffer.from('changed'))).toThrow('staging digest changed')
+    expect(() => verifyStagingInput(input.inputs[0], Buffer.from('changed'))).toThrow('staging digest changed')
   })
 
   it('creates unique run identities independently of the stable logical batch', () => {
     expect(createRunId()).not.toBe(createRunId())
+  })
+
+  it('uses source_path and fails closed on persisted manifest tampering', () => {
+    const manifest = createProcessingManifest({ reviewState: { records: [{ artifact_id: 'proposal:a', artifact_digest: digest('a'), projected_status: 'needs-process', source_path: 'staging/a.json' }] }, journalDigest: 'sha256:journal', workflowId: 'approved-knowledge-v1' })
+    expect(manifest.inputs[0]).toMatchObject({ source_path: 'staging/a.json' })
+    expect(() => validateProcessingManifest({ ...manifest, manifest_digest: 'sha256:tampered' })).toThrow('manifest digest')
+  })
+
+  it('fails closed when persisted output content, digest, or attribution differs', () => {
+    const input = createProcessingManifest({ reviewState: { records: [{ artifact_id: 'proposal:a', artifact_digest: digest('a'), projected_status: 'needs-process', source_path: 'staging/a.json' }] }, journalDigest: 'sha256:journal', workflowId: 'approved-knowledge-v1' })
+    const output = createProposedOutputManifest({ inputManifest: input, outputs: [{ path: 'domain/a.md', content: 'article', source_artifact_ids: ['proposal:a'] }] })
+    expect(() => validateProposedOutputManifest({ ...output, outputs: [{ ...output.outputs[0], content: 'changed' }] }, input)).toThrow('output digest')
+    expect(() => validateProposedOutputManifest({ ...output, outputs: [{ ...output.outputs[0], source_artifact_ids: ['proposal:other'] }] }, input)).toThrow('frozen inputs')
   })
 })

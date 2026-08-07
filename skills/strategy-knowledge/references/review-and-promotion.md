@@ -15,12 +15,15 @@
 
 ## Approved knowledge processing
 
-`process-approved` is an explicit operator CLI, not a dashboard action. It takes a
-digest-bound `Needs process` snapshot, persists input and proposed-output manifests
-before writing knowledge, and writes only Published articles. A source becomes
+`process-approved` is an explicit operator CLI, not a dashboard action. `prepare`
+freezes a digest-bound `Needs process` snapshot and emits `processor-prompt.json`.
+An external IDE/LLM creates a versioned processor-output JSON; `apply` persists its
+proposed-output manifest before writing Published articles. `resume` uses the same
+run ID to verify durable artifacts and finish an interrupted run. A source becomes
 Processed only through its durable `processing.completed` event after every attributed
-output digest verifies. Re-run with the same run ID to resume an interrupted batch;
-new approvals are intentionally deferred to a later run.
+output has been fsynced, re-read, and digest-verified. New approvals are intentionally
+deferred to a later run. Exit code `0` means Prepared or Completed, `1` is usage, and
+`3` is invalid external output or durable processing failure.
 
 ## Review checklist
 

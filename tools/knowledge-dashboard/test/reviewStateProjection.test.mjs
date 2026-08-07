@@ -31,4 +31,10 @@ describe('digest-bound review state projection', () => {
     expect(await readFile(outputPath, 'utf8')).toBe(initial)
     expect(second.digest).toBe(first.digest)
   })
+
+  it('preserves the artifact source path for a processor snapshot', async () => {
+    const proposal = { artifact_id: 'proposal:one', digest: 'sha256:one', status: 'staged', path: 'staging/one.json' }
+    const state = await rebuildReviewState({ inventory: [proposal], journal: [{ ...event, type: 'review.approved', artifact_id: proposal.artifact_id, artifact_digest: proposal.digest }] })
+    expect(state.projection[0]).toMatchObject({ source_path: 'staging/one.json', projected_status: 'needs-process' })
+  })
 })

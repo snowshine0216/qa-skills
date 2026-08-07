@@ -10,26 +10,47 @@ const fixture = () => {
   const state = join(root, 'state'); const knowledge = join(root, 'knowledge')
   mkdirSync(join(knowledge, 'staging'), { recursive: true })
   writeFileSync(join(knowledge, 'staging', 'a.json'), 'source-a')
-  writeFileSync(join(root, 'processor.json'), JSON.stringify({ outputs: [{ path: 'domain/a.md', content: '---\nstatus: draft\n---\nA', source_artifact_ids: ['proposal:a'] }] }))
+  const output = join(root, 'processor-output.json')
+  writeFileSync(output, JSON.stringify({ schema_version: 1, outputs: [{ path: 'domain/a.md', content: '---\nstatus: draft\n---\nA', source_artifact_ids: ['proposal:a'] }] }))
   mkdirSync(join(state, 'review-state'), { recursive: true })
-  writeFileSync(join(state, 'review-state', 'current.json'), JSON.stringify({ records: [{ artifact_id: 'proposal:a', artifact_digest: 'sha256:0f9f5ce47831e099e77e295ed8bb627f089efa8672ee6fbdc49eac6f0d7f5275', projected_status: 'needs-process', path: 'staging/a.json' }], journal_digest: 'sha256:journal' }))
-  return { root, state, knowledge }
+  writeFileSync(join(state, 'review-state', 'current.json'), JSON.stringify({ records: [{ artifact_id: 'proposal:a', artifact_digest: 'sha256:0f9f5ce47831e099e77e295ed8bb627f089efa8672ee6fbdc49eac6f0d7f5275', projected_status: 'needs-process', source_path: 'staging/a.json' }] }))
+  return { root, state, knowledge, output }
 }
+const invoke = (item, operation, args = []) => spawnSync('bash', [script, 'process-approved', operation, '--state-root', item.state, '--knowledge-root', item.knowledge, '--repo-root', item.root, '--run-id', 'cli-run', ...args], { encoding: 'utf8' })
 
 describe('process-approved command', () => {
-  it('prints help without state and classifies missing inputs', () => {
-    expect(spawnSync('bash', [script, 'process-approved', '--help'], { encoding: 'utf8' }).status).toBe(0)
-    const result = spawnSync('bash', [script, 'process-approved'], { encoding: 'utf8' })
-    expect(result.status).toBe(1)
-    expect(result.stderr).toContain('--state-root')
+  it('prints production prepare/apply help and classifies invalid use', () => {
+    const help = spawnSync('bash', [script, 'process-approved', '--help'], { encoding: 'utf8' })
+    expect(help.status).toBe(0); expect(help.stdout).toContain('prepare'); expect(help.stdout).toContain('processor-output')
+    expect(spawnSync('bash', [script, 'process-approved'], { encoding: 'utf8' }).status).toBe(1)
   })
-  it('runs a local fixture and prints the durable machine-readable result', () => {
+  it('prepares a frozen prompt without fabricating knowledge', () => {
     const item = fixture()
     try {
-      const result = spawnSync('bash', [script, 'process-approved', '--state-root', item.state, '--knowledge-root', item.knowledge, '--repo-root', item.root, '--processor-fixture', join(item.root, 'processor.json'), '--run-id', 'cli-run'], { encoding: 'utf8' })
-      expect(result.status).toBe(0)
-      expect(JSON.parse(result.stdout)).toMatchObject({ run_id: 'cli-run', status: 'completed' })
+      const result = invoke(item, 'prepare')
+      expect(result.status).toBe(0); expect(JSON.parse(result.stdout)).toMatchObject({ run_id: 'cli-run', status: 'prepared' })
+      expect(readFileSync(join(item.state, 'processing-runs', 'cli-run', 'processor-prompt.json'), 'utf8')).toContain('staging/a.json')
+    } finally { rmSync(item.root, { recursive: true, force: true }) }
+  })
+  it('applies an external output then resumes without duplicate completion', () => {
+    const item = fixture()
+    try {
+      expect(invoke(item, 'prepare').status).toBe(0)
+      expect(invoke(item, 'apply', ['--processor-output', item.output]).status).toBe(0)
+      expect(invoke(item, 'resume').status).toBe(0)
       expect(readFileSync(join(item.knowledge, 'domain', 'a.md'), 'utf8')).toContain('status: published')
+      expect(readFileSync(join(item.state, 'journal', 'events.jsonl'), 'utf8').trim().split('\n')).toHaveLength(1)
+    } finally { rmSync(item.root, { recursive: true, force: true }) }
+  })
+  it('rejects missing or invalid processor output and keeps the fixture alias isolated', () => {
+    const item = fixture()
+    try {
+      expect(invoke(item, 'prepare').status).toBe(0)
+      expect(invoke(item, 'apply').status).toBe(1)
+      writeFileSync(item.output, '{"schema_version":2,"outputs":[]}')
+      expect(invoke(item, 'apply', ['--processor-output', item.output]).status).toBe(3)
+      writeFileSync(item.output, JSON.stringify({ outputs: [{ path: 'domain/a.md', content: '---\nstatus: draft\n---\nA', source_artifact_ids: ['proposal:a'] }] }))
+      expect(invoke(item, 'apply', ['--processor-fixture', item.output]).status).toBe(0)
     } finally { rmSync(item.root, { recursive: true, force: true }) }
   })
 })

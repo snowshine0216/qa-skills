@@ -8,21 +8,33 @@ const stable = value => Array.isArray(value)
     ? `{${Object.keys(value).sort().map(key => `${JSON.stringify(key)}:${stable(value[key])}`).join(',')}}`
     : JSON.stringify(value)
 const digest = value => hash(stable(value))
-const inside = path => typeof path === 'string' && path && !isAbsolute(path) && !relative('.', resolve('.', path)).startsWith('..')
+const confined = path => typeof path === 'string' && path && !isAbsolute(path) && !relative('.', resolve('.', path)).startsWith('..')
 const inputSort = (left, right) => left.artifact_id.localeCompare(right.artifact_id)
-  || left.artifact_digest.localeCompare(right.artifact_digest) || left.path.localeCompare(right.path)
+  || left.artifact_digest.localeCompare(right.artifact_digest) || left.source_path.localeCompare(right.source_path)
+const inputCore = manifest => ({ schema_version: manifest.schema_version, workflow_id: manifest.workflow_id, journal_digest: manifest.journal_digest, inputs: manifest.inputs })
+const outputCore = manifest => ({ schema_version: manifest.schema_version, batch_key: manifest.batch_key, input_manifest_digest: manifest.input_manifest_digest, outputs: manifest.outputs })
+const sourcePath = record => record.source_path ?? record.path
 
 export const contentDigest = bytes => hash(bytes)
 export const createRunId = () => randomUUID()
 
+export const validateProcessingManifest = manifest => {
+  if (manifest?.schema_version !== 1 || !manifest.workflow_id || !manifest.journal_digest || !Array.isArray(manifest.inputs)) throw new Error('processing manifest schema is invalid')
+  const inputs = manifest.inputs.map(input => ({ artifact_id: input.artifact_id, artifact_digest: input.artifact_digest, source_path: sourcePath(input) }))
+  if (inputs.some(input => !input.artifact_id || !input.artifact_digest || !confined(input.source_path))) throw new Error('processing manifest input is invalid')
+  if (inputs.some((input, index) => index && inputSort(inputs[index - 1], input) >= 0)) throw new Error('processing manifest inputs are not sorted')
+  const core = { ...inputCore(manifest), inputs }
+  const expected = digest(core)
+  if (manifest.batch_key !== expected || manifest.manifest_digest !== expected) throw new Error('processing manifest digest is invalid')
+  return Object.freeze({ ...core, batch_key: expected, manifest_digest: expected })
+}
+
 export const createProcessingManifest = ({ reviewState, journalDigest, workflowId }) => {
-  if (!workflowId || !journalDigest) throw new Error('workflow ID and journal digest are required')
   const inputs = (reviewState?.records ?? []).filter(record => record.projected_status === 'needs-process')
-    .map(record => ({ artifact_id: record.artifact_id, artifact_digest: record.artifact_digest, path: record.path }))
-    .sort(inputSort)
-  if (inputs.some(input => !input.artifact_id || !input.artifact_digest || !inside(input.path))) throw new Error('Needs process input is incomplete or escapes staging')
+    .map(record => ({ artifact_id: record.artifact_id, artifact_digest: record.artifact_digest, source_path: sourcePath(record) })).sort(inputSort)
   const core = { schema_version: 1, workflow_id: workflowId, journal_digest: journalDigest, inputs }
-  return Object.freeze({ ...core, batch_key: digest(core), manifest_digest: digest(core) })
+  const value = { ...core, batch_key: digest(core), manifest_digest: digest(core) }
+  return validateProcessingManifest(value)
 }
 
 export const verifyStagingInput = (input, bytes) => {
@@ -30,16 +42,23 @@ export const verifyStagingInput = (input, bytes) => {
   return input
 }
 
-export const createProposedOutputManifest = ({ inputManifest, outputs }) => {
-  const ids = new Set(inputManifest.inputs.map(input => input.artifact_id))
-  const normalized = outputs.map(output => {
-    if (!inside(output.path)) throw new Error('output path escapes knowledge root')
-    const source_artifact_ids = [...new Set(output.source_artifact_ids ?? [])].sort()
-    if (!source_artifact_ids.length || source_artifact_ids.some(id => !ids.has(id))) throw new Error('output attribution is not in frozen inputs')
-    if (typeof output.content !== 'string') throw new Error('output content is required')
-    return { path: output.path, digest: contentDigest(output.content), content: output.content, source_artifact_ids }
-  }).sort((left, right) => left.path.localeCompare(right.path))
-  if (new Set(normalized.map(output => output.path)).size !== normalized.length) throw new Error('output paths must be unique')
-  const core = { schema_version: 1, batch_key: inputManifest.batch_key, input_manifest_digest: inputManifest.manifest_digest, outputs: normalized }
+export const validateProposedOutputManifest = (manifest, inputManifest) => {
+  const input = validateProcessingManifest(inputManifest)
+  if (manifest?.schema_version !== 1 || manifest.batch_key !== input.batch_key || manifest.input_manifest_digest !== input.manifest_digest || !Array.isArray(manifest.outputs)) throw new Error('proposed output manifest schema is invalid')
+  const ids = new Set(input.inputs.map(item => item.artifact_id))
+  const outputs = manifest.outputs.map(output => ({ path: output.path, digest: output.digest, content: output.content, source_artifact_ids: [...new Set(output.source_artifact_ids ?? [])].sort() }))
+  if (outputs.some(output => !confined(output.path) || typeof output.content !== 'string' || output.digest !== contentDigest(output.content))) throw new Error('proposed output digest is invalid')
+  if (outputs.some(output => !output.source_artifact_ids.length || output.source_artifact_ids.some(id => !ids.has(id)))) throw new Error('output attribution is not in frozen inputs')
+  if (new Set(outputs.map(output => output.path)).size !== outputs.length) throw new Error('output paths must be unique')
+  const core = { ...outputCore(manifest), outputs }
+  if (manifest.manifest_digest !== digest(core)) throw new Error('proposed output manifest digest is invalid')
   return Object.freeze({ ...core, manifest_digest: digest(core) })
+}
+
+export const createProposedOutputManifest = ({ inputManifest, outputs }) => {
+  const input = validateProcessingManifest(inputManifest)
+  const normalized = outputs.map(output => ({ ...output, digest: contentDigest(output.content), source_artifact_ids: [...new Set(output.source_artifact_ids ?? [])].sort() }))
+    .sort((left, right) => left.path.localeCompare(right.path))
+  const core = { schema_version: 1, batch_key: input.batch_key, input_manifest_digest: input.manifest_digest, outputs: normalized }
+  return validateProposedOutputManifest({ ...core, manifest_digest: digest(core) }, input)
 }

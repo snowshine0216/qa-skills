@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { createProcessingWorkflow } from '../../lib/process/processingWorkflow.mjs'
+import { rebuildReviewState } from '../../../../../tools/knowledge-dashboard/lib/reviewStateProjection.mjs'
 
 const digest = value => `sha256:${createHash('sha256').update(value).digest('hex')}`
 const setup = () => {
@@ -88,6 +89,50 @@ describe('approved knowledge processor', () => {
       await expect(second.run({ repoRoot: fixture.root, processorId: 'operator', runId: 'run-lock-b' })).rejects.toThrow('Approved knowledge processor is busy')
       release()
       await active
+    } finally { rmSync(fixture.root, { recursive: true, force: true }) }
+  })
+
+  it('selects an exact staging path from a real rebuilt review projection', async () => {
+    const fixture = setup()
+    try {
+      const artifact = { artifact_id: 'proposal:a', digest: digest('source-a'), status: 'staged', path: 'staging/a.json' }
+      const review = await rebuildReviewState({ inventory: [artifact], journal: [{ schema_version: 1, event_id: 'approved', type: 'review.approved', artifact_id: artifact.artifact_id, artifact_digest: artifact.digest, actor: 'reviewer', comment: 'Approved.', status: 'needs-process' }] })
+      const workflow = createProcessingWorkflow({ ...fixture, readReviewState: async () => ({ records: review.projection, journal_digest: review.digest }) })
+      await workflow.run({ repoRoot: fixture.root, processorId: 'operator', runId: 'real-projection' })
+      expect(JSON.parse(readFileSync(join(fixture.stateRoot, 'processing-runs', 'real-projection', 'input-manifest.json'))).inputs).toEqual([expect.objectContaining({ source_path: 'staging/a.json' })])
+    } finally { rmSync(fixture.root, { recursive: true, force: true }) }
+  })
+
+  it('fsyncs the output directory before completion evidence', async () => {
+    const fixture = setup()
+    try {
+      const order = []
+      const workflow = createProcessingWorkflow({ ...fixture, hooks: {
+        afterDirectorySync: async ({ label }) => order.push(label),
+        beforeCompletion: async () => order.push('completion'),
+      } })
+      await workflow.run({ repoRoot: fixture.root, processorId: 'operator', runId: 'durable-order' })
+      expect(order).toContain('output')
+      expect(order.indexOf('output')).toBeLessThan(order.indexOf('completion'))
+    } finally { rmSync(fixture.root, { recursive: true, force: true }) }
+  })
+
+  it('fails closed for tampered persisted input or output manifests without completion events', async () => {
+    const fixture = setup()
+    try {
+      const workflow = createProcessingWorkflow(fixture)
+      await workflow.prepare({ repoRoot: fixture.root, processorId: 'operator', runId: 'tampered-input' })
+      const inputPath = join(fixture.stateRoot, 'processing-runs', 'tampered-input', 'input-manifest.json')
+      writeFileSync(inputPath, readFileSync(inputPath, 'utf8').replace('sha256:', 'sha256:tampered'))
+      await expect(workflow.apply({ repoRoot: fixture.root, processorId: 'operator', runId: 'tampered-input', processorOutput: { schema_version: 1, outputs: [] } })).rejects.toThrow('manifest digest')
+      expect(events(fixture.root)).toEqual([])
+
+      const interrupted = createProcessingWorkflow({ ...fixture, hooks: { afterOutputWrite: async () => { throw new Error('interrupt') } } })
+      await expect(interrupted.run({ repoRoot: fixture.root, processorId: 'operator', runId: 'tampered-output' })).rejects.toThrow('interrupt')
+      const outputPath = join(fixture.stateRoot, 'processing-runs', 'tampered-output', 'proposed-output-manifest.json')
+      writeFileSync(outputPath, readFileSync(outputPath, 'utf8').replace('status: published', 'status: corrupted'))
+      await expect(workflow.apply({ repoRoot: fixture.root, processorId: 'operator', runId: 'tampered-output', processorOutput: { schema_version: 1, outputs: [] } })).rejects.toThrow('output digest')
+      expect(events(fixture.root)).toEqual([])
     } finally { rmSync(fixture.root, { recursive: true, force: true }) }
   })
 })

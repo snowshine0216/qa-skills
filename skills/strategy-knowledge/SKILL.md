@@ -134,14 +134,17 @@ evaluation root never blocks inventory or review. Use `--port N` only to change
 the localhost port. The complete operator guide is
 [`tools/knowledge-dashboard/README.md`](../../tools/knowledge-dashboard/README.md).
 
-### `process-approved --state-root <dir> --knowledge-root <dir> --repo-root <dir> --processor-fixture <json> [--run-id <id>]`
+### `process-approved prepare|apply|resume`
 
-Run the operator-owned approved-knowledge consolidator. It freezes the current
-`Needs process` projection before invoking the supplied local processor fixture,
-then writes only `status: published` outputs and machine completion evidence.
-The dashboard has no processor trigger and never calls an LLM. Reuse `--run-id`
-after an interruption to verify durable outputs and resume without duplicate
-completion events.
+The operator-owned processor is explicitly two phase. `prepare --state-root <dir>
+--knowledge-root <dir> --repo-root <dir> [--run-id <id>]` freezes the current Needs
+process inputs and writes the durable input manifest plus `processor-prompt.json`.
+Give that prompt to an external IDE/LLM and save its versioned result as JSON. Then
+run `apply` with the same roots, `--run-id`, and `--processor-output <json>`.
+`resume` re-verifies an already persisted output manifest and may accept the output
+file when it was not persisted yet. No command invokes an LLM or exposes a dashboard
+trigger. Exit code `0` means Prepared or Completed, `1` is invalid command usage,
+and `3` is invalid external output or a durable processing failure.
 
 ### `evaluate-corpus --offline [--suite all|phase0|phase45|golden] [--output <dir>]`
 

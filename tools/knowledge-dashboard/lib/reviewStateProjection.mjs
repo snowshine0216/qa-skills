@@ -22,6 +22,7 @@ export const reduceReviewState = ({ artifact, events = [] }) => {
     actor: event.actor ?? null, updated_at: event.created_at ?? event.updated_at ?? null,
     evidence_refs: Object.freeze([...(event.evidence_refs ?? [])]),
   }), { artifact_id: artifact.artifact_id, artifact_digest: artifact.digest ?? artifact.artifact_digest,
+    source_path: artifact.path ?? null,
     base_status: base, projected_status: base, latest_event_id: null, latest_action: null,
     comment: null, actor: null, updated_at: null, evidence_refs: Object.freeze([]) })
   return Object.freeze(state)
