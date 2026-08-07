@@ -3,7 +3,7 @@ import { dirname, join } from 'node:path'
 import { preflightDurableJsonl, readDurableJsonl } from './durableJsonl.mjs'
 import { validateJourneyEvents } from './journeyJournal.mjs'
 
-const boundary = bytes => ({ first_invalid_record: bytes.lastIndexOf(0x0a) + 1, boundary: 'unterminated-tail' })
+const boundary = bytes => ({ first_invalid_record: completeRows(bytes).length, byte_offset: bytes.lastIndexOf(0x0a) + 1, boundary: 'unterminated-tail' })
 const completeRows = bytes => bytes.subarray(0, bytes.lastIndexOf(0x0a) + 1).toString('utf8').trimEnd().split('\n').filter(Boolean)
 const inspectCommitted = bytes => {
   const rows = completeRows(bytes)

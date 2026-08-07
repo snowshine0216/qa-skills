@@ -79,6 +79,7 @@ export function createJourneyJournal(root, { now = () => new Date().toISOString(
       reason: input.reason ?? null, review_status: input.status ?? null,
     }
     const event = { ...payload, event_hash: hash(payload) }
+    validateReviewEvent(event)
     await appendDurableJsonl(eventPath(root), event, {
       ...durableHooks, safeRoot: root, assertFence: assertOwned,
     })

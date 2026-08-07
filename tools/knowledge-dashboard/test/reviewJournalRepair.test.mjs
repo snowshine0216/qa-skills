@@ -15,12 +15,13 @@ describe('review journal repair', () => {
     expect(result.mode).toBe('quarantined-tail')
     expect(await readFile(result.quarantinePath, 'utf8')).toBe('{"event_id":"torn"')
     expect(await readFile(journalPath, 'utf8')).toContain('feedback.created')
+    expect(result.diagnostics).toMatchObject({ first_invalid_record: 1, byte_offset: expect.any(Number) })
   })
 
   it('fails closed for a malformed committed record', async () => {
     const root = await mkdtemp(join(tmpdir(), 'review-repair-'))
     const journalPath = join(root, 'events.jsonl')
     await writeFile(journalPath, '{bad}\n')
-    await expect(repairJournal({ journalPath, quarantineRoot: join(root, 'quarantine') })).rejects.toThrow('failed closed')
+    await expect(repairJournal({ journalPath, quarantineRoot: join(root, 'quarantine') })).rejects.toMatchObject({ diagnostics: { record_index: 0, byte_offset: 0 } })
   })
 })

@@ -45,4 +45,14 @@ describe('review decision service', () => {
     await service.list()
     expect(journal.append).toHaveBeenCalledTimes(1)
   })
+
+  it('rebuilds the persisted projection immediately after an artifact transition', async () => {
+    const artifact = { artifact_id: 'proposal:1', digest: 'sha256:one', title: 'Proposal', status: 'needs-review', kind: 'staging-proposal', governable: true }
+    const event = { event_id: 'review:1', type: 'review.approved', artifact_id: artifact.artifact_id, artifact_digest: artifact.digest }
+    const rebuildProjection = vi.fn(async () => ({ projection: [{ artifact_id: artifact.artifact_id, artifact_digest: artifact.digest, projected_status: 'published' }] }))
+    const service = createReviewDecisionService({ journal: { read: async () => [], append: async () => event }, artifactReader: { inventoryPreview: async () => artifact }, rebuildProjection })
+    const result = await service.reviewArtifact(artifact.artifact_id, { action: 'approve', expected_digest: artifact.digest, reviewer: 'qa' })
+    expect(rebuildProjection).toHaveBeenCalledTimes(2)
+    expect(result.review).toMatchObject({ status: 'published', projected: { artifact_id: artifact.artifact_id } })
+  })
 })

@@ -44,7 +44,9 @@ export function createReviewDecisionService({ bundleReader, artifactReader, jour
           : transition.type === 'review.change-requested' ? `Requested changes to ${artifact.title}: ${transition.reason}`
             : `Retracted change request for ${artifact.title}`,
     })
-    return { event, review: deriveReviewState({ artifact, events: [...events, event] }) }
+    const projection = rebuildProjection ? await rebuildProjection() : null
+    const projected = projection?.projection.find(item => item.artifact_id === artifactId && item.artifact_digest === artifact.digest)
+    return { event, review: projected ? { ...deriveReviewState({ artifact, events: [...events, event] }), status: projected.projected_status, projected } : deriveReviewState({ artifact, events: [...events, event] }) }
   }
   return { decide, list, artifactState, reviewArtifact }
 }
