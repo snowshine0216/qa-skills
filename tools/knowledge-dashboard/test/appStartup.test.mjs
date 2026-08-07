@@ -5,6 +5,10 @@ const apiFixture = ({ summary = { roots: { knowledge_display_root: 'knowledge/' 
   summary: async () => summary,
   releases: async () => releases,
   artifacts: async () => ({ artifacts: [{ artifact_id: 'article-1', title: 'Inventory article', category: 'domain', status: 'processed', updated_at: '2026-08-06' }] }),
+  preview: async () => ({ artifact_id: 'article-1', digest: 'sha256:article-1', version: 1, status: 'needs-review', title: 'Inventory article', review: { status: 'needs-review' } }),
+  reviewArtifact: async () => ({ event: { event_id: 'review-1' } }),
+  promoteArtifact: async () => ({ event: { event_id: 'promotion-1' } }),
+  artifactFeedback: async () => ({ event: { event_id: 'feedback-1' } }),
   evalRuns: async () => ({ runs: [], state: 'not-run', diagnostics: [] }),
   evaluationJobs: async () => ({ jobs: [] }),
   evaluationSuites: async () => ({ suites: [], cases: [] }),
@@ -117,5 +121,31 @@ describe('dashboard startup', () => {
     await vi.waitFor(() => expect(document.querySelector('#knowledge-ops-console')?.textContent).toContain('Review Center'))
     expect(document.querySelector('[data-action="review-center-tab"]')).not.toBeNull()
     expect(document.querySelector('#main')?.dataset.viewPanel).toBe('review-center')
+  })
+
+  it('keeps a submitting Review Center dialog open when Escape is pressed', async () => {
+    window.location.hash = '#/review-center'
+    let completeReview
+    const api = apiFixture()
+    api.reviewArtifact = vi.fn(() => new Promise(resolve => { completeReview = resolve }))
+    window.scrollTo = vi.fn()
+    await loadApp(api)
+
+    await vi.waitFor(() => expect(document.querySelector('[data-review-action="approve"]')).not.toBeNull())
+    document.querySelector('[data-review-action="approve"]').click()
+    await vi.waitFor(() => expect(document.querySelector('#review-action-comment')).not.toBeNull())
+    const comment = document.querySelector('#review-action-comment')
+    comment.value = 'Approved after source review.'
+    comment.dispatchEvent(new Event('input', { bubbles: true }))
+    await vi.waitFor(() => expect(document.querySelector('[data-action="confirm-review-action"]')?.disabled).toBe(false))
+    document.querySelector('[data-action="confirm-review-action"]').click()
+    await vi.waitFor(() => expect(document.querySelector('#review-action-comment')?.disabled).toBe(true))
+
+    document.querySelector('#review-action-comment').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+
+    expect(document.querySelector('[role="dialog"]')).not.toBeNull()
+    expect(document.querySelector('#review-action-comment')?.disabled).toBe(true)
+    completeReview({ event: { event_id: 'review-1' } })
+    await vi.waitFor(() => expect(document.querySelector('[role="dialog"]')).toBeNull())
   })
 })

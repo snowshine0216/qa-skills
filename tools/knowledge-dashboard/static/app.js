@@ -318,7 +318,12 @@ document.addEventListener('keydown', event => {
     tabs[index]?.focus()
     return
   }
-  if (event.key === 'Escape' && state.modalStack.length) { event.preventDefault(); dismissModal(); return }
+  if (event.key === 'Escape' && state.modalStack.length) {
+    event.preventDefault()
+    if (state.modalStack.at(-1)?.id === 'review-action') reviewCenterController.closeDialog()
+    else dismissModal()
+    return
+  }
   if (isInventorySearchShortcut(event) && !state.modalStack.length) { event.preventDefault(); focusInventorySearch() }
 })
 

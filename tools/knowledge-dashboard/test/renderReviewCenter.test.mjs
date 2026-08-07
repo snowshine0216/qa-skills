@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { renderModal } from '../static/renderModal.js'
 import { reviewCenter } from '../static/renderReviewCenter.js'
 
 const state = {
@@ -29,5 +30,20 @@ describe('Review Center rendering', () => {
     expect(html).toContain('review-center-card')
     expect(html).toContain('id="review-action-approve-70-72-6f-70-6f-73-61-6c-3a-3c-6f-6e-65-3e"')
     expect(html).not.toContain('Source <proposal>')
+  })
+
+  it('uses one action status region and locks every action control while submitting', () => {
+    const html = renderModal({ modalStack: [{
+      id: 'review-action', action: 'approve', artifact: { artifact_id: 'proposal:one', digest: 'sha256:one', title: 'Proposal one' },
+      resulting_status: 'Needs process', comment: 'Ready to submit.', error: 'Artifact status is stale', submitting: true,
+    }] })
+
+    expect(html.match(/role="status"/g)).toHaveLength(1)
+    expect(html).not.toContain('role="alert"')
+    expect(html).toContain('Artifact status is stale')
+    expect(html).toContain('id="review-action-comment" aria-invalid="true" aria-describedby="review-action-message" disabled')
+    expect(html).toContain('data-action="close-review-action" aria-label="Close confirmation" disabled')
+    expect(html).toContain('data-action="close-review-action" disabled')
+    expect(html).toContain('data-action="confirm-review-action" disabled')
   })
 })

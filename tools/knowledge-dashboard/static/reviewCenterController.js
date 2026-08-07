@@ -26,9 +26,13 @@ export const createReviewCenterController = ({
   const commit = next => { setState(next); draw() }
   const dialog = () => getState().modalStack.at(-1)
   const focus = id => document.getElementById(id)?.focus({ preventScroll: true })
+  const ownsSubmission = modal => {
+    const current = dialog()
+    return current?.id === 'review-action' && current.requestId === modal.requestId && current.submitting
+  }
   const closeDialog = () => {
     const modal = dialog()
-    if (modal?.id !== 'review-action') return
+    if (modal?.id !== 'review-action' || modal.submitting) return
     commit(closeTopModal(getState()))
     deactivateModal()
     focus(modal.triggerId)
@@ -47,7 +51,7 @@ export const createReviewCenterController = ({
   }
   const updateComment = comment => {
     const current = dialog()
-    if (current?.id === 'review-action') commit(patchTop(getState(), { comment, error: '' }))
+    if (current?.id === 'review-action' && !current.submitting) commit(patchTop(getState(), { comment, error: '' }))
   }
   const mutation = modal => modal.action === 'feedback'
     ? api.artifactFeedback(feedbackRequest({ artifact: modal.artifact, comment: modal.comment, requestId: modal.requestId }))
@@ -57,16 +61,20 @@ export const createReviewCenterController = ({
   const confirmAction = async () => {
     const modal = dialog()
     if (modal?.id !== 'review-action') return
+    if (modal.submitting) return
     if (!modal.comment.trim()) { commit(patchTop(getState(), { error: 'A comment is required.', submitting: false })); focus('review-action-comment'); return }
     commit(patchTop(getState(), { error: '', submitting: true }))
     try {
       await mutation(modal)
+      if (!ownsSubmission(modal)) return
       const responses = await Promise.all([api.artifacts(), api.reviewCenter(), api.feedback(), api.journey(), api.summary()])
+      if (!ownsSubmission(modal)) return
       const triggerId = modal.triggerId
       commit(closeTopModal(refreshState(getState(), responses)))
       deactivateModal()
       focus(triggerId)
     } catch (error) {
+      if (!ownsSubmission(modal)) return
       commit(patchTop(getState(), { error: errorText(error), submitting: false }))
       focus('review-action-comment')
     }
