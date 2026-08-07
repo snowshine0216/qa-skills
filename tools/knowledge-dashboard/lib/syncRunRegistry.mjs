@@ -2,7 +2,7 @@ import { createAttemptId, createRunId } from '../../../skills/strategy-knowledge
 import { createSyncOperationLock } from './syncOperationLock.mjs'
 import { createSyncRunStore } from './syncRunStore.mjs'
 import { codePointCompare, compareRelease, normalizeDiscoveredTargets, selectSyncTargets } from './syncTargets.mjs'
-import { aggregateTargetStatus, classifySyncRun, isTerminalTarget } from './syncRunViewModel.mjs'
+import { aggregateTargetStatus, classifiedTargetResults, classifySyncRun, isTerminalTarget } from './syncRunViewModel.mjs'
 
 const active = new Set(['queued', 'running'])
 const error = (code, message) => Object.assign(new Error(message), { code })
@@ -14,7 +14,7 @@ const attemptFor = (run, mode, keys, at) => ({ ...run, status: 'queued', error: 
 const discoveryError = caught => caught.code ? caught : Object.assign(new Error(caught.message), { code: 'SYNC_DISCOVERY_FAILED' })
 const completedStates = new Set(['awaiting-review', 'partial', 'failed', 'interrupted'])
 const latestTargetStates = runs => runs.reduce((states, run) => {
-  for (const result of run.target_results ?? []) if (!states.has(result.target_key) && completedStates.has(result.status)) states.set(result.target_key, result.status)
+  for (const result of classifiedTargetResults(run)) if (!states.has(result.target_key) && completedStates.has(result.status)) states.set(result.target_key, result.status)
   return states
 }, new Map())
 const mergeResults = (run, results) => {
@@ -63,12 +63,16 @@ const withTargetResults = (run, target_results) => ({
   ...run, target_results, completed_targets: target_results.filter(isTerminalTarget).length,
   total_targets: run.targets.length, ...aggregateFields(target_results),
 })
+const interruptedResults = (run, target, caught) => mergeResults(run, target ? [targetResult(target, {
+  status: 'interrupted', diagnosis: caught.message, retry_eligible: true, resume_eligible: true,
+})] : []).map(result => result.status === 'queued' ? { ...result, resume_eligible: true } : result)
 const createExecute = ({ boundary, now, persist, store }) => async (run, keys, lease) => {
+  let target
   try {
     let current = await store.get(run.run_id)
     current = await persist({ ...current, status: 'running', updated_at: timestamp(now) }, 'attempt-started')
     const results = []
-    for (const target of current.targets.filter(item => keys.includes(item.target_key))) {
+    for (target of current.targets.filter(item => keys.includes(item.target_key))) {
       const update = progressUpdater({ now, persist, store, runId: run.run_id })
       const result = targetResult(target, await boundary.start({ ...target, run_id: current.run_id, mode: current.attempts.at(-1).mode, runDir: `${store.syncRoot}/runs/${current.run_id}/targets/${target.target_key}`, operationLease: lease, update }))
       results.push(result)
@@ -83,7 +87,9 @@ const createExecute = ({ boundary, now, persist, store }) => async (run, keys, l
     await persist(updateAttempt({ ...withTargetResults(current, target_results), status, phases: current.phases.map(phase => phase.status === 'running' ? { ...phase, status: 'complete' } : phase) }, status, timestamp(now)), 'attempt-finished')
   } catch (caught) {
     await lease.release().catch(() => {})
-    await persist(updateAttempt(await store.get(run.run_id), 'interrupted', timestamp(now), caught.message), 'attempt-failed')
+    const current = await store.get(run.run_id)
+    const target_results = interruptedResults(current, target, caught)
+    await persist(updateAttempt({ ...withTargetResults(current, target_results), status: 'interrupted' }, 'interrupted', timestamp(now), caught.message), 'attempt-failed')
   }
 }
 const createTracker = () => {
@@ -105,8 +111,8 @@ const createStartScope = ({ execute, identity, lock, now, persist, scanAll, stor
   } catch (caught) { await lease.release().catch(() => {}); throw discoveryError(caught) }
 }
 const eligibleKeys = (run, mode) => {
-  const interrupted = run.status === 'interrupted' || run.target_results.some(result => result.status === 'interrupted')
-  return run.target_results.filter(result => mode === 'resume' ? interrupted && result.resume_eligible : result.retry_eligible && ['partial', 'failed', 'interrupted'].includes(result.status)).map(result => result.target_key)
+  const recovery = classifySyncRun(run).recovery
+  return mode === 'resume' ? recovery.resume_target_keys : recovery.retry_target_keys
 }
 const createRestart = ({ execute, lock, now, persist, store, track }) => async (runId, mode) => {
   const run = await store.get(runId)

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createSyncRunRegistry } from '../lib/syncRunRegistry.mjs'
@@ -7,6 +7,17 @@ import { createSyncRunRegistry } from '../lib/syncRunRegistry.mjs'
 const roots = []; const fresh = () => { const outputRoot = mkdtempSync(join(tmpdir(), 'sync-scope-')); roots.push(outputRoot); return { outputRoot, syncRoot: join(outputRoot, 'sync') } }
 afterEach(() => roots.splice(0).forEach(root => rmSync(root, { recursive: true, force: true })))
 const configured = [{ source_id: 'source-a', release: '26.08' }, { source_id: 'source-b', release: '26.08' }, { source_id: 'source-a', release: '26.07' }]
+const writeRun = (root, run) => {
+  const directory = join(root.syncRoot, 'runs', run.run_id)
+  mkdirSync(directory, { recursive: true })
+  writeFileSync(join(directory, 'run.json'), JSON.stringify(run))
+}
+const legacyRun = ({ run_id, status, created_at }) => ({ run_id, source_id: 'source-a', release: '26.08', status, created_at, updated_at: created_at })
+const currentRun = ({ run_id, status, created_at }) => ({
+  run_id, scope: 'release', selected_release: '26.08', status, created_at, updated_at: created_at,
+  targets: [{ source_id: 'source-a', release: '26.08', target_key: 'source-a::26.08' }],
+  target_results: [{ source_id: 'source-a', release: '26.08', target_key: 'source-a::26.08', status }],
+})
 
 describe('scoped sync', () => {
   it('discovers a deterministic release catalogue without a write', async () => {
@@ -56,6 +67,22 @@ describe('scoped sync', () => {
       ['sync-scan-20260804T000000123Z-11111111', 'awaiting-review'],
     ])
     expect((await registry.scanAll()).items[0].state).toBe('changed')
+  })
+
+  it('uses classified legacy concrete releases and newest completed legacy/current outcomes for scan state', async () => {
+    const row = configured.slice(0, 1)
+    const firstRoot = fresh()
+    const first = await createSyncRunRegistry({ roots: firstRoot, configured: row, adapter: { discover: async () => row, start: vi.fn() } })
+    writeRun(firstRoot, legacyRun({ run_id: 'legacy-success', status: 'awaiting-review', created_at: '2026-08-04T00:00:00.000Z' }))
+    expect((await first.scanAll()).items[0].state).toBe('unchanged')
+
+    for (const older of [legacyRun, currentRun]) for (const newer of [legacyRun, currentRun]) {
+      const root = fresh()
+      const registry = await createSyncRunRegistry({ roots: root, configured: row, adapter: { discover: async () => row, start: vi.fn() } })
+      writeRun(root, older({ run_id: `older-${older === legacyRun ? 'legacy' : 'current'}`, status: 'awaiting-review', created_at: '2026-08-04T00:00:00.000Z' }))
+      writeRun(root, newer({ run_id: `newer-${newer === legacyRun ? 'legacy' : 'current'}`, status: 'partial', created_at: '2026-08-04T00:00:01.000Z' }))
+      expect((await registry.scanAll()).items[0].state).toBe('changed')
+    }
   })
 
   it('retains target result evidence and monotonic phase events in the parent aggregate', async () => {
