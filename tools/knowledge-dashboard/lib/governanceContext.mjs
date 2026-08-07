@@ -28,11 +28,11 @@ export async function createGovernanceContext({ roots, artifactReader }) {
     seedPath: join(roots.knowledgeRoot, 'glossary', 'company-abbreviations.json'),
     journal, candidateMatches,
   })
-  const bundles = createReviewBundleReader({ artifactReader, glossaryStore: glossary })
-  const decisions = createReviewDecisionService({ bundleReader: bundles, artifactReader, journal })
   const rebuild = async () => {
     await journal.preflight()
     return rebuildReviewState({ inventory: normalizeInventory(await artifactReader.inventory()), journal: await journal.read(), outputPath: join(roots.reviewStateRoot, 'current.json') })
   }
+  const bundles = createReviewBundleReader({ artifactReader, glossaryStore: glossary })
+  const decisions = createReviewDecisionService({ bundleReader: bundles, artifactReader, journal, rebuildProjection: rebuild })
   return { journal, glossary, bundles, decisions, rebuildReviewState: rebuild, syncJournal: syncJournal(journal) }
 }

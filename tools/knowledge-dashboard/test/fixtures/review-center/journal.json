@@ -1,0 +1,1 @@
+[{"schema_version":1,"event_id":"review:one","type":"review.change-requested","status":"changes-requested","artifact_id":"proposal:one","artifact_digest":"sha256:one","actor":"reviewer","comment":"Add evidence.","evidence_refs":[]}]

@@ -21,6 +21,11 @@ export const deriveReviewState = ({ artifact, events }) => {
   return Object.freeze({ status, governable, active_change_request: request, available_actions: Object.freeze(available_actions) })
 }
 
+export const deriveReviewStateFromProjection = ({ artifact, projection }) => {
+  const state = projection.find(item => item.artifact_id === artifact.artifact_id && item.artifact_digest === artifact.digest)
+  return state ? Object.freeze({ ...deriveReviewState({ artifact, events: [] }), status: state.projected_status, projected: state }) : deriveReviewState({ artifact, events: [] })
+}
+
 const requireGovernable = ({ artifact, current }) => {
   if (!current.governable || !current.available_actions.length) throw new Error(`Artifact "${artifact.artifact_id}" cannot be governed`)
 }

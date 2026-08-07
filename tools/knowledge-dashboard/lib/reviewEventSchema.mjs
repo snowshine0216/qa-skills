@@ -9,7 +9,7 @@ export const validateReviewEvent = event => {
   if (!SUPPORTED.includes(event.schema_version)) throw new Error(`Unsupported review event schema version: ${event.schema_version}`)
   if (!event.event_id || !event.type) throw new Error('Review event identity is required')
   if (isTransitionEvent(event)) {
-    if (!event.actor || !(event.comment ?? event.reason) || !event.artifact_id || !event.artifact_digest || !event.status) throw new Error('Human transition requires actor, comment, artifact, digest, and status')
+    if (!event.actor || !(event.comment ?? event.reason) || !event.artifact_id || !event.artifact_digest || !(event.status ?? event.review_status)) throw new Error('Human transition requires actor, comment, artifact, digest, and status')
   }
   if (event.type === 'processing.completed' && (!event.run_id || !(event.output_evidence ?? event.evidence_refs)?.length || event.comment)) {
     throw new Error('Machine processing.completed requires run and output evidence without human comment')

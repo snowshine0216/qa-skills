@@ -7,6 +7,7 @@ import {
   syncExistingDurableJsonl,
 } from './durableJsonl.mjs'
 import { createProcessMutex } from '../../../lib/processMutex.mjs'
+import { validateReviewEvent } from './reviewEventSchema.mjs'
 
 const stable = value => Array.isArray(value)
   ? `[${value.map(stable).join(',')}]`
@@ -18,13 +19,13 @@ const eventPath = root => join(root, 'events.jsonl')
 const loadRows = async root => {
   return readDurableJsonl(eventPath(root), { safeRoot: root })
 }
-const validateChain = events => {
+export const validateJourneyEvents = events => {
   events.forEach((event, index) => {
     const { event_hash: actual, ...payload } = event
     const previous = index === 0 ? null : events[index - 1].event_hash
-    if (payload.previous_hash !== previous || actual !== hash(payload)) throw new Error(`Journey hash chain is invalid at ${event.event_id ?? index}`)
+    if (payload.previous_hash !== previous || actual !== hash(payload)) throw Object.assign(new Error(`Journey hash chain is invalid at ${event.event_id ?? index}`), { record_index: index })
   })
-  return events
+  return events.map(validateReviewEvent)
 }
 const matches = (event, filters) => Object.entries(filters).every(([key, value]) => !value || event[key] === value)
 const previewDuplicate = (events, input) => input.type === 'artifact.previewed'
@@ -47,13 +48,13 @@ export function createJourneyJournal(root, { now = () => new Date().toISOString(
   const mutex = createProcessMutex(root, 'journey', {
     now, operationType: 'journey.append', busyLabel: 'Journey journal', ...lockOptions,
   })
-  const read = async (filters = {}) => validateChain(await loadRows(root)).filter(event => matches(event, filters))
-  const preflight = () => mutex.run(async () => validateChain(await preflightDurableJsonl(
+  const read = async (filters = {}) => validateJourneyEvents(await loadRows(root)).filter(event => matches(event, filters))
+  const preflight = () => mutex.run(async () => validateJourneyEvents(await preflightDurableJsonl(
     eventPath(root), { safeRoot: root },
   )))
   const append = input => mutex.run(async ({ assertOwned }) => {
     if (!input.type || !input.actor || !input.summary) throw new Error('Journey type, actor, and summary are required')
-    const events = validateChain(await loadRows(root))
+    const events = validateJourneyEvents(await loadRows(root))
     const stableDuplicate = input.event_id ? events.find(event => event.event_id === input.event_id) : null
     if (stableDuplicate && !sameEffect(stableDuplicate, input)) throw new Error('Journey event ID conflict')
     if (stableDuplicate) {
@@ -70,7 +71,7 @@ export function createJourneyJournal(root, { now = () => new Date().toISOString(
       return { ...duplicate, deduplicated: true }
     }
     const payload = {
-      schema_version: 1, event_id: input.event_id ?? `journey:${randomUUID()}`, previous_hash: events.at(-1)?.event_hash ?? null,
+      schema_version: input.schema_version ?? 1, event_id: input.event_id ?? `journey:${randomUUID()}`, previous_hash: events.at(-1)?.event_hash ?? null,
       created_at: now(), type: input.type, actor: input.actor, summary: input.summary,
       run_id: input.run_id ?? null, attempt_id: input.attempt_id ?? null,
       artifact_id: input.artifact_id ?? input.bundle_id ?? null, artifact_digest: input.artifact_digest ?? null,

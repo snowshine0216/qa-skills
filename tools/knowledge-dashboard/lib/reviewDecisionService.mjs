@@ -1,7 +1,7 @@
 import { validateBundleDecision } from './reviewBundles.mjs'
 import { deriveReviewState, validateReviewTransition } from './reviewLifecycle.mjs'
 
-export function createReviewDecisionService({ bundleReader, artifactReader, journal }) {
+export function createReviewDecisionService({ bundleReader, artifactReader, journal, rebuildProjection }) {
   const isBundleId = value => /^(domain|operational|cross-functional|xmind-waiver|golden):/.test(value ?? '')
   const decide = async (bundleId, input) => {
     const bundle = await bundleReader.get(bundleId)
@@ -29,7 +29,9 @@ export function createReviewDecisionService({ bundleReader, artifactReader, jour
   const artifactState = async artifactId => {
     const artifact = await artifactReader.inventoryPreview(artifactId)
     const events = (await journal.read()).filter(event => event.artifact_id === artifactId && event.type.startsWith('review.'))
-    return { artifact, events, review: deriveReviewState({ artifact, events }) }
+    const projection = rebuildProjection ? await rebuildProjection() : null
+    const projected = projection?.projection.find(item => item.artifact_id === artifactId && item.artifact_digest === artifact.digest)
+    return { artifact, events, review: projected ? { ...deriveReviewState({ artifact, events }), status: projected.projected_status, projected } : deriveReviewState({ artifact, events }) }
   }
   const reviewArtifact = async (artifactId, input) => {
     const { artifact, events, review } = await artifactState(artifactId)

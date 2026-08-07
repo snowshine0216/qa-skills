@@ -42,6 +42,12 @@ describe('journey journal', () => {
     expect(readFileSync(outside, 'utf8')).toBe('')
   })
 
+  it('rejects unsupported schema records during preflight before projection can consume them', async () => {
+    const root = freshRoot()
+    await createJourneyJournal(root).append({ ...entry('unsupported'), schema_version: 2 })
+    await expect(createJourneyJournal(root).preflight()).rejects.toThrow('Unsupported')
+  })
+
   it('recovers one unterminated trailing record but rejects malformed committed records', async () => {
     const root = freshRoot()
     const journal = createJourneyJournal(root)
