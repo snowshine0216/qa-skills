@@ -8,10 +8,12 @@ const text = (value, label, max) => {
   return value.trim()
 }
 const identity = value => typeof value === 'string' && value.trim() ? value.trim() : null
+const validMatch = value => isObject(value) && typeof value.field === 'string'
+  && Array.isArray(value.tokens) && value.tokens.every(token => typeof token === 'string')
 const validSnapshot = value => isObject(value) && Number.isInteger(value.rank) && value.rank > 0
   && Number.isFinite(value.score) && identity(value.artifact_id) && DIGEST.test(value.artifact_digest ?? '')
   && ['title', 'path', 'category', 'excerpt'].every(key => typeof value[key] === 'string')
-  && Array.isArray(value.matches)
+  && Array.isArray(value.matches) && value.matches.every(validMatch)
 
 export const recursiveStableStringify = value => Array.isArray(value)
   ? `[${value.map(recursiveStableStringify).join(',')}]`
@@ -42,7 +44,7 @@ export function selectedResultSnapshot(result, rank) {
   })
 }
 
-const normalizeV2 = event => validSnapshot(event.selected_result) && identity(event.event_id) && UUID.test(event.request_id ?? '')
+const normalizeV2 = event => event.action === 'feedback' && validSnapshot(event.selected_result) && identity(event.event_id) && UUID.test(event.request_id ?? '')
   && identity(event.created_at) && identity(event.query) && identity(event.reviewer) && identity(event.note)
   ? Object.freeze({ schema_version: 2, event_id: event.event_id, request_id: event.request_id, created_at: event.created_at, query: event.query, reviewer: event.reviewer, note: event.note, selected_result: event.selected_result, legacy: false, limitation: null }) : null
 const normalizeLegacy = event => {

@@ -9,6 +9,8 @@ import {
   selectedResultSnapshot,
 } from '../lib/retrievalFeedbackModel.mjs'
 import { createRetrievalFeedbackRequestStore } from '../lib/retrievalFeedbackRequestStore.mjs'
+import { appendFeedback, readFeedback } from '../lib/feedbackStore.mjs'
+import { createJourneyJournal } from '../lib/journeyJournal.mjs'
 
 const roots = []
 const freshRoot = () => { const root = mkdtempSync(join(tmpdir(), 'retrieval-feedback-')); roots.push(root); return root }
@@ -44,13 +46,17 @@ describe('retrieval feedback model', () => {
   it('normalizes valid v2 and legacy feedback, isolates malformed records, and orders ties by event ID', () => {
     const read = normalizeRetrievalFeedback([
       { schema_version: 1, event_id: 'feedback:legacy', created_at: '2026-08-07T00:00:00.000Z', query: 'q', reviewer: 'r', note: 'n', result_id: 'a', artifact_digest: result.digest },
-      { schema_version: 2, event_id: 'feedback:b', request_id: randomUUID(), created_at: '2026-08-08T00:00:00.000Z', query: 'q', reviewer: 'r', note: 'n', selected_result: selectedResultSnapshot(result, 1) },
-      { schema_version: 2, event_id: 'feedback:a', request_id: randomUUID(), created_at: '2026-08-08T00:00:00.000Z', query: 'q', reviewer: 'r', note: 'n', selected_result: selectedResultSnapshot(result, 1) },
+      { schema_version: 2, action: 'feedback', event_id: 'feedback:b', request_id: randomUUID(), created_at: '2026-08-08T00:00:00.000Z', query: 'q', reviewer: 'r', note: 'n', selected_result: selectedResultSnapshot(result, 1) },
+      { schema_version: 2, action: 'feedback', event_id: 'feedback:a', request_id: randomUUID(), created_at: '2026-08-08T00:00:00.000Z', query: 'q', reviewer: 'r', note: 'n', selected_result: selectedResultSnapshot(result, 1) },
+      { schema_version: 2, action: 'approve', event_id: 'feedback:malformed', request_id: randomUUID(), created_at: '2026-08-08T00:00:00.000Z', query: 'q', reviewer: 'r', note: 'n', selected_result: { ...selectedResultSnapshot(result, 1), matches: [{ field: 7, tokens: 'not-an-array' }] } },
       { schema_version: 1, event_id: '', query: 'bad' },
     ])
     expect(read.entries.map(entry => entry.event_id)).toEqual(['feedback:b', 'feedback:a', 'feedback:legacy'])
     expect(read.entries.at(-1)).toMatchObject({ request_id: null, legacy: true, selected_result: null })
-    expect(read.diagnostics).toEqual([expect.objectContaining({ source_id: '3', event_id: null, code: 'INVALID_RETRIEVAL_FEEDBACK' })])
+    expect(read.diagnostics).toEqual([
+      expect.objectContaining({ source_id: '3', event_id: 'feedback:malformed', code: 'INVALID_RETRIEVAL_FEEDBACK' }),
+      expect.objectContaining({ source_id: '4', event_id: null, code: 'INVALID_RETRIEVAL_FEEDBACK' }),
+    ])
   })
 })
 
@@ -94,5 +100,35 @@ describe('retrieval feedback request store', () => {
     expect([...feedback.keys()]).toEqual([`feedback:${input.request_id}`])
     expect([...activity.keys()]).toEqual([`journey:retrieval-feedback:${input.request_id}`])
     await expect(store.submit({ ...input, note: 'changed' })).rejects.toMatchObject({ code: 'REQUEST_ID_CONFLICT' })
+  })
+
+  it('marks effects complete only after real durable feedback and Activity appends, then skips completed effects on replay', async () => {
+    const root = freshRoot(), calls = [], feedbackRoot = join(root, 'feedback'), journal = createJourneyJournal(join(root, 'journey'), { now: () => '2026-08-07T00:00:00.000Z' })
+    let fail = true
+    let currentResult = result
+    const store = createRetrievalFeedbackRequestStore({
+      root: join(root, 'requests'), now: () => '2026-08-07T00:00:00.000Z',
+      retrieve: async input => { calls.push(input); return { results: [currentResult] } },
+      persistFeedback: event => appendFeedback(feedbackRoot, event), persistActivity: journal.append,
+      afterActivityPersisted: async () => { if (fail) { fail = false; throw new Error('crash after activity') } },
+    })
+    const input = request()
+    await expect(store.submit(input)).rejects.toThrow('crash after activity')
+    expect(await readFeedback(feedbackRoot)).toHaveLength(1)
+    expect(await journal.read()).toHaveLength(1)
+    const firstClaim = JSON.parse(readFileSync(join(root, 'requests', `${input.request_id}.json`), 'utf8'))
+    expect(firstClaim.effects_complete).not.toBe(true)
+    currentResult = { ...result, digest: `sha256:${'c'.repeat(64)}`, title: 'Changed after crash' }
+    const recovered = await store.submit(input)
+    expect(recovered.disposition).toBe('existing')
+    expect(calls).toEqual([{ query: 'web history', limit: 5 }])
+    expect(await readFeedback(feedbackRoot)).toHaveLength(1)
+    expect(await journal.read()).toHaveLength(1)
+    const completed = JSON.parse(readFileSync(join(root, 'requests', `${input.request_id}.json`), 'utf8'))
+    expect(completed).toMatchObject({ effects_complete: true, created_at: firstClaim.created_at, selected_result: firstClaim.selected_result })
+    expect(completed.selected_result.title).toBe('Web history')
+    await store.submit(input)
+    expect(await readFeedback(feedbackRoot)).toHaveLength(1)
+    expect(await journal.read()).toHaveLength(1)
   })
 })

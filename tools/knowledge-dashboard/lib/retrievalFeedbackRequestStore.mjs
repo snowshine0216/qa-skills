@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto'
-import { link, mkdir, open, readFile, unlink } from 'node:fs/promises'
+import { link, mkdir, open, readFile, rename, unlink } from 'node:fs/promises'
 import { join } from 'node:path'
 import { createProcessMutex } from '../../../lib/processMutex.mjs'
 import { canonicalRetrievalFeedbackRequest, recursiveStableStringify, selectedResultSnapshot } from './retrievalFeedbackModel.mjs'
@@ -29,6 +29,17 @@ const publish = async (root, record) => {
     return { record: existing, existing: true }
   } finally { await remove(temporaryPath) }
 }
+const complete = async (root, claim) => {
+  if (claim.effects_complete === true) return claim
+  const completed = Object.freeze({ ...claim, effects_complete: true })
+  const finalPath = join(root, `${claim.request_id}.json`), temporaryPath = join(root, `.${claim.request_id}.${randomUUID()}.tmp`)
+  try {
+    const handle = await open(temporaryPath, 'wx', 0o600)
+    try { await handle.writeFile(`${JSON.stringify(completed)}\n`); await handle.sync() } finally { await handle.close() }
+    await rename(temporaryPath, finalPath); await syncDirectory(root)
+    return completed
+  } finally { await remove(temporaryPath) }
+}
 const claimedEvents = (request, result, createdAt) => {
   const selected = selectedResultSnapshot(result, request.rank)
   const feedback = Object.freeze({ schema_version: 2, request_id: request.request_id, event_id: `feedback:${request.request_id}`, created_at: createdAt, action: 'feedback', query: request.query, reviewer: request.reviewer, note: request.note, selected_result: selected })
@@ -36,7 +47,7 @@ const claimedEvents = (request, result, createdAt) => {
   return Object.freeze({ feedback, activity })
 }
 
-export function createRetrievalFeedbackRequestStore({ root, retrieve, persistFeedback, persistActivity, now = () => new Date().toISOString(), afterClaimPersisted = async () => {}, afterFeedbackPersisted = async () => {}, lockOptions } = {}) {
+export function createRetrievalFeedbackRequestStore({ root, retrieve, persistFeedback, persistActivity, now = () => new Date().toISOString(), afterClaimPersisted = async () => {}, afterFeedbackPersisted = async () => {}, afterActivityPersisted = async () => {}, lockOptions } = {}) {
   const mutex = createProcessMutex(root, 'retrieval-feedback-requests', { operationType: 'retrieval-feedback.request', busyLabel: 'Retrieval feedback request', ...lockOptions })
   const submit = input => mutex.run(async () => {
     const request = canonicalRetrievalFeedbackRequest(input)
@@ -50,9 +61,12 @@ export function createRetrievalFeedbackRequestStore({ root, retrieve, persistFee
       const published = await publish(root, candidate); claim = published.record; existing = published.existing
     }
     await afterClaimPersisted({ request, claim })
+    if (claim.effects_complete === true) return Object.freeze({ disposition: 'existing', feedback: claim.feedback_event, activity_event: claim.activity_event })
     const feedback = await persistFeedback(claim.feedback_event)
     await afterFeedbackPersisted({ request, claim, feedback })
     const activityEvent = await persistActivity(claim.activity_event)
+    await afterActivityPersisted({ request, claim, activityEvent })
+    await complete(root, claim)
     return Object.freeze({ disposition: existing ? 'existing' : 'created', feedback, activity_event: activityEvent })
   })
   return Object.freeze({ submit })
