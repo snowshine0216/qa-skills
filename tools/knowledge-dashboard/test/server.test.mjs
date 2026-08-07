@@ -172,16 +172,16 @@ describe('knowledge dashboard API', () => {
       })
       const center = await fixtureJson('/api/review-center')
       const feedbackRows = await fixtureJson('/api/review-center/feedback?artifact_id=review%3Aone')
-      const decisions = await fixtureJson('/api/review-center/decisions?status=changes-requested')
+      const decisions = await fixtureJson('/api/review-center/decisions?status=Changes%20requested')
 
       expect(review.response.status).toBe(201)
       expect(feedback.response.status).toBe(201)
       expect(center.response.status).toBe(200)
       expect(center.body).toMatchObject({
-        queue: [expect.objectContaining({ artifact_id: 'review:one', visible_status: 'changes-requested', current: true })],
+        queue: [expect.objectContaining({ artifact_id: 'review:one', visible_status: 'Changes requested', current: true })],
         feedback: [expect.objectContaining({ event_id: feedback.body.event.event_id, current: true })],
         decisions: [expect.objectContaining({ event_id: review.body.event.event_id, current: true })],
-        counts: expect.objectContaining({ 'changes-requested': 1 }), attention_count: 1,
+        counts: expect.objectContaining({ 'Changes requested': 1 }), attention_count: 1,
         roots: expect.objectContaining({ state_root: expect.any(String) }),
       })
       expect(feedbackRows.body.feedback).toEqual([expect.objectContaining({ event_id: feedback.body.event.event_id })])
