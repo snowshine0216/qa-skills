@@ -53,8 +53,13 @@ const normalizeLegacy = event => {
     ? Object.freeze({ schema_version: 1, event_id: event.event_id, request_id: null, created_at: event.created_at, query: event.query, reviewer: event.reviewer, note: event.note, selected_result: null, legacy: true, limitation }) : null
 }
 
+const isRetrievalEvent = event => event?.schema_version === 2
+  ? typeof event.query === 'string' || event.selected_result !== undefined || typeof event.result_id === 'string'
+  : typeof event?.query === 'string' || typeof event?.result_id === 'string'
+
 export function normalizeRetrievalFeedback(events) {
   const reduced = events.reduce((state, event, index) => {
+    if (!isRetrievalEvent(event)) return state
     const entry = event?.schema_version === 2 ? normalizeV2(event) : normalizeLegacy(event)
     return entry ? { ...state, entries: [...state.entries, entry] } : {
       ...state,

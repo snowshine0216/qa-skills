@@ -58,6 +58,19 @@ describe('retrieval feedback model', () => {
       expect.objectContaining({ source_id: '4', event_id: null, code: 'INVALID_RETRIEVAL_FEEDBACK' }),
     ])
   })
+
+  it('ignores unrelated shared-ledger events but diagnoses malformed Retrieval records', () => {
+    const read = normalizeRetrievalFeedback([
+      { schema_version: 1, event_id: 'feedback:approval', action: 'approve', artifact_id: 'artifact', artifact_digest: result.digest, reviewer: 'r', created_at: '2026-08-07T00:00:00.000Z' },
+      { schema_version: 1, event_id: 'feedback:artifact', action: 'feedback', artifact_id: 'artifact', artifact_digest: result.digest, reviewer: 'r', note: 'ordinary artifact feedback', created_at: '2026-08-07T00:00:00.000Z' },
+      { schema_version: 1, event_id: 'feedback:retrieval', action: 'feedback', artifact_id: result.artifact_id, artifact_digest: result.digest, query: 'history', result_id: result.artifact_id, reviewer: 'r', note: 'retrieval feedback', created_at: '2026-08-07T00:00:00.000Z' },
+      { schema_version: 1, event_id: 'feedback:malformed-retrieval', action: 'feedback', artifact_id: result.artifact_id, artifact_digest: result.digest, query: ' ', result_id: result.artifact_id, reviewer: 'r', note: 'broken retrieval feedback', created_at: '2026-08-07T00:00:00.000Z' },
+    ])
+    expect(read.entries.map(entry => entry.event_id)).toEqual(['feedback:retrieval'])
+    expect(read.diagnostics).toEqual([
+      expect.objectContaining({ event_id: 'feedback:malformed-retrieval', code: 'INVALID_RETRIEVAL_FEEDBACK' }),
+    ])
+  })
 })
 
 describe('retrieval feedback request store', () => {
@@ -93,7 +106,15 @@ describe('retrieval feedback request store', () => {
     const input = request()
     await expect(store.submit(input)).rejects.toThrow('crash after feedback')
     const claim = JSON.parse(readFileSync(join(root, 'requests', `${input.request_id}.json`), 'utf8'))
-    expect(claim).toMatchObject({ created_at: '2026-08-07T00:00:00.000Z', feedback_event: { schema_version: 2 }, activity_event: { event_id: `journey:retrieval-feedback:${input.request_id}` } })
+    expect(claim).toMatchObject({
+      created_at: '2026-08-07T00:00:00.000Z', feedback_event: { schema_version: 2 },
+      activity_event: {
+        schema_version: 1, event_id: `journey:retrieval-feedback:${input.request_id}`,
+        created_at: '2026-08-07T00:00:00.000Z', type: 'retrieval.feedback', actor: 'qa-owner',
+        artifact_id: result.artifact_id, artifact_digest: result.digest, evidence_refs: [`feedback:${input.request_id}`],
+        application_state: 'not-applied', reason: input.note, run_id: null, attempt_id: null, review_status: null,
+      },
+    })
     const saved = await store.submit(input)
     expect(saved).toMatchObject({ disposition: 'existing', feedback: { event_id: `feedback:${input.request_id}` } })
     expect(seen).toHaveLength(1)
@@ -130,5 +151,25 @@ describe('retrieval feedback request store', () => {
     await store.submit(input)
     expect(await readFeedback(feedbackRoot)).toHaveLength(1)
     expect(await journal.read()).toHaveLength(1)
+  })
+
+  it('recovers Activity with the claimed timestamp and replays the complete persisted event', async () => {
+    const root = freshRoot(), feedbackRoot = join(root, 'feedback')
+    let recoveryClock = '2026-08-08T00:00:00.000Z'
+    let fail = true
+    const journal = createJourneyJournal(join(root, 'journey'), { now: () => recoveryClock })
+    const store = createRetrievalFeedbackRequestStore({
+      root: join(root, 'requests'), now: () => '2026-08-07T00:00:00.000Z',
+      retrieve: async () => ({ results: [result] }), persistFeedback: event => appendFeedback(feedbackRoot, event), persistActivity: journal.append,
+      afterFeedbackPersisted: async () => { if (fail) { fail = false; throw new Error('crash before Activity') } },
+    })
+    const input = request()
+    await expect(store.submit(input)).rejects.toThrow('crash before Activity')
+    recoveryClock = '2026-08-09T00:00:00.000Z'
+    const recovered = await store.submit(input)
+    const [persisted] = await journal.read()
+    expect(persisted.created_at).toBe('2026-08-07T00:00:00.000Z')
+    expect(recovered.activity_event).toEqual(persisted)
+    expect((await store.submit(input)).activity_event).toEqual(persisted)
   })
 })

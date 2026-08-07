@@ -29,9 +29,9 @@ const publish = async (root, record) => {
     return { record: existing, existing: true }
   } finally { await remove(temporaryPath) }
 }
-const complete = async (root, claim) => {
+const complete = async (root, claim, effects) => {
   if (claim.effects_complete === true) return claim
-  const completed = Object.freeze({ ...claim, effects_complete: true })
+  const completed = Object.freeze({ ...claim, ...effects, effects_complete: true })
   const finalPath = join(root, `${claim.request_id}.json`), temporaryPath = join(root, `.${claim.request_id}.${randomUUID()}.tmp`)
   try {
     const handle = await open(temporaryPath, 'wx', 0o600)
@@ -43,9 +43,11 @@ const complete = async (root, claim) => {
 const claimedEvents = (request, result, createdAt) => {
   const selected = selectedResultSnapshot(result, request.rank)
   const feedback = Object.freeze({ schema_version: 2, request_id: request.request_id, event_id: `feedback:${request.request_id}`, created_at: createdAt, action: 'feedback', query: request.query, reviewer: request.reviewer, note: request.note, selected_result: selected })
-  const activity = Object.freeze({ event_id: `journey:retrieval-feedback:${request.request_id}`, type: 'retrieval.feedback', actor: request.reviewer, summary: `Feedback recorded for ${selected.artifact_id}`, artifact_id: selected.artifact_id, artifact_digest: selected.artifact_digest, evidence_refs: [feedback.event_id], application_state: 'not-applied', reason: request.note })
+  const activity = Object.freeze({ schema_version: 1, event_id: `journey:retrieval-feedback:${request.request_id}`, created_at: createdAt, type: 'retrieval.feedback', actor: request.reviewer, summary: `Feedback recorded for ${selected.artifact_id}`, run_id: null, attempt_id: null, artifact_id: selected.artifact_id, artifact_digest: selected.artifact_digest, evidence_refs: [feedback.event_id], application_state: 'not-applied', reason: request.note, review_status: null })
   return Object.freeze({ feedback, activity })
 }
+
+const durableEffect = ({ deduplicated, ...event }) => event
 
 export function createRetrievalFeedbackRequestStore({ root, retrieve, persistFeedback, persistActivity, now = () => new Date().toISOString(), afterClaimPersisted = async () => {}, afterFeedbackPersisted = async () => {}, afterActivityPersisted = async () => {}, lockOptions } = {}) {
   const mutex = createProcessMutex(root, 'retrieval-feedback-requests', { operationType: 'retrieval-feedback.request', busyLabel: 'Retrieval feedback request', ...lockOptions })
@@ -62,11 +64,11 @@ export function createRetrievalFeedbackRequestStore({ root, retrieve, persistFee
     }
     await afterClaimPersisted({ request, claim })
     if (claim.effects_complete === true) return Object.freeze({ disposition: 'existing', feedback: claim.feedback_event, activity_event: claim.activity_event })
-    const feedback = await persistFeedback(claim.feedback_event)
+    const feedback = durableEffect(await persistFeedback(claim.feedback_event))
     await afterFeedbackPersisted({ request, claim, feedback })
-    const activityEvent = await persistActivity(claim.activity_event)
+    const activityEvent = durableEffect(await persistActivity(claim.activity_event))
     await afterActivityPersisted({ request, claim, activityEvent })
-    await complete(root, claim)
+    await complete(root, claim, { feedback_event: feedback, activity_event: activityEvent })
     return Object.freeze({ disposition: existing ? 'existing' : 'created', feedback, activity_event: activityEvent })
   })
   return Object.freeze({ submit })

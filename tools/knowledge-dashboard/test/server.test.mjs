@@ -1,11 +1,13 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { randomUUID } from 'node:crypto'
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { startServer } from '../server.mjs'
 import { createDashboardRoots } from '../lib/dashboardRoots.mjs'
+import { appendFeedback } from '../lib/feedbackStore.mjs'
 import { definitionDigest } from '../../../skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/lib/evaluationCaseDefinition.mjs'
 import { createFixtureEvaluationAdapter } from '../lib/evalRunAdapter.mjs'
 import { createEvaluationPromotionApplyAttempt } from '../../../skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/lib/evaluationPromotionApplyAttempt.mjs'
@@ -67,6 +69,8 @@ const json = async (path, options) => {
   const response = await fetch(`${baseUrl}${path}`, options)
   return { response, body: await response.json() }
 }
+
+const legacyFeedbackHash = payload => `sha256:${createHash('sha256').update(JSON.stringify(payload, Object.keys(payload).sort())).digest('hex')}`
 
 const appendCompleteApplyAttempt = async promotion => {
   const canonicalStateRoot = realpathSync(stateRoot)
@@ -420,6 +424,39 @@ describe('knowledge dashboard API', () => {
     const events = (await json('/api/journey')).body.events.filter(event => event.type === 'retrieval.feedback')
     expect(events).toHaveLength(1)
     expect(events[0]).toMatchObject({ artifact_id: result.artifact_id, application_state: 'not-applied' })
+  })
+
+  it('returns only Retrieval diagnostics from a mixed shared feedback ledger', async () => {
+    const fixture = await startFeedbackFixture()
+    const headers = { 'content-type': 'application/json', origin: fixture.baseUrl }
+    const request = (path, options) => fetch(`${fixture.baseUrl}${path}`, options).then(async response => ({ response, body: await response.json() }))
+    try {
+      const search = await request('/api/retrieval-lab', { method: 'POST', headers, body: JSON.stringify({ query: 'feedback fixture', limit: 5 }) })
+      const selected = search.body.results[0]
+      const feedbackRoot = join(fixture.root, 'state', 'feedback')
+      await appendFeedback(feedbackRoot, { action: 'approve', event_id: 'feedback:approval', artifact_id: 'draft', artifact_digest: `sha256:${'a'.repeat(64)}`, reviewer: 'qa-owner' }, { now: '2026-08-07T00:00:00.000Z' })
+      await appendFeedback(feedbackRoot, { action: 'feedback', event_id: 'feedback:artifact', request_id: randomUUID(), artifact_id: 'draft', artifact_digest: `sha256:${'a'.repeat(64)}`, reviewer: 'qa-owner', note: 'ordinary artifact feedback' }, { now: '2026-08-07T00:00:01.000Z' })
+      const saved = await request('/api/retrieval-feedback', { method: 'POST', headers, body: JSON.stringify({
+        request_id: randomUUID(), query: search.body.query, limit: search.body.limit, rank: 1, result_id: selected.artifact_id,
+        result_digest: selected.digest, reviewer: 'qa-owner', note: 'retrieval feedback',
+      }) })
+      const malformed = {
+        schema_version: 1, event_id: 'feedback:malformed-retrieval', action: 'feedback', artifact_id: selected.artifact_id,
+        artifact_digest: selected.digest, reviewer: 'qa-owner', note: 'broken retrieval feedback', created_at: '2026-08-07T00:00:02.000Z',
+        query: ' ', result_id: selected.artifact_id, request_id: null, previous_hash: saved.body.feedback.event_hash, status: 'pending',
+      }
+      malformed.event_hash = legacyFeedbackHash(malformed)
+      appendFileSync(join(feedbackRoot, 'feedback-events.jsonl'), `${JSON.stringify(malformed)}\n`)
+      const ledger = await request('/api/retrieval-feedback')
+      expect(ledger.response.status).toBe(200)
+      expect(ledger.body.entries).toHaveLength(1)
+      expect(ledger.body.diagnostics).toEqual([
+        expect.objectContaining({ event_id: 'feedback:malformed-retrieval', code: 'INVALID_RETRIEVAL_FEEDBACK' }),
+      ])
+    } finally {
+      await new Promise(resolveClose => fixture.server.close(resolveClose))
+      rmSync(fixture.root, { recursive: true, force: true })
+    }
   })
 
   it('rejects arbitrary sync input and duplicate active starts', async () => {

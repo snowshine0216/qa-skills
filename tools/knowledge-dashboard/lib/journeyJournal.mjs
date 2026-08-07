@@ -41,6 +41,7 @@ const sameEffect = (event, input) => (
   && stable(event.evidence_refs) === stable(input.evidence_refs ?? [])
   && event.application_state === (input.application_state ?? null)
   && event.reason === (input.reason ?? null) && event.review_status === (input.status ?? null)
+  && (input.created_at === undefined || event.created_at === input.created_at)
 )
 
 export function createJourneyJournal(root, { now = () => new Date().toISOString(), durableHooks, ...lockOptions } = {}) {
@@ -71,7 +72,7 @@ export function createJourneyJournal(root, { now = () => new Date().toISOString(
     }
     const payload = {
       schema_version: 1, event_id: input.event_id ?? `journey:${randomUUID()}`, previous_hash: events.at(-1)?.event_hash ?? null,
-      created_at: now(), type: input.type, actor: input.actor, summary: input.summary,
+      created_at: input.created_at ?? now(), type: input.type, actor: input.actor, summary: input.summary,
       run_id: input.run_id ?? null, attempt_id: input.attempt_id ?? null,
       artifact_id: input.artifact_id ?? input.bundle_id ?? null, artifact_digest: input.artifact_digest ?? null,
       evidence_refs: input.evidence_refs ?? [], application_state: input.application_state ?? null,

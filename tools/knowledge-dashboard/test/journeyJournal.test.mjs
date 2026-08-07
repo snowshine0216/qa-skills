@@ -69,6 +69,12 @@ describe('journey journal', () => {
     expect(await journal.read({ artifact_id: 'artifact-2' })).toHaveLength(1)
   })
 
+  it('persists an explicitly supplied event timestamp instead of the journal clock', async () => {
+    const journal = createJourneyJournal(freshRoot(), { now: () => '2026-08-09T00:00:00.000Z' })
+    const saved = await journal.append(entry('claimed earlier', { created_at: '2026-08-07T00:00:00.000Z' }))
+    expect(saved.created_at).toBe('2026-08-07T00:00:00.000Z')
+  })
+
   it('deduplicates repeated preview evidence without growing the log', async () => {
     const journal = createJourneyJournal(freshRoot())
     const preview = entry('previewed', { type: 'artifact.previewed', artifact_id: 'a', artifact_digest: `sha256:${'a'.repeat(64)}` })
