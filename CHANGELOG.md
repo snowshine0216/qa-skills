@@ -1,10 +1,28 @@
-## [Unreleased]
+## [0.16.38.0] - 2026-08-07
 
 ### Added
 
 - **Retrieval feedback ledger.** Retrieval now displays durable, filterable
   selected-result feedback snapshots beneath the ranked results, with accessible
   expansion, scoped diagnostics, and an immediate Activity refresh after save.
+- **Release-scoped Sync operations.** Operators can discover retained releases,
+  synchronize one release or all releases, and inspect complete mixed-version
+  history with durable recovery and idempotent effects.
+
+### Changed
+
+- **Truthful inventory and provenance.** Inventory count confidence no longer
+  depends on optional diagnostics, while operator paths and Help provenance are
+  derived from the active dashboard roots.
+
+### Fixed
+
+- **Promotion read isolation.** Historical promotion profiles remain readable,
+  schema-v2 digests are validated correctly, and malformed apply attempts are
+  surfaced as per-record diagnostics without hiding valid promotions.
+- **Sync terminal durability.** Missing adapter status, permanent lease cleanup,
+  and double persistence failures now fail closed without publishing success or
+  escaping as an unhandled background rejection.
 
 ## [0.16.37.0] - 2026-08-06
 

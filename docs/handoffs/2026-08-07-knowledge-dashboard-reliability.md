@@ -13,8 +13,8 @@ idempotent Sync and complete history, and a durable Retrieval feedback ledger.
 - Worktree: `/Users/xuyin/.codex/worktrees/fc7b/qa-skills`
 - Branch: `codex/knowledge-dashboard-reliability-design`
 - Base branch: `main`
-- State before this handoff commit: 32 commits ahead of `main`, clean worktree, implementation
-  HEAD `ffd5a115`.
+- State before the final shipping commit: 33 commits ahead of `main`, with final review fixes,
+  release metadata, deferred-risk tracking, and this refreshed handoff pending.
 - Upstream: none.
 - PR: none yet.
 - The user explicitly authorized pushing, creating the PR, waiting for checks, and merging it to
@@ -31,7 +31,7 @@ idempotent Sync and complete history, and a durable Retrieval feedback ledger.
 - Start the feature-branch dashboard from this worktree with:
 
   ```bash
-  KNOWLEDGE_DASHBOARD_PORT=4337 node tools/knowledge-dashboard/server.mjs
+  node tools/knowledge-dashboard/server.mjs --port 4337
   ```
 
 - Browser evidence belongs under `output/playwright/knowledge-dashboard-reliability/`; output is
@@ -72,39 +72,38 @@ idempotent Sync and complete history, and a durable Retrieval feedback ledger.
   40/40; two consecutive dashboard suites passed 574/574.
 - [x] Fresh verification immediately before handoff: dashboard suite passed 50 files / 574 tests;
   the hardcoded user-path scan returned no matches; `git diff --check 09459391..HEAD` passed.
-- [x] The interrupted Playwright process from the handoff request was explicitly terminated; no
-  feature-branch browser verification process was left running.
+- [x] The repaired browser contracts passed the focused matrix 2/2 and the complete browser matrix
+  793/793. The schema-v2 promotion apply fixture passed 94/94.
+- [x] Fresh post-merge repository gate passed all four layers with `VITEST_MAX_WORKERS=4 npm test`:
+  1,587 Vitest files / 18,860 tests passed with 12 skipped; isolation passed; Bats passed 153 with
+  2 skipped; cleanup passed 13/13.
+- [x] Feature-branch endpoint checks on port 4337 returned HTTP 200: evaluation promotions retained
+  all three valid rows with `diagnostics: []`; Sync retained five rows, including four for `26.08`.
+- [x] Desktop 1440x1000 and mobile 390x844 browser evidence was captured under
+  `output/playwright/knowledge-dashboard-reliability/`. Inventory shows `knowledge/`, 74 complete
+  artifacts, and all seven destinations. Full-page Sync captures show all five rows with readable
+  scope/status pills. Retrieval feedback retained identical five-result order, expanded the exact
+  selected-result snapshot, and produced exactly one matching Activity event after reload.
+- [x] All six screenshots were visually inspected with no horizontal clipping, overlap, or hidden
+  labels. Long mobile run IDs wrap within their rows and the Sync detail stack remains readable.
+- [x] Final adversarial review reproduced a double-persistence P0 at the Sync background tracker.
+  TDD RED captured one `unhandledRejection`; the minimal tracker fix observes both promise outcomes,
+  and GREEN passed the regression plus the complete 111-test Sync/promotion focused suite.
+- [x] The final post-fix Playwright matrix passed 797/797 in 6.4 minutes across Chromium, Firefox,
+  WebKit, desktop, mobile, both themes, accessibility, responsive, and interaction contracts.
+- [x] The final post-fix repository gate passed all four layers with
+  `VITEST_MAX_WORKERS=4 npm test`: 1,587 Vitest files / 18,864 tests passed with 12 skipped;
+  isolation passed; Bats passed 153 with 2 skipped; cleanup passed 13/13.
+- [x] Release metadata now targets `0.16.38.0`; the six nonblocking review risks are retained in
+  `TODOS.md` and will also be listed in the PR review notes.
 
 ## Remaining (ordered)
 
-- [ ] Run the complete browser matrix to completion. The previous attempt was interrupted by the
-  handoff request before it produced a result:
-
-  ```bash
-  npx playwright test tools/knowledge-dashboard/test/browser/dashboard.browser.test.mjs tools/knowledge-dashboard/test/browser/designParity.browser.test.mjs --workers=1 --reporter=dot
-  ```
-
-- [ ] Run the complete repository gate and require all four gates to pass:
-
-  ```bash
-  npm test
-  ```
-
-- [ ] Start the feature-branch dashboard on port 4337 and run the authoritative endpoint checks:
-  `/api/evaluation-promotions` must return HTTP 200 with the three valid promotions and no
-  store-level failure; `/api/sync-runs` must retain all five pre-existing rows, including four
-  `26.08` release rows.
-- [ ] Exercise the final real UI with the Playwright skill/CLI at 1440×1000 and 390×844. Capture
-  and inspect:
-  - `inventory-{desktop,mobile}.png`: `knowledge/`, complete count, no evaluation degradation.
-  - `sync-{desktop,mobile}.png`: All releases plus discovered releases, all five rows, compact
-    status/scope pills, no clipping.
-  - `retrieval-feedback-{desktop,mobile}.png`: submit feedback, expand the selected snapshot,
-    confirm unchanged results and one Activity mirror.
-- [ ] Re-run `git status --short`, `git diff --check main...HEAD`, and the hardcoded-path scan.
-- [ ] Use the `ship` skill exactly. It owns base merge, final diff review, `VERSION` bump,
-  `CHANGELOG` release update, commit, push, and PR creation. Read its workflow files
-  progressively rather than loading all steps at once.
+- [ ] Finish the in-progress `ship` workflow: run final diff/path checks and commit the verified
+  review fixes, test repairs, whitespace cleanup, release metadata, TODOs, and this handoff.
+- [ ] Re-run `git status --short`, `git diff --check main...HEAD`, and the hardcoded-path scan
+  immediately before commit.
+- [ ] Push and create the PR.
 - [ ] Wait for required PR checks. Then use the repository GitHub workflow to merge the PR to
   `main`; merge is explicitly authorized. Verify the merged commit on `origin/main`.
 - [ ] Do not remove this worktree/branch unless separately asked.
@@ -122,21 +121,20 @@ idempotent Sync and complete history, and a durable Retrieval feedback ledger.
   used the more capable reviewer model required by the SDD workflow.
 - The plan's complete browser matrix was started after fresh unit verification but was interrupted
   by the user's handoff request. It was stopped cleanly and is intentionally listed as remaining.
+- The final adversarial pass added one narrowly scoped promise-tracking fix after reproducing a P0
+  process crash. Six P1 findings remain deferred and are recorded in `TODOS.md` and the PR body.
 
 ## Awaiting human confirmation
 
-- Final desktop/mobile screenshots at the exact feature-branch HEAD have not yet been captured or
-  visually confirmed. Settle this with the six evidence images listed under Remaining.
-- The complete two-file browser matrix and full `npm test` have not completed after final HEAD;
-  they are blocking coverage gaps, not optional checks.
+- none
 
 ## Gotchas & landmines
 
 - Do not use the dashboard already running on port 4322 as feature-branch evidence; it comes from
   `/Users/xuyin/Documents/Repository/qa-skills`.
-- A baseline full `npm test` under heavy load once timed out two one-second crash-marker polls in
-  `feedbackStore.test.mjs`; the file passed immediately in isolation. Final shipping still requires
-  a clean complete `npm test` rather than accepting that baseline flake.
+- Use `VITEST_MAX_WORKERS=4 npm test` on this host. Default concurrency can create enough Spotlight
+  contention to violate intentional four-second fixture subprocess bounds; do not raise those
+  bounds or weaken timeout policy.
 - The duplicate-active-start server test is intentionally synchronized with a deferred adapter.
   Do not simplify it back to an immediately resolving mock; that recreated a 202/409 race.
 - Sync reservation cleanup is capability-bound. Do not replace it with pathname-only cleanup or
@@ -152,5 +150,5 @@ idempotent Sync and complete history, and a durable Retrieval feedback ledger.
 ## Next command to run
 
 ```bash
-cd /Users/xuyin/.codex/worktrees/fc7b/qa-skills && npx playwright test tools/knowledge-dashboard/test/browser/dashboard.browser.test.mjs tools/knowledge-dashboard/test/browser/designParity.browser.test.mjs --workers=1 --reporter=dot
+cd /Users/xuyin/.codex/worktrees/fc7b/qa-skills && git status --short && git diff --check && git diff --check main...HEAD
 ```
