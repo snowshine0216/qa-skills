@@ -1149,7 +1149,7 @@ describe('knowledge dashboard API', () => {
     const inventory = (await json('/api/artifacts')).body.artifacts
     const proposal = inventory.find(item => item.kind === 'staging-proposal')
     const system = inventory.find(item => item.kind === 'system-file')
-    const immutable = inventory.find(item => item.status === 'processed')
+    const immutable = inventory.find(item => item.kind === 'live-article')
     const preview = (await json(`/api/artifacts/${encodeURIComponent(proposal.artifact_id)}/preview`)).body
     const original = readFileSync(join(repoRoot, 'knowledge', proposal.path))
     const postReview = (id, body) => json(`/api/artifacts/${encodeURIComponent(id)}/reviews`, { method: 'POST', headers, body: JSON.stringify(body) })
@@ -1164,7 +1164,9 @@ describe('knowledge dashboard API', () => {
     const requested = await postReview(proposal.artifact_id, { action: 'request-changes', reviewer: 'qa-owner', reason: 'Clarify the reusable invariant.', expected_digest: preview.digest })
     expect(requested.response.status).toBe(201)
     expect((await json(`/api/artifacts/${encodeURIComponent(proposal.artifact_id)}/reviews`)).body.review).toMatchObject({ status: 'changes-requested', active_change_request: expect.objectContaining({ event_id: requested.body.event.event_id }) })
-    const retracted = await postReview(proposal.artifact_id, { action: 'retract-change-request', reviewer: 'qa-owner', reason: '', expected_digest: preview.digest })
+    const missingRetractionComment = await postReview(proposal.artifact_id, { action: 'retract-change-request', reviewer: 'qa-owner', reason: '', expected_digest: preview.digest })
+    expect(missingRetractionComment.response.status).toBe(400)
+    const retracted = await postReview(proposal.artifact_id, { action: 'retract-change-request', reviewer: 'qa-owner', reason: 'Correction was supplied.', expected_digest: preview.digest })
     expect(retracted.response.status).toBe(201)
     const events = (await json('/api/journey')).body.events.filter(event => event.artifact_id === proposal.artifact_id)
     expect(events.map(event => event.type)).toEqual(['artifact.previewed', 'review.change-requested', 'review.change-request.retracted'])
