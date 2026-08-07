@@ -56,6 +56,9 @@ const evaluationRead = async (response, operation) => {
     return json(response, result.statusCode, evaluationErrorEnvelope(result))
   }
 }
+const publicReplayJob = ({ activity_pending: activityPending, ...job }) => activityPending
+  ? { ...job, status: 'running' }
+  : job
 
 const mutationInputError = (message, evaluation) => evaluation
   ? new EvaluationError('INVALID_EVALUATION_INPUT', message, { statusCode: 400 })
@@ -255,8 +258,8 @@ async function apiRoute(request, response, url, context) {
   if (request.method === 'GET' && parts[1] === 'evaluation-cases' && parts.length === 3) return evaluationRead(response, () => context.evaluations.dossier(parts[2]))
   if (request.method === 'GET' && url.pathname === '/api/evaluation-drafts') return evaluationRead(response, async () => ({ drafts: await context.evaluationDrafts.list() }))
   if (request.method === 'GET' && parts[1] === 'evaluation-drafts' && parts.length === 3) return evaluationRead(response, () => context.evaluationDrafts.get(parts[2]))
-  if (request.method === 'GET' && url.pathname === '/api/evaluation-replays') return evaluationRead(response, async () => ({ jobs: await context.evaluationReplays.list() }))
-  if (request.method === 'GET' && parts[1] === 'evaluation-replays' && parts.length === 3) return evaluationRead(response, () => context.evaluationReplays.get(parts[2]))
+  if (request.method === 'GET' && url.pathname === '/api/evaluation-replays') return evaluationRead(response, async () => ({ jobs: (await context.evaluationReplays.list()).map(publicReplayJob) }))
+  if (request.method === 'GET' && parts[1] === 'evaluation-replays' && parts.length === 3) return evaluationRead(response, async () => publicReplayJob(await context.evaluationReplays.get(parts[2])))
   if (request.method === 'GET' && url.pathname === '/api/evaluation-promotions') return evaluationRead(response, async () => ({ promotions: await context.evaluationPromotions.list() }))
   if (request.method === 'GET' && parts[1] === 'evaluation-promotions' && parts.length === 3) return evaluationRead(response, () => context.evaluationPromotions.get(parts[2]))
   if (request.method === 'GET' && url.pathname === '/api/evaluation-jobs') return json(response, 200, { jobs: await context.evaluationRegistry.list() })
@@ -294,11 +297,11 @@ async function mutationRoute(request, response, url, parts, context) {
   if (url.pathname === '/api/evaluation-drafts') return json(response, 201, await context.evaluationDrafts.save(body))
   if (url.pathname === '/api/evaluation-replays') {
     const result = await context.evaluationReplays.submit(body)
-    return json(response, result.disposition === 'created' ? 202 : 200, result)
+    return json(response, result.disposition === 'created' ? 202 : 200, { ...result, job: publicReplayJob(result.job) })
   }
   if (parts[1] === 'evaluation-replays' && parts[3] === 'retry' && parts.length === 4) {
     const result = await context.evaluationReplays.retry(parts[2], body)
-    return json(response, result.disposition === 'created' ? 202 : 200, result)
+    return json(response, result.disposition === 'created' ? 202 : 200, { ...result, job: publicReplayJob(result.job) })
   }
   if (parts[1] === 'evaluation-drafts' && parts[3] === 'promotions' && parts.length === 4) {
     const result = await context.evaluationPromotions.create(parts[2], body)

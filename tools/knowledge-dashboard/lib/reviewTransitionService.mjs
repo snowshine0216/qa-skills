@@ -10,6 +10,11 @@ const expected = (artifact, state, input) => {
   if (input.expected_status !== state.status) throw stale('Artifact status is stale')
   if (input.expected_version !== undefined && input.expected_version !== artifact.version) throw stale('Artifact version is stale')
 }
+const summaryFor = ({ action, artifact, comment }) => action === 'request-changes'
+  ? `Requested changes to ${artifact.title ?? artifact.artifact_id}: ${comment}`
+  : action === 'retract-change-request'
+    ? `Retracted change request for ${artifact.title ?? artifact.artifact_id}`
+    : `${action} ${artifact.title ?? artifact.artifact_id}`
 const eventFor = ({ artifact, review, action, comment, actor }) => {
   const values = {
     approve: ['review.approved', 'needs-process', 'not-applied'],
@@ -21,7 +26,7 @@ const eventFor = ({ artifact, review, action, comment, actor }) => {
   if (!values) throw new Error(`Unsupported review action "${action}"`)
   const [type, status, application_state] = values
   return { type, status, application_state, actor, reason: comment, artifact_id: artifact.artifact_id, artifact_digest: artifact.digest,
-    evidence_refs: action === 'retract-change-request' ? [review.active_change_request?.event_id].filter(Boolean) : [], summary: `${action} ${artifact.title ?? artifact.artifact_id}` }
+    evidence_refs: action === 'retract-change-request' ? [review.active_change_request?.event_id].filter(Boolean) : [], summary: summaryFor({ action, artifact, comment }) }
 }
 
 export function createReviewTransitionService({ artifactReader, journal, projection, reservations }) {

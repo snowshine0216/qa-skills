@@ -21,8 +21,13 @@ const queueActions = row => {
   if (row.visible_status === 'Needs review') return `${actionButton('approve', 'Approve', row)}${actionButton('request-changes', 'Request changes', row)}${actionButton('reject', 'Reject', row)}${common}`
   return common
 }
+const evidenceLabel = value => {
+  const parts = String(value).split('/').filter(Boolean)
+  const knowledgeIndex = parts.lastIndexOf('knowledge')
+  return knowledgeIndex === -1 ? parts.slice(-3).join('/') : parts.slice(knowledgeIndex).join('/')
+}
 const evidence = row => Object.entries(row.evidence ?? {}).filter(([, value]) => value)
-  .map(([label, value]) => `<span><small>${escapeHtml(label.replaceAll('_', ' '))}</small><code>${escapeHtml(value)}</code></span>`).join('')
+  .map(([label, value]) => `<span><small>${escapeHtml(label.replaceAll('_', ' '))}</small><code title="${escapeHtml(value)}">${escapeHtml(evidenceLabel(value))}</code></span>`).join('')
 const rowMarkup = (row, actions = '') => `<article class="review-center-row review-center-card" data-status="${escapeHtml(row.visible_status)}">
   <div class="review-row-title"><strong>${escapeHtml(row.title ?? row.artifact_id)}</strong><code>${escapeHtml(row.artifact_id)}</code></div>
   <div class="review-row-status">${badge(row.visible_status, row.visible_status === 'Rejected' ? 'bad' : row.visible_status === 'Needs review' || row.visible_status === 'Changes requested' ? 'warn' : 'good')}<small>${row.current ? 'Current digest' : 'Stale digest'}</small></div>

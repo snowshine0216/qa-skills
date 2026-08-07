@@ -10,7 +10,7 @@ const actions = Object.freeze([
   ['promote', 'promoteArtifact'], ['approve', 'reviewArtifact'], ['request-changes', 'reviewArtifact'], ['reject', 'reviewArtifact'], ['feedback', 'artifactFeedback'],
 ])
 const rejectedActions = Object.freeze([
-  ['promote', 'promoteArtifact', 'Promotion status is stale', 'PROMOTION_STALE', { action: 'promote', actor: 'local-operator', comment: 'Evidence remains valid after recheck.', expected_digest: 'sha256:one', expected_status: 'needs-review', expected_version: 3, request_id: 'request-1' }],
+  ['promote', 'promoteArtifact', 'Promotion status is stale', 'PROMOTION_STALE', { actor: 'local-operator', comment: 'Evidence remains valid after recheck.', expected_digest: 'sha256:one', expected_version: 3, request_id: 'request-1' }],
   ['approve', 'reviewArtifact', 'Artifact status is stale', 'REVIEW_STALE', { action: 'approve', actor: 'local-operator', comment: 'Evidence remains valid after recheck.', expected_digest: 'sha256:one', expected_status: 'needs-review', expected_version: 3, request_id: 'request-1' }],
   ['request-changes', 'reviewArtifact', 'Review state changed', 'REVIEW_STALE', { action: 'request-changes', actor: 'local-operator', comment: 'Evidence remains valid after recheck.', expected_digest: 'sha256:one', expected_status: 'needs-review', expected_version: 3, request_id: 'request-1' }],
   ['reject', 'reviewArtifact', 'Artifact digest is stale', 'REVIEW_STALE', { action: 'reject', actor: 'local-operator', comment: 'Evidence remains valid after recheck.', expected_digest: 'sha256:one', expected_status: 'needs-review', expected_version: 3, request_id: 'request-1' }],
@@ -90,6 +90,29 @@ describe('Review Center action dialog controller', () => {
     expect(api.reviewCenter).toHaveBeenCalledTimes(1)
   })
 
+  it('refreshes the retained artifact modal from the durable action artifact response', async () => {
+    const stateRef = { current: {
+      ...initial(),
+      modalStack: [{ id: 'artifact', artifact, tab: 'review', feedbackSession: { requestId: 'feedback-1' }, triggerId: 'artifact-trigger' }],
+    } }
+    const review = { status: 'changes-requested', governable: true, available_actions: ['approve', 'retract-change-request', 'reject'] }
+    const catalogArtifact = { ...artifact, status: 'needs-review', review: undefined }
+    const api = {
+      ...successApi(),
+      reviewArtifact: vi.fn(async () => ({ event: { event_id: 'decision-1' }, review })),
+      artifacts: vi.fn(async () => ({ artifacts: [catalogArtifact] })),
+    }
+    const controller = controllerFor(stateRef, api)
+
+    await controller.openActionDialog({ id: 'request-changes-trigger' }, 'proposal:one', 'request-changes')
+    controller.updateComment('Clarify the edge case.')
+    await controller.confirmAction()
+
+    expect(stateRef.current.modalStack).toEqual([expect.objectContaining({
+      id: 'artifact', artifact: expect.objectContaining({ status: 'changes-requested', review }), tab: 'review', triggerId: 'artifact-trigger',
+    })])
+  })
+
   it.each(actions)('submits %s through %s with the action-specific request and refreshes projections', async (action, method) => {
     const stateRef = { current: initial() }
     const api = successApi()
@@ -102,6 +125,8 @@ describe('Review Center action dialog controller', () => {
     expect(api[method]).toHaveBeenCalledTimes(1)
     if (action === 'feedback') {
       expect(api.artifactFeedback).toHaveBeenCalledWith(expect.objectContaining({ artifact_id: 'proposal:one', artifact_digest: 'sha256:one', reviewer: 'local-operator', note: 'Checked against source evidence.' }))
+    } else if (action === 'promote') {
+      expect(api.promoteArtifact).toHaveBeenCalledWith('proposal:one', expect.objectContaining({ actor: 'local-operator', comment: 'Checked against source evidence.', expected_digest: 'sha256:one', expected_version: 3, request_id: 'request-1' }))
     } else {
       expect(api[method]).toHaveBeenCalledWith('proposal:one', expect.objectContaining({ action, comment: 'Checked against source evidence.', expected_digest: 'sha256:one', expected_version: 3 }))
     }

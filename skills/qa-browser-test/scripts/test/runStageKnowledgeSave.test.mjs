@@ -31,12 +31,10 @@ const SPAWN_TIMEOUT_MS = 30000
 //
 // THE BUDGET DOES NOT COME DOWN WITH IT, and that is not an oversight. The FIRST
 // hook of the file is still the one that builds the template, so the worst-case
-// hook is exactly what it always was: 10 mustSpawn execs plus the bounded spawn.
-// Measured, not guessed — those execs totalled 7.6s max across three concurrent
-// full-suite runs (3.6s idle), with no single exec above 1.4s; these are cp/git,
-// which amplify ~2x under load, unlike a node startup. 20000 covers that with
-// ~2.6x headroom; the bounded spawn adds 1 x MAX_ATTEMPTS x 30000.
-const FIXTURE_HOOK_BUDGET_MS = 80000
+// hook is nine standard 4000ms mustSpawn calls, one 12000ms template-wide git add,
+// and the bounded 30000ms strategy CLI. With the gate's 5000ms setup headroom,
+// that is 83000ms, so the hook declares 85000ms.
+const FIXTURE_HOOK_BUDGET_MS = 85000
 
 // See runStageInitStrategyTest.test.mjs for the shape. Two scripts trees here,
 // 6.9MB together, previously re-copied and re-committed for every test.
@@ -76,6 +74,9 @@ function seedRunDir(runDir, strategyTestRunDir) {
   writeFileSync(join(runDir, 'run.json'), JSON.stringify({ ...defaultRun('TEST-KS-1'), strategy_test_run_dir: strategyTestRunDir }))
 }
 
+const removeFixtureRoots = paths => paths
+  .filter(Boolean)
+  .forEach(path => rmSync(path, { recursive: true, force: true }))
 
 describe('runStage knowledge_save — finalize integration', () => {
   let repoRoot, runDir, runsRoot, stRunDir
@@ -89,9 +90,15 @@ describe('runStage knowledge_save — finalize integration', () => {
     seedRunDir(runDir, stRunDir)
   }, FIXTURE_HOOK_BUDGET_MS)
   afterEach(() => {
-    rmSync(repoRoot, { recursive: true, force: true })
-    rmSync(runDir, { recursive: true, force: true })
-    rmSync(runsRoot, { recursive: true, force: true })
+    removeFixtureRoots([repoRoot, runDir, runsRoot])
+  })
+
+  it('removes assigned fixture roots while skipping unassigned paths', () => {
+    const first = mkdtempSync(join(tmpdir(), 'qabt-ks-cleanup-first-'))
+    const second = mkdtempSync(join(tmpdir(), 'qabt-ks-cleanup-second-'))
+    removeFixtureRoots([first, undefined, second])
+    expect(existsSync(first)).toBe(false)
+    expect(existsSync(second)).toBe(false)
   })
 
   it('marks knowledge_save completed and writes cost_report.json into the strategy-test run dir', { timeout: 45000 }, () => {

@@ -12,11 +12,21 @@ const feedbackRequest = ({ artifact, comment, requestId }) => ({
   request_id: requestId, artifact_id: artifact.artifact_id, artifact_digest: artifact.digest,
   reviewer: 'local-operator', note: comment.trim(),
 })
+const promotionRequest = ({ artifact, comment, requestId }) => ({
+  actor: 'local-operator', comment: comment.trim(), expected_digest: artifact.digest,
+  expected_version: artifact.version, request_id: requestId,
+})
 const replaceTop = (state, modal) => ({ ...state, modalStack: [...state.modalStack.slice(0, -1), modal] })
 const patchTop = (state, values) => replaceTop(state, { ...state.modalStack.at(-1), ...values })
-const refreshState = (state, responses) => {
+const refreshState = (state, responses, mutationResult) => {
   const [artifacts, reviewCenter, feedback, journey, summary] = responses
-  return { ...state, artifacts: artifacts.artifacts, reviewCenter, feedback: feedback.events, journey: journey.events, summary,
+  const refreshedArtifact = modal => {
+    if (modal.id !== 'artifact') return modal
+    const catalogArtifact = artifacts.artifacts.find(item => item.artifact_id === modal.artifact.artifact_id) ?? modal.artifact
+    const review = mutationResult?.review ?? catalogArtifact.review ?? modal.artifact.review
+    return { ...modal, artifact: { ...catalogArtifact, ...(review ? { status: review.status, review } : {}) } }
+  }
+  return { ...state, artifacts: artifacts.artifacts, modalStack: state.modalStack.map(refreshedArtifact), reviewCenter, feedback: feedback.events, journey: journey.events, summary,
     message: 'Review Center refreshed with the durable action result.' }
 }
 
@@ -56,7 +66,7 @@ export const createReviewCenterController = ({
   const mutation = modal => modal.action === 'feedback'
     ? api.artifactFeedback(feedbackRequest({ artifact: modal.artifact, comment: modal.comment, requestId: modal.requestId }))
     : modal.action === 'promote'
-      ? api.promoteArtifact(modal.artifact.artifact_id, actionRequest({ action: modal.action, artifact: modal.artifact, comment: modal.comment, requestId: modal.requestId }))
+      ? api.promoteArtifact(modal.artifact.artifact_id, promotionRequest({ artifact: modal.artifact, comment: modal.comment, requestId: modal.requestId }))
       : api.reviewArtifact(modal.artifact.artifact_id, actionRequest({ action: modal.action, artifact: modal.artifact, comment: modal.comment, requestId: modal.requestId }))
   const confirmAction = async () => {
     const modal = dialog()
@@ -65,12 +75,12 @@ export const createReviewCenterController = ({
     if (!modal.comment.trim()) { commit(patchTop(getState(), { error: 'A comment is required.', submitting: false })); focus('review-action-comment'); return }
     commit(patchTop(getState(), { error: '', submitting: true }))
     try {
-      await mutation(modal)
+      const mutationResult = await mutation(modal)
       if (!ownsSubmission(modal)) return
       const responses = await Promise.all([api.artifacts(), api.reviewCenter(), api.feedback(), api.journey(), api.summary()])
       if (!ownsSubmission(modal)) return
       const triggerId = modal.triggerId
-      commit(closeTopModal(refreshState(getState(), responses)))
+      commit(closeTopModal(refreshState(getState(), responses, mutationResult)))
       deactivateModal()
       focus(triggerId)
     } catch (error) {

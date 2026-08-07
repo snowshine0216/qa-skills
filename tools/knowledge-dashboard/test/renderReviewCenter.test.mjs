@@ -37,6 +37,19 @@ describe('Review Center rendering', () => {
     expect(html).not.toContain('Source <proposal>')
   })
 
+  it('compacts absolute evidence paths while retaining the authoritative location', () => {
+    const html = reviewCenter({
+      ...state,
+      reviewCenter: { ...state.reviewCenter, queue: [{ ...state.reviewCenter.queue[0], evidence: {
+        artifact_path: '/private/var/folders/fixture/knowledge/staging/source.md',
+      } }] },
+    })
+
+    expect(html).toContain('title="/private/var/folders/fixture/knowledge/staging/source.md"')
+    expect(html).toContain('knowledge/staging/source.md</code>')
+    expect(html).not.toContain('> /private/var/folders/fixture/knowledge/staging/source.md</code>')
+  })
+
   it('uses one action status region and locks every action control while submitting', () => {
     const html = renderModal({ modalStack: [{
       id: 'review-action', action: 'approve', artifact: { artifact_id: 'proposal:one', digest: 'sha256:one', title: 'Proposal one' },

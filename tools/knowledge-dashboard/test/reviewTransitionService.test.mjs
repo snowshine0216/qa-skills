@@ -106,4 +106,13 @@ describe('review transition service', () => {
     expect(await journal.read({ artifact_id: artifact.artifact_id })).toHaveLength(1)
     expect(projections).toBe(1)
   })
+
+  it('writes durable human-readable summaries for change requests and retractions', async () => {
+    const { service } = harness()
+    const requested = await service.transition(artifact.artifact_id, { ...request, action: 'request-changes', comment: 'Clarify the invariant.', request_id: 'request-changes-1' })
+    const retracted = await service.transition(artifact.artifact_id, { ...request, action: 'retract-change-request', comment: 'The invariant is clear.', expected_status: 'changes-requested', request_id: 'retract-1' })
+
+    expect(requested.event.summary).toBe('Requested changes to One: Clarify the invariant.')
+    expect(retracted.event.summary).toBe('Retracted change request for One')
+  })
 })

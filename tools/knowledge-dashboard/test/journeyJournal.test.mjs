@@ -20,7 +20,10 @@ const spawnHolder = (root, paths, prefix, summary) => spawn(
 )
 afterEach(() => roots.splice(0).forEach(root => rmSync(root, { recursive: true, force: true })))
 
-const entry = (summary, extra = {}) => ({ type: 'review.feedback', actor: 'qa-owner', summary, ...extra })
+const entry = (summary, extra = {}) => ({
+  type: 'review.feedback', actor: 'qa-owner', summary, reason: `Feedback: ${summary}`,
+  artifact_id: 'artifact:fixture', artifact_digest: `sha256:${'a'.repeat(64)}`, status: 'draft', ...extra,
+})
 
 describe('journey journal', () => {
   it('preflights a confined event file, recovers a torn tail, and rejects redirects or malformed committed rows', async () => {

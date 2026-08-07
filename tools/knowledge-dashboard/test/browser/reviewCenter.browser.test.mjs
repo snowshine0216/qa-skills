@@ -1,0 +1,141 @@
+import { expect, test } from '@playwright/test'
+import { mkdir, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { resolveMainWorktreeRoot } from '../../../../lib/env.mjs'
+import { startServer } from '../../server.mjs'
+import { createReviewCenterFixture, seedReviewCenterStatuses } from './reviewCenterFixtures.mjs'
+import { reviewCenterAcceptanceEvidence } from '../reviewCenterAcceptanceEvidence.mjs'
+
+const evidenceRoot = join(resolveMainWorktreeRoot({ allowFallback: true }), 'output', 'playwright', 'knowledge-review-center', 'stage-6')
+let fixture, server, baseURL
+const testResults = []
+const consoleDiagnostics = []
+const failedRequests = []
+
+test.beforeAll(async () => {
+  fixture = await createReviewCenterFixture()
+  server = await startServer({ testRoots: fixture.roots, port: 0, syncMode: 'fixture' })
+  baseURL = `http://127.0.0.1:${server.address().port}`
+  const artifacts = await (await fetch(`${baseURL}/api/artifacts`)).json()
+  await seedReviewCenterStatuses(fixture, artifacts.artifacts)
+  await mkdir(evidenceRoot, { recursive: true })
+})
+
+test.afterAll(async () => {
+  const passed = testResults.every(result => result.status === 'passed')
+  const summary = reviewCenterAcceptanceEvidence.map(({ id, criterion, proof }) => (
+    `## Acceptance criterion ${id}: ${criterion}\n\n${(Array.isArray(proof) ? proof : [proof]).map(item => `Proof: ${item.assertion}`).join('\n')}`
+  )).join('\n\n')
+  await Promise.all([
+    writeFile(join(evidenceRoot, 'results.json'), `${JSON.stringify({ status: passed ? 'passed' : 'failed', summary: { complete: passed }, tests: testResults, acceptance_ids: fixture.acceptanceIds }, null, 2)}\n`),
+    writeFile(join(evidenceRoot, 'acceptance-evidence.json'), `${JSON.stringify(reviewCenterAcceptanceEvidence, null, 2)}\n`),
+    writeFile(join(evidenceRoot, 'review-summary.md'), `# Review Center Stage 6 evidence\n\n${summary}\n`),
+    writeFile(join(evidenceRoot, 'console.txt'), consoleDiagnostics.length ? `${consoleDiagnostics.join('\n')}\n` : 'Unexpected console diagnostics: 0\n'),
+    writeFile(join(evidenceRoot, 'failed-requests.json'), `${JSON.stringify(failedRequests, null, 2)}\n`),
+  ])
+  await new Promise(resolveClose => server.close(resolveClose))
+  await fixture.dispose()
+})
+
+test.beforeEach(async ({ page }) => {
+  await fixture.resetReviewState()
+  const artifacts = await (await fetch(`${baseURL}/api/artifacts`)).json()
+  await seedReviewCenterStatuses(fixture, artifacts.artifacts)
+  page.on('console', message => {
+    if (message.type() === 'error' && !/\b(409|500)\b/.test(message.text())) consoleDiagnostics.push(`${test.info().title}: ${message.text()}`)
+  })
+  page.on('requestfailed', request => failedRequests.push({ test: test.info().title, url: request.url(), error: request.failure()?.errorText ?? 'unknown' }))
+})
+
+test.afterEach(async ({}, testInfo) => {
+  testResults.push({ title: testInfo.title, status: testInfo.status, duration_ms: testInfo.duration })
+})
+
+test('review center exposes every lifecycle status and all action paths', async ({ page }) => {
+  await page.goto(baseURL)
+  await page.getByRole('button', { name: 'Review Center', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Review Center' })).toBeVisible()
+  for (const status of fixture.statuses) {
+    await page.locator('#review-center-status').selectOption({ label: status })
+    await expect(page.locator('.review-center-list')).toBeVisible()
+  }
+  await page.locator('#review-center-status').selectOption('Needs review')
+  await expect(page.getByRole('button', { name: 'Approve' }).first()).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Request changes' }).first()).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Reject' }).first()).toBeVisible()
+  await page.locator('#review-center-status').selectOption('Draft')
+  await expect(page.getByRole('button', { name: 'Promote' }).first()).toBeVisible()
+  await page.locator('#review-center-status').selectOption('Needs review')
+  await page.getByRole('button', { name: 'Feedback' }).first().click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.getByRole('textbox', { name: 'Required operator comment' })).toBeFocused()
+  await expect(dialog.getByRole('button', { name: /Confirm feedback/i })).toBeDisabled()
+  await page.screenshot({ path: join(evidenceRoot, 'review-center-queue.png'), fullPage: true })
+  await writeFile(join(evidenceRoot, 'review-center-snapshot.txt'), await page.locator('body').innerText())
+})
+
+test('blank comments are rejected and close restores the action trigger', async ({ page }) => {
+  await page.goto(baseURL)
+  await page.getByRole('button', { name: 'Review Center', exact: true }).click()
+  await page.locator('#review-center-status').selectOption('Needs review')
+  const trigger = page.getByRole('button', { name: 'Approve' }).first()
+  await trigger.click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.getByRole('button', { name: /Confirm approve/i })).toBeDisabled()
+  await dialog.getByRole('button', { name: 'Close' }).click()
+  await expect(trigger).toBeFocused()
+})
+
+test('submits Promote and dismisses the durable success banner', async ({ page }) => {
+  await page.goto(baseURL)
+  await page.getByRole('button', { name: 'Review Center', exact: true }).click()
+  await page.locator('#review-center-status').selectOption('Draft')
+  await page.getByRole('button', { name: 'Promote', exact: true }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('textbox', { name: 'Required operator comment' }).fill('Ready for publication.')
+  await dialog.getByRole('button', { name: /Confirm promote/i }).click()
+  await expect(page.locator('.notice')).toContainText('durable action result')
+  await page.getByRole('button', { name: 'Dismiss message' }).click()
+  await expect(page.locator('.notice')).toHaveCount(0)
+})
+
+test('shows submitted feedback first without reloading Review Center', async ({ page }) => {
+  await page.goto(baseURL)
+  await page.getByRole('button', { name: 'Review Center', exact: true }).click()
+  await page.locator('#review-center-status').selectOption('Needs review')
+  await page.getByRole('button', { name: 'Feedback', exact: true }).first().click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('textbox', { name: 'Required operator comment' }).fill('Newest feedback evidence.')
+  await dialog.locator('[data-action="confirm-review-action"]').click()
+  await page.getByRole('tab', { name: 'Feedback', exact: true }).click()
+  await expect(page.locator('#review-center-panel-feedback')).toContainText('Newest feedback evidence.')
+})
+
+;[
+  ['Approve', 'Evidence meets the review criteria.'],
+  ['Request changes', 'Clarify the reuse boundary.'],
+  ['Reject', 'The artifact is too specific.'],
+  ['Feedback', 'Retain the linked source evidence.'],
+].forEach(([action, comment]) => test(`submits ${action} through the confirmation dialog`, async ({ page }) => {
+  await page.goto(baseURL)
+  await page.getByRole('button', { name: 'Review Center', exact: true }).click()
+  await page.locator('#review-center-status').selectOption('Needs review')
+  await page.getByRole('button', { name: action, exact: true }).first().click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('textbox', { name: 'Required operator comment' }).fill(comment)
+  await dialog.locator('[data-action="confirm-review-action"]').click()
+  await expect(page.locator('.notice')).toContainText('durable action result')
+}))
+
+test('keeps a stale action dialog open for correction', async ({ page }) => {
+  await page.goto(baseURL)
+  await page.getByRole('button', { name: 'Review Center', exact: true }).click()
+  await page.locator('#review-center-status').selectOption('Needs review')
+  await page.getByRole('button', { name: 'Approve', exact: true }).first().click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('textbox', { name: 'Required operator comment' }).fill('Ready for the next stage.')
+  await page.route('**/api/artifacts/*/reviews', route => route.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ error: 'Artifact digest is stale' }) }))
+  await dialog.getByRole('button', { name: /Confirm approve/i }).click()
+  await expect(dialog).toContainText('Artifact digest is stale')
+  await expect(dialog.getByRole('textbox', { name: 'Required operator comment' })).toBeFocused()
+})

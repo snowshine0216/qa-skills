@@ -2,7 +2,7 @@
 
 ## Goal
 
-Design and then plan a durable knowledge-inventory review workflow with mandatory comments, a dedicated Review Center, explicit Published versus Processed semantics, immutable synced evidence, and a separately invoked LLM consolidation boundary. The approved design is [2026-08-07-knowledge-inventory-review-center-design.md](../superpowers/specs/2026-08-07-knowledge-inventory-review-center-design.md).
+Deliver a durable knowledge-inventory review workflow with mandatory comments, a dedicated Review Center, explicit Published versus Processed semantics, immutable synced evidence, and a separately invoked LLM consolidation boundary. The approved design is [2026-08-07-knowledge-inventory-review-center-design.md](../superpowers/specs/2026-08-07-knowledge-inventory-review-center-design.md).
 
 ## Branch + PR
 
@@ -13,8 +13,8 @@ Design and then plan a durable knowledge-inventory review workflow with mandator
 ## Environment & ports
 
 - Worktree root: `/Users/xuyin/.codex/worktrees/ac54/qa-skills`
-- The existing dashboard is currently reachable at `http://127.0.0.1:4319/`.
-- That running dashboard reports `/Users/xuyin/Documents/Repository/qa-skills` as its code/main root; it is not serving this design branch. Restart from the implementation worktree before verifying future code changes.
+- The isolated Stage 6 fixture server on port 4323 and its Playwright CLI session are stopped.
+- A separately managed dashboard may still be reachable at `http://127.0.0.1:4319/`. It reports `/Users/xuyin/Documents/Repository/qa-skills` as its code/main root and is not serving this design branch; restart from this worktree before verifying future code changes.
 - Start command: `bash skills/strategy-knowledge/scripts/run.sh dashboard`
 - Canonical dashboard state root: `/Users/xuyin/Documents/Repository/qa-skills/output/knowledge-dashboard`
 - Canonical feedback log: `/Users/xuyin/Documents/Repository/qa-skills/output/knowledge-dashboard/feedback/feedback-events.jsonl`
@@ -32,24 +32,38 @@ Design and then plan a durable knowledge-inventory review workflow with mandator
 - [x] Ran two spec-correction rounds followed by an independent approval — evidence: final reviewer verdict `APPROVED`; the review tightened status-preserving feedback reduction, pre/post promotion digests, compare-and-append concurrency, promotion reservations, human versus machine event schemas, external-worker recovery, journal repair, and accessibility assertions.
 - [x] Ran `git diff --check` before committing the design; it passed with no output.
 - [x] Created the isolated branch required by repository policy — evidence: current branch `codex/knowledge-inventory-review-design`.
+- [x] Received explicit continuation/plan authorization from the user after the written-spec review gate — evidence: the user requested to continue with the implementation plan and use the Superpowers workflow.
+- [x] Wrote the detailed multi-stage implementation plan — evidence: `docs/superpowers/plans/2026-08-07-knowledge-inventory-review-center.md`; `git diff --check` passed after authoring it.
+- [x] Completed the staged Review Center implementation through its API, UI, processing, and browser/accessibility release gate. The full responsive browser matrix passed 783 tests with zero retries; the focused Review Center browser suite passed 9/9.
+- [x] Completed accessibility coverage across 78 interaction states with zero serious/critical findings, zero overflow, zero undersized targets, one live announcement, and complete keyboard focus-entry/wrap/return evidence for all five actions.
+- [x] Verified all 32 acceptance criteria and strengthened the verifier to reject missing or zero-byte raw screenshots and snapshots; its focused suite passed 17/17.
+- [x] Completed the focused A5 gate across 152 files and 1,172 tests, then the fresh full repository gate: 1,600 Vitest files passed with 1 skipped; 18,922 tests passed with 12 skipped; isolation passed; Bats passed 153/153; cleanup passed 13/13.
+- [x] Performed final headed Playwright CLI verification of Approve from disabled confirmation through durable success and Decision history, then visually inspected paired mobile dark/light screenshots at 390x844. The session had zero console errors and no failed observed API requests.
+- [x] Documented the final operator workflow in `tools/knowledge-dashboard/README.md`, `skills/strategy-knowledge/SKILL.md`, and `skills/strategy-knowledge/references/review-and-promotion.md`.
 
 ## Remaining (ordered)
 
-- [ ] Ask the user to review the written specification and explicitly confirm it. The design itself is approved, but the brainstorming workflow's written-spec review gate has not yet received a final confirmation.
-- [ ] After written-spec approval, invoke the `writing-plans` skill and produce the detailed multi-stage implementation fix plan. Use the repository plan template and include “Decisions likely to change,” stage milestones, automated and eyeball verification, and a coverage map.
-- [ ] Present that plan and wait for approval before changing production code.
-- [ ] Implement through TDD on the existing `codex/` branch or a deliberately chosen implementation branch/worktree. Do not work directly on `main`, `master`, or `m2021`.
-- [ ] Verify focused unit/integration tests, the dashboard browser suite, accessibility, desktop/tablet/mobile dark and light screenshots, interaction flows, `git diff --check`, and repository quality gates before claiming completion.
+- [ ] Complete the scoped Task 6 review from base `c525dab0`, including any required fix/re-review loop.
+- [ ] Complete the most-capable-model whole-branch review from base `454e84c8`, explicitly triaging the deferred Task 1/4/5 minors and parked Stage 5 review-capacity item.
+- [ ] Run fresh completion verification after review fixes, then use `superpowers:finishing-a-development-branch` for the integration choice.
 
-## Deviations
+## Verification
 
-- No production implementation was attempted because the user explicitly requested design first and the brainstorming skill prohibits implementation before design approval.
-- The design adds a separate Review Center instead of overloading Activity or adding an Inventory side drawer; the user selected this approach after reviewing all three visual alternatives.
-- The design keeps synced `knowledge/staging/*.json` byte-immutable and stores current review status in a rebuildable digest-bound sidecar/index. The user explicitly approved this instead of rewriting staging JSON.
+- `npx playwright test tools/knowledge-dashboard/test/browser/reviewCenter.browser.test.mjs --workers=1`
+- `npx playwright test tools/knowledge-dashboard/test/browser/designParity.browser.test.mjs --workers=1`
+- `node tools/knowledge-dashboard/test/run-a11y.mjs --main-evidence output/playwright/knowledge-review-center/stage-6/a11y.json`
+- `node tools/knowledge-dashboard/test/verifyReviewCenterEvidence.mjs --root output/playwright/knowledge-review-center/stage-6`
+- `npx vitest run tools/knowledge-dashboard/test skills/strategy-knowledge/scripts/test && git diff --check && npm test`
 
-## Awaiting human confirmation
+Latest results: 783/783 responsive browser checks, 9/9 focused Review Center browser checks, 17/17 verifier checks, 1,172/1,172 focused A5 tests, and 18,922/18,922 executed full-suite tests passed. `git diff --check` passed.
 
-- Review the committed written specification at `docs/superpowers/specs/2026-08-07-knowledge-inventory-review-center-design.md` and confirm it before the implementation plan is written.
+## Evidence
+
+- Review Center acceptance map: `/Users/xuyin/Documents/Repository/qa-skills/output/playwright/knowledge-review-center/stage-6/review-summary.md`
+- Accessibility report: `/Users/xuyin/Documents/Repository/qa-skills/output/playwright/knowledge-review-center/stage-6/a11y.json`
+- Browser diagnostics: `/Users/xuyin/Documents/Repository/qa-skills/output/playwright/knowledge-review-center/stage-6/console.txt` and `failed-requests.json`
+- Responsive screenshots and visually inspected contact sheets: `/Users/xuyin/Documents/Repository/qa-skills/output/playwright/knowledge-review-center/stage-6/contact-sheets/`
+- Manual headed dark/light evidence: `/Users/xuyin/.codex/worktrees/ac54/qa-skills/output/playwright/knowledge-review-center/stage-6/manual-cli/.playwright-cli/`
 
 ## Gotchas & landmines
 
@@ -69,5 +83,5 @@ Design and then plan a durable knowledge-inventory review workflow with mandator
 ## Next command to run
 
 ```bash
-sed -n '1,260p' docs/handoffs/2026-08-07-knowledge-inventory-review-center.md && sed -n '1,520p' docs/superpowers/specs/2026-08-07-knowledge-inventory-review-center-design.md
+bash /Users/xuyin/.codex/plugins/cache/superpowers-dev/superpowers/6.2.0/skills/subagent-driven-development/scripts/review-package docs/superpowers/plans/2026-08-07-knowledge-inventory-review-center.md c525dab04907ed3d30a561838788f3a1a5f9df92 HEAD
 ```

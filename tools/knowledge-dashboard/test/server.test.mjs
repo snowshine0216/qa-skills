@@ -83,7 +83,7 @@ const appendCompleteApplyAttempt = async promotion => {
 }
 
 const feedbackRecords = [
-  ['processed', 'published'], ['needs-review', 'staged'], ['draft', 'draft'],
+  ['processed', 'reviewed'], ['needs-review', 'staged'], ['draft', 'draft'],
   ['rejected', 'rejected'], ['unknown-status', 'unexpected-status'], ['missing-status'],
 ].map(([artifact_id, status]) => ({
   artifact_id, kind: 'live-article', path: `domain/${artifact_id}.md`,
@@ -407,13 +407,13 @@ describe('knowledge dashboard API', () => {
     expect(result.response.status).toBe(400)
   })
 
-  it('runs arbitrary retrieval only over approved searchable inventory', async () => {
+  it('runs arbitrary retrieval only over Published and Draft inventory', async () => {
     const headers = { 'content-type': 'application/json', origin: baseUrl }
     const result = await json('/api/retrieval-lab', { method: 'POST', headers, body: JSON.stringify({ query: 'session timeout handling', limit: 10 }) })
     expect(result.response.status).toBe(200)
     expect(result.body).toMatchObject({ query: 'session timeout handling', limit: 10 })
     expect(result.body.results[0]).toMatchObject({ path: expect.stringContaining('session-timeout'), digest: expect.stringMatching(/^sha256:/), matches: expect.any(Array) })
-    expect(result.body.results.every(item => item.category !== 'system' && item.searchable && ['processed', 'approved'].includes(item.status))).toBe(true)
+    expect(result.body.results.every(item => item.category !== 'system' && ['published', 'draft'].includes(item.status))).toBe(true)
   })
 
   it('requires retrieval feedback text, preserves ranking, and appends one Activity event', async () => {
@@ -636,6 +636,47 @@ describe('knowledge dashboard API', () => {
       definition_digest: draftSave.body.definition_digest,
     })
     await expect.poll(async () => (await json(`/api/evaluation-replays/${draftReplay.body.job.run_id}`)).body.status).toBe('completed')
+  })
+
+  it('does not expose a completed replay until its journey activity is durable', async () => {
+    const isolatedRoot = mkdtempSync(join(tmpdir(), 'knowledge-dashboard-replay-activity-order-'))
+    const roots = Object.freeze({
+      ...createDashboardRoots({ codeRoot: repoRoot, mainRoot: repoRoot }),
+      stateRoot: join(isolatedRoot, 'state'), syncRoot: join(isolatedRoot, 'state', 'sync'),
+      evaluationRoot: join(isolatedRoot, 'evaluation'),
+    })
+    let releaseActivity
+    let activityStarted
+    const activityStartedPromise = new Promise(resolve => { activityStarted = resolve })
+    const isolated = await startServer({
+      testRoots: roots, port: 0, syncMode: 'fixture',
+      evaluationReplayOptions: {
+        persistActivity: async event => {
+          activityStarted(event)
+          await new Promise(resolve => { releaseActivity = resolve })
+        },
+      },
+    })
+    const isolatedUrl = `http://127.0.0.1:${isolated.address().port}`
+    try {
+      const cases = await fetch(`${isolatedUrl}/api/evaluation-cases`).then(response => response.json())
+      const started = await fetch(`${isolatedUrl}/api/evaluation-replays`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', origin: isolatedUrl },
+        body: JSON.stringify({ request_id: randomUUID(), definition_origin: 'governed', case_id: cases.cases[0].case_id }),
+      }).then(async response => ({ response, body: await response.json() }))
+      expect(started.response.status).toBe(202)
+      const event = await activityStartedPromise
+      expect(event).toMatchObject({ type: 'evaluation.replay.completed', run_id: started.body.job.run_id })
+      const duringAppend = await fetch(`${isolatedUrl}/api/evaluation-replays/${started.body.job.run_id}`).then(response => response.json())
+      expect(duringAppend.status).not.toBe('completed')
+      releaseActivity()
+      await expect.poll(async () => fetch(`${isolatedUrl}/api/evaluation-replays/${started.body.job.run_id}`).then(response => response.json()).then(job => job.status)).toBe('completed')
+    } finally {
+      releaseActivity?.()
+      await new Promise(resolveClose => isolated.close(resolveClose))
+      rmSync(isolatedRoot, { recursive: true, force: true })
+    }
   })
 
   it('returns stable busy diagnostics for a different replay operation', async () => {
@@ -1178,7 +1219,7 @@ describe('knowledge dashboard API', () => {
     try {
       const inventory = (await fixtureJson('/api/artifacts')).body.artifacts
       const cases = [
-        ['processed', 'processed'], ['needs-review', 'needs-review'], ['draft', 'draft'],
+        ['processed', 'published'], ['needs-review', 'needs-review'], ['draft', 'draft'],
         ['rejected', 'rejected'], ['system-inventory', 'current'],
         ['unknown-status', 'unexpected-status'], ['missing-status', 'draft'],
       ]

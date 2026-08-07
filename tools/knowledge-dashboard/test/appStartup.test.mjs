@@ -123,6 +123,49 @@ describe('dashboard startup', () => {
     expect(document.querySelector('#main')?.dataset.viewPanel).toBe('review-center')
   })
 
+  it('preserves concurrent Golden Plan and Review Center startup reads', async () => {
+    let resolveGolden
+    let resolveReviewCenter
+    const api = apiFixture()
+    api.goldenPlans = () => new Promise(resolve => { resolveGolden = resolve })
+    api.reviewCenter = () => new Promise(resolve => { resolveReviewCenter = resolve })
+    await loadApp(api)
+
+    resolveGolden({ cases: [{ case_id: 'GOLDEN-1', status: 'approved', source_kind: 'xmindmark' }], skips: [], comparison: { state: 'ready' } })
+    await Promise.resolve()
+    resolveReviewCenter({ queue: [], feedback: [], decisions: [], counts: {}, attention_count: 0 })
+
+    await vi.waitFor(() => expect(document.querySelector('#knowledge-ops-console')).not.toBeNull())
+    document.querySelector('[data-view="golden"]').click()
+    expect(document.querySelector('.golden-plan-row')).not.toBeNull()
+    expect(document.querySelector('.golden-plan-row').textContent).toContain('GOLDEN-1')
+    document.querySelector('[data-view="review-center"]').click()
+    expect(document.querySelector('#review-center-heading')).not.toBeNull()
+  })
+
+  it('retains inventory-search focus and selection when optional startup data commits after ready', async () => {
+    let rejectSummary
+    const api = apiFixture()
+    api.summary = () => new Promise((resolve, reject) => { rejectSummary = reject })
+    window.location.hash = '#/inventory'
+    await loadApp(api)
+
+    await vi.waitFor(() => expect(document.querySelector('#inventory-search')).not.toBeNull())
+    const search = document.querySelector('#inventory-search')
+    search.value = 'Inventory article'
+    search.dispatchEvent(new Event('input', { bubbles: true }))
+    const committedSearch = document.querySelector('#inventory-search')
+    committedSearch.focus()
+    committedSearch.setSelectionRange(2, 9)
+
+    rejectSummary(new Error('SUMMARY_LATE_FAILURE'))
+
+    await vi.waitFor(() => expect(document.querySelector('#knowledge-ops-console')?.textContent).toContain('summary: SUMMARY_LATE_FAILURE'))
+    const refreshedSearch = document.querySelector('#inventory-search')
+    expect(document.activeElement).toBe(refreshedSearch)
+    expect([refreshedSearch.selectionStart, refreshedSearch.selectionEnd]).toEqual([2, 9])
+  })
+
   it('keeps a submitting Review Center dialog open when Escape is pressed', async () => {
     window.location.hash = '#/review-center'
     let completeReview

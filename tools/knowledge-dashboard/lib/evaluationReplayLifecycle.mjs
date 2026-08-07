@@ -25,9 +25,13 @@ export const replayResidualFailure = error => error?.code === 'EVALUATION_REPLAY
     ].includes(failure?.code)) ?? null
   : null
 
-export const reconcileReplayActivity = (persistActivity, job) => job.status === 'completed'
-  ? persistActivity(replayActivity(job))
-  : null
+export const reconcileReplayActivity = async (persistence, persistActivity, job) => {
+  if (job.status !== 'completed') return null
+  await persistActivity(replayActivity(job))
+  if (!job.activity_pending) return null
+  const { activity_pending: _activityPending, ...reconciled } = job
+  return persistence.saveJob(reconciled)
+}
 
 export const reconcileReplayStartup = async ({ persistence, lock, now, persistActivity }) => {
   let lockStatus = await lock.inspect()
@@ -39,7 +43,7 @@ export const reconcileReplayStartup = async ({ persistence, lock, now, persistAc
   }
   for (const job of await persistence.listJobs()) {
     if (job.status === 'completed') {
-      await reconcileReplayActivity(persistActivity, job)
+      await reconcileReplayActivity(persistence, persistActivity, job)
       continue
     }
     if (!active.has(job.status)) continue
@@ -100,12 +104,13 @@ export const createReplayExecutor = ({ persistence, adapter, persistActivity, no
     const { manifest: _manifest, ...result } = await adapter.execute({ runId: initial.run_id, update })
     const live = await persistence.getJob(initial.run_id)
     const ended = timestamp(now)
-    const completedJob = await persistence.saveJob({
+    const completedJob = {
       ...live, ...result, status: 'completed', retryable: false, percent: 100,
-      ended_at: ended, updated_at: ended, error: null,
-    })
+      ended_at: ended, updated_at: ended, error: null, activity_pending: true,
+    }
+    await persistence.saveJob(completedJob)
     completionPersisted = true
-    await reconcileReplayActivity(persistActivity, completedJob)
+    await reconcileReplayActivity(persistence, persistActivity, completedJob)
   } catch (error) {
     if (completionPersisted) {
       backgroundFailure = new ReplayBackgroundError(

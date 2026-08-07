@@ -18,10 +18,22 @@ let startupPending = true
 let goldenPlanRequestId = 0
 let goldenComponentRequestId = 0
 
+const focusedControl = () => {
+  const active = document.activeElement
+  if (!active?.id || !node.contains(active)) return null
+  return { id: active.id, selectionStart: active.selectionStart, selectionEnd: active.selectionEnd }
+}
+const restoreFocusedControl = focus => {
+  const control = focus && document.getElementById(focus.id)
+  control?.focus({ preventScroll: true })
+  if (control?.setSelectionRange && Number.isInteger(focus.selectionStart)) control.setSelectionRange(focus.selectionStart, focus.selectionEnd)
+}
 const draw = () => {
   if (startupPending) return
+  const focus = focusedControl()
   state = deriveViewState(state)
   node.innerHTML = render(state)
+  restoreFocusedControl(focus)
 }
 const transition = patch => { state = { ...state, ...patch }; draw() }
 const persistView = (view, updateHash = true) => {
@@ -121,11 +133,12 @@ const openGoldenComponent = async trigger => {
 }
 
 const loadGoldenCatalog = async () => {
-  try { state = { ...state, goldenCatalog: await api.goldenPlans() }; draw() }
+  try { const goldenCatalog = await api.goldenPlans(); state = { ...state, goldenCatalog }; draw() }
   catch (error) { state = setOperationError(state, 'app:golden-catalog', error); draw() }
 }
 const loadReviewCenter = async () => {
-  state = { ...state, reviewCenter: await api.reviewCenter() }
+  const reviewCenter = await api.reviewCenter()
+  state = { ...state, reviewCenter }
   draw()
 }
 

@@ -101,7 +101,7 @@ export async function createEvaluationReplayStore({
     if (job.run_id !== record.run_id || !sameRequestEffect(jobEffect, record.effect)) {
       throw persistenceError(new Error('Replay request journal effect does not match its durable job'))
     }
-    await reconcileReplayActivity(persistActivity, job)
+    await reconcileReplayActivity(persistence, persistActivity, job)
     if (executionFailures.get(job.run_id)?.code === 'EVALUATION_REPLAY_ACTIVITY_FAILED') {
       executionFailures.delete(job.run_id)
     }

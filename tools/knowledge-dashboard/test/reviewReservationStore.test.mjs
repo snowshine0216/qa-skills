@@ -38,12 +38,14 @@ describe('review reservation store', () => {
       duplicateEntered = true
       return replay
     })
-    const conflicting = store.run('proposal:one', { ...input, comment: 'Different decision.' }, async () => {})
+    const conflicting = expect(
+      store.run('proposal:one', { ...input, comment: 'Different decision.' }, async () => {}),
+    ).rejects.toMatchObject({ code: 'REVIEW_REQUEST_CONFLICT' })
     await Promise.resolve()
     expect(duplicateEntered).toBe(false)
     release.resolve()
     await expect(first).resolves.toMatchObject({ state: 'completed' })
     await expect(duplicate).resolves.toBe(true)
-    await expect(conflicting).rejects.toMatchObject({ code: 'REVIEW_REQUEST_CONFLICT' })
+    await conflicting
   })
 })

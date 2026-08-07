@@ -34,4 +34,7 @@ const journal = createJourneyJournal(root, {
   durableHooks: { afterAppend: () => markDurable(writtenPath, 'written') },
 })
 
-await journal.append({ type: 'review.feedback', actor: 'qa-owner', summary })
+await journal.append({
+  type: 'review.feedback', actor: 'qa-owner', summary, reason: `Feedback: ${summary}`,
+  artifact_id: 'artifact:mutex', artifact_digest: `sha256:${'a'.repeat(64)}`, status: 'draft',
+})

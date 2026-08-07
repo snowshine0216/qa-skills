@@ -4,13 +4,20 @@ import { cpSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { NODE_TIMEOUT_MS } from '../../../test-support/childTimeouts.mjs'
+
+const runVerifier = root => execFileSync(
+  process.execPath,
+  [join(import.meta.dirname, 'verifyReviewStateProjection.mjs'), '--fixture', root],
+  { timeout: NODE_TIMEOUT_MS },
+)
 
 describe('review projection verifier', () => {
   it('runs against complete fixtures and emits a digest report', () => {
     const root = mkdtempSync(join(tmpdir(), 'review-verifier-'))
     cpSync(join(import.meta.dirname, 'fixtures', 'review-center'), root, { recursive: true })
     const tornBefore = readFileSync(join(root, 'journal-torn.jsonl'))
-    execFileSync(process.execPath, [join(import.meta.dirname, 'verifyReviewStateProjection.mjs'), '--fixture', root])
+    runVerifier(root)
     const report = JSON.parse(readFileSync(join(root, 'rebuild-report.json'), 'utf8'))
     expect(report.after_projection_digest).toBe(report.before_projection_digest)
     expect(report).toMatchObject({
@@ -33,5 +40,18 @@ describe('review projection verifier', () => {
     })
     expect(readFileSync(join(root, 'journal-torn.jsonl'))).toEqual(tornBefore)
     rmSync(root, { recursive: true, force: true })
+  })
+
+  it('can run twice against the same fixture copy', { timeout: 45_000 }, () => {
+    const root = mkdtempSync(join(tmpdir(), 'review-verifier-repeat-'))
+    try {
+      cpSync(join(import.meta.dirname, 'fixtures', 'review-center'), root, { recursive: true })
+      runVerifier(root)
+      runVerifier(root)
+      const report = JSON.parse(readFileSync(join(root, 'rebuild-report.json'), 'utf8'))
+      expect(report.projections_equal).toBe(true)
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
   })
 })

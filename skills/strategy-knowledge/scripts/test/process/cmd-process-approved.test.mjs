@@ -4,6 +4,10 @@ import { join } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { describe, expect, it } from 'vitest'
 
+// MEASURED: 12 successful prepare runs took 103-118ms (median 108ms) at idle.
+// 5000ms leaves a 42x margin while keeping the four-call case within Vitest's 35s budget.
+const PROCESS_APPROVED_TIMEOUT_MS = 5000
+
 const script = join(process.cwd(), 'skills/strategy-knowledge/scripts/run.sh')
 const fixture = () => {
   const root = mkdtempSync(join(tmpdir(), 'approved-cli-'))
@@ -16,13 +20,13 @@ const fixture = () => {
   writeFileSync(join(state, 'review-state', 'current.json'), JSON.stringify({ records: [{ artifact_id: 'proposal:a', artifact_digest: 'sha256:0f9f5ce47831e099e77e295ed8bb627f089efa8672ee6fbdc49eac6f0d7f5275', projected_status: 'needs-process', source_path: 'staging/a.json' }] }))
   return { root, state, knowledge, output }
 }
-const invoke = (item, operation, args = []) => spawnSync('bash', [script, 'process-approved', operation, '--state-root', item.state, '--knowledge-root', item.knowledge, '--repo-root', item.root, '--run-id', 'cli-run', ...args], { encoding: 'utf8' })
+const invoke = (item, operation, args = []) => spawnSync('bash', [script, 'process-approved', operation, '--state-root', item.state, '--knowledge-root', item.knowledge, '--repo-root', item.root, '--run-id', 'cli-run', ...args], { encoding: 'utf8', timeout: PROCESS_APPROVED_TIMEOUT_MS })
 
 describe('process-approved command', () => {
   it('prints production prepare/apply help and classifies invalid use', () => {
-    const help = spawnSync('bash', [script, 'process-approved', '--help'], { encoding: 'utf8' })
+    const help = spawnSync('bash', [script, 'process-approved', '--help'], { encoding: 'utf8', timeout: PROCESS_APPROVED_TIMEOUT_MS })
     expect(help.status).toBe(0); expect(help.stdout).toContain('prepare'); expect(help.stdout).toContain('processor-output')
-    expect(spawnSync('bash', [script, 'process-approved'], { encoding: 'utf8' }).status).toBe(1)
+    expect(spawnSync('bash', [script, 'process-approved'], { encoding: 'utf8', timeout: PROCESS_APPROVED_TIMEOUT_MS }).status).toBe(1)
   })
   it('prepares a frozen prompt without fabricating knowledge', () => {
     const item = fixture()

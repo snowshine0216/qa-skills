@@ -146,6 +146,15 @@ file when it was not persisted yet. No command invokes an LLM or exposes a dashb
 trigger. Exit code `0` means Prepared or Completed, `1` is invalid command usage,
 and `3` is invalid external output or a durable processing failure.
 
+The dashboard's **Review Center** is the authoritative operator surface for Queue,
+newest-first Feedback, and human Decision history. Its sidecar state, feedback log,
+and journal are under `<mainRoot>/output/knowledge-dashboard`; it projects exact
+digests and never rewrites `knowledge/staging/*.json`. Review actions require a
+comment and move sources through Draft, Needs review, Needs process, Changes
+requested, Published, Processed, and Rejected. The dashboard never invokes an LLM:
+use `process-approved prepare`, provide the frozen prompt to an external IDE/LLM,
+then `apply` or `resume` with the durable run ID.
+
 ### `evaluate-corpus --offline [--suite all|phase0|phase45|golden] [--output <dir>]`
 
 Runs the pinned `qa-plan-orchestrator` knowledge-corpus benchmark through the

@@ -1,4 +1,4 @@
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { rebuildReviewState } from '../lib/reviewStateProjection.mjs'
 import { repairJournal } from '../lib/reviewJournalRepair.mjs'
@@ -12,8 +12,9 @@ const result = await rebuildReviewState({ inventory, journal, outputPath })
 const repairDiagnostic = async journalName => {
   const journalPath = join(fixture, journalName)
   const original = await readFile(journalPath)
+  const quarantineRoot = await mkdtemp(join(fixture, '.verify-quarantine-'))
   try {
-    const result = await repairJournal({ journalPath, quarantineRoot: join(fixture, 'quarantine'), now: () => 1 })
+    const result = await repairJournal({ journalPath, quarantineRoot, now: () => 1 })
     return {
       diagnostics: result.diagnostics,
       first_invalid_record: result.diagnostics.first_invalid_record,
@@ -31,6 +32,7 @@ const repairDiagnostic = async journalName => {
     }
   } finally {
     await writeFile(journalPath, original)
+    await rm(quarantineRoot, { recursive: true, force: true })
   }
 }
 const malformedCompleteRecord = await repairDiagnostic('journal-corrupt.jsonl')
