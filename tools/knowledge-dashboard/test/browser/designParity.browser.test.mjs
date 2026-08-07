@@ -4,7 +4,7 @@ import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { resolveMainWorktreeRoot } from '../../../../lib/env.mjs'
 import { startServer } from '../../server.mjs'
-import { createKnowledgeOpsFixture, seedLegacyEvaluation } from './knowledgeOpsFixture.mjs'
+import { createKnowledgeOpsFixture, seedLegacyEvaluation, seedSyncLedger } from './knowledgeOpsFixture.mjs'
 import { startKnowledgeOpsOracle } from './knowledgeOpsOracle.mjs'
 
 const destinations = ['Inventory', 'Sync', 'Evaluations', 'Golden Plans', 'Retrieval lab', 'Activity']
@@ -546,16 +546,25 @@ const startSyncAndWait = async page => {
   await expect(page.locator('.sync-run-row')).toHaveCount(1, { timeout: 10_000 })
 }
 
-test('PW-SYNC-001 renders the release selector and complete all-scopes history', async ({ page }, testInfo) => {
+test('PW-SYNC-001 renders a seeded five-run mixed ledger, filters it, and opens truthful legacy/new details', async ({ page }, testInfo) => {
+  await seedSyncLedger(fixture.roots.syncRoot)
   await openSyncPage(page)
   await expect(page.getByRole('combobox', { name: 'Release scope' })).toHaveValue('all-releases')
   await expect(page.getByRole('combobox', { name: 'Release scope' }).locator('option')).toHaveText(['All releases', '26.08'])
   await expect(page.getByRole('combobox', { name: 'History scope' })).toHaveValue('all')
   await expect(page.getByRole('combobox', { name: 'History scope' }).locator('option').first()).toHaveText('All scopes')
-  await expect(page.locator('.sync-scan')).toContainText('1 configured')
-  await expect(page.locator('.sync-scan')).toContainText('1 changed')
-  await expect(page.locator('.sync-history')).toContainText('No sync runs in this scope yet')
-  await capture(page, 'production', 'stage-4-sync-scan', testInfo.project.name)
+  await expect(page.locator('.sync-run-row')).toHaveCount(5)
+  await page.locator('.sync-run-row').filter({ hasText: 'legacy-all-ledger' }).click()
+  await expect(page.locator('.sync-run-detail')).toContainText('PARENT RUN · ALL RELEASES')
+  await expect(page.locator('.sync-run-detail')).toContainText('2/2 targets')
+  await page.getByRole('combobox', { name: 'History scope' }).selectOption('26.08')
+  await expect(page.locator('.sync-run-row')).toHaveCount(2)
+  await page.locator('.sync-run-row').filter({ hasText: 'new-release-ledger' }).click()
+  await expect(page.locator('.sync-run-detail')).toContainText('PARENT RUN · 26.08')
+  await expect(page.locator('.sync-run-detail')).toContainText('1/1 targets')
+  await page.getByRole('combobox', { name: 'History scope' }).selectOption('all')
+  await expect(page.locator('.sync-run-row')).toHaveCount(5)
+  await capture(page, 'production', 'stage-4-sync-ledger', testInfo.project.name)
 })
 
 test('PW-SYNC-002 posts the exact all-releases scope and renders separate scope/status pills', async ({ page }, testInfo) => {
@@ -580,6 +589,46 @@ test('PW-SYNC-003 posts the exact release scope and stays responsive on mobile',
   await expect(page.locator('.sync-run-row .badge').last()).toHaveText('awaiting-review', { timeout: 10_000 })
   await page.setViewportSize({ width: 390, height: 844 })
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+})
+
+test('PW-SYNC-004 rescans without replacing retained history and supports keyboard focus for both scopes', async ({ page }) => {
+  await seedSyncLedger(fixture.roots.syncRoot)
+  await openSyncPage(page)
+  const releaseScope = page.getByRole('combobox', { name: 'Release scope' })
+  const historyScope = page.getByRole('combobox', { name: 'History scope' })
+  await releaseScope.focus(); await expect(releaseScope).toBeFocused()
+  await historyScope.focus(); await expect(historyScope).toBeFocused()
+  await page.getByRole('button', { name: 'Scan again' }).click()
+  await expect(page.locator('.notice')).toContainText('without writing knowledge')
+  await expect(page.locator('.sync-run-row')).toHaveCount(5)
+})
+
+test('PW-SYNC-005 reconnects after reload, retains every legacy item state, and focuses item evidence', async ({ page }) => {
+  await seedSyncLedger(fixture.roots.syncRoot)
+  await openSyncPage(page)
+  await page.locator('.sync-run-row').filter({ hasText: 'legacy-all-ledger' }).click()
+  await expect(page.locator('.sync-item-row .badge').filter({ hasText: /^unchanged$/ })).toHaveCount(1)
+  await expect(page.locator('.sync-item-row .badge').filter({ hasText: /^changed$/ })).toHaveCount(1)
+  await expect(page.locator('.sync-item-row .badge').filter({ hasText: /^conflict$/ })).toHaveCount(1)
+  await expect(page.locator('.sync-item-row .badge').filter({ hasText: /^blocked$/ })).toHaveCount(1)
+  await page.reload()
+  await expect(page.locator('.sync-run-row')).toHaveCount(5)
+  await page.locator('.sync-run-row').filter({ hasText: 'legacy-all-ledger' }).click()
+  await page.locator('.sync-item-row').filter({ hasText: 'Multi-selection snapshots' }).click()
+  await expect(page.getByRole('dialog', { name: 'Multi-selection snapshots' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Close sync item details' })).toBeFocused()
+})
+
+test('PW-SYNC-006 retries an eligible new target and captures mobile scoped history without overflow', async ({ page }, testInfo) => {
+  await seedSyncLedger(fixture.roots.syncRoot)
+  await openSyncPage(page)
+  await page.getByRole('combobox', { name: 'History scope' }).selectOption('26.08')
+  await page.locator('.sync-run-row').filter({ hasText: 'new-release-ledger' }).click()
+  await page.getByRole('button', { name: 'Retry failed items' }).click()
+  await expect(page.locator('.sync-run-row').filter({ hasText: 'new-release-ledger' }).locator('.badge').last()).toHaveText('awaiting-review', { timeout: 10_000 })
+  await page.setViewportSize({ width: 390, height: 844 })
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+  await capture(page, 'production', 'stage-4-sync-mobile-scoped-history', testInfo.project.name)
 })
 
 const openEvaluations = async page => {

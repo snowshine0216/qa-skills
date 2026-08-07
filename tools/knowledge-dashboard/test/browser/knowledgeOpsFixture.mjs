@@ -7,6 +7,13 @@ import { knowledgeDisplayRoot } from '../../lib/dashboardRoots.mjs'
 const repositoryRoot = resolve(import.meta.dirname, '..', '..', '..', '..')
 const fixtureRoot = resolve(import.meta.dirname, '..', 'fixtures', 'knowledge-ops')
 const legacyRunId = 'legacy-v1-all-fixture'
+const ledgerRuns = Object.freeze([
+  { run_id: 'new-all-ledger', created_at: '2026-08-07T10:00:00.000Z', updated_at: '2026-08-07T10:01:00.000Z', scope: 'all-releases', selected_release: null, status: 'awaiting-review', total_targets: 2, completed_targets: 2, targets: [{ target_key: 'source-a::26.08', source_id: 'source-a', release: '26.08' }, { target_key: 'source-b::26.07', source_id: 'source-b', release: '26.07' }], target_results: [{ target_key: 'source-a::26.08', source_id: 'source-a', release: '26.08', status: 'awaiting-review', counts: { writes: 0, downloads: 0 } }, { target_key: 'source-b::26.07', source_id: 'source-b', release: '26.07', status: 'awaiting-review', counts: { writes: 0, downloads: 0 } }] },
+  { run_id: 'new-release-ledger', created_at: '2026-08-07T09:00:00.000Z', updated_at: '2026-08-07T09:01:00.000Z', scope: 'release', selected_release: '26.08', status: 'partial', total_targets: 1, completed_targets: 1, targets: [{ target_key: 'source-a::26.08', source_id: 'source-a', release: '26.08' }], target_results: [{ target_key: 'source-a::26.08', source_id: 'source-a', release: '26.08', status: 'partial', retry_eligible: true, counts: { writes: 0, downloads: 0 } }] },
+  { run_id: 'legacy-all-ledger', created_at: '2026-08-07T08:00:00.000Z', updated_at: '2026-08-07T08:01:00.000Z', scope: 'all-configured-sources', status: 'awaiting-review', total_sources: 2, completed_sources: 2, items: [{ item_id: 'legacy-unchanged', title: 'Multi-selection snapshots', source_id: 'source-a', release: '26.08', state: 'unchanged', produced_artifacts: [], retry_eligible: false }, { item_id: 'legacy-changed', title: 'Changed knowledge', source_id: 'source-a', release: '26.08', state: 'changed', produced_artifacts: [] }, { item_id: 'legacy-conflict', title: 'Conflicted knowledge', source_id: 'source-a', release: '26.08', state: 'conflict', produced_artifacts: [] }, { item_id: 'legacy-blocked', title: 'Google Map XMind', source_id: 'source-a', release: '26.08', state: 'blocked', diagnosis: 'XMind attachment is incomplete', produced_artifacts: [], retry_eligible: true, resume_eligible: true }] },
+  { run_id: 'legacy-release-ledger', created_at: '2026-08-07T07:00:00.000Z', updated_at: '2026-08-07T07:01:00.000Z', source_id: 'source-a', release: '26.08', status: 'failed', items: [] },
+  { run_id: 'unknown-ledger', created_at: '2026-08-07T06:00:00.000Z', updated_at: '2026-08-07T06:01:00.000Z', status: 'interrupted', items: [] },
+])
 
 const fillerCase = (suite, index) => ({
   case_id: `${suite.toUpperCase()}-fixture-${String(index).padStart(2, '0')}`,
@@ -143,4 +150,13 @@ export async function seedLegacyEvaluation(evaluationRoot) {
   await mkdir(runRoot, { recursive: true })
   await writeLegacyArtifacts(runRoot, legacyResult(phaseZero))
   return runRoot
+}
+
+export async function seedSyncLedger(syncRoot) {
+  await Promise.all(ledgerRuns.map(async run => {
+    const directory = join(syncRoot, 'runs', run.run_id)
+    await mkdir(directory, { recursive: true })
+    await writeFile(join(directory, 'run.json'), `${JSON.stringify({ schema_version: 4, phases: [], attempts: [], items: [], ...run }, null, 2)}\n`)
+  }))
+  return ledgerRuns
 }
