@@ -5,10 +5,12 @@ const responseError = (body, status) => typeof body?.error === 'string'
   ? body.error
   : body?.error?.message ?? `Request failed: ${status}`
 
+const responseCode = body => body?.code ?? (typeof body?.error === 'object' ? body.error?.code : undefined)
+
 const request = async (path, options = {}) => {
   const response = await fetch(path, options)
   const body = await responseBody(response)
-  if (!response.ok) throw new Error(responseError(body, response.status))
+  if (!response.ok) throw Object.assign(new Error(responseError(body, response.status)), { code: responseCode(body) })
   return body
 }
 
@@ -25,6 +27,7 @@ export const api = {
   preview: id => request(`/api/artifacts/${encodeURIComponent(id)}/preview`),
   artifactReview: id => request(`/api/artifacts/${encodeURIComponent(id)}/reviews`),
   reviewArtifact: (id, body) => post(`/api/artifacts/${encodeURIComponent(id)}/reviews`, body),
+  promoteArtifact: (id, body) => post(`/api/artifacts/${encodeURIComponent(id)}/promotions`, body),
   reference: (id, offset = 0, length) => request(`/api/references/${encodeURIComponent(id)}?offset=${offset}${length === undefined ? '' : `&length=${length}`}`),
   goldenPlans: () => request('/api/golden-plans'),
   goldenPlan: id => request(`/api/golden-plans/${encodeURIComponent(id)}`),

@@ -33,7 +33,7 @@ describe('dashboard API error messages', () => {
       .mockResolvedValueOnce(failedResponse(409, { error: 'Request ID conflict' }))
     vi.stubGlobal('fetch', fetch)
 
-    await expect(api.evaluationCase('missing')).rejects.toThrow('Unknown evaluation case')
+    await expect(api.evaluationCase('missing')).rejects.toMatchObject({ message: 'Unknown evaluation case', code: 'EVALUATION_CASE_NOT_FOUND' })
     await expect(api.evaluationCase('legacy')).rejects.toThrow('Request ID conflict')
   })
 

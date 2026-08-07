@@ -53,13 +53,10 @@ const lineagePane = artifact => `<dl class="lineage"><div><dt>Artifact ID</dt><d
 
 const feedbackPane = (artifact, modal) => {
   if (artifact.feedback_allowed !== true) return ''
-  const feedback = modal.feedbackSession ?? { note: '', error: '', saved: null }
-  if (feedback.saved) return `<section class="artifact-feedback" aria-labelledby="artifact-feedback-heading"><h3 id="artifact-feedback-heading">Append-only feedback</h3><aside class="feedback-success" role="status"><strong>Feedback recorded</strong><p>The request was appended for this digest. Artifact status remains ${escapeHtml(artifact.status)}; no knowledge or governance state changed.</p></aside></section>`
   return `<section class="artifact-feedback" aria-labelledby="artifact-feedback-heading">
     <h3 id="artifact-feedback-heading">Append-only feedback</h3>
-    <p>Record a missing fact, correction, or retrieval expectation for this exact digest.</p>
-    <label class="review-request"><span>Required feedback</span><textarea id="artifact-feedback-note" aria-invalid="${Boolean(feedback.error)}" placeholder="Describe the reusable correction or expected behavior">${escapeHtml(feedback.note)}</textarea>${feedback.error ? `<span class="field-error" role="alert">${escapeHtml(feedback.error)}</span>` : '<small>Submitting feedback cannot approve, reject, publish, or change this artifact status.</small>'}</label>
-    <div class="review-action-bar"><button class="primary" data-action="submit-artifact-feedback">Submit feedback</button></div>
+    <p>Record a missing fact, correction, or retrieval expectation for this exact digest through the same required-comment confirmation boundary.</p>
+    <div class="review-action-bar"><button id="artifact-feedback-${escapeHtml(artifact.artifact_id.replaceAll(':', '-'))}" class="primary" data-action="review-center-action" data-review-action="feedback" data-id="${escapeHtml(artifact.artifact_id)}">Record feedback</button></div>
   </section>`
 }
 
@@ -73,11 +70,11 @@ const governanceCopy = (artifact, modal) => {
     ${artifact.review.active_change_request ? `<aside class="active-request"><strong>Changes requested</strong><p>${escapeHtml(artifact.review.active_change_request.reason)}</p></aside>` : ''}
     ${modal.reviewMode === 'request' ? `<label class="review-request"><span>Required change request</span><textarea id="change-request-reason" aria-invalid="${Boolean(modal.reviewError)}" placeholder="Describe the reusable correction that is required">${escapeHtml(modal.reviewReason ?? '')}</textarea>${modal.reviewError ? `<span class="field-error" role="alert">${escapeHtml(modal.reviewError)}</span>` : '<small>This note is recorded in Activity and can be retracted later.</small>'}</label>` : ''}
     <div class="review-action-bar">
-      ${artifact.review.available_actions.includes('approve') ? '<button data-action="artifact-review" data-review-action="approve">Approve</button>' : ''}
-      ${artifact.review.available_actions.includes('request-changes') && modal.reviewMode !== 'request' ? '<button data-action="show-change-request">Request changes</button>' : ''}
-      ${modal.reviewMode === 'request' ? '<button class="primary" data-action="submit-change-request">Submit request</button><button data-action="cancel-change-request">Cancel</button>' : ''}
-      ${artifact.review.available_actions.includes('retract-change-request') ? '<button id="retract-change-request" data-action="artifact-review" data-review-action="retract-change-request">Retract request</button>' : ''}
-      ${artifact.review.available_actions.includes('reject') ? '<button data-action="artifact-review" data-review-action="reject">Reject</button>' : ''}
+      ${artifact.status === 'draft' ? `<button id="artifact-promote-${escapeHtml(artifact.artifact_id.replaceAll(':', '-'))}" class="primary" data-action="review-center-action" data-review-action="promote" data-id="${escapeHtml(artifact.artifact_id)}">Promote</button>` : ''}
+      ${artifact.review.available_actions.includes('approve') ? `<button id="artifact-approve-${escapeHtml(artifact.artifact_id.replaceAll(':', '-'))}" data-action="review-center-action" data-review-action="approve" data-id="${escapeHtml(artifact.artifact_id)}">Approve</button>` : ''}
+      ${artifact.review.available_actions.includes('request-changes') ? `<button id="artifact-request-changes-${escapeHtml(artifact.artifact_id.replaceAll(':', '-'))}" data-action="review-center-action" data-review-action="request-changes" data-id="${escapeHtml(artifact.artifact_id)}">Request changes</button>` : ''}
+      ${artifact.review.available_actions.includes('retract-change-request') ? `<button id="artifact-retract-${escapeHtml(artifact.artifact_id.replaceAll(':', '-'))}" data-action="review-center-action" data-review-action="retract-change-request" data-id="${escapeHtml(artifact.artifact_id)}">Retract request</button>` : ''}
+      ${artifact.review.available_actions.includes('reject') ? `<button id="artifact-reject-${escapeHtml(artifact.artifact_id.replaceAll(':', '-'))}" data-action="review-center-action" data-review-action="reject" data-id="${escapeHtml(artifact.artifact_id)}">Reject</button>` : ''}
     </div>`
 }
 

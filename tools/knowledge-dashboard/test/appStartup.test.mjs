@@ -14,6 +14,7 @@ const apiFixture = ({ summary = { roots: { knowledge_display_root: 'knowledge/' 
   feedback: async () => ({ events: [] }),
   syncRuns: async () => ({ runs: [] }),
   reviewBundles: async () => ({ bundles: [] }),
+  reviewCenter: async () => ({ queue: [{ artifact_id: 'article-1', title: 'Inventory article', visible_status: 'Needs review', kind: 'domain', source_path: 'knowledge/article.md', current: true }], feedback: [], decisions: [], counts: { 'Needs review': 1 }, attention_count: 1 }),
   glossary: async () => ({ digest: 'sha256:glossary', entries: [] }),
   journey: async () => ({ events: [] }),
   syncScan: async () => ({ configured_count: 0 }),
@@ -107,5 +108,14 @@ describe('dashboard startup', () => {
 
     await vi.waitFor(() => expect(document.querySelector('#knowledge-ops-console h1')?.textContent).toBe('Company glossary'))
     expect(sessionStorage.getItem('knowledge-ops-view')).toBe('glossary')
+  })
+
+  it('loads Review Center through direct hash navigation', async () => {
+    window.location.hash = '#/review-center'
+    await loadApp(apiFixture())
+
+    await vi.waitFor(() => expect(document.querySelector('#knowledge-ops-console')?.textContent).toContain('Review Center'))
+    expect(document.querySelector('[data-action="review-center-tab"]')).not.toBeNull()
+    expect(document.querySelector('#main')?.dataset.viewPanel).toBe('review-center')
   })
 })
