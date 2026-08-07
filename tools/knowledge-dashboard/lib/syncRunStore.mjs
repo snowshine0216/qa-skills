@@ -1,4 +1,4 @@
-import { appendFile, mkdir, readFile, readdir, rename, writeFile } from 'node:fs/promises'
+import { appendFile, mkdir, readFile, readdir, rename, rmdir, unlink, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { isRunId, resolveRunDirectory } from '../../../skills/strategy-knowledge/scripts/lib/runIdentity.mjs'
 
@@ -20,6 +20,12 @@ const latestFor = runs => Object.fromEntries(runs.reduce((entries, run) => {
   }
   return entries
 }, new Map()))
+const reservationPath = (syncRoot, { runId, runDir }) => {
+  if (!isRunId(runId)) throw new Error(`Invalid sync reservation "${runId}"`)
+  const expected = resolveRunDirectory(syncRoot, runId)
+  if (runDir !== expected) throw new Error(`Invalid sync reservation path "${runId}"`)
+  return expected
+}
 
 export async function createSyncRunStore(syncRoot) {
   const runsRoot = join(syncRoot, 'runs')
@@ -46,7 +52,17 @@ export async function createSyncRunStore(syncRoot) {
   const reserve = async runId => {
     const runDir = resolveRunDirectory(syncRoot, runId)
     await mkdir(runDir)
-    return runDir
+    return Object.freeze({ runId, runDir })
+  }
+  const abandonReservation = async reservation => {
+    const runDir = reservationPath(syncRoot, reservation)
+    const runPath = join(runDir, 'run.json')
+    try { await readFile(runPath); return false } catch (error) { if (error.code !== 'ENOENT') throw error }
+    const temporary = `run.json.${process.pid}.tmp`
+    const entries = await readdir(runDir)
+    if (entries.some(name => name !== temporary)) return false
+    await Promise.all(entries.map(name => unlink(join(runDir, name))))
+    try { await rmdir(runDir); return true } catch (error) { if (error.code === 'ENOTEMPTY') return false; throw error }
   }
   const save = async run => {
     await atomicJson(join(resolveRunDirectory(syncRoot, run.run_id), 'run.json'), run)
@@ -56,5 +72,5 @@ export async function createSyncRunStore(syncRoot) {
   const appendEvent = async (runId, event) => appendFile(
     join(resolveRunDirectory(syncRoot, runId), 'events.jsonl'), `${JSON.stringify(event)}\n`,
   )
-  return { syncRoot, runsRoot, list, get, reserve, save, appendEvent, writeIndexes }
+  return { syncRoot, runsRoot, list, get, reserve, abandonReservation, save, appendEvent, writeIndexes }
 }

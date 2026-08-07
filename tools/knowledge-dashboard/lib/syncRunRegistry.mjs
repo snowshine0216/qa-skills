@@ -134,18 +134,21 @@ const createTracker = () => {
 const startError = request => error(request.scope === 'release' ? 'STALE_RELEASE_SCOPE' : 'NO_SYNC_TARGETS', request.scope === 'release' ? 'Selected release is no longer available' : 'No sync targets discovered')
 const createStartScope = ({ execute, identity, lock, now, persist, scanAll, store, track }) => async request => {
   const lease = await lock.acquire({ runId: 'sync-scope', mode: 'start' }).catch(() => { throw error('ACTIVE_SYNC_OPERATION', 'An active sync operation exists') })
-  let run
+  let run, reservation
   try {
     const targets = selectSyncTargets((await scanAll()).items, request)
     if (!targets.length) throw startError(request)
     const runId = identity({ sourceId: request.scope === 'release' ? 'release' : 'all-releases', release: request.release ?? 'all', now })
-    await store.reserve(runId)
+    reservation = await store.reserve(runId)
     const at = timestamp(now)
     const base = { schema_version: 4, run_id: runId, scope: request.scope, selected_release: request.scope === 'release' ? request.release.trim() : null, targets, target_results: [], completed_targets: 0, total_targets: targets.length, status: 'queued', phases: phases(), attempts: [], items: [], blockers: [], artifacts: [], counts: { writes: 0, downloads: 0 }, created_at: at, updated_at: at }
     run = attemptFor(base, 'start', targets.map(target => target.target_key), at)
     await persist(run, 'run-created'); track(execute(run, run.attempts.at(-1).target_keys, lease)); return run
   } catch (caught) {
-    try { if (run) await interruptQueuedAttempt({ caught, now, persist, queued: run, store }).catch(() => {}) }
+    try {
+      if (run) await interruptQueuedAttempt({ caught, now, persist, queued: run, store }).catch(() => {})
+      if (reservation) await store.abandonReservation(reservation).catch(() => {})
+    }
     finally { await releaseLease(lease).catch(() => {}) }
     throw run ? caught : discoveryError(caught)
   }

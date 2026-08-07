@@ -473,6 +473,57 @@ describe('scoped sync run registry', () => {
     expect(effects).toEqual([[runId, 'source-a::26.08']])
   })
 
+  it('abandons its empty reservation after pre-save serialization failure so Sync remains usable', async () => {
+    const roots = freshRoots()
+    const lock = createSyncOperationLock({ syncRoot: roots.syncRoot })
+    const invalidId = 'sync-release-20260804T000000123Z-77777778'
+    const validId = 'sync-release-20260804T000000123Z-77777779'
+    const cyclic = { ...targets[0] }
+    cyclic.metadata = cyclic
+    const ids = [invalidId, validId]
+    const effects = []
+    let invalid = true
+    const registry = await createSyncRunRegistry({
+      roots, configured: targets.slice(0, 1), identity: () => ids.shift(), operationLock: lock,
+      adapter: {
+        discover: async () => invalid ? [cyclic] : targets.slice(0, 1),
+        start: async target => {
+          effects.push([target.run_id, target.target_key])
+          return { status: 'awaiting-review' }
+        },
+      },
+    })
+
+    await expect(registry.startScope({ scope: 'all-releases' })).rejects.toThrow(/circular/i)
+    invalid = false
+
+    expect(await lock.inspect()).not.toMatchObject({ state: 'live' })
+    expect(existsSync(join(roots.syncRoot, 'runs', invalidId))).toBe(false)
+    await expect(registry.get(invalidId)).rejects.toThrow(`Unknown sync run "${invalidId}"`)
+    expect(await registry.list()).toEqual([])
+    expect((await registry.scanAll()).items).toEqual([expect.objectContaining({ target_key: 'source-a::26.08', state: 'changed' })])
+
+    const started = await registry.startScope({ scope: 'all-releases' })
+    await registry.waitForIdle()
+    expect(await registry.get(started.run_id)).toMatchObject({ run_id: validId, status: 'awaiting-review' })
+    expect(effects).toEqual([[validId, 'source-a::26.08']])
+  })
+
+  it('keeps a non-owned corrupt persisted run directory fail-closed', async () => {
+    const roots = freshRoots()
+    const runId = 'sync-release-20260804T000000123Z-77777780'
+    const directory = join(roots.syncRoot, 'runs', runId)
+    mkdirSync(directory, { recursive: true })
+    writeFileSync(join(directory, 'run.json'), '{"schema_version":')
+    const registry = await createSyncRunRegistry({
+      roots, configured: targets.slice(0, 1), adapter: syncAdapter(async () => ({ status: 'awaiting-review' })),
+    })
+
+    await expect(registry.list()).rejects.toThrow(SyntaxError)
+    await expect(registry.scanAll()).rejects.toThrow(SyntaxError)
+    expect(readFileSync(join(directory, 'run.json'), 'utf8')).toBe('{"schema_version":')
+  })
+
   it('discovers and freezes targets before creating the parent and releases before its terminal event', async () => {
     const order = []
     const registry = await createSyncRunRegistry({
