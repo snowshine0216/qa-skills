@@ -408,6 +408,30 @@ describe('historical evaluation promotion profiles', () => {
     })
   })
 
+  it('lists valid promotion siblings when an owned attempt has a mismatched digest', async () => {
+    const { root, store } = await setup()
+    const fixturesRoot = join(import.meta.dirname, 'fixtures', 'evaluation-promotions')
+    const promotionsRoot = join(root, 'state', 'evaluation-promotions', 'promotions')
+    const full = JSON.parse(await readFile(join(fixturesRoot, 'v1-full-packet.json'), 'utf8'))
+    const compact = JSON.parse(await readFile(join(fixturesRoot, 'v1-semantic-compact.json'), 'utf8'))
+    await Promise.all([
+      writeFile(join(promotionsRoot, 'historical-full.json'), JSON.stringify(full)),
+      writeFile(join(promotionsRoot, 'historical-compact.json'), JSON.stringify(compact)),
+    ])
+    const { attempt } = await appendAttempt(root, full, ['prepared'], { promotion_digest: digest('9') })
+
+    await expect(store.listResult()).resolves.toMatchObject({
+      promotions: [
+        { promotion_id: 'historical-compact', apply_attempt: null },
+        { promotion_id: 'historical-full', apply_attempt: null },
+      ],
+      diagnostics: [expect.objectContaining({
+        promotion_id: 'historical-full', source_id: attempt.identity.attempt_id,
+        code: 'INVALID_PERSISTED_APPLY_ATTEMPT', message: expect.stringMatching(/does not bind/i),
+      })],
+    })
+  })
+
   it('fails closed on tampered expanded v1 evidence during reads and recovery', async () => {
     const { root, store } = await setup()
     const fixturesRoot = join(import.meta.dirname, 'fixtures', 'evaluation-promotions')

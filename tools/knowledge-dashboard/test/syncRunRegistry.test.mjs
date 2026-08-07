@@ -62,6 +62,24 @@ describe('scoped sync run registry', () => {
     }
   })
 
+  it('interrupts a target when the adapter omits its required terminal status', async () => {
+    const registry = await createSyncRunRegistry({
+      roots: freshRoots(), configured: targets.slice(0, 1), identity: identity('missing001'),
+      adapter: { discover: async () => targets.slice(0, 1), start: async () => ({}) },
+    })
+
+    const started = await registry.startScope({ scope: 'all-releases' })
+    await registry.waitForIdle()
+
+    expect(await registry.get(started.run_id)).toMatchObject({
+      status: 'interrupted',
+      error: expect.stringMatching(/status/i),
+      target_results: [expect.objectContaining({
+        target_key: 'source-a::26.08', status: 'interrupted', retry_eligible: true, resume_eligible: true,
+      })],
+    })
+  })
+
   it('reports queued then running parent state from the active attempt, not child completion', async () => {
     let release
     let calls = 0
@@ -293,6 +311,58 @@ describe('scoped sync run registry', () => {
     await expect(registry.resume(started.run_id)).rejects.toMatchObject({ code: 'NO_ELIGIBLE_SYNC_TARGETS' })
     await expect(registry.retryFailed(started.run_id)).rejects.toMatchObject({ code: 'NO_ELIGIBLE_SYNC_TARGETS' })
     expect(effects).toBe(1)
+  })
+
+  it('does not publish awaiting-review when lease cleanup fails permanently', async () => {
+    const roots = freshRoots()
+    const registry = await createSyncRunRegistry({
+      roots, configured: targets.slice(0, 1), identity: identity('77777781'),
+      adapter: {
+        discover: async () => targets.slice(0, 1),
+        start: async () => ({ status: 'awaiting-review', snapshot_id: 'sha256:completed' }),
+      },
+      operationLock: {
+        acquire: async () => ({ release: async () => { throw new Error('permanent lease release failure') } }),
+      },
+    })
+
+    const started = await registry.startScope({ scope: 'all-releases' })
+    await registry.waitForIdle()
+
+    expect(await registry.get(started.run_id)).toMatchObject({
+      status: 'interrupted',
+      error: 'permanent lease release failure',
+      target_results: [expect.objectContaining({ status: 'awaiting-review' })],
+      attempts: [expect.objectContaining({ status: 'interrupted', error: 'permanent lease release failure' })],
+    })
+  })
+
+  it('observes a background failure when terminal and recovery persistence both fail', async () => {
+    const roots = freshRoots()
+    const unhandled = []
+    const observeUnhandled = error => unhandled.push(error)
+    process.on('unhandledRejection', observeUnhandled)
+    const registry = await createSyncRunRegistry({
+      roots, configured: targets.slice(0, 1), identity: identity('77777782'),
+      adapter: {
+        discover: async () => targets.slice(0, 1),
+        start: async () => ({ status: 'awaiting-review', snapshot_id: 'sha256:completed' }),
+      },
+      journal: { append: async event => {
+        if (['attempt-finished', 'attempt-failed'].includes(event.type)) {
+          throw new Error(`injected ${event.type} persistence failure`)
+        }
+      } },
+    })
+
+    try {
+      await registry.startScope({ scope: 'all-releases' })
+      await expect(registry.waitForIdle()).rejects.toThrow('injected attempt-failed persistence failure')
+      await new Promise(resolve => setImmediate(resolve))
+      expect(unhandled).toEqual([])
+    } finally {
+      process.off('unhandledRejection', observeUnhandled)
+    }
   })
 
   it('releases the real lease and resumes safely after attempt-started journal persistence fails', async () => {

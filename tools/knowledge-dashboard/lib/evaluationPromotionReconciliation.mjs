@@ -51,11 +51,11 @@ export const bindEvaluationPromotionAttempts = (entries, packets) => {
   }, new Map())
 }
 
-const attemptDiagnostic = entry => Object.freeze({
+const attemptDiagnostic = (entry, error) => Object.freeze({
   promotion_id: entry.records[0]?.promotion_id ?? null,
   source_id: entry.source_id,
   code: 'INVALID_PERSISTED_APPLY_ATTEMPT',
-  message: `Persisted evaluation promotion apply attempt is invalid: attempt ${entry.source_id} has no authoritative promotion`,
+  message: error?.message ?? `Persisted evaluation promotion apply attempt is invalid: attempt ${entry.source_id} has no authoritative promotion`,
 })
 
 export const partitionEvaluationPromotionAttempts = (entries, packets) => {
@@ -67,7 +67,13 @@ export const partitionEvaluationPromotionAttempts = (entries, packets) => {
       ...result,
       diagnostics: Object.freeze([...result.diagnostics, attemptDiagnostic(entry)]),
     })
-    const checked = assertAttemptBinding(entry, packet)
+    let checked
+    try { checked = assertAttemptBinding(entry, packet) } catch (error) {
+      return Object.freeze({
+        ...result,
+        diagnostics: Object.freeze([...result.diagnostics, attemptDiagnostic(entry, error)]),
+      })
+    }
     return Object.freeze({
       ...result,
       attempts: new Map([

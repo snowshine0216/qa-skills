@@ -47,13 +47,22 @@ const createScanAll = ({ boundary, configured, now, store }) => async () => {
   const releases = [...grouped].sort(([a], [b]) => compareRelease(a, b)).map(([release, source_ids]) => ({ release, target_count: source_ids.length, source_ids: [...new Set(source_ids)].sort(codePointCompare) }))
   return { scanned_at: timestamp(now), configured_count: configured.length, target_count: items.length, releases, items }
 }
-const targetResult = (target, result) => ({
-  target_key: target.target_key, source_id: target.source_id, release: target.release,
-  status: result.status ?? 'awaiting-review', snapshot_id: result.snapshot_id ?? null,
-  counts: result.counts ?? { writes: 0, downloads: 0 },
-  retry_eligible: result.retry_eligible ?? ['partial', 'failed', 'interrupted'].includes(result.status),
-  resume_eligible: result.resume_eligible ?? result.status === 'interrupted', ...result,
-})
+const validatedTargetResult = result => {
+  if (!completedStates.has(result?.status)) {
+    throw error('INVALID_SYNC_TARGET_RESULT', 'Sync target result status is required and must be terminal')
+  }
+  return result
+}
+const targetResult = (target, input) => {
+  const result = validatedTargetResult(input)
+  return {
+    target_key: target.target_key, source_id: target.source_id, release: target.release,
+    status: result.status, snapshot_id: result.snapshot_id ?? null,
+    counts: result.counts ?? { writes: 0, downloads: 0 },
+    retry_eligible: result.retry_eligible ?? ['partial', 'failed', 'interrupted'].includes(result.status),
+    resume_eligible: result.resume_eligible ?? result.status === 'interrupted', ...result,
+  }
+}
 const progressUpdater = ({ now, persist, store, runId }) => async patch => {
   const live = await store.get(runId)
   const phases = patch.phase_id ? phaseProgress(live.phases, patch) : live.phases
@@ -67,7 +76,11 @@ const interruptedResults = (run, target, caught) => mergeResults(run, target ? [
   status: 'interrupted', diagnosis: caught.message, retry_eligible: true, resume_eligible: true,
 })] : []).map(result => result.status === 'queued' ? { ...result, resume_eligible: true } : result)
 const releaseLease = async lease => {
-  try { await lease.release() } catch (caught) { await lease.release() }
+  try { await lease.release() } catch (_firstError) {
+    try { await lease.release() } catch (caught) {
+      throw Object.assign(new Error(caught.message, { cause: caught }), { code: 'SYNC_LEASE_RELEASE_FAILED' })
+    }
+  }
 }
 const executionError = (caught, target) => Object.assign(new Error(caught.message, { cause: caught }), { target })
 const finishedRun = ({ current, target_results, status, now, errorMessage = null }) => updateAttempt(
@@ -107,7 +120,8 @@ const interruptedOutcome = async ({ caught, now, run, store }) => {
   const current = await store.get(run.run_id)
   const durable = current.target_results?.find(result => result.target_key === caught.target?.target_key)
   const target_results = interruptedResults(current, durable && isTerminalTarget(durable) ? null : caught.target, caught)
-  return { current, target_results, status: completedStatus(target_results), errorMessage: caught.message, event: 'attempt-failed', now }
+  const status = caught.code === 'SYNC_LEASE_RELEASE_FAILED' ? 'interrupted' : completedStatus(target_results)
+  return { current, target_results, status, errorMessage: caught.message, event: 'attempt-failed', now }
 }
 const interruptQueuedAttempt = async ({ caught, now, persist, queued, store }) => {
   const current = await store.get(queued.run_id)
@@ -129,7 +143,11 @@ const createExecute = ({ boundary, now, persist, store }) => async (run, keys, l
 }
 const createTracker = () => {
   const executions = new Set()
-  return { track: promise => { executions.add(promise); void promise.finally(() => executions.delete(promise)) }, waitForIdle: () => Promise.all([...executions]) }
+  const track = promise => {
+    executions.add(promise)
+    void promise.then(() => executions.delete(promise), () => executions.delete(promise))
+  }
+  return { track, waitForIdle: () => Promise.all([...executions]) }
 }
 const startError = request => error(request.scope === 'release' ? 'STALE_RELEASE_SCOPE' : 'NO_SYNC_TARGETS', request.scope === 'release' ? 'Selected release is no longer available' : 'No sync targets discovered')
 const createStartScope = ({ execute, identity, lock, now, persist, scanAll, store, track }) => async request => {
