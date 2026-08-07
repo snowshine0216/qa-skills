@@ -109,43 +109,112 @@ the flag, so its liveness verdict is trustworthy.
 `collabServer:ERROR` / `*-collaboration` CrashLoop has three distinct root causes.
 Tell them apart before acting.
 
+**CR service-name warning.** The canonical `serviceConfigOverrides[].name` for
+collaboration is **`collabServer`**, matching the environment status service name.
+The Kubernetes Deployment and pod are still named `*-collaboration`; those are
+different naming layers. The current CRD validates `name` only as a string, so an
+invalid value such as `collaboration` is accepted and stored instead of rejected.
+The operator's service lookup does not match that value, so its resource override
+is silently omitted from the rendered Deployment. A working environment using
+`name: collabServer` renders the requested 4000Mi limit, confirming the mapping.
+
+Use this in the environment spec (replace, rather than duplicate, any
+`name: collaboration` entry):
+
+```yaml
+serviceConfigOverrides:
+- name: collabServer
+  replicas: 1
+  resources:
+    limits:
+      memory: 4Gi
+```
+
+This is a CRD/operator validation gap. Reject unknown names against the operator's
+authoritative, release-specific service registry. A CRD enum is also viable only
+when it is versioned and updated atomically with that registry; a stale cluster-wide
+enum could reject a valid service introduced by a later operator release.
+
 | Tell | Cause | Section |
 |---|---|---|
-| exit 143 every ~3.5 min, app log clean, sidecar + redis healthy, heap pinned ~1241 MiB | Node V8 GC death-spiral | (a) below |
+| exit 143 every ~3.5 min, app log clean, sidecar + redis healthy, `NODE_OPTIONS` heap exceeds the 2 Gi container limit | Node memory-pressure / GC death-spiral | (a) below |
 | app + redis healthy, sidecar log `dial tcp <istiod>:15012: connection refused` | Stale istio/Envoy sidecar | (b) below |
 | ioredis `ECONNREFUSED`/`ECONNRESET` to `<rel>-redis-master:6379`, `MaxRetriesPerRequestError` | Redis stale secret projection | (c) below |
 
-### (a) Node V8 GC death-spiral
+### (a) Node memory-pressure / V8 GC death-spiral
 
 **Symptom.** Pod `2/2 Running` but many restarts, **exit 143 (SIGTERM)** roughly every
-3.5 min. App log is clean ("listening on port 3000" then nothing); istio sidecar
-healthy; redis `2/2`. The istio-merged liveness probe on `:15020` →
-`/collaboration/status?checkstate=true` times out (HTTP 000 / "context deadline
-exceeded"). Node main thread pegged ~100% CPU, `VmHWM` pinned at the heap ceiling.
+3.5 min. App log is clean (only the Node bootstrap), istio sidecar healthy, and
+redis `2/2`. The istio-merged liveness probe on `:15020` →
+`/collaboration/status?checkstate=true` returns HTTP 500 or times out, then kubelet
+sends SIGTERM (exit 143). This is not a kernel OOM kill; that would normally be
+`OOMKilled` / exit 137.
 
-**Root cause.** Node is cgroup-aware: default `heap_size_limit` ≈ 0.59× the container
-limit (a 2 Gi limit → ~1241 MiB heap). Collab's working set scales with the shared
-redis keyspace (dominated by Library sessions / PA keys), so after a nightly upgrade
-resets it to a fresh 2 Gi heap it crosses the ceiling a few hours later → back-to-back
-full GCs → event loop frozen → probe times out → SIGTERM → identical wedge. The
-operator **ignores** a `collaboration` `serviceConfigOverrides.resources` entry (there
-is no `CollaborationService` handler class — it falls through to the generic handler
-that honors image overrides only), so a CR memory override never applies.
+**Root cause.** The affected ReplicaSet had `NODE_OPTIONS=--max-old-space-size=2560`
+but a `2097Mi` container limit. V8 old-space is only part of total process memory, so
+the configured heap could not fit inside the cgroup with native/runtime overhead.
+As the collab working set grew with the shared redis keyspace, the app stopped
+answering its health endpoint and the liveness probe terminated it before the kernel
+OOM killer fired. The CR used `name: collaboration` instead of the operator's
+`collabServer` key, so the requested 4 Gi limit was silently dropped and the chart
+default remained in force.
 
-**Fix.** Patch the Deployment directly (helm-owned):
+**Durable fix.** Replace the invalid CR entry in place. Resolve the actual CR name and
+require exactly one bad entry before patching, so the command cannot rename the wrong
+array element:
+
+```bash
+source skills/eks-env/scripts/resolve-ns.sh
+NS=<namespace>
+CR=$(resolve_cr_name "$NS")
+IDX=$(kubectl get mstrenvironment "$CR" -n "$NS" -o json | jq -er \
+  '.spec.serviceConfigOverrides | to_entries | map(select(.value.name == "collaboration")) | if length == 1 then .[0].key else error("expected exactly one collaboration override") end')
+kubectl patch mstrenvironment "$CR" -n "$NS" \
+  --field-manager=fabric8-kubernetes-client --type=json \
+  --patch "[{\"op\":\"replace\",\"path\":\"/spec/serviceConfigOverrides/$IDX/name\",\"value\":\"collabServer\"}]"
+```
+
+If the admission webhook rejects the spec patch because the environment is already
+`OUTAGE` / `SERVICE_DISRUPTION`, follow [Webhook admission race when forcing
+status](#webhook-admission-race-when-forcing-status) and submit the corrected full
+`serviceConfigOverrides` array in that single status+spec patch.
+
+Verify the stored key, reconcile completion, and rendered workload independently:
+
+```bash
+kubectl get mstrenvironment "$CR" -n "$NS" -o json | jq -e \
+  '([.spec.serviceConfigOverrides[].name] | index("collabServer") != null) and ([.spec.serviceConfigOverrides[].name] | index("collaboration") == null)'
+kubectl get mstrenvironment "$CR" -n "$NS" -o json | jq -e \
+  '.metadata.generation == .status.installedGeneration'
+kubectl get deploy <rel>-collaboration -n "$NS" \
+  -o jsonpath='{.spec.template.spec.containers[0].resources.limits.memory}{"\n"}'
+kubectl rollout status deploy/<rel>-collaboration -n "$NS" --timeout=180s
+```
+
+The rendered limit must be `4Gi` (or the equivalent `4096Mi`), and collaboration
+must be Ready with a stable restart count. Re-run the same checks after the next
+nightly ~22:33 Helm reconcile; that is the persistence proof that an existing direct
+Deployment patch cannot provide.
+
+**Emergency recovery while the CR fix is blocked or reconciling.** Patch the
+Deployment directly (helm-owned):
 
 ```bash
 kubectl -n <ns> patch deploy <rel>-collaboration --type=strategic -p \
   '{"spec":{"template":{"spec":{"containers":[{"name":"<rel>-collaboration","resources":{"limits":{"memory":"4Gi"}},"env":[{"name":"NODE_OPTIONS","value":"--max-old-space-size=2560"}]}]}}}}'
+kubectl -n <ns> rollout status deploy/<rel>-collaboration --timeout=180s
+kubectl -n <ns> get deploy <rel>-collaboration \
+  -o jsonpath='{.spec.template.spec.containers[0].resources.limits.memory}{"\n"}'
 ```
 
-heap_size_limit rises to ~2752 MiB, memory plateaus, checkstate returns 200 in ~3 ms
-(expect one startup liveness blip → restarts=1 then solid).
+Expect one startup readiness blip, then a Ready pod with a stable restart count.
 
-**Do NOT.** Do NOT expect a CR `serviceConfigOverrides` memory override to stick
-(silently dropped). Note the patch is helm-owned → it **reverts at the nightly ~22:33
-upgrade** (see [Nightly revert traps](#nightly-2233-revert-traps)); a plain
-`kubectl delete pod` does NOT fix the spiral.
+**Do NOT.** Do not use `name: collaboration` and expect the CR memory override to
+apply; the CRD currently accepts that invalid key without warning. Use
+`name: collabServer` and verify the rendered Deployment limit. A direct Deployment
+patch is helm-owned and **reverts at the nightly ~22:33 upgrade** (see [Nightly
+revert traps](#nightly-2233-revert-traps)); a plain `kubectl delete pod` does NOT
+fix the spiral.
 
 ### (b) Stale istio / Envoy sidecar after upgrade
 
@@ -205,10 +274,10 @@ Envs on this cluster auto-upgrade nightly (~22:33; new ReplicaSets created daily
 "worked yesterday, broke today" traps ride that window.
 
 - **Collab resource patch reverts.** The direct Deployment patch from
-  [Collab (a)](#a-node-v8-gc-death-spiral) is helm-owned, so the nightly upgrade resets
+  [Collab (a)](#a-node-memory-pressure--v8-gc-death-spiral) is helm-owned, so the nightly upgrade resets
   collab to the chart default 2 Gi heap → the GC spiral recurs a few hours later.
-  Re-apply after the upgrade (idempotent) until the product ships a collab memory
-  handler.
+  Keep the CR override under the canonical `collabServer` key; until the corrected
+  CR is deployed and verified, re-apply the Deployment patch after the upgrade.
 - **Postgres image flips RHEL → Chainguard (cgr).** The nightly can flip the
   `postgres` imageTag from the RHEL line (ships `en_US.utf8` pre-compiled) to the
   Chainguard/Wolfi line (only `C.utf8`). The metadata data dir's `postgresql.conf` was
