@@ -23,8 +23,8 @@ The revised [QPO Frozen-Evidence Golden Backtest Design](../superpowers/specs/20
 ## Branch + PR
 
 - Branch: `codex/golden-backtest-handoff`
-- State: seven commits ahead of `origin/main` when PR #674 was opened
-- Latest commits:
+- State: pushed to `origin/codex/golden-backtest-handoff` for PR #674
+- Selected planning commits:
   - `c4cde5a8` — release metadata for the approved plan
   - `3379d581` — approved implementation plan and Stage 1 SDD handoff
   - `26ac8c9d` — Codex worktree snapshot containing the approved design revision
