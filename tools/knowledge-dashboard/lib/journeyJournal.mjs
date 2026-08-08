@@ -15,6 +15,11 @@ const stable = value => Array.isArray(value)
     ? `{${Object.keys(value).sort().map(key => `${JSON.stringify(key)}:${stable(value[key])}`).join(',')}}`
     : JSON.stringify(value)
 const hash = value => `sha256:${createHash('sha256').update(stable(value)).digest('hex')}`
+const sameLegacyHistoricalField = (event, input, key) => (
+  event.schema_version !== 1 || Object.hasOwn(event, key)
+    ? event[key] === (input[key] ?? null)
+    : true
+)
 export const journeyDigest = events => `sha256:${createHash('sha256').update(events.length ? `${events.map(event => JSON.stringify(event)).join('\n')}\n` : '').digest('hex')}`
 const eventPath = root => join(root, 'events.jsonl')
 const loadRows = async root => {
@@ -46,9 +51,11 @@ const sameEffect = (event, input) => (
   && event.reason === (input.reason ?? null) && event.review_status === (input.status ?? null)
   && event.reviewed_digest === (input.reviewed_digest ?? null) && event.resulting_digest === (input.resulting_digest ?? null)
   && event.previous_status === (input.previous_status ?? null) && event.resulting_status === (input.resulting_status ?? null)
-  && event.source_path === (input.source_path ?? null) && event.submission_status === (input.submission_status ?? null)
-  && event.query === (input.query ?? null) && event.result_id === (input.result_id ?? null)
-  && event.feedback_type === (input.feedback_type ?? null)
+  && sameLegacyHistoricalField(event, input, 'source_path')
+  && sameLegacyHistoricalField(event, input, 'submission_status')
+  && sameLegacyHistoricalField(event, input, 'query')
+  && sameLegacyHistoricalField(event, input, 'result_id')
+  && sameLegacyHistoricalField(event, input, 'feedback_type')
 )
 
 export function createJourneyJournal(root, { now = () => new Date().toISOString(), durableHooks, ...lockOptions } = {}) {

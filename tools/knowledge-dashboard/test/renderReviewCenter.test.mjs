@@ -42,6 +42,19 @@ describe('Review Center rendering', () => {
     expect(['promote', 'request-changes', 'reject', 'feedback'].every(action => html.includes(`data-review-action="${action}"`))).toBe(true)
   })
 
+  it('renders Feedback with its immutable submission status', () => {
+    const html = reviewCenter({
+      ...state,
+      reviewCenterView: { ...state.reviewCenterView, tab: 'feedback', filters: { status: 'Needs process', kind: 'all', current: 'all' } },
+      reviewCenter: { ...state.reviewCenter, feedback: [{
+        ...state.reviewCenter.feedback[0], visible_status: 'Needs process', submission_status: 'Needs process',
+      }] },
+    })
+
+    expect(html).toContain('Needs process')
+    expect(html).not.toContain('No matching Review Center records.')
+  })
+
   it('compacts absolute evidence paths while retaining the authoritative location', () => {
     const html = reviewCenter({
       ...state,

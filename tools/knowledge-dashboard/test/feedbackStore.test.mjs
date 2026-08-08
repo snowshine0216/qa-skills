@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
 import { appendFileSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
@@ -33,6 +33,18 @@ const payload = (requestId = randomUUID(), note = 'Explain why this is useful.')
   request_id: requestId, artifact_id: 'draft-article', artifact_digest: `sha256:${'a'.repeat(64)}`,
   reviewer: 'qa-owner', note,
 })
+
+const stable = value => Array.isArray(value)
+  ? `[${value.map(stable).join(',')}]`
+  : value && typeof value === 'object'
+    ? `{${Object.keys(value).sort().map(key => `${JSON.stringify(key)}:${stable(value[key])}`).join(',')}}`
+    : JSON.stringify(value)
+const feedbackHash = value => `sha256:${createHash('sha256').update(JSON.stringify(value, Object.keys(value).sort())).digest('hex')}`
+const journeyHash = value => `sha256:${createHash('sha256').update(stable(value)).digest('hex')}`
+const withoutHistoricalFields = (event, hash) => {
+  const { submission_status: _submissionStatus, source_path: _sourcePath, feedback_type: _feedbackType, event_hash: _eventHash, ...legacy } = event
+  return { ...legacy, event_hash: hash(legacy) }
+}
 
 const createStore = (root, options = {}) => {
   const { feedbackOptions = {}, journalOptions = {}, ...storeOptions } = options
@@ -174,6 +186,32 @@ describe('feedback request store', () => {
     const recovered = await createStore(root).store.reconcileAll()
 
     expect(recovered).toMatchObject({ recovered: 1, results: [{ activity_event: { schema_version: 1 } }] })
+  })
+
+  it('reconciles completed legacy effects that omit historical context while retaining carried-field conflicts', async () => {
+    const root = freshRoot()
+    const request = payload()
+    const { feedbackRoot, journal, store } = createStore(root)
+    await store.submit(request)
+
+    const claimPath = join(feedbackRoot, 'requests', `${request.request_id}.json`)
+    const { context: _context, ...legacyClaim } = JSON.parse(readFileSync(claimPath, 'utf8'))
+    writeFileSync(claimPath, `${JSON.stringify(legacyClaim)}\n`)
+    const feedbackPath = join(feedbackRoot, 'feedback-events.jsonl')
+    const savedFeedback = JSON.parse(readFileSync(feedbackPath, 'utf8'))
+    writeFileSync(feedbackPath, `${JSON.stringify(withoutHistoricalFields(savedFeedback, feedbackHash))}\n`)
+    const activityPath = join(root, 'journal', 'events.jsonl')
+    const savedActivity = JSON.parse(readFileSync(activityPath, 'utf8'))
+    writeFileSync(activityPath, `${JSON.stringify(withoutHistoricalFields(savedActivity, journeyHash))}\n`)
+
+    await expect(createStore(root).store.reconcileAll()).resolves.toMatchObject({
+      recovered: 1, results: [{ event: { deduplicated: true }, activity_event: { deduplicated: true } }],
+    })
+
+    const incompatibleFeedback = { ...withoutHistoricalFields(savedFeedback, feedbackHash), submission_status: 'draft' }
+    const { event_hash: _eventHash, ...feedbackPayload } = incompatibleFeedback
+    writeFileSync(feedbackPath, `${JSON.stringify({ ...feedbackPayload, event_hash: feedbackHash(feedbackPayload) })}\n`)
+    await expect(createStore(root).store.reconcileAll()).rejects.toThrow('Feedback event ID conflict')
   })
 
   it('serializes identical races and rejects a different payload for the claimed UUID', async () => {

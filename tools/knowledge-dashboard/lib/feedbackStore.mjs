@@ -6,6 +6,11 @@ import { createProcessMutex } from '../../../lib/processMutex.mjs'
 const eventsPath = root => join(root, 'feedback-events.jsonl')
 const hash = value => `sha256:${createHash('sha256').update(value).digest('hex')}`
 const stable = value => JSON.stringify(value, Object.keys(value).sort())
+const sameLegacyHistoricalField = (event, input, key) => (
+  event.schema_version !== 1 || Object.hasOwn(event, key)
+    ? event[key] === (input[key] ?? null)
+    : true
+)
 
 const validate = event => {
   if (!['approve', 'feedback'].includes(event.action)) throw new Error('Feedback action must be approve or feedback')
@@ -24,8 +29,8 @@ const sameEffect = (event, input) => (
   && event.request_id === (input.request_id ?? null)
   && event.query === (input.query?.trim() ?? null)
   && event.result_id === (input.result_id ?? null)
-  && event.submission_status === (input.submission_status ?? null)
-  && event.source_path === (input.source_path ?? null)
+  && sameLegacyHistoricalField(event, input, 'submission_status')
+  && sameLegacyHistoricalField(event, input, 'source_path')
 )
 
 export async function readFeedback(root, currentDigests = new Map()) {

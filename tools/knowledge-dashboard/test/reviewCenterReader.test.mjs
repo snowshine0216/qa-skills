@@ -67,6 +67,22 @@ describe('review center reader', () => {
     expect(reader.readDecisions({ source: 'Repository', actor: 'qa-owner', action: 'promote', query: 'published reviewer' }).map(row => row.event_id)).toEqual(['journey:promoted'])
   })
 
+  it('retains Feedback status at submission after the artifact is processed', () => {
+    const processedArtifacts = artifacts.map(artifact => artifact.artifact_id === 'proposal:current'
+      ? { ...artifact, status: 'processed' } : artifact)
+    const processedState = reviewState.map(state => state.artifact_id === 'proposal:current'
+      ? { ...state, projected_status: 'processed' } : state)
+    const reader = createReviewCenterReader({
+      artifacts: processedArtifacts, reviewState: processedState,
+      feedback: [{ ...feedback[1], submission_status: 'needs-process' }], journal, roots,
+    })
+
+    expect(reader.readFeedback({ status: 'Needs process' })).toEqual([expect.objectContaining({
+      event_id: 'feedback:new', visible_status: 'Needs process', status: 'Needs process', submission_status: 'Needs process',
+    })])
+    expect(reader.readFeedback({ status: 'Processed' })).toEqual([])
+  })
+
   it.each([
     ['kind', { kind: 'staging-proposal' }, ['proposal:queued']],
     ['display status', { status: 'Changes requested' }, ['proposal:queued']],

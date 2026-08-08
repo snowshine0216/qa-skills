@@ -67,10 +67,12 @@ const queueRow = ({ artifact, stateIndex, roots }) => {
   })
 }
 
-const eventRow = ({ event, artifacts, stateIndex, roots, decision = false }) => {
+const eventRow = ({ event, artifacts, stateIndex, roots, decision = false, feedback = false }) => {
   const artifact = artifacts.get(event.artifact_id)
   const state = artifact && currentState(artifact, event) ? overlay({ artifact, stateIndex }) : null
-  const status = decision ? decisionStatus(event.type) : artifact ? artifactStatus({ artifact, state }) : null
+  const status = decision ? decisionStatus(event.type)
+    : feedback && event.submission_status != null ? event.submission_status
+      : artifact ? artifactStatus({ artifact, state }) : null
   const current = currentState(artifact, event)
   const action = event.action ?? ({ 'review.promoted': 'promote', 'review.approved': 'approve', 'review.change-requested': 'request-changes', 'review.rejected': 'reject' })[event.type] ?? null
   return Object.freeze({
@@ -98,7 +100,7 @@ export function createReviewCenterReader({ artifacts = [], reviewState = [], fee
   const stateIndex = createStateIndex(states)
   const queue = Object.freeze(artifactRows.filter(artifact => artifact.category !== 'system')
     .map(artifact => queueRow({ artifact, stateIndex, roots })).toSorted(queueOrder))
-  const feedbackProjection = Object.freeze(feedbackRows.map(event => eventRow({ event, artifacts: artifactIndex, stateIndex, roots })).toSorted(newestFirst))
+  const feedbackProjection = Object.freeze(feedbackRows.map(event => eventRow({ event, artifacts: artifactIndex, stateIndex, roots, feedback: true })).toSorted(newestFirst))
   const decisions = Object.freeze(journalRows.filter(event => HUMAN_DECISIONS.has(event.type))
     .map(event => eventRow({ event, artifacts: artifactIndex, stateIndex, roots, decision: true })).toSorted(newestFirst))
   const readQueue = filters => Object.freeze(queue.filter(row => matches(row, filters)))
