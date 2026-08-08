@@ -35,6 +35,7 @@ export const reviewCenterCriteria = Object.freeze([
 
 const source = 'tools/knowledge-dashboard/test/browser/reviewCenter.browser.test.mjs'
 const browser = (testTitle, assertion) => ({ source_file: source, test_title: testTitle, assertion })
+const inventoryBrowser = (testTitle, assertion) => ({ source_file: 'tools/knowledge-dashboard/test/browser/designParity.browser.test.mjs', test_title: testTitle, assertion })
 const unit = (file, testTitle, assertion) => ({ source_file: file.startsWith('../../') ? file.slice(6) : `tools/knowledge-dashboard/test/${file}`, test_title: testTitle, assertion })
 
 export const reviewCenterProofs = Object.freeze([
@@ -53,7 +54,10 @@ export const reviewCenterProofs = Object.freeze([
     unit('reviewCenterReader.test.mjs', 'filters each view by source actor text and event time while preserving newest queue order', 'The reader applies source, actor, text/query, action, and time semantics across all three views.'),
     unit('governanceRoutes.test.mjs', 'forwards Feedback-only author/type/query filters and Decision-only actor/action filters', 'The HTTP routes preserve the distinct Feedback and Decision-history filter schemas.'),
   ],
-  unit('reviewCenterReader.test.mjs', 'returns all seven exact display labels in summary counts', 'Summary counts contain all seven visible status labels.'),
+  [
+    inventoryBrowser('PW-INV-008 presents and filters all seven projected statuses in Inventory after Review Center actions', 'Inventory exposes every status option, filters each projected status, and reflects a Request changes transition without reload.'),
+    unit('inventoryStatusPresentation.test.mjs', 'declares the complete ordered status catalog', 'The shared browser presentation catalog defines the seven exact Inventory statuses.'),
+  ],
   unit('reviewCenterReader.test.mjs', 'returns all seven exact display labels in summary counts', 'Published is a visible status label distinct from Processed for legacy knowledge.'),
   unit('retrievalLab.test.mjs', 'retrieves Draft and Published while excluding every other visible status', 'Retrieval eligibility excludes non-Published/non-Draft review statuses even when they score better.'),
   unit('reviewStateProjection.test.mjs', 'writes deterministic projection bytes', 'A valid journal rebuild serializes byte-deterministically.'),

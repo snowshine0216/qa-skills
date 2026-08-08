@@ -32,7 +32,7 @@ import { EVALUATION_DRAFT_BODY_LIMIT, MUTATION_BODY_LIMIT, readMutationBody } fr
 const TOOL_ROOT = dirname(fileURLToPath(import.meta.url))
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' }
 const STATIC_ASSETS = new Set([
-  'index.html', 'app.js', 'api.js', 'theme-bootstrap.js', 'theme.js', 'viewState.js',
+  'index.html', 'app.js', 'api.js', 'theme-bootstrap.js', 'theme.js', 'viewState.js', 'inventoryStatusPresentation.js',
   'renderShared.js', 'renderInventory.js', 'renderEvidence.js', 'renderEvaluation.js', 'renderGoldenPlans.js', 'renderGoldenPlanDetail.js', 'renderRetrieval.js', 'renderActivity.js', 'renderSync.js', 'renderGovernance.js', 'renderArtifactDetail.js', 'renderModal.js', 'renderReviewCenter.js', 'render.js', 'focusManager.js',
   'artifactModalController.js', 'reviewCenterController.js', 'reviewCenterBindings.js', 'dashboardEventWiring.js', 'dashboardJobsController.js', 'dashboardJobActions.js', 'dashboardJobEvaluationActions.js', 'dashboardJobLoadController.js', 'dashboardJobPolling.js', 'dashboardJobSources.js', 'dashboardJobState.js', 'dashboardJobSyncActions.js', 'syncPresentation.js', 'governanceController.js', 'supportModalController.js', 'evaluationLifecycleController.js', 'evaluationDraftState.js', 'renderEvaluationLifecycle.js', 'operationState.js',
   'favicon.svg', 'theme.css', 'styles.css', 'components.css', 'modal.css', 'responsive.css', 'assets/fonts.css',

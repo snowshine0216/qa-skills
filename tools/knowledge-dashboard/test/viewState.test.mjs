@@ -81,7 +81,7 @@ describe('knowledge dashboard derived state', () => {
     expect(state).toMatchObject({ page: rows[0], preview })
   })
 
-  it('counts drafts in inventory view state', () => {
+  it('counts every visible inventory status including zeros', () => {
     const state = {
       release: { pages: [] }, releaseSearch: '', releaseFilter: 'all', artifactSearch: '',
       artifacts: [
@@ -91,7 +91,13 @@ describe('knowledge dashboard derived state', () => {
       inventory: { query: '', status: 'all', type: 'all', sort: 'recent', includeSystem: false, selectedArtifactId: null },
     }
 
-    expect(deriveViewState(state).inventoryCounts).toEqual({ operator: 2, system: 0, processed: 1, needsReview: 0, draft: 1 })
+    expect(deriveViewState(state).inventoryCounts).toEqual({
+      operator: 2, system: 0,
+      statuses: {
+        draft: 1, 'needs-review': 0, 'needs-process': 0, 'changes-requested': 0,
+        published: 0, processed: 1, rejected: 0,
+      },
+    })
   })
 })
 

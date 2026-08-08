@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
-import { mkdir } from 'node:fs/promises'
+import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { resolveMainWorktreeRoot } from '../../../../lib/env.mjs'
 import { startServer } from '../../server.mjs'
@@ -61,6 +61,29 @@ const openProduction = async page => {
   await page.goto(productionUrl)
   await expect(page.locator('#knowledge-ops-console[data-design-contract="knowledge-ops-console"]')).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Knowledge inventory' })).toBeVisible()
+}
+
+const inventoryStatuses = Object.freeze(['draft', 'needs-review', 'needs-process', 'changes-requested', 'published', 'processed', 'rejected'])
+const inventoryLabel = Object.freeze({ draft: 'Draft', 'needs-review': 'Needs review', 'needs-process': 'Needs process', 'changes-requested': 'Changes requested', published: 'Published', processed: 'Processed', rejected: 'Rejected' })
+const seedInventoryStatuses = async () => {
+  const { artifacts } = await (await fetch(`${productionUrl}/api/artifacts`)).json()
+  const ordered = [...artifacts].toSorted((left, right) => (
+    left.artifact_id === 'proposal:advanced-sort' ? -1 : right.artifact_id === 'proposal:advanced-sort' ? 1 : 0
+  ))
+  const seededStatuses = ['needs-review', 'draft', 'needs-process', 'changes-requested', 'published', 'processed', 'rejected']
+  const statusById = new Map(ordered.map((artifact, index) => [artifact.artifact_id, seededStatuses[index % seededStatuses.length]]))
+  const records = artifacts.map(artifact => {
+    const projected_status = statusById.get(artifact.artifact_id)
+    return {
+      artifact_id: artifact.artifact_id, artifact_digest: artifact.digest, source_path: artifact.path,
+      base_status: artifact.status, projected_status, latest_event_id: `inventory-status-${artifact.artifact_id}`,
+      latest_action: `review.${projected_status}`,
+      comment: ['changes-requested', 'rejected'].includes(projected_status) ? `Fixture reason for ${projected_status}.` : null,
+      actor: 'inventory-status-fixture', updated_at: '2026-08-08T00:00:00.000Z', evidence_refs: [],
+    }
+  })
+  await mkdir(join(fixture.roots.stateRoot, 'review-state'), { recursive: true })
+  await writeFile(join(fixture.roots.stateRoot, 'review-state', 'current.json'), `${JSON.stringify({ schema_version: 1, records }, null, 2)}\n`)
 }
 
 test.beforeAll(async () => {
@@ -227,6 +250,35 @@ test('PW-INV-003 filters processed unprocessed domain and golden artifacts', asy
 test('PW-INV-004 keeps rejected knowledge visible under All', async ({ page }) => {
   await openProduction(page)
   await expect(page.locator('.inventory-row').filter({ hasText: 'Snapshot subscription' })).toContainText('rejected')
+})
+
+test('PW-INV-008 presents and filters all seven projected statuses in Inventory after Review Center actions', async ({ page }) => {
+  await seedInventoryStatuses()
+  await openProduction(page)
+  await page.getByRole('checkbox', { name: 'Include system files' }).check()
+  await expect(page.locator('#inventory-status option')).toHaveText([
+    'All statuses', 'Draft', 'Needs review', 'Needs process',
+    'Changes requested', 'Published', 'Processed', 'Rejected',
+  ])
+  for (const status of inventoryStatuses) {
+    await page.locator('#inventory-status').selectOption(status)
+    const badges = page.locator('.inventory-row .badge')
+    await expect(badges.first()).toHaveText(inventoryLabel[status])
+    expect(new Set(await badges.allTextContents())).toEqual(new Set([inventoryLabel[status]]))
+  }
+  await page.getByRole('button', { name: 'Review Center', exact: true }).click()
+  await page.locator('#review-center-status').selectOption('Needs review')
+  await page.getByRole('button', { name: 'Request changes', exact: true }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('textbox', { name: 'Required operator comment' }).fill('Add the reusable subtotal invariant.')
+  await dialog.locator('[data-action="confirm-review-action"]').click()
+  await page.getByRole('button', { name: 'Inventory', exact: true }).click()
+  await expect(page.locator('.inventory-stat').filter({ hasText: 'Changes requested' })).toContainText('1')
+  await page.locator('#inventory-status').selectOption('changes-requested')
+  const changed = page.locator('.inventory-row')
+  await expect(changed).toHaveCount(1)
+  await expect(changed).toContainText('Changes requested')
+  await expect(changed).toContainText('Add the reusable subtotal invariant.')
 })
 
 test('PW-INV-005 sorts by title status and recent update deterministically', async ({ page }) => {

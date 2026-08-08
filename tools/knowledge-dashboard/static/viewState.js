@@ -1,3 +1,5 @@
+import { countInventoryStatuses } from './inventoryStatusPresentation.js'
+
 const DISPOSITIONS = new Set(['staged', 'approved', 'rejected', 'not-eligible', 'needs-review'])
 export const NAVIGATION_IDS = Object.freeze(['inventory', 'review-center', 'sync', 'evaluation', 'golden', 'retrieval', 'glossary', 'activity'])
 
@@ -109,9 +111,7 @@ export const deriveViewState = state => {
     inventoryCounts: {
       operator: artifacts.filter(item => item.category !== 'system').length,
       system: artifacts.filter(item => item.category === 'system').length,
-      processed: artifacts.filter(item => item.status === 'processed').length,
-      needsReview: artifacts.filter(item => item.status === 'needs-review').length,
-      draft: artifacts.filter(item => item.status === 'draft').length,
+      statuses: countInventoryStatuses(artifacts),
     },
   }
 }
