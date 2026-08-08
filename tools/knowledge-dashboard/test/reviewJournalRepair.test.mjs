@@ -15,6 +15,11 @@ const eventHash = event => {
   const { event_hash, ...payload } = event
   return `sha256:${createHash('sha256').update(stable(payload)).digest('hex')}`
 }
+const deferred = () => {
+  let resolve
+  const promise = new Promise(done => { resolve = done })
+  return { promise, resolve }
+}
 
 describe('review journal repair', () => {
   it('quarantines a torn JSONL suffix and restores committed rows', async () => {
@@ -36,6 +41,39 @@ describe('review journal repair', () => {
     expect(await readFile(result.suffix_quarantine_path, 'utf8')).toBe('{"event_id":"torn"')
     expect(await readFile(journalPath)).toEqual(original.subarray(0, original.lastIndexOf(0x0a) + 1))
     expect(result.diagnostics).toMatchObject({ first_invalid_record: 1, byte_offset: expect.any(Number) })
+  })
+
+  it('holds the journey mutex from repair snapshot through journal replacement', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'review-repair-'))
+    const journalPath = join(root, 'events.jsonl')
+    await createJourneyJournal(root).append({ type: 'feedback.created', actor: 'test', summary: 'committed' })
+    await appendFile(journalPath, '{"event_id":"torn"')
+    const repairEntered = deferred()
+    const releaseRepair = deferred()
+    const repairJournalInstance = createJourneyJournal(root, {
+      afterAcquire: async () => { repairEntered.resolve(); await releaseRepair.promise },
+    })
+    const repair = repairJournal({
+      journal: repairJournalInstance, journalPath, quarantineRoot: join(root, 'quarantine'), now: () => 2,
+    })
+    const acquiredBeforeCompletion = await Promise.race([
+      repairEntered.promise.then(() => true),
+      repair.then(() => false),
+    ])
+    expect(acquiredBeforeCompletion).toBe(true)
+
+    const appendAttempted = deferred()
+    let appendSettled = false
+    const concurrentJournal = createJourneyJournal(root, { beforeAcquireAttempt: appendAttempted.resolve })
+    const append = concurrentJournal.append({ type: 'feedback.created', actor: 'concurrent', summary: 'retained' })
+      .then(result => { appendSettled = true; return result })
+    await appendAttempted.promise
+    await Promise.resolve()
+    expect(appendSettled).toBe(false)
+
+    releaseRepair.resolve()
+    await Promise.all([repair, append])
+    expect((await concurrentJournal.read()).map(event => event.summary)).toEqual(['committed', 'retained'])
   })
 
   it('fails closed for a malformed committed record', async () => {

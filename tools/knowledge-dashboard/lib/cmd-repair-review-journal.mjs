@@ -52,6 +52,7 @@ export async function main(argv) {
     const feedback = createFeedbackRequestStore({ root: join(feedbackRoot, 'requests'), persistFeedback: input => appendFeedback(feedbackRoot, input), persistActivity: journal.append })
     const reportPath = resolve(args['--report'] ?? join(stateRoot, 'repair-reports', `${Date.now()}-journal-repair.json`))
     const result = await repairJournal({
+      journal,
       journalPath: join(stateRoot, 'journal', 'events.jsonl'), quarantineRoot: join(stateRoot, 'journal-quarantine'),
       replacementPath: args['--replacement'] ? resolve(args['--replacement']) : undefined, reportPath,
       operationPath: join(stateRoot, 'repair-operation.json'),

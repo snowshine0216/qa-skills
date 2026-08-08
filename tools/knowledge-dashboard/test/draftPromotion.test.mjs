@@ -72,6 +72,30 @@ describe('draft promotion', () => {
     expect(reservation).toMatchObject({ state: 'completed', reviewed_digest: digest(draft), resulting_digest: digest(published) })
   })
 
+  it('recovers a legacy promotion whose durable event used a later timestamp', async () => {
+    const { path, journal, reservations } = harness()
+    await reservations.run('draft:one', { ...request, action: 'promote' }, ({ save }) => save({
+      reviewed_digest: digest(draft), resulting_digest: digest(published), path,
+    }))
+    writeFileSync(path, published)
+    await journal.append({
+      event_id: 'journey:promotion:promote-1', type: 'review.promoted', actor: 'qa', summary: 'Promoted Example',
+      artifact_id: 'draft:one', artifact_digest: digest(draft), status: 'published', application_state: 'applied',
+      reason: request.comment, evidence_refs: [], reviewed_digest: digest(draft), resulting_digest: digest(published),
+      created_at: '2026-08-07T00:01:00.000Z', previous_status: 'draft', resulting_status: 'published', source_path: 'article.md',
+    })
+    const recovered = createDraftPromotion({
+      roots: { knowledgeRoot: join(path, '..') }, journal, reservations,
+      artifactReader: { inventoryPreview: async () => ({ artifact_id: 'draft:one', title: 'Example', path: 'article.md', status: 'draft', digest: digest(draft), version: 1 }) },
+    })
+
+    const result = await recovered.promote('draft:one', request)
+
+    expect(result.event).toMatchObject({ event_id: 'journey:promotion:promote-1', created_at: '2026-08-07T00:01:00.000Z', deduplicated: true })
+    expect(await journal.read()).toHaveLength(1)
+    await expect(reservations.read('draft:one', request.request_id)).resolves.toMatchObject({ state: 'completed' })
+  })
+
   it('fsyncs promoted bytes and their directory before rebuilding projection', async () => {
     const order = []
     const { promotion } = harness({

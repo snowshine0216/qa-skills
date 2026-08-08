@@ -3,7 +3,7 @@ import { constants } from 'node:fs'
 import { mkdir, open, readFile, rename } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
 import { preflightDurableJsonl } from './durableJsonl.mjs'
-import { validateJourneyEvents } from './journeyJournal.mjs'
+import { createJourneyJournal, validateJourneyEvents } from './journeyJournal.mjs'
 import { writeDurableAtomic } from './durableAtomic.mjs'
 import {
   assertTrustedPrefix,
@@ -187,12 +187,15 @@ const prepareRepair = async ({ journalPath, quarantineRoot, replacementPath, ope
   } }
 }
 
-export const repairJournal = async ({ journalPath, quarantineRoot, replacementPath, reportPath, operationPath,
+export const repairJournal = async ({ journal, journalPath, quarantineRoot, replacementPath, reportPath, operationPath,
   afterJournalRestored, now = () => Date.now(), reconcileReservations, reconcileFeedback, rebuildProjection, appendRecovery }) => {
-  const pending = await pendingOperation({ operationPath, journalPath })
-  const { base, operation } = pending
-    ? await resumeOperation({ pending, journalPath, afterJournalRestored })
-    : await prepareRepair({ journalPath, quarantineRoot, replacementPath, operationPath, now, afterJournalRestored })
+  const exclusiveJournal = journal ?? createJourneyJournal(dirname(journalPath))
+  const { base, operation } = await exclusiveJournal.withExclusiveAccess(async () => {
+    const pending = await pendingOperation({ operationPath, journalPath })
+    return pending
+      ? resumeOperation({ pending, journalPath, afterJournalRestored })
+      : prepareRepair({ journalPath, quarantineRoot, replacementPath, operationPath, now, afterJournalRestored })
+  })
   const result = await runReconciliation({ result: base, reconcileReservations, reconcileFeedback, rebuildProjection, appendRecovery })
   await writeReport(reportPath, result)
   await completeRepairOperation({ operationPath, operation })

@@ -109,5 +109,6 @@ export function createJourneyJournal(root, { now = () => new Date().toISOString(
     const events = validateJourneyEvents(await loadRows(root))
     return operation({ read: async () => events, append: input => appendLocked(events, input, assertOwned) })
   })
-  return { append, preflight, read, transact, root }
+  const withExclusiveAccess = operation => mutex.run(operation)
+  return { append, preflight, read, transact, withExclusiveAccess, root }
 }

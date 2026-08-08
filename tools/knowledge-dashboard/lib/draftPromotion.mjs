@@ -17,6 +17,12 @@ const promotionEvent = ({ artifact, artifactId, input, comment, reviewedDigest, 
   evidence_refs: [], reviewed_digest: reviewedDigest, resulting_digest: resultingDigest, created_at: createdAt,
   previous_status: 'draft', resulting_status: 'published', source_path: artifact.path ?? path,
 })
+const appendPromotionEvent = (journal, event) => journal.transact
+  ? journal.transact(async ({ read, append }) => {
+      const existing = (await read()).find(candidate => candidate.event_id === event.event_id)
+      return append(existing ? { ...event, created_at: existing.created_at } : event)
+    })
+  : journal.append(event)
 
 export function createDraftPromotion({ artifactReader, journal, reservations, roots, projection, now = () => new Date().toISOString(), hooks = {}, durableHooks = {} }) {
   const promote = async (artifactId, input) => {
@@ -60,7 +66,7 @@ export function createDraftPromotion({ artifactReader, journal, reservations, ro
         await writeDurableAtomic(path, replacement, durableHooks)
         await hooks.afterWrite?.()
       }
-      const event = await journal.append(promotionEvent({
+      const event = await appendPromotionEvent(journal, promotionEvent({
         artifact, artifactId, input, comment, reviewedDigest, resultingDigest,
         createdAt: record.created_at ?? now(), path,
       }))
