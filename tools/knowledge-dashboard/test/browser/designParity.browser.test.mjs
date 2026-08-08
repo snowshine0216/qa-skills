@@ -78,6 +78,7 @@ test.afterAll(async () => {
 })
 
 test.beforeEach(async ({ page }, testInfo) => {
+  await production.waitForIdle()
   await fixture.resetReviewState()
   await fixture.resetSyncState()
   await fixture.resetEvaluationState()
@@ -978,6 +979,7 @@ test('PW-EVAL-019 ignores a replay completion after its lifecycle modal is repla
   const response = page.waitForResponse(value => value.url().endsWith('/api/evaluation-replays') && value.request().method() === 'POST')
   releaseReplay()
   await response
+  await production.waitForIdle()
   await expect(replacement).toBeVisible()
   await expect(replacement).not.toContainText('XF-BCIN-8211-error-dismiss')
 })

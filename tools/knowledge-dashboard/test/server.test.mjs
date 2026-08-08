@@ -680,6 +680,55 @@ describe('knowledge dashboard API', () => {
     }
   })
 
+  it('waits for a running replay through the public server idle barrier', async () => {
+    const isolatedRoot = mkdtempSync(join(tmpdir(), 'knowledge-dashboard-server-idle-'))
+    const roots = Object.freeze({
+      ...createDashboardRoots({ codeRoot: repoRoot, mainRoot: repoRoot }),
+      stateRoot: join(isolatedRoot, 'state'), syncRoot: join(isolatedRoot, 'state', 'sync'),
+      evaluationRoot: join(isolatedRoot, 'evaluation'),
+    })
+    let finishReplay
+    let markReplayStarted
+    const replayStarted = new Promise(resolveReplay => { markReplayStarted = resolveReplay })
+    const isolated = await startServer({
+      testRoots: roots, port: 0, syncMode: 'fixture',
+      evaluationReplayOptions: {
+        runCase: (_corpusRoot, suite, definition) => new Promise(resolveReplay => {
+          markReplayStarted()
+          finishReplay = () => resolveReplay({
+            schema_version: 1, suite, offline: true, definition_digest: definitionDigest(definition),
+            suites: [{ suite, summary: { failed: 0 }, cases: [{ case_id: definition.case_id, passed: true }] }],
+            mutations: [], network_attempts: [], passed: true,
+          })
+        }),
+      },
+    })
+    const isolatedUrl = `http://127.0.0.1:${isolated.address().port}`
+    try {
+      const cases = await fetch(`${isolatedUrl}/api/evaluation-cases`).then(response => response.json())
+      const started = await fetch(`${isolatedUrl}/api/evaluation-replays`, {
+        method: 'POST', headers: { 'content-type': 'application/json', origin: isolatedUrl },
+        body: JSON.stringify({ request_id: randomUUID(), definition_origin: 'governed', case_id: cases.cases[0].case_id }),
+      }).then(async response => ({ response, body: await response.json() }))
+      expect(started.response.status).toBe(202)
+      await replayStarted
+
+      let idle = false
+      const waiting = isolated.waitForIdle().then(() => { idle = true })
+      await Promise.resolve()
+      expect(idle).toBe(false)
+
+      finishReplay()
+      await waiting
+      const completed = await fetch(`${isolatedUrl}/api/evaluation-replays/${started.body.job.run_id}`).then(response => response.json())
+      expect(completed.status).toBe('completed')
+    } finally {
+      finishReplay?.()
+      await new Promise(resolveClose => isolated.close(resolveClose))
+      rmSync(isolatedRoot, { recursive: true, force: true })
+    }
+  })
+
   it('returns stable busy diagnostics for a different replay operation', async () => {
     const isolatedRoot = mkdtempSync(join(tmpdir(), 'knowledge-dashboard-replay-busy-'))
     const roots = Object.freeze({

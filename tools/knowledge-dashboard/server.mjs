@@ -393,6 +393,7 @@ export async function startServer({
   })
   const server = createServer((request, response) => void handler(request, response, context))
   await new Promise((resolve, reject) => { server.once('error', reject); server.listen(port, '127.0.0.1', resolve) })
+  server.waitForIdle = context.waitForIdle
   const close = server.close.bind(server)
   server.close = callback => close(async error => {
     try { await context.waitForIdle(); callback?.(error) } catch (waitError) { callback?.(waitError) }
