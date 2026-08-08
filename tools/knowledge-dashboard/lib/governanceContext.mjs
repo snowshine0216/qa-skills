@@ -5,6 +5,7 @@ import { loadGlossaryCandidateMatches } from './glossaryImpactReader.mjs'
 import { createJourneyJournal } from './journeyJournal.mjs'
 import { createReviewBundleReader } from './reviewBundleReader.mjs'
 import { createReviewDecisionService } from './reviewDecisionService.mjs'
+import { readInventoryPreview } from './inventoryPreview.mjs'
 import { normalizeInventory } from './knowledgeInventory.mjs'
 import { rebuildReviewState } from './reviewStateProjection.mjs'
 import { createReviewReservationStore } from './reviewReservationStore.mjs'
@@ -29,12 +30,15 @@ const syncJournal = journal => ({ append: event => journal.append({
 const inventoryWithDigests = async artifactReader => {
   const inventory = await artifactReader.inventory()
   const digests = await Promise.all(inventory.map(async artifact => {
-    try { return [artifact.artifact_id, (await artifactReader.inventoryPreview(artifact.artifact_id)).digest] } catch { return [artifact.artifact_id, null] }
+    const preview = await readInventoryPreview({
+      artifactReader, artifactId: artifact.artifact_id, operation: 'Governance inventory preview',
+    })
+    return [artifact.artifact_id, preview.digest]
   }))
   const byArtifactId = new Map(digests)
   return inventory.map(artifact => ({ ...artifact, digest: byArtifactId.get(artifact.artifact_id) }))
 }
-export async function createGovernanceContext({ roots, artifactReader }) {
+export async function createGovernanceContext({ roots, artifactReader, hooks = {} }) {
   const journal = createJourneyJournal(join(roots.stateRoot, 'journal'))
   const reviewStatePath = join(roots.stateRoot, 'review-state', 'current.json')
   const candidateMatches = await loadGlossaryCandidateMatches(roots.mainRoot)
@@ -43,9 +47,14 @@ export async function createGovernanceContext({ roots, artifactReader }) {
     seedPath: join(roots.knowledgeRoot, 'glossary', 'company-abbreviations.json'),
     journal, candidateMatches,
   })
-  const rebuild = async () => {
+  const rebuild = async knownInventory => {
     await journal.preflight()
-    return rebuildReviewState({ inventory: normalizeInventory(await inventoryWithDigests(artifactReader)), journal: await journal.read(), outputPath: reviewStatePath })
+    const inventory = knownInventory ?? await inventoryWithDigests(artifactReader)
+    return journal.withExclusiveAccess(async () => {
+      const events = await journal.read()
+      await hooks.afterRebuildJournalRead?.(events)
+      return rebuildReviewState({ inventory: normalizeInventory(inventory), journal: events, outputPath: reviewStatePath })
+    })
   }
   const bundles = createReviewBundleReader({ artifactReader, glossaryStore: glossary })
   const decisions = createReviewDecisionService({ bundleReader: bundles, artifactReader, journal, rebuildProjection: rebuild })
@@ -54,7 +63,12 @@ export async function createGovernanceContext({ roots, artifactReader }) {
   const promotions = createDraftPromotion({ artifactReader, journal, reservations, roots, projection: rebuild })
   const reviewRoots = Object.freeze({ ...roots, reviewStateRoot: join(roots.stateRoot, 'review-state') })
   const projectedInventory = async () => {
-    const [artifacts, stored] = await Promise.all([inventoryWithDigests(artifactReader), readReviewStateSnapshot(reviewStatePath)])
+    const artifacts = await inventoryWithDigests(artifactReader)
+    const stored = await readReviewStateSnapshot(reviewStatePath).catch(async error => {
+      if (error.code !== 'REVIEW_STATE_PROJECTION_MISSING') throw error
+      const rebuilt = await rebuild(artifacts)
+      return Object.freeze({ schema_version: 1, records: rebuilt.projection })
+    })
     return projectInventory(artifacts, stored.records)
   }
   const reviewCenter = async () => {

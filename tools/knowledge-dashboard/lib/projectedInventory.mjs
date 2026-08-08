@@ -1,6 +1,9 @@
 import { isRetrievalEligible, visibleStatus } from './knowledgeInventory.mjs'
 
 const key = ({ artifact_id, artifact_digest, digest }) => `${artifact_id}\u0000${artifact_digest ?? digest}`
+const mergeEvidence = (artifact, review) => Object.freeze([
+  ...new Set([...(artifact.evidence_refs ?? []), ...(review?.evidence_refs ?? [])]),
+])
 
 export const createProjectionIndex = records => new Map(
   (records ?? []).map(record => [key(record), Object.freeze({ ...record })]),
@@ -19,7 +22,7 @@ export const projectInventory = (artifacts, records) => {
       latest_reason: review?.comment ?? null,
       review_actor: review?.actor ?? null,
       review_updated_at: review?.updated_at ?? null,
-      evidence_refs: Object.freeze([...(review?.evidence_refs ?? artifact.evidence_refs ?? [])]),
+      evidence_refs: mergeEvidence(artifact, review),
     }
     return Object.freeze({ ...projected, searchable: isRetrievalEligible(projected) })
   }))

@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { readEvalCase } from './evalReader.mjs'
+import { readInventoryPreview } from './inventoryPreview.mjs'
 import { isRetrievalEligible } from './knowledgeInventory.mjs'
 
 const tokenize = value => [...new Set(String(value ?? '').toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [])]
@@ -34,13 +35,13 @@ export async function retrieveInventory({ artifactReader, inventory, query, limi
   const sourceInventory = inventory ?? await artifactReader.inventory()
   const projectedById = new Map(sourceInventory.map(item => [item.artifact_id, item]))
   const eligibleInventory = sourceInventory.filter(eligible)
-  const records = (await Promise.all(eligibleInventory.map(async item => {
-    try {
-      const preview = await artifactReader.inventoryPreview(item.artifact_id)
-      const projected = projectedById.get(item.artifact_id)
-      return { ...preview, status: projected.status, searchable: projected.searchable }
-    } catch { return null }
-  }))).filter(Boolean)
+  const records = await Promise.all(eligibleInventory.map(async item => {
+    const preview = await readInventoryPreview({
+      artifactReader, artifactId: item.artifact_id, operation: 'Retrieval preview',
+    })
+    const projected = projectedById.get(item.artifact_id)
+    return { ...preview, status: projected.status, searchable: projected.searchable }
+  }))
   return rankInventory({ query, limit, records })
 }
 

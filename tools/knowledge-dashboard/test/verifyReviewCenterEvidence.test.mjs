@@ -187,6 +187,57 @@ describe('verifyReviewCenterEvidence', () => {
     })
   })
 
+  it('reports the exact JSON path and parse failure for corrupt evidence', async () => {
+    const root = freshRoot()
+    writeFixture(root)
+    const path = join(root, 'results.json')
+    writeFileSync(path, '{not json')
+
+    const result = await verify(root)
+
+    expect(result).toMatchObject({ ok: false })
+    expect(result.errors).toEqual(expect.arrayContaining([
+      expect.stringMatching(new RegExp(`results\\.json.*(?:Expected|Unexpected)|(?:Expected|Unexpected).*results\\.json`)),
+    ]))
+    expect(result.errors.some(error => error.includes(path))).toBe(true)
+  })
+
+  it('reports the exact directory path and filesystem failure for absent contact sheets', async () => {
+    const root = freshRoot()
+    writeFixture(root)
+    const path = join(root, 'contact-sheets')
+    rmSync(path, { recursive: true, force: true })
+
+    const result = await verify(root)
+
+    expect(result).toMatchObject({ ok: false })
+    expect(result.errors.some(error => error.includes(path) && /ENOENT|no such file/i.test(error))).toBe(true)
+  })
+
+  it('reports the exact JSON path and filesystem failure for missing evidence', async () => {
+    const root = freshRoot()
+    writeFixture(root)
+    const path = join(root, 'results.json')
+    unlinkSync(path)
+
+    const result = await verify(root)
+
+    expect(result).toMatchObject({ ok: false })
+    expect(result.errors.some(error => error.includes(path) && /ENOENT|no such file/i.test(error))).toBe(true)
+  })
+
+  it('reports the exact contact-sheet path and filesystem failure for a missing sheet', async () => {
+    const root = freshRoot()
+    writeFixture(root)
+    const path = join(root, 'contact-sheets', 'review-center-mobile-light.png')
+    unlinkSync(path)
+
+    const result = await verify(root)
+
+    expect(result).toMatchObject({ ok: false })
+    expect(result.errors.some(error => error.includes(path) && /ENOENT|no such file/i.test(error))).toBe(true)
+  })
+
   ;[
     ['browser results', 'results.json'],
     ['accessibility report', 'a11y.json'],

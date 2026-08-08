@@ -7,7 +7,7 @@ import { readReviewStateSnapshot } from '../lib/reviewStateSnapshot.mjs'
 const roots = []
 const snapshot = records => ({ schema_version: 1, records })
 const validRecord = Object.freeze({
-  artifact_id: 'domain:one', artifact_digest: 'sha256:one', projected_status: 'draft',
+  artifact_id: 'domain:one', artifact_digest: `sha256:${'a'.repeat(64)}`, projected_status: 'draft',
 })
 const temporaryFile = async () => {
   const root = await mkdtemp(join(tmpdir(), 'review-state-snapshot-'))
@@ -20,14 +20,15 @@ afterEach(async () => {
 })
 
 describe('review-state snapshot file boundary', () => {
-  it('uses the immutable empty v1 snapshot only when the file is absent', async () => {
+  it('fails closed with path context when the snapshot file is absent', async () => {
     const path = await temporaryFile()
 
-    const result = await readReviewStateSnapshot(path)
-
-    expect(result).toEqual({ schema_version: 1, records: [] })
-    expect(Object.isFrozen(result)).toBe(true)
-    expect(Object.isFrozen(result.records)).toBe(true)
+    await expect(readReviewStateSnapshot(path)).rejects.toMatchObject({
+      code: 'REVIEW_STATE_PROJECTION_MISSING',
+      path,
+      cause: expect.objectContaining({ code: 'ENOENT' }),
+      message: expect.stringContaining(path),
+    })
   })
 
   it('surfaces malformed JSON instead of treating it as an absent snapshot', async () => {
@@ -61,6 +62,33 @@ describe('review-state snapshot file boundary', () => {
 
     await expect(readReviewStateSnapshot(path)).rejects.toMatchObject({
       code: 'REVIEW_STATE_PROJECTION_INVALID', message: expect.stringMatching(message),
+    })
+  })
+
+  it.each([
+    ['a truncated digest', 'sha256:abc'],
+    ['uppercase hexadecimal', `sha256:${'A'.repeat(64)}`],
+    ['a missing algorithm prefix', 'a'.repeat(64)],
+  ])('rejects %s at the persisted snapshot boundary', async (_label, artifactDigest) => {
+    const path = await temporaryFile()
+    await writeFile(path, JSON.stringify(snapshot([{ ...validRecord, artifact_digest: artifactDigest }])))
+
+    await expect(readReviewStateSnapshot(path)).rejects.toMatchObject({
+      code: 'REVIEW_STATE_PROJECTION_INVALID',
+      message: expect.stringMatching(/domain:one.*canonical sha-256/i),
+    })
+  })
+
+  it('rejects a conflicting trailing duplicate before it can reopen retrieval', async () => {
+    const path = await temporaryFile()
+    await writeFile(path, JSON.stringify(snapshot([
+      { ...validRecord, projected_status: 'rejected' },
+      { ...validRecord, projected_status: 'draft' },
+    ])))
+
+    await expect(readReviewStateSnapshot(path)).rejects.toMatchObject({
+      code: 'REVIEW_STATE_PROJECTION_INVALID',
+      message: expect.stringMatching(/duplicate.*domain:one.*sha256:/i),
     })
   })
 

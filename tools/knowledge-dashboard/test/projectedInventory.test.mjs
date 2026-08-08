@@ -37,6 +37,16 @@ describe('projected inventory', () => {
     expect(result).toMatchObject({ evidence_refs: ['artifact:receipt'] })
   })
 
+  it('does not let an empty matching snapshot erase immutable artifact evidence', () => {
+    const artifact = { ...draft, evidence_refs: ['artifact:receipt'] }
+    const [result] = projectInventory([artifact], [{
+      artifact_id: artifact.artifact_id, artifact_digest: artifact.digest,
+      projected_status: 'draft', evidence_refs: [],
+    }])
+
+    expect(result.evidence_refs).toEqual(['artifact:receipt'])
+  })
+
   it('preserves unsupported source statuses and keeps them retrieval-ineligible', () => {
     const source = Object.freeze([
       Object.freeze({ artifact_id: 'system:current', digest: 'sha256:current', category: 'system', status: 'current' }),

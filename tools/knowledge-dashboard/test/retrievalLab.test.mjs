@@ -37,6 +37,23 @@ describe('arbitrary inventory retrieval', () => {
     })])
   })
 
+  it('fails with artifact context when an eligible preview cannot be read', async () => {
+    const failure = new SyntaxError('Unexpected token in artifact body')
+    const artifactReader = {
+      inventory: async () => [{
+        artifact_id: 'draft:corrupt', category: 'domain', status: 'draft', searchable: true,
+      }],
+      inventoryPreview: async () => { throw failure },
+    }
+
+    await expect(retrieveInventory({ artifactReader, query: 'corrupt' })).rejects.toMatchObject({
+      code: 'ARTIFACT_PREVIEW_FAILED',
+      artifact_id: 'draft:corrupt',
+      cause: failure,
+      message: expect.stringMatching(/retrieval.*draft:corrupt.*Unexpected token/i),
+    })
+  })
+
   it('tokenizes arbitrary queries and returns deterministic field explanations', () => {
     const result = rankInventory({ query: 'recoverable retry error', limit: 5, records })
     expect(result.results.map(item => item.artifact_id)).toEqual(['xf:error-dismiss', 'draft:retry', 'operational:sync'])
