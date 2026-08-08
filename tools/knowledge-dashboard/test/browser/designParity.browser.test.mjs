@@ -249,11 +249,20 @@ test('PW-INV-006 preserves an explicit selection through a still-matching filter
 
 test('PW-INV-007 does not jump to the top when filtering golden data', async ({ page }) => {
   await openProduction(page)
-  await page.locator('#inventory-type').scrollIntoViewIfNeeded()
-  const before = await page.evaluate(() => scrollY)
+  const before = await page.evaluate(() => {
+    const inventoryType = document.querySelector('#inventory-type')
+    if (!inventoryType) throw new Error('Inventory type filter is unavailable')
+    inventoryType.scrollIntoView()
+    return scrollY
+  })
+  expect(before).toBeGreaterThan(0)
   await page.locator('#inventory-type').selectOption('golden')
-  expect(await page.evaluate(() => scrollY)).toBe(before)
   await expect(page.locator('.inventory-row')).toHaveCount(1)
+  const after = await page.evaluate(() => ({
+    scrollY,
+    maximumScrollY: Math.max(0, document.documentElement.scrollHeight - innerHeight),
+  }))
+  expect(after.scrollY).toBe(Math.min(before, after.maximumScrollY))
 })
 
 test('PW-SYSTEM-001 explains the system toggle beside the control', async ({ page }) => {
