@@ -57,6 +57,7 @@ describe('draft promotion', () => {
     await expect(promotion.promote('draft:one', request)).rejects.toThrow(`interrupt:${hook}`)
     const recovered = createDraftPromotion({
       roots: { knowledgeRoot: join(path, '..') }, journal, reservations,
+      now: () => '2026-08-08T00:00:00.000Z',
       artifactReader: { inventoryPreview: async () => ({ artifact_id: 'draft:one', title: 'Example', path: 'article.md', status: 'draft', digest: digest(draft), version: 1 }) },
     })
     const result = await recovered.promote('draft:one', request)
@@ -65,7 +66,7 @@ describe('draft promotion', () => {
     const reservation = await reservations.read('draft:one', request.request_id)
     expect(readFileSync(path, 'utf8')).toBe(published)
     expect(events).toHaveLength(1)
-    expect(events[0]).toMatchObject({ event_id: 'journey:promotion:promote-1', reviewed_digest: digest(draft), resulting_digest: digest(published) })
+    expect(events[0]).toMatchObject({ event_id: 'journey:promotion:promote-1', created_at: '2026-08-07T00:00:00.000Z', reviewed_digest: digest(draft), resulting_digest: digest(published) })
     expect(result).toMatchObject({ event: events[0], reviewed_digest: digest(draft), resulting_digest: digest(published), status: 'published' })
     expect(omitDeduplicated(replay)).toEqual(result)
     expect(reservation).toMatchObject({ state: 'completed', reviewed_digest: digest(draft), resulting_digest: digest(published) })

@@ -11,10 +11,10 @@ const promoted = text => {
   if (!match || !/^status:\s*draft\s*$/m.test(match[2])) throw new Error('Draft frontmatter status is required for promotion')
   return `${match[1]}${match[2].replace(/^status:\s*draft\s*$/m, 'status: published')}${match[3]}${text.slice(match[0].length)}`
 }
-const promotionEvent = ({ artifact, artifactId, input, comment, reviewedDigest, resultingDigest, now, path }) => ({
+const promotionEvent = ({ artifact, artifactId, input, comment, reviewedDigest, resultingDigest, createdAt, path }) => ({
   event_id: `journey:promotion:${input.request_id}`, type: 'review.promoted', actor: input.actor ?? 'dashboard', summary: `Promoted ${artifact.title ?? artifactId}`,
   artifact_id: artifactId, artifact_digest: reviewedDigest, status: 'published', application_state: 'applied', reason: comment,
-  evidence_refs: [], reviewed_digest: reviewedDigest, resulting_digest: resultingDigest, created_at: now(),
+  evidence_refs: [], reviewed_digest: reviewedDigest, resulting_digest: resultingDigest, created_at: createdAt,
   previous_status: 'draft', resulting_status: 'published', source_path: artifact.path ?? path,
 })
 
@@ -60,7 +60,10 @@ export function createDraftPromotion({ artifactReader, journal, reservations, ro
         await writeDurableAtomic(path, replacement, durableHooks)
         await hooks.afterWrite?.()
       }
-      const event = await journal.append(promotionEvent({ artifact, artifactId, input, comment, reviewedDigest, resultingDigest, now, path }))
+      const event = await journal.append(promotionEvent({
+        artifact, artifactId, input, comment, reviewedDigest, resultingDigest,
+        createdAt: record.created_at ?? now(), path,
+      }))
       await hooks.afterEvent?.()
       const result = { event, reviewed_digest: reviewedDigest, resulting_digest: resultingDigest, status: 'published' }
       await save({ state: 'effect-applied', event: result, reviewed_digest: reviewedDigest, resulting_digest: resultingDigest, path })
