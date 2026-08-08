@@ -40,6 +40,10 @@ import { SMALL_BINARY_TIMEOUT_MS } from '../../../../test-support/childTimeouts.
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 const REPO_ROOT = resolve(SCRIPT_DIR, '../../../..')
+// `git add .` walks and indexes the whole template, unlike the short git/chmod
+// children in this helper. It took 6426ms under the full-suite load that exposed
+// this failure, so 12000ms leaves 1.86x headroom while still bounding a wedged add.
+const TEMPLATE_GIT_ADD_TIMEOUT_MS = 12000
 
 /**
  * Runs a child to completion or throws. Bounded by default.
@@ -98,7 +102,7 @@ function buildTemplate(recipe) {
   mustSpawn('git', ['config', 'commit.gpgsign', 'false'], { cwd: root })
   applyRecipe(root, BASE_RECIPE)
   applyRecipe(root, recipe)
-  mustSpawn('git', ['add', '.'], { cwd: root })
+  mustSpawn('git', ['add', '.'], { cwd: root, timeout: TEMPLATE_GIT_ADD_TIMEOUT_MS })
   mustSpawn('git', ['commit', '-q', '-m', 'init'], { cwd: root })
   return root
 }

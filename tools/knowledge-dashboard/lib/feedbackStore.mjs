@@ -7,6 +7,11 @@ import { recursiveStableStringify } from './retrievalFeedbackModel.mjs'
 const eventsPath = root => join(root, 'feedback-events.jsonl')
 const hash = value => `sha256:${createHash('sha256').update(value).digest('hex')}`
 const stable = value => JSON.stringify(value, Object.keys(value).sort())
+const sameLegacyHistoricalField = (event, input, key) => (
+  event.schema_version !== 1 || Object.hasOwn(event, key)
+    ? event[key] === (input[key] ?? null)
+    : true
+)
 const eventHash = payload => hash(payload.schema_version === 2 ? recursiveStableStringify(payload) : stable(payload))
 
 const validate = event => {
@@ -36,6 +41,8 @@ const sameEffect = (event, input) => (
   && event.request_id === (input.request_id ?? null)
   && event.query === (input.query?.trim() ?? null)
   && event.result_id === (input.result_id ?? null)
+  && sameLegacyHistoricalField(event, input, 'submission_status')
+  && sameLegacyHistoricalField(event, input, 'source_path')
 )
 
 export async function readFeedback(root, currentDigests = new Map()) {
@@ -77,6 +84,8 @@ export async function appendFeedback(root, input, { now = new Date().toISOString
       reviewer: input.reviewer, note: input.note?.trim() ?? '', created_at: now,
       query: input.query?.trim() ?? null, result_id: input.result_id ?? null,
       request_id: input.request_id ?? null, previous_hash: existing.at(-1)?.event_hash ?? null, status: 'pending',
+      submission_status: input.submission_status ?? null, source_path: input.source_path ?? null,
+      feedback_type: input.query ? 'retrieval' : 'artifact',
     }
     const event = { ...payload, event_hash: eventHash(payload) }
     await appendDurableJsonl(eventsPath(root), event, { ...durableHooks, assertFence: assertOwned })

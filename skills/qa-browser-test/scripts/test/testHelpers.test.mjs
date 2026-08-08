@@ -56,6 +56,12 @@ afterEach(() => {
 })
 
 describe('createStrategyTestRepoFixture — isolation', () => {
+  it('gives the template-wide git add a separately bounded deadline', () => {
+    const helperSource = readFileSync(new URL('./testHelpers.mjs', import.meta.url), 'utf8')
+    expect(helperSource).toContain("const TEMPLATE_GIT_ADD_TIMEOUT_MS = 12000")
+    expect(helperSource).toContain("mustSpawn('git', ['add', '.'], { cwd: root, timeout: TEMPLATE_GIT_ADD_TIMEOUT_MS })")
+  })
+
   it('gives every caller a distinct tree that still contains the whole base recipe', () => {
     const a = fixture()
     const b = fixture()

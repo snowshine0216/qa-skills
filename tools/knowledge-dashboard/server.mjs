@@ -33,8 +33,8 @@ const TOOL_ROOT = dirname(fileURLToPath(import.meta.url))
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' }
 const STATIC_ASSETS = new Set([
   'index.html', 'app.js', 'api.js', 'theme-bootstrap.js', 'theme.js', 'viewState.js',
-  'renderShared.js', 'renderInventory.js', 'renderEvidence.js', 'renderEvaluation.js', 'renderGoldenPlans.js', 'renderGoldenPlanDetail.js', 'renderRetrieval.js', 'renderActivity.js', 'renderSync.js', 'renderGovernance.js', 'renderArtifactDetail.js', 'renderModal.js', 'render.js', 'focusManager.js',
-  'artifactModalController.js', 'dashboardEventWiring.js', 'dashboardJobsController.js', 'dashboardJobActions.js', 'dashboardJobEvaluationActions.js', 'dashboardJobLoadController.js', 'dashboardJobPolling.js', 'dashboardJobSources.js', 'dashboardJobState.js', 'dashboardJobSyncActions.js', 'syncPresentation.js', 'governanceController.js', 'supportModalController.js', 'evaluationLifecycleController.js', 'evaluationDraftState.js', 'renderEvaluationLifecycle.js', 'operationState.js',
+  'renderShared.js', 'renderInventory.js', 'renderEvidence.js', 'renderEvaluation.js', 'renderGoldenPlans.js', 'renderGoldenPlanDetail.js', 'renderRetrieval.js', 'renderActivity.js', 'renderSync.js', 'renderGovernance.js', 'renderArtifactDetail.js', 'renderModal.js', 'renderReviewCenter.js', 'render.js', 'focusManager.js',
+  'artifactModalController.js', 'reviewCenterController.js', 'reviewCenterBindings.js', 'dashboardEventWiring.js', 'dashboardJobsController.js', 'dashboardJobActions.js', 'dashboardJobEvaluationActions.js', 'dashboardJobLoadController.js', 'dashboardJobPolling.js', 'dashboardJobSources.js', 'dashboardJobState.js', 'dashboardJobSyncActions.js', 'syncPresentation.js', 'governanceController.js', 'supportModalController.js', 'evaluationLifecycleController.js', 'evaluationDraftState.js', 'renderEvaluationLifecycle.js', 'operationState.js',
   'favicon.svg', 'theme.css', 'styles.css', 'components.css', 'modal.css', 'responsive.css', 'assets/fonts.css',
   'assets/fonts/bricolage-grotesque-latin-400.woff2', 'assets/fonts/bricolage-grotesque-latin-500.woff2',
   'assets/fonts/source-code-pro-latin-400.woff2', 'assets/fonts/source-code-pro-latin-500.woff2',
@@ -58,10 +58,14 @@ const evaluationRead = async (response, operation) => {
     return json(response, result.statusCode, evaluationErrorEnvelope(result))
   }
 }
+const publicReplayJob = ({ activity_pending: activityPending, ...job }) => activityPending
+  ? { ...job, status: 'running' }
+  : job
 
 const mutationInputError = (message, evaluation) => evaluation
   ? new EvaluationError('INVALID_EVALUATION_INPUT', message, { statusCode: 400 })
   : new Error(message)
+const feedbackStale = message => Object.assign(new Error(message), { code: 'FEEDBACK_STALE' })
 const assertMutation = (request, evaluation = false) => {
   if (request.headers['content-type']?.split(';')[0] !== 'application/json') {
     throw mutationInputError('Mutation requests require application/json', evaluation)
@@ -210,11 +214,11 @@ async function readAll(context) {
     repoRoot: context.repoRoot, knowledgeRoot: context.knowledgeRoot, sourceId: source.id, release,
     ...(selectedPartition ? { partitionRoot: selectedPartition } : {}),
   })))
-  const [artifacts, evalInventory, syncRuns, rawFeedback] = await Promise.all([
-    context.artifacts.inventory(), readOptionalEvalInventory(context), context.registry.list(), readFeedback(context.feedbackRoot),
+  const [artifacts, evalInventory, syncRuns, rawFeedback, reviewCenter] = await Promise.all([
+    context.artifacts.inventory(), readOptionalEvalInventory(context), context.registry.list(), readFeedback(context.feedbackRoot), context.reviewCenter(),
   ])
   const feedback = await feedbackWithCurrentDigests(context, rawFeedback)
-  return { releases, artifacts, evalInventory, syncRuns, feedback, roots: context.roots }
+  return { releases, artifacts, evalInventory, syncRuns, feedback, reviewCenter, roots: context.roots }
 }
 
 const feedbackWithCurrentDigests = async (context, events = null) => {
@@ -265,8 +269,8 @@ async function apiRoute(request, response, url, context) {
   if (request.method === 'GET' && parts[1] === 'evaluation-cases' && parts.length === 3) return evaluationRead(response, () => context.evaluations.dossier(parts[2]))
   if (request.method === 'GET' && url.pathname === '/api/evaluation-drafts') return evaluationRead(response, async () => ({ drafts: await context.evaluationDrafts.list() }))
   if (request.method === 'GET' && parts[1] === 'evaluation-drafts' && parts.length === 3) return evaluationRead(response, () => context.evaluationDrafts.get(parts[2]))
-  if (request.method === 'GET' && url.pathname === '/api/evaluation-replays') return evaluationRead(response, async () => ({ jobs: await context.evaluationReplays.list() }))
-  if (request.method === 'GET' && parts[1] === 'evaluation-replays' && parts.length === 3) return evaluationRead(response, () => context.evaluationReplays.get(parts[2]))
+  if (request.method === 'GET' && url.pathname === '/api/evaluation-replays') return evaluationRead(response, async () => ({ jobs: (await context.evaluationReplays.list()).map(publicReplayJob) }))
+  if (request.method === 'GET' && parts[1] === 'evaluation-replays' && parts.length === 3) return evaluationRead(response, async () => publicReplayJob(await context.evaluationReplays.get(parts[2])))
   if (request.method === 'GET' && url.pathname === '/api/evaluation-promotions') return evaluationRead(response, () => context.evaluationPromotions.listResult())
   if (request.method === 'GET' && parts[1] === 'evaluation-promotions' && parts.length === 3) return evaluationRead(response, () => context.evaluationPromotions.get(parts[2]))
   if (request.method === 'GET' && url.pathname === '/api/evaluation-jobs') return json(response, 200, { jobs: await context.evaluationRegistry.list() })
@@ -305,11 +309,11 @@ async function mutationRoute(request, response, url, parts, context) {
   if (url.pathname === '/api/evaluation-drafts') return json(response, 201, await context.evaluationDrafts.save(body))
   if (url.pathname === '/api/evaluation-replays') {
     const result = await context.evaluationReplays.submit(body)
-    return json(response, result.disposition === 'created' ? 202 : 200, result)
+    return json(response, result.disposition === 'created' ? 202 : 200, { ...result, job: publicReplayJob(result.job) })
   }
   if (parts[1] === 'evaluation-replays' && parts[3] === 'retry' && parts.length === 4) {
     const result = await context.evaluationReplays.retry(parts[2], body)
-    return json(response, result.disposition === 'created' ? 202 : 200, result)
+    return json(response, result.disposition === 'created' ? 202 : 200, { ...result, job: publicReplayJob(result.job) })
   }
   if (parts[1] === 'evaluation-drafts' && parts[3] === 'promotions' && parts.length === 4) {
     const result = await context.evaluationPromotions.create(parts[2], body)
@@ -343,8 +347,9 @@ async function mutationRoute(request, response, url, parts, context) {
     if (!exactKeys(body, ['request_id', 'artifact_id', 'artifact_digest', 'reviewer', 'note'])) throw new Error('Feedback contains unknown fields')
     return json(response, 201, await context.feedbackRequests.submit(body, {
       validateNew: async requestBody => {
-        const current = await context.artifacts.inventoryPreview(requestBody.artifact_id)
-        if (current.digest !== requestBody.artifact_digest) throw new Error('Artifact digest is stale')
+        const state = await context.transitions.artifactState(requestBody.artifact_id)
+        if (state.artifact.digest !== requestBody.artifact_digest) throw feedbackStale('Artifact digest is stale')
+        return { submission_status: state.review.status, source_path: state.artifact.path }
       },
     }))
   }
@@ -366,7 +371,7 @@ async function handler(request, response, context) {
     if (error instanceof EvaluationError) return json(response, error.statusCode, evaluationErrorEnvelope(error))
     const missing = /^(Unknown (artifact|reference|release|review bundle|sync run|Golden Plan case)|Unknown evaluation (run|job|case|artifact) ")/i.test(error.message)
     const status = error.code === 'SYNC_DISCOVERY_FAILED' || error.code === 'DUPLICATE_SYNC_TARGET' ? 502
-      : ['ACTIVE_SYNC_OPERATION', 'NO_SYNC_TARGETS', 'STALE_RELEASE_SCOPE', 'NO_ELIGIBLE_SYNC_TARGETS', 'RETRIEVAL_RESULT_STALE', 'REQUEST_ID_CONFLICT'].includes(error.code) || /(active sync|request ID conflict)/i.test(error.message) ? 409 : missing ? 404 : 400
+      : ['ACTIVE_SYNC_OPERATION', 'NO_SYNC_TARGETS', 'STALE_RELEASE_SCOPE', 'NO_ELIGIBLE_SYNC_TARGETS', 'RETRIEVAL_RESULT_STALE', 'REQUEST_ID_CONFLICT', 'FEEDBACK_STALE', 'REVIEW_STALE', 'REVIEW_PROMOTION_CONFLICT', 'REVIEW_REQUEST_CONFLICT'].includes(error.code) || /(active sync|request ID conflict)/i.test(error.message) ? 409 : missing ? 404 : 400
     json(response, status, {
       error: error.message,
       ...(error.code ? {
@@ -391,6 +396,7 @@ export async function startServer({
   })
   const server = createServer((request, response) => void handler(request, response, context))
   await new Promise((resolve, reject) => { server.once('error', reject); server.listen(port, '127.0.0.1', resolve) })
+  server.waitForIdle = context.waitForIdle
   const close = server.close.bind(server)
   server.close = callback => close(async error => {
     try { await context.waitForIdle(); callback?.(error) } catch (waitError) { callback?.(waitError) }

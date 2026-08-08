@@ -1,5 +1,5 @@
 const DISPOSITIONS = new Set(['staged', 'approved', 'rejected', 'not-eligible', 'needs-review'])
-export const NAVIGATION_IDS = Object.freeze(['inventory', 'sync', 'evaluation', 'golden', 'retrieval', 'glossary', 'activity'])
+export const NAVIGATION_IDS = Object.freeze(['inventory', 'review-center', 'sync', 'evaluation', 'golden', 'retrieval', 'glossary', 'activity'])
 
 export const routeFromHash = hash => {
   const value = String(hash ?? '')
@@ -24,6 +24,8 @@ export const createInitialState = theme => ({
   glossaryDraft: { action: 'insert', abbreviation: '', expansion: '', reason: '' },
   glossaryPreview: null, journey: [], journeyFilters: { type: '', run: '', artifact: '' },
   activityType: '', activityQuery: '',
+  reviewCenter: { queue: [], feedback: [], decisions: [], counts: {}, attention_count: 0 },
+  reviewCenterView: { tab: 'queue', filters: { status: 'all', kind: 'all', current: 'all' } },
   message: '', error: '', errorSource: '',
 })
 

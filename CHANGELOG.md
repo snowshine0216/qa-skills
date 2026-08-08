@@ -1,3 +1,20 @@
+## [0.16.41.0] - 2026-08-08
+
+### Added
+
+- **Knowledge Review Center.** Added a dedicated lifecycle queue, immutable Feedback and Decision history, mandatory-comment Promote/Approve/Request changes/Reject/Feedback actions, status-aware filters, and accessible responsive workflows.
+- **Governed processing and repair commands.** Added separately invoked, resumable approved-knowledge processing and journal-repair workflows with durable manifests, evidence receipts, quarantine reports, and recovery events.
+
+### Changed
+
+- **Explicit knowledge lifecycle.** Inventory and retrieval now distinguish Draft, Needs review, Needs process, Changes requested, Published, Processed, and Rejected while keeping only Draft and Published knowledge retrieval-eligible.
+- **Auditable release evidence.** Review Center verification binds browser, accessibility, unit, diagnostic, screenshot, and snapshot artifacts to an exact commit through a content-addressed receipt.
+
+### Fixed
+
+- **Crash-safe review effects.** Review transitions, draft promotion, feedback replay, processor batches, and repair replacement now preserve stable identities and durable state across retries, partial writes, concurrent requests, and process interruption.
+- **Historical compatibility.** Legacy schema-v1 journal and feedback effects remain readable and reconcilable while new schema-v2 events retain immutable submission context and before/after evidence.
+
 ## [0.16.40.0] - 2026-08-08
 
 ### Added

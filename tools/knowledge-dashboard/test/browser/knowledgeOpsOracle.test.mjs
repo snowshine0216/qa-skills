@@ -30,6 +30,15 @@ describe('knowledge operations oracle server', () => {
 
     expect(response.status).toBe(404)
   })
+
+  test('keeps the matrix shell and Help controls on the 44px accessibility target', async () => {
+    oracle = await startKnowledgeOpsOracle()
+    const body = await (await fetch(oracle.url)).text()
+
+    expect(body).toContain('.ko-topbar {\n  display: flex;\n  min-height: 66px;')
+    expect(body).toContain('.ko-button {\n  min-height: 44px;\n  padding: 9px 13px;')
+    expect(body).toContain('.ko-icon-button { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; }')
+  })
 })
 
 const artifact = overrides => ({
@@ -164,8 +173,10 @@ describe('artifact detail rendering oracle', () => {
   test('shows append-only feedback for every status and governance only when explicit', () => {
     for (const status of ['processed', 'needs-review', 'draft', 'rejected', 'current', 'unexpected-status']) {
       const html = renderArtifact(artifact({ status }), { tab: 'review' })
-      expect(html, status).toContain('id="artifact-feedback-note"')
-      expect(html, status).toContain('data-action="submit-artifact-feedback"')
+      expect(html, status).toContain('data-action="review-center-action"')
+      expect(html, status).toContain('data-review-action="feedback"')
+      expect(html, status).not.toContain('id="artifact-feedback-note"')
+      expect(html, status).not.toContain('data-action="submit-artifact-feedback"')
       expect(html, status).not.toContain('data-action="artifact-review"')
     }
 
@@ -174,7 +185,8 @@ describe('artifact detail rendering oracle', () => {
       review: { status: 'needs-review', governable: true, active_change_request: null, available_actions: ['approve', 'request-changes', 'reject'] },
     }), { tab: 'review' })
     expect(governable).toContain('data-review-action="approve"')
-    expect(governable).toContain('data-action="show-change-request"')
+    expect(governable).toContain('data-action="review-center-action"')
+    expect(governable).toContain('data-review-action="request-changes"')
     expect(governable).toContain('data-review-action="reject"')
   })
 

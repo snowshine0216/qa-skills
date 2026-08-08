@@ -1,5 +1,24 @@
 # Knowledge inbox (drafts — operator review required before promotion)
 
+## 2026-08-07 — knowledge-inventory review and processing lifecycle
+
+- The dashboard must show exactly these visible knowledge statuses: `Draft`, `Needs review`,
+  `Needs process`, `Changes requested`, `Published`, `Processed`, and `Rejected`; it must not
+  show `Reviewed`. Existing `status: published` and legacy `status: reviewed` live knowledge
+  should display as Published rather than Processed.
+- Retrieval eligibility is exactly Published plus Draft. Needs review, Needs process, Changes
+  requested, Rejected, and Processed staging proposals are excluded.
+- Drafts offer Promote, Request changes, and Reject. Promote requires a comment and confirmation,
+  changes frontmatter to `status: published`, and displays Published. Synced Needs review artifacts
+  offer Approve, Request changes, and Reject; Approve requires a comment and results in Needs
+  process without invoking an LLM or changing immutable staging JSON.
+- Every governance action and feedback submission requires a comment, is digest-bound and locally
+  traceable, and keeps rejection/change-request reasons visible. A dedicated Review Center should
+  provide Queue, Feedback, and Decision history views while Activity retains the complete audit.
+- A separately invoked IDE/LLM workflow—not the dashboard—reads a digest-bound review-state index,
+  consolidates Needs process artifacts from `knowledge/staging` into Published knowledge, and marks
+  each consumed staging proposal Processed only after durable success.
+
 ## 2026-08-04 — authoritative output root for dashboard and corpus operations
 
 - The operator requires the dynamically discovered main Git worktree's `output/` directory

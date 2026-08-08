@@ -21,7 +21,7 @@ export const header = state => `<header class="topbar">
   </div>
 </header>`
 
-const labels = Object.freeze({ inventory: 'Inventory', sync: 'Sync', evaluation: 'Evaluations', golden: 'Golden Plans', retrieval: 'Retrieval lab', glossary: 'Glossary', activity: 'Activity' })
+const labels = Object.freeze({ inventory: 'Inventory', 'review-center': 'Review Center', sync: 'Sync', evaluation: 'Evaluations', golden: 'Golden Plans', retrieval: 'Retrieval lab', glossary: 'Glossary', activity: 'Activity' })
 
 export const nav = state => `<nav class="nav" aria-label="Knowledge Ops destinations">${NAVIGATION_IDS
   .map(id => `<button data-action="nav" data-view="${id}" ${state.view === id ? 'aria-current="page"' : ''}>${labels[id]}</button>`)

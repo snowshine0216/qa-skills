@@ -1,7 +1,7 @@
 const STATUS = Object.freeze({
-  approved: 'processed',
-  published: 'processed',
-  reviewed: 'processed',
+  approved: 'published',
+  published: 'published',
+  reviewed: 'published',
   candidate: 'needs-review',
   staged: 'needs-review',
   draft: 'draft',
@@ -9,6 +9,16 @@ const STATUS = Object.freeze({
   rejected: 'rejected',
   current: 'current',
 })
+
+const VISIBLE_STATUS = Object.freeze({
+  draft: 'draft', 'needs-review': 'needs-review', 'needs-process': 'needs-process',
+  'changes-requested': 'changes-requested', processed: 'processed', published: 'published',
+  approved: 'published', reviewed: 'published', rejected: 'rejected',
+})
+
+export const visibleStatus = record => VISIBLE_STATUS[record?.status] ?? 'draft'
+export const isRetrievalEligible = record => Boolean(record) && record.category !== 'system'
+  && ['published', 'draft'].includes(visibleStatus(record))
 
 const categoryFor = record => {
   if (record.kind === 'system-file') return 'system'
@@ -26,7 +36,7 @@ const normalizedStatus = record => typeof record.status === 'string' && !record.
 const normalizeRecord = record => {
   const category = categoryFor(record)
   const status = normalizedStatus(record)
-  const governable = record.kind === 'staging-proposal' || record.kind === 'golden-dataset'
+  const governable = status === 'draft' || record.kind === 'staging-proposal' || record.kind === 'golden-dataset'
   return Object.freeze({
     ...record,
     title: record.title ?? record.artifact_id,
@@ -34,7 +44,7 @@ const normalizeRecord = record => {
     tags: Object.freeze([...(record.tags ?? [])]),
     category,
     status,
-    searchable: category !== 'system' && status === 'processed',
+    searchable: category !== 'system' && ['published', 'draft'].includes(status),
     governable,
     feedback_allowed: true,
   })
@@ -51,6 +61,11 @@ export const inventoryCounts = records => records.reduce((counts, record) => ({
   rejected: counts.rejected + Number(record.status === 'rejected'),
   system: counts.system + Number(record.category === 'system'),
 }), { operator: 0, needsReview: 0, draft: 0, processed: 0, rejected: 0, system: 0 })
+
+export const visibleStatusCounts = records => records.reduce((counts, record) => {
+  const status = visibleStatus(record)
+  return { ...counts, [status]: (counts[status] ?? 0) + 1 }
+}, { draft: 0, 'needs-review': 0, 'needs-process': 0, 'changes-requested': 0, published: 0, processed: 0, rejected: 0 })
 
 const searchableText = item => [item.title, item.source, item.artifact_id, item.path, ...item.tags]
   .filter(Boolean).join(' ').toLocaleLowerCase()

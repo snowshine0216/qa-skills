@@ -1,10 +1,11 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
-import { appendFileSync, existsSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { appendFileSync, copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createJourneyJournal } from '../lib/journeyJournal.mjs'
+import { rebuildReviewState } from '../lib/reviewStateProjection.mjs'
 
 const roots = []
 // Measured three-process barrier: 344ms; each 5s child bound leaves >14x headroom.
@@ -20,7 +21,10 @@ const spawnHolder = (root, paths, prefix, summary) => spawn(
 )
 afterEach(() => roots.splice(0).forEach(root => rmSync(root, { recursive: true, force: true })))
 
-const entry = (summary, extra = {}) => ({ type: 'review.feedback', actor: 'qa-owner', summary, ...extra })
+const entry = (summary, extra = {}) => ({
+  type: 'review.feedback', actor: 'qa-owner', summary, reason: `Feedback: ${summary}`,
+  artifact_id: 'artifact:fixture', artifact_digest: `sha256:${'a'.repeat(64)}`, status: 'draft', ...extra,
+})
 
 describe('journey journal', () => {
   it('preflights a confined event file, recovers a torn tail, and rejects redirects or malformed committed rows', async () => {
@@ -40,6 +44,33 @@ describe('journey journal', () => {
     symlinkSync(outside, join(redirectedRoot, 'events.jsonl'))
     await expect(createJourneyJournal(redirectedRoot).preflight()).rejects.toThrow(/unsafe|redirect|symbolic/i)
     expect(readFileSync(outside, 'utf8')).toBe('')
+  })
+
+  it('rejects unsupported schema records before durable write', async () => {
+    const root = freshRoot()
+    const journal = createJourneyJournal(root)
+    await expect(journal.append({ ...entry('unsupported'), schema_version: 3 })).rejects.toThrow('Unsupported')
+    expect(await journal.read()).toEqual([])
+  })
+
+  it('reads, projects, and appends after production schema-v1 bytes without rewriting them', async () => {
+    const root = freshRoot()
+    const source = join(import.meta.dirname, 'fixtures', 'review-center', 'journal-v1-production.jsonl')
+    const path = join(root, 'events.jsonl')
+    copyFileSync(source, path)
+    const original = readFileSync(path)
+    const journal = createJourneyJournal(root, { now: () => '2026-08-08T00:00:00.000Z' })
+
+    const legacyEvents = await journal.read()
+    expect(legacyEvents).toMatchObject([{ schema_version: 1, event_id: 'journey:legacy-approved' }])
+    await expect(rebuildReviewState({
+      inventory: [{ artifact_id: 'proposal:legacy', digest: `sha256:${'a'.repeat(64)}`, status: 'needs-review' }],
+      journal: legacyEvents,
+    })).resolves.toMatchObject({ projection: [{ projected_status: 'needs-process' }] })
+    await journal.append(entry('after upgrade'))
+
+    expect(readFileSync(path).subarray(0, original.length)).toEqual(original)
+    expect(await journal.read()).toHaveLength(2)
   })
 
   it('recovers one unterminated trailing record but rejects malformed committed records', async () => {
@@ -82,6 +113,18 @@ describe('journey journal', () => {
     const second = await journal.append(preview)
     expect(second).toMatchObject({ event_id: first.event_id, deduplicated: true })
     expect(await journal.read()).toHaveLength(1)
+  })
+
+  it('rejects a stable event ID reused with different feedback context', async () => {
+    const journal = createJourneyJournal(freshRoot())
+    const feedback = entry('feedback context', {
+      event_id: 'journey:feedback:stable', type: 'artifact.feedback', reason: 'Useful evidence.',
+      submission_status: 'draft', source_path: 'domain/a.md', query: 'first query',
+      result_id: 'result:one', feedback_type: 'retrieval',
+    })
+    await journal.append(feedback)
+
+    await expect(journal.append({ ...feedback, query: 'different query' })).rejects.toThrow('event ID conflict')
   })
 
   it('refuses reads and appends after hash-chain corruption', async () => {

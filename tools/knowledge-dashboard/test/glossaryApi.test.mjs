@@ -61,7 +61,7 @@ describe('governance dashboard API', () => {
     expect(blocked.response.status).toBe(400)
     const proposal = bundles.find(bundle => bundle.bundle_type === 'domain')
     const approved = await request(`/api/review-bundles/${encodeURIComponent(proposal.bundle_id)}/decisions`, {
-      decision: 'approve', reviewer: 'qa-owner', reason: '', expected_digest: proposal.bundle_digest,
+      decision: 'approve', reviewer: 'qa-owner', reason: 'Approve the complete proposal.', expected_digest: proposal.bundle_digest,
     })
     expect(approved.response.status).toBe(201)
     expect(approved.body.bundle).toMatchObject({ decision_state: 'approve', application_state: 'not-applied' })

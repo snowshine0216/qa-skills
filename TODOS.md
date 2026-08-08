@@ -1,5 +1,13 @@
 # TODOS
 
+## Knowledge Review Center follow-ups (v0.16.41.0)
+
+- [ ] **Rebuild or fail closed when the review projection is missing.** Treat a missing `review-state/current.json` as recoverable state loss or a terminal error instead of silently substituting an empty projection.
+- [ ] **Surface terminal replay degradation.** Expose a degraded or retryable terminal state when replay completion remains `activity_pending` so operators are not left with an apparently completed transition.
+- [ ] **Preserve inventory preview failures.** Propagate preview read and corruption errors instead of reducing every failure to `digest: null`.
+- [ ] **Fence projection rebuild publication.** Serialize rebuilds or bind writes to a source digest so an older snapshot cannot overwrite a newer projection.
+- [ ] **Deduplicate concurrent stale-review audit events.** Give GET-side `review.stale` events stable identities or transactional deduplication so concurrent requests cannot append duplicates.
+
 ## Golden corpus reliability follow-ups (v0.16.40.0)
 
 - [ ] **Make corpus regeneration transactional.** Stage the complete candidate corpus in a sibling directory and atomically publish it, or add a builder lock plus atomic per-file replacement, so interruption and concurrent builders cannot expose a mixed old/new corpus to the dashboard or evaluation suite.

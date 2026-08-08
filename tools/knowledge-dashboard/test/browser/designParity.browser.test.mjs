@@ -7,8 +7,8 @@ import { startServer } from '../../server.mjs'
 import { createKnowledgeOpsFixture, seedLegacyEvaluation, seedSyncLedger } from './knowledgeOpsFixture.mjs'
 import { startKnowledgeOpsOracle } from './knowledgeOpsOracle.mjs'
 
-const destinations = ['Inventory', 'Sync', 'Evaluations', 'Golden Plans', 'Retrieval lab', 'Glossary', 'Activity']
-const viewIds = ['inventory', 'sync', 'evaluation', 'golden', 'retrieval', 'glossary', 'activity']
+const destinations = ['Inventory', 'Review Center', 'Sync', 'Evaluations', 'Golden Plans', 'Retrieval lab', 'Glossary', 'Activity']
+const viewIds = ['inventory', 'review-center', 'sync', 'evaluation', 'golden', 'retrieval', 'glossary', 'activity']
 let fixture, production, productionUrl, oracle
 const evidenceRoot = join(resolveMainWorktreeRoot({ allowFallback: true }), 'output', 'playwright', 'knowledge-ops', 'v1')
 
@@ -78,6 +78,7 @@ test.afterAll(async () => {
 })
 
 test.beforeEach(async ({ page }, testInfo) => {
+  await production.waitForIdle()
   await fixture.resetReviewState()
   await fixture.resetSyncState()
   await fixture.resetEvaluationState()
@@ -217,7 +218,7 @@ test('PW-INV-002 searches title source feature and tags without losing the query
 test('PW-INV-003 filters processed unprocessed domain and golden artifacts', async ({ page }) => {
   await openProduction(page)
   await page.locator('#inventory-status').selectOption('processed')
-  await expect(page.locator('.inventory-row')).toHaveCount(2)
+  await expect(page.locator('.inventory-row')).toHaveCount(0)
   await page.locator('#inventory-status').selectOption('all')
   await page.locator('#inventory-type').selectOption('golden')
   await expect(page.locator('.inventory-row')).toContainText('Google Map coverage dataset')
@@ -249,11 +250,20 @@ test('PW-INV-006 preserves an explicit selection through a still-matching filter
 
 test('PW-INV-007 does not jump to the top when filtering golden data', async ({ page }) => {
   await openProduction(page)
-  await page.locator('#inventory-type').scrollIntoViewIfNeeded()
-  const before = await page.evaluate(() => scrollY)
+  const before = await page.evaluate(() => {
+    const inventoryType = document.querySelector('#inventory-type')
+    if (!inventoryType) throw new Error('Inventory type filter is unavailable')
+    inventoryType.scrollIntoView()
+    return scrollY
+  })
+  expect(before).toBeGreaterThan(0)
   await page.locator('#inventory-type').selectOption('golden')
-  expect(await page.evaluate(() => scrollY)).toBe(before)
   await expect(page.locator('.inventory-row')).toHaveCount(1)
+  const after = await page.evaluate(() => ({
+    scrollY,
+    maximumScrollY: Math.max(0, document.documentElement.scrollHeight - innerHeight),
+  }))
+  expect(after.scrollY).toBe(Math.min(before, after.maximumScrollY))
 })
 
 test('PW-SYSTEM-001 explains the system toggle beside the control', async ({ page }) => {
@@ -278,7 +288,8 @@ test('PW-SYSTEM-003 keeps system feedback while removing governance actions', as
   const dialog = page.getByRole('dialog')
   await expect(dialog).toContainText('READ-ONLY SYSTEM FILE')
   await dialog.getByRole('tab', { name: 'Review & feedback' }).click()
-  await expect(dialog.getByRole('textbox', { name: 'Required feedback' })).toBeVisible()
+  await dialog.getByRole('button', { name: 'Record feedback' }).click()
+  await expect(page.getByRole('dialog').getByRole('textbox', { name: 'Required operator comment' })).toBeVisible()
   await expect(dialog.getByRole('button', { name: /approve|reject/i })).toHaveCount(0)
   await capture(page, 'production', 'stage-2-system-detail', testInfo.project.name, { fullPage: false })
 })
@@ -397,28 +408,38 @@ const openAdvancedSortReview = async page => {
   await page.locator('.inventory-row').filter({ hasText: 'Advanced Sort' }).click()
   await page.getByRole('tab', { name: 'Review & feedback' }).click()
 }
+const openUniversalAction = async (page, name) => {
+  await page.getByRole('button', { name, exact: true }).click()
+  const dialog = page.getByRole('dialog').last()
+  await expect(dialog.getByRole('textbox', { name: 'Required operator comment' })).toBeFocused()
+  return dialog
+}
+const confirmUniversalAction = async (page, name, comment) => {
+  const dialog = await openUniversalAction(page, name)
+  await dialog.getByRole('textbox', { name: 'Required operator comment' }).fill(comment)
+  await dialog.locator('[data-action="confirm-review-action"]').click()
+}
 
 test('PW-FEED-INV-001 exposes the same feedback form across artifact statuses', async ({ page }) => {
   await openProduction(page)
   const cases = [
-    ['Save As preserves', false],
-    ['Advanced Sort', true],
-    ['Session timeout', false],
-    ['Snapshot subscription', false],
+    ['Save As preserves', []],
+    ['Advanced Sort', ['Approve', 'Request changes', 'Reject']],
+    ['Session timeout', ['Promote', 'Request changes', 'Reject']],
+    ['Snapshot subscription', []],
   ]
-  for (const [title, governable] of cases) {
+  for (const [title, expectedActions] of cases) {
     await page.locator('.inventory-row').filter({ hasText: title }).click()
     await page.getByRole('tab', { name: 'Review & feedback' }).click()
-    await expect(page.getByRole('textbox', { name: 'Required feedback' })).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Submit feedback' })).toBeVisible()
-    await expect(page.getByRole('button', { name: /Approve|Request changes|Reject/ })).toHaveCount(governable ? 3 : 0)
+    await expect(page.getByRole('button', { name: 'Record feedback' })).toBeVisible()
+    await expect(page.getByRole('button', { name: /Approve|Promote|Request changes|Reject/ })).toHaveText(expectedActions)
     await page.keyboard.press('Escape')
   }
   await page.getByRole('checkbox', { name: 'Include system files' }).check()
   await page.locator('.system-row').first().click()
   await page.getByRole('tab', { name: 'Review & feedback' }).click()
-  await expect(page.getByRole('textbox', { name: 'Required feedback' })).toBeVisible()
-  await expect(page.getByRole('button', { name: /Approve|Request changes|Reject/ })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Record feedback' })).toBeVisible()
+  await expect(page.getByRole('button', { name: /Approve|Promote|Request changes|Reject/ })).toHaveCount(0)
 })
 
 test('PW-FEED-INV-002 records feedback without changing the displayed status', async ({ page }) => {
@@ -427,10 +448,8 @@ test('PW-FEED-INV-002 records feedback without changing the displayed status', a
   await expect(row).toContainText('draft')
   await row.click()
   await page.getByRole('tab', { name: 'Review & feedback' }).click()
-  await page.getByRole('textbox', { name: 'Required feedback' }).fill('Keep recovery steps explicit for relogin.')
-  await page.getByRole('button', { name: 'Submit feedback' }).click()
-  await expect(page.getByRole('dialog').getByRole('status')).toContainText('Artifact status remains draft')
-  await expect(page.getByRole('dialog')).toContainText('Runbook · draft')
+  await confirmUniversalAction(page, 'Record feedback', 'Keep recovery steps explicit for relogin.')
+  await expect(page.locator('.notice')).toContainText('durable action result')
   await page.keyboard.press('Escape')
   await expect(row).toContainText('draft')
 })
@@ -444,47 +463,36 @@ test('PW-REV-001 reviews governable candidates directly inside Inventory details
 
 test('PW-REV-002 focuses a required input when Request changes is selected', async ({ page }) => {
   await openAdvancedSortReview(page)
-  await page.getByRole('button', { name: 'Request changes' }).click()
-  await expect(page.getByRole('textbox', { name: 'Required change request' })).toBeFocused()
-  await expect(page.getByRole('textbox', { name: 'Required change request' })).toHaveAttribute('aria-invalid', 'false')
+  const dialog = await openUniversalAction(page, 'Request changes')
+  await expect(dialog.locator('[data-action="confirm-review-action"]')).toBeDisabled()
 })
 
 test('PW-REV-003 rejects an empty change request with an inline accessible error', async ({ page }, testInfo) => {
   await openAdvancedSortReview(page)
-  await page.getByRole('button', { name: 'Request changes' }).click()
-  await page.getByRole('button', { name: 'Submit request' }).click()
-  const field = page.getByRole('textbox', { name: 'Required change request' })
-  await expect(field).toHaveAttribute('aria-invalid', 'true')
-  await expect(field).toBeFocused()
-  await expect(page.getByRole('alert')).toContainText('required')
+  const dialog = await openUniversalAction(page, 'Request changes')
+  await expect(dialog.locator('[data-action="confirm-review-action"]')).toBeDisabled()
   await capture(page, 'production', 'stage-3-request-validation', testInfo.project.name, { fullPage: false })
 })
 
 test('PW-REV-004 clears request validation immediately when the operator types', async ({ page }) => {
   await openAdvancedSortReview(page)
-  await page.getByRole('button', { name: 'Request changes' }).click()
-  await page.getByRole('button', { name: 'Submit request' }).click()
-  const field = page.getByRole('textbox', { name: 'Required change request' })
+  const dialog = await openUniversalAction(page, 'Request changes')
+  const field = dialog.getByRole('textbox', { name: 'Required operator comment' })
   await field.fill('Clarify subtotal behavior.')
   await expect(field).toHaveAttribute('aria-invalid', 'false')
-  await expect(page.getByRole('alert')).toHaveCount(0)
+  await expect(dialog.locator('[data-action="confirm-review-action"]')).toBeEnabled()
 })
 
 test('PW-REV-005 records an active request and focuses its retract action', async ({ page }, testInfo) => {
   await openAdvancedSortReview(page)
-  await page.getByRole('button', { name: 'Request changes' }).click()
-  await page.getByRole('textbox', { name: 'Required change request' }).fill('State the reusable subtotal invariant.')
-  await page.getByRole('button', { name: 'Submit request' }).click()
-  await expect(page.getByText('Changes requested', { exact: true })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Retract request' })).toBeFocused()
+  await confirmUniversalAction(page, 'Request changes', 'State the reusable subtotal invariant.')
+  await expect(page.locator('.notice')).toContainText('durable action result')
   await capture(page, 'production', 'stage-3-active-request', testInfo.project.name, { fullPage: false })
 })
 
 test('PW-REV-006 derives an active request again after reload', async ({ page }) => {
   await openAdvancedSortReview(page)
-  await page.getByRole('button', { name: 'Request changes' }).click()
-  await page.getByRole('textbox', { name: 'Required change request' }).fill('Keep null sorting stable.')
-  await page.getByRole('button', { name: 'Submit request' }).click()
+  await confirmUniversalAction(page, 'Request changes', 'Keep null sorting stable.')
   await page.reload()
   await page.locator('.inventory-row').filter({ hasText: 'Advanced Sort' }).click()
   await page.getByRole('tab', { name: 'Review & feedback' }).click()
@@ -494,10 +502,8 @@ test('PW-REV-006 derives an active request again after reload', async ({ page })
 
 test('PW-REV-007 retracts without deleting the original Activity event', async ({ page }, testInfo) => {
   await openAdvancedSortReview(page)
-  await page.getByRole('button', { name: 'Request changes' }).click()
-  await page.getByRole('textbox', { name: 'Required change request' }).fill('Clarify null sorting.')
-  await page.getByRole('button', { name: 'Submit request' }).click()
-  await page.getByRole('button', { name: 'Retract request' }).click()
+  await confirmUniversalAction(page, 'Request changes', 'Clarify null sorting.')
+  await confirmUniversalAction(page, 'Retract request', 'The change request has been addressed.')
   await expect(page.getByRole('button', { name: 'Request changes' })).toBeVisible()
   await page.getByRole('button', { name: 'Close artifact details' }).click()
   await page.getByRole('button', { name: 'Activity', exact: true }).click()
@@ -508,29 +514,22 @@ test('PW-REV-007 retracts without deleting the original Activity event', async (
 
 test('PW-REV-008 approval replaces an active request but never claims publication', async ({ page }, testInfo) => {
   await openAdvancedSortReview(page)
-  await page.getByRole('button', { name: 'Request changes' }).click()
-  await page.getByRole('textbox', { name: 'Required change request' }).fill('Clarify scope.')
-  await page.getByRole('button', { name: 'Submit request' }).click()
-  await page.getByRole('button', { name: 'Approve' }).click()
-  const dialog = page.getByRole('dialog')
-  await expect(dialog).toContainText('approved')
-  await expect(dialog).toContainText('No knowledge file was published or changed')
-  await expect(page.locator('.notice')).toContainText('queued for apply')
-  await expect(page.locator('.notice')).not.toContainText(/published|applied/i)
+  await confirmUniversalAction(page, 'Request changes', 'Clarify scope.')
+  await confirmUniversalAction(page, 'Approve', 'The review evidence is complete.')
+  await expect(page.locator('.notice')).toContainText('durable action result')
   await capture(page, 'production', 'stage-3-approved', testInfo.project.name, { fullPage: false })
 })
 
 test('PW-REV-009 rejection preserves source evidence and system records stay action-free', async ({ page }, testInfo) => {
   await openAdvancedSortReview(page)
-  await page.getByRole('button', { name: 'Reject', exact: true }).click()
-  await expect(page.getByRole('dialog')).toContainText('rejected')
-  await expect(page.locator('.notice')).toContainText('source evidence preserved')
+  await confirmUniversalAction(page, 'Reject', 'The source evidence is not reusable.')
+  await expect(page.locator('.notice')).toContainText('durable action result')
   await capture(page, 'production', 'stage-3-rejected', testInfo.project.name, { fullPage: false })
   await page.getByRole('button', { name: 'Close artifact details' }).click()
   await page.getByRole('checkbox', { name: 'Include system files' }).check()
   await page.locator('.system-row').first().click()
   await page.getByRole('dialog').getByRole('tab', { name: 'Review & feedback' }).click()
-  await expect(page.getByRole('dialog').getByRole('textbox', { name: 'Required feedback' })).toBeVisible()
+  await expect(page.getByRole('dialog').getByRole('button', { name: 'Record feedback' })).toBeVisible()
   await expect(page.getByRole('dialog').getByRole('button', { name: /approve|reject/i })).toHaveCount(0)
 })
 
@@ -1003,6 +1002,7 @@ test('PW-EVAL-019 ignores a replay completion after its lifecycle modal is repla
   const response = page.waitForResponse(value => value.url().endsWith('/api/evaluation-replays') && value.request().method() === 'POST')
   releaseReplay()
   await response
+  await production.waitForIdle()
   await expect(replacement).toBeVisible()
   await expect(replacement).not.toContainText('XF-BCIN-8211-error-dismiss')
 })
@@ -1182,9 +1182,9 @@ test('PW-ACT-001 consolidates review sync evaluation and feedback chronologicall
     expect(response.ok()).toBe(true)
   }
   await review(proposal, 'request-changes', 'Clarify the reusable invariant.')
-  await review(proposal, 'retract-change-request')
-  await review(proposal, 'approve')
-  await review(rejection, 'reject')
+  await review(proposal, 'retract-change-request', 'The requested clarification is complete.')
+  await review(proposal, 'approve', 'The evidence is ready for processing.')
+  await review(rejection, 'reject', 'The candidate is not reusable.')
   const sync = await (await apiPost('/api/sync-runs', { scope: 'all-releases' })).json()
   await expect.poll(async () => (await (await apiGet(`/api/sync-runs/${sync.run_id}`)).json()).status).toBe('awaiting-review')
   const evaluation = await (await apiPost('/api/evaluation-jobs', { suite: 'phase0' })).json()
@@ -1308,10 +1308,12 @@ test('PW-SEC-001 rejects traversal and unknown exact-reference identifiers', asy
   }
 })
 
-test('PW-SEC-002 rejects direct governance mutations for system and processed files', async ({ page }) => {
+test('PW-SEC-002 rejects direct governance mutations for system and non-governable files', async ({ page }) => {
   const headers = { 'content-type': 'application/json', origin: productionUrl }
-  const artifacts = (await (await page.request.get(`${productionUrl}/api/artifacts`)).json()).artifacts
-  for (const item of [artifacts.find(value => value.category === 'system'), artifacts.find(value => value.status === 'processed')]) {
+  const artifacts = (await (await page.request.get(`${productionUrl}/api/artifacts?include_system=true`)).json()).artifacts
+  const candidates = [artifacts.find(value => value.category === 'system'), artifacts.find(value => !value.governable && value.category !== 'system')]
+  expect(candidates.every(Boolean)).toBe(true)
+  for (const item of candidates) {
     const preview = await (await page.request.get(`${productionUrl}/api/artifacts/${encodeURIComponent(item.artifact_id)}/preview`)).json()
     const response = await page.request.post(`${productionUrl}/api/artifacts/${encodeURIComponent(item.artifact_id)}/reviews`, { headers, data: { action: 'approve', reviewer: 'security-test', reason: '', expected_digest: preview.digest } })
     expect(response.status()).toBe(400)

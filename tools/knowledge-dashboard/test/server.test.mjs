@@ -11,6 +11,7 @@ import { appendFeedback } from '../lib/feedbackStore.mjs'
 import { definitionDigest } from '../../../skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/lib/evaluationCaseDefinition.mjs'
 import { createFixtureEvaluationAdapter } from '../lib/evalRunAdapter.mjs'
 import { createEvaluationPromotionApplyAttempt } from '../../../skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/lib/evaluationPromotionApplyAttempt.mjs'
+import { createJourneyJournal } from '../lib/journeyJournal.mjs'
 
 const cliAdapterState = vi.hoisted(() => ({ createArgs: [], discoveries: [], starts: [], discoveryRows: null, discoveryError: null }))
 const fixtureAdapterState = vi.hoisted(() => ({ gate: null, entered: null }))
@@ -117,7 +118,7 @@ const appendPreparedApplyAttempt = async (root, promotion) => {
 }
 
 const feedbackRecords = [
-  ['processed', 'published'], ['needs-review', 'staged'], ['draft', 'draft'],
+  ['processed', 'reviewed'], ['needs-review', 'staged'], ['draft', 'draft'],
   ['rejected', 'rejected'], ['unknown-status', 'unexpected-status'], ['missing-status'],
 ].map(([artifact_id, status]) => ({
   artifact_id, kind: 'live-article', path: `domain/${artifact_id}.md`,
@@ -142,6 +143,25 @@ const startFeedbackFixture = async (serverOptions = {}) => {
   return { root, knowledgeRoot, server: fixtureServer, baseUrl: `http://127.0.0.1:${fixtureServer.address().port}` }
 }
 
+const startGovernanceFixture = async () => {
+  const root = mkdtempSync(join(tmpdir(), 'knowledge-dashboard-governance-'))
+  const knowledgeRoot = join(root, 'knowledge')
+  mkdirSync(join(knowledgeRoot, 'inventory'), { recursive: true })
+  mkdirSync(join(knowledgeRoot, 'domain'), { recursive: true })
+  mkdirSync(join(knowledgeRoot, 'glossary'), { recursive: true })
+  writeFileSync(join(knowledgeRoot, 'inventory', 'artifacts.json'), JSON.stringify({ artifacts: [{
+    artifact_id: 'review:one', kind: 'golden-dataset', status: 'needs-review', path: 'domain/review-one.md', title: 'Review one',
+  }] }))
+  writeFileSync(join(knowledgeRoot, 'domain', 'review-one.md'), 'Review fixture\n')
+  writeFileSync(join(knowledgeRoot, 'glossary', 'company-abbreviations.json'), JSON.stringify({ schema_version: 1, entries: [] }))
+  const roots = Object.freeze({
+    ...createDashboardRoots({ codeRoot: repoRoot, mainRoot: repoRoot }), knowledgeRoot,
+    stateRoot: join(root, 'state'), syncRoot: join(root, 'state', 'sync'), evaluationRoot: join(root, 'state', 'evaluation'),
+  })
+  const fixtureServer = await startServer({ testRoots: roots, port: 0, syncMode: 'fixture' })
+  return { root, server: fixtureServer, baseUrl: `http://127.0.0.1:${fixtureServer.address().port}` }
+}
+
 const startEvaluationCaseFixture = async () => {
   const root = mkdtempSync(join(tmpdir(), 'knowledge-dashboard-evaluation-cases-'))
   const caseRoot = join(root, 'cases')
@@ -163,6 +183,52 @@ const startEvaluationCaseFixture = async () => {
 }
 
 describe('knowledge dashboard API', () => {
+  it('exposes deterministic Review Center projections and summary attention counts', async () => {
+    const summary = await json('/api/summary')
+    const fixture = await startGovernanceFixture()
+    const fixtureJson = async (path, options) => {
+      const response = await fetch(`${fixture.baseUrl}${path}`, options)
+      return { response, body: await response.json() }
+    }
+    const headers = { 'content-type': 'application/json', origin: fixture.baseUrl }
+    try {
+      const preview = await fixtureJson('/api/artifacts/review%3Aone/preview')
+      const review = await fixtureJson('/api/artifacts/review%3Aone/reviews', {
+        method: 'POST', headers, body: JSON.stringify({
+          action: 'request-changes', actor: 'qa-owner', comment: 'Clarify source scope.',
+          expected_digest: preview.body.digest, expected_status: preview.body.status, request_id: 'review-center-route',
+        }),
+      })
+      const feedback = await fixtureJson('/api/feedback', {
+        method: 'POST', headers, body: JSON.stringify({
+          request_id: randomUUID(), artifact_id: 'review:one', artifact_digest: preview.body.digest,
+          reviewer: 'qa-owner', note: 'Keep the source link.',
+        }),
+      })
+      const center = await fixtureJson('/api/review-center')
+      const feedbackRows = await fixtureJson('/api/review-center/feedback?artifact_id=review%3Aone')
+      const decisions = await fixtureJson('/api/review-center/decisions?status=Changes%20requested')
+
+      expect(review.response.status).toBe(201)
+      expect(feedback.response.status).toBe(201)
+      expect(center.response.status).toBe(200)
+      expect(center.body).toMatchObject({
+        queue: [expect.objectContaining({ artifact_id: 'review:one', visible_status: 'Changes requested', current: true })],
+        feedback: [expect.objectContaining({ event_id: feedback.body.event.event_id, current: true })],
+        decisions: [expect.objectContaining({ event_id: review.body.event.event_id, current: true })],
+        counts: expect.objectContaining({ 'Changes requested': 1 }), attention_count: 1,
+        roots: expect.objectContaining({ state_root: expect.any(String) }),
+      })
+      expect(feedbackRows.body.feedback).toEqual([expect.objectContaining({ event_id: feedback.body.event.event_id })])
+      expect(decisions.body.decisions).toEqual([expect.objectContaining({ event_id: review.body.event.event_id })])
+      expect(summary.response.status).toBe(200)
+      expect(summary.body.counts).toMatchObject({ attention_count: expect.any(Number) })
+    } finally {
+      await new Promise(resolveClose => fixture.server.close(resolveClose))
+      rmSync(fixture.root, { recursive: true, force: true })
+    }
+  })
+
   it('lists Golden Plans separately from retrieval evaluations', async () => {
     const result = await json('/api/golden-plans')
 
@@ -465,13 +531,13 @@ describe('knowledge dashboard API', () => {
     expect(result.response.status).toBe(400)
   })
 
-  it('runs arbitrary retrieval only over approved searchable inventory', async () => {
+  it('runs arbitrary retrieval only over Published and Draft inventory', async () => {
     const headers = { 'content-type': 'application/json', origin: baseUrl }
     const result = await json('/api/retrieval-lab', { method: 'POST', headers, body: JSON.stringify({ query: 'session timeout handling', limit: 10 }) })
     expect(result.response.status).toBe(200)
     expect(result.body).toMatchObject({ query: 'session timeout handling', limit: 10 })
     expect(result.body.results[0]).toMatchObject({ path: expect.stringContaining('session-timeout'), digest: expect.stringMatching(/^sha256:/), matches: expect.any(Array) })
-    expect(result.body.results.every(item => item.category !== 'system' && item.searchable && ['processed', 'approved'].includes(item.status))).toBe(true)
+    expect(result.body.results.every(item => item.category !== 'system' && ['published', 'draft'].includes(item.status))).toBe(true)
   })
 
   it('requires retrieval feedback text, preserves ranking, and appends one Activity event', async () => {
@@ -804,6 +870,96 @@ describe('knowledge dashboard API', () => {
       definition_digest: draftSave.body.definition_digest,
     })
     await expect.poll(async () => (await json(`/api/evaluation-replays/${draftReplay.body.job.run_id}`)).body.status).toBe('completed')
+  })
+
+  it('does not expose a completed replay until its journey activity is durable', async () => {
+    const isolatedRoot = mkdtempSync(join(tmpdir(), 'knowledge-dashboard-replay-activity-order-'))
+    const roots = Object.freeze({
+      ...createDashboardRoots({ codeRoot: repoRoot, mainRoot: repoRoot }),
+      stateRoot: join(isolatedRoot, 'state'), syncRoot: join(isolatedRoot, 'state', 'sync'),
+      evaluationRoot: join(isolatedRoot, 'evaluation'),
+    })
+    let releaseActivity
+    let activityStarted
+    const activityStartedPromise = new Promise(resolve => { activityStarted = resolve })
+    const isolated = await startServer({
+      testRoots: roots, port: 0, syncMode: 'fixture',
+      evaluationReplayOptions: {
+        persistActivity: async event => {
+          activityStarted(event)
+          await new Promise(resolve => { releaseActivity = resolve })
+        },
+      },
+    })
+    const isolatedUrl = `http://127.0.0.1:${isolated.address().port}`
+    try {
+      const cases = await fetch(`${isolatedUrl}/api/evaluation-cases`).then(response => response.json())
+      const started = await fetch(`${isolatedUrl}/api/evaluation-replays`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', origin: isolatedUrl },
+        body: JSON.stringify({ request_id: randomUUID(), definition_origin: 'governed', case_id: cases.cases[0].case_id }),
+      }).then(async response => ({ response, body: await response.json() }))
+      expect(started.response.status).toBe(202)
+      const event = await activityStartedPromise
+      expect(event).toMatchObject({ type: 'evaluation.replay.completed', run_id: started.body.job.run_id })
+      const duringAppend = await fetch(`${isolatedUrl}/api/evaluation-replays/${started.body.job.run_id}`).then(response => response.json())
+      expect(duringAppend.status).not.toBe('completed')
+      releaseActivity()
+      await expect.poll(async () => fetch(`${isolatedUrl}/api/evaluation-replays/${started.body.job.run_id}`).then(response => response.json()).then(job => job.status)).toBe('completed')
+    } finally {
+      releaseActivity?.()
+      await new Promise(resolveClose => isolated.close(resolveClose))
+      rmSync(isolatedRoot, { recursive: true, force: true })
+    }
+  })
+
+  it('waits for a running replay through the public server idle barrier', async () => {
+    const isolatedRoot = mkdtempSync(join(tmpdir(), 'knowledge-dashboard-server-idle-'))
+    const roots = Object.freeze({
+      ...createDashboardRoots({ codeRoot: repoRoot, mainRoot: repoRoot }),
+      stateRoot: join(isolatedRoot, 'state'), syncRoot: join(isolatedRoot, 'state', 'sync'),
+      evaluationRoot: join(isolatedRoot, 'evaluation'),
+    })
+    let finishReplay
+    let markReplayStarted
+    const replayStarted = new Promise(resolveReplay => { markReplayStarted = resolveReplay })
+    const isolated = await startServer({
+      testRoots: roots, port: 0, syncMode: 'fixture',
+      evaluationReplayOptions: {
+        runCase: (_corpusRoot, suite, definition) => new Promise(resolveReplay => {
+          markReplayStarted()
+          finishReplay = () => resolveReplay({
+            schema_version: 1, suite, offline: true, definition_digest: definitionDigest(definition),
+            suites: [{ suite, summary: { failed: 0 }, cases: [{ case_id: definition.case_id, passed: true }] }],
+            mutations: [], network_attempts: [], passed: true,
+          })
+        }),
+      },
+    })
+    const isolatedUrl = `http://127.0.0.1:${isolated.address().port}`
+    try {
+      const cases = await fetch(`${isolatedUrl}/api/evaluation-cases`).then(response => response.json())
+      const started = await fetch(`${isolatedUrl}/api/evaluation-replays`, {
+        method: 'POST', headers: { 'content-type': 'application/json', origin: isolatedUrl },
+        body: JSON.stringify({ request_id: randomUUID(), definition_origin: 'governed', case_id: cases.cases[0].case_id }),
+      }).then(async response => ({ response, body: await response.json() }))
+      expect(started.response.status).toBe(202)
+      await replayStarted
+
+      let idle = false
+      const waiting = isolated.waitForIdle().then(() => { idle = true })
+      await Promise.resolve()
+      expect(idle).toBe(false)
+
+      finishReplay()
+      await waiting
+      const completed = await fetch(`${isolatedUrl}/api/evaluation-replays/${started.body.job.run_id}`).then(response => response.json())
+      expect(completed.status).toBe('completed')
+    } finally {
+      finishReplay?.()
+      await new Promise(resolveClose => isolated.close(resolveClose))
+      rmSync(isolatedRoot, { recursive: true, force: true })
+    }
   })
 
   it('returns stable busy diagnostics for a different replay operation', async () => {
@@ -1276,6 +1432,78 @@ describe('knowledge dashboard API', () => {
     expect((await fetch(`${baseUrl}/api/publish`, { method: 'POST', headers })).status).toBe(404)
   })
 
+  it('binds artifact feedback to projected review status and returns typed stale conflicts', async () => {
+    const fixture = await startGovernanceFixture()
+    const fixtureJson = async (path, options) => {
+      const response = await fetch(`${fixture.baseUrl}${path}`, options)
+      return { response, body: await response.json() }
+    }
+    const headers = { 'content-type': 'application/json', origin: fixture.baseUrl }
+    try {
+      const preview = (await fixtureJson('/api/artifacts/review%3Aone/preview')).body
+      const approved = await fixtureJson('/api/artifacts/review%3Aone/reviews', {
+        method: 'POST', headers, body: JSON.stringify({
+          action: 'approve', actor: 'qa-owner', comment: 'Evidence is ready for processing.',
+          expected_digest: preview.digest, expected_status: 'needs-review', request_id: 'feedback-status-approve',
+        }),
+      })
+      expect(approved.response.status).toBe(201)
+
+      const feedback = await fixtureJson('/api/feedback', {
+        method: 'POST', headers, body: JSON.stringify({
+          request_id: randomUUID(), artifact_id: 'review:one', artifact_digest: preview.digest,
+          reviewer: 'qa-owner', note: 'Preserve this processing context.',
+        }),
+      })
+      expect(feedback.response.status).toBe(201)
+      expect(feedback.body).toMatchObject({
+        event: { submission_status: 'needs-process' },
+        activity_event: { submission_status: 'needs-process' },
+      })
+      expect((await fixtureJson('/api/feedback')).body.events).toContainEqual(
+        expect.objectContaining({ event_id: feedback.body.event.event_id, submission_status: 'needs-process' }),
+      )
+      expect((await fixtureJson('/api/journey')).body.events).toContainEqual(
+        expect.objectContaining({ event_id: feedback.body.activity_event.event_id, submission_status: 'needs-process' }),
+      )
+
+      await createJourneyJournal(join(fixture.root, 'state', 'journal')).append({
+        event_id: 'processing:feedback-status:review-one', type: 'processing.completed', actor: 'processor',
+        summary: 'Processed review:one', run_id: 'feedback-status', artifact_id: 'review:one',
+        artifact_digest: preview.digest, output_evidence: [{ path: 'domain/review-one.md', digest: preview.digest }],
+        evidence_refs: [`domain/review-one.md@${preview.digest}`],
+      })
+      const processedFeedback = await fixtureJson('/api/feedback', {
+        method: 'POST', headers, body: JSON.stringify({
+          request_id: randomUUID(), artifact_id: 'review:one', artifact_digest: preview.digest,
+          reviewer: 'qa-owner', note: 'Preserve the completed processing context.',
+        }),
+      })
+      expect(processedFeedback.response.status).toBe(201)
+      expect(processedFeedback.body).toMatchObject({
+        event: { submission_status: 'processed' },
+        activity_event: { submission_status: 'processed' },
+      })
+      expect((await fixtureJson('/api/feedback')).body.events).toContainEqual(
+        expect.objectContaining({ event_id: processedFeedback.body.event.event_id, submission_status: 'processed' }),
+      )
+      expect((await fixtureJson('/api/journey')).body.events).toContainEqual(
+        expect.objectContaining({ event_id: processedFeedback.body.activity_event.event_id, submission_status: 'processed' }),
+      )
+
+      const stale = await fixtureJson('/api/feedback', {
+        method: 'POST', headers, body: JSON.stringify({
+          request_id: randomUUID(), artifact_id: 'review:one', artifact_digest: `sha256:${'0'.repeat(64)}`,
+          reviewer: 'qa-owner', note: 'This digest is stale.',
+        }),
+      })
+      expect(stale).toMatchObject({ response: { status: 409 }, body: { code: 'FEEDBACK_STALE' } })
+    } finally {
+      await new Promise(resolveClose => fixture.server.close(resolveClose))
+      rmSync(fixture.root, { recursive: true, force: true })
+    }
+  })
+
   it('reconciles a durable feedback claim after the artifact changes before Activity retry', async () => {
     let failOnce = true
     const fixture = await startFeedbackFixture({
@@ -1346,7 +1574,7 @@ describe('knowledge dashboard API', () => {
     try {
       const inventory = (await fixtureJson('/api/artifacts')).body.artifacts
       const cases = [
-        ['processed', 'processed'], ['needs-review', 'needs-review'], ['draft', 'draft'],
+        ['processed', 'published'], ['needs-review', 'needs-review'], ['draft', 'draft'],
         ['rejected', 'rejected'], ['system-inventory', 'current'],
         ['unknown-status', 'unexpected-status'], ['missing-status', 'draft'],
       ]
@@ -1382,7 +1610,7 @@ describe('knowledge dashboard API', () => {
     const inventory = (await json('/api/artifacts')).body.artifacts
     const proposal = inventory.find(item => item.kind === 'staging-proposal')
     const system = inventory.find(item => item.kind === 'system-file')
-    const immutable = inventory.find(item => item.status === 'processed')
+    const immutable = inventory.find(item => item.kind === 'live-article')
     const preview = (await json(`/api/artifacts/${encodeURIComponent(proposal.artifact_id)}/preview`)).body
     const original = readFileSync(join(repoRoot, 'knowledge', proposal.path))
     const postReview = (id, body) => json(`/api/artifacts/${encodeURIComponent(id)}/reviews`, { method: 'POST', headers, body: JSON.stringify(body) })
@@ -1397,7 +1625,9 @@ describe('knowledge dashboard API', () => {
     const requested = await postReview(proposal.artifact_id, { action: 'request-changes', reviewer: 'qa-owner', reason: 'Clarify the reusable invariant.', expected_digest: preview.digest })
     expect(requested.response.status).toBe(201)
     expect((await json(`/api/artifacts/${encodeURIComponent(proposal.artifact_id)}/reviews`)).body.review).toMatchObject({ status: 'changes-requested', active_change_request: expect.objectContaining({ event_id: requested.body.event.event_id }) })
-    const retracted = await postReview(proposal.artifact_id, { action: 'retract-change-request', reviewer: 'qa-owner', reason: '', expected_digest: preview.digest })
+    const missingRetractionComment = await postReview(proposal.artifact_id, { action: 'retract-change-request', reviewer: 'qa-owner', reason: '', expected_digest: preview.digest })
+    expect(missingRetractionComment.response.status).toBe(400)
+    const retracted = await postReview(proposal.artifact_id, { action: 'retract-change-request', reviewer: 'qa-owner', reason: 'Correction was supplied.', expected_digest: preview.digest })
     expect(retracted.response.status).toBe(201)
     const events = (await json('/api/journey')).body.events.filter(event => event.artifact_id === proposal.artifact_id)
     expect(events.map(event => event.type)).toEqual(['artifact.previewed', 'review.change-requested', 'review.change-request.retracted'])
@@ -1408,5 +1638,34 @@ describe('knowledge dashboard API', () => {
       expect((await postReview(artifact.artifact_id, { action: 'approve', reviewer: 'qa-owner', reason: '', expected_digest: digest })).response.status).toBe(400)
     }
     expect(readFileSync(join(repoRoot, 'knowledge', proposal.path))).toEqual(original)
+  })
+
+  it('maps typed stale and request conflicts from durable artifact reviews to HTTP 409', async () => {
+    const fixture = await startGovernanceFixture()
+    const fixtureJson = async (path, options) => {
+      const response = await fetch(`${fixture.baseUrl}${path}`, options)
+      return { response, body: await response.json() }
+    }
+    const headers = { 'content-type': 'application/json', origin: fixture.baseUrl }
+    try {
+      const preview = await fixtureJson('/api/artifacts/review%3Aone/preview')
+      const base = {
+        action: 'request-changes', actor: 'qa-owner', comment: 'Clarify source scope.',
+        expected_digest: preview.body.digest, expected_status: preview.body.status, request_id: 'http-review-1',
+      }
+      expect((await fixtureJson('/api/artifacts/review%3Aone/reviews', { method: 'POST', headers, body: JSON.stringify(base) })).response.status).toBe(201)
+      const conflict = await fixtureJson('/api/artifacts/review%3Aone/reviews', {
+        method: 'POST', headers, body: JSON.stringify({ ...base, comment: 'Different request payload.' }),
+      })
+      expect(conflict).toMatchObject({ response: { status: 409 }, body: { code: 'REVIEW_REQUEST_CONFLICT' } })
+      const stale = await fixtureJson('/api/artifacts/review%3Aone/reviews', {
+        method: 'POST', headers,
+        body: JSON.stringify({ ...base, action: 'approve', comment: 'Approve stale bytes.', expected_digest: 'sha256:stale', request_id: 'http-review-stale' }),
+      })
+      expect(stale).toMatchObject({ response: { status: 409 }, body: { code: 'REVIEW_STALE' } })
+    } finally {
+      await new Promise(resolveClose => fixture.server.close(resolveClose))
+      rmSync(fixture.root, { recursive: true, force: true })
+    }
   })
 })

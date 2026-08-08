@@ -1,6 +1,6 @@
 # QA knowledge inventory dashboard
 
-This dashboard is the local Knowledge Ops console for the complete repository knowledge inventory, all-source synchronization, governed review, explicit evaluation cases, free-form retrieval, Golden Plan reference inspection, and append-only activity. The six destinations are **Inventory**, **Sync**, **Evaluations**, **Golden Plans**, **Retrieval lab**, and **Activity**; there is no Summary tab. Help explains where each output comes from and what the console can and cannot mutate. The default theme is dark; the icon-only theme control preserves an explicit light preference.
+This dashboard is the local Knowledge Ops console for the complete repository knowledge inventory, all-source synchronization, governed review, explicit evaluation cases, free-form retrieval, Golden Plan reference inspection, and append-only activity. The destinations are **Inventory**, **Review Center**, **Sync**, **Evaluations**, **Golden Plans**, **Retrieval lab**, **Glossary**, and **Activity**; there is no Summary tab. Help explains where each output comes from and what the console can and cannot mutate. The default theme is dark; the icon-only theme control preserves an explicit light preference.
 
 ## Prerequisites
 
@@ -20,6 +20,7 @@ The Help window displays the resolved roots and provenance:
 | Sync runs and immutable mirror | `<mainRoot>/output/strategy-knowledge/confluence-sync` |
 | Evaluation runs | `<mainRoot>/output/knowledge-corpus/<run-id>` |
 | Dashboard state and journal | `<mainRoot>/output/knowledge-dashboard` |
+| Review projection and feedback evidence | `<mainRoot>/output/knowledge-dashboard/review-state/`, `feedback/`, and `journal/` |
 | Workflow verification | `<mainRoot>/output/verification/knowledge-dashboard-evaluation-workflow` |
 
 A linked worktree's own `output/` is never a production dashboard input. The Stage 4 historical importer is a one-time verification utility with an explicit source and digest manifest; normal dashboard readers use only main output.
@@ -105,6 +106,30 @@ Use the consolidated console together:
 - **Activity** replaces the old Journey/Feedback split with chronological sync, review, evaluation, retraction, and retrieval-feedback events.
 
 An **approve**, **reject**, request-changes, retraction, or feedback action appends a digest-bound, append-only journal event. It does **not publish** or apply content, and it does not mutate status as a side effect. Domain and operational application remains owned by `strategy-knowledge`; cross-functional application remains owned by `qa-plan-gap-miner`; golden admission uses its separate governed baseline flow. Domain knowledge previews show the normalized domain-knowledge format rather than embedding the original QA plan.
+
+## Review Center lifecycle
+
+Open **Review Center** for the Queue, newest-first Feedback, and human Decision history. Filter by status, artifact kind, and current or stale digest. Queue rows expose only the actions valid for their visible state: Draft can be promoted; Needs review can be approved, sent back for changes, or rejected; every row can record feedback or open the exact artifact.
+
+Every action opens a comment-required confirmation dialog. A success refreshes the queue, history, feedback, and attention count; a stale or conflict response remains in the dialog so the operator can review the error. Close returns focus to the initiating control. Synced `knowledge/staging/*.json` files are immutable evidence: review stores a digest-bound projection in the canonical state root and never edits those bytes.
+
+Approval moves a source to **Needs process**, not directly to Published. Run the separate processor only after reviewing the frozen inputs:
+
+```bash
+bash skills/strategy-knowledge/scripts/run.sh process-approved prepare \
+  --state-root <mainRoot>/output/knowledge-dashboard \
+  --knowledge-root <repoRoot>/knowledge --repo-root <repoRoot>
+```
+
+Give the resulting `processor-prompt.json` to the external IDE/LLM, then run `apply` with the same run ID and its versioned JSON output. Use `resume` with that run ID after interruption. The dashboard never invokes an LLM and has no processor trigger.
+
+Repair a torn Review Center journal, reconcile durable reservations and feedback outboxes, rebuild the projection, and write an audit report with:
+
+```bash
+bash skills/strategy-knowledge/scripts/run.sh repair-review-journal --state-root <mainRoot>/output/knowledge-dashboard --knowledge-root <mainRoot>/knowledge --repo-root <mainRoot>
+```
+
+Committed corruption remains fail-closed unless `--replacement <validated-jsonl>` is supplied. The original journal is retained under `journal-quarantine/`.
 
 ## Run optional evaluation
 
@@ -200,6 +225,9 @@ Run accessibility and complete repository gates:
 node tools/knowledge-dashboard/test/run-a11y.mjs --main-evidence playwright/knowledge-ops/v1/a11y.json
 npx playwright test tools/knowledge-dashboard/test/browser/designParity.browser.test.mjs --workers=1
 node tools/knowledge-dashboard/test/verifyKnowledgeOpsEvidence.mjs
+node tools/knowledge-dashboard/test/verifyReviewCenterEvidence.mjs \
+  --root output/playwright/knowledge-review-center/stage-6 \
+  --commit "$(git rev-parse HEAD)"
 git diff --check
 npm test
 ```

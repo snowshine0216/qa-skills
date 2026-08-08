@@ -13,6 +13,37 @@
 - Approved golden cases are governed benchmark references, not live articles.
   Candidates stay unscored until every terminal leaf is human-adjudicated.
 
+## Review Center operations
+
+Use the dashboard Review Center Queue to filter Draft, Needs review, Needs process,
+Changes requested, Published, Processed, and Rejected artifacts by kind and
+current/stale digest. Feedback is newest-first and decision history contains human
+review transitions only. All actions require a non-empty operator comment. A stale
+or conflict result remains visible in the confirmation dialog; refresh the exact
+artifact before recording a new digest-bound decision.
+
+`knowledge/staging/*.json` remains byte-immutable throughout review and processing.
+The durable, recoverable sidecars live under `<mainRoot>/output/knowledge-dashboard/`
+in `review-state/`, `feedback/`, `journal/`, and processor manifests. Do not repair
+an interruption by editing staging evidence or by inventing a new run ID.
+
+## Approved knowledge processing
+
+`process-approved` is an explicit operator CLI, not a dashboard action. `prepare`
+freezes a digest-bound `Needs process` snapshot and emits `processor-prompt.json`.
+An external IDE/LLM creates a versioned processor-output JSON; `apply` persists its
+proposed-output manifest before writing Published articles. `resume` uses the same
+run ID to verify durable artifacts and finish an interrupted run. A source becomes
+Processed only through its durable `processing.completed` event after every attributed
+output has been fsynced, re-read, and digest-verified. New approvals are intentionally
+deferred to a later run. Exit code `0` means Prepared or Completed, `1` is usage, and
+`3` is invalid external output or durable processing failure.
+
+The dashboard has no LLM capability or processor endpoint. Supply the generated
+`processor-prompt.json` to an external IDE/LLM, persist its versioned output, and
+run `apply` with the original state root and run ID. On interruption, run `resume`
+with that same run ID; it re-verifies retained manifests before completing work.
+
 ## Review checklist
 
 Preview exact content, artifact ID, source/semantic digests, source snapshot,

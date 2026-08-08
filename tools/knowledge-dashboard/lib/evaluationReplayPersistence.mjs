@@ -15,6 +15,7 @@ const JOB_KEYS = new Set([
   'progress', 'output_path', 'retry_of', 'created_at', 'updated_at', 'ended_at', 'error',
   'phase', 'completed', 'total', 'result_digest', 'passed', 'case_count', 'mutation_count',
   'network_attempts', 'interruption',
+  'activity_pending',
 ])
 const persistenceFailed = reason => new EvaluationError(
   'EVALUATION_PERSISTENCE_FAILED', 'Persisted evaluation replay state is invalid', { details: { reason } },
@@ -65,6 +66,7 @@ const validCommonJob = job => job.schema_version === 2
   && nonEmpty(job.created_at) && nonEmpty(job.updated_at)
   && (job.ended_at === null || nonEmpty(job.ended_at))
   && (job.error === null || nonEmpty(job.error))
+  && (job.activity_pending === undefined || typeof job.activity_pending === 'boolean')
 const nonNegativeInteger = value => Number.isInteger(value) && value >= 0
 const validTerminalJob = job => {
   if (job.status === 'completed') return job.retryable === false && job.percent === 100

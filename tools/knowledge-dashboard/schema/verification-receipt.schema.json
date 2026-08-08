@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Content-addressed verification receipt",
+  "type": "object",
+  "required": ["schema_version", "commit", "command", "exit_status", "counts", "timestamp", "evidence_manifest", "receipt_digest"],
+  "properties": {
+    "schema_version": { "const": 2 },
+    "commit": { "type": "string", "pattern": "^[a-f0-9]{40}$" },
+    "command": { "type": "string", "minLength": 1 },
+    "exit_status": { "type": "integer" },
+    "counts": {
+      "type": "object",
+      "required": ["passed", "failed"],
+      "properties": {
+        "passed": { "type": "integer", "minimum": 0 },
+        "failed": { "type": "integer", "minimum": 0 }
+      },
+      "additionalProperties": false
+    },
+    "timestamp": { "type": "string", "format": "date-time" },
+    "evidence_manifest": {
+      "type": "object",
+      "required": ["algorithm", "files", "digest"],
+      "properties": {
+        "algorithm": { "const": "sha256" },
+        "files": {
+          "type": "array",
+          "minItems": 15,
+          "maxItems": 15,
+          "items": {
+            "type": "object",
+            "required": ["path", "size_bytes", "digest"],
+            "properties": {
+              "path": { "type": "string", "minLength": 1 },
+              "size_bytes": { "type": "integer", "minimum": 1 },
+              "digest": { "type": "string", "pattern": "^sha256:[a-f0-9]{64}$" }
+            },
+            "additionalProperties": false
+          }
+        },
+        "digest": { "type": "string", "pattern": "^sha256:[a-f0-9]{64}$" }
+      },
+      "additionalProperties": false
+    },
+    "receipt_digest": { "type": "string", "pattern": "^sha256:[a-f0-9]{64}$" }
+  },
+  "additionalProperties": false
+}

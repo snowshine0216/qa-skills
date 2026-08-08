@@ -5,6 +5,10 @@ const apiFixture = ({ summary = { roots: { knowledge_display_root: 'knowledge/' 
   summary: async () => summary,
   releases: async () => releases,
   artifacts: async () => ({ artifacts: [{ artifact_id: 'article-1', title: 'Inventory article', category: 'domain', status: 'processed', updated_at: '2026-08-06' }] }),
+  preview: async () => ({ artifact_id: 'article-1', digest: 'sha256:article-1', version: 1, status: 'needs-review', title: 'Inventory article', review: { status: 'needs-review' } }),
+  reviewArtifact: async () => ({ event: { event_id: 'review-1' } }),
+  promoteArtifact: async () => ({ event: { event_id: 'promotion-1' } }),
+  artifactFeedback: async () => ({ event: { event_id: 'feedback-1' } }),
   evalRuns: async () => ({ runs: [], state: 'not-run', diagnostics: [] }),
   evaluationJobs: async () => ({ jobs: [] }),
   evaluationSuites: async () => ({ suites: [], cases: [] }),
@@ -14,6 +18,7 @@ const apiFixture = ({ summary = { roots: { knowledge_display_root: 'knowledge/' 
   feedback: async () => ({ events: [] }),
   syncRuns: async () => ({ runs: [] }),
   reviewBundles: async () => ({ bundles: [] }),
+  reviewCenter: async () => ({ queue: [{ artifact_id: 'article-1', title: 'Inventory article', visible_status: 'Needs review', kind: 'domain', source_path: 'knowledge/article.md', current: true }], feedback: [], decisions: [], counts: { 'Needs review': 1 }, attention_count: 1 }),
   glossary: async () => ({ digest: 'sha256:glossary', entries: [] }),
   journey: async () => ({ events: [] }),
   syncScan: async () => ({ configured_count: 0 }),
@@ -126,5 +131,131 @@ describe('dashboard startup', () => {
 
     await vi.waitFor(() => expect(document.querySelector('#knowledge-ops-console h1')?.textContent).toBe('Company glossary'))
     expect(sessionStorage.getItem('knowledge-ops-view')).toBe('glossary')
+  })
+
+  it('loads Review Center through direct hash navigation', async () => {
+    window.location.hash = '#/review-center'
+    await loadApp(apiFixture())
+
+    await vi.waitFor(() => expect(document.querySelector('#knowledge-ops-console')?.textContent).toContain('Review Center'))
+    expect(document.querySelector('[data-action="review-center-tab"]')).not.toBeNull()
+    expect(document.querySelector('#main')?.dataset.viewPanel).toBe('review-center')
+  })
+
+  it('keeps inventory usable when Review Center startup is degraded', async () => {
+    const api = apiFixture()
+    api.reviewCenter = async () => { throw new Error('REVIEW_STATE_CORRUPT') }
+    window.location.hash = '#/inventory'
+    await loadApp(api)
+    await vi.waitFor(() => expect(document.querySelector('#knowledge-ops-console')?.textContent).toContain('Inventory article'))
+    expect(document.querySelector('#knowledge-ops-console').textContent).toContain('Review Center data is unavailable')
+    expect(document.querySelector('[data-action="close-error-banner"]')).not.toBeNull()
+
+    document.querySelector('[data-action="close-error-banner"]').click()
+    expect(document.querySelector('[data-action="close-error-banner"]')).toBeNull()
+    expect(document.querySelector('#knowledge-ops-console').textContent).toContain('Inventory article')
+  })
+
+  it('focuses the stable Queue tab after a successful Review Center action', async () => {
+    const api = apiFixture()
+    api.reviewArtifact = vi.fn(async () => ({ event: { event_id: 'review-1' } }))
+    window.location.hash = '#/review-center'
+    await loadApp(api)
+    await vi.waitFor(() => expect(document.querySelector('[data-review-action="approve"]')).not.toBeNull())
+
+    document.querySelector('[data-review-action="approve"]').click()
+    await vi.waitFor(() => expect(document.querySelector('#review-action-comment')).not.toBeNull())
+    const comment = document.querySelector('#review-action-comment')
+    comment.value = 'Approved against exact source evidence.'
+    comment.dispatchEvent(new Event('input', { bubbles: true }))
+    document.querySelector('[data-action="confirm-review-action"]').click()
+
+    await vi.waitFor(() => expect(document.querySelector('[role="dialog"]')).toBeNull())
+    expect(document.activeElement).toBe(document.querySelector('#review-center-tab-queue'))
+    expect(api.reviewArtifact).toHaveBeenCalledWith('article-1', {
+      action: 'approve', actor: 'local-operator', comment: 'Approved against exact source evidence.',
+      expected_digest: 'sha256:article-1', expected_status: 'needs-review', expected_version: 1,
+      request_id: expect.any(String),
+    })
+  })
+
+  it('extracts Review Center startup and DOM bindings from the application shell', async () => {
+    const [{ readFile }, { resolve }] = await Promise.all([import('node:fs/promises'), import('node:path')])
+    const root = resolve(import.meta.dirname, '..', 'static')
+    const [app, bindings] = await Promise.all([readFile(resolve(root, 'app.js'), 'utf8'), readFile(resolve(root, 'reviewCenterBindings.js'), 'utf8')])
+    expect(app).toContain("from './reviewCenterBindings.js'")
+    expect(bindings).toContain('bindReviewCenter')
+    expect(bindings).toContain('loadReviewCenter')
+    expect(app).not.toContain("action === 'review-center-action'")
+    expect(app).not.toContain("inputId === 'review-action-comment'")
+  })
+
+  it('preserves concurrent Golden Plan and Review Center startup reads', async () => {
+    let resolveGolden
+    let resolveReviewCenter
+    const api = apiFixture()
+    api.goldenPlans = () => new Promise(resolve => { resolveGolden = resolve })
+    api.reviewCenter = () => new Promise(resolve => { resolveReviewCenter = resolve })
+    await loadApp(api)
+
+    resolveGolden({ cases: [{ case_id: 'GOLDEN-1', status: 'approved', source_kind: 'xmindmark' }], skips: [], comparison: { state: 'ready' } })
+    await Promise.resolve()
+    resolveReviewCenter({ queue: [], feedback: [], decisions: [], counts: {}, attention_count: 0 })
+
+    await vi.waitFor(() => expect(document.querySelector('#knowledge-ops-console')).not.toBeNull())
+    document.querySelector('[data-view="golden"]').click()
+    expect(document.querySelector('.golden-plan-row')).not.toBeNull()
+    expect(document.querySelector('.golden-plan-row').textContent).toContain('GOLDEN-1')
+    document.querySelector('[data-view="review-center"]').click()
+    expect(document.querySelector('#review-center-heading')).not.toBeNull()
+  })
+
+  it('retains inventory-search focus and selection when optional startup data commits after ready', async () => {
+    let rejectSummary
+    const api = apiFixture()
+    api.summary = () => new Promise((resolve, reject) => { rejectSummary = reject })
+    window.location.hash = '#/inventory'
+    await loadApp(api)
+
+    await vi.waitFor(() => expect(document.querySelector('#inventory-search')).not.toBeNull())
+    const search = document.querySelector('#inventory-search')
+    search.value = 'Inventory article'
+    search.dispatchEvent(new Event('input', { bubbles: true }))
+    const committedSearch = document.querySelector('#inventory-search')
+    committedSearch.focus()
+    committedSearch.setSelectionRange(2, 9)
+
+    rejectSummary(new Error('SUMMARY_LATE_FAILURE'))
+
+    await vi.waitFor(() => expect(document.querySelector('#knowledge-ops-console')?.textContent).toContain('summary: SUMMARY_LATE_FAILURE'))
+    const refreshedSearch = document.querySelector('#inventory-search')
+    expect(document.activeElement).toBe(refreshedSearch)
+    expect([refreshedSearch.selectionStart, refreshedSearch.selectionEnd]).toEqual([2, 9])
+  })
+
+  it('keeps a submitting Review Center dialog open when Escape is pressed', async () => {
+    window.location.hash = '#/review-center'
+    let completeReview
+    const api = apiFixture()
+    api.reviewArtifact = vi.fn(() => new Promise(resolve => { completeReview = resolve }))
+    window.scrollTo = vi.fn()
+    await loadApp(api)
+
+    await vi.waitFor(() => expect(document.querySelector('[data-review-action="approve"]')).not.toBeNull())
+    document.querySelector('[data-review-action="approve"]').click()
+    await vi.waitFor(() => expect(document.querySelector('#review-action-comment')).not.toBeNull())
+    const comment = document.querySelector('#review-action-comment')
+    comment.value = 'Approved after source review.'
+    comment.dispatchEvent(new Event('input', { bubbles: true }))
+    await vi.waitFor(() => expect(document.querySelector('[data-action="confirm-review-action"]')?.disabled).toBe(false))
+    document.querySelector('[data-action="confirm-review-action"]').click()
+    await vi.waitFor(() => expect(document.querySelector('#review-action-comment')?.disabled).toBe(true))
+
+    document.querySelector('#review-action-comment').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+
+    expect(document.querySelector('[role="dialog"]')).not.toBeNull()
+    expect(document.querySelector('#review-action-comment')?.disabled).toBe(true)
+    completeReview({ event: { event_id: 'review-1' } })
+    await vi.waitFor(() => expect(document.querySelector('[role="dialog"]')).toBeNull())
   })
 })

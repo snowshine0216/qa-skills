@@ -1,7 +1,13 @@
-import { describe, expect, it } from 'vitest'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, describe, expect, it } from 'vitest'
 import { buildReviewBundle, validateBundleDecision } from '../lib/reviewBundles.mjs'
+import { createJourneyJournal } from '../lib/journeyJournal.mjs'
 
 const digest = character => `sha256:${character.repeat(64)}`
+const roots = []
+afterEach(() => roots.splice(0).forEach(path => rmSync(path, { recursive: true, force: true })))
 const component = (name, content, character = 'a') => ({
   name, artifact_id: `golden:BCIN-1:${name}`, digest: digest(character), content: JSON.stringify(content), required: true,
 })
@@ -50,12 +56,31 @@ describe('review bundle governance', () => {
     })).toThrow(/not ready/i)
   })
 
-  it('binds decisions to the bundle digest and requires reasons for reject and feedback', () => {
+  it('binds decisions to the bundle digest and rejects whitespace comments for every decision', () => {
     const bundle = buildReviewBundle({ bundle_id: 'domain:1', bundle_type: 'domain', components: [component('proposal.json', { article: { type: 'domain' } })] })
-    expect(() => validateBundleDecision(bundle, { decision: 'reject', reviewer: 'qa-owner', expected_digest: bundle.bundle_digest })).toThrow(/reason/i)
+    for (const decision of ['approve', 'reject', 'feedback']) {
+      expect(() => validateBundleDecision(bundle, { decision, reviewer: 'qa-owner', reason: '  ', expected_digest: bundle.bundle_digest })).toThrow(/reason/i)
+    }
     expect(() => validateBundleDecision(bundle, { decision: 'approve', reviewer: 'qa-owner', expected_digest: digest('9') })).toThrow(/stale/i)
     expect(validateBundleDecision(bundle, {
       decision: 'feedback', reviewer: 'qa-owner', reason: 'Add security coverage.', expected_digest: bundle.bundle_digest,
     })).toMatchObject({ event_type: 'review.feedback', bundle_id: 'domain:1', application_state: 'not-applied' })
+  })
+
+  it('produces schema-valid human events with actor, reason, provenance, and statuses', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'review-bundle-event-'))
+    roots.push(root)
+    const journal = createJourneyJournal(root, { now: () => '2026-08-07T00:00:00.000Z' })
+    const bundle = buildReviewBundle({ bundle_id: 'domain:1', bundle_type: 'domain', components: [component('proposal.json', { article: { type: 'domain' } })] })
+    const decision = validateBundleDecision(bundle, {
+      decision: 'approve', reviewer: 'qa-owner', reason: 'Evidence is complete.', expected_digest: bundle.bundle_digest,
+    })
+    const event = await journal.append({ type: decision.event_type, event_id: 'bundle-approve-1', ...decision })
+    expect(event).toMatchObject({
+      actor: 'qa-owner', reason: 'Evidence is complete.', review_status: 'needs-process', artifact_id: 'domain:1',
+      artifact_digest: bundle.bundle_digest, source_path: 'review-bundles/domain:1.json',
+      previous_status: 'needs-review', resulting_status: 'needs-process',
+    })
+    await expect(journal.read()).resolves.toEqual([event])
   })
 })
