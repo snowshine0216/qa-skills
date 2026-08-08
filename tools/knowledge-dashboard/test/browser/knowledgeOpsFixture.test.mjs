@@ -1,4 +1,4 @@
-import { access, readFile, realpath } from 'node:fs/promises'
+import { access, mkdir, readFile, realpath, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { describe, expect, test } from 'vitest'
 import { startServer } from '../../server.mjs'
@@ -30,6 +30,27 @@ describe('knowledge operations fixture workspace', () => {
       expect((await response.json()).counts.releases).toBe(1)
     } finally {
       await new Promise(resolveClose => server.close(resolveClose))
+      await fixture.dispose()
+    }
+  })
+
+  test('resets projected review state with journals and feedback', async () => {
+    const fixture = await createKnowledgeOpsFixture()
+    try {
+      for (const name of ['journal', 'feedback', 'review-state']) {
+        const root = join(fixture.roots.stateRoot, name)
+        await mkdir(root, { recursive: true })
+        await writeFile(join(root, 'stale.json'), '{}\n')
+      }
+
+      await fixture.resetReviewState()
+
+      for (const name of ['journal', 'feedback', 'review-state']) {
+        const root = join(fixture.roots.stateRoot, name)
+        await expect(access(root)).resolves.toBeUndefined()
+        await expect(access(join(root, 'stale.json'))).rejects.toThrow(/ENOENT/)
+      }
+    } finally {
       await fixture.dispose()
     }
   })

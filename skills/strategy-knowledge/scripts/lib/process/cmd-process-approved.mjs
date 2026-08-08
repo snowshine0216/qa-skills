@@ -4,6 +4,7 @@ import { isMainModule } from '../../../../../lib/isMainModule.mjs'
 import { createProcessingWorkflow } from './processingWorkflow.mjs'
 import { createRunId } from './processingManifest.mjs'
 import { createJourneyJournal, journeyDigest } from '../../../../../tools/knowledge-dashboard/lib/journeyJournal.mjs'
+import { readReviewStateSnapshot, validateReviewStateSnapshot } from '../../../../../tools/knowledge-dashboard/lib/reviewStateSnapshot.mjs'
 import { writeDurableAtomic } from './durableWrite.mjs'
 
 const usage = () => console.log(`Usage:
@@ -31,8 +32,7 @@ export const createProcessingProjection = ({ stateRoot }) => {
   const projectionPath = `${stateRoot}/review-state/current.json`
   const journal = createJourneyJournal(`${stateRoot}/journal`)
   const readReviewState = async () => {
-    const bytes = await readFile(projectionPath, 'utf8')
-    const projection = JSON.parse(bytes)
+    const projection = await readReviewStateSnapshot(projectionPath)
     const actualDigest = journeyDigest(await journal.read())
     if (projection.journal_digest !== actualDigest) throw new Error('Review-state projection is stale relative to the authoritative journal')
     return { ...projection, journal_digest: actualDigest }
@@ -58,15 +58,16 @@ export const createProcessingProjection = ({ stateRoot }) => {
       review_state: { ...projection, journal_digest: journeyDigest(events), records } }
   }
   const inspectProjection = async ({ inputManifest }) => project({
-    projection: await readFile(projectionPath, 'utf8').then(JSON.parse), events: await journal.read(), inputManifest,
+    projection: await readReviewStateSnapshot(projectionPath), events: await journal.read(), inputManifest,
   })
   const updateProjection = input => journal.transact(async ({ read }) => {
     const inspected = project({
-      projection: await readFile(projectionPath, 'utf8').then(JSON.parse), events: await read(), inputManifest: input.inputManifest,
+      projection: await readReviewStateSnapshot(projectionPath), events: await read(), inputManifest: input.inputManifest,
     })
     if (!inspected.recoverable_journal) throw new Error('Authoritative journal changed after processing prepare')
-    await writeDurableAtomic(projectionPath, `${JSON.stringify(inspected.review_state, null, 2)}\n`)
-    return inspected
+    const reviewState = validateReviewStateSnapshot(inspected.review_state)
+    await writeDurableAtomic(projectionPath, `${JSON.stringify(reviewState, null, 2)}\n`)
+    return { ...inspected, review_state: reviewState }
   })
   return Object.freeze({ readReviewState, inspectProjection, updateProjection })
 }

@@ -21,11 +21,11 @@
 }
 
 .dialog-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 17px 18px 12px; border-bottom: 1px solid var(--line); }
-.dialog-header>div{min-width:0}.dialog-header p{overflow-wrap:anywhere}
-.dialog-header h2 { margin: 3px 0 5px; font-size: 18.72px; font-weight: 500; letter-spacing: normal; line-height: normal; }
+.dialog-header>div{flex:1 1 auto;min-width:0}.dialog-header p{overflow-wrap:anywhere}
+.dialog-header h2 { margin: 3px 0 5px; overflow-wrap: anywhere; font-size: 18.72px; font-weight: 500; letter-spacing: normal; line-height: normal; }
 .dialog-header p { margin: 0; color: var(--muted); line-height: normal; }
 .dialog button { border-radius: 8px; }
-.dialog-header button { padding: 6px 9px; border-color: var(--line); background: var(--surface-3); }
+.dialog-header button { flex: 0 0 auto; padding: 6px 9px; border-color: var(--line); background: var(--surface-3); }
 .dialog-header button:hover { border-color: var(--line-strong); background: var(--surface-3); }
 .dialog-body { padding: 16px 18px; }
 .dialog-body p { line-height: normal; }
