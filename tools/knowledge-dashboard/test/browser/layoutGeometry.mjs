@@ -31,6 +31,13 @@ const collisionViolation = (items, pair, tolerance) => {
     : null
 }
 
+export const isInventoryPathLayoutValid = (path, tolerance = 1) => {
+  const fits = path.scrollWidth <= path.clientWidth + tolerance
+  const visiblyWraps = path.overflowX === 'visible' && path.textOverflow !== 'ellipsis'
+    && path.whiteSpace !== 'nowrap' && path.overflowWrap !== 'normal' && path.lineCount > 1
+  return path.overflowX === 'visible' && path.textOverflow !== 'ellipsis' && (fits || visiblyWraps)
+}
+
 export const validateDisjointLayout = ({ container, items, disjointPairs, tolerance = 0 }) => {
   const boundary = normalizedBox(container)
   const containment = Object.entries(items).map(entry => containmentViolation(boundary, entry, tolerance))

@@ -1,6 +1,6 @@
 import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
-import { validateDisjointLayout } from './layoutGeometry.mjs'
+import { isInventoryPathLayoutValid, validateDisjointLayout } from './layoutGeometry.mjs'
 
 export const REVIEW_CENTER_VIEWPORTS = Object.freeze([
   { id: 'desktop', width: 1440, height: 1000 },
@@ -47,10 +47,22 @@ export const inspectInventoryRows = async (rows, tolerance = 1) => {
     return {
       card: json(row),
       items: Object.fromEntries(Object.entries(names).map(([name, selector]) => [name, json(row.querySelector(selector))])),
-      identity: ['.row-title', '.row-main code', '.row-path code'].map(selector => {
+      identity: ['.row-title', '.row-main code'].map(selector => {
         const element = row.querySelector(selector)
         return { clientWidth: element.clientWidth, scrollWidth: element.scrollWidth }
       }),
+      path: (() => {
+        const element = row.querySelector('.row-path code')
+        const range = document.createRange()
+        range.selectNodeContents(element)
+        const style = getComputedStyle(element)
+        return {
+          clientWidth: element.clientWidth, scrollWidth: element.scrollWidth,
+          overflowX: style.overflowX, textOverflow: style.textOverflow,
+          whiteSpace: style.whiteSpace, overflowWrap: style.overflowWrap,
+          lineCount: range.getClientRects().length,
+        }
+      })(),
       cells: [...row.children].map(cell => ({
         clientWidth: cell.clientWidth,
         scrollWidth: cell.scrollWidth,
@@ -64,10 +76,12 @@ export const inspectInventoryRows = async (rows, tolerance = 1) => {
     disjointPairs: pairs(Object.keys(selectors)),
     tolerance,
   }))
+  const pathLayoutValid = layouts.every(layout => isInventoryPathLayoutValid(layout.path, tolerance))
   return Object.freeze({
-    valid: layouts.every(layout => layout.identity.every(item => item.scrollWidth <= item.clientWidth + tolerance)
+    valid: pathLayoutValid && layouts.every(layout => layout.identity.every(item => item.scrollWidth <= item.clientWidth + tolerance)
       && layout.cells.every(cell => cell.scrollWidth <= cell.clientWidth + tolerance || cell.overflowX !== 'visible'))
       && results.every(result => result.valid),
+    path_layout_valid: pathLayoutValid,
     results: Object.freeze(results),
   })
 }

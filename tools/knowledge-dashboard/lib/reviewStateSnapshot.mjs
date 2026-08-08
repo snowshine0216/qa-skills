@@ -21,7 +21,14 @@ const validateRecord = record => {
   if (!isApprovedVisibleStatus(record.projected_status)) {
     throw invalid(`Unsupported projected status: ${record.projected_status}`)
   }
-  return Object.freeze({ ...record, evidence_refs: Object.freeze([...(record.evidence_refs ?? [])]) })
+  const evidenceRefs = record.evidence_refs ?? []
+  if (!Array.isArray(evidenceRefs)) {
+    throw invalid(`Review-state projection record ${record.artifact_id} evidence_refs must be an array`)
+  }
+  if (!evidenceRefs.every(ref => typeof ref === 'string')) {
+    throw invalid(`Review-state projection record ${record.artifact_id} evidence_refs must contain strings`)
+  }
+  return Object.freeze({ ...record, evidence_refs: Object.freeze([...evidenceRefs]) })
 }
 
 export const validateReviewStateSnapshot = snapshot => {

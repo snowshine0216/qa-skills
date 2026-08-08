@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { validateDisjointLayout } from './layoutGeometry.mjs'
+import { isInventoryPathLayoutValid, validateDisjointLayout } from './layoutGeometry.mjs'
 
 const box = (left, top, right, bottom) => Object.freeze({ left, top, right, bottom })
 const container = box(0, 0, 100, 100)
@@ -68,5 +68,21 @@ describe('validateDisjointLayout', () => {
 
     expect(result).toEqual({ valid: true, violations: [] })
     expect(items).toEqual(before)
+  })
+})
+
+describe('isInventoryPathLayoutValid', () => {
+  it('rejects clipped path text even when a parent could hide the resulting overflow', () => {
+    const clippedPath = Object.freeze({
+      clientWidth: 120, scrollWidth: 360, overflowX: 'hidden', textOverflow: 'ellipsis',
+      whiteSpace: 'nowrap', overflowWrap: 'normal', lineCount: 1, parentOverflowX: 'hidden',
+    })
+    const wrappedPath = Object.freeze({
+      clientWidth: 120, scrollWidth: 120, overflowX: 'visible', textOverflow: 'clip',
+      whiteSpace: 'normal', overflowWrap: 'anywhere', lineCount: 2, parentOverflowX: 'hidden',
+    })
+
+    expect(isInventoryPathLayoutValid(clippedPath)).toBe(false)
+    expect(isInventoryPathLayoutValid(wrappedPath)).toBe(true)
   })
 })

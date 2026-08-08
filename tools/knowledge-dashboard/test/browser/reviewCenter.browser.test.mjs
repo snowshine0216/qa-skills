@@ -121,6 +121,7 @@ test('production-length layout stays collision-free across responsive themes', a
       await expect(page.locator('.inventory-stats .inventory-stat')).toHaveCount(8)
       const inventoryGeometry = await inspectInventoryRows(page.locator('.inventory-row'))
       expect(inventoryGeometry.valid).toBe(true)
+      expect(inventoryGeometry.path_layout_valid).toBe(true)
       await writeReviewCenterCorrectionEvidence({ page, outputRoot: correctionEvidenceRoot, state: 'inventory', viewport: viewport.id, theme })
       await page.getByRole('button', { name: 'Review Center', exact: true }).click()
       const rows = page.locator('.review-center-row')
@@ -139,6 +140,50 @@ test('production-length layout stays collision-free across responsive themes', a
       await writeReviewCenterCorrectionEvidence({ page, outputRoot: correctionEvidenceRoot, state: 'dialog', viewport: viewport.id, theme })
       await context.close()
     }
+  }
+})
+
+test('390px Inventory keeps summary cards and every filter control usable within the fixture viewport', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto(baseURL)
+  await expect(page.getByRole('heading', { name: 'Knowledge inventory' })).toBeVisible()
+
+  const cardLayout = await page.locator('.inventory-stats').evaluate(container => {
+    const bounds = container.getBoundingClientRect()
+    return [...container.querySelectorAll('.inventory-stat')].map(card => {
+      const box = card.getBoundingClientRect()
+      return {
+        contained: box.left >= bounds.left - 1 && box.right <= bounds.right + 1,
+        withinViewport: box.left >= -1 && box.right <= window.innerWidth + 1,
+        overflow: card.scrollWidth - card.clientWidth,
+      }
+    })
+  })
+  expect(cardLayout).toHaveLength(8)
+  expect(cardLayout).toEqual(expect.arrayContaining([expect.objectContaining({ contained: true, overflow: 0 })]))
+  expect(cardLayout.every(card => card.contained && card.withinViewport && card.overflow <= 1)).toBe(true)
+
+  const controls = [
+    page.getByRole('searchbox', { name: 'Search inventory' }), page.locator('#inventory-status'),
+    page.locator('#inventory-type'), page.locator('#inventory-sort'),
+  ]
+  for (const control of controls) {
+    await expect(control).toBeVisible()
+    await expect(control).toBeEnabled()
+    const layout = await control.evaluate(element => {
+      const box = element.getBoundingClientRect()
+      const container = element.closest('.inventory-controls').getBoundingClientRect()
+      return {
+        minHeight: Number.parseFloat(getComputedStyle(element).minHeight),
+        overflow: element.scrollWidth - element.clientWidth,
+        contained: box.left >= container.left - 1 && box.right <= container.right + 1,
+        withinViewport: box.left >= -1 && box.right <= window.innerWidth + 1,
+      }
+    })
+    expect(layout.minHeight).toBeGreaterThanOrEqual(44)
+    expect(layout.overflow).toBeLessThanOrEqual(1)
+    expect(layout.contained).toBe(true)
+    expect(layout.withinViewport).toBe(true)
   }
 })
 

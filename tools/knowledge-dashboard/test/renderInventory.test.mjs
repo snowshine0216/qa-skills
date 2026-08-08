@@ -37,4 +37,17 @@ describe('Inventory rendering', () => {
     expect(html).toContain('<span class="row-path"><code>staging/&lt;exact&gt;.json</code>')
     expect(html).not.toContain('2dad<script>.json')
   })
+
+  it('renders a rejected latest reason as escaped row context', () => {
+    const item = {
+      artifact_id: 'domain:rejected', file_name: 'rejected.md', path: 'domain/rejected.md',
+      title: 'Rejected article', source: 'Repository', category: 'domain', status: 'rejected',
+      latest_reason: 'Reject <script>untrusted()</script> source.',
+    }
+
+    const html = inventory(stateFor(item))
+
+    expect(html).toContain('<span class="row-reason">Reject &lt;script&gt;untrusted()&lt;/script&gt; source.</span>')
+    expect(html).not.toContain('Reject <script>untrusted()</script> source.')
+  })
 })
