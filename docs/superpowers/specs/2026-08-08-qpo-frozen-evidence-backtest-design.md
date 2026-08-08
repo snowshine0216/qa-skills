@@ -9,9 +9,9 @@
 
 The Golden source-correctness work shipped a truthful benchmark contract, pinned Golden bundles, dedicated defect evidence, cutoff evidence, and preliminary status reporting. It did not ship an executable campaign runner, frozen-retrieval replay, exact evaluation pipeline, semantic archive workflow, or measured results.
 
-This follow-up evaluates how `qa-plan-orchestrator` (QPO) performs across three features and identifies evidence-backed improvements. The backtest must execute the ordinary QPO workflow. The only substituted behavior is retrieval: live Jira, design, Figma, general knowledge, sibling-plan, capability, and cross-functional knowledge retrieval is replaced by a hash-bound frozen evidence bundle. All downstream QPO resolution, mapping, drafting, audit, review, refactor, validation, and promotion behavior remains authoritative and unchanged.
+This follow-up evaluates how `qa-plan-orchestrator` (QPO) performs across three features and identifies evidence-backed improvements. The backtest must execute the ordinary QPO workflow. The only substituted behavior is retrieval: live Jira, GitHub, design, Figma, general knowledge, capability, and cross-functional knowledge retrieval is replaced by a hash-bound frozen evidence bundle. All downstream QPO resolution, mapping, drafting, audit, review, refactor, validation, and promotion behavior remains authoritative and unchanged.
 
-The user removed BCVE-6862 because it has no useful reference evidence. Current SE Design pages and Figma designs are retrospective evidence and therefore enter only a diagnostic design-shadow lane. The historical `as_of` filter applies only to Jira evidence, where it prevents already-reported internal issues from leaking into plan generation.
+The user removed BCVE-6862 because it has no useful reference evidence. Current SE Design pages and Figma designs are retrospective evidence and therefore enter only a diagnostic design-shadow lane. The historical `as_of` filter applies only to Jira evidence, where it prevents already-reported internal issues from leaking into plan generation. GitHub PR discovery is derived from the cutoff-valid Jira allowlist: preparation searches retained non-defect Jira tickets, freezes eligible PR metadata and complete diffs, and excludes defect-fix PRs from generator-visible evidence. Phase 1 sibling-plan retrieval is already default-off in QPO and remains campaign-disabled; this campaign does not capture or replay sibling plans.
 
 ## Goals
 
@@ -22,6 +22,7 @@ The user removed BCVE-6862 because it has no useful reference evidence. Current 
 5. Run exact checks before semantic judgments and preserve every judge result independently.
 6. Stop at explicit checkpoints so preparation, each feature campaign, reconciliation, and enhancement analysis occur in separate agent sessions.
 7. Measure baseline QPO performance before proposing or applying QPO enhancements.
+8. Freeze an auditable ticket-to-PR catalog that proves every retained non-defect Jira key was searched and every included or excluded PR received a deterministic disposition.
 
 ## Non-Goals
 
@@ -32,6 +33,7 @@ The user removed BCVE-6862 because it has no useful reference evidence. Current 
 - Do not auto-promote candidate Golden plans.
 - Do not mutate Jira, Confluence, Figma, or the main-worktree reviewed knowledge base during campaign execution. Normal QPO knowledge mutation runs only inside a disposable per-trial workspace.
 - Do not implement QPO quality fixes before the baseline campaign is frozen and reviewed.
+- Do not opt in to Phase 1 sibling-plan retrieval or implement a frozen sibling-plan adapter for this campaign.
 
 ## Cohort and Lanes
 
@@ -45,7 +47,7 @@ The user removed BCVE-6862 because it has no useful reference evidence. Current 
 
 - Jira evidence is frozen after applying the case's exact `as_of` cutoff.
 - Current SE Design and Figma evidence are absent.
-- Frozen general knowledge, sibling-plan knowledge, capability evidence, and XF knowledge may be present when the ordinary QPO retrieval rules selected them during preparation.
+- Frozen GitHub PR evidence, general knowledge, capability evidence, and XF knowledge may be present when the ordinary QPO retrieval rules selected them during preparation.
 - BCVE-6124 receives the same frozen Google Maps reference pack as its shadow lane, so that pack is not an experimental variable.
 - Three independent QPO trials are required per feature.
 
@@ -90,6 +92,27 @@ output/playwright/plan-quality/figma/
 
 The capture manifest records source URLs, observed page/frame names, Figma node IDs, file paths, and SHA-256 digests. Preparation must copy or ingest these bytes into the frozen campaign input root, regenerate a QPO schema-v2 local-frame manifest, and then build the existing hash-bound Figma provenance fixture. The original raw capture and its digest manifest remain the source record.
 
+### GitHub pull requests
+
+GitHub discovery starts only after the Jira cutoff catalog is complete and locked for a case. The catalog partitions Jira rows into:
+
+- `retained_non_defect`: created at or before `as_of`, or otherwise retained by the existing cutoff contract, with an issue type other than Defect or Bug;
+- `retained_defect`: cutoff-valid Defect/Bug tickets, retained in the Jira audit catalog but not used as GitHub discovery keys;
+- `cutoff_excluded`: post-cutoff Jira tickets, never used as GitHub discovery keys; and
+- `unresolved`: tickets whose eligibility cannot be proven; any unresolved row blocks the input lock.
+
+Preparation performs QPO's ordinary exact-key and Jira-comment PR discovery for every `retained_non_defect` key. It records one search-ledger row per key even when no PR matches. Every candidate PR is then fetched and classified from its title, body, branch, commits, linked Jira comments, repository, state, and complete diff. PR creation or merge time is not a separate historical filter: GitHub eligibility inherits from the Jira allowlist.
+
+A candidate PR is generator-visible only when it is reached through at least one `retained_non_defect` key and no associated Jira key resolves to issue type Defect or Bug. A PR is excluded in full when any discovery route, title/body/branch/commit reference, or Jira-comment link associates it with a Defect/Bug ticket. This conservative rule also resolves the mixed-key case: a PR that references both a retained feature/story/task key and any Defect/Bug key is excluded as a whole; partial diff quarantine is not allowed. Closed-unmerged PRs remain excluded under QPO's ordinary GitHub evidence rules. Open PRs may be cataloged with their real state but remain non-citable until merged, exactly as in ordinary QPO.
+
+The frozen GitHub catalog must preserve:
+
+- every Jira key searched, its cutoff disposition, issue type, query surface, result count, source URL, and capture timestamp;
+- every candidate PR's repository, number, canonical URL, matched Jira keys, resolved issue types, state, head/base refs, commit IDs, disposition, and deterministic reason;
+- full metadata and complete raw diff bytes for included PRs, with SHA-256 digests;
+- an exclusion ledger for defect-fix, mixed-key, closed-unmerged, unrelated, and fetch-failed candidates; excluded PR content is quarantined outside generator workspaces, while identifiers and reasons remain evaluator/operator-visible; and
+- a terminal completeness status that distinguishes `available`, `legitimately_empty`, and `unavailable`. Fetch/auth/search failures or untyped referenced Jira keys block `inputs.lock.json` rather than being treated as an empty result.
+
 ### Google Maps reference pack
 
 Before locking BCVE-6124 inputs, collect a concise research pack using primary or official sources. At minimum, search for and freeze relevant Google Maps documentation covering rendering/API behavior, map styles, markers and clustering, interaction states, accessibility, localization, failure and quota behavior, browser/device constraints, and data/privacy considerations. Add relevant Strategy product documentation when available.
@@ -111,8 +134,7 @@ Frozen mode changes providers, not consumers or phase ordering.
 | Phase 0 enrichment | Fetch Jira summary and Confluence title | Replay frozen enrichment values and terminal-state records |
 | Phase 0 wiki retrieval | Reindex/promote catalog and retrieve relevant wiki articles | Run normal reindex/promotion against the trial-local clone of the frozen catalog; replay frozen query texts, selected articles, catalog digest, and `wiki_knowledge_<KEY>.md` |
 | Phase 0.5 UX gate | Probe live Figma URL when supplied | Validate the frozen local-frame evidence and provenance; preserve the normal gate outcome |
-| Phase 1 source families | Dispatch Jira, Confluence, GitHub, and Figma evidence agents | Materialize their validated frozen outputs without dispatching retrieval agents; run the normal Phase 1 completeness/post-validation path |
-| Phase 1 sibling plans | Search/hydrate/convert live Confluence candidates | Replay the selected `_fetch.json`, generation directory, pages, XMind conversions, and profile digest |
+| Phase 1 source families | Dispatch Jira, Confluence, GitHub, and Figma evidence agents | Materialize validated frozen Jira, eligible-PR-only GitHub, Confluence, and Figma outputs without dispatching retrieval agents; run the normal Phase 1 completeness/post-validation path |
 | Phase 2 | Build artifact lookup | Run unchanged from the materialized context directory |
 | Phase 2.5 capability evidence | Retrieve or synthesize capability evidence when required | Replay frozen capability inputs and provenance; run the normal resolver and gates |
 | Phase 3 knowledge pack | Retrieve an active knowledge pack when configured | Replay the frozen pack; run normal coverage-ledger consumption/disposition gates |
@@ -148,12 +170,14 @@ bash skills/qa-plan-orchestrator/scripts/run.sh <KEY> \
 
 ### Retrieval completeness and contamination gate
 
-Preparation must enumerate every retrieval family the selected QPO configuration can invoke, including Phase 3 deep research and the bounded supplemental-research decision points in phases 4a, 4b, 5a, 5b, and 6. The campaign cannot lock while a family is `unknown`. Each family is `frozen`, `not_applicable` with a deterministic reason, or `invalid`.
+Preparation must enumerate every retrieval family the selected QPO configuration can invoke, including Phase 3 deep research and the bounded supplemental-research decision points in phases 4a, 4b, 5a, 5b, and 6. The campaign cannot lock while a family is `unknown`. Each family is `frozen`, `not_applicable` with a deterministic reason, or `invalid`. Sibling plans are absent from this campaign inventory because QPO's existing default-off configuration does not invoke that retrieval family.
 
 Generation fails closed when:
 
 - a frozen artifact digest drifts;
 - a post-cutoff Jira row enters generator-visible evidence;
+- a PR reached only through a defect, post-cutoff, or unresolved Jira key enters generator-visible evidence;
+- a defect-fix or mixed defect/non-defect PR enters generator-visible evidence;
 - an answer-set file or forbidden defect key is visible to the generator workspace;
 - a generated citation does not resolve to the frozen evidence inventory;
 - a new research artifact appears that is absent from the frozen manifest;
@@ -179,9 +203,9 @@ Filesystem absence/unmounted state is the primary answer-key control. Token/path
 
 ## Evidence Preparation Boundary
 
-Campaign preparation is distinct from measured execution. `prepare` invokes QPO-owned retrieval adapters, selectors, rankers, hydration/conversion logic, and artifact renderers through a capture entrypoint owned by `skills/qa-plan-orchestrator`. The benchmark owns only case/lane configuration, capture orchestration, hashing, and the immutable lock.
+Campaign preparation is distinct from measured execution. `prepare` invokes QPO-owned retrieval adapters, selectors, rankers, hydration/conversion logic, and artifact renderers through a capture entrypoint owned by `skills/qa-plan-orchestrator`. The benchmark owns only case/lane configuration, capture orchestration, hashing, the Jira-derived GitHub allowlist/exclusion ledger, and the immutable lock.
 
-The benchmark must not implement Jira tree queries, Confluence ranking, sibling-plan selection, wiki retrieval ranking, capability acquisition, deep-research fallback choice, knowledge-pack selection, or XF projection. If QPO has no reusable boundary for a retrieval family, implementation first extracts the existing production behavior behind a pure/provider interface and proves the live path unchanged; the benchmark then calls that interface in capture mode. Frozen replay materializes the exact production-shaped outputs selected during capture.
+The benchmark must not duplicate Jira tree queries, GitHub exact-key/comment discovery, Confluence ranking, wiki retrieval ranking, capability acquisition, deep-research fallback choice, knowledge-pack selection, or XF projection. If QPO has no reusable boundary for a retrieval family, implementation first extracts the existing production behavior behind a pure/provider interface and proves the live path unchanged; the benchmark then calls that interface in capture mode. Frozen replay materializes the exact production-shaped outputs selected during capture. Sibling-plan selection is not extracted or invoked because the campaign leaves QPO's existing default-off behavior unchanged.
 
 ## QPO Workflow Preservation
 
@@ -276,8 +300,11 @@ output/plan-quality/golden-backtest-v1/
 │   │   ├── shared/
 │   │   │   ├── jira/
 │   │   │   ├── github/
+│   │   │   │   ├── search-ledger.json
+│   │   │   │   ├── catalog.json
+│   │   │   │   ├── included/
+│   │   │   │   └── excluded-ledger.json
 │   │   │   ├── wiki-knowledge/
-│   │   │   ├── sibling-plans/
 │   │   │   ├── capability/
 │   │   │   ├── knowledge-pack/
 │   │   │   ├── deep-research/
@@ -332,7 +359,7 @@ The campaign lock records the external output root and every digest so local raw
 
 ## Exact and Semantic Evaluation
 
-Exact validation runs only after QPO Phase 7 and its normal post-finalization knowledge hook succeed. It checks feature identity, all input digests, cutoff isolation, QPO plan grammar, Golden-obligation accounting, defect partitioning, exact coverage coordinates, foreign-feature contamination, Figma/SE provenance, frozen-knowledge lineage, QPO phase completeness, and both orchestrator/child dispatch-model receipts.
+Exact validation runs only after QPO Phase 7 and its normal post-finalization knowledge hook succeed. It checks feature identity, all input digests, cutoff isolation, Jira-key search completeness, GitHub PR dispositions, absence of defect-fix/mixed-key PRs, QPO plan grammar, Golden-obligation accounting, defect partitioning, exact coverage coordinates, foreign-feature contamination, Figma/SE provenance, frozen-knowledge lineage, QPO phase completeness, and both orchestrator/child dispatch-model receipts.
 
 An exact invariant failure makes the trial invalid and prevents semantic dispatch.
 
@@ -355,6 +382,8 @@ Implementation must update documentation in the same stages as the related behav
    - replace the manual-only sequence with the new prepare/verify/run/resume/evaluate/report CLI;
    - define the three-case cohort and both lanes;
    - document frozen retrieval families, per-trial isolation, model policy, stop points, output tree, recovery behavior, and invalid/unscored states;
+   - document the Jira-derived GitHub PR allowlist, whole-PR defect exclusion rule, exclusion ledger, and blocked unresolved state;
+   - state that the campaign relies on QPO's existing default-off sibling setting and never passes `--with-sibling-plans`;
    - state that `run` requires explicit case/lane/trial and that no all-campaign single-session command exists.
 2. `skills/qa-plan-orchestrator/SKILL.md`
    - document only QPO's generic `--frozen-evidence-manifest` execution contract, incompatibilities, provenance, and unchanged phase behavior;
@@ -376,9 +405,9 @@ No stage may silently continue into the next. Each stop writes or refreshes a ha
 
 ### Stage 2 — Frozen evidence schema and retrieval adapters
 
-**Milestone:** QPO accepts a validated frozen-evidence manifest, replays every retrieval family through the ordinary phase consumers, rejects live refresh attempts, and behaves identically without the option.
+**Milestone:** QPO accepts a validated frozen-evidence manifest, replays every campaign-invoked retrieval family through the ordinary phase consumers, rejects live refresh attempts, and behaves identically without the option.
 
-This stage includes fully paginated Jira search/comment retrieval, Phase 0 knowledge replay, Phase 1 source/sibling replay, capability/knowledge-pack replay, Phase 3 deep-research replay, bounded supplemental-research replay, XF reservoir replay, and isolated-workspace execution of normal Phase 0/Phase 7 knowledge mutations.
+This stage includes fully paginated Jira search/comment retrieval, a pure cutoff-valid non-defect Jira allowlist, QPO-owned GitHub PR discovery plus whole-PR defect filtering and audit ledgers, Phase 0 knowledge replay, Phase 1 Jira/GitHub/Confluence/Figma replay, capability/knowledge-pack replay, Phase 3 deep-research replay, bounded supplemental-research replay, XF reservoir replay, and isolated-workspace execution of normal Phase 0/Phase 7 knowledge mutations. It adds no sibling-plan code because the existing default-off path already supplies the required campaign behavior.
 
 **Stop `FROZEN-MODE-CODE-REVIEW`:** Run fixture-based tests only. No live evidence preparation and no generated plan.
 
@@ -390,9 +419,9 @@ This stage includes fully paginated Jira search/comment retrieval, Phase 0 knowl
 
 ### Stage 4 — Freeze all three cases
 
-**Milestone:** Jira cutoff trees are valid; SE pages, Figma frames, Google Maps research, wiki knowledge, sibling plans, capability evidence, knowledge packs, Phase 3 deep research, bounded supplemental research, and XF knowledge are captured where applicable; every family is frozen or deterministically not applicable; `inputs.lock.json` passes.
+**Milestone:** Jira cutoff trees are valid; every retained non-defect Jira ticket has an auditable GitHub PR search row; eligible non-defect PR metadata and diffs are frozen; defect-fix and mixed-key PRs are excluded with reasons; SE pages, Figma frames, Google Maps research, wiki knowledge, capability evidence, knowledge packs, Phase 3 deep research, bounded supplemental research, and XF knowledge are captured where applicable; every invoked family is frozen or deterministically not applicable; `inputs.lock.json` passes.
 
-**Stop `INPUT-LOCK-APPROVAL`:** Human reviews the frozen-input inventory, cutoffs, design-shadow labeling, excluded/answer-set paths, Google Maps sources, and all digests. No QPO generation before approval.
+**Stop `INPUT-LOCK-APPROVAL`:** Human reviews the frozen-input inventory, Jira key partitions, GitHub search and PR exclusion ledgers, cutoffs, design-shadow labeling, excluded/answer-set paths, Google Maps sources, and all digests. No QPO generation before approval.
 
 ### Stage 5 — BCVE-6124 canary
 
@@ -433,6 +462,7 @@ Finding categories are retrieval inventory, coverage-spine resolution, coverage 
 - Subprocess tests prove CLI main guards, exit codes, resume behavior, and explicit case/lane/trial requirements.
 - Integration tests run QPO with deterministic materialized subagent outputs and assert all fourteen phase rows remain present.
 - Retrieval-adapter tests fail if live network boundaries are touched in frozen mode.
+- GitHub catalog tests prove every retained non-defect Jira key has a search row; retained defect, cutoff-excluded, and unresolved keys cannot seed PR discovery; mixed-key PRs are wholly excluded; excluded raw PR content is absent from generator workspaces; and a fetch or issue-type resolution failure blocks input locking.
 - Regression tests prove normal QPO runs are byte-for-byte unaffected when no frozen manifest is supplied.
 - The model gate verifies `.github`, `.claude`, and generated `.codex` profiles plus parent-attested dispatch receipts.
 - Each live execution stage verifies its exact QPO run, campaign binding, input digests, answer-key firewall, and output archive before completion is claimed.
@@ -457,7 +487,9 @@ Finding categories are retrieval inventory, coverage-spine resolution, coverage 
 | Workflow boundary | Ordinary QPO workflow; frozen retrieval providers only | Benchmark-specific phase runner | High; changes validity model |
 | Historical cutoff | Jira only | Cut off every evidence family | Medium; regenerate all input locks |
 | Design evidence | Current retrospective `design_shadow` | Include in primary | High; invalidates primary interpretation |
-| Knowledge inputs | Freeze wiki, sibling, capability, knowledge-pack, deep/supplemental research, and XF selections | Re-run retrieval per trial | High; loses trial comparability |
+| Knowledge inputs | Freeze wiki, capability, knowledge-pack, deep/supplemental research, and XF selections | Re-run retrieval per trial | High; loses trial comparability |
+| GitHub discovery set | Search every cutoff-valid non-defect Jira ticket and persist zero-match rows | Search only the feature key | High; missing implementation PRs invalidates change-impact coverage |
+| Defect-fix PR rule | Exclude the entire PR when any associated Jira key is Defect/Bug, including mixed-key PRs | Include the non-defect-linked PR or quarantine individual hunks | Medium before Stage 4; high after input lock |
 | Google Maps pack | Identical in both BCVE-6124 lanes | Design shadow only | Low before Stage 4 |
 | Draft model | Terra medium for 4a/4b and iterative refactor | Sol high everywhere | Low before measured calls; high afterward |
 | Review/final model | Sol high | Terra | Low before measured calls; high afterward |
@@ -473,6 +505,10 @@ Finding categories are retrieval inventory, coverage-spine resolution, coverage 
 - Other QPO role models remain unchanged.
 - The existing Golden attachment binding rule remains approved for these candidate bundles.
 - Internal issues are associated Jira issues of type Defect or Bug, and `as_of` is one millisecond before the earliest internal issue creation time.
+- Jira issue type matching for GitHub eligibility uses the resolved Jira type, case-insensitively, with Defect and Bug as excluded types; an unresolvable referenced key blocks the input lock rather than being guessed.
+- A mixed-key PR is excluded in full even when its primary title or branch names a retained feature/story ticket.
+- GitHub PR creation and merge timestamps are recorded for provenance but do not receive an independent `as_of` filter.
+- Phase 1 sibling plans stay on QPO's existing default-disabled path; no sibling-specific schema, adapter, or campaign CLI behavior is added.
 - Current SE Design pages are shadow-only even though `as_of` does not apply to them.
 - The user will review every named stop before the next execution stage begins.
 
