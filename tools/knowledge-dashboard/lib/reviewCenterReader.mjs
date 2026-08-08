@@ -1,4 +1,5 @@
 import { join } from 'node:path'
+import { artifactFileName } from './artifactFileName.mjs'
 import { visibleStatus } from './knowledgeInventory.mjs'
 import { eventAppliesToDigest } from './reviewStateProjection.mjs'
 
@@ -36,7 +37,7 @@ const matches = (row, filters = {}) => Object.entries(filters).every(([key, valu
   if (key === 'from') return timestamp(row) >= value
   if (key === 'to') return timestamp(row) <= value
   if (key === 'query' || key === 'text') {
-    const corpus = [row.artifact_id, row.title, row.source, row.comment, row.reason, row.query].filter(Boolean).join(' ').toLocaleLowerCase()
+    const corpus = [row.file_name, row.title, row.artifact_id, row.source, row.comment, row.reason, row.query].filter(Boolean).join(' ').toLocaleLowerCase()
     return String(value).toLocaleLowerCase().trim().split(/\s+/).every(token => corpus.includes(token))
   }
   return row[key] === value
@@ -50,11 +51,20 @@ const decisionStatus = type => ({
 const createArtifactIndex = artifacts => new Map(artifacts.map(artifact => [artifact.artifact_id, artifact]))
 const rowState = (artifact, event) => currentState(artifact, event) ? 'current' : 'stale'
 const artifactStatus = artifact => visibleStatus(artifact)
+const artifactName = artifact => artifact.file_name ?? artifactFileName(artifact)
+const eventName = (artifact, event) => currentState(artifact, event)
+  ? artifactName(artifact)
+  : artifactFileName({
+    source_path: event.source_path,
+    path: event.source_path ?? artifact?.path,
+    title: artifact?.title,
+    artifact_id: event.artifact_id,
+  })
 
 const queueRow = ({ artifact, roots }) => {
   const status = artifactStatus(artifact)
   return Object.freeze({
-    artifact_id: artifact.artifact_id, artifact_digest: artifact.digest, title: artifact.title ?? artifact.artifact_id,
+    artifact_id: artifact.artifact_id, artifact_digest: artifact.digest, title: artifact.title ?? artifact.artifact_id, file_name: artifactName(artifact),
     kind: artifact.kind ?? null, source: artifact.source ?? null, source_path: artifact.path ?? null,
     visible_status: publicStatus(status), status: publicStatus(status), latest_comment: artifact.latest_reason ?? null, comment: artifact.latest_reason ?? null,
     reason: artifact.latest_reason ?? null, actor: artifact.review_actor ?? null, updated_at: artifact.review_updated_at ?? artifact.updated_at ?? null,
@@ -72,7 +82,7 @@ const eventRow = ({ event, artifacts, roots, decision = false, feedback = false 
   const action = event.action ?? ({ 'review.promoted': 'promote', 'review.approved': 'approve', 'review.change-requested': 'request-changes', 'review.rejected': 'reject' })[event.type] ?? null
   return Object.freeze({
     event_id: event.event_id, type: event.type ?? null, action,
-    artifact_id: event.artifact_id, artifact_digest: event.artifact_digest, title: artifact?.title ?? event.artifact_id,
+    artifact_id: event.artifact_id, artifact_digest: event.artifact_digest, title: artifact?.title ?? event.artifact_id, file_name: eventName(artifact, event),
     kind: artifact?.kind ?? null, source: artifact?.source ?? null, source_path: event.source_path ?? artifact?.path ?? null, visible_status: publicStatus(status), status: publicStatus(status),
     latest_comment: event.note ?? event.reason ?? event.comment ?? null, comment: event.note ?? event.reason ?? event.comment ?? null,
     reason: event.reason ?? event.comment ?? event.note ?? null, actor: event.reviewer ?? event.actor ?? null,

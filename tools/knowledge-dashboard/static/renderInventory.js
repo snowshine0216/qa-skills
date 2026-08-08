@@ -4,15 +4,17 @@ import { INVENTORY_STATUSES, inventoryStatusLabel, inventoryStatusTone } from '.
 const option = (value, label, selected) => `<option value="${value}"${selected === value ? ' selected' : ''}>${label}</option>`
 
 const stat = (label, value, tone = '') => `<article class="inventory-stat ${tone}"><strong>${escapeHtml(value)}</strong><span>${label}</span></article>`
+const fileName = item => item.file_name ?? [item.source_path, item.path, item.title, item.artifact_id]
+  .find(value => value != null && String(value).trim() !== '')?.replace(/\/+$/, '').split('/').at(-1)
 
 const row = (state, item) => `<button id="artifact-${escapeHtml(item.artifact_id.replaceAll(':', '-'))}" class="inventory-row ${item.category === 'system' ? 'system-row' : ''}" data-action="open-artifact" data-id="${escapeHtml(item.artifact_id)}">
-  <span class="row-main"><span class="row-title">${escapeHtml(item.title)}</span><span class="row-source">${escapeHtml(item.source)} · ${escapeHtml(item.category)}</span>${['changes-requested', 'rejected'].includes(item.status) && item.latest_reason ? `<span class="row-reason">${escapeHtml(item.latest_reason)}</span>` : ''}</span>
+  <span class="row-main"><span class="row-title">${escapeHtml(fileName(item))}</span><code>${escapeHtml(item.artifact_id)}</code><span class="row-source">${escapeHtml(item.source)} · ${escapeHtml(item.category)}</span>${['changes-requested', 'rejected'].includes(item.status) && item.latest_reason ? `<span class="row-reason">${escapeHtml(item.latest_reason)}</span>` : ''}</span>
   ${badge(inventoryStatusLabel(item.status), inventoryStatusTone(item.status))}
   <span class="row-path"><code>${escapeHtml(item.path)}</code><span aria-hidden="true">›</span></span>
 </button>`
 
 const controls = state => `<section class="inventory-controls" aria-label="Inventory controls">
-  <label class="inventory-search"><span>Search inventory</span><input id="inventory-search" type="search" value="${escapeHtml(state.inventory.query)}" placeholder="Title, source, feature ID, or tag"></label>
+  <label class="inventory-search"><span>Search inventory</span><input id="inventory-search" type="search" value="${escapeHtml(state.inventory.query)}" placeholder="Filename, title, source, feature ID, or tag"></label>
   <label><span>Status</span><select id="inventory-status">${option('all', 'All statuses', state.inventory.status)}${INVENTORY_STATUSES.map(({ value, label }) => option(value, label, state.inventory.status)).join('')}</select></label>
   <label><span>Type</span><select id="inventory-type">${option('all', 'All types', state.inventory.type)}${option('domain', 'Domain', state.inventory.type)}${option('cross-functional', 'Cross-functional', state.inventory.type)}${option('operational', 'Operational', state.inventory.type)}${option('golden', 'Golden dataset', state.inventory.type)}</select></label>
   <label><span>Sort</span><select id="inventory-sort">${option('recent', 'Recently updated', state.inventory.sort)}${option('title', 'Filename', state.inventory.sort)}${option('status', 'Status', state.inventory.sort)}</select></label>

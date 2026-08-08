@@ -59,6 +59,42 @@ describe('review center reader', () => {
     })])
   })
 
+  it('exposes the inventory filename for queue rows without replacing the semantic title', () => {
+    const reader = createReviewCenterReader({
+      artifacts: [{
+        artifact_id: 'proposal:queue', digest: 'sha256:queue', status: 'needs-review',
+        title: 'Semantic queue title', file_name: 'projected-queue.json', path: 'staging/ignored.json',
+      }],
+      roots,
+    })
+
+    expect(reader.readQueue()).toEqual([expect.objectContaining({
+      title: 'Semantic queue title', file_name: 'projected-queue.json',
+    })])
+    expect(reader.readQueue({ query: 'projected-queue.json' })).toHaveLength(1)
+  })
+
+  it('re-derives filenames from event source paths for stale and orphan history', () => {
+    const reader = createReviewCenterReader({
+      artifacts: [{
+        artifact_id: 'proposal:current', digest: 'sha256:current', status: 'published',
+        title: 'Current semantic title', path: 'domain/current.md',
+      }],
+      feedback: [{
+        event_id: 'feedback:stale', artifact_id: 'proposal:current', artifact_digest: 'sha256:old',
+        source_path: 'history/stale-feedback.json', created_at: '2026-08-08T01:00:00.000Z',
+      }],
+      journal: [{
+        event_id: 'decision:orphan', type: 'review.approved', artifact_id: 'proposal:orphan', artifact_digest: 'sha256:old',
+        source_path: 'history/orphan-decision.json', created_at: '2026-08-08T02:00:00.000Z',
+      }],
+      roots,
+    })
+
+    expect(reader.readFeedback()[0]).toMatchObject({ title: 'Current semantic title', file_name: 'stale-feedback.json' })
+    expect(reader.readDecisions()[0]).toMatchObject({ title: 'proposal:orphan', file_name: 'orphan-decision.json' })
+  })
+
   it('keeps exact-digest feedback current without a persisted review-state record', () => {
     const reader = createReviewCenterReader({
       artifacts: [artifacts[0]], feedback: [feedback[1]], roots,

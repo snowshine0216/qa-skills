@@ -2,6 +2,11 @@ import { countInventoryStatuses } from './inventoryStatusPresentation.js'
 
 const DISPOSITIONS = new Set(['staged', 'approved', 'rejected', 'not-eligible', 'needs-review'])
 export const NAVIGATION_IDS = Object.freeze(['inventory', 'review-center', 'sync', 'evaluation', 'golden', 'retrieval', 'glossary', 'activity'])
+const artifactFileName = item => {
+  const value = item?.file_name ?? [item?.source_path, item?.path, item?.title, item?.artifact_id]
+    .find(candidate => candidate != null && String(candidate).trim() !== '')
+  return String(value ?? '').replace(/\/+$/, '').split('/').at(-1)
+}
 
 export const routeFromHash = hash => {
   const value = String(hash ?? '')
@@ -89,12 +94,14 @@ export const deriveViewState = state => {
     (state.inventory?.includeSystem || item.category !== 'system')
     && (state.inventory?.status === 'all' || item.status === state.inventory?.status)
     && (state.inventory?.type === 'all' || item.category === state.inventory?.type)
-    && (!inventoryQuery || includesQuery([item.title, item.source, item.artifact_id, item.path, ...(item.tags ?? [])], inventoryQuery))
+    && (!inventoryQuery || includesQuery([artifactFileName(item), item.title, item.source, item.artifact_id, item.path, ...(item.tags ?? [])], inventoryQuery))
   ))
+  const compareFileName = (left, right) => artifactFileName(left).localeCompare(artifactFileName(right))
+    || String(left.artifact_id ?? '').localeCompare(String(right.artifact_id ?? ''))
   const sortedOperators = inventoryMatches.filter(item => item.category !== 'system').toSorted((left, right) => state.inventory?.sort === 'title'
-    ? left.title.localeCompare(right.title)
-    : state.inventory?.sort === 'status' ? left.status.localeCompare(right.status) || left.title.localeCompare(right.title) : String(right.updated_at ?? '').localeCompare(String(left.updated_at ?? '')))
-  const sortedSystems = inventoryMatches.filter(item => item.category === 'system').toSorted((left, right) => left.title.localeCompare(right.title))
+    ? compareFileName(left, right)
+    : state.inventory?.sort === 'status' ? left.status.localeCompare(right.status) || compareFileName(left, right) : String(right.updated_at ?? '').localeCompare(String(left.updated_at ?? '')))
+  const sortedSystems = inventoryMatches.filter(item => item.category === 'system').toSorted(compareFileName)
   const visibleInventory = [...sortedSystems, ...sortedOperators]
   const selectedArtifactId = visibleInventory.some(item => item.artifact_id === state.inventory?.selectedArtifactId) ? state.inventory.selectedArtifactId : null
   return {

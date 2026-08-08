@@ -23,6 +23,41 @@ describe('repository knowledge inventory', () => {
     expect(inventory.find(item => item.artifact_id === 'system-inventory')).toMatchObject({ category: 'system', status: 'current', searchable: false, governable: false, feedback_allowed: true })
   })
 
+  it('preserves semantic titles while deriving the primary filename', () => {
+    const artifact = {
+      artifact_id: 'proposal:one', title: 'Semantic title', kind: 'staging-proposal',
+      source_path: 'knowledge/staging/2dad.json', path: 'ignored.md',
+    }
+
+    expect(normalizeInventory([artifact])[0]).toMatchObject({
+      title: 'Semantic title', file_name: '2dad.json',
+    })
+    expect(artifact).toEqual({
+      artifact_id: 'proposal:one', title: 'Semantic title', kind: 'staging-proposal',
+      source_path: 'knowledge/staging/2dad.json', path: 'ignored.md',
+    })
+  })
+
+  it('matches an inventory filename that differs from its semantic title', () => {
+    const inventory = normalizeInventory([{
+      artifact_id: 'proposal:one', title: 'Semantic title', kind: 'staging-proposal', source_path: 'staging/2dad.json', path: 'ignored.md',
+    }])
+
+    expect(selectInventory(inventory, { query: '2dad.json', status: 'all', type: 'all', sort: 'recent', includeSystem: false }).items)
+      .toHaveLength(1)
+  })
+
+  it('sorts filename selections by filename and stable ID', () => {
+    const inventory = normalizeInventory([
+      { artifact_id: 'proposal:b', title: 'Alpha semantic', kind: 'staging-proposal', path: 'staging/2dad.json' },
+      { artifact_id: 'proposal:a', title: 'Zulu semantic', kind: 'staging-proposal', path: 'staging/2dad.json' },
+      { artifact_id: 'proposal:c', title: 'Earlier semantic', kind: 'staging-proposal', path: 'staging/1abc.json' },
+    ])
+
+    expect(selectInventory(inventory, { query: '', status: 'all', type: 'all', sort: 'title', includeSystem: false }).items.map(item => item.artifact_id))
+      .toEqual(['proposal:c', 'proposal:a', 'proposal:b'])
+  })
+
   it('counts draft records under All without inventing a rejected filter', () => {
     expect(inventoryCounts(inventory)).toEqual({ operator: 6, needsReview: 2, draft: 1, processed: 0, rejected: 1, system: 2 })
     expect(selectInventory(inventory, { query: '', status: 'all', type: 'all', sort: 'recent', includeSystem: false, selectedArtifactId: null }).items).toHaveLength(6)
@@ -95,7 +130,7 @@ describe('repository knowledge inventory', () => {
 
   it('sorts predictably and preserves only a still-visible explicit selection', () => {
     const byTitle = selectInventory(inventory, { query: '', status: 'all', type: 'all', sort: 'title', includeSystem: false, selectedArtifactId: 'advanced-sort' })
-    expect(byTitle.items.map(item => item.title)).toEqual([...byTitle.items.map(item => item.title)].sort((a, b) => a.localeCompare(b)))
+    expect(byTitle.items.map(item => item.file_name)).toEqual([...byTitle.items.map(item => item.file_name)].sort((a, b) => a.localeCompare(b)))
     expect(byTitle.selectedArtifactId).toBe('advanced-sort')
     const hidden = selectInventory(inventory, { query: '', status: 'processed', type: 'all', sort: 'status', includeSystem: false, selectedArtifactId: 'advanced-sort' })
     expect(hidden.selectedArtifactId).toBeNull()

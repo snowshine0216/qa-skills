@@ -22,6 +22,27 @@ const rejectedDialogs = Object.freeze([
 ])
 
 describe('Review Center rendering', () => {
+  it.each([
+    ['queue', 'queue'], ['feedback', 'feedback'], ['decisions', 'decisions'],
+  ])('leads %s rows with the filename while retaining escaped identities', (_label, tab) => {
+    const fileName = '2dad<script>.json'
+    const artifactId = 'proposal:<stable>'
+    const sourcePath = 'staging/<exact>.json'
+    const row = {
+      artifact_id: artifactId, file_name: fileName, title: 'Semantic <title>', source_path: sourcePath,
+      visible_status: 'Needs review', kind: 'staging-proposal', current: true,
+    }
+    const html = reviewCenter({
+      ...state,
+      reviewCenterView: { ...state.reviewCenterView, tab },
+      reviewCenter: { ...state.reviewCenter, [tab]: [row] },
+    })
+
+    expect(html).toContain('<div class="review-row-title"><strong>2dad&lt;script&gt;.json</strong><code>proposal:&lt;stable&gt;</code></div>')
+    expect(html).toContain('<code>staging/&lt;exact&gt;.json</code>')
+    expect(html).not.toContain('<strong>Semantic &lt;title&gt;</strong>')
+  })
+
   it('renders Queue navigation, escaped queue context, filters, and mobile cards', () => {
     const html = reviewCenter(state)
 
@@ -95,5 +116,24 @@ describe('Review Center rendering', () => {
     expect(html).toContain(`Result: ${resultingStatus}`)
     expect(html).toContain('Evidence remains valid after recheck.')
     expect(html).toContain(error)
+  })
+
+  it('leads review-action dialogs with filenames and wraps semantic metadata below', () => {
+    const html = renderModal({ modalStack: [{
+      id: 'review-action', action: 'approve',
+      artifact: {
+        artifact_id: 'proposal:<stable>', file_name: '2dad<script>.json', title: 'Semantic <title>',
+        source: 'Repository <source>', digest: 'sha256:<digest>',
+      },
+      resulting_status: 'Needs process', comment: 'Ready to submit.', submitting: false,
+    }] })
+
+    expect(html).toContain('<h2 id="review-action-heading">2dad&lt;script&gt;.json</h2>')
+    expect(html).toContain('Semantic &lt;title&gt;')
+    expect(html).toContain('proposal:&lt;stable&gt;')
+    expect(html).toContain('Repository &lt;source&gt;')
+    expect(html).toContain('sha256:&lt;digest&gt;')
+    expect(html).toContain('Result: Needs process')
+    expect(html).not.toContain('<h2 id="review-action-heading">Semantic &lt;title&gt;</h2>')
   })
 })
