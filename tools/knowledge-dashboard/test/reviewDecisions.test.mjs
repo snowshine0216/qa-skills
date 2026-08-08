@@ -17,7 +17,16 @@ describe('review decision service', () => {
       expect(result.bundle).toMatchObject({ decision_state: decision, application_state: 'not-applied' })
     }
     expect(journal.append.mock.calls.map(([event]) => event.type)).toEqual(['review.approved', 'review.rejected', 'review.feedback'])
-    expect(journal.append.mock.calls.every(([event]) => event.schema_version === 1)).toBe(true)
+    expect(journal.append.mock.calls.every(([event]) => event.schema_version === 2)).toBe(true)
+    expect(journal.append.mock.calls.every(([event]) => (
+      event.actor === 'qa-owner'
+      && event.reason
+      && event.artifact_id === bundle.bundle_id
+      && event.artifact_digest === bundle.bundle_digest
+      && event.source_path
+      && event.previous_status
+      && event.resulting_status
+    ))).toBe(true)
     expect(journal.append.mock.calls.every(([event]) => !('publish' in event) && !('apply' in event))).toBe(true)
   })
 

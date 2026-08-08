@@ -67,7 +67,7 @@ describe('review bundle governance', () => {
     })).toMatchObject({ event_type: 'review.feedback', bundle_id: 'domain:1', application_state: 'not-applied' })
   })
 
-  it('produces schema-valid human events with actor, reason, and status', async () => {
+  it('produces schema-valid human events with actor, reason, provenance, and statuses', async () => {
     const root = mkdtempSync(join(tmpdir(), 'review-bundle-event-'))
     roots.push(root)
     const journal = createJourneyJournal(root, { now: () => '2026-08-07T00:00:00.000Z' })
@@ -76,7 +76,11 @@ describe('review bundle governance', () => {
       decision: 'approve', reviewer: 'qa-owner', reason: 'Evidence is complete.', expected_digest: bundle.bundle_digest,
     })
     const event = await journal.append({ type: decision.event_type, event_id: 'bundle-approve-1', ...decision })
-    expect(event).toMatchObject({ actor: 'qa-owner', reason: 'Evidence is complete.', review_status: 'needs-process', artifact_id: 'domain:1' })
+    expect(event).toMatchObject({
+      actor: 'qa-owner', reason: 'Evidence is complete.', review_status: 'needs-process', artifact_id: 'domain:1',
+      artifact_digest: bundle.bundle_digest, source_path: 'review-bundles/domain:1.json',
+      previous_status: 'needs-review', resulting_status: 'needs-process',
+    })
     await expect(journal.read()).resolves.toEqual([event])
   })
 })

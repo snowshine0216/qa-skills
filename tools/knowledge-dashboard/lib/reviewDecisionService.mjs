@@ -7,9 +7,11 @@ export function createReviewDecisionService({ bundleReader, artifactReader, jour
     const bundle = await bundleReader.get(bundleId)
     const decision = validateBundleDecision(bundle, input)
     const event = await journal.append({
-      schema_version: 1, type: decision.event_type, actor: decision.actor, summary: decision.summary,
-      bundle_id: decision.bundle_id, artifact_digest: decision.artifact_digest,
+      schema_version: 2, type: decision.event_type, actor: decision.actor, summary: decision.summary,
+      bundle_id: decision.bundle_id, artifact_id: decision.bundle_id, artifact_digest: decision.artifact_digest,
       application_state: decision.application_state, reason: decision.reason, status: decision.status,
+      previous_status: decision.previous_status, resulting_status: decision.resulting_status,
+      source_path: decision.source_path,
     })
     return { event, bundle: { ...bundle, decision_state: input.decision, application_state: 'not-applied' } }
   }
