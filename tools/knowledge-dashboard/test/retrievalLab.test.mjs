@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { rankInventory } from '../lib/retrievalLab.mjs'
+import { projectInventory } from '../lib/projectedInventory.mjs'
+import { rankInventory, retrieveInventory } from '../lib/retrievalLab.mjs'
 
 const records = [
   { artifact_id: 'domain:session-filtering', title: 'Session-aware filtering', source: 'knowledge/domain/session-aware-filtering.md', category: 'domain', status: 'published', searchable: true, governable: false, tags: ['session', 'filter'], content: 'Keep selected filters stable after a session timeout.', digest: `sha256:${'a'.repeat(64)}` },
@@ -12,6 +13,30 @@ const records = [
 ]
 
 describe('arbitrary inventory retrieval', () => {
+  it('excludes matching projected changes and rejections without suppressing a new draft', async () => {
+    const source = [
+      { artifact_id: 'draft:current', digest: 'sha256:new', category: 'domain', status: 'draft' },
+      { artifact_id: 'draft:changes', digest: 'sha256:changes', category: 'domain', status: 'draft' },
+      { artifact_id: 'draft:rejected', digest: 'sha256:rejected', category: 'domain', status: 'draft' },
+    ]
+    const inventory = projectInventory(source, [
+      { artifact_id: 'draft:current', artifact_digest: 'sha256:old', projected_status: 'rejected' },
+      { artifact_id: 'draft:changes', artifact_digest: 'sha256:changes', projected_status: 'changes-requested' },
+      { artifact_id: 'draft:rejected', artifact_digest: 'sha256:rejected', projected_status: 'rejected' },
+    ])
+    const artifactReader = {
+      inventoryPreview: async artifact_id => ({
+        artifact_id, title: artifact_id, category: 'domain', status: 'draft', content: 'projected retrieval marker',
+      }),
+    }
+
+    const result = await retrieveInventory({ artifactReader, inventory, query: 'projected marker' })
+
+    expect(result.results).toEqual([expect.objectContaining({
+      artifact_id: 'draft:current', status: 'draft', searchable: true,
+    })])
+  })
+
   it('tokenizes arbitrary queries and returns deterministic field explanations', () => {
     const result = rankInventory({ query: 'recoverable retry error', limit: 5, records })
     expect(result.results.map(item => item.artifact_id)).toEqual(['xf:error-dismiss', 'draft:retry', 'operational:sync'])

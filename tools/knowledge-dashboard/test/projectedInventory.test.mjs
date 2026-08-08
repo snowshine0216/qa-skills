@@ -1,0 +1,30 @@
+import { describe, expect, it } from 'vitest'
+import { projectInventory } from '../lib/projectedInventory.mjs'
+
+const draft = Object.freeze({
+  artifact_id: 'draft:one', digest: 'sha256:new', status: 'draft', searchable: true,
+  path: 'domain/one.md',
+})
+
+describe('projected inventory', () => {
+  it('applies matching projected status and recomputes retrieval eligibility', () => {
+    const [result] = projectInventory([draft], [{
+      artifact_id: 'draft:one', artifact_digest: 'sha256:new',
+      projected_status: 'changes-requested', comment: 'Correct the source.',
+      actor: 'local-operator', updated_at: '2026-08-08T00:00:00.000Z',
+    }])
+
+    expect(result).toMatchObject({
+      base_status: 'draft', status: 'changes-requested', searchable: false,
+      latest_reason: 'Correct the source.', review_actor: 'local-operator',
+    })
+  })
+
+  it('does not overlay an old digest', () => {
+    const [result] = projectInventory([draft], [{
+      artifact_id: 'draft:one', artifact_digest: 'sha256:old', projected_status: 'rejected',
+    }])
+
+    expect(result).toMatchObject({ status: 'draft', searchable: true })
+  })
+})

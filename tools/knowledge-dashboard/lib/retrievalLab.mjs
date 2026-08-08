@@ -29,11 +29,17 @@ export function rankInventory({ query, limit = 5, records }) {
   return Object.freeze({ schema_version: 1, query: String(query).trim(), limit, tokens, results })
 }
 
-export async function retrieveInventory({ artifactReader, query, limit = 5 }) {
+export async function retrieveInventory({ artifactReader, inventory, query, limit = 5 }) {
   validate({ query, limit })
-  const inventory = (await artifactReader.inventory()).filter(eligible)
-  const records = (await Promise.all(inventory.map(async item => {
-    try { return await artifactReader.inventoryPreview(item.artifact_id) } catch { return null }
+  const sourceInventory = inventory ?? await artifactReader.inventory()
+  const projectedById = new Map(sourceInventory.map(item => [item.artifact_id, item]))
+  const eligibleInventory = sourceInventory.filter(eligible)
+  const records = (await Promise.all(eligibleInventory.map(async item => {
+    try {
+      const preview = await artifactReader.inventoryPreview(item.artifact_id)
+      const projected = projectedById.get(item.artifact_id)
+      return { ...preview, status: projected.status, searchable: projected.searchable }
+    } catch { return null }
   }))).filter(Boolean)
   return rankInventory({ query, limit, records })
 }

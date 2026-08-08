@@ -162,7 +162,11 @@ async function createContext({
   const retrievalFeedbackRequests = createRetrievalFeedbackRequestStore({
     ...retrievalFeedbackRequestOptions,
     root: join(feedbackRoot, 'retrieval-requests'),
-    retrieve: input => retrieveInventory({ artifactReader: artifacts, ...input }),
+    retrieve: async input => retrieveInventory({
+      artifactReader: artifacts,
+      inventory: await governance.projectedInventory(),
+      ...input,
+    }),
     persistFeedback: input => appendFeedback(feedbackRoot, input),
     persistActivity: governance.journal.append,
   })
@@ -215,7 +219,7 @@ async function readAll(context) {
     ...(selectedPartition ? { partitionRoot: selectedPartition } : {}),
   })))
   const [artifacts, evalInventory, syncRuns, rawFeedback, reviewCenter] = await Promise.all([
-    context.artifacts.inventory(), readOptionalEvalInventory(context), context.registry.list(), readFeedback(context.feedbackRoot), context.reviewCenter(),
+    context.projectedInventory(), readOptionalEvalInventory(context), context.registry.list(), readFeedback(context.feedbackRoot), context.reviewCenter(),
   ])
   const feedback = await feedbackWithCurrentDigests(context, rawFeedback)
   return { releases, artifacts, evalInventory, syncRuns, feedback, reviewCenter, roots: context.roots }
@@ -245,7 +249,7 @@ async function apiRoute(request, response, url, context) {
     const [release] = matches
     return json(response, 200, release)
   }
-  if (request.method === 'GET' && url.pathname === '/api/artifacts') return json(response, 200, { artifacts: (await context.artifacts.inventory()).map(publicArtifact) })
+  if (request.method === 'GET' && url.pathname === '/api/artifacts') return json(response, 200, { artifacts: (await context.projectedInventory()).map(publicArtifact) })
   if (request.method === 'GET' && url.pathname === '/api/golden-plans') return json(response, 200, await context.goldens.list())
   if (request.method === 'GET' && parts[1] === 'golden-plans' && parts.length === 3) return json(response, 200, goldenDetailWithReferences(await context.goldens.get(parts[2])))
   if (request.method === 'GET' && parts[1] === 'artifacts' && parts.at(-1) === 'preview') {
@@ -333,7 +337,12 @@ async function mutationRoute(request, response, url, parts, context) {
   }
   if (url.pathname === '/api/retrieval-lab') {
     if (!exactKeys(body, ['query', 'limit']) || !body.query) throw new Error('Retrieval accepts only query and limit')
-    return json(response, 200, await retrieveInventory({ artifactReader: context.artifacts, query: body.query, limit: body.limit ?? 5 }))
+    return json(response, 200, await retrieveInventory({
+      artifactReader: context.artifacts,
+      inventory: await context.projectedInventory(),
+      query: body.query,
+      limit: body.limit ?? 5,
+    }))
   }
   if (url.pathname === '/api/retrieval-feedback') {
     let result

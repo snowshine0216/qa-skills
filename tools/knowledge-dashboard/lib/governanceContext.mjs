@@ -12,6 +12,7 @@ import { createReviewReservationStore } from './reviewReservationStore.mjs'
 import { createReviewTransitionService } from './reviewTransitionService.mjs'
 import { createDraftPromotion } from './draftPromotion.mjs'
 import { createReviewCenterReader } from './reviewCenterReader.mjs'
+import { projectInventory } from './projectedInventory.mjs'
 
 const syncEventType = event => {
   if (event.type === 'run-created') return 'sync.started'
@@ -33,6 +34,8 @@ const inventoryWithDigests = async artifactReader => {
   const byArtifactId = new Map(digests)
   return inventory.map(artifact => ({ ...artifact, digest: byArtifactId.get(artifact.artifact_id) }))
 }
+const readProjection = reviewStatePath => readFile(reviewStatePath, 'utf8').then(JSON.parse)
+  .catch(error => error.code === 'ENOENT' ? { records: [] } : Promise.reject(error))
 
 export async function createGovernanceContext({ roots, artifactReader }) {
   const journal = createJourneyJournal(join(roots.stateRoot, 'journal'))
@@ -53,14 +56,17 @@ export async function createGovernanceContext({ roots, artifactReader }) {
   const transitions = createReviewTransitionService({ artifactReader, journal, projection: rebuild, reservations })
   const promotions = createDraftPromotion({ artifactReader, journal, reservations, roots, projection: rebuild })
   const reviewRoots = Object.freeze({ ...roots, reviewStateRoot: join(roots.stateRoot, 'review-state') })
+  const projectedInventory = async () => {
+    const [artifacts, stored] = await Promise.all([inventoryWithDigests(artifactReader), readProjection(reviewStatePath)])
+    return projectInventory(artifacts, stored.records)
+  }
   const reviewCenter = async () => {
     const [artifacts, events, feedback, stored] = await Promise.all([
-      inventoryWithDigests(artifactReader), journal.read(), readFeedback(join(roots.stateRoot, 'feedback')),
-      readFile(reviewStatePath, 'utf8').then(JSON.parse).catch(error => error.code === 'ENOENT' ? { records: [] } : Promise.reject(error)),
+      projectedInventory(), journal.read(), readFeedback(join(roots.stateRoot, 'feedback')), readProjection(reviewStatePath),
     ])
     return createReviewCenterReader({ artifacts, reviewState: stored.records, feedback, journal: events, roots: reviewRoots })
   }
   // The dashboard exposes review state only. Consolidation is deliberately CLI-owned.
   const processing = Object.freeze({ stateRoot: roots.stateRoot, reviewStatePath })
-  return { journal, glossary, bundles, decisions, transitions, promotions, reservations, processing, reviewCenter, rebuildReviewState: rebuild, syncJournal: syncJournal(journal) }
+  return { journal, glossary, bundles, decisions, transitions, promotions, reservations, processing, projectedInventory, reviewCenter, rebuildReviewState: rebuild, syncJournal: syncJournal(journal) }
 }

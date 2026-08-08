@@ -195,7 +195,7 @@ describe('knowledge dashboard API', () => {
       const preview = await fixtureJson('/api/artifacts/review%3Aone/preview')
       const review = await fixtureJson('/api/artifacts/review%3Aone/reviews', {
         method: 'POST', headers, body: JSON.stringify({
-          action: 'request-changes', actor: 'qa-owner', comment: 'Clarify source scope.',
+          action: 'request-changes', actor: 'qa-owner', comment: 'Correct the source.',
           expected_digest: preview.body.digest, expected_status: preview.body.status, request_id: 'review-center-route',
         }),
       })
@@ -211,6 +211,9 @@ describe('knowledge dashboard API', () => {
 
       expect(review.response.status).toBe(201)
       expect(feedback.response.status).toBe(201)
+      expect((await fixtureJson('/api/artifacts')).body.artifacts.find(row => row.artifact_id === 'review:one')).toMatchObject({
+        status: 'changes-requested', searchable: false, latest_reason: 'Correct the source.',
+      })
       expect(center.response.status).toBe(200)
       expect(center.body).toMatchObject({
         queue: [expect.objectContaining({ artifact_id: 'review:one', visible_status: 'Changes requested', current: true })],
