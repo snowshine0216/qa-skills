@@ -22,10 +22,18 @@ describe('projected inventory', () => {
   })
 
   it('does not overlay an old digest', () => {
-    const [result] = projectInventory([draft], [{
+    const artifact = { ...draft, evidence_refs: ['artifact:receipt'] }
+    const [result] = projectInventory([artifact], [{
       artifact_id: 'draft:one', artifact_digest: 'sha256:old', projected_status: 'rejected',
     }])
 
-    expect(result).toMatchObject({ status: 'draft', searchable: true })
+    expect(result).toMatchObject({ status: 'draft', searchable: true, evidence_refs: ['artifact:receipt'] })
+  })
+
+  it('preserves artifact evidence without a review projection', () => {
+    const artifact = { ...draft, evidence_refs: ['artifact:receipt'] }
+    const [result] = projectInventory([artifact])
+
+    expect(result).toMatchObject({ evidence_refs: ['artifact:receipt'] })
   })
 })
