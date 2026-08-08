@@ -1,3 +1,16 @@
+## [0.16.42.0] - 2026-08-08
+
+### Changed
+
+- **Filename-first knowledge identity.** Inventory and every Review Center view now lead with the source filename while retaining semantic titles, stable IDs, digests, and exact paths for search and audit.
+- **Complete Inventory lifecycle controls.** Inventory filters, counts, tones, reasons, summaries, and retrieval use the same exact-digest seven-status projection as Review Center.
+
+### Fixed
+
+- **Responsive Review Center containment.** Production-length identities and confirmation metadata wrap without overlapping status, evidence, actions, or Close controls across desktop, tablet, and mobile layouts.
+- **Fail-closed review evidence.** Missing projections rebuild under exclusive journal access, malformed schemas, digests, duplicates, previews, and processing snapshots propagate contextual failures, and source plus review evidence receipts are preserved.
+- **Commit-bound layout verification.** Browser, accessibility, geometry, snapshot, and receipt gates now reject clipped paths, unusable mobile controls, stale fixtures, incomplete evidence, and mismatched release artifacts.
+
 ## [0.16.41.1] - 2026-08-08
 
 ### Fixed
