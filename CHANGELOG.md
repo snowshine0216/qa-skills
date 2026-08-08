@@ -1,3 +1,13 @@
+## [0.16.42.2] - 2026-08-08
+
+### Changed
+
+- **Frozen-evidence backtest model policy.** Phase 4a, Phase 4b, and iterative Phase 5 refactoring now use Terra medium while review and final quality refactoring remain on Sol high, with mirrored and generated agent profiles kept in sync.
+
+### Docs
+
+- **Stage 1 campaign contract.** Added the non-executable three-case `cutoff_clean`/`design_shadow` command skeleton and explicit stop boundary before frozen-evidence implementation.
+
 ## [0.16.42.1] - 2026-08-08
 
 ### Docs
