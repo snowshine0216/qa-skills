@@ -499,12 +499,12 @@ The browser fixture exposes one artifact for each visible status, one stale prio
 
 ## Final release checklist
 
-- [ ] Every stage is merged into `codex/knowledge-inventory-review-design` with its automated and eyeball evidence reviewed.
-- [ ] `npx vitest run tools/knowledge-dashboard/test skills/strategy-knowledge/scripts/test` passes.
-- [ ] `npm test` passes all four gates and `git diff --check` is clean.
-- [ ] Playwright Review Center flows and the full design matrix pass with no retry-only success.
-- [ ] axe/a11y evidence reports zero violations and proves focus, live regions, banner Close controls, and 44-by-44 targets.
-- [ ] `knowledge/staging/*.json` byte comparison proves review and processing did not mutate immutable evidence.
-- [ ] Processing manifests and promotion reservations are retained under the canonical state root and are recoverable after interruption.
-- [ ] README, SKILL, review reference, and the handoff describe the final operator workflow and authoritative paths.
-- [ ] No secrets, webhook URLs, or unrelated generated output are committed.
+- [x] Every stage is merged into `codex/knowledge-inventory-review-design` with its automated and eyeball evidence reviewed.
+- [x] `npx vitest run tools/knowledge-dashboard/test skills/strategy-knowledge/scripts/test` passes.
+- [x] `npm test` passes all four gates and `git diff --check` is clean.
+- [x] Playwright Review Center flows and the full design matrix pass with no retry-only success.
+- [x] axe/a11y evidence reports zero violations and proves focus, live regions, banner Close controls, and 44-by-44 targets.
+- [x] `knowledge/staging/*.json` byte comparison proves review and processing did not mutate immutable evidence.
+- [x] Processing manifests and promotion reservations are retained under the canonical state root and are recoverable after interruption.
+- [x] README, SKILL, review reference, and the handoff describe the final operator workflow and authoritative paths.
+- [x] No secrets, webhook URLs, or unrelated generated output are committed.

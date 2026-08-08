@@ -9,6 +9,7 @@ Deliver a durable knowledge-inventory review workflow with mandatory comments, a
 - Branch: `codex/knowledge-inventory-review-design`
 - PR: none; the branch has no upstream.
 - Design commit: `36c918a3` (`docs: design knowledge inventory review center`)
+- Final implementation commits run through `23560e56`; the completion-record commit is the current branch head.
 
 ## Environment & ports
 
@@ -40,22 +41,26 @@ Deliver a durable knowledge-inventory review workflow with mandatory comments, a
 - [x] Completed the focused A5 gate across 152 files and 1,172 tests, then the fresh full repository gate: 1,600 Vitest files passed with 1 skipped; 18,922 tests passed with 12 skipped; isolation passed; Bats passed 153/153; cleanup passed 13/13.
 - [x] Performed final headed Playwright CLI verification of Approve from disabled confirmation through durable success and Decision history, then visually inspected paired mobile dark/light screenshots at 390x844. The session had zero console errors and no failed observed API requests.
 - [x] Documented the final operator workflow in `tools/knowledge-dashboard/README.md`, `skills/strategy-knowledge/SKILL.md`, and `skills/strategy-knowledge/references/review-and-promotion.md`.
+- [x] Closed every Critical, Important, and Minor whole-branch review finding. The final fix wave landed in `caab1703`; the two load-bearing re-review findings were resolved by `f3a786cb`, and the schema-v2 bundle path was corrected by `568a16df`. Independent scoped re-reviews reported zero Critical or Important findings.
+- [x] Corrected the final matrix without weakening production thresholds: `4b49aa24` aligned oracle contracts, `18106bd1` made the mobile WebKit scroll assertion honor browser clamping, and `23560e56` added a real server-idle barrier for evaluation replay fixture cleanup. Each correction received a clean independent spec and quality review.
+- [x] Re-ran the complete design-parity matrix at the final implementation head: 783/783 passed in 7.6 minutes with zero retries or failures. The focused Review Center suite passed 9/9.
+- [x] Refreshed canonical accessibility evidence across 78 states with zero violations, zero overflow, zero undersized targets, and valid focus/live-region interactions. Refreshed focused unit evidence passed 388/388 suites and 1,246/1,246 tests.
+- [x] Re-ran the full repository gate after all implementation fixes: 1,604 Vitest files passed with 1 skipped; 18,994 tests passed with 12 skipped; isolation passed; Bats passed 153/153; cleanup passed 13/13; `git diff --check` passed.
 
 ## Remaining (ordered)
 
-- [ ] Complete the scoped Task 6 review from base `c525dab0`, including any required fix/re-review loop.
-- [ ] Complete the most-capable-model whole-branch review from base `454e84c8`, explicitly triaging the deferred Task 1/4/5 minors and parked Stage 5 review-capacity item.
-- [ ] Run fresh completion verification after review fixes, then use `superpowers:finishing-a-development-branch` for the integration choice.
+- [ ] Select an integration option through `superpowers:finishing-a-development-branch`. Do not push, merge, create a PR, or remove the worktree before that choice.
 
 ## Verification
 
 - `npx playwright test tools/knowledge-dashboard/test/browser/reviewCenter.browser.test.mjs --workers=1`
 - `npx playwright test tools/knowledge-dashboard/test/browser/designParity.browser.test.mjs --workers=1`
-- `node tools/knowledge-dashboard/test/run-a11y.mjs --main-evidence output/playwright/knowledge-review-center/stage-6/a11y.json`
-- `node tools/knowledge-dashboard/test/verifyReviewCenterEvidence.mjs --root output/playwright/knowledge-review-center/stage-6`
-- `npx vitest run tools/knowledge-dashboard/test skills/strategy-knowledge/scripts/test && git diff --check && npm test`
+- `node tools/knowledge-dashboard/test/run-a11y.mjs --output /Users/xuyin/Documents/Repository/qa-skills/output/playwright/knowledge-review-center/stage-6/a11y.json`
+- `node tools/knowledge-dashboard/test/verifyReviewCenterEvidence.mjs --root /Users/xuyin/Documents/Repository/qa-skills/output/playwright/knowledge-review-center/stage-6 --commit <final-head>`
+- `npx vitest run tools/knowledge-dashboard/test skills/strategy-knowledge/scripts/test --maxWorkers=1 --reporter=json --outputFile=/Users/xuyin/Documents/Repository/qa-skills/output/playwright/knowledge-review-center/stage-6/unit-results.json`
+- `git diff --check && npm test`
 
-Latest results: 783/783 responsive browser checks, 9/9 focused Review Center browser checks, 17/17 verifier checks, 1,172/1,172 focused A5 tests, and 18,922/18,922 executed full-suite tests passed. `git diff --check` passed.
+Latest results: 783/783 responsive browser checks, 9/9 focused Review Center browser checks, 78/78 accessibility states, 1,246/1,246 focused unit tests, and 18,994/18,994 executed full-suite tests passed. Isolation, Bats 153/153, cleanup 13/13, and `git diff --check` passed.
 
 ## Evidence
 
@@ -63,6 +68,7 @@ Latest results: 783/783 responsive browser checks, 9/9 focused Review Center bro
 - Accessibility report: `/Users/xuyin/Documents/Repository/qa-skills/output/playwright/knowledge-review-center/stage-6/a11y.json`
 - Browser diagnostics: `/Users/xuyin/Documents/Repository/qa-skills/output/playwright/knowledge-review-center/stage-6/console.txt` and `failed-requests.json`
 - Responsive screenshots and visually inspected contact sheets: `/Users/xuyin/Documents/Repository/qa-skills/output/playwright/knowledge-review-center/stage-6/contact-sheets/`
+- Commit-bound evidence receipt: `/Users/xuyin/Documents/Repository/qa-skills/output/playwright/knowledge-review-center/stage-6/verification-receipt.json`; its `commit`, `evidence_manifest.digest`, and `receipt_digest` fields identify the final head and exact 15-file evidence set.
 - Manual headed dark/light evidence: `/Users/xuyin/.codex/worktrees/ac54/qa-skills/output/playwright/knowledge-review-center/stage-6/manual-cli/.playwright-cli/`
 
 ## Gotchas & landmines
@@ -80,8 +86,6 @@ Latest results: 783/783 responsive browser checks, 9/9 focused Review Center bro
 - The currently running port-4319 service is serving the main checkout and shows an existing degraded-data warning for evaluation promotions. Do not mistake that known warning or its code root for evidence from future branch changes.
 - The example Published artifact exists at `knowledge/domain/library-dashboard-text-hyperlink.md`; do not use the separate `/Users/xuyin/.codex/worktrees/699f/...` checkout as an authoritative write target.
 
-## Next command to run
+## Next step
 
-```bash
-bash /Users/xuyin/.codex/plugins/cache/superpowers-dev/superpowers/6.2.0/skills/subagent-driven-development/scripts/review-package docs/superpowers/plans/2026-08-07-knowledge-inventory-review-center.md c525dab04907ed3d30a561838788f3a1a5f9df92 HEAD
-```
+Present the exact `superpowers:finishing-a-development-branch` integration menu and wait for the user's choice.
