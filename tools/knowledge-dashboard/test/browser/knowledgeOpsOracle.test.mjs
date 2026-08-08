@@ -30,6 +30,15 @@ describe('knowledge operations oracle server', () => {
 
     expect(response.status).toBe(404)
   })
+
+  test('keeps the matrix shell and Help controls on the 44px accessibility target', async () => {
+    oracle = await startKnowledgeOpsOracle()
+    const body = await (await fetch(oracle.url)).text()
+
+    expect(body).toContain('.ko-topbar {\n  display: flex;\n  min-height: 66px;')
+    expect(body).toContain('.ko-button {\n  min-height: 44px;\n  padding: 9px 13px;')
+    expect(body).toContain('.ko-icon-button { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; }')
+  })
 })
 
 const artifact = overrides => ({

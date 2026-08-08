@@ -413,23 +413,23 @@ const confirmUniversalAction = async (page, name, comment) => {
 test('PW-FEED-INV-001 exposes the same feedback form across artifact statuses', async ({ page }) => {
   await openProduction(page)
   const cases = [
-    ['Save As preserves', false],
-    ['Advanced Sort', true],
-    ['Session timeout', false],
-    ['Snapshot subscription', false],
+    ['Save As preserves', []],
+    ['Advanced Sort', ['Approve', 'Request changes', 'Reject']],
+    ['Session timeout', ['Promote', 'Request changes', 'Reject']],
+    ['Snapshot subscription', []],
   ]
-  for (const [title, governable] of cases) {
+  for (const [title, expectedActions] of cases) {
     await page.locator('.inventory-row').filter({ hasText: title }).click()
     await page.getByRole('tab', { name: 'Review & feedback' }).click()
     await expect(page.getByRole('button', { name: 'Record feedback' })).toBeVisible()
-    await expect(page.getByRole('button', { name: /Approve|Request changes|Reject/ })).toHaveCount(governable ? 3 : 0)
+    await expect(page.getByRole('button', { name: /Approve|Promote|Request changes|Reject/ })).toHaveText(expectedActions)
     await page.keyboard.press('Escape')
   }
   await page.getByRole('checkbox', { name: 'Include system files' }).check()
   await page.locator('.system-row').first().click()
   await page.getByRole('tab', { name: 'Review & feedback' }).click()
   await expect(page.getByRole('button', { name: 'Record feedback' })).toBeVisible()
-  await expect(page.getByRole('button', { name: /Approve|Request changes|Reject/ })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /Approve|Promote|Request changes|Reject/ })).toHaveCount(0)
 })
 
 test('PW-FEED-INV-002 records feedback without changing the displayed status', async ({ page }) => {
