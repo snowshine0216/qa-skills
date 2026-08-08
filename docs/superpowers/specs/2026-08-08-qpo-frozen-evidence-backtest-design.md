@@ -1,6 +1,6 @@
 # QPO Frozen-Evidence Golden Backtest Design
 
-**Status:** Draft for user review
+**Status:** Approved for implementation planning
 **Date:** 2026-08-08
 **Cohort:** BCVE-6124, BCFR-4963, BCED-5432
 **Supersedes for execution:** the four-case execution assumptions in `skills/qa-plan-orchestrator/benchmarks/plan-quality/cases.json`; the Golden source-correctness work and its evidence remain valid.
@@ -73,7 +73,7 @@ Each frozen page record must contain page ID, page version, title, capture times
 
 ### Figma captures
 
-The authenticated in-app-browser capture completed at `2026-08-08T13:13:32+08:00` and is currently stored under:
+An authenticated in-app-browser capture completed at `2026-08-08T13:13:32+08:00` and was locally hash-verified, but its gitignored bytes are no longer present in this worktree. Stage 4 must recapture the same six BCVE-6124 views and two BCED-5432 views under:
 
 ```text
 output/playwright/plan-quality/figma/
@@ -90,7 +90,7 @@ output/playwright/plan-quality/figma/
     └── design.png
 ```
 
-The capture manifest records source URLs, observed page/frame names, Figma node IDs, file paths, and SHA-256 digests. Preparation must copy or ingest these bytes into the frozen campaign input root, regenerate a QPO schema-v2 local-frame manifest, and then build the existing hash-bound Figma provenance fixture. The original raw capture and its digest manifest remain the source record.
+The new capture manifest must record source URLs, observed page/frame names, Figma node IDs, file paths, and SHA-256 digests. Preparation must copy or ingest the recaptured bytes into the frozen campaign input root, regenerate a QPO schema-v2 local-frame manifest, and then build the existing hash-bound Figma provenance fixture. Input locking fails when any required recapture or digest is absent.
 
 ### GitHub pull requests
 
@@ -159,7 +159,7 @@ bash skills/qa-plan-orchestrator/scripts/run.sh <KEY> \
 
 - the manifest feature key, lane, trial, and `as_of` must match the CLI request;
 - every declared file digest is verified before Phase 0;
-- live retrieval flags are rejected when they would conflict with the manifest;
+- live retrieval flags are rejected when they would conflict with the manifest; frozen mode specifically rejects both `--with-sibling-plans` and an inherited `FQPO_ENABLE_SIBLING_PLANS` value that would enable sibling retrieval;
 - retrieval adapters fail closed if a required frozen artifact is absent;
 - all normal QPO prompts, agents, validators, attempt ceilings, resume behavior, and phase transitions remain active;
 - `task.json`, `run.json`, trace rows, and the final plan metadata record the frozen manifest digest and lane;
@@ -253,7 +253,7 @@ npm run eval:plan-quality -- verify --campaign golden-backtest-v1 --inputs-only
 
 # Run one explicitly selected feature/lane/trial through ordinary QPO.
 npm run eval:plan-quality -- run --campaign golden-backtest-v1 \
-  --case BCVE-6124 --lane cutoff_clean --trial 1
+  --case BCVE-6124 --lane cutoff_clean --trial 1 --attempt 1
 
 # Resume one explicit attempt; bare resume is invalid.
 npm run eval:plan-quality -- resume --campaign golden-backtest-v1 \
@@ -261,13 +261,13 @@ npm run eval:plan-quality -- resume --campaign golden-backtest-v1 \
 
 # Evaluate a completed trial; exact checks always precede judges.
 npm run eval:plan-quality -- evaluate --campaign golden-backtest-v1 \
-  --case BCVE-6124 --lane cutoff_clean --trial 1
+  --case BCVE-6124 --lane cutoff_clean --trial 1 --attempt 1
 
 # Reconcile only after the required trials/judges are complete.
 npm run eval:plan-quality -- report --campaign golden-backtest-v1
 ```
 
-There is deliberately no default command that starts every feature and every trial. `run` requires an explicit case, lane, and trial. This is the session-boundary safety mechanism.
+There is deliberately no default command that starts every feature and every trial. Trial-scoped `run`, `resume`, `evaluate`, and `verify` require an explicit case, lane, trial, and attempt; ambiguous attempt selection is invalid. This is the session-boundary safety mechanism.
 
 ## Output Structure
 
@@ -292,7 +292,7 @@ output/plan-quality/golden-backtest-v1/
 ├── events.jsonl
 ├── leases/
 ├── workspaces/
-│   └── <KEY>/<LANE>/trial-<N>/attempt-<N>/
+│   └── <KEY>/<LANE>/trial-<N>/attempt-<A>/
 │       ├── generator/    # disposable QPO code + frozen inputs; no answer sets
 │       └── evaluator/    # separate post-generation comparison workspace
 ├── frozen-inputs/
@@ -319,7 +319,7 @@ output/plan-quality/golden-backtest-v1/
 │   ├── BCFR-4963/
 │   └── BCED-5432/
 ├── trials/
-│   └── <KEY>/<LANE>/trial-<N>/
+│   └── <KEY>/<LANE>/trial-<N>/attempt-<A>/
 │       ├── qpo-run-ref.json
 │       ├── orchestrator-receipt.json
 │       ├── dispatch-receipts/
@@ -328,13 +328,13 @@ output/plan-quality/golden-backtest-v1/
 │       ├── knowledge-workspace-diff/
 │       └── status.json
 ├── semantic-judges/
-│   └── <KEY>/<LANE>/trial-<N>/
+│   └── <KEY>/<LANE>/trial-<N>/attempt-<A>/
 │       ├── generated-vs-golden/run-1/
 │       ├── generated-vs-golden/run-2/
 │       ├── generated-vs-defects/run-1/
 │       └── generated-vs-defects/run-2/
 ├── reconciliation/
-│   └── <KEY>/<LANE>/trial-<N>.json
+│   └── <KEY>/<LANE>/trial-<N>/attempt-<A>.json
 └── reports/
     ├── preliminary.md
     ├── preliminary.json
@@ -355,7 +355,7 @@ skills/qa-plan-orchestrator/benchmarks/plan-quality/
 └── reports/
 ```
 
-The campaign lock records the external output root and every digest so local raw inputs remain auditable without committing secrets or uncontrolled binary volume.
+The campaign lock records the external output root and every digest so local raw inputs remain auditable without committing secrets or uncontrolled binary volume. Every mutable or archived trial artifact path includes both trial and attempt; a later attempt can never reuse or overwrite an earlier attempt's workspace, receipts, exact checks, judge archives, or reconciliation.
 
 ## Exact and Semantic Evaluation
 

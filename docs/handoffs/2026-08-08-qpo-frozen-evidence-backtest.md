@@ -4,23 +4,29 @@
 
 Build a staged, resumable, frozen-evidence Golden backtest for QPO across BCVE-6124, BCFR-4963, and BCED-5432. Measured runs must follow the ordinary QPO workflow, substitute only retrieval with locked evidence, keep answer keys outside generator workspaces, and evaluate generated plans against human Golden plans and dedicated post-cutoff defect evidence.
 
-The revised design draft is [QPO Frozen-Evidence Golden Backtest Design](../superpowers/specs/2026-08-08-qpo-frozen-evidence-backtest-design.md). It now incorporates the cutoff-valid GitHub PR catalog and removes sibling-plan capture/replay work because QPO already defaults that source off. It is awaiting user review.
+The revised [QPO Frozen-Evidence Golden Backtest Design](../superpowers/specs/2026-08-08-qpo-frozen-evidence-backtest-design.md) and detailed nine-stage [implementation plan](../superpowers/plans/2026-08-08-qpo-frozen-evidence-backtest.md) are user-approved. Stage 1 is authorized for implementation in a fresh session; no later stage is authorized by this approval.
 
 ## Stage status
 
 - Design: `docs/superpowers/specs/2026-08-08-qpo-frozen-evidence-backtest-design.md`
+- Stage 1 SDD plan: `docs/superpowers/plans/2026-08-08-qpo-frozen-evidence-backtest-stage-1.md`
 - Completed design draft v1: commit `9b3b2437` (`docs: design frozen-evidence QPO backtest`)
-- Review state: revised after v1; awaiting user approval; do not treat the revision as approved yet
-- Next: **User review — cutoff-valid GitHub PR evidence and disabled sibling retrieval**
-  - Milestone now present in the draft: "The frozen catalog searches every cutoff-valid non-defect Jira ticket, includes only eligible PR evidence, and excludes defect-fix and mixed-key PRs with an auditable ledger; no sibling-plan implementation is added."
-- Remaining after that: incorporate user feedback, then write a detailed staged TDD implementation plan after explicit approval; no benchmark execution is authorized yet
+- Review state: design and implementation plan approved on 2026-08-08
+- Next: **Stage 1 — model policy and documentation skeleton** on `codex/golden-backtest-handoff-s1`
+  - Start in a fresh session and invoke `superpowers:subagent-driven-development` before implementation.
+  - Scope the SDD ledger and task brief to Stage 1 only; do not let continuous execution enter Stage 2.
+  - Explicitly dispatch Stage 1 mechanical implementation on `gpt-5.6-terra` at low reasoning, task review on `gpt-5.6-terra` at medium reasoning, and the final whole-stage review on `gpt-5.6-sol` at high reasoning.
+  - Use fresh implementer and reviewer subagents, the SDD review-package loop, and the plan-owned `.superpowers/sdd/` ledger; do not implement in the controller session.
+- Remaining after that: close Stage 1 with `stage-done`, merge its PR into `codex/golden-backtest-handoff`, refresh this handoff, and wait for the next stage decision. No benchmark execution is authorized yet.
 - Integration branch: `codex/golden-backtest-handoff` (worktree kept at `/Users/xuyin/.codex/worktrees/b1af/qa-skills`)
 
 ## Branch + PR
 
 - Branch: `codex/golden-backtest-handoff`
-- State: two commits ahead of `origin/main` at handoff time
+- State: four commits ahead of `origin/main` at plan-review time
 - Latest commits:
+  - `26ac8c9d` — Codex worktree snapshot containing the approved design revision
+  - `c63a5f4b` — handoff for the design-revision session
   - `9b3b2437` — frozen-evidence QPO backtest design draft
   - `1314e66d` — prior Golden backtest execution handoff
 - PR: none for this branch (`gh pr view` returned no pull request)
@@ -42,7 +48,7 @@ The revised design draft is [QPO Frozen-Evidence Golden Backtest Design](../supe
 - [x] Reduced the intended cohort to BCVE-6124, BCFR-4963, and BCED-5432; BCVE-6862 is excluded — evidence: design commit `9b3b2437`
 - [x] Recorded Jira-only `as_of`, current SE/Figma shadow evidence, frozen wiki/XF/deep/supplemental knowledge, strict QPO workflow preservation, per-trial isolation, model routing, CLI/output contracts, and cross-session stop points — evidence: design commit `9b3b2437`
 - [x] Independently reviewed the v1 design and corrected Phase 0/Phase 7 isolation, preparation ownership, parent-model attestation, and resume semantics before commit — evidence: committed design plus clean `git diff --check`
-- [x] Captured and locally hash-verified eight Figma screenshots for BCVE-6124 and BCED-5432 — evidence: `output/playwright/plan-quality/figma/capture-manifest.json`; six BCVE-6124 images and two BCED-5432 images matched their SHA-256 values
+- [x] Historically captured and locally hash-verified eight Figma screenshots for BCVE-6124 and BCED-5432; the gitignored bytes are no longer present in this worktree, so Stage 4 must recapture and hash-bind them before input locking.
 - [x] Confirmed the branch has no open PR — evidence: `gh pr view --json ...` returned `no pull requests found for branch "codex/golden-backtest-handoff"`
 - [x] Added a Jira-derived GitHub catalog contract that searches each retained non-defect ticket, persists zero-match rows, captures complete included PR evidence, and records all dispositions.
 - [x] Added a deterministic mixed-key rule: exclude the whole PR when any associated Jira key resolves to Defect/Bug; excluded content remains outside generator workspaces.
@@ -50,9 +56,13 @@ The revised design draft is [QPO Frozen-Evidence Golden Backtest Design](../supe
 
 ## Remaining (ordered)
 
-- [ ] Receive the user's review of the revised design and incorporate any requested changes. Do not invoke the detailed writing-plans workflow before explicit approval.
-- [ ] After approval, write the detailed staged TDD implementation plan using the repository plan template, including exact files, commands, blocking automated verification, eyeball checks, coverage maps, and the named cross-session stops.
-- [ ] Only after separate implementation and input-lock approvals: implement model changes, frozen retrieval/campaign CLI, Jira pagination, GitHub PR freezing, exact/semantic evaluation, and README/output documentation.
+- [x] Received user approval for the revised design.
+- [x] Wrote the detailed staged TDD implementation plan with exact files, commands, automated gates, eyeball evidence, coverage maps, and named stops.
+- [x] Received explicit approval of the implementation plan and authorization for Stage 1 in a fresh SDD session.
+- [ ] Implement and close Stage 1 only, using the explicit cheaper-model routing above.
+- [ ] Obtain the next stage decision before implementing frozen retrieval/campaign behavior or preparing live evidence.
+- [ ] Only after the later input-lock approval: run Jira pagination, GitHub PR freezing, or measured QPO trials.
+- [ ] Recapture the six BCVE-6124 and two BCED-5432 Figma frames during Stage 4; do not rely on the unavailable earlier `output/` bytes.
 - [ ] Do not start evidence preparation or any measured QPO trial in the design/plan session.
 
 ## Deviations
@@ -60,15 +70,15 @@ The revised design draft is [QPO Frozen-Evidence Golden Backtest Design](../supe
 - The original shipped benchmark contract had four cases; the user removed BCVE-6862 because it has no useful reference material.
 - The v1 frozen-evidence design included sibling-plan capture/replay. The user clarified that Phase 1 sibling plans are already disabled for this campaign, so those requirements must be removed rather than implemented.
 - The v1 design mentioned frozen GitHub evidence generically but did not define the ticket-to-PR eligibility rule. The user clarified that PRs must be fetched for valid retained Jira tickets while defect-fix PRs must be excluded.
-- The user requested a handoff immediately after these latest notes, so the design was not edited in this final session. The handoff preserves them as pending work instead of claiming completion.
+- The design and implementation plan were subsequently revised and approved; only Stage 1 is authorized for the next session.
 
 ## Awaiting human confirmation
 
-- Revised design review: the user still needs to approve the written design before the detailed implementation plan begins.
+- None for Stage 1. The approved conservative whole-PR mixed-key exclusion remains binding for Stage 2 and the later input-lock review.
 
 ## Gotchas & landmines
 
-- The revised design is uncommitted and awaiting review. Do not implement it or treat it as approved until the user confirms it.
+- The design and plan are approved, but this authorization covers Stage 1 only. Do not enter Stage 2 or collect live benchmark evidence without a new stage decision.
 - `as_of` applies to Jira tickets only. GitHub PR eligibility is inherited from the cutoff-valid Jira allowlist; do not independently time-filter PRs by merge or creation date unless the revised design explicitly adds such a rule.
 - Excluding post-cutoff Jira defects is not sufficient: PRs whose purpose is fixing Defect/Bug tickets must also be absent from generator-visible GitHub evidence.
 - Keep an auditable exclusion ledger. An empty PR set without searched Jira keys, query sources, and exclusion reasons is not valid frozen evidence.
@@ -76,11 +86,11 @@ The revised design draft is [QPO Frozen-Evidence Golden Backtest Design](../supe
 - Candidate Goldens and dedicated defect reports are evaluator-only answer sets. They must be physically absent from every measured generator workspace and parent/child generator session context.
 - Current SE Design pages and Figma captures are retrospective `design_shadow` evidence only. Jira is the only evidence family governed by historical `as_of`.
 - QPO Phase 0 catalog mutation and Phase 7 knowledge injection must still run normally inside each disposable trial-local knowledge clone; isolation, not a special bypass, prevents cross-trial contamination.
-- Raw Figma captures live under gitignored `output/` and will not survive worktree deletion. Ingest/copy and hash-bind them during the later input-freeze stage before deleting this worktree.
-- No full test suite or live QPO command has been run for this design-only workstream.
+- The earlier raw Figma captures were gitignored and are no longer available in this worktree. Stage 4 must recapture them, then ingest/copy and hash-bind them before locking inputs.
+- The full repository suite passed during PR shipping on 2026-08-08. No live QPO command has been run for this design-only workstream.
 
-## Next command to run
+## Paste-ready next-session task
 
-```bash
-git diff -- docs/superpowers/specs/2026-08-08-qpo-frozen-evidence-backtest-design.md docs/handoffs/2026-08-08-qpo-frozen-evidence-backtest.md
+```text
+Continue the approved QPO frozen-evidence backtest from docs/handoffs/2026-08-08-qpo-frozen-evidence-backtest.md. Execute only Task 1 from docs/superpowers/plans/2026-08-08-qpo-frozen-evidence-backtest-stage-1.md in a fresh branch/worktree named codex/golden-backtest-handoff-s1. Invoke superpowers:subagent-driven-development before implementation, run its sdd-workspace and task-brief scripts against that Stage 1 plan, and maintain its progress ledger. Explicitly use gpt-5.6-terra with low reasoning for mechanical implementation and gpt-5.6-terra with medium reasoning for task review; use gpt-5.6-sol with high reasoning only for the final whole-stage review. Follow TDD, the review/fix loop, and verification exactly. Then use stage-done to open/merge the Stage 1 PR into codex/golden-backtest-handoff, refresh this handoff, and stop before Stage 2. Do not prepare live evidence or run measured QPO trials.
 ```
