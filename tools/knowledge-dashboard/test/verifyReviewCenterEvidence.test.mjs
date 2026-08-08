@@ -15,6 +15,9 @@ const completeA11y = () => {
   const viewports = ['desktop', 'tablet', 'mobile']
   const themes = ['dark', 'light']
   const actionProof = Object.freeze({ initial_textarea_focus: true, reverse_wrap: true, forward_wrap: true, close_returns_to_trigger: true })
+  const geometry = viewports.flatMap(viewport => themes.map(theme => ({
+    viewport, theme, row_containment_valid: true, dialog_layout_valid: true, heading_close_overlap_px: 0,
+  })))
   const states = ['Inventory', 'Review Center', 'Sync', 'Evaluations', 'Golden Plans', 'Retrieval lab', 'Glossary', 'Activity', 'Artifact detail', 'Review action', 'Evaluation detail', 'Golden Plan detail', 'Golden exact component']
   return {
     schema_version: 6,
@@ -28,6 +31,7 @@ const completeA11y = () => {
       success: { initial_status_region_count: 0, status_region_count: 1, meaningful_dynamic_announcements: 1, banner_close_focused: true, keyboard_banner_close: true },
     },
     interaction_valid: true,
+    review_center_geometry: geometry,
     valid: true,
     results: viewports.flatMap(viewport => themes.flatMap(theme => states.map(state => ({
       viewport, theme, state, violations: [], serious_or_critical: [], horizontal_overflow_px: 0, targets: [{ selector: '[data-primary-target]', width: 44, height: 44, valid: true }],
@@ -75,6 +79,14 @@ const verify = (root, options = {}) => verifyReviewCenterEvidence(root, { commit
 afterEach(() => roots.splice(0).forEach(root => rmSync(root, { recursive: true, force: true })))
 
 describe('verifyReviewCenterEvidence', () => {
+  it('maps browser proofs only to the canonical release browser result source', () => {
+    const sources = reviewCenterAcceptanceEvidence
+      .flatMap(item => (Array.isArray(item.proof) ? item.proof : [item.proof]))
+      .map(proof => proof.source_file)
+      .filter(sourceFile => sourceFile?.endsWith('.browser.test.mjs'))
+    expect(new Set(sources)).toEqual(new Set(['tools/knowledge-dashboard/test/browser/reviewCenter.browser.test.mjs']))
+  })
+
   it('accepts a complete exact map', async () => {
     const root = freshRoot()
     writeFixture(root)
@@ -99,6 +111,23 @@ describe('verifyReviewCenterEvidence', () => {
     report.total_violations = 1
     writeFileSync(join(root, 'a11y.json'), JSON.stringify(report))
     await expect(verify(root)).resolves.toMatchObject({ ok: false, errors: expect.arrayContaining([expect.stringContaining('a11y evidence')]) })
+  })
+
+  it('rejects row overflow and dialog collision accessibility evidence', async () => {
+    const root = freshRoot(); writeFixture(root)
+    const report = completeA11y()
+    report.review_center_geometry[1] = {
+      ...report.review_center_geometry[1],
+      row_containment_valid: false,
+      dialog_layout_valid: false,
+      heading_close_overlap_px: 4,
+    }
+    writeFileSync(join(root, 'a11y.json'), JSON.stringify(report))
+
+    await expect(verify(root)).resolves.toMatchObject({
+      ok: false,
+      errors: expect.arrayContaining([expect.stringContaining('a11y evidence')]),
+    })
   })
 
   it('maps Approve to durable transition and the immutable-staging processor proof', () => {
@@ -156,6 +185,57 @@ describe('verifyReviewCenterEvidence', () => {
     await expect(verify(root)).resolves.toMatchObject({
       ok: false, errors: expect.arrayContaining([expect.stringContaining('verification receipt')]),
     })
+  })
+
+  it('reports the exact JSON path and parse failure for corrupt evidence', async () => {
+    const root = freshRoot()
+    writeFixture(root)
+    const path = join(root, 'results.json')
+    writeFileSync(path, '{not json')
+
+    const result = await verify(root)
+
+    expect(result).toMatchObject({ ok: false })
+    expect(result.errors).toEqual(expect.arrayContaining([
+      expect.stringMatching(new RegExp(`results\\.json.*(?:Expected|Unexpected)|(?:Expected|Unexpected).*results\\.json`)),
+    ]))
+    expect(result.errors.some(error => error.includes(path))).toBe(true)
+  })
+
+  it('reports the exact directory path and filesystem failure for absent contact sheets', async () => {
+    const root = freshRoot()
+    writeFixture(root)
+    const path = join(root, 'contact-sheets')
+    rmSync(path, { recursive: true, force: true })
+
+    const result = await verify(root)
+
+    expect(result).toMatchObject({ ok: false })
+    expect(result.errors.some(error => error.includes(path) && /ENOENT|no such file/i.test(error))).toBe(true)
+  })
+
+  it('reports the exact JSON path and filesystem failure for missing evidence', async () => {
+    const root = freshRoot()
+    writeFixture(root)
+    const path = join(root, 'results.json')
+    unlinkSync(path)
+
+    const result = await verify(root)
+
+    expect(result).toMatchObject({ ok: false })
+    expect(result.errors.some(error => error.includes(path) && /ENOENT|no such file/i.test(error))).toBe(true)
+  })
+
+  it('reports the exact contact-sheet path and filesystem failure for a missing sheet', async () => {
+    const root = freshRoot()
+    writeFixture(root)
+    const path = join(root, 'contact-sheets', 'review-center-mobile-light.png')
+    unlinkSync(path)
+
+    const result = await verify(root)
+
+    expect(result).toMatchObject({ ok: false })
+    expect(result.errors.some(error => error.includes(path) && /ENOENT|no such file/i.test(error))).toBe(true)
   })
 
   ;[

@@ -3,12 +3,24 @@ import { readFile, readdir, stat } from 'node:fs/promises'
 import { isAbsolute, join, resolve } from 'node:path'
 import { resolveMainWorktreeRoot } from '../../../lib/env.mjs'
 import { reviewCenterAcceptanceEvidence } from './reviewCenterAcceptanceEvidence.mjs'
-import { reviewCenterInteractionValid } from './a11yValidation.mjs'
+import { reviewCenterGeometryValid, reviewCenterInteractionValid } from './a11yValidation.mjs'
 import { REVIEW_CENTER_EVIDENCE_PATHS, verifyVerificationReceipt } from './verificationReceipt.mjs'
 
 const requiredArtifacts = Object.freeze(['review-summary.md', 'acceptance-evidence.json', 'results.json', 'unit-results.json', 'verification-receipt.json', 'console.txt', 'failed-requests.json', 'a11y.json', 'review-center-queue.png', 'review-center-snapshot.txt'])
 const isNonemptyFile = async path => stat(path).then(item => item.isFile() && item.size > 0).catch(() => false)
 const readJson = async path => JSON.parse(await readFile(path, 'utf8'))
+const readFailure = ({ kind, path, cause }) => {
+  const code = cause?.code ? ` [${cause.code}]` : ''
+  const detail = cause instanceof Error ? cause.message : String(cause)
+  return `${kind} failed at ${path}${code}: ${detail}`
+}
+const captureRead = async ({ kind, path, read }) => {
+  try {
+    return { value: await read(path), error: null }
+  } catch (cause) {
+    return { value: null, error: readFailure({ kind, path, cause }) }
+  }
+}
 const sourceExists = async proof => {
   if (!proof.source_file) return true
   const roots = [resolveMainWorktreeRoot({ allowFallback: true }), process.cwd()]
@@ -92,6 +104,7 @@ const a11yEvidenceValid = report => {
     && requiredReviewCenterTargets
     && report.interaction_valid === true
     && reviewCenterInteractionValid(report.review_center_interactions)
+    && reviewCenterGeometryValid(report.review_center_geometry)
     && report.valid === true
 }
 
@@ -108,25 +121,54 @@ export const verifyReviewCenterEvidence = async (rootPath, { commit } = {}) => {
   const root = isAbsolute(rootPath)
     ? resolve(rootPath)
     : resolve(resolveMainWorktreeRoot({ allowFallback: true }), 'output', ...relativeParts)
-  const missing = []
-  for (const name of requiredArtifacts) {
-    if (!(await isNonemptyFile(join(root, name)))) missing.push(name)
-  }
-  if (missing.length) return { ok: false, errors: missing.map(name => `missing ${name}`) }
+  const requiredChecks = await Promise.all(requiredArtifacts.map(async name => ({
+    name, path: join(root, name), result: await captureRead({
+      kind: 'Required evidence stat', path: join(root, name), read: stat,
+    }),
+  })))
+  const missing = requiredChecks.filter(({ result }) => (
+    result.error || !result.value.isFile() || result.value.size === 0
+  ))
+  if (missing.length) return { ok: false, errors: missing.map(({ name, path, result }) => (
+    result.error ? `missing ${name}: ${result.error}` : `missing ${name}: expected a nonempty file at ${path}`
+  )) }
   const summary = await readFile(join(root, 'review-summary.md'), 'utf8')
-  const evidence = await readJson(join(root, 'acceptance-evidence.json')).catch(() => null)
-  const results = await readJson(join(root, 'results.json')).catch(() => null)
-  const unitResults = await readJson(join(root, 'unit-results.json')).catch(() => null)
-  const receipt = await readJson(join(root, 'verification-receipt.json')).catch(() => null)
-  const a11y = await readJson(join(root, 'a11y.json')).catch(() => null)
+  const jsonPaths = ['acceptance-evidence.json', 'results.json', 'unit-results.json', 'verification-receipt.json', 'a11y.json', 'failed-requests.json']
+  const jsonReads = await Promise.all(jsonPaths.map(name => captureRead({
+    kind: 'JSON evidence read', path: join(root, name), read: readJson,
+  })))
+  const [evidenceRead, resultsRead, unitResultsRead, receiptRead, a11yRead, failedRequestsRead] = jsonReads
+  const evidence = evidenceRead.value
+  const results = resultsRead.value
+  const unitResults = unitResultsRead.value
+  const receipt = receiptRead.value
+  const a11y = a11yRead.value
   const diagnostics = await readFile(join(root, 'console.txt'), 'utf8')
-  const failedRequests = await readJson(join(root, 'failed-requests.json')).catch(() => null)
-  const contactSheets = await readdir(join(root, 'contact-sheets')).catch(() => [])
-  const nonemptySheets = await Promise.all(contactSheets.map(name => isNonemptyFile(join(root, 'contact-sheets', name))))
-  const evidenceFiles = await Promise.all(REVIEW_CENTER_EVIDENCE_PATHS.map(async path => [path, await readFile(join(root, path))]))
-    .then(Object.fromEntries).catch(() => null)
+  const failedRequests = failedRequestsRead.value
+  const contactSheetRead = await captureRead({
+    kind: 'Contact-sheet directory read', path: join(root, 'contact-sheets'), read: readdir,
+  })
+  const contactSheets = contactSheetRead.value ?? []
+  const contactSheetStats = await Promise.all(contactSheets.map(async name => ({
+    name, result: await captureRead({
+      kind: 'Contact-sheet stat', path: join(root, 'contact-sheets', name), read: stat,
+    }),
+  })))
+  const nonemptySheets = contactSheetStats.map(({ result }) => (
+    !result.error && result.value.isFile() && result.value.size > 0
+  ))
+  const evidenceFileReads = await Promise.all(REVIEW_CENTER_EVIDENCE_PATHS.map(async path => ({
+    path, result: await captureRead({ kind: 'Evidence file read', path: join(root, path), read: readFile }),
+  })))
+  const evidenceFiles = evidenceFileReads.some(({ result }) => result.error)
+    ? null
+    : Object.fromEntries(evidenceFileReads.map(({ path, result }) => [path, result.value]))
   const unique = Array.isArray(evidence) ? [...new Set(evidence.map(item => item?.id))].sort((a, b) => a - b) : []
   const errors = [
+    ...jsonReads.flatMap(result => result.error ? [result.error] : []),
+    ...(contactSheetRead.error ? [contactSheetRead.error] : []),
+    ...contactSheetStats.flatMap(({ result }) => result.error ? [result.error] : []),
+    ...evidenceFileReads.flatMap(({ result }) => result.error ? [result.error] : []),
     ...(Array.isArray(evidence) ? await acceptanceErrors(root, summary, evidence, unitResults) : ['acceptance evidence must be valid JSON']),
     ...(browserResultsValid(results) ? [] : ['browser results contain failed, duplicate, missing, or incomplete tests']),
     ...(unitResultsValid(unitResults) ? [] : ['unit results contain failed or incomplete tests']),

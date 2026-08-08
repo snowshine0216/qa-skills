@@ -53,9 +53,18 @@ export const reviewCenterProofs = Object.freeze([
     unit('reviewCenterReader.test.mjs', 'filters each view by source actor text and event time while preserving newest queue order', 'The reader applies source, actor, text/query, action, and time semantics across all three views.'),
     unit('governanceRoutes.test.mjs', 'forwards Feedback-only author/type/query filters and Decision-only actor/action filters', 'The HTTP routes preserve the distinct Feedback and Decision-history filter schemas.'),
   ],
-  unit('reviewCenterReader.test.mjs', 'returns all seven exact display labels in summary counts', 'Summary counts contain all seven visible status labels.'),
-  unit('reviewCenterReader.test.mjs', 'returns all seven exact display labels in summary counts', 'Published is a visible status label distinct from Processed for legacy knowledge.'),
-  unit('retrievalLab.test.mjs', 'retrieves Draft and Published while excluding every other visible status', 'Retrieval eligibility excludes non-Published/non-Draft review statuses even when they score better.'),
+  [
+    unit('inventoryStatusPresentation.test.mjs', 'declares the complete ordered status catalog', 'The shared browser presentation catalog defines the seven exact Inventory statuses.'),
+    unit('projectedInventory.test.mjs', 'applies matching projected status and recomputes retrieval eligibility', 'Exact-digest projection updates Inventory status, reason, evidence, and retrieval eligibility together.'),
+  ],
+  [
+    unit('knowledgeInventory.test.mjs', 'counts all seven visible statuses and never exposes Reviewed', 'Inventory normalizes legacy Reviewed knowledge to Published while retaining all seven visible statuses.'),
+    unit('projectedInventory.test.mjs', 'does not overlay an old digest', 'A stale review digest cannot replace the current Inventory presentation.'),
+  ],
+  [
+    unit('retrievalLab.test.mjs', 'derives retrieval eligibility from final Draft and Published status', 'Retrieval derives eligibility from the same final projected Inventory status.'),
+    unit('retrievalLab.test.mjs', 'retrieves Draft and Published while excluding every other visible status', 'Retrieval excludes every non-Draft/non-Published projected status even when it scores better.'),
+  ],
   unit('reviewStateProjection.test.mjs', 'writes deterministic projection bytes', 'A valid journal rebuild serializes byte-deterministically.'),
   [
     browser('keeps a real stale draft action dialog open for correction', 'A real prior digest leaves the dialog open and shows the stale diagnostic.'),
@@ -68,7 +77,10 @@ export const reviewCenterProofs = Object.freeze([
   ],
   unit('../../skills/strategy-knowledge/scripts/test/process/processingWorkflow.test.mjs', 'publishes only frozen Needs process sources, then appends one completion event', 'Processor selects frozen Needs process records and only acknowledges completion after output evidence.'),
   unit('../../skills/strategy-knowledge/scripts/test/process/processingWorkflow.test.mjs', 'resume verifies matching outputs and never duplicates completion events after interruption', 'Partial external processing resumes without duplicate output or completion events.'),
-  { artifact: 'contact-sheets/review-center-desktop-dark.png', assertion: 'The 1440px dark Review Center capture includes queue, dialog, validation, success, stale, and feedback states.' },
+  [
+    browser('production-length layout stays collision-free across responsive themes', 'Production-length filename, ID, path, evidence, time, actions, and dialog heading remain contained and disjoint at 1440px, 1024px, and 390px in both themes.'),
+    { artifact: 'contact-sheets/review-center-desktop-dark.png', assertion: 'The 1440px dark Review Center capture includes queue, dialog, validation, success, stale, and feedback states.' },
+  ],
   [
     { artifact: 'results.json', assertion: 'Per-test result records report every browser flow status and no failed result.' },
     unit('verificationReceipt.test.mjs', 'binds every required evidence artifact and command result to the reviewed commit', 'A content-addressed receipt binds command, counts, timestamp, the exact evidence manifest, and reviewed commit.'),
@@ -95,7 +107,11 @@ export const reviewCenterProofs = Object.freeze([
     unit('../../skills/strategy-knowledge/scripts/test/process/processingWorkflow.test.mjs', 'binds CLI manifests to the validated authoritative journal digest', 'The CLI rejects a stale projection and freezes the validated journal digest into the manifest.'),
     unit('../../skills/strategy-knowledge/scripts/test/process/processingWorkflow.test.mjs', 'fsyncs the output directory before completion evidence', 'Published output and its directory are durable before completion evidence is appended.'),
   ],
-  { artifact: 'a11y.json', assertion: 'A11y report contains all five dialog focus proofs, keyboard banner close, live region, and 44px target checks at 1440/1024/390.' },
+  [
+    unit('a11yValidation.test.mjs', 'rejects overlap and overflow geometry evidence', 'The accessibility report validator rejects any row overflow or heading and Close collision.'),
+    unit('a11yValidation.test.mjs', 'requires one collision-free geometry result for every viewport and theme', 'All six viewport and theme geometry identities are required exactly once.'),
+    { artifact: 'a11y.json', assertion: 'A11y report contains focus, live-region, target-size, row containment, and dialog collision evidence at 1440px, 1024px, and 390px.' },
+  ],
   [
     unit('draftPromotion.test.mjs', 'serializes same-request callers through a deterministic write barrier', 'Promotion callers serialize through one deterministic write barrier.'),
     unit('reviewReservationStore.test.mjs', 'serializes an active duplicate request and conflicts a different payload after the held transaction', 'The active reservation blocks a competing request with a typed conflict.'),
