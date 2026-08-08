@@ -1,5 +1,5 @@
 export const reviewCenterCriteria = Object.freeze([
-  'A Draft row exposes Promote and Submit feedback.',
+  'A Draft row exposes Promote, Request changes, Reject, and Submit feedback.',
   'A Needs review row exposes Approve, Request changes, Reject, and Submit feedback.',
   'Every governance and feedback action opens a confirmation dialog and rejects an empty comment in both client and server layers.',
   'Promote changes the selected Markdown frontmatter to `status: published`, records one durable decision, and displays Published.',
@@ -38,7 +38,7 @@ const browser = (testTitle, assertion) => ({ source_file: source, test_title: te
 const unit = (file, testTitle, assertion) => ({ source_file: file.startsWith('../../') ? file.slice(6) : `tools/knowledge-dashboard/test/${file}`, test_title: testTitle, assertion })
 
 export const reviewCenterProofs = Object.freeze([
-  browser('review center exposes every lifecycle status and all action paths', 'Draft filter renders the lifecycle-supported Promote and Feedback controls.'),
+  browser('review center exposes every lifecycle status and all action paths', 'Draft filter renders Promote, Request changes, Reject, and Feedback controls.'),
   browser('review center exposes every lifecycle status and all action paths', 'Needs review filter renders Approve, Request changes, Reject, and Feedback controls.'),
   browser('blank comments are rejected and close restores the action trigger', 'The blank confirmation button is disabled and the dialog preserves keyboard focus.'),
   unit('draftPromotion.test.mjs', 'changes only the draft frontmatter status and records both byte digests', 'Promotion changes only frontmatter to published and records reviewed/resulting byte digests.'),
@@ -49,28 +49,52 @@ export const reviewCenterProofs = Object.freeze([
   unit('reviewTransitionService.test.mjs', 'writes durable human-readable summaries for change requests and retractions', 'Change-request summaries preserve the required operator reason.'),
   unit('reviewDecisions.test.mjs', 'appends digest-bound approve, reject, and feedback without applying content', 'Rejected decisions retain their digest-bound human reason.'),
   browser('shows submitted feedback first without reloading Review Center', 'Submitting feedback updates the Feedback tab in-place and places the submitted comment first.'),
-  unit('reviewCenterReader.test.mjs', 'projects grouped queue rows, digest-bound feedback, human decisions, filters, and local evidence paths', 'The reader exposes Queue, Feedback, Decision history, filters, and canonical paths.'),
+  [
+    unit('reviewCenterReader.test.mjs', 'filters each view by source actor text and event time while preserving newest queue order', 'The reader applies source, actor, text/query, action, and time semantics across all three views.'),
+    unit('governanceRoutes.test.mjs', 'forwards Feedback-only author/type/query filters and Decision-only actor/action filters', 'The HTTP routes preserve the distinct Feedback and Decision-history filter schemas.'),
+  ],
   unit('reviewCenterReader.test.mjs', 'returns all seven exact display labels in summary counts', 'Summary counts contain all seven visible status labels.'),
   unit('reviewCenterReader.test.mjs', 'returns all seven exact display labels in summary counts', 'Published is a visible status label distinct from Processed for legacy knowledge.'),
-  unit('retrievalLab.test.mjs', 'excludes system pending update and rejected records even when they match better', 'Retrieval eligibility excludes non-Published/non-Draft review statuses even when they score better.'),
+  unit('retrievalLab.test.mjs', 'retrieves Draft and Published while excluding every other visible status', 'Retrieval eligibility excludes non-Published/non-Draft review statuses even when they score better.'),
   unit('reviewStateProjection.test.mjs', 'writes deterministic projection bytes', 'A valid journal rebuild serializes byte-deterministically.'),
-  browser('keeps a real stale draft action dialog open for correction', 'A real prior digest leaves the dialog open and shows the stale diagnostic.'),
+  [
+    browser('keeps a real stale draft action dialog open for correction', 'A real prior digest leaves the dialog open and shows the stale diagnostic.'),
+    unit('reviewCenterController.test.mjs', 'refreshes a typed stale dialog to a new digest and request before another decision', 'Refresh clears the prior comment and creates a new digest-bound request identity.'),
+  ],
   unit('reviewReservationStore.test.mjs', 'deduplicates an identical request and rejects a different payload', 'Same payload replays while changed payload returns a conflict.'),
-  browser('submits Promote and dismisses the durable success banner', 'Dismiss message removes only the visible success notice.'),
+  [
+    browser('submits Promote and dismisses the durable success banner', 'Dismiss message removes only the visible success notice.'),
+    unit('appStartup.test.mjs', 'keeps inventory usable when Review Center startup is degraded', 'The degraded Review Center banner has a working Close control while Inventory remains available.'),
+  ],
   unit('../../skills/strategy-knowledge/scripts/test/process/processingWorkflow.test.mjs', 'publishes only frozen Needs process sources, then appends one completion event', 'Processor selects frozen Needs process records and only acknowledges completion after output evidence.'),
   unit('../../skills/strategy-knowledge/scripts/test/process/processingWorkflow.test.mjs', 'resume verifies matching outputs and never duplicates completion events after interruption', 'Partial external processing resumes without duplicate output or completion events.'),
   { artifact: 'contact-sheets/review-center-desktop-dark.png', assertion: 'The 1440px dark Review Center capture includes queue, dialog, validation, success, stale, and feedback states.' },
-  { artifact: 'results.json', assertion: 'Per-test result records report every browser flow status and no failed result.' },
+  [
+    { artifact: 'results.json', assertion: 'Per-test result records report every browser flow status and no failed result.' },
+    unit('verificationReceipt.test.mjs', 'binds every required evidence artifact and command result to the reviewed commit', 'A content-addressed receipt binds command, counts, timestamp, the exact evidence manifest, and reviewed commit.'),
+  ],
   unit('reviewTransitionService.test.mjs', 'keeps feedback status-neutral while emitting one canonical human event and projecting once', 'Feedback is status-neutral after terminal governance actions.'),
-  unit('draftPromotion.test.mjs', 'recovers exactly once after %s interruption', 'Promotion recovery reconciles each interruption boundary around the file write and event append.'),
+  [
+    unit('draftPromotion.test.mjs', 'recovers exactly once after before-write interruption', 'Promotion recovery resumes exactly once after interruption before the file write.'),
+    unit('draftPromotion.test.mjs', 'recovers exactly once after after-write-before-event interruption', 'Promotion recovery resumes exactly once after the file write and before the event append.'),
+    unit('draftPromotion.test.mjs', 'recovers exactly once after after-event-before-complete interruption', 'Promotion recovery resumes exactly once after the event append and before completion.'),
+    unit('draftPromotion.test.mjs', 'recovers exactly once after after-projection-before-complete interruption', 'Promotion recovery resumes exactly once after projection and before completion.'),
+  ],
   [
     unit('feedbackStore.test.mjs', 'retries after feedback persistence with one feedback and one stable Activity event', 'Artifact feedback retries to one canonical feedback event and one stable Activity entry.'),
     unit('syncFeedback.test.mjs', 'preserves arbitrary retrieval query and result context in append-only feedback', 'Selected-result retrieval feedback retains canonical append-only context.'),
   ],
   unit('reviewTransitionService.test.mjs', 'lets one same-version terminal action win and returns a typed stale conflict to the other', 'Concurrent terminal transitions yield exactly one winner and one typed conflict.'),
   unit('reviewStateProjection.test.mjs', 'reduces transitions only and ignores stale digests', 'A changed artifact digest removes the old current overlay while stale history remains.'),
-  unit('reviewJournalRepair.test.mjs', 'fails closed for a malformed committed record', 'Malformed journals fail closed while deterministic projection remains valid only for valid input.'),
-  unit('../../skills/strategy-knowledge/scripts/test/process/processingWorkflow.test.mjs', 'lock blocks a concurrent global processor', 'The processor lock prevents concurrent processing and resumes from persisted deterministic inputs.'),
+  [
+    unit('reviewJournalRepair.test.mjs', 'fails closed for a malformed committed record', 'Malformed committed rows fail closed with explicit diagnostics.'),
+    unit('reviewJournalRepair.test.mjs', 'rejects an invalid replacement before changing the live corrupted journal', 'An invalid replacement cannot modify the live corrupted journal bytes.'),
+  ],
+  [
+    unit('../../skills/strategy-knowledge/scripts/test/process/processingWorkflow.test.mjs', 'lock blocks a concurrent global processor', 'The processor lock prevents concurrent processing and resumes from persisted deterministic inputs.'),
+    unit('../../skills/strategy-knowledge/scripts/test/process/processingWorkflow.test.mjs', 'binds CLI manifests to the validated authoritative journal digest', 'The CLI rejects a stale projection and freezes the validated journal digest into the manifest.'),
+    unit('../../skills/strategy-knowledge/scripts/test/process/processingWorkflow.test.mjs', 'fsyncs the output directory before completion evidence', 'Published output and its directory are durable before completion evidence is appended.'),
+  ],
   { artifact: 'a11y.json', assertion: 'A11y report contains all five dialog focus proofs, keyboard banner close, live region, and 44px target checks at 1440/1024/390.' },
   [
     unit('draftPromotion.test.mjs', 'serializes same-request callers through a deterministic write barrier', 'Promotion callers serialize through one deterministic write barrier.'),
@@ -78,7 +102,12 @@ export const reviewCenterProofs = Object.freeze([
   ],
   unit('draftPromotion.test.mjs', 'changes only the draft frontmatter status and records both byte digests', 'The completed promotion exposes a resulting digest used to decide whether it remains current.'),
   unit('reviewEventSchema.test.mjs', 'distinguishes machine processing completion from human comments', 'Human transitions require reasons while machine completion requires evidence.'),
-  unit('reviewJournalRepair.test.mjs', 'quarantines a torn JSONL suffix and restores committed rows', 'Torn-tail recovery quarantines the invalid suffix and retains validated reasons.'),
+  [
+    unit('reviewJournalRepair.test.mjs', 'quarantines a torn JSONL suffix and restores committed rows', 'Torn-tail recovery preserves the original and invalid suffix while restoring committed records.'),
+    unit('reviewJournalRepair.test.mjs', 'accepts only a separately validated replacement for committed corruption', 'Committed corruption is replaced only by a separately validated journal.'),
+    unit('reviewJournalRepair.test.mjs', 'reconciles durable effects, rebuilds projection, appends recovery, and writes a durable report', 'Repair reconciles reservations and feedback, rebuilds projection, records recovery, and writes its report.'),
+    unit('cmdRepairReviewJournal.test.mjs', 'derives one deterministic recovery event ID from the repair and validated journal', 'Recovery event identity is stable across retries at the append boundary.'),
+  ],
 ])
 
 export const reviewCenterAcceptanceEvidence = Object.freeze(reviewCenterCriteria.map((criterion, index) => Object.freeze({

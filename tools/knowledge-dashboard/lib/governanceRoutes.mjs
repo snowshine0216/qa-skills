@@ -14,8 +14,9 @@ const reviewedBundles = async context => {
     return { ...bundle, decision_state: decisionName(decision), application_state: decision?.application_state ?? bundle.application_state }
   })
 }
-const reviewCenterFilters = url => {
-  const allowed = new Set(['artifact_id', 'status', 'current', 'kind'])
+const reviewCenterFilters = (url, view) => {
+  const common = ['artifact_id', 'status', 'current', 'kind', 'source', 'query', 'from', 'to']
+  const allowed = new Set(view === 'feedback' ? [...common, 'author', 'feedback_type'] : view === 'decisions' ? [...common, 'actor', 'action'] : [...common, 'actor', 'text'])
   if ([...url.searchParams.keys()].some(key => !allowed.has(key))) throw new Error('Review Center contains unknown filters')
   return Object.fromEntries(url.searchParams)
 }
@@ -24,10 +25,9 @@ export async function governanceGetRoute({ request, url, parts, context }) {
   if (request.method !== 'GET') return null
   if (url.pathname.startsWith('/api/review-center')) {
     const reader = await context.reviewCenter()
-    const filters = reviewCenterFilters(url)
-    if (url.pathname === '/api/review-center') return response(200, buildReviewCenter({ reader, roots: context.roots, filters }))
-    if (url.pathname === '/api/review-center/feedback') return response(200, { feedback: reader.readFeedback(filters) })
-    if (url.pathname === '/api/review-center/decisions') return response(200, { decisions: reader.readDecisions(filters) })
+    if (url.pathname === '/api/review-center') return response(200, buildReviewCenter({ reader, roots: context.roots, filters: reviewCenterFilters(url, 'queue') }))
+    if (url.pathname === '/api/review-center/feedback') return response(200, { feedback: reader.readFeedback(reviewCenterFilters(url, 'feedback')) })
+    if (url.pathname === '/api/review-center/decisions') return response(200, { decisions: reader.readDecisions(reviewCenterFilters(url, 'decisions')) })
   }
   if (url.pathname === '/api/review-bundles') return response(200, { bundles: await reviewedBundles(context) })
   if (url.pathname === '/api/review-decisions') return response(200, { events: await context.decisions.list() })

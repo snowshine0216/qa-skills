@@ -33,6 +33,7 @@ const refreshState = (state, responses, mutationResult) => {
 export const createReviewCenterController = ({
   api, getState, setState, draw, activateModal, deactivateModal = () => {}, document, randomUUID = () => crypto.randomUUID(), openArtifact: openArtifactHandler,
 }) => {
+  let previewRequest = 0
   const commit = next => { setState(next); draw() }
   const dialog = () => getState().modalStack.at(-1)
   const focus = id => document.getElementById(id)?.focus({ preventScroll: true })
@@ -43,6 +44,7 @@ export const createReviewCenterController = ({
   const closeDialog = () => {
     const modal = dialog()
     if (modal?.id !== 'review-action' || modal.submitting) return
+    previewRequest += 1
     commit(closeTopModal(getState()))
     deactivateModal()
     focus(modal.triggerId)
@@ -53,12 +55,19 @@ export const createReviewCenterController = ({
   } })
   const openArtifact = async (trigger, id) => openArtifactHandler?.(trigger, id)
   const openActionDialog = async (trigger, id, action) => {
-    const artifact = await api.preview(id)
-    const modal = { id: 'review-action', action, artifact, resulting_status: statusFor[action] ?? 'Status updated',
-      comment: '', error: '', submitting: false, triggerId: trigger.id, requestId: randomUUID(), scrollY: globalThis.scrollY }
-    commit(openModal(getState(), modal))
-    activateModal({ dialog: document.querySelector('[role="dialog"]'), initialFocus: '#review-action-comment', trigger, scrollY: modal.scrollY })
+    const owner = ++previewRequest
+    try {
+      const artifact = await api.preview(id)
+      if (owner !== previewRequest) return
+      const modal = { id: 'review-action', action, artifact, resulting_status: statusFor[action] ?? 'Status updated',
+        comment: '', error: '', stale: false, submitting: false, triggerId: trigger.id, requestId: randomUUID(), scrollY: globalThis.scrollY }
+      commit(openModal(getState(), modal))
+      activateModal({ dialog: document.querySelector('[role="dialog"]'), initialFocus: '#review-action-comment', trigger, scrollY: modal.scrollY })
+    } catch (error) {
+      if (owner === previewRequest) commit({ ...getState(), error: `Review preview unavailable: ${errorText(error)}`, errorSource: 'review-center-preview' })
+    }
   }
+  const invalidatePreview = () => { previewRequest += 1 }
   const updateComment = comment => {
     const current = dialog()
     if (current?.id === 'review-action' && !current.submitting) commit(patchTop(getState(), { comment, error: '' }))
@@ -82,12 +91,30 @@ export const createReviewCenterController = ({
       const triggerId = modal.triggerId
       commit(closeTopModal(refreshState(getState(), responses, mutationResult)))
       deactivateModal()
-      focus(triggerId)
+      focus('review-center-tab-queue')
     } catch (error) {
       if (!ownsSubmission(modal)) return
-      commit(patchTop(getState(), { error: errorText(error), submitting: false }))
+      const stale = ['REVIEW_STALE', 'PROMOTION_STALE', 'REVIEW_PROMOTION_CONFLICT', 'FEEDBACK_STALE', 'REVIEW_REQUEST_CONFLICT'].includes(error?.code)
+      commit(patchTop(getState(), { error: errorText(error), stale, submitting: false }))
       focus('review-action-comment')
     }
   }
-  return Object.freeze({ selectTab, updateFilters, openArtifact, openActionDialog, updateComment, confirmAction, closeDialog })
+  const refreshStale = async () => {
+    const modal = dialog()
+    if (modal?.id !== 'review-action' || !modal.stale) return
+    const owner = ++previewRequest
+    try {
+      const artifact = await api.preview(modal.artifact.artifact_id)
+      const current = dialog()
+      if (owner !== previewRequest || current?.id !== 'review-action' || current.requestId !== modal.requestId || !current.stale) return
+      commit(patchTop(getState(), { artifact, comment: '', error: '', stale: false, requestId: randomUUID() }))
+      focus('review-action-comment')
+    } catch (error) {
+      const current = dialog()
+      if (owner !== previewRequest || current?.id !== 'review-action' || current.requestId !== modal.requestId) return
+      commit(patchTop(getState(), { error: errorText(error), stale: true, submitting: false }))
+      focus('review-action-comment')
+    }
+  }
+  return Object.freeze({ selectTab, updateFilters, openArtifact, openActionDialog, updateComment, confirmAction, closeDialog, refreshStale, invalidatePreview })
 }

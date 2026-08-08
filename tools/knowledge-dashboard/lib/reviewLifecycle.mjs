@@ -1,4 +1,7 @@
-const terminalType = type => ({ 'review.approved': 'approved', 'review.rejected': 'rejected' })[type]
+const terminalType = type => ({
+  'review.approved': 'approved', 'review.rejected': 'rejected', 'processing.completed': 'processed',
+})[type]
+const terminalStatus = event => event.resulting_status ?? event.review_status ?? event.status ?? terminalType(event.type)
 
 const activeRequest = events => {
   const retracted = new Set(events.filter(event => event.type === 'review.change-request.retracted').flatMap(event => event.evidence_refs ?? []))
@@ -14,9 +17,10 @@ export const deriveReviewState = ({ artifact, events }) => {
   const terminal = relevant.findLast(event => terminalType(event.type))
   const governable = canGovern(artifact) && !terminal
   const request = terminal ? null : activeRequest(relevant)
-  const status = terminal ? terminalType(terminal.type) : request ? 'changes-requested' : artifact.status
+  const status = terminal ? terminalStatus(terminal) : request ? 'changes-requested' : artifact.status
   const available_actions = governable
-    ? request ? ['approve', 'retract-change-request', 'reject'] : ['approve', 'request-changes', 'reject']
+    ? request ? ['approve', 'retract-change-request', 'reject']
+      : artifact.status === 'draft' ? ['request-changes', 'reject'] : ['approve', 'request-changes', 'reject']
     : []
   return Object.freeze({ status, governable, active_change_request: request, available_actions: Object.freeze(available_actions) })
 }

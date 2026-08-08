@@ -24,6 +24,8 @@ const sameEffect = (event, input) => (
   && event.request_id === (input.request_id ?? null)
   && event.query === (input.query?.trim() ?? null)
   && event.result_id === (input.result_id ?? null)
+  && event.submission_status === (input.submission_status ?? null)
+  && event.source_path === (input.source_path ?? null)
 )
 
 export async function readFeedback(root, currentDigests = new Map()) {
@@ -61,6 +63,8 @@ export async function appendFeedback(root, input, { now = new Date().toISOString
       reviewer: input.reviewer, note: input.note?.trim() ?? '', created_at: now,
       query: input.query?.trim() ?? null, result_id: input.result_id ?? null,
       request_id: input.request_id ?? null, previous_hash: existing.at(-1)?.event_hash ?? null, status: 'pending',
+      submission_status: input.submission_status ?? null, source_path: input.source_path ?? null,
+      feedback_type: input.query ? 'retrieval' : 'artifact',
     }
     const event = { ...payload, event_hash: hash(stable(payload)) }
     await appendDurableJsonl(eventsPath(root), event, { ...durableHooks, assertFence: assertOwned })

@@ -123,6 +123,54 @@ describe('dashboard startup', () => {
     expect(document.querySelector('#main')?.dataset.viewPanel).toBe('review-center')
   })
 
+  it('keeps inventory usable when Review Center startup is degraded', async () => {
+    const api = apiFixture()
+    api.reviewCenter = async () => { throw new Error('REVIEW_STATE_CORRUPT') }
+    window.location.hash = '#/inventory'
+    await loadApp(api)
+    await vi.waitFor(() => expect(document.querySelector('#knowledge-ops-console')?.textContent).toContain('Inventory article'))
+    expect(document.querySelector('#knowledge-ops-console').textContent).toContain('Review Center data is unavailable')
+    expect(document.querySelector('[data-action="close-error-banner"]')).not.toBeNull()
+
+    document.querySelector('[data-action="close-error-banner"]').click()
+    expect(document.querySelector('[data-action="close-error-banner"]')).toBeNull()
+    expect(document.querySelector('#knowledge-ops-console').textContent).toContain('Inventory article')
+  })
+
+  it('focuses the stable Queue tab after a successful Review Center action', async () => {
+    const api = apiFixture()
+    api.reviewArtifact = vi.fn(async () => ({ event: { event_id: 'review-1' } }))
+    window.location.hash = '#/review-center'
+    await loadApp(api)
+    await vi.waitFor(() => expect(document.querySelector('[data-review-action="approve"]')).not.toBeNull())
+
+    document.querySelector('[data-review-action="approve"]').click()
+    await vi.waitFor(() => expect(document.querySelector('#review-action-comment')).not.toBeNull())
+    const comment = document.querySelector('#review-action-comment')
+    comment.value = 'Approved against exact source evidence.'
+    comment.dispatchEvent(new Event('input', { bubbles: true }))
+    document.querySelector('[data-action="confirm-review-action"]').click()
+
+    await vi.waitFor(() => expect(document.querySelector('[role="dialog"]')).toBeNull())
+    expect(document.activeElement).toBe(document.querySelector('#review-center-tab-queue'))
+    expect(api.reviewArtifact).toHaveBeenCalledWith('article-1', {
+      action: 'approve', actor: 'local-operator', comment: 'Approved against exact source evidence.',
+      expected_digest: 'sha256:article-1', expected_status: 'needs-review', expected_version: 1,
+      request_id: expect.any(String),
+    })
+  })
+
+  it('extracts Review Center startup and DOM bindings from the application shell', async () => {
+    const [{ readFile }, { resolve }] = await Promise.all([import('node:fs/promises'), import('node:path')])
+    const root = resolve(import.meta.dirname, '..', 'static')
+    const [app, bindings] = await Promise.all([readFile(resolve(root, 'app.js'), 'utf8'), readFile(resolve(root, 'reviewCenterBindings.js'), 'utf8')])
+    expect(app).toContain("from './reviewCenterBindings.js'")
+    expect(bindings).toContain('bindReviewCenter')
+    expect(bindings).toContain('loadReviewCenter')
+    expect(app).not.toContain("action === 'review-center-action'")
+    expect(app).not.toContain("inputId === 'review-action-comment'")
+  })
+
   it('preserves concurrent Golden Plan and Review Center startup reads', async () => {
     let resolveGolden
     let resolveReviewCenter

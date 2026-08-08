@@ -123,6 +123,14 @@ bash skills/strategy-knowledge/scripts/run.sh process-approved prepare \
 
 Give the resulting `processor-prompt.json` to the external IDE/LLM, then run `apply` with the same run ID and its versioned JSON output. Use `resume` with that run ID after interruption. The dashboard never invokes an LLM and has no processor trigger.
 
+Repair a torn Review Center journal, reconcile durable reservations and feedback outboxes, rebuild the projection, and write an audit report with:
+
+```bash
+bash skills/strategy-knowledge/scripts/run.sh repair-review-journal --state-root <mainRoot>/output/knowledge-dashboard --knowledge-root <mainRoot>/knowledge --repo-root <mainRoot>
+```
+
+Committed corruption remains fail-closed unless `--replacement <validated-jsonl>` is supplied. The original journal is retained under `journal-quarantine/`.
+
 ## Run optional evaluation
 
 In the dashboard, open **Evaluations**. All retrieval suites and cases are visible without a dropdown. Each case row shows its exact query, expected result, dataset, cutoff, required positives, hard negatives, criteria, snapshot, and latest result. Opening a case shows the complete dossier and direct source bodies. **Add evaluation case** and **Edit as draft** save inactive drafts; a replay persists exact-draft evidence and no saved draft runs automatically. A matching replay may be proposed and approved, but approval remains `pending-apply` until an explicit guarded CLI invocation succeeds. **Run evaluation** creates a unique offline/network-denied run, confines output to main output, persists progress, and refreshes history when complete.
@@ -215,7 +223,9 @@ Run accessibility and complete repository gates:
 node tools/knowledge-dashboard/test/run-a11y.mjs --main-evidence playwright/knowledge-ops/v1/a11y.json
 npx playwright test tools/knowledge-dashboard/test/browser/designParity.browser.test.mjs --workers=1
 node tools/knowledge-dashboard/test/verifyKnowledgeOpsEvidence.mjs
-node tools/knowledge-dashboard/test/verifyReviewCenterEvidence.mjs --root output/playwright/knowledge-review-center/stage-6
+node tools/knowledge-dashboard/test/verifyReviewCenterEvidence.mjs \
+  --root output/playwright/knowledge-review-center/stage-6 \
+  --commit "$(git rev-parse HEAD)"
 git diff --check
 npm test
 ```

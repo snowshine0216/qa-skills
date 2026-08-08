@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto'
-import { link, mkdir, open, readFile, unlink } from 'node:fs/promises'
+import { link, mkdir, open, readFile, readdir, unlink } from 'node:fs/promises'
 import { join } from 'node:path'
 
 const REQUEST_KEYS = Object.freeze(['request_id', 'artifact_id', 'artifact_digest', 'reviewer', 'note'])
@@ -40,7 +40,7 @@ const canonicalRequest = input => {
   })
 }
 
-const claimRecord = (input, claimedAt) => Object.freeze({
+const claimRecord = (input, claimedAt, context = {}) => Object.freeze({
   schema_version: 1,
   request_id: input.request_id,
   payload_digest: digest(input),
@@ -48,6 +48,7 @@ const claimRecord = (input, claimedAt) => Object.freeze({
   feedback_event_id: `feedback:${input.request_id}`,
   activity_event_id: `journey:feedback:${input.request_id}`,
   claimed_at: claimedAt,
+  context: Object.freeze({ submission_status: context.submission_status ?? null, source_path: context.source_path ?? null }),
 })
 
 const removeTemporary = async path => {
@@ -100,15 +101,17 @@ const readClaim = async (root, record) => {
 }
 
 const feedbackEffect = (request, claim) => ({
-  ...request, action: 'feedback', event_id: claim.feedback_event_id,
+  ...request, ...claim.context, action: 'feedback', event_id: claim.feedback_event_id,
 })
 
 const activityEffect = (request, claim) => ({
+  schema_version: claim.context?.submission_status && claim.context?.source_path ? 2 : 1,
   event_id: claim.activity_event_id,
   type: 'artifact.feedback', actor: request.reviewer,
   summary: `Feedback recorded for ${request.artifact_id}`,
   artifact_id: request.artifact_id, artifact_digest: request.artifact_digest,
   evidence_refs: [claim.feedback_event_id], application_state: 'not-applied', reason: request.note,
+  submission_status: claim.context?.submission_status, source_path: claim.context?.source_path, feedback_type: 'artifact',
 })
 
 export function createFeedbackRequestStore({
@@ -120,15 +123,23 @@ export function createFeedbackRequestStore({
     const request = canonicalRequest(input)
     const candidate = claimRecord(request, now())
     const existing = await readClaim(root, candidate)
-    if (!existing) await validateNew?.(request)
+    const context = existing ? existing.context : await validateNew?.(request)
     const claim = existing
       ? { record: existing, deduplicated: true }
-      : await publishClaim(root, candidate)
+      : await publishClaim(root, claimRecord(request, candidate.claimed_at, context))
     await afterClaimPersisted({ request, claim: claim.record })
     const event = await persistFeedback(feedbackEffect(request, claim.record))
     await afterFeedbackPersisted({ request, claim: claim.record, event })
     const activityEvent = await persistActivity(activityEffect(request, claim.record))
     return Object.freeze({ event, activity_event: activityEvent, deduplicated: claim.deduplicated })
   }
-  return Object.freeze({ submit })
+  const claims = async () => Promise.all((await readdir(root).catch(error => error.code === 'ENOENT' ? [] : Promise.reject(error)))
+    .filter(file => file.endsWith('.json')).map(file => readFile(join(root, file), 'utf8').then(JSON.parse)))
+  const reconcileAll = async () => {
+    const records = await claims()
+    const results = []
+    for (const record of records) results.push(await submit(record.payload))
+    return { recovered: results.length, results }
+  }
+  return Object.freeze({ submit, claims, reconcileAll })
 }

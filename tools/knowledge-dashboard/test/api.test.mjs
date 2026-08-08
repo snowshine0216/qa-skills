@@ -9,9 +9,9 @@ const failedResponse = (status, body) => ({
 
 const reviewActionRequests = Object.freeze([
   ['Promote', () => api.promoteArtifact('proposal:one', {
-    action: 'promote', actor: 'local-operator', comment: 'Evidence checked.', expected_digest: 'sha256:one',
-    expected_status: 'needs-review', expected_version: 3, request_id: 'request-promote',
-  }), '/api/artifacts/proposal%3Aone/promotions', '{"action":"promote","actor":"local-operator","comment":"Evidence checked.","expected_digest":"sha256:one","expected_status":"needs-review","expected_version":3,"request_id":"request-promote"}'],
+    actor: 'local-operator', comment: 'Evidence checked.', expected_digest: 'sha256:one',
+    expected_version: 3, request_id: '11111111-1111-4111-8111-111111111111',
+  }), '/api/artifacts/proposal%3Aone/promotions', '{"actor":"local-operator","comment":"Evidence checked.","expected_digest":"sha256:one","expected_version":3,"request_id":"11111111-1111-4111-8111-111111111111"}'],
   ['Approve', () => api.reviewArtifact('proposal:one', {
     action: 'approve', actor: 'local-operator', comment: 'Evidence checked.', expected_digest: 'sha256:one',
     expected_status: 'needs-review', expected_version: 3, request_id: 'request-approve',
@@ -25,9 +25,9 @@ const reviewActionRequests = Object.freeze([
     expected_status: 'needs-review', expected_version: 3, request_id: 'request-reject',
   }), '/api/artifacts/proposal%3Aone/reviews', '{"action":"reject","actor":"local-operator","comment":"Evidence is invalid.","expected_digest":"sha256:one","expected_status":"needs-review","expected_version":3,"request_id":"request-reject"}'],
   ['Feedback', () => api.artifactFeedback({
-    request_id: 'request-feedback', artifact_id: 'proposal:one', artifact_digest: 'sha256:one',
+    request_id: '22222222-2222-4222-8222-222222222222', artifact_id: 'proposal:one', artifact_digest: 'sha256:one',
     reviewer: 'local-operator', note: 'Evidence checked.',
-  }), '/api/feedback', '{"request_id":"request-feedback","artifact_id":"proposal:one","artifact_digest":"sha256:one","reviewer":"local-operator","note":"Evidence checked."}'],
+  }), '/api/feedback', '{"request_id":"22222222-2222-4222-8222-222222222222","artifact_id":"proposal:one","artifact_digest":"sha256:one","reviewer":"local-operator","note":"Evidence checked."}'],
 ])
 
 afterEach(() => vi.unstubAllGlobals())

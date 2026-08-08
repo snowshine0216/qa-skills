@@ -9,6 +9,7 @@ import { createDashboardRoots } from '../lib/dashboardRoots.mjs'
 import { definitionDigest } from '../../../skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/lib/evaluationCaseDefinition.mjs'
 import { createFixtureEvaluationAdapter } from '../lib/evalRunAdapter.mjs'
 import { createEvaluationPromotionApplyAttempt } from '../../../skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/lib/evaluationPromotionApplyAttempt.mjs'
+import { createJourneyJournal } from '../lib/journeyJournal.mjs'
 
 const cliAdapterState = vi.hoisted(() => ({ createArgs: [], discoveries: [], starts: [] }))
 
@@ -1147,6 +1148,78 @@ describe('knowledge dashboard API', () => {
     expect(conflict.response.status).toBe(409)
     expect(conflict.body.error).toMatch(/conflict/i)
     expect((await fetch(`${baseUrl}/api/publish`, { method: 'POST', headers })).status).toBe(404)
+  })
+
+  it('binds artifact feedback to projected review status and returns typed stale conflicts', async () => {
+    const fixture = await startGovernanceFixture()
+    const fixtureJson = async (path, options) => {
+      const response = await fetch(`${fixture.baseUrl}${path}`, options)
+      return { response, body: await response.json() }
+    }
+    const headers = { 'content-type': 'application/json', origin: fixture.baseUrl }
+    try {
+      const preview = (await fixtureJson('/api/artifacts/review%3Aone/preview')).body
+      const approved = await fixtureJson('/api/artifacts/review%3Aone/reviews', {
+        method: 'POST', headers, body: JSON.stringify({
+          action: 'approve', actor: 'qa-owner', comment: 'Evidence is ready for processing.',
+          expected_digest: preview.digest, expected_status: 'needs-review', request_id: 'feedback-status-approve',
+        }),
+      })
+      expect(approved.response.status).toBe(201)
+
+      const feedback = await fixtureJson('/api/feedback', {
+        method: 'POST', headers, body: JSON.stringify({
+          request_id: randomUUID(), artifact_id: 'review:one', artifact_digest: preview.digest,
+          reviewer: 'qa-owner', note: 'Preserve this processing context.',
+        }),
+      })
+      expect(feedback.response.status).toBe(201)
+      expect(feedback.body).toMatchObject({
+        event: { submission_status: 'needs-process' },
+        activity_event: { submission_status: 'needs-process' },
+      })
+      expect((await fixtureJson('/api/feedback')).body.events).toContainEqual(
+        expect.objectContaining({ event_id: feedback.body.event.event_id, submission_status: 'needs-process' }),
+      )
+      expect((await fixtureJson('/api/journey')).body.events).toContainEqual(
+        expect.objectContaining({ event_id: feedback.body.activity_event.event_id, submission_status: 'needs-process' }),
+      )
+
+      await createJourneyJournal(join(fixture.root, 'state', 'journal')).append({
+        event_id: 'processing:feedback-status:review-one', type: 'processing.completed', actor: 'processor',
+        summary: 'Processed review:one', run_id: 'feedback-status', artifact_id: 'review:one',
+        artifact_digest: preview.digest, output_evidence: [{ path: 'domain/review-one.md', digest: preview.digest }],
+        evidence_refs: [`domain/review-one.md@${preview.digest}`],
+      })
+      const processedFeedback = await fixtureJson('/api/feedback', {
+        method: 'POST', headers, body: JSON.stringify({
+          request_id: randomUUID(), artifact_id: 'review:one', artifact_digest: preview.digest,
+          reviewer: 'qa-owner', note: 'Preserve the completed processing context.',
+        }),
+      })
+      expect(processedFeedback.response.status).toBe(201)
+      expect(processedFeedback.body).toMatchObject({
+        event: { submission_status: 'processed' },
+        activity_event: { submission_status: 'processed' },
+      })
+      expect((await fixtureJson('/api/feedback')).body.events).toContainEqual(
+        expect.objectContaining({ event_id: processedFeedback.body.event.event_id, submission_status: 'processed' }),
+      )
+      expect((await fixtureJson('/api/journey')).body.events).toContainEqual(
+        expect.objectContaining({ event_id: processedFeedback.body.activity_event.event_id, submission_status: 'processed' }),
+      )
+
+      const stale = await fixtureJson('/api/feedback', {
+        method: 'POST', headers, body: JSON.stringify({
+          request_id: randomUUID(), artifact_id: 'review:one', artifact_digest: `sha256:${'0'.repeat(64)}`,
+          reviewer: 'qa-owner', note: 'This digest is stale.',
+        }),
+      })
+      expect(stale).toMatchObject({ response: { status: 409 }, body: { code: 'FEEDBACK_STALE' } })
+    } finally {
+      await new Promise(resolveClose => fixture.server.close(resolveClose))
+      rmSync(fixture.root, { recursive: true, force: true })
+    }
   })
 
   it('reconciles a durable feedback claim after the artifact changes before Activity retry', async () => {

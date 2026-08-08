@@ -4,7 +4,9 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { createProcessingWorkflow } from '../../lib/process/processingWorkflow.mjs'
+import { createProcessingProjection, main as processApproved } from '../../lib/process/cmd-process-approved.mjs'
 import { rebuildReviewState } from '../../../../../tools/knowledge-dashboard/lib/reviewStateProjection.mjs'
+import { createJourneyJournal, journeyDigest } from '../../../../../tools/knowledge-dashboard/lib/journeyJournal.mjs'
 import { createReviewCenterFixture } from '../../../../../tools/knowledge-dashboard/test/browser/reviewCenterFixtures.mjs'
 
 const digest = value => `sha256:${createHash('sha256').update(value).digest('hex')}`
@@ -80,18 +82,17 @@ describe('approved knowledge processor', () => {
     } finally { rmSync(fixture.root, { recursive: true, force: true }) }
   })
 
-  it('refuses a changed output target on resume and serializes global processing', async () => {
+  it('updates an exact prior output but refuses a target changed after manifest freeze', async () => {
     const fixture = setup()
     try {
       mkdirSync(join(fixture.knowledgeRoot, 'domain'), { recursive: true })
       writeFileSync(join(fixture.knowledgeRoot, 'domain', 'a.md'), 'unexpected')
-      const workflow = createProcessingWorkflow(fixture)
-      await expect(workflow.run({ repoRoot: fixture.root, processorId: 'operator', runId: 'run-conflict' })).rejects.toThrow('output target differs')
-      const locked = createProcessingWorkflow({ ...fixture, mutexOptions: { lockAttempts: 1, retryMs: 1 } })
-      await expect(Promise.all([
-        locked.run({ repoRoot: fixture.root, processorId: 'operator', runId: 'run-lock-a' }),
-        locked.run({ repoRoot: fixture.root, processorId: 'operator', runId: 'run-lock-b' }),
-      ])).rejects.toThrow(/processor is busy|output target differs/)
+      let changed = false
+      const workflow = createProcessingWorkflow({ ...fixture, hooks: { beforeOutputWrite: async ({ target }) => {
+        if (!changed) { changed = true; writeFileSync(target, 'concurrent-change') }
+      } } })
+      await expect(workflow.run({ repoRoot: fixture.root, processorId: 'operator', runId: 'run-conflict' })).rejects.toThrow('changed before compare-and-write')
+      expect(readFileSync(join(fixture.knowledgeRoot, 'domain', 'a.md'), 'utf8')).toBe('concurrent-change')
     } finally { rmSync(fixture.root, { recursive: true, force: true }) }
   })
 
@@ -120,6 +121,175 @@ describe('approved knowledge processor', () => {
       await expect(second.run({ repoRoot: fixture.root, processorId: 'operator', runId: 'run-lock-b' })).rejects.toThrow('Approved knowledge processor is busy')
       release()
       await active
+    } finally { rmSync(fixture.root, { recursive: true, force: true }) }
+  })
+
+  it('durably reserves a prepared batch against a second run ID', async () => {
+    const fixture = setup()
+    try {
+      const workflow = createProcessingWorkflow(fixture)
+      await workflow.prepare({ repoRoot: fixture.root, processorId: 'operator-a', runId: 'run-prepare-a' })
+      await expect(workflow.prepare({ repoRoot: fixture.root, processorId: 'operator-b', runId: 'run-prepare-b' })).rejects.toThrow(/reserved.*run-prepare-a/i)
+      expect(JSON.parse(readFileSync(join(fixture.stateRoot, 'processing-runs', 'run-prepare-a', 'batch-reservation.json')))).toMatchObject({ state: 'prepared', run_id: 'run-prepare-a' })
+    } finally { rmSync(fixture.root, { recursive: true, force: true }) }
+  })
+
+  it('rejects apply when authoritative Needs process state changed after prepare', async () => {
+    const fixture = setup()
+    try {
+      let current = await fixture.readReviewState()
+      const workflow = createProcessingWorkflow({ ...fixture, readReviewState: async () => current })
+      await workflow.prepare({ repoRoot: fixture.root, processorId: 'operator', runId: 'run-stale' })
+      current = { ...current, journal_digest: 'sha256:new-journal', records: current.records.map(record => ({ ...record, projected_status: 'rejected' })) }
+      await expect(workflow.apply({ repoRoot: fixture.root, processorId: 'operator', runId: 'run-stale', processorOutput: { schema_version: 1, outputs: [] } })).rejects.toThrow(/authoritative.*changed|journal.*changed/i)
+      expect(events(fixture.root)).toEqual([])
+    } finally { rmSync(fixture.root, { recursive: true, force: true }) }
+  })
+
+  it('binds CLI manifests to the validated authoritative journal digest', async () => {
+    const fixture = setup()
+    const error = console.error
+    const log = console.log
+    try {
+      mkdirSync(join(fixture.stateRoot, 'review-state'), { recursive: true })
+      const journal = createJourneyJournal(join(fixture.stateRoot, 'journal'))
+      const journalDigest = journeyDigest(await journal.read())
+      const projection = { schema_version: 1, journal_digest: 'sha256:stale', records: [{
+        artifact_id: 'proposal:a', artifact_digest: digest('source-a'), projected_status: 'needs-process', source_path: 'staging/a.json',
+      }] }
+      writeFileSync(join(fixture.stateRoot, 'review-state', 'current.json'), `${JSON.stringify(projection)}\n`)
+      console.error = () => {}
+      console.log = () => {}
+      const args = ['prepare', '--state-root', fixture.stateRoot, '--knowledge-root', fixture.knowledgeRoot,
+        '--repo-root', fixture.root, '--processor-id', 'operator', '--run-id', 'journal-bound']
+
+      await expect(processApproved(args)).resolves.toBe(3)
+      expect(existsSync(join(fixture.stateRoot, 'processing-runs', 'journal-bound', 'input-manifest.json'))).toBe(false)
+
+      writeFileSync(join(fixture.stateRoot, 'review-state', 'current.json'), `${JSON.stringify({ ...projection, journal_digest: journalDigest })}\n`)
+      await expect(processApproved(args)).resolves.toBe(0)
+      expect(JSON.parse(readFileSync(join(fixture.stateRoot, 'processing-runs', 'journal-bound', 'input-manifest.json'))).journal_digest).toBe(journalDigest)
+    } finally {
+      console.error = error
+      console.log = log
+      rmSync(fixture.root, { recursive: true, force: true })
+    }
+  })
+
+  it('updates the production projection after CLI completion so the next invocation remains valid', async () => {
+    const fixture = setup()
+    const error = console.error
+    const log = console.log
+    try {
+      mkdirSync(join(fixture.stateRoot, 'review-state'), { recursive: true })
+      const journal = createJourneyJournal(join(fixture.stateRoot, 'journal'))
+      const projectionPath = join(fixture.stateRoot, 'review-state', 'current.json')
+      const record = { artifact_id: 'proposal:a', artifact_digest: digest('source-a'), projected_status: 'needs-process', source_path: 'staging/a.json' }
+      writeFileSync(projectionPath, `${JSON.stringify({ schema_version: 1, journal_digest: journeyDigest(await journal.read()), records: [record] })}\n`)
+      const processorOutput = join(fixture.root, 'processor-output.json')
+      writeFileSync(processorOutput, JSON.stringify({ schema_version: 1, outputs: [{ path: 'domain/a.md', content: '---\nstatus: draft\n---\nA', source_artifact_ids: ['proposal:a'] }] }))
+      console.error = () => {}
+      console.log = () => {}
+      const shared = ['--state-root', fixture.stateRoot, '--knowledge-root', fixture.knowledgeRoot, '--repo-root', fixture.root, '--processor-id', 'operator']
+      await expect(processApproved(['prepare', ...shared, '--run-id', 'projection-refresh'])).resolves.toBe(0)
+      await expect(processApproved(['apply', ...shared, '--run-id', 'projection-refresh', '--processor-output', processorOutput])).resolves.toBe(0)
+
+      const refreshed = JSON.parse(readFileSync(projectionPath, 'utf8'))
+      expect(refreshed.journal_digest).toBe(journeyDigest(await journal.read()))
+      expect(refreshed.records).toEqual([expect.objectContaining({ artifact_id: 'proposal:a', projected_status: 'processed' })])
+      await expect(processApproved(['prepare', ...shared, '--run-id', 'after-completion'])).resolves.toBe(0)
+    } finally {
+      console.error = error
+      console.log = log
+      rmSync(fixture.root, { recursive: true, force: true })
+    }
+  })
+
+  it.each(['afterCompletion', 'afterProjection', 'batch-completed'])(
+    'production projection recovery resumes after %s interruption', async boundary => {
+      const fixture = setup()
+      try {
+        mkdirSync(join(fixture.stateRoot, 'review-state'), { recursive: true })
+        const journal = createJourneyJournal(join(fixture.stateRoot, 'journal'))
+        const projectionPath = join(fixture.stateRoot, 'review-state', 'current.json')
+        writeFileSync(projectionPath, `${JSON.stringify({
+          schema_version: 1, journal_digest: journeyDigest(await journal.read()), records: [{
+            artifact_id: 'proposal:a', artifact_digest: digest('source-a'), projected_status: 'needs-process', source_path: 'staging/a.json',
+          }],
+        })}\n`)
+        const projection = createProcessingProjection({ stateRoot: fixture.stateRoot })
+        let interrupt = true
+        const interruptOnce = async () => { if (interrupt) { interrupt = false; throw new Error(`interrupt:${boundary}`) } }
+        const hooks = boundary === 'batch-completed'
+          ? { afterDirectorySync: async ({ label }) => { if (label === boundary) await interruptOnce() } }
+          : { [boundary]: interruptOnce }
+        const first = createProcessingWorkflow({ ...fixture, ...projection, hooks })
+        await expect(first.run({ repoRoot: fixture.root, processorId: 'operator', runId: `production-${boundary}` }))
+          .rejects.toThrow(`interrupt:${boundary}`)
+
+        const recovered = createProcessingWorkflow({ ...fixture, ...projection })
+        await expect(recovered.run({ repoRoot: fixture.root, processorId: 'operator', runId: `production-${boundary}` }))
+          .resolves.toMatchObject({ status: 'completed' })
+        expect(JSON.parse(readFileSync(projectionPath, 'utf8')).records[0].projected_status).toBe('processed')
+        const runRoot = join(fixture.stateRoot, 'processing-runs', `production-${boundary}`)
+        expect(JSON.parse(readFileSync(join(runRoot, 'batch-reservation.json'), 'utf8')).state).toBe('completed')
+        expect(events(fixture.root).filter(event => event.type === 'processing.completed')).toHaveLength(1)
+      } finally { rmSync(fixture.root, { recursive: true, force: true }) }
+    },
+  )
+
+  it('rejects an unrelated post-prepare journal event before changing the projection', async () => {
+    const fixture = setup()
+    try {
+      mkdirSync(join(fixture.stateRoot, 'review-state'), { recursive: true })
+      const journal = createJourneyJournal(join(fixture.stateRoot, 'journal'))
+      const projectionPath = join(fixture.stateRoot, 'review-state', 'current.json')
+      const projection = {
+        schema_version: 1, journal_digest: journeyDigest(await journal.read()), records: [{
+          artifact_id: 'proposal:a', artifact_digest: digest('source-a'), projected_status: 'needs-process', source_path: 'staging/a.json',
+        }],
+      }
+      writeFileSync(projectionPath, `${JSON.stringify(projection, null, 2)}\n`)
+      const productionProjection = createProcessingProjection({ stateRoot: fixture.stateRoot })
+      const workflow = createProcessingWorkflow({ ...fixture, ...productionProjection })
+      await workflow.prepare({ repoRoot: fixture.root, processorId: 'operator', runId: 'unrelated-suffix' })
+      await journal.append({ type: 'sync.started', actor: 'other-operation', summary: 'Unrelated journal event' })
+      const before = readFileSync(projectionPath)
+
+      await expect(workflow.apply({
+        repoRoot: fixture.root, processorId: 'operator', runId: 'unrelated-suffix',
+        processorOutput: { schema_version: 1, outputs: [] },
+      })).rejects.toThrow('Authoritative journal changed')
+
+      expect(readFileSync(projectionPath)).toEqual(before)
+    } finally { rmSync(fixture.root, { recursive: true, force: true }) }
+  })
+
+  it('rejects a journal event racing completion before atomically updating projection', async () => {
+    const fixture = setup()
+    try {
+      mkdirSync(join(fixture.stateRoot, 'review-state'), { recursive: true })
+      const journal = createJourneyJournal(join(fixture.stateRoot, 'journal'))
+      const projectionPath = join(fixture.stateRoot, 'review-state', 'current.json')
+      const projection = {
+        schema_version: 1, journal_digest: journeyDigest(await journal.read()), records: [{
+          artifact_id: 'proposal:a', artifact_digest: digest('source-a'), projected_status: 'needs-process', source_path: 'staging/a.json',
+        }],
+      }
+      writeFileSync(projectionPath, `${JSON.stringify(projection, null, 2)}\n`)
+      const productionProjection = createProcessingProjection({ stateRoot: fixture.stateRoot })
+      const workflow = createProcessingWorkflow({ ...fixture, ...productionProjection, hooks: {
+        afterCompletion: async () => journal.append({ type: 'sync.started', actor: 'other-operation', summary: 'Raced completion' }),
+      } })
+      await workflow.prepare({ repoRoot: fixture.root, processorId: 'operator', runId: 'completion-race' })
+      const before = readFileSync(projectionPath)
+
+      await expect(workflow.apply({
+        repoRoot: fixture.root, processorId: 'operator', runId: 'completion-race',
+        processorOutput: { schema_version: 1, outputs: [{ path: 'domain/a.md', content: '---\nstatus: draft\n---\nA', source_artifact_ids: ['proposal:a'] }] },
+      })).rejects.toThrow('Authoritative journal changed')
+
+      expect(readFileSync(projectionPath)).toEqual(before)
     } finally { rmSync(fixture.root, { recursive: true, force: true }) }
   })
 
@@ -158,12 +328,14 @@ describe('approved knowledge processor', () => {
       await expect(workflow.apply({ repoRoot: fixture.root, processorId: 'operator', runId: 'tampered-input', processorOutput: { schema_version: 1, outputs: [] } })).rejects.toThrow('manifest digest')
       expect(events(fixture.root)).toEqual([])
 
-      const interrupted = createProcessingWorkflow({ ...fixture, hooks: { afterOutputWrite: async () => { throw new Error('interrupt') } } })
-      await expect(interrupted.run({ repoRoot: fixture.root, processorId: 'operator', runId: 'tampered-output' })).rejects.toThrow('interrupt')
-      const outputPath = join(fixture.stateRoot, 'processing-runs', 'tampered-output', 'proposed-output-manifest.json')
+      const second = setup()
+      const interrupted = createProcessingWorkflow({ ...second, hooks: { afterOutputWrite: async () => { throw new Error('interrupt') } } })
+      await expect(interrupted.run({ repoRoot: second.root, processorId: 'operator', runId: 'tampered-output' })).rejects.toThrow('interrupt')
+      const outputPath = join(second.stateRoot, 'processing-runs', 'tampered-output', 'proposed-output-manifest.json')
       writeFileSync(outputPath, readFileSync(outputPath, 'utf8').replace('status: published', 'status: corrupted'))
-      await expect(workflow.apply({ repoRoot: fixture.root, processorId: 'operator', runId: 'tampered-output', processorOutput: { schema_version: 1, outputs: [] } })).rejects.toThrow('output digest')
-      expect(events(fixture.root)).toEqual([])
+      await expect(createProcessingWorkflow(second).apply({ repoRoot: second.root, processorId: 'operator', runId: 'tampered-output', processorOutput: { schema_version: 1, outputs: [] } })).rejects.toThrow('output digest')
+      expect(events(second.root)).toEqual([])
+      rmSync(second.root, { recursive: true, force: true })
     } finally { rmSync(fixture.root, { recursive: true, force: true }) }
   })
 })

@@ -17,7 +17,10 @@ const fixture = () => {
   const output = join(root, 'processor-output.json')
   writeFileSync(output, JSON.stringify({ schema_version: 1, outputs: [{ path: 'domain/a.md', content: '---\nstatus: draft\n---\nA', source_artifact_ids: ['proposal:a'] }] }))
   mkdirSync(join(state, 'review-state'), { recursive: true })
-  writeFileSync(join(state, 'review-state', 'current.json'), JSON.stringify({ records: [{ artifact_id: 'proposal:a', artifact_digest: 'sha256:0f9f5ce47831e099e77e295ed8bb627f089efa8672ee6fbdc49eac6f0d7f5275', projected_status: 'needs-process', source_path: 'staging/a.json' }] }))
+  writeFileSync(join(state, 'review-state', 'current.json'), JSON.stringify({
+    journal_digest: 'sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',
+    records: [{ artifact_id: 'proposal:a', artifact_digest: 'sha256:0f9f5ce47831e099e77e295ed8bb627f089efa8672ee6fbdc49eac6f0d7f5275', projected_status: 'needs-process', source_path: 'staging/a.json' }],
+  }))
   return { root, state, knowledge, output }
 }
 const invoke = (item, operation, args = []) => spawnSync('bash', [script, 'process-approved', operation, '--state-root', item.state, '--knowledge-root', item.knowledge, '--repo-root', item.root, '--run-id', 'cli-run', ...args], { encoding: 'utf8', timeout: PROCESS_APPROVED_TIMEOUT_MS })

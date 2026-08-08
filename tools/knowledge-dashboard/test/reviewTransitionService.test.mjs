@@ -7,7 +7,7 @@ import { createReviewReservationStore } from '../lib/reviewReservationStore.mjs'
 import { createReviewTransitionService } from '../lib/reviewTransitionService.mjs'
 
 const roots = []
-const artifact = Object.freeze({ artifact_id: 'proposal:one', digest: 'sha256:one', status: 'needs-review', kind: 'staging-proposal', governable: true, version: 2, title: 'One' })
+const artifact = Object.freeze({ artifact_id: 'proposal:one', digest: 'sha256:one', status: 'needs-review', kind: 'staging-proposal', governable: true, version: 2, title: 'One', path: 'staging/one.json' })
 const request = Object.freeze({ action: 'approve', comment: 'Verified source.', actor: 'qa', expected_digest: artifact.digest, expected_status: artifact.status, expected_version: artifact.version, request_id: 'review-1' })
 const deferred = () => {
   let resolve
@@ -15,12 +15,12 @@ const deferred = () => {
   return { promise, resolve }
 }
 const omitDeduplicated = ({ deduplicated, ...result }) => result
-const harness = ({ journal: journalOverride, projection = async () => {} } = {}) => {
+const harness = ({ journal: journalOverride, projection = async () => {}, hooks = {} } = {}) => {
   const root = mkdtempSync(join(tmpdir(), 'review-transition-'))
   roots.push(root)
   const journal = journalOverride ?? createJourneyJournal(join(root, 'journal'), { now: () => '2026-08-07T00:00:00.000Z' })
   const reservations = createReviewReservationStore({ root: join(root, 'reservations'), now: () => '2026-08-07T00:00:00.000Z' })
-  const service = createReviewTransitionService({ artifactReader: { inventoryPreview: async () => artifact }, journal, projection, reservations })
+  const service = createReviewTransitionService({ artifactReader: { inventoryPreview: async () => artifact }, journal, projection, reservations, hooks })
   return { journal, reservations, service }
 }
 
@@ -37,8 +37,39 @@ describe('review transition service', () => {
     ['status', { expected_status: 'draft' }],
     ['version', { expected_version: 3 }],
   ])('returns REVIEW_STALE for an expected %s mismatch', async (_name, mismatch) => {
-    const { service } = harness()
+    const { service, reservations } = harness()
     await expect(service.transition(artifact.artifact_id, { ...request, ...mismatch })).rejects.toMatchObject({ code: 'REVIEW_STALE' })
+    await expect(reservations.read(artifact.artifact_id, request.request_id)).resolves.toBeNull()
+  })
+
+  it.each(['afterClaim', 'afterAppend', 'beforeComplete'])('replays one stable event after a %s crash', async boundary => {
+    let interrupted = true
+    const { service, journal } = harness({ hooks: { [boundary]: async () => {
+      if (interrupted) { interrupted = false; throw new Error(`crash:${boundary}`) }
+    } } })
+    await expect(service.transition(artifact.artifact_id, request)).rejects.toThrow(`crash:${boundary}`)
+    await expect(service.transition(artifact.artifact_id, request)).resolves.toMatchObject({ event: { event_id: `journey:review:${request.request_id}` } })
+    expect(await journal.read({ artifact_id: artifact.artifact_id })).toHaveLength(1)
+  })
+
+  it('retries projection after the event and reservation effect are durable', async () => {
+    let calls = 0
+    const { service, journal } = harness({ projection: async () => {
+      calls += 1
+      if (calls === 1) throw new Error('projection crash')
+    } })
+    await expect(service.transition(artifact.artifact_id, request)).rejects.toThrow('projection crash')
+    await expect(service.transition(artifact.artifact_id, request)).resolves.toMatchObject({ event: { event_id: `journey:review:${request.request_id}` } })
+    expect(calls).toBe(2)
+    expect(await journal.read()).toHaveLength(1)
+  })
+
+  it('does not let a stale request strand a later valid request', async () => {
+    const { service, reservations, journal } = harness()
+    await expect(service.transition(artifact.artifact_id, { ...request, expected_digest: 'sha256:stale' })).rejects.toMatchObject({ code: 'REVIEW_STALE' })
+    await expect(service.transition(artifact.artifact_id, { ...request, request_id: 'review-after-stale' })).resolves.toMatchObject({ status: 'needs-process' })
+    await expect(reservations.read(artifact.artifact_id, request.request_id)).resolves.toBeNull()
+    expect(await journal.read()).toHaveLength(1)
   })
 
   it('serializes concurrent identical requests to one append and a completed replay', async () => {

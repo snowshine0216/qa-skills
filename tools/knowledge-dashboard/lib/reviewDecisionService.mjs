@@ -7,7 +7,7 @@ export function createReviewDecisionService({ bundleReader, artifactReader, jour
     const bundle = await bundleReader.get(bundleId)
     const decision = validateBundleDecision(bundle, input)
     const event = await journal.append({
-      type: decision.event_type, actor: decision.actor, summary: decision.summary,
+      schema_version: 1, type: decision.event_type, actor: decision.actor, summary: decision.summary,
       bundle_id: decision.bundle_id, artifact_digest: decision.artifact_digest,
       application_state: decision.application_state, reason: decision.reason, status: decision.status,
     })
@@ -19,7 +19,7 @@ export function createReviewDecisionService({ bundleReader, artifactReader, jour
       const alreadyStale = events.some(item => item.type === 'review.stale' && item.evidence_refs?.includes(event.event_id))
       const current = alreadyStale ? null : await bundleReader.get(event.artifact_id)
       if (current && current.bundle_digest !== event.artifact_digest) events.push(await journal.append({
-        type: 'review.stale', actor: 'dashboard', summary: `Decision ${event.event_id} is stale`,
+        schema_version: 1, type: 'review.stale', actor: 'dashboard', summary: `Decision ${event.event_id} is stale`,
         bundle_id: event.artifact_id, artifact_digest: current.bundle_digest,
         evidence_refs: [event.event_id], application_state: 'not-applied',
       }))
@@ -37,7 +37,7 @@ export function createReviewDecisionService({ bundleReader, artifactReader, jour
     const { artifact, events, review } = await artifactState(artifactId)
     const transition = validateReviewTransition({ artifact, current: review, ...input })
     const event = await journal.append({
-      ...transition,
+      schema_version: 1, ...transition,
       actor: input.reviewer,
       summary: transition.type === 'review.approved' ? `Approved ${artifact.title}; queued for apply`
         : transition.type === 'review.rejected' ? `Rejected ${artifact.title}; source evidence preserved`

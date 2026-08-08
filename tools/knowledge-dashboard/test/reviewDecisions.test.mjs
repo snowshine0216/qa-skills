@@ -17,6 +17,7 @@ describe('review decision service', () => {
       expect(result.bundle).toMatchObject({ decision_state: decision, application_state: 'not-applied' })
     }
     expect(journal.append.mock.calls.map(([event]) => event.type)).toEqual(['review.approved', 'review.rejected', 'review.feedback'])
+    expect(journal.append.mock.calls.every(([event]) => event.schema_version === 1)).toBe(true)
     expect(journal.append.mock.calls.every(([event]) => !('publish' in event) && !('apply' in event))).toBe(true)
   })
 
@@ -44,6 +45,7 @@ describe('review decision service', () => {
     expect((await service.list()).map(event => event.type)).toEqual(['review.approved', 'review.stale'])
     await service.list()
     expect(journal.append).toHaveBeenCalledTimes(1)
+    expect(journal.append).toHaveBeenCalledWith(expect.objectContaining({ schema_version: 1 }))
   })
 
   it('rebuilds the persisted projection immediately after an artifact transition', async () => {

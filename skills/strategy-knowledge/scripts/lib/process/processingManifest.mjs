@@ -46,8 +46,10 @@ export const validateProposedOutputManifest = (manifest, inputManifest) => {
   const input = validateProcessingManifest(inputManifest)
   if (manifest?.schema_version !== 1 || manifest.batch_key !== input.batch_key || manifest.input_manifest_digest !== input.manifest_digest || !Array.isArray(manifest.outputs)) throw new Error('proposed output manifest schema is invalid')
   const ids = new Set(input.inputs.map(item => item.artifact_id))
-  const outputs = manifest.outputs.map(output => ({ path: output.path, digest: output.digest, content: output.content, source_artifact_ids: [...new Set(output.source_artifact_ids ?? [])].sort() }))
+  const outputs = manifest.outputs.map(output => ({ path: output.path, digest: output.digest, content: output.content,
+    expected_prior_digest: output.expected_prior_digest, source_artifact_ids: [...new Set(output.source_artifact_ids ?? [])].sort() }))
   if (outputs.some(output => !confined(output.path) || typeof output.content !== 'string' || output.digest !== contentDigest(output.content))) throw new Error('proposed output digest is invalid')
+  if (outputs.some(output => output.expected_prior_digest === undefined || (output.expected_prior_digest !== null && !/^sha256:[a-f0-9]{64}$/.test(output.expected_prior_digest)))) throw new Error('proposed output requires an absent or exact prior output state')
   if (outputs.some(output => !output.source_artifact_ids.length || output.source_artifact_ids.some(id => !ids.has(id)))) throw new Error('output attribution is not in frozen inputs')
   if (new Set(outputs.map(output => output.path)).size !== outputs.length) throw new Error('output paths must be unique')
   const core = { ...outputCore(manifest), outputs }

@@ -17,7 +17,7 @@ const idSegment = value => [...String(value)].map(character => character.codePoi
 const actionButton = (action, label, row) => `<button id="review-action-${action}-${idSegment(row.artifact_id)}" class="review-action" data-action="review-center-action" data-review-action="${action}" data-id="${escapeHtml(row.artifact_id)}">${label}</button>`
 const queueActions = row => {
   const common = `${actionButton('feedback', 'Feedback', row)}${actionButton('open', 'Open', row)}`
-  if (row.visible_status === 'Draft') return `${actionButton('promote', 'Promote', row)}${common}`
+  if (row.visible_status === 'Draft') return `${actionButton('promote', 'Promote', row)}${actionButton('request-changes', 'Request changes', row)}${actionButton('reject', 'Reject', row)}${common}`
   if (row.visible_status === 'Needs review') return `${actionButton('approve', 'Approve', row)}${actionButton('request-changes', 'Request changes', row)}${actionButton('reject', 'Reject', row)}${common}`
   return common
 }

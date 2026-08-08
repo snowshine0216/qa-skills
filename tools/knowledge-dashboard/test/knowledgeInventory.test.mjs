@@ -19,7 +19,7 @@ describe('repository knowledge inventory', () => {
     expect(records[0]).not.toHaveProperty('category')
     expect(inventory.find(item => item.artifact_id === 'error-dismiss')).toMatchObject({ category: 'cross-functional', status: 'published', searchable: true, governable: false, feedback_allowed: true })
     expect(inventory.find(item => item.artifact_id === 'advanced-sort')).toMatchObject({ category: 'domain', status: 'needs-review', searchable: false, governable: true, feedback_allowed: true })
-    expect(inventory.find(item => item.artifact_id === 'session-timeout')).toMatchObject({ status: 'draft', searchable: false, feedback_allowed: true })
+    expect(inventory.find(item => item.artifact_id === 'session-timeout')).toMatchObject({ status: 'draft', searchable: true, governable: true, feedback_allowed: true })
     expect(inventory.find(item => item.artifact_id === 'system-inventory')).toMatchObject({ category: 'system', status: 'current', searchable: false, governable: false, feedback_allowed: true })
   })
 
@@ -28,8 +28,8 @@ describe('repository knowledge inventory', () => {
     expect(selectInventory(inventory, { query: '', status: 'all', type: 'all', sort: 'recent', includeSystem: false, selectedArtifactId: null }).items).toHaveLength(6)
   })
 
-  it('exposes only processed records for retrieval', () => {
-    expect(inventory.filter(item => item.searchable).map(item => item.artifact_id)).toEqual(['save-as-state', 'error-dismiss'])
+  it('exposes exactly Published and Draft operator records for retrieval', () => {
+    expect(inventory.filter(item => item.searchable).map(item => item.artifact_id)).toEqual(['save-as-state', 'error-dismiss', 'session-timeout'])
   })
 
   it('counts all seven visible statuses and never exposes Reviewed', () => {
@@ -67,7 +67,7 @@ describe('repository knowledge inventory', () => {
   it('preserves a legacy raw status while displaying it as a non-searchable draft', () => {
     const legacyRecord = { artifact_id: 'legacy-draft', kind: 'staging-proposal', status: 'needs-update' }
 
-    expect(normalizeInventory([legacyRecord])).toEqual([expect.objectContaining({ status: 'draft', searchable: false, feedback_allowed: true })])
+    expect(normalizeInventory([legacyRecord])).toEqual([expect.objectContaining({ status: 'draft', searchable: true, feedback_allowed: true })])
     expect(legacyRecord).toEqual({ artifact_id: 'legacy-draft', kind: 'staging-proposal', status: 'needs-update' })
   })
 
@@ -90,7 +90,7 @@ describe('repository knowledge inventory', () => {
     ])
 
     expect(normalized.map(item => item.status)).toEqual(['draft', 'draft', ' future-state '])
-    expect(normalized.map(item => item.searchable)).toEqual([false, false, false])
+    expect(normalized.map(item => item.searchable)).toEqual([true, true, false])
   })
 
   it('sorts predictably and preserves only a still-visible explicit selection', () => {

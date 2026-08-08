@@ -1,8 +1,8 @@
 import { createHash } from 'node:crypto'
-import { mkdir, writeFile } from 'node:fs/promises'
-import { dirname } from 'node:path'
+import { writeDurableAtomic } from './durableAtomic.mjs'
 import { isTransitionEvent, validateReviewEvent } from './reviewEventSchema.mjs'
 import { visibleStatus } from './knowledgeInventory.mjs'
+import { journeyDigest } from './journeyJournal.mjs'
 
 const digest = value => `sha256:${createHash('sha256').update(JSON.stringify(value)).digest('hex')}`
 const transitionStatus = event => ({
@@ -12,10 +12,11 @@ const transitionStatus = event => ({
   'processing.completed': 'processed',
 }[event.type])
 
+export const eventAppliesToDigest = (event, artifactDigest) => (event.type === 'review.promoted' ? event.resulting_digest : event.artifact_digest) === artifactDigest
 export const reduceReviewState = ({ artifact, events = [] }) => {
   const base = visibleStatus(artifact)
   const relevant = events.map(validateReviewEvent).filter(event => isTransitionEvent(event) || event.type === 'processing.completed')
-    .filter(event => event.artifact_id === artifact.artifact_id && event.artifact_digest === (artifact.digest ?? artifact.artifact_digest))
+    .filter(event => event.artifact_id === artifact.artifact_id && eventAppliesToDigest(event, artifact.digest ?? artifact.artifact_digest))
   const state = relevant.reduce((current, event) => ({
     ...current, projected_status: transitionStatus(event), latest_event_id: event.event_id,
     latest_action: event.type, comment: event.reason ?? event.comment ?? null,
@@ -30,9 +31,9 @@ export const reduceReviewState = ({ artifact, events = [] }) => {
 
 export const rebuildReviewState = async ({ inventory, journal = [], outputPath }) => {
   const projection = Object.freeze(inventory.map(artifact => reduceReviewState({ artifact, events: journal })))
-  const payload = { schema_version: 1, records: projection }
+  const payload = { schema_version: 1, journal_digest: journeyDigest(journal), records: projection }
   const serialized = `${JSON.stringify(payload, null, 2)}\n`
   const digestValue = digest(payload)
-  if (outputPath) { await mkdir(dirname(outputPath), { recursive: true }); await writeFile(outputPath, serialized, 'utf8') }
+  if (outputPath) await writeDurableAtomic(outputPath, serialized)
   return { projection, digest: digestValue, diagnostics: Object.freeze({ events: journal.length, records: projection.length }) }
 }

@@ -49,20 +49,22 @@ const reviewActions = Object.freeze([
 const focusableSelector = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
 const analyze = async (page, viewport, theme, state, kind) => {
   const analysis = await new AxeBuilder({ page }).analyze()
-  const violations = analysis.violations
-    .filter(item => ['serious', 'critical'].includes(item.impact))
-    .map(item => ({ id: item.id, impact: item.impact, targets: item.nodes.flatMap(node => node.target) }))
+  const violations = analysis.violations.map(item => ({ id: item.id, impact: item.impact, targets: item.nodes.flatMap(node => node.target) }))
+  const seriousOrCritical = violations.filter(item => ['serious', 'critical'].includes(item.impact))
   const overflowPx = await page.evaluate(() => {
     const documentOverflow = Math.max(0, document.documentElement.scrollWidth - document.documentElement.clientWidth)
     const dialogOverflow = [...document.querySelectorAll('[role="dialog"]')]
       .reduce((maximum, dialog) => Math.max(maximum, dialog.scrollWidth - dialog.clientWidth), 0)
     return Math.max(documentOverflow, dialogOverflow)
   })
-  const targets = await page.locator('.review-action').evaluateAll(buttons => buttons.map(button => {
+  const targets = await page.locator("button, input:not([type='checkbox']):not([type='radio']), select, textarea, label:has(input[type='checkbox']), label:has(input[type='radio'])").evaluateAll(buttons => buttons.filter(button => {
+    const style = getComputedStyle(button)
+    return style.visibility !== 'hidden' && style.display !== 'none'
+  }).map(button => {
     const rect = button.getBoundingClientRect()
     return { width: rect.width, height: rect.height, valid: rect.width >= 44 && rect.height >= 44 }
   }))
-  return { viewport: viewport.id, theme, state, kind, serious_or_critical: violations, horizontal_overflow_px: overflowPx, targets }
+  return { viewport: viewport.id, theme, state, kind, violations, serious_or_critical: seriousOrCritical, horizontal_overflow_px: overflowPx, targets }
 }
 
 const inspectDestination = async (browser, viewport, theme, destination) => {
@@ -186,13 +188,14 @@ try {
   await fixture.assertImmutableStaging()
   await browser.close()
   const violationCount = results.reduce((total, result) => total + result.serious_or_critical.length, 0)
+  const totalViolationCount = results.reduce((total, result) => total + result.violations.length, 0)
   const overflowPx = Math.max(...results.map(result => result.horizontal_overflow_px))
   const undersizedTargetCount = results.flatMap(result => result.targets).filter(target => !target.valid).length
   const interactionValid = reviewCenterInteractionValid(interaction)
-  const report = { schema_version: 6, checked_states: results.length, serious_or_critical: violationCount, maximum_horizontal_overflow_px: overflowPx, undersized_target_count: undersizedTargetCount, review_center_interactions: interaction, interaction_valid: interactionValid, contact_sheets: contactSheets, valid: violationCount === 0 && overflowPx <= 1 && undersizedTargetCount === 0 && interactionValid, results }
+  const report = { schema_version: 6, checked_states: results.length, serious_or_critical: violationCount, total_violations: totalViolationCount, maximum_horizontal_overflow_px: overflowPx, undersized_target_count: undersizedTargetCount, review_center_interactions: interaction, interaction_valid: interactionValid, contact_sheets: contactSheets, valid: totalViolationCount === 0 && overflowPx <= 1 && undersizedTargetCount === 0 && interactionValid, results }
   await mkdir(dirname(output), { recursive: true })
   await writeFile(output, `${JSON.stringify(report, null, 2)}\n`)
-  console.log(JSON.stringify({ output, checked_states: report.checked_states, serious_or_critical: violationCount, maximum_horizontal_overflow_px: overflowPx, undersized_target_count: undersizedTargetCount, valid: report.valid }, null, 2))
+  console.log(JSON.stringify({ output, checked_states: report.checked_states, total_violations: totalViolationCount, serious_or_critical: violationCount, maximum_horizontal_overflow_px: overflowPx, undersized_target_count: undersizedTargetCount, valid: report.valid }, null, 2))
   if (!report.valid) process.exitCode = 1
 } finally {
   await closeServer()

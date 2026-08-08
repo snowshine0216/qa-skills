@@ -14,12 +14,12 @@ describe('digest-bound review state projection', () => {
   })
 
   it('rejects unsupported event schemas', () => {
-    expect(() => reduceReviewState({ artifact, events: [{ ...event, schema_version: 2 }] })).toThrow('Unsupported')
+    expect(() => reduceReviewState({ artifact, events: [{ ...event, schema_version: 3 }] })).toThrow('Unsupported')
   })
 
   it('validates feedback and preview schemas before treating them as status-neutral', () => {
-    expect(() => reduceReviewState({ artifact, events: [{ ...event, type: 'feedback.created', schema_version: 2 }] })).toThrow('Unsupported')
-    expect(() => reduceReviewState({ artifact, events: [{ ...event, type: 'artifact.previewed', schema_version: 2 }] })).toThrow('Unsupported')
+    expect(() => reduceReviewState({ artifact, events: [{ ...event, type: 'feedback.created', schema_version: 3 }] })).toThrow('Unsupported')
+    expect(() => reduceReviewState({ artifact, events: [{ ...event, type: 'artifact.previewed', schema_version: 3 }] })).toThrow('Unsupported')
   })
 
   it('writes deterministic projection bytes', async () => {

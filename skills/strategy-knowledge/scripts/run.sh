@@ -29,6 +29,7 @@ Commands:
   fuse --source <skill> --run <key>   Consolidate same-source duplicate articles (LLM)
   promote [--promote-output <file>]   Promote draft articles into the reviewed base (LLM merge; novel drafts flipped in place)
   process-approved prepare|apply|resume ...  Prepare -> apply/resume an external processor output (0=ok, 1=usage, 3=processing failure)
+  repair-review-journal          Repair/reconcile the Review Center journal from durable effects
 
 Options:
   --help, -h                Show this help message
@@ -107,6 +108,9 @@ case "$COMMAND" in
     ;;
   process-approved)
     node "$SCRIPT_DIR/lib/process/cmd-process-approved.mjs" "$@"
+    ;;
+  repair-review-journal)
+    node "$REPO_ROOT/tools/knowledge-dashboard/lib/cmd-repair-review-journal.mjs" "$@"
     ;;
   *)
     echo "Error: Unknown command '$COMMAND'" >&2

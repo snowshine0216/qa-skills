@@ -15,6 +15,7 @@ const stable = value => Array.isArray(value)
     ? `{${Object.keys(value).sort().map(key => `${JSON.stringify(key)}:${stable(value[key])}`).join(',')}}`
     : JSON.stringify(value)
 const hash = value => `sha256:${createHash('sha256').update(stable(value)).digest('hex')}`
+export const journeyDigest = events => `sha256:${createHash('sha256').update(events.length ? `${events.map(event => JSON.stringify(event)).join('\n')}\n` : '').digest('hex')}`
 const eventPath = root => join(root, 'events.jsonl')
 const loadRows = async root => {
   return readDurableJsonl(eventPath(root), { safeRoot: root })
@@ -44,6 +45,10 @@ const sameEffect = (event, input) => (
   && event.application_state === (input.application_state ?? null)
   && event.reason === (input.reason ?? null) && event.review_status === (input.status ?? null)
   && event.reviewed_digest === (input.reviewed_digest ?? null) && event.resulting_digest === (input.resulting_digest ?? null)
+  && event.previous_status === (input.previous_status ?? null) && event.resulting_status === (input.resulting_status ?? null)
+  && event.source_path === (input.source_path ?? null) && event.submission_status === (input.submission_status ?? null)
+  && event.query === (input.query ?? null) && event.result_id === (input.result_id ?? null)
+  && event.feedback_type === (input.feedback_type ?? null)
 )
 
 export function createJourneyJournal(root, { now = () => new Date().toISOString(), durableHooks, ...lockOptions } = {}) {
@@ -72,7 +77,7 @@ export function createJourneyJournal(root, { now = () => new Date().toISOString(
       return { ...duplicate, deduplicated: true }
     }
     const payload = {
-      schema_version: input.schema_version ?? 1, event_id: input.event_id ?? `journey:${randomUUID()}`, previous_hash: events.at(-1)?.event_hash ?? null,
+      schema_version: input.schema_version ?? 2, event_id: input.event_id ?? `journey:${randomUUID()}`, previous_hash: events.at(-1)?.event_hash ?? null,
       created_at: now(), type: input.type, actor: input.actor, summary: input.summary,
       run_id: input.run_id ?? null, attempt_id: input.attempt_id ?? null,
       artifact_id: input.artifact_id ?? input.bundle_id ?? null, artifact_digest: input.artifact_digest ?? null,
@@ -80,6 +85,9 @@ export function createJourneyJournal(root, { now = () => new Date().toISOString(
       output_evidence: input.output_evidence ?? null,
       reason: input.reason ?? null, review_status: input.status ?? null,
       reviewed_digest: input.reviewed_digest ?? null, resulting_digest: input.resulting_digest ?? null,
+      previous_status: input.previous_status ?? null, resulting_status: input.resulting_status ?? null,
+      source_path: input.source_path ?? null, submission_status: input.submission_status ?? null,
+      query: input.query ?? null, result_id: input.result_id ?? null, feedback_type: input.feedback_type ?? null,
     }
     const event = { ...payload, event_hash: hash(payload) }
     validateReviewEvent(event)

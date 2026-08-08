@@ -4,7 +4,7 @@ import { createDashboardJobsController } from './dashboardJobsController.js'
 import { activateModal, deactivateModal } from './focusManager.js'
 import { createGovernanceController } from './governanceController.js'
 import { createEvaluationLifecycleController } from './evaluationLifecycleController.js'
-import { createReviewCenterController } from './reviewCenterController.js'
+import { createReviewCenterFeature, loadReviewCenter } from './reviewCenterBindings.js'
 import { render } from './render.js'
 import { createSupportModalController } from './supportModalController.js'
 import { applyTheme, nextTheme, readThemePreference, writeThemePreference } from './theme.js'
@@ -45,6 +45,7 @@ const handleHashChange = () => {
   if (!view) return
   persistView(view, false)
   if (view === state.view) return
+  reviewCenterController.invalidatePreview()
   goldenPlanRequestId += 1
   goldenComponentRequestId += 1
   evaluationLifecycleController.invalidateLifecycleOpen()
@@ -71,10 +72,11 @@ const artifactController = createArtifactModalController({
   api, getState: () => state, setState: next => { state = next }, draw, activateModal,
   randomUUID: () => globalThis.crypto.randomUUID(), document, window: globalThis,
 })
-const reviewCenterController = createReviewCenterController({
+const reviewCenterFeature = createReviewCenterFeature({
   api, getState: () => state, setState: next => { state = next }, draw, activateModal, deactivateModal,
   document, randomUUID: () => globalThis.crypto.randomUUID(), openArtifact: artifactController.open,
 })
+const { controller: reviewCenterController, bindings: reviewCenterBindings } = reviewCenterFeature
 const supportModalController = createSupportModalController({
   api, getState: () => state, setState: next => { state = next }, draw, activateModal, document, window: globalThis,
 })
@@ -136,12 +138,6 @@ const loadGoldenCatalog = async () => {
   try { const goldenCatalog = await api.goldenPlans(); state = { ...state, goldenCatalog }; draw() }
   catch (error) { state = setOperationError(state, 'app:golden-catalog', error); draw() }
 }
-const loadReviewCenter = async () => {
-  const reviewCenter = await api.reviewCenter()
-  state = { ...state, reviewCenter }
-  draw()
-}
-
 const focusInventorySearch = () => {
   evaluationLifecycleController.invalidateLifecycleOpen()
   state = { ...state, view: 'inventory' }
@@ -175,19 +171,14 @@ node.addEventListener('click', event => {
   const button = event.target.closest('[data-action]')
   if (!button) return
   const action = button.dataset.action
-  if (action === 'nav') { goldenPlanRequestId += 1; goldenComponentRequestId += 1; evaluationLifecycleController.invalidateLifecycleOpen(); state.view = button.dataset.view; persistView(state.view); draw(); return }
+  if (action === 'nav') { goldenPlanRequestId += 1; goldenComponentRequestId += 1; evaluationLifecycleController.invalidateLifecycleOpen(); reviewCenterController.invalidatePreview(); state.view = button.dataset.view; persistView(state.view); draw(); return }
   if (action === 'theme') return toggleTheme()
   if (action === 'close-banner') return transition({ message: '' })
+  if (action === 'close-error-banner') return transition({ error: '', errorSource: '' })
   if (action === 'focus-search') return focusInventorySearch()
   if (action === 'help') return supportModalController.showHelp(button)
   if (action === 'close-modal') return dismissModal()
-  if (action === 'close-review-action') return reviewCenterController.closeDialog()
-  if (action === 'confirm-review-action') return reviewCenterController.confirmAction()
-  if (action === 'review-center-tab') return reviewCenterController.selectTab(button.dataset.tab)
-  if (action === 'review-center-action') {
-    if (button.dataset.reviewAction === 'open') return reviewCenterController.openArtifact(button, button.dataset.id)
-    return reviewCenterController.openActionDialog(button, button.dataset.id, button.dataset.reviewAction)
-  }
+  if (reviewCenterBindings.click(button)) return
   if (action === 'open-artifact') return artifactController.open(button, button.dataset.id)
   if (action === 'open-reference') return supportModalController.showReference(button, button.dataset.id)
   if (action === 'open-golden-plan') return openGoldenPlan(button, button.dataset.caseId)
@@ -274,9 +265,7 @@ node.addEventListener('input', event => {
   else if (inputId === 'artifact-feedback-note') {
     artifactController.updateFeedback(event.target.value); restoreInput(focus); return
   }
-  else if (inputId === 'review-action-comment') {
-    reviewCenterController.updateComment(event.target.value); restoreInput(focus); return
-  }
+  else if (reviewCenterBindings.input(event)) { restoreInput(focus); return }
   else if (inputId === 'feedback-note') {
     artifactController.updatePreviewFeedback(event.target.value); restoreInput(focus); return
   }
@@ -297,9 +286,7 @@ node.addEventListener('input', event => {
 node.addEventListener('change', event => {
   const fields = { 'inventory-status': 'status', 'inventory-type': 'type', 'inventory-sort': 'sort' }
   if (fields[event.target.id]) state = { ...state, inventory: { ...state.inventory, [fields[event.target.id]]: event.target.value } }
-  else if (event.target.id === 'review-center-status') return reviewCenterController.updateFilters({ status: event.target.value })
-  else if (event.target.id === 'review-center-kind') return reviewCenterController.updateFilters({ kind: event.target.value })
-  else if (event.target.id === 'review-center-current') return reviewCenterController.updateFilters({ current: event.target.value })
+  else if (reviewCenterBindings.change(event)) return
   else if (event.target.id === 'include-system') state = { ...state, inventory: { ...state.inventory, includeSystem: event.target.checked } }
   else if (event.target.id === 'eval-draft-suite') {
     evaluationLifecycleController.updateDraft('suite', event.target.value)
@@ -321,16 +308,7 @@ document.addEventListener('keydown', event => {
     tabs[index]?.click()
     return
   }
-  if (event.target.matches('[data-action="review-center-tab"]') && ['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) {
-    event.preventDefault()
-    const tabs = [...document.querySelectorAll('[data-action="review-center-tab"]')]
-    const current = tabs.indexOf(event.target)
-    const index = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1
-      : (current + (event.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length
-    tabs[index]?.click()
-    tabs[index]?.focus()
-    return
-  }
+  if (reviewCenterBindings.keydown(event)) return
   if (event.key === 'Escape' && state.modalStack.length) {
     event.preventDefault()
     if (state.modalStack.at(-1)?.id === 'review-action') reviewCenterController.closeDialog()
@@ -340,7 +318,7 @@ document.addEventListener('keydown', event => {
   if (isInventorySearchShortcut(event) && !state.modalStack.length) { event.preventDefault(); focusInventorySearch() }
 })
 
-Promise.allSettled([jobsController.load(), loadGoldenCatalog(), loadReviewCenter()])
+Promise.allSettled([jobsController.load(), loadGoldenCatalog(), loadReviewCenter({ api, getState: () => state, setState: next => { state = next }, draw })])
   .then(results => {
     const failed = results.find(result => result.status === 'rejected')
     if (failed) throw failed.reason

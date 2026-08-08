@@ -37,6 +37,11 @@ describe('Review Center rendering', () => {
     expect(html).not.toContain('Source <proposal>')
   })
 
+  it('renders all four governance paths for a Draft row', () => {
+    const html = reviewCenter({ ...state, reviewCenter: { ...state.reviewCenter, queue: [{ ...state.reviewCenter.queue[0], visible_status: 'Draft' }] } })
+    expect(['promote', 'request-changes', 'reject', 'feedback'].every(action => html.includes(`data-review-action="${action}"`))).toBe(true)
+  })
+
   it('compacts absolute evidence paths while retaining the authoritative location', () => {
     const html = reviewCenter({
       ...state,

@@ -66,6 +66,8 @@ test('review center exposes every lifecycle status and all action paths', async 
   await expect(page.getByRole('button', { name: 'Reject' }).first()).toBeVisible()
   await page.locator('#review-center-status').selectOption('Draft')
   await expect(page.getByRole('button', { name: 'Promote' }).first()).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Request changes' }).first()).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Reject' }).first()).toBeVisible()
   await expect(page.getByRole('button', { name: 'Feedback' }).first()).toBeVisible()
   await page.locator('#review-center-status').selectOption('Needs review')
   await page.getByRole('button', { name: 'Feedback' }).first().click()

@@ -17,8 +17,8 @@ const VISIBLE_STATUS = Object.freeze({
 })
 
 export const visibleStatus = record => VISIBLE_STATUS[record?.status] ?? 'draft'
-export const isRetrievalEligible = record => !record || record.searchable !== true || record.category === 'system' || record.governable === true
-  ? false : ['published', 'draft'].includes(visibleStatus(record))
+export const isRetrievalEligible = record => Boolean(record) && record.category !== 'system'
+  && ['published', 'draft'].includes(visibleStatus(record))
 
 const categoryFor = record => {
   if (record.kind === 'system-file') return 'system'
@@ -36,7 +36,7 @@ const normalizedStatus = record => typeof record.status === 'string' && !record.
 const normalizeRecord = record => {
   const category = categoryFor(record)
   const status = normalizedStatus(record)
-  const governable = record.kind === 'staging-proposal' || record.kind === 'golden-dataset'
+  const governable = status === 'draft' || record.kind === 'staging-proposal' || record.kind === 'golden-dataset'
   return Object.freeze({
     ...record,
     title: record.title ?? record.artifact_id,
@@ -44,7 +44,7 @@ const normalizeRecord = record => {
     tags: Object.freeze([...(record.tags ?? [])]),
     category,
     status,
-    searchable: category !== 'system' && status === 'published',
+    searchable: category !== 'system' && ['published', 'draft'].includes(status),
     governable,
     feedback_allowed: true,
   })

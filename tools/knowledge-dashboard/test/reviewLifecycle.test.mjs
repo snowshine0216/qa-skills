@@ -43,4 +43,12 @@ describe('artifact review lifecycle', () => {
       expect(() => validateReviewTransition({ artifact, current, action: 'approve', expected_digest: artifact.digest })).toThrow(/cannot be governed/i)
     }
   })
+
+  it('supports Request changes and Reject for authored Draft knowledge', () => {
+    const draft = { artifact_id: 'draft:article', kind: 'live-article', status: 'draft', governable: true, digest: 'sha256:draft' }
+    const current = deriveReviewState({ artifact: draft, events: [] })
+    expect(current.available_actions).toEqual(['request-changes', 'reject'])
+    expect(validateReviewTransition({ artifact: draft, current, action: 'request-changes', reason: 'Clarify scope.', expected_digest: draft.digest })).toMatchObject({ status: 'changes-requested' })
+    expect(validateReviewTransition({ artifact: draft, current, action: 'reject', reason: 'Invalid source.', expected_digest: draft.digest })).toMatchObject({ status: 'rejected' })
+  })
 })

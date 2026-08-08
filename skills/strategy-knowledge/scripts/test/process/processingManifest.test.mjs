@@ -30,20 +30,26 @@ describe('processing manifests', () => {
     const input = createProcessingManifest({ reviewState: { records: [{ artifact_id: 'proposal:a', artifact_digest: digest('input'), projected_status: 'needs-process', source_path: 'staging/a.json' }] }, journalDigest: 'sha256:journal', workflowId: 'approved-knowledge-v1' })
     const manifest = createProposedOutputManifest({
       inputManifest: input,
-      outputs: [{ path: 'domain/a.md', content: 'article', source_artifact_ids: ['proposal:a'] }],
+      outputs: [{ path: 'domain/a.md', content: 'article', expected_prior_digest: null, source_artifact_ids: ['proposal:a'] }],
     })
     expect(manifest.outputs).toEqual([{
-      path: 'domain/a.md', digest: digest('article'), content: 'article', source_artifact_ids: ['proposal:a'],
+      path: 'domain/a.md', digest: digest('article'), content: 'article', expected_prior_digest: null, source_artifact_ids: ['proposal:a'],
     }])
     expect(manifest.outputs[0].source_artifact_ids).toEqual(['proposal:a'])
     expect(manifest.manifest_digest).toMatch(/^sha256:/)
+  })
+
+  it('requires every frozen output to bind absent or exact prior bytes', () => {
+    const input = createProcessingManifest({ reviewState: { records: [{ artifact_id: 'proposal:a', artifact_digest: digest('a'), projected_status: 'needs-process', source_path: 'staging/a.json' }] }, journalDigest: 'sha256:journal', workflowId: 'approved-knowledge-v1' })
+    expect(() => createProposedOutputManifest({ inputManifest: input, outputs: [{ path: 'domain/a.md', content: 'article', source_artifact_ids: ['proposal:a'] }] })).toThrow(/prior output state/i)
+    expect(createProposedOutputManifest({ inputManifest: input, outputs: [{ path: 'domain/a.md', content: 'article', expected_prior_digest: digest('old'), source_artifact_ids: ['proposal:a'] }] }).outputs[0]).toMatchObject({ expected_prior_digest: digest('old') })
   })
 
   it('rejects output attribution outside the frozen input set and staging byte drift', () => {
     const input = createProcessingManifest({ reviewState: { records: [{ artifact_id: 'proposal:a', artifact_digest: digest('input'), projected_status: 'needs-process', source_path: 'staging/a.json' }] }, journalDigest: 'sha256:journal', workflowId: 'approved-knowledge-v1' })
     expect(() => createProposedOutputManifest({
       inputManifest: input,
-      outputs: [{ path: 'domain/a.md', content: 'article', source_artifact_ids: ['proposal:other'] }],
+      outputs: [{ path: 'domain/a.md', content: 'article', expected_prior_digest: null, source_artifact_ids: ['proposal:other'] }],
     })).toThrow('not in frozen inputs')
     expect(() => verifyStagingInput(input.inputs[0], Buffer.from('changed'))).toThrow('staging digest changed')
   })
@@ -60,7 +66,7 @@ describe('processing manifests', () => {
 
   it('fails closed when persisted output content, digest, or attribution differs', () => {
     const input = createProcessingManifest({ reviewState: { records: [{ artifact_id: 'proposal:a', artifact_digest: digest('a'), projected_status: 'needs-process', source_path: 'staging/a.json' }] }, journalDigest: 'sha256:journal', workflowId: 'approved-knowledge-v1' })
-    const output = createProposedOutputManifest({ inputManifest: input, outputs: [{ path: 'domain/a.md', content: 'article', source_artifact_ids: ['proposal:a'] }] })
+    const output = createProposedOutputManifest({ inputManifest: input, outputs: [{ path: 'domain/a.md', content: 'article', expected_prior_digest: null, source_artifact_ids: ['proposal:a'] }] })
     expect(() => validateProposedOutputManifest({ ...output, outputs: [{ ...output.outputs[0], content: 'changed' }] }, input)).toThrow('output digest')
     expect(() => validateProposedOutputManifest({ ...output, outputs: [{ ...output.outputs[0], source_artifact_ids: ['proposal:other'] }] }, input)).toThrow('frozen inputs')
   })

@@ -143,6 +143,39 @@ describe('feedback request store', () => {
     expect(readFileSync(claimPath)).toEqual(claimBytes)
   })
 
+  it('persists event-time submission status and source path in both feedback records', async () => {
+    const root = freshRoot()
+    const { feedbackRoot, journal, store } = createStore(root)
+    const request = payload()
+
+    const result = await store.submit(request, {
+      validateNew: async () => ({ submission_status: 'draft', source_path: 'domain/draft.md' }),
+    })
+
+    expect(result.event).toMatchObject({ submission_status: 'draft', source_path: 'domain/draft.md' })
+    expect(result.activity_event).toMatchObject({ submission_status: 'draft', source_path: 'domain/draft.md' })
+    expect(await readFeedback(feedbackRoot)).toEqual([
+      expect.objectContaining({ submission_status: 'draft', source_path: 'domain/draft.md' }),
+    ])
+    expect(await journal.read()).toEqual([
+      expect.objectContaining({ submission_status: 'draft', source_path: 'domain/draft.md' }),
+    ])
+  })
+
+  it('reconciles a schema-v1 feedback claim created before event-time context existed', async () => {
+    const root = freshRoot()
+    const request = payload()
+    const interrupted = createStore(root, { afterClaimPersisted: async () => { throw new Error('stop after claim') } })
+    await expect(interrupted.store.submit(request)).rejects.toThrow('stop after claim')
+    const claimPath = join(interrupted.feedbackRoot, 'requests', `${request.request_id}.json`)
+    const { context: _context, ...legacyClaim } = JSON.parse(readFileSync(claimPath, 'utf8'))
+    writeFileSync(claimPath, `${JSON.stringify(legacyClaim)}\n`)
+
+    const recovered = await createStore(root).store.reconcileAll()
+
+    expect(recovered).toMatchObject({ recovered: 1, results: [{ activity_event: { schema_version: 1 } }] })
+  })
+
   it('serializes identical races and rejects a different payload for the claimed UUID', async () => {
     const root = freshRoot()
     const { feedbackRoot, journal, store } = createStore(root)

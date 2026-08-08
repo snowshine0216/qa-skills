@@ -64,8 +64,62 @@ describe('Review Center action dialog controller', () => {
     controller.updateComment('Reviewed against the latest evidence.')
     await controller.confirmAction()
 
-    expect(api.reviewArtifact).toHaveBeenCalledWith('proposal:one', expect.objectContaining({ comment: 'Reviewed against the latest evidence.', expected_version: 3 }))
-    expect(state.modalStack.at(-1)).toMatchObject({ id: 'review-action', comment: 'Reviewed against the latest evidence.', error: 'Artifact status is stale', submitting: false })
+    expect(api.reviewArtifact).toHaveBeenCalledWith('proposal:one', {
+      action: 'approve', actor: 'local-operator', comment: 'Reviewed against the latest evidence.',
+      expected_digest: 'sha256:one', expected_status: 'needs-review', expected_version: 3, request_id: 'request-1',
+    })
+    expect(state.modalStack.at(-1)).toMatchObject({ id: 'review-action', comment: 'Reviewed against the latest evidence.', error: 'Artifact status is stale', stale: true, submitting: false })
+  })
+
+  it('refreshes a typed stale dialog to a new digest and request before another decision', async () => {
+    const refreshed = { ...artifact, digest: 'sha256:two', version: 4 }
+    const stateRef = { current: initial() }
+    const api = { ...successApi(), preview: vi.fn().mockResolvedValueOnce(artifact).mockResolvedValueOnce(refreshed), reviewArtifact: vi.fn(async () => { throw Object.assign(new Error('Artifact digest is stale'), { code: 'REVIEW_STALE' }) }) }
+    const controller = controllerFor(stateRef, api)
+    await controller.openActionDialog({ id: 'approve-trigger' }, artifact.artifact_id, 'approve')
+    controller.updateComment('Review this exact digest.')
+    await controller.confirmAction()
+    await controller.refreshStale()
+    expect(stateRef.current.modalStack.at(-1)).toMatchObject({ artifact: { digest: 'sha256:two', version: 4 }, stale: false, comment: '', requestId: 'request-1' })
+    expect(api.preview).toHaveBeenCalledTimes(2)
+  })
+
+  it('ignores stale refresh completion after the dialog is closed or replaced', async () => {
+    const pending = deferred()
+    const stateRef = { current: initial() }
+    const api = { ...successApi(), preview: vi.fn().mockResolvedValueOnce(artifact).mockReturnValueOnce(pending.promise) }
+    const controller = controllerFor(stateRef, api)
+    await controller.openActionDialog({ id: 'approve-trigger' }, artifact.artifact_id, 'approve')
+    stateRef.current = { ...stateRef.current, modalStack: [{ ...stateRef.current.modalStack[0], stale: true }] }
+    const refresh = controller.refreshStale()
+    controller.closeDialog()
+    pending.resolve({ ...artifact, digest: 'sha256:late' })
+    await refresh
+    expect(stateRef.current.modalStack).toEqual([])
+  })
+
+  it('keeps stale refresh failures owned by the dialog and recognizes promotion conflicts', async () => {
+    const stateRef = { current: initial() }
+    const api = { ...successApi(), preview: vi.fn().mockResolvedValueOnce(artifact).mockRejectedValueOnce(new Error('Refresh unavailable')), promoteArtifact: vi.fn(async () => { throw Object.assign(new Error('Draft changed during recovery'), { code: 'REVIEW_PROMOTION_CONFLICT' }) }) }
+    const controller = controllerFor(stateRef, api)
+    await controller.openActionDialog({ id: 'promote-trigger' }, artifact.artifact_id, 'promote')
+    controller.updateComment('Promote this digest.')
+    await controller.confirmAction()
+    expect(stateRef.current.modalStack.at(-1)).toMatchObject({ stale: true })
+    await expect(controller.refreshStale()).resolves.toBeUndefined()
+    expect(stateRef.current.modalStack.at(-1)).toMatchObject({ stale: true, error: 'Refresh unavailable' })
+  })
+
+  it('lets only the newest preview request open a dialog after navigation races', async () => {
+    const first = deferred(), second = deferred()
+    const stateRef = { current: initial() }
+    const api = { ...successApi(), preview: vi.fn().mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise) }
+    const controller = controllerFor(stateRef, api)
+    const oldOpen = controller.openActionDialog({ id: 'old-trigger' }, 'proposal:old', 'approve')
+    const newOpen = controller.openActionDialog({ id: 'new-trigger' }, 'proposal:new', 'reject')
+    second.resolve({ ...artifact, artifact_id: 'proposal:new' }); await newOpen
+    first.resolve({ ...artifact, artifact_id: 'proposal:old' }); await oldOpen
+    expect(stateRef.current.modalStack).toEqual([expect.objectContaining({ action: 'reject', artifact: expect.objectContaining({ artifact_id: 'proposal:new' }) })])
   })
 
   it('refreshes every Review Center projection after a durable action succeeds', async () => {
@@ -124,11 +178,20 @@ describe('Review Center action dialog controller', () => {
 
     expect(api[method]).toHaveBeenCalledTimes(1)
     if (action === 'feedback') {
-      expect(api.artifactFeedback).toHaveBeenCalledWith(expect.objectContaining({ artifact_id: 'proposal:one', artifact_digest: 'sha256:one', reviewer: 'local-operator', note: 'Checked against source evidence.' }))
+      expect(api.artifactFeedback).toHaveBeenCalledWith({
+        request_id: 'request-1', artifact_id: 'proposal:one', artifact_digest: 'sha256:one',
+        reviewer: 'local-operator', note: 'Checked against source evidence.',
+      })
     } else if (action === 'promote') {
-      expect(api.promoteArtifact).toHaveBeenCalledWith('proposal:one', expect.objectContaining({ actor: 'local-operator', comment: 'Checked against source evidence.', expected_digest: 'sha256:one', expected_version: 3, request_id: 'request-1' }))
+      expect(api.promoteArtifact).toHaveBeenCalledWith('proposal:one', {
+        actor: 'local-operator', comment: 'Checked against source evidence.', expected_digest: 'sha256:one',
+        expected_version: 3, request_id: 'request-1',
+      })
     } else {
-      expect(api[method]).toHaveBeenCalledWith('proposal:one', expect.objectContaining({ action, comment: 'Checked against source evidence.', expected_digest: 'sha256:one', expected_version: 3 }))
+      expect(api[method]).toHaveBeenCalledWith('proposal:one', {
+        action, actor: 'local-operator', comment: 'Checked against source evidence.', expected_digest: 'sha256:one',
+        expected_status: 'needs-review', expected_version: 3, request_id: 'request-1',
+      })
     }
     expect(stateRef.current).toMatchObject({ modalStack: [], artifacts: [{ status: 'needs-process' }], reviewCenter: { decisions: [{ event_id: 'decision-1' }] }, feedback: [{ event_id: 'feedback-1' }], journey: [{ event_id: 'journey-1' }], summary: { counts: { attention_count: 0 } } })
     expect(api.artifacts).toHaveBeenCalledTimes(1)

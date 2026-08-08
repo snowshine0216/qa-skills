@@ -1,5 +1,6 @@
 import { join } from 'node:path'
 import { visibleStatus } from './knowledgeInventory.mjs'
+import { eventAppliesToDigest } from './reviewStateProjection.mjs'
 
 const STATUS_ORDER = Object.freeze([
   'changes-requested', 'needs-review', 'needs-process', 'draft', 'published', 'processed', 'rejected',
@@ -19,8 +20,8 @@ const statusKey = value => STATUS_ORDER.includes(value) ? value
   : Object.entries(STATUS_LABELS).find(([, label]) => label === value)?.[0] ?? null
 const publicStatus = value => STATUS_LABELS[value] ?? STATUS_LABELS.draft
 const queueOrder = (left, right) => STATUS_ORDER.indexOf(statusKey(left.visible_status)) - STATUS_ORDER.indexOf(statusKey(right.visible_status))
-  || left.title.localeCompare(right.title) || left.artifact_id.localeCompare(right.artifact_id)
-const currentState = (artifact, digest) => artifact && artifact.digest === digest
+  || newestFirst(left, right) || left.artifact_id.localeCompare(right.artifact_id)
+const currentState = (artifact, event) => Boolean(artifact && eventAppliesToDigest(event, artifact.digest))
 const evidencePaths = ({ artifact, roots }) => Object.freeze({
   artifact_path: artifact?.path ? join(roots.knowledgeRoot, artifact.path) : null,
   feedback_path: join(roots.stateRoot, 'feedback', 'feedback-events.jsonl'),
@@ -31,6 +32,14 @@ const matches = (row, filters = {}) => Object.entries(filters).every(([key, valu
   if (value === undefined || value === null || value === '' || value === 'all') return true
   if (key === 'status') return statusKey(row.visible_status) === statusKey(value)
   if (key === 'current') return row.current === (value === true || value === 'true')
+  if (key === 'author') return row.actor === value
+  if (key === 'feedback_type') return row.feedback_type === value
+  if (key === 'from') return timestamp(row) >= value
+  if (key === 'to') return timestamp(row) <= value
+  if (key === 'query' || key === 'text') {
+    const corpus = [row.artifact_id, row.title, row.source, row.comment, row.reason, row.query].filter(Boolean).join(' ').toLocaleLowerCase()
+    return String(value).toLocaleLowerCase().trim().split(/\s+/).every(token => corpus.includes(token))
+  }
   return row[key] === value
 })
 const decisionStatus = type => ({
@@ -42,7 +51,7 @@ const decisionStatus = type => ({
 const createArtifactIndex = artifacts => new Map(artifacts.map(artifact => [artifact.artifact_id, artifact]))
 const createStateIndex = states => new Map(states.map(state => [`${state.artifact_id}\u0000${state.artifact_digest}`, state]))
 const overlay = ({ artifact, stateIndex }) => stateIndex.get(`${artifact.artifact_id}\u0000${artifact.digest}`)
-const rowState = (artifact, digest) => currentState(artifact, digest) ? 'current' : 'stale'
+const rowState = (artifact, event) => currentState(artifact, event) ? 'current' : 'stale'
 const artifactStatus = ({ artifact, state }) => state?.projected_status ?? visibleStatus(artifact)
 
 const queueRow = ({ artifact, stateIndex, roots }) => {
@@ -50,9 +59,9 @@ const queueRow = ({ artifact, stateIndex, roots }) => {
   const status = artifactStatus({ artifact, state })
   return Object.freeze({
     artifact_id: artifact.artifact_id, artifact_digest: artifact.digest, title: artifact.title ?? artifact.artifact_id,
-    kind: artifact.kind ?? null, source_path: state?.source_path ?? artifact.path ?? null,
+    kind: artifact.kind ?? null, source: artifact.source ?? null, source_path: state?.source_path ?? artifact.path ?? null,
     visible_status: publicStatus(status), status: publicStatus(status), latest_comment: state?.comment ?? null, comment: state?.comment ?? null,
-    reason: state?.comment ?? null, actor: state?.actor ?? null, updated_at: state?.updated_at ?? null,
+    reason: state?.comment ?? null, actor: state?.actor ?? null, updated_at: state?.updated_at ?? artifact.updated_at ?? null,
     current: true, state: 'current', evidence_refs: Object.freeze([...(state?.evidence_refs ?? [])]),
     evidence: evidencePaths({ artifact, roots }),
   })
@@ -60,16 +69,22 @@ const queueRow = ({ artifact, stateIndex, roots }) => {
 
 const eventRow = ({ event, artifacts, stateIndex, roots, decision = false }) => {
   const artifact = artifacts.get(event.artifact_id)
-  const state = artifact && currentState(artifact, event.artifact_digest) ? overlay({ artifact, stateIndex }) : null
+  const state = artifact && currentState(artifact, event) ? overlay({ artifact, stateIndex }) : null
   const status = decision ? decisionStatus(event.type) : artifact ? artifactStatus({ artifact, state }) : null
-  const current = currentState(artifact, event.artifact_digest)
+  const current = currentState(artifact, event)
+  const action = event.action ?? ({ 'review.promoted': 'promote', 'review.approved': 'approve', 'review.change-requested': 'request-changes', 'review.rejected': 'reject' })[event.type] ?? null
   return Object.freeze({
-    event_id: event.event_id, type: event.type ?? null, action: event.action ?? null,
+    event_id: event.event_id, type: event.type ?? null, action,
     artifact_id: event.artifact_id, artifact_digest: event.artifact_digest, title: artifact?.title ?? event.artifact_id,
-    kind: artifact?.kind ?? null, source_path: artifact?.path ?? null, visible_status: publicStatus(status), status: publicStatus(status),
+    kind: artifact?.kind ?? null, source: artifact?.source ?? null, source_path: event.source_path ?? artifact?.path ?? null, visible_status: publicStatus(status), status: publicStatus(status),
     latest_comment: event.note ?? event.reason ?? event.comment ?? null, comment: event.note ?? event.reason ?? event.comment ?? null,
     reason: event.reason ?? event.comment ?? event.note ?? null, actor: event.reviewer ?? event.actor ?? null,
-    created_at: timestamp(event) || null, updated_at: event.updated_at ?? null, current, state: rowState(artifact, event.artifact_digest),
+    created_at: timestamp(event) || null, updated_at: event.updated_at ?? null, current, state: rowState(artifact, event),
+    submission_status: event.submission_status ? publicStatus(event.submission_status) : null,
+    previous_status: event.previous_status ? publicStatus(event.previous_status) : null,
+    resulting_status: event.resulting_status ? publicStatus(event.resulting_status) : null,
+    reviewed_digest: event.reviewed_digest ?? null, resulting_digest: event.resulting_digest ?? null,
+    feedback_type: event.feedback_type ?? (event.query ? 'retrieval' : 'artifact'), query: event.query ?? null,
     evidence_refs: Object.freeze([...(event.evidence_refs ?? [])]), evidence: evidencePaths({ artifact, roots }),
   })
 }

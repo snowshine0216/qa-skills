@@ -32,7 +32,7 @@ const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; cha
 const STATIC_ASSETS = new Set([
   'index.html', 'app.js', 'api.js', 'theme-bootstrap.js', 'theme.js', 'viewState.js',
   'renderShared.js', 'renderInventory.js', 'renderEvidence.js', 'renderEvaluation.js', 'renderGoldenPlans.js', 'renderGoldenPlanDetail.js', 'renderRetrieval.js', 'renderActivity.js', 'renderSync.js', 'renderGovernance.js', 'renderArtifactDetail.js', 'renderModal.js', 'renderReviewCenter.js', 'render.js', 'focusManager.js',
-  'artifactModalController.js', 'reviewCenterController.js', 'dashboardJobsController.js', 'governanceController.js', 'supportModalController.js', 'evaluationLifecycleController.js', 'evaluationDraftState.js', 'renderEvaluationLifecycle.js', 'operationState.js',
+  'artifactModalController.js', 'reviewCenterController.js', 'reviewCenterBindings.js', 'dashboardJobsController.js', 'governanceController.js', 'supportModalController.js', 'evaluationLifecycleController.js', 'evaluationDraftState.js', 'renderEvaluationLifecycle.js', 'operationState.js',
   'favicon.svg', 'theme.css', 'styles.css', 'components.css', 'modal.css', 'responsive.css', 'assets/fonts.css',
   'assets/fonts/bricolage-grotesque-latin-400.woff2', 'assets/fonts/bricolage-grotesque-latin-500.woff2',
   'assets/fonts/source-code-pro-latin-400.woff2', 'assets/fonts/source-code-pro-latin-500.woff2',
@@ -63,6 +63,7 @@ const publicReplayJob = ({ activity_pending: activityPending, ...job }) => activ
 const mutationInputError = (message, evaluation) => evaluation
   ? new EvaluationError('INVALID_EVALUATION_INPUT', message, { statusCode: 400 })
   : new Error(message)
+const feedbackStale = message => Object.assign(new Error(message), { code: 'FEEDBACK_STALE' })
 const assertMutation = (request, evaluation = false) => {
   if (request.headers['content-type']?.split(';')[0] !== 'application/json') {
     throw mutationInputError('Mutation requests require application/json', evaluation)
@@ -332,10 +333,12 @@ async function mutationRoute(request, response, url, parts, context) {
     const event = await appendFeedback(context.feedbackRoot, {
       action: 'feedback', artifact_id: body.result_id, artifact_digest: body.result_digest,
       reviewer: body.reviewer, note: body.note, query: body.query, result_id: body.result_id,
+      submission_status: current.status, source_path: current.path,
     })
     const activityEvent = await context.journal.append({
       type: 'retrieval.feedback', actor: body.reviewer, summary: `Feedback recorded for ${body.result_id}`,
       artifact_id: body.result_id, artifact_digest: body.result_digest, evidence_refs: [event.event_id], application_state: 'not-applied', reason: body.note,
+      submission_status: current.status, source_path: current.path, feedback_type: 'retrieval', query: body.query, result_id: body.result_id,
     })
     return json(response, 201, { event, activity_event: activityEvent })
   }
@@ -343,8 +346,9 @@ async function mutationRoute(request, response, url, parts, context) {
     if (!exactKeys(body, ['request_id', 'artifact_id', 'artifact_digest', 'reviewer', 'note'])) throw new Error('Feedback contains unknown fields')
     return json(response, 201, await context.feedbackRequests.submit(body, {
       validateNew: async requestBody => {
-        const current = await context.artifacts.inventoryPreview(requestBody.artifact_id)
-        if (current.digest !== requestBody.artifact_digest) throw new Error('Artifact digest is stale')
+        const state = await context.transitions.artifactState(requestBody.artifact_id)
+        if (state.artifact.digest !== requestBody.artifact_digest) throw feedbackStale('Artifact digest is stale')
+        return { submission_status: state.review.status, source_path: state.artifact.path }
       },
     }))
   }
@@ -365,7 +369,7 @@ async function handler(request, response, context) {
   } catch (error) {
     if (error instanceof EvaluationError) return json(response, error.statusCode, evaluationErrorEnvelope(error))
     const missing = /^(Unknown (artifact|reference|release|review bundle|sync run|Golden Plan case)|Unknown evaluation (run|job|case|artifact) ")/i.test(error.message)
-    const status = /(active sync|request ID conflict|REVIEW_(?:STALE|PROMOTION_CONFLICT|REQUEST_CONFLICT))/i.test(`${error.message} ${error.code ?? ''}`) ? 409 : missing ? 404 : 400
+    const status = /(active sync|request ID conflict|FEEDBACK_STALE|REVIEW_(?:STALE|PROMOTION_CONFLICT|REQUEST_CONFLICT))/i.test(`${error.message} ${error.code ?? ''}`) ? 409 : missing ? 404 : 400
     json(response, status, {
       error: error.message,
       ...(error.code ? {

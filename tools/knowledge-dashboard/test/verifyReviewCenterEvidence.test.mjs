@@ -1,11 +1,13 @@
-import { mkdirSync, mkdtempSync, rmSync, unlinkSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, unlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { reviewCenterAcceptanceEvidence } from './reviewCenterAcceptanceEvidence.mjs'
 import { verifyReviewCenterEvidence } from './verifyReviewCenterEvidence.mjs'
+import { createVerificationReceipt, REVIEW_CENTER_EVIDENCE_PATHS } from './verificationReceipt.mjs'
 
 const roots = []
+const reviewedCommit = 'a'.repeat(40)
 const browserProofTitles = [...new Set(reviewCenterAcceptanceEvidence.flatMap(item => (Array.isArray(item.proof) ? item.proof : [item.proof]))
   .filter(proof => proof.source_file?.endsWith('reviewCenter.browser.test.mjs')).map(proof => proof.test_title))]
 const sheets = ['desktop-dark', 'desktop-light', 'tablet-dark', 'tablet-light', 'mobile-dark', 'mobile-light']
@@ -13,10 +15,12 @@ const completeA11y = () => {
   const viewports = ['desktop', 'tablet', 'mobile']
   const themes = ['dark', 'light']
   const actionProof = Object.freeze({ initial_textarea_focus: true, reverse_wrap: true, forward_wrap: true, close_returns_to_trigger: true })
+  const states = ['Inventory', 'Review Center', 'Sync', 'Evaluations', 'Golden Plans', 'Retrieval lab', 'Glossary', 'Activity', 'Artifact detail', 'Review action', 'Evaluation detail', 'Golden Plan detail', 'Golden exact component']
   return {
     schema_version: 6,
     checked_states: 78,
     serious_or_critical: 0,
+    total_violations: 0,
     maximum_horizontal_overflow_px: 0,
     undersized_target_count: 0,
     review_center_interactions: {
@@ -25,10 +29,9 @@ const completeA11y = () => {
     },
     interaction_valid: true,
     valid: true,
-    results: Array.from({ length: 78 }, (_, index) => ({
-      viewport: viewports[index % viewports.length], theme: themes[index % themes.length],
-      state: 'Review Center', serious_or_critical: [], horizontal_overflow_px: 0, targets: [{ width: 44, height: 44, valid: true }],
-    })),
+    results: viewports.flatMap(viewport => themes.flatMap(theme => states.map(state => ({
+      viewport, theme, state, violations: [], serious_or_critical: [], horizontal_overflow_px: 0, targets: [{ selector: '[data-primary-target]', width: 44, height: 44, valid: true }],
+    })))),
   }
 }
 const freshRoot = () => {
@@ -45,10 +48,29 @@ const writeFixture = root => {
   writeFileSync(join(root, 'failed-requests.json'), '[]')
   writeFileSync(join(root, 'a11y.json'), JSON.stringify(completeA11y()))
   writeFileSync(join(root, 'acceptance-evidence.json'), JSON.stringify(reviewCenterAcceptanceEvidence))
+  const unitProofs = reviewCenterAcceptanceEvidence.flatMap(item => (Array.isArray(item.proof) ? item.proof : [item.proof]))
+    .filter(proof => proof.source_file && !proof.source_file.endsWith('reviewCenter.browser.test.mjs'))
+  const bySource = Map.groupBy(unitProofs, proof => proof.source_file)
+  const unitResults = {
+    success: true, numTotalTests: unitProofs.length, numPassedTests: unitProofs.length, numFailedTests: 0,
+    testResults: [...bySource].map(([sourceFile, proofs]) => ({
+      name: sourceFile, status: 'passed',
+      assertionResults: proofs.map(proof => ({ title: proof.test_title, status: 'passed' })),
+    })),
+  }
+  const unitBytes = Buffer.from(JSON.stringify(unitResults))
+  writeFileSync(join(root, 'unit-results.json'), unitBytes)
   writeFileSync(join(root, 'review-summary.md'), reviewCenterAcceptanceEvidence.map(item => (
     `Acceptance criterion ${item.id}: ${item.criterion}\nProof: ${(Array.isArray(item.proof) ? item.proof : [item.proof]).map(proof => proof.assertion).join('\nProof: ')}`
   )).join('\n\n'))
+  const evidenceFiles = Object.fromEntries(REVIEW_CENTER_EVIDENCE_PATHS.map(path => [path, readFileSync(join(root, path))]))
+  writeFileSync(join(root, 'verification-receipt.json'), JSON.stringify(createVerificationReceipt({
+    commit: reviewedCommit, command: 'npx vitest run focused --reporter=json', exitStatus: 0,
+    passed: unitResults.numPassedTests, failed: 0, timestamp: '2026-08-08T00:00:00.000Z',
+    evidenceFiles,
+  })))
 }
+const verify = (root, options = {}) => verifyReviewCenterEvidence(root, { commit: reviewedCommit, ...options })
 
 afterEach(() => roots.splice(0).forEach(root => rmSync(root, { recursive: true, force: true })))
 
@@ -56,17 +78,27 @@ describe('verifyReviewCenterEvidence', () => {
   it('accepts a complete exact map', async () => {
     const root = freshRoot()
     writeFixture(root)
-    await expect(verifyReviewCenterEvidence(root)).resolves.toMatchObject({ ok: true, acceptanceIds: Array.from({ length: 32 }, (_, index) => index + 1) })
+    await expect(verify(root)).resolves.toMatchObject({ ok: true, acceptanceIds: Array.from({ length: 32 }, (_, index) => index + 1) })
   })
 
   it('rejects a bare valid a11y flag without the required accessibility evidence', async () => {
     const root = freshRoot()
     writeFixture(root)
     writeFileSync(join(root, 'a11y.json'), JSON.stringify({ valid: true }))
-    await expect(verifyReviewCenterEvidence(root)).resolves.toMatchObject({
+    await expect(verify(root)).resolves.toMatchObject({
       ok: false,
       errors: expect.arrayContaining([expect.stringContaining('a11y evidence')]),
     })
+  })
+
+  it('rejects duplicate state identities and any axe severity', async () => {
+    const root = freshRoot(); writeFixture(root)
+    const report = completeA11y()
+    report.results[1] = { ...report.results[0] }
+    report.results[2].violations = [{ id: 'minor-color', impact: 'minor', targets: ['button'] }]
+    report.total_violations = 1
+    writeFileSync(join(root, 'a11y.json'), JSON.stringify(report))
+    await expect(verify(root)).resolves.toMatchObject({ ok: false, errors: expect.arrayContaining([expect.stringContaining('a11y evidence')]) })
   })
 
   it('maps Approve to durable transition and the immutable-staging processor proof', () => {
@@ -85,6 +117,60 @@ describe('verifyReviewCenterEvidence', () => {
     ]))
   })
 
+  it('maps Draft actions and repair recovery to exact executable assertions', () => {
+    const draft = reviewCenterAcceptanceEvidence.find(item => item.id === 1)
+    expect(draft?.criterion).toContain('Promote, Request changes, Reject, and Submit feedback')
+    expect(draft?.proof.assertion).toContain('Promote, Request changes, Reject, and Feedback')
+    const repairProofs = reviewCenterAcceptanceEvidence.find(item => item.id === 32)?.proof
+    expect(repairProofs).toEqual(expect.arrayContaining([
+      expect.objectContaining({ test_title: 'accepts only a separately validated replacement for committed corruption' }),
+      expect.objectContaining({ test_title: 'reconciles durable effects, rebuilds projection, appends recovery, and writes a durable report' }),
+      expect.objectContaining({ test_title: 'derives one deterministic recovery event ID from the repair and validated journal' }),
+    ]))
+  })
+
+  it('rejects missing or failed unit proof results', async () => {
+    const root = freshRoot()
+    writeFixture(root)
+    const path = join(root, 'unit-results.json')
+    const results = JSON.parse(require('node:fs').readFileSync(path))
+    const proof = results.testResults[0].assertionResults[0]
+    proof.status = 'failed'
+    results.success = false
+    results.numPassedTests -= 1
+    results.numFailedTests = 1
+    writeFileSync(path, JSON.stringify(results))
+
+    await expect(verify(root)).resolves.toMatchObject({
+      ok: false, errors: expect.arrayContaining([expect.stringContaining('unit results')]),
+    })
+  })
+
+  it('rejects a receipt for another commit or altered unit log', async () => {
+    const root = freshRoot()
+    writeFixture(root)
+    await expect(verify(root, { commit: 'b'.repeat(40) })).resolves.toMatchObject({
+      ok: false, errors: expect.arrayContaining([expect.stringContaining('verification receipt')]),
+    })
+    writeFileSync(join(root, 'unit-results.json'), '{}')
+    await expect(verify(root)).resolves.toMatchObject({
+      ok: false, errors: expect.arrayContaining([expect.stringContaining('verification receipt')]),
+    })
+  })
+
+  ;[
+    ['browser results', 'results.json'],
+    ['accessibility report', 'a11y.json'],
+    ['contact sheet', 'contact-sheets/review-center-mobile-light.png'],
+  ].forEach(([name, path]) => it(`rejects byte-tampered ${name} through the evidence receipt`, async () => {
+    const root = freshRoot()
+    writeFixture(root)
+    writeFileSync(join(root, path), Buffer.concat([readFileSync(join(root, path)), Buffer.from('\n')]))
+    await expect(verify(root)).resolves.toMatchObject({
+      ok: false, errors: expect.arrayContaining([expect.stringContaining('verification receipt')]),
+    })
+  }))
+
   ;[
     ['partial browser results', root => writeFileSync(join(root, 'results.json'), JSON.stringify({ status: 'passed', summary: { complete: true }, tests: [browserProofTitles[0]] })), 'browser results'],
     ['failed browser result', root => writeFileSync(join(root, 'results.json'), JSON.stringify({ status: 'passed', summary: { complete: true }, tests: browserProofTitles.map(title => ({ title, status: title === browserProofTitles[0] ? 'failed' : 'passed' })) })), 'browser results'],
@@ -96,10 +182,13 @@ describe('verifyReviewCenterEvidence', () => {
     ['missing raw snapshot', root => unlinkSync(join(root, 'review-center-snapshot.txt')), 'missing review-center-snapshot.txt'],
     ['empty raw screenshot', root => writeFileSync(join(root, 'review-center-queue.png'), ''), 'missing review-center-queue.png'],
     ['empty raw snapshot', root => writeFileSync(join(root, 'review-center-snapshot.txt'), ''), 'missing review-center-snapshot.txt'],
+    ['invalid unit results', root => writeFileSync(join(root, 'unit-results.json'), '{'), 'unit results'],
+    ['missing unit results', root => unlinkSync(join(root, 'unit-results.json')), 'missing unit-results.json'],
+    ['missing verification receipt', root => unlinkSync(join(root, 'verification-receipt.json')), 'missing verification-receipt.json'],
   ].forEach(([name, mutate, expected]) => it(`rejects ${name}`, async () => {
     const root = freshRoot()
     writeFixture(root)
     mutate(root)
-    await expect(verifyReviewCenterEvidence(root)).resolves.toMatchObject({ ok: false, errors: expect.arrayContaining([expect.stringContaining(expected)]) })
+    await expect(verify(root)).resolves.toMatchObject({ ok: false, errors: expect.arrayContaining([expect.stringContaining(expected)]) })
   }))
 })
