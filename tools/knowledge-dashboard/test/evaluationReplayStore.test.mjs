@@ -1184,6 +1184,50 @@ describe('evaluation replay startup reconciliation', () => {
     expect(persistActivity.mock.calls[2][0]).toEqual(persistActivity.mock.calls[0][0])
   })
 
+  it('skips startup activity reconciliation for already durable completed replays', async () => {
+    const roots = freshRoots()
+    const adapter = createTrustedAdapter({ roots })
+    const runId = 'eval-phase0-complete'
+    const requestId = randomUUID()
+    const created = '2026-08-05T00:00:00.000Z'
+    const ended = '2026-08-05T00:00:01.000Z'
+    const outputPath = join(roots.evaluationRoot, runId)
+
+    await adapter.prepare({ runId, requestId, request: { definition_origin: 'governed', case_id: governedRecord.case_id } })
+    const result = {
+      ...successfulResult('phase0', phase0Definition),
+      definition_origin: 'governed',
+      definition_digest: governedRecord.definition_digest,
+      request_id: requestId,
+    }
+    const resultText = `${JSON.stringify(result, null, 2)}\n`
+    const resultDigest = `sha256:${createHash('sha256').update(resultText).digest('hex')}`
+    writeFileSync(join(outputPath, 'result.json'), resultText)
+    writeFileSync(join(outputPath, 'result-digest.txt'), `${resultDigest}\n`)
+
+    const jobsRoot = join(roots.stateRoot, 'evaluation-replays', 'jobs')
+    mkdirSync(jobsRoot, { recursive: true })
+    writeFileSync(join(jobsRoot, `${runId}.json`), `${JSON.stringify({
+      schema_version: 2, run_id: runId, request_id: requestId,
+      definition_origin: 'governed', case_id: governedRecord.case_id,
+      suite: 'phase0', definition_digest: governedRecord.definition_digest,
+      status: 'completed', retryable: false, percent: 100, progress: [],
+      output_path: outputPath, retry_of: null,
+      created_at: created, updated_at: ended, ended_at: ended, error: null,
+      passed: true, case_count: 1, mutation_count: 0, network_attempts: 0, result_digest: resultDigest,
+      activity_pending: false,
+    }, null, 2)}\n`)
+    const persistActivity = vi.fn(async () => { throw new Error('activity store unavailable') })
+    const operationLock = {
+      inspect: vi.fn(async () => ({ state: 'absent', owner: null })),
+      reclaimStale: vi.fn(async () => Object.freeze({ state: 'absent', owner: null, reclaimed: false })),
+    }
+
+    await expect(createEvaluationReplayStore({ roots, adapter, persistActivity, operationLock }))
+      .resolves.toBeTypeOf('object')
+    expect(persistActivity).not.toHaveBeenCalled()
+  })
+
   it.each([
     ['dead owner', null],
     ['process-start-mismatched owner', 'different-start'],

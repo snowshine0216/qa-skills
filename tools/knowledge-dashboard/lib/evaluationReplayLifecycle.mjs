@@ -27,8 +27,8 @@ export const replayResidualFailure = error => error?.code === 'EVALUATION_REPLAY
 
 export const reconcileReplayActivity = async (persistence, persistActivity, job) => {
   if (job.status !== 'completed') return null
-  await persistActivity(replayActivity(job))
   if (!job.activity_pending) return null
+  await persistActivity(replayActivity(job))
   const { activity_pending: _activityPending, ...reconciled } = job
   return persistence.saveJob(reconciled)
 }

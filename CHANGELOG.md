@@ -1,4 +1,12 @@
+## [0.16.41.1] - 2026-08-08
+
+### Fixed
+
+- **Knowledge replay startup idempotency.** Fixed replay startup activity reconciliation to skip duplicate journey entries when `activity_pending` is already false.
+
 ## [0.16.41.0] - 2026-08-08
+
+### Fixed
 
 ### Added
 
