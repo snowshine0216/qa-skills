@@ -10,6 +10,7 @@ import { createSupportModalController } from './supportModalController.js'
 import { applyTheme, nextTheme, readThemePreference, writeThemePreference } from './theme.js'
 import { closeTopModal, createInitialState, deriveViewState, isInventorySearchShortcut, openModal, routeFromHash } from './viewState.js'
 import { clearOperationError, runOwnedOperation, setOperationError } from './operationState.js'
+import { wireDashboardEvents } from './dashboardEventWiring.js'
 
 const node = document.querySelector('#app')
 let state = createInitialState(readThemePreference(globalThis))
@@ -78,7 +79,7 @@ const reviewCenterFeature = createReviewCenterFeature({
 })
 const { controller: reviewCenterController, bindings: reviewCenterBindings } = reviewCenterFeature
 const supportModalController = createSupportModalController({
-  api, getState: () => state, setState: next => { state = next }, draw, activateModal, document, window: globalThis,
+  api, getState: () => state, setState: next => { state = next }, draw, activateModal, randomUUID: () => globalThis.crypto.randomUUID(), document, window: globalThis,
 })
 const evaluationLifecycleController = createEvaluationLifecycleController({
   api, getState: () => state, setState: next => { state = next }, draw, activateModal,
@@ -167,146 +168,36 @@ const dismissModal = () => {
   if (restoreId && restoreId !== closing.triggerId) globalThis.requestAnimationFrame(() => document.getElementById(restoreId)?.focus({ preventScroll: true }))
 }
 
-node.addEventListener('click', event => {
+const handleReviewCenterClick = event => {
   const button = event.target.closest('[data-action]')
   if (!button) return
-  const action = button.dataset.action
-  if (action === 'nav') { goldenPlanRequestId += 1; goldenComponentRequestId += 1; evaluationLifecycleController.invalidateLifecycleOpen(); reviewCenterController.invalidatePreview(); state.view = button.dataset.view; persistView(state.view); draw(); return }
-  if (action === 'theme') return toggleTheme()
-  if (action === 'close-banner') return transition({ message: '' })
-  if (action === 'close-error-banner') return transition({ error: '', errorSource: '' })
-  if (action === 'focus-search') return focusInventorySearch()
-  if (action === 'help') return supportModalController.showHelp(button)
-  if (action === 'close-modal') return dismissModal()
-  if (reviewCenterBindings.click(button)) return
-  if (action === 'open-artifact') return artifactController.open(button, button.dataset.id)
-  if (action === 'open-reference') return supportModalController.showReference(button, button.dataset.id)
-  if (action === 'open-golden-plan') return openGoldenPlan(button, button.dataset.caseId)
-  if (action === 'open-golden-component') return openGoldenComponent(button)
-  if (action === 'evaluation-case') return evaluationLifecycleController.showCase(button, button.dataset.id)
-  if (action === 'evaluation-draft-lifecycle') return evaluationLifecycleController.showSavedDraft(button, button.dataset.draftId)
-  if (action === 'open-evaluation-draft') return evaluationLifecycleController.showDraft(button, button.dataset.caseId)
-  if (action === 'revise-evaluation-draft') return evaluationLifecycleController.reviseDraft(button)
-  if (action === 'save-evaluation-draft') return evaluationLifecycleController.saveDraft()
-  if (action === 'replay-evaluation') return evaluationLifecycleController.replay(button)
-  if (action === 'propose-evaluation-draft') return evaluationLifecycleController.promote(button)
-  if (action === 'decide-evaluation-promotion') return evaluationLifecycleController.decide(button)
-  if (action === 'copy-evaluation-apply-command') return evaluationLifecycleController.copyApplyCommand(button)
-  if (action === 'open-retrieval-feedback') return supportModalController.showRetrievalFeedback(button, button.dataset.id)
-  if (action === 'submit-retrieval-feedback') return supportModalController.submitRetrievalFeedback()
-  if (action === 'submit-artifact-feedback') return artifactController.submitFeedback()
-  if (action === 'artifact-tab') return artifactController.selectTab(button.dataset.tab)
-  if (action === 'show-change-request') return artifactController.showChangeRequest()
-  if (action === 'cancel-change-request') return artifactController.cancelChangeRequest()
-  if (action === 'submit-change-request') return artifactController.submitChangeRequest()
-  if (action === 'artifact-review') return artifactController.submitReview(button.dataset.reviewAction)
-  if (action === 'release-filter') return transition({ releaseFilter: button.dataset.filter })
-  if (action === 'reset-release-filter') return transition({ releaseSearch: '', releaseFilter: 'all' })
-  if (action === 'page') { state.page = state.release.pages.find(page => page.page_id === button.dataset.id); state.preview = null; draw(); return }
-  if (action === 'artifact') return protect('app:legacy-preview', async () => artifactController.selectPreview(button.dataset.id))
-  if (action === 'review-bundle') return transition({ selectedBundle: state.bundles.find(bundle => bundle.bundle_id === button.dataset.id), reviewReason: '', glossaryPreview: null })
-  if (action === 'bundle-approve') return governanceController.decideBundle('approve')
-  if (action === 'bundle-reject') return governanceController.decideBundle('reject')
-  if (action === 'bundle-feedback') return governanceController.decideBundle('feedback')
-  if (action === 'glossary-update') return governanceController.chooseGlossaryAction('update', button.dataset.abbreviation)
-  if (action === 'glossary-archive') return governanceController.chooseGlossaryAction('archive', button.dataset.abbreviation)
-  if (action === 'glossary-preview') return governanceController.previewGlossary()
-  if (action === 'glossary-save') return governanceController.saveGlossary()
-  if (action === 'eval-run') return jobsController.selectEvaluationRun(button.dataset.id)
-  if (action === 'sync-run') return jobsController.selectSyncRun(button.dataset.id)
-  if (action === 'scan-sync') return jobsController.scanSync()
-  if (action === 'sync-item') {
-    const item = state.selectedSync?.items?.find(candidate => candidate.item_id === button.dataset.id)
-    if (!item) return
-    state = openModal(state, { id: 'sync-item', item, run: state.selectedSync, triggerId: button.id, scrollY: globalThis.scrollY })
-    draw(); activateModal({ dialog: document.querySelector('[role="dialog"]'), initialFocus: '#modal-close', trigger: button, scrollY: globalThis.scrollY }); return
-  }
-  if (action === 'hierarchy-label-mode') return transition({ hierarchyLabelMode: button.dataset.mode })
-  if (action === 'eval-case') return jobsController.selectEvaluationCase(button.dataset.id)
-  if (action === 'eval-artifact') return jobsController.selectEvaluationArtifact(button.dataset.kind)
-  if (action === 'refresh-evaluation') return jobsController.refreshEvaluation()
-  if (action === 'run-evaluation') return jobsController.startEvaluation(button.dataset.suite ?? 'retrieval-all')
-  if (action === 'open-usage') { evaluationLifecycleController.invalidateLifecycleOpen(); return transition({ view: 'usage' }) }
-  if (action === 'open-reviews') { evaluationLifecycleController.invalidateLifecycleOpen(); return transition({ view: 'reviews' }) }
-  if (action === 'sync') return jobsController.startSync()
-  if (action === 'resume-sync') return jobsController.resumeSync()
-  if (action === 'retry-sync') return jobsController.retrySync()
-  if (action === 'retry-diagnostics') return jobsController.retryOptionalDiagnostics()
-  if (action === 'feedback') return artifactController.submitPreviewFeedback(document.querySelector('#feedback-note')?.value ?? '')
-})
+  if (button.dataset.action === 'close-banner') transition({ message: '' })
+  else if (button.dataset.action === 'close-error-banner') transition({ error: '', errorSource: '' })
+  else reviewCenterBindings.click(button)
+}
+const handleReviewCenterInput = event => {
+  if (!reviewCenterBindings.input(event)) return
+  restoreInput({ id: event.target.id, selectionStart: event.target.selectionStart, selectionEnd: event.target.selectionEnd })
+}
+const handleReviewCenterChange = event => { reviewCenterBindings.change(event) }
 
-node.addEventListener('submit', event => {
-  if (!event.target.matches('[data-action="retrieve"]')) return
-  event.preventDefault()
-  retrieve()
-})
+node.addEventListener('click', handleReviewCenterClick)
+node.addEventListener('input', handleReviewCenterInput)
+node.addEventListener('change', handleReviewCenterChange)
 
-node.addEventListener('input', event => {
-  const inputId = event.target.id
-  const focus = { id: inputId, selectionStart: event.target.selectionStart, selectionEnd: event.target.selectionEnd }
-  if (inputId === 'artifact-search') state = { ...state, artifactSearch: event.target.value }
-  else if (inputId === 'inventory-search') state = { ...state, inventory: { ...state.inventory, query: event.target.value } }
-  else if (inputId === 'change-request-reason') {
-    artifactController.updateChangeRequest(event.target.value); restoreInput(focus); return
-  }
-  else if (inputId.startsWith('eval-draft-')) {
-    const key = inputId.slice('eval-draft-'.length)
-    const canSave = evaluationLifecycleController.updateDraft(key, event.target.value)
-    document.querySelector('[data-action="save-evaluation-draft"]')?.toggleAttribute('disabled', !canSave)
-    event.target.setAttribute('aria-invalid', 'false')
-    return
-  }
-  else if (inputId === 'retrieval-feedback-note') {
-    supportModalController.updateRetrievalFeedback(event.target.value); restoreInput(focus); return
-  }
-  else if (inputId === 'evaluation-promotion-reason') {
-    evaluationLifecycleController.updateReviewReason(event.target.value); restoreInput(focus); return
-  }
-  else if (inputId === 'artifact-feedback-note') {
-    artifactController.updateFeedback(event.target.value); restoreInput(focus); return
-  }
-  else if (reviewCenterBindings.input(event)) { restoreInput(focus); return }
-  else if (inputId === 'feedback-note') {
-    artifactController.updatePreviewFeedback(event.target.value); restoreInput(focus); return
-  }
-  else if (inputId === 'retrieval-query') { state = { ...state, retrievalQuery: event.target.value }; return }
-  else if (inputId === 'activity-query') state = { ...state, activityQuery: event.target.value }
-  else if (inputId === 'release-search') state = { ...state, releaseSearch: event.target.value }
-  else if (inputId === 'evaluation-suite') state = { ...state, evaluationSuite: event.target.value }
-  else if (inputId === 'review-reason') { state = { ...state, reviewReason: event.target.value }; return }
-  else if (inputId.startsWith('journey-')) {
-    const key = { 'journey-type-filter': 'type', 'journey-run-filter': 'run', 'journey-artifact-filter': 'artifact' }[inputId]
-    state = { ...state, journeyFilters: { ...state.journeyFilters, [key]: event.target.value } }
-  }
-  else return
+const navigate = view => {
+  goldenPlanRequestId += 1
+  goldenComponentRequestId += 1
+  evaluationLifecycleController.invalidateLifecycleOpen()
+  reviewCenterController.invalidatePreview()
+  state = { ...state, view }
+  persistView(view)
   draw()
-  restoreInput(focus)
-})
-
-node.addEventListener('change', event => {
-  const fields = { 'inventory-status': 'status', 'inventory-type': 'type', 'inventory-sort': 'sort' }
-  if (fields[event.target.id]) state = { ...state, inventory: { ...state.inventory, [fields[event.target.id]]: event.target.value } }
-  else if (reviewCenterBindings.change(event)) return
-  else if (event.target.id === 'include-system') state = { ...state, inventory: { ...state.inventory, includeSystem: event.target.checked } }
-  else if (event.target.id === 'eval-draft-suite') {
-    evaluationLifecycleController.updateDraft('suite', event.target.value)
-    return
-  }
-  else if (event.target.id === 'retrieval-limit') state = { ...state, retrievalLimit: Number(event.target.value) }
-  else if (event.target.id === 'activity-type') state = { ...state, activityType: event.target.value }
-  else return
-  draw()
-})
-
-document.addEventListener('keydown', event => {
+}
+const handleKeydown = event => {
   if (event.target.matches('[data-action="artifact-tab"]') && ['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) {
-    event.preventDefault()
-    const tabs = [...document.querySelectorAll('[data-action="artifact-tab"]')]
-    const current = tabs.indexOf(event.target)
-    const index = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1
-      : (current + (event.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length
-    tabs[index]?.click()
-    return
+    event.preventDefault(); const tabs = [...document.querySelectorAll('[data-action="artifact-tab"]')]; const current = tabs.indexOf(event.target)
+    tabs[event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1 : (current + (event.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length]?.click(); return
   }
   if (reviewCenterBindings.keydown(event)) return
   if (event.key === 'Escape' && state.modalStack.length) {
@@ -316,6 +207,9 @@ document.addEventListener('keydown', event => {
     return
   }
   if (isInventorySearchShortcut(event) && !state.modalStack.length) { event.preventDefault(); focusInventorySearch() }
+}
+wireDashboardEvents({
+  node, document, state: { get: () => state, set: next => { state = next } }, draw, transition, artifact: artifactController, support: supportModalController, evaluation: evaluationLifecycleController, governance: governanceController, jobs: jobsController, openModal, activateModal, scrollY: () => globalThis.scrollY, toggleTheme, focusInventorySearch, dismissModal, openGoldenPlan, openGoldenComponent, protect, retrieve, restoreInput, navigate, openView: view => { evaluationLifecycleController.invalidateLifecycleOpen(); transition({ view }) }, selectPage: id => { state = { ...state, page: state.release.pages.find(page => page.page_id === id), preview: null }; draw() }, selectBundle: id => transition({ selectedBundle: state.bundles.find(bundle => bundle.bundle_id === id), reviewReason: '', glossaryPreview: null }), setJourneyFilter: (id, value) => { const key = { 'journey-type-filter': 'type', 'journey-run-filter': 'run', 'journey-artifact-filter': 'artifact' }[id]; state = { ...state, journeyFilters: { ...state.journeyFilters, [key]: value } } }, handleKeydown,
 })
 
 Promise.allSettled([jobsController.load(), loadGoldenCatalog(), loadReviewCenter({ api, getState: () => state, setState: next => { state = next }, draw })])

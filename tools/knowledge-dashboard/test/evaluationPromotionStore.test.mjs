@@ -5,11 +5,12 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { definitionDigest } from '../../../skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/lib/evaluationCaseDefinition.mjs'
 import {
-  decisionDigest,
+  createPromotionDecision, decisionDigest,
   promotionDigest,
   promotionSemanticProjection,
 } from '../lib/evaluationPromotionModel.mjs'
 import { validatePromotionPacket } from '../lib/evaluationPromotionValidation.mjs'
+import { validatePersistedPromotion } from '../lib/evaluationPromotionSchemas.mjs'
 import { createEvaluationPromotionStore } from '../lib/evaluationPromotionStore.mjs'
 import { createEvaluationPromotionApplyAttempt } from '../../../skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/lib/evaluationPromotionApplyAttempt.mjs'
 
@@ -278,6 +279,174 @@ describe('evaluation promotion semantic digest', () => {
     const packet = { ...changed, promotion_digest: promotionDigest(changed) }
 
     expect(() => validatePromotionPacket(packet)).toThrow(/replay evidence/i)
+  })
+})
+
+describe('historical evaluation promotion profiles', () => {
+  const profiles = [
+    ['v1-full-packet.json', 'v1-full-packet'],
+    ['v1-semantic-compact.json', 'v1-semantic-compact'],
+    ['v1-semantic-expanded.json', 'v1-semantic-expanded'],
+  ]
+
+  it.each(profiles)('validates %s without changing its fixture bytes', async (filename, evidenceSchema) => {
+    const path = join(import.meta.dirname, 'fixtures', 'evaluation-promotions', filename)
+    const before = await readFile(path, 'utf8')
+    const packet = JSON.parse(before)
+
+    expect(validatePersistedPromotion(packet, packet.promotion_id)).toMatchObject({
+      packet,
+      evidence_schema: evidenceSchema,
+      compatibility: 'legacy-valid',
+    })
+    expect(await readFile(path, 'utf8')).toBe(before)
+  })
+
+  it.each(profiles)('rejects a tampered %s', async filename => {
+    const packet = JSON.parse(await readFile(join(
+      import.meta.dirname, 'fixtures', 'evaluation-promotions', filename,
+    ), 'utf8'))
+    const tampered = {
+      ...packet,
+      definition_delta: {
+        ...packet.definition_delta,
+        proposed: { ...packet.definition_delta.proposed, query: 'tampered query' },
+      },
+    }
+
+    expect(() => validatePersistedPromotion(tampered, packet.promotion_id)).toThrow(/known schema profile/i)
+  })
+
+  it('lists valid siblings while reporting an invalid persisted record', async () => {
+    const { root, store } = await setup()
+    const fixturesRoot = join(import.meta.dirname, 'fixtures', 'evaluation-promotions')
+    const promotionsRoot = join(root, 'state', 'evaluation-promotions', 'promotions')
+    const full = JSON.parse(await readFile(join(fixturesRoot, 'v1-full-packet.json'), 'utf8'))
+    const compact = JSON.parse(await readFile(join(fixturesRoot, 'v1-semantic-compact.json'), 'utf8'))
+    const broken = { ...full, promotion_id: undefined }
+    await Promise.all([
+      writeFile(join(promotionsRoot, 'historical-full.json'), JSON.stringify(full)),
+      writeFile(join(promotionsRoot, 'historical-compact.json'), JSON.stringify(compact)),
+      writeFile(join(promotionsRoot, 'broken-record.json'), JSON.stringify(broken)),
+    ])
+
+    await expect(store.listResult()).resolves.toMatchObject({
+      promotions: [
+        { promotion_id: 'historical-compact', evidence_schema: 'v1-semantic-compact' },
+        { promotion_id: 'historical-full', evidence_schema: 'v1-full-packet' },
+      ],
+      diagnostics: [{
+        promotion_id: null,
+        source_id: 'broken-record',
+        code: 'INVALID_PERSISTED_PROMOTION',
+      }],
+    })
+  })
+
+  it('lists a valid historical sibling when a tampered packet owns a prepared attempt', async () => {
+    const { root, store } = await setup()
+    const fixturesRoot = join(import.meta.dirname, 'fixtures', 'evaluation-promotions')
+    const promotionsRoot = join(root, 'state', 'evaluation-promotions', 'promotions')
+    const decisionsRoot = join(root, 'state', 'evaluation-promotions', 'decisions')
+    const full = JSON.parse(await readFile(join(fixturesRoot, 'v1-full-packet.json'), 'utf8'))
+    const compact = JSON.parse(await readFile(join(fixturesRoot, 'v1-semantic-compact.json'), 'utf8'))
+    const decision = createPromotionDecision({
+      packet: full,
+      request: {
+        request_id: '44444444-4444-4444-8444-444444444444', decision: 'approved',
+        reviewer: 'historical-reviewer', reason: null,
+      },
+      decidedAt: '2026-08-06T04:00:00.000Z',
+    })
+    await Promise.all([
+      writeFile(join(promotionsRoot, 'historical-full.json'), JSON.stringify(full)),
+      writeFile(join(promotionsRoot, 'historical-compact.json'), JSON.stringify(compact)),
+      writeFile(join(decisionsRoot, 'historical-full.jsonl'), `${JSON.stringify(decision)}\n`),
+    ])
+    const { attempt } = await appendAttempt(root, full, ['prepared'])
+    const tampered = {
+      ...full,
+      definition_delta: {
+        ...full.definition_delta,
+        proposed: { ...full.definition_delta.proposed, query: 'tampered historical query' },
+      },
+    }
+    await writeFile(join(promotionsRoot, 'historical-full.json'), JSON.stringify(tampered))
+
+    await expect(store.listResult()).resolves.toEqual({
+      promotions: [expect.objectContaining({
+        promotion_id: 'historical-compact', evidence_schema: 'v1-semantic-compact',
+        application_state: 'not-enabled', apply_attempt: null,
+      })],
+      diagnostics: [
+        expect.objectContaining({
+          promotion_id: 'historical-full', source_id: 'historical-full',
+          code: 'INVALID_PERSISTED_PROMOTION',
+        }),
+        expect.objectContaining({
+          promotion_id: 'historical-full', source_id: attempt.identity.attempt_id,
+          code: 'INVALID_PERSISTED_APPLY_ATTEMPT',
+        }),
+      ],
+    })
+  })
+
+  it('reports a prepared attempt whose promotion packet is missing', async () => {
+    const { root, store } = await setup()
+    const orphan = {
+      promotion_id: 'missing-historical', promotion_digest: digest('7'),
+      definition_digest: proposedDigest,
+    }
+    const { attempt } = await appendAttempt(root, orphan, ['prepared'])
+
+    await expect(store.listResult()).resolves.toEqual({
+      promotions: [],
+      diagnostics: [expect.objectContaining({
+        promotion_id: 'missing-historical', source_id: attempt.identity.attempt_id,
+        code: 'INVALID_PERSISTED_APPLY_ATTEMPT',
+      })],
+    })
+  })
+
+  it('lists valid promotion siblings when an owned attempt has a mismatched digest', async () => {
+    const { root, store } = await setup()
+    const fixturesRoot = join(import.meta.dirname, 'fixtures', 'evaluation-promotions')
+    const promotionsRoot = join(root, 'state', 'evaluation-promotions', 'promotions')
+    const full = JSON.parse(await readFile(join(fixturesRoot, 'v1-full-packet.json'), 'utf8'))
+    const compact = JSON.parse(await readFile(join(fixturesRoot, 'v1-semantic-compact.json'), 'utf8'))
+    await Promise.all([
+      writeFile(join(promotionsRoot, 'historical-full.json'), JSON.stringify(full)),
+      writeFile(join(promotionsRoot, 'historical-compact.json'), JSON.stringify(compact)),
+    ])
+    const { attempt } = await appendAttempt(root, full, ['prepared'], { promotion_digest: digest('9') })
+
+    await expect(store.listResult()).resolves.toMatchObject({
+      promotions: [
+        { promotion_id: 'historical-compact', apply_attempt: null },
+        { promotion_id: 'historical-full', apply_attempt: null },
+      ],
+      diagnostics: [expect.objectContaining({
+        promotion_id: 'historical-full', source_id: attempt.identity.attempt_id,
+        code: 'INVALID_PERSISTED_APPLY_ATTEMPT', message: expect.stringMatching(/does not bind/i),
+      })],
+    })
+  })
+
+  it('fails closed on tampered expanded v1 evidence during reads and recovery', async () => {
+    const { root, store } = await setup()
+    const fixturesRoot = join(import.meta.dirname, 'fixtures', 'evaluation-promotions')
+    const packet = JSON.parse(await readFile(join(fixturesRoot, 'v1-semantic-expanded.json'), 'utf8'))
+    const changed = { ...packet, injected: true }
+    const tampered = { ...changed, promotion_digest: promotionDigest(changed) }
+    const path = join(root, 'state', 'evaluation-promotions', 'promotions', `${packet.promotion_id}.json`)
+    await writeFile(path, JSON.stringify(tampered))
+
+    await expect(store.get(packet.promotion_id)).rejects.toMatchObject({
+      code: 'EVALUATION_PERSISTENCE_FAILED', statusCode: 500,
+    })
+    await expect(store.create(draft.draft_id, {
+      request_id: randomUUID(), actor: 'promotion-author',
+    })).rejects.toMatchObject({ code: 'EVALUATION_PERSISTENCE_FAILED', statusCode: 500 })
   })
 })
 
@@ -890,6 +1059,9 @@ describe('evaluation promotion apply reconciliation', () => {
     await mkdir(attemptsRoot, { recursive: true })
     await writeFile(join(attemptsRoot, 'malformed.jsonl'), '{"partial":')
     await expect(malformed.store.get(malformedPromotion.promotion_id)).rejects.toMatchObject({
+      code: 'EVALUATION_PERSISTENCE_FAILED', statusCode: 500,
+    })
+    await expect(malformed.store.listResult()).rejects.toMatchObject({
       code: 'EVALUATION_PERSISTENCE_FAILED', statusCode: 500,
     })
 

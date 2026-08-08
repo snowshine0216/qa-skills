@@ -64,7 +64,7 @@ bash skills/strategy-knowledge/scripts/run.sh sync-confluence --resume <run-id>
 bash skills/strategy-knowledge/scripts/run.sh sync-confluence --retry-failed <run-id>
 ```
 
-The dashboard allows only one mutating sync or evaluation job at a time. Reloading the page reconnects to durable progress.
+The dashboard allows only one mutating sync or evaluation job at a time. Reloading the page reconnects to durable progress. The Sync selector includes **All releases** and every discovered release; every invocation remains an audit run even when its source snapshots are unchanged, with unchanged runs reporting zero source writes/downloads.
 
 ## XMind policy and recovery
 
@@ -155,7 +155,9 @@ preserved for drill-down but excluded from current dashboard retrieval evidence,
 summaries, latest results, and replay. Golden evidence belongs in the dedicated
 non-retrieval **Golden Plans** destination.
 
-Every completed run contains `result.json`, `result-digest.txt`, `eval-report.md`, `eval-report.html`, and `traces/`. **Golden Plans** is a dedicated, non-retrieval destination for Golden reference plans, their source hierarchy, components, and intended backtest use. Its comparison result is intentionally unavailable until a real comparator exists; it is not a retrieval evaluation result. **Retrieval lab** accepts any operator query and returns deterministic ranked artifacts from the eligible knowledge inventory; it is not limited to predefined evaluation cases. Contextual feedback requires an explanation, appends an Activity event, and does not silently edit knowledge or ranking.
+Every completed run contains `result.json`, `result-digest.txt`, `eval-report.md`, `eval-report.html`, and `traces/`. **Golden Plans** is a dedicated, non-retrieval destination for Golden reference plans, their source hierarchy, components, and intended backtest use. Its comparison result is intentionally unavailable until a real comparator exists; it is not a retrieval evaluation result. **Retrieval lab** accepts any operator query and returns deterministic ranked artifacts from the eligible knowledge inventory; it is not limited to predefined evaluation cases. Contextual feedback requires an explanation, appends an Activity event, and does not silently edit knowledge or ranking. Feedback is an append-only selected-result snapshot: query, note, reviewer, rank, identity/digest, excerpt, category, and server-derived match explanation are preserved beneath unchanged results. Older feedback remains visible with the explicit limitation that its selected-result snapshot was not recorded.
+
+Evaluation promotion reads are version-aware: known historical evidence profiles remain readable without rewriting their bytes, while malformed optional records are reported as per-record diagnostics and do not make Inventory counts incomplete.
 
 ## Apply an approved evaluation promotion
 

@@ -1,7 +1,72 @@
 {
   "artifact_id": "BCED-5432-xmind-forest",
-  "digest": "sha256:13405c27bd6f92987837fe34db48f9471496ed7fa1ad6a3ffc26c18dd98269e5",
-  "forest_digest": "sha256:bcdafc3c2690d0ec7381044319d3af98217635c0c1f051c718583c20474dada5",
+  "digest": "sha256:176d0dcbd1dd770586df303fe0e5b9092ddc5ef3ef94644e5ba4ba9e42d840a9",
+  "excluded_attachments": [
+    {
+      "attachment_id": "att6534529263",
+      "attachment_version": 1,
+      "reason": "not-linked-by-page-body",
+      "status": "not-loaded",
+      "title": "BCFR-4596 Zebra Language.xmind"
+    },
+    {
+      "attachment_id": "att6534529266",
+      "attachment_version": 1,
+      "reason": "not-linked-by-page-body",
+      "status": "not-loaded",
+      "title": "Feature QA Plan (BCDA-8600).xmind"
+    },
+    {
+      "attachment_id": "att6534529269",
+      "attachment_version": 1,
+      "reason": "not-linked-by-page-body",
+      "status": "not-loaded",
+      "title": "BCFR-3496 Prompt N.xmind"
+    },
+    {
+      "attachment_id": "att6534529272",
+      "attachment_version": 1,
+      "reason": "not-linked-by-page-body",
+      "status": "not-loaded",
+      "title": "BCED-4570 mstr file upload.xmind"
+    },
+    {
+      "attachment_id": "att6534529275",
+      "attachment_version": 1,
+      "reason": "not-linked-by-page-body",
+      "status": "not-loaded",
+      "title": "Feature QA Plan (BCDA-8712).xmind"
+    },
+    {
+      "attachment_id": "att6534529278",
+      "attachment_version": 1,
+      "reason": "not-linked-by-page-body",
+      "status": "not-loaded",
+      "title": "BCED-4061 MSTR File.xmind"
+    },
+    {
+      "attachment_id": "att6534529281",
+      "attachment_version": 1,
+      "reason": "not-linked-by-page-body",
+      "status": "not-loaded",
+      "title": "BCVE-7550 URL in Library.xmind"
+    },
+    {
+      "attachment_id": "att6534529284",
+      "attachment_version": 1,
+      "reason": "not-linked-by-page-body",
+      "status": "not-loaded",
+      "title": "26.04 BCVE-7406 Support multiple attributes selection for the object parameter on Graph Matrix .xmind"
+    },
+    {
+      "attachment_id": "att6534529287",
+      "attachment_version": 1,
+      "reason": "not-linked-by-page-body",
+      "status": "not-loaded",
+      "title": "BCVE-7550 URL in Library - Final.xmind"
+    }
+  ],
+  "forest_digest": "sha256:6f859bd426701b1ec871657c0f88bd30d2235bbad65d726488d8ee56834ecaf4",
   "page_id": "6534529248",
   "page_version": 2,
   "path": "knowledge/sources/cqt-feature-qa",
@@ -14,78 +79,6 @@
       "path": "knowledge/sources/cqt-feature-qa/pages/6534529248/attachments/att6534529260/versions/2/derived/xmindmark.md",
       "source_sha256": "a9aac8d1c0816a392217f98fb8c22d288164381626011842174bdd411a812438",
       "title": "qa_plan_final.xmind"
-    },
-    {
-      "attachment_id": "att6534529263",
-      "attachment_version": 1,
-      "derived_sha256": "eed50c87a6c1a09afef4354ab1a4289b595f90edd912d7589d3bd7295f664591",
-      "path": "knowledge/sources/cqt-feature-qa/pages/6534529248/attachments/att6534529263/versions/1/derived/xmindmark.md",
-      "source_sha256": "233af9fb81b5319591f9fcf25a4305ffae14c88545cdf289f8a4ba91b733aa52",
-      "title": "BCFR-4596 Zebra Language.xmind"
-    },
-    {
-      "attachment_id": "att6534529266",
-      "attachment_version": 1,
-      "derived_sha256": "49e1c604d97efed5cf89212f95a531a9b084fe686c27fb1164569bd63953c34b",
-      "path": "knowledge/sources/cqt-feature-qa/pages/6534529248/attachments/att6534529266/versions/1/derived/xmindmark.md",
-      "source_sha256": "6b1fbf65cc99c0c6c83b81c67d01df1e331c7919b49f76ff491e619b155b76b6",
-      "title": "Feature QA Plan (BCDA-8600).xmind"
-    },
-    {
-      "attachment_id": "att6534529269",
-      "attachment_version": 1,
-      "derived_sha256": "519eac10560e53efbcaf5fe8ca8ce6c64066c89304318041acc30afe1b78cd03",
-      "path": "knowledge/sources/cqt-feature-qa/pages/6534529248/attachments/att6534529269/versions/1/derived/xmindmark.md",
-      "source_sha256": "872341260b79a7908cfc629b59a378c4800ff719c870643450b42df0aea3ba63",
-      "title": "BCFR-3496 Prompt N.xmind"
-    },
-    {
-      "attachment_id": "att6534529272",
-      "attachment_version": 1,
-      "derived_sha256": "f735f9a269dc3fef02c04bb0a9a7686ccacd622c020ea64a94fcdb40e4cc6e9a",
-      "path": "knowledge/sources/cqt-feature-qa/pages/6534529248/attachments/att6534529272/versions/1/derived/xmindmark.md",
-      "source_sha256": "08da9bac61715b58c685fc5746f7a4d3ec08230e154039f7fedd099494aff0e6",
-      "title": "BCED-4570 mstr file upload.xmind"
-    },
-    {
-      "attachment_id": "att6534529275",
-      "attachment_version": 1,
-      "derived_sha256": "8fcabddbbc54fc0361dc0c8dbad8fef1b29daa609d28fa78995fd7cd894660bc",
-      "path": "knowledge/sources/cqt-feature-qa/pages/6534529248/attachments/att6534529275/versions/1/derived/xmindmark.md",
-      "source_sha256": "831e655f05fd92e832aaf3c56f08e0b46f14e23896569da6c1b136cf8ac773e6",
-      "title": "Feature QA Plan (BCDA-8712).xmind"
-    },
-    {
-      "attachment_id": "att6534529278",
-      "attachment_version": 1,
-      "derived_sha256": "ea9062b5c57c07d99316309f2269b7c67c9329da72b7c57c11ee8f5700ae69fc",
-      "path": "knowledge/sources/cqt-feature-qa/pages/6534529248/attachments/att6534529278/versions/1/derived/xmindmark.md",
-      "source_sha256": "636066ba92864d4021e86c8ea4bd2b36c606b1e38b9004dc1fff04b0e95a1d1d",
-      "title": "BCED-4061 MSTR File.xmind"
-    },
-    {
-      "attachment_id": "att6534529281",
-      "attachment_version": 1,
-      "derived_sha256": "d00cfc9d8cd0242c168c2d88b7fcc8558a95314609b173a65d71f1ceed642521",
-      "path": "knowledge/sources/cqt-feature-qa/pages/6534529248/attachments/att6534529281/versions/1/derived/xmindmark.md",
-      "source_sha256": "ca33c6b34f773c4a9e1138b126a6be956a85846fb14336b8b9fa82c18a630e07",
-      "title": "BCVE-7550 URL in Library.xmind"
-    },
-    {
-      "attachment_id": "att6534529284",
-      "attachment_version": 1,
-      "derived_sha256": "a9b4a5c819c3fb16f897d1b7356e26dcb9e9cdacbdf356ac6a91c1334a678e64",
-      "path": "knowledge/sources/cqt-feature-qa/pages/6534529248/attachments/att6534529284/versions/1/derived/xmindmark.md",
-      "source_sha256": "0556e901bc5c6b009014d507bb6e3526f5798674a722152642ee53166aef68cc",
-      "title": "26.04 BCVE-7406 Support multiple attributes selection for the object parameter on Graph Matrix .xmind"
-    },
-    {
-      "attachment_id": "att6534529287",
-      "attachment_version": 1,
-      "derived_sha256": "d00cfc9d8cd0242c168c2d88b7fcc8558a95314609b173a65d71f1ceed642521",
-      "path": "knowledge/sources/cqt-feature-qa/pages/6534529248/attachments/att6534529287/versions/1/derived/xmindmark.md",
-      "source_sha256": "ca33c6b34f773c4a9e1138b126a6be956a85846fb14336b8b9fa82c18a630e07",
-      "title": "BCVE-7550 URL in Library - Final.xmind"
     }
   ],
   "schema_version": 2,

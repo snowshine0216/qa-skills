@@ -51,6 +51,39 @@ export const bindEvaluationPromotionAttempts = (entries, packets) => {
   }, new Map())
 }
 
+const attemptDiagnostic = (entry, error) => Object.freeze({
+  promotion_id: entry.records[0]?.promotion_id ?? null,
+  source_id: entry.source_id,
+  code: 'INVALID_PERSISTED_APPLY_ATTEMPT',
+  message: error?.message ?? `Persisted evaluation promotion apply attempt is invalid: attempt ${entry.source_id} has no authoritative promotion`,
+})
+
+export const partitionEvaluationPromotionAttempts = (entries, packets) => {
+  const packetsById = new Map(packets.map(packet => [packet.promotion_id, packet]))
+  return entries.reduce((result, entry) => {
+    const promotionId = entry.records[0]?.promotion_id
+    const packet = packetsById.get(promotionId)
+    if (!packet) return Object.freeze({
+      ...result,
+      diagnostics: Object.freeze([...result.diagnostics, attemptDiagnostic(entry)]),
+    })
+    let checked
+    try { checked = assertAttemptBinding(entry, packet) } catch (error) {
+      return Object.freeze({
+        ...result,
+        diagnostics: Object.freeze([...result.diagnostics, attemptDiagnostic(entry, error)]),
+      })
+    }
+    return Object.freeze({
+      ...result,
+      attempts: new Map([
+        ...result.attempts,
+        [promotionId, Object.freeze([...(result.attempts.get(promotionId) ?? []), checked])],
+      ]),
+    })
+  }, Object.freeze({ attempts: new Map(), diagnostics: Object.freeze([]) }))
+}
+
 const latestAttempt = entries => [...entries].toSorted((left, right) => {
   const leftLast = left.records.at(-1)
   const rightLast = right.records.at(-1)

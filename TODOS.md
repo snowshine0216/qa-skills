@@ -1,5 +1,18 @@
 # TODOS
 
+## Golden corpus reliability follow-ups (v0.16.40.0)
+
+- [ ] **Make corpus regeneration transactional.** Stage the complete candidate corpus in a sibling directory and atomically publish it, or add a builder lock plus atomic per-file replacement, so interruption and concurrent builders cannot expose a mixed old/new corpus to the dashboard or evaluation suite.
+
+## Knowledge dashboard reliability follow-ups (v0.16.38.0)
+
+- [ ] **Preserve Sync lock acquisition diagnostics.** Map only genuine contention to `ACTIVE_SYNC_OPERATION`; retain permission, filesystem, and process-inspection failures so operators receive an actionable cause.
+- [ ] **Reconnect dashboard job polling after transient failures.** Add bounded request timeouts and retry scheduling for Sync and evaluation polls; this also closes the older v0.16.6.0 polling follow-up below.
+- [ ] **Observe detached optional-load failures.** Attach a terminal rejection handler to optional dashboard-load continuations so a second failure cannot become an unhandled rejection.
+- [ ] **Keep retrieval feedback out of the artifact governance projection.** Either filter schema-v2 retrieval events or project their selected-result identity explicitly so Review Feedback never renders blank stale artifacts.
+- [ ] **Disable unavailable Sync actions.** When discovery returns zero targets, keep the start action disabled and explain the empty state instead of offering a deterministic `NO_SYNC_TARGETS` failure.
+- [ ] **Degrade initial dashboard load when Sync discovery is unavailable.** Treat remote discovery as optional or return per-source diagnostics so a transient Confluence outage cannot block Inventory, Evaluation, and retained history.
+
 ## Phase 5a Stage 4 follow-ups (v0.16.32.0)
 
 - [ ] **Complete live 8× paired experiment** `bcin-8194-phase5a-seed-20260806` via SPAWN_MANIFEST fills, then `verify` exit 0.

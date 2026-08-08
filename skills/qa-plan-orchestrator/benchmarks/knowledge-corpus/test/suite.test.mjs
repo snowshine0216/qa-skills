@@ -6,6 +6,8 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { NODE_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs'
 import { buildAdmissionResult, stableDigest } from '../lib/suite.mjs'
+import { runGoldenSuite } from '../lib/goldenSuite.mjs'
+import { renderHtmlReport } from '../lib/reportBuilder.mjs'
 
 const corpusRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const suiteScript = join(corpusRoot, 'scripts', 'run-suite.mjs')
@@ -35,6 +37,26 @@ const caseRecord = (id, status = 'approved') => ({
 })
 
 describe('admission suite', () => {
+  it('renders not-evaluated candidates with a neutral result class', () => {
+    const html = renderHtmlReport([{
+      suite: 'golden',
+      cases: [{ case_id: 'BCIN-1', status: 'candidate', passed: null, metrics: {}, failures: [] }],
+    }], [], [])
+
+    expect(html).toContain('class="not-evaluated">NOT EVALUATED</td>')
+    expect(html).not.toContain('class="pass">NOT EVALUATED</td>')
+  })
+
+  it('reports unadjudicated Golden candidates as not evaluated rather than passed', async () => {
+    const result = await runGoldenSuite(corpusRoot)
+
+    expect(result.summary).toMatchObject({
+      total: 8, evaluated: 0, passed: 0, failed: 0, not_evaluated: 8,
+    })
+    expect(result.cases.every(record => record.evaluation_status === 'not_evaluated')).toBe(true)
+    expect(result.cases.every(record => record.scored === false && record.passed === null)).toBe(true)
+  })
+
   it('keeps approved and candidate counts distinct', () => {
     const result = buildAdmissionResult([caseRecord('BCIN-1'), caseRecord('BCIN-2', 'candidate')])
     expect(result.summary).toEqual({ approved: 1, admitted: 1, candidates: 1, rejectedApproved: 0 })
@@ -52,11 +74,12 @@ describe('admission suite', () => {
     expect(command.json.suites.map(({ suite }) => suite)).toEqual(['phase0', 'phase45'])
   })
 
-  it('keeps the CLI all selector backward compatible with Golden', () => {
+  it('includes Golden in all but fails closed while Golden candidates are not evaluated', () => {
     const command = runSuiteCli('all')
 
     expect(command.stderr).toBe('')
-    expect(command.status).toBe(0)
+    expect(command.status).toBe(1)
+    expect(command.json.passed).toBe(false)
     expect(command.json.suites.map(({ suite }) => suite)).toEqual(['phase0', 'phase45', 'golden'])
   })
 })

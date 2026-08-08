@@ -1,0 +1,73 @@
+{
+  "schema_version": 1,
+  "policy": "one-millisecond-before-first-internal-defect",
+  "captured_at": "2026-08-07T09:00:00.000Z",
+  "cases": [
+    {
+      "case_id": "BCVE-6124",
+      "analysis_fixture_path": "skills/qa-plan-orchestrator/benchmarks/plan-quality/fixtures/analysis/BCVE-6124.json",
+      "source_jira_raw_sha256": "d436eb1b8c01850d3b83bf0f218052cd3319ea5aae4e38f2d419eae823753a5d",
+      "first_internal_issue": {
+        "key": "BCVE-9060",
+        "issue_type": "Defect",
+        "created": "2026-06-25T23:46:01.690-0400",
+        "created_utc": "2026-06-26T03:46:01.690Z"
+      },
+      "as_of": "2026-06-26T03:46:01.689Z",
+      "probe": {
+        "status": "failed",
+        "failure": "jira comment stream truncated for BCVE-9615 and BCVE-9147"
+      }
+    },
+    {
+      "case_id": "BCFR-4963",
+      "analysis_fixture_path": "skills/qa-plan-orchestrator/benchmarks/plan-quality/fixtures/analysis/BCFR-4963.json",
+      "source_jira_raw_sha256": "01de24d9f80b2eea17eae7bb23f9465e66b7ec42604cdaaa90ee13bd44638ead",
+      "first_internal_issue": {
+        "key": "BCFR-5621",
+        "issue_type": "Defect",
+        "created": "2026-07-14T04:00:51.487-0400",
+        "created_utc": "2026-07-14T08:00:51.487Z"
+      },
+      "as_of": "2026-07-14T08:00:51.486Z",
+      "probe": {
+        "status": "failed",
+        "failure": "jira comment stream truncated for BCFR-5403"
+      }
+    },
+    {
+      "case_id": "BCVE-6862",
+      "analysis_fixture_path": "skills/qa-plan-orchestrator/benchmarks/plan-quality/fixtures/analysis/BCVE-6862.json",
+      "source_jira_raw_sha256": "d9f57608dcc92e1a1e24cc58e1fc356f9501132816e85d0fb3a0faa4d34b3303",
+      "first_internal_issue": {
+        "key": "BCVE-9063",
+        "issue_type": "Defect",
+        "created": "2026-06-26T01:32:00.601-0400",
+        "created_utc": "2026-06-26T05:32:00.601Z"
+      },
+      "as_of": "2026-06-26T05:32:00.600Z",
+      "probe": {
+        "status": "ok",
+        "failure": null,
+        "included_keys": ["BCVE-6862", "BCVE-8503", "BCVE-8609", "BCVE-8671"],
+        "excluded_keys": ["BCVE-9063", "BCVE-9074", "BCVE-9431", "BCVE-9432", "BCVE-9517", "BCVE-9518", "BCVE-9583"]
+      }
+    },
+    {
+      "case_id": "BCED-5432",
+      "analysis_fixture_path": "skills/qa-plan-orchestrator/benchmarks/plan-quality/fixtures/analysis/BCED-5432.json",
+      "source_jira_raw_sha256": "9a76ff6d3c398ab57f108cce65454ab38f7ba77a3902660589a2f865fcd574e9",
+      "first_internal_issue": {
+        "key": "BCED-6318",
+        "issue_type": "Defect",
+        "created": "2026-07-09T22:23:11.443-0400",
+        "created_utc": "2026-07-10T02:23:11.443Z"
+      },
+      "as_of": "2026-07-10T02:23:11.442Z",
+      "probe": {
+        "status": "failed",
+        "failure": "jira comment stream truncated for BCED-6194"
+      }
+    }
+  ]
+}

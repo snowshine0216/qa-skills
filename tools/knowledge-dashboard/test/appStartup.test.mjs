@@ -42,7 +42,8 @@ describe('dashboard startup', () => {
 
     await vi.waitFor(() => expect(document.querySelector('#knowledge-ops-console')?.textContent).toContain('Inventory article'))
     expect(document.querySelector('#knowledge-ops-console').textContent).toContain('evaluationPromotions: EVALUATION_PERSISTENCE_FAILED')
-    expect(document.querySelector('#knowledge-ops-console').textContent).toContain('degraded/incomplete')
+    expect(document.querySelector('#knowledge-ops-console').textContent).toContain('count complete')
+    expect(document.querySelector('#knowledge-ops-console').textContent).not.toMatch(/inventory count is degraded|degraded\/incomplete/i)
     expect(document.querySelector('[data-action="retry-diagnostics"]')).not.toBeNull()
     expect(document.querySelector('.error')).toBeNull()
   })
@@ -63,7 +64,7 @@ describe('dashboard startup', () => {
 
     document.querySelector('[data-action="retry-diagnostics"]').click()
 
-    await vi.waitFor(() => expect(document.querySelector('#knowledge-ops-console').textContent).not.toContain('degraded/incomplete'))
+    await vi.waitFor(() => expect(document.querySelector('[data-action="retry-diagnostics"]')).toBeNull())
     expect(document.querySelector('#knowledge-ops-console').textContent).toContain('Inventory article')
     expect(document.querySelector('[data-action="retry-diagnostics"]')).toBeNull()
     expect(attempts).toBe(2)
@@ -78,7 +79,8 @@ describe('dashboard startup', () => {
     await vi.waitFor(() => expect(document.querySelector('#knowledge-ops-console')?.textContent).toContain('Inventory article'))
     expect(document.querySelector('#knowledge-ops-console').textContent).toContain('summary: SUMMARY_UNAVAILABLE')
     expect(document.querySelector('#knowledge-ops-console').textContent).toContain('releases: RELEASE_UNAVAILABLE')
-    expect(document.querySelector('#knowledge-ops-console').textContent).toContain('degraded/incomplete')
+    expect(document.querySelector('#knowledge-ops-console').textContent).toContain('count complete')
+    expect(document.querySelector('#knowledge-ops-console').textContent).not.toMatch(/inventory count is degraded|degraded\/incomplete/i)
     expect(document.querySelector('.error')).toBeNull()
   })
 
@@ -95,11 +97,28 @@ describe('dashboard startup', () => {
     await vi.waitFor(() => expect(document.querySelector('[data-action="retry-diagnostics"]')).not.toBeNull())
     document.querySelector('[data-action="retry-diagnostics"]').click()
 
-    await vi.waitFor(() => expect(document.querySelector('#knowledge-ops-console').textContent).not.toContain('degraded/incomplete'))
+    await vi.waitFor(() => expect(document.querySelector('[data-action="retry-diagnostics"]')).toBeNull())
     expect(document.querySelector('#knowledge-ops-console').textContent).toContain('Inventory article')
     expect(document.querySelector('#knowledge-ops-console').textContent).toContain('count complete')
     expect(document.querySelector('[data-action="retry-diagnostics"]')).toBeNull()
     expect(attempts).toBe(2)
+  })
+
+  it('renders promotion record diagnostics in Evaluations without degrading Inventory', async () => {
+    const api = apiFixture()
+    api.evaluationPromotions = async () => ({
+      promotions: [],
+      diagnostics: [{ promotion_id: 'broken-promotion', code: 'INVALID_PERSISTED_PROMOTION', message: 'digest mismatch' }],
+    })
+    await loadApp(api)
+
+    await vi.waitFor(() => expect(document.querySelector('#knowledge-ops-console')?.textContent).toContain('count complete'))
+    expect(document.querySelector('#knowledge-ops-console').textContent).not.toMatch(/inventory count is degraded|degraded\/incomplete/i)
+
+    window.location.hash = '#/evaluation'
+
+    await vi.waitFor(() => expect(document.querySelector('#knowledge-ops-console')?.textContent).toContain('Promotion record diagnostics'))
+    expect(document.querySelector('#knowledge-ops-console').textContent).toContain('INVALID_PERSISTED_PROMOTION')
   })
 
   it('updates the loaded dashboard when the browser hash changes to glossary', async () => {

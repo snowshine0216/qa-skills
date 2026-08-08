@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { mkdtempSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { ingestLocalFrameEvidence } from '../../lib/uxEvidence/localFrameEvidence.mjs'
+import { ingestLocalFrameEvidence, validateLocalFrameEvidence } from '../../lib/uxEvidence/localFrameEvidence.mjs'
 
 let root
 let sourceDir
@@ -36,6 +36,26 @@ describe('ingestLocalFrameEvidence', () => {
     expect(JSON.parse(readFileSync(result.manifestPath, 'utf8'))).toEqual(result.manifest)
   })
 
+  it('binds the source run and first capture timestamp without backdating on resume', async () => {
+    writeFileSync(join(sourceDir, 'frame.png'), 'frame')
+    const first = await ingestLocalFrameEvidence({
+      featureId: 'BCIN-8194', sourceDir, runDir, declaredBy: 'cli',
+      capturedAt: '2026-08-07T09:00:00.000Z',
+    })
+    const resumed = await ingestLocalFrameEvidence({
+      featureId: 'BCIN-8194', sourceDir, runDir, declaredBy: 'cli',
+      capturedAt: '2026-08-08T09:00:00.000Z',
+    })
+
+    expect(first.manifest).toMatchObject({
+      schema_version: 2,
+      source: {
+        kind: 'provided_local', run_id: 'run', captured_at: '2026-08-07T09:00:00.000Z',
+      },
+    })
+    expect(resumed.manifest).toEqual(first.manifest)
+  })
+
   it('rejects an empty directory instead of falling back to a live capture', async () => {
     await expect(ingestLocalFrameEvidence({ featureId: 'BCIN-8194', sourceDir, runDir }))
       .rejects.toThrow(/no PNG frames/i)
@@ -60,5 +80,19 @@ describe('ingestLocalFrameEvidence', () => {
     writeFileSync(frame, 'v2')
     await expect(ingestLocalFrameEvidence({ featureId: 'BCIN-8194', sourceDir, runDir }))
       .rejects.toThrow(/changed since this run captured/i)
+  })
+
+  it('rejects extra unmanifested PNGs and a manifest copied from another run', async () => {
+    writeFileSync(join(sourceDir, 'frame.png'), 'v1')
+    const first = await ingestLocalFrameEvidence({ featureId: 'BCIN-8194', sourceDir, runDir })
+    writeFileSync(join(runDir, 'context', 'figma_frames', 'extra.png'), 'foreign')
+    await expect(ingestLocalFrameEvidence({ featureId: 'BCIN-8194', sourceDir, runDir }))
+      .rejects.toThrow(/changed since this run captured/i)
+    expect((await validateLocalFrameEvidence({ featureId: 'BCIN-8194', runDir })).valid).toBe(false)
+
+    rmSync(join(runDir, 'context', 'figma_frames', 'extra.png'))
+    const copied = { ...first.manifest, source: { ...first.manifest.source, run_id: 'another-run' } }
+    writeFileSync(first.manifestPath, JSON.stringify(copied))
+    expect((await validateLocalFrameEvidence({ featureId: 'BCIN-8194', runDir })).valid).toBe(false)
   })
 })

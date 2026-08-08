@@ -64,6 +64,25 @@ const createStore = (root, options = {}) => {
 }
 
 describe('feedback request store', () => {
+  it('verifies historical v1 hashes and recursively protects nested schema-v2 snapshots', async () => {
+    const root = freshRoot(), feedbackRoot = join(root, 'feedback')
+    await appendFeedback(feedbackRoot, { ...payload(), action: 'feedback', event_id: 'feedback:v1' })
+    await appendFeedback(feedbackRoot, {
+      schema_version: 2, request_id: randomUUID(), event_id: 'feedback:v2', created_at: '2026-08-07T00:00:00.000Z',
+      action: 'feedback', query: 'history', reviewer: 'qa-owner', note: 'Expected history first.',
+      selected_result: {
+        rank: 1, score: 12, artifact_id: 'live:history', artifact_digest: `sha256:${'b'.repeat(64)}`,
+        title: 'History', path: 'domain/history.md', category: 'domain', excerpt: 'captured',
+        matches: [{ field: 'title', tokens: ['history'] }],
+      },
+    })
+    expect((await readFeedback(feedbackRoot)).map(event => event.event_id)).toEqual(['feedback:v1', 'feedback:v2'])
+    const path = join(feedbackRoot, 'feedback-events.jsonl')
+    const [v1, v2] = readFileSync(path, 'utf8').trimEnd().split('\n').map(JSON.parse)
+    writeFileSync(path, `${JSON.stringify(v1)}\n${JSON.stringify({ ...v2, selected_result: { ...v2.selected_result, title: 'tampered' } })}\n`)
+    await expect(readFeedback(feedbackRoot)).rejects.toThrow(/hash chain/i)
+  })
+
   it('recovers one unterminated trailing record but rejects malformed committed records', async () => {
     const root = freshRoot()
     const feedbackRoot = join(root, 'feedback')

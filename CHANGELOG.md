@@ -1,3 +1,50 @@
+## [0.16.40.0] - 2026-08-08
+
+### Added
+
+- **Cutoff-aware plan-quality benchmark.** Added four pinned cases with dedicated defects-analysis evidence, exact pre-defect cutoffs, optional later-Figma provenance, exact checks before two independent semantic judges, and an unscored preliminary report for human review.
+
+### Changed
+
+- **Golden source shape is explicit.** Golden Plans now report linked XMind attachments and terminal nodes, while candidate bundles remain fail-closed until human adjudication and evaluation evidence exist.
+
+### Fixed
+
+- **Cross-feature Golden contamination.** Corpus generation admits only page-linked XMind attachments, excludes historical and code/comment examples, and corrects BCDA-10101 and BCED-5432 to their single intended plan roots.
+- **Backtest provenance validation.** Snapshot rollback requires a passing evaluation; Figma and defect fixtures bind exact run, feature, scope, manifest, and file-set identities before reuse or emission.
+
+## [0.16.39.0] - 2026-08-07
+
+### Fixed
+
+- **EKS collaboration recovery guidance.** Documented the canonical `collabServer` CR override, the CRD validation gap for invalid service names, race-safe correction and verification steps, and the distinction between liveness termination and OOM kills.
+
+## [0.16.38.0] - 2026-08-07
+
+### Added
+
+- **Retrieval feedback ledger.** Retrieval now displays durable, filterable
+  selected-result feedback snapshots beneath the ranked results, with accessible
+  expansion, scoped diagnostics, and an immediate Activity refresh after save.
+- **Release-scoped Sync operations.** Operators can discover retained releases,
+  synchronize one release or all releases, and inspect complete mixed-version
+  history with durable recovery and idempotent effects.
+
+### Changed
+
+- **Truthful inventory and provenance.** Inventory count confidence no longer
+  depends on optional diagnostics, while operator paths and Help provenance are
+  derived from the active dashboard roots.
+
+### Fixed
+
+- **Promotion read isolation.** Historical promotion profiles remain readable,
+  schema-v2 digests are validated correctly, and malformed apply attempts are
+  surfaced as per-record diagnostics without hiding valid promotions.
+- **Sync terminal durability.** Missing adapter status, permanent lease cleanup,
+  and double persistence failures now fail closed without publishing success or
+  escaping as an unhandled background rejection.
+
 ## [0.16.37.0] - 2026-08-06
 
 ### Fixed

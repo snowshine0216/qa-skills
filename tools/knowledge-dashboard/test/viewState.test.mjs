@@ -104,6 +104,10 @@ describe('knowledge operations shell state', () => {
     })
   })
 
+  it('starts Sync with all releases and all scopes selected', () => {
+    expect(createInitialState('dark')).toMatchObject({ syncScope: 'all-releases', syncHistoryScope: 'all' })
+  })
+
   it('reads a direct glossary hash route without changing the selected term state', () => {
     expect(routeFromHash('#/glossary')).toBe('glossary')
     expect(routeFromHash('#/glossary?term=DDA')).toBe('glossary')

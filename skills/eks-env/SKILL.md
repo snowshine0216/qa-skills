@@ -307,7 +307,7 @@ After the environment reaches `RUNNING`, contact the EKS cluster admin to add th
 | Apply config overrides (replicas, memory) | [references/config.md](references/config.md) |
 | Get passwords | [references/passwords.md](references/passwords.md) |
 | Debug OUTAGE / common failures | [references/debug.md](references/debug.md) |
-| Symptom-indexed runbook for field incidents (ACR-outage restart trap, collab CrashLoop triad, nightly-revert traps, NFS wedges, cgr-family image breaks, upgrade wedges, login-hang I/O starvation) | [references/known-issues.md](references/known-issues.md) |
+| Symptom-indexed runbook for field incidents (ACR-outage restart trap, collab CrashLoop triad, `collabServer` service-name/CRD validation gap, nightly-revert traps, NFS wedges, cgr-family image breaks, upgrade wedges, login-hang I/O starvation) | [references/known-issues.md](references/known-issues.md#collab-crashloopbackoff-triad) |
 | Backup environment to S3 — static-secret handler (`eks-backup`) and local AWS-SSO upload (`eks-backup-sso`) | [references/backup.md](references/backup.md) |
 | Script reference (get-version, use-ns, update-env, gen-kubeconfig) | [references/scripts.md](references/scripts.md) |
 | Enable MySQL ODBC 8.0 driver (install + odbc.ini + odbcinst.ini) | [references/mysql-odbc.md](references/mysql-odbc.md) |

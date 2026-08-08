@@ -1,12 +1,12 @@
 {
-  "bundle_digest": "sha256:347e164dacff8fb88a7a1fbf1ff2f3b2a992436ad9b92ff11b59fc8d8d407c6e",
+  "bundle_digest": "sha256:9ea75b4ac9e1bd62ed1ce683c35cbb2bf8516231dbf62ace3427e841fd232209",
   "component_digests": {
     "case.json": "sha256:87e77ffa1c642dd6b5943071b34524ed24b288dc7ae3b1ed1f4af31b56203ef9",
     "coverage-obligations.json": "sha256:3316d027dfc5387cc962adaa9e704c8ed8cd31666f969e04c7db9911475c394a",
     "glossary-expansions.json": "sha256:83da774caa6d067a8b4a6322ef23e98a22d73e0832a93c14a61b77ecddbbfb4f",
     "reference-plan.md": "sha256:225110ce179563495c8ca044c710b9862edfd5391c8989b661cef536acd4f328",
     "source-hierarchy.json": "sha256:820dd54fc8a5a7aea826ee98e22a4645a6f197e253296cb4d0734d4fc33ff01e",
-    "source-manifest.json": "sha256:4fab7dece5aee68c25f3cee29fd52fedd9d5033f34c12d8ea89d830f99f132bd"
+    "source-manifest.json": "sha256:04767a51d010783fe401e078e11395970c09efea785a08602e7f7d5d3268b36f"
   },
   "leaf_dispositions": [],
   "reviewed_node_roles": [],

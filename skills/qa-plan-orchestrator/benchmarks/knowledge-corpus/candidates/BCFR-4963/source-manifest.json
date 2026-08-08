@@ -1,6 +1,7 @@
 {
   "artifact_id": "BCFR-4963-xmind-forest",
   "digest": "sha256:a02b855f8827f8660ab797be244fc38fea40cda550b44af63f495ca39a004565",
+  "excluded_attachments": [],
   "forest_digest": "sha256:6493c474883554f431ca3f1bab405b8b970b82731038de1045f8b646afe1cd2f",
   "page_id": "6505070715",
   "page_version": 2,
