@@ -94,7 +94,7 @@ export const deriveViewState = state => {
     (state.inventory?.includeSystem || item.category !== 'system')
     && (state.inventory?.status === 'all' || item.status === state.inventory?.status)
     && (state.inventory?.type === 'all' || item.category === state.inventory?.type)
-    && (!inventoryQuery || includesQuery([artifactFileName(item), item.title, item.source, item.artifact_id, item.path, ...(item.tags ?? [])], inventoryQuery))
+    && (!inventoryQuery || includesQuery([artifactFileName(item), item.title, item.source, item.artifact_id, item.source_path, item.path, ...(item.tags ?? [])], inventoryQuery))
   ))
   const compareFileName = (left, right) => artifactFileName(left).localeCompare(artifactFileName(right))
     || String(left.artifact_id ?? '').localeCompare(String(right.artifact_id ?? ''))

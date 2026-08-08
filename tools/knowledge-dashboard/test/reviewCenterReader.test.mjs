@@ -93,6 +93,8 @@ describe('review center reader', () => {
 
     expect(reader.readFeedback()[0]).toMatchObject({ title: 'Current semantic title', file_name: 'stale-feedback.json' })
     expect(reader.readDecisions()[0]).toMatchObject({ title: 'proposal:orphan', file_name: 'orphan-decision.json' })
+    expect(reader.readFeedback({ query: 'history/stale-feedback.json' })).toHaveLength(1)
+    expect(reader.readDecisions({ query: 'history/orphan-decision.json' })).toHaveLength(1)
   })
 
   it('keeps exact-digest feedback current without a persisted review-state record', () => {

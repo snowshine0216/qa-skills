@@ -38,9 +38,29 @@ describe('Review Center rendering', () => {
       reviewCenter: { ...state.reviewCenter, [tab]: [row] },
     })
 
-    expect(html).toContain('<div class="review-row-title"><strong>2dad&lt;script&gt;.json</strong><code>proposal:&lt;stable&gt;</code></div>')
+    expect(html).toContain('<strong>2dad&lt;script&gt;.json</strong><code>proposal:&lt;stable&gt;</code>')
     expect(html).toContain('<code>staging/&lt;exact&gt;.json</code>')
     expect(html).not.toContain('<strong>Semantic &lt;title&gt;</strong>')
+  })
+
+  it.each([
+    ['feedback', 'feedback'], ['decision history', 'decisions'],
+  ])('renders escaped semantic title and digest as subordinate %s metadata', (_label, tab) => {
+    const html = reviewCenter({
+      ...state,
+      reviewCenterView: { ...state.reviewCenterView, tab },
+      reviewCenter: {
+        ...state.reviewCenter,
+        [tab]: [{
+          artifact_id: 'proposal:<stable>', file_name: '2dad<script>.json', title: 'Semantic <title>',
+          artifact_digest: 'sha256:<digest>', source_path: 'staging/<exact>.json',
+          visible_status: 'Needs review', kind: 'staging-proposal', current: true,
+        }],
+      },
+    })
+
+    expect(html).toContain('<strong>2dad&lt;script&gt;.json</strong><code>proposal:&lt;stable&gt;</code><small>Semantic &lt;title&gt;</small><code>sha256:&lt;digest&gt;</code>')
+    expect(html).toContain('<code>staging/&lt;exact&gt;.json</code>')
   })
 
   it('renders Queue navigation, escaped queue context, filters, and mobile cards', () => {

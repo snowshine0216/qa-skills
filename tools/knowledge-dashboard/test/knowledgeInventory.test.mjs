@@ -47,6 +47,16 @@ describe('repository knowledge inventory', () => {
       .toHaveLength(1)
   })
 
+  it('matches the exact source path retained by normalized inventory records', () => {
+    const inventory = normalizeInventory([{
+      artifact_id: 'proposal:path', title: 'Semantic title', kind: 'staging-proposal',
+      source_path: 'staging/exact-normalized-path.json', path: 'ignored.md',
+    }])
+
+    expect(selectInventory(inventory, { query: 'staging/exact-normalized-path.json', status: 'all', type: 'all', sort: 'recent', includeSystem: false }).items)
+      .toHaveLength(1)
+  })
+
   it('sorts filename selections by filename and stable ID', () => {
     const inventory = normalizeInventory([
       { artifact_id: 'proposal:b', title: 'Alpha semantic', kind: 'staging-proposal', path: 'staging/2dad.json' },

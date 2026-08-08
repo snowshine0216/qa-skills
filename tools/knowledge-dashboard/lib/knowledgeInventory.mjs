@@ -70,7 +70,7 @@ export const visibleStatusCounts = records => records.reduce((counts, record) =>
   return { ...counts, [status]: (counts[status] ?? 0) + 1 }
 }, { draft: 0, 'needs-review': 0, 'needs-process': 0, 'changes-requested': 0, published: 0, processed: 0, rejected: 0 })
 
-const searchableText = item => [item.file_name, item.title, item.source, item.artifact_id, item.path, ...item.tags]
+const searchableText = item => [item.file_name, item.title, item.source, item.artifact_id, item.source_path, item.path, ...item.tags]
   .filter(Boolean).join(' ').toLocaleLowerCase()
 
 const compareRecent = (left, right) => String(right.updated_at ?? '').localeCompare(String(left.updated_at ?? ''))

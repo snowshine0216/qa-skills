@@ -37,7 +37,7 @@ const matches = (row, filters = {}) => Object.entries(filters).every(([key, valu
   if (key === 'from') return timestamp(row) >= value
   if (key === 'to') return timestamp(row) <= value
   if (key === 'query' || key === 'text') {
-    const corpus = [row.file_name, row.title, row.artifact_id, row.source, row.comment, row.reason, row.query].filter(Boolean).join(' ').toLocaleLowerCase()
+    const corpus = [row.file_name, row.title, row.artifact_id, row.source, row.source_path, row.comment, row.reason, row.query].filter(Boolean).join(' ').toLocaleLowerCase()
     return String(value).toLocaleLowerCase().trim().split(/\s+/).every(token => corpus.includes(token))
   }
   return row[key] === value

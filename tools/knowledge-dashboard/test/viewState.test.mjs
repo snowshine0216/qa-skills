@@ -53,6 +53,19 @@ describe('knowledge dashboard derived state', () => {
     expect(deriveViewState(state).visibleInventory).toEqual([artifact])
   })
 
+  it('searches raw API inventory records by their exact source path', () => {
+    const artifact = {
+      artifact_id: 'proposal:path', file_name: 'path.json', title: 'Semantic title', source: 'Repository',
+      source_path: 'staging/exact-raw-path.json', path: 'ignored.md', category: 'domain', status: 'draft', tags: [],
+    }
+    const state = {
+      release: { pages: [] }, releaseSearch: '', releaseFilter: 'all', artifactSearch: '', artifacts: [artifact],
+      inventory: { query: 'exact-raw-path.json', status: 'all', type: 'all', sort: 'recent', includeSystem: false, selectedArtifactId: null },
+    }
+
+    expect(deriveViewState(state).visibleInventory).toEqual([artifact])
+  })
+
   it('sorts visible inventory by file name and stable ID for the Filename option', () => {
     const artifacts = [
       { artifact_id: 'proposal:b', file_name: '2dad.json', title: 'Alpha', category: 'domain', status: 'draft' },
