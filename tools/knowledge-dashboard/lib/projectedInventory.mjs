@@ -19,6 +19,7 @@ export const projectInventory = (artifacts, records) => {
       latest_reason: review?.comment ?? null,
       review_actor: review?.actor ?? null,
       review_updated_at: review?.updated_at ?? null,
+      evidence_refs: Object.freeze([...(review?.evidence_refs ?? [])]),
     }
     return Object.freeze({ ...projected, searchable: isRetrievalEligible(projected) })
   }))

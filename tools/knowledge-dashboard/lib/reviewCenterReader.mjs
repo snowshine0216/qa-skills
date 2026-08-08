@@ -58,7 +58,7 @@ const queueRow = ({ artifact, roots }) => {
     kind: artifact.kind ?? null, source: artifact.source ?? null, source_path: artifact.path ?? null,
     visible_status: publicStatus(status), status: publicStatus(status), latest_comment: artifact.latest_reason ?? null, comment: artifact.latest_reason ?? null,
     reason: artifact.latest_reason ?? null, actor: artifact.review_actor ?? null, updated_at: artifact.review_updated_at ?? artifact.updated_at ?? null,
-    current: true, state: 'current', evidence_refs: Object.freeze([]),
+    current: true, state: 'current', evidence_refs: Object.freeze([...(artifact.evidence_refs ?? [])]),
     evidence: evidencePaths({ artifact, roots }),
   })
 }

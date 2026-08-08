@@ -11,12 +11,13 @@ describe('projected inventory', () => {
     const [result] = projectInventory([draft], [{
       artifact_id: 'draft:one', artifact_digest: 'sha256:new',
       projected_status: 'changes-requested', comment: 'Correct the source.',
-      actor: 'local-operator', updated_at: '2026-08-08T00:00:00.000Z',
+      actor: 'local-operator', updated_at: '2026-08-08T00:00:00.000Z', evidence_refs: ['review:receipt'],
     }])
 
     expect(result).toMatchObject({
       base_status: 'draft', status: 'changes-requested', searchable: false,
       latest_reason: 'Correct the source.', review_actor: 'local-operator',
+      evidence_refs: ['review:receipt'],
     })
   })
 

@@ -46,6 +46,7 @@ describe('review center reader', () => {
         artifact_id: 'proposal:projected', digest: 'sha256:projected', status: 'changes-requested',
         base_status: 'needs-review', latest_reason: 'Add current source evidence.',
         review_actor: 'qa-owner', review_updated_at: '2026-08-08T00:00:00.000Z',
+        evidence_refs: ['review:receipt'],
         kind: 'staging-proposal', path: 'staging/projected.json', title: 'Projected proposal',
       }],
       roots,
@@ -54,7 +55,7 @@ describe('review center reader', () => {
     expect(reader.readQueue()).toEqual([expect.objectContaining({
       artifact_id: 'proposal:projected', visible_status: 'Changes requested',
       latest_comment: 'Add current source evidence.', actor: 'qa-owner',
-      updated_at: '2026-08-08T00:00:00.000Z',
+      updated_at: '2026-08-08T00:00:00.000Z', evidence_refs: ['review:receipt'],
     })])
   })
 
