@@ -1,4 +1,3 @@
-import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { readFeedback } from './feedbackStore.mjs'
 import { createGlossaryStore } from './glossaryStore.mjs'
@@ -13,6 +12,7 @@ import { createReviewTransitionService } from './reviewTransitionService.mjs'
 import { createDraftPromotion } from './draftPromotion.mjs'
 import { createReviewCenterReader } from './reviewCenterReader.mjs'
 import { projectInventory } from './projectedInventory.mjs'
+import { readReviewStateSnapshot } from './reviewStateSnapshot.mjs'
 
 const syncEventType = event => {
   if (event.type === 'run-created') return 'sync.started'
@@ -34,9 +34,6 @@ const inventoryWithDigests = async artifactReader => {
   const byArtifactId = new Map(digests)
   return inventory.map(artifact => ({ ...artifact, digest: byArtifactId.get(artifact.artifact_id) }))
 }
-const readProjection = reviewStatePath => readFile(reviewStatePath, 'utf8').then(JSON.parse)
-  .catch(error => error.code === 'ENOENT' ? { records: [] } : Promise.reject(error))
-
 export async function createGovernanceContext({ roots, artifactReader }) {
   const journal = createJourneyJournal(join(roots.stateRoot, 'journal'))
   const reviewStatePath = join(roots.stateRoot, 'review-state', 'current.json')
@@ -57,14 +54,14 @@ export async function createGovernanceContext({ roots, artifactReader }) {
   const promotions = createDraftPromotion({ artifactReader, journal, reservations, roots, projection: rebuild })
   const reviewRoots = Object.freeze({ ...roots, reviewStateRoot: join(roots.stateRoot, 'review-state') })
   const projectedInventory = async () => {
-    const [artifacts, stored] = await Promise.all([inventoryWithDigests(artifactReader), readProjection(reviewStatePath)])
+    const [artifacts, stored] = await Promise.all([inventoryWithDigests(artifactReader), readReviewStateSnapshot(reviewStatePath)])
     return projectInventory(artifacts, stored.records)
   }
   const reviewCenter = async () => {
-    const [artifacts, events, feedback, stored] = await Promise.all([
-      projectedInventory(), journal.read(), readFeedback(join(roots.stateRoot, 'feedback')), readProjection(reviewStatePath),
+    const [artifacts, events, feedback] = await Promise.all([
+      projectedInventory(), journal.read(), readFeedback(join(roots.stateRoot, 'feedback')),
     ])
-    return createReviewCenterReader({ artifacts, reviewState: stored.records, feedback, journal: events, roots: reviewRoots })
+    return createReviewCenterReader({ artifacts, feedback, journal: events, roots: reviewRoots })
   }
   // The dashboard exposes review state only. Consolidation is deliberately CLI-owned.
   const processing = Object.freeze({ stateRoot: roots.stateRoot, reviewStatePath })

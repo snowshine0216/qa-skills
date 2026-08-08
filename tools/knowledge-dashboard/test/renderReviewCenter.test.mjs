@@ -143,7 +143,8 @@ describe('Review Center rendering', () => {
       id: 'review-action', action: 'approve',
       artifact: {
         artifact_id: 'proposal:<stable>', file_name: '2dad<script>.json', title: 'Semantic <title>',
-        source: 'Repository <source>', digest: 'sha256:<digest>',
+        source: 'Repository <source>', source_path: 'staging/<team-a>/2dad<script>.json', path: 'staging/fallback.json',
+        digest: 'sha256:<digest>', review: { status: 'needs-review' },
       },
       resulting_status: 'Needs process', comment: 'Ready to submit.', submitting: false,
     }] })
@@ -152,8 +153,11 @@ describe('Review Center rendering', () => {
     expect(html).toContain('Semantic &lt;title&gt;')
     expect(html).toContain('proposal:&lt;stable&gt;')
     expect(html).toContain('Repository &lt;source&gt;')
+    expect(html).toContain('staging/&lt;team-a&gt;/2dad&lt;script&gt;.json')
     expect(html).toContain('sha256:&lt;digest&gt;')
+    expect(html).toContain('Current: Needs review')
     expect(html).toContain('Result: Needs process')
+    expect(html).not.toContain('staging/fallback.json')
     expect(html).not.toContain('<h2 id="review-action-heading">Semantic &lt;title&gt;</h2>')
   })
 })

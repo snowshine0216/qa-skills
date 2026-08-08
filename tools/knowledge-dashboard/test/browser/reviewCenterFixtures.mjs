@@ -6,6 +6,10 @@ import { createKnowledgeOpsFixture } from './knowledgeOpsFixture.mjs'
 export const REVIEW_CENTER_ACCEPTANCE_IDS = Object.freeze(Array.from({ length: 32 }, (_, index) => index + 1))
 const digest = bytes => `sha256:${createHash('sha256').update(bytes).digest('hex')}`
 const productionToken = '2dad'.repeat(16)
+const duplicateArtifact = Object.freeze({
+  artifact_id: 'proposal:advanced-sort-duplicate', kind: 'staging-proposal', status: 'needs-review',
+  title: 'A second semantic title with the same basename', path: 'staging/duplicate/advanced-sort.json', source: 'Repository',
+})
 
 const seedProductionLengthArtifact = async knowledgeRoot => {
   const inventoryPath = join(knowledgeRoot, 'inventory', 'artifacts.json')
@@ -30,9 +34,11 @@ const seedProductionLengthArtifact = async knowledgeRoot => {
     disposition: { kind: 'new', reason: 'review required before retrieval eligibility' },
     source: { artifact_id: 'source:task-3-production-length' },
   }
+  await mkdir(join(knowledgeRoot, 'staging', 'duplicate'), { recursive: true })
   await Promise.all([
-    writeFile(inventoryPath, `${JSON.stringify({ ...inventory, artifacts: [...inventory.artifacts, artifact] }, null, 2)}\n`),
+    writeFile(inventoryPath, `${JSON.stringify({ ...inventory, artifacts: [...inventory.artifacts, artifact, duplicateArtifact] }, null, 2)}\n`),
     writeFile(join(knowledgeRoot, artifact.path), `${JSON.stringify(proposal, null, 2)}\n`),
+    writeFile(join(knowledgeRoot, duplicateArtifact.path), `${JSON.stringify({ ...proposal, article: { ...proposal.article, title: duplicateArtifact.title } }, null, 2)}\n`),
   ])
   return artifact
 }
@@ -83,6 +89,10 @@ export const createReviewCenterFixture = async () => {
     runProcessorPath,
     resetReviewCenterState,
     productionLengthArtifact,
+    sameBasenameArtifacts: Object.freeze([
+      Object.freeze({ artifact_id: 'proposal:advanced-sort', path: 'staging/advanced-sort.json' }),
+      duplicateArtifact,
+    ]),
     acceptanceIds: REVIEW_CENTER_ACCEPTANCE_IDS,
   })
 }
@@ -98,7 +108,10 @@ const statusById = Object.freeze({
 })
 
 export const seedReviewCenterStatuses = async (fixture, artifacts) => {
-  const records = artifacts.map(artifact => ({
+  const records = artifacts.filter(artifact => fixture.statuses.includes({
+    draft: 'Draft', 'needs-review': 'Needs review', 'needs-process': 'Needs process',
+    'changes-requested': 'Changes requested', published: 'Published', processed: 'Processed', rejected: 'Rejected',
+  }[statusById[artifact.artifact_id] ?? artifact.status])).map(artifact => ({
     artifact_id: artifact.artifact_id,
     artifact_digest: artifact.digest,
     source_path: artifact.path,

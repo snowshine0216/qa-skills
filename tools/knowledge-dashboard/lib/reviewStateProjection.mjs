@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import { writeDurableAtomic } from './durableAtomic.mjs'
 import { isTransitionEvent, validateReviewEvent } from './reviewEventSchema.mjs'
-import { visibleStatus } from './knowledgeInventory.mjs'
+import { isApprovedVisibleStatus, visibleStatus } from './knowledgeInventory.mjs'
 import { journeyDigest } from './journeyJournal.mjs'
 
 const digest = value => `sha256:${createHash('sha256').update(JSON.stringify(value)).digest('hex')}`
@@ -30,7 +30,8 @@ export const reduceReviewState = ({ artifact, events = [] }) => {
 }
 
 export const rebuildReviewState = async ({ inventory, journal = [], outputPath }) => {
-  const projection = Object.freeze(inventory.map(artifact => reduceReviewState({ artifact, events: journal })))
+  const projection = Object.freeze(inventory.map(artifact => reduceReviewState({ artifact, events: journal }))
+    .filter(record => isApprovedVisibleStatus(record.projected_status)))
   const payload = { schema_version: 1, journal_digest: journeyDigest(journal), records: projection }
   const serialized = `${JSON.stringify(payload, null, 2)}\n`
   const digestValue = digest(payload)

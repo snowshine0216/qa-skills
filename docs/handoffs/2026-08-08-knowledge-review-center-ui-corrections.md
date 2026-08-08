@@ -25,6 +25,8 @@ Prevent production-length Inventory and Review Center identities from colliding 
 - [x] Filename-first design-parity selectors cover basename identity while title search, stable ID, and path remain discoverable — evidence: 22 affected MX-01 cases and the complete 784-case browser matrix.
 - [x] Fixture reset removes projected `review-state` with journal/feedback state — evidence: `knowledgeOpsFixture.test.mjs` (5 passing) and ordered PW-INV-008 → PW-INV-006 (2 passing).
 - [x] Complete pre-commit gates pass — evidence: focused dashboard/knowledge suite 1363/1363, browser matrix 784/784, `npm test` 19,128 passing/12 skipped plus isolation/Bats/cleanup, and `git diff --check`.
+- [x] Final review corrections pass 142/142 focused projection/server/retrieval/renderer tests, 11/11 Review Center browser tests, and the complete `npm test` gate with 19,135 passing/12 skipped plus isolation, 153 Bats cases, and 13 cleanup checks.
+- [x] Canonical unit, Review Center browser, and accessibility evidence is complete under `/Users/xuyin/Documents/Repository/qa-skills/output/playwright/knowledge-review-center/stage-6/`; `verification-receipt.json` is the authoritative exact-HEAD commit binding and the release verifier reports `ok: true` for acceptance IDs 1–32 with zero errors.
 
 ## Visual inspection
 
@@ -51,9 +53,13 @@ All captures were opened individually with `view_image` after the final CSS rege
 | `review-feedback-dialog-mobile-dark.png` | PASS | Wrapped heading/metadata, 44px Close, textarea, and footer actions remain usable and unclipped. |
 | `review-feedback-dialog-mobile-light.png` | PASS | Wrapped heading/metadata, 44px Close, textarea, and footer actions remain usable and unclipped. |
 
-## Remaining (ordered)
+## Required remaining work
 
-- [ ] Regenerate the canonical release bundle against the final Task 4 commit and run its verifier.
+- None.
+
+## Nonblocking follow-up
+
+- Deduplicate the small filename fallback shared by the four browser-facing renderer modules in a separate low-risk change; the final review explicitly deferred this refactor from the correction wave.
 
 ## Deviations
 
@@ -69,9 +75,3 @@ All captures were opened individually with `view_image` after the final CSS rege
 
 - Run the full repository suite before final release-evidence regeneration because nested tests can rewrite `unit-results.json`.
 - The `ui-corrections` images are visual-inspection evidence only; the receipt binds only the canonical 15 files under `stage-6`.
-
-## Next command to run
-
-```bash
-npx vitest run tools/knowledge-dashboard/test skills/strategy-knowledge/scripts/test --maxWorkers=1 --reporter=json --outputFile=/Users/xuyin/Documents/Repository/qa-skills/output/playwright/knowledge-review-center/stage-6/unit-results.json
-```

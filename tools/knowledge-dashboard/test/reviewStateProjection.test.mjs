@@ -37,4 +37,17 @@ describe('digest-bound review state projection', () => {
     const state = await rebuildReviewState({ inventory: [proposal], journal: [{ ...event, type: 'review.approved', artifact_id: proposal.artifact_id, artifact_digest: proposal.digest }] })
     expect(state.projection[0]).toMatchObject({ source_path: 'staging/one.json', projected_status: 'needs-process' })
   })
+
+  it('omits unsupported source statuses from the rebuildable review projection', async () => {
+    const inventory = [
+      artifact,
+      { artifact_id: 'system:current', digest: 'sha256:current', status: 'current', category: 'system' },
+      { artifact_id: 'domain:future', digest: 'sha256:future', status: 'future-status', category: 'domain' },
+    ]
+
+    const state = await rebuildReviewState({ inventory, journal: [] })
+
+    expect(state.projection.map(record => record.artifact_id)).toEqual(['draft:one'])
+    expect(state.diagnostics.records).toBe(1)
+  })
 })

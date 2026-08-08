@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   INVENTORY_STATUSES, countInventoryStatuses, inventoryStatusLabel, inventoryStatusTone,
 } from '../static/inventoryStatusPresentation.js'
+import { projectInventory } from '../lib/projectedInventory.mjs'
 
 const statuses = ['draft', 'needs-review', 'needs-process', 'changes-requested', 'published', 'processed', 'rejected']
 
@@ -31,5 +32,17 @@ describe('inventory status presentation', () => {
       published: 1, processed: 1, rejected: 1,
     })
     expect(countInventoryStatuses([])).toEqual(Object.fromEntries(statuses.map(status => [status, 0])))
+  })
+
+  it('does not inflate Draft counts with current system or unknown operator records', () => {
+    const inventory = projectInventory([
+      { artifact_id: 'system:current', category: 'system', status: 'current', digest: 'sha256:current' },
+      { artifact_id: 'domain:future', category: 'domain', status: 'future-status', digest: 'sha256:future' },
+    ])
+
+    expect(countInventoryStatuses(inventory)).toEqual({
+      draft: 0, 'needs-review': 0, 'needs-process': 0, 'changes-requested': 0,
+      published: 0, processed: 0, rejected: 0,
+    })
   })
 })

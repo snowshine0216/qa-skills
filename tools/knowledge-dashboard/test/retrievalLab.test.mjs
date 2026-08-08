@@ -64,6 +64,15 @@ describe('arbitrary inventory retrieval', () => {
     expect(rankInventory({ query: 'eligible', limit: 20, records: candidates }).results.map(item => item.artifact_id).sort()).toEqual(['status:draft', 'status:published'])
   })
 
+  it('excludes raw current and unknown source statuses even when searchable is stale', () => {
+    const candidates = [
+      { artifact_id: 'system:current', title: 'closed boundary', category: 'system', status: 'current', searchable: true },
+      { artifact_id: 'domain:future', title: 'closed boundary', category: 'domain', status: 'future-status', searchable: true },
+    ]
+
+    expect(rankInventory({ query: 'closed', limit: 20, records: candidates }).results).toEqual([])
+  })
+
   it.each([
     [{ query: '  ', limit: 5 }, /query is required/i],
     [{ query: 'retry', limit: 0 }, /limit/i],

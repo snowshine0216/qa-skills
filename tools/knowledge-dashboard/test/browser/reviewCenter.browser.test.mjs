@@ -91,6 +91,23 @@ test('review center exposes every lifecycle status and all action paths', async 
   await writeFile(join(evidenceRoot, 'review-center-snapshot.txt'), await page.locator('body').innerText())
 })
 
+test('review dialogs disambiguate same-basename artifacts with exact path and current/result statuses', async ({ page }) => {
+  await page.goto(baseURL)
+  await page.getByRole('button', { name: 'Review Center', exact: true }).click()
+  await page.locator('#review-center-status').selectOption('Needs review')
+  for (const artifact of fixture.sameBasenameArtifacts) {
+    const row = page.locator('.review-center-row').filter({ has: page.getByText(artifact.artifact_id, { exact: true }) })
+    await expect(row).toHaveCount(1)
+    await row.getByRole('button', { name: 'Feedback', exact: true }).click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog.getByRole('heading')).toHaveText('advanced-sort.json')
+    await expect(dialog).toContainText(artifact.path)
+    await expect(dialog).toContainText('Current: Needs review')
+    await expect(dialog).toContainText('Result: Status unchanged')
+    await dialog.getByRole('button', { name: 'Close' }).click()
+  }
+})
+
 test('production-length layout stays collision-free across responsive themes', async ({ browser }) => {
   test.setTimeout(90_000)
   for (const viewport of REVIEW_CENTER_VIEWPORTS) {

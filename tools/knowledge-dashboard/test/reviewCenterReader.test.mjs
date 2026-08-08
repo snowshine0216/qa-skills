@@ -14,14 +14,6 @@ const artifacts = [
   },
 ]
 
-const reviewState = [{
-  artifact_id: 'proposal:queued', artifact_digest: 'sha256:queued', source_path: 'staging/queued.json',
-  projected_status: 'changes-requested', comment: 'Add source evidence.', actor: 'qa-owner',
-  updated_at: '2026-08-07T02:00:00.000Z', evidence_refs: ['journey:decision'],
-}, {
-  artifact_id: 'proposal:current', artifact_digest: 'sha256:published', source_path: 'domain/current.md', projected_status: 'published', comment: 'Published by reviewer.', actor: 'qa-owner', updated_at: '2026-08-07T04:00:00.000Z', evidence_refs: ['publication:current'],
-}]
-
 const feedback = [
   { event_id: 'feedback:old', artifact_id: 'proposal:current', artifact_digest: 'sha256:old', reviewer: 'reviewer-a', note: 'Old feedback.', created_at: '2026-08-07T01:00:00.000Z', status: 'pending' },
   { event_id: 'feedback:new', type: 'artifact.feedback', artifact_id: 'proposal:current', artifact_digest: 'sha256:published', reviewer: 'reviewer-b', note: 'Current feedback.', created_at: '2026-08-07T03:00:00.000Z', submission_status: 'draft', source_path: 'domain/current.md' },
@@ -108,7 +100,7 @@ describe('review center reader', () => {
   })
 
   it('projects grouped queue rows, digest-bound feedback, human decisions, filters, and local evidence paths', () => {
-    const reader = createReviewCenterReader({ artifacts, reviewState, feedback, journal, roots })
+    const reader = createReviewCenterReader({ artifacts, feedback, journal, roots })
 
     expect(reader.readQueue().map(row => row.artifact_id)).toEqual(['proposal:queued', 'proposal:current'])
     expect(reader.readQueue({ status: 'Changes requested' })).toEqual([expect.objectContaining({
@@ -136,7 +128,7 @@ describe('review center reader', () => {
   })
 
   it('filters each view by source actor text and event time while preserving newest queue order', () => {
-    const reader = createReviewCenterReader({ artifacts, reviewState, feedback, journal, roots })
+    const reader = createReviewCenterReader({ artifacts, feedback, journal, roots })
     expect(reader.readQueue({ source: 'Repository', actor: 'qa-owner', query: 'published reviewer' }).map(row => row.artifact_id)).toEqual(['proposal:current'])
     expect(reader.readFeedback({ source: 'Repository', from: '2026-08-07T02:00:00.000Z', to: '2026-08-07T04:00:00.000Z' }).map(row => row.event_id)).toEqual(['feedback:new'])
     expect(reader.readDecisions({ source: 'Repository', actor: 'qa-owner', action: 'promote', query: 'published reviewer' }).map(row => row.event_id)).toEqual(['journey:promoted'])
@@ -145,10 +137,8 @@ describe('review center reader', () => {
   it('retains Feedback status at submission after the artifact is processed', () => {
     const processedArtifacts = artifacts.map(artifact => artifact.artifact_id === 'proposal:current'
       ? { ...artifact, status: 'processed' } : artifact)
-    const processedState = reviewState.map(state => state.artifact_id === 'proposal:current'
-      ? { ...state, projected_status: 'processed' } : state)
     const reader = createReviewCenterReader({
-      artifacts: processedArtifacts, reviewState: processedState,
+      artifacts: processedArtifacts,
       feedback: [{ ...feedback[1], submission_status: 'needs-process' }], journal, roots,
     })
 
@@ -165,7 +155,7 @@ describe('review center reader', () => {
     ['all status', { status: 'all' }, ['proposal:queued', 'proposal:current']],
     ['empty status', { status: '' }, ['proposal:queued', 'proposal:current']],
   ])('filters Queue by %s without exposing internal status keys', (_name, filters, expected) => {
-    const reader = createReviewCenterReader({ artifacts, reviewState, feedback, journal, roots })
+    const reader = createReviewCenterReader({ artifacts, feedback, journal, roots })
 
     expect(reader.readQueue(filters).map(row => row.artifact_id)).toEqual(expected)
   })

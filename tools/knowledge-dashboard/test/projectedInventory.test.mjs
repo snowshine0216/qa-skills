@@ -36,4 +36,22 @@ describe('projected inventory', () => {
 
     expect(result).toMatchObject({ evidence_refs: ['artifact:receipt'] })
   })
+
+  it('preserves unsupported source statuses and keeps them retrieval-ineligible', () => {
+    const source = Object.freeze([
+      Object.freeze({ artifact_id: 'system:current', digest: 'sha256:current', category: 'system', status: 'current' }),
+      Object.freeze({ artifact_id: 'domain:future', digest: 'sha256:future', category: 'domain', status: 'future-status' }),
+    ])
+
+    const result = projectInventory(source)
+
+    expect(result).toEqual([
+      expect.objectContaining({ artifact_id: 'system:current', base_status: 'current', status: 'current', searchable: false }),
+      expect.objectContaining({ artifact_id: 'domain:future', base_status: 'future-status', status: 'future-status', searchable: false }),
+    ])
+    expect(source).toEqual([
+      { artifact_id: 'system:current', digest: 'sha256:current', category: 'system', status: 'current' },
+      { artifact_id: 'domain:future', digest: 'sha256:future', category: 'domain', status: 'future-status' },
+    ])
+  })
 })

@@ -16,9 +16,18 @@ const VISIBLE_STATUS = Object.freeze({
   draft: 'draft', 'needs-review': 'needs-review', 'needs-process': 'needs-process',
   'changes-requested': 'changes-requested', processed: 'processed', published: 'published',
   approved: 'published', reviewed: 'published', rejected: 'rejected',
+  candidate: 'needs-review', staged: 'needs-review', 'needs-update': 'draft', current: 'current',
 })
 
-export const visibleStatus = record => VISIBLE_STATUS[record?.status] ?? 'draft'
+export const APPROVED_VISIBLE_STATUSES = Object.freeze([
+  'draft', 'needs-review', 'needs-process', 'changes-requested', 'published', 'processed', 'rejected',
+])
+export const isApprovedVisibleStatus = value => APPROVED_VISIBLE_STATUSES.includes(value)
+export const visibleStatus = record => {
+  const status = record?.status
+  if (status == null || (typeof status === 'string' && !status.trim())) return 'draft'
+  return VISIBLE_STATUS[status] ?? status
+}
 export const isRetrievalEligible = record => Boolean(record) && record.category !== 'system'
   && ['published', 'draft'].includes(visibleStatus(record))
 

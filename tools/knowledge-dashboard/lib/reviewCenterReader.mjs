@@ -96,7 +96,7 @@ const eventRow = ({ event, artifacts, roots, decision = false, feedback = false 
   })
 }
 
-export function createReviewCenterReader({ artifacts = [], reviewState = [], feedback = [], journal = [], roots }) {
+export function createReviewCenterReader({ artifacts = [], feedback = [], journal = [], roots }) {
   const artifactRows = Object.freeze([...artifacts])
   const feedbackRows = Object.freeze([...feedback])
   const journalRows = Object.freeze([...journal])
