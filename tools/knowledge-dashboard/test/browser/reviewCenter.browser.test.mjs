@@ -4,6 +4,14 @@ import { join } from 'node:path'
 import { resolveMainWorktreeRoot } from '../../../../lib/env.mjs'
 import { startServer } from '../../server.mjs'
 import { createReviewCenterFixture, seedReviewCenterStatuses } from './reviewCenterFixtures.mjs'
+import {
+  inspectReviewActionDialog,
+  inspectInventoryRows,
+  inspectReviewCenterRows,
+  REVIEW_CENTER_THEMES,
+  REVIEW_CENTER_VIEWPORTS,
+  writeReviewCenterCorrectionEvidence,
+} from './reviewCenterCorrectionEvidence.mjs'
 import { reviewCenterAcceptanceEvidence } from '../reviewCenterAcceptanceEvidence.mjs'
 
 const evidenceRoot = join(resolveMainWorktreeRoot({ allowFallback: true }), 'output', 'playwright', 'knowledge-review-center', 'stage-6')
@@ -11,6 +19,14 @@ let fixture, server, baseURL
 const testResults = []
 const consoleDiagnostics = []
 const failedRequests = []
+const correctionEvidenceRoot = join(process.cwd(), 'output', 'playwright', 'knowledge-review-center', 'ui-corrections')
+
+const monitorPage = page => {
+  page.on('console', message => {
+    if (message.type() === 'error' && !/\b(409|500)\b/.test(message.text())) consoleDiagnostics.push(`${test.info().title}: ${message.text()}`)
+  })
+  page.on('requestfailed', request => failedRequests.push({ test: test.info().title, url: request.url(), error: request.failure()?.errorText ?? 'unknown' }))
+}
 
 test.beforeAll(async () => {
   fixture = await createReviewCenterFixture()
@@ -41,10 +57,7 @@ test.beforeEach(async ({ page }) => {
   await fixture.resetReviewCenterState()
   const artifacts = await (await fetch(`${baseURL}/api/artifacts`)).json()
   await seedReviewCenterStatuses(fixture, artifacts.artifacts)
-  page.on('console', message => {
-    if (message.type() === 'error' && !/\b(409|500)\b/.test(message.text())) consoleDiagnostics.push(`${test.info().title}: ${message.text()}`)
-  })
-  page.on('requestfailed', request => failedRequests.push({ test: test.info().title, url: request.url(), error: request.failure()?.errorText ?? 'unknown' }))
+  monitorPage(page)
 })
 
 test.afterEach(async ({}, testInfo) => {
@@ -76,6 +89,40 @@ test('review center exposes every lifecycle status and all action paths', async 
   await expect(dialog.getByRole('button', { name: /Confirm feedback/i })).toBeDisabled()
   await page.screenshot({ path: join(evidenceRoot, 'review-center-queue.png'), fullPage: true })
   await writeFile(join(evidenceRoot, 'review-center-snapshot.txt'), await page.locator('body').innerText())
+})
+
+test('production-length layout stays collision-free across responsive themes', async ({ browser }) => {
+  test.setTimeout(90_000)
+  for (const viewport of REVIEW_CENTER_VIEWPORTS) {
+    for (const theme of REVIEW_CENTER_THEMES) {
+      const context = await browser.newContext({ viewport, reducedMotion: 'reduce' })
+      const page = await context.newPage()
+      monitorPage(page)
+      await page.addInitScript(selected => localStorage.setItem('qa-knowledge-dashboard-theme', selected), theme)
+      await page.goto(baseURL)
+      await expect(page.getByRole('heading', { name: 'Knowledge inventory' })).toBeVisible()
+      await expect(page.locator('.inventory-stats .inventory-stat')).toHaveCount(8)
+      const inventoryGeometry = await inspectInventoryRows(page.locator('.inventory-row'))
+      expect(inventoryGeometry.valid).toBe(true)
+      await writeReviewCenterCorrectionEvidence({ page, outputRoot: correctionEvidenceRoot, state: 'inventory', viewport: viewport.id, theme })
+      await page.getByRole('button', { name: 'Review Center', exact: true }).click()
+      const rows = page.locator('.review-center-row')
+      await expect(rows).not.toHaveCount(0)
+      const rowGeometry = await inspectReviewCenterRows(rows)
+      expect(rowGeometry.valid).toBe(true)
+      expect(rowGeometry.results.every(result => result.valid)).toBe(true)
+      await writeReviewCenterCorrectionEvidence({ page, outputRoot: correctionEvidenceRoot, state: 'queue', viewport: viewport.id, theme })
+      const productionRow = rows.filter({ hasText: fixture.productionLengthArtifact.artifact_id })
+      await expect(productionRow).toHaveCount(1)
+      await productionRow.getByRole('button', { name: 'Feedback', exact: true }).click()
+      const dialog = page.getByRole('dialog')
+      const dialogGeometry = await inspectReviewActionDialog(dialog)
+      expect(dialogGeometry.valid).toBe(true)
+      expect(dialogGeometry.heading_close_overlap_px).toBe(0)
+      await writeReviewCenterCorrectionEvidence({ page, outputRoot: correctionEvidenceRoot, state: 'dialog', viewport: viewport.id, theme })
+      await context.close()
+    }
+  }
 })
 
 test('blank comments are rejected and close restores the action trigger', async ({ page }) => {

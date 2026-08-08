@@ -5,9 +5,41 @@ import { createKnowledgeOpsFixture } from './knowledgeOpsFixture.mjs'
 
 export const REVIEW_CENTER_ACCEPTANCE_IDS = Object.freeze(Array.from({ length: 32 }, (_, index) => index + 1))
 const digest = bytes => `sha256:${createHash('sha256').update(bytes).digest('hex')}`
+const productionToken = '2dad'.repeat(16)
+
+const seedProductionLengthArtifact = async knowledgeRoot => {
+  const inventoryPath = join(knowledgeRoot, 'inventory', 'artifacts.json')
+  const inventory = JSON.parse(await readFile(inventoryPath, 'utf8'))
+  const artifact = Object.freeze({
+    artifact_id: `proposal:${productionToken}`,
+    kind: 'staging-proposal',
+    status: 'needs-review',
+    title: 'Production-length proposal identity for responsive governance evidence',
+    path: `staging/${productionToken}.json`,
+    source: 'Repository',
+  })
+  const proposal = {
+    article: {
+      body_path: 'staging/upload-recovery.md',
+      slug: productionToken,
+      status: 'staging',
+      title: artifact.title,
+      type: 'domain',
+    },
+    classification: { class: 'concise-domain-proposal', evidence: ['task-3-production-length'] },
+    disposition: { kind: 'new', reason: 'review required before retrieval eligibility' },
+    source: { artifact_id: 'source:task-3-production-length' },
+  }
+  await Promise.all([
+    writeFile(inventoryPath, `${JSON.stringify({ ...inventory, artifacts: [...inventory.artifacts, artifact] }, null, 2)}\n`),
+    writeFile(join(knowledgeRoot, artifact.path), `${JSON.stringify(proposal, null, 2)}\n`),
+  ])
+  return artifact
+}
 
 export const createReviewCenterFixture = async () => {
   const fixture = await createKnowledgeOpsFixture()
+  const productionLengthArtifact = await seedProductionLengthArtifact(fixture.roots.knowledgeRoot)
   const draftPath = join(fixture.roots.knowledgeRoot, 'operational', 'session-timeout.md')
   const priorDraftBytes = await readFile(draftPath)
   const draftBytes = Buffer.from(`---\nstatus: draft\n---\n\n${priorDraftBytes.toString('utf8')}`, 'utf8')
@@ -50,6 +82,7 @@ export const createReviewCenterFixture = async () => {
     assertImmutableStaging,
     runProcessorPath,
     resetReviewCenterState,
+    productionLengthArtifact,
     acceptanceIds: REVIEW_CENTER_ACCEPTANCE_IDS,
   })
 }

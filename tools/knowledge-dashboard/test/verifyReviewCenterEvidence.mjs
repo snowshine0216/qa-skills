@@ -3,7 +3,7 @@ import { readFile, readdir, stat } from 'node:fs/promises'
 import { isAbsolute, join, resolve } from 'node:path'
 import { resolveMainWorktreeRoot } from '../../../lib/env.mjs'
 import { reviewCenterAcceptanceEvidence } from './reviewCenterAcceptanceEvidence.mjs'
-import { reviewCenterInteractionValid } from './a11yValidation.mjs'
+import { reviewCenterGeometryValid, reviewCenterInteractionValid } from './a11yValidation.mjs'
 import { REVIEW_CENTER_EVIDENCE_PATHS, verifyVerificationReceipt } from './verificationReceipt.mjs'
 
 const requiredArtifacts = Object.freeze(['review-summary.md', 'acceptance-evidence.json', 'results.json', 'unit-results.json', 'verification-receipt.json', 'console.txt', 'failed-requests.json', 'a11y.json', 'review-center-queue.png', 'review-center-snapshot.txt'])
@@ -92,6 +92,7 @@ const a11yEvidenceValid = report => {
     && requiredReviewCenterTargets
     && report.interaction_valid === true
     && reviewCenterInteractionValid(report.review_center_interactions)
+    && reviewCenterGeometryValid(report.review_center_geometry)
     && report.valid === true
 }
 

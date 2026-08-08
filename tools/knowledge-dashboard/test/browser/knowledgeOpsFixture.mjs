@@ -116,7 +116,7 @@ export async function createKnowledgeOpsFixture() {
     await seed(root)
   }
   const resetReviewState = async () => {
-    await Promise.all(['journal', 'feedback'].map(async name => {
+    await Promise.all(['journal', 'feedback', 'review-state'].map(async name => {
       const path = join(mutable.stateRoot, name)
       await rm(path, { recursive: true, force: true })
       await mkdir(path, { recursive: true })
