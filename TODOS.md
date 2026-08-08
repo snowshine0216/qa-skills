@@ -1,5 +1,9 @@
 # TODOS
 
+## QPO frozen-evidence backtest follow-up (v0.16.42.1)
+
+- [ ] **Execute the approved staged backtest plan.** Begin with the Stage 1 SDD task using the explicit Terra/Sol routing in `docs/handoffs/2026-08-08-qpo-frozen-evidence-backtest.md`; stop at every named stage gate and do not collect live evidence before its later approval.
+
 ## Knowledge Review Center follow-ups (v0.16.41.0)
 
 - [x] **Rebuild or fail closed when the review projection is missing.** Missing state now raises a typed error and rebuilds deterministically from validated journal and inventory state under exclusive access; malformed existing state remains fail-closed.

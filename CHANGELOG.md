@@ -1,3 +1,9 @@
+## [0.16.42.1] - 2026-08-08
+
+### Docs
+
+- **Approved frozen-evidence backtest delivery plan.** Documented Jira-derived PR capture with whole-PR defect exclusion, fail-closed sibling and attempt isolation, nine review-gated stages, and a Stage 1 SDD handoff with explicit Terra/Sol model routing.
+
 ## [0.16.42.0] - 2026-08-08
 
 ### Changed
