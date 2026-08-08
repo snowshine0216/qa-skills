@@ -23,13 +23,15 @@ The revised [QPO Frozen-Evidence Golden Backtest Design](../superpowers/specs/20
 ## Branch + PR
 
 - Branch: `codex/golden-backtest-handoff`
-- State: four commits ahead of `origin/main` at plan-review time
+- State: seven commits ahead of `origin/main` when PR #674 was opened
 - Latest commits:
+  - `c4cde5a8` — release metadata for the approved plan
+  - `3379d581` — approved implementation plan and Stage 1 SDD handoff
   - `26ac8c9d` — Codex worktree snapshot containing the approved design revision
   - `c63a5f4b` — handoff for the design-revision session
   - `9b3b2437` — frozen-evidence QPO backtest design draft
   - `1314e66d` — prior Golden backtest execution handoff
-- PR: none for this branch (`gh pr view` returned no pull request)
+- PR: [#674](https://github.com/xuyin_mstr/qa-skills/pull/674) — `v0.16.42.1 docs: approve frozen-evidence backtest plan`
 - Historical correctness implementation: PR #670 is merged; do not continue on its old feature branch
 
 ## Environment & ports
