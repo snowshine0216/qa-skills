@@ -1,0 +1,384 @@
+# Customer Defect Triage Page Design
+
+**Date:** 2026-08-09  
+**Status:** Approved through the table-first browser prototype  
+**Wayfinder:** [#675](https://github.com/xuyin_mstr/qa-skills/issues/675)  
+**Prototype decision:** [#683](https://github.com/xuyin_mstr/qa-skills/issues/683)
+
+## Purpose
+
+Build one operational page named **Customer Defect Triage** for scanning customer-impacting Jira defects, assigning a rostered QE when action is required, and understanding the day's ticket movement and proposal quality.
+
+The page replaces the earlier split queue/workspace concept. It is a single table-first view with inline actions, a detailed end-of-day view, and an audit journal. Jira remains the authoritative issue store. Every local artifact is a rebuildable projection or append-only operational record persisted on the host's local disk.
+
+## Approved direction
+
+Three layout approaches were compared visually:
+
+1. maximum-density queue scanner;
+2. balanced queue plus issue workspace;
+3. narrative control room.
+
+The approved design retains the scanability of the maximum-density approach while adding the complete Jira context and operational reporting requested during review. It does not retain a separate issue workspace or an `In queue` summary.
+
+The final browser prototype is the table-first `table-ops-v3` screen created during the #683 design session.
+
+## Superseded decisions
+
+This approval intentionally supersedes two earlier Wayfinder assumptions:
+
+- The page is not authenticated. It is an internal HTTP service reachable by any client that can route to the host.
+- **Assign & comment changes Jira's assignee.** The selected rostered QE becomes the Jira assignee and the service adds a structured, idempotent Jira comment. This replaces the earlier proposal-only rule that forbade Jira reassignment.
+
+The naming remains useful after assignment:
+
+- `proposedQePOC` is the recommendation made before a person acts;
+- `proposalConfidence` is its persisted calibrated probability;
+- `processedBy` is the rostered QE established from Jira evidence after processing or assignment;
+- `proposalCorrectness` is `true` when `proposedQePOC.accountId === processedBy.accountId`, `false` when both exist and differ, and `null` until both identities exist.
+
+Jira account IDs, never display names, determine identity equality.
+
+## Scope
+
+### Included
+
+- Open customer defects from `BCFR`, `BCED`, `BCDA`, `BCVE`, and `BCIN`.
+- Escalated open defects.
+- Open untouched defects whose release is `Unscheduled` and whose comment history satisfies the approved support-only predicate.
+- AI proposals, confidence gating, human review, assignment, Jira comment writeback, reread reconciliation, and correctness evaluation.
+- Cross-cutting no-progress detection at 14 elapsed calendar days.
+- Jira links, filtering, responsive layouts, an end-of-day story, and an append-only audit journal.
+- Hourly operation, 24 hours a day and seven days a week.
+- Delta-based Teams notifications plus an 18:00 Asia/Shanghai end-of-day summary every calendar day, including weekends.
+- Local persistence below `/Users/xuyin/.qa-skills/output/customer-defect-triage/`.
+
+### Excluded
+
+- `BCEN` and `BHDE` Jira projects.
+- Microsoft Entra, application authentication, TLS termination, source-IP allowlisting, and wildcard CORS.
+- A separate issue-detail workspace, modal editor, or Teams tab.
+- Automatic assignment below the confidence gate.
+- Assigning an identity outside the approved 12-person QE roster.
+- Treating Jira's sparse historical `QA Owner` field as ground truth.
+- Online learning or automatically changing prompts/rules from unreviewed outcomes.
+
+## Information architecture
+
+The page has three routes or top-level views under the same service:
+
+1. **Live triage** — the default table and action surface.
+2. **End-of-day summary** — the current reporting window's movement, outcomes, operators, and health.
+3. **Audit journal** — append-only operational events and Jira write receipts, with filtering by issue, event type, operator, and time.
+
+All views use the title **Customer Defect Triage** and show Jira freshness. The UI never labels the product or a category “Customer Attention,” “Escalated Customer Defects,” or “In queue.”
+
+## Live triage view
+
+### Status summaries
+
+The top strip contains exactly four summaries:
+
+| Summary | Definition |
+|---|---|
+| Escalated | Open defects with the approved escalation field/value. |
+| Unscheduled · AI proposed | Open untouched-unscheduled defects, excluding escalated defects, with an accepted proposal at or above the calibrated gate. |
+| Unscheduled · Needs human review | Open untouched-unscheduled defects, excluding escalated defects, without an accepted proposal. This includes below-gate, invalid, conflicting, missing-roster, and budget-limited outcomes. |
+| No progress ≥14 days | Cross-cutting count whose `lastMeaningfulProgressAt` is at least 14×24 hours old; it may overlap any prior category. |
+
+An issue that is both escalated and untouched-unscheduled appears under **Escalated**, remains visible in the table, and has no AI proposal or ordinary assignment action. Its policy state is `qe_poc_not_applicable_policy_exception`.
+
+### Filters
+
+The live view provides:
+
+- free-text search across Jira key, company, summary, current assignee, and latest sanitized comment;
+- project filter;
+- priority filter;
+- Jira status filter;
+- last-update date filter.
+
+Filters combine with logical AND. Selection is encoded in the URL query string so the view can be bookmarked and linked. Jira links open the issue in a new browser tab using the configured Jira base URL and issue key.
+
+### Table columns
+
+Every visible row contains:
+
+| Column | Content |
+|---|---|
+| Issue / company | Jira key link, affected company name, sanitized summary, and operational category. |
+| Priority / status | Jira priority and current Jira workflow status. |
+| Current assignee | Jira assignee display name and owning team when known. |
+| Latest comment | Latest sanitized comment excerpt, author display name, and timestamp; otherwise `No comments yet` plus creation date. |
+| Last update | Jira `updated` timestamp rendered in the viewer's locale with an exact timestamp available to assistive text or hover. |
+| AI proposal | Rostered QE display name and calibrated confidence, or an explicit no-proposal reason. |
+| Action | Roster-constrained QE selector and **Assign & comment** button when policy permits. |
+
+The default sort is priority descending, then oldest meaningful progress, then Jira key. The UI must visually distinguish escalated, accepted-proposal, needs-human-review, and no-progress states without relying on color alone.
+
+### Latest comment boundary
+
+The browser receives only the sanitized excerpt needed for the table, not the complete raw Jira comment body. The excerpt is capped in the projection and truncated visually without losing the author or timestamp. Description and comment sanitization occurs before persistence or rendering.
+
+## Assignment and comment workflow
+
+### Eligibility
+
+The selector contains only the 12 user-approved active QE Jira account IDs. The server validates the submitted account ID against its versioned roster; browser options are not a security boundary.
+
+Assignment is available for:
+
+- an accepted AI proposal;
+- a needs-human-review row after a human selects a rostered QE;
+- an escalated-only row after a human selects a rostered QE.
+
+Assignment is disabled for the escalated-plus-unscheduled policy exception and for closed or stale projections that no longer match Jira.
+
+### Command contract
+
+Clicking **Assign & comment** sends a same-origin command containing:
+
+- issue key;
+- selected QE Jira account ID;
+- expected source revision or Jira `updated` value;
+- displayed `proposedQePOC` account ID or null;
+- displayed calibrated `proposalConfidence` or null;
+- operator identity entered or selected by the local workflow;
+- a client-generated command ID used as the idempotency key.
+
+Because application authentication was explicitly removed, `operator` is an audit label supplied by the workflow, not a verified identity. The UI and reports must say **Recorded operator**, not **Authenticated user**.
+
+### Jira mutation sequence
+
+The server-side command handler performs one bounded orchestration:
+
+1. validate the request, roster membership, policy eligibility, and source revision;
+2. append `assignment.requested` to the local journal;
+3. reread Jira and reject a stale request with `409 Conflict` before mutation;
+4. update Jira assignee to the selected account ID;
+5. add one structured Jira comment containing the stable marker and command ID;
+6. reread Jira until the assignee and comment receipt are observed or the reconciliation deadline expires;
+7. append the observed outcome and rebuild the affected projections.
+
+The structured comment records the command ID, recorded operator, prior assignee account ID, selected QE account ID, proposal identity/source/confidence, page timestamp, and a human-readable explanation. It contains no credentials or local paths.
+
+### Partial failure and retry
+
+Jira assignment and Jira comment are separate remote writes and cannot be treated as a transaction.
+
+- If neither write is observed, the command is retryable with the same command ID.
+- If assignment succeeds but comment creation fails, the page shows **Assigned · comment retry required**. A retry uses the same command ID and must not change the assignee again.
+- If the comment succeeds but the assignee is not the selected QE, the page shows **Commented · assignment reconciliation required** and does not mark the action complete.
+- If both are observed, the action is complete exactly once even if the browser retries.
+- If Jira changed since the row was loaded, return `409`, refresh the row, and require the operator to review the new state.
+- Timeouts and uncertain responses are recorded as `outcome_uncertain`; the service reconciles Jira before offering any retry.
+
+Buttons disable while a command is pending. Success is not optimistic: the row changes only after Jira reread confirms the authoritative state.
+
+## Proposal, processedBy, and correctness
+
+### Proposal states
+
+The proposal pipeline produces one of:
+
+- `accepted` — calibrated confidence is at least `0.90` and the accepted set's one-sided 95% lower precision bound is at least `0.85`;
+- `human_review_required` — no accepted proposal because of low confidence, conflict, invalid output, non-roster output, missing evidence, or run budget;
+- `qe_poc_not_applicable_policy_exception` — escalated-plus-unscheduled overlap;
+- `pending` — the scheduled orchestrator has not produced an outcome for the current issue fingerprint.
+
+Only `accepted` has a non-null `proposedQePOC`. Confidence remains visible for a rejected below-gate ranking when it exists, with wording such as `No proposal · 62% < 90% gate`.
+
+### Jira-derived actual processor
+
+Jira is the single source of truth for `processedBy`. The local projection applies this precedence:
+
+1. latest valid structured QE confirmation/correction Jira comment;
+2. otherwise, an eligible rostered QE assignee during meaningful work or closure;
+3. ordinary QE-authored comments remain supporting evidence only;
+4. conflicts or non-roster identities produce `processedBy: null` and human review.
+
+After an approved page assignment is reread from Jira, the rostered assignee is eligible to become `processedBy`. Correctness remains null until the ground-truth reducer establishes `processedBy` under the versioned evidence policy.
+
+Reviewed proposal/outcome records feed offline, versioned improvement of deterministic rules, prompts, calibration, and ranking. Production never self-trains from an unreviewed event.
+
+## End-of-day operational story
+
+The summary covers `00:00` through `18:00` Asia/Shanghai every calendar day. The current page may show a live partial window before 18:00; the Teams summary freezes the window at delivery time.
+
+### Movement cards
+
+Show:
+
+- tickets assigned;
+- tickets with meaningful progress updates;
+- AI proposals correct as numerator/decided denominator;
+- tickets processed by humans;
+- tickets entered and left triage.
+
+Accuracy excludes pending actual outcomes and below-gate cases with no proposal. Every metric includes a tooltip or adjacent definition and reconciles to the detail rows.
+
+### Ticket movement and operator table
+
+Each material movement row contains:
+
+- Jira issue link and company;
+- movement type;
+- recorded operator or source (`Jira sync`, `scheduled orchestrator`, or a supplied operator label);
+- current Jira assignee;
+- latest sanitized comment excerpt and author when relevant;
+- prior and resulting value for assignments/status/progress transitions;
+- event time;
+- reconciliation/delivery state when incomplete.
+
+### QE proposal and processing matrix
+
+The matrix contains one row per rostered QE with activity plus a total row. Columns are:
+
+- AI proposed;
+- correctness decided;
+- correct;
+- incorrect;
+- human processed;
+- progress updates.
+
+The view also states the pending-correctness count so a high apparent accuracy cannot hide unresolved outcomes. Clicking a count filters the movement table to its contributing issues.
+
+### Operational health
+
+The end-of-day view also reports:
+
+- successful/failed hourly runs and Jira freshness;
+- opening/closing totals and category movement;
+- 14-day warnings, repeats, acknowledgements, and recoveries;
+- Teams delivery success, retryable failure, and uncertain delivery;
+- model dispatch count, elapsed time, measured tokens, `billedCostUsd` when available, and separately labeled API-equivalent estimate;
+- local artifact root, disk usage, and persistence failures.
+
+When there are no material deltas, Teams receives a compact health summary rather than a zero-content omission.
+
+## Meaningful progress and 14-day state
+
+`lastMeaningfulProgressAt` is the latest of queue-entry baseline or a qualifying event:
+
+- Jira status or resolution transition;
+- Jira assignee or processedBy selection/change;
+- reproduction, information-request, or blocker-state transition;
+- a concrete human/QE progress comment;
+- an accepted automated Jira comment that records concrete progress, reproduction, blocker, or precise information request.
+
+Jira `updated` alone, formatting changes, unchanged model reruns, scheduler fetches, Teams delivery, and warning acknowledgements do not reset the clock.
+
+An issue becomes **No progress ≥14 days** at the first successful hourly run where `now >= lastMeaningfulProgressAt + 14×24h`. Weekend time counts. A qualifying progress event, closure, or triage exit recovers the state.
+
+## Teams entry flow
+
+Teams notifications use `Action.OpenUrl` to open the live page. Delta cards link to a filtered page or Jira issue. The end-of-day card links to the matching summary window.
+
+Ordinary cards are sent only for material deltas. The scheduled skill runs hourly, all day, every day. The end-of-day summary is sent at 18:00 Asia/Shanghai on weekdays and weekends. Routine summaries do not mention individual users.
+
+## Service and persistence architecture
+
+### Runtime boundary
+
+- `run-once` performs Jira ingestion, proposal orchestration, projection rebuild, delta computation, and notification delivery.
+- `serve` hosts the HTML/CSS/JavaScript, reads projections, exposes health/read endpoints, and performs the approved Jira assignment/comment command.
+- Both processes use the same `QA_SKILLS_HOME` on `HANM8031-B.local`.
+- `launchd` keeps `serve` alive.
+- The server listens on `0.0.0.0:4319`, uses plain HTTP, and permits all routable clients.
+- Same-origin browser mutations are required; wildcard CORS is not enabled.
+- Runtime startup discovers and reports the current reachable machine address instead of treating `10.197.104.237` or `172.20.0.118` as permanent.
+
+### Local artifact contract
+
+Everything is stored below:
+
+```text
+/Users/xuyin/.qa-skills/output/customer-defect-triage/
+```
+
+This includes sanitized source snapshots, normalized and processed records, append-only events, projections, proposal/outcome feedback, Jira mutation receipts, notification outbox and delivery state, run traces, token/cost records, reports, cursors, leases, and stage gates.
+
+The browser never reads partially written files. Writers use write-to-temporary plus atomic rename for projections. Append-only journals use one JSON object per line, schema versioning, command/event IDs, and flush-before-success semantics. Projection rebuild from Jira plus journals must reproduce the displayed state.
+
+## API surface
+
+The exact path names may follow existing server conventions, but the behavior is fixed:
+
+| Method | Purpose | Result |
+|---|---|---|
+| `GET /health` | Process, Jira freshness, projection revision, disk status | JSON, no Jira/model/Teams call |
+| `GET /api/triage` | Filtered live rows and four summary counts | JSON projection |
+| `GET /api/summary` | Reporting-window metrics, movement rows, matrix, health | JSON projection |
+| `GET /api/journal` | Bounded/filterable audit entries | JSON projection |
+| `POST /api/issues/:key/assign` | Assign rostered QE and add structured Jira comment | `200` confirmed, `202` reconciling, `409` stale, validated 4xx, or bounded 5xx |
+
+Read endpoints never invoke Jira, a model, or Teams. The assignment endpoint is the only browser-triggered Jira mutation in this design.
+
+Request bodies are JSON, bounded to 16 KiB, and require `Content-Type: application/json` plus a same-origin `Origin` when browsers send it. These checks are defense in depth, not authentication.
+
+## Responsive behavior and accessibility
+
+### Desktop
+
+At 1280 px and wider, all seven table columns are simultaneously visible without horizontal clipping in the representative view. Long comment excerpts truncate within their cell. The end-of-day movement table and QE matrix render side by side when space permits.
+
+### Medium width
+
+Between 621 and 1279 px, rows reorganize into a compact two-line grid. Jira identity, status, current assignee, latest comment, proposal, and action remain visible. The operational panels stack vertically.
+
+### Narrow width
+
+At 620 px and below, each issue becomes a labeled card derived from the same row view model. The latest comment and proposal span the card width; selector and action remain adjacent when they fit and stack otherwise. No required value is hidden merely to fit the screen.
+
+All interactive controls have visible focus states, semantic labels, keyboard operation, and non-color state text. Status and mutation feedback use an ARIA live region. Jira external links are announced as opening a new tab.
+
+## Error presentation
+
+- Stale data shows the last successful Jira sync time and disables mutation when the source revision cannot be trusted.
+- Projection/persistence failure keeps the last known good page readable and displays a prominent health banner.
+- A row-level Jira action error remains attached to that issue and includes a retry or refresh action appropriate to its reconciled state.
+- Model or budget failure never blocks the page; it becomes **Needs human review**.
+- Empty filters show a clear zero-result state without changing the four global counts unless the UI explicitly labels them as filtered counts.
+- Raw stack traces, credentials, Jira tokens, and unsanitized bodies never reach the browser or journal.
+
+## Testing and acceptance
+
+### Automated
+
+1. Pure classification tests cover all status-summary memberships, including escalated-plus-unscheduled suppression and cross-cutting 14-day overlap.
+2. View-model tests prove every required table field, no-comment fallback, Jira URL construction, confidence wording, and redaction boundary.
+3. Assignment tests prove roster validation, stale-revision rejection, idempotent retries, partial-write reconciliation, and no success before Jira reread.
+4. Reducer tests prove processedBy precedence and correctness values `true`, `false`, and `null` using Jira account IDs.
+5. Summary tests reconcile every card/matrix count to contributing events and exclude pending outcomes from accuracy.
+6. HTTP tests cover routes, 16 KiB limit, JSON content type, same-origin mutation, no wildcard CORS, CSP/no-sniff headers, and explicit absence of an authentication requirement.
+7. Persistence tests kill/restart between each Jira mutation phase and prove journal replay yields the same safe retry state.
+8. Notification tests prove hourly delta dedupe and exactly one 18:00 Asia/Shanghai summary per calendar day, including weekends.
+
+### Browser evidence
+
+Use the repository Playwright output directory `output/playwright/customer-defect-triage/` to capture:
+
+- desktop live triage at 1440×1000;
+- medium live triage at 900×1000;
+- narrow live triage at 390×844;
+- desktop end-of-day summary;
+- needs-human-review assignment flow;
+- stale-revision error;
+- assignment-confirmed state after Jira reread.
+
+Acceptance requires no clipping of required content, readable long-comment behavior, keyboard-accessible actions, exact status copy, and reconciled displayed counts.
+
+## Decisions likely to change
+
+| Decision | Chosen | Alternative rejected | Reversal cost |
+|---|---|---|---|
+| Primary interaction | One table with inline actions | Split queue and issue workspace | Medium: changes route/view models and browser tests. |
+| Jira action | Assign selected QE and add structured comment | Proposal-only confirmation | High: changes safety invariants, write orchestration, audit semantics, and earlier Wayfinder text. |
+| Authentication | None on routable internal HTTP | Entra or bearer token | Medium: route middleware and operator identity semantics change. |
+| Persistence | Host-local append-only journals and atomic projections | Managed database/shared store | High: adapters, operations, recovery, and deployment change. |
+| Status categories | Escalated; unscheduled accepted/review; cross-cutting 14-day | Generic `In queue` count | Low: projection labels and summaries change. |
+| Actual QE truth | Jira-derived processedBy using roster/account IDs | Local confirmation as sole truth | High: evaluation labels and reconstruction change. |
+
+## Acceptance summary
+
+The design is complete when an operator can scan all required Jira context without opening a separate workspace, open any issue in Jira, assign only an approved QE through a reconciled idempotent Jira mutation, and understand daily movement, operators, proposal correctness, human processing, progress, delivery, runtime, and disk health from one coherent page.
