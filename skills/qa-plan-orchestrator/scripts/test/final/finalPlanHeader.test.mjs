@@ -65,6 +65,23 @@ describe('buildFinalPlanHeader', () => {
     const result = buildFinalPlanHeader(inputs)
     expect(result).toContain('| Plan Generated | (unknown) |')
   })
+
+  it('renders frozen manifest provenance when the task is bound to frozen evidence', () => {
+    const inputs = {
+      ...FULL_INPUTS,
+      task: {
+        ...FULL_INPUTS.task,
+        frozen_evidence: {
+          manifest_path: '/fixtures/BCDA-9155/frozen-evidence-manifest.json',
+          manifest_digest: 'a'.repeat(64), lane: 'cutoff_clean', trial: 2,
+        },
+      },
+    }
+
+    expect(buildFinalPlanHeader(inputs)).toContain(
+      '| Frozen Evidence | cutoff_clean trial 2; manifest `/fixtures/BCDA-9155/frozen-evidence-manifest.json`; sha256 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa |',
+    )
+  })
 })
 
 describe('provisional banner', () => {

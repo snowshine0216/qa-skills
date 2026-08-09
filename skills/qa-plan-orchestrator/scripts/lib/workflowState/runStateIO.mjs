@@ -1,5 +1,4 @@
 // Run/task serialization adapters (Batch 4 extraction from workflowState.mjs).
-//
 // loadState/saveState are the sole task.json/run.json I/O boundary: loadState merges disk
 // state over fresh defaults and regenerates the request-fulfillment model; saveState stamps
 // updated_at and persists via the atomic writer. See
@@ -41,6 +40,15 @@ export function getSkillRoot() {
 export async function ensureRunDirs(runDir) {
   await mkdir(join(runDir, 'context'), { recursive: true })
   await mkdir(join(runDir, 'drafts'), { recursive: true })
+}
+
+// Pure projection shared by the frozen-evidence CLI adapter; writers still own I/O.
+export function withFrozenEvidenceProvenance({ task, run, binding } = {}) {
+  const frozenEvidence = { ...binding }
+  return {
+    task: { ...task, frozen_evidence: { ...frozenEvidence } },
+    run: { ...run, frozen_evidence: { ...frozenEvidence } },
+  }
 }
 
 export function resolveLegacyRunDir(featureId) {

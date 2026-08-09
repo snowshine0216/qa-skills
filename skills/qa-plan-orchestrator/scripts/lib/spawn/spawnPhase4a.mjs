@@ -17,6 +17,7 @@ import { runSourceFamilyAgents } from '../spawnAgents.mjs'
 import { agentNameForPhase } from './agentNames.mjs'
 import { loadSpawnRoundFeedback, prependSpawnRoundFeedback } from './spawnRoundFeedback.mjs'
 import { loadDesignVocabulary } from '../promptDrafting/designVocabulary.mjs'
+import { buildFrozenSupplementalResearchBlock } from '../promptDrafting/frozenSupplementalPrompt.mjs'
 
 // Item 003 fix round 3 (finding 2): written atomically (temp-file + rename) so a crash
 // mid-write can never leave a truncated/half-written JSON artifact behind.
@@ -75,6 +76,7 @@ async function planAndDispatchPhase4aShards(featureId, runDir, state) {
   // prependRoundFeedback pattern — a re-dispatched agent must see WHY the prior round failed,
   // not retry blind toward the attempts ceiling.
   const shardRoundFeedback = await loadSpawnRoundFeedback(runDir, 'phase4a')
+  const frozenSupplementalBlock = await buildFrozenSupplementalResearchBlock('phase4a', runDir)
   const agents = shards.map((shard) => {
     const outputFragmentPath = join(runDir, 'drafts', `qa_plan_phase4a_shard_${shard.slug}_r${round}.md`)
     return {
@@ -83,7 +85,7 @@ async function planAndDispatchPhase4aShards(featureId, runDir, state) {
       // either agent directory, so every shard resolved `unresolved` and ran at
       // whatever model the dispatching session happened to be using.
       agentName: agentNameForPhase('phase4a'),
-      prompt: prependSpawnRoundFeedback(buildPhase4aShardDescription({ featureId, runDir, shard, outputFragmentPath }), shardRoundFeedback),
+      prompt: prependSpawnRoundFeedback(`${buildPhase4aShardDescription({ featureId, runDir, shard, outputFragmentPath })}${frozenSupplementalBlock}`, shardRoundFeedback),
       outputFile: outputFragmentPath,
     }
   })

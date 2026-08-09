@@ -8,6 +8,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync
 import { tmpdir } from 'node:os'
 import { join, resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { frozenRuntimeDigest } from '../lib/frozenEvidence/runtime.mjs'
 
 const SKILL_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..')
 
@@ -213,6 +214,57 @@ describe('re-dispatched shard prompts carry the round feedback (finding 2, fix r
     const shardPrompt = readFileSync(join(runDir, 'drafts', 'qa_plan_phase4a_shard_scenario-units_r1.md.prompt.txt'), 'utf8')
     expect(shardPrompt).toContain('PRIOR ROUND FEEDBACK — FIX THESE FIRST')
     expect(shardPrompt).toContain('HALT_PHASE4A_SHARD_COLLISION')
+    expect(shardPrompt).not.toContain('Frozen evidence mode:')
+  })
+
+  it('injects the frozen supplemental restriction and gap protocol into every exhaustive shard prompt', () => {
+    const featureId = 'TEST-4A-FROZEN-SHARDS'
+    runDir = mkdtempSync(join(tmpdir(), 'phase4a-frozen-shards-'))
+    mkdirSync(join(runDir, 'context'), { recursive: true })
+    mkdirSync(join(runDir, 'drafts'), { recursive: true })
+    writeFileSync(join(runDir, 'context', `coverage_ledger_${featureId}.md`), LEDGER)
+    writeFileSync(join(runDir, 'context', 'prepared-one.md'), '# one\n')
+    writeFileSync(join(runDir, 'context', 'prepared-two.md'), '# two\n')
+    writeFileSync(join(runDir, 'context', 'unlisted-live-result.md'), '# forbidden\n')
+    const runtime = {
+      manifestPath: '/locked/frozen-evidence-manifest.json', manifestDigest: 'a'.repeat(64), featureId,
+      lane: 'cutoff_clean', trial: 1, asOf: '2026-08-01T00:00:00.000Z',
+      families: { supplemental_research: { status: 'frozen', files: [
+        { target_path: 'context/prepared-one.md' }, { target_path: 'context/prepared-two.md' },
+      ] } },
+    }
+    const binding = {
+      manifest_path: runtime.manifestPath, manifest_digest: runtime.manifestDigest,
+      runtime_digest: frozenRuntimeDigest(runtime), lane: runtime.lane, trial: runtime.trial,
+    }
+    const task = {
+      feature_id: featureId, current_phase: 'phase_3_coverage_mapping', overall_status: 'in_progress',
+      drafting_mode: 'exhaustive', phase4a_shards: [SHARD_1_SLUG, SHARD_2_SLUG], phase4a_attempts: 0,
+      frozen_evidence: binding,
+    }
+    writeFileSync(join(runDir, 'task.json'), JSON.stringify(task, null, 2))
+    writeFileSync(join(runDir, 'run.json'), JSON.stringify({ frozen_evidence: binding }, null, 2))
+    writeFileSync(join(runDir, 'context', 'frozen_evidence_runtime.json'), JSON.stringify(runtime))
+
+    const result = spawnSync(
+      process.execPath,
+      ['scripts/lib/runPhase.mjs', 'phase4a', featureId, runDir],
+      { cwd: SKILL_ROOT, timeout: 20_000, env: { ...process.env, SPAWN_BRIDGE: 'orchestrator' } }
+    )
+    expect(result.status, `stdout:\n${result.stdout}\nstderr:\n${result.stderr}`).toBe(0)
+    expect(String(result.stdout)).toContain('SPAWN_MANIFEST:')
+
+    const promptPaths = [SHARD_1_SLUG, SHARD_2_SLUG]
+      .map((slug) => join(runDir, 'drafts', `qa_plan_phase4a_shard_${slug}_r1.md.prompt.txt`))
+    for (const promptPath of promptPaths) {
+      const prompt = readFileSync(promptPath, 'utf8')
+      expect(prompt).toContain('Frozen evidence mode: do not invoke any live research skill.')
+      expect(prompt).toContain(join(runDir, 'context', 'prepared-one.md'))
+      expect(prompt).toContain(join(runDir, 'context', 'prepared-two.md'))
+      expect(prompt).not.toContain('unlisted-live-result.md')
+      expect(prompt).toContain(`frozen_evidence_gap_phase4a.json`)
+      expect(prompt).toContain('"code":"FROZEN_EVIDENCE_GAP"')
+    }
   })
 })
 

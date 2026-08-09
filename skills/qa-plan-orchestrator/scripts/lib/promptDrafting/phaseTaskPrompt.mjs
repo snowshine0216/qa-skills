@@ -19,10 +19,10 @@ import {
   collectDraftScenariosForDuplicateGate,
 } from './authoringPromptBlocks.mjs'
 import { USAGE_REPORTING_INSTRUCTION } from '../../../../../lib/cost-tracker/usageReportingInstruction.mjs'
+import { buildFrozenSupplementalResearchBlock } from './frozenSupplementalPrompt.mjs'
+export { buildFrozenSupplementalResearchBlock } from './frozenSupplementalPrompt.mjs'
 
-// Batch-5: split out of promptBuilders.mjs -- the generic per-phase task-text builder
-// (buildPhaseTaskText was 73 lines, over the 50-line limit) plus its buildSingleRequest
-// wrapper and the round-feedback preamble helpers it depends on.
+// Generic per-phase task-text builder and request wrapper.
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const SKILL_ROOT = join(__dirname, '..', '..', '..')
@@ -112,8 +112,7 @@ function resolveDuplicateGateInputs(phaseId, runDir, featureId, task, paths) {
   return { draftScenarios, overflowSidecarPath }
 }
 
-// Batch-5 split of buildPhaseTaskText: dispatches to the phase-keyed description
-// builder (phase3 hardcoded, phase4b exhaustive-vs-legacy flag, else PHASE_DESCRIPTION_BUILDERS).
+// Dispatches to the phase-keyed description builder.
 function resolvePhaseDescription({ phaseId, featureId, runDir, task, paths, exhaustiveDraft, featureTokenBlock, draftScenarios, overflowSidecarPath, reviewArtifacts }) {
   const descriptions = {
     phase3: buildPhase3Description(featureId, runDir, task),
@@ -143,6 +142,10 @@ async function buildPhaseTaskText(phaseId, featureId, runDir, task, exhaustiveDr
   const description = resolvePhaseDescription({ phaseId, featureId, runDir, task, paths, exhaustiveDraft, featureTokenBlock, draftScenarios, overflowSidecarPath, reviewArtifacts })
 
   const refBlock = getPhaseReferenceInstructions(phaseId, SKILL_ROOT)
+  const frozenSupplementalBlock = await buildFrozenSupplementalResearchBlock(phaseId, runDir)
+  const supplementalRule = frozenSupplementalBlock
+    ? 'Do not invoke a live supplemental-research skill.'
+    : 'Use only the shared skills `confluence`, `jira-cli`, and `tavily-search` for any bounded supplemental research.'
   const baseText = `Role: ${phaseId} sub-agent for feature QA planning.
 
 Feature ID: ${featureId}
@@ -153,7 +156,7 @@ ${refBlock}
 Requirements:
 - Follow the script-driven artifact contract.
 - Do not edit artifact-lookup phase columns or checkmarks. The orchestrator regenerates producer and consumer claims from append-only trace I/O after each completed phase.
-- Use only the shared skills \`confluence\`, \`jira-cli\`, and \`tavily-search\` for any bounded supplemental research.
+- ${supplementalRule}${frozenSupplementalBlock}
 - Return the written artifact paths in the session result.
 
 Preflight before you write or return any artifact:

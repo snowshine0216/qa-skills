@@ -18,11 +18,14 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { runSpawnPhase } from '../../lib/spawn/runSpawnPhase.mjs'
 import { loadState } from '../../lib/workflowState/runStateIO.mjs'
+import { frozenRuntimeDigest } from '../../lib/frozenEvidence/runtime.mjs'
 
 vi.mock('../../lib/spawnAgents.mjs', async (importOriginal) => {
   const actual = await importOriginal()
   return { ...actual }
 })
+
+vi.mock('../../lib/postValidate/runPostValidation.mjs', () => ({ runPostValidation: vi.fn().mockResolvedValue(undefined) }))
 
 async function withEnvOverride(overrides, fn) {
   const previous = {}
@@ -99,6 +102,62 @@ describe('runSpawnPhase — phase5a no longer gates on a dispatch mode', () => {
 
     expect(caught, 'phase5a must still refuse an incomplete run').not.toBeNull()
     expect(caught.message).toMatch(/prerequisite/i)
+  })
+})
+
+describe('runSpawnPhase — frozen Phase 1 public boundary', () => {
+  let runDir
+  afterEach(() => {
+    if (runDir) { rmSync(runDir, { recursive: true, force: true }); runDir = undefined }
+    vi.restoreAllMocks()
+  })
+
+  it('detects frozen runtime, runs ordinary Phase 1 finalization, and never dispatches source agents', async () => {
+    const featureId = 'TEST-SPAWN-FROZEN-PHASE1'
+    runDir = buildFixture(featureId, { requested_source_families: ['jira'] })
+    writeFileSync(join(runDir, 'context', `jira_issue_${featureId}.md`), '# frozen Jira\n')
+    writeFileSync(join(runDir, 'context', `jira_related_issues_${featureId}.md`), '# frozen related\n')
+    const runtime = {
+      manifestPath: '/locked/manifest.json', manifestDigest: 'a'.repeat(64), featureId,
+      lane: 'cutoff_clean', trial: 1, asOf: '2026-08-01T00:00:00.000Z',
+      families: { jira: { status: 'frozen', files: [{ target_path: `context/jira_issue_${featureId}.md` }] } },
+    }
+    const binding = {
+      manifest_path: runtime.manifestPath, manifest_digest: runtime.manifestDigest,
+      runtime_digest: frozenRuntimeDigest(runtime), lane: runtime.lane, trial: runtime.trial,
+    }
+    const task = JSON.parse(readFileSync(join(runDir, 'task.json'), 'utf8'))
+    writeFileSync(join(runDir, 'task.json'), JSON.stringify({ ...task, frozen_evidence: binding }))
+    writeFileSync(join(runDir, 'run.json'), JSON.stringify({ frozen_evidence: binding }))
+    writeFileSync(join(runDir, 'context', 'frozen_evidence_runtime.json'), JSON.stringify(runtime))
+    const spawnModule = await import('../../lib/spawnAgents.mjs')
+    const postValidation = await import('../../lib/postValidate/runPostValidation.mjs')
+    const sourceDispatch = vi.spyOn(spawnModule, 'runSourceFamilyAgents').mockImplementation(() => { throw new Error('LIVE_SOURCE_DISPATCH_TOUCHED') })
+
+    await runSpawnPhase(featureId, runDir, 'phase1')
+
+    expect(sourceDispatch).not.toHaveBeenCalled()
+    expect(postValidation.runPostValidation).toHaveBeenCalledWith(featureId, runDir, 'phase1', 0)
+    expect(JSON.parse(readFileSync(join(runDir, 'run.json'), 'utf8')).spawn_history[0]).toMatchObject({
+      source_family: 'jira', status: 'completed',
+    })
+  })
+
+  it('fails binding integrity before live Phase 1 dispatch when persisted frozen provenance has no runtime marker', async () => {
+    const featureId = 'TEST-SPAWN-FROZEN-PHASE1-GAP'
+    const binding = {
+      manifest_path: '/locked/manifest.json', manifest_digest: 'a'.repeat(64), lane: 'cutoff_clean', trial: 1,
+      runtime_digest: 'c'.repeat(64),
+    }
+    runDir = buildFixture(featureId, { requested_source_families: ['jira'], frozen_evidence: binding })
+    writeFileSync(join(runDir, 'run.json'), JSON.stringify({ frozen_evidence: binding }))
+    const spawnModule = await import('../../lib/spawnAgents.mjs')
+    const sourceDispatch = vi.spyOn(spawnModule, 'runSourceFamilyAgents')
+      .mockImplementation(() => { throw new Error('LIVE_SOURCE_DISPATCH_TOUCHED') })
+
+    await expect(runSpawnPhase(featureId, runDir, 'phase1'))
+      .rejects.toThrow(/FROZEN_EVIDENCE_(BINDING_INTEGRITY|GAP)/)
+    expect(sourceDispatch).not.toHaveBeenCalled()
   })
 })
 

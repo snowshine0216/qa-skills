@@ -1,0 +1,42 @@
+{
+  "standalone_files": [],
+  "strategy_objects": [],
+  "environment_prerequisites": [],
+  "scenario_dependencies": [
+    {
+      "scenario": "Switch folder while search results are active under rapid repeat",
+      "status": "none_required",
+      "prerequisites": []
+    },
+    {
+      "scenario": "Recover after a folder render interruption",
+      "status": "none_required",
+      "prerequisites": []
+    },
+    {
+      "scenario": "Preserve ordinary folder browsing after the change",
+      "status": "none_required",
+      "prerequisites": []
+    },
+    {
+      "scenario": "Keep folder switching available on the supported report authoring surface",
+      "status": "none_required",
+      "prerequisites": []
+    },
+    {
+      "scenario": "Keep inaccessible folder contents hidden during switching",
+      "status": "none_required",
+      "prerequisites": []
+    },
+    {
+      "scenario": "Keep the folder tree responsive during repeated switching",
+      "status": "none_required",
+      "prerequisites": []
+    },
+    {
+      "scenario": "Record the fixture-only evidence boundary",
+      "status": "none_required",
+      "prerequisites": []
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "phase": "phase7",
+  "scope": "trial_local",
+  "added": [
+    "raw/qa-plan-orchestrator/BCVE-6124/context/developer_smoke_test_BCVE-6124.md",
+    "raw/qa-plan-orchestrator/BCVE-6124/context/final_plan_summary_BCVE-6124.md",
+    "raw/qa-plan-orchestrator/BCVE-6124/context/finalization_record_BCVE-6124.md"
+  ],
+  "changed": [],
+  "removed": [],
+  "change_count": 3
+}
