@@ -135,7 +135,7 @@ Every visible row contains:
 |---|---|
 | Issue / company | Jira key link, affected company name, sanitized summary, and operational category. |
 | Priority / status | Jira priority and current Jira workflow status. |
-| Current assignee | Jira assignee display name and owning team when known. |
+| Current assignee | Jira assignee display name and owning team when known. After a confirmed page action, also show the human-action provenance described below. |
 | Latest comment | Latest sanitized comment excerpt, author display name, and timestamp; otherwise `No comments yet` plus creation date. |
 | Last update | Jira `updated` timestamp rendered in the viewer's locale with an exact timestamp available to assistive text or hover. |
 | AI proposal | Rostered QE display name and calibrated confidence, or an explicit no-proposal reason. |
@@ -218,6 +218,28 @@ Jira assignment and Jira comment are separate remote writes and cannot be treate
 
 Buttons disable while a command is pending. Success is not optimistic: the row changes only after Jira reread confirms the authoritative state.
 
+### Post-action dashboard state
+
+The row exposes the action lifecycle rather than disappearing or silently looking like an ordinary Jira assignment:
+
+| Reconciled state | Dashboard presentation |
+|---|---|
+| Request submitted | Disable selector/button and show `Assigning in Jira…`. |
+| Assignee observed, comment pending | Show the new current assignee plus `Human action pending · comment not confirmed`. |
+| Assignee and comment observed | Show a **Human assigned** provenance badge beneath the current assignee, followed by `Recorded operator: <label> · <time>`. |
+| Comment outcome uncertain | Show `Human assigned · audit comment unconfirmed` and the reconciliation/repair action; never show full success. |
+| Stale/conflict/failure before assignment | Keep the prior assignee and show the row-level error with **Refresh**. |
+
+Because the page has no authentication, the badge proves that the assignment came through the dashboard's human-triggered action, while the operator name remains an unverified recorded label. It must not say `Assigned by <person>` or imply authenticated attribution.
+
+The AI proposal remains visible after assignment so the outcome is explainable:
+
+- selected QE equals the proposal: `AI proposed · Human confirmed`; correctness becomes true when the processedBy reducer confirms the same Jira account ID;
+- selected QE differs from the proposal: `Human corrected AI proposal`; the original proposal and confidence remain visible and correctness becomes false when processedBy is confirmed;
+- no accepted proposal existed: `Human selected · No AI proposal`; proposal correctness remains null.
+
+After success, the primary button reads **Assigned** and is disabled for the current selection. Choosing a different eligible QE changes the explicit action to **Reassign & comment**. A confirmed reassignment replaces the badge with **Human reassigned**, keeps the latest recorded operator/time visible, and creates a new auditable command/comment rather than editing the prior event.
+
 ## Proposal, processedBy, and correctness
 
 ### Proposal states
@@ -274,6 +296,8 @@ Each material movement row contains:
 - prior and resulting value for assignments/status/progress transitions;
 - event time;
 - reconciliation/delivery state when incomplete.
+
+A completed dashboard assignment therefore contributes one `Tickets assigned` movement and one row whose source is `Human assigned` or `Human reassigned`. It records the selected QE, prior/current assignee, recorded operator label, proposal comparison, and Jira comment receipt. Retries, late receipts, and recovery markers update the same logical movement rather than incrementing the assignment count.
 
 ### QE proposal and processing matrix
 
@@ -398,7 +422,7 @@ All interactive controls have visible focus states, semantic labels, keyboard op
 ### Automated
 
 1. Pure classification tests cover all status-summary memberships, including escalated-plus-unscheduled suppression and cross-cutting 14-day overlap.
-2. View-model tests prove every required table field, no-comment fallback, Jira URL construction, confidence wording, and redaction boundary.
+2. View-model tests prove every required table field, no-comment fallback, Jira URL construction, confidence wording, human-assigned/reassigned provenance, unauthenticated operator wording, and redaction boundary.
 3. Assignment tests prove roster validation, stale-revision rejection, idempotent retries, partial-write reconciliation, no success before Jira reread, terminal-partial uncertainty, explicit recovery, and one logical completion when the original marker arrives late.
 4. Reducer tests prove processedBy precedence and correctness values `true`, `false`, and `null` using Jira account IDs.
 5. Summary tests reconcile every card/matrix count to contributing events and exclude pending outcomes from accuracy.
@@ -418,8 +442,9 @@ Use the repository Playwright output directory `output/playwright/customer-defec
 - needs-human-review assignment flow;
 - stale-revision error;
 - assignment-confirmed state after Jira reread.
+- human-corrected proposal and human-selected/no-proposal states.
 
-Acceptance requires no clipping of required content, readable long-comment behavior, keyboard-accessible actions, exact status copy, and reconciled displayed counts.
+Acceptance requires no clipping of required content, readable long-comment behavior, keyboard-accessible actions, exact status copy, visible post-action human provenance, retained AI proposal comparison, and reconciled displayed counts.
 
 ## Decisions likely to change
 
