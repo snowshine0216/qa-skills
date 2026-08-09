@@ -150,9 +150,11 @@ A service-authored assignment comment is not a support comment. An unscheduled-o
 The same table retains it as **Recently human assigned** or **Recently human reassigned** until both conditions are true:
 
 1. at least 24 hours have elapsed since the latest confirmed assignment/reassignment; and
-2. a successful 18:00 Asia/Shanghai summary for Teams and Feishu has included that action.
+2. both a successful Teams summary and a successful Feishu summary have included that logical action, proven by per-channel inclusion receipts.
 
-An unresolved assignment/comment reconciliation state remains retained regardless of age. Retained rows are excluded from all four active-triage summaries, including **No progress ≥14 days**, and are not notification-eligible as new attention items. They remain searchable; the status filter includes **Recently assigned**. Their row keeps the Jira state, assignee, latest comment, original proposal comparison, provenance, and correction action. After retention ends, the issue remains available in the end-of-day history and audit journal. If it later satisfies the triage predicate again, a new lifecycle generation returns it to an active category.
+For an unscheduled-only issue, presentation precedence changes as soon as Jira reread observes the selected assignee, even if the service comment is still pending: `Assignment reconciliation` or the completed recent-assignment state supersedes its source-predicate category. It is then excluded from all four active-triage summaries, including **No progress ≥14 days**, and is not notification-eligible as a new attention item. Before the selected assignee is observed, it remains in its prior active category. An unresolved assignment/comment reconciliation state remains visible regardless of age.
+
+Retained rows remain searchable; the status filter includes **Assignment reconciliation** and **Recently assigned**. Their row keeps the Jira state, assignee, latest comment, original proposal comparison, provenance, and correction action. After retention ends, the issue remains available in the end-of-day history and audit journal. If it later satisfies the triage predicate again, a new lifecycle generation returns it to an active category.
 
 An escalated issue remains an active **Escalated** row after assignment because escalation bypasses `supportOnly`; it gains the assignment provenance without moving into the recent-only category.
 
@@ -286,7 +288,9 @@ Reviewed proposal/outcome records feed offline, versioned improvement of determi
 
 ## End-of-day operational story
 
-The summary covers `00:00` through `18:00` Asia/Shanghai every calendar day. The current page may show a live partial window before 18:00; Teams and Feishu summaries freeze the same window at delivery time.
+The primary summary covers `00:00` through `18:00` Asia/Shanghai every calendar day. The current page may show a live partial window before 18:00; Teams and Feishu summaries freeze the same primary window at delivery time.
+
+An append-only `unsummarizedActions` ledger carries every logical assignment, reassignment, progress movement, and other required delta that completed after 18:00 or missed a prior successful delivery. The next successful summary includes these in a separately labeled **Carried forward since prior summary** section without pretending they occurred in the current `00:00–18:00` window. Teams and Feishu independently write an inclusion receipt for each logical action ID only after confirmed delivery. An action remains eligible for carry-forward on a channel until that channel's receipt exists. Daily aggregates keep primary-window and carried-forward counts separate, while the movement table includes both with exact timestamps.
 
 ### Movement cards
 
@@ -341,7 +345,7 @@ The end-of-day view also reports:
 - model dispatch count, elapsed time, measured tokens, `billedCostUsd` when available, and separately labeled API-equivalent estimate;
 - local artifact root, disk usage, and persistence failures.
 
-When there are no material deltas, both Teams and Feishu receive their compact 18:00 health summary rather than a zero-content omission.
+When there are no primary-window or carried-forward material deltas, both Teams and Feishu receive their compact 18:00 health summary rather than a zero-content omission.
 
 ## Meaningful progress and 14-day state
 
@@ -443,12 +447,12 @@ All interactive controls have visible focus states, semantic labels, keyboard op
 2. View-model tests prove every required table field, no-comment fallback, Jira URL construction, confidence wording, human-assigned/reassigned provenance, unauthenticated operator wording, and redaction boundary.
 3. Assignment tests prove roster validation, stale-revision rejection, idempotent retries, partial-write reconciliation, no success before Jira reread, terminal-partial uncertainty, explicit recovery, one logical completion when the original marker arrives late, and reassignment against the immutable origin proposal with a fresh Jira revision.
 4. Reducer tests prove processedBy precedence and correctness values `true`, `false`, and `null` using Jira account IDs.
-5. Summary tests reconcile every card/matrix count to contributing events, count distinct assigned issue keys separately from assignment actions, attribute the matrix to the latest processor, and exclude pending outcomes from accuracy.
+5. Summary tests reconcile every card/matrix count to contributing events, count distinct assigned issue keys separately from assignment actions, attribute the matrix to the latest processor, exclude pending outcomes from accuracy, and carry post-18:00 or failed-delivery actions until each channel records its own inclusion receipt.
 6. HTTP tests cover routes, 16 KiB limit, JSON content type, same-origin mutation, no wildcard CORS, CSP/no-sniff headers, and explicit absence of an authentication requirement.
 7. Persistence tests kill/restart between each Jira mutation phase and prove journal replay yields the same safe retry state.
 8. Notification tests prove hourly Teams delta dedupe and exactly one 18:00 Asia/Shanghai summary per calendar day and channel (Teams and Feishu), including weekends, with independent retry/uncertainty state.
 9. Concurrency tests prove per-issue command serialization, same-ID payload conflict rejection, one comment under concurrent retries, writer-owned event segments, fenced projection publication, and expired-lease recovery.
-10. Retention tests prove unscheduled-only assignments leave active membership but remain in the table, are excluded from all four summaries, survive until both retention conditions pass, and return only under a new qualifying lifecycle generation.
+10. Retention tests prove unscheduled-only rows stay active before assignee observation, move to the reconciliation/recent overlay after assignee observation, are excluded from all four summaries while overlaid, survive until the 24-hour and per-channel inclusion conditions pass, and return only under a new qualifying lifecycle generation. Escalated rows remain active throughout.
 
 ### Browser evidence
 
