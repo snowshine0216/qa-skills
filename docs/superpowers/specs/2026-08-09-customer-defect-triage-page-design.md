@@ -180,7 +180,13 @@ Before any Jira call, the service creates a durable command record keyed by the 
 
 Commands acquire an exclusive per-issue lease before reconciliation or mutation. Lease acquisition uses an atomic create operation and records a fencing token, process identity, process start time, and renewable heartbeat. A live owner renews the lease; elapsed time alone never permits takeover. A new writer may take ownership only after the host proves the recorded process instance is dead and the command has no unresolved remote write. It must validate its fence immediately before each write. Different command IDs for the same issue therefore serialize. The command ledger is flushed to disk before each remote write.
 
-If the prior process died after persisting `remote_write_started` but before a definitive receipt, no new writer receives mutation authority for that step. A recovery worker performs read-only Jira reconciliation. An assignment update is an idempotent set-to-account operation and may be resumed only after the dead process is proven unable to continue and Jira reads establish the selected account is absent. An uncertain comment-create is never automatically attempted a second time: the command remains `comment_outcome_uncertain_manual_recovery` until the marker is observed or an operator resolves the missing audit comment outside the automatic retry path. This sacrifices automatic completion rather than risk a duplicate Jira comment after a late response.
+If the prior process died after persisting `remote_write_started` but before a definitive receipt, no new writer receives automatic mutation authority for that step. A recovery worker performs read-only Jira reconciliation. An assignment update is an idempotent set-to-account operation and may be resumed only after the dead process is proven unable to continue and Jira reads establish the selected account is absent. An uncertain comment-create is never automatically attempted a second time.
+
+The comment command becomes terminal-partial `assigned_comment_unconfirmed` after the request deadline has elapsed and two complete comment hydrations, separated by one normal reconciliation interval, observe no marker. That terminal transition releases the per-issue lease and preserves the original immutable payload, payload hash, and command ID. It does not count as a completed assignment comment.
+
+The page may then offer **Repair audit comment**, an explicit human-triggered recovery—not an automatic retry. It creates a new recovery command ID bound to the original command ID/payload hash, records the unverified operator label, acquires a fresh per-issue lease, rereads Jira, and refuses to proceed if the selected assignee or original payload no longer matches. If the original marker is now present, it completes by recognition without a write. Otherwise the configured Jira service account makes one at-most-once comment using marker `customer-defect-triage/assignment-recovery/v1`, `supersedesCommandId`, and the preserved original assignment facts; the recovery command itself has no permission to change Jira assignee.
+
+If the original comment appears after a recovery comment, the reducer groups both markers under the original command ID, reports one logical assignment/comment completion, and emits `late_original_after_recovery` health evidence with both Jira comment IDs. It never counts the proposal, assignment, processedBy outcome, or operator action twice. The UI discloses that two physical audit comments exist. A recovery write with an uncertain response is not recoverable by another comment write and remains terminal-partial for manual Jira inspection.
 
 ### Jira mutation sequence
 
@@ -196,7 +202,7 @@ For a new command, the server-side handler performs one bounded orchestration:
 8. reread Jira until the selected assignee and exactly one valid comment marker are observed or the reconciliation deadline expires;
 9. persist the terminal or uncertain state, release the lease, and publish projections from the new journal high-water mark.
 
-The structured comment uses marker `customer-defect-triage/assignment/v1` and records the command ID, recorded operator, prior assignee account ID, selected QE account ID, proposal identity/source/confidence derived by the server, proposal-decision fingerprint, roster-policy version, page timestamp, and a human-readable explanation. It contains no credentials or local paths. A valid marker must be authored by the configured Jira service account and match the durable local command payload; arbitrary lookalike comments are ignored.
+The normal structured comment uses marker `customer-defect-triage/assignment/v1` and records the command ID, recorded operator, prior assignee account ID, selected QE account ID, proposal identity/source/confidence derived by the server, proposal-decision fingerprint, roster-policy version, page timestamp, and a human-readable explanation. It contains no credentials or local paths. A valid normal or recovery marker must be authored by the configured Jira service account and match its durable local command payload; arbitrary lookalike comments are ignored.
 
 ### Partial failure and retry
 
@@ -204,11 +210,11 @@ Jira assignment and Jira comment are separate remote writes and cannot be treate
 
 - Every retry first loads the command by ID and reconciles Jira before applying a generic source-revision check. Jira revisions recorded after this command's own write do not make that command stale; any unrelated intervening change does.
 - If neither write is observed, the command is retryable with the same command ID after reconciliation.
-- If assignment succeeds but comment creation fails, the page shows **Assigned · comment retry required**. A retry uses the same command ID, recognizes the recorded/observed assignee write, checks for the marker, and performs only the missing comment write.
+- If assignment succeeds and comment creation returns a definitive no-write failure, the page shows **Assigned · comment retry required**. A retry uses the same command ID, recognizes the recorded/observed assignee write, checks for the marker, and performs only the missing comment write.
 - If the comment succeeds but the assignee is not the selected QE, the page shows **Commented · assignment reconciliation required** and does not mark the action complete.
 - If both are observed, the action is complete exactly once even if the browser retries.
 - If Jira changed since the row was loaded, return `409`, refresh the row, and require the operator to review the new state.
-- Timeouts and uncertain responses are recorded as `outcome_uncertain`; the service releases no second write until Jira has been reconciled. The marker search always precedes comment creation, including after process restart. A comment write with an uncertain outcome is at-most-once and has no automatic retry, even when the marker is still absent.
+- Timeouts and uncertain responses are recorded as `outcome_uncertain`; the service releases no second write until Jira has been reconciled. The marker search always precedes comment creation, including after process restart. A comment write with an uncertain outcome is at-most-once and has no automatic retry, even when the marker is still absent. Only the separately identified, human-triggered recovery command above may create a repair marker.
 
 Buttons disable while a command is pending. Success is not optimistic: the row changes only after Jira reread confirms the authoritative state.
 
@@ -229,7 +235,7 @@ Only `accepted` has a non-null `proposedQePOC`. Confidence remains visible for a
 
 Jira is the single source of truth for `processedBy`. The local projection applies this precedence:
 
-1. latest completed `customer-defect-triage/assignment/v1` command whose service-authored Jira marker, durable payload, roster-policy version, and observed assignee agree;
+1. latest logically completed assignment command whose service-authored `customer-defect-triage/assignment/v1` marker or linked `assignment-recovery/v1` marker, durable payload, roster-policy version, and observed assignee agree; an original-plus-recovery marker pair is one logical command;
 2. otherwise, an eligible rostered QE assignee during meaningful work or closure;
 3. ordinary QE-authored comments remain supporting evidence only;
 4. conflicts or non-roster identities produce `processedBy: null` and human review.
@@ -356,8 +362,9 @@ The exact path names may follow existing server conventions, but the behavior is
 | `GET /api/summary` | Reporting-window metrics, movement rows, matrix, health | JSON projection |
 | `GET /api/journal` | Bounded/filterable audit entries | JSON projection |
 | `POST /api/issues/:key/assign` | Assign rostered QE and add structured Jira comment | `200` confirmed, `202` reconciling, `409` stale, validated 4xx, or bounded 5xx |
+| `POST /api/issues/:key/repair-assignment-comment` | Explicitly repair one terminal-partial assignment audit comment without changing assignee | Same reconciliation/status contract, with a new recovery command ID |
 
-Read endpoints never invoke Jira, a model, or Teams. The assignment endpoint is the only browser-triggered Jira mutation in this design.
+Read endpoints never invoke Jira, a model, or Teams. Assignment and explicit assignment-comment recovery are the only browser-triggered Jira mutations in this design; recovery cannot change assignee.
 
 Request bodies are JSON, bounded to 16 KiB, and require `Content-Type: application/json` plus a same-origin `Origin` when browsers send it. These checks are defense in depth, not authentication.
 
@@ -392,7 +399,7 @@ All interactive controls have visible focus states, semantic labels, keyboard op
 
 1. Pure classification tests cover all status-summary memberships, including escalated-plus-unscheduled suppression and cross-cutting 14-day overlap.
 2. View-model tests prove every required table field, no-comment fallback, Jira URL construction, confidence wording, and redaction boundary.
-3. Assignment tests prove roster validation, stale-revision rejection, idempotent retries, partial-write reconciliation, and no success before Jira reread.
+3. Assignment tests prove roster validation, stale-revision rejection, idempotent retries, partial-write reconciliation, no success before Jira reread, terminal-partial uncertainty, explicit recovery, and one logical completion when the original marker arrives late.
 4. Reducer tests prove processedBy precedence and correctness values `true`, `false`, and `null` using Jira account IDs.
 5. Summary tests reconcile every card/matrix count to contributing events and exclude pending outcomes from accuracy.
 6. HTTP tests cover routes, 16 KiB limit, JSON content type, same-origin mutation, no wildcard CORS, CSP/no-sniff headers, and explicit absence of an authentication requirement.
