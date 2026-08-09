@@ -1,3 +1,17 @@
+## [0.16.42.1] - 2026-08-09
+
+### Added
+
+- **Gated customer-defect triage baseline.** Added sanitized Jira ingestion, live reconciliation, commit-bound Stage 1 evidence gates, and the approved implementation design for the Customer Defect Triage workspace.
+
+### Changed
+
+- **Operator-attributed human actions.** The approved dashboard contract records a self-selected QE operator, preserves human assignment provenance, and keeps all journals, projections, and processed data on local disk without requiring authentication.
+
+### Fixed
+
+- **Fail-closed Jira and gate validation.** Malformed successful Jira responses, incomplete credential redaction, stale commits, missing evidence, and mismatched evidence paths now stop processing instead of appearing valid.
+
 ## [0.16.42.0] - 2026-08-08
 
 ### Changed
