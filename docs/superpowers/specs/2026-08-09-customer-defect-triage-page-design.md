@@ -59,7 +59,7 @@ Jira account IDs, never display names, determine identity equality.
 - Microsoft Entra, application authentication, TLS termination, source-IP allowlisting, and wildcard CORS.
 - A separate issue-detail workspace, modal editor, or Teams tab.
 - Automatic assignment below the confidence gate.
-- Assigning an identity outside the approved 12-person QE roster.
+- Assigning an identity outside the eligible subset of the 12-person researched QE candidate universe.
 - Treating Jira's sparse historical `QA Owner` field as ground truth.
 - Online learning or automatically changing prompts/rules from unreviewed outcomes.
 
@@ -74,6 +74,33 @@ The page has three routes or top-level views under the same service:
 All views use the title **Customer Defect Triage** and show Jira freshness. The UI never labels the product or a category “Customer Attention,” “Escalated Customer Defects,” or “In queue.”
 
 ## Live triage view
+
+### Versioned classification policy
+
+One reviewed policy version owns every membership decision. It uses Jira field IDs for logic and validates their catalog names at startup:
+
+```text
+customer defect :=
+  issuetype = Defect
+  AND status.statusCategory.key != "done"
+  AND affectedCustomers (customfield_10355) is not empty
+  AND project.key IN (BCFR, BCED, BCDA, BCVE, BCIN)
+
+escalated := executiveEscalation (customfield_10126).value == "Yes"
+
+unscheduled :=
+  release (customfield_10422) is null
+  OR release.name == "Unscheduled"
+
+supportOnly :=
+  comments.length > 0
+  AND every comment.author.accountId belongs to the policy's approved,
+      active supportActorAccountIds allowlist
+
+in triage := customer defect AND (escalated OR (unscheduled AND supportOnly))
+```
+
+`open` therefore means `status.statusCategory.key != "done"`, not a display-name allowlist. A zero-comment defect does not satisfy `supportOnly`. Escalation bypasses `supportOnly`. The approved support identity is configured by Jira account ID; an empty, ambiguous, or inactive allowlist fails the unscheduled branch closed. Tests use sanitized fixtures for every predicate branch and startup rejects a field catalog mismatch.
 
 ### Status summaries
 
@@ -124,7 +151,7 @@ The browser receives only the sanitized excerpt needed for the table, not the co
 
 ### Eligibility
 
-The selector contains only the 12 user-approved active QE Jira account IDs. The server validates the submitted account ID against its versioned roster; browser options are not a security boundary.
+The 12 user-supplied identities are a researched candidate universe, not automatically an assignment roster. A reviewed, versioned roster policy separately records each account's `eligible` flag, effective interval, team/domain, manager restriction, and availability restriction. The selector and proposal engine contain only candidates eligible for the issue under the active policy version. The server revalidates the submitted account ID and policy version; browser options are not a security boundary. The workflow fails closed until the roster policy is explicitly approved, so an active Jira account alone never proves assignability.
 
 Assignment is available for:
 
@@ -141,37 +168,45 @@ Clicking **Assign & comment** sends a same-origin command containing:
 - issue key;
 - selected QE Jira account ID;
 - expected source revision or Jira `updated` value;
-- displayed `proposedQePOC` account ID or null;
-- displayed calibrated `proposalConfidence` or null;
+- the proposal-decision fingerprint rendered by the page, including for a no-proposal decision;
 - operator identity entered or selected by the local workflow;
 - a client-generated command ID used as the idempotency key.
 
-Because application authentication was explicitly removed, `operator` is an audit label supplied by the workflow, not a verified identity. The UI and reports must say **Recorded operator**, not **Authenticated user**.
+Because application authentication was explicitly removed, `operator` is an audit label supplied by the workflow, not a verified identity. The UI and reports must say **Recorded operator**, not **Authenticated user**. The server derives `proposedQePOC`, `proposalSource`, and `proposalConfidence` from the persisted decision artifact matching the submitted proposal-decision fingerprint and current issue fingerprint. A no-proposal or policy-exception artifact also has a fingerprint. The server rejects a missing or mismatched fingerprint and never trusts client-supplied proposal values for Jira comments or correctness data.
+
+### Durable command identity and serialization
+
+Before any Jira call, the service creates a durable command record keyed by the globally unique command ID. The immutable request payload hash binds issue key, selected account ID, expected source revision, active roster-policy version, proposal-decision fingerprint, and recorded operator. Reuse of the ID with a different hash returns `409 Conflict`; reuse with the same hash resumes the existing command.
+
+Commands acquire an exclusive per-issue lease before reconciliation or mutation. Lease acquisition uses an atomic create operation, contains a fencing token, expires only after its recorded owner is proven dead or its timeout is exceeded, and is recovered by Jira reconciliation before another write. Different command IDs for the same issue therefore serialize. The command ledger is flushed to disk before each remote write.
 
 ### Jira mutation sequence
 
-The server-side command handler performs one bounded orchestration:
+For a new command, the server-side handler performs one bounded orchestration:
 
 1. validate the request, roster membership, policy eligibility, and source revision;
-2. append `assignment.requested` to the local journal;
-3. reread Jira and reject a stale request with `409 Conflict` before mutation;
-4. update Jira assignee to the selected account ID;
-5. add one structured Jira comment containing the stable marker and command ID;
-6. reread Jira until the assignee and comment receipt are observed or the reconciliation deadline expires;
-7. append the observed outcome and rebuild the affected projections.
+2. persist `requested` with the immutable payload hash;
+3. acquire the per-issue lease and reread Jira;
+4. reject an unrelated stale source revision with `409 Conflict` before the first mutation;
+5. persist the pre-write Jira revision and observed assignee/comment-marker state;
+6. update Jira assignee only when the selected account is not already observed, then persist the resulting receipt/revision or uncertainty before continuing;
+7. search all hydrated Jira comments for the command marker; add the structured comment only when no valid marker exists, then persist its receipt or uncertainty;
+8. reread Jira until the selected assignee and exactly one valid comment marker are observed or the reconciliation deadline expires;
+9. persist the terminal or uncertain state, release the lease, and publish projections from the new journal high-water mark.
 
-The structured comment records the command ID, recorded operator, prior assignee account ID, selected QE account ID, proposal identity/source/confidence, page timestamp, and a human-readable explanation. It contains no credentials or local paths.
+The structured comment uses marker `customer-defect-triage/assignment/v1` and records the command ID, recorded operator, prior assignee account ID, selected QE account ID, proposal identity/source/confidence derived by the server, proposal-decision fingerprint, roster-policy version, page timestamp, and a human-readable explanation. It contains no credentials or local paths. A valid marker must be authored by the configured Jira service account and match the durable local command payload; arbitrary lookalike comments are ignored.
 
 ### Partial failure and retry
 
 Jira assignment and Jira comment are separate remote writes and cannot be treated as a transaction.
 
-- If neither write is observed, the command is retryable with the same command ID.
-- If assignment succeeds but comment creation fails, the page shows **Assigned · comment retry required**. A retry uses the same command ID and must not change the assignee again.
+- Every retry first loads the command by ID and reconciles Jira before applying a generic source-revision check. Jira revisions recorded after this command's own write do not make that command stale; any unrelated intervening change does.
+- If neither write is observed, the command is retryable with the same command ID after reconciliation.
+- If assignment succeeds but comment creation fails, the page shows **Assigned · comment retry required**. A retry uses the same command ID, recognizes the recorded/observed assignee write, checks for the marker, and performs only the missing comment write.
 - If the comment succeeds but the assignee is not the selected QE, the page shows **Commented · assignment reconciliation required** and does not mark the action complete.
 - If both are observed, the action is complete exactly once even if the browser retries.
 - If Jira changed since the row was loaded, return `409`, refresh the row, and require the operator to review the new state.
-- Timeouts and uncertain responses are recorded as `outcome_uncertain`; the service reconciles Jira before offering any retry.
+- Timeouts and uncertain responses are recorded as `outcome_uncertain`; the service releases no second write until Jira has been reconciled. The marker search always precedes comment creation, including after process restart.
 
 Buttons disable while a command is pending. Success is not optimistic: the row changes only after Jira reread confirms the authoritative state.
 
@@ -192,10 +227,12 @@ Only `accepted` has a non-null `proposedQePOC`. Confidence remains visible for a
 
 Jira is the single source of truth for `processedBy`. The local projection applies this precedence:
 
-1. latest valid structured QE confirmation/correction Jira comment;
+1. latest completed `customer-defect-triage/assignment/v1` command whose service-authored Jira marker, durable payload, roster-policy version, and observed assignee agree;
 2. otherwise, an eligible rostered QE assignee during meaningful work or closure;
 3. ordinary QE-authored comments remain supporting evidence only;
 4. conflicts or non-roster identities produce `processedBy: null` and human review.
+
+The service-authored assignment marker is distinct from an ordinary QE work comment: the marker establishes an auditable assignment command only when the observed assignee matches it, while an ordinary comment is supporting evidence. A later completed assignment command is a correction and supersedes an earlier command. Ordering uses the Jira assignee-changelog timestamp, then Jira history ID, then command ID as a deterministic final tie-break. A marker/payload/assignee mismatch, two non-superseded processors at the same precedence, an ineligible identity at the event's policy version, or a non-roster current assignee produces `processedBy: null`, `processor_conflict`, and human review.
 
 After an approved page assignment is reread from Jira, the rostered assignee is eligible to become `processedBy`. Correctness remains null until the ground-truth reducer establishes `processedBy` under the versioned evidence policy.
 
@@ -203,7 +240,7 @@ Reviewed proposal/outcome records feed offline, versioned improvement of determi
 
 ## End-of-day operational story
 
-The summary covers `00:00` through `18:00` Asia/Shanghai every calendar day. The current page may show a live partial window before 18:00; the Teams summary freezes the window at delivery time.
+The summary covers `00:00` through `18:00` Asia/Shanghai every calendar day. The current page may show a live partial window before 18:00; Teams and Feishu summaries freeze the same window at delivery time.
 
 ### Movement cards
 
@@ -258,7 +295,9 @@ When there are no material deltas, Teams receives a compact health summary rathe
 
 ## Meaningful progress and 14-day state
 
-`lastMeaningfulProgressAt` is the latest of queue-entry baseline or a qualifying event:
+Each continuous period in which the issue satisfies the triage predicate is a `lifecycleGeneration`. Its `enteredAt` is reconstructed from Jira changelog transitions of status category, affected customers, project, escalation, release, and comment-author membership. For an already-qualifying backfill with no reconstructable entry transition, use the later of issue creation and the earliest retained qualifying Jira event—never the current fetch time. Persist the generation ID and `enteredAt` so rebuilds and restarts cannot reset age. Exiting triage closes the generation; a later re-entry starts a new generation and new baseline.
+
+`lastMeaningfulProgressAt` is the latest of that generation's `enteredAt` or a qualifying event within the generation:
 
 - Jira status or resolution transition;
 - Jira assignee or processedBy selection/change;
@@ -272,15 +311,15 @@ An issue becomes **No progress ≥14 days** at the first successful hourly run w
 
 ## Teams entry flow
 
-Teams notifications use `Action.OpenUrl` to open the live page. Delta cards link to a filtered page or Jira issue. The end-of-day card links to the matching summary window.
+Teams notifications use `Action.OpenUrl` to open the live page. Delta cards link to a filtered page or Jira issue. The end-of-day Teams card and Feishu message link to the matching summary window.
 
-Ordinary cards are sent only for material deltas. The scheduled skill runs hourly, all day, every day. The end-of-day summary is sent at 18:00 Asia/Shanghai on weekdays and weekends. Routine summaries do not mention individual users.
+Ordinary Teams cards are sent only for material deltas; ordinary deltas are not duplicated to Feishu. The scheduled skill runs hourly, all day, every day. The end-of-day summary is sent independently to both Teams and Feishu at 18:00 Asia/Shanghai on weekdays and weekends. Each channel has its own outbox item, dedupe key, delivery attempts, uncertainty state, and retry history; exactly-once logical delivery is enforced per `(summary date, channel)`. Routine summaries do not mention individual users.
 
 ## Service and persistence architecture
 
 ### Runtime boundary
 
-- `run-once` performs Jira ingestion, proposal orchestration, projection rebuild, delta computation, and notification delivery.
+- `run-once` performs deterministic Jira ingestion, projection work, delta computation, and notification delivery. When a model ranking is required, it writes a versioned spawn manifest and exits at a resumable boundary. The authenticated outer Codex or Claude Code orchestrator dispatches the native agent, writes the strict structured artifact to the manifest's declared output path, and invokes `run-once --resume`. Production Node/shell code validates and consumes the returned artifact but never shells out to `codex`/`claude`, invokes a hosted model API, or automatically switches provider/model.
 - `serve` hosts the HTML/CSS/JavaScript, reads projections, exposes health/read endpoints, and performs the approved Jira assignment/comment command.
 - Both processes use the same `QA_SKILLS_HOME` on `HANM8031-B.local`.
 - `launchd` keeps `serve` alive.
@@ -298,7 +337,11 @@ Everything is stored below:
 
 This includes sanitized source snapshots, normalized and processed records, append-only events, projections, proposal/outcome feedback, Jira mutation receipts, notification outbox and delivery state, run traces, token/cost records, reports, cursors, leases, and stage gates.
 
-The browser never reads partially written files. Writers use write-to-temporary plus atomic rename for projections. Append-only journals use one JSON object per line, schema versioning, command/event IDs, and flush-before-success semantics. Projection rebuild from Jira plus journals must reproduce the displayed state.
+The browser never reads partially written files. Authoritative events are immutable writer-owned segment files, so `run-once` and `serve` never append to the same file. `serve` owns command segments; each `run-once` invocation owns its run segment; notification delivery owns per-attempt segments.
+
+One projection publisher at a time holds a global lease with fencing token. It snapshots all segment high-water marks, builds to a temporary generation directory, verifies that no consumed segment changed, atomically publishes a manifest pointing to the new generation, then releases the lease. A competing publisher retries from the new manifest. Expired-lease recovery verifies the recorded process and rebuilds rather than trusting partial output. This prevents an hourly run from overwriting a just-reconciled browser mutation.
+
+Append-only segments use one JSON object per line, schema versioning, command/event IDs, checksums, and flush-before-success semantics. Projection rebuild from Jira plus all committed segments must reproduce the displayed state.
 
 ## API surface
 
@@ -352,7 +395,8 @@ All interactive controls have visible focus states, semantic labels, keyboard op
 5. Summary tests reconcile every card/matrix count to contributing events and exclude pending outcomes from accuracy.
 6. HTTP tests cover routes, 16 KiB limit, JSON content type, same-origin mutation, no wildcard CORS, CSP/no-sniff headers, and explicit absence of an authentication requirement.
 7. Persistence tests kill/restart between each Jira mutation phase and prove journal replay yields the same safe retry state.
-8. Notification tests prove hourly delta dedupe and exactly one 18:00 Asia/Shanghai summary per calendar day, including weekends.
+8. Notification tests prove hourly Teams delta dedupe and exactly one 18:00 Asia/Shanghai summary per calendar day and channel (Teams and Feishu), including weekends, with independent retry/uncertainty state.
+9. Concurrency tests prove per-issue command serialization, same-ID payload conflict rejection, one comment under concurrent retries, writer-owned event segments, fenced projection publication, and expired-lease recovery.
 
 ### Browser evidence
 
