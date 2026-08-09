@@ -176,6 +176,46 @@ describe('approved knowledge processor', () => {
     }
   })
 
+  it.each([
+    ['malformed artifact digest', base => [{ ...base, artifact_digest: 'sha256:short' }]],
+    ['conflicting duplicate exact-digest records', base => [
+      { ...base, projected_status: 'rejected' },
+      { ...base, projected_status: 'needs-process' },
+    ]],
+  ])('rejects %s before creating processor state', async (_label, recordsFor) => {
+    const fixture = setup()
+    const error = console.error
+    const log = console.log
+    try {
+      mkdirSync(join(fixture.stateRoot, 'review-state'), { recursive: true })
+      const journal = createJourneyJournal(join(fixture.stateRoot, 'journal'))
+      const projectionPath = join(fixture.stateRoot, 'review-state', 'current.json')
+      const base = {
+        artifact_id: 'proposal:a', artifact_digest: digest('source-a'),
+        projected_status: 'needs-process', source_path: 'staging/a.json',
+      }
+      const bytes = `${JSON.stringify({
+        schema_version: 1, journal_digest: journeyDigest(await journal.read()), records: recordsFor(base),
+      }, null, 2)}\n`
+      writeFileSync(projectionPath, bytes)
+      console.error = () => {}
+      console.log = () => {}
+
+      const result = await processApproved([
+        'prepare', '--state-root', fixture.stateRoot, '--knowledge-root', fixture.knowledgeRoot,
+        '--repo-root', fixture.root, '--processor-id', 'operator', '--run-id', 'invalid-projection',
+      ])
+
+      expect(result).toBe(3)
+      expect(existsSync(join(fixture.stateRoot, 'processing-runs', 'invalid-projection', 'input-manifest.json'))).toBe(false)
+      expect(readFileSync(projectionPath, 'utf8')).toBe(bytes)
+    } finally {
+      console.error = error
+      console.log = log
+      rmSync(fixture.root, { recursive: true, force: true })
+    }
+  })
+
   it('updates the production projection after CLI completion so the next invocation remains valid', async () => {
     const fixture = setup()
     const error = console.error

@@ -6,11 +6,22 @@
 
 ## Knowledge Review Center follow-ups (v0.16.41.0)
 
-- [ ] **Rebuild or fail closed when the review projection is missing.** Treat a missing `review-state/current.json` as recoverable state loss or a terminal error instead of silently substituting an empty projection.
+- [x] **Rebuild or fail closed when the review projection is missing.** Missing state now raises a typed error and rebuilds deterministically from validated journal and inventory state under exclusive access; malformed existing state remains fail-closed.
 - [ ] **Surface terminal replay degradation.** Expose a degraded or retryable terminal state when replay completion remains `activity_pending` so operators are not left with an apparently completed transition.
-- [ ] **Preserve inventory preview failures.** Propagate preview read and corruption errors instead of reducing every failure to `digest: null`.
-- [ ] **Fence projection rebuild publication.** Serialize rebuilds or bind writes to a source digest so an older snapshot cannot overwrite a newer projection.
+- [x] **Preserve inventory preview failures.** Inventory and retrieval preview failures now propagate with artifact context instead of becoming `digest: null` or disappearing from results.
+- [x] **Fence projection rebuild publication.** Rebuild now holds the journal mutex across the authoritative journal read and durable projection write.
 - [ ] **Deduplicate concurrent stale-review audit events.** Give GET-side `review.stale` events stable identities or transactional deduplication so concurrent requests cannot append duplicates.
+
+## Knowledge Review Center follow-ups (v0.16.42.0)
+
+- [ ] **Make projection duplicate validation linear.** Replace the persisted snapshot validator's repeated `findIndex()` scan with a single-pass `Set` so large projections remain O(n).
+- [ ] **Preserve verifier stat diagnostics.** Propagate path and filesystem causes from `isNonemptyFile()` instead of reducing permission and I/O failures to generic missing-evidence messages.
+- [ ] **Bind projection freshness to journal state.** Detect a valid but stale `current.json` after a crash between journal append and rebuild, then reconcile before exposing Inventory or Retrieval.
+- [ ] **Digest-fence retrieval previews.** Compare the ranked inventory digest with the preview digest so a concurrent artifact replacement cannot inherit an older eligible status.
+- [ ] **Make evidence verification single-snapshot.** Read each governed evidence file once and use the same bytes for semantic validation and receipt hashing to remove the validation/hash TOCTOU window.
+- [ ] **Tolerate unrelated journal activity during processing recovery.** Resume an approved batch safely when unrelated audit events appear after prepare instead of stranding already-published output.
+- [ ] **Validate source evidence-reference shape.** Reject or normalize non-array Inventory `evidence_refs` before projection merging so malformed records cannot crash summary endpoints.
+- [ ] **Require zero residual path overflow.** Tighten the layout predicate so visibly wrapped text still fails when `scrollWidth` materially exceeds `clientWidth`.
 
 ## Golden corpus reliability follow-ups (v0.16.40.0)
 

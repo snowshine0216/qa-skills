@@ -40,6 +40,46 @@ describe('knowledge dashboard release search', () => {
 })
 
 describe('knowledge dashboard derived state', () => {
+  it('searches inventory file names while retaining semantic-title search', () => {
+    const artifact = {
+      artifact_id: 'proposal:one', file_name: '2dad.json', title: 'Semantic title', source: 'Repository',
+      path: 'ignored.md', category: 'domain', status: 'draft', tags: [],
+    }
+    const state = {
+      release: { pages: [] }, releaseSearch: '', releaseFilter: 'all', artifactSearch: '', artifacts: [artifact],
+      inventory: { query: '2dad.json', status: 'all', type: 'all', sort: 'recent', includeSystem: false, selectedArtifactId: null },
+    }
+
+    expect(deriveViewState(state).visibleInventory).toEqual([artifact])
+  })
+
+  it('searches raw API inventory records by their exact source path', () => {
+    const artifact = {
+      artifact_id: 'proposal:path', file_name: 'path.json', title: 'Semantic title', source: 'Repository',
+      source_path: 'staging/exact-raw-path.json', path: 'ignored.md', category: 'domain', status: 'draft', tags: [],
+    }
+    const state = {
+      release: { pages: [] }, releaseSearch: '', releaseFilter: 'all', artifactSearch: '', artifacts: [artifact],
+      inventory: { query: 'exact-raw-path.json', status: 'all', type: 'all', sort: 'recent', includeSystem: false, selectedArtifactId: null },
+    }
+
+    expect(deriveViewState(state).visibleInventory).toEqual([artifact])
+  })
+
+  it('sorts visible inventory by file name and stable ID for the Filename option', () => {
+    const artifacts = [
+      { artifact_id: 'proposal:b', file_name: '2dad.json', title: 'Alpha', category: 'domain', status: 'draft' },
+      { artifact_id: 'proposal:a', file_name: '2dad.json', title: 'Zulu', category: 'domain', status: 'draft' },
+      { artifact_id: 'proposal:c', file_name: '1abc.json', title: 'Later', category: 'domain', status: 'draft' },
+    ]
+    const state = {
+      release: { pages: [] }, releaseSearch: '', releaseFilter: 'all', artifactSearch: '', artifacts,
+      inventory: { query: '', status: 'all', type: 'all', sort: 'title', includeSystem: false, selectedArtifactId: null },
+    }
+
+    expect(deriveViewState(state).visibleInventory.map(item => item.artifact_id)).toEqual(['proposal:c', 'proposal:a', 'proposal:b'])
+  })
+
   it('classifies attention from exact payload literals', () => {
     expect(needsAttention(page({ knowledge_disposition: 'staged' }))).toBe(true)
     expect(needsAttention(page({ golden_status: 'candidate' }))).toBe(true)
@@ -81,7 +121,7 @@ describe('knowledge dashboard derived state', () => {
     expect(state).toMatchObject({ page: rows[0], preview })
   })
 
-  it('counts drafts in inventory view state', () => {
+  it('counts every visible inventory status including zeros', () => {
     const state = {
       release: { pages: [] }, releaseSearch: '', releaseFilter: 'all', artifactSearch: '',
       artifacts: [
@@ -91,7 +131,13 @@ describe('knowledge dashboard derived state', () => {
       inventory: { query: '', status: 'all', type: 'all', sort: 'recent', includeSystem: false, selectedArtifactId: null },
     }
 
-    expect(deriveViewState(state).inventoryCounts).toEqual({ operator: 2, system: 0, processed: 1, needsReview: 0, draft: 1 })
+    expect(deriveViewState(state).inventoryCounts).toEqual({
+      operator: 2, system: 0,
+      statuses: {
+        draft: 1, 'needs-review': 0, 'needs-process': 0, 'changes-requested': 0,
+        published: 0, processed: 1, rejected: 0,
+      },
+    })
   })
 })
 

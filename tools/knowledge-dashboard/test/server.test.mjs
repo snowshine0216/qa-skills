@@ -143,15 +143,21 @@ const startFeedbackFixture = async (serverOptions = {}) => {
   return { root, knowledgeRoot, server: fixtureServer, baseUrl: `http://127.0.0.1:${fixtureServer.address().port}` }
 }
 
-const startGovernanceFixture = async () => {
+const startGovernanceFixture = async ({ status = 'needs-review' } = {}) => {
   const root = mkdtempSync(join(tmpdir(), 'knowledge-dashboard-governance-'))
   const knowledgeRoot = join(root, 'knowledge')
   mkdirSync(join(knowledgeRoot, 'inventory'), { recursive: true })
   mkdirSync(join(knowledgeRoot, 'domain'), { recursive: true })
   mkdirSync(join(knowledgeRoot, 'glossary'), { recursive: true })
+  mkdirSync(join(knowledgeRoot, 'inventory', 'releases'), { recursive: true })
+  mkdirSync(join(knowledgeRoot, 'sources', 'cqt-feature-qa'), { recursive: true })
   writeFileSync(join(knowledgeRoot, 'inventory', 'artifacts.json'), JSON.stringify({ artifacts: [{
-    artifact_id: 'review:one', kind: 'golden-dataset', status: 'needs-review', path: 'domain/review-one.md', title: 'Review one',
+    artifact_id: 'review:one', kind: 'golden-dataset', status, path: 'domain/review-one.md', title: 'Review one',
   }] }))
+  writeFileSync(join(knowledgeRoot, 'inventory', 'releases', '26.08.json'), JSON.stringify({ pages: [] }))
+  writeFileSync(join(knowledgeRoot, 'sources', 'cqt-feature-qa', 'manifest.json'), JSON.stringify({
+    release: '26.08', snapshot_id: 'sha256:governance-fixture', counts: { frozen_discovered: 0, terminally_accounted: 0, mirrored: 0 }, pages: [],
+  }))
   writeFileSync(join(knowledgeRoot, 'domain', 'review-one.md'), 'Review fixture\n')
   writeFileSync(join(knowledgeRoot, 'glossary', 'company-abbreviations.json'), JSON.stringify({ schema_version: 1, entries: [] }))
   const roots = Object.freeze({
@@ -160,6 +166,28 @@ const startGovernanceFixture = async () => {
   })
   const fixtureServer = await startServer({ testRoots: roots, port: 0, syncMode: 'fixture' })
   return { root, server: fixtureServer, baseUrl: `http://127.0.0.1:${fixtureServer.address().port}` }
+}
+
+const startProjectionBoundaryFixture = async () => {
+  const root = mkdtempSync(join(tmpdir(), 'knowledge-dashboard-projection-boundary-'))
+  const knowledgeRoot = join(root, 'knowledge')
+  const stateRoot = join(root, 'state')
+  mkdirSync(join(knowledgeRoot, 'inventory'), { recursive: true })
+  mkdirSync(join(knowledgeRoot, 'domain'), { recursive: true })
+  mkdirSync(join(knowledgeRoot, 'glossary'), { recursive: true })
+  const artifacts = [
+    { artifact_id: 'system:current', kind: 'system-file', status: 'current', path: 'inventory/current.json', title: 'Current system marker' },
+    { artifact_id: 'domain:future', kind: 'live-article', status: 'future-status', path: 'domain/future.md', title: 'Future status marker' },
+  ]
+  writeFileSync(join(knowledgeRoot, 'inventory', 'artifacts.json'), JSON.stringify({ artifacts }))
+  writeFileSync(join(knowledgeRoot, 'domain', 'future.md'), 'projection boundary marker\n')
+  writeFileSync(join(knowledgeRoot, 'glossary', 'company-abbreviations.json'), JSON.stringify({ schema_version: 1, entries: [] }))
+  const roots = Object.freeze({
+    ...createDashboardRoots({ codeRoot: repoRoot, mainRoot: repoRoot }), knowledgeRoot, stateRoot,
+    syncRoot: join(stateRoot, 'sync'), evaluationRoot: join(stateRoot, 'evaluation'),
+  })
+  const fixtureServer = await startServer({ testRoots: roots, port: 0, syncMode: 'fixture' })
+  return { root, stateRoot, server: fixtureServer, baseUrl: `http://127.0.0.1:${fixtureServer.address().port}` }
 }
 
 const startEvaluationCaseFixture = async () => {
@@ -183,6 +211,46 @@ const startEvaluationCaseFixture = async () => {
 }
 
 describe('knowledge dashboard API', () => {
+  it('preserves unsupported source statuses and fails closed on unsupported projection data', async () => {
+    const fixture = await startProjectionBoundaryFixture()
+    const request = async (path, options) => {
+      const response = await fetch(`${fixture.baseUrl}${path}`, options)
+      return { response, body: await response.json() }
+    }
+    const headers = { 'content-type': 'application/json', origin: fixture.baseUrl }
+    try {
+      const artifacts = await request('/api/artifacts')
+      expect(artifacts.response.status).toBe(200)
+      expect(artifacts.body.artifacts).toEqual(expect.arrayContaining([
+        expect.objectContaining({ artifact_id: 'system-inventory', status: 'current', searchable: false }),
+        expect.objectContaining({ artifact_id: 'domain:future', status: 'future-status', searchable: false }),
+      ]))
+      const retrieval = await request('/api/retrieval-lab', {
+        method: 'POST', headers, body: JSON.stringify({ query: 'projection boundary', limit: 20 }),
+      })
+      expect(retrieval.response.status).toBe(200)
+      expect(retrieval.body.results).toEqual([])
+
+      const projectionPath = join(fixture.stateRoot, 'review-state', 'current.json')
+      mkdirSync(join(fixture.stateRoot, 'review-state'), { recursive: true })
+      writeFileSync(projectionPath, JSON.stringify({ schema_version: 99, records: [] }))
+      const unsupportedSchema = await request('/api/artifacts')
+      expect(unsupportedSchema.response.status).toBe(400)
+      expect(unsupportedSchema.body.error).toMatch(/unsupported review-state projection schema/i)
+
+      writeFileSync(projectionPath, JSON.stringify({
+        schema_version: 1,
+        records: [{ artifact_id: 'domain:future', artifact_digest: artifacts.body.artifacts.find(item => item.artifact_id === 'domain:future').digest, projected_status: 'future-projected-status' }],
+      }))
+      const unsupportedStatus = await request('/api/artifacts')
+      expect(unsupportedStatus.response.status).toBe(400)
+      expect(unsupportedStatus.body.error).toMatch(/unsupported projected status/i)
+    } finally {
+      await new Promise(resolveClose => fixture.server.close(resolveClose))
+      rmSync(fixture.root, { recursive: true, force: true })
+    }
+  })
+
   it('exposes deterministic Review Center projections and summary attention counts', async () => {
     const summary = await json('/api/summary')
     const fixture = await startGovernanceFixture()
@@ -195,7 +263,7 @@ describe('knowledge dashboard API', () => {
       const preview = await fixtureJson('/api/artifacts/review%3Aone/preview')
       const review = await fixtureJson('/api/artifacts/review%3Aone/reviews', {
         method: 'POST', headers, body: JSON.stringify({
-          action: 'request-changes', actor: 'qa-owner', comment: 'Clarify source scope.',
+          action: 'request-changes', actor: 'qa-owner', comment: 'Correct the source.',
           expected_digest: preview.body.digest, expected_status: preview.body.status, request_id: 'review-center-route',
         }),
       })
@@ -211,6 +279,9 @@ describe('knowledge dashboard API', () => {
 
       expect(review.response.status).toBe(201)
       expect(feedback.response.status).toBe(201)
+      expect((await fixtureJson('/api/artifacts')).body.artifacts.find(row => row.artifact_id === 'review:one')).toMatchObject({
+        status: 'changes-requested', searchable: false, latest_reason: 'Correct the source.',
+      })
       expect(center.response.status).toBe(200)
       expect(center.body).toMatchObject({
         queue: [expect.objectContaining({ artifact_id: 'review:one', visible_status: 'Changes requested', current: true })],
@@ -223,6 +294,55 @@ describe('knowledge dashboard API', () => {
       expect(decisions.body.decisions).toEqual([expect.objectContaining({ event_id: review.body.event.event_id })])
       expect(summary.response.status).toBe(200)
       expect(summary.body.counts).toMatchObject({ attention_count: expect.any(Number) })
+    } finally {
+      await new Promise(resolveClose => fixture.server.close(resolveClose))
+      rmSync(fixture.root, { recursive: true, force: true })
+    }
+  })
+
+  it('uses one matching projection for summary counts and retrieval-feedback eligibility', async () => {
+    const fixture = await startGovernanceFixture({ status: 'draft' })
+    const request = async (path, options) => {
+      const response = await fetch(`${fixture.baseUrl}${path}`, options)
+      return { response, body: await response.json() }
+    }
+    const headers = { 'content-type': 'application/json', origin: fixture.baseUrl }
+    try {
+      const before = await request('/api/retrieval-lab', {
+        method: 'POST', headers, body: JSON.stringify({ query: 'Review fixture', limit: 5 }),
+      })
+      const selected = before.body.results[0]
+      expect(selected).toMatchObject({ artifact_id: 'review:one', status: 'draft' })
+
+      const artifact = (await request('/api/artifacts')).body.artifacts.find(item => item.artifact_id === 'review:one')
+      const projectionPath = join(fixture.root, 'state', 'review-state', 'current.json')
+      mkdirSync(join(fixture.root, 'state', 'review-state'), { recursive: true })
+      writeFileSync(projectionPath, JSON.stringify({ schema_version: 1, records: [{
+        artifact_id: artifact.artifact_id, artifact_digest: artifact.digest, projected_status: 'rejected',
+      }] }))
+
+      const summary = await request('/api/summary')
+      expect(summary.response.status).toBe(200)
+      expect(summary.body.counts).toMatchObject({ Rejected: 1, Draft: 0, attention_count: 0 })
+      const after = await request('/api/retrieval-lab', {
+        method: 'POST', headers, body: JSON.stringify({ query: 'Review fixture', limit: 5 }),
+      })
+      expect(after.body.results).toEqual([])
+      const feedback = await request('/api/retrieval-feedback', {
+        method: 'POST', headers, body: JSON.stringify({
+          request_id: randomUUID(), query: before.body.query, limit: before.body.limit, rank: 1,
+          result_id: selected.artifact_id, result_digest: selected.digest, reviewer: 'qa-owner', note: 'Rejected rows cannot receive retrieval feedback.',
+        }),
+      })
+      expect(feedback.response.status).toBe(409)
+      expect(feedback.body).toMatchObject({ code: 'RETRIEVAL_RESULT_STALE' })
+
+      writeFileSync(projectionPath, JSON.stringify({ schema_version: 1, records: [{
+        artifact_id: artifact.artifact_id, artifact_digest: artifact.digest, projected_status: 'future-projected-status',
+      }] }))
+      const invalid = await request('/api/summary')
+      expect(invalid.response.status).toBe(400)
+      expect(invalid.body.error).toMatch(/unsupported projected status/i)
     } finally {
       await new Promise(resolveClose => fixture.server.close(resolveClose))
       rmSync(fixture.root, { recursive: true, force: true })

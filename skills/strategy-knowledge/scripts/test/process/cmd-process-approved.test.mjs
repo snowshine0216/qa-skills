@@ -18,6 +18,7 @@ const fixture = () => {
   writeFileSync(output, JSON.stringify({ schema_version: 1, outputs: [{ path: 'domain/a.md', content: '---\nstatus: draft\n---\nA', source_artifact_ids: ['proposal:a'] }] }))
   mkdirSync(join(state, 'review-state'), { recursive: true })
   writeFileSync(join(state, 'review-state', 'current.json'), JSON.stringify({
+    schema_version: 1,
     journal_digest: 'sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',
     records: [{ artifact_id: 'proposal:a', artifact_digest: 'sha256:0f9f5ce47831e099e77e295ed8bb627f089efa8672ee6fbdc49eac6f0d7f5275', projected_status: 'needs-process', source_path: 'staging/a.json' }],
   }))

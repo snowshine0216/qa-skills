@@ -1,3 +1,5 @@
+import { artifactFileName } from './artifactFileName.mjs'
+
 const STATUS = Object.freeze({
   approved: 'published',
   published: 'published',
@@ -14,9 +16,18 @@ const VISIBLE_STATUS = Object.freeze({
   draft: 'draft', 'needs-review': 'needs-review', 'needs-process': 'needs-process',
   'changes-requested': 'changes-requested', processed: 'processed', published: 'published',
   approved: 'published', reviewed: 'published', rejected: 'rejected',
+  candidate: 'needs-review', staged: 'needs-review', 'needs-update': 'draft', current: 'current',
 })
 
-export const visibleStatus = record => VISIBLE_STATUS[record?.status] ?? 'draft'
+export const APPROVED_VISIBLE_STATUSES = Object.freeze([
+  'draft', 'needs-review', 'needs-process', 'changes-requested', 'published', 'processed', 'rejected',
+])
+export const isApprovedVisibleStatus = value => APPROVED_VISIBLE_STATUSES.includes(value)
+export const visibleStatus = record => {
+  const status = record?.status
+  if (status == null || (typeof status === 'string' && !status.trim())) return 'draft'
+  return VISIBLE_STATUS[status] ?? status
+}
 export const isRetrievalEligible = record => Boolean(record) && record.category !== 'system'
   && ['published', 'draft'].includes(visibleStatus(record))
 
@@ -40,6 +51,7 @@ const normalizeRecord = record => {
   return Object.freeze({
     ...record,
     title: record.title ?? record.artifact_id,
+    file_name: artifactFileName(record),
     source: record.source ?? record.source_id ?? 'Repository',
     tags: Object.freeze([...(record.tags ?? [])]),
     category,
@@ -67,14 +79,14 @@ export const visibleStatusCounts = records => records.reduce((counts, record) =>
   return { ...counts, [status]: (counts[status] ?? 0) + 1 }
 }, { draft: 0, 'needs-review': 0, 'needs-process': 0, 'changes-requested': 0, published: 0, processed: 0, rejected: 0 })
 
-const searchableText = item => [item.title, item.source, item.artifact_id, item.path, ...item.tags]
+const searchableText = item => [item.file_name, item.title, item.source, item.artifact_id, item.source_path, item.path, ...item.tags]
   .filter(Boolean).join(' ').toLocaleLowerCase()
 
 const compareRecent = (left, right) => String(right.updated_at ?? '').localeCompare(String(left.updated_at ?? ''))
-const compareTitle = (left, right) => left.title.localeCompare(right.title)
-const compareStatus = (left, right) => left.status.localeCompare(right.status) || compareTitle(left, right)
+const compareFileName = (left, right) => left.file_name.localeCompare(right.file_name) || left.artifact_id.localeCompare(right.artifact_id)
+const compareStatus = (left, right) => left.status.localeCompare(right.status) || compareFileName(left, right)
 
-const sortItems = (items, sort) => [...items].sort(sort === 'title' ? compareTitle : sort === 'status' ? compareStatus : compareRecent)
+const sortItems = (items, sort) => [...items].sort(sort === 'title' ? compareFileName : sort === 'status' ? compareStatus : compareRecent)
 
 export const selectInventory = (records, state) => {
   const query = state.query.trim().toLocaleLowerCase()
