@@ -71,7 +71,7 @@ The page has three routes or top-level views under the same service:
 2. **End-of-day summary** — the current reporting window's movement, outcomes, operators, and health.
 3. **Audit journal** — append-only operational events and Jira write receipts, with filtering by issue, event type, operator, and time.
 
-All views use the title **Customer Defect Triage** and show Jira freshness. The UI never labels the product or a category “Customer Attention,” “Escalated Customer Defects,” or “In queue.”
+All views use the title **Customer Defect Triage** and show Jira freshness. The header also contains the required **Recorded operator** control described below. The UI never labels the product or a category “Customer Attention,” “Escalated Customer Defects,” or “In queue.”
 
 ## Live triage view
 
@@ -164,6 +164,34 @@ The browser receives only the sanitized excerpt needed for the table, not the co
 
 ## Assignment and comment workflow
 
+### Recorded operator on an unauthenticated page
+
+Read-only browsing does not require an operator. Before any assignment, reassignment, or audit-comment recovery action, the page requires a **Recorded operator** selection in the global header.
+
+The selector is populated from a reviewed, versioned operator directory. It may contain the approved QE identities plus explicitly approved triage leads; it is separate from the narrower issue-eligible assignee roster. Options use Jira account ID as the stable value and server-derived display name for presentation. Arbitrary free text is not accepted.
+
+The browser stores only the selected operator account ID and operator-directory version under a namespaced local-storage key such as `customer-defect-triage.recorded-operator.v1`. On load it resolves the current display name from the server. If the account is removed, disabled, or absent from the current directory version, the browser clears the selection and requires a new one. The server never trusts a browser-supplied display name.
+
+Before mutation, the row shows `Recording this action as <display name>`. The mutation button remains disabled until an operator is selected. The operator may deliberately change the global selection before submitting an action.
+
+Every command and resulting Jira comment records:
+
+```json
+{
+  "recordedOperatorAccountId": "jira-account-id",
+  "recordedOperatorName": "server-derived display name",
+  "operatorDirectoryVersion": "version-id",
+  "operatorSource": "self_selected",
+  "operatorVerified": false
+}
+```
+
+The Jira comment renders this as `Recorded operator: <name> (self-selected; unauthenticated)`. The page, audit journal, and summary use **Recorded operator** consistently. They never say `performed by`, `assigned by`, or `authenticated user`.
+
+The selected operator is attribution metadata only. It cannot establish `processedBy`, change proposal correctness, grant assignee eligibility, or authorize an otherwise prohibited action. Any routable client can select another directory member, so this design provides constrained, honest attribution—not identity proof.
+
+A retry/resume of the same command preserves its originally bound recorded operator and rejects substitution under the same command ID. A reassignment or explicit recovery is a new command and binds the operator selected when that new command is submitted.
+
 ### Eligibility
 
 The 12 user-supplied identities are a researched candidate universe, not automatically an assignment roster. A reviewed, versioned roster policy separately records each account's `eligible` flag, effective interval, team/domain, manager restriction, and availability restriction. The selector and proposal engine contain only candidates eligible for the issue under the active policy version. The server revalidates the submitted account ID and policy version; browser options are not a security boundary. The workflow fails closed until the roster policy is explicitly approved, so an active Jira account alone never proves assignability.
@@ -185,16 +213,16 @@ Clicking **Assign & comment** sends a same-origin command containing:
 - selected QE Jira account ID;
 - expected source revision or Jira `updated` value;
 - the proposal-decision fingerprint rendered by the page, including for a no-proposal decision;
-- operator identity entered or selected by the local workflow;
+- recorded operator Jira account ID and operator-directory version selected by the local workflow;
 - a client-generated command ID used as the idempotency key.
 
-Because application authentication was explicitly removed, `operator` is an audit label supplied by the workflow, not a verified identity. The UI and reports must say **Recorded operator**, not **Authenticated user**. For an initial assignment, the server derives `proposedQePOC`, `proposalSource`, and `proposalConfidence` from the persisted decision artifact matching the submitted proposal-decision fingerprint and current issue fingerprint. A no-proposal or policy-exception artifact also has a fingerprint. The server rejects a missing or mismatched fingerprint and never trusts client-supplied proposal values for Jira comments or correctness data.
+Because application authentication was explicitly removed, the operator selection is audit metadata, not a verified identity. The server validates the account ID and directory version, derives the operator display name from its directory, and rejects an absent/ineligible selection. For an initial assignment, the server derives `proposedQePOC`, `proposalSource`, and `proposalConfidence` from the persisted decision artifact matching the submitted proposal-decision fingerprint and current issue fingerprint. A no-proposal or policy-exception artifact also has a fingerprint. The server rejects a missing or mismatched fingerprint and never trusts client-supplied proposal or operator display values for Jira comments or correctness data.
 
 A reassignment uses `actionKind: "reassign"`, a fresh expected Jira revision, the prior completed assignment command ID, and its immutable `originProposalDecisionRef`. The server verifies the command chain and derives the original proposal from that retained artifact; it does not require the historical proposal fingerprint to equal the post-assignment issue fingerprint. All corrections for the lifecycle generation continue to evaluate correctness against that one original proposal. A reassignment cannot replace or rewrite the origin proposal artifact.
 
 ### Durable command identity and serialization
 
-Before any Jira call, the service creates a durable command record keyed by the globally unique command ID. The immutable request payload hash binds issue key, action kind, selected account ID, expected source revision, active roster-policy version, recorded operator, and either the initial proposal-decision fingerprint or the reassignment's prior-command/origin-proposal references. Reuse of the ID with a different hash returns `409 Conflict`; reuse with the same hash resumes the existing command.
+Before any Jira call, the service creates a durable command record keyed by the globally unique command ID. The immutable request payload hash binds issue key, action kind, selected account ID, expected source revision, active roster-policy version, recorded operator account ID/operator-directory version, and either the initial proposal-decision fingerprint or the reassignment's prior-command/origin-proposal references. Reuse of the ID with a different hash returns `409 Conflict`; reuse with the same hash resumes the existing command.
 
 Commands acquire an exclusive per-issue lease before reconciliation or mutation. Lease acquisition uses an atomic create operation and records a fencing token, process identity, process start time, and renewable heartbeat. A live owner renews the lease; elapsed time alone never permits takeover. A new writer may normally take ownership only after the host proves the recorded process instance is dead and the command has no unresolved remote write. It must validate its fence immediately before each write. Different command IDs for the same issue therefore serialize. The command ledger is flushed to disk before each remote write.
 
@@ -242,7 +270,8 @@ The row exposes the action lifecycle rather than disappearing or silently lookin
 
 | Reconciled state | Dashboard presentation |
 |---|---|
-| Request submitted | Disable selector/button and show `Assigning in Jira…`. |
+| No operator selected | Disable mutation buttons and show `Select a recorded operator to continue`. |
+| Request submitted | Disable operator, assignee selector, and button for that command; show `Assigning in Jira…`. |
 | Assignee observed, comment pending | Show the new current assignee plus `Human action pending · comment not confirmed`. |
 | Assignee and comment observed | Show a **Human assigned** workflow-provenance badge beneath the current assignee, followed by `Recorded operator: <label> · <time>`. |
 | Comment outcome uncertain | Show `Human assigned · audit comment unconfirmed` and the reconciliation/repair action; never show full success. |
@@ -404,6 +433,7 @@ The exact path names may follow existing server conventions, but the behavior is
 | Method | Purpose | Result |
 |---|---|---|
 | `GET /health` | Process, Jira freshness, projection revision, disk status | JSON, no Jira/model/Teams call |
+| `GET /api/operators` | Current reviewed operator directory version and enabled options | JSON projection; no arbitrary names |
 | `GET /api/triage` | Filtered active plus retained-recent rows and four active-only summary counts | JSON projection |
 | `GET /api/summary` | Reporting-window metrics, movement rows, matrix, health | JSON projection |
 | `GET /api/journal` | Bounded/filterable audit entries | JSON projection |
@@ -444,8 +474,8 @@ All interactive controls have visible focus states, semantic labels, keyboard op
 ### Automated
 
 1. Pure classification tests cover all status-summary memberships, including escalated-plus-unscheduled suppression and cross-cutting 14-day overlap.
-2. View-model tests prove every required table field, no-comment fallback, Jira URL construction, confidence wording, human-assigned/reassigned provenance, unauthenticated operator wording, and redaction boundary.
-3. Assignment tests prove roster validation, stale-revision rejection, idempotent retries, partial-write reconciliation, no success before Jira reread, terminal-partial uncertainty, explicit recovery, one logical completion when the original marker arrives late, and reassignment against the immutable origin proposal with a fresh Jira revision.
+2. View-model tests prove every required table field, no-comment fallback, Jira URL construction, confidence wording, human-assigned/reassigned provenance, self-selected unauthenticated operator wording, and redaction boundary.
+3. Assignment tests prove required operator selection, server-derived operator display, disabled/unknown/directory-version rejection, separation from assignee eligibility and processedBy, roster validation, stale-revision rejection, idempotent retries, partial-write reconciliation, no success before Jira reread, terminal-partial uncertainty, explicit recovery, one logical completion when the original marker arrives late, and reassignment against the immutable origin proposal with a fresh Jira revision.
 4. Reducer tests prove processedBy precedence and correctness values `true`, `false`, and `null` using Jira account IDs.
 5. Summary tests reconcile every card/matrix count to contributing events, count distinct assigned issue keys separately from assignment actions, attribute the matrix to the latest processor, exclude pending outcomes from accuracy, and carry post-18:00 or failed-delivery actions until each channel records its own inclusion receipt.
 6. HTTP tests cover routes, 16 KiB limit, JSON content type, same-origin mutation, no wildcard CORS, CSP/no-sniff headers, and explicit absence of an authentication requirement.
