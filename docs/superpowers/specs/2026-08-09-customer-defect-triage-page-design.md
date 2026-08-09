@@ -9,7 +9,7 @@
 
 Build one operational page named **Customer Defect Triage** for scanning customer-impacting Jira defects, assigning a rostered QE when action is required, and understanding the day's ticket movement and proposal quality.
 
-The page replaces the earlier split queue/workspace concept. It is a single table-first view with inline actions, a detailed end-of-day view, and an audit journal. Jira remains the authoritative issue store. Every local artifact is a rebuildable projection or append-only operational record persisted on the host's local disk.
+The page replaces the earlier split queue/workspace concept. It is a single table-first view with inline actions, a detailed end-of-day view, and an audit journal. The live table contains active triage rows plus a bounded recent-assignment follow-through state so a successful action does not disappear immediately. Jira remains the authoritative issue store. Every local artifact is a rebuildable projection or append-only operational record persisted on the host's local disk.
 
 ## Approved direction
 
@@ -143,6 +143,19 @@ Every visible row contains:
 
 The default sort is priority descending, then oldest meaningful progress, then Jira key. The UI must visually distinguish escalated, accepted-proposal, needs-human-review, and no-progress states without relying on color alone.
 
+### Recent-assignment retention
+
+A service-authored assignment comment is not a support comment. An unscheduled-only issue therefore stops satisfying `supportOnly` after a successful dashboard assignment and exits active triage membership. It does not disappear from the operator's table.
+
+The same table retains it as **Recently human assigned** or **Recently human reassigned** until both conditions are true:
+
+1. at least 24 hours have elapsed since the latest confirmed assignment/reassignment; and
+2. a successful 18:00 Asia/Shanghai summary for Teams and Feishu has included that action.
+
+An unresolved assignment/comment reconciliation state remains retained regardless of age. Retained rows are excluded from all four active-triage summaries, including **No progress ≥14 days**, and are not notification-eligible as new attention items. They remain searchable; the status filter includes **Recently assigned**. Their row keeps the Jira state, assignee, latest comment, original proposal comparison, provenance, and correction action. After retention ends, the issue remains available in the end-of-day history and audit journal. If it later satisfies the triage predicate again, a new lifecycle generation returns it to an active category.
+
+An escalated issue remains an active **Escalated** row after assignment because escalation bypasses `supportOnly`; it gains the assignment provenance without moving into the recent-only category.
+
 ### Latest comment boundary
 
 The browser receives only the sanitized excerpt needed for the table, not the complete raw Jira comment body. The excerpt is capped in the projection and truncated visually without losing the author or timestamp. Description and comment sanitization occurs before persistence or rendering.
@@ -157,7 +170,8 @@ Assignment is available for:
 
 - an accepted AI proposal;
 - a needs-human-review row after a human selects a rostered QE;
-- an escalated-only row after a human selects a rostered QE.
+- an escalated-only row after a human selects a rostered QE;
+- a retained recent-assignment row when a different eligible QE is deliberately selected for reassignment.
 
 Assignment is disabled for the escalated-plus-unscheduled policy exception and for closed or stale projections that no longer match Jira.
 
@@ -172,11 +186,13 @@ Clicking **Assign & comment** sends a same-origin command containing:
 - operator identity entered or selected by the local workflow;
 - a client-generated command ID used as the idempotency key.
 
-Because application authentication was explicitly removed, `operator` is an audit label supplied by the workflow, not a verified identity. The UI and reports must say **Recorded operator**, not **Authenticated user**. The server derives `proposedQePOC`, `proposalSource`, and `proposalConfidence` from the persisted decision artifact matching the submitted proposal-decision fingerprint and current issue fingerprint. A no-proposal or policy-exception artifact also has a fingerprint. The server rejects a missing or mismatched fingerprint and never trusts client-supplied proposal values for Jira comments or correctness data.
+Because application authentication was explicitly removed, `operator` is an audit label supplied by the workflow, not a verified identity. The UI and reports must say **Recorded operator**, not **Authenticated user**. For an initial assignment, the server derives `proposedQePOC`, `proposalSource`, and `proposalConfidence` from the persisted decision artifact matching the submitted proposal-decision fingerprint and current issue fingerprint. A no-proposal or policy-exception artifact also has a fingerprint. The server rejects a missing or mismatched fingerprint and never trusts client-supplied proposal values for Jira comments or correctness data.
+
+A reassignment uses `actionKind: "reassign"`, a fresh expected Jira revision, the prior completed assignment command ID, and its immutable `originProposalDecisionRef`. The server verifies the command chain and derives the original proposal from that retained artifact; it does not require the historical proposal fingerprint to equal the post-assignment issue fingerprint. All corrections for the lifecycle generation continue to evaluate correctness against that one original proposal. A reassignment cannot replace or rewrite the origin proposal artifact.
 
 ### Durable command identity and serialization
 
-Before any Jira call, the service creates a durable command record keyed by the globally unique command ID. The immutable request payload hash binds issue key, selected account ID, expected source revision, active roster-policy version, proposal-decision fingerprint, and recorded operator. Reuse of the ID with a different hash returns `409 Conflict`; reuse with the same hash resumes the existing command.
+Before any Jira call, the service creates a durable command record keyed by the globally unique command ID. The immutable request payload hash binds issue key, action kind, selected account ID, expected source revision, active roster-policy version, recorded operator, and either the initial proposal-decision fingerprint or the reassignment's prior-command/origin-proposal references. Reuse of the ID with a different hash returns `409 Conflict`; reuse with the same hash resumes the existing command.
 
 Commands acquire an exclusive per-issue lease before reconciliation or mutation. Lease acquisition uses an atomic create operation and records a fencing token, process identity, process start time, and renewable heartbeat. A live owner renews the lease; elapsed time alone never permits takeover. A new writer may normally take ownership only after the host proves the recorded process instance is dead and the command has no unresolved remote write. It must validate its fence immediately before each write. Different command IDs for the same issue therefore serialize. The command ledger is flushed to disk before each remote write.
 
@@ -202,7 +218,7 @@ For a new command, the server-side handler performs one bounded orchestration:
 8. reread Jira until the selected assignee and exactly one valid comment marker are observed or the reconciliation deadline expires;
 9. persist the terminal or uncertain state, release the lease, and publish projections from the new journal high-water mark.
 
-The normal structured comment uses marker `customer-defect-triage/assignment/v1` and records the command ID, recorded operator, prior assignee account ID, selected QE account ID, proposal identity/source/confidence derived by the server, proposal-decision fingerprint, roster-policy version, page timestamp, and a human-readable explanation. It contains no credentials or local paths. A valid normal or recovery marker must be authored by the configured Jira service account and match its durable local command payload; arbitrary lookalike comments are ignored.
+The normal structured comment uses marker `customer-defect-triage/assignment/v1` and records the command ID, action kind, recorded operator, prior assignee account ID, selected QE account ID, origin proposal identity/source/confidence derived by the server, origin proposal-decision reference, prior completed command ID when reassigned, roster-policy version, page timestamp, and a human-readable explanation. It contains no credentials or local paths. A valid normal or recovery marker must be authored by the configured Jira service account and match its durable local command payload; arbitrary lookalike comments are ignored.
 
 ### Partial failure and retry
 
@@ -226,11 +242,11 @@ The row exposes the action lifecycle rather than disappearing or silently lookin
 |---|---|
 | Request submitted | Disable selector/button and show `Assigning in Jira…`. |
 | Assignee observed, comment pending | Show the new current assignee plus `Human action pending · comment not confirmed`. |
-| Assignee and comment observed | Show a **Human assigned** provenance badge beneath the current assignee, followed by `Recorded operator: <label> · <time>`. |
+| Assignee and comment observed | Show a **Human assigned** workflow-provenance badge beneath the current assignee, followed by `Recorded operator: <label> · <time>`. |
 | Comment outcome uncertain | Show `Human assigned · audit comment unconfirmed` and the reconciliation/repair action; never show full success. |
 | Stale/conflict/failure before assignment | Keep the prior assignee and show the row-level error with **Refresh**. |
 
-Because the page has no authentication, the badge proves that the assignment came through the dashboard's human-triggered action, while the operator name remains an unverified recorded label. It must not say `Assigned by <person>` or imply authenticated attribution.
+Because the page has no authentication, **Human assigned** is a workflow-intent label: it means the service processed an assignment command designed for a human-operated dashboard. It does not prove that a human initiated the HTTP request. The operator name remains an unverified recorded label. The page must not say `Assigned by <person>` or imply authenticated attribution.
 
 The AI proposal remains visible after assignment so the outcome is explainable:
 
@@ -297,7 +313,9 @@ Each material movement row contains:
 - event time;
 - reconciliation/delivery state when incomplete.
 
-A completed dashboard assignment therefore contributes one `Tickets assigned` movement and one row whose source is `Human assigned` or `Human reassigned`. It records the selected QE, prior/current assignee, recorded operator label, proposal comparison, and Jira comment receipt. Retries, late receipts, and recovery markers update the same logical movement rather than incrementing the assignment count.
+A completed dashboard assignment or reassignment creates one movement row whose source is `Human assigned` or `Human reassigned`. It records the selected QE, prior/current assignee, recorded operator label, origin-proposal comparison, and Jira comment receipt. Retries, late receipts, and recovery markers update the same logical movement rather than creating another movement.
+
+The **Tickets assigned** card counts distinct Jira issue keys with at least one completed assignment or reassignment in the reporting window. Its detail states the number of assignment actions separately, so two valid commands for one issue produce `1 ticket · 2 assignment actions`. The movement table retains one row per completed logical command. The QE matrix attributes **Human processed** and proposal correctness once per issue to the latest confirmed `processedBy` at the end of the reporting window; earlier processors remain visible in movement history but are not double-counted in the matrix.
 
 ### QE proposal and processing matrix
 
@@ -382,7 +400,7 @@ The exact path names may follow existing server conventions, but the behavior is
 | Method | Purpose | Result |
 |---|---|---|
 | `GET /health` | Process, Jira freshness, projection revision, disk status | JSON, no Jira/model/Teams call |
-| `GET /api/triage` | Filtered live rows and four summary counts | JSON projection |
+| `GET /api/triage` | Filtered active plus retained-recent rows and four active-only summary counts | JSON projection |
 | `GET /api/summary` | Reporting-window metrics, movement rows, matrix, health | JSON projection |
 | `GET /api/journal` | Bounded/filterable audit entries | JSON projection |
 | `POST /api/issues/:key/assign` | Assign rostered QE and add structured Jira comment | `200` confirmed, `202` reconciling, `409` stale, validated 4xx, or bounded 5xx |
@@ -423,13 +441,14 @@ All interactive controls have visible focus states, semantic labels, keyboard op
 
 1. Pure classification tests cover all status-summary memberships, including escalated-plus-unscheduled suppression and cross-cutting 14-day overlap.
 2. View-model tests prove every required table field, no-comment fallback, Jira URL construction, confidence wording, human-assigned/reassigned provenance, unauthenticated operator wording, and redaction boundary.
-3. Assignment tests prove roster validation, stale-revision rejection, idempotent retries, partial-write reconciliation, no success before Jira reread, terminal-partial uncertainty, explicit recovery, and one logical completion when the original marker arrives late.
+3. Assignment tests prove roster validation, stale-revision rejection, idempotent retries, partial-write reconciliation, no success before Jira reread, terminal-partial uncertainty, explicit recovery, one logical completion when the original marker arrives late, and reassignment against the immutable origin proposal with a fresh Jira revision.
 4. Reducer tests prove processedBy precedence and correctness values `true`, `false`, and `null` using Jira account IDs.
-5. Summary tests reconcile every card/matrix count to contributing events and exclude pending outcomes from accuracy.
+5. Summary tests reconcile every card/matrix count to contributing events, count distinct assigned issue keys separately from assignment actions, attribute the matrix to the latest processor, and exclude pending outcomes from accuracy.
 6. HTTP tests cover routes, 16 KiB limit, JSON content type, same-origin mutation, no wildcard CORS, CSP/no-sniff headers, and explicit absence of an authentication requirement.
 7. Persistence tests kill/restart between each Jira mutation phase and prove journal replay yields the same safe retry state.
 8. Notification tests prove hourly Teams delta dedupe and exactly one 18:00 Asia/Shanghai summary per calendar day and channel (Teams and Feishu), including weekends, with independent retry/uncertainty state.
 9. Concurrency tests prove per-issue command serialization, same-ID payload conflict rejection, one comment under concurrent retries, writer-owned event segments, fenced projection publication, and expired-lease recovery.
+10. Retention tests prove unscheduled-only assignments leave active membership but remain in the table, are excluded from all four summaries, survive until both retention conditions pass, and return only under a new qualifying lifecycle generation.
 
 ### Browser evidence
 
