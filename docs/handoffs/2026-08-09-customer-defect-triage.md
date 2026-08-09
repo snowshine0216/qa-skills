@@ -2,17 +2,18 @@
 
 ## Goal
 
-Finish the [customer-defect-triage Wayfinder map](https://github.com/xuyin_mstr/qa-skills/issues/675), revise the staged roadmap from the resulting decisions, and hand an implementation-ready plan to staged execution. The approved page/action contract is [Customer Defect Triage Page Design](../superpowers/specs/2026-08-09-customer-defect-triage-page-design.md).
+Propagate the completed [customer-defect-triage Wayfinder map](https://github.com/xuyin_mstr/qa-skills/issues/675) into the staged roadmap, then hand an implementation-ready plan to staged execution. The user-approved and independently reviewed contract is [Customer Defect Triage Page Design](../superpowers/specs/2026-08-09-customer-defect-triage-page-design.md).
 
 ## Stage status
 
-- Current mode: **Wayfinder planning; do not implement the revised production workflow yet.**
-- Canonical map: [#675 — Revise customer defect triage ownership and notification design](https://github.com/xuyin_mstr/qa-skills/issues/675).
-- Resolved children: #676, #677, #678, #679, #680, #681, #682, #683, and #684.
-- Next and only open child: [#685 — Define trace, cost, and assignment-accuracy observability](https://github.com/xuyin_mstr/qa-skills/issues/685).
-- After #685: update the single consolidated page design, close the parent decision map, revise `README.md`, `PROGRESS.md`, and affected Stage 1/3/4/6/7 plans, then use `writing-plans` before production implementation.
+- Current mode: **Wayfinder decision map closed; next session is roadmap/plan revision. Do not implement the revised production workflow yet.**
+- Canonical map [#675](https://github.com/xuyin_mstr/qa-skills/issues/675) is closed with the complete decision and superseded-assumptions summary.
+- All children #676–#685 are closed and each is represented in the canonical specification's explicit coverage ledger.
+- Final child [#685](https://github.com/xuyin_mstr/qa-skills/issues/685) approved linked observability streams, version bundles, time/token/API-equivalent estimates, confidence/abstention/override evidence, Jira receipts, correctness/`processedBy` measurement, non-circular completeness, tiered retention, and redaction.
+- The user approved the consolidated written spec after independent review passed at commit `9638f38a`.
+- Next: use the repository plan template, obtain approval for the multi-file documentation revision, then update `README.md`, `PROGRESS.md`, and affected Stage 1/3/4/6/7 plans before invoking `writing-plans`.
 - Existing implementation: the original Stage 1 contract was completed in PR #613 and merged into this integration branch. Later decisions changed its source scope and downstream behavior, so **revised Stage 1 has not started**. No revised page, assignment action, scheduler, or notification implementation exists.
-- Sequencing confirmed by the user on 2026-08-09: walk through and close every GitHub decision ticket before hands-on revised implementation.
+- Sequencing confirmed by the user on 2026-08-09: the decision map is complete; roadmap revision and a new test-first implementation plan still precede hands-on revised implementation.
 
 ## Branch + PR
 
@@ -21,6 +22,7 @@ Finish the [customer-defect-triage Wayfinder map](https://github.com/xuyin_mstr/
 - Integration-to-`main` PR: intentionally deferred. Reuse this branch through decision closure, plan revision, and revised staged implementation; open the PR only when the revised implementation and gates are ready for `main`.
 - Stage 1 PR: [#613](https://github.com/xuyin_mstr/qa-skills/pull/613), merged into `codex/customer-defect-triage`, not `main`.
 - Approved page specification commits: `3e40ce39` through `ea78c794`; latest pre-handoff commit `ea78c794`.
+- Final Wayfinder observability and coverage commit: `9638f38a`.
 - Planning handoffs commit: `61b2357c`.
 - Narrow pre-landing hardening already committed: `728c4a66` (malformed Jira response validation, broader credential redaction for reviewed common forms, exact-HEAD/persisted-evidence gate checks).
 - Release metadata commit: `2114fcd4`; remote-history reconciliation/pushed head before this handoff update: `3a46e667`.
@@ -53,6 +55,11 @@ Finish the [customer-defect-triage Wayfinder map](https://github.com/xuyin_mstr/
 - [x] Post-action rows show **Human assigned/reassigned** workflow intent, retain the original proposal for correctness, and move unscheduled-only issues into reconciliation/recent overlays instead of disappearing when the service comment breaks `supportOnly`.
 - [x] Unauthenticated operator capture is explicit: a required self-selected **Recorded operator** from a reviewed directory, immutable server-derived snapshot, `operatorVerified: false`, and no influence on `processedBy` or correctness — evidence: commits `aea4e7d1`, `ea78c794`, independent review approved.
 - [x] Notifications run hourly on material deltas; the 18:00 Asia/Shanghai summary runs daily including weekends on Teams and Feishu with per-channel delivery/inclusion receipts — evidence: issue #684 closed.
+- [x] Observability uses independent linked trace/cost/domain/report streams; versioned model/prompt/rule/budget/calibration evidence; queued/execution/resume/total time; measured token classes and class-aware API-equivalent estimates; append-only decisions, overrides, Jira receipts, and `processedBy`; non-circular completeness; 90-day/400-day/24-month retention; and allowlist-first redaction — evidence: issue #685 comment `5229740590`, closed; spec commit `9638f38a`.
+- [x] The complete written spec was approved by the user and passed an independent review loop after eight findings were corrected — evidence: commit `9638f38a`; reviewer final verdict `Approved`.
+- [x] Every child #676–#685 is closed and represented in the canonical spec coverage ledger — evidence: live `gh issue view` state audit and spec lines under **Wayfinder decision coverage**.
+- [x] Parent #675 is closed with a ten-child coverage summary, ten superseded assumptions, rollout-input boundaries, and explicit implementation deferral — evidence: issue comment `5229743418`.
+- [x] Final Wayfinder closure changed only the canonical spec and this handoff; production code, the stale Stage 1 source configuration, and old stage plans were not changed.
 - [x] GitHub Wayfinder comments record the assignment-policy reversal, prototype decision, recent-assignment behavior, and recorded-operator contract — evidence: comments on issues #675 and #683.
 - [x] Ship review hardened the inherited Stage 1 baseline without implementing the revised product design: malformed HTTP-200 Jira payloads now fail closed, reviewed common secret forms are redacted, and gates require current-HEAD evidence that still exists on disk — evidence: commit `728c4a66`; focused 73/73, full 19,229 Vitest tests plus isolation/153 Bats/cleanup, and pre-push 2,478/2,478 all green.
 
@@ -60,8 +67,8 @@ Finish the [customer-defect-triage Wayfinder map](https://github.com/xuyin_mstr/
 
 - GitHub children #676–#685 are decision records, not one-design-file-per-ticket implementation units.
 - Their approved answers converge into the one canonical specification: `docs/superpowers/specs/2026-08-09-customer-defect-triage-page-design.md`.
-- After the decision map closes, that specification is propagated into the roadmap plus the affected Stage 1/3/4/6/7 plan files.
-- Only then does `writing-plans` produce the test-first implementation plan. Implementation does not begin merely because one child ticket closes.
+- The closed decision map is now ready to be propagated into the roadmap plus the affected Stage 1/3/4/6/7 plan files.
+- Only after that reviewed revision does `writing-plans` produce the test-first implementation plan. Implementation does not begin merely because the decision map is closed.
 
 ## Stage 1 interpretation
 
@@ -72,11 +79,12 @@ Finish the [customer-defect-triage Wayfinder map](https://github.com/xuyin_mstr/
 
 ## Remaining (ordered)
 
-- [ ] **Next session — final decision ticket:** claim and resolve [#685](https://github.com/xuyin_mstr/qa-skills/issues/685): define trace/cost/model/prompt/rule versions, confidence/abstention/override evidence, Jira receipts, accuracy, completeness, retention, and redaction.
-- [ ] Update the single canonical page specification with #685's approved observability contract; do not create a separate design file merely because #685 is a separate ticket.
-- [ ] Close parent [#675](https://github.com/xuyin_mstr/qa-skills/issues/675) with a decision-complete summary, confirmation that #676–#685 are represented in the canonical spec, and an explicit list of superseded assumptions.
-- [ ] **Planning session after ticket closure:** refresh `docs/design/customer-defect-triage/README.md`, `PROGRESS.md`, Stage 1, Stage 3, Stage 4, Stage 6, and Stage 7 so they match all closed decisions.
-- [ ] Obtain final human review of the consolidated written spec, then invoke `writing-plans` to create the test-first implementation plan.
+- [ ] **Next session — plan revision:** read this handoff and the canonical specification completely, then use `/Users/xuyin/.agents/templates/plan-template.md` because the revision touches more than two files. Include **Decisions likely to change** and obtain approval before edits.
+- [ ] Refresh `docs/design/customer-defect-triage/README.md`, `PROGRESS.md`, Stage 1, Stage 3, Stage 4, Stage 6, and Stage 7 so they match every closed #676–#685 decision. Do not create one plan per ticket.
+- [ ] Explicitly remove or replace the superseded hosted-API, authenticated-page, proposal-only, six-project, business-hours, notification-card, ground-truth, and observability assumptions while preserving still-valid Stage 1 v1 evidence as historical baseline.
+- [ ] Make entry/exit gates, automated checks, eyeball checks, coverage maps, migration/rebuild steps, and stage sequencing consistent with the canonical spec. Keep Stage 2 and Stage 5 unchanged unless the approved revision plan demonstrates a dependency.
+- [ ] Resolve or schedule the three fail-closed rollout inputs: support-actor allowlist account, eligible assignee/operator directory versions, and `Case Status` semantic confirmation.
+- [ ] Obtain review of the revised roadmap and stage plans, then invoke `writing-plans` to create the new test-first implementation plan. Do not start implementation merely because the documentation revision is complete.
 - [ ] Reconcile the dangling Stage 1/2 follow-up chain before production implementation resumes.
 - [ ] **Implementation stage only after plan approval:** revise `skills/customer-defect-triage/config/jira-source.json` to exactly `BCFR`, `BCED`, `BCDA`, `BCVE`, `BCIN`; implement the escalated-or-untouched-unscheduled predicate, required projection fields, and the approved overlap policy.
 - [ ] During revised Stage 1 implementation, address deferred hardening: additional credential forms/residual-secret scan, stable Jira snapshot bracketing, bounded hydration with `Retry-After`, atomic generation publication, and local-data migration/rebuild behavior.
@@ -91,10 +99,10 @@ Finish the [customer-defect-triage Wayfinder map](https://github.com/xuyin_mstr/
 - The original model adapter assumed a hosted API. The approved design uses only authenticated outer Codex/Claude orchestration with spawn-manifest/resume artifacts.
 - The original notification design centered on lifecycle cards. The approved design is hourly delta-only plus a daily Teams-and-Feishu operational summary, including weekends and post-18:00 carry-forward.
 - The approved table keeps recently assigned unscheduled-only rows outside active counts for at least 24 hours and until both channel summaries include the action; this prevents an assignment comment from making the row vanish immediately.
+- The original observability concept did not define independent completeness, class-aware token estimates, decision-version cohorts, or retention/redaction horizons. The approved contract uses linked independent streams and explicit 90-day/400-day/24-month retention with unresolved-evidence holds.
 
 ## Awaiting human confirmation
 
-- Final written-spec review before `writing-plans`; the user approved the visual direction and each later behavior adjustment, but has not yet given the final document-level `approved` response.
 - Approve the exact active Jira Integration account ID for the `supportActorAccountIds` allowlist before the untouched-unscheduled predicate becomes production-binding.
 - Approve the versioned eligible-assignee subset and operator directory from the 12 researched identities, including Lingping's manager status, Shuang's availability, and team/domain routing for the five additions.
 - Confirm whether Jira `Case Status` (`customfield_10128`) is the intended ServiceNow-status field.
@@ -108,7 +116,7 @@ Finish the [customer-defect-triage Wayfinder map](https://github.com/xuyin_mstr/
 
 ## Gotchas & landmines
 
-- Do not implement revised production behavior while #685 or parent #675 remains open.
+- #675 and #676–#685 are closed. Do not reopen ticket-by-ticket design or create per-ticket design files; revise the roadmap from the one canonical specification.
 - Do not interpret the presence of Stage 1 code in a branch-to-`main` diff as new work from the specification session; it is inherited from PR #613, whose base was this integration branch.
 - `skills/customer-defect-triage/config/jira-source.json` still names `BI-Engine CTC`; this is stale by decision, not an accidental omission.
 - `supportOnly` means at least one comment and every author account ID is approved support. The service-authored assignment comment makes an unscheduled-only issue leave source membership; the retained overlay is load-bearing.
@@ -117,9 +125,10 @@ Finish the [customer-defect-triage Wayfinder map](https://github.com/xuyin_mstr/
 - `Human assigned` is workflow intent, not verified identity. Always say **Recorded operator** and persist `operatorVerified: false`.
 - Jira assignment and comment are separate writes. Never report success before reread; uncertain comment creation is at-most-once and uses the reviewed terminal-partial/recovery state machine.
 - Same-command retries retain the immutable original operator snapshot even if the directory changes. Recovery records original and repair operators separately.
-- Recent-assignment and daily-summary counts distinguish distinct tickets from assignment actions; correctness and matrix attribution use the latest confirmed `processedBy`.
+- Recent-assignment and daily-summary counts distinguish distinct tickets from assignment actions. **Human processed** uses the latest confirmed `processedBy` once per issue, while correctness is keyed separately by `(issueKey, lifecycleGeneration, originProposalDecisionId)` so multiple generations are not collapsed.
 - Model confidence must be calibrated. Raw scores never become probability labels.
 - Production code must preserve the repository's orchestrator-only rule; no skill-internal Codex/Claude subprocess and no hosted API fallback.
+- Time/token cost reports must keep measured usage, class-aware API-equivalent estimates, and authoritative billed amounts separate; missing token-class semantics produce `null`, never a guessed estimate.
 - Never persist unsanitized Jira descriptions/comments, credentials, or customer/case identifiers into trace, research, or browser artifacts.
 - Stage gates live below `QA_SKILLS_HOME` outside Git; source-schema changes invalidate prior Stage 1 evidence.
 - The historical Stage 1 green gate is not reusable after code/schema commits. Exact-HEAD evidence and E1 approval must be regenerated during revised implementation, not during the decision-ticket session.
@@ -128,15 +137,20 @@ Finish the [customer-defect-triage Wayfinder map](https://github.com/xuyin_mstr/
 
 ## Next command to run
 
-Read this handoff completely, then work only on the final Wayfinder child. Do not edit production code or the old stage plans until #685 and parent #675 are closed:
+Read this handoff and the canonical specification completely, then prepare the multi-file roadmap-revision plan before editing:
 
 ```bash
-gh issue edit 685 --repo xuyin_mstr/qa-skills --add-assignee xuyin_mstr
-gh issue view 685 --repo xuyin_mstr/qa-skills --comments
+git status --short --branch
+git log -3 --oneline --decorate
+sed -n '1,260p' /Users/xuyin/.agents/templates/plan-template.md
 ```
 
 ## Paste-ready next-session prompt
 
 ```text
-Continue customer-defect-triage Wayfinder planning on the existing integration branch from /Users/xuyin/.codex/worktrees/customer-defect-triage/qa-skills/docs/handoffs/2026-08-09-customer-defect-triage.md. Read the handoff completely first. Work only on GitHub issue #685, the final child of #675: define and obtain approval for trace/cost/model/prompt/rule versioning, confidence and abstention evidence, Jira mutation receipts, proposal correctness and processedBy measurement, completeness, retention, and redaction. Record the approved decision in #685 and update the single canonical spec at docs/superpowers/specs/2026-08-09-customer-defect-triage-page-design.md; do not create one design file per ticket. After #685 is resolved, verify that #676–#685 are all represented in the canonical spec, summarize superseded assumptions, and close parent #675. Do not change production code, the stale Stage 1 source config, or old stage plans in this session. End with an updated handoff and a prompt for the following plan-revision session.
+Continue customer-defect-triage roadmap revision on the existing `codex/customer-defect-triage` integration branch from `/Users/xuyin/.codex/worktrees/customer-defect-triage/qa-skills/docs/handoffs/2026-08-09-customer-defect-triage.md`. Read that handoff and the canonical spec at `docs/superpowers/specs/2026-08-09-customer-defect-triage-page-design.md` completely before acting. Wayfinder parent #675 and children #676–#685 are closed; do not reopen ticket-by-ticket design or create one design file per ticket.
+
+This session is documentation planning/revision only. First use `/Users/xuyin/.agents/templates/plan-template.md` to propose the multi-file revision plan, include `Decisions likely to change`, and obtain approval before editing. Then revise exactly `docs/design/customer-defect-triage/README.md`, `PROGRESS.md`, Stage 1, Stage 3, Stage 4, Stage 6, and Stage 7 so their contracts, stage order, gates, automated/eyeball verification, and coverage maps match the canonical #676–#685 decisions. Explicitly retire the old six-project, unscheduled-only, proposal-only/no-reassignment, hosted-model API, authenticated-page, business-hours notification, sparse-QA-Owner ground-truth, and weak observability assumptions. Keep Stage 2 and Stage 5 unchanged unless the approved plan proves a dependency.
+
+Do not change production code, `skills/customer-defect-triage/config/jira-source.json`, or runtime behavior in this session. Preserve Stage 1 v1 as historical baseline while making the revised Stage 1 contract visibly pending. Resolve or explicitly schedule the remaining fail-closed rollout inputs (support-actor allowlist account, eligible assignee/operator directory versions, and `Case Status` semantic confirmation). Verify every #676–#685 decision is represented across the revised roadmap, run documentation checks, obtain review, commit the plan revision, and update this handoff. End with a paste-ready prompt for the subsequent `writing-plans` test-first implementation-plan session; do not start implementation.
 ```
