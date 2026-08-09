@@ -1,9 +1,14 @@
 # Customer Defect Triage Page Design
 
-**Date:** 2026-08-09  
-**Status:** Approved through the table-first browser prototype  
-**Wayfinder:** [#675](https://github.com/xuyin_mstr/qa-skills/issues/675)  
+**Date:** 2026-08-09
+
+**Status:** Approved through the final Wayfinder observability decision
+
+**Wayfinder:** [#675](https://github.com/xuyin_mstr/qa-skills/issues/675)
+
 **Prototype decision:** [#683](https://github.com/xuyin_mstr/qa-skills/issues/683)
+
+**Observability decision:** [#685](https://github.com/xuyin_mstr/qa-skills/issues/685)
 
 ## Purpose
 
@@ -47,6 +52,7 @@ Jira account IDs, never display names, determine identity equality.
 - Escalated open defects.
 - Open untouched defects whose release is `Unscheduled` and whose comment history satisfies the approved support-only predicate.
 - AI proposals, confidence gating, human review, assignment, Jira comment writeback, reread reconciliation, and correctness evaluation.
+- Versioned run, model, prompt, rule, confidence, cost, mutation, completeness, retention, and redaction evidence.
 - Cross-cutting no-progress detection at 14 elapsed calendar days.
 - Jira links, filtering, responsive layouts, an end-of-day story, and an append-only audit journal.
 - Hourly operation, 24 hours a day and seven days a week.
@@ -102,6 +108,40 @@ in triage := customer defect AND (escalated OR (unscheduled AND supportOnly))
 
 `open` therefore means `status.statusCategory.key != "done"`, not a display-name allowlist. A zero-comment defect does not satisfy `supportOnly`. Escalation bypasses `supportOnly`. The approved support identity is configured by Jira account ID; an empty, ambiguous, or inactive allowlist fails the unscheduled branch closed. Tests use sanitized fixtures for every predicate branch and startup rejects a field catalog mismatch.
 
+### Jira source record contract
+
+The versioned source contract uses stable field IDs for logic and catalog names only for startup validation. It is grounded by the sanitized read-only research artifact at [`fcb5bf13:docs/research/customer-defect-jira-contracts.md`](https://github.com/xuyin_mstr/qa-skills/blob/fcb5bf13d01d9a1ba41ef10f9b196d77b19304ea/docs/research/customer-defect-jira-contracts.md).
+
+| Domain value | Catalog name | Field ID | Required normalized shape |
+|---|---|---|---|
+| Project | Project | `project` | `{id, key, name, projectTypeKey}` |
+| Jira assignee | Assignee | `assignee` | User object or `null`; account ID is identity and display name is presentation only |
+| Affected customers | Affected Customers | `customfield_10355` | ADF document or `null`; sanitize before model or disk use |
+| Priority | Priority | `priority` | `{id, name}` plus bounded presentation metadata |
+| ServiceNow case | ServiceNow Case | `customfield_10454` | ADF document or `null`; case identifiers are sensitive |
+| ServiceNow-status candidate | Case Status | `customfield_10128` | Single-select `{id, value}` or `null`; do not label it ServiceNow status until the pending semantic approval is recorded |
+| Release | Release | `customfield_10422` | Version object or `null`; preserve `id`, `name`, `released`, and `archived` |
+| Latest status | Latest Status | `customfield_10050` | ADF document or `null`; sanitize before persistence |
+| Jira status | Status | `status` | `{id, name, statusCategory}`; lifecycle logic uses `statusCategory.key` |
+| Escalation | Executive Escalation | `customfield_10126` | Single-select `{id, value}` or `null`; escalated means `value === "Yes"` |
+
+The broad Jira query is intentionally wider than final triage because JQL cannot prove comment-author provenance:
+
+```jql
+issuetype = Defect
+AND statusCategory != Done
+AND cf[10355] IS NOT EMPTY
+AND project IN (BCFR, BCED, BCDA, BCVE, BCIN)
+AND (
+  cf[10126] = "Yes"
+  OR cf[10422] = "Unscheduled"
+  OR cf[10422] IS EMPTY
+)
+ORDER BY updated ASC, key ASC
+```
+
+The pure `supportOnly` reduction is applied only after every comment page is hydrated. `BCEN` and `BHDE` are intentionally absent from this revised query. The runtime contract stores its own version and field-catalog validation evidence; the point-in-time counts in the research artifact are reconciliation evidence, not production thresholds.
+
 ### Status summaries
 
 The top strip contains exactly four summaries:
@@ -139,7 +179,7 @@ Every visible row contains:
 | Latest comment | Latest sanitized comment excerpt, author display name, and timestamp; otherwise `No comments yet` plus creation date. |
 | Last update | Jira `updated` timestamp rendered in the viewer's locale with an exact timestamp available to assistive text or hover. |
 | AI proposal | Rostered QE display name and calibrated confidence, or an explicit no-proposal reason. |
-| Action | Roster-constrained QE selector and **Assign & comment** button when policy permits. |
+| Action | Roster-constrained QE selector, conditional structured override-reason selector, and **Assign & comment** button when policy permits. |
 
 The default sort is priority descending, then oldest meaningful progress, then Jira key. The UI must visually distinguish escalated, accepted-proposal, needs-human-review, and no-progress states without relying on color alone.
 
@@ -198,7 +238,9 @@ Recorded operator names appear in browser end-of-day detail, the audit journal, 
 
 ### Eligibility
 
-The 12 user-supplied identities are a researched candidate universe, not automatically an assignment roster. A reviewed, versioned roster policy separately records each account's `eligible` flag, effective interval, team/domain, manager restriction, and availability restriction. The selector and proposal engine contain only candidates eligible for the issue under the active policy version. The server revalidates the submitted account ID and policy version; browser options are not a security boundary. The workflow fails closed until the roster policy is explicitly approved, so an active Jira account alone never proves assignability.
+The 12 user-supplied identities are a researched candidate universe, not automatically an assignment roster: `yaolli`, `xuyin`, `pchen`, `sxiong`, `lizhu`, `shuanwang`, `xuezhang`, `bxu`, `yatong`, `yihu`, `miyan`, and `bizhu`. Their exact active Jira identities and mapping caveats are grounded by [`ec9ac8ec:docs/research/customer-defect-qe-history.md`](https://github.com/xuyin_mstr/qa-skills/blob/ec9ac8ec660de17cfac3455635e16e3ff577aa6b/docs/research/customer-defect-qe-history.md). The runtime roster registry records a content-derived version and each approved Jira account ID; the canonical page spec does not duplicate those opaque IDs.
+
+A reviewed, versioned roster policy separately records each account's `eligible` flag, effective interval, team/domain, manager restriction, and availability restriction. The selector and proposal engine contain only candidates eligible for the issue under the active policy version. The server revalidates the submitted account ID and policy version; browser options are not a security boundary. The workflow fails closed until the roster policy is explicitly approved, so an active Jira account alone never proves assignability.
 
 Assignment is available for:
 
@@ -217,16 +259,19 @@ Clicking **Assign & comment** sends a same-origin command containing:
 - selected QE Jira account ID;
 - expected source revision or Jira `updated` value;
 - the proposal-decision fingerprint rendered by the page, including for a no-proposal decision;
+- `overrideReason` when the selected QE differs from the accepted origin proposal; otherwise `null`;
 - recorded operator Jira account ID and operator-directory version selected by the local workflow;
 - a client-generated command ID used as the idempotency key.
 
 Because application authentication was explicitly removed, the operator selection is audit metadata, not a verified identity. For a new command, the server validates the account ID and directory version, derives and freezes the operator snapshot, and rejects an absent/ineligible selection. A resume validates the immutable command binding rather than current directory eligibility. For an initial assignment, the server derives `proposedQePOC`, `proposalSource`, and `proposalConfidence` from the persisted decision artifact matching the submitted proposal-decision fingerprint and current issue fingerprint. A no-proposal or policy-exception artifact also has a fingerprint. The server rejects a missing or mismatched fingerprint and never trusts client-supplied proposal or operator display values for Jira comments or correctness data.
 
-A reassignment uses `actionKind: "reassign"`, a fresh expected Jira revision, the prior completed assignment command ID, and its immutable `originProposalDecisionRef`. The server verifies the command chain and derives the original proposal from that retained artifact; it does not require the historical proposal fingerprint to equal the post-assignment issue fingerprint. All corrections for the lifecycle generation continue to evaluate correctness against that one original proposal. A reassignment cannot replace or rewrite the origin proposal artifact.
+When the selected QE differs from an accepted origin proposal, the page requires one of `domain_mismatch`, `availability`, `capacity`, `incorrect_team`, or `other` before enabling the command. The server independently derives whether the command is an override and enforces the enum. A matching selection or a human selection with no accepted proposal must submit `overrideReason: null`; a non-null reason in either case is invalid. V1 has no free-text override field.
+
+A reassignment uses `actionKind: "reassign"`, a fresh expected Jira revision, the prior completed assignment command ID, its immutable `originProposalDecisionRef`, and the same conditional override-reason rule against that origin proposal. The server verifies the command chain and derives the original proposal from that retained artifact; it does not require the historical proposal fingerprint to equal the post-assignment issue fingerprint. All corrections for the lifecycle generation continue to evaluate correctness against that one original proposal. A reassignment cannot replace or rewrite the origin proposal artifact.
 
 ### Durable command identity and serialization
 
-Before any Jira call, the service creates a durable command record keyed by the globally unique command ID. The immutable request payload hash binds issue key, action kind, selected account ID, expected source revision, active roster-policy version, recorded operator account ID/operator-directory version, and either the initial proposal-decision fingerprint or the reassignment's prior-command/origin-proposal references. Reuse of the ID with a different hash returns `409 Conflict`; reuse with the same hash resumes the existing command.
+Before any Jira call, the service creates a durable command record keyed by the globally unique command ID. The immutable request payload hash binds issue key, action kind, selected account ID, expected source revision, active roster-policy version, recorded operator account ID/operator-directory version, normalized `overrideReason`, and either the initial proposal-decision fingerprint or the reassignment's prior-command/origin-proposal references. Reuse of the ID with a different hash returns `409 Conflict`; reuse with the same hash resumes the existing command.
 
 Commands acquire an exclusive per-issue lease before reconciliation or mutation. Lease acquisition uses an atomic create operation and records a fencing token, process identity, process start time, and renewable heartbeat. A live owner renews the lease; elapsed time alone never permits takeover. A new writer may normally take ownership only after the host proves the recorded process instance is dead and the command has no unresolved remote write. It must validate its fence immediately before each write. Different command IDs for the same issue therefore serialize. The command ledger is flushed to disk before each remote write.
 
@@ -252,7 +297,7 @@ For a new command, the server-side handler performs one bounded orchestration:
 8. reread Jira until the selected assignee and exactly one valid comment marker are observed or the reconciliation deadline expires;
 9. persist the terminal or uncertain state, release the lease, and publish projections from the new journal high-water mark.
 
-The normal structured comment uses marker `customer-defect-triage/assignment/v1` and records the command ID, action kind, recorded operator, prior assignee account ID, selected QE account ID, origin proposal identity/source/confidence derived by the server, origin proposal-decision reference, prior completed command ID when reassigned, roster-policy version, page timestamp, and a human-readable explanation. It contains no credentials or local paths. A valid normal or recovery marker must be authored by the configured Jira service account and match its durable local command payload; arbitrary lookalike comments are ignored.
+The normal structured comment uses marker `customer-defect-triage/assignment/v1` and records the command ID, action kind, recorded operator, prior assignee account ID, selected QE account ID, origin proposal identity/source/confidence derived by the server, normalized override reason or `human_selected_no_proposal`, origin proposal-decision reference, prior completed command ID when reassigned, roster-policy version, page timestamp, and a human-readable explanation. It contains no credentials or local paths. A valid normal or recovery marker must be authored by the configured Jira service account and match its durable local command payload; arbitrary lookalike comments are ignored.
 
 ### Partial failure and retry
 
@@ -319,6 +364,189 @@ After an approved page assignment is reread from Jira, the rostered assignee is 
 
 Reviewed proposal/outcome records feed offline, versioned improvement of deterministic rules, prompts, calibration, and ranking. Production never self-trains from an unreviewed event.
 
+## Observability, audit, and improvement contract
+
+### Linked independent evidence streams
+
+The workflow uses linked, independently written evidence streams rather than one universal audit log:
+
+- `trace.jsonl` records invocation, stage, step, declared input/output, model-dispatch/resume, and gate evidence using the shared repository trace contract;
+- `cost_events.jsonl` independently records lifecycle and resource measurements and remains the completeness gate's execution oracle;
+- writer-owned domain journals record proposal decisions, `processedBy` measurements, human overrides, Jira commands and receipts, delivery evidence, and retention actions;
+- immutable run reports join the streams and state the exact journal high-water marks used to build each projection and metric.
+
+The common join identifiers are `runId`, `modelCallId`, `proposalDecisionId`, `issueFingerprint`, `lifecycleGeneration`, `commandId`, and `versionBundleId`. Every durable record has a schema version, checksum, writer identity, and timestamp. A missing stream cannot be inferred from another stream, and no report treats the trace as evidence that the trace itself was complete.
+
+### Version bundle
+
+Every run and proposal decision references an immutable version bundle containing:
+
+```json
+{
+  "codeRevision": "git-commit",
+  "phaseManifestVersion": "version-id",
+  "traceContractVersion": "version-id-or-content-hash",
+  "costEventContractVersion": "version-id-or-content-hash",
+  "domainJournalContractVersions": { "journal-name": "version-id-or-content-hash" },
+  "runReportSchemaVersion": "version-id",
+  "sourcePolicyVersion": "version-id",
+  "classificationRuleVersion": "version-id",
+  "deterministicAssignmentRuleVersion": "version-id",
+  "rosterPolicyVersion": "version-id",
+  "operatorDirectoryVersion": "version-id",
+  "promptTemplate": { "id": "template-id", "sha256": "sha256" },
+  "outputSchemaVersion": "version-id",
+  "modelPolicy": {
+    "version": "version-id",
+    "provider": "codex",
+    "requestedModel": "gpt-5.6-terra",
+    "observedModel": "model-reported-or-null",
+    "reasoningLevel": "medium"
+  },
+  "calibrationDatasetVersion": "version-id",
+  "confidenceTransformVersion": "version-id",
+  "thresholdPolicyVersion": "version-id",
+  "budgetPolicyVersion": "version-id",
+  "groundTruthReducerVersion": "version-id",
+  "redactionProfileVersion": "version-id",
+  "rateCardVersion": "version-id"
+}
+```
+
+The canonical bytes are hashed to produce `versionBundleId`; individual records may reference that ID rather than duplicate the bundle. Requested and observed model identity are never collapsed. A behavior-affecting provider, model, reasoning, prompt, output-schema, rule, calibration, threshold, or budget change creates a new evaluation cohort. Trace/cost/journal/report contract versions remain bound to every record even when their change is representational rather than behavioral. Codex and Claude Code remain separately versioned and calibrated, with no automatic cross-provider fallback.
+
+### Time, token, and estimated cost evidence
+
+Each dispatch attempt records:
+
+- `queuedMs` from manifest publication to outer-orchestrator dispatch;
+- `executionElapsedMs` from dispatch to model receipt when observable;
+- `resumeElapsedMs` from receipt to successful workflow resume;
+- `totalElapsedMs` across the complete classification boundary;
+- measured `inputTokens`, `cachedInputTokens`, `outputTokens`, and `reasoningTokens` when the execution receipt reports them;
+- `tokenMeasurementSource`, with an explicit unmeasurable reason instead of an invented zero;
+- `estimatedInputCostUsd`, `estimatedOutputCostUsd`, and `estimatedApiEquivalentUsd` only when the required measured token classes and a matching rate card exist;
+- rate-card provider/model/version, currency, effective date, and calculation timestamp;
+- `billedCostUsd`, which remains `null` unless an authoritative billed amount exists.
+
+The versioned rate card declares `tokensPerUnit`, non-cached input, cached-input, output, and separately billed reasoning rates plus `inputTokenSemantics` and `reasoningTokenSemantics`. When the provider receipt defines cached input as a subset of total input:
+
+```text
+uncachedInputTokens := inputTokens - cachedInputTokens
+estimatedInputCostUsd :=
+  (uncachedInputTokens * inputUsdPerUnit
+   + cachedInputTokens * cachedInputUsdPerUnit) / tokensPerUnit
+
+estimatedOutputCostUsd :=
+  (outputTokens * outputUsdPerUnit
+   + separatelyBillableReasoningTokens * reasoningUsdPerUnit) / tokensPerUnit
+
+estimatedApiEquivalentUsd := estimatedInputCostUsd + estimatedOutputCostUsd
+```
+
+`separatelyBillableReasoningTokens` is zero when the provider contract says reasoning is already included in `outputTokens`; it equals the reported reasoning count only when the provider and rate card both define a separate class. Missing class semantics, missing required counts/rates, negative normalized counts, or a provider/model mismatch makes the affected estimate `null` with a reason. The workflow never guesses a discount or double-counts cached/reasoning tokens.
+
+Retries are separate attempts with separate time, token, and estimate records. Reports also total them per logical proposal decision, run, day, and month. Measured usage, API-equivalent estimates, authoritative billed amounts, and unavailable values remain visibly distinct. Subscription-backed execution is never presented as per-request API spend.
+
+Sanitized prompt inputs and validated structured model outputs are detailed 90-day artifacts. Longer-lived proposal records retain hashes, the version bundle, and the resulting decision rather than prompt or Jira text.
+
+### Versioned execution budgets
+
+The approved production budget policy is:
+
+| Limit | Contract |
+|---|---|
+| Approximate prompt ceiling | 12,000 tokens before dispatch |
+| Structured response ceiling | 2,000 tokens |
+| Attempts | One initial dispatch plus at most one transient-failure retry per material issue fingerprint and version bundle |
+| Timeout | 120 seconds per attempt and 250 seconds total across the logical classification |
+| Classification caps | 25 per run, 100 per Asia/Shanghai calendar day, and 2,000 per Asia/Shanghai calendar month |
+| Historical backfill/training | Separate explicitly launched budget and counters; never consumes or borrows the production caps |
+
+One logical classification reserves one run/day/month slot before its first dispatch. Its one permitted retry does not consume another classification slot, but it has a separate attempt, time, and token/cost record. A reused decision for the same issue fingerprint and version bundle consumes no new slot. Failed or abandoned reservations are not silently returned; reconciliation must either associate them with the durable decision or record a terminal budget-accounting failure. Crossing any prompt, response, attempt, timeout, run, day, or month boundary produces `human_review_required` with the exact limit reason. Boundary checks and counters are deterministic, versioned, and persisted before dispatch.
+
+### Proposal, confidence, abstention, and override evidence
+
+Every proposal-applicable material issue fingerprint produces exactly one terminal proposal-decision record for a version bundle. A policy-version change may produce a new decision even when the Jira fingerprint is unchanged; an unchanged fingerprint and version bundle reuses the existing decision.
+
+The record contains the issue key, lifecycle generation, sanitized evidence references and hashes, deterministic rule results, ranked eligible candidate account IDs and raw ranking scores, calibrated confidence, the `0.90` threshold comparison, accepted-set lower-bound evidence, and terminal disposition. Raw ranking scores are never labeled as calibrated probabilities.
+
+Terminal abstention reasons are enumerated, including deterministic conflict, below threshold, invalid structured output, non-roster output, missing evidence, provider/model mismatch, timeout, transient failure exhausted, and run/day/month budget exhaustion. The escalated-plus-unscheduled exception remains a separate non-applicable disposition rather than an abstention.
+
+When a completed human command selects a QE different from an accepted proposal, it links the immutable origin proposal and records one required structured override reason: `domain_mismatch`, `availability`, `capacity`, `incorrect_team`, or `other`. V1 does not require or persist a free-text override explanation. A human selection when no accepted proposal exists is recorded as `human_selected_no_proposal`, not as an override. The immutable recorded-operator snapshot remains attribution evidence only and does not establish the override's truth.
+
+### Jira mutation receipts
+
+Every assignment, reassignment, and repair command owns append-only receipts linked to its command and origin proposal. Receipts record:
+
+- immutable request hash, action kind, attempt, fence, and timing;
+- pre-write Jira revision and observed assignee/comment state;
+- assignee-write started/definitive/uncertain status and selected versus observed account IDs;
+- comment-write started/definitive/uncertain status, marker, payload hash, observed Jira comment ID, and service-author account ID;
+- bounded Jira status metadata, reread revisions, reconciliation attempts, recovery linkage, and late-original evidence;
+- terminal state and the exact evidence that permits or forbids another write.
+
+Receipts never contain raw HTTP headers, credentials, auth tokens, or Jira response bodies. A request acceptance or HTTP success alone is not a completion receipt. The command becomes complete only after Jira reread confirms the selected assignee and the valid normal or linked recovery marker under the approved partial-write state machine.
+
+### `processedBy` and proposal-correctness measurement
+
+Every ground-truth reduction appends an as-of `processedBy` measurement rather than rewriting a prior one. It contains the issue key, lifecycle generation, account ID or `null`, reducer and roster-policy versions, evidence references, precedence used, decision timestamp, and one of `decided`, `pending`, `conflict`, or `ineligible`. A later Jira correction appends a new measurement and reports identify the as-of cutoff they use.
+
+For one accepted origin proposal within a lifecycle generation:
+
+```text
+proposalCorrectness :=
+  true   when processedBy is decided and account IDs match
+  false  when processedBy is decided and account IDs differ
+  null   while processedBy is pending, conflicted, or ineligible
+```
+
+Abstained, policy-exception, and human-selected-with-no-proposal cases are not part of the correctness denominator. Reports publish these explicit measurements:
+
+- `proposalAccuracy = correct accepted proposals / correctness-decided accepted proposals`;
+- `pendingCorrectnessCount = accepted proposals without a decided processedBy`;
+- `acceptedProposalCoverage = accepted decisions / proposal-applicable terminal decisions`;
+- `abstentionRate = human-review-required decisions / proposal-applicable terminal decisions`;
+- `overrideRate = completed commands that changed an accepted proposal / completed commands with an accepted proposal`;
+- `assignmentProcessorCoverage = completed logical assignment commands with decided processedBy / completed logical assignment commands`;
+- empirical correctness and the one-sided 95% lower precision bound by calibrated confidence band.
+
+A zero denominator produces `null`, never zero percent. Metrics expose sample size and are grouped by version bundle, provider/model, project, team, confidence band, and evaluation cohort. Materially different version bundles are never silently pooled. Headline accuracy excludes incomplete runs and reports pending/conflict counts beside the decided denominator.
+
+### Non-circular completeness gate
+
+A finished run passes observability completeness only when an independent gate reconciles the fixed phase manifest and `cost_events.jsonl` against the trace and domain journals. It verifies:
+
+1. every started phase has a terminal lifecycle record;
+2. every declared artifact exists and matches its recorded hash;
+3. every model dispatch has a manifest, receipt or explicit terminal failure, validated-output status, and time/token evidence or an explicit unmeasurable reason;
+4. every proposal-applicable material fingerprint has one terminal proposal or abstention decision;
+5. every Jira mutation has durable phase receipts and a reconciled terminal or uncertain state;
+6. every published projection and report identifies exact journal high-water marks.
+
+The gate never derives expectations from `trace.jsonl`. An in-progress run is `not_yet_evaluated`, not failed. Abandoned and finalized runs are evaluable. An incomplete run cannot contribute to headline accuracy/calibration metrics or replace the last-known-good projection; its missing evidence appears as degraded operational health.
+
+### Retention and deletion evidence
+
+Retention is tiered from the time an artifact becomes eligible:
+
+| Artifact class | Retention |
+|---|---|
+| Sanitized detailed trace/cost events, prompt inputs, and structured model outputs | 90 days |
+| Proposal/outcome records, human overrides, `processedBy` revisions, Jira receipts, and linked audit evidence | 400 days after lifecycle closure |
+| Aggregate reports, version registries, calibration summaries, and deletion manifests | 24 months |
+| Unresolved commands, uncertain writes, open lifecycle evidence, and active investigation holds | Until resolved; no time-based deletion |
+
+Policy-driven deletion writes an append-only manifest containing artifact class, eligible date range, counts, and hashes, never deleted content. A hold or unresolved receipt wins over the normal horizon. Disk pressure raises degraded health and may stop new unsafe work, but cannot silently shorten retention or delete the evidence required to reconcile a remote write.
+
+### Redaction boundary
+
+Redaction is allowlist-first, recursive, and applied before persistence. Trace, cost, and evaluation artifacts contain only required Jira keys, stable account IDs where equality or linkage requires them, hashes, counts, enums, timestamps, versions, and measurements. They exclude raw descriptions/comments, affected-customer names, ServiceNow case identifiers, model reasoning text, credentials, authentication files, headers, cookies, and URL query secrets.
+
+Display names remain only in the already approved local operator, Jira-comment, browser-detail, and audit-journal surfaces. They are omitted from cost and evaluation exports and from routine Teams/Feishu summaries. Prompt artifacts contain only the sanitized bounded feature set required by the approved prompt version; review and browser-test evidence uses sanitized fixtures rather than live customer data.
+
+Every persisted artifact records its redaction-profile version. Residual-secret scanning runs before a generation, report, or export is published. A finding quarantines the artifact and fails the relevant completeness gate. Redaction findings retain only category and JSON path, never the removed value.
+
 ## End-of-day operational story
 
 The primary summary covers `00:00` through `18:00` Asia/Shanghai every calendar day. The current page may show a live partial window before 18:00; Teams and Feishu summaries freeze the same primary window at delivery time.
@@ -352,7 +580,9 @@ Each material movement row contains:
 
 A completed dashboard assignment or reassignment creates one movement row whose source is `Human assigned` or `Human reassigned`. It records the selected QE, prior/current assignee, recorded operator label, origin-proposal comparison, and Jira comment receipt. Retries, late receipts, and recovery markers update the same logical movement rather than creating another movement.
 
-The **Tickets assigned** card counts distinct Jira issue keys with at least one completed assignment or reassignment in the reporting window. Its detail states the number of assignment actions separately, so two valid commands for one issue produce `1 ticket · 2 assignment actions`. The movement table retains one row per completed logical command. The QE matrix attributes **Human processed** and proposal correctness once per issue to the latest confirmed `processedBy` at the end of the reporting window; earlier processors remain visible in movement history but are not double-counted in the matrix.
+The **Tickets assigned** card counts distinct Jira issue keys with at least one completed assignment or reassignment in the reporting window. Its detail states the number of assignment actions separately, so two valid commands for one issue produce `1 ticket · 2 assignment actions`. The movement table retains one row per completed logical command.
+
+The QE matrix attributes **Human processed** once per distinct issue to the latest confirmed `processedBy` at the end of the reporting window; earlier processors remain visible in movement history but are not double-counted for that ticket metric. Proposal correctness is a separate decision metric keyed by `(issueKey, lifecycleGeneration, originProposalDecisionId)`. Multiple lifecycle generations or origin proposals for the same issue remain separate correctness rows and denominators rather than collapsing to the latest issue state.
 
 ### QE proposal and processing matrix
 
@@ -375,7 +605,7 @@ The end-of-day view also reports:
 - opening/closing totals and category movement;
 - 14-day warnings, repeats, acknowledgements, and recoveries;
 - Teams and Feishu delivery success, retryable failure, and uncertain delivery, reported separately by channel;
-- model dispatch count, elapsed time, measured tokens, `billedCostUsd` when available, and separately labeled API-equivalent estimate;
+- model dispatch and retry counts, queued/execution/resume/total elapsed time, measured token classes and source, `billedCostUsd` when authoritative, and separately labeled per-proposal/run/day/month API-equivalent estimates with rate-card provenance;
 - local artifact root, disk usage, and persistence failures.
 
 When there are no primary-window or carried-forward material deltas, both Teams and Feishu receive their compact 18:00 health summary rather than a zero-content omission.
@@ -479,14 +709,17 @@ All interactive controls have visible focus states, semantic labels, keyboard op
 
 1. Pure classification tests cover all status-summary memberships, including escalated-plus-unscheduled suppression and cross-cutting 14-day overlap.
 2. View-model tests prove every required table field, no-comment fallback, Jira URL construction, confidence wording, human-assigned/reassigned provenance, self-selected unauthenticated operator wording, and redaction boundary.
-3. Assignment tests prove required operator selection, server-derived immutable operator snapshots, disabled/unknown/directory-version rejection for new commands, successful same-command reconciliation after later directory removal, original-versus-repair operator separation, omission of names from Teams/Feishu summaries, separation from assignee eligibility and processedBy, roster validation, stale-revision rejection, idempotent retries, partial-write reconciliation, no success before Jira reread, terminal-partial uncertainty, explicit recovery, one logical completion when the original marker arrives late, and reassignment against the immutable origin proposal with a fresh Jira revision.
-4. Reducer tests prove processedBy precedence and correctness values `true`, `false`, and `null` using Jira account IDs.
-5. Summary tests reconcile every card/matrix count to contributing events, count distinct assigned issue keys separately from assignment actions, attribute the matrix to the latest processor, exclude pending outcomes from accuracy, and carry post-18:00 or failed-delivery actions until each channel records its own inclusion receipt.
+3. Assignment tests prove required operator selection, server-derived immutable operator snapshots, disabled/unknown/directory-version rejection for new commands, successful same-command reconciliation after later directory removal, original-versus-repair operator separation, omission of names from Teams/Feishu summaries, separation from assignee eligibility and processedBy, roster validation, conditional override-reason requiredness/enum/hash/comment binding, rejection of reasons for matching/no-proposal selections, stale-revision rejection, idempotent retries, partial-write reconciliation, no success from HTTP status before Jira reread, terminal-partial uncertainty, explicit recovery, one logical completion when the original marker arrives late, and reassignment against the immutable origin proposal with a fresh Jira revision.
+4. Reducer tests prove append-only processedBy revisions, deterministic as-of cutoffs, precedence, and correctness values `true`, `false`, and `null` using Jira account IDs.
+5. Summary tests reconcile every card/matrix count to contributing events, count distinct assigned issue keys separately from assignment actions, attribute human processing to the latest processor while keying correctness by `(issueKey, lifecycleGeneration, originProposalDecisionId)`, preserve multiple generations, enforce exact decided/pending/coverage/abstention/override/processor denominators and zero-denominator `null`, exclude pending outcomes from accuracy, and carry post-18:00 or failed-delivery actions until each channel records its own inclusion receipt.
 6. HTTP tests cover routes, 16 KiB limit, JSON content type, same-origin mutation, no wildcard CORS, CSP/no-sniff headers, and explicit absence of an authentication requirement.
 7. Persistence tests kill/restart between each Jira mutation phase and prove journal replay yields the same safe retry state.
 8. Notification tests prove hourly Teams delta dedupe and exactly one 18:00 Asia/Shanghai summary per calendar day and channel (Teams and Feishu), including weekends, with independent retry/uncertainty state.
 9. Concurrency tests prove per-issue command serialization, same-ID payload conflict rejection, one comment under concurrent retries, writer-owned event segments, fenced projection publication, and expired-lease recovery.
 10. Retention tests prove unscheduled-only rows stay active while neither Jira write is observed, move to the reconciliation/recent overlay when either write is observed or the unresolved command causes predicate exit, are excluded from all four summaries while overlaid, survive until the 24-hour and per-channel inclusion conditions pass, and return only under a new qualifying lifecycle generation. Escalated rows remain active throughout.
+11. Observability tests prove stable cross-stream joins, trace/cost/journal/report contract version binding, complete version bundles, requested-versus-observed model identity, calibrated-versus-raw score separation, immutable proposal/abstention reuse by fingerprint and bundle, per-attempt and rolled-up time/token estimates, known-vector class-aware rate-card calculations without cached/reasoning double counting, null estimates on missing semantics, null authoritative billing when unavailable, exact 12,000/2,000 token and 120/250-second boundaries, one-retry and 25/run/100/day/2,000/month counters, isolated backfill budgets, append-only processedBy/as-of evidence, reread-confirmed receipts, and no cross-version metric pooling.
+12. Completeness tests prove expectations come from the phase manifest and independent cost lifecycle, detect missing trace/decision/receipt/artifact evidence, keep in-progress runs unevaluated, and prevent incomplete runs from replacing last-known-good projections or entering headline metrics.
+13. Redaction and retention tests prove recursive allowlisting, quarantine on residual findings, absence of raw Jira/customer/auth/model-reasoning data, exact 90-day/400-day/24-month horizons, unresolved-evidence holds, and append-only deletion manifests.
 
 ### Browser evidence
 
@@ -503,6 +736,21 @@ Use the repository Playwright output directory `output/playwright/customer-defec
 
 Acceptance requires no clipping of required content, readable long-comment behavior, keyboard-accessible actions, exact status copy, visible post-action human provenance, retained AI proposal comparison, and reconciled displayed counts.
 
+## Wayfinder decision coverage
+
+| Issue | Approved decision represented here | Primary sections |
+|---|---|---|
+| [#676](https://github.com/xuyin_mstr/qa-skills/issues/676) | Jira field types/value shapes, broad JQL, and exact escalation/untouched-unscheduled predicate | Jira source record contract; Versioned classification policy; Latest comment boundary |
+| [#677](https://github.com/xuyin_mstr/qa-skills/issues/677) | Exact researched QE candidate universe, registry provenance, and Jira-derived processor evidence | Eligibility; Jira-derived actual processor |
+| [#678](https://github.com/xuyin_mstr/qa-skills/issues/678) | Exact five-project source scope; `BCEN` and `BHDE` excluded | Scope; Versioned classification policy |
+| [#679](https://github.com/xuyin_mstr/qa-skills/issues/679) | Escalation/unscheduled overlap and QE-proposal eligibility states | Status summaries; Eligibility; Proposal states |
+| [#680](https://github.com/xuyin_mstr/qa-skills/issues/680) | `proposedQePOC`, calibrated confidence, Jira-derived `processedBy`, and correctness | Superseded decisions; Proposal, processedBy, and correctness; Observability measurement |
+| [#681](https://github.com/xuyin_mstr/qa-skills/issues/681) | Orchestrator-only model execution, calibration threshold, exact time/token/retry/period budgets, and separate backfill budget | Proposal states; Version bundle; Time, token, and estimated cost evidence; Versioned execution budgets; Runtime boundary |
+| [#682](https://github.com/xuyin_mstr/qa-skills/issues/682) | Unauthenticated internal host and local persistence | Recorded operator; Service and persistence architecture; API surface |
+| [#683](https://github.com/xuyin_mstr/qa-skills/issues/683) | Table-first page, assignment/comment action, reconciliation, operator, and responsive behavior | Information architecture through Error presentation |
+| [#684](https://github.com/xuyin_mstr/qa-skills/issues/684) | Hourly delta notifications, daily dual-channel summary, and no-progress lifecycle | End-of-day operational story; Meaningful progress; Teams entry flow |
+| [#685](https://github.com/xuyin_mstr/qa-skills/issues/685) | Linked observability streams, versions, confidence/abstention/override evidence, receipts, metrics, completeness, retention, and redaction | Observability, audit, and improvement contract |
+
 ## Decisions likely to change
 
 | Decision | Chosen | Alternative rejected | Reversal cost |
@@ -511,9 +759,11 @@ Acceptance requires no clipping of required content, readable long-comment behav
 | Jira action | Assign selected QE and add structured comment | Proposal-only confirmation | High: changes safety invariants, write orchestration, audit semantics, and earlier Wayfinder text. |
 | Authentication | None on routable internal HTTP | Entra or bearer token | Medium: route middleware and operator identity semantics change. |
 | Persistence | Host-local append-only journals and atomic projections | Managed database/shared store | High: adapters, operations, recovery, and deployment change. |
+| Observability | Linked independent trace, cost, domain-journal, and report streams | One universal audit journal or report-only evidence | High: completeness independence, replay, and audit joins change. |
+| Retention | 90-day detail, 400-day closed-lifecycle audit, 24-month aggregates, unresolved holds | One uniform horizon or indefinite retention | Medium: disk sizing, deletion manifests, and historical evaluation depth change. |
 | Status categories | Escalated; unscheduled accepted/review; cross-cutting 14-day | Generic `In queue` count | Low: projection labels and summaries change. |
 | Actual QE truth | Jira-derived processedBy using roster/account IDs | Local confirmation as sole truth | High: evaluation labels and reconstruction change. |
 
 ## Acceptance summary
 
-The design is complete when an operator can scan all required Jira context without opening a separate workspace, open any issue in Jira, assign only an approved QE through a reconciled idempotent Jira mutation, and understand daily movement, operators, proposal correctness, human processing, progress, delivery, runtime, and disk health from one coherent page.
+The design is complete when an operator can scan all required Jira context without opening a separate workspace, open any issue in Jira, assign only an approved QE through a reconciled idempotent Jira mutation, and understand daily movement, operators, proposal correctness, human processing, progress, delivery, runtime, time/token/cost evidence, completeness, retention, and disk health from one coherent page. Every assignment must remain traceable from its origin proposal and version bundle through Jira receipts to the latest Jira-derived `processedBy` measurement without retaining raw customer evidence in observability artifacts.
