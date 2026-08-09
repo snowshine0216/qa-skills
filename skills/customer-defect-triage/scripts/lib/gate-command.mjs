@@ -1,4 +1,4 @@
-import { dirname } from 'node:path'
+import { dirname, join } from 'node:path'
 import { buildSkillRunPath } from '../../../../lib/output.mjs'
 import { validateGateResult } from './gate.mjs'
 
@@ -19,14 +19,41 @@ export const stageFromArgs = (args) => {
 const gatePath = (home, stage) =>
   buildSkillRunPath(home, 'customer-defect-triage', `gates/stage-${stage}/gate-result.json`)
 
+const evidencePath = (id) =>
+  id.startsWith('E') ? `eyeball/${id}.md` : `automated/${id}.txt`
+
+const findCheck = (document, id) => [
+  ...(document.automatedChecks ?? []),
+  ...(document.eyeballChecks ?? []),
+].find((check) => check.id === id)
+
+const requirePersistedEvidence = async (stage, gateFile, document, ids, readText) => {
+  for (const id of ids) {
+    const relativePath = evidencePath(id)
+    const check = findCheck(document, id)
+    if (check?.evidence !== relativePath) {
+      throw new Error(`Stage ${stage} gate evidence path is invalid: ${relativePath}`)
+    }
+    const content = await readText(join(dirname(gateFile), relativePath))
+    if (content == null) {
+      throw new Error(`Stage ${stage} gate evidence is missing: ${relativePath}`)
+    }
+    if (!content.includes(`commit: ${document.commit}`)) {
+      throw new Error(`Stage ${stage} gate evidence is stale: ${relativePath}`)
+    }
+  }
+}
+
 export async function requireGate(stage, deps) {
   const requiredEvidence = STAGE_EVIDENCE[stage]
   if (!requiredEvidence) throw new Error(`Stage ${stage} has no registered evidence contract`)
-  const document = await deps.readJson(gatePath(deps.home(), stage))
+  const file = gatePath(deps.home(), stage)
+  const document = await deps.readJson(file)
   const validated = validateGateResult(document, stage, requiredEvidence)
-  if (!deps.isCommitAccepted(validated.commit)) {
-    throw new Error(`Stage ${stage} gate does not name HEAD or an ancestor`)
+  if (validated.commit !== deps.currentCommit()) {
+    throw new Error(`Stage ${stage} gate does not name current HEAD`)
   }
+  await requirePersistedEvidence(stage, file, validated, requiredEvidence, deps.readText)
   return validated
 }
 

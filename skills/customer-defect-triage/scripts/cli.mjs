@@ -28,23 +28,37 @@ const optionValue = (args, name) => {
 const defaultHome = () =>
   process.env.QA_SKILLS_HOME ?? resolve(homedir(), '.qa-skills')
 
-const isCommitAccepted = (commit) => {
+const currentHeadCommit = () => {
   const repoRoot = fileURLToPath(new URL('../../../', import.meta.url))
-  const result = spawnSync('git', ['merge-base', '--is-ancestor', commit, 'HEAD'], {
+  const result = spawnSync('git', ['rev-parse', 'HEAD'], {
     cwd: repoRoot,
     encoding: 'utf8',
     timeout: 10_000,
   })
-  return result.status === 0
+  if (result.error) throw new Error(`git rev-parse HEAD failed: ${result.error.message}`)
+  if (result.signal) throw new Error(`git rev-parse HEAD stopped by signal ${result.signal}`)
+  if (result.status !== 0) {
+    throw new Error(`git rev-parse HEAD failed: ${result.stderr.trim() || `exit ${result.status}`}`)
+  }
+  const commit = result.stdout.trim()
+  if (!/^[0-9a-f]{40}$/i.test(commit)) {
+    throw new Error('git rev-parse HEAD returned an invalid commit')
+  }
+  return commit
 }
 
-const readJsonIfPresent = async (path) => {
+const readTextIfPresent = async (path) => {
   try {
-    return JSON.parse(await readFile(path, 'utf8'))
+    return await readFile(path, 'utf8')
   } catch (error) {
     if (error?.code === 'ENOENT') return null
     throw error
   }
+}
+
+const readJsonIfPresent = async (path) => {
+  const content = await readTextIfPresent(path)
+  return content == null ? null : JSON.parse(content)
 }
 
 const ingestFixture = async (args, deps) => {
@@ -140,9 +154,10 @@ export async function runCli(args, deps = {}) {
   const runtime = {
     home: deps.home ?? defaultHome,
     readJson: deps.readJson ?? readJsonIfPresent,
+    readText: deps.readText ?? readTextIfPresent,
     writeSourceRecord: deps.writeSourceRecord ?? writeSourceRecord,
     reconcile: deps.reconcile ?? runLiveReconciliation,
-    isCommitAccepted: deps.isCommitAccepted ?? isCommitAccepted,
+    currentCommit: deps.currentCommit ?? currentHeadCommit,
     writeGate: deps.writeGate ?? writeGateResult,
   }
   const [command] = args

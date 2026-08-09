@@ -5,8 +5,12 @@ import { writeSourceRecord } from '../lib/source-store.mjs'
 describe('redactText', () => {
   it.each([
     ['password: CustomerPass123', 'password: [REDACTED]', 'password'],
+    ['password: "two word secret"', 'password: [REDACTED]', 'password'],
     ['Authorization: Bearer abc.def', 'Authorization: [REDACTED]', 'authorization'],
     ['https://host/path?token=secret', 'https://host/path?token=[REDACTED]', 'url-token'],
+    ['token: synthetic-token', 'token: [REDACTED]', 'token'],
+    ['api_key: synthetic-key', 'api_key: [REDACTED]', 'token'],
+    ['X-API-Key: synthetic-key', 'X-API-Key: [REDACTED]', 'token'],
     ['client_secret = synthetic-value', 'client_secret = [REDACTED]', 'secret'],
     ['Cookie: session=synthetic-cookie', 'Cookie: [REDACTED]', 'cookie'],
     ['https://host/path?X-Amz-Signature=synthetic-signature', 'https://host/path?X-Amz-Signature=[REDACTED]', 'signed-url'],
@@ -37,6 +41,34 @@ describe('redactRecord', () => {
       { type: 'authorization', path: '$.comments[0].bodyText' },
     ])
     expect(JSON.stringify(result)).not.toContain('synthetic-password')
+    expect(JSON.stringify(result)).not.toContain('synthetic-credential')
+  })
+
+  it('redacts values whose structured property names are sensitive', () => {
+    const result = redactRecord({
+      credentials: {
+        password: 'two word secret',
+        api_key: 'synthetic-key',
+        client_secret: 'synthetic-client-secret',
+        authorization: 'Basic synthetic-credential',
+      },
+    })
+
+    expect(result.record.credentials).toEqual({
+      password: '[REDACTED]',
+      api_key: '[REDACTED]',
+      client_secret: '[REDACTED]',
+      authorization: '[REDACTED]',
+    })
+    expect(result.findings).toEqual([
+      { type: 'password', path: '$.credentials.password' },
+      { type: 'token', path: '$.credentials.api_key' },
+      { type: 'secret', path: '$.credentials.client_secret' },
+      { type: 'authorization', path: '$.credentials.authorization' },
+    ])
+    expect(JSON.stringify(result)).not.toContain('two word secret')
+    expect(JSON.stringify(result)).not.toContain('synthetic-key')
+    expect(JSON.stringify(result)).not.toContain('synthetic-client-secret')
     expect(JSON.stringify(result)).not.toContain('synthetic-credential')
   })
 })

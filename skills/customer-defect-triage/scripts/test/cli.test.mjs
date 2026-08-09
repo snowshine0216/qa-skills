@@ -76,6 +76,14 @@ describe('customer-defect-triage CLI', () => {
       eyeballChecks: [{ id: 'E1', status: 'approved', evidence: 'eyeball/E1.md' }],
       approvedBy: 'reviewer-account',
     })}\n`)
+    for (const id of ['A1', 'A2', 'A3', 'A4']) {
+      const evidenceDir = resolve(gateDir, 'automated')
+      mkdirSync(evidenceDir, { recursive: true })
+      writeFileSync(resolve(evidenceDir, `${id}.txt`), `commit: ${HEAD}\n`)
+    }
+    const eyeballDir = resolve(gateDir, 'eyeball')
+    mkdirSync(eyeballDir, { recursive: true })
+    writeFileSync(resolve(eyeballDir, 'E1.md'), `commit: ${HEAD}\n`)
 
     const result = runSkill(['require-gate', '--stage', '1'], { QA_SKILLS_HOME: home })
 
@@ -92,7 +100,7 @@ describe('customer-defect-triage CLI', () => {
     expect(result.stderr).toContain('Stage 1 gate result is missing')
   })
 
-  it('blocks a structurally valid gate whose commit is not in current history', () => {
+  it('blocks a structurally valid gate whose commit is not current HEAD', () => {
     const home = mkdtempSync(resolve(tmpdir(), 'customer-defect-stale-gate-'))
     const gateDir = resolve(home, 'output/customer-defect-triage/gates/stage-1')
     mkdirSync(gateDir, { recursive: true })
@@ -109,7 +117,7 @@ describe('customer-defect-triage CLI', () => {
     const result = runSkill(['require-gate', '--stage', '1'], { QA_SKILLS_HOME: home })
 
     expect(result.status).toBe(3)
-    expect(result.stderr).toContain('does not name HEAD or an ancestor')
+    expect(result.stderr).toContain('does not name current HEAD')
   })
 
   it('runs from the repository qa-skills dispatcher', () => {

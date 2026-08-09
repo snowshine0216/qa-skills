@@ -1,7 +1,7 @@
 const RULES = Object.freeze([
   {
     type: 'authorization',
-    pattern: /authorization\s*:\s*(?:(?:bearer|basic)\s+)?[^\s,;]+/gi,
+    pattern: /authorization\s*:\s*[^\r\n]+/gi,
     replacement: () => 'Authorization: [REDACTED]',
   },
   {
@@ -16,7 +16,7 @@ const RULES = Object.freeze([
   },
   {
     type: 'password',
-    pattern: /(\bpassword\s*[:=]\s*)[^\s,;]+/gi,
+    pattern: /(\bpassword\s*[:=]\s*)(?:"[^"\r\n]*"|'[^'\r\n]*'|[^,;\r\n}\]]+)/gi,
     replacement: (prefix) => `${prefix}[REDACTED]`,
   },
   {
@@ -30,11 +30,27 @@ const RULES = Object.freeze([
     replacement: (prefix) => `${prefix}[REDACTED]`,
   },
   {
+    type: 'token',
+    pattern: /(?<![?&])(\b(?:token|access[_-]?token|api[_-]?key|x-api-key)\s*[:=]\s*)(?:"[^"\r\n]*"|'[^'\r\n]*'|[^,;\r\n}\]]+)/gi,
+    replacement: (prefix) => `${prefix}[REDACTED]`,
+  },
+  {
     type: 'secret',
-    pattern: /(\b(?:client_secret|api[_-]?secret|secret)\s*[:=]\s*)[^\s,;]+/gi,
+    pattern: /(\b(?:client[_-]?secret|api[_-]?secret|secret)\s*[:=]\s*)(?:"[^"\r\n]*"|'[^'\r\n]*'|[^,;\r\n}\]]+)/gi,
     replacement: (prefix) => `${prefix}[REDACTED]`,
   },
 ])
+
+const SENSITIVE_KEYS = Object.freeze([
+  { pattern: /^authorization$/i, type: 'authorization' },
+  { pattern: /^(?:set-)?cookie$/i, type: 'cookie' },
+  { pattern: /^password$/i, type: 'password' },
+  { pattern: /^(?:token|access[_-]?token|api[_-]?key|x-api-key)$/i, type: 'token' },
+  { pattern: /^(?:client[_-]?secret|api[_-]?secret|secret)$/i, type: 'secret' },
+])
+
+const sensitiveKeyType = (key) =>
+  SENSITIVE_KEYS.find(({ pattern }) => pattern.test(key))?.type ?? null
 
 const applyRule = ({ text, findings }, rule) => {
   const matchCount = [...text.matchAll(rule.pattern)].length
@@ -66,10 +82,13 @@ const redactValue = (value, path) => {
     }
   }
   if (value && typeof value === 'object') {
-    const results = Object.entries(value).map(([key, item]) => [
-      key,
-      redactValue(item, `${path}.${key}`),
-    ])
+    const results = Object.entries(value).map(([key, item]) => {
+      const itemPath = `${path}.${key}`
+      const type = sensitiveKeyType(key)
+      return [key, type
+        ? { value: '[REDACTED]', findings: [{ type, path: itemPath }] }
+        : redactValue(item, itemPath)]
+    })
     return {
       value: Object.fromEntries(results.map(([key, result]) => [key, result.value])),
       findings: results.flatMap(([, result]) => result.findings),
