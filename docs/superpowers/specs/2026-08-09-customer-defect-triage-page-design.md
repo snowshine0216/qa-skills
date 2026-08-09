@@ -178,7 +178,9 @@ Because application authentication was explicitly removed, `operator` is an audi
 
 Before any Jira call, the service creates a durable command record keyed by the globally unique command ID. The immutable request payload hash binds issue key, selected account ID, expected source revision, active roster-policy version, proposal-decision fingerprint, and recorded operator. Reuse of the ID with a different hash returns `409 Conflict`; reuse with the same hash resumes the existing command.
 
-Commands acquire an exclusive per-issue lease before reconciliation or mutation. Lease acquisition uses an atomic create operation, contains a fencing token, expires only after its recorded owner is proven dead or its timeout is exceeded, and is recovered by Jira reconciliation before another write. Different command IDs for the same issue therefore serialize. The command ledger is flushed to disk before each remote write.
+Commands acquire an exclusive per-issue lease before reconciliation or mutation. Lease acquisition uses an atomic create operation and records a fencing token, process identity, process start time, and renewable heartbeat. A live owner renews the lease; elapsed time alone never permits takeover. A new writer may take ownership only after the host proves the recorded process instance is dead and the command has no unresolved remote write. It must validate its fence immediately before each write. Different command IDs for the same issue therefore serialize. The command ledger is flushed to disk before each remote write.
+
+If the prior process died after persisting `remote_write_started` but before a definitive receipt, no new writer receives mutation authority for that step. A recovery worker performs read-only Jira reconciliation. An assignment update is an idempotent set-to-account operation and may be resumed only after the dead process is proven unable to continue and Jira reads establish the selected account is absent. An uncertain comment-create is never automatically attempted a second time: the command remains `comment_outcome_uncertain_manual_recovery` until the marker is observed or an operator resolves the missing audit comment outside the automatic retry path. This sacrifices automatic completion rather than risk a duplicate Jira comment after a late response.
 
 ### Jira mutation sequence
 
@@ -206,7 +208,7 @@ Jira assignment and Jira comment are separate remote writes and cannot be treate
 - If the comment succeeds but the assignee is not the selected QE, the page shows **Commented · assignment reconciliation required** and does not mark the action complete.
 - If both are observed, the action is complete exactly once even if the browser retries.
 - If Jira changed since the row was loaded, return `409`, refresh the row, and require the operator to review the new state.
-- Timeouts and uncertain responses are recorded as `outcome_uncertain`; the service releases no second write until Jira has been reconciled. The marker search always precedes comment creation, including after process restart.
+- Timeouts and uncertain responses are recorded as `outcome_uncertain`; the service releases no second write until Jira has been reconciled. The marker search always precedes comment creation, including after process restart. A comment write with an uncertain outcome is at-most-once and has no automatic retry, even when the marker is still absent.
 
 Buttons disable while a command is pending. Success is not optimistic: the row changes only after Jira reread confirms the authoritative state.
 
@@ -287,11 +289,11 @@ The end-of-day view also reports:
 - successful/failed hourly runs and Jira freshness;
 - opening/closing totals and category movement;
 - 14-day warnings, repeats, acknowledgements, and recoveries;
-- Teams delivery success, retryable failure, and uncertain delivery;
+- Teams and Feishu delivery success, retryable failure, and uncertain delivery, reported separately by channel;
 - model dispatch count, elapsed time, measured tokens, `billedCostUsd` when available, and separately labeled API-equivalent estimate;
 - local artifact root, disk usage, and persistence failures.
 
-When there are no material deltas, Teams receives a compact health summary rather than a zero-content omission.
+When there are no material deltas, both Teams and Feishu receive their compact 18:00 health summary rather than a zero-content omission.
 
 ## Meaningful progress and 14-day state
 
