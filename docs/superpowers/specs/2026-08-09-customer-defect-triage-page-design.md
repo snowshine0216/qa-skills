@@ -2,7 +2,7 @@
 
 **Date:** 2026-08-09
 
-**Status:** Approved through the final Wayfinder observability decision
+**Status:** Approved through the 2026-08-10 Stage 2 processing/provenance amendment
 
 **Wayfinder:** [#675](https://github.com/xuyin_mstr/qa-skills/issues/675)
 
@@ -39,8 +39,10 @@ The naming remains useful after assignment:
 
 - `proposedQePOC` is the recommendation made before a person acts;
 - `proposalConfidence` is its persisted calibrated probability;
-- `processedBy` is the rostered QE established from Jira evidence after processing or assignment;
-- `proposalCorrectness` is `true` when `proposedQePOC.accountId === processedBy.accountId`, `false` when both exist and differ, and `null` until both identities exist.
+- `currentAssignee` is the current Jira assignee observed after a complete Jira reread; it is the field changed and displayed after **Assign & comment**;
+- `processedBy` is the deduplicated array of every rostered QE established from qualifying Jira processing evidence, independent of current assignment and active-triage membership;
+- `processingEvidenceStatus` is `complete` or `unresolved`, allowing an empty `processedBy` array to mean “no rostered QE observed” only when the evidence is complete;
+- `proposalCorrectness` is `true` when the accepted `proposedQePOC.accountId` appears anywhere in `processedBy`, `false` when complete terminal processing evidence names other QEs but not the proposal, and `null` while no QE processing is established or evidence is unresolved.
 
 Jira account IDs, never display names, determine identity equality.
 
@@ -142,6 +144,8 @@ ORDER BY updated ASC, key ASC
 
 The pure `supportOnly` reduction is applied only after every comment page is hydrated. `BCEN` and `BHDE` are intentionally absent from this revised query. The runtime contract stores its own version and field-catalog validation evidence; the point-in-time counts in the research artifact are reconciliation evidence, not production thresholds.
 
+Every source-record v2 comment is also a body-free identity fact: issue key, comment ID, author `accountId` or explicit missing-identity state, created/updated timestamp, Jira/source revision, source-policy version, as-of cutoff, and lifecycle generation. Stage 2 carries those facts through observation manifest/result/resume and consolidation without adding comment bodies, display names, or email addresses. Stage 4 joins them to the separately approved roster version/hash and records the matched roster identity and derivation reason `roster_comment`. Bounded sanitized excerpts needed by other observation or presentation contracts remain separate artifacts and cannot be used as QE identity evidence.
+
 ### Status summaries
 
 The top strip contains exactly four summaries:
@@ -164,8 +168,11 @@ The live view provides:
 - priority filter;
 - Jira status filter;
 - last-update date filter.
+- Processing filter with `Live rows`, `Processed by QE`, `No QE processing observed`, and `Unresolved` states.
 
 Filters combine with logical AND. Selection is encoded in the URL query string so the view can be bookmarked and linked. Jira links open the issue in a new browser tab using the configured Jira base URL and issue key.
+
+The default `Live rows` scope remains active triage plus retained recent/reconciliation rows. Selecting a processing state searches the complete current five-project source projection, including source-valid issues that are not active triage, and labels those rows `Not active triage`. `Processed by QE` is derived as `processedBy.length > 0`; `No QE processing observed` requires `processedBy.length === 0 && processingEvidenceStatus === "complete"`; unresolved rows enter neither result. A separate processing aggregate reports processed, no-processing-observed, unresolved, and multi-QE counts and is not a fifth active-triage summary.
 
 ### Table columns
 
@@ -174,7 +181,7 @@ Every visible row contains:
 | Column | Content |
 |---|---|
 | Issue / company | Jira key link, affected company name, sanitized summary, and operational category. |
-| Priority / status | Jira priority and current Jira workflow status. |
+| Priority / status | Jira priority, current Jira workflow status, processing-evidence status, and body-free `processedBy` identities/reasons with evidence detail available. |
 | Current assignee | Jira assignee display name and owning team when known. After a confirmed page action, also show the human-action provenance described below. |
 | Latest comment | Latest sanitized comment excerpt, author display name, and timestamp; otherwise `No comments yet` plus creation date. |
 | Last update | Jira `updated` timestamp rendered in the viewer's locale with an exact timestamp available to assistive text or hover. |
@@ -330,8 +337,8 @@ Because the page has no authentication, **Human assigned** is a workflow-intent 
 
 The AI proposal remains visible after assignment so the outcome is explainable:
 
-- selected QE equals the proposal: `AI proposed · Human confirmed`; correctness becomes true when the processedBy reducer confirms the same Jira account ID;
-- selected QE differs from the proposal: `Human corrected AI proposal`; the original proposal and confidence remain visible and correctness becomes false when processedBy is confirmed;
+- selected QE equals the proposal: `AI proposed · Human assigned`; correctness remains pending until qualifying evidence adds that account ID to `processedBy`;
+- selected QE differs from the proposal: `Human assigned a different QE`; the original proposal and confidence remain visible, while correctness remains pending until terminal processing evidence is complete;
 - no accepted proposal existed: `Human selected · No AI proposal`; proposal correctness remains null.
 
 After success, the primary button reads **Assigned** and is disabled for the current selection. Choosing a different eligible QE changes the explicit action to **Reassign & comment**. A confirmed reassignment replaces the badge with **Human reassigned**, keeps the latest recorded operator/time visible, and creates a new auditable command/comment rather than editing the prior event.
@@ -349,18 +356,19 @@ The proposal pipeline produces one of:
 
 Only `accepted` has a non-null `proposedQePOC`. Confidence remains visible for a rejected below-gate ranking when it exists, with wording such as `No proposal · 62% < 90% gate`.
 
-### Jira-derived actual processor
+### Jira-derived processors and assignment
 
-Jira is the single source of truth for `processedBy`. The local projection applies this precedence:
+Jira is the single source of truth for both `currentAssignee` and `processedBy`, but they answer different questions. `currentAssignee` is one Jira user or `null`; `processedBy` is an array of zero or more distinct rostered QE identities with qualifying processing evidence.
 
-1. latest logically completed assignment command whose service-authored `customer-defect-triage/assignment/v1` marker or linked `assignment-recovery/v1` marker, durable payload, roster-policy version, and observed assignee agree; an original-plus-recovery marker pair is one logical command;
-2. otherwise, an eligible rostered QE assignee during meaningful work or closure;
-3. ordinary QE-authored comments remain supporting evidence only;
-4. conflicts or non-roster identities produce `processedBy: null` and human review.
+Qualifying evidence includes an ordinary comment authored by an account eligible under the approved QE roster at the comment timestamp, plus roster-authored meaningful Jira work or closure events defined by the versioned processor policy. Passive assignment, a dashboard selection, and the service-authored assignment/audit marker do not establish processing. After **Assign & comment**, the selected QE appears as `assignmentCommand.selectedAccountId` while pending and as `currentAssignee` only after Jira reread confirms the assignee write. The QE enters `processedBy` only after later qualifying evidence.
 
-The service-authored assignment marker is distinct from an ordinary QE work comment: the marker establishes an auditable assignment command only when the observed assignee matches it, while an ordinary comment is supporting evidence. A later completed assignment command is a correction and supersedes an earlier command. Ordering uses the Jira assignee-changelog timestamp, then Jira history ID, then command ID as a deterministic final tie-break. A marker/payload/assignee mismatch, two non-superseded processors at the same precedence, an ineligible identity at the event's policy version, or a non-roster current assignee produces `processedBy: null`, `processor_conflict`, and human review.
+Each `processedBy` member records exact `accountId`, first/last processed timestamps, sorted unique reasons, roster-policy version/hash, and body-free evidence references. Repeated evidence from one QE updates that member's evidence range without adding another member. Evidence from multiple QEs preserves every identity; it is not a conflict. Ordering is deterministic by first processed timestamp and then account ID.
 
-After an approved page assignment is reread from Jira, the rostered assignee is eligible to become `processedBy`. Correctness remains null until the ground-truth reducer establishes `processedBy` under the versioned evidence policy.
+Roster eligibility uses exact Jira `accountId`, the approved policy's half-open interval `[effectiveFrom, effectiveTo)`, and issue restrictions at the evidence timestamp. Complete body-free evidence with no valid match produces `processedBy: []` and `processingEvidenceStatus: complete`. A stale or missing roster approval, identity-less evidence that prevents a complete negative conclusion, or incomplete hydration produces `processingEvidenceStatus: unresolved`; an unresolved empty list is not interpreted as “not processed.”
+
+`BCDA-10700` is the acceptance example: its 16 body-free comment facts and `membershipReason: not_triage_eligible` remain unchanged. Once Stage 4 proves one or more comment authors were roster-eligible at their timestamps, those distinct identities appear in `processedBy` with reason `roster_comment`; the issue contributes once to the overall processed count, once per distinct QE to per-QE statistics, and appears through the processing dashboard filter without entering an active-triage summary.
+
+Three designs were compared. The approved `processedBy[]` model removes the redundant stored boolean while preserving all contributing QEs. A single winning processor was rejected because it discards collaboration; retaining both a processed flag and `processedBy[]` was rejected because the flag is derivable. Assignment remains separate because assigning someone is not evidence that they processed the issue.
 
 Reviewed proposal/outcome records feed offline, versioned improvement of deterministic rules, prompts, calibration, and ranking. Production never self-trains from an unreviewed event.
 
@@ -490,25 +498,29 @@ Receipts never contain raw HTTP headers, credentials, auth tokens, or Jira respo
 
 ### `processedBy` and proposal-correctness measurement
 
-Every ground-truth reduction appends an as-of `processedBy` measurement rather than rewriting a prior one. It contains the issue key, lifecycle generation, account ID or `null`, reducer and roster-policy versions, evidence references, precedence used, decision timestamp, and one of `decided`, `pending`, `conflict`, or `ineligible`. A later Jira correction appends a new measurement and reports identify the as-of cutoff they use.
+Every ground-truth reduction appends an as-of processing measurement rather than rewriting a prior one. It contains issue key, lifecycle generation, the complete `processedBy` array, `processingEvidenceStatus`, reducer and roster-policy versions, Jira/source revision, as-of cutoff, body-free evidence references, and decision timestamp. A later Jira correction appends a new measurement. Reports name the exact as-of cutoff they use.
+
+The ledger never stores comment bodies. Overall statistics count a processed issue once per `(issueKey, lifecycleGeneration, asOfCutoff)` when `processedBy.length > 0`; per-QE statistics count that issue once for each distinct account in the array. Repeated evidence never double-counts an issue/QE pair. `multiQeProcessedCount` reports lifecycle generations with more than one processor, and unresolved empty arrays enter neither the processed nor no-processing-observed denominator.
 
 For one accepted origin proposal within a lifecycle generation:
 
 ```text
 proposalCorrectness :=
-  true   when processedBy is decided and account IDs match
-  false  when processedBy is decided and account IDs differ
-  null   while processedBy is pending, conflicted, or ineligible
+  true   when proposedQePOC.accountId appears in processedBy
+  false  when terminal processing evidence is complete, processedBy is non-empty,
+         and proposedQePOC.accountId does not appear in processedBy
+  null   while processedBy is empty or processingEvidenceStatus is unresolved
 ```
 
 Abstained, policy-exception, and human-selected-with-no-proposal cases are not part of the correctness denominator. Reports publish these explicit measurements:
 
 - `proposalAccuracy = correct accepted proposals / correctness-decided accepted proposals`;
-- `pendingCorrectnessCount = accepted proposals without a decided processedBy`;
+- `pendingCorrectnessCount = accepted proposals without a terminal non-empty processedBy result`;
 - `acceptedProposalCoverage = accepted decisions / proposal-applicable terminal decisions`;
 - `abstentionRate = human-review-required decisions / proposal-applicable terminal decisions`;
 - `overrideRate = completed commands that changed an accepted proposal / completed commands with an accepted proposal`;
-- `assignmentProcessorCoverage = completed logical assignment commands with decided processedBy / completed logical assignment commands`;
+- `assignmentProcessorCoverage = completed logical assignment commands whose selected QE later appears in processedBy / completed logical assignment commands`;
+- `processedIssueCount = distinct lifecycle generations with processedBy.length > 0`, `processingUnresolvedCount = distinct lifecycle generations with processingEvidenceStatus === "unresolved"`, and `multiQeProcessedCount = distinct lifecycle generations with processedBy.length > 1`;
 - empirical correctness and the one-sided 95% lower precision bound by calibrated confidence band.
 
 A zero denominator produces `null`, never zero percent. Metrics expose sample size and are grouped by version bundle, provider/model, project, team, confidence band, and evaluation cohort. Materially different version bundles are never silently pooled. Headline accuracy excludes incomplete runs and reports pending/conflict counts beside the decided denominator.
@@ -561,6 +573,7 @@ Show:
 - tickets with meaningful progress updates;
 - AI proposals correct as numerator/decided denominator;
 - tickets processed by humans;
+- source issues with QE processing, plus a separately labeled unresolved count;
 - tickets entered and left triage.
 
 Accuracy excludes pending actual outcomes and below-gate cases with no proposal. Every metric includes a tooltip or adjacent definition and reconciles to the detail rows.
@@ -582,7 +595,7 @@ A completed dashboard assignment or reassignment creates one movement row whose 
 
 The **Tickets assigned** card counts distinct Jira issue keys with at least one completed assignment or reassignment in the reporting window. Its detail states the number of assignment actions separately, so two valid commands for one issue produce `1 ticket · 2 assignment actions`. The movement table retains one row per completed logical command.
 
-The QE matrix attributes **Human processed** once per distinct issue to the latest confirmed `processedBy` at the end of the reporting window; earlier processors remain visible in movement history but are not double-counted for that ticket metric. Proposal correctness is a separate decision metric keyed by `(issueKey, lifecycleGeneration, originProposalDecisionId)`. Multiple lifecycle generations or origin proposals for the same issue remain separate correctness rows and denominators rather than collapsing to the latest issue state.
+The overall **Human processed** card counts each distinct issue/lifecycle once when `processedBy` is non-empty. The QE matrix counts that issue once in every distinct processor's row, so collaboration is preserved without inflating the overall issue count; repeated comments by one QE do not add another count. Proposal correctness is a separate any-match decision metric keyed by `(issueKey, lifecycleGeneration, originProposalDecisionId)`. Multiple lifecycle generations or origin proposals for the same issue remain separate correctness rows and denominators rather than collapsing to the latest issue state.
 
 ### QE proposal and processing matrix
 
@@ -595,7 +608,7 @@ The matrix contains one row per rostered QE with activity plus a total row. Colu
 - human processed;
 - progress updates.
 
-The view also states the pending-correctness count so a high apparent accuracy cannot hide unresolved outcomes. Clicking a count filters the movement table to its contributing issues.
+The view also states pending-correctness, multi-QE processing, and unresolved-evidence counts so a high apparent accuracy or processed total cannot hide collaboration or incomplete evidence. Clicking a count filters the movement table to its contributing issues. Aggregate processed counts include source-valid non-triage issues; per-QE rows include every distinct identity in `processedBy`.
 
 ### Operational health
 
@@ -643,6 +656,22 @@ Ordinary Teams cards are sent only for material deltas; ordinary deltas are not 
 - The server listens on `0.0.0.0:4319`, uses plain HTTP, and permits all routable clients.
 - Same-origin browser mutations are required; wildcard CORS is not enabled.
 - Runtime startup discovers and reports the current reachable machine address instead of treating `10.197.104.237` or `172.20.0.118` as permanent.
+
+### Stage 1 to Stage 2 promotion trust
+
+Stage 2 does not require the Stage 1 gate commit to equal its current `HEAD`, because the required squash merge and handoff/planning commits legitimately create different descendants. It also never accepts a Stage 1 gate merely because its commit appears somewhere in Git history.
+
+Three promotion approaches were compared. Recapturing Stage 1 at the post-handoff `HEAD` was rejected because it would replace the already approved exact candidate with later time-dependent Jira evidence. Accepting any reachable historical green gate was rejected because it does not bind the reviewed bytes to the promoted integration history. The selected content-addressed seal preserves the original closure while proving exact tree equivalence and every permitted successor commit.
+
+Before any Stage 2 observation or consolidation work, one trust-bootstrap task implements and independently reviews a content-addressed promotion verifier. The resulting promotion seal binds all of the following as one closure:
+
+1. the complete Stage 1 gate result and every schema-declared A1–A5/E1–E2 artifact hash at reviewed candidate `f50a8cc1fa902eff083e6cc6723b79bc869414d3`;
+2. candidate tree `cb9f971e2cdeff2732c7da5f1bba7d3b10d7b1af` and squash commit `031023039a9c321b83117abe76f615861ca794cd`, whose tree must be exactly equal;
+3. the exact first-parent closeout chain from that squash through handoff `6788cb5f50264d980506e67d6400ed8d5adbbcbe` and the approved docs-only amendment, with every changed path and resulting blob hash recorded and restricted to the handoff, canonical design, and implementation plan;
+4. the exact reviewed trust-bootstrap commit/tree, which must be the next first-parent commit and may change only the named promotion verifier, gate wiring, and tests; and
+5. the independent approval artifact, seal content hash, protected owner/mode, and exactly-one-seal cardinality.
+
+Seal capture occurs only at the exact trust-bootstrap `HEAD`. Later Stage 2 commits are accepted only when that sealed bootstrap remains on the current first-parent chain, the bound verifier/gate blobs and Stage 1 evidence closure are unchanged, and the approval still hashes to the same seal. Tree mismatch, unexpected closeout path, rewritten ancestry, missing/duplicate/replaced seal, dirty bound path, symlink/out-of-root path, artifact drift, or unapproved seal fails closed. This bootstraps the tested verifier before using the replacement Stage 2 domain-entry gate while preserving an exact, transitive binding to the reviewed Stage 1 bytes.
 
 ### Local artifact contract
 
@@ -710,16 +739,18 @@ All interactive controls have visible focus states, semantic labels, keyboard op
 1. Pure classification tests cover all status-summary memberships, including escalated-plus-unscheduled suppression and cross-cutting 14-day overlap.
 2. View-model tests prove every required table field, no-comment fallback, Jira URL construction, confidence wording, human-assigned/reassigned provenance, self-selected unauthenticated operator wording, and redaction boundary.
 3. Assignment tests prove required operator selection, server-derived immutable operator snapshots, disabled/unknown/directory-version rejection for new commands, successful same-command reconciliation after later directory removal, original-versus-repair operator separation, omission of names from Teams/Feishu summaries, separation from assignee eligibility and processedBy, roster validation, conditional override-reason requiredness/enum/hash/comment binding, rejection of reasons for matching/no-proposal selections, stale-revision rejection, idempotent retries, partial-write reconciliation, no success from HTTP status before Jira reread, terminal-partial uncertainty, explicit recovery, one logical completion when the original marker arrives late, and reassignment against the immutable origin proposal with a fresh Jira revision.
-4. Reducer tests prove append-only processedBy revisions, deterministic as-of cutoffs, precedence, and correctness values `true`, `false`, and `null` using Jira account IDs.
-5. Summary tests reconcile every card/matrix count to contributing events, count distinct assigned issue keys separately from assignment actions, attribute human processing to the latest processor while keying correctness by `(issueKey, lifecycleGeneration, originProposalDecisionId)`, preserve multiple generations, enforce exact decided/pending/coverage/abstention/override/processor denominators and zero-denominator `null`, exclude pending outcomes from accuracy, and carry post-18:00 or failed-delivery actions until each channel records its own inclusion receipt.
-6. HTTP tests cover routes, 16 KiB limit, JSON content type, same-origin mutation, no wildcard CORS, CSP/no-sniff headers, and explicit absence of an authentication requirement.
-7. Persistence tests kill/restart between each Jira mutation phase and prove journal replay yields the same safe retry state.
-8. Notification tests prove hourly Teams delta dedupe and exactly one 18:00 Asia/Shanghai summary per calendar day and channel (Teams and Feishu), including weekends, with independent retry/uncertainty state.
-9. Concurrency tests prove per-issue command serialization, same-ID payload conflict rejection, one comment under concurrent retries, writer-owned event segments, fenced projection publication, and expired-lease recovery.
-10. Retention tests prove unscheduled-only rows stay active while neither Jira write is observed, move to the reconciliation/recent overlay when either write is observed or the unresolved command causes predicate exit, are excluded from all four summaries while overlaid, survive until the 24-hour and per-channel inclusion conditions pass, and return only under a new qualifying lifecycle generation. Escalated rows remain active throughout.
-11. Observability tests prove stable cross-stream joins, trace/cost/journal/report contract version binding, complete version bundles, requested-versus-observed model identity, calibrated-versus-raw score separation, immutable proposal/abstention reuse by fingerprint and bundle, per-attempt and rolled-up time/token estimates, known-vector class-aware rate-card calculations without cached/reasoning double counting, null estimates on missing semantics, null authoritative billing when unavailable, exact 12,000/2,000 token and 120/250-second boundaries, one-retry and 25/run/100/day/2,000/month counters, isolated backfill budgets, append-only processedBy/as-of evidence, reread-confirmed receipts, and no cross-version metric pooling.
-12. Completeness tests prove expectations come from the phase manifest and independent cost lifecycle, detect missing trace/decision/receipt/artifact evidence, keep in-progress runs unevaluated, and prevent incomplete runs from replacing last-known-good projections or entering headline metrics.
-13. Redaction and retention tests prove recursive allowlisting, quarantine on residual findings, absence of raw Jira/customer/auth/model-reasoning data, exact 90-day/400-day/24-month horizons, unresolved-evidence holds, and append-only deletion manifests.
+4. Reducer tests prove append-only `processedBy[]` revisions, deterministic account-ID ordering and deduplication, deterministic as-of cutoffs, `processingEvidenceStatus`, separation from `currentAssignee`, and any-match correctness values `true`, `false`, and `null`.
+5. Processing-evidence tests prove no roster comment, one roster comment, repeated comments from one QE, comments from multiple QEs, non-roster comments, half-open effective-interval boundaries, issue restrictions, missing account IDs, stale approval, assignment without processing, comment/assignee differences, and a 16-comment `BCDA-10700`-shaped non-triage record. They prove body-free evidence, preserve every distinct qualifying processor, and distinguish complete empty evidence from unresolved evidence.
+6. Summary tests reconcile every card/matrix count to contributing events, count distinct assigned issue keys separately from assignment actions, count an issue once overall and once per distinct QE in `processedBy[]`, preserve multi-QE and unresolved denominators, key correctness by `(issueKey, lifecycleGeneration, originProposalDecisionId)`, preserve multiple generations, enforce exact decided/pending/coverage/abstention/override/processor denominators and zero-denominator `null`, exclude pending outcomes from accuracy, and carry post-18:00 or failed-delivery actions until each channel records its own inclusion receipt.
+7. HTTP tests cover routes, 16 KiB limit, JSON content type, same-origin mutation, no wildcard CORS, CSP/no-sniff headers, and explicit absence of an authentication requirement.
+8. Persistence tests kill/restart between each Jira mutation phase and prove journal replay yields the same safe retry state.
+9. Notification tests prove hourly Teams delta dedupe and exactly one 18:00 Asia/Shanghai summary per calendar day and channel (Teams and Feishu), including weekends, with independent retry/uncertainty state.
+10. Concurrency tests prove per-issue command serialization, same-ID payload conflict rejection, one comment under concurrent retries, writer-owned event segments, fenced projection publication, and expired-lease recovery.
+11. Retention tests prove unscheduled-only rows stay active while neither Jira write is observed, move to the reconciliation/recent overlay when either write is observed or the unresolved command causes predicate exit, are excluded from all four summaries while overlaid, survive until the 24-hour and per-channel inclusion conditions pass, and return only under a new qualifying lifecycle generation. Escalated rows remain active throughout.
+12. Observability tests prove stable cross-stream joins, trace/cost/journal/report contract version binding, complete version bundles, requested-versus-observed model identity, calibrated-versus-raw score separation, immutable proposal/abstention reuse by fingerprint and bundle, per-attempt and rolled-up time/token estimates, known-vector class-aware rate-card calculations without cached/reasoning double counting, null estimates on missing semantics, null authoritative billing when unavailable, exact 12,000/2,000 token and 120/250-second boundaries, one-retry and 25/run/100/day/2,000/month counters, isolated backfill budgets, append-only `processedBy[]`/processing-status/as-of evidence, reread-confirmed assignment receipts, and no cross-version metric pooling.
+13. Completeness tests prove expectations come from the phase manifest and independent cost lifecycle, detect missing trace/decision/receipt/artifact evidence, keep in-progress runs unevaluated, and prevent incomplete runs from replacing last-known-good projections or entering headline metrics.
+14. Redaction and retention tests prove recursive allowlisting, quarantine on residual findings, absence of raw Jira/customer/auth/model-reasoning data, exact 90-day/400-day/24-month horizons, unresolved-evidence holds, and append-only deletion manifests.
+15. Promotion tests prove the Stage 1 candidate/squash tree equality, exact closeout/bootstrap first-parent path and allowed-path bindings, complete evidence closure, independently approved protected seal, descendant validation, and fail-closed missing/duplicate/replaced/drifted/rewritten/unbound cases.
 
 ### Browser evidence
 
@@ -731,8 +762,9 @@ Use the repository Playwright output directory `output/playwright/customer-defec
 - desktop end-of-day summary;
 - needs-human-review assignment flow;
 - stale-revision error;
-- assignment-confirmed state after Jira reread.
-- human-corrected proposal and human-selected/no-proposal states.
+- assignment-confirmed state after Jira reread;
+- human-corrected proposal and human-selected/no-proposal states;
+- processing source filter showing a `BCDA-10700`-shaped `Not active triage` row, its complete `processedBy[]` identities and body-free `roster_comment` evidence, and reconciled processed/no-processing-observed/unresolved/multi-QE aggregates.
 
 Acceptance requires no clipping of required content, readable long-comment behavior, keyboard-accessible actions, exact status copy, visible post-action human provenance, retained AI proposal comparison, and reconciled displayed counts.
 
@@ -741,10 +773,10 @@ Acceptance requires no clipping of required content, readable long-comment behav
 | Issue | Approved decision represented here | Primary sections |
 |---|---|---|
 | [#676](https://github.com/xuyin_mstr/qa-skills/issues/676) | Jira field types/value shapes, broad JQL, and exact escalation/untouched-unscheduled predicate | Jira source record contract; Versioned classification policy; Latest comment boundary |
-| [#677](https://github.com/xuyin_mstr/qa-skills/issues/677) | Exact researched QE candidate universe, registry provenance, and Jira-derived processor evidence | Eligibility; Jira-derived actual processor |
+| [#677](https://github.com/xuyin_mstr/qa-skills/issues/677) | Exact researched QE candidate universe, registry provenance, comment-derived multi-QE `processedBy[]` evidence, and Jira-derived assignment evidence | Eligibility; Jira-derived processors and assignment; Observability measurement |
 | [#678](https://github.com/xuyin_mstr/qa-skills/issues/678) | Exact five-project source scope; `BCEN` and `BHDE` excluded | Scope; Versioned classification policy |
 | [#679](https://github.com/xuyin_mstr/qa-skills/issues/679) | Escalation/unscheduled overlap and QE-proposal eligibility states | Status summaries; Eligibility; Proposal states |
-| [#680](https://github.com/xuyin_mstr/qa-skills/issues/680) | `proposedQePOC`, calibrated confidence, Jira-derived `processedBy`, and correctness | Superseded decisions; Proposal, processedBy, and correctness; Observability measurement |
+| [#680](https://github.com/xuyin_mstr/qa-skills/issues/680) | `proposedQePOC`, calibrated confidence, comment-derived `processedBy[]`, Jira-derived `currentAssignee`, and any-match correctness | Superseded decisions; Proposal, processors, assignment, and correctness; Observability measurement |
 | [#681](https://github.com/xuyin_mstr/qa-skills/issues/681) | Orchestrator-only model execution, calibration threshold, exact time/token/retry/period budgets, and separate backfill budget | Proposal states; Version bundle; Time, token, and estimated cost evidence; Versioned execution budgets; Runtime boundary |
 | [#682](https://github.com/xuyin_mstr/qa-skills/issues/682) | Unauthenticated internal host and local persistence | Recorded operator; Service and persistence architecture; API surface |
 | [#683](https://github.com/xuyin_mstr/qa-skills/issues/683) | Table-first page, assignment/comment action, reconciliation, operator, and responsive behavior | Information architecture through Error presentation |
@@ -762,8 +794,11 @@ Acceptance requires no clipping of required content, readable long-comment behav
 | Observability | Linked independent trace, cost, domain-journal, and report streams | One universal audit journal or report-only evidence | High: completeness independence, replay, and audit joins change. |
 | Retention | 90-day detail, 400-day closed-lifecycle audit, 24-month aggregates, unresolved holds | One uniform horizon or indefinite retention | Medium: disk sizing, deletion manifests, and historical evaluation depth change. |
 | Status categories | Escalated; unscheduled accepted/review; cross-cutting 14-day | Generic `In queue` count | Low: projection labels and summaries change. |
-| Actual QE truth | Jira-derived processedBy using roster/account IDs | Local confirmation as sole truth | High: evaluation labels and reconstruction change. |
+| Actual QE truth | Jira-derived `processedBy[]` preserves every distinct rostered QE with qualifying processing evidence | One winning processor, a redundant processed boolean, or local confirmation as sole truth | High: Stage 2 provenance, Stage 4 labels/statistics, and Stage 6 projection/filter/count contracts change. |
+| Assignment truth | `currentAssignee` comes from the latest trusted Jira reread; a pending command uses `assignmentCommand.selectedAccountId`; assignment alone never populates `processedBy[]` | Reuse `processedBy` for selected or assigned QE | High: command reconciliation, dashboard wording, and evaluation semantics change. |
+| Stage 1→2 promotion | Content-addressed candidate/squash/closeout/bootstrap seal with independent approval | Exact-current-HEAD gate or unbound historical-ancestor acceptance | High: stage authority, review evidence, and all downstream gate provenance change. |
+| Non-triage processed visibility | Default live scope stays compact; explicit processing filters query the complete source projection | Add every source issue to the default queue or hide non-triage processing in reports only | Medium: API/view-model scope, aggregate definitions, and browser evidence change. |
 
 ## Acceptance summary
 
-The design is complete when an operator can scan all required Jira context without opening a separate workspace, open any issue in Jira, assign only an approved QE through a reconciled idempotent Jira mutation, and understand daily movement, operators, proposal correctness, human processing, progress, delivery, runtime, time/token/cost evidence, completeness, retention, and disk health from one coherent page. Every assignment must remain traceable from its origin proposal and version bundle through Jira receipts to the latest Jira-derived `processedBy` measurement without retaining raw customer evidence in observability artifacts.
+The design is complete when an operator can scan all required Jira context without opening a separate workspace, open any issue in Jira, assign only an approved QE through a reconciled idempotent Jira mutation, and understand daily movement, operators, proposal correctness, body-free comment-derived QE processing (including source-valid non-triage issues), progress, delivery, runtime, time/token/cost evidence, completeness, retention, and disk health from one coherent page. Every assignment must remain traceable from `assignmentCommand.selectedAccountId` through Jira receipts to the reread-confirmed `currentAssignee`, while every distinct `processedBy[]` member must trace to exact roster/comment/source/as-of evidence without retaining comment bodies or raw customer evidence. Processed state is derived only as `processedBy.length > 0`; `processingEvidenceStatus` preserves whether an empty array means no qualifying evidence was observed or the evidence remains unresolved.

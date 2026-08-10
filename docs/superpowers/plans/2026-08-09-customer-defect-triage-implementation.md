@@ -4,7 +4,7 @@
 
 **Goal:** Deliver the approved seven-stage Customer Defect Triage service: exact five-project Jira ingestion, outer-orchestrated evidence extraction, replayable lifecycle/proposal state, calibrated eligible-QE proposals, closed-defect knowledge sync, a table-first Jira action service, and a proven 24×7 rollout.
 
-**Architecture:** Jira remains authoritative while pure reducers transform fully hydrated, sanitized evidence into append-only writer-owned journals and fenced atomic projections below `/Users/xuyin/.qa-skills/output/customer-defect-triage/`. Model work stops at a versioned manifest/result/resume boundary owned by an authenticated outer orchestrator; production code only validates and consumes artifacts. Stage promotion is fail closed, with the Stage 4→5 boundary additionally bound by a deterministic transitive closure and protected append-only entry seal.
+**Architecture:** Jira remains authoritative while pure reducers transform fully hydrated, sanitized evidence into append-only writer-owned journals and fenced atomic projections below `/Users/xuyin/.qa-skills/output/customer-defect-triage/`. Body-free comment-author facts flow through Stage 2 and join the approved roster only in Stage 4, where `processedBy[]` preserves every distinct qualifying QE and `processingEvidenceStatus` distinguishes complete from unresolved evidence. Jira assignment remains separate as reread-confirmed `currentAssignee`, with `assignmentCommand.selectedAccountId` used only while a command is pending. Model work stops at a versioned manifest/result/resume boundary owned by an authenticated outer orchestrator; production code only validates and consumes artifacts. Stage promotion is fail closed: Stage 1→2 uses a candidate/squash/closeout/bootstrap promotion seal, and Stage 4→5 uses its deterministic transitive closure and protected append-only entry seal.
 
 **Tech Stack:** Node.js ESM on Node 22.13–22.x or 23.4+, native `fetch`, Vitest 4.1.10, Bash, Jira Cloud REST v3, plain HTML/CSS/JavaScript, Playwright Test 1.62.1 with Chromium and axe, Jenkins, `launchd`, `lib/env.mjs`, `lib/output.mjs`, `lib/jira/client.mjs`, `lib/teams/client.mjs`, `lib/feishu/client.mjs`, `lib/run-trace/`, and `lib/cost-tracker/`.
 
@@ -12,11 +12,12 @@
 
 - Implement in strict Stage 1→2→3→4→5→6→7 order; a promoted-stage change invalidates that gate and every downstream gate.
 - Historical Stage 1 v1 and commits `513405ba` → `ac43c1db` → `da6e218a` → `3b799893` → `9522c489` are non-authorizing evidence only.
-- Revised Stage 1 requires fresh A1–A5 and E1–E2 evidence on its exact promoted `HEAD`; Stage 2 requires A1–A4, E1, and real authenticated-outer-orchestrator E2 before Stage 3.
+- Revised Stage 1 authority remains the complete A1–A5/E1–E2 closure captured at reviewed candidate `f50a8cc1fa902eff083e6cc6723b79bc869414d3`. Stage 2 domain work requires the independently approved Stage 1 candidate/squash/closeout/bootstrap promotion seal; Stage 2 requires A1–A5, E1, and real authenticated-outer-orchestrator E2 before Stage 3.
 - Jira project scope is exactly `BCFR`, `BCED`, `BCDA`, `BCVE`, and `BCIN`; `BCEN` and `BHDE` remain excluded from source, research, evaluation, and rollout.
 - Keep `customfield_10128` named `caseStatusCandidate` unless the reviewed Stage 1 semantic artifact explicitly approves a stronger label; `deferred` remains fail closed.
 - Production Node/shell code never calls a hosted model API, shells out to Codex or Claude, or automatically switches provider/model; it emits a manifest and stops for authenticated outer-orchestrator dispatch.
 - Use Jira account IDs for identity equality. Display names are presentation only.
+- Preserve every Stage 2 comment-author fact without comment bodies. In Stage 4, every exact account-ID match that is eligible under the approved QE roster's half-open effective interval and issue restrictions at the comment timestamp adds that distinct QE to `processedBy[]`, independent of active-triage membership. Derive processed state only as `processedBy.length > 0`; unresolved evidence is represented by `processingEvidenceStatus: 'unresolved'`, never coerced to a complete empty array.
 - Stage 4 uses the exact candidate universe `yaolli`, `xuyin`, `pchen`, `sxiong`, `lizhu`, `shuanwang`, `xuezhang`, `bxu`, `yatong`, `yihu`, `miyan`, and `bizhu`; only a reviewed issue-eligible subset may be proposed or assigned.
 - Stage 5 contract `docs/design/customer-defect-triage/stage-5-closed-knowledge-sync.md` must retain SHA-256 `63d5aa41a19556ab0d88f61f1c225607c636b5957f7bf9a4d74b1bbb67cd589b` and must not be edited.
 - The Stage 6 recorded-operator directory is separately approved and does not grant authentication, assignee eligibility, authorization, or `processedBy` evidence.
@@ -26,7 +27,7 @@
 - Use immutable data and focused modules; keep modules near 200 lines and functions near 20 lines, with 50 lines as the hard review trigger.
 - Use native `fetch`; reuse repository env/output/Jira/Teams/Feishu/trace/cost libraries; do not add Axios, a managed database, GitHub Actions, or an in-process scheduler.
 - Persist only recursively allowlisted sanitized data. Never persist live raw Jira/customer text, ServiceNow case identifiers, credentials, headers/cookies/query secrets, or model reasoning.
-- Stage code is committed before final evidence capture. Gate evidence names the exact promoted 40-character commit and is stored below `${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-N/`.
+- Stage code is committed before final evidence capture. Stage 2–7 gate evidence names the exact promoted 40-character stage candidate; Stage 1→2 entry additionally binds the historical candidate gate to the squash/closeout/bootstrap chain through the protected promotion seal. Evidence is stored below `${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-N/`.
 
 ## Mandatory per-stage subagent-driven execution
 
@@ -43,7 +44,7 @@ Implementers always use the less-expensive `gpt-5.6-terra` model explicitly; an 
 | Stage | Implementer model assignment | Required SDD review boundary |
 |---|---|---|
 | 1 | Tasks 1.1–1.3: `gpt-5.6-terra`/`low`; Tasks 1.4–1.5: `gpt-5.6-terra`/`medium` | Fresh reviewer after every task; broad source/migration review before Stage 1 gate. |
-| 2 | Task 2.1: `gpt-5.6-terra`/`low`; Tasks 2.2–2.5: `gpt-5.6-terra`/`medium` | Fresh reviewer after every task; reviewer verifies production has no dispatch client and real E2 cannot use fixtures. |
+| 2 | Task 2.1: `gpt-5.6-terra`/`high`; Task 2.2: `gpt-5.6-terra`/`low`; Tasks 2.3–2.6: `gpt-5.6-terra`/`medium` | Fresh reviewer after every task; Task 2.1 and the stage-wide trust review use `gpt-5.6-sol`/`high`; reviewers verify the promotion closure, production has no dispatch client, and real E2 cannot use fixtures. |
 | 3 | Tasks 3.1–3.2 and 3.4: `gpt-5.6-terra`/`medium`; Tasks 3.3 and 3.5: `gpt-5.6-terra`/`high` | Fresh reviewer after every task; critical review covers fencing, crash recovery, and replay. |
 | 4 | Tasks 4.1–4.4 and 4.6: `gpt-5.6-terra`/`medium`; Task 4.5: `gpt-5.6-terra`/`high` | Fresh reviewer after every task; Task 4.5 and stage-wide trust review use `gpt-5.6-sol`/`high`. |
 | 5 | Tasks 5.1–5.3: `gpt-5.6-terra`/`low`; Tasks 5.4–5.5: `gpt-5.6-terra`/`medium` | Fresh reviewer after every task; each review package includes predecessor/seal validation output. |
@@ -54,10 +55,11 @@ Implementers always use the less-expensive `gpt-5.6-terra` model explicitly; an 
 
 ## Context
 
-- The active implementation is the historical Stage 1 v1 shell: `skills/customer-defect-triage/scripts/cli.mjs:13` exposes only ingest/reconcile/gate verbs, `gate-command.mjs:5` registers only old Stage 1 A1–A4/E1, and `gate-writer.mjs:59` writes the v1 gate shape.
-- Current source ingestion resolves field names and six-project assumptions in `skills/customer-defect-triage/config/jira-source.json` and `scripts/lib/jira-source.mjs`; revised Stage 1 replaces those runtime assumptions rather than grandfathering them.
+- Stage 1 is closed: reviewed candidate `f50a8cc1fa902eff083e6cc6723b79bc869414d3` and integration squash `031023039a9c321b83117abe76f615861ca794cd` share tree `cb9f971e2cdeff2732c7da5f1bba7d3b10d7b1af`; handoff `6788cb5f50264d980506e67d6400ed8d5adbbcbe` is the squash's direct child and changes only `docs/handoffs/2026-08-10-customer-defect-triage.md`.
+- Current `requireGate` in `skills/customer-defect-triage/scripts/lib/gate-command.mjs` rejects the Stage 1 gate unless its candidate commit equals current `HEAD`. That protects Stage 1 itself but cannot authorize the required squash/handoff successor; Stage 2 Task 2.1 replaces only this cross-stage entry rule with the bound promotion protocol.
+- Source-record v2 already persists comment ID, exact author account ID/account type, and created/updated timestamps without comment bodies. Stage 2 must preserve those fields through consolidation and make lifecycle/source/as-of joins explicit rather than rehydrating or retaining bodies.
 - The canonical approved behavior is `docs/superpowers/specs/2026-08-09-customer-defect-triage-page-design.md`; active gate authority is `docs/design/customer-defect-triage/README.md` and the seven stage contracts.
-- The approved roadmap closeout is `.superpowers/sdd/customer-defect-triage-roadmap-revision-plan/closeout-rereview-round2.md`; the current handoff is `docs/handoffs/2026-08-09-customer-defect-triage.md`.
+- The approved roadmap closeout is `.superpowers/sdd/customer-defect-triage-roadmap-revision-plan/closeout-rereview-round2.md`; the current handoff is `docs/handoffs/2026-08-10-customer-defect-triage.md`.
 - Historical chain disposition is `docs/design/customer-defect-triage/historical-stage-1-2-chain-disposition.md`. Its provenance/type behaviors become fresh tests; its six-project sample selector does not return.
 - Shared Jira pagination primitives already exist in `lib/jira/client.mjs:57`; shared path confinement exists in `lib/output.mjs:42`; trace and cost primitives exist under `lib/run-trace/` and `lib/cost-tracker/`.
 - `skills/customer-defect-triage/scripts/cli.mjs` is already 189 lines, so Stage 1 first extracts focused command modules and keeps the CLI as dispatch/wiring rather than growing it.
@@ -67,12 +69,12 @@ Implementers always use the less-expensive `gpt-5.6-terra` model explicitly; an 
 | Area | Files | Responsibility after implementation |
 |---|---|---|
 | CLI | `scripts/cli.mjs`, `scripts/lib/cli-options.mjs`, `scripts/lib/command-registry.mjs` | Parse bounded options, construct explicit dependencies, and dispatch focused command handlers. |
-| Gates | `gate-contracts.mjs`, `gate.mjs`, `gate-command.mjs`, `gate-writer.mjs` | Register exact A/E contracts for Stages 1–7 and validate/write fail-closed gate results. |
+| Gates | `gate-contracts.mjs`, `gate.mjs`, `gate-command.mjs`, `gate-writer.mjs`, `stage-promotion.mjs`, `stage-promotion-seal.mjs`, `git-evidence.mjs`, `canonical-json.mjs`, `sha256.mjs` | Register exact A/E contracts, bind the Stage 1 candidate/squash/closeout/bootstrap chain, and validate/write fail-closed gate results. |
 | Stage 5 trust boundary | `artifact-reference-registry.mjs`, `stage-predecessor.mjs`, `stage-entry-seal.mjs`, `git-evidence.mjs` | Traverse/hash Stage 1–4 closure, validate Git/path invariants, create protected seal, and validate later descendants without exact-current-HEAD deadlock. |
 | Source | `source-policy.mjs`, `support-only.mjs`, `jira-source.mjs`, `source-record.mjs`, `redact-sensitive.mjs`, `source-store.mjs`, `source-rebuild.mjs`, `source-publication.mjs` | Exact five-project query/predicate, full hydration, v2 normalization/redaction, v1 detection, replayable migration, and atomic publication. |
-| Observation | `author-kind.mjs`, `observation-prompt.mjs`, `observation-schema.mjs`, `observation-spawn.mjs`, `observation-resume.mjs`, `version-bundle.mjs`, `triage-reducer.mjs`, `consolidate.mjs` | Provenance, strict outer-orchestrated manifest/result binding, attempt evidence, and deterministic consolidation. |
+| Observation | `author-kind.mjs`, `comment-author-facts.mjs`, `observation-prompt.mjs`, `observation-schema.mjs`, `observation-spawn.mjs`, `observation-resume.mjs`, `version-bundle.mjs`, `triage-reducer.mjs`, `consolidate.mjs` | Body-free comment provenance, strict outer-orchestrated manifest/result binding, attempt evidence, and deterministic consolidation. |
 | Journals/projections | `journal-segment.mjs`, `process-lease.mjs`, `projection-publisher.mjs`, `lifecycle-generation.mjs`, `meaningful-progress.mjs`, `triage-summaries.mjs`, `recent-assignment.mjs`, `notification-outbox.mjs` | Writer isolation, fencing, replay, four summaries, recent overlay, and independent channel state. |
-| Proposal accuracy | `roster-policy.mjs`, `processor-evidence.mjs`, `processed-by.mjs`, `eligible-ranking.mjs`, `proposal-decision.mjs`, `proposal-budget.mjs`, `confidence-calibration.mjs`, `proposal-metrics.mjs`, `owner-evaluation.mjs` | Five-project historical corpus, approved roster, Jira-derived truth, eligible-only ranking, calibration/abstention, and isolated cohort metrics. |
+| Proposal accuracy | `roster-policy.mjs`, `processor-evidence.mjs`, `processed-by.mjs`, `eligible-ranking.mjs`, `proposal-decision.mjs`, `proposal-budget.mjs`, `confidence-calibration.mjs`, `proposal-metrics.mjs`, `owner-evaluation.mjs` | Five-project historical corpus, approved roster, body-free multi-QE `processedBy[]`, separate Jira `currentAssignee`, eligible-only ranking, calibration/abstention, and isolated cohort metrics. |
 | Knowledge | Stage 5 files named in the unchanged contract plus `strategy-knowledge` validator/collector adapters | Idempotent closure inventory, readiness, raw collection, and draft-only promotion boundary. |
 | Jira commands | `operator-directory.mjs`, `assignment-command.mjs`, `issue-command-lease.mjs`, `assignment-reconcile.mjs`, `assignment-comment.mjs`, `assignment-recovery.mjs`, `jira-mutation-client.mjs` | Immutable operator snapshots, payload identity, fenced two-write state machine, reread confirmation, and explicit repair. |
 | Service/UI | `server.mjs`, `http-contract.mjs`, `static/index.html`, `static/app.js`, `static/api.js`, `static/state.mjs`, `static/render-*.mjs`, and focused CSS files | Unauthenticated same-origin HTTP, projection-only reads, table-first views, responsive cards, accessible actions, and exact copy. |
@@ -85,11 +87,11 @@ Every approved Wayfinder decision #676–#685 is represented in the canonical de
 
 | Wayfinder | Binding design decision folded into implementation | Owning stage/task | Evidence for user verification |
 |---|---|---|---|
-| #676 | Stable Jira field IDs/shapes, broad JQL, complete comment hydration, and exact escalation/support-only predicate | Stage 1 Tasks 1.2–1.5; Stage 2 Task 2.1 | Stage 1 A1/A2 plus E1 `reconciliation.md` and the candidate-issue manifest described below. |
-| #677 | Exact 12-person research universe, approved eligible subset, and Jira-derived processor truth | Stage 4 Tasks 4.1–4.2 and 4.6 | `final-eligible-roster.json`, raw pre-roster ledger, frozen manifest, and E1 `ground-truth-review.md`. |
+| #676 | Stable Jira field IDs/shapes, broad JQL, complete comment hydration, and exact escalation/support-only predicate | Stage 1 Tasks 1.2–1.5; Stage 2 Task 2.2 | Stage 1 A1/A2 plus E1 `reconciliation.md` and the candidate-issue manifest described below. |
+| #677 | Exact 12-person research universe, approved eligible subset, body-free roster-comment matches, multi-QE `processedBy[]`, and Jira-derived assignment truth | Stage 2 Task 2.2; Stage 4 Tasks 4.1–4.2 and 4.6 | `final-eligible-roster.json`, raw pre-roster ledger, processing measurements, frozen manifest, and E1 `ground-truth-review.md`. |
 | #678 | Source scope exactly `BCFR`, `BCED`, `BCDA`, `BCVE`, `BCIN`; `BCEN`/`BHDE` excluded | Stage 1 Tasks 1.2–1.5 | E1 candidate-issue JSON/Markdown lists every sanitized candidate key, project, and membership reason; A1/A3 prove exclusions. |
 | #679 | Escalated-plus-unscheduled policy exception and explicit proposal/action suppression | Stage 3 Task 3.2; Stage 6 Tasks 6.3–6.4 | Stage 3 E1 lifecycle review and Stage 6 desktop/mobile screenshots show the exception row and disabled ordinary action. |
-| #680 | `proposedQePOC`, calibrated `proposalConfidence`, Jira-derived `processedBy`, and correctness remain separate | Stage 4 Tasks 4.2–4.4; Stage 6 Tasks 6.2–6.4; Stage 7 | Stage 4 E2 evaluation, Stage 6 assignment evidence pack, and Stage 7 canary dossier show origin proposal, selected QE, Jira-observed processor, and correctness independently. |
+| #680 | `proposedQePOC`, calibrated `proposalConfidence`, comment-derived `processedBy[]`, Jira-derived `currentAssignee`, and any-match correctness remain separate | Stage 4 Tasks 4.2–4.4; Stage 6 Tasks 6.2–6.4; Stage 7 | Stage 4 E1/E2, Stage 6 processing and assignment evidence packs, and Stage 7 canary dossier show processing identities, origin proposal, selected QE, Jira-observed assignee, and correctness independently. |
 | #681 | Outer-orchestrator-only model execution, immutable bundles, 0.90/0.85 gates, and exact budgets | Stage 2 Tasks 2.2–2.5; Stage 4 Tasks 4.3–4.4; Stage 7 Task 7.1 | Real Stage 2 E2 manifest/dispatch/result/resume joins, Stage 4 A3/A5, and Stage 7 run dossier. |
 | #682 | Unauthenticated internal HTTP at `0.0.0.0:4319` with honest self-selected operator attribution and local persistence | Stage 6 Tasks 6.1–6.4; Stage 7 Task 7.1 | Stage 6 A2/A3, operator approval E2, and browser header/action screenshots. |
 | #683 | One table-first page, same-origin assign/comment/repair, recent rows, and responsive layouts | Stage 3 Task 3.2; Stage 6 Tasks 6.2–6.4 | Stage 6 Playwright image set and the Jira assignment/recovery evidence pack. |
@@ -103,8 +105,9 @@ These artifacts are blocking human evidence, not optional diagnostics. Their ren
 | Verification point | Required evidence content | Exact artifacts to inspect | Human approval criterion |
 |---|---|---|---|
 | Candidate customer issues | Every E1 candidate issue key from the live five-project query; project; source revision; escalation/unscheduled/support-only booleans; final membership/category reason; comment/changelog counts; excluded-project count; exact candidate commit. No customer names or raw bodies. | `${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-1/eyeball/E1/candidate-customer-issues.json`, `candidate-customer-issues.md`, and `reconciliation.md` | Reviewer samples Jira directly, confirms every listed reason/count, confirms `BCEN`/`BHDE` count is zero, and approves the exact commit. |
+| Processed non-triage issue | `BCDA-10700`-shaped source evidence with 16 body-free comment facts, `membershipReason: not_triage_eligible`, exact roster policy/version and as-of cutoff, every valid `roster_comment` account in deterministic `processedBy[]`, `processingEvidenceStatus: complete`, and aggregate/detail reconciliation. | `${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-4/eyeball/E1/processing-review.md` and `output/playwright/customer-defect-triage/processed-non-triage.png` | Reviewer confirms exact account-ID/timestamp policy matching, no comment body, one overall processed issue plus one contribution per distinct QE, no active-triage membership change, and dashboard visibility through the processing filter. |
 | Assign a rostered QE | One needs-human-review command and one accepted-proposal confirmation: origin proposal fingerprint, approved roster version/hash, selected eligible account ID, recorded-operator snapshot, expected Jira revision, payload hash, lease/fence, pre-write assignee, assignee receipt, normal/recovery marker receipt when applicable, Jira reread showing selected account and marker, and one logical movement. | `${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-6/eyeball/E1/assignment-evidence/<command-id>/manifest.json`, `jira-before.json`, `jira-after.json`, `receipts.json`, and `assignment-confirmed.png` | Reviewer verifies the selector offered only issue-eligible roster IDs, clicks **Assign & comment**, confirms Jira assignee/comment, and confirms the dashboard reports success only after reread. |
-| Dashboard appearance | Live triage at desktop/medium/mobile, desktop summary, needs-human-review action, stale revision, confirmed assignment, corrected proposal, and human-selected/no-proposal state, all from the real local service. | `output/playwright/customer-defect-triage/live-desktop-1440x1000.png`, `live-medium-900x1000.png`, `live-mobile-390x844.png`, `summary-desktop.png`, `needs-human-review.png`, `stale-revision.png`, `assignment-confirmed.png`, `proposal-corrected.png`, and `human-selected-no-proposal.png` | Reviewer confirms all required values remain visible, seven desktop columns do not clip, exact copy/provenance is honest, focus/keyboard/non-color/ARIA behavior works, and counts reconcile. |
+| Dashboard appearance | Live triage at desktop/medium/mobile, desktop summary, needs-human-review action, stale revision, confirmed assignment, corrected proposal, human-selected/no-proposal state, and processed non-triage filtering, all from the real local service. | `output/playwright/customer-defect-triage/triage-desktop.png`, `triage-medium.png`, `triage-mobile.png`, `summary.png`, `needs-human-review.png`, `stale-revision.png`, `assignment-confirmed.png`, `corrected-proposal.png`, `no-proposal.png`, and `processed-non-triage.png` | Reviewer confirms all required values remain visible, seven desktop columns do not clip, exact copy/provenance is honest, `processedBy[]`/assignment counts and detail reconcile without changing active summaries, and focus/keyboard/non-color/ARIA behavior works. |
 | Teams and Feishu integration | Actual canary-rendered payloads, delivery attempts, definitive receipts, dedupe keys, logical action IDs, and per-action inclusion reconciliation: hourly material delta to Teams only plus daily Teams and Feishu summary. | `/Users/xuyin/.qa-skills/output/customer-defect-triage/gates/stage-7/rollout/real/canary/delivery/teams-hourly-receipt.json`, `teams-daily-receipt.json`, `feishu-daily-receipt.json`, `rendered-payloads.md`, and `inclusion-reconciliation.json`, all hash-referenced by the canary evidence manifest | Reviewer confirms the actual channels received the correct redacted content once, routine payloads omit individual operator names, and carried-forward actions remain until each channel receipt exists. |
 
 ## Stable interfaces
@@ -130,10 +133,24 @@ export const normalizeSourceRecordV2 = ({ issue, comments, changelog, catalog, p
   sourcePolicyVersion: 'sha256',
   redactionProfileVersion: 'sha256',
   fields: { caseStatusCandidate: null },
-  comments: [{ id: '1', author: { accountId: 'acct', accountType: 'atlassian' } }],
+  comments: [{
+    id: '1', author: { accountId: 'acct', accountType: 'atlassian' },
+    created: '2026-08-05T05:01:28.144-0400', updated: '2026-08-05T05:01:28.144-0400',
+  }],
   changelog: [],
   checksum: 'sha256',
 })
+
+// comment-author-facts.mjs
+export const collectCommentAuthorFacts = ({ sourceRecord, lifecycleGeneration, asOfCutoff }) => ([{
+  schemaVersion: 'customer-defect-triage/comment-author-fact/v1',
+  issueKey: 'BCDA-10700', lifecycleGeneration: 1,
+  commentId: '975740', commentCreatedAt: '2026-08-05T05:01:28.144-0400',
+  commentUpdatedAt: '2026-08-05T05:01:28.144-0400',
+  authorAccountId: 'jira-account-id', identityStatus: 'present',
+  sourceRevision: sourceRecord.sourceRevision, sourcePolicyVersion: sourceRecord.sourcePolicyVersion,
+  asOfCutoff, derivationReason: 'comment_author_observed',
+}])
 
 // observation-spawn.mjs / observation-resume.mjs
 export const writeObservationSpawnManifest = async (input, versionBundle, outputPath, deps) => ({
@@ -156,13 +173,43 @@ export const deriveTriageSummaries = (rows) => ({
 })
 
 // processed-by.mjs / proposal-decision.mjs
-export const deriveProcessedBy = ({ evidence, rosterPolicy, asOf }) => ({
-  status: 'decided', accountId: 'jira-account-id', precedence: 'completed_assignment_command',
-  evidenceRefs: [], reducerVersion: 'sha256', rosterPolicyVersion: 'sha256',
+export const deriveProcessedBy = ({ evidence, rosterPolicy, issueContext, asOf }) => ({
+  processedBy: [{
+    accountId: 'jira-account-id', firstProcessedAt: '2026-08-01T00:00:00.000Z',
+    lastProcessedAt: '2026-08-01T00:00:00.000Z', reasons: ['roster_comment'],
+    evidenceRefs: [], rosterPolicyVersion: 'sha256', rosterPolicyHash: 'sha256',
+  }],
+  processingEvidenceStatus: 'complete', sourceRevision: 'jira-revision',
+  lifecycleGeneration: 1, asOfCutoff: asOf, reducerVersion: 'sha256',
 })
 export const decideProposal = ({ ranking, confidence, lowerBound, policy }) => ({
   disposition: 'accepted', proposedQePOC: { accountId: 'jira-account-id' },
   proposalConfidence: 0.91, abstentionReason: null,
+})
+
+// stage-promotion.mjs / stage-promotion-seal.mjs
+export const buildStage1PromotionClosure = async ({ repositoryRoot, gateRoot, bootstrapCommit }, deps) => ({
+  schemaVersion: 'customer-defect-triage/stage-promotion-closure/v1',
+  gateCommit: 'f50a8cc1fa902eff083e6cc6723b79bc869414d3',
+  gateTree: 'cb9f971e2cdeff2732c7da5f1bba7d3b10d7b1af',
+  squashCommit: '031023039a9c321b83117abe76f615861ca794cd',
+  squashTree: 'cb9f971e2cdeff2732c7da5f1bba7d3b10d7b1af',
+  closeoutChain: [{
+    commit: '6788cb5f50264d980506e67d6400ed8d5adbbcbe',
+    parent: '031023039a9c321b83117abe76f615861ca794cd',
+    changedPaths: ['docs/handoffs/2026-08-10-customer-defect-triage.md'],
+  }],
+  bootstrapCommit, artifactHashes: { 'automated/A1/result.json': 'sha256' },
+  boundRepositoryBlobs: { 'skills/customer-defect-triage/scripts/lib/stage-promotion.mjs': 'git-blob-oid' },
+})
+export const sealStage1Promotion = async ({ closureFile, sealDir, approvedBy }, deps) => ({
+  schemaVersion: 'customer-defect-triage/stage-promotion-seal/v1',
+  closureSha256: '64-character-sha256', bootstrapCommit: '40-character-oid',
+  bootstrapTree: '40-character-oid', contentHash: '64-character-sha256', approvedBy,
+})
+export const validateStage1Promotion = async ({ closureFile, sealDir, currentHead }, deps) => ({
+  gateCommit: '40-character-oid', squashCommit: '40-character-oid',
+  bootstrapCommit: '40-character-oid', currentHead,
 })
 
 // stage-predecessor.mjs / stage-entry-seal.mjs
@@ -217,7 +264,11 @@ export const verifyRealRollout = async ({ expectedCommit, versionBundle, realRoo
 |---|---|---|---|
 | Source migration | Detect v1 artifacts, preserve journals, and rebuild all projections under source-record v2 | Reinterpret v1 bytes in place | High: would invalidate source hashes, lifecycle baselines, and audit trust. |
 | Stage gate representation | Versioned gate result plus schema-declared evidence closure | Prose/filename inference | High: Stage 5 closure and downstream invalidation depend on deterministic traversal. |
+| Stage 1→2 promotion trust | Seal exact Stage 1 candidate/evidence, tree-equivalent squash, allowed-path closeout chain, reviewed bootstrap, and independent approval | Require candidate commit to equal post-squash `HEAD`, or accept any historical green gate | High: changing it invalidates Stage 2 authority and every downstream gate. |
 | Stage 5 anchor trust | Protected writer-owned content-addressed seal records exact anchor OID | Branch name or mutable predecessor file authenticates the anchor | High: mutable history could authorize an amended first Stage 5 commit. |
+| Processors versus assignment | `processedBy[]` preserves every distinct rostered QE with qualifying evidence; `currentAssignee` is the latest trusted Jira assignee; pending commands expose only `assignmentCommand.selectedAccountId` | Collapse selection, assignee, and processing into one winning identity | High: Stage 2 evidence, Stage 4 truth/metrics, and Stage 6 command/filter/count contracts change. |
+| Redundant processed boolean | Omit it; derive processed state as `processedBy.length > 0`, with `processingEvidenceStatus` distinguishing complete empty from unresolved evidence | Persist a second processed truth value | High: duplicate fields can drift and corrupt statistics/dashboard state. |
+| Non-triage dashboard scope | Default live rows stay active/recent; explicit processing filters query the complete source projection | Put every source issue in the default queue or omit non-triage processed issues | Medium: projection/API scope and browser acceptance change. |
 | Journals | Immutable writer-owned JSONL segments with fenced projection publication | Shared append file or direct mutable snapshot | High: concurrency, replay, and completeness evidence change. |
 | UI implementation | Framework-free multi-file HTML/CSS/JavaScript matching the approved page | React/Vue or monolithic HTML | Medium: server/static build and browser harness change; no framework is presently required. |
 | Recorded operator | Separate approved directory and immutable self-selected snapshot | Reuse eligible-assignee roster or accept free text | High: attribution honesty, repair linkage, and server validation change. |
@@ -230,7 +281,12 @@ export const verifyRealRollout = async ({ expectedCommit, versionBundle, realRoo
 - The integration branch remains `codex/customer-defect-triage`; each stage branch is cut from the exact promoted predecessor and merged only after its evidence is approved.
 - Stage evidence is operational output and remains outside Git; stage code/config/tests are committed before exact-commit evidence capture.
 - The authenticated outer orchestrator may be Codex or Claude Code, but every provider/model/reasoning combination is a separate immutable cohort and production never selects or invokes it.
-- Stage 2's exact predecessor check is performed at Stage 2 entry before Stage 2 changes; the full Stage 2 A1–A4/E1–E2 gate, not historical Stage 1 evidence, authorizes Stage 3.
+- Stage 2 begins with one trust-bootstrap task before domain work. The bootstrap commit may touch only the named verifier/gate/test files, receives an independent `gpt-5.6-sol`/`high` review, and is sealed at exact `HEAD`; Tasks 2.2–2.6 cannot start until the replacement promotion-aware entry gate passes. The full Stage 2 A1–A5/E1–E2 gate authorizes Stage 3.
+- The approved docs-only amendment is committed after approval and before the trust bootstrap. The promotion closure resolves and records its actual OID/tree and rejects any first-parent closeout change outside the canonical design, implementation plan, or named handoff path.
+- A qualifying roster-comment fact adds its account ID to `processedBy[]`; repeated facts from one QE deduplicate while retaining evidence references, and facts from multiple QEs preserve every distinct identity in deterministic account-ID order.
+- Assignment by itself is not processing evidence. A pending dashboard selection appears as `assignmentCommand.selectedAccountId`; only a trusted Jira reread populates `currentAssignee`; neither field populates `processedBy[]` without separate qualifying work evidence.
+- Proposal correctness is any-match: true when the proposed account ID appears anywhere in a complete `processedBy[]`, false only for a terminal complete non-empty array without that ID, and null for an empty or unresolved result.
+- QE-roster effective intervals are half-open `[effectiveFrom, effectiveTo)`. A valid match requires exact account ID plus all issue restrictions at the comment timestamp; a stale approval or incomplete negative evidence produces unresolved, not false.
 - Gate-writer ownership is supplied by the deployment account/ACL. Tests inject filesystem identity metadata; the production seal command additionally verifies directory owner/mode before writing with exclusive create and flush-before-success.
 - `caseStatusCandidate` remains the plan-wide name unless Stage 1 E2 approves a stronger semantic label; if it does, the plan must be revised before downstream implementation adopts the new name.
 - There are no blocking open questions. Approval of this plan authorizes implementation sequencing, not the later support-roster/operator/rollout human decisions.
@@ -344,7 +400,7 @@ it('preserves provenance needed by Stage 2 without reviving the historical patch
 - [ ] Run the tests and observe the command contract failures.
 - [ ] Implement focused command adapters and sanitized reconciliation rendering; E1 must write `candidate-customer-issues.json`, `candidate-customer-issues.md`, and `reconciliation.md` with exact keys, projects, source revisions, predicate booleans, membership/category reasons, comment/changelog counts, excluded-project counts, and candidate commit, but never live bodies or customer names.
 - [ ] Commit the complete Stage 1 candidate, run A1–A5, capture E1/E2, write `gate-result.json`, and verify `gate-result.json.commit === git rev-parse HEAD`.
-- [ ] Close with `stage-done`; do not start Stage 2 until the promoted integration commit has fresh A1–A5/E1–E2 evidence.
+- [ ] Close with `stage-done`; preserve the exact candidate A1–A5/E1–E2 closure. After the required squash/handoff, Stage 2 may start only through Task 2.1's candidate-tree-equivalent, closeout-bound, independently approved promotion seal.
 
 **Verification — automated (blocking)**
 
@@ -371,40 +427,84 @@ it('preserves provenance needed by Stage 2 without reviving the historical patch
 | Complete stable Jira shapes and provenance | A1, A2, E1 |
 | Migration is replayable and atomic | A3, A4 |
 | Support and semantic decisions fail closed | A5, E2 |
-| Historical v1 cannot authorize Stage 2 | Task 1.1, A1–A5, E1–E2, exact-commit gate result |
+| Historical v1 cannot authorize Stage 2 | Task 1.1, A1–A5, E1–E2, exact candidate gate result, and Task 2.1 promotion seal |
 
 ### Stage 2 — Comment consolidation and real outer-orchestrator evidence
 
-**Milestone:** Complete sanitized source evidence becomes provenance-bearing observations and deterministic triage states, while every model-dependent extraction pauses at a strict manifest/result/resume boundary and one real exact-commit authenticated-outer-orchestrator capture is independently approved.
+**Milestone:** A squash/handoff-safe promotion seal binds the complete reviewed Stage 1 closure to Stage 2, complete body-free source evidence becomes provenance-bearing observations and deterministic triage states, every model-dependent extraction pauses at a strict manifest/result/resume boundary, and one real exact-commit authenticated-outer-orchestrator capture is independently approved.
 
 **Branch:** `codex/customer-defect-triage-s2`
 
 **Execution method:** Use the mandatory per-stage subagent-driven workflow and Stage 2 model assignments above for every Task 2.x; do not implement tasks in parallel.
 
-**Entry gate:** Before the first Stage 2 change, run `bash skills/customer-defect-triage/scripts/run.sh require-gate --stage 1 --exact-head --automated A1,A2,A3,A4,A5 --eyeball E1,E2`; require exit 0. No historical gate is accepted.
+**Entry gate:** Stage 2 has a deliberately narrow trust bootstrap. After the approved docs-only amendment is committed and `codex/customer-defect-triage-s2` is created, only Task 2.1 may run. It must start from the clean first-parent descendant of handoff `6788cb5f50264d980506e67d6400ed8d5adbbcbe`, implement no observation/domain behavior, and receive independent trust review. Capture the promotion seal only at that exact reviewed bootstrap `HEAD`; then run `bash skills/customer-defect-triage/scripts/run.sh require-gate --stage 1 --promotion-seal "${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-1/promotion/seal.json"`. Tasks 2.2–2.6 require exit 0. A raw historical gate, ancestry-only check, or unsealed bootstrap is rejected.
 
 **Files touched:**
 
-- Create all Stage 2 files in the contract file map: `config/comment-author-policy.json`, observation manifest/resume/schema/prompt/version modules, comment observation/reducer/consolidation modules, tests, and sanitized fixtures.
+- Create `scripts/lib/stage-promotion.mjs`, `stage-promotion-seal.mjs`, `git-evidence.mjs`, `canonical-json.mjs`, and `sha256.mjs` plus focused promotion tests; modify gate/command wiring only as required by Task 2.1.
+- Create all observation Stage 2 files in the contract file map: `config/comment-author-policy.json`, `comment-author-facts.mjs`, observation manifest/resume/schema/prompt/version modules, comment observation/reducer/consolidation modules, tests, and sanitized fixtures.
 - Create `scripts/lib/attempt-evidence.mjs`, `rate-card.mjs`, and `real-observation-evidence.mjs` to keep attempt accounting and real-capture verification focused.
 - Modify `scripts/cli.mjs`/`command-registry.mjs` only to register Stage 2 commands.
 - Reuse `lib/run-trace/` and `lib/cost-tracker/`; do not introduce a model/network client.
 
 **Interfaces:**
 
-- Produces `classifyAuthor`, `validateObservationBatch`, `writeObservationSpawnManifest`, `resumeObservationExtraction`, `deriveTriage`, and `consolidateIssue` with exact IDs/hashes.
-- Produces CLI verbs `consolidate`, `evaluate-triage`, `verify-spawn-resume`, `prepare-real-observation-capture`, `resume-real-observation-capture`, `verify-real-spawn-resume`, and `review-real-spawn-resume`.
+- Produces `buildStage1PromotionClosure`, `sealStage1Promotion`, and `validateStage1Promotion` exactly as defined in Stable interfaces.
+- Produces `classifyAuthor`, `collectCommentAuthorFacts`, `validateObservationBatch`, `writeObservationSpawnManifest`, `resumeObservationExtraction`, `deriveTriage`, and `consolidateIssue` with exact IDs/hashes.
+- Produces CLI verbs `capture-stage-promotion`, `verify-stage-promotion`, `review-stage-promotion`, `consolidate`, `evaluate-triage`, `verify-spawn-resume`, `prepare-real-observation-capture`, `resume-real-observation-capture`, `verify-real-spawn-resume`, and `review-real-spawn-resume`.
 
 **Execution tasks:**
 
-#### Task 2.1 — Re-express historical author provenance on revised source v2
+#### Task 2.1 — Bootstrap and seal squash-safe Stage 1 promotion
 
-- [ ] Write failing tests for human/automation/integration/unknown, account-ID precedence, unknown apps, and Stage 1 `accountType` preservation.
-- [ ] Run `npx vitest run skills/customer-defect-triage/scripts/test/author-kind.test.mjs` and observe missing module/config failures.
-- [ ] Implement pure classification from reviewed policy; do not cherry-pick `513405ba`/`ac43c1db`.
+- [ ] Write failing temporary-repository and persisted-evidence tests for the exact Stage 1 gate/evidence closure, candidate/squash tree equality, squash→handoff→approved-docs first-parent chain, allowed changed paths/blob hashes, exact reviewed bootstrap commit/tree, protected exactly-one seal, independent approval binding, and later first-parent descendants with unchanged verifier blobs.
+
+```js
+it('binds the reviewed candidate through its tree-equivalent squash and closeout chain', async () => {
+  const history = await makePromotedStage1History({ squashTreeMatches: true, closeoutPaths: APPROVED_DOC_PATHS })
+  await expect(validateStage1Promotion(history.inputs, history.deps)).resolves.toMatchObject({
+    gateCommit: history.reviewedCandidate,
+    squashCommit: history.integrationSquash,
+    bootstrapCommit: history.reviewedBootstrap,
+    currentHead: history.stage2Descendant,
+  })
+})
+```
+
+- [ ] Add each failure below as a separately named red test; run `npx vitest run skills/customer-defect-triage/scripts/test/stage-promotion.test.mjs skills/customer-defect-triage/scripts/test/stage-promotion-seal.test.mjs skills/customer-defect-triage/scripts/test/gate-command.test.mjs` and observe missing implementation failures.
+
+| Test case | Fixture mutation | Required failure |
+|---|---|---|
+| unbound historical gate | Point at a green Stage 1 gate whose candidate has no tree-equal bound squash | `UNBOUND_STAGE_GATE` |
+| squash mismatch | Change candidate or squash tree while keeping both commits reachable | `PROMOTED_TREE_MISMATCH` |
+| closeout rewrite | Break first-parent order or insert a closeout commit changing a runtime path | `INVALID_CLOSEOUT_CHAIN` or `UNEXPECTED_CLOSEOUT_PATH` |
+| evidence drift | Remove, replace, or add a schema-declared Stage 1 closure artifact | `STAGE_GATE_CLOSURE_MISMATCH` |
+| bootstrap mismatch | Seal a non-`HEAD` bootstrap or change a bound verifier/gate blob later | `BOOTSTRAP_HEAD_MISMATCH` or `BOUND_BLOB_MISMATCH` |
+| seal cardinality | Remove the seal or add a second seal for the same Stage 1 closure | `MISSING_PROMOTION_SEAL` or `PROMOTION_SEAL_CARDINALITY` |
+| replaced approval | Modify closure/seal/approval bytes while retaining paths | `PROMOTION_SEAL_HASH_MISMATCH` or `PROMOTION_APPROVAL_MISMATCH` |
+| unsafe path | Use an out-of-root, symlinked, or dirty bound path | `PATH_OUTSIDE_ALLOWED_ROOT`, `SYMLINKED_BOUND_PATH`, or `DIRTY_BOUND_PATH` |
+| rewritten descendant | Move current `HEAD` off the sealed bootstrap's first-parent chain | `SEALED_BOOTSTRAP_NOT_FIRST_PARENT_ANCESTOR` |
+
+- [ ] Implement pure canonical closure validation plus explicit Git/filesystem adapters; seal creation uses exclusive create, file and directory sync, read-only mode, owner/mode checks, content hash, and exactly-one-seal enforcement. Do not add observation or model behavior.
+- [ ] Rerun the focused tests and require every named negative case plus a valid three-commit Stage 2 descendant case to pass.
+- [ ] Commit with `git commit -m "feat(customer-defects): seal stage 1 promotion"`; generate the task review package and obtain independent `gpt-5.6-sol`/`high` approval before capture.
+- [ ] At the exact reviewed bootstrap `HEAD`, run the literal capture/verify/review sequence below, then require the promotion-aware Stage 1 gate to pass:
+
+```bash
+bash skills/customer-defect-triage/scripts/run.sh capture-stage-promotion --stage 1 --gate-root "/Users/xuyin/.qa-skills/output/customer-defect-triage/gates/stage-1" --gate-commit f50a8cc1fa902eff083e6cc6723b79bc869414d3 --squash-commit 031023039a9c321b83117abe76f615861ca794cd --handoff-commit 6788cb5f50264d980506e67d6400ed8d5adbbcbe --bootstrap-commit "$(git rev-parse HEAD)" --output-dir "/Users/xuyin/.qa-skills/output/customer-defect-triage/gates/stage-1/promotion"
+bash skills/customer-defect-triage/scripts/run.sh verify-stage-promotion --closure "/Users/xuyin/.qa-skills/output/customer-defect-triage/gates/stage-1/promotion/closure.json" --current-head "$(git rev-parse HEAD)" --output "/Users/xuyin/.qa-skills/output/customer-defect-triage/gates/stage-1/promotion/verification.json"
+bash skills/customer-defect-triage/scripts/run.sh review-stage-promotion --closure "/Users/xuyin/.qa-skills/output/customer-defect-triage/gates/stage-1/promotion/closure.json" --verification "/Users/xuyin/.qa-skills/output/customer-defect-triage/gates/stage-1/promotion/verification.json" --approved-by xuyin --output "/Users/xuyin/.qa-skills/output/customer-defect-triage/gates/stage-1/promotion/seal.json"
+bash skills/customer-defect-triage/scripts/run.sh require-gate --stage 1 --promotion-seal "/Users/xuyin/.qa-skills/output/customer-defect-triage/gates/stage-1/promotion/seal.json"
+```
+
+#### Task 2.2 — Re-express historical author provenance on revised source v2
+
+- [ ] Write failing tests for human/automation/integration/unknown, account-ID precedence, unknown apps, Stage 1 `accountType` preservation, body-free comment ID/author/timestamp/source/as-of/lifecycle facts, missing account IDs, repeated/multiple authors, and a 16-comment `BCDA-10700`-shaped record that remains `not_triage_eligible`.
+- [ ] Run `npx vitest run skills/customer-defect-triage/scripts/test/author-kind.test.mjs skills/customer-defect-triage/scripts/test/comment-author-facts.test.mjs` and observe missing module/config failures.
+- [ ] Implement pure classification and `collectCommentAuthorFacts` from reviewed policy; do not cherry-pick `513405ba`/`ac43c1db`, retain bodies, or apply the not-yet-approved QE roster.
 - [ ] Rerun tests and commit with `git commit -m "feat(customer-defects): classify revised comment provenance"`.
 
-#### Task 2.2 — Publish strict sanitized spawn manifests
+#### Task 2.3 — Publish strict sanitized spawn manifests
 
 - [ ] Write failing manifest/schema tests for exact join IDs, input/prompt/schema hashes, requested provider/model/reasoning, output path, 12,000/2,000 token limits, stale/conflicting result, excerpts over 240 characters, invalid enum/confidence, and any unsanitized field.
 
@@ -422,14 +522,14 @@ it('publishes a manifest and stops without a production model call', async () =>
 - [ ] Rerun tests and `npx vitest run lib/tests/noBridgeSelector.test.mjs`; require zero failures/no production agent/API callsite.
 - [ ] Commit with `git commit -m "feat(customer-defects): publish observation spawn manifests"`.
 
-#### Task 2.3 — Validate resume and independent attempt evidence
+#### Task 2.4 — Validate resume and independent attempt evidence
 
 - [ ] Write failing result/resume tests for manifest/result/receipt binding, idempotent same-hash resume, provider/model mismatch, missing receipt, malformed result, timeout, one retry, measured/unmeasurable token classes, class-aware rate-card math, null billed cost, and separate trace/cost/journal writes.
 - [ ] Run `observation-resume.test.mjs`, `attempt-evidence.test.mjs`, and `rate-card.test.mjs`; observe failures.
 - [ ] Implement strict resume validation and independent effect adapters; unknown token values remain `null` with reasons, never zero.
 - [ ] Rerun focused tests and commit with `git commit -m "feat(customer-defects): validate observation resume evidence"`.
 
-#### Task 2.4 — Consolidate chronology without losing human evidence
+#### Task 2.5 — Consolidate chronology without losing human evidence
 
 - [ ] Write failing reducer/golden tests for the six named issues, cross-environment conflict, automation blockage, information chronology, later human correction, and retryable incomplete extraction.
 - [ ] Run reducer/consolidate tests and observe missing behavior.
@@ -437,11 +537,11 @@ it('publishes a manifest and stops without a production model call', async () =>
 - [ ] Rerun focused tests; require `goldenMatchRate === 1` and `lostHumanObservationCount === 0`.
 - [ ] Commit with `git commit -m "feat(customer-defects): consolidate triage observations"`.
 
-#### Task 2.5 — Capture real E2 and close the full Stage 2 gate
+#### Task 2.6 — Capture real E2 and close the full Stage 2 gate
 
 - [ ] Write failing evidence-verifier tests that reject fixture/A4 paths, mutable/missing artifacts, wrong exact commit, fake `sourceKind`, cross-stream hash drift, residual secrets, and reused approval.
 - [ ] Implement prepare/resume/verify/review commands; tests use fixtures, but production E2 requires an authenticated outer-orchestrator action between prepare and resume.
-- [ ] Commit the Stage 2 candidate; run A1–A4 and E1; then run the preparation command, have the authenticated outer orchestrator write `dispatch-receipt.json` and `validated-result.json`, and run the remaining commands:
+- [ ] Commit the Stage 2 candidate; run A1–A5 and E1; then run the preparation command, have the authenticated outer orchestrator write `dispatch-receipt.json` and `validated-result.json`, and run the remaining commands:
 
 ```bash
 bash skills/customer-defect-triage/scripts/run.sh prepare-real-observation-capture --source-manifest "/Users/xuyin/.qa-skills/output/customer-defect-triage/gates/stage-1/eyeball/E1/reconciliation.json" --exact-commit "$(git rev-parse HEAD)" --output-dir "/Users/xuyin/.qa-skills/output/customer-defect-triage/gates/stage-2/real/E2"
@@ -449,34 +549,36 @@ bash skills/customer-defect-triage/scripts/run.sh resume-real-observation-captur
 bash skills/customer-defect-triage/scripts/run.sh verify-real-spawn-resume --evidence-dir "/Users/xuyin/.qa-skills/output/customer-defect-triage/gates/stage-2/real/E2" --expected-commit "$(git rev-parse HEAD)" --output "/Users/xuyin/.qa-skills/output/customer-defect-triage/gates/stage-2/real/E2/verification.json"
 bash skills/customer-defect-triage/scripts/run.sh review-real-spawn-resume --evidence-dir "/Users/xuyin/.qa-skills/output/customer-defect-triage/gates/stage-2/real/E2" --verification "/Users/xuyin/.qa-skills/output/customer-defect-triage/gates/stage-2/real/E2/verification.json" --approved-by xuyin --output "/Users/xuyin/.qa-skills/output/customer-defect-triage/gates/stage-2/real/E2/approval.json"
 ```
-- [ ] Write the Stage 2 gate only with exact A1–A4/E1–E2 bindings. Confirm Stage 3 `require-gate --stage 2` rejects a gate without E2 or with fixture E2.
+- [ ] Write the Stage 2 gate only with exact A1–A5/E1–E2 bindings plus the Stage 1 promotion-seal hash. Confirm Stage 3 `require-gate --stage 2` rejects a gate without E2, with fixture E2, or with a missing/drifted promotion seal.
 - [ ] Close with `stage-done`.
 
 **Verification — automated (blocking)**
 
 | # | Check | Command | Pass criterion |
 |---|---|---|---|
-| A1 | Author provenance | `mkdir -p "${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-2/automated/A1" && npx vitest run skills/customer-defect-triage/scripts/test/author-kind.test.mjs --reporter=json --outputFile="${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-2/automated/A1/vitest.json"` | Exit 0; all four author kinds pass. |
-| A2 | Spawn/result/resume and reducer | `mkdir -p "${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-2/automated/A2" && npx vitest run skills/customer-defect-triage/scripts/test/observation-spawn.test.mjs skills/customer-defect-triage/scripts/test/observation-schema.test.mjs skills/customer-defect-triage/scripts/test/triage-reducer.test.mjs --reporter=json --outputFile="${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-2/automated/A2/vitest.json"` | Exit 0; invalid/stale/unbound/mismatched outputs fail closed; reducer cases pass. |
-| A3 | Golden adjudications | `bash skills/customer-defect-triage/scripts/run.sh evaluate-triage --fixtures skills/customer-defect-triage/scripts/test/fixtures/golden-adjudications.json --output-dir "${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-2/automated/A3"` | Exit 0; golden match 1; zero lost human observations; six records match. |
-| A4 | Attempt/version/time/token regression | `bash skills/customer-defect-triage/scripts/run.sh verify-spawn-resume --fixtures skills/customer-defect-triage/scripts/test/fixtures/spawn-resume-attempts.json --output-dir "${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-2/automated/A4"` | Exit 0; complete attempt evidence; zero missing bindings, invented zeros, or cross-stream mismatches; cannot satisfy E2. |
+| A1 | Squash/handoff-safe Stage 1 promotion | `mkdir -p "${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-2/automated/A1" && npx vitest run skills/customer-defect-triage/scripts/test/stage-promotion.test.mjs skills/customer-defect-triage/scripts/test/stage-promotion-seal.test.mjs skills/customer-defect-triage/scripts/test/gate-command.test.mjs --reporter=json --outputFile="${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-2/automated/A1/vitest.json" && bash skills/customer-defect-triage/scripts/run.sh verify-stage-promotion --closure "/Users/xuyin/.qa-skills/output/customer-defect-triage/gates/stage-1/promotion/closure.json" --current-head "$(git rev-parse HEAD)" --output "${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-2/automated/A1/promotion-verification.json" && bash skills/customer-defect-triage/scripts/run.sh require-gate --stage 1 --promotion-seal "/Users/xuyin/.qa-skills/output/customer-defect-triage/gates/stage-1/promotion/seal.json"` | Exit 0; all named negative cases fail closed; candidate/squash trees equal; exact closeout/bootstrap chain, evidence closure, protected seal, approval, bound blobs, and current descendant reconcile. |
+| A2 | Author and body-free comment provenance | `mkdir -p "${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-2/automated/A2" && npx vitest run skills/customer-defect-triage/scripts/test/author-kind.test.mjs skills/customer-defect-triage/scripts/test/comment-author-facts.test.mjs --reporter=json --outputFile="${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-2/automated/A2/vitest.json"` | Exit 0; all four author kinds pass; exact ID/timestamp/source/as-of/lifecycle facts survive; no body/display/email field; the 16-comment non-triage acceptance shape passes. |
+| A3 | Spawn/result/resume and reducer | `mkdir -p "${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-2/automated/A3" && npx vitest run skills/customer-defect-triage/scripts/test/observation-spawn.test.mjs skills/customer-defect-triage/scripts/test/observation-schema.test.mjs skills/customer-defect-triage/scripts/test/triage-reducer.test.mjs --reporter=json --outputFile="${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-2/automated/A3/vitest.json"` | Exit 0; invalid/stale/unbound/mismatched outputs fail closed; reducer cases pass. |
+| A4 | Golden adjudications | `bash skills/customer-defect-triage/scripts/run.sh evaluate-triage --fixtures skills/customer-defect-triage/scripts/test/fixtures/golden-adjudications.json --output-dir "${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-2/automated/A4"` | Exit 0; golden match 1; zero lost human observations; six records match. |
+| A5 | Attempt/version/time/token regression | `bash skills/customer-defect-triage/scripts/run.sh verify-spawn-resume --fixtures skills/customer-defect-triage/scripts/test/fixtures/spawn-resume-attempts.json --output-dir "${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-2/automated/A5"` | Exit 0; complete attempt evidence; zero missing bindings, invented zeros, or cross-stream mismatches; cannot satisfy E2. |
 
 **Verification — eyeball (human, evidence pre-captured)**
 
 | # | What to inspect | How to get there | What good looks like | Evidence artifact |
 |---|---|---|---|---|
-| E1 | Chronological human/automation evidence | `bash skills/customer-defect-triage/scripts/run.sh render-triage-review --evaluation "${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-2/automated/A3/evaluation.json" --output-dir "${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-2/eyeball/E1"` | All conclusions name evidence; automation never erases human evidence; six expected states match. | `gates/stage-2/eyeball/E1/chronological-evidence.md` |
-| E2 | Real authenticated-outer-orchestrator dispatch/resume | `bash skills/customer-defect-triage/scripts/run.sh review-real-spawn-resume --evidence-dir "/Users/xuyin/.qa-skills/output/customer-defect-triage/gates/stage-2/real/E2" --verification "/Users/xuyin/.qa-skills/output/customer-defect-triage/gates/stage-2/real/E2/verification.json" --approved-by xuyin --output "/Users/xuyin/.qa-skills/output/customer-defect-triage/gates/stage-2/real/E2/approval.json"` after Task 2.5's real prepare/dispatch/resume/verify sequence | Exact commit/bundle/IDs/hashes match; requested/observed models are separate; attempt evidence is honest; residual findings zero; no fixture path. | `/Users/xuyin/.qa-skills/output/customer-defect-triage/gates/stage-2/real/E2/verification.json` and `approval.json` |
+| E1 | Chronological human/automation and body-free comment evidence | `bash skills/customer-defect-triage/scripts/run.sh render-triage-review --evaluation "${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-2/automated/A4/evaluation.json" --comment-facts "${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-2/automated/A2/comment-author-facts.json" --output-dir "${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-2/eyeball/E1"` | All conclusions name evidence; automation never erases human evidence; six expected states match; the 16-comment non-triage example retains exact body-free provenance and no roster decision is made early. | `gates/stage-2/eyeball/E1/chronological-evidence.md` and `comment-author-provenance.md` |
+| E2 | Real authenticated-outer-orchestrator dispatch/resume | `bash skills/customer-defect-triage/scripts/run.sh review-real-spawn-resume --evidence-dir "/Users/xuyin/.qa-skills/output/customer-defect-triage/gates/stage-2/real/E2" --verification "/Users/xuyin/.qa-skills/output/customer-defect-triage/gates/stage-2/real/E2/verification.json" --approved-by xuyin --output "/Users/xuyin/.qa-skills/output/customer-defect-triage/gates/stage-2/real/E2/approval.json"` after Task 2.6's real prepare/dispatch/resume/verify sequence | Exact commit/bundle/IDs/hashes match; requested/observed models are separate; attempt evidence is honest; residual findings zero; no fixture path. | `/Users/xuyin/.qa-skills/output/customer-defect-triage/gates/stage-2/real/E2/verification.json` and `approval.json` |
 
 **Coverage map**
 
 | Milestone claim | Proven by |
 |---|---|
-| Revised source provenance is preserved | A1, E1 |
-| Production never dispatches a model | Task 2.2, A2, A4, E2, no-bridge test |
-| Invalid output cannot become state | A2, A4, E2 |
-| Golden contradictions match policy | A2, A3, E1 |
-| Stage 3 requires full A1–A4/E1–E2 | Task 2.5 and exact Stage 2 gate result |
+| Reviewed Stage 1 is bound through squash/handoff/bootstrap without an exact-HEAD deadlock | A1, Task 2.1 |
+| Revised body-free source provenance is preserved | A2, E1 |
+| Production never dispatches a model | Task 2.3, A3, A5, E2, no-bridge test |
+| Invalid output cannot become state | A3, A5, E2 |
+| Golden contradictions match policy | A3, A4, E1 |
+| Stage 3 requires full A1–A5/E1–E2 plus the promotion seal | Task 2.6 and exact Stage 2 gate result |
 
 ### Stage 3 — Lifecycle, projections, recent rows, and outbox state
 
@@ -486,7 +588,7 @@ bash skills/customer-defect-triage/scripts/run.sh review-real-spawn-resume --evi
 
 **Execution method:** Use the mandatory per-stage subagent-driven workflow and Stage 3 model assignments above for every Task 3.x; do not implement tasks in parallel.
 
-**Entry gate:** Require the promoted Stage 2 gate with A1–A4 and E1–E2, including the real E2 hashes and approval; reject historical/fixture-only evidence.
+**Entry gate:** Require the promoted Stage 2 gate with A1–A5 and E1–E2, including the Stage 1 promotion-seal hash plus real E2 hashes and approval; reject historical, drifted-seal, or fixture-only evidence.
 
 **Files touched:**
 
@@ -575,7 +677,7 @@ it('does not reset no-progress age on an unchanged scheduler fetch', () => {
 
 ### Stage 4 — Real owner research, calibrated proposals, and Stage 5 trust machinery
 
-**Milestone:** A real sanitized five-project corpus and raw pre-roster processor ledger lead to a separately approved 12-person roster disposition, post-approval Jira-derived `processedBy` labels, a frozen evaluation, eligible-only calibrated proposal decisions, isolated metrics/budgets, and tested Stage 5 predecessor/seal commands ready before Stage 5 starts.
+**Milestone:** A real sanitized five-project corpus and body-free raw pre-roster processor ledger lead to a separately approved 12-person roster disposition, post-approval multi-QE `processedBy[]` measurements with explicit complete/unresolved status, separate Jira-derived `currentAssignee`, a frozen evaluation, reconciled overall/per-QE/multi-QE statistics, eligible-only calibrated proposal decisions, isolated metrics/budgets, and tested Stage 5 predecessor/seal commands ready before Stage 5 starts.
 
 **Branch:** `codex/customer-defect-triage-s4`
 
@@ -585,9 +687,9 @@ it('does not reset no-progress age on an unchanged scheduler fetch', () => {
 
 **Files touched:**
 
-- Create `config/qe-candidate-universe.json`, `config/eligible-roster.json`, and Stage 4 sanitized fixtures.
+- Create `config/qe-candidate-universe.json`, `config/eligible-roster.json`, and Stage 4 sanitized fixtures including `scripts/test/fixtures/qe-processing-cases.json`.
 - Create `scripts/lib/roster-policy.mjs`, `processor-evidence.mjs`, `processed-by.mjs`, `owner-research.mjs`, `owner-adjudication.mjs`, `owner-evaluation.mjs`, `eligible-ranking.mjs`, `proposal-decision.mjs`, `proposal-budget.mjs`, `confidence-calibration.mjs`, and `proposal-metrics.mjs` with focused tests.
-- Create `scripts/lib/artifact-reference-registry.mjs`, `stage-predecessor.mjs`, `stage-entry-seal.mjs`, `git-evidence.mjs`, `canonical-json.mjs`, and `sha256.mjs` with focused tests.
+- Create `scripts/lib/artifact-reference-registry.mjs`, `stage-predecessor.mjs`, and `stage-entry-seal.mjs` with focused tests; reuse the sealed Stage 2 `git-evidence.mjs`, `canonical-json.mjs`, and `sha256.mjs` primitives unchanged, placing any Stage 5-specific behavior in the new modules.
 - Modify `gate-command.mjs`, `gate-writer.mjs`, and command registry to add real owner workflow, proposal evaluation, the `require-gate --record-predecessor` mode, `seal-stage-entry`, and sealed descendant validation.
 - Do not modify `docs/design/customer-defect-triage/stage-5-closed-knowledge-sync.md`.
 
@@ -601,7 +703,7 @@ it('does not reset no-progress age on an unchanged scheduler fetch', () => {
 
 #### Task 4.1 — Research raw processor evidence before roster decisions
 
-- [ ] Write failing tests for exact candidate-universe membership/order, exact five-project read-only source, evidence hashes, lifecycle/as-of cutoffs, assignment/changelog/work/closure evidence, no `QA Owner` shortcut, no final reduction before approval, and recursive sanitization.
+- [ ] Write failing tests for exact candidate-universe membership/order, exact five-project read-only source, evidence hashes, lifecycle/as-of cutoffs, assignment/changelog/work/closure evidence, every Stage 2 body-free comment-author fact, no `QA Owner` shortcut, no final reduction before approval, no roster match before approval, and recursive sanitization.
 
 ```js
 it('does not derive processedBy from raw pre-roster research', () => {
@@ -611,14 +713,14 @@ it('does not derive processedBy from raw pre-roster research', () => {
 ```
 
 - [ ] Run roster/processor/owner-research tests and observe failures.
-- [ ] Implement the exact candidate registry and append-only raw evidence builder with read-only Jira adapter.
+- [ ] Implement the exact candidate registry and append-only raw evidence builder with read-only Jira adapter. Comment rows contain only issue key, comment ID/timestamp, author account ID or explicit missing state, source revision, as-of cutoff, lifecycle generation, and evidence hash—never a body.
 - [ ] Rerun tests and commit with `git commit -m "feat(customer-defects): research historical processor evidence"`.
 
 #### Task 4.2 — Approve roster, derive as-of truth, and freeze adjudications
 
-- [ ] Write failing tests for all 12 mappings/caveats, content-derived roster version, restrictions/effective intervals, missing/stale approval, command/assignee precedence, comment-only supporting evidence, equal-precedence conflict, non-roster/ineligible result, deterministic ordering, append-only correction, every included/excluded lifecycle generation, and leakage/split hashes.
-- [ ] Run roster/processed-by/adjudication tests and observe failures.
-- [ ] Implement approval validation, pure post-approval ground-truth reducer, adjudication manifest, and frozen evaluation manifest.
+- [ ] Write failing tests for all 12 mappings/caveats, content-derived roster version/hash, issue restrictions, half-open `[effectiveFrom,effectiveTo)` boundaries, missing/stale approval, no roster comment, one roster comment, repeated same-roster and multiple distinct-roster comments, non-roster comments, missing account IDs, assignment without processing, differing comment authors and assignee, deterministic account-ID ordering/deduplication, append-only correction, every included/excluded lifecycle generation, leakage/split hashes, and the 16-comment `BCDA-10700` shape with `membershipReason: not_triage_eligible`.
+- [ ] Run `npx vitest run skills/customer-defect-triage/scripts/test/roster-policy.test.mjs skills/customer-defect-triage/scripts/test/processed-by.test.mjs skills/customer-defect-triage/scripts/test/owner-adjudication.test.mjs` and observe failures.
+- [ ] Implement approval validation, one pure post-approval `deriveProcessedBy` reducer, adjudication manifest, and frozen evaluation manifest. Every valid roster comment adds its distinct account ID to `processedBy[]`; repeated comments retain evidence without duplicating identity; multiple QEs are all preserved in deterministic order. `processingEvidenceStatus` is `complete` only when the evidence window is complete. `currentAssignee` remains a separate Jira-reread field, and assignment alone never adds a processor.
 - [ ] Rerun tests and commit with `git commit -m "feat(customer-defects): freeze Jira-derived owner truth"`.
 
 #### Task 4.3 — Rank only eligible IDs and enforce budgets
@@ -630,7 +732,7 @@ it('does not derive processedBy from raw pre-roster research', () => {
 
 #### Task 4.4 — Calibrate and reconcile version-isolated metrics
 
-- [ ] Write failing known-vector tests for raw-score/calibrated-confidence separation, `>= 0.90` acceptance, one-sided 95% lower precision bound `>= 0.85`, null zero denominator, decided/pending/conflict counts, coverage/abstention/override/processor metrics, as-of cutoffs, and no cross-bundle pooling.
+- [ ] Write failing known-vector tests for raw-score/calibrated-confidence separation, `>= 0.90` acceptance, one-sided 95% lower precision bound `>= 0.85`, null zero denominator, decided/pending counts, coverage/abstention/override/processor metrics, distinct overall processed-issue and unresolved counts, once-per-distinct-QE attribution, multi-QE counts, repeated-comment dedupe, any-match correctness, as-of cutoffs, and no cross-bundle pooling.
 - [ ] Run calibration/metrics tests and observe failures.
 - [ ] Implement versioned confidence transform and metric reducers over the real frozen manifest.
 - [ ] Rerun tests and commit with `git commit -m "feat(customer-defects): calibrate proposal accuracy"`.
@@ -682,18 +784,18 @@ bash skills/customer-defect-triage/scripts/run.sh adjudicate-owner-ground-truth 
 bash skills/customer-defect-triage/scripts/run.sh freeze-owner-evaluation --corpus-manifest "/Users/xuyin/.qa-skills/output/customer-defect-triage/gates/stage-4/real-owner-evaluation/corpus/corpus-manifest.json" --adjudication-manifest "/Users/xuyin/.qa-skills/output/customer-defect-triage/gates/stage-4/real-owner-evaluation/adjudication/adjudication-manifest.json" --roster-approval "/Users/xuyin/.qa-skills/output/customer-defect-triage/gates/stage-4/approvals/final-eligible-roster.json" --reviewer xuyin --output "/Users/xuyin/.qa-skills/output/customer-defect-triage/gates/stage-4/real-owner-evaluation/frozen/frozen-evaluation-manifest.json"
 bash skills/customer-defect-triage/scripts/run.sh verify-real-owner-evaluation --expected-projects BCFR,BCED,BCDA,BCVE,BCIN --corpus-manifest "/Users/xuyin/.qa-skills/output/customer-defect-triage/gates/stage-4/real-owner-evaluation/corpus/corpus-manifest.json" --processor-ledger "/Users/xuyin/.qa-skills/output/customer-defect-triage/gates/stage-4/real-owner-evaluation/processor/raw-pre-roster-processor-evidence.jsonl" --roster-approval "/Users/xuyin/.qa-skills/output/customer-defect-triage/gates/stage-4/approvals/final-eligible-roster.json" --adjudication-manifest "/Users/xuyin/.qa-skills/output/customer-defect-triage/gates/stage-4/real-owner-evaluation/adjudication/adjudication-manifest.json" --frozen-evaluation-manifest "/Users/xuyin/.qa-skills/output/customer-defect-triage/gates/stage-4/real-owner-evaluation/frozen/frozen-evaluation-manifest.json" --output-dir "/Users/xuyin/.qa-skills/output/customer-defect-triage/gates/stage-4/real-owner-evaluation/verification"
 ```
-- [ ] Run A1–A5 against the real frozen five-project manifest, generate E1/E2, and verify the final gate names corpus, raw ledger, roster approval, adjudication, frozen manifest, and verification hashes.
-- [ ] Reject fixture paths for A1/A3/A4/E1/E2 and reject any final reduction timestamp before roster approval.
+- [ ] Run A1–A5 against the real frozen five-project manifest, generate E1/E2, and verify the final gate names corpus, raw body-free ledger, roster approval, `processedBy[]` measurements, adjudication, frozen manifest, and verification hashes.
+- [ ] Reject fixture paths for A1/A3/A4/E1/E2, any comment-body field, any final reduction timestamp before roster approval, and any `BCDA-10700` result that changes active-triage membership or fails to reconcile its processed aggregate/detail row.
 - [ ] Close with `stage-done`; preserve exact promoted Stage 4 commit for Stage 5 entry.
 
 **Verification — automated (blocking)**
 
 | # | Check | Command | Pass criterion |
 |---|---|---|---|
-| A1 | Real corpus/ledger/roster/adjudication/freeze | `bash skills/customer-defect-triage/scripts/run.sh verify-real-owner-evaluation --expected-projects BCFR,BCED,BCDA,BCVE,BCIN --corpus-manifest "/Users/xuyin/.qa-skills/output/customer-defect-triage/gates/stage-4/real-owner-evaluation/corpus/corpus-manifest.json" --processor-ledger "/Users/xuyin/.qa-skills/output/customer-defect-triage/gates/stage-4/real-owner-evaluation/processor/raw-pre-roster-processor-evidence.jsonl" --roster-approval "/Users/xuyin/.qa-skills/output/customer-defect-triage/gates/stage-4/approvals/final-eligible-roster.json" --adjudication-manifest "/Users/xuyin/.qa-skills/output/customer-defect-triage/gates/stage-4/real-owner-evaluation/adjudication/adjudication-manifest.json" --frozen-evaluation-manifest "/Users/xuyin/.qa-skills/output/customer-defect-triage/gates/stage-4/real-owner-evaluation/frozen/frozen-evaluation-manifest.json" --output-dir "/Users/xuyin/.qa-skills/output/customer-defect-triage/gates/stage-4/real-owner-evaluation/verification"` | Exit 0; real five-project corpus; 12 candidates; approved/hash-matched roster; no pre-approval reduction, unreviewed generation, hash mismatch, or residual finding. |
+| A1 | Real corpus/body-free ledger/roster/processor/adjudication/freeze | `mkdir -p "${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-4/automated/A1" && npx vitest run skills/customer-defect-triage/scripts/test/roster-policy.test.mjs skills/customer-defect-triage/scripts/test/processed-by.test.mjs skills/customer-defect-triage/scripts/test/owner-adjudication.test.mjs --reporter=json --outputFile="${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-4/automated/A1/vitest.json" && bash skills/customer-defect-triage/scripts/run.sh verify-real-owner-evaluation --expected-projects BCFR,BCED,BCDA,BCVE,BCIN --corpus-manifest "/Users/xuyin/.qa-skills/output/customer-defect-triage/gates/stage-4/real-owner-evaluation/corpus/corpus-manifest.json" --processor-ledger "/Users/xuyin/.qa-skills/output/customer-defect-triage/gates/stage-4/real-owner-evaluation/processor/raw-pre-roster-processor-evidence.jsonl" --roster-approval "/Users/xuyin/.qa-skills/output/customer-defect-triage/gates/stage-4/approvals/final-eligible-roster.json" --adjudication-manifest "/Users/xuyin/.qa-skills/output/customer-defect-triage/gates/stage-4/real-owner-evaluation/adjudication/adjudication-manifest.json" --frozen-evaluation-manifest "/Users/xuyin/.qa-skills/output/customer-defect-triage/gates/stage-4/real-owner-evaluation/frozen/frozen-evaluation-manifest.json" --output-dir "/Users/xuyin/.qa-skills/output/customer-defect-triage/gates/stage-4/real-owner-evaluation/verification"` | Exit 0; real five-project corpus; 12 candidates; approved/hash-matched roster; every named comment case and half-open boundary passes; no comment body, pre-approval reduction, unreviewed generation, hash mismatch, or residual finding; `BCDA-10700` has complete `processedBy[]` and is not active triage. |
 | A2 | Eligible-only decisions/reuse/overlap | `mkdir -p "${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-4/automated/A2" && npx vitest run skills/customer-defect-triage/scripts/test/eligible-ranking.test.mjs skills/customer-defect-triage/scripts/test/proposal-decision.test.mjs --reporter=json --outputFile="${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-4/automated/A2/vitest.json" && bash skills/customer-defect-triage/scripts/run.sh verify-real-ranking-decisions --frozen-evaluation-manifest "/Users/xuyin/.qa-skills/output/customer-defect-triage/gates/stage-4/real-owner-evaluation/frozen/frozen-evaluation-manifest.json" --roster-approval "/Users/xuyin/.qa-skills/output/customer-defect-triage/gates/stage-4/approvals/final-eligible-roster.json" --output "${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-4/automated/A2/real-result.json"` | Exit 0; no out-of-roster ID; non-roster abstains; overlap non-applicable; fingerprint+bundle reuses one decision. |
 | A3 | Real held-out calibration | `bash skills/customer-defect-triage/scripts/run.sh evaluate-proposals --dataset-manifest "/Users/xuyin/.qa-skills/output/customer-defect-triage/gates/stage-4/real-owner-evaluation/frozen/frozen-evaluation-manifest.json" --threshold 0.90 --minimum-lower-bound 0.85 --output-dir "${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-4/automated/A3"` | Exit 0; raw scores are not probabilities; every accepted row passes 0.90 and 0.85 gates; no cross-cohort pooling. |
-| A4 | Correctness/coverage/abstention/override/processor metrics | `bash skills/customer-defect-triage/scripts/run.sh reconcile-proposal-metrics --evaluation "${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-4/automated/A3/result.json" --frozen-evaluation-manifest "/Users/xuyin/.qa-skills/output/customer-defect-triage/gates/stage-4/real-owner-evaluation/frozen/frozen-evaluation-manifest.json" --output-dir "${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-4/automated/A4"` | Exit 0; zero metric mismatch; zero denominators are null; all cohort pending/conflict/sample-size/as-of fields exist. |
+| A4 | Correctness/coverage/abstention/processor metrics | `bash skills/customer-defect-triage/scripts/run.sh reconcile-proposal-metrics --evaluation "${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-4/automated/A3/result.json" --frozen-evaluation-manifest "/Users/xuyin/.qa-skills/output/customer-defect-triage/gates/stage-4/real-owner-evaluation/frozen/frozen-evaluation-manifest.json" --output-dir "${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-4/automated/A4"` | Exit 0; zero metric mismatch; repeated comments count one overall issue and one per distinct QE; multi-QE issues preserve every contributor; zero denominators are null; all cohort pending/multi-QE/unresolved/sample-size/as-of fields exist. |
 | A5 | Exact budgets and real attempt evidence | `bash skills/customer-defect-triage/scripts/run.sh verify-proposal-budgets --boundary-fixture skills/customer-defect-triage/scripts/test/fixtures/proposal-budget-boundaries.json --evaluation "${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-4/automated/A3/result.json" --frozen-evaluation-manifest "/Users/xuyin/.qa-skills/output/customer-defect-triage/gates/stage-4/real-owner-evaluation/frozen/frozen-evaluation-manifest.json" --output-dir "${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-4/automated/A5"` | Exit 0; exact limits and isolated backfill counters; zero missing attempt evidence. |
 
 **Pre-Stage-5 automated invariant (blocking)**
@@ -707,7 +809,7 @@ bash skills/customer-defect-triage/scripts/run.sh verify-real-owner-evaluation -
 
 | # | What to inspect | How to get there | What good looks like | Evidence artifact |
 |---|---|---|---|---|
-| E1 | Real raw research, approved roster, post-approval processor truth, frozen adjudications | `bash skills/customer-defect-triage/scripts/run.sh review-owner-ground-truth --corpus-manifest "/Users/xuyin/.qa-skills/output/customer-defect-triage/gates/stage-4/real-owner-evaluation/corpus/corpus-manifest.json" --processor-ledger "/Users/xuyin/.qa-skills/output/customer-defect-triage/gates/stage-4/real-owner-evaluation/processor/raw-pre-roster-processor-evidence.jsonl" --roster-approval "/Users/xuyin/.qa-skills/output/customer-defect-triage/gates/stage-4/approvals/final-eligible-roster.json" --adjudication-manifest "/Users/xuyin/.qa-skills/output/customer-defect-triage/gates/stage-4/real-owner-evaluation/adjudication/adjudication-manifest.json" --frozen-evaluation-manifest "/Users/xuyin/.qa-skills/output/customer-defect-triage/gates/stage-4/real-owner-evaluation/frozen/frozen-evaluation-manifest.json" --approved-by xuyin --output-dir "${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-4/eyeball/E1"` | Exact five projects/cutoff; all 12 mappings/caveats; restrictions/hash; every decided processor supported; no pre-approval final reduction. | `gates/stage-4/eyeball/E1/ground-truth-review.md` plus frozen manifest |
+| E1 | Real raw research, approved roster, post-approval processor/assignment truth, frozen adjudications | `bash skills/customer-defect-triage/scripts/run.sh review-owner-ground-truth --corpus-manifest "/Users/xuyin/.qa-skills/output/customer-defect-triage/gates/stage-4/real-owner-evaluation/corpus/corpus-manifest.json" --processor-ledger "/Users/xuyin/.qa-skills/output/customer-defect-triage/gates/stage-4/real-owner-evaluation/processor/raw-pre-roster-processor-evidence.jsonl" --roster-approval "/Users/xuyin/.qa-skills/output/customer-defect-triage/gates/stage-4/approvals/final-eligible-roster.json" --adjudication-manifest "/Users/xuyin/.qa-skills/output/customer-defect-triage/gates/stage-4/real-owner-evaluation/adjudication/adjudication-manifest.json" --frozen-evaluation-manifest "/Users/xuyin/.qa-skills/output/customer-defect-triage/gates/stage-4/real-owner-evaluation/frozen/frozen-evaluation-manifest.json" --approved-by xuyin --output-dir "${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-4/eyeball/E1"` | Exact five projects/cutoff; all 12 mappings/caveats; restrictions/hash; every `processedBy[]` member and complete/unresolved state is body-free and supported; `currentAssignee` is separate; `BCDA-10700` shows 16 facts, all matching processors, and remains non-triage; no pre-approval final reduction. | `gates/stage-4/eyeball/E1/ground-truth-review.md`, `processing-review.md`, plus frozen manifest |
 | E2 | Calibration/abstention/metrics disposition | `bash skills/customer-defect-triage/scripts/run.sh render-proposal-evaluation --evaluation "${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-4/automated/A3/result.json" --metrics "${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-4/automated/A4/result.json" --output-dir "${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-4/eyeball/E2"` | Reviewer confirms 0.90/0.85 gates, raw/calibrated split, denominators, abstentions, pending/conflicts, cohort isolation, and shadow disposition. | `gates/stage-4/eyeball/E2/proposal-evaluation.md` |
 
 **Coverage map**
@@ -716,6 +818,7 @@ bash skills/customer-defect-triage/scripts/run.sh verify-real-owner-evaluation -
 |---|---|
 | Real five-project research and immutable freeze | A1, E1 |
 | Final roster is separately approved before reduction | A1, A4, E1 |
+| Every valid roster comment contributes its distinct QE to body-free `processedBy[]` independent of triage membership | A1, A4, E1 |
 | Ranking is eligible-only and fail closed | A2, E2 |
 | Confidence and metrics are calibrated/cohort-isolated | A3–A5, E2 |
 | Stage 5 trust commands exist and no HEAD deadlock remains | P1, P2, Task 4.5 |
@@ -849,7 +952,7 @@ it('excludes an unaccepted proposed owner from reusable facts', () => {
 
 ### Stage 6 — Unauthenticated table-first service, Jira commands, and delivery
 
-**Milestone:** The real service on `0.0.0.0:4319` serves three projection-only views, uses a separately approved recorded-operator directory, executes fenced reread-confirmed Jira assignment/comment/recovery commands, renders responsive accessible table/card states, and reconciles hourly Teams plus daily Teams/Feishu delivery receipts.
+**Milestone:** The real service on `0.0.0.0:4319` serves three projection-only views, exposes per-issue and aggregate body-free `processedBy[]` truth including non-triage source issues, shows pending `assignmentCommand.selectedAccountId` and reread-confirmed `currentAssignee` separately, uses a separately approved recorded-operator directory, executes fenced Jira assignment/comment/recovery commands, renders responsive accessible table/card states, and reconciles hourly Teams plus daily Teams/Feishu delivery receipts.
 
 **Branch:** `codex/customer-defect-triage-s6`
 
@@ -898,7 +1001,7 @@ it('does not report success from HTTP acceptance before Jira reread', async () =
 
 #### Task 6.3 — Build projection-only HTTP and view models
 
-- [ ] Write failing view-model/HTTP tests for exact four counts, fields/sort/filters/copy, recent states, Jira URLs, no-comment fallback, summary/matrix reconciliation, journal filters, projection-only reads, 16 KiB JSON, same-origin mutation, no auth, no wildcard CORS, CSP/no-sniff, and bounded safe errors.
+- [ ] Write failing view-model/HTTP tests for exact four active counts plus separately labeled processed/no-processing-observed/unresolved/multi-QE source counts, fields/sort/filters/copy, processing filter over complete source rows, `Not active triage` labeling, deterministic `processedBy[]`, pending selected account versus `currentAssignee`, body-free reason/evidence details, recent states, Jira URLs, no-comment fallback, summary/matrix reconciliation, journal filters, projection-only reads, 16 KiB JSON, same-origin mutation, no auth, no wildcard CORS, CSP/no-sniff, and bounded safe errors.
 - [ ] Run view-model/server tests and observe failures.
 - [ ] Implement pure view models and native HTTP route adapters; read routes receive a projection reader only and cannot receive Jira/model/delivery clients.
 - [ ] Rerun tests and commit with `git commit -m "feat(customer-defects): serve triage projection APIs"`.
@@ -906,14 +1009,14 @@ it('does not report success from HTTP acceptance before Jira reread', async () =
 #### Task 6.4 — Build the approved responsive page test-first
 
 - [ ] At implementation time, invoke `frontend-design` before UI work and `playwright` for real-browser verification, following repository frontend instructions.
-- [ ] Write failing Playwright journeys for 1440×1000, 900×1000, 390×844, summary, needs-human-review assignment, stale revision, reread-confirmed assignment, corrected proposal, no-proposal selection, keyboard/focus/ARIA, no required hidden value, and no body/representative desktop clipping. Require stable captures `triage-desktop.png`, `triage-medium.png`, `triage-mobile.png`, `summary.png`, `needs-human-review.png`, `stale-revision.png`, `assignment-confirmed.png`, `corrected-proposal.png`, and `no-proposal.png` under `output/playwright/customer-defect-triage/`.
+- [ ] Write failing Playwright journeys for 1440×1000, 900×1000, 390×844, summary, needs-human-review assignment, pending selected-account state, stale revision, reread-confirmed `currentAssignee`, corrected proposal, no-proposal selection, processed filtering of a `BCDA-10700`-shaped non-triage row with all `processedBy[]` identities, keyboard/focus/ARIA, no required hidden value, and no body/representative desktop clipping. Require stable captures `triage-desktop.png`, `triage-medium.png`, `triage-mobile.png`, `summary.png`, `needs-human-review.png`, `assignment-pending.png`, `stale-revision.png`, `assignment-confirmed.png`, `corrected-proposal.png`, `no-proposal.png`, and `processed-non-triage.png` under `output/playwright/customer-defect-triage/`.
 - [ ] Run `PLAYWRIGHT_JSON_OUTPUT_FILE=output/playwright/customer-defect-triage/results.json npx playwright test skills/customer-defect-triage/scripts/test/browser/customer-defect-triage.spec.mjs --project=chromium --reporter=json --output=output/playwright/customer-defect-triage` and observe missing UI/state failures with screenshots under `output/playwright/customer-defect-triage/`.
 - [ ] Implement the framework-free multi-file UI from the canonical design; no substantial inline CSS/JS and no separate workspace/modal.
 - [ ] Rerun Playwright plus axe until zero failed and zero serious/critical findings; commit with `git commit -m "feat(customer-defects): add table-first triage page"`.
 
 #### Task 6.5 — Deliver hourly/daily stories with independent receipts
 
-- [ ] Write failing summary/delivery tests for distinct ticket/action counts, processor/correctness keys, null denominators, 00:00–18:00 primary window, carried forward, Teams hourly only, daily both channels/weekends/no-delta health, dedupe/uncertainty/retry, and per-action per-channel receipts.
+- [ ] Write failing summary/delivery tests for distinct ticket/action counts, processor/correctness keys, distinct lifecycle overall/per-QE/multi-QE counts, repeated-comment dedupe, unresolved separation, non-triage inclusion, any-match correctness, null denominators, 00:00–18:00 primary window, carried forward, Teams hourly only, daily both channels/weekends/no-delta health, dedupe/uncertainty/retry, and per-action per-channel receipts.
 - [ ] Run summary/notification tests and observe failures.
 - [ ] Implement pure summaries and boundary delivery adapters using shared clients; operator names never enter routine channel payloads.
 - [ ] Rerun tests, commit with `git commit -m "feat(customer-defects): reconcile triage notification delivery"`, run A1–A6/E1–E2, and close with `stage-done`.
@@ -922,18 +1025,18 @@ it('does not report success from HTTP acceptance before Jira reread', async () =
 
 | # | Check | Command | Pass criterion |
 |---|---|---|---|
-| A1 | Live/summary/journal view models | `mkdir -p "${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-6/automated/A1" && npx vitest run skills/customer-defect-triage/scripts/test/triage-view-model.test.mjs skills/customer-defect-triage/scripts/test/summary-view-model.test.mjs skills/customer-defect-triage/scripts/test/journal-view-model.test.mjs --reporter=json --outputFile="${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-6/automated/A1/vitest.json"` | Exit 0; exact fields/copy/counts and redaction pass. |
+| A1 | Live/summary/journal view models | `mkdir -p "${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-6/automated/A1" && npx vitest run skills/customer-defect-triage/scripts/test/triage-view-model.test.mjs skills/customer-defect-triage/scripts/test/summary-view-model.test.mjs skills/customer-defect-triage/scripts/test/journal-view-model.test.mjs --reporter=json --outputFile="${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-6/automated/A1/vitest.json"` | Exit 0; exact fields/copy/active and `processedBy[]`/assignment counts/filter scope/body-free evidence/redaction pass; source-only processed rows never enter the four active summaries. |
 | A2 | Unauthenticated same-origin HTTP | `mkdir -p "${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-6/automated/A2" && npx vitest run skills/customer-defect-triage/scripts/test/http-server.test.mjs --reporter=json --outputFile="${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-6/automated/A2/vitest.json"` | Exit 0; 0.0.0.0:4319; projection-only reads; 16 KiB/JSON/origin/headers pass; no auth/wildcard CORS. |
 | A3 | Operator directory semantics | `bash skills/customer-defect-triage/scripts/run.sh verify-operator-directory --directory skills/customer-defect-triage/config/operator-directory.json --approval "${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-6/approvals/operator-directory.json" --fixture skills/customer-defect-triage/scripts/test/fixtures/operator-directory-transitions.json --output-dir "${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-6/automated/A3"` | Exit 0; approved/hash-bound; no bypass/substitution; no identity-policy leakage. |
 | A4 | Jira command/recovery/reassignment replay | `bash skills/customer-defect-triage/scripts/run.sh replay-assignment-commands --fixture skills/customer-defect-triage/scripts/test/fixtures/assignment-crash-concurrency-matrix.json --output-dir "${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-6/automated/A4"` | Exit 0; no duplicate movement/comment, stale-fence write, or unreconciled success. |
-| A5 | Responsive accessible real service | `PLAYWRIGHT_JSON_OUTPUT_FILE=output/playwright/customer-defect-triage/results.json npx playwright test skills/customer-defect-triage/scripts/test/browser/customer-defect-triage.spec.mjs --project=chromium --reporter=json --output=output/playwright/customer-defect-triage` | Exit 0; all nine named desktop/medium/mobile/state captures and assignment evidence exist; zero serious/critical accessibility findings. |
-| A6 | Hourly/daily delivery | `bash skills/customer-defect-triage/scripts/run.sh replay-notifications --fixture skills/customer-defect-triage/scripts/test/fixtures/hourly-daily-delivery.json --output-dir "${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-6/automated/A6"` | Exit 0; no duplicate/missing weekend/cross-channel leak; carry-forward lasts until each receipt. |
+| A5 | Responsive accessible real service | `PLAYWRIGHT_JSON_OUTPUT_FILE=output/playwright/customer-defect-triage/results.json npx playwright test skills/customer-defect-triage/scripts/test/browser/customer-defect-triage.spec.mjs --project=chromium --reporter=json --output=output/playwright/customer-defect-triage` | Exit 0; all eleven named desktop/medium/mobile/state captures and assignment evidence exist; processed non-triage capture/counts pass; zero serious/critical accessibility findings. |
+| A6 | Hourly/daily delivery | `bash skills/customer-defect-triage/scripts/run.sh replay-notifications --fixture skills/customer-defect-triage/scripts/test/fixtures/hourly-daily-delivery.json --output-dir "${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-6/automated/A6"` | Exit 0; no duplicate overall or per-QE processed-issue count, missing weekend item, or cross-channel leak; multi-QE/unresolved counts reconcile; carry-forward lasts until each receipt. |
 
 **Verification — eyeball (human, evidence pre-captured)**
 
 | # | What to inspect | How to get there | What good looks like | Evidence artifact |
 |---|---|---|---|---|
-| E1 | Browser/command/recovery/delivery dossier | `bash skills/customer-defect-triage/scripts/run.sh render-stage-6-review --playwright-dir output/playwright/customer-defect-triage --mutation-report "${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-6/automated/A4/result.json" --delivery-report "${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-6/automated/A6/result.json" --output-dir "${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-6/eyeball/E1"` | Reviewer inspects all nine named captures; confirms no clipping and keyboard/focus/non-color/ARIA behavior; selects only an eligible roster account, clicks **Assign & comment**, verifies Jira assignee/comment, and sees success only after reread. | `gates/stage-6/eyeball/E1/browser-command-delivery-review.md`, `output/playwright/customer-defect-triage/*.png`, and `gates/stage-6/eyeball/E1/assignment-evidence/<command-id>/{manifest.json,jira-before.json,jira-after.json,receipts.json,assignment-confirmed.png}` |
+| E1 | Browser/processing/command/recovery/delivery dossier | `bash skills/customer-defect-triage/scripts/run.sh render-stage-6-review --playwright-dir output/playwright/customer-defect-triage --mutation-report "${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-6/automated/A4/result.json" --delivery-report "${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-6/automated/A6/result.json" --output-dir "${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-6/eyeball/E1"` | Reviewer inspects all eleven named captures; confirms no clipping and keyboard/focus/non-color/ARIA behavior; filters to the `BCDA-10700`-shaped source row and reconciles every body-free `processedBy[]` member/count without active membership; confirms pending selected account differs from reread-confirmed `currentAssignee`; selects only an eligible roster account, clicks **Assign & comment**, verifies Jira assignee/comment, and sees success only after reread. | `gates/stage-6/eyeball/E1/browser-command-delivery-review.md`, `output/playwright/customer-defect-triage/processed-non-triage.png`, `output/playwright/customer-defect-triage/*.png`, and `gates/stage-6/eyeball/E1/assignment-evidence/<command-id>/{manifest.json,jira-before.json,jira-after.json,receipts.json,assignment-confirmed.png}` |
 | E2 | Actual operator-directory approval | `bash skills/customer-defect-triage/scripts/run.sh review-operator-directory --directory skills/customer-defect-triage/config/operator-directory.json --approval "${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-6/approvals/operator-directory.json" --approved-by xuyin` | Every enabled identity/role and hash/version approved; separate from assignee roster; honest unauthenticated copy. | `gates/stage-6/approvals/operator-directory.json` |
 
 **Coverage map**
@@ -941,6 +1044,7 @@ it('does not report success from HTTP acceptance before Jira reread', async () =
 | Milestone claim | Proven by |
 |---|---|
 | Service is unauthenticated and projection-only on reads | A2, E1 |
+| Body-free `processedBy[]` state/counts include non-triage source issues without changing active summaries | A1, A5, A6, E1 |
 | Recorded operator is separately approved/honest | A3, E2 |
 | Jira mutations are serialized and reread-confirmed | A4, E1 |
 | Table-first desktop/medium/mobile views are accessible | A1, A5, E1 |
@@ -1088,7 +1192,8 @@ Run only after Stage 7's exact candidate is committed and before any integration
 | F3 | Exact scope | `if rg -n "BCEN|BHDE" skills/customer-defect-triage/config skills/customer-defect-triage/scripts/lib jenkins/customer-defect-triage.Jenkinsfile; then exit 1; fi` | Exit 0; no excluded project appears in active config, production modules, or scheduler. |
 | F4 | Stage 5 bytes | `test "$(shasum -a 256 docs/design/customer-defect-triage/stage-5-closed-knowledge-sync.md | awk '{print $1}')" = "63d5aa41a19556ab0d88f61f1c225607c636b5957f7bf9a4d74b1bbb67cd589b"` | Exit 0. |
 | F5 | Planning/implementation diff hygiene | `git diff --check && git status --short` | `git diff --check` exits 0; status contains only intentional stage implementation/evidence-excluded paths. |
+| F6 | Stage 1 promotion seal remains transitive | `bash skills/customer-defect-triage/scripts/run.sh require-gate --stage 1 --promotion-seal "/Users/xuyin/.qa-skills/output/customer-defect-triage/gates/stage-1/promotion/seal.json"` | Exit 0; complete Stage 1 closure, candidate/squash tree equality, exact closeout/bootstrap binding, independent approval, bound verifier blobs, and current first-parent descendant all remain valid. |
 
 ## Approval gate
 
-The user approved this plan on 2026-08-09 after confirming that the complete Wayfinder map, mandatory per-stage subagent-driven workflow, cheaper implementer model selection, and critical human-verification evidence packs were folded in. Implementation must begin only in a later session through the mandatory SDD workspace and ledger; this planning/handoff session performs no implementation. A requested change to any row in **Decisions likely to change**, `caseStatusCandidate`, project scope, stage order, Stage 5 seal protocol, roster/operator approval separation, or real rollout evidence requires the plan to be revised and reapproved first.
+The user approved the original plan on 2026-08-09 and explicitly approved the 2026-08-10 processing/provenance and Stage 1→2 promotion amendments on 2026-08-10. The approved processing model uses only `processedBy[]` plus `processingEvidenceStatus`, keeps `currentAssignee` and pending `assignmentCommand.selectedAccountId` separate, and removes the redundant processed boolean. The approved promotion model replaces the incompatible exact-current-`HEAD` entry rule with the bound candidate/squash/closeout/bootstrap seal. Branch `codex/customer-defect-triage-s2` is authorized; execute every Stage 2 task through the mandatory SDD workspace/ledger with explicit cheaper `gpt-5.6-terra` implementers and mandatory TDD. A requested change to any row in **Decisions likely to change**, `caseStatusCandidate`, project scope, stage order, either seal protocol, processing/assignment semantics, roster/operator approval separation, or real rollout evidence requires the plan to be revised and reapproved first.
