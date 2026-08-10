@@ -9,6 +9,10 @@ const requireText = (value, message) => {
   return value
 }
 
+const timestampValue = (value) => typeof value === 'string' && Number.isFinite(Date.parse(value))
+  ? value
+  : null
+
 const commentFact = ({ comment, sourceRecord, lifecycleGeneration, asOfCutoff, policy }) => {
   const commentId = requireText(comment?.id, 'comment author facts require a comment ID')
   const authorAccountId = presentAccountId(comment.author)
@@ -21,8 +25,8 @@ const commentFact = ({ comment, sourceRecord, lifecycleGeneration, asOfCutoff, p
     issueKey: sourceRecord.issueKey,
     lifecycleGeneration,
     commentId,
-    commentCreatedAt: typeof comment.created === 'string' ? comment.created : null,
-    commentUpdatedAt: typeof comment.updated === 'string' ? comment.updated : null,
+    commentCreatedAt: timestampValue(comment.created),
+    commentUpdatedAt: timestampValue(comment.updated),
     sourceKind: 'jira_comment',
     authorAccountId,
     authorAccountType,
@@ -36,12 +40,13 @@ const commentFact = ({ comment, sourceRecord, lifecycleGeneration, asOfCutoff, p
   }
 }
 
+const compareText = (left, right) => left === right ? 0 : left < right ? -1 : 1
+
 const chronologicalOrder = (left, right) => {
-  const leftCreated = left.commentCreatedAt ?? '\uffff'
-  const rightCreated = right.commentCreatedAt ?? '\uffff'
-  return leftCreated.localeCompare(rightCreated) ||
-    left.commentId.localeCompare(right.commentId) ||
-    (left.authorAccountId ?? '').localeCompare(right.authorAccountId ?? '')
+  const leftTimestamp = left.commentCreatedAt == null ? Infinity : Date.parse(left.commentCreatedAt)
+  const rightTimestamp = right.commentCreatedAt == null ? Infinity : Date.parse(right.commentCreatedAt)
+  return leftTimestamp - rightTimestamp || compareText(left.commentId, right.commentId) ||
+    compareText(left.authorAccountId ?? '', right.authorAccountId ?? '')
 }
 
 const validLifecycleGeneration = (value) => Number.isInteger(value) && value > 0

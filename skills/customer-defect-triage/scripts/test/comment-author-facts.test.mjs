@@ -28,7 +28,7 @@ const collect = (record) => collectCommentAuthorFacts({
 })
 
 describe('collectCommentAuthorFacts', () => {
-  it('preserves only chronological body-free author provenance', () => {
+  it('preserves only body-free author provenance in chronological order', () => {
     const facts = collect(sourceRecord([
       comment({ id: 'later', accountId: 'person-1', accountType: 'atlassian', created: '2026-08-05T05:02:00.000Z' }),
       comment({ id: 'first', accountId: 'gamma-account', accountType: 'app', created: '2026-08-05T05:01:00.000Z' }),
@@ -63,6 +63,34 @@ describe('collectCommentAuthorFacts', () => {
       authorAccountId: null, authorAccountType: 'app', identityStatus: 'missing', authorKind: 'unknown',
     })
     expect(facts[0]).not.toHaveProperty('displayName')
+  })
+
+  it('orders parsed instants across offsets and breaks instant ties by comment then account ID', () => {
+    const facts = collect(sourceRecord([
+      comment({ id: 'after-fall-back', accountId: 'person-1', accountType: 'atlassian', created: '2026-11-01T01:10:00-05:00' }),
+      comment({ id: 'before-fall-back', accountId: 'person-2', accountType: 'atlassian', created: '2026-11-01T01:50:00-04:00' }),
+      comment({ id: 'tie', accountId: 'account-b', accountType: 'atlassian', created: '2026-11-01T05:00:00Z' }),
+      comment({ id: 'tie', accountId: 'account-a', accountType: 'atlassian', created: '2026-11-01T13:00:00+08:00' }),
+    ]))
+
+    expect(facts.map(({ commentId, authorAccountId }) => [commentId, authorAccountId])).toEqual([
+      ['tie', 'account-a'], ['tie', 'account-b'],
+      ['before-fall-back', 'person-2'], ['after-fall-back', 'person-1'],
+    ])
+  })
+
+  it('represents malformed or missing comment timestamps as null after valid instants', () => {
+    const facts = collect(sourceRecord([
+      comment({ id: 'missing', accountId: 'person-1', accountType: 'atlassian', created: null }),
+      comment({ id: 'invalid', accountId: 'person-2', accountType: 'atlassian', created: 'not-a-timestamp' }),
+      comment({ id: 'valid', accountId: 'person-3', accountType: 'atlassian', created: '2026-08-05T05:01:00.000Z' }),
+    ]))
+
+    expect(facts.map(({ commentId }) => commentId)).toEqual(['valid', 'invalid', 'missing'])
+    expect(facts.slice(1)).toEqual(expect.arrayContaining([
+      expect.objectContaining({ commentId: 'invalid', commentCreatedAt: null, commentUpdatedAt: null }),
+      expect.objectContaining({ commentId: 'missing', commentCreatedAt: null, commentUpdatedAt: null }),
+    ]))
   })
 
   it('retains all 16 body-free comments for the non-triage acceptance shape', () => {

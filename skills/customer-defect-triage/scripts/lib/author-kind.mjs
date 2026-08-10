@@ -9,7 +9,9 @@ const configuredAccountKind = (author, policy) => typeof author?.accountId === '
   ? unambiguousKind(configuredKinds(author.accountId, policy, 'accountId'))
   : null
 
-const configuredDisplayKind = (author, policy) => author?.accountType === 'app' ||
+const missingAccountId = (author) => author?.accountId == null || author.accountId === ''
+
+const configuredDisplayKind = (author, policy) => !missingAccountId(author) || author?.accountType === 'app' ||
   typeof author?.displayName !== 'string'
   ? null
   : unambiguousKind(configuredKinds(author.displayName, policy, 'displayName'))
