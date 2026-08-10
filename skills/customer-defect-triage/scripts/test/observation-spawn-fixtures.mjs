@@ -5,14 +5,20 @@ export const CONTEXTUAL_LABEL_REJECTS = Object.freeze([
   'avatar https://example.invalid/avatar', 'password hunter2', 'token abc123', 'API_KEY abc123', 'session-id abc123',
   'password hunter', 'password was hunter2', 'token abcdef', 'API_KEY secretvalue', 'session-id opaquevalue',
   '- body raw payload', 'summary\n  - token abc123', '  body ordinary words', '\tbody ordinary words',
-  '+ token ordinary', '1. password reset succeeded', '> API_KEY rotation completed', '# description ordinary words',
-  '• avatar failed to load', '◦ token refresh succeeded',
+  '+ token ordinary', '# description ordinary words',
+  '## ### >> - [ ] 1. • body confidential copied text', '- [ ] description inferred text',
+  '>> avatar user-image', '— customer identity alice', '### reasoning internal rationale',
+  'body confidential copied text', 'description inferred text', 'avatar user-image', 'displayName alice', 'customer identity alice',
+  '## token opaque', '- [ ] password secretvalue', 'The password was hunter2.', 'The token is abcdef.',
+  'The API key was opaquevalue.', 'The session ID is opaquevalue.',
 ])
 
 export const CONTEXTUAL_LABEL_ALLOWS = Object.freeze([
   'The response body was empty.', 'Reproduced in the customer environment.', 'The Jira-comment text was reviewed.',
   'Body was empty.', 'Description was not provided.', 'Avatar failed to load.', 'Password reset succeeded.',
   'Token refresh succeeded.', 'API key rotation was completed.',
+  'Body empty.', 'Description not provided.', 'The password was redacted.', 'The session ID is unavailable.',
+  '1. password reset succeeded', '> API_KEY rotation completed', '• avatar failed to load', '◦ token refresh succeeded',
 ])
 
 export const OBSERVATION_INPUT = Object.freeze({

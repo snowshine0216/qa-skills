@@ -44,6 +44,7 @@ describe('observation spawn security boundary', () => {
       sanitizer: { freeText: 'context-aware-forbidden-labels-and-secret-patterns', explicitLabelPattern: expect.stringContaining('reasoning'), patternFlags: { labels: 'i' } },
     })
     expect(OBSERVATION_RESULT_SCHEMA.sanitizer.explicitLabelPattern).toContain('\\b')
+    expect(OBSERVATION_RESULT_SCHEMA.sanitizer.linePrefixPattern).toContain('\\[')
   })
 
   it.each(['write', 'file sync', 'mode', 'directory sync'])('removes only its partial final file after %s failure', async (failure) => {
