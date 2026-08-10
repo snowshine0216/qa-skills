@@ -1,5 +1,13 @@
 # TODOS
 
+## Knowledge Review Center follow-ups (v0.16.43.0)
+
+- [ ] **Recover post-mutation refresh and projection failures with the original request ID.** When a durable effect commits but projection or client refresh fails, preserve the frozen attempt and idempotency key, surface the authoritative ambiguity, and provide a safe reconciliation retry instead of reporting a terminal failure.
+- [ ] **Bound inline governance submission waits.** Add a request deadline or watchdog that converts a hung Promote/review request into the existing unknown-outcome retry state without trapping Inventory modal focus indefinitely.
+- [ ] **Invalidate rationale when the review binding changes.** A same-digest status or version change must clear rationale and refresh the Queue row rather than enabling new actions with commentary written for an older review snapshot or leaving every action disabled without recovery.
+- [ ] **Sequence concurrent Queue refresh publication.** Prevent an older action's delayed global refresh snapshot from overwriting a newer action's displayed status, journey, summary, or retained row result.
+- [ ] **Keep pending and retryable rows visible through filter edits.** Changing Review Center filters must not hide exact content, frozen rationale, in-flight status, or the Retry control for an acted row.
+
 ## Knowledge Review Center follow-ups (v0.16.41.0)
 
 - [x] **Rebuild or fail closed when the review projection is missing.** Missing state now raises a typed error and rebuilds deterministically from validated journal and inventory state under exclusive access; malformed existing state remains fail-closed.

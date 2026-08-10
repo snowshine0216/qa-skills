@@ -1,3 +1,19 @@
+## [0.16.43.0] - 2026-08-10
+
+### Added
+
+- **Direct inline knowledge governance.** Inventory and Review Center now expose the same state-driven Promote, Approve, Request changes, Retract request, and Reject actions beside exact preview content and rationale.
+
+### Changed
+
+- **Focused review surfaces.** Removed the scoped Inventory feedback and Queue Feedback/Open controls while retaining feedback history, durable feedback APIs, Retrieval Lab feedback, and Lineage reference access.
+- **Shared action projection.** Both review surfaces resolve actions from one pure status-and-eligibility contract while preserving dedicated promotion and existing review-transition workflows.
+
+### Fixed
+
+- **Resilient inline review context.** Pending, retryable, successful, stale, and concurrent Queue attempts retain their exact content, frozen rationale, authoritative status, and transient row visibility.
+- **Partition and responsive correctness.** Partitioned Draft eligibility keeps its resolved source path private and accurate, while tablet Queue proposal previews remain within the accepted scroll bound.
+
 ## [0.16.42.1] - 2026-08-10
 
 ### Docs

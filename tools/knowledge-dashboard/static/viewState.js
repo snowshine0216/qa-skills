@@ -32,7 +32,7 @@ export const createInitialState = theme => ({
   glossaryPreview: null, journey: [], journeyFilters: { type: '', run: '', artifact: '' },
   activityType: '', activityQuery: '',
   reviewCenter: { queue: [], feedback: [], decisions: [], counts: {}, attention_count: 0 },
-  reviewCenterView: { tab: 'queue', filters: { status: 'all', kind: 'all', current: 'all' } },
+  reviewCenterView: { tab: 'queue', filters: { status: 'all', kind: 'all', current: 'all' }, inlineByKey: {}, transientVisibleArtifactIds: [] },
   message: '', error: '', errorSource: '',
 })
 
@@ -40,7 +40,28 @@ export const openModal = (state, modal) => ({ ...state, modalStack: [...(state.m
 
 export const artifactModal = ({ artifact, feedbackSession, triggerId, scrollY }) => Object.freeze({
   id: 'artifact', artifact, tab: 'content', feedbackSession,
+  inlineReview: { preview: { phase: 'ready', value: artifact }, rationale: '' },
   triggerId, scrollY,
+})
+
+export const freezeSubmissionAttempt = ({ action, rationale, snapshot, requestId }) => Object.freeze({
+  action,
+  requestId,
+  binding: Object.freeze({
+    artifactId: snapshot.artifact_id,
+    digest: snapshot.digest,
+    status: snapshot.review.status,
+    version: snapshot.version,
+  }),
+  payload: Object.freeze(action === 'promote'
+    ? {
+        actor: 'local-operator', comment: rationale.trim(), expected_digest: snapshot.digest,
+        expected_version: snapshot.version, request_id: requestId,
+      }
+    : {
+        action, actor: 'local-operator', comment: rationale.trim(), expected_digest: snapshot.digest,
+        expected_status: snapshot.review.status, expected_version: snapshot.version, request_id: requestId,
+      }),
 })
 
 export const closeTopModal = state => ({ ...state, modalStack: (state.modalStack ?? []).slice(0, -1) })
