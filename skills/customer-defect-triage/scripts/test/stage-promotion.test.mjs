@@ -11,6 +11,7 @@ import { sha256 } from '../lib/sha256.mjs'
 const TEST_TIMEOUT_MS = 8_000
 const TEST_BUDGET_MS = 150_000
 const ROUTE_TIMEOUT_MS = 2_000
+const sealedBootstrapCommit = '6445032d80df7a4d7bac9c7002c69fe1b2b3c0eb'
 const literal = Object.freeze({
   gateRoot: '/Users/xuyin/.qa-skills/output/customer-defect-triage/gates/stage-1',
   gateCommit: 'f50a8cc1fa902eff083e6cc6723b79bc869414d3',
@@ -65,7 +66,8 @@ let sharedRepositoryHead
 beforeAll(async () => {
   sharedRepositoryRoot = await mkdtemp(join(tmpdir(), 'stage-promotion-shared-'))
   execFileSync('git', ['clone', '--quiet', '--shared', process.cwd(), sharedRepositoryRoot], { timeout: TEST_TIMEOUT_MS })
-  gitAt(sharedRepositoryRoot, 'fetch', '--quiet', process.cwd(), literal.gateCommit)
+  gitAt(sharedRepositoryRoot, 'fetch', '--quiet', process.cwd(), literal.gateCommit,
+    literal.squashCommit, literal.handoffCommit, sealedBootstrapCommit)
   sharedRepositoryHead = gitAt(sharedRepositoryRoot, 'rev-parse', 'HEAD')
 })
 
@@ -86,11 +88,16 @@ const synthesizeFinalBootstrap = (repositoryRoot) => {
   return bootstrapCommit
 }
 
+const overlayTrustCore = async (repositoryRoot) => {
+  await Promise.all(workingProductionPaths.map(async (path) =>
+    writeFile(join(repositoryRoot, path), await readFile(join(process.cwd(), path)))))
+  gitAt(repositoryRoot, 'add', ...workingProductionPaths)
+}
+
 const clonedBootstrap = async () => {
   resetSharedRepository()
-  await Promise.all(workingProductionPaths.map(async (path) =>
-    writeFile(join(sharedRepositoryRoot, path), await readFile(join(process.cwd(), path)))))
-  gitAt(sharedRepositoryRoot, 'add', ...workingProductionPaths)
+  gitAt(sharedRepositoryRoot, 'checkout', '--quiet', '--detach', sealedBootstrapCommit)
+  await overlayTrustCore(sharedRepositoryRoot)
   return { repositoryRoot: sharedRepositoryRoot, bootstrapCommit: synthesizeFinalBootstrap(sharedRepositoryRoot) }
 }
 
@@ -212,6 +219,13 @@ describe('Stage 1 promotion production Git adapter', () => {
     expect(await createGitEvidence(repositoryRoot).changedPaths(bootstrapCommit)).toEqual(bootstrapPaths)
     expect(Object.keys(result.boundRepositoryBlobs)).toHaveLength(20)
     expect(Object.keys(result.boundRepositoryBlobs)).toContain('skills/customer-defect-triage/scripts/lib/stage-promotion-command.mjs')
+  }, TEST_BUDGET_MS)
+
+  it('keeps later unbound descendant paths out of the synthetic bootstrap topology', async () => {
+    const { repositoryRoot, bootstrapCommit } = await clonedBootstrap()
+    const paths = await createGitEvidence(repositoryRoot).changedPaths(bootstrapCommit)
+    expect(paths).toEqual(bootstrapPaths)
+    expect(paths).not.toContain('skills/customer-defect-triage/scripts/lib/observation-schema.mjs')
   }, TEST_BUDGET_MS)
 
   it('rejects a synthetic bootstrap with the wrong direct parent', async () => {
