@@ -1,0 +1,90 @@
+import { describe, expect, it } from 'vitest'
+import { isAbsolute } from 'node:path'
+import { validateObservationBatch } from '../lib/observation-schema.mjs'
+
+const validDocument = () => ({
+  schemaVersion: 'customer-defect-triage/observation-result/v1', runId: 'run-1', modelCallId: 'call-1',
+  issueFingerprint: 'fingerprint-1', issueKey: 'BCDA-10700', lifecycleGeneration: 1,
+  sanitizedInputHash: 'a'.repeat(64), promptHash: 'b'.repeat(64), outputSchemaHash: 'c'.repeat(64), versionBundleId: 'd'.repeat(64), manifestHash: 'e'.repeat(64),
+  resultPath: '/tmp/validated-result.json', requestedProvider: 'codex', requestedModel: 'gpt-5.6-terra', requestedReasoning: 'medium',
+  observedProvider: 'codex', observedModel: 'gpt-5.6-terra', terminalDisposition: 'completed',
+  observations: [{ evidenceId: 'comment-1', authorKind: 'human', sourceKind: 'jira_comment', createdAt: '2026-08-10T00:00:00.000Z', environment: 'customer', outcome: 'confirmed', confidence: 0.9, excerpt: 'Sanitized excerpt.' }],
+  unresolvedQuestions: [],
+})
+
+describe('validateObservationBatch', () => {
+  it('accepts an exactly-bound sanitized observation batch', () => {
+    const result = validateObservationBatch({
+      schemaVersion: 'customer-defect-triage/observation-result/v1',
+      runId: 'run-1',
+      modelCallId: 'call-1',
+      issueFingerprint: 'fingerprint-1',
+      issueKey: 'BCDA-10700',
+      lifecycleGeneration: 1,
+      sanitizedInputHash: 'a'.repeat(64),
+      promptHash: 'b'.repeat(64),
+      outputSchemaHash: 'c'.repeat(64),
+      versionBundleId: 'd'.repeat(64),
+      manifestHash: 'e'.repeat(64), resultPath: '/tmp/validated-result.json',
+      requestedProvider: 'codex', requestedModel: 'gpt-5.6-terra', requestedReasoning: 'medium',
+      observedProvider: 'codex', observedModel: 'gpt-5.6-terra', terminalDisposition: 'completed',
+      observations: [{
+        evidenceId: 'comment-1',
+        authorKind: 'human',
+        sourceKind: 'jira_comment',
+        createdAt: '2026-08-10T00:00:00.000Z',
+        environment: 'customer',
+        outcome: 'confirmed',
+        confidence: 0.9,
+        excerpt: 'Reproduced in the customer environment.',
+      }],
+      unresolvedQuestions: [],
+    })
+
+    expect(result).toEqual({ ok: true, errors: [], value: expect.any(Object) })
+  })
+
+  it('rejects a result whose evidence is not in the manifest binding without treating the binding list as a document field', () => {
+    const document = validDocument()
+    document.observations[0].evidenceId = 'unexpected'
+    const result = validateObservationBatch(document, { evidenceIds: ['comment-1'] })
+
+    expect(result).toEqual({ ok: false, errors: ['EVIDENCE_ID_MISMATCH'] })
+  })
+
+  it.each(['runId', 'modelCallId', 'issueFingerprint', 'issueKey', 'lifecycleGeneration', 'sanitizedInputHash', 'promptHash', 'outputSchemaHash', 'versionBundleId', 'manifestHash', 'resultPath', 'requestedProvider', 'requestedModel', 'requestedReasoning', 'observedProvider', 'observedModel', 'terminalDisposition'])(
+    'rejects a stale or conflicting %s binding', (key) => {
+      const document = validDocument()
+      const result = validateObservationBatch(document, { [key]: key === 'lifecycleGeneration' ? 2 : '/tmp/different.json' })
+      expect(result).toEqual({ ok: false, errors: [`BINDING_MISMATCH:${key}`] })
+    },
+  )
+
+  it.each([
+    ['unknown document key', (document) => ({ ...document, unsafe: true })],
+    ['unknown observation key', (document) => ({ ...document, observations: [{ ...document.observations[0], rawBody: 'forbidden' }] })],
+    ['overlong excerpt', (document) => ({ ...document, observations: [{ ...document.observations[0], excerpt: 'x'.repeat(241) }] })],
+    ['invalid timestamp', (document) => ({ ...document, observations: [{ ...document.observations[0], createdAt: 'not-a-timestamp' }] })],
+    ['unsanitized question', (document) => ({ ...document, unresolvedQuestions: ['token=secret'] })],
+  ])('rejects %s', (_name, mutate) => {
+    expect(validateObservationBatch(mutate(validDocument()))).toEqual({ ok: false, errors: expect.any(Array) })
+  })
+
+  it.each([
+    ['outcome', 'not-an-outcome'], ['authorKind', 'display-name'], ['sourceKind', 'raw_jira'], ['confidence', 1.01], ['confidence', -0.01],
+  ])('rejects invalid %s', (key, value) => {
+    const document = validDocument()
+    document.observations[0][key] = value
+    expect(validateObservationBatch(document)).toEqual({ ok: false, errors: ['INVALID_OBSERVATION_BATCH'] })
+  })
+
+  it('accepts an explicitly unknown timestamp as null', () => {
+    const document = validDocument()
+    document.observations[0].createdAt = null
+    expect(validateObservationBatch(document)).toEqual({ ok: true, errors: [], value: document })
+  })
+
+  it('exposes an absolute result path for the later manifest-result binding seam', () => {
+    expect(isAbsolute(validDocument().resultPath)).toBe(true)
+  })
+})
