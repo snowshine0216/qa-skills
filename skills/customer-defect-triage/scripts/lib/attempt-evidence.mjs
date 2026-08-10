@@ -4,6 +4,7 @@ import { validateObservationSpawnManifest } from './observation-spawn.mjs'
 import { OBSERVATION_TERMINAL_DISPOSITIONS, deepFreeze, hasExactKeys, validateObservationBatch } from './observation-schema.mjs'
 import { evaluateRateCard } from './rate-card.mjs'
 import { sha256 } from './sha256.mjs'
+import { validateVersionBundle } from './version-bundle.mjs'
 
 export const OBSERVATION_DISPATCH_RECEIPT_SCHEMA_ID = 'customer-defect-triage/observation-dispatch-receipt/v1'
 
@@ -59,9 +60,16 @@ const sharedTokenSource = (tokens) => TOKEN_KEYS.some((key) => tokens[key].value
   TOKEN_KEYS.every((key) => tokens[key].source === tokens.inputTokens.source) ? tokens.inputTokens.source : null
 const validTiming = (receipt) => receipt.timing.totalElapsedMs === receipt.timing.queuedMs + receipt.timing.executionElapsedMs + receipt.timing.resumeElapsedMs &&
   Date.parse(receipt.endedAt) - Date.parse(receipt.startedAt) === receipt.timing.executionElapsedMs
+const validBundleBinding = (bundle, manifest) => bundle.codeRevision === manifest.codeRevision && bundle.versionBundleId === manifest.versionBundleId &&
+  ['requestedProvider', 'requestedModel', 'requestedReasoning'].every((key) => bundle[key] === manifest[key]) &&
+  bundle.promptTemplate.id === manifest.promptId && bundle.outputSchema.id === manifest.outputSchemaId &&
+  bundle.outputSchema.sha256 === manifest.outputSchemaHash && bundle.maxPromptTokens === manifest.maxPromptTokens && bundle.maxResponseTokens === manifest.maxResponseTokens
 
-export const buildAttemptEvidence = ({ manifest, result, receipt, rateCard } = {}) => {
+export const buildAttemptEvidence = ({ manifest, result, receipt, rateCard, versionBundle } = {}) => {
   try { validateObservationSpawnManifest(manifest) } catch { fail('INVALID_OBSERVATION_MANIFEST') }
+  let bundle
+  try { bundle = validateVersionBundle(versionBundle) } catch { fail('INVALID_VERSION_BUNDLE') }
+  if (!validBundleBinding(bundle, manifest)) fail('VERSION_BUNDLE_MISMATCH')
   if (!validReceipt(receipt) || !validTiming(receipt)) fail('INVALID_ATTEMPT_EVIDENCE')
   if (receipt.observedProvider !== receipt.requestedProvider || receipt.observedModel !== receipt.requestedModel ||
     receipt.observedReasoning !== receipt.requestedReasoning) fail('OBSERVED_IDENTITY_MISMATCH')
@@ -69,6 +77,7 @@ export const buildAttemptEvidence = ({ manifest, result, receipt, rateCard } = {
     runId: manifest?.runId, modelCallId: manifest?.modelCallId, issueFingerprint: manifest?.issueFingerprint, issueKey: manifest?.issueKey,
     lifecycleGeneration: manifest?.lifecycleGeneration, sanitizedInputHash: manifest?.sanitizedInputHash, promptHash: manifest?.promptHash,
     outputSchemaHash: manifest?.outputSchemaHash, versionBundleId: manifest?.versionBundleId, resultPath: manifest?.resultPath,
+    evidenceIds: manifest?.evidenceIds,
     requestedProvider: manifest?.requestedProvider, requestedModel: manifest?.requestedModel, requestedReasoning: manifest?.requestedReasoning,
     observedProvider: receipt.observedProvider, observedModel: receipt.observedModel, terminalDisposition: receipt.terminalDisposition,
   })

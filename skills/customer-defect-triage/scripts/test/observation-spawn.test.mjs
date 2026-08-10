@@ -17,6 +17,13 @@ describe('writeObservationSpawnManifest', () => {
     expect(() => validateObservationSpawnManifest({ ...manifest, unsafe: true })).toThrow('INVALID_OBSERVATION_SPAWN_MANIFEST')
   })
 
+  it('binds ordered unique evidence IDs and rejects a stale prompt/hash manifest', async () => {
+    const manifest = await writeObservationSpawnManifest(INPUT, createObservationBundle(), '/tmp/manifest.json', { writeExclusiveJson: async () => undefined })
+
+    expect(manifest.evidenceIds).toEqual(['comment-1'])
+    expect(() => validateObservationSpawnManifest({ ...manifest, promptHash: 'a'.repeat(64) })).toThrow('INVALID_OBSERVATION_SPAWN_MANIFEST')
+  })
+
   it('creates an immutable deterministic version bundle with the fixed token limits', () => {
     const first = createObservationBundle()
     const second = createObservationBundle()
@@ -101,7 +108,7 @@ describe('writeObservationSpawnManifest', () => {
     const manifest = await writeObservationSpawnManifest(input, bundle, '/tmp/manifest.json', { writeExclusiveJson })
 
     expect(Object.keys(manifest).sort()).toEqual([
-      'codeRevision', 'issueFingerprint', 'issueKey', 'lifecycleGeneration', 'maxPromptTokens', 'maxResponseTokens', 'modelCallId',
+      'codeRevision', 'evidenceIds', 'issueFingerprint', 'issueKey', 'lifecycleGeneration', 'maxPromptTokens', 'maxResponseTokens', 'modelCallId',
       'outputSchemaHash', 'outputSchemaId', 'prompt', 'promptHash', 'promptId', 'requestedModel', 'requestedProvider', 'requestedReasoning',
       'resultPath', 'runId', 'sanitizedInputHash', 'sanitizedInputRef', 'schemaVersion', 'status', 'versionBundleId',
     ])

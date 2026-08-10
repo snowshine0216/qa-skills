@@ -1,15 +1,15 @@
 import { chmod, lstat, open, unlink } from 'node:fs/promises'
 import { dirname, isAbsolute } from 'node:path'
 import { canonicalJson } from './canonical-json.mjs'
-import { buildObservationPrompt } from './observation-prompt.mjs'
-import { OBSERVATION_RESULT_SCHEMA_ID, deepFreeze, hasExactKeys } from './observation-schema.mjs'
+import { buildObservationPrompt, validateObservationPrompt } from './observation-prompt.mjs'
+import { OBSERVATION_RESULT_SCHEMA_HASH, OBSERVATION_RESULT_SCHEMA_ID, deepFreeze, hasExactKeys } from './observation-schema.mjs'
 import { sha256 } from './sha256.mjs'
 import { MAX_PROMPT_TOKENS, MAX_RESPONSE_TOKENS, validateVersionBundle } from './version-bundle.mjs'
 
 export const OBSERVATION_SPAWN_MANIFEST_SCHEMA_ID = 'customer-defect-triage/observation-spawn-manifest/v1'
 export const OBSERVATION_SPAWN_MANIFEST_KEYS = Object.freeze([
   'schemaVersion', 'status', 'codeRevision', 'runId', 'modelCallId', 'issueFingerprint', 'issueKey', 'lifecycleGeneration',
-  'sanitizedInputRef', 'sanitizedInputHash', 'promptId', 'promptHash', 'prompt', 'outputSchemaId', 'outputSchemaHash',
+  'sanitizedInputRef', 'sanitizedInputHash', 'evidenceIds', 'promptId', 'promptHash', 'prompt', 'outputSchemaId', 'outputSchemaHash',
   'requestedProvider', 'requestedModel', 'requestedReasoning', 'versionBundleId', 'resultPath', 'maxPromptTokens', 'maxResponseTokens',
 ])
 
@@ -18,10 +18,15 @@ const commit = (value) => /^[a-f0-9]{40}$/.test(value ?? '')
 const hash = (value) => /^[a-f0-9]{64}$/.test(value ?? '')
 
 export const validateObservationSpawnManifest = (manifest) => {
+  let prompt
+  try { prompt = validateObservationPrompt({ id: manifest?.promptId, prompt: manifest?.prompt, promptHash: manifest?.promptHash }) } catch { throw new Error('INVALID_OBSERVATION_SPAWN_MANIFEST') }
+  const evidenceIds = prompt.sanitizedInput.evidence.map(({ evidenceId }) => evidenceId)
   const valid = hasExactKeys(manifest, OBSERVATION_SPAWN_MANIFEST_KEYS) && manifest.schemaVersion === OBSERVATION_SPAWN_MANIFEST_SCHEMA_ID &&
     manifest.status === 'awaiting_outer_orchestrator' && commit(manifest.codeRevision) &&
     ['runId', 'modelCallId', 'issueKey', 'sanitizedInputRef', 'promptId', 'prompt', 'outputSchemaId', 'requestedProvider', 'requestedModel', 'requestedReasoning'].every((key) => text(manifest[key])) &&
     [manifest.issueFingerprint, manifest.sanitizedInputHash, manifest.promptHash, manifest.outputSchemaHash, manifest.versionBundleId].every(hash) &&
+    manifest.sanitizedInputHash === sha256(canonicalJson(prompt.sanitizedInput)) && Array.isArray(manifest.evidenceIds) && canonicalJson(manifest.evidenceIds) === canonicalJson(evidenceIds) &&
+    manifest.outputSchemaId === OBSERVATION_RESULT_SCHEMA_ID && manifest.outputSchemaHash === OBSERVATION_RESULT_SCHEMA_HASH &&
     Number.isSafeInteger(manifest.lifecycleGeneration) && manifest.lifecycleGeneration > 0 && isAbsolute(manifest.resultPath) &&
     manifest.maxPromptTokens === MAX_PROMPT_TOKENS && manifest.maxResponseTokens === MAX_RESPONSE_TOKENS
   if (!valid) throw new Error('INVALID_OBSERVATION_SPAWN_MANIFEST')
@@ -96,6 +101,7 @@ export const writeObservationSpawnManifest = async (input, versionBundle, output
     lifecycleGeneration: input.lifecycleGeneration,
     sanitizedInputRef: input.sanitizedInputRef,
     sanitizedInputHash: sha256(canonicalJson(prompt.sanitizedInput)),
+    evidenceIds: prompt.sanitizedInput.evidence.map(({ evidenceId }) => evidenceId),
     promptId: prompt.id,
     promptHash: prompt.promptHash,
     prompt: prompt.prompt,

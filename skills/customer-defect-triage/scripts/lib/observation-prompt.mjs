@@ -22,7 +22,7 @@ const sanitizedEvidence = (evidence) => hasExactKeys(evidence, EVIDENCE_KEYS) &&
 export const sanitizeObservationInput = (input) => {
   if (!hasExactKeys(input, INPUT_KEYS)) throw new Error('UNSANITIZED_OBSERVATION_INPUT')
   if (!/^[A-Z][A-Z0-9]+-\d+$/.test(input.issueKey) || !Array.isArray(input.evidence) || !input.evidence.every(sanitizedEvidence)) throw new Error('UNSANITIZED_OBSERVATION_INPUT')
-  if (containsForbiddenObservationText(input)) throw new Error('UNSANITIZED_OBSERVATION_INPUT')
+  if (containsForbiddenObservationText(input) || new Set(input.evidence.map(({ evidenceId }) => evidenceId)).size !== input.evidence.length) throw new Error('UNSANITIZED_OBSERVATION_INPUT')
   return deepFreeze({ issueKey: input.issueKey, evidence: input.evidence })
 }
 
@@ -30,4 +30,15 @@ export const buildObservationPrompt = (input) => {
   const sanitizedInput = sanitizeObservationInput(input)
   const prompt = [OBSERVATION_PROMPT_TEMPLATE, canonicalJson(sanitizedInput)].join('\n')
   return Object.freeze({ id: OBSERVATION_PROMPT_ID, prompt, promptHash: sha256(prompt), sanitizedInput })
+}
+
+export const validateObservationPrompt = ({ id, prompt, promptHash } = {}) => {
+  if (![id, prompt, promptHash].every((value) => typeof value === 'string' && value.length > 0)) throw new Error('INVALID_OBSERVATION_PROMPT')
+  const prefix = `${OBSERVATION_PROMPT_TEMPLATE}\n`
+  if (!prompt.startsWith(prefix)) throw new Error('INVALID_OBSERVATION_PROMPT')
+  try {
+    const rebuilt = buildObservationPrompt(JSON.parse(prompt.slice(prefix.length)))
+    if (id !== rebuilt.id || prompt !== rebuilt.prompt || promptHash !== rebuilt.promptHash) throw new Error('mismatch')
+    return rebuilt
+  } catch { throw new Error('INVALID_OBSERVATION_PROMPT') }
 }

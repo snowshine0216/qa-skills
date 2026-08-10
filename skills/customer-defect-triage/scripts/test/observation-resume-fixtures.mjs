@@ -43,5 +43,5 @@ export const createObservationFacts = async () => {
     timing: { queuedMs: 5, executionElapsedMs: 1000, resumeElapsedMs: 4, totalElapsedMs: 1009 },
     timingEvidence: { executionSource: 'bound_timestamps', queuedSource: 'adapter_measurement', resumeSource: 'adapter_measurement' }, tokens: receiptTokens(),
   }
-  return { manifest, result, receipt }
+  return { manifest, result, receipt, versionBundle: bundle }
 }

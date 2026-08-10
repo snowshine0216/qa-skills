@@ -10,14 +10,15 @@ const streamWriter = (stream) => vi.fn(async (record) => ({
 }))
 const resumeDeps = (facts, state = { current: null }, writers = {}) => ({
   readJson: vi.fn(async (path) => ({ '/tmp/manifest.json': facts.manifest, [RESULT_PATH]: facts.result, '/tmp/receipt.json': facts.receipt }[path])),
-  receiptPath: '/tmp/receipt.json', rateCard: RATE_CARD, findResume: async () => state.current,
+  receiptPath: '/tmp/receipt.json', rateCard: RATE_CARD, versionBundle: facts.versionBundle, findResume: async () => state.current,
+  receiptReaders: { trace: async () => state.current?.receipts?.trace ?? null, cost: async () => state.current?.receipts?.cost ?? null, journal: async () => state.current?.receipts?.journal ?? null },
   writers: { trace: streamWriter('trace'), cost: streamWriter('cost'), journal: streamWriter('journal'), ...writers },
 })
 
 describe('resumeObservationExtraction', () => {
   it('validates a bound completed triple before independently writing trace, cost, and journal records', async () => {
-    const { manifest, result, receipt } = await createObservationFacts()
-    const deps = resumeDeps({ manifest, result, receipt })
+    const facts = await createObservationFacts()
+    const deps = resumeDeps(facts)
     const resumed = await resumeObservationExtraction('/tmp/manifest.json', RESULT_PATH, deps)
 
     expect(resumed.status).toBe('completed')
@@ -38,6 +39,29 @@ describe('resumeObservationExtraction', () => {
     expect(secondDeps.writers.trace).not.toHaveBeenCalled()
     expect(secondDeps.writers.cost).not.toHaveBeenCalled()
     expect(secondDeps.writers.journal).not.toHaveBeenCalled()
+  })
+
+  it('rejects forged persisted receipts without independent reader evidence', async () => {
+    const facts = await createObservationFacts()
+    const state = { current: null }
+    state.current = await resumeObservationExtraction('/tmp/manifest.json', RESULT_PATH, resumeDeps(facts, state))
+    const deps = resumeDeps(facts, state)
+    delete deps.receiptReaders
+
+    await expect(resumeObservationExtraction('/tmp/manifest.json', RESULT_PATH, deps)).resolves.toMatchObject({ reason: 'INVALID_PERSISTED_RECEIPT' })
+    expect(deps.writers.trace).not.toHaveBeenCalled()
+  })
+
+  it('returns typed retryable evidence for missing writers or failing persisted readers', async () => {
+    const facts = await createObservationFacts()
+    const missingWriters = resumeDeps(facts)
+    delete missingWriters.writers
+    const state = { current: await resumeObservationExtraction('/tmp/manifest.json', RESULT_PATH, resumeDeps(facts)) }
+    const failingReader = resumeDeps(facts, state)
+    failingReader.receiptReaders.trace = async () => { throw new Error('unavailable') }
+
+    await expect(resumeObservationExtraction('/tmp/manifest.json', RESULT_PATH, missingWriters)).resolves.toMatchObject({ reason: 'INVALID_RESUME_WRITERS' })
+    await expect(resumeObservationExtraction('/tmp/manifest.json', RESULT_PATH, failingReader)).resolves.toMatchObject({ reason: 'INVALID_PERSISTED_RECEIPT' })
   })
 
   it('fails closed for arbitrary persisted replay state before a same-hash fast return', async () => {
@@ -97,6 +121,23 @@ describe('resumeObservationExtraction', () => {
     expect(retry.writers.journal).toHaveBeenCalledOnce()
   })
 
+  it('rejects completion when a later writer mutates an earlier valid receipt', async () => {
+    const facts = await createObservationFacts()
+    let traceReceipt
+    const deps = resumeDeps(facts, { current: null }, {
+      trace: vi.fn(async (record) => {
+        traceReceipt = { schemaVersion: 'customer-defect-triage/observation-stream-write-receipt/v1', stream: 'trace', writeId: 'trace-1', recordHash: sha256(canonicalJson(record)) }
+        return traceReceipt
+      }),
+      cost: vi.fn(async (record) => {
+        traceReceipt.writeId = 'mutated-after-validation'
+        return { schemaVersion: 'customer-defect-triage/observation-stream-write-receipt/v1', stream: 'cost', writeId: 'cost-1', recordHash: sha256(canonicalJson(record)) }
+      }),
+    })
+
+    await expect(resumeObservationExtraction('/tmp/manifest.json', RESULT_PATH, deps)).resolves.toMatchObject({ status: 'retryable_incomplete' })
+  })
+
   it.each([
     ['undefined', () => undefined],
     ['string', () => 'forged'],
@@ -138,6 +179,18 @@ describe('resumeObservationExtraction', () => {
     for (const value of [initial.manifestHash, initial.resultHash, initial.receiptHash]) expect(value).toMatch(/^[a-f0-9]{64}$/)
     expect(retry).toMatchObject({ status: 'completed', attemptId: 'attempt-2' })
     expect(secondRetry).toMatchObject({ status: 'retryable_incomplete', reason: 'RESUME_CONFLICT' })
+  })
+
+  it('rejects retry lineage from a terminal state with another manifest hash', async () => {
+    const timeoutFacts = await createObservationFacts()
+    timeoutFacts.result.terminalDisposition = 'human_review_required'
+    timeoutFacts.receipt = { ...timeoutFacts.receipt, resultHash: sha256(canonicalJson(timeoutFacts.result)), terminalDisposition: 'human_review_required', attemptStatus: 'timeout' }
+    const previous = await resumeObservationExtraction('/tmp/manifest.json', RESULT_PATH, resumeDeps(timeoutFacts))
+    const retryFacts = await createObservationFacts()
+    retryFacts.receipt = { ...retryFacts.receipt, attemptId: 'attempt-2', retryOfAttemptId: 'attempt-1' }
+
+    await expect(resumeObservationExtraction('/tmp/manifest.json', RESULT_PATH, resumeDeps(retryFacts, { current: { ...previous, manifestHash: 'a'.repeat(64) } })))
+      .resolves.toMatchObject({ reason: 'RESUME_CONFLICT' })
   })
 
   it('rejects a result path that differs from the declared manifest binding before effects', async () => {
