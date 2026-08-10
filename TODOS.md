@@ -2003,6 +2003,8 @@ index declare itself non-promotable via frontmatter.
 
 # Ship review follow-ups
 
+- [ ] Define separate, non-conflicting triage and Wayfinding state fields for local Markdown tickets, and require a ticket path or `<effort>/<NN>` identifier rather than a bare issue number.
+- [ ] Add atomic or explicit single-writer claiming guidance before concurrent agents use local Markdown Wayfinding queues.
 - [ ] Make phase-2.5 sibling resolver retries invalidate an attempt that later fails final validation, so resume dispatches a fresh attempt.
 - [ ] Make sibling-attempt invalidation surface rename or error-sidecar write failures instead of claiming persistence succeeded.
 - [ ] Distinguish unreadable or malformed collapse-evidence inputs from an empty advisory result.

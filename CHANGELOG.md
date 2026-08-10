@@ -1,3 +1,9 @@
+## [0.16.42.1] - 2026-08-10
+
+### Docs
+
+- **Local agent issue tracking.** Configured engineering skills to manage repository work as local Markdown files under `.scratch/`, with synchronized agent guidance and default triage labels.
+
 ## [0.16.42.0] - 2026-08-08
 
 ### Changed
