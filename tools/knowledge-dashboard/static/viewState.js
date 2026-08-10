@@ -32,7 +32,7 @@ export const createInitialState = theme => ({
   glossaryPreview: null, journey: [], journeyFilters: { type: '', run: '', artifact: '' },
   activityType: '', activityQuery: '',
   reviewCenter: { queue: [], feedback: [], decisions: [], counts: {}, attention_count: 0 },
-  reviewCenterView: { tab: 'queue', filters: { status: 'all', kind: 'all', current: 'all' } },
+  reviewCenterView: { tab: 'queue', filters: { status: 'all', kind: 'all', current: 'all' }, inlineByKey: {} },
   message: '', error: '', errorSource: '',
 })
 

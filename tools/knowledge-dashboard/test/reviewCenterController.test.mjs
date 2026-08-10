@@ -4,7 +4,7 @@ import { createReviewCenterController } from '../static/reviewCenterController.j
 const artifact = { artifact_id: 'proposal:one', digest: 'sha256:one', version: 3, status: 'needs-review', title: 'Proposal one', review: { status: 'needs-review' } }
 const initial = () => ({
   artifacts: [artifact], feedback: [], journey: [], summary: {}, reviewCenter: { queue: [artifact], feedback: [], decisions: [] },
-  modalStack: [], reviewCenterView: { tab: 'queue', filters: { status: 'all', kind: 'all', current: 'all' } },
+  modalStack: [], reviewCenterView: { tab: 'queue', filters: { status: 'all', kind: 'all', current: 'all' }, inlineByKey: {} },
 })
 const actions = Object.freeze([
   ['promote', 'promoteArtifact'], ['approve', 'reviewArtifact'], ['request-changes', 'reviewArtifact'], ['reject', 'reviewArtifact'], ['feedback', 'artifactFeedback'],
@@ -35,6 +35,94 @@ const controllerFor = (stateRef, api) => createReviewCenterController({
 })
 
 describe('Review Center action dialog controller', () => {
+  it('prefills only the source-row comment and discards mismatched preview digests', async () => {
+    const pendingPreview = deferred()
+    const stateRef = { current: initial() }
+    const api = { ...successApi(), preview: vi.fn().mockResolvedValueOnce(artifact).mockReturnValueOnce(pendingPreview.promise) }
+    const controller = controllerFor(stateRef, api)
+
+    controller.updateInlineRationale('proposal:one', 'sha256:one', 'Keep this exact evidence.')
+    await controller.openActionDialog({ id: 'approve-one' }, 'proposal:one', 'approve', 'proposal:one\u0000sha256:one')
+    expect(stateRef.current.modalStack.at(-1).comment).toBe('Keep this exact evidence.')
+
+    const loading = controller.toggleQueueContent('proposal:one', 'sha256:one')
+    pendingPreview.resolve({ ...artifact, digest: 'sha256:two' })
+    await loading
+
+    expect(stateRef.current.reviewCenterView.inlineByKey['proposal:one\u0000sha256:one']).toBeUndefined()
+  })
+
+  it('preserves a row rationale after cancelling its action dialog', async () => {
+    const stateRef = { current: initial() }
+    const controller = controllerFor(stateRef, successApi())
+    const key = 'proposal:one\u0000sha256:one'
+
+    controller.updateInlineRationale('proposal:one', 'sha256:one', 'Keep this when I cancel.')
+    await controller.openActionDialog({ id: 'approve-one' }, 'proposal:one', 'approve', key)
+    controller.closeDialog()
+
+    expect(stateRef.current.reviewCenterView.inlineByKey[key].rationale).toBe('Keep this when I cancel.')
+  })
+
+  it('clears only the acted-on row rationale after a durable action', async () => {
+    const stateRef = { current: initial() }
+    const controller = controllerFor(stateRef, successApi())
+    const key = 'proposal:one\u0000sha256:one'
+    const otherKey = 'proposal:two\u0000sha256:two'
+
+    controller.updateInlineRationale('proposal:one', 'sha256:one', 'Approve this row.')
+    controller.updateInlineRationale('proposal:two', 'sha256:two', 'Do not clear this row.')
+    await controller.openActionDialog({ id: 'approve-one' }, 'proposal:one', 'approve', key)
+    await controller.confirmAction()
+
+    expect(stateRef.current.reviewCenterView.inlineByKey[key]).toBeUndefined()
+    expect(stateRef.current.reviewCenterView.inlineByKey[otherKey].rationale).toBe('Do not clear this row.')
+  })
+
+  it('retries an errored row preview and ignores superseded completions', async () => {
+    const first = deferred(), second = deferred()
+    const stateRef = { current: initial() }
+    const api = { ...successApi(), preview: vi.fn().mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise) }
+    const controller = controllerFor(stateRef, api)
+    const key = 'proposal:one\u0000sha256:one'
+
+    const initialLoad = controller.toggleQueueContent('proposal:one', 'sha256:one')
+    const retry = controller.retryQueueContent('proposal:one', 'sha256:one')
+    second.resolve({ ...artifact, content: 'new preview' })
+    await retry
+    first.resolve({ ...artifact, content: 'old preview' })
+    await initialLoad
+
+    expect(stateRef.current.reviewCenterView.inlineByKey[key]).toMatchObject({
+      preview: { phase: 'ready', value: expect.objectContaining({ content: 'new preview' }) },
+    })
+  })
+
+  it('marks a failed row preview retryable before retrying it', async () => {
+    const stateRef = { current: initial() }
+    const api = { ...successApi(), preview: vi.fn().mockRejectedValueOnce(new Error('Preview unavailable')).mockResolvedValueOnce({ ...artifact, content: 'recovered preview' }) }
+    const controller = controllerFor(stateRef, api)
+    const key = 'proposal:one\u0000sha256:one'
+
+    await controller.toggleQueueContent('proposal:one', 'sha256:one')
+    expect(stateRef.current.reviewCenterView.inlineByKey[key]).toMatchObject({ preview: { phase: 'error', error: 'Preview unavailable' } })
+    await controller.retryQueueContent('proposal:one', 'sha256:one')
+
+    expect(stateRef.current.reviewCenterView.inlineByKey[key]).toMatchObject({ preview: { phase: 'ready', value: expect.objectContaining({ content: 'recovered preview' }) } })
+  })
+
+  it('collapses preview content while retaining the row rationale', async () => {
+    const stateRef = { current: initial() }
+    const controller = controllerFor(stateRef, successApi())
+    const key = 'proposal:one\u0000sha256:one'
+
+    controller.updateInlineRationale('proposal:one', 'sha256:one', 'Keep the rationale visible.')
+    await controller.toggleQueueContent('proposal:one', 'sha256:one')
+    await controller.toggleQueueContent('proposal:one', 'sha256:one')
+
+    expect(stateRef.current.reviewCenterView.inlineByKey[key]).toEqual({ rationale: 'Keep the rationale visible.' })
+  })
+
   it('keeps confirmation disabled for blank comments without calling the mutation API', async () => {
     let state = initial()
     const api = { preview: vi.fn(async () => artifact), reviewArtifact: vi.fn() }

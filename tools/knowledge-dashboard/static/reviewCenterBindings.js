@@ -17,13 +17,19 @@ export const bindReviewCenter = ({ controller, document }) => Object.freeze({
     else if (action === 'confirm-review-action') controller.confirmAction()
     else if (action === 'refresh-review-action') controller.refreshStale()
     else if (action === 'review-center-tab') controller.selectTab(button.dataset.tab)
+    else if (action === 'review-center-expand') controller.toggleQueueContent(button.dataset.id, button.dataset.digest)
+    else if (action === 'review-center-retry-preview') controller.retryQueueContent(button.dataset.id, button.dataset.digest)
     else if (action === 'review-center-action') {
       if (button.dataset.reviewAction === 'open') controller.openArtifact(button, button.dataset.id)
-      else controller.openActionDialog(button, button.dataset.id, button.dataset.reviewAction)
+      else controller.openActionDialog(button, button.dataset.id, button.dataset.reviewAction, button.dataset.inlineKey)
     } else return false
     return true
   },
   input: event => {
+    if (event.target.dataset.action === 'review-center-rationale' || event.target.id === 'review-center-rationale') {
+      controller.updateInlineRationale(event.target.dataset.id, event.target.dataset.digest, event.target.value)
+      return true
+    }
     if (event.target.id !== 'review-action-comment') return false
     controller.updateComment(event.target.value)
     return true

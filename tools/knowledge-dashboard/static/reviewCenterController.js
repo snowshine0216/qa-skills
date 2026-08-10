@@ -18,6 +18,19 @@ const promotionRequest = ({ artifact, comment, requestId }) => ({
 })
 const replaceTop = (state, modal) => ({ ...state, modalStack: [...state.modalStack.slice(0, -1), modal] })
 const patchTop = (state, values) => replaceTop(state, { ...state.modalStack.at(-1), ...values })
+const inlineKey = (id, digest) => [id, digest].join('\u0000')
+const inlineByKey = state => state.reviewCenterView?.inlineByKey ?? {}
+const withInline = (state, key, patch) => ({
+  ...state,
+  reviewCenterView: {
+    ...state.reviewCenterView,
+    inlineByKey: { ...inlineByKey(state), [key]: { ...(inlineByKey(state)[key] ?? {}), ...patch } },
+  },
+})
+const withoutInline = (state, key) => {
+  const { [key]: omitted, ...remaining } = inlineByKey(state)
+  return { ...state, reviewCenterView: { ...state.reviewCenterView, inlineByKey: remaining } }
+}
 const refreshState = (state, responses, mutationResult) => {
   const [artifacts, reviewCenter, feedback, journey, summary] = responses
   const refreshedArtifact = modal => {
@@ -34,6 +47,8 @@ export const createReviewCenterController = ({
   api, getState, setState, draw, activateModal, deactivateModal = () => {}, document, randomUUID = () => crypto.randomUUID(), openArtifact: openArtifactHandler,
 }) => {
   let previewRequest = 0
+  let inlineRequest = 0
+  const inlineRequests = new Map()
   const commit = next => { setState(next); draw() }
   const dialog = () => getState().modalStack.at(-1)
   const focus = id => document.getElementById(id)?.focus({ preventScroll: true })
@@ -54,13 +69,47 @@ export const createReviewCenterController = ({
     ...getState().reviewCenterView, filters: { ...getState().reviewCenterView.filters, ...filters },
   } })
   const openArtifact = async (trigger, id) => openArtifactHandler?.(trigger, id)
-  const openActionDialog = async (trigger, id, action) => {
+  const loadQueueContent = async (id, digest) => {
+    const key = inlineKey(id, digest)
+    const request = ++inlineRequest
+    inlineRequests.set(key, request)
+    commit(withInline(getState(), key, { preview: { phase: 'loading', value: null, error: '', request } }))
+    try {
+      const preview = await api.preview(id)
+      if (inlineRequests.get(key) !== request) return
+      if (preview.digest !== digest) {
+        commit(withoutInline(getState(), key))
+        return
+      }
+      commit(withInline(getState(), key, { preview: { phase: 'ready', value: preview, error: '', request } }))
+    } catch (error) {
+      if (inlineRequests.get(key) !== request) return
+      commit(withInline(getState(), key, { preview: { phase: 'error', value: null, error: errorText(error), request } }))
+    }
+  }
+  const toggleQueueContent = (id, digest) => {
+    const key = inlineKey(id, digest)
+    const current = inlineByKey(getState())[key]
+    if (current?.preview?.phase) {
+      inlineRequests.set(key, ++inlineRequest)
+      const { preview, ...preserved } = current
+      const state = withoutInline(getState(), key)
+      commit(Object.keys(preserved).length ? withInline(state, key, preserved) : state)
+      return Promise.resolve()
+    }
+    return loadQueueContent(id, digest)
+  }
+  const retryQueueContent = (id, digest) => loadQueueContent(id, digest)
+  const updateInlineRationale = (id, digest, rationale) => commit(withInline(getState(), inlineKey(id, digest), { rationale }))
+  const openActionDialog = async (trigger, id, action, sourceInlineKey) => {
     const owner = ++previewRequest
     try {
       const artifact = await api.preview(id)
       if (owner !== previewRequest) return
+      const key = inlineKey(id, artifact.digest)
+      const comment = sourceInlineKey === key ? inlineByKey(getState())[key]?.rationale ?? '' : ''
       const modal = { id: 'review-action', action, artifact, resulting_status: statusFor[action] ?? 'Status updated',
-        comment: '', error: '', stale: false, submitting: false, triggerId: trigger.id, requestId: randomUUID(), scrollY: globalThis.scrollY }
+        comment, inlineKey: sourceInlineKey === key ? key : null, error: '', stale: false, submitting: false, triggerId: trigger.id, requestId: randomUUID(), scrollY: globalThis.scrollY }
       commit(openModal(getState(), modal))
       activateModal({ dialog: document.querySelector('[role="dialog"]'), initialFocus: '#review-action-comment', trigger, scrollY: modal.scrollY })
     } catch (error) {
@@ -89,7 +138,8 @@ export const createReviewCenterController = ({
       const responses = await Promise.all([api.artifacts(), api.reviewCenter(), api.feedback(), api.journey(), api.summary()])
       if (!ownsSubmission(modal)) return
       const triggerId = modal.triggerId
-      commit(closeTopModal(refreshState(getState(), responses, mutationResult)))
+      const refreshed = refreshState(getState(), responses, mutationResult)
+      commit(closeTopModal(modal.inlineKey ? withoutInline(refreshed, modal.inlineKey) : refreshed))
       deactivateModal()
       focus('review-center-tab-queue')
     } catch (error) {
@@ -116,5 +166,6 @@ export const createReviewCenterController = ({
       focus('review-action-comment')
     }
   }
-  return Object.freeze({ selectTab, updateFilters, openArtifact, openActionDialog, updateComment, confirmAction, closeDialog, refreshStale, invalidatePreview })
+  return Object.freeze({ selectTab, updateFilters, openArtifact, openActionDialog, updateComment, confirmAction, closeDialog, refreshStale, invalidatePreview,
+    toggleQueueContent, retryQueueContent, updateInlineRationale })
 }
