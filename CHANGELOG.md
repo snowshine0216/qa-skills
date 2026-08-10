@@ -1,3 +1,10 @@
+## [0.16.43.1] - 2026-08-10
+
+### Fixed
+
+- **Fail-closed EKS NFS migration retention.** Preserve and verify canonical plus tier-specific plugins, Library and Mobile configuration deltas, runtime ODBC state, CR settings, and referenced Secrets across PVC recreation without replacing regenerated config files or mutating DNS.
+- **Destructive migration race protection.** Reject concurrent local or cross-host runs, transactionally restore plugin roots, atomically apply configuration streams, and revalidate the source snapshot immediately before deletion.
+
 ## [0.16.43.0] - 2026-08-10
 
 ### Added

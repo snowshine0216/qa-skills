@@ -71,6 +71,9 @@ kubectl exec deploy/${REL}-mobile -n $NS -- \
 ODBCINI=$(kubectl exec ${REL}-iserver-0 -n $NS -c ${REL}-iserver -- sh -c \
   'PID=$(pgrep -x MSTRSvr | head -1); tr "\0" "\n" < /proc/$PID/environ | grep "^ODBCINI=" | cut -d= -f2-')
 kubectl exec ${REL}-iserver-0 -n $NS -c ${REL}-iserver -- cat "$ODBCINI" > odbc.ini.current
+# Treat every command above as mandatory: a missing iServer, unresolved
+# ODBCINI, or unreadable file is ambiguity, not proof that no DSN exists.
+# Abort before deletion rather than continuing without an exact capture.
 # Canonical viz plugins — the Library pod mounts the release root at /data.
 # This is the complete PVC store (library, web, and mobile); mstrbak does not
 # reliably repopulate it on the target NFS.
@@ -123,7 +126,7 @@ only custom-plugin copy on the old PVC.
 The automated script holds both a workstation lock and an atomic
 namespace-scoped Kubernetes Lease for the entire run. Immediately before the
 first delete, it rechecks the captured CR spec, PVC/storage identity, ODBC path
-and bytes (including captured absence), Library/Mobile configuration, plugin
+and bytes, Library/Mobile configuration, plugin
 manifests, and referenced Secret names. Any concurrent run or source drift
 aborts while the old environment and retained PV are still intact.
 
@@ -244,8 +247,10 @@ pinned through this manifest.
 
 ### 6. Post-restore retention and reapply
 
-- **MySQL ODBC DSN** (when captured) is restored automatically after the new
-  environment is `RUNNING`: the script resolves the new iserver's real
+- **ODBC state is mandatory.** The migration aborts before deletion if the live
+  iServer, `ODBCINI` path, or file contents cannot be captured. The captured
+  DSN is restored automatically after the new environment is `RUNNING`: the
+  script resolves the new iserver's real
   `ODBCINI` from the live `MSTRSvr` process, writes the captured `odbc.ini`,
   byte-verifies the readback. It patches `odbcinst.ini` only if the PVC-backed
   MySQL driver exists. The custom driver directory itself is not captured by

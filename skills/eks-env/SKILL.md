@@ -446,7 +446,8 @@ eks-migrate-nfs pq2sm --to-sc nfs-client-provisioner-storage-class-103 \
   --backup-s3 s3://mci-dev-mstrbak/mci-pq2sm-dev/<object>.tar.gz
 ```
 
-`migrate-nfs.sh` captures the CR, Library config override, ODBC state, named
+`migrate-nfs.sh` requires and captures the CR, Library config override, live
+ODBC path and contents, named
 secret-name references, canonical `/data/plugins`, and Library/BI Web/Mobile
 webapp plugin roots to
 `$EKS_DIR/<namespace>-nfs-migrate/`. It acquires both a local lock and an atomic
@@ -468,6 +469,10 @@ backup and the retained old PV. DNS is a separate authorized handoff: `dnsEntry`
 is only a hostname, and MetalLB can race to a replacement IP; this script neither
 changes DNS nor gates on its verification. Full playbook + gotchas:
 [references/migrate-nfs.md](references/migrate-nfs.md).
+
+ODBC capture is mandatory and fail-closed: a missing iServer pod, unresolved
+live `ODBCINI`, or unreadable `odbc.ini` aborts before deletion. The migration
+must never reinterpret an ambiguous capture failure as “no ODBC configuration.”
 
 ---
 

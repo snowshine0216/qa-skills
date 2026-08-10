@@ -58,7 +58,7 @@ restore_library_config() { # $1=release $2=output dir
   python3 "$SCRIPT_DIR/lib/nfs-config-delta.py" properties "$out_dir/configOverride.properties.current" "$target" "$merged" || die "Could not delta-merge Library configOverride.properties"
   if ! cmp -s "$target" "$merged"; then
     target_hash=$(python3 -c 'import hashlib,sys; print(hashlib.sha256(open(sys.argv[1], "rb").read()).hexdigest())' "$target")
-    kc exec -i "$pod" -c "$cont" -- sh -c '
+    restore_exec -i "$pod" -c "$cont" -- sh -c '
       path=$1 expected=$2 lock=${1}.nfs-migrate-lock tmp=${1}.nfs-migrate.$$
       mkdir "$lock" || exit 43
       trap '\''rm -f "$tmp"; rmdir "$lock"'\'' 0 1 2 15

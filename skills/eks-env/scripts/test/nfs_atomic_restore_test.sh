@@ -64,6 +64,15 @@ else
   note "FAIL complete restore stream was not applied (rc=$write_rc)"
 fi
 
+if awk '/^restore_library_config\(\)/,/^}/' "$SCRIPTS/lib/nfs-post-restore.sh" \
+  | grep -q 'restore_exec -i' \
+  && ! awk '/^restore_library_config\(\)/,/^}/' "$SCRIPTS/lib/nfs-post-restore.sh" \
+    | grep -q 'kc exec -i'; then
+  note "PASS Library delta mutation uses the bounded restore execution path"
+else
+  note "FAIL Library delta mutation bypasses the bounded restore execution path"
+fi
+
 mkdir -p "$TMP/plugin-root/.nfs-migrate-txn"
 printf 'old plugin\n' > "$TMP/plugin-root/old.js"
 apply_staged_plugin_root pod ctr "$TMP/plugin-root" \

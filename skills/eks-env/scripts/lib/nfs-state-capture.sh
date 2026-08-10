@@ -23,15 +23,19 @@ capture_odbc_state() { # $1=output dir
     || die "Could not clear stale ODBC capture artifacts"
   pods=$(kc get pods -o name 2>/dev/null) || die "Could not list pods while capturing ODBC state"
   pod=$(printf '%s\n' "$pods" | sed 's#pod/##' | grep -E -- '-iserver-0$' | head -1)
-  [[ -n "$pod" ]] || return 0
-  cont=$(kc get pod "$pod" -o jsonpath='{.spec.containers[0].name}' 2>/dev/null)
-  path=$(capture_exec "$pod" -c "$cont" -- sh -c 'PID=$(pgrep -x MSTRSvr | head -1); tr "\0" "\n" < /proc/$PID/environ | grep "^ODBCINI=" | cut -d= -f2-' 2>/dev/null)
-  [[ -n "$path" ]] || { log "WARN: could not resolve ODBCINI; DSN will need manual reapply"; return 0; }
+  [[ -n "$pod" ]] || die "No iServer pod found; cannot capture ODBC state"
+  cont=$(kc get pod "$pod" -o jsonpath='{.spec.containers[0].name}' 2>/dev/null) \
+    || die "Could not resolve the iServer container while capturing ODBC state"
+  [[ -n "$cont" ]] || die "iServer container name is empty; cannot capture ODBC state"
+  path=$(capture_exec "$pod" -c "$cont" -- sh -c 'PID=$(pgrep -x MSTRSvr | head -1); tr "\0" "\n" < /proc/$PID/environ | grep "^ODBCINI=" | cut -d= -f2-' 2>/dev/null) \
+    || die "Could not resolve ODBCINI from the live MSTRSvr process"
+  [[ -n "$path" ]] || die "Could not resolve ODBCINI from the live MSTRSvr process"
   if capture_exec "$pod" -c "$cont" -- cat "$path" > "$out_dir/odbc.ini.current" 2>/dev/null; then
-    echo "$path" > "$out_dir/odbc.ini.current.path"
+    printf '%s\n' "$path" > "$out_dir/odbc.ini.current.path" \
+      || die "Could not persist the captured ODBCINI path"
   else
-    log "WARN: resolved ODBCINI=$path but could not read it; DSN will need manual reapply"
     rm -f "$out_dir/odbc.ini.current" || die "Could not remove failed ODBC capture artifact"
+    die "Could not read resolved ODBCINI=$path from the live iServer"
   fi
 }
 

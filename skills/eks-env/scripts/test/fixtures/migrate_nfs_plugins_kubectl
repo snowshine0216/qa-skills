@@ -40,6 +40,7 @@ case "$*" in
       mkdir -p "$archive_dir/plugins"
     fi
     tar czf - -C "$archive_dir" plugins; rm -rf "$archive_dir"; exit 0 ;;
+  *"pgrep -x MSTRSvr"*) echo "/opt/mstr/ContainerState/iServer/odbc.ini"; exit 0 ;;
   *"exec"*"odbc.ini"*) echo "[ODBC]"; exit 0 ;;
   *"exec"*"configOverride.properties"*) echo "iserver.default.hostname=x"; exit 0 ;;
   *"get secret"*) echo "apiVersion: v1"; exit 0 ;;

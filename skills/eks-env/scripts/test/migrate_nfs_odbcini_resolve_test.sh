@@ -57,11 +57,12 @@ for UNIT_MODE in missing-pod unresolved unreadable; do
   mkdir -p "$UNIT_OUT"
   printf 'stale-dsn\n' > "$UNIT_OUT/odbc.ini.current"
   printf '/stale/path\n' > "$UNIT_OUT/odbc.ini.current.path"
-  capture_odbc_state "$UNIT_OUT"
-  if [[ ! -e "$UNIT_OUT/odbc.ini.current" && ! -e "$UNIT_OUT/odbc.ini.current.path" ]]; then
-    note "PASS $UNIT_MODE capture removes stale ODBC artifacts"
+  if (die() { exit 1; }; capture_odbc_state "$UNIT_OUT" >/dev/null 2>&1); then
+    note "FAIL $UNIT_MODE ODBC capture did not fail closed"
+  elif [[ ! -e "$UNIT_OUT/odbc.ini.current" && ! -e "$UNIT_OUT/odbc.ini.current.path" ]]; then
+    note "PASS $UNIT_MODE ODBC capture fails closed and removes stale artifacts"
   else
-    note "FAIL $UNIT_MODE capture retained a stale ODBC artifact"
+    note "FAIL $UNIT_MODE ODBC capture retained a stale artifact"
   fi
 done
 
@@ -210,24 +211,21 @@ else
   note "FAIL pipeline yielded '$EXTRACTED_ABSENT' for an environ with no ODBCINI entry"
 fi
 
-# Test: resolution failure is logged, not silently swallowed (the P0 both reviewers flagged)
-if grep -q "could not resolve ODBCINI" "$STATE_CAPTURE"; then
-  note "PASS script logs a WARN when ODBCINI cannot be resolved"
+# Test: resolution failure is fatal, not silently treated as captured absence.
+if grep -q 'die "Could not resolve ODBCINI' "$STATE_CAPTURE"; then
+  note "PASS script fails closed when ODBCINI cannot be resolved"
 else
-  note "FAIL script has no WARN log for unresolved ODBCINI (silent failure)"
+  note "FAIL unresolved ODBCINI is not a mandatory capture failure"
 fi
 
-# Test: a resolved-but-unreadable path does not leave a false-success .path marker
-if grep -q 'rm -f "\$out_dir/odbc.ini.current"' "$STATE_CAPTURE" && grep -q "could not read it" "$STATE_CAPTURE"; then
-  note "PASS a failed cat on the resolved path is logged and does not leave a false-success marker"
+# Test: a resolved-but-unreadable path fails closed without a false-success marker.
+if grep -q 'die "Could not read resolved ODBCINI' "$STATE_CAPTURE"; then
+  note "PASS unreadable resolved ODBCINI is a mandatory capture failure"
 else
-  note "FAIL a failed cat on the resolved path could still leave a misleading odbc.ini.current.path"
+  note "FAIL unreadable resolved ODBCINI can be downgraded to absence"
 fi
 
-# Test: a wedged ODBCINI probe is bounded, warns, skips the artifact, and the
-# dry-run still completes. Resolution runs BEFORE anything destructive, so an
-# unbounded exec there strands the operator rather than losing data — but it
-# must still degrade to the existing "could not resolve" best-effort path.
+# Test: a wedged ODBCINI probe is bounded and aborts before destructive work.
 HANG_PIDS="$TMP/hang.pids"; : > "$HANG_PIDS"
 HANG_EKS="$TMP/eks-hang"; mkdir -p "$HANG_EKS"; : > "$HANG_EKS/$NS.kubeconfig"
 HANG_OUT_DIR="$HANG_EKS/${NS}-nfs-migrate"
@@ -254,18 +252,17 @@ fi
 hang_elapsed=$(( $(date +%s) - hang_start ))
 while read -r p; do [[ -n "$p" ]] && kill -KILL "$p" 2>/dev/null; done < "$HANG_PIDS"
 
-if [[ "$hang_rc" == "0" && "$hang_elapsed" -lt "$DEADLINE" ]]; then
+if [[ "$hang_rc" != "0" && "$hang_rc" != "hung" && "$hang_elapsed" -lt "$DEADLINE" ]]; then
   note "PASS wedged ODBCINI probe bounded (run finished in ${hang_elapsed}s, < ${DEADLINE}s deadline)"
 else
   note "FAIL wedged ODBCINI probe NOT bounded (rc=$hang_rc elapsed=${hang_elapsed}s, stub sleeps 60)"
 fi
 
-if grep -q "could not resolve ODBCINI" "$HANG_LOG" \
-   && [[ ! -e "$HANG_OUT_DIR/odbc.ini.current" ]] \
-   && grep -q "stopping before any destructive action" "$HANG_LOG"; then
-  note "PASS timed-out ODBCINI probe warns, skips odbc.ini, and still reaches dry-run completion"
+if grep -q "Could not resolve ODBCINI" "$HANG_LOG" \
+   && [[ ! -e "$HANG_OUT_DIR/odbc.ini.current" ]]; then
+  note "PASS timed-out ODBCINI probe aborts without a false capture artifact"
 else
-  note "FAIL timed-out ODBCINI probe did not warn/skip and still reach dry-run completion"
+  note "FAIL timed-out ODBCINI probe did not fail closed cleanly"
 fi
 
 rm -rf "$TMP"

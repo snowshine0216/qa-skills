@@ -30,8 +30,9 @@ import json, sys
 def normalized(path):
     spec = json.load(open(path))["spec"]
     pvc = spec.get("persistentVolumeClaimSpecOverrides", {})
+    spec.pop("restoreFrom", None)
+    spec.pop("internalRevision", None)
     pvc.pop("storageClassName", None)
-    pvc.pop("restoreFrom", None)
     return spec
 if normalized(sys.argv[1]) != normalized(sys.argv[2]): sys.exit(1)
 PY
