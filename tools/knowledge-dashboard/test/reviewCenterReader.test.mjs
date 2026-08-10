@@ -32,6 +32,21 @@ const roots = {
 }
 
 describe('review center reader', () => {
+  it.each([
+    ['draft', ['request-changes', 'reject'], true],
+    ['needs-review', ['approve', 'request-changes', 'reject'], true],
+    ['changes-requested', ['approve', 'retract-change-request', 'reject'], true],
+    ['processed', [], true],
+  ])('projects %s eligibility without content', (status, actions, feedbackAllowed) => {
+    const [row] = createReviewCenterReader({
+      artifacts: [{ artifact_id: status, digest: `sha256:${status}`, status, review: { available_actions: actions }, feedback_allowed: feedbackAllowed }],
+      roots,
+    }).readQueue()
+
+    expect(row).toMatchObject({ available_actions: actions, feedback_allowed: feedbackAllowed })
+    expect(row).not.toHaveProperty('content')
+  })
+
   it('uses the canonical projected artifact fields for queue state', () => {
     const reader = createReviewCenterReader({
       artifacts: [{

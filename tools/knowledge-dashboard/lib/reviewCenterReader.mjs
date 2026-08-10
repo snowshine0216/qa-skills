@@ -52,6 +52,7 @@ const createArtifactIndex = artifacts => new Map(artifacts.map(artifact => [arti
 const rowState = (artifact, event) => currentState(artifact, event) ? 'current' : 'stale'
 const artifactStatus = artifact => visibleStatus(artifact)
 const artifactName = artifact => artifact.file_name ?? artifactFileName(artifact)
+const queueActions = artifact => Object.freeze([...(artifact.review?.available_actions ?? [])])
 const eventName = (artifact, event) => currentState(artifact, event)
   ? artifactName(artifact)
   : artifactFileName({
@@ -69,6 +70,7 @@ const queueRow = ({ artifact, roots }) => {
     visible_status: publicStatus(status), status: publicStatus(status), latest_comment: artifact.latest_reason ?? null, comment: artifact.latest_reason ?? null,
     reason: artifact.latest_reason ?? null, actor: artifact.review_actor ?? null, updated_at: artifact.review_updated_at ?? artifact.updated_at ?? null,
     current: true, state: 'current', evidence_refs: Object.freeze([...(artifact.evidence_refs ?? [])]),
+    available_actions: queueActions(artifact), feedback_allowed: artifact.feedback_allowed === true,
     evidence: evidencePaths({ artifact, roots }),
   })
 }
