@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
-import { resumeObservationExtraction } from '../lib/observation-resume.mjs'
+import { resumeObservationExtraction, validateCompletedObservationResume } from '../lib/observation-resume.mjs'
+import { buildAttemptEvidence } from '../lib/attempt-evidence.mjs'
 import { canonicalJson } from '../lib/canonical-json.mjs'
 import { sha256 } from '../lib/sha256.mjs'
 import { RATE_CARD, createObservationFacts } from './observation-resume-fixtures.mjs'
@@ -21,6 +22,15 @@ const resumeDeps = (facts, state = { current: null }, writers = {}) => {
 }
 
 describe('resumeObservationExtraction', () => {
+  it('exports a completed-resume validator that independently rereads every receipt', async () => {
+    const facts = await createObservationFacts()
+    const deps = resumeDeps(facts)
+    const state = await resumeObservationExtraction('/tmp/manifest.json', RESULT_PATH, deps)
+    const attempt = buildAttemptEvidence({ ...facts, rateCard: RATE_CARD })
+
+    await expect(validateCompletedObservationResume(state, attempt, sha256(canonicalJson(facts.receipt)), deps.receiptReaders)).resolves.toEqual(state)
+  })
+
   it('validates a bound completed triple before independently writing trace, cost, and journal records', async () => {
     const facts = await createObservationFacts()
     const deps = resumeDeps(facts)

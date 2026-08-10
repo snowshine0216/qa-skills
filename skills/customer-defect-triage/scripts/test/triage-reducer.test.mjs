@@ -58,6 +58,26 @@ describe('deriveTriage', () => {
     expect(result).toMatchObject({ reproductionState: 'conflicting', contradictions: [expect.any(Object)] })
   })
 
+  it('retains repeated evidence observations while emitting each reference once', () => {
+    const result = deriveTriage([
+      observation({ evidenceId: 'comment-1', outcome: 'not_reproduced' }),
+      observation({ evidenceId: 'comment-1', outcome: 'confirmed', createdAt: '2026-08-10T00:01:00.000Z' }),
+    ])
+    expect(result).toMatchObject({ reproductionState: 'confirmed', evidenceRefs: ['comment-1'] })
+    expect(result.observations).toHaveLength(2)
+  })
+
+  it('uses code-unit evidence ordering for shuffled equal and unknown timestamps', () => {
+    const result = deriveTriage([
+      observation({ evidenceId: 'null-a', createdAt: null }),
+      observation({ evidenceId: 'ä', createdAt: '2026-08-10T00:00:00.000Z' }),
+      observation({ evidenceId: 'a', createdAt: '2026-08-10T00:00:00.000Z' }),
+      observation({ evidenceId: 'null-A', createdAt: null }),
+      observation({ evidenceId: 'A', createdAt: '2026-08-10T00:00:00.000Z' }),
+    ])
+    expect(result.evidenceRefs).toEqual(['A', 'a', 'ä', 'null-A', 'null-a'])
+  })
+
   it('resolves information only with a later provided observation in the same environment', () => {
     const resolved = deriveTriage(observations(
       { outcome: 'information_requested' },
@@ -69,7 +89,6 @@ describe('deriveTriage', () => {
   })
 
   it('rejects duplicate or unsafe observations and returns an immutable snapshot', () => {
-    expect(() => deriveTriage([observation(), observation()])).toThrow('INVALID_COMMENT_OBSERVATIONS')
     expect(() => deriveTriage([observation({ excerpt: 'body: raw' })])).toThrow('INVALID_COMMENT_OBSERVATIONS')
     expect(() => deriveTriage([null])).toThrow('INVALID_COMMENT_OBSERVATIONS')
     expect(() => deriveTriage([observation({ authorKind: 'other' })])).toThrow('INVALID_COMMENT_OBSERVATIONS')

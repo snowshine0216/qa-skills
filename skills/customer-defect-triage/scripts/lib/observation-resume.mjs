@@ -86,6 +86,20 @@ const retryAllowed = (previous, attempt) => previous.status === 'retryable_incom
 const sameAttemptRecovery = (previous, triple, attempt) => previous && sameTriple(previous, triple) &&
   previous.attemptId === attempt.attemptId && previous.retryOfAttemptId === attempt.retryOfAttemptId
 
+export const validateCompletedObservationResume = async (state, attempt, receiptHash, receiptReaders) => {
+  try {
+    const value = snapshot(state)
+    const records = recordsFor(attempt, receiptHash)
+    const bound = value.status === 'completed' && value.manifestHash === attempt.manifestHash &&
+      value.resultHash === attempt.resultHash && value.receiptHash === receiptHash &&
+      value.attemptId === attempt.attemptId && value.retryOfAttemptId === attempt.retryOfAttemptId
+    if (!hash(receiptHash) || !bound || !validState(value, records) || !await persistedReceiptsMatch(value.receipts, records, receiptReaders)) {
+      throw new Error('INVALID_COMPLETED_RESUME')
+    }
+    return value
+  } catch { throw new Error('INVALID_COMPLETED_RESUME') }
+}
+
 export const resumeObservationExtraction = async (manifestPath, resultPath, deps = {}) => {
   if (!isAbsolute(manifestPath) || !isAbsolute(resultPath) || !isAbsolute(deps.receiptPath)) return failure('INVALID_RESUME_PATH')
   let manifest

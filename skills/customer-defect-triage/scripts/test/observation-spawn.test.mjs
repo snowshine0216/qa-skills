@@ -7,6 +7,8 @@ import { OBSERVATION_PROMPT_TEMPLATE } from '../lib/observation-prompt.mjs'
 import { buildObservationPrompt } from '../lib/observation-prompt.mjs'
 import { OBSERVATION_RESULT_SCHEMA_HASH } from '../lib/observation-schema.mjs'
 import { sha256 } from '../lib/sha256.mjs'
+import { canonicalJson } from '../lib/canonical-json.mjs'
+import { deriveIssueFingerprint } from '../lib/source-revision.mjs'
 import { OBSERVATION_INPUT as INPUT, createObservationBundle } from './observation-spawn-fixtures.mjs'
 
 describe('writeObservationSpawnManifest', () => {
@@ -119,16 +121,40 @@ describe('writeObservationSpawnManifest', () => {
     expect(Object.keys(manifest).sort()).toEqual([
       'codeRevision', 'evidenceIds', 'issueFingerprint', 'issueKey', 'lifecycleGeneration', 'maxPromptTokens', 'maxResponseTokens', 'modelCallId',
       'outputSchemaHash', 'outputSchemaId', 'prompt', 'promptHash', 'promptId', 'requestedModel', 'requestedProvider', 'requestedReasoning',
-      'resultPath', 'runId', 'sanitizedInputHash', 'sanitizedInputRef', 'schemaVersion', 'status', 'versionBundleId',
+      'resultPath', 'runId', 'sanitizedInputHash', 'sanitizedInputRef', 'schemaVersion', 'sourceRevision', 'status', 'versionBundleId',
     ])
     expect(manifest).toMatchObject({
       codeRevision: input.codeRevision, runId: input.runId, modelCallId: input.modelCallId, issueFingerprint: input.issueFingerprint,
-      issueKey: input.issueKey, lifecycleGeneration: input.lifecycleGeneration, sanitizedInputRef: input.sanitizedInputRef,
+      issueKey: input.issueKey, sourceRevision: input.sourceRevision, lifecycleGeneration: input.lifecycleGeneration, sanitizedInputRef: input.sanitizedInputRef,
       requestedProvider: input.requestedProvider, requestedModel: input.requestedModel, requestedReasoning: input.requestedReasoning,
       versionBundleId: bundle.versionBundleId, resultPath: input.resultPath,
     })
     expect(JSON.stringify(input)).toBe(before)
+    expect(manifest.issueFingerprint).toBe(deriveIssueFingerprint({ issueKey: manifest.issueKey, sourceRevision: manifest.sourceRevision, sanitizedInputHash: manifest.sanitizedInputHash }))
     expect(writeExclusiveJson).toHaveBeenCalledWith('/tmp/manifest.json', manifest)
+  })
+
+  it.each([
+    ['source revision only', (manifest) => ({ ...manifest, sourceRevision: '2026-08-11T00:00:00.000Z' })],
+    ['fingerprint only', (manifest) => ({ ...manifest, issueFingerprint: 'a'.repeat(64) })],
+  ])('rejects %s manifest identity drift', async (_name, mutate) => {
+    const manifest = await writeObservationSpawnManifest(INPUT, createObservationBundle(), '/tmp/manifest.json', { writeExclusiveJson: async () => undefined })
+    expect(() => validateObservationSpawnManifest(mutate(manifest))).toThrow('INVALID_OBSERVATION_SPAWN_MANIFEST')
+  })
+
+  it('canonicalizes an offset source revision while binding the same fingerprint', async () => {
+    const input = { ...INPUT, sourceRevision: '2026-08-10T08:00:00+0800' }
+    input.issueFingerprint = deriveIssueFingerprint({ issueKey: input.issueKey, sourceRevision: input.sourceRevision,
+      sanitizedInputHash: sha256(canonicalJson(input.sanitizedInput)) })
+    const manifest = await writeObservationSpawnManifest(input, createObservationBundle(input), '/tmp/manifest.json', { writeExclusiveJson: async () => undefined })
+    expect(manifest.sourceRevision).toBe('2026-08-10T00:00:00.000Z')
+    expect(manifest.issueFingerprint).toBe(INPUT.issueFingerprint)
+  })
+
+  it('rejects a source revision changed without its derived fingerprint', async () => {
+    await expect(writeObservationSpawnManifest({ ...INPUT, sourceRevision: '2026-08-11T00:00:00.000Z' }, createObservationBundle(), '/tmp/manifest.json', {
+      writeExclusiveJson: async () => undefined,
+    })).rejects.toThrow('ISSUE_FINGERPRINT_MISMATCH')
   })
 
   it.each([

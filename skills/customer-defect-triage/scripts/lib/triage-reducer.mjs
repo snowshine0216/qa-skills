@@ -7,7 +7,7 @@ const byEnvironment = (observations) => Map.groupBy(observations, ({ environment
 const decisive = (observations) => observations.filter(({ outcome }) => REPRODUCTION_OUTCOMES.includes(outcome))
 const outcomes = (observations) => [...new Set(observations.map(({ outcome }) => outcome))].sort()
 const authorKinds = (observations) => [...new Set(observations.map(({ authorKind }) => authorKind))].sort()
-const evidenceRefs = (observations) => observations.map(({ evidenceId }) => evidenceId)
+const evidenceRefs = (observations) => [...new Set(observations.map(({ evidenceId }) => evidenceId))]
 
 const latestHumanResolution = (observations) => {
   const humans = observations.filter(({ authorKind, createdAt }) => authorKind === 'human' && createdAt !== null)

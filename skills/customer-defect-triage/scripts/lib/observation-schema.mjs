@@ -88,6 +88,9 @@ const validObservation = (value) => hasExactKeys(value, OBSERVATION_KEYS) &&
   typeof value.confidence === 'number' && Number.isFinite(value.confidence) && value.confidence >= 0 && value.confidence <= 1 &&
   nonEmpty(value.excerpt) && value.excerpt.length <= 240 && !hasForbiddenObservationFreeText(value)
 
+export const validateObservationList = (observations) => !Array.isArray(observations) || !observations.every(validObservation) ?
+  { ok: false, errors: ['INVALID_OBSERVATION_LIST'] } : { ok: true, errors: [], value: deepFreeze(observations) }
+
 const bindingErrors = (document, { evidenceIds: _evidenceIds, ...expected } = {}) => Object.entries(expected).flatMap(([key, value]) =>
   document[key] === value ? [] : [`BINDING_MISMATCH:${key}`])
 
@@ -113,7 +116,7 @@ export const validateObservationBatch = (document, expected = {}) => {
   if (!hasExactKeys(document, DOCUMENT_KEYS)) return { ok: false, errors: ['INVALID_DOCUMENT_KEYS'] }
   if (document.schemaVersion !== OBSERVATION_RESULT_SCHEMA_ID) return { ok: false, errors: ['INVALID_SCHEMA_VERSION'] }
   if (!validBatchBinding(document)) return { ok: false, errors: ['INVALID_BINDING_FIELDS'] }
-  if (!Array.isArray(document.observations) || !Array.isArray(document.unresolvedQuestions) || !document.observations.every(validObservation) ||
+  if (!validateObservationList(document.observations).ok || !Array.isArray(document.unresolvedQuestions) ||
     !document.unresolvedQuestions.every((question) => nonEmpty(question) && question.length <= 240 && !containsForbiddenObservationText(question))) {
     return { ok: false, errors: ['INVALID_OBSERVATION_BATCH'] }
   }

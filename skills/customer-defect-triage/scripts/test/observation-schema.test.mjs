@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { isAbsolute } from 'node:path'
 import { sanitizeObservationInput } from '../lib/observation-prompt.mjs'
-import { validateObservationBatch } from '../lib/observation-schema.mjs'
+import { validateObservationBatch, validateObservationList } from '../lib/observation-schema.mjs'
 import { CONTEXTUAL_LABEL_ALLOWS, CONTEXTUAL_LABEL_REJECTS } from './observation-spawn-fixtures.mjs'
 
 const validDocument = () => ({
@@ -15,6 +15,14 @@ const validDocument = () => ({
 })
 
 describe('validateObservationBatch', () => {
+  it('exports an immutable observation-list validator that permits repeated evidence identities', () => {
+    const observations = [validDocument().observations[0], { ...validDocument().observations[0], outcome: 'information_requested' }]
+    const validation = validateObservationList(observations)
+    expect(validation).toEqual({ ok: true, errors: [], value: expect.any(Array) })
+    expect(Object.isFrozen(validation.value)).toBe(true)
+    expect(validation.value.map(({ evidenceId }) => evidenceId)).toEqual(['comment-1', 'comment-1'])
+  })
+
   it('accepts an exactly-bound sanitized observation batch', () => {
     const result = validateObservationBatch({
       schemaVersion: 'customer-defect-triage/observation-result/v1',

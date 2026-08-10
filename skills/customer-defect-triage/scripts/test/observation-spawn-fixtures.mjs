@@ -1,4 +1,7 @@
 import { createVersionBundle } from '../lib/version-bundle.mjs'
+import { canonicalJson } from '../lib/canonical-json.mjs'
+import { deriveIssueFingerprint } from '../lib/source-revision.mjs'
+import { sha256 } from '../lib/sha256.mjs'
 
 export const CONTEXTUAL_LABEL_REJECTS = Object.freeze([
   'body raw payload', 'description raw payload', 'displayName Jane Doe', 'reasoning hidden rationale',
@@ -21,15 +24,20 @@ export const CONTEXTUAL_LABEL_ALLOWS = Object.freeze([
   '1. password reset succeeded', '> API_KEY rotation completed', '• avatar failed to load', '◦ token refresh succeeded',
 ])
 
+const SANITIZED_INPUT = Object.freeze({
+  issueKey: 'BCDA-10700', evidence: [{ evidenceId: 'comment-1', authorKind: 'human', sourceKind: 'jira_comment',
+    createdAt: '2026-08-10T00:00:00.000Z', environment: 'customer', excerpt: 'Reproduced in the customer environment.' }],
+})
+const SOURCE_REVISION = '2026-08-10T00:00:00.000Z'
+const SANITIZED_INPUT_HASH = sha256(canonicalJson(SANITIZED_INPUT))
+
 export const OBSERVATION_INPUT = Object.freeze({
-  runId: 'run-1', modelCallId: 'call-1', issueFingerprint: 'f'.repeat(64), issueKey: 'BCDA-10700',
+  runId: 'run-1', modelCallId: 'call-1', issueFingerprint: deriveIssueFingerprint({ issueKey: 'BCDA-10700', sourceRevision: SOURCE_REVISION, sanitizedInputHash: SANITIZED_INPUT_HASH }), issueKey: 'BCDA-10700',
+  sourceRevision: SOURCE_REVISION,
   lifecycleGeneration: 1, sanitizedInputRef: 'inputs/BCDA-10700.json', resultPath: '/tmp/validated-result.json',
   codeRevision: '4abf84845e48ad9fac30790e70fa52033685e490', requestedProvider: 'codex',
   requestedModel: 'gpt-5.6-terra', requestedReasoning: 'medium',
-  sanitizedInput: {
-    issueKey: 'BCDA-10700', evidence: [{ evidenceId: 'comment-1', authorKind: 'human', sourceKind: 'jira_comment',
-      createdAt: '2026-08-10T00:00:00.000Z', environment: 'customer', excerpt: 'Reproduced in the customer environment.' }],
-  },
+  sanitizedInput: SANITIZED_INPUT,
 })
 
 export const createObservationBundle = (input = OBSERVATION_INPUT) => createVersionBundle({

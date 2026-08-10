@@ -1,16 +1,18 @@
 import { buildAttemptEvidence } from './attempt-evidence.mjs'
 import { canonicalJson } from './canonical-json.mjs'
+import { validateCompletedObservationResume } from './observation-resume.mjs'
 import { deepFreeze, hasExactKeys } from './observation-schema.mjs'
 import { sha256 } from './sha256.mjs'
+import { deriveIssueFingerprint, validateSourceRevision } from './source-revision.mjs'
 import { deriveTriage } from './triage-reducer.mjs'
 
 export const TRIAGE_CONSOLIDATION_SCHEMA_ID = 'customer-defect-triage/triage-consolidation/v1'
 
 const SOURCE_KEYS = Object.freeze(['issueKey', 'sourceRevision', 'promptHash', 'versionBundleId'])
-const EXTRACTION_KEYS = Object.freeze(['status', 'sourceRevision', 'manifest', 'result', 'receipt', 'versionBundle', 'rateCard', 'attempt'])
+const EXTRACTION_KEYS = Object.freeze(['manifest', 'result', 'receipt', 'versionBundle', 'rateCard', 'attempt', 'resumeState'])
 const hash = (value) => /^[a-f0-9]{64}$/.test(value ?? '')
 const sourceValid = (source) => hasExactKeys(source, SOURCE_KEYS) && /^[A-Z][A-Z0-9]+-\d+$/.test(source.issueKey) &&
-  !Number.isNaN(Date.parse(source.sourceRevision)) && hash(source.promptHash) && hash(source.versionBundleId)
+  hash(source.promptHash) && hash(source.versionBundleId)
 const snapshot = (value) => deepFreeze(structuredClone(value))
 const equal = (left, right) => canonicalJson(left) === canonicalJson(right)
 
@@ -22,13 +24,17 @@ const identityFor = (source) => {
 const errorRecord = (identity, reason) => deepFreeze({ schemaVersion: TRIAGE_CONSOLIDATION_SCHEMA_ID,
   status: 'retryable_error', identity, issueKey: identity.issueKey, sourceRevision: identity.sourceRevision, reason })
 
-const extractionValid = (extraction, source) => {
-  if (!hasExactKeys(extraction, EXTRACTION_KEYS) || extraction.status !== 'completed' || extraction.sourceRevision !== source.sourceRevision) return null
+const extractionValid = async (extraction, source, receiptReaders) => {
+  if (!hasExactKeys(extraction, EXTRACTION_KEYS)) return null
   try {
     const attempt = buildAttemptEvidence(extraction)
     const manifest = extraction.manifest
-    const bound = manifest.issueKey === source.issueKey && manifest.promptHash === source.promptHash && manifest.versionBundleId === source.versionBundleId &&
-      extraction.result.issueKey === source.issueKey && attempt.status === 'completed' && equal(attempt, extraction.attempt)
+    const sourceRevision = validateSourceRevision(manifest.sourceRevision)
+    const fingerprint = deriveIssueFingerprint({ issueKey: manifest.issueKey, sourceRevision, sanitizedInputHash: manifest.sanitizedInputHash })
+    const bound = manifest.issueKey === source.issueKey && manifest.sourceRevision === source.sourceRevision && manifest.promptHash === source.promptHash &&
+      manifest.versionBundleId === source.versionBundleId && manifest.issueFingerprint === fingerprint && extraction.result.issueKey === source.issueKey &&
+      attempt.status === 'completed' && equal(attempt, extraction.attempt)
+    if (bound) await validateCompletedObservationResume(extraction.resumeState, attempt, sha256(canonicalJson(extraction.receipt)), receiptReaders)
     return bound ? attempt : null
   } catch { return null }
 }
@@ -60,10 +66,11 @@ const publish = async (record, deps) => {
 
 export const consolidateIssue = async (sourceRecord, deps = {}) => {
   if (!sourceValid(sourceRecord)) return deepFreeze({ status: 'retryable_error', reason: 'INVALID_CONSOLIDATION_IDENTITY' })
-  const source = snapshot(sourceRecord)
+  let source
+  try { source = snapshot({ ...sourceRecord, sourceRevision: validateSourceRevision(sourceRecord.sourceRevision) }) } catch { return deepFreeze({ status: 'retryable_error', reason: 'INVALID_CONSOLIDATION_IDENTITY' }) }
   const identity = identityFor(source)
   let extraction
   try { extraction = snapshot(deps.extraction) } catch { return publish(errorRecord(identity, 'EXTRACTION_INCOMPLETE'), deps) }
-  const attempt = extractionValid(extraction, source)
+  const attempt = await extractionValid(extraction, source, deps.receiptReaders)
   return publish(attempt ? completedRecord(source, identity, extraction, attempt) : errorRecord(identity, 'EXTRACTION_INCOMPLETE'), deps)
 }
