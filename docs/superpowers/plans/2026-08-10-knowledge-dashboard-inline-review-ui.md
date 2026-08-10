@@ -1,561 +1,613 @@
 # Knowledge Dashboard Inline Review UI Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use `superpowers:subagent-driven-development` (recommended) or `superpowers:executing-plans` to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Render and review knowledge in place, with a required rationale beside every currently eligible action, while leaving transitions and durable trace behavior unchanged.
+**Goal:** Make Inventory and Review Center expose identical eligible non-feedback governance decisions beside the exact displayed content, with direct digest-bound submission and unchanged server governance behavior.
 
-**Architecture:** The existing preview route gains a view-only, server-rendered Markdown field. Review Center projects current action eligibility without fetching every body. Browser state retains a preview and rationale by artifact ID plus digest, then copies that rationale to the existing confirmation dialog; the existing controller, service, endpoints, and journals remain the only mutation path.
+**Architecture:** `static/reviewCenterPresentation.js` is the only pure resolver for presentation action visibility and ordering. Both renderers adapt their local artifact/row shapes into it; `reviewCenterController.js` owns keyed preview/rationale/submission attempts and calls the current API clients directly, while server routes, transition services, journals, and feedback persistence remain unchanged.
 
-**Tech Stack:** Node.js ESM, markdown-it 14.1.0, native HTTP server, vanilla browser modules, Vitest, Playwright, axe-core/playwright.
+**Tech Stack:** Node.js ESM, native HTTP server, vanilla browser modules, Vitest, Playwright, axe-core/playwright.
 
 ## Global Constraints
 
-- Do not change review transitions, mutation URLs, request fields, journal schemas, append-only feedback behavior, expected digest/version checks, reservation handling, or stale recovery.
-- Preserve current eligible actions: Draft exposes Promote, Request changes, Reject, Feedback; Needs review exposes Approve, Request changes, Reject, Feedback; Changes requested exposes Approve, Retract request, Reject, Feedback; feedback-only statuses retain Feedback when allowed.
-- Remove only the Review Center Open button. Content expansion is read-only and retains the existing preview trace.
-- Every action needs non-whitespace rationale. The inline value pre-populates the current confirmation dialog; confirmation remains the only mutation boundary.
-- Raw Markdown HTML stays disabled; unsafe URL schemes are rejected; JSON, text, binary, and truncated fallbacks remain bounded and labelled.
-- Use immutable state updates and focused modules. Add no dependency and no API route.
-- Save visual evidence under output/playwright/knowledge-review-center/inline-review-ui/.
-
----
+- Do not begin any production-code, test, fixture, or style change until the human review gate in Stage 0 accepts the current Inventory site evidence.
+- Use `static/reviewCenterPresentation.js` as the sole shared, pure action resolver; no renderer may maintain an action matrix.
+- Trust `review.available_actions` / Queue `available_actions` for review transitions. Add `promote` only for a current, governable Draft eligible for the existing promotion workflow; never infer review eligibility from display text.
+- Remove only Inventory `Record feedback`, Review Center Queue `Feedback`, and Queue `Open`; preserve Feedback history/tab, feedback API/storage/durable trace, Retrieval Lab feedback, and Lineage reference-opening controls.
+- Keep Update rationale in the same visible artifact-content dialog/pane or expanded Queue row/card. Decision clicks submit directly; they never create, render, or open `review-action` or any replacement confirmation dialog.
+- An enabled decision requires a non-whitespace rationale and an exact ready preview. Queue content must be expanded, visible, ready, and match artifact ID/digest/status/version; Inventory must have an artifact-detail preview loaded.
+- Promotion payload: `{ actor, comment: trimmedRationale, expected_digest, expected_version, request_id }`. Review payload: `{ action, actor, comment: trimmedRationale, expected_digest, expected_status, expected_version, request_id }`.
+- Freeze one immutable attempt at click time. Unknown transport outcomes retry the byte-equivalent frozen payload and request ID. Authoritative stale/status/version, promotion-conflict, and request-conflict responses refresh first and require a new click/new request ID.
+- Preserve rationale after authoritative refresh only if artifact ID, digest, projected status, and version are all unchanged; otherwise clear it. Never let rationale cross bindings.
+- Do not modify existing routes, service contracts, durable event schemas, reservation/idempotency behavior, feedback storage, eligibility, authorization, or theme palette. Reuse existing green/amber/red and surface/focus tokens; do not hard-code orange.
+- Keep raw Markdown HTML disabled and existing bounded Markdown/non-Markdown fallbacks, proposal paths, lazy Queue preview behavior, and stale-digest protections.
+- Save browser evidence under `output/playwright/knowledge-review-center/inline-review-ui/`; maintain 44px targets, visible focus, contrast, and desktop/tablet/mobile wrapping.
 
 ## Context
 
-The source of truth is docs/superpowers/specs/2026-08-10-knowledge-dashboard-inline-review-design.md.
+The integration branch `codex/knowledge-dashboard-inline-review-ui` contains a paused implementation from the superseded design. It currently retains feedback controls in `tools/knowledge-dashboard/static/reviewCenterPresentation.js`, opens a `review-action` confirmation modal in `reviewCenterController.js`, and has Inventory-specific governance markup in `renderArtifactDetail.js`. The correction design is binding and requires direct inline action submission with Feedback/Open removed only from the two scoped review surfaces.
 
-Current rendering is split between static/renderArtifactDetail.js and static/renderReviewCenter.js. The dialog uses three tabs and raw source preformatted text. Queue cards include an Open action but contain no preview or inline rationale. The current reviewCenterController opens a confirmation dialog, re-reads the artifact, and uses the normal mutation request builders; reviewTransitionService and draftPromotion enforce the real transition rules.
+Before accepting any pre-existing code, compare it to `docs/superpowers/specs/2026-08-10-knowledge-dashboard-inline-review-correction-design.md`; prior plan completion is not evidence of corrected behavior. The current Inventory site must be reviewed by a human before this plan permits implementation.
 
 ## Decisions likely to change
 
 | Decision | Chosen | Alternative | Reversal cost |
 |---|---|---|---|
-| Markdown rendering | A pure server module returns safe rendered_content on the existing preview response. | Browser-side parser/vendor asset. | Low: view-only response field. |
-| Action source | Queue rows project review.available_actions and feedback_allowed; a pure UI helper adds Promote only for Draft. | Guess from display status or preview every row. | High: can drop controls or create unwanted preview traces. |
-| Inline comment lifecycle | State is keyed by artifact ID plus digest and copied to the current confirmation dialog. | One global textarea or a new submit route. | Medium: global input leaks; a route risks semantics. |
-| Content loading | Existing preview endpoint on expand, once per artifact/digest cache key. | Put bodies in Review Center response. | High: response bloat and different trace volume. |
-| Responsive structure | Retain article/card markup with six labelled grid cells. | Replace with native table. | Medium: broad responsive/a11y rewrite. |
+| Implementation start gate | Capture the current Inventory state and obtain explicit human acceptance before changing production work. | Continue from paused implementation based on its earlier evidence. | High: visual/product mismatch can invalidate every later UI task. |
+| Action authority | One resolver in `reviewCenterPresentation.js` filters/order server-projected transitions and adds only eligible Draft Promote. | Per-surface `if (status)` matrices. | High: drift creates unequal governance controls. |
+| Inline state | Digest-keyed view state stores preview, rationale, submission attempt, and inline outcome; action payload comes from the ready displayed snapshot. | A modal/global comment or a fetch-at-click payload. | High: permits stale/mismatched content decisions. |
+| Retry policy | Preserve frozen attempt for unknown outcomes only; discard and refresh on authoritative conflicts. | Always regenerate/retry blindly. | High: breaks current idempotency/conflict semantics. |
+| Existing work reuse | Audit every paused file/test before retaining compatible parts, then modify only proven-compatible code. | Treat earlier tasks as fulfilled. | Medium: obsolete Feedback/modal behavior survives unnoticed. |
 
 ## Assumptions & open questions
 
-- markdown-it is installed from the pinned dependency before tests run. The dashboard has no browser bundler, so parsing is server-side.
-- Rendered Markdown applies only to Markdown content. Non-Markdown textual artifacts stay exact/structured.
-- The approved spec and mockup resolve product choices; no open question blocks implementation.
+- The human reviewer can access the currently running Inventory site or its fresh Playwright evidence and will give explicit acceptance before Stage 1 begins. **This is an implementation blocker, not an assumption that an agent may resolve.**
+- `api.promoteArtifact`, `api.reviewArtifact`, and the current refresh endpoints retain the contracts named in Global Constraints; server behavior is verified, not changed.
+- `crypto.randomUUID()` remains the request-ID generator supplied to the controller through its existing injectable `randomUUID` dependency.
+- The integration branch remains `codex/knowledge-dashboard-inline-review-ui`; stage branches are `codex/knowledge-dashboard-inline-review-ui-s0` through `-s4` and merge only into the integration branch.
 
 ## Out of scope
 
-- New statuses/actions, authorization, storage, or API routes.
-- Editing artifact source text, search/filter changes, history-tab redesign, or a generic Markdown solution outside this dashboard.
+- New statuses, transitions, APIs, persistence formats, journal events, authorization, retrieval eligibility, or external consolidation behavior.
+- Deleting feedback data, changing feedback history, Feedback tabs, feedback APIs, or Retrieval Lab feedback.
+- Changing Lineage reference-opening controls, artifact content editing, Queue prefetch policy, or dashboard theme design outside scoped action styles.
+- Replacing or reimplementing `reviewTransitionService`, `draftPromotion`, reservation/idempotency code, or stale/conflict error codes.
 
 ## File structure and ownership
 
-| File | Responsibility |
+| File | Responsibility after this plan |
 |---|---|
-| lib/markdownPreview.mjs (new) | Pure Markdown conversion, link safety, and display fallback decision. |
-| server.mjs | Add view-only rendered content to existing preview GET response. |
-| lib/reviewCenterReader.mjs | Project availability fields into queue rows without content. |
-| static/reviewCenterPresentation.js (new) | Pure row key, action matrix, and preview markup helpers. |
-| static/viewState.js | Initialise keyed queue preview/rationale state. |
-| static/reviewCenterController.js | Fetch/cache/discard preview responses; transfer scoped comment to confirmation. |
-| static/reviewCenterBindings.js | Bind expand, retry, input, and action events. |
-| static/renderArtifactDetail.js | Remove Review & feedback tab; place viewer and current controls under source. |
-| static/renderReviewCenter.js | Six labelled cells, disclosure, inline rationale, no Open. |
-| static/styles.css, modal.css, responsive.css | Viewer bounds, grid/card layout, focus and overflow treatment. |
-| Focused unit/browser tests | Preserve safety, lifecycle, state, rendering, a11y, and responsive evidence. |
+| `tools/knowledge-dashboard/static/reviewCenterPresentation.js` | Pure `reviewRowKey`, artifact-to-resolver adaptation helpers, action filtering/order, labels/class names, and trusted preview markup only. |
+| `tools/knowledge-dashboard/static/viewState.js` | Immutable digest-keyed preview/rationale/attempt/outcome state shape. |
+| `tools/knowledge-dashboard/static/reviewCenterController.js` | Direct inline submit, immutable attempts/retry/recovery, coordinated refresh, and Inventory/Queue shared controller entry points. |
+| `tools/knowledge-dashboard/static/reviewCenterBindings.js` | Delegates both inline renderer event contracts to controller methods; removes confirmation-dialog decision routing. |
+| `tools/knowledge-dashboard/static/renderArtifactDetail.js` | Knowledge content/Lineage tabs and the Inventory adapter/rationale/action markup. |
+| `tools/knowledge-dashboard/static/renderReviewCenter.js` | Six-cell Queue layout and Queue adapter/rationale/action markup. |
+| `tools/knowledge-dashboard/static/renderModal.js` | Stops rendering `review-action`; keeps unrelated modal behavior unchanged. |
+| `tools/knowledge-dashboard/static/{styles.css,modal.css,responsive.css}` | Token-based inline decision, status, preview, focus, and responsive layout styling. |
+| `tools/knowledge-dashboard/test/{reviewCenterPresentation,reviewCenterController,reviewCenterBindings,renderArtifactDetail,renderReviewCenter,reviewLifecycle,reviewTransitionService,draftPromotion,feedbackStore}.test.mjs` | Focused unit, controller/request, preserved server/durable feedback regression coverage. |
+| `tools/knowledge-dashboard/test/browser/{reviewCenter,designParity,finalReview}.browser.test.mjs` | Browser parity, direct-submit, theme, responsive, and accessibility assertions/evidence. |
 
 ## Stages
 
-**Integration branch:** codex/knowledge-dashboard-inline-review-ui. Create it from the approved plan branch. Use stage branches ending -s1, -s2, and -s3.
+**Integration branch:** `codex/knowledge-dashboard-inline-review-ui` — retain its worktree. Stage sub-branches are `codex/knowledge-dashboard-inline-review-ui-s0` through `codex/knowledge-dashboard-inline-review-ui-s4`; each is reviewed and merged into the integration branch with `/stage-done`.
 
-### Stage 1 — Safe content and eligibility
+### Stage 0 — Human Inventory review and correction audit
 
-**Milestone:** Existing previews return safe media-aware display content, and queue rows expose existing eligibility without queue-wide body loads.
+**Milestone:** A human has accepted fresh evidence of the current Inventory site, and an audit identifies exactly which paused implementation pieces can be retained under the corrected design; no production work has started.
 
-**Files touched:** lib/markdownPreview.mjs, server.mjs, lib/reviewCenterReader.mjs, and their tests.
+**Branch:** `codex/knowledge-dashboard-inline-review-ui-s0`
 
-**Verification — automated (blocking)**
-
-| # | Check | Command | Pass criterion |
-|---|---|---|---|
-| A1 | Markdown safety/fallback | npx vitest run tools/knowledge-dashboard/test/markdownPreview.test.mjs | 0 failures |
-| A2 | Queue eligibility projection | npx vitest run tools/knowledge-dashboard/test/reviewCenterReader.test.mjs | 0 failures |
-| A3 | Existing preview/server behavior | npx vitest run tools/knowledge-dashboard/test/server.test.mjs | 0 failures |
-
-**Verification — eyeball**
-
-| # | What | How | Good result | Evidence |
-|---|---|---|---|---|
-| E1 | Markdown preview | Fixture dashboard, a Markdown XSS fixture | Formatted heading/list; raw HTML and unsafe URL do not render active content | output/playwright/knowledge-review-center/inline-review-ui/s1-markdown.png |
-
-**Coverage map**
-
-| Milestone claim | Proven by |
-|---|---|
-| Safe Markdown and fallbacks | A1, A3, E1 |
-| Eligibility without previewing all rows | A2 |
-
-### Stage 2 — Scoped inline state and confirmation parity
-
-**Milestone:** A row can load content and retain only its own rationale; a valid action opens the existing confirmation with that exact rationale.
-
-**Files touched:** static/reviewCenterPresentation.js, static/viewState.js, static/reviewCenterController.js, static/reviewCenterBindings.js, and unit tests.
+**Files touched:** `docs/superpowers/plans/2026-08-10-knowledge-dashboard-inline-review-ui.md`, `docs/handoffs/2026-08-10-knowledge-dashboard-inline-review-ui-corrected.md`, and a new dated audit/evidence note under `docs/superpowers/plans/evidence/knowledge-dashboard-inline-review-ui/` only.
 
 **Verification — automated (blocking)**
 
 | # | Check | Command | Pass criterion |
 |---|---|---|---|
-| A1 | Presentation helper matrix | npx vitest run tools/knowledge-dashboard/test/reviewCenterPresentation.test.mjs | 0 failures |
-| A2 | Controller state/race/payload contract | npx vitest run tools/knowledge-dashboard/test/reviewCenterController.test.mjs tools/knowledge-dashboard/test/reviewCenterBindings.test.mjs | 0 failures |
-| A3 | Existing lifecycle remains fixed | npx vitest run tools/knowledge-dashboard/test/reviewLifecycle.test.mjs tools/knowledge-dashboard/test/reviewTransitionService.test.mjs tools/knowledge-dashboard/test/draftPromotion.test.mjs | 0 failures |
+| A1 | Baseline Inventory and Review Center focused contracts | `npx vitest run tools/knowledge-dashboard/test/reviewCenterPresentation.test.mjs tools/knowledge-dashboard/test/reviewCenterController.test.mjs tools/knowledge-dashboard/test/renderArtifactDetail.test.mjs tools/knowledge-dashboard/test/renderReviewCenter.test.mjs` | Exit 0; record the command output/version in the audit note. |
+| A2 | Current UI evidence capture | `npx playwright test tools/knowledge-dashboard/test/browser/reviewCenter.browser.test.mjs --workers=1 --grep 'Inventory|artifact|Review Center'` | Exit 0 and creates current screenshots in `output/playwright/knowledge-review-center/inline-review-ui/s0/`. |
+| A3 | Audit contains all correction deltas | `rg -n "(resolver|Record feedback|Queue.*Feedback|Queue.*Open|review-action|ready preview|unknown outcome|request ID|Feedback tab|Lineage)" docs/superpowers/plans/evidence/knowledge-dashboard-inline-review-ui/s0-correction-audit.md` | Exit 0 with at least one matched line for every listed topic. |
 
-**Verification — eyeball**
+**Verification — eyeball (human, evidence pre-captured)**
 
-| # | What | How | Good result | Evidence |
+| # | What to look at | How to get there | What “good” looks like | Evidence artifact |
 |---|---|---|---|---|
-| E1 | Two row rationales | Review Center fixture, type in two rows, invoke/cancel one | Confirmation gets source-row text; Cancel preserves it and focus returns to source action | output/playwright/knowledge-review-center/inline-review-ui/s2-rationale.png |
+| E1 | Current Inventory artifact detail | Open the captured Inventory Draft and Needs review artifact images generated by A2. | Reviewer explicitly records accept/reject of the current detail tabs, exact-content rendering, action placement, and visible state before new production work. No implementation proceeds without “accepted”. | `output/playwright/knowledge-review-center/inline-review-ui/s0/inventory-current-{draft,needs-review}.png` |
+| E2 | Corrected-design audit | Read the audit note beside the evidence. | It marks every existing Feedback/Open/confirmation-modal behavior as “remove/replace”, every preserved behavior as “retain”, and never treats prior completion as proof. | `docs/superpowers/plans/evidence/knowledge-dashboard-inline-review-ui/s0-correction-audit.md` |
 
 **Coverage map**
 
 | Milestone claim | Proven by |
 |---|---|
-| Full status-specific controls | A1, A2 |
-| No cross-row/digest leakage | A2, E1 |
-| Existing mutation boundary | A2, A3, E1 |
+| Human accepts current Inventory state before code work | E1 |
+| Baseline behavior is recorded reproducibly | A1, A2 |
+| Reuse is conditional on correction-compatible audit evidence | A3, E2 |
 
-### Stage 3 — Modal and queue UI
+### Stage 1 — Shared resolver and same-surface rendering contracts
 
-**Milestone:** The approved dialog and six-cell queue layout are accessible, contained, and responsive in both themes.
+**Milestone:** Inventory and Queue render the same ordered non-feedback actions for a matching authoritative projection, with rationale co-located with exact content and no Queue Open/Feedback or Inventory Record feedback control.
 
-**Files touched:** artifact/review renderers, three CSS files, renderer tests, Review Center and design-parity browser tests.
+**Branch:** `codex/knowledge-dashboard-inline-review-ui-s1`
+
+**Files touched:** `tools/knowledge-dashboard/static/reviewCenterPresentation.js`, `tools/knowledge-dashboard/static/renderArtifactDetail.js`, `tools/knowledge-dashboard/static/renderReviewCenter.js`, `tools/knowledge-dashboard/test/reviewCenterPresentation.test.mjs`, `tools/knowledge-dashboard/test/renderArtifactDetail.test.mjs`, `tools/knowledge-dashboard/test/renderReviewCenter.test.mjs`.
 
 **Verification — automated (blocking)**
 
 | # | Check | Command | Pass criterion |
 |---|---|---|---|
-| A1 | Renderer contracts | npx vitest run tools/knowledge-dashboard/test/renderReviewCenter.test.mjs tools/knowledge-dashboard/test/renderArtifactDetail.test.mjs tools/knowledge-dashboard/test/viewState.test.mjs | 0 failures |
-| A2 | Review Center browser flow | npx playwright test tools/knowledge-dashboard/test/browser/reviewCenter.browser.test.mjs --workers=1 | 0 failures |
-| A3 | Design/a11y/responsive flow | npx playwright test tools/knowledge-dashboard/test/browser/designParity.browser.test.mjs --workers=1 --grep 'PW-DETAIL\|PW-REV\|PW-A11Y\|PW-RESP' | 0 failures |
+| A1 | Shared resolver matrix | `npx vitest run tools/knowledge-dashboard/test/reviewCenterPresentation.test.mjs` | Exit 0; Draft, Needs review, and Changes requested exact arrays pass. |
+| A2 | Renderer parity/removal contract | `npx vitest run tools/knowledge-dashboard/test/renderArtifactDetail.test.mjs tools/knowledge-dashboard/test/renderReviewCenter.test.mjs` | Exit 0; content/rationale co-location passes and scoped controls/modal markup are absent. |
+| A3 | Feedback history preservation | `npx vitest run tools/knowledge-dashboard/test/feedbackStore.test.mjs tools/knowledge-dashboard/test/reviewCenterReader.test.mjs` | Exit 0; feedback persistence/reads and Feedback tab source data remain intact. |
 
-**Verification — eyeball**
+**Verification — eyeball (human, evidence pre-captured)**
 
-| # | What | How | Good result | Evidence |
+| # | What to look at | How to get there | What “good” looks like | Evidence artifact |
 |---|---|---|---|---|
-| E1 | Draft dialog desktop | Long Draft Markdown at 1440px dark/light | Only Content/Lineage; local scroll; all Draft actions below source | output/playwright/knowledge-review-center/inline-review-ui/s3-inventory-{theme}.png |
-| E2 | Review Center desktop | Draft, Needs review, Changes requested rows at 1440px | Six cells; rendered in-row content; no Open; exact action matrix | output/playwright/knowledge-review-center/inline-review-ui/s3-review-desktop.png |
-| E3 | Responsive themes | 1024px and 390px dark/light | No collision/body overflow; local scroll; 44px controls and focus | output/playwright/knowledge-review-center/inline-review-ui/s3-responsive-{viewport}-{theme}.png |
+| E1 | Inventory/Queue Draft and Needs review parity | Run Stage 1 browser capture after A1/A2. | Both surfaces show exactly the same state-specific labels below/next to visible exact content and rationale; no scoped feedback/Open button is visible. | `output/playwright/knowledge-review-center/inline-review-ui/s1-action-parity.png` |
 
 **Coverage map**
 
 | Milestone claim | Proven by |
 |---|---|
-| Tab removal and source placement | A1, E1 |
-| Six cells and no Open | A1, A2, E2 |
-| Long-content scrolling | A2, A3, E1, E3 |
-| Responsive/a11y quality | A3, E3 |
+| One shared action matrix governs both surfaces | A1, A2, E1 |
+| Only scoped Feedback/Open controls disappear | A2, E1 |
+| Feedback history/storage remains | A3 |
+| Rationale and exact content stay co-located | A2, E1 |
+
+### Stage 2 — Direct inline submissions, preview gating, and retry semantics
+
+**Milestone:** Both entry points submit only from an exact ready preview through existing action-specific clients; attempts, errors, refresh, and retry obey immutable digest/status/version/request-ID rules without a confirmation modal.
+
+**Branch:** `codex/knowledge-dashboard-inline-review-ui-s2`
+
+**Files touched:** `tools/knowledge-dashboard/static/viewState.js`, `tools/knowledge-dashboard/static/reviewCenterController.js`, `tools/knowledge-dashboard/static/reviewCenterBindings.js`, `tools/knowledge-dashboard/static/renderModal.js`, `tools/knowledge-dashboard/test/viewState.test.mjs`, `tools/knowledge-dashboard/test/reviewCenterController.test.mjs`, `tools/knowledge-dashboard/test/reviewCenterBindings.test.mjs`, `tools/knowledge-dashboard/test/renderReviewCenter.test.mjs`, `tools/knowledge-dashboard/test/renderArtifactDetail.test.mjs`.
+
+**Verification — automated (blocking)**
+
+| # | Check | Command | Pass criterion |
+|---|---|---|---|
+| A1 | Controller full direct-submit contract | `npx vitest run tools/knowledge-dashboard/test/reviewCenterController.test.mjs tools/knowledge-dashboard/test/reviewCenterBindings.test.mjs tools/knowledge-dashboard/test/viewState.test.mjs` | Exit 0; all required entry-point/action/payload/retry cases pass. |
+| A2 | No decision confirmation renderer | `npx vitest run tools/knowledge-dashboard/test/renderArtifactDetail.test.mjs tools/knowledge-dashboard/test/renderReviewCenter.test.mjs && ! rg -n "review-action|confirm-review-action|openActionDialog" tools/knowledge-dashboard/static/{renderArtifactDetail.js,renderReviewCenter.js,reviewCenterBindings.js,reviewCenterController.js}` | Exit 0; Vitest passes and the negated search proves no decision-modal path remains. |
+| A3 | Existing server transition and promotion contracts | `npx vitest run tools/knowledge-dashboard/test/reviewLifecycle.test.mjs tools/knowledge-dashboard/test/reviewTransitionService.test.mjs tools/knowledge-dashboard/test/draftPromotion.test.mjs` | Exit 0; no server behavior was changed. |
+
+**Verification — eyeball (human, evidence pre-captured)**
+
+| # | What to look at | How to get there | What “good” looks like | Evidence artifact |
+|---|---|---|---|---|
+| E1 | Inline success/error/retry | Capture direct submit, a stale error, and unknown-outcome Retry for an expanded Queue row and Inventory detail. | Content and rationale stay visible; there is one inline status region; no second modal appears; Retry remains on the exact artifact surface. | `output/playwright/knowledge-review-center/inline-review-ui/s2-inline-submission-{success,stale,retry}.png` |
+
+**Coverage map**
+
+| Milestone claim | Proven by |
+|---|---|
+| Exact ready-preview gating | A1, E1 |
+| Existing payload/client contracts and resulting refresh | A1, A3, E1 |
+| No modal confirmation path | A2, E1 |
+| Immutable unknown-outcome retry and authoritative-conflict recovery | A1, E1 |
+
+### Stage 3 — Durable regressions and cross-surface browser parity
+
+**Milestone:** Every corrected state/action has both-surface request and durable-transition coverage, feedback remains durable elsewhere, and browser behavior proves direct action parity under ready/stale/loading states.
+
+**Branch:** `codex/knowledge-dashboard-inline-review-ui-s3`
+
+**Files touched:** `tools/knowledge-dashboard/test/reviewCenterController.test.mjs`, `tools/knowledge-dashboard/test/reviewCenterPresentation.test.mjs`, `tools/knowledge-dashboard/test/renderArtifactDetail.test.mjs`, `tools/knowledge-dashboard/test/renderReviewCenter.test.mjs`, `tools/knowledge-dashboard/test/reviewLifecycle.test.mjs`, `tools/knowledge-dashboard/test/reviewTransitionService.test.mjs`, `tools/knowledge-dashboard/test/draftPromotion.test.mjs`, `tools/knowledge-dashboard/test/feedbackStore.test.mjs`, `tools/knowledge-dashboard/test/browser/reviewCenter.browser.test.mjs`, `tools/knowledge-dashboard/test/browser/designParity.browser.test.mjs`, `tools/knowledge-dashboard/test/browser/finalReview.browser.test.mjs`.
+
+**Verification — automated (blocking)**
+
+| # | Check | Command | Pass criterion |
+|---|---|---|---|
+| A1 | Corrected controller matrix | `npx vitest run tools/knowledge-dashboard/test/reviewCenterController.test.mjs --reporter=verbose` | Exit 0; each Draft/Needs review/Changes requested action passes for both Inventory and Queue with complete expected payloads. |
+| A2 | Durable transition and feedback regressions | `npx vitest run tools/knowledge-dashboard/test/reviewLifecycle.test.mjs tools/knowledge-dashboard/test/reviewTransitionService.test.mjs tools/knowledge-dashboard/test/draftPromotion.test.mjs tools/knowledge-dashboard/test/feedbackStore.test.mjs` | Exit 0; event fields, transitions, no partial mutation, and feedback storage/history pass. |
+| A3 | Browser correction contract | `npx playwright test tools/knowledge-dashboard/test/browser/reviewCenter.browser.test.mjs tools/knowledge-dashboard/test/browser/designParity.browser.test.mjs tools/knowledge-dashboard/test/browser/finalReview.browser.test.mjs --workers=1` | Exit 0; no confirmation modal, parity/gating, and preserved Feedback history checks pass. |
+
+**Verification — eyeball (human, evidence pre-captured)**
+
+| # | What to look at | How to get there | What “good” looks like | Evidence artifact |
+|---|---|---|---|---|
+| E1 | State/action parity evidence | Open the Draft, Needs review, and Changes requested captures produced by A3. | Labels, order, disabled/enabled state, content visibility, and post-success state are identical across surfaces; Feedback tab/history still appears. | `output/playwright/knowledge-review-center/inline-review-ui/s3-parity-contact-sheet.png` |
+
+**Coverage map**
+
+| Milestone claim | Proven by |
+|---|---|
+| All corrected actions use exact payloads from both surfaces | A1, A3 |
+| Existing durable event/state semantics remain | A2 |
+| Feedback controls removed without feedback-system deletion | A2, A3, E1 |
+| Loading/failed/stale/collapsed Queue content cannot act | A1, A3, E1 |
+
+### Stage 4 — Token styling, accessibility, and release verification
+
+**Milestone:** Direct inline controls are token-styled, accessible, responsive, and fully verified in dark/light desktop/mobile views with no unrelated regressions.
+
+**Branch:** `codex/knowledge-dashboard-inline-review-ui-s4`
+
+**Files touched:** `tools/knowledge-dashboard/static/styles.css`, `tools/knowledge-dashboard/static/modal.css`, `tools/knowledge-dashboard/static/responsive.css`, `tools/knowledge-dashboard/test/theme.test.mjs`, `tools/knowledge-dashboard/test/a11yValidation.test.mjs`, `tools/knowledge-dashboard/test/browser/reviewCenter.browser.test.mjs`, `tools/knowledge-dashboard/test/browser/designParity.browser.test.mjs`, `tools/knowledge-dashboard/test/browser/finalReview.browser.test.mjs`.
+
+**Verification — automated (blocking)**
+
+| # | Check | Command | Pass criterion |
+|---|---|---|---|
+| A1 | Theme/a11y unit contracts | `npx vitest run tools/knowledge-dashboard/test/theme.test.mjs tools/knowledge-dashboard/test/a11yValidation.test.mjs` | Exit 0; positive/warning/destructive/disabled/focus contracts pass. |
+| A2 | Dark/light responsive browser matrix | `npx playwright test tools/knowledge-dashboard/test/browser/reviewCenter.browser.test.mjs tools/knowledge-dashboard/test/browser/designParity.browser.test.mjs --workers=1` | Exit 0 at configured desktop and mobile viewports. |
+| A3 | Repository regression and whitespace | `git diff --check && npm test` | `git diff --check` exits 0 and `npm test` exits 0. |
+
+**Verification — eyeball (human, evidence pre-captured)**
+
+| # | What to look at | How to get there | What “good” looks like | Evidence artifact |
+|---|---|---|---|---|
+| E1 | Theme and responsive review | Inspect A2 screenshots at 1440px, 1024px, and 390px in dark/light. | Promote/Approve use existing green tokens, Request changes/Retract use amber, Reject red; no blanket orange; content/rationale/actions remain together; 44px targets, wrapping, focus, and contrast are legible. | `output/playwright/knowledge-review-center/inline-review-ui/s4-{theme}-{viewport}.png` |
+
+**Coverage map**
+
+| Milestone claim | Proven by |
+|---|---|
+| Correct token styling and focus/contrast | A1, A2, E1 |
+| Desktop/tablet/mobile co-location and readability | A2, E1 |
+| No regression escapes final integration | A3 |
 
 ## Tasks
 
-### Task 1: Add the safe Markdown preview boundary
+### Task 0: Stop at the human acceptance gate and audit paused work
 
 **Files:**
-- Create: tools/knowledge-dashboard/lib/markdownPreview.mjs
-- Create: tools/knowledge-dashboard/test/markdownPreview.test.mjs
-- Modify: tools/knowledge-dashboard/server.mjs
+- Create: `docs/superpowers/plans/evidence/knowledge-dashboard-inline-review-ui/s0-correction-audit.md`
+- Modify: `docs/handoffs/2026-08-10-knowledge-dashboard-inline-review-ui-corrected.md`
+- Test: existing focused and browser tests named in Stage 0
 
 **Interfaces:**
-- renderPreviewContent(preview) returns immutable rendered_content, rendered_format, and rendered_notice.
-- Existing preview endpoint returns its current fields plus those three view-only fields.
+- Consumes: binding correction design and current integration-branch UI.
+- Produces: an explicit `accepted: true` human decision plus a per-file audit disposition (`retain`, `replace`, `remove`) before Task 1 can begin.
 
-- [ ] **Step 1: Write the failing safety/media test**
+- [ ] **Step 1: Run the baseline evidence commands**
 
-~~~js
-it('renders Markdown without raw HTML or unsafe links', () => {
-  const result = renderPreviewContent({
-    path: 'domain/x.md',
-    content: '# Safe\n<script>alert(1)</script>\n[j](javascript:alert(1))',
-    preview_kind: 'text',
-    truncated: false,
-  })
-  expect(result.rendered_format).toBe('markdown')
-  expect(result.rendered_content).toContain('<h1>Safe</h1>')
-  expect(result.rendered_content).not.toContain('<script>')
-  expect(result.rendered_content).not.toContain('javascript:')
-})
-~~~
+Run:
 
-Add companion cases for JSON exact-text fallback, binary fallback, and truncated notice.
+```bash
+npx vitest run tools/knowledge-dashboard/test/reviewCenterPresentation.test.mjs tools/knowledge-dashboard/test/reviewCenterController.test.mjs tools/knowledge-dashboard/test/renderArtifactDetail.test.mjs tools/knowledge-dashboard/test/renderReviewCenter.test.mjs
+npx playwright test tools/knowledge-dashboard/test/browser/reviewCenter.browser.test.mjs --workers=1 --grep 'Inventory|artifact|Review Center'
+```
 
-- [ ] **Step 2: Verify the test is red**
+Expected: both commands exit 0 and screenshots are written below `output/playwright/knowledge-review-center/inline-review-ui/s0/`.
 
-Run: npx vitest run tools/knowledge-dashboard/test/markdownPreview.test.mjs
+- [ ] **Step 2: Write the correction audit with this exact checklist**
 
-Expected: FAIL because the module does not exist.
+```markdown
+| Area | Current evidence | Corrected-spec disposition | Reason |
+|---|---|---|---|
+| `reviewCenterPresentation.js` action list | `feedback` is present | replace | resolver must filter `feedback` and `open` |
+| `renderArtifactDetail.js` | Record feedback/review-specific action markup | replace | rationale/actions need shared direct-inline contract |
+| `renderReviewCenter.js` | Queue action/rationale markup | replace | controls require ready matching preview and no Open/Feedback |
+| `reviewCenterController.js` | `review-action` modal submission | replace | direct inline immutable attempts are required |
+| Feedback tab/API/storage | existing | retain | correction explicitly preserves it |
+| Lineage reference controls | existing | retain | Queue Open removal does not apply here |
+```
 
-- [ ] **Step 3: Implement the smallest pure renderer**
+Add one row for every paused source/test file inspected. Record the actual baseline command outputs and screenshot paths.
 
-~~~js
-import MarkdownIt from 'markdown-it'
+- [ ] **Step 3: Obtain and record the human decision**
 
-const allowedLink = value => /^(https?:|mailto:|#)/i.test(String(value).trim())
-const markdown = new MarkdownIt({ html: false, linkify: true })
-markdown.validateLink = allowedLink
+Set the audit’s final gate exactly to one of:
 
-export const renderPreviewContent = preview => {
-  if (preview.preview_kind !== 'text' || preview.content == null) {
-    return Object.freeze({ rendered_content: '', rendered_format: 'binary', rendered_notice: 'Binary content is not rendered.' })
-  }
-  if (!preview.path.endsWith('.md')) {
-    return Object.freeze({ rendered_content: '', rendered_format: 'text', rendered_notice: preview.truncated ? 'Text preview is truncated.' : null })
-  }
-  return Object.freeze({ rendered_content: markdown.render(preview.content), rendered_format: 'markdown', rendered_notice: preview.truncated ? 'Markdown preview is truncated.' : null })
-}
-~~~
+```markdown
+## Human gate
 
-In server.mjs, pass only successful preview payloads through this function. Retain content, digest, bytes, total_bytes, truncated, and all mutation routes exactly as they are.
+- Inventory evidence reviewed by: <name>
+- Decision: accepted | rejected
+- Recorded at: <ISO-8601 timestamp>
+- Notes: <specific findings>
+```
 
-- [ ] **Step 4: Verify focused tests are green**
+Expected: only `Decision: accepted` authorizes Task 1. A rejection ends the implementation run after documenting the requested change.
 
-Run: npx vitest run tools/knowledge-dashboard/test/markdownPreview.test.mjs tools/knowledge-dashboard/test/server.test.mjs
+- [ ] **Step 4: Verify the gate is explicit**
 
-Expected: PASS with no mutation-route regression.
+Run:
 
-- [ ] **Step 5: Commit**
+```bash
+rg -n "Decision: accepted|reviewed by:|review-action|Record feedback|Queue.*(Feedback|Open)|retain|replace|remove" docs/superpowers/plans/evidence/knowledge-dashboard-inline-review-ui/s0-correction-audit.md
+```
 
-~~~bash
-git add tools/knowledge-dashboard/lib/markdownPreview.mjs tools/knowledge-dashboard/test/markdownPreview.test.mjs tools/knowledge-dashboard/server.mjs
-git commit -m "feat(dashboard): render safe markdown previews"
-~~~
+Expected: exit 0; the note contains each required audit/gate record.
 
-### Task 2: Project the real action matrix into queue rows
+- [ ] **Step 5: Commit the evidence-only gate**
+
+```bash
+git add docs/superpowers/plans/evidence/knowledge-dashboard-inline-review-ui/s0-correction-audit.md docs/handoffs/2026-08-10-knowledge-dashboard-inline-review-ui-corrected.md
+git commit -m "docs(dashboard): record inline review correction gate"
+```
+
+### Task 1: Establish one pure, non-feedback governance resolver
 
 **Files:**
-- Modify: tools/knowledge-dashboard/lib/reviewCenterReader.mjs
-- Modify: tools/knowledge-dashboard/test/reviewCenterReader.test.mjs
+- Modify: `tools/knowledge-dashboard/static/reviewCenterPresentation.js`
+- Modify: `tools/knowledge-dashboard/test/reviewCenterPresentation.test.mjs`
+- Modify: `tools/knowledge-dashboard/test/renderArtifactDetail.test.mjs`
+- Modify: `tools/knowledge-dashboard/test/renderReviewCenter.test.mjs`
 
 **Interfaces:**
-- Queue row fields are immutable available_actions and feedback_allowed.
-- Values come from artifact.review.available_actions and artifact.feedback_allowed. Queue rows do not gain content.
+- Consumes: `{ artifact_id, artifact_digest, visible_status, governable, current, available_actions }` adapted by each renderer.
+- Produces: `resolveGovernanceActions(input): readonly GovernanceAction[]`, where `GovernanceAction` is one of `promote | approve | request-changes | retract-change-request | reject`; returns order `promote|approve`, `request-changes|retract-change-request`, `reject`.
 
-- [ ] **Step 1: Write the failing lifecycle matrix test**
+- [ ] **Step 1: Write failing resolver parity tests**
 
-~~~js
+```js
 it.each([
-  ['draft', ['request-changes', 'reject'], true],
-  ['needs-review', ['approve', 'request-changes', 'reject'], true],
-  ['changes-requested', ['approve', 'retract-change-request', 'reject'], true],
-  ['processed', [], true],
-])('projects %s eligibility without content', (status, actions, feedbackAllowed) => {
-  const [row] = createReviewCenterReader({
-    artifacts: [{ artifact_id: status, digest: 'sha256:' + status, status, review: { available_actions: actions }, feedback_allowed: feedbackAllowed }],
-    roots,
-  }).readQueue()
-  expect(row).toMatchObject({ available_actions: actions, feedback_allowed: feedbackAllowed })
-  expect(row).not.toHaveProperty('content')
+  ['Draft', true, true, ['request-changes', 'reject'], ['promote', 'request-changes', 'reject']],
+  ['Needs review', true, true, ['approve', 'request-changes', 'reject'], ['approve', 'request-changes', 'reject']],
+  ['Changes requested', true, true, ['approve', 'retract-change-request', 'reject'], ['approve', 'retract-change-request', 'reject']],
+  ['Needs process', false, true, [], []],
+])('resolves %s from authoritative projection only', (visible_status, governable, current, available_actions, expected) => {
+  expect(resolveGovernanceActions({ artifact_id: 'proposal:one', artifact_digest: 'sha256:one', visible_status, governable, current, available_actions: [...available_actions, 'feedback', 'open'] })).toEqual(expected)
 })
-~~~
+```
 
-- [ ] **Step 2: Verify it is red**
+Add Inventory and Queue renderer assertions that invoke the same array and never output `data-review-action="feedback"`, `Record feedback`, or `data-review-action="open"` in the scoped action containers. Preserve Feedback tab rendering assertion.
 
-Run: npx vitest run tools/knowledge-dashboard/test/reviewCenterReader.test.mjs
+- [ ] **Step 2: Confirm red**
 
-Expected: FAIL because queue rows lack the two fields.
+Run: `npx vitest run tools/knowledge-dashboard/test/reviewCenterPresentation.test.mjs tools/knowledge-dashboard/test/renderArtifactDetail.test.mjs tools/knowledge-dashboard/test/renderReviewCenter.test.mjs`
 
-- [ ] **Step 3: Extend queueRow only**
+Expected: FAIL because the current resolver returns Feedback and Inventory composes its own action matrix.
 
-~~~js
-const queueActions = artifact => Object.freeze([...(artifact.review?.available_actions ?? [])])
+- [ ] **Step 3: Implement the pure resolver and adapters**
 
-const queueRow = ({ artifact, roots }) => Object.freeze({
-  // existing properties retained unchanged
-  available_actions: queueActions(artifact),
-  feedback_allowed: artifact.feedback_allowed === true,
-})
-~~~
+```js
+const orderedActions = Object.freeze(['promote', 'approve', 'request-changes', 'retract-change-request', 'reject'])
 
-Do not derive actions from visible labels and do not call artifact preview.
-
-- [ ] **Step 4: Verify reader and lifecycle contracts**
-
-Run: npx vitest run tools/knowledge-dashboard/test/reviewCenterReader.test.mjs tools/knowledge-dashboard/test/reviewLifecycle.test.mjs
-
-Expected: PASS.
-
-- [ ] **Step 5: Commit**
-
-~~~bash
-git add tools/knowledge-dashboard/lib/reviewCenterReader.mjs tools/knowledge-dashboard/test/reviewCenterReader.test.mjs
-git commit -m "feat(dashboard): project review queue eligibility"
-~~~
-
-### Task 3: Add pure Review Center presentation helpers
-
-**Files:**
-- Create: tools/knowledge-dashboard/static/reviewCenterPresentation.js
-- Create: tools/knowledge-dashboard/test/reviewCenterPresentation.test.mjs
-
-**Interfaces:**
-- reviewRowKey(row) returns artifact ID plus a NUL separator plus digest.
-- actionsForReviewRow(row) returns ordered unique current actions, adds Promote only for Draft, and adds Feedback only when allowed.
-- contentMarkup(preview) returns trusted server Markdown markup or escaped non-Markdown fallback markup.
-
-- [ ] **Step 1: Write the failing action resolver test**
-
-~~~js
-it('preserves promote and retract without guessing from labels', () => {
-  expect(actionsForReviewRow({
-    visible_status: 'Draft',
-    available_actions: ['request-changes', 'reject'],
-    feedback_allowed: true,
-  })).toEqual(['promote', 'request-changes', 'reject', 'feedback'])
-  expect(actionsForReviewRow({
-    visible_status: 'Changes requested',
-    available_actions: ['approve', 'retract-change-request', 'reject'],
-    feedback_allowed: true,
-  })).toEqual(['approve', 'retract-change-request', 'reject', 'feedback'])
-})
-~~~
-
-- [ ] **Step 2: Verify it is red**
-
-Run: npx vitest run tools/knowledge-dashboard/test/reviewCenterPresentation.test.mjs
-
-Expected: FAIL because the module does not exist.
-
-- [ ] **Step 3: Implement the focused helper**
-
-~~~js
-const order = Object.freeze(['promote', 'approve', 'request-changes', 'retract-change-request', 'reject', 'feedback'])
-
-export const reviewRowKey = row => [row.artifact_id, row.artifact_digest].join('\u0000')
-export const actionsForReviewRow = row => Object.freeze(order.filter(action => (
-  (action === 'promote' && row.visible_status === 'Draft')
-  || (action === 'feedback' && row.feedback_allowed === true)
-  || (row.available_actions ?? []).includes(action)
+export const resolveGovernanceActions = input => Object.freeze(orderedActions.filter(action => (
+  action === 'promote'
+    ? input.visible_status === 'Draft' && input.governable === true && input.current === true && input.promotion_eligible === true
+    : (input.available_actions ?? []).includes(action)
 )))
-~~~
 
-Use escapeHtml for every fallback. Only use rendered_content when rendered_format is markdown.
+export const artifactActionInput = artifact => Object.freeze({
+  artifact_id: artifact.artifact_id, artifact_digest: artifact.digest, visible_status: artifact.review?.status_label ?? artifact.visible_status,
+  governable: artifact.review?.governable === true, current: artifact.current !== false,
+  promotion_eligible: artifact.status === 'draft' && artifact.review?.governable === true,
+  available_actions: artifact.review?.available_actions ?? [],
+})
+```
 
-- [ ] **Step 4: Verify helpers and renderer baseline**
+Use `artifactActionInput` and a Queue equivalent in both renderers. Filter legacy `feedback`/`open` by omission from `orderedActions`; do not mutate input arrays.
 
-Run: npx vitest run tools/knowledge-dashboard/test/reviewCenterPresentation.test.mjs tools/knowledge-dashboard/test/renderReviewCenter.test.mjs
+- [ ] **Step 4: Verify focused contracts**
 
-Expected: PASS.
+Run: `npx vitest run tools/knowledge-dashboard/test/reviewCenterPresentation.test.mjs tools/knowledge-dashboard/test/renderArtifactDetail.test.mjs tools/knowledge-dashboard/test/renderReviewCenter.test.mjs tools/knowledge-dashboard/test/reviewCenterReader.test.mjs`
+
+Expected: exit 0; Draft/Needs review/Changes requested parity and preserved Feedback tab data pass.
 
 - [ ] **Step 5: Commit**
 
-~~~bash
-git add tools/knowledge-dashboard/static/reviewCenterPresentation.js tools/knowledge-dashboard/test/reviewCenterPresentation.test.mjs
-git commit -m "feat(dashboard): add review presentation helpers"
-~~~
+```bash
+git add tools/knowledge-dashboard/static/reviewCenterPresentation.js tools/knowledge-dashboard/static/renderArtifactDetail.js tools/knowledge-dashboard/static/renderReviewCenter.js tools/knowledge-dashboard/test/reviewCenterPresentation.test.mjs tools/knowledge-dashboard/test/renderArtifactDetail.test.mjs tools/knowledge-dashboard/test/renderReviewCenter.test.mjs
+git commit -m "feat(dashboard): share inline governance actions"
+```
 
-### Task 4: Add scoped preview and rationale lifecycle
+### Task 2: Render rationale, exact content, and disabled actions as one contract
 
 **Files:**
-- Modify: tools/knowledge-dashboard/static/viewState.js
-- Modify: tools/knowledge-dashboard/static/reviewCenterController.js
-- Modify: tools/knowledge-dashboard/static/reviewCenterBindings.js
-- Modify: tools/knowledge-dashboard/test/reviewCenterController.test.mjs
-- Modify: tools/knowledge-dashboard/test/reviewCenterBindings.test.mjs
+- Modify: `tools/knowledge-dashboard/static/renderArtifactDetail.js`
+- Modify: `tools/knowledge-dashboard/static/renderReviewCenter.js`
+- Modify: `tools/knowledge-dashboard/test/renderArtifactDetail.test.mjs`
+- Modify: `tools/knowledge-dashboard/test/renderReviewCenter.test.mjs`
 
 **Interfaces:**
-- reviewCenterView.inlineByKey is an immutable record keyed by reviewRowKey; each value contains rationale and preview phase/value/error/request.
-- Controller methods are toggleQueueContent(id, digest), retryQueueContent(id, digest), updateInlineRationale(id, digest, text), and openActionDialog(trigger, id, action, inlineKey).
-- Existing confirmAction keeps its existing request builders and only receives prefilled comment text.
+- Consumes: `InlineReviewState = { preview: { phase: 'collapsed'|'loading'|'ready'|'error', value?: PreviewSnapshot, error?: string }, rationale: string, attempt?: SubmissionAttempt, message?: InlineMessage }`.
+- Produces: the same `data-action="inline-review-action"`, `data-id`, `data-digest`, `data-status`, `data-version`, and `data-surface="inventory"|"queue"` button/input contract. Buttons are enabled only by `isReadyBinding && rationale.trim().length > 0 && !attempt`.
 
-- [ ] **Step 1: Write the failing state isolation test**
+- [ ] **Step 1: Write failing co-location/gating markup tests**
 
-~~~js
-it('prefills only the source-row comment and discards mismatched preview digest', async () => {
-  controller.updateInlineRationale('proposal:one', 'sha256:one', 'Keep this exact evidence.')
-  await controller.openActionDialog({ id: 'approve-one' }, 'proposal:one', 'approve', 'proposal:one\u0000sha256:one')
-  expect(state.modalStack.at(-1).comment).toBe('Keep this exact evidence.')
-  const loading = controller.toggleQueueContent('proposal:one', 'sha256:one')
-  pendingPreview.resolve({ ...artifact, digest: 'sha256:two' })
-  await loading
-  expect(state.reviewCenterView.inlineByKey['proposal:one\u0000sha256:one']).toBeUndefined()
+```js
+it('keeps Inventory rationale and enabled action below the exact ready preview', () => {
+  const html = renderArtifactDetail(readyDraftModal('Keep the source path.'))
+  expect(html.indexOf('Exact source content')).toBeLessThan(html.indexOf('Update rationale'))
+  expect(html.indexOf('Update rationale')).toBeLessThan(html.indexOf('data-review-action="promote"'))
+  expect(html).not.toContain('Record feedback')
 })
-~~~
 
-Add cases for cancel persistence, successful-action clear, retry after error, and superseded expand completion.
-
-- [ ] **Step 2: Verify controller/binding tests are red**
-
-Run: npx vitest run tools/knowledge-dashboard/test/reviewCenterController.test.mjs tools/knowledge-dashboard/test/reviewCenterBindings.test.mjs
-
-Expected: FAIL because keyed state and handlers are absent.
-
-- [ ] **Step 3: Implement immutable keyed updates**
-
-~~~js
-const withInline = (state, key, patch) => ({
-  ...state,
-  reviewCenterView: {
-    ...state.reviewCenterView,
-    inlineByKey: {
-      ...state.reviewCenterView.inlineByKey,
-      [key]: { ...(state.reviewCenterView.inlineByKey[key] ?? {}), ...patch },
-    },
-  },
+it.each(['collapsed', 'loading', 'error', 'digest-mismatch'])('disables Queue actions while preview is %s', phase => {
+  expect(reviewCenter(queueState(phase, 'Typed rationale')).match(/data-review-action="approve"[^>]* disabled/)).toBeTruthy()
 })
-~~~
+```
 
-Use an increasing request token per row key. Accept only the newest response whose digest matches the requested key. A mismatch removes the old key and shows stale/retry state. A durable successful result removes only the matching key; Cancel and a confirmation error preserve it. Bind review-center-expand, review-center-retry-preview, and review-center-rationale without changing existing tab/filter bindings.
+Add a ready-matching case that enables only the projected buttons and asserts `renderModal` has no `review-action` output.
 
-- [ ] **Step 4: Verify focused parity**
+- [ ] **Step 2: Confirm red**
 
-Run: npx vitest run tools/knowledge-dashboard/test/reviewCenterController.test.mjs tools/knowledge-dashboard/test/reviewCenterBindings.test.mjs tools/knowledge-dashboard/test/reviewTransitionService.test.mjs tools/knowledge-dashboard/test/draftPromotion.test.mjs
+Run: `npx vitest run tools/knowledge-dashboard/test/renderArtifactDetail.test.mjs tools/knowledge-dashboard/test/renderReviewCenter.test.mjs`
 
-Expected: PASS; existing request assertions remain field-equivalent.
+Expected: FAIL because Queue enables from rationale alone and Inventory contains separate governance/feedback composition.
+
+- [ ] **Step 3: Implement a shared markup-facing state contract**
+
+Render the textarea with the label text `Update rationale`, one inline `role="status"` region, and action buttons in the same content pane/card. The renderer receives precomputed state only; it performs no API I/O. Queue’s content state must include the exact returned `{ artifact_id, digest, review.status, version }` snapshot and visibly render that snapshot whenever buttons enable. Keep staging proposal `Candidate publication` and `Bounded source proposal JSON` sections and their relative paths.
+
+- [ ] **Step 4: Verify render and startup contracts**
+
+Run: `npx vitest run tools/knowledge-dashboard/test/renderArtifactDetail.test.mjs tools/knowledge-dashboard/test/renderReviewCenter.test.mjs tools/knowledge-dashboard/test/appStartup.test.mjs`
+
+Expected: exit 0; no feedback/Open/confirmation action markup exists in scoped paths.
 
 - [ ] **Step 5: Commit**
 
-~~~bash
-git add tools/knowledge-dashboard/static/viewState.js tools/knowledge-dashboard/static/reviewCenterController.js tools/knowledge-dashboard/static/reviewCenterBindings.js tools/knowledge-dashboard/test/reviewCenterController.test.mjs tools/knowledge-dashboard/test/reviewCenterBindings.test.mjs
-git commit -m "feat(dashboard): retain inline review rationale"
-~~~
+```bash
+git add tools/knowledge-dashboard/static/renderArtifactDetail.js tools/knowledge-dashboard/static/renderReviewCenter.js tools/knowledge-dashboard/static/renderModal.js tools/knowledge-dashboard/test/renderArtifactDetail.test.mjs tools/knowledge-dashboard/test/renderReviewCenter.test.mjs
+git commit -m "feat(dashboard): render direct inline review actions"
+```
 
-### Task 5: Refactor dialog and queue composition
+### Task 3: Implement immutable attempts and shared direct-submit controller path
 
 **Files:**
-- Modify: tools/knowledge-dashboard/static/renderArtifactDetail.js
-- Modify: tools/knowledge-dashboard/static/renderReviewCenter.js
-- Create: tools/knowledge-dashboard/test/renderArtifactDetail.test.mjs
-- Modify: tools/knowledge-dashboard/test/renderReviewCenter.test.mjs
+- Modify: `tools/knowledge-dashboard/static/viewState.js`
+- Modify: `tools/knowledge-dashboard/static/reviewCenterController.js`
+- Modify: `tools/knowledge-dashboard/static/reviewCenterBindings.js`
+- Modify: `tools/knowledge-dashboard/test/viewState.test.mjs`
+- Modify: `tools/knowledge-dashboard/test/reviewCenterController.test.mjs`
+- Modify: `tools/knowledge-dashboard/test/reviewCenterBindings.test.mjs`
 
 **Interfaces:**
-- Artifact tabs are exactly content and lineage.
-- Queue cards expose six data-labelled cells: File name, Status, Knowledge content, Artifact path, Timestamp, Action & rationale.
-- Buttons use actionsForReviewRow and remain disabled until local rationale is non-empty.
+- Consumes: `submitInlineAction({ surface, artifactId, action, bindingKey })` and `retryInlineAction({ bindingKey })` from bindings.
+- Produces: immutable `SubmissionAttempt = { action, payload, requestId, binding: { artifactId, digest, status, version } }`; `payload` is frozen and reused only for an unknown-outcome retry.
 
-- [ ] **Step 1: Write failing markup assertions**
+- [ ] **Step 1: Write failing attempt/payload tests for both surfaces**
 
-~~~js
-it('renders six queue cells with no Open action', () => {
-  const html = reviewCenter(stateWithLoadedNeedsReviewPreview)
-  expect(html).toContain('data-label="Knowledge content"')
-  expect(html).toContain('data-label="Artifact path"')
-  expect(html).toContain('data-review-action="approve" disabled')
-  expect(html).not.toContain('data-review-action="open"')
+```js
+it.each([
+  ['inventory', 'draft', 'promote', 'promoteArtifact', { expected_status: undefined }],
+  ['queue', 'needs-review', 'approve', 'reviewArtifact', { expected_status: 'needs-review' }],
+  ['inventory', 'changes-requested', 'retract-change-request', 'reviewArtifact', { expected_status: 'changes-requested' }],
+])('freezes %s %s %s into one exact attempt', async (surface, status, action, client, fields) => {
+  await controller.submitInlineAction({ surface, artifactId: 'proposal:one', action, bindingKey: readyBinding(status) })
+  expect(api[client]).toHaveBeenCalledWith('proposal:one', expect.objectContaining({
+    actor: 'local-operator', comment: 'Bounded rationale.', expected_digest: 'sha256:one', expected_version: 3,
+    request_id: 'request-1', ...fields,
+  }))
 })
+```
 
-it('removes the review tab and places controls under exact content', () => {
-  const html = renderArtifactDetail(draftModal)
-  expect(html).not.toContain('Review &amp; feedback')
-  expect(html.indexOf('Exact source content')).toBeLessThan(html.indexOf('Governance review'))
+Add tests for all six Draft/Needs-review actions from both surfaces, all three Changes-requested actions from both, trimmed/whitespace input, duplicate-click lock, visible pending/error state, and one coordinated refresh. Assert Retract’s integration event is linked to the active change-request event ID in Task 4.
+
+- [ ] **Step 2: Confirm red**
+
+Run: `npx vitest run tools/knowledge-dashboard/test/reviewCenterController.test.mjs tools/knowledge-dashboard/test/reviewCenterBindings.test.mjs tools/knowledge-dashboard/test/viewState.test.mjs`
+
+Expected: FAIL because actions currently open `review-action` and fetch at click time.
+
+- [ ] **Step 3: Implement pure attempt construction and direct dispatch**
+
+```js
+const freezeAttempt = ({ action, rationale, snapshot, requestId }) => Object.freeze({
+  action,
+  requestId,
+  binding: Object.freeze({ artifactId: snapshot.artifact_id, digest: snapshot.digest, status: snapshot.review.status, version: snapshot.version }),
+  payload: Object.freeze(action === 'promote'
+    ? { actor: 'local-operator', comment: rationale.trim(), expected_digest: snapshot.digest, expected_version: snapshot.version, request_id: requestId }
+    : { action, actor: 'local-operator', comment: rationale.trim(), expected_digest: snapshot.digest, expected_status: snapshot.review.status, expected_version: snapshot.version, request_id: requestId }),
 })
-~~~
+```
 
-- [ ] **Step 2: Verify renderer tests are red**
+Dispatch Promote with `api.promoteArtifact(attempt.binding.artifactId, attempt.payload)` and other actions with `api.reviewArtifact(...)`. Store `attempt` under its digest key before dispatch; while present disable every action for that artifact. Do not read the live textarea or refetch preview after freezing.
 
-Run: npx vitest run tools/knowledge-dashboard/test/renderReviewCenter.test.mjs tools/knowledge-dashboard/test/renderArtifactDetail.test.mjs
+- [ ] **Step 4: Implement retry/recovery state transitions**
 
-Expected: FAIL because the current renderer contains Open, raw source, and Review & feedback.
+For an unknown transport outcome, retain attempt, content, and rationale; expose `Retry`, and resend `attempt.payload` exactly. For `REVIEW_STALE`, stale status/version, `PROMOTION_STALE`, `REVIEW_PROMOTION_CONFLICT`, and `REVIEW_REQUEST_CONFLICT`, discard attempt, refresh Queue/inventory projection and preview, then retain rationale only if all four binding fields match; otherwise clear it. A request conflict never reuses its request ID with changed payload.
 
-- [ ] **Step 3: Implement composition only**
+- [ ] **Step 5: Verify focused controller contracts**
 
-Use contentMarkup for the modal and queue disclosure. Move current feedback and governance controls under the modal source viewer. Retain data-action review-center-action, existing labels, and current confirmation modal. Renderers must not call APIs or mutate state.
+Run: `npx vitest run tools/knowledge-dashboard/test/reviewCenterController.test.mjs tools/knowledge-dashboard/test/reviewCenterBindings.test.mjs tools/knowledge-dashboard/test/viewState.test.mjs`
 
-- [ ] **Step 4: Verify composition and startup**
+Expected: exit 0; tests prove same-ID byte-equivalent retry only for unknown outcome and fresh ID after authoritative recovery.
 
-Run: npx vitest run tools/knowledge-dashboard/test/renderReviewCenter.test.mjs tools/knowledge-dashboard/test/renderArtifactDetail.test.mjs tools/knowledge-dashboard/test/appStartup.test.mjs
+- [ ] **Step 6: Commit**
 
-Expected: PASS.
+```bash
+git add tools/knowledge-dashboard/static/viewState.js tools/knowledge-dashboard/static/reviewCenterController.js tools/knowledge-dashboard/static/reviewCenterBindings.js tools/knowledge-dashboard/test/viewState.test.mjs tools/knowledge-dashboard/test/reviewCenterController.test.mjs tools/knowledge-dashboard/test/reviewCenterBindings.test.mjs
+git commit -m "feat(dashboard): submit inline review attempts directly"
+```
+
+### Task 4: Lock server/durable preservation and browser parity
+
+**Files:**
+- Modify: `tools/knowledge-dashboard/test/reviewLifecycle.test.mjs`
+- Modify: `tools/knowledge-dashboard/test/reviewTransitionService.test.mjs`
+- Modify: `tools/knowledge-dashboard/test/draftPromotion.test.mjs`
+- Modify: `tools/knowledge-dashboard/test/feedbackStore.test.mjs`
+- Modify: `tools/knowledge-dashboard/test/browser/reviewCenter.browser.test.mjs`
+- Modify: `tools/knowledge-dashboard/test/browser/designParity.browser.test.mjs`
+- Modify: `tools/knowledge-dashboard/test/browser/finalReview.browser.test.mjs`
+
+**Interfaces:**
+- Consumes: existing review/promotion services and completed direct-inline UI.
+- Produces: regression evidence only; no service/API behavior changes.
+
+- [ ] **Step 1: Write failing durable and browser cases**
+
+```js
+test('Draft promotion and Needs review decisions submit inline without a second dialog', async ({ page }) => {
+  await openReadyInventoryDraft(page)
+  await fillRationale(page, 'Publish this exact bounded candidate.')
+  await page.getByRole('button', { name: 'Promote' }).click()
+  await expect(page.locator('.review-action-dialog')).toHaveCount(0)
+  await expect(page.getByRole('status')).toContainText('Published')
+})
+```
+
+Add Queue collapsed/loading/error/digest-mismatch disabled assertions, a ready matching enable assertion, dark/light desktop/mobile parity captures, and Feedback-history navigation. Add server assertions for event type, previous/resulting status, digest, actor, comment, source path, application state, duplicate conflict no second event, Promote frontmatter/`review.promoted`, and Retract’s active change-request event ID.
+
+- [ ] **Step 2: Confirm red**
+
+Run: `npx playwright test tools/knowledge-dashboard/test/browser/reviewCenter.browser.test.mjs tools/knowledge-dashboard/test/browser/designParity.browser.test.mjs --workers=1`
+
+Expected: FAIL until direct inline behavior and current expected evidence are aligned.
+
+- [ ] **Step 3: Preserve server behavior through assertions, not code changes**
+
+Keep all edits in this task within tests. Add `feedbackStore` assertions that feedback API storage/history reads are unchanged while scoped UI selectors are absent. Do not alter `reviewTransitionService`, `draftPromotion`, routes, journals, or fixture semantics unless a pre-existing corrected fixture needs only its displayed UI expectation updated.
+
+- [ ] **Step 4: Verify regression and browser suites**
+
+Run:
+
+```bash
+npx vitest run tools/knowledge-dashboard/test/reviewLifecycle.test.mjs tools/knowledge-dashboard/test/reviewTransitionService.test.mjs tools/knowledge-dashboard/test/draftPromotion.test.mjs tools/knowledge-dashboard/test/feedbackStore.test.mjs
+npx playwright test tools/knowledge-dashboard/test/browser/reviewCenter.browser.test.mjs tools/knowledge-dashboard/test/browser/designParity.browser.test.mjs tools/knowledge-dashboard/test/browser/finalReview.browser.test.mjs --workers=1
+```
+
+Expected: both exit 0 and captures prove no second dialog, visible direct refresh, full state parity, and preserved Feedback history.
 
 - [ ] **Step 5: Commit**
 
-~~~bash
-git add tools/knowledge-dashboard/static/renderArtifactDetail.js tools/knowledge-dashboard/static/renderReviewCenter.js tools/knowledge-dashboard/test/renderArtifactDetail.test.mjs tools/knowledge-dashboard/test/renderReviewCenter.test.mjs
-git commit -m "feat(dashboard): show review context inline"
-~~~
+```bash
+git add tools/knowledge-dashboard/test/reviewLifecycle.test.mjs tools/knowledge-dashboard/test/reviewTransitionService.test.mjs tools/knowledge-dashboard/test/draftPromotion.test.mjs tools/knowledge-dashboard/test/feedbackStore.test.mjs tools/knowledge-dashboard/test/browser/reviewCenter.browser.test.mjs tools/knowledge-dashboard/test/browser/designParity.browser.test.mjs tools/knowledge-dashboard/test/browser/finalReview.browser.test.mjs
+git commit -m "test(dashboard): cover corrected inline review parity"
+```
 
-### Task 6: Apply bounded responsive styling and prove the flow
+### Task 5: Apply token styling and finish integration verification
 
 **Files:**
-- Modify: tools/knowledge-dashboard/static/styles.css
-- Modify: tools/knowledge-dashboard/static/modal.css
-- Modify: tools/knowledge-dashboard/static/responsive.css
-- Modify: tools/knowledge-dashboard/test/browser/reviewCenter.browser.test.mjs
-- Modify: tools/knowledge-dashboard/test/browser/designParity.browser.test.mjs
+- Modify: `tools/knowledge-dashboard/static/styles.css`
+- Modify: `tools/knowledge-dashboard/static/modal.css`
+- Modify: `tools/knowledge-dashboard/static/responsive.css`
+- Modify: `tools/knowledge-dashboard/test/theme.test.mjs`
+- Modify: `tools/knowledge-dashboard/test/a11yValidation.test.mjs`
+- Modify: browser tests from Task 4 for computed-style assertions/evidence paths
 
 **Interfaces:**
-- markdown-preview has a local vertical scrolling bound.
-- Desktop queue is six minmax grid cells; narrow cards display data-label values.
-- Every rationale has an associated visible disabled-state hint.
+- Consumes: action classes `review-action--positive`, `review-action--warning`, `review-action--destructive`, and existing theme tokens.
+- Produces: responsive CSS only; action semantics/state stay in presentation/controller modules.
 
-- [ ] **Step 1: Write the failing browser flow**
+- [ ] **Step 1: Write failing token/accessibility tests**
 
-~~~js
-test('inline Review Center keeps transition controls and confirmation semantics', async ({ page }) => {
-  await page.getByRole('link', { name: 'Review Center' }).click()
-  const row = page.locator('.review-center-row').filter({ hasText: 'Needs review' }).first()
-  await row.getByRole('button', { name: 'Expand knowledge content' }).click()
-  await expect(row.locator('.markdown-preview')).toBeVisible()
-  await expect(row.getByRole('button', { name: 'Approve' })).toBeDisabled()
-  await row.getByLabel('Required rationale').fill('Evidence matches the legacy result.')
-  await row.getByRole('button', { name: 'Approve' }).click()
-  await expect(page.locator('.review-action-dialog')).toContainText('Evidence matches the legacy result.')
+```js
+it('maps direct inline actions to existing semantic theme tokens', () => {
+  const css = readFileSync(new URL('../static/styles.css', import.meta.url), 'utf8')
+  expect(css).toMatch(/review-action--positive[\s\S]*var\(--green\)/)
+  expect(css).toMatch(/review-action--warning[\s\S]*var\(--amber\)/)
+  expect(css).toMatch(/review-action--destructive[\s\S]*var\(--red\)/)
+  expect(css).not.toMatch(/review-action[^}]*#(?:f90|ff9800|orange)/i)
 })
-~~~
+```
 
-- [ ] **Step 2: Verify the browser flow is red**
+Add browser assertions for 44px minimum target, focus visibility, disabled opacity, no horizontal overflow, and co-visible content/rationale/actions at 1440px, 1024px, and 390px in both themes.
 
-Run: npx playwright test tools/knowledge-dashboard/test/browser/reviewCenter.browser.test.mjs --workers=1 --grep "inline Review Center"
+- [ ] **Step 2: Confirm red**
 
-Expected: FAIL because the inline controls do not exist.
+Run: `npx vitest run tools/knowledge-dashboard/test/theme.test.mjs tools/knowledge-dashboard/test/a11yValidation.test.mjs`
 
-- [ ] **Step 3: Implement bounded grid/card styling**
+Expected: FAIL until direct-action classes and token rules exist.
 
-Set markdown-preview max-block-size to min(42vh, 28rem) with overflow auto. Use minmax(0, ...) for six desktop grid tracks. Preserve the current narrow-card pattern and add data-label display below its breakpoint. Set textarea, summary, retry, action, and confirmation controls to at least 44px. Add focus-visible treatment using existing theme tokens.
+- [ ] **Step 3: Implement scoped token rules**
 
-- [ ] **Step 4: Run browser/a11y and inspect every image**
+Use existing `--green`, `--green-soft`, `--amber`, `--amber-soft`, `--red`, `--red-soft`, surface/line/focus/opacity tokens. Keep all action buttons at `min-height: 44px`; use existing focus rules rather than new color literals. On narrow viewports stack Queue’s `Action & rationale` cell below the content cell without moving it to a modal/page.
 
-~~~bash
-npx playwright test tools/knowledge-dashboard/test/browser/reviewCenter.browser.test.mjs --workers=1
-npx playwright test tools/knowledge-dashboard/test/browser/designParity.browser.test.mjs --workers=1 --grep "PW-DETAIL|PW-REV|PW-A11Y|PW-RESP"
-~~~
+- [ ] **Step 4: Run final verification**
 
-Expected: PASS. Capture 1440px, 1024px, and 390px in dark/light; open each screenshot and confirm contained scroll, no clipping/overlap, and visible focus.
+Run:
 
-- [ ] **Step 5: Run final gate and commit**
-
-~~~bash
+```bash
+npx vitest run tools/knowledge-dashboard/test/theme.test.mjs tools/knowledge-dashboard/test/a11yValidation.test.mjs tools/knowledge-dashboard/test/reviewCenterPresentation.test.mjs tools/knowledge-dashboard/test/reviewCenterController.test.mjs tools/knowledge-dashboard/test/renderArtifactDetail.test.mjs tools/knowledge-dashboard/test/renderReviewCenter.test.mjs
+npx playwright test tools/knowledge-dashboard/test/browser/reviewCenter.browser.test.mjs tools/knowledge-dashboard/test/browser/designParity.browser.test.mjs tools/knowledge-dashboard/test/browser/finalReview.browser.test.mjs --workers=1
 git diff --check
 npm test
-git add tools/knowledge-dashboard/static/styles.css tools/knowledge-dashboard/static/modal.css tools/knowledge-dashboard/static/responsive.css tools/knowledge-dashboard/test/browser/reviewCenter.browser.test.mjs tools/knowledge-dashboard/test/browser/designParity.browser.test.mjs output/playwright/knowledge-review-center/inline-review-ui
-git commit -m "test(dashboard): verify inline review UI"
-~~~
+```
 
-Expected: git diff check and npm test exit 0 before commit.
+Expected: every command exits 0; review the Stage 4 evidence before closing the stage.
 
-## Final verification
+- [ ] **Step 5: Commit**
 
-### Automated checks (blocking)
+```bash
+git add tools/knowledge-dashboard/static/styles.css tools/knowledge-dashboard/static/modal.css tools/knowledge-dashboard/static/responsive.css tools/knowledge-dashboard/test/theme.test.mjs tools/knowledge-dashboard/test/a11yValidation.test.mjs tools/knowledge-dashboard/test/browser/reviewCenter.browser.test.mjs tools/knowledge-dashboard/test/browser/designParity.browser.test.mjs tools/knowledge-dashboard/test/browser/finalReview.browser.test.mjs
+git commit -m "style(dashboard): polish inline review actions"
+```
 
-| # | Check | Command | Pass criterion |
-|---|---|---|---|
-| A1 | Touched units | npx vitest run tools/knowledge-dashboard/test/markdownPreview.test.mjs tools/knowledge-dashboard/test/reviewCenterReader.test.mjs tools/knowledge-dashboard/test/reviewCenterPresentation.test.mjs tools/knowledge-dashboard/test/reviewCenterController.test.mjs tools/knowledge-dashboard/test/renderReviewCenter.test.mjs tools/knowledge-dashboard/test/renderArtifactDetail.test.mjs | 0 failures |
-| A2 | Transition preservation | npx vitest run tools/knowledge-dashboard/test/reviewLifecycle.test.mjs tools/knowledge-dashboard/test/reviewTransitionService.test.mjs tools/knowledge-dashboard/test/draftPromotion.test.mjs | 0 failures |
-| A3 | Browser/a11y/responsive | npx playwright test tools/knowledge-dashboard/test/browser/reviewCenter.browser.test.mjs tools/knowledge-dashboard/test/browser/designParity.browser.test.mjs --workers=1 | 0 failures |
-| A4 | Repository gate | git diff --check && npm test | exits 0 |
+## Final acceptance checklist
 
-### Eyeball checks (human, evidence pre-captured)
-
-| # | What | How | Good result | Evidence |
-|---|---|---|---|---|
-| E1 | Final Inventory | Long Draft Markdown at desktop dark/light | Rendered hierarchy, local scroll, only Content/Lineage, all Draft actions below source | output/playwright/knowledge-review-center/inline-review-ui/final-inventory-{theme}.png |
-| E2 | Final Review Center | Draft, Needs review, Changes requested rows | Exact action matrix, no Open, safe expansion, text gate, correct confirmation prefill | output/playwright/knowledge-review-center/inline-review-ui/final-review-desktop.png |
-| E3 | Final responsive | 1024px and 390px in both themes | No overflow/collision; 44px controls; visible focus; row-local textarea | output/playwright/knowledge-review-center/inline-review-ui/final-responsive-{viewport}-{theme}.png |
-
-## Self-review
-
-| Spec requirement | Plan coverage |
-|---|---|
-| Preserve all actions and transitions | Tasks 2-5; final A2 and E2 |
-| Remove Review & feedback tab and move controls | Task 5; E1 |
-| Inline required, traceable rationale | Tasks 3-5; Stage 2 E1 |
-| Six Review Center cells and no Open | Tasks 3-6; E2 |
-| Rendered bounded Markdown | Tasks 1 and 6; E1 and E3 |
-| Safety, stale isolation, and accessibility | Tasks 1, 3, 4, 6; final A1-A4 and E3 |
-
-All introduced names are defined in the task that introduces them. No production mutation behavior is redesigned by this plan.
+- [ ] Human accepted the current Inventory review before production work began.
+- [ ] Draft shows exactly Promote, Request changes, Reject in Inventory and Queue.
+- [ ] Needs review shows exactly Approve, Request changes, Reject in both surfaces.
+- [ ] Changes requested retains projected Approve, Retract request, Reject in both surfaces.
+- [ ] Scoped Feedback/Record feedback and Queue Open controls are absent; Feedback history/tab, APIs/storage, Retrieval Lab feedback, and Lineage references remain.
+- [ ] Update rationale, exact visible content, direct actions, pending/error/retry region, and successful refreshed state remain on one surface with no confirmation dialog.
+- [ ] Queue never enables an action unless the expanded preview exactly matches ID/digest/status/version; Inventory has an exact ready detail snapshot.
+- [ ] Payloads, request IDs, retry/recovery, durable events, theme tokens, accessibility, browser evidence, `git diff --check`, and `npm test` pass.
