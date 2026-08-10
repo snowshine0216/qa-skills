@@ -78,7 +78,10 @@ export const createReviewCenterController = ({
       const preview = await api.preview(id)
       if (inlineRequests.get(key) !== request) return
       if (preview.digest !== digest) {
-        commit(withoutInline(getState(), key))
+        const invalidated = withoutInline(getState(), key)
+        commit(withInline(invalidated, key, {
+          preview: { phase: 'error', value: null, error: 'Preview changed; retry against the latest digest.', request, stale: true },
+        }))
         return
       }
       commit(withInline(getState(), key, { preview: { phase: 'ready', value: preview, error: '', request } }))

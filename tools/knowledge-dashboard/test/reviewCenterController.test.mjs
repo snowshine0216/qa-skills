@@ -35,7 +35,7 @@ const controllerFor = (stateRef, api) => createReviewCenterController({
 })
 
 describe('Review Center action dialog controller', () => {
-  it('prefills only the source-row comment and discards mismatched preview digests', async () => {
+  it('prefills only the source-row comment and exposes a retryable stale preview on digest mismatch', async () => {
     const pendingPreview = deferred()
     const stateRef = { current: initial() }
     const api = { ...successApi(), preview: vi.fn().mockResolvedValueOnce(artifact).mockReturnValueOnce(pendingPreview.promise) }
@@ -49,7 +49,9 @@ describe('Review Center action dialog controller', () => {
     pendingPreview.resolve({ ...artifact, digest: 'sha256:two' })
     await loading
 
-    expect(stateRef.current.reviewCenterView.inlineByKey['proposal:one\u0000sha256:one']).toBeUndefined()
+    expect(stateRef.current.reviewCenterView.inlineByKey['proposal:one\u0000sha256:one']).toEqual({
+      preview: { phase: 'error', value: null, error: 'Preview changed; retry against the latest digest.', request: 1, stale: true },
+    })
   })
 
   it('preserves a row rationale after cancelling its action dialog', async () => {
