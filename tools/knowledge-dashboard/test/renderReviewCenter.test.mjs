@@ -105,11 +105,24 @@ describe('Review Center rendering', () => {
 
     expect(['File name', 'Status', 'Knowledge content', 'Artifact path', 'Timestamp', 'Action & rationale']
       .every(label => html.includes(`data-label="${label}"`))).toBe(true)
+    expect(['File name', 'Status', 'Knowledge content', 'Artifact path', 'Timestamp', 'Action & rationale']
+      .every(label => html.includes(`role="group" aria-label="${label}"`) && html.includes(`>${label}</span>`))).toBe(true)
     expect(html).toContain('<h2>Safe preview</h2>')
     expect(html).toContain('data-action="review-center-expand" data-id="proposal:&lt;one&gt;" data-digest="sha256:abc"')
     expect(html).toContain('data-action="review-center-rationale" data-id="proposal:&lt;one&gt;" data-digest="sha256:abc"')
     expect(html).toContain('data-review-action="approve" data-id="proposal:&lt;one&gt;" data-digest="sha256:abc" data-inline-key="proposal:&lt;one&gt;\u0000sha256:abc" disabled')
     expect(html).not.toContain('data-review-action="open"')
+  })
+
+  it('does not manufacture actions when queue eligibility is absent', () => {
+    const html = reviewCenter({
+      ...state,
+      reviewCenter: { ...state.reviewCenter, queue: [{
+        ...state.reviewCenter.queue[0], available_actions: undefined, feedback_allowed: undefined,
+      }] },
+    })
+
+    expect(html).not.toContain('data-review-action=')
   })
 
   it('renders all four governance paths for a Draft row', () => {

@@ -21,10 +21,6 @@ const actionLabels = Object.freeze({
   promote: 'Promote', approve: 'Approve', 'request-changes': 'Request changes',
   'retract-change-request': 'Retract request', reject: 'Reject', feedback: 'Feedback',
 })
-const legacyAvailableActions = Object.freeze({
-  Draft: ['request-changes', 'reject'],
-  'Needs review': ['approve', 'request-changes', 'reject'],
-})
 const rowDigest = row => row.artifact_digest ?? row.digest ?? ''
 const actionButton = (action, row, inline) => {
   const digest = rowDigest(row)
@@ -47,14 +43,7 @@ const queueContent = (row, inline) => {
   const inlineKey = reviewRowKey(row)
   return `<button class="review-content-toggle" data-action="review-center-expand" data-id="${escapeHtml(row.artifact_id)}" data-digest="${escapeHtml(digest)}" data-inline-key="${escapeHtml(inlineKey)}" aria-expanded="${expanded}">${expanded ? 'Hide knowledge content' : 'Show knowledge content'}</button>${previewMarkup(row, inline)}`
 }
-const queueActions = (row, inline) => {
-  const actionRow = {
-    ...row,
-    available_actions: row.available_actions ?? legacyAvailableActions[row.visible_status] ?? [],
-    feedback_allowed: row.feedback_allowed ?? true,
-  }
-  return actionsForReviewRow(actionRow).map(action => actionButton(action, row, inline)).join('')
-}
+const queueActions = (row, inline) => actionsForReviewRow(row).map(action => actionButton(action, row, inline)).join('')
 const evidenceLabel = value => {
   const parts = String(value).split('/').filter(Boolean)
   const knowledgeIndex = parts.lastIndexOf('knowledge')
@@ -76,12 +65,12 @@ const queueRowMarkup = (row, inline) => {
   const digest = rowDigest(row)
   const inlineKey = reviewRowKey(row)
   return `<article class="review-center-row review-center-card" data-status="${escapeHtml(row.visible_status)}">
-  <div class="review-row-title" data-label="File name"><strong>${escapeHtml(fileName(row))}</strong><code>${escapeHtml(row.artifact_id)}</code></div>
-  <div class="review-row-status" data-label="Status">${badge(row.visible_status, row.visible_status === 'Rejected' ? 'bad' : row.visible_status === 'Needs review' || row.visible_status === 'Changes requested' ? 'warn' : 'good')}<small>${row.current ? 'Current digest' : 'Stale digest'}</small></div>
-  <div class="review-row-context" data-label="Knowledge content"><span>${escapeHtml(row.kind ?? 'Unclassified')}</span><span>${escapeHtml(row.reason ?? row.comment ?? 'No operator comment recorded')}</span>${queueContent(row, inline)}</div>
-  <div class="review-row-evidence" data-label="Artifact path"><code>${escapeHtml(row.source_path ?? 'No source path recorded')}</code>${evidence(row)}</div>
-  <time data-label="Timestamp">${escapeHtml(formatTime(row))}</time>
-  <div class="review-row-actions" data-label="Action & rationale"><label><span>Required rationale</span><textarea id="review-center-rationale-${idSegment(row.artifact_id)}" data-action="review-center-rationale" data-id="${escapeHtml(row.artifact_id)}" data-digest="${escapeHtml(digest)}" data-inline-key="${escapeHtml(inlineKey)}" placeholder="Explain this digest-bound decision">${escapeHtml(inline.rationale ?? '')}</textarea></label>${queueActions(row, inline)}</div>
+  <div class="review-row-title" role="group" aria-label="File name" data-label="File name"><span class="review-cell-label">File name</span><strong>${escapeHtml(fileName(row))}</strong><code>${escapeHtml(row.artifact_id)}</code></div>
+  <div class="review-row-status" role="group" aria-label="Status" data-label="Status"><span class="review-cell-label">Status</span>${badge(row.visible_status, row.visible_status === 'Rejected' ? 'bad' : row.visible_status === 'Needs review' || row.visible_status === 'Changes requested' ? 'warn' : 'good')}<small>${row.current ? 'Current digest' : 'Stale digest'}</small></div>
+  <div class="review-row-context" role="group" aria-label="Knowledge content" data-label="Knowledge content"><span class="review-cell-label">Knowledge content</span><span>${escapeHtml(row.kind ?? 'Unclassified')}</span><span>${escapeHtml(row.reason ?? row.comment ?? 'No operator comment recorded')}</span>${queueContent(row, inline)}</div>
+  <div class="review-row-evidence" role="group" aria-label="Artifact path" data-label="Artifact path"><span class="review-cell-label">Artifact path</span><code>${escapeHtml(row.source_path ?? 'No source path recorded')}</code>${evidence(row)}</div>
+  <time role="group" aria-label="Timestamp" data-label="Timestamp"><span class="review-cell-label">Timestamp</span>${escapeHtml(formatTime(row))}</time>
+  <div class="review-row-actions" role="group" aria-label="Action & rationale" data-label="Action & rationale"><span class="review-cell-label">Action & rationale</span><label><span>Required rationale</span><textarea id="review-center-rationale-${idSegment(row.artifact_id)}" data-action="review-center-rationale" data-id="${escapeHtml(row.artifact_id)}" data-digest="${escapeHtml(digest)}" data-inline-key="${escapeHtml(inlineKey)}" placeholder="Explain this digest-bound decision">${escapeHtml(inline.rationale ?? '')}</textarea></label>${queueActions(row, inline)}</div>
 </article>`
 }
 

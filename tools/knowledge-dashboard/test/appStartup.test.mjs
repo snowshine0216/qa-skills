@@ -18,7 +18,7 @@ const apiFixture = ({ summary = { roots: { knowledge_display_root: 'knowledge/' 
   feedback: async () => ({ events: [] }),
   syncRuns: async () => ({ runs: [] }),
   reviewBundles: async () => ({ bundles: [] }),
-  reviewCenter: async () => ({ queue: [{ artifact_id: 'article-1', title: 'Inventory article', visible_status: 'Needs review', kind: 'domain', source_path: 'knowledge/article.md', current: true }], feedback: [], decisions: [], counts: { 'Needs review': 1 }, attention_count: 1 }),
+  reviewCenter: async () => ({ queue: [{ artifact_id: 'article-1', title: 'Inventory article', visible_status: 'Needs review', kind: 'domain', source_path: 'knowledge/article.md', available_actions: ['approve', 'request-changes', 'reject'], feedback_allowed: true, current: true }], feedback: [], decisions: [], counts: { 'Needs review': 1 }, attention_count: 1 }),
   glossary: async () => ({ digest: 'sha256:glossary', entries: [] }),
   journey: async () => ({ events: [] }),
   syncScan: async () => ({ configured_count: 0 }),
