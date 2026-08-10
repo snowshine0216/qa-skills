@@ -420,7 +420,7 @@ git commit -m "feat(dashboard): retain inline review rationale"
 **Files:**
 - Modify: tools/knowledge-dashboard/static/renderArtifactDetail.js
 - Modify: tools/knowledge-dashboard/static/renderReviewCenter.js
-- Modify: tools/knowledge-dashboard/test/renderArtifactDetail.test.mjs
+- Create: tools/knowledge-dashboard/test/renderArtifactDetail.test.mjs
 - Modify: tools/knowledge-dashboard/test/renderReviewCenter.test.mjs
 
 **Interfaces:**
@@ -559,4 +559,3 @@ Expected: git diff check and npm test exit 0 before commit.
 | Safety, stale isolation, and accessibility | Tasks 1, 3, 4, 6; final A1-A4 and E3 |
 
 All introduced names are defined in the task that introduces them. No production mutation behavior is redesigned by this plan.
-
