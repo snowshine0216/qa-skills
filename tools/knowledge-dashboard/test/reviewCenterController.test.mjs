@@ -146,6 +146,27 @@ describe('direct inline submission attempts', () => {
     await first
   })
 
+  it.each(['inventory', 'queue'])('keeps the frozen %s rationale visible while an attempt can be retried', async surface => {
+    const pending = deferred()
+    const stateRef = { current: inlineState(surface, 'needs-review', 'Frozen retry rationale.') }
+    const api = { ...successApi(), reviewArtifact: vi.fn(() => pending.promise) }
+    const controller = controllerFor(stateRef, api)
+    const input = {
+      surface, artifactId: artifact.artifact_id, action: 'approve', bindingKey: bindingKey(surface, 'needs-review'),
+    }
+
+    const submission = controller.submitInlineAction(input)
+    controller.updateInlineRationale(surface, artifact.artifact_id, artifact.digest, 'Drifted visible rationale.')
+
+    const active = surface === 'inventory'
+      ? stateRef.current.modalStack.at(-1).inlineReview
+      : stateRef.current.reviewCenterView.inlineByKey['proposal:one\u0000sha256:one']
+    expect(active.rationale).toBe('Frozen retry rationale.')
+    expect(active.attempt.payload.comment).toBe('Frozen retry rationale.')
+    pending.resolve({ event: { event_id: 'decision-1' } })
+    await submission
+  })
+
   it.each(['inventory', 'queue'])('rejects whitespace-only %s rationale before request creation', async surface => {
     const stateRef = { current: inlineState(surface, 'needs-review', '   ') }
     const api = successApi()
@@ -196,6 +217,54 @@ describe('direct inline submission attempts', () => {
 })
 
 describe('Review Center preview and recovery controller', () => {
+  it.each([
+    ['inventory', 'needs-review', 'approve', 'REVIEW_REQUEST_CONFLICT', 'reviewArtifact'],
+    ['queue', 'needs-review', 'approve', 'REVIEW_REQUEST_CONFLICT', 'reviewArtifact'],
+    ['inventory', 'needs-review', 'approve', 'REVIEW_STALE', 'reviewArtifact'],
+    ['queue', 'needs-review', 'approve', 'REVIEW_STALE', 'reviewArtifact'],
+    ['inventory', 'draft', 'promote', 'REVIEW_PROMOTION_CONFLICT', 'promoteArtifact'],
+    ['queue', 'draft', 'promote', 'REVIEW_PROMOTION_CONFLICT', 'promoteArtifact'],
+    ['inventory', 'draft', 'promote', 'PROMOTION_STALE', 'promoteArtifact'],
+    ['queue', 'draft', 'promote', 'PROMOTION_STALE', 'promoteArtifact'],
+  ])('recovers %s %s %s from %s without exposing same-ID retry', async (surface, status, action, code, client) => {
+    const rationale = `Recover ${code}.`
+    const snapshot = projectedArtifact(status)
+    const row = {
+      ...snapshot, artifact_digest: snapshot.digest, projected_status: status,
+      expected_version: snapshot.version, current: true, available_actions: availableActions[status],
+      promotion_eligibility: snapshot.review.promotion_eligibility,
+    }
+    const stateRef = { current: inlineState(surface, status, rationale) }
+    const api = {
+      ...successApi(),
+      preview: vi.fn(async () => snapshot),
+      artifacts: vi.fn(async () => ({ artifacts: [snapshot] })),
+      reviewCenter: vi.fn(async () => ({ queue: [row], feedback: [], decisions: [], counts: {}, attention_count: 1 })),
+      [client]: vi.fn(async () => { throw Object.assign(new Error(`${code} recovery`), { code }) }),
+    }
+    const controller = controllerFor(stateRef, api)
+
+    await controller.submitInlineAction({
+      surface, artifactId: artifact.artifact_id, action, bindingKey: bindingKey(surface, status),
+    })
+
+    const recovered = surface === 'inventory'
+      ? stateRef.current.modalStack.at(-1).inlineReview
+      : stateRef.current.reviewCenterView.inlineByKey['proposal:one\u0000sha256:one']
+    expect(recovered).toMatchObject({
+      rationale,
+      preview: { phase: 'ready', value: snapshot },
+      attempt: undefined,
+      message: { text: `${code} recovery`, retryable: false },
+    })
+    expect(api.preview).toHaveBeenCalledWith(artifact.artifact_id)
+    expect(api.artifacts).toHaveBeenCalledTimes(1)
+    expect(api.reviewCenter).toHaveBeenCalledTimes(1)
+    expect(api.feedback).toHaveBeenCalledTimes(1)
+    expect(api.journey).toHaveBeenCalledTimes(1)
+    expect(api.summary).toHaveBeenCalledTimes(1)
+  })
+
   it('rebinds and unlocks Inventory after Promote changes to resulting_digest', async () => {
     const draft = {
       ...artifact, status: 'draft',

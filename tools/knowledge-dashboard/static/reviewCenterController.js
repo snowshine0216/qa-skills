@@ -120,6 +120,7 @@ export const createReviewCenterController = ({
   }
   const updateInlineRationale = (...args) => {
     const [surface, id, digest, rationale] = args.length === 4 ? args : ['queue', ...args]
+    if (surfaceInline({ surface, artifactId: id, digest })?.attempt) return
     commit(patchSurfaceInline(getState(), { surface, artifactId: id, digest }, { rationale, message: undefined }))
   }
   const readyActionSnapshot = ({ surface, artifactId, action, bindingKey }) => {

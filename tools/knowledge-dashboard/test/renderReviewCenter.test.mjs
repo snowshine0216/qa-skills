@@ -215,6 +215,7 @@ describe('Review Center rendering', () => {
 
     expect(html.match(/data-review-action="approve"[^>]* disabled/)).toBeTruthy()
     expect(html.match(/data-review-action="reject"[^>]* disabled/)).toBeTruthy()
+    expect(html.match(/<textarea[^>]*data-surface="queue"[^>]* disabled/)).toBeTruthy()
     expect(html).toContain('data-action="inline-review-retry"')
     expect(html).toContain('Outcome unknown.')
     expect(html).not.toContain('data-inline-key')

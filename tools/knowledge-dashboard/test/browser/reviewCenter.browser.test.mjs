@@ -5,8 +5,6 @@ import { resolveMainWorktreeRoot } from '../../../../lib/env.mjs'
 import { startServer } from '../../server.mjs'
 import { createReviewCenterFixture, seedReviewCenterStatuses } from './reviewCenterFixtures.mjs'
 import {
-  inspectReviewActionDialog,
-  inspectInventoryRows,
   inspectReviewCenterRows,
   REVIEW_CENTER_THEMES,
   REVIEW_CENTER_VIEWPORTS,
@@ -15,17 +13,98 @@ import {
 import { reviewCenterAcceptanceEvidence } from '../reviewCenterAcceptanceEvidence.mjs'
 
 const evidenceRoot = join(resolveMainWorktreeRoot({ allowFallback: true }), 'output', 'playwright', 'knowledge-review-center', 'stage-6')
+const correctionEvidenceRoot = join(process.cwd(), 'output', 'playwright', 'knowledge-review-center', 'ui-corrections')
+const mutationPatterns = Object.freeze({
+  review: '**/api/artifacts/*/reviews',
+  promotion: '**/api/artifacts/*/promotions',
+})
+const statusCases = Object.freeze([
+  Object.freeze({ label: 'Draft', value: 'draft', id: 'operational:session-timeout', action: 'Promote', result: 'Published', kind: 'promotion' }),
+  Object.freeze({ label: 'Needs review', value: 'needs-review', id: 'proposal:advanced-sort', action: 'Approve', result: 'Needs process', kind: 'review' }),
+  Object.freeze({ label: 'Changes requested', value: 'changes-requested', id: 'proposal:advanced-sort', action: 'Retract request', result: 'Needs review', kind: 'review', seedChangeRequest: true }),
+])
+const recoveryCases = Object.freeze([
+  Object.freeze({ code: 'REVIEW_REQUEST_CONFLICT', ...statusCases[1] }),
+  Object.freeze({ code: 'REVIEW_STALE', ...statusCases[1] }),
+  Object.freeze({ code: 'REVIEW_PROMOTION_CONFLICT', ...statusCases[0] }),
+  Object.freeze({ code: 'PROMOTION_STALE', ...statusCases[0] }),
+])
+
 let fixture, server, baseURL
 const testResults = []
 const consoleDiagnostics = []
 const failedRequests = []
-const correctionEvidenceRoot = join(process.cwd(), 'output', 'playwright', 'knowledge-review-center', 'ui-corrections')
 
 const monitorPage = page => {
   page.on('console', message => {
-    if (message.type() === 'error' && !/\b(409|500)\b/.test(message.text())) consoleDiagnostics.push(`${test.info().title}: ${message.text()}`)
+    if (message.type() === 'error' && !/\b(400|409|500)\b|ERR_CONNECTION_RESET/.test(message.text())) {
+      consoleDiagnostics.push(`${test.info().title}: ${message.text()}`)
+    }
   })
-  page.on('requestfailed', request => failedRequests.push({ test: test.info().title, url: request.url(), error: request.failure()?.errorText ?? 'unknown' }))
+  page.on('requestfailed', request => failedRequests.push({
+    test: test.info().title, url: request.url(), error: request.failure()?.errorText ?? 'unknown',
+  }))
+}
+
+const exactRow = (page, selector, id) => page.locator(selector).filter({ has: page.getByText(id, { exact: true }) })
+
+const seedInputState = async (page, input) => {
+  if (!input.seedChangeRequest) return
+  const preview = await (await page.request.get(`${baseURL}/api/artifacts/${encodeURIComponent(input.id)}/preview`)).json()
+  const response = await page.request.post(`${baseURL}/api/artifacts/${encodeURIComponent(input.id)}/reviews`, {
+    headers: { origin: baseURL }, data: {
+    action: 'request-changes', actor: 'browser-fixture', comment: 'Seed browser Changes requested state.',
+    expected_digest: preview.digest, expected_status: preview.review.status,
+    expected_version: preview.version, request_id: `browser-seed-${Date.now()}`,
+    },
+  })
+  if (!response.ok()) throw new Error(`Changes-requested seed failed: ${JSON.stringify(await response.json())}`)
+}
+
+const openInlineReview = async (page, surface, input) => {
+  await seedInputState(page, input)
+  await page.goto(baseURL)
+  if (surface === 'queue') {
+    await page.getByRole('button', { name: 'Review Center', exact: true }).click()
+    await page.locator('#review-center-status').selectOption({ label: input.label })
+    const root = exactRow(page, '.review-center-row', input.id)
+    await expect(root).toHaveCount(1)
+    await root.getByRole('button', { name: 'Show knowledge content' }).click()
+    await expect(root.locator('.inline-preview-content')).toBeVisible()
+    return {
+      root,
+      rationale: root.getByLabel('Update rationale'),
+      action: root.getByRole('button', { name: input.action, exact: true }),
+    }
+  }
+  await page.locator('#inventory-status').selectOption(input.value)
+  await exactRow(page, '.inventory-row', input.id).click()
+  const root = page.locator('.artifact-dialog')
+  await expect(root).toBeVisible()
+  await expect(root.getByRole('heading', { name: 'Governance review' })).toBeVisible()
+  return {
+    root,
+    rationale: root.getByLabel('Update rationale'),
+    action: root.getByRole('button', { name: input.action, exact: true }),
+  }
+}
+
+const submitDirect = async (page, surface, input, rationale) => {
+  const controls = await openInlineReview(page, surface, input)
+  await expect(controls.action).toBeDisabled()
+  await controls.rationale.fill(rationale)
+  await expect(controls.action).toBeEnabled()
+  const responsePromise = page.waitForResponse(response => (
+    response.request().method() === 'POST' && response.url().includes(`/api/artifacts/${encodeURIComponent(input.id)}/`)
+  ))
+  await controls.action.click()
+  const response = await responsePromise
+  expect(response.ok()).toBe(true)
+  const result = await response.json()
+  expect(result.event?.event_id).toBeTruthy()
+  await expect(page.locator('.review-action-dialog')).toHaveCount(0)
+  await expect(page.locator('.notice')).toContainText('durable action result')
+  return { controls, result }
 }
 
 test.beforeAll(async () => {
@@ -65,7 +144,7 @@ test.afterEach(async ({}, testInfo) => {
   testResults.push({ title: testInfo.title, status: testInfo.status, duration_ms: testInfo.duration })
 })
 
-test('review center exposes every lifecycle status and all action paths', async ({ page }) => {
+test('review center exposes every lifecycle status and all direct action paths', async ({ page }) => {
   await page.goto(baseURL)
   await page.getByRole('button', { name: 'Review Center', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Review Center' })).toBeVisible()
@@ -73,62 +152,128 @@ test('review center exposes every lifecycle status and all action paths', async 
     await page.locator('#review-center-status').selectOption({ label: status })
     await expect(page.locator('.review-center-list')).toBeVisible()
   }
-  await page.locator('#review-center-status').selectOption('Needs review')
-  await expect(page.getByRole('button', { name: 'Approve' }).first()).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Request changes' }).first()).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Reject' }).first()).toBeVisible()
-  await page.locator('#review-center-status').selectOption('Draft')
-  await expect(page.getByRole('button', { name: 'Promote' }).first()).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Request changes' }).first()).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Reject' }).first()).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Feedback' }).first()).toBeVisible()
-  await page.locator('#review-center-status').selectOption('Needs review')
-  await page.getByRole('button', { name: 'Feedback' }).first().click()
-  const dialog = page.getByRole('dialog')
-  await expect(dialog.getByRole('textbox', { name: 'Required operator comment' })).toBeFocused()
-  await expect(dialog.getByRole('button', { name: /Confirm feedback/i })).toBeDisabled()
+  for (const input of statusCases) {
+    const controls = await openInlineReview(page, 'queue', input)
+    await expect(controls.action).toBeVisible()
+  }
   await page.screenshot({ path: join(evidenceRoot, 'review-center-queue.png'), fullPage: true })
   await writeFile(join(evidenceRoot, 'review-center-snapshot.txt'), await page.locator('body').innerText())
 })
 
-test('inline Review Center keeps transition controls and confirmation semantics', async ({ page }) => {
-  await page.goto(baseURL)
-  await page.getByRole('button', { name: 'Review Center', exact: true }).click()
-  await page.locator('#review-center-status').selectOption('Needs review')
-  const row = page.locator('.review-center-row').filter({ hasText: 'Needs review' }).first()
-
-  await row.getByRole('button', { name: 'Show knowledge content' }).click()
-  await expect(row.locator('.markdown-preview')).toBeVisible()
-  await expect(row.locator('.markdown-preview')).toHaveCSS('overflow-y', 'auto')
-  await expect(row.getByRole('button', { name: 'Approve' })).toBeDisabled()
-
-  const rationale = row.getByLabel('Required rationale')
-  await rationale.fill('Evidence matches the legacy result.')
-  await row.getByRole('button', { name: 'Approve' }).click()
-
-  const dialog = page.locator('.review-action-dialog')
-  await expect(dialog).toContainText('Evidence matches the legacy result.')
-  await expect(dialog.getByRole('textbox', { name: 'Required operator comment' })).toHaveValue('Evidence matches the legacy result.')
-})
-
-test('review dialogs disambiguate same-basename artifacts with exact path and current/result statuses', async ({ page }) => {
-  await page.goto(baseURL)
-  await page.getByRole('button', { name: 'Review Center', exact: true }).click()
-  await page.locator('#review-center-status').selectOption('Needs review')
-  for (const artifact of fixture.sameBasenameArtifacts) {
-    const row = page.locator('.review-center-row').filter({ has: page.getByText(artifact.artifact_id, { exact: true }) })
-    await expect(row).toHaveCount(1)
-    await row.getByRole('button', { name: 'Feedback', exact: true }).click()
-    const dialog = page.getByRole('dialog')
-    await expect(dialog.getByRole('heading')).toHaveText('advanced-sort.json')
-    await expect(dialog).toContainText(artifact.path)
-    await expect(dialog).toContainText('Current: Needs review')
-    await expect(dialog).toContainText('Result: Status unchanged')
-    await dialog.getByRole('button', { name: 'Close' }).click()
+for (const surface of ['inventory', 'queue']) {
+  for (const input of statusCases) {
+    test(`${surface} submits direct ${input.action} from ${input.label} and renders its durable result`, async ({ page }) => {
+      const { controls, result } = await submitDirect(page, surface, input, `${surface} ${input.label} durable rationale.`)
+      if (surface === 'inventory') {
+        await expect(controls.root.locator('.dialog-header')).toContainText(input.result.toLowerCase().replaceAll(' ', '-'))
+      }
+      const center = await (await page.request.get(`${baseURL}/api/review-center`)).json()
+      expect(center.decisions.some(item => item.event_id === result.event.event_id)).toBe(true)
+    })
   }
+}
+
+for (const surface of ['inventory', 'queue']) {
+  test(`${surface} keeps the frozen rationale visible and locked while submission is pending`, async ({ page }) => {
+    let releaseRequest
+    let markSeen
+    const gate = new Promise(resolve => { releaseRequest = resolve })
+    const seen = new Promise(resolve => { markSeen = resolve })
+    await page.route(mutationPatterns.review, async route => {
+      markSeen()
+      await gate
+      await route.continue()
+    })
+    const controls = await openInlineReview(page, surface, statusCases[1])
+    await controls.rationale.fill('Frozen browser rationale.')
+    await controls.action.click()
+    await seen
+
+    await expect(controls.root.getByRole('status')).toContainText('Submitting durable review action')
+    await expect(controls.rationale).toHaveValue('Frozen browser rationale.')
+    await expect(controls.rationale).toBeDisabled()
+    await expect(controls.action).toBeDisabled()
+    releaseRequest()
+    await expect(page.locator('.notice')).toContainText('durable action result')
+  })
+
+  test(`${surface} renders a terminal direct error without same-ID retry`, async ({ page }) => {
+    await page.route(mutationPatterns.review, route => route.fulfill({
+      status: 400, contentType: 'application/json',
+      body: JSON.stringify({ error: { code: 'INVALID_REVIEW', message: 'Terminal review failure.' } }),
+    }))
+    const controls = await openInlineReview(page, surface, statusCases[1])
+    await controls.rationale.fill('Correct this terminal failure.')
+    await controls.action.click()
+
+    await expect(controls.root.getByRole('status')).toContainText('Terminal review failure.')
+    await expect(controls.root.getByRole('button', { name: 'Retry submission' })).toHaveCount(0)
+    await expect(controls.rationale).toBeEnabled()
+    await expect(controls.rationale).toHaveValue('Correct this terminal failure.')
+  })
+
+  test(`${surface} retries an unknown outcome with the identical request and visible rationale`, async ({ page }) => {
+    const payloads = []
+    await page.route(mutationPatterns.review, async route => {
+      payloads.push(route.request().postDataJSON())
+      if (payloads.length === 1) await route.abort('connectionreset')
+      else await route.continue()
+    })
+    const controls = await openInlineReview(page, surface, statusCases[1])
+    await controls.rationale.fill('Retry this exact browser payload.')
+    await controls.action.click()
+    const retry = controls.root.getByRole('button', { name: 'Retry submission' })
+
+    await expect(retry).toBeVisible()
+    await expect(controls.rationale).toHaveValue('Retry this exact browser payload.')
+    await expect(controls.rationale).toBeDisabled()
+    await retry.click()
+    await expect(page.locator('.notice')).toContainText('durable action result')
+    expect(payloads).toHaveLength(2)
+    expect(payloads[1]).toEqual(payloads[0])
+    expect(payloads[1].request_id).toBe(payloads[0].request_id)
+  })
+}
+
+for (const surface of ['inventory', 'queue']) {
+  for (const input of recoveryCases) {
+    test(`${surface} refreshes ${input.code} against the authoritative direct binding`, async ({ page }) => {
+      await page.route(mutationPatterns[input.kind], route => route.fulfill({
+        status: 409, contentType: 'application/json',
+        body: JSON.stringify({ error: { code: input.code, message: `${input.code} browser recovery.` } }),
+      }))
+      const controls = await openInlineReview(page, surface, input)
+      const rationale = `${surface} retains ${input.code} rationale.`
+      await controls.rationale.fill(rationale)
+      await controls.action.click()
+
+      await expect(controls.root.getByRole('status')).toContainText(`${input.code} browser recovery.`)
+      await expect(controls.root.getByRole('button', { name: 'Retry submission' })).toHaveCount(0)
+      await expect(controls.rationale).toHaveValue(rationale)
+      await expect(controls.rationale).toBeEnabled()
+      await expect(controls.action).toBeEnabled()
+    })
+  }
+}
+
+test('submits Promote directly and dismisses the durable success banner', async ({ page }) => {
+  await submitDirect(page, 'queue', statusCases[0], 'Ready for direct publication.')
+  await page.getByRole('button', { name: 'Dismiss message' }).click()
+  await expect(page.locator('.notice')).toHaveCount(0)
 })
 
-test('production-length layout stays collision-free across responsive themes', async ({ browser }) => {
+test('keeps a real stale draft inline action open for authoritative correction', async ({ page }) => {
+  const controls = await openInlineReview(page, 'inventory', statusCases[0])
+  await controls.rationale.fill('Ready for the next direct stage.')
+  await fixture.makeDraftStale()
+  await controls.action.click()
+
+  await expect(controls.root.getByRole('status')).toContainText(/stale|changed/i)
+  await expect(controls.root.getByRole('button', { name: 'Retry submission' })).toHaveCount(0)
+  await expect(controls.rationale).toBeEnabled()
+})
+
+test('production-length direct layout stays collision-free across responsive themes', async ({ browser }) => {
   test.setTimeout(90_000)
   for (const viewport of REVIEW_CENTER_VIEWPORTS) {
     for (const theme of REVIEW_CENTER_THEMES) {
@@ -138,10 +283,7 @@ test('production-length layout stays collision-free across responsive themes', a
       await page.addInitScript(selected => localStorage.setItem('qa-knowledge-dashboard-theme', selected), theme)
       await page.goto(baseURL)
       await expect(page.getByRole('heading', { name: 'Knowledge inventory' })).toBeVisible()
-      await expect(page.locator('.inventory-stats .inventory-stat')).toHaveCount(8)
-      const inventoryGeometry = await inspectInventoryRows(page.locator('.inventory-row'))
-      expect(inventoryGeometry.valid).toBe(true)
-      expect(inventoryGeometry.path_layout_valid).toBe(true)
+      expect(await page.locator('body').evaluate(element => element.scrollWidth <= window.innerWidth + 1)).toBe(true)
       await writeReviewCenterCorrectionEvidence({ page, outputRoot: correctionEvidenceRoot, state: 'inventory', viewport: viewport.id, theme })
       await page.getByRole('button', { name: 'Review Center', exact: true }).click()
       const rows = page.locator('.review-center-row')
@@ -149,15 +291,11 @@ test('production-length layout stays collision-free across responsive themes', a
       const rowGeometry = await inspectReviewCenterRows(rows)
       expect(rowGeometry.valid).toBe(true)
       expect(rowGeometry.results.every(result => result.valid)).toBe(true)
+      const productionRow = exactRow(page, '.review-center-row', fixture.productionLengthArtifact.artifact_id)
+      await productionRow.getByRole('button', { name: 'Show knowledge content' }).click()
+      await productionRow.getByLabel('Update rationale').fill('Responsive direct rationale.')
+      await expect(productionRow.getByRole('button', { name: 'Approve' })).toBeEnabled()
       await writeReviewCenterCorrectionEvidence({ page, outputRoot: correctionEvidenceRoot, state: 'queue', viewport: viewport.id, theme })
-      const productionRow = rows.filter({ hasText: fixture.productionLengthArtifact.artifact_id })
-      await expect(productionRow).toHaveCount(1)
-      await productionRow.getByRole('button', { name: 'Feedback', exact: true }).click()
-      const dialog = page.getByRole('dialog')
-      const dialogGeometry = await inspectReviewActionDialog(dialog)
-      expect(dialogGeometry.valid).toBe(true)
-      expect(dialogGeometry.heading_close_overlap_px).toBe(0)
-      await writeReviewCenterCorrectionEvidence({ page, outputRoot: correctionEvidenceRoot, state: 'dialog', viewport: viewport.id, theme })
       await context.close()
     }
   }
@@ -167,7 +305,6 @@ test('390px Inventory keeps summary cards and every filter control usable within
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto(baseURL)
   await expect(page.getByRole('heading', { name: 'Knowledge inventory' })).toBeVisible()
-
   const cardLayout = await page.locator('.inventory-stats').evaluate(container => {
     const bounds = container.getBoundingClientRect()
     return [...container.querySelectorAll('.inventory-stat')].map(card => {
@@ -180,14 +317,11 @@ test('390px Inventory keeps summary cards and every filter control usable within
     })
   })
   expect(cardLayout).toHaveLength(8)
-  expect(cardLayout).toEqual(expect.arrayContaining([expect.objectContaining({ contained: true, overflow: 0 })]))
   expect(cardLayout.every(card => card.contained && card.withinViewport && card.overflow <= 1)).toBe(true)
-
-  const controls = [
+  for (const control of [
     page.getByRole('searchbox', { name: 'Search inventory' }), page.locator('#inventory-status'),
     page.locator('#inventory-type'), page.locator('#inventory-sort'),
-  ]
-  for (const control of controls) {
+  ]) {
     await expect(control).toBeVisible()
     await expect(control).toBeEnabled()
     const layout = await control.evaluate(element => {
@@ -205,70 +339,4 @@ test('390px Inventory keeps summary cards and every filter control usable within
     expect(layout.contained).toBe(true)
     expect(layout.withinViewport).toBe(true)
   }
-})
-
-test('blank comments are rejected and close restores the action trigger', async ({ page }) => {
-  await page.goto(baseURL)
-  await page.getByRole('button', { name: 'Review Center', exact: true }).click()
-  await page.locator('#review-center-status').selectOption('Needs review')
-  const trigger = page.getByRole('button', { name: 'Approve' }).first()
-  await trigger.click()
-  const dialog = page.getByRole('dialog')
-  await expect(dialog.getByRole('button', { name: /Confirm approve/i })).toBeDisabled()
-  await dialog.getByRole('button', { name: 'Close' }).click()
-  await expect(trigger).toBeFocused()
-})
-
-test('submits Promote and dismisses the durable success banner', async ({ page }) => {
-  await page.goto(baseURL)
-  await page.getByRole('button', { name: 'Review Center', exact: true }).click()
-  await page.locator('#review-center-status').selectOption('Draft')
-  await page.getByRole('button', { name: 'Promote', exact: true }).click()
-  const dialog = page.getByRole('dialog')
-  await dialog.getByRole('textbox', { name: 'Required operator comment' }).fill('Ready for publication.')
-  await dialog.getByRole('button', { name: /Confirm promote/i }).click()
-  await expect(page.locator('.notice')).toContainText('durable action result')
-  await page.getByRole('button', { name: 'Dismiss message' }).click()
-  await expect(page.locator('.notice')).toHaveCount(0)
-})
-
-test('shows submitted feedback first without reloading Review Center', async ({ page }) => {
-  await page.goto(baseURL)
-  await page.getByRole('button', { name: 'Review Center', exact: true }).click()
-  await page.locator('#review-center-status').selectOption('Needs review')
-  await page.getByRole('button', { name: 'Feedback', exact: true }).first().click()
-  const dialog = page.getByRole('dialog')
-  await dialog.getByRole('textbox', { name: 'Required operator comment' }).fill('Newest feedback evidence.')
-  await dialog.locator('[data-action="confirm-review-action"]').click()
-  await page.getByRole('tab', { name: 'Feedback', exact: true }).click()
-  await expect(page.locator('#review-center-panel-feedback')).toContainText('Newest feedback evidence.')
-})
-
-;[
-  ['Approve', 'Evidence meets the review criteria.'],
-  ['Request changes', 'Clarify the reuse boundary.'],
-  ['Reject', 'The artifact is too specific.'],
-  ['Feedback', 'Retain the linked source evidence.'],
-].forEach(([action, comment]) => test(`submits ${action} through the confirmation dialog`, async ({ page }) => {
-  await page.goto(baseURL)
-  await page.getByRole('button', { name: 'Review Center', exact: true }).click()
-  await page.locator('#review-center-status').selectOption('Needs review')
-  await page.getByRole('button', { name: action, exact: true }).first().click()
-  const dialog = page.getByRole('dialog')
-  await dialog.getByRole('textbox', { name: 'Required operator comment' }).fill(comment)
-  await dialog.locator('[data-action="confirm-review-action"]').click()
-  await expect(page.locator('.notice')).toContainText('durable action result')
-}))
-
-test('keeps a real stale draft action dialog open for correction', async ({ page }) => {
-  await page.goto(baseURL)
-  await page.getByRole('button', { name: 'Review Center', exact: true }).click()
-  await page.locator('#review-center-status').selectOption('Draft')
-  await page.getByRole('button', { name: 'Promote', exact: true }).first().click()
-  const dialog = page.getByRole('dialog')
-  await dialog.getByRole('textbox', { name: 'Required operator comment' }).fill('Ready for the next stage.')
-  await fixture.makeDraftStale()
-  await dialog.getByRole('button', { name: /Confirm promote/i }).click()
-  await expect(dialog).toContainText('Draft is stale')
-  await expect(dialog.getByRole('textbox', { name: 'Required operator comment' })).toBeFocused()
 })

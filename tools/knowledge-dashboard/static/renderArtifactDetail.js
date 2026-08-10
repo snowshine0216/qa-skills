@@ -94,7 +94,7 @@ const reviewPane = (artifact, inline) => {
   const disabled = !ready || !inline.rationale?.trim() || Boolean(inline.attempt)
   return `<section class="artifact-governance inline-review" aria-labelledby="artifact-governance-heading">
     <h3 id="artifact-governance-heading">Governance review</h3>${governance}
-    <label class="review-request"><span>Update rationale</span><textarea id="inventory-review-rationale" data-action="inline-review-action" ${bindingAttributes(artifact)} placeholder="Explain this digest-bound decision">${escapeHtml(inline.rationale ?? '')}</textarea></label>
+    <label class="review-request"><span>Update rationale</span><textarea id="inventory-review-rationale" data-action="inline-review-action" ${bindingAttributes(artifact)} placeholder="Explain this digest-bound decision"${inline.attempt ? ' disabled' : ''}>${escapeHtml(inline.rationale ?? '')}</textarea></label>
     <div class="review-action-bar">${actions.map(action => governanceButton(artifact, action, disabled)).join('')}</div>
     <p class="action-result" role="status" aria-live="polite">${escapeHtml(messageText(inline.message))}${retryButton(artifact, inline)}</p>
   </section>`

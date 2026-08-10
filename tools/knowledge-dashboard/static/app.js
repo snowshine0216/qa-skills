@@ -203,8 +203,7 @@ const handleKeydown = event => {
   if (reviewCenterBindings.keydown(event)) return
   if (event.key === 'Escape' && state.modalStack.length) {
     event.preventDefault()
-    if (state.modalStack.at(-1)?.id === 'review-action') reviewCenterController.closeDialog()
-    else dismissModal()
+    dismissModal()
     return
   }
   if (isInventorySearchShortcut(event) && !state.modalStack.length) { event.preventDefault(); focusInventorySearch() }

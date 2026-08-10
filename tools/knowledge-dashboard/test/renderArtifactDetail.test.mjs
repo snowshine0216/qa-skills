@@ -116,6 +116,7 @@ describe('artifact detail rendering', () => {
     } })
 
     expect(html).toContain('data-action="inline-review-retry"')
+    expect(html).toMatch(/<textarea[^>]*data-surface="inventory"[^>]* disabled/)
     expect(html).toContain('Outcome unknown.')
     expect(html).not.toContain('data-inline-key')
     expect(html).not.toContain('\u0000')

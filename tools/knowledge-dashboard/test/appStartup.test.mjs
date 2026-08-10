@@ -190,6 +190,7 @@ describe('dashboard startup', () => {
     expect(bindings).toContain('loadReviewCenter')
     expect(app).not.toContain("action === 'review-center-action'")
     expect(app).not.toContain("inputId === 'review-action-comment'")
+    expect(app).not.toContain("id === 'review-action'")
   })
 
   it('preserves concurrent Golden Plan and Review Center startup reads', async () => {
