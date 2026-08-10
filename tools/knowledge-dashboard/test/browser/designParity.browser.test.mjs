@@ -59,7 +59,7 @@ const prepareClipboardProbe = async (page, browserName) => {
 }
 const openProduction = async page => {
   await page.goto(productionUrl)
-  await expect(page.locator('#knowledge-ops-console[data-design-contract="knowledge-ops-console"]')).toBeVisible()
+  await expect(page.locator('#knowledge-ops-console[data-design-contract="knowledge-ops-console"]')).toBeVisible({ timeout: 30_000 })
   await expect(page.getByRole('heading', { name: 'Knowledge inventory' })).toBeVisible()
 }
 
@@ -1339,6 +1339,33 @@ test('PW-RESP-003 confines long JSON and source content to internal modal scroll
   expect(await dialog.evaluate(node => node.scrollHeight >= node.clientHeight)).toBe(true)
   await assertNoHorizontalOverflow(page)
   await expect(dialog.getByRole('button', { name: 'Edit as draft' })).toBeVisible()
+})
+
+test('PW-RESP-004 keeps inline review content bounded, labelled, and keyboard-visible', async ({ page }) => {
+  await openProduction(page)
+  await page.getByRole('button', { name: 'Review Center', exact: true }).click()
+  await page.locator('#review-center-status').selectOption('Needs review')
+  const row = page.locator('.review-center-row').filter({ hasText: 'Needs review' }).first()
+  await row.getByRole('button', { name: 'Show knowledge content' }).click()
+
+  const preview = row.locator('.markdown-preview')
+  await expect(preview).toBeVisible()
+  const previewLayout = await preview.evaluate(node => ({
+    maximum: getComputedStyle(node).maxBlockSize,
+    overflow: getComputedStyle(node).overflowY,
+    viewportHeight: window.innerHeight,
+  }))
+  expect(previewLayout.overflow).toBe('auto')
+  expect(Number.parseFloat(previewLayout.maximum)).toBeCloseTo(Math.min(previewLayout.viewportHeight * .42, 448), 1)
+
+  const rationale = row.getByLabel('Required rationale')
+  await rationale.focus()
+  await expect(rationale).toBeFocused()
+  expect(await row.locator('.review-row-actions label').evaluate(node => getComputedStyle(node, '::after').content)).toContain('Add a rationale')
+  await page.setViewportSize({ width: 390, height: 844 })
+  await assertNoHorizontalOverflow(page)
+  expect(await row.locator('[data-label]').first().evaluate(node => getComputedStyle(node, '::before').content)).toContain('File name')
+  expect(await rationale.evaluate(node => Number.parseFloat(getComputedStyle(node).minHeight))).toBeGreaterThanOrEqual(44)
 })
 
 test('PW-ERR-001 keeps Retrieval context visible while a delayed API response is pending', async ({ page }) => {

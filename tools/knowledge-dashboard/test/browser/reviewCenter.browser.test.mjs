@@ -91,6 +91,26 @@ test('review center exposes every lifecycle status and all action paths', async 
   await writeFile(join(evidenceRoot, 'review-center-snapshot.txt'), await page.locator('body').innerText())
 })
 
+test('inline Review Center keeps transition controls and confirmation semantics', async ({ page }) => {
+  await page.goto(baseURL)
+  await page.getByRole('button', { name: 'Review Center', exact: true }).click()
+  await page.locator('#review-center-status').selectOption('Needs review')
+  const row = page.locator('.review-center-row').filter({ hasText: 'Needs review' }).first()
+
+  await row.getByRole('button', { name: 'Show knowledge content' }).click()
+  await expect(row.locator('.markdown-preview')).toBeVisible()
+  await expect(row.locator('.markdown-preview')).toHaveCSS('overflow-y', 'auto')
+  await expect(row.getByRole('button', { name: 'Approve' })).toBeDisabled()
+
+  const rationale = row.getByLabel('Required rationale')
+  await rationale.fill('Evidence matches the legacy result.')
+  await row.getByRole('button', { name: 'Approve' }).click()
+
+  const dialog = page.locator('.review-action-dialog')
+  await expect(dialog).toContainText('Evidence matches the legacy result.')
+  await expect(dialog.getByRole('textbox', { name: 'Required operator comment' })).toHaveValue('Evidence matches the legacy result.')
+})
+
 test('review dialogs disambiguate same-basename artifacts with exact path and current/result statuses', async ({ page }) => {
   await page.goto(baseURL)
   await page.getByRole('button', { name: 'Review Center', exact: true }).click()

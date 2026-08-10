@@ -34,7 +34,7 @@ const previewMarkup = (row, inline) => {
   const preview = inline.preview
   if (preview?.phase === 'loading') return `<p class="inline-preview-status">Loading knowledge content…</p>`
   if (preview?.phase === 'error') return `<p class="inline-preview-status">${escapeHtml(preview.error)} <button data-action="review-center-retry-preview" ${attributes}>Retry preview</button></p>`
-  if (preview?.phase === 'ready') return `<div class="inline-preview-content">${contentMarkup(preview.value)}</div>`
+  if (preview?.phase === 'ready') return `<div class="inline-preview-content${preview.value?.rendered_format === 'markdown' ? ' markdown-preview' : ''}">${contentMarkup(preview.value)}</div>`
   return ''
 }
 const queueContent = (row, inline) => {

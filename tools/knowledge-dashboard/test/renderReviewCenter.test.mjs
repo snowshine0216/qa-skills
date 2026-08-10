@@ -108,6 +108,7 @@ describe('Review Center rendering', () => {
     expect(['File name', 'Status', 'Knowledge content', 'Artifact path', 'Timestamp', 'Action & rationale']
       .every(label => html.includes(`role="group" aria-label="${label}"`) && html.includes(`>${label}</span>`))).toBe(true)
     expect(html).toContain('<h2>Safe preview</h2>')
+    expect(html).toContain('class="inline-preview-content markdown-preview"')
     expect(html).toContain('data-action="review-center-expand" data-id="proposal:&lt;one&gt;" data-digest="sha256:abc"')
     expect(html).toContain('data-action="review-center-rationale" data-id="proposal:&lt;one&gt;" data-digest="sha256:abc"')
     expect(html).toContain('data-review-action="approve" data-id="proposal:&lt;one&gt;" data-digest="sha256:abc" data-inline-key="proposal:&lt;one&gt;\u0000sha256:abc" disabled')
