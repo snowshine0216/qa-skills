@@ -1,0 +1,56 @@
+import { describe, expect, it } from 'vitest'
+import { buildAttemptEvidence } from '../lib/attempt-evidence.mjs'
+import { RATE_CARD, createObservationFacts } from './observation-resume-fixtures.mjs'
+
+describe('buildAttemptEvidence', () => {
+  it('binds one completed receipt to its Task 2.3 manifest/result facts and independent token classes', async () => {
+    const { manifest, result, receipt } = await createObservationFacts()
+    const evidence = buildAttemptEvidence({ manifest, result, receipt, rateCard: RATE_CARD })
+
+    expect(evidence).toMatchObject({ status: 'completed', attemptId: 'attempt-1', billedCostUsd: null, estimatedCostUsd: 0.192 })
+    expect(evidence.tokens).toEqual({ inputTokens: 100, cachedInputTokens: 20, outputTokens: 30, reasoningTokens: 10 })
+    expect(Object.isFrozen(evidence)).toBe(true)
+  })
+
+  it.each([
+    ['result hash', (facts) => { facts.receipt.resultHash = 'a'.repeat(64) }, 'RESULT_HASH_MISMATCH'],
+    ['provider', (facts) => { facts.receipt.observedProvider = 'other' }, 'OBSERVED_IDENTITY_MISMATCH'],
+    ['model', (facts) => { facts.receipt.observedModel = 'other' }, 'OBSERVED_IDENTITY_MISMATCH'],
+    ['reasoning', (facts) => { facts.receipt.observedReasoning = 'high' }, 'OBSERVED_IDENTITY_MISMATCH'],
+    ['extra receipt key', (facts) => { facts.receipt.unsafe = true }, 'INVALID_ATTEMPT_EVIDENCE'],
+    ['extra manifest key', (facts) => { facts.manifest = { ...facts.manifest, unsafe: true } }, 'INVALID_OBSERVATION_MANIFEST'],
+    ['relative receipt result path', (facts) => { facts.receipt.resultPath = 'result.json' }, 'INVALID_ATTEMPT_EVIDENCE'],
+    ['unknown terminal attempt state', (facts) => { facts.receipt.attemptStatus = 'fallback' }, 'INVALID_ATTEMPT_EVIDENCE'],
+  ])('fails closed for a stale or conflicting receipt %s', async (_name, mutate, message) => {
+    const facts = await createObservationFacts()
+    mutate(facts)
+    expect(() => buildAttemptEvidence({ ...facts, rateCard: RATE_CARD })).toThrow(message)
+  })
+
+  it('preserves an unmeasurable class as null with its explicit reason', async () => {
+    const facts = await createObservationFacts()
+    facts.receipt.tokens.reasoningTokens = { value: null, reason: 'provider_did_not_report', source: 'unavailable' }
+    const evidence = buildAttemptEvidence({ ...facts, rateCard: RATE_CARD })
+
+    expect(evidence).toMatchObject({ estimatedCostUsd: null, billedCostUsd: null, costReason: 'UNMEASURABLE_TOKENS' })
+    expect(evidence.tokens.reasoningTokens).toBeNull()
+  })
+
+  it('does not estimate when token-source semantics differ between required classes', async () => {
+    const facts = await createObservationFacts()
+    facts.receipt.tokens.cachedInputTokens.source = 'adapter_measurement'
+    const evidence = buildAttemptEvidence({ ...facts, rateCard: RATE_CARD })
+
+    expect(evidence).toMatchObject({ estimatedCostUsd: null, costReason: 'RATE_CARD_TOKEN_SOURCE_MISMATCH' })
+  })
+
+  it('returns a recursively immutable snapshot without mutating caller facts', async () => {
+    const facts = await createObservationFacts()
+    const before = JSON.stringify(facts)
+    const evidence = buildAttemptEvidence({ ...facts, rateCard: RATE_CARD })
+
+    expect(JSON.stringify(facts)).toBe(before)
+    expect(Object.isFrozen(evidence.timing)).toBe(true)
+    expect(Object.isFrozen(evidence.tokenEvidence.reasoningTokens)).toBe(true)
+  })
+})
