@@ -16,13 +16,15 @@ const fallbackMarkup = preview => {
   return `${notice}<pre>${escapeHtml(preview?.content)}</pre>`
 }
 
+const actionAllowed = (row, action) => {
+  if (action === 'promote') return row.visible_status === 'Draft'
+  if (action === 'feedback') return row.feedback_allowed === true
+  return (row.available_actions ?? []).includes(action)
+}
+
 export const reviewRowKey = row => [row.artifact_id, row.artifact_digest].join('\u0000')
 
-export const actionsForReviewRow = row => Object.freeze(actionOrder.filter(action => (
-  (action === 'promote' && row.visible_status === 'Draft')
-  || (action === 'feedback' && row.feedback_allowed === true)
-  || (row.available_actions ?? []).includes(action)
-)))
+export const actionsForReviewRow = row => Object.freeze(actionOrder.filter(action => actionAllowed(row, action)))
 
 export const contentMarkup = preview => preview?.rendered_format === 'markdown'
   ? String(preview.rendered_content ?? '')
