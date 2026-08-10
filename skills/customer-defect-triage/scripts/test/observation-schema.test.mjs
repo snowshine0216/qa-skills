@@ -108,6 +108,23 @@ describe('validateObservationBatch', () => {
     expect(validateObservationBatch(document)).toEqual({ ok: false, errors: ['INVALID_OBSERVATION_BATCH'] })
   })
 
+  it.each([
+    'body raw payload', 'description raw payload', 'displayName Jane Doe', 'reasoning hidden rationale',
+    'avatar https://example.invalid/avatar', 'password hunter2', 'token abc123', 'API_KEY abc123', 'session-id abc123',
+    '- body raw payload', 'summary\n  - token abc123',
+  ])('rejects contextual no-delimiter result fields: %s', (text) => {
+    const document = validDocument()
+    document.observations[0].excerpt = text
+    expect(validateObservationBatch(document)).toEqual({ ok: false, errors: ['INVALID_OBSERVATION_BATCH'] })
+  })
+
+  it.each(['The response body was empty.', 'Reproduced in the customer environment.', 'The Jira-comment text was reviewed.'])
+  ('allows legitimate result prose: %s', (text) => {
+    const document = validDocument()
+    document.observations[0].excerpt = text
+    expect(validateObservationBatch(document)).toEqual({ ok: true, errors: [], value: expect.any(Object) })
+  })
+
   it('retains ordinary sanitized prose without a forbidden label', () => {
     const document = validDocument()
     document.observations[0].excerpt = 'Reproduced in the customer environment.'

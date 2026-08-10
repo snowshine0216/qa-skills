@@ -21,6 +21,23 @@ describe('observation spawn security boundary', () => {
       .rejects.toThrow('UNSANITIZED_OBSERVATION_INPUT')
   })
 
+  it.each([
+    'body raw payload', 'description raw payload', 'displayName Jane Doe', 'reasoning hidden rationale',
+    'avatar https://example.invalid/avatar', 'password hunter2', 'token abc123', 'API_KEY abc123', 'session-id abc123',
+    '- body raw payload', 'summary\n  - token abc123',
+  ])('rejects contextual no-delimiter prompt fields: %s', async (excerpt) => {
+    const input = { ...INPUT, sanitizedInput: { ...INPUT.sanitizedInput, evidence: [{ ...INPUT.sanitizedInput.evidence[0], excerpt }] } }
+    await expect(writeObservationSpawnManifest(input, bundle(), '/tmp/manifest.json', { writeExclusiveJson: vi.fn() }))
+      .rejects.toThrow('UNSANITIZED_OBSERVATION_INPUT')
+  })
+
+  it.each(['The response body was empty.', 'Reproduced in the customer environment.', 'The Jira-comment text was reviewed.'])
+  ('allows legitimate prompt prose: %s', async (excerpt) => {
+    const input = { ...INPUT, sanitizedInput: { ...INPUT.sanitizedInput, evidence: [{ ...INPUT.sanitizedInput.evidence[0], excerpt }] } }
+    await expect(writeObservationSpawnManifest(input, bundle(), '/tmp/manifest.json', { writeExclusiveJson: vi.fn() }))
+      .resolves.toMatchObject({ status: 'awaiting_outer_orchestrator' })
+  })
+
   it('rejects a forged bundle and requires SHA-256 issue fingerprints', async () => {
     await expect(writeObservationSpawnManifest(INPUT, { ...bundle(), maxPromptTokens: 12001 }, '/tmp/manifest.json', { writeExclusiveJson: vi.fn() }))
       .rejects.toThrow('INVALID_VERSION_BUNDLE')
@@ -30,6 +47,7 @@ describe('observation spawn security boundary', () => {
       document: { exactKeys: true, lifecycleGeneration: 'positive-safe-integer', issueFingerprint: 'sha-256' },
       sanitizer: { freeText: 'forbidden-labels-and-secret-patterns', forbiddenPattern: expect.stringContaining('reasoning'), forbiddenPatternFlags: 'i' },
     })
+    expect(OBSERVATION_RESULT_SCHEMA.sanitizer.forbiddenPattern).toContain('\\b')
   })
 
   it.each(['write', 'file sync', 'mode', 'directory sync'])('removes only its partial final file after %s failure', async (failure) => {

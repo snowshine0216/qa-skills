@@ -22,7 +22,8 @@ const DOCUMENT_KEYS = Object.freeze([
 const OBSERVATION_KEYS = Object.freeze([
   'evidenceId', 'authorKind', 'sourceKind', 'createdAt', 'environment', 'outcome', 'confidence', 'excerpt',
 ])
-const FORBIDDEN_TEXT = /(?:\b(?:reasoning|body|description|avatar|display[_\s-]*name|customer[_\s-]*identity)\b\s*[:=]|\b(?:raw[_\s-]*(?:jira|customer)|chain[_\s-]*of[_\s-]*thought)\b|\b(?:authorization|set[_\s-]*cookie|cookie|api[_\s-]*key|token|password|secret|credential|session[_\s-]*ids?)\b\s*[:=]|\bbearer\s+\S+|\?[^#\s]*\b(?:key|api[_\s-]*key|token|password|secret|session[_\s-]*ids?)=[^#\s]+|[\w.+-]+@[\w.-]+\.[a-z]{2,}|\b(?:inc|sn)\d{5,}\b)/i
+const CONTEXTUAL_LABEL = /(?:^|[\r\n][ \t]*)(?:[-*][ \t]*)?(?:reasoning|body|description|avatar|display[_\s-]*name|customer[_\s-]*identity|authorization|set[_\s-]*cookie|cookie|api[_\s-]*key|token|password|secret|credential|session[_\s-]*ids?)\b[ \t]+\S+/
+const FORBIDDEN_TEXT = new RegExp(String.raw`(?:\b(?:reasoning|body|description|avatar|display[_\s-]*name|customer[_\s-]*identity)\b\s*[:=]|${CONTEXTUAL_LABEL.source}|\b(?:raw[_\s-]*(?:jira|customer)|chain[_\s-]*of[_\s-]*thought)\b|\b(?:authorization|set[_\s-]*cookie|cookie|api[_\s-]*key|token|password|secret|credential|session[_\s-]*ids?)\b\s*[:=]|\bbearer\s+\S+|\?[^#\s]*\b(?:key|api[_\s-]*key|token|password|secret|session[_\s-]*ids?)=[^#\s]+|[\w.+-]+@[\w.-]+\.[a-z]{2,}|\b(?:inc|sn)\d{5,}\b)`, 'i')
 
 export const deepFreeze = (value) => Array.isArray(value) ? Object.freeze(value.map(deepFreeze)) :
   value && typeof value === 'object' ? Object.freeze(Object.fromEntries(Object.entries(value).map(([key, item]) => [key, deepFreeze(item)]))) : value
