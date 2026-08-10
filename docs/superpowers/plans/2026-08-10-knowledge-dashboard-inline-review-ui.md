@@ -244,7 +244,7 @@ Before accepting any pre-existing code, compare it to `docs/superpowers/specs/20
 
 - [ ] **Step 1: Create the isolated current-Inventory capture helper**
 
-Create `output/playwright/knowledge-review-center/inline-review-ui/s0/capture-current-inventory.mjs` with the following complete, ignored evidence-only script. It starts the existing fixture server without writing any projection or artifact state, selects the first two non-system artifacts from the unmodified current `/api/artifacts` response, opens each Inventory detail dialog, and records exactly what it captured in a manifest. The script fails rather than inventing artifacts or statuses.
+Create `output/playwright/knowledge-review-center/inline-review-ui/s0/capture-current-inventory.mjs` with the following complete, ignored evidence-only script. It starts the existing fixture server without writing any projection or artifact state, selects the first two non-system artifacts from the unmodified current `/api/artifacts` response, and selects each unique Inventory row by its escaped `data-id` (never title text). Before capturing, it opens Lineage and verifies the displayed artifact ID exactly matches the manifest candidate, then returns to Knowledge content. The script fails rather than inventing artifacts, statuses, or a title-based match.
 
 ```js
 import { mkdir, writeFile } from 'node:fs/promises'
@@ -255,6 +255,7 @@ import { createKnowledgeOpsFixture } from '../../../../../tools/knowledge-dashbo
 
 const root = new URL('.', import.meta.url).pathname
 const output = join(root)
+const cssAttributeString = value => String(value).replaceAll('\\', '\\\\').replaceAll('"', '\\"')
 const fixture = await createKnowledgeOpsFixture()
 const server = await startServer({ testRoots: fixture.roots, port: 0, syncMode: 'fixture' })
 const baseUrl = `http://127.0.0.1:${server.address().port}`
@@ -270,8 +271,15 @@ try {
     const file = `inventory-current-${artifact.status}-${artifact.artifact_id.replaceAll(/[^a-z0-9]+/gi, '-')}.png`
     const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } })
     await page.goto(baseUrl)
-    await page.locator('.inventory-row').filter({ hasText: artifact.title }).first().click()
-    await page.getByRole('dialog', { name: artifact.title }).waitFor()
+    const row = page.locator(`.inventory-row[data-id="${cssAttributeString(artifact.artifact_id)}"]`)
+    if (await row.count() !== 1) throw new Error(`Expected one Inventory row for ${artifact.artifact_id}`)
+    await row.click()
+    const dialog = page.getByRole('dialog')
+    await dialog.waitFor()
+    await dialog.getByRole('tab', { name: 'Lineage', exact: true }).click()
+    const displayedId = await dialog.locator('.lineage code').first().textContent()
+    if (displayedId !== artifact.artifact_id) throw new Error(`Opened ${displayedId}; expected ${artifact.artifact_id}`)
+    await dialog.getByRole('tab', { name: 'Knowledge content', exact: true }).click()
     await page.screenshot({ path: join(output, file), fullPage: true, animations: 'disabled', caret: 'hide', scale: 'css' })
     captures.push({ artifact_id: artifact.artifact_id, status: artifact.status, digest: artifact.digest, path: file })
     await page.close()
