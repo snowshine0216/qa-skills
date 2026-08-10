@@ -150,9 +150,16 @@ export const createReviewCenterController = ({
     if (modal?.id !== 'artifact' || modal.artifact?.artifact_id !== identity.artifactId || modal.artifact?.digest !== identity.digest) return state
     return patchTop(state, { inlineReview: { ...(modal.inlineReview ?? {}), ...patch } })
   }
-  const clearSurfaceInline = (state, identity, message) => identity.surface === 'queue'
-    ? withoutInline(state, inlineKey(identity.artifactId, identity.digest))
-    : patchSurfaceInline(state, identity, { rationale: '', attempt: undefined, message })
+  const clearSurfaceInline = (state, identity, message, preview) => {
+    if (identity.surface === 'queue') return withoutInline(state, inlineKey(identity.artifactId, identity.digest))
+    const modal = state.modalStack.at(-1)
+    if (modal?.id !== 'artifact' || modal.artifact?.artifact_id !== identity.artifactId) return state
+    const artifact = preview ?? modal.artifact
+    return patchTop(state, {
+      artifact,
+      inlineReview: { preview: { phase: 'ready', value: artifact }, rationale: '', attempt: undefined, message },
+    })
+  }
   const updateInlineRationale = (...args) => {
     const [surface, id, digest, rationale] = args.length === 4 ? args : ['queue', ...args]
     commit(patchSurfaceInline(getState(), { surface, artifactId: id, digest }, { rationale, message: undefined }))
@@ -218,10 +225,13 @@ export const createReviewCenterController = ({
     try {
       const mutationResult = await dispatchAttempt(attempt)
       if (surfaceInline(identity)?.attempt?.requestId !== attempt.requestId) return
-      const responses = await Promise.all([api.artifacts(), api.reviewCenter(), api.feedback(), api.journey(), api.summary()])
+      const [responses, preview] = await Promise.all([
+        Promise.all([api.artifacts(), api.reviewCenter(), api.feedback(), api.journey(), api.summary()]),
+        identity.surface === 'inventory' ? api.preview(identity.artifactId) : Promise.resolve(null),
+      ])
       if (surfaceInline(identity)?.attempt?.requestId !== attempt.requestId) return
       const refreshed = refreshState(getState(), responses, mutationResult)
-      commit(clearSurfaceInline(refreshed, identity, { text: `Resulting status: ${statusFor[attempt.action]}`, retryable: false }))
+      commit(clearSurfaceInline(refreshed, identity, { text: `Resulting status: ${statusFor[attempt.action]}`, retryable: false }, preview))
       focus(identity.surface === 'queue' ? 'review-center-tab-queue' : 'modal-close')
     } catch (error) {
       if (surfaceInline(identity)?.attempt?.requestId !== attempt.requestId) return

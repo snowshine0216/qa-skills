@@ -100,6 +100,51 @@ describe('Review Center action dialog controller', () => {
     expect(stateRef.current.modalStack).not.toContainEqual(expect.objectContaining({ id: 'review-action' }))
   })
 
+  it('rebinds and unlocks Inventory after Promote changes to resulting_digest', async () => {
+    const draft = {
+      ...artifact, status: 'draft',
+      review: {
+        status: 'draft', projected_status: 'draft', expected_version: 3, current: true,
+        available_actions: ['request-changes', 'reject'],
+        promotion_eligibility: { eligible: true, artifact_id: 'proposal:one', digest: 'sha256:one', version: 3, status: 'draft' },
+      },
+    }
+    const published = {
+      ...draft, digest: 'sha256:published', status: 'published', content: 'Published exact content',
+      review: { status: 'published', projected_status: 'published', expected_version: 4, current: true, available_actions: [] },
+      version: 4,
+    }
+    const stateRef = { current: {
+      ...initial(), artifacts: [draft], modalStack: [{
+        id: 'artifact', artifact: draft, tab: 'content',
+        inlineReview: { preview: { phase: 'ready', value: draft }, rationale: 'Promote this exact draft.' },
+      }],
+    } }
+    const api = {
+      ...successApi(),
+      promoteArtifact: vi.fn(async () => ({
+        event: { event_id: 'promotion-1' }, reviewed_digest: 'sha256:one', resulting_digest: 'sha256:published', status: 'published',
+      })),
+      preview: vi.fn(async () => published),
+      artifacts: vi.fn(async () => ({ artifacts: [published] })),
+    }
+    const controller = controllerFor(stateRef, api)
+
+    await controller.submitInlineAction({
+      surface: 'inventory', artifactId: 'proposal:one', action: 'promote',
+      digest: 'sha256:one', status: 'draft', version: 3,
+    })
+
+    expect(api.preview).toHaveBeenCalledWith('proposal:one')
+    expect(stateRef.current.modalStack.at(-1)).toMatchObject({
+      artifact: { digest: 'sha256:published', status: 'published' },
+      inlineReview: {
+        preview: { phase: 'ready', value: { digest: 'sha256:published', content: 'Published exact content' } },
+        rationale: '', attempt: undefined,
+      },
+    })
+  })
+
   it('retries an unknown mutation outcome with the identical frozen payload and request ID', async () => {
     const stateRef = { current: readyQueueState('Retry this exact payload.') }
     const api = {
