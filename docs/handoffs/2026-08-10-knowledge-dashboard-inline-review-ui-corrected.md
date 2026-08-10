@@ -50,7 +50,7 @@ This handoff supersedes `docs/handoffs/2026-08-10-knowledge-dashboard-inline-rev
 ## Done (with evidence)
 
 - [x] User approved the corrected state/action mockup on 2026-08-10.
-- [x] Current Inventory acceptance recorded at the Stage 0 human gate: **Codex user (xuyin)**, `2026-08-10T13:07:39+08:00`, decision **accepted**, note “go ahead”. See `docs/superpowers/plans/evidence/knowledge-dashboard-inline-review-ui/s0-correction-audit.md`.
+- [x] Current Inventory evidence captured and accepted at the Stage 0 human gate: **Codex user (xuyin)**, `2026-08-10T13:11:14+08:00`, decision **accepted**, note “go ahead”. The manifest records `domain:save-as-state` (Published) and `domain:snapshot-email` (Rejected), each with a verified Inventory-dialog screenshot. See `docs/superpowers/plans/evidence/knowledge-dashboard-inline-review-ui/s0-correction-audit.md`.
 - [x] Corrected design records exact action visibility, state transitions, request/workflow preservation, same-page rationale, theme behavior, and regression coverage.
 - [x] Earlier safe Markdown, eligibility projection, presentation helper, keyed preview/rationale state, and initial renderer work remain on the integration branch; see the superseded handoff for commit-level evidence.
 
@@ -74,9 +74,9 @@ This handoff supersedes `docs/handoffs/2026-08-10-knowledge-dashboard-inline-rev
 
 - none
 
-## Stage 0 evidence concern
+## Stage 0 evidence resolution
 
-- The prescribed ignored capture helper was run unmodified on 2026-08-10 and failed its explicit ID check before writing a manifest or screenshots: `Expected one Inventory row for domain:save-as-state`. It remains intentionally strict (escaped `data-id`, never title matching) and did not change production UI. The focused baseline suites passed 54/54 tests; see the Stage 0 audit for exact commands and outputs.
+- The first helper run exposed that `page.goto()` completed before client-side Inventory rows attached. The ignored helper now waits for each exact escaped `data-id`, still requires exactly one match, and captured both dialogs plus the unmodified API manifest successfully. The focused baseline suites passed 54/54 tests; see the Stage 0 audit for exact commands and outputs.
 
 ## Gotchas & landmines
 

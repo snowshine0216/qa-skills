@@ -12,10 +12,6 @@
 | `reviewCenterController.js` | `review-action` modal submission | replace | direct inline immutable attempts are required |
 | Feedback tab/API/storage | existing | retain | correction explicitly preserves it |
 | Lineage reference controls | existing | retain | Queue Open removal does not apply here |
-| `tools/knowledge-dashboard/static/reviewCenterPresentation.js` | `actionsForReviewRow` lists `feedback`, permits it with `feedback_allowed`, and has no shared filter for legacy `open`. | replace | own the shared pure governance resolver, filtering feedback/open while preserving projected eligible review actions and Draft Promote. |
-| `tools/knowledge-dashboard/static/renderArtifactDetail.js` | `feedbackPane` renders Record feedback and `governancePane` renders separate action markup with a request-mode textarea. | replace | remove only Record feedback and render digest-bound Update rationale plus resolver actions in Knowledge content, with no second dialog. |
-| `tools/knowledge-dashboard/static/renderReviewCenter.js` | Queue buttons come from legacy action list; textarea only checks non-empty rationale and does not enforce a ready matching preview. | replace | use the resolver; remove Queue Feedback/Open; gate actions on expanded ready matching preview and render the shared inline status contract. |
-| `tools/knowledge-dashboard/static/reviewCenterController.js` | `openActionDialog`, `confirmAction`, and stale recovery are all scoped to `review-action`; feedback mutation remains mixed into the action mutation path. | replace | submit immutable direct-inline attempts with correct retry/stale semantics; preserve Feedback API/storage independently. |
 | `tools/knowledge-dashboard/test/reviewCenterPresentation.test.mjs` | Covers special eligibility and row state, but does not assert corrected cross-surface feedback/open filtering or the full state matrix. | replace | add resolver parity regression coverage. |
 | `tools/knowledge-dashboard/test/reviewCenterController.test.mjs` | Covers the `review-action` dialog, comment handling, stale refresh, and queue preview behavior. | replace | replace modal-path expectations with direct-inline payload, retry-ID, stale/conflict, and coordinated-refresh coverage. |
 | `tools/knowledge-dashboard/test/renderArtifactDetail.test.mjs` | Verifies the prior control placement and review-area rendering. | replace | assert exact content-pane rationale/actions, no Record feedback, and no confirmation modal path. |
@@ -36,22 +32,31 @@ $ npx vitest run tools/knowledge-dashboard/test/reviewCenterPresentation.test.mj
 
 ```text
 $ node output/playwright/knowledge-review-center/inline-review-ui/s0/capture-current-inventory.mjs
-Error: Expected one Inventory row for domain:save-as-state
-    at .../capture-current-inventory.mjs:26:40
-Node.js v25.8.1
-Exit: 1
+Exit: 0
+Manifest: output/playwright/knowledge-review-center/inline-review-ui/s0/inventory-current-manifest.json
+Screenshots:
+- output/playwright/knowledge-review-center/inline-review-ui/s0/inventory-current-published-domain-save-as-state.png
+- output/playwright/knowledge-review-center/inline-review-ui/s0/inventory-current-rejected-domain-snapshot-email.png
 ```
 
-The evidence helper is intentionally exact and fails rather than matching a row by title or inventing an artifact. No manifest or screenshots were written. Expected screenshot paths, when the helper's Inventory readiness precondition is satisfied, are under `output/playwright/knowledge-review-center/inline-review-ui/s0/` and are named `inventory-current-<status>-<artifact-id>.png`.
+The initial failed run exposed a client-render lifecycle race: `page.goto()` completed before the Inventory list rendered. The corrected evidence helper waits for each API-selected, escaped `.inventory-row[data-id="…"]` to attach, then still requires exactly one match. It does not match by title, alter the API response, or fabricate projection data.
+
+## Captured Inventory evidence
+
+| Artifact ID | API status | API digest | Screenshot |
+|---|---|---|---|
+| `domain:save-as-state` | `published` | `sha256:666218d6c8677769b855de5c3c4fef0c9a954f160193ab3a49db141e36c6df88` | `output/playwright/knowledge-review-center/inline-review-ui/s0/inventory-current-published-domain-save-as-state.png` |
+| `domain:snapshot-email` | `rejected` | `sha256:a629fb9d68ce606ce6bb9730a45fb94316e5a7fbcf068c615c4223b03a529235` | `output/playwright/knowledge-review-center/inline-review-ui/s0/inventory-current-rejected-domain-snapshot-email.png` |
+
+The manifest records these same unmodified `/api/artifacts` values at `output/playwright/knowledge-review-center/inline-review-ui/s0/inventory-current-manifest.json`.
 
 ## Human gate
 
 - Inventory evidence reviewed by: Codex user (xuyin)
 - Decision: accepted
-- Recorded at: 2026-08-10T13:07:39+08:00
-- Notes: “go ahead”. The user accepted the current Inventory site in this chat and authorized the remaining implementation. The baseline capture helper's explicit identity check currently fails before it can produce screenshots; this is a recorded evidence concern for Task 1, not a substituted visual acceptance.
+- Recorded at: 2026-08-10T13:11:14+08:00
+- Notes: “go ahead”. The user accepted the current Inventory site in this chat and authorized the remaining implementation after review of the valid captured artifacts above and `inventory-current-manifest.json`.
 
 ## Concerns
 
-- The current helper reaches the fixture API but observes zero matching `.inventory-row[data-id="domain:save-as-state"]` elements immediately after navigation. It did not loosen identity matching or modify production UI to force evidence generation.
 - The four focused suites pass their current expectations, but those expectations still encode superseded Feedback and `review-action` behavior; passing them does not satisfy the corrected design.
