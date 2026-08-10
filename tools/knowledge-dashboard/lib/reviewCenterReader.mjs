@@ -64,12 +64,16 @@ const eventName = (artifact, event) => currentState(artifact, event)
 
 const queueRow = ({ artifact, roots }) => {
   const status = artifactStatus(artifact)
+  const review = artifact.review ?? {}
   return Object.freeze({
     artifact_id: artifact.artifact_id, artifact_digest: artifact.digest, title: artifact.title ?? artifact.artifact_id, file_name: artifactName(artifact),
     kind: artifact.kind ?? null, source: artifact.source ?? null, source_path: artifact.path ?? null,
     visible_status: publicStatus(status), status: publicStatus(status), latest_comment: artifact.latest_reason ?? null, comment: artifact.latest_reason ?? null,
     reason: artifact.latest_reason ?? null, actor: artifact.review_actor ?? null, updated_at: artifact.review_updated_at ?? artifact.updated_at ?? null,
-    current: true, state: 'current', evidence_refs: Object.freeze([...(artifact.evidence_refs ?? [])]),
+    projected_status: review.projected_status, expected_version: review.expected_version,
+    current: review.current === undefined ? true : review.current === true,
+    promotion_eligibility: review.promotion_eligibility,
+    state: review.current === false ? 'stale' : 'current', evidence_refs: Object.freeze([...(artifact.evidence_refs ?? [])]),
     available_actions: queueActions(artifact), feedback_allowed: artifact.feedback_allowed === true,
     evidence: evidencePaths({ artifact, roots }),
   })

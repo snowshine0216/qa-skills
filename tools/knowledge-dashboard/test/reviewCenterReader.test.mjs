@@ -38,12 +38,46 @@ describe('review center reader', () => {
     ['changes-requested', ['approve', 'retract-change-request', 'reject'], true],
     ['processed', [], true],
   ])('projects %s eligibility without content', (status, actions, feedbackAllowed) => {
+    const promotion_eligibility = Object.freeze({
+      eligible: status === 'draft', artifact_id: status, digest: `sha256:${status}`, version: 3, status,
+    })
     const [row] = createReviewCenterReader({
-      artifacts: [{ artifact_id: status, digest: `sha256:${status}`, status, review: { available_actions: actions }, feedback_allowed: feedbackAllowed }],
+      artifacts: [{
+        artifact_id: status, digest: `sha256:${status}`, status, version: 3,
+        review: {
+          projected_status: status, expected_version: 3, current: true,
+          available_actions: actions, promotion_eligibility,
+        },
+        feedback_allowed: feedbackAllowed,
+      }],
       roots,
     }).readQueue()
 
-    expect(row).toMatchObject({ available_actions: actions, feedback_allowed: feedbackAllowed })
+    expect(row).toMatchObject({
+      projected_status: status, expected_version: 3, current: true,
+      available_actions: actions, feedback_allowed: feedbackAllowed, promotion_eligibility,
+    })
+    expect(row).not.toHaveProperty('content')
+  })
+
+  it('passes the complete canonical projection through Queue without loading artifact bodies', () => {
+    const promotion_eligibility = Object.freeze({
+      eligible: true, artifact_id: 'draft:one', digest: 'sha256:draft', version: 4, status: 'draft',
+    })
+    const artifact = Object.freeze({
+      artifact_id: 'draft:one', digest: 'sha256:draft', version: 4, status: 'draft',
+      review: Object.freeze({
+        projected_status: 'draft', expected_version: 4, current: false,
+        available_actions: Object.freeze(['request-changes', 'reject']), promotion_eligibility,
+      }),
+    })
+
+    const [row] = createReviewCenterReader({ artifacts: [artifact], roots }).readQueue()
+
+    expect(row).toMatchObject({
+      artifact_id: 'draft:one', artifact_digest: 'sha256:draft', projected_status: 'draft',
+      expected_version: 4, current: false, promotion_eligibility,
+    })
     expect(row).not.toHaveProperty('content')
   })
 

@@ -47,6 +47,41 @@ describe('draft promotion', () => {
   })
 
   it.each([
+    ['stale digest', {}, { expected_digest: digest(`${draft}stale`) }],
+    ['wrong version', {}, { expected_version: 2 }],
+    ['missing draft frontmatter', { initialBytes: '---\ntitle: Example\n---\nBody\n' }, {}],
+  ])('projects %s as ineligible without writes, events, or reservations', async (_name, options, expected) => {
+    const { path, promotion, journal, reservations } = harness(options)
+    const before = readFileSync(path)
+    const eligibility = await promotion.promotionEligibility('draft:one', {
+      expected_digest: expected.expected_digest ?? digest(before),
+      expected_version: expected.expected_version ?? 1,
+      expected_status: 'draft',
+    })
+
+    expect(eligibility).toMatchObject({ eligible: false, artifact_id: 'draft:one', version: 1, status: 'draft' })
+    expect(readFileSync(path)).toEqual(before)
+    expect(await journal.read()).toEqual([])
+    await expect(reservations.read('draft:one', request.request_id)).resolves.toBeNull()
+  })
+
+  it('projects an exact current Draft as eligible without claiming the promotion', async () => {
+    const { path, promotion, journal, reservations } = harness()
+    const before = readFileSync(path)
+
+    const eligibility = await promotion.promotionEligibility('draft:one', {
+      expected_digest: digest(before), expected_version: 1, expected_status: 'draft',
+    })
+
+    expect(eligibility).toEqual({
+      eligible: true, artifact_id: 'draft:one', digest: digest(before), version: 1, status: 'draft',
+    })
+    expect(readFileSync(path)).toEqual(before)
+    expect(await journal.read()).toEqual([])
+    await expect(reservations.read('draft:one', request.request_id)).resolves.toBeNull()
+  })
+
+  it.each([
     ['before-write', 'beforeWrite'],
     ['after-write-before-event', 'afterWrite'],
     ['after-event-before-complete', 'afterEvent'],

@@ -1,5 +1,11 @@
 import { badge, empty, escapeHtml } from './renderShared.js'
-import { actionsForReviewRow, contentMarkup, reviewRowKey } from './reviewCenterPresentation.js'
+import {
+  contentMarkup,
+  isReadyPreviewBinding,
+  resolveGovernanceActions,
+  reviewRowActionInput,
+  reviewRowKey,
+} from './reviewCenterPresentation.js'
 
 const tabs = Object.freeze([
   ['queue', 'Queue'], ['feedback', 'Feedback'], ['decisions', 'Decision history'],
@@ -19,13 +25,13 @@ const formatTime = row => row.updated_at ?? row.created_at ?? 'No timestamp reco
 const idSegment = value => [...String(value)].map(character => character.codePointAt(0).toString(16)).join('-')
 const actionLabels = Object.freeze({
   promote: 'Promote', approve: 'Approve', 'request-changes': 'Request changes',
-  'retract-change-request': 'Retract request', reject: 'Reject', feedback: 'Feedback',
+  'retract-change-request': 'Retract request', reject: 'Reject',
 })
 const rowDigest = row => row.artifact_digest ?? row.digest ?? ''
 const actionButton = (action, row, inline) => {
   const digest = rowDigest(row)
   const inlineKey = reviewRowKey(row)
-  const disabled = inline.rationale?.trim() ? '' : ' disabled'
+  const disabled = inline.rationale?.trim() && isReadyPreviewBinding({ queue: row, preview: inline.preview }) ? '' : ' disabled'
   return `<button id="review-action-${action}-${idSegment(row.artifact_id)}" class="review-action" data-action="review-center-action" data-review-action="${action}" data-id="${escapeHtml(row.artifact_id)}" data-digest="${escapeHtml(digest)}" data-inline-key="${escapeHtml(inlineKey)}"${disabled}>${actionLabels[action]}</button>`
 }
 const previewMarkup = (row, inline) => {
@@ -43,7 +49,8 @@ const queueContent = (row, inline) => {
   const inlineKey = reviewRowKey(row)
   return `<button class="review-content-toggle" data-action="review-center-expand" data-id="${escapeHtml(row.artifact_id)}" data-digest="${escapeHtml(digest)}" data-inline-key="${escapeHtml(inlineKey)}" aria-expanded="${expanded}">${expanded ? 'Hide knowledge content' : 'Show knowledge content'}</button>${previewMarkup(row, inline)}`
 }
-const queueActions = (row, inline) => actionsForReviewRow(row).map(action => actionButton(action, row, inline)).join('')
+const queueActions = (row, inline) => resolveGovernanceActions(reviewRowActionInput(row))
+  .map(action => actionButton(action, row, inline)).join('')
 const evidenceLabel = value => {
   const parts = String(value).split('/').filter(Boolean)
   const knowledgeIndex = parts.lastIndexOf('knowledge')
