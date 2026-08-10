@@ -1,5 +1,13 @@
 import { createReviewCenterController } from './reviewCenterController.js'
 
+const bindingKey = target => Object.freeze({
+  surface: target.dataset.surface,
+  artifactId: target.dataset.id,
+  digest: target.dataset.digest,
+  status: target.dataset.status,
+  version: target.dataset.version ? Number(target.dataset.version) : undefined,
+})
+
 export const loadReviewCenter = async ({ api, getState, setState, draw }) => {
   try {
     const reviewCenter = await api.reviewCenter()
@@ -13,20 +21,23 @@ export const loadReviewCenter = async ({ api, getState, setState, draw }) => {
 export const bindReviewCenter = ({ controller, document }) => Object.freeze({
   click: button => {
     const action = button.dataset.action
-    if (action === 'close-review-action') controller.closeDialog()
-    else if (action === 'confirm-review-action') controller.confirmAction()
-    else if (action === 'refresh-review-action') controller.refreshStale()
-    else if (action === 'review-center-tab') controller.selectTab(button.dataset.tab)
-    else if (action === 'review-center-action') {
-      if (button.dataset.reviewAction === 'open') controller.openArtifact(button, button.dataset.id)
-      else controller.openActionDialog(button, button.dataset.id, button.dataset.reviewAction)
-    } else return false
+    if (action === 'review-center-tab') controller.selectTab(button.dataset.tab)
+    else if (action === 'review-center-expand') controller.toggleQueueContent(button.dataset.id, button.dataset.digest)
+    else if (action === 'review-center-retry-preview') controller.retryQueueContent(button.dataset.id, button.dataset.digest)
+    else if (action === 'inline-review-retry') controller.retryInlineAction({ bindingKey: bindingKey(button) })
+    else if (action === 'inline-review-action' && button.dataset.reviewAction) controller.submitInlineAction({
+      surface: button.dataset.surface, artifactId: button.dataset.id, action: button.dataset.reviewAction,
+      bindingKey: bindingKey(button),
+    })
+    else return false
     return true
   },
   input: event => {
-    if (event.target.id !== 'review-action-comment') return false
-    controller.updateComment(event.target.value)
-    return true
+    if (event.target.dataset.action === 'inline-review-action') {
+      controller.updateInlineRationale(event.target.dataset.surface, event.target.dataset.id, event.target.dataset.digest, event.target.value)
+      return true
+    }
+    return false
   },
   change: event => {
     const key = ({ 'review-center-status': 'status', 'review-center-kind': 'kind', 'review-center-current': 'current' })[event.target.id]

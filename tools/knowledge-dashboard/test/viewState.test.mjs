@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  NAVIGATION_IDS, closeTopModal, createInitialState, deriveViewState, filterReleasePages,
+  NAVIGATION_IDS, artifactModal, closeTopModal, createInitialState, deriveViewState, filterReleasePages,
   isInventorySearchShortcut, needsAttention, openModal, routeFromHash, selectVisiblePage,
 } from '../static/viewState.js'
 
@@ -142,6 +142,41 @@ describe('knowledge dashboard derived state', () => {
 })
 
 describe('knowledge operations shell state', () => {
+  it('exposes a pure immutable submission-attempt constructor', async () => {
+    const viewState = await import('../static/viewState.js')
+
+    expect(viewState.freezeSubmissionAttempt).toEqual(expect.any(Function))
+    const snapshot = {
+      artifact_id: 'proposal:one', digest: 'sha256:one', version: 3,
+      review: { status: 'needs-review' },
+    }
+    const attempt = viewState.freezeSubmissionAttempt({
+      action: 'approve', rationale: '  Bounded rationale.  ', snapshot, requestId: 'request-1',
+    })
+
+    expect(attempt).toEqual({
+      action: 'approve', requestId: 'request-1',
+      binding: { artifactId: 'proposal:one', digest: 'sha256:one', status: 'needs-review', version: 3 },
+      payload: {
+        action: 'approve', actor: 'local-operator', comment: 'Bounded rationale.',
+        expected_digest: 'sha256:one', expected_status: 'needs-review', expected_version: 3,
+        request_id: 'request-1',
+      },
+    })
+    expect(Object.isFrozen(attempt)).toBe(true)
+    expect(Object.isFrozen(attempt.binding)).toBe(true)
+    expect(Object.isFrozen(attempt.payload)).toBe(true)
+  })
+
+  it('opens Inventory with an exact ready inline-review snapshot', () => {
+    const artifact = { artifact_id: 'proposal:one', digest: 'sha256:one', review: { status: 'needs-review' }, version: 3 }
+
+    expect(artifactModal({ artifact, feedbackSession: {}, triggerId: 'open-one', scrollY: 0 })).toMatchObject({
+      id: 'artifact', artifact,
+      inlineReview: { preview: { phase: 'ready', value: artifact }, rationale: '' },
+    })
+  })
+
   it('starts on Inventory with the accepted Review Center destination', () => {
     expect(NAVIGATION_IDS).toEqual(['inventory', 'review-center', 'sync', 'evaluation', 'golden', 'retrieval', 'glossary', 'activity'])
     expect(createInitialState('dark')).toMatchObject({

@@ -157,6 +157,7 @@ const retrieve = async () => {
 
 const dismissModal = () => {
   if (!state.modalStack.length) return
+  if (state.modalStack.at(-1)?.id === 'artifact' && state.modalStack.at(-1).inlineReview?.attempt) return
   goldenPlanRequestId += 1
   goldenComponentRequestId += 1
   const closing = state.modalStack.at(-1)
@@ -202,8 +203,7 @@ const handleKeydown = event => {
   if (reviewCenterBindings.keydown(event)) return
   if (event.key === 'Escape' && state.modalStack.length) {
     event.preventDefault()
-    if (state.modalStack.at(-1)?.id === 'review-action') reviewCenterController.closeDialog()
-    else dismissModal()
+    dismissModal()
     return
   }
   if (isInventorySearchShortcut(event) && !state.modalStack.length) { event.preventDefault(); focusInventorySearch() }
