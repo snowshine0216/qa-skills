@@ -163,6 +163,10 @@ describe('dashboard startup', () => {
     await loadApp(api)
     await vi.waitFor(() => expect(document.querySelector('[data-review-action="approve"]')).not.toBeNull())
 
+    const rationale = document.querySelector('[data-action="review-center-rationale"]')
+    rationale.value = 'Approve against the source evidence.'
+    rationale.dispatchEvent(new Event('input', { bubbles: true }))
+    await vi.waitFor(() => expect(document.querySelector('[data-review-action="approve"]')?.disabled).toBe(false))
     document.querySelector('[data-review-action="approve"]').click()
     await vi.waitFor(() => expect(document.querySelector('#review-action-comment')).not.toBeNull())
     const comment = document.querySelector('#review-action-comment')
@@ -242,6 +246,10 @@ describe('dashboard startup', () => {
     await loadApp(api)
 
     await vi.waitFor(() => expect(document.querySelector('[data-review-action="approve"]')).not.toBeNull())
+    const rationale = document.querySelector('[data-action="review-center-rationale"]')
+    rationale.value = 'Approve after source review.'
+    rationale.dispatchEvent(new Event('input', { bubbles: true }))
+    await vi.waitFor(() => expect(document.querySelector('[data-review-action="approve"]')?.disabled).toBe(false))
     document.querySelector('[data-review-action="approve"]').click()
     await vi.waitFor(() => expect(document.querySelector('#review-action-comment')).not.toBeNull())
     const comment = document.querySelector('#review-action-comment')

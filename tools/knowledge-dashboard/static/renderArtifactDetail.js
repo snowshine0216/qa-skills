@@ -1,9 +1,9 @@
 import { escapeHtml } from './renderShared.js'
+import { contentMarkup } from './reviewCenterPresentation.js'
 
 const TABS = Object.freeze([
   ['content', 'Knowledge content'],
   ['lineage', 'Lineage'],
-  ['review', 'Review & feedback'],
 ])
 
 const selectedTab = modal => TABS.some(([id]) => id === modal.tab) ? modal.tab : 'content'
@@ -12,7 +12,7 @@ const tabs = selected => TABS.map(([id, label]) => `<button id="artifact-tab-${i
 
 const exactContent = artifact => `<section class="exact-content">
   <div class="exact-toolbar"><strong>Exact source content</strong><code>${escapeHtml(artifact.path)}</code></div>
-  <pre>${escapeHtml(artifact.content ?? 'Binary content is not rendered.')}</pre>
+  <div class="artifact-source-content">${contentMarkup(artifact)}</div>
 </section>`
 
 const fallbackWarning = preview => preview.fallback_reason
@@ -47,7 +47,7 @@ const proposalContent = artifact => {
   </div>`
 }
 
-const contentPane = artifact => artifact.promotion_preview ? proposalContent(artifact) : exactContent(artifact)
+const contentPane = (artifact, modal) => `${artifact.promotion_preview ? proposalContent(artifact) : exactContent(artifact)}${reviewPane(artifact, modal)}`
 
 const lineagePane = artifact => `<dl class="lineage"><div><dt>Artifact ID</dt><dd><code>${escapeHtml(artifact.artifact_id)}</code></dd></div><div><dt>Digest</dt><dd><code>${escapeHtml(artifact.digest)}</code></dd></div><div><dt>Repository path</dt><dd><code>${escapeHtml(artifact.path)}</code></dd></div></dl><div class="reference-list">${(artifact.references ?? []).map(reference => `<button id="reference-${escapeHtml(reference.reference_id.replace(':', '-'))}" data-action="open-reference" data-id="${escapeHtml(reference.reference_id)}"><span>Open exact reference</span><code>${escapeHtml(reference.label)}</code></button>`).join('')}</div>`
 
@@ -86,7 +86,7 @@ const reviewPane = (artifact, modal) => {
 export const renderArtifactDetail = modal => {
   const artifact = modal.artifact
   const selected = selectedTab(modal)
-  const panes = { content: contentPane, lineage: lineagePane, review: item => reviewPane(item, modal) }
+  const panes = { content: item => contentPane(item, modal), lineage: lineagePane }
   const system = artifact.category === 'system'
   return `<div class="modal-layer" data-modal-layer><section class="dialog artifact-dialog" role="dialog" aria-modal="true" aria-labelledby="artifact-heading"><header class="dialog-header"><div><p class="eyebrow">${system ? 'READ-ONLY SYSTEM FILE' : 'KNOWLEDGE ARTIFACT'}</p><h2 id="artifact-heading">${escapeHtml(artifact.title)}</h2><p>${escapeHtml(artifact.source)} · ${escapeHtml(artifact.review?.status ?? artifact.status)}</p></div><button id="modal-close" data-action="close-modal" aria-label="Close artifact details">Close</button></header><nav class="dialog-tabs" role="tablist" aria-label="Artifact details">${tabs(selected)}</nav><div id="artifact-tabpanel" class="dialog-body" role="tabpanel" aria-labelledby="artifact-tab-${selected}">${panes[selected](artifact)}</div></section></div>`
 }

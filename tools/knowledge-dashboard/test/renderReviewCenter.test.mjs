@@ -7,7 +7,8 @@ const state = {
     queue: [{
       artifact_id: 'proposal:<one>', artifact_digest: 'sha256:abc', title: 'Source <proposal>', kind: 'staging-proposal',
       source_path: 'knowledge/staging/source.md', visible_status: 'Needs review', reason: 'Confirm <evidence>',
-      evidence: { artifact_path: '/repo/knowledge/staging/source.md', feedback_path: '/state/feedback/events.jsonl' }, current: true,
+      evidence: { artifact_path: '/repo/knowledge/staging/source.md', feedback_path: '/state/feedback/events.jsonl' },
+      available_actions: ['approve', 'request-changes', 'reject'], feedback_allowed: true, current: true,
     }],
     feedback: [{ event_id: 'feedback-1', artifact_id: 'proposal:<one>', title: 'Source <proposal>', visible_status: 'Needs review', comment: 'Add <source>', source_path: 'knowledge/staging/source.md', current: true }],
     decisions: [{ event_id: 'decision-1', artifact_id: 'proposal:<one>', title: 'Source <proposal>', visible_status: 'Changes requested', reason: 'Clarify <scope>', source_path: 'knowledge/staging/source.md', current: true }],
@@ -78,8 +79,44 @@ describe('Review Center rendering', () => {
     expect(html).not.toContain('Source <proposal>')
   })
 
+  it('renders six queue cells with inline content and no Open action', () => {
+    const key = 'proposal:<one>\u0000sha256:abc'
+    const html = reviewCenter({
+      ...state,
+      reviewCenter: { ...state.reviewCenter, queue: [{
+        ...state.reviewCenter.queue[0],
+        available_actions: ['approve', 'request-changes', 'reject'], feedback_allowed: true,
+      }] },
+      reviewCenterView: {
+        ...state.reviewCenterView,
+        inlineByKey: {
+          [key]: {
+            rationale: '',
+            preview: {
+              phase: 'ready',
+              value: {
+                rendered_format: 'markdown', rendered_content: '<h2>Safe preview</h2>', rendered_notice: null,
+              },
+            },
+          },
+        },
+      },
+    })
+
+    expect(['File name', 'Status', 'Knowledge content', 'Artifact path', 'Timestamp', 'Action & rationale']
+      .every(label => html.includes(`data-label="${label}"`))).toBe(true)
+    expect(html).toContain('<h2>Safe preview</h2>')
+    expect(html).toContain('data-action="review-center-expand" data-id="proposal:&lt;one&gt;" data-digest="sha256:abc"')
+    expect(html).toContain('data-action="review-center-rationale" data-id="proposal:&lt;one&gt;" data-digest="sha256:abc"')
+    expect(html).toContain('data-review-action="approve" data-id="proposal:&lt;one&gt;" data-digest="sha256:abc" data-inline-key="proposal:&lt;one&gt;\u0000sha256:abc" disabled')
+    expect(html).not.toContain('data-review-action="open"')
+  })
+
   it('renders all four governance paths for a Draft row', () => {
-    const html = reviewCenter({ ...state, reviewCenter: { ...state.reviewCenter, queue: [{ ...state.reviewCenter.queue[0], visible_status: 'Draft' }] } })
+    const html = reviewCenter({ ...state, reviewCenter: { ...state.reviewCenter, queue: [{
+      ...state.reviewCenter.queue[0], visible_status: 'Draft',
+      available_actions: ['request-changes', 'reject'], feedback_allowed: true,
+    }] } })
     expect(['promote', 'request-changes', 'reject', 'feedback'].every(action => html.includes(`data-review-action="${action}"`))).toBe(true)
   })
 
