@@ -23,12 +23,12 @@ const REASONS = Object.freeze(['provider_did_not_report', 'adapter_unavailable',
 const SOURCES = Object.freeze(['provider_usage', 'adapter_measurement', 'unavailable'])
 const text = (value) => typeof value === 'string' && value.length > 0
 const hash = (value) => /^[a-f0-9]{64}$/.test(value ?? '')
-const milliseconds = (value) => Number.isSafeInteger(value) && value >= 0
+const nonNegativeSafeInteger = (value) => Number.isSafeInteger(value) && value >= 0
 const timestamp = (value) => text(value) && !Number.isNaN(Date.parse(value))
 const fail = (code) => { throw new Error(code) }
 
 const validToken = (token) => hasExactKeys(token, TOKEN_VALUE_KEYS) && SOURCES.includes(token.source) &&
-  (milliseconds(token.value) ? token.reason === null && ['provider_usage', 'adapter_measurement'].includes(token.source) :
+  (nonNegativeSafeInteger(token.value) ? token.reason === null && ['provider_usage', 'adapter_measurement'].includes(token.source) :
     token.value === null && REASONS.includes(token.reason) && token.source === 'unavailable')
 const validReceipt = (receipt) => hasExactKeys(receipt, RECEIPT_KEYS) && receipt.schemaVersion === OBSERVATION_DISPATCH_RECEIPT_SCHEMA_ID &&
   [receipt.manifestHash, receipt.resultHash, receipt.issueFingerprint].every(hash) &&
@@ -36,7 +36,7 @@ const validReceipt = (receipt) => hasExactKeys(receipt, RECEIPT_KEYS) && receipt
   (receipt.retryOfAttemptId === null || text(receipt.retryOfAttemptId)) && Number.isSafeInteger(receipt.lifecycleGeneration) && receipt.lifecycleGeneration > 0 &&
   isAbsolute(receipt.resultPath) && OBSERVATION_TERMINAL_DISPOSITIONS.includes(receipt.terminalDisposition) &&
   ['completed', 'timeout', 'failed'].includes(receipt.attemptStatus) &&
-  timestamp(receipt.startedAt) && timestamp(receipt.endedAt) && hasExactKeys(receipt.timing, TIMING_KEYS) && Object.values(receipt.timing).every(milliseconds) &&
+  timestamp(receipt.startedAt) && timestamp(receipt.endedAt) && hasExactKeys(receipt.timing, TIMING_KEYS) && Object.values(receipt.timing).every(nonNegativeSafeInteger) &&
   hasExactKeys(receipt.timingEvidence, TIMING_EVIDENCE_KEYS) && receipt.timingEvidence.executionSource === 'bound_timestamps' &&
   receipt.timingEvidence.queuedSource === 'adapter_measurement' && receipt.timingEvidence.resumeSource === 'adapter_measurement' &&
   text(receipt.rateCardVersion) && receipt.rateUnit === 'per_1000000_tokens' && hasExactKeys(receipt.tokenSemantics, TOKEN_SEMANTICS_KEYS) &&

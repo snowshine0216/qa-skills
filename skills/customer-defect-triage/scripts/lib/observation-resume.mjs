@@ -68,7 +68,6 @@ const stateFor = (status, triple, attempt, receipts, reason) => deepFreeze({
 const writeStreams = async (records, writers, completed = {}) => {
   if (!hasExactKeys(writers, STREAMS) || STREAMS.some((stream) => typeof writers[stream] !== 'function')) return { receipts: completed, reason: 'INVALID_RESUME_WRITERS' }
   const receipts = { ...completed }
-  const originals = {}
   for (const stream of STREAMS) {
     if (receipts[stream]) continue
     try {
@@ -76,11 +75,9 @@ const writeStreams = async (records, writers, completed = {}) => {
       const receipt = snapshot(rawReceipt)
       if (!receiptMatches(receipt, stream, records[stream])) return { receipts, reason: 'INVALID_STREAM_RECEIPT' }
       receipts[stream] = receipt
-      originals[stream] = rawReceipt
     } catch { return { receipts, reason: `PARTIAL_WRITE:${stream}` } }
   }
-  const unchanged = Object.entries(originals).every(([stream, receipt]) => canonicalJson(receipt) === canonicalJson(receipts[stream]))
-  return unchanged && validReceiptMap(receipts, records) && hasExactKeys(receipts, STREAMS) ? { receipts, reason: null } : { receipts, reason: 'INVALID_STREAM_RECEIPT' }
+  return validReceiptMap(receipts, records) && hasExactKeys(receipts, STREAMS) ? { receipts, reason: null } : { receipts, reason: 'INVALID_STREAM_RECEIPT' }
 }
 
 const retryAllowed = (previous, attempt) => previous.status === 'retryable_incomplete' && previous.reason === 'TERMINAL_ATTEMPT_RETRYABLE' &&
@@ -108,6 +105,7 @@ export const resumeObservationExtraction = async (manifestPath, resultPath, deps
   if (previous !== null && (!validState(previous) || sameTriple(previous, triple) && !validState(previous, records))) return failure('INVALID_RESUME_STATE')
   if (previous && sameTriple(previous, triple) && !await persistedReceiptsMatch(previous.receipts, records, deps.receiptReaders)) return failure('INVALID_PERSISTED_RECEIPT')
   if (previous?.status === 'completed' && sameTriple(previous, triple)) return deepFreeze(previous)
+  if (attempt.retryOfAttemptId !== null && (!previous || !retryAllowed(previous, attempt))) return failure('RESUME_CONFLICT')
   if (previous && !sameTriple(previous, triple) && !retryAllowed(previous, attempt)) return failure('RESUME_CONFLICT')
   if (attempt.status !== 'completed') return stateFor('retryable_incomplete', triple, attempt, deepFreeze({}), 'TERMINAL_ATTEMPT_RETRYABLE')
   const written = await writeStreams(records, deps.writers, sameTriple(previous ?? triple, triple) ? previous?.receipts : {})

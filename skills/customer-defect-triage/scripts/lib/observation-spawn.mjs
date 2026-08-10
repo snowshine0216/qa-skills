@@ -25,6 +25,7 @@ export const validateObservationSpawnManifest = (manifest) => {
     manifest.status === 'awaiting_outer_orchestrator' && commit(manifest.codeRevision) &&
     ['runId', 'modelCallId', 'issueKey', 'sanitizedInputRef', 'promptId', 'prompt', 'outputSchemaId', 'requestedProvider', 'requestedModel', 'requestedReasoning'].every((key) => text(manifest[key])) &&
     [manifest.issueFingerprint, manifest.sanitizedInputHash, manifest.promptHash, manifest.outputSchemaHash, manifest.versionBundleId].every(hash) &&
+    prompt.sanitizedInput.issueKey === manifest.issueKey &&
     manifest.sanitizedInputHash === sha256(canonicalJson(prompt.sanitizedInput)) && Array.isArray(manifest.evidenceIds) && canonicalJson(manifest.evidenceIds) === canonicalJson(evidenceIds) &&
     manifest.outputSchemaId === OBSERVATION_RESULT_SCHEMA_ID && manifest.outputSchemaHash === OBSERVATION_RESULT_SCHEMA_HASH &&
     Number.isSafeInteger(manifest.lifecycleGeneration) && manifest.lifecycleGeneration > 0 && isAbsolute(manifest.resultPath) &&

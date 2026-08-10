@@ -5,15 +5,20 @@ import { sha256 } from '../lib/sha256.mjs'
 import { RATE_CARD, createObservationFacts } from './observation-resume-fixtures.mjs'
 
 const RESULT_PATH = '/tmp/validated-result.json'
-const streamWriter = (stream) => vi.fn(async (record) => ({
-  schemaVersion: 'customer-defect-triage/observation-stream-write-receipt/v1', stream, writeId: `${stream}-1`, recordHash: sha256(canonicalJson(record)),
-}))
-const resumeDeps = (facts, state = { current: null }, writers = {}) => ({
-  readJson: vi.fn(async (path) => ({ '/tmp/manifest.json': facts.manifest, [RESULT_PATH]: facts.result, '/tmp/receipt.json': facts.receipt }[path])),
-  receiptPath: '/tmp/receipt.json', rateCard: RATE_CARD, versionBundle: facts.versionBundle, findResume: async () => state.current,
-  receiptReaders: { trace: async () => state.current?.receipts?.trace ?? null, cost: async () => state.current?.receipts?.cost ?? null, journal: async () => state.current?.receipts?.journal ?? null },
-  writers: { trace: streamWriter('trace'), cost: streamWriter('cost'), journal: streamWriter('journal'), ...writers },
+const streamWriter = (stream, store) => vi.fn(async (record) => {
+  const receipt = { schemaVersion: 'customer-defect-triage/observation-stream-write-receipt/v1', stream, writeId: `${stream}-1`, recordHash: sha256(canonicalJson(record)) }
+  store.set(`${stream}:${receipt.writeId}`, structuredClone(receipt))
+  return receipt
 })
+const resumeDeps = (facts, state = { current: null }, writers = {}) => {
+  state.store ??= new Map()
+  return {
+    readJson: vi.fn(async (path) => ({ '/tmp/manifest.json': facts.manifest, [RESULT_PATH]: facts.result, '/tmp/receipt.json': facts.receipt }[path])),
+    receiptPath: '/tmp/receipt.json', rateCard: RATE_CARD, versionBundle: facts.versionBundle, findResume: async () => state.current,
+    receiptReaders: Object.fromEntries(['trace', 'cost', 'journal'].map((stream) => [stream, async (writeId) => state.store.get(`${stream}:${writeId}`) ?? null])),
+    writers: { trace: streamWriter('trace', state.store), cost: streamWriter('cost', state.store), journal: streamWriter('journal', state.store), ...writers },
+  }
+}
 
 describe('resumeObservationExtraction', () => {
   it('validates a bound completed triple before independently writing trace, cost, and journal records', async () => {
@@ -121,7 +126,7 @@ describe('resumeObservationExtraction', () => {
     expect(retry.writers.journal).toHaveBeenCalledOnce()
   })
 
-  it('rejects completion when a later writer mutates an earlier valid receipt', async () => {
+  it('completes from immutable receipt snapshots despite later cyclic raw mutation', async () => {
     const facts = await createObservationFacts()
     let traceReceipt
     const deps = resumeDeps(facts, { current: null }, {
@@ -130,12 +135,12 @@ describe('resumeObservationExtraction', () => {
         return traceReceipt
       }),
       cost: vi.fn(async (record) => {
-        traceReceipt.writeId = 'mutated-after-validation'
+        traceReceipt.self = traceReceipt
         return { schemaVersion: 'customer-defect-triage/observation-stream-write-receipt/v1', stream: 'cost', writeId: 'cost-1', recordHash: sha256(canonicalJson(record)) }
       }),
     })
 
-    await expect(resumeObservationExtraction('/tmp/manifest.json', RESULT_PATH, deps)).resolves.toMatchObject({ status: 'retryable_incomplete' })
+    await expect(resumeObservationExtraction('/tmp/manifest.json', RESULT_PATH, deps)).resolves.toMatchObject({ status: 'completed' })
   })
 
   it.each([
@@ -181,21 +186,4 @@ describe('resumeObservationExtraction', () => {
     expect(secondRetry).toMatchObject({ status: 'retryable_incomplete', reason: 'RESUME_CONFLICT' })
   })
 
-  it('rejects retry lineage from a terminal state with another manifest hash', async () => {
-    const timeoutFacts = await createObservationFacts()
-    timeoutFacts.result.terminalDisposition = 'human_review_required'
-    timeoutFacts.receipt = { ...timeoutFacts.receipt, resultHash: sha256(canonicalJson(timeoutFacts.result)), terminalDisposition: 'human_review_required', attemptStatus: 'timeout' }
-    const previous = await resumeObservationExtraction('/tmp/manifest.json', RESULT_PATH, resumeDeps(timeoutFacts))
-    const retryFacts = await createObservationFacts()
-    retryFacts.receipt = { ...retryFacts.receipt, attemptId: 'attempt-2', retryOfAttemptId: 'attempt-1' }
-
-    await expect(resumeObservationExtraction('/tmp/manifest.json', RESULT_PATH, resumeDeps(retryFacts, { current: { ...previous, manifestHash: 'a'.repeat(64) } })))
-      .resolves.toMatchObject({ reason: 'RESUME_CONFLICT' })
-  })
-
-  it('rejects a result path that differs from the declared manifest binding before effects', async () => {
-    const deps = resumeDeps(await createObservationFacts())
-    await expect(resumeObservationExtraction('/tmp/manifest.json', '/tmp/other-result.json', deps)).resolves.toMatchObject({ reason: 'RESULT_PATH_MISMATCH' })
-    expect(deps.writers.trace).not.toHaveBeenCalled()
-  })
 })

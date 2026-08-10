@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import { OBSERVATION_SPAWN_MANIFEST_KEYS, validateObservationSpawnManifest, writeObservationSpawnManifest } from '../lib/observation-spawn.mjs'
 import { OBSERVATION_PROMPT_TEMPLATE } from '../lib/observation-prompt.mjs'
+import { buildObservationPrompt } from '../lib/observation-prompt.mjs'
 import { OBSERVATION_RESULT_SCHEMA_HASH } from '../lib/observation-schema.mjs'
 import { sha256 } from '../lib/sha256.mjs'
 import { OBSERVATION_INPUT as INPUT, createObservationBundle } from './observation-spawn-fixtures.mjs'
@@ -22,6 +23,14 @@ describe('writeObservationSpawnManifest', () => {
 
     expect(manifest.evidenceIds).toEqual(['comment-1'])
     expect(() => validateObservationSpawnManifest({ ...manifest, promptHash: 'a'.repeat(64) })).toThrow('INVALID_OBSERVATION_SPAWN_MANIFEST')
+  })
+
+  it('rejects a canonical prompt payload whose issue differs from its manifest', async () => {
+    const manifest = await writeObservationSpawnManifest(INPUT, createObservationBundle(), '/tmp/manifest.json', { writeExclusiveJson: async () => undefined })
+    const prompt = buildObservationPrompt({ ...INPUT.sanitizedInput, issueKey: 'BCDA-10701' })
+
+    expect(() => validateObservationSpawnManifest({ ...manifest, promptId: prompt.id, prompt: prompt.prompt, promptHash: prompt.promptHash,
+      sanitizedInputHash: sha256(JSON.stringify(prompt.sanitizedInput)), evidenceIds: ['comment-1'] })).toThrow('INVALID_OBSERVATION_SPAWN_MANIFEST')
   })
 
   it('creates an immutable deterministic version bundle with the fixed token limits', () => {
