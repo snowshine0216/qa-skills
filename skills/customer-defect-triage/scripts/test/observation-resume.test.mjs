@@ -126,6 +126,7 @@ describe('resumeObservationExtraction', () => {
     expect(retry.writers.journal).toHaveBeenCalledOnce()
   })
 
+
   it('completes from immutable receipt snapshots despite later cyclic raw mutation', async () => {
     const facts = await createObservationFacts()
     let traceReceipt

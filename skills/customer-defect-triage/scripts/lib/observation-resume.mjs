@@ -83,6 +83,8 @@ const writeStreams = async (records, writers, completed = {}) => {
 const retryAllowed = (previous, attempt) => previous.status === 'retryable_incomplete' && previous.reason === 'TERMINAL_ATTEMPT_RETRYABLE' &&
   previous.manifestHash === attempt.manifestHash && previous.retryOfAttemptId === null && Object.keys(previous.receipts).length === 0 && previous.attemptId !== attempt.attemptId &&
   attempt.retryOfAttemptId === previous.attemptId
+const sameAttemptRecovery = (previous, triple, attempt) => previous && sameTriple(previous, triple) &&
+  previous.attemptId === attempt.attemptId && previous.retryOfAttemptId === attempt.retryOfAttemptId
 
 export const resumeObservationExtraction = async (manifestPath, resultPath, deps = {}) => {
   if (!isAbsolute(manifestPath) || !isAbsolute(resultPath) || !isAbsolute(deps.receiptPath)) return failure('INVALID_RESUME_PATH')
@@ -105,7 +107,7 @@ export const resumeObservationExtraction = async (manifestPath, resultPath, deps
   if (previous !== null && (!validState(previous) || sameTriple(previous, triple) && !validState(previous, records))) return failure('INVALID_RESUME_STATE')
   if (previous && sameTriple(previous, triple) && !await persistedReceiptsMatch(previous.receipts, records, deps.receiptReaders)) return failure('INVALID_PERSISTED_RECEIPT')
   if (previous?.status === 'completed' && sameTriple(previous, triple)) return deepFreeze(previous)
-  if (attempt.retryOfAttemptId !== null && (!previous || !retryAllowed(previous, attempt))) return failure('RESUME_CONFLICT')
+  if (attempt.retryOfAttemptId !== null && !sameAttemptRecovery(previous, triple, attempt) && (!previous || !retryAllowed(previous, attempt))) return failure('RESUME_CONFLICT')
   if (previous && !sameTriple(previous, triple) && !retryAllowed(previous, attempt)) return failure('RESUME_CONFLICT')
   if (attempt.status !== 'completed') return stateFor('retryable_incomplete', triple, attempt, deepFreeze({}), 'TERMINAL_ATTEMPT_RETRYABLE')
   const written = await writeStreams(records, deps.writers, sameTriple(previous ?? triple, triple) ? previous?.receipts : {})
