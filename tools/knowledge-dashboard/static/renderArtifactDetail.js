@@ -1,5 +1,10 @@
 import { escapeHtml } from './renderShared.js'
-import { artifactActionInput, contentMarkup, resolveGovernanceActions } from './reviewCenterPresentation.js'
+import {
+  artifactActionInput,
+  contentMarkup,
+  isReadyPreviewBinding,
+  resolveGovernanceActions,
+} from './reviewCenterPresentation.js'
 
 const TABS = Object.freeze([
   ['content', 'Knowledge content'],
@@ -47,25 +52,27 @@ const proposalContent = artifact => {
   </div>`
 }
 
-const contentPane = (artifact, modal) => `${artifact.promotion_preview ? proposalContent(artifact) : exactContent(artifact)}${reviewPane(artifact, modal)}`
+const contentPane = (artifact, modal) => `${artifact.promotion_preview ? proposalContent(artifact) : exactContent(artifact)}${reviewPane(artifact, modal.inlineReview ?? {})}`
 
 const lineagePane = artifact => `<dl class="lineage"><div><dt>Artifact ID</dt><dd><code>${escapeHtml(artifact.artifact_id)}</code></dd></div><div><dt>Digest</dt><dd><code>${escapeHtml(artifact.digest)}</code></dd></div><div><dt>Repository path</dt><dd><code>${escapeHtml(artifact.path)}</code></dd></div></dl><div class="reference-list">${(artifact.references ?? []).map(reference => `<button id="reference-${escapeHtml(reference.reference_id.replace(':', '-'))}" data-action="open-reference" data-id="${escapeHtml(reference.reference_id)}"><span>Open exact reference</span><code>${escapeHtml(reference.label)}</code></button>`).join('')}</div>`
 
 const actionMetadata = Object.freeze({
-  promote: ['promote', 'Promote', 'primary'],
-  approve: ['approve', 'Approve', ''],
-  'request-changes': ['request-changes', 'Request changes', ''],
-  'retract-change-request': ['retract', 'Retract request', ''],
-  reject: ['reject', 'Reject', ''],
+  promote: ['promote', 'Promote', 'positive'],
+  approve: ['approve', 'Approve', 'positive'],
+  'request-changes': ['request-changes', 'Request changes', 'warning'],
+  'retract-change-request': ['retract', 'Retract request', 'warning'],
+  reject: ['reject', 'Reject', 'destructive'],
 })
 
-const governanceButton = (artifact, action) => {
-  const [id, label, className] = actionMetadata[action]
-  const css = className ? ` class="${className}"` : ''
-  return `<button id="artifact-${id}-${escapeHtml(artifact.artifact_id.replaceAll(':', '-'))}"${css} data-action="review-center-action" data-review-action="${action}" data-id="${escapeHtml(artifact.artifact_id)}">${label}</button>`
+const messageText = message => typeof message === 'string' ? message : message?.text ?? message?.message ?? ''
+const bindingAttributes = artifact => `data-id="${escapeHtml(artifact.artifact_id)}" data-digest="${escapeHtml(artifact.digest)}" data-status="${escapeHtml(artifact.review?.projected_status)}" data-version="${escapeHtml(artifact.review?.expected_version)}" data-surface="inventory"`
+
+const governanceButton = (artifact, action, disabled) => {
+  const [id, label, tone] = actionMetadata[action]
+  return `<button id="artifact-${id}-${escapeHtml(artifact.artifact_id.replaceAll(':', '-'))}" class="review-action review-action--${tone}" data-action="inline-review-action" data-review-action="${action}" ${bindingAttributes(artifact)}${disabled ? ' disabled' : ''}>${label}</button>`
 }
 
-const governanceCopy = (artifact, modal) => {
+const governanceCopy = artifact => {
   const actions = resolveGovernanceActions(artifactActionInput(artifact))
   if (!actions.length) {
     if (artifact.review?.status === 'approved') return '<p><strong>Approved.</strong> This digest-bound decision is queued for the separate apply workflow. No knowledge file was published or changed by this review.</p>'
@@ -73,14 +80,21 @@ const governanceCopy = (artifact, modal) => {
     return ''
   }
   return `<p>Review this digest directly. Approval queues a decision for the separate apply workflow; rejection preserves source evidence and removes the candidate from retrieval.</p>
-    ${artifact.review.active_change_request ? `<aside class="active-request"><strong>Changes requested</strong><p>${escapeHtml(artifact.review.active_change_request.reason)}</p></aside>` : ''}
-    ${modal.reviewMode === 'request' ? `<label class="review-request"><span>Required change request</span><textarea id="change-request-reason" aria-invalid="${Boolean(modal.reviewError)}" placeholder="Describe the reusable correction that is required">${escapeHtml(modal.reviewReason ?? '')}</textarea>${modal.reviewError ? `<span class="field-error" role="alert">${escapeHtml(modal.reviewError)}</span>` : '<small>This note is recorded in Activity and can be retracted later.</small>'}</label>` : ''}
-    <div class="review-action-bar">${actions.map(action => governanceButton(artifact, action)).join('')}</div>`
+    ${artifact.review.active_change_request ? `<aside class="active-request"><strong>Changes requested</strong><p>${escapeHtml(artifact.review.active_change_request.reason)}</p></aside>` : ''}`
 }
 
-const reviewPane = (artifact, modal) => {
-  const governance = governanceCopy(artifact, modal)
-  return governance ? `<div class="review-feedback-layout"><section class="artifact-governance" aria-labelledby="artifact-governance-heading"><h3 id="artifact-governance-heading">Governance review</h3>${governance}</section></div>` : ''
+const reviewPane = (artifact, inline) => {
+  const actions = resolveGovernanceActions(artifactActionInput(artifact))
+  const governance = governanceCopy(artifact)
+  if (!actions.length) return governance ? `<section class="artifact-governance" aria-labelledby="artifact-governance-heading"><h3 id="artifact-governance-heading">Governance review</h3>${governance}</section>` : ''
+  const ready = isReadyPreviewBinding({ queue: artifactActionInput(artifact), preview: inline.preview })
+  const disabled = !ready || !inline.rationale?.trim() || Boolean(inline.attempt)
+  return `<section class="artifact-governance inline-review" aria-labelledby="artifact-governance-heading">
+    <h3 id="artifact-governance-heading">Governance review</h3>${governance}
+    <label class="review-request"><span>Update rationale</span><textarea id="inventory-review-rationale" data-action="inline-review-action" ${bindingAttributes(artifact)} placeholder="Explain this digest-bound decision">${escapeHtml(inline.rationale ?? '')}</textarea></label>
+    <div class="review-action-bar">${actions.map(action => governanceButton(artifact, action, disabled)).join('')}</div>
+    <p class="action-result" role="status" aria-live="polite">${escapeHtml(messageText(inline.message))}</p>
+  </section>`
 }
 
 export const renderArtifactDetail = modal => {

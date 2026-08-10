@@ -20,11 +20,31 @@ const state = {
   },
   reviewCenterView: { tab: 'queue', filters: { status: 'all', kind: 'all', current: 'all' } },
 }
-const rejectedDialogs = Object.freeze([
-  ['promote', 'Published', 'Promotion status is stale'], ['approve', 'Needs process', 'Artifact status is stale'],
-  ['request-changes', 'Changes requested', 'Review state changed'], ['reject', 'Rejected', 'Artifact digest is stale'],
-  ['feedback', 'Status unchanged', 'Artifact digest is stale'],
-])
+const queueState = (phase, rationale, overrides = {}) => {
+  const row = { ...state.reviewCenter.queue[0], ...(overrides.row ?? {}) }
+  const readyValue = {
+    artifact_id: row.artifact_id,
+    digest: row.artifact_digest,
+    version: row.expected_version,
+    review: { status: row.projected_status },
+    rendered_format: 'text',
+    content: 'Exact returned source content',
+  }
+  const value = phase === 'digest-mismatch' ? { ...readyValue, digest: 'sha256:changed' } : readyValue
+  const preview = phase === 'collapsed' ? { phase: 'collapsed' }
+    : phase === 'loading' ? { phase: 'loading' }
+      : phase === 'error' ? { phase: 'error', error: 'Preview unavailable' }
+        : { phase: 'ready', value }
+  const key = `${row.artifact_id}\u0000${row.artifact_digest}`
+  return {
+    ...state,
+    reviewCenter: { ...state.reviewCenter, queue: [row] },
+    reviewCenterView: {
+      ...state.reviewCenterView,
+      inlineByKey: { [key]: { preview, rationale, ...(overrides.inline ?? {}) } },
+    },
+  }
+}
 
 describe('Review Center rendering', () => {
   it.each([
@@ -115,8 +135,8 @@ describe('Review Center rendering', () => {
     expect(html).toContain('<h2>Safe preview</h2>')
     expect(html).toContain('class="inline-preview-content markdown-preview"')
     expect(html).toContain('data-action="review-center-expand" data-id="proposal:&lt;one&gt;" data-digest="sha256:abc"')
-    expect(html).toContain('data-action="review-center-rationale" data-id="proposal:&lt;one&gt;" data-digest="sha256:abc"')
-    expect(html).toContain('data-review-action="approve" data-id="proposal:&lt;one&gt;" data-digest="sha256:abc" data-inline-key="proposal:&lt;one&gt;\u0000sha256:abc" disabled')
+    expect(html).toContain('data-action="inline-review-action" data-id="proposal:&lt;one&gt;" data-digest="sha256:abc"')
+    expect(html).toMatch(/data-review-action="approve"[^>]*data-id="proposal:&lt;one&gt;"[^>]*data-digest="sha256:abc"[^>]*data-inline-key="proposal:&lt;one&gt;\u0000sha256:abc" disabled/)
     expect(html).not.toContain('data-review-action="feedback"')
     expect(html).not.toContain('data-review-action="open"')
   })
@@ -159,6 +179,39 @@ describe('Review Center rendering', () => {
     const approve = html.match(/<button[^>]+data-review-action="approve"[^>]*>/)?.[0]
     expect(approve).toBeDefined()
     expect(approve?.includes(' disabled')).toBe(disabled)
+  })
+
+  it.each(['collapsed', 'loading', 'error', 'digest-mismatch'])('disables Queue actions while preview is %s', phase => {
+    const html = reviewCenter(queueState(phase, 'Typed rationale'))
+
+    expect(html.match(/data-review-action="approve"[^>]* disabled/)).toBeTruthy()
+  })
+
+  it('enables only projected Queue actions beside an exact matching snapshot', () => {
+    const html = reviewCenter(queueState('ready', 'Typed rationale', {
+      row: { available_actions: ['approve', 'reject', 'feedback', 'open'] },
+    }))
+
+    expect(html).toContain('Exact returned source content')
+    expect(html.indexOf('Exact returned source content')).toBeLessThan(html.indexOf('Update rationale'))
+    expect(html.indexOf('Update rationale')).toBeLessThan(html.indexOf('data-review-action="approve"'))
+    expect(html.match(/data-review-action="approve"[^>]* disabled/)).toBeNull()
+    expect(html.match(/data-review-action="reject"[^>]* disabled/)).toBeNull()
+    expect(html).not.toContain('data-review-action="request-changes"')
+    expect(html).not.toContain('data-review-action="feedback"')
+    expect(html).not.toContain('data-review-action="open"')
+    expect(html).toContain('data-action="inline-review-action"')
+    expect(html).toContain('data-surface="queue"')
+    expect(html).toContain('data-status="needs-review"')
+    expect(html).toContain('data-version="3"')
+    expect(html.match(/role="status"/g)).toHaveLength(1)
+  })
+
+  it('locks every Queue action while a submission attempt exists', () => {
+    const html = reviewCenter(queueState('ready', 'Typed rationale', { inline: { attempt: { action: 'approve' } } }))
+
+    expect(html.match(/data-review-action="approve"[^>]* disabled/)).toBeTruthy()
+    expect(html.match(/data-review-action="reject"[^>]* disabled/)).toBeTruthy()
   })
 
   it('renders only the three canonical governance paths for an eligible Draft row', () => {
@@ -218,55 +271,30 @@ describe('Review Center rendering', () => {
     expect(html).not.toContain('> /private/var/folders/fixture/knowledge/staging/source.md</code>')
   })
 
-  it('uses one action status region and locks every action control while submitting', () => {
+  it('does not render the removed review-action confirmation modal', () => {
     const html = renderModal({ modalStack: [{
       id: 'review-action', action: 'approve', artifact: { artifact_id: 'proposal:one', digest: 'sha256:one', title: 'Proposal one' },
       resulting_status: 'Needs process', comment: 'Ready to submit.', error: 'Artifact status is stale', submitting: true,
     }] })
 
-    expect(html.match(/role="status"/g)).toHaveLength(1)
-    expect(html).not.toContain('role="alert"')
-    expect(html).toContain('Artifact status is stale')
-    expect(html).toContain('id="review-action-comment" aria-invalid="true" aria-describedby="review-action-message" disabled')
-    expect(html).toContain('data-action="close-review-action" aria-label="Close confirmation" disabled')
-    expect(html).toContain('data-action="close-review-action" disabled')
-    expect(html).toContain('data-action="confirm-review-action" disabled')
+    expect(html).toBe('')
   })
 
-  it.each(rejectedDialogs)('renders the retained %s error through one owned status region', (action, resultingStatus, error) => {
-    const html = renderModal({ modalStack: [{
-      id: 'review-action', action, artifact: { artifact_id: 'proposal:one', digest: 'sha256:one', title: 'Proposal one' },
-      resulting_status: resultingStatus, comment: 'Evidence remains valid after recheck.', error, submitting: false,
-    }] })
-
-    expect(html.match(/role="status"/g)).toHaveLength(1)
-    expect(html).not.toContain('role="alert"')
-    expect(html).toContain(`CONFIRM ${action}`)
-    expect(html).toContain(`Result: ${resultingStatus}`)
-    expect(html).toContain('Evidence remains valid after recheck.')
-    expect(html).toContain(error)
-  })
-
-  it('leads review-action dialogs with filenames and wraps semantic metadata below', () => {
-    const html = renderModal({ modalStack: [{
-      id: 'review-action', action: 'approve',
-      artifact: {
-        artifact_id: 'proposal:<stable>', file_name: '2dad<script>.json', title: 'Semantic <title>',
-        source: 'Repository <source>', source_path: 'staging/<team-a>/2dad<script>.json', path: 'staging/fallback.json',
-        digest: 'sha256:<digest>', review: { status: 'needs-review' },
+  it('continues to render unrelated artifact and help dialogs', () => {
+    const artifactHtml = renderModal({ modalStack: [{
+      id: 'artifact', tab: 'lineage', artifact: {
+        artifact_id: 'article:one', digest: 'sha256:one', title: 'Article one', source: 'Repository',
+        status: 'processed', category: 'domain', path: 'knowledge/domain/one.md', references: [],
       },
-      resulting_status: 'Needs process', comment: 'Ready to submit.', submitting: false,
     }] })
+    const helpHtml = renderModal({
+      summary: { roots: { knowledge_root: 'knowledge/' } },
+      modalStack: [{ id: 'help' }],
+    })
 
-    expect(html).toContain('<h2 id="review-action-heading">2dad&lt;script&gt;.json</h2>')
-    expect(html).toContain('Semantic &lt;title&gt;')
-    expect(html).toContain('proposal:&lt;stable&gt;')
-    expect(html).toContain('Repository &lt;source&gt;')
-    expect(html).toContain('staging/&lt;team-a&gt;/2dad&lt;script&gt;.json')
-    expect(html).toContain('sha256:&lt;digest&gt;')
-    expect(html).toContain('Current: Needs review')
-    expect(html).toContain('Result: Needs process')
-    expect(html).not.toContain('staging/fallback.json')
-    expect(html).not.toContain('<h2 id="review-action-heading">Semantic &lt;title&gt;</h2>')
+    expect(artifactHtml).toContain('Article one')
+    expect(artifactHtml).toContain('data-tab="lineage"')
+    expect(helpHtml).toContain('How Knowledge Ops works')
+    expect(helpHtml).toContain('data-action="close-modal"')
   })
 })

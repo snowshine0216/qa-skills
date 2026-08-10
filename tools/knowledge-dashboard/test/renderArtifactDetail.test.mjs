@@ -19,6 +19,26 @@ const modal = {
   },
 }
 
+const readyDraftModal = rationale => {
+  const artifact = {
+    ...modal.artifact,
+    status: 'draft',
+    review: {
+      ...modal.artifact.review,
+      status: 'draft', projected_status: 'draft',
+      available_actions: ['request-changes', 'reject', 'feedback', 'open'],
+      promotion_eligibility: {
+        eligible: true, artifact_id: 'proposal:one', digest: 'sha256:one', version: 3, status: 'draft',
+      },
+    },
+  }
+  return {
+    ...modal,
+    artifact,
+    inlineReview: { preview: { phase: 'ready', value: artifact }, rationale },
+  }
+}
+
 describe('artifact detail rendering', () => {
   it('removes the review tab and places controls under exact content', () => {
     const html = renderArtifactDetail(modal)
@@ -55,5 +75,35 @@ describe('artifact detail rendering', () => {
 
     expect(html).not.toContain('data-review-action="promote"')
     expect(['request-changes', 'reject'].every(action => html.includes(`data-review-action="${action}"`))).toBe(true)
+  })
+
+  it('keeps Inventory rationale and enabled action below the exact ready preview', () => {
+    const html = renderArtifactDetail(readyDraftModal('Keep the source path.'))
+
+    expect(html.indexOf('Exact source content')).toBeLessThan(html.indexOf('Update rationale'))
+    expect(html.indexOf('Update rationale')).toBeLessThan(html.indexOf('data-review-action="promote"'))
+    expect(html).toContain('data-action="inline-review-action"')
+    expect(html).toContain('data-surface="inventory"')
+    expect(html).toContain('data-digest="sha256:one"')
+    expect(html).toContain('data-status="draft"')
+    expect(html).toContain('data-version="3"')
+    expect(html.match(/data-review-action="promote"[^>]* disabled/)).toBeNull()
+    expect(html.match(/role="status"/g)).toHaveLength(1)
+    expect(html).not.toContain('Record feedback')
+  })
+
+  it.each([
+    ['blank rationale', readyDraftModal('   ')],
+    ['active attempt', { ...readyDraftModal('Keep the source path.'), inlineReview: {
+      ...readyDraftModal('Keep the source path.').inlineReview, attempt: { action: 'promote' },
+    } }],
+    ['mismatched preview', { ...readyDraftModal('Keep the source path.'), inlineReview: {
+      ...readyDraftModal('Keep the source path.').inlineReview,
+      preview: { phase: 'ready', value: { ...readyDraftModal('').artifact, digest: 'sha256:changed' } },
+    } }],
+  ])('disables Inventory actions for a %s', (_name, input) => {
+    const html = renderArtifactDetail(input)
+
+    expect(html.match(/data-review-action="promote"[^>]* disabled/)).toBeTruthy()
   })
 })
