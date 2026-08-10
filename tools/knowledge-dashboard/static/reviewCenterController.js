@@ -35,6 +35,20 @@ const withoutInline = (state, key) => {
   return { ...state, reviewCenterView: { ...state.reviewCenterView, inlineByKey: remaining } }
 }
 const authoritativeCodes = new Set(['REVIEW_STALE', 'PROMOTION_STALE', 'REVIEW_PROMOTION_CONFLICT', 'REVIEW_REQUEST_CONFLICT'])
+const transportCodes = new Set([
+  'ETIMEDOUT', 'ECONNRESET', 'ECONNABORTED', 'ECONNREFUSED', 'ENOTFOUND', 'EPIPE',
+  'UND_ERR_CONNECT_TIMEOUT', 'UND_ERR_SOCKET',
+])
+const isUnknownOutcome = error => error?.status == null && (
+  error?.unknownOutcome === true
+  || error?.name === 'AbortError'
+  || transportCodes.has(error?.code)
+  || /network|timed? ?out|timeout|connection (?:closed|reset)|socket|failed to fetch|fetch failed|load failed/i.test(errorText(error))
+)
+const sameBinding = (binding, snapshot) => binding.artifactId === snapshot?.artifact_id
+  && binding.digest === snapshot?.digest
+  && binding.status === snapshot?.review?.status
+  && binding.version === snapshot?.version
 const freezeAttempt = ({ action, rationale, snapshot, requestId }) => Object.freeze({
   action,
   requestId,
@@ -160,6 +174,43 @@ export const createReviewCenterController = ({
   const dispatchAttempt = (attempt) => attempt.action === 'promote'
     ? api.promoteArtifact(attempt.binding.artifactId, attempt.payload)
     : api.reviewArtifact(attempt.binding.artifactId, attempt.payload)
+  const recoverAuthoritative = async (identity, attempt, error) => {
+    const inline = surfaceInline(identity)
+    try {
+      const [preview, artifacts, reviewCenter, feedback, journey, summary] = await Promise.all([
+        api.preview(identity.artifactId), api.artifacts(), api.reviewCenter(), api.feedback(), api.journey(), api.summary(),
+      ])
+      if (surfaceInline(identity)?.attempt?.requestId !== attempt.requestId) return
+      const rationale = sameBinding(attempt.binding, preview) ? inline.rationale : ''
+      const message = { text: errorText(error), retryable: false }
+      const refreshed = refreshState(getState(), [artifacts, reviewCenter, feedback, journey, summary])
+      if (identity.surface === 'queue') {
+        const withoutOld = withoutInline(refreshed, inlineKey(identity.artifactId, identity.digest))
+        const row = reviewCenter.queue?.find(item => item.artifact_id === preview.artifact_id && (item.artifact_digest ?? item.digest) === preview.digest)
+        const rebound = row && isReadyPreviewBinding({ queue: row, preview: { phase: 'ready', value: preview } })
+          ? withInline(withoutOld, inlineKey(preview.artifact_id, preview.digest), {
+              preview: { phase: 'ready', value: preview }, rationale, attempt: undefined, message,
+            })
+          : withoutOld
+        commit(rebound)
+        return
+      }
+      commit({
+        ...refreshed,
+        modalStack: refreshed.modalStack.map(modal => modal.id === 'artifact' && modal.artifact?.artifact_id === preview.artifact_id
+          ? { ...modal, artifact: preview, inlineReview: {
+              preview: { phase: 'ready', value: preview }, rationale, attempt: undefined, message,
+            } }
+          : modal),
+      })
+    } catch (refreshError) {
+      if (surfaceInline(identity)?.attempt?.requestId !== attempt.requestId) return
+      commit(patchSurfaceInline(getState(), identity, {
+        preview: { phase: 'error', value: null, error: errorText(refreshError) },
+        attempt: undefined, message: { text: errorText(refreshError), retryable: false },
+      }))
+    }
+  }
   const runInlineAttempt = async (identity, attempt) => {
     commit(patchSurfaceInline(getState(), identity, {
       attempt, message: { text: 'Submitting durable review action…', retryable: false },
@@ -174,9 +225,14 @@ export const createReviewCenterController = ({
       focus(identity.surface === 'queue' ? 'review-center-tab-queue' : 'modal-close')
     } catch (error) {
       if (surfaceInline(identity)?.attempt?.requestId !== attempt.requestId) return
+      if (authoritativeCodes.has(error?.code)) {
+        await recoverAuthoritative(identity, attempt, error)
+        return
+      }
+      const retryable = isUnknownOutcome(error)
       commit(patchSurfaceInline(getState(), identity, {
-        attempt: authoritativeCodes.has(error?.code) ? undefined : attempt,
-        message: { text: errorText(error), retryable: !authoritativeCodes.has(error?.code) },
+        attempt: retryable ? attempt : undefined,
+        message: { text: errorText(error), retryable },
       }))
     }
   }

@@ -128,6 +128,129 @@ describe('Review Center action dialog controller', () => {
     expect(api.reviewArtifact.mock.calls[1][1]).toBe(firstPayload)
     expect(api.reviewArtifact.mock.calls[1][1].request_id).toBe('request-1')
   })
+
+  it.each([
+    ['unchanged', artifact, 'Keep this rationale.'],
+    ['changed version', { ...artifact, version: 4 }, ''],
+  ])('refreshes a Queue request conflict against an %s exact binding', async (_name, refreshed, expectedRationale) => {
+    const stateRef = { current: readyQueueState('Keep this rationale.') }
+    const row = {
+      ...refreshed, artifact_digest: refreshed.digest, projected_status: refreshed.review.status,
+      expected_version: refreshed.version, current: true, available_actions: ['approve', 'request-changes', 'reject'],
+    }
+    const api = {
+      ...successApi(),
+      preview: vi.fn(async () => refreshed),
+      reviewArtifact: vi.fn(async () => { throw Object.assign(new Error('Request binding is stale.'), { code: 'REVIEW_REQUEST_CONFLICT' }) }),
+      artifacts: vi.fn(async () => ({ artifacts: [refreshed] })),
+      reviewCenter: vi.fn(async () => ({ queue: [row], feedback: [], decisions: [], counts: {}, attention_count: 1 })),
+    }
+    const randomUUID = vi.fn(() => 'request-1')
+    const controller = createReviewCenterController({
+      api, getState: () => stateRef.current, setState: next => { stateRef.current = next }, draw: vi.fn(),
+      activateModal: vi.fn(), deactivateModal: vi.fn(), document: { getElementById: vi.fn(() => null), querySelector: vi.fn(() => null) }, randomUUID,
+    })
+
+    await controller.submitInlineAction({
+      surface: 'queue', artifactId: 'proposal:one', action: 'approve',
+      digest: 'sha256:one', status: 'needs-review', version: 3,
+    })
+
+    expect(api.preview).toHaveBeenCalledWith('proposal:one')
+    expect(randomUUID).toHaveBeenCalledTimes(1)
+    expect(stateRef.current.reviewCenterView.inlineByKey[`proposal:one\u0000${refreshed.digest}`]).toMatchObject({
+      rationale: expectedRationale,
+      preview: { phase: 'ready', value: refreshed },
+      attempt: undefined,
+      message: { text: 'Request binding is stale.', retryable: false },
+    })
+  })
+
+  it('refreshes Inventory content and clears rationale when an authoritative binding changes', async () => {
+    const original = {
+      ...artifact,
+      review: { status: 'needs-review', projected_status: 'needs-review', expected_version: 3, current: true, available_actions: ['approve'] },
+    }
+    const refreshed = {
+      ...original, digest: 'sha256:two', version: 4,
+      review: { ...original.review, expected_version: 4 },
+    }
+    const stateRef = { current: {
+      ...initial(), artifacts: [original],
+      modalStack: [{ id: 'artifact', artifact: original, tab: 'content', inlineReview: {
+        preview: { phase: 'ready', value: original }, rationale: 'Do not cross bindings.',
+      } }],
+    } }
+    const api = {
+      ...successApi(), preview: vi.fn(async () => refreshed),
+      reviewArtifact: vi.fn(async () => { throw Object.assign(new Error('Artifact status is stale.'), { code: 'REVIEW_STALE' }) }),
+      artifacts: vi.fn(async () => ({ artifacts: [refreshed] })), reviewCenter: vi.fn(async () => ({ queue: [], feedback: [], decisions: [], counts: {}, attention_count: 0 })),
+    }
+    const controller = controllerFor(stateRef, api)
+
+    await controller.submitInlineAction({
+      surface: 'inventory', artifactId: 'proposal:one', action: 'approve',
+      digest: 'sha256:one', status: 'needs-review', version: 3,
+    })
+
+    expect(stateRef.current.modalStack.at(-1)).toMatchObject({
+      artifact: refreshed,
+      inlineReview: { rationale: '', preview: { phase: 'ready', value: refreshed }, attempt: undefined },
+    })
+  })
+
+  it('refreshes a promotion conflict without exposing same-ID retry', async () => {
+    const draft = {
+      ...artifact, status: 'draft', review: { status: 'draft' },
+    }
+    const row = {
+      ...draft, artifact_digest: draft.digest, projected_status: 'draft', expected_version: 3, current: true,
+      available_actions: ['request-changes', 'reject'],
+      promotion_eligibility: { eligible: true, artifact_id: draft.artifact_id, digest: draft.digest, version: 3, status: 'draft' },
+    }
+    const stateRef = { current: {
+      ...readyQueueState('Promote this exact draft.'), reviewCenter: { ...initial().reviewCenter, queue: [row] },
+      reviewCenterView: { ...initial().reviewCenterView, inlineByKey: {
+        'proposal:one\u0000sha256:one': { rationale: 'Promote this exact draft.', preview: { phase: 'ready', value: draft } },
+      } },
+    } }
+    const api = {
+      ...successApi(), preview: vi.fn(async () => draft),
+      promoteArtifact: vi.fn(async () => { throw Object.assign(new Error('Draft changed during promotion.'), { code: 'REVIEW_PROMOTION_CONFLICT' }) }),
+      artifacts: vi.fn(async () => ({ artifacts: [draft] })), reviewCenter: vi.fn(async () => ({ queue: [row], feedback: [], decisions: [], counts: {}, attention_count: 1 })),
+    }
+    const controller = controllerFor(stateRef, api)
+
+    await controller.submitInlineAction({
+      surface: 'queue', artifactId: 'proposal:one', action: 'promote',
+      digest: 'sha256:one', status: 'draft', version: 3,
+    })
+
+    expect(api.preview).toHaveBeenCalledWith('proposal:one')
+    expect(stateRef.current.reviewCenterView.inlineByKey['proposal:one\u0000sha256:one']).toMatchObject({
+      rationale: 'Promote this exact draft.', attempt: undefined,
+      message: { text: 'Draft changed during promotion.', retryable: false },
+    })
+  })
+
+  it.each([
+    ['not found', Object.assign(new Error('Artifact not found.'), { status: 404 })],
+    ['validation', Object.assign(new Error('Comment was rejected.'), { status: 422 })],
+  ])('does not offer same-ID retry for an authoritative HTTP %s error', async (_name, rejection) => {
+    const stateRef = { current: readyQueueState('Validate this payload.') }
+    const api = { ...successApi(), reviewArtifact: vi.fn(async () => { throw rejection }) }
+    const controller = controllerFor(stateRef, api)
+
+    await controller.submitInlineAction({
+      surface: 'queue', artifactId: 'proposal:one', action: 'approve',
+      digest: 'sha256:one', status: 'needs-review', version: 3,
+    })
+
+    expect(stateRef.current.reviewCenterView.inlineByKey['proposal:one\u0000sha256:one']).toMatchObject({
+      attempt: undefined, message: { text: rejection.message, retryable: false },
+    })
+    expect(api.preview).not.toHaveBeenCalled()
+  })
   it('prefills only the source-row comment and exposes a retryable stale preview on digest mismatch', async () => {
     const pendingPreview = deferred()
     const stateRef = { current: initial() }

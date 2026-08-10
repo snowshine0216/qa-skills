@@ -120,4 +120,13 @@ describe('artifact detail rendering', () => {
     expect(html).not.toContain('data-inline-key')
     expect(html).not.toContain('\u0000')
   })
+
+  it('prevents closing the Inventory dialog while an inline attempt owns it', () => {
+    const input = readyDraftModal('Keep the source path.')
+    const html = renderArtifactDetail({ ...input, inlineReview: {
+      ...input.inlineReview, attempt: { action: 'promote' },
+    } })
+
+    expect(html).toMatch(/data-action="close-modal"[^>]* disabled/)
+  })
 })

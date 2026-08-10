@@ -4,8 +4,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 const apiFixture = ({ summary = { roots: { knowledge_display_root: 'knowledge/' } }, releases = { releases: [] } } = {}) => ({
   summary: async () => summary,
   releases: async () => releases,
-  artifacts: async () => ({ artifacts: [{ artifact_id: 'article-1', title: 'Inventory article', category: 'domain', status: 'processed', updated_at: '2026-08-06' }] }),
-  preview: async () => ({ artifact_id: 'article-1', digest: 'sha256:article-1', version: 1, status: 'needs-review', title: 'Inventory article', content: 'Exact article content', review: { status: 'needs-review' } }),
+  artifacts: async () => ({ artifacts: [{ artifact_id: 'article-1', digest: 'sha256:article-1', version: 1, title: 'Inventory article', category: 'domain', status: 'needs-review', updated_at: '2026-08-06', review: { status: 'needs-review', projected_status: 'needs-review', expected_version: 1, current: true, available_actions: ['approve', 'request-changes', 'reject'] } }] }),
+  preview: async () => ({ artifact_id: 'article-1', digest: 'sha256:article-1', version: 1, status: 'needs-review', title: 'Inventory article', content: 'Exact article content', category: 'domain', path: 'knowledge/article.md', source: 'Repository', review: { status: 'needs-review', projected_status: 'needs-review', expected_version: 1, current: true, available_actions: ['approve', 'request-changes', 'reject'] } }),
   reviewArtifact: async () => ({ event: { event_id: 'review-1' } }),
   promoteArtifact: async () => ({ event: { event_id: 'promotion-1' } }),
   artifactFeedback: async () => ({ event: { event_id: 'feedback-1' } }),
@@ -260,5 +260,32 @@ describe('dashboard startup', () => {
     expect(document.querySelector('[role="status"]')?.textContent).toContain('Submitting durable review action')
     completeReview({ event: { event_id: 'review-1' } })
     await vi.waitFor(() => expect(api.reviewArtifact).toHaveBeenCalledTimes(1))
+  })
+
+  it('retains Inventory modal ownership while an inline attempt is pending', async () => {
+    let completeReview
+    const api = apiFixture()
+    api.reviewArtifact = vi.fn(() => new Promise(resolve => { completeReview = resolve }))
+    window.location.hash = '#/inventory'
+    await loadApp(api)
+
+    await vi.waitFor(() => expect(document.querySelector('[data-action="open-artifact"]')).not.toBeNull())
+    document.querySelector('[data-action="open-artifact"]').click()
+    await vi.waitFor(() => expect(document.querySelector('#inventory-review-rationale')).not.toBeNull())
+    const rationale = document.querySelector('#inventory-review-rationale')
+    rationale.value = 'Approve without losing this dialog.'
+    rationale.dispatchEvent(new Event('input', { bubbles: true }))
+    await vi.waitFor(() => expect(document.querySelector('[data-review-action="approve"]')?.disabled).toBe(false))
+    document.querySelector('[data-review-action="approve"]').click()
+    await vi.waitFor(() => expect(document.querySelector('[data-action="close-modal"]')?.disabled).toBe(true))
+
+    rationale.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    expect(document.querySelector('.artifact-dialog')).not.toBeNull()
+    expect(document.querySelector('#inventory-review-rationale')?.value).toBe('Approve without losing this dialog.')
+
+    completeReview({ event: { event_id: 'review-1' } })
+    await vi.waitFor(() => expect(document.querySelector('[data-action="close-modal"]')?.disabled).toBe(false))
+    document.querySelector('#inventory-review-rationale').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    await vi.waitFor(() => expect(document.querySelector('.artifact-dialog')).toBeNull())
   })
 })

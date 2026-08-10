@@ -157,6 +157,7 @@ const retrieve = async () => {
 
 const dismissModal = () => {
   if (!state.modalStack.length) return
+  if (state.modalStack.at(-1)?.id === 'artifact' && state.modalStack.at(-1).inlineReview?.attempt) return
   goldenPlanRequestId += 1
   goldenComponentRequestId += 1
   const closing = state.modalStack.at(-1)
