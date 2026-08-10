@@ -1,16 +1,69 @@
 #!/usr/bin/env node
 import { spawnSync } from 'node:child_process'
-import { readFile } from 'node:fs/promises'
+import { chmod, lstat, mkdir, open, readFile, readdir, realpath, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createCommandRegistry, dispatchCommand } from './lib/command-registry.mjs'
-import { writeGateResult } from './lib/gate-writer.mjs'
-import { runLiveReconciliation } from './lib/reconcile.mjs'
-import { writeSourceRecord } from './lib/source-store.mjs'
-import { rebuildSourceArtifacts } from './lib/source-rebuild.mjs'
-import { reviewSourceApprovals, verifySourceApprovals } from './lib/approval-review.mjs'
-import { verifySourcePolicyContract } from './lib/source-policy-contract.mjs'
+
+const repositoryRoot = () => fileURLToPath(new URL('../../../', import.meta.url))
+
+const sync = async (path) => {
+  const handle = await open(path, 'r')
+  await handle.sync()
+  await handle.close()
+}
+
+const privatePromotionDirectory = async (path, expected) => {
+  let before
+  try { before = await lstat(path) } catch (error) { if (error?.code !== 'ENOENT') throw error }
+  if (before && (!before.isDirectory() || before.isSymbolicLink() || before.nlink < 2 || (before.mode & 0o777) !== 0o700 ||
+    (typeof process.getuid === 'function' && before.uid !== process.getuid()))) throw new Error('PROMOTION_SEAL_UNPROTECTED')
+  await mkdir(path, { recursive: true, mode: 0o700 })
+  await chmod(path, 0o700)
+  const current = await lstat(path)
+  if (!current.isDirectory() || current.isSymbolicLink() || (await realpath(path)) !== path ||
+    JSON.stringify((await readdir(path)).sort()) !== JSON.stringify(expected)) throw new Error('PROMOTION_SEAL_CARDINALITY')
+}
+
+const writePromotionJson = async (path, document, expected) => {
+  const outputDir = resolve(path, '..')
+  await privatePromotionDirectory(outputDir, expected)
+  await writeFile(path, `${JSON.stringify(document, null, 2)}\n`, { encoding: 'utf8', flag: 'wx', mode: 0o400 })
+  await sync(path)
+  await sync(outputDir)
+  return { path }
+}
+
+const captureStagePromotion = async (options) => {
+  const { buildStage1PromotionClosure, CANONICAL_PROMOTION_DIR } = await import('./lib/stage-promotion.mjs')
+  if (resolve(options['output-dir']) !== CANONICAL_PROMOTION_DIR) throw new Error('PATH_OUTSIDE_ALLOWED_ROOT')
+  const closure = await buildStage1PromotionClosure({
+    repositoryRoot: repositoryRoot(), gateRoot: options['gate-root'], gateCommit: options['gate-commit'],
+    squashCommit: options['squash-commit'], handoffCommit: options['handoff-commit'], bootstrapCommit: options['bootstrap-commit'],
+  })
+  return writePromotionJson(resolve(options['output-dir'], 'closure.json'), closure, [])
+}
+
+const verifyStagePromotion = async (options) => {
+  const { CANONICAL_PROMOTION_DIR, validateStage1Promotion } = await import('./lib/stage-promotion.mjs')
+  if (resolve(options.output, '..') !== CANONICAL_PROMOTION_DIR) throw new Error('PATH_OUTSIDE_ALLOWED_ROOT')
+  const result = await validateStage1Promotion({ repositoryRoot: repositoryRoot(), closureFile: options.closure, currentHead: options['current-head'] })
+  return writePromotionJson(options.output, { schemaVersion: 'customer-defect-triage/stage-promotion-verification/v1', status: 'green', ...result }, ['closure.json'])
+}
+
+const reviewStagePromotion = async (options) => {
+  const [{ CANONICAL_PROMOTION_DIR }, { sealStage1Promotion }] = await Promise.all([
+    import('./lib/stage-promotion.mjs'), import('./lib/stage-promotion-seal.mjs'),
+  ])
+  const sealDir = resolve(options.output, '..')
+  if (sealDir !== CANONICAL_PROMOTION_DIR) throw new Error('PATH_OUTSIDE_ALLOWED_ROOT')
+  const document = await sealStage1Promotion({ closureFile: options.closure, verificationFile: options.verification,
+    sealDir, sealFile: options.output, approvalFile: resolve(sealDir, 'approval.json'), approvedBy: options['approved-by'] }, {
+    currentHead: currentHeadCommit,
+  })
+  return { path: options.output, ...document }
+}
 
 const defaultHome = () => process.env.QA_SKILLS_HOME ?? resolve(homedir(), '.qa-skills')
 
@@ -39,20 +92,62 @@ const readJsonIfPresent = async (path) => {
   return content == null ? null : JSON.parse(content)
 }
 
+const writeSourceRecordLazy = async (...args) => {
+  const { writeSourceRecord } = await import('./lib/source-store.mjs')
+  return writeSourceRecord(...args)
+}
+
+const rebuildSourceLazy = async (...args) => {
+  const { rebuildSourceArtifacts } = await import('./lib/source-rebuild.mjs')
+  return rebuildSourceArtifacts(...args)
+}
+
+const reconcileLazy = async (options, deps) => {
+  const { runLiveReconciliation } = await import('./lib/reconcile.mjs')
+  return runLiveReconciliation(options, { currentCommit: deps.currentCommit ?? currentHeadCommit })
+}
+
+const reviewSourceApprovalsLazy = async (...args) => {
+  const { reviewSourceApprovals } = await import('./lib/approval-review.mjs')
+  return reviewSourceApprovals(...args)
+}
+
+const verifySourceApprovalsLazy = async (options, deps) => {
+  const { verifySourceApprovals } = await import('./lib/approval-review.mjs')
+  return verifySourceApprovals(options, { currentCommit: deps.currentCommit ?? currentHeadCommit })
+}
+
+const verifySourcePolicyContractLazy = async (options, deps) => {
+  const { verifySourcePolicyContract } = await import('./lib/source-policy-contract.mjs')
+  return verifySourcePolicyContract(options, { currentCommit: deps.currentCommit ?? currentHeadCommit })
+}
+
+const writeGateLazy = async (...args) => {
+  const { writeGateResult } = await import('./lib/gate-writer.mjs')
+  return writeGateResult(...args)
+}
+
+const validatePromotionLazy = async (...args) => {
+  const { validateStage1Promotion } = await import('./lib/stage-promotion.mjs')
+  return validateStage1Promotion(...args)
+}
+
 const runtimeFor = (deps) => ({
   home: deps.home ?? defaultHome,
   readJson: deps.readJson ?? readJsonIfPresent,
   readText: deps.readText ?? readTextIfPresent,
-  writeSourceRecord: deps.writeSourceRecord ?? writeSourceRecord,
-  rebuildSource: deps.rebuildSource ?? rebuildSourceArtifacts,
-  reconcile: deps.reconcile ?? ((options) => runLiveReconciliation(options, {
-    currentCommit: deps.currentCommit ?? currentHeadCommit,
-  })),
-  reviewSourceApprovals: deps.reviewSourceApprovals ?? reviewSourceApprovals,
-  verifySourceApprovals: deps.verifySourceApprovals ?? ((options) => verifySourceApprovals(options, { currentCommit: deps.currentCommit ?? currentHeadCommit })),
-  verifySourcePolicyContract: deps.verifySourcePolicyContract ?? ((options) => verifySourcePolicyContract(options, { currentCommit: deps.currentCommit ?? currentHeadCommit })),
+  writeSourceRecord: deps.writeSourceRecord ?? writeSourceRecordLazy,
+  rebuildSource: deps.rebuildSource ?? rebuildSourceLazy,
+  reconcile: deps.reconcile ?? ((options) => reconcileLazy(options, deps)),
+  reviewSourceApprovals: deps.reviewSourceApprovals ?? reviewSourceApprovalsLazy,
+  verifySourceApprovals: deps.verifySourceApprovals ?? ((options) => verifySourceApprovalsLazy(options, deps)),
+  verifySourcePolicyContract: deps.verifySourcePolicyContract ?? ((options) => verifySourcePolicyContractLazy(options, deps)),
+  captureStagePromotion: deps.captureStagePromotion ?? captureStagePromotion,
+  verifyStagePromotion: deps.verifyStagePromotion ?? verifyStagePromotion,
+  reviewStagePromotion: deps.reviewStagePromotion ?? reviewStagePromotion,
+  validatePromotion: deps.validatePromotion ?? validatePromotionLazy,
   currentCommit: deps.currentCommit ?? currentHeadCommit,
-  writeGate: deps.writeGate ?? writeGateResult,
+  writeGate: deps.writeGate ?? writeGateLazy,
 })
 
 export const runCli = (args, deps = {}) =>

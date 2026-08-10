@@ -4,6 +4,7 @@ import { validateGateResult } from './gate.mjs'
 import { validateEvidenceGroups, stageGateContract } from './gate-contracts.mjs'
 import { optionValue } from './cli-options.mjs'
 import { stage1EvidencePath, validateStage1Evidence } from './stage1-evidence.mjs'
+import { validateStage1Promotion } from './stage-promotion.mjs'
 
 export const stageFromArgs = (args) => {
   const value = Number(optionValue(args, '--stage'))
@@ -41,7 +42,7 @@ const requirePersistedEvidence = async (stage, gateFile, document, ids, readText
   }
 }
 
-export async function requireGate(stage, deps) {
+export async function requireGate(stage, deps, promotionSeal = null) {
   const contract = stageGateContract(stage)
   if (!contract) throw new Error(`Stage ${stage} has no registered evidence contract`)
   const requiredEvidence = [...contract.automated, ...contract.eyeball]
@@ -53,7 +54,7 @@ export async function requireGate(stage, deps) {
     checkIds(document, 'automatedChecks'),
     checkIds(document, 'eyeballChecks')
   )
-  if (validated.commit !== deps.currentCommit()) {
+  if ((stage !== 1 || !promotionSeal) && validated.commit !== deps.currentCommit()) {
     throw new Error(`Stage ${stage} gate does not name current HEAD`)
   }
   if (stage === 1) {
@@ -66,6 +67,18 @@ export async function requireGate(stage, deps) {
     if (JSON.stringify(document.artifactHashes) !== JSON.stringify(closure.artifactHashes) ||
       JSON.stringify(document.evidenceBindings) !== JSON.stringify(closure.bindings)) {
       throw new Error('Stage 1 gate artifact hashes are missing, extra, or drifted')
+    }
+    if (promotionSeal) {
+      if (promotionSeal !== join(dirname(promotionSeal), 'seal.json')) {
+        throw new Error('Stage 1 promotion seal path must name seal.json')
+      }
+      const validatePromotion = deps.validatePromotion ?? validateStage1Promotion
+      await validatePromotion({
+        closureFile: join(dirname(promotionSeal), 'closure.json'),
+        sealFile: promotionSeal, approvalFile: join(dirname(promotionSeal), 'approval.json'),
+        verificationFile: join(dirname(promotionSeal), 'verification.json'),
+        sealDir: dirname(promotionSeal), currentHead: deps.currentCommit(), canonicalGate: { document: validated, closure },
+      })
     }
     return validated
   }

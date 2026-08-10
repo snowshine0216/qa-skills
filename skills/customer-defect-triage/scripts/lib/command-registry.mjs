@@ -1,8 +1,3 @@
-import { normalizeSourceRecordV2 } from './source-record.mjs'
-import { reconcileOptions, optionValue } from './cli-options.mjs'
-import { requireGate, stageFromArgs, writeGateOptions } from './gate-command.mjs'
-import { rebuildSourceArtifacts } from './source-rebuild.mjs'
-
 export const USAGE = `Usage: customer-defect-triage <command> [options]
 
 Commands:
@@ -13,17 +8,19 @@ Commands:
   verify-source-approvals --support-allowlist <path> --support-approval <path> --case-status-decision <path> --output-dir <dir>
   verify-source-policy-contract --vitest-json <path> --output-dir <dir>
   write-gate --stage <N> --automated <CSV> --eyeball <CSV> --decision green --approved-by <name>
-  require-gate --stage <positive-integer>  Validate a completed stage gate
+  require-gate --stage <positive-integer> [--promotion-seal <stage-1/seal.json>]  Validate a completed stage gate
+  capture-stage-promotion --stage 1 --gate-root <dir> --gate-commit <oid> --squash-commit <oid> --handoff-commit <oid> --bootstrap-commit <oid> --output-dir <dir>
+  verify-stage-promotion --closure <path> --current-head <oid> --output <path>
+  review-stage-promotion --closure <path> --verification <path> --approved-by <name> --output <path>
   help                                     Show this help
 `
 
-const commandFailure = (error) => ({
-  exitCode: error.type === 'USAGE_ERROR' ? 1 : 3,
-  stdout: '',
-  stderr: `${error.message}\n`,
-})
+const commandFailure = (error) => ({ exitCode: error.type === 'USAGE_ERROR' ? 1 : 3, stdout: '', stderr: `${error.message}\n` })
+
+const loadCliOptions = () => import('./cli-options.mjs')
 
 const ingestFixture = async (args, runtime) => {
+  const [{ normalizeSourceRecordV2 }, { optionValue }] = await Promise.all([import('./source-record.mjs'), loadCliOptions()])
   const fixturePath = optionValue(args, '--fixture')
   const outputDir = optionValue(args, '--output-dir')
   if (!fixturePath || !outputDir) {
@@ -51,6 +48,7 @@ const handleIngest = async (args, runtime) => {
 }
 
 const handleRebuildSource = async (args, runtime) => {
+  const { optionValue } = await loadCliOptions()
   const fixturePath = optionValue(args, '--fixture')
   const outputDir = optionValue(args, '--output-dir')
   const fromPolicy = optionValue(args, '--from-policy')
@@ -74,6 +72,7 @@ const handleRebuildSource = async (args, runtime) => {
 
 const handleReconcile = async (args, runtime) => {
   try {
+    const { reconcileOptions } = await loadCliOptions()
     const report = await runtime.reconcile(reconcileOptions(args))
     return {
       exitCode: report.mismatchCount === 0 ? 0 : 3,
@@ -86,12 +85,13 @@ const handleReconcile = async (args, runtime) => {
 }
 
 const handleGate = async (args, runtime) => {
+  const [{ requireGate, stageFromArgs }, { optionValue }] = await Promise.all([import('./gate-command.mjs'), loadCliOptions()])
   const stage = stageFromArgs(args)
   if (!stage) {
     return { exitCode: 1, stdout: '', stderr: `require-gate requires --stage <positive-integer>\n${USAGE}` }
   }
   try {
-    await requireGate(stage, runtime)
+    await requireGate(stage, runtime, optionValue(args, '--promotion-seal'))
     return { exitCode: 0, stdout: `Stage ${stage} gate: green\n`, stderr: '' }
   } catch (error) {
     return commandFailure(error)
@@ -99,6 +99,7 @@ const handleGate = async (args, runtime) => {
 }
 
 const handleReviewSourceApprovals = async (args, runtime) => {
+  const { optionValue } = await loadCliOptions()
   const options = {
     supportAllowlistPath: optionValue(args, '--support-allowlist'),
     supportApprovalPath: optionValue(args, '--support-approval'),
@@ -115,6 +116,7 @@ const handleReviewSourceApprovals = async (args, runtime) => {
 }
 
 const handleVerifySourceApprovals = async (args, runtime) => {
+  const { optionValue } = await loadCliOptions()
   const options = {
     supportAllowlistPath: optionValue(args, '--support-allowlist'),
     supportApprovalPath: optionValue(args, '--support-approval'),
@@ -130,6 +132,7 @@ const handleVerifySourceApprovals = async (args, runtime) => {
 }
 
 const handleVerifySourcePolicyContract = async (args, runtime) => {
+  const { optionValue } = await loadCliOptions()
   const vitestJsonPath = optionValue(args, '--vitest-json')
   const outputDir = optionValue(args, '--output-dir')
   if (!vitestJsonPath || !outputDir) {
@@ -143,12 +146,32 @@ const handleVerifySourcePolicyContract = async (args, runtime) => {
 
 const handleWriteGate = async (args, runtime) => {
   try {
+    const { stageFromArgs, writeGateOptions } = await import('./gate-command.mjs')
     const result = await runtime.writeGate(writeGateOptions(args, runtime.home()))
     return { exitCode: 0, stdout: `Stage ${stageFromArgs(args)} gate written: ${result.path}\n`, stderr: '' }
   } catch (error) {
     return commandFailure(error)
   }
 }
+
+const TRUST_COMMANDS = new Set(['require-gate', 'capture-stage-promotion', 'verify-stage-promotion', 'review-stage-promotion'])
+const STAGE2_COMMANDS = Object.freeze([
+  'consolidate', 'evaluate-triage', 'verify-spawn-resume', 'prepare-real-observation-capture',
+  'resume-real-observation-capture', 'verify-real-spawn-resume', 'review-real-spawn-resume',
+])
+
+const unprotectedHandlers = (handlers) => Object.fromEntries(Object.entries(handlers)
+  .filter(([command]) => !TRUST_COMMANDS.has(command)))
+
+const stage2Handler = (command, runtime) => async (args) => {
+  const { stage2DomainHandlers } = await import('./stage2-runtime.mjs')
+  const handler = unprotectedHandlers(stage2DomainHandlers(runtime))[command]
+  if (!handler) return { exitCode: 3, stdout: '', stderr: `Stage 2 command '${command}' is not implemented\n` }
+  return handler(args)
+}
+
+const handlePromotion = async (handlerName, args, runtime) =>
+  (await import('./stage-promotion-command.mjs'))[handlerName](args, runtime)
 
 export const createCommandRegistry = (runtime, injectedHandlers = {}) => ({
   ingest: (args) => handleIngest(args, runtime),
@@ -159,7 +182,11 @@ export const createCommandRegistry = (runtime, injectedHandlers = {}) => ({
   'verify-source-policy-contract': (args) => handleVerifySourcePolicyContract(args, runtime),
   'write-gate': (args) => handleWriteGate(args, runtime),
   'require-gate': (args) => handleGate(args, runtime),
-  ...injectedHandlers,
+  'capture-stage-promotion': (args) => handlePromotion('capturePromotionCommand', args, runtime),
+  'verify-stage-promotion': (args) => handlePromotion('verifyPromotionCommand', args, runtime),
+  'review-stage-promotion': (args) => handlePromotion('reviewPromotionCommand', args, runtime),
+  ...Object.fromEntries(STAGE2_COMMANDS.map((command) => [command, stage2Handler(command, runtime)])),
+  ...unprotectedHandlers(injectedHandlers),
 })
 
 export const dispatchCommand = async (args, registry) => {

@@ -68,4 +68,35 @@ describe('requireGate', () => {
       readJson: vi.fn(async () => document),
     }))).rejects.toThrow('Stage 1 requires automated A1,A2,A3,A4,A5 and eyeball E1,E2')
   })
+
+  it('accepts a sealed historical Stage 1 gate through the promotion verifier', async () => {
+    const document = gateDocument(ANCESTOR)
+    document.automatedChecks = ['A1', 'A2', 'A3', 'A4', 'A5'].map((id) => ({ id, status: 'pass', evidence: `automated/${id}/result.json` }))
+    document.automatedChecks[1].evidence = 'automated/A2/vitest.json'
+    document.automatedChecks[3].evidence = 'automated/A4/vitest.json'
+    document.eyeballChecks = [
+      { id: 'E1', status: 'approved', evidence: 'eyeball/E1/reconciliation.json' },
+      { id: 'E2', status: 'approved', evidence: 'approvals/case-status-semantic-decision.json' },
+    ]
+    document.artifactHashes = { artifact: 'a'.repeat(64) }
+    document.evidenceBindings = {}
+    const validatePromotion = vi.fn(async () => ({ bootstrapCommit: HEAD }))
+    await expect(requireGate(1, deps({
+      readJson: vi.fn(async () => document),
+      validateEvidenceClosure: async () => ({ artifactHashes: document.artifactHashes, bindings: document.evidenceBindings }),
+      validatePromotion,
+    }), '/safe/promotion/seal.json')).resolves.toMatchObject({ commit: ANCESTOR })
+    expect(validatePromotion).toHaveBeenCalledWith(expect.objectContaining({
+      closureFile: '/safe/promotion/closure.json', currentHead: HEAD,
+    }))
+  })
+
+  it('does not let a promotion-seal option bypass current-head checks for Stage 2', async () => {
+    const stageTwo = {
+      schemaVersion: 1, stage: 2, decision: 'green', commit: ANCESTOR, approvedBy: 'reviewer-account',
+      automatedChecks: ['A1', 'A2', 'A3', 'A4'].map((id) => ({ id, status: 'pass', evidence: `automated/${id}.txt` })),
+      eyeballChecks: ['E1', 'E2'].map((id) => ({ id, status: 'approved', evidence: `eyeball/${id}.md` })),
+    }
+    await expect(requireGate(2, deps({ readJson: async () => stageTwo, readText: async () => `commit: ${ANCESTOR}` }), '/safe/promotion/seal.json')).rejects.toThrow('Stage 2 gate does not name current HEAD')
+  })
 })
