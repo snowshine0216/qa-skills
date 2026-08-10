@@ -1,0 +1,17 @@
+{
+  "schemaVersion": "customer-defect-triage/comment-author-policy/v1",
+  "automationDisplayNames": [
+    "Gamma AI",
+    "Automation for Jira"
+  ],
+  "integrationDisplayNames": [
+    "Jira Integration"
+  ],
+  "automationAccountIds": [
+    "712020:e5c05069-12d8-41be-ad70-467f670ccdca",
+    "557058:f58131cb-b67d-43c7-b30d-6b58d40bd077"
+  ],
+  "integrationAccountIds": [
+    "712020:82dc7a64-83b7-48c8-9fe6-ce896a320b6c"
+  ]
+}
