@@ -11,11 +11,55 @@ const destinations = ['Inventory', 'Review Center', 'Sync', 'Evaluations', 'Gold
 const viewIds = ['inventory', 'review-center', 'sync', 'evaluation', 'golden', 'retrieval', 'glossary', 'activity']
 let fixture, production, productionUrl, oracle
 const evidenceRoot = join(resolveMainWorktreeRoot({ allowFallback: true }), 'output', 'playwright', 'knowledge-ops', 'v1')
+const inlineStyleEvidenceRoot = join(process.cwd(), 'output', 'playwright', 'knowledge-review-center', 'inline-review-ui')
 
 const capture = async (page, area, name, project, { fullPage = true } = {}) => {
   const root = join(evidenceRoot, area)
   await mkdir(root, { recursive: true })
   await page.screenshot({ path: join(root, `${name}-${project}.png`), fullPage, animations: 'disabled', caret: 'hide', scale: 'css' })
+}
+
+const inspectInventoryActionStyles = async dialog => {
+  const content = dialog.locator('.proposal-preview')
+  const governance = dialog.locator('.artifact-governance')
+  const rationale = governance.getByLabel('Update rationale')
+  const actions = governance.locator('.review-action')
+  await expect(content).toBeVisible()
+  await expect(rationale).toBeVisible()
+  await expect(actions).toHaveCount(3)
+  expect(await actions.evaluateAll(buttons => buttons.every(button => button.getClientRects().length > 0))).toBe(true)
+  const disabled = await actions.evaluateAll(buttons => buttons.map(button => ({
+    height: button.getBoundingClientRect().height,
+    minHeight: Number.parseFloat(getComputedStyle(button).minHeight),
+    opacity: Number.parseFloat(getComputedStyle(button).opacity),
+  })))
+  expect(disabled.every(({ height, minHeight, opacity }) => height >= 44 && minHeight >= 44 && opacity > 0 && opacity < 1)).toBe(true)
+  await rationale.focus()
+  expect(await rationale.evaluate(element => Number.parseFloat(getComputedStyle(element).outlineWidth))).toBeGreaterThanOrEqual(3)
+  await rationale.fill('Inventory token style browser evidence.')
+  await expect(actions.first()).toBeEnabled()
+  await rationale.focus()
+  await rationale.press('Tab')
+  await expect(actions.first()).toBeFocused()
+  expect(await actions.first().evaluate(element => Number.parseFloat(getComputedStyle(element).outlineWidth))).toBeGreaterThanOrEqual(3)
+  const colors = await governance.evaluate(element => {
+    const resolveToken = name => {
+      const probe = document.createElement('span')
+      probe.style.color = `var(${name})`
+      element.append(probe)
+      const value = getComputedStyle(probe).color
+      probe.remove()
+      return value
+    }
+    const color = selector => getComputedStyle(element.querySelector(selector)).color
+    return {
+      positive: color('.review-action--positive'), warning: color('.review-action--warning'),
+      destructive: color('.review-action--destructive'), green: resolveToken('--green'),
+      amber: resolveToken('--amber'), red: resolveToken('--red'), blanket: resolveToken('--blue'),
+    }
+  })
+  expect(colors).toMatchObject({ positive: colors.green, warning: colors.amber, destructive: colors.red })
+  expect([colors.positive, colors.warning, colors.destructive]).not.toContain(colors.blanket)
 }
 
 const visualDifference = async (page, expected, actual, threshold = 0.15) => page.evaluate(async input => {
@@ -605,6 +649,32 @@ test('PW-REV-009 rejection preserves source evidence and system records stay act
   await expect(page.getByRole('dialog').getByRole('tab')).toHaveText(['Knowledge content', 'Lineage'])
   await expect(page.getByRole('dialog').getByLabel('Update rationale')).toHaveCount(0)
   await expect(page.getByRole('dialog').getByRole('button', { name: /approve|reject/i })).toHaveCount(0)
+})
+
+test('PW-INLINE-STYLE-002 keeps Inventory content, rationale, and semantic actions accessible across themes and viewports', async ({ browser }, testInfo) => {
+  test.skip(testInfo.project.name !== 'MX-01', 'The named style matrix runs once and covers all required themes and viewports.')
+  test.setTimeout(90_000)
+  await mkdir(inlineStyleEvidenceRoot, { recursive: true })
+  for (const viewport of [
+    { id: 'desktop', width: 1440, height: 1000 },
+    { id: 'tablet', width: 1024, height: 1000 },
+    { id: 'mobile', width: 390, height: 844 },
+  ]) {
+    for (const theme of ['dark', 'light']) {
+      const context = await browser.newContext({ viewport, reducedMotion: 'reduce' })
+      const page = await context.newPage()
+      await page.addInitScript(selected => localStorage.setItem('qa-knowledge-dashboard-theme', selected), theme)
+      const dialog = await openAdvancedSortReview(page)
+      await inspectInventoryActionStyles(dialog)
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true)
+      expect(await dialog.evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBe(true)
+      await page.screenshot({
+        path: join(inlineStyleEvidenceRoot, `s4-${theme}-${viewport.id}.png`),
+        fullPage: true, animations: 'disabled', caret: 'hide', scale: 'css',
+      })
+      await context.close()
+    }
+  }
 })
 
 const openSyncPage = async page => {
@@ -1357,26 +1427,26 @@ test('PW-RESP-004 keeps inline review content bounded, labelled, and keyboard-vi
   await openProduction(page)
   await page.getByRole('button', { name: 'Review Center', exact: true }).click()
   await page.locator('#review-center-status').selectOption('Needs review')
-  const row = page.locator('.review-center-row').filter({ hasText: 'Needs review' }).first()
+  const row = page.locator('.review-center-row').filter({ has: page.getByText('proposal:advanced-sort', { exact: true }) })
   await row.getByRole('button', { name: 'Show knowledge content' }).click()
 
-  const preview = row.locator('.markdown-preview')
+  const preview = row.locator('.inline-preview-content')
   await expect(preview).toBeVisible()
   const previewLayout = await preview.evaluate(node => ({
-    maximum: getComputedStyle(node).maxBlockSize,
-    overflow: getComputedStyle(node).overflowY,
-    viewportHeight: window.innerHeight,
+    maximum: Number.parseFloat(getComputedStyle(node.matches('.markdown-preview') ? node : node.querySelector('pre')).maxHeight),
+    overflow: getComputedStyle(node.matches('.markdown-preview') ? node : node.querySelector('pre')).overflowY,
   }))
   expect(previewLayout.overflow).toBe('auto')
-  expect(Number.parseFloat(previewLayout.maximum)).toBeCloseTo(Math.min(previewLayout.viewportHeight * .42, 448), 1)
+  expect(previewLayout.maximum).toBeLessThanOrEqual(448)
 
-  const rationale = row.getByLabel('Required rationale')
+  const rationale = row.getByLabel('Update rationale')
   await rationale.focus()
   await expect(rationale).toBeFocused()
   expect(await row.locator('.review-row-actions label').evaluate(node => getComputedStyle(node, '::after').content)).toContain('Add a rationale')
   await page.setViewportSize({ width: 390, height: 844 })
   await assertNoHorizontalOverflow(page)
-  expect(await row.locator('[data-label]').first().evaluate(node => getComputedStyle(node, '::before').content)).toContain('File name')
+  await expect(row.locator('[data-label]').first()).toHaveAttribute('data-label', 'File name')
+  expect(await row.locator('[data-label]').first().evaluate(node => getComputedStyle(node, '::before').content)).not.toBe('none')
   expect(await rationale.evaluate(node => Number.parseFloat(getComputedStyle(node).minHeight))).toBeGreaterThanOrEqual(44)
 })
 

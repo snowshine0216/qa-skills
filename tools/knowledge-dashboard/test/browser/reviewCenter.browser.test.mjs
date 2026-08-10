@@ -14,6 +14,7 @@ import { reviewCenterAcceptanceEvidence } from '../reviewCenterAcceptanceEvidenc
 
 const evidenceRoot = join(resolveMainWorktreeRoot({ allowFallback: true }), 'output', 'playwright', 'knowledge-review-center', 'stage-6')
 const correctionEvidenceRoot = join(process.cwd(), 'output', 'playwright', 'knowledge-review-center', 'ui-corrections')
+const inlineStyleEvidenceRoot = join(process.cwd(), 'output', 'playwright', 'knowledge-review-center', 'inline-review-ui')
 const mutationPatterns = Object.freeze({
   review: '**/api/artifacts/*/reviews',
   promotion: '**/api/artifacts/*/promotions',
@@ -47,6 +48,58 @@ const monitorPage = page => {
 }
 
 const exactRow = (page, selector, id) => page.locator(selector).filter({ has: page.getByText(id, { exact: true }) })
+
+const actionColors = root => root.evaluate(element => {
+  const resolveToken = name => {
+    const probe = document.createElement('span')
+    probe.style.color = `var(${name})`
+    element.append(probe)
+    const value = getComputedStyle(probe).color
+    probe.remove()
+    return value
+  }
+  const color = selector => getComputedStyle(element.querySelector(selector)).color
+  return {
+    positive: color('.review-action--positive'), warning: color('.review-action--warning'),
+    destructive: color('.review-action--destructive'), green: resolveToken('--green'),
+    amber: resolveToken('--amber'), red: resolveToken('--red'), blanket: resolveToken('--blue'),
+  }
+})
+
+const outlineEvidence = locator => locator.evaluate(element => {
+  const style = getComputedStyle(element)
+  return { style: style.outlineStyle, width: Number.parseFloat(style.outlineWidth) }
+})
+
+const inspectInlineActionStyles = async (root, content, rationale) => {
+  const actions = root.locator('.review-action')
+  await expect(content).toBeVisible()
+  await expect(rationale).toBeVisible()
+  await expect(actions).toHaveCount(3)
+  expect(await actions.evaluateAll(buttons => buttons.every(button => button.getClientRects().length > 0))).toBe(true)
+  const disabled = await actions.evaluateAll(buttons => buttons.map(button => ({
+    height: button.getBoundingClientRect().height,
+    minHeight: Number.parseFloat(getComputedStyle(button).minHeight),
+    opacity: Number.parseFloat(getComputedStyle(button).opacity),
+  })))
+  expect(disabled.every(({ height, minHeight, opacity }) => height >= 44 && minHeight >= 44 && opacity > 0 && opacity < 1)).toBe(true)
+
+  await rationale.focus()
+  const focus = await outlineEvidence(rationale)
+  expect(focus.style).not.toBe('none')
+  expect(focus.width).toBeGreaterThanOrEqual(3)
+  await rationale.fill('Token style browser evidence.')
+  await expect(actions.first()).toBeEnabled()
+  await rationale.focus()
+  await rationale.press('Tab')
+  await expect(actions.first()).toBeFocused()
+  const enabledFocus = await outlineEvidence(actions.first())
+  expect(enabledFocus.style).not.toBe('none')
+  expect(enabledFocus.width).toBeGreaterThanOrEqual(3)
+  const colors = await actionColors(root)
+  expect(colors).toMatchObject({ positive: colors.green, warning: colors.amber, destructive: colors.red })
+  expect([colors.positive, colors.warning, colors.destructive]).not.toContain(colors.blanket)
+}
 
 const seedInputState = async (page, input) => {
   if (!input.seedChangeRequest) return
@@ -257,9 +310,10 @@ for (const surface of ['inventory', 'queue']) {
 }
 
 test('submits Promote directly and dismisses the durable success banner', async ({ page }) => {
-  const { controls, result } = await submitDirect(page, 'queue', statusCases[0], 'Ready for direct publication.')
+  const { result } = await submitDirect(page, 'queue', statusCases[0], 'Ready for direct publication.')
   expect(result).toMatchObject({ status: 'published', event: { type: 'review.promoted', resulting_status: 'published' } })
-  await expect(controls.root).toContainText('published')
+  await page.locator('#review-center-status').selectOption({ label: 'Published' })
+  await expect(exactRow(page, '.review-center-row', statusCases[0].id)).toContainText('Published')
   await expect(page.locator('.review-action-dialog')).toHaveCount(0)
   await page.getByRole('button', { name: 'Dismiss message' }).click()
   await expect(page.locator('.notice')).toHaveCount(0)
@@ -299,6 +353,36 @@ test('production-length direct layout stays collision-free across responsive the
       await productionRow.getByLabel('Update rationale').fill('Responsive direct rationale.')
       await expect(productionRow.getByRole('button', { name: 'Approve' })).toBeEnabled()
       await writeReviewCenterCorrectionEvidence({ page, outputRoot: correctionEvidenceRoot, state: 'queue', viewport: viewport.id, theme })
+      await context.close()
+    }
+  }
+})
+
+test('PW-INLINE-STYLE-001 keeps Queue content, rationale, and semantic actions accessible across themes and viewports', async ({ browser }) => {
+  test.setTimeout(90_000)
+  await mkdir(inlineStyleEvidenceRoot, { recursive: true })
+  for (const viewport of REVIEW_CENTER_VIEWPORTS) {
+    for (const theme of REVIEW_CENTER_THEMES) {
+      const context = await browser.newContext({ viewport, reducedMotion: 'reduce' })
+      const page = await context.newPage()
+      await page.addInitScript(selected => localStorage.setItem('qa-knowledge-dashboard-theme', selected), theme)
+      const controls = await openInlineReview(page, 'queue', statusCases[1])
+      const content = controls.root.locator('.inline-preview-content')
+      await inspectInlineActionStyles(controls.root, content, controls.rationale)
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true)
+      expect(await controls.root.evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBe(true)
+      if (viewport.width <= 560) {
+        const stacked = await controls.root.evaluate(element => {
+          const contentCell = element.querySelector('.review-row-context').getBoundingClientRect()
+          const actionCell = element.querySelector('.review-row-actions').getBoundingClientRect()
+          return actionCell.top >= contentCell.bottom - 1
+        })
+        expect(stacked).toBe(true)
+      }
+      await page.screenshot({
+        path: join(inlineStyleEvidenceRoot, `s4-queue-${theme}-${viewport.id}.png`),
+        fullPage: true, animations: 'disabled', caret: 'hide', scale: 'css',
+      })
       await context.close()
     }
   }
