@@ -33,10 +33,43 @@ describe('Review Center bindings', () => {
     expect(controller.updateInlineRationale).toHaveBeenCalledWith('queue', 'proposal:one', 'sha256:one', 'Scoped rationale')
     expect(controller.submitInlineAction).toHaveBeenCalledWith({
       surface: 'queue', artifactId: 'proposal:one', action: 'approve',
-      digest: 'sha256:one', status: 'needs-review', version: 3,
+      bindingKey: {
+        surface: 'queue', artifactId: 'proposal:one', digest: 'sha256:one', status: 'needs-review', version: 3,
+      },
     })
-    expect(controller.retryInlineAction).toHaveBeenCalledWith({ surface: 'queue', artifactId: 'proposal:one', digest: 'sha256:one' })
+    expect(controller.retryInlineAction).toHaveBeenCalledWith({ bindingKey: {
+      surface: 'queue', artifactId: 'proposal:one', digest: 'sha256:one', status: undefined, version: undefined,
+    } })
+    expect(Object.isFrozen(controller.submitInlineAction.mock.calls[0][0].bindingKey)).toBe(true)
+    expect(Object.isFrozen(controller.retryInlineAction.mock.calls[0][0].bindingKey)).toBe(true)
     expect(approve.dataset.inlineKey).toBeUndefined()
+  })
+
+  it.each(['review-center-action', 'confirm-review-action', 'refresh-review-action'])(
+    'does not route the removed %s confirmation path', action => {
+      const controller = { openActionDialog: vi.fn(), confirmAction: vi.fn(), refreshStale: vi.fn() }
+      const bindings = bindReviewCenter({ controller, document })
+
+      expect(bindings.click({ dataset: { action, id: 'proposal:one', reviewAction: 'approve' } })).toBe(false)
+      expect(controller.openActionDialog).not.toHaveBeenCalled()
+      expect(controller.confirmAction).not.toHaveBeenCalled()
+      expect(controller.refreshStale).not.toHaveBeenCalled()
+    },
+  )
+
+  it('preserves a missing projected version instead of coercing it to zero', () => {
+    const controller = { submitInlineAction: vi.fn() }
+    const bindings = bindReviewCenter({ controller, document })
+    const button = document.createElement('button')
+    Object.assign(button.dataset, {
+      action: 'inline-review-action', reviewAction: 'approve', surface: 'inventory',
+      id: 'proposal:one', digest: 'sha256:one', status: 'needs-review', version: '',
+    })
+
+    expect(bindings.click(button)).toBe(true)
+    expect(controller.submitInlineAction).toHaveBeenCalledWith(expect.objectContaining({
+      bindingKey: expect.objectContaining({ version: undefined }),
+    }))
   })
 
   it('moves focus to the freshly rendered tab after keyboard selection', () => {

@@ -44,6 +44,26 @@ export const artifactModal = ({ artifact, feedbackSession, triggerId, scrollY })
   triggerId, scrollY,
 })
 
+export const freezeSubmissionAttempt = ({ action, rationale, snapshot, requestId }) => Object.freeze({
+  action,
+  requestId,
+  binding: Object.freeze({
+    artifactId: snapshot.artifact_id,
+    digest: snapshot.digest,
+    status: snapshot.review.status,
+    version: snapshot.version,
+  }),
+  payload: Object.freeze(action === 'promote'
+    ? {
+        actor: 'local-operator', comment: rationale.trim(), expected_digest: snapshot.digest,
+        expected_version: snapshot.version, request_id: requestId,
+      }
+    : {
+        action, actor: 'local-operator', comment: rationale.trim(), expected_digest: snapshot.digest,
+        expected_status: snapshot.review.status, expected_version: snapshot.version, request_id: requestId,
+      }),
+})
+
 export const closeTopModal = state => ({ ...state, modalStack: (state.modalStack ?? []).slice(0, -1) })
 
 export const isInventorySearchShortcut = event => (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k'

@@ -1,24 +1,12 @@
-import { closeTopModal, openModal } from './viewState.js'
+import { freezeSubmissionAttempt } from './viewState.js'
 import {
   artifactActionInput, isReadyPreviewBinding, resolveGovernanceActions, reviewRowActionInput,
 } from './reviewCenterPresentation.js'
 
 const statusFor = Object.freeze({
-  promote: 'Published', approve: 'Needs process', 'request-changes': 'Changes requested', 'retract-change-request': 'Needs review', reject: 'Rejected', feedback: 'Status unchanged',
+  promote: 'Published', approve: 'Needs process', 'request-changes': 'Changes requested', 'retract-change-request': 'Needs review', reject: 'Rejected',
 })
 const errorText = error => error instanceof Error ? error.message : String(error)
-const actionRequest = ({ action, artifact, comment, requestId }) => ({
-  action, actor: 'local-operator', comment: comment.trim(), expected_digest: artifact.digest,
-  expected_status: artifact.review?.status ?? artifact.status, expected_version: artifact.version, request_id: requestId,
-})
-const feedbackRequest = ({ artifact, comment, requestId }) => ({
-  request_id: requestId, artifact_id: artifact.artifact_id, artifact_digest: artifact.digest,
-  reviewer: 'local-operator', note: comment.trim(),
-})
-const promotionRequest = ({ artifact, comment, requestId }) => ({
-  actor: 'local-operator', comment: comment.trim(), expected_digest: artifact.digest,
-  expected_version: artifact.version, request_id: requestId,
-})
 const replaceTop = (state, modal) => ({ ...state, modalStack: [...state.modalStack.slice(0, -1), modal] })
 const patchTop = (state, values) => replaceTop(state, { ...state.modalStack.at(-1), ...values })
 const inlineKey = (id, digest) => [id, digest].join('\u0000')
@@ -49,23 +37,6 @@ const sameBinding = (binding, snapshot) => binding.artifactId === snapshot?.arti
   && binding.digest === snapshot?.digest
   && binding.status === snapshot?.review?.status
   && binding.version === snapshot?.version
-const freezeAttempt = ({ action, rationale, snapshot, requestId }) => Object.freeze({
-  action,
-  requestId,
-  binding: Object.freeze({
-    artifactId: snapshot.artifact_id, digest: snapshot.digest,
-    status: snapshot.review.status, version: snapshot.version,
-  }),
-  payload: Object.freeze(action === 'promote'
-    ? {
-        actor: 'local-operator', comment: rationale.trim(), expected_digest: snapshot.digest,
-        expected_version: snapshot.version, request_id: requestId,
-      }
-    : {
-        action, actor: 'local-operator', comment: rationale.trim(), expected_digest: snapshot.digest,
-        expected_status: snapshot.review.status, expected_version: snapshot.version, request_id: requestId,
-      }),
-})
 const refreshState = (state, responses, mutationResult) => {
   const [artifacts, reviewCenter, feedback, journey, summary] = responses
   const refreshedArtifact = modal => {
@@ -79,26 +50,13 @@ const refreshState = (state, responses, mutationResult) => {
 }
 
 export const createReviewCenterController = ({
-  api, getState, setState, draw, activateModal, deactivateModal = () => {}, document, randomUUID = () => crypto.randomUUID(), openArtifact: openArtifactHandler,
+  api, getState, setState, draw, document, randomUUID = () => crypto.randomUUID(), openArtifact: openArtifactHandler,
 }) => {
-  let previewRequest = 0
   let inlineRequest = 0
   const inlineRequests = new Map()
   const commit = next => { setState(next); draw() }
   const dialog = () => getState().modalStack.at(-1)
   const focus = id => document.getElementById(id)?.focus({ preventScroll: true })
-  const ownsSubmission = modal => {
-    const current = dialog()
-    return current?.id === 'review-action' && current.requestId === modal.requestId && current.submitting
-  }
-  const closeDialog = () => {
-    const modal = dialog()
-    if (modal?.id !== 'review-action' || modal.submitting) return
-    previewRequest += 1
-    commit(closeTopModal(getState()))
-    deactivateModal()
-    focus(modal.triggerId)
-  }
   const selectTab = tab => commit({ ...getState(), reviewCenterView: { ...getState().reviewCenterView, tab } })
   const updateFilters = filters => commit({ ...getState(), reviewCenterView: {
     ...getState().reviewCenterView, filters: { ...getState().reviewCenterView.filters, ...filters },
@@ -164,14 +122,16 @@ export const createReviewCenterController = ({
     const [surface, id, digest, rationale] = args.length === 4 ? args : ['queue', ...args]
     commit(patchSurfaceInline(getState(), { surface, artifactId: id, digest }, { rationale, message: undefined }))
   }
-  const readyActionSnapshot = ({ surface, artifactId, action, digest, status, version }) => {
-    const inline = surfaceInline({ surface, artifactId, digest })
+  const readyActionSnapshot = ({ surface, artifactId, action, bindingKey }) => {
+    if (!bindingKey || bindingKey.surface !== surface || bindingKey.artifactId !== artifactId) return null
+    const inline = surfaceInline(bindingKey)
     const preview = inline?.preview
     const snapshot = preview?.value
     if (!inline || inline.attempt || !inline.rationale?.trim() || preview?.phase !== 'ready') return null
-    if (snapshot?.artifact_id !== artifactId || snapshot.digest !== digest || snapshot.review?.status !== status || snapshot.version !== version) return null
+    if (snapshot?.artifact_id !== artifactId || snapshot.digest !== bindingKey.digest
+      || snapshot.review?.status !== bindingKey.status || snapshot.version !== bindingKey.version) return null
     const source = surface === 'queue'
-      ? getState().reviewCenter?.queue?.find(row => row.artifact_id === artifactId && (row.artifact_digest ?? row.digest) === digest)
+      ? getState().reviewCenter?.queue?.find(row => row.artifact_id === artifactId && (row.artifact_digest ?? row.digest) === bindingKey.digest)
       : dialog()?.artifact
     if (!source) return null
     const input = surface === 'queue' ? reviewRowActionInput(source) : artifactActionInput(source)
@@ -249,83 +209,20 @@ export const createReviewCenterController = ({
   const submitInlineAction = async input => {
     const ready = readyActionSnapshot(input)
     if (!ready) return
-    const identity = { surface: input.surface, artifactId: input.artifactId, digest: input.digest }
-    const attempt = freezeAttempt({
+    const attempt = freezeSubmissionAttempt({
       action: input.action, rationale: ready.inline.rationale,
       snapshot: ready.snapshot, requestId: randomUUID(),
     })
+    const identity = { surface: input.surface, ...attempt.binding }
     await runInlineAttempt(identity, attempt)
   }
-  const retryInlineAction = async identity => {
-    const inline = surfaceInline(identity)
+  const retryInlineAction = async ({ bindingKey }) => {
+    const inline = surfaceInline(bindingKey)
     if (!inline?.attempt || inline.message?.retryable !== true) return
+    const identity = { surface: bindingKey.surface, ...inline.attempt.binding }
     await runInlineAttempt(identity, inline.attempt)
   }
-  const openActionDialog = async (trigger, id, action, sourceInlineKey) => {
-    const owner = ++previewRequest
-    try {
-      const artifact = await api.preview(id)
-      if (owner !== previewRequest) return
-      const key = inlineKey(id, artifact.digest)
-      const comment = sourceInlineKey === key ? inlineByKey(getState())[key]?.rationale ?? '' : ''
-      const modal = { id: 'review-action', action, artifact, resulting_status: statusFor[action] ?? 'Status updated',
-        comment, inlineKey: sourceInlineKey === key ? key : null, error: '', stale: false, submitting: false, triggerId: trigger.id, requestId: randomUUID(), scrollY: globalThis.scrollY }
-      commit(openModal(getState(), modal))
-      activateModal({ dialog: document.querySelector('[role="dialog"]'), initialFocus: '#review-action-comment', trigger, scrollY: modal.scrollY })
-    } catch (error) {
-      if (owner === previewRequest) commit({ ...getState(), error: `Review preview unavailable: ${errorText(error)}`, errorSource: 'review-center-preview' })
-    }
-  }
-  const invalidatePreview = () => { previewRequest += 1 }
-  const updateComment = comment => {
-    const current = dialog()
-    if (current?.id === 'review-action' && !current.submitting) commit(patchTop(getState(), { comment, error: '' }))
-  }
-  const mutation = modal => modal.action === 'feedback'
-    ? api.artifactFeedback(feedbackRequest({ artifact: modal.artifact, comment: modal.comment, requestId: modal.requestId }))
-    : modal.action === 'promote'
-      ? api.promoteArtifact(modal.artifact.artifact_id, promotionRequest({ artifact: modal.artifact, comment: modal.comment, requestId: modal.requestId }))
-      : api.reviewArtifact(modal.artifact.artifact_id, actionRequest({ action: modal.action, artifact: modal.artifact, comment: modal.comment, requestId: modal.requestId }))
-  const confirmAction = async () => {
-    const modal = dialog()
-    if (modal?.id !== 'review-action') return
-    if (modal.submitting) return
-    if (!modal.comment.trim()) { commit(patchTop(getState(), { error: 'A comment is required.', submitting: false })); focus('review-action-comment'); return }
-    commit(patchTop(getState(), { error: '', submitting: true }))
-    try {
-      const mutationResult = await mutation(modal)
-      if (!ownsSubmission(modal)) return
-      const responses = await Promise.all([api.artifacts(), api.reviewCenter(), api.feedback(), api.journey(), api.summary()])
-      if (!ownsSubmission(modal)) return
-      const triggerId = modal.triggerId
-      const refreshed = refreshState(getState(), responses, mutationResult)
-      commit(closeTopModal(modal.inlineKey ? withoutInline(refreshed, modal.inlineKey) : refreshed))
-      deactivateModal()
-      focus('review-center-tab-queue')
-    } catch (error) {
-      if (!ownsSubmission(modal)) return
-      const stale = ['REVIEW_STALE', 'PROMOTION_STALE', 'REVIEW_PROMOTION_CONFLICT', 'FEEDBACK_STALE', 'REVIEW_REQUEST_CONFLICT'].includes(error?.code)
-      commit(patchTop(getState(), { error: errorText(error), stale, submitting: false }))
-      focus('review-action-comment')
-    }
-  }
-  const refreshStale = async () => {
-    const modal = dialog()
-    if (modal?.id !== 'review-action' || !modal.stale) return
-    const owner = ++previewRequest
-    try {
-      const artifact = await api.preview(modal.artifact.artifact_id)
-      const current = dialog()
-      if (owner !== previewRequest || current?.id !== 'review-action' || current.requestId !== modal.requestId || !current.stale) return
-      commit(patchTop(getState(), { artifact, comment: '', error: '', stale: false, requestId: randomUUID() }))
-      focus('review-action-comment')
-    } catch (error) {
-      const current = dialog()
-      if (owner !== previewRequest || current?.id !== 'review-action' || current.requestId !== modal.requestId) return
-      commit(patchTop(getState(), { error: errorText(error), stale: true, submitting: false }))
-      focus('review-action-comment')
-    }
-  }
-  return Object.freeze({ selectTab, updateFilters, openArtifact, openActionDialog, updateComment, confirmAction, closeDialog, refreshStale, invalidatePreview,
+  const invalidatePreview = () => undefined
+  return Object.freeze({ selectTab, updateFilters, openArtifact, invalidatePreview,
     toggleQueueContent, retryQueueContent, updateInlineRationale, submitInlineAction, retryInlineAction })
 }
