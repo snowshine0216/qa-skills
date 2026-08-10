@@ -37,13 +37,19 @@ afterEach(() => roots.splice(0).forEach(path => rmSync(path, { recursive: true, 
 
 describe('draft promotion', () => {
   it('changes only the draft frontmatter status and records both byte digests', async () => {
-    const { path, promotion, reservations } = harness()
+    const { path, promotion, reservations, journal } = harness()
     const result = await promotion.promote('draft:one', request)
     expect(readFileSync(path, 'utf8')).toBe(published)
     expect(result).toMatchObject({ status: 'published', reviewed_digest: digest(draft), resulting_digest: digest(published) })
     await expect(reservations.read('draft:one', request.request_id)).resolves.toMatchObject({
       state: 'completed', reviewed_digest: digest(draft), resulting_digest: digest(published),
     })
+    expect(await journal.read()).toEqual([expect.objectContaining({
+      event_id: 'journey:promotion:promote-1', type: 'review.promoted', actor: 'qa', reason: 'Ready to publish.',
+      artifact_id: 'draft:one', artifact_digest: digest(draft), previous_status: 'draft', resulting_status: 'published',
+      review_status: 'published', application_state: 'applied', source_path: 'article.md',
+      reviewed_digest: digest(draft), resulting_digest: digest(published),
+    })])
   })
 
   it.each([

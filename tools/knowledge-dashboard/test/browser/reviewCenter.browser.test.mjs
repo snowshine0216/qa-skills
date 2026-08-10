@@ -257,7 +257,10 @@ for (const surface of ['inventory', 'queue']) {
 }
 
 test('submits Promote directly and dismisses the durable success banner', async ({ page }) => {
-  await submitDirect(page, 'queue', statusCases[0], 'Ready for direct publication.')
+  const { controls, result } = await submitDirect(page, 'queue', statusCases[0], 'Ready for direct publication.')
+  expect(result).toMatchObject({ status: 'published', event: { type: 'review.promoted', resulting_status: 'published' } })
+  await expect(controls.root).toContainText('published')
+  await expect(page.locator('.review-action-dialog')).toHaveCount(0)
   await page.getByRole('button', { name: 'Dismiss message' }).click()
   await expect(page.locator('.notice')).toHaveCount(0)
 })
