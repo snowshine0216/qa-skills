@@ -1,101 +1,140 @@
-# Handoff — QPO frozen backtest Stage 3
+# Handoff — QPO frozen backtest
 
 ## Goal
 
-Complete Stage 3 of
-[`2026-08-08-qpo-frozen-evidence-backtest.md`](../superpowers/plans/2026-08-08-qpo-frozen-evidence-backtest.md)
-using the independently approved remediation design in
-[`2026-08-09-qpo-stage3-review-remediation-design.md`](../superpowers/specs/2026-08-09-qpo-stage3-review-remediation-design.md):
-fixture-backed `prepare/verify/run/resume/evaluate/report` commands must enforce
-immutable and recoverable campaign state, approved inputs, validated child
-relay, trusted exact derivation, semantic archive independence, and correct
-report eligibility without retrieving live campaign inputs.
+Execute the approved frozen-evidence backtest plan without live-input drift: first
+build the recoverable campaign harness, then freeze and review the three cases,
+run the measured trials, and publish a digest-bound preliminary report.
 
 ## Stage status
 
 - Plan: `docs/superpowers/plans/2026-08-08-qpo-frozen-evidence-backtest.md`
-- Current: **Stage 3 — Campaign CLI, isolation, exact gates, semantic archive, and documentation**
-  - Status: **remediation design complete and independently approved; awaiting human review of the written spec before implementation planning**
-  - Milestone: "Fixture-backed `prepare/verify/run/resume/evaluate/report` commands enforce immutable state, workspace isolation, model receipts, QPO run binding, exact-before-semantic evaluation, archive independence, and documented recovery without retrieving live campaign inputs."
-- Next within Stage 3: write and approve a strict-TDD implementation plan for the reviewed remediation spec, then execute it.
-- Next stage, only after Stage 3 passes a new independent whole-branch review and `stage-done`: **Stage 4 — Freeze all three cases**
+- Just closed: **Stage 3 — Campaign CLI, isolation, exact gates, semantic archive, and documentation**
+  (PR [#690](https://github.com/xuyin_mstr/qa-skills/pull/690), squashed into
+  `codex/golden-backtest-handoff` as `9012810c`)
+- Next: **Stage 4 — Freeze all three cases**
   - Milestone: "All three cases have complete, reviewable frozen catalogs and a passing `inputs.lock.json`; no plan has been generated."
-- Integration branch: `codex/golden-backtest-handoff` (kept worktree: `/Users/xuyin/.codex/worktrees/b1af/qa-skills`)
-- Stage branch: `codex/golden-backtest-handoff-s3` (kept worktree: `/Users/xuyin/.codex/worktrees/qpo-s3/qa-skills`)
+- Remaining after that: Stage 5 — BCVE-6124 canary; Stage 6 — complete BCVE-6124;
+  Stage 7 — complete BCFR-4963; Stage 8 — complete BCED-5432; Stage 9 — final
+  campaign report and improvement findings
+- Integration branch: `codex/golden-backtest-handoff` (worktree kept at
+  `/Users/xuyin/.codex/worktrees/b1af/qa-skills`)
+- Retained Stage 3 worktree: `/Users/xuyin/.codex/worktrees/qpo-s3/qa-skills`
+  (detached at `5b5bb1a5`; protected Task 7 report remains modified and uncommitted)
 
 ## Branch + PR
 
-- Branch: `codex/golden-backtest-handoff-s3`
-- Spec head before this handoff: `c373b4a9` (`docs(qpo): revalidate operator decisions on retry`)
-- Design commit series: `6a16bc09`, `33c0193d`, `876405cc`, `7f9a3d7f`, `c373b4a9`
-- PR: none yet
-- Integration PR #674 was not targeted, changed, or merged.
+- Current branch: `codex/golden-backtest-handoff`
+- Stage 3 PR: [#690](https://github.com/xuyin_mstr/qa-skills/pull/690) — merged
+- Merge commit: `9012810c7818bda3071265549088eb98190a8e81`
+- Released workstream version: `0.16.43.0`
+- Stage 4 branch to create after a new stage decision: `codex/golden-backtest-handoff-s4`
 
 ## Environment & ports
 
-- Repository worktree: `/Users/xuyin/.codex/worktrees/qpo-s3/qa-skills`
-- Node verified this session: `v25.8.1`
-- No service or port is required for fixture gates.
-- Fixture commands require:
-  `PLAN_QUALITY_FIXTURES_DIR=skills/qa-plan-orchestrator/benchmarks/plan-quality/test/fixtures/campaign`
-- Do not configure or use live Jira, GitHub, Confluence, Figma, Tavily, Feishu, Teams, or other campaign credentials during Stage 3 remediation.
+- Node used for Stage 3 verification: `v25.8.1`
+- No service or port is required for the fixture campaign gates.
+- Fixture commands use
+  `PLAN_QUALITY_FIXTURES_DIR=skills/qa-plan-orchestrator/benchmarks/plan-quality/test/fixtures/campaign`.
+- Stage 4 is live evidence preparation. Confirm Jira, GitHub, Confluence, Figma,
+  and research credentials without printing secrets.
+- Canonical authorized Figma URLs are still required before recapturing the six
+  BCVE-6124 and two BCED-5432 views.
 
 ## Done (with evidence)
 
-- [x] Resumed the correct isolated worktree and confirmed branch `codex/golden-backtest-handoff-s3` with a clean baseline at `3ad2bae8`.
-- [x] Reproduced the authoritative scoped review context; C1-C3 and I3 remain not addressed in implementation, I1/I2/I4 are addressed, and N1-N3 remain load-bearing.
-- [x] Focused campaign baseline passed: 15 files / 89 tests.
-- [x] Full repository baseline passed on Node `v25.8.1`: 1,644 Vitest files / 19,348 tests, 12 isolation suites, 164 Bats checks, and 13 cleanup checks.
-- [x] Human approved the proposed bounded remediation design.
-- [x] Wrote and committed `docs/superpowers/specs/2026-08-09-qpo-stage3-review-remediation-design.md` through `c373b4a9`.
-- [x] Ran the mandatory independent spec-review loop. Iterations 1-4 found and drove closure of lifecycle, torn-log, publication, lock, input-materialization, relay, exact-row, semantic-snapshot, operator-receipt, and metric-eligibility gaps; iteration 5 returned `✅ Approved` with no issues.
-- [x] Verified `git diff --check` and a clean worktree after the spec commits.
-- [x] No production code, fixture, live evidence, measured trial, Stage 4 artifact, PR, or integration branch was changed during the design session.
+- [x] Implemented fixture-backed `prepare`, `verify`, `run`, `resume`, `evaluate`,
+  and `report` commands with immutable event/projection state, exact campaign
+  coordinates, leases, and explicit recovery.
+- [x] Enforced production attempt-local input materialization, validated
+  orchestrator receipts, frozen knowledge provenance, workspace isolation,
+  no-live boundaries, QPO run binding, durable relay claims, exact-before-semantic
+  evaluation, archive independence, reconciliation, and report eligibility.
+- [x] Closed the production hard-kill recovery windows for workspace creation,
+  authorization, binding, disposal, relay ordinals, event-log torn tails, owner
+  reclamation, and same-process pre-start retries.
+- [x] Closed the protected-knowledge symlink/escape issue. The final independent
+  whole-branch review at `5eccf0e7` reported **READY**, F1-F9 addressed 9/open 0,
+  Critical 0, Important 0. Review artifact:
+  `/Users/xuyin/.codex/worktrees/qpo-s3/qa-skills/.superpowers/sdd/2026-08-09-qpo-stage3-review-remediation/final-whole-branch-rereview-r3.md`.
+- [x] Fixed the late pre-landing P0 at `719291d0`: the real
+  materializer-to-binding-to-Phase-0 path now persists and validates
+  `materialization_receipt_digest`; missing or tampered values fail closed.
+  Focused evidence: materializer/runtime/exact 71/71, frozen runtime/Phase 0
+  54/54, durable binding 37/37, complete campaign 405/405, docs 24/24.
+- [x] Final A1 campaign gate passed 37 files / 413 tests.
+- [x] A2 returned `INPUTS_VALID`.
+- [x] A3 exited 1 and named the required `--case`, `--lane`, `--trial`, and
+  `--attempt` coordinates.
+- [x] A4 documentation contract passed 7/7.
+- [x] A5 used the explicit human-approved substitute: reduced-concurrency Vitest
+  passed 1,664 files / 19,675 tests with 12 skipped, while isolation (12 suites),
+  Bats (164/164), and cleanup-strays (13/13) were green. Post-P0 focused gates
+  stayed green; ordinary/high-concurrency reruns only reproduced the known
+  unchanged `verifyReviewCenterEvidence.test.mjs` timeout cluster.
+- [x] A6 `git diff --check` passed before the Stage 3 release commit.
+- [x] A7 six-command same-attempt fixture flow reached `INPUTS_PREPARED`,
+  `INPUTS_VALID`, `QPO_PAUSED`, `QPO_TRIAL_COMPLETE`, `EVALUATION_COMPLETE`, and
+  `REPORT_READY` without live retrieval.
+- [x] A8 production no-live and real hard-kill recovery gate passed 14/14.
+- [x] Human confirmed the fixture report eyeball evidence at
+  `/Users/xuyin/.codex/worktrees/qpo-s3/qa-skills/output/plan-quality/golden-backtest-v1-fixture/reports/preliminary.md`.
+- [x] Human confirmed the operator documentation evidence committed at
+  `docs/superpowers/plans/evidence/qpo-stage3-remediation/operator-readme.txt`.
+- [x] Version `0.16.43.0`, CHANGELOG, and nonblocking follow-ups were committed at
+  `5b5bb1a5`; the pre-push hook passed 135 files / 2,488 tests.
+- [x] PR #690 merged into the integration branch as `9012810c`.
 
 ## Remaining (ordered)
 
-- [ ] Obtain the human's explicit review/approval of the written spec:
-  `docs/superpowers/specs/2026-08-09-qpo-stage3-review-remediation-design.md`.
-- [ ] After that approval, invoke `superpowers:writing-plans` and write the detailed strict-TDD plan. Use `~/.agents/templates/plan-template.md`, include `Decisions likely to change`, exact files/interfaces/RED commands, Stage 3 A1-A6, the six-command fixture flow, production non-live tripwires, and the independent whole-branch review gate.
-- [ ] Present the plan for approval and execution choice. The repository instructions prefer `superpowers:subagent-driven-development` for the approved multi-step implementation.
-- [ ] Implement the plan in strict RED-GREEN-REFACTOR order, covering:
-  - C1: validate and frame events before durable append; enforce the complete lifecycle; make binding, disposal, halt authorization, locks, leases, and recovery crash-safe and idempotent.
-  - C2/N1: require the approved input receipt and attempt-local materialization at `run`/`resume`; route real production child manifests through canonical validation and the durable relay/uncertainty protocol.
-  - C3: use one fixture/production trusted reader; reclassify locked Jira rows against `as_of`; derive GitHub search coverage independently; emit scenario-local Golden, defect, and generated coordinates.
-  - I3: exclude ineligible rows and noncanonical attempts from metrics; require valid reconciliation and complete semantic archives for repetition; populate generated unsupported rows.
-  - N2: use owner-token, liveness, foreign-owner fail-closed, and safe local reclaim rules for the projection lock and attempt lease.
-  - N3: return immutable verified semantic byte snapshots to reuse, reconciliation, discovery, and reporting consumers.
-- [ ] Rerun Stage 3 A1-A6, the same-attempt `prepare -> verify -> run -> resume -> evaluate -> report` fixture flow, and production non-live tripwires.
-- [ ] Obtain a new independent whole-branch review. Do not invoke `stage-done` unless it is clean.
-- [ ] If clean, close Stage 3 into `codex/golden-backtest-handoff`, refresh this handoff, and stop for a new Stage 4 decision.
+- [ ] Obtain the new Stage 4 decision and the canonical authorized Figma URLs.
+- [ ] Create `codex/golden-backtest-handoff-s4` from the current integration head.
+- [ ] Confirm live-source credentials without logging secrets, recapture the
+  required Figma views, and run `prepare` until it reports `INPUTS_PREPARED`.
+- [ ] Run the Stage 4 input-only verification and stop unless it reports
+  `INPUTS_VALID`; confirm no `trials/` directory was generated.
+- [ ] Human-review the frozen catalogs, exclusions, zero-match rows, source-family
+  coverage, and digest ledgers before committing the compact lock/README/handoff.
+- [ ] Stop at `INPUT-LOCK-APPROVAL`; do not begin Stage 5 without approval.
+- [ ] Execute Stages 5-9 only through their named stage decisions and stop gates.
 
 ## Deviations
 
-- The earlier cohesive final-fix wave (`72e08bd3`, `17e3beae`) and its internal reviewer reported clean, but the required original reviewer found residual load-bearing failures. The scoped review beginning at line 147 of `.superpowers/sdd/stage3-execution-plan/final-review.md` remains authoritative for implementation.
-- The new remediation design is intentionally broader and more explicit than the earlier finding bullets. Independent spec review required concrete contracts for `qpo_bound`, operator-authorized halt recovery, torn JSONL tails, orphan adoption, foreign-owner refusal, attempt-local manifest derivation, uncertain child dispatch, generated-row reconciliation, immutable semantic snapshots, and canonical attempt selection. These are design commitments only; no implementation has started.
-- The previous `2026-08-08-qpo-frozen-backtest-s3.md` instruction to preserve a `CLEAN` verdict remains superseded and must not be used to merge.
-- Stage 3 has not reached `stage-done`; no Stage 4 prompt was issued.
+- Stage 3 required six implementation/review rounds plus a seventh scoped
+  filesystem re-review because successive whole-branch reviews found production
+  durability and trust-boundary gaps not exposed by fixture-heavy checks.
+- A5 is the user-approved reduced-concurrency Vitest plus the three remaining
+  green repository gates, rather than a clean ordinary-concurrency `npm test`.
+  Later timeouts remained isolated to the unchanged knowledge-dashboard test.
+- The planned responsive benchmark-map eyeball was supplemented by the committed
+  operator-readme evidence used for final human confirmation.
+- A pre-landing real materializer-to-Phase-0 integration probe found the missing
+  receipt-digest P0 after the READY review. The bounded repair at `719291d0` was
+  independently scoped and reverified before merge.
 
 ## Awaiting human confirmation
 
-- **Written remediation spec:** design direction was approved, and the written spec passed independent review, but the human has not yet explicitly approved the committed document. Settle by reviewing `docs/superpowers/specs/2026-08-09-qpo-stage3-review-remediation-design.md` and replying with approval or requested changes.
-- **E1 fixture report:** human approval was not obtained. The artifact remains `output/plan-quality/golden-backtest-v1-fixture/reports/preliminary.md`.
-- **E2 responsive benchmark map:** human approval was not obtained. Evidence remains under `output/playwright/benchmark-map/plan-quality-{desktop,mobile}.png`.
-- **Stage 4 prerequisite:** authorized canonical Figma URLs remain required before affected real captures can be frozen, but they must not be collected during Stage 3 remediation.
+- none for Stage 3
 
 ## Gotchas & landmines
 
-- Do not start implementation planning until the human approves the written spec; the design skill's user-review gate is still active.
-- The final independent spec verdict is `✅ Approved` after five iterations. Preserve the final spec at `c373b4a9`; do not revert to an earlier, less complete design commit.
-- In the implementation plan, label the spawn-manifest side-effect boundary explicitly as **child relay/dispatch** so tests are not misread as requiring validation before the QPO subprocess emits the manifest.
-- Do not merge into `main`, target or merge integration PR #674, or enter Stage 4 from this state.
-- Do not collect live evidence, freeze real cases, run measured trials, or configure campaign credentials while repairing Stage 3.
-- Automated baselines are green but do not address the authoritative review reproductions: durable event-log poisoning, acceptance of a fresh `qpo_completed`, incorrect `golden_recall: 0.5`, and repetition completeness for invalid reconciliation.
-- Do not trust `.superpowers/sdd/stage3-execution-plan/final-fix-report.md`; its `CLEAN` statement predates and is superseded by the official scoped re-review.
-- Preserve M4 as a historical TDD-evidence gap and M7 as the authenticated-Figma prerequisite unless a newly approved plan changes those rulings.
+- Stage 4 performs live evidence capture; Stage 3 fixture credentials and outputs
+  are not substitutes for authorized Jira/GitHub/Confluence/Figma/research access.
+- Do not generate a plan or create `output/plan-quality/golden-backtest-v1/trials`
+  during Stage 4.
+- Do not accept an incomplete source family silently. Every family must be frozen
+  or explicitly justified N/A, and every retained non-defect key needs a search row.
+- The known knowledge-dashboard timeout cluster is concurrency-sensitive and
+  unrelated to the campaign harness. Preserve the approved A5 ruling unless a new
+  code change touches that area.
+- Nonblocking Stage 3 follow-ups are recorded in `TODOS.md`: subprocess exit/signal
+  handling, pause/lease cleanup, reclamation-guard cleanup, regression choreography,
+  and splitting the production runtime integration module.
+- The protected Task 7 report belongs only to the retained detached Stage 3
+  worktree. Do not stage or transplant it into integration.
 
 ## Next command to run
 
 ```bash
-cd /Users/xuyin/.codex/worktrees/qpo-s3/qa-skills && git status --short && git branch --show-current && git log -6 --oneline && sed -n '1,460p' docs/superpowers/specs/2026-08-09-qpo-stage3-review-remediation-design.md && sed -n '147,260p' .superpowers/sdd/stage3-execution-plan/final-review.md
+cd /Users/xuyin/.codex/worktrees/b1af/qa-skills && git status --short && git switch -c codex/golden-backtest-handoff-s4
 ```
