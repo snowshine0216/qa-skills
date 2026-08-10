@@ -87,14 +87,14 @@ Before accepting any pre-existing code, compare it to `docs/superpowers/specs/20
 | # | Check | Command | Pass criterion |
 |---|---|---|---|
 | A1 | Baseline Inventory and Review Center focused contracts | `npx vitest run tools/knowledge-dashboard/test/reviewCenterPresentation.test.mjs tools/knowledge-dashboard/test/reviewCenterController.test.mjs tools/knowledge-dashboard/test/renderArtifactDetail.test.mjs tools/knowledge-dashboard/test/renderReviewCenter.test.mjs` | Exit 0; record the command output/version in the audit note. |
-| A2 | Current Inventory evidence capture | `node output/playwright/knowledge-review-center/inline-review-ui/s0/capture-current-inventory.mjs` | Exit 0 and creates exactly `inventory-current-draft.png` and `inventory-current-needs-review.png` in `output/playwright/knowledge-review-center/inline-review-ui/s0/`. |
+| A2 | Current Inventory evidence capture | `node output/playwright/knowledge-review-center/inline-review-ui/s0/capture-current-inventory.mjs` | Exit 0 and creates `inventory-current-manifest.json` plus an Inventory-detail PNG for each of two real current artifacts selected from the unmodified `/api/artifacts` response. |
 | A3 | Audit contains all correction deltas | `rg -n "(resolver|Record feedback|Queue.*Feedback|Queue.*Open|review-action|ready preview|unknown outcome|request ID|Feedback tab|Lineage)" docs/superpowers/plans/evidence/knowledge-dashboard-inline-review-ui/s0-correction-audit.md` | Exit 0 with at least one matched line for every listed topic. |
 
 **Verification — eyeball (human, evidence pre-captured)**
 
 | # | What to look at | How to get there | What “good” looks like | Evidence artifact |
 |---|---|---|---|---|
-| E1 | Current Inventory artifact detail | Open the exact Draft and Needs review images created by A2. | Reviewer explicitly records accept/reject of the current detail tabs, exact-content rendering, action placement, and visible state before new production work. No implementation proceeds without “accepted”. | `output/playwright/knowledge-review-center/inline-review-ui/s0/inventory-current-draft.png`; `output/playwright/knowledge-review-center/inline-review-ui/s0/inventory-current-needs-review.png` |
+| E1 | Current Inventory artifact details | Read the manifest, then open each PNG path it lists. | Reviewer explicitly records the real artifact ID, current API status, tabs, exact-content rendering, action placement, and visible state for both captures before new production work. No implementation proceeds without “accepted”; this gate does not require or fabricate a particular status. | `output/playwright/knowledge-review-center/inline-review-ui/s0/inventory-current-manifest.json` and its two listed PNGs |
 | E2 | Corrected-design audit | Read the audit note beside the evidence. | It marks every existing Feedback/Open/confirmation-modal behavior as “remove/replace”, every preserved behavior as “retain”, and never treats prior completion as proof. | `docs/superpowers/plans/evidence/knowledge-dashboard-inline-review-ui/s0-correction-audit.md` |
 
 **Coverage map**
@@ -244,10 +244,10 @@ Before accepting any pre-existing code, compare it to `docs/superpowers/specs/20
 
 - [ ] **Step 1: Create the isolated current-Inventory capture helper**
 
-Create `output/playwright/knowledge-review-center/inline-review-ui/s0/capture-current-inventory.mjs` with the following complete, ignored evidence-only script. It starts the existing fixture server, writes a temporary authoritative review projection for one Draft and one Needs review artifact, opens each Inventory detail dialog, captures it, and removes only the temporary fixture on exit.
+Create `output/playwright/knowledge-review-center/inline-review-ui/s0/capture-current-inventory.mjs` with the following complete, ignored evidence-only script. It starts the existing fixture server without writing any projection or artifact state, selects the first two non-system artifacts from the unmodified current `/api/artifacts` response, opens each Inventory detail dialog, and records exactly what it captured in a manifest. The script fails rather than inventing artifacts or statuses.
 
 ```js
-import { mkdir, rm, writeFile } from 'node:fs/promises'
+import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { chromium } from 'playwright'
 import { startServer } from '../../../../../tools/knowledge-dashboard/server.mjs'
@@ -262,32 +262,25 @@ const browser = await chromium.launch({ headless: true })
 
 try {
   const { artifacts } = await (await fetch(`${baseUrl}/api/artifacts`)).json()
-  const [draft, needsReview] = [
-    artifacts.find(item => item.status === 'draft'),
-    artifacts.find(item => item.status === 'needs-review'),
-  ]
-  if (!draft || !needsReview) throw new Error('Fixture needs one Draft and one Needs review artifact')
-  const records = [draft, needsReview].map(item => ({
-    artifact_id: item.artifact_id, artifact_digest: item.digest, source_path: item.path,
-    base_status: item.status, projected_status: item.status, latest_event_id: null,
-    latest_action: null, comment: null, actor: null, updated_at: null, evidence_refs: [],
-  }))
-  await mkdir(join(fixture.roots.stateRoot, 'review-state'), { recursive: true })
-  await writeFile(join(fixture.roots.stateRoot, 'review-state', 'current.json'), `${JSON.stringify({ schema_version: 1, journal_digest: 's0-current-inventory', records }, null, 2)}\n`)
+  const selected = artifacts.filter(item => item.category !== 'system').slice(0, 2)
+  if (selected.length !== 2) throw new Error('Current Inventory response needs two non-system artifacts')
   await mkdir(output, { recursive: true })
-  for (const [label, artifact] of [['draft', draft], ['needs-review', needsReview]]) {
+  const captures = []
+  for (const artifact of selected) {
+    const file = `inventory-current-${artifact.status}-${artifact.artifact_id.replaceAll(/[^a-z0-9]+/gi, '-')}.png`
     const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } })
     await page.goto(baseUrl)
     await page.locator('.inventory-row').filter({ hasText: artifact.title }).first().click()
     await page.getByRole('dialog', { name: artifact.title }).waitFor()
-    await page.screenshot({ path: join(output, `inventory-current-${label}.png`), fullPage: true, animations: 'disabled', caret: 'hide', scale: 'css' })
+    await page.screenshot({ path: join(output, file), fullPage: true, animations: 'disabled', caret: 'hide', scale: 'css' })
+    captures.push({ artifact_id: artifact.artifact_id, status: artifact.status, digest: artifact.digest, path: file })
     await page.close()
   }
+  await writeFile(join(output, 'inventory-current-manifest.json'), `${JSON.stringify({ source: `${baseUrl}/api/artifacts`, captures }, null, 2)}\n`)
 } finally {
   await browser.close()
   await new Promise(resolve => server.close(resolve))
   await fixture.dispose()
-  await rm(join(fixture.roots.stateRoot, 'review-state', 'current.json'), { force: true })
 }
 ```
 
@@ -300,7 +293,7 @@ npx vitest run tools/knowledge-dashboard/test/reviewCenterPresentation.test.mjs 
 node output/playwright/knowledge-review-center/inline-review-ui/s0/capture-current-inventory.mjs
 ```
 
-Expected: both commands exit 0 and the helper writes exactly `inventory-current-draft.png` and `inventory-current-needs-review.png` below `output/playwright/knowledge-review-center/inline-review-ui/s0/`.
+Expected: both commands exit 0 and the helper writes `inventory-current-manifest.json` plus exactly two listed PNGs below `output/playwright/knowledge-review-center/inline-review-ui/s0/`; each manifest status comes unmodified from `/api/artifacts`.
 
 - [ ] **Step 3: Write the correction audit with this exact checklist**
 
@@ -398,9 +391,9 @@ Add `draftPromotion` and governance-context tests proving `promotionEligibility`
 
 - [ ] **Step 2: Confirm red**
 
-Run: `npx vitest run tools/knowledge-dashboard/test/reviewCenterPresentation.test.mjs tools/knowledge-dashboard/test/renderArtifactDetail.test.mjs tools/knowledge-dashboard/test/renderReviewCenter.test.mjs`
+Run: `npx vitest run tools/knowledge-dashboard/test/draftPromotion.test.mjs tools/knowledge-dashboard/test/governanceContext.test.mjs tools/knowledge-dashboard/test/reviewCenterReader.test.mjs tools/knowledge-dashboard/test/reviewCenterPresentation.test.mjs tools/knowledge-dashboard/test/renderArtifactDetail.test.mjs tools/knowledge-dashboard/test/renderReviewCenter.test.mjs`
 
-Expected: FAIL because the current resolver returns Feedback and Inventory composes its own action matrix.
+Expected: FAIL because the current code has no read-only `promotionEligibility` projection, Queue does not carry its canonical fields, the resolver returns Feedback, and Inventory composes its own action matrix.
 
 - [ ] **Step 3: Implement the pure resolver and adapters**
 
@@ -655,18 +648,21 @@ it('maps direct inline actions to existing semantic theme tokens', () => {
 })
 ```
 
-Add browser assertions for 44px minimum target, focus visibility, disabled opacity, no horizontal overflow, and co-visible content/rationale/actions at 1440px, 1024px, and 390px in both themes.
+Add these named browser assertions before implementation:
+
+- `PW-INLINE-STYLE-001` in `reviewCenter.browser.test.mjs`: opens a ready Queue row in dark and light themes at 1440px, 1024px, and 390px; asserts co-visible content/rationale/actions, `min-height >= 44`, visible focus, disabled opacity, no horizontal overflow, and computed green/amber/red token-derived colors.
+- `PW-INLINE-STYLE-002` in `designParity.browser.test.mjs`: opens an Inventory detail in dark and light themes at the same viewports; asserts the same co-location, target/focus/overflow, and semantic-token conditions without blanket orange styling.
 
 - [ ] **Step 2: Confirm red**
 
 Run:
 
 ```bash
-npx vitest run tools/knowledge-dashboard/test/theme.test.mjs tools/knowledge-dashboard/test/a11yValidation.test.mjs
-npx playwright test tools/knowledge-dashboard/test/browser/reviewCenter.browser.test.mjs tools/knowledge-dashboard/test/browser/designParity.browser.test.mjs --workers=1 --grep 'inline review|responsive|theme|a11y'
+npx vitest run tools/knowledge-dashboard/test/theme.test.mjs tools/knowledge-dashboard/test/a11yValidation.test.mjs \
+  && npx playwright test tools/knowledge-dashboard/test/browser/reviewCenter.browser.test.mjs tools/knowledge-dashboard/test/browser/designParity.browser.test.mjs --workers=1 --grep 'PW-INLINE-STYLE-001|PW-INLINE-STYLE-002'
 ```
 
-Expected: both commands fail until direct-action classes/token rules and the matching browser assertions exist.
+Expected: the command fails fast: Vitest must fail first while CSS assertions are absent; after that is fixed, Playwright must fail until both named browser assertions and direct-action styling exist.
 
 - [ ] **Step 3: Implement scoped token rules**
 
