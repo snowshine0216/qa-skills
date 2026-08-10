@@ -453,6 +453,7 @@ describe('knowledge dashboard API', () => {
       'index.html', 'app.js', 'api.js', 'render.js', 'styles.css',
       'theme-bootstrap.js', 'theme.js', 'theme.css', 'viewState.js',
       'renderShared.js', 'renderInventory.js', 'renderEvidence.js', 'renderSync.js', 'renderGovernance.js', 'reviewCenterPresentation.js',
+      'reviewCenterInlineState.js', 'reviewCenterPreviewController.js', 'reviewCenterSubmissionController.js',
     ]
     const csp = "default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"
 

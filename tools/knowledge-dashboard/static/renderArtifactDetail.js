@@ -20,39 +20,7 @@ const exactContent = artifact => `<section class="exact-content">
   <div class="artifact-source-content">${contentMarkup(artifact)}</div>
 </section>`
 
-const fallbackWarning = preview => preview.fallback_reason
-  ? `<aside class="candidate-warning" role="note"><strong>Preview fallback used</strong><p>The referenced body could not be read (${escapeHtml(preview.fallback_reason)}), so the shared publication resolver used the proposal's bounded body preview.</p></aside>`
-  : ''
-
-const proposalContent = artifact => {
-  const preview = artifact.promotion_preview
-  const metadata = value => escapeHtml(value ?? 'Unavailable')
-  const bounded = artifact.truncated
-    ? `Showing the first ${escapeHtml(artifact.bytes)} of ${escapeHtml(artifact.total_bytes)} source bytes.`
-    : `${escapeHtml(artifact.total_bytes ?? artifact.bytes ?? 0)} source bytes.`
-  return `<div class="proposal-preview">
-    <section class="candidate-publication" aria-labelledby="candidate-publication-heading">
-      <div class="exact-toolbar"><div><strong id="candidate-publication-heading">Candidate publication</strong><small>Exact bytes the shared publisher resolver would apply</small></div><code>${escapeHtml(preview.target_path)}</code></div>
-      <dl class="candidate-meta" aria-label="Candidate publication provenance">
-        <div><dt>Source artifact title</dt><dd>${metadata(preview.source_artifact_title)}</dd></div>
-        <div><dt>Source artifact ID</dt><dd><code>${metadata(preview.source_artifact_id)}</code></dd></div>
-        <div><dt>Source snapshot / digest</dt><dd><code>${metadata(preview.source_snapshot)}</code></dd></div>
-        <div><dt>Target path</dt><dd><code>${metadata(preview.target_path)}</code></dd></div>
-        <div><dt>Candidate digest</dt><dd><code>${metadata(preview.candidate_digest)}</code></dd></div>
-        <div><dt>Body source</dt><dd><code>${metadata(preview.body_source)}</code></dd></div>
-        <div><dt>Body source path</dt><dd><code>${metadata(preview.body_source_path)}</code></dd></div>
-      </dl>
-      ${fallbackWarning(preview)}
-      <pre>${escapeHtml(preview.candidate_content)}</pre>
-    </section>
-    <section class="source-proposal" aria-labelledby="source-proposal-heading">
-      <div class="exact-toolbar"><div><strong id="source-proposal-heading">Bounded source proposal JSON</strong><small>${bounded}</small></div><code>${escapeHtml(artifact.path)}</code></div>
-      <pre>${escapeHtml(artifact.content ?? 'Source proposal content is not rendered.')}</pre>
-    </section>
-  </div>`
-}
-
-const contentPane = (artifact, modal) => `${artifact.promotion_preview ? proposalContent(artifact) : exactContent(artifact)}${reviewPane(artifact, modal.inlineReview ?? {})}`
+const contentPane = (artifact, modal) => `${artifact.promotion_preview ? contentMarkup(artifact) : exactContent(artifact)}${reviewPane(artifact, modal.inlineReview ?? {})}`
 
 const lineagePane = artifact => `<dl class="lineage"><div><dt>Artifact ID</dt><dd><code>${escapeHtml(artifact.artifact_id)}</code></dd></div><div><dt>Digest</dt><dd><code>${escapeHtml(artifact.digest)}</code></dd></div><div><dt>Repository path</dt><dd><code>${escapeHtml(artifact.path)}</code></dd></div></dl><div class="reference-list">${(artifact.references ?? []).map(reference => `<button id="reference-${escapeHtml(reference.reference_id.replace(':', '-'))}" data-action="open-reference" data-id="${escapeHtml(reference.reference_id)}"><span>Open exact reference</span><code>${escapeHtml(reference.label)}</code></button>`).join('')}</div>`
 

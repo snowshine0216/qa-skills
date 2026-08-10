@@ -52,6 +52,23 @@ const attachGovernanceProjection = async ({ artifact, review, promotions }) => {
     }),
   })
 }
+
+const createProjectedInventory = ({ artifactReader, reviewStatePath, rebuild, journal, attach }) => async () => {
+  const artifacts = await inventoryWithDigests(artifactReader)
+  const stored = await readReviewStateSnapshot(reviewStatePath).catch(async error => {
+    if (error.code !== 'REVIEW_STATE_PROJECTION_MISSING') throw error
+    const rebuilt = await rebuild(artifacts)
+    return Object.freeze({ schema_version: 1, records: rebuilt.projection })
+  })
+  const projected = projectInventory(artifacts, stored.records)
+  const events = await journal.read()
+  return Object.freeze(await Promise.all(projected.map(async (artifact, index) => {
+    const review = deriveReviewState({ artifact: artifacts[index], events })
+    const state = await attach({ artifact, review: { ...review, status: artifact.status } })
+    return Object.freeze({ ...artifact, review: state.review })
+  })))
+}
+
 export async function createGovernanceContext({ roots, artifactReader, hooks = {} }) {
   const journal = createJourneyJournal(join(roots.stateRoot, 'journal'))
   const reviewStatePath = join(roots.stateRoot, 'review-state', 'current.json')
@@ -79,21 +96,7 @@ export async function createGovernanceContext({ roots, artifactReader, hooks = {
   const decisions = Object.freeze({ ...decisionService, artifactState: async artifactId => attach(await decisionService.artifactState(artifactId)) })
   const transitions = Object.freeze({ ...transitionService, artifactState: async artifactId => attach(await transitionService.artifactState(artifactId)) })
   const reviewRoots = Object.freeze({ ...roots, reviewStateRoot: join(roots.stateRoot, 'review-state') })
-  const projectedInventory = async () => {
-    const artifacts = await inventoryWithDigests(artifactReader)
-    const stored = await readReviewStateSnapshot(reviewStatePath).catch(async error => {
-      if (error.code !== 'REVIEW_STATE_PROJECTION_MISSING') throw error
-      const rebuilt = await rebuild(artifacts)
-      return Object.freeze({ schema_version: 1, records: rebuilt.projection })
-    })
-    const projected = projectInventory(artifacts, stored.records)
-    const events = await journal.read()
-    return Object.freeze(await Promise.all(projected.map(async (artifact, index) => {
-      const review = deriveReviewState({ artifact: artifacts[index], events })
-      const state = await attach({ artifact, review: { ...review, status: artifact.status } })
-      return Object.freeze({ ...artifact, review: state.review })
-    })))
-  }
+  const projectedInventory = createProjectedInventory({ artifactReader, reviewStatePath, rebuild, journal, attach })
   const reviewCenter = async () => {
     const [artifacts, events, feedback] = await Promise.all([
       projectedInventory(), journal.read(), readFeedback(join(roots.stateRoot, 'feedback')),

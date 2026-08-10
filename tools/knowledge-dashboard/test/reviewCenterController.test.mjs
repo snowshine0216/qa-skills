@@ -512,7 +512,7 @@ describe('Review Center preview and recovery controller', () => {
     const api = { ...successApi(), preview: vi.fn(() => pendingPreview.promise) }
     const controller = controllerFor(stateRef, api)
 
-    controller.updateInlineRationale('proposal:one', 'sha256:one', 'Keep this exact evidence.')
+    controller.updateInlineRationale('queue', 'proposal:one', 'sha256:one', 'Keep this exact evidence.')
     const loading = controller.toggleQueueContent('proposal:one', 'sha256:one')
     pendingPreview.resolve({ ...artifact, digest: 'sha256:two' })
     await loading
@@ -528,14 +528,102 @@ describe('Review Center preview and recovery controller', () => {
     const key = 'proposal:one\u0000sha256:one'
     const otherKey = 'proposal:two\u0000sha256:two'
 
-    controller.updateInlineRationale('proposal:two', 'sha256:two', 'Do not clear this row.')
+    controller.updateInlineRationale('queue', 'proposal:two', 'sha256:two', 'Do not clear this row.')
     await controller.submitInlineAction({
       surface: 'queue', artifactId: 'proposal:one', action: 'approve',
       bindingKey: bindingKey('queue', 'needs-review'),
     })
 
-    expect(stateRef.current.reviewCenterView.inlineByKey[key]).toBeUndefined()
+    expect(stateRef.current.reviewCenterView.inlineByKey[key]).toMatchObject({
+      rationale: '', attempt: undefined,
+      message: { text: 'Resulting status: Needs process', retryable: false },
+    })
     expect(stateRef.current.reviewCenterView.inlineByKey[otherKey].rationale).toBe('Do not clear this row.')
+  })
+
+  it('keeps a successful Queue row visible when its resulting status leaves the active filter', async () => {
+    const resulting = {
+      ...projectedArtifact('needs-review'), status: 'needs-process',
+      review: { status: 'needs-process', projected_status: 'needs-process', expected_version: 3, current: true, available_actions: [] },
+    }
+    const resultingRow = {
+      ...resulting, artifact_digest: resulting.digest, projected_status: 'needs-process',
+      expected_version: 3, current: true, visible_status: 'Needs process', available_actions: [],
+    }
+    const stateRef = { current: {
+      ...inlineState('queue', 'needs-review'),
+      reviewCenterView: {
+        ...inlineState('queue', 'needs-review').reviewCenterView,
+        filters: { status: 'Needs review', kind: 'all', current: 'all' },
+      },
+    } }
+    const api = {
+      ...successApi(), preview: vi.fn(async () => resulting),
+      artifacts: vi.fn(async () => ({ artifacts: [resulting] })),
+      reviewCenter: vi.fn(async () => ({ queue: [resultingRow], feedback: [], decisions: [], counts: {}, attention_count: 0 })),
+    }
+    const controller = controllerFor(stateRef, api)
+
+    await controller.submitInlineAction({
+      surface: 'queue', artifactId: 'proposal:one', action: 'approve',
+      bindingKey: bindingKey('queue', 'needs-review'),
+    })
+
+    expect(stateRef.current.reviewCenterView.transientVisibleArtifactIds).toEqual(['proposal:one'])
+    expect(stateRef.current.reviewCenterView.inlineByKey['proposal:one\u0000sha256:one']).toMatchObject({
+      preview: { phase: 'ready', value: resulting }, rationale: '', attempt: undefined,
+      message: { text: 'Resulting status: Needs process', retryable: false },
+    })
+  })
+
+  it('keeps an authoritatively rebound Queue row visible when recovery leaves the active filter', async () => {
+    const refreshed = {
+      ...artifact, status: 'changes-requested',
+      review: { status: 'changes-requested', projected_status: 'changes-requested', expected_version: 3, current: true, available_actions: ['approve'] },
+    }
+    const row = {
+      ...refreshed, artifact_digest: refreshed.digest, projected_status: 'changes-requested',
+      expected_version: 3, current: true, visible_status: 'Changes requested', available_actions: ['approve'],
+    }
+    const stateRef = { current: {
+      ...readyQueueState('Keep only if rebound unchanged.'),
+      reviewCenterView: {
+        ...readyQueueState().reviewCenterView,
+        filters: { status: 'Needs review', kind: 'all', current: 'all' },
+      },
+    } }
+    const api = {
+      ...successApi(), preview: vi.fn(async () => refreshed),
+      reviewArtifact: vi.fn(async () => { throw Object.assign(new Error('Artifact status is stale.'), { code: 'REVIEW_STALE' }) }),
+      artifacts: vi.fn(async () => ({ artifacts: [refreshed] })),
+      reviewCenter: vi.fn(async () => ({ queue: [row], feedback: [], decisions: [], counts: {}, attention_count: 1 })),
+    }
+    const controller = controllerFor(stateRef, api)
+
+    await controller.submitInlineAction({
+      surface: 'queue', artifactId: 'proposal:one', action: 'approve',
+      bindingKey: bindingKey('queue', 'needs-review'),
+    })
+
+    expect(stateRef.current.reviewCenterView.transientVisibleArtifactIds).toEqual(['proposal:one'])
+    expect(stateRef.current.reviewCenterView.inlineByKey['proposal:one\u0000sha256:one']).toMatchObject({
+      rationale: '', attempt: undefined,
+      message: { text: 'Artifact status is stale.', retryable: false },
+    })
+  })
+
+  it('releases transient Queue visibility when the operator changes a filter', () => {
+    const base = readyQueueState()
+    const stateRef = { current: {
+      ...base,
+      reviewCenterView: { ...base.reviewCenterView, transientVisibleArtifactIds: ['proposal:one'] },
+    } }
+    const controller = controllerFor(stateRef, successApi())
+
+    controller.updateFilters({ status: 'Rejected' })
+
+    expect(stateRef.current.reviewCenterView.filters.status).toBe('Rejected')
+    expect(stateRef.current.reviewCenterView.transientVisibleArtifactIds).toEqual([])
   })
 
   it('retries an errored row preview and ignores superseded completions', async () => {
@@ -575,11 +663,32 @@ describe('Review Center preview and recovery controller', () => {
     const controller = controllerFor(stateRef, successApi())
     const key = 'proposal:one\u0000sha256:one'
 
-    controller.updateInlineRationale('proposal:one', 'sha256:one', 'Keep the rationale visible.')
+    controller.updateInlineRationale('queue', 'proposal:one', 'sha256:one', 'Keep the rationale visible.')
     await controller.toggleQueueContent('proposal:one', 'sha256:one')
     await controller.toggleQueueContent('proposal:one', 'sha256:one')
 
     expect(stateRef.current.reviewCenterView.inlineByKey[key]).toEqual({ rationale: 'Keep the rationale visible.' })
+  })
+
+  it.each([
+    ['pending', { attempt: { requestId: 'request-1' }, message: { text: 'Submitting durable review action…', retryable: false } }],
+    ['retryable', { attempt: { requestId: 'request-1' }, message: { text: 'Outcome unknown.', retryable: true } }],
+  ])('cannot collapse exact Queue content while an attempt is %s', async (_name, attemptState) => {
+    const key = 'proposal:one\u0000sha256:one'
+    const base = readyQueueState('Keep exact evidence visible.')
+    const stateRef = { current: {
+      ...base,
+      reviewCenterView: { ...base.reviewCenterView, inlineByKey: {
+        ...base.reviewCenterView.inlineByKey,
+        [key]: { ...base.reviewCenterView.inlineByKey[key], ...attemptState },
+      } },
+    } }
+    const before = stateRef.current.reviewCenterView.inlineByKey[key]
+    const controller = controllerFor(stateRef, successApi())
+
+    await controller.toggleQueueContent('proposal:one', 'sha256:one')
+
+    expect(stateRef.current.reviewCenterView.inlineByKey[key]).toEqual(before)
   })
 
 })

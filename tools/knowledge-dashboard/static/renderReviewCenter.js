@@ -15,7 +15,7 @@ const statusOptions = Object.freeze(['all', 'Draft', 'Needs review', 'Needs proc
 const selected = (value, current) => value === current ? ' selected' : ''
 const fileName = row => row.file_name ?? [row.source_path, row.path, row.title, row.artifact_id]
   .find(value => value != null && String(value).trim() !== '')?.replace(/\/+$/, '').split('/').at(-1)
-const filterRows = (rows, filters) => rows.filter(row => (
+const filterRows = (rows, filters, transientIds = []) => rows.filter(row => transientIds.includes(row.artifact_id) || (
   (filters.status === 'all' || row.visible_status === filters.status)
   && (filters.kind === 'all' || row.kind === filters.kind)
   && (filters.current === 'all' || String(row.current) === filters.current)
@@ -53,7 +53,11 @@ const previewMarkup = (row, inline) => {
 const queueContent = (row, inline) => {
   const digest = rowDigest(row)
   const expanded = Boolean(inline.preview?.phase && inline.preview.phase !== 'collapsed')
-  return `<button class="review-content-toggle" data-action="review-center-expand" data-id="${escapeHtml(row.artifact_id)}" data-digest="${escapeHtml(digest)}" aria-expanded="${expanded}">${expanded ? 'Hide knowledge content' : 'Show knowledge content'}</button>${previewMarkup(row, inline)}`
+  const locked = Boolean(inline.attempt) || inline.message?.retryable === true
+  const toggle = locked
+    ? `<button class="review-content-toggle" disabled aria-expanded="true">Knowledge content locked during submission</button>`
+    : `<button class="review-content-toggle" data-action="review-center-expand" data-id="${escapeHtml(row.artifact_id)}" data-digest="${escapeHtml(digest)}" aria-expanded="${expanded}">${expanded ? 'Hide knowledge content' : 'Show knowledge content'}</button>`
+  return toggle
 }
 const queueActions = (row, inline) => resolveGovernanceActions(reviewRowActionInput(row))
   .map(action => actionButton(action, row, inline)).join('')
@@ -75,10 +79,13 @@ const rowMarkup = (row, actions = '') => `<article class="review-center-row revi
 </article>`
 
 const queueRowMarkup = (row, inline) => {
-  return `<article class="review-center-row review-center-card" data-status="${escapeHtml(row.visible_status)}">
+  const expanded = Boolean(inline.preview?.phase && inline.preview.phase !== 'collapsed')
+  const preview = expanded ? `<div class="review-row-preview" role="group" aria-label="Exact review content">${previewMarkup(row, inline)}</div>` : ''
+  return `<article class="review-center-row review-center-card${expanded ? ' review-center-row--expanded' : ''}" data-status="${escapeHtml(row.visible_status)}">
   <div class="review-row-title" role="group" aria-label="File name" data-label="File name"><span class="review-cell-label">File name</span><strong>${escapeHtml(fileName(row))}</strong><code>${escapeHtml(row.artifact_id)}</code></div>
   <div class="review-row-status" role="group" aria-label="Status" data-label="Status"><span class="review-cell-label">Status</span>${badge(row.visible_status, row.visible_status === 'Rejected' ? 'bad' : row.visible_status === 'Needs review' || row.visible_status === 'Changes requested' ? 'warn' : 'good')}<small>${row.current ? 'Current digest' : 'Stale digest'}</small></div>
   <div class="review-row-context" role="group" aria-label="Knowledge content" data-label="Knowledge content"><span class="review-cell-label">Knowledge content</span><span>${escapeHtml(row.kind ?? 'Unclassified')}</span><span>${escapeHtml(row.reason ?? row.comment ?? 'No operator comment recorded')}</span>${queueContent(row, inline)}</div>
+  ${preview}
   <div class="review-row-evidence" role="group" aria-label="Artifact path" data-label="Artifact path"><span class="review-cell-label">Artifact path</span><code>${escapeHtml(row.source_path ?? 'No source path recorded')}</code>${evidence(row)}</div>
   <time role="group" aria-label="Timestamp" data-label="Timestamp"><span class="review-cell-label">Timestamp</span>${escapeHtml(formatTime(row))}</time>
   <div class="review-row-actions inline-review" role="group" aria-label="Action & rationale" data-label="Action & rationale"><span class="review-cell-label">Action & rationale</span><label><span>Update rationale</span><textarea id="review-center-rationale-${idSegment(row.artifact_id)}" data-action="inline-review-action" ${bindingAttributes(row)} placeholder="Explain this digest-bound decision"${inline.attempt ? ' disabled' : ''}>${escapeHtml(inline.rationale ?? '')}</textarea></label>${queueActions(row, inline)}<p class="action-result" role="status" aria-live="polite">${escapeHtml(messageText(inline.message))}${retryButton(row, inline)}</p></div>
@@ -102,7 +109,7 @@ export const reviewCenter = state => {
   const tab = state.reviewCenterView?.tab ?? 'queue'
   const sourceRows = center[tab] ?? []
   const safeState = { ...state, reviewCenterView: state.reviewCenterView ?? { tab, filters: { status: 'all', kind: 'all', current: 'all' } } }
-  const rows = filterRows(sourceRows, safeState.reviewCenterView.filters)
+  const rows = filterRows(sourceRows, safeState.reviewCenterView.filters, safeState.reviewCenterView.transientVisibleArtifactIds)
   const inlineByKey = safeState.reviewCenterView.inlineByKey ?? {}
   const markup = tab === 'queue'
     ? row => queueRowMarkup(row, inlineByKey[reviewRowKey(row)] ?? {})

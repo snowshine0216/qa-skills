@@ -142,6 +142,37 @@ describe('Review Center rendering', () => {
     expect(html).not.toContain('data-review-action="open"')
   })
 
+  it('renders both staging proposal previews with their relative paths before actions', () => {
+    const html = reviewCenter(queueState('ready', 'Review both exact artifacts.', { inline: {
+      preview: {
+        phase: 'ready',
+        value: {
+          artifact_id: 'proposal:<one>', digest: 'sha256:abc', version: 3,
+          path: 'staging/source.json', review: { status: 'needs-review' },
+          rendered_format: 'text', content: '{"article":{"title":"Candidate"}}',
+          bytes: 43, total_bytes: 43, truncated: false,
+          promotion_preview: {
+            target_path: '/Users/reviewer/repo/knowledge/domain/candidate.md', candidate_content: '# Candidate publication',
+            candidate_digest: 'sha256:candidate', body_source: 'body-preview',
+            body_source_path: '/Users/reviewer/repo/knowledge/sources/source-body.md', source_artifact_title: 'Source title',
+            source_artifact_id: 'source:one', source_snapshot: 'sha256:source',
+          },
+        },
+      },
+    } }))
+
+    expect(html).toContain('Candidate publication')
+    expect(html).toContain('class="review-center-row review-center-card review-center-row--expanded"')
+    expect(html).toContain('class="review-row-preview" role="group" aria-label="Exact review content"')
+    expect(html).toContain('knowledge/domain/candidate.md')
+    expect(html).toContain('knowledge/sources/source-body.md')
+    expect(html).toContain('Bounded source proposal JSON')
+    expect(html).toContain('staging/source.json')
+    expect(html.indexOf('Candidate publication')).toBeLessThan(html.indexOf('Bounded source proposal JSON'))
+    expect(html.indexOf('Bounded source proposal JSON')).toBeLessThan(html.indexOf('Update rationale'))
+    expect(html).not.toContain('/Users/reviewer/repo')
+  })
+
   it('does not manufacture actions when queue eligibility is absent', () => {
     const html = reviewCenter({
       ...state,
@@ -218,8 +249,31 @@ describe('Review Center rendering', () => {
     expect(html.match(/<textarea[^>]*data-surface="queue"[^>]* disabled/)).toBeTruthy()
     expect(html).toContain('data-action="inline-review-retry"')
     expect(html).toContain('Outcome unknown.')
+    expect(html).toContain('Exact returned source content')
+    expect(html.indexOf('Exact returned source content')).toBeLessThan(html.indexOf('Typed rationale'))
+    expect(html.indexOf('Typed rationale')).toBeLessThan(html.indexOf('Retry submission'))
+    expect(html).not.toContain('>Hide knowledge content</button>')
     expect(html).not.toContain('data-inline-key')
     expect(html).not.toContain('\u0000')
+  })
+
+  it('keeps a transiently acted row visible with its resulting state under the old status filter', () => {
+    const result = queueState('ready', '', {
+      row: { visible_status: 'Needs process', projected_status: 'needs-process', available_actions: [] },
+      inline: { message: { text: 'Resulting status: Needs process', retryable: false } },
+    })
+    const html = reviewCenter({
+      ...result,
+      reviewCenterView: {
+        ...result.reviewCenterView,
+        filters: { ...result.reviewCenterView.filters, status: 'Needs review' },
+        transientVisibleArtifactIds: ['proposal:<one>'],
+      },
+    })
+
+    expect(html).toContain('Resulting status: Needs process')
+    expect(html).toContain('Needs process')
+    expect(html).not.toContain('No matching Review Center records.')
   })
 
   it('renders only the three canonical governance paths for an eligible Draft row', () => {
