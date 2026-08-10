@@ -1,9 +1,11 @@
 import { validateObservationList } from './observation-schema.mjs'
+import { canonicalJson } from './canonical-json.mjs'
 
+const codeUnitOrder = (left, right) => left === right ? 0 : left < right ? -1 : 1
 const chronological = (left, right) => {
   const leftTime = left.createdAt === null ? Infinity : Date.parse(left.createdAt)
   const rightTime = right.createdAt === null ? Infinity : Date.parse(right.createdAt)
-  return leftTime - rightTime || (left.evidenceId === right.evidenceId ? 0 : left.evidenceId < right.evidenceId ? -1 : 1)
+  return leftTime - rightTime || codeUnitOrder(left.evidenceId, right.evidenceId) || codeUnitOrder(canonicalJson(left), canonicalJson(right))
 }
 
 export const normalizeCommentObservations = (observations) => {

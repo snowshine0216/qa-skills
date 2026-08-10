@@ -67,6 +67,16 @@ describe('deriveTriage', () => {
     expect(result.observations).toHaveLength(2)
   })
 
+  it('canonicalizes repeated-evidence ties independently of input order', () => {
+    const human = observation({ evidenceId: 'comment-1', authorKind: 'human', outcome: 'confirmed' })
+    const automation = observation({ evidenceId: 'comment-1', authorKind: 'automation', outcome: 'not_reproduced' })
+    const first = deriveTriage([human, automation])
+    const second = deriveTriage([automation, human])
+    expect(first).toEqual(second)
+    expect(first.observations).toEqual([automation, human])
+    expect(first.evidenceRefs).toEqual(['comment-1'])
+  })
+
   it('uses code-unit evidence ordering for shuffled equal and unknown timestamps', () => {
     const result = deriveTriage([
       observation({ evidenceId: 'null-a', createdAt: null }),
