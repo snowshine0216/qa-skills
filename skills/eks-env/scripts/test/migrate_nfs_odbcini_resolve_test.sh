@@ -17,6 +17,7 @@ set -uo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SCRIPTS="$(cd "$HERE/.." && pwd)"
 ENTRY="$SCRIPTS/migrate-nfs.sh"
+STATE_CAPTURE="$SCRIPTS/lib/nfs-state-capture.sh"
 
 pass=0
 fail=0
@@ -33,12 +34,45 @@ EKS_DIR="$TMP/eks"
 mkdir -p "$EKS_DIR"
 : > "$EKS_DIR/$NS.kubeconfig"       # existence check only
 
+# Unit-level regression: an output directory is intentionally reused between
+# migration attempts. A failed fresh probe must never leave the previous run's
+# DSN or path looking current.
+source "$STATE_CAPTURE"
+UNIT_MODE=""
+kc() {
+  case "$*" in
+    *"get pods -o name"*) [[ "$UNIT_MODE" != missing-pod ]] && echo "pod/mstr-env-test-iserver-0" ;;
+    *"containers[0].name"*) echo "ctr" ;;
+  esac
+}
+capture_exec() {
+  [[ "$UNIT_MODE" == unresolved ]] && return 0
+  if [[ "$*" == *"pgrep -x MSTRSvr"* ]]; then echo "$REAL_ODBCINI"; return 0; fi
+  return 1
+}
+log() { :; }
+
+for UNIT_MODE in missing-pod unresolved unreadable; do
+  UNIT_OUT="$TMP/stale-$UNIT_MODE"
+  mkdir -p "$UNIT_OUT"
+  printf 'stale-dsn\n' > "$UNIT_OUT/odbc.ini.current"
+  printf '/stale/path\n' > "$UNIT_OUT/odbc.ini.current.path"
+  capture_odbc_state "$UNIT_OUT"
+  if [[ ! -e "$UNIT_OUT/odbc.ini.current" && ! -e "$UNIT_OUT/odbc.ini.current.path" ]]; then
+    note "PASS $UNIT_MODE capture removes stale ODBC artifacts"
+  else
+    note "FAIL $UNIT_MODE capture retained a stale ODBC artifact"
+  fi
+done
+
 # ---- stub kubectl -----------------------------------------------------------
 STUB="$TMP/bin"
 mkdir -p "$STUB"
 cat > "$STUB/kubectl" <<EOF
 #!/usr/bin/env bash
 case "\$*" in
+  *"get mstrenvironment"*"controllerState"*) echo "RUNNING"; exit 0 ;;
+  *"get mstrenvironment"*"environmentStatus"*) echo "RUNNING"; exit 0 ;;
   *"get mstrenvironment"*"-o jsonpath={.items[*].metadata.name}"*)
     echo "env-h3j8i7mvvjo85j7g"; exit 0 ;;
   *"get mstrenvironment"*"-o json"*)
@@ -63,9 +97,22 @@ JSON
     echo "pod/mstr-env-test-iserver-0"
     echo "pod/mstr-env-test-library-58b54cb6bc-smtm6"
     echo "pod/mstr-env-test-biweb-86b8c5dd47-5nm88"
+    echo "pod/mstr-env-test-mobile-58b54cb6bc-mobile"
     exit 0 ;;
   *"containers[0].name"*)               echo "ctr"; exit 0 ;;
-  *"tar czf -"*"plugins"*)              printf 'PLUGINDATA' | gzip -c; exit 0 ;;
+  *"tar czf -"*"WEB-INF/xml mobile"*)
+    archive_dir=\$(mktemp -d)
+    mkdir -p "\$archive_dir/mobile"
+    printf '<root><cnfs/></root>\\n' > "\$archive_dir/mobile/mobileConfig.xml"
+    tar czf - -C "\$archive_dir" mobile
+    rm -rf "\$archive_dir"
+    exit 0 ;;
+  *"tar czf -"*"plugins"*)
+    archive_dir=\$(mktemp -d)
+    mkdir -p "\$archive_dir/plugins/Sankey"
+    tar czf - -C "\$archive_dir" plugins
+    rm -rf "\$archive_dir"
+    exit 0 ;;
   *"ls -A"*"plugins"*)                  echo "Sankey"; exit 0 ;;
   *"pgrep -x MSTRSvr"*)
     # STUB_HANG_EXEC=odbc-probe simulates the ODBCINI probe wedging against a
@@ -103,7 +150,7 @@ chmod +x "$STUB/curl"
 
 # ---- run the dry-run --------------------------------------------------------
 OUT_DIR="$EKS_DIR/${NS}-nfs-migrate"
-run_out=$(EKS_DIR="$EKS_DIR" PATH="$STUB:$PATH" \
+run_out=$(MIGRATE_CAPTURE_TIMEOUT_SECONDS=3 EKS_DIR="$EKS_DIR" PATH="$STUB:$PATH" \
   "$ENTRY" "$ALIAS" --to-sc "$TO_SC" \
   --backup-s3 "s3://mci-dev-mstrbak/mci-pq2sm-dev/obj.tar.gz" --dry-run 2>&1)
 rc=$?
@@ -127,7 +174,7 @@ else
 fi
 
 # Test: script does not hardcode the old default path anywhere it still executes
-if grep -qE 'cat /opt/mstr/ContainerState/odbc\.ini[^.]' "$ENTRY"; then
+if grep -qE 'cat /opt/mstr/ContainerState/odbc\.ini[^.]' "$ENTRY" "$STATE_CAPTURE"; then
   note "FAIL script still hardcodes the old default odbc.ini path in an executed command"
 else
   note "PASS no hardcoded default odbc.ini path remains in an executed command"
@@ -139,7 +186,7 @@ fi
 # reach into a real container's /proc), so it never actually exercises this parsing
 # logic — a broken grep/cut would still pass the tests above. Pull the exact line
 # out of the script and eval it against a synthetic fixture instead of /proc.
-RAW_LINE=$(grep -F 'cut -d= -f2-' "$ENTRY" | head -1)
+RAW_LINE=$(grep -F 'cut -d= -f2-' "$STATE_CAPTURE" | head -1)
 PIPE_CMD="${RAW_LINE#*; }"          # drop the "PID=$(pgrep ...); " prefix
 PIPE_CMD="${PIPE_CMD%\'*}"          # drop the trailing "' \" line-continuation
 PIPE_CMD="${PIPE_CMD%\\}"
@@ -164,14 +211,14 @@ else
 fi
 
 # Test: resolution failure is logged, not silently swallowed (the P0 both reviewers flagged)
-if grep -q "could not resolve ODBCINI" "$ENTRY"; then
+if grep -q "could not resolve ODBCINI" "$STATE_CAPTURE"; then
   note "PASS script logs a WARN when ODBCINI cannot be resolved"
 else
   note "FAIL script has no WARN log for unresolved ODBCINI (silent failure)"
 fi
 
 # Test: a resolved-but-unreadable path does not leave a false-success .path marker
-if grep -q 'rm -f "\$OUT_DIR/odbc.ini.current"' "$ENTRY" && grep -q "could not read it" "$ENTRY"; then
+if grep -q 'rm -f "\$out_dir/odbc.ini.current"' "$STATE_CAPTURE" && grep -q "could not read it" "$STATE_CAPTURE"; then
   note "PASS a failed cat on the resolved path is logged and does not leave a false-success marker"
 else
   note "FAIL a failed cat on the resolved path could still leave a misleading odbc.ini.current.path"
@@ -185,8 +232,8 @@ HANG_PIDS="$TMP/hang.pids"; : > "$HANG_PIDS"
 HANG_EKS="$TMP/eks-hang"; mkdir -p "$HANG_EKS"; : > "$HANG_EKS/$NS.kubeconfig"
 HANG_OUT_DIR="$HANG_EKS/${NS}-nfs-migrate"
 HANG_LOG="$TMP/hang-run.log"
-BOUND=1          # MIGRATE_CAPTURE_TIMEOUT_SECONDS for this run
-DEADLINE=8       # unbounded, the stub sleeps 60
+BOUND=3          # Leave headroom for mandatory tar captures after the wedged probe.
+DEADLINE=55      # includes all mandatory capture gates; unbounded stub sleeps 60
 
 hang_start=$(date +%s)
 MIGRATE_CAPTURE_TIMEOUT_SECONDS="$BOUND" STUB_HANG_EXEC="odbc-probe" \

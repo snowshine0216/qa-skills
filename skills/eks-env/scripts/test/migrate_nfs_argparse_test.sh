@@ -44,6 +44,12 @@ out=$("$ENTRY" pq2sm --to-sc sc-103 --bogus 2>&1) && rc=0 || rc=$?
 out=$("$ENTRY" bogus-alias --to-sc sc-103 --backup 2>&1) && rc=0 || rc=$?
 [[ $rc -ne 0 && "$out" == *"unknown namespace or alias"* ]] && note "PASS unknown alias errors" || note "FAIL unknown alias: rc=$rc got='$out'"
 
+out=$(timeout 5 "$ENTRY" pq2sm --backup --to-sc 2>&1) && rc=0 || rc=$?
+[[ $rc -ne 0 && $rc -ne 124 && "$out" == *"requires a value"* ]] && note "PASS dangling --to-sc fails without looping" || note "FAIL dangling --to-sc: rc=$rc got='$out'"
+
+out=$(EKS_DIR=/nonexistent "$ENTRY" pq2sm --to-sc '../../unsafe' --backup 2>&1) && rc=0 || rc=$?
+[[ $rc -ne 0 && "$out" == *"invalid storage class"* ]] && note "PASS unsafe storage-class name is rejected" || note "FAIL unsafe storage-class validation: rc=$rc got='$out'"
+
 echo
 echo "PASS=$pass FAIL=$fail"
 [[ "$fail" -eq 0 ]]
