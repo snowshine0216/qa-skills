@@ -29,10 +29,14 @@ export const withoutInline = (state, key) => {
   return { ...state, reviewCenterView: { ...state.reviewCenterView, inlineByKey: remaining } }
 }
 
-export const pinQueueArtifact = (state, artifactId) => ({
-  ...state,
-  reviewCenterView: { ...state.reviewCenterView, transientVisibleArtifactIds: [artifactId] },
-})
+export const pinQueueArtifact = (state, artifactId) => {
+  const pinned = state.reviewCenterView?.transientVisibleArtifactIds ?? []
+  const transientVisibleArtifactIds = pinned.includes(artifactId) ? [...pinned] : [...pinned, artifactId]
+  return {
+    ...state,
+    reviewCenterView: { ...state.reviewCenterView, transientVisibleArtifactIds },
+  }
+}
 
 export const isUnknownOutcome = error => error?.status == null && (
   error?.unknownOutcome === true

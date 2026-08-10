@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { createReviewCenterController } from '../static/reviewCenterController.js'
+import { pinQueueArtifact } from '../static/reviewCenterInlineState.js'
 
 const artifact = { artifact_id: 'proposal:one', digest: 'sha256:one', version: 3, status: 'needs-review', title: 'Proposal one', review: { status: 'needs-review' } }
 const initial = () => ({
@@ -71,6 +72,38 @@ const inlineState = (surface, status, rationale = '  Bounded rationale.  ') => {
     : { ...base, reviewCenterView: { ...base.reviewCenterView, inlineByKey: {
         [`${snapshot.artifact_id}\u0000${snapshot.digest}`]: inlineReview,
       } } }
+}
+const queueRow = (snapshot, visibleStatus) => ({
+  ...snapshot, artifact_digest: snapshot.digest, projected_status: snapshot.review.status,
+  expected_version: snapshot.version, current: true, visible_status: visibleStatus,
+  available_actions: snapshot.review.available_actions,
+})
+const twoRowQueueFixture = () => {
+  const second = {
+    artifact_id: 'proposal:two', digest: 'sha256:two', version: 3, status: 'needs-review', title: 'Proposal two',
+    review: { status: 'needs-review', projected_status: 'needs-review', expected_version: 3, current: true, available_actions: ['approve', 'request-changes', 'reject'] },
+  }
+  const first = projectedArtifact('needs-review')
+  const firstResult = { ...first, status: 'needs-process', review: { status: 'needs-process', projected_status: 'needs-process', expected_version: 3, current: true, available_actions: [] } }
+  const secondResult = { ...second, status: 'changes-requested', review: { status: 'changes-requested', projected_status: 'changes-requested', expected_version: 3, current: true, available_actions: ['approve'] } }
+  const base = inlineState('queue', 'needs-review')
+  const secondKey = `${second.artifact_id}\u0000${second.digest}`
+  const stateRef = { current: {
+    ...base, artifacts: [first, second], reviewCenter: { ...base.reviewCenter, queue: [queueRow(first, 'Needs review'), queueRow(second, 'Needs review')] },
+    reviewCenterView: {
+      ...base.reviewCenterView, filters: { status: 'Needs review', kind: 'all', current: 'all' },
+      inlineByKey: { ...base.reviewCenterView.inlineByKey, [secondKey]: { rationale: 'Recover this row with the bounded evidence.', preview: { phase: 'ready', value: second } } },
+    },
+  } }
+  const api = {
+    ...successApi(), preview: vi.fn().mockResolvedValueOnce(firstResult).mockResolvedValueOnce(secondResult),
+    reviewArtifact: vi.fn().mockResolvedValueOnce({ event: { event_id: 'decision-1' } }).mockRejectedValueOnce(Object.assign(new Error('Artifact status is stale.'), { code: 'REVIEW_STALE' })),
+    artifacts: vi.fn().mockResolvedValueOnce({ artifacts: [firstResult, second] }).mockResolvedValueOnce({ artifacts: [firstResult, secondResult] }),
+    reviewCenter: vi.fn()
+      .mockResolvedValueOnce({ queue: [queueRow(firstResult, 'Needs process'), queueRow(second, 'Needs review')], feedback: [], decisions: [], counts: {}, attention_count: 0 })
+      .mockResolvedValueOnce({ queue: [queueRow(firstResult, 'Needs process'), queueRow(secondResult, 'Changes requested')], feedback: [], decisions: [], counts: {}, attention_count: 1 }),
+  }
+  return { stateRef, api, secondBinding: Object.freeze({ surface: 'queue', artifactId: second.artifact_id, digest: second.digest, status: 'needs-review', version: 3 }) }
 }
 const inlineRequestCases = Object.freeze([
   ['draft', 'promote', 'promoteArtifact'],
@@ -610,6 +643,23 @@ describe('Review Center preview and recovery controller', () => {
       rationale: '', attempt: undefined,
       message: { text: 'Artifact status is stale.', retryable: false },
     })
+  })
+
+  it('keeps completed and recovered Queue rows visible together under a retained filter', async () => {
+    const { stateRef, api, secondBinding } = twoRowQueueFixture()
+    const controller = controllerFor(stateRef, api)
+
+    await controller.submitInlineAction({
+      surface: 'queue', artifactId: artifact.artifact_id, action: 'approve', bindingKey: bindingKey('queue', 'needs-review'),
+    })
+    await controller.submitInlineAction({
+      surface: 'queue', artifactId: 'proposal:two', action: 'approve', bindingKey: secondBinding,
+    })
+
+    expect(stateRef.current.reviewCenterView.transientVisibleArtifactIds).toEqual(['proposal:one', 'proposal:two'])
+    const repinned = pinQueueArtifact(stateRef.current, 'proposal:two')
+    expect(repinned.reviewCenterView.transientVisibleArtifactIds).toEqual(['proposal:one', 'proposal:two'])
+    expect(repinned.reviewCenterView.transientVisibleArtifactIds).not.toBe(stateRef.current.reviewCenterView.transientVisibleArtifactIds)
   })
 
   it('releases transient Queue visibility when the operator changes a filter', () => {
