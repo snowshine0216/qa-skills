@@ -34,12 +34,12 @@ This handoff supersedes `docs/handoffs/2026-08-10-knowledge-dashboard-inline-rev
 - Worktree: `/Users/xuyin/.codex/worktrees/a199/qa-skills`
 - Corrected implementation Tasks 0–5, their scoped reviews, and the final whole-branch review are complete on the integration branch.
 - Final whole-branch fixes preserve Queue staging-proposal details, pin multiple concurrently acted Queue rows under a retained filter, keep content visible during pending/retry state, and split controller/governance responsibilities to meet repository size gates.
-- The integration branch is merge-ready from the corrected design perspective; no separate stage branch or stage PR exists to merge.
+- The integration branch is pushed and merge-ready from the corrected design perspective; PR #691 targets `main` and must not be auto-merged.
 
 ## Branch + PR
 
 - Branch: `codex/knowledge-dashboard-inline-review-ui`
-- PR: none
+- PR: https://github.com/xuyin_mstr/qa-skills/pull/691
 
 ## Environment & ports
 
@@ -56,11 +56,14 @@ This handoff supersedes `docs/handoffs/2026-08-10-knowledge-dashboard-inline-rev
 - [x] Replaced the superseded implementation plan with the corrected TDD plan and completed all staged tasks: shared resolver, direct inline attempts/retry/recovery, durable and browser parity coverage, token styling, responsive/a11y evidence, and final Queue visibility fixes.
 - [x] Final branch review is clean after `d6af3575`: no Critical or Important findings; focused controller/presentation regression checks passed 78/78 and `git diff --check` passed.
 - [x] Full scoped visual verification passed: 814 browser tests passed with 8 intentional skips; semantic token, desktop/tablet/mobile, direct-action, no-modal, durable, and Queue concurrency evidence are captured below `output/playwright/knowledge-review-center/inline-review-ui/`.
+- [x] Ship review found and fixed partitioned Draft eligibility path loss with a red/green server regression; the full server plus promotion suites passed 62/62.
+- [x] Fresh browser verification passed 813 cases with 8 intentional skips before exposing one MX-03 proposal-height failure; the scoped CSS fix then passed the affected cross-project matrix 11/11 with 8 intentional skips. The pre-push core gate passed 2,478/2,478.
+- [x] Pushed `codex/knowledge-dashboard-inline-review-ui` and opened PR #691 against `main` at version `0.16.43.0`.
 
 ## Remaining
 
-- Repository-wide `npm test` remains externally red: 10 stale/timeout/contention failures outside this branch's diff. They include two modal-era `knowledgeOpsOracle` expectations for the intentionally removed Review & feedback UI, seven `verifyReviewCenterEvidence` timeouts, and one evaluation timing failure. Isolation, bats, cleanup, focused dashboard suites, and the full requested browser matrix passed. Re-run and repair these only as a separate repository-maintenance task.
-- If desired, open an integration-to-base PR. Do not merge it automatically.
+- Repository-wide `npm test` remains externally red. The prior uncontended run recorded 10 stale/timeout failures; a fresh run overlapping another full-suite process produced 19,139 passes and 126 timeout/subprocess failures across 21 files. Two modal-era `knowledgeOpsOracle` expectations are intentionally stale after removing Review & feedback UI. Isolation, bats, cleanup, all changed dashboard suites, browser verification, and the pre-push core gate passed. Repair repository-wide contention and stale tests only as a separate maintenance task.
+- PR #691 awaits review and the operator's merge decision. Do not merge it automatically.
 
 ## Deviations
 
@@ -69,7 +72,7 @@ This handoff supersedes `docs/handoffs/2026-08-10-knowledge-dashboard-inline-rev
 
 ## Awaiting human confirmation
 
-- none
+- Review and merge decision for PR #691.
 
 ## Stage 0 evidence resolution
 
@@ -89,5 +92,5 @@ This handoff supersedes `docs/handoffs/2026-08-10-knowledge-dashboard-inline-rev
 ## Next command to run
 
 ```bash
-git status --short && git log --oneline main..codex/knowledge-dashboard-inline-review-ui
+gh pr checks 691
 ```
