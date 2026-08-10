@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { isAbsolute } from 'node:path'
+import { sanitizeObservationInput } from '../lib/observation-prompt.mjs'
 import { validateObservationBatch } from '../lib/observation-schema.mjs'
 
 const validDocument = () => ({
   schemaVersion: 'customer-defect-triage/observation-result/v1', runId: 'run-1', modelCallId: 'call-1',
-  issueFingerprint: 'fingerprint-1', issueKey: 'BCDA-10700', lifecycleGeneration: 1,
+  issueFingerprint: 'f'.repeat(64), issueKey: 'BCDA-10700', lifecycleGeneration: 1,
   sanitizedInputHash: 'a'.repeat(64), promptHash: 'b'.repeat(64), outputSchemaHash: 'c'.repeat(64), versionBundleId: 'd'.repeat(64), manifestHash: 'e'.repeat(64),
   resultPath: '/tmp/validated-result.json', requestedProvider: 'codex', requestedModel: 'gpt-5.6-terra', requestedReasoning: 'medium',
   observedProvider: 'codex', observedModel: 'gpt-5.6-terra', terminalDisposition: 'completed',
@@ -18,7 +19,7 @@ describe('validateObservationBatch', () => {
       schemaVersion: 'customer-defect-triage/observation-result/v1',
       runId: 'run-1',
       modelCallId: 'call-1',
-      issueFingerprint: 'fingerprint-1',
+      issueFingerprint: 'f'.repeat(64),
       issueKey: 'BCDA-10700',
       lifecycleGeneration: 1,
       sanitizedInputHash: 'a'.repeat(64),
@@ -49,7 +50,7 @@ describe('validateObservationBatch', () => {
     document.observations[0].evidenceId = 'unexpected'
     const result = validateObservationBatch(document, { evidenceIds: ['comment-1'] })
 
-    expect(result).toEqual({ ok: false, errors: ['EVIDENCE_ID_MISMATCH'] })
+    expect(result).toEqual({ ok: false, errors: ['EVIDENCE_ID_SET_MISMATCH'] })
   })
 
   it.each(['runId', 'modelCallId', 'issueFingerprint', 'issueKey', 'lifecycleGeneration', 'sanitizedInputHash', 'promptHash', 'outputSchemaHash', 'versionBundleId', 'manifestHash', 'resultPath', 'requestedProvider', 'requestedModel', 'requestedReasoning', 'observedProvider', 'observedModel', 'terminalDisposition'])(
@@ -86,5 +87,44 @@ describe('validateObservationBatch', () => {
 
   it('exposes an absolute result path for the later manifest-result binding seam', () => {
     expect(isAbsolute(validDocument().resultPath)).toBe(true)
+  })
+
+  it.each(['reasoning: hidden chain-of-thought', 'body: raw customer prose', 'displayName: Jane Doe', 'avatar: raw identity'])
+  ('rejects forbidden prose labels in model free text: %s', (text) => {
+    const document = validDocument()
+    document.observations[0].excerpt = text
+    expect(validateObservationBatch(document)).toEqual({ ok: false, errors: ['INVALID_BINDING_FIELDS'] })
+  })
+
+  it('requires the expected evidence set exactly once and returns an immutable snapshot', () => {
+    const document = validDocument()
+    document.observations.push({ ...document.observations[0], evidenceId: 'comment-2' })
+    const incomplete = validateObservationBatch(document, { evidenceIds: ['comment-1', 'comment-2', 'comment-3'] })
+    expect(incomplete).toEqual({ ok: false, errors: ['EVIDENCE_ID_SET_MISMATCH'] })
+    const valid = validateObservationBatch(validDocument(), { evidenceIds: ['comment-1'] })
+    expect(Object.isFrozen(valid.value)).toBe(true)
+    expect(() => { valid.value.issueKey = 'BCDA-99999' }).toThrow()
+  })
+
+  it('allows repeated observations for one evidence ID while requiring the complete distinct ID set', () => {
+    const document = validDocument()
+    document.observations.push({ ...document.observations[0], outcome: 'information_requested' })
+    expect(validateObservationBatch(document, { evidenceIds: ['comment-1'] })).toEqual({ ok: true, errors: [], value: expect.any(Object) })
+    expect(validateObservationBatch(validDocument(), { evidenceIds: ['comment-1', 'comment-1'] }))
+      .toEqual({ ok: false, errors: ['INVALID_EXPECTED_EVIDENCE_IDS'] })
+  })
+
+  it('rejects a non-SHA-256 issue fingerprint before binding comparisons', () => {
+    const document = validDocument()
+    document.issueFingerprint = 'fingerprint-1'
+    expect(validateObservationBatch(document)).toEqual({ ok: false, errors: ['INVALID_BINDING_FIELDS'] })
+  })
+
+  it('uses the same author/source/timestamp and prose contract as prompt sanitization', () => {
+    const input = { issueKey: 'BCDA-10700', evidence: [{ evidenceId: 'comment-1', authorKind: 'human', sourceKind: 'jira_comment', createdAt: null, environment: 'customer', excerpt: 'Sanitized excerpt.' }] }
+    expect(sanitizeObservationInput(input)).toEqual(input)
+    const document = validDocument()
+    document.unresolvedQuestions = ['reasoning: hidden chain-of-thought']
+    expect(validateObservationBatch(document)).toEqual({ ok: false, errors: ['INVALID_BINDING_FIELDS'] })
   })
 })

@@ -11,7 +11,7 @@ import { sha256 } from '../lib/sha256.mjs'
 const INPUT = Object.freeze({
   runId: 'run-1',
   modelCallId: 'call-1',
-  issueFingerprint: 'fingerprint-1',
+  issueFingerprint: 'f'.repeat(64),
   issueKey: 'BCDA-10700',
   lifecycleGeneration: 1,
   sanitizedInputRef: 'inputs/BCDA-10700.json',
@@ -192,4 +192,5 @@ describe('writeObservationSpawnManifest', () => {
     await writeObservationSpawnManifest(input, bundle, outputPath)
     await expect(writeObservationSpawnManifest(input, bundle, outputPath)).rejects.toMatchObject({ code: 'EEXIST' })
   })
+
 })

@@ -1,10 +1,10 @@
-import { chmod, open } from 'node:fs/promises'
+import { chmod, lstat, open, unlink } from 'node:fs/promises'
 import { dirname, isAbsolute } from 'node:path'
 import { canonicalJson } from './canonical-json.mjs'
 import { buildObservationPrompt } from './observation-prompt.mjs'
-import { OBSERVATION_RESULT_SCHEMA_ID } from './observation-schema.mjs'
+import { OBSERVATION_RESULT_SCHEMA_ID, deepFreeze } from './observation-schema.mjs'
 import { sha256 } from './sha256.mjs'
-import { MAX_PROMPT_TOKENS, MAX_RESPONSE_TOKENS } from './version-bundle.mjs'
+import { MAX_PROMPT_TOKENS, MAX_RESPONSE_TOKENS, validateVersionBundle } from './version-bundle.mjs'
 
 export const OBSERVATION_SPAWN_MANIFEST_SCHEMA_ID = 'customer-defect-triage/observation-spawn-manifest/v1'
 
@@ -12,40 +12,64 @@ const text = (value) => typeof value === 'string' && value.length > 0
 const commit = (value) => /^[a-f0-9]{40}$/.test(value ?? '')
 const hash = (value) => /^[a-f0-9]{64}$/.test(value ?? '')
 
-const writeExclusiveJson = async (path, value) => {
-  const handle = await open(path, 'wx', 0o400)
-  try {
-    await handle.writeFile(`${JSON.stringify(value, null, 2)}\n`, 'utf8')
-    await handle.sync()
-  } finally {
-    await handle.close()
+const sameFile = (left, right) => left?.dev === right?.dev && left?.ino === right?.ino
+
+const closeQuietly = async (handle, closeHandle) => {
+  if (handle) await closeHandle(handle).catch(() => undefined)
+}
+
+const removeOwnedFile = async (path, identity, effects) => {
+  const current = await effects.lstat(path).catch(() => null)
+  if (sameFile(current, identity)) await effects.unlink(path)
+}
+
+export const writeExclusiveJson = async (path, value, overrides = {}) => {
+  const effects = {
+    openFile: open, openDirectory: (directory) => open(directory, 'r'), write: (handle, text) => handle.writeFile(text, 'utf8'),
+    syncFile: (handle) => handle.sync(), syncDirectory: (handle) => handle.sync(), chmodFile: chmod,
+    lstat, unlink, statHandle: (handle) => handle.stat(), closeHandle: (handle) => handle.close(), ...overrides,
   }
-  await chmod(path, 0o400)
-  const directory = await open(dirname(path), 'r')
-  try { await directory.sync() } finally { await directory.close() }
+  let handle
+  let directory
+  let identity
+  try {
+    handle = await effects.openFile(path, 'wx', 0o400)
+    identity = await effects.statHandle(handle)
+    await effects.write(handle, `${JSON.stringify(value, null, 2)}\n`)
+    await effects.syncFile(handle)
+    await effects.closeHandle(handle)
+    handle = null
+    await effects.chmodFile(path, 0o400)
+    directory = await effects.openDirectory(dirname(path))
+    await effects.syncDirectory(directory)
+    await effects.closeHandle(directory)
+  } catch (error) {
+    await closeQuietly(handle, effects.closeHandle)
+    await closeQuietly(directory, effects.closeHandle)
+    if (identity) await removeOwnedFile(path, identity, effects).catch(() => undefined)
+    throw error
+  }
 }
 
 const validateInput = (input, bundle, outputPath) => {
   const required = ['runId', 'modelCallId', 'issueFingerprint', 'issueKey', 'sanitizedInputRef', 'requestedProvider', 'requestedModel', 'requestedReasoning']
-  if (!required.every((key) => text(input?.[key])) || !commit(input.codeRevision) ||
+  if (!required.every((key) => text(input?.[key])) || !commit(input.codeRevision) || !hash(input.issueFingerprint) ||
     !Number.isSafeInteger(input.lifecycleGeneration) || input.lifecycleGeneration < 1 ||
     !isAbsolute(input.resultPath) || !isAbsolute(outputPath)) {
     throw new Error('INVALID_OBSERVATION_SPAWN_INPUT')
   }
-  if (!hash(bundle?.versionBundleId) || input.codeRevision !== bundle.codeRevision ||
+  validateVersionBundle(bundle)
+  if (input.codeRevision !== bundle.codeRevision ||
     ['requestedProvider', 'requestedModel', 'requestedReasoning'].some((key) => input[key] !== bundle[key])) {
     throw new Error('VERSION_BUNDLE_MISMATCH')
   }
 }
 
-const immutable = (value) => Array.isArray(value) ? Object.freeze(value.map(immutable)) :
-  Object.freeze(Object.fromEntries(Object.entries(value).map(([key, item]) => [key, item && typeof item === 'object' ? immutable(item) : item])))
-
 export const writeObservationSpawnManifest = async (input, versionBundle, outputPath, overrides = {}) => {
   validateInput(input, versionBundle, outputPath)
   const prompt = buildObservationPrompt(input.sanitizedInput)
   if (prompt.sanitizedInput.issueKey !== input.issueKey) throw new Error('ISSUE_KEY_MISMATCH')
-  const manifest = immutable({
+  const manifest = deepFreeze({
     schemaVersion: OBSERVATION_SPAWN_MANIFEST_SCHEMA_ID,
     status: 'awaiting_outer_orchestrator',
     codeRevision: input.codeRevision,
