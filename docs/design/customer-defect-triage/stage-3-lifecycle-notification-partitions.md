@@ -1,340 +1,83 @@
-# Stage 3 — Lifecycle Registry and Notification Partitions Implementation Plan
+# Stage 3 — Lifecycle, Projection, and Notification-State Contract
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use `superpowers:subagent-driven-development` (recommended) or `superpowers:executing-plans` to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **Status:** Pending. The former three-exclusive-partition notification plan is superseded by four active summaries, lifecycle generations, and a recent-assignment overlay.
 
-**Goal:** Persist customer-defect lifecycle history and create exactly three idempotent notification streams: unprocessed, processing, and closed.
+**Goal:** Derive replayable lifecycle and meaningful-progress state from Jira plus committed evidence, publish race-safe projections, and create channel-independent material-delta/outbox records without performing delivery.
 
-**Architecture:** Append immutable domain events to a filesystem-backed event store and derive atomic issue snapshots through pure reducers. Lifecycle partitioning uses Jira Done status, Jira in-progress status, and explicit acknowledgement events. A material-state fingerprint creates an outbox event only when externally meaningful state changes; fetch timestamps and unchanged scheduled runs never create notifications.
+**Entry gate:** The full Stage 2 gate—A1–A4 and E1–E2—must be green on the promoted commit.
 
-**Tech Stack:** Node.js 22+ ESM, Vitest, `node:fs/promises`, SHA-256 content identities, Stage 1 source records, Stage 2 consolidation records.
+## Lifecycle Generations and Progress Clock
 
-## Global Constraints
+Each continuous period in which an issue satisfies the Stage 1 triage predicate is a `lifecycleGeneration`.
 
-- Stage 2 must be green before implementation begins.
-- Append-only events are authoritative; projections are rebuildable caches.
-- Event creation uses exclusive file creation and content-derived IDs.
-- No Teams network call occurs in this stage; only outbox records and rendered fixture summaries are produced.
-- Closed status always wins partition precedence.
-- An unchanged issue can remain visible in a dashboard but must not create a new outbox event.
-- Initial historical backfill never creates Teams outbox records unless explicitly enabled.
+- Reconstruct `enteredAt` from changelog transitions involving status category, affected customers, project, escalation, release, and comment-author membership.
+- For an already-qualifying backfill with no reconstructable entry transition, use the later of issue creation and the earliest retained qualifying Jira event—never fetch time.
+- Exiting triage closes the generation. A later re-entry creates a new generation and baseline. Persist both so restart/rebuild cannot reset age.
+- `lastMeaningfulProgressAt` is the latest qualifying in-generation event: entry, status/resolution transition, assignee/`processedBy` change, reproduction/information/blocker transition, concrete human/QE progress comment, or accepted automated comment containing concrete progress, reproduction, blocker, or a precise information request.
+- Jira `updated` alone, formatting, scheduler fetches, unchanged model reruns, delivery, and warning acknowledgement do not reset the clock.
+- `No progress ≥14 days` begins on the first successful hourly run at or after `lastMeaningfulProgressAt + 14×24h`; weekend time counts. Qualifying progress, closure, or predicate exit recovers it.
 
-## Entry Gate
+## Canonical Active Summaries
 
-```bash
-bash skills/customer-defect-triage/scripts/run.sh require-gate --stage 2
-```
+The projection exposes exactly four active-triage summaries:
 
-Expected: exit `0` and print `Stage 2 gate: green`.
-
-## Binding Partition Rules
-
-```js
-export const derivePartition = ({ jiraStatusCategory, acknowledgedAt }) => {
-  if (jiraStatusCategory === 'done') return 'closed'
-  if (jiraStatusCategory === 'indeterminate' || acknowledgedAt) return 'processing'
-  return 'unprocessed'
-}
-```
-
-Definitions:
-
-- **Unprocessed:** Jira is open, not in an in-progress status category, and no reviewer has acknowledged the current lifecycle generation.
-- **Processing:** Jira is open and either Jira reports an in-progress status category or a reviewer has acknowledged the current lifecycle generation.
-- **Closed:** Jira status category is Done, regardless of whether consolidation was complete before closure.
-
-Acknowledgement applies only to the current lifecycle generation. Reopening increments `lifecycleGeneration`; an earlier acknowledgement does not silently acknowledge the reopened defect.
-
-## Exit Green-Light Contract
-
-Stage 3 is green only when:
-
-1. Event replay reconstructs exactly the same snapshot as incremental reduction.
-2. Every issue belongs to exactly one partition.
-3. Repeating an unchanged sync creates zero new events and zero outbox records.
-4. Unprocessed → processing, processing → closed, and closed → reopened transitions produce the expected partition event.
-5. Failed or unsent outbox records remain pending without being duplicated.
-6. Historical backfill creates snapshots but no outbox records by default.
-7. The reviewer approves the lifecycle timeline and three partition digests.
-
-## File Map
-
-| File | Responsibility |
+| Summary | Rule |
 |---|---|
-| `scripts/lib/domain-event.mjs` | Event schema, validation, and content identity |
-| `scripts/lib/event-store.mjs` | Append/read immutable events |
-| `scripts/lib/issue-state.mjs` | Pure snapshot reducer |
-| `scripts/lib/partition.mjs` | Exact unprocessed/processing/closed rules |
-| `scripts/lib/material-fingerprint.mjs` | Pure notification-relevant fingerprint |
-| `scripts/lib/outbox.mjs` | Create and query pending delivery records |
-| `scripts/lib/projection-store.mjs` | Atomic issue and digest projections |
-| `scripts/lib/sync-run.mjs` | Orchestrate sanitized source, consolidation, state, and outbox |
-| `scripts/lib/backfill.mjs` | Populate state without default notification |
+| Escalated | Open defects with `customfield_10126.value === "Yes"`. |
+| Unscheduled · AI proposed | Non-escalated untouched-unscheduled defects with an accepted calibrated proposal. |
+| Unscheduled · Needs human review | Non-escalated untouched-unscheduled defects without an accepted proposal, including invalid, conflict, missing-roster, below-gate, and budget outcomes. |
+| No progress ≥14 days | Cross-cutting active count; may overlap any preceding summary. |
 
-## Interfaces Produced
+An issue that is both escalated and untouched-unscheduled is shown as **Escalated**, receives disposition `qe_poc_not_applicable_policy_exception`, and has no ordinary proposal or assignment action. It remains visible and may also count as no-progress.
 
-```js
-export const createDomainEvent = ({ type, issueKey, lifecycleGeneration, occurredAt, payload }) => ({
-  schemaVersion: 1,
-  eventId: 'sha256-hex',
-  type: 'issue.observed',
-  issueKey,
-  lifecycleGeneration,
-  occurredAt,
-  payload,
-})
+## Assignment Reconciliation and Recent Overlay
 
-export const reduceIssueState = (state, event) => ({
-  issueKey: event.issueKey,
-  lifecycleGeneration: 1,
-  partition: 'unprocessed',
-  primaryOwner: null,
-  triage: null,
-  closureRevision: null,
-})
+Stage 3 defines the projection/reducer states consumed by Stage 6; it does not perform Jira mutation.
 
-export const buildNotificationFingerprint = (snapshot) => 'sha256-hex'
+- An unscheduled-only row leaves active membership when the service-authored assignment comment changes `supportOnly`, but remains in the same table as **Assignment reconciliation**, **Recently human assigned**, or **Recently human reassigned**.
+- As soon as Jira reread observes either remote write—or an unresolved command otherwise causes predicate exit—the reconciliation/recent state takes presentation precedence. It is excluded from all four active summaries and from new-attention notification eligibility.
+- An unresolved command remains visible regardless of age. A completed recent row remains until at least 24 hours have elapsed **and** both Teams and Feishu have successful inclusion receipts for that logical action.
+- Escalated rows remain active during partial writes and after assignment. If a retained issue later qualifies again after exit, a new lifecycle generation returns it to active state.
+- Retained rows preserve Jira state, assignee, latest sanitized comment, origin proposal/correctness, recorded provenance, correction action, searchability, and the reconciliation/receipt state.
 
-export const createOutboxRecord = ({ snapshot, previousSnapshot, createdAt }) => ({
-  outboxId: 'sha256-hex',
-  stream: 'unprocessed',
-  status: 'pending',
-  issueKey: snapshot.issueKey,
-  fingerprint: 'sha256-hex',
-})
-```
+## Writer-Owned Journals and Atomic Projections
 
-### Task 1: Create the immutable event store and replayable reducer
+- Authoritative events are immutable, schema-versioned, checksummed JSONL segments with one writer per segment. `serve`, each `run-once`, and notification delivery never append to the same file.
+- Domain journals separately own lifecycle transitions, meaningful-progress events, proposal references, processor measurements, commands/receipts, delivery evidence, and retention events. Trace and cost remain independent streams.
+- One projection publisher holds a global lease with a fencing token, snapshots all consumed segment high-water marks, builds a temporary generation, proves inputs did not change, and atomically swaps the projection manifest. Recovery proves the old process is dead and rebuilds instead of trusting partial output.
+- Browser/read consumers never observe a partially written generation. Rebuild from Jira plus all committed segments must reproduce the same state, lifecycle IDs, summary membership, recent rows, warning state, notification deltas, and high-water marks.
 
-**Files:**
-- Create: `skills/customer-defect-triage/scripts/lib/domain-event.mjs`
-- Create: `skills/customer-defect-triage/scripts/lib/event-store.mjs`
-- Create: `skills/customer-defect-triage/scripts/lib/issue-state.mjs`
-- Test: `skills/customer-defect-triage/scripts/test/event-store.test.mjs`
-- Test: `skills/customer-defect-triage/scripts/test/issue-state.test.mjs`
+## Material Deltas, Outbox, and Summary Inclusion
 
-**Interfaces:**
-- Produces: `createDomainEvent`, `appendEvent`, `readIssueEvents`, `reduceIssueState`
-
-- [ ] **Step 1: Write failing immutability and replay tests**
-
-```js
-it('does not append a duplicate event ID', async () => {
-  await appendEvent(ROOT, EVENT)
-  const repeated = await appendEvent(ROOT, EVENT)
-  expect(repeated).toEqual({ appended: false, eventId: EVENT.eventId })
-})
-
-it('replay equals incremental reduction', () => {
-  const replayed = EVENTS.reduce(reduceIssueState, emptyIssueState('BCDA-1'))
-  const incremental = reduceIssueState(
-    EVENTS.slice(0, -1).reduce(reduceIssueState, emptyIssueState('BCDA-1')),
-    EVENTS.at(-1),
-  )
-  expect(replayed).toEqual(incremental)
-})
-```
-
-- [ ] **Step 2: Run and observe red**
-
-Run: `npx vitest run skills/customer-defect-triage/scripts/test/event-store.test.mjs skills/customer-defect-triage/scripts/test/issue-state.test.mjs`
-
-Expected: FAIL because event modules are absent.
-
-- [ ] **Step 3: Implement exclusive append and pure replay**
-
-Store each event as `events/{issueKey}/{eventId}.json` using the filesystem `wx` flag. Sort replay by `(occurredAt, eventId)`. Never update an existing event file.
-
-- [ ] **Step 4: Run event tests**
-
-Run: `npx vitest run skills/customer-defect-triage/scripts/test/event-store.test.mjs skills/customer-defect-triage/scripts/test/issue-state.test.mjs`
-
-Expected: all tests pass, including corrupted-event refusal and stable ordering.
-
-- [ ] **Step 5: Commit the event foundation**
-
-```bash
-git add skills/customer-defect-triage/scripts/lib/domain-event.mjs skills/customer-defect-triage/scripts/lib/event-store.mjs skills/customer-defect-triage/scripts/lib/issue-state.mjs skills/customer-defect-triage/scripts/test
-git commit -m "feat(customer-defects): add replayable lifecycle event store"
-```
-
-### Task 2: Derive lifecycle generations and partitions
-
-**Files:**
-- Create: `skills/customer-defect-triage/scripts/lib/partition.mjs`
-- Test: `skills/customer-defect-triage/scripts/test/partition.test.mjs`
-- Modify: `skills/customer-defect-triage/scripts/lib/issue-state.mjs`
-
-**Interfaces:**
-- Produces: `derivePartition({ jiraStatusCategory, acknowledgedAt })`
-- Produces event types: `issue.acknowledged`, `issue.closed`, `issue.reopened`
-
-- [ ] **Step 1: Write the exhaustive partition table test**
-
-```js
-it.each([
-  [{ jiraStatusCategory: 'new', acknowledgedAt: null }, 'unprocessed'],
-  [{ jiraStatusCategory: 'new', acknowledgedAt: '2026-08-03T01:00:00Z' }, 'processing'],
-  [{ jiraStatusCategory: 'indeterminate', acknowledgedAt: null }, 'processing'],
-  [{ jiraStatusCategory: 'done', acknowledgedAt: null }, 'closed'],
-  [{ jiraStatusCategory: 'done', acknowledgedAt: '2026-08-03T01:00:00Z' }, 'closed'],
-])('derives %j as %s', (input, expected) => {
-  expect(derivePartition(input)).toBe(expected)
-})
-```
-
-Add a reopening test proving generation increments and acknowledgement clears.
-
-- [ ] **Step 2: Run and observe red**
-
-Run: `npx vitest run skills/customer-defect-triage/scripts/test/partition.test.mjs`
-
-Expected: FAIL because partition logic is absent.
-
-- [ ] **Step 3: Implement closed-first partition precedence**
-
-Detect a closure when previous status category is not Done and current is Done. Detect reopening on Done → non-Done. Closure revision is the Jira `updated` timestamp plus status/changelog identity.
-
-- [ ] **Step 4: Run partition and reducer tests**
-
-Run: `npx vitest run skills/customer-defect-triage/scripts/test/partition.test.mjs skills/customer-defect-triage/scripts/test/issue-state.test.mjs`
-
-Expected: all lifecycle cases pass.
-
-- [ ] **Step 5: Commit lifecycle partitioning**
-
-```bash
-git add skills/customer-defect-triage/scripts/lib/partition.mjs skills/customer-defect-triage/scripts/lib/issue-state.mjs skills/customer-defect-triage/scripts/test/partition.test.mjs
-git commit -m "feat(customer-defects): partition lifecycle notification streams"
-```
-
-### Task 3: Add material fingerprints and the delivery outbox
-
-**Files:**
-- Create: `skills/customer-defect-triage/scripts/lib/material-fingerprint.mjs`
-- Create: `skills/customer-defect-triage/scripts/lib/outbox.mjs`
-- Test: `skills/customer-defect-triage/scripts/test/material-fingerprint.test.mjs`
-- Test: `skills/customer-defect-triage/scripts/test/outbox.test.mjs`
-
-**Interfaces:**
-- Produces: `buildNotificationFingerprint(snapshot)`
-- Produces: `createOutboxRecord`, `appendOutboxRecord`, `listPendingOutbox`
-
-- [ ] **Step 1: Write failing material-change tests**
-
-Fingerprint input is exactly:
-
-```js
-({
-  partition,
-  jiraStatus,
-  resolution,
-  priority,
-  primaryOwnerAccountId,
-  reproductionState,
-  informationState,
-  ownerReviewState,
-  closureRevision,
-})
-```
-
-Tests must prove fetch time, summary whitespace, comment formatting, and display-name changes do not alter the fingerprint. Priority, account ID, triage state, partition, and closure revision must alter it.
-
-- [ ] **Step 2: Run and observe red**
-
-Run: `npx vitest run skills/customer-defect-triage/scripts/test/material-fingerprint.test.mjs skills/customer-defect-triage/scripts/test/outbox.test.mjs`
-
-Expected: FAIL because fingerprint/outbox modules are absent.
-
-- [ ] **Step 3: Implement content-addressed outbox creation**
-
-Use `sha256(issueKey + stream + fingerprint)` as `outboxId`. Write pending outbox files exclusively; delivery state is added as separate immutable events in Stage 6.
-
-- [ ] **Step 4: Run idempotency tests**
-
-Run: `npx vitest run skills/customer-defect-triage/scripts/test/material-fingerprint.test.mjs skills/customer-defect-triage/scripts/test/outbox.test.mjs`
-
-Expected: unchanged runs create zero new outbox records; material transitions create exactly one.
-
-- [ ] **Step 5: Commit outbox identity**
-
-```bash
-git add skills/customer-defect-triage/scripts/lib/material-fingerprint.mjs skills/customer-defect-triage/scripts/lib/outbox.mjs skills/customer-defect-triage/scripts/test
-git commit -m "feat(customer-defects): create material-change notification outbox"
-```
-
-### Task 4: Build sync, backfill, acknowledgement, and projections
-
-**Files:**
-- Create: `skills/customer-defect-triage/scripts/lib/projection-store.mjs`
-- Create: `skills/customer-defect-triage/scripts/lib/sync-run.mjs`
-- Create: `skills/customer-defect-triage/scripts/lib/backfill.mjs`
-- Test: `skills/customer-defect-triage/scripts/test/sync-run.test.mjs`
-- Test: `skills/customer-defect-triage/scripts/test/backfill.test.mjs`
-- Modify: `skills/customer-defect-triage/scripts/cli.mjs`
-
-**Interfaces:**
-- Produces CLI verbs: `sync`, `backfill`, `acknowledge BCDA-10880`, `rebuild-projections`
-- Produces projections: `snapshot.json`, `partitions/unprocessed.json`, `partitions/processing.json`, `partitions/closed.json`
-
-- [ ] **Step 1: Write failing end-to-end lifecycle tests**
-
-Test one issue through first-seen unprocessed, repeated unchanged sync, acknowledgement, processing update, closure, repeated closure, reopening, and second closure. Assert outbox counts `[1, 0, 1, 0, 1, 0, 1, 1]` for those transitions.
-
-- [ ] **Step 2: Run and observe red**
-
-Run: `npx vitest run skills/customer-defect-triage/scripts/test/sync-run.test.mjs skills/customer-defect-triage/scripts/test/backfill.test.mjs`
-
-Expected: FAIL because orchestration is absent.
-
-- [ ] **Step 3: Implement the Input → Transform → Output pipeline**
-
-The I/O edge reads Stage 1/2 records and events; pure transforms calculate new events/snapshots/outbox; the output edge appends events/outbox and atomically replaces projections. Backfill passes `emitNotifications: false` unless the explicit CLI flag is present.
-
-- [ ] **Step 4: Commit the Stage 3 candidate**
-
-```bash
-git add skills/customer-defect-triage
-git commit -m "feat(customer-defects): complete lifecycle and outbox gate"
-```
-
-- [ ] **Step 5: Run Stage 3 tests on the committed candidate and render the gate timeline**
-
-```bash
-npx vitest run skills/customer-defect-triage/scripts/test/event-store.test.mjs skills/customer-defect-triage/scripts/test/issue-state.test.mjs skills/customer-defect-triage/scripts/test/partition.test.mjs skills/customer-defect-triage/scripts/test/material-fingerprint.test.mjs skills/customer-defect-triage/scripts/test/outbox.test.mjs skills/customer-defect-triage/scripts/test/sync-run.test.mjs skills/customer-defect-triage/scripts/test/backfill.test.mjs
-bash skills/customer-defect-triage/scripts/run.sh replay-lifecycle --fixture skills/customer-defect-triage/scripts/test/fixtures/lifecycle-timeline.json --output-dir "${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-3"
-```
-
-Expected: zero failures; the replay reports the exact event/outbox sequence.
-
-- [ ] **Step 6: Review and write the green gate**
-
-After approving `lifecycle-timeline.md` and all three partition digests:
-
-```bash
-bash skills/customer-defect-triage/scripts/run.sh write-gate --stage 3 --automated A1,A2,A3,A4 --eyeball E1,E2 --decision green
-```
+- Derive material deltas from lifecycle/category entry/exit, priority/status/assignee/progress changes, proposal disposition, reconciliation/recent-assignment movement, 14-day warning/recovery, and operational degradation—not from cosmetic text, fetch time, or unchanged reruns.
+- Hourly ordinary deltas create Teams outbox items only. The daily summary creates independent Teams and Feishu items keyed by `(summary date, channel)`.
+- Each channel owns dedupe key, attempts, uncertainty, retry state, and per-logical-action inclusion receipt. A successful delivery receipt, never enqueue alone, removes that action from the channel's carry-forward eligibility.
+- `unsummarizedActions` retains post-18:00 and missed-delivery movements until included. Primary-window and carried-forward counts remain separate.
+- Rebuild/replay must reproduce logical outbox membership and inclusion state without duplicating deliveries or action counts.
 
 ## Verification — Automated Checks (Blocking)
 
-| # | Check | Command | Pass criterion |
-|---|---|---|---|
-| A1 | Event replay and projection equality | `npx vitest run skills/customer-defect-triage/scripts/test/event-store.test.mjs skills/customer-defect-triage/scripts/test/issue-state.test.mjs` | Exit 0 |
-| A2 | Exclusive partition assignment and reopening | `npx vitest run skills/customer-defect-triage/scripts/test/partition.test.mjs` | Exit 0 |
-| A3 | Material-change idempotency | `npx vitest run skills/customer-defect-triage/scripts/test/material-fingerprint.test.mjs skills/customer-defect-triage/scripts/test/outbox.test.mjs` | Exit 0 |
-| A4 | Backfill and lifecycle integration | `npx vitest run skills/customer-defect-triage/scripts/test/sync-run.test.mjs skills/customer-defect-triage/scripts/test/backfill.test.mjs` | Exit 0; default backfill outbox count 0 |
+| Gate | Check | Literal command | Machine-checkable pass criterion | Evidence artifact |
+|---|---|---|---|---|
+| A1 | Lifecycle generations and exact meaningful-progress clock | `mkdir -p "${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-3/automated/A1" && npx vitest run skills/customer-defect-triage/scripts/test/lifecycle-generation.test.mjs skills/customer-defect-triage/scripts/test/meaningful-progress.test.mjs --reporter=json --outputFile="${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-3/automated/A1/vitest.json"` | Exit 0; zero failed tests; exit/reopen/backfill/weekend cases and exact `14×24h` boundary pass without fetch-time resets. | `${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-3/automated/A1/vitest.json` |
+| A2 | Four-summary and overlap policy | `mkdir -p "${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-3/automated/A2" && npx vitest run skills/customer-defect-triage/scripts/test/triage-summaries.test.mjs --reporter=json --outputFile="${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-3/automated/A2/vitest.json"` | Exit 0; zero failed tests; exactly four summary keys exist; cross-cutting no-progress overlap and `qe_poc_not_applicable_policy_exception` pass. | `${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-3/automated/A2/vitest.json` |
+| A3 | Assignment reconciliation and recent retention | `mkdir -p "${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-3/automated/A3" && npx vitest run skills/customer-defect-triage/scripts/test/recent-assignment.test.mjs --reporter=json --outputFile="${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-3/automated/A3/vitest.json"` | Exit 0; zero failed tests; partial-write precedence, unresolved visibility, active-summary exclusion, escalated persistence, and 24-hour plus dual-receipt exit pass. | `${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-3/automated/A3/vitest.json` |
+| A4 | Material deltas and independent outboxes | `mkdir -p "${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-3/automated/A4" && npx vitest run skills/customer-defect-triage/scripts/test/notification-delta.test.mjs skills/customer-defect-triage/scripts/test/notification-outbox.test.mjs --reporter=json --outputFile="${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-3/automated/A4/vitest.json"` | Exit 0; zero failed tests; cosmetic changes emit no delta; Teams/Feishu dedupe, uncertainty, carry-forward, and per-channel inclusion stay independent. | `${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-3/automated/A4/vitest.json` |
+| A5 | Writer isolation, fencing, atomic publication, and replay parity | `bash skills/customer-defect-triage/scripts/run.sh replay-lifecycle --fixture skills/customer-defect-triage/scripts/test/fixtures/multi-generation-timeline.json --crash-matrix skills/customer-defect-triage/scripts/test/fixtures/projection-crash-matrix.json --output-dir "${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-3/automated/A5"` | Exit 0; `result.json.replayMismatchCount === 0`, `sharedWriterViolationCount === 0`, `staleFencePublishCount === 0`, and every projection reports exact segment high-water marks. | `${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-3/automated/A5/result.json` |
 
 ## Verification — Eyeball Checks
 
-| # | What to look at | How to get there | What good looks like | Evidence artifact |
+| Gate | What to inspect | Literal generation command | Human pass criterion | Exact evidence artifact |
 |---|---|---|---|---|
-| E1 | Full lifecycle timeline | Open the Stage 3 timeline | First discovery, acknowledgement, closure, reopen, and second closure are chronological and individually explained | `${QA_SKILLS_HOME}/output/customer-defect-triage/gates/stage-3/lifecycle-timeline.md` |
-| E2 | Three partition digests | Open `unprocessed.md`, `processing.md`, and `closed.md` | Each issue appears in exactly one file; totals equal the full snapshot count | `${QA_SKILLS_HOME}/output/customer-defect-triage/gates/stage-3/partitions/` |
+| E1 | Sanitized multi-generation lifecycle, four summaries, recent rows, deltas, and replay | `bash skills/customer-defect-triage/scripts/run.sh render-lifecycle-review --fixture skills/customer-defect-triage/scripts/test/fixtures/multi-generation-timeline.json --output-dir "${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-3/eyeball/E1"` | Reviewer traces every summary count, recent row, warning/recovery, delta, carry-forward item, and inclusion receipt to a journal event; replay high-water marks match A5. | `${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-3/eyeball/E1/lifecycle-review.md` |
+
+Stage 4 remains blocked until A1–A5 and E1 are green on the promoted Stage 3 commit.
 
 ## Coverage Map
 
-| Milestone claim | Proven by |
+| Decision | Stage 3 proof |
 |---|---|
-| Lifecycle state is durable and replayable | A1, E1 |
-| Notifications are split into exactly three streams | A2, E2 |
-| Already-seen unchanged issues are not requeued | A3, E1 |
-| Backfill cannot flood Teams by default | A4 |
+| #679 overlap and proposal-applicability state | A2, E1 |
+| #683 recent-assignment/reconciliation state | A3, E1 |
+| #684 lifecycle generations, meaningful progress, deltas, and summary carry-forward | A1, A4, E1 |
+| #685 writer-owned evidence, fencing, receipts, and replayable projections | A4, A5, E1 |

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { normalizeSourceRecord } from '../lib/source-record.mjs'
+import { normalizeSourceRecord, normalizeSourceRecordV2 } from '../lib/source-record.mjs'
 
 const doc = (text) => ({
   type: 'doc',
@@ -56,6 +56,19 @@ const SOURCE = {
   }],
 }
 
+const V2_POLICY = {
+  sourcePolicyVersion: 'customer-defect-source-v2',
+  redactionProfileVersion: 'customer-defect-redaction-v2',
+}
+
+const V2_CATALOG = {
+  affectedCustomers: { fieldId: 'customfield_1', catalogName: 'Affected Customers' },
+  latestStatus: { fieldId: 'customfield_2', catalogName: 'Latest Status' },
+  release: { fieldId: 'customfield_3', catalogName: 'Release' },
+  executiveEscalation: { fieldId: 'customfield_5', catalogName: 'Executive Escalation' },
+  caseStatusCandidate: { fieldId: 'customfield_4', catalogName: 'Case Status' },
+}
+
 describe('normalizeSourceRecord', () => {
   it('preserves identity, lifecycle, comments, and changelog provenance', () => {
     const record = normalizeSourceRecord(SOURCE)
@@ -86,5 +99,63 @@ describe('normalizeSourceRecord', () => {
     const before = structuredClone(SOURCE)
     normalizeSourceRecord(SOURCE)
     expect(SOURCE).toEqual(before)
+  })
+})
+
+describe('normalizeSourceRecordV2', () => {
+  it('preserves bounded provenance without persisting raw Jira or customer text', () => {
+    const issue = structuredClone(SOURCE.issue)
+    issue.fields.customfield_4 = { id: 'case-1', value: 'Investigating' }
+    issue.fields.customfield_5 = { value: 'No' }
+    issue.fields.project.projectTypeKey = 'software'
+    issue.fields.customfield_3 = { id: '30', name: 'Unscheduled', released: false, archived: false }
+    issue.fields.assignee.accountType = 'atlassian'
+    const comments = [{ ...SOURCE.comments[0], author: { ...SOURCE.comments[0].author, accountType: 'atlassian' } }]
+
+    const record = normalizeSourceRecordV2({
+      issue, comments, changelog: SOURCE.changelog, catalog: V2_CATALOG, policy: V2_POLICY,
+    })
+
+    expect(record).toMatchObject({
+      schemaVersion: 'customer-defect-triage/source-record/v2',
+      issueKey: 'BCDA-10880',
+      sourceRevision: '2026-08-03T05:00:00.000Z',
+      sourcePolicyVersion: 'customer-defect-source-v2',
+      redactionProfileVersion: 'customer-defect-redaction-v2',
+      fields: {
+        affectedCustomersPresent: true,
+        caseStatusCandidate: { id: 'case-1', value: 'Investigating' },
+        project: { id: '10', key: 'BCDA', name: 'BI-Dashboards CTC', projectTypeKey: 'software' },
+        release: { id: '30', name: 'Unscheduled', released: false, archived: false },
+      },
+    })
+    expect(record.comments[0].author).toEqual({ accountId: 'acct-3', accountType: 'atlassian' })
+    expect(record.comments[0]).not.toHaveProperty('bodyText')
+    expect(JSON.stringify(record)).not.toContain('Customer-visible problem')
+    expect(JSON.stringify(record)).not.toContain('Reproduction description')
+    expect(JSON.stringify(record)).not.toContain('Acme - CS100')
+    expect(record.fields).not.toHaveProperty('serviceNowStatus')
+    expect(record.checksum).toMatch(/^[a-f0-9]{64}$/)
+  })
+
+  it('is deterministic and does not mutate v2 input', () => {
+    const issue = structuredClone(SOURCE.issue)
+    issue.fields.customfield_4 = null
+    issue.fields.customfield_5 = { value: 'No' }
+    const input = { issue, comments: SOURCE.comments, changelog: SOURCE.changelog,
+      catalog: V2_CATALOG, policy: V2_POLICY }
+    const before = structuredClone(input)
+    expect(normalizeSourceRecordV2(input)).toEqual(normalizeSourceRecordV2(input))
+    expect(input).toEqual(before)
+  })
+
+  it.each([
+    ['missing catalog field ID', { catalog: { ...V2_CATALOG, release: {} } }],
+    ['missing status category shape', { issue: { ...SOURCE.issue, fields: { ...SOURCE.issue.fields, status: { id: '3', name: 'Open' } } } }],
+  ])('fails closed for a %s', (_label, overrides) => {
+    expect(() => normalizeSourceRecordV2({
+      issue: { ...SOURCE.issue, fields: { ...SOURCE.issue.fields, customfield_4: null, customfield_5: { value: 'No' } } }, comments: SOURCE.comments, changelog: SOURCE.changelog,
+      catalog: V2_CATALOG, policy: V2_POLICY, ...overrides,
+    })).toThrow('v2 source record requires')
   })
 })

@@ -1,12 +1,124 @@
-# Stage 1 — Customer Defect Data Fidelity Implementation Plan
+# Stage 1 — Revised Customer-Defect Source Fidelity Contract
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use `superpowers:subagent-driven-development` (recommended) or `superpowers:executing-plans` to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **Status:** Pending. The completed v1 implementation plan is retained in full below as historical evidence, but its source scope and query are superseded. No later stage may use the v1 gate.
 
-**Goal:** Create the skill shell and prove that it fetches complete, correctly paginated, sanitized customer-defect data from Jira before any classification, owner prediction, notification, or knowledge behavior is introduced.
+**Goal:** Establish a versioned, fail-closed Jira source boundary for the exact five-project customer-defect population, migrate and rebuild artifacts created under v1 assumptions, and prove the revised implementation against live Jira on the exact commit promoted by the gate.
 
-**Architecture:** Extend the shared Jira client with token-paginated search, paginated comments, changelog, and field discovery. The skill resolves required Jira custom fields by exact catalog name while retaining separate type-qualified JQL names, then builds two explicit Jira queries: current open scope plus updated customer defects, including Done issues. Previously tracked open keys are also refreshed directly. The skill normalizes Jira payloads into a versioned source record, redacts sensitive text before persistence, and emits a reconciliation report comparing source counts and revisions.
+**Entry gate:** None. This is the first active stage.
 
-**Tech Stack:** Node.js 22+ ESM, native `fetch`, Vitest, Bash, Jira Cloud REST API v3, `lib/env.mjs`, `lib/output.mjs`, `lib/jira/client.mjs`.
+## Active Revised Contract
+
+### Classification predicate and project scope
+
+One reviewed source-policy version owns the following predicate:
+
+```text
+customer defect :=
+  issuetype = Defect
+  AND status.statusCategory.key != "done"
+  AND affectedCustomers (customfield_10355) is not empty
+  AND project.key IN (BCFR, BCED, BCDA, BCVE, BCIN)
+
+escalated := executiveEscalation (customfield_10126).value == "Yes"
+
+unscheduled :=
+  release (customfield_10422) is null
+  OR release.name == "Unscheduled"
+
+supportOnly :=
+  comments.length > 0
+  AND every comment.author.accountId belongs to the policy's approved,
+      active supportActorAccountIds allowlist
+
+in triage := customer defect AND (escalated OR (unscheduled AND supportOnly))
+```
+
+`BCEN` and `BHDE` are excluded. `open` is based on `statusCategory.key`, zero comments never satisfy `supportOnly`, and escalation bypasses the support-only test. An empty, ambiguous, inactive, or unapproved support-account allowlist fails the unscheduled branch closed.
+
+### Stable Jira source shapes
+
+Logic uses field IDs; catalog names are validated at startup. The normalized source contract preserves:
+
+| Domain value | Catalog name | Field ID | Required shape |
+|---|---|---|---|
+| Project | Project | `project` | `{id, key, name, projectTypeKey}` |
+| Jira assignee | Assignee | `assignee` | User object or `null`; account ID is identity |
+| Affected customers | Affected Customers | `customfield_10355` | ADF document or `null`; sanitize before model or disk use |
+| Priority | Priority | `priority` | `{id, name}` plus bounded presentation metadata |
+| ServiceNow case | ServiceNow Case | `customfield_10454` | ADF document or `null`; case identifiers are sensitive |
+| ServiceNow-status candidate | Case Status | `customfield_10128` | Single-select `{id, value}` or `null`; do not relabel before semantic approval |
+| Release | Release | `customfield_10422` | Version object or `null`; preserve `id`, `name`, `released`, `archived` |
+| Latest status | Latest Status | `customfield_10050` | ADF document or `null`; sanitize before persistence |
+| Jira status | Status | `status` | `{id, name, statusCategory}` |
+| Escalation | Executive Escalation | `customfield_10126` | Single-select `{id, value}` or `null` |
+
+The broad query is deliberately wider than final membership because JQL cannot prove comment provenance:
+
+```jql
+issuetype = Defect
+AND statusCategory != Done
+AND cf[10355] IS NOT EMPTY
+AND project IN (BCFR, BCED, BCDA, BCVE, BCIN)
+AND (
+  cf[10126] = "Yes"
+  OR cf[10422] = "Unscheduled"
+  OR cf[10422] IS EMPTY
+)
+ORDER BY updated ASC, key ASC
+```
+
+Search, comment, and changelog pagination must be complete before the pure predicate runs. The point-in-time research counts are reconciliation evidence, never production thresholds.
+
+### Migration, rebuild, and hardening
+
+- Version the source policy, field catalog, normalized schema, and redaction profile. Startup rejects a missing or mismatched required field.
+- Store the non-empty active support identity registry at `skills/customer-defect-triage/config/support-actors.json`. Its content hash is the `supportActorPolicyVersion`; it cannot enable the unscheduled branch until `${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-1/approvals/support-actor-allowlist.json` records `decision: "approved"`, the exact registry hash, Jira-active checks for every account ID, reviewer `xuyin`, and an approval timestamp.
+- Record the `customfield_10128` semantic disposition at `${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-1/approvals/case-status-semantic-decision.json`. Unless that reviewed artifact says `decision: "approved"` and binds the catalog field ID/name, persisted data and UI contracts must call it only `caseStatusCandidate`; `deferred` remains a valid fail-closed semantic disposition and never enables a ServiceNow-status label.
+- Detect artifacts produced by the superseded six-project/query contract. Do not silently reinterpret them under the new policy.
+- Re-ingest the approved five-project scope and rebuild every affected source snapshot, lifecycle input, projection, cursor baseline, and reconciliation report from Jira plus committed journals. Record old/new policy versions, counts, hashes, and high-water marks.
+- Prove rebuild/replay parity and preserve append-only operational evidence; replacement projections publish atomically only after validation.
+- Apply recursive allowlist-first redaction before persistence. Exclude raw customer/Jira text, ServiceNow case identifiers, credentials, auth material, headers, cookies, signed query values, and model reasoning from evaluation/trace artifacts. A residual finding quarantines the artifact and fails the gate.
+- Use sanitized fixtures for every predicate branch, field shape, pagination boundary, catalog mismatch, excluded project, zero-comment case, and allowlist failure. Never commit live Jira payloads.
+
+### Verification — Automated Checks (Blocking)
+
+| Gate | Check | Literal command | Machine-checkable pass criterion | Evidence artifact |
+|---|---|---|---|---|
+| A1 | Exact five-project JQL and predicate branches | `mkdir -p "${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-1/automated/A1" && npx vitest run skills/customer-defect-triage/scripts/test/source-policy.test.mjs skills/customer-defect-triage/scripts/test/support-only.test.mjs --reporter=json --outputFile="${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-1/automated/A1/vitest.json" && bash skills/customer-defect-triage/scripts/run.sh verify-source-policy-contract --vitest-json "${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-1/automated/A1/vitest.json" --output-dir "${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-1/automated/A1"` | Exit 0; Vitest JSON has zero failed tests; the declared verifier writes `result.json` with `excludedProjectAcceptedCount === 0`, every required predicate-branch assertion found and passing, and no missing assertion IDs. | `${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-1/automated/A1/vitest.json`; `${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-1/automated/A1/result.json` |
+| A2 | Field catalog, normalized shapes, and complete pagination | `mkdir -p "${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-1/automated/A2" && npx vitest run lib/jira/tests/client.test.mjs skills/customer-defect-triage/scripts/test/jira-source-contract.test.mjs skills/customer-defect-triage/scripts/test/source-record.test.mjs --reporter=json --outputFile="${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-1/automated/A2/vitest.json"` | Exit 0; zero failed tests; all required ID/name/shape cases and every search/comment/changelog pagination boundary pass. | `${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-1/automated/A2/vitest.json` |
+| A3 | Superseded-artifact migration and rebuild parity | `bash skills/customer-defect-triage/scripts/run.sh rebuild-source --from-policy customer-defect-source-v1 --to-policy customer-defect-source-v2 --fixture skills/customer-defect-triage/scripts/test/fixtures/revised-source-rebuild.json --output-dir "${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-1/automated/A3"` | Exit 0; `result.json.policyVersion === "customer-defect-source-v2"`, `excludedProjectRecordCount === 0`, `replayMismatchCount === 0`, and every projection records hashes/counts/high-water marks. | `${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-1/automated/A3/result.json` |
+| A4 | Redaction, quarantine, atomic publication, and evidence versioning | `mkdir -p "${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-1/automated/A4" && npx vitest run skills/customer-defect-triage/scripts/test/redact-sensitive.test.mjs skills/customer-defect-triage/scripts/test/source-publication.test.mjs --reporter=json --outputFile="${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-1/automated/A4/vitest.json"` | Exit 0; zero failed tests; residual findings quarantine output; no partial generation publishes; every source record has policy/schema/redaction versions and checksum. | `${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-1/automated/A4/vitest.json` |
+| A5 | Support-allowlist approval and Case Status fail-closed semantic disposition | `bash skills/customer-defect-triage/scripts/run.sh verify-source-approvals --support-allowlist skills/customer-defect-triage/config/support-actors.json --support-approval "${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-1/approvals/support-actor-allowlist.json" --case-status-decision "${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-1/approvals/case-status-semantic-decision.json" --output-dir "${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-1/automated/A5"` | Exit 0; `result.json.supportAllowlistApproved === true`, `activeAccountMismatchCount === 0`, `approvalHashMismatchCount === 0`, and `caseStatusLabelFailClosed === true`. | `${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-1/automated/A5/result.json` |
+
+### Verification — Eyeball Checks
+
+| Gate | What to inspect | Literal generation/review command | Human pass criterion | Exact evidence artifact |
+|---|---|---|---|---|
+| E1 | Fresh sanitized live five-project reconciliation | `bash skills/customer-defect-triage/scripts/run.sh reconcile --live --projects BCFR,BCED,BCDA,BCVE,BCIN --output-dir "${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-1/eyeball/E1"` | Reviewer compares Jira and approves exact keys, predicate reasons, fields, assignees, statuses, revisions, comment counts, and changelog counts; report commit equals exact `HEAD`. | `${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-1/eyeball/E1/reconciliation.md` |
+| E2 | Versioned support allowlist approval and Case Status semantic decision | `bash skills/customer-defect-triage/scripts/run.sh review-source-approvals --support-allowlist skills/customer-defect-triage/config/support-actors.json --support-approval "${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-1/approvals/support-actor-allowlist.json" --case-status-decision "${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-1/approvals/case-status-semantic-decision.json" --approved-by xuyin` | Support artifact is `approved`, non-empty, hash-bound, Jira-active, and versioned; semantic artifact is reviewed and either approved or explicitly deferred while `caseStatusCandidate` stays fail closed. | `${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-1/approvals/support-actor-allowlist.json`; `${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-1/approvals/case-status-semantic-decision.json` |
+
+The final Stage 1 evidence must be generated after the revised implementation is committed. `gate-result.json.commit` must equal exact `HEAD`; ancestor acceptance, the historical v1 approval, stale evidence, or a dirty relevant worktree is not sufficient. Stage 2 remains blocked until A1–A5 and E1–E2 are fresh and green.
+
+### Active coverage map
+
+| Decision | Stage 1 proof |
+|---|---|
+| #676 Jira shapes, exact predicate, and approved support identity | A1, A2, A5, E1, E2 |
+| #678 exact five-project scope | A1, A3, E1 |
+| #685 versioned, redacted, complete, rebuildable source evidence | A3–A5, E1, E2 |
+
+## Historical Stage 1 v1 Task and Evidence Record
+
+> Everything below this point is preserved as historical implementation/evidence context from the completed v1 stage. Its six-project JQL, field-name resolution policy, interfaces, expected commands, and green gate are **not active requirements** and must not be used to enter revised Stage 2.
+
+<details>
+<summary>Show the archived v1 implementation plan</summary>
+
+**Historical goal:** Create the skill shell and prove that it fetches complete, correctly paginated, sanitized customer-defect data from Jira before any classification, owner prediction, notification, or knowledge behavior is introduced.
+
+**Historical architecture:** Extend the shared Jira client with token-paginated search, paginated comments, changelog, and field discovery. The skill resolves required Jira custom fields by exact catalog name while retaining separate type-qualified JQL names, then builds two explicit Jira queries: current open scope plus updated customer defects, including Done issues. Previously tracked open keys are also refreshed directly. The skill normalizes Jira payloads into a versioned source record, redacts sensitive text before persistence, and emits a reconciliation report comparing source counts and revisions.
+
+**Historical tech stack:** Node.js 22+ ESM, native `fetch`, Vitest, Bash, Jira Cloud REST API v3, `lib/env.mjs`, `lib/output.mjs`, `lib/jira/client.mjs`.
 
 ## Global Constraints
 
@@ -396,3 +508,5 @@ bash skills/customer-defect-triage/scripts/run.sh write-gate --stage 1 --automat
 | Required source fields are preserved | A2, A4, E1 |
 | Sensitive content does not cross the boundary | A3, E1 |
 | Stage 2 cannot start without approved evidence | A4, E1, `gate-result.json` |
+
+</details>

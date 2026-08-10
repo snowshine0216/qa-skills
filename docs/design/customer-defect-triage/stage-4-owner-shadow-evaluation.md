@@ -1,385 +1,155 @@
-# Stage 4 — Assignee-First Ownership and Proposed-Owner Evaluation Implementation Plan
+# Stage 4 — Eligible-Roster Proposal Accuracy and Shadow Evaluation Contract
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use `superpowers:subagent-driven-development` (recommended) or `superpowers:executing-plans` to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **Status:** Pending human research and approval. The former assignee-agreement/85%-person threshold plan is superseded.
 
-**Goal:** Make Jira assignee the immutable primary owner and evaluate a constrained proposed-owner engine in shadow mode before any recommendation is displayed or mentioned.
+**Goal:** Investigate historical customer defects, reconstruct Jira-derived processor truth, approve the final issue-eligible roster, and prove that eligible-only rankings become calibrated proposals only when both the confidence and statistical precision gates pass.
 
-**Architecture:** Normalize Jira assignee identity directly into the issue snapshot. Build a reviewed eligible-owner catalog from the legacy qanalyst seed plus explicit team/domain metadata. The proposal engine classifies an owning team first, ranks only eligible candidates, validates every output, and abstains on low confidence. A frozen, human-adjudicated historical dataset produces exact-person, team, confidence, abstention, and current-assignee agreement metrics.
+**Entry gate:** Stage 3 A1–A5 and E1 are green on the promoted commit.
 
-**Tech Stack:** Node.js 22+ ESM, Vitest, Stage 2 structured model client, Stage 3 issue snapshots/events, sanitized Jira changelog, JSON catalog and evaluation artifacts.
+## Binding Accuracy Program
 
-## Global Constraints
+Stage 4 must complete these activities in order. None may be inferred from a current display name or the sparse historical `QA Owner` field.
 
-- Stage 3 must be green before implementation begins.
-- `primaryOwner` always comes from the current Jira assignee field.
-- `proposedOwner` is a separate shadow object and cannot mutate primary ownership.
-- V1 never calls Jira assignment APIs.
-- Model output must identify a candidate ID from the active eligible catalog.
-- No manager fallback is permitted; uncertain output abstains.
-- Predictions never become evaluation labels or knowledge facts.
-- A failed pass ratio keeps proposals hidden but does not block assignee-based notifications.
+1. **Research historical customer defects.** Build a sanitized, reviewable corpus across the five approved projects using Jira fields, full comments, changelog, assignment transitions, closure/work events, domain/team signals, and similar prior cases. Preserve evidence references/hashes rather than raw customer text.
+2. **Research raw processor evidence.** Extract assignment-command markers, assignee changelog, meaningful-work/closure windows, comments, conflicts, and as-of cutoffs without deciding roster eligibility or emitting a final `processedBy` label.
+3. **Approve the roster.** Start from the exact 12-person candidate universe, resolve active Jira account IDs and mapping caveats, then have a human approve the final eligible subset and its restrictions. Active Jira membership alone is insufficient.
+4. **Run the final Jira-derived `processedBy` reduction.** Only after the roster approval artifact is immutable, apply the versioned precedence and conflict policy below at an explicit as-of cutoff; append measurements rather than rewriting history.
+5. **Freeze the evaluation dataset.** Human reviewers approve processor labels, conflicts/exclusions, domain labels, sanitized features, lifecycle generations, sampling, splits, and hashes before calibration or threshold measurement.
+6. **Rank only eligible roster IDs.** Deterministic rules/model ranking may use only sanitized issue/domain/similar-case evidence and the issue-specific eligible subset. Non-roster output is invalid; the engine does not repair it to a nearby name.
+7. **Calibrate and abstain.** Preserve raw ranking scores as scores, fit/version a confidence transform on frozen data, evaluate held-out cohorts, and accept only when the calibrated and statistical gates pass. Otherwise emit an enumerated abstention/human-review disposition.
+8. **Measure and review.** Report accuracy, coverage, abstention, overrides, processor coverage, pending/conflicts, sample sizes, confidence bands, and version cohorts. A human reviews the roster, dataset, calibration, and failure slices before Stage 5 begins.
 
-## Entry Gate
+## Candidate Universe and Final Eligible Roster
 
-```bash
-bash skills/customer-defect-triage/scripts/run.sh require-gate --stage 3
+The researched universe is exactly:
+
+```text
+yaolli, xuyin, pchen, sxiong, lizhu, shuanwang,
+xuezhang, bxu, yatong, yihu, miyan, bizhu
 ```
 
-Expected: exit `0` and print `Stage 3 gate: green`.
+The approved roster registry records a content-derived version, opaque Jira account ID, source/mapping evidence, `eligible` flag, effective interval, team/domain, manager restriction, availability restriction, reviewer, and approval timestamp. Its blocking human approval is `${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-4/approvals/final-eligible-roster.json`, which binds the exact registry hash and reviewer `xuyin`. The issue selector/ranker sees only identities eligible for that issue under the active policy version. Empty, ambiguous, inactive, out-of-interval, restricted, or unapproved roster state fails closed. Jira account ID, never display name, determines equality.
 
-## Ownership Contract
+## Historical `processedBy` Ground Truth
 
-```js
-const ownerState = {
-  primaryOwner: {
-    source: 'jira-assignee',
-    accountId: 'jira-account-id',
-    displayName: 'Current Jira Display Name',
-  },
-  proposedOwner: {
-    mode: 'shadow',
-    candidateId: 'owner-candidate-id',
-    teamId: 'owning-team-id',
-    confidence: 0.83,
-    evidenceRefs: ['component:123', 'history:BCDA-10000'],
-  },
-}
-```
+Jira is the single source of truth. Raw processor research records evidence without roster-dependent conclusions. After the final eligible-roster approval artifact exists and its hash matches the active registry, the final versioned reducer applies at an as-of cutoff:
 
-If Jira is unassigned, `primaryOwner` is `null` and `ownerReviewState` is `required`; a proposal still does not become the primary owner.
+1. the latest logically completed service assignment command whose normal or linked recovery marker, durable payload, roster-policy version, and observed Jira assignee agree;
+2. otherwise, an eligible rostered QE assignee during meaningful work or closure;
+3. ordinary QE-authored comments are supporting evidence only;
+4. marker/payload/assignee disagreement, ineligible/non-roster identity, or two unsuperseded processors at equal precedence yields `processedBy: null`, `processor_conflict`, and human review.
 
-## Evaluation Policy
+Command ordering uses Jira assignee-changelog timestamp, then Jira history ID, then command ID. Each reduction appends issue key, lifecycle generation, account ID or `null`, reducer/roster versions, evidence references, precedence, as-of cutoff, timestamp, and disposition (`decided`, `pending`, `conflict`, or `ineligible`). Later Jira correction appends a new measurement.
 
-The dataset contains at least 100 human-adjudicated historical customer defects and at least 10 reviewed examples per reported team. For each issue, the adjudicator records the correct owning team and person using closure-time evidence, reassignment history, code/PR ownership when available, and explicit domain knowledge.
+## Frozen Human-Reviewed Dataset
 
-Promotion from `shadow` to `display-approved` requires all thresholds:
+The dataset manifest records source-policy and redaction versions, Jira as-of cutoff, included/excluded issue generations and reasons, immutable evidence hashes, reviewer/adjudication state, approved processor label or unresolved state, roster-policy version, domain/team labels, sampling/holdout method, dataset version/hash, and leakage checks. Training/calibration selection and held-out evaluation are reproducible. Historical backfill has a separate launch and budget; production counters are never consumed or borrowed.
 
-| Metric | Threshold |
-|---|---:|
-| Human-adjudicated exact-person correctness | >= 85% |
-| Human-adjudicated owning-team correctness | >= 90% |
-| High-confidence incorrect person recommendations | <= 5% |
-| Invalid/inactive candidate rejection | 100% |
-| Dataset size | >= 100 |
-| Per-team reviewed sample | >= 10 |
+Raw Jira descriptions/comments, customer names, ServiceNow case identifiers, credentials, headers, model reasoning, and display-name identity joins are prohibited. Review uses sanitized bounded evidence and Jira references.
 
-The report also shows current-Jira-assignee agreement, but that metric does not replace human adjudication.
+## Ranking, Calibration, and Proposal States
 
-Stage 4 may be green with `proposalDisposition: "shadow-retained"` when the evaluation is valid but thresholds fail. This confirms the safety gate works and lets later stages use Jira assignee only.
+- Deterministic domain/team rules run first and retain their versions and conflicts. Ranking then returns only eligible Jira account IDs with raw scores and evidence hashes. Raw scores are never labeled probabilities.
+- The versioned confidence transform maps held-out raw evidence to `proposalConfidence`. Model provider, requested/observed model, reasoning, prompt hash, output schema, rules, roster, dataset, confidence transform, threshold, budget, reducer, and redaction versions form the immutable behavior cohort.
+- `accepted` requires calibrated confidence `>= 0.90` **and** the accepted set's one-sided 95% lower precision bound `>= 0.85`.
+- `human_review_required` covers deterministic conflict, below threshold, invalid structured output, non-roster output, missing evidence, provider/model mismatch, timeout, exhausted transient retry, and run/day/month budget exhaustion.
+- `qe_poc_not_applicable_policy_exception` is reserved for escalated-plus-unscheduled overlap and is not an abstention.
+- `pending` means the scheduled orchestrator has not produced a terminal outcome for the current fingerprint/bundle.
 
-## Exit Green-Light Contract
+Only `accepted` has non-null `proposedQePOC`. A rejected ranking may show its calibrated value, for example `No proposal · 62% < 90% gate`. Every proposal-applicable material issue fingerprint produces exactly one immutable terminal decision per version bundle; identical fingerprint+bundle reuses it without a new model slot.
 
-Stage 4 is green only when:
+## Abstention and Execution Budgets
 
-1. Every snapshot primary owner exactly matches the Jira assignee account ID or null.
-2. Candidate catalog validation has zero unresolved inactive, duplicate, or unclassified candidates.
-3. Proposed outputs outside the eligible candidate set are rejected.
-4. At least 100 cases have human-adjudicated ground truth.
-5. The evaluation report contains global, per-team, per-project, confidence-band, and abstention metrics.
-6. The disposition is deterministically `display-approved` or `shadow-retained` from the versioned policy.
-7. A reviewer approves the mismatch sample and disposition.
-
-## File Map
-
-| File | Responsibility |
+| Limit | Binding production contract |
 |---|---|
-| `config/owner-evaluation-policy.json` | Versioned thresholds and confidence bands |
-| `config/owner-catalog.json` | Reviewed teams, candidates, domains, activity, and provenance |
-| `scripts/lib/primary-owner.mjs` | Jira-assignee normalization and invariant checks |
-| `scripts/lib/owner-catalog.mjs` | Catalog validation and candidate filtering |
-| `scripts/lib/owner-prompt.mjs` | Team-first constrained proposal prompt |
-| `scripts/lib/owner-proposal.mjs` | Proposal parsing, validation, confidence, and abstention |
-| `scripts/lib/owner-evaluation.mjs` | Pure metric calculation and disposition |
-| `scripts/lib/owner-dataset.mjs` | Historical case extraction and adjudication merge |
-| `scripts/test/fixtures/owner-evaluation-cases.json` | Sanitized frozen evaluation input |
+| Approximate prompt ceiling | 12,000 tokens before dispatch |
+| Structured response ceiling | 2,000 tokens |
+| Attempts | One initial attempt plus at most one transient-failure retry per material issue fingerprint and version bundle |
+| Timeout | 120 seconds per attempt; 250 seconds total per logical classification |
+| Classification caps | 25 per run, 100 per Asia/Shanghai calendar day, 2,000 per Asia/Shanghai calendar month |
+| Historical backfill/training | Separate explicit launch and counters; cannot consume or borrow production caps |
 
-## Interfaces Produced
+A logical classification reserves its run/day/month slot before dispatch. Its one retry has separate attempt/time/token/cost evidence but no second classification slot. Failed/abandoned reservations are reconciled to a durable decision or explicit terminal accounting failure, never silently returned. Boundary failure yields `human_review_required` with the exact reason.
 
-```js
-export const primaryOwnerFromIssue = (sourceRecord) => ({
-  source: 'jira-assignee',
-  accountId: 'account-id',
-  displayName: 'Display Name',
-})
+## Correctness, Coverage, and Override Metrics
 
-export const validateOwnerCatalog = (catalog) => ({ ok: true, errors: [] })
+For one accepted origin proposal in a lifecycle generation:
 
-export const proposeOwner = async ({ issue, triage, catalog }, deps) => ({
-  mode: 'shadow',
-  teamId: 'team-id',
-  candidateId: 'candidate-id',
-  confidence: 0.85,
-  evidenceRefs: [],
-})
-
-export const evaluateOwnerProposals = ({ cases, proposals, policy }) => ({
-  sampleSize: 100,
-  exactPersonAccuracy: 0.85,
-  teamAccuracy: 0.9,
-  disposition: 'display-approved',
-})
+```text
+proposalCorrectness :=
+  true   when processedBy is decided and account IDs match
+  false  when processedBy is decided and account IDs differ
+  null   when processedBy is pending, conflicted, or ineligible
 ```
 
-### Task 1: Enforce Jira assignee as primary owner
+Publish, with numerator, denominator, sample size, pending/conflict counts, and as-of cutoff:
 
-**Files:**
-- Create: `skills/customer-defect-triage/scripts/lib/primary-owner.mjs`
-- Test: `skills/customer-defect-triage/scripts/test/primary-owner.test.mjs`
-- Modify: `skills/customer-defect-triage/scripts/lib/issue-state.mjs`
+- `proposalAccuracy = correct accepted / correctness-decided accepted`;
+- `pendingCorrectnessCount`;
+- `acceptedProposalCoverage = accepted / proposal-applicable terminal decisions`;
+- `abstentionRate = human-review-required / proposal-applicable terminal decisions`;
+- `overrideRate = completed commands changing an accepted proposal / completed commands with an accepted proposal`;
+- `assignmentProcessorCoverage = completed logical assignment commands with decided processedBy / completed logical assignment commands`;
+- empirical correctness and the one-sided 95% lower precision bound by calibrated confidence band.
 
-**Interfaces:**
-- Produces: `primaryOwnerFromIssue(sourceRecord)`
-- Produces: `assertPrimaryOwnerInvariant(snapshot, sourceRecord)`
+A zero denominator is `null`, never 0%. Abstained, policy-exception, and human-selected/no-proposal cases do not enter correctness. Metrics are grouped by version bundle, provider/model, evaluation cohort, project, team, and confidence band; behaviorally different bundles are never pooled. Headline accuracy excludes incomplete runs.
 
-- [ ] **Step 1: Write failing owner-invariant tests**
+## Reviewed Offline Improvement Loop
 
-```js
-it('uses Jira assignee account ID as primary owner', () => {
-  const owner = primaryOwnerFromIssue(sourceRecord({ assignee: { accountId: 'acct-1', displayName: 'A' } }))
-  expect(owner).toEqual({ source: 'jira-assignee', accountId: 'acct-1', displayName: 'A' })
-})
+Stage 6 records immutable origin proposals, human selections/corrections, structured override reasons, Jira receipts, and latest Jira-derived outcomes. Stage 7 freezes review cutoffs and complete version cohorts. Only human-reviewed Stage 6/7 outcomes may enter a new offline dataset version used to propose deterministic-rule, prompt, ranking, confidence-transform, or threshold changes. Each change creates a new version bundle, repeats offline evaluation/calibration, and requires approval before rollout. Production never self-trains, changes rules/prompts automatically, or learns from unreviewed events.
 
-it('does not promote the proposed owner', () => {
-  const snapshot = reduceIssueState(STATE, ownerProposed({ candidateId: 'candidate-2' }))
-  expect(snapshot.primaryOwner.accountId).toBe('acct-1')
-})
+## Real Five-Project Historical Research and Freeze Workflow
+
+Checked-in historical-processor and frozen-evaluation fixtures are regression inputs only. They may test schemas, precedence, calibration math, and failure handling, but they cannot satisfy A1, A3, A4, E1, E2, the final Stage 4 gate, or Stage 5 entry. The blocking research/freeze workflow is read-only against Jira and writes only recursively sanitized evidence beneath this exact root:
+
+```text
+/Users/xuyin/.qa-skills/output/customer-defect-triage/gates/stage-4/real-owner-evaluation/
+├── corpus/corpus-manifest.json
+├── processor/raw-pre-roster-processor-evidence.jsonl
+├── adjudication/adjudication-manifest.json
+├── frozen/frozen-evaluation-manifest.json
+└── verification/result.json
 ```
 
-- [ ] **Step 2: Run and observe red**
-
-Run: `npx vitest run skills/customer-defect-triage/scripts/test/primary-owner.test.mjs skills/customer-defect-triage/scripts/test/issue-state.test.mjs`
-
-Expected: FAIL until the invariant is implemented.
-
-- [ ] **Step 3: Implement assignee-only normalization**
-
-Use account ID for equality and display name only for presentation. Unassigned Jira issues return `null` and set owner review required.
-
-- [ ] **Step 4: Run invariant tests**
-
-Run: `npx vitest run skills/customer-defect-triage/scripts/test/primary-owner.test.mjs skills/customer-defect-triage/scripts/test/issue-state.test.mjs`
-
-Expected: all tests pass.
-
-- [ ] **Step 5: Commit primary ownership**
+Run the following literal commands in order from repository root:
 
 ```bash
-git add skills/customer-defect-triage/scripts/lib/primary-owner.mjs skills/customer-defect-triage/scripts/lib/issue-state.mjs skills/customer-defect-triage/scripts/test
-git commit -m "feat(customer-defects): make Jira assignee primary owner"
+bash skills/customer-defect-triage/scripts/run.sh research-owner-history --live --read-only --projects BCFR,BCED,BCDA,BCVE,BCIN --jira-as-of "$(jq -r '.jiraAsOf' /Users/xuyin/.qa-skills/output/customer-defect-triage/gates/stage-1/eyeball/E1/reconciliation.json)" --source-manifest "/Users/xuyin/.qa-skills/output/customer-defect-triage/gates/stage-1/eyeball/E1/reconciliation.json" --output-dir "/Users/xuyin/.qa-skills/output/customer-defect-triage/gates/stage-4/real-owner-evaluation"
+bash skills/customer-defect-triage/scripts/run.sh review-owner-roster --candidate-universe skills/customer-defect-triage/config/qe-candidate-universe.json --roster-policy skills/customer-defect-triage/config/eligible-roster.json --corpus-manifest "/Users/xuyin/.qa-skills/output/customer-defect-triage/gates/stage-4/real-owner-evaluation/corpus/corpus-manifest.json" --processor-ledger "/Users/xuyin/.qa-skills/output/customer-defect-triage/gates/stage-4/real-owner-evaluation/processor/raw-pre-roster-processor-evidence.jsonl" --approved-by xuyin --output "/Users/xuyin/.qa-skills/output/customer-defect-triage/gates/stage-4/approvals/final-eligible-roster.json"
+bash skills/customer-defect-triage/scripts/run.sh adjudicate-owner-ground-truth --read-only --corpus-manifest "/Users/xuyin/.qa-skills/output/customer-defect-triage/gates/stage-4/real-owner-evaluation/corpus/corpus-manifest.json" --processor-ledger "/Users/xuyin/.qa-skills/output/customer-defect-triage/gates/stage-4/real-owner-evaluation/processor/raw-pre-roster-processor-evidence.jsonl" --roster-approval "/Users/xuyin/.qa-skills/output/customer-defect-triage/gates/stage-4/approvals/final-eligible-roster.json" --reviewer xuyin --output "/Users/xuyin/.qa-skills/output/customer-defect-triage/gates/stage-4/real-owner-evaluation/adjudication/adjudication-manifest.json"
+bash skills/customer-defect-triage/scripts/run.sh freeze-owner-evaluation --corpus-manifest "/Users/xuyin/.qa-skills/output/customer-defect-triage/gates/stage-4/real-owner-evaluation/corpus/corpus-manifest.json" --adjudication-manifest "/Users/xuyin/.qa-skills/output/customer-defect-triage/gates/stage-4/real-owner-evaluation/adjudication/adjudication-manifest.json" --roster-approval "/Users/xuyin/.qa-skills/output/customer-defect-triage/gates/stage-4/approvals/final-eligible-roster.json" --reviewer xuyin --output "/Users/xuyin/.qa-skills/output/customer-defect-triage/gates/stage-4/real-owner-evaluation/frozen/frozen-evaluation-manifest.json"
+bash skills/customer-defect-triage/scripts/run.sh verify-real-owner-evaluation --expected-projects BCFR,BCED,BCDA,BCVE,BCIN --corpus-manifest "/Users/xuyin/.qa-skills/output/customer-defect-triage/gates/stage-4/real-owner-evaluation/corpus/corpus-manifest.json" --processor-ledger "/Users/xuyin/.qa-skills/output/customer-defect-triage/gates/stage-4/real-owner-evaluation/processor/raw-pre-roster-processor-evidence.jsonl" --roster-approval "/Users/xuyin/.qa-skills/output/customer-defect-triage/gates/stage-4/approvals/final-eligible-roster.json" --adjudication-manifest "/Users/xuyin/.qa-skills/output/customer-defect-triage/gates/stage-4/real-owner-evaluation/adjudication/adjudication-manifest.json" --frozen-evaluation-manifest "/Users/xuyin/.qa-skills/output/customer-defect-triage/gates/stage-4/real-owner-evaluation/frozen/frozen-evaluation-manifest.json" --output-dir "/Users/xuyin/.qa-skills/output/customer-defect-triage/gates/stage-4/real-owner-evaluation/verification"
 ```
 
-### Task 2: Build and review the eligible-owner catalog
-
-**Files:**
-- Create: `skills/customer-defect-triage/config/owner-catalog.json`
-- Create: `skills/customer-defect-triage/scripts/lib/owner-catalog.mjs`
-- Test: `skills/customer-defect-triage/scripts/test/owner-catalog.test.mjs`
-- Modify: `skills/customer-defect-triage/scripts/cli.mjs`
-
-**Interfaces:**
-- Produces CLI: `import-owner-seed --source /Users/xuyin/Documents/Repository/quality-tool-suite/production/qanalyst/config/team_owner.yaml`
-- Produces CLI: `validate-owner-catalog`
-- Produces: `eligibleCandidates(catalog, { teamId, at })`
-
-- [ ] **Step 1: Write failing catalog tests**
-
-Catalog entries use this exact shape:
-
-```json
-{
-  "candidateId": "jira-account-id",
-  "displayName": "Person Name",
-  "teamId": "team-id",
-  "active": true,
-  "effectiveFrom": "2026-01-01",
-  "effectiveTo": null,
-  "domains": ["library-navigation"],
-  "repositories": ["web-dossier"],
-  "source": "legacy-team-owner-seed+human-review"
-}
-```
-
-Reject duplicate IDs, absent team IDs, empty domains, invalid effective ranges, and unresolved `unclassified` values.
-
-- [ ] **Step 2: Run and observe red**
-
-Run: `npx vitest run skills/customer-defect-triage/scripts/test/owner-catalog.test.mjs`
-
-Expected: FAIL because catalog logic is absent.
-
-- [ ] **Step 3: Implement seed import and strict validation**
-
-Import legacy names, features, repositories, email, and OOO data as a review artifact. The checked-in catalog is created only after a human assigns stable Jira account IDs and team IDs. Do not read the qanalyst repository at runtime.
-
-- [ ] **Step 4: Run validation and render review evidence**
-
-```bash
-npx vitest run skills/customer-defect-triage/scripts/test/owner-catalog.test.mjs
-bash skills/customer-defect-triage/scripts/run.sh validate-owner-catalog --output-dir "${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-4"
-```
-
-Expected: exit `0`, zero unresolved candidates.
-
-- [ ] **Step 5: Commit the reviewed catalog**
-
-```bash
-git add skills/customer-defect-triage/config/owner-catalog.json skills/customer-defect-triage/scripts/lib/owner-catalog.mjs skills/customer-defect-triage/scripts/test/owner-catalog.test.mjs skills/customer-defect-triage/scripts/cli.mjs
-git commit -m "feat(customer-defects): add reviewed owner candidate catalog"
-```
-
-### Task 3: Implement constrained team-first proposals
-
-**Files:**
-- Create: `skills/customer-defect-triage/scripts/lib/owner-prompt.mjs`
-- Create: `skills/customer-defect-triage/scripts/lib/owner-proposal.mjs`
-- Test: `skills/customer-defect-triage/scripts/test/owner-proposal.test.mjs`
-
-**Interfaces:**
-- Consumes: sanitized issue, consolidated triage, eligible catalog
-- Produces: `proposeOwner({ issue, triage, catalog }, deps)`
-
-- [ ] **Step 1: Write failing constraint tests**
-
-Test exact rejection of unknown candidate ID, inactive candidate, candidate outside proposed team, confidence outside `0..1`, and missing evidence references. Test confidence below `0.75` returning:
-
-```js
-{ mode: 'shadow', disposition: 'abstained', candidateId: null, confidence: 0.62 }
-```
-
-- [ ] **Step 2: Run and observe red**
-
-Run: `npx vitest run skills/customer-defect-triage/scripts/test/owner-proposal.test.mjs`
-
-Expected: FAIL because proposal logic is absent.
-
-- [ ] **Step 3: Implement candidate-constrained routing**
-
-The model receives only candidate IDs, team IDs, domain facts, and sanitized issue evidence. First select a team; then rank candidates within it. The validator—not the model—sets the final accepted/abstained disposition.
-
-- [ ] **Step 4: Run proposal tests**
-
-Run: `npx vitest run skills/customer-defect-triage/scripts/test/owner-proposal.test.mjs`
-
-Expected: all invalid-output and abstention cases pass.
-
-- [ ] **Step 5: Commit shadow proposal behavior**
-
-```bash
-git add skills/customer-defect-triage/scripts/lib/owner-prompt.mjs skills/customer-defect-triage/scripts/lib/owner-proposal.mjs skills/customer-defect-triage/scripts/test/owner-proposal.test.mjs
-git commit -m "feat(customer-defects): constrain proposed owner routing"
-```
-
-### Task 4: Build a frozen human-adjudicated dataset
-
-**Files:**
-- Create: `skills/customer-defect-triage/scripts/lib/owner-dataset.mjs`
-- Create: `skills/customer-defect-triage/scripts/test/fixtures/owner-evaluation-cases.json`
-- Test: `skills/customer-defect-triage/scripts/test/owner-dataset.test.mjs`
-- Modify: `skills/customer-defect-triage/scripts/cli.mjs`
-
-**Interfaces:**
-- Produces CLI: `build-owner-dataset --lookback-days 365 --minimum-cases 100`
-- Produces CLI example: `merge-owner-adjudications --input artifacts/customer-defect-triage/stage-4/owner-adjudications.json`
-- Produces: frozen cases with Jira closure-time assignee, assignee history, expected person/team, reviewer, and evidence refs
-
-- [ ] **Step 1: Write failing dataset-quality tests**
-
-Reject duplicate issue keys, missing reviewer, missing expected team/person, fewer than 100 cases, teams with fewer than 10 cases, or labels copied from a proposal.
-
-- [ ] **Step 2: Run and observe red**
-
-Run: `npx vitest run skills/customer-defect-triage/scripts/test/owner-dataset.test.mjs`
-
-Expected: FAIL because dataset validation is absent.
-
-- [ ] **Step 3: Implement extraction and adjudication merge**
-
-Historical extraction uses sanitized Stage 1 data and changelog. The generated review file includes the closure-time assignee as context, but a human must explicitly set the adjudicated expected person/team and evidence.
-
-- [ ] **Step 4: Validate the frozen dataset**
-
-Run: `npx vitest run skills/customer-defect-triage/scripts/test/owner-dataset.test.mjs`
-
-Expected: exit `0` against the frozen reviewed dataset.
-
-- [ ] **Step 5: Commit evaluation cases without customer text**
-
-```bash
-git add skills/customer-defect-triage/scripts/lib/owner-dataset.mjs skills/customer-defect-triage/scripts/test/fixtures/owner-evaluation-cases.json skills/customer-defect-triage/scripts/test/owner-dataset.test.mjs skills/customer-defect-triage/scripts/cli.mjs
-git commit -m "test(customer-defects): freeze owner evaluation dataset"
-```
-
-### Task 5: Calculate pass ratios and enforce rollout disposition
-
-**Files:**
-- Create: `skills/customer-defect-triage/config/owner-evaluation-policy.json`
-- Create: `skills/customer-defect-triage/scripts/lib/owner-evaluation.mjs`
-- Test: `skills/customer-defect-triage/scripts/test/owner-evaluation.test.mjs`
-- Modify: `skills/customer-defect-triage/scripts/cli.mjs`
-
-**Interfaces:**
-- Produces CLI: `evaluate-owners`
-- Produces: `owner-evaluation.json`, `owner-evaluation.md`, `owner-mismatches.md`
-
-- [ ] **Step 1: Write failing metric and disposition tests**
-
-Test threshold boundaries at 84.99/85 person accuracy, 89.99/90 team accuracy, 5/5.01 high-confidence error, 99/100 cases, and 9/10 per-team samples.
-
-- [ ] **Step 2: Run and observe red**
-
-Run: `npx vitest run skills/customer-defect-triage/scripts/test/owner-evaluation.test.mjs`
-
-Expected: FAIL because metrics are absent.
-
-- [ ] **Step 3: Implement immutable evaluation metrics**
-
-Report exact-person correctness, team correctness, current-assignee agreement, high-confidence error, invalid-output rejection, coverage, abstention, and breakdowns. Policy failure returns exit `0` with `shadow-retained`; malformed/incomplete evaluation returns nonzero.
-
-- [ ] **Step 4: Commit the Stage 4 candidate**
-
-```bash
-git add skills/customer-defect-triage
-git commit -m "feat(customer-defects): complete owner shadow evaluation gate"
-```
-
-- [ ] **Step 5: Run the complete shadow evaluation on the committed candidate**
-
-```bash
-npx vitest run skills/customer-defect-triage/scripts/test/primary-owner.test.mjs skills/customer-defect-triage/scripts/test/owner-catalog.test.mjs skills/customer-defect-triage/scripts/test/owner-proposal.test.mjs skills/customer-defect-triage/scripts/test/owner-dataset.test.mjs skills/customer-defect-triage/scripts/test/owner-evaluation.test.mjs
-bash skills/customer-defect-triage/scripts/run.sh evaluate-owners --cases skills/customer-defect-triage/scripts/test/fixtures/owner-evaluation-cases.json --output-dir "${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-4"
-```
-
-Expected: tests pass; evaluation is complete and declares one deterministic disposition.
-
-- [ ] **Step 6: Review mismatch evidence and write the gate**
-
-After human review of every high-confidence error and a stratified mismatch sample:
-
-```bash
-bash skills/customer-defect-triage/scripts/run.sh write-gate --stage 4 --automated A1,A2,A3,A4 --eyeball E1,E2 --decision green
-```
+The corpus manifest binds the exact five projects, Jira as-of cutoff inherited from the exact Stage 1 live reconciliation, exact candidate commit, source/redaction policies, issue/lifecycle-generation population, evidence hashes, and corpus hash. The raw ledger is append-only and records pre-roster evidence only. The roster approval binds all 12 candidate resolutions, the approved eligible subset and restrictions, reviewer, registry hash, roster version, and approval time. The adjudication manifest binds every included and excluded lifecycle generation, reason, reviewer, evidence hashes, disposition, and as-of cutoff. The frozen manifest binds those four upstream hashes, sampling/split/leakage decisions, reviewers, dataset version, and final content hash. Verification rejects raw Jira/customer text, missing lifecycle generations, post-cutoff evidence, pre-roster final reductions, unreviewed inclusion/exclusion, hash drift, fixture paths, and any Jira mutation attempt.
 
 ## Verification — Automated Checks (Blocking)
 
-| # | Check | Command | Pass criterion |
-|---|---|---|---|
-| A1 | Jira assignee remains primary owner | `npx vitest run skills/customer-defect-triage/scripts/test/primary-owner.test.mjs` | Exit 0 |
-| A2 | Catalog and proposal constraints | `npx vitest run skills/customer-defect-triage/scripts/test/owner-catalog.test.mjs skills/customer-defect-triage/scripts/test/owner-proposal.test.mjs` | Exit 0; invalid candidate rejection 100% |
-| A3 | Dataset quality | `npx vitest run skills/customer-defect-triage/scripts/test/owner-dataset.test.mjs` | Exit 0; >=100 cases and >=10/team |
-| A4 | Evaluation and disposition | `bash skills/customer-defect-triage/scripts/run.sh evaluate-owners --cases skills/customer-defect-triage/scripts/test/fixtures/owner-evaluation-cases.json --output-dir "${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-4"` | Exit 0; disposition is `display-approved` or `shadow-retained` |
+| Gate | Check | Literal command | Machine-checkable pass criterion | Evidence artifact |
+|---|---|---|---|---|
+| A1 | Real historical corpus, raw pre-roster evidence, roster binding, adjudication, and frozen-manifest verification | `bash skills/customer-defect-triage/scripts/run.sh verify-real-owner-evaluation --expected-projects BCFR,BCED,BCDA,BCVE,BCIN --corpus-manifest "/Users/xuyin/.qa-skills/output/customer-defect-triage/gates/stage-4/real-owner-evaluation/corpus/corpus-manifest.json" --processor-ledger "/Users/xuyin/.qa-skills/output/customer-defect-triage/gates/stage-4/real-owner-evaluation/processor/raw-pre-roster-processor-evidence.jsonl" --roster-approval "/Users/xuyin/.qa-skills/output/customer-defect-triage/gates/stage-4/approvals/final-eligible-roster.json" --adjudication-manifest "/Users/xuyin/.qa-skills/output/customer-defect-triage/gates/stage-4/real-owner-evaluation/adjudication/adjudication-manifest.json" --frozen-evaluation-manifest "/Users/xuyin/.qa-skills/output/customer-defect-triage/gates/stage-4/real-owner-evaluation/frozen/frozen-evaluation-manifest.json" --output-dir "/Users/xuyin/.qa-skills/output/customer-defect-triage/gates/stage-4/real-owner-evaluation/verification"` | Exit 0; `result.json.realFiveProjectCorpus === true`, `candidateUniverseCount === 12`, `rosterApproved === true`, `rosterHashMismatchCount === 0`, `preApprovalFinalReductionCount === 0`, `unreviewedGenerationCount === 0`, `hashMismatchCount === 0`, and `residualFindingCount === 0`. | `/Users/xuyin/.qa-skills/output/customer-defect-triage/gates/stage-4/real-owner-evaluation/verification/result.json` |
+| A2 | Eligible-only ranking, overlap state, decision reuse, and abstention | `mkdir -p "${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-4/automated/A2" && npx vitest run skills/customer-defect-triage/scripts/test/eligible-ranking.test.mjs skills/customer-defect-triage/scripts/test/proposal-decision.test.mjs --reporter=json --outputFile="${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-4/automated/A2/vitest.json" && bash skills/customer-defect-triage/scripts/run.sh verify-real-ranking-decisions --frozen-evaluation-manifest "/Users/xuyin/.qa-skills/output/customer-defect-triage/gates/stage-4/real-owner-evaluation/frozen/frozen-evaluation-manifest.json" --roster-approval "/Users/xuyin/.qa-skills/output/customer-defect-triage/gates/stage-4/approvals/final-eligible-roster.json" --output "${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-4/automated/A2/real-result.json"` | Exit 0; regression tests have zero failures and the real frozen decisions have no ranked ID outside the issue-eligible roster; non-roster output abstains; overlap is non-applicable; identical fingerprint+bundle reuses one decision. | `${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-4/automated/A2/vitest.json`; `${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-4/automated/A2/real-result.json` |
+| A3 | Held-out calibration, threshold/lower-bound gate, and cohort isolation on the real frozen manifest | `bash skills/customer-defect-triage/scripts/run.sh evaluate-proposals --dataset-manifest "/Users/xuyin/.qa-skills/output/customer-defect-triage/gates/stage-4/real-owner-evaluation/frozen/frozen-evaluation-manifest.json" --threshold 0.90 --minimum-lower-bound 0.85 --output-dir "${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-4/automated/A3"` | Exit 0; input is the hash-verified real frozen manifest; `result.json.rawScoresPresentedAsProbabilities === false`, every accepted row has confidence `>=0.90`, accepted-set one-sided 95% lower precision bound `>=0.85`, and `crossCohortPoolCount === 0`. | `${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-4/automated/A3/result.json` |
+| A4 | Real-dataset correctness, coverage, abstention, override, and processor metrics | `bash skills/customer-defect-triage/scripts/run.sh reconcile-proposal-metrics --evaluation "${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-4/automated/A3/result.json" --frozen-evaluation-manifest "/Users/xuyin/.qa-skills/output/customer-defect-triage/gates/stage-4/real-owner-evaluation/frozen/frozen-evaluation-manifest.json" --output-dir "${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-4/automated/A4"` | Exit 0; input hashes match the real frozen manifest; `result.json.metricMismatchCount === 0`, `zeroDenominatorRenderedNull === true`, and pending/conflict/sample-size/as-of fields exist for every reported cohort. | `${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-4/automated/A4/result.json` |
+| A5 | Exact budget regression plus real backfill reservations, version bundles, and attempt evidence | `bash skills/customer-defect-triage/scripts/run.sh verify-proposal-budgets --boundary-fixture skills/customer-defect-triage/scripts/test/fixtures/proposal-budget-boundaries.json --evaluation "${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-4/automated/A3/result.json" --frozen-evaluation-manifest "/Users/xuyin/.qa-skills/output/customer-defect-triage/gates/stage-4/real-owner-evaluation/frozen/frozen-evaluation-manifest.json" --output-dir "${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-4/automated/A5"` | Exit 0; fixture-only boundary cases pass as regression evidence; the real evaluation has isolated backfill counters, hash-bound version bundles, and `missingAttemptEvidenceCount === 0`; exact 12,000/2,000 token, 120/250-second, one-retry, 25/run, 100/day, and 2,000/month policies match the promoted bundle. | `${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-4/automated/A5/result.json` |
 
 ## Verification — Eyeball Checks
 
-| # | What to look at | How to get there | What good looks like | Evidence artifact |
+| Gate | What to inspect | Literal generation/review command | Human pass criterion | Exact evidence artifact |
 |---|---|---|---|---|
-| E1 | Owner pass-ratio report | Open Stage 4 `owner-evaluation.md` | Global and segmented metrics have denominators; Jira-assignee agreement is distinct from adjudicated correctness | `${QA_SKILLS_HOME}/output/customer-defect-triage/gates/stage-4/owner-evaluation.md` |
-| E2 | High-confidence mismatches | Open `owner-mismatches.md` | Every mismatch has evidence and a reviewed disposition; no prediction is used as its own label | `${QA_SKILLS_HOME}/output/customer-defect-triage/gates/stage-4/owner-mismatches.md` |
+| E1 | Real raw processor research, final eligible roster, post-approval `processedBy`, and frozen adjudications | `bash skills/customer-defect-triage/scripts/run.sh review-owner-ground-truth --corpus-manifest "/Users/xuyin/.qa-skills/output/customer-defect-triage/gates/stage-4/real-owner-evaluation/corpus/corpus-manifest.json" --processor-ledger "/Users/xuyin/.qa-skills/output/customer-defect-triage/gates/stage-4/real-owner-evaluation/processor/raw-pre-roster-processor-evidence.jsonl" --roster-approval "/Users/xuyin/.qa-skills/output/customer-defect-triage/gates/stage-4/approvals/final-eligible-roster.json" --adjudication-manifest "/Users/xuyin/.qa-skills/output/customer-defect-triage/gates/stage-4/real-owner-evaluation/adjudication/adjudication-manifest.json" --frozen-evaluation-manifest "/Users/xuyin/.qa-skills/output/customer-defect-triage/gates/stage-4/real-owner-evaluation/frozen/frozen-evaluation-manifest.json" --approved-by xuyin --output-dir "${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-4/eyeball/E1"` | Reviewer confirms exact Jira cutoff and five-project corpus, every lifecycle inclusion/exclusion, all 12 mappings/caveats, eligible subset/restrictions/roster version/hash, no final reduction predates approval, and evidence supports every decided processor. | `/Users/xuyin/.qa-skills/output/customer-defect-triage/gates/stage-4/real-owner-evaluation/frozen/frozen-evaluation-manifest.json`; `${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-4/eyeball/E1/ground-truth-review.md` |
+| E2 | Calibration, lower-bound, abstention/failure slices, metrics, and rollout disposition | `bash skills/customer-defect-triage/scripts/run.sh render-proposal-evaluation --evaluation "${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-4/automated/A3/result.json" --metrics "${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-4/automated/A4/result.json" --output-dir "${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-4/eyeball/E2"` | Reviewer confirms raw/calibrated separation, `0.90` and `0.85` gates, denominators/sample sizes, abstentions, pending/conflicts, cohort isolation, and the recorded shadow disposition. | `${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-4/eyeball/E2/proposal-evaluation.md` |
+
+Stage 5 remains next and is blocked until A1–A5 and E1–E2 are green on the promoted Stage 4 commit.
+
+The final Stage 4 gate must name the exact corpus, raw ledger, roster approval, adjudication manifest, frozen manifest, and verification result hashes. Its validator rejects fixture paths for those six required real inputs; fixture regression can never substitute for the historical research/freeze workflow.
 
 ## Coverage Map
 
-| Milestone claim | Proven by |
+| Decision | Stage 4 proof |
 |---|---|
-| Jira assignee is the main owner | A1 |
-| Proposed owners cannot escape the candidate catalog | A2 |
-| Pass ratio uses sufficient human-reviewed history | A3, E2 |
-| Rollout occurs only after measured thresholds | A4, E1 |
+| #677 researched universe, approved roster, and Jira-derived processor | A1, A4, E1 |
+| #679 explicit overlap non-applicability | A2, E2 |
+| #680 proposal/confidence/processor/correctness separation | A3, A4, E1, E2 |
+| #681 calibration threshold, lower bound, versioning, and exact budgets | A3, A5, E2 |
+| #685 abstention, metrics, cohorts, and reviewed offline improvement | A2–A5, E1, E2 |

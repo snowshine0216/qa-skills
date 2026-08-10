@@ -1,267 +1,142 @@
 # Customer Defect Triage — Gated Delivery Roadmap
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use `superpowers:subagent-driven-development` (recommended) or `superpowers:executing-plans` to implement one stage plan at a time. Do not start Stage N+1 until Stage N has a commit-bound `gate-result.json` whose `decision` is `green`.
+> **Canonical authority:** [Customer Defect Triage Page Design](../../superpowers/specs/2026-08-09-customer-defect-triage-page-design.md). If a historical stage note conflicts with that approved design, the canonical design and the active contracts in this roadmap win.
 
-**Goal:** Build a schedulable `customer-defect-triage` skill that fetches complete Jira evidence, consolidates human and automated comments, tracks customer-defect lifecycle state, evaluates proposed ownership safely, sends lifecycle-split Teams notifications, and synchronizes closed defects into a governed knowledge inventory.
+**Goal:** Deliver one table-first **Customer Defect Triage** service that finds the approved Jira customer-defect population, proposes only eligible QE assignees when evidence supports a calibrated recommendation, lets a recorded operator assign and comment through a reconciled Jira mutation, and explains daily movement, proposal quality, delivery, cost, and health.
 
-**Architecture:** Jira remains the source of truth for issue fields and the current assignee. The skill maintains an append-only operational event store and derives immutable issue snapshots, notification outbox entries, and closed-defect knowledge records. AI may extract evidence and propose an alternate owner, but deterministic reducers, human precedence rules, offline evaluation gates, and knowledge-admission validation control every externally visible decision.
-
-**Tech Stack:** Node.js 22+ ESM, native `fetch`, Vitest, Bash entrypoints, existing `lib/env.mjs`, `lib/output.mjs`, `lib/jira/client.mjs`, `lib/teams/client.mjs`, native `node:http`, Jira Cloud REST API v3, Jenkins scheduling, and `strategy-knowledge` ingestion.
+**Architecture:** Jira is authoritative for issue state, assignee, comments, changelog, and the reconstructed `processedBy`. Local state below `/Users/xuyin/.qa-skills/output/customer-defect-triage/` consists of append-only writer-owned evidence and rebuildable atomic projections. Model work crosses an orchestrator-managed spawn/resume boundary; production code does not invoke a hosted model API or shell out to an agent CLI.
 
 ## Status
 
-- Design package: **approved for staged execution; Stage 8 remains outline-only**
-- Implementation: **Stage 1 green and closed; Stage 2 ready but not started**
-- Integration branch: `codex/customer-defect-triage`
-- Stage 1 delivery: [PR #613](https://github.com/xuyin_mstr/qa-skills/pull/613), squashed as `af18544f411d77ad61a18bac9718065cbcda1e3b`
-- Detailed execution status: [PROGRESS.md](./PROGRESS.md)
-- Gate policy: **strictly sequential and fail closed**
+- Canonical design: **approved through Wayfinder #685**.
+- Stage 1 v1: **historically completed**, but its six-project/open-query contract is superseded and retained only as implementation history.
+- Revised Stage 1: **pending implementation and a fresh exact-`HEAD` green gate**.
+- Stages 2–4 and 6–7: **contract revised; implementation must proceed strictly in order**. Stage 5 remains unchanged.
+- Integration branch: `codex/customer-defect-triage`.
+- Detailed execution state and revision bookkeeping are maintained in [PROGRESS.md](./PROGRESS.md).
 
-## User Feedback Disposition
+## Strict Sequential Roadmap
 
-| # | User requirement | Binding design decision | Stage |
+| Stage | Active deliverable | Entry gate | Blocking exit evidence |
 |---|---|---|---|
-| 1 | Fetch the correct data | Fetch Jira fields, all comment pages, and changelog pages; resolve required custom fields by exact catalog name while keeping separate type-qualified JQL references; compare normalized output with live Jira and sanitized golden fixtures before any classifier is added. | [Stage 1](./stage-1-data-fidelity.md) |
-| 2 | Sync closed defects to knowledge inventory | Every transition into Jira's Done status category creates or updates an idempotent operational knowledge record. Evidence-qualified records additionally enter `strategy-knowledge` as drafts. | [Stage 5](./stage-5-closed-knowledge-sync.md) |
-| 3 | Use assignee as main owner; test proposed owner first | `jira.assignee` is always `primaryOwner`. `proposedOwner` is shadow-only until an offline, human-reviewed evaluation passes the rollout thresholds. It never automatically reassigns Jira in v1. | [Stage 4](./stage-4-owner-shadow-evaluation.md) |
-| 4 | Consolidate contradictory automated and human comments | Preserve every observation with author kind, time, environment, and evidence reference. Human observations cannot be erased by automated comments; disagreement produces an explicit conflict or environment-specific result. | [Stage 2](./stage-2-comment-consolidation.md) |
-| 5 | Run on a schedule | Expose one idempotent `run-once` command and configure Jenkins cron in `Asia/Shanghai`; concurrent runs fail safely through an execution lease. | [Stage 7](./stage-7-scheduling-pilot-cutover.md) |
-| 6 | Split unprocessed, processing, and closed notifications | Derive exactly one lifecycle partition per issue and create three independent outbox streams/cards. Closed notifications are transition-based and sent once per closure revision. | [Stage 3](./stage-3-lifecycle-notification-partitions.md), [Stage 6](./stage-6-teams-review-server.md) |
-| 7 | Reproduce unprocessed issues and investigate support follow-ups | Add a post-rollout stage that reacts to new support/human comments, reopens investigation when evidence changes, attempts safe reproduction for unprocessed issues, posts evidence-backed Jira progress comments, and emits investigation/progress notifications. Detailed behavior will be designed with the user after the core rollout. | Stage 8 — plan deferred |
+| 1 | Five-project, source-faithful Jira ingestion, migration/rebuild, and live reconciliation | None | Stage 1 A1–A5 and E1–E2 on exact `HEAD` |
+| 2 | Provenance-aware comment consolidation plus strict model spawn/result/resume evidence | Revised Stage 1 green | Stage 2 A1–A4, E1, and real outer-orchestrator E2 |
+| 3 | Lifecycle generations, four active summaries, recent-assignment overlay, journals, projections, and outboxes | Stage 2 green | Stage 3 A1–A5 and E1 |
+| 4 | Reviewed eligible roster, historical Jira-derived `processedBy`, calibrated eligible-only ranking, abstention, and evaluation | Stage 3 green | Stage 4 A1–A5 and E1–E2 over the real frozen five-project evidence |
+| 5 | Idempotent closed-defect knowledge synchronization | One-time full revised Stage 4 exact-`HEAD` entry preflight plus the recorded-predecessor checks below | Existing Stage 5 A1–A4 and E1–E2; [contract unchanged](./stage-5-closed-knowledge-sync.md) |
+| 6 | Unauthenticated table-first service, recorded-operator Jira workflow, responsive evidence, and channel delivery | Stage 5 green | Stage 6 A1–A6 and E1–E2 |
+| 7 | Hourly 24×7 orchestration, service supervision, completeness, retention, pilot, cutover, and rollback | Stage 6 green | Stage 7 A1–A5, E1, real shadow/canary/rollback evidence, and final cutover approval |
 
-## Execution Order
+No stage may start from the old Stage 1 v1 gate. A change to a promoted stage invalidates that stage's gate and every downstream gate.
 
-| Stage | Deliverable | Green-light dependency | Plan |
+### Active Stage 5 predecessor override
+
+Run this active entry command from repository root exactly once, immediately before the first Stage 5 task:
+
+```bash
+bash skills/customer-defect-triage/scripts/run.sh require-gate --stage 4 --exact-head --automated A1,A2,A3,A4,A5 --eyeball E1,E2 --record-predecessor "${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-5/preflight/stage-4-predecessor.json"
+```
+
+Expected: exit `0`, print that the full revised Stage 4 gate is green at exact `HEAD`, and atomically create the predecessor manifest. A pre-existing manifest, path substitution, missing input, dirty bound path, or hash mismatch fails closed.
+
+The predecessor manifest uses schema `customer-defect-triage/stage-5-predecessor/v1` and contains:
+
+- the exact Stage 4 gate commit, which is also Stage 5's initial Git base;
+- one entry for each Stage 1–4 `gate-result.json`, including its canonical path below the resolved gate root, SHA-256, exact commit, decision, approver, required automated/eyeball IDs, and prior-stage gate path/hash/commit (Stage 1 has no prior gate);
+- the complete evidence closure for every required ID: logical ID, canonical path, SHA-256, schema version, and all schema-declared references; and
+- repository-relative path, Git blob OID at the Stage 4 commit, and SHA-256 for the canonical specification, this README, and the Stage 1–4 contract documents.
+
+Closure traversal is deterministic. Starting with the exact Stage 1, 2, 3, and 4 gate paths, the recorder visits every required automated/eyeball ID and recursively visits every path/reference field declared by each artifact's versioned schema. References must be canonical real paths: repository contracts are relative paths with no symlink or `..`, and gate evidence is an absolute real path below the resolved customer-defect-triage gate root. Every referenced artifact must appear exactly once with its hash; an unregistered path-like field, cycle, duplicate logical ID, orphaned required ID, out-of-root path, symlink, or incomplete prior-stage link fails closed. The Stage 4 closure therefore necessarily includes the real corpus manifest, raw pre-roster processor ledger, roster approval, adjudication manifest, frozen evaluation manifest, and verification result; Stage 1–3 use the same rule rather than an inferred prose scan.
+
+The first Stage 5 commit must have the recorded Stage 4 commit as its direct first parent and carry these Git trailers, using the values emitted by the entry command:
+
+```text
+Customer-Defect-Triage-Stage-4-Gate: <40-character-commit>
+Customer-Defect-Triage-Stage-4-Preflight-SHA256: <64-character-manifest-sha256>
+```
+
+Immediately after creating that commit, and before Stage 5 Task 1 is complete or any later task starts, seal its exact object ID in gate-writer-owned storage:
+
+```bash
+bash skills/customer-defect-triage/scripts/run.sh seal-stage-entry --stage 5 --predecessor-file "${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-5/preflight/stage-4-predecessor.json" --anchor-commit HEAD --approved-by xuyin --seal-dir "${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/promotion-seals/stage-5"
+```
+
+Expected: exit `0` only when the anchor's direct first parent and trailers match the predecessor manifest and its committed diff leaves every bound Stage 1–4 contract path unchanged. The command writes one content-addressed `customer-defect-triage/stage-entry-seal/v1` record with `O_CREAT|O_EXCL`, flush-before-success semantics, and read-only gate-writer ownership. The record contains the exact Stage 4 gate commit and gate-result hash, predecessor-manifest path and SHA-256, exact Stage 5 anchor commit/tree OIDs, trailer values, approver, timestamp, and its own content hash. Its filename is that content hash. For a given stage and Stage 4 gate commit, zero or multiple seal records fail closed; deletion, overwrite, supersession, or a second seal is forbidden. Stage 5 implementation/runtime identities have no write permission to the seal directory. This protected append-only record—not the mutable branch path—fixes the independently expected Stage 5 anchor OID.
+
+Before every later Stage 5 task, after any Stage 5 commit has advanced `HEAD`, run:
+
+```bash
+bash skills/customer-defect-triage/scripts/run.sh require-gate --stage 4 --expected-predecessor-file "${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-5/preflight/stage-4-predecessor.json" --entry-seal-dir "${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/promotion-seals/stage-5" --require-anchor-ancestor-of HEAD --require-unchanged-upstream
+```
+
+Expected: the validator requires exactly one approved content-addressed seal for the manifest's Stage 4 commit, loads the expected Stage 5 anchor OID from that protected record, and verifies that exact commit object has the Stage 4 commit as its direct first parent and the matching trailers. Exit `0` is allowed only when the seal hash and fields revalidate, the manifest digest equals the sealed digest, the sealed anchor commit is a first-parent ancestor of current Stage 5 `HEAD`, all four gate links and evidence-closure entries revalidate, and every recorded contract/evidence path still exists at the same canonical path with the same bytes, blob OID where applicable, and hash. A missing/extra/changed seal, replaced manifest, amended anchor, rewritten first-parent ancestry, changed path/reference, missing artifact, dirty bound path, extra unregistered reference, or content/blob/hash drift fails closed and invalidates Stage 5 work until Stage 4 and downstream gates are regenerated in order.
+
+These two commands supersede the historical `require-gate --stage 4` command printed inside the byte-for-byte unchanged Stage 5 plan. The shorter historical command cannot authorize work. Exact-current-`HEAD` validation is an entry-only operation; later Stage 5 tasks validate the immutable recorded predecessor rather than requiring current Stage 5 `HEAD` to equal the Stage 4 commit.
+
+## Wayfinder #676–#685 Coverage Ledger
+
+| Issue | Binding decision | Owning stage(s) | Blocking gates |
 |---|---|---|---|
-| 1 | Complete, sanitized, source-faithful Jira ingestion | None | [Data fidelity](./stage-1-data-fidelity.md) |
-| 2 | Provenance-aware comment consolidation and triage evidence | Stage 1 green | [Comment consolidation](./stage-2-comment-consolidation.md) |
-| 3 | Durable lifecycle registry and three notification partitions | Stage 2 green | [Lifecycle and partitions](./stage-3-lifecycle-notification-partitions.md) |
-| 4 | Assignee-first ownership plus proposed-owner shadow evaluation | Stage 3 green | [Owner evaluation](./stage-4-owner-shadow-evaluation.md) |
-| 5 | Idempotent closed-defect knowledge synchronization | Stage 4 green | [Closed knowledge sync](./stage-5-closed-knowledge-sync.md) |
-| 6 | Teams delivery, audit dashboard, and authenticated review API | Stage 5 green | [Teams and server](./stage-6-teams-review-server.md) |
-| 7 | Scheduled shadow pilot, rollout decision, and controlled cutover | Stage 6 green | [Scheduling and cutover](./stage-7-scheduling-pilot-cutover.md) |
-| 8 | Support-follow-up investigation, safe reproduction, Jira progress comments, and investigation notifications | Stage 7 green | Detailed plan intentionally deferred pending design discussion |
+| [#676](https://github.com/xuyin_mstr/qa-skills/issues/676) | Stable Jira field IDs and normalized value shapes; broad JQL; exact escalation and untouched-unscheduled predicate after complete comment hydration | 1, 2 | Stage 1 A1, A2, A5, E1, E2; Stage 2 A1 |
+| [#677](https://github.com/xuyin_mstr/qa-skills/issues/677) | Research the named 12-person universe, approve a versioned eligible subset, and reconstruct processor truth from Jira evidence | 4 | Stage 4 A1, A4, E1 |
+| [#678](https://github.com/xuyin_mstr/qa-skills/issues/678) | Source scope is exactly `BCFR`, `BCED`, `BCDA`, `BCVE`, and `BCIN`; `BCEN` and `BHDE` are excluded | 1 | Stage 1 A1, A3, E1 |
+| [#679](https://github.com/xuyin_mstr/qa-skills/issues/679) | Escalated-plus-unscheduled overlap is an active Escalated policy exception with no ordinary proposal/action; proposal states remain explicit | 3, 4, 6 | Stage 3 A2, A3; Stage 4 A2; Stage 6 A1, E1 |
+| [#680](https://github.com/xuyin_mstr/qa-skills/issues/680) | Keep `proposedQePOC`, calibrated `proposalConfidence`, Jira-derived `processedBy`, and account-ID correctness separate | 4, 6, 7 | Stage 4 A3, A4, E1, E2; Stage 6 A1, A4; Stage 7 A3, A5 |
+| [#681](https://github.com/xuyin_mstr/qa-skills/issues/681) | Orchestrator-only model execution; immutable version bundles; 0.90 acceptance with a 0.85 one-sided lower bound; exact retry/time/token/period budgets | 2, 4, 7 | Stage 2 A2–A4; Stage 4 A3, A5, E1; Stage 7 A1, A3 |
+| [#682](https://github.com/xuyin_mstr/qa-skills/issues/682) | Unauthenticated internal HTTP on `0.0.0.0:4319`, honest recorded-operator attribution, and host-local persistence | 6, 7 | Stage 6 A2, A3, A5, E1, E2; Stage 7 A1, A4, A5 |
+| [#683](https://github.com/xuyin_mstr/qa-skills/issues/683) | One table-first page, same-origin assign/comment and repair workflows, durable reconciliation, recent rows, and responsive behavior | 3, 6 | Stage 3 A3; Stage 6 A1–A5, E1 |
+| [#684](https://github.com/xuyin_mstr/qa-skills/issues/684) | Lifecycle-based 14-day no-progress state, hourly material Teams deltas, and daily 18:00 Asia/Shanghai Teams+Feishu summary | 3, 6, 7 | Stage 3 A1, A4; Stage 6 A6; Stage 7 A1, A2 |
+| [#685](https://github.com/xuyin_mstr/qa-skills/issues/685) | Independently written linked evidence streams, versioning, receipts, metrics, completeness, redaction, retention, and offline improvement | 1, 2, 3, 4, 6, 7 | Stage 1 A4, A5; Stage 2 A4 and real E2; Stage 3 A5; Stage 4 A1, A3–A5, E1–E2; Stage 6 A1, A3, A4, A6; Stage 7 A3–A5 plus real rollout evidence/E1. Unchanged Stage 5 contributes legacy knowledge provenance and redaction only; its existing gate is not blocking proof of the expanded #685 observability contract. |
 
-## Stage 8 — Follow-up Reproduction and Investigation (Outline Only)
+## Shared Stage-Gate Contract
 
-Stage 8 extends the stable Stage 1–7 system after production rollout. Its detailed plan is intentionally not written yet.
-
-The future design discussion will cover:
-
-- Detect a new human/support comment and determine whether it changes reproduction, information, ownership, or investigation state.
-- For an unprocessed issue, attempt reproduction when the available environment, version, objects, data, and authorization make that safe.
-- Continue investigation from the newest evidence without discarding earlier human or automated observations.
-- Post a Jira comment only when there is concrete progress, a reproducible result, a confirmed blocker, or a precise information request.
-- Notify Teams when investigation starts, reproduction succeeds or fails with evidence, progress is posted, the investigation becomes blocked, or human follow-up is required.
-- Prevent comment/notification loops when the skill observes its own Jira comment.
-- Require explicit safety boundaries for customer environments, credentials, destructive reproduction steps, and rate limits.
-
-Stage 8 must not weaken the existing rule that human evidence cannot be erased by automation. Its eventual entry gate is Stage 7 green.
-
-## Strict Stage-Gate Protocol
-
-Each stage writes an evidence directory under:
+Each stage writes evidence under:
 
 ```text
 ${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-N/
 ```
 
-The last task in every stage writes `gate-result.json` with this stable shape:
+The final `gate-result.json` is fail-closed and records the stage, decision, evaluation time, exact 40-character commit, required automated and eyeball evidence IDs, and human approver. Missing, malformed, stale-commit, incomplete, red, blocked, or unapproved evidence blocks the next stage. For the revised Stage 1, `HEAD` must exactly equal the commit named by fresh A1–A5 evidence and E1–E2 approvals; the former v1 gate cannot be grandfathered or accepted as an ancestor.
 
-```json
-{
-  "schemaVersion": 1,
-  "stage": 1,
-  "decision": "green",
-  "evaluatedAt": "2026-08-03T00:00:00.000Z",
-  "commit": "40-character-git-sha",
-  "automatedChecks": [
-    { "id": "A1", "status": "pass", "evidence": "automated/A1.txt" }
-  ],
-  "eyeballChecks": [
-    { "id": "E1", "status": "approved", "evidence": "eyeball/E1.md" }
-  ],
-  "approvedBy": "human-reviewer-account"
-}
-```
+Stage code is committed before final evidence capture. Every projection/report records the journal high-water marks and version bundle used to produce it. An incomplete run cannot replace the last-known-good projection or enter headline accuracy/calibration metrics.
 
-Rules:
+## Binding Cross-Stage Contracts
 
-1. `red`, `blocked`, missing, malformed, stale-commit, or unapproved gate results all block the next stage.
-2. The gate result must name the exact commit being promoted.
-3. Automated evidence is captured before human review.
-4. Human approval is recorded only after the plan's eyeball artifacts have been inspected.
-5. A later change to a green stage invalidates its gate and every downstream gate.
-6. Each stage closes through the repository's `stage-done` workflow.
-7. Stage code is committed before final verification; `write-gate` captures `HEAD` and refuses relevant uncommitted changes, so evidence and approval name the tested commit.
+### Source and lifecycle
 
-The reusable preflight command introduced in Stage 1 is:
+- The source predicate and normalized Jira shapes are owned by Stage 1 and versioned. Status logic uses `status.statusCategory.key`, identity uses Jira account ID, and the unscheduled branch fails closed without an approved active support-account allowlist.
+- Stage 3 derives continuous `lifecycleGeneration` intervals and `lastMeaningfulProgressAt`; scheduler fetches, cosmetic updates, notification delivery, and unchanged model reruns never reset the 14-day clock.
+- The active strip contains exactly **Escalated**, **Unscheduled · AI proposed**, **Unscheduled · Needs human review**, and **No progress ≥14 days**. The last summary is cross-cutting.
 
-```bash
-bash skills/customer-defect-triage/scripts/run.sh require-gate --stage 1
-```
+### Proposal and outcome accuracy
 
-It exits `0` only when the preceding gate exists, is green, names `HEAD` or an ancestor explicitly accepted by the stage plan, and includes all required evidence IDs.
+- Stage 4 freezes human-reviewed historical customer-defect evidence and derives `processedBy` from Jira under a versioned reducer. The sparse historical `QA Owner` field is not ground truth.
+- Ranking considers only account IDs in the final approved issue-eligible roster and uses sanitized issue/domain/similar-case evidence. Raw ranking scores are not probabilities; acceptance uses calibrated confidence plus the statistical lower-bound gate.
+- Abstentions, pending/conflicting processor outcomes, coverage, overrides, sample sizes, and version cohorts remain visible. Reviewed Stage 6/7 outcomes may improve later offline prompt/rule/calibration versions; production never self-trains online.
 
-## Binding Domain Model
+### Service, mutation, and delivery
 
-### Source ownership
+- Stage 6 serves a routable unauthenticated page. **Recorded operator** is a constrained self-selected label, not authentication, authorization, assignee eligibility, or `processedBy` evidence.
+- Jira assignment and structured comment are separate writes behind a durable per-issue command, lease/fence, reread reconciliation, at-most-once comment marker, and explicit terminal-partial recovery workflow.
+- Hourly Teams cards contain only material deltas. Teams and Feishu independently deliver the daily `00:00–18:00` Asia/Shanghai story every calendar day and record per-action inclusion receipts; missed and post-18:00 actions carry forward until that channel succeeds.
 
-```js
-const ownership = {
-  primaryOwner: issue.fields.assignee,
-  proposedOwner: null,
-  proposedOwnerMode: 'disabled', // disabled | shadow | display-approved
-}
-```
+### Evidence, privacy, and retention
 
-- Jira assignee is the primary owner shown in every operational view.
-- Proposed owner is a separate recommendation with confidence and evidence.
-- Proposed owner never overwrites `primaryOwner`.
-- Jira assignment mutation is outside v1 scope.
+- `trace.jsonl`, `cost_events.jsonl`, writer-owned domain journals, immutable run reports, mutation receipts, and delivery receipts are linked but independently written. No stream proves its own completeness.
+- Allowlist-first recursive redaction happens before persistence. Observability exports exclude raw Jira/customer text, ServiceNow case identifiers, credentials, headers/cookies/query secrets, and model reasoning.
+- Detailed sanitized trace/cost/prompt/output artifacts retain for 90 days; proposal/outcome/override/processor/Jira evidence retains for 400 days after lifecycle closure; aggregate/version/calibration/deletion records retain for 24 months; unresolved evidence is held until resolved.
 
-### Comment evidence
+## Global Delivery Constraints
 
-```js
-const observation = {
-  id: 'BCDA-10880:comment:12345:reproduction:0',
-  issueKey: 'BCDA-10880',
-  sourceType: 'jira-comment',
-  authorKind: 'human', // human | automation | integration | unknown
-  authorAccountId: 'opaque-account-id',
-  createdAt: '2026-08-01T10:20:30.000Z',
-  environment: 'customer | qa | local | unknown',
-  outcome: 'confirmed',
-  evidenceRef: { commentId: '12345' },
-  sanitizedTextHash: 'sha256-hex'
-}
-```
-
-Comments are processed chronologically and never flattened into a lossy latest-comment value. The reducer applies these rules:
-
-1. A human-confirmed reproduction remains a confirmed observation even if automation later cannot access the environment.
-2. Automated `not_reproduced` cannot negate human `confirmed`; the derived state becomes `conflicting` or `environment_specific` according to environment evidence.
-3. Automated `environment_blocked` records a blocker, not a negative reproduction.
-4. A later human correction supersedes an earlier human conclusion only in derived state; both observations remain in history.
-5. Integration-authored comments are not assumed to be human unless their external provenance identifies a human author.
-
-### Lifecycle partitions
-
-Every current issue belongs to exactly one notification partition:
-
-| Partition | Exact rule | Notification behavior |
-|---|---|---|
-| `unprocessed` | Jira is not Done and the current Jira revision lacks a completed consolidation/triage decision | New or materially changed items only |
-| `processing` | Jira is not Done and the current revision has completed consolidation/triage | New entry or material state change only |
-| `closed` | Jira `status.statusCategory.key === "done"` | Once per distinct closure revision; reopening permits a later new closure event |
-
-The initial historical backfill populates state and knowledge without flooding Teams. Backfill closure notifications require the explicit `--notify-backfill-closed` flag.
-
-### Material notification changes
-
-Notification fingerprints include only:
-
-- lifecycle partition
-- Jira status and resolution
-- priority
-- primary assignee account ID
-- reproduction and information states
-- ownership-review state
-- closure revision
-
-Cosmetic summary edits, comment formatting, fetch timestamps, or a repeated scheduler run do not generate notification events.
-
-### Source synchronization
-
-An open-only query is insufficient because it cannot observe closure. Every scheduled run therefore combines:
-
-1. Current open issues in the customer-defect release scope.
-2. Customer defects updated since the saved watermark minus a two-hour overlap, including Done issues.
-3. Direct refresh of every previously tracked non-closed issue key.
-
-The overlap prevents timestamp-boundary loss; content-addressed events remove repeated results. The cursor advances after source records and domain events are durable, not after Teams delivery, because delivery has its own outbox.
-
-### Knowledge synchronization
-
-All closed defects enter the operational inventory. Reusable strategy knowledge has a stronger gate:
-
-| Layer | Admission | Purpose |
-|---|---|---|
-| Closed-defect operational inventory | Every sanitized closure transition | Complete audit/history and later reprocessing |
-| `strategy-knowledge` raw inventory | Every validated closed record | Searchable source material with provenance |
-| `strategy-knowledge` draft article | Confirmed root cause, stable workaround/fix, reusable ownership fact, or verified reproduction lesson | Reusable future QA reasoning |
-| Reviewed knowledge | Existing human promotion workflow | Trusted knowledge source |
-
-Reopened issues mark the prior closure record `supersededByReopen`; they do not delete history.
-
-## Proposed-Owner Evaluation Gate
-
-Proposed ownership remains shadow-only until the Stage 4 evaluation satisfies every condition:
-
-- At least 100 closed or human-adjudicated historical customer defects.
-- At least 10 reviewed samples for every team included in the rollout report.
-- At least 85% exact-person correctness against human-adjudicated ground truth.
-- At least 90% correct owning-team classification.
-- No more than 5% high-confidence incorrect person recommendations.
-- 100% rejection of names outside the active eligible-owner catalog.
-- Results reported separately by team, project, confidence band, and abstention.
-
-Agreement with the current Jira assignee is reported but is not treated as perfect ground truth; mismatches require human adjudication. Failure keeps the feature in shadow mode and does not block the rest of the skill from using Jira assignee as primary owner.
-
-## Security and Privacy Boundary
-
-- Redact credential blocks, passwords, tokens, cookies, authorization headers, signed URL parameters, and connection strings before persistence or LLM use.
-- Never store unsanitized Jira descriptions or comment bodies outside Jira.
-- Never accept a Teams webhook as a positional CLI argument.
-- Load credentials only through `lib/env.mjs`.
-- Bind the review server to `127.0.0.1` by default.
-- Require bearer authentication for every mutation endpoint.
-- Store Jira account IDs for identity; display names are presentation fields.
-
-## Decisions Likely to Change
-
-| Decision | Chosen | Alternative | Reversal cost |
-|---|---|---|---|
-| Operational state | Append-only event files plus atomic projections under `QA_SKILLS_HOME` | Reuse qanalyst database | Medium; a functional store interface isolates migration |
-| Scheduled model runtime | OpenAI-compatible structured endpoint configured through environment | Agent-only/manual consolidation or qanalyst runtime coupling | Medium; `model-client.mjs` isolates the provider |
-| Primary owner | Jira assignee | AI-proposed individual | Low; enforced as a presentation/domain invariant |
-| Proposed-owner threshold | 85% person, 90% team, 100+ reviewed cases | Immediate rollout or raw assignee agreement | Low; thresholds live in versioned evaluation policy |
-| Comment conflict policy | Preserve observations; human evidence cannot be negated by automation | Latest comment wins | High; downstream state and knowledge depend on provenance |
-| Closure knowledge | Sync all closures operationally; promote only evidence-qualified lessons | Drop incomplete closures or auto-promote everything | Medium |
-| Notification topology | Three logical streams with independently configurable Teams endpoints | One mixed daily card | Medium |
-| Scheduler | Jenkins cron, one idempotent `run-once` | GitHub Actions or in-process timer | Low |
-
-## Global Constraints
-
-- TDD is mandatory: failing test, observed red, minimal implementation, observed green, refactor.
-- Functions are pure by default; Jira, filesystem, Teams, clock, and model calls stay at explicit I/O edges.
-- Do not mutate function inputs or use shared mutable module state.
-- Modules target fewer than 200 lines; functions remain below 50 lines.
-- Use native `fetch`; do not add Axios.
-- Reuse `lib/env.mjs`, `lib/output.mjs`, `lib/jira/client.mjs`, and `lib/teams/client.mjs`.
-- Use Jenkins for scheduled execution; do not add GitHub Actions.
-- Never commit secrets, live Jira payloads, or unsanitized customer content.
-- Preserve unrelated user changes in the qanalyst repository; the selected architecture does not require modifying qanalyst.
+- TDD is mandatory when the task-level implementation plans are written: observe red, implement the minimum, then observe green.
+- Pure reducers are separated from Jira, filesystem, model-dispatch, notification, and clock boundaries.
+- Use native `fetch` and the repository's shared env/output/Jira/Teams/Feishu libraries; do not duplicate clients or pass secrets as CLI arguments.
+- Jenkins is the scheduler; `launchd` supervises `serve`. Do not add GitHub Actions or an in-process timer.
+- Do not auto-merge protected branches, persist live unsanitized Jira payloads, invent missing token/cost values, or silently pool behaviorally different version bundles.
 
 ## Out of Scope
 
-- Automatically changing Jira assignees.
-- Treating Gamma AI or any automated commenter as authoritative by default.
-- Replacing Jira as the issue source of truth.
-- Fine-tuning a custom ownership model.
-- Multi-replica or multi-region server hosting.
-- Disabling the qanalyst notifier before Stage 7 cutover approval.
-- Writing knowledge directly to reviewed status.
-
-## Core Rollout Completion Criteria
-
-The Stage 1–7 core rollout is complete only when:
-
-1. Stages 1–7 all have green gate records tied to promoted commits.
-2. Two consecutive scheduled shadow runs complete without duplicate outbox entries or missing changed issues.
-3. The proposed-owner evaluation has a recorded disposition: `display-approved` or `shadow-retained`.
-4. Closed defects create idempotent inventory records and qualified knowledge drafts.
-5. The three Teams streams pass dry-run rendering and controlled live delivery.
-6. Production cutover records who approved disabling the legacy notifier and how to roll back.
-
-Stage 8 is a separately designed post-rollout extension and is not required to declare the Stage 1–7 core notifier operational.
+- `BCEN`, `BHDE`, a separate issue workspace/modal, a Teams tab, wildcard CORS, application authentication, TLS termination, and source-IP allowlisting.
+- Assigning outside the approved eligible roster, automatic assignment below the confidence gate, or treating display-name equality as identity.
+- Online learning, automatic prompt/rule changes from unreviewed events, multi-replica hosting, or replacing Jira as source of truth.
+- Stage 8 remains a separately designed post-rollout idea and is not part of the approved Stage 1–7 rollout contract.

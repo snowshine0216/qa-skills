@@ -1,3 +1,17 @@
+## [0.16.42.2] - 2026-08-10
+
+### Added
+
+- **Exact five-project source fidelity.** Customer-defect triage now hydrates complete Jira search, comment, and changelog evidence for BCFR, BCED, BCDA, BCVE, and BCIN into sanitized, atomically rebuilt source-record v2 projections.
+
+### Changed
+
+- **Approved support identity.** Source eligibility recognizes the separately approved Jira Integration account while retaining the deferred Case Status candidate mapping as fail-closed evidence.
+
+### Fixed
+
+- **Exact-commit Stage 1 closure.** Reconciliation, approvals, rebuild generations, and automated reports are bound to one reviewed commit and reject missing field mappings, stale artifacts, unsafe generation references, or divergent replay state.
+
 ## [0.16.42.1] - 2026-08-09
 
 ### Added

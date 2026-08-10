@@ -1,25 +1,32 @@
 {
+  "sourcePolicyVersion": "customer-defect-source-v2",
+  "redactionProfileVersion": "customer-defect-redaction-v2",
   "issueType": "Defect",
-  "projects": [
-    "BI-Framework CTC",
-    "BI-Engine CTC",
-    "BI-Modeling Editors CTC",
-    "BI-Dashboards CTC",
-    "BI-Visualizations CTC",
-    "BI-Integrations CTC"
-  ],
+  "projects": ["BCFR", "BCED", "BCDA", "BCVE", "BCIN"],
   "requiredFields": {
     "affectedCustomers": {
       "catalogName": "Affected Customers",
-      "jqlName": "affected customers[paragraph]"
+      "fieldId": "customfield_10355",
+      "jqlName": "cf[10355]"
     },
     "latestStatus": {
       "catalogName": "Latest Status",
-      "jqlName": "Latest Status[Paragraph]"
+      "fieldId": "customfield_10050",
+      "jqlName": "cf[10050]"
     },
     "release": {
       "catalogName": "Release",
-      "jqlName": "Release[Version Picker (single version)]"
+      "fieldId": "customfield_10422",
+      "jqlName": "cf[10422]"
+    },
+    "executiveEscalation": {
+      "catalogName": "Executive Escalation",
+      "fieldId": "customfield_10126",
+      "jqlName": "cf[10126]"
+    },
+    "caseStatusCandidate": {
+      "catalogName": "Case Status",
+      "fieldId": "customfield_10128"
     }
   },
   "unscheduledRelease": "Unscheduled"

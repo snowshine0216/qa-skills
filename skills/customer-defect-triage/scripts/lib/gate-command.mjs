@@ -1,15 +1,9 @@
 import { dirname, join } from 'node:path'
 import { buildSkillRunPath } from '../../../../lib/output.mjs'
 import { validateGateResult } from './gate.mjs'
-
-const STAGE_EVIDENCE = Object.freeze({
-  1: Object.freeze(['A1', 'A2', 'A3', 'A4', 'E1']),
-})
-
-const optionValue = (args, name) => {
-  const index = args.indexOf(name)
-  return index >= 0 ? args[index + 1] : null
-}
+import { validateEvidenceGroups, stageGateContract } from './gate-contracts.mjs'
+import { optionValue } from './cli-options.mjs'
+import { stage1EvidencePath, validateStage1Evidence } from './stage1-evidence.mjs'
 
 export const stageFromArgs = (args) => {
   const value = Number(optionValue(args, '--stage'))
@@ -26,6 +20,9 @@ const findCheck = (document, id) => [
   ...(document.automatedChecks ?? []),
   ...(document.eyeballChecks ?? []),
 ].find((check) => check.id === id)
+
+const checkIds = (document, group) =>
+  (Array.isArray(document[group]) ? document[group] : []).map(({ id }) => id)
 
 const requirePersistedEvidence = async (stage, gateFile, document, ids, readText) => {
   for (const id of ids) {
@@ -45,13 +42,32 @@ const requirePersistedEvidence = async (stage, gateFile, document, ids, readText
 }
 
 export async function requireGate(stage, deps) {
-  const requiredEvidence = STAGE_EVIDENCE[stage]
-  if (!requiredEvidence) throw new Error(`Stage ${stage} has no registered evidence contract`)
+  const contract = stageGateContract(stage)
+  if (!contract) throw new Error(`Stage ${stage} has no registered evidence contract`)
+  const requiredEvidence = [...contract.automated, ...contract.eyeball]
   const file = gatePath(deps.home(), stage)
   const document = await deps.readJson(file)
   const validated = validateGateResult(document, stage, requiredEvidence)
+  validateEvidenceGroups(
+    stage,
+    checkIds(document, 'automatedChecks'),
+    checkIds(document, 'eyeballChecks')
+  )
   if (validated.commit !== deps.currentCommit()) {
     throw new Error(`Stage ${stage} gate does not name current HEAD`)
+  }
+  if (stage === 1) {
+    for (const id of requiredEvidence) {
+      if (findCheck(document, id)?.evidence !== stage1EvidencePath(id)) {
+        throw new Error(`Stage 1 gate evidence path is invalid: ${stage1EvidencePath(id)}`)
+      }
+    }
+    const closure = await (deps.validateEvidenceClosure ?? validateStage1Evidence)(dirname(file), validated.commit)
+    if (JSON.stringify(document.artifactHashes) !== JSON.stringify(closure.artifactHashes) ||
+      JSON.stringify(document.evidenceBindings) !== JSON.stringify(closure.bindings)) {
+      throw new Error('Stage 1 gate artifact hashes are missing, extra, or drifted')
+    }
+    return validated
   }
   await requirePersistedEvidence(stage, file, validated, requiredEvidence, deps.readText)
   return validated
@@ -67,10 +83,14 @@ export const writeGateOptions = (args, home) => {
   const decision = optionValue(args, '--decision')
   const approvedBy = optionValue(args, '--approved-by')
   const selected = [...automatedIds, ...eyeballIds]
-  const expected = STAGE_EVIDENCE[stage] ?? []
-  const hasExactEvidence = selected.length === expected.length &&
-    expected.every((id) => selected.includes(id))
-  if (!stage || decision !== 'green' || !approvedBy || !hasExactEvidence) {
+  try {
+    validateEvidenceGroups(stage, automatedIds, eyeballIds)
+  } catch (error) {
+    throw Object.assign(new Error(
+      'write-gate requires the registered evidence, --decision green, and --approved-by <name>'
+    ), { type: 'USAGE_ERROR', cause: error })
+  }
+  if (!stage || decision !== 'green' || !approvedBy || selected.length === 0) {
     throw Object.assign(new Error(
       'write-gate requires the registered evidence, --decision green, and --approved-by <name>'
     ), { type: 'USAGE_ERROR' })

@@ -1,8 +1,14 @@
 {
-  "fieldIds": {
-    "affectedCustomers": "customfield_1",
-    "latestStatus": "customfield_2",
-    "release": "customfield_3"
+  "policy": {
+    "sourcePolicyVersion": "customer-defect-source-v2",
+    "redactionProfileVersion": "customer-defect-redaction-v2"
+  },
+  "catalog": {
+    "affectedCustomers": { "fieldId": "customfield_1", "catalogName": "Affected Customers" },
+    "latestStatus": { "fieldId": "customfield_2", "catalogName": "Latest Status" },
+    "release": { "fieldId": "customfield_3", "catalogName": "Release" },
+    "executiveEscalation": { "fieldId": "customfield_5", "catalogName": "Executive Escalation" },
+    "caseStatusCandidate": { "fieldId": "customfield_4", "catalogName": "Case Status" }
   },
   "issues": [
     {
@@ -36,7 +42,9 @@
           "issuetype": { "id": "20", "name": "Defect" },
           "customfield_1": "Synthetic Customer - CS100",
           "customfield_2": "Waiting for safe logs",
-          "customfield_3": { "id": "30", "name": "Unscheduled" }
+          "customfield_3": { "id": "30", "name": "Unscheduled" },
+          "customfield_4": { "id": "case-1", "value": "Investigating" },
+          "customfield_5": { "value": "No" }
         }
       },
       "comments": [],

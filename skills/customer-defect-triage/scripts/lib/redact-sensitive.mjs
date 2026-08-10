@@ -97,7 +97,41 @@ const redactValue = (value, path) => {
   return { value, findings: [] }
 }
 
-export const redactRecord = (record) => {
-  const result = redactValue(record, '$')
-  return { record: result.value, findings: result.findings }
+const normalizedPath = (path) => path.replace(/\[\d+\]/g, '')
+
+const allowedPath = (path, allowedPaths) => {
+  const normalized = normalizedPath(path).replace(/^\$\./, '')
+  return allowedPaths.some((allowed) =>
+    normalized === allowed || normalized.startsWith(`${allowed}.`) || allowed.startsWith(`${normalized}.`))
+}
+
+const redactAllowlistedValue = (value, path, allowedPaths) => {
+  if (Array.isArray(value)) {
+    const results = value.map((item, index) => redactAllowlistedValue(item, `${path}[${index}]`, allowedPaths))
+    return { value: results.map((result) => result.value), findings: results.flatMap((result) => result.findings) }
+  }
+  if (value && typeof value === 'object') {
+    const results = Object.entries(value).map(([key, item]) => {
+      const itemPath = `${path}.${key}`
+      const result = allowedPath(itemPath, allowedPaths)
+        ? redactAllowlistedValue(item, itemPath, allowedPaths)
+        : { value: undefined, findings: [{ type: 'disallowed-field', path: itemPath }] }
+      return [key, result]
+    })
+    return {
+      value: Object.fromEntries(results.flatMap(([key, result]) => result.value === undefined ? [] : [[key, result.value]])),
+      findings: results.flatMap(([, result]) => result.findings),
+    }
+  }
+  return redactValue(value, path)
+}
+
+export const redactRecord = (record, options = {}) => {
+  const result = options.allowedPaths
+    ? redactAllowlistedValue(record, '$', options.allowedPaths)
+    : redactValue(record, '$')
+  const quarantine = result.findings.length > 0
+    ? { required: true, findingCount: result.findings.length }
+    : { required: false, findingCount: 0 }
+  return { record: result.value, findings: result.findings, quarantine }
 }

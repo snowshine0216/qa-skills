@@ -1,72 +1,51 @@
 # Customer Defect Triage Progress
 
-Updated: 2026-08-03
+Updated: 2026-08-09
 
 ## Current position
 
 - Integration branch: `codex/customer-defect-triage`
-- Just closed: [Stage 1 — Data Fidelity](./stage-1-data-fidelity.md)
-- Next plan: [Stage 2 — Comment Consolidation](./stage-2-comment-consolidation.md)
-- Stage 1 gate: **green**, approved by `xuyin`, tied to integration commit `af18544f411d77ad61a18bac9718065cbcda1e3b`
-- Stage 2 entry: **ready**; no Stage 2 implementation has started
+- Current mode: roadmap documentation is revised, independently approved, and fully verified; revised implementation has **not** started.
+- Task 1 roadmap commits: `f2eff748` (revision), `b96f2686` (review fixes), and `92652770` (full Stage 2 gate dependency).
+- Task 1's independent review initially found six Important issues. Fix round 1 resolved those six but exposed a Stage 2 E2 gate-chain bypass. Fix round 2 corrected that bypass; the Task 1 final scoped re-review verdict was **APPROVED**, with no new Critical/Important breakage.
+- Controller-owned whole-revision closeout passed: the fresh final review is **Approved**, targeted documentation checks passed, and a fresh full `npm test` passed all four repository gates.
 
 ## Roadmap status
 
-| Stage | Status | Evidence |
+| Stage | Status | Evidence / next blocking condition |
 |---|---|---|
-| Design package | Complete | Roadmap, seven detailed stage plans, and Stage 8 outline are present |
-| 1 — Data fidelity | Green and closed | PR #613 merged; A1–A4 passed; E1 approved; gate validates on the integration branch |
-| 2 — Comment consolidation | Ready | Stage 1 prerequisite gate passes; no implementation started |
-| 3 — Lifecycle partitions | Blocked by Stage 2 | No implementation started |
-| 4 — Owner shadow evaluation | Blocked by Stage 3 | No implementation started |
-| 5 — Closed knowledge sync | Blocked by Stage 4 | No implementation started |
-| 6 — Teams and review server | Blocked by Stage 5 | No implementation started |
-| 7 — Scheduling and cutover | Blocked by Stage 6 | No implementation started |
-| 8 — Follow-up reproduction | Outline only | Detailed plan deferred pending user discussion |
+| Design package | Revised, independently approved, and fully verified | Canonical spec remains authoritative; closeout review is Approved and the fresh full repository gate passed. |
+| 1 — Data fidelity v1 | Historical green | PR #613 / exact integration evidence remain historical only and cannot enter revised Stage 2. |
+| 1 — Data fidelity revised | Pending | Implement and close fresh A1–A5 and E1–E2 evidence on the promoted exact `HEAD`. |
+| 2 — Comment consolidation | Pending, blocked by revised Stage 1 | Changed only for the proven #681 outer-orchestrated spawn/result/resume dependency; its full A1–A4 and E1–E2 gate is required before Stage 3. |
+| 3 — Lifecycle partitions | Pending, blocked by Stage 2 | Requires the full Stage 2 green gate, including E2, on the promoted commit. |
+| 4 — Owner shadow evaluation | Pending, blocked by Stage 3 | Roster approval must precede the final roster-dependent `processedBy` reduction. |
+| 5 — Closed knowledge sync | Unchanged | Byte-for-byte unchanged by the roadmap revision; still blocked by Stage 4. |
+| 6 — Teams and review server | Pending, blocked by Stage 5 | Operator-directory approval remains fail closed. |
+| 7 — Scheduling and cutover | Pending, blocked by Stage 6 | Requires the named rollout approvals plus complete/redacted evidence before publication or delivery. |
+| 8 — Follow-up reproduction | Outline only | Deferred pending later user discussion. |
 
-## User requirements now represented
+## Scheduled fail-closed rollout inputs
 
-- Complete Jira issue/comment/changelog ingestion, including closure discovery.
-- Human/automation contradiction preservation.
-- Unprocessed, processing, and closed notification streams.
-- Jira assignee as primary owner and proposed-owner pass-ratio gate.
-- Closed-defect knowledge synchronization.
-- Schedulable server workflow.
-- Future support-comment follow-up, reproduction, investigation, Jira progress comment, and notification loop in Stage 8.
+- **Support-actor allowlist:** schedule the reviewed, non-empty, active, hash-bound account-ID approval at revised Stage 1 **A5/E2**. The unscheduled branch remains closed until then.
+- **Eligible assignee roster:** schedule the reviewed, versioned, hash-bound eligible subset of the 12 researched candidates at Stage 4 **A1/E1**, before final `processedBy` reduction or assignment eligibility.
+- **Recorded-operator directory:** schedule the reviewed, versioned, hash-bound directory at Stage 6 **A3/E2**. It remains distinct from the assignee roster and is required for new mutation commands.
+- **Case Status semantic decision:** retain `customfield_10128` as `caseStatusCandidate` unless the reviewed Stage 1 A5/E2 disposition explicitly approves a stronger label; an explicit defer remains fail closed.
 
-## Stage 1 work log
+## Historical context and decisions
 
-- [x] Review Stage 1 plan critically.
-- [x] Confirm the existing Codex worktree is isolated and not on `main`, `master`, or `m2021`.
-- [x] Load executing-plans, TDD, writing-good-tests, skill-creator, and handoff instructions.
-- [x] Task 1 RED: write CLI and gate tests and observe expected failures.
-- [x] Task 1 GREEN: initialize/customize the skill shell and pass focused tests.
-- [x] Task 2: add complete Jira pagination.
-- [x] Task 3: add field resolution and source queries.
-- [x] Task 4: normalize, redact, and persist source records.
-- [x] Task 5 automated: reconcile the approved six-issue live Jira sample and prepare E1 evidence.
-- [x] Task 5 human: review `reconciliation.md` and approve E1.
-- [x] Task 5 closeout: commit the candidate, capture commit-bound evidence, merge PR #613, and write the green gate.
+- Stage 1 v1 completed the former six-project ingestion/reconciliation baseline and was green on integration commit `af18544f411d77ad61a18bac9718065cbcda1e3b`. It is preserved as evidence, not as a revised-stage prerequisite.
+- The approved revised scope is `BCFR`, `BCED`, `BCDA`, `BCVE`, and `BCIN`; `BCEN` and `BHDE` are excluded. The revised predicate, table-first page, Jira assignment/comment reconciliation, unauthenticated Recorded operator semantics, outer-orchestrated model boundary, 24×7 notifications, and observability contract are documentation contracts only.
+- Stage 2 changed only because #681 proved a model-execution boundary dependency. Stage 5 stayed byte-for-byte unchanged. No runtime, configuration, package metadata, production code, or implementation test was changed or started by this roadmap revision.
+- Preserve the dangling historical Stage 1/2 chain `513405ba` → `ac43c1db` → `da6e218a` → `3b799893` → `9522c489`; reconcile it before producing the implementation plan.
 
-## Deviations and decisions
+## Focused documentation verification
 
-- Stage 8 was added as an outline only, as requested; no implementation contract or thresholds have been invented.
-- The original design branch was normalized into integration branch `codex/customer-defect-triage` and Stage 1 branch `codex/customer-defect-triage-s1`; PR #613 was squash-merged back into the integration branch.
-- The squash changed the promoted commit SHA, so A1–A4 and E1 gate evidence were regenerated against integration commit `af18544f411d77ad61a18bac9718065cbcda1e3b` before the gate was written.
-- Skill initialization used the system `init_skill.py` generator in a temporary directory, then applied the generated structure after the first tests were observed red. This satisfied both the skill-creator and repository TDD contracts.
-- Jira's field catalog exposes `Affected Customers`, `Latest Status`, and `Release`, while JQL uses type-qualified references such as `affected customers[paragraph]`. Configuration now models catalog and JQL names separately and resolves the live IDs uniquely instead of conflating the two.
-- The generic system skill validator rejects repository-required `version` and `command` frontmatter keys. Repository validation and the real `bin/qa-skills run customer-defect-triage` dispatcher are authoritative for this repository; the incompatibility is retained as a documented deviation.
-- `npm ci` was required because dependencies were absent. It reported the repository's existing audit state (12 vulnerabilities: 5 moderate, 6 high, 1 critical); no automatic audit fix was applied.
+- Task 1 reports record clean diffs, exact allowed-path scope, Stage 5 unchanged, runnable gate coverage, Stage 2 baseline/boundary preservation, fail-closed approvals, Stage 4 ordering, and Stage 7 completeness-before-publication checks.
+- Fix round 2 additionally records the exact full Stage 2 A1–A4/E1–E2 requirement in Stage 3 and a clean single-file correction.
+- These focused checks support the scoped review verdict only. They do not substitute for the controller-owned final branch review or final `npm test`.
+- Controller closeout separately verified exact documentation scope, diff cleanliness, active gate counts/coverage, #676–#685, local links, stale/placeholder scans, sealed Stage 5 predecessor semantics, and Stage 5 byte identity. The fresh full gate passed 1,627 Vitest files / 19,229 tests, 12 isolation suites, 153 Bats tests, and 13 cleanup checks.
 
-## Latest verification
+## Next session
 
-- Focused Stage 1 suite on the integration commit: **pass**, 8 files / 62 tests.
-- Live reconciliation: **pass**, 6 issues / 0 missing / 0 extra / 0 metadata mismatches.
-- Persisted-artifact credential scan: **pass**, 8 files / 0 findings.
-- Full `npm test`: **pass** on the fresh closeout run — 1,412 Vitest files / 17,017 tests passed with 12 intentional skips; isolation, 133 Bats checks, and 13 cleanup-stray checks all passed.
-- Stage 1 gate validation: **pass** — `Stage 1 gate: green`.
-- Generic system `quick_validate.py`: expected compatibility failure on repository-required `version` and `command` frontmatter.
-
-## Next command
-
-Create the isolated Stage 2 branch: `git switch -c codex/customer-defect-triage-s2`. Then run `bash skills/customer-defect-triage/scripts/run.sh require-gate --stage 1` before the first Stage 2 task.
+Reconcile the dangling Stage 1/2 chain non-destructively first. Then invoke `superpowers:writing-plans` in a separate session to create a **test-first implementation plan only** from the canonical specification and approved roadmap. Get plan approval and stop without implementation, production gate execution, push, PR, or merge.

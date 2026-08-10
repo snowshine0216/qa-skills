@@ -5,12 +5,15 @@ import {
   getJiraFields,
   searchJqlPages,
 } from '../../../../lib/jira/client.mjs'
+import { requireExactSourceScope } from './source-scope.mjs'
 
 const quoteJql = (value) =>
   `"${String(value).replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`
 
+const projectValue = (project) => /^[A-Z][A-Z0-9]+$/.test(project) ? project : quoteJql(project)
+
 const projectClause = ({ projects }) =>
-  `project IN (${projects.map(quoteJql).join(', ')})`
+  `project IN (${requireExactSourceScope(projects).map(projectValue).join(', ')})`
 
 const formatJiraMinute = (value) => {
   const date = new Date(value)
@@ -24,19 +27,35 @@ export const resolveRequiredFields = (jiraFields, requiredNames) =>
     const matches = jiraFields.filter(({ name }) => name === jiraName)
     if (matches.length === 0) throw new Error(`Required Jira field "${jiraName}" was not found`)
     if (matches.length > 1) throw new Error(`Required Jira field "${jiraName}" is ambiguous`)
+    if (fieldSpec.fieldId && matches[0].id !== fieldSpec.fieldId) {
+      throw new Error(`Required Jira field "${jiraName}" must use stable ID "${fieldSpec.fieldId}"`)
+    }
     return [logicalName, matches[0].id]
   }))
 
 const jqlFieldName = (fieldSpec) =>
   typeof fieldSpec === 'string' ? fieldSpec : fieldSpec.jqlName
 
+const revisedScopeClause = (config) => {
+  const escalation = config.requiredFields?.executiveEscalation
+  if (typeof escalation === 'string' ? !escalation.trim() : !escalation) {
+    throw new Error('Required Jira field "executiveEscalation" must be configured')
+  }
+  const escalationJqlName = jqlFieldName(escalation)
+  if (typeof escalationJqlName !== 'string' || !escalationJqlName.trim()) {
+    throw new Error('Required Jira field "executiveEscalation" must be configured')
+  }
+  const release = quoteJql(jqlFieldName(config.requiredFields.release))
+  return `(${quoteJql(escalationJqlName)} = "Yes" OR ${release} = ` +
+    `${quoteJql(config.unscheduledRelease)} OR ${release} IS EMPTY)`
+}
+
 export const buildOpenScopeJql = (config) => [
   `issuetype = ${quoteJql(config.issueType)}`,
   'statusCategory != Done',
   `${quoteJql(jqlFieldName(config.requiredFields.affectedCustomers))} IS NOT EMPTY`,
   projectClause(config),
-  `(${quoteJql(jqlFieldName(config.requiredFields.release))} = ${quoteJql(config.unscheduledRelease)} OR ` +
-    `${quoteJql(jqlFieldName(config.requiredFields.release))} IS EMPTY)`,
+  revisedScopeClause(config),
   'ORDER BY updated ASC, key ASC',
 ].join(' AND ').replace(' AND ORDER BY', ' ORDER BY')
 

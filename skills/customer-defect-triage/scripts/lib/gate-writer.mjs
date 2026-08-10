@@ -4,6 +4,8 @@ import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { validateGateResult } from './gate.mjs'
+import { validateEvidenceGroups } from './gate-contracts.mjs'
+import { stage1EvidencePath, validateStage1Evidence } from './stage1-evidence.mjs'
 
 const repoRoot = () => fileURLToPath(new URL('../../../../', import.meta.url))
 
@@ -24,7 +26,9 @@ const defaultReadEvidence = async (path) => {
   }
 }
 
-const evidencePaths = (options) => [
+const evidencePaths = (options) => options.stage === 1
+  ? [...options.automatedIds, ...options.eyeballIds].map(stage1EvidencePath)
+  : [
   ...options.automatedIds.map((id) => `automated/${id}.txt`),
   ...options.eyeballIds.map((id) => `eyeball/${id}.md`),
 ]
@@ -36,10 +40,10 @@ export const buildGateDocument = (options, runtime) => ({
   evaluatedAt: runtime.evaluatedAt,
   commit: runtime.commit,
   automatedChecks: options.automatedIds.map((id) => ({
-    id, status: 'pass', evidence: `automated/${id}.txt`,
+    id, status: 'pass', evidence: options.stage === 1 ? stage1EvidencePath(id) : `automated/${id}.txt`,
   })),
   eyeballChecks: options.eyeballIds.map((id) => ({
-    id, status: 'approved', evidence: `eyeball/${id}.md`,
+    id, status: 'approved', evidence: options.stage === 1 ? stage1EvidencePath(id) : `eyeball/${id}.md`,
   })),
   approvedBy: options.approvedBy,
 })
@@ -59,20 +63,26 @@ const requireEvidence = async (options, readEvidence, commit) => {
 export async function writeGateResult(options, overrides = {}) {
   const deps = {
     worktreeStatus: () => gitOutput(['status', '--porcelain']),
+    dirtyRelevantPaths: () => [],
     headCommit: () => gitOutput(['rev-parse', 'HEAD']),
     readEvidence: defaultReadEvidence,
     mkdir, rename, writeFile, nonce: randomUUID,
     now: () => new Date().toISOString(),
+    validateEvidenceClosure: validateStage1Evidence,
     ...overrides,
   }
-  if (deps.worktreeStatus()) {
+  validateEvidenceGroups(options.stage, options.automatedIds, options.eyeballIds)
+  if (deps.worktreeStatus() || deps.dirtyRelevantPaths().length > 0) {
     throw new Error('Gate writer refuses uncommitted changes in the candidate worktree')
   }
   const commit = deps.headCommit()
-  await requireEvidence(options, deps.readEvidence, commit)
-  const document = buildGateDocument(options, {
+  if (options.stage !== 1) await requireEvidence(options, deps.readEvidence, commit)
+  const closure = options.stage === 1
+    ? await deps.validateEvidenceClosure(options.outputDir, commit)
+    : { artifactHashes: {}, bindings: {} }
+  const document = { ...buildGateDocument(options, {
     commit, evaluatedAt: deps.now(),
-  })
+  }), ...(options.stage === 1 ? { artifactHashes: closure.artifactHashes, evidenceBindings: closure.bindings } : {}) }
   validateGateResult(document, options.stage, [
     ...options.automatedIds, ...options.eyeballIds,
   ])

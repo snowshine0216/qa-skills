@@ -25,6 +25,25 @@ describe('redactText', () => {
 })
 
 describe('redactRecord', () => {
+  it('uses a recursive allowlist and quarantines residual unsafe paths without values', () => {
+    const result = redactRecord({
+      issueKey: 'BCDA-1',
+      safe: { status: { id: '3', name: 'In Progress' } },
+      customerName: 'Acme',
+      modelReasoning: 'internal chain',
+    }, { allowedPaths: ['issueKey', 'safe.status.id', 'safe.status.name'] })
+
+    expect(result.record).toEqual({
+      issueKey: 'BCDA-1', safe: { status: { id: '3', name: 'In Progress' } },
+    })
+    expect(result.findings).toEqual([
+      { type: 'disallowed-field', path: '$.customerName' },
+      { type: 'disallowed-field', path: '$.modelReasoning' },
+    ])
+    expect(result.quarantine).toEqual({ required: true, findingCount: 2 })
+    expect(JSON.stringify(result)).not.toContain('Acme')
+    expect(JSON.stringify(result)).not.toContain('internal chain')
+  })
   it('recursively redacts strings and reports JSON paths without secret values', () => {
     const source = {
       issueKey: 'BCDA-1',
@@ -105,5 +124,18 @@ describe('writeSourceRecord', () => {
       issueKey: '../BCDA-1',
       fields: {},
     })).rejects.toThrow('Unsafe Jira issue key')
+  })
+
+  it('quarantines a v2 record with residual unsafe fields without publishing it', async () => {
+    const writeFile = vi.fn(async () => {})
+    const result = await writeSourceRecord('/safe/output', {
+      schemaVersion: 'customer-defect-triage/source-record/v2', issueKey: 'BCDA-1',
+      sourcePolicyVersion: 'customer-defect-source-v2', redactionProfileVersion: 'v2',
+      sourceRevision: 'revision', fields: { summary: 'Acme incident' }, comments: [], changelog: [], checksum: 'a',
+    }, { mkdir: vi.fn(async () => {}), writeFile, rename: vi.fn(async () => {}) })
+
+    expect(writeFile).not.toHaveBeenCalled()
+    expect(result).toMatchObject({ path: null, quarantine: { required: true } })
+    expect(JSON.stringify(result)).not.toContain('Acme incident')
   })
 })

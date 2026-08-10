@@ -1,0 +1,7 @@
+{
+  "policy": { "sourcePolicyVersion": "customer-defect-source-v2", "redactionProfileVersion": "customer-defect-redaction-v2", "projects": ["BCFR", "BCED", "BCDA", "BCVE", "BCIN"] },
+  "catalog": { "affectedCustomers": { "fieldId": "customfield_1" }, "latestStatus": { "fieldId": "customfield_2" }, "release": { "fieldId": "customfield_3" }, "caseStatusCandidate": { "fieldId": "customfield_4" }, "executiveEscalation": { "fieldId": "customfield_5" } },
+  "issues": [{ "issue": { "key": "BCDA-1", "fields": { "updated": "2026-08-09T00:00:00.000Z", "project": { "id": "1", "key": "BCDA", "name": "BCDA" }, "issuetype": { "id": "1", "name": "Defect" }, "status": { "id": "1", "name": "Open", "statusCategory": { "id": "1", "key": "new", "name": "To Do" } }, "customfield_1": "present", "customfield_2": "present", "customfield_3": { "id": "r", "name": "Unscheduled" }, "customfield_4": null, "customfield_5": { "value": "No" } } }, "comments": [], "changelog": [] }],
+  "historicalArtifacts": { "sourceRecords": [{ "schemaVersion": 1, "issueKey": "BCEN-7" }, { "schemaVersion": 1, "issueKey": "BHDE-8" }] },
+  "journals": { "ingestion": "{\"event\":\"historic\"}\n" }
+}
