@@ -486,11 +486,11 @@ describe('knowledge dashboard API', () => {
     mkdirSync(join(partition, 'staging'), { recursive: true })
     mkdirSync(join(partition, 'feedback'), { recursive: true })
     writeFileSync(join(partition, 'feedback', 'events.jsonl'), '')
-    writeFileSync(join(partition, 'partition.md'), 'partition artifact body')
+    writeFileSync(join(partition, 'partition.md'), '---\nstatus: draft\n---\n\npartition artifact body')
     writeFileSync(join(partition, 'manifest.json'), JSON.stringify({ release: '26.07', snapshot_id: 'snapshot-26.07', counts: { frozen_discovered: 1, terminally_accounted: 1, mirrored: 1 }, pages: [{ page_id: '2607', title: 'BCIN-2607', attachments: [] }] }))
     writeFileSync(join(partition, 'inventory', 'releases', '26.07.json'), JSON.stringify({ pages: [{ page_id: '2607', title: 'BCIN-2607', attachment_status: { unresolved: 0, xmind: 0 } }] }))
     writeFileSync(join(partition, 'inventory', 'artifacts.json'), JSON.stringify({ artifacts: [{
-      artifact_id: 'cqt-feature-qa:26.07:article:partition', kind: 'live-article', status: 'published',
+      artifact_id: 'cqt-feature-qa:26.07:article:partition', kind: 'live-article', status: 'draft',
       path: 'partition.md', title: 'Partition article', source_id: 'cqt-feature-qa', release: '26.07',
     }] }))
     writeFileSync(join(partition, 'inventory', 'lineage.json'), JSON.stringify({ edges: [] }))
@@ -510,9 +510,9 @@ describe('knowledge dashboard API', () => {
       expect(partitionArtifact).toBeDefined()
       expect(partitionArtifact).not.toHaveProperty('root')
       const preview = await fetch(`${isolatedUrl}/api/artifacts/${encodeURIComponent(partitionArtifact.artifact_id)}/preview`).then(response => response.json())
-      expect(preview.content).toBe('partition artifact body')
+      expect(preview.content).toBe('---\nstatus: draft\n---\n\npartition artifact body')
       expect(preview).toMatchObject({
-        rendered_content: '<p>partition artifact body</p>\n', rendered_format: 'markdown', rendered_notice: null,
+        rendered_content: '<hr>\n<h2>status: draft</h2>\n<p>partition artifact body</p>\n', rendered_format: 'markdown', rendered_notice: null,
       })
       const reference = partitionArtifact.references[0].reference_id
       expect((await fetch(`${isolatedUrl}/api/references/${encodeURIComponent(reference)}`)).status).toBe(200)
