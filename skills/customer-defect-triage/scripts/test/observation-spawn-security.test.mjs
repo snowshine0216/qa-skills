@@ -4,22 +4,17 @@ import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import { writeExclusiveJson, writeObservationSpawnManifest } from '../lib/observation-spawn.mjs'
 import { OBSERVATION_RESULT_SCHEMA } from '../lib/observation-schema.mjs'
-import { createVersionBundle } from '../lib/version-bundle.mjs'
-
-const INPUT = {
-  runId: 'run-1', modelCallId: 'call-1', issueFingerprint: 'f'.repeat(64), issueKey: 'BCDA-10700', lifecycleGeneration: 1,
-  sanitizedInputRef: 'inputs/BCDA-10700.json', resultPath: '/tmp/validated-result.json', codeRevision: '4abf84845e48ad9fac30790e70fa52033685e490',
-  requestedProvider: 'codex', requestedModel: 'gpt-5.6-terra', requestedReasoning: 'medium',
-  sanitizedInput: { issueKey: 'BCDA-10700', evidence: [{ evidenceId: 'comment-1', authorKind: 'human', sourceKind: 'jira_comment', createdAt: null, environment: 'customer', excerpt: 'Sanitized excerpt.' }] },
-}
-
-const bundle = () => createVersionBundle({
-  codeRevision: INPUT.codeRevision, reducerVersion: 'triage-reducer/v1', contractVersion: 'observation-contract/v1',
-  requestedProvider: INPUT.requestedProvider, requestedModel: INPUT.requestedModel, requestedReasoning: INPUT.requestedReasoning,
-})
+import { OBSERVATION_INPUT as INPUT, createObservationBundle as bundle } from './observation-spawn-fixtures.mjs'
 
 describe('observation spawn security boundary', () => {
-  it.each(['reasoning: hidden chain-of-thought', 'body: raw customer prose', 'displayName: Jane Doe', 'avatar: raw identity'])
+  it.each([
+    'reasoning: hidden chain-of-thought', 'body: raw customer prose', 'body=raw', 'body : raw',
+    'displayName: Jane Doe', 'display_name: Jane Doe', 'display-name=Jane Doe', 'avatar: raw identity',
+    'description: raw', 'raw jira: payload', 'copied raw Jira payload', 'raw_customer=payload', 'raw customer record',
+    'customer identity: Jane Doe', 'reasoning = hidden', 'chain of thought: hidden', 'private chain_of_thought follows', 'Authorization: Bearer secret', 'Bearer secret',
+    'Cookie=session', 'Set-Cookie=session', 'api-key=secret', 'token: secret', 'password=secret',
+    'secret: value', 'session_id=abc', 'session IDs: abc', 'api key: secret', 'https://example.invalid/path?token=secret', 'person@example.com', 'INC123456',
+  ])
   ('rejects forbidden prose labels in prompt evidence: %s', async (excerpt) => {
     const input = { ...INPUT, sanitizedInput: { ...INPUT.sanitizedInput, evidence: [{ ...INPUT.sanitizedInput.evidence[0], excerpt }] } }
     await expect(writeObservationSpawnManifest(input, bundle(), '/tmp/manifest.json', { writeExclusiveJson: vi.fn() }))

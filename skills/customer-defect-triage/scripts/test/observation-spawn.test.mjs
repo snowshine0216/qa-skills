@@ -1,47 +1,17 @@
-import { mkdtemp } from 'node:fs/promises'
+import { chmod, lstat, mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import { writeObservationSpawnManifest } from '../lib/observation-spawn.mjs'
-import { createVersionBundle } from '../lib/version-bundle.mjs'
 import { OBSERVATION_PROMPT_TEMPLATE } from '../lib/observation-prompt.mjs'
 import { OBSERVATION_RESULT_SCHEMA_HASH } from '../lib/observation-schema.mjs'
 import { sha256 } from '../lib/sha256.mjs'
-
-const INPUT = Object.freeze({
-  runId: 'run-1',
-  modelCallId: 'call-1',
-  issueFingerprint: 'f'.repeat(64),
-  issueKey: 'BCDA-10700',
-  lifecycleGeneration: 1,
-  sanitizedInputRef: 'inputs/BCDA-10700.json',
-  resultPath: '/tmp/validated-result.json',
-  sanitizedInput: {
-    issueKey: 'BCDA-10700',
-    evidence: [{
-      evidenceId: 'comment-1', authorKind: 'human',
-      sourceKind: 'jira_comment', createdAt: '2026-08-10T00:00:00.000Z', environment: 'customer',
-      excerpt: 'Reproduced in the customer environment.',
-    }],
-  },
-  codeRevision: '4abf84845e48ad9fac30790e70fa52033685e490',
-  requestedProvider: 'codex',
-  requestedModel: 'gpt-5.6-terra',
-  requestedReasoning: 'medium',
-})
+import { OBSERVATION_INPUT as INPUT, createObservationBundle } from './observation-spawn-fixtures.mjs'
 
 describe('writeObservationSpawnManifest', () => {
   it('creates an immutable deterministic version bundle with the fixed token limits', () => {
-    const first = createVersionBundle({
-      codeRevision: INPUT.codeRevision,
-      reducerVersion: 'triage-reducer/v1', contractVersion: 'observation-contract/v1',
-      requestedProvider: 'codex', requestedModel: 'gpt-5.6-terra', requestedReasoning: 'medium',
-    })
-    const second = createVersionBundle({
-      codeRevision: INPUT.codeRevision,
-      reducerVersion: 'triage-reducer/v1', contractVersion: 'observation-contract/v1',
-      requestedProvider: 'codex', requestedModel: 'gpt-5.6-terra', requestedReasoning: 'medium',
-    })
+    const first = createObservationBundle()
+    const second = createObservationBundle()
 
     expect(first).toEqual(second)
     expect(first).toMatchObject({ maxPromptTokens: 12000, maxResponseTokens: 2000 })
@@ -54,14 +24,7 @@ describe('writeObservationSpawnManifest', () => {
 
   it('publishes a manifest and stops without a production model call', async () => {
     const writeExclusiveJson = vi.fn(async () => undefined)
-    const bundle = createVersionBundle({
-      codeRevision: INPUT.codeRevision,
-      reducerVersion: 'triage-reducer/v1',
-      contractVersion: 'observation-contract/v1',
-      requestedProvider: INPUT.requestedProvider,
-      requestedModel: INPUT.requestedModel,
-      requestedReasoning: INPUT.requestedReasoning,
-    })
+    const bundle = createObservationBundle()
 
     const manifest = await writeObservationSpawnManifest(INPUT, bundle, '/tmp/observation-manifest.json', { writeExclusiveJson })
 
@@ -78,11 +41,7 @@ describe('writeObservationSpawnManifest', () => {
 
   it('rejects a nested credential-like excerpt before manifest publication', async () => {
     const writeExclusiveJson = vi.fn(async () => undefined)
-    const bundle = createVersionBundle({
-      codeRevision: INPUT.codeRevision,
-      reducerVersion: 'triage-reducer/v1', contractVersion: 'observation-contract/v1',
-      requestedProvider: 'codex', requestedModel: 'gpt-5.6-terra', requestedReasoning: 'medium',
-    })
+    const bundle = createObservationBundle()
     const unsafe = {
       ...INPUT,
       sanitizedInput: {
@@ -98,11 +57,7 @@ describe('writeObservationSpawnManifest', () => {
 
   it('keeps a body-free source kind but rejects an unknown nested evidence key', async () => {
     const writeExclusiveJson = vi.fn(async () => undefined)
-    const bundle = createVersionBundle({
-      codeRevision: INPUT.codeRevision,
-      reducerVersion: 'triage-reducer/v1', contractVersion: 'observation-contract/v1',
-      requestedProvider: 'codex', requestedModel: 'gpt-5.6-terra', requestedReasoning: 'medium',
-    })
+    const bundle = createObservationBundle()
     const unsafe = {
       ...INPUT,
       sanitizedInput: {
@@ -117,11 +72,7 @@ describe('writeObservationSpawnManifest', () => {
 
   it('rejects an identity-like value in an otherwise allowlisted nested field', async () => {
     const writeExclusiveJson = vi.fn(async () => undefined)
-    const bundle = createVersionBundle({
-      codeRevision: INPUT.codeRevision,
-      reducerVersion: 'triage-reducer/v1', contractVersion: 'observation-contract/v1',
-      requestedProvider: 'codex', requestedModel: 'gpt-5.6-terra', requestedReasoning: 'medium',
-    })
+    const bundle = createObservationBundle()
     const unsafe = {
       ...INPUT,
       sanitizedInput: {
@@ -138,11 +89,7 @@ describe('writeObservationSpawnManifest', () => {
     const writeExclusiveJson = vi.fn(async () => undefined)
     const input = structuredClone(INPUT)
     const before = JSON.stringify(input)
-    const bundle = createVersionBundle({
-      codeRevision: input.codeRevision,
-      reducerVersion: 'triage-reducer/v1', contractVersion: 'observation-contract/v1',
-      requestedProvider: input.requestedProvider, requestedModel: input.requestedModel, requestedReasoning: input.requestedReasoning,
-    })
+    const bundle = createObservationBundle(input)
     const manifest = await writeObservationSpawnManifest(input, bundle, '/tmp/manifest.json', { writeExclusiveJson })
 
     expect(Object.keys(manifest).sort()).toEqual([
@@ -169,11 +116,7 @@ describe('writeObservationSpawnManifest', () => {
     ['prompt issue mismatch', (input) => ({ input: { ...input, issueKey: 'BCDA-10701' } })],
   ])('fails closed for %s', async (_name, mutate) => {
     const input = structuredClone(INPUT)
-    const bundle = createVersionBundle({
-      codeRevision: input.codeRevision,
-      reducerVersion: 'triage-reducer/v1', contractVersion: 'observation-contract/v1',
-      requestedProvider: input.requestedProvider, requestedModel: input.requestedModel, requestedReasoning: input.requestedReasoning,
-    })
+    const bundle = createObservationBundle(input)
     const changed = mutate(input)
     await expect(writeObservationSpawnManifest(changed.input ?? input, { ...bundle, ...(changed.bundle ?? {}) }, changed.outputPath ?? '/tmp/manifest.json', {
       writeExclusiveJson: vi.fn(),
@@ -184,13 +127,15 @@ describe('writeObservationSpawnManifest', () => {
     const root = await mkdtemp(join(tmpdir(), 'observation-manifest-'))
     const outputPath = join(root, 'manifest.json')
     const input = { ...INPUT, resultPath: join(root, 'validated-result.json') }
-    const bundle = createVersionBundle({
-      codeRevision: input.codeRevision,
-      reducerVersion: 'triage-reducer/v1', contractVersion: 'observation-contract/v1',
-      requestedProvider: input.requestedProvider, requestedModel: input.requestedModel, requestedReasoning: input.requestedReasoning,
-    })
-    await writeObservationSpawnManifest(input, bundle, outputPath)
-    await expect(writeObservationSpawnManifest(input, bundle, outputPath)).rejects.toMatchObject({ code: 'EEXIST' })
+    const bundle = createObservationBundle(input)
+    try {
+      await writeObservationSpawnManifest(input, bundle, outputPath)
+      await expect(writeObservationSpawnManifest(input, bundle, outputPath)).rejects.toMatchObject({ code: 'EEXIST' })
+    } finally {
+      await chmod(outputPath, 0o600).catch(() => undefined)
+      await rm(root, { recursive: true, force: true })
+    }
+    await expect(lstat(root)).rejects.toMatchObject({ code: 'ENOENT' })
   })
 
 })

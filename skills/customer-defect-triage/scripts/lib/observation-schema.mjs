@@ -22,7 +22,7 @@ const DOCUMENT_KEYS = Object.freeze([
 const OBSERVATION_KEYS = Object.freeze([
   'evidenceId', 'authorKind', 'sourceKind', 'createdAt', 'environment', 'outcome', 'confidence', 'excerpt',
 ])
-const FORBIDDEN_TEXT = /(?:authorization\s*:|bearer\s+\S+|cookie\s*:|(?:api[_-]?)?token\s*[=:]|password\s*[=:]|[\w.+-]+@[\w.-]+\.[a-z]{2,}|\b(?:inc|sn)\d{5,}\b|\b(?:reasoning|body|displayname|display|avatar)\s*:|\bchain[- ]of[- ]thought\b)/i
+const FORBIDDEN_TEXT = /(?:\b(?:reasoning|body|description|avatar|display[_\s-]*name|customer[_\s-]*identity)\b\s*[:=]|\b(?:raw[_\s-]*(?:jira|customer)|chain[_\s-]*of[_\s-]*thought)\b|\b(?:authorization|set[_\s-]*cookie|cookie|api[_\s-]*key|token|password|secret|credential|session[_\s-]*ids?)\b\s*[:=]|\bbearer\s+\S+|\?[^#\s]*\b(?:key|api[_\s-]*key|token|password|secret|session[_\s-]*ids?)=[^#\s]+|[\w.+-]+@[\w.-]+\.[a-z]{2,}|\b(?:inc|sn)\d{5,}\b)/i
 
 export const deepFreeze = (value) => Array.isArray(value) ? Object.freeze(value.map(deepFreeze)) :
   value && typeof value === 'object' ? Object.freeze(Object.fromEntries(Object.entries(value).map(([key, item]) => [key, deepFreeze(item)]))) : value
@@ -35,6 +35,8 @@ const hash = (value) => /^[a-f0-9]{64}$/.test(value ?? '')
 export const isValidCreatedAt = (value) => value === null || (nonEmpty(value) && !Number.isNaN(Date.parse(value)))
 export const containsForbiddenObservationText = (value) => typeof value === 'string' ? FORBIDDEN_TEXT.test(value) :
   Array.isArray(value) ? value.some(containsForbiddenObservationText) : value && typeof value === 'object' ? Object.values(value).some(containsForbiddenObservationText) : false
+const hasForbiddenObservationFreeText = ({ evidenceId, environment, excerpt }) =>
+  containsForbiddenObservationText({ evidenceId, environment, excerpt })
 
 export const OBSERVATION_RESULT_SCHEMA = deepFreeze({
   id: OBSERVATION_RESULT_SCHEMA_ID,
@@ -62,7 +64,7 @@ const validObservation = (value) => hasExactKeys(value, OBSERVATION_KEYS) &&
   OBSERVATION_SOURCE_KINDS.includes(value.sourceKind) && isValidCreatedAt(value.createdAt) &&
   nonEmpty(value.environment) && OBSERVATION_OUTCOMES.includes(value.outcome) &&
   typeof value.confidence === 'number' && Number.isFinite(value.confidence) && value.confidence >= 0 && value.confidence <= 1 &&
-  nonEmpty(value.excerpt) && value.excerpt.length <= 240 && !containsForbiddenObservationText(value)
+  nonEmpty(value.excerpt) && value.excerpt.length <= 240 && !hasForbiddenObservationFreeText(value)
 
 const bindingErrors = (document, { evidenceIds: _evidenceIds, ...expected } = {}) => Object.entries(expected).flatMap(([key, value]) =>
   document[key] === value ? [] : [`BINDING_MISMATCH:${key}`])
@@ -82,7 +84,7 @@ const validBatchBinding = (document) => {
     document.requestedReasoning, document.observedProvider, document.observedModel]
   return strings.every(nonEmpty) && hash(document.issueFingerprint) && Number.isSafeInteger(document.lifecycleGeneration) && document.lifecycleGeneration > 0 &&
     [document.sanitizedInputHash, document.promptHash, document.outputSchemaHash, document.versionBundleId, document.manifestHash].every(hash) &&
-    isAbsolute(document.resultPath) && OBSERVATION_TERMINAL_DISPOSITIONS.includes(document.terminalDisposition) && !containsForbiddenObservationText(document)
+    isAbsolute(document.resultPath) && OBSERVATION_TERMINAL_DISPOSITIONS.includes(document.terminalDisposition)
 }
 
 export const validateObservationBatch = (document, expected = {}) => {

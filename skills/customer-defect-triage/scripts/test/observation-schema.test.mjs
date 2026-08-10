@@ -93,7 +93,25 @@ describe('validateObservationBatch', () => {
   ('rejects forbidden prose labels in model free text: %s', (text) => {
     const document = validDocument()
     document.observations[0].excerpt = text
-    expect(validateObservationBatch(document)).toEqual({ ok: false, errors: ['INVALID_BINDING_FIELDS'] })
+    expect(validateObservationBatch(document)).toEqual({ ok: false, errors: ['INVALID_OBSERVATION_BATCH'] })
+  })
+
+  it.each([
+    'body=raw', 'body : raw', 'display_name: Jane Doe', 'display-name=Jane Doe', 'description: raw',
+    'raw jira: payload', 'copied raw Jira payload', 'raw_customer=payload', 'raw customer record', 'customer identity: Jane Doe', 'reasoning = hidden',
+    'chain of thought: hidden', 'private chain_of_thought follows', 'Authorization: Bearer secret', 'Bearer secret', 'Cookie=session',
+    'Set-Cookie=session', 'api-key=secret', 'token: secret', 'password=secret', 'secret: value',
+    'session_id=abc', 'session IDs: abc', 'api key: secret', 'https://example.invalid/path?token=secret', 'person@example.com', 'SN123456',
+  ])('rejects separator and spelling variants in result free text: %s', (text) => {
+    const document = validDocument()
+    document.observations[0].excerpt = text
+    expect(validateObservationBatch(document)).toEqual({ ok: false, errors: ['INVALID_OBSERVATION_BATCH'] })
+  })
+
+  it('retains ordinary sanitized prose without a forbidden label', () => {
+    const document = validDocument()
+    document.observations[0].excerpt = 'Reproduced in the customer environment.'
+    expect(validateObservationBatch(document)).toEqual({ ok: true, errors: [], value: expect.any(Object) })
   })
 
   it('requires the expected evidence set exactly once and returns an immutable snapshot', () => {
@@ -125,6 +143,6 @@ describe('validateObservationBatch', () => {
     expect(sanitizeObservationInput(input)).toEqual(input)
     const document = validDocument()
     document.unresolvedQuestions = ['reasoning: hidden chain-of-thought']
-    expect(validateObservationBatch(document)).toEqual({ ok: false, errors: ['INVALID_BINDING_FIELDS'] })
+    expect(validateObservationBatch(document)).toEqual({ ok: false, errors: ['INVALID_OBSERVATION_BATCH'] })
   })
 })
