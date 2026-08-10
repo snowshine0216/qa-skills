@@ -34,14 +34,16 @@ const actionTones = Object.freeze({
 const rowDigest = row => row.artifact_digest ?? row.digest ?? ''
 const messageText = message => typeof message === 'string' ? message : message?.text ?? message?.message ?? ''
 const bindingAttributes = (row, surface = 'queue') => `data-id="${escapeHtml(row.artifact_id)}" data-digest="${escapeHtml(rowDigest(row))}" data-status="${escapeHtml(row.projected_status)}" data-version="${escapeHtml(row.expected_version)}" data-surface="${surface}"`
+const retryButton = (row, inline) => inline.attempt && inline.message?.retryable
+  ? `<button data-action="inline-review-retry" ${bindingAttributes(row)}>Retry submission</button>`
+  : ''
 const actionButton = (action, row, inline) => {
-  const inlineKey = reviewRowKey(row)
   const disabled = !inline.rationale?.trim() || !isReadyPreviewBinding({ queue: row, preview: inline.preview }) || Boolean(inline.attempt)
-  return `<button id="review-action-${action}-${idSegment(row.artifact_id)}" class="review-action review-action--${actionTones[action]}" data-action="inline-review-action" data-review-action="${action}" ${bindingAttributes(row)} data-inline-key="${escapeHtml(inlineKey)}"${disabled ? ' disabled' : ''}>${actionLabels[action]}</button>`
+  return `<button id="review-action-${action}-${idSegment(row.artifact_id)}" class="review-action review-action--${actionTones[action]}" data-action="inline-review-action" data-review-action="${action}" ${bindingAttributes(row)}${disabled ? ' disabled' : ''}>${actionLabels[action]}</button>`
 }
 const previewMarkup = (row, inline) => {
   const digest = rowDigest(row)
-  const attributes = `data-id="${escapeHtml(row.artifact_id)}" data-digest="${escapeHtml(digest)}" data-inline-key="${escapeHtml(reviewRowKey(row))}"`
+  const attributes = `data-id="${escapeHtml(row.artifact_id)}" data-digest="${escapeHtml(digest)}"`
   const preview = inline.preview
   if (preview?.phase === 'loading') return `<p class="inline-preview-status">Loading knowledge content…</p>`
   if (preview?.phase === 'error') return `<p class="inline-preview-status">${escapeHtml(preview.error)} <button data-action="review-center-retry-preview" ${attributes}>Retry preview</button></p>`
@@ -51,8 +53,7 @@ const previewMarkup = (row, inline) => {
 const queueContent = (row, inline) => {
   const digest = rowDigest(row)
   const expanded = Boolean(inline.preview?.phase && inline.preview.phase !== 'collapsed')
-  const inlineKey = reviewRowKey(row)
-  return `<button class="review-content-toggle" data-action="review-center-expand" data-id="${escapeHtml(row.artifact_id)}" data-digest="${escapeHtml(digest)}" data-inline-key="${escapeHtml(inlineKey)}" aria-expanded="${expanded}">${expanded ? 'Hide knowledge content' : 'Show knowledge content'}</button>${previewMarkup(row, inline)}`
+  return `<button class="review-content-toggle" data-action="review-center-expand" data-id="${escapeHtml(row.artifact_id)}" data-digest="${escapeHtml(digest)}" aria-expanded="${expanded}">${expanded ? 'Hide knowledge content' : 'Show knowledge content'}</button>${previewMarkup(row, inline)}`
 }
 const queueActions = (row, inline) => resolveGovernanceActions(reviewRowActionInput(row))
   .map(action => actionButton(action, row, inline)).join('')
@@ -74,14 +75,13 @@ const rowMarkup = (row, actions = '') => `<article class="review-center-row revi
 </article>`
 
 const queueRowMarkup = (row, inline) => {
-  const inlineKey = reviewRowKey(row)
   return `<article class="review-center-row review-center-card" data-status="${escapeHtml(row.visible_status)}">
   <div class="review-row-title" role="group" aria-label="File name" data-label="File name"><span class="review-cell-label">File name</span><strong>${escapeHtml(fileName(row))}</strong><code>${escapeHtml(row.artifact_id)}</code></div>
   <div class="review-row-status" role="group" aria-label="Status" data-label="Status"><span class="review-cell-label">Status</span>${badge(row.visible_status, row.visible_status === 'Rejected' ? 'bad' : row.visible_status === 'Needs review' || row.visible_status === 'Changes requested' ? 'warn' : 'good')}<small>${row.current ? 'Current digest' : 'Stale digest'}</small></div>
   <div class="review-row-context" role="group" aria-label="Knowledge content" data-label="Knowledge content"><span class="review-cell-label">Knowledge content</span><span>${escapeHtml(row.kind ?? 'Unclassified')}</span><span>${escapeHtml(row.reason ?? row.comment ?? 'No operator comment recorded')}</span>${queueContent(row, inline)}</div>
   <div class="review-row-evidence" role="group" aria-label="Artifact path" data-label="Artifact path"><span class="review-cell-label">Artifact path</span><code>${escapeHtml(row.source_path ?? 'No source path recorded')}</code>${evidence(row)}</div>
   <time role="group" aria-label="Timestamp" data-label="Timestamp"><span class="review-cell-label">Timestamp</span>${escapeHtml(formatTime(row))}</time>
-  <div class="review-row-actions inline-review" role="group" aria-label="Action & rationale" data-label="Action & rationale"><span class="review-cell-label">Action & rationale</span><label><span>Update rationale</span><textarea id="review-center-rationale-${idSegment(row.artifact_id)}" data-action="inline-review-action" ${bindingAttributes(row)} data-inline-key="${escapeHtml(inlineKey)}" placeholder="Explain this digest-bound decision">${escapeHtml(inline.rationale ?? '')}</textarea></label>${queueActions(row, inline)}<p class="action-result" role="status" aria-live="polite">${escapeHtml(messageText(inline.message))}</p></div>
+  <div class="review-row-actions inline-review" role="group" aria-label="Action & rationale" data-label="Action & rationale"><span class="review-cell-label">Action & rationale</span><label><span>Update rationale</span><textarea id="review-center-rationale-${idSegment(row.artifact_id)}" data-action="inline-review-action" ${bindingAttributes(row)} placeholder="Explain this digest-bound decision">${escapeHtml(inline.rationale ?? '')}</textarea></label>${queueActions(row, inline)}<p class="action-result" role="status" aria-live="polite">${escapeHtml(messageText(inline.message))}${retryButton(row, inline)}</p></div>
 </article>`
 }
 

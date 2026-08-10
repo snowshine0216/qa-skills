@@ -34,7 +34,100 @@ const controllerFor = (stateRef, api) => createReviewCenterController({
   document: { getElementById: vi.fn(() => null), querySelector: vi.fn(() => null) }, randomUUID: () => 'request-1',
 })
 
+const readyQueueState = (rationale = '  Checked against source evidence.  ') => {
+  const row = {
+    ...artifact, artifact_digest: artifact.digest, projected_status: 'needs-review', expected_version: 3,
+    current: true, available_actions: ['approve', 'request-changes', 'reject'],
+  }
+  const key = `${artifact.artifact_id}\u0000${artifact.digest}`
+  return {
+    ...initial(),
+    reviewCenter: { ...initial().reviewCenter, queue: [row] },
+    reviewCenterView: { ...initial().reviewCenterView, inlineByKey: {
+      [key]: { rationale, preview: { phase: 'ready', value: artifact } },
+    } },
+  }
+}
+
 describe('Review Center action dialog controller', () => {
+  it('submits a ready Queue action directly with no confirmation modal', async () => {
+    const stateRef = { current: readyQueueState() }
+    const api = successApi()
+    const controller = controllerFor(stateRef, api)
+
+    await controller.submitInlineAction({
+      surface: 'queue', artifactId: 'proposal:one', action: 'approve',
+      digest: 'sha256:one', status: 'needs-review', version: 3,
+    })
+
+    expect(api.reviewArtifact).toHaveBeenCalledWith('proposal:one', {
+      action: 'approve', actor: 'local-operator', comment: 'Checked against source evidence.',
+      expected_digest: 'sha256:one', expected_status: 'needs-review', expected_version: 3, request_id: 'request-1',
+    })
+    expect(stateRef.current.modalStack).toEqual([])
+    expect(stateRef.current.reviewCenterView.inlineByKey['proposal:one\u0000sha256:one']).toBeUndefined()
+  })
+
+  it('submits the ready Inventory artifact through the same direct path', async () => {
+    const inventoryArtifact = {
+      ...artifact,
+      review: {
+        status: 'needs-review', projected_status: 'needs-review', expected_version: 3, current: true,
+        available_actions: ['approve', 'request-changes', 'reject'],
+      },
+    }
+    const stateRef = { current: {
+      ...initial(), artifacts: [inventoryArtifact],
+      modalStack: [{
+        id: 'artifact', artifact: inventoryArtifact, tab: 'content',
+        inlineReview: { preview: { phase: 'ready', value: inventoryArtifact }, rationale: 'Approve this Inventory evidence.' },
+      }],
+    } }
+    const api = successApi()
+    const controller = controllerFor(stateRef, api)
+
+    await controller.submitInlineAction({
+      surface: 'inventory', artifactId: 'proposal:one', action: 'approve',
+      digest: 'sha256:one', status: 'needs-review', version: 3,
+    })
+
+    expect(api.reviewArtifact).toHaveBeenCalledWith('proposal:one', expect.objectContaining({
+      action: 'approve', comment: 'Approve this Inventory evidence.', request_id: 'request-1',
+    }))
+    expect(stateRef.current.modalStack).toEqual([expect.objectContaining({
+      id: 'artifact', inlineReview: expect.objectContaining({ rationale: '', attempt: undefined }),
+    })])
+    expect(stateRef.current.modalStack).not.toContainEqual(expect.objectContaining({ id: 'review-action' }))
+  })
+
+  it('retries an unknown mutation outcome with the identical frozen payload and request ID', async () => {
+    const stateRef = { current: readyQueueState('Retry this exact payload.') }
+    const api = {
+      ...successApi(),
+      reviewArtifact: vi.fn()
+        .mockRejectedValueOnce(new Error('Connection closed after upload.'))
+        .mockResolvedValueOnce({ event: { event_id: 'decision-1' } }),
+    }
+    const controller = controllerFor(stateRef, api)
+    const identity = { surface: 'queue', artifactId: 'proposal:one', digest: 'sha256:one' }
+
+    await controller.submitInlineAction({
+      ...identity, action: 'approve', status: 'needs-review', version: 3,
+    })
+    const failed = stateRef.current.reviewCenterView.inlineByKey['proposal:one\u0000sha256:one']
+    expect(failed).toMatchObject({
+      rationale: 'Retry this exact payload.',
+      attempt: { action: 'approve', requestId: 'request-1' },
+      message: { text: 'Connection closed after upload.', retryable: true },
+    })
+    const firstPayload = api.reviewArtifact.mock.calls[0][1]
+
+    await controller.retryInlineAction(identity)
+
+    expect(api.reviewArtifact).toHaveBeenCalledTimes(2)
+    expect(api.reviewArtifact.mock.calls[1][1]).toBe(firstPayload)
+    expect(api.reviewArtifact.mock.calls[1][1].request_id).toBe('request-1')
+  })
   it('prefills only the source-row comment and exposes a retryable stale preview on digest mismatch', async () => {
     const pendingPreview = deferred()
     const stateRef = { current: initial() }

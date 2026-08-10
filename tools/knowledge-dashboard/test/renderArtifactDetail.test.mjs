@@ -106,4 +106,18 @@ describe('artifact detail rendering', () => {
 
     expect(html.match(/data-review-action="promote"[^>]* disabled/)).toBeTruthy()
   })
+
+  it('renders an explicit mutation retry without serializing the internal binding key', () => {
+    const input = readyDraftModal('Keep the source path.')
+    const html = renderArtifactDetail({ ...input, inlineReview: {
+      ...input.inlineReview,
+      attempt: { action: 'promote' },
+      message: { text: 'Outcome unknown.', retryable: true },
+    } })
+
+    expect(html).toContain('data-action="inline-review-retry"')
+    expect(html).toContain('Outcome unknown.')
+    expect(html).not.toContain('data-inline-key')
+    expect(html).not.toContain('\u0000')
+  })
 })

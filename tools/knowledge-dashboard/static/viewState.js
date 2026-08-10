@@ -40,6 +40,7 @@ export const openModal = (state, modal) => ({ ...state, modalStack: [...(state.m
 
 export const artifactModal = ({ artifact, feedbackSession, triggerId, scrollY }) => Object.freeze({
   id: 'artifact', artifact, tab: 'content', feedbackSession,
+  inlineReview: { preview: { phase: 'ready', value: artifact }, rationale: '' },
   triggerId, scrollY,
 })
 

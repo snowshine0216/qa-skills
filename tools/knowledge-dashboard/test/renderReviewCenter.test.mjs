@@ -136,7 +136,8 @@ describe('Review Center rendering', () => {
     expect(html).toContain('class="inline-preview-content markdown-preview"')
     expect(html).toContain('data-action="review-center-expand" data-id="proposal:&lt;one&gt;" data-digest="sha256:abc"')
     expect(html).toContain('data-action="inline-review-action" data-id="proposal:&lt;one&gt;" data-digest="sha256:abc"')
-    expect(html).toMatch(/data-review-action="approve"[^>]*data-id="proposal:&lt;one&gt;"[^>]*data-digest="sha256:abc"[^>]*data-inline-key="proposal:&lt;one&gt;\u0000sha256:abc" disabled/)
+    expect(html).toMatch(/data-review-action="approve"[^>]*data-id="proposal:&lt;one&gt;"[^>]*data-digest="sha256:abc"[^>]* disabled/)
+    expect(html).not.toContain('data-inline-key')
     expect(html).not.toContain('data-review-action="feedback"')
     expect(html).not.toContain('data-review-action="open"')
   })
@@ -208,10 +209,16 @@ describe('Review Center rendering', () => {
   })
 
   it('locks every Queue action while a submission attempt exists', () => {
-    const html = reviewCenter(queueState('ready', 'Typed rationale', { inline: { attempt: { action: 'approve' } } }))
+    const html = reviewCenter(queueState('ready', 'Typed rationale', { inline: {
+      attempt: { action: 'approve' }, message: { text: 'Outcome unknown.', retryable: true },
+    } }))
 
     expect(html.match(/data-review-action="approve"[^>]* disabled/)).toBeTruthy()
     expect(html.match(/data-review-action="reject"[^>]* disabled/)).toBeTruthy()
+    expect(html).toContain('data-action="inline-review-retry"')
+    expect(html).toContain('Outcome unknown.')
+    expect(html).not.toContain('data-inline-key')
+    expect(html).not.toContain('\u0000')
   })
 
   it('renders only the three canonical governance paths for an eligible Draft row', () => {

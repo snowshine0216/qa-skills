@@ -66,6 +66,9 @@ const actionMetadata = Object.freeze({
 
 const messageText = message => typeof message === 'string' ? message : message?.text ?? message?.message ?? ''
 const bindingAttributes = artifact => `data-id="${escapeHtml(artifact.artifact_id)}" data-digest="${escapeHtml(artifact.digest)}" data-status="${escapeHtml(artifact.review?.projected_status)}" data-version="${escapeHtml(artifact.review?.expected_version)}" data-surface="inventory"`
+const retryButton = (artifact, inline) => inline.attempt && inline.message?.retryable
+  ? `<button data-action="inline-review-retry" ${bindingAttributes(artifact)}>Retry submission</button>`
+  : ''
 
 const governanceButton = (artifact, action, disabled) => {
   const [id, label, tone] = actionMetadata[action]
@@ -93,7 +96,7 @@ const reviewPane = (artifact, inline) => {
     <h3 id="artifact-governance-heading">Governance review</h3>${governance}
     <label class="review-request"><span>Update rationale</span><textarea id="inventory-review-rationale" data-action="inline-review-action" ${bindingAttributes(artifact)} placeholder="Explain this digest-bound decision">${escapeHtml(inline.rationale ?? '')}</textarea></label>
     <div class="review-action-bar">${actions.map(action => governanceButton(artifact, action, disabled)).join('')}</div>
-    <p class="action-result" role="status" aria-live="polite">${escapeHtml(messageText(inline.message))}</p>
+    <p class="action-result" role="status" aria-live="polite">${escapeHtml(messageText(inline.message))}${retryButton(artifact, inline)}</p>
   </section>`
 }
 

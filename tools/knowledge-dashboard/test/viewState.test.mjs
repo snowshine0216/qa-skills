@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  NAVIGATION_IDS, closeTopModal, createInitialState, deriveViewState, filterReleasePages,
+  NAVIGATION_IDS, artifactModal, closeTopModal, createInitialState, deriveViewState, filterReleasePages,
   isInventorySearchShortcut, needsAttention, openModal, routeFromHash, selectVisiblePage,
 } from '../static/viewState.js'
 
@@ -142,6 +142,15 @@ describe('knowledge dashboard derived state', () => {
 })
 
 describe('knowledge operations shell state', () => {
+  it('opens Inventory with an exact ready inline-review snapshot', () => {
+    const artifact = { artifact_id: 'proposal:one', digest: 'sha256:one', review: { status: 'needs-review' }, version: 3 }
+
+    expect(artifactModal({ artifact, feedbackSession: {}, triggerId: 'open-one', scrollY: 0 })).toMatchObject({
+      id: 'artifact', artifact,
+      inlineReview: { preview: { phase: 'ready', value: artifact }, rationale: '' },
+    })
+  })
+
   it('starts on Inventory with the accepted Review Center destination', () => {
     expect(NAVIGATION_IDS).toEqual(['inventory', 'review-center', 'sync', 'evaluation', 'golden', 'retrieval', 'glossary', 'activity'])
     expect(createInitialState('dark')).toMatchObject({

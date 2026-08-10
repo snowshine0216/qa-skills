@@ -5,7 +5,7 @@ const apiFixture = ({ summary = { roots: { knowledge_display_root: 'knowledge/' 
   summary: async () => summary,
   releases: async () => releases,
   artifacts: async () => ({ artifacts: [{ artifact_id: 'article-1', title: 'Inventory article', category: 'domain', status: 'processed', updated_at: '2026-08-06' }] }),
-  preview: async () => ({ artifact_id: 'article-1', digest: 'sha256:article-1', version: 1, status: 'needs-review', title: 'Inventory article', review: { status: 'needs-review' } }),
+  preview: async () => ({ artifact_id: 'article-1', digest: 'sha256:article-1', version: 1, status: 'needs-review', title: 'Inventory article', content: 'Exact article content', review: { status: 'needs-review' } }),
   reviewArtifact: async () => ({ event: { event_id: 'review-1' } }),
   promoteArtifact: async () => ({ event: { event_id: 'promotion-1' } }),
   artifactFeedback: async () => ({ event: { event_id: 'feedback-1' } }),
@@ -18,7 +18,7 @@ const apiFixture = ({ summary = { roots: { knowledge_display_root: 'knowledge/' 
   feedback: async () => ({ events: [] }),
   syncRuns: async () => ({ runs: [] }),
   reviewBundles: async () => ({ bundles: [] }),
-  reviewCenter: async () => ({ queue: [{ artifact_id: 'article-1', title: 'Inventory article', visible_status: 'Needs review', kind: 'domain', source_path: 'knowledge/article.md', available_actions: ['approve', 'request-changes', 'reject'], feedback_allowed: true, current: true }], feedback: [], decisions: [], counts: { 'Needs review': 1 }, attention_count: 1 }),
+  reviewCenter: async () => ({ queue: [{ artifact_id: 'article-1', artifact_digest: 'sha256:article-1', title: 'Inventory article', visible_status: 'Needs review', kind: 'domain', source_path: 'knowledge/article.md', projected_status: 'needs-review', expected_version: 1, available_actions: ['approve', 'request-changes', 'reject'], feedback_allowed: true, current: true }], feedback: [], decisions: [], counts: { 'Needs review': 1 }, attention_count: 1 }),
   glossary: async () => ({ digest: 'sha256:glossary', entries: [] }),
   journey: async () => ({ events: [] }),
   syncScan: async () => ({ configured_count: 0 }),
@@ -163,21 +163,19 @@ describe('dashboard startup', () => {
     await loadApp(api)
     await vi.waitFor(() => expect(document.querySelector('[data-review-action="approve"]')).not.toBeNull())
 
-    const rationale = document.querySelector('[data-action="review-center-rationale"]')
+    document.querySelector('[data-action="review-center-expand"]').click()
+    await vi.waitFor(() => expect(document.querySelector('[data-action="review-center-expand"]')?.getAttribute('aria-expanded')).toBe('true'))
+    const rationale = document.querySelector('textarea[data-action="inline-review-action"]')
     rationale.value = 'Approve against the source evidence.'
     rationale.dispatchEvent(new Event('input', { bubbles: true }))
     await vi.waitFor(() => expect(document.querySelector('[data-review-action="approve"]')?.disabled).toBe(false))
     document.querySelector('[data-review-action="approve"]').click()
-    await vi.waitFor(() => expect(document.querySelector('#review-action-comment')).not.toBeNull())
-    const comment = document.querySelector('#review-action-comment')
-    comment.value = 'Approved against exact source evidence.'
-    comment.dispatchEvent(new Event('input', { bubbles: true }))
-    document.querySelector('[data-action="confirm-review-action"]').click()
 
-    await vi.waitFor(() => expect(document.querySelector('[role="dialog"]')).toBeNull())
-    expect(document.activeElement).toBe(document.querySelector('#review-center-tab-queue'))
+    await vi.waitFor(() => expect(api.reviewArtifact).toHaveBeenCalledTimes(1))
+    expect(document.querySelector('.review-action-dialog')).toBeNull()
+    await vi.waitFor(() => expect(document.activeElement).toBe(document.querySelector('#review-center-tab-queue')))
     expect(api.reviewArtifact).toHaveBeenCalledWith('article-1', {
-      action: 'approve', actor: 'local-operator', comment: 'Approved against exact source evidence.',
+      action: 'approve', actor: 'local-operator', comment: 'Approve against the source evidence.',
       expected_digest: 'sha256:article-1', expected_status: 'needs-review', expected_version: 1,
       request_id: expect.any(String),
     })
@@ -237,7 +235,7 @@ describe('dashboard startup', () => {
     expect([refreshedSearch.selectionStart, refreshedSearch.selectionEnd]).toEqual([2, 9])
   })
 
-  it('keeps a submitting Review Center dialog open when Escape is pressed', async () => {
+  it('locks a direct Review Center action while its request is submitting', async () => {
     window.location.hash = '#/review-center'
     let completeReview
     const api = apiFixture()
@@ -246,24 +244,21 @@ describe('dashboard startup', () => {
     await loadApp(api)
 
     await vi.waitFor(() => expect(document.querySelector('[data-review-action="approve"]')).not.toBeNull())
-    const rationale = document.querySelector('[data-action="review-center-rationale"]')
+    document.querySelector('[data-action="review-center-expand"]').click()
+    await vi.waitFor(() => expect(document.querySelector('[data-action="review-center-expand"]')?.getAttribute('aria-expanded')).toBe('true'))
+    const rationale = document.querySelector('textarea[data-action="inline-review-action"]')
     rationale.value = 'Approve after source review.'
     rationale.dispatchEvent(new Event('input', { bubbles: true }))
     await vi.waitFor(() => expect(document.querySelector('[data-review-action="approve"]')?.disabled).toBe(false))
     document.querySelector('[data-review-action="approve"]').click()
-    await vi.waitFor(() => expect(document.querySelector('#review-action-comment')).not.toBeNull())
-    const comment = document.querySelector('#review-action-comment')
-    comment.value = 'Approved after source review.'
-    comment.dispatchEvent(new Event('input', { bubbles: true }))
-    await vi.waitFor(() => expect(document.querySelector('[data-action="confirm-review-action"]')?.disabled).toBe(false))
-    document.querySelector('[data-action="confirm-review-action"]').click()
-    await vi.waitFor(() => expect(document.querySelector('#review-action-comment')?.disabled).toBe(true))
+    await vi.waitFor(() => expect(document.querySelector('[data-review-action="approve"]')?.disabled).toBe(true))
 
-    document.querySelector('#review-action-comment').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    document.querySelector('textarea[data-action="inline-review-action"]').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
 
-    expect(document.querySelector('[role="dialog"]')).not.toBeNull()
-    expect(document.querySelector('#review-action-comment')?.disabled).toBe(true)
+    expect(document.querySelector('.review-action-dialog')).toBeNull()
+    expect(document.querySelector('[data-review-action="approve"]')?.disabled).toBe(true)
+    expect(document.querySelector('[role="status"]')?.textContent).toContain('Submitting durable review action')
     completeReview({ event: { event_id: 'review-1' } })
-    await vi.waitFor(() => expect(document.querySelector('[role="dialog"]')).toBeNull())
+    await vi.waitFor(() => expect(api.reviewArtifact).toHaveBeenCalledTimes(1))
   })
 })

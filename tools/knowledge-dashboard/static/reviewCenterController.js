@@ -1,4 +1,7 @@
 import { closeTopModal, openModal } from './viewState.js'
+import {
+  artifactActionInput, isReadyPreviewBinding, resolveGovernanceActions, reviewRowActionInput,
+} from './reviewCenterPresentation.js'
 
 const statusFor = Object.freeze({
   promote: 'Published', approve: 'Needs process', 'request-changes': 'Changes requested', 'retract-change-request': 'Needs review', reject: 'Rejected', feedback: 'Status unchanged',
@@ -31,6 +34,24 @@ const withoutInline = (state, key) => {
   const { [key]: omitted, ...remaining } = inlineByKey(state)
   return { ...state, reviewCenterView: { ...state.reviewCenterView, inlineByKey: remaining } }
 }
+const authoritativeCodes = new Set(['REVIEW_STALE', 'PROMOTION_STALE', 'REVIEW_PROMOTION_CONFLICT', 'REVIEW_REQUEST_CONFLICT'])
+const freezeAttempt = ({ action, rationale, snapshot, requestId }) => Object.freeze({
+  action,
+  requestId,
+  binding: Object.freeze({
+    artifactId: snapshot.artifact_id, digest: snapshot.digest,
+    status: snapshot.review.status, version: snapshot.version,
+  }),
+  payload: Object.freeze(action === 'promote'
+    ? {
+        actor: 'local-operator', comment: rationale.trim(), expected_digest: snapshot.digest,
+        expected_version: snapshot.version, request_id: requestId,
+      }
+    : {
+        action, actor: 'local-operator', comment: rationale.trim(), expected_digest: snapshot.digest,
+        expected_status: snapshot.review.status, expected_version: snapshot.version, request_id: requestId,
+      }),
+})
 const refreshState = (state, responses, mutationResult) => {
   const [artifacts, reviewCenter, feedback, journey, summary] = responses
   const refreshedArtifact = modal => {
@@ -103,7 +124,77 @@ export const createReviewCenterController = ({
     return loadQueueContent(id, digest)
   }
   const retryQueueContent = (id, digest) => loadQueueContent(id, digest)
-  const updateInlineRationale = (id, digest, rationale) => commit(withInline(getState(), inlineKey(id, digest), { rationale }))
+  const surfaceInline = ({ surface, artifactId, digest }) => {
+    if (surface === 'queue') return inlineByKey(getState())[inlineKey(artifactId, digest)]
+    const modal = dialog()
+    return modal?.id === 'artifact' && modal.artifact?.artifact_id === artifactId && modal.artifact?.digest === digest
+      ? modal.inlineReview : undefined
+  }
+  const patchSurfaceInline = (state, identity, patch) => {
+    if (identity.surface === 'queue') return withInline(state, inlineKey(identity.artifactId, identity.digest), patch)
+    const modal = state.modalStack.at(-1)
+    if (modal?.id !== 'artifact' || modal.artifact?.artifact_id !== identity.artifactId || modal.artifact?.digest !== identity.digest) return state
+    return patchTop(state, { inlineReview: { ...(modal.inlineReview ?? {}), ...patch } })
+  }
+  const clearSurfaceInline = (state, identity, message) => identity.surface === 'queue'
+    ? withoutInline(state, inlineKey(identity.artifactId, identity.digest))
+    : patchSurfaceInline(state, identity, { rationale: '', attempt: undefined, message })
+  const updateInlineRationale = (...args) => {
+    const [surface, id, digest, rationale] = args.length === 4 ? args : ['queue', ...args]
+    commit(patchSurfaceInline(getState(), { surface, artifactId: id, digest }, { rationale, message: undefined }))
+  }
+  const readyActionSnapshot = ({ surface, artifactId, action, digest, status, version }) => {
+    const inline = surfaceInline({ surface, artifactId, digest })
+    const preview = inline?.preview
+    const snapshot = preview?.value
+    if (!inline || inline.attempt || !inline.rationale?.trim() || preview?.phase !== 'ready') return null
+    if (snapshot?.artifact_id !== artifactId || snapshot.digest !== digest || snapshot.review?.status !== status || snapshot.version !== version) return null
+    const source = surface === 'queue'
+      ? getState().reviewCenter?.queue?.find(row => row.artifact_id === artifactId && (row.artifact_digest ?? row.digest) === digest)
+      : dialog()?.artifact
+    if (!source) return null
+    const input = surface === 'queue' ? reviewRowActionInput(source) : artifactActionInput(source)
+    if (!isReadyPreviewBinding({ queue: input, preview }) || !resolveGovernanceActions(input).includes(action)) return null
+    return { inline, snapshot }
+  }
+  const dispatchAttempt = (attempt) => attempt.action === 'promote'
+    ? api.promoteArtifact(attempt.binding.artifactId, attempt.payload)
+    : api.reviewArtifact(attempt.binding.artifactId, attempt.payload)
+  const runInlineAttempt = async (identity, attempt) => {
+    commit(patchSurfaceInline(getState(), identity, {
+      attempt, message: { text: 'Submitting durable review action…', retryable: false },
+    }))
+    try {
+      const mutationResult = await dispatchAttempt(attempt)
+      if (surfaceInline(identity)?.attempt?.requestId !== attempt.requestId) return
+      const responses = await Promise.all([api.artifacts(), api.reviewCenter(), api.feedback(), api.journey(), api.summary()])
+      if (surfaceInline(identity)?.attempt?.requestId !== attempt.requestId) return
+      const refreshed = refreshState(getState(), responses, mutationResult)
+      commit(clearSurfaceInline(refreshed, identity, { text: `Resulting status: ${statusFor[attempt.action]}`, retryable: false }))
+      focus(identity.surface === 'queue' ? 'review-center-tab-queue' : 'modal-close')
+    } catch (error) {
+      if (surfaceInline(identity)?.attempt?.requestId !== attempt.requestId) return
+      commit(patchSurfaceInline(getState(), identity, {
+        attempt: authoritativeCodes.has(error?.code) ? undefined : attempt,
+        message: { text: errorText(error), retryable: !authoritativeCodes.has(error?.code) },
+      }))
+    }
+  }
+  const submitInlineAction = async input => {
+    const ready = readyActionSnapshot(input)
+    if (!ready) return
+    const identity = { surface: input.surface, artifactId: input.artifactId, digest: input.digest }
+    const attempt = freezeAttempt({
+      action: input.action, rationale: ready.inline.rationale,
+      snapshot: ready.snapshot, requestId: randomUUID(),
+    })
+    await runInlineAttempt(identity, attempt)
+  }
+  const retryInlineAction = async identity => {
+    const inline = surfaceInline(identity)
+    if (!inline?.attempt || inline.message?.retryable !== true) return
+    await runInlineAttempt(identity, inline.attempt)
+  }
   const openActionDialog = async (trigger, id, action, sourceInlineKey) => {
     const owner = ++previewRequest
     try {
@@ -170,5 +261,5 @@ export const createReviewCenterController = ({
     }
   }
   return Object.freeze({ selectTab, updateFilters, openArtifact, openActionDialog, updateComment, confirmAction, closeDialog, refreshStale, invalidatePreview,
-    toggleQueueContent, retryQueueContent, updateInlineRationale })
+    toggleQueueContent, retryQueueContent, updateInlineRationale, submitInlineAction, retryInlineAction })
 }

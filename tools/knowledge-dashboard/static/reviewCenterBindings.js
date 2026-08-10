@@ -19,6 +19,13 @@ export const bindReviewCenter = ({ controller, document }) => Object.freeze({
     else if (action === 'review-center-tab') controller.selectTab(button.dataset.tab)
     else if (action === 'review-center-expand') controller.toggleQueueContent(button.dataset.id, button.dataset.digest)
     else if (action === 'review-center-retry-preview') controller.retryQueueContent(button.dataset.id, button.dataset.digest)
+    else if (action === 'inline-review-retry') controller.retryInlineAction({
+      surface: button.dataset.surface, artifactId: button.dataset.id, digest: button.dataset.digest,
+    })
+    else if (action === 'inline-review-action' && button.dataset.reviewAction) controller.submitInlineAction({
+      surface: button.dataset.surface, artifactId: button.dataset.id, action: button.dataset.reviewAction,
+      digest: button.dataset.digest, status: button.dataset.status, version: Number(button.dataset.version),
+    })
     else if (action === 'review-center-action') {
       if (button.dataset.reviewAction === 'open') controller.openArtifact(button, button.dataset.id)
       else controller.openActionDialog(button, button.dataset.id, button.dataset.reviewAction, button.dataset.inlineKey)
@@ -26,6 +33,10 @@ export const bindReviewCenter = ({ controller, document }) => Object.freeze({
     return true
   },
   input: event => {
+    if (event.target.dataset.action === 'inline-review-action') {
+      controller.updateInlineRationale(event.target.dataset.surface, event.target.dataset.id, event.target.dataset.digest, event.target.value)
+      return true
+    }
     if (event.target.dataset.action === 'review-center-rationale' || event.target.id === 'review-center-rationale') {
       controller.updateInlineRationale(event.target.dataset.id, event.target.dataset.digest, event.target.value)
       return true
