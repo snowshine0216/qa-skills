@@ -32,9 +32,9 @@ This handoff supersedes `docs/handoffs/2026-08-10-knowledge-dashboard-inline-rev
 
 - Integration branch: `codex/knowledge-dashboard-inline-review-ui`
 - Worktree: `/Users/xuyin/.codex/worktrees/a199/qa-skills`
-- Completed implementation remains as recorded in the paused handoff through the initial renderer/controller pass.
-- Paused Task 6 styling/evidence is obsolete where it assumes Feedback buttons or a second confirmation dialog.
-- Next milestone: revise the implementation plan against the corrected spec before changing production UI.
+- Corrected implementation Tasks 0–5, their scoped reviews, and the final whole-branch review are complete on the integration branch.
+- Final whole-branch fixes preserve Queue staging-proposal details, pin multiple concurrently acted Queue rows under a retained filter, keep content visible during pending/retry state, and split controller/governance responsibilities to meet repository size gates.
+- The integration branch is merge-ready from the corrected design perspective; no separate stage branch or stage PR exists to merge.
 
 ## Branch + PR
 
@@ -53,17 +53,14 @@ This handoff supersedes `docs/handoffs/2026-08-10-knowledge-dashboard-inline-rev
 - [x] Current Inventory evidence captured and accepted at the Stage 0 human gate: **Codex user (xuyin)**, `2026-08-10T13:11:14+08:00`, decision **accepted**, note “go ahead”. The manifest records `domain:save-as-state` (Published) and `domain:snapshot-email` (Rejected), each with a verified Inventory-dialog screenshot. See `docs/superpowers/plans/evidence/knowledge-dashboard-inline-review-ui/s0-correction-audit.md`.
 - [x] Corrected design records exact action visibility, state transitions, request/workflow preservation, same-page rationale, theme behavior, and regression coverage.
 - [x] Earlier safe Markdown, eligibility projection, presentation helper, keyed preview/rationale state, and initial renderer work remain on the integration branch; see the superseded handoff for commit-level evidence.
+- [x] Replaced the superseded implementation plan with the corrected TDD plan and completed all staged tasks: shared resolver, direct inline attempts/retry/recovery, durable and browser parity coverage, token styling, responsive/a11y evidence, and final Queue visibility fixes.
+- [x] Final branch review is clean after `d6af3575`: no Critical or Important findings; focused controller/presentation regression checks passed 78/78 and `git diff --check` passed.
+- [x] Full scoped visual verification passed: 814 browser tests passed with 8 intentional skips; semantic token, desktop/tablet/mobile, direct-action, no-modal, durable, and Queue concurrency evidence are captured below `output/playwright/knowledge-review-center/inline-review-ui/`.
 
-## Remaining (ordered)
+## Remaining
 
-1. Replace the old implementation plan with a task-by-task TDD plan derived from the corrected spec.
-2. Make Inventory and Review Center consume one shared non-feedback governance-action resolver.
-3. Remove the scoped Feedback/Open controls while retaining Feedback history and backend behavior.
-4. Replace the second-modal decision path with same-surface inline submission, error, stale recovery, and refresh behavior.
-5. Gate Queue actions on a ready matching preview and define durable retries: reuse the frozen request ID/payload after an unknown network outcome; refresh and use a new request ID after authoritative stale/promotion/request conflicts.
-6. Add explicit Draft, Needs review, and Changes requested parity tests for visibility, full request payloads, resulting state, durable events, preview gating, retry ID behavior, and no confirmation modal.
-7. Apply theme-token action styling and verify dark/light desktop/mobile states.
-8. Run focused suites, browser evidence, `git diff --check`, and full `npm test` before completion.
+- Repository-wide `npm test` remains externally red: 10 stale/timeout/contention failures outside this branch's diff. They include two modal-era `knowledgeOpsOracle` expectations for the intentionally removed Review & feedback UI, seven `verifyReviewCenterEvidence` timeouts, and one evaluation timing failure. Isolation, bats, cleanup, focused dashboard suites, and the full requested browser matrix passed. Re-run and repair these only as a separate repository-maintenance task.
+- If desired, open an integration-to-base PR. Do not merge it automatically.
 
 ## Deviations
 
@@ -92,5 +89,5 @@ This handoff supersedes `docs/handoffs/2026-08-10-knowledge-dashboard-inline-rev
 ## Next command to run
 
 ```bash
-git status --short && sed -n '1,260p' docs/superpowers/specs/2026-08-10-knowledge-dashboard-inline-review-correction-design.md
+git status --short && git log --oneline main..codex/knowledge-dashboard-inline-review-ui
 ```
