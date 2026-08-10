@@ -2,13 +2,21 @@ import { chmod, lstat, mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
-import { writeObservationSpawnManifest } from '../lib/observation-spawn.mjs'
+import { OBSERVATION_SPAWN_MANIFEST_KEYS, validateObservationSpawnManifest, writeObservationSpawnManifest } from '../lib/observation-spawn.mjs'
 import { OBSERVATION_PROMPT_TEMPLATE } from '../lib/observation-prompt.mjs'
 import { OBSERVATION_RESULT_SCHEMA_HASH } from '../lib/observation-schema.mjs'
 import { sha256 } from '../lib/sha256.mjs'
 import { OBSERVATION_INPUT as INPUT, createObservationBundle } from './observation-spawn-fixtures.mjs'
 
 describe('writeObservationSpawnManifest', () => {
+  it('exports the exact canonical manifest validator for later resume consumers', async () => {
+    const manifest = await writeObservationSpawnManifest(INPUT, createObservationBundle(), '/tmp/manifest.json', { writeExclusiveJson: async () => undefined })
+
+    expect(validateObservationSpawnManifest(manifest)).toEqual(manifest)
+    expect(OBSERVATION_SPAWN_MANIFEST_KEYS).toContain('resultPath')
+    expect(() => validateObservationSpawnManifest({ ...manifest, unsafe: true })).toThrow('INVALID_OBSERVATION_SPAWN_MANIFEST')
+  })
+
   it('creates an immutable deterministic version bundle with the fixed token limits', () => {
     const first = createObservationBundle()
     const second = createObservationBundle()

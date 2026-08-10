@@ -5,8 +5,9 @@ import { createObservationBundle, OBSERVATION_INPUT } from './observation-spawn-
 
 export const RATE_CARD = Object.freeze({
   schemaVersion: 'customer-defect-triage/observation-rate-card/v1', version: 'rates-2026-08',
-  provider: 'codex', model: 'gpt-5.6-terra', tokenSource: 'provider_usage',
-  rates: { inputTokens: 0.001, cachedInputTokens: 0.0001, outputTokens: 0.002, reasoningTokens: 0.003 },
+  provider: 'codex', model: 'gpt-5.6-terra', tokenSource: 'provider_usage', unit: 'per_1000000_tokens',
+  semantics: { inputExcludesCached: true, outputExcludesReasoning: true },
+  rates: { inputTokens: 1, cachedInputTokens: 0.1, outputTokens: 2, reasoningTokens: 3 },
 })
 
 const receiptTokens = () => ({
@@ -37,8 +38,10 @@ export const createObservationFacts = async () => {
     lifecycleGeneration: manifest.lifecycleGeneration, attemptId: 'attempt-1', retryOfAttemptId: null,
     requestedProvider: manifest.requestedProvider, requestedModel: manifest.requestedModel, requestedReasoning: manifest.requestedReasoning,
     observedProvider: 'codex', observedModel: 'gpt-5.6-terra', observedReasoning: 'medium', resultPath: manifest.resultPath,
+    rateCardVersion: RATE_CARD.version, rateUnit: RATE_CARD.unit, tokenSemantics: RATE_CARD.semantics,
     terminalDisposition: 'completed', attemptStatus: 'completed', startedAt: '2026-08-10T00:00:00.000Z', endedAt: '2026-08-10T00:00:01.000Z',
-    timing: { queuedMs: 5, executionElapsedMs: 1000, resumeElapsedMs: 4, totalElapsedMs: 1009 }, tokens: receiptTokens(),
+    timing: { queuedMs: 5, executionElapsedMs: 1000, resumeElapsedMs: 4, totalElapsedMs: 1009 },
+    timingEvidence: { executionSource: 'bound_timestamps', queuedSource: 'adapter_measurement', resumeSource: 'adapter_measurement' }, tokens: receiptTokens(),
   }
   return { manifest, result, receipt }
 }

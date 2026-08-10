@@ -1,6 +1,6 @@
 import { canonicalJson } from './canonical-json.mjs'
 import { isAbsolute } from 'node:path'
-import { OBSERVATION_SPAWN_MANIFEST_SCHEMA_ID } from './observation-spawn.mjs'
+import { validateObservationSpawnManifest } from './observation-spawn.mjs'
 import { OBSERVATION_TERMINAL_DISPOSITIONS, deepFreeze, hasExactKeys, validateObservationBatch } from './observation-schema.mjs'
 import { evaluateRateCard } from './rate-card.mjs'
 import { sha256 } from './sha256.mjs'
@@ -11,13 +11,11 @@ const RECEIPT_KEYS = Object.freeze([
   'schemaVersion', 'manifestHash', 'resultHash', 'runId', 'modelCallId', 'issueFingerprint', 'issueKey', 'lifecycleGeneration',
   'attemptId', 'retryOfAttemptId', 'requestedProvider', 'requestedModel', 'requestedReasoning', 'observedProvider', 'observedModel',
   'observedReasoning', 'resultPath', 'terminalDisposition', 'attemptStatus', 'startedAt', 'endedAt', 'timing', 'tokens',
-])
-const MANIFEST_KEYS = Object.freeze([
-  'schemaVersion', 'status', 'codeRevision', 'runId', 'modelCallId', 'issueFingerprint', 'issueKey', 'lifecycleGeneration',
-  'sanitizedInputRef', 'sanitizedInputHash', 'promptId', 'promptHash', 'prompt', 'outputSchemaId', 'outputSchemaHash',
-  'requestedProvider', 'requestedModel', 'requestedReasoning', 'versionBundleId', 'resultPath', 'maxPromptTokens', 'maxResponseTokens',
+  'timingEvidence', 'rateCardVersion', 'rateUnit', 'tokenSemantics',
 ])
 const TIMING_KEYS = Object.freeze(['queuedMs', 'executionElapsedMs', 'resumeElapsedMs', 'totalElapsedMs'])
+const TIMING_EVIDENCE_KEYS = Object.freeze(['executionSource', 'queuedSource', 'resumeSource'])
+const TOKEN_SEMANTICS_KEYS = Object.freeze(['inputExcludesCached', 'outputExcludesReasoning'])
 const TOKEN_KEYS = Object.freeze(['inputTokens', 'cachedInputTokens', 'outputTokens', 'reasoningTokens'])
 const TOKEN_VALUE_KEYS = Object.freeze(['value', 'reason', 'source'])
 const REASONS = Object.freeze(['provider_did_not_report', 'adapter_unavailable', 'not_applicable', 'terminal_failure', 'timeout'])
@@ -28,14 +26,9 @@ const milliseconds = (value) => Number.isSafeInteger(value) && value >= 0
 const timestamp = (value) => text(value) && !Number.isNaN(Date.parse(value))
 const fail = (code) => { throw new Error(code) }
 
-const validManifest = (manifest) => hasExactKeys(manifest, MANIFEST_KEYS) && manifest.schemaVersion === OBSERVATION_SPAWN_MANIFEST_SCHEMA_ID &&
-  manifest.status === 'awaiting_outer_orchestrator' && /^[a-f0-9]{40}$/.test(manifest.codeRevision) &&
-  ['runId', 'modelCallId', 'issueKey', 'sanitizedInputRef', 'promptId', 'prompt', 'outputSchemaId', 'requestedProvider', 'requestedModel', 'requestedReasoning'].every((key) => text(manifest[key])) &&
-  [manifest.issueFingerprint, manifest.sanitizedInputHash, manifest.promptHash, manifest.outputSchemaHash, manifest.versionBundleId].every(hash) &&
-  Number.isSafeInteger(manifest.lifecycleGeneration) && manifest.lifecycleGeneration > 0 && isAbsolute(manifest.resultPath) &&
-  manifest.maxPromptTokens === 12000 && manifest.maxResponseTokens === 2000
 const validToken = (token) => hasExactKeys(token, TOKEN_VALUE_KEYS) && SOURCES.includes(token.source) &&
-  (milliseconds(token.value) ? token.reason === null : token.value === null && REASONS.includes(token.reason))
+  (milliseconds(token.value) ? token.reason === null && ['provider_usage', 'adapter_measurement'].includes(token.source) :
+    token.value === null && REASONS.includes(token.reason) && token.source === 'unavailable')
 const validReceipt = (receipt) => hasExactKeys(receipt, RECEIPT_KEYS) && receipt.schemaVersion === OBSERVATION_DISPATCH_RECEIPT_SCHEMA_ID &&
   [receipt.manifestHash, receipt.resultHash, receipt.issueFingerprint].every(hash) &&
   ['runId', 'modelCallId', 'issueKey', 'attemptId', 'requestedProvider', 'requestedModel', 'requestedReasoning', 'observedProvider', 'observedModel', 'observedReasoning', 'terminalDisposition'].every(text) &&
@@ -43,6 +36,10 @@ const validReceipt = (receipt) => hasExactKeys(receipt, RECEIPT_KEYS) && receipt
   isAbsolute(receipt.resultPath) && OBSERVATION_TERMINAL_DISPOSITIONS.includes(receipt.terminalDisposition) &&
   ['completed', 'timeout', 'failed'].includes(receipt.attemptStatus) &&
   timestamp(receipt.startedAt) && timestamp(receipt.endedAt) && hasExactKeys(receipt.timing, TIMING_KEYS) && Object.values(receipt.timing).every(milliseconds) &&
+  hasExactKeys(receipt.timingEvidence, TIMING_EVIDENCE_KEYS) && receipt.timingEvidence.executionSource === 'bound_timestamps' &&
+  receipt.timingEvidence.queuedSource === 'adapter_measurement' && receipt.timingEvidence.resumeSource === 'adapter_measurement' &&
+  text(receipt.rateCardVersion) && receipt.rateUnit === 'per_1000000_tokens' && hasExactKeys(receipt.tokenSemantics, TOKEN_SEMANTICS_KEYS) &&
+  receipt.tokenSemantics.inputExcludesCached === true && receipt.tokenSemantics.outputExcludesReasoning === true &&
   hasExactKeys(receipt.tokens, TOKEN_KEYS) && Object.values(receipt.tokens).every(validToken)
 
 const bound = (manifest, result, receipt) => {
@@ -61,10 +58,10 @@ const measuredTokens = (tokens) => Object.fromEntries(TOKEN_KEYS.map((key) => [k
 const sharedTokenSource = (tokens) => TOKEN_KEYS.some((key) => tokens[key].value === null) ||
   TOKEN_KEYS.every((key) => tokens[key].source === tokens.inputTokens.source) ? tokens.inputTokens.source : null
 const validTiming = (receipt) => receipt.timing.totalElapsedMs === receipt.timing.queuedMs + receipt.timing.executionElapsedMs + receipt.timing.resumeElapsedMs &&
-  Date.parse(receipt.endedAt) >= Date.parse(receipt.startedAt)
+  Date.parse(receipt.endedAt) - Date.parse(receipt.startedAt) === receipt.timing.executionElapsedMs
 
 export const buildAttemptEvidence = ({ manifest, result, receipt, rateCard } = {}) => {
-  if (!validManifest(manifest)) fail('INVALID_OBSERVATION_MANIFEST')
+  try { validateObservationSpawnManifest(manifest) } catch { fail('INVALID_OBSERVATION_MANIFEST') }
   if (!validReceipt(receipt) || !validTiming(receipt)) fail('INVALID_ATTEMPT_EVIDENCE')
   if (receipt.observedProvider !== receipt.requestedProvider || receipt.observedModel !== receipt.requestedModel ||
     receipt.observedReasoning !== receipt.requestedReasoning) fail('OBSERVED_IDENTITY_MISMATCH')
@@ -79,7 +76,8 @@ export const buildAttemptEvidence = ({ manifest, result, receipt, rateCard } = {
   bound(manifest, result, receipt)
   const tokens = measuredTokens(receipt.tokens)
   const cost = evaluateRateCard({ provider: receipt.observedProvider, model: receipt.observedModel,
-    tokenSource: sharedTokenSource(receipt.tokens), tokens, rateCard })
+    tokenSource: sharedTokenSource(receipt.tokens), expectedRateCardVersion: receipt.rateCardVersion, rateUnit: receipt.rateUnit,
+    tokenSemantics: receipt.tokenSemantics, tokens, rateCard })
   return deepFreeze({ schemaVersion: 'customer-defect-triage/attempt-evidence/v1', status: receipt.attemptStatus === 'completed' ? 'completed' : 'retryable_incomplete',
     attemptId: receipt.attemptId, retryOfAttemptId: receipt.retryOfAttemptId, manifestHash: receipt.manifestHash, resultHash: receipt.resultHash,
     requestedProvider: receipt.requestedProvider, requestedModel: receipt.requestedModel, requestedReasoning: receipt.requestedReasoning,

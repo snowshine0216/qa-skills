@@ -7,7 +7,7 @@ describe('buildAttemptEvidence', () => {
     const { manifest, result, receipt } = await createObservationFacts()
     const evidence = buildAttemptEvidence({ manifest, result, receipt, rateCard: RATE_CARD })
 
-    expect(evidence).toMatchObject({ status: 'completed', attemptId: 'attempt-1', billedCostUsd: null, estimatedCostUsd: 0.192 })
+    expect(evidence).toMatchObject({ status: 'completed', attemptId: 'attempt-1', billedCostUsd: null, estimatedCostUsd: 0.000192 })
     expect(evidence.tokens).toEqual({ inputTokens: 100, cachedInputTokens: 20, outputTokens: 30, reasoningTokens: 10 })
     expect(Object.isFrozen(evidence)).toBe(true)
   })
@@ -34,6 +34,31 @@ describe('buildAttemptEvidence', () => {
 
     expect(evidence).toMatchObject({ estimatedCostUsd: null, billedCostUsd: null, costReason: 'UNMEASURABLE_TOKENS' })
     expect(evidence.tokens.reasoningTokens).toBeNull()
+  })
+
+  it.each([
+    ['measured value with unavailable source', { value: 1, reason: null, source: 'unavailable' }],
+    ['null value with provider source', { value: null, reason: 'provider_did_not_report', source: 'provider_usage' }],
+    ['measured value with unmeasurable reason', { value: 1, reason: 'timeout', source: 'provider_usage' }],
+  ])('rejects crossed token evidence: %s', async (_name, token) => {
+    const facts = await createObservationFacts()
+    facts.receipt.tokens.inputTokens = token
+
+    expect(() => buildAttemptEvidence({ ...facts, rateCard: RATE_CARD })).toThrow('INVALID_ATTEMPT_EVIDENCE')
+  })
+
+  it('rejects execution timing that conflicts with its bound start/end timestamps', async () => {
+    const facts = await createObservationFacts()
+    facts.receipt.timing = { queuedMs: 5, executionElapsedMs: 1, resumeElapsedMs: 4, totalElapsedMs: 10 }
+
+    expect(() => buildAttemptEvidence({ ...facts, rateCard: RATE_CARD })).toThrow('INVALID_ATTEMPT_EVIDENCE')
+  })
+
+  it('accepts only explicit timing derivation evidence', async () => {
+    const facts = await createObservationFacts()
+    facts.receipt.timingEvidence = { executionSource: 'bound_timestamps', queuedSource: 'adapter_measurement', resumeSource: 'adapter_measurement' }
+
+    expect(buildAttemptEvidence({ ...facts, rateCard: RATE_CARD }).timing).toEqual(facts.receipt.timing)
   })
 
   it('does not estimate when token-source semantics differ between required classes', async () => {
