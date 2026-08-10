@@ -16,6 +16,7 @@ const laneLock = (lock, identity) => lock.cases?.[identity.case_id]?.lanes?.[ide
   : lock
 
 const digestRows = lock => Object.values(lock.families ?? {}).filter(family => family.status === 'frozen').flatMap(family => family.files)
+const isAuditOnly = row => row?.audit_only === true && row?.generator_visible === false && String(row?.target_path ?? '').startsWith('audit/')
 const coordinateInventory = ({ bytes, coordinate }) => {
   const value = JSON.parse(bytes.toString('utf8')); const key = ['members', 'inventory', 'issues'].find(name => Array.isArray(value[name]))
   if (!key) return value
@@ -24,8 +25,8 @@ const coordinateInventory = ({ bytes, coordinate }) => {
 }
 const digestEvidence = (lock, sourceSnapshot) => {
   const rows = digestRows(lock)
-  const coordinates = rows.map(row => sourceSnapshot.materialized.get(resolve(row.path)))
-  if (coordinates.some(row => !row)) throw new Error('EXACT_ATTEMPT: digest evidence is absent from the materialized cache')
+  const coordinates = rows.map(row => (isAuditOnly(row) ? sourceSnapshot.audit : sourceSnapshot.materialized).get(resolve(row.path)))
+  if (coordinates.some(row => !row)) throw new Error('EXACT_ATTEMPT: digest evidence is absent from the source cache')
   return { expected: Object.fromEntries(rows.map(row => [row.path, row.sha256])), actual: Object.fromEntries(rows.map((row, index) => [row.path, coordinates[index].digest])), coordinates: coordinates.map(({ bytes, ...row }) => row) }
 }
 
@@ -93,12 +94,12 @@ export const readExactAttempt = async ({ outputRoot, repoRoot, config, identity,
   const [lockRecord, parentRecord] = await Promise.all([snapshotReader.coordinate(lockPath), snapshotReader.readJson(qpo.binding.sources.receipt.path)]); const lockCoordinate = { path: lockRecord.path, digest: lockRecord.digest }; const bindingCoordinate = { path: qpo.bindingRecord.path, digest: qpo.bindingRecord.digest }; const discoveryCoordinate = { path: qpo.discoveryRecord.path, digest: qpo.discoveryRecord.digest }; const planCoordinate = { path: qpo.planRecord.path, digest: qpo.planRecord.digest }; const goldenCoordinate = answers.obligationCoordinate
   const parentReceipt = parentRecord.json
   const parent = validateOrchestratorReceipt(parentReceipt, { identity, qpoCommit: lock.qpo_commit ?? parentReceipt.qpo_commit })
-  const jiraFile = digestRows(lock).find(row => /jira_catalog/i.test(row.path))
-  const githubFile = digestRows(lock).find(row => /github_eligible/i.test(row.path))
+  const jiraFile = digestRows(lock).find(row => isAuditOnly(row) && /jira_catalog/i.test(row.path)) ?? digestRows(lock).find(row => /jira_catalog/i.test(row.path))
+  const githubFile = digestRows(lock).find(row => isAuditOnly(row) && /github_eligible/i.test(row.path)) ?? digestRows(lock).find(row => /github_eligible/i.test(row.path))
   if (!jiraFile || !githubFile) throw new Error('EXACT_ATTEMPT: locked Jira and GitHub inputs are required')
-  const materialized = path => sourceSnapshot?.materialized.get(resolve(path))
-  const [jiraSnapshot, githubSnapshot] = [materialized(jiraFile.path), materialized(githubFile.path)]
-  if (!jiraSnapshot || !githubSnapshot) throw new Error('EXACT_ATTEMPT: Jira and GitHub must be resolved through materialized inputs')
+  const source = row => (isAuditOnly(row) ? sourceSnapshot.audit : sourceSnapshot.materialized).get(resolve(row.path))
+  const [jiraSnapshot, githubSnapshot] = [source(jiraFile), source(githubFile)]
+  if (!jiraSnapshot || !githubSnapshot) throw new Error('EXACT_ATTEMPT: Jira and GitHub locked inputs are unavailable')
   const [jiraBytes, githubBytes] = [jiraSnapshot.bytes, githubSnapshot.bytes]
   if (snapshotReader.hash(jiraBytes) !== jiraFile.sha256 || snapshotReader.hash(githubBytes) !== githubFile.sha256) throw new Error('EXACT_ATTEMPT: locked evidence bytes drifted')
   const jiraCoordinate = { path: jiraSnapshot.path, digest: jiraSnapshot.digest }; const githubCoordinate = { path: githubSnapshot.path, digest: githubSnapshot.digest }

@@ -57,11 +57,11 @@ const completeBoundAttempt = async ({ identity, bindingDigest: digest, receiptDi
   return immutable({ ok: true, identity, binding_digest: digest })
 }
 
-const executeTrialWork = async ({ command, identity, services, eventStore, eventId, receiptDigest }) => {
+const executeTrialWork = async ({ command, identity, services, eventStore, eventId, receiptDigest, parentReceiptPath }) => {
   const resume = command === 'resume'
   const qpo = resume
-    ? await requireBoundary(services.resumeQpo, 'resumeQpo')({ identity, resumeIdentity: identity })
-    : await requireBoundary(services.runQpo, 'runQpo')({ identity })
+    ? await requireBoundary(services.resumeQpo, 'resumeQpo')({ identity, resumeIdentity: identity, parentReceiptPath })
+    : await requireBoundary(services.runQpo, 'runQpo')({ identity, parentReceiptPath })
   const state = qpoState(qpo)
   if (state !== 'completed') {
     await eventStore.append(event(eventId, `qpo_${state}`, identity, { reason: qpo.reason ?? 'QPO nonterminal boundary', ...(qpo.claim_digest ? { claim_digest: qpo.claim_digest } : {}), ...(qpo.qpo_run_id ?? qpo.qpo_run_dir ? { qpo_run_id: qpo.qpo_run_id ?? qpo.qpo_run_dir } : {}) }))
@@ -76,7 +76,7 @@ const executeTrialWork = async ({ command, identity, services, eventStore, event
   return { state: 'completed', qpo: immutable(issued), binding: immutable(binding) }
 }
 
-const executeTrial = async ({ command, identity, services, eventStore, leaseFor, eventId, mode, operatorDecisionReceipt }) => {
+const executeTrial = async ({ command, identity, services, eventStore, leaseFor, eventId, mode, operatorDecisionReceipt, parentReceiptPath }) => {
   const resume = command === 'resume'
   const persisted = resume ? await resumeState(eventStore, identity) : null
   const lease = await acquireLease(leaseFor, identity)
@@ -85,13 +85,14 @@ const executeTrial = async ({ command, identity, services, eventStore, leaseFor,
   try {
     if (persisted?.stage === 'qpo_bound') return await completeBoundAttempt({ identity, bindingDigest: persisted.binding_digest, receiptDigest: persisted.receipt_digest, services, eventStore, eventId }).then(binding => ({ state: 'completed', qpo: {}, binding }))
     const authorization = await authorizeResume({ identity, persisted, services, eventStore, eventId, mode, receiptPath: operatorDecisionReceipt })
+    if (mode === 'live' && !parentReceiptPath) failure('live run and resume require an absolute --parent-receipt')
     if (!resume && mode === 'live') {
-      await requireBoundary(services.prepareQpoAttempt, 'prepareQpoAttempt')({ identity })
+      await requireBoundary(services.prepareQpoAttempt, 'prepareQpoAttempt')({ identity, parentReceiptPath })
     }
     if (!resume) {
       await eventStore.append(event(eventId, 'attempt_started', identity)); started = true
     }
-    return await executeTrialWork({ command, identity, services, eventStore, eventId, receiptDigest: authorization?.receipt_digest ?? persisted?.receipt_digest })
+    return await executeTrialWork({ command, identity, services, eventStore, eventId, receiptDigest: authorization?.receipt_digest ?? persisted?.receipt_digest, parentReceiptPath })
   } catch (error) {
     workError = error
     if (started && !(await eventStore.replay()).attempts?.[attemptKey(identity)]?.stage?.includes('bound')) {
@@ -182,7 +183,7 @@ export const createCampaignCli = ({ readConfig, parseArgs, mode, services = {}, 
         if (evaluation.terminal === 'paused') return status('EVALUATION_PAUSED', 'EVALUATION_PAUSED', evaluation)
         return status('EVALUATION_COMPLETE', 'EVALUATION_COMPLETE', evaluation)
       }
-      const trial = await executeTrial({ command: parsed.command, identity, services, eventStore, leaseFor, eventId, mode, operatorDecisionReceipt: parsed.operatorDecisionReceipt })
+      const trial = await executeTrial({ command: parsed.command, identity, services, eventStore, leaseFor, eventId, mode, operatorDecisionReceipt: parsed.operatorDecisionReceipt, parentReceiptPath: parsed.parentReceiptPath })
       return trial.state === 'completed'
         ? status('QPO_TRIAL_COMPLETE', 'QPO_TRIAL_COMPLETE', trial)
         : status(`QPO_${trial.state.toUpperCase()}`, `QPO_${trial.state.toUpperCase()}`, { ...trial, relay_claims: trial.qpo?.relay_claims ?? [] })

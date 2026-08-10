@@ -231,21 +231,14 @@ describe('GitHub PR catalog', () => {
     expect(validation.failures.join('\n')).toMatch(/matchedKeys|captured metadata|Jira key membership/i)
   })
 
-  it('rejects metadata-derived Jira keys that have no authoritative inventory type', () => {
+  it('ignores Jira-shaped metadata tokens absent from the authoritative inventory', () => {
     const unknownMetadata = metadataFor(['STORY-2', 'UNKNOWN-9'], 99)
-    const excluded = {
-      id: 'PR-unknown', matchedKeys: ['STORY-2', 'UNKNOWN-9'],
-      keyTypes: { 'STORY-2': 'Story' }, state: 'merged',
-      fetchStatus: completeFor(unknownMetadata), metadata: unknownMetadata,
-      disposition: 'excluded_unresolved_key_type', generatorVisible: false,
-    }
-    const validation = validateGithubPrCatalog({
+    const result = buildGithubPrCatalog({
       jiraInventory,
       searchLedger: [completeSearch('FEAT-1', []), completeSearch('STORY-2', ['PR-unknown'])],
-      catalog: [], excludedLedger: [excluded],
+      candidates: [{ id: 'PR-unknown', state: 'merged', fetchStatus: completeFor(unknownMetadata), metadata: unknownMetadata, diff: { ...diff, sha256: DIGEST } }],
     })
-
-    expect(validation.ok).toBe(false)
-    expect(validation.failures.join('\n')).toMatch(/untyped|unresolved.*UNKNOWN-9|UNKNOWN-9.*inventory/i)
+    expect(result.catalog[0]).toMatchObject({ matchedKeys: ['STORY-2'], disposition: 'included' })
+    expect(validateGithubPrCatalog({ jiraInventory, ...result })).toEqual({ ok: true, failures: [] })
   })
 })

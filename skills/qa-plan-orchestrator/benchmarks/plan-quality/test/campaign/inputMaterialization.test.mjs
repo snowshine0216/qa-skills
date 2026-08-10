@@ -13,6 +13,16 @@ const sha = bytes => createHash('sha256').update(bytes).digest('hex')
 const identity = Object.freeze({ campaign: 'golden-backtest-v1', case_id: 'BCVE-6124', lane: 'design_shadow', trial: 1, attempt: 1 })
 const canonical = value => `${JSON.stringify(value, null, 2)}\n`
 const roots = []
+const knowledgeDigest = async root => {
+  const walk = async path => {
+    const entries = await nativeFs.readdir(path, { withFileTypes: true })
+    return (await Promise.all(entries.map(entry => entry.isDirectory() ? walk(join(path, entry.name)) : Promise.resolve([join(path, entry.name)])))).flat()
+  }
+  const files = (await walk(root)).toSorted()
+  const digest = createHash('sha256')
+  for (const path of files) digest.update(path.slice(root.length + 1)).update('\0').update(await nativeFs.readFile(path)).update('\0')
+  return digest.digest('hex')
+}
 const frozenFamilies = ({ jira, github, wiki }) => ({
   jira: { status: 'frozen', files: [{ source_path: 'jira.json', target_path: 'context/jira.md', byte_size: jira.length, sha256: sha(jira) }] },
   github: { status: 'frozen', files: [{ source_path: 'github.json', target_path: 'context/github.md', byte_size: github.length, sha256: sha(github) }] },
@@ -123,9 +133,10 @@ describe('input materialization', () => {
     await nativeFs.mkdir(knowledgeRoot)
     await nativeFs.writeFile(join(knowledgeRoot, 'knowledge.md'), 'frozen knowledge')
     await nativeFs.writeFile(receiptPath, '{"issuer":"parent"}\n')
-    const approvedInputs = { ...fixture.approvedInputs, lock: { frozen_root: fixture.root }, lane: { ...fixture.approvedInputs.lane, knowledge_root: knowledgeRoot, orchestrator_receipt_path: receiptPath } }
+    const approvedInputs = { ...fixture.approvedInputs, lock: { frozen_root: fixture.root }, lane: { ...fixture.approvedInputs.lane, knowledge_root: knowledgeRoot, knowledge_digest: await knowledgeDigest(knowledgeRoot), orchestrator_receipt_path: receiptPath } }
 
-    const result = await fixture.materializer.materialize({ approvedInputs, identity, attemptRoot: fixture.attemptRoot })
+    const receiptBytes = await nativeFs.readFile(receiptPath)
+    const result = await fixture.materializer.materialize({ approvedInputs: { ...approvedInputs, lane: { ...approvedInputs.lane, orchestrator_receipt_path: undefined } }, identity, attemptRoot: fixture.attemptRoot, validatedOrchestratorReceipt: { path: receiptPath, bytes: receiptBytes, digest: sha(receiptBytes) } })
 
     expect(result).toMatchObject({
       orchestratorReceiptPath: join(result.snapshotRoot, 'orchestrator-receipt.json'),
@@ -186,6 +197,20 @@ describe('input materialization', () => {
     const approvedInputs = { ...fixture.approvedInputs, lock: { frozen_root: fixture.root }, lane: { ...fixture.approvedInputs.lane, knowledge_root: join(linked, 'knowledge') } }
 
     await expect(fixture.materializer.materialize({ approvedInputs, identity, attemptRoot: fixture.attemptRoot })).rejects.toThrow(/symlink|escape/i)
+    expect(fixture.writePaths).toEqual([])
+  })
+
+  it('rejects knowledge changed after lane validation before any protected publication', async () => {
+    const fixture = await materializationFixture(); const knowledgeRoot = join(fixture.root, 'knowledge')
+    await nativeFs.mkdir(knowledgeRoot); await nativeFs.writeFile(join(knowledgeRoot, 'knowledge.md'), 'frozen knowledge')
+    const approvedInputs = { ...fixture.approvedInputs, lock: { frozen_root: fixture.root }, lane: { ...fixture.approvedInputs.lane, knowledge_root: knowledgeRoot, knowledge_digest: await knowledgeDigest(knowledgeRoot) } }
+
+    // Simulates a mutation after ProductionQpoRuntime.validateLane succeeds,
+    // immediately before this materializer is called for a fresh attempt.
+    await nativeFs.writeFile(join(knowledgeRoot, 'knowledge.md'), 'changed after lane validation')
+
+    await expect(fixture.materializer.materialize({ approvedInputs, identity: { ...identity, attempt: 2 }, attemptRoot: join(fixture.root, 'fresh-attempt') }))
+      .rejects.toThrow(/knowledge snapshot drift/i)
     expect(fixture.writePaths).toEqual([])
   })
 

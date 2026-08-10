@@ -10,7 +10,7 @@ const verifier = overrides => createInputLock({ verifyFrozenFile: async row => (
 describe('input lock', () => {
   it('reads one immutable approved lock snapshot only after its issued receipt and identity validate', async () => {
     const identity = { campaign: 'golden-backtest-v1', case_id: 'BCVE-6124', lane: 'design_shadow', trial: 1, attempt: 1 }
-    const value = lock(); Object.assign(value, { manifest_path: '/frozen/manifest.json', manifest_digest: 'd'.repeat(64), as_of: '2026-01-01T00:00:00.000Z', qpo_commit: 'a'.repeat(40), orchestrator_receipt_path: '/frozen/receipt.json', knowledge_root: '/frozen/knowledge', knowledge_digest: 'e'.repeat(64), knowledge_provenance_id: 'knowledge-1' })
+    const value = lock(); Object.assign(value, { manifest_ledger: [{ trial: 1, manifest_path: '/frozen/manifest-1.json', manifest_digest: 'd'.repeat(64) }, { trial: 2, manifest_path: '/frozen/manifest-2.json', manifest_digest: 'c'.repeat(64) }], as_of: '2026-01-01T00:00:00.000Z', qpo_commit: 'a'.repeat(40), knowledge_root: '/frozen/knowledge', knowledge_digest: 'e'.repeat(64), knowledge_provenance_id: 'knowledge-1' })
     const bytes = Buffer.from(JSON.stringify(value))
     const digest = 'b'.repeat(64)
     const receipt = { schema_version: 1, issuer: 'plan-quality-node-lock', campaign: identity.campaign, path: '/out/inputs.lock.json', digest, status: 'issued', no_replace: true }
@@ -20,6 +20,16 @@ describe('input lock', () => {
     expect(approved).toMatchObject({ lockBytes: bytes, lockDigest: digest, lane: expect.objectContaining({ case_id: identity.case_id, lane: identity.lane }) })
     expect(Object.isFrozen(approved)).toBe(true)
     expect(Object.isFrozen(approved.lock)).toBe(true)
+    expect(approved.lane.manifest_path).toBe('/frozen/manifest-1.json')
+  })
+
+  it('requires exactly one digest-bound manifest row for the requested trial', async () => {
+    const identity = { campaign: 'golden-backtest-v1', case_id: 'BCVE-6124', lane: 'design_shadow', trial: 2, attempt: 1 }
+    const value = Object.assign(lock(), { manifest_ledger: [{ trial: 1, manifest_path: '/frozen/one.json', manifest_digest: 'd'.repeat(64) }], as_of: '2026-01-01T00:00:00.000Z', qpo_commit: 'a'.repeat(40), knowledge_root: '/frozen/knowledge', knowledge_digest: 'e'.repeat(64), knowledge_provenance_id: 'knowledge-1' })
+    const bytes = Buffer.from(JSON.stringify(value)); const digest = 'b'.repeat(64)
+    const receipt = { schema_version: 1, issuer: 'plan-quality-node-lock', campaign: identity.campaign, path: '/out/inputs.lock.json', digest, status: 'issued', no_replace: true }
+    const reader = createApprovedInputReader({ fs: { readFile: async path => path === '/out/inputs.lock.json' ? bytes : Buffer.from(JSON.stringify(receipt)) }, hashBytes: value => value.equals(bytes) ? digest : 'c'.repeat(64), validateInputLock: async () => ({ ok: true }) })
+    await expect(reader.readApprovedInputs({ lockPath: '/out/inputs.lock.json', receiptPath: '/out/inputs.lock.json.receipt.json', identity })).rejects.toThrow(/exact trial manifest ledger/i)
   })
 
   it('fails closed on forged approval receipts, changed lock bytes, foreign coordinates, and invalid locks', async () => {

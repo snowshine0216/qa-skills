@@ -33,7 +33,7 @@ const normalize = config => {
   }
   const laneMaxTrialCount = lane => laneTrialCount(lane) + (config.lanes[lane]?.additional_trials_on_delta ?? 0)
   lanes.forEach(laneTrialCount)
-  return deepFreeze({ id: config.campaign_id, outputRoot: config.output_root, cases: [...cases], lanes, laneContracts: { ...config.lanes }, designSources: { ...(config.design_sources ?? {}) }, answerSets: { ...config.answer_sets }, modelPolicy: { ...config.model_policy }, stopGates: [...config.stop_gates], laneTrialCount, laneMaxTrialCount })
+  return deepFreeze({ id: config.campaign_id, outputRoot: config.output_root, cases: [...cases], lanes, laneContracts: { ...config.lanes }, designSources: { ...(config.design_sources ?? {}) }, captureContracts: { ...(config.capture_contracts ?? {}) }, answerSets: { ...config.answer_sets }, modelPolicy: { ...config.model_policy }, stopGates: [...config.stop_gates], laneTrialCount, laneMaxTrialCount })
 }
 
 export const readCampaignConfig = async ({ readFile }, path, casesPath) => {

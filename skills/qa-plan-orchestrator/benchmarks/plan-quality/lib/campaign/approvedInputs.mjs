@@ -9,10 +9,18 @@ const receiptValid = ({ receipt, lockPath, lockDigest, identity }) => receipt?.s
 const artifactsFor = lane => Object.freeze([
   ...Object.entries(lane?.families ?? {}).flatMap(([family, record]) => record?.status === 'frozen' ? (record.files ?? []).map(file => ({ kind: family, path: file.path, sha256: file.sha256 })) : []),
 ])
-const validLane = lane => typeof lane?.manifest_path === 'string' && SHA.test(lane?.manifest_digest ?? '')
-  && typeof lane?.as_of === 'string' && /^[0-9a-f]{40}$/.test(lane?.qpo_commit ?? '')
-  && typeof lane?.orchestrator_receipt_path === 'string' && typeof lane?.knowledge_root === 'string'
+const manifestRows = lane => Array.isArray(lane?.manifest_ledger) ? lane.manifest_ledger : []
+const selectedManifest = (lane, identity) => {
+  const rows = manifestRows(lane)
+  const trials = new Set(rows.map(row => row?.trial))
+  if (!rows.length || trials.size !== rows.length || rows.some(row => !Number.isInteger(row?.trial) || row.trial < 1 || typeof row.manifest_path !== 'string' || !SHA.test(row.manifest_digest ?? ''))) return null
+  const matches = rows.filter(row => row.trial === identity?.trial)
+  return matches.length === 1 ? matches[0] : null
+}
+const validLane = lane => typeof lane?.as_of === 'string' && /^[0-9a-f]{40}$/.test(lane?.qpo_commit ?? '')
+  && typeof lane?.knowledge_root === 'string'
   && SHA.test(lane?.knowledge_digest ?? '') && typeof lane?.knowledge_provenance_id === 'string'
+  && !Object.hasOwn(lane ?? {}, 'orchestrator_receipt_path')
   && Array.isArray(artifactsFor(lane)) && artifactsFor(lane).length > 0 && artifactsFor(lane).every(row => typeof row.path === 'string' && SHA.test(row.sha256 ?? ''))
 const failure = message => { throw new Error(`CAMPAIGN_RUNTIME: approved input receipt ${message}`) }
 
@@ -27,10 +35,11 @@ export const createApprovedInputReader = ({ fs, hashBytes, validateInputLock }) 
     if (!receiptValid({ receipt, lockPath, lockDigest, identity })) failure('is forged, changed, or foreign')
     const lane = laneFor(lock, identity)
     if (!lane) failure('does not contain the requested case and lane')
-    if (!validLane(lane)) failure('is missing required lane coordinates or artifact ledger')
+    const manifest = selectedManifest(lane, identity)
+    if (!validLane(lane) || !manifest) failure('is missing the exact trial manifest ledger row or required lane coordinates')
     const checked = await validateInputLock(lock)
     if (checked?.ok !== true) failure('input lock validation failed')
-    return Object.freeze({ lockPath, lockBytes: Buffer.from(lockBytes), lockDigest, lock: immutable(lock), lane: immutable(lane), expectedArtifacts: immutable(artifactsFor(lane)) })
+    return Object.freeze({ lockPath, lockBytes: Buffer.from(lockBytes), lockDigest, lock: immutable(lock), lane: immutable({ ...lane, manifest_path: manifest.manifest_path, manifest_digest: manifest.manifest_digest }), expectedArtifacts: immutable(artifactsFor(lane)) })
   }
   return Object.freeze({ readApprovedInputs })
 }

@@ -2,13 +2,14 @@ import { access, mkdtemp, mkdir, readFile as readBytes, readdir, realpath, rm, w
 import { createHash } from 'node:crypto'
 import { spawn } from 'node:child_process'
 import { tmpdir } from 'node:os'
-import { basename, join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { createProductionRuntime } from '../../lib/campaign/productionRuntime.mjs'
 import { readCampaignConfig } from '../../lib/campaign/campaignConfig.mjs'
 import { readFile } from 'node:fs/promises'
 import { command, config, fixtureDir, invoke, repoRoot } from './campaignCliProcessSupport.mjs'
 import { NODE_TIMEOUT_MS } from '../../../../../../test-support/childTimeouts.mjs'
+import { executeCampaignCaptureWorker } from '../../../../scripts/lib/frozenEvidence/campaignCaptureWorker.mjs'
 
 const captureBoundaries = ['jira', 'github', 'confluence', 'figma', 'research']
 const childPath = join(repoRoot, 'skills/qa-plan-orchestrator/benchmarks/plan-quality/test/fixtures/campaign/productionRecoveryChild.mjs')
@@ -58,8 +59,12 @@ const upgradeFixtureLockToProduction = async ({ outputRoot }) => {
   const families = Object.fromEntries(familyViews.map(([name, view]) => [name, view.manifest]))
   const manifest = { manifest_path: manifestPath, feature_id: 'BCVE-6124', lane: 'cutoff_clean', trial: 1, as_of: fixtureLock.as_of ?? '2026-08-01T00:00:00.000Z', qpo_commit: fixtureLock.qpo_commit, source_root: sourceRoot, families }
   const manifestBytes = Buffer.from(canonical(manifest)); await writeFile(manifestPath, manifestBytes)
+  const manifest_ledger = await Promise.all([1, 2, 3].map(async trial => {
+    const path = join(sourceRoot, `manifest-trial-${trial}.json`); const value = { ...manifest, manifest_path: path, trial }; const bytes = Buffer.from(canonical(value)); await writeFile(path, bytes)
+    return { trial, manifest_path: path, manifest_digest: sha(bytes) }
+  }))
   await writeFile(receiptPath, canonical({ schema_version: 1, runtime: 'codex', model: 'gpt-5.6-sol', reasoning_effort: 'high', model_source: 'parent_attested_runtime', campaign: 'golden-backtest-v1', case_id: 'BCVE-6124', lane: 'cutoff_clean', trial: 1, attempt: 1, qpo_commit: fixtureLock.qpo_commit, session_started_at: '2026-08-01T00:00:00.000Z' }))
-  const lock = { ...fixtureLock, families: Object.fromEntries(familyViews.map(([name, view]) => [name, view.lock])), manifest_path: manifestPath, manifest_digest: sha(manifestBytes), orchestrator_receipt_path: receiptPath, knowledge_root: knowledgeRoot, knowledge_digest: await directoryDigest(knowledgeRoot), knowledge_provenance_id: 'controlled-knowledge-1' }
+  const lock = { ...fixtureLock, families: Object.fromEntries(familyViews.map(([name, view]) => [name, view.lock])), manifest_ledger, knowledge_root: knowledgeRoot, knowledge_digest: await directoryDigest(knowledgeRoot), knowledge_provenance_id: 'controlled-knowledge-1' }
   const bytes = Buffer.from(canonical(lock)); await writeFile(lockPath, bytes)
   await writeFile(`${lockPath}.receipt.json`, canonical({ schema_version: 1, issuer: 'plan-quality-node-lock', campaign: 'golden-backtest-v1', path: lockPath, digest: sha(bytes), status: 'issued', no_replace: true }))
 }
@@ -71,6 +76,31 @@ const counter = name => {
 const fixturePrepare = outputRoot => expect(invoke({ PLAN_QUALITY_FIXTURES_DIR: fixtureDir, PLAN_QUALITY_OUTPUT_ROOT: outputRoot }, ['prepare', '--campaign', config.id]).status).toBe(0)
 
 describe('production A8 no-live and controlled SIGKILL recovery gate', () => {
+  it('emits only relay state, then advances exactly one family after a real worker output and parent receipt', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'production-relay-')); const outputRoot = join(root, 'output')
+    const localConfig = { id: 'fixture-campaign', cases: ['BCVE-6124'], lanes: ['cutoff_clean'], answerSets: { cases_manifest: '/fixtures/cases.json', golden_root: fixtureDir }, laneContracts: { cutoff_clean: { trials_required: 1 } }, designSources: {}, captureContracts: { 'BCVE-6124': { as_of: '2026-08-10T00:00:00.000Z' } }, laneTrialCount: () => 1, laneMaxTrialCount: () => 1 }
+    const counters = Object.fromEntries(captureBoundaries.map(name => [name, 0]))
+    const liveBoundaries = Object.fromEntries(captureBoundaries.map(name => [name, async () => { counters[name] += 1 }]))
+    try {
+      const runtime = await createProductionRuntime({ config: localConfig, parsed: { command: 'prepare', campaign: localConfig.id }, outputRoot, repoRoot, liveBoundaries, pinPreparationCommitBoundary: async () => 'a'.repeat(40) })
+      await expect(runtime.execute([])).resolves.toMatchObject({ status: 'PREPARATION_PENDING' })
+      const manifestPath = join(outputRoot, 'preparation', 'capture-manifest.json'); const manifest = JSON.parse(await readBytes(manifestPath, 'utf8')); const request = manifest.requests[0]; const args = request.openclaw.args
+      expect(request.family).toBe('jira_catalog'); expect(counters).toEqual(Object.fromEntries(captureBoundaries.map(name => [name, 0])))
+      await mkdir(dirname(args.provider_response_path), { recursive: true })
+      await writeFile(join(outputRoot, 'preparation', 'qpo-commit.json'), canonical({ schema_version: 1, qpo_commit: 'a'.repeat(40), no_replace: true }))
+      await writeFile(args.provider_response_path, canonical({ schema_version: 1, status: 'complete', coordinates: { case_id: request.case_id, lane: request.lane, family: request.family }, payload: { tree: { root_key: 'BCVE-6124', edges: [] }, issues: [{ key: 'BCVE-6124', fields: { description: null, created: '2026-08-01T00:00:00.000Z', issuetype: { name: 'Feature' } }, description_complete: true, comments_complete: true, comments: [], comment_pagination: { complete: true, page_ledger: [{ page: 1, status: 'terminal' }] } }], pagination: { complete: true, page_ledger: [{ page: 1, status: 'terminal' }] }, source_partition: { as_of: args.source_contract.as_of, status: 'ok', rows: [{ key: 'BCVE-6124', type: 'Feature', created: '2026-08-01T00:00:00.000Z', excluded: false, reason: null, note: 'feature under test — never excluded' }], included_keys: ['BCVE-6124'], excluded_keys: [], unresolved_keys: [] }, truncated: false } }))
+      const trustedPreparation = JSON.parse(await readBytes(join(outputRoot, 'preparation', 'capture-contract.json'), 'utf8'))
+      await executeCampaignCaptureWorker({ outputRoot, caseId: request.case_id, lane: request.lane, family: request.family, manifestPath, providerResponsePath: args.provider_response_path, trustedPreparationFor: async () => trustedPreparation })
+      const bytes = await readBytes(args.output_file)
+      await writeFile(args.dispatch_receipt_path, canonical({ schema_version: 1, runtime: 'codex', agent_id: args.label, agent_type: request.openclaw.agentName, model: 'gpt-5.6-terra', model_source: 'parent_attested_runtime', profile_digest: '', dispatched_at: '2026-08-10T00:00:00.000Z', output_path: args.output_file }))
+      await writeFile(args.output_attestation_path, canonical({ schema_version: 1, issuer: 'plan-quality-codex-parent', status: 'completed', no_replace: true, output_path: args.output_file, output_digest: sha(bytes) }))
+      await expect(runtime.execute([])).resolves.toMatchObject({ status: 'PREPARATION_PENDING' })
+      const next = JSON.parse(await readBytes(manifestPath, 'utf8')).requests[0]
+      expect(next.family).toBe('github_eligible_capture')
+      await expect(access(join(outputRoot, 'trials'))).rejects.toMatchObject({ code: 'ENOENT' })
+      await expect(access(join(outputRoot, 'frozen-inputs', 'BCVE-6124', 'cutoff_clean', 'lane-lock.json'))).rejects.toMatchObject({ code: 'ENOENT' })
+    } finally { await rm(root, { recursive: true, force: true }) }
+  })
   it.each(captureBoundaries)('keeps %s uncalled when production prepare validates controlled approved inputs', async boundary => {
     const root = await realpath(await mkdtemp(join(tmpdir(), `production-a8-${boundary}-`))); const outputRoot = join(root, 'output')
     try {

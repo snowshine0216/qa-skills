@@ -24,11 +24,11 @@ run the measured trials, and publish a digest-bound preliminary report.
 
 ## Branch + PR
 
-- Current branch: `codex/golden-backtest-handoff`
+- Current branch: `codex/golden-backtest-handoff-s4`
 - Stage 3 PR: [#690](https://github.com/xuyin_mstr/qa-skills/pull/690) — merged
 - Merge commit: `9012810c7818bda3071265549088eb98190a8e81`
 - Released workstream version: `0.16.43.0`
-- Stage 4 branch to create after a new stage decision: `codex/golden-backtest-handoff-s4`
+- Stage 4 branch created from the integration head: `codex/golden-backtest-handoff-s4`
 
 ## Environment & ports
 
@@ -38,8 +38,13 @@ run the measured trials, and publish a digest-bound preliminary report.
   `PLAN_QUALITY_FIXTURES_DIR=skills/qa-plan-orchestrator/benchmarks/plan-quality/test/fixtures/campaign`.
 - Stage 4 is live evidence preparation. Confirm Jira, GitHub, Confluence, Figma,
   and research credentials without printing secrets.
-- Canonical authorized Figma URLs are still required before recapturing the six
-  BCVE-6124 and two BCED-5432 views.
+- Jira's parent-ticket `UX Design` remote links supplied the canonical authorized
+  Figma sources:
+  - BCVE-6124: `https://www.figma.com/design/mNp0lQDETZCpLxQ30VLfG2/BCVE-6124-Release-Google-Map--V1--as-the-new-map-solution-within-the-Strategy-application?node-id=16-100&t=34J4vlXsQG5jLf0d-1`
+  - BCED-5432: `https://www.figma.com/design/IkFSFORxVRX9yhvK5YUWzC/BCED-5432--Library--Allow-authors-to-enter-Change-Journal-comments-before-saving-changes-for-Dashbor?node-id=0-1&t=FOjAjZkfulqbVDnJ-1`
+- The main worktree `.env` at `/Users/xuyin/Documents/Repository/qa-skills/.env`
+  is resolved automatically through `lib/env.mjs`; Jira and Tavily keys are
+  present. GitHub CLI authentication and the Confluence CLI profile are usable.
 
 ## Done (with evidence)
 
@@ -84,11 +89,72 @@ run the measured trials, and publish a digest-bound preliminary report.
 - [x] Version `0.16.43.0`, CHANGELOG, and nonblocking follow-ups were committed at
   `5b5bb1a5`; the pre-push hook passed 135 files / 2,488 tests.
 - [x] PR #690 merged into the integration branch as `9012810c`.
+- [x] Created the Stage 4 branch and pinned the two Jira-authorized canonical
+  Figma URLs in `golden-backtest-v1/campaign.json`, with a focused TDD regression
+  test (RED then 2/2 GREEN).
+- [x] Production `prepare` emitted `PREPARATION_PENDING` and the approved relay
+  manifest at `output/plan-quality/golden-backtest-v1/preparation/capture-manifest.json`.
+  It did not generate `trials/`.
+- [x] Diagnosed the first live Jira relay failure without fabricating artifacts:
+  Stage 3 emits capture requests, but no production code consumes them or renders
+  any of the eleven campaign capture families.
+- [x] Received approval for the all-family remediation and implemented it TDD-first
+  with cheaper worker agents. The production runtime remains manifest-only; the
+  dispatched role supplies a normalized provider response, the QPO-owned worker
+  validates and publishes one family, and only the Codex parent writes the standard
+  dispatch receipt plus output attestation.
+- [x] Closed the independent review's five P1 findings: canonical lane-lock and
+  manifest compatibility, standard parent receipt ownership, canonical
+  request/source/commit binding without answer-set exposure, materialized receipt
+  provenance in exact snapshots, and executable E1-E4 evidence. A follow-up fix
+  gives BCVE-6124 Google Maps research its own immutable source coordinate.
+- [x] Closed four second-review P1s: cutoff-clean Figma N/A is lane-correct,
+  BCVE Maps research is query/source/nonzero bound, knowledge is rehashed inside
+  fresh-attempt materialization, and relay/source/dependency identity is rebuilt
+  from the pinned Git campaign blob. Two further trust-root reviews proved joint
+  relay/preparation rewrites and a valid-foreign-commit pin rewrite are rejected
+  before publication. The fifth independent rereview reported **READY**.
+- [x] Remediation gates A1-A7 and A9 are green. The final complete A6 regression
+  passed 48 files / 511 tests; A7 passed 1/1 after deterministic regeneration;
+  `git diff --check` passed; and no live campaign `trials/` directory exists.
+  The deterministic review artifacts are under
+  `docs/superpowers/plans/evidence/qpo-capture-worker/`.
+- [x] The first approved live Jira batch was rejected before family advancement:
+  same-case lanes produced divergent, incomplete inventories. The root causes
+  were agent-interpreted tree membership, offset pagination against Jira's cursor
+  search API, and truncated embedded comments. The rejected bytes are preserved
+  under `output/plan-quality/golden-backtest-v1/rejected/2026-08-10-jira-incomplete-pre-adapter/`.
+- [x] Added a QPO-owned Jira provider adapter with Git-anchored prefetch trust,
+  canonical/no-follow output containment, cursor-complete tree search,
+  offset-complete bounded comment retrieval, independently recomputed cutoff
+  partitions, and exact cross-lane semantics. Seven review P1 probes are closed;
+  the final rereview reported **READY**. The complete campaign regression passed
+  49 files / 520 tests and no trial was generated.
+- [x] The first source-complete BCVE recapture proved both lane payloads identical
+  (224 issues; 114 included, 110 excluded, zero unresolved) but exposed a fresh-
+  lane `ENOENT` in the adapter. The complete snapshot is preserved as a stale-pin
+  audit copy under
+  `output/plan-quality/golden-backtest-v1/rejected/2026-08-10-jira-complete-stale-pin-388770dd/`.
+- [x] The adapter now creates missing canonical lane directories only after the
+  Git-anchored trust check, revalidates every component against symlinks/escape,
+  and preserves no-replace publication. Independent rereview reported **READY**;
+  focused verification passed 66/66 and the complete regression passed 49 files /
+  521 tests.
+- [x] A repository-wide `npm test` attempt entered the unchanged interactive OIDC
+  browser-login wait and was stopped rather than left running. No test assertion
+  failed; the focused and complete campaign regressions above are green. On
+  2026-08-10 the human reviewer approved preserving the Stage 3 reduced-concurrency
+  repository-gate ruling and proceeding.
 
 ## Remaining (ordered)
 
-- [ ] Obtain the new Stage 4 decision and the canonical authorized Figma URLs.
-- [ ] Create `codex/golden-backtest-handoff-s4` from the current integration head.
+- [x] Obtain the canonical authorized Figma URLs from Jira's `UX Design` remote
+  links and create `codex/golden-backtest-handoff-s4`.
+- [x] Obtain and implement the approved architectural capture-worker remediation.
+- [x] Human-reviewed the deterministic remediation evidence E1-E4 and reconfirmed
+  on 2026-08-10 that live Stage 4 collection may resume.
+- [x] Commit the reviewed remediation so the clean-worktree QPO commit pin can be
+  created before the first new live relay.
 - [ ] Confirm live-source credentials without logging secrets, recapture the
   required Figma views, and run `prepare` until it reports `INPUTS_PREPARED`.
 - [ ] Run the Stage 4 input-only verification and stop unless it reports
@@ -111,10 +177,39 @@ run the measured trials, and publish a digest-bound preliminary report.
 - A pre-landing real materializer-to-Phase-0 integration probe found the missing
   receipt-digest P0 after the READY review. The bounded repair at `719291d0` was
   independently scoped and reverified before merge.
+- Stage 4 exposed an architectural Stage 3 omission affecting all eleven capture
+  families. `prepare` is currently a manifest/receipt coordinator only; neither
+  the specialized evidence roles nor the generic frozen-evidence role has the
+  QPO-owned provider/renderer promised by the design. A Jira-only workaround
+  would fail again at the next GitHub request and cannot produce a valid lock.
 
-## Awaiting human confirmation
+## Stage 4 remediation checkpoint
 
-- none for Stage 3
+The minimum coherent repair is to add a manifest-request worker plus focused
+family adapters under `scripts/lib/frozenEvidence/capture/`, make every relay task
+carry its executable command, exact output/receipt/dependency/source contract,
+and cover all eleven families with fixture-provider, pagination, truncation,
+atomic-write, dependency, and production-safety tests. The production runtime
+should remain manifest-only; dispatched roles execute the worker and the parent
+dispatch owns receipts.
+
+The architectural remediation was approved and implemented. Its fixture evidence
+now drives the real request, worker, family renderers, canonical lane lock,
+materializer, exact-source snapshot, production prepare tripwire, and run/resume
+receipt boundary. Live evidence collection remains stopped until the required
+human eyeball review below; no plan or trial command has run.
+
+## Human confirmation received
+
+- The human reviewer approved the four deterministic remediation artifacts on
+  2026-08-10:
+  - `docs/superpowers/plans/evidence/qpo-capture-worker/relay-contract-matrix.md`
+  - `docs/superpowers/plans/evidence/qpo-capture-worker/fail-closed-dossier.md`
+  - `docs/superpowers/plans/evidence/qpo-capture-worker/production-safety.md`
+  - `docs/superpowers/plans/evidence/qpo-capture-worker/trial-attempt-provenance.md`
+- The human reviewer also approved preserving the Stage 3 reduced-concurrency
+  repository-gate ruling. Resume live `prepare` after the remediation commit. Do
+  not begin a measured run.
 
 ## Gotchas & landmines
 
@@ -133,8 +228,10 @@ run the measured trials, and publish a digest-bound preliminary report.
 - The protected Task 7 report belongs only to the retained detached Stage 3
   worktree. Do not stage or transplant it into integration.
 
-## Next command to run
+## Next action
 
-```bash
-cd /Users/xuyin/.codex/worktrees/b1af/qa-skills && git status --short && git switch -c codex/golden-backtest-handoff-s4
-```
+Commit the reviewed remediation so production preparation can pin a clean QPO
+commit, resume the authorized live relays, and run `prepare` until
+`INPUTS_PREPARED`. Verify `--inputs-only` reaches `INPUTS_VALID`, confirm no
+`trials/` directory exists, review all live catalogs and digests, and stop at
+`INPUT-LOCK-APPROVAL`.

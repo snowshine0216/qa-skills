@@ -38,4 +38,10 @@ describe('parseCampaignArgs', () => {
     expect(parseCampaignArgs(['report', '--campaign', campaign.id, '--case', 'BCVE-6124'], campaign)).toMatchObject({ caseId: 'BCVE-6124' })
     expect(parseCampaignArgs(['run', '--campaign', campaign.id, '--case', 'BCVE-6124', '--lane', 'design_shadow', '--trial', '3', '--attempt', '1'], campaign).identity.trial).toBe(3)
   })
+
+  it('parses an absolute parent receipt only for measured run and resume coordinates', () => {
+    const argv = ['run', '--campaign', campaign.id, '--case', 'BCVE-6124', '--lane', 'cutoff_clean', '--trial', '1', '--attempt', '1', '--parent-receipt', '/receipts/attempt-1.json']
+    expect(parseCampaignArgs(argv, campaign)).toMatchObject({ parentReceiptPath: '/receipts/attempt-1.json' })
+    expect(() => parseCampaignArgs([...argv.slice(0, -1), 'relative.json'], campaign)).toThrow(/absolute/i)
+  })
 })

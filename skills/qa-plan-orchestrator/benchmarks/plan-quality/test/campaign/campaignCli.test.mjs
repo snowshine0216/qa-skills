@@ -16,7 +16,7 @@ const executable = 'skills/qa-plan-orchestrator/benchmarks/plan-quality/run-camp
 const identity = { case_id: 'BCVE-6124', lane: 'cutoff_clean', trial: 1, attempt: 1 }
 const config = { id: 'golden-backtest-v1', cases: ['BCVE-6124'], lanes: ['cutoff_clean'], laneTrialCount: () => 1 }
 const args = command => [command, '--campaign', config.id, '--case', identity.case_id, '--lane', identity.lane, '--trial', '1', '--attempt', '1']
-const parse = argv => ({ command: argv[0], campaign: config.id, identity: argv[0] === 'report' ? undefined : identity, inputsOnly: argv.includes('--inputs-only') })
+const parse = argv => ({ command: argv[0], campaign: config.id, identity: argv[0] === 'report' ? undefined : identity, inputsOnly: argv.includes('--inputs-only'), parentReceiptPath: '/fixtures/parent-receipt.json' })
 const invoke = (env, argv) => spawnSync(process.execPath, [executable, ...argv], { cwd: repoRoot, env: { ...process.env, ...env }, encoding: 'utf8', timeout: NODE_TIMEOUT_MS })
 const command = (verb, trial) => [verb, '--campaign', config.id, '--case', identity.case_id, '--lane', identity.lane, '--trial', String(trial), '--attempt', '1']
 const expectSuccess = (result, text) => {

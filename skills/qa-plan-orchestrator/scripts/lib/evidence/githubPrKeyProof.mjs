@@ -56,9 +56,10 @@ function searchMemberships(searchLedger, candidateId) {
     : [])
 }
 
-export function deriveGithubMatchedKeys({ candidateId, metadata, searchLedger } = {}) {
+export function deriveGithubMatchedKeys({ candidateId, metadata, searchLedger, allowedKeys } = {}) {
   const failures = validateMetadata(metadata)
-  const metadataKeys = metadataProofTexts(metadata).flatMap(keysFromText)
+  const allowed = Array.isArray(allowedKeys) ? new Set(allowedKeys.map(normalizeKey)) : null
+  const metadataKeys = metadataProofTexts(metadata).flatMap(keysFromText).filter(key => !allowed || allowed.has(key))
   const matchedKeys = uniqueSorted([...searchMemberships(searchLedger, candidateId), ...metadataKeys].filter(Boolean))
   return Object.freeze({ failures: Object.freeze(failures), matchedKeys: Object.freeze(matchedKeys) })
 }

@@ -41,6 +41,54 @@ const refreshMaterializationProof = async bindingPath => {
   await writeJson(proof.manifest.path, manifest); proof.manifest.digest = sha(await readFile(proof.manifest.path))
   await writeJson(bindingPath, binding)
 }
+const auditFrozenEvidence = ({ approvedDigest, manifestDigest, receiptDigest, binding }) => ({
+  manifest_path: binding.materialization.manifest.path, manifest_digest: manifestDigest,
+  approved_manifest_path: binding.materialization.approvedManifestPath, approved_manifest_digest: approvedDigest,
+  derived_manifest_path: binding.materialization.manifest.path, derived_manifest_digest: manifestDigest,
+  materialization_receipt_path: binding.materialization.receipt.path, materialization_receipt_digest: receiptDigest,
+  lane: identity.lane, trial: identity.trial,
+})
+const buildAuditOnlyExactAttempt = async () => {
+  const attempt = await buildExactAttempt(); const binding = await json(attempt.bindingPath); const proof = binding.materialization
+  const [lock, approved, derived, receipt] = await Promise.all([json(binding.sources.input_lock.path), json(proof.approvedManifestPath), json(proof.manifest.path), json(proof.receipt.path)])
+  const rawRows = ['jira', 'github'].map(family => {
+    const file = lock.families[family].files[0]; return { family, file, materialized: receipt.files.find(row => row.original.path === file.path)?.materialized.path }
+  })
+  for (const { family, file } of rawRows) {
+    Object.assign(file, { target_path: `audit/${file.path.split('/').at(-1)}`, generator_visible: false, audit_only: true })
+  }
+  receipt.files = receipt.files.filter(row => !rawRows.some(({ file }) => row.original.path === file.path))
+  await Promise.all(rawRows.map(({ materialized }) => unlink(materialized)))
+  const projectionRows = await Promise.all(rawRows.map(async ({ family, file }) => {
+    const bytes = await readFile(file.path); const digest = sha(bytes); const sourcePath = `${family}-projection.json`; const path = join(approved.source_root, sourcePath); const materialized = join(derived.source_root, sourcePath)
+    const manifestFile = { source_path: sourcePath, target_path: `context/${sourcePath}`, byte_size: bytes.length, sha256: digest, generator_visible: true }
+    const lockFile = { path, ...manifestFile }
+    await writeFile(path, bytes); await writeFile(materialized, bytes)
+    lock.families[family].files.push(lockFile)
+    approved.families[family] = { status: 'frozen', files: [manifestFile] }
+    derived.families[family] = { status: 'frozen', files: [manifestFile] }
+    receipt.files.push({ original: { path, digest }, materialized: { path: materialized, digest } })
+    return { family, path, materialized }
+  }))
+  await writeJson(binding.sources.input_lock.path, lock); const lockDigest = sha(await readFile(binding.sources.input_lock.path))
+  await writeJson(proof.approvedManifestPath, approved); const approvedDigest = sha(await readFile(proof.approvedManifestPath))
+  receipt.approved_lock.digest = lockDigest; receipt.approved_manifest.digest = approvedDigest; await writeJson(proof.receipt.path, receipt); const receiptDigest = sha(await readFile(proof.receipt.path))
+  Object.assign(derived, { approved_manifest_digest: approvedDigest, materialization_receipt_digest: receiptDigest })
+  await writeJson(proof.manifest.path, derived); const manifestDigest = sha(await readFile(proof.manifest.path))
+  Object.assign(proof, { approved_manifest_digest: approvedDigest, approvedManifestDigest: approvedDigest, manifestDigest, receiptDigest })
+  Object.assign(proof.manifest, { digest: manifestDigest }); Object.assign(proof.receipt, { digest: receiptDigest })
+  Object.assign(proof.lane, { manifest_digest: manifestDigest, approved_manifest_digest: approvedDigest, materialization_receipt_digest: receiptDigest })
+  Object.assign(binding.sources.input_lock, { digest: lockDigest }); Object.assign(binding.sources.manifest, { digest: manifestDigest })
+  const frozen_evidence = auditFrozenEvidence({ approvedDigest, manifestDigest, receiptDigest, binding })
+  const discoveryPath = join(attemptPath(attempt.root), 'qpo/discovery.json'); const discovery = await json(discoveryPath)
+  for (const name of ['task', 'run']) {
+    const record = await json(binding.sources[name].path); record.frozen_evidence = frozen_evidence; await writeJson(binding.sources[name].path, record)
+    const sourceDigest = sha(await readFile(binding.sources[name].path)); binding.sources[name].digest = sourceDigest; discovery.sources[name].digest = sourceDigest
+  }
+  for (const name of ['input_lock', 'manifest']) discovery.sources[name].digest = binding.sources[name].digest
+  await writeJson(discoveryPath, discovery); await writeJson(attempt.bindingPath, binding)
+  return { ...attempt, rawRows, projectionRows }
+}
 const jiraRows = () => ({
   terminal: true,
   members: [
@@ -131,15 +179,17 @@ describe('exact source snapshot', () => {
   const digestOf = bytes => createHash('sha256').update(bytes).digest('hex')
   it('reads each immutable source once and rejects materialized byte drift', async () => {
     const files = new Map(); const put = (path, value) => { const bytes = Buffer.from(typeof value === 'string' ? value : JSON.stringify(value)); files.set(path, bytes); return digestOf(bytes) }
-    const lockPath = '/out/inputs.lock.json'; const approvedPath = '/out/manifests/approved.json'; const derivedPath = '/out/trial/approved-inputs/manifest.json'; const receiptPath = '/out/trial/approved-inputs/materialization.receipt.json'; const originalPath = '/out/frozen/jira.json'; const materializedPath = '/out/trial/approved-inputs/jira.json'; const originalReceiptPath = '/out/frozen/orchestrator-receipt.json'; const materializedReceiptPath = '/out/trial/approved-inputs/orchestrator-receipt.json'; const knowledgePath = '/out/frozen/knowledge/knowledge.md'; const materializedKnowledgePath = '/out/trial/approved-inputs/knowledge/knowledge.md'
-    const sourceDigest = put(originalPath, '{"members":[]}'); put(materializedPath, '{"members":[]}'); const protectedReceiptDigest = put(originalReceiptPath, '{"issuer":"parent"}'); put(materializedReceiptPath, '{"issuer":"parent"}'); const knowledgeDigest = put(knowledgePath, 'frozen knowledge'); put(materializedKnowledgePath, 'frozen knowledge')
+    const lockPath = '/out/inputs.lock.json'; const approvedPath = '/out/manifests/approved.json'; const derivedPath = '/out/trial/approved-inputs/manifest.json'; const receiptPath = '/out/trial/approved-inputs/materialization.receipt.json'; const auditPath = '/out/frozen/jira_catalog.json'; const originalPath = '/out/frozen/jira_issue.md'; const materializedPath = '/out/trial/approved-inputs/jira_issue.md'; const originalReceiptPath = '/out/frozen/orchestrator-receipt.json'; const materializedReceiptPath = '/out/trial/approved-inputs/orchestrator-receipt.json'; const knowledgePath = '/out/frozen/knowledge/knowledge.md'; const materializedKnowledgePath = '/out/trial/approved-inputs/knowledge/knowledge.md'
+    const auditDigest = put(auditPath, '{"members":["audit only"]}'); const sourceDigest = put(originalPath, '# Jira issue'); put(materializedPath, '# Jira issue'); const protectedReceiptDigest = put(originalReceiptPath, '{"issuer":"parent"}'); put(materializedReceiptPath, '{"issuer":"parent"}'); const knowledgeDigest = put(knowledgePath, 'frozen knowledge'); put(materializedKnowledgePath, 'frozen knowledge')
     const knowledgeRoot = '/out/frozen/knowledge'; const protectedKnowledgeDigest = createHash('sha256').update('knowledge.md').update('\0').update('frozen knowledge').update('\0').digest('hex')
-    const lockDigest = put(lockPath, { as_of: '2026-07-31', qpo_commit: 'a'.repeat(40), orchestrator_receipt_path: originalReceiptPath, knowledge_root: knowledgeRoot, knowledge_digest: protectedKnowledgeDigest, families: { jira: { status: 'frozen', files: [{ path: originalPath, sha256: sourceDigest }] } } })
-    const approved = { feature_id: id.case_id, lane: id.lane, trial: id.trial, as_of: '2026-07-31', qpo_commit: 'a'.repeat(40), source_root: '/out/frozen', families: { jira: { status: 'frozen', files: [{ source_path: 'jira.json', sha256: sourceDigest }] } } }; const approvedDigest = put(approvedPath, approved)
+    const lockDigest = put(lockPath, { frozen_root: '/out/frozen', as_of: '2026-07-31', qpo_commit: 'a'.repeat(40), orchestrator_receipt_path: originalReceiptPath, knowledge_root: knowledgeRoot, knowledge_digest: protectedKnowledgeDigest, families: { jira: { status: 'frozen', files: [{ path: auditPath, sha256: auditDigest, target_path: 'audit/jira_catalog.json', generator_visible: false, audit_only: true }, { path: originalPath, sha256: sourceDigest, target_path: 'context/jira_issue.md' }] } } })
+    const approved = { feature_id: id.case_id, lane: id.lane, trial: id.trial, as_of: '2026-07-31', qpo_commit: 'a'.repeat(40), source_root: '/out/frozen', families: { jira: { status: 'frozen', files: [{ source_path: 'jira_issue.md', target_path: 'context/jira_issue.md', byte_size: sourceDigest.length, sha256: sourceDigest }] } } }; const approvedDigest = put(approvedPath, approved)
     const receipt = { schema_version: 1, issuer: 'plan-quality-input-materializer', status: 'issued', no_replace: true, identity: id, approved_lock: { path: lockPath, digest: lockDigest }, approved_manifest: { path: approvedPath, digest: approvedDigest }, derived_manifest: { path: derivedPath }, files: [{ original: { path: originalPath, digest: sourceDigest }, materialized: { path: materializedPath, digest: sourceDigest } }, { original: { path: originalReceiptPath, digest: protectedReceiptDigest }, materialized: { path: materializedReceiptPath, digest: protectedReceiptDigest } }, { original: { path: knowledgePath, digest: knowledgeDigest }, materialized: { path: materializedKnowledgePath, digest: knowledgeDigest } }] }; const receiptDigest = put(receiptPath, receipt)
     const derivedDigest = put(derivedPath, { ...approved, manifest_path: derivedPath, source_root: '/out/trial/approved-inputs', orchestrator_receipt_path: materializedReceiptPath, knowledge_root: '/out/trial/approved-inputs/knowledge', approved_manifest_path: approvedPath, approved_manifest_digest: approvedDigest, materialization_receipt: receiptPath, materialization_receipt_digest: receiptDigest })
     const calls = new Map(); const snapshot = createExactSourceSnapshot({ readFile: async path => { calls.set(path, (calls.get(path) ?? 0) + 1); return files.get(path) }, realpath: async path => path })
-    await expect(snapshot.snapshot({ identity: id, binding: { materialization: { approved_manifest_digest: approvedDigest, manifest: { path: derivedPath, digest: derivedDigest, identity: id }, receipt: { path: receiptPath, digest: receiptDigest, identity: id }, snapshot_root: '/out/trial/approved-inputs' } }, approvedLock: { path: lockPath, digest: lockDigest } })).resolves.toMatchObject({ materialized: expect.any(Map) })
+    const binding = { sources: { receipt: { path: materializedReceiptPath, digest: protectedReceiptDigest, identity: id } }, materialization: { approved_manifest_digest: approvedDigest, manifest: { path: derivedPath, digest: derivedDigest, identity: id }, receipt: { path: receiptPath, digest: receiptDigest, identity: id }, snapshot_root: '/out/trial/approved-inputs' } }
+    await expect(snapshot.snapshot({ identity: id, binding, approvedLock: { path: lockPath, digest: lockDigest } })).resolves.toMatchObject({ materialized: expect.any(Map), audit: expect.any(Map) })
+    await expect(snapshot.snapshot({ identity: id, binding: { ...binding, sources: { receipt: { ...binding.sources.receipt, path: originalReceiptPath } } }, approvedLock: { path: lockPath, digest: lockDigest } })).rejects.toThrow(/receipt.*mapping|provenance/i)
     expect([...calls.values()].every(count => count === 1)).toBe(true)
   })
 
@@ -165,6 +215,31 @@ describe('real materialized exact attempts', () => {
     const digestCheck = exact.evidence_coordinates.find(row => row.name === 'input_digests')
     expect(digestCheck.coordinates.every(row => row.path.includes('/approved-inputs/'))).toBe(true)
     expect(digestCheck.coordinates.some(row => row.path.includes('/frozen/'))).toBe(false)
+  }, 65_000)
+
+  it('reads audit-only Jira and GitHub directly from frozen inputs while retaining normal materialized evidence', async () => {
+    const attempt = await buildAuditOnlyExactAttempt(); const exact = await readExactAttempt({ outputRoot: attempt.root, repoRoot, config: attempt.config, identity })
+    expect(exact.status).toBe('valid')
+    const binding = await json(attempt.bindingPath); const [approved, derived, receipt] = await Promise.all([json(binding.materialization.approvedManifestPath), json(binding.materialization.manifest.path), json(binding.materialization.receipt.path)])
+    const rawPaths = attempt.rawRows.map(({ file }) => file.path)
+    const inputDigests = exact.evidence_coordinates.find(row => row.name === 'input_digests').coordinates
+    expect(attempt.rawRows.every(({ file }) => file.audit_only === true && file.generator_visible === false && file.target_path.startsWith('audit/'))).toBe(true)
+    expect(inputDigests.filter(row => rawPaths.includes(row.path))).toHaveLength(rawPaths.length)
+    expect(attempt.projectionRows.every(row => inputDigests.some(coordinate => coordinate.path === row.materialized))).toBe(true)
+    expect(attempt.projectionRows.every(row => JSON.stringify(approved.families[row.family]).includes(`${row.family}-projection.json`) && JSON.stringify(derived.families[row.family]).includes(`${row.family}-projection.json`))).toBe(true)
+    expect(attempt.projectionRows.every(row => receipt.files.some(file => file.original.path === row.path && file.materialized.path === row.materialized))).toBe(true)
+    for (const manifest of [approved, derived]) expect(JSON.stringify(manifest.families)).not.toMatch(/jira_catalog|github_eligible/)
+    expect(receipt.files.some(row => rawPaths.includes(row.original.path))).toBe(false)
+    await Promise.all(attempt.rawRows.map(({ materialized }) => expect(readFile(materialized)).rejects.toMatchObject({ code: 'ENOENT' })))
+    await Promise.all(attempt.projectionRows.map(({ materialized }) => expect(readFile(materialized)).resolves.toBeInstanceOf(Buffer)))
+    await writeFile(rawPaths[0], 'audit drift')
+    await expect(readExactAttempt({ outputRoot: attempt.root, repoRoot, config: attempt.config, identity })).rejects.toThrow(/audit-only input bytes drifted/i)
+  }, 65_000)
+
+  it('rejects audit-only raw-input aliases before evaluation', async () => {
+    const attempt = await buildAuditOnlyExactAttempt(); const raw = attempt.rawRows[0]; const alias = join(attempt.root, 'audit-alias.json')
+    await writeFile(alias, await readFile(raw.file.path)); await unlink(raw.file.path); await symlink(alias, raw.file.path)
+    await expect(readExactAttempt({ outputRoot: attempt.root, repoRoot, config: attempt.config, identity })).rejects.toThrow(/audit-only input.*alias|audit-only input.*snapshot root/i)
   }, 65_000)
 
   it.each(['task', 'run'])('rejects %s frozen-evidence digest drift even when its bound source digest is refreshed', async sourceName => {

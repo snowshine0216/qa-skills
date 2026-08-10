@@ -1,0 +1,727 @@
+{
+  "schema_version": 1,
+  "kind": "qpo-frozen-input-provenance-lock",
+  "campaign_id": "golden-backtest-v1",
+  "qpo_commit": "72a2ad4e9c2ed1045987fd7022cf29fc4cfbb8cb",
+  "frozen_root": "/Users/xuyin/.codex/worktrees/b1af/qa-skills/output/plan-quality/golden-backtest-v1",
+  "aggregate_lock": {
+    "path": "/Users/xuyin/.codex/worktrees/b1af/qa-skills/output/plan-quality/golden-backtest-v1/inputs.lock.json",
+    "sha256": "bd079490e50de6f823c17ddeb03cb58c457b0a7222e5c6c05c0cdcd3cd61dd8e",
+    "byte_size": 379812
+  },
+  "aggregate_receipt": {
+    "path": "/Users/xuyin/.codex/worktrees/b1af/qa-skills/output/plan-quality/golden-backtest-v1/inputs.lock.json.receipt.json",
+    "sha256": "1103ed633d458830392f331857cdbd9e99578fc56024cbed457cdf1741fe6b5d",
+    "byte_size": 338
+  },
+  "cases": {
+    "BCVE-6124": {
+      "lanes": {
+        "cutoff_clean": {
+          "as_of": "2026-06-26T03:46:01.689Z",
+          "captured_at": "2026-08-10T22:31:52.518Z",
+          "lane_lock": {
+            "path": "/Users/xuyin/.codex/worktrees/b1af/qa-skills/output/plan-quality/golden-backtest-v1/frozen-inputs/BCVE-6124/cutoff_clean/lane-lock.json",
+            "sha256": "d2697b4ba92d7d5b2ec56bddcbefacd0f2a4e65c8da705f9cf164f87237243f9",
+            "byte_size": 113522
+          },
+          "manifest_ledger": [
+            {
+              "manifest_digest": "48b82635e982de3f70a1768b96d7b3887c0d5189824f0f777e16033ed8e00e43",
+              "manifest_path": "/Users/xuyin/.codex/worktrees/b1af/qa-skills/output/plan-quality/golden-backtest-v1/frozen-inputs/BCVE-6124/cutoff_clean/trial-1.manifest.json",
+              "trial": 1
+            },
+            {
+              "manifest_digest": "99ec5eaeff7d50e07e1cdafccf87fb95ad09e3d4b4d5216f4922576bc88d4474",
+              "manifest_path": "/Users/xuyin/.codex/worktrees/b1af/qa-skills/output/plan-quality/golden-backtest-v1/frozen-inputs/BCVE-6124/cutoff_clean/trial-2.manifest.json",
+              "trial": 2
+            },
+            {
+              "manifest_digest": "9ba6ed9fb13de69f6b08d23288d20af14dc7641d0a4f6eb5ef0a0e9d96703eae",
+              "manifest_path": "/Users/xuyin/.codex/worktrees/b1af/qa-skills/output/plan-quality/golden-backtest-v1/frozen-inputs/BCVE-6124/cutoff_clean/trial-3.manifest.json",
+              "trial": 3
+            }
+          ],
+          "families": {
+            "capability": {
+              "status": "not_applicable",
+              "reason": "Pinned QPO feature decision declares capability_applicability=not-applicable."
+            },
+            "confluence": {
+              "status": "not_applicable",
+              "reason": "The cutoff-clean lane excludes current design evidence."
+            },
+            "deep_research": {
+              "status": "frozen",
+              "primary": {
+                "byte_size": 9699,
+                "path": "/Users/xuyin/.codex/worktrees/b1af/qa-skills/output/plan-quality/golden-backtest-v1/frozen-inputs/BCVE-6124/cutoff_clean/deep_research.json",
+                "sha256": "2ec825160660158581fc456bc0e7379e791c193367dee83f652b52f115bbf89b",
+                "source_path": "deep_research.json",
+                "target_path": "context/deep_research.json"
+              }
+            },
+            "figma": {
+              "status": "not_applicable",
+              "reason": "The cutoff-clean lane excludes current design evidence."
+            },
+            "github": {
+              "status": "frozen",
+              "primary": {
+                "audit_only": true,
+                "byte_size": 7706801,
+                "generator_visible": false,
+                "path": "/Users/xuyin/.codex/worktrees/b1af/qa-skills/output/plan-quality/golden-backtest-v1/frozen-inputs/BCVE-6124/cutoff_clean/github_eligible_capture.json",
+                "sha256": "78c98853f1f9b51c2293bda54ca7a0f8a080a6a14cfddd1f23cc71d15c57c07e",
+                "source_path": "github_eligible_capture.json",
+                "target_path": "audit/github_eligible_capture.json"
+              }
+            },
+            "jira": {
+              "status": "frozen",
+              "primary": {
+                "audit_only": true,
+                "byte_size": 13896410,
+                "generator_visible": false,
+                "path": "/Users/xuyin/.codex/worktrees/b1af/qa-skills/output/plan-quality/golden-backtest-v1/frozen-inputs/BCVE-6124/cutoff_clean/jira_catalog.json",
+                "sha256": "c2a36a8e8290d25c2f75606586f22dbe026ae1737cf9e0765e96d3e184d84a17",
+                "source_path": "jira_catalog.json",
+                "target_path": "audit/jira_catalog.json"
+              }
+            },
+            "knowledge_pack": {
+              "status": "not_applicable",
+              "reason": "Pinned QPO task has no knowledge_pack_key."
+            },
+            "supplemental_research": {
+              "status": "frozen",
+              "primary": {
+                "byte_size": 4063,
+                "path": "/Users/xuyin/.codex/worktrees/b1af/qa-skills/output/plan-quality/golden-backtest-v1/frozen-inputs/BCVE-6124/cutoff_clean/supplemental_research.json",
+                "sha256": "a1ef6877ae917092915687425db12c5ec9736ebf0b29fe7ded09551f487ae4c6",
+                "source_path": "supplemental_research.json",
+                "target_path": "context/supplemental_research.json"
+              }
+            },
+            "wiki_knowledge": {
+              "status": "frozen",
+              "primary": {
+                "byte_size": 59776,
+                "path": "/Users/xuyin/.codex/worktrees/b1af/qa-skills/output/plan-quality/golden-backtest-v1/frozen-inputs/BCVE-6124/cutoff_clean/wiki_knowledge.json",
+                "sha256": "9f8d2e034cb9ed189bf7b68372f7dd19a50e157f5791fc049f0e6b187d53aa99",
+                "source_path": "wiki_knowledge.json",
+                "target_path": "context/wiki_knowledge.json"
+              }
+            },
+            "xf_knowledge": {
+              "status": "frozen",
+              "primary": {
+                "byte_size": 533,
+                "path": "/Users/xuyin/.codex/worktrees/b1af/qa-skills/output/plan-quality/golden-backtest-v1/frozen-inputs/BCVE-6124/cutoff_clean/xf_knowledge.json",
+                "sha256": "f97a047b15af5fea4961ffbcac33ada5f4c0a28fcadfd6ca347b69d185447144",
+                "source_path": "xf_knowledge.json",
+                "target_path": "context/xf_knowledge.json"
+              }
+            }
+          },
+          "github_ledger": {
+            "path": "/Users/xuyin/.codex/worktrees/b1af/qa-skills/output/plan-quality/golden-backtest-v1/frozen-inputs/BCVE-6124/cutoff_clean/github_eligible_capture.json",
+            "sha256": "78c98853f1f9b51c2293bda54ca7a0f8a080a6a14cfddd1f23cc71d15c57c07e",
+            "byte_size": 7706801
+          }
+        },
+        "design_shadow": {
+          "as_of": "2026-06-26T03:46:01.689Z",
+          "captured_at": "2026-08-10T22:31:45.499Z",
+          "lane_lock": {
+            "path": "/Users/xuyin/.codex/worktrees/b1af/qa-skills/output/plan-quality/golden-backtest-v1/frozen-inputs/BCVE-6124/design_shadow/lane-lock.json",
+            "sha256": "7a405d8c439561e33e243716885793c253d0e1dd9c8b8b6ec119c76892b15f3b",
+            "byte_size": 119850
+          },
+          "manifest_ledger": [
+            {
+              "manifest_digest": "641779edb7f71c1f14dd3dffb9025f1d22b09cdf262517030356614c96c44752",
+              "manifest_path": "/Users/xuyin/.codex/worktrees/b1af/qa-skills/output/plan-quality/golden-backtest-v1/frozen-inputs/BCVE-6124/design_shadow/trial-1.manifest.json",
+              "trial": 1
+            },
+            {
+              "manifest_digest": "3f341b96ef4d245def42a2b84c7f5ec249ab0f01ce5676a330259aa42bce2a4f",
+              "manifest_path": "/Users/xuyin/.codex/worktrees/b1af/qa-skills/output/plan-quality/golden-backtest-v1/frozen-inputs/BCVE-6124/design_shadow/trial-2.manifest.json",
+              "trial": 2
+            },
+            {
+              "manifest_digest": "bfc2cbc4a8ae43623c47601f6d452620c2060d5b24f47a4ebbaa4044a8464bd4",
+              "manifest_path": "/Users/xuyin/.codex/worktrees/b1af/qa-skills/output/plan-quality/golden-backtest-v1/frozen-inputs/BCVE-6124/design_shadow/trial-3.manifest.json",
+              "trial": 3
+            }
+          ],
+          "families": {
+            "capability": {
+              "status": "not_applicable",
+              "reason": "Pinned QPO feature decision declares capability_applicability=not-applicable."
+            },
+            "confluence": {
+              "status": "frozen",
+              "primary": {
+                "byte_size": 749,
+                "path": "/Users/xuyin/.codex/worktrees/b1af/qa-skills/output/plan-quality/golden-backtest-v1/frozen-inputs/BCVE-6124/design_shadow/confluence_se.json",
+                "sha256": "f3157ca8fdab37a90fd34c374c802587c9393d168e570203e2b2d15a50bf839f",
+                "source_path": "confluence_se.json",
+                "target_path": "context/confluence.json"
+              }
+            },
+            "deep_research": {
+              "status": "frozen",
+              "primary": {
+                "byte_size": 9700,
+                "path": "/Users/xuyin/.codex/worktrees/b1af/qa-skills/output/plan-quality/golden-backtest-v1/frozen-inputs/BCVE-6124/design_shadow/deep_research.json",
+                "sha256": "5afe43cc84c22f1118cf8a28e730c07c1a786c94525c14cf5cc287415504dd94",
+                "source_path": "deep_research.json",
+                "target_path": "context/deep_research.json"
+              }
+            },
+            "figma": {
+              "status": "frozen",
+              "primary": {
+                "byte_size": 3696,
+                "path": "/Users/xuyin/.codex/worktrees/b1af/qa-skills/output/plan-quality/golden-backtest-v1/frozen-inputs/BCVE-6124/design_shadow/figma.json",
+                "sha256": "c2f7c7303363b458116bcb8676dfc6de5516d11d9d20aed7c0113a12c1075563",
+                "source_path": "figma.json",
+                "target_path": "context/figma.json"
+              }
+            },
+            "github": {
+              "status": "frozen",
+              "primary": {
+                "audit_only": true,
+                "byte_size": 7706802,
+                "generator_visible": false,
+                "path": "/Users/xuyin/.codex/worktrees/b1af/qa-skills/output/plan-quality/golden-backtest-v1/frozen-inputs/BCVE-6124/design_shadow/github_eligible_capture.json",
+                "sha256": "b1dbebd5a141b68f5fdda7a778d2961bc66374232b7c122cad665a8981599c30",
+                "source_path": "github_eligible_capture.json",
+                "target_path": "audit/github_eligible_capture.json"
+              }
+            },
+            "jira": {
+              "status": "frozen",
+              "primary": {
+                "audit_only": true,
+                "byte_size": 13896411,
+                "generator_visible": false,
+                "path": "/Users/xuyin/.codex/worktrees/b1af/qa-skills/output/plan-quality/golden-backtest-v1/frozen-inputs/BCVE-6124/design_shadow/jira_catalog.json",
+                "sha256": "98c6507228a5563e96df798e2d43124aa93aa31f8cfa596d6e1771caef2aff3e",
+                "source_path": "jira_catalog.json",
+                "target_path": "audit/jira_catalog.json"
+              }
+            },
+            "knowledge_pack": {
+              "status": "not_applicable",
+              "reason": "Pinned QPO task has no knowledge_pack_key."
+            },
+            "supplemental_research": {
+              "status": "frozen",
+              "primary": {
+                "byte_size": 4064,
+                "path": "/Users/xuyin/.codex/worktrees/b1af/qa-skills/output/plan-quality/golden-backtest-v1/frozen-inputs/BCVE-6124/design_shadow/supplemental_research.json",
+                "sha256": "ec3449000cd9613912e4971fb06d7643d61ed7d43dab130ac7cb654b7e8b0cc9",
+                "source_path": "supplemental_research.json",
+                "target_path": "context/supplemental_research.json"
+              }
+            },
+            "wiki_knowledge": {
+              "status": "frozen",
+              "primary": {
+                "byte_size": 59777,
+                "path": "/Users/xuyin/.codex/worktrees/b1af/qa-skills/output/plan-quality/golden-backtest-v1/frozen-inputs/BCVE-6124/design_shadow/wiki_knowledge.json",
+                "sha256": "24604c16930f9a05f95ef16f3af62e18589c29ee66b3f8413f3e67679ccb57cc",
+                "source_path": "wiki_knowledge.json",
+                "target_path": "context/wiki_knowledge.json"
+              }
+            },
+            "xf_knowledge": {
+              "status": "frozen",
+              "primary": {
+                "byte_size": 534,
+                "path": "/Users/xuyin/.codex/worktrees/b1af/qa-skills/output/plan-quality/golden-backtest-v1/frozen-inputs/BCVE-6124/design_shadow/xf_knowledge.json",
+                "sha256": "b25878ce299fd291a581d16772019b09f2e8fba4a0cbc24c3313e309edf0302d",
+                "source_path": "xf_knowledge.json",
+                "target_path": "context/xf_knowledge.json"
+              }
+            }
+          },
+          "github_ledger": {
+            "path": "/Users/xuyin/.codex/worktrees/b1af/qa-skills/output/plan-quality/golden-backtest-v1/frozen-inputs/BCVE-6124/design_shadow/github_eligible_capture.json",
+            "sha256": "b1dbebd5a141b68f5fdda7a778d2961bc66374232b7c122cad665a8981599c30",
+            "byte_size": 7706802
+          }
+        }
+      }
+    },
+    "BCFR-4963": {
+      "lanes": {
+        "cutoff_clean": {
+          "as_of": "2026-07-14T08:00:51.486Z",
+          "captured_at": "2026-08-10T22:31:28.378Z",
+          "lane_lock": {
+            "path": "/Users/xuyin/.codex/worktrees/b1af/qa-skills/output/plan-quality/golden-backtest-v1/frozen-inputs/BCFR-4963/cutoff_clean/lane-lock.json",
+            "sha256": "0e3069862abb26578fe7b687a87c48d0613c1cc10499c745a56908206c8561b5",
+            "byte_size": 16832
+          },
+          "manifest_ledger": [
+            {
+              "manifest_digest": "1226bfedcf77f485bac8dfc290bfdd92d43a998a5bb999f91fe5ec2a0d98e699",
+              "manifest_path": "/Users/xuyin/.codex/worktrees/b1af/qa-skills/output/plan-quality/golden-backtest-v1/frozen-inputs/BCFR-4963/cutoff_clean/trial-1.manifest.json",
+              "trial": 1
+            },
+            {
+              "manifest_digest": "2bf4693a5e501d4bdabfe92b3805b51007a86bdfa951cbd594dde72146ba4c7f",
+              "manifest_path": "/Users/xuyin/.codex/worktrees/b1af/qa-skills/output/plan-quality/golden-backtest-v1/frozen-inputs/BCFR-4963/cutoff_clean/trial-2.manifest.json",
+              "trial": 2
+            },
+            {
+              "manifest_digest": "8958f41111a4e8dcce21b9f38defb91a49e60ec2db01ad6c48c766dac77c2b85",
+              "manifest_path": "/Users/xuyin/.codex/worktrees/b1af/qa-skills/output/plan-quality/golden-backtest-v1/frozen-inputs/BCFR-4963/cutoff_clean/trial-3.manifest.json",
+              "trial": 3
+            }
+          ],
+          "families": {
+            "capability": {
+              "status": "not_applicable",
+              "reason": "Pinned QPO feature decision declares capability_applicability=not-applicable."
+            },
+            "confluence": {
+              "status": "not_applicable",
+              "reason": "The cutoff-clean lane excludes current design evidence."
+            },
+            "deep_research": {
+              "status": "not_applicable",
+              "reason": "Pinned QPO task has no deep_research_topics."
+            },
+            "figma": {
+              "status": "not_applicable",
+              "reason": "The cutoff-clean lane excludes current design evidence."
+            },
+            "github": {
+              "status": "frozen",
+              "primary": {
+                "audit_only": true,
+                "byte_size": 48742,
+                "generator_visible": false,
+                "path": "/Users/xuyin/.codex/worktrees/b1af/qa-skills/output/plan-quality/golden-backtest-v1/frozen-inputs/BCFR-4963/cutoff_clean/github_eligible_capture.json",
+                "sha256": "6bb78a3f4c0e74b708b89b3e66c0e3f5883ebdba6b9d5982aa4391f3aaa1eae2",
+                "source_path": "github_eligible_capture.json",
+                "target_path": "audit/github_eligible_capture.json"
+              }
+            },
+            "jira": {
+              "status": "frozen",
+              "primary": {
+                "audit_only": true,
+                "byte_size": 1344874,
+                "generator_visible": false,
+                "path": "/Users/xuyin/.codex/worktrees/b1af/qa-skills/output/plan-quality/golden-backtest-v1/frozen-inputs/BCFR-4963/cutoff_clean/jira_catalog.json",
+                "sha256": "93458cd15587adee6f327ef88a7ad35cfe7668cd993133020cd189f5b3a6dd46",
+                "source_path": "jira_catalog.json",
+                "target_path": "audit/jira_catalog.json"
+              }
+            },
+            "knowledge_pack": {
+              "status": "not_applicable",
+              "reason": "Pinned QPO task has no knowledge_pack_key."
+            },
+            "supplemental_research": {
+              "status": "frozen",
+              "primary": {
+                "byte_size": 3123,
+                "path": "/Users/xuyin/.codex/worktrees/b1af/qa-skills/output/plan-quality/golden-backtest-v1/frozen-inputs/BCFR-4963/cutoff_clean/supplemental_research.json",
+                "sha256": "f66ddce03652c970ec5cb06e83f57dbf1b5740f2854632168e7615981e7aa7a5",
+                "source_path": "supplemental_research.json",
+                "target_path": "context/supplemental_research.json"
+              }
+            },
+            "wiki_knowledge": {
+              "status": "frozen",
+              "primary": {
+                "byte_size": 62739,
+                "path": "/Users/xuyin/.codex/worktrees/b1af/qa-skills/output/plan-quality/golden-backtest-v1/frozen-inputs/BCFR-4963/cutoff_clean/wiki_knowledge.json",
+                "sha256": "d75bab15e6889b5802783a4a454dc6c718cb1be87f4d4b01825d94614e23f98a",
+                "source_path": "wiki_knowledge.json",
+                "target_path": "context/wiki_knowledge.json"
+              }
+            },
+            "xf_knowledge": {
+              "status": "frozen",
+              "primary": {
+                "byte_size": 533,
+                "path": "/Users/xuyin/.codex/worktrees/b1af/qa-skills/output/plan-quality/golden-backtest-v1/frozen-inputs/BCFR-4963/cutoff_clean/xf_knowledge.json",
+                "sha256": "6ec2c3ee4bd19b234e92063d305c1e5ff58287a8a981e06cb4475d468587b5c6",
+                "source_path": "xf_knowledge.json",
+                "target_path": "context/xf_knowledge.json"
+              }
+            }
+          },
+          "github_ledger": {
+            "path": "/Users/xuyin/.codex/worktrees/b1af/qa-skills/output/plan-quality/golden-backtest-v1/frozen-inputs/BCFR-4963/cutoff_clean/github_eligible_capture.json",
+            "sha256": "6bb78a3f4c0e74b708b89b3e66c0e3f5883ebdba6b9d5982aa4391f3aaa1eae2",
+            "byte_size": 48742
+          }
+        },
+        "design_shadow": {
+          "as_of": "2026-07-14T08:00:51.486Z",
+          "captured_at": "2026-08-10T22:33:59.485Z",
+          "lane_lock": {
+            "path": "/Users/xuyin/.codex/worktrees/b1af/qa-skills/output/plan-quality/golden-backtest-v1/frozen-inputs/BCFR-4963/design_shadow/lane-lock.json",
+            "sha256": "b1d3236d92342f74f9aa35f915b7d76db71cb886b937459f03a29a9537bd96d3",
+            "byte_size": 18576
+          },
+          "manifest_ledger": [
+            {
+              "manifest_digest": "44d17099846963b548d491d01a2f1ec66d2f5a7df3b21ccb3f7ed0544407e0af",
+              "manifest_path": "/Users/xuyin/.codex/worktrees/b1af/qa-skills/output/plan-quality/golden-backtest-v1/frozen-inputs/BCFR-4963/design_shadow/trial-1.manifest.json",
+              "trial": 1
+            },
+            {
+              "manifest_digest": "6669f0f1d3483f2e826baabbd899396244516516b755e412b88bac2b52759ee8",
+              "manifest_path": "/Users/xuyin/.codex/worktrees/b1af/qa-skills/output/plan-quality/golden-backtest-v1/frozen-inputs/BCFR-4963/design_shadow/trial-2.manifest.json",
+              "trial": 2
+            },
+            {
+              "manifest_digest": "66c3ae83a2c19a0e81493bbb04c33dae445bf9cd58d30332875124e1a8dfee2e",
+              "manifest_path": "/Users/xuyin/.codex/worktrees/b1af/qa-skills/output/plan-quality/golden-backtest-v1/frozen-inputs/BCFR-4963/design_shadow/trial-3.manifest.json",
+              "trial": 3
+            }
+          ],
+          "families": {
+            "capability": {
+              "status": "not_applicable",
+              "reason": "Pinned QPO feature decision declares capability_applicability=not-applicable."
+            },
+            "confluence": {
+              "status": "frozen",
+              "primary": {
+                "byte_size": 752,
+                "path": "/Users/xuyin/.codex/worktrees/b1af/qa-skills/output/plan-quality/golden-backtest-v1/frozen-inputs/BCFR-4963/design_shadow/confluence_se.json",
+                "sha256": "b5286e5d53709bf7b7754efc44410800410fd46f07b6bce4406525951956adec",
+                "source_path": "confluence_se.json",
+                "target_path": "context/confluence.json"
+              }
+            },
+            "deep_research": {
+              "status": "not_applicable",
+              "reason": "Pinned QPO task has no deep_research_topics."
+            },
+            "figma": {
+              "status": "not_applicable",
+              "reason": "No Figma source is authorized for this case."
+            },
+            "github": {
+              "status": "frozen",
+              "primary": {
+                "audit_only": true,
+                "byte_size": 48743,
+                "generator_visible": false,
+                "path": "/Users/xuyin/.codex/worktrees/b1af/qa-skills/output/plan-quality/golden-backtest-v1/frozen-inputs/BCFR-4963/design_shadow/github_eligible_capture.json",
+                "sha256": "bde9e0974b9c4ee3cad2ce02f09a851cb43230cea1f5780e5739fd0a5f1e8ed0",
+                "source_path": "github_eligible_capture.json",
+                "target_path": "audit/github_eligible_capture.json"
+              }
+            },
+            "jira": {
+              "status": "frozen",
+              "primary": {
+                "audit_only": true,
+                "byte_size": 1344875,
+                "generator_visible": false,
+                "path": "/Users/xuyin/.codex/worktrees/b1af/qa-skills/output/plan-quality/golden-backtest-v1/frozen-inputs/BCFR-4963/design_shadow/jira_catalog.json",
+                "sha256": "d9121942669869f8f23aa19253ecb3c87e162c00bb17ef0a706eddb2678af18b",
+                "source_path": "jira_catalog.json",
+                "target_path": "audit/jira_catalog.json"
+              }
+            },
+            "knowledge_pack": {
+              "status": "not_applicable",
+              "reason": "Pinned QPO task has no knowledge_pack_key."
+            },
+            "supplemental_research": {
+              "status": "frozen",
+              "primary": {
+                "byte_size": 3124,
+                "path": "/Users/xuyin/.codex/worktrees/b1af/qa-skills/output/plan-quality/golden-backtest-v1/frozen-inputs/BCFR-4963/design_shadow/supplemental_research.json",
+                "sha256": "9774978551b20893c19d67a024847d4b0d637d4886d8fe8cd59202a80c8e77d2",
+                "source_path": "supplemental_research.json",
+                "target_path": "context/supplemental_research.json"
+              }
+            },
+            "wiki_knowledge": {
+              "status": "frozen",
+              "primary": {
+                "byte_size": 62740,
+                "path": "/Users/xuyin/.codex/worktrees/b1af/qa-skills/output/plan-quality/golden-backtest-v1/frozen-inputs/BCFR-4963/design_shadow/wiki_knowledge.json",
+                "sha256": "b9c088027c0a5ecb9b11c3ce36fb56caa1d91e95b51648e7c64272e8490d9351",
+                "source_path": "wiki_knowledge.json",
+                "target_path": "context/wiki_knowledge.json"
+              }
+            },
+            "xf_knowledge": {
+              "status": "frozen",
+              "primary": {
+                "byte_size": 534,
+                "path": "/Users/xuyin/.codex/worktrees/b1af/qa-skills/output/plan-quality/golden-backtest-v1/frozen-inputs/BCFR-4963/design_shadow/xf_knowledge.json",
+                "sha256": "eaaeae2c94fbdfac395c0e830a6e91ad0deb8003d459399da15ae1e25655018d",
+                "source_path": "xf_knowledge.json",
+                "target_path": "context/xf_knowledge.json"
+              }
+            }
+          },
+          "github_ledger": {
+            "path": "/Users/xuyin/.codex/worktrees/b1af/qa-skills/output/plan-quality/golden-backtest-v1/frozen-inputs/BCFR-4963/design_shadow/github_eligible_capture.json",
+            "sha256": "bde9e0974b9c4ee3cad2ce02f09a851cb43230cea1f5780e5739fd0a5f1e8ed0",
+            "byte_size": 48743
+          }
+        }
+      }
+    },
+    "BCED-5432": {
+      "lanes": {
+        "cutoff_clean": {
+          "as_of": "2026-07-10T02:23:11.442Z",
+          "captured_at": "2026-08-10T22:34:08.118Z",
+          "lane_lock": {
+            "path": "/Users/xuyin/.codex/worktrees/b1af/qa-skills/output/plan-quality/golden-backtest-v1/frozen-inputs/BCED-5432/cutoff_clean/lane-lock.json",
+            "sha256": "42f5e1b27ef7c0f4886565b75070d3fb0bd7b90be8a22de838dc8683be1dec27",
+            "byte_size": 26115
+          },
+          "manifest_ledger": [
+            {
+              "manifest_digest": "4ef6aa56b9f98b0451be5ad18000b16d56f030c3a8c63d6fa63e7d850efda088",
+              "manifest_path": "/Users/xuyin/.codex/worktrees/b1af/qa-skills/output/plan-quality/golden-backtest-v1/frozen-inputs/BCED-5432/cutoff_clean/trial-1.manifest.json",
+              "trial": 1
+            },
+            {
+              "manifest_digest": "c33190d08924e3060d19d684d0776a6ee17b72c5555341fd9a1ff1447f4a6be4",
+              "manifest_path": "/Users/xuyin/.codex/worktrees/b1af/qa-skills/output/plan-quality/golden-backtest-v1/frozen-inputs/BCED-5432/cutoff_clean/trial-2.manifest.json",
+              "trial": 2
+            },
+            {
+              "manifest_digest": "fe52fd55223b255bf96282c55c12308f7d7890a01fc5aee5392ac8c8ba3db2cc",
+              "manifest_path": "/Users/xuyin/.codex/worktrees/b1af/qa-skills/output/plan-quality/golden-backtest-v1/frozen-inputs/BCED-5432/cutoff_clean/trial-3.manifest.json",
+              "trial": 3
+            }
+          ],
+          "families": {
+            "capability": {
+              "status": "frozen",
+              "primary": {
+                "byte_size": 2798,
+                "path": "/Users/xuyin/.codex/worktrees/b1af/qa-skills/output/plan-quality/golden-backtest-v1/frozen-inputs/BCED-5432/cutoff_clean/capability.json",
+                "sha256": "7c4eb7fd2a6c2cdd70968e9faa61c8f75b82bbd7629fc32a476415a554d52c13",
+                "source_path": "capability.json",
+                "target_path": "context/capability.json"
+              }
+            },
+            "confluence": {
+              "status": "not_applicable",
+              "reason": "The cutoff-clean lane excludes current design evidence."
+            },
+            "deep_research": {
+              "status": "not_applicable",
+              "reason": "Pinned QPO task has no deep_research_topics."
+            },
+            "figma": {
+              "status": "not_applicable",
+              "reason": "The cutoff-clean lane excludes current design evidence."
+            },
+            "github": {
+              "status": "frozen",
+              "primary": {
+                "audit_only": true,
+                "byte_size": 1643364,
+                "generator_visible": false,
+                "path": "/Users/xuyin/.codex/worktrees/b1af/qa-skills/output/plan-quality/golden-backtest-v1/frozen-inputs/BCED-5432/cutoff_clean/github_eligible_capture.json",
+                "sha256": "9669e463d6fd096f832ab2a20c11f9fe2517689888e42937c763dfb427f1c130",
+                "source_path": "github_eligible_capture.json",
+                "target_path": "audit/github_eligible_capture.json"
+              }
+            },
+            "jira": {
+              "status": "frozen",
+              "primary": {
+                "audit_only": true,
+                "byte_size": 1437888,
+                "generator_visible": false,
+                "path": "/Users/xuyin/.codex/worktrees/b1af/qa-skills/output/plan-quality/golden-backtest-v1/frozen-inputs/BCED-5432/cutoff_clean/jira_catalog.json",
+                "sha256": "e106b37cd6a9c77ff1ca857ab2fe975db33d128074f340dc2e4d84a6190eec02",
+                "source_path": "jira_catalog.json",
+                "target_path": "audit/jira_catalog.json"
+              }
+            },
+            "knowledge_pack": {
+              "status": "not_applicable",
+              "reason": "Pinned QPO task has no knowledge_pack_key."
+            },
+            "supplemental_research": {
+              "status": "frozen",
+              "primary": {
+                "byte_size": 3910,
+                "path": "/Users/xuyin/.codex/worktrees/b1af/qa-skills/output/plan-quality/golden-backtest-v1/frozen-inputs/BCED-5432/cutoff_clean/supplemental_research.json",
+                "sha256": "89f82e0af6134ed72d4314dbe1a06ecb6a747fe572e8dcd6e6e441785ba6c046",
+                "source_path": "supplemental_research.json",
+                "target_path": "context/supplemental_research.json"
+              }
+            },
+            "wiki_knowledge": {
+              "status": "frozen",
+              "primary": {
+                "byte_size": 62655,
+                "path": "/Users/xuyin/.codex/worktrees/b1af/qa-skills/output/plan-quality/golden-backtest-v1/frozen-inputs/BCED-5432/cutoff_clean/wiki_knowledge.json",
+                "sha256": "cc5d5ffd318c7bce4f8348bd1af58d435f0240222a84ec7b7460d0325b7ad730",
+                "source_path": "wiki_knowledge.json",
+                "target_path": "context/wiki_knowledge.json"
+              }
+            },
+            "xf_knowledge": {
+              "status": "frozen",
+              "primary": {
+                "byte_size": 533,
+                "path": "/Users/xuyin/.codex/worktrees/b1af/qa-skills/output/plan-quality/golden-backtest-v1/frozen-inputs/BCED-5432/cutoff_clean/xf_knowledge.json",
+                "sha256": "83d6a6e87b705d0f45c97abe7888f3bca9168232f946e813aeb3273eb13dd695",
+                "source_path": "xf_knowledge.json",
+                "target_path": "context/xf_knowledge.json"
+              }
+            }
+          },
+          "github_ledger": {
+            "path": "/Users/xuyin/.codex/worktrees/b1af/qa-skills/output/plan-quality/golden-backtest-v1/frozen-inputs/BCED-5432/cutoff_clean/github_eligible_capture.json",
+            "sha256": "9669e463d6fd096f832ab2a20c11f9fe2517689888e42937c763dfb427f1c130",
+            "byte_size": 1643364
+          }
+        },
+        "design_shadow": {
+          "as_of": "2026-07-10T02:23:11.442Z",
+          "captured_at": "2026-08-10T22:34:14.000Z",
+          "lane_lock": {
+            "path": "/Users/xuyin/.codex/worktrees/b1af/qa-skills/output/plan-quality/golden-backtest-v1/frozen-inputs/BCED-5432/design_shadow/lane-lock.json",
+            "sha256": "bd09ab85df9a9b1e7c89bb5ef720054d2bf4ef67497e47a87d6e395799cfdf55",
+            "byte_size": 32628
+          },
+          "manifest_ledger": [
+            {
+              "manifest_digest": "893433946b4c815d086b0b2466fbf73c6d849e56e518d3a574ddcccb5f3188c8",
+              "manifest_path": "/Users/xuyin/.codex/worktrees/b1af/qa-skills/output/plan-quality/golden-backtest-v1/frozen-inputs/BCED-5432/design_shadow/trial-1.manifest.json",
+              "trial": 1
+            },
+            {
+              "manifest_digest": "fa40d469c1d0863bb73204af42d593208ec9b7564634e1025225d75896f4e550",
+              "manifest_path": "/Users/xuyin/.codex/worktrees/b1af/qa-skills/output/plan-quality/golden-backtest-v1/frozen-inputs/BCED-5432/design_shadow/trial-2.manifest.json",
+              "trial": 2
+            },
+            {
+              "manifest_digest": "2dcd124bd9f5a78fe00f89572bef1c1dc5438806cc574f2a9728ad83d6a14da2",
+              "manifest_path": "/Users/xuyin/.codex/worktrees/b1af/qa-skills/output/plan-quality/golden-backtest-v1/frozen-inputs/BCED-5432/design_shadow/trial-3.manifest.json",
+              "trial": 3
+            }
+          ],
+          "families": {
+            "capability": {
+              "status": "frozen",
+              "primary": {
+                "byte_size": 2799,
+                "path": "/Users/xuyin/.codex/worktrees/b1af/qa-skills/output/plan-quality/golden-backtest-v1/frozen-inputs/BCED-5432/design_shadow/capability.json",
+                "sha256": "413a27103d14e45b7f5c6e276e714ae32a9754ced9f9670c5006541f6c1d5ef4",
+                "source_path": "capability.json",
+                "target_path": "context/capability.json"
+              }
+            },
+            "confluence": {
+              "status": "frozen",
+              "primary": {
+                "byte_size": 752,
+                "path": "/Users/xuyin/.codex/worktrees/b1af/qa-skills/output/plan-quality/golden-backtest-v1/frozen-inputs/BCED-5432/design_shadow/confluence_se.json",
+                "sha256": "466e4c174751964a1f07e5de045eed033092b9baaa723aa5fdb4449211808223",
+                "source_path": "confluence_se.json",
+                "target_path": "context/confluence.json"
+              }
+            },
+            "deep_research": {
+              "status": "not_applicable",
+              "reason": "Pinned QPO task has no deep_research_topics."
+            },
+            "figma": {
+              "status": "frozen",
+              "primary": {
+                "byte_size": 3982,
+                "path": "/Users/xuyin/.codex/worktrees/b1af/qa-skills/output/plan-quality/golden-backtest-v1/frozen-inputs/BCED-5432/design_shadow/figma.json",
+                "sha256": "b2b9c43059465f18d763cf7d015f5d95f7e31bebad142b1a0194e15aa500781b",
+                "source_path": "figma.json",
+                "target_path": "context/figma.json"
+              }
+            },
+            "github": {
+              "status": "frozen",
+              "primary": {
+                "audit_only": true,
+                "byte_size": 1643365,
+                "generator_visible": false,
+                "path": "/Users/xuyin/.codex/worktrees/b1af/qa-skills/output/plan-quality/golden-backtest-v1/frozen-inputs/BCED-5432/design_shadow/github_eligible_capture.json",
+                "sha256": "ea42835d24764cea5523e3a9bcf0fba7117ab53ed891f90af015cb2a2420f6f5",
+                "source_path": "github_eligible_capture.json",
+                "target_path": "audit/github_eligible_capture.json"
+              }
+            },
+            "jira": {
+              "status": "frozen",
+              "primary": {
+                "audit_only": true,
+                "byte_size": 1437889,
+                "generator_visible": false,
+                "path": "/Users/xuyin/.codex/worktrees/b1af/qa-skills/output/plan-quality/golden-backtest-v1/frozen-inputs/BCED-5432/design_shadow/jira_catalog.json",
+                "sha256": "6965d35591124ecbdff6253e34b8f8df1db251044e9bfe881fddbc8f900df9d7",
+                "source_path": "jira_catalog.json",
+                "target_path": "audit/jira_catalog.json"
+              }
+            },
+            "knowledge_pack": {
+              "status": "not_applicable",
+              "reason": "Pinned QPO task has no knowledge_pack_key."
+            },
+            "supplemental_research": {
+              "status": "frozen",
+              "primary": {
+                "byte_size": 3911,
+                "path": "/Users/xuyin/.codex/worktrees/b1af/qa-skills/output/plan-quality/golden-backtest-v1/frozen-inputs/BCED-5432/design_shadow/supplemental_research.json",
+                "sha256": "1b961276b6ef3232dbae23b021d123b57916f235ce5d159422c6ba200b80c569",
+                "source_path": "supplemental_research.json",
+                "target_path": "context/supplemental_research.json"
+              }
+            },
+            "wiki_knowledge": {
+              "status": "frozen",
+              "primary": {
+                "byte_size": 62656,
+                "path": "/Users/xuyin/.codex/worktrees/b1af/qa-skills/output/plan-quality/golden-backtest-v1/frozen-inputs/BCED-5432/design_shadow/wiki_knowledge.json",
+                "sha256": "082b481bad8d064179809e1e440f8641c435dd87efa5ea5e766375ff448d7635",
+                "source_path": "wiki_knowledge.json",
+                "target_path": "context/wiki_knowledge.json"
+              }
+            },
+            "xf_knowledge": {
+              "status": "frozen",
+              "primary": {
+                "byte_size": 534,
+                "path": "/Users/xuyin/.codex/worktrees/b1af/qa-skills/output/plan-quality/golden-backtest-v1/frozen-inputs/BCED-5432/design_shadow/xf_knowledge.json",
+                "sha256": "25e4578ca4a2722a2080f405f090e27591e928d00ece6430a26039aaa44c86d7",
+                "source_path": "xf_knowledge.json",
+                "target_path": "context/xf_knowledge.json"
+              }
+            }
+          },
+          "github_ledger": {
+            "path": "/Users/xuyin/.codex/worktrees/b1af/qa-skills/output/plan-quality/golden-backtest-v1/frozen-inputs/BCED-5432/design_shadow/github_eligible_capture.json",
+            "sha256": "ea42835d24764cea5523e3a9bcf0fba7117ab53ed891f90af015cb2a2420f6f5",
+            "byte_size": 1643365
+          }
+        }
+      }
+    }
+  }
+}

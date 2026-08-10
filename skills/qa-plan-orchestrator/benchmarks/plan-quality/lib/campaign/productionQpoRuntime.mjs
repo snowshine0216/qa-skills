@@ -1,7 +1,7 @@
 import { access, cp, lstat, link, mkdir, open, readFile, readdir, realpath, rename, rm, unlink, writeFile } from 'node:fs/promises'
 import { execFile as execFileCallback } from 'node:child_process'
 import { createHash, randomUUID } from 'node:crypto'
-import { dirname, join, relative } from 'node:path'
+import { dirname, isAbsolute, join, relative } from 'node:path'
 import { promisify } from 'node:util'
 import { createAnswerKeyFirewall } from './answerKeyFirewall.mjs'
 import { validateChildReceipts, validateOrchestratorReceipt } from './orchestratorReceipt.mjs'
@@ -53,13 +53,16 @@ export const manifestMatchesAttempt = ({ manifest, manifestDigest, lane, identit
   && value?.materialization_receipt_path === materialization?.receiptPath && value?.materialization_receipt_digest === materialization?.receiptDigest)
   && manifest?.feature_id === identity?.case_id && manifest?.lane === identity?.lane && manifest?.trial === identity?.trial && manifest?.as_of === lane?.as_of && manifest?.qpo_commit === lane?.qpo_commit
   && manifest?.approved_manifest_digest === materialization?.approvedManifestDigest && manifest?.materialization_receipt === materialization?.receiptPath && manifest?.materialization_receipt_digest === materialization?.receiptDigest
-const validateLane = async (lane, identity) => {
-  if (!lane?.manifest_path || !lane?.as_of || !lane?.orchestrator_receipt_path || !lane?.qpo_commit || !lane?.knowledge_root || !lane?.knowledge_digest || !lane?.knowledge_provenance_id) throw new Error('CAMPAIGN_RUNTIME: locked manifest, cutoff, QPO commit, receipt, and knowledge snapshot are required')
-  const receiptBytes = await readFile(lane.orchestrator_receipt_path)
+const validateLane = async (lane, identity, parentReceiptPath) => {
+  if (!lane?.manifest_path || !lane?.as_of || !lane?.qpo_commit || !lane?.knowledge_root || !lane?.knowledge_digest || !lane?.knowledge_provenance_id) throw new Error('CAMPAIGN_RUNTIME: locked manifest, cutoff, QPO commit, and knowledge snapshot are required')
+  if (!isAbsolute(parentReceiptPath ?? '')) throw new Error('CAMPAIGN_RUNTIME: an absolute attempt-local parent receipt is required')
+  const receiptInfo = await lstat(parentReceiptPath).catch(() => { throw new Error('CAMPAIGN_RUNTIME: parent receipt is missing') })
+  if (!receiptInfo.isFile() || receiptInfo.isSymbolicLink()) throw new Error('CAMPAIGN_RUNTIME: parent receipt must be a regular non-symlink file')
+  const receiptBytes = await readFile(parentReceiptPath)
   const receipt = JSON.parse(receiptBytes)
   const checked = validateOrchestratorReceipt(receipt, { identity, qpoCommit: lane.qpo_commit })
   if (!checked.ok || await hashDirectory(lane.knowledge_root) !== lane.knowledge_digest) throw new Error('CAMPAIGN_RUNTIME: parent receipt or knowledge snapshot failed verification')
-  return { lane, receipt, receiptPath: lane.orchestrator_receipt_path, receiptBytes, receiptDigest: sha(receiptBytes) }
+  return { lane, receipt, receiptPath: parentReceiptPath, receiptBytes, receiptDigest: sha(receiptBytes) }
 }
 
 const createWorkspace = async ({ outputRoot, repoRoot, identity, lane, receipt, publishWorkspaceReady }) => {
@@ -196,9 +199,11 @@ export const createProductionQpoRuntime = ({ outputRoot, repoRoot, readApprovedI
       return canonicalState({ identity, state: await readJson(statePath) })
     } finally { await unlink(temporary).catch(() => {}) }
   }
-  const prepareQpoAttempt = async ({ identity, requireExisting = false }) => {
+  const prepareQpoAttempt = async ({ identity, parentReceiptPath, requireExisting = false }) => {
     const inputLockPath = join(outputRoot, 'inputs.lock.json'); const approved = await readApprovedInputs({ lockPath: inputLockPath, receiptPath: `${inputLockPath}.receipt.json`, identity })
-    const validated = await validateLane(approved.lane, identity)
+    // The legacy receipt fallback is reachable only through injected unit-test
+    // readers. Production readers reject that retired lane-lock field.
+    const validated = await validateLane(approved.lane, identity, parentReceiptPath ?? approved.lane.orchestrator_receipt_path)
     await afterLaneValidatedBoundary({ identity, receiptDigest: validated.receiptDigest })
     const materialization = await materializer.materialize({ approvedInputs: approved, identity, attemptRoot: rootFor(outputRoot, identity), validatedOrchestratorReceipt: { path: validated.receiptPath, bytes: validated.receiptBytes, digest: validated.receiptDigest } })
     const materializedReceiptBytes = await readFile(materialization.orchestratorReceiptPath)
@@ -237,8 +242,8 @@ export const createProductionQpoRuntime = ({ outputRoot, repoRoot, readApprovedI
       : await persistWorkspaceState({ identity, workspace: intent?.state === 'created' ? await orphan() : await created(), qpoRunDir: await realpath(qpoRunDir) })
     return Object.freeze({ ...prepared, lane, receipt, receiptPath, inputLockPath, materialization })
   }
-  const runQpo = async ({ identity, resumeIdentity }) => {
-    const prepared = await prepareQpoAttempt({ identity, requireExisting: Boolean(resumeIdentity) })
+  const runQpo = async ({ identity, resumeIdentity, parentReceiptPath }) => {
+    const prepared = await prepareQpoAttempt({ identity, parentReceiptPath, requireExisting: Boolean(resumeIdentity) })
     const { workspace, qpoRunDir, lane, receipt, inputLockPath, materialization } = prepared
     const raw = await executeQpoBoundary({ identity, resume: Boolean(resumeIdentity), workspace, qpoRunDir, lane })
     if (!/SPAWN_MANIFEST:\s*\S+/.test(String(raw.stdout ?? ''))) return { ...raw, relay_claims: [], qpo_run_dir: qpoRunDir, workspace, receipt, receipt_path: materialization.orchestratorReceiptPath ?? lane.orchestrator_receipt_path, lane, input_lock_path: inputLockPath, materialization }

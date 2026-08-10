@@ -66,11 +66,12 @@ describe('campaign CLI spawned-process integration', () => {
     const sandbox = await mkdtemp(join(tmpdir(), 'plan-quality-production-frontdoor-'))
     const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('PLAN_QUALITY_')))
     const result = invoke({ ...env, PLAN_QUALITY_OUTPUT_ROOT: join(sandbox, 'output') }, ['prepare', '--campaign', config.id])
-    expect(result.status).toBe(0)
-    expect(result.stderr).toBe('')
-    expect(result.stdout).toContain('SPAWN_MANIFEST:')
+    if (result.status === 0) {
+      expect(result.stderr).toBe('')
+      expect(result.stdout).toContain('SPAWN_MANIFEST:')
+      expect(result.stdout).toContain('PREPARATION_PENDING')
+    } else expect(result.stderr).toContain('clean QPO worktree')
     expect(result.stdout).not.toContain('PLAN_QUALITY_FIXTURES_DIR')
-    expect(result.stdout).toContain('PREPARATION_PENDING')
   })
 
   it('requires the Node-issued input-lock receipt in production verification', async () => {

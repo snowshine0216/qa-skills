@@ -1,6 +1,6 @@
 const COMMANDS = new Set(['prepare', 'verify', 'run', 'resume', 'evaluate', 'report'])
 const IDENTITY_FLAGS = Object.freeze(['case', 'lane', 'trial', 'attempt'])
-const ALLOWED_FLAGS = new Set(['campaign', 'case', 'lane', 'trial', 'attempt', 'inputs-only', 'exact-only', 'operator-decision-receipt'])
+const ALLOWED_FLAGS = new Set(['campaign', 'case', 'lane', 'trial', 'attempt', 'inputs-only', 'exact-only', 'operator-decision-receipt', 'parent-receipt'])
 
 const failure = message => { throw new Error(`CAMPAIGN_ARGS: ${message}`) }
 const readFlags = argv => argv.slice(1).reduce((flags, token, index, tokens) => {
@@ -41,5 +41,8 @@ export const parseCampaignArgs = (argv, campaign) => {
   const trialScoped = ['run', 'resume', 'evaluate'].includes(command) || (command === 'verify' && !flags.inputsOnly && hasTrialFlags)
   if (!trialScoped) return Object.freeze({ command, campaign: campaign.id, inputsOnly: Boolean(flags.inputsOnly), exactOnly: false })
   if (flags.exactOnly && command !== 'evaluate') failure('--exact-only is valid only for evaluate')
-  return Object.freeze({ command, campaign: campaign.id, inputsOnly: false, exactOnly: Boolean(flags.exactOnly), operatorDecisionReceipt: flags['operator-decision-receipt'], identity: requiredIdentity(flags, campaign) })
+  const parentReceiptPath = flags['parent-receipt']
+  if (parentReceiptPath && !parentReceiptPath.startsWith('/')) failure('--parent-receipt must be absolute')
+  if (parentReceiptPath && !['run', 'resume'].includes(command)) failure('--parent-receipt is valid only for run or resume')
+  return Object.freeze({ command, campaign: campaign.id, inputsOnly: false, exactOnly: Boolean(flags.exactOnly), operatorDecisionReceipt: flags['operator-decision-receipt'], parentReceiptPath, identity: requiredIdentity(flags, campaign) })
 }

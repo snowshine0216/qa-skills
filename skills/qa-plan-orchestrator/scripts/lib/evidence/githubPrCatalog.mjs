@@ -15,8 +15,9 @@ function authoritativeKeyTypes(jiraInventory, matchedKeys = []) {
 }
 
 function catalogRecord(candidate, jiraInventory, searchLedger) {
+  const allowedKeys = (jiraInventory?.rows ?? []).map(row => row?.key)
   const matchedKeys = deriveGithubMatchedKeys({
-    candidateId: candidate?.id, metadata: candidate?.metadata, searchLedger,
+    candidateId: candidate?.id, metadata: candidate?.metadata, searchLedger, allowedKeys,
   }).matchedKeys
   const authoritative = { ...copy(candidate), matchedKeys, keyTypes: authoritativeKeyTypes(jiraInventory, matchedKeys) }
   const classification = classifyGithubPullRequest(authoritative)

@@ -21,15 +21,9 @@ import { join } from 'node:path'
 import { classifyTreeByCutoff, excludedKeysOf, parseAsOf, renderExclusionTable } from './backtestCutoff.mjs'
 import { resolveBacktestMode } from './backtestCutoffEnv.mjs'
 import { commentTruncationFailures, evidenceRowsFromIssues } from './jiraEvidenceRows.mjs'
+import { fetchJiraTreeSearch } from './jiraTreeSearchIO.mjs'
 
 const JIRA_KEY = /^[A-Z][A-Z0-9]{1,9}-\d+$/
-const MAX_RESULTS = 200
-
-const describeError = (error) =>
-  error instanceof Error ? `${error.name}: ${error.message}` : `non-Error thrown: ${String(error)}`
-
-const missingCredentials = (config) =>
-  ['baseUrl', 'email', 'token'].filter((name) => !config?.[name])
 
 /**
  * Pure: the JQL that reaches the whole tree.
@@ -57,12 +51,6 @@ export function buildTreeJql(featureId, extraKeys = []) {
   return clauses.join(' OR ')
 }
 
-const treeUrl = (config, jql) =>
-  `${String(config.baseUrl).replace(/\/+$/, '')}/rest/api/3/search/jql`
-  + `?jql=${encodeURIComponent(jql)}`
-  + `&fields=${encodeURIComponent('created,updated,issuetype,description,comment')}`
-  + `&maxResults=${MAX_RESULTS}`
-
 const memberOf = (issue) => ({
   key: String(issue?.key ?? '').trim().toUpperCase(),
   type: issue?.fields?.issuetype?.name ?? null,
@@ -74,40 +62,12 @@ const memberOf = (issue) => ({
  * date. Never throws — failures are returned.
  */
 export async function fetchTreeMembers({ featureId, extraKeys = [], config, fetchImpl = fetch }) {
-  const absent = missingCredentials(config)
-  if (absent.length > 0) {
-    return { members: [], evidenceRows: [], failures: [{ scope: 'credentials', reason: `jira credentials absent: ${absent.join(', ')}` }] }
-  }
-  try {
-    const response = await fetchImpl(treeUrl(config, buildTreeJql(featureId, extraKeys)), {
-      headers: {
-        Authorization: `Basic ${Buffer.from(`${config.email}:${config.token}`).toString('base64')}`,
-        Accept: 'application/json',
-      },
-    })
-    if (!response?.ok) {
-      return { members: [], evidenceRows: [], failures: [{ scope: 'search', reason: `jira search returned HTTP ${response?.status ?? 'unknown'}` }] }
-    }
-    const body = await response.json()
-    const issues = Array.isArray(body?.issues) ? body.issues : []
-    // Sorted by key, not left in Jira's return order: the ledger is a record
-    // two runs get diffed against each other, and a diff that churns on the
-    // search backend's ordering is a diff nobody reads.
-    const members = issues.map(memberOf)
-      .filter((member) => JIRA_KEY.test(member.key))
-      .sort((a, b) => a.key.localeCompare(b.key))
-    const total = Number(body?.total)
-    const searchFailures = Number.isFinite(total) && total > issues.length
-      ? [{ scope: 'search', reason: `jira search truncated: ${issues.length} of ${total} issues returned` }]
-      : []
-    return {
-      members,
-      evidenceRows: evidenceRowsFromIssues(issues),
-      failures: [...searchFailures, ...commentTruncationFailures(issues)],
-    }
-  } catch (error) {
-    return { members: [], evidenceRows: [], failures: [{ scope: 'search', reason: describeError(error) }] }
-  }
+  const searched = await fetchJiraTreeSearch({ jql: buildTreeJql(featureId, extraKeys), config, fetchImpl })
+  if (searched.failures.length > 0) return { members: [], evidenceRows: [], ...searched }
+  const members = searched.issues.map(memberOf)
+    .filter(member => JIRA_KEY.test(member.key))
+    .sort((left, right) => left.key.localeCompare(right.key))
+  return { ...searched, members, evidenceRows: evidenceRowsFromIssues(searched.issues), failures: commentTruncationFailures(searched.issues) }
 }
 
 const OFF = Object.freeze({

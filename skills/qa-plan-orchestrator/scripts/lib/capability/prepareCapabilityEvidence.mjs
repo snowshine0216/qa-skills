@@ -125,5 +125,5 @@ function isFrozenCapabilitySelection(selection) {
 
 function frozenCapabilitySelection({ runDir, runtime }) {
   const inventory = requireFrozenFamily({ runDir, runtime, family: 'capability' })
-  return { capabilityMatrixPaths: inventory.targetPaths, pendingReview: null }
+  return { capabilityMatrixPaths: inventory.targetPaths.filter(path => /\/capability_matrix_[^/]+\.md$/.test(path)), pendingReview: null }
 }

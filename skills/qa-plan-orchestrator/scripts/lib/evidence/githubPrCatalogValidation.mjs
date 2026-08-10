@@ -110,7 +110,8 @@ function validateSearchLedger(searchLedger, searchableKeys, catalogIds, failures
 function validateEntry(entry, expectedVisible, jiraInventory, searchLedger, failures) {
   const id = String(entry?.id ?? '').trim()
   if (!id) failures.push('catalog entry requires id')
-  const proof = deriveGithubMatchedKeys({ candidateId: id, metadata: entry?.metadata, searchLedger })
+  const allowedKeys = (jiraInventory?.rows ?? []).map(row => row?.key)
+  const proof = deriveGithubMatchedKeys({ candidateId: id, metadata: entry?.metadata, searchLedger, allowedKeys })
   proof.failures.forEach((failure) => failures.push(`catalog entry ${id || 'unknown'} ${failure}`))
   if (!matchedKeysEqual(entry?.matchedKeys, proof.matchedKeys)) {
     failures.push(`catalog entry ${id || 'unknown'} matchedKeys do not equal captured Jira key membership`)

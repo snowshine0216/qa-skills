@@ -63,6 +63,21 @@ describe('prepareCapabilityEvidence', () => {
     expect(result.capabilityMatrixPaths).toEqual(['/trial/context/capability.md'])
   })
 
+  it('passes only native capability Markdown artifacts to the frozen Phase 2.5 consumer', async () => {
+    const decisionContext = {
+      decision: { feature_type: 'parity-port', capability_applicability: 'required', legacy_reference: 'Workstation' },
+      mapEntry: null, capabilitySlug: 'workstation', capabilityMatrixPaths: [],
+    }
+    const result = await prepareCapabilityEvidence({
+      decisionContext, runDir: '/trial', featureId: 'BCED-5432', env: {},
+      readRuntime: async () => ({ families: { capability: { status: 'frozen', files: [
+        { target_path: 'context/capability.json' },
+        { target_path: 'context/capability_matrix_workstation_BCED-5432.md' },
+      ] } } }),
+    })
+    expect(result.capabilityMatrixPaths).toEqual(['/trial/context/capability_matrix_workstation_BCED-5432.md'])
+  })
+
   it('fails closed when a required frozen capability selection is absent', async () => {
     await expect(prepareCapabilityEvidence({
       decisionContext: {

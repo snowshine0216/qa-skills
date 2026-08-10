@@ -17,6 +17,7 @@ const waitForMarker = async name => {
 }
 const config = await readCampaignConfig({ readFile }, join(repoRoot, 'skills/qa-plan-orchestrator/benchmarks/plan-quality/campaigns/golden-backtest-v1/campaign.json'), join(repoRoot, 'skills/qa-plan-orchestrator/benchmarks/plan-quality/cases.json'))
 const lockPath = join(outputRoot, 'inputs.lock.json')
+const parentReceiptPath = join(outputRoot, 'controlled-production-inputs', 'orchestrator-receipt.json')
 const lockBytes = await readFile(lockPath)
 await writeFile(`${lockPath}.receipt.json`, `${JSON.stringify({ schema_version: 1, issuer: 'plan-quality-node-lock', campaign: config.id, path: lockPath, digest: createHash('sha256').update(lockBytes).digest('hex'), status: 'issued', no_replace: true })}\n`)
 const sha = bytes => createHash('sha256').update(bytes).digest('hex')
@@ -81,6 +82,6 @@ const qpoRuntimeDependencies = {
     }
   },
 }
-const runtime = await createProductionRuntime({ config, parsed: { command, campaign: config.id, identity, ...(operatorDecisionReceipt ? { operatorDecisionReceipt } : {}) }, outputRoot, repoRoot, qpoRuntimeDependencies })
+const runtime = await createProductionRuntime({ config, parsed: { command, campaign: config.id, identity, parentReceiptPath, ...(operatorDecisionReceipt ? { operatorDecisionReceipt } : {}) }, outputRoot, repoRoot, qpoRuntimeDependencies })
 await runtime.execute([])
 await writeMarker('restart-complete')

@@ -46,8 +46,15 @@ const treeRows = async ({ fs, hashBytes, root, trustedRoot, destinationRoot, lab
   await assertNoFollow({ fs, root, path: source, label, trustedRoot })
   const bytes = await fs.readFile(source)
   await assertNoFollow({ fs, root, path: source, label, trustedRoot })
-  return { family: label, source, sourceRoot: root, trustedRoot, relativePath: relative(root, source), destinationRoot, digest: hashBytes(bytes), byteSize: bytes.length }
+  return { family: label, source, sourceRoot: root, trustedRoot, relativePath: relative(root, source), destinationRoot, digest: hashBytes(bytes), byteSize: bytes.length, bytes }
 }))
+const treeDigest = ({ hashBytes, rows }) => hashBytes(Buffer.concat(rows.toSorted((left, right) => left.relativePath < right.relativePath ? -1 : left.relativePath > right.relativePath ? 1 : 0).flatMap(row => [Buffer.from(row.relativePath), Buffer.from('\0'), Buffer.from(row.bytes), Buffer.from('\0')])))
+const lockedKnowledgeRows = async ({ fs, hashBytes, lane, trustedRoot }) => {
+  const rows = await treeRows({ fs, hashBytes, root: lane.knowledge_root, trustedRoot, destinationRoot: 'knowledge', label: 'knowledge' })
+  if (!SHA.test(lane.knowledge_digest ?? '')) failure('knowledge snapshot digest is invalid')
+  if (treeDigest({ hashBytes, rows }) !== lane.knowledge_digest) failure('knowledge snapshot drift')
+  return rows
+}
 const receipt = ({ identity, approvedInputs, approvedManifestPath, approvedManifestDigest, manifestPath, files }) => ({ schema_version: 1, issuer: 'plan-quality-input-materializer', status: 'issued', no_replace: true, identity, approved_lock: { path: approvedInputs.lockPath, digest: approvedInputs.lockDigest }, approved_manifest: { path: approvedManifestPath, digest: approvedManifestDigest }, derived_manifest: { path: manifestPath }, files })
 
 export const createInputMaterializer = ({ fs, publisher, hashBytes }) => {
@@ -63,16 +70,17 @@ export const createInputMaterializer = ({ fs, publisher, hashBytes }) => {
     const snapshotRoot = join(attemptRoot, 'approved-inputs'); const rows = sourceRows({ manifest, manifestPath: approvedManifestPath }).map(row => ({ ...row, sourceRoot: dirname(approvedManifestPath) }))
     if (rows.some(row => !SHA.test(row.digest ?? '') || !contained(dirname(approvedManifestPath), row.source) || !contained(snapshotRoot, join(snapshotRoot, row.relativePath)))) failure('approved manifest contains an unsafe source coordinate')
     const protectedRows = []
-    if (typeof lane.orchestrator_receipt_path === 'string') {
+    if (validatedOrchestratorReceipt) {
       const validated = validatedOrchestratorReceipt
-      if (validated && (validated.path !== lane.orchestrator_receipt_path || !Buffer.isBuffer(validated.bytes) || hashBytes(validated.bytes) !== validated.digest)) failure('validated orchestrator receipt is invalid')
-      const bytes = validated?.bytes ?? await fs.readFile(lane.orchestrator_receipt_path)
-      protectedRows.push({ family: 'orchestrator_receipt', source: lane.orchestrator_receipt_path, sourceRoot: dirname(lane.orchestrator_receipt_path), relativePath: 'orchestrator-receipt.json', digest: validated?.digest ?? hashBytes(bytes), byteSize: bytes.length })
+      if (typeof validated.path !== 'string' || !Buffer.isBuffer(validated.bytes) || !SHA.test(validated.digest ?? '') || hashBytes(validated.bytes) !== validated.digest) failure('validated orchestrator receipt is invalid')
+      protectedRows.push({ family: 'orchestrator_receipt', source: validated.path, sourceRoot: dirname(validated.path), relativePath: 'orchestrator-receipt.json', digest: validated.digest, byteSize: validated.bytes.length })
     }
     if (typeof lane.knowledge_root === 'string') {
       const trustedRoot = approvedInputs.lock?.frozen_root
       if (typeof trustedRoot !== 'string') failure('knowledge source has no trusted frozen root')
-      protectedRows.push(...await treeRows({ fs, hashBytes, root: lane.knowledge_root, trustedRoot, destinationRoot: 'knowledge', label: 'knowledge' }))
+      // This is intentionally after the runtime lane check: it closes the
+      // validation-to-materialization window before any protected copy can publish.
+      protectedRows.push(...await lockedKnowledgeRows({ fs, hashBytes, lane, trustedRoot }))
     }
     const copied = []
     for (const row of [...rows, ...protectedRows]) {

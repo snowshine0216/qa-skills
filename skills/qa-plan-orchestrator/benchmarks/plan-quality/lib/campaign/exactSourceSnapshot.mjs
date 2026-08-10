@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 import { relative, resolve } from 'node:path'
+import { validateFrozenManifest } from '../../../../scripts/lib/frozenEvidence/manifestSchema.mjs'
 
 const SHA = /^[0-9a-f]{64}$/
 const hash = bytes => createHash('sha256').update(bytes).digest('hex')
@@ -8,11 +9,12 @@ const contained = (root, path) => { const rel = relative(root, path); return rel
 const parse = (bytes, label) => { try { return JSON.parse(Buffer.from(bytes).toString('utf8')) } catch { throw new Error(`EXACT_ATTEMPT: ${label} is not valid JSON`) } }
 const key = path => resolve(path)
 const fileRows = manifest => Object.values(manifest?.families ?? {}).flatMap(family => family?.status === 'frozen' ? family.files ?? [] : [])
+const auditOnly = file => file?.audit_only === true && file?.generator_visible === false && String(file?.target_path ?? '').startsWith('audit/')
 const laneLock = (lock, identity) => lock?.cases?.[identity.case_id]?.lanes?.[identity.lane]
   ? { frozen_root: lock.frozen_root, ...lock.cases[identity.case_id].lanes[identity.lane] }
   : lock
 const artifactLedger = ({ families, sourceRoot, pathField }) => Object.entries(families ?? {}).flatMap(([family, record]) => record?.status === 'frozen'
-  ? (record.files ?? []).map(file => ({ family, path: key(pathField === 'source_path' ? resolve(sourceRoot, file.source_path) : file.path), digest: file.sha256 }))
+  ? (record.files ?? []).map(file => ({ family, path: key(pathField === 'source_path' ? resolve(sourceRoot, file.source_path) : file.path), digest: file.sha256, auditOnly: auditOnly(file) }))
   : []).sort((left, right) => `${left.family}:${left.path}`.localeCompare(`${right.family}:${right.path}`))
 const sameLedger = (left, right) => left.length > 0 && left.length === right.length && JSON.stringify(left) === JSON.stringify(right)
 const fail = message => { throw new Error(`EXACT_ATTEMPT: ${message}`) }
@@ -79,9 +81,18 @@ export const createExactSourceSnapshot = ({ readFile, realpath = async path => p
     if (approved.json?.feature_id !== identity.case_id || approved.json?.lane !== identity.lane || approved.json?.trial !== identity.trial || !approved.json?.as_of || !approved.json?.qpo_commit) fail('approved manifest identity is invalid')
     const lockLane = lock.json?.cases?.[identity.case_id]?.lanes?.[identity.lane] ?? lock.json
     if (lockLane?.as_of !== approved.json.as_of || lockLane?.qpo_commit !== approved.json.qpo_commit) fail('approved manifest disagrees with lock identity')
-    const lockArtifacts = artifactLedger({ families: laneLock(lock.json, identity)?.families, pathField: 'path' })
+    const protectedLane = laneLock(lock.json, identity)
+    const lockFamilies = new Set(Object.keys(protectedLane?.families ?? {}))
+    const lockArtifacts = artifactLedger({ families: protectedLane?.families, pathField: 'path' }).filter(row => !row.auditOnly)
     const approvedArtifacts = artifactLedger({ families: approved.json.families, sourceRoot: approved.json.source_root, pathField: 'source_path' })
-    if (!sameLedger(lockArtifacts, approvedArtifacts)) fail('approved lock and manifest artifact ledgers disagree')
+    const approvedLockedArtifacts = approvedArtifacts.filter(row => lockFamilies.has(row.family))
+    const manifestOnlyArtifacts = approvedArtifacts.filter(row => !lockFamilies.has(row.family))
+    if (!sameLedger(lockArtifacts, approvedLockedArtifacts)) fail('approved lock and manifest artifact ledgers disagree')
+    if (manifestOnlyArtifacts.length > 0) {
+      const selected = (protectedLane?.manifest_ledger ?? []).filter(row => row?.trial === identity.trial)
+      const schema = validateFrozenManifest(approved.json, { manifestPath: approved.path })
+      if (selected.length !== 1 || selected[0].manifest_path !== approved.path || selected[0].manifest_digest !== approved.digest || schema.ok !== true) fail('manifest-only families are not bound by the approved lock')
+    }
     const sourceRows = fileRows(approved.json); const derivedRows = fileRows(bindingManifest.json); const mappings = value.files
     if (!Array.isArray(mappings) || mappings.length === 0 || mappings.length < sourceRows.length || derivedRows.length !== sourceRows.length) fail('materialization mapping is incomplete')
     const originals = new Map(sourceRows.map(row => [key(resolve(approved.json.source_root, row.source_path)), row]))
@@ -102,11 +113,12 @@ export const createExactSourceSnapshot = ({ readFile, realpath = async path => p
     }
     if (seenOriginals.size !== originals.size || seenMaterialized.size !== derived.size) fail('materialization mapping is not one-to-one')
     const protectedRows = mappings.filter(row => !seenOriginals.has(key(row?.original?.path)))
-    const protectedLane = laneLock(lock.json, identity)
-    if (typeof protectedLane?.orchestrator_receipt_path === 'string') {
-      const expectedTarget = key(resolve(snapshotRoot, 'orchestrator-receipt.json'))
-      const rows = protectedRows.filter(row => key(row?.original?.path) === key(protectedLane.orchestrator_receipt_path))
-      if (rows.length !== 1 || key(rows[0]?.materialized?.path) !== expectedTarget || rows[0].original.digest !== rows[0].materialized.digest) fail('orchestrator receipt materialization mapping is incomplete')
+    if (typeof bindingManifest.json?.orchestrator_receipt_path === 'string') {
+      const expectedTarget = key(bindingManifest.json.orchestrator_receipt_path)
+      const attemptReceipt = binding?.sources?.receipt
+      if (key(attemptReceipt?.path ?? '') !== expectedTarget || !SHA.test(attemptReceipt?.digest ?? '')) fail('orchestrator receipt binding provenance is missing')
+      const rows = protectedRows.filter(row => key(row?.materialized?.path) === expectedTarget)
+      if (rows.length !== 1 || rows[0].original.digest !== rows[0].materialized.digest || rows[0].materialized.digest !== attemptReceipt.digest) fail('orchestrator receipt materialization mapping is incomplete')
       const row = rows[0]; const [original, materialized] = await Promise.all([exact({ path: row.original.path, digest: row.original.digest, label: 'orchestrator receipt input' }), exact({ path: row.materialized.path, digest: row.materialized.digest, label: 'orchestrator receipt snapshot' })])
       if (!original.bytes.equals(materialized.bytes)) fail('orchestrator receipt materialization bytes drifted')
       seenOriginals.add(key(row.original.path)); seenMaterialized.add(key(row.materialized.path))
@@ -115,7 +127,7 @@ export const createExactSourceSnapshot = ({ readFile, realpath = async path => p
       const knowledgeRows = protectedRows.filter(row => !seenOriginals.has(key(row?.original?.path)))
       if (knowledgeRows.length === 0) fail('knowledge materialization mapping is incomplete')
       const expectedRoot = key(resolve(snapshotRoot, 'knowledge')); const directoryHash = createHash('sha256'); const seenKnowledgeOriginals = new Set(); const seenKnowledgeMaterialized = new Set()
-      for (const row of knowledgeRows.toSorted((left, right) => key(left.original.path).localeCompare(key(right.original.path)))) {
+      for (const row of knowledgeRows.toSorted((left, right) => key(left.original.path) < key(right.original.path) ? -1 : key(left.original.path) > key(right.original.path) ? 1 : 0)) {
         const original = row?.original; const target = row?.materialized
         if (!original?.path || !target?.path || !SHA.test(original.digest ?? '') || original.digest !== target.digest || !contained(key(protectedLane.knowledge_root), key(original.path)) || key(target.path) !== key(resolve(expectedRoot, relative(protectedLane.knowledge_root, original.path))) || seenKnowledgeOriginals.has(key(original.path)) || seenKnowledgeMaterialized.has(key(target.path))) fail('knowledge materialization mapping is incomplete, swapped, or changed')
         const [source, materialized] = await Promise.all([exact({ path: original.path, digest: original.digest, label: 'knowledge input' }), exact({ path: target.path, digest: target.digest, label: 'knowledge snapshot' })])
@@ -126,7 +138,15 @@ export const createExactSourceSnapshot = ({ readFile, realpath = async path => p
       if (directoryHash.digest('hex') !== protectedLane.knowledge_digest) fail('knowledge materialization ledger digest disagrees with lock')
     }
     if (seenOriginals.size !== mappings.length || seenMaterialized.size !== mappings.length) fail('materialization mapping contains unrecognized protected inputs')
-    return Object.freeze({ lock, approved, derived: bindingManifest, receipt, materialized, readCount: cache.size })
+    const auditRows = Object.values(protectedLane?.families ?? {}).flatMap(family => family?.status === 'frozen' ? family.files ?? [] : []).filter(auditOnly)
+    const audit = new Map(await Promise.all(auditRows.map(async row => {
+      if (typeof protectedLane?.frozen_root !== 'string') fail('audit-only input root is missing')
+      await noSymlink({ root: protectedLane.frozen_root, path: row.path, label: 'audit-only input' })
+      const value = await exact({ path: row.path, digest: row.sha256, label: 'audit-only input' })
+      await noSymlink({ root: protectedLane.frozen_root, path: row.path, label: 'audit-only input' })
+      return [value.path, value]
+    })))
+    return Object.freeze({ lock, approved, derived: bindingManifest, receipt, materialized, audit, readCount: cache.size })
   }
   return Object.freeze({ read, exact, json, coordinate, readJson, snapshot, hash, readCount: () => cache.size })
 }
