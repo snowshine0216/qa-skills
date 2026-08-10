@@ -510,6 +510,9 @@ describe('knowledge dashboard API', () => {
       expect(partitionArtifact).not.toHaveProperty('root')
       const preview = await fetch(`${isolatedUrl}/api/artifacts/${encodeURIComponent(partitionArtifact.artifact_id)}/preview`).then(response => response.json())
       expect(preview.content).toBe('partition artifact body')
+      expect(preview).toMatchObject({
+        rendered_content: '<p>partition artifact body</p>\n', rendered_format: 'markdown', rendered_notice: null,
+      })
       const reference = partitionArtifact.references[0].reference_id
       expect((await fetch(`${isolatedUrl}/api/references/${encodeURIComponent(reference)}`)).status).toBe(200)
     } finally {
