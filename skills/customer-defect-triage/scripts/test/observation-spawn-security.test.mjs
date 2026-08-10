@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import { writeExclusiveJson, writeObservationSpawnManifest } from '../lib/observation-spawn.mjs'
 import { OBSERVATION_RESULT_SCHEMA } from '../lib/observation-schema.mjs'
-import { OBSERVATION_INPUT as INPUT, createObservationBundle as bundle } from './observation-spawn-fixtures.mjs'
+import { CONTEXTUAL_LABEL_ALLOWS, CONTEXTUAL_LABEL_REJECTS, OBSERVATION_INPUT as INPUT, createObservationBundle as bundle } from './observation-spawn-fixtures.mjs'
 
 describe('observation spawn security boundary', () => {
   it.each([
@@ -21,17 +21,13 @@ describe('observation spawn security boundary', () => {
       .rejects.toThrow('UNSANITIZED_OBSERVATION_INPUT')
   })
 
-  it.each([
-    'body raw payload', 'description raw payload', 'displayName Jane Doe', 'reasoning hidden rationale',
-    'avatar https://example.invalid/avatar', 'password hunter2', 'token abc123', 'API_KEY abc123', 'session-id abc123',
-    '- body raw payload', 'summary\n  - token abc123',
-  ])('rejects contextual no-delimiter prompt fields: %s', async (excerpt) => {
+  it.each(CONTEXTUAL_LABEL_REJECTS)('rejects contextual prompt fields: %s', async (excerpt) => {
     const input = { ...INPUT, sanitizedInput: { ...INPUT.sanitizedInput, evidence: [{ ...INPUT.sanitizedInput.evidence[0], excerpt }] } }
     await expect(writeObservationSpawnManifest(input, bundle(), '/tmp/manifest.json', { writeExclusiveJson: vi.fn() }))
       .rejects.toThrow('UNSANITIZED_OBSERVATION_INPUT')
   })
 
-  it.each(['The response body was empty.', 'Reproduced in the customer environment.', 'The Jira-comment text was reviewed.'])
+  it.each(CONTEXTUAL_LABEL_ALLOWS)
   ('allows legitimate prompt prose: %s', async (excerpt) => {
     const input = { ...INPUT, sanitizedInput: { ...INPUT.sanitizedInput, evidence: [{ ...INPUT.sanitizedInput.evidence[0], excerpt }] } }
     await expect(writeObservationSpawnManifest(input, bundle(), '/tmp/manifest.json', { writeExclusiveJson: vi.fn() }))
@@ -45,9 +41,9 @@ describe('observation spawn security boundary', () => {
       .rejects.toThrow('INVALID_OBSERVATION_SPAWN_INPUT')
     expect(OBSERVATION_RESULT_SCHEMA).toMatchObject({
       document: { exactKeys: true, lifecycleGeneration: 'positive-safe-integer', issueFingerprint: 'sha-256' },
-      sanitizer: { freeText: 'forbidden-labels-and-secret-patterns', forbiddenPattern: expect.stringContaining('reasoning'), forbiddenPatternFlags: 'i' },
+      sanitizer: { freeText: 'context-aware-forbidden-labels-and-secret-patterns', explicitLabelPattern: expect.stringContaining('reasoning'), patternFlags: { labels: 'i' } },
     })
-    expect(OBSERVATION_RESULT_SCHEMA.sanitizer.forbiddenPattern).toContain('\\b')
+    expect(OBSERVATION_RESULT_SCHEMA.sanitizer.explicitLabelPattern).toContain('\\b')
   })
 
   it.each(['write', 'file sync', 'mode', 'directory sync'])('removes only its partial final file after %s failure', async (failure) => {

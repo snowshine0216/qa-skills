@@ -22,8 +22,20 @@ const DOCUMENT_KEYS = Object.freeze([
 const OBSERVATION_KEYS = Object.freeze([
   'evidenceId', 'authorKind', 'sourceKind', 'createdAt', 'environment', 'outcome', 'confidence', 'excerpt',
 ])
-const CONTEXTUAL_LABEL = /(?:^|[\r\n][ \t]*)(?:[-*][ \t]*)?(?:reasoning|body|description|avatar|display[_\s-]*name|customer[_\s-]*identity|authorization|set[_\s-]*cookie|cookie|api[_\s-]*key|token|password|secret|credential|session[_\s-]*ids?)\b[ \t]+\S+/
-const FORBIDDEN_TEXT = new RegExp(String.raw`(?:\b(?:reasoning|body|description|avatar|display[_\s-]*name|customer[_\s-]*identity)\b\s*[:=]|${CONTEXTUAL_LABEL.source}|\b(?:raw[_\s-]*(?:jira|customer)|chain[_\s-]*of[_\s-]*thought)\b|\b(?:authorization|set[_\s-]*cookie|cookie|api[_\s-]*key|token|password|secret|credential|session[_\s-]*ids?)\b\s*[:=]|\bbearer\s+\S+|\?[^#\s]*\b(?:key|api[_\s-]*key|token|password|secret|session[_\s-]*ids?)=[^#\s]+|[\w.+-]+@[\w.-]+\.[a-z]{2,}|\b(?:inc|sn)\d{5,}\b)`, 'i')
+const CONTENT_LABELS = 'reasoning|body|description|avatar|display[_\\s-]*name|customer[_\\s-]*identity'
+const SECRET_LABELS = 'authorization|set[_\\s-]*cookie|cookie|api[_\\s-]*key|token|password|secret|credential|session[_\\s-]*ids?'
+const LABELS = `${CONTENT_LABELS}|${SECRET_LABELS}`
+const EXPLICIT_LABEL = new RegExp(String.raw`\b(?:${LABELS})\b[ \t]*[:=]`, 'i')
+const MARKED_LABEL = new RegExp(String.raw`^(?:[ \t]+|[ \t]*(?:[-+*>#]|\d+[.)]|[•‣◦⁃])[ \t]+)(?:${LABELS})\b[ \t]+\S+`, 'i')
+const BARE_LABEL = new RegExp(String.raw`^(?<label>${LABELS})\b[ \t]+(?<value>.+)$`, 'i')
+const SECRET_LABEL = new RegExp(String.raw`^(?:${SECRET_LABELS})$`, 'i')
+const IDENTITY_LABEL = new RegExp(String.raw`^(?:display[_\s-]*name|customer[_\s-]*identity)$`, 'i')
+const SECRET_STATUS = /^(?:(?:reset|refresh|rotation)(?:\s+(?:was|is))?\s+(?:completed|succeeded|failed|requested)|(?:was|is)\s+(?:missing|empty|redacted|unavailable|not provided)|failed|succeeded)[.!?]?$/i
+const SUSPICIOUS_KEYWORD = /\b(?:raw|hidden|private|internal|rationale|secret|credential|bearer|token|password|authorization|cookie|api[_\s-]*key|session[_\s-]*ids?)\b/i
+const SUSPICIOUS_URL = /https?:\/\/\S+/i
+const PROPER_NAME = /\b[A-Z][a-z]+(?:[ \t]+[A-Z][a-z]+)+\b/
+const CREDENTIAL_DIGITS = /\b\w*\d+\w*\b/
+const ANYWHERE_FORBIDDEN = /(?:\b(?:raw[_\s-]*(?:jira|customer)|chain[_\s-]*of[_\s-]*thought)\b|\bbearer\s+\S+|\?[^#\s]*\b(?:key|api[_\s-]*key|token|password|secret|session[_\s-]*ids?)=[^#\s]+|[\w.+-]+@[\w.-]+\.[a-z]{2,}|\b(?:inc|sn)\d{5,}\b)/i
 
 export const deepFreeze = (value) => Array.isArray(value) ? Object.freeze(value.map(deepFreeze)) :
   value && typeof value === 'object' ? Object.freeze(Object.fromEntries(Object.entries(value).map(([key, item]) => [key, deepFreeze(item)]))) : value
@@ -34,7 +46,16 @@ export const hasExactKeys = (value, keys) => value && typeof value === 'object' 
 const nonEmpty = (value) => typeof value === 'string' && value.length > 0
 const hash = (value) => /^[a-f0-9]{64}$/.test(value ?? '')
 export const isValidCreatedAt = (value) => value === null || (nonEmpty(value) && !Number.isNaN(Date.parse(value)))
-export const containsForbiddenObservationText = (value) => typeof value === 'string' ? FORBIDDEN_TEXT.test(value) :
+const suspiciousBareLabel = (line) => {
+  const { label, value } = line.match(BARE_LABEL)?.groups ?? {}
+  if (!value) return false
+  if (SECRET_LABEL.test(label)) return !SECRET_STATUS.test(value)
+  return [SUSPICIOUS_KEYWORD, SUSPICIOUS_URL, CREDENTIAL_DIGITS].some((pattern) => pattern.test(value)) ||
+    IDENTITY_LABEL.test(label) && PROPER_NAME.test(value)
+}
+const forbiddenTextLine = (line) => MARKED_LABEL.test(line) || suspiciousBareLabel(line)
+const forbiddenText = (value) => EXPLICIT_LABEL.test(value) || ANYWHERE_FORBIDDEN.test(value) || value.split(/\r?\n/).some(forbiddenTextLine)
+export const containsForbiddenObservationText = (value) => typeof value === 'string' ? forbiddenText(value) :
   Array.isArray(value) ? value.some(containsForbiddenObservationText) : value && typeof value === 'object' ? Object.values(value).some(containsForbiddenObservationText) : false
 const hasForbiddenObservationFreeText = ({ evidenceId, environment, excerpt }) =>
   containsForbiddenObservationText({ evidenceId, environment, excerpt })
@@ -54,8 +75,13 @@ export const OBSERVATION_RESULT_SCHEMA = deepFreeze({
   },
   unresolvedQuestions: { element: 'sanitized-non-empty-string', maxLength: 240 },
   sanitizer: {
-    version: OBSERVATION_SANITIZER_VERSION, freeText: 'forbidden-labels-and-secret-patterns',
-    forbiddenPattern: FORBIDDEN_TEXT.source, forbiddenPatternFlags: FORBIDDEN_TEXT.flags,
+    version: OBSERVATION_SANITIZER_VERSION, freeText: 'context-aware-forbidden-labels-and-secret-patterns',
+    contentLabels: CONTENT_LABELS, secretLabels: SECRET_LABELS, explicitLabelPattern: EXPLICIT_LABEL.source,
+    markedLabelPattern: MARKED_LABEL.source, bareLabelPattern: BARE_LABEL.source,
+    secretLabelPattern: SECRET_LABEL.source, identityLabelPattern: IDENTITY_LABEL.source, secretStatusPattern: SECRET_STATUS.source,
+    suspiciousKeywordPattern: SUSPICIOUS_KEYWORD.source, suspiciousUrlPattern: SUSPICIOUS_URL.source, properNamePattern: PROPER_NAME.source,
+    credentialDigitsPattern: CREDENTIAL_DIGITS.source,
+    anywherePattern: ANYWHERE_FORBIDDEN.source, patternFlags: { labels: 'i', keywords: 'i', url: 'i', anywhere: 'i' },
   },
 })
 export const OBSERVATION_RESULT_SCHEMA_HASH = sha256(canonicalJson(OBSERVATION_RESULT_SCHEMA))

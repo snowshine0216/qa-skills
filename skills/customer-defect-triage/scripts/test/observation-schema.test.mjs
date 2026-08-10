@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { isAbsolute } from 'node:path'
 import { sanitizeObservationInput } from '../lib/observation-prompt.mjs'
 import { validateObservationBatch } from '../lib/observation-schema.mjs'
+import { CONTEXTUAL_LABEL_ALLOWS, CONTEXTUAL_LABEL_REJECTS } from './observation-spawn-fixtures.mjs'
 
 const validDocument = () => ({
   schemaVersion: 'customer-defect-triage/observation-result/v1', runId: 'run-1', modelCallId: 'call-1',
@@ -108,17 +109,13 @@ describe('validateObservationBatch', () => {
     expect(validateObservationBatch(document)).toEqual({ ok: false, errors: ['INVALID_OBSERVATION_BATCH'] })
   })
 
-  it.each([
-    'body raw payload', 'description raw payload', 'displayName Jane Doe', 'reasoning hidden rationale',
-    'avatar https://example.invalid/avatar', 'password hunter2', 'token abc123', 'API_KEY abc123', 'session-id abc123',
-    '- body raw payload', 'summary\n  - token abc123',
-  ])('rejects contextual no-delimiter result fields: %s', (text) => {
+  it.each(CONTEXTUAL_LABEL_REJECTS)('rejects contextual result fields: %s', (text) => {
     const document = validDocument()
     document.observations[0].excerpt = text
     expect(validateObservationBatch(document)).toEqual({ ok: false, errors: ['INVALID_OBSERVATION_BATCH'] })
   })
 
-  it.each(['The response body was empty.', 'Reproduced in the customer environment.', 'The Jira-comment text was reviewed.'])
+  it.each(CONTEXTUAL_LABEL_ALLOWS)
   ('allows legitimate result prose: %s', (text) => {
     const document = validDocument()
     document.observations[0].excerpt = text
