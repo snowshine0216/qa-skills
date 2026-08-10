@@ -1,6 +1,7 @@
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
+import { createHash } from 'node:crypto'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { journeyDigest } from '../lib/journeyJournal.mjs'
 
@@ -25,6 +26,42 @@ afterEach(async () => {
 })
 
 describe('governance context reads', () => {
+  it('attaches a canonical non-eligible promotion projection when Draft versions disagree', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'governance-context-promotion-'))
+    temporaryRoots.push(root)
+    const knowledgeRoot = join(root, 'knowledge')
+    const content = '---\ntitle: One draft\nstatus: draft\n---\nBody\n'
+    await mkdir(join(knowledgeRoot, 'glossary'), { recursive: true })
+    await mkdir(join(knowledgeRoot, 'domain'), { recursive: true })
+    await writeFile(join(knowledgeRoot, 'glossary', 'company-abbreviations.json'), JSON.stringify({ schema_version: 1, entries: [] }))
+    await writeFile(join(knowledgeRoot, 'domain', 'one.md'), content)
+    const digest = `sha256:${createHash('sha256').update(content).digest('hex')}`
+    const artifact = Object.freeze({
+      artifact_id: 'draft:one', kind: 'live-article', category: 'domain', status: 'draft', version: 2,
+      path: 'domain/one.md', title: 'One draft', source: 'Repository', governable: true,
+    })
+    const artifactReader = Object.freeze({
+      inventory: async () => Object.freeze([artifact]),
+      inventoryPreview: async () => Object.freeze({ ...artifact, digest, version: 3 }),
+    })
+    const roots = Object.freeze({
+      mainRoot: resolve(import.meta.dirname, '..', '..', '..'), knowledgeRoot,
+      stateRoot: join(root, 'state'), syncRoot: join(root, 'state', 'sync'),
+    })
+
+    const context = await createGovernanceContext({ roots, artifactReader })
+    const [projected] = await context.projectedInventory()
+
+    expect(projected.review).toMatchObject({
+      projected_status: 'draft', expected_version: 2, current: true,
+      promotion_eligibility: {
+        eligible: false, artifact_id: 'draft:one', digest, version: 3, status: 'draft',
+      },
+    })
+    expect(await context.journal.read()).toEqual([])
+    await expect(context.reservations.read('draft:one', 'projection-read')).resolves.toBeNull()
+  })
+
   it('builds Review Center from one validated projection snapshot', async () => {
     const root = await mkdtemp(join(tmpdir(), 'governance-context-'))
     temporaryRoots.push(root)

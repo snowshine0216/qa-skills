@@ -16,6 +16,10 @@ const rootFor = ({ repoRoot, knowledgeRoot, sourceId }, artifact) => {
 }
 
 const publicArtifact = record => ({ ...record.artifact })
+const withResolvedFilePath = (artifact, path) => Object.defineProperty(artifact, 'file_path', {
+  value: path,
+  enumerable: false,
+})
 
 const loadIndex = async knowledgeRoot => {
   const body = await readFile(join(knowledgeRoot, 'inventory', 'artifacts.json'), 'utf8')
@@ -187,12 +191,12 @@ export function createArtifactReader(context) {
         source_snapshot: proposal.source_snapshot ?? artifact.source_snapshot ?? null,
       })
     }
-    return {
+    return withResolvedFilePath({
       ...artifact, content, bytes: preview.bytes.length, total_bytes: preview.totalBytes,
       truncated: preview.truncated, digest: preview.digest,
       preview_kind: isText ? 'text' : 'binary-metadata',
       ...(promotionPreview ? { promotion_preview: promotionPreview } : {}),
-    }
+    }, join(root, artifact.path))
   }
   return { list, get, preview, readForReview, digestMap, inventory, inventoryGet, inventoryPreview, referenceEntries }
 }

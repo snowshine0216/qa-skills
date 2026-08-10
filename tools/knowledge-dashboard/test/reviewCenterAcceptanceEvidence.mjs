@@ -1,12 +1,12 @@
 export const reviewCenterCriteria = Object.freeze([
-  'A Draft row exposes Promote, Request changes, Reject, and Submit feedback.',
-  'A Needs review row exposes Approve, Request changes, Reject, and Submit feedback.',
-  'Every governance and feedback action opens a confirmation dialog and rejects an empty comment in both client and server layers.',
+  'A Draft row exposes direct Promote, Request changes, and Reject controls beside exact content and rationale.',
+  'A Needs review row exposes direct Approve, Request changes, and Reject controls beside exact content and rationale.',
+  'Direct governance actions reject an empty rationale, never open a confirmation dialog, and lock the visible rationale to the immutable attempt.',
   'Promote changes the selected Markdown frontmatter to `status: published`, records one durable decision, and displays Published.',
   'Approve records one durable decision, displays Needs process, and leaves the staging file byte-identical.',
   'Request changes displays Changes requested and shows the required reason on the row, details, Feedback where applicable, Decision history, and Activity.',
   'Reject displays Rejected and shows the required reason in the same discoverable surfaces.',
-  'Submitted artifact and retrieval feedback appears at the top of Review Center Feedback without a full-page reload.',
+  'A durable direct action refreshes Inventory, Review Center, Feedback, Activity, and summary state without a full-page reload.',
   'Review Center has Queue, Feedback, and Decision history tabs with the specified filters and local evidence paths.',
   'Inventory counts and filters support all seven visible statuses.',
   'Existing `status: published` and legacy `status: reviewed` knowledge display as Published rather than Processed.',
@@ -17,7 +17,7 @@ export const reviewCenterCriteria = Object.freeze([
   'Every dashboard banner has an accessible Close control; dismissal changes no underlying state.',
   'The separately invoked workflow selects only Needs process entries, verifies exact staging digests, writes Published knowledge, and marks each source Processed only after durable success.',
   'External partial failure leaves the source Needs process and can be retried without duplicate content or events.',
-  'Desktop, tablet, and mobile browser checks cover Review Center, all action dialogs, validation, success, error, stale, banner dismissal, and feedback discovery in dark and light themes.',
+  'Desktop, tablet, and mobile browser checks cover direct Inventory and Queue validation, pending, success, error, retry, authoritative conflict, and banner dismissal in dark and light themes.',
   'Focused unit/integration tests, dashboard browser tests, accessibility checks, `git diff --check`, and the repository quality gates pass before completion.',
   'Feedback submitted after Approve, Request changes, Reject, or Processed does not alter the accumulated status.',
   'A draft promotion event records the exact reviewed pre-write digest and resulting post-write digest, and interruption recovery reconciles failures before the file write, after the file write, and before/after the event append.',
@@ -26,7 +26,7 @@ export const reviewCenterCriteria = Object.freeze([
   'A new artifact digest drops the old current-state overlay, restores Draft or Needs review as appropriate, and retains the old event in history as stale.',
   'A truncated/corrupt journal and an unsupported/corrupt review-state index fail closed with explicit diagnostics; a valid journal rebuilds the projection byte-deterministically.',
   'The external workflow prevents concurrent processors, freezes deterministic inputs and proposed outputs, and resumes correctly after interruption before each output, after each output, and before/after completion-event append.',
-  'Browser accessibility checks prove focus entry/trap/return for every action dialog, keyboard activation of each banner Close control, one live-region announcement for dynamic status/banner/feedback updates, and 44-by-44-pixel primary targets at 1440px, 1024px, and 390px widths.',
+  'Browser accessibility checks prove direct controls remain usable, rationale locking is visible, banner Close is keyboard operable, live regions announce direct action state, and primary targets are 44-by-44 pixels at 1440px, 1024px, and 390px widths.',
   'Concurrent Promote versus Request changes or Reject on one draft produces one durable reservation/winner; competing requests cannot append while the reservation is active, and crash recovery completes or safely blocks the reserved transition before new actions.',
   'A successful promotion is current while the repository digest equals its `resulting_digest` and becomes stale only after a later digest replaces that result.',
   'Human governance events require comments; machine Processed acknowledgements require complete run/output evidence and no human comment.',
@@ -38,9 +38,12 @@ const browser = (testTitle, assertion) => ({ source_file: source, test_title: te
 const unit = (file, testTitle, assertion) => ({ source_file: file.startsWith('../../') ? file.slice(6) : `tools/knowledge-dashboard/test/${file}`, test_title: testTitle, assertion })
 
 export const reviewCenterProofs = Object.freeze([
-  browser('review center exposes every lifecycle status and all action paths', 'Draft filter renders Promote, Request changes, Reject, and Feedback controls.'),
-  browser('review center exposes every lifecycle status and all action paths', 'Needs review filter renders Approve, Request changes, Reject, and Feedback controls.'),
-  browser('blank comments are rejected and close restores the action trigger', 'The blank confirmation button is disabled and the dialog preserves keyboard focus.'),
+  browser('review center exposes every lifecycle status and all direct action paths', 'Draft renders direct Promote, Request changes, and Reject controls beside its rationale.'),
+  browser('review center exposes every lifecycle status and all direct action paths', 'Needs review renders direct Approve, Request changes, and Reject controls beside its rationale.'),
+  [
+    browser('inventory keeps the frozen rationale visible and locked while submission is pending', 'Inventory locks the displayed rationale to the immutable in-flight attempt.'),
+    browser('queue keeps the frozen rationale visible and locked while submission is pending', 'Queue locks the displayed rationale without opening a confirmation dialog.'),
+  ],
   unit('draftPromotion.test.mjs', 'changes only the draft frontmatter status and records both byte digests', 'Promotion changes only frontmatter to published and records reviewed/resulting byte digests.'),
   [
     unit('reviewTransitionService.test.mjs', 'serializes concurrent identical requests to one append and a completed replay', 'Approve records one durable transition result.'),
@@ -48,7 +51,7 @@ export const reviewCenterProofs = Object.freeze([
   ],
   unit('reviewTransitionService.test.mjs', 'writes durable human-readable summaries for change requests and retractions', 'Change-request summaries preserve the required operator reason.'),
   unit('reviewDecisions.test.mjs', 'appends digest-bound approve, reject, and feedback without applying content', 'Rejected decisions retain their digest-bound human reason.'),
-  browser('shows submitted feedback first without reloading Review Center', 'Submitting feedback updates the Feedback tab in-place and places the submitted comment first.'),
+  browser('queue submits direct Approve from Needs review and renders its durable result', 'A direct durable decision refreshes all coordinated dashboard projections without a page reload.'),
   [
     unit('reviewCenterReader.test.mjs', 'filters each view by source actor text and event time while preserving newest queue order', 'The reader applies source, actor, text/query, action, and time semantics across all three views.'),
     unit('governanceRoutes.test.mjs', 'forwards Feedback-only author/type/query filters and Decision-only actor/action filters', 'The HTTP routes preserve the distinct Feedback and Decision-history filter schemas.'),
@@ -67,19 +70,19 @@ export const reviewCenterProofs = Object.freeze([
   ],
   unit('reviewStateProjection.test.mjs', 'writes deterministic projection bytes', 'A valid journal rebuild serializes byte-deterministically.'),
   [
-    browser('keeps a real stale draft action dialog open for correction', 'A real prior digest leaves the dialog open and shows the stale diagnostic.'),
-    unit('reviewCenterController.test.mjs', 'refreshes a typed stale dialog to a new digest and request before another decision', 'Refresh clears the prior comment and creates a new digest-bound request identity.'),
+    browser('keeps a real stale draft inline action open for authoritative correction', 'A real prior digest refreshes the inline binding and shows the stale diagnostic without same-ID retry.'),
+    unit('reviewCenterController.test.mjs', 'recovers inventory needs-review approve from REVIEW_STALE without exposing same-ID retry', 'Authoritative refresh removes the prior attempt before another decision.'),
   ],
   unit('reviewReservationStore.test.mjs', 'deduplicates an identical request and rejects a different payload', 'Same payload replays while changed payload returns a conflict.'),
   [
-    browser('submits Promote and dismisses the durable success banner', 'Dismiss message removes only the visible success notice.'),
+    browser('submits Promote directly and dismisses the durable success banner', 'Dismiss message removes only the visible success notice.'),
     unit('appStartup.test.mjs', 'keeps inventory usable when Review Center startup is degraded', 'The degraded Review Center banner has a working Close control while Inventory remains available.'),
   ],
   unit('../../skills/strategy-knowledge/scripts/test/process/processingWorkflow.test.mjs', 'publishes only frozen Needs process sources, then appends one completion event', 'Processor selects frozen Needs process records and only acknowledges completion after output evidence.'),
   unit('../../skills/strategy-knowledge/scripts/test/process/processingWorkflow.test.mjs', 'resume verifies matching outputs and never duplicates completion events after interruption', 'Partial external processing resumes without duplicate output or completion events.'),
   [
-    browser('production-length layout stays collision-free across responsive themes', 'Production-length filename, ID, path, evidence, time, actions, and dialog heading remain contained and disjoint at 1440px, 1024px, and 390px in both themes.'),
-    { artifact: 'contact-sheets/review-center-desktop-dark.png', assertion: 'The 1440px dark Review Center capture includes queue, dialog, validation, success, stale, and feedback states.' },
+    browser('production-length direct layout stays collision-free across responsive themes', 'Production-length filename, ID, path, evidence, time, and direct actions remain contained and disjoint at 1440px, 1024px, and 390px in both themes.'),
+    { artifact: 'contact-sheets/review-center-desktop-dark.png', assertion: 'The 1440px dark Review Center capture includes direct queue, validation, pending, success, error, and stale states.' },
   ],
   [
     { artifact: 'results.json', assertion: 'Per-test result records report every browser flow status and no failed result.' },
@@ -110,7 +113,7 @@ export const reviewCenterProofs = Object.freeze([
   [
     unit('a11yValidation.test.mjs', 'rejects overlap and overflow geometry evidence', 'The accessibility report validator rejects any row overflow or heading and Close collision.'),
     unit('a11yValidation.test.mjs', 'requires one collision-free geometry result for every viewport and theme', 'All six viewport and theme geometry identities are required exactly once.'),
-    { artifact: 'a11y.json', assertion: 'A11y report contains focus, live-region, target-size, row containment, and dialog collision evidence at 1440px, 1024px, and 390px.' },
+    { artifact: 'a11y.json', assertion: 'A11y report contains direct-control focus, live-region, target-size, and row-containment evidence at 1440px, 1024px, and 390px.' },
   ],
   [
     unit('draftPromotion.test.mjs', 'serializes same-request callers through a deterministic write barrier', 'Promotion callers serialize through one deterministic write barrier.'),

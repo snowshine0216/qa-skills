@@ -11,6 +11,17 @@ const promoted = text => {
   if (!match || !/^status:\s*draft\s*$/m.test(match[2])) throw new Error('Draft frontmatter status is required for promotion')
   return `${match[1]}${match[2].replace(/^status:\s*draft\s*$/m, 'status: published')}${match[3]}${text.slice(match[0].length)}`
 }
+const snapshotMatches = ({ artifact, bytes, input }) => artifact.status === 'draft'
+  && artifact.digest === input.expected_digest
+  && (input.expected_version === undefined || artifact.version === input.expected_version)
+  && digest(bytes) === artifact.digest
+const hasDraftFrontmatter = bytes => {
+  try { promoted(bytes.toString('utf8')); return true } catch { return false }
+}
+const eligibilityProjection = (artifact, eligible) => Object.freeze({
+  eligible, artifact_id: artifact.artifact_id, digest: artifact.digest,
+  version: artifact.version, status: artifact.status,
+})
 const promotionEvent = ({ artifact, artifactId, input, comment, reviewedDigest, resultingDigest, createdAt, path }) => ({
   event_id: `journey:promotion:${input.request_id}`, type: 'review.promoted', actor: input.actor ?? 'dashboard', summary: `Promoted ${artifact.title ?? artifactId}`,
   artifact_id: artifactId, artifact_digest: reviewedDigest, status: 'published', application_state: 'applied', reason: comment,
@@ -25,6 +36,22 @@ const appendPromotionEvent = (journal, event) => journal.transact
   : journal.append(event)
 
 export function createDraftPromotion({ artifactReader, journal, reservations, roots, projection, now = () => new Date().toISOString(), hooks = {}, durableHooks = {} }) {
+  const promotionEligibility = async (artifactId, input = {}) => {
+    if (input.expected_status !== undefined && input.expected_status !== 'draft') {
+      return eligibilityProjection({
+        artifact_id: artifactId, digest: input.expected_digest,
+        version: input.expected_version, status: input.expected_status,
+      }, false)
+    }
+    const artifact = await artifactReader.inventoryPreview(artifactId)
+    const path = artifact.file_path ?? join(roots.knowledgeRoot, artifact.path)
+    const bytes = await readFile(path)
+    const expected = {
+      expected_digest: input.expected_digest ?? artifact.digest,
+      expected_version: input.expected_version ?? artifact.version,
+    }
+    return eligibilityProjection(artifact, snapshotMatches({ artifact, bytes, input: expected }) && hasDraftFrontmatter(bytes))
+  }
   const promote = async (artifactId, input) => {
     const comment = required(input.comment)
     const prior = await reservations.read(artifactId, input.request_id)
@@ -32,7 +59,7 @@ export function createDraftPromotion({ artifactReader, journal, reservations, ro
     const path = prior?.path ?? artifact.file_path ?? join(roots.knowledgeRoot, artifact.path)
     if (!prior) {
       const initial = await readFile(path)
-      if (artifact.status !== 'draft' || artifact.digest !== input.expected_digest || (input.expected_version !== undefined && artifact.version !== input.expected_version) || digest(initial) !== artifact.digest) throw typed('REVIEW_STALE', 'Draft is stale')
+      if (!snapshotMatches({ artifact, bytes: initial, input })) throw typed('REVIEW_STALE', 'Draft is stale')
     }
     return reservations.run(artifactId, { ...input, comment, action: 'promote' }, async ({ record, replay, save }) => {
       if (replay) return { ...record.event, deduplicated: true }
@@ -79,5 +106,5 @@ export function createDraftPromotion({ artifactReader, journal, reservations, ro
       return result
     })
   }
-  return Object.freeze({ promote })
+  return Object.freeze({ promote, promotionEligibility })
 }

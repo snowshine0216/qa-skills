@@ -10,7 +10,7 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/resolve-ns.sh"
-EKS_DIR="/Users/xuyin/Documents/Repository/eks"
+EKS_DIR="${EKS_DIR:-/Users/xuyin/Documents/Repository/eks}"
 
 restore_mysql_odbc() {
   local ns

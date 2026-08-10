@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+case "$*" in
+  *"head-object"*) echo "123456" ;;
+  *"presign"*) echo "https://example.invalid/presigned" ;;
+esac
