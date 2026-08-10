@@ -1,0 +1,120 @@
+import { createHash } from 'node:crypto'
+import { access, appendFile, copyFile, lstat, mkdir, open, readFile, readdir, realpath, rename, rm, truncate, unlink, writeFile } from 'node:fs/promises'
+import { dirname, join, relative } from 'node:path'
+import { buildCampaignCaptureManifest, collectCampaignInputLock } from '../../../../scripts/lib/frozenEvidence/campaignCapture.mjs'
+import { createAnswerKeyFirewall } from './answerKeyFirewall.mjs'
+import { createCampaignCli } from './campaignCli.mjs'
+import { campaignPaths } from './campaignPaths.mjs'
+import { createEventStore } from './eventStore.mjs'
+import { createInputLock, githubPartitionValid } from './inputLock.mjs'
+import { createApprovedInputReader } from './approvedInputs.mjs'
+import { createLease } from './lease.mjs'
+import { createFilesystemProjectionLock } from './projectionLock.mjs'
+import { createReportRepository } from './reportRepository.mjs'
+import { issueExactAttempt } from './exactAttemptReader.mjs'
+import { createProductionEvaluation } from './semanticRuntime.mjs'
+import { createProductionQpoRuntime } from './productionQpoRuntime.mjs'
+import { createOperatorDecisionReader } from './operatorDecision.mjs'
+
+const exists = path => access(path).then(() => true, () => false)
+const sha = bytes => createHash('sha256').update(bytes).digest('hex')
+const hashFile = async path => sha(await readFile(path))
+const ensureParent = path => mkdir(dirname(path), { recursive: true })
+const attemptRoot = (root, identity, kind) => join(root, kind, identity.case_id, identity.lane, `trial-${identity.trial}`, `attempt-${identity.attempt}`)
+const readJson = path => readFile(path, 'utf8').then(JSON.parse)
+
+const defaultLiveBoundaries = Object.freeze({
+  jira: async () => {}, github: async () => {}, confluence: async () => {}, figma: async () => {}, research: async () => {},
+  qpo: null, semantic: async () => {},
+})
+const productionBoundaries = value => Object.freeze({ ...defaultLiveBoundaries, ...(value ?? {}) })
+
+const createPrepare = ({ outputRoot, config, validateInputs, live }) => async () => {
+  const lockPath = join(outputRoot, 'inputs.lock.json')
+  if (await exists(lockPath)) {
+    const checked = await validateInputs()
+    if (!checked.ok) throw new Error('CAMPAIGN_CAPTURE: existing input-lock receipt or contents failed validation')
+    return { pending: false, lock_path: lockPath }
+  }
+  await Promise.all([live.jira(), live.github(), live.confluence(), live.figma(), live.research()])
+  const manifest = { path: join(outputRoot, 'preparation', 'capture-manifest.json'), value: await buildCampaignCaptureManifest({ outputRoot, config }) }
+  await ensureParent(manifest.path)
+  await writeFile(manifest.path, `${JSON.stringify(manifest.value, null, 2)}\n`)
+  try {
+    const lock = await collectCampaignInputLock({ config, outputRoot })
+    const checked = await validateInputs(lock); if (!checked.ok) throw new Error('CAMPAIGN_CAPTURE: Node input-lock validation failed')
+    const bytes = `${JSON.stringify(lock, null, 2)}\n`; await writeFile(lockPath, bytes, { flag: 'wx' })
+    await writeFile(`${lockPath}.receipt.json`, `${JSON.stringify({ schema_version: 1, issuer: 'plan-quality-node-lock', campaign: config.id, path: lockPath, digest: sha(bytes), status: 'issued', no_replace: true }, null, 2)}\n`, { flag: 'wx' })
+    return { pending: false, lock_path: lockPath }
+  } catch (error) {
+    if (error?.code !== 'ENOENT') throw error
+  }
+  return { pending: true, spawn_manifests: [manifest.path] }
+}
+
+export const createInputVerifier = (outputRoot, campaign) => {
+  const verifyFrozenFile = async row => {
+    try {
+      const [root, path] = await Promise.all([realpath(row.root), realpath(row.path)]); const child = relative(root, path)
+      const contained = child !== '' && !child.startsWith('..') && !child.startsWith('/')
+      return { ...row, root: row.root, contained, ok: contained && await hashFile(path) === row.sha256 }
+    } catch { return { ...row, contained: false, ok: false } }
+  }
+  const scan = async root => {
+    const walk = async path => (await Promise.all((await readdir(path, { withFileTypes: true })).map(async entry => {
+      const child = join(path, entry.name)
+      if (entry.isSymbolicLink()) return [child]
+      return entry.isDirectory() ? walk(child) : [child]
+    }))).flat()
+    const paths = await walk(root); return paths.some(path => /(?:answer[-_ ]?sets?|coverage-obligations|defect-candidates|evaluator)/i.test(relative(root, path)))
+  }
+  const verifier = createInputLock({
+    verifyFrozenFile,
+    verifyGithubPartition: async ({ root, github }) => ({ ok: await realpath(root) === await realpath(outputRoot) && githubPartitionValid(github), root }),
+    scanAnswerSets: async ({ root }) => { const sameRoot = await realpath(root) === await realpath(outputRoot); const found = sameRoot ? await scan(root) : true; return { ok: !found && sameRoot, root, answer_sets_present: found } },
+  })
+  return async candidate => {
+    const supplied = candidate?.families || candidate?.cases ? candidate : null
+    const lockPath = join(outputRoot, 'inputs.lock.json'); const lock = supplied ?? await readJson(lockPath)
+    const rows = lock.cases ? Object.entries(lock.cases).flatMap(([case_id, record]) => Object.entries(record.lanes ?? {}).map(([lane, value]) => ({ frozen_root: lock.frozen_root, ...value, case_id, lane }))) : [lock]
+    const results = await Promise.all(rows.map(row => verifier.validate(row)))
+    let receiptOk = true
+    if (!supplied) {
+      const receipt = await readJson(`${lockPath}.receipt.json`).catch(() => null); const digest = await hashFile(lockPath)
+      receiptOk = receipt?.issuer === 'plan-quality-node-lock' && receipt?.campaign === campaign && receipt?.path === lockPath && receipt?.digest === digest && receipt?.status === 'issued' && receipt?.no_replace === true
+    }
+    return { ok: receiptOk && results.length > 0 && results.every(result => result.ok), rows: results, receipt_ok: receiptOk }
+  }
+}
+
+const openEvaluation = ({ outputRoot, config }) => async ({ identity, binding_digest }) => {
+  const bindingPath = join(attemptRoot(outputRoot, identity, 'trials'), 'qpo-binding.json')
+  if (await hashFile(bindingPath) !== binding_digest) throw new Error('CAMPAIGN_RUNTIME: binding digest drift')
+  const evaluatorPath = join(attemptRoot(outputRoot, identity, 'evaluations'), 'evaluator'); await mkdir(evaluatorPath, { recursive: true })
+  const answerSetPath = realpath(join(config.answerSets.golden_root, identity.case_id))
+  const firewall = createAnswerKeyFirewall({ exists, lstat, verifyTerminal: async requested => ({ identity: requested, qpo: 'terminal', phase7: 'terminal', knowledge_hook: 'terminal' }) })
+  return { binding_digest, ...await firewall.assertAccessible({ identity, evaluatorPath, answerSetPath: await answerSetPath }) }
+}
+
+export const createProductionRuntime = async ({ config, parsed, outputRoot, repoRoot, liveBoundaries, qpoRuntimeDependencies = {} }) => {
+  const live = productionBoundaries(liveBoundaries)
+  await mkdir(outputRoot, { recursive: true }); if (!await exists(join(outputRoot, 'events.jsonl'))) await writeFile(join(outputRoot, 'events.jsonl'), '', { flag: 'wx' })
+  const projectionLock = createFilesystemProjectionLock({ root: outputRoot, mkdir, rm })
+  const syncFile = async handle => handle.sync()
+  const syncDirectory = async path => { const handle = await open(path, 'r'); try { await handle.sync() } finally { await handle.close() } }
+  const eventStore = createEventStore({ fs: { readFile, appendFile, writeFile, rename, open, copyFile, truncate, syncFile, syncDirectory }, root: outputRoot, now: () => new Date().toISOString(), withProjectionLock: projectionLock.withLock })
+  const leaseFor = identity => createLease({ fs: { open: async (...args) => { await ensureParent(args[0]); return open(...args) }, readFile, unlink }, path: campaignPaths(outputRoot, identity).lease, now: () => new Date().toISOString(), terminalEventExists: async () => ['qpo_paused', 'qpo_halted', 'qpo_completed', 'terminal'].includes((await eventStore.replay()).attempts[`${identity.case_id}/${identity.lane}/${identity.trial}/${identity.attempt}`]?.stage) })
+  const evaluation = createProductionEvaluation({ outputRoot, semanticBoundary: live.semantic })
+  const reports = createReportRepository({ outputRoot, config })
+  const verifyInputs = createInputVerifier(outputRoot, config.id)
+  const approvedInputs = createApprovedInputReader({ fs: { readFile }, hashBytes: sha, validateInputLock: verifyInputs })
+  const qpo = createProductionQpoRuntime({ outputRoot, repoRoot, readApprovedInputs: approvedInputs.readApprovedInputs, ...qpoRuntimeDependencies, ...(typeof live.qpo === 'function' ? { executeQpoBoundary: live.qpo } : {}) })
+  const operatorDecisions = createOperatorDecisionReader({ fs: { readFile, realpath }, hashBytes: sha, validateOperatorDecisionReceipt: async receipt => ({ ok: receipt?.schema_version === 1 && receipt?.issuer === 'plan-quality-parent-operator-boundary' && receipt?.no_replace === true }) })
+  const services = {
+    prepare: createPrepare({ outputRoot, config, validateInputs: verifyInputs, live }), verifyInputs,
+    ...qpo, ...operatorDecisions, openEvaluation: openEvaluation({ outputRoot, config }),
+    exactEvaluate: args => issueExactAttempt({ outputRoot, repoRoot, config, ...args }), ...evaluation,
+    verifyFeature: reports.verifyFeature, report: reports.report,
+  }
+  return createCampaignCli({ readConfig: async () => ({ ...config, outputRoot }), parseArgs: () => parsed, mode: 'live', eventStore, leaseFor, services })
+}

@@ -1,0 +1,107 @@
+import { lstat, readdir, readFile, realpath, rename, writeFile } from 'node:fs/promises'
+import { join, relative, resolve } from 'node:path'
+import { createHash } from 'node:crypto'
+import { buildCampaignReport } from './reportBuilder.mjs'
+import { createSemanticArchiveReader } from './semanticArchiveReader.mjs'
+import { expectedSemanticGroups, validateSemanticGroupRows } from './semanticContract.mjs'
+import { classifyAttempts } from './attemptEligibility.mjs'
+
+const SHA = /^[0-9a-f]{64}$/
+const hashFile = async path => createHash('sha256').update(await readFile(path)).digest('hex')
+const hashBytes = bytes => createHash('sha256').update(bytes).digest('hex')
+const semanticReader = () => createSemanticArchiveReader({
+  fs: { readdir, readFile, lstat, realpath }, hashBytes,
+  hashDirectorySnapshot: files => files.toSorted((left, right) => left.relativePath.localeCompare(right.relativePath)).reduce((hash, file) => hash.update(file.relativePath).update('\0').update(file.bytes).update('\0'), createHash('sha256')).digest('hex'),
+})
+const same = (left, right) => ['campaign', 'case_id', 'lane', 'trial', 'attempt'].every(key => left?.[key] === right?.[key])
+const contained = (root, path) => { const rel = relative(resolve(root), resolve(path)); return rel !== '' && !rel.startsWith('..') }
+
+const filesBelow = async root => {
+  const walk = async path => (await Promise.all((await readdir(path, { withFileTypes: true })).map(async entry => entry.isDirectory() ? walk(join(path, entry.name)) : [join(path, entry.name)]))).flat()
+  try { return await walk(root) } catch (error) { if (error?.code === 'ENOENT') return []; throw error }
+}
+const archiveKey = row => `${row.judge}/${row.run}/${row.destination}`
+const archiveGroups = receipts => [...new Map(receipts.map(row => [archiveKey(row), { row, rows: receipts.filter(other => archiveKey(other) === archiveKey(row)), ids: receipts.filter(other => archiveKey(other) === archiveKey(row)).map(other => other.id).toSorted() }])).values()]
+const validateSemantic = async ({ receipts, exact, identity, outputRoot }) => {
+  const expected = expectedSemanticGroups({ exact, identity, outputRoot: await realpath(outputRoot) }); const groups = archiveGroups(receipts ?? [])
+  if ((receipts ?? []).length !== expected.reduce((sum, group) => sum + group.ids.length, 0) || groups.length !== expected.length) throw new Error(`CAMPAIGN_REPORT: semantic receipt groups are incomplete or extra (expected ${expected.length}/${expected.reduce((sum, group) => sum + group.ids.length, 0)}, got ${groups.length}/${(receipts ?? []).length})`)
+  return Promise.all(expected.map(group => {
+    const found = groups.find(item => archiveKey(item.row) === archiveKey(group))
+    if (!found || JSON.stringify(found.ids) !== JSON.stringify(group.ids) || !found.ids.every(id => (receipts ?? []).filter(row => archiveKey(row) === archiveKey(group) && row.id === id).length === 1) || !(receipts ?? []).filter(row => archiveKey(row) === archiveKey(group)).every(row => same(row.identity, group.identity) && row.role === group.role && row.destination === group.destination)) throw new Error(`CAMPAIGN_REPORT: semantic receipt group contract failed for ${group.judge}/${group.run}`)
+    return semanticReader().readSemanticArchive({ destination: group.destination, receipt: found.row, identity: group.identity, judge: group.judge, run: group.run, expectedVerdictIds: group.ids }).then(snapshot => validateSemanticGroupRows({ rows: found.rows, group, snapshot }))
+  }))
+}
+
+const identityFromPath = (root, path, campaign) => {
+  const [case_id, lane, trialPart, attemptPart, file] = relative(root, path).split('/')
+  const trial = Number(/^trial-(\d+)$/.exec(trialPart)?.[1]); const attempt = Number(/^attempt-(\d+)$/.exec(attemptPart)?.[1])
+  if (file !== 'issued-receipts.json' || !case_id || !lane || !Number.isInteger(trial) || !Number.isInteger(attempt)) throw new Error('CAMPAIGN_REPORT: invalid issued receipt path')
+  return Object.freeze({ campaign, case_id, lane, trial, attempt })
+}
+
+const readIssued = async (path, identity, outputRoot) => {
+  const root = path.slice(0, -'/issued-receipts.json'.length)
+  const canonicalRoot = await realpath(root)
+  const issued = JSON.parse(await readFile(path, 'utf8'))
+  for (const name of ['exact', 'semantic', 'reconciliation']) {
+    const receipt = issued[name]
+    const canonicalPath = typeof receipt?.path === 'string' ? await realpath(receipt.path) : ''
+    if (!contained(canonicalRoot, canonicalPath) || !SHA.test(receipt?.digest ?? '') || await hashFile(canonicalPath) !== receipt.digest) throw new Error(`CAMPAIGN_REPORT: invalid ${name} issued receipt`)
+  }
+  const [exact, semantic, reconciliation] = await Promise.all(['exact', 'semantic', 'reconciliation'].map(name => readFile(issued[name].path, 'utf8').then(JSON.parse)))
+  if (!same(exact.identity, identity) || (reconciliation.rows ?? []).some(row => !same(row.identity, identity))) throw new Error('CAMPAIGN_REPORT: issued receipt identity is foreign to its attempt path')
+  if (exact.status !== 'valid') return Object.freeze({ identity, exact, semantic, reconciliation, semantic_archives: Object.freeze([]), semantic_snapshots: Object.freeze([]), issued_path: path })
+  const snapshots = await validateSemantic({ receipts: semantic.receipts ?? [], exact, identity, outputRoot })
+  if ((semantic.receipts ?? []).some(row => !same(row.identity, identity))) throw new Error('CAMPAIGN_REPORT: semantic receipt identity is foreign to its attempt path')
+  const semantic_archives = snapshots.map(snapshot => ({ destination: snapshot.receipt.destination, judge: snapshot.receipt.judge, run: snapshot.receipt.run, role: snapshot.receipt.role, identity: snapshot.receipt.identity, digest: snapshot.directoryDigest, results: snapshot.results }))
+  return Object.freeze({ identity, exact, semantic, reconciliation, semantic_archives: Object.freeze(semantic_archives), semantic_snapshots: snapshots, issued_path: path })
+}
+
+export const discoverIssuedAttempts = async ({ outputRoot, campaign, case_id }) => {
+  const root = join(outputRoot, 'evaluations')
+  const paths = (await filesBelow(root)).filter(path => path.endsWith('/issued-receipts.json'))
+  const attempts = await Promise.all(paths.map(async path => readIssued(path, identityFromPath(root, path, campaign), outputRoot)))
+  return Object.freeze(attempts.filter(attempt => !case_id || attempt.identity.case_id === case_id).toSorted((left, right) => JSON.stringify(left.identity).localeCompare(JSON.stringify(right.identity))))
+}
+
+const shadowEscalates = (attempts, feature) => {
+  const relevant = attempts.filter(item => item.identity.case_id === feature)
+  const primary = new Map(relevant.filter(item => item.identity.lane === 'cutoff_clean').flatMap(item => item.reconciliation.rows ?? []).filter(row => ['golden', 'defect'].includes(row.kind)).map(row => [row.id, row.disposition]))
+  return relevant.filter(item => item.identity.lane === 'design_shadow').flatMap(item => item.reconciliation.rows ?? [])
+    .some(row => row.disposition === 'needs_human_review' || (['golden', 'defect'].includes(row.kind) && primary.has(row.id) && primary.get(row.id) !== row.disposition))
+}
+
+export const repetitionStatus = ({ attempts, config, case_id }) => {
+  const classified = classifyAttempts(attempts)
+  const cases = case_id ? [case_id] : config.cases
+  const rows = cases.flatMap(feature => config.lanes.map(lane => {
+    const observedTrials = new Set(classified.filter(item => item.identity.case_id === feature && item.identity.lane === lane && item.score_eligible && item.canonical_status === 'canonical').map(item => item.identity.trial))
+    const base = config.laneTrialCount(lane)
+    const escalated = lane === 'design_shadow' && shadowEscalates(classified.filter(item => item.score_eligible && item.canonical_status === 'canonical'), feature)
+    const required = escalated ? config.laneMaxTrialCount(lane) : base
+    const required_trials = Array.from({ length: required }, (_value, index) => index + 1)
+    const observed = observedTrials.size
+    return { case_id: feature, lane, observed, required, required_trials, complete: required_trials.every(trial => observedTrials.has(trial)), escalated }
+  }))
+  return Object.freeze({ complete: rows.every(row => row.complete), rows })
+}
+
+const atomicWrite = async (path, bytes) => { const temporary = `${path}.${process.pid}.${Date.now()}.tmp`; await writeFile(temporary, bytes); await rename(temporary, path) }
+
+export const createReportRepository = ({ outputRoot, config }) => {
+  const report = async ({ campaign, case_id }) => {
+    const attempts = classifyAttempts(await discoverIssuedAttempts({ outputRoot, campaign, case_id }))
+    if (!attempts.length) throw new Error('CAMPAIGN_REPORT: no issued evaluation receipts in requested scope')
+    const repetition = repetitionStatus({ attempts, config, case_id })
+    const first = attempts[0]
+    const archiveCoordinates = first.semantic_snapshots.map(snapshot => ({ destination: snapshot.receipt.destination, judge: snapshot.receipt.judge, run: snapshot.receipt.run, role: snapshot.receipt.role, identity: snapshot.receipt.identity, digest: snapshot.directoryDigest, results: snapshot.results }))
+    const built = buildCampaignReport({ exact: first.exact, reconciliation: first.reconciliation, semantic_archives: archiveCoordinates, attempts, scope: { campaign, case_id: case_id ?? null }, repetition })
+    const root = case_id ? join(outputRoot, 'reports', case_id) : join(outputRoot, 'reports')
+    await import('node:fs/promises').then(fs => fs.mkdir(root, { recursive: true }))
+    const path = join(root, 'preliminary.md'); const jsonPath = join(root, 'preliminary.json'); const digestPath = join(root, 'preliminary.sha256')
+    await Promise.all([atomicWrite(path, built.markdown), atomicWrite(jsonPath, `${JSON.stringify(built.json, null, 2)}\n`), atomicWrite(digestPath, `${built.digest}\n`)])
+    return { ...built, path, json_path: jsonPath, digest_path: digestPath }
+  }
+  const verifyFeature = async ({ campaign, case_id }) => { const attempts = classifyAttempts(await discoverIssuedAttempts({ outputRoot, campaign, case_id })); const repetition = repetitionStatus({ attempts, config, case_id }); return { ok: repetition.complete, repetition } }
+  return Object.freeze({ report, verifyFeature })
+}

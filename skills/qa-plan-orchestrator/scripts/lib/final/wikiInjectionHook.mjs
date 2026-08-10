@@ -80,6 +80,7 @@ export async function handleWikiInjectionResult(result, { state, featureId, runD
 
   if (result?.compiled) {
     console.log(`[wiki][compile] Knowledge compiled for ${featureId ?? ''}`)
+    await recordStep(runDir, { phaseId, name: WIKI_INJECTION_STEP, status: 'ok', reason: 'compiled' })
     await clearPendingCompile(state, result.articlePath)
     return
   }
@@ -102,6 +103,7 @@ export async function handleWikiInjectionResult(result, { state, featureId, runD
 
   if (result?.reason === 'no-files-collected') {
     console.log(`[wiki][compile] No output files to ingest for ${featureId ?? ''}`)
+    await recordStep(runDir, { phaseId, name: WIKI_INJECTION_STEP, status: 'skipped', reason: result.reason })
     return
   }
 

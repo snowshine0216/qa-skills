@@ -9,9 +9,11 @@
 // silently chose the CLI, so a run measured a different model, a different tool
 // set, and a token profile nothing reconciled. See CLAUDE.md "Spawn Bridge".
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { createHash } from 'node:crypto'
 import { dirname } from 'node:path'
 import { dispatchReceiptPath } from '../../../../lib/run-trace/agentRegistry.mjs'
 import { assertAgentIdentity } from './spawn/assertAgentIdentity.mjs'
+import { relayManifestFields } from './spawn/relayManifest.mjs'
 import { recordLlmCompletion, recordLlmDispatch, recordPromptSidecar } from './trace/llmTrace.mjs'
 import { ensureUsageSidecars } from './spawn/usageSidecars.mjs'
 
@@ -22,9 +24,12 @@ export class OrchestratorSpawnSignal extends Error {
   }
 }
 
+const sha = bytes => createHash('sha256').update(bytes).digest('hex')
 async function writeManifestFile(manifestPath, manifest) {
   await mkdir(dirname(manifestPath), { recursive: true })
-  await writeFile(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`, 'utf8')
+  const bytes = Buffer.from(`${JSON.stringify(manifest, null, 2)}\n`)
+  await writeFile(manifestPath, bytes)
+  return sha(bytes)
 }
 
 // Persist the prompt next to the planned output file so the cost-tracker can
@@ -58,7 +63,7 @@ const traceCtx = (opts, manifestPath) => ({
 
 // The dispatch half of every call on this manifest, written just before the
 // process exits on OrchestratorSpawnSignal. Awaited, so the append lands first.
-async function onDispatch({ runDir, phaseId, manifestPath }, agents) {
+async function onDispatch({ runDir, phaseId, manifestPath }, agents, manifestDigest) {
   const sidecars = await writePromptSidecars(agents)
   if (!runDir) return
   for (const { agent, written, reason } of sidecars) {
@@ -69,6 +74,7 @@ async function onDispatch({ runDir, phaseId, manifestPath }, agents) {
       agentName: agent.agentName ?? null,
       outputFile: agent.outputFile,
       manifestPath,
+      manifestDigest,
       promptWritten: written,
     })
   }
@@ -94,8 +100,9 @@ async function readExistingOutputIfReady(outputFile) {
   }
 }
 
-function buildOrchManifest(agents) {
+function buildOrchManifest(agents, relay = {}) {
   return {
+    ...relay,
     requests: agents.map((a) => ({
       openclaw: {
         ...(a.agentName ? { agentName: a.agentName } : {}),
@@ -150,8 +157,8 @@ export async function runSourceFamilyAgents(agents, opts = {}) {
   // REMEDIATION_REQUIRED (exit 2), which is the more specific diagnosis when a
   // resumed run names a source family that does not exist.
   assertAgentIdentity(pendingAgents, { phaseId: opts.phaseId })
-  await writeManifestFile(manifestPath, buildOrchManifest(pendingAgents))
-  await onDispatch(trace, pendingAgents)
+  const manifestDigest = await writeManifestFile(manifestPath, buildOrchManifest(pendingAgents, await relayManifestFields(opts)))
+  await onDispatch(trace, pendingAgents, manifestDigest)
   throw new OrchestratorSpawnSignal(manifestPath)
 }
 
@@ -176,7 +183,7 @@ export async function runSingleAgent(agentId, prompt, outputFile, opts = {}) {
   }
   // Same placement rationale as runSourceFamilyAgents above.
   assertAgentIdentity([agentSpec], { phaseId: opts.phaseId })
-  await writeManifestFile(manifestPath, buildOrchManifest([agentSpec]))
-  await onDispatch(trace, [agentSpec])
+  const manifestDigest = await writeManifestFile(manifestPath, buildOrchManifest([agentSpec], await relayManifestFields(opts)))
+  await onDispatch(trace, [agentSpec], manifestDigest)
   throw new OrchestratorSpawnSignal(manifestPath)
 }

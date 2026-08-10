@@ -1,4 +1,6 @@
 import { fileURLToPath } from 'node:url'
+import { createHash } from 'node:crypto'
+import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fileExists, nowIso } from '../../../../../lib/json-io.mjs'
 import { appendTrace } from '../../../../../lib/run-trace/writer.mjs'
@@ -44,13 +46,19 @@ function assertBinding({ featureId, manifest, asOf, requireAsOf = false }) {
   }
 }
 
-function provenance({ manifestPath, manifest, manifestDigest, runtimeDigest }) {
+async function provenance({ manifestPath, manifest, manifestDigest, runtimeDigest }) {
+  const receiptDigest = typeof manifest.materialization_receipt === 'string' ? createHash('sha256').update(await readFile(manifest.materialization_receipt)).digest('hex') : null
   return Object.freeze({
     manifest_path: manifestPath,
     manifest_digest: manifestDigest,
     runtime_digest: runtimeDigest,
     lane: manifest.lane,
     trial: manifest.trial,
+    ...(typeof manifest.approved_manifest_digest === 'string' ? { approved_manifest_digest: manifest.approved_manifest_digest } : {}),
+    ...(typeof manifest.approved_manifest_path === 'string' ? { approved_manifest_path: manifest.approved_manifest_path } : {}),
+    ...(typeof manifest.approved_manifest_digest === 'string' ? { derived_manifest_path: manifestPath, derived_manifest_digest: manifestDigest } : {}),
+    ...(typeof manifest.materialization_receipt === 'string' ? { materialization_receipt_path: manifest.materialization_receipt } : {}),
+    ...(receiptDigest ? { materialization_receipt_digest: receiptDigest } : {}),
   })
 }
 
@@ -89,7 +97,7 @@ export async function bindFrozenEvidence({ featureId, runDir, manifestPath, asOf
   assertBinding({ featureId, manifest: snapshot.manifest, asOf, requireAsOf: true })
   await ensureRunDirs(runDir)
   const materialized = await materializeFrozenEvidence({ snapshot, runDir })
-  const frozenEvidence = provenance({
+  const frozenEvidence = await provenance({
     manifestPath: snapshot.manifestPath, manifest: snapshot.manifest,
     manifestDigest: materialized.manifestDigest, runtimeDigest: materialized.runtimeDigest,
   })
@@ -116,7 +124,7 @@ export async function resumeFrozenEvidence({ featureId, runDir, expectedManifest
   const snapshot = await readFrozenManifestSnapshot(runtime.manifestPath)
   assertBinding({ featureId, manifest: snapshot.manifest, asOf })
   const runtimeDigest = frozenRuntimeDigest(buildFrozenRuntimeProjection(snapshot.manifest, snapshot))
-  const frozenEvidence = provenance({
+  const frozenEvidence = await provenance({
     manifestPath: snapshot.manifestPath, manifest: snapshot.manifest,
     manifestDigest: snapshot.manifestDigest, runtimeDigest,
   })

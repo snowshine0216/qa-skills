@@ -4,6 +4,14 @@
 
 - [ ] **Execute the approved staged backtest plan.** Begin with the Stage 1 SDD task using the explicit Terra/Sol routing in `docs/handoffs/2026-08-08-qpo-frozen-evidence-backtest.md`; stop at every named stage gate and do not collect live evidence before its later approval.
 
+## QPO frozen-evidence Stage 3 follow-ups (v0.16.43.0)
+
+- [ ] **Preserve subprocess signal and nonzero-exit failures before relay handling.** A terminated production QPO child can expose `code: null`, and a printed spawn manifest must not convert a crashing child into a successful pause.
+- [ ] **Surface pause-persistence and lease-cleanup failures.** Do not hide a failed `qpo_paused` append or a subsequent lease-release failure behind the original work exception.
+- [ ] **Make reclamation-guard cleanup observable and recoverable.** A failed guard or provisional-owner unlink must not leave later contenders blocked indefinitely without an actionable error.
+- [ ] **Correct provenance regression choreography.** Make the coherent-family-omission and mid-read ancestor-change tests reach their named validation branches instead of passing through earlier fail-closed checks.
+- [ ] **Split the production QPO integration boundary.** Extract focused materialization/workspace-recovery and relay-store modules from the current 306-line runtime without weakening the tested contracts.
+
 ## Knowledge Review Center follow-ups (v0.16.41.0)
 
 - [x] **Rebuild or fail closed when the review projection is missing.** Missing state now raises a typed error and rebuilds deterministically from validated journal and inventory state under exclusive access; malformed existing state remains fail-closed.

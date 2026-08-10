@@ -97,6 +97,7 @@ export async function recordLlmDispatch(runDir, call = {}) {
     const { receiptWarning: _, ...identity } = base
     await appendTrace(runDir, buildLlmDispatch({
       ...identity,
+      manifestDigest: call.manifestDigest,
       outputPath: call.outputFile,
       promptPath: call.promptWritten ? promptSidecarPath(call.outputFile) : null,
     }))

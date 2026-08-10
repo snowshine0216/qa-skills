@@ -4433,3 +4433,18 @@ same fix lifts coverage across the suite going forward.
 ### Security
 
 - **Manual gate closure fails closed.** Optional-only requirements, fabricated template identifiers, self-attested redaction proofs, mismatched artifact kinds, and unresolved evidence references cannot produce a passing closure.
+## [0.16.43.0] - 2026-08-10
+
+### Added
+
+- **Frozen-evidence plan-quality campaign.** Added deterministic `prepare`, `verify`, `run`, `resume`, `evaluate`, and `report` workflows with attempt-qualified identities, immutable input materialization, exact-before-semantic evaluation, and canonical report eligibility.
+- **Production recovery gates.** Added no-live boundary probes and controlled process-interruption coverage for workspace preparation, operator authorization, binding, disposal, relay ownership, and retry recovery.
+
+### Changed
+
+- **Durable campaign trust boundaries.** Campaign journals, projections, workspaces, bindings, relay claims, semantic archives, and materialization receipts now carry synchronized same-attempt provenance and fail closed on drift, partial publication, or unsafe filesystem aliases.
+
+### Fixed
+
+- **Materialization-to-QPO provenance.** Derived manifests now include the issued materialization receipt digest, producing the complete frozen-runtime tuple required by binding and Phase 0 validation.
+- **Crash-safe ownership and retry.** Owner reclamation, authorized resume, workspace orphan adoption, and relay retry ordinals preserve live successors and exact durable identities across interruption windows.

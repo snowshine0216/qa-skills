@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "campaign_id": "golden-backtest-v1",
+  "output_root": "output/plan-quality/golden-backtest-v1",
+  "cases": ["BCVE-6124", "BCFR-4963", "BCED-5432"],
+  "lanes": {
+    "cutoff_clean": { "trials_required": 3, "design_evidence": "excluded" },
+    "design_shadow": { "trials_required": 1, "additional_trials_on_delta": 2, "design_evidence": "retrospective" }
+  },
+  "model_policy": {
+    "orchestrator": { "model": "gpt-5.6-sol", "effort": "high" },
+    "qa-subcategory-drafter": { "model": "gpt-5.6-terra", "effort": "medium" },
+    "qa-topcategory-drafter": { "model": "gpt-5.6-terra", "effort": "medium" },
+    "qa-refactor": { "model": "gpt-5.6-terra", "effort": "medium" },
+    "qa-reviewer": { "model": "gpt-5.6-sol", "effort": "high" },
+    "qa-quality-refactor": { "model": "gpt-5.6-sol", "effort": "high" }
+  },
+  "stop_gates": ["inputs-locked", "per-trial-terminal", "reconciliation-review", "enhancement-analysis-review"],
+  "answer_sets": {
+    "golden_root": "skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/candidates",
+    "defects_root": "skills/qa-plan-orchestrator/benchmarks/plan-quality/fixtures/defects",
+    "cases_manifest": "skills/qa-plan-orchestrator/benchmarks/plan-quality/cases.json"
+  },
+  "design_sources": {
+    "BCVE-6124": {
+      "se_url": "https://microstrategy.atlassian.net/wiki/spaces/EE/pages/5954437310/26.09+-+Google+Maps",
+      "figma_capture_required": true
+    },
+    "BCFR-4963": { "se_url": "https://microstrategy.atlassian.net/wiki/spaces/~609d3d028cbda700684acd9d/pages/6442582234", "figma_url": null },
+    "BCED-5432": {
+      "se_url": "https://microstrategy.atlassian.net/wiki/spaces/~5d53a99292705e0c1c5e7aca/pages/6456639687",
+      "figma_capture_required": true
+    }
+  }
+}
