@@ -148,8 +148,8 @@ describe('verifyReviewCenterEvidence', () => {
 
   it('maps Draft actions and repair recovery to exact executable assertions', () => {
     const draft = reviewCenterAcceptanceEvidence.find(item => item.id === 1)
-    expect(draft?.criterion).toContain('Promote, Request changes, Reject, and Submit feedback')
-    expect(draft?.proof.assertion).toContain('Promote, Request changes, Reject, and Feedback')
+    expect(draft?.criterion).toContain('direct Promote, Request changes, and Reject')
+    expect(draft?.proof.assertion).toContain('direct Promote, Request changes, and Reject')
     const repairProofs = reviewCenterAcceptanceEvidence.find(item => item.id === 32)?.proof
     expect(repairProofs).toEqual(expect.arrayContaining([
       expect.objectContaining({ test_title: 'accepts only a separately validated replacement for committed corruption' }),

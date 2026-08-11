@@ -7,7 +7,9 @@ NFS) by recreating it on another `nfs-client-provisioner-storage-class-*` while
 
 Helper: `eks-migrate-nfs <alias> --to-sc <storage-class> (--backup | --backup-s3 <url>)`
 (`scripts/migrate-nfs.sh`). It orchestrates the whole flow with a confirmation
-gate and `--dry-run`. This doc is the manual playbook it follows, plus the
+gate and `--dry-run`. Retention is a post-`RUNNING` operation, so `--no-wait`
+is rejected: a migration cannot claim success until the captured state is
+restored and read back. This doc is the manual playbook it follows, plus the
 gotchas — read it before running a migration.
 
 ---
@@ -37,8 +39,8 @@ by a different NFS server. `kubectl get sc` to list. The default's NFS server
 The mstrbak backup contains the metadata DB, repository DBs, cubes, caches,
 inbox, web_apps, usl_service. It does **not** reliably restore image-FS files or
 certain user-added PVC subtrees such as the custom MySQL driver dir, the
-warehouse DSN, the Library `configOverride.properties`, or the **Web/Library
-visualization plugins**. Capture these first:
+warehouse DSN, the Library `configOverride.properties`, or the **canonical
+visualization plugin store**. Capture these first:
 
 ```bash
 export KUBECONFIG=$EKS_DIR/<namespace>.kubeconfig
@@ -57,6 +59,11 @@ kubectl get mstrenvironment "$CR" -n "$NS" -o json > cr.current.json
 # Library configOverride (image FS — regenerated on recreate, custom deltas lost)
 kubectl exec deploy/${REL}-library -n $NS -- \
   cat /usr/local/tomcat/webapps/0/WEB-INF/classes/config/configOverride.properties > configOverride.current
+
+# Mobile persisted configuration (PVC-backed; capture the whole source for a
+# later delta merge, never a directory replacement)
+kubectl exec deploy/${REL}-mobile -n $NS -- \
+  tar czf - -C /usr/local/tomcat/webapps/0/WEB-INF/xml mobile > mobile-config.current.tgz
 # odbc.ini + custom MySQL driver dir (PVC, but NOT in the backup manifest)
 # NOTE: the real odbc.ini path is not fixed (found /opt/mstr/ContainerState/odbc.ini
 # vs /opt/mstr/ContainerState/iServer/odbc.ini differing across envs, e.g. lod74
@@ -64,31 +71,64 @@ kubectl exec deploy/${REL}-library -n $NS -- \
 ODBCINI=$(kubectl exec ${REL}-iserver-0 -n $NS -c ${REL}-iserver -- sh -c \
   'PID=$(pgrep -x MSTRSvr | head -1); tr "\0" "\n" < /proc/$PID/environ | grep "^ODBCINI=" | cut -d= -f2-')
 kubectl exec ${REL}-iserver-0 -n $NS -c ${REL}-iserver -- cat "$ODBCINI" > odbc.ini.current
-# Web/Library viz plugins — live on the PVC (bind-mounted to webapps/0/plugins)
-# but the mstrbak restore may not repopulate them onto the new PVC. Capture from
-# each web tier (library serves library-wa-default, biweb serves web-wa-default):
+# Treat every command above as mandatory: a missing iServer, unresolved
+# ODBCINI, or unreadable file is ambiguity, not proof that no DSN exists.
+# Abort before deletion rather than continuing without an exact capture.
+# Canonical viz plugins — the Library pod mounts the release root at /data.
+# This is the complete PVC store (library, web, and mobile); mstrbak does not
+# reliably repopulate it on the target NFS.
+kubectl exec deploy/${REL}-library -n $NS -- tar czf - -C /data plugins > persistent-plugins.tgz
+# Exact retention manifest: record directories, hash every file, and record
+# every symbolic link so even an empty source root is represented exactly.
+kubectl exec deploy/${REL}-library -n $NS -- sh -c '
+  cd /data/plugins || exit 1
+  find . -print0 | sort -z | while IFS= read -r -d "" p; do
+    if test -L "$p"; then printf "LINK %s -> %s\n" "$p" "$(readlink "$p")"
+    elif test -d "$p"; then printf "DIR %s\n" "$p"
+    elif test -f "$p"; then set -- $(sha256sum "$p"); printf "FILE %s %s\n" "$1" "$p"
+    fi
+  done
+' > persistent-plugins.manifest
+# Tier webapp mounts may carry different rendered/default subsets. Capture all
+# three explicitly, including an empty root, so target defaults cannot survive
+# when the source was empty:
 kubectl exec deploy/${REL}-library -n $NS -- tar czf - -C /usr/local/tomcat/webapps/0 plugins > library-webapps0-plugins.tgz
-kubectl exec deploy/${REL}-biweb   -n $NS -- tar czf - -C /usr/local/tomcat/webapps/0 plugins > biweb-webapps0-plugins.tgz
+kubectl exec deploy/${REL}-biweb  -n $NS -- tar czf - -C /usr/local/tomcat/webapps/0 plugins > biweb-webapps0-plugins.tgz
+kubectl exec deploy/${REL}-mobile -n $NS -- tar czf - -C /usr/local/tomcat/webapps/0 plugins > mobile-webapps0-plugins.tgz
 # Unowned secrets survive CR deletion, but export as a safety net
 for s in jfrog-secret hypernow-certificate-secret image-pull-secret; do
   kubectl get secret $s -n $NS -o yaml > secret-$s.yaml; done
 ```
 
-`migrate-nfs.sh` does all of the above automatically into
+`migrate-nfs.sh` captures these artifacts automatically into
 `$EKS_DIR/<namespace>-nfs-migrate/` (plugin tarballs land under
-`plugins-capture/`).
+`plugins-capture/`). The canonical `/data/plugins` archive and all three tier
+archives are mandatory, even for an empty source root. Each expected manifest
+is derived from the captured archive itself, then compared with the live root
+immediately before deletion. Restoration stages and verifies the archive inside
+the target mount, retains the old tree as a rollback copy until the replacement
+is verified, and then removes the transaction data. The script validates every
+archive **before deleting anything**.
+An unreadable or invalid archive aborts the migration rather than risking the
+only custom-plugin copy on the old PVC.
 
-> **Why plugins need explicit handling.** The viz plugins (Sankey, GanttChart,
-> Gauge, AutoNarratives, D3WordCloud, …) live on the persistent-storage PVC at
-> `<REL>/library/webapps/library-wa-default/plugins` and
-> `<REL>/web/webapps/web-wa-default/plugins`, each bind-mounted to that pod's
-> `/usr/local/tomcat/webapps/0/plugins`. Because they are not in the mstrbak
-> restore set, a fresh env on the new NFS comes up with only the image-default
-> plugins — any custom/community viz is gone until re-deployed from the capture.
+> **Why plugins need explicit handling.** The complete custom plugin store is
+> `<REL>/plugins/{library,web,mobile}` on the persistent-storage PVC, exposed
+> in the Library container as `/data/plugins`. The webapp-mounted plugin paths
+> are only rendered subsets and must not be treated as the source of truth.
+> Because the canonical store is not in the mstrbak restore set, a fresh env on
+> the target NFS can come up with only image-default plugins.
 
 ---
 
 ## Procedure
+
+The automated script holds both a workstation lock and an atomic
+namespace-scoped Kubernetes Lease for the entire run. Immediately before the
+first delete, it rechecks the captured CR spec, PVC/storage identity, ODBC path
+and bytes, Library/Mobile configuration, plugin
+manifests, and referenced Secret names. Any concurrent run or source drift
+aborts while the old environment and retained PV are still intact.
 
 ### 1. Create + verify the S3 backup
 
@@ -148,8 +188,35 @@ curl -s -o /dev/null -w '%{http_code}' --range 0-1 "$URL"   # expect 206/200
 # (`migrate-nfs.sh` does the same: it writes cr.current.json before deleting.)
 python3 scripts/lib/render-recreate-yaml.py \
      --storage-class nfs-client-provisioner-storage-class-103 --restore-url "$URL" \
-     < cr.current.json \
- | kubectl apply -f -
+     < cr.current.json > cr.recreate.json
+
+# Inspect the normalized create spec before it is applied. It keeps the desired
+# settings, replaces only the storage class and restore source, and removes
+# server/runtime state (including status and internalRevision).
+jq -e '
+  .kind == "MstrEnvironment" and
+  .metadata.name != "" and .metadata.namespace != "" and
+  .spec.persistentVolumeClaimSpecOverrides.storageClassName == "nfs-client-provisioner-storage-class-103" and
+  .spec.restoreFrom.preset == "curl" and
+  (.spec.internalRevision | not) and
+  (has("status") | not)
+' cr.recreate.json
+
+# Inventory every named Secret reference without reading/logging Secret values:
+# imagePullSecrets (string/object), secretName, secretRef.name, and
+# secretKeyRef.name. Verify this list before deletion, immediately before apply,
+# and once more after recreation.
+{ for s in jfrog-secret hypernow-certificate-secret image-pull-secret; do
+    kubectl get secret "$s" -n "$NS" >/dev/null 2>&1 && printf '%s\n' "$s"
+  done
+  python3 scripts/lib/nfs-secret-retention.py cr.recreate.json
+} | sed '/^$/d' | sort -u > secret-names.required
+while read -r s; do kubectl get secret "$s" -n "$NS" >/dev/null || exit 1; done \
+  < secret-names.required
+
+kubectl apply -f cr.recreate.json
+while read -r s; do kubectl get secret "$s" -n "$NS" >/dev/null || exit 1; done \
+  < secret-names.required
 ```
 
 Monitor to RUNNING:
@@ -159,48 +226,57 @@ kubectl get mstrenvironment -n $NS -w
 kubectl get pvc -n $NS          # confirm new PVC bound to the target storage class
 ```
 
-### 5. DNS
+### 5. DNS handoff (separate authorization)
 
-`dnsEntry` is preserved. MetalLB (pool `10.16.35.0/23`, allocated **lowest-free
-first**) almost always **re-assigns the same LB IP** because deleting the env
-frees its IP and the recreate picks the lowest free address — which is the one
-just freed. Verify:
+`dnsEntry` preserves only the hostname; it neither pins the LoadBalancer IP nor
+updates Route53. MetalLB releases the ingress IP while the old environment is
+deleted, and another environment can claim it before the recreate. This is the
+race that left `o2fz9` DNS on the old IP. Record the replacement IP:
 
 ```bash
 kubectl get svc ${REL}-istio-ingressgateway -n $NS -o jsonpath='{.status.loadBalancer.ingress[0].ip}'
 ```
 
-If it differs from the old IP (another env raced for it), ask the cluster admin
-to re-point the `<env_name>` DNS A-record. The CRD has **no** `loadBalancerIP`
-field, so the IP cannot be pinned via the CR.
+If it differs from the old IP, hand the hostname and replacement IP to the
+authorized DNS owner and independently verify the A record after that change.
+The migration script deliberately does not mutate or block on DNS in this
+scope. Future migrations should not be marked fully successful until a
+separately authorized DNS handoff/verifier has recorded the matching hostname
+and ingress IP. The CRD has **no** `loadBalancerIP` field, so the IP cannot be
+pinned through this manifest.
 
-### 6. Post-restore reapply (what the backup didn't carry)
+### 6. Post-restore retention and reapply
 
-- **MySQL ODBC** (if used): copy the driver dir back to
-  `/opt/mstr/ContainerState/mysql`, re-add the warehouse DSN to the **real**
-  `odbc.ini` (resolve the path from the new pod's `ODBCINI` env var — do not
-  assume it matches `odbc.ini.current`'s source path, see
-  [mysql-odbc.md#step-0b](mysql-odbc.md#step-0b-resolve-the-real-odbcini--odbcinst-paths)),
-  then `eks-msql`/`restore-mysql-odbc.sh <alias>` to patch `odbcinst.ini`. See
-  [mysql-odbc.md](mysql-odbc.md).
-- **configOverride.properties**: diff regenerated vs `configOverride.current`,
-  reapply custom deltas, then
-  `kubectl rollout restart deployment/${REL}-library -n $NS`. See
-  [library-config-override.md](library-config-override.md).
-- **Web/Library viz plugins**: after RUNNING, check whether the custom plugins
-  survived the restore, and re-deploy from the capture if not. They land on the
-  PVC (bind-mounted to `webapps/0/plugins`), so untarring once through the pod
-  persists them:
-  ```bash
-  # Verify — does the new env still have the custom viz?
-  kubectl exec deploy/${REL}-library -n $NS -- ls /usr/local/tomcat/webapps/0/plugins
-  # If missing, restore each tier from its captured tarball, then restart:
-  kubectl exec -i deploy/${REL}-library -n $NS -- tar xzf - -C /usr/local/tomcat/webapps/0 \
-    < $EKS_DIR/<namespace>-nfs-migrate/plugins-capture/library-webapps0-plugins.tgz
-  kubectl exec -i deploy/${REL}-biweb   -n $NS -- tar xzf - -C /usr/local/tomcat/webapps/0 \
-    < $EKS_DIR/<namespace>-nfs-migrate/plugins-capture/biweb-webapps0-plugins.tgz
-  kubectl rollout restart deployment/${REL}-library deployment/${REL}-biweb -n $NS
-  ```
+- **ODBC state is mandatory.** The migration aborts before deletion if the live
+  iServer, `ODBCINI` path, or file contents cannot be captured. The captured
+  DSN is restored automatically after the new environment is `RUNNING`: the
+  script resolves the new iserver's real
+  `ODBCINI` from the live `MSTRSvr` process, writes the captured `odbc.ini`,
+  byte-verifies the readback. It patches `odbcinst.ini` only if the PVC-backed
+  MySQL driver exists. The custom driver directory itself is not captured by
+  this migration; install it beforehand as described in [mysql-odbc.md](mysql-odbc.md).
+- **Library `configOverride.properties` is delta-merged only — never copied or
+  replaced wholesale.** The recreated file is the base: retained source-managed
+  properties are applied, but recreated/runtime-owned values such as
+  `identityToken.secretKey` and target-only properties remain untouched. The
+  resulting file is read back, Library is rolled out, and its normalized
+  readback is verified.
+- **Mobile persisted configuration** at
+  `<release>/mobile/webapps/mobile-wa-default/WEB-INF/xml/mobile` is also
+  delta-merged only. Missing `mobileConfig-<cid>.xml` files and missing
+  `<cnf cid>` index entries are added; existing target files/entries are never
+  overwritten. An unequal same-name file or same-`cid` index entry fails the
+  migration closed. The Mobile deployment is rolled out and the entire merged
+  directory is read back and verified.
+- **Canonical and tier viz plugins** are restored automatically from validated
+  `/data/plugins` archive after `RUNNING`. Each archive is staged inside its
+  mounted plugin root and verified before the existing tree moves into an
+  on-mount rollback directory. The replacement is checked against the
+  archive-derived full path/type/content manifest before that rollback copy is
+  removed. Library, BI Web, and Mobile webapp roots use the same transaction,
+  including exact empty-root state. All three deployments are rolled out,
+  plugin manifests are read back, and the environment must return to
+  `RUNNING/RUNNING`; any failure prevents a success report.
 - **NodePorts** (don't survive recreation): `expose-nodeport.sh <alias>`.
 - **SAP BW** (if enabled): `restore-sap-bw.sh <alias>`.
 
@@ -236,7 +312,14 @@ kubectl --kubeconfig ~/.kube/config --context sa-context-Cluster-CTC delete pv <
   before applying; the restore fetch happens within minutes of apply.
 - **Unowned secrets survive** CR deletion (`jfrog-secret`,
   `hypernow-certificate-secret`, `image-pull-secret` have no ownerReferences),
-  so the recreate can reference them immediately — but export them anyway.
+  so the recreate can reference them immediately — but export them anyway and
+  verify their existence, plus every named secret in the normalized spec,
+  before applying the replacement CR.
+- **DNS is retrospective, not a migration gate.** `dnsEntry` is a hostname
+  only. A delete/recreate exposes a MetalLB allocation race, so a separately
+  authorized DNS owner must receive the hostname and new ingress IP and an
+  independent verifier must record the matching A record. The migration has no
+  authority to mutate DNS or wait for that external handoff.
 
 ## Rollback
 

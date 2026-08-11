@@ -300,3 +300,17 @@ Key routing rules:
 - Track a fix through the build chain → invoke fix-tracker
 - Map a qa-plan-orchestrator or qa-browser-test run's output folder to an Excel artifact map (file → stage/status/agent/prompt) for error analysis → invoke qa-artifact-map
 - Ship, deploy, push, create PR → invoke ship
+
+## Agent skills
+
+### Issue tracker
+
+Issues and specs are local Markdown files under `.scratch/`. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Use the default canonical label vocabulary. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+This is a single-context repository. See `docs/agents/domain.md`.

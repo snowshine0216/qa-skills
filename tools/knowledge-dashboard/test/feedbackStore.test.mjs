@@ -193,6 +193,25 @@ describe('feedback request store', () => {
     ])
   })
 
+  it('keeps append-only feedback history readable after an idempotent replay', async () => {
+    const root = freshRoot()
+    const { feedbackRoot, journal, store } = createStore(root)
+    const request = payload()
+
+    const first = await store.submit(request, {
+      validateNew: async () => ({ submission_status: 'needs-review', source_path: 'staging/proposal.json' }),
+    })
+    const replay = await store.submit(request)
+
+    expect(replay).toMatchObject({ deduplicated: true, event: first.event, activity_event: first.activity_event })
+    expect(await readFeedback(feedbackRoot)).toEqual([expect.objectContaining({
+      event_id: first.event.event_id, note: request.note, submission_status: 'needs-review', source_path: 'staging/proposal.json',
+    })])
+    expect(await journal.read()).toEqual([expect.objectContaining({
+      event_id: first.activity_event.event_id, evidence_refs: [first.event.event_id], submission_status: 'needs-review', source_path: 'staging/proposal.json',
+    })])
+  })
+
   it('reconciles a schema-v1 feedback claim created before event-time context existed', async () => {
     const root = freshRoot()
     const request = payload()

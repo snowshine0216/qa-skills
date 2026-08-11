@@ -6,6 +6,7 @@ import {
 } from '../static/theme.js'
 
 const css = readFileSync(new URL('../static/theme.css', import.meta.url), 'utf8')
+const styles = readFileSync(new URL('../static/styles.css', import.meta.url), 'utf8')
 const token = (theme, name) => css.match(new RegExp(`\\[data-theme='${theme}'\\] \\{[\\s\\S]*?${name}: (#[0-9a-f]{6})`, 'i'))?.[1]
 const luminance = hex => {
   const channels = hex.match(/[0-9a-f]{2}/gi).map(value => parseInt(value, 16) / 255)
@@ -18,6 +19,13 @@ const contrast = (foreground, background) => {
 }
 
 describe('knowledge dashboard theme', () => {
+  it('maps direct inline actions to existing semantic theme tokens', () => {
+    expect(styles).toMatch(/review-action--positive[\s\S]*var\(--green\)/)
+    expect(styles).toMatch(/review-action--warning[\s\S]*var\(--amber\)/)
+    expect(styles).toMatch(/review-action--destructive[\s\S]*var\(--red\)/)
+    expect(styles).not.toMatch(/review-action[^}]*#(?:f90|ff9800|orange)/i)
+  })
+
   it('defaults missing and invalid values to dark', () => {
     expect(normalizeTheme()).toBe('dark')
     expect(normalizeTheme('system')).toBe('dark')
