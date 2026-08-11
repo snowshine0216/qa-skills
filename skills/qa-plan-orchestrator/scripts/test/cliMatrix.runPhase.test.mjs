@@ -68,7 +68,7 @@ describe('runPhase.mjs — generic exit-code translation (runPhaseCli.mjs:347, N
   it('.code-carrying case: an unrecognized requested_source_families entry exits exactly 2 with REMEDIATION_REQUIRED on stderr', () => {
     const runDir = tempDir('runphase-remediation-')
     mkdirSync(join(runDir, 'context'), { recursive: true })
-    writeFileSync(join(runDir, 'task.json'), JSON.stringify({ feature_id: 'TEST-P1-REM', current_phase: 'phase_0_5_ux_preflight', requested_source_families: ['slack'], supporting_issue_keys: [] }))
+    writeFileSync(join(runDir, 'task.json'), JSON.stringify({ feature_id: 'TSTP1-101', current_phase: 'phase_0_5_ux_preflight', requested_source_families: ['slack'], supporting_issue_keys: [] }))
     writeFileSync(join(runDir, 'run.json'), '{}')
     // Resume: pre-seed the (fake) agent output so spawnPhase1Agents's
     // runSourceFamilyAgents finds it "already ready" and does not throw
@@ -76,7 +76,7 @@ describe('runPhase.mjs — generic exit-code translation (runPhaseCli.mjs:347, N
     // same invocation.
     writeFileSync(join(runDir, 'phase1_slack_output.md'), 'dummy slack output')
 
-    const res = runPhase(['phase1', 'TEST-P1-REM', runDir], { SPAWN_BRIDGE: 'orchestrator' })
+    const res = runPhase(['phase1', 'TSTP1-101', runDir], { SPAWN_BRIDGE: 'orchestrator' })
     expect(res.status, `stdout:\n${res.stdout}\nstderr:\n${res.stderr}`).toBe(2)
     expect(res.stderr).toMatch(/^REMEDIATION_REQUIRED: slack$/m)
     expect(res.stderr).toContain('Spawn entry has unknown source family: slack')
@@ -91,9 +91,9 @@ describe('runPhase.mjs — marker-order traces', () => {
   it('spawn-handoff path: a fresh phase1 dispatch emits exactly one SPAWN_MANIFEST marker on stdout, exit 0', () => {
     const runDir = tempDir('runphase-spawnhandoff-')
     mkdirSync(join(runDir, 'context'), { recursive: true })
-    writeFileSync(join(runDir, 'task.json'), JSON.stringify({ feature_id: 'TEST-P1-SPAWN', current_phase: 'phase_0_5_ux_preflight', requested_source_families: ['jira'] }))
+    writeFileSync(join(runDir, 'task.json'), JSON.stringify({ feature_id: 'TSTP1-102', current_phase: 'phase_0_5_ux_preflight', requested_source_families: ['jira'] }))
     writeFileSync(join(runDir, 'run.json'), '{}')
-    const res = runPhase(['phase1', 'TEST-P1-SPAWN', runDir], { SPAWN_BRIDGE: 'orchestrator' })
+    const res = runPhase(['phase1', 'TSTP1-102', runDir], { SPAWN_BRIDGE: 'orchestrator' })
     expect(res.status, `stdout:\n${res.stdout}\nstderr:\n${res.stderr}`).toBe(0)
     // Stream-pinned (markerSequence alone is stream-blind — the real
     // orchestrator greps stdout specifically for SPAWN_MANIFEST; an extraction
@@ -104,9 +104,9 @@ describe('runPhase.mjs — marker-order traces', () => {
   it('resume path: current_phase already past the phase1 gate emits exactly one PHASE_ALREADY_COMPLETE marker, exit 0', () => {
     const runDir = tempDir('runphase-resume-')
     mkdirSync(join(runDir, 'context'), { recursive: true })
-    writeFileSync(join(runDir, 'task.json'), JSON.stringify({ feature_id: 'TEST-P1-DONE', current_phase: 'phase_2_artifact_index', requested_source_families: ['jira'] }))
+    writeFileSync(join(runDir, 'task.json'), JSON.stringify({ feature_id: 'TSTP1-103', current_phase: 'phase_2_artifact_index', requested_source_families: ['jira'] }))
     writeFileSync(join(runDir, 'run.json'), '{}')
-    const res = runPhase(['phase1', 'TEST-P1-DONE', runDir], { SPAWN_BRIDGE: 'orchestrator' })
+    const res = runPhase(['phase1', 'TSTP1-103', runDir], { SPAWN_BRIDGE: 'orchestrator' })
     expect(res.status, `stdout:\n${res.stdout}\nstderr:\n${res.stderr}`).toBe(0)
     expect(res.stdout.trim()).toBe('PHASE_ALREADY_COMPLETE: phase1')
     expect(markerSequence(res.stdout, res.stderr)).toEqual(['PHASE_ALREADY_COMPLETE'])
@@ -115,10 +115,10 @@ describe('runPhase.mjs — marker-order traces', () => {
   it('success path: a recognized family completes, full ordered marker trace, all four markers on stdout, exit 0', () => {
     const runDir = tempDir('runphase-success-')
     mkdirSync(join(runDir, 'context'), { recursive: true })
-    writeFileSync(join(runDir, 'task.json'), JSON.stringify({ feature_id: 'TEST-P1-OK', current_phase: 'phase_0_5_ux_preflight', requested_source_families: ['jira'], supporting_issue_keys: [] }))
+    writeFileSync(join(runDir, 'task.json'), JSON.stringify({ feature_id: 'TSTP1-104', current_phase: 'phase_0_5_ux_preflight', requested_source_families: ['jira'], supporting_issue_keys: [] }))
     writeFileSync(join(runDir, 'run.json'), '{}')
     writeFileSync(join(runDir, 'phase1_jira_output.md'), 'dummy jira output')
-    const res = runPhase(['phase1', 'TEST-P1-OK', runDir], { SPAWN_BRIDGE: 'orchestrator' })
+    const res = runPhase(['phase1', 'TSTP1-104', runDir], { SPAWN_BRIDGE: 'orchestrator' })
     expect(res.status, `stdout:\n${res.stdout}\nstderr:\n${res.stderr}`).toBe(0)
     // Measured (finding 6): sibling-plan + PHASE_1_ARTIFACT_WARNING (the stub
     // wrote no context/ artifacts) are now in vocabulary — the full real

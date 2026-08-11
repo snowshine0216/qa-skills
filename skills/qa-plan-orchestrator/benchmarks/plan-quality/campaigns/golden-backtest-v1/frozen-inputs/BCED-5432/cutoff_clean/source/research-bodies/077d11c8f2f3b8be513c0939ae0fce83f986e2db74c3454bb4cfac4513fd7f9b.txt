@@ -1,0 +1,267 @@
+# BCED-5432 Requirement Analysis
+
+| Field | Value |
+| --- | --- |
+| Jira | https://strategyagile.atlassian.net/browse/BCED-5432 |
+| Owner | Mengru Gao |
+| Status | Requirement analysis |
+| Analysis scope | What the feature is asking for, scope boundaries, open questions |
+| Analysis lens | All object types visible in Library, not only currently editable ones |
+| Space | Personal space `~mgao` |
+
+## One-sentence summary
+
+BCED-5432 is asking Library to support object-level Change Journal workflows comparable to Workstation/Admin & Modeling for Library-visible content: users should be able to enter Change Journal comments when saving supported objects, and authorized users should be able to review a single object's change history directly inside Library, while still respecting project-level journaling settings and introducing some form of application-level behavior control.
+
+## What the requirement is clearly asking for
+
+### 1. Add Change Journal comment entry during save in Library
+
+Library should support the same core save-time journaling flow users already know from Workstation and Admin & Modeling:
+
+- when a user saves a supported object in Library, the user can add a Change Journal comment
+- the comment becomes part of the saved change entry
+- this applies only when Change Journal is enabled for the target project
+
+This requirement is fundamentally about **object modification auditing in Library authoring flows**, not about general note-taking or discussion.
+
+### 2. Add object-level Change Journal history viewing in Library
+
+Library should expose a Change Journal viewer so an authorized user can inspect the history of a single object without leaving Library.
+
+The requirement text is specific about the boundary:
+
+- object-level history should be visible in Library
+- environment-wide history visibility remains in Admin & Modeling's History blade
+
+So this feature is **not** asking Library to replace the existing environment-level History blade.
+
+### 3. Drive toward object-type parity with Workstation and Developer
+
+For object types that are visible in Library, Change Journal support should ultimately match Workstation/Developer behavior, including object types that have historically been omitted.
+
+This parity statement implies two separate expectations:
+
+- if an object type can be modified in Library, save-time journaling should behave consistently
+- if an object type is visible in Library, requirement analysis should identify whether object-level history viewing and journaling behavior are missing or inconsistent compared with Workstation/Developer
+
+The requirement explicitly names Freeform SQL Reports as an example of a previously omitted type, which signals that parity gaps are already known to exist.
+
+### 4. Respect project-level journaling enablement
+
+Library must honor each project's Change Journal on/off setting:
+
+- if journaling is disabled for a project, Library must not create Change Journal entries for changes saved in that project
+- the UI must not mislead users into believing comments will be recorded when they will not be
+
+This is a hard behavioral constraint, not an enhancement.
+
+### 5. Add application-level Change Journal behavior configuration
+
+The requirement clearly says this capability is needed, but it does **not** define what "Application level" means.
+
+That means the requirement is asking for a new configuration surface, but not yet specifying:
+
+- the owner of that configuration
+- the scope of that configuration
+- which behaviors it controls
+- whether it supplements or overrides project-level journaling rules
+
+This is a core refinement item, not an implementation detail.
+
+### 6. Support disabling the comments dialog in the pop-up window
+
+The requirement also asks for behavior consistent with Workstation/Developer that allows the comments dialog to be disabled in the pop-up window.
+
+This implies:
+
+- there is a user-facing or admin-facing control affecting whether the comment prompt is shown
+- popup-based Library editing is definitely in scope
+- consistency with existing desktop behavior matters, not just raw functionality
+
+### 7. Keep the experience accessible and aligned with Library patterns
+
+The feature should feel native to Library:
+
+- follow existing Library interaction patterns
+- be accessible
+- avoid introducing a separate or inconsistent audit UX model
+
+This is important because Change Journal touches save flows, dialogs, and history viewing, all of which are sensitive interaction points.
+
+## What this feature is not clearly asking for
+
+These items should **not** be assumed from the current requirement text:
+
+- replacing Admin & Modeling's History blade with a Library-wide history console
+- adding environment-wide or cross-object Change Journal search inside Library
+- defining the final interaction model of the object-level viewer
+- declaring that every Library save path is automatically in scope
+- defining whether application-level settings are per app, per environment, or layered
+- defining whether users can disable prompts globally, per app, or per popup experience
+
+## Recommended scope interpretation
+
+Given the wording in the ticket, the safest requirement interpretation is:
+
+- **in scope:** object-level journaling on save for supported Library object flows, object-level history viewing in Library, parity analysis across Library-visible object types, project-level enable/disable compliance, and some new application-level behavior control
+- **out of scope unless clarified:** environment-wide history browsing in Library, broad analytics/reporting features on audit history, and any assumption that Library will achieve full authoring parity for every Workstation object type in this same ticket
+
+## Product boundary with Workstation and Admin & Modeling
+
+The requirement suggests this division of responsibility:
+
+- **Library:** create Change Journal entries during supported object-save flows; display single-object history in-place
+- **Admin & Modeling / Workstation:** continue to provide broader environment-level visibility and the existing governance/audit administration experience
+
+This is an important framing point. The feature is about **bringing key object-level governance workflows into Library**, not migrating the full governance center into Library.
+
+## Parity analysis lens for Library-visible object types
+
+Per the chosen analysis scope, parity should be evaluated against **all object types visible in Library**, not just currently editable objects.
+
+That means the parity review should classify Library-visible object types into categories such as:
+
+- visible and editable in Library, but missing save-time comments
+- visible in Library, but missing object-level history viewing
+- visible in Library, but behavior differs from Workstation/Developer
+- visible in Library, but currently blocked by lack of authoring flow
+- not visible in Library, therefore outside this parity lens
+
+This framing is useful because the requirement uses "full object-type change journal parity" language, but practical delivery will still depend on what Library exposes today.
+
+## What current code context already suggests
+
+From the current `admin-hub` codebase, there are already signs that Library-side groundwork exists:
+
+- a `USER_COMMENTS` dialog already exists in Admin Hub
+- save/data handlers already support `changeJournalOptions` and injecting user comments into request payloads
+- there are existing constants and hooks referencing Change Journal navigation/viewing
+- there is existing product language around not showing the user comments dialog again
+
+This suggests BCED-5432 is likely **not a greenfield feature**. It is more likely a parity/completion effort that needs:
+
+- broader coverage across object types and save flows
+- a first-class Library viewer surface
+- correct gating by project/application settings
+- refinement of behavior consistency with Workstation/Developer
+
+## Major requirement ambiguities
+
+These are the highest-priority open questions that block precise scope commitment.
+
+### 1. What exactly is meant by "Application level" configuration?
+
+Possible meanings include:
+
+- per Library application/app configuration
+- environment-level Library configuration
+- layered configuration: environment default plus application override
+
+This matters because each interpretation changes:
+
+- who configures it
+- where it is stored
+- what surface exposes it
+- how conflicts are resolved against project-level journaling settings
+
+Current recommendation: treat this as an unresolved product definition question, not an implementation assumption.
+
+### 2. What is the exact shape of the Library Change Journal viewer?
+
+The requirement only guarantees "authorized users can review an individual object's history directly in Library." It does not define:
+
+- whether this is a tab, side panel, modal, properties section, or dedicated page
+- whether filtering/sorting/export are required
+- whether the Library viewer should deep-link to fuller history experiences elsewhere
+
+Current recommendation: define only the minimum requirement as **single-object history visible in Library** and keep the concrete UI model open until product confirms it.
+
+### 3. What counts as a "supported object" for save-time comment prompting?
+
+The requirement does not define whether support means:
+
+- every Library save path
+- only popup-window saves
+- only save paths already wired into existing comments/save infrastructure
+
+This is a major scope lever. It directly affects parity promises, testing coverage, and the number of save flows that must be updated.
+
+Current recommendation: keep this as an explicit open question and avoid assuming universal save-path coverage from the current ticket wording.
+
+### 4. What does "disable the comments dialog" actually control?
+
+Open points include:
+
+- is this a per-user preference, admin setting, app setting, or project setting?
+- is it equivalent to the existing Workstation/Developer "don't show again" behavior?
+- does hiding the dialog suppress only the prompt UI, or also Change Journal entry creation when comments are empty?
+
+### 5. What level of parity is actually required for object types visible but not editable in Library?
+
+Because the chosen parity lens includes all Library-visible object types, product should clarify whether parity means:
+
+- journaling on save where save exists, and viewer where object pages exist
+- viewer-only parity for non-editable Library-visible object types
+- simply identifying gaps for a future roadmap rather than closing them in this ticket
+
+## Functional constraints that should be treated as mandatory
+
+The following constraints look mandatory from the requirement text:
+
+- no Change Journal entry should be created when the project's Change Journal setting is off
+- only authorized users should be able to view object history in Library
+- the experience should remain aligned with existing Library UX patterns
+- the workflow must remain accessible
+- popup-window behavior should stay consistent with the Workstation/Developer mental model
+
+## Suggested in-scope / out-of-scope statement for refinement
+
+### In scope
+
+- Library-side creation of Change Journal comments during save for supported objects
+- Library-side viewing of a single object's change history for authorized users
+- honoring project-level Change Journal enablement
+- analysis and closure planning for parity gaps across Library-visible object types
+- introduction of an application-level behavior control for Change Journal, pending product clarification
+- support for disabling the comments dialog in popup-window flows, pending clarification of exact semantics
+
+### Out of scope unless later expanded
+
+- environment-wide Change Journal browsing inside Library
+- replacing the Admin & Modeling History blade
+- assuming a final viewer interaction model beyond "object-level history is visible in Library"
+- assuming all current and future Library save flows are automatically covered
+- assuming application-level configuration semantics that are not yet defined
+
+## Risk areas
+
+### 1. Scope creep through parity language
+
+"Full object-type parity" can easily be interpreted as a much larger commitment than the rest of the requirement text supports. Without a clear parity matrix, the ticket can expand from a focused governance feature into a broad multi-surface consistency program.
+
+### 2. Hidden save-path fragmentation
+
+Library may have multiple save paths, popup flows, and editor integrations. If "supported object" is not explicitly defined, delivery risk increases because different flows may behave inconsistently.
+
+### 3. Configuration conflict risk
+
+Project-level journaling rules are mandatory, but application-level behavior is underdefined. Without a clear precedence model, teams may implement conflicting assumptions.
+
+### 4. Viewer expectations may drift upward
+
+If stakeholders hear "view Change Journal in Library," they may expect something closer to the History blade. The current requirement text does not support that larger promise.
+
+## Recommended next refinement decisions
+
+Before implementation planning, the requirement owner should confirm these decisions:
+
+1. Define what "Application level" means and what behaviors it controls.
+2. Define what counts as a "supported object" and which save flows are in scope for this ticket.
+3. Define the minimum acceptable Library viewer form factor for single-object history.
+4. Define whether Library-visible but non-editable object types require viewer parity only, or actual scope closure in this release.
+5. Define the exact semantics of disabling the comments dialog and whether the control is user-level, admin-level, app-level, or another scope.
+
+## Bottom line
+
+BCED-5432 is not asking Library to become a full audit console. It is asking Library to close a core object-level governance gap: let users record Change Journal comments when modifying supported objects in Library, let authorized users inspect a single object's history inside Library, respect project journaling rules, and move Library-visible object coverage closer to Workstation/Developer parity. The main remaining uncertainty is not the purpose of the feature, but the exact boundaries of parity, configuration, viewer shape, and supported save flows.

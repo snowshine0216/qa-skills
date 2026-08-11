@@ -27,6 +27,18 @@ Generates a comprehensive QA test plan for a Jira feature ticket.
 
 Start with the [QA planning-to-browser-testing lifecycle guide](../../docs/qa-plan-testing-lifecycle.md). Then use the [workflow overview](docs/qa-plan-orchestrator-workflow.html), [coverage-to-final-plan technical zoom-in](docs/coverage-to-final-plan.html), [final-plan calibration checklist](references/calibration-checklist.md), [benchmark operator manual](docs/BENCHMARKS.md), and [benchmark map](docs/benchmark-map.html). These repository documents are the stable references; do not link to mutable run output.
 
+### Frozen-evidence backtest
+
+The optional frozen-evidence backtest is a generic, fail-closed measurement
+mode: it runs QPO only from a declared immutable evidence set, records the
+binding in the run provenance, and never falls back to live retrieval when a
+locked input is missing, unsafe, or changed. Its campaign-specific operating
+steps, cohort, outputs, and review gates belong in the benchmark README, not
+this skill contract. Mutable campaign work resolves below the primary Git
+checkout's `output/` tree; an approved frozen corpus is a sanitized, tracked
+benchmark input with repository-relative lock coordinates. A clean checkout
+must be able to materialize and verify it without any `output/` directory.
+
 The pipeline runs **eight numbered phases (0–7)**, of which three carry
 subphases: phase 0 has a `0.5` gate, phase 2 has a `2.5` resolver, and phase 4
 splits into `4a`, `4c`, `4b` and `4.5`. That is **fourteen executed steps** in
@@ -62,7 +74,7 @@ The table below is listed in **execution order**, which is the order
 bash skills/qa-plan-orchestrator/scripts/run.sh <ISSUE_KEY> [--dry-run] [--resume] [--run-id <id>] [--no-xf-audit] [--with-sibling-plans] \
     [--confluence-url <url>] [--no-design] [--figma-url <url>] [--figma-frames-dir <path>] [--feature-type <decl>] [--allow-provisional-ux] \\
     [--execution-gate-assignments-file <path>] \\
-    [--reuse-evidence-from <run-id|latest>] [--allow-stale-evidence] [--force-wiki-compile] \\
+    [--reuse-evidence-from <run-id|latest>] [--frozen-evidence-manifest <absolute-path>] [--allow-stale-evidence] [--force-wiki-compile] \\
     [--as-of <ISO date>] [--exclude-defects]
 
 # Refine verb (mutually exclusive with the phase pipeline)
@@ -82,8 +94,21 @@ Every option `run.sh --help` prints is documented here;
 - `--with-sibling-plans` — Positive opt-in to Confluence sibling-plan discovery. The default path performs no sibling dependency resolution or network call and writes `context/sibling_plans_<KEY>/_fetch.json` with schema version 3, `outcome: "disabled"`, empty selections/artifacts, and `mode_source: "default"`. `FQPO_ENABLE_SIBLING_PLANS=1` is the environment equivalent. `FQPO_NO_SIBLING_PLANS` remains a warning-producing deprecated no-op for one release; combining it with the positive switch is a usage error.
 - `--confluence-url <url>` — The design page for this feature. Sets `seed_confluence_url` in `task.json`, which triggers the confluence source-family agent in Phase 1. Must be a valid `http/https` URL. Ignored if `task.json` already has a `seed_confluence_url` from a prior run. **Phase 0 halts with `HALT_DESIGN_LINK_UNCONFIRMED` (exit 7) when a feature has neither this nor `--no-design`** — a plan built without a design doc silently loses every testable contract it would have cited, and its wiki retrieval degrades to the Jira key alone. The answer is persisted to `references/design-map/<KEY>.json` and asked ONCE EVER; supplying this later overwrites an earlier `--no-design`.
 - `--reuse-evidence-from <run-id|latest>` — Carry this feature's **jira, confluence and figma** evidence forward from a previous run instead of re-fetching it. Built for the stratified backtest, where re-fetching measures the fetchers rather than the pipeline being calibrated. **GitHub change impact, sibling-plan retrieval and wiki retrieval are always re-run**: the first moves between runs and feeds the phase-3 risk gate's change ids, and the other two are what the backtest measures. A family whose source artifacts are incomplete is re-fetched whole — a partial copy's gaps are indistinguishable from real absences. The reuse is stamped into `run.json` and `run_report.json` (`evidence_reused_from`, `evidence_reuse`) so a cohort can never mistake a carried-forward run for a full one.
+- `--frozen-evidence-manifest <absolute-path>` — Bind this run to a hash-verified frozen evidence manifest. The option is an existing, readable **absolute** path and requires `--as-of <ISO date>` exactly equal to the manifest's `as_of`. It is incompatible with `--reuse-evidence-from`, `--confluence-url`, `--figma-url`, `--figma-frames-dir`, `--with-sibling-plans`, and inherited `FQPO_ENABLE_SIBLING_PLANS=1`: those inputs would mix live or independently selected evidence with the locked set. Before Phase 0, QPO validates the manifest identity/schema, safe paths, source sizes and SHA-256 values, then materializes only declared files into the run. It stamps `manifest_path`, `manifest_digest`, `lane`, and `trial` in both `task.json` and `run.json`, records the binding in `trace.jsonl`, and exposes the same provenance in final-plan metadata. A malformed manifest, missing/changed source, unsafe/symlink path, changed resume digest, missing required frozen provider, or supplemental-evidence gap fails closed; QPO does not fall back to live retrieval. The ordinary fourteen-phase pipeline and phase order are unchanged: normal phase logic consumes the materialized evidence, while normal run-local processing such as knowledge refresh/diff remains run-local.
 - `--allow-stale-evidence` — Accept carried-forward evidence the live source has changed since. By default, every family that `--reuse-evidence-from` actually copied has its recorded fetch date (the artifact's own `Fetched … on <date>` provenance line, not the file's mtime — a copy's mtime is always "now") compared against the source's live `updated` timestamp: Jira `fields.updated`, Confluence `version.when`. Drift records a `failed` step `evidence_reuse_stale` naming the family, both dates and the delta; a family whose timestamp could not be read records `skipped`, because "we could not tell" and "we checked and it is current" are different facts. **It never blocks either way** — this flag silences the alarm, not the measurement. Reuse used to be *stamped*, not *fresh*: the 2026-07-28 BCIN-8194 run carried forward a Jira artifact fetched 2026-07-17, and child issue BCIN-9138 — created 2026-07-20 with `parent = BCIN-8194` — was simply absent from the evidence, with nothing in the run saying so.
 - `--as-of <ISO date>` — **BACKTEST MODE.** Plan the feature as it stood on that date: every member of its Jira tree whose `fields.created` is later is excluded from the GitHub search key set, from the jira artifact's prose, and from the wiki articles phases 0 and 4.5 retrieve. **Off by default, and that is deliberate** — a normal run must keep seeing defects, which are legitimate evidence about a live feature. This is a backtest mode, not a policy change. The date is **operator-supplied and never inferred**: deriving a ship date from `fixVersion` or a last-merge date is a guess that silently changes what the backtest measures. The switch is stamped once into `task.backtest` at first phase-1 entry and read from that stamp thereafter, so a `--resume` whose shell lost the flag cannot finish a backtest as a normal run. **Excluded keys are still recorded**, in `context/backtest_cutoff_<KEY>.json` and its `.md` twin, one row per tree member with its date and verdict — a run that hid what it excluded could not be told apart afterwards from one that leaked. A tree that cannot be resolved is reported as `status: failed` with nothing excluded and a loud `BACKTEST INTEGRITY WARNING`; it never degrades quietly to a clean-looking run. Why it exists: defects linked to a shipped feature were filed *after* it shipped and are precisely what the plan should have caught, so feeding them to a replay hands the planner the answer key. BCIN-8194 is the live case — `BCIN-9138` (2026-07-20) and `BCIN-9165` (2026-07-21) attach through the **parent** field, `DOC-832` (2026-07-21) through `linkedIssues`, and the 2026-07-28 run already keys `PR-23950` and `PR-23969` to `BCIN-9138`. Note that a `relation`-based filter would catch **none** of them: both defects are `child` rows. Check a cutoff before spending a run on it — `node skills/qa-plan-orchestrator/scripts/backtestCutoffProbe.mjs <KEY> --as-of <date>` prints the whole tree with its verdicts and exits non-zero if the tree cannot be resolved.
+
+### Frozen-evidence backtest relay recovery
+
+The plan-quality benchmark uses durable capture and worker relay manifests; the
+benchmark README owns its campaign commands. A manifest is a request, never a
+live-retrieval authorization. Bind a worker only to its approved attempt-local
+inputs, record `qpo_bound` before cleanup/terminal completion, and require an
+operator decision receipt before resuming a paused or halted attempt. If relay
+ownership is `DISPATCH_UNCERTAIN`, recover the owner claim and durable receipt
+before any same-attempt resume; never silently redispatch. Evaluation is
+exact-before-semantic and reports include only canonical eligible attempts;
+invalid or unscored rows are visible but excluded from score denominators.
 - `--exclude-defects` — **BACKTEST FALLBACK** for a replay whose cutoff date is unknown: exclude defect-typed tree members (matched on a normalized `type`, so `Defect` and `Bug` both count) instead of post-cutoff ones. Blunter than `--as-of` in both directions — it misses post-release **stories** like `DOC-832`, and it misfires on a feature whose implementation genuinely is keyed to a defect. Prefer `--as-of`; use this only when no date can be established. Also off by default, and it shares every recording and failure rule above.
 - `--defer-risk <RISK_ID>` (with `--reason <text>`, `--approved-by <name>`, `--approval-role <role>`, optional `--estimated-cost <text>`) — A VERB, like `--refine`: records an approved accepted-risk disposition for a **P2/P3** risk that no scenario can cover, writing a `deferred_coverage[]` entry into the run's coverage ledger, then exits. Runs no phase and consumes no attempt. **This is an operator signature and no agent may supply one** — `plan-constraints.md` allows an uncovered P2/P3 risk only with an approval, and a deferral without one is silent trimming. **P0/P1 are refused**: their direct coverage is mandatory, so the remedy there is to add the coordinate to the spine's `platform_matrix` or re-scope the risk. Phase 3 writes `context/unsatisfiable_risk_coordinates_<KEY>.json` naming the per-risk remedy whenever it detects a risk whose coordinates no scenario can declare.
 - `--reason <text>` / `--approved-by <name>` / `--approval-role <role>` / `--estimated-cost <text>` — Required (except `--estimated-cost`) companions of `--defer-risk`; meaningless on their own.
@@ -400,9 +425,10 @@ A warn-only validator (`preRequisitesValidator.mjs`) checks for missing section,
 
 A Phase 0.5 gate runs **only when `--figma-url` is supplied** — no link, no gate, no
 halt. When a link is given, Phase 0.5 dispatches a **probe subagent** (ADR 0026) that
-tries an authenticated Figma session in two tiers: **(1)** reuse the operator's
-already-logged-in Chrome via the `claude-in-chrome` MCP; **(2)** failing that, open a
-headed `playwright-cli` browser on a persistent profile and ask the operator to log in.
+tries an authenticated Figma session in three tiers: **(1)** use Codex's integrated in-app
+browser, which retains the user's authorization; **(2)** reuse the operator's already-
+logged-in Chrome via the `claude-in-chrome` MCP; **(3)** failing that, open a headed
+`playwright-cli` browser on a persistent profile and ask the operator to log in.
 The orchestrator itself never launches or attaches to a browser — the probe is an agent
 because the MCP is agent-side and a script step cannot call it. The agent reports raw
 markers only; the pure `decidePreflight` remains the sole judge. One of two outcomes
@@ -410,13 +436,13 @@ follows, both visible — **there is no silent degrade**:
 
 - **Authenticated** — Phase 1's figma agent proceeds to capture frames normally.
 - **Not authenticated** — the run halts with `HALT_UX_PREFLIGHT` (exit 3) and prints
-  remediation: sign into Figma in your everyday Chrome (with the extension connected),
-  or log in inside the window the probe opened — its persistent profile keeps the login
-  — then re-run with `--resume`.
+  remediation: use the integrated in-app browser if it is already authorized, sign into
+  Figma in your everyday Chrome (with the extension connected), or log in inside the window
+  the probe opened — its persistent profile keeps the login — then re-run with `--resume`.
 
-Tier 1's cost, accepted deliberately: MCP chrome tools can block ~300 s when the
-extension is absent, so the probe calls `list_connected_browsers` at most once and falls
-through. Set `FQPO_UX_TIER=browser` to skip tier 1 outright.
+Tier 2's cost, accepted deliberately: MCP chrome tools can block ~300 s when the extension
+is absent, so the probe calls `list_connected_browsers` at most once and falls through. Set
+`FQPO_UX_TIER=browser` to skip both reuse tiers and go directly to the manual-login browser.
 
 `--allow-provisional-ux` is the explicit escape hatch: re-running with that flag
 lets the halt stand down, stamps a `figma-pending` marker into `task.json`'s

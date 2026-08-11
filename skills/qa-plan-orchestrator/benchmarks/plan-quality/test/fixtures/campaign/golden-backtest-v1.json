@@ -1,0 +1,13 @@
+{
+  "campaign": "golden-backtest-v1",
+  "identity": { "case_id": "BCVE-6124", "lane": "cutoff_clean", "trial": 1, "attempt": 1 },
+  "prepare_identity": { "campaign": "golden-backtest-v1", "case_id": "BCVE-6124", "lane": "cutoff_clean", "trial": 1, "attempt": 1 },
+  "pending_resume_identity": { "campaign": "golden-backtest-v1", "case_id": "BCVE-6124", "lane": "cutoff_clean", "trial": 1, "attempt": 1 },
+  "evaluation_identity": { "campaign": "golden-backtest-v1", "case_id": "BCVE-6124", "lane": "cutoff_clean", "trial": 1, "attempt": 1 },
+  "parent_receipt": { "schema_version": 1, "runtime": "codex", "model": "gpt-5.6-sol", "reasoning_effort": "high", "model_source": "parent_attested_runtime", "qpo_commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "session_started_at": "2026-08-09T00:00:00.000Z" },
+  "parent_receipts": [
+    { "schema_version": 1, "runtime": "codex", "model": "gpt-5.6-sol", "reasoning_effort": "high", "model_source": "parent_attested_runtime", "qpo_commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "session_started_at": "2026-08-09T00:00:00.000Z", "campaign": "golden-backtest-v1", "case_id": "BCVE-6124", "lane": "cutoff_clean", "trial": 1, "attempt": 1 },
+    { "schema_version": 1, "runtime": "codex", "model": "gpt-5.6-sol", "reasoning_effort": "high", "model_source": "parent_attested_runtime", "qpo_commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "session_started_at": "2026-08-09T00:00:00.000Z", "campaign": "golden-backtest-v1", "case_id": "BCVE-6124", "lane": "cutoff_clean", "trial": 2, "attempt": 1 }
+  ],
+  "knowledge": { "root": "knowledge/BCVE-6124", "provenance_id": "fixture-BCVE-6124" }
+}

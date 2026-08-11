@@ -1,7 +1,7 @@
 ---
 name: qa-subcategory-drafter
 description: Subcategory-layer scenario drafter for qa-plan-orchestrator phase 4a — expands coverage-ledger rows into evidence-backed scenarios, whole-ledger in the standard lane and one ledger section per shard in the exhaustive lane.
-model: opus
+model: sonnet
 tools:
   - Read
   - Bash

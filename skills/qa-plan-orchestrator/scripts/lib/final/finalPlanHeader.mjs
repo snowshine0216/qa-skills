@@ -16,6 +16,13 @@ function designDocumentRow(task) {
   return []
 }
 
+function frozenEvidenceRow(task) {
+  const evidence = task?.frozen_evidence
+  if (!evidence?.manifest_path || !evidence?.manifest_digest || !evidence?.lane || !Number.isSafeInteger(evidence?.trial)) return []
+  const value = `${escapePipes(evidence.lane)} trial ${evidence.trial}; manifest \`${escapePipes(evidence.manifest_path)}\`; sha256 ${escapePipes(evidence.manifest_digest)}`
+  return [['Frozen Evidence', value]]
+}
+
 /**
  * Build the deterministic metadata header markdown that is prepended to qa_plan_final.md.
  *
@@ -48,6 +55,7 @@ export function buildFinalPlanHeader({ featureId, task, run, jiraBaseUrl, jiraIs
   }
 
   rows.push(...designDocumentRow(task))
+  rows.push(...frozenEvidenceRow(task))
 
   const figmaPending = hasFigmaPendingMarker(task)
 

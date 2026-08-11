@@ -1,0 +1,16 @@
+{
+  "schema_version": 2,
+  "kind": "qpo-portable-publication-receipt",
+  "source_receipt_digest": "7b43157d74593ca99beb6714686f7acc8ac07037d7e97bbed0433bfe58d2d777",
+  "source_output_digest": "db9841832e7febd830f81e2f2f9570c1558554b37d5a9e7d81ff8dceeedbbcfa",
+  "projected_output": {
+    "path": "skills/qa-plan-orchestrator/benchmarks/plan-quality/campaigns/golden-backtest-v1/frozen-inputs/BCED-5432/cutoff_clean/ledger/lane-lock.json",
+    "sha256": "23444503a736e4655420c5439dda5bde2b4346f128f0a0c2d1dfbcd0ee0ce5d1",
+    "byte_size": 26287
+  },
+  "runtime_attestation": {
+    "issuer": "plan-quality-codex-parent",
+    "status": "completed",
+    "no_replace": true
+  }
+}

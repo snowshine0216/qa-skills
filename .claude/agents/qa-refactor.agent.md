@@ -1,7 +1,7 @@
 ---
 name: qa-refactor
 description: Refactor a qa-plan-orchestrator draft to address phase 5a/5b reviewer findings — reads review notes, rewrite requests, and the current draft; writes the next-round draft. Does NOT re-judge findings; the qa-reviewer is the judge, this agent is the editor.
-model: opus
+model: sonnet
 tools:
   - Read
   - Write

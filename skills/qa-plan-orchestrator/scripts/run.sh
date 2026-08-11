@@ -9,7 +9,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # here, before any of it. Guarded by tests/bash/run-sh-help-no-nvm.bats.
 usage() {
   cat <<'EOF'
-Usage: bash skills/qa-plan-orchestrator/scripts/run.sh <ISSUE_KEY> [--dry-run] [--resume] [--run-id <id>] [--no-xf-audit] [--with-sibling-plans] [--confluence-url <url>] [--no-design] [--figma-url <url>] [--figma-frames-dir <path>] [--feature-type <type>] [--execution-gate-assignments-file <path>] [--reuse-evidence-from <run-id|latest>] [--allow-stale-evidence] [--force-wiki-compile] [--as-of <ISO date>] [--exclude-defects] [--confirm-collapse <dimension:class>=<accept|reject>]...
+Usage: bash skills/qa-plan-orchestrator/scripts/run.sh <ISSUE_KEY> [--dry-run] [--resume] [--run-id <id>] [--no-xf-audit] [--with-sibling-plans] [--confluence-url <url>] [--no-design] [--figma-url <url>] [--figma-frames-dir <path>] [--feature-type <type>] [--execution-gate-assignments-file <path>] [--reuse-evidence-from <run-id|latest>] [--frozen-evidence-manifest <absolute-path>] [--allow-stale-evidence] [--force-wiki-compile] [--as-of <ISO date>] [--exclude-defects] [--confirm-collapse <dimension:class>=<accept|reject>]...
 
   ISSUE_KEY              Jira issue key (e.g. BCIN-1234)   required
   --dry-run              Skip the Phase 7 notification (Feishu + Teams)
@@ -60,6 +60,9 @@ Usage: bash skills/qa-plan-orchestrator/scripts/run.sh <ISSUE_KEY> [--dry-run] [
                          source artifacts are incomplete is re-fetched whole. The reuse is
                          stamped into run.json/run_report.json so a cohort can tell a
                          carried-forward run from a full one.
+  --frozen-evidence-manifest <absolute-path>
+                         Bind this run to a hash-verified frozen evidence manifest. Requires an
+                         exact --as-of match and refuses all live/ambient evidence discovery.
   --allow-stale-evidence Accept carried-forward evidence that the live source has changed since.
                          By default each reused family's recorded fetch date is compared against
                          its source's own updated timestamp (Jira fields.updated, Confluence
@@ -244,6 +247,7 @@ DRY_RUN=""
 NO_XF_AUDIT=""
 NO_DESIGN=""
 REUSE_EVIDENCE_FROM=""
+FROZEN_EVIDENCE_MANIFEST=""
 AS_OF=""
 EXCLUDE_DEFECTS=""
 CONFLUENCE_URL=""
@@ -287,6 +291,23 @@ while [[ $# -gt 0 ]]; do
       if [[ -z "${REUSE_EVIDENCE_FROM}" ]]; then
         printf 'Error: --reuse-evidence-from requires a run id (or "latest")\n\n' >&2
         usage >&2
+        exit 1
+      fi
+      ;;
+    --frozen-evidence-manifest)
+      shift
+      FROZEN_EVIDENCE_MANIFEST="${1:-}"
+      if [[ -z "${FROZEN_EVIDENCE_MANIFEST}" || "${FROZEN_EVIDENCE_MANIFEST}" == --* ]]; then
+        printf 'Error: --frozen-evidence-manifest requires an absolute path\n\n' >&2
+        usage >&2
+        exit 1
+      fi
+      if [[ "${FROZEN_EVIDENCE_MANIFEST}" != /* ]]; then
+        printf 'Error: --frozen-evidence-manifest requires an absolute path\n\n' >&2
+        exit 1
+      fi
+      if [[ ! -f "${FROZEN_EVIDENCE_MANIFEST}" || ! -r "${FROZEN_EVIDENCE_MANIFEST}" ]]; then
+        printf 'Error: --frozen-evidence-manifest %s is not a readable file\n\n' "${FROZEN_EVIDENCE_MANIFEST}" >&2
         exit 1
       fi
       ;;
@@ -397,6 +418,37 @@ if [[ -z "${ISSUE_KEY}" ]]; then
   exit 1
 fi
 
+if [[ -n "${FROZEN_EVIDENCE_MANIFEST}" ]]; then
+  if [[ -n "${REUSE_EVIDENCE_FROM}" ]]; then
+    printf 'Error: --frozen-evidence-manifest conflicts with --reuse-evidence-from\n' >&2
+    exit 1
+  fi
+  if [[ -n "${CONFLUENCE_URL}" ]]; then
+    printf 'Error: --frozen-evidence-manifest conflicts with --confluence-url\n' >&2
+    exit 1
+  fi
+  if [[ -n "${FIGMA_URL}" ]]; then
+    printf 'Error: --frozen-evidence-manifest conflicts with --figma-url\n' >&2
+    exit 1
+  fi
+  if [[ -n "${FIGMA_FRAMES_DIR}" ]]; then
+    printf 'Error: --frozen-evidence-manifest conflicts with --figma-frames-dir\n' >&2
+    exit 1
+  fi
+  if [[ -n "${WITH_SIBLING_PLANS}" ]]; then
+    printf 'Error: --frozen-evidence-manifest conflicts with --with-sibling-plans\n' >&2
+    exit 1
+  fi
+  if is_truthy "${FQPO_ENABLE_SIBLING_PLANS:-}"; then
+    printf 'Error: --frozen-evidence-manifest conflicts with inherited FQPO_ENABLE_SIBLING_PLANS\n' >&2
+    exit 1
+  fi
+  if [[ -z "${AS_OF}" ]]; then
+    printf 'Error: --frozen-evidence-manifest requires --as-of matching manifest as_of\n' >&2
+    exit 1
+  fi
+fi
+
 if [[ -n "${WITH_SIBLING_PLANS}" ]]; then
   export FQPO_ENABLE_SIBLING_PLANS=1
   export FQPO_SIBLING_PLANS_MODE_SOURCE=cli
@@ -487,6 +539,13 @@ if [[ ${resolve_rc} -ne 0 ]]; then
 fi
 mkdir -p "${RUN_DIR}"
 export FQPO_RUN_DIR="${RUN_DIR}"
+if [[ -n "${RESUME}" ]]; then
+  node "${SCRIPT_DIR}/lib/frozenEvidence/phaseAdapters.mjs" \
+    --resume-bind "${ISSUE_KEY}" "${RUN_DIR}" "${FROZEN_EVIDENCE_MANIFEST}" "${AS_OF:-}"
+elif [[ -n "${FROZEN_EVIDENCE_MANIFEST}" ]]; then
+  node "${SCRIPT_DIR}/lib/frozenEvidence/phaseAdapters.mjs" \
+    --bind "${ISSUE_KEY}" "${RUN_DIR}" "${FROZEN_EVIDENCE_MANIFEST}" "${AS_OF}"
+fi
 # Phase 0 needs flag names for provenance, but the external assignment source
 # path must not cross the ingestion boundary. Keep the flag name and remove its
 # following value from the downstream argv snapshot.

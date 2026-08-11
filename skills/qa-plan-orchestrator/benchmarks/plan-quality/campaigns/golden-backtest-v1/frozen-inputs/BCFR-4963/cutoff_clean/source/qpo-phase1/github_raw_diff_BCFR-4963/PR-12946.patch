@@ -1,0 +1,182 @@
+From e3718bb562ded34ed7ad50b6142e13583968eaa8 Mon Sep 17 00:00:00 2001
+From: qma2 <qma2@strategy.com>
+Date: Thu, 9 Jul 2026 06:18:16 -0400
+Subject: [PATCH] DDA dynamic optimize
+
+---
+ .../RWIterator/RWModel/CDSSRWDataModel.cpp    | 119 +++++++++---------
+ .../RWModel/DynamicSelectionHelper.cpp        |   7 +-
+ 2 files changed, 62 insertions(+), 64 deletions(-)
+
+diff --git a/Engine/SourceCode/RWIterator/RWModel/CDSSRWDataModel.cpp b/Engine/SourceCode/RWIterator/RWModel/CDSSRWDataModel.cpp
+index 3a2238df2f19..feb788685f36 100644
+--- a/Engine/SourceCode/RWIterator/RWModel/CDSSRWDataModel.cpp
++++ b/Engine/SourceCode/RWIterator/RWModel/CDSSRWDataModel.cpp
+@@ -41200,86 +41200,79 @@ HRESULT CDSSRWDataModel::hCollectParameterAffectedNodes()
+ 	if (lChangedParameterIDs.empty())
+ 		return S_OK;
+ 
+-	std::set<Int32> lsNecessaryNodes;
+-	if (/*mpDocumentInstance->IsIncrementalExecutionEnabled()*/ mpDocumentInstance->HasStateExtension(DssDocumentIncrementalExecution))
+-	{
+-		hr = mpDynamicSelectionHelper->GetNecessaryNodesToResolveDynamicSelection(lsNecessaryNodes);
+-		CHECK_HR;
+-	}
+-
+-	std::vector<std::pair<Int32, std::pair<EnumDSSObjectType, DSS_ID>>> lPartialUpdatedObjects;
+-	for (auto lParameterID : lChangedParameterIDs)
+-		lPartialUpdatedObjects.push_back(std::make_pair(2/*DataChange*/, make_pair(DssTypePrompt, lParameterID)));
+-
+-	set<MBase::String> lAffectedNodeKeys;
+-	hr = mpDocumentInstance->CollectPUAffectedNodes(lPartialUpdatedObjects, lAffectedNodeKeys, true, true, true);
+-	if (FAILED(hr)) return hr;
+-
+-	for (auto lNodeKeyStr : lAffectedNodeKeys)
++	if (!mpDocumentInstance->HasStateExtension(DssDocumentIncrementalExecution))
+ 	{
+-		CComBSTR lNodeKey;
+-		lNodeKey.Attach(MsiString2BSTR(lNodeKeyStr));
++		std::vector<std::pair<Int32, std::pair<EnumDSSObjectType, DSS_ID>>> lPartialUpdatedObjects;
++		for (auto lParameterID : lChangedParameterIDs)
++			lPartialUpdatedObjects.push_back(std::make_pair(2/*DataChange*/, make_pair(DssTypePrompt, lParameterID)));
+ 
+-		EnumDSSRWNodeType lRWNodeType = DssRWNodeReserved;
+-		CComPtr<ICDSSRWNode> lNodePtr;
+-		hr = licpDefn->get_Node(DssRWTreeTypeContent, lNodeKey, &lNodePtr);
++		set<MBase::String> lAffectedNodeKeys;
++		hr = mpDocumentInstance->CollectPUAffectedNodes(lPartialUpdatedObjects, lAffectedNodeKeys, true, true, true);
+ 		if (FAILED(hr)) return hr;
+-		if (!lNodePtr) continue;
+ 
+-		EnumDSSRWNodeType lNodeType = DssRWNodeReserved;
+-		hr = lNodePtr->get_TypeNS(&lNodeType);
+-		if (FAILED(hr)) return hr;
+-		if (lNodeType == DssRWNodeSection) continue;
+-
+-		Int32 lIndex = 0;
+-		hr = lNodePtr->get_TreeIndexNS(&lIndex);
+-		if (FAILED(hr)) return hr;
++		for (auto lNodeKeyStr : lAffectedNodeKeys)
++		{
++			CComBSTR lNodeKey;
++			lNodeKey.Attach(MsiString2BSTR(lNodeKeyStr));
+ 
+-		if (lsNecessaryNodes.find(lIndex) != lsNecessaryNodes.end())
+-			continue;
++			EnumDSSRWNodeType lRWNodeType = DssRWNodeReserved;
++			CComPtr<ICDSSRWNode> lNodePtr;
++			hr = licpDefn->get_Node(DssRWTreeTypeContent, lNodeKey, &lNodePtr);
++			if (FAILED(hr)) return hr;
++			if (!lNodePtr) continue;
+ 
+-		hSetAffectedView(lIndex);
++			EnumDSSRWNodeType lNodeType = DssRWNodeReserved;
++			hr = lNodePtr->get_TypeNS(&lNodeType);
++			if (FAILED(hr)) return hr;
++			if (lNodeType == DssRWNodeSection) continue;
+ 
+-		//handle for stitching grid
+-		CComPtr<ICDSSRWNode> licpParentNode;
+-		hr = lNodePtr->get_Parent(&licpParentNode);
+-		if (FAILED(hr)) return hr;
+-		if (!licpParentNode) continue;
++			Int32 lIndex = 0;
++			hr = lNodePtr->get_TreeIndexNS(&lIndex);
++			if (FAILED(hr)) return hr;
+ 
+-		SQIPtr(ICDSSRWSectionNode) licpSectionNode(licpParentNode);
+-		if (!licpSectionNode) continue;
++			hSetAffectedView(lIndex);
+ 
+-		EnumDSSRWSectionType lSectionType = DssRWSectionTypeReserved;
+-		hr = licpSectionNode->get_SectionTypeNS(&lSectionType);
+-		if (FAILED(hr)) return hr;
+-		if (lSectionType == DssRWSectionStitchingGrid)
+-		{
+-			Int32 lNumOfChildren = 0;
+-			hr = licpParentNode->CountNS(&lNumOfChildren);
++			//handle for stitching grid
++			CComPtr<ICDSSRWNode> licpParentNode;
++			hr = lNodePtr->get_Parent(&licpParentNode);
+ 			if (FAILED(hr)) return hr;
++			if (!licpParentNode) continue;
+ 
+-			for (Int32 lIndex = 1; lIndex <= lNumOfChildren; ++lIndex)
+-			{
+-				CComPtr<ICDSSRWNode> licpChildNode;
+-				hr = licpParentNode->Item(lIndex, &licpChildNode);
+-				if (FAILED(hr))	return hr;
+-				if (!licpChildNode) continue;
++			SQIPtr(ICDSSRWSectionNode) licpSectionNode(licpParentNode);
++			if (!licpSectionNode) continue;
+ 
+-				CComBSTR lChildKey;
+-				hr = licpChildNode->get_KeyNS(&lChildKey);
++			EnumDSSRWSectionType lSectionType = DssRWSectionTypeReserved;
++			hr = licpSectionNode->get_SectionTypeNS(&lSectionType);
++			if (FAILED(hr)) return hr;
++			if (lSectionType == DssRWSectionStitchingGrid)
++			{
++				Int32 lNumOfChildren = 0;
++				hr = licpParentNode->CountNS(&lNumOfChildren);
+ 				if (FAILED(hr)) return hr;
+ 
+-				MBase::String lChildKeyStr = BSTR2MsiString(lChildKey);
+-				if (lAffectedNodeKeys.find(lChildKeyStr) != lAffectedNodeKeys.end()) continue;
++				for (Int32 lIndex = 1; lIndex <= lNumOfChildren; ++lIndex)
++				{
++					CComPtr<ICDSSRWNode> licpChildNode;
++					hr = licpParentNode->Item(lIndex, &licpChildNode);
++					if (FAILED(hr))	return hr;
++					if (!licpChildNode) continue;
+ 
+-				Int32 lChildIndex = 0;
+-				hr = licpChildNode->get_TreeIndexNS(&lChildIndex);
+-				if (FAILED(hr)) return hr;
++					CComBSTR lChildKey;
++					hr = licpChildNode->get_KeyNS(&lChildKey);
++					if (FAILED(hr)) return hr;
++
++					MBase::String lChildKeyStr = BSTR2MsiString(lChildKey);
++					if (lAffectedNodeKeys.find(lChildKeyStr) != lAffectedNodeKeys.end()) continue;
+ 
+-				//for stitching grid brothers that are not marked, always being DssDocumentViewStatusViewXTabChange
+-				if (mMapViewStatus.find(lChildIndex) == mMapViewStatus.end())
+-					mMapViewStatus[lChildIndex] = DssDocumentViewStatusViewXTabChange;
++					Int32 lChildIndex = 0;
++					hr = licpChildNode->get_TreeIndexNS(&lChildIndex);
++					if (FAILED(hr)) return hr;
+ 
++					//for stitching grid brothers that are not marked, always being DssDocumentViewStatusViewXTabChange
++					if (mMapViewStatus.find(lChildIndex) == mMapViewStatus.end())
++						mMapViewStatus[lChildIndex] = DssDocumentViewStatusViewXTabChange;
++
++				}
+ 			}
+ 		}
+ 	}
+diff --git a/Engine/SourceCode/RWIterator/RWModel/DynamicSelectionHelper.cpp b/Engine/SourceCode/RWIterator/RWModel/DynamicSelectionHelper.cpp
+index c9a1cddf89a9..8cddfae04499 100644
+--- a/Engine/SourceCode/RWIterator/RWModel/DynamicSelectionHelper.cpp
++++ b/Engine/SourceCode/RWIterator/RWModel/DynamicSelectionHelper.cpp
+@@ -326,6 +326,8 @@ HRESULT DynamicSelectionHelper::ApplyUnitConditionToNodeModel(vector<Int32> &irv
+ 	hr = mpDataModel->GetAffectedViews(irvUCNodeIndex, lsAfffectedViews);
+ 	CHECK_HR;
+ 
++	bool lbIncremnetalExecutionEnabled = mpDataModel && mpDataModel->mpDocumentInstance && mpDataModel->mpDocumentInstance->HasStateExtension(DssDocumentIncrementalExecution);
++
+ 	for (auto lIdx : lsAfffectedViews)
+ 	{
+ 		CDSSRWNodeModel *lpNodeModel = nullptr;
+@@ -348,7 +350,10 @@ HRESULT DynamicSelectionHelper::ApplyUnitConditionToNodeModel(vector<Int32> &irv
+ 		hr = lpNodeModel->ApplyUnitCondition();
+ 		CHECK_HR;
+ 
+-		mpDataModel->hSetAffectedView(lIdx);
++		if (!lbIncremnetalExecutionEnabled)
++		{
++			mpDataModel->hSetAffectedView(lIdx);
++		}
+ 	}
+ 
+ 	return S_OK;

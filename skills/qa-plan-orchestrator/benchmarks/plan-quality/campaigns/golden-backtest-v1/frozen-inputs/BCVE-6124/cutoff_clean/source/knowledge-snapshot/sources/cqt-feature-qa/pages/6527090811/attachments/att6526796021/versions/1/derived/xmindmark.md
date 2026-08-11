@@ -1,0 +1,54 @@
+Feature QA Plan — BCVE-6862
+- EndToEnd
+    - Default status for the feature flag
+        - On
+            - A user opens a large bar chart dossier with the feature flag on, observes viewport-only rendering on reload, and scrolling shows correct incremental updates throughout
+        - Off: manually turn off the feature flag
+            - A user opens a large bar chart dossier with the feature flag off. The entire bar chart renders at once without any incremental batch boundary
+        - Repeat for Library web and BI web
+- ACC
+    - Default status for the feature flag [F]
+        - On
+            - A user opens a large bar chart dossier with the feature flag on, observes viewport-only rendering on reload, and scrolling shows correct incremental updates throughout
+        - Off: manually turn off the feature flag
+            - A user opens a large bar chart dossier with the feature flag off. The entire bar chart renders at once without any incremental batch boundary
+        - Repeat for Library web and BI web
+        - Feature flag for NEE will be validated by the component team.
+    - Defect fix
+        - 1. Ensure no boundary data label hidden for line/area when virtualization is enabled.
+        - 2. Apply virtualization scroll strategy as long as virtualization supported.
+- Functions
+    - Embedding
+    - Export to PDF
+- Regression / Known Risks
+    - Viz automation with feature flag on
+- Compatibility
+    - The incremental rendering feature functions correctly on the target release version
+- i18n
+    - No change.
+- Performance / Resilience
+    - Already covered by preview feature
+- Platform
+    - Clients
+        - Library Authoring
+        - Library consumption mode
+        - Windows Workstation
+            - Live mode
+        - Web Authoring
+    - Browser
+        - Chrome(Windows & Mac)
+        - Edge
+        - Safari
+    - Mobile app
+        - iOS App
+            - Library app
+        - Android
+            - Library APP
+            - Browser
+- Out of Scope / Assumptions
+- Security [F]
+    - Privilege model — no new authentication surfaces
+- Accessibility [F]
+    - Keyboard navigation and focus — deferred
+- Pendo [F]
+    - Analytics Tracking Verification

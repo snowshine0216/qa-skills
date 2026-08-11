@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { buildSinglePhaseAgent, buildSinglePhaseReviewAgent } from '../../lib/promptDrafting/phaseAgentBuilders.mjs'
 import { resolvePhase5aSeedPaths } from '../../lib/reviewLoop/reviewRoundPaths.mjs'
+import { frozenRuntimeDigest } from '../../lib/frozenEvidence/runtime.mjs'
 
 let toCleanup = []
 function makeRunDir(featureId) {
@@ -19,11 +20,47 @@ function makeRunDir(featureId) {
   return dir
 }
 
+function writeFrozenRuntime(dir, featureId) {
+  const runtime = {
+    manifestPath: '/frozen/manifest.json', manifestDigest: 'a'.repeat(64), featureId,
+    lane: 'cutoff_clean', trial: 1, asOf: '2026-01-01T00:00:00.000Z',
+    families: {
+      supplemental_research: {
+        status: 'frozen', files: [{ target_path: 'context/research.md' }],
+      },
+    },
+  }
+  const binding = {
+    manifest_path: runtime.manifestPath, manifest_digest: runtime.manifestDigest,
+    runtime_digest: frozenRuntimeDigest(runtime), lane: runtime.lane, trial: runtime.trial,
+  }
+  const task = JSON.parse(readFileSync(join(dir, 'task.json'), 'utf8'))
+  writeFileSync(join(dir, 'task.json'), JSON.stringify({ ...task, frozen_evidence: binding }))
+  writeFileSync(join(dir, 'run.json'), JSON.stringify({ frozen_evidence: binding }))
+  writeFileSync(join(dir, 'context', 'frozen_evidence_runtime.json'), JSON.stringify(runtime))
+}
+
 afterEach(() => {
   while (toCleanup.length) rmSync(toCleanup.pop(), { recursive: true, force: true })
 })
 
 describe('phaseAgentBuilders.mjs (batch-5 leaf)', () => {
+  it('preserves blank-line separators around frozen instructions in review prompts', async () => {
+    const dir = makeRunDir('FEAT1')
+    writeFrozenRuntime(dir, 'FEAT1')
+    writeFileSync(join(dir, 'drafts', 'qa_plan_phase4b_r1.md'), '- <P1> Scenario one\n    - step\n')
+
+    const review = await buildSinglePhaseReviewAgent('phase5a', 'FEAT1', dir, {
+      feature_id: 'FEAT1',
+      phase5a_round: 0,
+      phase5a_disk_round: 0,
+    })
+
+    expect(review.prompt).toContain('- Do not invoke a live supplemental-research skill.\n\nFrozen evidence mode:')
+    expect(review.prompt).toContain('and stop.\n\n- Return the written artifact paths in the session result.')
+    expect(review.prompt).not.toContain('skill.\n\n\nFrozen evidence mode:')
+  })
+
   it('builds phase5a reviewer paths with immutable phase and round identity', async () => {
     const dir = makeRunDir('FEAT1')
     writeFileSync(join(dir, 'drafts', 'qa_plan_phase4b_r1.md'), '- <P1> Scenario one\n    - step\n')

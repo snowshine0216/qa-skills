@@ -1,0 +1,187 @@
+{
+  "article": {
+    "available_at": "2026-08-03T14:18:44.711Z",
+    "body_path": "sources/cqt-feature-qa/pages/6493077686/versions/10/page.md",
+    "body_preview": "---\n\n| | BCVE-8235 |\n| --- | --- |\n| Release | 26.08 |\n| QA Owner | Peipei (Emma) Chen |\n| SE Design / SE owner | — |\n\n# QA Plan\n\n- 📎 [26.08 BCVE-8805 Hide Extra Column for report in exporting.xmind](attachments/26.08 BCVE-8805 Hide Extra Column for report in exporting.xmind)\n- P1 cases are covered by the Product team, P2/P3 cases are covered by QA team.\n\n# QA Summary\n\n## Code Changes\n\n- **Problem:** There is no option to control the visibility of the \"Metric\" column during export in Library.\n- **Core change:** A new export setting was introduced to show or hide the \"Metric\" column when exporting to Excel, Google Sheets, and CSV, configurable at both the application level and the runtime export dialog.\n- Client (report editor / export dialog): Added a new \"Metric\" column visibility option (Automatic / Yes / No) to both the application-level configuration and the runtime export dialog, with the application-level setting loaded as the dialog default. Added report export options for Export to CSV in application.\n\n## E2E: End to End & FUN: Functionality\n\n**Pass.** Validated E2E workflows and functionality in Library web.\n\nKey E2E workflow:\n\n- Configure the Metric column visibility setting (Automatic / Yes / No) and the export options for export to csv at the application level.\n- Open an export dialog (Excel, Google Sheets, or CSV) and verify the application-level setting is pre-loaded as the default value.\n- Override the setting in the export dialog and confirm the runtime value takes effect during export.\n- Verify that when no application-level setting is configured, the default runtime value is Yes (Metric column shown).\n- Verify that when the runtime setting is Automatic, behavior falls back to the report definition level.\n- Export to Excel, Google Sheets, and CSV and confirm the Metric column is shown or hidden as configured.\n\nDefects Analysis: No defects found.\n\nDetailed test cases: Please refer to the QA Plan section.\n\n## CER: Platform Certification\n\n**Pass.** Ve",
+    "compatibility_tags": [
+      "plane:client",
+      "surface:bi-web",
+      "surface:library-web",
+      "object:application",
+      "object:export",
+      "object:metric",
+      "object:report",
+      "quality:accessibility",
+      "quality:compatibility",
+      "quality:e2e",
+      "quality:performance",
+      "quality:security",
+      "quality:stability",
+      "quality:upgrade",
+      "artifact:confluence-page",
+      "artifact:qa-plan",
+      "artifact:xmind",
+      "artifact:xmindmark"
+    ],
+    "facets": {
+      "backend_components": [],
+      "client_surfaces": [
+        "bi-web",
+        "library-web"
+      ],
+      "execution_planes": [
+        "client"
+      ],
+      "product_objects": [
+        "application",
+        "export",
+        "metric",
+        "report"
+      ],
+      "quality_dimensions": [
+        "accessibility",
+        "compatibility",
+        "e2e",
+        "performance",
+        "security",
+        "stability",
+        "upgrade"
+      ],
+      "source_artifact_kinds": [
+        "confluence-page",
+        "qa-plan",
+        "xmind",
+        "xmindmark"
+      ]
+    },
+    "slug": "bcve-8235-support-export-setting-to-show-hide-the-metric-column-during-exporting",
+    "status": "staging",
+    "title": "BCVE-8235: Support export setting to show/hide the \"Metric\" column during exporting",
+    "type": "domain"
+  },
+  "classification": {
+    "class": "feature-qa-plan",
+    "evidence": [
+      "attachment:xmind-usable"
+    ]
+  },
+  "disposition": {
+    "kind": "new",
+    "reason": "no live lineage, facet, or content match"
+  },
+  "facet_evidence": [
+    {
+      "end": 25,
+      "field": "product_objects",
+      "start": 19,
+      "text": "export",
+      "value": "export"
+    },
+    {
+      "end": 58,
+      "field": "product_objects",
+      "start": 52,
+      "text": "Metric",
+      "value": "metric"
+    },
+    {
+      "end": 264,
+      "field": "product_objects",
+      "start": 258,
+      "text": "report",
+      "value": "report"
+    },
+    {
+      "end": 759,
+      "field": "product_objects",
+      "start": 748,
+      "text": "application",
+      "value": "application"
+    },
+    {
+      "end": 1117,
+      "field": "quality_dimensions",
+      "start": 1114,
+      "text": "E2E",
+      "value": "e2e"
+    },
+    {
+      "end": 1218,
+      "field": "client_surfaces",
+      "start": 1207,
+      "text": "Library web",
+      "value": "library-web"
+    },
+    {
+      "end": 1218,
+      "field": "execution_planes",
+      "start": 1207,
+      "text": "Library web",
+      "value": "client"
+    },
+    {
+      "end": 2143,
+      "field": "client_surfaces",
+      "start": 2137,
+      "text": "BI web",
+      "value": "bi-web"
+    },
+    {
+      "end": 2398,
+      "field": "quality_dimensions",
+      "start": 2385,
+      "text": "Accessibility",
+      "value": "accessibility"
+    },
+    {
+      "end": 2414,
+      "field": "quality_dimensions",
+      "start": 2406,
+      "text": "Security",
+      "value": "security"
+    },
+    {
+      "end": 2563,
+      "field": "quality_dimensions",
+      "start": 2550,
+      "text": "compatibility",
+      "value": "compatibility"
+    },
+    {
+      "end": 2585,
+      "field": "quality_dimensions",
+      "start": 2574,
+      "text": "Performance",
+      "value": "performance"
+    },
+    {
+      "end": 2691,
+      "field": "quality_dimensions",
+      "start": 2682,
+      "text": "Stability",
+      "value": "stability"
+    },
+    {
+      "end": 2937,
+      "field": "quality_dimensions",
+      "start": 2930,
+      "text": "Upgrade",
+      "value": "upgrade"
+    }
+  ],
+  "knowledge_disposition": "staged",
+  "proposal_digest": "sha256:fcfdb4c6f95d58af5fdc488535a4e6ae897f6ee807a8efd39a7331f833907760",
+  "proposal_id": "proposal:fcfdb4c6f95d58af5fdc488535a4e6ae897f6ee807a8efd39a7331f833907760",
+  "schema_version": 1,
+  "semantic_digest": "sha256:38d87bed9cbe0f9c632ac3a06180373190f0385cfcdced79825e7c81b843267c",
+  "source": {
+    "artifact_id": "cqt-feature-qa:page:6493077686@v10",
+    "body_path": "sources/cqt-feature-qa/pages/6493077686/versions/10/page.md",
+    "body_sha256": "6ada84ab3cf153e05f69f6583cea14bdeb93f5153bab8033fe3cf0f649157ca3",
+    "page_id": "6493077686",
+    "title": "BCVE-8235: Support export setting to show/hide the \"Metric\" column during exporting",
+    "version": 10
+  },
+  "source_snapshot": "sha256:9afa3c0dbf96f1da4f0894c76cebe711749d69a1d21482de0cd628470b66cf8f",
+  "unmapped_mentions": []
+}

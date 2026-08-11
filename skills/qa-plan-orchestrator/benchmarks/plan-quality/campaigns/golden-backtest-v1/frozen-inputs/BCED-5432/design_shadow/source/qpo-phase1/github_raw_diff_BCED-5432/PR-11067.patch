@@ -1,0 +1,303 @@
+From 98d0aa0539b1e7de683e438dd757e9b1759b298b Mon Sep 17 00:00:00 2001
+From: "Gu,Rongfang" <rgu@strategy.com>
+Date: Tue, 14 Jul 2026 10:22:46 +0800
+Subject: [PATCH] ACIT-6780; rgu; add userComment field to multiple DTOs and
+ update related services
+
+---
+ .../rest/model/chat/PatchOperationsDto.java   |  1 +
+ .../chat/v2/create/BotCopyRequestDto.java     |  2 ++
+ .../chat/v2/create/BotCreateRequestDto.java   |  3 ++
+ .../resources/version2/BotV2Resource.java     |  2 +-
+ .../service/bot/impl/v2/BotV2ServiceImpl.java |  6 +++-
+ .../rest/service/version2/BotV2Service.java   |  2 +-
+ .../bot/impl/v2/BotV2ServiceImplTest.java     |  4 +--
+ .../rest/domain/entity/chat/v2/BotV2.java     |  3 ++
+ .../impl/chat/v2/BotV2DomainServiceImpl.java  |  3 ++
+ .../impl/gatewayimpl/BotV2FacadeImpl.java     |  1 +
+ .../rest/impl/model/bots/BotCopyCommand.java  |  2 ++
+ .../impl/model/bots/BotCreateCommand.java     |  2 ++
+ .../model/bots/iserver/v2/BotV2Metadata.java  |  2 ++
+ .../impl/model/object/BaseLeanJsonObject.java | 15 ++++++++++
+ .../model/object/ChangeJournalCommand.java    | 29 +++++++++++++++++++
+ 15 files changed, 72 insertions(+), 5 deletions(-)
+ create mode 100644 production/AdminRestCore/src/main/java/com/microstrategy/rest/impl/model/object/ChangeJournalCommand.java
+
+diff --git a/production/AdminRest/src/main/java/com/microstrategy/rest/model/chat/PatchOperationsDto.java b/production/AdminRest/src/main/java/com/microstrategy/rest/model/chat/PatchOperationsDto.java
+index d40102db41c..004d16e3330 100644
+--- a/production/AdminRest/src/main/java/com/microstrategy/rest/model/chat/PatchOperationsDto.java
++++ b/production/AdminRest/src/main/java/com/microstrategy/rest/model/chat/PatchOperationsDto.java
+@@ -26,6 +26,7 @@ public class PatchOperationsDto<T extends PatchOperation> {
+     @Valid
+     private List<T> operationList;
+ 
++    private String userComment;
+ 
+     /**
+      * Creates and returns a new PatchOperations object with the same operation list as this object.
+diff --git a/production/AdminRest/src/main/java/com/microstrategy/rest/model/chat/v2/create/BotCopyRequestDto.java b/production/AdminRest/src/main/java/com/microstrategy/rest/model/chat/v2/create/BotCopyRequestDto.java
+index cebdc703991..1a558767e56 100644
+--- a/production/AdminRest/src/main/java/com/microstrategy/rest/model/chat/v2/create/BotCopyRequestDto.java
++++ b/production/AdminRest/src/main/java/com/microstrategy/rest/model/chat/v2/create/BotCopyRequestDto.java
+@@ -40,6 +40,8 @@ public class BotCopyRequestDto {
+     @NotEmpty
+     private String folderId;
+ 
++    @Schema(description = "User comment.")
++    private String userComment;
+ 
+     @Schema(description = "operation for updating the Agent.")
+     @Valid
+diff --git a/production/AdminRest/src/main/java/com/microstrategy/rest/model/chat/v2/create/BotCreateRequestDto.java b/production/AdminRest/src/main/java/com/microstrategy/rest/model/chat/v2/create/BotCreateRequestDto.java
+index 1f499285b32..bda2f6fe158 100644
+--- a/production/AdminRest/src/main/java/com/microstrategy/rest/model/chat/v2/create/BotCreateRequestDto.java
++++ b/production/AdminRest/src/main/java/com/microstrategy/rest/model/chat/v2/create/BotCreateRequestDto.java
+@@ -41,4 +41,7 @@ public class BotCreateRequestDto {
+     @GUID
+     private String templateId;
+ 
++    @Schema(description = "User comment.")
++    private String userComment;
++
+ }
+diff --git a/production/AdminRest/src/main/java/com/microstrategy/rest/resources/version2/BotV2Resource.java b/production/AdminRest/src/main/java/com/microstrategy/rest/resources/version2/BotV2Resource.java
+index 199a2e5670b..b77b0021f48 100644
+--- a/production/AdminRest/src/main/java/com/microstrategy/rest/resources/version2/BotV2Resource.java
++++ b/production/AdminRest/src/main/java/com/microstrategy/rest/resources/version2/BotV2Resource.java
+@@ -418,7 +418,7 @@ public Response modifyBot(@Parameter(description = SwaggerConstants.AUTHORIZATIO
+         PatchOperations<BotPatchOperation> operations = patchOperations.getPatchOperations();
+ 
+         botV2Service.modifyBot(operations, botId, projectId,
+-                SessionInjectionHelper.getSession(requestContext), requestContext, httpRequest, conversationId);
++                SessionInjectionHelper.getSession(requestContext), requestContext, httpRequest, conversationId, patchOperations.getUserComment());
+ 
+         return Response.accepted().build();
+     }
+diff --git a/production/AdminRest/src/main/java/com/microstrategy/rest/service/bot/impl/v2/BotV2ServiceImpl.java b/production/AdminRest/src/main/java/com/microstrategy/rest/service/bot/impl/v2/BotV2ServiceImpl.java
+index c7b0bc923b7..82fd2164c12 100644
+--- a/production/AdminRest/src/main/java/com/microstrategy/rest/service/bot/impl/v2/BotV2ServiceImpl.java
++++ b/production/AdminRest/src/main/java/com/microstrategy/rest/service/bot/impl/v2/BotV2ServiceImpl.java
+@@ -242,6 +242,7 @@ public BotCreateResponseDto createBot(
+                 .name(botCreateRequestDto.getName())
+                 .projectId(projectId)
+                 .session(session)
++                .userComment(botCreateRequestDto.getUserComment())
+                 .build();
+         BotV2 botV2 = botV2DomainService.createBot(command);
+ 
+@@ -264,6 +265,7 @@ public BotCreateResponseDto copyBot(String botId, boolean isOverwrite, BotCopyRe
+                 .httpRequest(httpRequest)
+                 .getTargetId(this::getBotWithName)
+                 .deleteChatsInBot((targetBot) -> deleteChatForBot(targetBot, session))
++                .userComment(copyRequestDto.getUserComment())
+                 .build();
+ 
+         BotV2 savedBotV2 = null;
+@@ -534,10 +536,12 @@ public void modifyBot(
+             WebIServerSession session,
+             ContainerRequestContext requestContext,
+             HttpServletRequest httpRequest,
+-            String conversationId) {
++            String conversationId,
++            String userComment) {
+         BotV2 botV2 = new BotV2();
+         botV2.setId(botId);
+         botV2.setProjectId(projectId);
++        botV2.setUserComment(userComment);
+ 
+         Conversation conversation = conversationId != null
+                 ? conversationDomainService.getOrCreateConversation(conversationId, session, httpRequest, new Bot(botId, projectId))
+diff --git a/production/AdminRest/src/main/java/com/microstrategy/rest/service/version2/BotV2Service.java b/production/AdminRest/src/main/java/com/microstrategy/rest/service/version2/BotV2Service.java
+index 757527a0349..4b1e5ba203e 100644
+--- a/production/AdminRest/src/main/java/com/microstrategy/rest/service/version2/BotV2Service.java
++++ b/production/AdminRest/src/main/java/com/microstrategy/rest/service/version2/BotV2Service.java
+@@ -183,7 +183,7 @@ void modifyBot(
+             String botId,
+             String projectId,
+             WebIServerSession session, ContainerRequestContext requestContext,
+-            HttpServletRequest httpRequest, String conversationId);
++            HttpServletRequest httpRequest, String conversationId, String userComment);
+ 
+ 
+     /**
+diff --git a/production/AdminRest/src/test/java/com/microstrategy/rest/service/bot/impl/v2/BotV2ServiceImplTest.java b/production/AdminRest/src/test/java/com/microstrategy/rest/service/bot/impl/v2/BotV2ServiceImplTest.java
+index e0df044ad21..d26927d43aa 100644
+--- a/production/AdminRest/src/test/java/com/microstrategy/rest/service/bot/impl/v2/BotV2ServiceImplTest.java
++++ b/production/AdminRest/src/test/java/com/microstrategy/rest/service/bot/impl/v2/BotV2ServiceImplTest.java
+@@ -546,7 +546,7 @@ public void modifyBot() {
+                 null)).thenReturn(generateBotV2());
+         try (MockedStatic<BotContext> mockedStatic = mockStatic(BotContext.class)) {
+             mockedStatic.when(BotContext::getCurrent).thenReturn(botContext);
+-            botV2Service.modifyBot(patchOperationsDto.getPatchOperations(), "2E62D60FBC3A17F0D5432E251D0C177B", "projectId", null, null, null,null);
++            botV2Service.modifyBot(patchOperationsDto.getPatchOperations(), "2E62D60FBC3A17F0D5432E251D0C177B", "projectId", null, null, null, null, null);
+         }
+ 
+     }
+@@ -577,7 +577,7 @@ public void modifyBot_appliesAiDescriptionEnabledPatch() {
+ 
+         try (MockedStatic<BotContext> mockedStatic = mockStatic(BotContext.class)) {
+             mockedStatic.when(BotContext::getCurrent).thenReturn(botContext);
+-            botV2Service.modifyBot(patchOperationsDto.getPatchOperations(), "2E62D60FBC3A17F0D5432E251D0C177B", "projectId", null, null, null, null);
++            botV2Service.modifyBot(patchOperationsDto.getPatchOperations(), "2E62D60FBC3A17F0D5432E251D0C177B", "projectId", null, null, null, null, null);
+         }
+ 
+         ArgumentCaptor<BotV2> botCaptor = ArgumentCaptor.forClass(BotV2.class);
+diff --git a/production/AdminRestCore/src/main/java/com/microstrategy/rest/domain/entity/chat/v2/BotV2.java b/production/AdminRestCore/src/main/java/com/microstrategy/rest/domain/entity/chat/v2/BotV2.java
+index c6c8e19570b..344fc527eca 100644
+--- a/production/AdminRestCore/src/main/java/com/microstrategy/rest/domain/entity/chat/v2/BotV2.java
++++ b/production/AdminRestCore/src/main/java/com/microstrategy/rest/domain/entity/chat/v2/BotV2.java
+@@ -81,6 +81,9 @@ public class BotV2 {
+ 
+     private boolean isDashboard;
+ 
++    @JsonIgnore
++    private String userComment;
++
+     public DatasetContainer getDatasetContainer(String containerId) {
+         if (datasetContainers == null) {
+             return null;
+diff --git a/production/AdminRestCore/src/main/java/com/microstrategy/rest/domain/service/impl/chat/v2/BotV2DomainServiceImpl.java b/production/AdminRestCore/src/main/java/com/microstrategy/rest/domain/service/impl/chat/v2/BotV2DomainServiceImpl.java
+index 5f761d9edb6..9defab6e693 100644
+--- a/production/AdminRestCore/src/main/java/com/microstrategy/rest/domain/service/impl/chat/v2/BotV2DomainServiceImpl.java
++++ b/production/AdminRestCore/src/main/java/com/microstrategy/rest/domain/service/impl/chat/v2/BotV2DomainServiceImpl.java
+@@ -198,6 +198,7 @@ public BotV2 createBot(BotCreateCommand command) {
+             BotV2 updatedBot = new BotV2();
+             updatedBot.setConfig(defaultConfig);
+             sourceBotMetadata.updateWithBot(updatedBot, localeID);
++            sourceBotMetadata.setUserComment(command.getUserComment());
+ 
+             BotV2Metadata saved = botV2Facade.saveBotV2Metadata(sourceBotMetadata, session);
+             sourceBotMetadata.setVersion(saved.getVersion());
+@@ -642,6 +643,7 @@ public BotV2 copyBot(BotCopyCommand command, BotV2 savedBot) {
+         if (sourceLocaleID != localeID) {
+             sourceBotMetadata.updateLocale(localeID);
+         }
++        sourceBotMetadata.setUserComment(command.getUserComment());
+ 
+         try {
+             BotV2Metadata saved =  botV2Facade.saveBotV2Metadata(sourceBotMetadata, command.getSession());
+@@ -665,6 +667,7 @@ public BotV2 copyBot(BotCopyCommand command, BotV2 savedBot) {
+                         command.getProjectId(), targetId);
+                 sourceBotMetadata = sourceBotMetadata.copyTo(target);
+ 
++                sourceBotMetadata.setUserComment(command.getUserComment());
+                 BotV2Metadata saved  = botV2Facade.saveBotV2Metadata(sourceBotMetadata, command.getSession());
+                 sourceBotMetadata.setVersion(saved.getVersion());
+                 if (!Objects.equals(targetId, command.getId())) {
+diff --git a/production/AdminRestCore/src/main/java/com/microstrategy/rest/impl/gatewayimpl/BotV2FacadeImpl.java b/production/AdminRestCore/src/main/java/com/microstrategy/rest/impl/gatewayimpl/BotV2FacadeImpl.java
+index 74396330933..0a87d48313a 100644
+--- a/production/AdminRestCore/src/main/java/com/microstrategy/rest/impl/gatewayimpl/BotV2FacadeImpl.java
++++ b/production/AdminRestCore/src/main/java/com/microstrategy/rest/impl/gatewayimpl/BotV2FacadeImpl.java
+@@ -117,6 +117,7 @@ public void updateBot(BotV2 botV2, WebIServerSession session, WebObjectInfo botO
+         if (botV2.getName() != null && botV2Metadata.getName(localeID) == null) {
+             botV2Metadata = bulkReadObjects(session, botV2Metadata.getId(), botV2Metadata.getProjectId());
+             botV2Metadata.setName(botV2.getName(), botV2Metadata.getLocale());
++            botV2Metadata.setUserComment(botV2.getUserComment());
+             botV2Metadata = bulkWriteObjects(session, botV2Metadata);
+         }
+         botV2.setVersion(botV2Metadata.getVersion());
+diff --git a/production/AdminRestCore/src/main/java/com/microstrategy/rest/impl/model/bots/BotCopyCommand.java b/production/AdminRestCore/src/main/java/com/microstrategy/rest/impl/model/bots/BotCopyCommand.java
+index 916b9b2c7d0..181faaebca2 100644
+--- a/production/AdminRestCore/src/main/java/com/microstrategy/rest/impl/model/bots/BotCopyCommand.java
++++ b/production/AdminRestCore/src/main/java/com/microstrategy/rest/impl/model/bots/BotCopyCommand.java
+@@ -29,6 +29,8 @@ public class BotCopyCommand {
+ 
+     private String projectId;
+ 
++    private String userComment;
++
+     private WebIServerSession session;
+ 
+     private HttpServletRequest httpRequest;
+diff --git a/production/AdminRestCore/src/main/java/com/microstrategy/rest/impl/model/bots/BotCreateCommand.java b/production/AdminRestCore/src/main/java/com/microstrategy/rest/impl/model/bots/BotCreateCommand.java
+index 1282bac4a91..9812600cfe7 100644
+--- a/production/AdminRestCore/src/main/java/com/microstrategy/rest/impl/model/bots/BotCreateCommand.java
++++ b/production/AdminRestCore/src/main/java/com/microstrategy/rest/impl/model/bots/BotCreateCommand.java
+@@ -28,4 +28,6 @@ public class BotCreateCommand {
+     private String folderId;
+ 
+     private String targetBotId;
++
++    private String userComment;
+ }
+diff --git a/production/AdminRestCore/src/main/java/com/microstrategy/rest/impl/model/bots/iserver/v2/BotV2Metadata.java b/production/AdminRestCore/src/main/java/com/microstrategy/rest/impl/model/bots/iserver/v2/BotV2Metadata.java
+index ba81f184df1..f0c6ae0d583 100644
+--- a/production/AdminRestCore/src/main/java/com/microstrategy/rest/impl/model/bots/iserver/v2/BotV2Metadata.java
++++ b/production/AdminRestCore/src/main/java/com/microstrategy/rest/impl/model/bots/iserver/v2/BotV2Metadata.java
+@@ -122,6 +122,8 @@ public void updateWithBot(BotV2 botV2, Integer locale) {
+         if (botV2.isBotDescriptionNeedToModified() && StringUtils.isNotEmpty(this.getDescriptionFromConfig())) {
+             this.definition.clearDescriptionFromConfig();
+         }
++
++        setUserComment(botV2.getUserComment());
+     }
+ 
+     public static BotV2Metadata fromBot(BotV2 botV2, WebIServerSession session, int locale) {
+diff --git a/production/AdminRestCore/src/main/java/com/microstrategy/rest/impl/model/object/BaseLeanJsonObject.java b/production/AdminRestCore/src/main/java/com/microstrategy/rest/impl/model/object/BaseLeanJsonObject.java
+index 053997b9226..72c866884dd 100644
+--- a/production/AdminRestCore/src/main/java/com/microstrategy/rest/impl/model/object/BaseLeanJsonObject.java
++++ b/production/AdminRestCore/src/main/java/com/microstrategy/rest/impl/model/object/BaseLeanJsonObject.java
+@@ -28,6 +28,8 @@
+ import org.apache.commons.collections.CollectionUtils;
+ import org.jetbrains.annotations.Nullable;
+ 
++import com.microstrategy.utils.StringUtils;
++
+ import java.util.ArrayList;
+ import java.util.Date;
+ import java.util.List;
+@@ -104,6 +106,19 @@ public class BaseLeanJsonObject extends WithAnyJsonProperties {
+     @JsonProperty("nmdt")
+     protected String updatedAt;
+ 
++    @JsonProperty("cjcmd")
++    @Schema(description = "Change journal command")
++    protected ChangeJournalCommand changeJournalCommand;
++
++    public void setUserComment(String userComment) {
++        if (StringUtils.isNotEmpty(userComment)) {
++            ChangeJournalCommand cmd = new ChangeJournalCommand();
++            cmd.setComments(new String[]{userComment});
++            this.changeJournalCommand = cmd;
++        }
++    }
++
++
+     @JsonIgnore
+     public String getName(Integer locale) {
+         if (CollectionUtils.isEmpty(localNames)) {
+diff --git a/production/AdminRestCore/src/main/java/com/microstrategy/rest/impl/model/object/ChangeJournalCommand.java b/production/AdminRestCore/src/main/java/com/microstrategy/rest/impl/model/object/ChangeJournalCommand.java
+new file mode 100644
+index 00000000000..b628f92073c
+--- /dev/null
++++ b/production/AdminRestCore/src/main/java/com/microstrategy/rest/impl/model/object/ChangeJournalCommand.java
+@@ -0,0 +1,29 @@
++package com.microstrategy.rest.impl.model.object;
++
++import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
++import com.fasterxml.jackson.annotation.JsonProperty;
++import io.swagger.v3.oas.annotations.media.Schema;
++import lombok.AllArgsConstructor;
++import lombok.Builder;
++import lombok.Getter;
++import lombok.NoArgsConstructor;
++import lombok.Setter;
++
++/**
++ * Change Journal Command model containing metadata about comments.
++ */
++@Setter
++@Getter
++@Schema(description = "Change Journal Command")
++@JsonIgnoreProperties(ignoreUnknown = true)
++@AllArgsConstructor
++@NoArgsConstructor
++@Builder
++public class ChangeJournalCommand {
++
++    @JsonProperty("cmms")
++    @Schema(description = "Array of comments")
++    private String[] comments;
++}
++
++

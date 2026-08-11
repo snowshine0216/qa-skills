@@ -1,0 +1,233 @@
+{
+  "article": {
+    "available_at": "2026-08-03T14:18:44.711Z",
+    "body_path": "sources/cqt-feature-qa/pages/6534529248/versions/2/page.md",
+    "body_preview": "| | |\n| --- | --- |\n| **Release** | 26.08 |\n| **QA Owner** | |\n| **SE Design / SE owner** | |\n| **Design** | BCED-5432: Allow authors to enter Change Journal comments before saving changes for Dashboard and Report |\n| **Code Change** | |\n\n# QA Plan\n\n📎 [qa_plan_final.xmind](attachments/qa_plan_final.xmind)\n\nP1 cases are covered by the Product team as it's highly related to code change, P2/P3 cases are covered by the QA team\n\n---\n\n# QA Summary\n\nThis feature aims to expose one dialog to allow the authors to add a Change Journal after changing the objects in Library. By default, this dialog will NOT show but the administrator can turn on/off in the application's settings. At the same time, it will also combine with the workflow from\n\n## Code changes\n\nThe code change mainly happens to **Library**:\n\n- **New reusable dialog in mojojs** — `mstrmojo.UserCommentDialog` (`mojojs/production/code/mojo/js/source/UserCommentDialog.js`, an `mstrmojo.Editor` subclass) with info icon, 5-row textarea, \"Don't show it again\" checkbox, OK/Cancel, and `onSave(comment, disableUserComments)` / `onClose()` callbacks. A `requireUserComment` mode (PR #9771 ) keeps OK disabled until the textarea has non-whitespace content (hiding the dismissal checkbox), and that PR also switched `isUserCommentsEnabled`/`disableUserComments` from direct `mstrApp.appSettings` access to `$FUNC.safeCall` for null-safety. New string IDs 29810/29811/29812.\n- **Wiring into Save and SaveAs for both Reports and Dashboards** — `DocToolbarActions` and `ReportSave.js` open the dialog before `saveFn`, with `ReportSave` using a Promise so the save proceeds on OK and aborts on close, then calling `setChangeJournalEnabled(true)` + `setChangeJournalComment(comment)`. For SaveAs, `SaveAsEditor` gains a `userCommentGroup` VBox (label + 3-row textarea) between the option checkboxes and the button box, gated on `allowUserComment` with a `withUserComment` CSS class repositioning the folder-create button; `ReportSaveAs.js` and `Doc",
+    "compatibility_tags": [
+      "plane:client",
+      "plane:server",
+      "surface:library-web",
+      "surface:workstation-native",
+      "backend:intelligence-server",
+      "backend:web-server",
+      "object:application",
+      "object:bot",
+      "object:dashboard",
+      "object:document",
+      "object:dossier",
+      "object:report",
+      "quality:accessibility",
+      "quality:compatibility",
+      "quality:e2e",
+      "quality:performance",
+      "quality:security",
+      "quality:stability",
+      "quality:upgrade",
+      "artifact:confluence-page",
+      "artifact:qa-plan",
+      "artifact:xmind",
+      "artifact:xmindmark"
+    ],
+    "facets": {
+      "backend_components": [
+        "intelligence-server",
+        "web-server"
+      ],
+      "client_surfaces": [
+        "library-web",
+        "workstation-native"
+      ],
+      "execution_planes": [
+        "client",
+        "server"
+      ],
+      "product_objects": [
+        "application",
+        "bot",
+        "dashboard",
+        "document",
+        "dossier",
+        "report"
+      ],
+      "quality_dimensions": [
+        "accessibility",
+        "compatibility",
+        "e2e",
+        "performance",
+        "security",
+        "stability",
+        "upgrade"
+      ],
+      "source_artifact_kinds": [
+        "confluence-page",
+        "qa-plan",
+        "xmind",
+        "xmindmark"
+      ]
+    },
+    "slug": "bced-5432-change-journel",
+    "status": "staging",
+    "title": "BCED-5432 Change Journel",
+    "type": "domain"
+  },
+  "classification": {
+    "class": "feature-qa-plan",
+    "evidence": [
+      "attachment:xmind-usable"
+    ]
+  },
+  "disposition": {
+    "kind": "new",
+    "reason": "no live lineage, facet, or content match"
+  },
+  "facet_evidence": [
+    {
+      "end": 227,
+      "field": "product_objects",
+      "start": 218,
+      "text": "Dashboard",
+      "value": "dashboard"
+    },
+    {
+      "end": 238,
+      "field": "product_objects",
+      "start": 232,
+      "text": "Report",
+      "value": "report"
+    },
+    {
+      "end": 690,
+      "field": "product_objects",
+      "start": 679,
+      "text": "application",
+      "value": "application"
+    },
+    {
+      "end": 2382,
+      "field": "product_objects",
+      "start": 2375,
+      "text": "dossier",
+      "value": "dossier"
+    },
+    {
+      "end": 2730,
+      "field": "backend_components",
+      "start": 2723,
+      "text": "IServer",
+      "value": "intelligence-server"
+    },
+    {
+      "end": 2730,
+      "field": "execution_planes",
+      "start": 2723,
+      "text": "IServer",
+      "value": "server"
+    },
+    {
+      "end": 3047,
+      "field": "quality_dimensions",
+      "start": 3037,
+      "text": "End-to-End",
+      "value": "e2e"
+    },
+    {
+      "end": 3252,
+      "field": "product_objects",
+      "start": 3244,
+      "text": "Document",
+      "value": "document"
+    },
+    {
+      "end": 3259,
+      "field": "product_objects",
+      "start": 3256,
+      "text": "Bot",
+      "value": "bot"
+    },
+    {
+      "end": 3705,
+      "field": "client_surfaces",
+      "start": 3694,
+      "text": "Library Web",
+      "value": "library-web"
+    },
+    {
+      "end": 3705,
+      "field": "execution_planes",
+      "start": 3694,
+      "text": "Library Web",
+      "value": "client"
+    },
+    {
+      "end": 3823,
+      "field": "client_surfaces",
+      "start": 3812,
+      "text": "Workstation",
+      "value": "workstation-native"
+    },
+    {
+      "end": 3960,
+      "field": "quality_dimensions",
+      "start": 3947,
+      "text": "Accessibility",
+      "value": "accessibility"
+    },
+    {
+      "end": 3976,
+      "field": "quality_dimensions",
+      "start": 3968,
+      "text": "Security",
+      "value": "security"
+    },
+    {
+      "end": 4027,
+      "field": "quality_dimensions",
+      "start": 4016,
+      "text": "Performance",
+      "value": "performance"
+    },
+    {
+      "end": 4122,
+      "field": "quality_dimensions",
+      "start": 4113,
+      "text": "Stability",
+      "value": "stability"
+    },
+    {
+      "end": 4179,
+      "field": "quality_dimensions",
+      "start": 4172,
+      "text": "Upgrade",
+      "value": "upgrade"
+    },
+    {
+      "end": 4197,
+      "field": "quality_dimensions",
+      "start": 4184,
+      "text": "Compatibility",
+      "value": "compatibility"
+    },
+    {
+      "end": 4481,
+      "field": "backend_components",
+      "start": 4471,
+      "text": "Web Server",
+      "value": "web-server"
+    }
+  ],
+  "knowledge_disposition": "staged",
+  "proposal_digest": "sha256:601e508b809e39be9932844a42f4734b3d571b62b8557641cdedfd2ccba5ff13",
+  "proposal_id": "proposal:601e508b809e39be9932844a42f4734b3d571b62b8557641cdedfd2ccba5ff13",
+  "schema_version": 1,
+  "semantic_digest": "sha256:48cd2bd46d486f03de5600dd58fe629a9a21b6df6c8254c6c3218990c327740c",
+  "source": {
+    "artifact_id": "cqt-feature-qa:page:6534529248@v2",
+    "body_path": "sources/cqt-feature-qa/pages/6534529248/versions/2/page.md",
+    "body_sha256": "15e1280f6305bc5247cb717699d3d3de008e0c165ef752f3a502ffacfed370bb",
+    "page_id": "6534529248",
+    "title": "BCED-5432 Change Journel",
+    "version": 2
+  },
+  "source_snapshot": "sha256:9afa3c0dbf96f1da4f0894c76cebe711749d69a1d21482de0cd628470b66cf8f",
+  "unmapped_mentions": []
+}

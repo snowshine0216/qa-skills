@@ -35,7 +35,8 @@
     "ratchet:qbt:close": "node test-support/qpo-ratchet/cli.mjs --scope qbt --close-batch",
     "hooks:install": "bash .githooks/install.sh",
     "ratchet:trace": "node test-support/trace-ratchet/cli.mjs",
-    "eval:self-citation": "node lib/eval-harness/run-eval.mjs --adapter retrieval-self-citation"
+    "eval:self-citation": "node lib/eval-harness/run-eval.mjs --adapter retrieval-self-citation",
+    "eval:plan-quality": "node skills/qa-plan-orchestrator/benchmarks/plan-quality/run-campaign.mjs"
   },
   "dependencies": {
     "@larksuiteoapi/node-sdk": "^1.40.0",

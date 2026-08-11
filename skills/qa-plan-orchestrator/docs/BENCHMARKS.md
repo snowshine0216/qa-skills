@@ -24,6 +24,7 @@ Run deterministic suites, then `npm run check:fixtures`, then run `SUBAGENT_RUNT
 | `execution-contract-shadow` | GREEN · current | all gates passed |
 | `feature-decision` | GREEN · current | 37 cases passed |
 | `phase2_5-integration` | GREEN · current | 21/21 scenarios passed |
+| `plan-quality` | GREEN · approval pending | frozen-evidence operator contract and campaign harness are ready; no measured campaign result is recorded here |
 | `qa-plan-v2` | INCOMPLETE | threshold calibration/canonical phase packs unfinished; fixture STALE and authentication BLOCKED remain subordinate evidence |
 | `sibling-retrieval` | GREEN · current | frozen corpus passed |
 
@@ -164,6 +165,48 @@ Purpose: exercise capability evidence end to end over 21 canned scenarios. Produ
 | blocker_or_next_action | Re-run after scenario, capability-lane, or map-contract changes. |
 
 Latest result: 21/21 scenarios passed. Caveat: a printed capability-fetch failure was an exercised negative path, not a suite failure.
+
+## plan-quality
+
+Purpose: run a hash-bound QPO plan-quality backtest without exposing answer
+material to the generator. Production coverage: campaign input lock, frozen
+GitHub eligibility, generator workspace firewall, QPO receipt binding, exact
+checks, reconciliation, and report assembly. Dependency class: frozen evidence
+plus an approved campaign operator. Usage: `npm run eval:plan-quality --
+<command> --campaign golden-backtest-v1`; start with `prepare`, then `verify
+--inputs-only`. Exit semantics: invalid inputs or receipts fail closed, and an
+unscored row is excluded from score denominators. Freshness rule: rerun input
+locking after a campaign configuration or frozen source change.
+
+| Evidence field | Value |
+| --- | --- |
+| command | `npm run eval:plan-quality -- <command> --campaign golden-backtest-v1` |
+| prerequisite_check | approved campaign configuration and committed frozen inputs; no live retrieval |
+| started_at | `not_run` |
+| finished_at | `not_run` |
+| timezone | Asia/Shanghai |
+| exit_code | `not_run` |
+| revision | `not_run` |
+| worktree_state | clean; status_sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855 |
+| input_tree_sha256 | `not_run` |
+| report_path | `not_run` |
+| report_sha256 | `not_run` |
+| freshness_check | campaign harness and operator instructions reviewed; a measured result is not yet recorded |
+| status | `GREEN · approval pending` |
+| blocker_or_next_action | Obtain the required review approval, then run the frozen campaign without live inputs. |
+
+Latest result: no measured campaign run is recorded in this manual. Caveat:
+`GREEN · approval pending` confirms the reviewed operating contract, not a
+score or stage closure. See the [plan-quality README](../benchmarks/plan-quality/README.md)
+for recovery and firewall details.
+
+The plan-quality process is a six-command recovery contract: `prepare`, `verify
+--inputs-only`, `run`, same-identity `resume`, `evaluate`, then `report`.
+`prepare` prints only durable capture relay manifests. A paused or halted QPO
+attempt resumes only with its operator decision receipt; `DISPATCH_UNCERTAIN`
+requires owner/lease recovery rather than redispatch. QPO binds attempt-local
+inputs at `qpo_bound`; evaluation is exact-before-semantic; reports retain
+invalid and unscored rows while scoring only canonical eligible attempts.
 
 ## qa-plan-v2
 

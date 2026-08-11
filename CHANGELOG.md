@@ -1,3 +1,43 @@
+## [0.16.44.1] - 2026-08-11
+
+### Added
+
+- **Reusable frozen-evidence preparation.** Added a case-scoped, authorization-bound preparation command for collecting the full Stage 4 evidence contract from pinned Jira, design, Figma, feature-parity, wiki, cross-functional, and research inputs.
+
+### Changed
+
+- **Durable campaign evidence.** Mutable capture work now stays under the primary checkout's gitignored output tree, while the complete sanitized corpus and portable hash lock are committed for clean-checkout QPO consumption and human review.
+- **Authenticated Figma routing.** Evidence capture now prefers the signed-in Codex browser, then signed-in Chrome, before persistent Playwright fallback.
+
+### Fixed
+
+- **Fail-closed Stage 4 publication.** Corpus publication rejects malformed feature decisions, machine-local coordinates, symlink/path escapes, unaccounted bytes, secret-bearing projections, and generator-visible internal defect evidence.
+
+## [0.16.44.0] - 2026-08-11
+
+### Added
+
+- **Frozen-evidence QPO execution.** Added hash-locked evidence manifests,
+  fail-closed provider adapters, cutoff-aware GitHub eligibility, isolated
+  generator workspaces, durable campaign state, exact evaluation, semantic
+  archives, recovery receipts, and the three-case Golden backtest harness.
+- **Frozen campaign capture.** Added parent-attested Jira, GitHub, Confluence,
+  Figma, knowledge, capability, and research capture contracts with native QPO
+  projections and defect/mixed-key quarantine.
+
+### Changed
+
+- **Backtest model policy.** Phase 4a, Phase 4b, and iterative Phase 5
+  refactoring use Terra medium while review and final quality refactoring remain
+  on Sol high, with mirrored and generated agent profiles kept in sync.
+
+### Docs
+
+- **Durable recovery plan.** Recorded the archive-cleanup evidence loss and the
+  approved direction: all mutable campaign output belongs under the main
+  worktree's `output/`, while sanitized frozen evidence becomes a portable,
+  Git-tracked benchmark corpus verified from an immutable commit.
+
 ## [0.16.43.1] - 2026-08-10
 
 ### Fixed
@@ -4446,3 +4486,18 @@ same fix lifts coverage across the suite going forward.
 ### Security
 
 - **Manual gate closure fails closed.** Optional-only requirements, fabricated template identifiers, self-attested redaction proofs, mismatched artifact kinds, and unresolved evidence references cannot produce a passing closure.
+## [0.16.43.0] - 2026-08-10
+
+### Added
+
+- **Frozen-evidence plan-quality campaign.** Added deterministic `prepare`, `verify`, `run`, `resume`, `evaluate`, and `report` workflows with attempt-qualified identities, immutable input materialization, exact-before-semantic evaluation, and canonical report eligibility.
+- **Production recovery gates.** Added no-live boundary probes and controlled process-interruption coverage for workspace preparation, operator authorization, binding, disposal, relay ownership, and retry recovery.
+
+### Changed
+
+- **Durable campaign trust boundaries.** Campaign journals, projections, workspaces, bindings, relay claims, semantic archives, and materialization receipts now carry synchronized same-attempt provenance and fail closed on drift, partial publication, or unsafe filesystem aliases.
+
+### Fixed
+
+- **Materialization-to-QPO provenance.** Derived manifests now include the issued materialization receipt digest, producing the complete frozen-runtime tuple required by binding and Phase 0 validation.
+- **Crash-safe ownership and retry.** Owner reclamation, authorized resume, workspace orphan adoption, and relay retry ordinals preserve live successors and exact durable identities across interruption windows.

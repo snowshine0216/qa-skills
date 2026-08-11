@@ -1,0 +1,148 @@
+{
+  "feature_id": "BCVE-6124",
+  "primary_feature_id": "BCVE-6124",
+  "seed_confluence_url": "https://example.invalid/design/BCVE-6124",
+  "seed_figma_url": null,
+  "provided_figma_frames_manifest": null,
+  "provisional": [],
+  "feature_summary": null,
+  "confluence_page_title": null,
+  "supporting_issue_keys": [],
+  "supporting_issue_policy": "context_only_no_defect_analysis",
+  "deep_research_policy": "tavily_first_confluence_second",
+  "deep_research_topics": [],
+  "supporting_summary_required": false,
+  "request_fulfillment_required": true,
+  "request_requirements": [
+    {
+      "requirement_id": "req-read-primary-confluence",
+      "kind": "read_material",
+      "user_text": "read the primary Confluence page https://example.invalid/design/BCVE-6124",
+      "required_phase": "phase1",
+      "required_artifacts": [
+        "context/confluence_design_BCVE-6124.md"
+      ],
+      "success_predicate": "primary confluence evidence exists",
+      "blocking_on_missing": true
+    }
+  ],
+  "request_materials": [
+    {
+      "material_id": "material-feature-BCVE-6124",
+      "material_type": "feature_id",
+      "source_value": "BCVE-6124",
+      "role": "primary_feature",
+      "must_read": true,
+      "must_summarize": false
+    },
+    {
+      "material_id": "material-confluence-BCVE-6124",
+      "material_type": "confluence_url",
+      "source_value": "https://example.invalid/design/BCVE-6124",
+      "role": "primary_design_doc",
+      "must_read": true,
+      "must_summarize": false
+    }
+  ],
+  "request_commands": [
+    {
+      "command_id": "cmd-research-tool-order",
+      "policy_type": "tool_order",
+      "command_text": "use tavily-search before confluence for deep research",
+      "enforced_by_phase": "phase3",
+      "failure_message": "Deep research must execute tavily-search before any confluence fallback."
+    },
+    {
+      "command_id": "cmd-support-mode-guardrail",
+      "policy_type": "mode_guardrail",
+      "command_text": "keep supporting issues in context_only_no_defect_analysis mode",
+      "enforced_by_phase": "phase0",
+      "failure_message": "Supporting issues are context evidence only and must not enter defect-analysis mode."
+    },
+    {
+      "command_id": "cmd-support-relation-expansion",
+      "policy_type": "relation_expansion",
+      "command_text": "expand parent plus linked inward and linked outward support-issue relations",
+      "enforced_by_phase": "phase1",
+      "failure_message": "Supporting issue digestion must include parent chain and linked relations."
+    }
+  ],
+  "run_key": "fixture-run",
+  "overall_status": "completed",
+  "current_phase": "phase_7_finalization",
+  "report_state": "CONTEXT_ONLY",
+  "selected_mode": null,
+  "requested_source_families": [
+    "jira",
+    "confluence",
+    "github"
+  ],
+  "completed_source_families": [],
+  "has_supporting_artifacts": false,
+  "spawn_plan": [],
+  "artifacts": {},
+  "latest_draft_version": null,
+  "latest_draft_path": "/fixture-root/run/drafts/qa_plan_phase6_r1.md",
+  "latest_draft_phase": "phase6",
+  "latest_review_version": null,
+  "latest_validation_version": null,
+  "phase4a_round": 1,
+  "phase4b_round": 1,
+  "phase5a_round": 1,
+  "phase5b_round": 1,
+  "phase6_round": 1,
+  "phase4a_disk_round": 1,
+  "phase4b_disk_round": 1,
+  "phase5a_disk_round": 1,
+  "phase5b_disk_round": 1,
+  "phase6_disk_round": 1,
+  "phase1_attempts": 1,
+  "phase3_attempts": 0,
+  "phase4a_attempts": 0,
+  "phase4b_attempts": 0,
+  "phase5a_attempts": 0,
+  "phase5b_attempts": 0,
+  "phase6_attempts": 0,
+  "return_to_phase": null,
+  "rerun_active_for_phase": "",
+  "created_at": "2026-08-08T12:00:00.000Z",
+  "updated_at": "2026-08-08T12:00:00.000Z",
+  "phase4c_disk_round": 1,
+  "frozen_evidence": {
+    "manifest_path": "/fixture-root/frozen-evidence-manifest.json",
+    "manifest_digest": "cfed5d0b3fd8b95892de2c1aecf990fa2bf5bb95bfe233c34e8562777917042f",
+    "runtime_digest": "0f495ff3fc124a97297610fd203a3fb521085efb43d0423fe19b0d208c122a3c",
+    "lane": "fixture_only",
+    "trial": 2
+  },
+  "feature_classification": "non_user_facing",
+  "design_ingestion_skipped": false,
+  "wiki_knowledge_artifact_written": true,
+  "phase2_5_sibling_feedback_pending": false,
+  "feature_type": "net-new",
+  "legacy_reference": null,
+  "capability_applicability": "not-applicable",
+  "priority_budget": {
+    "budget": 6,
+    "formula": "f = ledgerRows + spineDimensionValues (placeholder, §8.1)",
+    "count_at_phase3": 6
+  },
+  "drafting_mode": "legacy",
+  "phase4c_attempts": 1,
+  "compress_groups": [],
+  "priority_budget_diagnostic": {
+    "candidate_count": 7,
+    "compressed_count": 7,
+    "band": "warn",
+    "budget": 6,
+    "formula": "f = ledgerRows + spineDimensionValues (placeholder, §8.1)",
+    "computed_at": "2026-08-08T12:00:00.000Z"
+  },
+  "phase4c_round": 1,
+  "phase4_5_round": 1,
+  "phase4_5_material_outputs_written": true,
+  "phase5a_review_seed_enabled": false,
+  "phase5a_preservation_audit_written": false,
+  "phase5b_preservation_audit_written": false,
+  "phase6_preservation_audit_written": false
+}

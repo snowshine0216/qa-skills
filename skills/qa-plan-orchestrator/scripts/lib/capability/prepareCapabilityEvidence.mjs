@@ -19,6 +19,8 @@ import { ensureCapabilityEvidence, resolvedCapabilityMatrixState } from './ensur
 import { renderCapabilityDraftPrompt, describeCapabilityFetchFailure } from './capabilityDraftPromptRenderer.mjs'
 import { resolveCapabilityFetchExecFile, resolveCapabilityFetchConfluenceConfig } from './capabilityFetchEnvPolicy.mjs'
 import { makeConfluenceSummarizer } from './capabilityConfluenceSummarizer.mjs'
+import { readFrozenRuntime } from '../frozenEvidence/runtime.mjs'
+import { requireFrozenFamily } from '../frozenEvidence/phaseAdapters.mjs'
 
 // Pure-ish: flatten a fully self-consistent decisionContext (from
 // resolvedCapabilityMatrixState, or the pre-existing one when the lane is not
@@ -71,9 +73,22 @@ export async function dispatchCapabilityDraftResolver({ decisionContext, runDir,
 // evidence BEFORE the spine resolver runs. Only meaningful when the decided
 // lane is `required` — `not-applicable` passes the pre-existing
 // decisionContext fields through untouched.
-export async function prepareCapabilityEvidence({ decisionContext, runDir, featureId, env }) {
+export async function prepareCapabilityEvidence({ decisionContext, runDir, featureId, env, frozenProvider = null, readRuntime = readFrozenRuntime }) {
   if (decisionContext.decision.capability_applicability !== 'required') {
     return flattenEvidenceState(decisionContext)
+  }
+  const runtime = await readRuntime({ runDir })
+  if (runtime) {
+    const frozen = frozenProvider
+      ? await frozenProvider({ decisionContext, runDir, featureId, runtime })
+      : frozenCapabilitySelection({ decisionContext, runDir, runtime })
+    if (!isFrozenCapabilitySelection(frozen)) {
+      throw new Error('FROZEN_EVIDENCE_GAP: capability has no valid frozen selection')
+    }
+    return flattenEvidenceState({
+      ...decisionContext,
+      capabilityMatrixPaths: [...(frozen.capabilityMatrixPaths || [])],
+    }, frozen.pendingReview || null)
   }
   // This is the entry-point edge, so the two live-fetch dependencies are
   // resolved HERE and passed down as data: the subprocess handle and the
@@ -99,4 +114,16 @@ export async function prepareCapabilityEvidence({ decisionContext, runDir, featu
   }
   logCapabilityEvidenceStage(ensured)
   return flattenEvidenceState(resolvedCapabilityMatrixState(ensured).decisionContext, ensured.pendingReview)
+}
+
+function isFrozenCapabilitySelection(selection) {
+  return Boolean(selection)
+    && Array.isArray(selection.capabilityMatrixPaths)
+    && selection.capabilityMatrixPaths.length > 0
+    && selection.capabilityMatrixPaths.every((path) => typeof path === 'string' && path.trim().length > 0)
+}
+
+function frozenCapabilitySelection({ runDir, runtime }) {
+  const inventory = requireFrozenFamily({ runDir, runtime, family: 'capability' })
+  return { capabilityMatrixPaths: inventory.targetPaths.filter(path => /\/capability_matrix_[^/]+\.md$/.test(path)), pendingReview: null }
 }

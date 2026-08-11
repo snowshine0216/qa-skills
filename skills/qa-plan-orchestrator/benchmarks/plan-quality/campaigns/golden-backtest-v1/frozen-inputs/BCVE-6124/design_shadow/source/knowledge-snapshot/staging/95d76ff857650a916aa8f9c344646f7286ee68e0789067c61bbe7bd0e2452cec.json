@@ -1,0 +1,223 @@
+{
+  "article": {
+    "available_at": "2026-08-03T14:18:44.711Z",
+    "body_path": "sources/cqt-feature-qa/pages/6458900620/versions/3/page.md",
+    "body_preview": "| Field | Details |\n| --- | --- |\n| **Feature** | BCED-1804 Provide consistent experience when users switch between dashboard consumption and editor in Library |\n| **QA Owner** | Xuejie Zhang |\n| **Design Doc** | |\n| **UX Design** | |\n\n# 🖊️ QA Plan\n\nServer QA Plan https://microstrategy.atlassian.net/wiki/spaces/CQT/pages/6458900620/BCED-1804+Provide+consistent+experience+when+users+switch+between+dashboard+consumption+and+editor+in+Library#%F0%9F%96%8A%EF%B8%8F-QA-Plan\n\nFrontEnd QA Plan\n\n📎 [Frontend_Seamless Switch Between Dashboard Consumption and Editor QA Plan.xmind](attachments/Frontend_Seamless Switch Between Dashboard Consumption and Editor QA Plan.xmind)\n\nE2E QA Plan\n\n📎 [E2E_Feature QA Plan — BCED-1804.xmind](attachments/E2E_Feature QA Plan — BCED-1804.xmind)\n\n---\n\n## Test Cases\n\nEnd-to-end test cases cover the primary authoring and consumption journeys for the feature:\n\n- **Seamless Edit (Consumption to Authoring)**: Validates that when switching from Library consumption to the editor, all states (Filter Selections, Sort Order, Prompt Answers, TOC state) are preserved without data re-execution.\n- **Save and View (Authoring to Consumption)**: Validates that after saving changes in the editor, returning to consumption mode reuses the existing dossier instance and maintains the user's session state.\n- **Regression & Edge Cases**: Includes validation for multi-page dashboards, global legend controls, and behavior when the dashboard is still loading or in \"Pause Mode.\"\n\n## QA Summary\n\n**Test Status**: Pass.\n\nThis feature has been validated against the intended user journeys and expected rendering behavior. The enhancement meets release quality expectations for supported scenarios, significantly improving performance and experience consistency during mode switching.\n\nAll 19 defects identified during QA are resolved. No P0/Critical or blocking issues remain for 26.08 delivery.\n\n**Open Defects**: No open defects. All 19 defects identified in this QA cycle are in ",
+    "compatibility_tags": [
+      "plane:client",
+      "plane:server",
+      "surface:library-web",
+      "surface:workstation-native",
+      "object:attribute",
+      "object:dashboard",
+      "object:dossier",
+      "object:filter",
+      "object:prompt",
+      "quality:accessibility",
+      "quality:compatibility",
+      "quality:e2e",
+      "quality:functional",
+      "quality:performance",
+      "quality:regression",
+      "quality:security",
+      "quality:stability",
+      "quality:upgrade",
+      "artifact:confluence-page",
+      "artifact:qa-plan",
+      "artifact:xmind",
+      "artifact:xmindmark"
+    ],
+    "facets": {
+      "backend_components": [],
+      "client_surfaces": [
+        "library-web",
+        "workstation-native"
+      ],
+      "execution_planes": [
+        "client",
+        "server"
+      ],
+      "product_objects": [
+        "attribute",
+        "dashboard",
+        "dossier",
+        "filter",
+        "prompt"
+      ],
+      "quality_dimensions": [
+        "accessibility",
+        "compatibility",
+        "e2e",
+        "functional",
+        "performance",
+        "regression",
+        "security",
+        "stability",
+        "upgrade"
+      ],
+      "source_artifact_kinds": [
+        "confluence-page",
+        "qa-plan",
+        "xmind",
+        "xmindmark"
+      ]
+    },
+    "slug": "bced-1804-provide-consistent-experience-when-users-switch-between-dashboard-consumption-and-editor-in-library",
+    "status": "staging",
+    "title": "BCED-1804 Provide consistent experience when users switch between dashboard consumption and editor in Library",
+    "type": "domain"
+  },
+  "classification": {
+    "class": "feature-qa-plan",
+    "evidence": [
+      "attachment:xmind-usable"
+    ]
+  },
+  "disposition": {
+    "kind": "new",
+    "reason": "no live lineage, facet, or content match"
+  },
+  "facet_evidence": [
+    {
+      "end": 75,
+      "field": "product_objects",
+      "start": 66,
+      "text": "dashboard",
+      "value": "dashboard"
+    },
+    {
+      "end": 367,
+      "field": "execution_planes",
+      "start": 361,
+      "text": "Server",
+      "value": "server"
+    },
+    {
+      "end": 921,
+      "field": "quality_dimensions",
+      "start": 911,
+      "text": "End-to-end",
+      "value": "e2e"
+    },
+    {
+      "end": 1140,
+      "field": "product_objects",
+      "start": 1134,
+      "text": "Filter",
+      "value": "filter"
+    },
+    {
+      "end": 1171,
+      "field": "product_objects",
+      "start": 1165,
+      "text": "Prompt",
+      "value": "prompt"
+    },
+    {
+      "end": 1389,
+      "field": "product_objects",
+      "start": 1382,
+      "text": "dossier",
+      "value": "dossier"
+    },
+    {
+      "end": 1453,
+      "field": "quality_dimensions",
+      "start": 1443,
+      "text": "Regression",
+      "value": "regression"
+    },
+    {
+      "end": 1861,
+      "field": "quality_dimensions",
+      "start": 1850,
+      "text": "performance",
+      "value": "performance"
+    },
+    {
+      "end": 2718,
+      "field": "product_objects",
+      "start": 2709,
+      "text": "attribute",
+      "value": "attribute"
+    },
+    {
+      "end": 3854,
+      "field": "quality_dimensions",
+      "start": 3847,
+      "text": "Upgrade",
+      "value": "upgrade"
+    },
+    {
+      "end": 3870,
+      "field": "quality_dimensions",
+      "start": 3857,
+      "text": "Compatibility",
+      "value": "compatibility"
+    },
+    {
+      "end": 3954,
+      "field": "quality_dimensions",
+      "start": 3944,
+      "text": "functional",
+      "value": "functional"
+    },
+    {
+      "end": 4110,
+      "field": "quality_dimensions",
+      "start": 4101,
+      "text": "Stability",
+      "value": "stability"
+    },
+    {
+      "end": 4128,
+      "field": "quality_dimensions",
+      "start": 4120,
+      "text": "Security",
+      "value": "security"
+    },
+    {
+      "end": 4151,
+      "field": "quality_dimensions",
+      "start": 4138,
+      "text": "Accessibility",
+      "value": "accessibility"
+    },
+    {
+      "end": 4848,
+      "field": "client_surfaces",
+      "start": 4837,
+      "text": "Library Web",
+      "value": "library-web"
+    },
+    {
+      "end": 4848,
+      "field": "execution_planes",
+      "start": 4837,
+      "text": "Library Web",
+      "value": "client"
+    },
+    {
+      "end": 4863,
+      "field": "client_surfaces",
+      "start": 4852,
+      "text": "Workstation",
+      "value": "workstation-native"
+    }
+  ],
+  "knowledge_disposition": "staged",
+  "proposal_digest": "sha256:95d76ff857650a916aa8f9c344646f7286ee68e0789067c61bbe7bd0e2452cec",
+  "proposal_id": "proposal:95d76ff857650a916aa8f9c344646f7286ee68e0789067c61bbe7bd0e2452cec",
+  "schema_version": 1,
+  "semantic_digest": "sha256:35cd6f05110d35ab96c93cbe5a5195e85177a20c920f137da5b4d8770d070ef9",
+  "source": {
+    "artifact_id": "cqt-feature-qa:page:6458900620@v3",
+    "body_path": "sources/cqt-feature-qa/pages/6458900620/versions/3/page.md",
+    "body_sha256": "31e9b4d31e2463ab3ba140b4aa5c2ddc2379c40b2cacae6bb87bedf91eaf503f",
+    "page_id": "6458900620",
+    "title": "BCED-1804 Provide consistent experience when users switch between dashboard consumption and editor in Library",
+    "version": 3
+  },
+  "source_snapshot": "sha256:9afa3c0dbf96f1da4f0894c76cebe711749d69a1d21482de0cd628470b66cf8f",
+  "unmapped_mentions": []
+}

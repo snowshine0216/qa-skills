@@ -72,11 +72,15 @@ describe('a stamped backtest run cuts the key set and both prompts', () => {
     runDir = seedRunDir()
     // The network boundary, and only that: the classification, the key
     // filtering and the prompt text are all real code under test.
-    vi.stubGlobal('fetch', async () => ({
+    vi.stubGlobal('fetch', async (url) => String(url).includes('/comment') ? ({
+      ok: true,
+      status: 200,
+      json: async () => ({ startAt: 0, total: 0, comments: [] }),
+    }) : ({
       ok: true,
       status: 200,
       json: async () => ({
-        total: 8,
+        isLast: true,
         issues: [
           { key: 'BCIN-8194', fields: { issuetype: { name: 'Feature' }, created: '2026-05-07T05:50:08.986-0400' } },
           { key: 'BCIN-7815', fields: { issuetype: { name: 'Story' }, created: '2026-03-25T10:29:32.682-0400' } },

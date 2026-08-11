@@ -8,6 +8,7 @@ import {
   resolvePhaseOutputFile,
 } from './phasePaths.mjs'
 import { buildSingleRequest, prependRoundFeedback, getNormalizedTaskText } from './phaseTaskPrompt.mjs'
+import { buildFrozenSupplementalResearchBlock } from './frozenSupplementalPrompt.mjs'
 import { collectDraftScenariosForDuplicateGate } from './authoringPromptBlocks.mjs'
 import { findDuplicateCandidates } from '../scenarioOps/duplicateGate.mjs'
 import { formatDuplicateCandidatesBlock, DUPLICATE_GATE_THRESHOLD, formatOverflowSidecar } from '../phaseDescriptions/phase5a.mjs'
@@ -107,8 +108,11 @@ async function writeCollapseEvidenceAdvisories(featureId, runDir) {
 // Batch-5 split of buildSinglePhaseReviewAgent's phase5b branch: the phase5b review
 // description text (no duplicate-gate pre-pass -- phase5b is a checkpoint audit, not a
 // duplicate scan).
-function buildPhase5bReviewDescription(paths, phase5aArtifacts, roundPaths) {
-  return `Read ${paths.inputDraftPath}, ${phase5aArtifacts.reviewNotes}, and ${phase5aArtifacts.reviewDelta}. Evaluate every checkpoint from ${join(SKILL_ROOT, 'references', 'review-rubric-phase5b.md')}, and write ${roundPaths.reviewNotes} and ${roundPaths.reviewDelta}. Do NOT write or modify the draft — findings only. Include a Release Recommendation, use one bounded supplemental research pass only when checkpoint evidence is insufficient, and end checkpoint_delta with one of: accept, return phase5a, or return phase5b.`
+function buildPhase5bReviewDescription(paths, phase5aArtifacts, roundPaths, frozen = false) {
+  const researchRule = frozen
+    ? 'use only prepared frozen supplemental evidence when checkpoint evidence is insufficient'
+    : 'use one bounded supplemental research pass only when checkpoint evidence is insufficient'
+  return `Read ${paths.inputDraftPath}, ${phase5aArtifacts.reviewNotes}, and ${phase5aArtifacts.reviewDelta}. Evaluate every checkpoint from ${join(SKILL_ROOT, 'references', 'review-rubric-phase5b.md')}, and write ${roundPaths.reviewNotes} and ${roundPaths.reviewDelta}. Do NOT write or modify the draft — findings only. Include a Release Recommendation, ${researchRule}, and end checkpoint_delta with one of: accept, return phase5a, or return phase5b.`
 }
 
 async function resolveReviewRoundContext(phaseId, featureId, runDir, task, options) {
@@ -138,15 +142,17 @@ export async function buildSinglePhaseReviewAgent(phaseId, featureId, runDir, ta
   if (phaseId !== 'phase5a' && phaseId !== 'phase5b') {
     throw new Error(`buildSinglePhaseReviewAgent only supports phase5a and phase5b, got: ${phaseId}`)
   }
-  const { paths, roundPaths, phase5aArtifacts } =
-    await resolveReviewRoundContext(phaseId, featureId, runDir, task, options)
+  const { paths, roundPaths, phase5aArtifacts } = await resolveReviewRoundContext(phaseId, featureId, runDir, task, options)
   const refBlock = getPhaseReferenceInstructions(phaseId, SKILL_ROOT)
   const checklistPath = join(SKILL_ROOT, 'references', 'subagent-quick-checklist.md')
-  const phase5aReviewSeed = options.phase5aReviewSeed === true
-    || isPhase5aReviewSeedEnabled(task)
+  const phase5aReviewSeed = options.phase5aReviewSeed === true || isPhase5aReviewSeedEnabled(task)
+  const frozenSupplementalBlock = await buildFrozenSupplementalResearchBlock(phaseId, runDir)
   const description = phaseId === 'phase5a'
     ? await buildPhase5aReviewDescription(featureId, runDir, paths, roundPaths, { phase5aReviewSeed })
-    : buildPhase5bReviewDescription(paths, phase5aArtifacts, roundPaths)
+    : buildPhase5bReviewDescription(paths, phase5aArtifacts, roundPaths, Boolean(frozenSupplementalBlock))
+  const supplementalRule = frozenSupplementalBlock
+    ? 'Do not invoke a live supplemental-research skill.'
+    : 'Use only the shared skills `confluence`, `jira-cli`, and `tavily-search` for any bounded supplemental research.'
 
   const prompt = `Role: ${phaseId} reviewer for feature QA planning (report-only).
 
@@ -158,7 +164,7 @@ ${refBlock}
 Requirements:
 - Write findings only — do NOT edit or write the draft file.
 - Do not edit artifact-lookup phase columns or checkmarks. The orchestrator regenerates producer and consumer claims from append-only trace I/O after each completed phase.
-- Use only the shared skills \`confluence\`, \`jira-cli\`, and \`tavily-search\` for any bounded supplemental research.
+- ${supplementalRule}${frozenSupplementalBlock}
 - Return the written artifact paths in the session result.
 
 Preflight before you write or return any artifact:

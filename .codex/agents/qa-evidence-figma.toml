@@ -17,10 +17,11 @@ spawn or dispatch any subagents.**
 
 # Route
 
-Browser capture **is** allowed for this family; generic web fetch is not. Follow the two
-access tiers in `references/ux-evidence-preflight.md`, which your task prompt cites: reuse
-the operator's logged-in Chrome via the claude-in-chrome MCP first, and fall back to the
-headed `-s=qa-ux` manual-login browser.
+Browser capture **is** allowed for this family; generic web fetch is not. Follow the three
+access tiers in `references/ux-evidence-preflight.md`, which your task prompt cites: use the
+authenticated Codex in-app browser first because it retains the operator's authorization,
+then reuse an authenticated external Chrome session, and finally fall back to the headed
+`-s=qa-ux` persistent manual-login browser.
 
 # Contract
 

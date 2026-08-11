@@ -1,0 +1,198 @@
+From 7c371c2e1a1978642421f4e8ced0c3d7c3315fea Mon Sep 17 00:00:00 2001
+From: "Gu,Rongfang" <rgu@strategy.com>
+Date: Tue, 14 Jul 2026 09:56:21 +0800
+Subject: [PATCH 1/2] ACIT-6780; rgu; Allow authors to enter Change Journal
+ comments before saving changes for AI Bots/ADC
+
+---
+ production/src/react/src/mstr/MstrAppUtils.js | 40 +++++++++++++------
+ production/src/react/src/mstr/MstrVIApp.js    |  9 +++++
+ .../src/react/src/mstr/overrides/DocModel.js  |  2 +
+ .../src/react/src/services/DossierServices.js |  4 ++
+ 4 files changed, 42 insertions(+), 13 deletions(-)
+
+diff --git a/production/src/react/src/mstr/MstrAppUtils.js b/production/src/react/src/mstr/MstrAppUtils.js
+index c3c5963b0a19..3dac86741a5c 100644
+--- a/production/src/react/src/mstr/MstrAppUtils.js
++++ b/production/src/react/src/mstr/MstrAppUtils.js
+@@ -405,6 +405,7 @@ import { NOTIFICATION_CONFIG_GOOGLE_SHEETS } from '../components/navbar/share/Sh
+ import ExportMode from '../constants/MstrEnumRWExecutionModes';
+ import { ExportFormat, FileExtension } from '../constants/ExportConstants';
+ import { setDetailsExpanded } from '../components/Explorer/slice';
++import { rwdDirectSaveWithUserComment } from '../components/navbar/RwdAuthoring/MenuBarContainer/RwdSaveHandlers';
+ 
+ const DETAILS_FLAG = {
+     GET_TOC_FROM_INSTANCE: 0x40000000,
+@@ -1775,6 +1776,16 @@ export async function getAIBotApp(config, aibotRef) {
+         // ai-chatbot repo invoke this to notify us whether bot v2 has pending patch operations.
+         mstrApp.setBotV2HasPendingOperations = setBotV2HasPendingOperations;
+ 
++        mstrApp.isUserCommentsEnabled = function () {
++            return mstrAppProxy.isUserCommentsEnabled();
++        };
++        mstrApp.isUserCommentsRequired = function () {
++            return mstrAppProxy.isUserCommentsRequired();
++        };
++        mstrApp.disableUserComments = function () {
++            return mstrAppProxy.disableUserComments();
++        };
++
+         onMstrAppCreated();
+     }
+     return mstrApp;
+@@ -4249,12 +4260,12 @@ function updateAIBotStatus(needCertify, certify, postSaveActionFn) {
+     }, 10);
+ }
+ 
+-function postSaveAIBot(needCertify, certify, postSaveActionFn) {
++function postSaveAIBot(needCertify, certify, postSaveActionFn, userComment) {
+     let botPostSavePromise = Promise.resolve();
+     let botRef = window.mstrApp?.aibotRef?.current;
+     if (botRef) {
+         const botId = mstrAppProxy.selectCurrentDossierDocId();
+-        botPostSavePromise = botRef.postSave({ botId });
++        botPostSavePromise = botRef.postSave({ botId, userComment });
+     }
+ 
+     botPostSavePromise.then(() => {
+@@ -4406,17 +4417,20 @@ export function saveAIBot(needCertify = false, certify = false, postSaveActionFn
+         return;
+     } else if (isBotV2) {
+         const onSaveActionFn = (needCertifyParam, certifyParam) => {
+-            mstrApp.showWait?.({
+-                message: mstrmojo.desc(10492, 'Saving...'),
+-                cssClass: 'saving-in-progress',
+-                showCancel: true,
+-                onCancel: () => {
+-                    mstrApp.hideWait?.();
+-                },
+-                showCloseForCancel: true,
+-            });
+-            // existing bot v2 direct save
+-            postSaveAIBot(needCertifyParam, certifyParam, postSaveActionFn);
++            const saveFn = (comment) => {
++                mstrApp.showWait?.({
++                    message: mstrmojo.desc(10492, 'Saving...'),
++                    cssClass: 'saving-in-progress',
++                    showCancel: true,
++                    onCancel: () => {
++                        mstrApp.hideWait?.();
++                    },
++                    showCloseForCancel: true,
++                });
++                // existing bot v2 direct save
++                postSaveAIBot(needCertifyParam, certifyParam, postSaveActionFn, comment);
++            };
++            rwdDirectSaveWithUserComment(saveFn);
+         };
+         checkAIBotV2CertifyStatus(onSaveActionFn);
+         return;
+diff --git a/production/src/react/src/mstr/MstrVIApp.js b/production/src/react/src/mstr/MstrVIApp.js
+index 706059ae1b23..2dda32db39ed 100644
+--- a/production/src/react/src/mstr/MstrVIApp.js
++++ b/production/src/react/src/mstr/MstrVIApp.js
+@@ -344,6 +344,15 @@ const VIAppEditModeCfg = {
+                 this.tbModelData = resolveToolbarbarModelData(tbModelDataForAIDataCollectionMode);
+             }
+             this.menubarModelData = { items: [] };
++            this.isUserCommentsEnabled = function () {
++                return mstrAppProxy.isUserCommentsEnabled();
++            };
++            this.isUserCommentsRequired = function () {
++                return mstrAppProxy.isUserCommentsRequired();
++            };
++            this.disableUserComments = function () {
++                return mstrAppProxy.disableUserComments();
++            };
+         } else if (this.isInAIBotAdvancedMode) {
+             this.tbModelData = resolveToolbarbarModelData(tbModelDataForAIBotAdvancedMode);
+             this.menubarModelData = { items: [] };
+diff --git a/production/src/react/src/mstr/overrides/DocModel.js b/production/src/react/src/mstr/overrides/DocModel.js
+index 8a2839a95b79..998b8865d47d 100644
+--- a/production/src/react/src/mstr/overrides/DocModel.js
++++ b/production/src/react/src/mstr/overrides/DocModel.js
+@@ -382,6 +382,7 @@ mstrmojo.DocModel.prototype.saveAsRW = function saveAsRW(param /* target */) {
+                                   operations,
+                                   botNickname,
+                                   conversationId,
++                                  userComment: this.userComment,
+                               })
+                             : copyBotV2({
+                                   projectId,
+@@ -392,6 +393,7 @@ mstrmojo.DocModel.prototype.saveAsRW = function saveAsRW(param /* target */) {
+                                   operations,
+                                   overwrite,
+                                   conversationId,
++                                  userComment: this.userComment,
+                               })
+                         )
+                             .then((res) => {
+diff --git a/production/src/react/src/services/DossierServices.js b/production/src/react/src/services/DossierServices.js
+index 3f3599786b2b..31a4f5250f27 100644
+--- a/production/src/react/src/services/DossierServices.js
++++ b/production/src/react/src/services/DossierServices.js
+@@ -1959,12 +1959,14 @@ export function copyBotV2({
+     operations,
+     overwrite,
+     conversationId,
++    userComment,
+ }) {
+     const payload = {
+         name: targetBotName,
+         status: 'published',
+         folderId: targetFolderId, // Bot Folder ID
+         operationList: operations,
++        ...(userComment ? { userComment } : {}),
+     };
+     return post(
+         `/v2/bots/${sourceBotId}/copy?isOverwrite=${overwrite}&conversationId=${conversationId}`,
+@@ -1984,6 +1986,7 @@ export function saveBotV2({
+     botNickname,
+     operations,
+     conversationId,
++    userComment,
+ }) {
+     const operationList = _.concat(operations, [
+         {
+@@ -2009,6 +2012,7 @@ export function saveBotV2({
+     ]);
+     const payload = {
+         operationList,
++        ...(userComment ? { userComment } : {}),
+     };
+     return patch(`/v2/bots/${botId}?conversationId=${conversationId}`, true, { projectId, sessionId }, payload);
+ }
+
+From d1237ef12e5c581d898759da32cd4d9ca65e7ee0 Mon Sep 17 00:00:00 2001
+From: "Gu,Rongfang" <rgu@strategy.com>
+Date: Tue, 14 Jul 2026 11:34:10 +0800
+Subject: [PATCH 2/2] fix ut
+
+---
+ .../src/react/src/mstr/__tests__/MstrAppUtils2.test.js      | 6 ++++++
+ 1 file changed, 6 insertions(+)
+
+diff --git a/production/src/react/src/mstr/__tests__/MstrAppUtils2.test.js b/production/src/react/src/mstr/__tests__/MstrAppUtils2.test.js
+index f74afcbd05b7..c3eb454d6066 100644
+--- a/production/src/react/src/mstr/__tests__/MstrAppUtils2.test.js
++++ b/production/src/react/src/mstr/__tests__/MstrAppUtils2.test.js
+@@ -115,6 +115,9 @@ describe('openAiDatasetCollectionFromBotV2', () => {
+         const mockMstrmojoDesc = jest.fn().mockReturnValue('group');
+         global.mstrmojo = {
+             desc: mockMstrmojoDesc,
++            UserCommentDialog: jest.fn().mockImplementation(() => ({
++                open: jest.fn(),
++            })),
+         };
+         const projectId = 'testProjectId';
+         const docId = 'testDocId';
+@@ -123,6 +126,9 @@ describe('openAiDatasetCollectionFromBotV2', () => {
+         const dossierData = { docId, projectId };
+ 
+         const mockState = () => ({
++            app: {
++                iserverPublicSettings: {},
++            },
+             dossier: {
+                 currentDossier: {
+                     docId,

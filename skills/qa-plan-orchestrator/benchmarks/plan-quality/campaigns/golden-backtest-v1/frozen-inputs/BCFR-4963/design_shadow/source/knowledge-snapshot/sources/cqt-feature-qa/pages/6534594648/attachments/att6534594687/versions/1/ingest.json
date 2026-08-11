@@ -1,0 +1,19 @@
+{
+  "artifact_id": "cqt-feature-qa:attachment:att6534594687@v1",
+  "attachment_id": "att6534594687",
+  "attachment_version": 1,
+  "failure_code": null,
+  "hashes": {
+    "derived_sha256": "519eac10560e53efbcaf5fe8ca8ce6c64066c89304318041acc30afe1b78cd03",
+    "source_sha256": "872341260b79a7908cfc629b59a378c4800ff719c870643450b42df0aea3ba63"
+  },
+  "kind": "xmind",
+  "output_path": "pages/6534594648/attachments/att6534594687/versions/1/derived/xmindmark.md",
+  "page_id": "6534594648",
+  "parser": "markxmind",
+  "reason": "converted with markxmind",
+  "release_gate_impact": false,
+  "schema_version": 1,
+  "status": "converted",
+  "title": "BCFR-3496 Prompt N.xmind"
+}

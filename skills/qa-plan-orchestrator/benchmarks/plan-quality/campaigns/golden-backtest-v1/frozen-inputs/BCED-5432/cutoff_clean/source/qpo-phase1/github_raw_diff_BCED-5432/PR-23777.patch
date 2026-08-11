@@ -1,0 +1,759 @@
+From 966636fd484aca5aa009e59893966e5a4e375a15 Mon Sep 17 00:00:00 2001
+From: Zhenjian Deng <zdeng@microstrategy.com>
+Date: Wed, 8 Jul 2026 10:02:00 +0800
+Subject: [PATCH 1/7] Support disable user comments in save/saveas workflow
+
+---
+ .../styleOverrides/_UserCommentDialog.scss          | 13 ++++++++++---
+ .../ReportEditorWrapper/handler/ReportSave.js       |  5 ++++-
+ .../src/components/usersPreferences/selectors.js    |  7 ++++++-
+ production/src/react/src/mstr/MstrAppUtils.js       |  3 +++
+ production/src/react/src/mstr/MstrVIApp.js          |  3 +++
+ 5 files changed, 26 insertions(+), 5 deletions(-)
+
+diff --git a/production/src/react/src/authoringOverrides/styleOverrides/_UserCommentDialog.scss b/production/src/react/src/authoringOverrides/styleOverrides/_UserCommentDialog.scss
+index 2637e79fdf59..68c0bae0de87 100644
+--- a/production/src/react/src/authoringOverrides/styleOverrides/_UserCommentDialog.scss
++++ b/production/src/react/src/authoringOverrides/styleOverrides/_UserCommentDialog.scss
+@@ -80,15 +80,22 @@
+         padding: 0 24px 20px;
+         display: flex;
+         align-items: center;
+-        justify-content: flex-end;
++        justify-content: space-between;
+ 
+         &::before,
+         &::after {
+             display: none;
+         }
+ 
+-        .mstrmojo-CheckBox {
+-            display: none !important;
++        .mstrmojo-CheckBox > label {
++            font-weight: var(--mstrd-font-weight-regular, 400);
++            font-size: 12px;
++            line-height: 16px;
++            vertical-align: middle;
++
++            &::before {
++                top: 6px;
++            }
+         }
+ 
+         .mstrmojo-WebButton {
+diff --git a/production/src/react/src/components/ReportEditorWrapper/handler/ReportSave.js b/production/src/react/src/components/ReportEditorWrapper/handler/ReportSave.js
+index d3aea94a88ea..d8e9ea7f026f 100644
+--- a/production/src/react/src/components/ReportEditorWrapper/handler/ReportSave.js
++++ b/production/src/react/src/components/ReportEditorWrapper/handler/ReportSave.js
+@@ -36,10 +36,13 @@ const setChangeJournalStatusInWorkstation = async function () {
+             let isSaveClicked = false;
+             const dialog = new mstrmojo.UserCommentDialog({
+                 requireUserComment: mstrAppProxy.isUserCommentsRequired(),
+-                onSave: function (comment) {
++                onSave: function (comment, disableUserComments) {
+                     isSaveClicked = true;
+                     reportAppProxy.setChangeJournalEnabled(true);
+                     reportAppProxy.setChangeJournalComment(comment ?? '');
++                    if (disableUserComments) {
++                        mstrAppProxy.disableUserComments();
++                    }
+                     resolve();
+                 },
+                 onClose: function onClose() {
+diff --git a/production/src/react/src/components/usersPreferences/selectors.js b/production/src/react/src/components/usersPreferences/selectors.js
+index f68d65a3348f..f3be8b4c6943 100644
+--- a/production/src/react/src/components/usersPreferences/selectors.js
++++ b/production/src/react/src/components/usersPreferences/selectors.js
+@@ -456,6 +456,11 @@ export const selectIsUserCommentsEnabled = createSelector(
+     selectIsWorkstationEmbed,
+     selectAppConfigGeneralSettings,
+     (isWorkstationEmbed, appConfigGeneralSettings) => {
+-        return !isWorkstationEmbed && lodashGet(appConfigGeneralSettings, 'allowUserComments', true);
++        // Check if user comments are enabled: not in workstation embed mode, allowed by config, and not disabled in localStorage
++        return (
++            !isWorkstationEmbed &&
++            lodashGet(appConfigGeneralSettings, 'allowUserComments', true) &&
++            localStorage.getItem('disableUserComments') !== 'true'
++        );
+     }
+ );
+diff --git a/production/src/react/src/mstr/MstrAppUtils.js b/production/src/react/src/mstr/MstrAppUtils.js
+index 71f1f76dbbff..8dc3168a2184 100644
+--- a/production/src/react/src/mstr/MstrAppUtils.js
++++ b/production/src/react/src/mstr/MstrAppUtils.js
+@@ -946,6 +946,9 @@ export const mstrAppProxy = {
+     isUserCommentsRequired: function () {
+         return false;
+     },
++    disableUserComments: function () {
++        localStorage.setItem('disableUserComments', 'true');
++    },
+     getWSEnvironmentConfig: function () {
+         return selectWSEnvironmentConfig(mstrAppProxy.store.getState());
+     },
+diff --git a/production/src/react/src/mstr/MstrVIApp.js b/production/src/react/src/mstr/MstrVIApp.js
+index 811c11f51ebf..e3c1351660f6 100644
+--- a/production/src/react/src/mstr/MstrVIApp.js
++++ b/production/src/react/src/mstr/MstrVIApp.js
+@@ -359,6 +359,9 @@ const VIAppEditModeCfg = {
+             this.isUserCommentsEnabled = function () {
+                 return mstrAppProxy.isUserCommentsEnabled();
+             };
++            this.disableUserComments = function () {
++                return mstrAppProxy.disableUserComments();
++            };
+         }
+         mstrmojo.vi.VisualInsightApp.prototype.start.call(this, docModelData);
+     },
+
+From b75b1860d761732032566024291956ef74598247 Mon Sep 17 00:00:00 2001
+From: Zhenjian Deng <zdeng@microstrategy.com>
+Date: Wed, 8 Jul 2026 16:14:07 +0800
+Subject: [PATCH 2/7] Fetch iserver public settings on app rendered
+
+---
+ .../styleOverrides/_UserCommentDialog.scss    | 28 ++++++----
+ .../AppContainer/actionConstants.js           |  4 ++
+ .../components/AppContainer/actionCreators.js | 51 ++++++++++++++++++-
+ .../src/components/AppContainer/reducers.js   | 18 +++++++
+ .../src/components/AppContainer/selectors.js  |  5 ++
+ .../components/misc/LoginRequired/index.js    | 11 +++-
+ .../components/usersPreferences/selectors.js  | 11 +++-
+ production/src/react/src/mstr/MstrAppUtils.js |  3 +-
+ production/src/react/src/mstr/MstrVIApp.js    |  3 ++
+ .../src/react/src/services/ConfigService.js   |  4 ++
+ 10 files changed, 121 insertions(+), 17 deletions(-)
+
+diff --git a/production/src/react/src/authoringOverrides/styleOverrides/_UserCommentDialog.scss b/production/src/react/src/authoringOverrides/styleOverrides/_UserCommentDialog.scss
+index 68c0bae0de87..eb8b4e81ce55 100644
+--- a/production/src/react/src/authoringOverrides/styleOverrides/_UserCommentDialog.scss
++++ b/production/src/react/src/authoringOverrides/styleOverrides/_UserCommentDialog.scss
+@@ -15,16 +15,7 @@
+         }
+ 
+         .edt-title-btn.mstrmojo-Editor-close.icon-pnl_close {
+-            top: 10px;
+-            width: 18px;
+-            height: 18px;
+-            background: none;
+-
+-            &::before {
+-                margin: 4px;
+-                font-size: 10px;
+-                line-height: 10px;
+-            }
++            display: none;
+         }
+     }
+ 
+@@ -80,7 +71,6 @@
+         padding: 0 24px 20px;
+         display: flex;
+         align-items: center;
+-        justify-content: space-between;
+ 
+         &::before,
+         &::after {
+@@ -109,6 +99,22 @@
+                 align-items: center;
+                 justify-content: center;
+             }
++
++            &.cancelBtn {
++                margin-left: auto;
++            }
++
++            &.okBtn {
++                margin-left: 10px;
++            }
++        }
++    }
++
++    &.requireUserComment {
++        .mstrmojo-Editor-buttons {
++            .mstrmojo-CheckBox {
++                display: none !important;
++            }
+         }
+     }
+ }
+diff --git a/production/src/react/src/components/AppContainer/actionConstants.js b/production/src/react/src/components/AppContainer/actionConstants.js
+index 1d5c6f5470f7..8455ac39ef74 100644
+--- a/production/src/react/src/components/AppContainer/actionConstants.js
++++ b/production/src/react/src/components/AppContainer/actionConstants.js
+@@ -22,3 +22,7 @@ export const SET_AUTO_DASH_V2_CONFIGURED = 'SET_AUTO_DASH_V2_CONFIGURED';
+ export const FETCH_MCS_TRIAL_STATUS_REQUEST = 'FETCH_MCS_TRIAL_STATUS_REQUEST';
+ export const FETCH_MCS_TRIAL_STATUS_SUCCESS = 'FETCH_MCS_TRIAL_STATUS_SUCCESS';
+ export const FETCH_MCS_TRIAL_STATUS_FAILURE = 'FETCH_MCS_TRIAL_STATUS_FAILURE';
++
++export const FETCH_ISERVER_PUBLIC_SETTINGS_REQUEST = 'FETCH_ISERVER_PUBLIC_SETTINGS_REQUEST';
++export const FETCH_ISERVER_PUBLIC_SETTINGS_SUCCESS = 'FETCH_ISERVER_PUBLIC_SETTINGS_SUCCESS';
++export const FETCH_ISERVER_PUBLIC_SETTINGS_FAILURE = 'FETCH_ISERVER_PUBLIC_SETTINGS_FAILURE';
+diff --git a/production/src/react/src/components/AppContainer/actionCreators.js b/production/src/react/src/components/AppContainer/actionCreators.js
+index 763039ea3191..da19604aee86 100644
+--- a/production/src/react/src/components/AppContainer/actionCreators.js
++++ b/production/src/react/src/components/AppContainer/actionCreators.js
+@@ -1,6 +1,12 @@
+ import * as ActionConstants from './actionConstants';
+-import { getClientSettings, getFeatureFlags, getMcsTrialStatus, extendMcsTrial } from '../../services/ConfigService';
+-import { selectFeatureFlags } from './selectors';
++import {
++    getClientSettings,
++    getFeatureFlags,
++    getMcsTrialStatus,
++    extendMcsTrial,
++    getIserverPublicSettings,
++} from '../../services/ConfigService';
++import { selectFeatureFlags, selectIserverPublicSettings } from './selectors';
+ import {
+     fetchGlobalSearchConfigRequest,
+     fetchGlobalSearchConfigSuccess,
+@@ -126,3 +132,44 @@ export function extendMcsTrialAction() {
+         });
+     };
+ }
++
++const fetchIserverPublicSettingsRequest = () => ({
++    type: ActionConstants.FETCH_ISERVER_PUBLIC_SETTINGS_REQUEST,
++});
++
++const fetchIserverPublicSettingsSuccess = (response) => ({
++    type: ActionConstants.FETCH_ISERVER_PUBLIC_SETTINGS_SUCCESS,
++    payload: response,
++});
++
++const fetchIserverPublicSettingsFailure = (error) => ({
++    type: ActionConstants.FETCH_ISERVER_PUBLIC_SETTINGS_FAILURE,
++    error: error,
++});
++
++let cachedGetIserverPublicSettingsPromise = null;
++export function fetchIserverPublicSettings() {
++    return (dispatch, getState) => {
++        const fetchedIserverPublicSettings = selectIserverPublicSettings(getState());
++        if (fetchedIserverPublicSettings) {
++            return Promise.resolve(fetchedIserverPublicSettings);
++        }
++
++        !cachedGetIserverPublicSettingsPromise && dispatch(fetchIserverPublicSettingsRequest());
++
++        cachedGetIserverPublicSettingsPromise =
++            cachedGetIserverPublicSettingsPromise ||
++            getIserverPublicSettings()
++                .then((iserverPublicSettings) => {
++                    dispatch(fetchIserverPublicSettingsSuccess(iserverPublicSettings));
++                    return iserverPublicSettings;
++                })
++                .catch((error) => {
++                    dispatch(fetchIserverPublicSettingsFailure(error));
++                })
++                .finally(() => {
++                    cachedGetIserverPublicSettingsPromise = null;
++                });
++        return cachedGetIserverPublicSettingsPromise;
++    };
++}
+diff --git a/production/src/react/src/components/AppContainer/reducers.js b/production/src/react/src/components/AppContainer/reducers.js
+index 7c5f54946330..c445c1a332c4 100644
+--- a/production/src/react/src/components/AppContainer/reducers.js
++++ b/production/src/react/src/components/AppContainer/reducers.js
+@@ -27,6 +27,8 @@ const initialState = {
+     isAIServiceV2Configured: undefined,
+     aiServiceV2Provider: undefined,
+     isAutoDashV2Configured: undefined,
++    /** iserverPublicSettings from GET /api/iserver/publicSettings */
++    iserverPublicSettings: null,
+ };
+ 
+ const appContainerReducer = function (state = initialState, action) {
+@@ -113,6 +115,22 @@ const appContainerReducer = function (state = initialState, action) {
+                 ...state,
+                 error: action.error,
+             };
++        case ActionConstants.FETCH_ISERVER_PUBLIC_SETTINGS_REQUEST:
++            return {
++                ...state,
++                error: null,
++            };
++        case ActionConstants.FETCH_ISERVER_PUBLIC_SETTINGS_SUCCESS:
++            return {
++                ...state,
++                iserverPublicSettings: action.payload,
++                error: null,
++            };
++        case ActionConstants.FETCH_ISERVER_PUBLIC_SETTINGS_FAILURE:
++            return {
++                ...state,
++                error: action.error,
++            };
+         default:
+             return state;
+     }
+diff --git a/production/src/react/src/components/AppContainer/selectors.js b/production/src/react/src/components/AppContainer/selectors.js
+index cfe5cc9179b4..49c9b2897fe8 100644
+--- a/production/src/react/src/components/AppContainer/selectors.js
++++ b/production/src/react/src/components/AppContainer/selectors.js
+@@ -825,6 +825,11 @@ export const selectIsMultipleSelectionOnDocument = createSelector(
+ 
+ export const selectFeatureFlags = createSelector(selectAppState, ({ featureFlags }) => featureFlags);
+ 
++export const selectIserverPublicSettings = createSelector(
++    selectAppState,
++    ({ iserverPublicSettings }) => iserverPublicSettings
++);
++
+ export const selectTimezoneEnabled = createSelector(
+     selectFeatureFlags,
+     selectSettingFeatureOptionsPreferencesTimezone,
+diff --git a/production/src/react/src/components/misc/LoginRequired/index.js b/production/src/react/src/components/misc/LoginRequired/index.js
+index 4939d614a207..2a610f0ae5fe 100644
+--- a/production/src/react/src/components/misc/LoginRequired/index.js
++++ b/production/src/react/src/components/misc/LoginRequired/index.js
+@@ -24,7 +24,12 @@ import {
+     selectIsMCSEnvironment,
+ } from '../../AppContainer/selectors';
+ import { setErrorObject } from '../../popup/MessageBoxContainer/actionCreators';
+-import { fetchClientSettings, fetchFeatureFlags, fetchMcsTrialStatus } from '../../AppContainer/actionCreators';
++import {
++    fetchClientSettings,
++    fetchFeatureFlags,
++    fetchMcsTrialStatus,
++    fetchIserverPublicSettings,
++} from '../../AppContainer/actionCreators';
+ import { PREF_COLOR_THEME } from '../../../constants/MstrPreferencesConstants';
+ import {
+     checkAIServiceStatus,
+@@ -50,6 +55,7 @@ function loginRequired(WrappedComponent) {
+             setErrorObject: PropTypes.func,
+             fetchClientSettings: PropTypes.func,
+             fetchFeatureFlags: PropTypes.func,
++            fetchIserverPublicSettings: PropTypes.func,
+             checkAIServiceStatus: PropTypes.func,
+             isAiStatusFetched: PropTypes.bool,
+             checkPAServiceStatus: PropTypes.func,
+@@ -90,6 +96,8 @@ function loginRequired(WrappedComponent) {
+                 // Fetch feature flags information
+                 props.fetchFeatureFlags();
+ 
++                props.fetchIserverPublicSettings();
++
+                 if (!props.clientSettings) {
+                     props.fetchClientSettings();
+                 }
+@@ -166,6 +174,7 @@ function loginRequired(WrappedComponent) {
+         fetchAllProjects,
+         fetchClientSettings,
+         fetchFeatureFlags,
++        fetchIserverPublicSettings,
+         checkAIServiceStatus,
+         checkPAServiceStatus,
+         setAutoDataModelMounted,
+diff --git a/production/src/react/src/components/usersPreferences/selectors.js b/production/src/react/src/components/usersPreferences/selectors.js
+index f3be8b4c6943..12dc16dd754f 100644
+--- a/production/src/react/src/components/usersPreferences/selectors.js
++++ b/production/src/react/src/components/usersPreferences/selectors.js
+@@ -34,6 +34,7 @@ import { sortPrefInitialState } from './reducers/sortPreferenceReducer';
+ import { userPrefInitialState } from './reducers/userPrefReducer';
+ import { selectIsDataModelsSelected } from '../library/sidebar/selectors';
+ import { selectIsWorkstationEmbed } from '../dossier/dossierPublicSelectors';
++import { selectIserverPublicSettings } from '../AppContainer/selectors';
+ 
+ const selectUsersPreferences = (state) => state.usersPreferences;
+ 
+@@ -452,14 +453,20 @@ export const selectSubscriptionListContainerWidth = createSelector(
+     (subscriptionListState) => subscriptionListState.containerWidth
+ );
+ 
++export const selectIsUserCommentsRequired = createSelector(
++    avoidCircularDependencyUndefinedError(() => selectIserverPublicSettings),
++    (iserverPublicSettings) => lodashGet(iserverPublicSettings, 'requireUserComments', false)
++);
++
+ export const selectIsUserCommentsEnabled = createSelector(
+     selectIsWorkstationEmbed,
++    selectIsUserCommentsRequired,
+     selectAppConfigGeneralSettings,
+-    (isWorkstationEmbed, appConfigGeneralSettings) => {
++    (isWorkstationEmbed, isUserCommentsRequired, appConfigGeneralSettings) => {
+         // Check if user comments are enabled: not in workstation embed mode, allowed by config, and not disabled in localStorage
+         return (
+             !isWorkstationEmbed &&
+-            lodashGet(appConfigGeneralSettings, 'allowUserComments', true) &&
++            (isUserCommentsRequired || lodashGet(appConfigGeneralSettings, 'allowUserComments', true)) &&
+             localStorage.getItem('disableUserComments') !== 'true'
+         );
+     }
+diff --git a/production/src/react/src/mstr/MstrAppUtils.js b/production/src/react/src/mstr/MstrAppUtils.js
+index 8dc3168a2184..e2366a6cc13c 100644
+--- a/production/src/react/src/mstr/MstrAppUtils.js
++++ b/production/src/react/src/mstr/MstrAppUtils.js
+@@ -282,6 +282,7 @@ import {
+     selectHideChangePaletteEditor,
+     selectWarnExternalLinks,
+     selectIsUserCommentsEnabled,
++    selectIsUserCommentsRequired,
+ } from '../components/usersPreferences/selectors';
+ 
+ import { formatMessage } from '../utils/Intl/IntlUtils';
+@@ -944,7 +945,7 @@ export const mstrAppProxy = {
+         return selectIsUserCommentsEnabled(mstrAppProxy.store.getState());
+     },
+     isUserCommentsRequired: function () {
+-        return false;
++        return selectIsUserCommentsRequired(mstrAppProxy.store.getState());
+     },
+     disableUserComments: function () {
+         localStorage.setItem('disableUserComments', 'true');
+diff --git a/production/src/react/src/mstr/MstrVIApp.js b/production/src/react/src/mstr/MstrVIApp.js
+index e3c1351660f6..706059ae1b23 100644
+--- a/production/src/react/src/mstr/MstrVIApp.js
++++ b/production/src/react/src/mstr/MstrVIApp.js
+@@ -359,6 +359,9 @@ const VIAppEditModeCfg = {
+             this.isUserCommentsEnabled = function () {
+                 return mstrAppProxy.isUserCommentsEnabled();
+             };
++            this.isUserCommentsRequired = function () {
++                return mstrAppProxy.isUserCommentsRequired();
++            };
+             this.disableUserComments = function () {
+                 return mstrAppProxy.disableUserComments();
+             };
+diff --git a/production/src/react/src/services/ConfigService.js b/production/src/react/src/services/ConfigService.js
+index 2c185917720e..d202b5a47ab5 100644
+--- a/production/src/react/src/services/ConfigService.js
++++ b/production/src/react/src/services/ConfigService.js
+@@ -46,3 +46,7 @@ export function getMcsTrialStatus() {
+ export function extendMcsTrial() {
+     return ConfigModels.extendMcsTrial();
+ }
++
++export function getIserverPublicSettings() {
++    return fetchRestApi('/iserver/settings/publicsettings?id=176', true);
++}
+
+From 1c89b2672a42d44794dd1797e4230fa3ddcbb0b8 Mon Sep 17 00:00:00 2001
+From: Zhenjian Deng <zdeng@microstrategy.com>
+Date: Wed, 8 Jul 2026 16:51:28 +0800
+Subject: [PATCH 3/7] refactor dashboard/report save/saveas workflow with user
+ comments
+
+---
+ .../ReportEditorWrapper/handler/ReportSaveAs.js    |  5 -----
+ .../src/components/usersPreferences/selectors.js   | 14 ++------------
+ production/src/react/src/mstr/MstrAppUtils.js      |  9 +++++++--
+ .../src/react/src/mstr/overrides/DocModel.js       |  6 ------
+ 4 files changed, 9 insertions(+), 25 deletions(-)
+
+diff --git a/production/src/react/src/components/ReportEditorWrapper/handler/ReportSaveAs.js b/production/src/react/src/components/ReportEditorWrapper/handler/ReportSaveAs.js
+index 733d07ca5ee3..30cf0e281b29 100644
+--- a/production/src/react/src/components/ReportEditorWrapper/handler/ReportSaveAs.js
++++ b/production/src/react/src/components/ReportEditorWrapper/handler/ReportSaveAs.js
+@@ -156,11 +156,6 @@ const getReportSaveAsEditor = (reportId, rootFolderID, showAdvancedPromptOptions
+                 return;
+             }
+ 
+-            if (this.allowUserComment && this.requireUserComment && !userComment.trim()) {
+-                mstrmojo.alert(mstrmojo.desc(0, 'Please enter a comment'));
+-                return;
+-            }
+-
+             mstrApp.showWait({
+                 message: mstrmojo.desc(10492, 'Saving...'),
+                 cssClass: 'saving-in-progress',
+diff --git a/production/src/react/src/components/usersPreferences/selectors.js b/production/src/react/src/components/usersPreferences/selectors.js
+index 12dc16dd754f..a5fa1a383311 100644
+--- a/production/src/react/src/components/usersPreferences/selectors.js
++++ b/production/src/react/src/components/usersPreferences/selectors.js
+@@ -33,7 +33,6 @@ import { getUserPreferenceKey } from './DockHistoryUtil';
+ import { sortPrefInitialState } from './reducers/sortPreferenceReducer';
+ import { userPrefInitialState } from './reducers/userPrefReducer';
+ import { selectIsDataModelsSelected } from '../library/sidebar/selectors';
+-import { selectIsWorkstationEmbed } from '../dossier/dossierPublicSelectors';
+ import { selectIserverPublicSettings } from '../AppContainer/selectors';
+ 
+ const selectUsersPreferences = (state) => state.usersPreferences;
+@@ -458,16 +457,7 @@ export const selectIsUserCommentsRequired = createSelector(
+     (iserverPublicSettings) => lodashGet(iserverPublicSettings, 'requireUserComments', false)
+ );
+ 
+-export const selectIsUserCommentsEnabled = createSelector(
+-    selectIsWorkstationEmbed,
+-    selectIsUserCommentsRequired,
++export const selectIsUserCommentsEnabledOnApp = createSelector(
+     selectAppConfigGeneralSettings,
+-    (isWorkstationEmbed, isUserCommentsRequired, appConfigGeneralSettings) => {
+-        // Check if user comments are enabled: not in workstation embed mode, allowed by config, and not disabled in localStorage
+-        return (
+-            !isWorkstationEmbed &&
+-            (isUserCommentsRequired || lodashGet(appConfigGeneralSettings, 'allowUserComments', true)) &&
+-            localStorage.getItem('disableUserComments') !== 'true'
+-        );
+-    }
++    (appConfigGeneralSettings) => lodashGet(appConfigGeneralSettings, 'allowUserComments', true)
+ );
+diff --git a/production/src/react/src/mstr/MstrAppUtils.js b/production/src/react/src/mstr/MstrAppUtils.js
+index e2366a6cc13c..0625844ac6f5 100644
+--- a/production/src/react/src/mstr/MstrAppUtils.js
++++ b/production/src/react/src/mstr/MstrAppUtils.js
+@@ -281,7 +281,7 @@ import { setHideChangePaletteEditor } from '../components/usersPreferences/actio
+ import {
+     selectHideChangePaletteEditor,
+     selectWarnExternalLinks,
+-    selectIsUserCommentsEnabled,
++    selectIsUserCommentsEnabledOnApp,
+     selectIsUserCommentsRequired,
+ } from '../components/usersPreferences/selectors';
+ 
+@@ -942,7 +942,12 @@ export const mstrAppProxy = {
+         return selectIsWorkstationEmbeddingReport(mstrAppProxy.store.getState());
+     },
+     isUserCommentsEnabled: function () {
+-        return selectIsUserCommentsEnabled(mstrAppProxy.store.getState());
++        const state = mstrAppProxy.store.getState();
++        return (
++            !this.isWorkstationEmbed() &&
++            (this.isUserCommentsRequired() ||
++                (localStorage.getItem('disableUserComments') !== 'true' && selectIsUserCommentsEnabledOnApp(state)))
++        );
+     },
+     isUserCommentsRequired: function () {
+         return selectIsUserCommentsRequired(mstrAppProxy.store.getState());
+diff --git a/production/src/react/src/mstr/overrides/DocModel.js b/production/src/react/src/mstr/overrides/DocModel.js
+index eaed90fbf5de..8a2839a95b79 100644
+--- a/production/src/react/src/mstr/overrides/DocModel.js
++++ b/production/src/react/src/mstr/overrides/DocModel.js
+@@ -191,8 +191,6 @@ mstrmojo.DocModel.prototype.saveAsRW = function saveAsRW(param /* target */) {
+                 showAdvancedPromptOptions,
+                 shouldDisplayPrompt: displayedPromptOptions.shouldDisplayPrompt,
+                 selectedPromptAnswerOption: displayedPromptOptions.selectedPromptAnswerOption,
+-                allowUserComment: mstrAppProxy.isUserCommentsEnabled(),
+-                requireUserComment: mstrAppProxy.isUserCommentsRequired(),
+ 
+                 saveParams: {
+                     taskId: 'saveRW',
+@@ -218,10 +216,6 @@ mstrmojo.DocModel.prototype.saveAsRW = function saveAsRW(param /* target */) {
+                         mstrmojo.alert(mstrmojo.desc(3380, 'Please enter valid name'));
+                         return;
+                     }
+-                    if (this.allowUserComment && this.requireUserComment && !this.userComment.trim()) {
+-                        mstrmojo.alert(mstrmojo.desc(0, 'Please enter a comment'));
+-                        return;
+-                    }
+ 
+                     //vi-edit: extra setup params for 'saveRW' task
+                     this.saveParams.objName = this.name;
+
+From 30ba06ea0d997452f3c2cda371f174cf8348335a Mon Sep 17 00:00:00 2001
+From: Zhenjian Deng <zdeng@microstrategy.com>
+Date: Thu, 9 Jul 2026 09:04:26 +0800
+Subject: [PATCH 4/7] support user comments for rwd saveAs workflow
+
+---
+ .../RwdAuthoring/MenuBarContainer/RwdSaveHandlers.js   |  3 ++-
+ production/src/react/src/mstr/MstrOIVMApp.js           | 10 ++++++++++
+ 2 files changed, 12 insertions(+), 1 deletion(-)
+
+diff --git a/production/src/react/src/components/navbar/RwdAuthoring/MenuBarContainer/RwdSaveHandlers.js b/production/src/react/src/components/navbar/RwdAuthoring/MenuBarContainer/RwdSaveHandlers.js
+index 153ea487d062..49d102809f01 100644
+--- a/production/src/react/src/components/navbar/RwdAuthoring/MenuBarContainer/RwdSaveHandlers.js
++++ b/production/src/react/src/components/navbar/RwdAuthoring/MenuBarContainer/RwdSaveHandlers.js
+@@ -89,6 +89,7 @@ const getRwdSaveAsEditor = (rwdEditObj, rootFolderID) => {
+             const panel = this.contPanel;
+             const name = panel.name.value;
+             const desc = panel.desc.value;
++            const userComment = this.userCommentGroup?.userCommentInput?.value || '';
+             rwdEditObj.certify = this.certifyNode && this.certifyNode.checked;
+ 
+             if (!name) {
+@@ -99,7 +100,7 @@ const getRwdSaveAsEditor = (rwdEditObj, rootFolderID) => {
+             //vi-edit: extra setup params for 'saveRW' task
+             this.saveParams.objName = name;
+             this.saveParams.objDesc = desc;
+-
++            this.saveParams.userComment = userComment;
+             //get saveAsFlag of saveParams set by user in the save-as dialog
+             let shouldDisplayPrompt = this.advancedPromptOptions?.box.chkBox.checked,
+                 selectedPromptAnswerOption =
+diff --git a/production/src/react/src/mstr/MstrOIVMApp.js b/production/src/react/src/mstr/MstrOIVMApp.js
+index 81d04653f2b1..15d6cdb60ea9 100644
+--- a/production/src/react/src/mstr/MstrOIVMApp.js
++++ b/production/src/react/src/mstr/MstrOIVMApp.js
+@@ -52,6 +52,16 @@ const OIVMAppCfg = {
+     // Handle session-expired error for Task requests
+     onSessionExpired,
+ 
++    isUserCommentsEnabled: function () {
++        return mstrAppProxy.isUserCommentsEnabled();
++    },
++    isUserCommentsRequired: function () {
++        return mstrAppProxy.isUserCommentsRequired();
++    },
++    disableUserComments: function () {
++        return mstrAppProxy.disableUserComments();
++    },
++
+     // Overwrite to render only Doc View (without pathbar, toolbar, layout tabstrip)
+     start() {
+         let doc = new mstrmojo.Doc({
+
+From e359a6da41a42426b0f1046b2307063ecc68969a Mon Sep 17 00:00:00 2001
+From: Zhenjian Deng <zdeng@microstrategy.com>
+Date: Thu, 9 Jul 2026 10:08:25 +0800
+Subject: [PATCH 5/7] check iserver public settings for mandatory user comment
+ setting
+
+---
+ .../react/src/components/usersPreferences/selectors.js   | 4 +++-
+ .../src/react/src/constants/EnumIserverPublicSettings.ts | 8 ++++++++
+ production/src/react/src/services/ConfigService.js       | 9 ++++++++-
+ 3 files changed, 19 insertions(+), 2 deletions(-)
+ create mode 100644 production/src/react/src/constants/EnumIserverPublicSettings.ts
+
+diff --git a/production/src/react/src/components/usersPreferences/selectors.js b/production/src/react/src/components/usersPreferences/selectors.js
+index a5fa1a383311..57fd81fa6056 100644
+--- a/production/src/react/src/components/usersPreferences/selectors.js
++++ b/production/src/react/src/components/usersPreferences/selectors.js
+@@ -34,6 +34,7 @@ import { sortPrefInitialState } from './reducers/sortPreferenceReducer';
+ import { userPrefInitialState } from './reducers/userPrefReducer';
+ import { selectIsDataModelsSelected } from '../library/sidebar/selectors';
+ import { selectIserverPublicSettings } from '../AppContainer/selectors';
++import EnumIserverPublicSettings from '../../constants/EnumIserverPublicSettings';
+ 
+ const selectUsersPreferences = (state) => state.usersPreferences;
+ 
+@@ -454,7 +455,8 @@ export const selectSubscriptionListContainerWidth = createSelector(
+ 
+ export const selectIsUserCommentsRequired = createSelector(
+     avoidCircularDependencyUndefinedError(() => selectIserverPublicSettings),
+-    (iserverPublicSettings) => lodashGet(iserverPublicSettings, 'requireUserComments', false)
++    (iserverPublicSettings) =>
++        lodashGet(iserverPublicSettings, EnumIserverPublicSettings.RequireUserComments)?.value === 1
+ );
+ 
+ export const selectIsUserCommentsEnabledOnApp = createSelector(
+diff --git a/production/src/react/src/constants/EnumIserverPublicSettings.ts b/production/src/react/src/constants/EnumIserverPublicSettings.ts
+new file mode 100644
+index 000000000000..81581ff686f2
+--- /dev/null
++++ b/production/src/react/src/constants/EnumIserverPublicSettings.ts
+@@ -0,0 +1,8 @@
++enum EnumIserverPublicSettings {
++    /**
++     * Specifies the setting for requiring user comments.
++     */
++    RequireUserComments = 194,
++}
++
++export default EnumIserverPublicSettings;
+diff --git a/production/src/react/src/services/ConfigService.js b/production/src/react/src/services/ConfigService.js
+index d202b5a47ab5..febd3396095d 100644
+--- a/production/src/react/src/services/ConfigService.js
++++ b/production/src/react/src/services/ConfigService.js
+@@ -48,5 +48,12 @@ export function extendMcsTrial() {
+ }
+ 
+ export function getIserverPublicSettings() {
+-    return fetchRestApi('/iserver/settings/publicsettings?id=176', true);
++    return fetchRestApi('/iserver/settings/publicsettings?id=194').then((response) => {
++        const settings = response?.settings || [];
++        const publicSettings = {};
++        for (const setting of settings) {
++            publicSettings[setting.id] = setting;
++        }
++        return publicSettings;
++    });
+ }
+
+From 144e2409c1bcb4d80b55cb52052716c4ea355544 Mon Sep 17 00:00:00 2001
+From: Zhenjian Deng <zdeng@microstrategy.com>
+Date: Thu, 9 Jul 2026 11:11:01 +0800
+Subject: [PATCH 6/7] support user comments for rwd save workflow
+
+---
+ .../dossier/RwdEditPageContainer/index.js     |  8 +++++++-
+ .../MenuBarContainer/RwdSaveHandlers.js       | 20 +++++++++++++++++++
+ 2 files changed, 27 insertions(+), 1 deletion(-)
+
+diff --git a/production/src/react/src/components/dossier/RwdEditPageContainer/index.js b/production/src/react/src/components/dossier/RwdEditPageContainer/index.js
+index 6bbc2f43bfce..1983f06a9a16 100644
+--- a/production/src/react/src/components/dossier/RwdEditPageContainer/index.js
++++ b/production/src/react/src/components/dossier/RwdEditPageContainer/index.js
+@@ -15,7 +15,7 @@ import {
+ import { MojoLoader } from '../../../utils/ResourceMgr';
+ import { selectFeatureFlags } from '../../AppContainer/selectors';
+ import { selectCurrentDossierStid, selectCreateRwdFromDatasetId } from '../dossierSelectors';
+-import { rwdSaveAs } from '../../navbar/RwdAuthoring/MenuBarContainer/RwdSaveHandlers';
++import { rwdSaveAs, rwdDirectSaveWithUserComment } from '../../navbar/RwdAuthoring/MenuBarContainer/RwdSaveHandlers';
+ import './styles.scss';
+ 
+ // Provide methods for Library Web app (outside of iframe) to access RWD edit page (inside of iframe)
+@@ -327,6 +327,11 @@ function RwdEditPageContainer({ projectId, messageId, isNewRwd, prevMessageId })
+                         }
+                     }
+ 
++                    this.contentWindow.mstrRwdSaveWithUserComments = function (saveFn) {
++                        console.log('mstrRwdSaveWithUserComments called');
++                        rwdDirectSaveWithUserComment(saveFn);
++                    };
++
+                     if (Number.isInteger(rwdEditObj.acg)) {
+                         mstrAppProxy.updateDossierAcg(rwdEditObj.acg);
+                     }
+@@ -346,6 +351,7 @@ function RwdEditPageContainer({ projectId, messageId, isNewRwd, prevMessageId })
+                 };
+ 
+                 iframe.style.visibility = 'hidden';
++
+                 openRwdDesignMode(
+                     iframe.contentWindow.document,
+                     projectId,
+diff --git a/production/src/react/src/components/navbar/RwdAuthoring/MenuBarContainer/RwdSaveHandlers.js b/production/src/react/src/components/navbar/RwdAuthoring/MenuBarContainer/RwdSaveHandlers.js
+index 49d102809f01..21c3b04cc250 100644
+--- a/production/src/react/src/components/navbar/RwdAuthoring/MenuBarContainer/RwdSaveHandlers.js
++++ b/production/src/react/src/components/navbar/RwdAuthoring/MenuBarContainer/RwdSaveHandlers.js
+@@ -304,3 +304,23 @@ export const saveBeforeAction = (actionFn) => {
+ 
+     cse.open();
+ };
++
++export const rwdDirectSaveWithUserComment = (saveFn) => {
++    if (mstrAppProxy.isUserCommentsEnabled()) {
++        const dialog = new mstrmojo.UserCommentDialog({
++            requireUserComment: mstrAppProxy.isUserCommentsRequired(),
++            onSave: function (comment, disableUserComments) {
++                if (disableUserComments) {
++                    mstrAppProxy.disableUserComments();
++                }
++                saveFn(comment ?? '');
++            },
++            onClose: function onClose() {
++                this.destroy();
++            },
++        });
++        dialog.open();
++    } else {
++        saveFn('');
++    }
++};
+
+From 3c440a5ae59aa33ffca2b8d0622da7218b5f93ef Mon Sep 17 00:00:00 2001
+From: Zhenjian Deng <zdeng@microstrategy.com>
+Date: Thu, 9 Jul 2026 13:05:48 +0800
+Subject: [PATCH 7/7] remove unexpected dev log
+
+---
+ .../react/src/components/dossier/RwdEditPageContainer/index.js   | 1 -
+ 1 file changed, 1 deletion(-)
+
+diff --git a/production/src/react/src/components/dossier/RwdEditPageContainer/index.js b/production/src/react/src/components/dossier/RwdEditPageContainer/index.js
+index 1983f06a9a16..c9e28dee2cfa 100644
+--- a/production/src/react/src/components/dossier/RwdEditPageContainer/index.js
++++ b/production/src/react/src/components/dossier/RwdEditPageContainer/index.js
+@@ -328,7 +328,6 @@ function RwdEditPageContainer({ projectId, messageId, isNewRwd, prevMessageId })
+                     }
+ 
+                     this.contentWindow.mstrRwdSaveWithUserComments = function (saveFn) {
+-                        console.log('mstrRwdSaveWithUserComments called');
+                         rwdDirectSaveWithUserComment(saveFn);
+                     };
+ 

@@ -9,4 +9,15 @@ describe('uxAccessProbePrompt.mjs (batch-5 leaf)', () => {
     expect(UX_MARKER_SNIPPET).toContain('hasEmailInput')
     expect(buildUxAccessProbePrompt({ figmaUrl: 'https://figma.com/x', outputPath: '/out.json', profileDir: '/p' })).toContain('UX access probe')
   })
+
+  it('prefers the authenticated Codex in-app browser before Chrome and persistent Playwright', () => {
+    const prompt = buildUxAccessProbePrompt({ figmaUrl: 'https://figma.com/x', outputPath: '/out.json', profileDir: '/p' })
+    const inApp = prompt.indexOf('Tier 1 — use the authenticated Codex in-app browser')
+    const chrome = prompt.indexOf("Tier 2 — reuse the operator's already-authenticated Chrome")
+    const playwright = prompt.indexOf('Tier 3 — open a browser for a manual login')
+
+    expect(inApp).toBeGreaterThan(-1)
+    expect(chrome).toBeGreaterThan(inApp)
+    expect(playwright).toBeGreaterThan(chrome)
+  })
 })
