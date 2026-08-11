@@ -216,9 +216,11 @@ as `INPUTS_VALID`; no plan or measured trial exists.
    lock/receipt/ledger/docs as one candidate commit. Make no corpus or lock change
    after this commit.
 6. Clone/check out that exact candidate commit into a new temporary directory.
-   Require an empty `git status --porcelain`, assert the main output root and all
-   other `output/` trees are absent, then run input-only verification with live
-   tripwires armed. It must report `INPUTS_VALID` with zero live retrieval.
+   Require an empty `git status --porcelain`, assert the campaign runtime
+   coordinate `output/plan-quality/golden-backtest-v1/` is absent, then run
+   input-only verification with live tripwires armed. Repository-tracked
+   historical `output/verification/` fixtures are not campaign runtime state.
+   Verification must report `INPUTS_VALID` with zero live retrieval.
 7. Write the verification receipt outside the candidate checkout, binding the
    exact commit and corpus tree digest, and stop at a new
    `INPUT-LOCK-APPROVAL`. The approval must name the same commit and digest.
@@ -268,7 +270,7 @@ Only after the new input lock is approved:
 | E1 | Output path dossier | Every mutable path begins with the main worktree output root; none begins with `.codex/worktrees`. | Updated Stage 5 handoff and focused test output. |
 | E2 | Portable input ledger | Paths are repository-relative, digests/sizes match, no machine username or disposable worktree identifier appears. | Committed `inputs.lock.json` and input digest ledger. |
 | E3 | Frozen corpus contents | Complete evidence and provenance are present; secrets and evaluator answer sets are absent. | Tracked `frozen-inputs/` tree and redaction report. |
-| E4 | Immutable-commit replay | Input verification succeeds from a clean checkout of the exact candidate commit after all runtime output is absent. | Commit-and-tree-bound verification receipt. |
+| E4 | Immutable-commit replay | Input verification succeeds from a clean checkout of the exact candidate commit while the campaign runtime coordinate is absent. | Commit-and-tree-bound verification receipt. |
 
 ## Archive-cleanup prevention
 

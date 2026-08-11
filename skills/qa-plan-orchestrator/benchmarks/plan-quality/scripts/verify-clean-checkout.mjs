@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
+import { campaignRuntimeOutputPath } from '../lib/campaign/cleanCheckoutVerification.mjs'
 
 const execFile = promisify(execFileCallback)
 const here = dirname(fileURLToPath(import.meta.url))
@@ -36,14 +37,15 @@ const main = async () => {
   let added = false
   try {
     await execFile('git', ['-C', repositoryRoot, 'worktree', 'add', '--detach', checkout, commit]); added = true
-    if (await exists(join(checkout, 'output'))) fail('clean checkout unexpectedly contains runtime output')
+    const runtimeOutput = campaignRuntimeOutputPath({ checkout, campaign })
+    if (await exists(runtimeOutput)) fail('clean checkout unexpectedly contains campaign runtime output')
     const before = (await execFile('git', ['-C', checkout, 'status', '--porcelain'])).stdout
     if (before) fail('candidate checkout is not clean')
     const script = join(checkout, 'skills/qa-plan-orchestrator/benchmarks/plan-quality/scripts/verify-frozen-corpus.mjs')
     const verified = await execFile(process.execPath, [script, '--campaign', campaign], { cwd: checkout, maxBuffer: 50 * 1024 * 1024 })
     if (!verified.stdout.includes('FROZEN_CORPUS_VALID')) fail('frozen corpus verifier did not reach terminal success')
     const after = (await execFile('git', ['-C', checkout, 'status', '--porcelain'])).stdout
-    if (after || await exists(join(checkout, 'output'))) fail('verification mutated the candidate checkout')
+    if (after || await exists(runtimeOutput)) fail('verification mutated the candidate checkout')
     const lockPath = join(checkout, 'skills/qa-plan-orchestrator/benchmarks/plan-quality/campaigns', campaign, 'inputs.lock.json')
     const lockBytes = await readFile(lockPath); const lock = JSON.parse(lockBytes)
     const tree = (await execFile('git', ['-C', checkout, 'rev-parse', '--verify', 'HEAD^{tree}'])).stdout.trim()

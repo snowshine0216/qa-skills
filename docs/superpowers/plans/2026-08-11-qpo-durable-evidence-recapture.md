@@ -128,10 +128,10 @@ becomes an empty or N/A result.
    exclusion ledger, Figma inventory, feature-decision ledger, and QPO
    consumption dossier. Confirm the primary output root has no `trials/`.
 8. Commit the candidate corpus, verify the exact commit from a fresh clean
-   checkout with all `output/` trees absent, write the external commit/tree-bound
-   verification receipt, run repository gates, and use the `ship` workflow to
-   open a PR against `codex/golden-backtest-handoff` for human
-   `INPUT-LOCK-APPROVAL`.
+   checkout with `output/plan-quality/golden-backtest-v1/` absent, write the
+   external commit/tree-bound verification receipt, run repository gates, and
+   use the `ship` workflow to open a PR against
+   `codex/golden-backtest-handoff` for human `INPUT-LOCK-APPROVAL`.
 
 ## Verification
 
@@ -146,7 +146,7 @@ becomes an empty or N/A result.
 | A5 | Captured input verification | `npm run eval:plan-quality -- verify --campaign golden-backtest-v1 --inputs-only` | Exit 0 and prints `INPUTS_VALID`; all six lanes, 18 manifests, family ledgers, corpus tree, and QPO-consumption checks pass with zero live retrieval |
 | A6 | Frozen corpus tracked and sanitized | `node skills/qa-plan-orchestrator/benchmarks/plan-quality/scripts/verify-frozen-corpus.mjs --campaign golden-backtest-v1` | Exit 0 and prints `FROZEN_CORPUS_VALID`; lock/index closure is exact and the secret/allowlist scan has zero findings |
 | A7 | No Stage 5 work | `test ! -d /Users/xuyin/Documents/Repository/qa-skills/output/plan-quality/golden-backtest-v1/trials` | Exit 0 |
-| A8 | Clean-checkout durability | `node skills/qa-plan-orchestrator/benchmarks/plan-quality/scripts/verify-clean-checkout.mjs --campaign golden-backtest-v1 --commit HEAD` | Exit 0 and prints `CLEAN_CHECKOUT_INPUTS_VALID`; checkout is clean, has no `output/`, makes zero live calls, and matches the commit/tree receipt |
+| A8 | Clean-checkout durability | `node skills/qa-plan-orchestrator/benchmarks/plan-quality/scripts/verify-clean-checkout.mjs --campaign golden-backtest-v1 --commit HEAD` | Exit 0 and prints `CLEAN_CHECKOUT_INPUTS_VALID`; checkout is clean, has no campaign runtime output, makes zero live calls, and matches the commit/tree receipt |
 | A9 | QPO skill/document contract | `npx vitest run lib/tests/qaSkillDocumentationBenchmark.test.mjs skills/qa-plan-orchestrator/scripts/test/cli/cliOptionParity.test.mjs` | Exit 0; docs, CLI, and skill contract agree |
 | A10 | Repository gate | `npm test` | Exit 0 |
 | A11 | Diff hygiene | `git diff --check` | Exit 0 |
@@ -162,4 +162,3 @@ becomes an empty or N/A result.
 | E5 | Feature decision and knowledge families | Open the decision/research ledger and the native projections | BCVE/BCFR are net-new capability N/A; BCED is Workstation parity with required capability; wiki/XF/supplemental/deep evidence is complete or exactly justified N/A and targets ordinary QPO paths | `skills/qa-plan-orchestrator/benchmarks/plan-quality/campaigns/golden-backtest-v1/review/knowledge-and-parity-ledger.md` |
 | E6 | QPO consumption | Open the per-manifest consumption matrix | Every manifest materializes; Phase 0/1/2.5/4.5 frozen providers consume the expected files; live-call count is zero; no answer set is present | `skills/qa-plan-orchestrator/benchmarks/plan-quality/campaigns/golden-backtest-v1/review/qpo-consumption-dossier.md` |
 | E7 | Immutable clean-checkout replay | Review the PR body and external receipt named there | Exact PR commit and corpus-tree digest match; clean checkout reports `INPUTS_VALID`; no runtime output was needed | `/Users/xuyin/Documents/Repository/qa-skills/output/plan-quality/golden-backtest-v1/verification/clean-checkout-receipt.json` |
-
