@@ -1,5 +1,24 @@
 # TODOS
 
+## QPO frozen-evidence single-lane reset (v0.16.44.2)
+
+- [ ] **Build one unified BCVE-6124 evidence package before relaunch.** In a
+  fresh worktree, manually prove Design Doc, Figma, cutoff-valid Jira, selected
+  XF articles, and selected wiki knowledge in one hash-locked lane; make the
+  evidence capture/lock/projection/materialization change the final tested
+  pre-canary stage, then run only the one-feature CLI canary and compare its QA
+  plan with the Golden data.
+- [ ] **Expose recoverable relay failures without losing authorization lineage.**
+  Preserve the append-only failure record in the projected operator view while
+  retaining the authorized `spawn_manifest` continuation coordinate.
+- [ ] **Constrain durable QPO failure diagnostics.** Preserve the coded halt
+  reason from stdout without retaining arbitrary child output such as cookies,
+  credential-bearing URLs, or unnamed tokens in campaign events.
+- [ ] **Bound production Git recovery subprocesses.** Add explicit timeouts and
+  actionable failures to worktree listing, repository resolution, and exact
+  orphan-worktree removal so a hung Git process cannot hold the attempt lease
+  indefinitely.
+
 ## QPO frozen-evidence backtest follow-up (v0.16.42.1)
 
 - [ ] **Execute the approved staged backtest plan.** Begin with the Stage 1 SDD task using the explicit Terra/Sol routing in `docs/handoffs/2026-08-08-qpo-frozen-evidence-backtest.md`; stop at every named stage gate and do not collect live evidence before its later approval.
