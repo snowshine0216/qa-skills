@@ -1,3 +1,18 @@
+## [0.16.44.1] - 2026-08-11
+
+### Added
+
+- **Reusable frozen-evidence preparation.** Added a case-scoped, authorization-bound preparation command for collecting the full Stage 4 evidence contract from pinned Jira, design, Figma, feature-parity, wiki, cross-functional, and research inputs.
+
+### Changed
+
+- **Durable campaign evidence.** Mutable capture work now stays under the primary checkout's gitignored output tree, while the complete sanitized corpus and portable hash lock are committed for clean-checkout QPO consumption and human review.
+- **Authenticated Figma routing.** Evidence capture now prefers the signed-in Codex browser, then signed-in Chrome, before persistent Playwright fallback.
+
+### Fixed
+
+- **Fail-closed Stage 4 publication.** Corpus publication rejects malformed feature decisions, machine-local coordinates, symlink/path escapes, unaccounted bytes, secret-bearing projections, and generator-visible internal defect evidence.
+
 ## [0.16.44.0] - 2026-08-11
 
 ### Added

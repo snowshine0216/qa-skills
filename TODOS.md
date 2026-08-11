@@ -4,6 +4,17 @@
 
 - [ ] **Execute the approved staged backtest plan.** Begin with the Stage 1 SDD task using the explicit Terra/Sol routing in `docs/handoffs/2026-08-08-qpo-frozen-evidence-backtest.md`; stop at every named stage gate and do not collect live evidence before its later approval.
 
+## QPO frozen-evidence durability follow-ups (v0.16.44.1)
+
+- [ ] **Publish mutable capture manifests atomically.** Preparation intentionally
+  refreshes the relay manifest only after the preceding output and parent
+  attestation are complete, but a direct write can still expose truncated JSON
+  after interruption; use an atomic replace or digest-addressed dispatch file
+  without weakening resumable Stage 4 ordering.
+- [ ] **Preserve clean-checkout filesystem diagnostics.** Treat only `ENOENT` as
+  an absent `output/` directory so permission and I/O failures cannot be
+  reported as a clean checkout.
+
 ## QPO frozen-evidence Stage 3 follow-ups (v0.16.43.0)
 
 - [ ] **Preserve subprocess signal and nonzero-exit failures before relay handling.** A terminated production QPO child can expose `code: null`, and a printed spawn manifest must not convert a crashing child into a successful pause.
