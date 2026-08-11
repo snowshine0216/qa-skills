@@ -6,6 +6,7 @@ import { validateAuthoritativeGoogleMapsResearch } from './knowledgeResearchCapt
 import { createTrustedKnowledgeSnapshot } from './trustedKnowledgeSnapshot.mjs'
 import { projectDesignManifestFiles } from './designStorage.mjs'
 import { projectQpoPhase1Files } from './qpoPhase1Projection.mjs'
+import { resolveDesignEvidence } from '../designEvidencePolicy.mjs'
 import { materializeQpoResearchProjection } from './qpoResearchProjection.mjs'
 
 const SHA = /^[0-9a-f]{64}$/
@@ -143,7 +144,7 @@ export const buildLaneLock = async ({ outputRoot, caseId, lane, laneContract, as
   const laneRoot = join(outputRoot, 'frozen-inputs', caseId, lane)
   const outputs = Object.fromEntries(await Promise.all(Object.values(captures).map(async family => [family, await verifyReceipt({ path: join(laneRoot, `${family}.json`), caseId, lane, family })])))
   const providers = Object.fromEntries(Object.entries(outputs).map(([family, output]) => [family, output.value.provider]))
-  const phase1Rows = await projectQpoPhase1Files({ laneRoot, caseId, lane, providers })
+  const phase1Rows = await projectQpoPhase1Files({ laneRoot, caseId, lane, laneContract, providers })
   const phase1 = Object.fromEntries(Object.keys(captures).map(family => [family, []]))
   phase1.jira.push(...phase1Rows.filter(row => row.target_path.startsWith(`context/jira_`)))
   phase1.github.push(...phase1Rows.filter(row => row.target_path.startsWith(`context/github_`)))
@@ -164,6 +165,6 @@ export const buildLaneLock = async ({ outputRoot, caseId, lane, laneContract, as
   const manifestLedger = buildTrialManifestLedger({ frozenRoot: laneRoot, caseId, lane, laneContract, asOf, capturedAt, qpoCommit, families })
   await Promise.all(manifestLedger.map(async row => writeFile(row.manifest_path, canonical(row.manifest), { flag: 'wx' })))
   const jira = outputs.jira_catalog.value.provider; const github = outputs.github_eligible_capture.value.provider; const figma = outputs.figma
-  const lock = { case_id: caseId, lane, frozen_root: outputRoot, as_of: asOf, captured_at: capturedAt, qpo_commit: qpoCommit, knowledge_root: knowledgeRoot, knowledge_digest: knowledgeSnapshot.sourceDigest, knowledge_provenance_id: knowledgeSnapshot.provenanceId, families: await inputLockFiles({ outputs, laneRoot, phase1 }), github: buildGithubLedger(github), labels: [...new Set([lane, ...(jira?.issues ?? []).flatMap(issue => issue.labels ?? [])])].sort(), figma: figmaLedger(figma), manifest_ledger: manifestLedger.map(({ manifest, ...row }) => row) }
+  const lock = { case_id: caseId, lane, design_evidence: resolveDesignEvidence({ lane, laneContract }), frozen_root: outputRoot, as_of: asOf, captured_at: capturedAt, qpo_commit: qpoCommit, knowledge_root: knowledgeRoot, knowledge_digest: knowledgeSnapshot.sourceDigest, knowledge_provenance_id: knowledgeSnapshot.provenanceId, families: await inputLockFiles({ outputs, laneRoot, phase1 }), github: buildGithubLedger(github), labels: [...new Set([lane, ...(jira?.issues ?? []).flatMap(issue => issue.labels ?? [])])].sort(), figma: figmaLedger(figma), manifest_ledger: manifestLedger.map(({ manifest, ...row }) => row) }
   return validateLaneLock({ lock, caseId, lane, expectedTrials: maxTrials(laneContract) })
 }

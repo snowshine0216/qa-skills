@@ -1,7 +1,12 @@
+import { resolveDesignEvidence } from '../designEvidencePolicy.mjs'
+
 const SHA = /^[0-9a-f]{64}$/
 const freeze = value => Object.freeze(structuredClone(value))
 const fail = message => { throw new Error(`CAMPAIGN_CAPTURE: design ${message}`) }
-const canBeNa = ({ lane, family, case_id: caseId }) => lane === 'cutoff_clean' || (family === 'figma' && caseId === 'BCFR-4963')
+const canBeNa = ({ lane, family, case_id: caseId, design_evidence: designEvidence }) => {
+  const policy = resolveDesignEvidence({ lane, designEvidence })
+  return policy === 'excluded' || (policy === 'retrospective' && family === 'figma' && caseId === 'BCFR-4963')
+}
 
 export const renderDesignCapture = payload => {
   const family = payload?.family

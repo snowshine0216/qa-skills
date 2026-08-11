@@ -11,6 +11,20 @@
 - **Spawn request key.** Canonical envelope is `dispatch`. Readers still accept leftover `openclaw` manifests. Claude and Codex role model pins are unchanged.
 - **Operator map.** Root README is a project-level skill and tool map. QPO, qa-browser-test, and strategy-test have short READMEs. ADR 0029 records the envelope and inherit decisions.
 
+## [0.16.44.3] - 2026-08-11
+
+### Added
+
+- **Canonical frozen canary contract.** Added the immutable `golden-backtest-v2` skeleton for exactly one BCVE-6124 canonical trial with mandatory design evidence and public CLI campaign selection.
+
+### Changed
+
+- **Contract-driven frozen evidence.** Capture, publication, materialization, exact evaluation, and QPO launch now derive design behavior from the lane contract while preserving the ten-family portable lock and twelve-family QPO manifest.
+
+### Fixed
+
+- **Fail-closed canonical boundaries.** Required Figma, manifest schema versions, manifest-only Google Maps/reference dispositions, and staging design policy are now validated before immutable publication or execution.
+
 ## [0.16.44.2] - 2026-08-11
 
 ### Changed

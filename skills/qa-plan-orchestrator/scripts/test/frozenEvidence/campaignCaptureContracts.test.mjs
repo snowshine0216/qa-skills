@@ -16,6 +16,7 @@ import { validateFrozenManifest } from '../../lib/frozenEvidence/manifestSchema.
 import { createInputVerifier } from '../../../benchmarks/plan-quality/lib/campaign/productionRuntime.mjs'
 import { createInputMaterializer } from '../../../benchmarks/plan-quality/lib/campaign/inputMaterialization.mjs'
 import { createImmutablePublisher } from '../../../benchmarks/plan-quality/lib/campaign/immutablePublication.mjs'
+import { collectCampaignInputLock } from '../../lib/frozenEvidence/campaignCapture.mjs'
 
 const sha = 'a'.repeat(64)
 const dirs = []
@@ -30,7 +31,7 @@ const jiraProvider = () => ({
   },
 })
 const families = ['jira_catalog', 'github_eligible_capture', 'confluence_se', 'figma', 'wiki_knowledge', 'capability', 'knowledge_pack', 'deep_research', 'supplemental_research', 'xf_knowledge']
-const roles = { jira_catalog: 'qa-evidence-jira', github_eligible_capture: 'qa-evidence-github', confluence_se: 'qa-evidence-confluence', figma: 'qa-evidence-figma', wiki_knowledge: 'qa-frozen-evidence-capture', capability: 'qa-frozen-evidence-capture', knowledge_pack: 'qa-frozen-evidence-capture', deep_research: 'qa-frozen-evidence-capture', supplemental_research: 'qa-frozen-evidence-capture', xf_knowledge: 'qa-frozen-evidence-capture' }
+const roles = { jira_catalog: 'qa-evidence-jira', github_eligible_capture: 'qa-evidence-github', confluence_se: 'qa-evidence-confluence', figma: 'qa-evidence-figma', wiki_knowledge: 'qa-frozen-evidence-capture', capability: 'qa-frozen-evidence-capture', knowledge_pack: 'qa-frozen-evidence-capture', deep_research: 'qa-frozen-evidence-capture', supplemental_research: 'qa-frozen-evidence-capture', xf_knowledge: 'qa-frozen-evidence-capture', input_lock: 'qa-frozen-evidence-capture' }
 const attest = async ({ path, bytes, caseId = 'BCVE-6124', lane, family }) => {
   await writeFile(`${path}.dispatch-receipt.json`, canonical({ schema_version: 1, runtime: 'codex', agent_id: `frozen-${caseId}-${lane}-${family}`, agent_type: roles[family], model: 'gpt-5.6-terra', model_source: 'parent_attested_runtime', profile_digest: '', dispatched_at: '2026-08-10T00:00:00.000Z', output_path: path }))
   await writeFile(`${path}.output-attestation.json`, canonical({ schema_version: 1, issuer: 'plan-quality-codex-parent', status: 'completed', no_replace: true, output_path: path, output_digest: hash(bytes) }))
@@ -59,6 +60,17 @@ describe('frozen-evidence lane-lock contract', () => {
     expect(() => validateInputLockCaptureTime({ payload: { as_of: sourceContract.as_of }, sourceContract })).toThrow(/captured_at/i)
     expect(() => validateInputLockCaptureTime({ payload: { as_of: sourceContract.as_of, captured_at: 'not-a-date' }, sourceContract })).toThrow(/ISO/i)
     expect(validateInputLockCaptureTime({ payload: { as_of: sourceContract.as_of, captured_at: '2026-08-10T01:02:03.000Z' }, sourceContract })).toBe('2026-08-10T01:02:03.000Z')
+  })
+
+  it('rejects a collected canonical lane lock that drops its design contract', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'capture-collect-design-')); dirs.push(root)
+    const path = join(root, 'frozen-inputs', 'BCVE-6124', 'canonical', 'lane-lock.json')
+    await mkdir(join(path, '..'), { recursive: true })
+    const bytes = Buffer.from(canonical({ case_id: 'BCVE-6124', lane: 'canonical', manifest_ledger: [], as_of: '2026-08-10T00:00:00.000Z', qpo_commit: 'a'.repeat(40), knowledge_root: join(root, 'knowledge'), knowledge_digest: 'b'.repeat(64), knowledge_provenance_id: 'knowledge-1', families: {}, github: {}, labels: [], figma: {} }))
+    await writeFile(path, bytes); await attest({ path, bytes, lane: 'canonical', family: 'input_lock' })
+    const config = { id: 'golden-backtest-v2', cases: ['BCVE-6124'], lanes: ['canonical'], laneContracts: { canonical: { trials_required: 1, design_evidence: 'required' } } }
+
+    await expect(collectCampaignInputLock({ config, outputRoot: root })).rejects.toThrow(/incomplete lane lock/i)
   })
 
   it('preserves repository-qualified PR identities and canonical exclusion dispositions', () => {
@@ -107,6 +119,19 @@ describe('frozen-evidence family contracts', () => {
     const envelope = { payload: { not_applicable: true, reason: 'The cutoff-clean lane excludes post-cutoff design evidence.' } }
     await expect(renderFamily({ family: 'figma', envelope, request: { lane: 'cutoff_clean', caseId: 'BCVE-6124', source_contract: contract } })).resolves.toMatchObject({ provider: { not_applicable: true } })
     await expect(renderFamily({ family: 'figma', envelope, request: { lane: 'design_shadow', caseId: 'BCVE-6124', source_contract: contract } })).rejects.toThrow(/source URL|required/i)
+  })
+
+  it('applies required canonical design source and view contracts without relying on the legacy lane name', async () => {
+    const contract = {
+      lane_contract: { trials_required: 1, design_evidence: 'required' },
+      figma: { source_url: 'https://figma.test/file/1', requested_view_ids: ['frame-a'] },
+    }
+    const request = { lane: 'canonical', caseId: 'BCVE-6124', source_contract: contract }
+    const valid = { source_url: contract.figma.source_url, views: [{ requested_view: 'frame-a', captured_view: 'frame-a', bytes_sha256: sha }] }
+
+    await expect(renderFamily({ family: 'figma', envelope: { payload: valid }, request })).resolves.toMatchObject({ provider: { source_url: contract.figma.source_url } })
+    await expect(renderFamily({ family: 'figma', envelope: { payload: { ...valid, source_url: 'https://figma.test/other' } }, request })).rejects.toThrow(/source URL/i)
+    await expect(renderFamily({ family: 'figma', envelope: { payload: { not_applicable: true, reason: 'missing source' } }, request })).rejects.toThrow(/required|source URL/i)
   })
 
   it('requires terminal provenance-backed research rows including explicit zero results', () => {
@@ -178,6 +203,11 @@ describe('lane-lock construction', () => {
     const manifestPath = lock.manifest_ledger[0].manifest_path
     const manifestBytes = await readFile(manifestPath)
     const manifest = JSON.parse(manifestBytes)
+    expect(lock.design_evidence).toBe('excluded')
+    expect(Object.keys(manifest.families).sort()).toEqual([
+      'capability', 'confluence', 'deep_research', 'figma', 'github', 'google_maps_research',
+      'jira', 'knowledge_pack', 'reference_research', 'supplemental_research', 'wiki_knowledge', 'xf_knowledge',
+    ])
     expect(validateFrozenManifest(manifest, { manifestPath })).toMatchObject({ ok: true })
     expect(manifest.families.google_maps_research).toMatchObject({ status: 'frozen', files: [{ source_path: 'google_maps_research.json', target_path: 'context/google_maps_research.json', sha256: hash(await readFile(join(laneRoot, 'deep_research.json'))) }] })
     await expect(readFile(join(laneRoot, 'google_maps_research.json'))).resolves.toEqual(await readFile(join(laneRoot, 'deep_research.json')))

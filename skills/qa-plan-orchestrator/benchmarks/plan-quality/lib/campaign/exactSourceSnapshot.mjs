@@ -71,6 +71,12 @@ export const createExactSourceSnapshot = ({ readFile, realpath = async path => p
     ])
     const approvedPath = receipt.json?.approved_manifest?.path
     const approved = await json(await exact({ path: approvedPath, digest: proof.approved_manifest_digest, label: 'approved manifest' }))
+    if (approved.json?.schema_version !== 1) {
+      if (lock.json?.schema_version === 2 || approved.json?.schema_version !== undefined) fail('approved manifest schema version must be 1')
+    } else {
+      const schema = validateFrozenManifest({ ...approved.json, manifest_path: approved.path }, { manifestPath: approved.path })
+      if (schema.ok !== true) fail(`approved manifest schema is invalid: ${schema.failures.join('; ')}`)
+    }
     const value = receipt.json
     if (value?.schema_version !== 1 || value?.issuer !== 'plan-quality-input-materializer' || value?.status !== 'issued' || value?.no_replace !== true || !same(value.identity, identity)
       || value?.approved_lock?.path !== lock.path || value?.approved_lock?.digest !== lock.digest || value?.approved_manifest?.path !== approved.path || value?.approved_manifest?.digest !== approved.digest
@@ -90,8 +96,7 @@ export const createExactSourceSnapshot = ({ readFile, realpath = async path => p
     if (!sameLedger(lockArtifacts, approvedLockedArtifacts)) fail('approved lock and manifest artifact ledgers disagree')
     if (manifestOnlyArtifacts.length > 0) {
       const selected = (protectedLane?.manifest_ledger ?? []).filter(row => row?.trial === identity.trial)
-      const schema = validateFrozenManifest(approved.json, { manifestPath: approved.path })
-      if (selected.length !== 1 || selected[0].manifest_path !== approved.path || selected[0].manifest_digest !== approved.digest || schema.ok !== true) fail('manifest-only families are not bound by the approved lock')
+      if (selected.length !== 1 || resolve(selected[0].manifest_path) !== approved.path || selected[0].manifest_digest !== approved.digest) fail('manifest-only families are not bound by the approved lock')
     }
     const sourceRows = fileRows(approved.json); const derivedRows = fileRows(bindingManifest.json); const mappings = value.files
     if (!Array.isArray(mappings) || mappings.length === 0 || mappings.length < sourceRows.length || derivedRows.length !== sourceRows.length) fail('materialization mapping is incomplete')

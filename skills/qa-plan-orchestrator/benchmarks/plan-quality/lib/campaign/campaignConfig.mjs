@@ -1,6 +1,9 @@
 const MUTABLE_CASE_KEYS = new Set(['generation', 'semantic_judges', 'evaluation', 'trials', 'status'])
 const APPROVED_CASES = Object.freeze(['BCVE-6124', 'BCFR-4963', 'BCED-5432'])
-const APPROVED_LANES = Object.freeze(['cutoff_clean', 'design_shadow'])
+const CAMPAIGN_COORDINATES = Object.freeze({
+  'golden-backtest-v1': Object.freeze({ cases: APPROVED_CASES, lanes: Object.freeze(['cutoff_clean', 'design_shadow']) }),
+  'golden-backtest-v2': Object.freeze({ cases: Object.freeze(['BCVE-6124']), lanes: Object.freeze(['canonical']) }),
+})
 const failure = message => { throw new Error(`CAMPAIGN_CONFIG: ${message}`) }
 const isObject = value => value && typeof value === 'object' && !Array.isArray(value)
 const deepFreeze = value => {
@@ -24,8 +27,10 @@ export const validateCasesManifest = manifest => {
 const normalize = config => {
   const cases = config?.cases
   const lanes = Object.keys(config?.lanes ?? {})
-  if (typeof config?.campaign_id !== 'string' || !sameValues(cases, APPROVED_CASES) || !sameValues(lanes, APPROVED_LANES)) failure('invalid campaign contract')
+  const approved = CAMPAIGN_COORDINATES[config?.campaign_id]
+  if (!approved || !sameValues(cases, approved.cases) || !sameValues(lanes, approved.lanes)) failure('invalid campaign contract')
   if (!config.output_root || !config.answer_sets || !config.model_policy || !Array.isArray(config.stop_gates)) failure('campaign contract is incomplete')
+  if (config.campaign_id === 'golden-backtest-v2' && config.lanes.canonical?.design_evidence !== 'required') failure('canonical design evidence must be required')
   const laneTrialCount = lane => {
     const count = config.lanes[lane]?.trials_required
     if (!Number.isInteger(count) || count < 1) failure(`invalid trials_required for ${lane}`)
@@ -40,6 +45,11 @@ export const readCampaignConfig = async ({ readFile }, path, casesPath) => {
   const config = normalize(JSON.parse(await readFile(path, 'utf8')))
   if (!casesPath) return config
   const manifestCases = validateCasesManifest(JSON.parse(await readFile(casesPath, 'utf8')))
-  if (!sameValues(config.cases, manifestCases)) failure('campaign case manifest does not match configuration')
+  if (!config.cases.every(caseId => manifestCases.includes(caseId))) failure('campaign case manifest does not contain the configured cohort')
   return config
+}
+
+export const supportedCampaignId = campaignId => {
+  if (!CAMPAIGN_COORDINATES[campaignId]) failure('unsupported campaign id')
+  return campaignId
 }

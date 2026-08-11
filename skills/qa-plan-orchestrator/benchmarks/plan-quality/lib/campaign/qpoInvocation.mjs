@@ -28,12 +28,20 @@ export const qpoEnvironment = (source = {}, { generatorRoot, qpoRunDir, knowledg
   return immutable({ ...Object.fromEntries(Object.entries(source).filter(([key, value]) => SAFE_ENV.has(key) && typeof value === 'string' && !SECRET.test(key))), QA_SKILLS_MAIN_ROOT: generatorRoot, FQPO_RUN_DIR: qpoRunDir, KNOWLEDGE_DIR: knowledgeDir, ...relay })
 }
 
-export const frozenDesignEnvironment = ({ approvedLane, materializedManifest, inputLockDigest, materializationReceiptDigest } = {}) => {
+export const frozenDesignEnvironment = ({ approvedLane, materializedManifest, inputLockDigest, materializationReceiptDigest, designEvidence } = {}) => {
   const approved = approvedLane?.families?.confluence
   const materialized = materializedManifest?.families?.confluence
   if (!SHA.test(inputLockDigest ?? '') || !SHA.test(materializationReceiptDigest ?? '') || approved?.status !== materialized?.status || approved?.reason !== materialized?.reason) failure('design ingestion provenance is incomplete or inconsistent')
+  const policy = designEvidence ?? approvedLane?.design_evidence ?? (approved.reason === CUTOFF_DESIGN_EXCLUSION ? 'excluded' : null)
+  if (policy === 'required') {
+    const approvedFigma = approvedLane?.families?.figma
+    const materializedFigma = materializedManifest?.families?.figma
+    if (approved.status !== 'frozen' || materialized.status !== 'frozen' || approvedFigma?.status !== 'frozen' || materializedFigma?.status !== 'frozen') failure('required design Confluence and Figma evidence must be frozen')
+    return immutable({})
+  }
   if (approved.status === 'frozen') return immutable({})
-  if (approved.status === 'not_applicable' && approved.reason === CUTOFF_DESIGN_EXCLUSION) return immutable({ FQPO_DESIGN_INGESTION: 'skipped' })
+  if (approved.status === 'not_applicable' && approved.reason === CUTOFF_DESIGN_EXCLUSION && policy === 'excluded') return immutable({ FQPO_DESIGN_INGESTION: 'skipped' })
+  if (approved.status === 'not_applicable' && policy === 'required') failure('required design evidence is not frozen')
   failure('design ingestion status is unsupported')
 }
 

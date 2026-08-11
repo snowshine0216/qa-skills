@@ -191,6 +191,21 @@ describe('exact source snapshot', () => {
     await expect(snapshot.snapshot({ identity: id, binding, approvedLock: { path: lockPath, digest: lockDigest } })).resolves.toMatchObject({ materialized: expect.any(Map), audit: expect.any(Map) })
     await expect(snapshot.snapshot({ identity: id, binding: { ...binding, sources: { receipt: { ...binding.sources.receipt, path: originalReceiptPath } } }, approvedLock: { path: lockPath, digest: lockDigest } })).rejects.toThrow(/receipt.*mapping|provenance/i)
     expect([...calls.values()].every(count => count === 1)).toBe(true)
+
+    const legacyLock = JSON.parse(files.get(lockPath).toString('utf8'))
+    const productionLockDigest = put(lockPath, { schema_version: 2, frozen_root: legacyLock.frozen_root, cases: { [id.case_id]: { lanes: { [id.lane]: legacyLock } } } })
+    const productionReceipt = JSON.parse(files.get(receiptPath).toString('utf8'))
+    productionReceipt.approved_lock.digest = productionLockDigest
+    const productionReceiptDigest = put(receiptPath, productionReceipt)
+    const productionDerived = JSON.parse(files.get(derivedPath).toString('utf8'))
+    productionDerived.materialization_receipt_digest = productionReceiptDigest
+    const productionDerivedDigest = put(derivedPath, productionDerived)
+    const productionBinding = structuredClone(binding)
+    productionBinding.materialization.manifest.digest = productionDerivedDigest
+    productionBinding.materialization.receipt.digest = productionReceiptDigest
+    const productionSnapshot = createExactSourceSnapshot({ readFile: async path => files.get(path), realpath: async path => path })
+
+    await expect(productionSnapshot.snapshot({ identity: id, binding: productionBinding, approvedLock: { path: lockPath, digest: productionLockDigest } })).rejects.toThrow(/approved manifest schema version/i)
   })
 
   it('scans JSON object coordinates without confusing escaped braces in strings', () => {

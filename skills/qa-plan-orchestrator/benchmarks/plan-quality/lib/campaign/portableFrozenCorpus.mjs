@@ -7,7 +7,7 @@ const contained = (root, path) => { const child = relative(root, path); return c
 const CORPUS_PREFIX = 'skills/qa-plan-orchestrator/benchmarks/plan-quality'
 const forbiddenKey = key => /(?:answer(?:[_-]?(?:sets?|key))?|golden|defect[_-]?oracle|expected[_-]?scenarios?|secret|credentials?|password|authorization(?:[_-]?header)?|access[_-]?tokens?|api[_-]?tokens?|cookie|webhook[_-]?url|raw[_-]?provider)/i.test(key)
 const forbiddenText = text => /(?:-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----|\bBearer\s+[A-Za-z0-9._~+/=-]{16,}|(?:access|api)[_-]?token\s*[:=]\s*["']?[A-Za-z0-9._~+/=-]{16,}|\b(?:answer(?:[_-]?(?:sets?|key))?|golden[_-]?answer|expected[_-]?scenario)\s*[:=]|https:\/\/hooks\.(?:slack|office)\.com\/)/i.test(text)
-const allowedName = name => /^(?:[A-Z][A-Z0-9]+-\d+\/(?:cutoff_clean|design_shadow)\/(?:source|native|audit|receipts|manifests|ledger)\/.+|[A-Z][A-Z0-9]+-\d+\/(?:cutoff_clean|design_shadow)\/(?:lane-lock|(?:trial-\d+\.)?manifest|(?:aggregate-)?receipt|(?:input-)?ledger)\.json)$/.test(name)
+const allowedName = name => /^(?:[A-Z][A-Z0-9]+-\d+\/[a-z][a-z0-9_]*\/(?:source|native|audit|receipts|manifests|ledger)\/.+|[A-Z][A-Z0-9]+-\d+\/[a-z][a-z0-9_]*\/(?:lane-lock|(?:trial-\d+\.)?manifest|(?:aggregate-)?receipt|(?:input-)?ledger)\.json)$/.test(name)
 const safeName = name => typeof name === 'string' && !name.startsWith('/') && !name.split('/').some(part => !part || part === '.' || part === '..')
 const assertPublishableJson = value => {
   if (typeof value === 'string') { if (forbiddenText(value)) failure('publication contains credential- or answer-like text'); return }

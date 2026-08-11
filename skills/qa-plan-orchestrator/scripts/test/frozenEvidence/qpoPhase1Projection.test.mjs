@@ -17,6 +17,19 @@ const roles = { jira_catalog: 'qa-evidence-jira', github_eligible_capture: 'qa-e
 afterEach(async () => Promise.all(roots.splice(0).map(root => rm(root, { recursive: true, force: true }))))
 
 describe('QPO Phase-1 frozen projection', () => {
+  it('uses the lane design-evidence contract instead of the legacy lane name', async () => {
+    const laneRoot = await mkdtemp(join(tmpdir(), 'qpo-phase1-policy-')); roots.push(laneRoot)
+    const providers = {
+      jira_catalog: { issues: [{ key: 'BCVE-6124', fields: { issuetype: { name: 'Feature' } } }], source_partition: { as_of: '2026-02-01T00:00:00.000Z', status: 'complete', rows: [{ key: 'BCVE-6124', type: 'Feature', created: '2026-01-01T00:00:00.000Z', excluded: false, reason: null }], included_keys: ['BCVE-6124'], excluded_keys: [], unresolved_keys: [] } },
+      github_eligible_capture: { search_ledger: [], included_ledger: [], excluded_ledger: [] },
+      confluence_se: { source_url: 'https://wiki.test/page', exported_body: { body: 'design' } },
+      figma: { source_url: 'https://figma.test/file', views: [{ requested_view: 'frame', sha256: 'a'.repeat(64) }] },
+    }
+    const rows = await projectQpoPhase1Files({ laneRoot, caseId: 'BCVE-6124', lane: 'design_shadow', laneContract: { design_evidence: 'excluded' }, providers })
+
+    expect(rows.map(row => row.target_path).some(path => path.includes('confluence_') || path.includes('figma_'))).toBe(false)
+  })
+
   it('projects conventional context paths and complete included PR patches from attested provider bytes', async () => {
     const laneRoot = await mkdtemp(join(tmpdir(), 'qpo-phase1-projection-')); roots.push(laneRoot)
     const patch = 'diff --git a/a.js b/a.js\n--- a/a.js\n+++ b/a.js\n@@ -1 +1 @@\n-old\n+new\n'

@@ -293,7 +293,7 @@ export const createProductionQpoRuntime = ({ outputRoot, repoRoot, readApprovedI
     const approvedLane = validated.lane
     if (await hashFile(materialization.manifestPath) !== materialization.manifestDigest) throw new Error('CAMPAIGN_RUNTIME: materialized manifest differs from its receipt-bound digest')
     const materializedManifest = await readJson(materialization.manifestPath)
-    const design_environment = frozenDesignEnvironment({ approvedLane, materializedManifest, inputLockDigest: approved.lockDigest, materializationReceiptDigest: materialization.receiptDigest })
+    const design_environment = frozenDesignEnvironment({ approvedLane, materializedManifest, designEvidence: approvedLane.design_evidence, inputLockDigest: approved.lockDigest, materializationReceiptDigest: materialization.receiptDigest })
     const lane = { ...approvedLane, manifest_path: materialization.manifestPath, materialization_receipt_path: materialization.receiptPath, materialization_receipt_digest: materialization.receiptDigest, design_environment, ...(materialization.orchestratorReceiptPath ? { orchestrator_receipt_path: materialization.orchestratorReceiptPath } : {}), ...(materialization.knowledgeRoot ? { knowledge_root: materialization.knowledgeRoot } : {}) }
     const { trialRoot, qpoRunDir } = attemptPaths(identity); await mkdir(trialRoot, { recursive: true }); await mkdir(qpoRunDir, { recursive: true })
     const statePath = statePathFor(identity); const intentPath = `${statePath}.intent.json`

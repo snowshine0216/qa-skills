@@ -67,6 +67,22 @@ describe('input lock', () => {
     await expect(verifier().validate(seOnly)).resolves.toMatchObject({ ok: true })
   })
 
+  it('accepts a canonical lock only when its required design evidence is frozen', async () => {
+    const canonical = lock()
+    canonical.lane = 'canonical'
+    canonical.labels = ['canonical']
+    canonical.design_evidence = 'required'
+
+    await expect(verifier().validate(canonical)).resolves.toMatchObject({ ok: true })
+
+    for (const family of ['confluence', 'figma']) {
+      const missing = structuredClone(canonical)
+      missing.families[family] = { status: 'not_applicable', reason: 'required design source is missing' }
+      if (family === 'figma') missing.figma = { digests: [] }
+      await expect(verifier().validate(missing)).resolves.toMatchObject({ ok: false })
+    }
+  })
+
   it('fails closed on unknown, invalid, unjustified N/A, or missing required shadow design', async () => {
     for (const mutate of [
       value => { value.families.capability = { status: 'unknown' } },

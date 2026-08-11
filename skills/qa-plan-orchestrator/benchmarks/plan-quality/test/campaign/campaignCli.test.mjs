@@ -56,6 +56,15 @@ describe('campaign CLI fixture integration', () => {
     expect(result.stderr).not.toContain('PLAN_QUALITY_FIXTURES_DIR')
   })
 
+  it('selects the tracked v2 campaign before validating public CLI coordinates', () => {
+    const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('PLAN_QUALITY_')))
+    const result = spawnSync(process.execPath, [executable, 'run', '--campaign', 'golden-backtest-v2', '--case', 'BCFR-4963', '--lane', 'canonical', '--trial', '1', '--attempt', '1'], { cwd: repoRoot, env, encoding: 'utf8', timeout: NODE_TIMEOUT_MS })
+
+    expect(result.status).toBe(1)
+    expect(result.stderr).toContain('unknown case BCFR-4963')
+    expect(result.stderr).not.toContain('golden-backtest-v1 is required')
+  })
+
   it('runs all six commands against fixture-only trusted boundaries without a live adapter or measured plan', async () => {
     const dependencies = runtime()
     const cli = createCampaignCli({ readConfig: async () => config, parseArgs: parse, mode: 'fixture', ...dependencies })

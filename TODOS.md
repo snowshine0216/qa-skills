@@ -1,5 +1,15 @@
 # TODOS
 
+## QPO canonical canary follow-ups (v0.16.44.3)
+
+- [ ] **Resolve the canonical XF selection before Stage 2 authorization.** The
+  v2 pinned selector currently has an empty `xf_selected_source_ids` set; bind
+  the intended reviewed XF articles, or explicitly document that the selected
+  set is empty, before signing the live recapture request.
+- [ ] **Make v2 reporting semantics contract-driven before Stage 3 acceptance.**
+  Replace the `cutoff_clean`/`design_shadow` report assumptions so canonical
+  attempts produce meaningful variance and design-delta metrics.
+
 ## QPO frozen-evidence single-lane reset (v0.16.44.2)
 
 - [ ] **Build one unified BCVE-6124 evidence package before relaunch.** In a

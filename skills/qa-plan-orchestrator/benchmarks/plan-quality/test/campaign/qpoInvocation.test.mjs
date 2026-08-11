@@ -78,11 +78,49 @@ describe('QPO invocation', () => {
 
   it('keeps ordinary materialized design-provider ingestion for a frozen Confluence family', () => {
     expect(frozenDesignEnvironment({
-      approvedLane: { families: { confluence: { status: 'frozen' } } },
-      materializedManifest: { families: { confluence: { status: 'frozen' } } },
+      designEvidence: 'required',
+      approvedLane: { families: { confluence: { status: 'frozen' }, figma: { status: 'frozen' } } },
+      materializedManifest: { families: { confluence: { status: 'frozen' }, figma: { status: 'frozen' } } },
       inputLockDigest: 'a'.repeat(64),
       materializationReceiptDigest: 'b'.repeat(64),
     })).toEqual({})
+  })
+
+  it.each([
+    ['approved', { status: 'not_applicable', reason: 'missing approved Figma' }, { status: 'frozen' }],
+    ['materialized', { status: 'frozen' }, undefined],
+  ])('rejects %s Figma that is not frozen for required design', (_label, approvedFigma, materializedFigma) => {
+    expect(() => frozenDesignEnvironment({
+      designEvidence: 'required',
+      approvedLane: { families: { confluence: { status: 'frozen' }, figma: approvedFigma } },
+      materializedManifest: { families: { confluence: { status: 'frozen' }, figma: materializedFigma } },
+      inputLockDigest: 'a'.repeat(64),
+      materializationReceiptDigest: 'b'.repeat(64),
+    })).toThrow(/required design.*Figma|Figma.*required design/i)
+  })
+
+  it('never converts a required canonical design contract into --no-design', () => {
+    const frozen = frozenDesignEnvironment({
+      designEvidence: 'required',
+      approvedLane: { families: { confluence: { status: 'frozen' }, figma: { status: 'frozen' } } },
+      materializedManifest: { families: { confluence: { status: 'frozen' }, figma: { status: 'frozen' } } },
+      inputLockDigest: 'a'.repeat(64),
+      materializationReceiptDigest: 'b'.repeat(64),
+    })
+    const command = buildQpoCommand({
+      identity: { ...identity, campaign: 'golden-backtest-v2', lane: 'canonical' },
+      generatorRoot: '/generator', manifestPath: '/frozen/manifest.json',
+      receiptPath: '/trial/orchestrator-receipt.json', asOf: '2026-01-01T00:00:00.000Z',
+      noDesign: frozen.FQPO_DESIGN_INGESTION === 'skipped',
+    })
+
+    expect(command.args).not.toContain('--no-design')
+    expect(() => frozenDesignEnvironment({
+      designEvidence: 'required',
+      approvedLane: { families: { confluence: { status: 'not_applicable', reason: 'The cutoff-clean lane excludes current design evidence.' } } },
+      materializedManifest: { families: { confluence: { status: 'not_applicable', reason: 'The cutoff-clean lane excludes current design evidence.' } } },
+      inputLockDigest: 'a'.repeat(64), materializationReceiptDigest: 'b'.repeat(64),
+    })).toThrow(/required design|design ingestion/i)
   })
 
   it.each([

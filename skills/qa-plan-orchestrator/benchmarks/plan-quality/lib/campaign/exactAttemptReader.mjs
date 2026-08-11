@@ -6,6 +6,7 @@ import { deriveExactScenarioEvidence } from './exactScenarioEvidence.mjs'
 import { createExactSourceSnapshot, jsonArrayObjectCoordinates } from './exactSourceSnapshot.mjs'
 import { QPO_PHASE_ROWS } from './qpoRunBinding.mjs'
 import { validateOrchestratorReceipt } from './orchestratorReceipt.mjs'
+import { resolveDesignEvidence } from '../../../../scripts/lib/frozenEvidence/designEvidencePolicy.mjs'
 
 const attemptRoot = (root, identity, kind) => join(root, kind, identity.case_id, identity.lane, `trial-${identity.trial}`, `attempt-${identity.attempt}`)
 const hashFile = async path => createHash('sha256').update(await readFile(path)).digest('hex')
@@ -91,6 +92,7 @@ export const readExactAttempt = async ({ outputRoot, repoRoot, config, identity,
   const [campaignLock, answers] = await Promise.all([sourceSnapshot.lock.json, caseSources({ repoRoot, config, identity, snapshot: snapshotReader })])
   const lock = laneLock(campaignLock, identity)
   if (lock.case_id !== identity.case_id || lock.lane !== identity.lane) throw new Error('EXACT_ATTEMPT: input lock identity is foreign')
+  const designEvidence = resolveDesignEvidence({ lane: identity.lane, designEvidence: lock.design_evidence })
   const [lockRecord, parentRecord] = await Promise.all([snapshotReader.coordinate(lockPath), snapshotReader.readJson(qpo.binding.sources.receipt.path)]); const lockCoordinate = { path: lockRecord.path, digest: lockRecord.digest }; const bindingCoordinate = { path: qpo.bindingRecord.path, digest: qpo.bindingRecord.digest }; const discoveryCoordinate = { path: qpo.discoveryRecord.path, digest: qpo.discoveryRecord.digest }; const planCoordinate = { path: qpo.planRecord.path, digest: qpo.planRecord.digest }; const goldenCoordinate = answers.obligationCoordinate
   const parentReceipt = parentRecord.json
   const parent = validateOrchestratorReceipt(parentReceipt, { identity, qpoCommit: lock.qpo_commit ?? parentReceipt.qpo_commit })
@@ -107,11 +109,11 @@ export const readExactAttempt = async ({ outputRoot, repoRoot, config, identity,
   const rows = [...derived.answerRows, ...derived.generatedRows]
   const evidence = {
     identity, sources: { input_lock: { identity, ...lockCoordinate }, binding: { identity, ...bindingCoordinate, task_identity: qpo.binding.sources.task.identity, run_identity: qpo.binding.sources.run.identity, trace_identity: qpo.binding.sources.trace.identity, plan_identity: qpo.binding.sources.plan.identity, receipt_identity: qpo.binding.sources.receipt.identity, child_receipt_validation: qpo.binding.child_receipt_validation } },
-    digests: digestEvidence(lock, sourceSnapshot), cutoff: { ok: identity.lane !== 'cutoff_clean' || lock.families.confluence.status === 'not_applicable', coordinates: [lockCoordinate] },
+    digests: digestEvidence(lock, sourceSnapshot), cutoff: { ok: Boolean(lock.as_of ?? lock.cutoff), coordinates: [lockCoordinate] },
     jira: { ...derived.searchCoverage, coordinates: [jiraCoordinate] }, github: { complete: true, ...derived.searchCoverage, dispositions: [...(JSON.parse(githubBytes.toString('utf8')).included_ledger ?? []).map(row => ({ ...row, disposition: 'included' })), ...(JSON.parse(githubBytes.toString('utf8')).excluded_ledger ?? [])], coordinates: [githubCoordinate] },
     plan: { grammar_ok: /^#\s/m.test(qpo.plan), coordinates: [planCoordinate] }, golden: { expected_count: answers.goldenRows.length, accounted_count: answers.goldenRows.length, coordinates: [goldenCoordinate] },
     defects: { expected_keys: derived.answerRows.filter(row => row.kind === 'defect').map(row => row.id), included_keys: derived.answerRows.filter(row => row.kind === 'defect').map(row => row.id), excluded_keys: [], coordinates: [jiraCoordinate] }, exact_coverage: rows,
-    contamination: { matches: (config.cases ?? []).filter(caseId => caseId !== identity.case_id && qpo.plan.includes(caseId)), coordinates: [planCoordinate] }, design: { ok: identity.lane === 'cutoff_clean' ? lock.families.confluence.status === 'not_applicable' && lock.families.figma.status === 'not_applicable' : lock.families.confluence.status === 'frozen', coordinates: [lockCoordinate] },
+    contamination: { matches: (config.cases ?? []).filter(caseId => caseId !== identity.case_id && qpo.plan.includes(caseId)), coordinates: [planCoordinate] }, design: { ok: designEvidence === 'excluded' ? lock.families.confluence.status === 'not_applicable' && lock.families.figma.status === 'not_applicable' : lock.families.confluence.status === 'frozen' && (designEvidence !== 'required' || lock.families.figma.status === 'frozen'), coordinates: [lockCoordinate] },
     phases: { complete: qpo.discovery.hook?.phase === 'phase7' && qpo.discovery.hook?.status === 'terminal' && qpo.discovery.trace?.length === QPO_PHASE_ROWS.length && qpo.discovery.trace.every((row, index) => row.phase === QPO_PHASE_ROWS[index] && row.status === 'terminal'), identity, coordinates: [discoveryCoordinate] },
     model: { orchestrator_ok: parent.ok, children_ok: qpo.binding.child_receipt_validation.ok, identity, child_receipt_validation: qpo.binding.child_receipt_validation, coordinates: [bindingCoordinate] },
   }

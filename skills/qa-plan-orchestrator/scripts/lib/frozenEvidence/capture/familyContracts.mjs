@@ -11,6 +11,7 @@ import {
   validateAuthoritativeResearchBodies,
   validateQpoResearchAuthority,
 } from './knowledgeResearchCapture.mjs'
+import { designEvidenceExcluded, resolveDesignEvidence } from '../designEvidencePolicy.mjs'
 
 const immutable = value => Object.freeze(structuredClone(value))
 const researchFamilies = new Set(['wiki_knowledge', 'capability', 'knowledge_pack', 'deep_research', 'supplemental_research', 'xf_knowledge'])
@@ -58,7 +59,7 @@ const renderLaneLock = async ({ envelope, request }) => {
   })
 }
 const validateFigmaContract = ({ payload, contract, lane }) => {
-  if (lane !== 'design_shadow') return
+  if (designEvidenceExcluded({ lane, laneContract: contract?.lane_contract })) return
   const figma = contract?.figma
   if (!figma?.source_url) return
   if (payload?.source_url !== figma.source_url) throw new Error('CAMPAIGN_CAPTURE: Figma source URL does not match the authoritative contract')
@@ -67,12 +68,12 @@ const validateFigmaContract = ({ payload, contract, lane }) => {
   if (JSON.stringify(actual) !== JSON.stringify(expected)) throw new Error('CAMPAIGN_CAPTURE: Figma views do not match the authoritative contract')
 }
 const validateConfluenceContract = ({ payload, contract, lane }) => {
-  if (lane !== 'design_shadow' || payload?.not_applicable === true) return
+  if (designEvidenceExcluded({ lane, laneContract: contract?.lane_contract }) || payload?.not_applicable === true) return
   const sourceUrl = contract?.confluence?.source_url
   if (!sourceUrl || payload?.source_url !== sourceUrl) throw new Error('CAMPAIGN_CAPTURE: Confluence source URL does not match the authoritative contract')
 }
 const bindDesignShadowBytes = async ({ family, payload, request }) => {
-  if (request?.lane !== 'design_shadow' || payload?.not_applicable === true || !request?.outputRoot) return payload
+  if (designEvidenceExcluded({ lane: request?.lane, laneContract: request?.source_contract?.lane_contract }) || payload?.not_applicable === true || !request?.outputRoot) return payload
   const artifactRoot = request.outputPath ? dirname(request.outputPath) : request.outputRoot
   if (family === 'confluence_se') {
     const bound = await bindConfluenceExport({ outputRoot: artifactRoot, sourceUrl: payload?.source_url, expectedSourceUrl: request.source_contract?.confluence?.source_url, exportedBody: payload?.exported_body })
@@ -91,7 +92,7 @@ export const renderFamily = async ({ family, envelope, request = {} }) => {
     if (family === 'figma') validateFigmaContract({ payload, contract: request.source_contract, lane: request.lane })
     if (family === 'confluence_se') validateConfluenceContract({ payload, contract: request.source_contract, lane: request.lane })
     const boundPayload = await bindDesignShadowBytes({ family, payload, request })
-    provider = renderDesignCapture({ ...boundPayload, family, lane: request.lane, case_id: request.caseId })
+    provider = renderDesignCapture({ ...boundPayload, family, lane: request.lane, case_id: request.caseId, design_evidence: resolveDesignEvidence({ lane: request.lane, laneContract: request.source_contract?.lane_contract }) })
   }
   else if (researchFamilies.has(family)) {
     const mapsAuthority = family === 'deep_research' ? request.source_contract?.research?.google_maps : null

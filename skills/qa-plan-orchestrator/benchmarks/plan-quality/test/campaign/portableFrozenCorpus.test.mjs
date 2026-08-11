@@ -52,6 +52,22 @@ describe('portable frozen corpus', () => {
     await expect(fixture.corpus.publish({ repositoryRoot: fixture.repositoryRoot, campaignId, destination, files: { 'BCFR-4963/design_shadow/native/jira.json': Buffer.from('{"issues":[1]}') } })).rejects.toThrow(/replacement|drift/i)
   })
 
+  it('publishes a segment-safe canonical lane for the v2 campaign', async () => {
+    const fixture = await makeFixture()
+    const canonicalCampaign = 'golden-backtest-v2'
+    const destination = join(fixture.repositoryRoot, portableCorpusRoot(canonicalCampaign))
+    const published = await fixture.corpus.publish({
+      repositoryRoot: fixture.repositoryRoot,
+      campaignId: canonicalCampaign,
+      destination,
+      files: { 'BCVE-6124/canonical/source/evidence.json': Buffer.from('{"ok":true}\n') },
+    })
+
+    expect(published.files).toEqual([
+      expect.objectContaining({ path: `${portableCorpusRoot(canonicalCampaign)}/BCVE-6124/canonical/source/evidence.json` }),
+    ])
+  })
+
   it.each(['answer_sets', 'credentials', 'raw_provider'])('rejects forbidden %s fields before writing any artifact', async field => {
     const fixture = await makeFixture()
     const destination = join(fixture.repositoryRoot, portableCorpusRoot(campaignId))

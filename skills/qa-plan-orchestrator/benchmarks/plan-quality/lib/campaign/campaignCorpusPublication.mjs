@@ -1,6 +1,8 @@
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import { portableCorpusRoot } from './portableFrozenCorpus.mjs'
 import { assertProjectedCampaign } from './campaignCorpusContract.mjs'
+import { validateFrozenManifest } from '../../../../scripts/lib/frozenEvidence/manifestSchema.mjs'
+import { resolveDesignEvidence } from '../../../../scripts/lib/frozenEvidence/designEvidencePolicy.mjs'
 
 const SHA = /^[0-9a-f]{64}$/
 const FAMILIES = Object.freeze(['jira', 'github', 'confluence', 'figma', 'wiki_knowledge', 'capability', 'knowledge_pack', 'deep_research', 'supplemental_research', 'xf_knowledge'])
@@ -24,8 +26,9 @@ const lanePairs = ({ campaign, stagingLock }) => {
   if (!expected.length || actual.length !== expected.length || new Set(actual.map(row => `${row.caseId}/${row.lane}`)).size !== expected.length || !expected.every(key => actual.some(row => `${row.caseId}/${row.lane}` === key))) fail('campaign lane staging input is incomplete')
   return actual
 }
-const assertLane = ({ stagingRoot, caseId, lane, value }) => {
-  if (value?.case_id !== caseId || value?.lane !== lane || typeof value?.knowledge_root !== 'string' || !Array.isArray(value?.manifest_ledger) || !FAMILIES.every(name => value?.families?.[name])) fail(`lane is incomplete: ${caseId}/${lane}`)
+const assertLane = ({ campaign, stagingRoot, caseId, lane, value }) => {
+  const expectedDesign = resolveDesignEvidence({ lane, laneContract: campaign.laneContracts?.[lane] })
+  if (value?.case_id !== caseId || value?.lane !== lane || value?.design_evidence !== expectedDesign || typeof value?.knowledge_root !== 'string' || !Array.isArray(value?.manifest_ledger) || !FAMILIES.every(name => value?.families?.[name])) fail(`lane is incomplete or has invalid design evidence: ${caseId}/${lane}`)
   normalPath({ stagingRoot, path: value.knowledge_root })
   for (const family of FAMILIES) for (const file of filesFor(value.families[family])) if (!digestOk(file)) fail(`family file is unbound: ${family}`)
 }
@@ -89,6 +92,8 @@ const rewriteManifest = ({ files, hashBytes, stagingRoot, root, caseId, lane, ma
 }
 const manifestSources = ({ manifestPath, bytes }) => {
   let manifest; try { manifest = JSON.parse(bytes) } catch { fail(`manifest is not JSON: ${manifestPath}`) }
+  const schema = validateFrozenManifest(manifest, { manifestPath })
+  if (schema.ok !== true) fail(`manifest schema is invalid: ${manifestPath}: ${schema.failures.join('; ')}`)
   return Object.values(manifest.families ?? {}).flatMap(record => record?.status === 'frozen' ? manifestFiles(record).map(file => ({ path: resolve(dirname(manifestPath), file.source_path), expected: file })) : [])
 }
 const addFile = async ({ files, fs, hashBytes, stagingRoot, root, caseId, lane, path, expected, rewrite }) => {
@@ -133,8 +138,8 @@ const addReceiptSidecars = async ({ files, fs, hashBytes, stagingRoot, root, cas
     if (exists) await addFile({ files, fs, hashBytes, stagingRoot, root, caseId, lane, path: sidecar, rewrite: bytes => rewriteReceipt({ bytes, hashBytes, files, path: sidecar, stagingRoot, root, caseId, lane }) })
   }
 }
-const laneProjection = async ({ fs, hashBytes, stagingRoot, root, caseId, lane, value, files }) => {
-  assertLane({ stagingRoot, caseId, lane, value })
+const laneProjection = async ({ campaign, fs, hashBytes, stagingRoot, root, caseId, lane, value, files }) => {
+  assertLane({ campaign, stagingRoot, caseId, lane, value })
   for (const family of FAMILIES) for (const file of filesFor(value.families[family])) {
     await addFile({ files, fs, hashBytes, stagingRoot, root, caseId, lane, path: file.path, expected: file })
     await addReceiptSidecars({ files, fs, hashBytes, stagingRoot, root, caseId, lane, path: file.path })
@@ -172,7 +177,7 @@ const digest = ({ hashBytes, files }) => hashBytes(Buffer.concat([...files.entri
 export const publishCampaignFrozenCorpus = async ({ fs, hashBytes, repositoryRoot, campaign, stagingRoot, stagingLock, portableCorpus }) => {
   if (!fs || !['lstat', 'readFile', 'readdir', 'realpath'].every(name => typeof fs[name] === 'function') || typeof hashBytes !== 'function' || typeof portableCorpus?.publish !== 'function' || typeof repositoryRoot !== 'string') fail('trusted filesystem, digest, repository, and corpus boundaries are required')
   const root = portableCorpusRoot(campaign?.id); const pairs = lanePairs({ campaign, stagingLock }); const files = new Map()
-  const lanes = await Promise.all(pairs.map(async ({ caseId, lane, value }) => ({ caseId, lane, value: await laneProjection({ fs, hashBytes, stagingRoot, root, caseId, lane, value, files }) })))
+  const lanes = await Promise.all(pairs.map(async ({ caseId, lane, value }) => ({ caseId, lane, value: await laneProjection({ campaign, fs, hashBytes, stagingRoot, root, caseId, lane, value, files }) })))
   const cases = Object.fromEntries(campaign.cases.map(caseId => [caseId, { lanes: Object.fromEntries(lanes.filter(row => row.caseId === caseId).map(row => [row.lane, row.value])) }]))
   const lock = { schema_version: 2, kind: 'qpo-portable-frozen-input-lock', campaign_id: campaign.id, frozen_root: root, cases, files: ledger({ root, files, hashBytes }), corpus_tree_digest: digest({ hashBytes, files }) }
   assertProjectedCampaign({ campaign, lanes, files, hashBytes, root })

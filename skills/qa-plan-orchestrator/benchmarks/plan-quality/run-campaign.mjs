@@ -1,5 +1,5 @@
 import { appendFile, lstat, mkdir, open, readFile, readdir, realpath, rename, rm, unlink, writeFile } from 'node:fs/promises'; import { createHash } from 'node:crypto'; import { dirname, join } from 'node:path'; import { fileURLToPath } from 'node:url'
-import { createCampaignCli } from './lib/campaign/campaignCli.mjs'; import { readCampaignConfig } from './lib/campaign/campaignConfig.mjs'; import { parseCampaignArgs } from './lib/campaign/cliArgs.mjs'
+import { createCampaignCli } from './lib/campaign/campaignCli.mjs'; import { readCampaignConfig, supportedCampaignId } from './lib/campaign/campaignConfig.mjs'; import { parseCampaignArgs } from './lib/campaign/cliArgs.mjs'
 import { campaignPaths } from './lib/campaign/campaignPaths.mjs'; import { createEventStore } from './lib/campaign/eventStore.mjs'
 import { createLease } from './lib/campaign/lease.mjs'
 import { issueExactAttempt } from './lib/campaign/exactAttemptReader.mjs'
@@ -100,12 +100,20 @@ const createEvaluationServices = ({ io, outputRoot, fixture, adapters, boundarie
   }
   return Object.freeze({ openEvaluation, exactEvaluate, semanticEvaluate, reconcile, report })
 }
-const readTrackedCampaign = () => readCampaignConfig({ readFile }, join(here, 'campaigns/golden-backtest-v1/campaign.json'), join(here, 'cases.json'))
+const requestedCampaignId = argv => {
+  const index = argv.indexOf('--campaign')
+  return supportedCampaignId(index >= 0 ? argv[index + 1] : 'golden-backtest-v1')
+}
+const readTrackedCampaign = argv => {
+  const campaignId = requestedCampaignId(argv)
+  return readCampaignConfig({ readFile }, join(here, 'campaigns', campaignId, 'campaign.json'), join(here, 'cases.json'))
+}
 const createRuntime = async ({ config, parsed }) => {
   const requestedFixtureRoot = process.env.PLAN_QUALITY_FIXTURES_DIR; if (!requestedFixtureRoot) {
     const outputPolicy = await createProductionOutputPolicy({ repoRoot, campaign: config.id, requestedOutputRoot: process.env.PLAN_QUALITY_OUTPUT_ROOT })
     return createProductionRuntime({ config, parsed, outputRoot: outputPolicy.outputRoot, outputPolicy, repoRoot })
   }
+  if (config.id !== 'golden-backtest-v1') throw new Error('FIXTURE_SOURCE: fixture mode supports golden-backtest-v1 only')
   const adapters = await import('./test/fixtures/campaign/fixtureAdapters.mjs')
   const { createFixtureQpoServices } = await import('./test/fixtures/campaign/fixtureQpoServices.mjs')
   const { createFixtureBoundaryGuard, createFixtureIo, createFixturePreparation, createLiveTripwires, fixtureFs, resetFixtureOutput } = adapters
@@ -127,7 +135,7 @@ const createRuntime = async ({ config, parsed }) => {
   return createCampaignCli({ readConfig: async () => ({ ...config, outputRoot }), parseArgs: () => parsed, mode: 'fixture', eventStore, leaseFor, services, eventId })
 }
 const main = async () => {
-  const argv = process.argv.slice(2); const config = await readTrackedCampaign(); const parsed = parseCampaignArgs(argv, config)
+  const argv = process.argv.slice(2); const config = await readTrackedCampaign(argv); const parsed = parseCampaignArgs(argv, config)
   const result = await (await createRuntime({ config, parsed })).execute(argv)
   for (const claim of result.relay_claims ?? []) {
     if (claim?.state === 'claimed' && typeof claim.manifest_path === 'string') process.stdout.write(`SPAWN_MANIFEST: ${claim.manifest_path}\n`)

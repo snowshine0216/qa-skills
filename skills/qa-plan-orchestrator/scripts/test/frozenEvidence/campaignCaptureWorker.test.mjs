@@ -71,7 +71,9 @@ describe('campaign capture worker', () => {
     await writeFile(join(outputRoot, 'preparation', 'qpo-commit.json'), JSON.stringify({ schema_version: 1, qpo_commit: config.qpoCommit, no_replace: true }))
     await writeFile(preparationPath, JSON.stringify(preparation)); await writeFile(manifestPath, JSON.stringify(manifest))
 
-    await expect(resolveRelayRequest({ outputRoot, caseId, lane: request.lane, family: request.family, manifestPath, outputPath: args.output_file, providerResponsePath: args.provider_response_path, trustedPreparationFor: async () => preparation })).resolves.toMatchObject({ case_id: caseId, dispatch: { args: { manifest_path: manifestPath } } })
+    let trustedInput
+    await expect(resolveRelayRequest({ outputRoot, caseId, lane: request.lane, family: request.family, manifestPath, outputPath: args.output_file, providerResponsePath: args.provider_response_path, trustedPreparationFor: async input => { trustedInput = input; return preparation } })).resolves.toMatchObject({ case_id: caseId, dispatch: { args: { manifest_path: manifestPath } } })
+    expect(trustedInput).toMatchObject({ campaignId: 'fixture-campaign' })
   })
 
   it('derives the full capture contract from the pinned Git blob, not mutable worktree bytes', async () => {
@@ -90,6 +92,28 @@ describe('campaign capture worker', () => {
     expect(trusted.contracts).toHaveLength(66)
     expect(trusted.contracts.find(row => row.case_id === 'BCVE-6124' && row.lane === 'design_shadow' && row.family === 'figma')?.source_contract.figma.source_url).toBe('https://figma.test/committed')
     expect(caseTrusted.contracts.find(row => row.case_id === 'BCVE-6124' && row.lane === 'cutoff_clean' && row.family === 'jira_catalog')?.worker_command).toContain(`--manifest ${caseManifest}`)
+  })
+
+  it('derives the one-case canonical contract from the pinned v2 campaign blob', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'trusted-canonical-contract-')); dirs.push(root)
+    const campaignId = 'golden-backtest-v2'
+    const path = join(root, `skills/qa-plan-orchestrator/benchmarks/plan-quality/campaigns/${campaignId}/campaign.json`)
+    const committed = {
+      schema_version: 1, campaign_id: campaignId, cases: ['BCVE-6124'],
+      lanes: { canonical: { trials_required: 1, design_evidence: 'required' } },
+      design_sources: { 'BCVE-6124': { se_url: 'https://wiki.test/maps', figma_url: 'https://figma.test/maps', figma_views: ['16:100'] } },
+      capture_contracts: { 'BCVE-6124': { as_of: '2026-08-10T00:00:00.000Z' } },
+    }
+    await mkdir(dirname(path), { recursive: true }); await writeFile(path, JSON.stringify(committed))
+    await execFile('git', ['-C', root, 'init']); await execFile('git', ['-C', root, 'config', 'user.email', 'test@example.com']); await execFile('git', ['-C', root, 'config', 'user.name', 'Test']); await execFile('git', ['-C', root, 'add', '.']); await execFile('git', ['-C', root, 'commit', '-m', 'canonical capture config'])
+    const { stdout } = await execFile('git', ['-C', root, 'rev-parse', 'HEAD'])
+
+    const trusted = await readTrustedCapturePreparation({ outputRoot: join(root, 'output'), qpoCommit: stdout.trim(), campaignId, repoRoot: root })
+
+    expect(trusted).toMatchObject({ campaign: campaignId })
+    expect(trusted.contracts).toHaveLength(11)
+    expect(trusted.contracts.every(row => row.case_id === 'BCVE-6124' && row.lane === 'canonical')).toBe(true)
+    expect(trusted.contracts.find(row => row.family === 'figma')?.source_contract.lane_contract.design_evidence).toBe('required')
   })
 
   it('rejects a foreign valid commit after a coordinated mutable pin, preparation, and relay rewrite', async () => {

@@ -11,26 +11,32 @@ const roots = []
 const campaign = { id: 'golden-backtest-v1', cases: ['BCVE-6124', 'BCFR-4963', 'BCED-5432'], lanes: ['cutoff_clean', 'design_shadow'] }
 const json = value => Buffer.from(`${JSON.stringify(value, null, 2)}\n`)
 const put = async (path, bytes) => { await fs.mkdir(join(path, '..'), { recursive: true }); await fs.writeFile(path, bytes); return { path, sha256: sha(bytes), byte_size: bytes.length } }
-const fixture = async ({ rootPrefix = 'campaign-corpus-' } = {}) => {
+const fixture = async ({ rootPrefix = 'campaign-corpus-', campaignConfig = campaign } = {}) => {
   const repositoryRoot = await fs.mkdtemp(join(tmpdir(), rootPrefix)); roots.push(repositoryRoot)
   const stagingRoot = join(repositoryRoot, 'output'); const cases = {}
-  for (const caseId of campaign.cases) {
+  for (const caseId of campaignConfig.cases) {
     const lanes = {}
-    for (const lane of campaign.lanes) {
+    for (const lane of campaignConfig.lanes) {
       const root = join(stagingRoot, 'frozen-inputs', caseId, lane)
       const artifact = await put(join(root, 'figma.json'), json({ provider: { views: [] } }))
       const png = await put(join(root, 'provider-artifacts', 'figma', 'frame.png'), Buffer.from('png'))
       const knowledge = await put(join(root, 'knowledge-snapshot', 'wiki.md'), Buffer.from('# wiki\n'))
-      const manifest = { schema_version: 1, feature_id: caseId, lane, trial: 1, source_root: root, families: { figma: { status: 'frozen', files: [{ source_path: 'figma.json', target_path: 'context/figma.json', sha256: artifact.sha256, byte_size: artifact.byte_size }, { source_path: 'provider-artifacts/figma/frame.png', target_path: 'context/figma/frame.png', sha256: png.sha256, byte_size: png.byte_size }] } } }
+      const manifestPath = join(root, 'trial-1.manifest.json')
+      const manifestFamilies = Object.fromEntries([
+        'jira', 'github', 'confluence', 'wiki_knowledge', 'capability', 'knowledge_pack',
+        'deep_research', 'supplemental_research', 'xf_knowledge', 'google_maps_research', 'reference_research',
+      ].map(name => [name, { status: 'not_applicable', reason: `${name} is outside this publication fixture.` }]))
+      manifestFamilies.figma = { status: 'frozen', files: [{ source_path: 'figma.json', target_path: 'context/figma.json', sha256: artifact.sha256, byte_size: artifact.byte_size }, { source_path: 'provider-artifacts/figma/frame.png', target_path: 'context/figma/frame.png', sha256: png.sha256, byte_size: png.byte_size }] }
+      const manifest = { schema_version: 1, manifest_path: manifestPath, feature_id: caseId, lane, trial: 1, as_of: '2026-08-01T00:00:00.000Z', captured_at: '2026-08-01T00:00:00.000Z', qpo_commit: 'a'.repeat(40), source_root: root, families: manifestFamilies }
       const manifestBytes = json(manifest); const manifestRow = await put(join(root, 'trial-1.manifest.json'), manifestBytes)
       const families = Object.fromEntries(['jira', 'github', 'confluence', 'figma', 'wiki_knowledge', 'capability', 'knowledge_pack', 'deep_research', 'supplemental_research', 'xf_knowledge'].map(name => [name, { status: 'frozen', files: [artifact] }]))
-      lanes[lane] = { case_id: caseId, lane, frozen_root: stagingRoot, as_of: '2026-08-01T00:00:00.000Z', qpo_commit: 'a'.repeat(40), knowledge_root: join(root, 'knowledge-snapshot'), knowledge_digest: sha(Buffer.concat([Buffer.from('wiki.md\0'), Buffer.from('# wiki\n'), Buffer.from('\0')])), knowledge_provenance_id: 'fixture-knowledge', families, github: { search_ledger: [{ key: caseId, candidateIds: [] }], included_ledger: [], excluded_ledger: [] }, labels: [lane], figma: { digests: [artifact.sha256] }, manifest_ledger: [{ trial: 1, manifest_path: manifestRow.path, manifest_digest: manifestRow.sha256 }] }
+      lanes[lane] = { case_id: caseId, lane, design_evidence: campaignConfig.laneContracts?.[lane]?.design_evidence ?? (lane === 'cutoff_clean' ? 'excluded' : 'retrospective'), frozen_root: stagingRoot, as_of: '2026-08-01T00:00:00.000Z', qpo_commit: 'a'.repeat(40), knowledge_root: join(root, 'knowledge-snapshot'), knowledge_digest: sha(Buffer.concat([Buffer.from('wiki.md\0'), Buffer.from('# wiki\n'), Buffer.from('\0')])), knowledge_provenance_id: 'fixture-knowledge', families, github: { search_ledger: [{ key: caseId, candidateIds: [] }], included_ledger: [], excluded_ledger: [] }, labels: [lane], figma: { digests: [artifact.sha256] }, manifest_ledger: [{ trial: 1, manifest_path: manifestRow.path, manifest_digest: manifestRow.sha256 }] }
     }
     cases[caseId] = { lanes }
   }
-  const stagingLock = { schema_version: 1, campaign_id: campaign.id, frozen_root: stagingRoot, cases }
+  const stagingLock = { schema_version: 1, campaign_id: campaignConfig.id, frozen_root: stagingRoot, cases }
   const received = []
-  const portableCorpus = { publish: async args => { received.push(args); return { root: portableCorpusRoot(campaign.id), files: Object.entries(args.files).map(([name, bytes]) => ({ path: `${portableCorpusRoot(campaign.id)}/${name}`, sha256: sha(bytes), byte_size: bytes.length })) } } }
+  const portableCorpus = { publish: async args => { received.push(args); return { root: portableCorpusRoot(campaignConfig.id), files: Object.entries(args.files).map(([name, bytes]) => ({ path: `${portableCorpusRoot(campaignConfig.id)}/${name}`, sha256: sha(bytes), byte_size: bytes.length })) } } }
   return { repositoryRoot, stagingRoot, stagingLock, portableCorpus, received }
 }
 afterEach(() => Promise.all(roots.splice(0).map(root => fs.rm(root, { recursive: true, force: true }))))
@@ -66,6 +72,43 @@ describe('campaign corpus publication', () => {
     expect(lane.families.figma).not.toHaveProperty('primary')
     expect(lane.families.figma.files[0].path).toMatch(/^skills\//)
     expect(Object.keys(value.received[0].files)).toContain('BCVE-6124/design_shadow/source/provider-artifacts/figma/frame.png')
+  })
+
+  it('rejects a manifest that drops the BCVE Google Maps family before publication', async () => {
+    const value = await fixture()
+    const lane = value.stagingLock.cases['BCVE-6124'].lanes.design_shadow
+    const path = lane.manifest_ledger[0].manifest_path
+    const manifest = JSON.parse(await fs.readFile(path, 'utf8'))
+    delete manifest.families.google_maps_research
+    const bytes = json(manifest); await fs.writeFile(path, bytes); lane.manifest_ledger[0].manifest_digest = sha(bytes)
+
+    await expect(publishCampaignFrozenCorpus({ fs, hashBytes: sha, repositoryRoot: value.repositoryRoot, campaign, stagingRoot: value.stagingRoot, stagingLock: value.stagingLock, portableCorpus: value.portableCorpus })).rejects.toThrow(/manifest|missing family|Google Maps/i)
+    expect(value.received).toHaveLength(0)
+  })
+
+  it.each(['google_maps_not_applicable', 'reference_research_frozen'])('rejects a canonical manifest-only policy drift: %s', async kind => {
+    const canonicalCampaign = {
+      id: 'golden-backtest-v2', cases: ['BCVE-6124'], lanes: ['canonical'],
+      laneContracts: { canonical: { trials_required: 1, design_evidence: 'required' } },
+      designSources: { 'BCVE-6124': { figma_views: [] } },
+      captureContracts: { 'BCVE-6124': { google_maps_research: { provider: 'tavily' }, research_selector_input: { raw_decision: JSON.stringify({ schema_version: 1, feature_key: 'BCVE-6124', entry: { capability_applicability: 'required' } }), task: { knowledge_pack_key: 'maps', deep_research_topics: ['maps'], supplemental_confluence_jira_keys: ['BCVE-6124'] } } } },
+    }
+    const value = await fixture({ campaignConfig: canonicalCampaign })
+    const lane = value.stagingLock.cases['BCVE-6124'].lanes.canonical
+    const path = lane.manifest_ledger[0].manifest_path
+    const manifest = JSON.parse(await fs.readFile(path, 'utf8'))
+    if (kind === 'google_maps_not_applicable') manifest.families.google_maps_research = { status: 'not_applicable', reason: 'attacker removed mandatory maps evidence' }
+    else manifest.families.reference_research = { status: 'frozen', files: [{ source_path: 'figma.json', target_path: 'context/reference_research.json', ...lane.families.figma.files[0] }] }
+    const bytes = json(manifest); await fs.writeFile(path, bytes); lane.manifest_ledger[0].manifest_digest = sha(bytes)
+
+    await expect(publishCampaignFrozenCorpus({ fs, hashBytes: sha, repositoryRoot: value.repositoryRoot, campaign: canonicalCampaign, stagingRoot: value.stagingRoot, stagingLock: value.stagingLock, portableCorpus: value.portableCorpus })).rejects.toThrow(/manifest.*disposition|google.maps|reference.research/i)
+    expect(value.received).toHaveLength(0)
+  })
+
+  it('rejects a staging lane whose design contract was dropped', async () => {
+    const value = await fixture(); delete value.stagingLock.cases['BCVE-6124'].lanes.design_shadow.design_evidence
+    await expect(publishCampaignFrozenCorpus({ fs, hashBytes: sha, repositoryRoot: value.repositoryRoot, campaign, stagingRoot: value.stagingRoot, stagingLock: value.stagingLock, portableCorpus: value.portableCorpus })).rejects.toThrow(/design evidence|lane is incomplete/i)
+    expect(value.received).toHaveLength(0)
   })
 
   it('computes knowledge digests with the materializer bytewise path order', async () => {
