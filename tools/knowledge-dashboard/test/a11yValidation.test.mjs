@@ -1,5 +1,10 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { reviewCenterGeometryValid, reviewCenterInteractionValid } from './a11yValidation.mjs'
+
+const directActionCss = [
+  '../static/styles.css', '../static/modal.css', '../static/responsive.css',
+].map(path => readFileSync(new URL(path, import.meta.url), 'utf8')).join('\n')
 
 const actionResult = Object.freeze({
   initial_textarea_focus: true,
@@ -9,6 +14,16 @@ const actionResult = Object.freeze({
 })
 
 describe('Review Center accessibility evidence validation', () => {
+  it('keeps direct inline actions target-sized, visibly focused, and visibly disabled', () => {
+    expect(directActionCss).toMatch(/\.review-action\s*\{[^}]*min-height:\s*44px/i)
+    expect(directActionCss).toMatch(/\.review-action:disabled\s*\{[^}]*opacity:\s*\.(?:[1-9]\d*)/i)
+    expect(directActionCss).toMatch(/\.review-action:focus-visible\s*\{[^}]*var\(--focus\)/i)
+  })
+
+  it('stacks the narrow Queue action and rationale cell below its content cell', () => {
+    expect(directActionCss).toMatch(/@media\s*\(max-width:\s*560px\)[\s\S]*\.review-row-actions\s*\{[^}]*grid-column:\s*1\s*\/\s*-1/i)
+  })
+
   it('rejects a report that omits required Review Center action proofs', () => {
     expect(reviewCenterInteractionValid({
       actions: { approve: actionResult },

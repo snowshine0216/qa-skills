@@ -1,7 +1,7 @@
 ---
 name: eks-env
 description: Create, monitor, configure, and debug MicroStrategy environments on EKS Anywhere (CMC on-prem Kubernetes cluster).
-version: 1.0.0
+version: 1.0.1
 command: echo "doc-only skill — use an explicit eks-env script from SKILL.md"
 ---
 
@@ -314,7 +314,7 @@ After the environment reaches `RUNNING`, contact the EKS cluster admin to add th
 | Edit Library configOverride.properties (feature flags, service URLs) | [references/library-config-override.md](references/library-config-override.md) |
 | Expose iserver & repository via NodePort + save to .env | [references/nodeport.md](references/nodeport.md) |
 | Tanzu → EKS migration (`migrate-from-tanzu.sh`) | [references/migrate-from-tanzu.md](references/migrate-from-tanzu.md) |
-| Migrate an env to a different NFS storage class (delete+recreate on new SC, restore from S3, keep DNS/configOverride/MySQL/JFrog settings) | [references/migrate-nfs.md](references/migrate-nfs.md) — `scripts/migrate-nfs.sh` |
+| Migrate an env to a different NFS storage class (normalized recreate spec, state retention/readback, separate DNS handoff) | [references/migrate-nfs.md](references/migrate-nfs.md) — `scripts/migrate-nfs.sh` |
 | Re-patch MySQL ODBC after pod restart/upgrade | `scripts/restore-mysql-odbc.sh` |
 | Enable SAP BW (sapjco3 driver + services entries) | [references/sap-bw.md](references/sap-bw.md) |
 | Re-patch SAP BW after pod restart/upgrade | `scripts/restore-sap-bw.sh` |
@@ -446,16 +446,33 @@ eks-migrate-nfs pq2sm --to-sc nfs-client-provisioner-storage-class-103 \
   --backup-s3 s3://mci-dev-mstrbak/mci-pq2sm-dev/<object>.tar.gz
 ```
 
-`migrate-nfs.sh` captures the CR + configOverride + odbc.ini + secrets to
-`$EKS_DIR/<namespace>-nfs-migrate/`, flips the old PV to `Retain` (so its data
-survives as a rollback source), gates on a typed confirmation, then deletes the
-CR → PVC → leftover `MstrEnvironmentRecord`, renders a clean manifest via
-`scripts/lib/render-recreate-yaml.py` (keeps the whole spec, swaps
-`storageClassName` + `restoreFrom`, drops `internalRevision`/status), applies it,
-and prints the post-restore reapply checklist (MySQL driver/DSN,
-`configOverride`, NodePorts, SAP). **Two safety nets**: the verified S3 backup
-and the retained old PV. After verifying the new env, delete the retained PV to
-reclaim space. Full playbook + gotchas: [references/migrate-nfs.md](references/migrate-nfs.md).
+`migrate-nfs.sh` requires and captures the CR, Library config override, live
+ODBC path and contents, named
+secret-name references, canonical `/data/plugins`, and Library/BI Web/Mobile
+webapp plugin roots to
+`$EKS_DIR/<namespace>-nfs-migrate/`. It acquires both a local lock and an atomic
+namespace-scoped Kubernetes Lease, flips the old PV to `Retain`, gates on a
+typed confirmation, then revalidates the captured CR, PVC binding, ODBC,
+Library/Mobile configuration, plugin manifests, and referenced Secrets before
+deleting CR → PVC → leftover `MstrEnvironmentRecord`. It then
+renders a normalized create manifest: desired spec retained, target
+`storageClassName` and `restoreFrom` replaced, runtime/status and
+`internalRevision` removed. Before deletion, immediately before apply, and
+after recreate, it verifies every named Secret referenced by that manifest.
+After `RUNNING/RUNNING`, it transactionally replaces and manifest-verifies all
+four plugin roots (including explicitly empty roots), delta-merges Library and Mobile
+configuration, restores ODBC state, rolls out all three web tiers, verifies
+readback, then requires the environment to return to `RUNNING/RUNNING`.
+`--no-wait` is rejected because retention
+cannot be verified without `RUNNING`. **Two safety nets**: the verified S3
+backup and the retained old PV. DNS is a separate authorized handoff: `dnsEntry`
+is only a hostname, and MetalLB can race to a replacement IP; this script neither
+changes DNS nor gates on its verification. Full playbook + gotchas:
+[references/migrate-nfs.md](references/migrate-nfs.md).
+
+ODBC capture is mandatory and fail-closed: a missing iServer pod, unresolved
+live `ODBCINI`, or unreadable `odbc.ini` aborts before deletion. The migration
+must never reinterpret an ambiguous capture failure as “no ODBC configuration.”
 
 ---
 
@@ -463,7 +480,7 @@ reclaim space. Full playbook + gotchas: [references/migrate-nfs.md](references/m
 - **The `MstrEnvironment` CR is NOT reliably named after its namespace — never assume it is.** **45 of 76 envs on this cluster** name the CR something else, and the names follow no pattern: namespace `env-sjqgjxjkk9az583p` (osk33) holds `mci-osk33-dev`, `env-yi0xg96n` holds `agent-mizhu`, and others are bare words like `source`, `backup`, `target`, `feature`, `test-env`. Every `kubectl get mstrenvironment <ns> -n <ns>` is therefore a latent bug — on those envs `eks-doctor` aborted with `cannot fetch mstrenvironment/...` and `get-version.sh` silently printed nothing at all. Resolve it instead: `source skills/eks-env/scripts/resolve-ns.sh` then `CR=$(resolve_cr_name "$NS")`, which fails loudly when the namespace holds no CR (or more than one) rather than guessing. Discovered on osk33 2026-07-27, fixed across all eight call sites 2026-07-31. Every `kubectl` recipe in this skill either resolves `"$CR"` first or omits the resource name entirely — a list or watch read scoped by `-n` does not need one. **The same is true of the `MstrEnvironmentRecord`**, which carries the CR's name, not the namespace's, on 57 of 89 records (measured 2026-07-31): `kubectl delete mstrenvironmentrecord <ns>` silently deletes nothing on those envs, and the recreate is then rejected with "Environment record already exists, clean it first". See [references/scripts.md](references/scripts.md#resolve_cr_name-namespace).
 - **`spec.microstrategyVersion` ahead of the operator's shipped assets wedges the env and disguises itself as a total outage**: the operator image ships charts (`/home/mstr/operator/helm/microstrategy-<ver>.tgz`) and service tags (`/etc/config/tags-cmc-<ver>.json`) only up to its own version line — `mstr-operator:26.08.225` stops at 26.08. Set `26.09` and the helm upgrade fails on a missing chart *and* the operator cannot map any service, so `.status.errorMessage` lists **every** service as `NOT_FOUND` and the env flips to `OUTAGE` while all pods are `Running`. The `NOT_FOUND`-everything cascade is the tell — it is a version-label problem, not a service problem, and every other verdict derived from that service map is nonsense (this is why `eks-doctor` reports the version-ahead check **first** and suppresses the Platform Analytics FAIL in this state). Fix by putting the version back on a line the operator ships (`26.08` keeps the existing build pins), or have an admin upgrade the operator. Expect the rollback to expose the older integrity-service migrator defect the cascade was hiding. See [references/known-issues.md](references/known-issues.md#microstrategyversion-ahead-of-the-operators-shipped-charts-and-tags).
 - **iserver deploy requirements**: always include `replicas: 1` and `memory: 32Gi` limit in `serviceConfigOverrides` when creating or recreating an environment — the cluster cannot sustain more than one iserver replica and needs the full 32 Gi to avoid OOM kills.
-- **NFS storage-class migration** (`eks-migrate-nfs` / [references/migrate-nfs.md](references/migrate-nfs.md)): `storageClassName` is immutable, so moving NFS = delete + recreate restored from S3 (downtime; old+new can't share a namespace). Key gotchas: (1) **delete the shared `-persistent-storage` PVC** after deleting the CR — the operator finalizer leaves it, and reusing it keeps the old NFS; (2) **"Environment record already exists, clean it first"** — a persistent `MstrEnvironmentRecord` CR (empty `deletionTimestamp`; `TERMINATED` is a printer-column, not a real delete) survives CR deletion and the webhook blocks recreate until you `kubectl delete mstrenvironmentrecord "$CR"` — the record is named after the **CR**, not the namespace (57 of 89 records differ), so deleting by namespace silently no-ops; (3) **DNS is preserved** — MetalLB (pool `10.16.35.0/23`) allocates lowest-free, so the freed LB IP is almost always re-assigned to the recreate; the CRD has no `loadBalancerIP` to pin it, so verify after and ask admin to re-point only if it raced; (4) set the **old PV to `Retain` before** deleting the PVC so its data survives as a rollback source; (5) **back up in-cluster** (`eks-backup-sso` boto3 pod) — `kubectl exec cat`/`kubectl cp` of a multi-GB tarball off NFS is apiserver-throttled and silently truncates (rc=0, short file); (6) the backup does NOT restore the custom MySQL driver dir, warehouse DSN, or Library `configOverride.properties` — reapply those after RUNNING.
+- **NFS storage-class migration** (`eks-migrate-nfs` / [references/migrate-nfs.md](references/migrate-nfs.md)): `storageClassName` is immutable, so moving NFS = delete + recreate restored from S3 (downtime; old+new cannot share a namespace). The retention contract is: hold a namespace-scoped Lease; capture the canonical `/data/plugins` archive plus Library/BI Web/Mobile webapp roots with archive-derived exact manifests (including empty directories); inventory referenced Secrets; and revalidate CR/PVC/ODBC/config/plugin/Secret source state immediately before deletion. Apply the normalized create spec, wait for `RUNNING/RUNNING`, transactionally restore exact plugin roots with an on-mount rollback copy, then delta-merge Library and Mobile configuration. **Never replace `configOverride.properties`, the Mobile `mobile/` directory, or an existing XML index wholesale.** An absent Mobile index may be added as a new captured configuration file; target-owned runtime values (including `identityToken.secretKey`) and target-only Mobile entries remain intact, while unequal Mobile collisions fail closed. Roll out and read back Library, BI Web, and Mobile, then require final `RUNNING/RUNNING`. `--no-wait` is invalid. `dnsEntry` retains only a hostname: MetalLB can assign a different IP, so DNS is a retrospective, separately authorized handoff/verifier—not a script mutation or runtime gate. Also delete the shared `-persistent-storage` PVC after the CR; delete the leftover `MstrEnvironmentRecord` by **CR name**; and set the old PV to `Retain` before deleting the PVC.
 - `@` is not valid in Kubernetes label values — encode as `_at_` (e.g. `xuyin_at_strategy.com`).
 - The admission webhook (`mstr-env-validate.v1beta1.k8s`) blocks spec changes while `PROVISIONING` — always wait for `RUNNING` before patching.
 - `replica` (singular) is rejected by the CRD — use `replicas` (plural).

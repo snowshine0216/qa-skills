@@ -80,3 +80,17 @@ Do not duplicate these — import from `lib/`.
 - Do not use axios — use native `fetch`
 - Do not install Node via brew — use `nvm install 22.13` (supported: 22.13–22.x or 23.4+; prefer 25+)
 - Do not use pip or poetry — use `uv`
+
+## Agent skills
+
+### Issue tracker
+
+Issues and specs are local Markdown files under `.scratch/`. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Use the default canonical label vocabulary. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+This is a single-context repository. See `docs/agents/domain.md`.

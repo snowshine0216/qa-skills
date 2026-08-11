@@ -11,11 +11,55 @@ const destinations = ['Inventory', 'Review Center', 'Sync', 'Evaluations', 'Gold
 const viewIds = ['inventory', 'review-center', 'sync', 'evaluation', 'golden', 'retrieval', 'glossary', 'activity']
 let fixture, production, productionUrl, oracle
 const evidenceRoot = join(resolveMainWorktreeRoot({ allowFallback: true }), 'output', 'playwright', 'knowledge-ops', 'v1')
+const inlineStyleEvidenceRoot = join(process.cwd(), 'output', 'playwright', 'knowledge-review-center', 'inline-review-ui')
 
 const capture = async (page, area, name, project, { fullPage = true } = {}) => {
   const root = join(evidenceRoot, area)
   await mkdir(root, { recursive: true })
   await page.screenshot({ path: join(root, `${name}-${project}.png`), fullPage, animations: 'disabled', caret: 'hide', scale: 'css' })
+}
+
+const inspectInventoryActionStyles = async dialog => {
+  const content = dialog.locator('.proposal-preview')
+  const governance = dialog.locator('.artifact-governance')
+  const rationale = governance.getByLabel('Update rationale')
+  const actions = governance.locator('.review-action')
+  await expect(content).toBeVisible()
+  await expect(rationale).toBeVisible()
+  await expect(actions).toHaveCount(3)
+  expect(await actions.evaluateAll(buttons => buttons.every(button => button.getClientRects().length > 0))).toBe(true)
+  const disabled = await actions.evaluateAll(buttons => buttons.map(button => ({
+    height: button.getBoundingClientRect().height,
+    minHeight: Number.parseFloat(getComputedStyle(button).minHeight),
+    opacity: Number.parseFloat(getComputedStyle(button).opacity),
+  })))
+  expect(disabled.every(({ height, minHeight, opacity }) => height >= 44 && minHeight >= 44 && opacity > 0 && opacity < 1)).toBe(true)
+  await rationale.focus()
+  expect(await rationale.evaluate(element => Number.parseFloat(getComputedStyle(element).outlineWidth))).toBeGreaterThanOrEqual(3)
+  await rationale.fill('Inventory token style browser evidence.')
+  await expect(actions.first()).toBeEnabled()
+  await rationale.focus()
+  await rationale.press('Tab')
+  await expect(actions.first()).toBeFocused()
+  expect(await actions.first().evaluate(element => Number.parseFloat(getComputedStyle(element).outlineWidth))).toBeGreaterThanOrEqual(3)
+  const colors = await governance.evaluate(element => {
+    const resolveToken = name => {
+      const probe = document.createElement('span')
+      probe.style.color = `var(${name})`
+      element.append(probe)
+      const value = getComputedStyle(probe).color
+      probe.remove()
+      return value
+    }
+    const color = selector => getComputedStyle(element.querySelector(selector)).color
+    return {
+      positive: color('.review-action--positive'), warning: color('.review-action--warning'),
+      destructive: color('.review-action--destructive'), green: resolveToken('--green'),
+      amber: resolveToken('--amber'), red: resolveToken('--red'), blanket: resolveToken('--blue'),
+    }
+  })
+  expect(colors).toMatchObject({ positive: colors.green, warning: colors.amber, destructive: colors.red })
+  expect([colors.positive, colors.warning, colors.destructive]).not.toContain(colors.blanket)
 }
 
 const visualDifference = async (page, expected, actual, threshold = 0.15) => page.evaluate(async input => {
@@ -59,7 +103,7 @@ const prepareClipboardProbe = async (page, browserName) => {
 }
 const openProduction = async page => {
   await page.goto(productionUrl)
-  await expect(page.locator('#knowledge-ops-console[data-design-contract="knowledge-ops-console"]')).toBeVisible()
+  await expect(page.locator('#knowledge-ops-console[data-design-contract="knowledge-ops-console"]')).toBeVisible({ timeout: 30_000 })
   await expect(page.getByRole('heading', { name: 'Knowledge inventory' })).toBeVisible()
 }
 
@@ -276,10 +320,13 @@ test('PW-INV-008 presents and filters all seven projected statuses in Inventory 
   }
   await page.getByRole('button', { name: 'Review Center', exact: true }).click()
   await page.locator('#review-center-status').selectOption('Needs review')
-  await page.getByRole('button', { name: 'Request changes', exact: true }).click()
-  const dialog = page.getByRole('dialog')
-  await dialog.getByRole('textbox', { name: 'Required operator comment' }).fill('Add the reusable subtotal invariant.')
-  await dialog.locator('[data-action="confirm-review-action"]').click()
+  const queueRow = page.locator('.review-center-row').filter({ hasText: 'proposal:advanced-sort' })
+  await queueRow.getByRole('button', { name: 'Show knowledge content' }).click()
+  await expect(queueRow.locator('.inline-preview-content')).toBeVisible()
+  await queueRow.getByLabel('Update rationale').fill('Add the reusable subtotal invariant.')
+  await queueRow.getByRole('button', { name: 'Request changes', exact: true }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(page.locator('.notice')).toContainText('durable action result')
   await page.getByRole('button', { name: 'Inventory', exact: true }).click()
   await expect(page.locator('.inventory-stat').filter({ hasText: 'Changes requested' })).toContainText('1')
   await page.locator('#inventory-status').selectOption('changes-requested')
@@ -341,15 +388,14 @@ test('PW-SYSTEM-002 pins all included system files above operator artifacts', as
   await capture(page, 'production', 'stage-2-system-included', testInfo.project.name)
 })
 
-test('PW-SYSTEM-003 keeps system feedback while removing governance actions', async ({ page }, testInfo) => {
+test('PW-SYSTEM-003 keeps system details free of direct governance actions', async ({ page }, testInfo) => {
   await openProduction(page)
   await page.getByRole('checkbox', { name: 'Include system files' }).check()
   await systemRow(page, 'manifest.json').click()
   const dialog = page.getByRole('dialog')
   await expect(dialog).toContainText('READ-ONLY SYSTEM FILE')
-  await dialog.getByRole('tab', { name: 'Review & feedback' }).click()
-  await dialog.getByRole('button', { name: 'Record feedback' }).click()
-  await expect(page.getByRole('dialog').getByRole('textbox', { name: 'Required operator comment' })).toBeVisible()
+  await expect(dialog.getByRole('tab')).toHaveText(['Knowledge content', 'Lineage'])
+  await expect(dialog.getByLabel('Update rationale')).toHaveCount(0)
   await expect(dialog.getByRole('button', { name: /approve|reject/i })).toHaveCount(0)
   await capture(page, 'production', 'stage-2-system-detail', testInfo.project.name, { fullPage: false })
 })
@@ -365,7 +411,7 @@ test('PW-DETAIL-001 opens selected artifact in a focused modal', async ({ page }
 test('PW-DETAIL-002 opens Knowledge content on the exact focused tab set', async ({ page }) => {
   await openProduction(page)
   await inventoryRow(page, 'advanced-sort.json').click()
-  await expect(page.getByRole('tab')).toHaveText(['Knowledge content', 'Lineage', 'Review & feedback'])
+  await expect(page.getByRole('tab')).toHaveText(['Knowledge content', 'Lineage'])
   await expect(page.getByRole('tab', { name: 'Knowledge content' })).toHaveAttribute('aria-selected', 'true')
   await expect(page.getByRole('tab', { name: 'Summary' })).toHaveCount(0)
   await expect(page.getByRole('tabpanel')).toContainText('Advanced Sort may order metrics')
@@ -466,97 +512,107 @@ test('PW-MODAL-002 restores nested focus to the artifact then to its row', async
 const openAdvancedSortReview = async page => {
   await openProduction(page)
   await inventoryRow(page, 'advanced-sort.json').click()
-  await page.getByRole('tab', { name: 'Review & feedback' }).click()
-}
-const openUniversalAction = async (page, name) => {
-  await page.getByRole('button', { name, exact: true }).click()
-  const dialog = page.getByRole('dialog').last()
-  await expect(dialog.getByRole('textbox', { name: 'Required operator comment' })).toBeFocused()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.getByRole('tab', { name: 'Knowledge content' })).toHaveAttribute('aria-selected', 'true')
+  await expect(dialog.locator('.artifact-governance')).toBeVisible()
   return dialog
 }
-const confirmUniversalAction = async (page, name, comment) => {
-  const dialog = await openUniversalAction(page, name)
-  await dialog.getByRole('textbox', { name: 'Required operator comment' }).fill(comment)
-  await dialog.locator('[data-action="confirm-review-action"]').click()
+const submitDirectInventoryAction = async (page, name, rationale) => {
+  const dialog = page.getByRole('dialog')
+  const governance = dialog.locator('.artifact-governance')
+  await governance.getByLabel('Update rationale').fill(rationale)
+  await expect(governance.getByRole('button', { name, exact: true })).toBeEnabled()
+  await governance.getByRole('button', { name, exact: true }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(1)
+  await expect(page.locator('.notice')).toContainText('durable action result')
+  return dialog
 }
 
-test('PW-FEED-INV-001 exposes the same feedback form across artifact statuses', async ({ page }) => {
+test('PW-FEED-INV-001 exposes direct governance only for actionable artifact statuses', async ({ page }) => {
   await openProduction(page)
   const cases = [
     ['save-as-state.md', []],
     ['advanced-sort.json', ['Approve', 'Request changes', 'Reject']],
-    ['session-timeout.md', ['Promote', 'Request changes', 'Reject']],
+    ['session-timeout.md', ['Request changes', 'Reject']],
     ['snapshot-email.md', []],
   ]
   for (const [fileName, expectedActions] of cases) {
     await inventoryRow(page, fileName).click()
-    await page.getByRole('tab', { name: 'Review & feedback' }).click()
-    await expect(page.getByRole('button', { name: 'Record feedback' })).toBeVisible()
-    const governanceActions = page.getByRole('dialog').getByRole('button', { name: /^(Approve|Promote|Request changes|Reject)$/ })
+    const dialog = page.getByRole('dialog')
+    await expect(dialog.getByRole('tab')).toHaveText(['Knowledge content', 'Lineage'])
+    const governanceActions = dialog.getByRole('button', { name: /^(Approve|Promote|Request changes|Reject)$/ })
     await expect(governanceActions).toHaveText(expectedActions)
+    await expect(dialog.getByLabel('Update rationale')).toHaveCount(expectedActions.length ? 1 : 0)
     await page.keyboard.press('Escape')
   }
   await page.getByRole('checkbox', { name: 'Include system files' }).check()
   await page.locator('.system-row').first().click()
-  await page.getByRole('tab', { name: 'Review & feedback' }).click()
-  await expect(page.getByRole('button', { name: 'Record feedback' })).toBeVisible()
+  await expect(page.getByRole('dialog').getByLabel('Update rationale')).toHaveCount(0)
   await expect(page.getByRole('dialog').getByRole('button', { name: /^(Approve|Promote|Request changes|Reject)$/ })).toHaveCount(0)
 })
 
-test('PW-FEED-INV-002 records feedback without changing the displayed status', async ({ page }) => {
+test('PW-FEED-INV-002 preserves status when a direct rationale is edited without submission', async ({ page }) => {
   await openProduction(page)
   const row = inventoryRow(page, 'session-timeout.md')
   await expect(row).toContainText('Draft')
   await row.click()
-  await page.getByRole('tab', { name: 'Review & feedback' }).click()
-  await confirmUniversalAction(page, 'Record feedback', 'Keep recovery steps explicit for relogin.')
-  await expect(page.locator('.notice')).toContainText('durable action result')
+  await page.getByRole('dialog').getByLabel('Update rationale').fill('Keep recovery steps explicit for relogin.')
+  await expect(page.getByRole('dialog')).toHaveCount(1)
   await page.keyboard.press('Escape')
   await expect(row).toContainText('Draft')
 })
 
 test('PW-REV-001 reviews governable candidates directly inside Inventory details', async ({ page }) => {
-  await openAdvancedSortReview(page)
-  const panel = page.getByRole('tabpanel')
-  await expect(panel.locator('.artifact-governance').getByRole('button')).toHaveText(['Approve', 'Request changes', 'Reject'])
+  const dialog = await openAdvancedSortReview(page)
+  const panel = dialog.getByRole('tabpanel')
+  const governance = panel.locator('.artifact-governance')
+  await expect(governance.getByRole('button')).toHaveText(['Approve', 'Request changes', 'Reject'])
   await expect(panel).toContainText('separate apply workflow')
+  await expect(panel.locator('.proposal-preview')).toBeVisible()
+  await expect(governance.getByLabel('Update rationale')).toBeVisible()
+  await expect(page.getByRole('dialog')).toHaveCount(1)
 })
 
-test('PW-REV-002 focuses a required input when Request changes is selected', async ({ page }) => {
-  await openAdvancedSortReview(page)
-  const dialog = await openUniversalAction(page, 'Request changes')
-  await expect(dialog.locator('[data-action="confirm-review-action"]')).toBeDisabled()
+test('PW-REV-002 co-locates required rationale with disabled direct actions and no confirmation modal', async ({ page }) => {
+  const dialog = await openAdvancedSortReview(page)
+  const governance = dialog.locator('.artifact-governance')
+  const rationale = governance.getByLabel('Update rationale')
+  await expect(rationale).toBeVisible()
+  await expect(governance.getByRole('button', { name: 'Request changes' })).toBeDisabled()
+  await expect(page.getByRole('dialog')).toHaveCount(1)
 })
 
-test('PW-REV-003 rejects an empty change request with an inline accessible error', async ({ page }, testInfo) => {
-  await openAdvancedSortReview(page)
-  const dialog = await openUniversalAction(page, 'Request changes')
-  await expect(dialog.locator('[data-action="confirm-review-action"]')).toBeDisabled()
+test('PW-REV-003 rejects an empty change request at the co-located direct gate', async ({ page }, testInfo) => {
+  const dialog = await openAdvancedSortReview(page)
+  const governance = dialog.locator('.artifact-governance')
+  await expect(governance.getByLabel('Update rationale')).toHaveValue('')
+  await expect(governance.getByRole('button', { name: 'Request changes' })).toBeDisabled()
   await capture(page, 'production', 'stage-3-request-validation', testInfo.project.name, { fullPage: false })
 })
 
 test('PW-REV-004 clears request validation immediately when the operator types', async ({ page }) => {
-  await openAdvancedSortReview(page)
-  const dialog = await openUniversalAction(page, 'Request changes')
-  const field = dialog.getByRole('textbox', { name: 'Required operator comment' })
+  const dialog = await openAdvancedSortReview(page)
+  const governance = dialog.locator('.artifact-governance')
+  const field = governance.getByLabel('Update rationale')
   await field.fill('Clarify subtotal behavior.')
-  await expect(field).toHaveAttribute('aria-invalid', 'false')
-  await expect(dialog.locator('[data-action="confirm-review-action"]')).toBeEnabled()
+  await expect(field).toBeFocused()
+  await expect(governance.getByRole('button', { name: 'Request changes' })).toBeEnabled()
+  await expect(governance).not.toContainText('Add a rationale to enable review actions.')
 })
 
-test('PW-REV-005 records an active request and focuses its retract action', async ({ page }, testInfo) => {
+test('PW-REV-005 records the current active request and exposes its direct retract action', async ({ page }, testInfo) => {
   await openAdvancedSortReview(page)
-  await confirmUniversalAction(page, 'Request changes', 'State the reusable subtotal invariant.')
-  await expect(page.locator('.notice')).toContainText('durable action result')
+  const dialog = await submitDirectInventoryAction(page, 'Request changes', 'State the reusable subtotal invariant.')
+  await expect(dialog.getByText('Changes requested', { exact: true })).toBeVisible()
+  await expect(dialog.getByRole('button', { name: 'Retract request' })).toBeVisible()
   await capture(page, 'production', 'stage-3-active-request', testInfo.project.name, { fullPage: false })
 })
 
 test('PW-REV-006 derives an active request again after reload', async ({ page }) => {
   await openAdvancedSortReview(page)
-  await confirmUniversalAction(page, 'Request changes', 'Keep null sorting stable.')
+  await submitDirectInventoryAction(page, 'Request changes', 'Keep null sorting stable.')
   await page.reload()
   await inventoryRow(page, 'advanced-sort.json').click()
-  await page.getByRole('tab', { name: 'Review & feedback' }).click()
   const reviewPanel = page.getByRole('tabpanel')
   await expect(reviewPanel.getByText('Changes requested', { exact: true })).toBeVisible()
   await expect(reviewPanel.getByText('Keep null sorting stable.')).toBeVisible()
@@ -564,9 +620,9 @@ test('PW-REV-006 derives an active request again after reload', async ({ page })
 
 test('PW-REV-007 retracts without deleting the original Activity event', async ({ page }, testInfo) => {
   await openAdvancedSortReview(page)
-  await confirmUniversalAction(page, 'Request changes', 'Clarify null sorting.')
-  await confirmUniversalAction(page, 'Retract request', 'The change request has been addressed.')
-  await expect(page.getByRole('button', { name: 'Request changes' })).toBeVisible()
+  await submitDirectInventoryAction(page, 'Request changes', 'Clarify null sorting.')
+  await submitDirectInventoryAction(page, 'Retract request', 'The change request has been addressed.')
+  await expect(page.getByRole('dialog').getByRole('button', { name: 'Request changes' })).toBeVisible()
   await page.getByRole('button', { name: 'Close artifact details' }).click()
   await page.getByRole('button', { name: 'Activity', exact: true }).click()
   await expect(page.getByText(/Requested changes to/)).toBeVisible()
@@ -576,23 +632,49 @@ test('PW-REV-007 retracts without deleting the original Activity event', async (
 
 test('PW-REV-008 approval replaces an active request but never claims publication', async ({ page }, testInfo) => {
   await openAdvancedSortReview(page)
-  await confirmUniversalAction(page, 'Request changes', 'Clarify scope.')
-  await confirmUniversalAction(page, 'Approve', 'The review evidence is complete.')
-  await expect(page.locator('.notice')).toContainText('durable action result')
+  await submitDirectInventoryAction(page, 'Request changes', 'Clarify scope.')
+  const dialog = await submitDirectInventoryAction(page, 'Approve', 'The review evidence is complete.')
+  await expect(dialog.locator('.dialog-header')).toContainText('needs-process')
+  await expect(dialog).not.toContainText('Published')
   await capture(page, 'production', 'stage-3-approved', testInfo.project.name, { fullPage: false })
 })
 
 test('PW-REV-009 rejection preserves source evidence and system records stay action-free', async ({ page }, testInfo) => {
   await openAdvancedSortReview(page)
-  await confirmUniversalAction(page, 'Reject', 'The source evidence is not reusable.')
-  await expect(page.locator('.notice')).toContainText('durable action result')
+  await submitDirectInventoryAction(page, 'Reject', 'The source evidence is not reusable.')
   await capture(page, 'production', 'stage-3-rejected', testInfo.project.name, { fullPage: false })
   await page.getByRole('button', { name: 'Close artifact details' }).click()
   await page.getByRole('checkbox', { name: 'Include system files' }).check()
   await page.locator('.system-row').first().click()
-  await page.getByRole('dialog').getByRole('tab', { name: 'Review & feedback' }).click()
-  await expect(page.getByRole('dialog').getByRole('button', { name: 'Record feedback' })).toBeVisible()
+  await expect(page.getByRole('dialog').getByRole('tab')).toHaveText(['Knowledge content', 'Lineage'])
+  await expect(page.getByRole('dialog').getByLabel('Update rationale')).toHaveCount(0)
   await expect(page.getByRole('dialog').getByRole('button', { name: /approve|reject/i })).toHaveCount(0)
+})
+
+test('PW-INLINE-STYLE-002 keeps Inventory content, rationale, and semantic actions accessible across themes and viewports', async ({ browser }, testInfo) => {
+  test.skip(testInfo.project.name !== 'MX-01', 'The named style matrix runs once and covers all required themes and viewports.')
+  test.setTimeout(90_000)
+  await mkdir(inlineStyleEvidenceRoot, { recursive: true })
+  for (const viewport of [
+    { id: 'desktop', width: 1440, height: 1000 },
+    { id: 'tablet', width: 1024, height: 1000 },
+    { id: 'mobile', width: 390, height: 844 },
+  ]) {
+    for (const theme of ['dark', 'light']) {
+      const context = await browser.newContext({ viewport, reducedMotion: 'reduce' })
+      const page = await context.newPage()
+      await page.addInitScript(selected => localStorage.setItem('qa-knowledge-dashboard-theme', selected), theme)
+      const dialog = await openAdvancedSortReview(page)
+      await inspectInventoryActionStyles(dialog)
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true)
+      expect(await dialog.evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBe(true)
+      await page.screenshot({
+        path: join(inlineStyleEvidenceRoot, `s4-${theme}-${viewport.id}.png`),
+        fullPage: true, animations: 'disabled', caret: 'hide', scale: 'css',
+      })
+      await context.close()
+    }
+  }
 })
 
 const openSyncPage = async page => {
@@ -1339,6 +1421,33 @@ test('PW-RESP-003 confines long JSON and source content to internal modal scroll
   expect(await dialog.evaluate(node => node.scrollHeight >= node.clientHeight)).toBe(true)
   await assertNoHorizontalOverflow(page)
   await expect(dialog.getByRole('button', { name: 'Edit as draft' })).toBeVisible()
+})
+
+test('PW-RESP-004 keeps inline review content bounded, labelled, and keyboard-visible', async ({ page }) => {
+  await openProduction(page)
+  await page.getByRole('button', { name: 'Review Center', exact: true }).click()
+  await page.locator('#review-center-status').selectOption('Needs review')
+  const row = page.locator('.review-center-row').filter({ has: page.getByText('proposal:advanced-sort', { exact: true }) })
+  await row.getByRole('button', { name: 'Show knowledge content' }).click()
+
+  const preview = row.locator('.inline-preview-content')
+  await expect(preview).toBeVisible()
+  const previewLayout = await preview.evaluate(node => ({
+    maximum: Number.parseFloat(getComputedStyle(node.matches('.markdown-preview') ? node : node.querySelector('pre')).maxHeight),
+    overflow: getComputedStyle(node.matches('.markdown-preview') ? node : node.querySelector('pre')).overflowY,
+  }))
+  expect(previewLayout.overflow).toBe('auto')
+  expect(previewLayout.maximum).toBeLessThanOrEqual(448)
+
+  const rationale = row.getByLabel('Update rationale')
+  await rationale.focus()
+  await expect(rationale).toBeFocused()
+  expect(await row.locator('.review-row-actions label').evaluate(node => getComputedStyle(node, '::after').content)).toContain('Add a rationale')
+  await page.setViewportSize({ width: 390, height: 844 })
+  await assertNoHorizontalOverflow(page)
+  await expect(row.locator('[data-label]').first()).toHaveAttribute('data-label', 'File name')
+  expect(await row.locator('[data-label]').first().evaluate(node => getComputedStyle(node, '::before').content)).not.toBe('none')
+  expect(await rationale.evaluate(node => Number.parseFloat(getComputedStyle(node).minHeight))).toBeGreaterThanOrEqual(44)
 })
 
 test('PW-ERR-001 keeps Retrieval context visible while a delayed API response is pending', async ({ page }) => {

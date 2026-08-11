@@ -28,13 +28,14 @@ import { createSyncRunRegistry } from './lib/syncRunRegistry.mjs'
 import { buildSummary, publicArtifact } from './lib/viewModels.mjs'
 import { createDashboardRoots } from './lib/dashboardRoots.mjs'
 import { EVALUATION_DRAFT_BODY_LIMIT, MUTATION_BODY_LIMIT, readMutationBody } from './lib/requestBody.mjs'
+import { renderPreviewContent } from './lib/markdownPreview.mjs'
 
 const TOOL_ROOT = dirname(fileURLToPath(import.meta.url))
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' }
 const STATIC_ASSETS = new Set([
   'index.html', 'app.js', 'api.js', 'theme-bootstrap.js', 'theme.js', 'viewState.js', 'inventoryStatusPresentation.js',
-  'renderShared.js', 'renderInventory.js', 'renderEvidence.js', 'renderEvaluation.js', 'renderGoldenPlans.js', 'renderGoldenPlanDetail.js', 'renderRetrieval.js', 'renderActivity.js', 'renderSync.js', 'renderGovernance.js', 'renderArtifactDetail.js', 'renderModal.js', 'renderReviewCenter.js', 'render.js', 'focusManager.js',
-  'artifactModalController.js', 'reviewCenterController.js', 'reviewCenterBindings.js', 'dashboardEventWiring.js', 'dashboardJobsController.js', 'dashboardJobActions.js', 'dashboardJobEvaluationActions.js', 'dashboardJobLoadController.js', 'dashboardJobPolling.js', 'dashboardJobSources.js', 'dashboardJobState.js', 'dashboardJobSyncActions.js', 'syncPresentation.js', 'governanceController.js', 'supportModalController.js', 'evaluationLifecycleController.js', 'evaluationDraftState.js', 'renderEvaluationLifecycle.js', 'operationState.js',
+  'renderShared.js', 'renderInventory.js', 'renderEvidence.js', 'renderEvaluation.js', 'renderGoldenPlans.js', 'renderGoldenPlanDetail.js', 'renderRetrieval.js', 'renderActivity.js', 'renderSync.js', 'renderGovernance.js', 'renderArtifactDetail.js', 'renderModal.js', 'renderReviewCenter.js', 'reviewCenterPresentation.js', 'render.js', 'focusManager.js',
+  'artifactModalController.js', 'reviewCenterController.js', 'reviewCenterInlineState.js', 'reviewCenterPreviewController.js', 'reviewCenterSubmissionController.js', 'reviewCenterBindings.js', 'dashboardEventWiring.js', 'dashboardJobsController.js', 'dashboardJobActions.js', 'dashboardJobEvaluationActions.js', 'dashboardJobLoadController.js', 'dashboardJobPolling.js', 'dashboardJobSources.js', 'dashboardJobState.js', 'dashboardJobSyncActions.js', 'syncPresentation.js', 'governanceController.js', 'supportModalController.js', 'evaluationLifecycleController.js', 'evaluationDraftState.js', 'renderEvaluationLifecycle.js', 'operationState.js',
   'favicon.svg', 'theme.css', 'styles.css', 'components.css', 'modal.css', 'responsive.css', 'assets/fonts.css',
   'assets/fonts/bricolage-grotesque-latin-400.woff2', 'assets/fonts/bricolage-grotesque-latin-500.woff2',
   'assets/fonts/source-code-pro-latin-400.woff2', 'assets/fonts/source-code-pro-latin-500.woff2',
@@ -259,7 +260,7 @@ async function apiRoute(request, response, url, context) {
       type: 'artifact.previewed', actor: 'local-operator', summary: `Previewed ${preview.artifact_id}`,
       artifact_id: preview.artifact_id, artifact_digest: preview.digest,
     })
-    return json(response, 200, { ...preview, review: review.review })
+    return json(response, 200, { ...preview, ...renderPreviewContent(preview), review: review.review })
   }
   if (request.method === 'GET' && parts[1] === 'artifacts' && parts.length === 3) return json(response, 200, publicArtifact(await context.artifacts.inventoryGet(parts[2])))
   if (request.method === 'GET' && parts[1] === 'references' && parts.length === 3) {

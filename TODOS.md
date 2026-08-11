@@ -12,6 +12,14 @@
 - [ ] **Correct provenance regression choreography.** Make the coherent-family-omission and mid-read ancestor-change tests reach their named validation branches instead of passing through earlier fail-closed checks.
 - [ ] **Split the production QPO integration boundary.** Extract focused materialization/workspace-recovery and relay-store modules from the current 306-line runtime without weakening the tested contracts.
 
+## Knowledge Review Center follow-ups (v0.16.43.0)
+
+- [ ] **Recover post-mutation refresh and projection failures with the original request ID.** When a durable effect commits but projection or client refresh fails, preserve the frozen attempt and idempotency key, surface the authoritative ambiguity, and provide a safe reconciliation retry instead of reporting a terminal failure.
+- [ ] **Bound inline governance submission waits.** Add a request deadline or watchdog that converts a hung Promote/review request into the existing unknown-outcome retry state without trapping Inventory modal focus indefinitely.
+- [ ] **Invalidate rationale when the review binding changes.** A same-digest status or version change must clear rationale and refresh the Queue row rather than enabling new actions with commentary written for an older review snapshot or leaving every action disabled without recovery.
+- [ ] **Sequence concurrent Queue refresh publication.** Prevent an older action's delayed global refresh snapshot from overwriting a newer action's displayed status, journey, summary, or retained row result.
+- [ ] **Keep pending and retryable rows visible through filter edits.** Changing Review Center filters must not hide exact content, frozen rationale, in-flight status, or the Retry control for an acted row.
+
 ## Knowledge Review Center follow-ups (v0.16.41.0)
 
 - [x] **Rebuild or fail closed when the review projection is missing.** Missing state now raises a typed error and rebuilds deterministically from validated journal and inventory state under exclusive access; malformed existing state remains fail-closed.
@@ -2015,6 +2023,8 @@ index declare itself non-promotable via frontmatter.
 
 # Ship review follow-ups
 
+- [ ] Define separate, non-conflicting triage and Wayfinding state fields for local Markdown tickets, and require a ticket path or `<effort>/<NN>` identifier rather than a bare issue number.
+- [ ] Add atomic or explicit single-writer claiming guidance before concurrent agents use local Markdown Wayfinding queues.
 - [ ] Make phase-2.5 sibling resolver retries invalidate an attempt that later fails final validation, so resume dispatches a fresh attempt.
 - [ ] Make sibling-attempt invalidation surface rename or error-sidecar write failures instead of claiming persistence succeeded.
 - [ ] Distinguish unreadable or malformed collapse-evidence inputs from an empty advisory result.

@@ -1,18 +1,56 @@
-## [0.16.42.2] - 2026-08-08
+## [0.16.44.0] - 2026-08-11
+
+### Added
+
+- **Frozen-evidence QPO execution.** Added hash-locked evidence manifests,
+  fail-closed provider adapters, cutoff-aware GitHub eligibility, isolated
+  generator workspaces, durable campaign state, exact evaluation, semantic
+  archives, recovery receipts, and the three-case Golden backtest harness.
+- **Frozen campaign capture.** Added parent-attested Jira, GitHub, Confluence,
+  Figma, knowledge, capability, and research capture contracts with native QPO
+  projections and defect/mixed-key quarantine.
 
 ### Changed
 
-- **Frozen-evidence backtest model policy.** Phase 4a, Phase 4b, and iterative Phase 5 refactoring now use Terra medium while review and final quality refactoring remain on Sol high, with mirrored and generated agent profiles kept in sync.
+- **Backtest model policy.** Phase 4a, Phase 4b, and iterative Phase 5
+  refactoring use Terra medium while review and final quality refactoring remain
+  on Sol high, with mirrored and generated agent profiles kept in sync.
 
 ### Docs
 
-- **Stage 1 campaign contract.** Added the non-executable three-case `cutoff_clean`/`design_shadow` command skeleton and explicit stop boundary before frozen-evidence implementation.
+- **Durable recovery plan.** Recorded the archive-cleanup evidence loss and the
+  approved direction: all mutable campaign output belongs under the main
+  worktree's `output/`, while sanitized frozen evidence becomes a portable,
+  Git-tracked benchmark corpus verified from an immutable commit.
 
-## [0.16.42.1] - 2026-08-08
+## [0.16.43.1] - 2026-08-10
+
+### Fixed
+
+- **Fail-closed EKS NFS migration retention.** Preserve and verify canonical plus tier-specific plugins, Library and Mobile configuration deltas, runtime ODBC state, CR settings, and referenced Secrets across PVC recreation without replacing regenerated config files or mutating DNS.
+- **Destructive migration race protection.** Reject concurrent local or cross-host runs, transactionally restore plugin roots, atomically apply configuration streams, and revalidate the source snapshot immediately before deletion.
+
+## [0.16.43.0] - 2026-08-10
+
+### Added
+
+- **Direct inline knowledge governance.** Inventory and Review Center now expose the same state-driven Promote, Approve, Request changes, Retract request, and Reject actions beside exact preview content and rationale.
+
+### Changed
+
+- **Focused review surfaces.** Removed the scoped Inventory feedback and Queue Feedback/Open controls while retaining feedback history, durable feedback APIs, Retrieval Lab feedback, and Lineage reference access.
+- **Shared action projection.** Both review surfaces resolve actions from one pure status-and-eligibility contract while preserving dedicated promotion and existing review-transition workflows.
+
+### Fixed
+
+- **Resilient inline review context.** Pending, retryable, successful, stale, and concurrent Queue attempts retain their exact content, frozen rationale, authoritative status, and transient row visibility.
+- **Partition and responsive correctness.** Partitioned Draft eligibility keeps its resolved source path private and accurate, while tablet Queue proposal previews remain within the accepted scroll bound.
+
+## [0.16.42.1] - 2026-08-10
 
 ### Docs
 
-- **Approved frozen-evidence backtest delivery plan.** Documented Jira-derived PR capture with whole-PR defect exclusion, fail-closed sibling and attempt isolation, nine review-gated stages, and a Stage 1 SDD handoff with explicit Terra/Sol model routing.
+- **Local agent issue tracking.** Configured engineering skills to manage repository work as local Markdown files under `.scratch/`, with synchronized agent guidance and default triage labels.
 
 ## [0.16.42.0] - 2026-08-08
 
