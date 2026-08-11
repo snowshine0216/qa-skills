@@ -37,7 +37,7 @@ const researchInstruction = ({ caseId, family, sourceContract, providerResponseP
 }
 const providerAcquisitionInstruction = ({ outputRoot, caseId, lane, family, sourceContract, providerResponsePath }) => {
   const root = join(laneRoot(outputRoot, caseId, lane), 'provider-artifacts')
-  if (designEvidenceExcluded({ lane, laneContract: sourceContract.lane_contract }) && (family === 'confluence_se' || family === 'figma')) return `Write ${providerResponsePath} with payload={not_applicable:true,reason:"The cutoff-clean lane excludes current design evidence."}; do not retrieve current design bytes.`
+  if (designEvidenceExcluded({ lane, laneContract: sourceContract.lane_contract }) && (family === 'confluence_se' || family === 'figma')) return `Write ${providerResponsePath} with payload={not_applicable:true,reason:"The configured policy excludes design evidence."}; do not retrieve current design bytes.`
   if (family === 'figma' && !sourceContract.figma.source_url) return `Write ${providerResponsePath} with payload={not_applicable:true,reason:"No Figma source is authorized for this case."}; do not retrieve or invent design bytes.`
   if (family === 'confluence_se') {
     const path = join(root, 'confluence', 'exported-body.md')

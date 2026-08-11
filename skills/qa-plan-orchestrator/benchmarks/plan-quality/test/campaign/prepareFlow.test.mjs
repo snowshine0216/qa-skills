@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { createPrepareFlow, PREPARATION_STEPS } from '../../lib/campaign/prepareFlow.mjs'
 
-const identity = { campaign: 'golden-backtest-v1', case_id: 'BCVE-6124', lane: 'cutoff_clean', trial: 1, attempt: 1 }
+const identity = { campaign: 'golden-backtest-v1', case_id: 'BCVE-6124', lane: 'unified', trial: 1, attempt: 1 }
 const record = step => ({ identity, step, status: 'captured', capture_digest: 'a'.repeat(64), files: [{ path: `${step}.json`, sha256: 'b'.repeat(64) }] })
 
 describe('prepare flow', () => {

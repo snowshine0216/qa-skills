@@ -14,6 +14,7 @@ import { createProductionRuntime } from './lib/campaign/productionRuntime.mjs'
 import { createProductionOutputPolicy } from './lib/campaign/productionOutputPolicy.mjs'
 const here = dirname(fileURLToPath(import.meta.url)); const repoRoot = join(here, '../../../../'); const defaultOutputRoot = join(repoRoot, 'output/plan-quality/golden-backtest-v1-fixture')
 const attemptRoot = (root, identity, kind) => join(root, kind, identity.case_id, identity.lane, `trial-${identity.trial}`, `attempt-${identity.attempt}`)
+const isConfiguredCanary = (identity, config) => identity.campaign === config.id && (config.canaries ?? []).some(canary => ['case_id', 'lane', 'trial', 'attempt'].every(key => identity[key] === canary[key]))
 const issuedFile = async (io, path, value) => {
   await mkdir(dirname(path), { recursive: true }); await writeFile(path, JSON.stringify(value), { flag: 'wx' })
   return Object.freeze({ path, digest: await io.hashFile(path), issued: true })
@@ -32,7 +33,7 @@ const validateSemantic = async ({ receipts, exact, identity, outputRoot }) => {
     return semanticReader().readSemanticArchive({ destination: group.destination, receipt: found.row, identity: group.identity, judge: group.judge, run: group.run, expectedVerdictIds: group.ids }).then(snapshot => validateSemanticGroupRows({ rows: found.rows, group, snapshot }))
   }))
 }
-const createEvaluationServices = ({ io, outputRoot, fixture, adapters, boundaries }) => {
+const createEvaluationServices = ({ io, outputRoot, fixture, adapters, boundaries, config }) => {
   const { fixtureFs, hashDirectory } = adapters
   const evaluationRoot = identity => attemptRoot(outputRoot, identity, 'evaluations')
   const openEvaluation = async ({ identity, binding_digest }) => {
@@ -91,7 +92,8 @@ const createEvaluationServices = ({ io, outputRoot, fixture, adapters, boundarie
     const [exact, reconciliation, semantic] = await Promise.all([receipts.exact.path, receipts.reconciliation.path, receipts.semantic.path].map(path => readFile(path, 'utf8').then(JSON.parse)))
     const snapshots = await validateSemantic({ receipts: semantic.receipts ?? [], exact, identity, outputRoot })
     const semantic_archives = snapshots.map(snapshot => ({ destination: snapshot.receipt.destination, judge: snapshot.receipt.judge, run: snapshot.receipt.run, role: snapshot.receipt.role, identity: snapshot.receipt.identity, digest: snapshot.directoryDigest, results: snapshot.results }))
-    const report = buildCampaignReport({ exact, reconciliation, semantic_archives, attempts: [{ identity, exact, reconciliation, semantic_snapshots: snapshots, semantic_archives }], scope: { campaign, case_id: case_id ?? null } })
+    const reporting_role = isConfiguredCanary(identity, config) ? 'canary' : 'measured'
+    const report = buildCampaignReport({ exact, reconciliation, semantic_archives, attempts: [{ identity, reporting_role, exact, reconciliation, semantic_snapshots: snapshots, semantic_archives }], scope: { campaign, case_id: case_id ?? null } })
     const path = join(outputRoot, 'reports/preliminary.md'); await mkdir(dirname(path), { recursive: true })
     const markdown = report.markdown.replaceAll(outputRoot, '.').replaceAll(io.root, 'fixture'); await writeFile(path, markdown)
     const jsonPath = join(outputRoot, 'reports/preliminary.json'); await writeFile(jsonPath, `${JSON.stringify(report.json, null, 2)}\n`)
@@ -130,7 +132,7 @@ const createRuntime = async ({ config, parsed }) => {
   const eventStore = createEventStore({ fs: { readFile, appendFile, writeFile, rename }, root: outputRoot, now: () => '2026-08-09T00:00:00.000Z', withProjectionLock: projectionLock.withLock })
   const leaseFor = identity => createLease({ fs: { open: async (...args) => { await fixtureFs.ensureParent(args[0]); return open(...args) }, readFile, unlink }, path: campaignPaths(outputRoot, identity).lease, now: () => '2026-08-09T00:00:00.000Z', terminalEventExists: async () => ['qpo_paused', 'qpo_halted', 'qpo_completed', 'terminal'].includes((await eventStore.replay()).attempts[`${identity.case_id}/${identity.lane}/${identity.trial}/${identity.attempt}`]?.stage) })
   const preparation = createFixturePreparation({ io, outputRoot, fixture, boundaries, eventStore })
-  const services = { ...preparation, ...createFixtureQpoServices({ io, outputRoot, fixture, adapters, boundaries, repoRoot }), ...createEvaluationServices({ io, outputRoot, fixture, adapters, boundaries }) }
+  const services = { ...preparation, ...createFixtureQpoServices({ io, outputRoot, fixture, adapters, boundaries, repoRoot }), ...createEvaluationServices({ io, outputRoot, fixture, adapters, boundaries, config }) }
   const eventId = ({ type, identity }) => `fixture-${type}-${identity.case_id}-${identity.lane}-${identity.trial}-${identity.attempt}`
   return createCampaignCli({ readConfig: async () => ({ ...config, outputRoot }), parseArgs: () => parsed, mode: 'fixture', eventStore, leaseFor, services, eventId })
 }

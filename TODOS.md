@@ -1,23 +1,11 @@
 # TODOS
 
-## QPO canonical canary follow-ups (v0.16.44.3)
-
-- [ ] **Resolve the canonical XF selection before Stage 2 authorization.** The
-  v2 pinned selector currently has an empty `xf_selected_source_ids` set; bind
-  the intended reviewed XF articles, or explicitly document that the selected
-  set is empty, before signing the live recapture request.
-- [ ] **Make v2 reporting semantics contract-driven before Stage 3 acceptance.**
-  Replace the `cutoff_clean`/`design_shadow` report assumptions so canonical
-  attempts produce meaningful variance and design-delta metrics.
-
 ## QPO frozen-evidence single-lane reset (v0.16.44.2)
 
-- [ ] **Build one unified BCVE-6124 evidence package before relaunch.** In a
-  fresh worktree, manually prove Design Doc, Figma, cutoff-valid Jira, selected
-  XF articles, and selected wiki knowledge in one hash-locked lane; make the
-  evidence capture/lock/projection/materialization change the final tested
-  pre-canary stage, then run only the one-feature CLI canary and compare its QA
-  plan with the Golden data.
+- [ ] **Build one unified evidence package per configured ticket before relaunch.**
+  In a fresh worktree, prove Design Doc, declared Figma or explicit N/A,
+  cutoff-valid Jira, Jira-bounded GitHub, selected XF articles, wiki knowledge,
+  and selected extra research in one hash-locked lane before the gated canary.
 - [ ] **Expose recoverable relay failures without losing authorization lineage.**
   Preserve the append-only failure record in the projected operator view while
   retaining the authorized `spawn_manifest` continuation coordinate.
@@ -31,7 +19,9 @@
 
 ## QPO frozen-evidence backtest follow-up (v0.16.42.1)
 
-- [ ] **Execute the approved staged backtest plan.** Begin with the Stage 1 SDD task using the explicit Terra/Sol routing in `docs/handoffs/2026-08-08-qpo-frozen-evidence-backtest.md`; stop at every named stage gate and do not collect live evidence before its later approval.
+- [ ] **Execute the approved staged backtest plan.** Continue from the unified
+  Stage 1 contract in `docs/superpowers/plans/2026-08-11-qpo-golden-v1-unified-lane.md`;
+  stop at every named gate and do not collect live evidence before approval.
 
 ## QPO frozen-evidence durability follow-ups (v0.16.44.1)
 

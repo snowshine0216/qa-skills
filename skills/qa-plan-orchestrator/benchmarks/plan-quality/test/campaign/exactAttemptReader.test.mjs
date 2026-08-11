@@ -13,7 +13,7 @@ import { issueExactAttempt, readExactAttempt } from '../../lib/campaign/exactAtt
 
 const digest = 'a'.repeat(64)
 const coordinate = path => ({ path, digest })
-const identity = { campaign: 'golden-backtest-v1', case_id: 'BCVE-6124', lane: 'cutoff_clean', trial: 1, attempt: 1 }
+const identity = { campaign: 'golden-backtest-v1', case_id: 'BCVE-6124', lane: 'unified', trial: 1, attempt: 1 }
 const repoRoot = fileURLToPath(new URL('../../../../../../', import.meta.url))
 const fixtureRoot = fileURLToPath(new URL('../fixtures/campaign', import.meta.url))
 const goldenPath = join(fixtureRoot, 'evidence/golden.json')

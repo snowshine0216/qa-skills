@@ -6,7 +6,7 @@ import { buildCampaignReport } from '../../lib/campaign/reportBuilder.mjs'
 import { repetitionStatus } from '../../lib/campaign/reportRepository.mjs'
 
 const digest = 'a'.repeat(64)
-const identity = Object.freeze({ campaign: 'golden-backtest-v1', case_id: 'BCVE-6124', lane: 'cutoff_clean', trial: 1, attempt: 1 })
+const identity = Object.freeze({ campaign: 'golden-backtest-v1', case_id: 'BCVE-6124', lane: 'unified', trial: 1, attempt: 1 })
 const coordinate = path => ({ path, digest, line: 1, ordinal: 1, title: 'scenario' })
 const exactInput = () => ({
   identity, expected_identity: identity,

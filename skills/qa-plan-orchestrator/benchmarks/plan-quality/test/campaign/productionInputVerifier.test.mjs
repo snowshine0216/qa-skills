@@ -18,7 +18,7 @@ describe('production input verifier', () => {
     roots.push(repositoryRoot)
     const campaign = 'golden-backtest-v1'
     const frozenRoot = portableCorpusRoot(campaign)
-    const relativePath = 'BCVE-6124/design_shadow/native/evidence.json'
+    const relativePath = 'BCVE-6124/unified/native/evidence.json'
     const coordinate = `${frozenRoot}/${relativePath}`
     const bytes = Buffer.from('{"evidence":true}\n')
     const absolutePath = join(repositoryRoot, coordinate)
@@ -26,14 +26,14 @@ describe('production input verifier', () => {
     await fs.writeFile(absolutePath, bytes)
     const digest = sha(bytes)
     const lane = {
-      case_id: 'BCVE-6124', lane: 'design_shadow', labels: ['design_shadow'],
+      case_id: 'BCVE-6124', lane: 'unified', design_evidence: 'required', labels: ['unified'],
       families: Object.fromEntries(families.map(name => [name, { status: 'frozen', files: [{ path: coordinate, sha256: digest, byte_size: bytes.length }] }])),
       github: { search_ledger: [{ key: 'BCVE-6124', status: 'complete', candidateIds: [] }], included_ledger: [], excluded_ledger: [] },
       figma: { digests: [digest] },
     }
     const lock = {
       schema_version: 2, kind: 'qpo-portable-frozen-input-lock', campaign_id: campaign, frozen_root: frozenRoot,
-      cases: { 'BCVE-6124': { lanes: { design_shadow: lane } } },
+      cases: { 'BCVE-6124': { lanes: { unified: lane } } },
       files: [{ path: coordinate, sha256: digest, byte_size: bytes.length }],
       corpus_tree_digest: sha(Buffer.concat([Buffer.from(relativePath), Buffer.from('\0'), bytes, Buffer.from('\0')])),
     }

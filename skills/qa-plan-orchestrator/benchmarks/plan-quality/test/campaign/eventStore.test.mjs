@@ -8,7 +8,7 @@ import { NODE_TIMEOUT_MS } from '../../../../../../test-support/childTimeouts.mj
 import { createEventStore } from '../../lib/campaign/eventStore.mjs'
 import { frameJournalEvent } from '../../lib/campaign/journalRecord.mjs'
 
-const identity = { case_id: 'BCVE-6124', lane: 'cutoff_clean', trial: 1, attempt: 1 }
+const identity = { case_id: 'BCVE-6124', lane: 'unified', trial: 1, attempt: 1 }
 const started = { event_id: 'start', type: 'attempt_started', identity }
 const durableBytes = async root => Promise.all(['events.jsonl', 'campaign-state.json'].map(async name => readFile(join(root, name), 'utf8')))
 const appendRaw = (path, value) => writeFile(path, value, { flag: 'a' })
@@ -22,8 +22,8 @@ describe('event store', () => {
       writeFile: async (path, value) => { writes.push(path); files.set(path, value) }, rename: async (from, to) => files.set(to, files.get(from)), open: async () => ({ close: async () => {} }), unlink: async () => {},
     }
     const store = createEventStore({ fs, root: '/out', now: () => '2026-08-09T00:00:00.000Z', withProjectionLock: async work => work() })
-    await store.append({ event_id: 'a', type: 'attempt_started', identity: { case_id: 'BCVE-6124', lane: 'cutoff_clean', trial: 1, attempt: 1 } })
-    expect(await store.replay()).toMatchObject({ attempts: { 'BCVE-6124/cutoff_clean/1/1': { status: 'qpo_running' } } })
+    await store.append({ event_id: 'a', type: 'attempt_started', identity: { case_id: 'BCVE-6124', lane: 'unified', trial: 1, attempt: 1 } })
+    expect(await store.replay()).toMatchObject({ attempts: { 'BCVE-6124/unified/1/1': { status: 'qpo_running' } } })
     expect(writes.some(path => path.includes('.tmp'))).toBe(true)
     expect(await store.drift({ attempts: {} })).toEqual(expect.objectContaining({ drift: true }))
   })
@@ -39,11 +39,11 @@ describe('event store', () => {
     }
     const store = createEventStore({ fs, root: '/out', now: () => '2026-08-09T00:00:00.000Z', withProjectionLock: work => { lockCalls += 1; const next = queued.then(async () => { expect(active).toBe(0); active += 1; try { return await work() } finally { active -= 1 } }); queued = next.catch(() => {}); return next } })
     await Promise.all([
-      store.append({ event_id: 'a', type: 'attempt_started', identity: { case_id: 'BCVE-6124', lane: 'cutoff_clean', trial: 1, attempt: 1 } }),
-      store.append({ event_id: 'b', type: 'attempt_started', identity: { case_id: 'BCFR-4963', lane: 'cutoff_clean', trial: 1, attempt: 1 } }),
+      store.append({ event_id: 'a', type: 'attempt_started', identity: { case_id: 'BCVE-6124', lane: 'unified', trial: 1, attempt: 1 } }),
+      store.append({ event_id: 'b', type: 'attempt_started', identity: { case_id: 'BCFR-4963', lane: 'unified', trial: 1, attempt: 1 } }),
     ])
     expect(lockCalls).toBe(2)
-    expect(JSON.parse(files.get('/out/campaign-state.json')).attempts).toHaveProperty('BCFR-4963/cutoff_clean/1/1')
+    expect(JSON.parse(files.get('/out/campaign-state.json')).attempts).toHaveProperty('BCFR-4963/unified/1/1')
   })
 
   it('serializes two separate attempt processes through one campaign-global filesystem lock', async () => {
@@ -60,7 +60,7 @@ describe('event store', () => {
       const events = (await readFile(join(root, 'events.jsonl'), 'utf8')).trim().split('\n').map(JSON.parse)
       const projection = JSON.parse(await readFile(join(root, 'campaign-state.json'), 'utf8'))
       expect(events).toHaveLength(2)
-      expect(Object.keys(projection.attempts).toSorted()).toEqual(['BCFR-4963/cutoff_clean/1/1', 'BCVE-6124/cutoff_clean/1/1'])
+      expect(Object.keys(projection.attempts).toSorted()).toEqual(['BCFR-4963/unified/1/1', 'BCVE-6124/unified/1/1'])
     } finally { await rm(root, { recursive: true, force: true }) }
   }, 45_000)
 
@@ -74,7 +74,7 @@ describe('event store', () => {
       const before = await durableBytes(root)
       await expect(store.append({ ...started, event_id: 'duplicate-start' })).rejects.toThrow('already exists')
       expect(await durableBytes(root)).toEqual(before)
-      await expect(store.replay()).resolves.toMatchObject({ attempts: { 'BCVE-6124/cutoff_clean/1/1': { stage: 'qpo_running' } } })
+      await expect(store.replay()).resolves.toMatchObject({ attempts: { 'BCVE-6124/unified/1/1': { stage: 'qpo_running' } } })
     } finally { await rm(root, { recursive: true, force: true }) }
   })
 
@@ -157,7 +157,7 @@ describe('event store', () => {
     const eventsPath = join(root, 'events.jsonl')
     try {
       await writeFile(eventsPath, `${frameJournalEvent({ ...started, at: '2026-08-09T00:00:00.000Z' })}${frameJournalEvent({ ...started, at: '2026-08-09T00:00:00.000Z' })}`)
-      await expect(store.replay()).resolves.toMatchObject({ attempts: { 'BCVE-6124/cutoff_clean/1/1': { stage: 'qpo_running' } } })
+      await expect(store.replay()).resolves.toMatchObject({ attempts: { 'BCVE-6124/unified/1/1': { stage: 'qpo_running' } } })
       await appendRaw(eventsPath, frameJournalEvent({ ...started, at: '2026-08-09T00:00:00.000Z', reason: 'conflict' }))
       await expect(store.replay()).rejects.toThrow('event_id start is already used with different content')
     } finally { await rm(root, { recursive: true, force: true }) }

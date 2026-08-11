@@ -15,8 +15,7 @@ const designRule = (lock, name, family, policy) => {
   if (policy === 'excluded') return justified(family)
   if (policy === 'required') return frozen(family)
   if (name === 'confluence') return frozen(family)
-  if (lock.case_id === 'BCFR-4963') return frozen(family) || justified(family)
-  return frozen(family)
+  return frozen(family) || justified(family)
 }
 const githubRows = github => Array.isArray(github?.search_ledger) && Array.isArray(github?.included_ledger) && Array.isArray(github?.excluded_ledger)
 const EXCLUSIONS = new Set(['excluded_defect', 'excluded_mixed_defect', 'excluded_unmerged', 'open_non_citable'])
@@ -61,7 +60,7 @@ const validateSemanticLane = async ({ lock, verifyFrozenFile, verifyGithubPartit
   }
   const githubReceipt = await verifyGithubPartition({ root, github: lock?.github })
   if (!githubPartitionValid(lock?.github) || githubReceipt?.ok !== true || githubReceipt.root !== root) failures.push('GitHub partition is incomplete')
-  const figmaRequired = designEvidence === 'required' || (designEvidence === 'retrospective' && lock?.case_id !== 'BCFR-4963')
+  const figmaRequired = designEvidence === 'required' || frozen(lock?.families?.figma)
   const figmaDigests = lock?.figma?.digests
   if (!Array.isArray(lock?.labels) || !lock.labels.includes(lock?.lane) || !Array.isArray(figmaDigests) || (figmaRequired && figmaDigests.length === 0) || figmaDigests.some(value => !sha(value) || !verifiedFigmaDigests.includes(value))) failures.push('design provenance is invalid')
   const scanned = await scanAnswerSets({ root })

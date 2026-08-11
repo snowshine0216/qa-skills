@@ -6,7 +6,7 @@
   "defaults": {
     "generator_trials_required": 3,
     "semantic_judge_runs_required": 2,
-    "diagnostic_lane": "design_shadow",
+    "diagnostic_lane": "unified",
     "exact_checks": [
       "feature_identity",
       "input_digests",

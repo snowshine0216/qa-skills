@@ -51,6 +51,7 @@ const renderLaneLock = async ({ envelope, request }) => {
     caseId: request.caseId,
     lane: request.lane,
     laneContract: contract,
+    googleMapsResearch: request.source_contract?.research?.google_maps ?? null,
     asOf: payload.as_of,
     capturedAt,
     qpoCommit: request.qpo_commit,

@@ -10,7 +10,7 @@ import { bindFrozenEvidence } from '../../../../scripts/lib/frozenEvidence/phase
 import { runPhase0 } from '../../../../scripts/lib/phase0/runPhase0.mjs'
 
 const sha = bytes => createHash('sha256').update(bytes).digest('hex')
-const identity = Object.freeze({ campaign: 'golden-backtest-v1', case_id: 'BCVE-6124', lane: 'design_shadow', trial: 1, attempt: 1 })
+const identity = Object.freeze({ campaign: 'golden-backtest-v1', case_id: 'BCVE-6124', lane: 'unified', trial: 1, attempt: 1 })
 const canonical = value => `${JSON.stringify(value, null, 2)}\n`
 const roots = []
 const knowledgeDigest = async root => {

@@ -50,9 +50,9 @@ const canonicalAttempts = attempts => new Set(Object.values(Object.groupBy(attem
 
 export const classifyAttempts = attempts => {
   const copied = immutable(Array.isArray(attempts) ? attempts : [])
-  const scored = copied.map(attempt => ({ ...attempt, score_eligible: eligible(attempt) }))
+  const scored = copied.map(attempt => ({ ...attempt, score_eligible: attempt.reporting_role !== 'canary' && eligible(attempt) }))
   const canonical = canonicalAttempts(scored)
-  return immutable(scored.map(attempt => ({ ...attempt, canonical_status: !attempt.score_eligible ? 'ineligible' : canonical.has(attempt) ? 'canonical' : 'noncanonical_duplicate' })))
+  return immutable(scored.map(attempt => ({ ...attempt, canonical_status: attempt.reporting_role === 'canary' ? 'unscored_canary' : !attempt.score_eligible ? 'ineligible' : canonical.has(attempt) ? 'canonical' : 'noncanonical_duplicate' })))
 }
 
 const rows = attempt => attempt?.score_eligible && attempt?.canonical_status === 'canonical' ? attempt.reconciliation?.rows ?? [] : []

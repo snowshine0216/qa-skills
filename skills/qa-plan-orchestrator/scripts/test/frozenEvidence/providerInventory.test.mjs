@@ -3,7 +3,7 @@ import { resolveFrozenProviderInventory, requireFrozenFamily } from '../../lib/f
 
 const runtime = {
   manifestPath: '/locked/manifest.json', manifestDigest: 'a'.repeat(64), featureId: 'BCVE-6124',
-  lane: 'cutoff_clean', trial: 1, asOf: '2026-08-01T00:00:00.000Z',
+  lane: 'unified', trial: 1, asOf: '2026-08-01T00:00:00.000Z',
   families: {
     jira: { status: 'frozen', files: [{ target_path: 'context/jira_issue_BCVE-6124.md' }] },
     capability: { status: 'not_applicable', reason: 'not required' },

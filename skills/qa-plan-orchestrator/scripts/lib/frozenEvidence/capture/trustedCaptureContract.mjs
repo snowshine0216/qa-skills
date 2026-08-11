@@ -3,17 +3,24 @@ import { promisify } from 'node:util'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { buildCampaignCapturePreparation } from '../campaignCapture.mjs'
+import { isDesignEvidencePolicy } from '../designEvidencePolicy.mjs'
 
 const execFile = promisify(execFileCallback)
 const COMMIT = /^[0-9a-f]{40}$/
-const CAMPAIGN_COORDINATES = Object.freeze({
-  'golden-backtest-v1': Object.freeze({ cases: Object.freeze(['BCVE-6124', 'BCFR-4963', 'BCED-5432']), lanes: Object.freeze(['cutoff_clean', 'design_shadow']) }),
-  'golden-backtest-v2': Object.freeze({ cases: Object.freeze(['BCVE-6124']), lanes: Object.freeze(['canonical']) }),
-})
+const SAFE_CAMPAIGN_ID = /^[a-z0-9][a-z0-9-]*$/
+const JIRA_KEY = /^[A-Z][A-Z0-9]+-\d+$/
+const SAFE_LANE = /^[a-z0-9][a-z0-9_-]*$/
 export const captureWorkerRepositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../../../../../..')
 
 const fail = message => { throw new Error(`CAMPAIGN_CAPTURE: trusted capture contract ${message}`) }
-const same = (left, right) => JSON.stringify(left) === JSON.stringify(right)
+const completeCoordinates = value => {
+  const cases = value?.cases
+  const lanes = Object.keys(value?.lanes ?? {})
+  return value?.schema_version === 1
+    && Array.isArray(cases) && cases.length > 0 && new Set(cases).size === cases.length && cases.every(caseId => JIRA_KEY.test(caseId))
+    && lanes.length > 0 && lanes.every(lane => SAFE_LANE.test(lane) && Number.isInteger(value.lanes[lane]?.trials_required) && value.lanes[lane].trials_required > 0 && isDesignEvidencePolicy(value.lanes[lane]?.design_evidence))
+    && cases.every(caseId => value.design_sources?.[caseId] && value.capture_contracts?.[caseId])
+}
 
 const readPinnedFile = async ({ repoRoot, qpoCommit, path }) => {
   try {
@@ -32,14 +39,12 @@ const readHeadCommit = async repoRoot => {
 const normalizePinnedConfig = ({ bytes, outputRoot, qpoCommit, campaignId }) => {
   let value
   try { value = JSON.parse(bytes) } catch { fail('is not valid JSON at the pinned QPO commit') }
-  const approved = CAMPAIGN_COORDINATES[campaignId]
-  if (!approved || value?.schema_version !== 1 || value?.campaign_id !== campaignId || !same(value.cases, approved.cases) || !same(Object.keys(value.lanes ?? {}), approved.lanes)) fail('does not contain the approved campaign coordinates')
-  if (!value.design_sources || !value.capture_contracts || approved.lanes.some(lane => !value.lanes[lane])) fail('does not contain the complete source contract set')
-  if (campaignId === 'golden-backtest-v2' && value.lanes.canonical?.design_evidence !== 'required') fail('does not require canonical design evidence')
+  if (value?.campaign_id !== campaignId || !completeCoordinates(value)) fail('does not contain complete configured campaign coordinates')
+  const lanes = Object.keys(value.lanes)
   return Object.freeze({
     id: value.campaign_id,
     cases: [...value.cases],
-    lanes: [...approved.lanes],
+    lanes,
     laneContracts: structuredClone(value.lanes),
     designSources: structuredClone(value.design_sources),
     captureContracts: structuredClone(value.capture_contracts),
@@ -53,7 +58,7 @@ const normalizePinnedConfig = ({ bytes, outputRoot, qpoCommit, campaignId }) => 
 export const readTrustedCapturePreparation = async ({ outputRoot, qpoCommit, campaignId = 'golden-backtest-v1', manifestPath, repoRoot = captureWorkerRepositoryRoot }) => {
   if (!COMMIT.test(qpoCommit ?? '')) fail('requires a valid pinned QPO commit')
   if (await readHeadCommit(repoRoot) !== qpoCommit) fail('must equal the worker repository HEAD commit')
-  if (!CAMPAIGN_COORDINATES[campaignId]) fail('campaign id is unsupported')
+  if (!SAFE_CAMPAIGN_ID.test(campaignId ?? '')) fail('campaign id is unsupported')
   const path = `skills/qa-plan-orchestrator/benchmarks/plan-quality/campaigns/${campaignId}/campaign.json`
   const bytes = await readPinnedFile({ repoRoot, qpoCommit, path })
   const config = normalizePinnedConfig({ bytes, outputRoot, qpoCommit, campaignId })

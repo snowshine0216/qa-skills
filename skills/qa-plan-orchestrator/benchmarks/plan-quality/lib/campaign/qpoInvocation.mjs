@@ -3,7 +3,6 @@ import { join, relative } from 'node:path'
 const SAFE_ENV = new Set(['PATH', 'HOME', 'TMPDIR', 'LANG', 'LC_ALL', 'LC_CTYPE', 'NODE_OPTIONS', 'NVM_DIR', 'CI'])
 const SECRET = /(?:JIRA|GITHUB|CONFLUENCE|TAVILY|FEISHU|TEAMS).*(?:TOKEN|SECRET|WEBHOOK|KEY|PASSWORD|AUTH)/i
 const SHA = /^[0-9a-f]{64}$/
-const CUTOFF_DESIGN_EXCLUSION = 'The cutoff-clean lane excludes current design evidence.'
 const same = (left, right) => ['campaign', 'case_id', 'lane', 'trial', 'attempt'].every(key => left?.[key] === right?.[key])
 const failure = message => { throw new Error(`QPO_INVOCATION: ${message}`) }
 const freeze = value => { if (value && typeof value === 'object' && !Object.isFrozen(value)) { Object.values(value).forEach(freeze); Object.freeze(value) } return value }
@@ -32,7 +31,7 @@ export const frozenDesignEnvironment = ({ approvedLane, materializedManifest, in
   const approved = approvedLane?.families?.confluence
   const materialized = materializedManifest?.families?.confluence
   if (!SHA.test(inputLockDigest ?? '') || !SHA.test(materializationReceiptDigest ?? '') || approved?.status !== materialized?.status || approved?.reason !== materialized?.reason) failure('design ingestion provenance is incomplete or inconsistent')
-  const policy = designEvidence ?? approvedLane?.design_evidence ?? (approved.reason === CUTOFF_DESIGN_EXCLUSION ? 'excluded' : null)
+  const policy = designEvidence ?? approvedLane?.design_evidence
   if (policy === 'required') {
     const approvedFigma = approvedLane?.families?.figma
     const materializedFigma = materializedManifest?.families?.figma
@@ -40,7 +39,7 @@ export const frozenDesignEnvironment = ({ approvedLane, materializedManifest, in
     return immutable({})
   }
   if (approved.status === 'frozen') return immutable({})
-  if (approved.status === 'not_applicable' && approved.reason === CUTOFF_DESIGN_EXCLUSION && policy === 'excluded') return immutable({ FQPO_DESIGN_INGESTION: 'skipped' })
+  if (approved.status === 'not_applicable' && policy === 'excluded') return immutable({ FQPO_DESIGN_INGESTION: 'skipped' })
   if (approved.status === 'not_applicable' && policy === 'required') failure('required design evidence is not frozen')
   failure('design ingestion status is unsupported')
 }

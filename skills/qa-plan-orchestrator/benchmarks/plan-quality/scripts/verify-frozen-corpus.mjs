@@ -34,8 +34,7 @@ const loadContract = async () => {
 
 const expectedTrialCount = ({ config, caseId, laneName }) => {
   if (!config.cases?.includes(caseId) || !config.lanes?.[laneName]) fail(`unexpected campaign lane ${caseId}/${laneName}`)
-  const lane = config.lanes[laneName]
-  return lane.trials_required + (lane.additional_trials_on_delta ?? 0)
+  return config.lanes[laneName].trials_required
 }
 
 const verifyMaterialization = async ({ lockPath, lockBytes, lock, config }) => {
@@ -60,7 +59,7 @@ const verifyMaterialization = async ({ lockPath, lockBytes, lock, config }) => {
       }
     }
   } finally { await rm(scratch, { recursive: true, force: true }) }
-  const expected = config.cases.length * Object.values(config.lanes).reduce((total, lane) => total + lane.trials_required + (lane.additional_trials_on_delta ?? 0), 0)
+  const expected = config.cases.length * Object.values(config.lanes).reduce((total, lane) => total + lane.trials_required, 0)
   if (manifests !== expected) fail(`expected ${expected} QPO-consumable manifests, found ${manifests}`)
   return manifests
 }

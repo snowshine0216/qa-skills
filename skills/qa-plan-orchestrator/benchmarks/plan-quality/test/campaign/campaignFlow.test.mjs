@@ -26,8 +26,8 @@ describe('campaign CLI six-command acceptance flow', () => {
     const output = join(sandbox, 'output')
     runFixtureFlow({ PLAN_QUALITY_FIXTURES_DIR: fixtureDir, PLAN_QUALITY_OUTPUT_ROOT: output })
 
-    const trialRoot = join(output, 'trials/BCVE-6124/cutoff_clean/trial-1/attempt-1')
-    const evaluationRoot = join(output, 'evaluations/BCVE-6124/cutoff_clean/trial-1/attempt-1')
+    const trialRoot = join(output, 'trials/BCVE-6124/unified/trial-1/attempt-1')
+    const evaluationRoot = join(output, 'evaluations/BCVE-6124/unified/trial-1/attempt-1')
     const [events, binding, materialization, issued, reconciliation, report, boundarySelections] = await Promise.all([
       readFile(join(output, 'events.jsonl'), 'utf8').then(value => value.trim().split('\n').map(JSON.parse)),
       readFile(join(trialRoot, 'qpo-binding.json'), 'utf8').then(JSON.parse),
@@ -40,7 +40,7 @@ describe('campaign CLI six-command acceptance flow', () => {
 
     expect(events.map(row => row.type)).toEqual(expect.arrayContaining(['attempt_started', 'qpo_paused', 'qpo_resume_authorized', 'qpo_bound', 'qpo_completed', 'evaluation_started', 'exact_issued', 'evaluation_terminal']))
     expect(boundarySelections.findIndex(row => row.boundary === 'exact')).toBeLessThan(boundarySelections.findIndex(row => row.boundary === 'semantic'))
-    expect(binding.identity).toMatchObject({ campaign: 'golden-backtest-v1', case_id: 'BCVE-6124', lane: 'cutoff_clean', trial: 1, attempt: 1 })
+    expect(binding.identity).toMatchObject({ campaign: 'golden-backtest-v1', case_id: 'BCVE-6124', lane: 'unified', trial: 1, attempt: 1 })
     expect(materialization).toMatchObject({ issuer: 'plan-quality-input-materializer', status: 'issued', no_replace: true, identity: binding.identity })
     expect(materialization.files.length).toBeGreaterThan(0)
     expect(materialization.files.every(row => row.original.digest === row.materialized.digest)).toBe(true)

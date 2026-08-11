@@ -7,7 +7,7 @@ import { readCampaignConfig } from '../../../lib/campaign/campaignConfig.mjs'
 const createProductionRuntime = args => createProductionRuntimeBoundary({ ...args, allowLegacyFixtureForTests: true })
 
 const [scenario, phase, outputRoot, controlRoot, repoRoot, operatorDecisionReceipt] = process.argv.slice(2)
-const identity = { case_id: 'BCVE-6124', lane: 'cutoff_clean', trial: 1, attempt: 1 }
+const identity = { case_id: 'BCVE-6124', lane: 'unified', trial: 1, attempt: 1 }
 const stages = ['phase0', 'phase0_5', 'phase1', 'phase2', 'phase2_5', 'phase3', 'phase4a', 'phase4c', 'phase4b', 'phase4_5', 'phase5a', 'phase5b', 'phase6', 'phase7']
 const marker = name => join(controlRoot, `${scenario}.${name}`)
 const waitForever = async () => new Promise(() => { setInterval(() => {}, 1_000) })

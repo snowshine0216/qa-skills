@@ -29,7 +29,7 @@ const expectedStatus = ({ campaign, caseId, lane, family }) => {
   if (family === 'knowledge_pack') return task.knowledge_pack_key ? 'frozen' : 'not_applicable'
   if (family === 'deep_research') return campaign.captureContracts?.[caseId]?.google_maps_research || task.deep_research_topics?.length ? 'frozen' : 'not_applicable'
   if (family === 'supplemental_research') return task.supplemental_confluence_jira_keys?.length ? 'frozen' : 'not_applicable'
-  if (family === 'google_maps_research') return caseId === 'BCVE-6124' && campaign.captureContracts?.[caseId]?.google_maps_research ? 'frozen' : 'not_applicable'
+  if (family === 'google_maps_research') return campaign.captureContracts?.[caseId]?.google_maps_research ? 'frozen' : 'not_applicable'
   if (family === 'reference_research') return 'not_applicable'
   return null
 }
@@ -53,7 +53,7 @@ const assertManifest = ({ campaign, caseId, lane, row, files, hashBytes, root })
 export const assertProjectedCampaign = ({ campaign, lanes, files, hashBytes, root }) => {
   for (const { caseId, lane, value } of lanes) {
     if (campaign.laneContracts?.[lane]) {
-      const expectedTrials = campaign.laneContracts[lane].trials_required + (campaign.laneContracts[lane].additional_trials_on_delta ?? 0)
+      const expectedTrials = campaign.laneContracts[lane].trials_required
       if (value.manifest_ledger.length !== expectedTrials || !value.manifest_ledger.every((row, index) => row.trial === index + 1)) fail(`trial topology drift: ${caseId}/${lane}`)
     }
     for (const family of families) {

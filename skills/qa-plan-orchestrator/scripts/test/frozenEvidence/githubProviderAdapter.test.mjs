@@ -3,11 +3,11 @@ import { captureGithubProviderEnvelope } from '../../lib/frozenEvidence/capture/
 import { renderGithubEligibleCapture } from '../../lib/frozenEvidence/capture/githubEligibleCapture.mjs'
 
 const sourceContract = Object.freeze({ as_of: '2026-08-10T00:00:00.000Z', jira: { root_key: 'BCVE-6124' } })
-const coordinates = Object.freeze({ case_id: 'BCVE-6124', lane: 'cutoff_clean', family: 'github_eligible_capture' })
+const coordinates = Object.freeze({ case_id: 'BCVE-6124', lane: 'unified', family: 'github_eligible_capture' })
 const jiraCatalog = Object.freeze({
   schema_version: 1,
   family: 'jira_catalog',
-  coordinates: { case_id: 'BCVE-6124', lane: 'cutoff_clean', family: 'jira_catalog' },
+  coordinates: { case_id: 'BCVE-6124', lane: 'unified', family: 'jira_catalog' },
   provider: { issues: [{ key: 'BCVE-9001', comments: [{ body: 'Review https://github.com/example/product/pull/11 before release.' }] }], source_partition: { as_of: sourceContract.as_of, rows: [
     { key: 'BCVE-6124', type: 'Feature', excluded: false },
     { key: 'BCVE-7001', type: 'Story', excluded: false },

@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { createRelayClaimStore } from '../../lib/campaign/relayClaim.mjs'
 
-const identity = { campaign: 'golden-backtest-v1', case_id: 'BCVE-6124', lane: 'cutoff_clean', trial: 1, attempt: 1 }
+const identity = { campaign: 'golden-backtest-v1', case_id: 'BCVE-6124', lane: 'unified', trial: 1, attempt: 1 }
 
 describe('durable child relay claims', () => {
   it('uses synced mutable state and index replacement while recovering an initial claim before index publication', async () => {

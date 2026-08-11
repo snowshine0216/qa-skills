@@ -1,9 +1,9 @@
+import { isDesignEvidencePolicy } from '../../../../scripts/lib/frozenEvidence/designEvidencePolicy.mjs'
+
 const MUTABLE_CASE_KEYS = new Set(['generation', 'semantic_judges', 'evaluation', 'trials', 'status'])
-const APPROVED_CASES = Object.freeze(['BCVE-6124', 'BCFR-4963', 'BCED-5432'])
-const CAMPAIGN_COORDINATES = Object.freeze({
-  'golden-backtest-v1': Object.freeze({ cases: APPROVED_CASES, lanes: Object.freeze(['cutoff_clean', 'design_shadow']) }),
-  'golden-backtest-v2': Object.freeze({ cases: Object.freeze(['BCVE-6124']), lanes: Object.freeze(['canonical']) }),
-})
+const SAFE_CAMPAIGN_ID = /^[a-z0-9][a-z0-9-]*$/
+const JIRA_KEY = /^[A-Z][A-Z0-9]+-\d+$/
+const SAFE_LANE = /^[a-z0-9][a-z0-9_-]*$/
 const failure = message => { throw new Error(`CAMPAIGN_CONFIG: ${message}`) }
 const isObject = value => value && typeof value === 'object' && !Array.isArray(value)
 const deepFreeze = value => {
@@ -11,34 +11,50 @@ const deepFreeze = value => {
   Object.values(value).forEach(deepFreeze)
   return Object.freeze(value)
 }
-const sameValues = (actual, expected) => JSON.stringify(actual) === JSON.stringify(expected)
+const unique = values => new Set(values).size === values.length
+const coordinateKey = coordinate => [coordinate.case_id, coordinate.lane, coordinate.trial, coordinate.attempt].join('\0')
+
+const normalizeCanaries = ({ canaries = [], cases, lanes, laneTrialCount }) => {
+  if (!Array.isArray(canaries)) failure('campaign canaries must be an array')
+  const normalized = canaries.map(coordinate => {
+    const valid = isObject(coordinate) && cases.includes(coordinate.case_id) && lanes.includes(coordinate.lane)
+      && Number.isInteger(coordinate.trial) && coordinate.trial > 0 && coordinate.trial <= laneTrialCount(coordinate.lane)
+      && Number.isInteger(coordinate.attempt) && coordinate.attempt > 0
+    if (!valid) failure('campaign canary coordinate is invalid')
+    return { case_id: coordinate.case_id, lane: coordinate.lane, trial: coordinate.trial, attempt: coordinate.attempt }
+  })
+  if (!unique(normalized.map(coordinateKey))) failure('campaign canary coordinates must be unique')
+  return normalized
+}
 
 export const validateCasesManifest = manifest => {
-  if (!Array.isArray(manifest?.cases) || manifest.cases.length !== 3) failure('cases manifest must contain exactly three cases')
+  if (!Array.isArray(manifest?.cases) || manifest.cases.length === 0) failure('cases manifest must contain at least one case')
   const ids = manifest.cases.map(record => {
-    if (!isObject(record) || typeof record.case_id !== 'string') failure('case_id is required')
+    if (!isObject(record) || !JIRA_KEY.test(record.case_id ?? '')) failure('case_id must be a Jira key')
     if (Object.keys(record).some(key => MUTABLE_CASE_KEYS.has(key))) failure('cases manifest cannot contain mutable trial or judge state')
     return record.case_id
   })
-  if (!sameValues(ids, APPROVED_CASES)) failure('case IDs must be the approved cohort in order')
+  if (!unique(ids)) failure('case IDs must be unique')
   return Object.freeze([...ids])
 }
 
 const normalize = config => {
   const cases = config?.cases
   const lanes = Object.keys(config?.lanes ?? {})
-  const approved = CAMPAIGN_COORDINATES[config?.campaign_id]
-  if (!approved || !sameValues(cases, approved.cases) || !sameValues(lanes, approved.lanes)) failure('invalid campaign contract')
+  supportedCampaignId(config?.campaign_id)
+  if (!Array.isArray(cases) || cases.length === 0 || cases.some(caseId => !JIRA_KEY.test(caseId)) || !unique(cases)) failure('invalid campaign cases')
+  if (lanes.length === 0 || lanes.some(lane => !SAFE_LANE.test(lane))) failure('invalid campaign lanes')
   if (!config.output_root || !config.answer_sets || !config.model_policy || !Array.isArray(config.stop_gates)) failure('campaign contract is incomplete')
-  if (config.campaign_id === 'golden-backtest-v2' && config.lanes.canonical?.design_evidence !== 'required') failure('canonical design evidence must be required')
   const laneTrialCount = lane => {
     const count = config.lanes[lane]?.trials_required
     if (!Number.isInteger(count) || count < 1) failure(`invalid trials_required for ${lane}`)
+    if (!isDesignEvidencePolicy(config.lanes[lane]?.design_evidence)) failure(`invalid design_evidence for ${lane}`)
     return count
   }
-  const laneMaxTrialCount = lane => laneTrialCount(lane) + (config.lanes[lane]?.additional_trials_on_delta ?? 0)
+  const laneMaxTrialCount = lane => laneTrialCount(lane)
   lanes.forEach(laneTrialCount)
-  return deepFreeze({ id: config.campaign_id, outputRoot: config.output_root, cases: [...cases], lanes, laneContracts: { ...config.lanes }, designSources: { ...(config.design_sources ?? {}) }, captureContracts: { ...(config.capture_contracts ?? {}) }, answerSets: { ...config.answer_sets }, modelPolicy: { ...config.model_policy }, stopGates: [...config.stop_gates], laneTrialCount, laneMaxTrialCount })
+  const canaries = normalizeCanaries({ canaries: config.canaries, cases, lanes, laneTrialCount })
+  return deepFreeze({ id: config.campaign_id, outputRoot: config.output_root, cases: [...cases], lanes, canaries, laneContracts: { ...config.lanes }, designSources: { ...(config.design_sources ?? {}) }, captureContracts: { ...(config.capture_contracts ?? {}) }, answerSets: { ...config.answer_sets }, modelPolicy: { ...config.model_policy }, stopGates: [...config.stop_gates], laneTrialCount, laneMaxTrialCount })
 }
 
 export const readCampaignConfig = async ({ readFile }, path, casesPath) => {
@@ -50,6 +66,6 @@ export const readCampaignConfig = async ({ readFile }, path, casesPath) => {
 }
 
 export const supportedCampaignId = campaignId => {
-  if (!CAMPAIGN_COORDINATES[campaignId]) failure('unsupported campaign id')
+  if (!SAFE_CAMPAIGN_ID.test(campaignId ?? '')) failure('unsupported campaign id')
   return campaignId
 }

@@ -28,7 +28,7 @@ function fixture({ asOf = '2026-07-20T00:00:00.000Z', capturedAt = '2026-08-08T1
   }
   const manifest = {
     schema_version: 1, manifest_path: manifestPath, feature_id: 'BCVE-6124',
-    lane: 'cutoff_clean', trial: 7, as_of: asOf, qpo_commit: 'b'.repeat(40),
+    lane: 'unified', trial: 7, as_of: asOf, qpo_commit: 'b'.repeat(40),
     captured_at: capturedAt, families,
   }
   mkdirSync(dirname(manifestPath), { recursive: true })
@@ -53,7 +53,7 @@ describe('bindFrozenEvidence', () => {
     const expected = {
       manifest_path: input.manifestPath, manifest_digest: result.manifestDigest,
       runtime_digest: result.runtimeDigest,
-      lane: 'cutoff_clean', trial: 7,
+      lane: 'unified', trial: 7,
     }
 
     expect(readFileSync(join(input.runDir, 'context', 'jira_issue_BCVE-6124.md'), 'utf8')).toBe('# BCVE-6124\n')

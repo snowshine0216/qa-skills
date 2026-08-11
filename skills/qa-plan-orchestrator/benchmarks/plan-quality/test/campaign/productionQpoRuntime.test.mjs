@@ -8,7 +8,7 @@ import { createProductionQpoRuntime } from '../../lib/campaign/productionQpoRunt
 import { OrchestratorSpawnSignal, runSingleAgent } from '../../../../scripts/lib/spawnAgents.mjs'
 import { SMALL_BINARY_TIMEOUT_MS } from '../../../../../../test-support/childTimeouts.mjs'
 
-const identity = Object.freeze({ campaign: 'golden-backtest-v1', case_id: 'BCVE-6124', lane: 'cutoff_clean', trial: 1, attempt: 1 })
+const identity = Object.freeze({ campaign: 'golden-backtest-v1', case_id: 'BCVE-6124', lane: 'unified', trial: 1, attempt: 1 })
 const sha = bytes => createHash('sha256').update(bytes).digest('hex')
 const canonical = value => `${JSON.stringify(value, null, 2)}\n`
 const roots = []
@@ -247,13 +247,13 @@ describe('production QPO approval and materialization gate', () => {
     }))
   })
 
-  it('maps the exact approved cutoff exclusion to QPO design skipping and rejects disagreement before QPO execution', async () => {
+  it('maps an explicit approved design exclusion to QPO design skipping and rejects disagreement before QPO execution', async () => {
     const fixture = await runtimeFixture()
-    const exclusion = { status: 'not_applicable', reason: 'The cutoff-clean lane excludes current design evidence.' }
+    const exclusion = { status: 'not_applicable', reason: 'The configured policy excludes design evidence.' }
     const manifest = JSON.parse(await fs.readFile(fixture.manifestPath, 'utf8'))
     const bytes = Buffer.from(canonical({ ...manifest, families: { ...manifest.families, confluence: exclusion } }))
     await fs.writeFile(fixture.manifestPath, bytes)
-    const approvedInputs = { ...fixture.approved, lane: { ...fixture.approved.lane, manifest_digest: sha(bytes), families: { confluence: exclusion } } }
+    const approvedInputs = { ...fixture.approved, lane: { ...fixture.approved.lane, design_evidence: 'excluded', manifest_digest: sha(bytes), families: { confluence: exclusion } } }
     const executeQpoBoundary = vi.fn(async ({ lane }) => ({ state: 'completed', design_environment: lane.design_environment }))
 
     await expect(fixture.createRuntime({ approvedInputs, executeQpoBoundary }).runQpo({ identity })).resolves.toMatchObject({

@@ -10,7 +10,7 @@ campaign's locked configuration before it does work.
 Run commands from the repository root. Production mode is the default and does
 not require `PLAN_QUALITY_FIXTURES_DIR`. `prepare` emits QPO-owned capture
 manifests until all captures can be immutably locked; operators relay those
-manifests and repeat the same command. Stage 3 did not relay them or collect
+manifests and repeat the same command. Stage 1 does not relay them or collect
 live inputs.
 
 Fixture mode is an explicit deterministic test seam. Set both variables only
@@ -28,17 +28,16 @@ npm run eval:plan-quality -- prepare --campaign golden-backtest-v1
 npm run eval:plan-quality -- verify --campaign golden-backtest-v1 --inputs-only
 ```
 
-The fixture acceptance sequence uses one attempt throughout. `cutoff_clean`
-is the primary historical lane; `design_shadow` is retrospective diagnostic
-evidence and never replaces it. Run the commands in this order:
+The fixture acceptance sequence uses one attempt throughout on the configured
+`unified` lane. Run the commands in this order:
 
 ```bash
 npm run eval:plan-quality -- run --campaign golden-backtest-v1 \
-  --case BCVE-6124 --lane cutoff_clean --trial 1 --attempt 1
+  --case BCVE-6124 --lane unified --trial 1 --attempt 1
 npm run eval:plan-quality -- resume --campaign golden-backtest-v1 \
-  --case BCVE-6124 --lane cutoff_clean --trial 1 --attempt 1
+  --case BCVE-6124 --lane unified --trial 1 --attempt 1
 npm run eval:plan-quality -- evaluate --campaign golden-backtest-v1 \
-  --case BCVE-6124 --lane cutoff_clean --trial 1 --attempt 1
+  --case BCVE-6124 --lane unified --trial 1 --attempt 1
 npm run eval:plan-quality -- report --campaign golden-backtest-v1
 ```
 
@@ -57,12 +56,13 @@ uses attempt-local inputs materialized from the approved lock. Evaluation is
 exact-before-semantic: issue and validate exact evidence first, then invoke or
 consume semantic archives. Reporting uses only canonical eligible attempts;
 invalid and unscored attempts remain visible but do not enter denominators.
+The campaign-declared canary is discovered from its digest-bound exact receipt,
+rendered as `unscored_canary`, and never becomes the canonical measured attempt.
 
 Use `evaluate ... --exact-only` for the approved pre-judge stop. Use
-`verify/report --case <case>` for feature scope. A `design_shadow` disposition
-delta or judge disagreement escalates its repetition requirement from one to
-three trials; case verification remains incomplete until those repetitions are
-issued.
+`verify/report --case <case>` for feature scope. Each configured case requires
+all three unified trial identities; later attempts never substitute for a
+missing trial identity.
 
 ## Output tree
 
@@ -103,7 +103,7 @@ discovers those receipts, validates their digests and attempt identities,
 checks lane repetition completeness, and emits Markdown, JSON, and a digest.
 It renders Golden and P0/P1 recall, post-cutoff defect recall,
 exact-versus-semantic credit, unsupported rate, contamination, judge
-disagreement, primary variance, and design-shadow delta. The
+disagreement and trial variance. The
 fixture runner's current persisted evaluation location is `evaluations/`; the
 `semantic-judges/` and `reconciliation/` lines name canonical path-helper
 allocations, not additional fixture evidence to invent. Do not substitute
@@ -151,8 +151,8 @@ debug it: that would invalidate the measurement.
 ## Scope boundary
 
 The production front door can prepare live captures only when a separately
-authorized Stage 4 operator relays its manifests; this Stage 3 fix did not do
-so. The campaign never infers a cohort or enables sibling-plan constraints.
+authorized Stage 2 operator relays its manifests; Stage 1 does not do so. The
+campaign never infers a cohort or enables sibling-plan constraints.
 The two canonical Figma source URLs remain an explicit authorized-source gap,
-and must be supplied before Stage 4 can freeze those cases. Campaign status is
+and must be supplied before Stage 2 can freeze those cases. Campaign status is
 approval pending until the required review gates approve a measured result.

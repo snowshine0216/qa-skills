@@ -57,7 +57,7 @@ describe('design provider byte binding', () => {
 
   it('provides no-follow/no-replace validation for response and final-output targets', async () => {
     const root = await mkdtemp(join(tmpdir(), 'qpo-design-storage-')); roots.push(root)
-    const parent = join(root, 'frozen-inputs', 'BCVE-6124', 'design_shadow'); await mkdir(parent, { recursive: true })
+    const parent = join(root, 'frozen-inputs', 'BCVE-6124', 'unified'); await mkdir(parent, { recursive: true })
     const target = join(parent, 'figma.json')
     await expect(validateStorageNoReplaceTarget({ outputRoot: root, path: target })).resolves.toMatchObject({ path: target })
     await writeFile(target, 'published')
@@ -66,33 +66,33 @@ describe('design provider byte binding', () => {
     await expect(validateStorageNoReplaceTarget({ outputRoot: root, path: join(linked, 'other.json') })).rejects.toThrow(/regular directories/i)
   })
 
-  it('makes design-shadow family rendering retain only byte-verified design evidence', async () => {
+  it('makes unified family rendering retain only byte-verified design evidence', async () => {
     const root = await mkdtemp(join(tmpdir(), 'qpo-design-storage-')); roots.push(root)
     const exported = await artifact({ root, name: 'export.md', bytes: Buffer.from('complete page') })
-    const request = { outputRoot: root, lane: 'design_shadow', caseId: 'BCVE-6124', source_contract: { confluence: { source_url: 'https://confluence.test/page/1' } } }
+    const request = { outputRoot: root, lane: 'unified', caseId: 'BCVE-6124', source_contract: { lane_contract: { design_evidence: 'retrospective' }, confluence: { source_url: 'https://confluence.test/page/1' } } }
     const rendered = await renderFamily({ family: 'confluence_se', request, envelope: { payload: { source_url: 'https://confluence.test/page/1', exported_body: { ...exported, complete: true } } } })
     expect(rendered.provider.exported_body).toMatchObject({ path: await realpath(exported.path), sha256: exported.sha256, byte_size: exported.byte_size, complete: true })
   })
 
-  it('makes design-shadow Figma family rendering retain byte-verified frames', async () => {
+  it('makes unified Figma family rendering retain byte-verified frames', async () => {
     const root = await mkdtemp(join(tmpdir(), 'qpo-design-storage-')); roots.push(root)
     const frame = await artifact({ root, name: 'overview.png', bytes: Buffer.from('image') })
-    const request = { outputRoot: root, lane: 'design_shadow', caseId: 'BCVE-6124', source_contract: { figma: { source_url: 'https://figma.test/file/1', requested_view_ids: ['overview'] } } }
+    const request = { outputRoot: root, lane: 'unified', caseId: 'BCVE-6124', source_contract: { lane_contract: { design_evidence: 'retrospective' }, figma: { source_url: 'https://figma.test/file/1', requested_view_ids: ['overview'] } } }
     const rendered = await renderFamily({ family: 'figma', request, envelope: { payload: { source_url: 'https://figma.test/file/1', requested_view_ids: ['overview'], views: [{ requested_view: 'overview', captured_view: 'overview', ...frame }] } } })
     expect(rendered.provider.views[0]).toMatchObject({ path: await realpath(frame.path), bytes_sha256: frame.sha256, byte_size: frame.byte_size })
   })
 
   it('requires worker-published design bytes to be stored in that lane', async () => {
     const root = await mkdtemp(join(tmpdir(), 'qpo-design-storage-')); roots.push(root)
-    const laneRoot = join(root, 'frozen-inputs', 'BCVE-6124', 'design_shadow'); await mkdir(laneRoot, { recursive: true })
+    const laneRoot = join(root, 'frozen-inputs', 'BCVE-6124', 'unified'); await mkdir(laneRoot, { recursive: true })
     const frame = await artifact({ root, name: 'outside-lane.png', bytes: Buffer.from('image') })
-    const request = { outputRoot: root, outputPath: join(laneRoot, 'figma.json'), lane: 'design_shadow', caseId: 'BCVE-6124', source_contract: { figma: { source_url: 'https://figma.test/file/1', requested_view_ids: ['overview'] } } }
+    const request = { outputRoot: root, outputPath: join(laneRoot, 'figma.json'), lane: 'unified', caseId: 'BCVE-6124', source_contract: { lane_contract: { design_evidence: 'retrospective' }, figma: { source_url: 'https://figma.test/file/1', requested_view_ids: ['overview'] } } }
     await expect(renderFamily({ family: 'figma', request, envelope: { payload: { source_url: 'https://figma.test/file/1', requested_view_ids: ['overview'], views: [{ requested_view: 'overview', captured_view: 'overview', ...frame }] } } })).rejects.toThrow(/contained|outputRoot/i)
   })
 
   it('projects Confluence and Figma raw bytes as safe, unique manifest rows rooted at the lane', async () => {
     const root = await mkdtemp(join(tmpdir(), 'qpo-design-storage-')); roots.push(root)
-    const laneRoot = join(root, 'frozen-inputs', 'BCVE-6124', 'design_shadow')
+    const laneRoot = join(root, 'frozen-inputs', 'BCVE-6124', 'unified')
     const exported = await artifact({ root: laneRoot, name: 'design.md', bytes: Buffer.from('body') })
     const overview = await artifact({ root: laneRoot, name: 'overview.png', bytes: Buffer.from('overview') })
     const popover = await artifact({ root: laneRoot, name: 'popover.png', bytes: Buffer.from('popover') })
@@ -105,7 +105,7 @@ describe('design provider byte binding', () => {
 
   it('rejects raw design artifacts outside the lane or duplicate projected frame targets', async () => {
     const root = await mkdtemp(join(tmpdir(), 'qpo-design-storage-')); roots.push(root)
-    const laneRoot = join(root, 'frozen-inputs', 'BCVE-6124', 'design_shadow'); await mkdir(laneRoot, { recursive: true })
+    const laneRoot = join(root, 'frozen-inputs', 'BCVE-6124', 'unified'); await mkdir(laneRoot, { recursive: true })
     const outside = await artifact({ root, name: 'outside.png', bytes: Buffer.from('outside') })
     await expect(projectDesignManifestFiles({ family: 'figma', laneRoot, provider: { views: [{ requested_view: 'overview', ...outside, bytes_sha256: outside.sha256 }] } })).rejects.toThrow(/contained|outputRoot/i)
     const first = await artifact({ root: laneRoot, name: 'first.png', bytes: Buffer.from('first') })

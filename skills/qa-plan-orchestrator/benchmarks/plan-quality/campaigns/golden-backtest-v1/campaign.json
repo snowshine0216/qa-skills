@@ -4,9 +4,11 @@
   "output_root": "output/plan-quality/golden-backtest-v1",
   "cases": ["BCVE-6124", "BCFR-4963", "BCED-5432"],
   "lanes": {
-    "cutoff_clean": { "trials_required": 3, "design_evidence": "excluded" },
-    "design_shadow": { "trials_required": 1, "additional_trials_on_delta": 2, "design_evidence": "retrospective" }
+    "unified": { "trials_required": 3, "design_evidence": "retrospective" }
   },
+  "canaries": [
+    { "case_id": "BCVE-6124", "lane": "unified", "trial": 1, "attempt": 1 }
+  ],
   "model_policy": {
     "orchestrator": { "model": "gpt-5.6-sol", "effort": "high" },
     "qa-subcategory-drafter": { "model": "gpt-5.6-terra", "effort": "medium" },

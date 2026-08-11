@@ -25,7 +25,7 @@ describe('QPO Phase-1 frozen projection', () => {
       confluence_se: { source_url: 'https://wiki.test/page', exported_body: { body: 'design' } },
       figma: { source_url: 'https://figma.test/file', views: [{ requested_view: 'frame', sha256: 'a'.repeat(64) }] },
     }
-    const rows = await projectQpoPhase1Files({ laneRoot, caseId: 'BCVE-6124', lane: 'design_shadow', laneContract: { design_evidence: 'excluded' }, providers })
+    const rows = await projectQpoPhase1Files({ laneRoot, caseId: 'BCVE-6124', lane: 'unified', laneContract: { design_evidence: 'excluded' }, providers })
 
     expect(rows.map(row => row.target_path).some(path => path.includes('confluence_') || path.includes('figma_'))).toBe(false)
   })
@@ -36,7 +36,8 @@ describe('QPO Phase-1 frozen projection', () => {
     const rows = await projectQpoPhase1Files({
       laneRoot,
       caseId: 'BCED-5432',
-      lane: 'design_shadow',
+      lane: 'unified',
+      laneContract: { design_evidence: 'retrospective' },
       providers: {
         jira_catalog: {
           issues: [
@@ -97,7 +98,7 @@ describe('QPO Phase-1 frozen projection', () => {
       diff_sha256: digest(Buffer.from(`diff --git a/${marker} b/${marker}\n-${marker}\n+${marker}-new\n`)),
     })
     const rows = await projectQpoPhase1Files({
-      laneRoot, caseId: 'BCVE-6124', lane: 'cutoff_clean',
+      laneRoot, caseId: 'BCVE-6124', lane: 'unified', laneContract: { design_evidence: 'excluded' },
       providers: {
         jira_catalog: { issues: [{ key: 'BCVE-6124', fields: {} }], source_partition: { as_of: '2026-06-26T03:46:01.689Z', status: 'complete', rows: [{ key: 'BCVE-6124', type: 'Feature', created: '2026-06-01T00:00:00.000Z', excluded: false, reason: null }], included_keys: ['BCVE-6124'], excluded_keys: [], unresolved_keys: [] } },
         github_eligible_capture: { search_ledger: [], included_ledger: [makeRow('mstr-kiai/visualization-googlemaps', 'maps'), makeRow('mstr-modules/types-mojo', 'mojo')], excluded_ledger: [] },
@@ -120,7 +121,7 @@ describe('QPO Phase-1 frozen projection', () => {
       jira_catalog: { issues: [{ key: 'BCED-5432', fields: {} }], source_partition: { as_of: '2026-02-01T00:00:00.000Z', status: 'complete', rows: [{ key: 'BCED-5432', type: 'bUg', created: '2026-01-01T00:00:00.000Z', excluded: false, reason: null }], included_keys: ['BCED-5432'], excluded_keys: [], unresolved_keys: [] } },
       github_eligible_capture: { search_ledger: [], included_ledger: [], excluded_ledger: [] },
     }
-    await expect(projectQpoPhase1Files({ laneRoot, caseId: 'BCED-5432', lane: 'cutoff_clean', providers })).rejects.toThrow(/Defect or Bug feature root/)
+    await expect(projectQpoPhase1Files({ laneRoot, caseId: 'BCED-5432', lane: 'unified', providers })).rejects.toThrow(/Defect or Bug feature root/)
   })
 
   it('fails closed when the feature root is excluded from or absent in the cutoff partition', async () => {
@@ -129,21 +130,21 @@ describe('QPO Phase-1 frozen projection', () => {
       jira_catalog: { issues: [{ key: 'BCED-5432', fields: { issuetype: { name: 'Feature' } } }], source_partition: { as_of: '2026-02-01T00:00:00.000Z', status: 'complete', rows: [{ key: 'BCED-5432', type: 'Feature', created: '2026-01-01T00:00:00.000Z', excluded: true, reason: 'created after cutoff' }], included_keys: [], excluded_keys: ['BCED-5432'], unresolved_keys: [] } },
       github_eligible_capture: { search_ledger: [], included_ledger: [], excluded_ledger: [] },
     }
-    await expect(projectQpoPhase1Files({ laneRoot, caseId: 'BCED-5432', lane: 'cutoff_clean', providers })).rejects.toThrow(/feature root.*cutoff partition/i)
+    await expect(projectQpoPhase1Files({ laneRoot, caseId: 'BCED-5432', lane: 'unified', providers })).rejects.toThrow(/feature root.*cutoff partition/i)
   })
 
   it('publishes the projected conventional paths into a buildLaneLock manifest', async () => {
     const root = await mkdtemp(join(tmpdir(), 'qpo-phase1-lock-')); roots.push(root)
-    const laneRoot = join(root, 'frozen-inputs', 'BCED-5432', 'cutoff_clean'); await mkdir(laneRoot, { recursive: true })
+    const laneRoot = join(root, 'frozen-inputs', 'BCED-5432', 'unified'); await mkdir(laneRoot, { recursive: true })
     const patch = 'diff --git a/a b/a\n@@ -1 +1 @@\n-old\n+new\n'; const patchHash = digest(Buffer.from(patch))
     const provider = family => family === 'jira_catalog' ? { issues: [{ key: 'BCED-5432', fields: { summary: 'Comments', created: '2026-01-01T00:00:00.000Z', labels: [] }, comments: [] }], source_partition: { as_of: '2026-02-01T00:00:00.000Z', status: 'complete', rows: [{ key: 'BCED-5432', type: 'Feature', created: '2026-01-01T00:00:00.000Z', excluded: false, reason: null }], included_keys: ['BCED-5432'], excluded_keys: [], unresolved_keys: [] } } : family === 'github_eligible_capture' ? { search_ledger: [{ issue_key: 'BCED-5432', matches: ['repo/web#42'] }], included_ledger: [{ pr_number: 42, state: 'merged', metadata: { title: 'BCED', repository: 'repo/web' }, diff: { content: patch }, diff_sha256: patchHash }], excluded_ledger: [] } : ['confluence_se', 'figma'].includes(family) ? { not_applicable: true, reason: 'Cutoff excludes design evidence.' } : {}
     await Promise.all(captures.map(async family => {
       const path = join(laneRoot, `${family}.json`); const bytes = Buffer.from(canonical({ provider: provider(family) }))
       await writeFile(path, bytes)
-      await writeFile(`${path}.dispatch-receipt.json`, canonical({ schema_version: 1, runtime: 'codex', agent_id: `frozen-BCED-5432-cutoff_clean-${family}`, agent_type: roles[family], model: 'gpt-5.6-terra', model_source: 'parent_attested_runtime', profile_digest: '', dispatched_at: '2026-08-10T00:00:00.000Z', output_path: path }))
+      await writeFile(`${path}.dispatch-receipt.json`, canonical({ schema_version: 1, runtime: 'codex', agent_id: `frozen-BCED-5432-unified-${family}`, agent_type: roles[family], model: 'gpt-5.6-terra', model_source: 'parent_attested_runtime', profile_digest: '', dispatched_at: '2026-08-10T00:00:00.000Z', output_path: path }))
       await writeFile(`${path}.output-attestation.json`, canonical({ schema_version: 1, issuer: 'plan-quality-codex-parent', status: 'completed', no_replace: true, output_path: path, output_digest: digest(bytes) }))
     }))
-    const lock = await buildLaneLock({ outputRoot: root, repositoryRoot: root, readPinnedGitTree: async () => [{ path: 'knowledge/a.md', mode: '100644', bytes: Buffer.from('frozen') }], caseId: 'BCED-5432', lane: 'cutoff_clean', laneContract: { trials_required: 1 }, asOf: '2026-08-10T00:00:00.000Z', qpoCommit: 'a'.repeat(40) })
+    const lock = await buildLaneLock({ outputRoot: root, repositoryRoot: root, readPinnedGitTree: async () => [{ path: 'knowledge/a.md', mode: '100644', bytes: Buffer.from('frozen') }], caseId: 'BCED-5432', lane: 'unified', laneContract: { trials_required: 1, design_evidence: 'excluded' }, asOf: '2026-08-10T00:00:00.000Z', qpoCommit: 'a'.repeat(40) })
     const manifest = JSON.parse(await readFile(lock.manifest_ledger[0].manifest_path, 'utf8'))
     const targets = manifest.families.github.files.map(row => row.target_path)
     expect(targets).toEqual(expect.arrayContaining(['context/github_diff_BCED-5432.md', 'context/github_raw_diff_BCED-5432/PR-42.patch']))

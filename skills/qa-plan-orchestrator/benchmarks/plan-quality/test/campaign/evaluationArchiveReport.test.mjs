@@ -7,7 +7,7 @@ import { repetitionStatus } from '../../lib/campaign/reportRepository.mjs'
 import { deriveReconciliationProjection, receiptFromSnapshot } from '../../lib/campaign/reconciliationProjection.mjs'
 
 const digest = 'a'.repeat(64)
-const identity = Object.freeze({ campaign: 'golden-backtest-v1', case_id: 'BCVE-6124', lane: 'cutoff_clean', trial: 1, attempt: 1 })
+const identity = Object.freeze({ campaign: 'golden-backtest-v1', case_id: 'BCVE-6124', lane: 'unified', trial: 1, attempt: 1 })
 const coordinate = path => ({ path, digest, line: 1, ordinal: 1, title: 'scenario' })
 const generatedOnly = [{ id: 'generated:0001', kind: 'generated', judges: [], unsupported: true, disposition: 'missing' }]
 const judgeFor = kind => kind === 'golden' ? 'generated-vs-golden' : kind === 'defect' ? 'generated-vs-defects' : null
@@ -139,29 +139,26 @@ describe('reconciliation and report', () => {
         { id: 'g-p0', kind: 'golden', priority: 'P0', disposition: 'covered_exact' },
         { id: 'g-p1', kind: 'golden', priority: 'P1', disposition: 'covered_semantic' },
       ] }),
-      scoreAttempt({ identity: { ...identity, lane: 'design_shadow', trial: 1 }, rows: [
-        { id: 'g-p0', kind: 'golden', priority: 'P0', disposition: 'missing' },
-        { id: 'g-p1', kind: 'golden', priority: 'P1', disposition: 'covered_semantic' },
-      ] }),
     ]
     const report = buildCampaignReport({ attempts, scope: { campaign: identity.campaign, case_id: identity.case_id } })
-    expect(report.json.metrics).toMatchObject({ golden_recall: expect.any(Number), p0_recall: expect.any(Number), p1_recall: expect.any(Number), post_cutoff_defect_recall: 0, exact_credit: expect.any(Number), semantic_credit: expect.any(Number), unsupported_rate: expect.any(Number), contamination_count: 1, judge_disagreement: 0, primary_variance: expect.any(Number), design_shadow_delta: expect.any(Number) })
+    expect(report.json.metrics).toMatchObject({ golden_recall: expect.any(Number), p0_recall: expect.any(Number), p1_recall: expect.any(Number), post_cutoff_defect_recall: 0, exact_credit: expect.any(Number), semantic_credit: expect.any(Number), unsupported_rate: expect.any(Number), contamination_count: 1, judge_disagreement: 0, trial_variance: expect.any(Number) })
+    expect(JSON.stringify(report.json.metrics)).not.toMatch(/delta|primary|shadow/i)
     expect(report.markdown).toContain('Golden recall')
     expect(report.digest).toMatch(/^[0-9a-f]{64}$/)
   })
 
-  it('does not invent a design-shadow delta before a shadow attempt exists', () => {
+  it('does not invent a lane-comparison delta', () => {
     const attempts = [scoreAttempt({ identity, rows: [{ id: 'g', kind: 'golden', disposition: 'covered_exact' }] })]
-    expect(buildCampaignReport({ attempts }).json.metrics.design_shadow_delta).toBeNull()
+    expect(JSON.stringify(buildCampaignReport({ attempts }).json.metrics)).not.toMatch(/delta|primary|shadow/i)
   })
 
-  it('escalates design-shadow repetitions on a primary disposition delta', () => {
+  it('requires the three configured unified trial identities without escalation', () => {
     const attempts = [
       scoreAttempt({ identity, rows: [{ id: 'g', kind: 'golden', disposition: 'covered_exact' }] }),
-      scoreAttempt({ identity: { ...identity, lane: 'design_shadow' }, rows: [{ id: 'g', kind: 'golden', disposition: 'missing' }] }),
+      scoreAttempt({ identity: { ...identity, trial: 2 }, rows: [{ id: 'g', kind: 'golden', disposition: 'missing' }] }),
     ]
-    const config = { cases: [identity.case_id], lanes: ['cutoff_clean', 'design_shadow'], laneTrialCount: lane => lane === 'cutoff_clean' ? 1 : 1, laneMaxTrialCount: lane => lane === 'design_shadow' ? 3 : 1 }
-    expect(repetitionStatus({ attempts, config, case_id: identity.case_id }).rows.find(row => row.lane === 'design_shadow')).toMatchObject({ escalated: true, required: 3, complete: false })
+    const config = { cases: [identity.case_id], lanes: ['unified'], laneTrialCount: () => 3 }
+    expect(repetitionStatus({ attempts, config, case_id: identity.case_id }).rows[0]).toMatchObject({ required: 3, required_trials: [1, 2, 3], complete: false })
   })
 
   it('rejects caller-fabricated exact rows with incompatible judge contracts', async () => {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { createQpoRunBinding, matchesProductionPhaseOrder, QPO_PHASE_ROWS } from '../../lib/campaign/qpoRunBinding.mjs'
 
-const identity = { campaign: 'golden-backtest-v1', case_id: 'BCVE-6124', lane: 'cutoff_clean', trial: 1, attempt: 1 }
+const identity = { campaign: 'golden-backtest-v1', case_id: 'BCVE-6124', lane: 'unified', trial: 1, attempt: 1 }
 const source = path => ({ path, digest: 'a'.repeat(64) })
 const discovery = () => ({ complete: true, candidates: [{ run_id: 'run-1', run_dir: '/qpo/run-1', canonical: true, terminal: true }], canonical_run_id: 'run-1', canonical_run_dir: '/qpo/run-1', task: { canonical: true, terminal: true, identity }, run: { canonical: true, terminal: true, identity }, trace: QPO_PHASE_ROWS.map(phase => ({ phase, status: 'terminal' })), hook: { phase: 'phase7', status: 'terminal' }, childReceiptSource: source('/qpo/run-1/receipts'), knowledgeDiffSource: source('/qpo/run-1/knowledge.diff') })
 const receipt = (source, destination) => ({ source: source.path, destination, source_digest: source.digest, destination_digest: source.digest, created: true, no_replace: true })
