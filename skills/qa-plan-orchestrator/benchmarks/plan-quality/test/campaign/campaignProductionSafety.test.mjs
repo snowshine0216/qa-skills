@@ -1,6 +1,6 @@
 import { access, mkdtemp, mkdir, readFile as readBytes, readdir, realpath, rm, writeFile } from 'node:fs/promises'
 import { createHash } from 'node:crypto'
-import { spawn } from 'node:child_process'
+import { execFileSync, spawn } from 'node:child_process'
 import { tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -8,7 +8,7 @@ import { createProductionRuntime as createProductionRuntimeBoundary } from '../.
 import { readCampaignConfig } from '../../lib/campaign/campaignConfig.mjs'
 import { readFile } from 'node:fs/promises'
 import { command, config, fixtureDir, invoke, repoRoot } from './campaignCliProcessSupport.mjs'
-import { NODE_TIMEOUT_MS } from '../../../../../../test-support/childTimeouts.mjs'
+import { NODE_TIMEOUT_MS, SMALL_BINARY_TIMEOUT_MS } from '../../../../../../test-support/childTimeouts.mjs'
 import { executeCampaignCaptureWorker } from '../../../../scripts/lib/frozenEvidence/campaignCaptureWorker.mjs'
 
 const captureBoundaries = ['jira', 'github', 'confluence', 'figma', 'research']
@@ -44,30 +44,35 @@ const directoryDigest = async root => {
   for (const name of (await readdir(root)).toSorted()) hash.update(name).update('\0').update(await readBytes(join(root, name))).update('\0')
   return hash.digest('hex')
 }
-const upgradeFixtureLockToProduction = async ({ outputRoot }) => {
+const upgradeFixtureLockToProduction = async ({ outputRoot, repositoryRoot = repoRoot, knowledgeFiles = { 'knowledge.md': '# controlled frozen knowledge\n' } }) => {
   const lockPath = join(outputRoot, 'inputs.lock.json'); const fixtureLock = JSON.parse(await readBytes(lockPath, 'utf8'))
+  const qpoCommit = execFileSync('git', ['-C', repositoryRoot, 'rev-parse', 'HEAD'], { encoding: 'utf8', timeout: SMALL_BINARY_TIMEOUT_MS }).trim()
   const sourceRoot = join(fixtureLock.frozen_root, 'controlled-production-inputs'); const manifestPath = join(sourceRoot, 'manifest.json'); const knowledgeRoot = join(sourceRoot, 'knowledge'); const receiptPath = join(sourceRoot, 'orchestrator-receipt.json')
-  await mkdir(knowledgeRoot, { recursive: true }); await writeFile(join(knowledgeRoot, 'knowledge.md'), '# controlled frozen knowledge\n')
+  await mkdir(knowledgeRoot, { recursive: true }); await Promise.all(Object.entries(knowledgeFiles).map(([name, bytes]) => writeFile(join(knowledgeRoot, name), bytes)))
   const familyViews = await Promise.all(Object.entries(fixtureLock.families).map(async ([name, family]) => {
-    if (family?.status !== 'frozen') return [name, { lock: family, manifest: family }]
-    const rows = await Promise.all(family.files.map(async file => {
+    const normalized = name === 'confluence' && family?.status === 'not_applicable'
+      ? { ...family, reason: 'The cutoff-clean lane excludes current design evidence.' }
+      : family
+    if (normalized?.status !== 'frozen') return [name, { lock: normalized, manifest: normalized }]
+    const rows = await Promise.all(normalized.files.map(async file => {
       const bytes = await readBytes(file.path); const relativePath = join(name, basename(file.path)); const copiedPath = join(sourceRoot, relativePath)
       await mkdir(join(sourceRoot, name), { recursive: true }); await writeFile(copiedPath, bytes)
       return { path: copiedPath, source_path: relativePath, sha256: sha(bytes), byte_size: bytes.length }
     }))
-    return [name, { lock: { ...family, files: rows.map(({ source_path: _source, ...row }) => row) }, manifest: { ...family, files: rows.map(({ path: _path, ...row }) => row) } }]
+    return [name, { lock: { ...normalized, files: rows.map(({ source_path: _source, ...row }) => row) }, manifest: { ...normalized, files: rows.map(({ path: _path, ...row }) => row) } }]
   }))
   const families = Object.fromEntries(familyViews.map(([name, view]) => [name, view.manifest]))
-  const manifest = { manifest_path: manifestPath, feature_id: 'BCVE-6124', lane: 'cutoff_clean', trial: 1, as_of: fixtureLock.as_of ?? '2026-08-01T00:00:00.000Z', qpo_commit: fixtureLock.qpo_commit, source_root: sourceRoot, families }
+  const manifest = { manifest_path: manifestPath, feature_id: 'BCVE-6124', lane: 'cutoff_clean', trial: 1, as_of: fixtureLock.as_of ?? '2026-08-01T00:00:00.000Z', qpo_commit: qpoCommit, source_root: sourceRoot, families }
   const manifestBytes = Buffer.from(canonical(manifest)); await writeFile(manifestPath, manifestBytes)
   const manifest_ledger = await Promise.all([1, 2, 3].map(async trial => {
     const path = join(sourceRoot, `manifest-trial-${trial}.json`); const value = { ...manifest, manifest_path: path, trial }; const bytes = Buffer.from(canonical(value)); await writeFile(path, bytes)
     return { trial, manifest_path: path, manifest_digest: sha(bytes) }
   }))
-  await writeFile(receiptPath, canonical({ schema_version: 1, runtime: 'codex', model: 'gpt-5.6-sol', reasoning_effort: 'high', model_source: 'parent_attested_runtime', campaign: 'golden-backtest-v1', case_id: 'BCVE-6124', lane: 'cutoff_clean', trial: 1, attempt: 1, qpo_commit: fixtureLock.qpo_commit, session_started_at: '2026-08-01T00:00:00.000Z' }))
-  const lock = { ...fixtureLock, families: Object.fromEntries(familyViews.map(([name, view]) => [name, view.lock])), manifest_ledger, knowledge_root: knowledgeRoot, knowledge_digest: await directoryDigest(knowledgeRoot), knowledge_provenance_id: 'controlled-knowledge-1' }
+  await writeFile(receiptPath, canonical({ schema_version: 1, runtime: 'codex', model: 'gpt-5.6-sol', reasoning_effort: 'high', model_source: 'parent_attested_runtime', campaign: 'golden-backtest-v1', case_id: 'BCVE-6124', lane: 'cutoff_clean', trial: 1, attempt: 1, qpo_commit: qpoCommit, session_started_at: '2026-08-01T00:00:00.000Z' }))
+  const lock = { ...fixtureLock, qpo_commit: qpoCommit, families: Object.fromEntries(familyViews.map(([name, view]) => [name, view.lock])), manifest_ledger, knowledge_root: knowledgeRoot, knowledge_digest: await directoryDigest(knowledgeRoot), knowledge_provenance_id: 'controlled-knowledge-1' }
   const bytes = Buffer.from(canonical(lock)); await writeFile(lockPath, bytes)
   await writeFile(`${lockPath}.receipt.json`, canonical({ schema_version: 1, issuer: 'plan-quality-node-lock', campaign: 'golden-backtest-v1', path: lockPath, digest: sha(bytes), status: 'issued', no_replace: true }))
+  return { parentReceiptPath: receiptPath }
 }
 const campaign = () => readCampaignConfig({ readFile }, join(repoRoot, 'skills/qa-plan-orchestrator/benchmarks/plan-quality/campaigns/golden-backtest-v1/campaign.json'), join(repoRoot, 'skills/qa-plan-orchestrator/benchmarks/plan-quality/cases.json'))
 const counter = name => {
@@ -75,6 +80,15 @@ const counter = name => {
   return { liveBoundaries: { [name]: async () => { calls += 1; throw new Error(`LIVE_BOUNDARY_CALLED:${name}`) } }, calls: () => calls }
 }
 const fixturePrepare = outputRoot => expect(invoke({ PLAN_QUALITY_FIXTURES_DIR: fixtureDir, PLAN_QUALITY_OUTPUT_ROOT: outputRoot }, ['prepare', '--campaign', config.id]).status).toBe(0)
+const makeWorkspaceRepo = async root => {
+  const path = join(root, 'generator-repo')
+  await mkdir(path, { recursive: true })
+  execFileSync('git', ['init', path], { timeout: SMALL_BINARY_TIMEOUT_MS })
+  execFileSync('git', ['-C', path, 'config', 'user.email', 'test@example.com'], { timeout: SMALL_BINARY_TIMEOUT_MS })
+  execFileSync('git', ['-C', path, 'config', 'user.name', 'Test'], { timeout: SMALL_BINARY_TIMEOUT_MS })
+  execFileSync('git', ['-C', path, 'commit', '--allow-empty', '-m', 'fixture'], { timeout: SMALL_BINARY_TIMEOUT_MS })
+  return path
+}
 
 describe('production A8 no-live and controlled SIGKILL recovery gate', () => {
   it('emits only relay state, then advances exactly one family after a real worker output and parent receipt', async () => {
@@ -110,6 +124,51 @@ describe('production A8 no-live and controlled SIGKILL recovery gate', () => {
       const runtime = await createProductionRuntime({ config: await campaign(), parsed: { command: 'prepare', campaign: config.id }, outputRoot, repoRoot, ...boundaryCounter })
       await expect(runtime.execute([])).resolves.toMatchObject({ status: 'INPUTS_PREPARED' })
       expect(boundaryCounter.calls()).toBe(0)
+    } finally { await rm(root, { recursive: true, force: true }) }
+  }, 45_000)
+
+  it('runs QPO from materialized approved knowledge at the production campaign output coordinate', async () => {
+    const root = await realpath(await mkdtemp(join(tmpdir(), 'production-workspace-coordinate-')))
+    const outputRoot = join(root, 'output', 'plan-quality', 'golden-backtest-v1')
+    const workspaceRepo = await makeWorkspaceRepo(root)
+    let qpoCalls = 0
+    try {
+      fixturePrepare(outputRoot); const { parentReceiptPath } = await upgradeFixtureLockToProduction({ outputRoot, repositoryRoot: workspaceRepo })
+      const runtime = await createProductionRuntime({ config: await campaign(), parsed: { command: 'run', campaign: config.id, identity: { case_id: 'BCVE-6124', lane: 'cutoff_clean', trial: 1, attempt: 1 }, parentReceiptPath }, outputRoot, repoRoot: workspaceRepo,
+        liveBoundaries: { qpo: async () => { qpoCalls += 1; return { state: 'paused', reason: 'test boundary' } } } })
+      await expect(runtime.execute([])).resolves.toMatchObject({ status: 'QPO_PAUSED' })
+      expect(qpoCalls).toBe(1)
+      await expect(access(join(outputRoot, 'workspaces', 'BCVE-6124', 'cutoff_clean', 'trial-1', 'attempt-1', 'knowledge', 'knowledge.md'))).resolves.toBeUndefined()
+    } finally { await rm(root, { recursive: true, force: true }) }
+  }, 45_000)
+
+  it('blocks an unlisted file added beside receipt-bound materialized knowledge before QPO', async () => {
+    const root = await realpath(await mkdtemp(join(tmpdir(), 'production-workspace-unlisted-')))
+    const outputRoot = join(root, 'output', 'plan-quality', 'golden-backtest-v1')
+    const workspaceRepo = await makeWorkspaceRepo(root)
+    let qpoCalls = 0
+    try {
+      fixturePrepare(outputRoot); const { parentReceiptPath } = await upgradeFixtureLockToProduction({ outputRoot, repositoryRoot: workspaceRepo })
+      const runtime = await createProductionRuntime({ config: await campaign(), parsed: { command: 'run', campaign: config.id, identity: { case_id: 'BCVE-6124', lane: 'cutoff_clean', trial: 1, attempt: 1 }, parentReceiptPath }, outputRoot, repoRoot: workspaceRepo,
+        liveBoundaries: { qpo: async () => { qpoCalls += 1; return { state: 'paused' } } }, qpoRuntimeDependencies: { materializationPublisherHooks: { afterReceipt: async ({ destination }) => {
+          if (destination.endsWith('/knowledge/knowledge.md')) await writeFile(join(dirname(destination), 'forged.md'), 'forged')
+        } } } })
+      await expect(runtime.execute([])).rejects.toThrow(/provenance|digest/i)
+      expect(qpoCalls).toBe(0)
+    } finally { await rm(root, { recursive: true, force: true }) }
+  }, 45_000)
+
+  it('uses canonical code-unit ordering for receipt-bound knowledge digest verification', async () => {
+    const root = await realpath(await mkdtemp(join(tmpdir(), 'production-workspace-ordering-')))
+    const outputRoot = join(root, 'output', 'plan-quality', 'golden-backtest-v1')
+    const workspaceRepo = await makeWorkspaceRepo(root)
+    let qpoCalls = 0
+    try {
+      fixturePrepare(outputRoot); const { parentReceiptPath } = await upgradeFixtureLockToProduction({ outputRoot, repositoryRoot: workspaceRepo, knowledgeFiles: { 'Z.md': 'upper\n', 'a.md': 'lower\n' } })
+      const runtime = await createProductionRuntime({ config: await campaign(), parsed: { command: 'run', campaign: config.id, identity: { case_id: 'BCVE-6124', lane: 'cutoff_clean', trial: 1, attempt: 1 }, parentReceiptPath }, outputRoot, repoRoot: workspaceRepo,
+        liveBoundaries: { qpo: async () => { qpoCalls += 1; return { state: 'paused' } } } })
+      await expect(runtime.execute([])).resolves.toMatchObject({ status: 'QPO_PAUSED' })
+      expect(qpoCalls).toBe(1)
     } finally { await rm(root, { recursive: true, force: true }) }
   }, 45_000)
 

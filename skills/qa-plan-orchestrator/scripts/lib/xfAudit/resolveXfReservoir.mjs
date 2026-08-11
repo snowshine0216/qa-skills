@@ -92,9 +92,10 @@ async function resolveFrozenReservoir({ frozenProvider, runDir, runtime, feature
     return selected
   }
   const inventory = requireFrozenFamily({ runDir, runtime, family: 'xf_knowledge' })
-  const selectionPath = inventory.targetPaths.find((path) => path.endsWith('.json'))
-  if (!selectionPath) throw new Error('FROZEN_EVIDENCE_GAP: xf_knowledge selection record is missing')
-  const parsed = JSON.parse(await readFile(selectionPath, 'utf8'))
+  const selectionPaths = inventory.targetPaths.filter((path) => path.endsWith('.json'))
+  if (selectionPaths.length === 0) throw new Error('FROZEN_EVIDENCE_GAP: xf_knowledge selection record is missing')
+  const candidates = await Promise.all(selectionPaths.map(async (path) => JSON.parse(await readFile(path, 'utf8'))))
+  const parsed = candidates.find(isFrozenReservoirSelection)
   if (!isFrozenReservoirSelection(parsed)) throw new Error('FROZEN_EVIDENCE_GAP: xf_knowledge selection record has no articles')
   return { ...parsed, status: parsed.status || 'ok' }
 }

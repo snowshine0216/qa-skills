@@ -27,7 +27,7 @@ const disposeDependencies = (targetIdentity = identity) => ({
   ensureDirectory: path => mkdir(path, { recursive: true }),
 })
 
-const makeRepo = async () => {
+const makeRepo = async ({ trackedKnowledge = false } = {}) => {
   const root = await mkdtemp(join(tmpdir(), 'qpo-workspace-'))
   const repoPath = join(root, 'repo')
   await mkdir(join(repoPath, 'skills/qa-plan-orchestrator/benchmarks/plan-quality'), { recursive: true })
@@ -35,6 +35,7 @@ const makeRepo = async () => {
   await mkdir(join(repoPath, 'docs/superpowers/specs'), { recursive: true })
   await mkdir(join(repoPath, 'docs/handoffs'), { recursive: true })
   await writeFile(join(repoPath, 'visible.md'), 'visible')
+  if (trackedKnowledge) { await mkdir(join(repoPath, 'knowledge')); await writeFile(join(repoPath, 'knowledge', 'repository.md'), 'repository knowledge') }
   await writeFile(join(repoPath, 'skills/qa-plan-orchestrator/benchmarks/plan-quality/answer.md'), 'answer')
   await writeFile(join(repoPath, 'skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/candidates/candidate.md'), 'candidate')
   await writeFile(join(repoPath, 'docs/superpowers/specs/spec.md'), 'spec')
@@ -54,7 +55,7 @@ const makeFirewall = () => createAnswerKeyFirewall({
 
 describe('generator workspace', () => {
   it('creates a detached non-cone sparse worktree with physically absent answer material and an isolated knowledge clone', async () => {
-    const fixture = await makeRepo()
+    const fixture = await makeRepo({ trackedKnowledge: true })
     const knowledgeSource = join(fixture.root, 'knowledge')
     const outputRoot = join(fixture.root, 'output')
     await mkdir(knowledgeSource)
@@ -63,6 +64,7 @@ describe('generator workspace', () => {
       const workspace = await createGeneratorWorkspace(workspaceDependencies(makeFirewall()), { repoPath: fixture.repoPath, qpoCommit: fixture.commit, outputRoot, identity, knowledgeSnapshot: snapshot(knowledgeSource) })
       await expect(readFile(join(workspace.workspacePath, 'visible.md'), 'utf8')).resolves.toBe('visible')
       for (const path of ['skills/qa-plan-orchestrator/benchmarks/plan-quality/answer.md', 'skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/candidates/candidate.md', 'docs/superpowers/specs/spec.md', 'docs/handoffs/handoff.md']) expect(await exists(join(workspace.workspacePath, path))).toBe(false)
+      expect(await exists(join(workspace.workspacePath, 'knowledge', 'repository.md'))).toBe(false)
       await expect(readFile(join(workspace.knowledgePath, 'knowledge.md'), 'utf8')).resolves.toBe('safe')
       await workspace.dispose(disposeDependencies())
     } finally { await rm(fixture.root, { recursive: true, force: true }) }
@@ -121,6 +123,44 @@ describe('generator workspace', () => {
       const workspace = await createGeneratorWorkspace(workspaceDependencies(makeFirewall()), { repoPath: fixture.repoPath, qpoCommit: fixture.commit, outputRoot, identity, knowledgeSnapshot: snapshot(knowledgeSource) })
       await expect(readFile(join(workspace.knowledgePath, 'note.md'), 'utf8')).resolves.toBe('locked')
       await workspace.dispose(disposeDependencies())
+    } finally { await rm(fixture.root, { recursive: true, force: true }) }
+  })
+
+  it('creates a workspace from digest-verified approved knowledge at the production campaign output coordinate', async () => {
+    const fixture = await makeRepo()
+    const outputRoot = join(fixture.root, 'output', 'plan-quality', 'golden-backtest-v1')
+    const knowledgeSource = join(outputRoot, 'trials', identity.case_id, identity.lane, 'trial-1', 'attempt-2', 'approved-inputs', 'knowledge')
+    await mkdir(knowledgeSource, { recursive: true }); await writeFile(join(knowledgeSource, 'note.md'), 'locked')
+    try {
+      const workspace = await createGeneratorWorkspace(workspaceDependencies(makeFirewall()), { repoPath: fixture.repoPath, qpoCommit: fixture.commit, outputRoot, identity, knowledgeSnapshot: snapshot(knowledgeSource) })
+      await expect(readFile(join(workspace.knowledgePath, 'note.md'), 'utf8')).resolves.toBe('locked')
+      await workspace.dispose(disposeDependencies())
+    } finally { await rm(fixture.root, { recursive: true, force: true }) }
+  })
+
+  it('rejects source replacement between approval and the generator knowledge copy', async () => {
+    const fixture = await makeRepo()
+    const knowledgeSource = join(fixture.root, 'knowledge')
+    const outputRoot = join(fixture.root, 'output')
+    const expected = createHash('sha256').update('locked').digest('hex')
+    await mkdir(knowledgeSource); await writeFile(join(knowledgeSource, 'note.md'), 'locked')
+    const verifyCopiedDigest = async record => ({
+      ...record,
+      immutable: createHash('sha256').update(await readFile(join(record.canonicalRoot, 'note.md'))).digest('hex') === expected,
+    })
+    const replaceThenCopy = async (source, target) => {
+      await writeFile(join(source, 'note.md'), 'replaced')
+      await cp(source, target, { recursive: true, errorOnExist: true, force: false })
+    }
+    try {
+      const dependencies = { ...workspaceDependencies(makeFirewall()), verifyKnowledgeSnapshot: verifyCopiedDigest, cloneDirectoryNoReplace: replaceThenCopy }
+      await expect(createGeneratorWorkspace(dependencies, {
+        repoPath: fixture.repoPath,
+        qpoCommit: fixture.commit,
+        outputRoot,
+        identity,
+        knowledgeSnapshot: { ...snapshot(knowledgeSource), digest: expected },
+      })).rejects.toThrow(/provenance|digest/i)
     } finally { await rm(fixture.root, { recursive: true, force: true }) }
   })
 

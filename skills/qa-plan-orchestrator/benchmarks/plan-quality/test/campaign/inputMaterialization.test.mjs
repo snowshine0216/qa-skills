@@ -151,6 +151,7 @@ describe('input materialization', () => {
     })
     await expect(nativeFs.readFile(result.orchestratorReceiptPath, 'utf8')).resolves.toContain('parent')
     await expect(nativeFs.readFile(join(result.knowledgeRoot, 'knowledge.md'), 'utf8')).resolves.toBe('frozen knowledge')
+    expect(JSON.parse(await nativeFs.readFile(result.receiptPath, 'utf8'))).not.toHaveProperty('knowledge_files')
   })
 
   it('carries the issued materialization receipt digest through frozen runtime into Phase 0', async () => {

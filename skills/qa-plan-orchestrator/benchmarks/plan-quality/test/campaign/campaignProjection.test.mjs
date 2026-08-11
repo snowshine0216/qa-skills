@@ -40,6 +40,56 @@ describe('projectCampaignEvents', () => {
     expect(() => projectCampaignEvents([started, { event_id: 'complete', type: 'qpo_completed', identity, binding_digest: 'a'.repeat(64) }])).toThrow('requires a matching bound lifecycle')
   })
 
+  it('learns the recovered QPO run coordinate from the ordinary resume authorization event', () => {
+    const events = [
+      { event_id: 'start', type: 'attempt_started', identity },
+      { event_id: 'pause', type: 'qpo_paused', identity },
+      { event_id: 'authorize', type: 'qpo_resume_authorized', identity, receipt_digest: 'b'.repeat(64), halted_event_id: 'pause', qpo_run_id: '/output/trials/BCVE-6124/cutoff_clean/trial-1/attempt-1/qpo' },
+    ]
+    expect(projectCampaignEvents(events).attempts['BCVE-6124/cutoff_clean/1/1']).toMatchObject({
+      stage: 'qpo_authorized',
+      qpo_run_id: '/output/trials/BCVE-6124/cutoff_clean/trial-1/attempt-1/qpo',
+    })
+  })
+
+  it('keeps an authorized spawn-manifest pause resumable when a wrapper authorization check fails before QPO re-entry', () => {
+    const events = [
+      { event_id: 'start', type: 'attempt_started', identity },
+      { event_id: 'halt', type: 'qpo_paused', identity, reason: 'HALT_DESIGN_LINK_UNCONFIRMED' },
+      { event_id: 'authorize', type: 'qpo_resume_authorized', identity, receipt_digest: 'b'.repeat(64), halted_event_id: 'halt' },
+      { event_id: 'spawn', type: 'qpo_paused', identity, reason: 'spawn_manifest' },
+      { event_id: 'wrapper', type: 'qpo_paused', identity, reason: 'OPERATOR_DECISION: canonical receipt path, run, and halted event are required' },
+      { event_id: 'materialize', type: 'qpo_paused', identity, reason: 'IMMUTABLE_PUBLICATION: permanent drift at approved-inputs/manifest.json' },
+    ]
+
+    expect(projectCampaignEvents(events).attempts['BCVE-6124/cutoff_clean/1/1']).toMatchObject({
+      stage: 'qpo_paused',
+      pause_reason: 'spawn_manifest',
+      lastEventId: 'spawn',
+      receipt_digest: 'b'.repeat(64),
+      authorization_halted_event_id: 'halt',
+    })
+  })
+
+  it('keeps an authorized spawn-manifest pause resumable after a frozen-evidence implementation gap', () => {
+    const events = [
+      { event_id: 'start', type: 'attempt_started', identity },
+      { event_id: 'halt', type: 'qpo_paused', identity, reason: 'HALT_DESIGN_LINK_UNCONFIRMED' },
+      { event_id: 'authorize', type: 'qpo_resume_authorized', identity, receipt_digest: 'b'.repeat(64), halted_event_id: 'halt' },
+      { event_id: 'spawn', type: 'qpo_paused', identity, reason: 'spawn_manifest' },
+      { event_id: 'frozen-gap', type: 'qpo_paused', identity, reason: 'CAMPAIGN_RUNTIME: QPO exited 1: FROZEN_EVIDENCE_GAP: xf_knowledge selection record has no articles' },
+      { event_id: 'partial-review', type: 'qpo_paused', identity, reason: 'CAMPAIGN_RUNTIME: QPO exited 1: PARTIAL_REVIEW_ARTIFACTS: round-specific notes/delta are required together' },
+    ]
+
+    expect(projectCampaignEvents(events).attempts['BCVE-6124/cutoff_clean/1/1']).toMatchObject({
+      stage: 'qpo_paused',
+      pause_reason: 'spawn_manifest',
+      lastEventId: 'spawn',
+      receipt_digest: 'b'.repeat(64),
+      authorization_halted_event_id: 'halt',
+    })
+  })
+
   it('rejects an evaluation pause that replaces the issued exact digest', () => {
     const binding = 'a'.repeat(64)
     const exact = 'b'.repeat(64)

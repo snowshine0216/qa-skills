@@ -2,11 +2,110 @@
 
 ## Goal
 
-Recover the deleted Stage 4 frozen corpus durably, then run the single
-BCVE-6124 `cutoff_clean` canary with valid receipts, exact checks, terminal
-Phase 7 knowledge work, and zero live retrieval.
+Reset the BCVE-6124 backtest to one canonical frozen-evidence lane and one
+feature canary. The single package must contain, at minimum, the Design Doc,
+Figma evidence, cutoff-valid Jira evidence, selected XF articles, and selected
+wiki knowledge. The CLI canary must complete ordinary QPO, pass exact/scoped
+verification, and compare the generated QA plan with the Golden answer set to
+measure output quality.
+
+## Superseding stop/reset decision — 2026-08-11
+
+This section supersedes every older instruction in this handoff that says to
+resume the existing `cutoff_clean` attempt, run a separate `design_shadow`
+attempt, or accept a no-design canary.
+
+- **Stop the current canary.** Do not resume, complete, evaluate, or repair the
+  existing runtime further. Preserve it only as diagnostic evidence.
+- **Use one lane only.** Remove the `cutoff_clean` + `design_shadow` split for
+  the reset campaign. Do not combine evidence across two immutable attempts.
+- **Design is mandatory.** A runnable BCVE-6124 frozen package is invalid unless
+  it contains the captured Confluence design document/contracts and the
+  approved Figma frames/metadata alongside cutoff-valid Jira, XF, and wiki
+  evidence.
+- **One feature only.** Relaunch only BCVE-6124 for the canary. Do not run other
+  cases or additional trials until this one proves the CLI flow is smooth.
+- **Quality check is required.** After exact-only evaluation and scoped trial
+  verification pass, compare the generated QA plan against the BCVE-6124
+  Golden data to assess output quality. Keep evaluator answers outside the
+  generator workspace.
+- **Reset from a fresh worktree.** Ship the current tracked recovery fixes and
+  this handoff toward `main`, then start the reset from a new worktree based on
+  the landed commit. Do not reuse the current managed runtime workspace.
+
+### Required reset order
+
+1. Manually assemble and validate one unified BCVE-6124 frozen package to prove
+   the expected evidence shape and correct the currently observed failures at
+   minimum cost. This is a diagnostic/manual proof, not a measured canary.
+2. Implement or adjust the evidence capture/lock/projection/materialization code
+   so it produces that exact unified package. Record this evidence-code fix as
+   the **last pre-canary stage to test**, including clean-checkout and zero-live-
+   retrieval verification.
+3. Relaunch a fresh BCVE-6124 canary through the public CLI from explicit
+   coordinates. Relay only exact named roles/receipts until
+   `QPO_TRIAL_COMPLETE`.
+4. Require exact validity, all fourteen terminal phase rows, terminal Phase 7
+   knowledge work, and the Golden quality comparison before accepting the
+   canary.
+
+### Abandoned runtime checkpoint
+
+- Identity:
+  `golden-backtest-v1 / BCVE-6124 / cutoff_clean / trial-1 / attempt-1`.
+- The run reached Phase 5a round 2. The exact `qa-refactor` child wrote
+  `drafts/qa_plan_phase5a_r2.md`,
+  `coverage_preservation_audit_phase5a_r2.json`, and
+  `phase5a_refactor_output_r2.md`.
+- Parent relay claim
+  `807e92a0dd792dd3f09c8c9bde98a096fc7ed23b5b6002e26b1d562656c75682-1`
+  was left in `dispatching` when the user stopped the run; no completion receipt
+  was issued and QPO was not resumed.
+- The trial did **not** reach `QPO_TRIAL_COMPLETE`; exact evaluation, scoped
+  verification, Phase 7 terminal validation, and Golden comparison were not
+  run.
+- The cutoff package intentionally marked Confluence and Figma not applicable,
+  while those assets existed only in `design_shadow`. That lane split is the
+  central reset defect, not an acceptable no-design result.
+- Two tested runtime overlays were applied only to the abandoned managed
+  workspace so the failure chain could be diagnosed: frozen XF selection now
+  chooses the valid feature projection rather than the raw envelope, and Phase
+  5a prompt construction lists only present source artifacts. Their tracked
+  implementations and regression tests live in the Stage 5 branch; the runtime
+  overlay itself is not a reusable or approved canary input.
 
 ## Stage status
+
+### Historical Stage 5 checkpoint — superseded by the stop/reset decision above
+
+- Branch: `codex/golden-backtest-handoff-s5`.
+- Trial identity: `golden-backtest-v1 / BCVE-6124 / cutoff_clean / trial-1 / attempt-1`.
+- The exact operator authorization for
+  `qpo_paused-BCVE-6124-cutoff_clean-1-1-1786435668864` was validated and
+  recorded as `qpo_resume_authorized-BCVE-6124-cutoff_clean-1-1-1786436404788`
+  with receipt digest
+  `b04a5c69b98ec4a5d484e8ebf2a2ffac283980b820728dce8b3d475f2848179b`.
+- Phase 0 passed using the receipt-bound cutoff-clean `--no-design` decision.
+  QPO is paused at event
+  `qpo_paused-BCVE-6124-cutoff_clean-1-1-1786436410492` for the pending Phase
+  2.5 manifest
+  `qpo/.orch-phase2_5-spine-BCVE-6124-manifest.json`.
+- The manifest requests the exact native role `qa-spine-resolver`, targets
+  `qpo/coverage_spine.json`, and remains `status: pending`. No child output or
+  dispatch receipt exists.
+- Current task blocker: the collaboration tree has reached its four-thread
+  lifetime limit. Direct spawn and a nested relay retry both returned
+  `agent thread limit reached`. Repository policy forbids substituting a
+  general-purpose role or shelling out to another Codex process.
+- Resume in a fresh Codex task with no pre-created subagents. Reuse the existing
+  canary state and pending manifest; do not request another operator decision,
+  recapture evidence, start another attempt, run semantic judges, or retrieve
+  live data. Dispatch `qa-spine-resolver` from the exact manifest, write its
+  valid parent-attested receipt, and continue scoped resume cycles until
+  `QPO_TRIAL_COMPLETE`, then run exact-only evaluation and scoped verification.
+- Guarantees at this checkpoint: canonical `qpo_run_id` persisted; zero live
+  retrieval; zero semantic judges; zero extra trials; no fabricated child
+  output or receipt.
 
 - Plan: `docs/superpowers/plans/2026-08-08-qpo-frozen-evidence-backtest.md`
 - Just closed: **Replacement Stage 4 — Freeze all three cases durably** (PR
@@ -19,9 +118,11 @@ Phase 7 knowledge work, and zero live retrieval.
     work, and zero live retrieval."
 - Remaining after that: Stages 6–9 — complete BCVE-6124, BCFR-4963,
   BCED-5432, then cross-case reconciliation and enhancement proposals.
-- Integration branch: `codex/golden-backtest-handoff` (worktree kept at
-  `/Users/xuyin/.codex/worktrees/b1af/qa-skills`).
-- No measured Stage 5 trial or live retrieval has started.
+- Integration branch: `codex/golden-backtest-handoff`; active Stage 5 branch:
+  `codex/golden-backtest-handoff-s5` in
+  `/Users/xuyin/.codex/worktrees/b1af/qa-skills`.
+- The measured Stage 5 canary is active and paused at its first native dispatch;
+  no live retrieval has occurred.
 - Durable-storage gate: **approved** by the user with
   `DURABLE-STORAGE-PLAN-APPROVAL + RECAPTURE-AUTHORIZATION`.
 - Replacement input lock: **approved** for commit
@@ -249,20 +350,11 @@ as `INPUTS_VALID`; no plan or measured trial exists.
    exact commit and corpus tree digest, and stop at a new
    `INPUT-LOCK-APPROVAL`. The approval must name the same commit and digest.
 
-### R4 — Resume the original Stage 5 canary
+### R4 — Superseded: do not resume the original Stage 5 canary
 
-Only after the new input lock is approved:
-
-1. Start a fresh parent session with `fork_turns: none` and write the native
-   parent receipt.
-2. Run BCVE-6124 `cutoff_clean`, trial 1, attempt 1 with explicit coordinates.
-3. Relay every QPO `SPAWN_MANIFEST` with the approved Terra evidence/coding roles
-   and parent attestations until `QPO_TRIAL_COMPLETE`.
-4. Run exact-only evaluation and scoped verification; require `EXACT_VALID`, all
-   fourteen terminal phase rows, the terminal Phase 7 knowledge hook, matching
-   frozen digest, and zero live retrieval.
-5. Record the canary dossier and stop at `CANARY-ACCEPTANCE`. Do not run semantic
-   judges or additional trials.
+The existing `cutoff_clean` attempt is abandoned. Follow the single-lane reset
+order at the top of this handoff. A new canary may start only after one unified
+BCVE-6124 evidence package passes the final pre-canary evidence-code test.
 
 ## Remaining (ordered)
 
@@ -273,7 +365,14 @@ Only after the new input lock is approved:
 - [x] Recapture, publish, and review the complete frozen corpus.
 - [x] Commit the candidate and pass exact-commit clean-checkout replay.
 - [x] Obtain the replacement `INPUT-LOCK-APPROVAL`.
-- [ ] Run R4's single BCVE-6124 canary and stop at `CANARY-ACCEPTANCE`.
+- [ ] In a fresh worktree, replace the two-lane evidence contract with one
+  unified BCVE-6124 lane containing Design Doc, Figma, cutoff-valid Jira, XF,
+  and wiki evidence.
+- [ ] Manually validate the unified package, then make the evidence-code fix the
+  final pre-canary tested stage.
+- [ ] Relaunch one fresh BCVE-6124 CLI canary; require exact/scoped terminal
+  validation plus Golden output-quality comparison before
+  `CANARY-ACCEPTANCE`.
 
 ## Verification — automated (blocking)
 
@@ -359,16 +458,15 @@ provider latency and the number of QPO review/refactor rounds dominate them.
 
 ## Awaiting human confirmation
 
-- none for the replacement Stage 4 input lock.
-- After the canary, `CANARY-ACCEPTANCE` is mandatory before semantic judges or
-  additional trials.
+- No confirmation is needed to stop and ship the current recovery branch.
+- The reset worktree must produce a new reviewable unified input lock before a
+  measured canary starts.
+- `CANARY-ACCEPTANCE` is mandatory before any second feature or additional
+  trial.
 
 ## Next command to run
 
-```sh
-git switch -c codex/golden-backtest-handoff-s5
-```
-
-Then start a fresh parent session with `fork_turns: none`, write the native
-parent receipt, and run the Stage 5 canary command from the approved plan. Stop
-at `CANARY-ACCEPTANCE` without semantic judges or additional trials.
+After this recovery branch lands in `main`, create a new worktree from the
+landed commit and begin with the manual unified-package proof. Do not run
+`resume` against the abandoned attempt and do not reuse either old lane as the
+new canonical package.
