@@ -1,0 +1,194 @@
+{
+  "article": {
+    "available_at": "2026-08-03T14:18:44.711Z",
+    "body_path": "sources/cqt-feature-qa/pages/6520274978/versions/3/page.md",
+    "body_preview": "This page summarizes QA coverage and validation results for the visualization enhancement that renders metric performance versus goal and comparison points in horizontal grid lines with custom markers.\n\n| Field | Details |\n| --- | --- |\n| Feature | BCIN-6827 Visualization Enhancement to render metric performance vs goal and comparison points in horizontal grid lines with custom markers |\n| QA Owner | |\n| Design Doc | Backend design: BCIN-6827; Backend design for benchmark microcharts Frontend design: BCIN-6827; Support Benchmark Slider in Modern Grid |\n| UX Design | https://www.figma.com/design/0tMXlDfs4o6A3EbZJQUWEh/BCIN-6827-Visualization-Enhancement-to-render-metric-performance-vs-goal-and-comparison-points-in-ho?node-id=0-1&p=f&t=3KWoVG5DuLHVvyDl-0 |\n\n# Test Cases\n\n📎 [BCIN-6827 Support Benchmark Slider in Modern Grid.pdf](attachments/BCIN-6827 Support Benchmark Slider in Modern Grid.pdf)\n\nEnd-to-end test cases cover the primary authoring and consumption journeys for the feature.\n\n- **Dashboard author creating/editing Modern Grid with benchmark** in authoring mode — create benchmark, configuring custom markers, adjusting icon/baseline formatting, validating render behavior, and saving changes.\n- **Dashboard consumer viewing and interacting** with the benchmark in consumption mode — verifying marker rendering, hovering for tooltips and filtering/threshold behaviors.\n- **Dashboard consumer exporting and importing** Modern Grid with benchmark — export to Excel, PDF, Google sheets; import to PowerPoint, Excel, Google sheets.\n\n# QA Summary\n\nThis feature has been validated against the intended user journeys and expected rendering behavior. The enhancement meets release quality expectations for supported scenarios.\n\n## Defects\n\n- 23 defects *were detected during testing and tracked under* **BCIN-6827**.\n- All severe issues have been fixed and verified in 26.08.\n- Remaining low-impact issues have been reviewed with the product team and *deferred to future releases, as t",
+    "compatibility_tags": [
+      "plane:client",
+      "plane:server",
+      "surface:bi-web",
+      "surface:ios",
+      "object:dashboard",
+      "object:export",
+      "object:metric",
+      "object:visualization",
+      "quality:accessibility",
+      "quality:compatibility",
+      "quality:e2e",
+      "quality:performance",
+      "quality:security",
+      "quality:stability",
+      "quality:upgrade",
+      "artifact:confluence-page",
+      "artifact:document-file",
+      "artifact:qa-summary"
+    ],
+    "facets": {
+      "backend_components": [],
+      "client_surfaces": [
+        "bi-web",
+        "ios"
+      ],
+      "execution_planes": [
+        "client",
+        "server"
+      ],
+      "product_objects": [
+        "dashboard",
+        "export",
+        "metric",
+        "visualization"
+      ],
+      "quality_dimensions": [
+        "accessibility",
+        "compatibility",
+        "e2e",
+        "performance",
+        "security",
+        "stability",
+        "upgrade"
+      ],
+      "source_artifact_kinds": [
+        "confluence-page",
+        "document-file",
+        "qa-summary"
+      ]
+    },
+    "slug": "bcin-6827-visualization-enhancement-to-render-metric-performance-vs-goal-and-comparison-points-in-horizontal-grid-lines-with-custom-markers",
+    "status": "staging",
+    "title": "BCIN-6827 Visualization Enhancement to Render Metric Performance vs Goal and Comparison Points in Horizontal Grid Lines with Custom Markers",
+    "type": "domain"
+  },
+  "classification": {
+    "class": "feature-qa-summary",
+    "evidence": [
+      "heading:qa-summary"
+    ]
+  },
+  "disposition": {
+    "kind": "new",
+    "reason": "no live lineage, facet, or content match"
+  },
+  "facet_evidence": [
+    {
+      "end": 23,
+      "field": "product_objects",
+      "start": 10,
+      "text": "Visualization",
+      "value": "visualization"
+    },
+    {
+      "end": 52,
+      "field": "product_objects",
+      "start": 46,
+      "text": "Metric",
+      "value": "metric"
+    },
+    {
+      "end": 64,
+      "field": "quality_dimensions",
+      "start": 53,
+      "text": "Performance",
+      "value": "performance"
+    },
+    {
+      "end": 1057,
+      "field": "quality_dimensions",
+      "start": 1047,
+      "text": "End-to-end",
+      "value": "e2e"
+    },
+    {
+      "end": 1153,
+      "field": "product_objects",
+      "start": 1144,
+      "text": "Dashboard",
+      "value": "dashboard"
+    },
+    {
+      "end": 1616,
+      "field": "product_objects",
+      "start": 1610,
+      "text": "export",
+      "value": "export"
+    },
+    {
+      "end": 3321,
+      "field": "quality_dimensions",
+      "start": 3314,
+      "text": "Upgrade",
+      "value": "upgrade"
+    },
+    {
+      "end": 3337,
+      "field": "quality_dimensions",
+      "start": 3324,
+      "text": "Compatibility",
+      "value": "compatibility"
+    },
+    {
+      "end": 3501,
+      "field": "quality_dimensions",
+      "start": 3492,
+      "text": "Stability",
+      "value": "stability"
+    },
+    {
+      "end": 3511,
+      "field": "execution_planes",
+      "start": 3505,
+      "text": "Server",
+      "value": "server"
+    },
+    {
+      "end": 3576,
+      "field": "quality_dimensions",
+      "start": 3568,
+      "text": "Security",
+      "value": "security"
+    },
+    {
+      "end": 3678,
+      "field": "quality_dimensions",
+      "start": 3665,
+      "text": "Accessibility",
+      "value": "accessibility"
+    },
+    {
+      "end": 4052,
+      "field": "client_surfaces",
+      "start": 4049,
+      "text": "iOS",
+      "value": "ios"
+    },
+    {
+      "end": 4052,
+      "field": "execution_planes",
+      "start": 4049,
+      "text": "iOS",
+      "value": "client"
+    },
+    {
+      "end": 4116,
+      "field": "client_surfaces",
+      "start": 4110,
+      "text": "BI web",
+      "value": "bi-web"
+    }
+  ],
+  "knowledge_disposition": "staged",
+  "proposal_digest": "sha256:f033fce65b89f5bf2f579aec5336623890c1d5a17d07dcc05b31ff228fb60b4d",
+  "proposal_id": "proposal:f033fce65b89f5bf2f579aec5336623890c1d5a17d07dcc05b31ff228fb60b4d",
+  "schema_version": 1,
+  "semantic_digest": "sha256:05fdd6c4a1368491c6768d0c1ee7a3d8f72b4a905a66c00896fb2dc797f47bb6",
+  "source": {
+    "artifact_id": "cqt-feature-qa:page:6520274978@v3",
+    "body_path": "sources/cqt-feature-qa/pages/6520274978/versions/3/page.md",
+    "body_sha256": "33490a60e719208099b997acbaa31fb41295398a7a9b8d9330e1fa214d162631",
+    "page_id": "6520274978",
+    "title": "BCIN-6827 Visualization Enhancement to Render Metric Performance vs Goal and Comparison Points in Horizontal Grid Lines with Custom Markers",
+    "version": 3
+  },
+  "source_snapshot": "sha256:9afa3c0dbf96f1da4f0894c76cebe711749d69a1d21482de0cd628470b66cf8f",
+  "unmapped_mentions": []
+}

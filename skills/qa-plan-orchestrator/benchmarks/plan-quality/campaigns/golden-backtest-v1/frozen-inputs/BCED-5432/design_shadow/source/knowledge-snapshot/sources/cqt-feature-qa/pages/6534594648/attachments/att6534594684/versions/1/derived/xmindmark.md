@@ -1,0 +1,295 @@
+Feature QA Plan (BCDA-8600)
+- Manual
+    - Note [F]
+        - Feature
+            - BCDA-8600
+        - Desgin
+            - GUI [L:https://www.figma.com/design/TNRfWXqG93slEY1C5uetZk/BCDA-8582---Mandatory-dashboard-prompt-answer-should-not-be-required-or-saved-as-default-when-author?node-id=0-1&p=f&t=j2k1G3nccOJ6qh7o-0]
+            - iServer
+                - https://microstrategy.atlassian.net/wiki/spaces/~642456644/pages/5996282377/BCDA-8600+Server+changes+to+support+skipping+required+answers+in+edit+mode [L:https://microstrategy.atlassian.net/wiki/spaces/~642456644/pages/5996282377/BCDA-8600+Server+changes+to+support+skipping+required+answers+in+edit+mode]
+                - PR
+                    - Subtopic 1
+                - Change
+                    - 1. Add one property
+                        - Need MD update
+                    - 2. When the property is checked, how to handle the iServer status in different mode
+                - Note
+                    - Use the static workflow
+                        -
+                    - Default
+                        -
+            - Client
+                - PR
+                    - https://github.com/mstr-kiai/productstrings/pull/15126
+                - https://microstrategy.atlassian.net/wiki/spaces/~645481260/pages/5989990719/BCDA-8600+Frontend+Design+Bypass+required+prompt+check+for+dashboard+running+in+Library+edit+mode [L:https://microstrategy.atlassian.net/wiki/spaces/~645481260/pages/5989990719/BCDA-8600+Frontend+Design+Bypass+required+prompt+check+for+dashboard+running+in+Library+edit+mode]
+                - Change
+                    - 1. GUI to show the property and change
+                    - 2. Skip the step to check the required prompt answer, directly go to iServer to handle logic
+        - Component QA plan
+            - iServer
+                - https://strategyagile.atlassian.net/browse/BCFR-3822 [L:https://strategyagile.atlassian.net/browse/BCFR-3822]
+        - Customer requirement
+            - Zebra
+            - Authoring
+                - With this solution, Zebra would need to do the following:
+1. Run the dashboard in edit mode.
+2. Open the Dashboard Properties window and enable the new setting.
+3. Click “Re-prompt” to invoke the prompt page again.
+4. Leave the Store prompt empty and apply the answers.
+5. Save the dashboard and select “Display prompt when opening this dashboard” and “Use current answers as default.”
+            - Consumption
+                - Subtopic 1
+        - Special case
+            - Limitation
+                - Object Prompt
+                    - if not answer, it will pops out the error
+                - Prompt in Prompt
+                    - ? What will be the default behavior?
+                        - Nested Prompt
+                            - Year / Month
+        - Behavior
+            - Dashboard Save As
+                - Save + current prompt answer as Static
+                    - Run in Consumption
+                        - Answer is required
+                - Save + ...
+            - Subtopic 3
+    - End2End [F]
+        - Zebra
+            - Auth
+                - With this solution, Zebra would need to do the following:
+1. Run the dashboard in edit mode.
+2. Open the Dashboard Properties window and enable the new setting.
+3. Click “Re-prompt” to invoke the prompt page again.
+4. Leave the Store prompt empty and apply the answers.
+5. Save the dashboard and deselect “Display prompt when opening this dashboard”
+                    - BCDA-8880
+                - Edit the dashboard again in Lib
+                    - Able to apply without answer
+            - Consumption
+                - Same as before
+                    - Required to answer
+            - Required + No Answer -> Save and Reopen to Edit
+                - Prompt with empty answer
+                    - Auth
+                        - Skip Required
+                        - Not able to skip Required
+        - Check one typical case with 3 features
+            - Emma
+            - Mingzhi
+            - +This feature
+            - Note
+                - I checked, it can work
+                - Xiaoning/Qiong checked, for the empty answer pass, it will have issues. But for the prompt with answers, it can work well.
+        - Customer wants
+            - Create one dashboard, save the required prompt as NONE, save the dashboard with deselect
+                - Open the dashboard with Edit mode
+                    - Prompt will NOT jump out
+                - Open the dashboard with Consumption mode
+                    - Prompt will jump out to ask the end user to answer
+    - ACC
+        - Prompt + Report Status [F]
+            - Prompt
+                - P1
+                    - Required Prompt + Default Answer
+                - P2
+                    - Requred Prompt + No Default Answer
+                - P3 [F]
+                    - Not Required + MInMax [F]
+                        - It will still ask the user to input the prompt answer
+                        - Expected behavior for now.
+            - Report + Prompt
+                - Report saved as Prompt with Current answer
+                    - P1
+                        - Default Answer
+                            - Good
+                    - P2
+                        - No Answer
+                            - Good
+                    - P3
+                        - MinMax
+                            - [BCDA-8845] When enable by-pass required option and enable required + min/max prompt answer, when set empty prompt answer on library authoring mode, validation error thrown from backend - Strategy Jira
+                            - Only work when Required + Min/Max, it can work
+                - Report saved as Prompt + Discard
+                    - P1
+                - Report saved + Static
+                    - P1
+                        - No Prompt for Dashboard
+        - Dashboard Level Property [F]
+            - Note
+                - STATUS
+                    - MD Auto Update
+                    - Existing dashboard upgrade
+                        - Default
+                            - Off
+                - Property behavior matrix
+                    - Compare dashboard behavior when skip-required-answer setting is 0, 1, and 2 <P1>
+                        - Repeat the same edit-mode prompt scenario for each value
+                            - Values 0 and 1 behave as disabled
+                            - Value 2 enables skip-required-answer behavior in edit mode
+            - Off -> On
+            - On-> Off
+                - [BCDA-8881] [Zebra][Skip Required Prompt] It will never prompt any more for the required prompt in both Auth and Consumption mode if changing the setting from On->Off. - Strategy Jira
+        - Key Workflow [F]
+            - Newly Created Dash
+                - Change Setting
+                    - Save -> Reopen
+                        - Prompt the prompt [^2]
+                        - Prompt as Static
+                    - Reprompt
+                        - Whether it can apply without answer the prompt
+            - Edit Existing Dash
+                - Change the setting
+                    - Save -> Reopen
+                        - Prompt the prompt [^1]
+                        - Prompt as Static
+            - Open the dashboard in Consumption [1]
+                - Note: Only show the required prompts, others have been answered well.
+            - Prompt answer status
+                - Required Prompt
+                    - Not answer
+                    - Answer fully
+                    - Mixed
+                - NonRequired Prompt
+                    - Follow the save as Setting
+            - Some Prompt without answer will lead the Report/Dashboard execution failure
+                - Only Object Prompt in the report
+        - Prompts [F]
+            - IServer [F]
+                - Prompt types
+                    - Object Prompt
+                        - Dataset only has Object Prompt
+                            - Limitation
+                        - Both Object Prompt + Attribute/Metrics
+                            - [BCFR-4516] [Zebra][Skip Required Prompt] It will pops iServer error when Object Prompt is NOT answer even we have other attribute from the dataset. - Strategy Jira
+                                - Has other attribute/metric
+                    - Element List
+                    - Value
+                        - issue
+                    - Qualification
+                        - issue
+                - Prompt Location [F]
+                    - Report Filter
+                    - Metric Condition
+                    - Embedded in Filter Defination
+                    - Note
+                - Prompt Depth
+                    - 2 Levels
+                    - Required Status
+                        - L1 Required
+                            - L2 Not Required
+                        - L1 Required
+                            - L2 Required
+                        - L1 Not Required
+                            - L2 Required
+                    - Prompt in Prompt Types
+                        - Prompt over Prompt
+                        - Nested Prompt in Filter
+            - Client
+                - Test Note
+                    - Changed Styles
+                        - AE-shopping cart
+                        - AQ- Pulldown,  AE-Radio Button, MQ-Date
+                    - After Dashboard saving, change the Prompt require status, then edit the dashboard/run the dashboard, combined with style
+                - Not related code
+                    - List/checkbox/Hierarchy Tree/List/Text/Number
+                    - List
+                    - Checkbox
+                    - Hierarchy
+                        - Qualifcaition Error
+                            - [BCFR-4516] [Zebra][Skip Required Prompt] It will pops iServer error when Object Prompt is NOT answer even we have other attribute from the dataset. - Strategy Jira
+                    - Number
+                        - Text
+                            - Smimilar
+                        - [BCFR-4517] [Zebra][Skip Required Prompt][Value Prompt] It will pops iServer error when Value Prompt is NOT answer when required prompt is set as skipped. - Strategy Jira
+    - Func [F]
+        - Places where using the required prompted objects [F]
+            - Global Lookup Table
+                - DA
+                - NDE
+            - Object
+                - Grid
+                    - Note
+                        - Put Attribute/Metric on the Grid
+                    - Normal Grid
+                    - AG Grid
+                        - MicroChart
+                - Viz
+                    - Bar
+                    - Customer Viz
+                    - Heatmap
+                    - Waterfall
+            - Calculation
+                - Grid -> View Filter
+                - Filter
+                - Field Group
+        - Contextual Link
+            - Required Prompt Not answer -> Jump to another one with same required Prompt [F]
+                - Source: Skip Req + Target: Skip
+                    - Open Target Dash with Required Prompt
+                    - [BCDA-8890] [Zebra][Skip Required Prompt][Link] The required prompt in the target dash need to apply again when the source dashboard's required dash skipped the required answer. - Strategy Jira
+                        - not an issue
+                - Source: Skip Req + Target: Not Skip Req
+                    - No Answer can't pass the validation in the target
+                - Source: Not Skip Req + Target: Skip Req
+        - Export [F]
+            - PDF
+            - Excel
+            - Note
+                - In the instance
+                - Outside the instance
+                    - RMC in Library
+        - Pause Mode
+            - Live to Pause
+            - Pause to Live
+        - Import Dashboard
+            - [BCDA-8887] [Zebra][Skip Required Prompt] It will be white page when importing another dashboard with prompt. - Strategy Jira
+        - OP [F]
+            - Dataset Based on Metrics
+            - If OP has the problem, it should be same as normal dashboard execution
+    - Performance
+        - N/A
+    - Stability
+        - N/A
+    - Security
+        - N/A
+    - REG
+        - Existing Prompt Auto -> Client + ABA
+    - i18n [F]
+        - New String for New option
+            - issue there
+                - Need Winky to handle
+            - Winky
+    - Platform certification [F]
+        - Clients [F]
+            - Library Authoring [S]
+            - Library consumption mode [S]
+            - BI Web [F]
+                - can support?
+                - Setting
+                    - Can see
+                - Prompt jumpt and skip logic
+                    - Only available in Library, not in BIWeb
+            - Windows Workstation
+                - Live mode
+            [S] component need cover it as well
+        - Browser [F]
+            - Chrome
+            - Edge
+            - Safari
+        - Embedding [F]
+            - native
+            - iFrame
+        - Mobile app [F]
+            - iOS App [S]
+                - Library app
+            - Android [S]
+                - Library APP
+            [S] Only Consumption Mode
+    - Upgrade and Compatibility [F]
+        - old workstation + new iserver
+        - new workstation + old iserver
+    - Limitation
+        - Some Prompt without answer will lead the Report/Dashboard execution failure
+            - Only Object Prompt in the report
+        - [BCDA-8887] [Zebra][Skip Required Prompt] It will be white page when importing another dashboard with prompt. - Strategy Jira

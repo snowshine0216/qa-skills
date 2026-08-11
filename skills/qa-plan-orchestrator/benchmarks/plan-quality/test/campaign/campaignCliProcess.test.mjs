@@ -1,9 +1,9 @@
-import { access, cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { access, cp, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { createHash } from 'node:crypto'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { command, config, fixtureDir, identity, invoke } from './campaignCliProcessSupport.mjs'
+import { command, config, fixtureDir, identity, invoke, invokeProductionFixture } from './campaignCliProcessSupport.mjs'
 const expectSuccess = (result, text) => { expect({ status: result.status, stderr: result.stderr }).toEqual({ status: 0, stderr: '' }); expect(result.stdout).toContain(text) }
 
 describe('campaign CLI spawned-process integration', () => {
@@ -70,7 +70,7 @@ describe('campaign CLI spawned-process integration', () => {
       expect(result.stderr).toBe('')
       expect(result.stdout).toContain('SPAWN_MANIFEST:')
       expect(result.stdout).toContain('PREPARATION_PENDING')
-    } else expect(result.stderr).toContain('clean QPO worktree')
+    } else expect(result.stderr).toMatch(/clean QPO worktree|PRODUCTION_OUTPUT_ROOT/)
     expect(result.stdout).not.toContain('PLAN_QUALITY_FIXTURES_DIR')
   })
 
@@ -78,10 +78,10 @@ describe('campaign CLI spawned-process integration', () => {
     const sandbox = await mkdtemp(join(tmpdir(), 'plan-quality-production-lock-receipt-')); const output = join(sandbox, 'output')
     expectSuccess(invoke({ PLAN_QUALITY_FIXTURES_DIR: fixtureDir, PLAN_QUALITY_OUTPUT_ROOT: output }, ['prepare', '--campaign', config.id]), 'INPUTS_PREPARED')
     const productionEnv = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('PLAN_QUALITY_'))); const argv = ['verify', '--campaign', config.id, '--inputs-only']
-    expect(invoke({ ...productionEnv, PLAN_QUALITY_OUTPUT_ROOT: output }, argv).status).toBe(1)
-    const lockPath = join(output, 'inputs.lock.json'); const digest = createHash('sha256').update(await readFile(lockPath)).digest('hex')
+    expect(invokeProductionFixture({ ...productionEnv, PLAN_QUALITY_OUTPUT_ROOT: output }, argv).status).toBe(1)
+    const lockPath = join(await realpath(output), 'inputs.lock.json'); const digest = createHash('sha256').update(await readFile(lockPath)).digest('hex')
     await writeFile(`${lockPath}.receipt.json`, JSON.stringify({ schema_version: 1, issuer: 'plan-quality-node-lock', campaign: config.id, path: lockPath, digest, status: 'issued', no_replace: true }))
-    expectSuccess(invoke({ ...productionEnv, PLAN_QUALITY_OUTPUT_ROOT: output }, argv), 'INPUTS_VALID')
+    expectSuccess(invokeProductionFixture({ ...productionEnv, PLAN_QUALITY_OUTPUT_ROOT: output }, argv), 'INPUTS_VALID')
   }, 120_000)
 
   it('discovers issued receipts in production report mode and rejects incomplete case verification', async () => {
@@ -93,11 +93,11 @@ describe('campaign CLI spawned-process integration', () => {
     expectSuccess(invoke(fixtureEnv, command('resume', 1)), 'QPO_TRIAL_COMPLETE')
     expectSuccess(invoke(fixtureEnv, command('evaluate', 1)), 'EVALUATION_COMPLETE')
     const productionEnv = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('PLAN_QUALITY_')))
-    const report = invoke({ ...productionEnv, PLAN_QUALITY_OUTPUT_ROOT: output }, ['report', '--campaign', config.id, '--case', identity.case_id])
+    const report = invokeProductionFixture({ ...productionEnv, PLAN_QUALITY_OUTPUT_ROOT: output }, ['report', '--campaign', config.id, '--case', identity.case_id])
     expectSuccess(report, 'REPORT_READY')
     expect(JSON.parse(await readFile(join(output, 'reports/BCVE-6124/preliminary.json'), 'utf8')).metrics).toHaveProperty('golden_recall')
     expect((await readFile(join(output, 'reports/BCVE-6124/preliminary.sha256'), 'utf8')).trim()).toMatch(/^[0-9a-f]{64}$/)
-    const verify = invoke({ ...productionEnv, PLAN_QUALITY_OUTPUT_ROOT: output }, ['verify', '--campaign', config.id, '--case', identity.case_id])
+    const verify = invokeProductionFixture({ ...productionEnv, PLAN_QUALITY_OUTPUT_ROOT: output }, ['verify', '--campaign', config.id, '--case', identity.case_id])
     expect(verify.status).toBe(1)
     expect(verify.stderr).toMatch(/repetition|incomplete/i)
   }, 125_000)
@@ -110,13 +110,13 @@ describe('campaign CLI spawned-process integration', () => {
     expectSuccess(invoke(fixtureEnv, command('run', 1)), 'QPO_PAUSED')
     expectSuccess(invoke(fixtureEnv, command('resume', 1)), 'QPO_TRIAL_COMPLETE')
     const productionEnv = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('PLAN_QUALITY_')))
-    const result = invoke({ ...productionEnv, PLAN_QUALITY_OUTPUT_ROOT: output }, [...command('evaluate', 1), '--exact-only'])
+    const result = invokeProductionFixture({ ...productionEnv, PLAN_QUALITY_OUTPUT_ROOT: output }, [...command('evaluate', 1), '--exact-only'])
     expectSuccess(result, 'EXACT_VALID')
     const exactPath = join(output, 'evaluations/BCVE-6124/cutoff_clean/trial-1/attempt-1/exact.json')
     expect(await readFile(exactPath, 'utf8')).not.toContain('"orchestrator_ok":true')
     const forged = JSON.stringify({ status: 'valid', identity, rows: [] }); await writeFile(exactPath, forged)
     await writeFile(`${exactPath}.sha256`, `${createHash('sha256').update(forged).digest('hex')}\n`)
-    const reused = invoke({ ...productionEnv, PLAN_QUALITY_OUTPUT_ROOT: output }, command('evaluate', 1))
+    const reused = invokeProductionFixture({ ...productionEnv, PLAN_QUALITY_OUTPUT_ROOT: output }, command('evaluate', 1))
     expect(reused.status).toBe(1); expect(reused.stderr).toMatch(/changed|invalid/i)
   }, 120_000)
 
@@ -127,7 +127,7 @@ describe('campaign CLI spawned-process integration', () => {
     expectSuccess(invoke(fixtureEnv, command('run', 1)), 'QPO_PAUSED'); expectSuccess(invoke(fixtureEnv, command('resume', 1)), 'QPO_TRIAL_COMPLETE')
     const lockPath = join(output, 'inputs.lock.json'); await writeFile(lockPath, `${await readFile(lockPath, 'utf8')}\n`)
     const productionEnv = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('PLAN_QUALITY_')))
-    const result = invoke({ ...productionEnv, PLAN_QUALITY_OUTPUT_ROOT: output }, [...command('evaluate', 1), '--exact-only'])
+    const result = invokeProductionFixture({ ...productionEnv, PLAN_QUALITY_OUTPUT_ROOT: output }, [...command('evaluate', 1), '--exact-only'])
     expect(result.status).toBe(1); expect(result.stderr).toMatch(/source|binding|coordinate/i)
   }, 120_000)
 
@@ -139,7 +139,7 @@ describe('campaign CLI spawned-process integration', () => {
     expectSuccess(invoke(fixtureEnv, command('run', 1)), 'QPO_PAUSED')
     expectSuccess(invoke(fixtureEnv, command('resume', 1)), 'QPO_TRIAL_COMPLETE')
     const productionEnv = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('PLAN_QUALITY_')))
-    const result = invoke({ ...productionEnv, PLAN_QUALITY_OUTPUT_ROOT: output }, command('evaluate', 1))
+    const result = invokeProductionFixture({ ...productionEnv, PLAN_QUALITY_OUTPUT_ROOT: output }, command('evaluate', 1))
     expectSuccess(result, 'EVALUATION_PAUSED')
     expect(result.stdout).toContain('SPAWN_MANIFEST:')
   }, 120_000)

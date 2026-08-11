@@ -1,0 +1,19 @@
+{
+  "artifact_id": "cqt-feature-qa:attachment:att6493208890@v1",
+  "attachment_id": "att6493208890",
+  "attachment_version": 1,
+  "failure_code": null,
+  "hashes": {
+    "derived_sha256": "534678e024f7557fa45871996f479f77a60ab1fdf9ee90c7ae0ce421b10a9662",
+    "source_sha256": "9d04eec43c0d3ffdd7b84e2949e18fa4ca3bc2bfbcfbc82a3a50da773ffa84a0"
+  },
+  "kind": "xmind",
+  "output_path": "pages/6493077686/attachments/att6493208890/versions/1/derived/xmindmark.md",
+  "page_id": "6493077686",
+  "parser": "markxmind",
+  "reason": "converted with markxmind",
+  "release_gate_impact": false,
+  "schema_version": 1,
+  "status": "converted",
+  "title": "26.05 BCVE-2003 Custom File Name for exports.xmind"
+}

@@ -14,12 +14,13 @@ describe('renderUxPreflightHalt (AC-12)', () => {
       'HALT_UX_PREFLIGHT',
       'PHASE: phase0_5',
       `FIGMA_URL: ${figmaUrl}`,
-      'REASON: the design was never reached — browser: window never opened. Neither the operator\'s logged-in Chrome'
-        + ' (claude-in-chrome MCP) nor a manual-login browser produced a readable page.',
+      'REASON: the design was never reached — browser: window never opened. Neither the Codex in-app browser, the operator\'s'
+        + ' logged-in Chrome (claude-in-chrome MCP), nor a manual-login browser produced a readable page.',
       'NEXT_ACTION: get an authenticated Figma session, then re-run with --resume. Either',
-      '  (a) sign into Figma in your everyday Chrome and leave the claude-in-chrome extension',
+      '  (a) use Codex\'s integrated in-app browser if it already has your Figma authorization; or',
+      '  (b) sign into Figma in your everyday Chrome and leave the claude-in-chrome extension',
       '      connected — the probe will reuse that session; or',
-      '  (b) log in inside the browser window the probe opened for you (it keeps a persistent',
+      '  (c) log in inside the browser window the probe opened for you (it keeps a persistent',
       '      profile, so the login survives the re-run).',
       '  See skills/qa-plan-orchestrator/references/ux-evidence-preflight.md.',
       '  OR re-run with --allow-provisional-ux to finalize a PROVISIONAL plan.',
@@ -49,8 +50,9 @@ describe('renderUxPreflightHalt (AC-12)', () => {
     expect(describeHaltReason(null, null)).toMatch(/not yet authenticated/)
   })
 
-  it('remediation names both tiers and never asks the operator to relaunch a debug-port Chrome', () => {
+  it('remediation names all tiers and never asks the operator to relaunch a debug-port Chrome', () => {
     const out = renderUxPreflightHalt({ phaseId: 'phase0_5', figmaUrl, probe: { pathname: '/email_only' }, failure: null })
+    expect(out).toMatch(/integrated in-app browser/)
     expect(out).toMatch(/claude-in-chrome/)
     expect(out).toMatch(/log in inside the browser window/)
     expect(out).toContain('--resume')

@@ -1,6 +1,6 @@
 const COMMANDS = new Set(['prepare', 'verify', 'run', 'resume', 'evaluate', 'report'])
 const IDENTITY_FLAGS = Object.freeze(['case', 'lane', 'trial', 'attempt'])
-const ALLOWED_FLAGS = new Set(['campaign', 'case', 'lane', 'trial', 'attempt', 'inputs-only', 'exact-only', 'operator-decision-receipt', 'parent-receipt'])
+const ALLOWED_FLAGS = new Set(['campaign', 'case', 'lane', 'trial', 'attempt', 'inputs-only', 'exact-only', 'operator-decision-receipt', 'parent-receipt', 'capture-request', 'capture-authorization'])
 
 const failure = message => { throw new Error(`CAMPAIGN_ARGS: ${message}`) }
 const readFlags = argv => argv.slice(1).reduce((flags, token, index, tokens) => {
@@ -32,6 +32,18 @@ export const parseCampaignArgs = (argv, campaign) => {
   if (!COMMANDS.has(command)) failure('command must be prepare, verify, run, resume, evaluate, or report')
   const flags = readFlags(argv)
   if (flags.campaign !== campaign.id) failure(`--campaign ${campaign.id} is required`)
+  const captureRequestPath = flags['capture-request']
+  const captureAuthorizationPath = flags['capture-authorization']
+  const casePreparation = command === 'prepare' && flags.case
+  if (casePreparation) {
+    if (!campaign.cases.includes(flags.case)) failure(`unknown case ${flags.case}`)
+    if (!captureRequestPath || !captureAuthorizationPath) failure('case prepare requires --capture-request and --capture-authorization')
+    if (!captureRequestPath.startsWith('/') || !captureAuthorizationPath.startsWith('/')) failure('case preparation request and authorization paths must be absolute')
+    if (IDENTITY_FLAGS.slice(1).some(flag => flags[flag])) failure('case prepare accepts no lane, trial, or attempt identity')
+    return Object.freeze({ command, campaign: campaign.id, caseId: flags.case, captureRequestPath, captureAuthorizationPath, inputsOnly: false, exactOnly: false })
+  }
+  if ((captureRequestPath || captureAuthorizationPath) && command !== 'prepare') failure('capture request flags are valid only for prepare')
+  if (command === 'prepare' && (captureRequestPath || captureAuthorizationPath)) failure('case prepare requires --case, --capture-request and --capture-authorization')
   const hasTrialFlags = IDENTITY_FLAGS.slice(1).some(flag => flags[flag])
   const caseScoped = ['verify', 'report'].includes(command) && flags.case && !hasTrialFlags && !flags.inputsOnly
   if (caseScoped) {

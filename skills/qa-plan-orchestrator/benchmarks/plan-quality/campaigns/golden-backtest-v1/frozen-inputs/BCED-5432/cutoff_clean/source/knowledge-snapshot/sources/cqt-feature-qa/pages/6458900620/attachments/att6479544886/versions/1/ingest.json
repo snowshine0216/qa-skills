@@ -1,0 +1,19 @@
+{
+  "artifact_id": "cqt-feature-qa:attachment:att6479544886@v1",
+  "attachment_id": "att6479544886",
+  "attachment_version": 1,
+  "failure_code": null,
+  "hashes": {
+    "derived_sha256": "daaf53108ad69266844ae256d4bd25a5f3c88e44b38b10312d13421c2e1ae301",
+    "source_sha256": "ccf31f490c762dc1bd5f8d651da9ad5494a77a0b81f67d2a950751877c831f71"
+  },
+  "kind": "xmind",
+  "output_path": "pages/6458900620/attachments/att6479544886/versions/1/derived/xmindmark.md",
+  "page_id": "6458900620",
+  "parser": "markxmind",
+  "reason": "converted with markxmind",
+  "release_gate_impact": false,
+  "schema_version": 1,
+  "status": "converted",
+  "title": "E2E_Feature QA Plan — BCED-1804.xmind"
+}

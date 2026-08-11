@@ -11,6 +11,7 @@ import { expectedSemanticGroups, validateSemanticGroupRows } from './lib/campaig
 import { createAnswerKeyFirewall } from './lib/campaign/answerKeyFirewall.mjs'
 import { createFilesystemProjectionLock } from './lib/campaign/projectionLock.mjs'
 import { createProductionRuntime } from './lib/campaign/productionRuntime.mjs'
+import { createProductionOutputPolicy } from './lib/campaign/productionOutputPolicy.mjs'
 const here = dirname(fileURLToPath(import.meta.url)); const repoRoot = join(here, '../../../../'); const defaultOutputRoot = join(repoRoot, 'output/plan-quality/golden-backtest-v1-fixture')
 const attemptRoot = (root, identity, kind) => join(root, kind, identity.case_id, identity.lane, `trial-${identity.trial}`, `attempt-${identity.attempt}`)
 const issuedFile = async (io, path, value) => {
@@ -102,8 +103,8 @@ const createEvaluationServices = ({ io, outputRoot, fixture, adapters, boundarie
 const readTrackedCampaign = () => readCampaignConfig({ readFile }, join(here, 'campaigns/golden-backtest-v1/campaign.json'), join(here, 'cases.json'))
 const createRuntime = async ({ config, parsed }) => {
   const requestedFixtureRoot = process.env.PLAN_QUALITY_FIXTURES_DIR; if (!requestedFixtureRoot) {
-    const outputRoot = process.env.PLAN_QUALITY_OUTPUT_ROOT ?? join(repoRoot, config.outputRoot)
-    return createProductionRuntime({ config, parsed, outputRoot, repoRoot })
+    const outputPolicy = await createProductionOutputPolicy({ repoRoot, campaign: config.id, requestedOutputRoot: process.env.PLAN_QUALITY_OUTPUT_ROOT })
+    return createProductionRuntime({ config, parsed, outputRoot: outputPolicy.outputRoot, outputPolicy, repoRoot })
   }
   const adapters = await import('./test/fixtures/campaign/fixtureAdapters.mjs')
   const { createFixtureQpoServices } = await import('./test/fixtures/campaign/fixtureQpoServices.mjs')

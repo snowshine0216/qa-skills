@@ -50,7 +50,7 @@
 | Workspace isolation | Detached sparse worktree that never checks out answer-set paths; evaluator created later | Shared/full worktree plus path scans | High; shared state invalidates results |
 | Parent attestation | Required run-local receipt supplied by the native launcher before Phase 0 | Infer parent model from child profiles | Low code cost, high provenance risk |
 | Semantic judges | Existing `qa-plan-comparator` and `qa-gap-analyzer`, twice each, archived after every call | New generic judge | Medium; schemas and calibration change |
-| Tracked campaign config | `campaign.json` is intent; `inputs.lock.json` binds external frozen bytes | Commit all raw inputs | Medium storage and secrets risk |
+| Tracked campaign corpus | `campaign.json` is intent; a sanitized tracked `frozen-inputs/` tree and portable `inputs.lock.json` are the durable source | Bind gitignored runtime bytes through a compact absolute lock | High; the external-only design lost the approved Stage 4 corpus |
 
 ## Assumptions & open questions
 
@@ -303,7 +303,10 @@ reconcileTrial({ exact, goldenJudgments, defectJudgments })
 
 **Branch:** `codex/golden-backtest-handoff-s4`
 
-**Files touched:** `skills/qa-plan-orchestrator/benchmarks/plan-quality/campaigns/golden-backtest-v1/inputs.lock.json`, `skills/qa-plan-orchestrator/benchmarks/plan-quality/campaigns/golden-backtest-v1/README.md`, and `docs/handoffs/2026-08-08-qpo-frozen-backtest-s4.md`. Raw evidence remains under `output/plan-quality/golden-backtest-v1/frozen-inputs/`.
+**Files touched:** the tracked campaign's `frozen-inputs/`, portable
+`inputs.lock.json`, receipt, digest ledger, review dossiers, campaign README,
+and Stage 4 handoff. Mutable capture/provider staging remains under the primary
+Git checkout's `output/plan-quality/golden-backtest-v1/` tree.
 
 - [ ] Confirm Jira, GitHub, Confluence, Figma, and research credentials without printing secrets; recapture the six BCVE-6124 and two BCED-5432 Figma views because the earlier gitignored bytes are unavailable.
 - [ ] Run `npm run eval:plan-quality -- prepare --campaign golden-backtest-v1`; relay every emitted QPO evidence manifest and re-run the same command until it reports `INPUTS_PREPARED`.
@@ -316,14 +319,14 @@ reconcileTrial({ exact, goldenJudgments, defectJudgments })
 | # | Check | Command | Pass criterion |
 |---|---|---|---|
 | A1 | Locked inputs | `npm run eval:plan-quality -- verify --campaign golden-backtest-v1 --inputs-only` | Exit 0 and `INPUTS_VALID` |
-| A2 | No generated trials | `test ! -d output/plan-quality/golden-backtest-v1/trials` | Exit 0 |
+| A2 | No generated trials | `test ! -d /Users/xuyin/Documents/Repository/qa-skills/output/plan-quality/golden-backtest-v1/trials` | Exit 0 |
 | A3 | Lock diff hygiene | `git diff --check` | Exit 0 |
 
 **Verification — eyeball (human, evidence pre-captured)**
 
 | # | What to look at | How to get there | What "good" looks like | Evidence artifact |
 |---|---|---|---|---|
-| E1 | Input digest ledger | Open `output/plan-quality/golden-backtest-v1/reports/input-digest-ledger.json` and the GitHub ledgers | Every retained non-defect key has a search row; defect/mixed PRs are excluded; every family is frozen or justified N/A | Same JSON and `docs/handoffs/2026-08-08-qpo-frozen-backtest-s4.md` |
+| E1 | Input digest ledger | Open the tracked campaign's `input-digest-ledger.json`, `review/`, and GitHub ledgers | Every retained non-defect key has a search row; defect/mixed PRs are excluded; every family is frozen or justified N/A; QPO consumption succeeds from a clean checkout | Same tracked artifacts and the Stage 4 handoff |
 
 **Coverage map**
 
@@ -340,7 +343,8 @@ reconcileTrial({ exact, goldenJudgments, defectJudgments })
 
 **Branch:** `codex/golden-backtest-handoff-s5`
 
-**Files touched:** `skills/qa-plan-orchestrator/benchmarks/plan-quality/campaigns/golden-backtest-v1/README.md` and `docs/handoffs/2026-08-08-qpo-frozen-backtest-s5.md`; trial bytes stay under `output/plan-quality/golden-backtest-v1/`.
+**Files touched:** the campaign README and Stage 5 handoff; trial bytes stay
+under the primary Git checkout's `output/plan-quality/golden-backtest-v1/`.
 
 - [ ] Start a fresh parent session with `fork_turns: none`, write the native parent receipt, and run `npm run eval:plan-quality -- run --campaign golden-backtest-v1 --case BCVE-6124 --lane cutoff_clean --trial 1 --attempt 1`.
 - [ ] Relay every QPO `SPAWN_MANIFEST`, write each parent-attested child receipt, and re-run the same command until `QPO_TRIAL_COMPLETE`.

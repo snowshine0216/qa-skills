@@ -15,18 +15,23 @@
 export const UX_MARKER_SNIPPET =
   "() => { const q = (s) => !!document.querySelector(s); return { pathname: location.pathname, hasEmailInput: q('input[type=email]'), bodyText: (document.body?.innerText || '') } }"
 
-// Pure. Prompt for the phase-0.5 / refine UX access probe subagent (ADR 0026). Two tiers:
-// reuse the operator's logged-in Chrome via the claude-in-chrome MCP, else open a headed
-// browser on a persistent profile for a manual login. The orchestrator itself attaches no
-// debug port — that transport is retired by ADR 0026 §1.
-export function buildUxAccessProbePrompt({ figmaUrl, outputPath, profileDir, tier = 'auto' }) {
-  const tier1 = tier === 'browser'
-    ? `Tier 1 (reuse the operator's Chrome) is DISABLED for this run (FQPO_UX_TIER=browser). Skip straight to Tier 2.`
-    : `Tier 1 — reuse the operator's already-authenticated Chrome (preferred; usually already signed into Figma):
-   a. \`list_connected_browsers\`. If it errors, returns nothing, or no browser is connected, abandon Tier 1 immediately and go to Tier 2. Call it AT MOST ONCE — do not retry, and do not wait on it a second time.
+const accessTiersFor = tier => tier === 'browser'
+  ? `Tier 1 and Tier 2 are DISABLED for this run (FQPO_UX_TIER=browser). Skip straight to Tier 3.`
+  : `Tier 1 — use the authenticated Codex in-app browser (preferred; it retains the user's authorization):
+   a. Select the integrated in-app browser and navigate to the Figma URL. Reuse its existing session; do not ask the operator to log in again.
+   b. Evaluate the marker snippet below on that page and report with \`"tier": "in_app"\`.
+   c. If the in-app browser is unavailable, cannot reach the page, or shows a login wall, abandon Tier 1 immediately and continue to Tier 2. Do not retry it.
+
+Tier 2 — reuse the operator's already-authenticated Chrome (fallback):
+   a. \`list_connected_browsers\`. If it errors, returns nothing, or no browser is connected, abandon Tier 2 immediately and go to Tier 3. Call it AT MOST ONCE — do not retry, and do not wait on it a second time.
    b. \`select_browser\` / \`switch_browser\` onto a connected browser, then \`navigate\` to the Figma URL.
    c. Evaluate the marker snippet below (\`javascript_tool\`) and report with \`"tier": "mcp"\`.`
 
+// Pure. Prompt for the phase-0.5 / refine UX access probe subagent (ADR 0026). Prefer the
+// Codex in-app browser because it retains the operator's authorization; external Chrome and
+// a headed persistent Playwright profile remain ordered fallbacks. The orchestrator itself
+// attaches no debug port — that transport is retired by ADR 0026 §1.
+export function buildUxAccessProbePrompt({ figmaUrl, outputPath, profileDir, tier = 'auto' }) {
   return `Role: UX access probe for QA plan phase 0.5 (ADR 0026).
 
 Figma URL: ${figmaUrl}
@@ -36,9 +41,9 @@ Your ONLY job is to report whether that URL currently renders an authenticated F
 not capture frames, and you do not judge authentication — you report raw markers and a separate
 deterministic gate scores them.
 
-${tier1}
+${accessTiersFor(tier)}
 
-Tier 2 — open a browser for a manual login (fallback):
+Tier 3 — open a browser for a manual login (last fallback):
    a. Run:
       playwright-cli -s=qa-ux open '${figmaUrl}' --headed --persistent --profile='${profileDir}'
       The persistent profile is what makes an operator login survive into the next run, so pass it
@@ -47,7 +52,7 @@ Tier 2 — open a browser for a manual login (fallback):
    c. Report with \`"tier": "browser"\`.
 
 Result format — a single JSON object, exactly this shape:
-{"tier":"mcp"|"browser","reached":true|false,"pathname":"<location.pathname>","hasEmailInput":true|false,"bodyText":"<body text verbatim>","failure":null|"<one-line cause>"}
+{"tier":"in_app"|"mcp"|"browser","reached":true|false,"pathname":"<location.pathname>","hasEmailInput":true|false,"bodyText":"<body text verbatim>","failure":null|"<one-line cause>"}
 
 Emit that JSON BOTH ways, identically:
   1. write it to ${outputPath}, and

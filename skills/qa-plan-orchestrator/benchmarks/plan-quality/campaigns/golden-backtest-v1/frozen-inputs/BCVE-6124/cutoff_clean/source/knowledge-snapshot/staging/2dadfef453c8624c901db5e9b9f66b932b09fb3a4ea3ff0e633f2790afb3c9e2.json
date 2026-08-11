@@ -1,0 +1,237 @@
+{
+  "article": {
+    "available_at": "2026-08-03T14:18:44.711Z",
+    "body_path": "sources/cqt-feature-qa/pages/6506250359/versions/4/page.md",
+    "body_preview": "## 📊 QA Summary\n\n### 1. Feature Overview\n\n| Field | Value |\n| --- | --- |\n| Feature | BCIN-8038 |\n| Release | 26.08 (release date 2026-08-14) |\n| QA Owner | |\n| SE Design | |\n| UX Design | https://www.figma.com/design/bqGDtdDR9hYIczTfVcVWwc/Snapshot?node-id=4448-4492&p=f&t=a6StqsNOpgAHt22u-0 |\n\n### 2. Background & Solution\n\n- **Background** — BCIN-8038 \"Support to create snapshots with multiple selections\" extends snapshot creation in MicroStrategy Library from a single object to a multi-selection of objects, reusing logic already built for the predecessor feature BCIN-721 / F43903 (\"Allow users to manually add content to snapshot without opening it\"). Target release is 26.08; the customer driver is Bundesagentur für Arbeit (CS1013988).\n- **Problem** — Today a user can select only one dashboard, report, or RSD at a time and must repeat the whole create-snapshot action once per object, which is slow and tedious. F43903 removed the need to open the object first but still handled one snapshot per invocation, so there is no batch path, no batched prompting, and no batched notification.\n- **Problem — server constraint** — The server-side working set has an instance-count limit. Creating too many instance IDs simultaneously can cause the server to drop some of them and fail snapshot creation, so the design must bound how many objects a single batch may contain.\n- **Solution — entry points** — \"Create Snapshot\" is added to the multi-selection toolbar (Home, Favorites, Recents, My Groups, Default Groups) and to the context menu (those five tabs plus Browse Folders).\n- **Solution — gating** — The entry is displayed only when all four conditions hold: the Snapshot tab is displayed in the custom app, Home is the library list, the user holds the \"add to history list\" privilege, and every selected type is report, dashboard, or RSD. Above 10 selected items the button is hidden.\n- **Solution — workflow** — Clicking \"Create Snapshot\" exits multi-selection and shows a \"Creating Sna",
+    "compatibility_tags": [
+      "plane:api",
+      "plane:client",
+      "plane:server",
+      "surface:android",
+      "object:dashboard",
+      "object:dossier",
+      "object:export",
+      "object:prompt",
+      "object:report",
+      "object:subscription",
+      "quality:accessibility",
+      "quality:compatibility",
+      "quality:e2e",
+      "quality:functional",
+      "quality:i18n",
+      "quality:performance",
+      "quality:recovery",
+      "quality:regression",
+      "quality:security",
+      "quality:upgrade",
+      "artifact:confluence-page",
+      "artifact:qa-summary"
+    ],
+    "facets": {
+      "backend_components": [],
+      "client_surfaces": [
+        "android"
+      ],
+      "execution_planes": [
+        "api",
+        "client",
+        "server"
+      ],
+      "product_objects": [
+        "dashboard",
+        "dossier",
+        "export",
+        "prompt",
+        "report",
+        "subscription"
+      ],
+      "quality_dimensions": [
+        "accessibility",
+        "compatibility",
+        "e2e",
+        "functional",
+        "i18n",
+        "performance",
+        "recovery",
+        "regression",
+        "security",
+        "upgrade"
+      ],
+      "source_artifact_kinds": [
+        "confluence-page",
+        "qa-summary"
+      ]
+    },
+    "slug": "bcin-8038-support-to-create-snapshots-with-multiple-selections",
+    "status": "staging",
+    "title": "BCIN-8038: Support to create snapshots with multiple selections.",
+    "type": "domain"
+  },
+  "classification": {
+    "class": "feature-qa-summary",
+    "evidence": [
+      "heading:qa-summary"
+    ]
+  },
+  "disposition": {
+    "kind": "new",
+    "reason": "no live lineage, facet, or content match"
+  },
+  "facet_evidence": [
+    {
+      "end": 871,
+      "field": "product_objects",
+      "start": 862,
+      "text": "dashboard",
+      "value": "dashboard"
+    },
+    {
+      "end": 879,
+      "field": "product_objects",
+      "start": 873,
+      "text": "report",
+      "value": "report"
+    },
+    {
+      "end": 1185,
+      "field": "execution_planes",
+      "start": 1179,
+      "text": "server",
+      "value": "server"
+    },
+    {
+      "end": 2206,
+      "field": "execution_planes",
+      "start": 2203,
+      "text": "api",
+      "value": "api"
+    },
+    {
+      "end": 2273,
+      "field": "product_objects",
+      "start": 2267,
+      "text": "prompt",
+      "value": "prompt"
+    },
+    {
+      "end": 2905,
+      "field": "product_objects",
+      "start": 2898,
+      "text": "dossier",
+      "value": "dossier"
+    },
+    {
+      "end": 6105,
+      "field": "quality_dimensions",
+      "start": 6095,
+      "text": "regression",
+      "value": "regression"
+    },
+    {
+      "end": 6147,
+      "field": "quality_dimensions",
+      "start": 6144,
+      "text": "e2e",
+      "value": "e2e"
+    },
+    {
+      "end": 7493,
+      "field": "product_objects",
+      "start": 7487,
+      "text": "export",
+      "value": "export"
+    },
+    {
+      "end": 7507,
+      "field": "product_objects",
+      "start": 7495,
+      "text": "subscription",
+      "value": "subscription"
+    },
+    {
+      "end": 10923,
+      "field": "quality_dimensions",
+      "start": 10915,
+      "text": "recovery",
+      "value": "recovery"
+    },
+    {
+      "end": 10963,
+      "field": "quality_dimensions",
+      "start": 10953,
+      "text": "Functional",
+      "value": "functional"
+    },
+    {
+      "end": 12077,
+      "field": "quality_dimensions",
+      "start": 12070,
+      "text": "upgrade",
+      "value": "upgrade"
+    },
+    {
+      "end": 12130,
+      "field": "quality_dimensions",
+      "start": 12117,
+      "text": "Compatibility",
+      "value": "compatibility"
+    },
+    {
+      "end": 12338,
+      "field": "client_surfaces",
+      "start": 12331,
+      "text": "Android",
+      "value": "android"
+    },
+    {
+      "end": 12338,
+      "field": "execution_planes",
+      "start": 12331,
+      "text": "Android",
+      "value": "client"
+    },
+    {
+      "end": 12405,
+      "field": "quality_dimensions",
+      "start": 12397,
+      "text": "Security",
+      "value": "security"
+    },
+    {
+      "end": 12569,
+      "field": "quality_dimensions",
+      "start": 12565,
+      "text": "i18n",
+      "value": "i18n"
+    },
+    {
+      "end": 12787,
+      "field": "quality_dimensions",
+      "start": 12774,
+      "text": "Accessibility",
+      "value": "accessibility"
+    },
+    {
+      "end": 13210,
+      "field": "quality_dimensions",
+      "start": 13199,
+      "text": "Performance",
+      "value": "performance"
+    }
+  ],
+  "knowledge_disposition": "staged",
+  "proposal_digest": "sha256:2dadfef453c8624c901db5e9b9f66b932b09fb3a4ea3ff0e633f2790afb3c9e2",
+  "proposal_id": "proposal:2dadfef453c8624c901db5e9b9f66b932b09fb3a4ea3ff0e633f2790afb3c9e2",
+  "schema_version": 1,
+  "semantic_digest": "sha256:358d5e78ce9e11cabbf048462a84b3281b62e015a427dcd65537eaccefba31a8",
+  "source": {
+    "artifact_id": "cqt-feature-qa:page:6506250359@v4",
+    "body_path": "sources/cqt-feature-qa/pages/6506250359/versions/4/page.md",
+    "body_sha256": "30e9f54b9e5c2da742e84eb0597c262c3ac08e10a05a0cec46b8fef5f6f4149f",
+    "page_id": "6506250359",
+    "title": "BCIN-8038: Support to create snapshots with multiple selections.",
+    "version": 4
+  },
+  "source_snapshot": "sha256:9afa3c0dbf96f1da4f0894c76cebe711749d69a1d21482de0cd628470b66cf8f",
+  "unmapped_mentions": []
+}

@@ -1,0 +1,41 @@
+{
+  "coordinates": {
+    "case_id": "BCFR-4963",
+    "family": "supplemental_research",
+    "lane": "cutoff_clean"
+  },
+  "family": "supplemental_research",
+  "provider": {
+    "family": "supplemental_research",
+    "query_ledger": [
+      {
+        "query": "BCFR-4963",
+        "results": [
+          {
+            "source_id": "6442582234",
+            "url": "https://microstrategy.atlassian.net/wiki/spaces/~609d3d028cbda700684acd9d/pages/6442582234"
+          }
+        ],
+        "status": "complete"
+      }
+    ],
+    "selection_ledger": [
+      {
+        "body_byte_size": 39163,
+        "body_path": "research-bodies/8b3ea2252980c44c5d9655889699678c6c73877c4cba9adfd26a9e1145f0e990.txt",
+        "body_sha256": "8b3ea2252980c44c5d9655889699678c6c73877c4cba9adfd26a9e1145f0e990",
+        "provenance": {
+          "provider": "confluence",
+          "url": "https://microstrategy.atlassian.net/wiki/spaces/~609d3d028cbda700684acd9d/pages/6442582234"
+        },
+        "source_id": "6442582234",
+        "status": "reviewed"
+      }
+    ],
+    "source_provenance": {
+      "provider": "confluence"
+    },
+    "terminal_status": "complete"
+  },
+  "schema_version": 1
+}

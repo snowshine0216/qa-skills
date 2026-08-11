@@ -34,7 +34,10 @@ mode: it runs QPO only from a declared immutable evidence set, records the
 binding in the run provenance, and never falls back to live retrieval when a
 locked input is missing, unsafe, or changed. Its campaign-specific operating
 steps, cohort, outputs, and review gates belong in the benchmark README, not
-this skill contract.
+this skill contract. Mutable campaign work resolves below the primary Git
+checkout's `output/` tree; an approved frozen corpus is a sanitized, tracked
+benchmark input with repository-relative lock coordinates. A clean checkout
+must be able to materialize and verify it without any `output/` directory.
 
 The pipeline runs **eight numbered phases (0–7)**, of which three carry
 subphases: phase 0 has a `0.5` gate, phase 2 has a `2.5` resolver, and phase 4
@@ -422,9 +425,10 @@ A warn-only validator (`preRequisitesValidator.mjs`) checks for missing section,
 
 A Phase 0.5 gate runs **only when `--figma-url` is supplied** — no link, no gate, no
 halt. When a link is given, Phase 0.5 dispatches a **probe subagent** (ADR 0026) that
-tries an authenticated Figma session in two tiers: **(1)** reuse the operator's
-already-logged-in Chrome via the `claude-in-chrome` MCP; **(2)** failing that, open a
-headed `playwright-cli` browser on a persistent profile and ask the operator to log in.
+tries an authenticated Figma session in three tiers: **(1)** use Codex's integrated in-app
+browser, which retains the user's authorization; **(2)** reuse the operator's already-
+logged-in Chrome via the `claude-in-chrome` MCP; **(3)** failing that, open a headed
+`playwright-cli` browser on a persistent profile and ask the operator to log in.
 The orchestrator itself never launches or attaches to a browser — the probe is an agent
 because the MCP is agent-side and a script step cannot call it. The agent reports raw
 markers only; the pure `decidePreflight` remains the sole judge. One of two outcomes
@@ -432,13 +436,13 @@ follows, both visible — **there is no silent degrade**:
 
 - **Authenticated** — Phase 1's figma agent proceeds to capture frames normally.
 - **Not authenticated** — the run halts with `HALT_UX_PREFLIGHT` (exit 3) and prints
-  remediation: sign into Figma in your everyday Chrome (with the extension connected),
-  or log in inside the window the probe opened — its persistent profile keeps the login
-  — then re-run with `--resume`.
+  remediation: use the integrated in-app browser if it is already authorized, sign into
+  Figma in your everyday Chrome (with the extension connected), or log in inside the window
+  the probe opened — its persistent profile keeps the login — then re-run with `--resume`.
 
-Tier 1's cost, accepted deliberately: MCP chrome tools can block ~300 s when the
-extension is absent, so the probe calls `list_connected_browsers` at most once and falls
-through. Set `FQPO_UX_TIER=browser` to skip tier 1 outright.
+Tier 2's cost, accepted deliberately: MCP chrome tools can block ~300 s when the extension
+is absent, so the probe calls `list_connected_browsers` at most once and falls through. Set
+`FQPO_UX_TIER=browser` to skip both reuse tiers and go directly to the manual-login browser.
 
 `--allow-provisional-ux` is the explicit escape hatch: re-running with that flag
 lets the halt stand down, stamps a `figma-pending` marker into `task.json`'s

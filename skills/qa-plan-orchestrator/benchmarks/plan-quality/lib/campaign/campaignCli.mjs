@@ -157,7 +157,7 @@ export const createCampaignCli = ({ readConfig, parseArgs, mode, services = {}, 
     const config = await readConfig()
     const parsed = immutable(parseArgs(argv, config))
     if (parsed.command === 'prepare') {
-      const prepared = await requireBoundary(services.prepare, 'prepare')({ mode, campaign: parsed.campaign })
+      const prepared = await requireBoundary(services.prepare, 'prepare')({ mode, campaign: parsed.campaign, caseId: parsed.caseId, captureRequestPath: parsed.captureRequestPath, captureAuthorizationPath: parsed.captureAuthorizationPath })
       if (prepared?.pending === true) {
         const relay_claims = (prepared.spawn_manifests ?? []).map(manifest_path => immutable({ state: 'claimed', manifest_path }))
         return status('PREPARATION_PENDING', 'PREPARATION_PENDING', { prepared: immutable(prepared), relay_claims })
@@ -166,7 +166,7 @@ export const createCampaignCli = ({ readConfig, parseArgs, mode, services = {}, 
     }
     if (parsed.command === 'verify' && parsed.inputsOnly) {
       const verified = await requireBoundary(services.verifyInputs, 'verifyInputs')({ campaign: parsed.campaign })
-      if (verified?.ok !== true) failure('trusted input verification failed')
+      if (verified?.ok !== true) failure(`trusted input verification failed: ${JSON.stringify(verified ?? null)}`)
       return status('INPUTS_VALID', 'INPUTS_VALID', { verification: immutable(verified) })
     }
     if (trialCommands.has(parsed.command) && parsed.identity) {

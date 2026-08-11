@@ -13,6 +13,7 @@ import { createGeneratorWorkspace, createNoFollowWalker } from './workspace.mjs'
 import { QPO_PHASE_ROWS } from './qpoRunBinding.mjs'
 import { createImmutablePublisher } from './immutablePublication.mjs'
 import { createInputMaterializer } from './inputMaterialization.mjs'
+import { resolvePortableCorpusPath } from './portableFrozenCorpus.mjs'
 import { createDurableBindingVerifier, createProductionQpoBinding } from './productionQpoBinding.mjs'
 
 const execFile = promisify(execFileCallback)
@@ -122,14 +123,15 @@ const archiveChildren = async ({ qpoRunDir, outputRoot, identity, childCalls }) 
   return { source, destination, bytes, source_digest: digest, destination_digest: digest, created: true, no_replace: true, identity }
 }
 
-export const createProductionQpoRuntime = ({ outputRoot, repoRoot, readApprovedInputs, createWorkspaceBoundary = createWorkspace, afterWorkspaceIntentBoundary = async () => {}, afterWorkspaceCreatedBoundary = async () => {}, afterLaneValidatedBoundary = async () => {}, executeQpoBoundary = executeQpo, disposeWorkspaceBoundary, materializerBoundary, materializationFs = { readFile, writeFile, mkdir, readdir, lstat, realpath }, materializationPublisherHooks = {}, relaySpawnManifest } = {}) => {
+export const createProductionQpoRuntime = ({ outputRoot, repoRoot, readApprovedInputs, createWorkspaceBoundary = createWorkspace, afterWorkspaceIntentBoundary = async () => {}, afterWorkspaceCreatedBoundary = async () => {}, afterLaneValidatedBoundary = async () => {}, executeQpoBoundary = executeQpo, disposeWorkspaceBoundary, materializerBoundary, materializationFs = { readFile, writeFile, mkdir, readdir, lstat, realpath }, materializationPublisherHooks = {}, relaySpawnManifest, allowLegacyFixture = false } = {}) => {
   const syncFile = async path => { const handle = await open(path, 'r'); try { await handle.sync() } finally { await handle.close() } }
   const syncDirectory = async path => { const handle = await open(path, 'r'); try { await handle.sync() } finally { await handle.close() } }
   const publicationDependencies = { fs: { readFile, writeFile, mkdir, link, unlink, syncFile, syncDirectory }, hashBytes: sha, canonicalJson }
   const publisher = createImmutablePublisher(publicationDependencies)
   const materializationPublisher = createImmutablePublisher({ ...publicationDependencies, ...materializationPublisherHooks })
   if (typeof readApprovedInputs !== 'function') throw new Error('CAMPAIGN_RUNTIME: approved input reader is required')
-  const materializer = materializerBoundary ?? createInputMaterializer({ fs: materializationFs, publisher: materializationPublisher, hashBytes: sha })
+  const resolveTrackedPath = ({ lock, path }) => resolvePortableCorpusPath({ repositoryRoot: repoRoot, lock, path })
+  const materializer = materializerBoundary ?? createInputMaterializer({ fs: materializationFs, publisher: materializationPublisher, hashBytes: sha, resolveTrackedPath, allowLegacyFixture })
   const relayRoot = join(outputRoot, 'relay-claims')
   const withClaimLock = async (key, operation) => {
     const lock = createOwnerLock({ fs: { open, readFile, stat: lstat, rename, rm, unlink, link }, path: join(relayRoot, `${key}.lock`), now: () => new Date().toISOString(), hostname: hostname(), pid: process.pid, isLocalProcessAlive })

@@ -19,7 +19,10 @@ Phase 7 knowledge work, and zero live retrieval.
   remediation below, recapture Stage 4, commit the complete frozen corpus, and
   obtain a new `INPUT-LOCK-APPROVAL`. No measured trial or live retrieval was
   started after the loss.
-- Awaiting gate: `DURABLE-STORAGE-PLAN-APPROVAL`.
+- Durable-storage gate: **approved** by the user with
+  `DURABLE-STORAGE-PLAN-APPROVAL + RECAPTURE-AUTHORIZATION`.
+- Current gate: implementation verification and replacement Stage 4 recapture;
+  stop after the candidate corpus/PR for a new `INPUT-LOCK-APPROVAL`.
 
 ## Branch + PR
 
@@ -75,6 +78,22 @@ cannot be restored. A new evidence capture and a new input approval are required
 - [x] Confirmed the main worktree and its gitignored `output/` directory still
   exist.
 - [x] Wrote the proposed durable-storage and tracked-corpus plan below.
+- [x] Implemented the primary-checkout output boundary, schema-v2 portable
+  corpus, case-preparation CLI, clean-checkout verifier, and QPO tracked-input
+  materializer using TDD.
+- [x] Updated repository artifact-location guidance and campaign operator docs.
+- [x] Changed Figma access priority to authenticated Codex in-app Browser,
+  authenticated external Chrome, then headed persistent Playwright.
+- [x] Recaptured all 66 ordered family outputs (3 cases × 2 lanes × 11
+  families), including parent receipts and output attestations.
+- [x] Published the 2,168-file tracked corpus and portable lock with tree digest
+  `634859814abf054ef094785e9d22fc6e887b9eb4fbbbdeebb99242a9da6ca284`.
+- [x] Verified all 18 frozen trial manifests through the production QPO input
+  materializer: `FROZEN_CORPUS_VALID`.
+- [x] Verified the portable campaign lock: `INPUTS_VALID`.
+- [x] Confirmed the production campaign root has no `trials/` directory.
+- [x] Added the committed review package under
+  `campaigns/golden-backtest-v1/review/`.
 
 ## Non-negotiable storage contract — user decision 2026-08-11
 
@@ -197,9 +216,11 @@ as `INPUTS_VALID`; no plan or measured trial exists.
    lock/receipt/ledger/docs as one candidate commit. Make no corpus or lock change
    after this commit.
 6. Clone/check out that exact candidate commit into a new temporary directory.
-   Require an empty `git status --porcelain`, assert the main output root and all
-   other `output/` trees are absent, then run input-only verification with live
-   tripwires armed. It must report `INPUTS_VALID` with zero live retrieval.
+   Require an empty `git status --porcelain`, assert the campaign runtime
+   coordinate `output/plan-quality/golden-backtest-v1/` is absent, then run
+   input-only verification with live tripwires armed. Repository-tracked
+   historical `output/verification/` fixtures are not campaign runtime state.
+   Verification must report `INPUTS_VALID` with zero live retrieval.
 7. Write the verification receipt outside the candidate checkout, binding the
    exact commit and corpus tree digest, and stop at a new
    `INPUT-LOCK-APPROVAL`. The approval must name the same commit and digest.
@@ -221,10 +242,12 @@ Only after the new input lock is approved:
 
 ## Remaining (ordered)
 
-- [ ] Obtain `DURABLE-STORAGE-PLAN-APPROVAL`.
-- [ ] Implement and verify R1–R2 on the Stage 5 branch using TDD.
-- [ ] Obtain separate authorization to start R3 live recapture.
-- [ ] Recapture, publish, review, and commit the complete frozen corpus.
+- [x] Obtain `DURABLE-STORAGE-PLAN-APPROVAL`.
+- [x] Obtain `RECAPTURE-AUTHORIZATION` for all three cases, both lanes, and all
+  eleven ordered evidence families.
+- [x] Complete and verify R1–R2 on the Stage 5 branch using TDD.
+- [x] Recapture, publish, and review the complete frozen corpus.
+- [ ] Commit the candidate and pass exact-commit clean-checkout replay.
 - [ ] Obtain the replacement `INPUT-LOCK-APPROVAL`.
 - [ ] Run R4's single BCVE-6124 canary and stop at `CANARY-ACCEPTANCE`.
 
@@ -247,7 +270,7 @@ Only after the new input lock is approved:
 | E1 | Output path dossier | Every mutable path begins with the main worktree output root; none begins with `.codex/worktrees`. | Updated Stage 5 handoff and focused test output. |
 | E2 | Portable input ledger | Paths are repository-relative, digests/sizes match, no machine username or disposable worktree identifier appears. | Committed `inputs.lock.json` and input digest ledger. |
 | E3 | Frozen corpus contents | Complete evidence and provenance are present; secrets and evaluator answer sets are absent. | Tracked `frozen-inputs/` tree and redaction report. |
-| E4 | Immutable-commit replay | Input verification succeeds from a clean checkout of the exact candidate commit after all runtime output is absent. | Commit-and-tree-bound verification receipt. |
+| E4 | Immutable-commit replay | Input verification succeeds from a clean checkout of the exact candidate commit while the campaign runtime coordinate is absent. | Commit-and-tree-bound verification receipt. |
 
 ## Archive-cleanup prevention
 
@@ -312,19 +335,21 @@ provider latency and the number of QPO review/refactor rounds dominate them.
 
 ## Awaiting human confirmation
 
-- `DURABLE-STORAGE-PLAN-APPROVAL`: approve R1–R2 before implementation.
-- After implementation and recapture: a new `INPUT-LOCK-APPROVAL` is mandatory.
+- Durable storage and recapture were authorized with
+  `DURABLE-STORAGE-PLAN-APPROVAL + RECAPTURE-AUTHORIZATION`.
+- After the candidate PR and clean-checkout receipt: a new
+  `INPUT-LOCK-APPROVAL` is mandatory and must name the candidate commit plus
+  corpus tree digest.
 - After the canary: `CANARY-ACCEPTANCE` is mandatory.
 
 ## Next command to run
 
-Read this handoff and the Stage 5 verification tables before acting. The first
-implementation session should do R1 and R2 only, test-first, and stop after the
-durable code/documentation gates. It must not start live recapture or the Stage 5
-trial in the same session unless the user separately authorizes those stages.
+Review the candidate PR and committed evidence package. If acceptable, provide
+`INPUT-LOCK-APPROVAL` naming the exact candidate commit and corpus tree digest.
+Do not start the Stage 5 canary before that approval.
 
-Suggested first read-only command:
+Suggested read-only verification:
 
 ```sh
-git status --short --branch && git worktree list --porcelain
+npm run eval:plan-quality -- verify --campaign golden-backtest-v1 --inputs-only
 ```

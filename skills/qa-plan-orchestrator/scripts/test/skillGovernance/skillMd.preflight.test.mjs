@@ -21,13 +21,16 @@ describe('qa-plan-orchestrator SKILL.md – Pre-flight section', () => {
     expect(content).toMatch(/^## Pre-flight/m)
   })
 
-  it('references playwright-cli as the tier-2 browser method', () => {
+  it('references playwright-cli as the tier-3 browser method', () => {
     expect(content).toContain('playwright-cli')
   })
 
-  // ADR 0026: both tiers must be documented — the reuse-the-operator's-Chrome path and
-  // the open-a-browser-and-log-in-by-hand fallback.
-  it('documents tier 1 (reuse the operator Chrome via the claude-in-chrome MCP)', () => {
+  // ADR 0026: the in-app browser is first, then Chrome reuse, then manual login.
+  it('documents tier 1 as the authorization-retaining Codex in-app browser', () => {
+    expect(content).toContain('integrated in-app')
+  })
+
+  it('documents tier 2 (reuse the operator Chrome via the claude-in-chrome MCP)', () => {
     expect(content).toContain('claude-in-chrome')
   })
 

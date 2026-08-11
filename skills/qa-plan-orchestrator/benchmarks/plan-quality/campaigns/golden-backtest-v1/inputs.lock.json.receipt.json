@@ -1,0 +1,10 @@
+{
+  "schema_version": 2,
+  "issuer": "plan-quality-node-lock",
+  "campaign": "golden-backtest-v1",
+  "path": "skills/qa-plan-orchestrator/benchmarks/plan-quality/campaigns/golden-backtest-v1/inputs.lock.json",
+  "digest": "387f7d0957ab8149a9f6b46edec348385ec0e751a760c50730166f2d92f55547",
+  "corpus_tree_digest": "634859814abf054ef094785e9d22fc6e887b9eb4fbbbdeebb99242a9da6ca284",
+  "status": "issued",
+  "no_replace": true
+}

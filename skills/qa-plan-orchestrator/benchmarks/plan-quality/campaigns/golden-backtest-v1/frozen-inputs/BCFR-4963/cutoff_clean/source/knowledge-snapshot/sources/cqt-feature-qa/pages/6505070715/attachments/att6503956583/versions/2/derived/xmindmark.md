@@ -1,0 +1,204 @@
+DDA+Dynamic+Load Page on Demand
+- Note
+    - Design
+- E2E [F]
+    - Create a dashboard with multiple page in one chapter, load page on demand
+        - Add a filter to the filter panel and set as dynamic on
+            - Run the dashboard in consumption mode
+                - Verify the data is correct
+                - only current page is calculated
+- ACC
+    - load page on demand enabled
+        - Incremental Render enabled
+    - Filter type
+        - Set as dynamic on
+        - UC
+        - Element Parameter
+        - CGB
+            - should no impact
+    - Dataset type
+        - DDA dummy dataset
+        - In-memory + DDA
+        - DDA DI cube
+    - Filter Location
+        - Filter panel
+        - ICS
+            - panel
+                - invisible panel
+                - current panel
+            - Page
+                - invisible page
+                - current page
+                - Parameter selector
+            - Panel Stack
+                - normal Panel stack
+                - Info windows
+                - selector panel
+    - Filter style
+        - Search box
+        - Check box
+        - Calender
+            - cannot set the dynamic, but can be targeted by dynamic filter
+    - Filter Design
+        - UC Target UC
+            - all filters are set as dynamic on
+                - has no circular dependencies
+                - has circular dependencies
+            - Parity filters are set as dynamic on
+                - parent filter set as dynamic on
+                - child filter set as dynamic on
+        - UC Target CGB
+            - all filters are set as dynamic on
+            - Parity filters are set as dynamic on
+                - UC is dynamic on
+                    - CGB is unset
+                    - CGB is chosen
+                - UC is chosen
+                    - CGB is dynamic on
+        - CGB Target UC
+            - all filters are set as dynamic on
+            - Parity filters are set as dynamic on
+                - CGB is dynamic on
+                    - UC is chosen
+                - CGB is chosen
+                    - UB is dynamic
+                - CGB is unset, UC is dynamic
+                    - known limitation
+        - UC Target element parameter
+            - all filters are set as dynamic on
+            - Parity filters are set as dynamic on
+                - UC is dynamic
+                    - element parameter is chosen
+                - element parameter is dynamic
+                    - UC is chosen
+        - CGB Target element parameter
+            - all filters are set as dynamic on
+            - Parity filters are set as dynamic on
+                - CGB is dynamic
+                    - element parameter is chosen
+                - element parameter is dynamic
+                    - CGB is chosen
+                - CGB is unset, element parameter is dynamic
+                    - known limitation
+    - Dashboard Design
+        - UC
+            - Filter panel
+                - multiple pages in one chapter
+                - load page on demand
+            - ICS
+                - targets across the panels
+                - load page/load chatper/load all
+        - parameter
+            - filter panel & ICS
+            - used viz across multiple page/chapers
+                - interact with load page/load chapter/load all
+        - Target
+            - AG grid
+            - Normal Grid
+            - Viz
+                - choose one type to test
+            - Text field
+    - Manipulations
+        - Manipulation on Filter
+            - dynamic on -> chosen
+            - chosen -> dynamic on
+            - include->exclude
+            - Add Filter in consumption mode
+            - clear all
+        - Initial Run
+        - Switch page
+        - Switch panel
+        - Re-prompt
+- FUN
+    - Complicated Filter Target Filter
+        - A->B->C
+            - A,B,C all target the same grids
+            - only C target the grid
+        - A->B, A->C
+            - B,C target the same grid
+            - B,C Target the different grid
+        - A->C, B->C
+            - A,B,C all target the same grids
+            - only C target the grid
+        - A->B, A->C, B->C
+            - A,B,C all target the same grids
+            - only C target the grid
+        - A->B, A->C, B->D, C->D
+            - A,B,C,D all target the same grids
+            - only D target the grid
+        - A->A
+            - one in FP, one is ICS
+        - all dynamic is low risk, partial dynamic is high risk
+    - Global Filter
+        - dossier-level filter
+        - global ICS
+        - follow on demand setting
+    - Filter context menu
+        - Sort
+            - interact with dynamic
+        - include/exclude
+        - Limit Element source
+        - Select Target
+            - Update targets automatically
+    - object type
+        - normal attribute
+            - data type
+                - number/string
+                - date
+                    - When the filter is calendar, cannot set dynamic on, but can be targeted by a dynamic default filter
+            - attribute set the document-linking
+        - DA
+        - NDE
+        - old DE
+        - Element Parameter
+            - normal attribute
+                - data type
+                    - number
+                    - date
+                    - string
+            - DA
+    - Contextual linking
+        - pass the dynamic filter selections
+    - Export
+        - PDF
+        - CSV
+        - Excel
+        - load page on demand
+            - export outside
+            - open the dashboard, export the page which is not viewed
+        - load panel on demand
+            - export current panel
+            - export invisible panel
+    - undo/redo
+- Platform certification
+    - Clients
+        - Library consumption mode [S]
+        - Only Consumption mode
+            - authoring mode should no be impacted
+        - Library Authoring
+        - BI Web
+        - Windows Workstation
+        [S] component need cover it as well
+    - Browser
+        - Edge
+        - Chrome
+        - Safari
+    - Embedding
+        - Native
+        - iFrame
+    - Mobile app
+        - iOS Library App
+            - out of scope
+        - Android Library APP
+            - initial run
+- Upgrade and Compatibility
+    - only consumption mode
+    - new android app + old library server
+- Performance
+    - One chapter contains multiple page, dynamic filter on the filter panel, set load page on demand
+    - compare the performance with or without this feature
+    - test together with incremental rendering feature
+- Stability
+    - component level could cover it
+- SIM/Accessibility/i18n/security
+    - NA

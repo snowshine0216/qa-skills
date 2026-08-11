@@ -24,7 +24,7 @@ const materializeFixtureInputs = async ({ outputRoot, identity, receipt }) => {
   const approvedBytes = Buffer.from(canonical(approved)); await writeNoReplaceOrReuse(approvedPath, approvedBytes); const approvedDigest = sha(approvedBytes)
   const syncFile = async path => { const handle = await open(path, 'r'); try { await handle.sync() } finally { await handle.close() } }
   const publisher = createImmutablePublisher({ fs: { readFile, writeFile, mkdir, link, unlink, syncFile, syncDirectory: syncFile }, hashBytes: sha, canonicalJson: canonical })
-  const materializer = createInputMaterializer({ fs: { readFile, writeFile, mkdir, readdir, lstat, realpath }, publisher, hashBytes: sha })
+  const materializer = createInputMaterializer({ fs: { readFile, writeFile, mkdir, readdir, lstat, realpath }, publisher, hashBytes: sha, allowLegacyFixture: true })
   const result = await materializer.materialize({ approvedInputs: { lockPath, lockDigest, lane: { manifest_path: approvedPath, manifest_digest: approvedDigest } }, identity, attemptRoot: attemptRoot(outputRoot, identity) })
   return { approved_manifest_digest: result.approvedManifestDigest, manifest: { identity, path: result.manifestPath, digest: result.manifestDigest }, receipt: { identity, path: result.receiptPath, digest: result.receiptDigest }, snapshot_root: result.snapshotRoot, ...result,
     lane: { manifest_path: result.manifestPath, manifest_digest: result.manifestDigest, approved_manifest_path: approvedPath, approved_manifest_digest: approvedDigest, materialization_receipt_path: result.receiptPath, materialization_receipt_digest: result.receiptDigest } }

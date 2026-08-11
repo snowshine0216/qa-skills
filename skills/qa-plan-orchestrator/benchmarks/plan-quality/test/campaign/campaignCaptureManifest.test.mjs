@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildCampaignCaptureManifest, buildCampaignCaptureRequest, CAPTURE_FAMILIES } from '../../../../scripts/lib/frozenEvidence/campaignCapture.mjs'
+import { buildCampaignCaptureManifest, buildCampaignCapturePreparation, buildCampaignCaptureRequest, CAPTURE_FAMILIES, captureManifestPath, capturePreparationPath } from '../../../../scripts/lib/frozenEvidence/campaignCapture.mjs'
 
 const config = Object.freeze({
   id: 'fixture-campaign', cases: ['BCVE-6124'], lanes: ['design_shadow'],
@@ -10,6 +10,23 @@ const config = Object.freeze({
 })
 
 describe('campaign capture relay manifest', () => {
+  it('isolates case-scoped relay and preparation paths while retaining campaign-wide defaults', async () => {
+    const outputRoot = '/tmp/capture-contract'
+    const caseId = 'BCVE-6124'
+    const manifestPath = captureManifestPath(outputRoot, caseId)
+    const preparationPath = capturePreparationPath(outputRoot, caseId)
+    const preparation = buildCampaignCapturePreparation({ config, outputRoot, manifestPath, preparationPath })
+    const request = buildCampaignCaptureRequest({ config, outputRoot, caseId, lane: 'design_shadow', family: 'jira_catalog', preparation, manifestPath, preparationPath })
+    const manifest = await buildCampaignCaptureManifest({ config, outputRoot, preparation, manifestPath, preparationPath })
+
+    expect(request.openclaw.args.manifest_path).toBe('/tmp/capture-contract/preparation/cases/BCVE-6124/capture-manifest.json')
+    expect(request.openclaw.args.relay_contract.preparation_path).toBe('/tmp/capture-contract/preparation/cases/BCVE-6124/capture-contract.json')
+    expect(request.openclaw.args.worker_command).toContain(`--manifest ${manifestPath}`)
+    expect(manifest.requests[0].openclaw.args.manifest_path).toBe(manifestPath)
+    expect(captureManifestPath(outputRoot)).toBe('/tmp/capture-contract/preparation/capture-manifest.json')
+    expect(capturePreparationPath(outputRoot)).toBe('/tmp/capture-contract/preparation/capture-contract.json')
+  })
+
   it('gives every ordered family a complete executable, parent-attested worker contract', async () => {
     const outputRoot = '/tmp/capture-contract'
     const manifest = await buildCampaignCaptureManifest({ config, outputRoot })
