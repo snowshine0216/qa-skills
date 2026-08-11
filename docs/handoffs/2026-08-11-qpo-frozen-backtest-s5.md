@@ -1,5 +1,10 @@
 # Handoff — QPO frozen backtest Stage 5
 
+> **SUPERSEDED — DO NOT RESUME STAGE 2.** The current handoff is
+> `docs/handoffs/2026-08-11-qpo-golden-v1-unified-replan.md`. The operator
+> withdrew `golden-backtest-v2` and directed a minimal `golden-backtest-v1`
+> rerun with the two old lanes retired.
+
 ## Goal
 
 Reset the BCVE-6124 backtest to one canonical frozen-evidence lane and one
