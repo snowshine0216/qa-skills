@@ -5,9 +5,10 @@
 // every individual postValidatePhaseN test green while silently validating
 // the wrong phase's draft).
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { mkdtempSync, writeFileSync, rmSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { frozenRuntimeDigest } from '../../lib/frozenEvidence/runtime.mjs'
 
 vi.mock('../../lib/postValidate/postValidatePhase1.mjs', () => ({ postValidatePhase1: vi.fn().mockResolvedValue(undefined) }))
 vi.mock('../../lib/postValidate/postValidatePhase3.mjs', () => ({ postValidatePhase3: vi.fn().mockResolvedValue(undefined) }))
@@ -108,6 +109,28 @@ describe('runPostValidation — routes each phaseId to exactly its own postValid
     try {
       await expect(runPostValidation(FEATURE_ID, runDir, 'phase99_bogus', 0))
         .rejects.toThrow('Unsupported post phase: phase99_bogus')
+    } finally { rmSync(runDir, { recursive: true, force: true }) }
+  })
+
+  it('fails closed on a frozen supplemental gap before phase validation runs', async () => {
+    const runDir = makeFixture()
+    try {
+      mkdirSync(join(runDir, 'context'))
+      const runtime = {
+        manifestPath: '/locked/manifest.json', manifestDigest: 'a'.repeat(64), featureId: FEATURE_ID,
+        lane: 'cutoff_clean', trial: 1, asOf: '2026-08-01T00:00:00.000Z', families: {},
+      }
+      const binding = {
+        manifest_path: runtime.manifestPath, manifest_digest: runtime.manifestDigest,
+        runtime_digest: frozenRuntimeDigest(runtime), lane: runtime.lane, trial: runtime.trial,
+      }
+      const task = JSON.parse(readFileSync(join(runDir, 'task.json'), 'utf8'))
+      writeFileSync(join(runDir, 'task.json'), JSON.stringify({ ...task, frozen_evidence: binding }))
+      writeFileSync(join(runDir, 'run.json'), JSON.stringify({ frozen_evidence: binding }))
+      writeFileSync(join(runDir, 'context', 'frozen_evidence_runtime.json'), JSON.stringify(runtime))
+      writeFileSync(join(runDir, 'context', 'frozen_evidence_gap_phase4a.json'), JSON.stringify({ requested_topics: ['topic'] }))
+      await expect(runPostValidation(FEATURE_ID, runDir, 'phase4a', 0)).rejects.toThrow('FROZEN_EVIDENCE_GAP')
+      expect(postValidatePhase4a).not.toHaveBeenCalled()
     } finally { rmSync(runDir, { recursive: true, force: true }) }
   })
 })

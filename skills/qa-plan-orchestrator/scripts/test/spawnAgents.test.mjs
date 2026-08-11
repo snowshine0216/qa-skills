@@ -1,10 +1,11 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+import { createHash } from 'node:crypto'
 
 // Unit-test the buildOrchManifest shape via the exported runSingleAgent. We test
 // the manifest JSON structure directly since buildOrchManifest is private, and
 // reach it by catching the OrchestratorSpawnSignal every dispatch throws.
 
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { runSingleAgent, runSourceFamilyAgents, OrchestratorSpawnSignal } from '../lib/spawnAgents.mjs'
@@ -305,6 +306,23 @@ describe('runSingleAgent — orchestrator mode', () => {
     expect(manifest.requests[0].openclaw.args.label).toBe('my-agent')
     expect(manifest.requests[0].openclaw.args.output_file).toBe(outputFile)
     expect(manifest.requests[0].openclaw.args.dispatch_receipt_path).toBe(`${outputFile}.dispatch-receipt.json`)
+  })
+
+  it('records a canonical QPO relay manifest with its current digest before pausing', async () => {
+    const outputFile = join(tmpDir, 'relay.md')
+    const relayIdentity = { campaign: 'golden-backtest-v1', case_id: 'BCVE-6124', lane: 'cutoff_clean', trial: 1, attempt: 1 }
+    await writeFile(join(tmpDir, 'cost_events.jsonl'), `${JSON.stringify({ kind: 'start', stage: 'phase4a', attempt: 1, timestamp: '2026-08-09T00:00:00.000Z', lifecycle: 'open' })}\n`)
+    let signal
+    try {
+      await runSingleAgent('relay-child', 'relay task', outputFile, { phaseId: 'phase4a', runDir: tmpDir, agentName: 'qa-coverage-mapper', relayIdentity })
+    } catch (error) { signal = error }
+    expect(signal).toBeInstanceOf(OrchestratorSpawnSignal)
+    const bytes = await readFile(signal.manifestPath)
+    const manifest = JSON.parse(String(bytes))
+    const trace = (await readFile(join(tmpDir, 'trace.jsonl'), 'utf8')).trim().split('\n').map(JSON.parse)
+
+    expect(manifest).toMatchObject({ qpo_run_dir: await realpath(tmpDir), status: 'pending', identity: relayIdentity })
+    expect(trace).toContainEqual(expect.objectContaining({ kind: 'llm', lifecycle: 'dispatched', manifest_path: signal.manifestPath, manifest_digest: createHash('sha256').update(bytes).digest('hex') }))
   })
 
   it('reuses an existing single-agent output and does not emit a manifest', async () => {

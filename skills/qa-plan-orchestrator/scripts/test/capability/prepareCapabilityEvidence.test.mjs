@@ -48,6 +48,75 @@ describe('prepareCapabilityEvidence', () => {
       pendingReview: null,
     })
   })
+
+  it('uses a frozen provider for required capability evidence without reading live configuration', async () => {
+    const decisionContext = {
+      decision: { feature_type: 'parity-port', capability_applicability: 'required', legacy_reference: 'Sort' },
+      mapEntry: null, capabilitySlug: 'sort', capabilityMatrixPaths: [],
+    }
+    const result = await prepareCapabilityEvidence({
+      decisionContext, runDir: '/trial', featureId: 'TEST-X',
+      env: new Proxy({}, { get: () => { throw new Error('LIVE_ENV_TOUCHED') } }),
+      readRuntime: async () => ({ families: { capability: { status: 'frozen', files: [{ target_path: 'context/capability.md' }] } } }),
+      frozenProvider: async () => ({ capabilityMatrixPaths: ['/trial/context/capability.md'] }),
+    })
+    expect(result.capabilityMatrixPaths).toEqual(['/trial/context/capability.md'])
+  })
+
+  it('passes only native capability Markdown artifacts to the frozen Phase 2.5 consumer', async () => {
+    const decisionContext = {
+      decision: { feature_type: 'parity-port', capability_applicability: 'required', legacy_reference: 'Workstation' },
+      mapEntry: null, capabilitySlug: 'workstation', capabilityMatrixPaths: [],
+    }
+    const result = await prepareCapabilityEvidence({
+      decisionContext, runDir: '/trial', featureId: 'BCED-5432', env: {},
+      readRuntime: async () => ({ families: { capability: { status: 'frozen', files: [
+        { target_path: 'context/capability.json' },
+        { target_path: 'context/capability_matrix_workstation_BCED-5432.md' },
+      ] } } }),
+    })
+    expect(result.capabilityMatrixPaths).toEqual(['/trial/context/capability_matrix_workstation_BCED-5432.md'])
+  })
+
+  it('fails closed when a required frozen capability selection is absent', async () => {
+    await expect(prepareCapabilityEvidence({
+      decisionContext: {
+        decision: { feature_type: 'parity-port', capability_applicability: 'required', legacy_reference: 'Sort' },
+        mapEntry: null, capabilitySlug: 'sort', capabilityMatrixPaths: [],
+      }, runDir: '/trial', featureId: 'TEST-X', env: {},
+      readRuntime: async () => ({ families: { capability: { status: 'not_applicable', reason: 'missing' } } }),
+    })).rejects.toThrow('FROZEN_EVIDENCE_GAP')
+  })
+
+  it('fails closed on a malformed truthy frozen capability provider result', async () => {
+    await expect(prepareCapabilityEvidence({
+      decisionContext: {
+        decision: { feature_type: 'parity-port', capability_applicability: 'required', legacy_reference: 'Sort' },
+        mapEntry: null, capabilitySlug: 'sort', capabilityMatrixPaths: [],
+      }, runDir: '/trial', featureId: 'TEST-X', env: {},
+      readRuntime: async () => ({ families: { capability: { status: 'frozen', files: [{ target_path: 'context/capability.md' }] } } }),
+      frozenProvider: async () => ({}),
+    })).rejects.toThrow('FROZEN_EVIDENCE_GAP')
+  })
+
+  it('does not resolve live capability dependencies when persisted frozen provenance has lost its runtime marker', async () => {
+    const runDir = tempDir('capability-frozen-runtime-gap-')
+    mkdirSync(join(runDir, 'context'), { recursive: true })
+    const binding = {
+      manifest_path: '/locked/manifest.json', manifest_digest: 'a'.repeat(64), lane: 'cutoff_clean', trial: 1,
+      runtime_digest: 'c'.repeat(64),
+    }
+    writeFileSync(join(runDir, 'task.json'), JSON.stringify({ feature_id: 'TEST-X', frozen_evidence: binding }))
+    writeFileSync(join(runDir, 'run.json'), JSON.stringify({ frozen_evidence: binding }))
+    const liveEnv = new Proxy({}, { get: () => { throw new Error('LIVE_ENV_TOUCHED') } })
+
+    await expect(prepareCapabilityEvidence({
+      decisionContext: {
+        decision: { feature_type: 'parity-port', capability_applicability: 'required', legacy_reference: 'Sort' },
+        mapEntry: null, capabilitySlug: 'sort', capabilityMatrixPaths: [],
+      }, runDir, featureId: 'TEST-X', env: liveEnv,
+    })).rejects.toThrow(/FROZEN_EVIDENCE_(BINDING_INTEGRITY|GAP)/)
+  })
 })
 
 describe('dispatchCapabilityDraftResolver', () => {

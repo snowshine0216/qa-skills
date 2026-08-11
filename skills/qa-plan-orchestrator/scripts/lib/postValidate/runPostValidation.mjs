@@ -11,8 +11,12 @@ import { postValidatePhase4c } from './postValidatePhase4c.mjs'
 import { postValidatePhase5a } from './postValidatePhase5a.mjs'
 import { postValidatePhase5b } from './postValidatePhase5b.mjs'
 import { postValidatePhase6 } from './postValidatePhase6.mjs'
+import { readFrozenRuntime } from '../frozenEvidence/runtime.mjs'
+import { assertFrozenPostValidationGate } from '../frozenEvidence/frozenGapGate.mjs'
 
 export async function runPostValidation(featureId, runDir, phaseId, phaseDurationMs = 0) {
+  const runtime = await readFrozenRuntime({ runDir })
+  await assertFrozenPostValidationGate({ runDir, phaseId, runtime })
   const state = await loadState(featureId, runDir)
   if (phaseId === 'phase1') {
     await postValidatePhase1(state)

@@ -1,6 +1,4 @@
 // Phase-spawn dispatcher — moved out of runPhase.mjs (batch-8, spawn/CLI seam).
-// repairPoisonedCacheOnError preserves OrchestratorSpawnSignal / max-attempts
-// bypass invariants (see runPhase.test.mjs characterization).
 import { loadState, saveState } from '../workflowState/runStateIO.mjs'
 import { isPhasePast } from '../workflowState/phaseOrder.mjs'
 import { nowCompactTimestamp } from '../workflowState/workflowStateDefaults.mjs'
@@ -17,6 +15,8 @@ import { preparePhase3Artifacts, isPhase3ResumeAfterDispatch } from '../postVali
 import { resolvePreviousDraftPath, seedOutputDraftCopy } from '../draftPaths/draftPathResolver.mjs'
 import { emitGestureLintArtifact } from './gestureLintArtifact.mjs'
 import { spawnPhase1Agents } from './spawnPhase1.mjs'
+import { finalizeFrozenPhase1 } from './spawnPhase1.mjs'
+import { readFrozenRuntime } from '../frozenEvidence/runtime.mjs'
 import { spawnPhase4aShards } from './spawnPhase4a.mjs'
 import { spawnPhase4cAgents } from './spawnPhase4c.mjs'
 import { OrchestratorMaxAttemptsError, resolveMaxAttemptsCeiling, isCachedOutputResume } from './maxAttemptsGuardrail.mjs'
@@ -117,8 +117,10 @@ async function prepareSpawnPhaseEntry(featureId, runDir, phaseId) {
 // runSpawnPhase. Split out to clear the 50-line function limit.
 async function dispatchSpawnPhase(featureId, runDir, phaseId, { state, attemptsKey, ceiling, cachedResume }) {
   let phaseDurationMs = 0
+  const frozenRuntime = await readFrozenRuntime({ runDir })
   if (phaseId === 'phase1') {
-    await spawnPhase1Agents(featureId, runDir, state)
+    if (frozenRuntime) await finalizeFrozenPhase1(featureId, runDir, state, frozenRuntime)
+    else await spawnPhase1Agents(featureId, runDir, state)
   } else if (phaseId === 'phase4a' && isExhaustiveMode(state.task)) {
     await repairPoisonedCacheOnError(() => spawnPhase4aShards(featureId, runDir, state), { phaseId, featureId, runDir, state, attemptsKey, ceiling, cachedResume })
   } else if (phaseId === 'phase4c') {

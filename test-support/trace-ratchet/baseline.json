@@ -55,6 +55,10 @@
       "count": 1
     },
     {
+      "path": "skills/qa-plan-orchestrator/scripts/lib/frozenEvidence/phaseAdapters.mjs",
+      "count": 1
+    },
+    {
       "path": "skills/qa-plan-orchestrator/scripts/lib/postValidate/validationTrace.mjs",
       "count": 1
     },

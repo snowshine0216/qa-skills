@@ -95,13 +95,13 @@ describe('handleWikiInjectionResult — the skip branch', () => {
     expect(persisted.wiki_compiled_article_path).toBe('operational/lessons-BCIN-8194.md')
   })
 
-  it('leaves the compiled branch untouched — it records no skip step', async () => {
+  it('records the compiled branch as terminal hook evidence', async () => {
     await handleWikiInjectionResult(
       { compiled: true, articlePath: 'operational/x.md' },
       { featureId: 'BCIN-8194', runDir },
     )
 
     expect(logs.join('\n')).toContain('Knowledge compiled')
-    expect(traceStep() ?? null).toBeNull()
+    expect(traceStep()).toMatchObject({ name: WIKI_INJECTION_STEP, status: 'ok', reason: 'compiled' })
   })
 })

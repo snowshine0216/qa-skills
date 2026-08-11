@@ -1,13 +1,12 @@
 {
-  "schema_version": 2,
+  "schema_version": 3,
   "suite": "plan-quality",
   "review_status": "preliminary",
   "generated_at": "2026-08-07T09:00:00.000Z",
   "defaults": {
     "generator_trials_required": 3,
     "semantic_judge_runs_required": 2,
-    "primary_lane": "cutoff_clean",
-    "diagnostic_lane": "figma_shadow",
+    "diagnostic_lane": "design_shadow",
     "exact_checks": [
       "feature_identity",
       "input_digests",
@@ -53,35 +52,6 @@
         "analysis_fixture_path": "skills/qa-plan-orchestrator/benchmarks/plan-quality/fixtures/analysis/BCVE-6124.json",
         "analysis_fixture_sha256": "7da5271f9abd1de137207d9b327fd026b5de75e74cbef95fdfa55054f0f58651",
         "status": "complete"
-      },
-      "generation": {
-        "primary": { "lane": "cutoff_clean", "status": "not_run", "trials": [] },
-        "shadow": { "lane": "figma_shadow", "status": "not_run", "trials": [] }
-      },
-      "figma_evidence": {
-        "status": "not_captured_optional",
-        "source_run_id": null,
-        "captured_at": null,
-        "provenance_fixture_path": null,
-        "provenance_fixture_sha256": null,
-        "metadata_sha256": null,
-        "frame_manifest_sha256": null,
-        "frame_sha256": []
-      },
-      "semantic_judges": {
-        "generated_vs_golden": { "runs": [
-          { "run_id": "run-1", "archive_path": "skills/qa-plan-orchestrator/benchmarks/plan-quality/results/BCVE-6124/cutoff_clean/generated-vs-golden/run-1", "status": "not_run", "output_sha256": null },
-          { "run_id": "run-2", "archive_path": "skills/qa-plan-orchestrator/benchmarks/plan-quality/results/BCVE-6124/cutoff_clean/generated-vs-golden/run-2", "status": "not_run", "output_sha256": null }
-        ] },
-        "generated_vs_defects": { "runs": [
-          { "run_id": "run-1", "archive_path": "skills/qa-plan-orchestrator/benchmarks/plan-quality/results/BCVE-6124/cutoff_clean/generated-vs-defects/run-1", "status": "not_run", "output_sha256": null },
-          { "run_id": "run-2", "archive_path": "skills/qa-plan-orchestrator/benchmarks/plan-quality/results/BCVE-6124/cutoff_clean/generated-vs-defects/run-2", "status": "not_run", "output_sha256": null }
-        ] }
-      },
-      "evaluation": {
-        "primary_status": "invalid_cutoff_tree",
-        "shadow_status": "not_evaluated_missing_optional_figma",
-        "scored": false
       }
     },
     {
@@ -112,94 +82,6 @@
         "analysis_fixture_path": "skills/qa-plan-orchestrator/benchmarks/plan-quality/fixtures/analysis/BCFR-4963.json",
         "analysis_fixture_sha256": "4045be3e8a9a2e24b7ab15afe311f979cd3f91547d1435558f93e55f0c787c41",
         "status": "complete"
-      },
-      "generation": {
-        "primary": { "lane": "cutoff_clean", "status": "not_run", "trials": [] },
-        "shadow": { "lane": "figma_shadow", "status": "not_run", "trials": [] }
-      },
-      "figma_evidence": {
-        "status": "not_captured_optional",
-        "source_run_id": null,
-        "captured_at": null,
-        "provenance_fixture_path": null,
-        "provenance_fixture_sha256": null,
-        "metadata_sha256": null,
-        "frame_manifest_sha256": null,
-        "frame_sha256": []
-      },
-      "semantic_judges": {
-        "generated_vs_golden": { "runs": [
-          { "run_id": "run-1", "archive_path": "skills/qa-plan-orchestrator/benchmarks/plan-quality/results/BCFR-4963/cutoff_clean/generated-vs-golden/run-1", "status": "not_run", "output_sha256": null },
-          { "run_id": "run-2", "archive_path": "skills/qa-plan-orchestrator/benchmarks/plan-quality/results/BCFR-4963/cutoff_clean/generated-vs-golden/run-2", "status": "not_run", "output_sha256": null }
-        ] },
-        "generated_vs_defects": { "runs": [
-          { "run_id": "run-1", "archive_path": "skills/qa-plan-orchestrator/benchmarks/plan-quality/results/BCFR-4963/cutoff_clean/generated-vs-defects/run-1", "status": "not_run", "output_sha256": null },
-          { "run_id": "run-2", "archive_path": "skills/qa-plan-orchestrator/benchmarks/plan-quality/results/BCFR-4963/cutoff_clean/generated-vs-defects/run-2", "status": "not_run", "output_sha256": null }
-        ] }
-      },
-      "evaluation": {
-        "primary_status": "invalid_cutoff_tree",
-        "shadow_status": "not_evaluated_missing_optional_figma",
-        "scored": false
-      }
-    },
-    {
-      "case_id": "BCVE-6862",
-      "review_status": "preliminary",
-      "cutoff": {
-        "policy": "one-millisecond-before-first-internal-defect",
-        "first_internal_issue": "BCVE-9063",
-        "first_internal_issue_created": "2026-06-26T01:32:00.601-0400",
-        "first_internal_issue_created_utc": "2026-06-26T05:32:00.601Z",
-        "as_of": "2026-06-26T05:32:00.600Z",
-        "probe_status": "ok",
-        "probe_failure": null,
-        "evidence_path": "skills/qa-plan-orchestrator/benchmarks/plan-quality/fixtures/cutoff-evidence.json",
-        "evidence_sha256": "d676a8a56b56100296b87394719986bffdc3d43f7ff73a98815d29453c45ebd8",
-        "source_jira_raw_sha256": "d9f57608dcc92e1a1e24cc58e1fc356f9501132816e85d0fb3a0faa4d34b3303"
-      },
-      "golden": {
-        "bundle_path": "skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/candidates/BCVE-6862",
-        "reference_plan_sha256": "194003ba912948471dcf374cb800748f9fa4db2c2d498946f0e1610fefe4062c",
-        "source_manifest_sha256": "c9fb03b54c4ca0ddf511fc49d38063604ee2e93abd937817b7d1c670a5099838",
-        "coverage_obligations_sha256": "e1abde169ca5f7dd332c9f2671196f38d83d75a6575b2f98640839d7ecb7362a",
-        "status": "candidate"
-      },
-      "defects": {
-        "report_path": "skills/qa-plan-orchestrator/benchmarks/plan-quality/fixtures/defects/BCVE-6862_REPORT_FINAL.md",
-        "report_sha256": "6a810103c9c8f3e89cedf0a8a2be95a16d03462940565d8941f3794edd7dec56",
-        "analysis_fixture_path": "skills/qa-plan-orchestrator/benchmarks/plan-quality/fixtures/analysis/BCVE-6862.json",
-        "analysis_fixture_sha256": "857ed99d3afc4ed54b4748374c8a150918fc2fd22d21c0b79c269f195813f05c",
-        "status": "complete"
-      },
-      "generation": {
-        "primary": { "lane": "cutoff_clean", "status": "not_run", "trials": [] },
-        "shadow": { "lane": "figma_shadow", "status": "not_run", "trials": [] }
-      },
-      "figma_evidence": {
-        "status": "not_captured_optional",
-        "source_run_id": null,
-        "captured_at": null,
-        "provenance_fixture_path": null,
-        "provenance_fixture_sha256": null,
-        "metadata_sha256": null,
-        "frame_manifest_sha256": null,
-        "frame_sha256": []
-      },
-      "semantic_judges": {
-        "generated_vs_golden": { "runs": [
-          { "run_id": "run-1", "archive_path": "skills/qa-plan-orchestrator/benchmarks/plan-quality/results/BCVE-6862/cutoff_clean/generated-vs-golden/run-1", "status": "not_run", "output_sha256": null },
-          { "run_id": "run-2", "archive_path": "skills/qa-plan-orchestrator/benchmarks/plan-quality/results/BCVE-6862/cutoff_clean/generated-vs-golden/run-2", "status": "not_run", "output_sha256": null }
-        ] },
-        "generated_vs_defects": { "runs": [
-          { "run_id": "run-1", "archive_path": "skills/qa-plan-orchestrator/benchmarks/plan-quality/results/BCVE-6862/cutoff_clean/generated-vs-defects/run-1", "status": "not_run", "output_sha256": null },
-          { "run_id": "run-2", "archive_path": "skills/qa-plan-orchestrator/benchmarks/plan-quality/results/BCVE-6862/cutoff_clean/generated-vs-defects/run-2", "status": "not_run", "output_sha256": null }
-        ] }
-      },
-      "evaluation": {
-        "primary_status": "not_evaluated_missing_generation",
-        "shadow_status": "not_evaluated_missing_optional_figma",
-        "scored": false
       }
     },
     {
@@ -230,35 +112,6 @@
         "analysis_fixture_path": "skills/qa-plan-orchestrator/benchmarks/plan-quality/fixtures/analysis/BCED-5432.json",
         "analysis_fixture_sha256": "7966059509c762060c71652e355f4fac17656b37e12a8e389cfca2da7b37e9ed",
         "status": "complete"
-      },
-      "generation": {
-        "primary": { "lane": "cutoff_clean", "status": "not_run", "trials": [] },
-        "shadow": { "lane": "figma_shadow", "status": "not_run", "trials": [] }
-      },
-      "figma_evidence": {
-        "status": "not_captured_optional",
-        "source_run_id": null,
-        "captured_at": null,
-        "provenance_fixture_path": null,
-        "provenance_fixture_sha256": null,
-        "metadata_sha256": null,
-        "frame_manifest_sha256": null,
-        "frame_sha256": []
-      },
-      "semantic_judges": {
-        "generated_vs_golden": { "runs": [
-          { "run_id": "run-1", "archive_path": "skills/qa-plan-orchestrator/benchmarks/plan-quality/results/BCED-5432/cutoff_clean/generated-vs-golden/run-1", "status": "not_run", "output_sha256": null },
-          { "run_id": "run-2", "archive_path": "skills/qa-plan-orchestrator/benchmarks/plan-quality/results/BCED-5432/cutoff_clean/generated-vs-golden/run-2", "status": "not_run", "output_sha256": null }
-        ] },
-        "generated_vs_defects": { "runs": [
-          { "run_id": "run-1", "archive_path": "skills/qa-plan-orchestrator/benchmarks/plan-quality/results/BCED-5432/cutoff_clean/generated-vs-defects/run-1", "status": "not_run", "output_sha256": null },
-          { "run_id": "run-2", "archive_path": "skills/qa-plan-orchestrator/benchmarks/plan-quality/results/BCED-5432/cutoff_clean/generated-vs-defects/run-2", "status": "not_run", "output_sha256": null }
-        ] }
-      },
-      "evaluation": {
-        "primary_status": "invalid_cutoff_tree",
-        "shadow_status": "not_evaluated_missing_optional_figma",
-        "scored": false
       }
     }
   ]

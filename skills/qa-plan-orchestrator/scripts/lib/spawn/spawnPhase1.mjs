@@ -62,7 +62,7 @@ async function buildPhase1SpawnHistory(featureId, state, results) {
 
 // Jira related-issues rewrite + sibling-plan lane + missing-artifact warning
 // + save — the reload/finalize half of spawnPhase1Agents.
-async function finalizePhase1State(featureId, runDir, freshState, requestedSources) {
+export async function finalizePhase1State(featureId, runDir, freshState, requestedSources, { retrieveSiblings = true } = {}) {
   await rewritePhase1JiraRelatedIssuesArtifact(featureId, runDir)
 
   // Sibling-plan lane (spec §3/§4) — metadata backfill + deterministic
@@ -70,7 +70,7 @@ async function finalizePhase1State(featureId, runDir, freshState, requestedSourc
   // any failure here must not fail phase 1 (runSiblingRetrieval itself never
   // throws, but the task.json backfill write is still wrapped defensively).
   // Skipped in eval.
-  if (!process.env.EVAL_FIXTURES_DIR) {
+  if (retrieveSiblings && !process.env.EVAL_FIXTURES_DIR) {
     try {
       const { updatedTask, manifest } = await backfillAndRetrieveSiblings(featureId, runDir, freshState, process.env)
       freshState.task = updatedTask
@@ -96,6 +96,26 @@ async function finalizePhase1State(featureId, runDir, freshState, requestedSourc
   }
 
   await saveState(freshState)
+}
+
+export async function finalizeFrozenPhase1(featureId, runDir, state, runtime) {
+  const requestedSources = normalizeRequestedSourceFamilies(state.task.requested_source_families)
+  for (const sourceFamily of requestedSources) {
+    if (['jira', 'github', 'confluence', 'figma'].includes(sourceFamily)) {
+      const files = runtime?.families?.[sourceFamily]?.files || []
+      if (runtime?.families?.[sourceFamily]?.status !== 'frozen' || files.length === 0) {
+        throw new Error(`FROZEN_EVIDENCE_GAP: ${sourceFamily} has no frozen selection`)
+      }
+    }
+  }
+  // Frozen bytes are the completed output of the source-family producer. Keep
+  // the ordinary spawn-policy vocabulary here: postValidatePhase1 accepts only
+  // terminal `completed` results, while provenance still identifies the
+  // materialized frozen source through task/run.frozen_evidence.
+  const { spawnHistory } = await buildPhase1SpawnHistory(featureId, state, requestedSources.map((agentId) => ({ agentId, status: 'completed' })))
+  const freshState = await loadState(featureId, runDir)
+  freshState.run.spawn_history = spawnHistory
+  await finalizePhase1State(featureId, runDir, freshState, requestedSources, { retrieveSiblings: false })
 }
 
 // Stamp the backtest mode ONCE, and persist it BEFORE dispatch.

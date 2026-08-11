@@ -16,40 +16,34 @@ import { loadState, saveState } from '../workflowState/runStateIO.mjs'
 import { normalizeIssueKeys } from '../workflowState/runtimeInputNormalization.mjs'
 import { applyFigmaUrlSeed } from '../workflowState/workflowStateDefaults.mjs'
 import { updateRequestFulfillmentForPhase } from '../workflowState/requestFulfillmentTracking.mjs'
-import { buildRuntimeSetup, resolveRequestedSources } from '../runtimeSetup/runtimeEnv.mjs'
+import { resolveRequestedSources } from '../runtimeSetup/runtimeEnv.mjs'
 import { copyFixtures, loadManifest, validateManifest } from '../eval/evalFixtures.mjs'
 import { buildEvidenceStateDocument } from '../risk/evidenceStateContract.mjs'
 import { applySeedConfluenceUrl } from './confluenceUrlSeed.mjs'
 import { captureOperatorRequest } from './operatorRequestCapture.mjs'
 import { applyDesignSeedDecision } from './designSeedGate.mjs'
-import { applyEvidenceReuse } from '../evidence/applyEvidenceReuse.mjs'
-import { checkReuseFreshness } from '../evidence/evidenceFreshness.mjs'
 import { assertSupportOnlyMode, writePhase0RequestArtifacts } from './phase0RequestArtifacts.mjs'
-import { retrieveWikiKnowledge } from './wikiKnowledgeRetrieval.mjs'
-import { refreshAndPromoteKnowledge } from './knowledgeRefresh.mjs'
+import {
+  carryEvidenceForward,
+  createPhase0Providers,
+  replayFrozenWikiKnowledge,
+} from './phase0BacktestProviders.mjs'
 
 // reindexKnowledgeCatalog + refreshAndPromoteKnowledge live in
 // ./knowledgeRefresh.mjs (module size ratchet) — import them from there.
 
-export async function runPhase0(featureId, runDir) {
+export async function runPhase0(featureId, runDir, dependencies = {}) {
+  const providers = createPhase0Providers(dependencies)
+  const frozenRuntime = await providers.readFrozenRuntime({ runDir })
   const fixtureDir = process.env.EVAL_FIXTURES_DIR
   if (fixtureDir) {
+    assertNoFrozenEvalCoexistence(frozenRuntime)
     await runPhase0EvalFixtureBypass(featureId, runDir, fixtureDir)
     return
   }
 
-  const state = await loadState(featureId, runDir)
+  const state = await loadAndPreparePhase0State(featureId, runDir)
   const { task, run } = state
-  applyRunProvenance(run)
-  // BEFORE prepareTaskForPhase0, which calls applyRequestModel — the function
-  // that has always mined task.raw_user_request_text for the seed Confluence
-  // URL, the supporting issue keys and the research topics from a field nothing
-  // ever wrote. Capturing after it would leave the derivation running on empty
-  // for one more phase.
-  await captureOperatorRequest(task, run)
-  prepareTaskForPhase0(task, featureId)
-  // Persist before any halt/spawn so --resume need not repeat --request-file.
-  await saveState(state)
 
   // Gate before knowledge work; a URL answer seeds the Confluence source family.
   await applyDesignSeedDecision({ featureId, runDir, task })
@@ -68,11 +62,19 @@ export async function runPhase0(featureId, runDir) {
   // freshly reindexed and promoted knowledge base. Replaces the former Phase 4.5
   // reindex preflight. May throw OrchestratorSpawnSignal (relayed as SPAWN_MANIFEST)
   // when a draft needs an LLM merge — that propagates by design.
-  await refreshAndPromoteKnowledge(featureId, runDir)
+  await providers.refreshKnowledge(featureId, runDir)
 
-  await retrieveWikiKnowledge({ featureId, runDir, task, run })
+  await providers.retrieveWiki({
+    featureId, runDir, task, run,
+    ...(frozenRuntime ? { frozenProvider: replayFrozenWikiKnowledge(frozenRuntime) } : {}),
+    ...(dependencies.wikiLiveDependencies ? { liveDependencies: dependencies.wikiLiveDependencies } : {}),
+  })
 
-  const runtimeSetup = await finalizeRuntimeSetup({ featureId, runDir, state, requestedSources })
+  const runtimeSetup = await finalizeRuntimeSetup({
+    featureId, runDir, state, requestedSources, frozenRuntime,
+    buildLiveRuntimeSetup: providers.buildLiveRuntimeSetup,
+    buildFrozenRuntimeSetup: providers.buildFrozenRuntimeSetup,
+  })
   if (!runtimeSetup.ok) {
     throw new Error(`PHASE_0_BLOCKED: ${runtimeSetup.failures.join('; ')}`)
   }
@@ -80,22 +82,18 @@ export async function runPhase0(featureId, runDir) {
   console.log('PHASE_0_COMPLETE')
 }
 
-// Backtest carry-forward (--reuse-evidence-from), plus the freshness check that
-// rides on it. Freshness is judged AFTER the copy, against the families that
-// actually landed: one listed in the plan but re-fetched instead has nothing
-// carried forward to be stale. Neither half ever blocks — see
-// evidence/evidenceFreshness.mjs for why drift is a recorded step, not a halt.
-async function carryEvidenceForward({ featureId, runDir, task, run }) {
-  const reuseFrom = String(process.env.FQPO_REUSE_EVIDENCE_FROM || '').trim()
-  if (!reuseFrom) return
-  const manifest = await applyEvidenceReuse({ featureId, runDir, sourceRef: reuseFrom, run })
-  await checkReuseFreshness({
-    featureId,
-    runDir,
-    families: manifest.families_reused,
-    task,
-    allowStale: String(process.env.FQPO_ALLOW_STALE_EVIDENCE || '').trim() === 'true',
-  })
+function assertNoFrozenEvalCoexistence(frozenRuntime) {
+  if (frozenRuntime) throw new Error('FROZEN_EVIDENCE_BINDING_INTEGRITY: frozen runtime cannot coexist with EVAL_FIXTURES_DIR')
+}
+
+async function loadAndPreparePhase0State(featureId, runDir) {
+  const state = await loadState(featureId, runDir)
+  const { task, run } = state
+  applyRunProvenance(run)
+  await captureOperatorRequest(task, run)
+  prepareTaskForPhase0(task, featureId)
+  await saveState(state)
+  return state
 }
 
 // EVAL_FIXTURES_DIR bypass — split out of runPhase0 (batch-8) purely to
@@ -161,13 +159,15 @@ async function writeEvidenceStateArtifact({ contextDir, featureId, generatedAt, 
 // Runtime setup + request-fulfillment bookkeeping + persistence. Split out
 // of runPhase0 (batch-8) purely to bring it under the 50-line function
 // limit. Returns the runtimeSetup result so the caller can gate on `.ok`.
-async function finalizeRuntimeSetup({ featureId, runDir, state, requestedSources }) {
+async function finalizeRuntimeSetup({ featureId, runDir, state, requestedSources, frozenRuntime = null, buildLiveRuntimeSetup, buildFrozenRuntimeSetup: buildFrozenSetup }) {
   const { task, run } = state
   const contextDir = join(runDir, 'context')
-  const runtimeSetup = await buildRuntimeSetup(featureId, requestedSources, contextDir, {
+  const buildSetup = frozenRuntime ? buildFrozenSetup : buildLiveRuntimeSetup
+  const runtimeSetup = await buildSetup(featureId, requestedSources, contextDir, {
     supportingIssuePolicy: task.supporting_issue_policy,
     deepResearchPolicy: task.deep_research_policy,
     supportingIssueKeys: task.supporting_issue_keys,
+    ...(frozenRuntime ? { runtime: frozenRuntime } : {}),
   })
   task.has_supporting_artifacts = Boolean(runtimeSetup.has_supporting_artifacts)
   run.has_supporting_artifacts = Boolean(runtimeSetup.has_supporting_artifacts)

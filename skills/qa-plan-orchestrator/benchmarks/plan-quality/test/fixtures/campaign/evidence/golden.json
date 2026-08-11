@@ -1,0 +1,1 @@
+{"obligations":[{"obligation_id":"fixture-covered","statement":"checkout flow","priority":"P0"},{"obligation_id":"fixture-disagreement","statement":"fallback recovery","priority":"P1"},{"obligation_id":"fixture-invalid","statement":"Product team","priority":"P1"}]}
