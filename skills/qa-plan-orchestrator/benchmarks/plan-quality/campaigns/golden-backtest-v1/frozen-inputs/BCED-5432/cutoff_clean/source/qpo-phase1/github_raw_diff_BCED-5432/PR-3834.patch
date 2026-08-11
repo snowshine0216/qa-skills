@@ -1,0 +1,70 @@
+From eb8491b266434601ded39ea6266d47730a019515 Mon Sep 17 00:00:00 2001
+From: "Gu,Rongfang" <rgu@strategy.com>
+Date: Mon, 13 Jul 2026 18:20:09 +0800
+Subject: [PATCH] ACIT-6780; rgu; pass user comment for saving changes for AI
+ Bot
+
+---
+ production/src/features/Root/instance.ts    | 11 +++++++++--
+ production/src/store/queuedRestAPI/index.ts |  6 ++++--
+ 2 files changed, 13 insertions(+), 4 deletions(-)
+
+diff --git a/production/src/features/Root/instance.ts b/production/src/features/Root/instance.ts
+index d48b5a61a4..240bc89861 100644
+--- a/production/src/features/Root/instance.ts
++++ b/production/src/features/Root/instance.ts
+@@ -230,7 +230,7 @@ class Instance {
+     this.#store.dispatch(addSubBots(payload))
+   }
+ 
+-  async postSave(payload: { botId: string; overwrite: boolean }) {
++  async postSave(payload: { botId: string; overwrite: boolean; userComment?: string }) {
+     if (this.cmd?.isV2()) {
+       // clear invalid sqlTemplate configurations before patching it to server.
+       const validSqlTemplate = clearInvalidConfig(
+@@ -249,7 +249,14 @@ class Instance {
+       const conversationId = selectConversationId(this.state)
+       if (pendingPatchOperations && pendingPatchOperations.length > 0) {
+         await this.#store
+-          .dispatch(botV2Patch({ botId: payload.botId, operationList: pendingPatchOperations, conversationId }))
++          .dispatch(
++            botV2Patch({
++              botId: payload.botId,
++              userComment: payload.userComment,
++              operationList: pendingPatchOperations,
++              conversationId
++            })
++          )
+           .unwrap()
+           .then(() => {
+             this.#store.dispatch(updateAutoSaveState())
+diff --git a/production/src/store/queuedRestAPI/index.ts b/production/src/store/queuedRestAPI/index.ts
+index b07e116fb7..055d062827 100644
+--- a/production/src/store/queuedRestAPI/index.ts
++++ b/production/src/store/queuedRestAPI/index.ts
+@@ -278,6 +278,7 @@ export const queuedRestApi = createQueuedApi({
+       void,
+       {
+         botId: string
++        userComment?: string
+         operationList: {
+           op: PatchOperation
+           path: string
+@@ -287,14 +288,15 @@ export const queuedRestApi = createQueuedApi({
+         instanceId?: string
+       }
+     >({
+-      query: ({ botId, operationList, conversationId, instanceId }) => ({
++      query: ({ botId, userComment, operationList, conversationId, instanceId }) => ({
+         url: `api/v2/bots/${botId}?conversationId=${conversationId}`,
+         params: {
+           isAutoAnswersV2: !!instanceId // for bot v2, only auto answers v2 has instanceId.
+         },
+         method: 'PATCH',
+         body: {
+-          operationList
++          operationList,
++          ...(userComment !== undefined && { userComment })
+         }
+       })
+     }),

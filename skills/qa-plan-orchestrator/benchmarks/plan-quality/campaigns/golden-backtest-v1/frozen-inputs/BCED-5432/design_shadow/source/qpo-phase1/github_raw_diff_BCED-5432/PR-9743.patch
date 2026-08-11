@@ -1,0 +1,463 @@
+From 7c5c0dfc1e89dfa7e3ac420d1fd9cd619b4eae80 Mon Sep 17 00:00:00 2001
+From: Zhenjian Deng <zdeng@microstrategy.com>
+Date: Tue, 30 Jun 2026 16:33:19 +0800
+Subject: [PATCH 1/3] support user comments for save/saveAs workflow
+
+---
+ .../code/mojo/css/sass/_SaveAsEditor.scss     | 10 +++
+ .../mojo/css/sass/_UserCommentDialog.scss     | 82 ++++++++++++++++++
+ .../code/mojo/js/source/SaveAsEditor.js       | 47 +++++++++-
+ .../code/mojo/js/source/UserCommentDialog.js  | 85 +++++++++++++++++++
+ .../code/mojo/js/source/_DocToolbarActions.js | 11 ++-
+ 5 files changed, 233 insertions(+), 2 deletions(-)
+ create mode 100644 production/code/mojo/css/sass/_UserCommentDialog.scss
+ create mode 100644 production/code/mojo/js/source/UserCommentDialog.js
+
+diff --git a/production/code/mojo/css/sass/_SaveAsEditor.scss b/production/code/mojo/css/sass/_SaveAsEditor.scss
+index b4c9b433e88..f30639e509c 100644
+--- a/production/code/mojo/css/sass/_SaveAsEditor.scss
++++ b/production/code/mojo/css/sass/_SaveAsEditor.scss
+@@ -195,6 +195,16 @@
+             color: #007EBE;
+             text-decoration: underline;
+         }
++
++        .mstrmojo-SaveAsEditor-userCommentGroup {
++            textarea {
++                margin: 8px 0;
++                width: 420px;
++                border-radius: 0;
++                border-color: RGBA(44,46,49,0.2);
++                resize: none;
++            }
++        }
+     }
+     .mstrmojo-Editor-buttons {
+         width: auto !important;
+diff --git a/production/code/mojo/css/sass/_UserCommentDialog.scss b/production/code/mojo/css/sass/_UserCommentDialog.scss
+new file mode 100644
+index 00000000000..54a09c714f3
+--- /dev/null
++++ b/production/code/mojo/css/sass/_UserCommentDialog.scss
+@@ -0,0 +1,82 @@
++.mstrmojo-Editor.mstrmojo-UserCommentDialog {
++    width: 548px;
++
++    .mstrmojo-Editor-title-container {
++        padding: 10px 16px;
++        .mstrmojo-Editor-title {
++            margin: 0;
++            text-align: center;
++            font-weight: 500;
++            font-size: 16px;
++        }
++
++        .edt-title-btn.mstrmojo-Editor-close {
++            top: 13px;
++        }
++    }
++
++    .mstrmojo-Editor-content {
++        padding: 24px 24px 24px;
++        box-sizing: border-box;
++        width: 100%;
++        display: flex;
++        align-items: center;
++        gap: 24px;
++
++        .mstrmojo-UserCommentDialog-commentContainer {
++            flex: 1 0 auto;
++            .mstrmojo-UserCommentDialog-desc {
++                margin-bottom: 6px;
++                font-weight: 400;
++                font-style: Regular;
++                font-size: 14px;
++                line-height: 18px;
++                letter-spacing: 0%;
++
++            }
++
++            textarea.mstrmojo-UserCommentDialog-input {
++                width: 100%;
++                height: 72px;
++                border-radius: 4px;
++                border: none;
++                resize: none;
++                box-sizing: border-box;
++                padding: 4px 6px;
++                font-weight: 400;
++                font-size: 14px;
++                line-height: 18px;
++                letter-spacing: 0%;
++                background: var(--fill-secondary, rgba(243, 244, 249, 1));
++
++            }
++        }
++    }
++
++    .mstrmojo-Editor-buttons {
++        width: 100%;
++        box-sizing: border-box;
++        padding: 0 24px 20px;
++        display: flex;
++        align-items: center;
++        justify-content: space-between;
++
++        &::before,
++        &::after {
++            display: none;
++        }
++
++        .mstrmojo-CheckBox > label {
++            font-weight: initial;
++            max-width: initial;
++            margin-bottom: initial;
++            display: initial;
++        }
++
++        .mstrmojo-WebButton {
++            min-width: 66px;
++            font-weight: normal;
++        }
++    }
++}
++/** end of UserCommentDialog */
+\ No newline at end of file
+diff --git a/production/code/mojo/js/source/SaveAsEditor.js b/production/code/mojo/js/source/SaveAsEditor.js
+index 7d3341eeffe..276122ec74c 100644
+--- a/production/code/mojo/js/source/SaveAsEditor.js
++++ b/production/code/mojo/js/source/SaveAsEditor.js
+@@ -9,6 +9,7 @@
+         "mstrmojo.TextArea",
+         "mstrmojo.Table",
+         "mstrmojo.HBox",
++        "mstrmojo.VBox",
+         "mstrmojo.Editor",
+         "mstrmojo.ObjectBrowser",
+         "mstrmojo.NewFolderEditor"
+@@ -123,7 +124,7 @@
+             var p = this.parent;
+ 
+             if (p.onObjectSaved) {
+-                p.onObjectSaved({name: p.name, did: res.did, desc: p.desc});
++                p.onObjectSaved({name: p.name, did: res.did, desc: p.desc, userComment: p.userComment});
+             }
+ 
+             mstrmojo.alert(mstrmojo.desc(7987, "The ## '###' has been saved successfully.").replace('##', p.typeDesc || mstrmojo.desc(3377, 'Object')).replace('###', p.name), null, mstrmojo.desc(7984, "Object Saved"));
+@@ -194,6 +195,10 @@
+             
+             setAsTemplate: false,
+ 
++            allowUserComment: false,
++
++            userComment: '',
++
+             displaySaveLabel: true,
+             searchVisible: true,
+             upButtonVisible: true,
+@@ -347,6 +352,34 @@
+                         }
+                     ]
+                 },
++                {
++                    scriptClass: "mstrmojo.VBox",
++                    alias: 'userCommentGroup',
++                    cssClass: "mstrmojo-SaveAsEditor-userCommentGroup",
++                    bindings: {
++                        visible: function () {
++                            return this.parent.allowUserComment;
++                        }
++                    },
++                    children: [
++                        {
++                            alias: 'userCommentLabel',
++                            scriptClass: "mstrmojo.Label",
++                            text: mstrmojo.desc(0, 'User Comments:')
++                        },
++                        {
++                            scriptClass: "mstrmojo.TextArea",
++                            cssDisplay: 'block',
++                            alias: 'userCommentInput',
++                            bindings: {
++                                value: function () {
++                                    return this.parent.parent.userComment;
++                                }
++                            },
++                            rows: 3
++                        }
++                    ]
++                },
+                 {
+                     scriptClass: 'mstrmojo.CheckBox',
+                     cssClass: "mstrmojo-certify-checkbox",
+@@ -451,6 +484,13 @@
+                 scriptClass: "mstrmojo.NewFolderEditor"
+             },
+ 
++            postCreate: function postCreate() {
++                this._super && this._super();
++                if (this.allowUserComment) {
++                    this.cssClass += ' withUserComment';
++                }
++            },
++
+             onOpen: function () {
+                 this.ob.browse();
+             },
+@@ -481,6 +521,11 @@
+                 params.name = this.name || '';
+                 params.saveAsOverwrite = !!overwrite;
+ 
++                if (this.allowUserComment) {
++                    this.userComment = mstrmojo.hash.walk('userCommentGroup.userCommentInput.value', this) || '';
++                    params.userComment = this.userComment;
++                }
++
+                 var cb = this.saveAsCallback(),
+                     me = this,
+                     saveRecentFoldersCallback = {
+diff --git a/production/code/mojo/js/source/UserCommentDialog.js b/production/code/mojo/js/source/UserCommentDialog.js
+new file mode 100644
+index 00000000000..f3c9a19031f
+--- /dev/null
++++ b/production/code/mojo/js/source/UserCommentDialog.js
+@@ -0,0 +1,85 @@
++(function () {
++
++    mstrmojo.requiresCls(
++        'mstrmojo.Label',
++        'mstrmojo.TextArea',
++        'mstrmojo.VBox',
++        'mstrmojo.HBox',
++        'mstrmojo.Button',
++        'mstrmojo.Editor'
++    );
++
++    mstrmojo.UserCommentDialog = mstrmojo.declare(
++        // superclass
++        mstrmojo.Editor,
++        // mixins
++        null,
++        // instance members
++        {
++            scriptClass: 'mstrmojo.UserCommentDialog',
++
++            cssClass: 'mstrmojo-UserCommentDialog',
++
++            title: 'User Comments',
++
++            onSave: null,
++
++            children: [
++                {
++                    scriptClass: 'mstrmojo.Container',
++                    alias: 'commentContainer',
++                    markupString: '<div class="mstrmojo-UserCommentDialog-commentContainer"></div>',
++                    markupSlots: {
++                        containerNode: function(){
++                            return this.domNode;
++                        }
++                    },
++                    children: [
++                        {
++                            scriptClass: 'mstrmojo.Label',
++                            cssClass: 'mstrmojo-UserCommentDialog-desc',
++                            text: 'The comment should describe changes made to the object'
++                        },
++                        {
++                            scriptClass: 'mstrmojo.TextArea',
++                            cssClass: 'mstrmojo-UserCommentDialog-input',
++                            cssDisplay: 'block',
++                            alias: 'commentInput',
++                            rows: 5
++                        }
++                    ]
++                },
++                {
++                    scriptClass: 'mstrmojo.CheckBox',
++                    alias: 'dontShowAgain',
++                    label: 'Don\'t show it again',
++                    slot: 'buttonNode'
++                },
++                {
++                    scriptClass: 'mstrmojo.Button',
++                    cssClass: 'mstrmojo-WebButton hot okButton',
++                    alias: 'ok',
++                    tabIndex: 0,
++                    text: mstrmojo.desc(1442, 'OK'),
++                    onclick: function () {
++                        this.parent.parent.onSaveClick();
++                    },
++                    slot: 'buttonNode'
++                }
++            ],
++
++            onSaveClick: function () {
++                var comment = this.commentContainer.commentInput ? this.commentContainer.commentInput.value : '';
++                if (this.onSave) {
++                    this.onSave(comment);
++                }
++                this.close();
++            },
++
++            onCancel: function () {
++                this.close();
++            }
++        }
++    );
++
++})();
+diff --git a/production/code/mojo/js/source/_DocToolbarActions.js b/production/code/mojo/js/source/_DocToolbarActions.js
+index 0c4573723a4..b6b67bf842d 100644
+--- a/production/code/mojo/js/source/_DocToolbarActions.js
++++ b/production/code/mojo/js/source/_DocToolbarActions.js
+@@ -15,7 +15,8 @@
+         'mstrmojo.vi.controllers.EnumEvents',
+         'mstrmojo.util.PlatformHelper',
+         'mstrmojo.vi.ui.editors.ConfirmAutoNarrativeSaveEditor',
+-        'mstrmojo.vi.enums.EnumReleaseVersions'
++        'mstrmojo.vi.enums.EnumReleaseVersions',
++        'mstrmojo.UserCommentDialog'
+     );
+ 
+     var $NWB = mstrmojo.Button.newWebButton,
+@@ -705,6 +706,14 @@
+                   } else {
+                     saveFn('');
+                   }
++                } else if (mstrApp.appSettings && mstrApp.appSettings.isUserCommentsEnabled) {
++                    // Show UserCommentDialog to collect a change journal comment before saving
++                    var dlg = new mstrmojo.UserCommentDialog({
++                        onSave: function (comment) {
++                            saveFn(comment || '');
++                        }
++                    });
++                    dlg.open();
+                 } else {
+                     saveFn('');
+                 }
+
+From 81b46b2de6832d4d32cd32a7eb100dd2d07be0d4 Mon Sep 17 00:00:00 2001
+From: Zhenjian Deng <zdeng@microstrategy.com>
+Date: Tue, 30 Jun 2026 17:44:15 +0800
+Subject: [PATCH 2/3] fix UT_SaveAsEditor
+
+---
+ production/test/mojo/unitTest/test/UT_SaveAsEditor.js | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/production/test/mojo/unitTest/test/UT_SaveAsEditor.js b/production/test/mojo/unitTest/test/UT_SaveAsEditor.js
+index 30846f72499..c7dfbd1f138 100644
+--- a/production/test/mojo/unitTest/test/UT_SaveAsEditor.js
++++ b/production/test/mojo/unitTest/test/UT_SaveAsEditor.js
+@@ -27,7 +27,7 @@ describe('Suite: Test SaveAsEditor dialogs', function () {
+                 closed = true;
+             }
+         });
+-        var cancelBtn = editor.children[4].children[2];
++        var cancelBtn = editor.children[5].children[2];
+         expect(cancelled).to.be(false);
+         expect(closed).to.be(false);
+         cancelBtn.onclick();
+
+From 6137a69ab86fb5849d6c6da45afd91702d9347b9 Mon Sep 17 00:00:00 2001
+From: Zhenjian Deng <zdeng@microstrategy.com>
+Date: Thu, 2 Jul 2026 10:47:18 +0800
+Subject: [PATCH 3/3] Update i18n strings for user comments dialog
+
+---
+ production/code/mojo/js/source/SaveAsEditor.js      |  2 +-
+ production/code/mojo/js/source/UserCommentDialog.js | 13 ++++++-------
+ .../code/mojo/js/source/_DocToolbarActions.js       |  6 +++++-
+ 3 files changed, 12 insertions(+), 9 deletions(-)
+
+diff --git a/production/code/mojo/js/source/SaveAsEditor.js b/production/code/mojo/js/source/SaveAsEditor.js
+index 276122ec74c..2f6651b9ac3 100644
+--- a/production/code/mojo/js/source/SaveAsEditor.js
++++ b/production/code/mojo/js/source/SaveAsEditor.js
+@@ -365,7 +365,7 @@
+                         {
+                             alias: 'userCommentLabel',
+                             scriptClass: "mstrmojo.Label",
+-                            text: mstrmojo.desc(0, 'User Comments:')
++                            text: mstrmojo.desc(29811, 'User Comments')
+                         },
+                         {
+                             scriptClass: "mstrmojo.TextArea",
+diff --git a/production/code/mojo/js/source/UserCommentDialog.js b/production/code/mojo/js/source/UserCommentDialog.js
+index f3c9a19031f..d9e310cba66 100644
+--- a/production/code/mojo/js/source/UserCommentDialog.js
++++ b/production/code/mojo/js/source/UserCommentDialog.js
+@@ -3,8 +3,6 @@
+     mstrmojo.requiresCls(
+         'mstrmojo.Label',
+         'mstrmojo.TextArea',
+-        'mstrmojo.VBox',
+-        'mstrmojo.HBox',
+         'mstrmojo.Button',
+         'mstrmojo.Editor'
+     );
+@@ -20,7 +18,7 @@
+ 
+             cssClass: 'mstrmojo-UserCommentDialog',
+ 
+-            title: 'User Comments',
++            title: mstrmojo.desc(29811, 'User Comments'),
+ 
+             onSave: null,
+ 
+@@ -38,7 +36,7 @@
+                         {
+                             scriptClass: 'mstrmojo.Label',
+                             cssClass: 'mstrmojo-UserCommentDialog-desc',
+-                            text: 'The comment should describe changes made to the object'
++                            text: mstrmojo.desc(29810, 'The comment should describe changes made to the object')
+                         },
+                         {
+                             scriptClass: 'mstrmojo.TextArea',
+@@ -52,7 +50,7 @@
+                 {
+                     scriptClass: 'mstrmojo.CheckBox',
+                     alias: 'dontShowAgain',
+-                    label: 'Don\'t show it again',
++                    label: mstrmojo.desc(29812, 'Don\'t show it again'),
+                     slot: 'buttonNode'
+                 },
+                 {
+@@ -62,7 +60,7 @@
+                     tabIndex: 0,
+                     text: mstrmojo.desc(1442, 'OK'),
+                     onclick: function () {
+-                        this.parent.parent.onSaveClick();
++                        this.parent.onSaveClick();
+                     },
+                     slot: 'buttonNode'
+                 }
+@@ -70,8 +68,9 @@
+ 
+             onSaveClick: function () {
+                 var comment = this.commentContainer.commentInput ? this.commentContainer.commentInput.value : '';
++                var disableUserComments = this.dontShowAgain ? this.dontShowAgain.checked : false;
+                 if (this.onSave) {
+-                    this.onSave(comment);
++                    this.onSave(comment, disableUserComments);
+                 }
+                 this.close();
+             },
+diff --git a/production/code/mojo/js/source/_DocToolbarActions.js b/production/code/mojo/js/source/_DocToolbarActions.js
+index b6b67bf842d..2b357ba3ffb 100644
+--- a/production/code/mojo/js/source/_DocToolbarActions.js
++++ b/production/code/mojo/js/source/_DocToolbarActions.js
+@@ -709,7 +709,11 @@
+                 } else if (mstrApp.appSettings && mstrApp.appSettings.isUserCommentsEnabled) {
+                     // Show UserCommentDialog to collect a change journal comment before saving
+                     var dlg = new mstrmojo.UserCommentDialog({
+-                        onSave: function (comment) {
++                        onSave: function (comment, disableUserComments) {
++                            if (disableUserComments) {
++                                mstrApp.appSettings.isUserCommentsEnabled = false;
++                                $FUNC.safeCall('disableUserComments', mstrApp)();
++                            }
+                             saveFn(comment || '');
+                         }
+                     });

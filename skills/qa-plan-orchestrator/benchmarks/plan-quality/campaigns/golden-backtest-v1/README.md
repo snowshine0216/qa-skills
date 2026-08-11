@@ -1,5 +1,48 @@
 # Golden backtest v1 — frozen capture operator notes
 
+## Artifact locations
+
+The production staging root is always the primary checkout's
+`/Users/xuyin/Documents/Repository/qa-skills/output/plan-quality/golden-backtest-v1/`.
+Invoking from a linked or Codex-managed worktree does not change that location,
+and `PLAN_QUALITY_OUTPUT_ROOT` cannot redirect production writes elsewhere.
+
+The reviewable immutable corpus is tracked at
+`skills/qa-plan-orchestrator/benchmarks/plan-quality/campaigns/golden-backtest-v1/frozen-inputs/`.
+Its schema-v2 lock, receipt, and digest ledger use repository-relative
+coordinates. Provider responses and mutable relay state stay in primary-checkout
+staging; only the allowlisted, secret-scanned projection is published.
+
+## Reusable case preparation command
+
+Prepare one configured case with an explicit hash-bound request and recapture
+authorization:
+
+```bash
+npm run eval:plan-quality -- prepare \
+  --campaign golden-backtest-v1 \
+  --case BCVE-6124 \
+  --capture-request /absolute/path/to/capture-request.json \
+  --capture-authorization /absolute/path/to/capture-authorization.json
+```
+
+The request declares `jira_key`, `as_of`, `feature_decision`, `design_url`, and
+either a Figma URL plus the complete approved `view_ids` or a justified Figma
+N/A. `research_hints` is optional; when omitted, the committed campaign selector
+task remains authoritative. The authorization must bind the request digest and
+name both configured lanes plus the exact ordered capture families:
+`jira_catalog`, `github_eligible_capture`, `confluence_se`, `figma`,
+`wiki_knowledge`, `capability`, `knowledge_pack`, `deep_research`,
+`supplemental_research`, `xf_knowledge`, and `input_lock`.
+
+The command persists no-replace request, authorization, selector provenance,
+and the 22 case contracts below `preparation/cases/<KEY>/`. It emits the
+canonical relay manifest used by capture workers and never publishes a partial
+campaign lock or creates a trial. Re-run the same command after each completed
+relay request to advance that case. A new future case must first be added to and
+committed in `campaign.json`; workers verify the case contract against that
+pinned Git object.
+
 Stage 4 freezes evidence only. It must not create a QA plan or a measured trial.
 
 For each row in `preparation/capture-manifest.json`, the dispatched provider role
@@ -20,7 +63,8 @@ or remains `PREPARATION_PENDING`.
 
 The final `input_lock` request verifies all ten upstream family outputs and their
 parent attestations, materializes the immutable knowledge snapshot, and writes the
-canonical per-trial frozen-manifest ledger plus compact `inputs.lock.json`. No
+canonical per-trial frozen-manifest ledger. Campaign-wide `prepare` publishes all
+six complete lanes to the tracked corpus and issues the portable lock. No
 answer-set, Golden plan, defect oracle, credential, or attempt receipt belongs in
 any Stage 4 request or frozen artifact.
 
@@ -33,13 +77,12 @@ exist, review every frozen catalog and digest ledger, and stop at
 
 ## Stage 4 frozen-input history
 
-The 2026-08-11 capture is pinned to QPO commit
-`72a2ad4e9c2ed1045987fd7022cf29fc4cfbb8cb`. Production `prepare` reported
-`INPUTS_PREPARED`; production `verify --inputs-only` reported `INPUTS_VALID`;
-and no `trials/` directory was created. The tracked `inputs.lock.json` is compact
-provenance for the external aggregate lock, six lane locks, source-family
-digests, and trial-manifest ledgers. Raw evidence stays under the external output
-root.
+The first 2026-08-11 capture was pinned to QPO commit
+`72a2ad4e9c2ed1045987fd7022cf29fc4cfbb8cb` and passed input verification, but
+its gitignored worktree-local corpus was deleted during worktree archive cleanup.
+The absolute-path lock that survived is superseded. The replacement capture must
+publish the complete sanitized corpus here, pass `verify-frozen-corpus.mjs`, and
+pass clean-checkout replay before new `INPUT-LOCK-APPROVAL`.
 
 Raw Jira catalogs and GitHub provider envelopes are complete, parent-attested
 audit sources. Each lane lock marks them `audit_only: true` and
@@ -61,5 +104,6 @@ Wiki knowledge, supplemental Confluence search, XF knowledge, capability, and
 deep-research captures are projected into the ordinary QPO artifact contracts.
 GitHub capture retains the raw provider ledger for audit and projects the native
 summary, traceability, raw-diff index, and one complete repository-qualified
-patch per PR. The review index is
-`output/plan-quality/golden-backtest-v1/reports/input-digest-ledger.json`.
+patch per PR. The committed review index is
+[review/README.md](review/README.md); the portable file-level inventory is
+[input-digest-ledger.json](input-digest-ledger.json).

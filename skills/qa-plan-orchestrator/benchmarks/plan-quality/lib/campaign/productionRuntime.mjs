@@ -16,6 +16,9 @@ import { issueExactAttempt } from './exactAttemptReader.mjs'
 import { createProductionEvaluation } from './semanticRuntime.mjs'
 import { createProductionQpoRuntime } from './productionQpoRuntime.mjs'
 import { createOperatorDecisionReader } from './operatorDecision.mjs'
+import { createCasePreparation } from './casePreparation.mjs'
+import { createPortableFrozenCorpus, portableCorpusRoot, resolvePortableCorpusPath } from './portableFrozenCorpus.mjs'
+import { publishCampaignFrozenCorpus } from './campaignCorpusPublication.mjs'
 import { promisify } from 'node:util'
 
 const exists = path => access(path).then(() => true, () => false)
@@ -25,6 +28,33 @@ const ensureParent = path => mkdir(dirname(path), { recursive: true })
 const attemptRoot = (root, identity, kind) => join(root, kind, identity.case_id, identity.lane, `trial-${identity.trial}`, `attempt-${identity.attempt}`)
 const readJson = path => readFile(path, 'utf8').then(JSON.parse)
 const execFile = promisify(execFileCallback)
+const trackedCampaignRoot = (repoRoot, campaign) => join(repoRoot, 'skills/qa-plan-orchestrator/benchmarks/plan-quality/campaigns', campaign)
+const persistSame = async (path, bytes) => {
+  const existing = await readFile(path).catch(error => error?.code === 'ENOENT' ? null : Promise.reject(error))
+  if (existing) {
+    if (!Buffer.from(existing).equals(Buffer.from(bytes))) throw new Error(`CAMPAIGN_CAPTURE: no-replace artifact changed at ${path}`)
+    return
+  }
+  await ensureParent(path)
+  await writeFile(path, bytes, { flag: 'wx' }).catch(async error => {
+    if (error?.code !== 'EEXIST' || !Buffer.from(await readFile(path)).equals(Buffer.from(bytes))) throw error
+  })
+}
+
+const repairRuntimeLockReceipt = async ({ outputRoot, repoRoot, campaign }) => {
+  const runtimeLockPath = join(outputRoot, 'inputs.lock.json')
+  const runtimeReceiptPath = `${runtimeLockPath}.receipt.json`
+  if (await exists(runtimeReceiptPath)) return
+  const trackedLockPath = join(trackedCampaignRoot(repoRoot, campaign), 'inputs.lock.json')
+  const [runtimeBytes, trackedBytes, trackedReceipt] = await Promise.all([
+    readFile(runtimeLockPath),
+    readFile(trackedLockPath),
+    readJson(`${trackedLockPath}.receipt.json`),
+  ])
+  const trackedCoordinate = relative(repoRoot, trackedLockPath)
+  if (!Buffer.from(runtimeBytes).equals(Buffer.from(trackedBytes)) || trackedReceipt?.schema_version !== 2 || trackedReceipt.issuer !== 'plan-quality-node-lock' || trackedReceipt.campaign !== campaign || trackedReceipt.path !== trackedCoordinate || trackedReceipt.digest !== sha(trackedBytes) || trackedReceipt.status !== 'issued' || trackedReceipt.no_replace !== true) throw new Error('CAMPAIGN_CAPTURE: runtime input-lock receipt is not recoverable')
+  await persistSame(runtimeReceiptPath, Buffer.from(`${JSON.stringify({ schema_version: 1, issuer: 'plan-quality-node-lock', campaign, path: runtimeLockPath, digest: sha(runtimeBytes), status: 'issued', no_replace: true }, null, 2)}\n`))
+}
 
 const defaultLiveBoundaries = Object.freeze({
   jira: async () => {}, github: async () => {}, confluence: async () => {}, figma: async () => {}, research: async () => {},
@@ -47,9 +77,10 @@ const pinPreparationCommit = async ({ outputRoot, repoRoot }) => {
   return commit
 }
 
-const createPrepare = ({ outputRoot, repoRoot, config, validateInputs, pinCommit = pinPreparationCommit }) => async () => {
+const createPrepare = ({ outputRoot, repoRoot, config, validateInputs, validateStagingInputs, publishCorpus, pinCommit = pinPreparationCommit }) => async () => {
   const lockPath = join(outputRoot, 'inputs.lock.json')
   if (await exists(lockPath)) {
+    await repairRuntimeLockReceipt({ outputRoot, repoRoot, campaign: config.id })
     const checked = await validateInputs()
     if (!checked.ok) throw new Error('CAMPAIGN_CAPTURE: existing input-lock receipt or contents failed validation')
     return { pending: false, lock_path: lockPath }
@@ -67,10 +98,18 @@ const createPrepare = ({ outputRoot, repoRoot, config, validateInputs, pinCommit
   await ensureParent(manifest.path)
   await writeFile(manifest.path, `${JSON.stringify(manifest.value, null, 2)}\n`)
   try {
-    const lock = await collectCampaignInputLock({ config: pinnedConfig, outputRoot })
-    const checked = await validateInputs(lock); if (!checked.ok) throw new Error('CAMPAIGN_CAPTURE: Node input-lock validation failed')
-    const bytes = `${JSON.stringify(lock, null, 2)}\n`; await writeFile(lockPath, bytes, { flag: 'wx' })
-    await writeFile(`${lockPath}.receipt.json`, `${JSON.stringify({ schema_version: 1, issuer: 'plan-quality-node-lock', campaign: config.id, path: lockPath, digest: sha(bytes), status: 'issued', no_replace: true }, null, 2)}\n`, { flag: 'wx' })
+    const stagingLock = await collectCampaignInputLock({ config: pinnedConfig, outputRoot })
+    const stagingChecked = await validateStagingInputs(stagingLock); if (!stagingChecked.ok) throw new Error('CAMPAIGN_CAPTURE: staging input-lock validation failed')
+    const { lock } = await publishCorpus({ campaign: pinnedConfig, stagingLock, stagingRoot: outputRoot })
+    const checked = await validateInputs(lock); if (!checked.ok) throw new Error('CAMPAIGN_CAPTURE: portable input-lock validation failed')
+    const bytes = Buffer.from(`${JSON.stringify(lock, null, 2)}\n`)
+    const trackedRoot = trackedCampaignRoot(repoRoot, config.id); const trackedLockPath = join(trackedRoot, 'inputs.lock.json')
+    const trackedCoordinate = relative(repoRoot, trackedLockPath)
+    await persistSame(trackedLockPath, bytes)
+    await persistSame(`${trackedLockPath}.receipt.json`, Buffer.from(`${JSON.stringify({ schema_version: 2, issuer: 'plan-quality-node-lock', campaign: config.id, path: trackedCoordinate, digest: sha(bytes), corpus_tree_digest: lock.corpus_tree_digest, status: 'issued', no_replace: true }, null, 2)}\n`))
+    await persistSame(join(trackedRoot, 'input-digest-ledger.json'), Buffer.from(`${JSON.stringify({ schema_version: 2, campaign: config.id, corpus_tree_digest: lock.corpus_tree_digest, files: lock.files }, null, 2)}\n`))
+    await persistSame(lockPath, bytes)
+    await persistSame(`${lockPath}.receipt.json`, Buffer.from(`${JSON.stringify({ schema_version: 1, issuer: 'plan-quality-node-lock', campaign: config.id, path: lockPath, digest: sha(bytes), status: 'issued', no_replace: true }, null, 2)}\n`))
     return { pending: false, lock_path: lockPath }
   } catch (error) {
     if (error?.code !== 'ENOENT') throw error
@@ -78,7 +117,16 @@ const createPrepare = ({ outputRoot, repoRoot, config, validateInputs, pinCommit
   return { pending: true, spawn_manifests: [manifest.path] }
 }
 
-export const createInputVerifier = (outputRoot, campaign) => {
+const createCasePrepare = ({ outputRoot, repoRoot, config, pinCommit = pinPreparationCommit }) => {
+  const preparation = createCasePreparation({ readFile, writeFile, mkdir, buildPreparation: buildCampaignCapturePreparation, buildManifest: buildCampaignCaptureManifest })
+  return async ({ caseId, captureRequestPath, captureAuthorizationPath }) => {
+    if (!caseId || !captureRequestPath || !captureAuthorizationPath) throw new Error('CAMPAIGN_CAPTURE: case prepare requires request and authorization paths')
+    const [request, authorization, qpoCommit] = await Promise.all([readJson(captureRequestPath), readJson(captureAuthorizationPath), pinCommit({ outputRoot, repoRoot })])
+    return preparation.prepare({ campaign: { ...config, qpoCommit }, outputRoot, caseId, request, authorization })
+  }
+}
+
+export const createInputVerifier = (outputRoot, campaign, { repositoryRoot, allowLegacyFixture = false } = {}) => {
   const regularContainedPath = async ({ root, path }) => {
     const lexicalRoot = resolve(root); const lexicalPath = resolve(path); const child = relative(lexicalRoot, lexicalPath)
     if (child === '' || child.startsWith('..') || child.startsWith('/')) return false
@@ -108,16 +156,25 @@ export const createInputVerifier = (outputRoot, campaign) => {
     }))).flat()
     const paths = await walk(root); return paths.some(path => /(?:answer[-_ ]?sets?|coverage-obligations|defect-candidates|evaluator)/i.test(relative(root, path)))
   }
+  const portableRoot = repositoryRoot ? resolve(repositoryRoot, portableCorpusRoot(campaign)) : null
+  const acceptedRoot = async root => {
+    const canonical = await realpath(root)
+    return canonical === await realpath(outputRoot).catch(() => null) || (portableRoot && canonical === await realpath(portableRoot).catch(() => null))
+  }
+  const portableCorpus = repositoryRoot ? createPortableFrozenCorpus({ fs: { lstat, readdir, readFile, writeFile, mkdir, rename, rm }, hashBytes: sha }) : null
   const verifier = createInputLock({
     verifyFrozenFile,
-    verifyGithubPartition: async ({ root, github }) => ({ ok: await realpath(root) === await realpath(outputRoot) && githubPartitionValid(github), root }),
-    scanAnswerSets: async ({ root }) => { const sameRoot = await realpath(root) === await realpath(outputRoot); const found = sameRoot ? await scan(root) : true; return { ok: !found && sameRoot, root, answer_sets_present: found } },
+    verifyGithubPartition: async ({ root, github }) => ({ ok: await acceptedRoot(root) && githubPartitionValid(github), root }),
+    scanAnswerSets: async ({ root }) => { const accepted = await acceptedRoot(root); const found = accepted ? await scan(root) : true; return { ok: !found && accepted, root, answer_sets_present: found } },
+    verifyPortableCorpus: portableCorpus ? lock => portableCorpus.validateCorpus({ repositoryRoot, lock }) : undefined,
+    repositoryRoot,
+    allowLegacyFixture,
   })
   return async candidate => {
     const supplied = candidate?.families || candidate?.cases ? candidate : null
     const lockPath = join(outputRoot, 'inputs.lock.json'); const lock = supplied ?? await readJson(lockPath)
     const rows = lock.cases ? Object.entries(lock.cases).flatMap(([case_id, record]) => Object.entries(record.lanes ?? {}).map(([lane, value]) => ({ frozen_root: lock.frozen_root, ...value, case_id, lane }))) : [lock]
-    const results = await Promise.all(rows.map(row => verifier.validate(row)))
+    const results = lock.schema_version === 2 ? [await verifier.validate(lock)] : await Promise.all(rows.map(row => verifier.validate(row)))
     let receiptOk = true
     if (!supplied) {
       const receipt = await readJson(`${lockPath}.receipt.json`).catch(() => null); const digest = await hashFile(lockPath)
@@ -136,9 +193,9 @@ const openEvaluation = ({ outputRoot, config }) => async ({ identity, binding_di
   return { binding_digest, ...await firewall.assertAccessible({ identity, evaluatorPath, answerSetPath: await answerSetPath }) }
 }
 
-export const createProductionRuntime = async ({ config, parsed, outputRoot, repoRoot, liveBoundaries, qpoRuntimeDependencies = {}, pinPreparationCommitBoundary = pinPreparationCommit }) => {
+export const createProductionRuntime = async ({ config, parsed, outputRoot, outputPolicy, repoRoot, liveBoundaries, qpoRuntimeDependencies = {}, pinPreparationCommitBoundary = pinPreparationCommit, allowLegacyFixtureForTests = false }) => {
   const live = productionBoundaries(liveBoundaries)
-  await mkdir(outputRoot, { recursive: true }); if (!await exists(join(outputRoot, 'events.jsonl'))) await writeFile(join(outputRoot, 'events.jsonl'), '', { flag: 'wx' })
+  await outputPolicy?.assertSafe(); await mkdir(outputRoot, { recursive: true }); await outputPolicy?.assertSafe(); if (!await exists(join(outputRoot, 'events.jsonl'))) await writeFile(join(outputRoot, 'events.jsonl'), '', { flag: 'wx' })
   const projectionLock = createFilesystemProjectionLock({ root: outputRoot, mkdir, rm })
   const syncFile = async handle => handle.sync()
   const syncDirectory = async path => { const handle = await open(path, 'r'); try { await handle.sync() } finally { await handle.close() } }
@@ -146,12 +203,18 @@ export const createProductionRuntime = async ({ config, parsed, outputRoot, repo
   const leaseFor = identity => createLease({ fs: { open: async (...args) => { await ensureParent(args[0]); return open(...args) }, readFile, unlink }, path: campaignPaths(outputRoot, identity).lease, now: () => new Date().toISOString(), terminalEventExists: async () => ['qpo_paused', 'qpo_halted', 'qpo_completed', 'terminal'].includes((await eventStore.replay()).attempts[`${identity.case_id}/${identity.lane}/${identity.trial}/${identity.attempt}`]?.stage) })
   const evaluation = createProductionEvaluation({ outputRoot, semanticBoundary: live.semantic })
   const reports = createReportRepository({ outputRoot, config })
-  const verifyInputs = createInputVerifier(outputRoot, config.id)
-  const approvedInputs = createApprovedInputReader({ fs: { readFile }, hashBytes: sha, validateInputLock: verifyInputs })
-  const qpo = createProductionQpoRuntime({ outputRoot, repoRoot, readApprovedInputs: approvedInputs.readApprovedInputs, ...qpoRuntimeDependencies, ...(typeof live.qpo === 'function' ? { executeQpoBoundary: live.qpo } : {}) })
+  const verifyInputs = createInputVerifier(outputRoot, config.id, { repositoryRoot: repoRoot, allowLegacyFixture: allowLegacyFixtureForTests })
+  const validateStagingInputs = createInputVerifier(outputRoot, config.id, { allowLegacyFixture: true })
+  const resolveTrackedPath = ({ lock, path }) => resolvePortableCorpusPath({ repositoryRoot: repoRoot, lock, path })
+  const approvedInputs = createApprovedInputReader({ fs: { readFile }, hashBytes: sha, validateInputLock: verifyInputs, resolveTrackedPath, allowLegacyFixture: allowLegacyFixtureForTests })
+  const qpo = createProductionQpoRuntime({ outputRoot, repoRoot, readApprovedInputs: approvedInputs.readApprovedInputs, allowLegacyFixture: allowLegacyFixtureForTests, ...qpoRuntimeDependencies, ...(typeof live.qpo === 'function' ? { executeQpoBoundary: live.qpo } : {}) })
   const operatorDecisions = createOperatorDecisionReader({ fs: { readFile, realpath }, hashBytes: sha, validateOperatorDecisionReceipt: async receipt => ({ ok: receipt?.schema_version === 1 && receipt?.issuer === 'plan-quality-parent-operator-boundary' && receipt?.no_replace === true }) })
+  const portableCorpus = createPortableFrozenCorpus({ fs: { lstat, readdir, readFile, writeFile, mkdir, rename, rm }, hashBytes: sha })
+  const publishCorpus = args => publishCampaignFrozenCorpus({ fs: { lstat, readdir, readFile, realpath }, hashBytes: sha, repositoryRoot: repoRoot, portableCorpus, ...args })
+  const campaignPrepare = createPrepare({ outputRoot, repoRoot, config, validateInputs: verifyInputs, validateStagingInputs, publishCorpus, pinCommit: pinPreparationCommitBoundary })
+  const casePrepare = createCasePrepare({ outputRoot, repoRoot, config, pinCommit: pinPreparationCommitBoundary })
   const services = {
-    prepare: createPrepare({ outputRoot, repoRoot, config, validateInputs: verifyInputs, pinCommit: pinPreparationCommitBoundary }), verifyInputs,
+    prepare: args => args.caseId ? casePrepare(args) : campaignPrepare(args), verifyInputs,
     ...qpo, ...operatorDecisions, openEvaluation: openEvaluation({ outputRoot, config }),
     exactEvaluate: args => issueExactAttempt({ outputRoot, repoRoot, config, ...args }), ...evaluation,
     verifyFeature: reports.verifyFeature, report: reports.report,

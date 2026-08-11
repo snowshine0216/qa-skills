@@ -85,7 +85,7 @@ const materializationFixture = async ({ afterDestination = async () => {}, mater
     fs: publicationFs(writePaths), hashBytes: sha, canonicalJson: canonical,
     token: () => `${Date.now()}-${Math.random()}`, afterDestination,
   })
-  const materializer = createInputMaterializer({ fs: materializationFs, publisher, hashBytes: sha })
+  const materializer = createInputMaterializer({ fs: materializationFs, publisher, hashBytes: sha, allowLegacyFixture: true })
   return { root, sourcePath, attemptRoot, approvedInputs, materializer, writePaths }
 }
 
@@ -100,13 +100,20 @@ const frozenPhase0Fixture = async () => {
   const manifest = { schema_version: 1, manifest_path: manifestPath, feature_id: identity.case_id, lane: identity.lane, trial: identity.trial, as_of: '2026-08-01T00:00:00.000Z', qpo_commit: 'b'.repeat(40), captured_at: '2026-08-01T00:00:00.000Z', source_root: sourceRoot, families: frozenFamilies({ jira, github, wiki }) }
   const manifestBytes = Buffer.from(canonical(manifest)); await nativeFs.writeFile(manifestPath, manifestBytes)
   const publisher = createImmutablePublisher({ fs: publicationFs([]), hashBytes: sha, canonicalJson: canonical, token: () => `${Date.now()}-${Math.random()}` })
-  const materializer = createInputMaterializer({ fs: nativeFs, publisher, hashBytes: sha })
+  const materializer = createInputMaterializer({ fs: nativeFs, publisher, hashBytes: sha, allowLegacyFixture: true })
   return { attemptRoot, manifest, materializer, runDir, approvedInputs: { lockPath: join(root, 'inputs.lock.json'), lockDigest: 'a'.repeat(64), lane: { manifest_path: manifestPath, manifest_digest: sha(manifestBytes), source_root: sourceRoot } } }
 }
 
 afterEach(() => Promise.all(roots.splice(0).map(root => nativeFs.rm(root, { recursive: true, force: true }))))
 
 describe('input materialization', () => {
+  it('refuses legacy or non-tracked inputs unless a fixture explicitly injects compatibility', async () => {
+    const fixture = await materializationFixture()
+    const publisher = createImmutablePublisher({ fs: publicationFs([]), hashBytes: sha, canonicalJson: canonical })
+    const production = createInputMaterializer({ fs: nativeFs, publisher, hashBytes: sha })
+    await expect(production.materialize({ approvedInputs: fixture.approvedInputs, identity, attemptRoot: fixture.attemptRoot })).rejects.toThrow(/schema v2 portable corpus/i)
+  })
+
   it('copies only approved bytes into the attempt and emits a deterministic receipt-bound manifest', async () => {
     const fixture = await materializationFixture()
     const result = await fixture.materializer.materialize({ approvedInputs: fixture.approvedInputs, identity, attemptRoot: fixture.attemptRoot })

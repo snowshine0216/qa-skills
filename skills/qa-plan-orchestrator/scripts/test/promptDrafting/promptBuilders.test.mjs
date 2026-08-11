@@ -995,22 +995,23 @@ describe('phase1 figma agent: agent-driven access, unauthenticated page is never
 describe('buildUxAccessProbePrompt (ADR 0026)', () => {
   const base = { figmaUrl: 'https://www.figma.com/design/abc/Spec', outputPath: '/run/ux_access_probe_BCIN-1.json', profileDir: '/home/u/.qa-skills/ux-browser-profile' }
 
-  it('tier 1 reuses the operator Chrome via the MCP, capped at one call (the 300s-block mitigation)', () => {
+  it('uses the in-app browser first, then reuses operator Chrome via MCP capped at one call', () => {
     const p = buildUxAccessProbePrompt(base)
+    expect(p.indexOf('Tier 1 — use the authenticated Codex in-app browser')).toBeLessThan(p.indexOf('Tier 2 — reuse the operator\'s already-authenticated Chrome'))
     expect(p).toContain('list_connected_browsers')
     expect(p).toMatch(/AT MOST ONCE/)
   })
 
-  it('tier 2 opens a HEADED browser on the persistent profile so a manual login survives --resume', () => {
+  it('tier 3 opens a HEADED browser on the persistent profile so a manual login survives --resume', () => {
     const p = buildUxAccessProbePrompt(base)
     expect(p).toContain('--headed')
     expect(p).toContain('--persistent')
     expect(p).toContain("--profile='/home/u/.qa-skills/ux-browser-profile'")
   })
 
-  it('FQPO_UX_TIER=browser disables tier 1 outright', () => {
+  it('FQPO_UX_TIER=browser disables both reuse tiers outright', () => {
     const p = buildUxAccessProbePrompt({ ...base, tier: 'browser' })
-    expect(p).toMatch(/Tier 1 .* is DISABLED/)
+    expect(p).toMatch(/Tier 1 and Tier 2 are DISABLED/)
     expect(p).not.toContain('list_connected_browsers')
   })
 

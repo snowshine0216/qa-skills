@@ -4,7 +4,7 @@ import { spawn } from 'node:child_process'
 import { tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { createProductionRuntime } from '../../lib/campaign/productionRuntime.mjs'
+import { createProductionRuntime as createProductionRuntimeBoundary } from '../../lib/campaign/productionRuntime.mjs'
 import { readCampaignConfig } from '../../lib/campaign/campaignConfig.mjs'
 import { readFile } from 'node:fs/promises'
 import { command, config, fixtureDir, invoke, repoRoot } from './campaignCliProcessSupport.mjs'
@@ -12,6 +12,7 @@ import { NODE_TIMEOUT_MS } from '../../../../../../test-support/childTimeouts.mj
 import { executeCampaignCaptureWorker } from '../../../../scripts/lib/frozenEvidence/campaignCaptureWorker.mjs'
 
 const captureBoundaries = ['jira', 'github', 'confluence', 'figma', 'research']
+const createProductionRuntime = args => createProductionRuntimeBoundary({ ...args, allowLegacyFixtureForTests: true })
 const childPath = join(repoRoot, 'skills/qa-plan-orchestrator/benchmarks/plan-quality/test/fixtures/campaign/productionRecoveryChild.mjs')
 const spawnChild = ({ scenario, phase, outputRoot, controlRoot, operatorDecisionReceipt }) => {
   const child = spawn(process.execPath, [childPath, scenario, phase, outputRoot, controlRoot, repoRoot, ...(operatorDecisionReceipt ? [operatorDecisionReceipt] : [])], { cwd: repoRoot, stdio: ['ignore', 'pipe', 'pipe'], timeout: NODE_TIMEOUT_MS, killSignal: 'SIGKILL' })

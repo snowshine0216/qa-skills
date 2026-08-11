@@ -94,6 +94,7 @@ const runtimeFixture = async () => {
     materializationFs: fs,
     materializationPublisherHooks: { afterDestination },
     afterLaneValidatedBoundary,
+    allowLegacyFixture: true,
   })
   return {
     root, outputRoot, sourcePath, receiptPath, knowledgeRoot, workspace, execute, approved, createRuntime,

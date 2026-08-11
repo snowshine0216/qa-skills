@@ -1,8 +1,10 @@
 import { access, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { createHash } from 'node:crypto'
 import { dirname, join } from 'node:path'
-import { createProductionRuntime } from '../../../lib/campaign/productionRuntime.mjs'
+import { createProductionRuntime as createProductionRuntimeBoundary } from '../../../lib/campaign/productionRuntime.mjs'
 import { readCampaignConfig } from '../../../lib/campaign/campaignConfig.mjs'
+
+const createProductionRuntime = args => createProductionRuntimeBoundary({ ...args, allowLegacyFixtureForTests: true })
 
 const [scenario, phase, outputRoot, controlRoot, repoRoot, operatorDecisionReceipt] = process.argv.slice(2)
 const identity = { case_id: 'BCVE-6124', lane: 'cutoff_clean', trial: 1, attempt: 1 }

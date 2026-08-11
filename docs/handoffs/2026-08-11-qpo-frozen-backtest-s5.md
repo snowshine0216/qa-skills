@@ -9,23 +9,31 @@ Phase 7 knowledge work, and zero live retrieval.
 ## Stage status
 
 - Plan: `docs/superpowers/plans/2026-08-08-qpo-frozen-evidence-backtest.md`
-- Just closed: **Stage 4 — Freeze all three cases** (PR
-  [#693](https://github.com/xuyin_mstr/qa-skills/pull/693), squash-merged
+- Just closed: **Replacement Stage 4 — Freeze all three cases durably** (PR
+  [#695](https://github.com/xuyin_mstr/qa-skills/pull/695), squash-merged
   into `codex/golden-backtest-handoff` as
-  `527d54b0a8399b8b577e2644eb4927eec85e3ca1`).
-- Current branch: `codex/golden-backtest-handoff-s5`.
-- Current milestone remains **Stage 5 — BCVE-6124 canary**.
-- **PAUSED before trial start:** implement and approve the durable-storage
-  remediation below, recapture Stage 4, commit the complete frozen corpus, and
-  obtain a new `INPUT-LOCK-APPROVAL`. No measured trial or live retrieval was
-  started after the loss.
-- Awaiting gate: `DURABLE-STORAGE-PLAN-APPROVAL`.
+  `ae901151a9a0c8deff3279a8ccc2a57a58ea7a42`).
+- Next: **Stage 5 — BCVE-6124 canary**.
+  - Milestone: "BCVE-6124 `cutoff_clean` trial 1 completes ordinary QPO with
+    frozen evidence, valid receipts, exact checks, terminal Phase 7 knowledge
+    work, and zero live retrieval."
+- Remaining after that: Stages 6–9 — complete BCVE-6124, BCFR-4963,
+  BCED-5432, then cross-case reconciliation and enhancement proposals.
+- Integration branch: `codex/golden-backtest-handoff` (worktree kept at
+  `/Users/xuyin/.codex/worktrees/b1af/qa-skills`).
+- No measured Stage 5 trial or live retrieval has started.
+- Durable-storage gate: **approved** by the user with
+  `DURABLE-STORAGE-PLAN-APPROVAL + RECAPTURE-AUTHORIZATION`.
+- Replacement input lock: **approved** for commit
+  `3d17447a7f0ebe684d6d074abc507dbf24cb8185` and corpus tree digest
+  `634859814abf054ef094785e9d22fc6e887b9eb4fbbbdeebb99242a9da6ca284`.
 
 ## Branch + PR
 
-- Branch: `codex/golden-backtest-handoff-s5`.
-- PR: none.
-- Current worktree change: this handoff only.
+- Branch: `codex/golden-backtest-handoff`.
+- PR [#695](https://github.com/xuyin_mstr/qa-skills/pull/695): merged.
+- Next Stage 5 branch: create `codex/golden-backtest-handoff-s5` fresh from the
+  integration branch before starting the canary.
 
 ## Environment & paths
 
@@ -75,6 +83,31 @@ cannot be restored. A new evidence capture and a new input approval are required
 - [x] Confirmed the main worktree and its gitignored `output/` directory still
   exist.
 - [x] Wrote the proposed durable-storage and tracked-corpus plan below.
+- [x] Implemented the primary-checkout output boundary, schema-v2 portable
+  corpus, case-preparation CLI, clean-checkout verifier, and QPO tracked-input
+  materializer using TDD.
+- [x] Updated repository artifact-location guidance and campaign operator docs.
+- [x] Changed Figma access priority to authenticated Codex in-app Browser,
+  authenticated external Chrome, then headed persistent Playwright.
+- [x] Recaptured all 66 ordered family outputs (3 cases × 2 lanes × 11
+  families), including parent receipts and output attestations.
+- [x] Published the 2,168-file tracked corpus and portable lock with tree digest
+  `634859814abf054ef094785e9d22fc6e887b9eb4fbbbdeebb99242a9da6ca284`.
+- [x] Verified all 18 frozen trial manifests through the production QPO input
+  materializer: `FROZEN_CORPUS_VALID`.
+- [x] Verified the portable campaign lock: `INPUTS_VALID`.
+- [x] Confirmed the production campaign root has no `trials/` directory.
+- [x] Added the committed review package under
+  `campaigns/golden-backtest-v1/review/`.
+- [x] Passed exact-commit clean-checkout replay for
+  `3d17447a7f0ebe684d6d074abc507dbf24cb8185`: `CLEAN_CHECKOUT_INPUTS_VALID`,
+  zero live calls, and no campaign runtime output.
+- [x] Received exact `INPUT-LOCK-APPROVAL` for commit
+  `3d17447a7f0ebe684d6d074abc507dbf24cb8185` and corpus tree digest
+  `634859814abf054ef094785e9d22fc6e887b9eb4fbbbdeebb99242a9da6ca284`.
+- [x] Re-ran the Stage 4 gate after approval: `INPUTS_VALID`, no `trials/`, and
+  diff hygiene all exited 0; PR #695 merged into the integration branch as
+  `ae901151a9a0c8deff3279a8ccc2a57a58ea7a42`.
 
 ## Non-negotiable storage contract — user decision 2026-08-11
 
@@ -197,9 +230,11 @@ as `INPUTS_VALID`; no plan or measured trial exists.
    lock/receipt/ledger/docs as one candidate commit. Make no corpus or lock change
    after this commit.
 6. Clone/check out that exact candidate commit into a new temporary directory.
-   Require an empty `git status --porcelain`, assert the main output root and all
-   other `output/` trees are absent, then run input-only verification with live
-   tripwires armed. It must report `INPUTS_VALID` with zero live retrieval.
+   Require an empty `git status --porcelain`, assert the campaign runtime
+   coordinate `output/plan-quality/golden-backtest-v1/` is absent, then run
+   input-only verification with live tripwires armed. Repository-tracked
+   historical `output/verification/` fixtures are not campaign runtime state.
+   Verification must report `INPUTS_VALID` with zero live retrieval.
 7. Write the verification receipt outside the candidate checkout, binding the
    exact commit and corpus tree digest, and stop at a new
    `INPUT-LOCK-APPROVAL`. The approval must name the same commit and digest.
@@ -221,11 +256,13 @@ Only after the new input lock is approved:
 
 ## Remaining (ordered)
 
-- [ ] Obtain `DURABLE-STORAGE-PLAN-APPROVAL`.
-- [ ] Implement and verify R1–R2 on the Stage 5 branch using TDD.
-- [ ] Obtain separate authorization to start R3 live recapture.
-- [ ] Recapture, publish, review, and commit the complete frozen corpus.
-- [ ] Obtain the replacement `INPUT-LOCK-APPROVAL`.
+- [x] Obtain `DURABLE-STORAGE-PLAN-APPROVAL`.
+- [x] Obtain `RECAPTURE-AUTHORIZATION` for all three cases, both lanes, and all
+  eleven ordered evidence families.
+- [x] Complete and verify R1–R2 on the Stage 5 branch using TDD.
+- [x] Recapture, publish, and review the complete frozen corpus.
+- [x] Commit the candidate and pass exact-commit clean-checkout replay.
+- [x] Obtain the replacement `INPUT-LOCK-APPROVAL`.
 - [ ] Run R4's single BCVE-6124 canary and stop at `CANARY-ACCEPTANCE`.
 
 ## Verification — automated (blocking)
@@ -247,7 +284,7 @@ Only after the new input lock is approved:
 | E1 | Output path dossier | Every mutable path begins with the main worktree output root; none begins with `.codex/worktrees`. | Updated Stage 5 handoff and focused test output. |
 | E2 | Portable input ledger | Paths are repository-relative, digests/sizes match, no machine username or disposable worktree identifier appears. | Committed `inputs.lock.json` and input digest ledger. |
 | E3 | Frozen corpus contents | Complete evidence and provenance are present; secrets and evaluator answer sets are absent. | Tracked `frozen-inputs/` tree and redaction report. |
-| E4 | Immutable-commit replay | Input verification succeeds from a clean checkout of the exact candidate commit after all runtime output is absent. | Commit-and-tree-bound verification receipt. |
+| E4 | Immutable-commit replay | Input verification succeeds from a clean checkout of the exact candidate commit while the campaign runtime coordinate is absent. | Commit-and-tree-bound verification receipt. |
 
 ## Archive-cleanup prevention
 
@@ -312,19 +349,16 @@ provider latency and the number of QPO review/refactor rounds dominate them.
 
 ## Awaiting human confirmation
 
-- `DURABLE-STORAGE-PLAN-APPROVAL`: approve R1–R2 before implementation.
-- After implementation and recapture: a new `INPUT-LOCK-APPROVAL` is mandatory.
-- After the canary: `CANARY-ACCEPTANCE` is mandatory.
+- none for the replacement Stage 4 input lock.
+- After the canary, `CANARY-ACCEPTANCE` is mandatory before semantic judges or
+  additional trials.
 
 ## Next command to run
 
-Read this handoff and the Stage 5 verification tables before acting. The first
-implementation session should do R1 and R2 only, test-first, and stop after the
-durable code/documentation gates. It must not start live recapture or the Stage 5
-trial in the same session unless the user separately authorizes those stages.
-
-Suggested first read-only command:
-
 ```sh
-git status --short --branch && git worktree list --porcelain
+git switch -c codex/golden-backtest-handoff-s5
 ```
+
+Then start a fresh parent session with `fork_turns: none`, write the native
+parent receipt, and run the Stage 5 canary command from the approved plan. Stop
+at `CANARY-ACCEPTANCE` without semantic judges or additional trials.

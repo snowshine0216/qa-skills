@@ -59,7 +59,7 @@ function buildPhase1Task(sourceFamily, featureId, runDir, hasSupportingArtifacts
     ? `\nFigma URL: ${validFigmaUrl}`
     : ''
   const figmaPreflightRef = normalized === 'figma'
-    ? `\n- ${join(SKILL_ROOT, 'references/ux-evidence-preflight.md')} — the two access tiers (reuse the operator's logged-in Chrome via the claude-in-chrome MCP, else the headed \`-s=qa-ux\` manual-login browser) and the capture flow`
+    ? `\n- ${join(SKILL_ROOT, 'references/ux-evidence-preflight.md')} — access tiers: the authenticated Codex in-app browser first, then the operator's logged-in Chrome via the claude-in-chrome MCP, then the headed \`-s=qa-ux\` manual-login browser; follow its capture flow`
     : ''
   return `Role: ${sourceFamily} evidence sub-agent for feature QA planning.
 

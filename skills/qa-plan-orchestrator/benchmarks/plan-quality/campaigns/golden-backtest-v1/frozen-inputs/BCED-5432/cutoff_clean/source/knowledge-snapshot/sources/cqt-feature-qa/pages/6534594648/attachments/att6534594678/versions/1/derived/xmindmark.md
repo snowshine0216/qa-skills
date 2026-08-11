@@ -1,0 +1,288 @@
+Feature QA Plan (BCDA-8712)
+- Note
+    - Feature Link [L:https://strategyagile.atlassian.net/browse/BCDA-8712]
+    - Design [L:https://microstrategy.atlassian.net/wiki/spaces/~bohu/pages/6040879227/BCDA-8712+Support+Reset+and+Auto+Apply+in+Selector+Panel]
+    - PR
+        - https://github.com/mstr-kiai/mojojs/pull/8977
+        - https://github.com/mstr-kiai/productstrings/pull/15131
+        - https://github.com/mstr-kiai/dossier-format-react/pull/1565
+- EndToEnd [F]
+    - New button configure
+        - Button configuration survives save, reopen, and publish flow <P1>
+            - In authoring mode, create or edit a selector panel so Reset is enabled and Apply plus Cancel are hidden
+                - Save the dossier
+                    - Reopen the dossier in authoring mode
+                        - The selector panel still shows the same button configuration
+                    - Open the same dossier in Library consumption or Web presentation mode
+                        - The same button configuration is rendered there
+                        - Selector interactions still follow the expected runtime behavior
+                - <-- Source: Confluence 6040879227; GitHub: mojojs PR 8977, dossier-format-react PR 1565 -->
+    - Reset action workflow
+        - Selector panel reset completes a mixed-selector recovery flow <P1>
+            - Open a dossier that contains one selector panel with one dynamic selector, one mandatory selector, and one regular selector
+                - Change each selector away from its current state
+                    - Verify the Apply button becomes enabled
+                        - Click Reset
+                            - Dynamic selector returns to its configured first or last N state
+                            - Mandatory selector returns to its saved default selection
+                            - Regular selector returns to the unset state or All-selected state based on its All-option configuration
+                            - The visible data immediately refreshes to match the reset selector states
+                            - Apply becomes disabled
+                            - Cancel becomes disabled
+                - <-- Source: Jira BCDA-8712, Confluence 6040879227 -->
+        - Existing issue
+            - BCDA-8833
+    - Hidden Apply button workflow
+        - Hidden Apply enables immediate selector application in consumption <P1>
+            - Open a dossier whose selector panel has Apply hidden and Cancel visible
+                - Change a selector value once
+                    - The visible data refreshes immediately without requiring any additional button click
+                - Change the same selector to another value
+                    - The visible data refreshes immediately again
+                - Verify no Apply button is shown in the selector panel
+                - <-- Source: Jira BCDA-8712, Confluence 6040879227 -->
+    - Selector Panel + Selector Window
+- Functional [F]
+    - Button Configuration [F]
+        - Button configuration and authoring controls <P1> [F]
+            - Select a selector panel in authoring mode
+                - Open the panel tab in the format panel
+                    - A Buttons section is visible
+                        - Apply toggle is visible
+                        - Cancel toggle is visible
+                        - Reset toggle is visible
+            - Toggle Reset on for a newly created selector panel
+                - A Reset button appears on canvas
+                    - Its initial visual formatting matches Cancel button styling
+            - Toggle Apply off
+                - The Apply button is removed from the canvas
+            - Toggle Cancel off
+                - The Cancel button is removed from the canvas
+            - Use canvas or layers-panel context menu Delete on one button
+                - The same button state is reflected in the format panel toggle state
+            - <-- Source: Confluence 6040879227; GitHub: mojojs PR 8977 (ButtonBox, DocPanelStack, PanelStackBox), dossier-format-react PR 1565 -->
+        - Empty Selector Status [F]
+            - Empty selector panel guardrails are preserved <P1>
+                - Start from a selector panel containing selectors and buttons
+                    - Toggle off all buttons
+                        - Remove or drag out the final remaining selector or field
+                            - The selector panel does not convert into a visualization container
+                                - Note: this logic is used to handle the difference from normal
+                            - Apply and Cancel buttons are automatically restored so the panel returns to a valid default state
+                - Leave a selector panel with only buttons and no selectors
+                    - The panel is treated as empty by authoring logic
+                        - No corrupted or unsupported canvas state is introduced
+                - <-- Source: Confluence 6040879227; GitHub: mojojs PR 8977 (DocPanelStack, PanelStackBox, UnitContainer) -->
+        - Selector Panel status [F]
+            - Newly created Selector Panel
+            - Existing selector Panel
+                - Add new button
+                    - Check status
+                - Remove the existing button
+                    - Then add back
+                        - Whether the existing format will be kept
+            - Note
+                - Whether iServer will hit unexpected error when saving
+        - Remove the button from different Entry
+            - Layers panel
+            - Format Panel
+            - Context Menu
+    - Reset button status [F]
+        - Panel Selector Status
+            - Reset remains available from an already-unset panel state <P1>
+                - Open a selector panel where every selector is already at its reset or unset state and Reset is visible
+                    - Click Reset without making any additional selector change
+                        - Reset remains clickable
+                        - No error, stuck state, or unexpected selector mutation is introduced
+                        - Apply remains disabled
+                        - Cancel remains disabled
+                - <-- Source: Confluence 6040879227 section 3.1.2 -->
+        - Selection status for the selectors on the Panel [F]
+            - No Selection
+            - Has Selection
+                - Change Selection after opening the dashboard
+                - Open in SC with selection -  Selector is chosen status
+        - Note
+            - Reset Button is always reset
+    - Reset button behavior respects different selector type
+        - Basic
+            - Configure a dynamic selector with a first N or last N selection rule
+                - Change the dynamic selector in consumption mode
+                    - Click Reset
+                        - The selector returns to the authored dynamic-selection rule output
+            - Configure a mandatory selector with a saved default value
+                - Change the selector to a non-default value
+                    - Click Reset
+                        - The selector returns to the saved default value
+                - Question: what will be the behavior? Reset Mandatory will be NOT mandatory any more
+            - Configure a regular selector with All enabled
+                - Change the selector to a subset value
+                    - Click Reset
+                        - All values become selected
+                        - Returned data matches the all-selected state
+            - Configure a regular selector with All disabled
+                - Change the selector to a subset value
+                    - Click Reset
+                        - No explicit value remains selected
+                        - Returned data matches the expected unfiltered result set
+            - <-- Source: Jira BCDA-8712, Confluence 6040879227; GitHub: mojojs PR 8977 (_FieldActions, _PanelStackActions, _UnitActions, DocSelector) -->
+        - Complicated Selector Control Relationship
+            - Selector -> Dynamic Selector
+                - -> 2 level Dynamic Selectors
+                - https://strategyagile.atlassian.net/browse/BCDA-8852
+                    - Not related to Reset, but control
+            - Selector -> Searchbox Selector
+                - -> 2 level Searchbox
+            - Loop control
+                - a -> b -> a
+        - Selector Type
+            - UC
+                - Attribute
+                - Metric
+            - CGB
+                - Custom Group
+                    - https://strategyagile.atlassian.net/browse/BCDA-8857
+                - Multiple Control relationship
+            - Parameter
+            - A/M selector
+    - Without Apply Button [F]
+        - Note
+            - All the selection will be applied directly on the panel
+            - Question
+                - Without Apply button, what is the meaning for Cancel button
+        - Key cases [F]
+            - Keep Apply and Cancel visible in a selector panel
+                - Change a selector without clicking Apply
+                    - Apply becomes enabled
+                    - Cancel becomes enabled
+                - Click Reset before clicking Apply
+                    - Any unapplied manipulation is discarded
+                    - Apply becomes disabled
+                    - Cancel becomes disabled
+            - Selection Behavior
+                - Hide Apply and keep Cancel visible
+                    - Change a selector
+                        - Data refreshes immediately
+                        - Cancel does not restore already-applied prior states beyond the supported design behavior
+                - Hide both Apply and Cancel
+                    - Change a selector
+                        - Data refreshes immediately
+                        - The panel remains usable without dead-end state
+            - <-- Source: Jira BCDA-8712, Confluence 6040879227; GitHub: mojojs PR 8977 (ButtonBox), dossier-format-react PR 1565 (selectorOrFormPanelProperties, doc-panel-page) -->
+        - Apply Button + Selector Window
+            - The window will NOT disappear automatically
+            - Apply the reset, it will stay there.
+    - Runtime scope and mode restrictions are enforced <P2> [F]
+        - Open the dossier in authoring edit mode
+            - Click Reset on canvas while editing content
+                - No unsupported dashboard-runtime side effect is triggered
+        - Open the dossier in Library Consumption mode
+            - Click Reset
+                - Reset behavior executes successfully
+        - Open the dossier in Web Presentation mode
+            - Click Reset
+                - Reset behavior executes successfully
+        - <-- Source: Confluence 6040879227 -->
+- XFunc [F]
+    - Dashboard Manipulation
+        - Duplicate or copy a chapter, page, or panel containing the configured selector panel
+            - The duplicated content preserves the button settings and runtime behavior
+    - Selector Panel Position
+        - Info Window?
+        - Panel Stack
+    - Undo/Repo
+        - Button Creation
+        - Unset manipulation
+    - Pause Mode
+        - Add/Remove the button
+            - [BCDA-8859] [Selector Panel][Pause Mode]It will lead the format panel switch to the default panel when toggling the button to remove the button. - Strategy Jira
+    - Theme and application integration remain intact <P3> [F]
+        - Open the feature in a themed application surface
+            - Verify Apply, Cancel, and Reset respect the active application theme styling
+        - Open the feature where application component control is enabled
+            - Selector panel button visibility and behavior still follow authored configuration
+        - theme will not be applied!
+        - <-- Source: Confluence application feature section -->
+    - Export behavior [F]
+        - Excel
+        - PDF
+    - Format for Selector Panel and button
+        - Existing Panel -> Add new button -> Format
+            - Reset Button
+        - ...
+- Accessibility? [F]
+    - New Button - Cancel in Consumption
+        - Navigate the format-panel Buttons section with keyboard only
+            - Each toggle is reachable with visible focus indication
+                - Toggle state can be changed by keyboard interaction
+        - Navigate runtime selector panel buttons with keyboard only
+            - Reset is reachable and activatable by keyboard
+                - Focus order remains logical when Apply or Cancel are hidden
+    - Existing issues has been there
+        - Miyan
+        - <-- Source: Confluence accessibility section -->
+- i18n [F]
+    - Product strings and visible labels are correct <P2>
+        - Open authoring mode with the feature available
+            - Inspect the Buttons section and selector panel button labels
+                - Apply label is correct
+                - Cancel label is correct
+                - Reset label is correct
+        - Switch to a non-English locale that is supported for the feature area
+            - Open the same authoring and runtime surfaces
+                - No fallback key or untranslated placeholder is displayed for the new or changed button text
+        - <-- Source: GitHub: productstrings PR 15131 (WEB/Strings.fdb), Confluence 6040879227 internationalization section -->
+- Platform Certifications [F]
+    - Web [F]
+        - Library Web
+        - BI Web
+            - Same as Library Authoring
+                - BCDA-8859
+            - Presentation Mode
+                - Check whether it can work
+                - It can work
+    - Browser [F]
+        - Chrome
+        - Edge
+        - Safari
+    - Mobile
+        - iOS  [F]
+            - Question
+                - Support? Or not?
+                - Mengyuan has one new fearture for it
+                    - https://strategyagile.atlassian.net/browse/BCDA-8806 [L:https://strategyagile.atlassian.net/browse/BCDA-8806]
+                - Not able to see the button
+            - Browser
+            - App
+        - Android
+            - Browser
+            - App
+                - Support
+    - Workstation [F]
+        - Old Dashboard Editor
+        - New Dashboard Editor
+    - Embed [F]
+        - Iframe
+        - Native
+            - Panel Stack
+            - Check whether Selector Panel is supported?
+- Upgrade and Compatibility [F]
+    - Open a dossier created before this feature in the new release
+        - Existing selector panels still show Apply and Cancel by default
+            - No unexpected Reset button appears unless explicitly enabled
+    - Compatibility [F]
+        - 2604 Server + 2603 Workstation
+            - New Dashboard Editor
+                - New Library
+        - 2603 Server + 2604 Workstation
+            - Old Editor
+                - No entry to create Selector Panel
+- Stability
+    - N/A
+- Security
+    - N/A
+- <-- Traceability note: Evidence was refreshed from Jira BCDA-8712, Confluence page 6040879227, mojojs PR 8977, productstrings PR 15131, and dossier-format-react PR 1565. The PR titles reference BCDA-8781 or AHSC-2111, but the linked Jira and design doc describe the same selector-panel reset and auto-apply feature requested here. -->
+- Limitation
+    - Dynamic in SP
+        - https://strategyagile.atlassian.net/browse/BCDA-8935
+    - A11y not supported, know problems

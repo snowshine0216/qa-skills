@@ -29,6 +29,10 @@ const SHA = /^[0-9a-f]{64}$/
 const canonicalize = value => Array.isArray(value) ? value.map(canonicalize) : value && typeof value === 'object' ? Object.fromEntries(Object.keys(value).sort().map(key => [key, canonicalize(value[key])])) : value
 const digest = value => createHash('sha256').update(JSON.stringify(canonicalize(value))).digest('hex')
 const sameCanonical = (left, right) => JSON.stringify(canonicalize(left)) === JSON.stringify(canonicalize(right))
+const relayPaths = ({ outputRoot, caseId }) => Object.freeze([
+  { manifest: resolve(outputRoot, 'preparation', 'capture-manifest.json'), preparation: resolve(outputRoot, 'preparation', 'capture-contract.json') },
+  { manifest: resolve(outputRoot, 'preparation', 'cases', caseId, 'capture-manifest.json'), preparation: resolve(outputRoot, 'preparation', 'cases', caseId, 'capture-contract.json') },
+])
 const standardReceipt = receipt => receipt?.schema_version === 1 && receipt?.runtime === 'codex' && typeof receipt?.agent_id === 'string' && receipt.agent_id && typeof receipt?.agent_type === 'string' && receipt.agent_type && typeof receipt?.model === 'string' && receipt.model && receipt?.model_source === 'parent_attested_runtime' && (receipt?.profile_digest === '' || SHA.test(receipt?.profile_digest ?? '')) && typeof receipt?.dispatched_at === 'string' && !Number.isNaN(Date.parse(receipt.dispatched_at)) && typeof receipt?.output_path === 'string'
 
 export const validateParentDispatchReceipt = ({ receipt, attestation, outputPath, outputDigest, agentId, agentType }) => {
@@ -79,7 +83,8 @@ export const resolveRelayRequest = async ({ trustedPreparationFor, ...request })
   if (matches.length !== 1) throw new Error('CAMPAIGN_CAPTURE: relay manifest must contain exactly one matching request')
   const args = matches[0].openclaw?.args
   if (args?.output_file !== request.outputPath || args?.provider_response_path !== request.providerResponsePath) throw new Error('CAMPAIGN_CAPTURE: relay request paths do not match')
-  if (args?.manifest_path !== request.manifestPath || request.manifestPath !== resolve(request.outputRoot, 'preparation', 'capture-manifest.json')) throw new Error('CAMPAIGN_CAPTURE: relay manifest path is not canonical')
+  const canonicalRelay = relayPaths(request).find(row => row.manifest === request.manifestPath)
+  if (args?.manifest_path !== request.manifestPath || !canonicalRelay) throw new Error('CAMPAIGN_CAPTURE: relay manifest path is not canonical')
   if (!COMMIT.test(args?.qpo_commit ?? '')) throw new Error('CAMPAIGN_CAPTURE: relay request has no pinned QPO commit')
   const pinPath = resolve(request.outputRoot, 'preparation', 'qpo-commit.json')
   const pinEntry = await lstat(pinPath)
@@ -93,7 +98,7 @@ export const resolveRelayRequest = async ({ trustedPreparationFor, ...request })
   const dependency = args.depends_on ? { ...args.depends_on, output_path: args.depends_on_receipt?.replace(/\.dispatch-receipt\.json$/, ''), receipt_path: args.depends_on_receipt, attestation_path: args.depends_on_attestation_path } : null
   const contract = { case_id: request.caseId, lane: request.lane, family: request.family, role: matches[0].openclaw.agentName, output_file: args.output_file, provider_response_path: args.provider_response_path, source_coordinates: args.source_coordinates, source_contract: args.source_contract, qpo_commit: args.qpo_commit, ...(Object.hasOwn(args, 'provider_adapter_command') ? { provider_adapter_command: args.provider_adapter_command } : {}), worker_command: args.worker_command, dependency }
   if (args?.relay_contract?.manifest_path !== request.manifestPath || args.relay_contract.request_digest !== digest(contract)) throw new Error('CAMPAIGN_CAPTURE: relay request digest is invalid')
-  const preparationPath = resolve(request.outputRoot, 'preparation', 'capture-contract.json')
+  const preparationPath = canonicalRelay.preparation
   const preparationEntry = await lstat(preparationPath).catch(() => { throw new Error('CAMPAIGN_CAPTURE: persisted capture contract is missing') })
   if (!preparationEntry.isFile() || preparationEntry.isSymbolicLink()) throw new Error('CAMPAIGN_CAPTURE: persisted capture contract must be a regular file')
   const preparation = JSON.parse(await readFile(preparationPath, 'utf8'))
@@ -101,7 +106,7 @@ export const resolveRelayRequest = async ({ trustedPreparationFor, ...request })
   if (args.relay_contract?.preparation_path !== preparationPath || args.relay_contract?.preparation_contract_digest !== digest(preparation.contracts)) throw new Error('CAMPAIGN_CAPTURE: relay request does not match persisted capture contract')
   const anchored = preparation.contracts.filter(row => row?.case_id === request.caseId && row?.lane === request.lane && row?.family === request.family)
   if (anchored.length !== 1 || !sameCanonical(anchored[0], contract)) throw new Error('CAMPAIGN_CAPTURE: relay request contract differs from persisted preparation metadata')
-  const trusted = await trustedPreparationFor({ outputRoot: request.outputRoot, qpoCommit: args.qpo_commit })
+  const trusted = await trustedPreparationFor({ outputRoot: request.outputRoot, qpoCommit: args.qpo_commit, manifestPath: request.manifestPath })
   if (trusted?.schema_version !== 1 || trusted?.kind !== 'qpo-frozen-evidence-capture-contract' || trusted?.campaign !== preparation.campaign || trusted?.qpo_commit !== args.qpo_commit || !Array.isArray(trusted?.contracts)) throw new Error('CAMPAIGN_CAPTURE: trusted capture contract is invalid')
   const trustedAnchor = trusted.contracts.filter(row => row?.case_id === request.caseId && row?.lane === request.lane && row?.family === request.family)
   if (trustedAnchor.length !== 1 || !sameCanonical(trustedAnchor[0], contract)) throw new Error('CAMPAIGN_CAPTURE: relay request differs from the pinned trusted capture contract')

@@ -1,0 +1,8 @@
+{
+  "artifact_id": "cqt-feature-qa:page:6493077686@v10",
+  "source_id": "cqt-feature-qa",
+  "page_id": "6493077686",
+  "page_version": 10,
+  "title": "BCVE-8235: Support export setting to show/hide the \"Metric\" column during exporting",
+  "content_sha256": "6ada84ab3cf153e05f69f6583cea14bdeb93f5153bab8033fe3cf0f649157ca3"
+}

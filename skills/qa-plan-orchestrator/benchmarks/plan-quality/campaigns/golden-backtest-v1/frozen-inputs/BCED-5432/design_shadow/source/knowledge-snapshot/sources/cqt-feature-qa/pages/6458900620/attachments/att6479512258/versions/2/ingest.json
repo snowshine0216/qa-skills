@@ -1,0 +1,19 @@
+{
+  "artifact_id": "cqt-feature-qa:attachment:att6479512258@v2",
+  "attachment_id": "att6479512258",
+  "attachment_version": 2,
+  "failure_code": null,
+  "hashes": {
+    "derived_sha256": "4eaefaab18b7360c3cb097354787c92dd2b2a801cde449a3585d4d3d42a66b9c",
+    "source_sha256": "67eaf75698ee937bb0d5dfb195f5de21bcb071b41f4e1aaff9bef3d2ac23fa4e"
+  },
+  "kind": "xmind",
+  "output_path": "pages/6458900620/attachments/att6479512258/versions/2/derived/xmindmark.md",
+  "page_id": "6458900620",
+  "parser": "markxmind",
+  "reason": "converted with markxmind",
+  "release_gate_impact": false,
+  "schema_version": 1,
+  "status": "converted",
+  "title": "Frontend_Seamless Switch Between Dashboard Consumption and Editor QA Plan.xmind"
+}

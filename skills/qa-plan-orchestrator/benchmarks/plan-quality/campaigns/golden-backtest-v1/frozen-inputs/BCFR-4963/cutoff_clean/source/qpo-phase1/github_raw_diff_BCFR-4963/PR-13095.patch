@@ -1,0 +1,22 @@
+From 4ca32d2a127906b8ddaef09b5c7e234e73a60708 Mon Sep 17 00:00:00 2001
+From: qma2 <qma2@strategy.com>
+Date: Wed, 22 Jul 2026 13:41:45 +0800
+Subject: [PATCH] parallel execution only default ON
+
+---
+ Common/Base/Base/PrivateSource/FeatureFlag/FeatureFlag.cpp | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/Common/Base/Base/PrivateSource/FeatureFlag/FeatureFlag.cpp b/Common/Base/Base/PrivateSource/FeatureFlag/FeatureFlag.cpp
+index 4be28b6a9ceb..5b678ffd5036 100644
+--- a/Common/Base/Base/PrivateSource/FeatureFlag/FeatureFlag.cpp
++++ b/Common/Base/Base/PrivateSource/FeatureFlag/FeatureFlag.cpp
+@@ -154,7 +154,7 @@ namespace MBase
+ 		L"Engine/MTDIPushDownDA", // 2026-4-15, disable PushDownDA for live MTDI by default
+ 		//L"BI/IncrementalExecutionAfterManipulation", // disable after manipulation
+ 		L"features.log-auto-expiry", // 2026-06-19, disable log auto-expiry by default 
+-		L"BI/EnableParallelExecutionOnly" // enable parallel execution and disable parallel retrieval
++		//L"BI/EnableParallelExecutionOnly" // enable parallel execution and disable parallel retrieval
+ 
+ }; 
+ 

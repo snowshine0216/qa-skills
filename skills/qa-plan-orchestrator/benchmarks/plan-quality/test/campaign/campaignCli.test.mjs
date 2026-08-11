@@ -82,6 +82,17 @@ describe('campaign CLI fixture integration', () => {
     expect(dependencies.calls).toEqual([])
   })
 
+  it('forwards case preparation request and authorization paths without creating a trial identity', async () => {
+    const dependencies = runtime()
+    let received
+    dependencies.services.prepare = async value => { received = value; return { pending: true, spawn_manifests: ['/campaign/preparation/cases/BCVE-6124/capture-manifest.json'] } }
+    const parseCasePrepare = () => ({ command: 'prepare', campaign: config.id, caseId: 'BCVE-6124', captureRequestPath: '/requests/BCVE-6124.json', captureAuthorizationPath: '/authorizations/BCVE-6124.json' })
+    const cli = createCampaignCli({ readConfig: async () => config, parseArgs: parseCasePrepare, mode: 'live', ...dependencies })
+    await expect(cli.execute(['prepare'])).resolves.toMatchObject({ status: 'PREPARATION_PENDING' })
+    expect(received).toMatchObject({ mode: 'live', campaign: config.id, caseId: 'BCVE-6124', captureRequestPath: '/requests/BCVE-6124.json', captureAuthorizationPath: '/authorizations/BCVE-6124.json' })
+    expect(received).not.toHaveProperty('identity')
+  })
+
   it('uses an attempt-qualified lease and events, and evaluates exact evidence before semantic evidence', async () => {
     const dependencies = runtime()
     dependencies.eventStore.replay = async () => ({ attempts: { 'BCVE-6124/cutoff_clean/1/1': { stage: 'qpo_completed', terminal: false, binding_digest: 'a'.repeat(64) } } })

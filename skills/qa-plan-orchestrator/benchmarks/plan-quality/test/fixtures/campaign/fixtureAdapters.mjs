@@ -143,6 +143,7 @@ export const createFixturePreparation = ({ io, outputRoot, fixture, boundaries, 
     return { ok, record }
   }
   const verifier = createInputLock({
+    allowLegacyFixture: true,
     verifyFrozenFile: async file => { const child = relative(file.root, file.path); const contained = child !== '' && !child.startsWith('..') && !child.startsWith('/'); return { ...file, contained, ok: contained && await exists(file.path) && await io.hashFile(file.path) === file.sha256 } },
     verifyGithubPartition: async ({ root, github }) => { const frozen = JSON.parse(await readFile(join(root, 'frozen/github_eligible_capture.json'), 'utf8')); return { ok: JSON.stringify(frozen) === JSON.stringify(github), root } },
     scanAnswerSets: async ({ root }) => { const found = (await filesBelow(join(root, 'frozen'))).some(path => /answer-sets?|defects|candidates/i.test(path)); return { ok: !found, root, answer_sets_present: found } },

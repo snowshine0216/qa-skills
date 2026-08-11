@@ -1,0 +1,19 @@
+{
+  "artifact_id": "cqt-feature-qa:attachment:att6492586191@v1",
+  "attachment_id": "att6492586191",
+  "attachment_version": 1,
+  "failure_code": null,
+  "hashes": {
+    "derived_sha256": "5e1c5a2a3ceada51f14b0983cb073d7625bb17268156586222098866b8bf971e",
+    "source_sha256": "228813d59b7a4d1e73fd3010e058d08ddfb71e35fc5e9f052ba95cc76e5257f6"
+  },
+  "kind": "xmind",
+  "output_path": "pages/6480166913/attachments/att6492586191/versions/1/derived/xmindmark.md",
+  "page_id": "6480166913",
+  "parser": "markxmind",
+  "reason": "converted with markxmind",
+  "release_gate_impact": false,
+  "schema_version": 1,
+  "status": "converted",
+  "title": "26.08 QA plan for BCVE-5671 GoogleDriveFolder.xmind"
+}

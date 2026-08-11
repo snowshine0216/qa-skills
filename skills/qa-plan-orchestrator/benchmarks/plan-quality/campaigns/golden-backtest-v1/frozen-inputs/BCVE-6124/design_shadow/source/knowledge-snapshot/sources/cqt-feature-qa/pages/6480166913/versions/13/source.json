@@ -1,0 +1,8 @@
+{
+  "artifact_id": "cqt-feature-qa:page:6480166913@v13",
+  "source_id": "cqt-feature-qa",
+  "page_id": "6480166913",
+  "page_version": 13,
+  "title": "BCVE-5671: Export Content (Report/Dashboard) from Library to Google Sheets (V2) to the Google Drive folder of choice",
+  "content_sha256": "4e9119d6771aa2148810833322862c01862b6d8feb1a018d4ad8b22ba0d6da9f"
+}

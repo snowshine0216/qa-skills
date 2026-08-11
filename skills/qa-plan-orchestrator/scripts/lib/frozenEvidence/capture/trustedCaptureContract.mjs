@@ -47,10 +47,10 @@ const normalizePinnedConfig = ({ bytes, outputRoot, qpoCommit }) => {
 
 // Git object identity is the independent boundary: the child may rewrite its relay
 // directory, but it cannot make a known commit hash yield different campaign bytes.
-export const readTrustedCapturePreparation = async ({ outputRoot, qpoCommit, repoRoot = captureWorkerRepositoryRoot }) => {
+export const readTrustedCapturePreparation = async ({ outputRoot, qpoCommit, manifestPath, repoRoot = captureWorkerRepositoryRoot }) => {
   if (!COMMIT.test(qpoCommit ?? '')) fail('requires a valid pinned QPO commit')
   if (await readHeadCommit(repoRoot) !== qpoCommit) fail('must equal the worker repository HEAD commit')
   const bytes = await readPinnedFile({ repoRoot, qpoCommit, path: CAMPAIGN_PATH })
   const config = normalizePinnedConfig({ bytes, outputRoot, qpoCommit })
-  return buildCampaignCapturePreparation({ config, outputRoot })
+  return buildCampaignCapturePreparation({ config, outputRoot, ...(manifestPath ? { manifestPath } : {}) })
 }

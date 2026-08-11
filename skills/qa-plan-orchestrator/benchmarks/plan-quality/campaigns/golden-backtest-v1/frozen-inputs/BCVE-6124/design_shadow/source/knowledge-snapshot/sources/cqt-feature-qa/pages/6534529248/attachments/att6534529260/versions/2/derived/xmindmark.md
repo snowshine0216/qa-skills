@@ -1,0 +1,428 @@
+Feature QA Plan — BCED-5432
+- Test Environment
+- Pre-Requisites
+    - Objects to Create (this environment)
+    - Test Users
+    - Test Objects
+    - Application and Environment Configurations
+    - Locale
+- Scenario Coverage
+- EndToEnd
+    - Representative Save-with-Comment Journey
+        - <P1> [happy-path] End-to-end Dashboard Save with a comment appears in Change Journal history
+            - Apply CFG_CommentsOn (required since the dialog is off by default), then sign in as USR_Author and open the editable Dashboard DSH_Editable in edit mode
+                - Make a small edit, click Save, enter a descriptive comment, and confirm the dialog
+                    - The dashboard is saved after the comment is confirmed
+                    - The entered comment appears as the newest entry in the object's Change Journal history
+    - Interruption Journey
+        - <P2> [interruption] End-to-end Dashboard Save aborted by closing the comment dialog leaves the dashboard unchanged
+            - Sign in as USR_Author and open the editable Dashboard DSH_Editable in edit mode
+                - Make a small edit, click Save, then close the comment dialog without confirming
+                    - The dashboard is not saved and stays in its pre-edit state
+                    - No new entry is added to the object's Change Journal history
+    - Required-Comment Recovery Journey
+        - <P2> [error-recovery] End-to-end Dashboard Save under server-required mode recovers after the empty-comment block
+            - Sign in as USR_Author, apply the configuration CFG_RequiredMode, and open the editable Dashboard DSH_Editable in edit mode
+                - Make a small edit, click Save, leave the comment empty and attempt to confirm, then type a descriptive comment and confirm
+                    - The confirm stays blocked while the comment is empty and the save does not proceed
+                    - After a comment is entered the confirm succeeds and the dashboard is saved
+                    - The entered comment appears as the newest entry in the object's Change Journal history
+- Core Functional Flows
+    - Dashboard Save comment capture
+        - <P1> [AC1] Author saves an edited Dashboard with a comment and it lands in Change Journal history
+            - Sign in as USR_Author and open DSH_Editable in edit mode
+                - Make a small edit, click Save, enter a descriptive comment, and confirm
+                    - The comment dialog appears before the dashboard is written
+                    - The dashboard is saved after the comment is confirmed
+                    - The entered text is recorded as the change description for this save
+        - <P1> [internal] Dashboard direct Save routes through the RWD comment path and carries the comment into the save
+            - Sign in as USR_Author, open DSH_Editable, edit it, and start a direct Save
+                - Enter a comment, confirm, and observe how the direct Save is routed
+                    - The direct Save opens the comment dialog through the RWD direct-save-with-comment path before the underlying save runs
+                    - The underlying `saveFn` is called with the entered comment only after the dialog is confirmed
+                    - Closing the dialog without confirming aborts the direct Save
+        - <P1> [behavior-change] No comment dialog appears by default when the author saves an edited Dashboard
+            - Sign in as USR_Author with default configuration (no user-comments setting applied — CFG_CommentsDefaultOff) and open an editable Dashboard
+                - Make an edit and click Save
+                    - No comment dialog appears
+                    - The dashboard is saved directly, with no comment prompt — the out-of-box save experience is unchanged
+                    - After applying CFG_CommentsOn and saving again, the comment dialog does appear, confirming the application setting is the gate
+    - Dashboard Save As comment capture
+        - <P1> Author does Dashboard Save As with a comment and a new dashboard is saved with the comment attached
+            - Sign in as USR_Author and open the editable Dashboard DSH_Editable
+                - Choose Save As, enter a comment in the User Comments box, and confirm
+                    - A new dashboard is created
+                    - The entered comment is attached to the new dashboard's change history
+        - <P1> [internal] Dashboard Save As reads the comment from the editor group and passes it into its save parameters
+            - Choose Save As on an editable Dashboard and enter a comment
+                - Confirm the Save As and inspect the values passed into the save
+                    - The comment is read from `userCommentGroup.userCommentInput.value`
+                    - The value is passed as `this.saveParams.userComment`
+                    - The `saveParams.userComment` field carries the entered text into the save request
+    - Report Save comment capture
+        - <P1> Author saves an edited Report with a comment and it lands in Change Journal history
+            - Sign in as USR_Author and open the editable Report RPT_Editable in edit mode
+                - Make a small edit, click Save, enter a descriptive comment, and confirm
+                    - The comment dialog appears before the report is written
+                    - The report is saved after the comment is confirmed
+                    - The entered text is recorded as the change description for this save
+        - <P1> [behavior-change] No comment dialog appears by default when the author saves an edited Report
+            - Sign in as an author with default configuration (no user-comments setting applied — CFG_CommentsDefaultOff) and open an editable Report
+                - Make an edit and click Save
+                    - No comment dialog appears
+                    - The report is saved directly, with no comment prompt — the out-of-box save experience is unchanged
+                    - After applying CFG_CommentsOn and saving again, the comment dialog does appear, confirming the application setting is the gate
+        - <P1> [internal] Report Save writes the change-journal metadata onto the report before the underlying save runs
+            - Open an editable Report, edit it, and start a Save
+                - Enter a comment, confirm, and inspect the change-journal metadata set on the report
+                    - `setChangeJournalEnabled` is set to true on the report before saving
+                    - `setChangeJournalComment` records the entered `comment` on the report
+    - Report Save As comment capture
+        - <P1> [internal] Report Save As carries the entered comment in the save request body
+            - Sign in as USR_Author and choose Save As on an editable Report
+                - Enter a comment in the User Comments box and confirm the Save As
+                    - The Save As request body includes `body.changeJournal.userComments` equal to the entered text
+                    - The `changeJournal.userComments` value matches the comment shown in the dialog
+                    - The request carries `body.changeJournal` only when a comment was entered
+        - <P2> Author does Report Save As with no comment and the save still completes
+            - With CFG_CommentsOn applied (dialog shown, optional mode), choose Save As on an editable Report and leave the comment empty
+                - Confirm the Save As
+                    - A new report is created
+                    - The request carries no change-journal comment field
+    - Prompted dashboard save comment capture
+        - <P2> Author saves a prompted Dashboard with a comment and the prompt answers are preserved
+            - Sign in as USR_Author, open DSH_Prompted, answer its prompts, make a small edit, and Save with a comment
+                - Confirm the comment and reopen the saved dashboard
+                    - The comment dialog appears after the prompt answers are resolved
+                    - The comment is recorded in the dashboard's Change Journal history
+                    - The prompt answers and selections are preserved through the save-with-comment flow
+        - <P2> The comment dialog and the prompt dialog do not interfere on a prompted Dashboard Save As
+            - Open DSH_Prompted, answer its prompts, and choose Save As with a comment
+                - Watch the ordering of the prompt dialog and the comment dialog
+                    - The prompt dialog and the comment dialog appear in sequence without overlapping or blocking each other
+                    - The Save As completes with the prompt answers applied and the comment attached to the new dashboard
+    - Object-type boundary checks
+        - <P2> [AC2] Supported object types prompt for and record a comment while Document and AI Bot are boundary-verified
+            - Sign in as USR_Author and save a Dashboard, an editable Report, and a Freeform SQL Report using RPT_FreeformSQL each with a distinct comment, then attempt saves of a Document and an AI Bot
+                - Compare the prompt behavior across the supported types and the boundary types
+                    - Dashboard, Report, and the Freeform SQL Report each show the comment prompt and record the comment in change history
+                    - Dashboard and Report are the fully supported comment-capture families
+                    - Document and AI Bot are treated as boundary types whose dialog behavior is only observed, not assumed
+        - <P2> Verify whether the comment dialog appears when an editable Document is saved
+            - Sign in as USR_Author and open the editable Document DOC_Editable, then Save and Save As it
+                - Observe whether the comment dialog appears and how the save proceeds
+                    - If the dialog appears, the entered comment is recorded and the save finishes with no error
+                    - If the dialog does not appear, record it as a coverage gap for follow-up because Document wiring is not confirmed in the reviewed PRs
+        - <P2> Verify whether the comment dialog appears when an AI Bot is saved
+            - Sign in as USR_Author and open the AI Bot BOT_AIBot in Library Home, then Save and Save As it
+                - Observe whether the comment dialog appears and how the save proceeds
+                    - If the dialog appears, the entered comment is recorded and the save finishes with no error
+                    - If the dialog does not appear, record it as a coverage gap for follow-up because AI Bot wiring is not confirmed in the reviewed PRs
+    - Feature-flag gating for user comments
+        - <P1> [AC4] An administrator turns the user-comments application setting on and the Save prompt now appears
+            - Apply the application configuration CFG_CommentsOn and sign in as an author
+                - Save and Save As an editable Dashboard and an editable Report
+                    - The comment dialog appears on both Save and Save As once the setting is turned on
+                    - With the setting left at its default off state (no config), neither Save nor Save As prompts for a comment
+                    - Turning the setting back off restores the no-prompt default
+        - <P1> [behavior-change] The comment dialog stays suppressed by default when no user-comments setting is applied
+            - Sign in as an author in a standard Library environment with default configuration (CFG_CommentsDefaultOff)
+                - Save an edited Dashboard
+                    - No comment dialog appears by default
+                    - The default-off behavior leaves the out-of-box save experience unchanged for all Library authors
+        - <P1> [internal] The user-comments gating resolves from embed state, the server required setting, the client disable, and the application setting
+            - Sign in as USR_Author in a standard Library environment and begin a Save
+                - Inspect the resolved gating state before the dialog opens
+                    - `isUserCommentsEnabled` is disabled whenever the session is embedded in Workstation
+                    - When `isUserCommentsRequired` is true the dialog is enabled even if the application setting is off or the client disabled comments
+                    - When required mode is off, the dialog is enabled only when the client has not disabled comments and `appConfigGeneralSettings.allowUserComments` is true
+                    - The application-level enablement now checks only the allow-user-comments application setting after the embed check moved into the combined gate; `allowUserComments` now defaults to **false**, so with no config applied the app-level branch resolves false and the dialog stays disabled unless required mode overrides it
+    - Workstation-embed suppression
+        - <P1> The comment dialog is suppressed when Library runs embedded in Workstation
+            - Open Library embedded in Workstation using ENV_WorkstationEmbed and sign in as an author
+                - Save and Save As an editable Dashboard and an editable Report
+                    - No comment dialog appears on Save or Save As
+                    - The save and Save As complete without a comment prompt
+        - <P2> [internal] The embed selector forces the comment feature off in embedded Library
+            - In the embedded Library session, begin a save and inspect the gating state
+                - Read the embed and enablement flags before the save runs
+                    - `selectIsWorkstationEmbed` reports the session as embedded
+                    - `isWorkstationEmbed` being true drives `isUserCommentsEnabled` to disabled regardless of the other flags
+    - Save flow gating order
+        - <P1> [internal] The comment enablement check runs through the null-safe helper before the underlying save proceeds
+            - Sign in as USR_Author and open an editable Dashboard in authoring mode
+                - Begin a document toolbar save and observe the enablement evaluation
+                    - `isUserCommentsEnabled` is evaluated through `FUNC.safeCall` before `saveFn` is called
+                    - A `UserCommentDialog` is created and opened only when the enablement check returns enabled
+        - <P2> The save proceeds without a dialog and without error when the app object does not expose the comment methods
+            - Sign in as an author and open an editable dashboard whose app object lacks the comment methods
+                - Trigger a document toolbar save
+                    - No comment dialog appears
+                    - The save completes and no error is shown
+    - Comment dialog rendering
+        - <P2> The comment dialog shows its title, description text, and comment box on Dashboard Save and Save As
+            - Sign in as an author and open an editable Dashboard, then start a Save
+                - Read the dialog header, body text, and input area
+                    - The dialog title reads "User Comments"
+                    - The description reads "The comment should describe changes made to the object"
+                    - A multi-row comment box and a confirm button are shown
+        - <P2> [internal] The Save As editor shows the user-comments group only when comments are allowed
+            - Open an editable object and choose Save As with comments allowed
+                - Inspect the Save As editor layout for the comment group
+                    - The `userCommentGroup` section is shown only when `allowUserComment` is bound true
+                    - The `withUserComment` class is applied so the folder-create button shifts to make room
+    - Change Journal persistence
+        - <P1> A saved comment appears in the object's Change Journal history
+            - Sign in as an author, edit an object, and save it with a distinctive comment
+                - Open the object's change history and read the newest entry
+                    - The newest change entry shows the exact comment that was entered
+                    - The entry is attributed to the author and timestamped for this save
+        - <P2> Each save path records its comment independently
+            - Save a Dashboard on direct Save, Save As a Dashboard, Save a Report, and Save As a Report each with a distinct comment
+                - Review the change history for all four resulting objects
+                    - The Dashboard direct-Save comment appears on the dashboard
+                    - The Dashboard Save As comment appears on the new dashboard
+                    - The Report Save comment appears on the report
+                    - The Report Save As comment appears on the new report
+    - Comment dialog dismissal
+        - <P2> [AC5] Checking "Don't show it again" persists the client disable and suppresses the dialog on later saves
+            - Sign in as USR_Author and open DSH_Editable whose Save shows the comment dialog
+                - Check "Don't show it again", confirm the comment, then edit and Save the dashboard again in the same browser
+                    - The comment dialog does not reappear on the next save in the same browser
+                    - The disable choice persists for this user in this browser across later saves
+        - <P2> Server-required mode overrides the client disable and still prompts a disabled user
+            - Sign in as USR_Author who has already turned on "Don't show it again" using CFG_UserCommentsDisabled, then apply CFG_RequiredMode
+                - Edit DSH_Editable and Save it
+                    - The comment dialog is shown again even though the client disable was set
+                    - The server required-comment setting takes precedence over the per-browser disable choice
+    - Mandatory Change Journal setting compliance
+        - <P1> With the environment mandatory Change Journal setting on, the comment prompt is forced and cannot be skipped
+            - Enable the mandatory setting using CFG_MandatoryJournal and sign in as an author
+                - Edit and save a supported object and attempt to dismiss the prompt without a comment
+                    - The comment prompt appears on save and cannot be bypassed
+                    - The save is blocked until a non-empty comment is entered
+        - <P2> The mandatory Change Journal setting applies to both Dashboard and Report saves
+            - With CFG_MandatoryJournal enabled, save an edited Dashboard and an edited Report
+                - Attempt each save without entering a comment
+                    - Both the Dashboard save and the Report save force the comment prompt
+                    - Neither save proceeds until a non-empty comment is entered
+    - Project change-journal on/off honoring
+        - <P1> With a project's Change Journal disabled, saving a Report logs no change entry
+            - Open the project PRJ_JournalDisabled where Change Journal is turned off and sign in as an author
+                - Edit and save a Report
+                    - The save completes
+                    - No change entry is written to the object's history for this save
+        - <P2> With a project's Change Journal disabled, saving a Dashboard logs no change entry
+            - Open the project PRJ_JournalDisabled and sign in as an author
+                - Edit and save a Dashboard
+                    - The save completes
+                    - No change entry is written to the dashboard's history for this save
+- Error Handling / Recovery
+    - Server-required comment enforcement
+        - <P1> [AC3] With the server required-comment setting on, Dashboard Save is blocked until a non-empty comment is entered
+            - Apply CFG_RequiredMode and sign in as USR_Author, then open DSH_Editable and start a Save
+                - Leave the comment empty and try to confirm, then type a descriptive comment and confirm
+                    - The confirm control stays disabled while the comment box is empty and the dashboard is not saved
+                    - After a non-empty comment is entered the confirm succeeds and the dashboard is saved
+                    - The entered comment appears as the newest entry in the dashboard's Change Journal history
+        - <P2> With the server required-comment setting off, the comment stays optional on Dashboard Save and Save As
+            - Sign in as USR_Author with the server required-comment setting off and open DSH_Editable
+                - Save and Save As the dashboard without typing a comment
+                    - The confirm control is enabled without any comment entered
+                    - Both saves complete and no empty-comment block appears
+        - <P2> When the required-comment setting cannot be read, required mode stays off and the comment is optional
+            - Sign in as USR_Author in a session where the required-comment setting cannot be retrieved, then open DSH_Editable
+                - Save the dashboard without typing a comment
+                    - Required mode is treated as off because the setting could not be read
+                    - The save completes with the comment optional and no block
+        - <P2> With server-required mode on, the confirm button stays disabled until a non-empty comment is typed
+            - Apply CFG_RequiredMode and sign in as USR_Author, then open DSH_Editable and start a Save so the dialog opens in required mode
+                - Type only spaces, then type visible text, watching the confirm button
+                    - The confirm button starts disabled when the dialog opens
+                    - Typing only spaces keeps the confirm button disabled
+                    - Typing visible text enables the confirm button
+        - <P2> [internal] Required mode wires the confirm button state to the comment box content
+            - With CFG_RequiredMode applied, open the comment dialog
+                - Type and clear the comment box to observe the button state change
+                    - The dialog enters required mode because `requireUserComment` is true
+                    - The `onvalueChange` handler on the comment box toggles the confirm button as the trimmed content changes
+        - <P2> With server-required mode on, Report Save As blocks an empty comment through the disabled confirm
+            - Apply CFG_RequiredMode and sign in as USR_Author, then choose Save As on RPT_Editable
+                - Leave the User Comments box empty and try to confirm the Save As
+                    - No "Please enter a comment" alert appears because that placeholder alert was removed
+                    - The disabled confirm keeps the Save As from proceeding until a non-empty comment is entered
+                    - No new report is created while the comment is empty
+    - Dialog cancel and abort handling
+        - <P1> Closing the Save comment dialog with the X aborts the Dashboard save
+            - Sign in as an author, edit DSH_Editable, and click Save to open the comment dialog
+                - Close the dialog with the X without confirming
+                    - The dashboard is not saved and stays unchanged
+                    - No change entry is recorded for the abandoned save
+        - <P2> Closing the Save comment dialog with the X aborts the Report save
+            - Sign in as an author, edit RPT_Editable, and click Save to open the comment dialog
+                - Close the dialog with the X without confirming
+                    - The report is not saved and stays unchanged
+                    - No change entry is recorded for the abandoned save
+        - <P1> [internal] The Save promise resolves only on confirm and rejects when the dialog is closed without saving
+            - Open the Save comment dialog and observe the outcome for confirm versus close
+                - Confirm once, then repeat and close without confirming
+                    - The underlying `saveFn` proceeds only after the confirm resolves the dialog
+                    - Closing without confirming rejects the flow and the save is aborted
+- Regression / Known Risks
+    - Custom palette regression watch
+        - <P3> The custom palette save flow still persists the palette, guarding the disabled palette test
+            - Sign in as an author and apply a custom palette to a dashboard, then save it
+                - Reopen the dashboard and inspect the palette
+                    - The custom palette is still applied after save and reopen
+                    - The gap left by the disabled custom-palette check is covered by this manual pass
+        - <P3> The commented-out custom palette test is flagged for regression follow-up
+            - Review the disabled custom-palette test introduced alongside this feature
+                - Confirm its coverage is replaced by a manual pass and record the follow-up
+                    - The disabled test is flagged as a regression coverage loss to restore
+                    - The manual custom-palette pass stands in until the test is re-enabled
+    - Save flow regression watch
+        - <P3> Adding the comment prompt does not disturb the existing Save and Save As paths for supported objects
+            - Sign in as an author and run Dashboard direct Save, Dashboard Save As, Report Save, and Report Save As with the comment dialog enabled
+                - Enter and confirm a comment on each of the four save paths
+                    - Each object is written and preserved exactly as it was before the comment step was introduced
+                    - No existing save path drops data or regresses because of the inserted comment prompt
+        - <P2> [behavior-change] The default-off feature leaves the out-of-box save flow unchanged for all authors
+            - Sign in as an author with no configuration set and run a standard Dashboard save
+                - Observe the save experience with the feature at its default state
+                    - No comment dialog appears by default on the standard save flow
+                    - The unchanged out-of-box experience is validated so the default-off rollout is regression-checked
+- Compatibility
+    - Deployment and compatibility coverage
+        - <P2> [behavior-change] The comment prompt is disabled by default across every supported deployment offer
+            - On each supported deployment offer in turn, confirm the default state, then apply CFG_CommentsOn and exercise the Dashboard Save comment flow
+                - Save an edited Dashboard in the default state, then again after enabling the setting, on each offer
+                    - In the default state no comment prompt appears on the virtual-machine, container, on-premises, and government-cloud offers
+                    - After CFG_CommentsOn is applied, the comment prompt appears consistently across all supported offers
+        - <P3> Hyper objects do not trigger the comment dialog on Save or Save As
+            - Sign in as an author and open a Hyper object using HYP_Object
+                - Save and Save As the Hyper object
+                    - No comment dialog appears for the Hyper object
+                    - The Hyper save path is unaffected by this feature
+- Security
+    - Author Privilege Boundary
+        - <P2> Only a Library user with edit and save rights can reach the comment capture flow
+            - Sign in as a Library user without edit and save rights and open a Dashboard
+                - Attempt to save the object and reach the comment dialog
+                    - The comment capture flow is not reachable without edit and save rights
+                    - Only an author with save rights can enter and persist a comment
+    - Configuration-Gated Capture
+        - <P2> The comment capture path is closed by default and opens only when an administrator enables the user-comments setting
+            - Sign in as an author with the default configuration (CFG_CommentsDefaultOff), then repeat after applying CFG_CommentsOn
+                - Save and Save As an editable Dashboard in each state and confirm each save
+                    - In the default state no comment prompt is shown and no comment text is captured or stored
+                    - Only after the administrator enables the setting can comment data be entered and stored
+                    - The administrator-controlled setting fully governs whether comment data can be entered
+- i18n
+    - Internationalization of new dialog strings
+        - <P2> The comment dialog shows the correct English text for the new strings in an English session
+            - Sign in as an author in the English locale LOC_English and open the comment dialog on a Dashboard Save
+                - Read the dialog title, description, and dismissal label
+                    - The dialog title shows "User Comments"
+                    - The description shows "The comment should describe changes made to the object"
+                    - The dismissal label shows "Don't show it again"
+        - <P3> The removed required-comment placeholder alert no longer needs localization
+            - Force server-required mode and attempt an empty comment on Report Save As
+                - Confirm how the empty comment is now handled and note the removed alert
+                    - No placeholder "Please enter a comment" alert is raised because that path was removed in the follow-on PR
+                    - Empty-comment enforcement now rides the disabled confirm, so the earlier unlocalized placeholder string is no longer surfaced
+- Accessibility
+    - Accessible, consistent dialog experience
+        - <P2> [AC6] The comment dialog follows Library editor keyboard and focus patterns and renders the expected layout
+            - Sign in as an author, open an editable Dashboard, and start a Save to open the comment dialog
+                - Move through the dialog with the keyboard and inspect the layout
+                    - Focus moves into the comment box and across the confirm and close controls by keyboard
+                    - The close control is reachable and the dialog can be dismissed with the keyboard
+                    - The dialog layout matches the Library authoring editor pattern
+    - Focus Return on Dismissal
+        - <P3> Closing the comment dialog returns keyboard focus to the editor Save control
+            - Sign in as an author, open an editable Dashboard, and start a Save to open the comment dialog with the keyboard
+                - Dismiss the dialog with the keyboard without confirming
+                    - Keyboard focus returns to the Save control in the authoring editor
+                    - The author can keep editing with the keyboard after the dialog closes
+- Performance / Resilience
+    - Comment Dialog Responsiveness
+        - <P3> The comment dialog opens promptly on Save without a noticeable delay
+            - Sign in as USR_Author, edit an editable Dashboard, and click Save several times
+                - Observe how quickly the comment dialog appears on each save
+                    - The dialog opens promptly each time without a noticeable delay
+                    - Run the standard performance checks from references/standard-qa-checklist.md
+    - Large Comment Handling
+        - <P3> Saving with a very long comment stays responsive and records the full text
+            - Sign in as USR_Author, edit an editable Dashboard, and enter a very long multi-paragraph comment on Save
+                - Confirm the comment and save the dashboard
+                    - The save completes without a noticeable delay or freeze
+                    - The full comment text is recorded in the object's Change Journal history
+- Out of Scope / Assumptions
+    - Descoped Change Journal Viewer
+        - <P3> Change Journal history viewer inside Library is descoped
+            - Attempt to open a Change Journal history viewer inside Library authoring
+            - Confirm only comment capture on save is in scope; the struck-through viewer requirement is not delivered
+    - Hyper Object Support (tracked under SI-5807 and HI-5807)
+        - <P3> Hyper object support is tracked separately and only confirms the dialog is not invoked
+            - Open a Hyper object as an author and run Save and Save As
+            - Confirm the broader Hyper support work is out of scope here and only the no-dialog behavior is validated
+    - Object-Type Expansion (tracked under BCED-85, BCED-86, BCED-1137, BCED-2110)
+        - <P3> Further object-type expansion beyond Dashboard, Report, Document, and AI Bot is scheduled for 26.09
+            - Review the remaining object types proposed for later expansion under BCED-85, BCED-86, BCED-1137, and BCED-2110
+            - Confirm those remaining types are deferred to 26.09; Document and AI Bot are covered here as boundary checks and are no longer part of the blanket 26.09 exclusion
+    - Backend and Server-Side Boundaries
+        - <P3> No new backend endpoint is added; the required-mode setting is read from an existing iserver public-settings read
+            - Review the save paths and the required-mode setting lookup exercised by the comment capture flow
+            - Confirm the comment rides existing private save paths and the required-mode flag is read from an existing iserver public-settings read with no new endpoint added
+    - Library versus Workstation Entry-Point Parity
+        - <P3> Library versus Workstation Change Journal entry-point parity is out of scope
+            - Compare the Library Save and Save As dialog against the Workstation Change Journal entry point
+            - Confirm only the Library dialog is validated and the feature auto-disables in the embedded surface
+- Pendo
+    - Analytics Tracking Verification
+        - <P3> The comment dialog reports analytics consistent with the reviewed embedding tracking
+            - Sign in as an author and open the comment dialog on a Dashboard Save
+                - Confirm a comment and observe the analytics events emitted for the dialog
+                    - The dialog open and confirm actions emit the expected analytics events
+                    - The tracking matches the reviewed embedding analytics expectation for this dialog
+- Platform
+    - Workstation
+        - <P3> Save-with-comment behaves consistently in the Workstation client
+            - Open the Library authoring surface in the Workstation client and sign in as an author
+                - Save an edited Dashboard and enter a comment in the Workstation client
+                    - The comment dialog appears and the save completes in the Workstation client
+                    - The recorded comment appears in the object's Change Journal history
+    - Mobile app clients
+        - <P3> Save-with-comment behaves consistently in the mobile app clients
+            - Open the Library authoring surface in a supported mobile app client and sign in as an author
+                - Save an edited Dashboard and enter a comment in the mobile app client
+                    - The comment dialog appears and the save completes in the mobile app client
+                    - The recorded comment appears in the object's Change Journal history
+    - Android device
+        - <P3> Save-with-comment behaves consistently on an Android device
+            - Open the Library authoring surface on a supported Android device and sign in as an author
+                - Save an edited Dashboard and enter a comment on the Android device
+                    - The comment dialog appears and the save completes on the Android device
+                    - The recorded comment appears in the object's Change Journal history
+- Upgrade
+    - Upgrade from pre-26.08 to the 26.08 release
+        - <P3> Save-with-comment behavior is preserved after upgrading from a pre-26.08 release to 26.08
+            - Upgrade an environment from a pre-26.08 release to the 26.08 release and sign in as an author
+                - Save an edited Dashboard in the default state, then apply CFG_CommentsOn and enter a comment on the upgraded environment
+                    - No comment dialog appears by default after the upgrade — the default-off state is preserved through the upgrade
+                    - After the setting is enabled the comment dialog appears and the recorded comment appears in the object's Change Journal history, per references/standard-qa-checklist.md
+- UI Responsive
+    - Mobile View
+        - <P3> The comment dialog renders and works in the mobile viewport
+            - Sign in as an author on a mobile-width viewport, open an editable Dashboard, and start a Save
+                - Read the comment dialog and enter a comment on the mobile viewport
+                    - The comment dialog fits the mobile viewport with its title, description, and comment box readable
+                    - Confirming the comment saves the Dashboard and records the comment
+    - Tablet View
+        - <P3> The comment dialog renders and works in the tablet viewport
+            - Sign in as an author on a tablet-width viewport, open an editable Dashboard, and start a Save
+                - Read the comment dialog and enter a comment on the tablet viewport
+                    - The comment dialog fits the tablet viewport with its title, description, and comment box readable
+                    - Confirming the comment saves the Dashboard and records the comment
+- Cross-Functional Coverage Audit
+- Journey Synthesis Table

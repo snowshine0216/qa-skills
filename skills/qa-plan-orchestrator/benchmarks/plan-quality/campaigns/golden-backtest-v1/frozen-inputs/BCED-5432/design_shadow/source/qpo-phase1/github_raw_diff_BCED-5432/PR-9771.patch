@@ -1,0 +1,114 @@
+From 769ce51fdf95a7286192a8290fdbe3d4c7df3c5a Mon Sep 17 00:00:00 2001
+From: Zhenjian Deng <zdeng@microstrategy.com>
+Date: Fri, 3 Jul 2026 13:17:02 +0800
+Subject: [PATCH 1/3] refactor UserCommentDialog
+
+---
+ production/code/mojo/js/source/_DocToolbarActions.js | 3 +--
+ 1 file changed, 1 insertion(+), 2 deletions(-)
+
+diff --git a/production/code/mojo/js/source/_DocToolbarActions.js b/production/code/mojo/js/source/_DocToolbarActions.js
+index 2b357ba3ffb..8241e763bc8 100644
+--- a/production/code/mojo/js/source/_DocToolbarActions.js
++++ b/production/code/mojo/js/source/_DocToolbarActions.js
+@@ -706,12 +706,11 @@
+                   } else {
+                     saveFn('');
+                   }
+-                } else if (mstrApp.appSettings && mstrApp.appSettings.isUserCommentsEnabled) {
++                } else if ($FUNC.safeCall('isUserCommentsEnabled', mstrApp)()) {
+                     // Show UserCommentDialog to collect a change journal comment before saving
+                     var dlg = new mstrmojo.UserCommentDialog({
+                         onSave: function (comment, disableUserComments) {
+                             if (disableUserComments) {
+-                                mstrApp.appSettings.isUserCommentsEnabled = false;
+                                 $FUNC.safeCall('disableUserComments', mstrApp)();
+                             }
+                             saveFn(comment || '');
+
+From 38d6e7d35861284e91c9785dbf4a5aac162f765c Mon Sep 17 00:00:00 2001
+From: Zhenjian Deng <zdeng@microstrategy.com>
+Date: Fri, 3 Jul 2026 14:58:26 +0800
+Subject: [PATCH 2/3] add icon-pnl-close css class to UserCommentDialog's close
+ button
+
+---
+ production/code/mojo/js/source/UserCommentDialog.js | 4 ++++
+ 1 file changed, 4 insertions(+)
+
+diff --git a/production/code/mojo/js/source/UserCommentDialog.js b/production/code/mojo/js/source/UserCommentDialog.js
+index d9e310cba66..13664f5dffa 100644
+--- a/production/code/mojo/js/source/UserCommentDialog.js
++++ b/production/code/mojo/js/source/UserCommentDialog.js
+@@ -66,6 +66,10 @@
+                 }
+             ],
+ 
++            onOpen: function () {
++                mstrmojo.css.addClass(this.closeNode, 'icon-pnl_close');
++            },
++
+             onSaveClick: function () {
+                 var comment = this.commentContainer.commentInput ? this.commentContainer.commentInput.value : '';
+                 var disableUserComments = this.dontShowAgain ? this.dontShowAgain.checked : false;
+
+From b43fb54cdf1b18ca05b2131d875b531e59169e46 Mon Sep 17 00:00:00 2001
+From: Zhenjian Deng <zdeng@microstrategy.com>
+Date: Mon, 6 Jul 2026 10:08:34 +0800
+Subject: [PATCH 3/3] support required user comment in UserCommentDialog
+
+---
+ production/code/mojo/js/source/UserCommentDialog.js | 13 ++++++++++++-
+ .../code/mojo/js/source/_DocToolbarActions.js       |  1 +
+ 2 files changed, 13 insertions(+), 1 deletion(-)
+
+diff --git a/production/code/mojo/js/source/UserCommentDialog.js b/production/code/mojo/js/source/UserCommentDialog.js
+index 13664f5dffa..62651f50b0f 100644
+--- a/production/code/mojo/js/source/UserCommentDialog.js
++++ b/production/code/mojo/js/source/UserCommentDialog.js
+@@ -22,6 +22,8 @@
+ 
+             onSave: null,
+ 
++            requireUserComment: false,
++
+             children: [
+                 {
+                     scriptClass: 'mstrmojo.Container',
+@@ -43,7 +45,13 @@
+                             cssClass: 'mstrmojo-UserCommentDialog-input',
+                             cssDisplay: 'block',
+                             alias: 'commentInput',
+-                            rows: 5
++                            rows: 5,
++                            onvalueChange: function () {
++                                var dialog = this.parent.parent;
++                                if (dialog.requireUserComment) {
++                                    dialog.ok.set('enabled', !!mstrmojo.string.trim(this.value));
++                                }
++                            }
+                         }
+                     ]
+                 },
+@@ -68,6 +76,9 @@
+ 
+             onOpen: function () {
+                 mstrmojo.css.addClass(this.closeNode, 'icon-pnl_close');
++                if (this.requireUserComment) {
++                    this.ok.set('enabled', false);
++                }
+             },
+ 
+             onSaveClick: function () {
+diff --git a/production/code/mojo/js/source/_DocToolbarActions.js b/production/code/mojo/js/source/_DocToolbarActions.js
+index 8241e763bc8..4a52c670b12 100644
+--- a/production/code/mojo/js/source/_DocToolbarActions.js
++++ b/production/code/mojo/js/source/_DocToolbarActions.js
+@@ -709,6 +709,7 @@
+                 } else if ($FUNC.safeCall('isUserCommentsEnabled', mstrApp)()) {
+                     // Show UserCommentDialog to collect a change journal comment before saving
+                     var dlg = new mstrmojo.UserCommentDialog({
++                        requireUserComment: $FUNC.safeCall('isUserCommentsRequired', mstrApp)(),
+                         onSave: function (comment, disableUserComments) {
+                             if (disableUserComments) {
+                                 $FUNC.safeCall('disableUserComments', mstrApp)();

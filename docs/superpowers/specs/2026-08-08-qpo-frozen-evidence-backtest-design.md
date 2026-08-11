@@ -284,10 +284,11 @@ output/qa-plan-orchestrator/<KEY>/runs/<QPO_RUN_ID>/
 └── ...ordinary QPO artifacts
 ```
 
-The campaign owns frozen inputs, bindings, evaluations, and reports:
+The campaign owns mutable capture staging, bindings, evaluations, and reports
+below the primary Git checkout's output root:
 
 ```text
-output/plan-quality/golden-backtest-v1/
+/primary-checkout/output/plan-quality/golden-backtest-v1/
 ├── campaign-state.json
 ├── events.jsonl
 ├── leases/
@@ -295,7 +296,7 @@ output/plan-quality/golden-backtest-v1/
 │   └── <KEY>/<LANE>/trial-<N>/attempt-<A>/
 │       ├── generator/    # disposable QPO code + frozen inputs; no answer sets
 │       └── evaluator/    # separate post-generation comparison workspace
-├── frozen-inputs/
+├── frozen-inputs/       # mutable live/provider staging; never consumed after publication
 │   ├── BCVE-6124/
 │   │   ├── shared/
 │   │   │   ├── jira/
@@ -342,20 +343,34 @@ output/plan-quality/golden-backtest-v1/
     └── input-digest-ledger.json
 ```
 
-Tracked benchmark configuration contains only durable contracts and compact provenance:
+Tracked benchmark configuration contains the durable contracts and the complete
+sanitized frozen corpus:
 
 ```text
 skills/qa-plan-orchestrator/benchmarks/plan-quality/
 ├── campaigns/golden-backtest-v1/
 │   ├── campaign.json
 │   ├── inputs.lock.json
+│   ├── inputs.lock.json.receipt.json
+│   ├── input-digest-ledger.json
+│   ├── frozen-inputs/
+│   │   ├── BCVE-6124/
+│   │   ├── BCFR-4963/
+│   │   └── BCED-5432/
+│   ├── review/
 │   └── README.md
 ├── fixtures/
 ├── results/
 └── reports/
 ```
 
-The campaign lock records the external output root and every digest so local raw inputs remain auditable without committing secrets or uncontrolled binary volume. Every mutable or archived trial artifact path includes both trial and attempt; a later attempt can never reuse or overwrite an earlier attempt's workspace, receipts, exact checks, judge archives, or reconciliation.
+The campaign lock uses repository-relative coordinates into the tracked corpus
+and binds every file plus the deterministic corpus-tree digest. Live/provider
+capture bytes remain in primary-checkout staging; only the allowlisted,
+redaction-scanned projection is published to Git. Every mutable or archived
+trial artifact path includes both trial and attempt; a later attempt can never
+reuse or overwrite an earlier attempt's workspace, receipts, exact checks,
+judge archives, or reconciliation.
 
 ## Exact and Semantic Evaluation
 

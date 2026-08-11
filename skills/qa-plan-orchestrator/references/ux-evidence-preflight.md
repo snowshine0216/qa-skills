@@ -1,7 +1,8 @@
 # UX Evidence Pre-flight
 
 > **Access model: ADR 0026** — the orchestrator never launches or attaches to a
-> debug-port browser of its own. It reuses the operator's already-authenticated Chrome
+> debug-port browser of its own. It first uses Codex's integrated in-app browser, which
+> retains the user's authorization, then reuses the operator's already-authenticated Chrome
 > through the `claude-in-chrome` MCP, or opens a browser and asks the operator to log in.
 > The login-wall markers below were **verified 2026-07-10** against the live URL
 > `figma.com/design/6LPtH1nTu6VtmdencRGPLu/Report-Enhancements-2026-Q3` (a BCIN-class design
@@ -18,7 +19,7 @@ basenames; a directory path or an uncited visual assertion is not evidence.
 
 Without supplied local frames, the live gate runs **only when `--figma-url` is present** — no link → no
 gate, no halt, no provisional state. Access is tiered (reuse an authenticated browser
-first); the authentication check is shared by both tiers. Only when a link **was** supplied
+first); the authentication check is shared by all tiers. Only when a link **was** supplied
 and neither tier reaches an authenticated page → `HALT_UX_PREFLIGHT`, exit 3,
 tier-appropriate remediation (or `--allow-provisional-ux`).
 
@@ -43,7 +44,14 @@ Two properties of the artifact are load-bearing:
   into the refine evidence manifest, and it is where the `/figma/i` arrival family matches),
   so the probe lives at the run-dir root instead.
 
-### Tier 1 — reuse a logged-in Chrome via MCP (preferred, zero-friction)
+### Tier 1 — use the authenticated Codex in-app browser (preferred, zero-friction)
+
+Use Codex's integrated in-app browser first. It retains the user's existing authorization,
+so it avoids a repeated Figma login: navigate to `<figma-url>` and evaluate the authentication
+check below. If the in-app browser is unavailable, cannot load the page, or reaches a login
+wall, continue immediately to Tier 2; do not retry it or ask the operator to log in there.
+
+### Tier 2 — reuse a logged-in Chrome via MCP (fallback)
 
 If the `claude-in-chrome` extension is connected to an already-authenticated Chrome, drive
 it directly: `list_connected_browsers` → `select_browser` / `switch_browser` →
@@ -53,10 +61,10 @@ case — the operator's everyday Chrome is usually already signed into Figma —
 
 > **Known cost.** MCP chrome tools can block for ~300 s when the extension/daemon is absent.
 > The probe prompt therefore calls `list_connected_browsers` **at most once** and falls
-> through to Tier 2 on any error. On a machine with no extension, set `FQPO_UX_TIER=browser`
-> to skip Tier 1 outright.
+> through to Tier 3 on any error. Set `FQPO_UX_TIER=browser` to skip both reuse tiers and
+> use the manual-login fallback directly.
 
-### Tier 2 — open a browser and log in by hand (fallback)
+### Tier 3 — open a browser and log in by hand (last fallback)
 
 ```bash
 playwright-cli -s=qa-ux open '<figma-url>' --headed --persistent --profile="${QA_SKILLS_HOME:-$HOME/.qa-skills}/ux-browser-profile"
@@ -71,7 +79,7 @@ A first-time profile has no Figma cookies, so the `/email_only` login wall is **
 expected, not a failure: **log into Figma in that window, then re-run with `--resume`.** On
 resume a fresh probe reuses the profile, stays on `/design/…`, and passes.
 
-### Authentication check — negative login-wall markers (both tiers; editable when Figma's UI drifts)
+### Authentication check — negative login-wall markers (all tiers; editable when Figma's UI drifts)
 
 The probe reports `pathname`, `hasEmailInput`, and the first 400 chars of `bodyText`;
 `evaluateAuthMarkers` scores them:
@@ -114,8 +122,8 @@ never describe it as the design, never report it as authenticated.
 
 ## Capture flow (Phase 1, after the gate passes)
 
-Reuse the session the gate verified — the operator's Chrome via MCP, or the `-s=qa-ux`
-playwright-cli session on its persistent profile:
+Reuse the session the gate verified — first the Codex in-app browser, otherwise the operator's
+Chrome via MCP, or the `-s=qa-ux` playwright-cli session on its persistent profile:
 
 ```bash
 playwright-cli -s=qa-ux goto <figma_url>   # navigate to target frame/page
@@ -221,5 +229,5 @@ bash skills/qa-plan-orchestrator/scripts/run.sh --refine <ISSUE_KEY> [--allow-pr
 | Variable | Effect |
 |---|---|
 | `FQPO_ALLOW_PROVISIONAL_UX=true` | Stand the halt down; stamp `figma-pending` and finalize a PROVISIONAL plan. |
-| `FQPO_UX_TIER=browser` | Skip Tier 1 entirely (no chrome MCP attempt) — use on machines with no extension installed. |
+| `FQPO_UX_TIER=browser` | Skip Tier 1 and Tier 2 (no in-app or Chrome reuse attempt) — use the persistent manual-login browser directly. |
 | `QA_SKILLS_HOME` | Root for the Tier-2 browser profile (`<home>/ux-browser-profile`); defaults to `~/.qa-skills`. |
