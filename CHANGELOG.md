@@ -1,3 +1,13 @@
+## [0.16.44.2] - 2026-08-11
+
+### Changed
+
+- **Frozen canary reset.** Stopped the split-lane BCVE-6124 run and defined one mandatory evidence package containing design, Figma, cutoff-valid Jira, XF, and wiki inputs for the next one-feature CLI canary.
+
+### Fixed
+
+- **Stage 5 recovery boundaries.** Hardened receipt-bound knowledge materialization, exact orphan-worktree recovery, canonical paused-run identity, spawn-manifest continuation, QPO halt diagnostics, and frozen XF/review-prompt handling with fail-closed regression coverage.
+
 ## [0.16.44.1] - 2026-08-11
 
 ### Added

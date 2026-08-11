@@ -78,6 +78,24 @@ describe('phaseAgentBuilders.mjs (batch-5 leaf)', () => {
     expect(review.prompt).not.toContain(join(dir, 'context', 'review_notes_FEAT1.md'))
   })
 
+  it('does not require an absent design artifact in a no-design phase5a review prompt', async () => {
+    const featureId = 'FEAT-NO-DESIGN'
+    const dir = makeRunDir(featureId)
+    writeFileSync(join(dir, 'drafts', 'qa_plan_phase4b_r1.md'), '- <P1> Scenario one\n    - step\n')
+    writeFileSync(join(dir, 'context', `jira_issue_${featureId}.md`), '# Jira issue\n')
+    writeFileSync(join(dir, 'context', `jira_related_issues_${featureId}.md`), '# Related issues\n')
+
+    const review = await buildSinglePhaseReviewAgent('phase5a', featureId, dir, {
+      feature_id: featureId,
+      phase5a_round: 0,
+      phase5a_disk_round: 0,
+      design_ingestion: 'skipped',
+    })
+
+    expect(review.prompt).toContain(join(dir, 'context', `jira_issue_${featureId}.md`))
+    expect(review.prompt).not.toContain(join(dir, 'context', `confluence_design_${featureId}.md`))
+  })
+
   it('builds a full phase3 agent descriptor, then a phase5b review agent descriptor', async () => {
     const dir = makeRunDir('FEAT1')
     const agent = await buildSinglePhaseAgent('phase3', 'FEAT1', dir, { feature_id: 'FEAT1' })

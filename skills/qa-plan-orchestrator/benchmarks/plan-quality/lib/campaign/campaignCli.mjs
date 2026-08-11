@@ -32,8 +32,19 @@ const resumeState = async (eventStore, identity) => {
 const bindingDigest = binding => binding?.binding_digest ?? binding?.issued_receipt?.digest
 const qpoState = qpo => ['paused', 'halted'].includes(qpo?.state) ? qpo.state : 'completed'
 
+const resolveQpoRunId = async ({ identity, services, mode }) => {
+  if (mode === 'fixture') return null
+  const qpoRunId = await requireBoundary(services.resolveQpoRunId, 'resolveQpoRunId')({ identity })
+  if (typeof qpoRunId !== 'string' || !qpoRunId.startsWith('/')) failure('canonical same-attempt QPO run is required')
+  return qpoRunId
+}
+
 const authorizeResume = async ({ identity, persisted, services, eventStore, eventId, mode, receiptPath }) => {
   if (!['qpo_paused', 'qpo_halted', 'qpo_authorized'].includes(persisted?.stage)) return null
+  if (mode === 'live' && persisted.stage === 'qpo_paused' && persisted.pause_reason === 'spawn_manifest'
+    && SHA.test(persisted.receipt_digest ?? '')) {
+    return { receipt_digest: persisted.receipt_digest }
+  }
   const haltedEventId = persisted.stage === 'qpo_authorized' ? persisted.authorization_halted_event_id : persisted.lastEventId
   const authorization = typeof services.readResumeAuthorization === 'function'
     ? await services.readResumeAuthorization({ identity, qpoRunId: persisted.qpo_run_id, haltedEventId, receiptPath })
@@ -81,22 +92,31 @@ const executeTrial = async ({ command, identity, services, eventStore, leaseFor,
   const persisted = resume ? await resumeState(eventStore, identity) : null
   const lease = await acquireLease(leaseFor, identity)
   let started = resume
+  let enteredQpo = false
   let workError
+  let qpoRunId = persisted?.qpo_run_id ?? null
   try {
     if (persisted?.stage === 'qpo_bound') return await completeBoundAttempt({ identity, bindingDigest: persisted.binding_digest, receiptDigest: persisted.receipt_digest, services, eventStore, eventId }).then(binding => ({ state: 'completed', qpo: {}, binding }))
-    const authorization = await authorizeResume({ identity, persisted, services, eventStore, eventId, mode, receiptPath: operatorDecisionReceipt })
+    const recovered = resume && !qpoRunId && ['qpo_paused', 'qpo_halted'].includes(persisted?.stage)
+      ? await resolveQpoRunId({ identity, services, mode })
+      : null
+    if (recovered) qpoRunId = recovered
+    const resumable = recovered ? { ...persisted, qpo_run_id: recovered } : persisted
+    const authorization = await authorizeResume({ identity, persisted: resumable, services, eventStore, eventId, mode, receiptPath: operatorDecisionReceipt })
     if (mode === 'live' && !parentReceiptPath) failure('live run and resume require an absolute --parent-receipt')
     if (!resume && mode === 'live') {
       await requireBoundary(services.prepareQpoAttempt, 'prepareQpoAttempt')({ identity, parentReceiptPath })
+      qpoRunId = await resolveQpoRunId({ identity, services, mode })
     }
     if (!resume) {
       await eventStore.append(event(eventId, 'attempt_started', identity)); started = true
     }
+    enteredQpo = true
     return await executeTrialWork({ command, identity, services, eventStore, eventId, receiptDigest: authorization?.receipt_digest ?? persisted?.receipt_digest, parentReceiptPath })
   } catch (error) {
     workError = error
-    if (started && !(await eventStore.replay()).attempts?.[attemptKey(identity)]?.stage?.includes('bound')) {
-      await eventStore.append(event(eventId, 'qpo_paused', identity, { reason: error.message })).catch(() => {})
+    if (started && enteredQpo && !(await eventStore.replay()).attempts?.[attemptKey(identity)]?.stage?.includes('bound')) {
+      await eventStore.append(event(eventId, 'qpo_paused', identity, { reason: error.message, ...(qpoRunId ? { qpo_run_id: qpoRunId } : {}) })).catch(() => {})
     }
     throw error
   } finally {

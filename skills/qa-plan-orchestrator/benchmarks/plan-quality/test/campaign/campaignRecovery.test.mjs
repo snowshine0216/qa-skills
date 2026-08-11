@@ -44,6 +44,31 @@ describe('campaign bound recovery', () => {
     ])
   })
 
+  it('recovers a legacy paused run coordinate before reading its replacement authorization receipt', async () => {
+    const events = []; const calls = []
+    const cli = createCampaignCli({
+      mode: 'live', readConfig: async () => ({ id: 'golden-backtest-v1' }), parseArgs: () => ({ command: 'resume', campaign: 'golden-backtest-v1', identity, parentReceiptPath: '/attempt/parent-receipt.json', operatorDecisionReceipt: '/output/trials/BCVE-6124/cutoff_clean/trial-1/attempt-1/qpo/operator-decisions/legacy-pause.json' }),
+      eventStore: { replay: async () => ({ attempts: { [key]: { stage: 'qpo_paused', lastEventId: 'legacy-pause' } } }), append: async event => events.push(event) },
+      leaseFor: () => ({ acquire: async () => {}, release: async () => {} }),
+      services: {
+        resolveQpoRunId: async value => { calls.push(['resolve', value]); return '/output/trials/BCVE-6124/cutoff_clean/trial-1/attempt-1/qpo' },
+        readResumeAuthorization: async value => {
+          calls.push(['read', value])
+          if (value.haltedEventId !== 'legacy-pause' || value.receiptPath !== '/output/trials/BCVE-6124/cutoff_clean/trial-1/attempt-1/qpo/operator-decisions/legacy-pause.json') throw new Error('receipt must bind the existing pause event')
+          return { receipt_digest: digest }
+        },
+        resumeQpo: async () => ({ state: 'completed' }), bindQpo: async () => ({ ok: true, binding_digest: 'b'.repeat(64) }), verifyBinding: async () => ({ ok: true }),
+      },
+    })
+
+    await expect(cli.execute([])).resolves.toMatchObject({ status: 'QPO_TRIAL_COMPLETE' })
+    expect(events[0]).toMatchObject({ type: 'qpo_resume_authorized', qpo_run_id: '/output/trials/BCVE-6124/cutoff_clean/trial-1/attempt-1/qpo', halted_event_id: 'legacy-pause' })
+    expect(calls).toEqual([
+      ['resolve', { identity: { campaign: 'golden-backtest-v1', ...identity } }],
+      ['read', expect.objectContaining({ qpoRunId: '/output/trials/BCVE-6124/cutoff_clean/trial-1/attempt-1/qpo', haltedEventId: 'legacy-pause' })],
+    ])
+  })
+
   it('finishes a bound attempt without invoking QPO', async () => {
     const calls = []; const events = []
     const cli = createCampaignCli({ mode: 'fixture', readConfig: async () => ({ id: 'golden-backtest-v1' }), parseArgs: () => ({ command: 'resume', campaign: 'golden-backtest-v1', identity }), eventStore: { replay: async () => ({ attempts: { 'BCVE-6124/cutoff_clean/1/1': { stage: 'qpo_bound', binding_digest: digest } } }), append: async event => events.push(event) }, leaseFor: () => ({ acquire: async () => {}, release: async () => {} }), services: { runQpo: async () => { calls.push('run') }, resumeQpo: async () => { calls.push('resume') }, verifyBinding: async () => ({ ok: true }), disposeBoundWorkspace: async () => ({ disposed: true }) } })
@@ -61,7 +86,7 @@ describe('campaign bound recovery', () => {
     await store.append({ event_id: 'attempt-started', type: 'attempt_started', identity })
     await store.append({ event_id: 'paused-event', type: 'qpo_paused', identity, reason: 'spawn manifest' })
     const leaseFor = () => ({ acquire: async () => {}, release: async () => {} })
-    const haltedCli = createCampaignCli({ mode: 'live', readConfig: async () => ({ id: 'golden-backtest-v1' }), parseArgs: () => ({ command: 'resume', campaign: 'golden-backtest-v1', identity, parentReceiptPath: '/attempt/parent-receipt.json' }), eventStore: store, leaseFor, eventId, services: { readResumeAuthorization: async () => ({ receipt_digest: digest }), resumeQpo: async () => ({ state: 'halted', reason: 'confirmed_not_dispatched', claim_digest: 'b'.repeat(64), qpo_run_id: qpoRunId }) } })
+    const haltedCli = createCampaignCli({ mode: 'live', readConfig: async () => ({ id: 'golden-backtest-v1' }), parseArgs: () => ({ command: 'resume', campaign: 'golden-backtest-v1', identity, parentReceiptPath: '/attempt/parent-receipt.json' }), eventStore: store, leaseFor, eventId, services: { resolveQpoRunId: async () => qpoRunId, readResumeAuthorization: async () => ({ receipt_digest: digest }), resumeQpo: async () => ({ state: 'halted', reason: 'confirmed_not_dispatched', claim_digest: 'b'.repeat(64), qpo_run_id: qpoRunId }) } })
     await expect(haltedCli.execute([])).resolves.toMatchObject({ status: 'QPO_HALTED' })
     expect((await store.replay()).attempts[key]).toMatchObject({ stage: 'qpo_halted' })
 

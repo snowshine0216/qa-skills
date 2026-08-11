@@ -2,12 +2,13 @@ import { dirname, join, resolve, sep } from 'node:path'
 import { createHash } from 'node:crypto'
 
 const EXCLUDED_PATHS = Object.freeze([
+  '!/knowledge/',
   '!/skills/qa-plan-orchestrator/benchmarks/plan-quality/',
   '!/skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/candidates/',
   '!/docs/superpowers/specs/',
   '!/docs/handoffs/',
 ])
-const PROHIBITED_KNOWLEDGE_SEGMENTS = new Set(['plan-quality', 'candidates', 'defects', 'evaluator', 'evaluators', 'answer', 'answers', 'answer-sets'])
+const PROHIBITED_KNOWLEDGE_SEGMENTS = new Set(['candidates', 'defects', 'evaluator', 'evaluators', 'answer', 'answers', 'answer-sets'])
 const failure = message => { throw new Error(`GENERATOR_WORKSPACE: ${message}`) }
 const isSymlink = stat => stat?.isSymbolicLink?.() === true
 const isDirectory = stat => stat?.isDirectory?.() === true
@@ -57,15 +58,19 @@ const validateSnapshotShape = ({ sourcePath, frozenInputRoot, digest, provenance
   return Object.freeze({ sourcePath, frozenInputRoot, digest, provenanceId, caseId })
 }
 
+const verifySnapshotAt = async ({ verifyKnowledgeSnapshot }, normalized, canonicalRoot, sourceRoot = canonicalRoot) => {
+  const receipt = await verifyKnowledgeSnapshot({ canonicalRoot, sourceRoot, digest: normalized.digest, provenanceId: normalized.provenanceId, case_id: normalized.caseId })
+  if (receipt?.immutable !== true || receipt.canonicalRoot !== canonicalRoot || receipt.digest !== normalized.digest || receipt.provenanceId !== normalized.provenanceId || receipt.case_id !== normalized.caseId) failure('knowledge snapshot immutable provenance or digest verification failed')
+}
+
 const validateSnapshot = async ({ realpath, verifyKnowledgeSnapshot }, snapshot, identity) => {
   const normalized = validateSnapshotShape(snapshot)
   if (normalized.caseId !== identity.case_id) failure('knowledge snapshot provenance does not match case identity')
   const sourcePath = await realpath(normalized.sourcePath)
   const frozenInputRoot = await realpath(normalized.frozenInputRoot)
   if (sourcePath !== frozenInputRoot) failure('knowledge source must be the canonical frozen-input knowledge root')
-  const receipt = await verifyKnowledgeSnapshot({ canonicalRoot: frozenInputRoot, digest: normalized.digest, provenanceId: normalized.provenanceId, case_id: normalized.caseId })
-  if (receipt?.immutable !== true || receipt.canonicalRoot !== frozenInputRoot || receipt.digest !== normalized.digest || receipt.provenanceId !== normalized.provenanceId || receipt.case_id !== normalized.caseId) failure('knowledge snapshot immutable provenance or digest verification failed')
-  return sourcePath
+  await verifySnapshotAt({ verifyKnowledgeSnapshot }, normalized, frozenInputRoot)
+  return Object.freeze({ sourcePath, normalized })
 }
 
 const validateCommit = async ({ resolveCommit }, repoPath, qpoCommit) => {
@@ -99,13 +104,14 @@ export const createGeneratorWorkspace = async ({ runGit, resolveCommit, cloneDir
   const root = resolve(outputRoot)
   const workspacePath = attemptPath(root, normalizedIdentity, 'workspaces')
   const knowledgePath = join(workspacePath, 'knowledge')
-  const sourcePath = await validateSnapshot({ realpath, verifyKnowledgeSnapshot }, knowledgeSnapshot, normalizedIdentity)
+  const { sourcePath, normalized } = await validateSnapshot({ realpath, verifyKnowledgeSnapshot }, knowledgeSnapshot, normalizedIdentity)
   if (typeof repoPath !== 'string') failure('invalid repository or knowledge source')
   const commit = await validateCommit({ resolveCommit }, repoPath, qpoCommit)
   await ensureDirectory(root)
   const canonicalOutputRoot = await realpath(root)
   const frozenInputArea = join(canonicalOutputRoot, 'frozen-inputs')
-  if (isWithin(sourcePath, canonicalOutputRoot) && !isWithin(sourcePath, frozenInputArea)) failure('knowledge source cannot originate from campaign attempts or archives')
+  const approvedKnowledgeRoot = join(canonicalOutputRoot, 'trials', normalizedIdentity.case_id, normalizedIdentity.lane, `trial-${normalizedIdentity.trial}`, `attempt-${normalizedIdentity.attempt}`, 'approved-inputs', 'knowledge')
+  if (isWithin(sourcePath, canonicalOutputRoot) && !isWithin(sourcePath, frozenInputArea) && sourcePath !== approvedKnowledgeRoot) failure('knowledge source cannot originate from campaign attempts or archives')
   if (await exists(workspacePath)) failure(`workspace already exists and cannot be reused: ${workspacePath}`)
   await assertTreeHasNoSymlinks({ lstat, walkNoFollow }, sourcePath)
   await ensureDirectory(dirname(workspacePath))
@@ -113,6 +119,7 @@ export const createGeneratorWorkspace = async ({ runGit, resolveCommit, cloneDir
   await firewall.assertGeneratorSealed({ generatorRoot: workspacePath, identity: normalizedIdentity })
   await cloneDirectoryNoReplace(sourcePath, knowledgePath)
   await assertTreeHasNoSymlinks({ lstat, walkNoFollow }, knowledgePath)
+  await verifySnapshotAt({ verifyKnowledgeSnapshot }, normalized, knowledgePath, sourcePath)
   return Object.freeze({ identity: normalizedIdentity, workspacePath, knowledgePath, dispose: createDisposer({ repoPath, workspacePath, knowledgePath, baselinePath: sourcePath, outputRoot: root, identity: normalizedIdentity }) })
 }
 

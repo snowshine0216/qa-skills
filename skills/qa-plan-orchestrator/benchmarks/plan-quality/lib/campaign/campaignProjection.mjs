@@ -15,6 +15,7 @@ const canonicalize = value => {
 }
 const semanticEqual = (left, right) => JSON.stringify(canonicalize(left)) === JSON.stringify(canonicalize(right))
 const SHA = /^[0-9a-f]{64}$/
+const recoverableRelayFailureMarkers = ['FROZEN_EVIDENCE_GAP:', 'PARTIAL_REVIEW_ARTIFACTS:']
 const lifecycle = (prior, event, stages, message) => {
   if (!prior || !stages.includes(prior.stage)) failure(message ?? 'requires a started same-attempt lifecycle')
 }
@@ -30,7 +31,7 @@ const transition = (prior, event) => {
   }
   if (event.type === 'qpo_paused') {
     lifecycle(prior, event, ['qpo_running', 'qpo_paused', 'qpo_authorized'], 'qpo pause requires a started same-attempt lifecycle')
-    return { ...prior, stage: 'qpo_paused', terminal: false, ...(event.qpo_run_id ? { qpo_run_id: event.qpo_run_id } : {}) }
+    return { ...prior, stage: 'qpo_paused', terminal: false, ...(event.reason ? { pause_reason: event.reason } : {}), ...(event.qpo_run_id ? { qpo_run_id: event.qpo_run_id } : {}) }
   }
   if (event.type === 'qpo_halted') {
     lifecycle(prior, event, ['qpo_running', 'qpo_paused', 'qpo_authorized'], 'qpo halt requires a started same-attempt lifecycle')
@@ -89,6 +90,13 @@ const projectEvent = (state, event) => {
   if (!event?.event_id || !event?.type || !validIdentity(event.identity)) failure('complete event identity is required')
   const key = keyFor(event.identity)
   const prior = state.attempts[key]
+  const pauseReason = String(event.reason ?? '')
+  const recoverableQpoFailure = pauseReason.startsWith('CAMPAIGN_RUNTIME: QPO exited')
+    && recoverableRelayFailureMarkers.some((marker) => pauseReason.includes(marker))
+  const relayResumeFailure = event.type === 'qpo_paused' && prior?.stage === 'qpo_paused' && prior.pause_reason === 'spawn_manifest'
+    && event.reason !== 'spawn_manifest'
+    && (!pauseReason.startsWith('CAMPAIGN_RUNTIME: QPO exited') || recoverableQpoFailure)
+  if (relayResumeFailure) return state
   const next = transition(prior, event)
   const status = next.terminal ? (event.terminal ?? 'completed') : next.stage
   return { ...state, attempts: { ...state.attempts, [key]: { ...prior, identity: { ...event.identity }, ...next, status, lastEventId: event.event_id } } }
