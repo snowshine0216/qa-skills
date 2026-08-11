@@ -141,12 +141,28 @@ describe('campaign CLI fixture integration', () => {
   it('abandons a pre-start lease after preparation fails so the same live process can retry', async () => {
     const dependencies = runtime(); let attempts = 0
     dependencies.services.prepareQpoAttempt = async () => { attempts += 1; if (attempts === 1) throw new Error('preparation failed') }
+    dependencies.services.resolveQpoRunId = async () => '/output/trials/BCVE-6124/cutoff_clean/trial-1/attempt-1/qpo'
     dependencies.leaseFor = () => ({ acquire: async () => dependencies.calls.push('lease.acquire'), release: async () => dependencies.calls.push('lease.release'), abort: async () => dependencies.calls.push('lease.abort') })
     const cli = createCampaignCli({ readConfig: async () => config, parseArgs: parse, mode: 'live', ...dependencies })
 
     await expect(cli.execute(args('run'))).rejects.toThrow('preparation failed')
     await expect(cli.execute(args('run'))).resolves.toMatchObject({ status: 'QPO_TRIAL_COMPLETE' })
     expect(dependencies.calls).toEqual(['lease.acquire', 'lease.abort', 'lease.acquire', 'run', 'bind', 'lease.release'])
+  })
+
+  it('records the canonical same-attempt QPO run when a live QPO boundary throws after startup', async () => {
+    const dependencies = runtime()
+    dependencies.services.prepareQpoAttempt = async () => {}
+    dependencies.services.resolveQpoRunId = async () => '/output/trials/BCVE-6124/cutoff_clean/trial-1/attempt-1/qpo'
+    dependencies.services.runQpo = async () => { throw new Error('HALT_DESIGN_LINK_UNCONFIRMED') }
+    const cli = createCampaignCli({ readConfig: async () => config, parseArgs: parse, mode: 'live', ...dependencies })
+
+    await expect(cli.execute(args('run'))).rejects.toThrow('HALT_DESIGN_LINK_UNCONFIRMED')
+    expect(dependencies.events.at(-1)).toMatchObject({
+      type: 'qpo_paused',
+      identity,
+      qpo_run_id: '/output/trials/BCVE-6124/cutoff_clean/trial-1/attempt-1/qpo',
+    })
   })
 
   it('does not enter semantic evaluation when exact evidence is invalid', async () => {
@@ -174,6 +190,31 @@ describe('campaign CLI fixture integration', () => {
     await cli.execute(args('resume'))
     expect(dependencies.calls).toContain('resume:1')
     expect(dependencies.events.map(event => event.type)).toEqual(['qpo_resume_authorized', 'qpo_bound', 'qpo_completed'])
+  })
+
+  it('resumes an already-authorized spawn-manifest relay without requesting another operator decision', async () => {
+    const dependencies = runtime()
+    dependencies.eventStore.replay = async () => ({ attempts: { 'BCVE-6124/cutoff_clean/1/1': {
+      stage: 'qpo_paused', terminal: false, pause_reason: 'spawn_manifest', receipt_digest: 'b'.repeat(64),
+      authorization_halted_event_id: 'halt', qpo_run_id: '/output/trials/BCVE-6124/cutoff_clean/trial-1/attempt-1/qpo',
+    } } })
+    dependencies.services.readResumeAuthorization = async () => { throw new Error('must not request another operator decision') }
+    const cli = createCampaignCli({ readConfig: async () => config, parseArgs: parse, mode: 'live', ...dependencies })
+
+    await expect(cli.execute(args('resume'))).resolves.toMatchObject({ status: 'QPO_TRIAL_COMPLETE' })
+    expect(dependencies.events.map(event => event.type)).toEqual(['qpo_bound', 'qpo_completed'])
+  })
+
+  it('does not append a second pause when resume authorization fails before QPO is invoked', async () => {
+    const dependencies = runtime()
+    dependencies.eventStore.replay = async () => ({ attempts: { 'BCVE-6124/cutoff_clean/1/1': {
+      stage: 'qpo_paused', terminal: false, lastEventId: 'halt', qpo_run_id: '/output/trials/BCVE-6124/cutoff_clean/trial-1/attempt-1/qpo',
+    } } })
+    dependencies.services.readResumeAuthorization = async () => { throw new Error('authorization missing') }
+    const cli = createCampaignCli({ readConfig: async () => config, parseArgs: parse, mode: 'live', ...dependencies })
+
+    await expect(cli.execute(args('resume'))).rejects.toThrow('authorization missing')
+    expect(dependencies.events).toEqual([])
   })
 
 })

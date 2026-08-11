@@ -98,7 +98,8 @@ export const createInputMaterializer = ({ fs, publisher, hashBytes, resolveTrack
       await publisher.publish({ destination, receiptPath: `${destination}.receipt.json`, expectedBytes: bytes, receipt: { destination, destination_digest: row.digest, identity, no_replace: true } })
       await readVerified({ fs, hashBytes, path: destination, digest: row.digest, byteSize: row.byteSize, label: row.family })
       await readVerified({ fs, hashBytes, path: row.source, digest: row.digest, byteSize: row.byteSize, label: row.family })
-      copied.push({ original: { path: row.source, digest: row.digest }, materialized: { path: destination, digest: row.digest } })
+      const copiedRow = { original: { path: row.source, digest: row.digest }, materialized: { path: destination, digest: row.digest } }
+      copied.push(copiedRow)
     }
     const manifestPath = join(snapshotRoot, 'manifest.json'); const receiptPath = join(snapshotRoot, 'materialization.receipt.json')
     const orchestratorReceiptPath = protectedRows.find(row => row.family === 'orchestrator_receipt') ? join(snapshotRoot, 'orchestrator-receipt.json') : undefined

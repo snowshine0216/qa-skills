@@ -1,11 +1,34 @@
 import { describe, expect, it } from 'vitest'
-import { buildQpoCommand, createQpoInvocation, qpoEnvironment } from '../../lib/campaign/qpoInvocation.mjs'
+import { createHash } from 'node:crypto'
+import { spawnSync } from 'node:child_process'
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { buildQpoCommand, createQpoInvocation, frozenDesignEnvironment, qpoEnvironment, qpoExitFailure } from '../../lib/campaign/qpoInvocation.mjs'
 import { manifestMatchesAttempt } from '../../lib/campaign/productionQpoRuntime.mjs'
 
 const identity = { campaign: 'golden-backtest-v1', case_id: 'BCVE-6124', lane: 'cutoff_clean', trial: 1, attempt: 1 }
 const args = { identity, generatorRoot: '/generator', qpoRunDir: '/trial/qpo', knowledgeDir: '/trial/knowledge', environment: { PATH: '/bin', JIRA_TOKEN: 'secret' } }
 const validManifest = { path: '/trial/qpo/spawn.json', qpo_run_dir: '/trial/qpo', identity, status: 'pending', manifest_digest: 'a'.repeat(64) }
 const dependencies = overrides => ({ runQpo: async () => ({ stdout: 'SPAWN_MANIFEST: /trial/qpo/spawn.json\n' }), realpath: async path => path, resolveManifest: async () => validManifest, readPendingManifestRegistry: async () => [validManifest], relaySpawnManifest: () => {}, ...overrides })
+const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..', '..', '..')
+const runSh = join(repoRoot, 'skills/qa-plan-orchestrator/scripts/run.sh')
+const sha = value => createHash('sha256').update(value).digest('hex')
+
+const writeFrozenManifest = (path) => {
+  const source = '# BCVE-6124\n'
+  const notApplicable = name => ({ status: 'not_applicable', reason: `${name} is outside this subprocess fixture.` })
+  const families = Object.fromEntries(['jira', 'github', 'confluence', 'figma', 'wiki_knowledge', 'capability', 'knowledge_pack', 'deep_research', 'supplemental_research', 'xf_knowledge', 'google_maps_research', 'reference_research'].map(name => [name, notApplicable(name)]))
+  families.jira = { status: 'frozen', files: [{ source_path: 'jira.md', target_path: 'context/jira_issue_BCVE-6124.md', byte_size: Buffer.byteLength(source), sha256: sha(source) }] }
+  families.confluence = { status: 'not_applicable', reason: 'The cutoff-clean lane excludes current design evidence.' }
+  writeFileSync(join(dirname(path), 'jira.md'), source)
+  writeFileSync(path, `${JSON.stringify({
+    schema_version: 1, manifest_path: path, feature_id: identity.case_id, lane: identity.lane, trial: identity.trial,
+    as_of: '2026-01-01T00:00:00.000Z', qpo_commit: 'b'.repeat(40), captured_at: '2026-08-01T00:00:00.000Z',
+    families,
+  }, null, 2)}\n`)
+}
 
 describe('QPO invocation', () => {
   it('constructs the ordinary frozen QPO command with exact cutoff, run id, receipt, and dry-run', () => {
@@ -19,6 +42,68 @@ describe('QPO invocation', () => {
     const environment = qpoEnvironment({ PATH: '/bin', JIRA_TOKEN: 'secret' }, { generatorRoot: '/generator', qpoRunDir: '/trial/qpo', knowledgeDir: '/trial/knowledge', identity })
     expect(environment).toMatchObject({ PATH: '/bin', QPO_RELAY_IDENTITY: JSON.stringify(identity) })
     expect(environment).not.toHaveProperty('JIRA_TOKEN')
+  })
+
+  it('maps the receipt-bound cutoff design exclusion to the QPO skip environment without enabling live retrieval', () => {
+    const environment = frozenDesignEnvironment({
+      approvedLane: { families: { confluence: { status: 'not_applicable', reason: 'The cutoff-clean lane excludes current design evidence.' } } },
+      materializedManifest: { families: { confluence: { status: 'not_applicable', reason: 'The cutoff-clean lane excludes current design evidence.' } } },
+      inputLockDigest: 'a'.repeat(64),
+      materializationReceiptDigest: 'b'.repeat(64),
+    })
+    expect(environment).toEqual({ FQPO_DESIGN_INGESTION: 'skipped' })
+    expect(environment).not.toHaveProperty('FQPO_ENABLE_CONFLUENCE_RETRIEVAL')
+  })
+
+  it('passes the signed materialized cutoff skip through the real run.sh subprocess as --no-design', () => {
+    const root = mkdtempSync(join(tmpdir(), 'qpo-cutoff-no-design-'))
+    try {
+      const manifestPath = join(root, 'manifest.json'); const runDir = join(root, 'run'); const phaseStub = join(root, 'phase-stub.mjs')
+      mkdirSync(runDir, { recursive: true }); writeFrozenManifest(manifestPath)
+      writeFileSync(phaseStub, "console.log(`phase:${process.argv[2]}:${process.env.FQPO_DESIGN_INGESTION || 'unset'}`)\nconsole.log('SPAWN_MANIFEST: test')\n")
+      const designEnvironment = frozenDesignEnvironment({
+        approvedLane: { families: { confluence: { status: 'not_applicable', reason: 'The cutoff-clean lane excludes current design evidence.' } } },
+        materializedManifest: { families: { confluence: { status: 'not_applicable', reason: 'The cutoff-clean lane excludes current design evidence.' } } },
+        inputLockDigest: 'a'.repeat(64), materializationReceiptDigest: 'b'.repeat(64),
+      })
+      const command = buildQpoCommand({ identity, generatorRoot: repoRoot, manifestPath, receiptPath: join(root, 'receipt.json'), asOf: '2026-01-01T00:00:00.000Z', noDesign: designEnvironment.FQPO_DESIGN_INGESTION === 'skipped' })
+      expect(command.args).toContain('--no-design')
+      const result = spawnSync(command.command, command.args, { cwd: repoRoot, encoding: 'utf8', timeout: 60_000, env: { ...process.env, ...command.env, ...designEnvironment, FQPO_RUN_DIR: runDir, FQPO_RUN_PHASE_BIN: phaseStub } })
+
+      expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0)
+      expect(result.stdout).toContain('phase:phase0:skipped')
+      expect(result.stdout).not.toContain('HALT_DESIGN_LINK_UNCONFIRMED')
+    } finally { rmSync(root, { recursive: true, force: true }) }
+  }, 70_000)
+
+  it('keeps ordinary materialized design-provider ingestion for a frozen Confluence family', () => {
+    expect(frozenDesignEnvironment({
+      approvedLane: { families: { confluence: { status: 'frozen' } } },
+      materializedManifest: { families: { confluence: { status: 'frozen' } } },
+      inputLockDigest: 'a'.repeat(64),
+      materializationReceiptDigest: 'b'.repeat(64),
+    })).toEqual({})
+  })
+
+  it.each([
+    [{}, {}],
+    [{ status: 'not_applicable', reason: 'operator says no design' }, { status: 'not_applicable', reason: 'operator says no design' }],
+    [{ status: 'frozen' }, { status: 'not_applicable', reason: 'The cutoff-clean lane excludes current design evidence.' }],
+    [{ status: 'unknown' }, { status: 'unknown' }],
+  ])('fails closed for missing, ambiguous, or disagreeing design status', (approvedConfluence, materializedConfluence) => {
+    expect(() => frozenDesignEnvironment({
+      approvedLane: { families: { confluence: approvedConfluence } },
+      materializedManifest: { families: { confluence: materializedConfluence } },
+      inputLockDigest: 'a'.repeat(64),
+      materializationReceiptDigest: 'b'.repeat(64),
+    })).toThrow(/design ingestion/i)
+  })
+
+  it('retains bounded, sanitized stdout and stderr for a nonzero QPO halt', () => {
+    const error = qpoExitFailure({ exitCode: 7, stdout: 'HALT_DESIGN_LINK_UNCONFIRMED\nJIRA_TOKEN=secret', stderr: 'phase zero stopped' })
+    expect(error.message).toContain('HALT_DESIGN_LINK_UNCONFIRMED')
+    expect(error.message).toContain('phase zero stopped')
+    expect(error.message).not.toContain('secret')
   })
 
   it('binds approved and materialized manifest digests, receipt, cutoff, coordinates, and QPO commit to task and run', () => {

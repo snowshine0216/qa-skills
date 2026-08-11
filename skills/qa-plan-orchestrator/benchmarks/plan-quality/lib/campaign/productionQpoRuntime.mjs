@@ -5,7 +5,7 @@ import { dirname, isAbsolute, join, relative } from 'node:path'
 import { promisify } from 'node:util'
 import { createAnswerKeyFirewall } from './answerKeyFirewall.mjs'
 import { validateChildReceipts, validateOrchestratorReceipt } from './orchestratorReceipt.mjs'
-import { buildQpoCommand, createQpoInvocation, qpoEnvironment } from './qpoInvocation.mjs'
+import { buildQpoCommand, createQpoInvocation, frozenDesignEnvironment, qpoEnvironment, qpoExitFailure } from './qpoInvocation.mjs'
 import { createRelayClaimStore } from './relayClaim.mjs'
 import { createOwnerLock } from './ownerLock.mjs'
 import { hostname } from 'node:os'
@@ -17,6 +17,7 @@ import { resolvePortableCorpusPath } from './portableFrozenCorpus.mjs'
 import { createDurableBindingVerifier, createProductionQpoBinding } from './productionQpoBinding.mjs'
 
 const execFile = promisify(execFileCallback)
+const SHA = /^[0-9a-f]{64}$/
 const exists = path => access(path).then(() => true, () => false)
 const sha = bytes => createHash('sha256').update(bytes).digest('hex')
 const hashFile = async path => sha(await readFile(path))
@@ -66,10 +67,41 @@ const validateLane = async (lane, identity, parentReceiptPath) => {
   return { lane, receipt, receiptPath: parentReceiptPath, receiptBytes, receiptDigest: sha(receiptBytes) }
 }
 
+const receiptBoundKnowledge = async ({ canonicalRoot, sourceRoot = canonicalRoot, digest, lane, identity }) => {
+  const receiptBytes = await readFile(lane.materialization_receipt_path)
+  if (sha(receiptBytes) !== lane.materialization_receipt_digest) return false
+  let materialization
+  try { materialization = JSON.parse(receiptBytes) } catch { return false }
+  const files = materialization?.files
+  if (materialization?.issuer !== 'plan-quality-input-materializer' || materialization?.status !== 'issued' || materialization?.no_replace !== true || !same(materialization?.identity, identity) || !Array.isArray(files)) return false
+  const candidates = files.filter(row => row?.materialized?.path === sourceRoot || contained(sourceRoot, row?.materialized?.path ?? ''))
+  if (candidates.some(row => row?.materialized?.path === sourceRoot) || candidates.length === 0) return false
+  const rows = candidates
+  const expected = new Set(); const content = []
+  for (const row of rows) {
+    const sourcePath = row?.materialized?.path ?? ''
+    const path = sourceRoot === canonicalRoot ? sourcePath : join(canonicalRoot, relative(sourceRoot, sourcePath))
+    const publicationReceipt = `${path}.receipt.json`
+    if (!contained(sourceRoot, sourcePath) || !contained(canonicalRoot, path) || row?.original?.digest !== row?.materialized?.digest || !SHA.test(row?.materialized?.digest ?? '')) return false
+    const [fileInfo, receiptInfo, bytes, publicationBytes] = await Promise.all([lstat(path), lstat(publicationReceipt), readFile(path), readFile(publicationReceipt)])
+    if (!fileInfo.isFile() || fileInfo.isSymbolicLink() || !receiptInfo.isFile() || receiptInfo.isSymbolicLink() || sha(bytes) !== row.materialized.digest) return false
+    let publication
+    try { publication = JSON.parse(publicationBytes) } catch { return false }
+    if (publication?.destination !== sourcePath || publication?.destination_digest !== row.materialized.digest || publication?.no_replace !== true || !same(publication?.identity, identity)) return false
+    expected.add(path); expected.add(publicationReceipt); content.push({ path, bytes })
+  }
+  const actual = await filesBelow(canonicalRoot)
+  const hash = createHash('sha256')
+  for (const row of content.toSorted((left, right) => left.path < right.path ? -1 : left.path > right.path ? 1 : 0)) hash.update(relative(canonicalRoot, row.path)).update('\0').update(row.bytes).update('\0')
+  return actual.length === expected.size && actual.every(path => expected.has(path)) && hash.digest('hex') === digest
+}
+
 const createWorkspace = async ({ outputRoot, repoRoot, identity, lane, receipt, publishWorkspaceReady }) => {
   const firewall = createAnswerKeyFirewall({ exists, lstat, verifyTerminal: async () => { throw new Error('generator cannot open answer keys') } })
   const workspace = await createGeneratorWorkspace({ runGit: git, resolveCommit, cloneDirectoryNoReplace: (source, destination) => cp(source, destination, { recursive: true, errorOnExist: true, force: false }), lstat, walkNoFollow: createNoFollowWalker({ readdir, lstat }), exists, ensureDirectory: path => mkdir(path, { recursive: true }), realpath,
-    verifyKnowledgeSnapshot: async value => ({ ...value, immutable: await hashDirectory(value.canonicalRoot) === value.digest }), firewall,
+    verifyKnowledgeSnapshot: async value => ({ ...value, immutable: lane.materialization_receipt_path && lane.materialization_receipt_digest
+      ? await receiptBoundKnowledge({ canonicalRoot: value.canonicalRoot, sourceRoot: value.sourceRoot, digest: value.digest, lane, identity })
+      : await hashDirectory(value.canonicalRoot) === value.digest }), firewall,
   }, { repoPath: repoRoot, qpoCommit: lane.qpo_commit, outputRoot, identity, knowledgeSnapshot: { sourcePath: lane.knowledge_root, frozenInputRoot: lane.knowledge_root, digest: lane.knowledge_digest, provenanceId: lane.knowledge_provenance_id, case_id: identity.case_id, kind: 'generator-knowledge' } })
   const { dispose: _dispose, ...descriptor } = workspace
   const prepared = { ...descriptor, baselinePath: lane.knowledge_root }
@@ -85,12 +117,12 @@ const contained = (root, path) => {
 const workspaceStateFailure = message => new Error(`CAMPAIGN_RUNTIME: workspace state ${message}`)
 
 const executeQpo = async ({ identity, resume, workspace, qpoRunDir, lane }) => {
-  const built = buildQpoCommand({ identity, generatorRoot: workspace.workspacePath, manifestPath: lane.manifest_path, receiptPath: lane.orchestrator_receipt_path, asOf: lane.as_of, resume })
-  const environment = qpoEnvironment(process.env, { generatorRoot: workspace.workspacePath, qpoRunDir, knowledgeDir: workspace.knowledgePath, identity })
+  const built = buildQpoCommand({ identity, generatorRoot: workspace.workspacePath, manifestPath: lane.manifest_path, receiptPath: lane.orchestrator_receipt_path, asOf: lane.as_of, resume, noDesign: lane.design_environment?.FQPO_DESIGN_INGESTION === 'skipped' })
+  const environment = { ...qpoEnvironment(process.env, { generatorRoot: workspace.workspacePath, qpoRunDir, knowledgeDir: workspace.knowledgePath, identity }), ...lane.design_environment }
   const result = await execFile(built.command, built.args, { cwd: workspace.workspacePath, env: { ...environment, ...built.env } }).catch(error => ({ stdout: error.stdout ?? '', stderr: error.stderr ?? '', exitCode: error.code }))
   const spawn_manifests = String(result.stdout ?? '').split('\n').flatMap(line => /^SPAWN_MANIFEST:\s*(\S+)/.exec(line)?.[1] ?? [])
   if (spawn_manifests.length) return { state: 'paused', reason: 'spawn_manifest', stdout: result.stdout }
-  if (result.exitCode) throw new Error(`CAMPAIGN_RUNTIME: QPO exited ${result.exitCode}: ${result.stderr}`)
+  if (result.exitCode) throw qpoExitFailure(result)
   return { state: 'completed', stdout: result.stdout }
 }
 
@@ -190,6 +222,21 @@ export const createProductionQpoRuntime = ({ outputRoot, repoRoot, readApprovedI
     if (workspacePath !== await realpath(paths.workspaceRoot) || knowledgePath !== await realpath(join(paths.workspaceRoot, 'knowledge')) || baselinePath !== await realpath(join(paths.trialRoot, 'approved-inputs', 'knowledge'))) throw workspaceStateFailure('paths do not match the exact prepared attempt')
     return Object.freeze({ ...workspace, workspacePath, knowledgePath, baselinePath })
   }
+  const resolveQpoRunId = async ({ identity }) => {
+    const paths = attemptPaths(identity); const output = await realpath(outputRoot)
+    const expected = join(output, 'trials', identity.case_id, identity.lane, `trial-${identity.trial}`, `attempt-${identity.attempt}`, 'qpo')
+    const info = await lstat(paths.qpoRunDir).catch(() => null)
+    const qpoRunId = await realpath(paths.qpoRunDir).catch(() => null)
+    if (!info?.isDirectory() || info.isSymbolicLink() || qpoRunId !== expected || !contained(output, qpoRunId)) throw workspaceStateFailure('QPO run identity is missing, aliased, or foreign')
+    const statePath = statePathFor(identity); const stateInfo = await lstat(statePath).catch(() => null)
+    if (stateInfo) {
+      if (!stateInfo.isFile() || stateInfo.isSymbolicLink()) throw workspaceStateFailure('QPO workspace state is aliased or invalid')
+      const state = await readJson(statePath)
+      const canonical = await canonicalState({ identity, state })
+      if (canonical.qpoRunDir !== qpoRunId) throw workspaceStateFailure('QPO workspace state mismatches attempt')
+    }
+    return qpoRunId
+  }
   const persistWorkspaceState = async ({ identity, workspace, qpoRunDir }) => {
     const statePath = statePathFor(identity); const state = { identity, workspace, qpo_run_id: qpoRunDir }; const bytes = Buffer.from(canonicalJson(state)); const temporary = `${statePath}.${randomUUID()}.tmp`
     await writeFile(temporary, bytes, { flag: 'wx' }); await syncFile(temporary)
@@ -200,6 +247,38 @@ export const createProductionQpoRuntime = ({ outputRoot, repoRoot, readApprovedI
       if (error?.code !== 'EEXIST') throw error
       return canonicalState({ identity, state: await readJson(statePath) })
     } finally { await unlink(temporary).catch(() => {}) }
+  }
+  const isCreatingIntent = ({ intent, identity, qpoRunDir }) => {
+    const keys = Object.keys(intent ?? {}).toSorted()
+    return keys.length === 3 && keys.every((key, index) => key === ['identity', 'qpo_run_id', 'state'][index])
+      && same(intent.identity, identity) && intent.qpo_run_id === qpoRunDir && intent.state === 'creating'
+  }
+  const registeredWorktree = async ({ root, workspacePath }) => {
+    const listing = await git(['-C', root, 'worktree', 'list', '--porcelain'])
+    const stanza = listing.stdout.split('\n\n').map(block => block.split('\n').filter(Boolean))
+      .find(lines => lines[0] === `worktree ${workspacePath}`)
+    return Boolean(stanza?.includes('detached')) && !stanza.some(line => line.startsWith('branch ') || line === 'locked' || line.startsWith('locked ') || line === 'prunable' || line.startsWith('prunable '))
+  }
+  const recoverCreatingWorkspace = async ({ identity, intent, paths }) => {
+    const canonicalOutput = await realpath(outputRoot)
+    const workspacePath = await realpath(paths.workspaceRoot).catch(() => null)
+    const qpoRunDir = await realpath(paths.qpoRunDir).catch(() => null)
+    const expectedWorkspace = join(canonicalOutput, 'workspaces', identity.case_id, identity.lane, `trial-${identity.trial}`, `attempt-${identity.attempt}`)
+    const expectedQpoRun = join(canonicalOutput, 'trials', identity.case_id, identity.lane, `trial-${identity.trial}`, `attempt-${identity.attempt}`, 'qpo')
+    const [workspaceInfo, eventsInfo, qpoInfo] = await Promise.all([
+      lstat(paths.workspaceRoot).catch(() => null),
+      lstat(join(outputRoot, 'events.jsonl')).catch(() => null),
+      lstat(paths.qpoRunDir).catch(() => null),
+    ])
+    if (!isCreatingIntent({ intent, identity, qpoRunDir }) || workspacePath !== expectedWorkspace || qpoRunDir !== expectedQpoRun
+      || !workspaceInfo?.isDirectory() || workspaceInfo.isSymbolicLink() || !eventsInfo?.isFile() || eventsInfo.isSymbolicLink()
+      || !qpoInfo?.isDirectory() || qpoInfo.isSymbolicLink()) return false
+    const [events, qpoEntries, topLevel] = await Promise.all([
+      readFile(join(outputRoot, 'events.jsonl'), 'utf8'), readdir(paths.qpoRunDir), git(['-C', repoRoot, 'rev-parse', '--show-toplevel']).then(result => realpath(result.stdout.trim())).catch(() => null),
+    ])
+    if (events.trim() || qpoEntries.length || topLevel !== await realpath(repoRoot) || !await registeredWorktree({ root: repoRoot, workspacePath })) return false
+    await git(['-C', repoRoot, 'worktree', 'remove', '--force', workspacePath])
+    return true
   }
   const prepareQpoAttempt = async ({ identity, parentReceiptPath, requireExisting = false }) => {
     const inputLockPath = join(outputRoot, 'inputs.lock.json'); const approved = await readApprovedInputs({ lockPath: inputLockPath, receiptPath: `${inputLockPath}.receipt.json`, identity })
@@ -212,14 +291,21 @@ export const createProductionQpoRuntime = ({ outputRoot, repoRoot, readApprovedI
     if (!materializedReceiptBytes.equals(validated.receiptBytes)) throw new Error('CAMPAIGN_RUNTIME: materialized orchestrator receipt differs from validated bytes')
     const receipt = JSON.parse(materializedReceiptBytes); const receiptPath = materialization.orchestratorReceiptPath
     const approvedLane = validated.lane
-    const lane = { ...approvedLane, manifest_path: materialization.manifestPath, ...(materialization.orchestratorReceiptPath ? { orchestrator_receipt_path: materialization.orchestratorReceiptPath } : {}), ...(materialization.knowledgeRoot ? { knowledge_root: materialization.knowledgeRoot } : {}) }
+    if (await hashFile(materialization.manifestPath) !== materialization.manifestDigest) throw new Error('CAMPAIGN_RUNTIME: materialized manifest differs from its receipt-bound digest')
+    const materializedManifest = await readJson(materialization.manifestPath)
+    const design_environment = frozenDesignEnvironment({ approvedLane, materializedManifest, inputLockDigest: approved.lockDigest, materializationReceiptDigest: materialization.receiptDigest })
+    const lane = { ...approvedLane, manifest_path: materialization.manifestPath, materialization_receipt_path: materialization.receiptPath, materialization_receipt_digest: materialization.receiptDigest, design_environment, ...(materialization.orchestratorReceiptPath ? { orchestrator_receipt_path: materialization.orchestratorReceiptPath } : {}), ...(materialization.knowledgeRoot ? { knowledge_root: materialization.knowledgeRoot } : {}) }
     const { trialRoot, qpoRunDir } = attemptPaths(identity); await mkdir(trialRoot, { recursive: true }); await mkdir(qpoRunDir, { recursive: true })
     const statePath = statePathFor(identity); const intentPath = `${statePath}.intent.json`
     const existing = await readJson(statePath).catch(error => error?.code === 'ENOENT' ? null : Promise.reject(error))
     if (!existing && requireExisting) throw workspaceStateFailure('is absent for resume')
     const intent = await readJson(intentPath).catch(error => error?.code === 'ENOENT' ? null : Promise.reject(error))
     if (intent && (!same(intent.identity, identity) || intent.qpo_run_id !== await realpath(qpoRunDir) || !['creating', 'created'].includes(intent.state))) throw workspaceStateFailure('intent identity mismatch')
-    if (!existing && (!intent || intent.state === 'creating') && await exists(attemptPaths(identity).workspaceRoot)) throw workspaceStateFailure(intent ? 'partial workspace creation' : 'unproven workspace orphan')
+    const paths = attemptPaths(identity)
+    if (!existing && (!intent || intent.state === 'creating') && await exists(paths.workspaceRoot)) {
+      if (!intent) throw workspaceStateFailure('unproven workspace orphan')
+      if (!await recoverCreatingWorkspace({ identity, intent, paths })) throw workspaceStateFailure('partial workspace creation')
+    }
     if (!existing && !intent) {
       const intentBytes = Buffer.from(canonicalJson({ identity, qpo_run_id: await realpath(qpoRunDir), state: 'creating' }))
       await writeFile(intentPath, intentBytes, { flag: 'wx' }); await syncFile(intentPath); await syncDirectory(dirname(intentPath))
@@ -309,5 +395,5 @@ export const createProductionQpoRuntime = ({ outputRoot, repoRoot, readApprovedI
     },
     canAdoptExisting: async path => readFile(`${path}.receipt.json`).then(() => false, error => error?.code === 'ENOENT'),
   })
-  return Object.freeze({ prepareQpoAttempt, runQpo, resumeQpo: runQpo, bindQpo: binding.prepareBinding, prepareBinding: binding.prepareBinding, verifyBinding: binding.verifyBinding, disposeBoundWorkspace: binding.disposeBoundWorkspace, verifyTrial })
+  return Object.freeze({ prepareQpoAttempt, resolveQpoRunId, runQpo, resumeQpo: runQpo, bindQpo: binding.prepareBinding, prepareBinding: binding.prepareBinding, verifyBinding: binding.verifyBinding, disposeBoundWorkspace: binding.disposeBoundWorkspace, verifyTrial })
 }

@@ -2,6 +2,8 @@ import { join, relative } from 'node:path'
 
 const SAFE_ENV = new Set(['PATH', 'HOME', 'TMPDIR', 'LANG', 'LC_ALL', 'LC_CTYPE', 'NODE_OPTIONS', 'NVM_DIR', 'CI'])
 const SECRET = /(?:JIRA|GITHUB|CONFLUENCE|TAVILY|FEISHU|TEAMS).*(?:TOKEN|SECRET|WEBHOOK|KEY|PASSWORD|AUTH)/i
+const SHA = /^[0-9a-f]{64}$/
+const CUTOFF_DESIGN_EXCLUSION = 'The cutoff-clean lane excludes current design evidence.'
 const same = (left, right) => ['campaign', 'case_id', 'lane', 'trial', 'attempt'].every(key => left?.[key] === right?.[key])
 const failure = message => { throw new Error(`QPO_INVOCATION: ${message}`) }
 const freeze = value => { if (value && typeof value === 'object' && !Object.isFrozen(value)) { Object.values(value).forEach(freeze); Object.freeze(value) } return value }
@@ -13,10 +15,11 @@ const safe = value => typeof value === 'string' && value.length > 0 && value !==
 const validIdentity = identity => safe(identity?.campaign) && safe(identity?.case_id) && safe(identity?.lane)
   && Number.isInteger(identity?.trial) && identity.trial > 0 && Number.isInteger(identity?.attempt) && identity.attempt > 0
 
-export const buildQpoCommand = ({ identity, generatorRoot, manifestPath, receiptPath, asOf, resume = false }) => {
+export const buildQpoCommand = ({ identity, generatorRoot, manifestPath, receiptPath, asOf, resume = false, noDesign = false }) => {
   if (![generatorRoot, manifestPath, receiptPath, asOf].every(value => typeof value === 'string' && value) || !validIdentity(identity)) failure('complete QPO command inputs are required')
+  if (typeof noDesign !== 'boolean') failure('no-design command declaration must be boolean')
   const args = [join(generatorRoot, 'skills/qa-plan-orchestrator/scripts/run.sh'), identity.case_id, '--frozen-evidence-manifest', manifestPath, '--as-of', asOf, '--run-id', runId(identity), '--dry-run']
-  return immutable({ command: 'bash', args: resume ? [...args, '--resume'] : args, env: { PLAN_QUALITY_ORCHESTRATOR_RECEIPT: receiptPath } })
+  return immutable({ command: 'bash', args: [...args, ...(noDesign ? ['--no-design'] : []), ...(resume ? ['--resume'] : [])], env: { PLAN_QUALITY_ORCHESTRATOR_RECEIPT: receiptPath } })
 }
 
 export const qpoEnvironment = (source = {}, { generatorRoot, qpoRunDir, knowledgeDir, identity } = {}) => {
@@ -24,6 +27,21 @@ export const qpoEnvironment = (source = {}, { generatorRoot, qpoRunDir, knowledg
   const relay = validIdentity(identity) ? { QPO_RELAY_IDENTITY: JSON.stringify(identity) } : {}
   return immutable({ ...Object.fromEntries(Object.entries(source).filter(([key, value]) => SAFE_ENV.has(key) && typeof value === 'string' && !SECRET.test(key))), QA_SKILLS_MAIN_ROOT: generatorRoot, FQPO_RUN_DIR: qpoRunDir, KNOWLEDGE_DIR: knowledgeDir, ...relay })
 }
+
+export const frozenDesignEnvironment = ({ approvedLane, materializedManifest, inputLockDigest, materializationReceiptDigest } = {}) => {
+  const approved = approvedLane?.families?.confluence
+  const materialized = materializedManifest?.families?.confluence
+  if (!SHA.test(inputLockDigest ?? '') || !SHA.test(materializationReceiptDigest ?? '') || approved?.status !== materialized?.status || approved?.reason !== materialized?.reason) failure('design ingestion provenance is incomplete or inconsistent')
+  if (approved.status === 'frozen') return immutable({})
+  if (approved.status === 'not_applicable' && approved.reason === CUTOFF_DESIGN_EXCLUSION) return immutable({ FQPO_DESIGN_INGESTION: 'skipped' })
+  failure('design ingestion status is unsupported')
+}
+
+const diagnosticOutput = value => String(value ?? '').slice(0, 4096)
+  .replace(/([A-Z][A-Z0-9_]*(?:TOKEN|SECRET|WEBHOOK|KEY|PASSWORD|AUTH)[A-Z0-9_]*)\s*([=:])\s*("[^"]*"|'[^']*'|\S+)/gi, '$1$2[REDACTED]')
+  .replace(/(authorization\s*:\s*bearer\s+)\S+/gi, '$1[REDACTED]')
+
+export const qpoExitFailure = ({ exitCode, stdout, stderr } = {}) => new Error(`CAMPAIGN_RUNTIME: QPO exited ${exitCode}: stdout=${diagnosticOutput(stdout)} stderr=${diagnosticOutput(stderr)}`)
 
 export const createQpoInvocation = ({ runQpo, realpath, resolveManifest, readPendingManifestRegistry, relaySpawnManifest, relayClaimStore, readCompletionReceipt, readAdjudicationReceipt, requireDurableRelay = false }) => {
   if (![runQpo, realpath, resolveManifest, readPendingManifestRegistry].every(fn => typeof fn === 'function')) failure('run, canonical manifest, and registry boundaries are required')

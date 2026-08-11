@@ -2,9 +2,11 @@ import { createHash } from 'node:crypto'
 import * as fs from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, relative } from 'node:path'
+import { execFileSync } from 'node:child_process'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createProductionQpoRuntime } from '../../lib/campaign/productionQpoRuntime.mjs'
 import { OrchestratorSpawnSignal, runSingleAgent } from '../../../../scripts/lib/spawnAgents.mjs'
+import { SMALL_BINARY_TIMEOUT_MS } from '../../../../../../test-support/childTimeouts.mjs'
 
 const identity = Object.freeze({ campaign: 'golden-backtest-v1', case_id: 'BCVE-6124', lane: 'cutoff_clean', trial: 1, attempt: 1 })
 const sha = bytes => createHash('sha256').update(bytes).digest('hex')
@@ -24,12 +26,14 @@ const runtimeFixture = async () => {
   const outputRoot = join(root, 'output')
   const sourceRoot = join(root, 'source')
   const sourcePath = join(sourceRoot, 'jira.json')
+  const confluencePath = join(sourceRoot, 'confluence.json')
   const manifestPath = join(sourceRoot, 'manifest.json')
   const knowledgeRoot = join(root, 'knowledge')
   const receiptPath = join(root, 'orchestrator-receipt.json')
   await fs.mkdir(sourceRoot, { recursive: true })
   await fs.mkdir(knowledgeRoot, { recursive: true })
   await fs.writeFile(sourcePath, 'approved')
+  await fs.writeFile(confluencePath, 'approved design')
   await fs.writeFile(join(knowledgeRoot, 'knowledge.md'), '# frozen\n')
   const qpoCommit = 'b'.repeat(40)
   const manifest = {
@@ -44,6 +48,10 @@ const runtimeFixture = async () => {
       jira: {
         status: 'frozen',
         files: [{ source_path: 'jira.json', sha256: sha(Buffer.from('approved')), byte_size: 8 }],
+      },
+      confluence: {
+        status: 'frozen',
+        files: [{ source_path: 'confluence.json', sha256: sha(Buffer.from('approved design')), byte_size: 15 }],
       },
     },
   }
@@ -68,6 +76,7 @@ const runtimeFixture = async () => {
     knowledge_root: knowledgeRoot,
     knowledge_digest: await hashDirectory(knowledgeRoot),
     knowledge_provenance_id: 'knowledge-1',
+    families: { confluence: { status: 'frozen' } },
   })
   const approved = Object.freeze({
     lockPath: join(outputRoot, 'inputs.lock.json'),
@@ -97,7 +106,7 @@ const runtimeFixture = async () => {
     allowLegacyFixture: true,
   })
   return {
-    root, outputRoot, sourcePath, receiptPath, knowledgeRoot, workspace, execute, approved, createRuntime,
+    root, outputRoot, sourcePath, manifestPath, receiptPath, knowledgeRoot, workspace, execute, approved, createRuntime,
     materializedSourcePath: join(outputRoot, 'trials', identity.case_id, identity.lane, 'trial-1', 'attempt-1', 'approved-inputs', 'jira.json'),
     materializationReceiptPath: join(outputRoot, 'trials', identity.case_id, identity.lane, 'trial-1', 'attempt-1', 'approved-inputs', 'materialization.receipt.json'),
   }
@@ -107,7 +116,53 @@ afterEach(() => Promise.all(roots.splice(0).map(root => fs.rm(root, { recursive:
 
 const invoke = (runtime, method) => runtime[method]({ identity, ...(method === 'resumeQpo' ? { resumeIdentity: identity } : {}) })
 
+const git = (root, args) => execFileSync('git', ['-C', root, ...args], { encoding: 'utf8', timeout: SMALL_BINARY_TIMEOUT_MS })
+const attemptRoot = outputRoot => join(outputRoot, 'trials', identity.case_id, identity.lane, 'trial-1', 'attempt-1')
+const workspaceRoot = outputRoot => join(outputRoot, 'workspaces', identity.case_id, identity.lane, 'trial-1', 'attempt-1')
+const creatingIntent = async ({ root, outputRoot, intent = { identity, state: 'creating' }, events = '', detached = true }) => {
+  git(root, ['init'])
+  git(root, ['config', 'user.email', 'test@example.com'])
+  git(root, ['config', 'user.name', 'Test'])
+  git(root, ['commit', '--allow-empty', '-m', 'fixture'])
+  const qpoRunDir = join(attemptRoot(outputRoot), 'qpo')
+  const statePath = join(attemptRoot(outputRoot), 'workspace.json')
+  await fs.mkdir(qpoRunDir, { recursive: true })
+  await fs.writeFile(join(outputRoot, 'events.jsonl'), events)
+  await fs.writeFile(`${statePath}.intent.json`, canonical({ ...intent, qpo_run_id: await fs.realpath(qpoRunDir) }))
+  if (detached) git(root, ['worktree', 'add', '--detach', workspaceRoot(outputRoot), 'HEAD'])
+  else {
+    git(root, ['branch', 'recovery-attached'])
+    git(root, ['worktree', 'add', workspaceRoot(outputRoot), 'recovery-attached'])
+  }
+}
+
 describe('production QPO approval and materialization gate', () => {
+  it('recovers only the canonical deterministic same-attempt QPO directory for pause authorization', async () => {
+    const fixture = await runtimeFixture()
+    const runtime = fixture.createRuntime()
+    const prepared = await runtime.prepareQpoAttempt({ identity })
+
+    await expect(runtime.resolveQpoRunId({ identity })).resolves.toBe(prepared.qpoRunDir)
+  })
+
+  it.each(['missing', 'aliased', 'workspace mismatch'])('rejects a %s QPO run recovery coordinate', async kind => {
+    const fixture = await runtimeFixture()
+    const runtime = fixture.createRuntime()
+    const prepared = await runtime.prepareQpoAttempt({ identity })
+    if (kind === 'missing') await fs.rm(prepared.qpoRunDir, { recursive: true })
+    if (kind === 'aliased') {
+      const foreign = join(fixture.root, 'foreign-qpo')
+      await fs.mkdir(foreign); await fs.rm(prepared.qpoRunDir, { recursive: true }); await fs.symlink(foreign, prepared.qpoRunDir)
+    }
+    if (kind === 'workspace mismatch') {
+      const statePath = join(attemptRoot(fixture.outputRoot), 'workspace.json')
+      const state = JSON.parse(await fs.readFile(statePath, 'utf8'))
+      await fs.writeFile(statePath, canonical({ ...state, qpo_run_id: join(fixture.root, 'foreign-qpo') }))
+    }
+
+    await expect(runtime.resolveQpoRunId({ identity })).rejects.toThrow(/QPO run|workspace state/i)
+  })
+
   it.each(['runQpo', 'resumeQpo'])('%s rejects approval failures before workspace or subprocess boundaries', async method => {
     const workspace = vi.fn()
     const execute = vi.fn()
@@ -168,6 +223,50 @@ describe('production QPO approval and materialization gate', () => {
     await expect(runtime.resumeQpo({ identity, resumeIdentity: identity })).rejects.toThrow(/source drift/i)
     expect(fixture.workspace).not.toHaveBeenCalled()
     expect(fixture.execute).not.toHaveBeenCalled()
+  })
+
+  it('passes the issued materialization receipt to workspace preparation for receipt-bound knowledge verification', async () => {
+    const fixture = await runtimeFixture()
+
+    await expect(fixture.createRuntime().runQpo({ identity })).resolves.toMatchObject({ state: 'completed' })
+    expect(fixture.workspace).toHaveBeenCalledWith(expect.objectContaining({
+      lane: expect.objectContaining({ materialization_receipt_path: fixture.materializationReceiptPath }),
+    }))
+  })
+
+  it('passes a signed frozen-design decision from the approved lock and materialized manifest to QPO execution', async () => {
+    const fixture = await runtimeFixture()
+    const executeQpoBoundary = vi.fn(async ({ lane }) => ({ state: 'completed', design_environment: lane.design_environment }))
+
+    await expect(fixture.createRuntime({ executeQpoBoundary }).runQpo({ identity })).resolves.toMatchObject({
+      state: 'completed',
+      design_environment: {},
+    })
+    expect(executeQpoBoundary).toHaveBeenCalledWith(expect.objectContaining({
+      lane: expect.objectContaining({ design_environment: {} }),
+    }))
+  })
+
+  it('maps the exact approved cutoff exclusion to QPO design skipping and rejects disagreement before QPO execution', async () => {
+    const fixture = await runtimeFixture()
+    const exclusion = { status: 'not_applicable', reason: 'The cutoff-clean lane excludes current design evidence.' }
+    const manifest = JSON.parse(await fs.readFile(fixture.manifestPath, 'utf8'))
+    const bytes = Buffer.from(canonical({ ...manifest, families: { ...manifest.families, confluence: exclusion } }))
+    await fs.writeFile(fixture.manifestPath, bytes)
+    const approvedInputs = { ...fixture.approved, lane: { ...fixture.approved.lane, manifest_digest: sha(bytes), families: { confluence: exclusion } } }
+    const executeQpoBoundary = vi.fn(async ({ lane }) => ({ state: 'completed', design_environment: lane.design_environment }))
+
+    await expect(fixture.createRuntime({ approvedInputs, executeQpoBoundary }).runQpo({ identity })).resolves.toMatchObject({
+      design_environment: { FQPO_DESIGN_INGESTION: 'skipped' },
+    })
+    expect(executeQpoBoundary).toHaveBeenCalledWith(expect.objectContaining({
+      lane: expect.objectContaining({ design_environment: { FQPO_DESIGN_INGESTION: 'skipped' } }),
+    }))
+
+    const mismatch = { ...approvedInputs, lane: { ...approvedInputs.lane, families: { confluence: { status: 'frozen' } } } }
+    const failedExecute = vi.fn()
+    await expect(fixture.createRuntime({ approvedInputs: mismatch, executeQpoBoundary: failedExecute }).runQpo({ identity })).rejects.toThrow(/design ingestion/i)
+    expect(failedExecute).not.toHaveBeenCalled()
   })
 
   it('rejects an orchestrator receipt swap after validation and before its attempt-local copy', async () => {
@@ -247,6 +346,64 @@ describe('production QPO approval and materialization gate', () => {
       await expect(runtime.resumeQpo({ identity, resumeIdentity: identity })).rejects.toThrow(/workspace state/i)
     }
   })
+
+  it('removes and recreates only a registered zero-event creating orphan before QPO execution', async () => {
+    const fixture = await runtimeFixture()
+    await creatingIntent({ root: fixture.root, outputRoot: fixture.outputRoot })
+
+    await expect(fixture.createRuntime().runQpo({ identity })).resolves.toMatchObject({ state: 'completed' })
+    expect(fixture.workspace).toHaveBeenCalledTimes(1)
+    expect(fixture.execute).toHaveBeenCalledTimes(1)
+    expect(git(fixture.root, ['worktree', 'list', '--porcelain'])).not.toContain(`worktree ${await fs.realpath(workspaceRoot(fixture.outputRoot))}`)
+  }, 40_000)
+
+  it('fails closed for an otherwise eligible branch-attached worktree', async () => {
+    const fixture = await runtimeFixture()
+    await creatingIntent({ root: fixture.root, outputRoot: fixture.outputRoot, detached: false })
+
+    await expect(fixture.createRuntime().runQpo({ identity })).rejects.toThrow(/workspace state/i)
+    expect(fixture.workspace).not.toHaveBeenCalled()
+    expect(fixture.execute).not.toHaveBeenCalled()
+    expect(git(fixture.root, ['worktree', 'list', '--porcelain'])).toContain(`worktree ${await fs.realpath(workspaceRoot(fixture.outputRoot))}`)
+  }, 40_000)
+
+  it.each([
+    ['mismatched identity', { identity: { ...identity, attempt: 2 }, state: 'creating' }, ''],
+    ['created intent', { identity, state: 'created' }, ''],
+    ['malformed intent', { identity, state: 'creating', extra: true }, '', '{malformed\n'],
+    ['durable workspace state', { identity, state: 'creating' }, '', null, true],
+    ['nonempty campaign events', { identity, state: 'creating' }, '{"type":"attempt_started"}\n'],
+    ['QPO artifact', { identity, state: 'creating' }, '', null, false, 'task.json'],
+  ])('fails closed for a %s creating orphan without recreating or executing QPO', async (_name, intent, events, malformed, durable, artifact) => {
+    const fixture = await runtimeFixture()
+    await creatingIntent({ root: fixture.root, outputRoot: fixture.outputRoot, intent, events })
+    const root = attemptRoot(fixture.outputRoot)
+    if (malformed) await fs.writeFile(join(root, 'workspace.json.intent.json'), malformed)
+    if (durable) await fs.writeFile(join(root, 'workspace.json'), canonical({ identity }))
+    if (artifact) await fs.writeFile(join(root, 'qpo', artifact), '{}\n')
+
+    await expect(fixture.createRuntime().runQpo({ identity })).rejects.toThrow()
+    expect(fixture.workspace).not.toHaveBeenCalled()
+    expect(fixture.execute).not.toHaveBeenCalled()
+    expect(git(fixture.root, ['worktree', 'list', '--porcelain'])).toContain(`worktree ${await fs.realpath(workspaceRoot(fixture.outputRoot))}`)
+  }, 40_000)
+
+  it.each(['an unregistered directory', 'a symlink'])('fails closed for %s at the derived workspace path', async kind => {
+    const fixture = await runtimeFixture()
+    await creatingIntent({ root: fixture.root, outputRoot: fixture.outputRoot })
+    const workspace = workspaceRoot(fixture.outputRoot)
+    git(fixture.root, ['worktree', 'remove', '--force', workspace])
+    if (kind === 'an unregistered directory') await fs.mkdir(workspace, { recursive: true })
+    else {
+      const foreign = join(fixture.root, 'foreign-workspace')
+      await fs.mkdir(foreign)
+      await fs.symlink(foreign, workspace)
+    }
+
+    await expect(fixture.createRuntime().runQpo({ identity })).rejects.toThrow(/workspace state/i)
+    expect(fixture.workspace).not.toHaveBeenCalled()
+    expect(fixture.execute).not.toHaveBeenCalled()
+  }, 40_000)
 
   it('turns a real QPO spawn trace dispatch into a durable claimed parent handoff', async () => {
     const fixture = await runtimeFixture()
