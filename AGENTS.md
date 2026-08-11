@@ -13,6 +13,20 @@ These instructions apply to the entire repository. Subdirectory-specific overrid
 3. **Flat skills directory** — `skills/<name>/`, never nested subdirectories
 4. **Never commit secrets** — `.env`, credentials, webhook URLs
 
+## Artifact Locations
+
+- **Mutable runs:** Write durable campaign state, captures, receipts, workspaces,
+  evaluations, and reports below the primary Git checkout's `output/` tree.
+  Treat linked or managed-worktree `output/` trees as disposable scratch space.
+- **Immutable evidence:** Publish sanitized, hash-verified benchmark inputs and
+  their audit/provenance projection under the owning tracked benchmark directory.
+  A fresh clone must contain every byte required to verify and consume them.
+- **Test artifacts:** Use temporary directories or an explicitly injected fixture
+  output policy.
+
+Before capturing or publishing benchmark evidence, read that benchmark's README
+for its exact output root, tracked corpus path, allowlist, and review gates.
+
 ## Skills Loading
 
 Skills are discovered via `SKILL.md` files in `skills/*/SKILL.md`.

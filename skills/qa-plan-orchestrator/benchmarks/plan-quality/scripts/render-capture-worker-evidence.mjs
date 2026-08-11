@@ -145,7 +145,7 @@ const writeAttemptReceipt = async ({ root, identity, name, value = attemptReceip
 const receiptGate = async ({ root, approved, identity, method, receiptValue, name }) => {
   const receipt = await writeAttemptReceipt({ root, identity, name, value: receiptValue })
   let validated = 0
-  const runtime = createProductionQpoRuntime({ outputRoot: join(root, 'gate-output', name), repoRoot: root, readApprovedInputs: async () => approved, afterLaneValidatedBoundary: async () => { validated += 1 }, materializerBoundary: { materialize: async () => { throw new Error('EVIDENCE_AFTER_RECEIPT_VALIDATION') } } })
+  const runtime = createProductionQpoRuntime({ outputRoot: join(root, 'gate-output', name), repoRoot: root, readApprovedInputs: async () => approved, afterLaneValidatedBoundary: async () => { validated += 1 }, materializerBoundary: { materialize: async () => { throw new Error('EVIDENCE_AFTER_RECEIPT_VALIDATION') } }, allowLegacyFixture: true })
   const result = await rejected(() => runtime[method]({ identity, parentReceiptPath: receipt.path, ...(method === 'resumeQpo' ? { resumeIdentity: identity } : {}) }))
   return { accepted: result.message.includes('EVIDENCE_AFTER_RECEIPT_VALIDATION') && validated === 1, rejected_before_materialization: validated === 0 }
 }
@@ -172,18 +172,19 @@ const knowledgeTamperAfterLaneValidation = async ({ root, approved, knowledgeRoo
       await fs.writeFile(target, 'tampered after lane validation\n')
     },
     materializationPublisherHooks: { afterDestination: async () => { protectedPublications += 1 } },
+    allowLegacyFixture: true,
   })
   const result = await rejected(() => runtime.runQpo({ identity, parentReceiptPath: receipt.path }))
   return Object.freeze({ rejected: result.rejected, lane_validated: laneValidated === 1, publication_blocked: protectedPublications === 0, message: result.message })
 }
 const buildE4 = async ({ root, lock }) => {
   const lockPath = join(root, 'inputs.lock.json'); const aggregate = { schema_version: 1, campaign_id: fixtureConfig.id, frozen_root: root, cases: { 'BCVE-6124': { lanes: { design_shadow: lock } } } }; const lockBytes = Buffer.from(canonical(aggregate)); await fs.writeFile(lockPath, lockBytes)
-  const canonicalValidation = await createInputVerifier(root, fixtureConfig.id)(aggregate)
+  const canonicalValidation = await createInputVerifier(root, fixtureConfig.id, { allowLegacyFixture: true })(aggregate)
   validateLaneLock({ lock, caseId: 'BCVE-6124', lane: 'design_shadow', expectedTrials: 3 })
   const identity = { campaign: fixtureConfig.id, case_id: 'BCVE-6124', lane: 'design_shadow', trial: 1, attempt: 1 }
   const row = lock.manifest_ledger.find(value => value.trial === identity.trial); const receipt = await writeAttemptReceipt({ root, identity, name: 'accepted' })
   const approved = { lockPath, lockDigest: sha(lockBytes), lock: aggregate, lane: { ...lock, manifest_path: row.manifest_path, manifest_digest: row.manifest_digest } }
-  const materializer = createInputMaterializer({ fs, publisher: publisher(), hashBytes: sha })
+  const materializer = createInputMaterializer({ fs, publisher: publisher(), hashBytes: sha, allowLegacyFixture: true })
   const materialization = await materializer.materialize({ approvedInputs: approved, identity, attemptRoot: join(root, 'attempt'), validatedOrchestratorReceipt: receipt })
   const binding = { sources: { receipt: { path: materialization.orchestratorReceiptPath, digest: receipt.digest, identity } }, materialization: { approved_manifest_digest: materialization.approvedManifestDigest, manifest: { path: materialization.manifestPath, digest: materialization.manifestDigest, identity }, receipt: { path: materialization.receiptPath, digest: materialization.receiptDigest, identity }, snapshot_root: materialization.snapshotRoot } }
   const exact = createExactSourceSnapshot({ readFile: fs.readFile, realpath: fs.realpath })
@@ -205,7 +206,7 @@ const productionTrace = async root => {
   const outputRoot = join(root, 'production-output'); const counters = { jira: 0, github: 0, confluence: 0, figma: 0, research: 0 }
   const liveBoundaries = Object.fromEntries(Object.keys(counters).map(name => [name, async () => { counters[name] += 1; throw new Error(`LIVE_BOUNDARY_CALLED:${name}`) }]))
   const pin = ({ outputRoot: target }) => writePin(target)
-  const runtime = await createProductionRuntime({ config: fixtureConfig, parsed: { command: 'prepare', campaign: fixtureConfig.id }, outputRoot, repoRoot: root, liveBoundaries, pinPreparationCommitBoundary: pin })
+  const runtime = await createProductionRuntime({ config: fixtureConfig, parsed: { command: 'prepare', campaign: fixtureConfig.id }, outputRoot, repoRoot: root, liveBoundaries, pinPreparationCommitBoundary: pin, allowLegacyFixtureForTests: true })
   const first = await runtime.execute([]); const manifestPath = first.prepared.spawn_manifests[0]; const manifest = JSON.parse(await fs.readFile(manifestPath, 'utf8')); const request = manifest.requests[0]
   const preparation = JSON.parse(await fs.readFile(capturePreparationPath(outputRoot), 'utf8'))
   await execute({ root: outputRoot, request, manifestPath, preparation }); const second = await runtime.execute([]); const next = JSON.parse(await fs.readFile(second.prepared.spawn_manifests[0], 'utf8')).requests

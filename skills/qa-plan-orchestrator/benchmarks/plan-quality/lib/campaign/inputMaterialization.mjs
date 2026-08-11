@@ -57,10 +57,17 @@ const lockedKnowledgeRows = async ({ fs, hashBytes, lane, trustedRoot }) => {
 }
 const receipt = ({ identity, approvedInputs, approvedManifestPath, approvedManifestDigest, manifestPath, files }) => ({ schema_version: 1, issuer: 'plan-quality-input-materializer', status: 'issued', no_replace: true, identity, approved_lock: { path: approvedInputs.lockPath, digest: approvedInputs.lockDigest }, approved_manifest: { path: approvedManifestPath, digest: approvedManifestDigest }, derived_manifest: { path: manifestPath }, files })
 
-export const createInputMaterializer = ({ fs, publisher, hashBytes }) => {
+export const createInputMaterializer = ({ fs, publisher, hashBytes, resolveTrackedPath, allowLegacyFixture = false }) => {
   if (!fs || !['readFile', 'writeFile', 'mkdir', 'lstat', 'realpath'].every(name => typeof fs[name] === 'function') || typeof publisher?.publish !== 'function' || typeof hashBytes !== 'function') throw new Error('CAMPAIGN_RUNTIME: input materializer requires filesystem, publisher, and digest boundaries')
   const materialize = async ({ approvedInputs, identity, attemptRoot, validatedOrchestratorReceipt }) => {
-    const lane = approvedInputs?.lane; const approvedManifestPath = lane?.manifest_path
+    const lane = approvedInputs?.lane
+    const v2 = approvedInputs?.lock?.schema_version === 2
+    if (!v2 && !allowLegacyFixture) failure('requires a schema v2 portable corpus lock')
+    if (v2 && typeof resolveTrackedPath !== 'function') failure('requires a tracked corpus coordinate resolver')
+    const approvedManifestPath = v2
+      ? await resolveTrackedPath({ lock: approvedInputs.lock, path: lane?.manifest_coordinate ?? lane?.manifest_path })
+      : lane?.manifest_path
+    if (v2 && lane?.manifest_path !== approvedManifestPath) failure('resolved manifest coordinate differs from tracked corpus')
     if (!approvedInputs?.lockDigest || !SHA.test(approvedInputs.lockDigest) || typeof approvedManifestPath !== 'string' || typeof attemptRoot !== 'string') failure('requires approved lock, manifest, and attempt coordinates')
     const approvedManifestBytes = await fs.readFile(approvedManifestPath); const approvedManifestDigest = hashBytes(approvedManifestBytes)
     if (approvedManifestDigest !== lane.manifest_digest) failure('approved manifest drift')
@@ -76,7 +83,9 @@ export const createInputMaterializer = ({ fs, publisher, hashBytes }) => {
       protectedRows.push({ family: 'orchestrator_receipt', source: validated.path, sourceRoot: dirname(validated.path), relativePath: 'orchestrator-receipt.json', digest: validated.digest, byteSize: validated.bytes.length })
     }
     if (typeof lane.knowledge_root === 'string') {
-      const trustedRoot = approvedInputs.lock?.frozen_root
+      const trustedRoot = v2
+        ? await resolveTrackedPath({ lock: approvedInputs.lock, path: approvedInputs.lock?.frozen_root })
+        : approvedInputs.lock?.frozen_root
       if (typeof trustedRoot !== 'string') failure('knowledge source has no trusted frozen root')
       // This is intentionally after the runtime lane check: it closes the
       // validation-to-materialization window before any protected copy can publish.

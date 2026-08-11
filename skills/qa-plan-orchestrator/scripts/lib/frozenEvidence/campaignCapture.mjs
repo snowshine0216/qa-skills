@@ -15,11 +15,12 @@ const providerResponseFor = output => `${output}.provider-response.json`
 const workerPath = 'skills/qa-plan-orchestrator/scripts/lib/frozenEvidence/campaignCaptureWorker.mjs'
 const jiraAdapterPath = 'skills/qa-plan-orchestrator/scripts/lib/frozenEvidence/capture/jiraProviderAdapter.mjs'
 const githubAdapterPath = 'skills/qa-plan-orchestrator/scripts/lib/frozenEvidence/capture/githubProviderAdapter.mjs'
-const relayManifestPath = outputRoot => join(outputRoot, 'preparation', 'capture-manifest.json')
-export const capturePreparationPath = outputRoot => join(outputRoot, 'preparation', 'capture-contract.json')
-const workerCommand = ({ outputRoot, caseId, lane, family, providerResponsePath }) => ['node', workerPath, '--output-root', outputRoot, '--case', caseId, '--lane', lane, '--family', family, '--manifest', relayManifestPath(outputRoot), '--provider-response', providerResponsePath].join(' ')
-const jiraAdapterCommand = ({ outputRoot, caseId, lane, providerResponsePath }) => ['node', jiraAdapterPath, '--output-root', outputRoot, '--case', caseId, '--lane', lane, '--manifest', relayManifestPath(outputRoot), '--provider-response', providerResponsePath].join(' ')
-const githubAdapterCommand = ({ outputRoot, caseId, lane, providerResponsePath }) => ['node', githubAdapterPath, '--output-root', outputRoot, '--case', caseId, '--lane', lane, '--manifest', relayManifestPath(outputRoot), '--provider-response', providerResponsePath].join(' ')
+const scopedPreparationPath = (outputRoot, caseId, name) => caseId ? join(outputRoot, 'preparation', 'cases', caseId, name) : join(outputRoot, 'preparation', name)
+export const captureManifestPath = (outputRoot, caseId) => scopedPreparationPath(outputRoot, caseId, 'capture-manifest.json')
+export const capturePreparationPath = (outputRoot, caseId) => scopedPreparationPath(outputRoot, caseId, 'capture-contract.json')
+const workerCommand = ({ outputRoot, caseId, lane, family, providerResponsePath, manifestPath }) => ['node', workerPath, '--output-root', outputRoot, '--case', caseId, '--lane', lane, '--family', family, '--manifest', manifestPath, '--provider-response', providerResponsePath].join(' ')
+const jiraAdapterCommand = ({ outputRoot, caseId, lane, providerResponsePath, manifestPath }) => ['node', jiraAdapterPath, '--output-root', outputRoot, '--case', caseId, '--lane', lane, '--manifest', manifestPath, '--provider-response', providerResponsePath].join(' ')
+const githubAdapterCommand = ({ outputRoot, caseId, lane, providerResponsePath, manifestPath }) => ['node', githubAdapterPath, '--output-root', outputRoot, '--case', caseId, '--lane', lane, '--manifest', manifestPath, '--provider-response', providerResponsePath].join(' ')
 const researchFamilies = new Set(['wiki_knowledge', 'capability', 'knowledge_pack', 'deep_research', 'supplemental_research', 'xf_knowledge'])
 const researchInstruction = ({ caseId, family, sourceContract, providerResponsePath }) => {
   const selected = sourceContract.research?.[family] ?? (family === 'deep_research' ? sourceContract.research?.google_maps : null)
@@ -85,23 +86,23 @@ const dependencyFor = ({ config, outputRoot, caseId, lane, family }) => {
   return Object.freeze({ campaign: config.id, case_id: caseId, lane, family: prior, agent_id: `frozen-${caseId}-${lane}-${prior}`, agent_type: captureRoleFor(prior), output_path: output, receipt_path: `${output}.dispatch-receipt.json`, attestation_path: `${output}.output-attestation.json` })
 }
 
-export const captureRelayContract = ({ outputRoot, config, caseId, lane, family }) => {
+export const captureRelayContract = ({ outputRoot, config, caseId, lane, family, manifestPath = captureManifestPath(outputRoot) }) => {
   const output = outputFor(outputRoot, caseId, lane, family)
   const providerResponsePath = providerResponseFor(output)
   const role = captureRoleFor(family)
   const sourceContract = sourceContractFor({ config, caseId, lane, family })
   const sourceCoordinates = Object.freeze({ campaign: config.id, case_id: caseId, lane, family, role, qpo_commit: config.qpoCommit ?? null })
-  const providerAdapterCommand = family === 'jira_catalog' ? jiraAdapterCommand({ outputRoot, caseId, lane, providerResponsePath }) : family === 'github_eligible_capture' ? githubAdapterCommand({ outputRoot, caseId, lane, providerResponsePath }) : null
-  return Object.freeze({ case_id: caseId, lane, family, role, output_file: output, provider_response_path: providerResponsePath, source_coordinates: sourceCoordinates, source_contract: sourceContract, qpo_commit: config.qpoCommit ?? null, provider_adapter_command: providerAdapterCommand, worker_command: workerCommand({ outputRoot, caseId, lane, family, providerResponsePath }), dependency: dependencyFor({ config, outputRoot, caseId, lane, family }) })
+  const providerAdapterCommand = family === 'jira_catalog' ? jiraAdapterCommand({ outputRoot, caseId, lane, providerResponsePath, manifestPath }) : family === 'github_eligible_capture' ? githubAdapterCommand({ outputRoot, caseId, lane, providerResponsePath, manifestPath }) : null
+  return Object.freeze({ case_id: caseId, lane, family, role, output_file: output, provider_response_path: providerResponsePath, source_coordinates: sourceCoordinates, source_contract: sourceContract, qpo_commit: config.qpoCommit ?? null, provider_adapter_command: providerAdapterCommand, worker_command: workerCommand({ outputRoot, caseId, lane, family, providerResponsePath, manifestPath }), dependency: dependencyFor({ config, outputRoot, caseId, lane, family }) })
 }
 
-export const buildCampaignCapturePreparation = ({ config, outputRoot }) => Object.freeze({ schema_version: 1, kind: 'qpo-frozen-evidence-capture-contract', campaign: config.id, qpo_commit: config.qpoCommit ?? null,
-  contracts: config.cases.flatMap(caseId => config.lanes.flatMap(lane => CAPTURE_FAMILIES.map(family => captureRelayContract({ config, outputRoot, caseId, lane, family })))) })
+export const buildCampaignCapturePreparation = ({ config, outputRoot, manifestPath = captureManifestPath(outputRoot) }) => Object.freeze({ schema_version: 1, kind: 'qpo-frozen-evidence-capture-contract', campaign: config.id, qpo_commit: config.qpoCommit ?? null,
+  contracts: config.cases.flatMap(caseId => config.lanes.flatMap(lane => CAPTURE_FAMILIES.map(family => captureRelayContract({ config, outputRoot, caseId, lane, family, manifestPath })))) })
 
-export const buildCampaignCaptureRequest = ({ outputRoot, config, caseId, lane, family, preparation }) => {
-  const contract = captureRelayContract({ outputRoot, config, caseId, lane, family })
+export const buildCampaignCaptureRequest = ({ outputRoot, config, caseId, lane, family, preparation, manifestPath = captureManifestPath(outputRoot), preparationPath = capturePreparationPath(outputRoot) }) => {
+  const contract = captureRelayContract({ outputRoot, config, caseId, lane, family, manifestPath })
   const { output_file: output, provider_response_path: providerResponsePath, role, source_contract: sourceContract, source_coordinates: sourceCoordinates, worker_command: command, provider_adapter_command: providerAdapterCommand, dependency } = contract
-  const relayContract = Object.freeze({ manifest_path: relayManifestPath(outputRoot), request_digest: contractDigest(contract), preparation_path: capturePreparationPath(outputRoot), preparation_contract_digest: preparation ? contractDigest(preparation.contracts) : null })
+  const relayContract = Object.freeze({ manifest_path: manifestPath, request_digest: contractDigest(contract), preparation_path: preparationPath, preparation_contract_digest: preparation ? contractDigest(preparation.contracts) : null })
   const acquisition = providerAdapterCommand
     ? `Run exactly: ${providerAdapterCommand}. It alone performs the contract-bound provider retrieval; do not improvise an inventory or write the provider response yourself.`
     : providerAcquisitionInstruction({ outputRoot, caseId, lane, family, sourceContract, providerResponsePath })
@@ -111,7 +112,7 @@ export const buildCampaignCaptureRequest = ({ outputRoot, config, caseId, lane, 
     depends_on_receipt: dependency?.receipt_path ?? null,
     depends_on_attestation_path: dependency?.attestation_path ?? null,
     depends_on: dependency ? { campaign: dependency.campaign, case_id: dependency.case_id, lane: dependency.lane, family: dependency.family, agent_id: dependency.agent_id, agent_type: dependency.agent_type } : null,
-    manifest_path: relayManifestPath(outputRoot), source_coordinates: sourceCoordinates, source_contract: sourceContract,
+    manifest_path: manifestPath, source_coordinates: sourceCoordinates, source_contract: sourceContract,
     relay_contract: relayContract, qpo_commit: config.qpoCommit ?? null, worker_command: command, provider_adapter_command: providerAdapterCommand,
     parent_receipt_rule: 'The Codex parent alone writes the standard dispatch receipt and no-replace output-attestation sidecar after validating this output digest.',
     task: `Frozen-evidence capture contract: ${JSON.stringify({ campaign: config.id, case_id: caseId, lane, family, role, manifest_path: relayContract.manifest_path, relay_request_digest: relayContract.request_digest, preparation_contract_digest: relayContract.preparation_contract_digest, output_file: output, provider_response_path: providerResponsePath, dependency_receipt: dependency?.receipt_path ?? null, dependency_attestation: dependency?.attestation_path ?? null, qpo_commit: config.qpoCommit ?? null, source_contract: sourceContract, provider_adapter_command: providerAdapterCommand, worker_command: command })}\n${acquisition} Then run exactly: ${command}. The worker validates the canonical relay contract and preceding parent receipt before atomically publishing ${output}. Never infer bytes or completion. Never write, modify, or attest a dispatch receipt or output digest; the Codex parent alone writes the standard dispatch receipt and no-replace output-attestation sidecar after validating this output.`,
@@ -122,17 +123,17 @@ const validateOutputReceipt = async (path, expected = {}) => {
   const [bytes, receipt, attestation] = await Promise.all([readFile(path), readFile(`${path}.dispatch-receipt.json`, 'utf8').then(JSON.parse), readFile(`${path}.output-attestation.json`, 'utf8').then(JSON.parse)])
   validateParentDispatchReceipt({ receipt, attestation, outputPath: path, outputDigest: sha(bytes), ...expected })
 }
-const nextRequest = async ({ config, outputRoot, caseId, lane, preparation }) => {
+const nextRequest = async ({ config, outputRoot, caseId, lane, preparation, manifestPath, preparationPath }) => {
   for (const family of CAPTURE_FAMILIES) {
     const path = outputFor(outputRoot, caseId, lane, family)
-    if (!await access(path).then(() => true, () => false)) return buildCampaignCaptureRequest({ config, outputRoot, caseId, lane, family, preparation })
-    const request = buildCampaignCaptureRequest({ config, outputRoot, caseId, lane, family, preparation })
+    if (!await access(path).then(() => true, () => false)) return buildCampaignCaptureRequest({ config, outputRoot, caseId, lane, family, preparation, manifestPath, preparationPath })
+    const request = buildCampaignCaptureRequest({ config, outputRoot, caseId, lane, family, preparation, manifestPath, preparationPath })
     await validateOutputReceipt(path, { agentId: request.openclaw.args.label, agentType: request.openclaw.agentName })
   }
   return null
 }
-export const buildCampaignCaptureManifest = async ({ config, outputRoot, preparation = buildCampaignCapturePreparation({ config, outputRoot }) }) => ({ schema_version: 1, kind: 'qpo-frozen-evidence-capture-relay', campaign: config.id,
-  requests: (await Promise.all(config.cases.flatMap(caseId => config.lanes.map(lane => nextRequest({ config, outputRoot, caseId, lane, preparation }))))).filter(Boolean) })
+export const buildCampaignCaptureManifest = async ({ config, outputRoot, manifestPath = captureManifestPath(outputRoot), preparationPath = capturePreparationPath(outputRoot), preparation = buildCampaignCapturePreparation({ config, outputRoot, manifestPath }) }) => ({ schema_version: 1, kind: 'qpo-frozen-evidence-capture-relay', campaign: config.id,
+  requests: (await Promise.all(config.cases.flatMap(caseId => config.lanes.map(lane => nextRequest({ config, outputRoot, caseId, lane, preparation, manifestPath, preparationPath }))))).filter(Boolean) })
 
 const collectLane = async ({ config, outputRoot, caseId, lane }) => {
   const path = outputFor(outputRoot, caseId, lane, 'input_lock'); const receiptPath = `${path}.dispatch-receipt.json`

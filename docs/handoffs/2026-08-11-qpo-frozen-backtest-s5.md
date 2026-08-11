@@ -19,7 +19,10 @@ Phase 7 knowledge work, and zero live retrieval.
   remediation below, recapture Stage 4, commit the complete frozen corpus, and
   obtain a new `INPUT-LOCK-APPROVAL`. No measured trial or live retrieval was
   started after the loss.
-- Awaiting gate: `DURABLE-STORAGE-PLAN-APPROVAL`.
+- Durable-storage gate: **approved** by the user with
+  `DURABLE-STORAGE-PLAN-APPROVAL + RECAPTURE-AUTHORIZATION`.
+- Current gate: implementation verification and replacement Stage 4 recapture;
+  stop after the candidate corpus/PR for a new `INPUT-LOCK-APPROVAL`.
 
 ## Branch + PR
 
@@ -221,9 +224,10 @@ Only after the new input lock is approved:
 
 ## Remaining (ordered)
 
-- [ ] Obtain `DURABLE-STORAGE-PLAN-APPROVAL`.
-- [ ] Implement and verify R1–R2 on the Stage 5 branch using TDD.
-- [ ] Obtain separate authorization to start R3 live recapture.
+- [x] Obtain `DURABLE-STORAGE-PLAN-APPROVAL`.
+- [x] Obtain `RECAPTURE-AUTHORIZATION` for all three cases, both lanes, and all
+  eleven ordered evidence families.
+- [ ] Complete and verify R1–R2 on the Stage 5 branch using TDD.
 - [ ] Recapture, publish, review, and commit the complete frozen corpus.
 - [ ] Obtain the replacement `INPUT-LOCK-APPROVAL`.
 - [ ] Run R4's single BCVE-6124 canary and stop at `CANARY-ACCEPTANCE`.

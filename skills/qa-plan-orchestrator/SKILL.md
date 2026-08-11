@@ -34,7 +34,10 @@ mode: it runs QPO only from a declared immutable evidence set, records the
 binding in the run provenance, and never falls back to live retrieval when a
 locked input is missing, unsafe, or changed. Its campaign-specific operating
 steps, cohort, outputs, and review gates belong in the benchmark README, not
-this skill contract.
+this skill contract. Mutable campaign work resolves below the primary Git
+checkout's `output/` tree; an approved frozen corpus is a sanitized, tracked
+benchmark input with repository-relative lock coordinates. A clean checkout
+must be able to materialize and verify it without any `output/` directory.
 
 The pipeline runs **eight numbered phases (0–7)**, of which three carry
 subphases: phase 0 has a `0.5` gate, phase 2 has a `2.5` resolver, and phase 4

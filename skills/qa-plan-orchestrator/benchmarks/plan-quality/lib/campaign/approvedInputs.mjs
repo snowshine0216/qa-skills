@@ -24,7 +24,16 @@ const validLane = lane => typeof lane?.as_of === 'string' && /^[0-9a-f]{40}$/.te
   && Array.isArray(artifactsFor(lane)) && artifactsFor(lane).length > 0 && artifactsFor(lane).every(row => typeof row.path === 'string' && SHA.test(row.sha256 ?? ''))
 const failure = message => { throw new Error(`CAMPAIGN_RUNTIME: approved input receipt ${message}`) }
 
-export const createApprovedInputReader = ({ fs, hashBytes, validateInputLock }) => {
+const resolveLaneCoordinates = async ({ lock, lane, manifest, resolveTrackedPath }) => {
+  if (lock?.schema_version !== 2) return { ...lane, manifest_path: manifest.manifest_path, manifest_digest: manifest.manifest_digest }
+  if (typeof resolveTrackedPath !== 'function') failure('schema v2 requires a tracked corpus coordinate resolver')
+  const resolvePath = path => resolveTrackedPath({ lock, path })
+  const files = async record => record?.status === 'frozen' ? { ...record, ...(Array.isArray(record.files) ? { files: await Promise.all(record.files.map(async file => ({ ...file, path: await resolvePath(file.path) }))) } : {}), ...(record.primary ? { primary: { ...record.primary, path: await resolvePath(record.primary.path) } } : {}) } : record
+  const families = Object.fromEntries(await Promise.all(Object.entries(lane.families ?? {}).map(async ([name, record]) => [name, await files(record)])))
+  return { ...lane, families, manifest_coordinate: manifest.manifest_path, manifest_path: await resolvePath(manifest.manifest_path), manifest_digest: manifest.manifest_digest, ...(typeof lane.knowledge_root === 'string' ? { knowledge_coordinate: lane.knowledge_root, knowledge_root: await resolvePath(lane.knowledge_root) } : {}) }
+}
+
+export const createApprovedInputReader = ({ fs, hashBytes, validateInputLock, resolveTrackedPath, allowLegacyFixture = false }) => {
   if (!fs || typeof fs.readFile !== 'function' || ![hashBytes, validateInputLock].every(fn => typeof fn === 'function')) throw new Error('CAMPAIGN_RUNTIME: approved input reader requires read, digest, and lock validation boundaries')
   const readApprovedInputs = async ({ lockPath, receiptPath, identity }) => {
     const [lockBytes, receiptBytes] = await Promise.all([fs.readFile(lockPath), fs.readFile(receiptPath).catch(() => failure('is missing'))])
@@ -33,13 +42,15 @@ export const createApprovedInputReader = ({ fs, hashBytes, validateInputLock }) 
     let lock; let receipt
     try { lock = JSON.parse(Buffer.from(lockBytes).toString('utf8')); receipt = JSON.parse(Buffer.from(receiptBytes).toString('utf8')) } catch { failure('or lock is not valid JSON') }
     if (!receiptValid({ receipt, lockPath, lockDigest, identity })) failure('is forged, changed, or foreign')
+    if (lock?.schema_version !== 2 && !allowLegacyFixture) failure('must be schema v2')
     const lane = laneFor(lock, identity)
     if (!lane) failure('does not contain the requested case and lane')
     const manifest = selectedManifest(lane, identity)
     if (!validLane(lane) || !manifest) failure('is missing the exact trial manifest ledger row or required lane coordinates')
     const checked = await validateInputLock(lock)
     if (checked?.ok !== true) failure('input lock validation failed')
-    return Object.freeze({ lockPath, lockBytes: Buffer.from(lockBytes), lockDigest, lock: immutable(lock), lane: immutable({ ...lane, manifest_path: manifest.manifest_path, manifest_digest: manifest.manifest_digest }), expectedArtifacts: immutable(artifactsFor(lane)) })
+    const resolvedLane = await resolveLaneCoordinates({ lock, lane, manifest, resolveTrackedPath })
+    return Object.freeze({ lockPath, lockBytes: Buffer.from(lockBytes), lockDigest, lock: immutable(lock), lane: immutable(resolvedLane), expectedArtifacts: immutable(artifactsFor(resolvedLane)) })
   }
   return Object.freeze({ readApprovedInputs })
 }

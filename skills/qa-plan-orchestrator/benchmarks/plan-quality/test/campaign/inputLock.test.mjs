@@ -5,9 +5,21 @@ import { createApprovedInputReader } from '../../lib/campaign/approvedInputs.mjs
 const digest = 'a'.repeat(64)
 const names = ['jira', 'github', 'confluence', 'figma', 'wiki_knowledge', 'capability', 'knowledge_pack', 'deep_research', 'supplemental_research', 'xf_knowledge']
 const lock = () => ({ case_id: 'BCVE-6124', lane: 'design_shadow', frozen_root: '/frozen', families: Object.fromEntries(names.map(name => [name, { status: 'frozen', files: [{ path: `${name}.json`, sha256: digest }] }])), github: { search_ledger: [{ key: 'BCVE-6124' }], included_ledger: [{ key: 'BCVE-6124', pr: 7, fetch_status: 'complete' }], excluded_ledger: [] }, labels: ['design_shadow'], figma: { digests: [digest] } })
-const verifier = overrides => createInputLock({ verifyFrozenFile: async row => ({ ok: true, contained: true, root: row.root, path: row.path, sha256: row.sha256 }), verifyGithubPartition: async ({ root }) => ({ ok: true, root }), scanAnswerSets: async ({ root }) => ({ ok: true, root, answer_sets_present: false }), ...overrides })
+const verifier = overrides => createInputLock({ allowLegacyFixture: true, verifyFrozenFile: async row => ({ ok: true, contained: true, root: row.root, path: row.path, sha256: row.sha256 }), verifyGithubPartition: async ({ root }) => ({ ok: true, root }), scanAnswerSets: async ({ root }) => ({ ok: true, root, answer_sets_present: false }), ...overrides })
 
 describe('input lock', () => {
+  it('requires a schema-v2 portable corpus lock in production', async () => {
+    const production = createInputLock({ verifyFrozenFile: async () => ({ ok: true }), verifyGithubPartition: async () => ({ ok: true }), scanAnswerSets: async () => ({ ok: true }) })
+    await expect(production.validate(lock())).resolves.toMatchObject({ ok: false, failures: ['schema v2 lock is required'] })
+    const lane = lock(); lane.families = Object.fromEntries(Object.entries(lane.families).map(([name, value]) => [name, { ...value, files: value.files.map(file => ({ ...file, path: `campaigns/golden-backtest-v1/frozen-inputs/${file.path}` })) }]))
+    const v2 = { schema_version: 2, kind: 'qpo-portable-frozen-input-lock', campaign_id: 'golden-backtest-v1', frozen_root: 'campaigns/golden-backtest-v1/frozen-inputs', cases: { [lane.case_id]: { lanes: { [lane.lane]: lane } } } }
+    const validated = createInputLock({ repositoryRoot: '/repo', verifyFrozenFile: async row => ({ ok: true, contained: true, root: row.root, path: row.path, sha256: row.sha256 }), verifyGithubPartition: async ({ root }) => ({ ok: true, root }), scanAnswerSets: async ({ root }) => ({ ok: true, root, answer_sets_present: false }), verifyPortableCorpus: async () => ({ ok: true, treeDigest: digest }) })
+    await expect(validated.validate(v2)).resolves.toMatchObject({ ok: true, corpus: { treeDigest: digest } })
+    const invalidGithub = structuredClone(v2); invalidGithub.cases['BCVE-6124'].lanes.design_shadow.github.included_ledger = []
+    await expect(validated.validate(invalidGithub)).resolves.toMatchObject({ ok: false, failures: expect.arrayContaining(['GitHub partition is incomplete']) })
+    const answerSets = createInputLock({ repositoryRoot: '/repo', verifyFrozenFile: async row => ({ ok: true, contained: true, root: row.root, path: row.path, sha256: row.sha256 }), verifyGithubPartition: async ({ root }) => ({ ok: true, root }), scanAnswerSets: async ({ root }) => ({ ok: true, root, answer_sets_present: true }), verifyPortableCorpus: async () => ({ ok: true, treeDigest: digest }) })
+    await expect(answerSets.validate(v2)).resolves.toMatchObject({ ok: false, failures: expect.arrayContaining(['answer-set scanner rejected frozen root']) })
+  })
   it('reads one immutable approved lock snapshot only after its issued receipt and identity validate', async () => {
     const identity = { campaign: 'golden-backtest-v1', case_id: 'BCVE-6124', lane: 'design_shadow', trial: 1, attempt: 1 }
     const value = lock(); Object.assign(value, { manifest_ledger: [{ trial: 1, manifest_path: '/frozen/manifest-1.json', manifest_digest: 'd'.repeat(64) }, { trial: 2, manifest_path: '/frozen/manifest-2.json', manifest_digest: 'c'.repeat(64) }], as_of: '2026-01-01T00:00:00.000Z', qpo_commit: 'a'.repeat(40), knowledge_root: '/frozen/knowledge', knowledge_digest: 'e'.repeat(64), knowledge_provenance_id: 'knowledge-1' })
@@ -15,7 +27,7 @@ describe('input lock', () => {
     const digest = 'b'.repeat(64)
     const receipt = { schema_version: 1, issuer: 'plan-quality-node-lock', campaign: identity.campaign, path: '/out/inputs.lock.json', digest, status: 'issued', no_replace: true }
     const fs = { readFile: async path => path === '/out/inputs.lock.json' ? bytes : Buffer.from(JSON.stringify(receipt)) }
-    const reader = createApprovedInputReader({ fs, hashBytes: value => value.equals(bytes) ? digest : 'c'.repeat(64), validateInputLock: async value => ({ ok: value.case_id === identity.case_id }) })
+    const reader = createApprovedInputReader({ fs, hashBytes: value => value.equals(bytes) ? digest : 'c'.repeat(64), validateInputLock: async value => ({ ok: value.case_id === identity.case_id }), allowLegacyFixture: true })
     const approved = await reader.readApprovedInputs({ lockPath: '/out/inputs.lock.json', receiptPath: '/out/inputs.lock.json.receipt.json', identity })
     expect(approved).toMatchObject({ lockBytes: bytes, lockDigest: digest, lane: expect.objectContaining({ case_id: identity.case_id, lane: identity.lane }) })
     expect(Object.isFrozen(approved)).toBe(true)
@@ -28,7 +40,7 @@ describe('input lock', () => {
     const value = Object.assign(lock(), { manifest_ledger: [{ trial: 1, manifest_path: '/frozen/one.json', manifest_digest: 'd'.repeat(64) }], as_of: '2026-01-01T00:00:00.000Z', qpo_commit: 'a'.repeat(40), knowledge_root: '/frozen/knowledge', knowledge_digest: 'e'.repeat(64), knowledge_provenance_id: 'knowledge-1' })
     const bytes = Buffer.from(JSON.stringify(value)); const digest = 'b'.repeat(64)
     const receipt = { schema_version: 1, issuer: 'plan-quality-node-lock', campaign: identity.campaign, path: '/out/inputs.lock.json', digest, status: 'issued', no_replace: true }
-    const reader = createApprovedInputReader({ fs: { readFile: async path => path === '/out/inputs.lock.json' ? bytes : Buffer.from(JSON.stringify(receipt)) }, hashBytes: value => value.equals(bytes) ? digest : 'c'.repeat(64), validateInputLock: async () => ({ ok: true }) })
+    const reader = createApprovedInputReader({ fs: { readFile: async path => path === '/out/inputs.lock.json' ? bytes : Buffer.from(JSON.stringify(receipt)) }, hashBytes: value => value.equals(bytes) ? digest : 'c'.repeat(64), validateInputLock: async () => ({ ok: true }), allowLegacyFixture: true })
     await expect(reader.readApprovedInputs({ lockPath: '/out/inputs.lock.json', receiptPath: '/out/inputs.lock.json.receipt.json', identity })).rejects.toThrow(/exact trial manifest ledger/i)
   })
 
@@ -37,7 +49,7 @@ describe('input lock', () => {
     const bytes = Buffer.from(JSON.stringify(lock()))
     const receipt = { schema_version: 1, issuer: 'forged', campaign: identity.campaign, path: '/out/inputs.lock.json', digest: 'b'.repeat(64), status: 'issued', no_replace: true }
     const fs = { readFile: async path => path === '/out/inputs.lock.json' ? bytes : Buffer.from(JSON.stringify(receipt)) }
-    const reader = createApprovedInputReader({ fs, hashBytes: () => 'a'.repeat(64), validateInputLock: async () => ({ ok: false }) })
+    const reader = createApprovedInputReader({ fs, hashBytes: () => 'a'.repeat(64), validateInputLock: async () => ({ ok: false }), allowLegacyFixture: true })
     await expect(reader.readApprovedInputs({ lockPath: '/out/inputs.lock.json', receiptPath: '/out/inputs.lock.json.receipt.json', identity })).rejects.toThrow('approved input receipt')
   })
   it('accepts frozen and justified N/A families with lane/case-aware design rules', async () => {

@@ -6,11 +6,11 @@ import { dirname, join } from 'node:path'
 import { promisify } from 'node:util'
 import { afterEach, describe, expect, it } from 'vitest'
 import { executeCampaignCaptureWorker } from '../../lib/frozenEvidence/campaignCaptureWorker.mjs'
-import { validateParentDispatchReceipt } from '../../lib/frozenEvidence/capture/captureRequest.mjs'
+import { resolveRelayRequest, validateParentDispatchReceipt } from '../../lib/frozenEvidence/capture/captureRequest.mjs'
 import { writeAtomicNoReplace } from '../../lib/frozenEvidence/capture/atomicOutput.mjs'
 import { buildTrialManifestLedger, validateLaneLock } from '../../lib/frozenEvidence/capture/laneLock.mjs'
 import { readTrustedCapturePreparation } from '../../lib/frozenEvidence/capture/trustedCaptureContract.mjs'
-import { buildCampaignCapturePreparation, buildCampaignCaptureRequest, capturePreparationPath } from '../../lib/frozenEvidence/campaignCapture.mjs'
+import { buildCampaignCaptureManifest, buildCampaignCapturePreparation, buildCampaignCaptureRequest, captureManifestPath, capturePreparationPath } from '../../lib/frozenEvidence/campaignCapture.mjs'
 
 const dirs = []
 const execFile = promisify(execFileCallback)
@@ -60,6 +60,20 @@ const execute = (input, args) => executeCampaignCaptureWorker({ ...args, trusted
 afterEach(async () => Promise.all(dirs.splice(0).map(dir => rm(dir, { recursive: true, force: true }))))
 
 describe('campaign capture worker', () => {
+  it('accepts an exact case-scoped relay anchored to a case-scoped persisted preparation', async () => {
+    const outputRoot = await mkdtemp(join(tmpdir(), 'case-scoped-relay-')); dirs.push(outputRoot)
+    const caseId = 'BCVE-6124'; const manifestPath = captureManifestPath(outputRoot, caseId); const preparationPath = capturePreparationPath(outputRoot, caseId)
+    const config = { id: 'fixture-campaign', cases: [caseId], lanes: ['cutoff_clean'], laneContracts: { cutoff_clean: { trials_required: 1 } }, designSources: { [caseId]: {} }, captureContracts: { [caseId]: { as_of: '2026-08-10T00:00:00.000Z' } }, qpoCommit: 'a'.repeat(40) }
+    const preparation = buildCampaignCapturePreparation({ config, outputRoot, manifestPath })
+    const manifest = await buildCampaignCaptureManifest({ config, outputRoot, preparation, manifestPath, preparationPath })
+    const request = manifest.requests[0]; const args = request.openclaw.args
+    await mkdir(dirname(manifestPath), { recursive: true }); await mkdir(join(outputRoot, 'preparation'), { recursive: true })
+    await writeFile(join(outputRoot, 'preparation', 'qpo-commit.json'), JSON.stringify({ schema_version: 1, qpo_commit: config.qpoCommit, no_replace: true }))
+    await writeFile(preparationPath, JSON.stringify(preparation)); await writeFile(manifestPath, JSON.stringify(manifest))
+
+    await expect(resolveRelayRequest({ outputRoot, caseId, lane: request.lane, family: request.family, manifestPath, outputPath: args.output_file, providerResponsePath: args.provider_response_path, trustedPreparationFor: async () => preparation })).resolves.toMatchObject({ case_id: caseId, openclaw: { args: { manifest_path: manifestPath } } })
+  })
+
   it('derives the full capture contract from the pinned Git blob, not mutable worktree bytes', async () => {
     const root = await mkdtemp(join(tmpdir(), 'trusted-capture-contract-')); dirs.push(root)
     const path = join(root, 'skills/qa-plan-orchestrator/benchmarks/plan-quality/campaigns/golden-backtest-v1/campaign.json')
@@ -70,9 +84,12 @@ describe('campaign capture worker', () => {
     await writeFile(path, JSON.stringify({ ...committed, design_sources: { ...committed.design_sources, 'BCVE-6124': { figma_url: 'https://figma.test/mutable', figma_views: ['16:100'] } } }))
 
     const trusted = await readTrustedCapturePreparation({ outputRoot: join(root, 'output'), qpoCommit: stdout.trim(), repoRoot: root })
+    const caseManifest = captureManifestPath(join(root, 'output'), 'BCVE-6124')
+    const caseTrusted = await readTrustedCapturePreparation({ outputRoot: join(root, 'output'), qpoCommit: stdout.trim(), manifestPath: caseManifest, repoRoot: root })
 
     expect(trusted.contracts).toHaveLength(66)
     expect(trusted.contracts.find(row => row.case_id === 'BCVE-6124' && row.lane === 'design_shadow' && row.family === 'figma')?.source_contract.figma.source_url).toBe('https://figma.test/committed')
+    expect(caseTrusted.contracts.find(row => row.case_id === 'BCVE-6124' && row.lane === 'cutoff_clean' && row.family === 'jira_catalog')?.worker_command).toContain(`--manifest ${caseManifest}`)
   })
 
   it('rejects a foreign valid commit after a coordinated mutable pin, preparation, and relay rewrite', async () => {

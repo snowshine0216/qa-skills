@@ -11,6 +11,16 @@ describe('parseCampaignArgs', () => {
     expect(parseCampaignArgs(['verify', '--campaign', campaign.id, '--inputs-only'], campaign)).toMatchObject({ inputsOnly: true })
   })
 
+  it('accepts a case-scoped preparation request only when both absolute attestations are supplied', () => {
+    const argv = ['prepare', '--campaign', campaign.id, '--case', 'BCVE-6124', '--capture-request', '/tmp/request.json', '--capture-authorization', '/tmp/authorization.json']
+    expect(parseCampaignArgs(argv, campaign)).toMatchObject({
+      command: 'prepare', campaign: campaign.id, caseId: 'BCVE-6124',
+      captureRequestPath: '/tmp/request.json', captureAuthorizationPath: '/tmp/authorization.json',
+    })
+    expect(() => parseCampaignArgs(argv.slice(0, -2), campaign)).toThrow(/capture-request/i)
+    expect(() => parseCampaignArgs([...argv.slice(0, -1), 'relative.json'], campaign)).toThrow(/absolute/i)
+  })
+
   it('requires the full identity, including attempt, for trial-scoped commands', () => {
     const argv = ['run', '--campaign', campaign.id, '--case', 'BCVE-6124', '--lane', 'cutoff_clean', '--trial', '1', '--attempt', '2']
     expect(parseCampaignArgs(argv, campaign)).toMatchObject({ identity: { case_id: 'BCVE-6124', lane: 'cutoff_clean', trial: 1, attempt: 2 } })
