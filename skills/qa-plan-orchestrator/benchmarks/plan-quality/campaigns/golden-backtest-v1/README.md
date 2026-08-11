@@ -104,5 +104,6 @@ Wiki knowledge, supplemental Confluence search, XF knowledge, capability, and
 deep-research captures are projected into the ordinary QPO artifact contracts.
 GitHub capture retains the raw provider ledger for audit and projects the native
 summary, traceability, raw-diff index, and one complete repository-qualified
-patch per PR. The review index is
-`output/plan-quality/golden-backtest-v1/reports/input-digest-ledger.json`.
+patch per PR. The committed review index is
+[review/README.md](review/README.md); the portable file-level inventory is
+[input-digest-ledger.json](input-digest-ledger.json).

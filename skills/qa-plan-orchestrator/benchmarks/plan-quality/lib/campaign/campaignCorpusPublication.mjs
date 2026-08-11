@@ -9,10 +9,11 @@ const contained = (root, path) => { const child = relative(resolve(root), resolv
 const canonical = value => Buffer.from(`${JSON.stringify(value, null, 2)}\n`)
 const safeRelative = value => typeof value === 'string' && !isAbsolute(value) && value.split('/').every(part => part && part !== '.' && part !== '..')
 const forbidden = value => /(?:provider-response|raw-provider|answer(?:[_-]?(?:sets?|key))?|golden|defect[_-]?oracle|secret|credential|password|(?:access|api)[_-]?token|cookie|webhook)/i.test(value)
-const forbiddenText = value => /(?:-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----|\bBearer\s+[A-Za-z0-9._~+/=-]{16,}|(?:access|api)[_-]?token\s*[:=]\s*["']?[A-Za-z0-9._~+/=-]{16,}|(?:answer(?:[_-]?(?:sets?|key))?|golden[_-]?answer|expected[_-]?scenario)\s*[:=]|https:\/\/hooks\.(?:slack|office)\.com\/)/i.test(value)
+const forbiddenText = value => /(?:-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----|\bBearer\s+[A-Za-z0-9._~+/=-]{16,}|(?:access|api)[_-]?token\s*[:=]\s*["']?[A-Za-z0-9._~+/=-]{16,}|\b(?:answer(?:[_-]?(?:sets?|key))?|golden[_-]?answer|expected[_-]?scenario)\s*[:=]|https:\/\/hooks\.(?:slack|office)\.com\/)/i.test(value)
 const filesFor = record => record?.status === 'frozen' ? (record.files ?? record.primary ? record.files ?? [record.primary] : []) : []
 const normalPath = ({ stagingRoot, path }) => {
-  if (typeof path !== 'string' || !isAbsolute(path) || !contained(stagingRoot, path) || forbidden(path)) fail('source path is outside staging or forbidden')
+  const coordinate = typeof path === 'string' ? relative(resolve(stagingRoot), resolve(path)) : ''
+  if (typeof path !== 'string' || !isAbsolute(path) || !contained(stagingRoot, path) || forbidden(coordinate)) fail('source path is outside staging or forbidden')
   return resolve(path)
 }
 const digestOk = row => SHA.test(row?.sha256 ?? '') && Number.isInteger(row?.byte_size) && row.byte_size >= 0
@@ -55,7 +56,9 @@ const tree = async ({ fs, root }) => {
   }))).flat()
   return walk(root)
 }
-const targetFor = ({ stagingRoot, caseId, lane, path }) => `${caseId}/${lane}/source/${relative(join(stagingRoot, 'frozen-inputs', caseId, lane), path)}`
+const targetFor = ({ stagingRoot, caseId, lane, path }) => resolve(path) === resolve(join(stagingRoot, 'frozen-inputs', caseId, lane, 'lane-lock.json'))
+  ? `${caseId}/${lane}/ledger/lane-lock.json`
+  : `${caseId}/${lane}/source/${relative(join(stagingRoot, 'frozen-inputs', caseId, lane), path)}`
 const checkedTarget = ({ stagingRoot, caseId, lane, path }) => {
   const target = targetFor({ stagingRoot, caseId, lane, path })
   if (!safeRelative(target) || target.includes('provider-response')) fail('projection coordinate is unsafe or provider raw')
@@ -90,22 +93,23 @@ const manifestSources = ({ manifestPath, bytes }) => {
 }
 const addFile = async ({ files, fs, hashBytes, stagingRoot, root, caseId, lane, path, expected, rewrite }) => {
   const source = normalPath({ stagingRoot, path }); const target = checkedTarget({ stagingRoot, caseId, lane, path: source }); const bytes = await fileBytes({ fs, hashBytes, stagingRoot, path: source, expected })
-  const projected = rewrite ? rewrite(bytes) : rewriteArtifact({ bytes, stagingRoot, root, caseId, lane })
+  const projected = rewrite ? rewrite(bytes) : rewriteArtifact({ bytes, stagingRoot, root, caseId, lane, path: source })
   files.set(target, projected)
   return { source, target, bytes: projected }
 }
-const portableValue = ({ value, stagingRoot, root, caseId, lane }) => {
-  if (Array.isArray(value)) return value.map(child => portableValue({ value: child, stagingRoot, root, caseId, lane }))
-  if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([key, child]) => [key, portableValue({ value: child, stagingRoot, root, caseId, lane })]))
+const coordinateField = key => typeof key === 'string' && /(?:^|_)(?:paths?|roots?)$/.test(key)
+const portableValue = ({ value, stagingRoot, root, caseId, lane, key = null }) => {
+  if (Array.isArray(value)) return value.map(child => portableValue({ value: child, stagingRoot, root, caseId, lane, key }))
+  if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([childKey, child]) => [childKey, portableValue({ value: child, stagingRoot, root, caseId, lane, key: childKey })]))
   if (typeof value === 'string' && forbiddenText(value)) fail('projection contains credential- or answer-like text')
-  if (typeof value !== 'string' || !isAbsolute(value)) return value
-  if (!contained(stagingRoot, value)) fail('projection contains an absolute path outside staging')
+  if (typeof value !== 'string' || !isAbsolute(value) || !coordinateField(key)) return value
+  if (!contained(stagingRoot, value)) fail(`projection contains an absolute path outside staging: ${value}`)
   if (value === join(stagingRoot, 'frozen-inputs', caseId, lane, 'lane-lock.json')) return `${root}/${caseId}/${lane}/ledger/lane-lock.json`
   return `${root}/${checkedTarget({ stagingRoot, caseId, lane, path: value })}`
 }
-const rewriteArtifact = ({ bytes, stagingRoot, root, caseId, lane }) => {
+const rewriteArtifact = ({ bytes, stagingRoot, root, caseId, lane, path }) => {
   const text = Buffer.from(bytes).toString('utf8')
-  if (forbiddenText(text)) fail('projection contains credential- or answer-like text')
+  if (forbiddenText(text)) fail(`projection contains credential- or answer-like text: ${path}`)
   try { return canonical(portableValue({ value: JSON.parse(text), stagingRoot, root, caseId, lane })) } catch (error) { if (String(error?.message ?? error).includes('CAMPAIGN_CORPUS_PUBLICATION')) throw error; return bytes }
 }
 const receiptSourcePath = path => path.replace(/\.(?:dispatch-receipt|output-attestation)\.json$/, '')
@@ -149,7 +153,7 @@ const laneProjection = async ({ fs, hashBytes, stagingRoot, root, caseId, lane, 
   }
   const families = Object.fromEntries(FAMILIES.map(name => [name, rewriteFamily({ files, hashBytes, stagingRoot, root, caseId, lane, record: value.families[name] })]))
   const knowledgePrefix = checkedTarget({ stagingRoot, caseId, lane, path: knowledgeRoot })
-  const knowledgeRows = [...files.entries()].filter(([path]) => path.startsWith(`${knowledgePrefix}/`)).sort(([left], [right]) => left.localeCompare(right))
+  const knowledgeRows = [...files.entries()].filter(([path]) => path.startsWith(`${knowledgePrefix}/`)).sort(([left], [right]) => left < right ? -1 : left > right ? 1 : 0)
   const knowledgeDigest = hashBytes(Buffer.concat(knowledgeRows.flatMap(([path, bytes]) => [Buffer.from(relative(knowledgePrefix, path)), Buffer.from('\0'), bytes, Buffer.from('\0')])))
   const figmaDigests = (value.figma?.digests ?? []).map(digest => {
     const source = filesFor(value.families.figma).find(file => file.sha256 === digest)

@@ -1,0 +1,10 @@
+{
+  "artifact_id": "cqt-feature-qa:attachment:att6493274292@v4",
+  "attachment_id": "att6493274292",
+  "attachment_version": 4,
+  "title": "26.08 BCVE-8805 Hide Extra Column for report in exporting.xmind",
+  "media_type": "application/x-xmind",
+  "file_size": 209042,
+  "content_sha256": "35118ad55004f1723e98598217c41458f7d9ce9aa75565e5c8a925cfd5176015",
+  "blob_path": ".cache/blobs/sha256/35/35118ad55004f1723e98598217c41458f7d9ce9aa75565e5c8a925cfd5176015"
+}

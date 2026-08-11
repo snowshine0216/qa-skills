@@ -78,6 +78,22 @@ cannot be restored. A new evidence capture and a new input approval are required
 - [x] Confirmed the main worktree and its gitignored `output/` directory still
   exist.
 - [x] Wrote the proposed durable-storage and tracked-corpus plan below.
+- [x] Implemented the primary-checkout output boundary, schema-v2 portable
+  corpus, case-preparation CLI, clean-checkout verifier, and QPO tracked-input
+  materializer using TDD.
+- [x] Updated repository artifact-location guidance and campaign operator docs.
+- [x] Changed Figma access priority to authenticated Codex in-app Browser,
+  authenticated external Chrome, then headed persistent Playwright.
+- [x] Recaptured all 66 ordered family outputs (3 cases × 2 lanes × 11
+  families), including parent receipts and output attestations.
+- [x] Published the 2,168-file tracked corpus and portable lock with tree digest
+  `634859814abf054ef094785e9d22fc6e887b9eb4fbbbdeebb99242a9da6ca284`.
+- [x] Verified all 18 frozen trial manifests through the production QPO input
+  materializer: `FROZEN_CORPUS_VALID`.
+- [x] Verified the portable campaign lock: `INPUTS_VALID`.
+- [x] Confirmed the production campaign root has no `trials/` directory.
+- [x] Added the committed review package under
+  `campaigns/golden-backtest-v1/review/`.
 
 ## Non-negotiable storage contract — user decision 2026-08-11
 
@@ -227,8 +243,9 @@ Only after the new input lock is approved:
 - [x] Obtain `DURABLE-STORAGE-PLAN-APPROVAL`.
 - [x] Obtain `RECAPTURE-AUTHORIZATION` for all three cases, both lanes, and all
   eleven ordered evidence families.
-- [ ] Complete and verify R1–R2 on the Stage 5 branch using TDD.
-- [ ] Recapture, publish, review, and commit the complete frozen corpus.
+- [x] Complete and verify R1–R2 on the Stage 5 branch using TDD.
+- [x] Recapture, publish, and review the complete frozen corpus.
+- [ ] Commit the candidate and pass exact-commit clean-checkout replay.
 - [ ] Obtain the replacement `INPUT-LOCK-APPROVAL`.
 - [ ] Run R4's single BCVE-6124 canary and stop at `CANARY-ACCEPTANCE`.
 
@@ -316,19 +333,21 @@ provider latency and the number of QPO review/refactor rounds dominate them.
 
 ## Awaiting human confirmation
 
-- `DURABLE-STORAGE-PLAN-APPROVAL`: approve R1–R2 before implementation.
-- After implementation and recapture: a new `INPUT-LOCK-APPROVAL` is mandatory.
+- Durable storage and recapture were authorized with
+  `DURABLE-STORAGE-PLAN-APPROVAL + RECAPTURE-AUTHORIZATION`.
+- After the candidate PR and clean-checkout receipt: a new
+  `INPUT-LOCK-APPROVAL` is mandatory and must name the candidate commit plus
+  corpus tree digest.
 - After the canary: `CANARY-ACCEPTANCE` is mandatory.
 
 ## Next command to run
 
-Read this handoff and the Stage 5 verification tables before acting. The first
-implementation session should do R1 and R2 only, test-first, and stop after the
-durable code/documentation gates. It must not start live recapture or the Stage 5
-trial in the same session unless the user separately authorizes those stages.
+Review the candidate PR and committed evidence package. If acceptable, provide
+`INPUT-LOCK-APPROVAL` naming the exact candidate commit and corpus tree digest.
+Do not start the Stage 5 canary before that approval.
 
-Suggested first read-only command:
+Suggested read-only verification:
 
 ```sh
-git status --short --branch && git worktree list --porcelain
+npm run eval:plan-quality -- verify --campaign golden-backtest-v1 --inputs-only
 ```

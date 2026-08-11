@@ -1,0 +1,381 @@
+Feature QA Plan — BCED-1804
+- Pre-Requisites [F]
+    - Test Dashboards
+        - DSH_NoFilter
+            - Single-page dashboard; one attribute element filter panel; one sortable grid visualization; no saved filter selections; no required prompts
+                - Primary fixture for seamless switch state-transfer tests — replicates the Emirates customer pain-point scenario
+        - DSH_WithFilters
+            - Single-page dashboard identical in shape to DSH_NoFilter; attribute element filter pre-saved with selections active
+                - Control fixture for Edit Without Data regression tests
+        - DSH_WithPrompts
+            - Single-page dashboard with one mandatory attribute prompt; at least one grid visualization; no other saved filter
+                - Tests prompt answer carry-over and prompt dialog suppression during Seamless Edit
+        - DSH_AlwaysOpenSaved
+            - Single-page dashboard identical in shape to DSH_NoFilter; dossier property "View in Library: Always open with last saved dashboard" enabled
+                - Tests the blocking condition that prevents seamless return from authoring to consumption
+        - DSH_GlobalLegend
+            - Single-page dashboard with a global legend control and at least one grid visualization that reacts to legend item selection
+                - Regression check for SE-identified global legend defect after mode switch
+        - DSH_MultiPage
+            - Two-page dashboard; page 1 has a sortable grid; page 2 has a bar chart
+                - Tests multi-page and new-page-addition regression
+    - Test Users
+- EndToEnd
+    - Seamless mode switch — golden journeys
+        - <P1> [happy-path] [AC1,AC2,AC3,AC4] Full seamless round-trip: apply filters in consumption, switch to authoring via Seamless Edit, and return to consumption with state preserved and no data re-execution
+            - Sign in as USR_Author and open DSH_NoFilter in the Library dashboard consumption view
+                - Apply one attribute element filter selection and apply a descending sort on one grid column
+                    - Click the Edit button; observe the two-item context menu showing "Edit Without Data" and "Seamless Edit"
+                        - Verify the context menu contains exactly two items labeled "Edit Without Data" and "Seamless Edit" [AC1]
+                            - Select "Seamless Edit" and wait for the authoring page to finish loading
+                                - Confirm the authoring page loads using the cached dossier instance without a data re-execution spinner [AC3]
+                                    - Verify the filter selection and the descending sort order from consumption are both active on the authoring page [AC2]
+                                        - Make a minor layout change such as resizing a panel, then click "Save and View"
+                                            - The consumption page appears without a data re-execution spinner [AC4]
+                                                - The filter selection from consumption is still applied on the returned consumption page
+                                                - The layout change from authoring is visible in the saved state on consumption
+    - Repeat seamless switch in same session [F]
+        - <P1> Complete round-trip from consumption to authoring to consumption completes successfully when the feature is active [F]
+            - Sign in as USR_Author and open DSH_NoFilter in the Library dashboard consumption view
+                - Apply a filter selection and click the Edit button, then select "Seamless Edit"
+                    - On the authoring page, verify the filter is present, then make a layout change and click "Save and View"
+                        - Confirm the consumption page shows the saved layout change
+                            - The full round-trip completes without error messages or blank states
+                            - The consumption page reflects the saved layout change
+                            - The transition from authoring back to consumption reuses the cached instance without a re-execution spinner
+        - <P1> A second seamless switch in the same browser session on the same dashboard uses fresh data and does not carry over state from the previous switch [F]
+            - Sign in as USR_Author and perform a complete seamless switch round-trip on DSH_NoFilter: apply filter A, switch to authoring via "Seamless Edit", close without saving, return to consumption
+                - On DSH_NoFilter in consumption, apply a different filter B, then select "Seamless Edit" for the second round
+                    - On the authoring page of the second switch
+                        - Filter B is active on the authoring page
+                        - No residual filter A or manipulation state from the first switch is visible
+                        - The second transition works identically to the first without any error or stale data
+- Scope clarify / Limitation
+    - Only Dashboard supported
+        - Non-dossier object type -- RSD/AI [F]
+            - <P3> Seamless Edit menu item is absent on a non-dossier object type
+                - Sign in as USR_Author and navigate to a report or document object in the Library
+                    - Open the object in its view mode and locate the Edit or run button
+                        - Observe the button's behavior when clicked
+                            - No context menu with "Seamless Edit" or "Edit Without Data" appears
+                            - The object opens in its original single-action edit mode without any seamless switch behavior
+    - Not supported seamless switch from Consumption > Authoring
+        - If still loading [F]
+            - Sign in as USR_Author and open a dashboard that uses parallel rendering
+                - Immediately click the Edit button before the dashboard finishes loading
+                    - Observe the context menu options during loading
+                        - The "Seamless Edit" item is either absent or displayed as disabled in the dropdown
+                        - Clicking "Seamless Edit" if shown in a disabled state has no effect
+                        - After the dashboard finishes loading, clicking the Edit button shows "Seamless Edit" as available
+    - Not supported seamless switch from Authoring > Consumption
+        - If it isn’t opened from the seamless entry on the consumption page -- NOT support
+            - C > A
+                - Edit
+                - Edit without data
+                - Seamless Edit +  Browser Refresh Edit page
+            - A
+                - Edit from library home
+                - Edit from URL
+        - If "Keep the object prompted", NOT apply the seamless switch
+        - <P1> Have changes on the authoring page, but close without save [F]
+            - Sign in as USR_Author and open DSH_NoFilter in the Library dashboard consumption view
+                - Apply a filter selection in consumption
+                    - Click the Edit button and select "Seamless Edit"
+                        - On the authoring page, add a new panel or make a visible structural change
+                            - Click "Close" or "Discard changes" without saving
+                                - Observe the consumption page that appears
+                                    - The consumption page reloads from the last saved dashboard state
+                                    - The filter selection from consumption is not carried over; the page re-loads from the saved version
+                                    - No cached data from the interrupted seamless session is used on the returned consumption page
+        - <P2> Authoring in pause mode  [F]
+            - Sign in as USR_Author and open DSH_NoFilter in the Library dashboard consumption view
+                - Click the Edit button and select "Seamless Edit"
+                    - On the authoring page, activate pause mode to halt dashboard rendering
+                        - Attempt to return to consumption via "Save and View"
+
+                            - Observe the return behavior
+                                - The consumption page does not use the seamless cached instance
+                                - The consumption page reloads using the standard path without the cached data
+                                - No error message is shown; the transition completes through the original fallback path
+        -  If re-prompt, instance changes --- not apply
+- Function / X-function
+    - 1. Enter comsumption mode
+        - Click home screen
+        - by URL
+            - Normal URL
+            - Embedding URL
+                - with filter/selector selection
+        - by shared notification panel
+    - 2. Do manipulation on consumpiton
+        - Filter
+            - AE Filter
+            - Calendar Filter
+            - MDX Filter
+            - Viz as Filter
+            - Global Filter
+            - Embedded filter (collab)
+            - Show hide filter summary
+            - Include/exclude
+            - Dynamic filter
+            - Add filter
+            -  GDDE
+        - Selector
+            - ICS
+                - AE selector
+            - AM selector
+            - Parameter selector
+            - Panel selector
+            - Global Legend
+        - Change chapter / page
+            - TOC panel
+            - Navigation Panel
+        - Panel Stack/info window
+            - Change panel
+        - Viz level Manipulation
+            - Sort
+                - Normal sort
+                - Advance sort
+            - Keep only/exclude
+            - Show total
+            - Drill
+            - Template selector
+                - Link to other page
+            - Grid
+                - Grid type
+                    - Normal Grid
+                    - Microchart
+                        - TXN Grid
+                    - RA Grid [F]
+                        - Expand/Collapse
+                        - Keep only / exclude element / branch
+                - Column width
+                - Freeze column
+                - Pin
+                - Hide column
+                - Replace with
+                    - Clear threshold
+                - Expand/Collapse outline mode
+                    - AGGrid
+                - Drag and drop
+            - Visualization
+                - Viz type
+                    - GM/NGM
+                    -  Map/mapbox
+                    - Donut [F]
+                        - Legend selection
+                    - Custom viz
+                    - AI related viz
+                        - cannot do manipulation
+                - Data Label
+                - Expand / Collapse Legend
+            - Maximize viz
+                - To panel
+                - To entire window
+            - Show data -- Add attri/metric
+        - Bookmark
+        - Linking
+            - Enter seamless edit from link target
+        - Prompt
+    - 3. Seamless Edit
+        - Check previous manipulation status kept
+    - 4. In Authoring mode, do manipulations
+        - Change dashboard design
+            - Add new
+                - New Dataset
+                    - New mosaic cube
+                - New viz
+                - New filter
+                - ...
+            - Modify affecting before manipulation
+                - filter
+                - selector
+                - Formatting/color palette
+                - Change viz design
+                - Maximize to panel / window
+                - ...
+            - Delete
+                - Filter
+                - Selector
+                - Page
+            - Other
+                - Redo/undo
+                - Dashboard internal refresh
+                - Prompt [F]
+                    - All skip required answer in edit mode
+                    - Need to answer again
+                    - No need answer again
+                - ...
+            - ...
+    - 5. Close authoring
+        - Close with changes
+            - ✅ Close - save
+            - ✅ Save and view
+            - ❌ Close without changes / save [S]
+            - Save [S]
+                - Still authoring
+            - Save as [S]
+                - Cannot enter seamless
+                - save as itself
+            [S] not seamless
+        - Close without changes
+            - ✅  Close
+                - Back to consumption
+            - ✅ Save and view
+            - Save [S]
+                - Still authoring
+            - Save as [S]
+                - Cannot enter seamless
+                - save as itself
+            [S] not seamless
+    - 6. In consumption, check the manipulation status -- keep as authoring status
+    - 7. Other x-function
+        - Embedding
+            - Native
+            - iFame
+        - Dashboard formatting
+            - Automatical refresh dashboard
+            - Load page/chapter on demand
+            - Enable/disable incremental rendering
+            - Open last saved / viewed dashboard
+            - ...
+        - Mosiac
+            -  Seamless edit > New mosaic model > consumption > continue seamless
+        - Custom app
+            - Dashboard as home
+            - Library as home
+        - Browser manipulation
+            - Browser redo/undo
+            - Browser refresh
+            - Browser developer tool -- disable cache
+        - Responsive view & Resize window
+            - check with lingping
+- Error Handling / Recovery
+    -  Rest API Testing - component
+        - <P2> Mode switch shows a clear error when the server returns a 400 response to the render mode request [F]
+            - Sign in as USR_Author and open DSH_NoFilter in the Library dashboard consumption view
+                - Use a network interceptor tool to intercept and override the mode-switch server request with a 400 response
+                    - Apply a filter in consumption and click the Edit button, then select "Seamless Edit"
+                        - Observe the behavior when the server returns the 400 response
+                            - The user remains on the consumption page
+                            - A visible error message is shown describing the failure
+                            - The dashboard data and filter state are preserved on the consumption page
+                            - No broken dashboard state or blank page is displayed
+        - <P2> Mode switch shows a clear error when the server returns a 500 response to the render mode request [F]
+            - Sign in as USR_Author and open DSH_NoFilter in the Library dashboard consumption view
+                - Use a network interceptor tool to intercept and override the mode-switch server request with a 500 response
+                    - Apply a filter in consumption and click the Edit button, then select "Seamless Edit"
+                        - Observe the behavior when the server returns the 500 error
+                            - The user remains on the consumption page
+                            - A visible error message is shown to the user
+                            - The dashboard data is still visible on the consumption page after the error appears
+                            - A retry is possible by clicking "Seamless Edit" again
+        - <P2> Authentication failure during mode switch surfaces a re-login prompt without losing dashboard state [F]
+            - Sign in as USR_Author and open DSH_NoFilter in the Library dashboard consumption view
+                - Use a network interceptor tool to intercept and override the mode-switch server request with a 401 response
+                    - Apply a filter in consumption and click the Edit button, then select "Seamless Edit"
+                        - Observe the behavior when the server returns the 401 error
+                            - A re-login prompt or session timeout message appears
+                            - The filter selection on the consumption page is not lost while the prompt is shown
+                            - After re-login, the user can reattempt "Seamless Edit" from the consumption page
+    - Session timeout
+        - Continue
+        - Timeout
+            - Cluster -- check later
+- Security
+    - USL1 -- Has Web Run Dossier & Web Dossier Design & Web Edit Dossier
+    - USL2 -- Has Web Run Dossier, No Web Dossier Design
+        - No edit button
+    - USL3 -- Has Web Run Dossier, No Web Edit Dossier
+        - No edit button
+- i18n
+    - Localization — context menu and data display [F]
+        - <P2> Edit button context menu item labels display in the user interface language setting [F]
+            - Log in to a Library environment with the display language set to a non-English locale such as Japanese, French, or German
+                - Open any dashboard in consumption view and click the Edit button
+                    - Observe the context menu item labels
+                        - The "Edit Without Data" item is shown in the target language
+                        - The "Seamless Edit" item is shown in the target language
+                        - No raw English-key text or untranslated placeholder is visible in the dropdown
+        - <P2> Locale-specific number and date formatting is preserved on the authoring page after seamless mode switch [F]
+            - Log in to a Library environment with a locale that uses a non-English number or date format such as German (comma as decimal separator)
+                - Open DSH_NoFilter in consumption, apply a filter, and observe the formatted values in the grid
+                    - Click the Edit button and select "Seamless Edit"
+                        - On the authoring page, observe the same grid values and any date fields
+                            - Number and date values use the same locale format as in the consumption view
+                            - No format reset or reversion to a default locale occurs during the transition
+- Accessibility
+    - Keyboard and screen reader accessibility
+        - <P2> Edit button context menu is operable by keyboard navigation [F]
+            - Sign in as USR_Author and open DSH_NoFilter in the Library dashboard consumption view
+                - Use the keyboard Tab key to focus the Edit button on the toolbar
+                    - Press Enter or Space to open the dropdown
+                        - Use the arrow keys to navigate between menu items
+                            - "Edit Without Data" and "Seamless Edit" are each reachable by keyboard
+                            - Pressing Enter on "Seamless Edit" triggers the mode switch
+                            - Pressing Escape closes the dropdown without navigating away
+        - <P3> Screen reader announces context menu items correctly [F]
+            - Sign in as USR_Author with a screen reader enabled and open DSH_NoFilter in consumption
+                - Focus the Edit button and open the dropdown with keyboard input
+                    - The screen reader announces each menu item as it receives focus
+                        - "Edit Without Data" is announced as a selectable menu item
+                        - "Seamless Edit" is announced as a selectable menu item
+                        - No unlabeled or duplicate focus traps occur in the dropdown
+- Performance / Resilience
+    - Seamless mode switch response time
+        - <P2> Seamless Edit transition to authoring completes without a perceptible data-loading delay [F]
+            - Sign in as USR_Author and open DSH_NoFilter in the Library dashboard consumption view
+                - Apply a filter selection and click "Seamless Edit"
+                    - Observe the transition to the authoring page
+                        - The authoring page becomes interactive without a full-page data-reload delay
+                        - No additional loading spinner for data retrieval is shown during the transition
+                        - The perceived transition time is comparable to or shorter than the prior Edit button behavior
+        - Search filter 1w elements + Grid 12w rows
+    - Resilience under network degradation
+        - <P2> Seamless switch gracefully handles a slow or degraded network connection [F]
+            - Sign in as USR_Author and open DSH_NoFilter in a network environment with simulated high latency
+                - Apply a filter selection and click "Seamless Edit"
+                    - Observe the behavior under degraded network conditions
+                        - The authoring page eventually loads without crashing or leaving a broken state
+                        - If the transition times out, the user receives a clear message and can retry
+                        - The dashboard data on the consumption page is not corrupted after a failed transition attempt
+- Platform
+    - Only Library web
+    -  Authoring web
+        -  Not support
+    - Workstation client
+        - <P3> Seamless switch feature is not present in the Workstation client in this release [F]
+            - Open the Workstation client and navigate to a dashboard
+                - Observe the Edit controls in Workstation
+                    - No context menu with "Seamless Edit" is shown in Workstation
+                    - Workstation authoring entry behavior is unchanged from the prior release
+    - Mobile app client
+        - <P3> Mobile app client does not expose seamless switch behavior in this release [F]
+            - Open the mobile app and navigate to a dashboard in consumption view
+                - Observe the available controls in the mobile app
+                    - No "Seamless Edit" option is present in the mobile app
+                    - The mobile app is not in scope for this feature per SE design documentation
+- Upgrade & Compatibility
+    - Version upgrade to 26.07 [F]
+        - <P2> Seamless Edit feature is available after upgrading an existing environment to release 26.07
+            - Follow the standard upgrade path from the previous release to 26.07 as described in references/standard-qa-checklist.md
+                - After upgrade, log in as USR_Author and open DSH_NoFilter in consumption
+                    - Click the Edit button and observe the dropdown
+                        - The two-item context menu with "Edit Without Data" and "Seamless Edit" is present
+                        - A seamless switch from consumption to authoring completes without error on the upgraded environment
+                        - No upgrade-related regression is observed in the Edit button behavior
+    - Workstation compatibility
+        - NA
+    - Browser compatibility [F]
+        - <P2> Seamless Edit context menu and mode switch work correctly across supported browsers
+            - Sign in as USR_Author using each browser supported for Library Web (Chrome, Firefox, Edge, Safari) [F]
+                - Open DSH_NoFilter in consumption, apply a filter, and select "Seamless Edit"
+                    - Verify the context menu renders and the mode switch completes in each browser
+                        - The dropdown opens correctly in each supported browser
+                        - The filter state is transferred to authoring in each supported browser
+                        - No browser-specific rendering or interaction failure is observed
+    - <P3> Env deployment types [F]
+        - Log in to a Library environment on each available deployment variant (container and virtual machine builds)
+            - Open DSH_NoFilter in consumption view, apply a filter, and perform a seamless switch to authoring
+                - Verify that the authoring page shows the same filter state in each deployment variant
+                    - The Seamless Edit workflow completes without errors in each tested deployment variant
+                    - There is no deployment-specific failure in the seamless switch path

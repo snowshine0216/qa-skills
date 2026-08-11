@@ -1,0 +1,213 @@
+From d0379fc5971630b2f00b9f6638d1e322ad6babb2 Mon Sep 17 00:00:00 2001
+From: tchen_mstr <tchen@strategy.com>
+Date: Wed, 15 Jul 2026 22:17:24 -0400
+Subject: [PATCH] BCFR-5375; parallel retrieval
+
+---
+ COM/IDL/DSSDocumentServerI.idl                |  2 ++
+ .../TestCode/BaseMockICDSSDocumentInstance.h  |  2 ++
+ COM/ServerInterfaces/ICDSSDocumentInstance.h  |  2 ++
+ .../CDSSDocumentInstance.h                    |  2 ++
+ .../CDSSDocumentInstanceJSON.cpp              |  2 +-
+ .../PrivateSource/FeatureFlag/FeatureFlag.cpp |  3 +-
+ .../DSSCmdServices/MSICmdUtilXMLDocument.cpp  | 30 ++++++++++++++-----
+ .../SourceCode/DSSServer/DSSDocumentTask.cpp  |  2 +-
+ .../MSIUserManager/MsiWorkingSetAux.cpp       |  7 +++++
+ 9 files changed, 42 insertions(+), 10 deletions(-)
+
+diff --git a/COM/IDL/DSSDocumentServerI.idl b/COM/IDL/DSSDocumentServerI.idl
+index 39e3f701a944..d3e3448af2df 100644
+--- a/COM/IDL/DSSDocumentServerI.idl
++++ b/COM/IDL/DSSDocumentServerI.idl
+@@ -156,6 +156,7 @@ typedef enum EnumDSSDocumentFlagsExtension
+     DssDocumentBackToPromptPageAfterCancel = 0x00040000, // tyin, 2025-07-08, US615227
+     DssDocumentEnableParallelAccess = 0x00080000, // F43664 7/7/2025 feliang; flag to indicate that parallel access is enabled for the document
+     DssDocumentCreatedForModelValidation = 0x00100000, // BCSM-4623 tchen; flag to indicate it's for model validation
++    DssDocumentEnableParallelRetrieval = 0x00200000, // qma2; flag to indicate that parallel access parallel retrieval is enabled
+ } EnumDSSDocumentFlagsExtension;
+ 
+ // EnumDSSDocumentXMLFlags
+@@ -297,6 +298,7 @@ typedef enum EnumDSSDocumentStatesExtension
+     DssDocumentModelValidation = 0x00800000, /// BCSM-4623 tchen; flag to indicate it's for model validation
+     DssDocumentIncrementalRenderingWithUSL = 0x01000000, // feliang 1/23/2026; flag to indicate utilizing USL for incremental rendering
+     DssDocumentIncrementalExecution = 0x02000000, // tchen 6/10/2026; falg to indicate the workflow of incremental execution
++    DssDocumentParallelRetrievalEnabled = 0x04000000, // qma2; flag to indicate that parallel access parallel retrieval is enabled
+ }EnumDSSDocumentStatesExtension;
+ 
+ typedef enum EnumDSSControlCreationEntry
+diff --git a/COM/Projects/DSSCOMMaster/UnitTest/TestCode/BaseMockICDSSDocumentInstance.h b/COM/Projects/DSSCOMMaster/UnitTest/TestCode/BaseMockICDSSDocumentInstance.h
+index b83058402d16..69b5897f8d06 100644
+--- a/COM/Projects/DSSCOMMaster/UnitTest/TestCode/BaseMockICDSSDocumentInstance.h
++++ b/COM/Projects/DSSCOMMaster/UnitTest/TestCode/BaseMockICDSSDocumentInstance.h
+@@ -729,6 +729,8 @@ class BaseMockICDSSDocumentInstance : public ICDSSDocumentInstance {
+   void SetUnrecoverableFail(HRESULT iHr, const MBase::String& iMessage) {}
+   bool HasUnrecoverableFail() const { return false; }
+   HRESULT GetUnrecoverableFail(MBase::String& oMessage) { return S_OK; }
++
++  bool IsEnableParallelRetrieval() { return false; }
+ };
+ /*
+ class MockICDSSDocumentInstance : public BaseMockICDSSDocumentInstance {
+diff --git a/COM/ServerInterfaces/ICDSSDocumentInstance.h b/COM/ServerInterfaces/ICDSSDocumentInstance.h
+index 4225bb6ac660..bd56ab1b463b 100644
+--- a/COM/ServerInterfaces/ICDSSDocumentInstance.h
++++ b/COM/ServerInterfaces/ICDSSDocumentInstance.h
+@@ -1484,5 +1484,7 @@ ICDSSDocumentInstance : public IUnknown {
+   virtual void SetUnrecoverableFail(HRESULT iHr, const MBase::String& iMessage) = 0;
+   virtual bool HasUnrecoverableFail() const = 0;
+   virtual HRESULT GetUnrecoverableFail(MBase::String& oMessage) = 0;
++
++  virtual bool IsEnableParallelRetrieval() = 0;
+ };
+ #endif    // #ifndef MICROSTRATEGY_SERVER_INTERFACE_ICDSSDOCUMENTINSTANCE_H
+diff --git a/COM/SourceCode/DSSDocumentInstance/CDSSDocumentInstance.h b/COM/SourceCode/DSSDocumentInstance/CDSSDocumentInstance.h
+index 8cd9af29fb43..0eff6788f5a8 100644
+--- a/COM/SourceCode/DSSDocumentInstance/CDSSDocumentInstance.h
++++ b/COM/SourceCode/DSSDocumentInstance/CDSSDocumentInstance.h
+@@ -4673,6 +4673,8 @@ UT_PROTECTED
+ 
+ 	HRESULT STDMETHODCALLTYPE GetNodeKeyTreeIndexInMultiExecutionFlow(BSTR iNodeKey, Int32& oTreeIndex);
+ 
++	bool IsEnableParallelRetrieval() { return HasStateExtension(DssDocumentParallelAccessEnabled) && HasStateExtension(DssDocumentParallelRetrievalEnabled); }
++
+ 	void STDMETHODCALLTYPE CollectReverseDirectDenpencies(BSTR iNodeKey, std::set<std::string>& osNodeKey);
+ 	HRESULT STDMETHODCALLTYPE FixLinkFilterReference(ICDSSTemplate* icpTemplate, const set<DSS_ID>& iMissingObjectIDs);
+ 	HRESULT hCheckACLField4PromptNMacro(ICDSSUserRuntime* ipUserRuntime, ICDSSRWField* ipField, Int32 iFlags);
+diff --git a/COM/SourceCode/DSSDocumentInstance/CDSSDocumentInstanceJSON.cpp b/COM/SourceCode/DSSDocumentInstance/CDSSDocumentInstanceJSON.cpp
+index 0b097d79a7be..bf3cd2f28b41 100644
+--- a/COM/SourceCode/DSSDocumentInstance/CDSSDocumentInstanceJSON.cpp
++++ b/COM/SourceCode/DSSDocumentInstance/CDSSDocumentInstanceJSON.cpp
+@@ -866,7 +866,7 @@ HRESULT CDSSDocumentInstance::hIterateContentToSaveXTabDataJSON(IDSSRWIterator*
+ 
+ 	// If mReturnNodeKeys is empty, fallback to check lbIsNodeReady
+ 	bool lbIsToReturn = ipJSONContext->mReturnNodeKeys.empty();
+-	if (lbIsNodeReady && !lbIsToReturn)
++	if (lbIsNodeReady && !lbIsToReturn && IsEnableParallelRetrieval())
+ 	{
+ 		CComBSTR lCandidateNodeKey;
+ 		if (ipJSONContext->mGridStitchingInfo.mType != MCOMShared::GridStitchingType::GridStitchingTypeReserved)
+diff --git a/Common/Base/Base/PrivateSource/FeatureFlag/FeatureFlag.cpp b/Common/Base/Base/PrivateSource/FeatureFlag/FeatureFlag.cpp
+index 9595d820dca4..643e25372f31 100644
+--- a/Common/Base/Base/PrivateSource/FeatureFlag/FeatureFlag.cpp
++++ b/Common/Base/Base/PrivateSource/FeatureFlag/FeatureFlag.cpp
+@@ -152,7 +152,8 @@ namespace MBase
+ 		//L"BI/SkipIterateUC", // BCFR-3781, disable skipping iterate UC/CGB by default for safety
+ 		L"Engine/MTDIPushDownDA", // 2026-4-15, disable PushDownDA for live MTDI by default
+ 		//L"BI/IncrementalExecutionAfterManipulation", // disable after manipulation
+-		L"features.log-auto-expiry" // 2026-06-19, disable log auto-expiry by default 
++		L"features.log-auto-expiry", // 2026-06-19, disable log auto-expiry by default 
++		L"BI/EnableParallelExecutionOnly" // enable parallel execution and disable parallel retrieval
+ 
+ }; 
+ 
+diff --git a/Kernel/SourceCode/DSSCmdServices/MSICmdUtilXMLDocument.cpp b/Kernel/SourceCode/DSSCmdServices/MSICmdUtilXMLDocument.cpp
+index cf7dabe7c023..345a09f2a0b9 100644
+--- a/Kernel/SourceCode/DSSCmdServices/MSICmdUtilXMLDocument.cpp
++++ b/Kernel/SourceCode/DSSCmdServices/MSICmdUtilXMLDocument.cpp
+@@ -2680,14 +2680,21 @@ Int32 MSICommandUtilityXML::XMLRunDocument(CDSSProcessContext *pProcCtxt, MSXML2
+ 		{
+ 			lCDocInstance->UpdateStateExtension(DssDocumentErrorWhenSwitchChapters/*iSetBits*/, 0/*iClearBits*/);
+ 		}
+-		if ((leExecutionFlagsExtension & DssDocumentEnableParallelAccess) && licpDocDefnNew->IsDashboardLevelIncrementallyVizRenderingEnabled() && MCOMShared::IsHTML5Dashboard(licpDocDefnNew)
+-			&& !licpDocDefnNew->IsAIBot() && !licpDocDefnNew->IsDocumentSubType(DssSubTypeDatasetContainer) && !lCDocInstance->IsForReportEditor() 
+-			)
++
++		if (MCOMShared::IsHTML5Dashboard(licpDocDefnNew) && !licpDocDefnNew->IsAIBot() && !licpDocDefnNew->IsDocumentSubType(DssSubTypeDatasetContainer) && !lCDocInstance->IsForReportEditor())
+ 		{
+ 			// We should skip it for report editor, bot, ADC
+ 			// Only for Dashboard
+-			lCDocInstance->UpdateStateExtension(DssDocumentParallelAccessEnabled/*iSetBits*/, 0/*iClearBits*/);
++			if (MBase::IsFeatureEnabled(L"BI/EnableParallelExecutionOnly"))
++			{
++				lCDocInstance->UpdateStateExtension(DssDocumentParallelAccessEnabled/*iSetBits*/, 0/*iClearBits*/);
++			}
++			else if ((leExecutionFlagsExtension & DssDocumentEnableParallelAccess) && licpDocDefnNew->IsDashboardLevelIncrementallyVizRenderingEnabled())
++			{
++				lCDocInstance->UpdateStateExtension(DssDocumentParallelAccessEnabled | DssDocumentParallelRetrievalEnabled/*iSetBits*/, 0/*iClearBits*/);
++			}
+ 		}
++
+ 		// BCSM-4623 - Support Mosaic Model Validation
+ 		if (leExecutionFlagsExtension & DssDocumentCreatedForModelValidation)
+ 		{
+@@ -4091,6 +4098,15 @@ HRESULT MSICommandUtilityXML::hIsParallelAccessEnabledForRebuildDocument(MsiWork
+ 	SQIPtr(ICDSSDocumentInstance) licpDocumentInstance(lipDocumentInstance);
+ 	if (!licpDocumentInstance) return E_NOINTERFACE;
+ 
++	if (iExecFlagExtension & DssDocumentEnableParallelRetrieval && !MBase::IsFeatureEnabled(L"BI/EnableParallelExecutionOnly"))
++	{
++		licpDocumentInstance->UpdateStateExtension(DssDocumentParallelRetrievalEnabled, 0);
++	}
++	else
++	{
++		// licpDocumentInstance->UpdateStateExtension(0, DssDocumentParallelRetrievalEnabled);
++	}
++
+ 	if (MBase::IsDeploymentFeatureEnabled(L"BI/IncrementalExecution"))
+ 	{
+ 		if (orbIsSharedInstance)
+@@ -4695,7 +4711,7 @@ Int32 MSICommandUtilityXML::XMLRebuildDocument(CDSSProcessContext *pProcCtxt, MS
+ 				if (pManipulationNode && !lbParallelAccessEnabled && !lbNewParallelAccessEnabled)
+ 				{
+ 					CDSSServerMessage* pMsg = static_cast<CDSSServerMessage*>(oInBoxMsg.p);
+-					licpDocumentInstance->UpdateStateExtension(0 /*iSetBits*/, DssDocumentParallelAccessEnabled | DssDocumentParallelAccessInProgress | DssDocumentIncrementalExecution /*iClearBits*/);
++					licpDocumentInstance->UpdateStateExtension(0 /*iSetBits*/, DssDocumentParallelAccessEnabled | DssDocumentParallelAccessInProgress | DssDocumentIncrementalExecution | DssDocumentParallelRetrievalEnabled /*iClearBits*/);
+ 					if (pMsg)
+ 					{
+ 						pMsg->UnsetMsgRuntimeStates(EnumMsgRuntimeParallelAccessEnabled);
+@@ -4995,7 +5011,7 @@ Int32 MSICommandUtilityXML::XMLRebuildDocument(CDSSProcessContext *pProcCtxt, MS
+ 		pCDI5->ClearNodesExecutionStatus();
+ 	}
+ 
+-	if ((lbParallelAccessEnabled || lbNewParallelAccessEnabled) && lbSwitchPageOnly)
++	if (((lbParallelAccessEnabled && !pCDI5->IsCurrentPageEvaluated()) || lbNewParallelAccessEnabled) && lbSwitchPageOnly && pCDI5->IsEnableParallelRetrieval())
+ 	{
+ 		CComBSTR lPauseModeJSON;
+ 		tempHR = pCDI5->SaveToPauseModeJSON(pMsg->GetCurrentState(), &lPauseModeJSON, false/*ibUpdateInProgressState*/);
+@@ -5047,7 +5063,7 @@ Int32 MSICommandUtilityXML::XMLRebuildDocument(CDSSProcessContext *pProcCtxt, MS
+ 	}
+ 	else if (!lbParallelAccessEnabled && !lbNewParallelAccessEnabled)
+ 	{
+-		pCDI5->UpdateStateExtension(0 /*iSetBits*/, DssDocumentParallelAccessEnabled | DssDocumentParallelAccessInProgress | DssDocumentIncrementalExecution/*iClearBits*/);
++		pCDI5->UpdateStateExtension(0 /*iSetBits*/, DssDocumentParallelAccessEnabled | DssDocumentParallelAccessInProgress | DssDocumentIncrementalExecution | DssDocumentParallelAccessEnabled /*iClearBits*/);
+ 		pMsg->UnsetMsgRuntimeStates(EnumMsgRuntimeParallelAccessEnabled);
+ 		pMsg->SetPreGenDocumentResultJSON(nullptr);
+ 	}
+diff --git a/Kernel/SourceCode/DSSServer/DSSDocumentTask.cpp b/Kernel/SourceCode/DSSServer/DSSDocumentTask.cpp
+index 3a346047e912..a9a2d5c96dec 100644
+--- a/Kernel/SourceCode/DSSServer/DSSDocumentTask.cpp
++++ b/Kernel/SourceCode/DSSServer/DSSDocumentTask.cpp
+@@ -757,7 +757,7 @@ try {
+ 						return S_OK;
+ 					}
+ 
+-					if (lCDocumentInstance->HasStateExtension(DssDocumentParallelAccessEnabled) && pDocMsg && !lCDocumentInstance->GetResolveDynamicSelection())
++					if (lCDocumentInstance->HasStateExtension(DssDocumentParallelAccessEnabled) && pDocMsg && !lCDocumentInstance->GetResolveDynamicSelection() && lCDocumentInstance->IsEnableParallelRetrieval())
+ 					{
+ 						lCDocumentInstance->UpdateCurrentDocumentExecutionProgress(EnumDocExecStepInitializingDefinition, 0/*Done*/, 1/*Total*/);
+ 						lCDocumentInstance->RecordDocumentExecutionProgress();
+diff --git a/Kernel/SourceCode/MSIUserManager/MsiWorkingSetAux.cpp b/Kernel/SourceCode/MSIUserManager/MsiWorkingSetAux.cpp
+index 53c662393deb..e51796f6f60b 100644
+--- a/Kernel/SourceCode/MSIUserManager/MsiWorkingSetAux.cpp
++++ b/Kernel/SourceCode/MSIUserManager/MsiWorkingSetAux.cpp
+@@ -3801,6 +3801,8 @@ bool MsiWorkingSet::IsDashboardPartialReady(CDSSServerMessage* pMsg)
+ 	CComPtr<ICDSSDocumentInstance> licpSharedDI;
+ 	GetDIFromJob(pMsg, licpSharedDI);
+ 
++	if (licpSharedDI && !licpSharedDI->IsEnableParallelRetrieval()) return false;
++
+ 	bool lbReady = licpSharedDI && licpSharedDI->HasReadyNodes();
+ 
+ 	if (!lbReady && pMsg->AcquirePreGenDocumentResultJSON(nullptr, true/*StatusOnly*/) == S_OK)
+@@ -8886,6 +8888,11 @@ HRESULT MsiWorkingSet::GetDocInstanceByMsgIDEx(/*in*/DSS_ID& iMsgID,
+ 			HRESULT lTempHR = lpMsg->GetDocInstanceFromJob(licpDocumentInstance, ibEnforceParallelAccessCheck, ibEnforceInProgressCheck);
+ 			if (licpDocumentInstance)
+ 			{
++				if (!licpDocumentInstance->IsEnableParallelRetrieval())
++				{
++					return MSI_INBOX_MSG_RSLT_NOT_READY;
++				}
++
+ 				*opDocInstance = SQIPtr(IDSSDocumentInstance)(licpDocumentInstance);
+ 				(*opDocInstance)->AddRef();
+ 

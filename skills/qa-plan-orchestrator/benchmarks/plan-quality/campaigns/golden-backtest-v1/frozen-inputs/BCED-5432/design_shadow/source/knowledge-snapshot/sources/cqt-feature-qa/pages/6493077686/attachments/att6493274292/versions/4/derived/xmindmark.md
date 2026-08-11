@@ -1,0 +1,187 @@
+BCVE-8805
+- EndToEnd [F]
+    - Option 'Remove extra column'
+        - In default application(No Default)
+            - Run a report(Remove extra column = Yes)
+                - Export to Excel
+                    - Default Option Yes
+                    - Option No
+                    - Automatic
+                        - Respect the setting in report: Yes
+            - Run a report(Remove extra column = No)
+                - Export to Excel
+                    - Default Option Yes
+                    - Option No
+                    - Automatic
+                        - Respect the setting in report: No
+        - Application level setting(Remove extra column = Yes)
+            - Run a report(Remove extra column = Yes)
+                - Export to Excel
+                    - Default Option Yes
+                    - Option No
+                    - Automatic
+                        - Respect the setting in report: Yes
+            - Run a report(Remove extra column = No)
+                - Export to Excel
+                    - Default Option Yes
+                    - Option No
+                    - Automatic
+                        - Respect the setting in report: No
+        - Application level setting(Remove extra column = No)
+            - Run a report(Remove extra column = Yes)
+                - Export to Excel
+                    - Default Option No
+                    - Option Yes
+                    - Automatic
+                        - Respect the setting in report: Yes
+            - Run a report(Remove extra column = No)
+                - Export to Excel
+                    - Default Option No
+                    - Option Yes
+                    - Automatic
+                        - Respect the setting in report: No
+        - Application level setting(Remove extra column = Automatic)
+            - Run a report(Remove extra column = Yes)
+                - Export to Excel
+                    - Default Option Automatic
+                        - Respect the setting in report: Yes
+                    - Option Yes
+                    - Option No
+            - Run a report(Remove extra column = No)
+                - Export to Excel
+                    - Default Option Automatic
+                        - Respect the setting in report: No
+                    - Option Yes
+                    - Option No
+        - Repeat for Export to CSV & Google Sheets
+    - Report Option for Export to CSV in application [F]
+        - Expand all page by
+        - Export page by information
+        - Delimiter
+        - More options
+            - Remove extra column
+- ACC [F]
+    - New option entries [F]
+        - Run a report
+            - Share menu
+        - Edit a report
+            - File menu
+        - Info Window
+            - Grid View
+                - Info Window
+                - RMC -> Share ->Export
+            - List View
+                - Info Side bar
+                - RMC -> Share ->Export
+        - Repeat for Excel, CSV, Google Sheet
+        - Check availability & UI
+    - New options in application in workstation
+        - Remove extra column for Export to Exel / csv / google sheets
+        - Report Option for Export to CSV in application
+            - Expand all page by
+            - Export page by information
+            - Delimiter
+            - More options
+                - Remove extra column
+    - Key Workflow
+        - Option 'Remove extra column' [F]
+            - In default application(No Default) [F]
+                - Run a report(Remove extra column = Yes)
+                    - Export to Excel
+                        - Default Option Yes
+                        - Option No
+                        - Automatic
+                            - Respect the setting in report: Yes
+                - Run a report(Remove extra column = No)
+                    - Export to Excel
+                        - Default Option Yes
+                        - Option No
+                        - Automatic
+                            - Respect the setting in report: No
+            - Application level setting(Remove extra column = Yes) [F]
+                - Run a report(Remove extra column = Yes)
+                    - Export to Excel
+                        - Default Option Yes
+                        - Option No
+                        - Automatic
+                            - Respect the setting in report: Yes
+                - Run a report(Remove extra column = No)
+                    - Export to Excel
+                        - Default Option Yes
+                        - Option No
+                        - Automatic
+                            - Respect the setting in report: No
+            - Application level setting(Remove extra column = No) [F]
+                - Run a report(Remove extra column = Yes)
+                    - Export to Excel
+                        - Default Option No
+                        - Option Yes
+                        - Automatic
+                            - Respect the setting in report: Yes
+                - Run a report(Remove extra column = No)
+                    - Export to Excel
+                        - Default Option No
+                        - Option Yes
+                        - Automatic
+                            - Respect the setting in report: No
+            - Application level setting(Remove extra column = Automatic) [F]
+                - Run a report(Remove extra column = Yes)
+                    - Export to Excel
+                        - Default Option Automatic
+                            - Respect the setting in report: Yes
+                        - Option Yes
+                        - Option No
+                - Run a report(Remove extra column = No)
+                    - Export to Excel
+                        - Default Option Automatic
+                            - Respect the setting in report: No
+                        - Option Yes
+                        - Option No
+            - Repeat for Export to CSV & Google Sheets
+        - Option 'Delimiter' for Export to CSV in application
+            - Select one option in application and verify it is applied when user tries to export to csv.
+                - Dashboard
+                - Report
+- FUN [F]
+    - Cross export format
+        - Remove extra column behavior is identical across all export formats
+    - Embedding SDK
+        - IFrame
+    - Subscription
+    - Report type
+        - Normal report
+            - All of the objects in 'Report Objects' are placed in 'Report View'
+        - Working set report
+            - Only part of the objects in 'Report Objects' are placed in 'Report View'
+        - Subset report
+            - Report over cubes
+        - Cube
+            - MTDI
+            - ICube
+- Security
+    - N/A
+- Compatibility
+    - Feature is available after upgrading from a version prior to 26.08
+    - Default option remains Yes for backward compatibility
+- Performance
+    - N/A
+- i18n
+    - Localization for the new option
+    - Key E2E workflow in none-english locale.
+- Accessibility
+    - Accessibility and keyboard navigation for the new option in runtime.
+- Out of Scope / Assumptions
+- Platform
+    - Library
+        - Authoring & consumption
+            - ACC&FUN
+        - Support all entries except the show data entry
+    - BI Web
+        - E2E
+    - Workstation
+        - E2E
+            - File -> Export
+    - iOS
+        - Sanity E2E
+    - Android
+        - Sanity E2E

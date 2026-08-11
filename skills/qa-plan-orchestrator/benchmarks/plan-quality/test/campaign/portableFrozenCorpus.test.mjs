@@ -43,11 +43,11 @@ describe('portable frozen corpus', () => {
     const fixture = await makeFixture()
     const destination = join(fixture.repositoryRoot, portableCorpusRoot(campaignId))
     await fs.rm(destination, { recursive: true })
-    const source = { 'BCFR-4963/design_shadow/native/jira.json': Buffer.from('{"issues":[]}\n'), 'BCFR-4963/design_shadow/audit/ledger.json': Buffer.from('{"ok":true}\n'), 'BCFR-4963/design_shadow/lane-lock.json': Buffer.from('{"schema_version":2}\n'), 'BCFR-4963/design_shadow/trial-1.manifest.json': Buffer.from('{"schema_version":2}\n'), 'BCFR-4963/design_shadow/receipt.json': Buffer.from('{"issuer":"worker"}\n') }
+    const source = { 'BCFR-4963/design_shadow/native/jira.json': Buffer.from('{"issues":[],"source_code":"PromptAnswer = 59"}\n'), 'BCFR-4963/design_shadow/audit/ledger.json': Buffer.from('{"ok":true}\n'), 'BCFR-4963/design_shadow/lane-lock.json': Buffer.from('{"schema_version":2}\n'), 'BCFR-4963/design_shadow/trial-1.manifest.json': Buffer.from('{"schema_version":2}\n'), 'BCFR-4963/design_shadow/receipt.json': Buffer.from('{"issuer":"worker"}\n') }
     const published = await fixture.corpus.publish({ repositoryRoot: fixture.repositoryRoot, campaignId, destination, files: source })
     expect(published.files.map(row => row.path)).toEqual(expect.arrayContaining([`${portableCorpusRoot(campaignId)}/BCFR-4963/design_shadow/native/jira.json`, `${portableCorpusRoot(campaignId)}/BCFR-4963/design_shadow/audit/ledger.json`]))
     const jira = JSON.parse(await fs.readFile(join(destination, 'BCFR-4963/design_shadow/native/jira.json'), 'utf8'))
-    expect(jira).toEqual({ issues: [] })
+    expect(jira).toEqual({ issues: [], source_code: 'PromptAnswer = 59' })
     await expect(fixture.corpus.publish({ repositoryRoot: fixture.repositoryRoot, campaignId, destination, files: source })).resolves.toEqual(published)
     await expect(fixture.corpus.publish({ repositoryRoot: fixture.repositoryRoot, campaignId, destination, files: { 'BCFR-4963/design_shadow/native/jira.json': Buffer.from('{"issues":[1]}') } })).rejects.toThrow(/replacement|drift/i)
   })

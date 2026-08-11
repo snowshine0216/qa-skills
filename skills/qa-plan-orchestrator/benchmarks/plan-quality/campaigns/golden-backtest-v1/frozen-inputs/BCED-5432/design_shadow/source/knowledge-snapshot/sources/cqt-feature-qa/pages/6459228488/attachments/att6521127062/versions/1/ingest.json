@@ -1,0 +1,16 @@
+{
+  "artifact_id": "cqt-feature-qa:attachment:att6521127062@v1",
+  "attachment_id": "att6521127062",
+  "attachment_version": 1,
+  "failure_code": "unsupported-kind",
+  "hashes": {
+    "source_sha256": "38d46ee36f14002a0c8816efb7022fec786297e5270ae8533470262494028dec"
+  },
+  "kind": "image",
+  "page_id": "6459228488",
+  "reason": "image attachments are inventoried but not converted",
+  "release_gate_impact": false,
+  "schema_version": 1,
+  "status": "unsupported",
+  "title": "attachment-att6521127062.jpg"
+}

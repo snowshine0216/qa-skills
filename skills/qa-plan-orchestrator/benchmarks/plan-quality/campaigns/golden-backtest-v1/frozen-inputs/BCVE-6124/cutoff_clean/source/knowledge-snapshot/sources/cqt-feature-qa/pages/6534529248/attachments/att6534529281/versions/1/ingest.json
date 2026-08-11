@@ -1,0 +1,19 @@
+{
+  "artifact_id": "cqt-feature-qa:attachment:att6534529281@v1",
+  "attachment_id": "att6534529281",
+  "attachment_version": 1,
+  "failure_code": null,
+  "hashes": {
+    "derived_sha256": "d00cfc9d8cd0242c168c2d88b7fcc8558a95314609b173a65d71f1ceed642521",
+    "source_sha256": "ca33c6b34f773c4a9e1138b126a6be956a85846fb14336b8b9fa82c18a630e07"
+  },
+  "kind": "xmind",
+  "output_path": "pages/6534529248/attachments/att6534529281/versions/1/derived/xmindmark.md",
+  "page_id": "6534529248",
+  "parser": "markxmind",
+  "reason": "converted with markxmind",
+  "release_gate_impact": false,
+  "schema_version": 1,
+  "status": "converted",
+  "title": "BCVE-7550 URL in Library.xmind"
+}

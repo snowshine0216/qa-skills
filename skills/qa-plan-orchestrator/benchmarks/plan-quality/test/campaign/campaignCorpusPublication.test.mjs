@@ -11,8 +11,8 @@ const roots = []
 const campaign = { id: 'golden-backtest-v1', cases: ['BCVE-6124', 'BCFR-4963', 'BCED-5432'], lanes: ['cutoff_clean', 'design_shadow'] }
 const json = value => Buffer.from(`${JSON.stringify(value, null, 2)}\n`)
 const put = async (path, bytes) => { await fs.mkdir(join(path, '..'), { recursive: true }); await fs.writeFile(path, bytes); return { path, sha256: sha(bytes), byte_size: bytes.length } }
-const fixture = async () => {
-  const repositoryRoot = await fs.mkdtemp(join(tmpdir(), 'campaign-corpus-')); roots.push(repositoryRoot)
+const fixture = async ({ rootPrefix = 'campaign-corpus-' } = {}) => {
+  const repositoryRoot = await fs.mkdtemp(join(tmpdir(), rootPrefix)); roots.push(repositoryRoot)
   const stagingRoot = join(repositoryRoot, 'output'); const cases = {}
   for (const caseId of campaign.cases) {
     const lanes = {}
@@ -36,6 +36,21 @@ const fixture = async () => {
 afterEach(() => Promise.all(roots.splice(0).map(root => fs.rm(root, { recursive: true, force: true }))))
 
 describe('campaign corpus publication', () => {
+  it('allows a golden-named staging root while still rejecting golden artifact-relative names', async () => {
+    const valid = await fixture({ rootPrefix: 'golden-backtest-v1-campaign-corpus-' })
+    const literalSlash = await put(join(valid.stagingRoot, 'frozen-inputs', 'BCVE-6124', 'cutoff_clean', 'literal-slash.json'), json({ text: '/', deployment_example: '/opt/product/config.xml', source_code: 'PromptAnswer = 59' }))
+    valid.stagingLock.cases['BCVE-6124'].lanes.cutoff_clean.families.figma.files.push(literalSlash)
+    const laneLock = join(valid.stagingRoot, 'frozen-inputs', 'BCVE-6124', 'cutoff_clean', 'lane-lock.json')
+    await fs.writeFile(`${laneLock}.dispatch-receipt.json`, json({ schema_version: 1, output_digest: 'a'.repeat(64) }))
+    await expect(publishCampaignFrozenCorpus({ fs, hashBytes: sha, repositoryRoot: valid.repositoryRoot, campaign, stagingRoot: valid.stagingRoot, stagingLock: valid.stagingLock, portableCorpus: valid.portableCorpus })).resolves.toMatchObject({ lock: { schema_version: 2 } })
+
+    const invalid = await fixture()
+    const lane = invalid.stagingLock.cases['BCVE-6124'].lanes.cutoff_clean
+    const artifact = await put(join(invalid.stagingRoot, 'frozen-inputs', 'BCVE-6124', 'cutoff_clean', 'golden-answer.json'), json({ safe: true }))
+    lane.families.figma.files.push(artifact)
+    await expect(publishCampaignFrozenCorpus({ fs, hashBytes: sha, repositoryRoot: invalid.repositoryRoot, campaign, stagingRoot: invalid.stagingRoot, stagingLock: invalid.stagingLock, portableCorpus: invalid.portableCorpus })).rejects.toThrow(/forbidden/i)
+  })
+
   it('projects every approved lane into a portable schema-v2 lock without staging coordinates', async () => {
     const value = await fixture()
     const productionFamily = value.stagingLock.cases['BCVE-6124'].lanes.design_shadow.families.figma
@@ -51,6 +66,20 @@ describe('campaign corpus publication', () => {
     expect(lane.families.figma).not.toHaveProperty('primary')
     expect(lane.families.figma.files[0].path).toMatch(/^skills\//)
     expect(Object.keys(value.received[0].files)).toContain('BCVE-6124/design_shadow/source/provider-artifacts/figma/frame.png')
+  })
+
+  it('computes knowledge digests with the materializer bytewise path order', async () => {
+    const value = await fixture(); const lane = value.stagingLock.cases['BCVE-6124'].lanes.cutoff_clean
+    await put(join(lane.knowledge_root, 'cross_functional', '_template.md'), Buffer.from('template\n'))
+    await put(join(lane.knowledge_root, 'cross_functional', '_template_cross_cut_ac.md'), Buffer.from('cross-cut\n'))
+    const published = await publishCampaignFrozenCorpus({ fs, hashBytes: sha, repositoryRoot: value.repositoryRoot, campaign, stagingRoot: value.stagingRoot, stagingLock: value.stagingLock, portableCorpus: value.portableCorpus })
+    const rows = [
+      ['cross_functional/_template.md', Buffer.from('template\n')],
+      ['cross_functional/_template_cross_cut_ac.md', Buffer.from('cross-cut\n')],
+      ['wiki.md', Buffer.from('# wiki\n')],
+    ]
+    const expected = sha(Buffer.concat(rows.flatMap(([path, bytes]) => [Buffer.from(path), Buffer.from('\0'), bytes, Buffer.from('\0')])))
+    expect(published.lock.cases['BCVE-6124'].lanes.cutoff_clean.knowledge_digest).toBe(expected)
   })
 
   it('rejects a partial campaign lane set before publication', async () => {

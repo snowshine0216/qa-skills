@@ -1,0 +1,410 @@
+BCFR-3695 Prompt N
+- Note
+    - Feature Link
+        - https://strategyagile.atlassian.net/browse/BCFR-3695
+    - Design Doc
+        - https://microstrategy.atlassian.net/wiki/spaces/~tyin/pages/6123290625/BCFR-3496+Zebra+Need+Stable+Name+ID-Based+Prompt+Reference+instead+of+current+auto+text+macro+convention+that+is+using+a+number
+    - Other information
+        - https://strategyagile.atlassian.net/browse/BCFR-4698
+    - PR info
+        - https://github.com/mstr-kiai/server/pull/11679
+    - Team Test Plan
+        - https://strategyagile.atlassian.net/browse/BCFR-4693
+    - Note [F]
+        - Change
+            - Feature Flag
+                - New
+                - Internel feature flag
+                    - StablePromptN
+        - ACL
+            - Only for Use&Browse
+                - If no these ACL, the prompt will NOT appear
+                    - Key case for Zebra
+                - The execution will be still successful
+            - if  other ACL not offered
+                - Same as before
+                    - there should be access problem
+        - Existing PromptN
+        - System Prompt
+            - Will be skipped
+        - Required Prompt
+            - In Auth Mode, how to handle the empty
+        - {Prompt Details}
+            - Will not be impacted
+        - {&PromptN&}
+        - Whether to use the Prompt [F]
+            - Export Header/Footer
+            - Embed TOC
+            - Text Field
+            - No Data Execute Info
+        - Export
+            - Customer Export File name
+                - Use PromptN
+                    - Tin will check with Season
+            - Need to check
+                - Export
+                - Subtopic 2
+            - Library Consumption
+                - Customize Name to Export
+            - Library Authoring to define the PromptN as Name
+                - Default to Export
+        - Question
+            - Any performance concern?
+                - According to tin, no much
+                - NO
+    - Note2
+        - Can compare with {PromptDetails} to check the answer accuracy
+- EndToEnd
+    - Note
+        - Deny/Grant both Use/browse for the prompt
+    - User with access to all prompts sees all answers correctly <P1> [F]
+        - Enable the flag
+            - Sign in as User A who has access to all five prompts on a five-prompt dashboard
+                - Answer all prompts and run the dashboard
+                    - All five prompt tokens resolve to their respective answers
+    - User with access to only even-numbered prompts sees correct answers and empty strings <P1> [F]
+        - Enable the flag
+            - Sign in as User B who has access to prompts two and four of a five-prompt dashboard
+                - Answer the accessible prompts and run the dashboard
+                    - Tokens one, three, and five are empty
+                    - Tokens two and four show the correct answers
+    - Administrator user sees full results across all prompts <P1> [F]
+        - Enable the flag
+            - Sign in as an administrator with unrestricted access
+                - Run a dashboard with multiple prompts
+                    - All tokens resolve to the correct absolute prompt answers
+- Core Functional Flows
+    - Feature Flag [F]
+        - Feature Flag — Default OFF State
+            - Flag defaults to disabled on a fresh environment <P1> [F]
+                - Open the server administration console
+                    - Navigate to the environment-level deployment flag settings
+                        - Confirm the new prompt-index behavior flag is set to disabled
+                            - The flag value reads as disabled (off)
+                            - No configuration change is required after installation
+            - Flag state is preserved after server restart <P1> [F]
+                - Enable the flag in the administration console
+                    - Save the configuration
+                        - Restart the server
+                            - Return to the administration console
+                                - The flag still reads as enabled after the restart
+            - Disabling the flag restores legacy positional prompt resolution behavior <P1> [F]
+                - Enable the flag and run a dashboard with multiple prompts as a restricted user
+                    - Note the resolved values for each prompt auto-text token
+                        - Disable the flag in the administration console
+                            - Re-run the same dashboard as the same restricted user
+                                - The prompt auto-text tokens now resolve using the legacy positional order
+                                - The restricted user sees the legacy shifted answers rather than empty strings
+        - Feature Flag — Flag ON Behavior
+            - Enabling the flag activates absolute index resolution <P1> [F]
+                - Open the administration console
+                    - Enable the new prompt-index behavior flag
+                        - Open a dashboard that contains three or more prompts
+                            - Answer all prompts and run the dashboard
+                                - Each prompt auto-text token resolves to the answer of the prompt at the same absolute position as its numeric index
+            - Flag ON with no prompts on the dashboard <P2> [F]
+                - Enable the flag
+                    - Open a dashboard that contains no prompts
+                        - Run the dashboard
+                            - The dashboard renders without error
+                            - No prompt auto-text tokens are present or they resolve to empty
+        - Note
+            - IServer restart is not required
+    - Prompt Index status [F]
+        - Absolute Index Resolution — Full-Access User
+            - User with access to all prompts sees correct answers for each token <P1> [F]
+                - Sign in as a user who has browse and use access to all prompts on the dashboard
+                    - Open a dashboard containing five prompts with distinct answers
+                        - Answer each prompt with a unique identifiable value
+                            - Run the dashboard
+                                - The first prompt auto-text token shows the answer to the first prompt
+                                - The second token shows the answer to the second prompt
+                                - Each subsequent token matches its corresponding prompt answer exactly
+            - Prompt auto-text in panel title resolves correctly for full-access user <P1> [F]
+                - Enable the flag
+                    - Sign in as a full-access user
+                        - Open a dashboard where a panel title contains a prompt auto-text token
+                            - Answer the prompts and run the dashboard
+                                - The panel title displays the resolved prompt answer, not the raw token text
+        - Absolute Index Resolution — Restricted User (No Access to Specific Prompts)
+            - Token for an inaccessible prompt resolves to empty string, not to the next accessible prompt <P1> [F]
+                - Enable the flag
+                    - Sign in as a user who does not have browse or use access to the second prompt on a three-prompt dashboard
+                        - Open the dashboard and answer the accessible prompts
+                            - Run the dashboard
+                                - The auto-text token referencing the first prompt shows the first prompt answer
+                                - The auto-text token referencing the second prompt shows an empty string
+                                - The auto-text token referencing the third prompt shows the third prompt answer
+            - Restricted user: multiple inaccessible prompts each resolve to empty string <P1> [F]
+                - Enable the flag
+                    - Sign in as a user who lacks access to the first and third prompts on a three-prompt dashboard
+                        - Answer the accessible second prompt and run the dashboard
+                            - The first token is empty
+                            - The second token shows the second prompt answer
+                            - The third token is empty
+            - Required Status
+                - Required inaccessible prompt causes an error before the answer prompt page <P1> [F]
+                    - Enable the flag
+                        - Sign in as a restricted user lacking access to a prompt marked as required
+                            - Attempt to open and run the dashboard
+                                - The server returns an error indicating the required prompt cannot be answered
+                                - The dashboard does not render
+                - Non-required inaccessible prompt is silently skipped <P1> [F]
+                    - Enable the flag
+                        - Sign in as a restricted user lacking access to a non-required prompt
+                            - Open the dashboard and answer only the accessible prompts
+                                - Run the dashboard
+                                    - The non-required inaccessible prompt is closed with its previous answer
+                                    - The dashboard renders successfully
+            - Legacy behavior (flag OFF): restricted user sees shifted answers <P2> [F]
+                - Disable the flag
+                    - Sign in as the same restricted user who lacks access to the second prompt
+                        - Run the same three-prompt dashboard
+                            - The second token resolves to the third prompt answer (positional shift)
+                            - The third token is empty (only two accessible prompts fill positions one and two)
+            - Note
+                - Inaccessible prompts are not shown on the answer prompt page <P1> [F]
+                    - Enable the flag
+                        - Sign in as a restricted user lacking access to the second of three prompts
+                            - Open the dashboard
+                                - The answer prompt page displays only the accessible prompts
+                                - The second prompt does not appear on the answer prompt page
+        - All the prompts have no Access
+            - Not able to see these prompt, but still used them .... quite trick
+                - For these user don't have use/browse ACL, these prompt can be still be executed!
+                - If I remove the executed, it will?
+    - Prompt Types [F]
+        - Note
+            - P1 part covered all the Prompt types
+            - I will choose some to verify
+        - Simple Prompt
+            - Object Prompt
+            - AE Prompt
+            - Value
+        - Prompt in Prompt
+            - Nested Prompt
+                - Filter in Filter
+            - Prompt In Prompt
+                - Object Prompt
+        - N status
+            - N in the 1st level prompt
+            - N in the 2nd level Prompt
+            - N not exist
+    - Reprompt, Cancel, and Apply Lifecycle [F]
+        - Reprompt re-executes with updated absolute index resolution <P1> [F]
+            - Enable the flag
+                - Run a dashboard with three prompts as a restricted user who lacks access to the second
+                    - Note that the second token is empty
+                        - Click the reprompt button to reopen the prompt dialog
+                            - Modify the answer to the accessible third prompt
+                                - Apply and re-run the dashboard
+                                    - The second token remains empty
+                                    - The third token shows the updated third prompt answer
+        - Cancel during reprompt reverts to the previous state <P1> [F]
+            - Enable the flag
+                - Run the dashboard and note all resolved token values
+                    - Click reprompt
+                        - Change an answer on the answer prompt page
+                            - Click cancel instead of applying
+                                - The dashboard retains the previously rendered results
+                                - The token values remain unchanged from before reprompt was clicked
+        - Apply after clearing an answer produces empty token for that prompt <P1> [F]
+            - Enable the flag
+                - Run the dashboard with a full-access user and note all token values
+                    - Click reprompt
+                        - Clear the answer for the second prompt
+                            - Apply and re-run
+                                - The second token is now empty because no answer was provided
+        - Reprompt during dashboard edit does not produce a blank page (regression — BCDA-9055) <P1> [F]
+            - Enable the flag
+                - Open a dashboard in edit mode
+                    - Click reprompt while the dashboard is in edit state
+                        - Apply updated answers
+                            - The dashboard renders the updated view without a blank page
+    - Note
+        - Out of Scope [F]
+            - Cache Key Correctness — Different Users Should Not Share Cached Results??? [F]
+                - Full-access user result is not served from a restricted user's cache <P1> [F]
+                    - Enable the flag
+                        - Sign in as a restricted user and run a dashboard with three prompts where the user lacks access to the second
+                            - Note the resolved values displayed on the dashboard
+                                - Sign out and sign in as a full-access user
+                                    - Run the same dashboard with the same answers
+                                        - The full-access user sees the correct second prompt answer, not an empty string
+                                        - The result was not incorrectly served from the restricted user cache
+                - Restricted user result is not served from a full-access user's cache <P1> [F]
+                    - Enable the flag
+                        - Sign in as a full-access user and run the dashboard
+                            - Note the resolved values
+                                - Sign out and sign in as a restricted user who lacks access to the second prompt
+                                    - Run the same dashboard
+                                        - The second prompt auto-text token is empty for the restricted user
+                                        - The restricted user does not see the full-access user's cached answer
+                - Cache invalidation required after toggling the flag <P1> [F]
+                    - Enable the flag
+                        - Run the dashboard as a restricted user and note the empty token values
+                            - Disable the flag without purging the cache
+                                - Re-run the dashboard as the restricted user
+                                    - The behavior should revert to legacy positional resolution after cache purge
+                                    - Note any stale-cache artifacts and confirm purge clears them
+                - Cache purge restores expected behavior after flag change <P1> [F]
+                    - Enable the flag and run the dashboard to populate the cache
+                        - Disable the flag
+                            - Purge the dashboard result cache from the administration console
+                                - Re-run the dashboard as the restricted user
+                                    - The dashboard now shows legacy positional behavior with no stale values
+- Xfunc
+    - Location of Macro
+        - Dashboard
+            - Load Page On Demand [F]
+                - Hidden Panel
+                - Hidden Pages
+            - Export Pipeline — PDF and Custom Filename
+                - Export File name with PromptN
+                    - Library Consumption
+                        - Follow the iServer logic
+                    - Dashboard Property
+                - PDF header + footer
+                    - Pre 25.12
+                    - After 25.12
+                - PDF export with prompt token in filename uses absolute index resolution <P1> [F]
+                    - Enable the flag
+                        - Open a dashboard that has a prompt auto-text token in its PDF export filename configuration
+                            - As a full-access user, export the dashboard to PDF
+                                - The generated PDF filename contains the resolved first prompt answer
+                - PDF export for restricted user uses empty string for inaccessible prompt in filename <P1> [F]
+                    - Enable the flag
+                        - Sign in as a restricted user lacking access to the second prompt
+                            - Export the same dashboard to PDF
+                                - The PDF filename contains empty string where the second prompt token appears
+                                - The export completes without error
+                - Custom export filename with prompt token resolves under absolute index mode <P1> [F]
+                    - Enable the flag
+                        - Configure a custom export filename that includes a prompt auto-text token
+                            - Export as a full-access user
+                                - The filename reflects the correct absolute prompt answer
+                - Limitation
+                    - In the File Name prompt, it will show the list following the client number, but in calculation it will follow the iSevrer logic.
+        - Document
+        - Subscription Pipeline — User Runtime and Prompt Access [F]
+            - Subscription email uses correct user runtime to evaluate prompt access (regression — BCDS-443) <P1> [F]
+                - Enable the flag
+                    - Create a subscription for a dashboard that contains a prompt auto-text token in the email subject
+                        - Set the subscription recipient as a restricted user lacking access to the second prompt
+                            - Trigger the subscription run
+                                - The email subject shows the correct resolved value for accessible tokens
+                                - The second prompt token is empty in the email subject (not the full-access user's value)
+            - Subscription with prompt token in email body resolves per absolute index <P1> [F]
+                - Enable the flag
+                    - Create a subscription with a prompt auto-text token in the email body content
+                        - Trigger the subscription for a restricted user
+                            - The email body correctly shows empty string for inaccessible prompt tokens
+                            - No server error is generated during the subscription run
+            - Multi-content subscription prompt macros resolve correctly (regression — BCDS-2098) <P1> [F]
+                - Enable the flag
+                    - Set up a multi-content subscription that references prompt answer macros
+                        - Trigger the subscription
+                            - Each content section resolves the prompt macros independently and correctly
+                            - No macro resolution failures occur
+            - Existing subscription behavior: restricted user can still see prompt answers in received email <P1> [F]
+                - Enable the flag
+                    - Create a subscription owned by a full-access user, delivering to a restricted user
+                        - The restricted user receives the subscription email
+                            - The email contains the prompt answer values as defined by the owner's access
+                            - This is existing accepted behavior and is not changed by this feature
+            - Note
+                - even the user has no ACL for the Prompt, it will get all the prompts!
+    - Contextual Link [F]
+        - Prompt to Prompt [F]
+            - Hidden to NonHidden
+            - Hidden to Hidden
+            - NonHidden to Hidden
+        - Selector to answer the prompt
+            - The hidden prompt
+                - Hiidden prompt will NOT be passed into it.
+    - Bypass Required Prompt - Zebra [F]
+        - Bypassing a required prompt with an empty answer does not cause a server error <P1> [F]
+            - Enable the flag
+                - Open a dashboard with a required prompt
+                    - Enable the bypass required prompt option on the answer prompt page
+                        - Leave the required prompt unanswered
+                            - Run the dashboard
+                                - The dashboard runs without a server error
+                                - The token for the bypassed required prompt resolves to empty string
+        - Bypass toggle inconsistency with minimum-value validation does not occur (regression — BCDA-9051) <P1> [F]
+            - Enable the flag
+                - Open a dashboard with a required prompt that has a minimum answer constraint
+                    - Enable the bypass required prompt toggle
+                        - Attempt to answer with a value below the minimum
+                            - Run the dashboard
+                                - The validation behavior is consistent: either the bypass suppresses all validation or validation applies uniformly
+        - Cancel after apply with empty answer does not cause a validation error (regression — BCDA-9056) <P1> [F]
+            - Enable the flag
+                - Answer all prompts and apply
+                    - Click reprompt and apply an empty answer for one prompt
+                        - Click reprompt again and cancel
+                            - The dashboard renders without a validation error
+        - Bypass required prompt with empty answer during import does not cause error (regression — BCDA-9126) <P2> [F]
+            - Enable the flag
+                - Set up a dashboard import that includes a required prompt
+                    - Enable the bypass required prompt toggle
+                        - Submit the import with an empty answer for the required prompt
+                            - The import completes without a server error
+                            - The required prompt token resolves to empty string in the imported dashboard
+    - Prompt Save Options [F]
+        - Save-as-Static and Reset (regression — BCFR-4580) [F]
+            - Save-as-static with valid prompt answers does not cause a server error on reset or edit <P1> [F]
+                - Enable the flag
+                    - Answer all prompts on the dashboard
+                        - Save the dashboard as static
+                            - Reset the static dashboard to its original state
+                                - No server error is returned during the reset operation
+            - Editing a static-saved dashboard does not produce an error related to invalid prompt answers <P1> [F]
+                - Enable the flag
+                    - Save the dashboard as static with a prompt that has an unusual answer value
+                        - Open the static dashboard in edit mode
+                            - The dashboard opens in edit mode without error
+- Compatibility
+    - Workstation
+        - Old WS + New LIbrary
+        - New WS.+ Old Library
+- Security
+    - N/A
+- i18n
+    - N/A
+- Accessibility
+    - N/A
+- Performance / Resilience
+    - N/A
+- Platform
+    - Note
+        - Not related to OS/Browser types
+    - Web [F]
+        - Library
+        - BI Web
+    - Workstation
+        - New Editor
+        - Old Editor
+    - Mobile
+        - iOS
+            - Mobile Execution
+                - Mobile dashboard execution respects absolute index resolution <P1> [F]
+                    - Enable the flag
+                        - Open the mobile application and sign in as a full-access user
+                            - Open a dashboard with multiple prompts
+                                - Answer all prompts and run the dashboard
+                                    - Each prompt auto-text token in the dashboard displays the correct absolute prompt answer
+                - Mobile dashboard for restricted user shows empty token for inaccessible prompt <P1> [F]
+                    - Enable the flag
+                        - Sign in on mobile as a restricted user lacking access to the second prompt
+                            - Open and run the dashboard
+                                - The second prompt token is empty
+                                - All other tokens display correctly
+                - Mobile reprompt with flag enabled resolves correctly after answer update <P1> [F]
+                    - Enable the flag
+                        - Run the dashboard on mobile
+                            - Use the reprompt action on mobile to update an answer
+                                - The updated answer is reflected in the corresponding prompt token
+                                - Tokens for inaccessible prompts remain empty
+            - [BCFR-4803] [iOS Specific]The user is able to see all the prompt answer even it has no use/browe ACL for that prompt. - Strategy Jira
+        - Android

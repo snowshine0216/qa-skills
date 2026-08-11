@@ -1,0 +1,251 @@
+{
+  "article": {
+    "available_at": "2026-08-03T14:18:44.711Z",
+    "body_path": "sources/cqt-feature-qa/pages/6480166913/versions/13/page.md",
+    "body_preview": "| | BCVE-5671 |\n| --- | --- |\n| Release | 26.08 |\n| QA Owner | Peipei (Emma) Chen |\n| SE Design / SE owner | — Junjuan Qian |\n| UX Design | Figma — Google Sheets Export / Subscribe |\n\n# QA Plan\n\n- 📎 [26.08 QA plan for BCVE-5671 GoogleDriveFolder_Final.xmind](attachments/26.08 QA plan for BCVE-5671 GoogleDriveFolder_Final.xmind)\n- P1 cases are covered by the Product team, P2/P3 cases are covered by QA team.\n\n# QA Summary\n\n## Code Changes\n\n- **Problem:** Users had no way to choose a destination Google Drive folder when exporting Library reports or dashboards to Google Sheets; exports always went to a server-hardcoded root folder.\n- **Core change:** Introduced a folder-selection UI and supporting backend infrastructure so users can export to a configurable or on-demand Google Drive folder of their choice.\n- Client (Web Client): Added GoogleSheetsFolderSelect and sub-components (DefaultFolderDetails, SelectFolderDetails, MyDriveRootDetails, FolderPathDisplay, InlineErrorBanner, ActionButton) providing dropdown-based folder selection with Google Picker integration and responsive breadcrumb display.\n- Server / iServer: Added per-user default folder persistence and Google Drive API integration to resolve full folder paths from folder IDs.\n- REST API: Added GET /api/exports/googleSheets/defaultFolder and PUT /api/exports/googleSheets/defaultFolder endpoints to fetch and store the authenticated user's default export folder.\n\n## E2E: End to End & FUN: Functionality\n\n**Pass.** Validated E2E workflows and functionality in Library web.\n\nKey E2E workflow:\n\n- Setup IAM in workstation for google export with valid API key.\n- From Library, open the export dialog for a report or dashboard in Library, open the export dialog for export to google sheet, authenticate a Google account\n- Select the \"Default folder\" option and verify the export lands in the administrator-configured server default folder.\n- Select \"My Drive (root)\" and verify the export goes to the root of the user's My Driv",
+    "compatibility_tags": [
+      "plane:api",
+      "plane:client",
+      "plane:integration",
+      "plane:server",
+      "surface:android",
+      "surface:bi-web",
+      "surface:ios",
+      "surface:library-web",
+      "surface:workstation-native",
+      "backend:intelligence-server",
+      "backend:library-server",
+      "object:dashboard",
+      "object:export",
+      "object:report",
+      "quality:accessibility",
+      "quality:compatibility",
+      "quality:e2e",
+      "quality:performance",
+      "quality:security",
+      "quality:stability",
+      "quality:upgrade",
+      "artifact:confluence-page",
+      "artifact:qa-plan",
+      "artifact:xmind",
+      "artifact:xmindmark"
+    ],
+    "facets": {
+      "backend_components": [
+        "intelligence-server",
+        "library-server"
+      ],
+      "client_surfaces": [
+        "android",
+        "bi-web",
+        "ios",
+        "library-web",
+        "workstation-native"
+      ],
+      "execution_planes": [
+        "api",
+        "client",
+        "integration",
+        "server"
+      ],
+      "product_objects": [
+        "dashboard",
+        "export",
+        "report"
+      ],
+      "quality_dimensions": [
+        "accessibility",
+        "compatibility",
+        "e2e",
+        "performance",
+        "security",
+        "stability",
+        "upgrade"
+      ],
+      "source_artifact_kinds": [
+        "confluence-page",
+        "qa-plan",
+        "xmind",
+        "xmindmark"
+      ]
+    },
+    "slug": "bcve-5671-export-content-report-dashboard-from-library-to-google-sheets-v2-to-the-google-drive-folder-of-choice",
+    "status": "staging",
+    "title": "BCVE-5671: Export Content (Report/Dashboard) from Library to Google Sheets (V2) to the Google Drive folder of choice",
+    "type": "domain"
+  },
+  "classification": {
+    "class": "feature-qa-plan",
+    "evidence": [
+      "attachment:xmind-usable"
+    ]
+  },
+  "disposition": {
+    "kind": "new",
+    "reason": "no live lineage, facet, or content match"
+  },
+  "facet_evidence": [
+    {
+      "end": 17,
+      "field": "product_objects",
+      "start": 11,
+      "text": "Export",
+      "value": "export"
+    },
+    {
+      "end": 33,
+      "field": "product_objects",
+      "start": 27,
+      "text": "Report",
+      "value": "report"
+    },
+    {
+      "end": 43,
+      "field": "product_objects",
+      "start": 34,
+      "text": "Dashboard",
+      "value": "dashboard"
+    },
+    {
+      "end": 99,
+      "field": "execution_planes",
+      "start": 87,
+      "text": "Google Drive",
+      "value": "integration"
+    },
+    {
+      "end": 1247,
+      "field": "backend_components",
+      "start": 1240,
+      "text": "iServer",
+      "value": "intelligence-server"
+    },
+    {
+      "end": 1247,
+      "field": "execution_planes",
+      "start": 1240,
+      "text": "iServer",
+      "value": "server"
+    },
+    {
+      "end": 1380,
+      "field": "execution_planes",
+      "start": 1372,
+      "text": "REST API",
+      "value": "api"
+    },
+    {
+      "end": 1564,
+      "field": "quality_dimensions",
+      "start": 1561,
+      "text": "E2E",
+      "value": "e2e"
+    },
+    {
+      "end": 1665,
+      "field": "client_surfaces",
+      "start": 1654,
+      "text": "Library web",
+      "value": "library-web"
+    },
+    {
+      "end": 1665,
+      "field": "execution_planes",
+      "start": 1654,
+      "text": "Library web",
+      "value": "client"
+    },
+    {
+      "end": 1713,
+      "field": "client_surfaces",
+      "start": 1702,
+      "text": "workstation",
+      "value": "workstation-native"
+    },
+    {
+      "end": 2938,
+      "field": "backend_components",
+      "start": 2924,
+      "text": "Library server",
+      "value": "library-server"
+    },
+    {
+      "end": 2946,
+      "field": "client_surfaces",
+      "start": 2943,
+      "text": "iOS",
+      "value": "ios"
+    },
+    {
+      "end": 2966,
+      "field": "client_surfaces",
+      "start": 2959,
+      "text": "Android",
+      "value": "android"
+    },
+    {
+      "end": 3080,
+      "field": "client_surfaces",
+      "start": 3074,
+      "text": "BI Web",
+      "value": "bi-web"
+    },
+    {
+      "end": 3484,
+      "field": "quality_dimensions",
+      "start": 3471,
+      "text": "Accessibility",
+      "value": "accessibility"
+    },
+    {
+      "end": 3629,
+      "field": "quality_dimensions",
+      "start": 3621,
+      "text": "Security",
+      "value": "security"
+    },
+    {
+      "end": 3982,
+      "field": "quality_dimensions",
+      "start": 3971,
+      "text": "Performance",
+      "value": "performance"
+    },
+    {
+      "end": 4088,
+      "field": "quality_dimensions",
+      "start": 4079,
+      "text": "Stability",
+      "value": "stability"
+    },
+    {
+      "end": 4299,
+      "field": "quality_dimensions",
+      "start": 4292,
+      "text": "Upgrade",
+      "value": "upgrade"
+    },
+    {
+      "end": 4317,
+      "field": "quality_dimensions",
+      "start": 4304,
+      "text": "Compatibility",
+      "value": "compatibility"
+    }
+  ],
+  "knowledge_disposition": "staged",
+  "proposal_digest": "sha256:edff452af098273b89823d855b1dac2837ae7410a645271629f9fdd9d66f10e3",
+  "proposal_id": "proposal:edff452af098273b89823d855b1dac2837ae7410a645271629f9fdd9d66f10e3",
+  "schema_version": 1,
+  "semantic_digest": "sha256:151b24a2d63c020d74a5f7c8d973f4062c9e750c0cd533a47eecf567b496ce37",
+  "source": {
+    "artifact_id": "cqt-feature-qa:page:6480166913@v13",
+    "body_path": "sources/cqt-feature-qa/pages/6480166913/versions/13/page.md",
+    "body_sha256": "4e9119d6771aa2148810833322862c01862b6d8feb1a018d4ad8b22ba0d6da9f",
+    "page_id": "6480166913",
+    "title": "BCVE-5671: Export Content (Report/Dashboard) from Library to Google Sheets (V2) to the Google Drive folder of choice",
+    "version": 13
+  },
+  "source_snapshot": "sha256:9afa3c0dbf96f1da4f0894c76cebe711749d69a1d21482de0cd628470b66cf8f",
+  "unmapped_mentions": []
+}
