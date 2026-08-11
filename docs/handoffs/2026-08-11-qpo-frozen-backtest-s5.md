@@ -76,6 +76,21 @@ attempt, or accept a no-design canary.
 
 ## Stage status
 
+- Plan: `docs/superpowers/plans/2026-08-11-qpo-unified-bcve-canary-reset.md`
+- Just closed: **Stage 1 — Canonical evidence contract and production code**
+  (PR [#699](https://github.com/xuyin_mstr/qa-skills/pull/699), squashed into
+  `codex/qpo-unified-backtest-s5` as
+  `a6541d4fdfac3ca10a740b8e5465aa0596bad6ba`).
+- Next: **Stage 2 — Capture, publish, and approve the unified corpus**
+  - Milestone: "One freshly captured BCVE-6124/canonical package is committed
+    under `golden-backtest-v2`, has exact canonical role receipts, passes
+    portable lock and clean-checkout verification with zero live retrieval, and
+    is bound by a new human `INPUT-LOCK-APPROVAL`."
+- Remaining after that: **Stage 3 — One public-CLI canary and Golden quality
+  check**.
+- Integration branch: `codex/qpo-unified-backtest-s5` (worktree kept at
+  `/Users/xuyin/.codex/worktrees/cb9c/qa-skills`).
+
 ### Unified-reset checkpoint — 2026-08-11 evening
 
 - Recovery PR #698 is merged into `main`; the reset continues on branch
@@ -201,6 +216,13 @@ attempt, or accept a no-design canary.
 
 ## Branch + PR
 
+- Current branch: `codex/qpo-unified-backtest-s5`.
+- Stage 1 PR [#699](https://github.com/xuyin_mstr/qa-skills/pull/699):
+  squash-merged as `a6541d4fdfac3ca10a740b8e5465aa0596bad6ba`.
+- Next stage branch: `codex/qpo-unified-backtest-s5-s2` (not created yet).
+
+Historical branches and PRs:
+
 - Branch: `codex/golden-backtest-handoff`.
 - PR [#695](https://github.com/xuyin_mstr/qa-skills/pull/695): merged.
 - Final integration PR [#696](https://github.com/xuyin_mstr/qa-skills/pull/696):
@@ -216,6 +238,10 @@ attempt, or accept a no-design canary.
 ## Environment & paths
 
 - Main worktree: `/Users/xuyin/Documents/Repository/qa-skills`.
+- Current integration worktree:
+  `/Users/xuyin/.codex/worktrees/cb9c/qa-skills`.
+- Required v2 production output root:
+  `/Users/xuyin/Documents/Repository/qa-skills/output/plan-quality/golden-backtest-v2/`.
 - Managed task worktree:
   `/Users/xuyin/.codex/worktrees/b1af/qa-skills`.
 - Required production output root:
@@ -252,6 +278,16 @@ cannot be restored. A new evidence capture and a new input approval are required
 
 ## Done (with evidence)
 
+- [x] Closed unified-reset Stage 1 in PR #699 and squash-merged it into the
+  integration branch as `a6541d4fdfac3ca10a740b8e5465aa0596bad6ba`.
+- [x] Verified the final Stage 1 focused set: 13 files and 215 tests passed.
+- [x] Reverified the immutable v1 corpus: 2,168 files, 18 manifests, tree digest
+  `634859814abf054ef094785e9d22fc6e887b9eb4fbbbdeebb99242a9da6ca284`,
+  `FROZEN_CORPUS_VALID`.
+- [x] Passed both pre-push gates: 135 files and 2,489 tests on the integration
+  branch publication and again on the Stage 1 branch publication.
+- [x] Recorded the user-approved Stage 1 A5 clean-`HEAD` dashboard baseline and
+  fixed every blocking pre-landing/adversarial finding before merge.
 - [x] Restored the tracked branch worktree from
   `codex/golden-backtest-handoff-s5`.
 - [x] Confirmed the deletion source and timestamp from the Codex Desktop log.
@@ -435,11 +471,15 @@ BCVE-6124 evidence package passes the final pre-canary evidence-code test.
 - [x] Recapture, publish, and review the complete frozen corpus.
 - [x] Commit the candidate and pass exact-commit clean-checkout replay.
 - [x] Obtain the replacement `INPUT-LOCK-APPROVAL`.
-- [ ] In a fresh worktree, replace the two-lane evidence contract with one
+- [x] In a fresh worktree, replace the two-lane evidence contract with one
   unified BCVE-6124 lane containing Design Doc, Figma, cutoff-valid Jira, XF,
   and wiki evidence.
-- [ ] Manually validate the unified package, then make the evidence-code fix the
+- [x] Manually validate the unified package, then make the evidence-code fix the
   final pre-canary tested stage.
+- [ ] Obtain a new user-signed canonical recapture authorization bound to the
+  v2 request digest before any live provider call.
+- [ ] Capture, publish, commit, clean-checkout verify, and obtain a new v2
+  `INPUT-LOCK-APPROVAL` for the single canonical package.
 - [ ] Relaunch one fresh BCVE-6124 CLI canary; require exact/scoped terminal
   validation plus Golden output-quality comparison before
   `CANARY-ACCEPTANCE`.
@@ -484,6 +524,14 @@ operator precautions, but correctness must not depend on them.
 
 ## Deviations from the approved 2026-08-08 plan
 
+- The approved 2026-08-11 reset plan supersedes the historical two-lane plan.
+  Stage 1 A5 was explicitly amended to accept the documented clean-`HEAD`
+  dashboard baseline; focused Stage 1 failures, immutable-v1 drift, isolation,
+  Bats, cleanup, and diff failures remained blocking.
+- Pre-landing review added fail-closed schema-version and required-Figma checks;
+  adversarial review added manifest-only disposition and staging-design-policy
+  checks. These stayed within the Stage 1 milestone and were merged only after
+  their regression tests and reviewer rechecks passed.
 - The original plan deliberately kept raw evidence under
   `output/plan-quality/golden-backtest-v1/frozen-inputs/` and committed only a
   compact lock. That decision is superseded: the complete frozen corpus must be
@@ -528,15 +576,20 @@ provider latency and the number of QPO review/refactor rounds dominate them.
 
 ## Awaiting human confirmation
 
-- No confirmation is needed to stop and ship the current recovery branch.
-- The reset worktree must produce a new reviewable unified input lock before a
-  measured canary starts.
+- A user-signed canonical recapture authorization must bind
+  `golden-backtest-v2 / BCVE-6124 / canonical`, all eleven ordered capture
+  families, and the generated capture-request digest before Stage 2 performs
+  any live retrieval. No v1 authorization or receipt is reusable.
+- After Stage 2 commits and clean-checkout verifies the corpus, a new
+  commit-and-tree-bound `INPUT-LOCK-APPROVAL` is required before Stage 3.
 - `CANARY-ACCEPTANCE` is mandatory before any second feature or additional
   trial.
 
 ## Next command to run
 
-After this recovery branch lands in `main`, create a new worktree from the
-landed commit and begin with the manual unified-package proof. Do not run
-`resume` against the abandoned attempt and do not reuse either old lane as the
-new canonical package.
+Create the Stage 2 branch, generate/review the canonical capture request, and
+stop for the exact recapture authorization before invoking `prepare`:
+
+```bash
+git switch -c codex/qpo-unified-backtest-s5-s2
+```
