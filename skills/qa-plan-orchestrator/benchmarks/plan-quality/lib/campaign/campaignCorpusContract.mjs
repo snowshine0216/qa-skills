@@ -2,9 +2,14 @@ import { dirname, join } from 'node:path'
 
 const fail = message => { throw new Error(`CAMPAIGN_CORPUS_PUBLICATION: ${message}`) }
 const families = Object.freeze(['jira', 'github', 'confluence', 'figma', 'wiki_knowledge', 'capability', 'knowledge_pack', 'deep_research', 'supplemental_research', 'xf_knowledge'])
+const object = value => value && typeof value === 'object' && !Array.isArray(value)
 
 const featureDecision = ({ campaign, caseId }) => {
-  try { return JSON.parse(campaign.captureContracts?.[caseId]?.research_selector_input?.raw_decision)?.entry ?? {} } catch { return {} }
+  let decision
+  try { decision = JSON.parse(campaign.captureContracts?.[caseId]?.research_selector_input?.raw_decision) } catch { fail(`pinned feature decision is invalid for ${caseId}`) }
+  const applicability = decision?.entry?.capability_applicability
+  if (decision?.schema_version !== 1 || decision?.feature_key !== caseId || !object(decision?.entry) || !['required', 'not-applicable'].includes(applicability)) fail(`pinned feature decision is invalid for ${caseId}`)
+  return decision.entry
 }
 
 const expectedStatus = ({ campaign, caseId, lane, family }) => {

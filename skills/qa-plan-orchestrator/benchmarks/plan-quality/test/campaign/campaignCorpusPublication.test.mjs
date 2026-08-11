@@ -88,6 +88,33 @@ describe('campaign corpus publication', () => {
     expect(value.received).toHaveLength(0)
   })
 
+  it('rejects a malformed pinned feature decision instead of weakening capability parity', async () => {
+    const value = await fixture()
+    for (const caseId of campaign.cases) for (const lane of campaign.lanes) {
+      const families = value.stagingLock.cases[caseId].lanes[lane].families
+      for (const family of ['knowledge_pack', 'deep_research', 'supplemental_research']) families[family] = { status: 'not_applicable', files: [] }
+      if (caseId === 'BCVE-6124') families.capability = { status: 'not_applicable', files: [] }
+    }
+    const captureContracts = Object.fromEntries(campaign.cases.map(caseId => [caseId, {
+      research_selector_input: {
+        raw_decision: caseId === 'BCVE-6124'
+          ? '{malformed'
+          : JSON.stringify({ schema_version: 1, feature_key: caseId, entry: { capability_applicability: 'required' } }),
+        task: {},
+      },
+    }]))
+    await expect(publishCampaignFrozenCorpus({
+      fs,
+      hashBytes: sha,
+      repositoryRoot: value.repositoryRoot,
+      campaign: { ...campaign, captureContracts },
+      stagingRoot: value.stagingRoot,
+      stagingLock: value.stagingLock,
+      portableCorpus: value.portableCorpus,
+    })).rejects.toThrow(/feature decision/i)
+    expect(value.received).toHaveLength(0)
+  })
+
   it('rejects provider response artifacts and secret-bearing projections before publication', async () => {
     const value = await fixture(); const lane = value.stagingLock.cases['BCVE-6124'].lanes.cutoff_clean
     const forbidden = await put(join(value.stagingRoot, 'frozen-inputs', 'BCVE-6124', 'cutoff_clean', 'figma.provider-response.json'), json({ token: 'nope' }))
