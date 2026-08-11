@@ -32,6 +32,13 @@ Phase 7 knowledge work, and zero live retrieval.
 
 - Branch: `codex/golden-backtest-handoff`.
 - PR [#695](https://github.com/xuyin_mstr/qa-skills/pull/695): merged.
+- Final integration PR [#696](https://github.com/xuyin_mstr/qa-skills/pull/696):
+  merged into `main` as
+  `ee6ba05cf4a7c3a2c2fe6170b4d01d6c48959948`.
+- Approval ancestry anchor:
+  `bd63bc2501e4d9078f1d464345d9ca61df1b5c69` records approved input commit
+  `3d17447a7f0ebe684d6d074abc507dbf24cb8185` as a parent without changing the
+  reviewed tree.
 - Next Stage 5 branch: create `codex/golden-backtest-handoff-s5` fresh from the
   integration branch before starting the canary.
 
@@ -108,6 +115,9 @@ cannot be restored. A new evidence capture and a new input approval are required
 - [x] Re-ran the Stage 4 gate after approval: `INPUTS_VALID`, no `trials/`, and
   diff hygiene all exited 0; PR #695 merged into the integration branch as
   `ae901151a9a0c8deff3279a8ccc2a57a58ea7a42`.
+- [x] Merged integration PR #696 into `main` with a merge commit. The follow-up
+  ancestry anchor keeps the exact approved input commit reachable without
+  changing lock or corpus bytes.
 
 ## Non-negotiable storage contract — user decision 2026-08-11
 
