@@ -143,34 +143,38 @@ describe('root and skill-local Vitest alignment', () => {
     expect(excludeBlock).toMatch(/['"]output\/\*\*['"]/)
   })
 
-  // Retargeted from the Vitest 3 per-pool thread cap to Vitest 4's `maxWorkers`
-  // (#374 Task 2). The assertion is unchanged in strength and intent — all
-  // three configs must declare the SAME worker cap, and non-vacuously — but
-  // the key it reads had to move with the pool migration: the old cap only
-  // ever existed inside `poolOptions`, which the sibling policy tests below
-  // now forbid, so a probe for it could not be satisfied and asserted
-  // non-null at the same time. Widened to include qa-plan-gap-miner (#374
-  // Task 2 follow-up): it also spawns subprocess-heavy tests and was the one
-  // config left uncapped, with no guard noticing.
-  it('root, orchestrator, and gap-miner configs cap workers identically', () => {
+  it('root retires the signed historical stage-promotion adapter but retains its StageTrust successor', () => {
+    const rootConfig = readText(join(REPO_ROOT, 'vitest.config.js'))
+    const excludeBlock = rootConfig.match(/exclude:\s*\[([\s\S]*?)\]/)?.[1] ?? ''
+    const excludeEntries = [...excludeBlock.matchAll(/^\s*['"]([^'"]+)['"],?$/gm)].map((entry) => entry[1])
+
+    expect(excludeEntries).toContain('skills/customer-defect-triage/scripts/test/stage-promotion.test.mjs')
+    expect(excludeEntries).not.toContain('skills/customer-defect-triage/scripts/test/stageTrust/**')
+    expect(rootConfig).toMatch(/StageTrust/)
+  })
+
+  // The root config collects the aggregate default suite, so it needs a lower
+  // cap than standalone skill runs to avoid concurrent subprocess contention.
+  it('root uses a reduced worker cap while standalone skills retain their local caps', () => {
     const maxWorkersOf = (src) => src.match(/\bmaxWorkers:\s*(\d+)/)?.[1] ?? null
     const rootCap = maxWorkersOf(readText(join(REPO_ROOT, 'vitest.config.js')))
     const skillCap = maxWorkersOf(readText(join(SKILL_ROOT, 'vitest.config.js')))
     const gapMinerCap = maxWorkersOf(
       readText(join(REPO_ROOT, 'skills', 'qa-plan-gap-miner', 'vitest.config.js'))
     )
-    expect(skillCap).toBe(rootCap)
-    expect(gapMinerCap).toBe(rootCap)
-    expect(rootCap).not.toBeNull()
+    expect(rootCap).toBe('4')
+    expect(skillCap).toBe('6')
+    expect(gapMinerCap).toBe('6')
   })
 
   it('root and orchestrator configs declare Vitest 4 maxWorkers, not legacy pool options', () => {
     const rootConfig = readText(join(REPO_ROOT, 'vitest.config.js'))
     const orchestratorConfig = readText(join(SKILL_ROOT, 'vitest.config.js'))
-    const expectedPolicy = { maxWorkers: 6, hasPoolOptions: false, ignoresUnhandledErrors: false }
+    const rootPolicy = { maxWorkers: 4, hasPoolOptions: false, ignoresUnhandledErrors: false }
+    const standalonePolicy = { maxWorkers: 6, hasPoolOptions: false, ignoresUnhandledErrors: false }
 
-    expect(readVitestPolicy(rootConfig)).toEqual(expectedPolicy)
-    expect(readVitestPolicy(orchestratorConfig)).toEqual(expectedPolicy)
+    expect(readVitestPolicy(rootConfig)).toEqual(rootPolicy)
+    expect(readVitestPolicy(orchestratorConfig)).toEqual(standalonePolicy)
   })
 
   it('neither config declares poolOptions or dangerouslyIgnoreUnhandledErrors', () => {
