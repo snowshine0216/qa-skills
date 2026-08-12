@@ -174,6 +174,8 @@ export const createStageTrustFs = (repositoryRoot = process.cwd(), { afterReadNo
   commitMessage: async (commit) => runTrustedGit(repositoryRoot, ["log", "-1", "--format=%B", commit]),
   changedPaths: async (commit) => runTrustedGit(repositoryRoot,
     ["diff-tree", "--no-commit-id", "--name-only", "-r", `${commit}^`, commit]).split("\n").filter(Boolean),
+  changedPathsRange: async (baseline, successor) => runTrustedGit(repositoryRoot,
+    ["diff", "--name-only", baseline, successor]).split("\n").filter(Boolean),
   entryAtCommit: async (commit, path) => {
     const match = /^(\d+) (\w+) ([a-f0-9]{40})\t/.exec(runTrustedGit(repositoryRoot, ["ls-tree", commit, "--", path]));
     return match ? { mode: match[1], type: match[2], oid: match[3] } : null;

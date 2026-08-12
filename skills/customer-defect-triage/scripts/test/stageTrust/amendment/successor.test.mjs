@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { AMENDMENT_FILES, reviewSuccessorAmendment, validateSuccessorAmendment, validateSuccessorRepositoryAuthority, verifySuccessorAmendment } from "../../../lib/stageTrust/amendment/successor.mjs";
+import { AMENDMENT_FILES, captureSuccessorAmendment, reviewSuccessorAmendment, validateSuccessorAmendment, validateSuccessorRepositoryAuthority, verifySuccessorAmendment } from "../../../lib/stageTrust/amendment/successor.mjs";
 import { sha256 } from "../../../lib/sha256.mjs";
 
 it("requires an append-only v2 package chained to the immutable v1 seal", async () => {
@@ -30,13 +30,13 @@ const amendmentPackage = (schemas = {}) => {
   return files;
 };
 
-it("checks v2 repository lineage, changed paths, and both protected blob maps", async () => {
+it("checks v2 repository ancestry, reviewed-range paths, and protected blob maps", async () => {
   const files = amendmentPackage();
   const entryAtCommit = async () => ({ oid: "a".repeat(40), mode: "100644", type: "blob" });
   const deps = { commitTree: async (commit) => commit === "b".repeat(40) ? "c".repeat(40) : "e".repeat(40),
-    commitParent: async () => "b".repeat(40), isFirstParentAncestor: async () => true, changedPaths: async () => ["x.mjs"], entryAtCommit };
+    isFirstParentAncestor: async () => true, changedPathsRange: async () => ["x.mjs"], entryAtCommit };
   await expect(validateSuccessorRepositoryAuthority({ files, priorSealSha256: "f".repeat(64), currentHead: "d".repeat(40) }, deps)).resolves.toMatchObject({ successor: { commit: "d".repeat(40) } });
-  await expect(validateSuccessorRepositoryAuthority({ files, priorSealSha256: "f".repeat(64), currentHead: "d".repeat(40) }, { ...deps, commitParent: async () => "0".repeat(40) })).rejects.toThrow("AMENDMENT_V2_INVALID");
+  await expect(validateSuccessorRepositoryAuthority({ files, priorSealSha256: "f".repeat(64), currentHead: "d".repeat(40) }, { ...deps, isFirstParentAncestor: async () => false })).rejects.toThrow("AMENDMENT_V2_INVALID");
 });
 
 it("rejects every wrong final v2 schema version", () => {
@@ -50,8 +50,45 @@ it("rejects review-time repository drift before writing approval or seal", async
   await expect(reviewSuccessorAmendment({ priorSealSha256: "f".repeat(64), currentHead: "d".repeat(40), approvedBy: "xuyin" }, {
     readFiles: async () => Object.fromEntries(AMENDMENT_FILES.slice(0, 4).map((name) => [name, files[name]])),
     commitTree: async (commit) => commit === "b".repeat(40) ? "c".repeat(40) : "e".repeat(40), commitParent: async () => "b".repeat(40),
-    isFirstParentAncestor: async () => true, changedPaths: async () => ["drift.mjs"], entryAtCommit,
+    isFirstParentAncestor: async () => true, changedPathsRange: async () => ["drift.mjs"], entryAtCommit,
     writePackage: async () => { writes += 1; },
   })).rejects.toThrow("AMENDMENT_V2_INVALID");
   expect(writes).toBe(0);
+});
+
+it("captures every reviewed range path and records an explicit absent baseline leaf", async () => {
+  const written = [];
+  await captureSuccessorAmendment({ baselineCommit: "b".repeat(40), successorCommit: "d".repeat(40), priorSealSha256: "f".repeat(64) }, {
+    changedPaths: async () => ["last-commit-only.mjs"],
+    changedPathsRange: async () => ["added.mjs", "retained.mjs"],
+    commitTree: async (commit) => commit === "b".repeat(40) ? "c".repeat(40) : "e".repeat(40),
+    entryAtCommit: async (commit, path) => commit === "b".repeat(40) && path === "added.mjs"
+      ? null : { oid: "a".repeat(40), mode: "100644", type: "blob" },
+    stage2Contract: {},
+    writePackage: async (documents) => written.push(documents),
+  });
+  expect(written[0]["contract.json"].changedPaths).toEqual(["added.mjs", "retained.mjs"]);
+  expect(written[0]["baseline.json"].protectedBlobs["added.mjs"]).toEqual({ absent: true });
+});
+
+it("rejects protected-byte drift at the current descendant head", async () => {
+  const files = amendmentPackage();
+  const deps = {
+    commitTree: async (commit) => commit === "b".repeat(40) ? "c".repeat(40) : "e".repeat(40),
+    isFirstParentAncestor: async () => true,
+    changedPathsRange: async () => ["x.mjs"],
+    entryAtCommit: async (commit) => commit === "9".repeat(40)
+      ? { oid: "9".repeat(40), mode: "100644", type: "blob" }
+      : { oid: "a".repeat(40), mode: "100644", type: "blob" },
+  };
+  await expect(validateSuccessorRepositoryAuthority({ files, priorSealSha256: "f".repeat(64), currentHead: "9".repeat(40) }, deps))
+    .rejects.toThrow("AMENDMENT_V2_INVALID");
+});
+
+it("requires xuyin to approve the v2 amendment before its seal is written", () => {
+  const files = amendmentPackage();
+  const approval = { ...JSON.parse(files["approval.json"]), approvedBy: "fixture-reviewer" };
+  files["approval.json"] = JSON.stringify(approval);
+  files["seal.json"] = JSON.stringify({ ...JSON.parse(files["seal.json"]), approvalSha256: sha256(files["approval.json"]) });
+  expect(() => validateSuccessorAmendment({ files, priorSealSha256: "f".repeat(64) })).toThrow("AMENDMENT_V2_INVALID");
 });
