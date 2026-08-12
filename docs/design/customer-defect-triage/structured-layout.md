@@ -1,6 +1,6 @@
 # Customer Defect Triage Structured Layout
 
-**Status:** Approved target on 2026-08-12 and amended after exact-OID review. Task 2.6 implements the successor-trust slice and its canonical-root runtime binding; the remaining migration follows through a separately sealed transition. The current focused trust state is 85 passing tests.
+**Status:** Approved target on 2026-08-12 and amended after exact-OID review. Task 2.6 implements the successor-trust slice and its canonical-root runtime binding; the remaining migration follows through a separately sealed transition. The current focused trust state is 87 passing tests.
 
 Read this document before adding or moving customer-defect-triage code, tests, fixtures, or durable artifacts.
 
@@ -88,7 +88,7 @@ scripts/test/stageTrust/
 
 `stage-trust.mjs` remains a thin literal-path launcher. `rollout.mjs` composes the stage-specific validators; Stage 4, Stage 6, and Stage 7 logic lives in its named leaves. `authority.mjs` owns the fixed privileged-verifier protocol; filesystem validation remains in `fs.mjs`. The readable `publisher.py` leaf owns descriptor-relative, no-follow package publication. `fs.mjs` reads it through a pinned descriptor and compares those bytes with trusted Git at the already validated selected commit OID immediately before execution; it is protected and reviewed like every other executing successor file.
 
-The protected surface is the complete 28-path map above, not a changed-path count. Exact candidate `aa3fcac62f615376f32855391ac3b79b50a7275a` is a direct child of relocation baseline `a6bd5b384612764636a973c64f3ed6ed453068e3`; its closed implementation delta has exactly fourteen paths while its successor record binds all 28 paths, modes, and blobs. Runtime filesystem resolution for customer-defect-triage accepts only `/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage`; it rejects every other root before a write.
+The protected surface is the complete 28-path map above, not a changed-path count. Exact candidate `4c1182fbbccf969bf630468f4657c44c60dfd018` is a direct child of relocation baseline `a6bd5b384612764636a973c64f3ed6ed453068e3`; its closed implementation delta has exactly fourteen paths while its successor record binds all 28 paths, modes, and blobs. Runtime filesystem resolution for customer-defect-triage accepts only `/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage`; it rejects every other root before a write.
 
 ## Migration sequence
 
@@ -126,6 +126,8 @@ skills/customer-defect-triage/benchmarks/<benchmark>/campaigns/<campaign>/
 Existing sealed gate roots retain their literal paths until the transition that replaces their hashes and consumers is independently approved. Tests use temporary directories or an injected fixture root.
 
 The relocated Stage 1 evidence is accepted only after read-only validation at the canonical root: commit `a6bd5b384612764636a973c64f3ed6ed453068e3`; `migration-manifest.sha256` digest `fc1789f767023f54027cca1e56f54bf8aea46009fafba076d38b125bd74c8c4e`; exactly 140 manifest entries and matching files; promotion closure SHA-256 `c789aa53f72e1983a2493c4de4ec5f4ce6846a996e4afe4ee9d5b0f05a60eb84`; and promotion seal SHA-256 `8e76f4cde18ed8d7a41fa83d23182c2e4e113d9f5b98498722b2849bc6da0f9a`. No canonical gate output may be written before the exact successor OID passes both required reviews.
+
+The migration manifest freezes the pre-Stage-2 namespace. Its 140 listed files remain exact and every unlisted file remains forbidden unless it is one of the 30 protected `STAGE2_POST_MIGRATION_FILES`: six successor-transition files, four gate-capsule files, `gate-result.json`, eleven Stage 2 contract evidence files, and eight bound real-E2 artifacts. The allowlist is derived from the protected transition constants, Stage 2 evidence contract, capsule constants, and real-artifact registry. Arbitrary Stage 2 siblings and extras inside governed evidence directories fail the historical topology comparison.
 
 ### Sealed gate evidence
 

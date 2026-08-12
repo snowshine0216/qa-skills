@@ -4,7 +4,7 @@
 
 Commit `a6bd5b384612764636a973c64f3ed6ed453068e3` relocates the customer-defect-triage artifact tree to its canonical root: `/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage`. The migration manifest has exactly 140 entries and SHA-256 `fc1789f767023f54027cca1e56f54bf8aea46009fafba076d38b125bd74c8c4e`.
 
-Task 2.6 implementation candidate `aa3fcac62f615376f32855391ac3b79b50a7275a` is a direct child of that relocation baseline. Its exact fourteen-path implementation delta validates the relocated corpus before transition writes and binds the complete 28-path protected successor surface.
+Task 2.6 implementation candidate `4c1182fbbccf969bf630468f4657c44c60dfd018` is a direct child of that relocation baseline. Its exact fourteen-path implementation delta validates the relocated corpus before transition writes and binds the complete 28-path protected successor surface.
 
 The former home-root identity is forbidden for customer-defect-triage filesystem resolution. It is historical provenance only, never a read or write target. Runtime canonical-root binding is part of Task 2.6.
 
