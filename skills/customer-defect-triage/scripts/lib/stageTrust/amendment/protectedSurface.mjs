@@ -26,3 +26,10 @@ export const completeProtectedPaths = async ({ changedPaths, priorProtectedPaths
   ...priorProtectedPaths,
   ...await importClosure({ roots, readModule }),
 ])].sort());
+
+export const completeSealedProtectedPaths = async ({ changedPaths, priorContracts, readContract, roots, readModule }) => {
+  const contracts = await Promise.all(priorContracts.map(readContract));
+  const protectedPaths = contracts.flatMap((contract) => contract?.protectedPaths ?? []);
+  if (contracts.some((contract) => !Array.isArray(contract?.protectedPaths))) throw new Error("AMENDMENT_V5_INVALID");
+  return completeProtectedPaths({ changedPaths, priorProtectedPaths: protectedPaths, roots, readModule });
+};

@@ -6,7 +6,10 @@ import { text } from "../../../lib/stageTrust/contract.mjs";
 it("captures a closed v5 package chained to v4 and binding attempts/v5", async () => {
   const written = [], changedPaths = ["skills/customer-defect-triage/scripts/cli.mjs", "skills/customer-defect-triage/scripts/test/runtime/canonicalRoot.test.mjs"];
   const protectedPaths = [...changedPaths, "skills/customer-defect-triage/scripts/lib/stageTrust/amendment/successor.mjs",
-    "skills/customer-defect-triage/scripts/lib/stageTrust/fs.mjs", "skills/customer-defect-triage/scripts/lib/realEvidence/adapters/index.mjs"];
+    "skills/customer-defect-triage/scripts/lib/stageTrust/fs.mjs", "skills/customer-defect-triage/scripts/lib/realEvidence/adapters/index.mjs",
+    "skills/customer-defect-triage/config/comment-author-policy.json", "skills/customer-defect-triage/config/real-evidence/rate-authority-v2.json",
+    "skills/customer-defect-triage/scripts/lib/realEvidence/publisher.py", "skills/customer-defect-triage/scripts/lib/stageTrust/publisher.py",
+    "skills/customer-defect-triage/scripts/lib/version-bundle.mjs", "skills/customer-defect-triage/scripts/test/stageTrust/gateCapsule.test.mjs"];
   const base = {
     changedPathsRange: async () => changedPaths,
     commitTree: async (commit) => commit === "b".repeat(40) ? "c".repeat(40) : "e".repeat(40),
@@ -21,9 +24,10 @@ it("captures a closed v5 package chained to v4 and binding attempts/v5", async (
   expect(written[0]["contract.json"].protectedPaths).toEqual([...protectedPaths].sort());
   expect(Object.keys(written[0]["successor.json"].protectedBlobs)).toEqual([...protectedPaths].sort());
   const files = Object.fromEntries(Object.entries(written[0]).map(([name, value]) => [name, text(value)]));
-  await expect(validateSuccessorCaptureRepository({ files, priorSealSha256: "f".repeat(64), currentHead: "9".repeat(40), version: "v5" }, {
-    ...base,
-    entryAtCommit: async (commit, path) => commit === "9".repeat(40) && path.endsWith("successor.mjs")
-      ? { oid: "9".repeat(40), mode: "100644", type: "blob" } : { oid: "a".repeat(40), mode: "100644", type: "blob" },
-  })).rejects.toThrow("AMENDMENT_V5_INVALID");
+  for (const driftedPath of protectedPaths.filter((path) => !changedPaths.includes(path)))
+    await expect(validateSuccessorCaptureRepository({ files, priorSealSha256: "f".repeat(64), currentHead: "9".repeat(40), version: "v5" }, {
+      ...base,
+      entryAtCommit: async (commit, path) => commit === "9".repeat(40) && path === driftedPath
+        ? { oid: "9".repeat(40), mode: "100644", type: "blob" } : { oid: "a".repeat(40), mode: "100644", type: "blob" },
+    })).rejects.toThrow("AMENDMENT_V5_INVALID");
 });

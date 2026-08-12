@@ -8,7 +8,7 @@ import { REAL_ARTIFACT_NAMES, fail } from "./lib/stageTrust/registry.mjs";
 import { captureSuccessor, reviewSuccessor, validateSuccessorTransition, verifySuccessor } from "./lib/stageTrust/transition.mjs";
 import { historicalTransitionDeps, runAmendmentCommand, validateExistingAmendment } from "./lib/stageTrust/amendment/integration.mjs";
 import { captureSuccessorAmendment, reviewSuccessorAmendment, verifySuccessorAmendment } from "./lib/stageTrust/amendment/successor.mjs";
-import { completeProtectedPaths, STAGE2_ACTIVE_RUNTIME_ROOTS } from "./lib/stageTrust/amendment/protectedSurface.mjs";
+import { completeSealedProtectedPaths, STAGE2_ACTIVE_RUNTIME_ROOTS } from "./lib/stageTrust/amendment/protectedSurface.mjs";
 import { loadStage2V5Authority } from "./lib/stageTrust/amendment/loader.mjs";
 import { createStageTrustContexts } from "./lib/stageTrust/commands/context.mjs";
 import { validateStage2RelocatedStorage } from "./lib/realEvidence/adapters/governedStorage.mjs";
@@ -129,9 +129,11 @@ const validateTransitionDirectory = async (directory, fs, paths) => {
   if (!fs.canonicalDirectory(directory, directoryPath)) fail("PATH_OUTSIDE_ALLOWED_ROOT");
   const priorSealSha256 = sha256(await fs.readBound(paths.root, `${priorPath}/seal.json`));
   const protectedPaths = version === "v5" ? async (changedPaths) => {
-    const prior = JSON.parse(await fs.readBound(paths.root, `${priorPath}/contract.json`));
-    if (!Array.isArray(prior?.protectedPaths)) fail("AMENDMENT_V5_INVALID");
-    return completeProtectedPaths({ changedPaths, priorProtectedPaths: prior.protectedPaths, roots: STAGE2_ACTIVE_RUNTIME_ROOTS,
+    const priorContracts = [paths.amendment, paths.amendmentV2, paths.amendmentV3, paths.amendmentV4];
+    const readContract = async (path) => {
+      try { return JSON.parse(await fs.readBound(paths.root, `${path}/contract.json`)); } catch { fail("AMENDMENT_V5_INVALID"); }
+    };
+    return completeSealedProtectedPaths({ changedPaths, priorContracts, readContract, roots: STAGE2_ACTIVE_RUNTIME_ROOTS,
       readModule: (path) => fs.textAtCommit(currentHead, path) });
   } : undefined;
   const deps = { changedPathsRange: fs.changedPathsRange, commitTree: fs.commitTree, isFirstParentAncestor: fs.isFirstParentAncestor,
