@@ -24,15 +24,21 @@ export const PRODUCTION_APPROVER = "xuyin"; const stage = (number, entries) => c
   entries.filter(([id]) => id.startsWith("E")).map(([id]) => id),
   evidence(entries),
 );
-export const STAGE_2_CONTRACT_V1 = stage(2, [
+export const STAGE_2_TRANSITION_CONTRACT = stage(2, [
     ["A1", ["automated/A1/vitest.json"], "stage2-a1-tests"],
-    ["A2", ["automated/A2/vitest.json", "automated/A2/comment-author-facts.json", "automated/A2/full-comment-inventory.json", "automated/A2/sanitized-observation-evidence.json"],
+    ["A2", ["automated/A2/vitest.json", "automated/A2/comment-author-facts.json", "automated/A2/full-comment-inventory.json"],
       "stage2-a2-tests-and-body-free-facts"],
     ["A3", ["automated/A3/vitest.json"], "stage2-a3-tests"],
     ["A4", ["automated/A4/evaluation.json"], "golden-adjudication"],
     ["A5", ["automated/A5/result.json"], "attempt-evidence"],
     ["E1", ["eyeball/E1/chronological-evidence.md", "eyeball/E1/comment-author-provenance.md"], "chronological-review"],
-    ["E2", ["real/E2/verification.json", "real/E2/approval.json"], "real-outer-orchestrator-v2"],
+    ["E2", ["real/E2/verification.json", "real/E2/approval.json"], "real-outer-orchestrator"],
+]);
+export const STAGE_2_CONTRACT_V1 = stage(2, [
+    ["A1", ["automated/A1/vitest.json"], "stage2-a1-tests"],
+    ["A2", ["automated/A2/vitest.json", "automated/A2/comment-author-facts.json", "automated/A2/full-comment-inventory.json", "automated/A2/sanitized-observation-evidence.json"], "stage2-a2-tests-and-body-free-facts"],
+    ["A3", ["automated/A3/vitest.json"], "stage2-a3-tests"], ["A4", ["automated/A4/evaluation.json"], "golden-adjudication"], ["A5", ["automated/A5/result.json"], "attempt-evidence"],
+    ["E1", ["eyeball/E1/chronological-evidence.md", "eyeball/E1/comment-author-provenance.md"], "chronological-review"], ["E2", ["real/E2/verification.json", "real/E2/approval.json"], "real-outer-orchestrator-v2"],
 ]);
 export const STAGE_2_CONTRACT_V2 = stage(2, [
   ["A1", ["attempts/v2/automated/A1/vitest.json"], "stage2-a1-tests"],

@@ -22,10 +22,11 @@ const passedSuite = (suite) => suite?.status === "passed" && Array.isArray(suite
   && suite.assertionResults.length > 0 && suite.assertionResults.every((test) => test?.status === "passed"
     && typeof test.fullName === "string" && test.fullName.length > 0);
 const rawTests = (value, repositoryRoot) => {
+  const { testResults: _tests, ...report } = value ?? {};
   const suites = value.testResults;
   const passedTests = suites?.reduce((count, suite) => count + suite.assertionResults.length, 0);
   const assertionIds = suites?.flatMap(({ assertionResults }) => assertionResults.map(({ fullName }) => fullName));
-  return typeof repositoryRoot === "string" && !unsafe(value) && !("candidateCommit" in value) && !("candidateTree" in value)
+  return typeof repositoryRoot === "string" && !unsafe(report) && !("candidateCommit" in value) && !("candidateTree" in value)
     && value.success === true && value.numFailedTests === 0 && value.numFailedTestSuites === 0
     && Number.isInteger(value.numPassedTests) && value.numPassedTests > 0 && value.numTotalTests === value.numPassedTests
     && Array.isArray(suites) && suites.length > 0 && suites.every(passedSuite)

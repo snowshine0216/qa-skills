@@ -1,5 +1,5 @@
 import { canonicalJson } from "../canonical-json.mjs";
-import { PRODUCTION_APPROVER, STAGE_2_CONTRACT_V1, SUCCESSOR_CHANGED_PATHS, SUCCESSOR_PATHS, TRANSITION_FILES, blob, blobMap, digest, gateRoot, hash, oid,
+import { PRODUCTION_APPROVER, STAGE_2_TRANSITION_CONTRACT, SUCCESSOR_CHANGED_PATHS, SUCCESSOR_PATHS, TRANSITION_FILES, blob, blobMap, digest, gateRoot, hash, oid,
   registryRecord, text, transitionHashes, validateApproval, validateNames, validatePredecessor,
   validateStageContract, validateSuccessor, validateVerification } from "./contract.mjs";
 import { documentRecords, fail, schemaRecords } from "./registry.mjs";
@@ -87,7 +87,7 @@ const validateSuccessorAncestry = async (predecessor, successor, deps) => {
 const validateTransitionFacts = async ({ predecessor, successor, contract, currentHead }, deps) => {
   await validatePredecessorRoot(predecessor, deps);
   validateSuccessor(successor);
-  validateStageContract(contract, STAGE_2_CONTRACT_V1);
+  validateStageContract(contract, STAGE_2_TRANSITION_CONTRACT);
   await validateSuccessorAncestry(predecessor, successor, deps);
   if (!equal([...(await deps.changedPaths(successor.commit))].sort(), [...SUCCESSOR_CHANGED_PATHS].sort())) fail("SUCCESSOR_PATH_MISMATCH");
   await exactMap(successor.commit, predecessor.protectedBlobs, deps, "PREDECESSOR_BLOB_MISMATCH");
@@ -149,10 +149,10 @@ export async function captureSuccessor(input, deps) {
   const successor = { schemaVersion: "customer-defect-triage/stage-trust-successor/v1",
     parent: input.predecessorCommit, commit: input.successorCommit,
     tree: await deps.commitTree(input.successorCommit), protectedBlobs };
-  await validateTransitionFacts({ predecessor, successor, contract: STAGE_2_CONTRACT_V1,
+  await validateTransitionFacts({ predecessor, successor, contract: STAGE_2_TRANSITION_CONTRACT,
     currentHead: input.successorCommit }, deps);
   await deps.writePackage(input.outputDir,
-    { "predecessor.json": predecessor, "successor.json": successor, "contract.json": STAGE_2_CONTRACT_V1 }, [], false,
+    { "predecessor.json": predecessor, "successor.json": successor, "contract.json": STAGE_2_TRANSITION_CONTRACT }, [], false,
     input.successorCommit);
   return Object.freeze({ files: Object.freeze(["predecessor.json", "successor.json", "contract.json"]) });
 }
@@ -196,5 +196,5 @@ export async function validateSuccessorTransition(input, deps) {
   validateVerification(docs.seal.value, "customer-defect-triage/stage-trust-seal/v1",
     { ...review, approvalSha256: sum(docs.approval.bytes, deps) }, "UNSEALED_SUCCESSOR_CONTRACT");
   return Object.freeze({ predecessorCommit: docs.predecessor.value.commit,
-    successorCommit: docs.successor.value.commit, successorTree: docs.successor.value.tree, contract: STAGE_2_CONTRACT_V1 });
+    successorCommit: docs.successor.value.commit, successorTree: docs.successor.value.tree, contract: STAGE_2_TRANSITION_CONTRACT });
 }

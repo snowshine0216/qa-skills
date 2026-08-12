@@ -164,7 +164,7 @@ const unprotectedHandlers = (handlers) => Object.fromEntries(Object.entries(hand
   .filter(([command]) => !TRUST_COMMANDS.has(command)))
 
 const stage2Handler = (command, runtime) => async (args) => {
-  const { stage2DomainHandlers } = await import('./stage2-runtime.mjs')
+  const { stage2DomainHandlers } = await import('./stage2/runtime.mjs')
   const handler = unprotectedHandlers(stage2DomainHandlers(runtime))[command]
   if (!handler) return { exitCode: 3, stdout: '', stderr: `Stage 2 command '${command}' is not implemented\n` }
   return handler(args)
