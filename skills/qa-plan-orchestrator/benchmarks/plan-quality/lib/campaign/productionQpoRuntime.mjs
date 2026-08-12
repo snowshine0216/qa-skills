@@ -49,6 +49,23 @@ const resolveCommit = async (root, revision) => (await git(['-C', root, 'rev-par
 
 const laneFor = (lock, identity) => lock.cases?.[identity.case_id]?.lanes?.[identity.lane]
   ?? (lock.case_id === identity.case_id && lock.lane === identity.lane ? lock : null)
+const resolveFrozenDesignUrl = async ({ manifest, snapshotRoot }) => {
+  const family = manifest?.families?.confluence
+  if (family?.status !== 'frozen') return undefined
+  const file = family.files?.find(row => row?.target_path === 'context/confluence.json')
+  if (!file || !SHA.test(file.sha256 ?? '') || !Number.isInteger(file.byte_size)) throw new Error('CAMPAIGN_RUNTIME: frozen design source contract is missing')
+  const path = join(snapshotRoot, file.source_path ?? '')
+  const info = await lstat(path).catch(() => null)
+  if (!contained(snapshotRoot, path) || !info?.isFile() || info.isSymbolicLink()) throw new Error('CAMPAIGN_RUNTIME: frozen design source is unsafe')
+  const bytes = await readFile(path)
+  if (bytes.length !== file.byte_size || sha(bytes) !== file.sha256) throw new Error('CAMPAIGN_RUNTIME: frozen design source drift')
+  let source
+  try { source = JSON.parse(bytes).provider?.source_url } catch { throw new Error('CAMPAIGN_RUNTIME: frozen design source is malformed') }
+  let url
+  try { url = new URL(String(source ?? '').trim()) } catch { throw new Error('CAMPAIGN_RUNTIME: frozen design source URL is malformed') }
+  if (!['http:', 'https:'].includes(url.protocol)) throw new Error('CAMPAIGN_RUNTIME: frozen design source URL must be http/https')
+  return url.href
+}
 export const manifestMatchesAttempt = ({ manifest, manifestDigest, lane, identity, task, run, materialization }) => [task?.frozen_evidence, run?.frozen_evidence].every(value => value?.manifest_path === lane?.manifest_path && value?.manifest_digest === manifestDigest && value?.lane === identity?.lane && value?.trial === identity?.trial
   && value?.approved_manifest_path === materialization?.approvedManifestPath && value?.approved_manifest_digest === materialization?.approvedManifestDigest
   && value?.derived_manifest_path === materialization?.manifestPath && value?.derived_manifest_digest === materialization?.manifestDigest
@@ -164,6 +181,27 @@ export const createProductionQpoRuntime = ({ outputRoot, repoRoot, readApprovedI
   if (typeof readApprovedInputs !== 'function') throw new Error('CAMPAIGN_RUNTIME: approved input reader is required')
   const resolveTrackedPath = ({ lock, path }) => resolvePortableCorpusPath({ repositoryRoot: repoRoot, lock, path })
   const materializer = materializerBoundary ?? createInputMaterializer({ fs: materializationFs, publisher: materializationPublisher, hashBytes: sha, resolveTrackedPath, allowLegacyFixture })
+  const publishBacktestDesignMap = async ({ identity, manifest, materialization, designUrl }) => {
+    if (!designUrl) return undefined
+    const mapDir = join(rootFor(outputRoot, identity), 'backtest-design-map')
+    const destination = join(mapDir, `${identity.case_id}.json`)
+    const decidedAt = String(manifest.captured_at ?? manifest.as_of ?? '').trim()
+    if (!decidedAt) throw new Error('CAMPAIGN_RUNTIME: frozen design decision timestamp is missing')
+    const document = {
+      schema_version: 1,
+      feature_key: identity.case_id,
+      entry: {
+        design_ingestion: 'ingest', seed_confluence_url: designUrl,
+        decided_by: `frozen-evidence-backtest:${identity.campaign}`, decided_at: decidedAt,
+        source_sha256: manifest.families.confluence.files.find(row => row?.target_path === 'context/confluence.json').sha256,
+        approved_manifest_digest: materialization.approvedManifestDigest,
+        materialization_receipt_digest: materialization.receiptDigest,
+      },
+    }
+    const bytes = Buffer.from(canonicalJson(document))
+    await publisher.publish({ destination, receiptPath: `${destination}.receipt`, expectedBytes: bytes, receipt: { destination, destination_digest: sha(bytes), identity, no_replace: true } })
+    return mapDir
+  }
   const relayRoot = join(outputRoot, 'relay-claims')
   const withClaimLock = async (key, operation) => {
     const lock = createOwnerLock({ fs: { open, readFile, stat: lstat, rename, rm, unlink, link }, path: join(relayRoot, `${key}.lock`), now: () => new Date().toISOString(), hostname: hostname(), pid: process.pid, isLocalProcessAlive })
@@ -293,7 +331,9 @@ export const createProductionQpoRuntime = ({ outputRoot, repoRoot, readApprovedI
     const approvedLane = validated.lane
     if (await hashFile(materialization.manifestPath) !== materialization.manifestDigest) throw new Error('CAMPAIGN_RUNTIME: materialized manifest differs from its receipt-bound digest')
     const materializedManifest = await readJson(materialization.manifestPath)
-    const design_environment = frozenDesignEnvironment({ approvedLane, materializedManifest, designEvidence: approvedLane.design_evidence, inputLockDigest: approved.lockDigest, materializationReceiptDigest: materialization.receiptDigest })
+    const designUrl = await resolveFrozenDesignUrl({ manifest: materializedManifest, snapshotRoot: materialization.snapshotRoot })
+    const designMapDir = await publishBacktestDesignMap({ identity, manifest: materializedManifest, materialization, designUrl })
+    const design_environment = frozenDesignEnvironment({ approvedLane, materializedManifest, designEvidence: approvedLane.design_evidence, designMapDir, inputLockDigest: approved.lockDigest, materializationReceiptDigest: materialization.receiptDigest })
     const lane = { ...approvedLane, manifest_path: materialization.manifestPath, materialization_receipt_path: materialization.receiptPath, materialization_receipt_digest: materialization.receiptDigest, design_environment, ...(materialization.orchestratorReceiptPath ? { orchestrator_receipt_path: materialization.orchestratorReceiptPath } : {}), ...(materialization.knowledgeRoot ? { knowledge_root: materialization.knowledgeRoot } : {}) }
     const { trialRoot, qpoRunDir } = attemptPaths(identity); await mkdir(trialRoot, { recursive: true }); await mkdir(qpoRunDir, { recursive: true })
     const statePath = statePathFor(identity); const intentPath = `${statePath}.intent.json`

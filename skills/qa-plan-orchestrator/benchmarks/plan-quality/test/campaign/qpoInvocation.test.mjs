@@ -79,14 +79,42 @@ describe('QPO invocation', () => {
   }, 70_000)
 
   it('keeps ordinary materialized design-provider ingestion for a frozen Confluence family', () => {
+    const designMapDir = '/trial/backtest-design-map'
     expect(frozenDesignEnvironment({
       designEvidence: 'required',
       approvedLane: { families: { confluence: { status: 'frozen' }, figma: { status: 'frozen' } } },
       materializedManifest: { families: { confluence: { status: 'frozen' }, figma: { status: 'frozen' } } },
+      designMapDir,
       inputLockDigest: 'a'.repeat(64),
       materializationReceiptDigest: 'b'.repeat(64),
-    })).toEqual({})
+    })).toEqual({ FQPO_DESIGN_MAP_DIR: designMapDir })
   })
+
+  it('passes a frozen backtest design URL through the existing Phase 0 declaration channel without adding the live CLI flag', () => {
+    const root = mkdtempSync(join(tmpdir(), 'qpo-frozen-design-url-'))
+    try {
+      const manifestPath = join(root, 'manifest.json'); const runDir = join(root, 'run'); const phaseStub = join(root, 'phase-stub.mjs')
+      mkdirSync(runDir, { recursive: true }); writeFrozenManifest(manifestPath)
+      writeFileSync(phaseStub, "console.log(`phase:${process.argv[2]}:${process.env.FQPO_DESIGN_MAP_DIR || 'unset'}`)\nconsole.log('SPAWN_MANIFEST: test')\n")
+      const designMapDir = join(root, 'backtest-design-map')
+      const designEnvironment = frozenDesignEnvironment({
+        designEvidence: 'required',
+        approvedLane: { families: { confluence: { status: 'frozen' }, figma: { status: 'frozen' } } },
+        materializedManifest: { families: { confluence: { status: 'frozen' }, figma: { status: 'frozen' } } },
+        designMapDir,
+        inputLockDigest: 'a'.repeat(64), materializationReceiptDigest: 'b'.repeat(64),
+      })
+      const command = buildQpoCommand({ identity, generatorRoot: repoRoot, manifestPath, receiptPath: join(root, 'receipt.json'), asOf: '2026-01-01T00:00:00.000Z' })
+
+      expect(command.args).not.toContain('--confluence-url')
+      expect(command.args).not.toContain('--no-design')
+      const result = spawnSync(command.command, command.args, { cwd: repoRoot, encoding: 'utf8', timeout: 60_000, env: { ...process.env, ...command.env, ...designEnvironment, FQPO_RUN_DIR: runDir, FQPO_RUN_PHASE_BIN: phaseStub } })
+
+      expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0)
+      expect(result.stdout).toContain(`phase:phase0:${designMapDir}`)
+      expect(result.stdout).not.toContain('HALT_DESIGN_LINK_UNCONFIRMED')
+    } finally { rmSync(root, { recursive: true, force: true }) }
+  }, 70_000)
 
   it.each([
     ['approved', { status: 'not_applicable', reason: 'missing approved Figma' }, { status: 'frozen' }],
@@ -106,6 +134,7 @@ describe('QPO invocation', () => {
       designEvidence: 'required',
       approvedLane: { families: { confluence: { status: 'frozen' }, figma: { status: 'frozen' } } },
       materializedManifest: { families: { confluence: { status: 'frozen' }, figma: { status: 'frozen' } } },
+      designMapDir: '/trial/backtest-design-map',
       inputLockDigest: 'a'.repeat(64),
       materializationReceiptDigest: 'b'.repeat(64),
     })

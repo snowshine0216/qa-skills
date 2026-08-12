@@ -33,7 +33,9 @@ const runtimeFixture = async () => {
   await fs.mkdir(sourceRoot, { recursive: true })
   await fs.mkdir(knowledgeRoot, { recursive: true })
   await fs.writeFile(sourcePath, 'approved')
-  await fs.writeFile(confluencePath, 'approved design')
+  const designUrl = 'https://example.test/wiki/pages/123/Frozen-Design'
+  const confluenceBytes = Buffer.from(canonical({ provider: { source_url: designUrl } }))
+  await fs.writeFile(confluencePath, confluenceBytes)
   await fs.writeFile(join(knowledgeRoot, 'knowledge.md'), '# frozen\n')
   const qpoCommit = 'b'.repeat(40)
   const manifest = {
@@ -42,6 +44,7 @@ const runtimeFixture = async () => {
     lane: identity.lane,
     trial: identity.trial,
     as_of: '2026-08-01T00:00:00.000Z',
+    captured_at: '2026-08-01T01:00:00.000Z',
     qpo_commit: qpoCommit,
     source_root: sourceRoot,
     families: {
@@ -51,7 +54,7 @@ const runtimeFixture = async () => {
       },
       confluence: {
         status: 'frozen',
-        files: [{ source_path: 'confluence.json', sha256: sha(Buffer.from('approved design')), byte_size: 15 }],
+        files: [{ source_path: 'confluence.json', target_path: 'context/confluence.json', sha256: sha(confluenceBytes), byte_size: confluenceBytes.length }],
       },
     },
   }
@@ -87,6 +90,7 @@ const runtimeFixture = async () => {
   const workspacePath = join(outputRoot, 'workspaces', identity.case_id, identity.lane, 'trial-1', 'attempt-1')
   const workspaceKnowledgePath = join(workspacePath, 'knowledge')
   const baselinePath = join(outputRoot, 'trials', identity.case_id, identity.lane, 'trial-1', 'attempt-1', 'approved-inputs', 'knowledge')
+  const backtestDesignMapDir = join(outputRoot, 'trials', identity.case_id, identity.lane, 'trial-1', 'attempt-1', 'backtest-design-map')
   const workspace = vi.fn(async ({ publishWorkspaceReady }) => {
     await fs.mkdir(workspaceKnowledgePath, { recursive: true })
     const prepared = { workspacePath, knowledgePath: workspaceKnowledgePath, baselinePath }
@@ -106,7 +110,7 @@ const runtimeFixture = async () => {
     allowLegacyFixture: true,
   })
   return {
-    root, outputRoot, sourcePath, manifestPath, receiptPath, knowledgeRoot, workspace, execute, approved, createRuntime,
+    root, outputRoot, sourcePath, confluencePath, designUrl, backtestDesignMapDir, manifestPath, receiptPath, knowledgeRoot, workspace, execute, approved, createRuntime,
     materializedSourcePath: join(outputRoot, 'trials', identity.case_id, identity.lane, 'trial-1', 'attempt-1', 'approved-inputs', 'jira.json'),
     materializationReceiptPath: join(outputRoot, 'trials', identity.case_id, identity.lane, 'trial-1', 'attempt-1', 'approved-inputs', 'materialization.receipt.json'),
   }
@@ -240,11 +244,12 @@ describe('production QPO approval and materialization gate', () => {
 
     await expect(fixture.createRuntime({ executeQpoBoundary }).runQpo({ identity })).resolves.toMatchObject({
       state: 'completed',
-      design_environment: {},
+      design_environment: { FQPO_DESIGN_MAP_DIR: fixture.backtestDesignMapDir },
     })
     expect(executeQpoBoundary).toHaveBeenCalledWith(expect.objectContaining({
-      lane: expect.objectContaining({ design_environment: {} }),
+      lane: expect.objectContaining({ design_environment: { FQPO_DESIGN_MAP_DIR: fixture.backtestDesignMapDir } }),
     }))
+    await expect(fs.readFile(join(fixture.backtestDesignMapDir, `${identity.case_id}.json`), 'utf8')).resolves.toContain(fixture.designUrl)
   })
 
   it('maps an explicit approved design exclusion to QPO design skipping and rejects disagreement before QPO execution', async () => {

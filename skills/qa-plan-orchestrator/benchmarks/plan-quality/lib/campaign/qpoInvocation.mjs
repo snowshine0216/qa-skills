@@ -1,4 +1,4 @@
-import { join, relative } from 'node:path'
+import { isAbsolute, join, relative } from 'node:path'
 
 const SAFE_ENV = new Set(['PATH', 'HOME', 'TMPDIR', 'LANG', 'LC_ALL', 'LC_CTYPE', 'NODE_OPTIONS', 'NVM_DIR', 'CI'])
 const SECRET = /(?:JIRA|GITHUB|CONFLUENCE|TAVILY|FEISHU|TEAMS).*(?:TOKEN|SECRET|WEBHOOK|KEY|PASSWORD|AUTH)/i
@@ -13,6 +13,10 @@ const runId = identity => `pq-${identity.campaign}-${identity.case_id}-${identit
 const safe = value => typeof value === 'string' && value.length > 0 && value !== '.' && value !== '..' && !/[\\/]/.test(value)
 const validIdentity = identity => safe(identity?.campaign) && safe(identity?.case_id) && safe(identity?.lane)
   && Number.isInteger(identity?.trial) && identity.trial > 0 && Number.isInteger(identity?.attempt) && identity.attempt > 0
+const designMapEnvironment = value => {
+  if (!isAbsolute(value ?? '')) failure('frozen design evidence requires an attempt-local design map')
+  return immutable({ FQPO_DESIGN_MAP_DIR: value })
+}
 
 export const buildQpoCommand = ({ identity, generatorRoot, manifestPath, receiptPath, asOf, resume = false, noDesign = false }) => {
   if (![generatorRoot, manifestPath, receiptPath, asOf].every(value => typeof value === 'string' && value) || !validIdentity(identity)) failure('complete QPO command inputs are required')
@@ -27,7 +31,7 @@ export const qpoEnvironment = (source = {}, { generatorRoot, qpoRunDir, knowledg
   return immutable({ ...Object.fromEntries(Object.entries(source).filter(([key, value]) => SAFE_ENV.has(key) && typeof value === 'string' && !SECRET.test(key))), QA_SKILLS_MAIN_ROOT: generatorRoot, FQPO_RUN_DIR: qpoRunDir, KNOWLEDGE_DIR: knowledgeDir, ...relay })
 }
 
-export const frozenDesignEnvironment = ({ approvedLane, materializedManifest, inputLockDigest, materializationReceiptDigest, designEvidence } = {}) => {
+export const frozenDesignEnvironment = ({ approvedLane, materializedManifest, inputLockDigest, materializationReceiptDigest, designEvidence, designMapDir } = {}) => {
   const approved = approvedLane?.families?.confluence
   const materialized = materializedManifest?.families?.confluence
   if (!SHA.test(inputLockDigest ?? '') || !SHA.test(materializationReceiptDigest ?? '') || approved?.status !== materialized?.status || approved?.reason !== materialized?.reason) failure('design ingestion provenance is incomplete or inconsistent')
@@ -36,9 +40,9 @@ export const frozenDesignEnvironment = ({ approvedLane, materializedManifest, in
     const approvedFigma = approvedLane?.families?.figma
     const materializedFigma = materializedManifest?.families?.figma
     if (approved.status !== 'frozen' || materialized.status !== 'frozen' || approvedFigma?.status !== 'frozen' || materializedFigma?.status !== 'frozen') failure('required design Confluence and Figma evidence must be frozen')
-    return immutable({})
+    return designMapEnvironment(designMapDir)
   }
-  if (approved.status === 'frozen') return immutable({})
+  if (approved.status === 'frozen') return designMapEnvironment(designMapDir)
   if (approved.status === 'not_applicable' && policy === 'excluded') return immutable({ FQPO_DESIGN_INGESTION: 'skipped' })
   if (approved.status === 'not_applicable' && policy === 'required') failure('required design evidence is not frozen')
   failure('design ingestion status is unsupported')
