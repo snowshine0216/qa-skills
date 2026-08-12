@@ -10,29 +10,34 @@ the minimum changes needed for ticket-agnostic configured capture.
 ## Stage status
 
 - Plan: `docs/superpowers/plans/2026-08-12-qpo-forward-only-review-convergence.md`
-- Just closed: **Stage 2 — Ownership-aware convergence and reduced rework**
-  (PR [#703](https://github.com/xuyin_mstr/qa-skills/pull/703), squashed into
-  `codex/qpo-golden-v1-unified-s3` as `369be223`)
-- Next: **Stage 3 — Read-only plan-quality trial adapter for error analysis**
-  - Milestone: "Valid plan-quality QPO attempts, including paused and failed
-    trials, appear once in the existing error-analysis dashboard with campaign
-    identity, L0–L3 error history, working artifacts and annotations, while
-    remaining outside production QPO run discovery and resume control."
-- Remaining after that: Stage 4 — Resume the same canary and prove refinement.
+- Just closed: **Stage 3 — Read-only plan-quality trial adapter for error
+  analysis** (PR [#704](https://github.com/xuyin_mstr/qa-skills/pull/704),
+  squashed into `codex/qpo-golden-v1-unified-s3` as `39d6dd71`)
+- Next: **Stage 4 — Resume the existing canary and prove refinement**
+  - Milestone: "The same unscored `BCVE-6124 / unified / trial 1 / attempt 1`
+    resumes at its durable legacy Phase 5a state, revalidates/refines the
+    accepted round-5 draft without a sixth reviewer round, records the
+    forward-only migration, completes Phase 5b/6/7 through the unchanged
+    public CLI/relay loop, reaches `QPO_TRIAL_COMPLETE`, passes exact and scoped
+    terminal verification, remains unscored, and is consumable in the
+    error-analysis dashboard; no measured attempt exists."
+- Remaining after that: return to the parent unified plan only after positive
+  `CANARY-ACCEPTANCE`.
 - Integration branch: `codex/qpo-golden-v1-unified-s3` (worktree kept at
   `/Users/xuyin/.codex/worktrees/cb9c/qa-skills`)
 
 ## Branch + PR
 
-- Branch: `codex/qpo-golden-v1-unified-s3-r3`
+- Branch: `codex/qpo-golden-v1-unified-s3`
 - Stage 1 PR: [#700](https://github.com/xuyin_mstr/qa-skills/pull/700) — merged.
 - Stage 2 PR: [#701](https://github.com/xuyin_mstr/qa-skills/pull/701) — merged.
 - Forward-only remediation Stage 1 PR:
   [#702](https://github.com/xuyin_mstr/qa-skills/pull/702) — merged.
 - Forward-only remediation Stage 2 PR:
   [#703](https://github.com/xuyin_mstr/qa-skills/pull/703) — merged.
-- No remediation Stage 3–4 PR or integration-to-`main` PR exists. Stage 3 is
-  implemented, and E1–E3 were approved on 2026-08-12 for shipping.
+- Forward-only remediation Stage 3 PR:
+  [#704](https://github.com/xuyin_mstr/qa-skills/pull/704) — merged.
+- No remediation Stage 4 or integration-to-`main` PR exists.
 
 ## Environment & paths
 
@@ -178,11 +183,12 @@ the minimum changes needed for ticket-agnostic configured capture.
   identity namespaces, immutability, and module size. All gained regressions;
   re-review returned clean with no P0/P1 findings.
 - [x] Human review approved Stage 3 E1–E3 on 2026-08-12.
+- [x] Remediation Stage 3 merged through PR #704 as integration commit
+  `39d6dd71`; the integration worktree was retained and the stage branch was
+  deleted remotely.
 
 ## Remaining (ordered)
 
-- [ ] Ship the approved Stage 3 PR to `codex/qpo-golden-v1-unified-s3` and
-  close it with `stage-done`.
 - [ ] In remediation Stage 4, resume only the same paused canary attempt and
   stop again for a fresh `CANARY-ACCEPTANCE` decision.
 - [ ] Only after positive canary acceptance, return to the original campaign
@@ -261,7 +267,7 @@ the minimum changes needed for ticket-agnostic configured capture.
 
 ## Awaiting human confirmation
 
-- None for Stage 3. E1–E3 were approved on 2026-08-12.
+- None. Stage 3 E1–E3 were approved on 2026-08-12.
 
 ## Gotchas & landmines
 
@@ -271,7 +277,7 @@ the minimum changes needed for ticket-agnostic configured capture.
   workflow state are intentionally single-writer in this stage.
 - Stage 3 is exactly one unscored canary coordinate:
   `BCVE-6124 / unified / trial 1 / attempt 1`. Do not start measured attempts.
-- Stage 3 must stop again for `CANARY-ACCEPTANCE`; that approval is distinct
+- Stage 4 must stop again for `CANARY-ACCEPTANCE`; that approval is distinct
   from `INPUT-LOCK-APPROVAL`.
 - Attempt 1 now exists and is durably `qpo_paused`. The design-projection gap is
   fixed, but Phase 5a has exhausted its five-round ceiling. Do not run another
@@ -290,12 +296,12 @@ the minimum changes needed for ticket-agnostic configured capture.
 - The source knowledge repository still contains the pre-existing shared lab
   credential text. The committed benchmark projection is sanitized; do not
   reintroduce raw source bytes into the portable corpus.
+- Under full-suite load, qa-browser-test fixture copies can exceed their short
+  `cp -Rpc` timeout. The two affected files passed immediately in isolation;
+  Stage 3's focused gates and the 2,513-test pre-push core gate were green.
 
 ## Next command to run
 
-Re-run the exact Stage 3 adapter gate after any review change; do not run a
-campaign or canary command:
-
 ```bash
-npx vitest run lib/run-trace/tests/runSources.test.mjs lib/run-trace/tests/planQualityTrialSource.test.mjs lib/run-trace/tests/indexIo.test.mjs
+git switch -c codex/qpo-golden-v1-unified-s3-r4
 ```
