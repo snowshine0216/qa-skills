@@ -30,8 +30,7 @@ const unchanged = async (before, effects) => {
 }
 
 export const roots = (overrides = {}) => {
-  const fixtureRoot = process.env.NODE_ENV === 'test' ? process.env.CUSTOMER_DEFECT_TRIAGE_TEST_CANONICAL_ROOT : undefined
-  const root = overrides.canonicalRoot ?? fixtureRoot ?? CANONICAL_ROOT
+  const root = overrides.canonicalRoot ?? CANONICAL_ROOT
   return { root, e2: resolve(root, e2Relative(overrides.attemptVersion ?? 'v2')) }
 }
 

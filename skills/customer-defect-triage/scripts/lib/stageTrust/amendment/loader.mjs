@@ -3,11 +3,15 @@ import { loadStage2AmendmentAuthority } from "./authority.mjs";
 import { readLockedSuccessorPackage, validateSuccessorRepositoryAuthority } from "./successor.mjs";
 import { amendmentVariant } from "./variant.mjs";
 
-const successorDeps = (fs) => ({
+const historicalSuccessorDeps = (fs) => ({
   commitTree: fs.commitTree,
   isFirstParentAncestor: fs.isFirstParentAncestor,
   changedPathsRange: fs.changedPathsRange,
   entryAtCommit: fs.entryAtCommit,
+});
+
+const activeSuccessorDeps = (fs) => ({
+  ...historicalSuccessorDeps(fs),
   verifyRepositoryMap: fs.verifyRepositoryMap,
 });
 
@@ -49,18 +53,18 @@ export const loadStage2V2Authority = async ({ fs, paths, currentHead, transition
   const prior = await loadPrior({ fs, paths, currentHead: v2Head, authorityHead, transitionDeps, version: "v2" });
   if (prior?.authority?.amendment?.successorCommit !== authorityHead)
     throw new Error("REAL_E2_AMENDMENT_AUTHORITY_REQUIRED");
-  return enrichStage2Authority({ prior, files, priorSealSha256: sha256(priorSeal), currentHead: v2Head, version: "v2" }, successorDeps(fs));
+  return enrichStage2Authority({ prior, files, priorSealSha256: sha256(priorSeal), currentHead: v2Head, version: "v2" }, historicalSuccessorDeps(fs));
 };
 
 export const loadStage2V3Authority = async ({ fs, paths, currentHead, transitionDeps }, overrides = {}) => {
-  const files = await readLockedSuccessorPackage({ fs, root: paths.root, directory: paths.amendmentV3, version: "v3" });
   const prior = await (overrides.loadPrior ?? loadStage2V2Authority)({ fs, paths, currentHead, transitionDeps });
   const v2Seal = await fs.readBound(paths.root, `${paths.amendmentV2}/seal.json`);
   if (prior?.authority?.amendment?.version !== "stage-2-trust-amendment/v2") throw new Error("REAL_E2_AMENDMENT_AUTHORITY_REQUIRED");
+  const files = await readLockedSuccessorPackage({ fs, root: paths.root, directory: paths.amendmentV3, version: "v3" });
   const baseline = JSON.parse(files["baseline.json"]);
   if (baseline?.commit !== prior.authority.amendment.successorCommit || baseline?.tree !== prior.authority.amendment.successorTree)
     throw new Error("REAL_E2_AMENDMENT_AUTHORITY_REQUIRED");
   const authorityHead = await v1AuthorityHead(fs, paths);
   const evidence = await (overrides.loadEvidence ?? loadStage2AmendmentAuthority)({ fs, paths, currentHead, authorityHead, transitionDeps, version: "v3" });
-  return enrichStage2Authority({ prior: v3EvidenceSource(evidence, prior), files, priorSealSha256: sha256(v2Seal), currentHead, version: "v3" }, successorDeps(fs));
+  return enrichStage2Authority({ prior: v3EvidenceSource(evidence, prior), files, priorSealSha256: sha256(v2Seal), currentHead, version: "v3" }, activeSuccessorDeps(fs));
 };

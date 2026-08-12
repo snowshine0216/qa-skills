@@ -22,9 +22,9 @@ const capturePublisher = (writes, failure = null) => async (payload) => {
 }
 const rendererScript = resolve(process.cwd(), 'skills/customer-defect-triage/scripts/render-comment-author-facts.mjs')
 const stage1 = `${root}/gates/stage-1/eyeball/E1`
-const runRenderer = (args, canonicalRoot) => spawnSync(process.execPath, [rendererScript, ...args], {
+const runRenderer = (args, environment = {}) => spawnSync(process.execPath, [rendererScript, ...args], {
   cwd: process.cwd(), encoding: 'utf8', timeout: 30_000,
-  env: { ...process.env, NODE_ENV: 'test', CUSTOMER_DEFECT_TRIAGE_TEST_CANONICAL_ROOT: canonicalRoot },
+  env: { ...process.env, ...environment },
 })
 
 describe('A2 renderer', () => {
@@ -75,7 +75,7 @@ describe('A2 renderer', () => {
 })
 
 describe('A2 renderer subprocess', () => {
-  it('publishes only canonical v3 A2 facts through the renderer subprocess fixture seam', async () => {
+  it('requires explicit fixture injection and ignores environment root redirects', async () => {
     const fixture = await mkdtemp(resolve(process.cwd(), '.scratch-customer-defect-renderer-'))
     const fixtureRoot = `${fixture}/output/customer-defect-triage`
     await cp(stage1, `${fixtureRoot}/gates/stage-1/eyeball/E1`, { recursive: true })
@@ -86,11 +86,17 @@ describe('A2 renderer subprocess', () => {
     const args = ['--attempt-version', 'v3', '--source-manifest', manifest, '--source-records', records,
       '--acceptance-output', `${a2}/comment-author-facts.json`, '--inventory-output', `${a2}/full-comment-inventory.json`]
     try {
-      const published = runRenderer(args, fixtureRoot)
-      expect([published.status, published.stderr]).toEqual([0, ''])
+      const input = { sourceManifest: manifest, sourceRecords: records, acceptanceOutput: `${a2}/comment-author-facts.json`,
+        inventoryOutput: `${a2}/full-comment-inventory.json`, attemptVersion: 'v3' }
+      const redirected = runRenderer(args, { NODE_ENV: 'test', CUSTOMER_DEFECT_TRIAGE_TEST_CANONICAL_ROOT: fixtureRoot })
+      expect(redirected.status).toBe(3)
+      await expect(readFile(`${a2}/full-comment-inventory.json`, 'utf8')).rejects.toThrow()
+      await expect(renderCommentAuthorFacts(input, { canonicalRoot: fixtureRoot })).resolves.toMatchObject({ inventory: { commentCount: 216 } })
       expect(JSON.parse(await readFile(`${a2}/full-comment-inventory.json`, 'utf8')).commentCount).toBe(216)
-      expect(runRenderer(args.slice(2), fixtureRoot).status).toBe(1)
-      expect(runRenderer([...args.slice(0, -1), `${fixtureRoot}/gates/stage-2/attempts/v2/automated/A2/full-comment-inventory.json`], fixtureRoot).status).toBe(3)
+      expect(runRenderer(args.slice(2)).status).toBe(1)
+      expect(runRenderer([...args.slice(0, -1), `${fixtureRoot}/gates/stage-2/attempts/v2/automated/A2/full-comment-inventory.json`], {
+        NODE_ENV: 'test', CUSTOMER_DEFECT_TRIAGE_TEST_CANONICAL_ROOT: fixtureRoot,
+      }).status).toBe(3)
     } finally { await rm(fixture, { recursive: true, force: true }) }
   })
 })
