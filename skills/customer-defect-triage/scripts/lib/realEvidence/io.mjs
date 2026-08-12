@@ -4,7 +4,8 @@ import { basename, dirname, relative, resolve, sep } from 'node:path'
 import { CANONICAL_ROOT, E2_RELATIVE } from './constants.mjs'
 import { runPublisher } from './publisher.mjs'
 
-const fileIdentity = (value) => [value.dev, value.ino, value.mode, value.uid, value.nlink, value.size, value.mtimeMs].join(':')
+const fileIdentity = (value) => [value.dev, value.ino, value.mode, value.uid, value.gid, value.nlink, value.size, value.mtimeMs,
+  value.ctimeMs].join(':')
 const directoryIdentity = (value) => [value.dev, value.ino, value.mode, value.uid].join(':')
 const owner = (stat) => typeof process.getuid !== 'function' || stat.uid === process.getuid()
 const inside = (root, path) => {
@@ -44,7 +45,8 @@ const safeReadWith = async (path, allowedModes, root, overrides = {}) => {
   const handle = await effects.open(path, constants.O_RDONLY | constants.O_NOFOLLOW)
   try {
     const opened = await handle.stat()
-    if (opened.dev !== before.dev || opened.ino !== before.ino) throw new Error('REAL_E2_PATH_RACE')
+    if (fileIdentity(opened) !== fileIdentity(before) || !opened.isFile() || opened.nlink !== 1 || !owner(opened) ||
+      !allowedModes.includes(opened.mode & 0o777)) throw new Error('REAL_E2_PATH_RACE')
     const bytes = await handle.readFile('utf8')
     if (fileIdentity(await handle.stat()) !== fileIdentity(opened)) throw new Error('REAL_E2_PATH_RACE')
     await unchanged(parents, effects)
@@ -53,6 +55,8 @@ const safeReadWith = async (path, allowedModes, root, overrides = {}) => {
 }
 
 export const safeStage1Read = async (path, overrides = {}) => safeReadWith(path, [0o400, 0o444, 0o644], roots(overrides).root, overrides)
+
+export const safeDurableRead = async (path, overrides = {}) => safeReadWith(path, [0o400], roots(overrides).root, overrides)
 
 export const safeE2Read = async (path, overrides = {}) => safeReadWith(path, [0o400], roots(overrides).e2, overrides)
 

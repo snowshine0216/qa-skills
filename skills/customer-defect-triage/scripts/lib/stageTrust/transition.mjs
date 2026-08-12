@@ -1,10 +1,9 @@
 import { canonicalJson } from "../canonical-json.mjs";
-import { PRODUCTION_APPROVER, STAGE_2_CONTRACT, SUCCESSOR_CHANGED_PATHS, SUCCESSOR_PATHS, TRANSITION_FILES, blob, blobMap, digest, gateRoot, hash, oid,
+import { PRODUCTION_APPROVER, STAGE_2_CONTRACT_V1, SUCCESSOR_CHANGED_PATHS, SUCCESSOR_PATHS, TRANSITION_FILES, blob, blobMap, digest, gateRoot, hash, oid,
   registryRecord, text, transitionHashes, validateApproval, validateNames, validatePredecessor,
   validateStageContract, validateSuccessor, validateVerification } from "./contract.mjs";
 import { documentRecords, fail, schemaRecords } from "./registry.mjs";
-export { validStage6OperatorJoin } from "./stage6.mjs";
-export { validStage4Cohesion } from "./stage4.mjs";
+export { validStage6OperatorJoin } from "./stage6.mjs"; export { validStage4Cohesion } from "./stage4.mjs";
 const equal = (left, right) => canonicalJson(left) === canonicalJson(right);
 const sum = (bytes, deps) => (deps.hashText ?? digest)(bytes);
 const manifestEntry = (line) => {
@@ -88,7 +87,7 @@ const validateSuccessorAncestry = async (predecessor, successor, deps) => {
 const validateTransitionFacts = async ({ predecessor, successor, contract, currentHead }, deps) => {
   await validatePredecessorRoot(predecessor, deps);
   validateSuccessor(successor);
-  validateStageContract(contract);
+  validateStageContract(contract, STAGE_2_CONTRACT_V1);
   await validateSuccessorAncestry(predecessor, successor, deps);
   if (!equal([...(await deps.changedPaths(successor.commit))].sort(), [...SUCCESSOR_CHANGED_PATHS].sort())) fail("SUCCESSOR_PATH_MISMATCH");
   await exactMap(successor.commit, predecessor.protectedBlobs, deps, "PREDECESSOR_BLOB_MISMATCH");
@@ -117,7 +116,8 @@ export const buildClosureRegistry = async ({ root, stages, blobs, stage5Contract
   const results = stages.map(([stage, capsule]) => registryRecord(`stage-${stage}:gate-result.json`, "gate-result",
     capsule.verification.gateResultPath, { sha256: capsule.verification.gateResultSha256 }));
   const sealPaths = [["stage-1:promotion-seal.json", `${gateRoot(root)}/stage-1/promotion/seal.json`],
-    ["stage-2:successor-seal.json", `${gateRoot(root)}/stage-2/trust-transition/seal.json`]];
+    ["stage-2:successor-seal.json", `${gateRoot(root)}/stage-2/trust-transition/seal.json`],
+    ["stage-2:amendment-seal.json", `${gateRoot(root)}/stage-2/trust-amendment/seal.json`]];
   const seals = await Promise.all(sealPaths.map(async ([id, path]) => registryRecord(id, "transition-seal", path, {
     sha256: deps.hashText(await deps.readBound(root, path)),
     references: id.startsWith("stage-1") && stage1Gate ? ["stage-1:gate-result.json"] : [],
@@ -149,10 +149,10 @@ export async function captureSuccessor(input, deps) {
   const successor = { schemaVersion: "customer-defect-triage/stage-trust-successor/v1",
     parent: input.predecessorCommit, commit: input.successorCommit,
     tree: await deps.commitTree(input.successorCommit), protectedBlobs };
-  await validateTransitionFacts({ predecessor, successor, contract: STAGE_2_CONTRACT,
+  await validateTransitionFacts({ predecessor, successor, contract: STAGE_2_CONTRACT_V1,
     currentHead: input.successorCommit }, deps);
   await deps.writePackage(input.outputDir,
-    { "predecessor.json": predecessor, "successor.json": successor, "contract.json": STAGE_2_CONTRACT }, [], false,
+    { "predecessor.json": predecessor, "successor.json": successor, "contract.json": STAGE_2_CONTRACT_V1 }, [], false,
     input.successorCommit);
   return Object.freeze({ files: Object.freeze(["predecessor.json", "successor.json", "contract.json"]) });
 }
@@ -196,5 +196,5 @@ export async function validateSuccessorTransition(input, deps) {
   validateVerification(docs.seal.value, "customer-defect-triage/stage-trust-seal/v1",
     { ...review, approvalSha256: sum(docs.approval.bytes, deps) }, "UNSEALED_SUCCESSOR_CONTRACT");
   return Object.freeze({ predecessorCommit: docs.predecessor.value.commit,
-    successorCommit: docs.successor.value.commit, successorTree: docs.successor.value.tree, contract: STAGE_2_CONTRACT });
+    successorCommit: docs.successor.value.commit, successorTree: docs.successor.value.tree, contract: STAGE_2_CONTRACT_V1 });
 }

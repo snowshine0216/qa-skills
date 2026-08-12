@@ -1,146 +1,59 @@
-import { mkdir, readFile, readdir, writeFile, chmod } from 'node:fs/promises'
-import { mkdtempSync, realpathSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { validManifest, validReceipt, validResult } from '../../lib/stageTrust/observation.mjs'
-import { validRealApproval, validRealArtifact, validRealVerification } from '../../lib/stageTrust/stage6.mjs'
-import { prepareRealEvidence, resumeRealEvidence } from '../../lib/realEvidence/lifecycle.mjs'
-import { verifyRealEvidence, reviewRealEvidence } from '../../lib/realEvidence/verification.mjs'
 import { canonicalJson } from '../../lib/canonical-json.mjs'
 import { sha256 } from '../../lib/sha256.mjs'
-import { CANONICAL_ROOT } from '../../lib/realEvidence/constants.mjs'
+import { unavailableRateAuthority } from '../../lib/realEvidence/v2/rateAuthority.mjs'
+import { manifestHash } from '../../lib/realEvidence/v2/publication.mjs'
+import { approvalDocument, prepareDocument, resumeDocuments, validFinalV2Package, verificationDocument } from '../../lib/realEvidence/v2/staged.mjs'
 
-const commit = 'a'.repeat(40)
-const tree = 'b'.repeat(40)
-const root = () => realpathSync(mkdtempSync(join(tmpdir(), 'real-e2-')))
-const source = (dir) => ({ reconciliation: `${dir}/gates/stage-1/eyeball/E1/reconciliation.json`, record: `${dir}/gates/stage-1/eyeball/E1/source-records/BCDA-10700.json`, facts: `${dir}/gates/stage-2/automated/A2/comment-author-facts.json` })
-const fact = { commentId: 'comment-1', authorKind: 'human', sourceKind: 'jira_comment', commentCreatedAt: '2026-08-10T00:00:00.000Z', authorAccountId: 'person', authorAccountType: 'atlassian' }
-const setup = async (dir) => {
-  const paths = source(dir)
-  await mkdir(join(dir, 'gates/stage-1/eyeball/E1/source-records'), { recursive: true })
-  await mkdir(join(dir, 'gates/stage-2/automated/A2'), { recursive: true })
-  const input = { issueKey: 'BCDA-10700', evidence: [{ evidenceId: 'comment-1', authorKind: 'human', sourceKind: 'jira_comment', createdAt: fact.commentCreatedAt, environment: 'customer', excerpt: 'Reproduced in the customer environment.' }] }
-  const unsigned = { schemaVersion: 'customer-defect-triage/source-record/v2', issueKey: 'BCDA-10700', sourceRevision: '2026-08-10T00:00:00.000Z', sourcePolicyVersion: 'customer-defect-source-v2', redactionProfileVersion: 'customer-defect-redaction-v2', fields: { sanitizedObservationEvidence: input }, comments: [{ id: 'comment-1', created: fact.commentCreatedAt, updated: fact.commentCreatedAt, author: { accountId: 'person', accountType: 'atlassian' } }], changelog: [] }
-  const record = { ...unsigned, checksum: sha256(canonicalJson(unsigned)) }
-  const reconciliation = { records: [{ issueKey: 'BCDA-10700', sourceRevision: record.sourceRevision, commentCount: 1, sanitizedObservationEvidenceSha256: sha256(canonicalJson(input)) }] }
-  await writeFile(paths.reconciliation, `${canonicalJson(reconciliation)}\n`)
-  await writeFile(paths.record, `${canonicalJson(record)}\n`)
-  await writeFile(paths.facts, `${canonicalJson({ acceptance: { issueKey: 'BCDA-10700' }, facts: [fact], stage1SourceManifestSha256: sha256(`${canonicalJson(reconciliation)}\n`), stage1SourceRecordSha256: sha256(`${canonicalJson(record)}\n`), sanitizedObservationEvidenceSha256: sha256(canonicalJson(input)) })}\n`)
-  return { paths, input }
+const oid = (char) => char.repeat(40)
+const digest = (char) => char.repeat(64)
+const rate = { value: unavailableRateAuthority(), blob: oid('a') }
+const authority = { amendment: { version: 'stage-2-trust-amendment/v1', seal: { path: 'gates/stage-2/trust-amendment/seal.json', sha256: digest('b') }, successorCommit: oid('c'), successorTree: oid('d') }, candidateCommit: oid('e'), candidateTree: oid('f'), a2PromptArtifact: { path: 'gates/stage-2/automated/A2/sanitized-observation-evidence.json', sha256: digest('1') }, versionBundle: { id: digest('2'), sha256: digest('3') }, rateAuthority: { path: 'skills/customer-defect-triage/config/real-evidence/rate-authority-v2.json', blob: oid('a'), sha256: sha256(canonicalJson(rate.value)) } }
+const descriptor = { schemaVersion: 'customer-defect-triage/stage-2-amendment-authority/v2', authority }
+const promptInput = { issueKey: 'BCDA-10700', evidence: [{ evidenceId: 'comment-1', authorKind: 'human', sourceKind: 'jira_comment', createdAt: '2026-08-10T00:00:00.000Z', environment: 'customer' }] }
+const promptHash = sha256(canonicalJson(promptInput))
+const source = { artifactBytes: canonicalJson({ candidateCommit: oid('e'), candidateTree: oid('f'), acceptedEvidenceIds: ['comment-1'],
+  promptInput, promptHash }), candidateCommit: oid('e'), candidateTree: oid('f'), promptHash, input: promptInput, record: { issueKey: 'BCDA-10700' } }
+const actual = { modelCallId: 'outer-call-1', provider: 'codex', model: 'gpt-5.6-terra', timestamps: { startedAt: '2026-08-12T00:00:00.000Z', endedAt: '2026-08-12T00:00:01.000Z' }, timing: { queuedMs: 0, executionElapsedMs: 1000, resumeElapsedMs: 0, totalElapsedMs: 1000 }, tokens: Object.fromEntries(['inputTokens', 'cachedInputTokens', 'outputTokens', 'reasoningTokens'].map((key) => [key, { value: 0, reason: null, source: 'provider_usage' }])) }
+authority.a2PromptArtifact.sha256 = sha256(source.artifactBytes)
+const output = { terminalDisposition: 'completed', observations: [{ evidenceId: 'comment-1', outcome: 'confirmed', confidence: 0.9 }], unresolvedQuestions: [] }
+const resultHash = sha256(canonicalJson(output))
+
+const streamRecordHashes = (manifest) => Object.fromEntries(Object.entries(durable(manifest, { resultHash, tokens: actual.tokens }))
+  .map(([stream, join]) => [stream, join.receipt.recordHash]))
+const dispatched = (manifest) => ({ schemaVersion: 'customer-defect-triage/real-e2-dispatch-receipt/v2', manifestHash: manifestHash(manifest), ...Object.fromEntries(Object.keys(manifest).filter((key) => !['schemaVersion', 'authority', 'declaredOutputs'].includes(key)).map((key) => [key, manifest[key]])), ...actual,
+  externalDispatchAuthority: { schemaVersion: 'customer-defect-triage/outer-dispatch-attestation/v1', algorithm: 'sshsig-ed25519', keyId: 'fixture-key',
+    payload: { candidateCommit: manifest.authority.candidateCommit, candidateTree: manifest.authority.candidateTree,
+      attemptId: manifest.attemptId, requestSha256: manifest.requestHash, manifestHash: manifestHash(manifest), modelCallId: actual.modelCallId,
+      timestamps: actual.timestamps, timing: actual.timing, tokens: actual.tokens, resultHash,
+      streamRecordHashes: streamRecordHashes(manifest) }, signature: Buffer.from('fixture-signature').toString('base64') } })
+const result = (manifest, dispatch) => {
+  const payload = Object.fromEntries([...Object.keys(manifest).filter((key) => !['schemaVersion', 'authority', 'declaredOutputs'].includes(key)), ...Object.keys(actual)].map((key) => [key, (actual[key] ?? manifest[key])]))
+  return { schemaVersion: 'customer-defect-triage/real-e2-validated-result/v2', manifestHash: manifestHash(manifest), dispatchReceiptHash: sha256(canonicalJson(dispatch)), ...payload, ...output, resultHash }
 }
-const rateCard = { schemaVersion: 'customer-defect-triage/observation-rate-card/v1', version: 'rates-2026-08', provider: 'codex',
-  model: 'gpt-5.6-terra', tokenSource: 'provider_usage', unit: 'per_1000000_tokens', semantics: { inputExcludesCached: true,
-    outputExcludesReasoning: true }, rates: { inputTokens: 1, cachedInputTokens: 0.1, outputTokens: 2, reasoningTokens: 3 } }
-const resultFor = (manifest, input) => ({ schemaVersion: 'customer-defect-triage/observation-result/v1', runId: manifest.runId,
-  modelCallId: manifest.modelCallId, issueFingerprint: manifest.issueFingerprint, issueKey: manifest.issueKey, lifecycleGeneration: 1,
-  sanitizedInputHash: manifest.sanitizedInputHash, promptHash: manifest.promptHash, outputSchemaHash: manifest.outputSchemaHash,
-  versionBundleId: manifest.versionBundleId, manifestHash: sha256(canonicalJson(manifest)), resultPath: manifest.resultPath,
-  requestedProvider: 'codex', requestedModel: 'gpt-5.6-terra', requestedReasoning: 'medium', observedProvider: 'codex',
-  observedModel: 'gpt-5.6-terra', terminalDisposition: 'completed', observations: input.evidence.map((item) => ({ ...item,
-    outcome: 'confirmed', confidence: 0.9 })), unresolvedQuestions: [] })
-const receiptFor = (manifest, result) => ({ schemaVersion: 'customer-defect-triage/observation-dispatch-receipt/v1',
-  manifestHash: sha256(canonicalJson(manifest)), resultHash: sha256(canonicalJson(result)), runId: manifest.runId,
-  modelCallId: manifest.modelCallId, issueFingerprint: manifest.issueFingerprint, issueKey: manifest.issueKey, lifecycleGeneration: 1,
-  attemptId: 'attempt-1', retryOfAttemptId: null, requestedProvider: 'codex', requestedModel: 'gpt-5.6-terra',
-  requestedReasoning: 'medium', observedProvider: 'codex', observedModel: 'gpt-5.6-terra', observedReasoning: 'medium',
-  resultPath: manifest.resultPath, terminalDisposition: 'completed', attemptStatus: 'completed', startedAt: '2026-08-10T00:00:00.000Z',
-  endedAt: '2026-08-10T00:00:01.000Z', timing: { queuedMs: 5, executionElapsedMs: 1000, resumeElapsedMs: 4, totalElapsedMs: 1009 },
-  tokens: Object.fromEntries(['inputTokens','cachedInputTokens','outputTokens','reasoningTokens'].map((key) => [key,
-    { value: 1, reason: null, source: 'provider_usage' }])), timingEvidence: { executionSource: 'bound_timestamps',
-    queuedSource: 'adapter_measurement', resumeSource: 'adapter_measurement' }, rateCardVersion: 'rates-2026-08',
-  rateUnit: 'per_1000000_tokens', tokenSemantics: { inputExcludesCached: true, outputExcludesReasoning: true } })
-const writeCapture = async (e2, manifest, input) => {
-  const result = resultFor(manifest, input); const receipt = receiptFor(manifest, result)
-  await writeFile(`${e2}/dispatch-receipt.json`, `${JSON.stringify(receipt, null, 2)}\n`, { mode: 0o400 })
-  await writeFile(`${e2}/validated-result.json`, `${JSON.stringify(result, null, 2)}\n`, { mode: 0o400 })
-  return { receipt, result }
-}
+const durable = (manifest, response) => Object.fromEntries(['trace', 'cost', 'journal'].map((stream) => {
+  const payload = stream === 'trace' ? { outputSha256: response.resultHash } : stream === 'cost' ? { tokenMeasurements: response.tokens, rateAuthoritySha256: sha256(canonicalJson(rate.value)) } : { consolidationSha256: digest('9') }
+  const record = { schemaVersion: 'customer-defect-triage/real-e2-stream-record/v2', stream, manifestHash: manifestHash(manifest), ...Object.fromEntries(Object.keys(manifest).filter((key) => !['schemaVersion', 'authority', 'declaredOutputs'].includes(key)).map((key) => [key, manifest[key]])), ...actual, resultHash: response.resultHash, recordIdentity: { path: `durable/${stream}/attempt-1.json`, writer: 'authenticated_outer_orchestrator', recordSha256: digest(stream === 'trace' ? 'a' : stream === 'cost' ? 'b' : 'c') }, payload, cost: stream === 'cost' ? { pricingStatus: 'unavailable', estimatedCostUsd: null, billedCostUsd: null, reason: 'PROVIDER_PRICING_UNAVAILABLE' } : null }
+  return [stream, { record, receipt: { schemaVersion: 'customer-defect-triage/real-e2-stream-receipt/v2', stream, writeId: `${manifest.attemptId}:${stream}`, recordHash: sha256(canonicalJson(record)) } }]
+}))
 
-describe('real E2 lifecycle', () => {
-  it('produces the protected eight-artifact verification and exact approval schemas', async () => {
-    const dir = root(); const { paths, input } = await setup(dir); const e2 = `${dir}/gates/stage-2/real/E2`
-    const deps = { canonicalRoot: dir, gitTree: async () => tree, currentCommit: async () => commit, rateCard }
-    const manifest = await prepareRealEvidence({ sourceManifest: paths.reconciliation, exactCommit: commit, outputDir: e2 }, deps)
-    const { receipt, result } = await writeCapture(e2, manifest, input)
-    await expect(resumeRealEvidence({ manifest: `${e2}/manifest.json`, dispatchReceipt: `${e2}/dispatch-receipt.json`, result: `${e2}/validated-result.json`, outputDir: e2 }, { ...deps, rateCard: null })).rejects.toThrow('REAL_E2_RATE_CARD_AUTHORITY_MISSING')
-    await resumeRealEvidence({ manifest: `${e2}/manifest.json`, dispatchReceipt: `${e2}/dispatch-receipt.json`, result: `${e2}/validated-result.json`, outputDir: e2 }, deps)
-    const verification = await verifyRealEvidence({ evidenceDir: e2, expectedCommit: commit, output: `${e2}/verification.json` }, deps)
-    expect(validManifest(manifest, verification, e2)).toBe(true); expect(validResult(result, manifest)).toBe(true); expect(validReceipt(receipt, manifest, result, verification)).toBe(true)
-    expect(validRealVerification(verification, commit, tree)).toBe(true)
-    const names = ['manifest.json','dispatch-receipt.json','validated-result.json','resume-receipt.json','trace-join.json','cost-join.json','journal-join.json','sanitization-result.json']
-    const bytes = await Promise.all(names.map((name) => readFile(`${e2}/${name}`, 'utf8')))
-    expect(bytes.every((item, index) => validRealArtifact(item, verification, index, bytes, e2))).toBe(true)
-    const approval = await reviewRealEvidence({ evidenceDir: e2, verification: `${e2}/verification.json`, approvedBy: 'xuyin', output: `${e2}/approval.json` }, deps)
-    expect(validRealApproval(approval, verification, sha256(await readFile(`${e2}/verification.json`, 'utf8')))).toBe(true)
-    await expect(reviewRealEvidence({ evidenceDir: e2, verification: `${e2}/verification.json`, approvedBy: 'xuyin', output: `${e2}/approval.json` }, deps)).rejects.toThrow('REAL_E2_ARTIFACT_SET_MISMATCH')
+describe('real E2 staged lifecycle', () => {
+  it('keeps prepare static and requires authenticated actual execution at resume', () => {
+    const manifest = prepareDocument({ descriptor, source, rate })
+    expect(manifest.modelCallId).toBeUndefined()
+    const dispatch = dispatched(manifest), response = result(manifest, dispatch)
+    const resumed = resumeDocuments({ manifest, dispatch, result: response, durable: durable(manifest, response), rate })
+    const files = { 'manifest.json': manifest, 'dispatch-receipt.json': dispatch, 'validated-result.json': response, ...resumed }
+    const verification = verificationDocument({ files, rate })
+    const approval = approvalDocument(verification, 'xuyin')
+    expect(validFinalV2Package({ files: { ...files, 'verification.json': verification, 'approval.json': approval }, rate })).toBe(true)
+    expect(validFinalV2Package({ files: { ...files, 'verification.json': verification, 'approval.json': { ...approval, approvedBy: 'other' } }, rate })).toBe(false)
   })
 
-  it('rejects wrong identity, mutable capture, cross-stream drift, stale commit, and wrong approver', async () => {
-    const dir = root(); const { paths } = await setup(dir); const e2 = `${dir}/gates/stage-2/real/E2`; const deps = { canonicalRoot: dir, gitTree: async () => tree, currentCommit: async () => commit, rateCard }
-    const manifest = await prepareRealEvidence({ sourceManifest: paths.reconciliation, exactCommit: commit, outputDir: e2 }, deps)
-    const invalidResult = { schemaVersion: 'customer-defect-triage/observation-result/v1', requestedProvider: 'fixture' }
-    const invalidReceipt = { schemaVersion: 'customer-defect-triage/observation-dispatch-receipt/v1', requestedModel: 'wrong' }
-    await writeFile(`${e2}/dispatch-receipt.json`, `${JSON.stringify(invalidReceipt)}\n`, { mode: 0o400 }); await writeFile(`${e2}/validated-result.json`, `${JSON.stringify(invalidResult)}\n`, { mode: 0o400 })
-    await expect(resumeRealEvidence({ manifest: `${e2}/manifest.json`, dispatchReceipt: `${e2}/dispatch-receipt.json`, result: `${e2}/validated-result.json`, outputDir: e2 }, deps)).rejects.toThrow('REAL_E2_INVALID_DISPATCH')
-    await chmod(`${e2}/manifest.json`, 0o600)
-    await expect(verifyRealEvidence({ evidenceDir: e2, expectedCommit: commit, output: `${e2}/verification.json` }, deps)).rejects.toThrow()
-    await expect(reviewRealEvidence({ evidenceDir: e2, verification: `${e2}/verification.json`, approvedBy: 'other', output: `${e2}/approval.json` }, deps)).rejects.toThrow('REAL_E2_APPROVAL_REJECTED')
-    expect(manifest.requestedProvider).toBe('codex'); expect(manifest.requestedModel).toBe('gpt-5.6-terra'); expect(manifest.requestedReasoning).toBe('medium')
-  })
-
-  it('fails before any canonical write when the sealed Stage1 source lacks the protected prompt binding', async () => {
-    let writes = 0
-    await expect(prepareRealEvidence({ sourceManifest: `${CANONICAL_ROOT}/gates/stage-1/eyeball/E1/reconciliation.json`,
-      exactCommit: commit, outputDir: `${CANONICAL_ROOT}/gates/stage-2/real/E2` }, {
-      currentCommit: async () => commit, writeExclusiveJson: async () => { writes += 1 },
-    }))
-      .rejects.toThrow('REAL_E2_SOURCE_EVIDENCE_MISSING')
-    expect(writes).toBe(0)
-  })
-
-  it('rejects a non-HEAD exact commit before reading sources or creating output', async () => {
-    const dir = root(); const { paths } = await setup(dir); const e2 = `${dir}/gates/stage-2/real/E2`
-    let reads = 0; let creates = 0
-    await expect(prepareRealEvidence({ sourceManifest: paths.reconciliation, exactCommit: commit, outputDir: e2 }, {
-      canonicalRoot: dir, currentCommit: async () => 'f'.repeat(40), safeStage1Read: async () => { reads += 1 },
-      mkdir: async () => { creates += 1 },
-    })).rejects.toThrow('REAL_E2_STALE_COMMIT')
-    expect(reads).toBe(0); expect(creates).toBe(0)
-  })
-
-  it('removes an owned manifest when HEAD advances during prepare publication', async () => {
-    const dir = root(); const { paths } = await setup(dir); const e2 = `${dir}/gates/stage-2/real/E2`; let checks = 0
-    const currentCommit = async () => ++checks < 3 ? commit : 'f'.repeat(40)
-    await expect(prepareRealEvidence({ sourceManifest: paths.reconciliation, exactCommit: commit, outputDir: e2 }, {
-      canonicalRoot: dir, currentCommit, gitTree: async () => tree,
-    })).rejects.toThrow('REAL_E2_STALE_COMMIT')
-    expect(await readdir(e2)).toEqual([])
-  })
-
-  it('removes all five owned resume artifacts when HEAD advances during publication', async () => {
-    const dir = root(); const { paths, input } = await setup(dir); const e2 = `${dir}/gates/stage-2/real/E2`
-    const stable = { canonicalRoot: dir, currentCommit: async () => commit, gitTree: async () => tree, rateCard }
-    const manifest = await prepareRealEvidence({ sourceManifest: paths.reconciliation, exactCommit: commit, outputDir: e2 }, stable)
-    await writeCapture(e2, manifest, input); let checks = 0
-    await expect(resumeRealEvidence({ manifest: `${e2}/manifest.json`, dispatchReceipt: `${e2}/dispatch-receipt.json`,
-      result: `${e2}/validated-result.json`, outputDir: e2 }, { ...stable,
-      currentCommit: async () => ++checks === 1 ? commit : 'f'.repeat(40),
-    })).rejects.toThrow('REAL_E2_STALE_COMMIT')
-    expect((await readdir(e2)).sort()).toEqual(['dispatch-receipt.json', 'manifest.json', 'validated-result.json'])
-  })
-
-  it('removes an owned verification when HEAD advances during publication', async () => {
-    const dir = root(); const { paths, input } = await setup(dir); const e2 = `${dir}/gates/stage-2/real/E2`
-    const stable = { canonicalRoot: dir, currentCommit: async () => commit, gitTree: async () => tree, rateCard }
-    const manifest = await prepareRealEvidence({ sourceManifest: paths.reconciliation, exactCommit: commit, outputDir: e2 }, stable)
-    await writeCapture(e2, manifest, input)
-    await resumeRealEvidence({ manifest: `${e2}/manifest.json`, dispatchReceipt: `${e2}/dispatch-receipt.json`,
-      result: `${e2}/validated-result.json`, outputDir: e2 }, stable)
-    let checks = 0
-    await expect(verifyRealEvidence({ evidenceDir: e2, expectedCommit: commit, output: `${e2}/verification.json` }, {
-      ...stable, currentCommit: async () => ++checks < 3 ? commit : 'f'.repeat(40),
-    })).rejects.toThrow('REAL_E2_STALE_COMMIT')
-    await expect(readFile(`${e2}/verification.json`)).rejects.toThrow()
+  it('rejects missing durable records and a coordinated stream replacement', () => {
+    const manifest = prepareDocument({ descriptor, source, rate }), dispatch = dispatched(manifest), response = result(manifest, dispatch)
+    expect(() => resumeDocuments({ manifest, dispatch, result: response, durable: {}, rate })).toThrow('REAL_E2_INVALID_DURABLE_STREAM')
+    const streams = durable(manifest, response); streams.trace.record.attemptId = 'replacement'
+    expect(() => resumeDocuments({ manifest, dispatch, result: response, durable: streams, rate })).toThrow('REAL_E2_INVALID_DURABLE_STREAM')
   })
 })

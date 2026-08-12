@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { lstatSync, realpathSync } from "node:fs";
+import { lstatSync, readFileSync, realpathSync } from "node:fs";
 import { dirname, join, resolve, sep } from "node:path";
 import { canonicalJson } from "../canonical-json.mjs";
 import { sha256 } from "../sha256.mjs";
@@ -62,6 +62,7 @@ export const validateApproval = (document, schema, hashes, scope, code) => {
 };
 
 const AUTHORITY_VERIFIER = "/usr/local/libexec/customer-defect-triage-authority-verifier";
+export const AUTHORITY_VERIFIER_SHA256 = "cfd918e3d1fe3c2ae5726dced5e253f7df11731037786770b164e33951d1f6ba";
 const AUTHORITY_TIMEOUT_MS = 2_000;
 export const STAGE7_ROLLOUT_OPTION_KEYS = Object.freeze([
   "--shadow-scope", "--shadow-window", "--real-shadow", "--shadow-approval",
@@ -114,12 +115,12 @@ const trustedAuthorityAncestors = (path) => {
     return info.isDirectory() && !info.isSymbolicLink() && info.uid === 0 && !(info.mode & 0o022);
   });
 };
-const trustedAuthorityExecutable = (path) => {
+const trustedAuthorityExecutable = (path, expectedSha256) => {
   try {
     const info = lstatSync(path);
     return trustedAuthorityAncestors(path) && realpathSync(path) === path && info.isFile()
       && !info.isSymbolicLink() && info.uid === 0 && Boolean(info.mode & 0o111)
-      && !(info.mode & 0o022);
+      && !(info.mode & 0o022) && sha256(readFileSync(path)) === expectedSha256;
   } catch {
     return false;
   }
@@ -140,7 +141,7 @@ export const verifyExternalAuthority = (authorityKind, payload, metadata = {}) =
   const inspect = metadata.inspect ?? trustedAuthorityExecutable;
   const request = authorityRequest(authorityKind, payload);
   try {
-    const output = inspect(verifier) && (metadata.runner ?? execFileSync)(verifier, [], {
+    const output = inspect(verifier, AUTHORITY_VERIFIER_SHA256) && (metadata.runner ?? execFileSync)(verifier, [], {
       encoding: "utf8",
       env: authorityEnvironment(),
       input: `${request}\n`,
@@ -165,7 +166,8 @@ const authorityIdentifiers = (authorityKind, payload) => {
   const artifacts = Object.values(payload.artifacts ?? {}).map(parseAuthorityArtifact);
   if (artifacts.some((value) => !value)) return null;
   if (authorityKind === "real-e2") {
-    return { attemptId: artifacts[0].attemptId, artifactIds: artifacts[0].artifactIds };
+    const verification = parseAuthorityArtifact(payload.artifacts?.["verification.json"]);
+    return typeof verification?.attemptId === "string" ? { attemptId: verification.attemptId } : null;
   }
   if (authorityKind === "jenkins") {
     const runs = artifacts[0].runs?.map(({ runId, jenkinsControllerUrl, jenkinsJobFullName,
@@ -176,7 +178,7 @@ const authorityIdentifiers = (authorityKind, payload) => {
   }
   return { captureIds: Object.keys(payload.captureHashes ?? {}).sort() };
 };
-const authorityPayload = (authorityKind, payload) => {
+export const authorityPayload = (authorityKind, payload) => {
   const validCandidate = /^[a-f0-9]{40}$/.test(payload?.candidateCommit)
     && /^[a-f0-9]{40}$/.test(payload?.candidateTree);
   const identifiers = authorityIdentifiers(authorityKind, payload);

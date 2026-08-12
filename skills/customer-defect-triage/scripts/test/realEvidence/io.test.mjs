@@ -1,9 +1,9 @@
-import { access, chmod, lstat, mkdir, symlink, writeFile } from 'node:fs/promises'
+import { access, chmod, lstat, mkdir, open, symlink, writeFile } from 'node:fs/promises'
 import { mkdtempSync, realpathSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { prepareDirectory, publish, safeE2Read, safeStage1Read } from '../../lib/realEvidence/io.mjs'
+import { prepareDirectory, publish, safeDurableRead, safeE2Read, safeStage1Read } from '../../lib/realEvidence/io.mjs'
 
 const root = () => realpathSync(mkdtempSync(join(tmpdir(), 'real-io-')))
 
@@ -29,6 +29,31 @@ describe('safe real evidence reads', () => {
     await expect(safeE2Read(`${e2}/artifact.json`, { canonicalRoot: dir })).rejects.toThrow('REAL_E2_UNSAFE_ARTIFACT')
     await chmod(`${e2}/artifact.json`, 0o400)
     await expect(safeE2Read(`${e2}/artifact.json`, { canonicalRoot: dir })).resolves.toBe('{}\n')
+  })
+
+  it('rejects a same-inode content rewrite whose restored identity differs only by descriptor ctime', async () => {
+    const dir = root(), path = `${dir}/durable.json`
+    await writeFile(path, '{}\n', { mode: 0o400 })
+    const racedOpen = async (...args) => {
+      const handle = await open(...args); let opened
+      return {
+        stat: async () => {
+          const current = await handle.stat()
+          if (!opened) { opened = current; return current }
+          const drifted = Object.create(current)
+          for (const [key, value] of Object.entries({ mode: opened.mode, gid: opened.gid, size: opened.size,
+            mtimeMs: opened.mtimeMs, ctimeMs: opened.ctimeMs + 1 })) Object.defineProperty(drifted, key, { value })
+          return drifted
+        },
+        readFile: async (...readArgs) => {
+          const bytes = await handle.readFile(...readArgs)
+          await chmod(path, 0o600); await writeFile(path, '[]\n'); await chmod(path, 0o400)
+          return bytes
+        },
+        close: () => handle.close(),
+      }
+    }
+    await expect(safeDurableRead(path, { canonicalRoot: dir, open: racedOpen })).rejects.toThrow('REAL_E2_PATH_RACE')
   })
 
   it('validates existing ancestors before creating any missing directory', async () => {

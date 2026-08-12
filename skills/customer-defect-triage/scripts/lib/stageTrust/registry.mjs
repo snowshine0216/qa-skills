@@ -3,11 +3,10 @@ import { canonicalJson } from "../canonical-json.mjs";
 import { sha256 } from "../sha256.mjs";
 import { gateRoot, hash, oid, stageContract } from "./contract.mjs";
 const words = (value) => value.split(" ");
-export const REAL_ARTIFACT_NAMES = Object.freeze(words("manifest.json dispatch-receipt.json validated-result.json resume-receipt.json "
-  + "trace-join.json cost-join.json journal-join.json sanitization-result.json"));
-export const REAL_ARTIFACT_SCHEMAS = Object.freeze(words("observation-spawn-manifest observation-dispatch-receipt observation-result "
-  + "observation-resume-state observation-stream-write-receipt observation-stream-write-receipt observation-stream-write-receipt "
-  + "sanitized-evidence-manifest").map((name) => `customer-defect-triage/${name}/v1`));
+export const REAL_ARTIFACT_NAMES_V1 = Object.freeze(words("manifest.json dispatch-receipt.json validated-result.json resume-receipt.json trace-join.json cost-join.json journal-join.json sanitization-result.json"));
+export const REAL_ARTIFACT_SCHEMAS_V1 = Object.freeze(words("observation-spawn-manifest observation-dispatch-receipt observation-result observation-resume-state observation-stream-write-receipt observation-stream-write-receipt observation-stream-write-receipt sanitized-evidence-manifest").map((name) => `customer-defect-triage/${name}/v1`));
+export const REAL_ARTIFACT_NAMES = Object.freeze([...REAL_ARTIFACT_NAMES_V1, "verification.json", "approval.json"]);
+export const REAL_ARTIFACT_SCHEMAS = Object.freeze(words("real-e2-manifest real-e2-dispatch-receipt real-e2-validated-result real-e2-resume-receipt real-e2-stream-join real-e2-stream-join real-e2-stream-join real-e2-sanitization-result real-e2-verification real-e2-approval").map((name) => `customer-defect-triage/${name}/v2`));
 export const STAGE6_CAPTURES = Object.freeze(words("triage-desktop.png triage-medium.png triage-mobile.png summary.png needs-human-review.png "
   + "assignment-pending.png stale-revision.png assignment-confirmed.png corrected-proposal.png no-proposal.png processed-non-triage.png"));
 export const STAGE6_JOURNEYS = Object.freeze(STAGE6_CAPTURES.map((name) => name.replace(".png", "")));

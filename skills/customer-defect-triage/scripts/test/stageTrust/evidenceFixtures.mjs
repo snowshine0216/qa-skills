@@ -42,7 +42,7 @@ export const vitestReport = (profile = "closed", repositoryRoot = "/qa") => {
 export const playwrightReport = () => vitestReport("playwright");
 const fact = (index, revision) => ({ schemaVersion: "customer-defect-triage/comment-author-fact/v1", issueKey: "BCDA-10700", lifecycleGeneration: 1,
   commentId: `comment-${index}`, commentCreatedAt: revision, commentUpdatedAt: revision, sourceKind: "jira_comment",
-  authorAccountId: `account-${index}`, authorAccountType: "atlassian", identityStatus: "resolved", authorKind: "human", sourceRevision: revision,
+  authorAccountId: `account-${index}`, authorAccountType: "atlassian", identityStatus: "present", authorKind: "human", sourceRevision: revision,
   sourcePolicyVersion: "customer-defect-source-v2", redactionProfileVersion: "customer-defect-redaction-v2", asOfCutoff: "2026-08-11T00:00:00.000Z",
   derivationReason: "comment_author_observed" });
 const promptInputForFacts = (facts) => ({ issueKey: facts[0].issueKey,
@@ -57,8 +57,8 @@ const recordForFacts = (facts) => {
     fields: { sanitizedObservationEvidence: promptInputForFacts(facts) }, comments, changelog: [] };
   return { ...unsigned, checksum: sha256(canonicalJson(unsigned)) };
 };
-export const factArtifact = (commit, tree, sourceHash, revision = "2026-08-10T00:00:00.000Z") => {
-  const facts = Array.from({ length: 16 }, (_, index) => fact(index, revision));
+export const factArtifact = (commit, tree, sourceHash, revision = "2026-08-10T00:00:00.000Z", cutoff = "2026-08-11T00:00:00.000Z") => {
+  const facts = Array.from({ length: 16 }, (_, index) => ({ ...fact(index, revision), asOfCutoff: cutoff })).toSorted((left, right) => left.commentId.localeCompare(right.commentId));
   const source = recordForFacts(facts);
   return text({ schemaVersion: "customer-defect-triage/comment-author-facts/v1", candidateCommit: commit, candidateTree: tree,
     stage1SourceManifestSha256: sourceHash, sanitizedObservationEvidenceSha256: sha256(canonicalJson(promptInputForFacts(facts))),

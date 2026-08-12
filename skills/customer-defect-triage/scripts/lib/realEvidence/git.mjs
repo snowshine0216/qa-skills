@@ -21,3 +21,15 @@ export const gitJson = async (commit, path, overrides = {}) => {
   const { stdout } = await execute('git', ['show', `${commit}:${path}`], { cwd: process.cwd(), encoding: 'utf8' })
   try { return JSON.parse(stdout) } catch { throw new Error('REAL_E2_INVALID_GIT_JSON') }
 }
+
+const gitValue = async (commit, path, overrides, format) => {
+  if (typeof overrides[format] === 'function') return overrides[format](commit, path)
+  const { stdout } = await execute('/usr/bin/git', ['show', `${commit}:${path}`], { cwd: process.cwd(), encoding: 'utf8' })
+  return stdout
+}
+export const gitText = (commit, path, overrides = {}) => gitValue(commit, path, overrides, 'gitText')
+export const gitBlob = async (commit, path, overrides = {}) => {
+  if (typeof overrides.gitBlob === 'function') return overrides.gitBlob(commit, path)
+  const { stdout } = await execute('/usr/bin/git', ['rev-parse', `${commit}:${path}`], { cwd: process.cwd(), encoding: 'utf8' })
+  return stdout.trim()
+}

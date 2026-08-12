@@ -1,7 +1,7 @@
 import { canonicalJson } from "../canonical-json.mjs";
 import { sha256 } from "../sha256.mjs";
 import { hash, oid } from "./contract.mjs";
-import { exactValues, fields, generationId, REAL_ARTIFACT_SCHEMAS, same, validIsoTimestamp } from "./registry.mjs";
+import { exactValues, fields, generationId, REAL_ARTIFACT_SCHEMAS_V1 as REAL_ARTIFACT_SCHEMAS, same, validIsoTimestamp } from "./registry.mjs";
 export { exactValues, fields, generationId, same };
 export const nonnegative = (value) => Number.isSafeInteger(value) && value >= 0;
 const nonempty = (value) => typeof value === "string" && value.length > 0;

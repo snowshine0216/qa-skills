@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 import { spawnSync } from 'node:child_process'
 import { chmod, lstat, mkdir, open, readFile, readdir, realpath, writeFile } from 'node:fs/promises'
-import { homedir } from 'node:os'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createCommandRegistry, dispatchCommand } from './lib/command-registry.mjs'
+import { CANONICAL_REPOSITORY_ROOT } from './lib/runtime/canonicalRoot.mjs'
 
 const repositoryRoot = () => fileURLToPath(new URL('../../../', import.meta.url))
 
@@ -65,7 +65,7 @@ const reviewStagePromotion = async (options) => {
   return { path: options.output, ...document }
 }
 
-const defaultHome = () => process.env.QA_SKILLS_HOME ?? resolve(homedir(), '.qa-skills')
+const defaultHome = () => CANONICAL_REPOSITORY_ROOT
 
 const currentHeadCommit = () => {
   const repoRoot = fileURLToPath(new URL('../../../', import.meta.url))
@@ -132,7 +132,15 @@ const validatePromotionLazy = async (...args) => {
   return validateStage1Promotion(...args)
 }
 
-const runtimeFor = (deps) => ({
+const realEvidenceAdaptersLazy = async (deps) => {
+  const { createProductionRealEvidenceAdapters } = await import('./lib/realEvidence/adapters/index.mjs')
+  return createProductionRealEvidenceAdapters({ canonicalRoot: deps.canonicalRoot, ...deps.outerDispatchAuthorityOptions })
+}
+
+const loadDurableRecordLazy = async (options, deps) => (await realEvidenceAdaptersLazy(deps)).loadDurableRecord(options)
+const verifyDispatchAuthorityLazy = async (options, deps) => (await realEvidenceAdaptersLazy(deps)).verifyDispatchAuthority(options)
+
+export const runtimeFor = (deps) => ({
   home: deps.home ?? defaultHome,
   readJson: deps.readJson ?? readJsonIfPresent,
   readText: deps.readText ?? readTextIfPresent,
@@ -148,6 +156,12 @@ const runtimeFor = (deps) => ({
   validatePromotion: deps.validatePromotion ?? validatePromotionLazy,
   currentCommit: deps.currentCommit ?? currentHeadCommit,
   writeGate: deps.writeGate ?? writeGateLazy,
+  canonicalRoot: deps.canonicalRoot,
+  publisher: deps.publisher,
+  amendmentDescriptor: deps.amendmentDescriptor,
+  rateAuthority: deps.rateAuthority,
+  loadDurableRecord: deps.loadDurableRecord ?? ((options) => loadDurableRecordLazy(options, deps)),
+  verifyDispatchAuthority: deps.verifyDispatchAuthority ?? ((options) => verifyDispatchAuthorityLazy(options, deps)),
 })
 
 export const runCli = (args, deps = {}) =>

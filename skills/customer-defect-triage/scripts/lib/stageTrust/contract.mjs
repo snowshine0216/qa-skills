@@ -20,19 +20,16 @@ const contract = (stage, automated, eyeball, stageEvidence) => Object.freeze({
   automated: Object.freeze(automated), eyeball: Object.freeze(eyeball),
   evidence: stageEvidence, nextStage: stage === 7 ? null : stage + 1,
 });
-export const text = (value) => `${canonicalJson(value)}\n`;
-export const digest = (value) => sha256(typeof value === "string" ? value : text(value));
-export const oid = (value) => typeof value === "string" && /^[a-f0-9]{40}$/.test(value);
-export const hash = (value) => typeof value === "string" && /^[a-f0-9]{64}$/.test(value);
+export const text = (value) => `${canonicalJson(value)}\n`; export const digest = (value) => sha256(typeof value === "string" ? value : text(value));
+export const oid = (value) => typeof value === "string" && /^[a-f0-9]{40}$/.test(value); export const hash = (value) => typeof value === "string" && /^[a-f0-9]{64}$/.test(value);
 export const cutoverClosure = (value) => keys(value, ["unsafeMutationCount", "replayMismatchCount", "legacyNotifierOverlapCount"])
   && Object.values(value).every((count) => count === 0);
-export const PRODUCTION_APPROVER = "xuyin";
-const stage = (number, entries) => contract(number,
+export const PRODUCTION_APPROVER = "xuyin"; const stage = (number, entries) => contract(number,
   entries.filter(([id]) => id.startsWith("A")).map(([id]) => id),
   entries.filter(([id]) => id.startsWith("E")).map(([id]) => id),
   evidence(entries),
 );
-export const STAGE_2_CONTRACT = stage(2, [
+export const STAGE_2_CONTRACT_V1 = stage(2, [
     ["A1", ["automated/A1/vitest.json"], "stage2-a1-tests"],
     ["A2", ["automated/A2/vitest.json", "automated/A2/comment-author-facts.json", "automated/A2/full-comment-inventory.json"],
       "stage2-a2-tests-and-body-free-facts"],
@@ -42,11 +39,17 @@ export const STAGE_2_CONTRACT = stage(2, [
     ["E1", ["eyeball/E1/chronological-evidence.md", "eyeball/E1/comment-author-provenance.md"], "chronological-review"],
     ["E2", ["real/E2/verification.json", "real/E2/approval.json"], "real-outer-orchestrator"],
 ]);
+export const STAGE_2_CONTRACT_V2 = stage(2, [
+  ["A1", ["automated/A1/vitest.json"], "stage2-a1-tests"],
+  ["A2", ["automated/A2/vitest.json", "automated/A2/comment-author-facts.json", "automated/A2/full-comment-inventory.json", "automated/A2/sanitized-observation-evidence.json"], "stage2-a2-tests-and-body-free-facts"],
+  ["A3", ["automated/A3/vitest.json"], "stage2-a3-tests"], ["A4", ["automated/A4/evaluation.json"], "golden-adjudication"], ["A5", ["automated/A5/result.json"], "attempt-evidence"],
+  ["E1", ["eyeball/E1/chronological-evidence.md", "eyeball/E1/comment-author-provenance.md"], "chronological-review"],
+  ["E2", ["real/E2/verification.json", "real/E2/approval.json"], "real-outer-orchestrator-v2"],
+]);
+export const STAGE_2_CONTRACT = STAGE_2_CONTRACT_V2;
 export const STAGE_3_CONTRACT = stage(3, [
-    ["A1", ["automated/A1/vitest.json"], "stage3-lifecycle-tests"],
-    ["A2", ["automated/A2/vitest.json"], "stage3-summary-tests"],
-    ["A3", ["automated/A3/vitest.json"], "stage3-recent-tests"],
-    ["A4", ["automated/A4/vitest.json"], "stage3-outbox-tests"],
+    ["A1", ["automated/A1/vitest.json"], "stage3-lifecycle-tests"], ["A2", ["automated/A2/vitest.json"], "stage3-summary-tests"],
+    ["A3", ["automated/A3/vitest.json"], "stage3-recent-tests"], ["A4", ["automated/A4/vitest.json"], "stage3-outbox-tests"],
     ["A5", ["automated/A5/result.json"], "stage3-replay"],
     ["E1", ["eyeball/E1/lifecycle-review.md"], "stage3-lifecycle-review"],
 ]);
@@ -65,16 +68,14 @@ export const STAGE_4_CONTRACT = stage(4, [
     ["E2", ["eyeball/E2/proposal-evaluation.md"], "stage4-proposal-review"],
 ]);
 export const STAGE_5_CONTRACT = stage(5, [
-    ["A1", ["automated/A1/vitest.json"], "stage5-a1-tests"],
-    ["A2", ["automated/A2/vitest.json"], "stage5-a2-tests"],
+    ["A1", ["automated/A1/vitest.json"], "stage5-a1-tests"], ["A2", ["automated/A2/vitest.json"], "stage5-a2-tests"],
     ["A3", ["automated/A3/vitest.json"], "stage5-a3-tests"],
     ["A4", ["knowledge-sync-report.json", "knowledge-sync-report.md"], "stage5-replay"],
     ["E1", ["examples/ready/summary.md", "examples/ready/draft.md"], "stage5-ready-review"],
     ["E2", ["examples/incomplete-and-reopened/summary.md"], "stage5-incomplete-reopened-review"],
 ]);
 export const STAGE_6_CONTRACT = stage(6, [
-    ["A1", ["automated/A1/vitest.json"], "stage6-view-tests"],
-    ["A2", ["automated/A2/vitest.json"], "stage6-http-tests"],
+    ["A1", ["automated/A1/vitest.json"], "stage6-view-tests"], ["A2", ["automated/A2/vitest.json"], "stage6-http-tests"],
     ["A3", ["automated/A3/result.json"], "stage6-operator"],
     ["A4", ["automated/A4/result.json"], "stage6-assignment-replay"],
     ["A5", ["@repository/output/playwright/customer-defect-triage/results.json",
@@ -101,7 +102,7 @@ export const STAGE_7_CONTRACT = stage(7, [
       "rollout/real/jenkins/run-manifest.json rollout/real/jenkins/run-receipt.json rollout/real/policy/approval.json"
     ).split(" "), "stage7-rollout"],
 ]);
-export const STAGE_CONTRACTS = Object.freeze(Object.fromEntries([STAGE_2_CONTRACT, STAGE_3_CONTRACT, STAGE_4_CONTRACT,
+export const STAGE_CONTRACTS = Object.freeze(Object.fromEntries([STAGE_2_CONTRACT_V2, STAGE_3_CONTRACT, STAGE_4_CONTRACT,
   STAGE_5_CONTRACT, STAGE_6_CONTRACT, STAGE_7_CONTRACT].map((value) => [value.stage, value])));
 export const stageContract = (stage) => STAGE_CONTRACTS[stage] ?? null;
 export const gateRoot = (root) => `${root}/output/customer-defect-triage/gates`;
@@ -196,5 +197,4 @@ export const parseClosedOptions = (args, options) => {
   }, {});
   return Object.freeze({ verb, values: Object.freeze(values) });
 };
-export const validateSuccessor = (document) =>
-  validateSuccessorDocument(document, SUCCESSOR_PATHS);
+export const validateSuccessor = (document) => validateSuccessorDocument(document, SUCCESSOR_PATHS);

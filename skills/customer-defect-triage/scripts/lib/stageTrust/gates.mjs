@@ -3,9 +3,8 @@ import { CAPSULE_FILES, PRODUCTION_APPROVER, STAGE_2_CONTRACT, STAGE_3_CONTRACT,
   validateApproval, validateCanonicalGateResult, validateNames, validateStageContract, validateVerification } from "./contract.mjs";
 import { evidenceMap, fail, gateResultPath, validGateEvidence } from "./registry.mjs";
 import { validateEvidenceProfiles } from "./rollout.mjs";
-import { verifyBoundRealArtifacts } from "./stage6.mjs";
-import { validRealApproval, validRealVerification } from "./stage6.mjs";
 import { assertBoundHash } from "./transition.mjs";
+import { validateAmendmentE2 } from "./amendment/e2.mjs";
 export { validateEvidenceProfiles } from "./rollout.mjs";
 const equal = (left, right) => canonicalJson(left) === canonicalJson(right);
 const sum = (bytes, deps) => (deps.hashText ?? digest)(bytes);
@@ -36,42 +35,20 @@ export const readLockedDocs = async (fs, root, directory, names, locked = false)
       })));
 };
 const readRealE2 = async (input, deps, evidence) => {
-  const validPaths = deps.safeRoot && realPath(input.realEvidence, deps.safeRoot)
-    && realPath(input.realApproval, deps.safeRoot) && input.realEvidence !== input.realApproval;
-  if (!validPaths) fail("GATE_WRITE_INVALID");
-  const [verificationBytes, approvalBytes] = await Promise.all([
-    deps.readBound(deps.safeRoot, input.realEvidence), deps.readBound(deps.safeRoot, input.realApproval),
-  ]);
-  const verification = parse(verificationBytes, "REAL_E2_INVALID");
-  const approval = parse(approvalBytes, "REAL_E2_INVALID");
-  const verificationSha256 = sum(verificationBytes, deps);
-  const approvalSha256 = sum(approvalBytes, deps);
-  if (!validRealVerification(verification, input.candidateCommit, input.candidateTree)) fail("REAL_E2_INVALID");
-  if (!validRealApproval(approval, verification, verificationSha256)) fail("REAL_E2_INVALID");
-  if (evidence?.E2?.artifacts?.[0]?.sha256 !== verificationSha256 || evidence?.E2?.artifacts?.[1]?.sha256 !== approvalSha256) fail("REAL_E2_INVALID");
-  await verifyBoundRealArtifacts(pathAt(deps.safeRoot, 2, "real/E2"), verification, deps);
-  if (
-    !(await deps.verifyRealAuthority?.({
-      candidateCommit: input.candidateCommit,
-      candidateTree: input.candidateTree,
-      artifacts: {
-        verification: { bytes: verificationBytes, sha256: verificationSha256 },
-        approval: { bytes: approvalBytes, sha256: approvalSha256 },
-      },
-    }))
-  )
-    fail("REAL_E2_EXTERNAL_AUTHORITY_INVALID");
-  return Object.freeze({ verificationSha256, approvalSha256 });
+  return validateAmendmentE2({ root: deps.safeRoot, evidencePath: input.realEvidence, approval: input.realApproval, evidence,
+    candidateCommit: input.candidateCommit, candidateTree: input.candidateTree, amendmentSealSha256: input.amendmentSealSha256 }, deps);
 };
 const gateVerification = (value, contract, next, root) => {
   const expected = [
     "schemaVersion", "status", "candidateCommit", "candidateTree", "gateResultPath", "gateResultSha256",
     "realEvidencePath", "realApprovalPath", "predecessorSealSha256", "successorSealSha256",
     "predecessorCapsuleSealSha256", "evidence", "nextContract",
+    ...(contract.stage === 2 ? ["amendmentSealSha256"] : []),
   ];
   if (!keys(value, expected) || value.schemaVersion !== "customer-defect-triage/stage-gate-verification/v1") fail("GATE_VERIFICATION_INVALID");
   if (value.status !== "green" || !oid(value.candidateCommit) || !oid(value.candidateTree)) fail("GATE_VERIFICATION_INVALID");
-  if (!hash(value.predecessorSealSha256) || !hash(value.successorSealSha256)) fail("GATE_VERIFICATION_INVALID");
+  if (!hash(value.predecessorSealSha256) || !hash(value.successorSealSha256)
+    || (contract.stage === 2 && !hash(value.amendmentSealSha256))) fail("GATE_VERIFICATION_INVALID");
   if (!validGateEvidence(value.evidence, contract, next, root) || !equal(value.nextContract, next)) fail("GATE_VERIFICATION_INVALID");
   if (value.gateResultPath !== gateResultPath(root, contract.stage) || !hash(value.gateResultSha256)) fail("GATE_VERIFICATION_INVALID");
   if (contract.stage === 2 && (!realPath(value.realEvidencePath, root) || !realPath(value.realApprovalPath, root))) fail("GATE_VERIFICATION_INVALID");
@@ -147,6 +124,7 @@ const gateDocuments = (input, contract, nextContract, evidence, resultBytes, dep
     realEvidencePath: contract.stage === 2 ? input.realEvidence : null,
     realApprovalPath: contract.stage === 2 ? input.realApproval : null,
     predecessorSealSha256: input.predecessorSealSha256, successorSealSha256: input.successorSealSha256,
+    ...(contract.stage === 2 ? { amendmentSealSha256: input.amendmentSealSha256 } : {}),
     predecessorCapsuleSealSha256: input.predecessorCapsuleSealSha256, evidence, nextContract,
   };
   const contractSha256 = sum(text(contract), deps);

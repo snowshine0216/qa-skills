@@ -5,12 +5,14 @@ import { fail } from "./registry.mjs";
 import { validStage4Artifacts, validStage4Cohesion } from "./stage4.mjs";
 import { bodyFree, exactProjects, jiraTimestamp, rfc3339, same } from "./observation.mjs";
 import { validStage6OperatorJoin, validStage6Playwright, verifyStage6CaptureHashes } from "./stage6.mjs";
+import { validSanitizedObservationEvidence } from "../promptAuthority/sanitizedObservationEvidence.mjs";
 
 export { validStage4Artifacts, validStage4Cohesion } from "./stage4.mjs";
 export { validStage6OperatorJoin, validStage6Playwright, verifyStage6CaptureHashes } from "./stage6.mjs";
 export { validateStage7Rollout } from "./stage7.mjs";
 
 const sum = (bytes, deps) => (deps.hashText ?? digest)(bytes);
+const POLICY_PATH = "skills/customer-defect-triage/config/comment-author-policy.json";
 const capsulePath = (root, stage, name) => `${gateRoot(root)}/stage-${stage}/gate-capsule/${name}`;
 const sealed = (verification, seal, bytes, schema, deps) => seal?.schemaVersion === schema && seal.status === "green"
   && seal.verificationSha256 === sum(text(verification), deps) && typeof bytes === "string";
@@ -76,6 +78,21 @@ export const validFullCommentInventory = async (bytes, root, deps, commit, tree)
       && inventory.commentCount === expected.length && inventory.comments.length === expected.length
       && new Set(inventory.comments.map(identity)).size === expected.length
       && expected.every(({ source, comment }) => inventory.comments.some((item) => item.commentId === comment.id && inventoryMatch(item, source)));
+  } catch { return false; }
+};
+const validPromptAuthority = async (bytes, root, deps, commit, tree) => {
+  try {
+    const artifact = json(bytes[3]);
+    const [reconciliationBytes, sourceBytes, policyBytes, entry] = await Promise.all([
+      (deps.readStage1Source ?? deps.readBound)(root, `${gateRoot(root)}/stage-1/eyeball/E1/reconciliation.json`),
+      (deps.readStage1Source ?? deps.readBound)(root, sourcePath(root, "BCDA-10700")),
+      deps.readRepositoryBound(POLICY_PATH), deps.entryAtCommit(commit, POLICY_PATH),
+    ]);
+    const input = { reconciliationBytes, sourceBytes, policyBytes, policyPath: POLICY_PATH, cutoff: artifact?.cutoff,
+      candidateCommit: commit, candidateTree: tree, authorPolicyGitBlob: entry?.oid, a2Facts: json(bytes[1]), a2Inventory: json(bytes[2]),
+      sourceAnchors: { reconciliationSha256: deps.approvedStage1E1.reconciliationSha256,
+        sourceSha256: deps.approvedStage1SourceRecordSha256 } };
+    return Boolean(entry?.oid) && validSanitizedObservationEvidence(artifact, input);
   } catch { return false; }
 };
 const stage2Facts = async (deps, expectedStage3SealSha256) => {
@@ -145,7 +162,8 @@ export const validateEvidenceProfiles = async (evidence, contract, deps, candida
       && validEvidenceProfile(group.profile, value, candidateCommit, candidateTree, index, bytes, deps.repositoryRoot));
     if (!valid) fail("EVIDENCE_PROFILE_INVALID");
     if (group.profile === "stage2-a2-tests-and-body-free-facts" && (!(await validStage1FactBinding(bytes[1], deps.safeRoot, deps))
-      || !(await validFullCommentInventory(bytes[2], deps.safeRoot, deps, candidateCommit, candidateTree)))) fail("EVIDENCE_PROFILE_INVALID");
+      || !(await validFullCommentInventory(bytes[2], deps.safeRoot, deps, candidateCommit, candidateTree))
+      || !(await validPromptAuthority(bytes, deps.safeRoot, deps, candidateCommit, candidateTree)))) fail("EVIDENCE_PROFILE_INVALID");
     groups[id] = bytes;
   }
   if (contract.stage === 4) {

@@ -163,7 +163,8 @@ export const validEvidenceProfile = (profile, bytes, commit, tree, index, group 
   if (profile === "playwright-json") return playwright(bytes);
   if (profile === "stage2-a2-tests-and-body-free-facts") return index === 0 ? vitest(bytes, "stage2-a2-tests", repositoryRoot)
     : index === 1 ? validFacts(parse(bytes), commit, tree)
-      : parse(bytes)?.schemaVersion === "customer-defect-triage/full-comment-inventory/v1" && !unsafe(parse(bytes));
+      : index === 2 ? parse(bytes)?.schemaVersion === "customer-defect-triage/full-comment-inventory/v1" && !unsafe(parse(bytes))
+        : parse(bytes)?.schemaVersion === "customer-defect-triage/sanitized-observation-evidence/v1" && candidate(parse(bytes), commit, tree);
   if (profile === "golden-adjudication") return checkedResult(bytes, commit, tree, [],
     (value) => value.goldenMatchRate === 1 && value.lostHumanObservationCount === 0
       && value.expectedIssueCount === 6 && value.matchedIssueCount === 6);
@@ -171,16 +172,15 @@ export const validEvidenceProfile = (profile, bytes, commit, tree, index, group 
     ["missingBindingCount", "inventedZeroCount", "crossStreamMismatchCount"],
     (value) => value.completeAttemptEvidence === true);
   if (profile === "real-outer-orchestrator") return realOuterArtifact(bytes, commit, tree, index);
+  if (profile === "real-outer-orchestrator-v2") return parse(bytes)?.schemaVersion === (index === 0
+    ? "customer-defect-triage/real-e2-verification/v2" : "customer-defect-triage/real-e2-approval/v2");
   if (Object.hasOwn(STAGE_TRUST_TEST_FILES, profile)) return vitest(bytes, profile, repositoryRoot);
   const stage4 = validateStage4Profile(profile, bytes, commit, tree, index, stage4ProfileDeps(repositoryRoot));
   if (stage4 !== null) return stage4;
-  if (profile === "stage5-replay") return index === 0
-    ? stage5Replay(bytes, commit, tree) : markdown(bytes, commit, tree);
-  if (profile === "stage5-ready-review") return index === 0
-    ? namedReview(bytes, commit, tree, "# Ready Knowledge Summary", ["rootCause:", "evidence:", "readiness: ready"])
+  if (profile === "stage5-replay") return index === 0 ? stage5Replay(bytes, commit, tree) : markdown(bytes, commit, tree);
+  if (profile === "stage5-ready-review") return index === 0 ? namedReview(bytes, commit, tree, "# Ready Knowledge Summary", ["rootCause:", "evidence:", "readiness: ready"])
     : namedReview(bytes, commit, tree, "# Ready Knowledge Draft", ["status: draft-only"]);
-  if (profile === "stage3-lifecycle-review") return namedReview(bytes, commit, tree,
-    "# Lifecycle Replay Review", ["## Journal Traceability", "## High-water Marks"]);
+  if (profile === "stage3-lifecycle-review") return namedReview(bytes, commit, tree, "# Lifecycle Replay Review", ["## Journal Traceability", "## High-water Marks"]);
   if (profile === "stage4-proposal-review") return namedReview(bytes, commit, tree, "# Proposal Evaluation Review", ["0.90", "0.85", "## Cohort isolation"]);
   if (profile === "stage5-incomplete-reopened-review") return namedReview(bytes, commit, tree,
     "# Incomplete and Reopened Knowledge Summary", ["incompleteReasons:", "reopened: true", "superseded: true"]);

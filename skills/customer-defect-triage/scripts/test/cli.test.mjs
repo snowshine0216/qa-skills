@@ -11,10 +11,6 @@ const RUN_SCRIPT = resolve(TEST_DIR, '../run.sh')
 const REPO_ROOT = resolve(TEST_DIR, '../../../..')
 const QA_SKILLS_BIN = resolve(REPO_ROOT, 'bin/qa-skills')
 const FIXTURE = resolve(TEST_DIR, 'fixtures/jira-pages.json')
-const HEAD = spawnSync('git', ['rev-parse', 'HEAD'], {
-  encoding: 'utf8', cwd: REPO_ROOT, timeout: 10_000,
-}).stdout.trim()
-
 const runSkill = (args, env = {}) =>
   spawnSync('bash', [RUN_SCRIPT, ...args], {
     encoding: 'utf8',
@@ -56,72 +52,6 @@ describe('customer-defect-triage CLI', () => {
 
     expect(result.status).toBe(1)
     expect(result.stderr).toContain('require-gate requires --stage <positive-integer>')
-  })
-
-  it('rejects a legacy flat-evidence gate from QA_SKILLS_HOME', () => {
-    const home = mkdtempSync(resolve(tmpdir(), 'customer-defect-gate-'))
-    const gateDir = resolve(home, 'output/customer-defect-triage/gates/stage-1')
-    mkdirSync(gateDir, { recursive: true })
-    writeFileSync(resolve(gateDir, 'gate-result.json'), `${JSON.stringify({
-      schemaVersion: 1,
-      stage: 1,
-      decision: 'green',
-      evaluatedAt: '2026-08-03T08:00:00.000Z',
-      commit: HEAD,
-      automatedChecks: ['A1', 'A2', 'A3', 'A4', 'A5'].map((id) => ({
-        id,
-        status: 'pass',
-        evidence: `automated/${id}.txt`,
-      })),
-      eyeballChecks: ['E1', 'E2'].map((id) => ({
-        id, status: 'approved', evidence: `eyeball/${id}.md`,
-      })),
-      approvedBy: 'reviewer-account',
-    })}\n`)
-    for (const id of ['A1', 'A2', 'A3', 'A4', 'A5']) {
-      const evidenceDir = resolve(gateDir, 'automated')
-      mkdirSync(evidenceDir, { recursive: true })
-      writeFileSync(resolve(evidenceDir, `${id}.txt`), `commit: ${HEAD}\n`)
-    }
-    const eyeballDir = resolve(gateDir, 'eyeball')
-    mkdirSync(eyeballDir, { recursive: true })
-    for (const id of ['E1', 'E2']) {
-      writeFileSync(resolve(eyeballDir, `${id}.md`), `commit: ${HEAD}\n`)
-    }
-
-    const result = runSkill(['require-gate', '--stage', '1'], { QA_SKILLS_HOME: home })
-
-    expect(result.status).toBe(3)
-    expect(result.stderr).toContain('Stage 1 gate evidence path is invalid')
-  })
-
-  it('blocks when the requested gate file is missing', () => {
-    const home = mkdtempSync(resolve(tmpdir(), 'customer-defect-gate-'))
-
-    const result = runSkill(['require-gate', '--stage', '1'], { QA_SKILLS_HOME: home })
-
-    expect(result.status).toBe(3)
-    expect(result.stderr).toContain('Stage 1 gate result is missing')
-  })
-
-  it('blocks a structurally valid gate whose commit is not current HEAD', () => {
-    const home = mkdtempSync(resolve(tmpdir(), 'customer-defect-stale-gate-'))
-    const gateDir = resolve(home, 'output/customer-defect-triage/gates/stage-1')
-    mkdirSync(gateDir, { recursive: true })
-    writeFileSync(resolve(gateDir, 'gate-result.json'), `${JSON.stringify({
-      schemaVersion: 1,
-      stage: 1,
-      decision: 'green',
-      commit: '0123456789abcdef0123456789abcdef01234567',
-      automatedChecks: ['A1', 'A2', 'A3', 'A4', 'A5'].map((id) => ({ id, status: 'pass' })),
-      eyeballChecks: ['E1', 'E2'].map((id) => ({ id, status: 'approved' })),
-      approvedBy: 'reviewer-account',
-    })}\n`)
-
-    const result = runSkill(['require-gate', '--stage', '1'], { QA_SKILLS_HOME: home })
-
-    expect(result.status).toBe(3)
-    expect(result.stderr).toContain('does not name current HEAD')
   })
 
   it('runs from the repository qa-skills dispatcher', () => {

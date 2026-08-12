@@ -1,0 +1,173 @@
+#!/usr/bin/python3 -I -S
+import base64
+import hashlib
+import json
+import os
+import re
+import stat
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+FILES = ("manifest.json", "dispatch-receipt.json", "validated-result.json", "resume-receipt.json", "trace-join.json", "cost-join.json", "journal-join.json", "sanitization-result.json", "verification.json", "approval.json")
+HASH = re.compile(r"^[a-f0-9]{64}$")
+OID = re.compile(r"^[a-f0-9]{40}$")
+PRODUCTION_PATH = "/usr/local/libexec/customer-defect-triage-authority-verifier"
+ALLOWED_SIGNERS_PATH = "/usr/local/etc/customer-defect-triage/outer-dispatch-allowed-signers"
+KEY_ID = "customer-defect-triage-outer-dispatch-v1"
+PRINCIPAL = "customer-defect-triage-outer-dispatch"
+NAMESPACE = "customer-defect-triage-outer-dispatch-v1"
+
+
+def canonical(value):
+    return json.dumps(value, ensure_ascii=False, separators=(",", ":"), sort_keys=True)
+
+
+def digest(value):
+    return hashlib.sha256(value.encode("utf-8")).hexdigest()
+
+
+def exact(value, keys):
+    return isinstance(value, dict) and set(value) == set(keys)
+
+
+def parse(value):
+    def no_duplicates(pairs):
+        result = {}
+        for key, item in pairs:
+            if key in result:
+                raise ValueError("duplicate key")
+            result[key] = item
+        return result
+    return json.loads(value, object_pairs_hook=no_duplicates)
+
+
+def artifact(value):
+    if not exact(value, ("bytes", "sha256")) or not isinstance(value["bytes"], str) or not HASH.fullmatch(value["sha256"]):
+        raise ValueError("artifact")
+    if digest(value["bytes"]) != value["sha256"]:
+        raise ValueError("artifact hash")
+    return parse(value["bytes"])
+
+
+def allowed_signers():
+    path = ALLOWED_SIGNERS_PATH if os.path.realpath(sys.argv[0]) == PRODUCTION_PATH else os.environ.get("AUTHORITY_VERIFIER_ALLOWED_SIGNERS_PATH", ALLOWED_SIGNERS_PATH)
+    info = os.lstat(path)
+    parents = Path(path).resolve().parents
+    trusted_parents = all(stat.S_ISDIR(parent_info.st_mode) and parent_info.st_uid == 0 and not parent_info.st_mode & 0o022
+                          for parent_info in (os.lstat(parent) for parent in parents))
+    if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or (path == ALLOWED_SIGNERS_PATH and (os.path.realpath(path) != path or
+       info.st_uid != 0 or info.st_mode & 0o022 or not trusted_parents)):
+        raise ValueError("allowed signers ownership")
+    parts = open(path, "rt", encoding="ascii").read().splitlines()
+    if len(parts) != 1 or len(parts[0].split(" ")) != 4:
+        raise ValueError("allowed signers")
+    principal, option, key_type, encoded = parts[0].split(" ")
+    if principal != PRINCIPAL or option != f'namespaces="{NAMESPACE}"' or key_type != "ssh-ed25519":
+        raise ValueError("allowed signers")
+    try:
+        blob = base64.b64decode(encoded, validate=True)
+    except Exception as error:
+        raise ValueError("allowed signers") from error
+    type_length = int.from_bytes(blob[:4], "big")
+    key_offset = 4 + type_length
+    key_length = int.from_bytes(blob[key_offset:key_offset + 4], "big")
+    if blob[4:key_offset] != b"ssh-ed25519" or key_length != 32 or len(blob) != key_offset + 4 + key_length:
+        raise ValueError("allowed signers")
+    if blob[key_offset + 4:] == b"\x01" + (b"\x00" * 31):
+        raise ValueError("small-order public key")
+    return path
+
+
+def ed25519(message, signature, key):
+    try:
+        armored = base64.b64decode(signature, validate=True)
+    except Exception:
+        return False
+    with tempfile.NamedTemporaryFile() as signature_file:
+        signature_file.write(armored)
+        signature_file.flush()
+        completed = subprocess.run(
+            ["/usr/bin/ssh-keygen", "-Y", "verify", "-f", key, "-I", PRINCIPAL, "-n", NAMESPACE, "-s", signature_file.name],
+            input=message, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False, timeout=2,
+        )
+    return completed.returncode == 0
+
+
+def actual(value):
+    keys = ("modelCallId", "timestamps", "timing", "tokens")
+    return exact(value, keys) and isinstance(value["modelCallId"], str) and value["modelCallId"] and isinstance(value["timestamps"], dict) and isinstance(value["timing"], dict) and isinstance(value["tokens"], dict)
+
+
+def verify_attestation(dispatch, manifest):
+    attestation = dispatch.get("externalDispatchAuthority")
+    keys = ("schemaVersion", "algorithm", "keyId", "payload", "signature")
+    if not exact(attestation, keys) or attestation["schemaVersion"] != "customer-defect-triage/outer-dispatch-attestation/v1" or attestation["algorithm"] != "sshsig-ed25519" or attestation["keyId"] != KEY_ID or not isinstance(attestation["signature"], str) or not re.fullmatch(r"[A-Za-z0-9+/]+={0,2}", attestation["signature"]):
+        raise ValueError("attestation")
+    payload = attestation["payload"]
+    required = ("candidateCommit", "candidateTree", "attemptId", "requestSha256", "manifestHash", "modelCallId", "timestamps", "timing", "tokens", "resultHash", "streamRecordHashes")
+    hashes = payload.get("streamRecordHashes")
+    if not exact(payload, required) or not actual({key: payload[key] for key in ("modelCallId", "timestamps", "timing", "tokens")}) or not HASH.fullmatch(payload["manifestHash"] or "") or not HASH.fullmatch(payload["resultHash"] or "") or not exact(hashes, ("trace", "cost", "journal")) or not all(HASH.fullmatch(value or "") for value in hashes.values()) or payload["candidateCommit"] != manifest["authority"]["candidateCommit"] or payload["candidateTree"] != manifest["authority"]["candidateTree"] or payload["attemptId"] != manifest["attemptId"] or payload["requestSha256"] != manifest["requestHash"] or payload["manifestHash"] != digest(canonical(manifest)):
+        raise ValueError("attestation payload")
+    if any(dispatch[key] != payload[key] for key in ("modelCallId", "timestamps", "timing", "tokens")) or not ed25519(canonical(payload).encode(), attestation["signature"], allowed_signers()):
+        raise ValueError("attestation signature")
+
+
+def verify_package(payload):
+    if not exact(payload, ("candidateCommit", "candidateTree", "artifacts", "identifiers")) or not exact(payload["artifacts"], FILES):
+        raise ValueError("package cardinality")
+    files = {name: artifact(payload["artifacts"][name]) for name in FILES}
+    manifest, dispatch, result = files["manifest.json"], files["dispatch-receipt.json"], files["validated-result.json"]
+    verification, approval = files["verification.json"], files["approval.json"]
+    accepted = manifest.get("acceptedEvidenceIds")
+    body_free_id = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$")
+    if manifest.get("schemaVersion") != "customer-defect-triage/real-e2-manifest/v2" or not isinstance(manifest.get("authority"), dict) or not OID.fullmatch(manifest["authority"].get("candidateCommit", "")) or not OID.fullmatch(manifest["authority"].get("candidateTree", "")) or not HASH.fullmatch(manifest.get("requestHash", "")) or not isinstance(manifest.get("attemptId"), str) or not isinstance(accepted, list) or not accepted or len(accepted) != len(set(accepted)) or not all(isinstance(item, str) and body_free_id.fullmatch(item) for item in accepted):
+        raise ValueError("manifest")
+    if payload["candidateCommit"] != manifest["authority"]["candidateCommit"] or payload["candidateTree"] != manifest["authority"]["candidateTree"] or payload["identifiers"] != {"attemptId": manifest["attemptId"]}:
+        raise ValueError("candidate")
+    manifest_hash = digest(canonical(manifest))
+    if dispatch.get("schemaVersion") != "customer-defect-triage/real-e2-dispatch-receipt/v2" or dispatch.get("manifestHash") != manifest_hash or not actual({key: dispatch.get(key) for key in ("modelCallId", "timestamps", "timing", "tokens")}):
+        raise ValueError("dispatch")
+    verify_attestation(dispatch, manifest)
+    result_payload = {key: result.get(key) for key in ("terminalDisposition", "observations", "unresolvedQuestions")}
+    observations = result_payload["observations"]
+    observation_ids = [item.get("evidenceId") for item in observations] if isinstance(observations, list) and all(isinstance(item, dict) for item in observations) else []
+    valid_observations = len(observation_ids) == len(set(observation_ids)) and all(exact(item, ("evidenceId", "outcome", "confidence")) and
+        item["evidenceId"] in accepted and item["outcome"] in ("confirmed", "rejected", "inconclusive") and
+        isinstance(item["confidence"], (int, float)) and not isinstance(item["confidence"], bool) and 0 <= item["confidence"] <= 1
+        for item in observations) if observation_ids else False
+    if result.get("schemaVersion") != "customer-defect-triage/real-e2-validated-result/v2" or result.get("manifestHash") != manifest_hash or result.get("dispatchReceiptHash") != digest(canonical(dispatch)) or result.get("resultHash") != digest(canonical(result_payload)) or result.get("terminalDisposition") != "completed" or result.get("unresolvedQuestions") != [] or not valid_observations or dispatch["externalDispatchAuthority"]["payload"]["resultHash"] != result["resultHash"] or any(result.get(key) != dispatch[key] for key in ("modelCallId", "timestamps", "timing", "tokens")):
+        raise ValueError("result")
+    expected_hashes = {name: digest(canonical(files[name])) for name in FILES[:8]}
+    if not exact(verification, ("schemaVersion", "status", "manifestHash", "attemptId", "streamRecordHashes", "fileHashes")) or verification["schemaVersion"] != "customer-defect-triage/real-e2-verification/v2" or verification["status"] != "green" or verification["manifestHash"] != manifest_hash or verification["attemptId"] != manifest["attemptId"] or verification["fileHashes"] != expected_hashes:
+        raise ValueError("verification")
+    streams = ("trace", "cost", "journal")
+    records = {stream: files[f"{stream}-join.json"].get("receipt", {}).get("recordHash") for stream in streams}
+    joins = (files[f"{stream}-join.json"] for stream in streams)
+    if not all(HASH.fullmatch(value or "") for value in records.values()) or verification["streamRecordHashes"] != records or dispatch["externalDispatchAuthority"]["payload"]["streamRecordHashes"] != records or not all(join.get("schemaVersion") == "customer-defect-triage/real-e2-stream-join/v2" and join.get("stream") == join.get("record", {}).get("stream") and join.get("stream") in streams and join.get("record", {}).get("manifestHash") == manifest_hash and join.get("record", {}).get("attemptId") == manifest["attemptId"] and join.get("record", {}).get("resultHash") == result["resultHash"] and all(join.get("record", {}).get(key) == result[key] for key in ("modelCallId", "timestamps", "timing", "tokens")) and join.get("receipt", {}).get("recordHash") == digest(canonical(join["record"])) for join in joins):
+        raise ValueError("stream joins")
+    sanitization = files["sanitization-result.json"]
+    scanned = {name: digest(canonical(files[name])) for name in FILES[:7]}
+    if sanitization.get("schemaVersion") != "customer-defect-triage/real-e2-sanitization-result/v2" or sanitization.get("scannerVersion") != "customer-defect-triage/real-e2-sanitization-scan/v1" or sanitization.get("manifestHash") != manifest_hash or sanitization.get("attemptId") != manifest["attemptId"] or sanitization.get("scannedFileHashes") != scanned or sanitization.get("findings") != [] or sanitization.get("residualFindingCount") != 0:
+        raise ValueError("sanitization")
+    if not exact(approval, ("schemaVersion", "status", "approvedBy", "manifestHash", "attemptId", "verificationSha256")) or approval["schemaVersion"] != "customer-defect-triage/real-e2-approval/v2" or approval["status"] != "approved" or approval["approvedBy"] != "xuyin" or approval["manifestHash"] != manifest_hash or approval["attemptId"] != manifest["attemptId"] or approval["verificationSha256"] != digest(canonical(verification)):
+        raise ValueError("approval")
+
+
+def main():
+    text = sys.stdin.read()
+    if not text.endswith("\n") or text.count("\n") != 1:
+        raise ValueError("framing")
+    request = parse(text)
+    if not exact(request, ("schemaVersion", "authorityKind", "payload")) or request["schemaVersion"] != "customer-defect-triage/external-authority-request/v1" or request["authorityKind"] != "real-e2":
+        raise ValueError("request")
+    verify_package(request["payload"])
+    sys.stdout.write(canonical({"schemaVersion": "customer-defect-triage/external-authority-decision/v1", "authorityKind": "real-e2", "payloadSha256": digest(canonical(request)), "decision": "approved"}) + "\n")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except Exception:
+        sys.exit(3)

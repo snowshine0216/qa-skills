@@ -2,7 +2,8 @@ import { canonicalJson } from "../canonical-json.mjs";
 import { sha256 } from "../sha256.mjs";
 import { hash } from "./contract.mjs";
 import { exact, exactValues, fields, parse, promptEvidenceMatchesStage1Facts, same, validManifest, validReceipt, validResult } from "./observation.mjs";
-import { REAL_ARTIFACT_NAMES, REAL_ARTIFACT_SCHEMAS, STAGE6_CAPTURES, STAGE6_JOURNEYS, fail } from "./registry.mjs";
+import { REAL_ARTIFACT_NAMES_V1 as REAL_ARTIFACT_NAMES, REAL_ARTIFACT_SCHEMAS_V1 as REAL_ARTIFACT_SCHEMAS,
+  STAGE6_CAPTURES, STAGE6_JOURNEYS, fail } from "./registry.mjs";
 export { validTiming, validTokens } from "./observation.mjs";
 const stage6Test = (test) => test && test.status === "expected"
   && test.expectedStatus === "passed" && Array.isArray(test.results) && test.results.length > 0

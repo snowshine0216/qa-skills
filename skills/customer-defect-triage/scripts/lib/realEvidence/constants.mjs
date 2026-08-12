@@ -1,4 +1,6 @@
-export const CANONICAL_ROOT = '/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage'
+import { CUSTOMER_DEFECT_TRIAGE_OUTPUT_ROOT } from '../runtime/canonicalRoot.mjs'
+
+export const CANONICAL_ROOT = CUSTOMER_DEFECT_TRIAGE_OUTPUT_ROOT
 export const E2_RELATIVE = 'gates/stage-2/real/E2'
 export const ARTIFACT_NAMES = Object.freeze(['manifest.json', 'dispatch-receipt.json', 'validated-result.json', 'resume-receipt.json', 'trace-join.json', 'cost-join.json', 'journal-join.json', 'sanitization-result.json'])
 export const ARTIFACT_IDS = Object.freeze(['manifest', 'receipt', 'result', 'resume', 'trace', 'cost', 'journal', 'sanitization'])

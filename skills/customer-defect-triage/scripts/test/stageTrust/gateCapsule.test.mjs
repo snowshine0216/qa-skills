@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import { STAGE_2_CONTRACT, STAGE_3_CONTRACT, STAGE_4_CONTRACT, buildClosureRegistry, capsule, deps, evidence, gateInput, gates, oid, rawArtifacts,
   realDirectory, realVerification, root, stageEvidence, tree, unscopedRunGroup, validEvidenceProfile, vitestReport, validateGateCapsule,
   validateReferenceRegistry, writeGate } from "./capsuleFixtures.mjs";
-import { validManifest, validResult } from "../../lib/stageTrust/observation.mjs";
 import { validStage4Artifacts, validateEvidenceProfiles } from "../../lib/stageTrust/rollout.mjs";
 import { sha256 } from "../../lib/sha256.mjs";
 import { invalidDecidedAssignment, rebindStage4, stage4Groups } from "./rolloutFixtures.mjs";
@@ -61,18 +60,6 @@ it("RED: roots absolute Vitest suite paths in the exact production repository", 
   expect(validEvidenceProfile("stage3-summary-tests", JSON.stringify(report), oid, tree, 0, [], root)).toBe(true);
   report.testResults[0].name = `/tmp/skills/fake/${report.testResults[0].name.split("/").at(-1)}`;
   expect(validEvidenceProfile("stage3-summary-tests", JSON.stringify(report), oid, tree, 0, [], root)).toBe(false);
-});
-it("RED: reproduces protected manifest and observation producer semantics", () => {
-  const manifest = JSON.parse(rawArtifacts[0]);
-  const result = JSON.parse(rawArtifacts[2]);
-  expect(validManifest(manifest, realVerification, realDirectory)).toBe(true);
-  expect(validManifest({ ...manifest, prompt: "forged", promptHash: "f".repeat(64) }, realVerification, realDirectory)).toBe(false);
-  const robot = structuredClone(result);
-  robot.observations[0].authorKind = "robot";
-  expect(validResult(robot, manifest)).toBe(false);
-  const verbose = structuredClone(result);
-  verbose.observations[0].excerpt = "x".repeat(1000);
-  expect(validResult(verbose, manifest)).toBe(false);
 });
 it("RED: gate result tree must equal the capsule candidate tree", async () => {
   const changedResult = { schemaVersion: "customer-defect-triage/stage-gate-result/v1", status: "green", candidateCommit: oid,

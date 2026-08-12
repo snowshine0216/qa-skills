@@ -1,17 +1,19 @@
 import { canonicalJson } from '../canonical-json.mjs'
 import { collectCommentAuthorFacts } from '../comment-author-facts.mjs'
 import { sha256 } from '../sha256.mjs'
-import { currentCommit, gitJson, gitTree } from './git.mjs'
+import { currentCommit, gitBlob, gitJson, gitText, gitTree } from './git.mjs'
 import { publishGroup, roots, safeDirectoryList, safeStage1Read } from './io.mjs'
 import { validFullCommentInventory } from '../stageTrust/rollout.mjs'
 import { validEvidenceProfile } from '../stageTrust/profiles.mjs'
 import { APPROVED_A2_ANCHOR } from './constants.mjs'
+import { createSanitizedObservationEvidence } from '../promptAuthority/sanitizedObservationEvidence.mjs'
 
 const CUTOFF = '2026-08-10T01:33:05.412Z'
 const PROJECTS = Object.freeze(['BCDA', 'BCED', 'BCFR', 'BCIN', 'BCVE'])
 const expectedPaths = (root) => ({ sourceManifest: `${root}/gates/stage-1/eyeball/E1/reconciliation.json`,
   sourceRecords: `${root}/gates/stage-1/eyeball/E1/source-records`, acceptanceOutput: `${root}/gates/stage-2/automated/A2/comment-author-facts.json`,
-  inventoryOutput: `${root}/gates/stage-2/automated/A2/full-comment-inventory.json` })
+  inventoryOutput: `${root}/gates/stage-2/automated/A2/full-comment-inventory.json`,
+  evidenceOutput: `${root}/gates/stage-2/automated/A2/sanitized-observation-evidence.json` })
 const same = (left, right) => canonicalJson(left) === canonicalJson(right)
 const recordPath = (directory, issueKey) => `${directory}/${issueKey}.json`
 const validRecord = (record, bytes, row) => {
@@ -66,7 +68,7 @@ const postvalidate = async (acceptance, inventory, commit, tree, input, override
 
 export const renderCommentAuthorFacts = async (input, overrides = {}) => {
   const { root } = roots(overrides)
-  if (!same(input, expectedPaths(root))) throw new Error('A2_CANONICAL_PATH_REQUIRED')
+  if (!same({ ...input, evidenceOutput: `${root}/gates/stage-2/automated/A2/sanitized-observation-evidence.json` }, expectedPaths(root))) throw new Error('A2_CANONICAL_PATH_REQUIRED')
   const readBound = overrides.safeStage1Read ?? overrides.safeRead ?? safeStage1Read
   const manifestBytes = await readBound(input.sourceManifest, overrides)
   const manifest = JSON.parse(manifestBytes)
@@ -74,7 +76,8 @@ export const renderCommentAuthorFacts = async (input, overrides = {}) => {
     !same([...manifest.projects].sort(), [...PROJECTS].sort())) throw new Error('A2_RECONCILIATION_MISMATCH')
   const sources = await loadSources(manifest, input.sourceRecords, overrides)
   const commit = await currentCommit(overrides)
-  const policy = overrides.policy ?? await gitJson(commit, 'skills/customer-defect-triage/config/comment-author-policy.json', overrides)
+  const policyPath = 'skills/customer-defect-triage/config/comment-author-policy.json'
+  const policy = overrides.policy ?? await gitJson(commit, policyPath, overrides)
   const facts = sources.flatMap((source) => factsFor(source, policy))
   if (facts.length !== 216 || new Set(facts.map((fact) => `${fact.issueKey}:${fact.commentId}`)).size !== 216) throw new Error('A2_COMMENT_SET_MISMATCH')
   const accepted = sources.find(({ record }) => record.issueKey === 'BCDA-10700')
@@ -83,8 +86,12 @@ export const renderCommentAuthorFacts = async (input, overrides = {}) => {
   const tree = await gitTree(commit, overrides)
   const acceptance = acceptanceDocument(accepted, acceptedFacts, manifestBytes, commit, tree)
   const inventory = inventoryDocument(sources, facts, manifestBytes, manifest, commit, tree)
+  const policyBytes = overrides.policyBytes ?? await gitText(commit, policyPath, overrides)
+  const authorPolicyGitBlob = overrides.authorPolicyGitBlob ?? await gitBlob(commit, policyPath, overrides)
+  const evidence = createSanitizedObservationEvidence({ reconciliationBytes: manifestBytes, sourceBytes: accepted.bytes, policyBytes, policyPath,
+    cutoff: CUTOFF, candidateCommit: commit, candidateTree: tree, authorPolicyGitBlob, a2Facts: acceptance, a2Inventory: inventory })
   if (/body|displayName|email/i.test(JSON.stringify({ acceptance, inventory }))) throw new Error('A2_BODY_FREE_VIOLATION')
   await postvalidate(acceptance, inventory, commit, tree, input, overrides)
-  await publishGroup([[input.acceptanceOutput, acceptance], [input.inventoryOutput, inventory]], { ...overrides, publicationRoot: root })
-  return { acceptance, inventory }
+  await publishGroup([[input.acceptanceOutput, acceptance], [input.inventoryOutput, inventory], [expectedPaths(root).evidenceOutput, evidence]], { ...overrides, publicationRoot: root })
+  return { acceptance, inventory, evidence }
 }

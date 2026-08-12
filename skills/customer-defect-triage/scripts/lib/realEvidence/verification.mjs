@@ -1,63 +1,50 @@
-import { readdir } from 'node:fs/promises'
 import { canonicalJson } from '../canonical-json.mjs'
 import { sha256 } from '../sha256.mjs'
-import { promptEvidenceMatchesStage1Facts } from '../stageTrust/observation.mjs'
-import { validRealApproval, validRealArtifact, validRealVerification } from '../stageTrust/stage6.mjs'
-import { ALL_NAMES, ARTIFACT_IDS, ARTIFACT_NAMES } from './constants.mjs'
-import { currentCommit, gitTree } from './git.mjs'
-import { exactE2Path, publish, roots, safeDirectoryList, safeRead } from './io.mjs'
-import { loadObservationSource } from './source.mjs'
+import { currentCommit } from './git.mjs'
+import { exactE2Path, publish, roots, safeDirectoryList, safeJson } from './io.mjs'
+import { realE2Names } from './lifecycle.mjs'
+import { approvalDocument, validFinalV2Package, verificationDocument } from './v2/staged.mjs'
 
-const same = (left, right) => canonicalJson(left) === canonicalJson(right)
-const expectedNames = (phase) => phase === 'verify' ? ARTIFACT_NAMES : [...ARTIFACT_NAMES, 'verification.json']
-const exactDirectory = async (phase, overrides) => {
-  const { e2 } = roots(overrides)
-  const names = (await safeDirectoryList(e2, overrides)).sort()
-  if (!same(names, [...expectedNames(phase)].sort())) throw new Error('REAL_E2_ARTIFACT_SET_MISMATCH')
-  return e2
+const sameNames = (actual, expected) => JSON.stringify([...actual].sort()) === JSON.stringify([...expected].sort())
+const files = async (e2, names, effects) => Object.fromEntries(await Promise.all(names.map(async (name) => [name, await safeJson(`${e2}/${name}`, effects)])))
+const rate = async (commit, effects) => {
+  if (typeof effects.loadRateAuthority !== 'function') throw new Error('REAL_E2_RATE_AUTHORITY_MISSING')
+  return effects.loadRateAuthority(commit)
 }
-const buildVerification = async (e2, expectedCommit, overrides) => {
-  const bytes = await Promise.all(ARTIFACT_NAMES.map((name) => safeRead(`${e2}/${name}`, overrides)))
-  const values = bytes.map((item) => JSON.parse(item))
-  const manifest = values[0]
-  const tree = await gitTree(expectedCommit, overrides)
-  const verification = { schemaVersion: 'customer-defect-triage/real-outer-orchestrator-verification/v1', status: 'green',
-    sourceKind: 'real_outer_orchestrator', candidateCommit: expectedCommit, candidateTree: tree,
-    versionBundleSha256: manifest.versionBundleId, attemptId: values[1].attemptId, artifactIds: ARTIFACT_IDS,
-    artifactHashes: bytes.map(sha256), completeRealArtifactCount: 8, exactCommitMatch: true,
-    crossStreamMismatchCount: 0, residualFindingCount: 0 }
-  if (!validRealVerification(verification, expectedCommit, tree) ||
-    !bytes.every((item, index) => validRealArtifact(item, verification, index, bytes, e2))) throw new Error('REAL_E2_INVALID_ARTIFACT')
-  const source = await loadObservationSource(manifest.sanitizedInputRef.split('#sha256=')[0], overrides)
-  if (!await promptEvidenceMatchesStage1Facts(manifest, source.factsBytes, source.recordBytes, source.reconciliationBytes)) throw new Error('REAL_E2_SOURCE_JOIN_MISMATCH')
+const exact = async (e2, names, effects) => {
+  if (!sameNames(await safeDirectoryList(e2, effects), names)) throw new Error('REAL_E2_ARTIFACT_SET_MISMATCH')
+}
+const authenticated = async (manifest, dispatch, result, durable, effects) => {
+  if (typeof effects.verifyDispatchAuthority !== 'function' || !await effects.verifyDispatchAuthority({ manifest, dispatch, result, durable })) throw new Error('REAL_E2_EXTERNAL_DISPATCH_AUTHORITY_MISSING')
+}
+
+export const verifyRealEvidence = async ({ evidenceDir, expectedCommit, output }, effects = {}) => {
+  const { e2 } = roots(effects)
+  if (evidenceDir !== e2 || !exactE2Path(output, 'verification.json', effects) || !/^[a-f0-9]{40}$/.test(expectedCommit)) throw new Error('REAL_E2_CANONICAL_PATH_REQUIRED')
+  await exact(e2, realE2Names.resumed, effects)
+  if (await currentCommit(effects) !== expectedCommit) throw new Error('REAL_E2_STALE_COMMIT')
+  const captured = await files(e2, realE2Names.resumed, effects)
+  if (captured['manifest.json'].authority.candidateCommit !== expectedCommit) throw new Error('REAL_E2_STALE_COMMIT')
+  await authenticated(captured['manifest.json'], captured['dispatch-receipt.json'], captured['validated-result.json'],
+    Object.fromEntries(['trace', 'cost', 'journal'].map((stream) => [stream, captured[`${stream}-join.json`]])), effects)
+  const verification = verificationDocument({ files: captured, rate: await rate(expectedCommit, effects) })
+  await publish(output, verification, { ...effects, expectedCommit, currentCommit: () => currentCommit(effects) })
   return verification
 }
 
-export const verifyRealEvidence = async ({ evidenceDir, expectedCommit, output }, overrides = {}) => {
-  const { e2 } = roots(overrides)
-  if (evidenceDir !== e2 || !exactE2Path(output, 'verification.json', overrides) || !/^[a-f0-9]{40}$/.test(expectedCommit)) throw new Error('REAL_E2_CANONICAL_PATH_REQUIRED')
-  await exactDirectory('verify', overrides)
-  if (await currentCommit(overrides) !== expectedCommit) throw new Error('REAL_E2_STALE_COMMIT')
-  const verification = await buildVerification(e2, expectedCommit, overrides)
-  await publish(output, verification, { ...overrides, expectedCommit, currentCommit: () => currentCommit(overrides) })
-  return verification
-}
-
-export const reviewRealEvidence = async ({ evidenceDir, verification, approvedBy, output }, overrides = {}) => {
-  const { e2 } = roots(overrides)
-  if (evidenceDir !== e2 || approvedBy !== 'xuyin' || !exactE2Path(verification, 'verification.json', overrides) ||
-    !exactE2Path(output, 'approval.json', overrides)) throw new Error('REAL_E2_APPROVAL_REJECTED')
-  await exactDirectory('review', overrides)
-  const verificationBytes = await safeRead(verification, overrides)
-  const captured = JSON.parse(verificationBytes)
-  const head = await currentCommit(overrides)
-  const rebuilt = await buildVerification(e2, head, overrides)
-  if (!same(captured, rebuilt) || !validRealVerification(captured, head, await gitTree(head, overrides))) throw new Error('REAL_E2_STALE_VERIFICATION')
-  const approval = { schemaVersion: 'customer-defect-triage/real-outer-orchestrator-approval/v1', approvedBy,
-    approvalScope: 'real-outer-orchestrator', verificationSha256: sha256(verificationBytes), candidateCommit: captured.candidateCommit,
-    candidateTree: captured.candidateTree, versionBundleSha256: captured.versionBundleSha256, attemptId: captured.attemptId,
-    artifactIds: captured.artifactIds, artifactHashes: captured.artifactHashes }
-  if (!validRealApproval(approval, captured, sha256(verificationBytes))) throw new Error('REAL_E2_APPROVAL_REJECTED')
-  await publish(output, approval, { ...overrides, expectedCommit: head, currentCommit: () => currentCommit(overrides) })
+export const reviewRealEvidence = async ({ evidenceDir, verification, approvedBy, output }, effects = {}) => {
+  const { e2 } = roots(effects)
+  if (evidenceDir !== e2 || !exactE2Path(verification, 'verification.json', effects) || !exactE2Path(output, 'approval.json', effects)) throw new Error('REAL_E2_CANONICAL_PATH_REQUIRED')
+  await exact(e2, [...realE2Names.resumed, 'verification.json'], effects)
+  const captured = await files(e2, realE2Names.resumed, effects)
+  const saved = await safeJson(verification, effects), commit = captured['manifest.json'].authority.candidateCommit
+  if (await currentCommit(effects) !== commit) throw new Error('REAL_E2_STALE_COMMIT')
+  const rebuilt = verificationDocument({ files: captured, rate: await rate(commit, effects) })
+  if (canonicalJson(saved) !== canonicalJson(rebuilt)) throw new Error('REAL_E2_STALE_VERIFICATION')
+  const approval = approvalDocument(saved, approvedBy)
+  if (!validFinalV2Package({ files: { ...captured, 'verification.json': saved, 'approval.json': approval }, rate: await rate(commit, effects) })) throw new Error('REAL_E2_APPROVAL_REJECTED')
+  await publish(output, approval, { ...effects, expectedCommit: commit, currentCommit: () => currentCommit(effects) })
   return approval
 }
+
+export const approvalHash = (value) => sha256(canonicalJson(value))

@@ -2,9 +2,8 @@ import { expect, it } from "vitest";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { canonicalJson } from "../../lib/canonical-json.mjs";
 import { sha256 } from "../../lib/sha256.mjs";
-import { createStageTrustFs, verifyExternalAuthority } from "../../lib/stageTrust/fs.mjs";
+import { createStageTrustFs } from "../../lib/stageTrust/fs.mjs";
 import { stageTrustPaths } from "../../lib/stageTrust/core.mjs";
 import { captureSuccessor, validateRelocatedArtifactTree } from "../../lib/stageTrust/transition.mjs";
 import { validateStage5Seal } from "../../lib/stageTrust/entry.mjs";
@@ -24,6 +23,7 @@ import { before, rfc3339 } from "../../lib/stageTrust/observation.mjs";
 import { profileArtifacts, root } from "./profileFixtures.mjs";
 import { rolloutGroup, stage4Groups } from "./rolloutFixtures.mjs";
 import { CANONICAL_REPOSITORY_ROOT, historicalChain, productionPromotion } from "../../stage-trust.mjs";
+import { authorityPayload } from "../../lib/stageTrust/authority.mjs";
 
 const LAUNCHER = fileURLToPath(new URL("../../stage-trust.mjs", import.meta.url));
 const PREDECESSOR = "e37e62f3bbe4528a1c49a541ded1baef38929e81";
@@ -102,9 +102,19 @@ it("passes real E2 identity, exact bytes, and hashes to the external verifier", 
     },
   });
   expect(payload).toMatchObject({ candidateCommit: oid, candidateTree: tree });
-  expect(payload.artifacts.verification.sha256).toHaveLength(64);
-  expect(payload.artifacts.approval.sha256).toHaveLength(64);
-  expect(JSON.parse(payload.artifacts.verification.bytes).attemptId).toBe(realVerification.attemptId);
+  expect(Object.keys(payload.artifacts)).toHaveLength(10);
+  expect(payload.artifacts["verification.json"].sha256).toHaveLength(64);
+  expect(payload.artifacts["approval.json"].sha256).toHaveLength(64);
+  expect(JSON.parse(payload.artifacts["verification.json"].bytes).attemptId).toBe(realVerification.attemptId);
+});
+it("uses the exact filename-keyed verification artifact for the real-E2 verifier identifier", () => {
+  const verification = JSON.stringify({ attemptId: "attempt-verified" });
+  const payload = authorityPayload("real-e2", {
+    candidateCommit: "a".repeat(40), candidateTree: "b".repeat(40),
+    artifacts: { "verification.json": { bytes: verification, sha256: sha256(verification) } },
+  });
+  expect(payload).toMatchObject({ identifiers: { attemptId: "attempt-verified" } });
+  expect(payload.identifiers).toEqual({ attemptId: "attempt-verified" });
 });
 it("rejects coordinated Stage 4 candidate forgery and impossible timestamps", () => {
   const groups = structuredClone(stage4Groups().groups);
@@ -119,21 +129,7 @@ it("requires external Jenkins authority over exact protected Stage 7 bytes", asy
   const artifacts = profileArtifacts(STAGE_2_CONTRACT);
   expect(fixture.group).toHaveLength(21);
   expect(root).toBe("/qa");
-  expect(artifacts.E2.profile).toBe("real-outer-orchestrator");
-});
-it("accepts only an exact hash-bound decision from an injected verifier seam", () => {
-  const payload = { candidateCommit: "a".repeat(40), candidateTree: "b".repeat(40), artifacts: { verification: { bytes: "verification",
-    sha256: sha256("verification") } } };
-  const runner = (_path, _args, options) => {
-    const request = JSON.parse(options.input);
-    const decision = { schemaVersion: "customer-defect-triage/external-authority-decision/v1", authorityKind: request.authorityKind,
-      payloadSha256: sha256(canonicalJson(request)), decision: "approved" };
-    return `${canonicalJson(decision)}\n`;
-  };
-  const metadata = { verifierPath: "/fixture/verifier", inspect: () => true, runner };
-  expect(verifyExternalAuthority("fixture", payload, metadata)).toBe(true);
-  expect(verifyExternalAuthority("fixture", payload, { ...metadata, runner: () => "approved\n" })).toBe(false);
-  expect(verifyExternalAuthority("fixture", payload)).toBe(false);
+  expect(artifacts.E2.profile).toBe("real-outer-orchestrator-v2");
 });
 it("compares closure change paths without mutating the signed record", async () => {
   const changedPaths = ["z", "a"], closure = { squashCommit: "root", closeoutChain: [
@@ -193,8 +189,8 @@ it("rejects a coherently replaced Stage 5 entry seal without the production appr
 });
 it("predeclares exact Stage 2 and Stage 3 paths and closed validation profiles", () =>
   expect([STAGE_2_CONTRACT.evidence.A2, STAGE_2_CONTRACT.evidence.E2, STAGE_3_CONTRACT.evidence.A5]).toEqual([
-    { paths: ["automated/A2/vitest.json", "automated/A2/comment-author-facts.json", "automated/A2/full-comment-inventory.json"],
+    { paths: ["automated/A2/vitest.json", "automated/A2/comment-author-facts.json", "automated/A2/full-comment-inventory.json", "automated/A2/sanitized-observation-evidence.json"],
       profile: "stage2-a2-tests-and-body-free-facts" },
-    { paths: ["real/E2/verification.json", "real/E2/approval.json"], profile: "real-outer-orchestrator" },
+    { paths: ["real/E2/verification.json", "real/E2/approval.json"], profile: "real-outer-orchestrator-v2" },
     { paths: ["automated/A5/result.json"], profile: "stage3-replay" },
   ]));
