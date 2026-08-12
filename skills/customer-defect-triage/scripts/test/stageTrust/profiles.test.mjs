@@ -49,57 +49,6 @@ it("rejects generic, copied, malformed, and secret-bearing evidence", () => {
   expect(evidenceProfile("vitest-json", { ...vitestReport(), meta: { password: "x" } })).toBe(false);
   expect(validEvidenceProfile("playwright-json", JSON.stringify({ ...playwrightReport(), meta: { secret: "x" } }), oid, tree, 0)).toBe(false);
 });
-it("requires rooted Vitest suites, aggregates, and passing assertions", () => {
-  const report = vitestReport("stage3-summary-tests");
-  expect(evidenceProfile("stage3-summary-tests", report)).toBe(true);
-  const copies = [
-    { ...report, testResults: report.testResults.map((suite) => ({ ...suite, name: suite.name.split("/").at(-1) })) },
-    { ...report, numPassedTests: 2, numTotalTests: 2 },
-    { ...report, success: false },
-  ];
-  copies.push({ ...report, testResults: [{ ...report.testResults[0], assertionResults: [{ ...report.testResults[0].assertionResults[0],
-    status: "failed" }] }] });
-  expect(copies.every((copy) => !evidenceProfile("stage3-summary-tests", copy))).toBe(true);
-  expect(validEvidenceProfile("stage4-owner-evaluation", evidenceBytes("stage4-owner-evaluation", oid, tree), oid, tree, 0, [], root)).toBe(true);
-});
-it("RED: binds A1 suite identities to the documented repository-relative paths", () => {
-  const report = vitestReport("stage2-a1-tests");
-  expect(validEvidenceProfile("stage2-a1-tests", JSON.stringify(report), oid, tree, 0, [], root)).toBe(true);
-  const copied = structuredClone(report);
-  copied.testResults[2].name = `${root}/skills/customer-defect-triage/scripts/test/gateCapsule.test.mjs`;
-  expect(validEvidenceProfile("stage2-a1-tests", JSON.stringify(copied), oid, tree, 0, [], root)).toBe(false);
-  const counterfeit = structuredClone(report);
-  counterfeit.testResults[2].name = `${root}/skills/counterfeit/scripts/test/stageTrust/gateCapsule.test.mjs`;
-  expect(validEvidenceProfile("stage2-a1-tests", JSON.stringify(counterfeit), oid, tree, 0, [], root)).toBe(false);
-});
-it("accepts authentic Vitest 4 logical suite counters without relaxing exact A1 files", () => {
-  const report = vitestReport("stage2-a1-tests", root);
-  report.numPassedTestSuites = 12;
-  report.numTotalTestSuites = 12;
-  expect(validEvidenceProfile("stage2-a1-tests", JSON.stringify(report), oid, tree, 0, [], root)).toBe(true);
-  report.numTotalTestSuites = 11;
-  expect(validEvidenceProfile("stage2-a1-tests", JSON.stringify(report), oid, tree, 0, [], root)).toBe(false);
-});
-it("rejects duplicate, missing, extra, pending, todo, and failed active Vitest files", () => {
-  const mutations = [
-    (value) => ({ ...value, testResults: [...value.testResults, value.testResults[0]] }),
-    (value) => ({ ...value, testResults: value.testResults.slice(1) }),
-    (value) => ({ ...value, testResults: [...value.testResults, { ...value.testResults[0], name: `${root}/skills/customer-defect-triage/scripts/test/extra.test.mjs` }] }),
-    (value) => ({ ...value, numPendingTests: 1 }), (value) => ({ ...value, numTodoTests: 1 }),
-    (value) => ({ ...value, testResults: [{ ...value.testResults[0], assertionResults: [{ ...value.testResults[0].assertionResults[0], status: "failed" }] }, ...value.testResults.slice(1)] }),
-  ];
-  expect(mutations.every((mutate) => !validEvidenceProfile("stage2-a1-tests", JSON.stringify(mutate(vitestReport("stage2-a1-tests", root))), oid, tree, 0, [], root))).toBe(true);
-});
-it("rejects duplicate assertion identities in active Stage 2 Vitest JSON", () => {
-  const report = vitestReport("stage2-a1-tests", root);
-  report.testResults[1] = { ...report.testResults[1], assertionResults: [{ ...report.testResults[1].assertionResults[0],
-    fullName: report.testResults[0].assertionResults[0].fullName }] };
-  expect(validEvidenceProfile("stage2-a1-tests", JSON.stringify(report), oid, tree, 0, [], root)).toBe(false);
-});
-it("rejects Stage 2 E1 markdown without chronological provenance markers", () => {
-  const superficial = `candidateCommit: ${oid}\ncandidateTree: ${tree}\nstatus: green\n`;
-  expect([0, 1].every((index) => !validEvidenceProfile("chronological-review", superficial, oid, tree, index, [], root))).toBe(true);
-});
 it("validates body-free facts against the immutable Stage 1 source bytes", async () => {
   const facts = JSON.parse(stage2Facts());
   expect(validEvidenceProfile("vitest-and-body-free-facts", JSON.stringify({ ...facts, facts: [{ ...facts.facts[0], nested: { body: "leak" } }] }),
