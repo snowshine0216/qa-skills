@@ -107,7 +107,7 @@ Exact-OID reviews of `801fe986` rejected two remaining trust gaps: the inventory
 - [x] Obtained explicit approval for Stage 6 A5 to protect raw Playwright JSON plus `capture-accessibility-manifest.json`, which transitively hashes the exact eleven captures and `accessibility.json` instead of trusting self-authored zero counts.
 - [x] Complete the 28-path Task 2.6 refactor through SDD with cheaper implementers and mandatory TDD; preserve the corrected authority, predecessor, Stage 4/6/7, approval, timestamp, and canonical-root semantics. Current focused trust state: 87 passing tests.
 - [x] Commit exact fourteen-path runtime-root implementation candidate `4c1182fbbccf969bf630468f4657c44c60dfd018` directly on `a6bd5b38`.
-- [ ] Obtain fresh `gpt-5.6-sol`/high Standards and Spec reviews of exact implementation OID `4c1182fbbccf969bf630468f4657c44c60dfd018` after the explicit post-migration allowlist correction.
+- [x] Fresh `gpt-5.6-sol`/high Standards and Spec reviews approved exact implementation OID `4c1182fbbccf969bf630468f4657c44c60dfd018` with reviewed docs descendant `8d7f96c98a00ed90212bebebc12a445053f1a2c3`; no actionable findings remain.
 - [ ] Only after both exact-OID reviews approve, capture and verify the transition; do not review or seal it without the later approval boundary.
 - [ ] After the successor seal is approved and canonical `require-entry --stage 2` passes, implement the Task 2.6 real-evidence commands with a fresh cheaper `gpt-5.6-terra`/medium implementer and fresh review.
 - [ ] Capture one real exact-commit authenticated-outer-orchestrator manifest/dispatch/result/resume chain; stop for independent E2 approval; run A1–A5/E1–E2; stop for final Stage 2 gate-capsule approval; then close Stage 2 with `stage-done`.
