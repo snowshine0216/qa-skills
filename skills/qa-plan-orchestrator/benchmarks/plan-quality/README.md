@@ -109,6 +109,31 @@ fixture runner's current persisted evaluation location is `evaluations/`; the
 allocations, not additional fixture evidence to invent. Do not substitute
 console output for the persisted receipt.
 
+## Read-only error analysis
+
+Validated attempt-local QPO runs are visible in the existing run-trace
+dashboard through synthetic coordinates such as
+`pq-golden-backtest-v1--BCVE-6124--unified--t1--a1`. The adapter validates the
+tracked campaign, input lock, campaign-state identity, workspace binding, and
+QPO run identity before listing an attempt. It never links or copies a trial
+under a managed QPO `runs/` tree, and it exposes no run or resume control.
+
+The campaign refreshes `trials/<case>/<lane>/trial-<n>/attempt-<n>/qpo/run_report.json`
+after pause, halt, failure, and completion boundaries. For an older attempt
+without that report, dashboard detail is reduced in memory; the read does not
+write into the trial. Artifact reads remain confined to the validated QPO
+directory. Dashboard annotations are the only write surface and remain under
+`output/.annotations/`.
+
+Verify one retained trial without resuming or evaluating it:
+
+```bash
+node tools/run-dashboard/scripts/verify-plan-quality-trial.mjs \
+  --main-root /Users/xuyin/Documents/Repository/qa-skills \
+  --campaign golden-backtest-v1 --case BCVE-6124 --lane unified \
+  --trial 1 --attempt 1
+```
+
 ## Stop points and Recovery
 
 `PREPARATION_PENDING`, `QPO_PAUSED`, and `EVALUATION_PAUSED` are resumable

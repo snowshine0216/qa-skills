@@ -1,6 +1,37 @@
 import { el, tag } from '../core/dom.mjs'
 import { dur, num } from '../core/format.mjs'
 
+export const isPlanQualityTrial = run => run?.source_kind === 'plan-quality-trial'
+
+export const trialCoordinate = run => isPlanQualityTrial(run)
+  ? `${run.campaign} · ${run.feature} / ${run.lane} / trial ${run.trial} / attempt ${run.attempt}`
+  : null
+
+export const trialStatusTone = status => {
+  if (['qpo_paused', 'qpo_halted', 'failed', 'invalid'].includes(status)) return 'red'
+  return status === 'qpo_completed' || status === 'completed' ? 'green' : null
+}
+
+export function trialBadges(ctx, run) {
+  if (!isPlanQualityTrial(run)) return []
+  const trialStatus = run.trial_status ?? run.status
+  return [
+    tag(ctx, 'plan-quality trial', 'plum'),
+    tag(ctx, run.canonical_status === 'unscored_canary' ? 'unscored canary' : (run.canonical_status || 'unscored'), 'amber'),
+    trialStatus ? tag(ctx, trialStatus, trialStatusTone(trialStatus)) : null,
+  ].filter(Boolean)
+}
+
+export function trialIdentityBanner(ctx, run) {
+  if (!isPlanQualityTrial(run)) return null
+  return el(ctx, 'div', { cls: 'callout trial-source', 'data-source-kind': 'plan-quality-trial' }, [
+    el(ctx, 'div', { cls: 'trial-badges' }, trialBadges(ctx, run)),
+    el(ctx, 'b', { text: 'Campaign coordinate. ' }),
+    el(ctx, 'span', { cls: 'trial-coordinate', text: trialCoordinate(run) }),
+    el(ctx, 'span', { cls: 'trial-readonly', text: 'Read-only dashboard source · no run or resume controls.' }),
+  ])
+}
+
 export function healthBanner(ctx, headline, health, run) {
   if (headline.trace_trustworthy && headline.run_state_readable !== false) return null
   const parts = []

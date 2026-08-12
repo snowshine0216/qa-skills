@@ -87,6 +87,12 @@ export async function boot(ctx) {
       + 'this page: ' + body.walk_errors.join('; '),
     ]), $(ctx, 'L0').firstChild)
   }
+  if (body.source_errors && body.source_errors.length) {
+    $(ctx, 'L0').insertBefore(el(ctx, 'div', { cls: 'callout red' }, [
+      el(ctx, 'b', { text: 'Some run sources were rejected. ' }),
+      body.source_errors.length + ' validated coordinates are missing from this index: ' + body.source_errors.join('; '),
+    ]), $(ctx, 'L0').firstChild)
+  }
 
   await openHash(ctx)
 }

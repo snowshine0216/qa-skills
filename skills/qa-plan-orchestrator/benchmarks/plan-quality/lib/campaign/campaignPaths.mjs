@@ -8,8 +8,10 @@ const attemptSegment = ({ case_id: caseId, lane, trial, attempt } = {}) => {
 
 export const campaignPaths = (root, identity) => {
   const segment = attemptSegment(identity)
+  const trial = join(root, 'trials', segment)
+  const qpo = join(trial, 'qpo')
   return Object.freeze({
     root, events: join(root, 'events.jsonl'), projection: join(root, 'campaign-state.json'), lease: join(root, 'leases', `${segment.replaceAll('/', '--')}.json`),
-    workspace: join(root, 'workspaces', segment), trial: join(root, 'trials', segment), semantic: join(root, 'semantic-judges', segment), reconciliation: join(root, 'reconciliation', `${segment}.json`),
+    workspace: join(root, 'workspaces', segment), trial, qpo, qpoRunReport: join(qpo, 'run_report.json'), semantic: join(root, 'semantic-judges', segment), reconciliation: join(root, 'reconciliation', `${segment}.json`),
   })
 }

@@ -98,12 +98,13 @@ const runtimeFixture = async () => {
     return prepared
   })
   const execute = vi.fn(async () => ({ state: 'completed' }))
-  const createRuntime = ({ afterDestination = async () => {}, afterLaneValidatedBoundary = async () => {}, executeQpoBoundary = execute, approvedInputs = approved } = {}) => createProductionQpoRuntime({
+  const createRuntime = ({ afterDestination = async () => {}, afterLaneValidatedBoundary = async () => {}, executeQpoBoundary = execute, approvedInputs = approved, refreshRunReportBoundary } = {}) => createProductionQpoRuntime({
     outputRoot,
     repoRoot: root,
     readApprovedInputs: async () => approvedInputs,
     createWorkspaceBoundary: workspace,
     executeQpoBoundary,
+    ...(refreshRunReportBoundary ? { refreshRunReportBoundary } : {}),
     materializationFs: fs,
     materializationPublisherHooks: { afterDestination },
     afterLaneValidatedBoundary,
@@ -141,6 +142,75 @@ const creatingIntent = async ({ root, outputRoot, intent = { identity, state: 'c
 }
 
 describe('production QPO approval and materialization gate', () => {
+  it.each(['paused', 'halted', 'failed', 'completed'])('refreshes the attempt report after a %s QPO boundary', async state => {
+    const fixture = await runtimeFixture()
+    const refreshRunReportBoundary = vi.fn()
+    const runtime = fixture.createRuntime({
+      executeQpoBoundary: async () => ({ state }),
+      refreshRunReportBoundary,
+    })
+
+    const result = await runtime.runQpo({ identity })
+
+    expect(result.state).toBe(state)
+    expect(refreshRunReportBoundary).toHaveBeenCalledOnce()
+    expect(refreshRunReportBoundary).toHaveBeenCalledWith(expect.objectContaining({
+      qpoRunDir: await fs.realpath(join(attemptRoot(fixture.outputRoot), 'qpo')), identity, boundary: state,
+    }))
+  })
+
+  it('refreshes the attempt report before propagating a QPO execution failure', async () => {
+    const fixture = await runtimeFixture()
+    const refreshRunReportBoundary = vi.fn()
+    const runtime = fixture.createRuntime({
+      executeQpoBoundary: async () => { throw new Error('QPO failed closed') },
+      refreshRunReportBoundary,
+    })
+
+    await expect(runtime.runQpo({ identity })).rejects.toThrow('QPO failed closed')
+    expect(refreshRunReportBoundary).toHaveBeenCalledWith(expect.objectContaining({ boundary: 'failed', identity }))
+  })
+
+  it('keeps a paused QPO paused when observational report publication fails', async () => {
+    const fixture = await runtimeFixture()
+    const runtime = fixture.createRuntime({
+      executeQpoBoundary: async () => ({ state: 'paused' }),
+      refreshRunReportBoundary: async () => { throw new Error('report disk full') },
+    })
+
+    await expect(runtime.runQpo({ identity })).resolves.toMatchObject({
+      state: 'paused', report_refresh: { status: 'failed', reason: 'report disk full' },
+    })
+  })
+
+  it('preserves the QPO execution error when failure-report publication also fails', async () => {
+    const fixture = await runtimeFixture()
+    const runtime = fixture.createRuntime({
+      executeQpoBoundary: async () => { throw new Error('QPO failed closed') },
+      refreshRunReportBoundary: async () => { throw new Error('report disk full') },
+    })
+
+    const failure = await runtime.runQpo({ identity }).catch(error => error)
+    expect(failure).toMatchObject({
+      message: 'QPO failed closed', report_refresh: { status: 'failed', reason: 'report disk full' },
+    })
+  })
+
+  it('wraps a frozen QPO execution error without mutating it while publishing its failure report', async () => {
+    const fixture = await runtimeFixture()
+    const original = Object.freeze(new Error('frozen QPO failure'))
+    const runtime = fixture.createRuntime({
+      executeQpoBoundary: async () => { throw original },
+      refreshRunReportBoundary: async () => { throw new Error('report disk full') },
+    })
+
+    const failure = await runtime.runQpo({ identity }).catch(error => error)
+    expect(failure).not.toBe(original)
+    expect(failure).toMatchObject({ message: original.message, cause: original })
+    expect(failure.report_refresh).toMatchObject({ status: 'failed', reason: 'report disk full' })
+    expect(Object.hasOwn(original, 'report_refresh')).toBe(false)
+  })
+
   it('recovers only the canonical deterministic same-attempt QPO directory for pause authorization', async () => {
     const fixture = await runtimeFixture()
     const runtime = fixture.createRuntime()

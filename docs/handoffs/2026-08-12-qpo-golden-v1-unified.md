@@ -24,14 +24,15 @@ the minimum changes needed for ticket-agnostic configured capture.
 
 ## Branch + PR
 
-- Branch: `codex/qpo-golden-v1-unified-s3`
+- Branch: `codex/qpo-golden-v1-unified-s3-r3`
 - Stage 1 PR: [#700](https://github.com/xuyin_mstr/qa-skills/pull/700) — merged.
 - Stage 2 PR: [#701](https://github.com/xuyin_mstr/qa-skills/pull/701) — merged.
 - Forward-only remediation Stage 1 PR:
   [#702](https://github.com/xuyin_mstr/qa-skills/pull/702) — merged.
 - Forward-only remediation Stage 2 PR:
   [#703](https://github.com/xuyin_mstr/qa-skills/pull/703) — merged.
-- No remediation Stage 3–4 PR or integration-to-`main` PR exists.
+- No remediation Stage 3–4 PR or integration-to-`main` PR exists. Stage 3 is
+  implemented, and E1–E3 were approved on 2026-08-12 for shipping.
 
 ## Environment & paths
 
@@ -150,10 +151,38 @@ the minimum changes needed for ticket-agnostic configured capture.
 - [x] Remediation Stage 2 merged through PR #703 as integration commit
   `369be223`; the integration worktree was retained and the stage branch was
   deleted remotely.
+- [x] Remediation Stage 3 adds a deep run-source registry with unchanged
+  managed-run discovery and one validated plan-quality adapter. The retained
+  canary appears exactly once as
+  `pq-golden-backtest-v1--BCVE-6124--unified--t1--a1`; untracked campaign
+  output is ignored rather than converted into a legacy filesystem failure.
+- [x] Trial detail and artifact routes resolve through the source seam; the
+  dashboard regenerates the retained attempt's absent report in memory and
+  keeps annotations under `output/.annotations/`. The retained QPO tree digest
+  stayed `a60a793ed7a72ab86a11b5a258287c13e13395d8061643bd112fad909c1a16d8`.
+- [x] Campaign pause, halt, failed-return, thrown-failure, and completion
+  boundaries refresh attempt-local `qpo/run_report.json` without changing
+  campaign/QPO lifecycle state.
+- [x] Stage 3 automated evidence is green: A1 44/44, A2 144/144, A3 60/60,
+  A4 1/1. The retained verifier emits `PLAN_QUALITY_TRIAL_VALID` with Phase 5a
+  `failed`/5 recorded errors and Phase 5b `paused`.
+- [x] Repository-wide `npm test` passed after final review fixes: 20,117 Vitest
+  tests, isolation 12/12, Bash 164/164, and cleanup 13/13.
+- [x] Desktop and mobile evidence is captured under
+  `output/playwright/error-analysis-dashboard/`; the read-only table is under
+  `output/stage-done/qpo-golden-v1-unified-s3-r3/read-only-boundary.md`.
+- [x] Independent code review found seven Important issues; all seven gained
+  regressions and were fixed. Re-review returned no remaining Critical or
+  Important findings.
+- [x] Final adversarial review found four additional P1 blockers around source
+  identity namespaces, immutability, and module size. All gained regressions;
+  re-review returned clean with no P0/P1 findings.
+- [x] Human review approved Stage 3 E1–E3 on 2026-08-12.
 
 ## Remaining (ordered)
 
-- [ ] Implement remediation Stage 3 read-only dashboard adapter.
+- [ ] Ship the approved Stage 3 PR to `codex/qpo-golden-v1-unified-s3` and
+  close it with `stage-done`.
 - [ ] In remediation Stage 4, resume only the same paused canary attempt and
   stop again for a fresh `CANARY-ACCEPTANCE` decision.
 - [ ] Only after positive canary acceptance, return to the original campaign
@@ -163,6 +192,9 @@ the minimum changes needed for ticket-agnostic configured capture.
 
 - Stage 2 did not bump `VERSION` or `CHANGELOG.md`; it is an internal stage
   merge, not the completed workstream release.
+- Stage 3 likewise does not bump `VERSION` or `CHANGELOG.md`; the repository's
+  four-part version is released only when the workstream lands, not per
+  integration-stage PR.
 - A publication review found an inline shared lab credential pair in inherited
   knowledge bytes. Stage 2 added publication-time redaction plus an independent
   portable-writer rejection gate and regenerated the corpus before approval.
@@ -218,11 +250,18 @@ the minimum changes needed for ticket-agnostic configured capture.
   single-writer `runDir` contract. Concurrent resumes against one run directory
   remain out of scope. A non-blocking P2 tracks reconciliation of stale pending
   repair metadata after a crash in the narrow post-advance completion window.
+- The first Stage 3 `npm test` attempt had one unrelated `cp -Rpc ... ETIMEDOUT`
+  fixture-setup failure after 20,101 Vitest passes. Its exact four-test file
+  passed immediately in isolation, and the fresh full retry passed all four
+  repository gates with 20,103 Vitest tests.
+- Code review found that untracked `golden-backtest-v2` output was initially
+  being surfaced as a managed filesystem walk error. Stage 3 now intersects
+  output with tracked campaign IDs and keeps source-validation diagnostics
+  separate from blocking `walkErrors`; the real primary-root index CLI exits 0.
 
 ## Awaiting human confirmation
 
-- none. The operator confirmed Stage 2 E1 and E2 on 2026-08-12; all four
-  automated closure checks passed and PR #703 is merged.
+- None for Stage 3. E1–E3 were approved on 2026-08-12.
 
 ## Gotchas & landmines
 
@@ -254,9 +293,9 @@ the minimum changes needed for ticket-agnostic configured capture.
 
 ## Next command to run
 
-Create the Stage 3 branch from the retained integration worktree; do not run a
+Re-run the exact Stage 3 adapter gate after any review change; do not run a
 campaign or canary command:
 
 ```bash
-git switch -c codex/qpo-golden-v1-unified-s3-r3
+npx vitest run lib/run-trace/tests/runSources.test.mjs lib/run-trace/tests/planQualityTrialSource.test.mjs lib/run-trace/tests/indexIo.test.mjs
 ```

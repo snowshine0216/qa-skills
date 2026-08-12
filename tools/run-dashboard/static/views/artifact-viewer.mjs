@@ -7,6 +7,7 @@ import {
   showFailure,
 } from '../core/api.mjs'
 import { $, clear, el, tag } from '../core/dom.mjs'
+import { trialBadges, trialCoordinate } from './run-banners.mjs'
 import { bytes } from '../core/format.mjs'
 import { current, show, ticket } from '../core/navigation.mjs'
 
@@ -75,8 +76,12 @@ export function $L3(ctx, artifact, status, servedSha, text) {
   root.appendChild(el(ctx, 'div', { cls: 'sect' }, [
     el(ctx, 'div', { cls: 'sect-hd' }, [
       el(ctx, 'h2', { text: artifact.name }),
+      ...(ctx.state.detail?.run ? trialBadges(ctx, ctx.state.detail.run) : []),
       el(ctx, 'span', { cls: 'cnt', text: bytes(ctx, artifact.bytes) + ' · declared by the run report' }),
     ]),
+    trialCoordinate(ctx.state.detail?.run)
+      ? el(ctx, 'div', { cls: 'artifact-trial-coordinate', text: trialCoordinate(ctx.state.detail.run) })
+      : null,
     el(ctx, 'div', { cls: 'viewer' }, [
       el(ctx, 'div', { cls: 'viewer-hd' }, [
         el(ctx, 'div', { cls: 'path-block' }, [

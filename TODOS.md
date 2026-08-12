@@ -2,6 +2,10 @@
 
 ## QPO forward-only review follow-ups (v0.16.44.3)
 
+- [ ] **Make dashboard artifact reads descriptor-confined.** Open artifacts with
+  no-follow semantics and verify the opened descriptor remains below the
+  resolved run root, so a concurrent local path swap cannot escape confinement
+  between validation and read. This is inherited by managed and trial sources.
 - [ ] **Parse legacy migration verdicts only from explicit disposition sections.**
   Replace document-wide `- accept` / `- return phase5a` matching with the shared
   disposition parser so an unrelated bullet cannot satisfy the one-time legacy

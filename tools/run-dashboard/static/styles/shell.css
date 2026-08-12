@@ -17,6 +17,8 @@
 .crumbs button:hover{color:var(--text);background:var(--panel3)}
 .crumbs .sep{color:var(--faint)} .crumbs .here{color:var(--amber);padding:2px 6px}
 .crumbs .lvl{color:var(--dimmer);font-size:9px;letter-spacing:.14em;margin-right:4px}
+.crumbs>*{min-width:0}
+.crumbs button,.crumbs .here{max-width:100%;white-space:normal;overflow-wrap:anywhere;word-break:break-word}
 main{padding:0 20px 80px}
 .sect{margin-top:22px}
 .sect-hd{display:flex;align-items:baseline;gap:12px;margin-bottom:9px;flex-wrap:wrap}
@@ -43,6 +45,17 @@ main{padding:0 20px 80px}
 .skill-badges{display:flex;flex-wrap:wrap;gap:4px 6px;max-width:100%}
 .skill-badge{font-size:9px;padding:2px 7px;border-radius:9px;border:1px solid var(--rule-hi);color:var(--dim);
   white-space:normal;overflow-wrap:anywhere;max-width:100%}
+.trial-badges{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:5px}
+.trial-source{border-left-color:var(--plum);background:linear-gradient(90deg,rgba(200,143,214,.08),rgba(92,198,214,.025))}
+.trial-coordinate{color:var(--plum);font-size:10px;overflow-wrap:anywhere}
+.trial-readonly{display:block;color:var(--dimmer);font-size:9px;letter-spacing:.08em;text-transform:uppercase;margin-top:3px}
+.run-key-line{overflow-wrap:anywhere}
+.run-key-line+.trial-coordinate{margin-top:4px;display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.artifact-trial-coordinate{color:var(--plum);font-size:10px;margin:-4px 0 10px;overflow-wrap:anywhere}
+@media(max-width:600px){
+  .trial-source{padding:10px}
+  .trial-source .trial-coordinate{display:block;margin-top:4px}
+}
 /* An unstamped run is LISTED, and looks different from an admitted one so the
    difference is visible without reading the admission column. */
 .unstamped td{color:var(--dimmer)}

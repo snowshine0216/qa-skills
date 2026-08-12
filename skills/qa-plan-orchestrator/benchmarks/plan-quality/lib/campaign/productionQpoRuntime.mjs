@@ -15,6 +15,8 @@ import { createImmutablePublisher } from './immutablePublication.mjs'
 import { createInputMaterializer } from './inputMaterialization.mjs'
 import { resolvePortableCorpusPath } from './portableFrozenCorpus.mjs'
 import { createDurableBindingVerifier, createProductionQpoBinding } from './productionQpoBinding.mjs'
+import { generateRunReport } from '../../../../../../lib/run-trace/reportIo.mjs'
+import { TRACE_PIPELINE } from '../../../../scripts/lib/workflowState/phasePipeline.mjs'
 
 const execFile = promisify(execFileCallback)
 const SHA = /^[0-9a-f]{64}$/
@@ -27,6 +29,17 @@ const rootFor = (root, identity) => join(root, 'trials', identity.case_id, ident
 const same = (left, right) => ['campaign', 'case_id', 'lane', 'trial', 'attempt'].every(key => left?.[key] === right?.[key])
 const stageNames = Object.freeze(['phase0', 'phase0_5', 'phase1', 'phase2', 'phase2_5', 'phase3', 'phase4a', 'phase4c', 'phase4b', 'phase4_5', 'phase5a', 'phase5b', 'phase6', 'phase7'])
 const isLocalProcessAlive = pid => { try { process.kill(pid, 0); return true } catch (error) { return error?.code !== 'ESRCH' } }
+
+export const refreshTrialRunReport = ({ qpoRunDir, generatedAt } = {}) => generateRunReport({
+  runDir: qpoRunDir,
+  pipeline: TRACE_PIPELINE,
+  generatedAt,
+})
+const reportBoundaryOf = state => ['paused', 'halted', 'failed'].includes(state) ? state : 'completed'
+const attachReportDiagnostic = (error, reportRefresh) => Object.assign(
+  new Error(error?.message ?? String(error), { cause: error }),
+  { name: error?.name ?? 'Error', code: error?.code, report_refresh: reportRefresh },
+)
 
 const filesBelow = async root => {
   const walk = async path => (await Promise.all((await readdir(path, { withFileTypes: true })).map(async entry => entry.isDirectory() ? walk(join(path, entry.name)) : [join(path, entry.name)]))).flat()
@@ -172,10 +185,18 @@ const archiveChildren = async ({ qpoRunDir, outputRoot, identity, childCalls }) 
   return { source, destination, bytes, source_digest: digest, destination_digest: digest, created: true, no_replace: true, identity }
 }
 
-export const createProductionQpoRuntime = ({ outputRoot, repoRoot, readApprovedInputs, createWorkspaceBoundary = createWorkspace, afterWorkspaceIntentBoundary = async () => {}, afterWorkspaceCreatedBoundary = async () => {}, afterLaneValidatedBoundary = async () => {}, executeQpoBoundary = executeQpo, disposeWorkspaceBoundary, materializerBoundary, materializationFs = { readFile, writeFile, mkdir, readdir, lstat, realpath }, materializationPublisherHooks = {}, relaySpawnManifest, allowLegacyFixture = false } = {}) => {
+export const createProductionQpoRuntime = ({ outputRoot, repoRoot, readApprovedInputs, createWorkspaceBoundary = createWorkspace, afterWorkspaceIntentBoundary = async () => {}, afterWorkspaceCreatedBoundary = async () => {}, afterLaneValidatedBoundary = async () => {}, executeQpoBoundary = executeQpo, refreshRunReportBoundary = refreshTrialRunReport, disposeWorkspaceBoundary, materializerBoundary, materializationFs = { readFile, writeFile, mkdir, readdir, lstat, realpath }, materializationPublisherHooks = {}, relaySpawnManifest, allowLegacyFixture = false } = {}) => {
   const syncFile = async path => { const handle = await open(path, 'r'); try { await handle.sync() } finally { await handle.close() } }
   const syncDirectory = async path => { const handle = await open(path, 'r'); try { await handle.sync() } finally { await handle.close() } }
   const publicationDependencies = { fs: { readFile, writeFile, mkdir, link, unlink, syncFile, syncDirectory }, hashBytes: sha, canonicalJson }
+  const refreshReport = async args => {
+    try {
+      await refreshRunReportBoundary(args)
+      return { status: 'published', boundary: args.boundary }
+    } catch (error) {
+      return { status: 'failed', boundary: args.boundary, reason: String(error?.message ?? error) }
+    }
+  }
   const publisher = createImmutablePublisher(publicationDependencies)
   const materializationPublisher = createImmutablePublisher({ ...publicationDependencies, ...materializationPublisherHooks })
   if (typeof readApprovedInputs !== 'function') throw new Error('CAMPAIGN_RUNTIME: approved input reader is required')
@@ -373,8 +394,19 @@ export const createProductionQpoRuntime = ({ outputRoot, repoRoot, readApprovedI
   const runQpo = async ({ identity, resumeIdentity, parentReceiptPath }) => {
     const prepared = await prepareQpoAttempt({ identity, parentReceiptPath, requireExisting: Boolean(resumeIdentity) })
     const { workspace, qpoRunDir, lane, receipt, inputLockPath, materialization } = prepared
-    const raw = await executeQpoBoundary({ identity, resume: Boolean(resumeIdentity), workspace, qpoRunDir, lane })
-    if (!/SPAWN_MANIFEST:\s*\S+/.test(String(raw.stdout ?? ''))) return { ...raw, relay_claims: [], qpo_run_dir: qpoRunDir, workspace, receipt, receipt_path: materialization.orchestratorReceiptPath ?? lane.orchestrator_receipt_path, lane, input_lock_path: inputLockPath, materialization }
+    let raw
+    try {
+      raw = await executeQpoBoundary({ identity, resume: Boolean(resumeIdentity), workspace, qpoRunDir, lane })
+    } catch (error) {
+      const reportRefresh = await refreshReport({ qpoRunDir, identity, boundary: 'failed' })
+      throw attachReportDiagnostic(error, reportRefresh)
+    }
+    const shared = { qpo_run_dir: qpoRunDir, workspace, receipt, receipt_path: materialization.orchestratorReceiptPath ?? lane.orchestrator_receipt_path, lane, input_lock_path: inputLockPath, materialization }
+    if (!/SPAWN_MANIFEST:\s*\S+/.test(String(raw.stdout ?? ''))) {
+      const result = { ...raw, relay_claims: [], ...shared }
+      const reportRefresh = await refreshReport({ qpoRunDir, identity, boundary: reportBoundaryOf(result.state) })
+      return { ...result, report_refresh: reportRefresh }
+    }
     const invocation = createQpoInvocation({
       runQpo: async () => raw,
       realpath,
@@ -398,7 +430,9 @@ export const createProductionQpoRuntime = ({ outputRoot, repoRoot, readApprovedI
     })
     const relayed = await invocation.invoke({ identity, resumeIdentity, generatorRoot: workspace.workspacePath, qpoRunDir, knowledgeDir: workspace.knowledgePath, environment: process.env })
     const halted = relayed.relay_claims.find(claim => claim.state === 'halted')
-    return { ...raw, ...(halted ? { state: 'halted', reason: 'confirmed_not_dispatched', claim_digest: halted.claim_digest } : {}), relay_claims: relayed.relay_claims, qpo_run_dir: qpoRunDir, workspace, receipt, receipt_path: materialization.orchestratorReceiptPath ?? lane.orchestrator_receipt_path, lane, input_lock_path: inputLockPath, materialization }
+    const result = { ...raw, ...(halted ? { state: 'halted', reason: 'confirmed_not_dispatched', claim_digest: halted.claim_digest } : {}), relay_claims: relayed.relay_claims, ...shared }
+    const reportRefresh = await refreshReport({ qpoRunDir, identity, boundary: reportBoundaryOf(result.state) })
+    return { ...result, report_refresh: reportRefresh }
   }
   const bindingPath = identity => join(rootFor(outputRoot, identity), 'qpo-binding.json')
   const publication = (destination, bytes, identity) => ({ destination, receiptPath: `${destination}.receipt.json`, expectedBytes: bytes, receipt: { destination, destination_digest: sha(bytes), identity, no_replace: true } })
