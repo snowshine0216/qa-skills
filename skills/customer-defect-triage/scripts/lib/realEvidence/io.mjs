@@ -1,7 +1,7 @@
 import { constants } from 'node:fs'
 import { lstat, open, readdir, realpath } from 'node:fs/promises'
 import { basename, dirname, relative, resolve, sep } from 'node:path'
-import { CANONICAL_ROOT, E2_RELATIVE } from './constants.mjs'
+import { CANONICAL_ROOT, e2Relative } from './constants.mjs'
 import { runPublisher } from './publisher.mjs'
 
 const fileIdentity = (value) => [value.dev, value.ino, value.mode, value.uid, value.gid, value.nlink, value.size, value.mtimeMs,
@@ -31,7 +31,7 @@ const unchanged = async (before, effects) => {
 
 export const roots = (overrides = {}) => {
   const root = overrides.canonicalRoot ?? CANONICAL_ROOT
-  return { root, e2: resolve(root, E2_RELATIVE) }
+  return { root, e2: resolve(root, e2Relative(overrides.attemptVersion ?? 'v2')) }
 }
 
 export const exactE2Path = (path, name, overrides = {}) => path === `${roots(overrides).e2}/${name}`

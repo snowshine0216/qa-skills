@@ -17,18 +17,19 @@ const actual = { modelCallId: 'outer-call-1', timestamps: { startedAt: '2026-08-
 export const manifest = () => prepareDocument({ descriptor: { schemaVersion: 'customer-defect-triage/stage-2-amendment-authority/v2', authority }, source, rate })
 const output = { terminalDisposition: 'completed', observations: [{ evidenceId: 'comment-1', outcome: 'confirmed', confidence: 0.9 }], unresolvedQuestions: [] }
 const resultHash = sha256(canonicalJson(output))
-export const dispatch = (value, committedStreams = streamRecordHashes(value)) => ({ schemaVersion: 'customer-defect-triage/real-e2-dispatch-receipt/v2', manifestHash: manifestHash(value), ...Object.fromEntries(Object.keys(value).filter((key) => !['schemaVersion', 'authority', 'declaredOutputs'].includes(key)).map((key) => [key, value[key]])), ...actual,
+const version = (value) => value.authority.amendment.version === 'stage-2-trust-amendment/v3' ? 'v3' : 'v2'
+export const dispatch = (value, committedStreams = streamRecordHashes(value)) => ({ schemaVersion: `customer-defect-triage/real-e2-dispatch-receipt/${version(value)}`, manifestHash: manifestHash(value), ...Object.fromEntries(Object.keys(value).filter((key) => !['schemaVersion', 'authority', 'declaredOutputs'].includes(key)).map((key) => [key, value[key]])), ...actual,
   externalDispatchAuthority: { schemaVersion: 'customer-defect-triage/outer-dispatch-attestation/v1', algorithm: 'sshsig-ed25519', keyId: 'fixture-key',
     payload: { candidateCommit: value.authority.candidateCommit, candidateTree: value.authority.candidateTree, attemptId: value.attemptId,
       requestSha256: value.requestHash, manifestHash: manifestHash(value), ...actual, resultHash, streamRecordHashes: committedStreams }, signature: Buffer.from('fixture-signature').toString('base64') } })
 export const result = (value, receipt) => {
   const core = Object.fromEntries([...Object.keys(value).filter((key) => !['schemaVersion', 'authority', 'declaredOutputs'].includes(key)), ...Object.keys(actual)].map((key) => [key, actual[key] ?? value[key]]))
-  return { schemaVersion: 'customer-defect-triage/real-e2-validated-result/v2', manifestHash: manifestHash(value), dispatchReceiptHash: sha256(canonicalJson(receipt)), ...core, ...output, resultHash }
+  return { schemaVersion: `customer-defect-triage/real-e2-validated-result/${version(value)}`, manifestHash: manifestHash(value), dispatchReceiptHash: sha256(canonicalJson(receipt)), ...core, ...output, resultHash }
 }
 export const durable = (value, response) => Object.fromEntries(['trace', 'cost', 'journal'].map((stream, index) => {
   const payload = stream === 'trace' ? { outputSha256: response.resultHash } : stream === 'cost' ? { tokenMeasurements: response.tokens, rateAuthoritySha256: sha256(canonicalJson(rate.value)) } : { consolidationSha256: hash('9') }
-  const record = { schemaVersion: 'customer-defect-triage/real-e2-stream-record/v2', stream, manifestHash: manifestHash(value), ...Object.fromEntries(Object.keys(value).filter((key) => !['schemaVersion', 'authority', 'declaredOutputs'].includes(key)).map((key) => [key, value[key]])), ...actual, resultHash: response.resultHash, recordIdentity: { path: `durable/${stream}/attempt.json`, writer: 'authenticated_outer_orchestrator', recordSha256: hash(String(index + 5)) }, payload, cost: stream === 'cost' ? { pricingStatus: 'unavailable', estimatedCostUsd: null, billedCostUsd: null, reason: 'PROVIDER_PRICING_UNAVAILABLE' } : null }
-  return [stream, { record, receipt: { schemaVersion: 'customer-defect-triage/real-e2-stream-receipt/v2', stream, writeId: `${value.attemptId}:${stream}`, recordHash: sha256(canonicalJson(record)) } }]
+  const record = { schemaVersion: `customer-defect-triage/real-e2-stream-record/${version(value)}`, stream, manifestHash: manifestHash(value), ...Object.fromEntries(Object.keys(value).filter((key) => !['schemaVersion', 'authority', 'declaredOutputs'].includes(key)).map((key) => [key, value[key]])), ...actual, resultHash: response.resultHash, recordIdentity: { path: `durable/${stream}/attempt.json`, writer: 'authenticated_outer_orchestrator', recordSha256: hash(String(index + 5)) }, payload, cost: stream === 'cost' ? { pricingStatus: 'unavailable', estimatedCostUsd: null, billedCostUsd: null, reason: 'PROVIDER_PRICING_UNAVAILABLE' } : null }
+  return [stream, { record, receipt: { schemaVersion: `customer-defect-triage/real-e2-stream-receipt/${version(value)}`, stream, writeId: `${value.attemptId}:${stream}`, recordHash: sha256(canonicalJson(record)) } }]
 }))
 const streamRecordHashes = (value) => Object.fromEntries(Object.entries(durable(value, { resultHash, tokens: actual.tokens }))
   .map(([stream, join]) => [stream, join.receipt.recordHash]))

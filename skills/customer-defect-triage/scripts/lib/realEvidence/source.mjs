@@ -2,12 +2,11 @@ import { canonicalJson } from "../canonical-json.mjs";
 import { validSanitizedObservationEvidence } from "../promptAuthority/sanitizedObservationEvidence.mjs";
 import { sha256 } from "../sha256.mjs";
 import { currentCommit, gitBlob, gitText, gitTree } from "./git.mjs";
-import { FACTS_RELATIVE, SOURCE_RELATIVE } from "./constants.mjs";
+import { factsRelative, SOURCE_RELATIVE } from "./constants.mjs";
 import { roots, safeStage1Read } from "./io.mjs";
 
 const POLICY_PATH = "skills/customer-defect-triage/config/comment-author-policy.json";
-const INVENTORY_RELATIVE = "gates/stage-2/attempts/v2/automated/A2/full-comment-inventory.json";
-const ARTIFACT_RELATIVE = "gates/stage-2/attempts/v2/automated/A2/sanitized-observation-evidence.json";
+const a2 = (version) => `gates/stage-2/attempts/${version}/automated/A2`;
 const sourcePath = (root, issueKey) => `${root}/gates/stage-1/eyeball/E1/source-records/${issueKey}.json`;
 const parse = (bytes, code) => { try { return JSON.parse(bytes); } catch { throw new Error(code); } };
 const checkedRecord = (bytes, row) => {
@@ -23,11 +22,12 @@ const sourceRow = (reconciliation) => {
 
 export const loadObservationSource = async (sourceManifest, overrides = {}) => {
   const { root } = roots(overrides), read = overrides.safeStage1Read ?? safeStage1Read;
+  const version = overrides.attemptVersion ?? "v2", directory = a2(version);
   if (sourceManifest !== `${root}/${SOURCE_RELATIVE}`) throw new Error("REAL_E2_CANONICAL_PATH_REQUIRED");
   const reconciliationBytes = await read(sourceManifest, overrides), reconciliation = parse(reconciliationBytes, "REAL_E2_SOURCE_MISMATCH");
   const row = sourceRow(reconciliation), recordBytes = await read(sourcePath(root, row.issueKey), overrides), record = checkedRecord(recordBytes, row);
   const [factsBytes, inventoryBytes, artifactBytes, commit] = await Promise.all([
-    read(`${root}/${FACTS_RELATIVE}`, overrides), read(`${root}/${INVENTORY_RELATIVE}`, overrides), read(`${root}/${ARTIFACT_RELATIVE}`, overrides), currentCommit(overrides),
+    read(`${root}/${factsRelative(version)}`, overrides), read(`${root}/${directory}/full-comment-inventory.json`, overrides), read(`${root}/${directory}/sanitized-observation-evidence.json`, overrides), currentCommit(overrides),
   ]);
   const [facts, inventory, artifact, policyBytes, policyBlob, tree] = await Promise.all([
     parse(factsBytes, "REAL_E2_SOURCE_EVIDENCE_MISSING"), parse(inventoryBytes, "REAL_E2_SOURCE_EVIDENCE_MISSING"), parse(artifactBytes, "REAL_E2_SOURCE_EVIDENCE_MISSING"),

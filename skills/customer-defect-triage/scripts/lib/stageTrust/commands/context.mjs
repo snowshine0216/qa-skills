@@ -1,6 +1,6 @@
 import { externalAuthority } from "../authority.mjs";
 import { createStage5Deps, createTransitionDeps, requireCapsuleChain } from "../core.mjs";
-import { loadStage2V2Authority } from "../amendment/loader.mjs";
+import { loadStage2V3Authority } from "../amendment/loader.mjs";
 
 export const createStageTrustContexts = ({ fs, currentHead, directory, paths, approvedPredecessor, approvedStage1E1, productionPromotion }) => {
   const transitionDeps = createTransitionDeps({ fs, paths, directory, approvedPredecessor,
@@ -8,7 +8,7 @@ export const createStageTrustContexts = ({ fs, currentHead, directory, paths, ap
   const entryContext = { root: paths.root, transitionDirectory: paths.transition, capsuleDirectory: paths.capsule,
     predecessorPath: paths.stage5Predecessor, productionPromotion: (input) => productionPromotion(input, paths, fs) };
   let stage5Fs;
-  const loadAmendmentAuthority = (commit) => loadStage2V2Authority({ fs, paths, currentHead: commit, transitionDeps });
+  const loadAmendmentAuthority = (commit) => loadStage2V3Authority({ fs, paths, currentHead: commit, transitionDeps });
   const gateContext = {
     fs,
     paths,

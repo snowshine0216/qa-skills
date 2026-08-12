@@ -440,6 +440,8 @@ The gate writer rejects fixture or A5 paths for `--real-evidence` and `--real-ap
 
 ## Verification — Automated Checks (Blocking)
 
+> **Active successor notice (2026-08-13):** the commands and paths below describe the superseded v2 remediation attempt. Do not reuse them for a fresh capture. The only active Stage 2 contract is `gates/stage-2/attempts/v3/{automated,eyeball,real}/`, chained through the six locked files in `gates/stage-2/trust-amendments/v3/`. V2 is immutable audit evidence; no process may modify, filter, or rewrite it.
+
 | # | Check | Literal command | Machine-checkable pass criterion | Evidence artifact |
 |---|---|---|---|---|
 | A1 | Stage 1 promotion plus successor trust | `mkdir -p "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage/gates/stage-2/attempts/v2/automated/A1" && npx vitest run skills/customer-defect-triage/scripts/test/stage-promotion-seal.test.mjs skills/customer-defect-triage/scripts/test/stageTrust/trust.test.mjs skills/customer-defect-triage/scripts/test/stageTrust/gateCapsule.test.mjs --reporter=json --outputFile="/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage/gates/stage-2/attempts/v2/automated/A1/vitest.json" && node skills/customer-defect-triage/scripts/stage-trust.mjs require-entry --stage 2` | Exit 0; canonical relocated Stage 1 evidence and both seals validate; original 20 blobs are unchanged; Stage 2 is exactly A1–A5/E1–E2; topology/path/blob/protection mutations fail closed. | `/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage/gates/stage-2/attempts/v2/automated/A1/vitest.json`; `/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage/gates/stage-1/promotion/{verification.json,seal.json}` |

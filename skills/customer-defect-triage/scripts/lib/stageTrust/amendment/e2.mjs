@@ -5,7 +5,7 @@ import { validV2Prompt } from "../../realEvidence/v2/bundle.mjs";
 import { REAL_ARTIFACT_NAMES } from "../registry.mjs";
 
 const parse = (bytes) => { try { return JSON.parse(bytes); } catch { throw new Error("REAL_E2_INVALID"); } };
-const e2 = (root) => `${root}/output/customer-defect-triage/gates/stage-2/attempts/v2/real/E2`;
+const e2 = (root, version) => `${root}/output/customer-defect-triage/gates/stage-2/attempts/${version}/real/E2`;
 const requestHash = (artifact) => sha256(canonicalJson({ promptHash: artifact.promptHash, promptInput: artifact.promptInput,
   provider: "codex", model: "gpt-5.6-terra", reasoning: "medium" }));
 const validA2Binding = (artifact, manifest, bytes) => artifact && artifact.schemaVersion === "customer-defect-triage/sanitized-observation-evidence/v1"
@@ -14,11 +14,11 @@ const validA2Binding = (artifact, manifest, bytes) => artifact && artifact.schem
   && artifact.promptHash === sha256(canonicalJson(artifact.promptInput)) && sha256(bytes) === manifest.authority.a2PromptArtifact.sha256
   && manifest.promptHash === artifact.promptHash && manifest.requestHash === requestHash(artifact)
   && canonicalJson(manifest.acceptedEvidenceIds) === canonicalJson(artifact.acceptedEvidenceIds);
-const v2Seal = (authority) => authority?.amendment?.version === "stage-2-trust-amendment/v2"
-  && authority.amendment.seal?.path === "gates/stage-2/trust-amendments/v2/seal.json"
+const matchingSeal = (authority, version) => authority?.amendment?.version === `stage-2-trust-amendment/${version}`
+  && authority.amendment.seal?.path === `gates/stage-2/trust-amendments/${version}/seal.json`
   && /^[a-f0-9]{64}$/.test(authority.amendment.seal?.sha256);
 export const validateAmendmentE2 = async ({ root, evidencePath, approval, candidateCommit, candidateTree, amendmentSealSha256, evidence }, deps) => {
-  const directory = e2(root), expected = REAL_ARTIFACT_NAMES;
+  const version = "v3", directory = e2(root, version), expected = REAL_ARTIFACT_NAMES;
   if (evidencePath !== `${directory}/verification.json` || approval !== `${directory}/approval.json`) throw new Error("GATE_WRITE_INVALID");
   const bytes = Object.fromEntries(await Promise.all(expected.map(async (name) => [name, await deps.readBound(root, `${directory}/${name}`)])));
   const files = Object.fromEntries(Object.entries(bytes).map(([name, value]) => [name, parse(value)]));
@@ -27,7 +27,7 @@ export const validateAmendmentE2 = async ({ root, evidencePath, approval, candid
   const promptPath = `${root}/output/customer-defect-triage/${manifestAuthority?.a2PromptArtifact?.path}`;
   const [promptBytes, prompt] = await Promise.all([deps.readBound(root, promptPath), evidence?.A2?.artifacts?.find(({ path }) => path === promptPath)]);
   const manifest = files["manifest.json"];
-  if (!rate || !validFinalV2Package({ files, rate }) || !current?.authority || !v2Seal(current.authority) || !v2Seal(manifestAuthority)
+  if (!rate || !validFinalV2Package({ files, rate }) || !current?.authority || !matchingSeal(current.authority, version) || !matchingSeal(manifestAuthority, version)
     || canonicalJson(manifestAuthority) !== canonicalJson(current.authority)) throw new Error("REAL_E2_INVALID");
   if (manifestAuthority.candidateCommit !== candidateCommit || manifestAuthority.candidateTree !== candidateTree
     || manifestAuthority.amendment.seal.sha256 !== amendmentSealSha256

@@ -81,8 +81,9 @@ describe('validateObservationBatch', () => {
   })
 
   it.each([
-    ['outcome', 'not-an-outcome'], ['authorKind', 'display-name'], ['sourceKind', 'raw_jira'], ['confidence', 1.01], ['confidence', -0.01],
-  ])('rejects invalid %s', (key, value) => {
+    ['outcome', 'outcome', 'not-an-outcome'], ['authorKind', 'authorKind', 'display-name'], ['sourceKind', 'sourceKind', 'raw_jira'],
+    ['confidence above maximum', 'confidence', 1.01], ['confidence below minimum', 'confidence', -0.01],
+  ])('rejects invalid %s', (title, key, value) => {
     const document = validDocument()
     document.observations[0][key] = value
     expect(validateObservationBatch(document)).toEqual({ ok: false, errors: ['INVALID_OBSERVATION_BATCH'] })

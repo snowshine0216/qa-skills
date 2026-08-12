@@ -51,6 +51,27 @@ The existing amendment and real-E2 evidence are immutable. Remediation must be a
 2. Write and require the final Stage 2 capsule.
 3. Stop with closure proof for user review; do not run `stage-done` or merge.
 
+### Task 4 — Append-only v3 successor after authentic A3 rejection
+
+The sealed v2 authority and partial `attempts/v2` capture are immutable and
+superseded. Stock repo-pinned Vitest reported two parameterized confidence
+cases with the same `fullName`, so the strict duplicate-assertion profile
+correctly rejected A3 even though all 173 assertions passed. Do not rewrite
+the report, filter a case, run dirty tests, or modify v2 bytes.
+
+1. Give the two confidence-boundary cases explicit unique titles while
+   retaining strict duplicate-`fullName` rejection.
+2. Implement, exact-OID review, capture, verify, approve, and seal
+   `gates/stage-2/trust-amendments/v3/`, chained to the immutable v2 seal and
+   binding the complete no-rename first-parent v2-successor→v3-successor
+   range, including absent and reverted leaves.
+3. Move the active contract to
+   `gates/stage-2/attempts/v3/{automated,eyeball,real}/`; preserve every v2
+   byte as superseded evidence.
+4. Recapture A1-A5/E1, run a fresh authenticated real E2, and write/require
+   the final capsule against v3 only. Stage closure and merge remain reserved
+   for the user.
+
 ## Verification
 
 ### Automated checks (blocking)

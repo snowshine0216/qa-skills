@@ -16,6 +16,14 @@ The user approved [Parallel-Lane Acceleration](../superpowers/plans/2026-08-12-c
 
 ## Stage status
 
+### Stage 2 v3 successor — 2026-08-13
+
+- `trust-amendments/v2/` and `attempts/v2/` are sealed superseded evidence. Do not edit their bytes or use their paths for fresh captures.
+- The active authority and evidence paths are `gates/stage-2/trust-amendments/v3/` and `gates/stage-2/attempts/v3/{automated,eyeball,real}/` below the canonical `/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage` root.
+- V3 requires a complete no-rename first-parent range, exact baseline/successor blob maps (including absent leaves), a chained v2 seal digest, exact locked six-file permissions, `xuyin` approval, and matched v3 real-E2/capsule schemas. Mixed v1/v2/v3 variants fail closed.
+- The authentic A3 report contained duplicate parameterized confidence titles. Its two cases now have unique reporter-visible titles: `confidence above maximum` and `confidence below minimum`; duplicate `fullName` validation remains strict.
+- No v3 authority package, evidence, approval, seal, capsule, merge, or Stage 2 closure has been captured by this implementation task.
+
 - Plan: `docs/superpowers/plans/2026-08-09-customer-defect-triage-implementation.md`.
 - Just closed: **Stage 1 — Revised five-project source fidelity** ([PR #688](https://github.com/xuyin_mstr/qa-skills/pull/688), squashed into `codex/customer-defect-triage` as `031023039a9c321b83117abe76f615861ca794cd`).
 - Exact reviewed Stage 1 candidate: `f50a8cc1fa902eff083e6cc6723b79bc869414d3`; its A1–A5/E1–E2 gate is green.

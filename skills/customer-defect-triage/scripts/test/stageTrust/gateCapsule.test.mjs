@@ -172,8 +172,8 @@ it("fails closed when the fixed Stage 2-to-3 production chain cannot bind facts"
   const deps = { safeRoot: root, hashText: sha256, readBound: recordingRead(reads) };
   await expect(validateEvidenceProfiles({}, { stage: 4, evidence: {} }, deps, oid, tree, "a".repeat(64)))
     .rejects.toThrow("STAGE4_EVIDENCE_COHERENCE_INVALID");
-  expect(reads.sort()).toEqual(["stage-2/attempts/v2/automated/A2/comment-author-facts.json",
-    "stage-2/attempts/v2/automated/A2/full-comment-inventory.json", "stage-2/gate-capsule/seal.json",
+  expect(reads.sort()).toEqual(["stage-2/attempts/v3/automated/A2/comment-author-facts.json",
+    "stage-2/attempts/v3/automated/A2/full-comment-inventory.json", "stage-2/gate-capsule/seal.json",
     "stage-2/gate-capsule/verification.json", "stage-3/gate-capsule/seal.json", "stage-3/gate-capsule/verification.json"]
     .map((path) => `${gates}/${path}`).sort());
 });

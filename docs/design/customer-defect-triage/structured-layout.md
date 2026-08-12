@@ -1,6 +1,6 @@
 # Customer Defect Triage Structured Layout
 
-**Status:** Active. The Stage 2 real-evidence trust amendment implements this layout at exact reviewed successor `18131d4dbf296f4785b4b59f98ff22e742027bfc`, a direct child of amendment baseline `46bb577e82d8f4449ea46fdb618d4fceb7496450`.
+**Status:** Active. V2 authority and evidence are sealed, immutable, superseded records. The v3 successor is the only active Stage 2 capture and capsule contract; it chains the sealed v2 digest and must never rewrite v1 or v2 bytes.
 
 Read this document before adding or moving customer-defect-triage code, tests, fixtures, run state, or sealed evidence.
 
@@ -38,7 +38,7 @@ skills/customer-defect-triage/
     │   │   │   ├── governedStorage.mjs
     │   │   │   ├── index.mjs
     │   │   │   └── outerDispatch.mjs
-    │   │   ├── v2/
+│   │   ├── v2/                     # parameterized v2/v3 evidence schemas
     │   │   │   ├── bundle.mjs
     │   │   │   ├── lifecycle.mjs
     │   │   │   ├── publication.mjs
@@ -87,7 +87,7 @@ Do not flatten captures, workspaces, ledgers, and reports into the skill output 
 
 ## Sealed Stage 2 gate layout
 
-Gate evidence is immutable authority, not mutable run state:
+Gate evidence is immutable authority, not mutable run state. Fresh capture uses the v3 subtree; `attempts/v2/` and `trust-amendments/v2/` are superseded evidence and remain readable only for chain validation:
 
 ```text
 /Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage/gates/stage-2/
@@ -108,14 +108,25 @@ Gate evidence is immutable authority, not mutable run state:
 │   ├── verification.json
 │   ├── approval.json
 │   └── seal.json
-├── trust-amendment/
+├── trust-amendment/                # immutable v1 predecessor
 │   ├── baseline.json
 │   ├── successor.json
 │   ├── contract.json
 │   ├── verification.json
 │   ├── approval.json
 │   └── seal.json
-├── real/
+├── trust-amendments/
+│   ├── v2/                         # sealed predecessor, six locked files
+│   └── v3/                         # active successor, six locked files
+├── attempts/
+│   ├── v2/                         # immutable superseded A1–A5/E1/E2 bytes
+│   └── v3/
+│       ├── automated/{A1,A2,A3,A4,A5}/
+│       ├── eyeball/E1/
+│       └── real/
+│           ├── E2/
+│           └── durable-records/attempt-<16-lowercase-hex>/
+├── real/                           # frozen v1 historical location
 │   ├── E2/
 │   │   ├── manifest.json
 │   │   ├── dispatch-receipt.json
@@ -141,6 +152,8 @@ Gate evidence is immutable authority, not mutable run state:
 ```
 
 Each trust directory has exact six-file cardinality. Real E2 has exact ten-file cardinality. A gate capsule has exact four-file cardinality. Extra siblings inside those governed packages fail validation.
+
+The active `write-gate` and `require-gate` paths accept only the matched v3 amendment, v3 E2 schemas, and `attempts/v3` evidence. A v2 seal with a v3 schema (or the inverse) is rejected before publication.
 
 ## Governed durable records
 

@@ -12,6 +12,18 @@ it("requires an append-only v2 package chained to the immutable v1 seal", async 
   expect(AMENDMENT_FILES).toHaveLength(6);
 });
 
+it("RED: captures a closed v3 package chained to v2 and binding attempts/v3", async () => {
+  const written = [];
+  await captureSuccessorAmendment({ baselineCommit: "b".repeat(40), successorCommit: "d".repeat(40), priorSealSha256: "f".repeat(64), version: "v3" }, {
+    changedPathsRange: async () => ["changed.mjs"],
+    commitTree: async (commit) => commit === "b".repeat(40) ? "c".repeat(40) : "e".repeat(40),
+    entryAtCommit: async () => ({ oid: "a".repeat(40), mode: "100644", type: "blob" }),
+    stage2Contract: {}, writePackage: async (documents) => written.push(documents),
+  });
+  expect(written[0]["baseline.json"].schemaVersion).toBe("customer-defect-triage/stage-trust-amendment-baseline/v3");
+  expect(written[0]["contract.json"].realEvidenceVersion).toBe("attempts/v3");
+});
+
 it("rejects malformed v2 authority before publishing a green verification", async () => {
   const files = Object.fromEntries(AMENDMENT_FILES.slice(0, 3).map((name) => [name, "{}"]));
   const writePackage = async () => { throw new Error("must not write"); };

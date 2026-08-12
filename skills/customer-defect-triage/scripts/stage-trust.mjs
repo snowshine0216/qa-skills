@@ -1,14 +1,14 @@
 import { dirname, join } from "node:path";
 import { sha256 } from "./lib/sha256.mjs";
 import { parseStageTrustArgs, routeStageTrustVerb, requireStageGate, stageTrustPaths, writeStageGate, validateStage7Options } from "./lib/stageTrust/core.mjs";
-import { CAPSULE_FILES, STAGE_2_CONTRACT, TRANSITION_FILES } from "./lib/stageTrust/contract.mjs";
+import { CAPSULE_FILES, STAGE_2_CONTRACT, STAGE_2_CONTRACT_V2, TRANSITION_FILES } from "./lib/stageTrust/contract.mjs";
 import { createStageTrustFs } from "./lib/stageTrust/fs.mjs";
 import { requireStage5Entry, recordPredecessor, sealEntry } from "./lib/stageTrust/entry.mjs";
 import { REAL_ARTIFACT_NAMES, fail } from "./lib/stageTrust/registry.mjs";
 import { captureSuccessor, reviewSuccessor, validateSuccessorTransition, verifySuccessor } from "./lib/stageTrust/transition.mjs";
 import { historicalTransitionDeps, runAmendmentCommand, validateExistingAmendment } from "./lib/stageTrust/amendment/integration.mjs";
 import { captureSuccessorAmendment, reviewSuccessorAmendment, verifySuccessorAmendment } from "./lib/stageTrust/amendment/successor.mjs";
-import { loadStage2V2Authority } from "./lib/stageTrust/amendment/loader.mjs";
+import { loadStage2V3Authority } from "./lib/stageTrust/amendment/loader.mjs";
 import { createStageTrustContexts } from "./lib/stageTrust/commands/context.mjs";
 import { validateStage2RelocatedStorage } from "./lib/realEvidence/adapters/governedStorage.mjs";
 import { CANONICAL_REPOSITORY_ROOT } from "./lib/runtime/canonicalRoot.mjs"; export { CANONICAL_REPOSITORY_ROOT };
@@ -16,7 +16,9 @@ const APPROVED_PREDECESSOR = "a6bd5b384612764636a973c64f3ed6ed453068e3";
 const LEGACY_STAGE1_ROOT = "/Users/xuyin/.qa-skills/output/customer-defect-triage/gates/stage-1";
 export const STAGE2_POST_MIGRATION_FILES = Object.freeze([
   "gate-result.json", ...TRANSITION_FILES.map((name) => `trust-transition/${name}`), ...["baseline.json", "successor.json", "contract.json", "verification.json", "approval.json", "seal.json"].map((name) => `trust-amendment/${name}`), ...CAPSULE_FILES.map((name) => `gate-capsule/${name}`),
+  ...["baseline.json", "successor.json", "contract.json", "verification.json", "approval.json", "seal.json"].map((name) => `trust-amendments/v2/${name}`),
   ...Object.values(STAGE_2_CONTRACT.evidence).flatMap(({ paths }) => paths.filter((path) => !path.startsWith("@repository/"))),
+  ...Object.values(STAGE_2_CONTRACT_V2.evidence).flatMap(({ paths }) => paths.filter((path) => !path.startsWith("@repository/"))),
   ...REAL_ARTIFACT_NAMES.map((name) => `real/E2/${name}`),
   ...["trace.json", "cost.json", "journal.json"].map((name) => `real/durable-records/attempt-126541196ef1e4f9/${name}`),
   ...["automated/A1/vitest.json", "automated/A2/vitest.json", "automated/A2/comment-author-facts.json", "automated/A2/full-comment-inventory.json", "automated/A2/sanitized-observation-evidence.json", "automated/A3/vitest.json", "automated/A4/evaluation.json", "automated/A5/result.json", "eyeball/E1/chronological-evidence.md", "eyeball/E1/comment-author-provenance.md"],
@@ -110,17 +112,19 @@ const validateTransitionDirectory = async (directory, fs, paths) => {
 }; const runAmendment = async ({ verb, values, fs, currentHead, paths, transitionDeps }) => {
   const validateOldTransition = (head) => validateSuccessorTransition({ stage: 2, directory: paths.transition, currentHead: head }, historicalTransitionDeps(transitionDeps));
   return runAmendmentCommand({ verb, values, fs, currentHead, paths, transitionDeps, validateOldTransition, fail });
-}; const runAmendmentV2 = async ({ verb, values, fs, currentHead, paths }) => {
+}; const runVersionedAmendment = async ({ verb, values, fs, currentHead, paths, version }) => {
+  const directoryPath = version === "v3" ? paths.amendmentV3 : paths.amendmentV2;
+  const priorPath = version === "v3" ? paths.amendmentV2 : paths.amendment;
   const directory = values["--amendment-dir"] ?? values["--output-dir"];
-  if (!fs.canonicalDirectory(directory, paths.amendmentV2)) fail("PATH_OUTSIDE_ALLOWED_ROOT");
-  const priorSealSha256 = sha256(await fs.readBound(paths.root, `${paths.amendment}/seal.json`));
+  if (!fs.canonicalDirectory(directory, directoryPath)) fail("PATH_OUTSIDE_ALLOWED_ROOT");
+  const priorSealSha256 = sha256(await fs.readBound(paths.root, `${priorPath}/seal.json`));
   const deps = { changedPathsRange: fs.changedPathsRange, commitTree: fs.commitTree, isFirstParentAncestor: fs.isFirstParentAncestor,
     entryAtCommit: fs.entryAtCommit, verifyRepositoryMap: fs.verifyRepositoryMap, stage2Contract: STAGE_2_CONTRACT,
-    readFiles: async (names) => Object.fromEntries(await Promise.all(names.map(async (name) => [name, await fs.readBound(paths.root, `${paths.amendmentV2}/${name}`)]))),
-    writePackage: (documents, prior = [], final = false) => fs.writePackage(paths.amendmentV2, documents, prior, final, paths.root, currentHead) };
-  if (verb === "capture-amendment-v2") return captureSuccessorAmendment({ baselineCommit: values["--baseline-commit"], successorCommit: values["--successor-commit"], priorSealSha256 }, deps);
-  if (verb === "verify-amendment-v2") return verifySuccessorAmendment({ priorSealSha256, currentHead }, deps);
-  return reviewSuccessorAmendment({ priorSealSha256, currentHead, approvedBy: values["--approved-by"] }, deps);
+    readFiles: async (names) => Object.fromEntries(await Promise.all(names.map(async (name) => [name, await fs.readBound(paths.root, `${directoryPath}/${name}`)]))),
+    writePackage: (documents, prior = [], final = false) => fs.writePackage(directoryPath, documents, prior, final, paths.root, currentHead) };
+  if (verb === `capture-amendment-${version}`) return captureSuccessorAmendment({ baselineCommit: values["--baseline-commit"], successorCommit: values["--successor-commit"], priorSealSha256, version }, deps);
+  if (verb === `verify-amendment-${version}`) return verifySuccessorAmendment({ priorSealSha256, currentHead, version }, deps);
+  return reviewSuccessorAmendment({ priorSealSha256, currentHead, approvedBy: values["--approved-by"], version }, deps);
 }; const requireEntryPath = async (values, fs, paths) => {
   if (!fs.canonicalDirectory(values["--predecessor-file"], paths.stage5Predecessor)) fail("PATH_OUTSIDE_ALLOWED_ROOT");
   if (!fs.canonicalDirectory(values["--entry-seal-dir"], paths.stage5SealDirectory)) fail("PATH_OUTSIDE_ALLOWED_ROOT");
@@ -153,7 +157,7 @@ export const stage2AmendmentAuthority = async () => {
   const fs = runtimeFs(), currentHead = await fs.currentHead(), paths = stageTrustPaths(stageTrustRoot());
   const { transitionDeps } = createStageTrustContexts({ fs, currentHead, directory: paths.transition, paths,
     approvedPredecessor: APPROVED_PREDECESSOR, approvedStage1E1: APPROVED_STAGE1_E1, productionPromotion });
-  return loadStage2V2Authority({ fs, paths, currentHead, transitionDeps });
+  return loadStage2V3Authority({ fs, paths, currentHead, transitionDeps });
 };
 export async function runStageTrust(args) {
   const { verb, values } = parseStageTrustArgs(args);
@@ -165,7 +169,8 @@ export async function runStageTrust(args) {
   const input = { verb, values, fs, currentHead, directory, paths, ...context };
   if (route === "transition" || route === "transition-entry") return runTransition(input);
   if (route === "amendment") return runAmendment(input);
-  if (route === "amendment-v2") return runAmendmentV2(input);
+  if (route === "amendment-v2") return runVersionedAmendment({ ...input, version: "v2" });
+  if (route === "amendment-v3") return runVersionedAmendment({ ...input, version: "v3" });
   if (route === "entry") return runEntry(input);
   return runGate(input);
 }
