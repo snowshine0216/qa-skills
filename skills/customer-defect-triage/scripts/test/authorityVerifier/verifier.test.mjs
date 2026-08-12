@@ -22,7 +22,12 @@ it("accepts the coherent legacy-v1-authority v2 package recognized by JS", () =>
   const input = request("v2", true); expect(validFinalV2Package({ files: packageFiles(input), rate })).toBe(true); expect(run(input).status).toBe(0);
 });
 it("rejects a freshly signed v4 package whose authority amendment remains v3", () => {
-  reject(versionedRequest("v4", (files) => { files["manifest.json"].authority.amendment.version = "stage-2-trust-amendment/v3"; files["manifest.json"].authority.amendment.seal.path = "gates/stage-2/trust-amendments/v3/seal.json"; files["manifest.json"].authority.a2PromptArtifact.path = "gates/stage-2/attempts/v3/automated/A2/sanitized-observation-evidence.json"; }));
+  const input = versionedRequest("v4", (files) => { files["manifest.json"].authority.amendment.version = "stage-2-trust-amendment/v3"; files["manifest.json"].authority.amendment.seal.path = "gates/stage-2/trust-amendments/v3/seal.json"; files["manifest.json"].authority.a2PromptArtifact.path = "gates/stage-2/attempts/v3/automated/A2/sanitized-observation-evidence.json"; });
+  const files = packageFiles(input), manifestHash = sha256(canonicalJson(files["manifest.json"]));
+  expect(files["dispatch-receipt.json"].manifestHash).toBe(manifestHash);
+  expect(files["validated-result.json"].manifestHash).toBe(manifestHash);
+  expect(files["dispatch-receipt.json"].externalDispatchAuthority.payload.manifestHash).toBe(manifestHash);
+  reject(input);
 });
 it("rejects a package with otherwise-bound mixed real-E2 schema versions", () => {
   const input = request("v3"), files = packageFiles(input); files["sanitization-result.json"].schemaVersion = "customer-defect-triage/real-e2-sanitization-result/v2";

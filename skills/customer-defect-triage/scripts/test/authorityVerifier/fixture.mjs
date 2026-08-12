@@ -61,14 +61,16 @@ export const request = (version = "v2", legacy = false) => {
 };
 export const versionedRequest = (version = "v4", mutate = () => {}) => {
   const value = request(version), files = packageFiles(value);
-  const prepared = files["manifest.json"], receipt = files["dispatch-receipt.json"], response = files["validated-result.json"], manifestHash = sha256(canonicalJson(prepared));
-  receipt.manifestHash = manifestHash; response.manifestHash = manifestHash; response.resultHash = sha256(canonicalJson({ terminalDisposition: response.terminalDisposition, observations: response.observations, unresolvedQuestions: response.unresolvedQuestions })); mutate(files);
+  const prepared = files["manifest.json"], receipt = files["dispatch-receipt.json"], response = files["validated-result.json"];
+  mutate(files);
+  const boundManifestHash = sha256(canonicalJson(prepared));
+  receipt.manifestHash = boundManifestHash; response.manifestHash = boundManifestHash; response.resultHash = sha256(canonicalJson({ terminalDisposition: response.terminalDisposition, observations: response.observations, unresolvedQuestions: response.unresolvedQuestions }));
   for (const stream of streams) files[`${stream}-join.json`].record.recordIdentity.path = `gates/stage-2/attempts/${version}/real/durable-records/${prepared.attemptId}/${stream}.json`;
-  for (const stream of streams) { const joined = files[`${stream}-join.json`]; joined.record.manifestHash = manifestHash; joined.record.resultHash = response.resultHash; joined.receipt.recordHash = sha256(canonicalJson(joined.record)); }
+  for (const stream of streams) { const joined = files[`${stream}-join.json`]; joined.record.manifestHash = boundManifestHash; joined.record.resultHash = response.resultHash; joined.receipt.recordHash = sha256(canonicalJson(joined.record)); }
   receipt.externalDispatchAuthority = attest(receipt, prepared, response.resultHash, Object.fromEntries(streams.map((stream) => [stream, files[`${stream}-join.json`]]))); response.dispatchReceiptHash = sha256(canonicalJson(receipt));
   const hashes = Object.fromEntries(streams.map((stream) => [stream, files[`${stream}-join.json`].receipt.recordHash])), resume = files["resume-receipt.json"], scan = files["sanitization-result.json"], verification = files["verification.json"], approval = files["approval.json"];
-  resume.manifestHash = manifestHash; resume.dispatchReceiptHash = sha256(canonicalJson(receipt)); resume.resultHash = sha256(canonicalJson(response)); resume.streamRecordHashes = hashes;
-  scan.manifestHash = manifestHash; verification.manifestHash = manifestHash; verification.streamRecordHashes = hashes; approval.manifestHash = manifestHash;
+  resume.manifestHash = boundManifestHash; resume.dispatchReceiptHash = sha256(canonicalJson(receipt)); resume.resultHash = sha256(canonicalJson(response)); resume.streamRecordHashes = hashes;
+  scan.manifestHash = boundManifestHash; verification.manifestHash = boundManifestHash; verification.streamRecordHashes = hashes; approval.manifestHash = boundManifestHash;
   publishFiles(value, files); refreshPackage(value); return value;
 };
 export const v4Request = () => versionedRequest();
