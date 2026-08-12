@@ -36,10 +36,9 @@ const attest = (item, prepared, resultHash, durableRecords) => {
   return { schemaVersion: "customer-defect-triage/outer-dispatch-attestation/v1", algorithm: "sshsig-ed25519", keyId: "customer-defect-triage-outer-dispatch-v1", payload, signature: readFileSync(`${message}.sig`).toString("base64") };
 };
 const preparedManifest = (version) => {
-  if (version === "v2") return manifest();
-  const amendment = { ...authority.amendment, version: "stage-2-trust-amendment/v3", seal: { ...authority.amendment.seal, path: "gates/stage-2/trust-amendments/v3/seal.json" } };
-  const preparedAuthority = { ...authority, amendment, a2PromptArtifact: { ...authority.a2PromptArtifact, path: "gates/stage-2/attempts/v3/automated/A2/sanitized-observation-evidence.json" } };
-  return prepareDocument({ descriptor: { schemaVersion: "customer-defect-triage/stage-2-amendment-authority/v3", authority: preparedAuthority }, source, rate });
+  const amendment = { ...authority.amendment, version: `stage-2-trust-amendment/${version}`, seal: { ...authority.amendment.seal, path: `gates/stage-2/trust-amendments/${version}/seal.json` } };
+  const preparedAuthority = { ...authority, amendment, a2PromptArtifact: { ...authority.a2PromptArtifact, path: `gates/stage-2/attempts/${version}/automated/A2/sanitized-observation-evidence.json` } };
+  return prepareDocument({ descriptor: { schemaVersion: `customer-defect-triage/stage-2-amendment-authority/${version}`, authority: preparedAuthority }, source, rate });
 };
 export const packageFiles = (value) => Object.fromEntries(Object.entries(value.payload.artifacts).map(([name, item]) => [name, JSON.parse(item.bytes)]));
 export const publishFiles = (value, files) => { value.payload.artifacts = Object.fromEntries(Object.entries(files).map(([name, item]) => [name, artifact(item)])); };
@@ -58,10 +57,8 @@ export const request = (version = "v2") => {
   files["verification.json"] = verificationDocument({ files, rate }); files["approval.json"] = approvalDocument(files["verification.json"], "xuyin");
   return { schemaVersion: "customer-defect-triage/external-authority-request/v1", authorityKind: "real-e2", payload: { candidateCommit: prepared.authority.candidateCommit, candidateTree: prepared.authority.candidateTree, artifacts: Object.fromEntries(Object.entries(files).map(([name, value]) => [name, artifact(value)])), identifiers: { attemptId: prepared.attemptId } } };
 };
-const replaceVersion = (value, version) => Array.isArray(value) ? value.map((item) => replaceVersion(item, version)) : !value || typeof value !== "object" ? value : Object.fromEntries(Object.entries(value).map(([key, item]) => [key, key === "schemaVersion" && typeof item === "string" ? item.replace(/\/v[23]$/, `/${version}`) : replaceVersion(item, version)]));
 export const versionedRequest = (version = "v4", mutate = () => {}) => {
-  const value = request(version === "v2" ? "v2" : "v3"), files = packageFiles(value);
-  for (const name of Object.keys(files)) files[name] = replaceVersion(files[name], version);
+  const value = request(version), files = packageFiles(value);
   const prepared = files["manifest.json"], receipt = files["dispatch-receipt.json"], response = files["validated-result.json"], manifestHash = sha256(canonicalJson(prepared));
   receipt.manifestHash = manifestHash; response.manifestHash = manifestHash; response.resultHash = sha256(canonicalJson({ terminalDisposition: response.terminalDisposition, observations: response.observations, unresolvedQuestions: response.unresolvedQuestions })); mutate(files);
   for (const stream of streams) files[`${stream}-join.json`].record.recordIdentity.path = `gates/stage-2/attempts/${version}/real/durable-records/${prepared.attemptId}/${stream}.json`;

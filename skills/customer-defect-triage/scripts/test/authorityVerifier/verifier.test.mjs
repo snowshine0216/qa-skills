@@ -1,16 +1,25 @@
 import { expect, it } from "vitest";
 import { canonicalJson } from "../../lib/canonical-json.mjs";
 import { sha256 } from "../../lib/sha256.mjs";
+import { validFinalV2Package } from "../../lib/realEvidence/v2/staged.mjs";
+import { rate } from "../realEvidence/v2/fixture.mjs";
 import { allowedSigners, artifact, identityAllowedSigners, packageFiles, publishFiles, rebuildUnsigned, refreshPackage, request, run, v4Request, versionedRequest } from "./fixture.mjs";
 
 const exactVersions = ["v2", "v3", "v4"];
 const fresh = (version) => version === "v4" ? v4Request() : request(version);
-const reject = (value) => { const result = run(value); expect(result.error).toBeUndefined(); expect(result.signal).toBeNull(); expect(result.status).not.toBe(0); expect(result.stdout).toBe(""); };
+const rejectExecution = (result) => { expect(result.error).toBeUndefined(); expect(result.signal).toBeNull(); expect(result.status).not.toBe(0); expect(result.stdout).toBe(""); };
+const reject = (value) => rejectExecution(run(value));
 const updateArtifact = (value, name, mutate) => { const document = JSON.parse(value.payload.artifacts[name].bytes); mutate(document); value.payload.artifacts[name] = artifact(document); };
 const mutateActual = (files, mutate) => { for (const name of ["dispatch-receipt.json", "validated-result.json", "trace-join.json", "cost-join.json", "journal-join.json"]) mutate(name.endsWith("join.json") ? files[name].record : files[name]); };
 
 it.each([["v2", () => request("v2")], ["v3", () => request("v3")], ["v4", v4Request]])("approves an exact coherent %s E2 package", (_version, packageRequest) => {
   expect(run(packageRequest()).status).toBe(0);
+});
+it("builds a coherent v4 authority, paths, and declaration package", () => {
+  expect(validFinalV2Package({ files: packageFiles(v4Request()), rate })).toBe(true);
+});
+it("rejects a freshly signed v4 package whose authority amendment remains v3", () => {
+  reject(versionedRequest("v4", (files) => { files["manifest.json"].authority.amendment.version = "stage-2-trust-amendment/v3"; files["manifest.json"].authority.amendment.seal.path = "gates/stage-2/trust-amendments/v3/seal.json"; files["manifest.json"].authority.a2PromptArtifact.path = "gates/stage-2/attempts/v3/automated/A2/sanitized-observation-evidence.json"; }));
 });
 it("rejects a package with otherwise-bound mixed real-E2 schema versions", () => {
   const input = request("v3"), files = packageFiles(input); files["sanitization-result.json"].schemaVersion = "customer-defect-triage/real-e2-sanitization-result/v2";
@@ -26,6 +35,14 @@ it.each(exactVersions)("rejects nested stream record schema/type/cardinality in 
 });
 it.each(exactVersions)("binds every signed %s stream request field and identity", (version) => {
   for (const [key, value] of [["runId", "other"], ["issueFingerprint", "0".repeat(64)], ["issueKey", "OTHER"], ["lifecycleGeneration", 2], ["attemptId", "other"], ["retryOfAttemptId", "other"], ["provider", "other"], ["model", "other"], ["reasoning", "other"], ["limits", {}], ["promptHash", "0".repeat(64)], ["requestHash", "0".repeat(64)], ["acceptedEvidenceIds", ["other"]], ["sourceKind", "other"], ["recordIdentity", { path: "other", writer: "other", recordSha256: "0".repeat(64) }]]) reject(versionedRequest(version, (files) => { files["trace-join.json"].record[key] = value; }));
+});
+it.each(exactVersions)("RED: rejects fresh signed %s boolean substitutions", (version) => {
+  for (const mutate of [(files) => { files["trace-join.json"].record.lifecycleGeneration = true; }, (files) => { files["cost-join.json"].record.payload.tokenMeasurements.inputTokens.value = false; }, (files) => { files["trace-join.json"].record.timing.queuedMs = false; }]) {
+    reject(versionedRequest(version, mutate));
+  }
+});
+it.each(exactVersions)("rejects signed %s result and record actual booleans against dispatch", (version) => {
+  reject(versionedRequest(version, (files) => { files["validated-result.json"].timing.queuedMs = false; for (const stream of ["trace", "cost", "journal"]) files[`${stream}-join.json`].record.timing.queuedMs = false; }));
 });
 it.each(exactVersions)("rejects signed %s trace payload hash/type mismatches", (version) => {
   for (const mutate of [(payload) => { payload.outputSha256 = 7; }, (payload) => { payload.outputSha256 = "0".repeat(64); }, (payload) => { payload.unexpected = true; }]) reject(versionedRequest(version, (files) => mutate(files["trace-join.json"].record.payload)));
@@ -56,5 +73,5 @@ it.each([
   ["a coherent three-stream replacement retaining a genuine signature", (value) => rebuildUnsigned(value, (files, manifest) => { for (const stream of ["trace", "cost", "journal"]) files[`${stream}-join.json`].record.recordIdentity.recordSha256 = sha256(stream); return manifest; })],
   ["a fabricated green sanitization result", (value) => updateArtifact(value, "sanitization-result.json", (document) => { document.scannedFileHashes["validated-result.json"] = "0".repeat(64); })],
 ])("rejects %s", (_name, mutate) => { const input = request(); mutate(input); reject(input); });
-it("rejects an identity Ed25519 allowed signer before signature verification", () => reject(run(request(), identityAllowedSigners)));
+it("rejects an identity Ed25519 allowed signer before signature verification", () => rejectExecution(run(request(), identityAllowedSigners)));
 it("uses the configured signer path only for verifier execution", () => expect(run(request(), allowedSigners).status).toBe(0));
