@@ -13,20 +13,22 @@ the minimum changes needed for ticket-agnostic configured capture.
 - Just closed: **Stage 2 — Unified capture, projection, and committed corpus**
   (PR [#701](https://github.com/xuyin_mstr/qa-skills/pull/701), squashed
   into `codex/qpo-golden-v1-unified` as `519b574d`)
-- Next: **Stage 3 — Additional canary attempt**
+- Current: **Stage 3 — Additional canary attempt** — canary rejected; stage not
+  closed.
   - Milestone: "One unscored `BCVE-6124 / unified / trial 1 / attempt 1`
     canary reaches `QPO_TRIAL_COMPLETE`, passes exact/scoped terminal verification,
     and proves the unchanged public CLI/relay loop before any measured attempt."
-- Remaining after that: Stage 4 — Nine measured trials and final report.
+- Remaining after remediation and a passing canary: Stage 4 — Nine measured
+  trials and final report.
 - Integration branch: `codex/qpo-golden-v1-unified` (worktree kept at
   `/Users/xuyin/.codex/worktrees/cb9c/qa-skills`)
 
 ## Branch + PR
 
-- Branch: `codex/qpo-golden-v1-unified`
+- Branch: `codex/qpo-golden-v1-unified-s3`
 - Stage 1 PR: [#700](https://github.com/xuyin_mstr/qa-skills/pull/700) — merged.
 - Stage 2 PR: [#701](https://github.com/xuyin_mstr/qa-skills/pull/701) — merged.
-- No integration-to-`main` PR exists; Stages 3–4 remain gated.
+- No Stage 3 PR or integration-to-`main` PR exists; Stages 3–4 remain gated.
 
 ## Environment & paths
 
@@ -39,7 +41,10 @@ the minimum changes needed for ticket-agnostic configured capture.
 - Stage 2 evidence: `docs/handoffs/evidence/s2/`
 - Post-merge clean-checkout receipt:
   `/Users/xuyin/Documents/Repository/qa-skills/output/plan-quality/golden-backtest-v1/verification/unified-clean-checkout-integration-519b574d.receipt.json`
-- No canary or measured trial exists under this plan.
+- Canary mutable state:
+  `/Users/xuyin/Documents/Repository/qa-skills/output/plan-quality/golden-backtest-v1/trials/BCVE-6124/unified/trial-1/attempt-1/`
+- Stage 3 dossier:
+  `skills/qa-plan-orchestrator/benchmarks/plan-quality/campaigns/golden-backtest-v1/review/canary-acceptance.md`
 
 ## Done (with evidence)
 
@@ -74,20 +79,32 @@ the minimum changes needed for ticket-agnostic configured capture.
   portable writer rejects surviving credential-bearing bytes.
 - [x] Final pre-landing and adversarial reviews reported no P0/P1 findings.
 - [x] Stage 2 merged into the integration branch as `519b574d`.
+- [x] Received explicit `INPUT-LOCK-APPROVAL` for lock digest
+  `03f2616394f24c0ea9d2f03a9cd7d76bda76e35570c89b1e658a505274b250fc`
+  and corpus-tree digest
+  `f7b80a4a18affd9a629e6748521563e5dc2a78b2785c59111bac4833eea0ddaf`.
+- [x] Created `codex/qpo-golden-v1-unified-s3`; production `prepare` and
+  input-only `verify` returned `INPUTS_PREPARED` and `INPUTS_VALID`.
+- [x] Started only the configured unscored
+  `BCVE-6124 / unified / trial 1 / attempt 1` canary. It halted fail-closed in
+  Phase 0 with `HALT_DESIGN_LINK_UNCONFIRMED`; zero phase-close rows and no
+  child dispatch were recorded.
+- [x] Scoped terminal verification failed as expected for the paused attempt;
+  reporting refused because no evaluation receipt exists. Exact-only and
+  semantic evaluation were not started. No measured attempt exists.
 
 ## Remaining (ordered)
 
-- [ ] Obtain explicit `INPUT-LOCK-APPROVAL` for lock digest
-  `03f2616394f24c0ea9d2f03a9cd7d76bda76e35570c89b1e658a505274b250fc`
-  and corpus tree digest
-  `f7b80a4a18affd9a629e6748521563e5dc2a78b2785c59111bac4833eea0ddaf`.
-- [ ] After approval, create `codex/qpo-golden-v1-unified-s3` from the current
-  integration branch.
-- [ ] Execute only the unscored `BCVE-6124 / unified / trial 1 / attempt 1`
-  canary, run Stage 3 A1–A3, capture the canary dossier, and stop for
-  `CANARY-ACCEPTANCE`.
-- [ ] After `CANARY-ACCEPTANCE`, run Stage 4's nine measured trials and issue
-  the final digest-bound report.
+- [ ] Human-review the canary dossier and confirm
+  `CANARY-ACCEPTANCE: REJECT`; Stage 4 remains blocked.
+- [ ] Approve a bounded remediation for the missing frozen-design decision
+  projection/public invocation contract. Do not patch immutable attempt bytes.
+- [ ] After remediation, decide under the documented recovery contract whether
+  the same paused attempt can resume with an operator-decision receipt; do not
+  create attempt 2 as a canary substitute without an approved plan change.
+- [ ] Re-run Stage 3 A1–A3 only after the canary reaches terminal completion.
+- [ ] Only after a positive canary acceptance, run Stage 4's nine measured
+  trials and issue the final digest-bound report.
 
 ## Deviations
 
@@ -105,11 +122,23 @@ the minimum changes needed for ticket-agnostic configured capture.
   and twelve load-related timeouts that disappeared in focused reruns. The
   Stage 2 gates and pre-push core suite were green; this baseline was disclosed
   before operator approval.
+- The public README's short `run` example omits the production-required absolute
+  `--parent-receipt`. The first invocation was refused before attempt creation;
+  the second used a valid exact-coordinate parent receipt.
+- The canary exposed a Stage 2 contract gap: the authorized capture request
+  contains the BCVE design URL and the manifest carries frozen Confluence design
+  artifacts, but the manifest/public QPO invocation does not supply a Phase 0
+  design decision. The conservative outcome is rollout rejection, not an
+  immutable-evidence edit or inferred `--no-design` decision.
 
 ## Awaiting human confirmation
 
-- `INPUT-LOCK-APPROVAL` is required before any Stage 3 canary execution. It
-  must name or unambiguously approve the lock and corpus digests recorded above.
+- Review
+  `skills/qa-plan-orchestrator/benchmarks/plan-quality/campaigns/golden-backtest-v1/review/canary-acceptance.md`
+  and confirm or reject its `CANARY-ACCEPTANCE: REJECT` recommendation.
+- A scope decision is required before production-code/input-contract
+  remediation; Stage 3's approved file scope allowed mutable state, dossier, and
+  handoff only.
 
 ## Gotchas & landmines
 
@@ -119,6 +148,11 @@ the minimum changes needed for ticket-agnostic configured capture.
   `BCVE-6124 / unified / trial 1 / attempt 1`. Do not start measured attempts.
 - Stage 3 must stop again for `CANARY-ACCEPTANCE`; that approval is distinct
   from `INPUT-LOCK-APPROVAL`.
+- Attempt 1 now exists and is durably `qpo_paused`. Do not run bare `resume`:
+  recovery requires an operator-decision receipt for the same identity, and the
+  design-projection gap must be fixed first.
+- Do not run exact-only evaluation while QPO lacks a terminal receipt; the
+  answer-key firewall remains unopened.
 - Jira `as_of` is the sole cutoff authority. GitHub is bounded by Jira's
   eligible Feature/Story/Task keys and must not apply an independent PR-date
   filter.
@@ -133,8 +167,9 @@ the minimum changes needed for ticket-agnostic configured capture.
 
 ## Next command to run
 
-Run only after explicit `INPUT-LOCK-APPROVAL`:
+Do not run another campaign command until the canary rejection and remediation
+scope are decided:
 
 ```bash
-git switch -c codex/qpo-golden-v1-unified-s3
+# CANARY-ACCEPTANCE decision required; do not resume or start measured attempts.
 ```
