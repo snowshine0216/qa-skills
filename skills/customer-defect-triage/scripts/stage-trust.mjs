@@ -1,65 +1,67 @@
 import { dirname, join } from "node:path";
-import { STAGE1_PROMOTION, validateStage1Promotion } from "./lib/stage-promotion.mjs";
-import { validateStage1Evidence } from "./lib/stage1-evidence.mjs";
 import { sha256 } from "./lib/sha256.mjs";
 import {
   createStage5Deps, createTransitionDeps, parseStageTrustArgs, routeStageTrustVerb,
   requireCapsuleChain, requireStageGate, stageTrustPaths, writeStageGate, validateStage7Options,
 } from "./lib/stageTrust/core.mjs";
 import { externalAuthority } from "./lib/stageTrust/authority.mjs";
-import { createStageTrustFs, runTrustedGit } from "./lib/stageTrust/fs.mjs";
+import { CAPSULE_FILES, STAGE_2_CONTRACT, TRANSITION_FILES } from "./lib/stageTrust/contract.mjs";
+import { createStageTrustFs } from "./lib/stageTrust/fs.mjs";
 import { requireStage5Entry, recordPredecessor, sealEntry } from "./lib/stageTrust/entry.mjs";
-import { fail } from "./lib/stageTrust/registry.mjs";
-import { captureSuccessor, reviewSuccessor, validateSuccessorTransition, verifySuccessor } from "./lib/stageTrust/transition.mjs";
-
-const APPROVED_PREDECESSOR = "e37e62f3bbe4528a1c49a541ded1baef38929e81";
+import { REAL_ARTIFACT_NAMES, fail } from "./lib/stageTrust/registry.mjs";
+import { captureSuccessor, reviewSuccessor, validateRelocatedArtifactTree, validateSuccessorTransition,
+  verifySuccessor } from "./lib/stageTrust/transition.mjs";
+export const CANONICAL_REPOSITORY_ROOT = "/Users/xuyin/Documents/Repository/qa-skills";
+const APPROVED_PREDECESSOR = "a6bd5b384612764636a973c64f3ed6ed453068e3";
+const LEGACY_STAGE1_ROOT = "/Users/xuyin/.qa-skills/output/customer-defect-triage/gates/stage-1";
+export const STAGE2_POST_MIGRATION_FILES = Object.freeze([
+  "gate-result.json", ...TRANSITION_FILES.map((name) => `trust-transition/${name}`), ...CAPSULE_FILES.map((name) => `gate-capsule/${name}`),
+  ...Object.values(STAGE_2_CONTRACT.evidence).flatMap(({ paths }) => paths.filter((path) => !path.startsWith("@repository/"))),
+  ...REAL_ARTIFACT_NAMES.map((name) => `real/E2/${name}`),
+].map((path) => `gates/stage-2/${path}`));
+const MIGRATION = Object.freeze({ manifestSha256: "fc1789f767023f54027cca1e56f54bf8aea46009fafba076d38b125bd74c8c4e", count: 140,
+  closureSha256: "c789aa53f72e1983a2493c4de4ec5f4ce6846a996e4afe4ee9d5b0f05a60eb84",
+  sealSha256: "8e76f4cde18ed8d7a41fa83d23182c2e4e113d9f5b98498722b2849bc6da0f9a", postMigrationFiles: STAGE2_POST_MIGRATION_FILES });
 const APPROVED_STAGE1_E1 = Object.freeze({ acceptanceSourceRecordSha256: "49768d58dd926f9f2dfa3115c0c13a05db6c8817ce29402128a8549c21dc2283",
   reconciliationSha256: "86bc7c5b561f85a8eeb2f42bfadbfd04c8af55c6d54643d313c91397adb7534d",
   sourceSetSha256: "40345dbc06ad5f84c3949d9a3ecbf91ba960b346ae2be9d0065cbb89d1d3cf6c", sourceCount: 33,
   cutoff: "2026-08-10T01:33:05.412Z" });
-const root = () => process.env.QA_SKILLS_HOME || `${process.env.HOME}/.qa-skills`;
-const legacyPromotionDeps = (repository) => {
-  const run = (args) => runTrustedGit(repository, args);
-  const lines = (value) => value ? value.split("\n").filter(Boolean) : [];
-  const parent = async (commit) => run(["rev-parse", `${commit}^`]);
-  const candidateCommitAuthoredAt = async (commit) => run(["show", "-s", "--format=%aI", commit]);
-  return { commitTree: async (commit) => run(["rev-parse", `${commit}^{tree}`]), commitParent: parent,
-    changedPaths: async (commit) => lines(run(["diff-tree", "--no-commit-id", "--name-only", "-r", `${commit}^`, commit])),
-    entryAtCommit: async (commit, path) => {
-      const output = run(["ls-tree", commit, "--", path]);
-      const match = /^(\d+) (\w+) ([a-f0-9]{40})\t/.exec(output);
-      return match ? { mode: match[1], type: match[2], oid: match[3] } : null;
-    },
-    isFirstParentAncestor: async (ancestor, head) => lines(run(["rev-list", "--first-parent", head])).includes(ancestor),
-    closeoutCommits: async (squash, head) => lines(run(["rev-list", "--reverse", "--first-parent", `${squash}..${head}`])),
-    currentHead: async () => run(["rev-parse", "HEAD"]), worktreeStatus: async () => run(["status", "--porcelain"]),
-    validateEvidence: (gateRoot, commit) => validateStage1Evidence(gateRoot, commit, { candidateCommitAuthoredAt }), };
-};
+export const stageTrustRoot = () => CANONICAL_REPOSITORY_ROOT;
+export const runtimeFs = () => createStageTrustFs(process.cwd());
 export { validateStage7Options };
-
-const productionPromotion = async ({ predecessorSeal, commit }, paths) => {
-  const seal = predecessorSeal ?? paths.stage1PromotionSeal;
-  const directory = dirname(seal);
-  const result = await validateStage1Promotion(
-    {
-      closureFile: join(directory, "closure.json"), verificationFile: join(directory, "verification.json"),
-      approvalFile: join(directory, "approval.json"), sealFile: seal, sealDir: directory, currentHead: commit,
-    },
-    {
-      testStage1Contract: { ...STAGE1_PROMOTION, gateRoot: join(paths.root, "output/customer-defect-triage/gates/stage-1") },
-      testPromotionContract: { root: paths.root, directory },
-      ...legacyPromotionDeps(process.cwd()),
-    },
-  );
-  const fs = createStageTrustFs();
-  const closureText = await fs.readBound(paths.root, join(directory, "closure.json"));
-  const sealText = await fs.readBound(paths.root, seal);
-  return {
-    ...result,
-    closure: JSON.parse(closureText),
-    closureSha256: result.closureSha256,
-    sealSha256: sha256(sealText),
-  };
+const entriesMatch = async (commit, records, fs) => Promise.all(Object.entries(records).map(async ([path, expected]) => {
+  const actual = await fs.entryAtCommit(commit, path);
+  return actual?.oid === expected.oid && actual.mode === expected.mode && actual.type === "blob";
+}));
+export const historicalChain = async (closure, fs) => {
+  const records = closure.closeoutChain;
+  if (!Array.isArray(records) || records.length !== 2) return false;
+  return (await Promise.all(records.map(async (record, index) => {
+    const previous = index ? records[index - 1].commit : closure.squashCommit;
+    return record.parent === previous && (await fs.commitParent(record.commit)) === previous
+      && JSON.stringify((await fs.changedPaths(record.commit)).sort()) === JSON.stringify([...record.changedPaths].sort())
+      && (await entriesMatch(record.commit, record.blobs, fs)).every(Boolean);
+  }))).every(Boolean);
+};
+const promotionDocuments = async (directory, fs, root) => Promise.all(["closure.json", "verification.json", "approval.json", "seal.json"]
+  .map((name) => fs.readStage1Source(root, join(directory, name))));
+export const productionPromotion = async ({ predecessorSeal, commit }, paths, fs) => {
+  const directory = dirname(paths.stage1PromotionSeal);
+  const wrongSeal = predecessorSeal && !fs.canonicalDirectory(predecessorSeal, paths.stage1PromotionSeal);
+  if (commit !== APPROVED_PREDECESSOR || wrongSeal) fail("PREDECESSOR_PROMOTION_MISMATCH");
+  await validateRelocatedArtifactTree(join(paths.root, "output/customer-defect-triage"), MIGRATION, fs);
+  const [closureText, verificationText, approvalText, sealText] = await promotionDocuments(directory, fs, paths.root);
+  const [closure, verification, approval, seal] = [closureText, verificationText, approvalText, sealText].map(JSON.parse);
+  const closureSha256 = sha256(closureText), verificationSha256 = sha256(verificationText), approvalSha256 = sha256(approvalText);
+  const joined = closureSha256 === MIGRATION.closureSha256 && sha256(sealText) === MIGRATION.sealSha256
+    && closure.gateRoot === LEGACY_STAGE1_ROOT && seal.closureSha256 === closureSha256 && seal.verificationSha256 === verificationSha256
+    && seal.approvalSha256 === approvalSha256 && approval.closureSha256 === closureSha256 && approval.verificationSha256 === verificationSha256
+    && verification.closureSha256 === closureSha256 && verification.status === "green" && seal.approvedBy === approval.approvedBy;
+  if (!joined || !await historicalChain(closure, fs) || (await fs.commitTree(closure.gateCommit)) !== closure.gateTree
+    || (await fs.commitTree(closure.squashCommit)) !== closure.squashTree || closure.gateTree !== closure.squashTree
+    || (await fs.commitTree(closure.bootstrapCommit)) !== closure.bootstrapTree || !(await fs.isFirstParentAncestor(closure.bootstrapCommit, commit))
+    || !(await entriesMatch(commit, closure.boundRepositoryBlobs, fs)).every(Boolean)) fail("PREDECESSOR_PROMOTION_MISMATCH");
+  return { closure, closureSha256, sealSha256: sha256(sealText) };
 };
 
 const validateTransitionDirectory = async (directory, fs, paths) => {
@@ -141,14 +143,14 @@ const stageContexts = ({ fs, currentHead, directory, paths }) => {
     paths,
     directory,
     approvedPredecessor: APPROVED_PREDECESSOR,
-    validatePromotion: (input) => productionPromotion(input, paths),
+    validatePromotion: (input) => productionPromotion(input, paths, fs),
   });
   const entryContext = {
     root: paths.root,
     transitionDirectory: paths.transition,
     capsuleDirectory: paths.capsule,
     predecessorPath: paths.stage5Predecessor,
-    productionPromotion: (input) => productionPromotion(input, paths),
+    productionPromotion: (input) => productionPromotion(input, paths, fs),
   };
   let stage5Fs;
   const gateContext = {
@@ -175,9 +177,9 @@ const stageContexts = ({ fs, currentHead, directory, paths }) => {
 
 export async function runStageTrust(args) {
   const { verb, values } = parseStageTrustArgs(args);
-  const fs = createStageTrustFs();
+  const fs = runtimeFs();
   const currentHead = await fs.currentHead();
-  const paths = stageTrustPaths(root());
+  const paths = stageTrustPaths(stageTrustRoot());
   const directory = values["--transition-dir"] ?? paths.transition;
   const context = stageContexts({ fs, currentHead, directory, paths });
   const route = routeStageTrustVerb(verb, Number(values["--stage"]));

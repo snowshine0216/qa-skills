@@ -1,9 +1,7 @@
 import { canonicalJson } from "../canonical-json.mjs";
 import { sha256 } from "../sha256.mjs";
-import { validateApproval, validateBlobMap, validatePredecessor,
-  validateSuccessor as validateSuccessorDocument, validateVerification } from "./authority.mjs";
-export { validateApproval, validateBlobMap, validatePredecessor,
-  validateVerification } from "./authority.mjs";
+import { validateApproval, validateBlobMap, validatePredecessor, validateSuccessor as validateSuccessorDocument, validateVerification } from "./authority.mjs";
+export { validateApproval, validateBlobMap, validatePredecessor, validateVerification } from "./authority.mjs";
 const fail = (code) => { throw new Error(code); };
 const same = (left, right) => canonicalJson(left) === canonicalJson(right);
 const keys = (value, expected) => value && typeof value === "object" && !Array.isArray(value) && same(Object.keys(value).sort(), [...expected].sort());
@@ -26,8 +24,7 @@ export const text = (value) => `${canonicalJson(value)}\n`;
 export const digest = (value) => sha256(typeof value === "string" ? value : text(value));
 export const oid = (value) => typeof value === "string" && /^[a-f0-9]{40}$/.test(value);
 export const hash = (value) => typeof value === "string" && /^[a-f0-9]{64}$/.test(value);
-export const cutoverClosure = (value) =>
-  keys(value, ["unsafeMutationCount", "replayMismatchCount", "legacyNotifierOverlapCount"])
+export const cutoverClosure = (value) => keys(value, ["unsafeMutationCount", "replayMismatchCount", "legacyNotifierOverlapCount"])
   && Object.values(value).every((count) => count === 0);
 export const PRODUCTION_APPROVER = "xuyin";
 const stage = (number, entries) => contract(number,
@@ -104,10 +101,8 @@ export const STAGE_7_CONTRACT = stage(7, [
       "rollout/real/jenkins/run-manifest.json rollout/real/jenkins/run-receipt.json rollout/real/policy/approval.json"
     ).split(" "), "stage7-rollout"],
 ]);
-export const STAGE_CONTRACTS = Object.freeze(Object.fromEntries(
-  [STAGE_2_CONTRACT, STAGE_3_CONTRACT, STAGE_4_CONTRACT, STAGE_5_CONTRACT, STAGE_6_CONTRACT, STAGE_7_CONTRACT]
-    .map((value) => [value.stage, value]),
-));
+export const STAGE_CONTRACTS = Object.freeze(Object.fromEntries([STAGE_2_CONTRACT, STAGE_3_CONTRACT, STAGE_4_CONTRACT,
+  STAGE_5_CONTRACT, STAGE_6_CONTRACT, STAGE_7_CONTRACT].map((value) => [value.stage, value])));
 export const stageContract = (stage) => STAGE_CONTRACTS[stage] ?? null;
 export const gateRoot = (root) => `${root}/output/customer-defect-triage/gates`;
 export const TRANSITION_FILES = Object.freeze([
@@ -118,18 +113,24 @@ const successorPath = (path) => `skills/customer-defect-triage/scripts/${path}`;
 const SUCCESSOR_MODULES = [
   "stage-trust.mjs", "lib/stageTrust/authority.mjs", "lib/stageTrust/contract.mjs", "lib/stageTrust/core.mjs",
   "lib/stageTrust/entry.mjs", "lib/stageTrust/fs.mjs", "lib/stageTrust/gates.mjs", "lib/stageTrust/observation.mjs",
-  "lib/stageTrust/profiles.mjs", "lib/stageTrust/registry.mjs", "lib/stageTrust/rollout.mjs", "lib/stageTrust/stage4.mjs",
+  "lib/stageTrust/profiles.mjs", "lib/stageTrust/publisher.py", "lib/stageTrust/registry.mjs", "lib/stageTrust/rollout.mjs", "lib/stageTrust/stage4.mjs",
   "lib/stageTrust/stage6.mjs", "lib/stageTrust/stage7.mjs", "lib/stageTrust/transition.mjs",
 ];
 const SUCCESSOR_TESTS = [
   "test/stageTrust/gateCapsule.test.mjs", "test/stageTrust/trust.test.mjs", "test/stageTrust/gitFixtures.mjs",
   "test/stageTrust/evidenceFixtures.mjs", "test/stageTrust/capsuleFixtures.mjs", "test/stageTrust/transition.test.mjs",
   "test/stageTrust/entry.test.mjs", "test/stageTrust/profiles.test.mjs", "test/stageTrust/profileFixtures.mjs",
-  "test/stageTrust/authority.test.mjs", "test/stageTrust/rolloutFixtures.mjs",
+  "test/stageTrust/authority.test.mjs", "test/stageTrust/publisher.test.mjs", "test/stageTrust/rolloutFixtures.mjs",
 ];
 export const SUCCESSOR_PATHS = Object.freeze(
   [...SUCCESSOR_MODULES, ...SUCCESSOR_TESTS].map(successorPath),
 );
+export const SUCCESSOR_CHANGED_PATHS = Object.freeze([
+  "stage-trust.mjs", "lib/stageTrust/contract.mjs", "lib/stageTrust/core.mjs", "lib/stageTrust/fs.mjs", "lib/stageTrust/gates.mjs",
+  "lib/stageTrust/publisher.py", "lib/stageTrust/stage6.mjs",
+  "lib/stageTrust/transition.mjs", "test/stageTrust/authority.test.mjs", "test/stageTrust/entry.test.mjs", "test/stageTrust/gitFixtures.mjs",
+  "test/stageTrust/profileFixtures.mjs", "test/stageTrust/publisher.test.mjs", "test/stageTrust/transition.test.mjs",
+].map(successorPath));
 export const STAGE5_CONTRACT_PATH = "docs/design/customer-defect-triage/stage-5-closed-knowledge-sync.md";
 const STAGE5_DOCUMENTS = [
   "docs/superpowers/specs/2026-08-09-customer-defect-triage-page-design.md", "docs/design/customer-defect-triage/README.md",
@@ -154,9 +155,8 @@ export const validateCanonicalGateResult = (value, contract) =>
   && same(Object.keys(value.evidence ?? {}).sort(), [...contract.automated, ...contract.eyeball].sort());
 export const registryRecord = (id, kind, path, value = {}) => ({ id, kind, path, references: [], ...value });
 const exactIds = (actual, expected) => Array.isArray(actual) && same(actual, expected) && new Set(actual).size === actual.length;
-const validEvidence = (document) =>
-  keys(document.evidence, [...document.automated, ...document.eyeball]) &&
-  [...document.automated, ...document.eyeball].every((id) => {
+const validEvidence = (document) => keys(document.evidence, [...document.automated, ...document.eyeball])
+  && [...document.automated, ...document.eyeball].every((id) => {
     const item = document.evidence[id];
     const validPath = (path) => typeof path === "string" && path.length > 0 && !path.startsWith("/") && !path.includes("..");
     return keys(item, ["paths", "profile"]) && typeof item.profile === "string"

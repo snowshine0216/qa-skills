@@ -1,5 +1,6 @@
-import { chmod, readFile } from "node:fs/promises";
+import { chmod, mkdtemp, mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { tmpdir } from "node:os";
 import { text } from "../../lib/stageTrust/contract.mjs";
 import { canonicalJson } from "../../lib/canonical-json.mjs";
 import { resumeObservationExtraction } from "../../lib/observation-resume.mjs";
@@ -21,6 +22,16 @@ export const source = canonicalJson({ records: [{ issueKey: "BCDA-10700", commen
   sanitizedObservationEvidenceSha256: observationFacts.manifest.sanitizedInputHash }] });
 export const greenResult = (extra = {}) => ({ schemaVersion: "customer-defect-triage/stage-gate-result/v1", status: "green", candidateCommit: oid,
   candidateTree: tree, residualFindingCount: 0, metrics: {}, ...extra });
+export const impossibleStage5Date = () => {
+  const predecessor = { stage4Commit: "a".repeat(40), capsuleChain: {} }, predecessorText = text(predecessor);
+  const unsigned = { schemaVersion: "customer-defect-triage/stage-entry-seal/v1", approvedBy: "xuyin",
+    approvedAt: "2026-02-30T00:00:00.000Z", stage4Commit: predecessor.stage4Commit, stage4GateResultSha256: "b".repeat(64),
+    predecessorPath: "/fixture/predecessor.json", anchorCommit: "c".repeat(40), anchorTree: "d".repeat(40),
+    predecessorSha256: sha256(predecessorText), stage4GateTrailer: `Customer-Defect-Triage-Stage-4-Gate: ${predecessor.stage4Commit}`,
+    stage4PreflightTrailer: `Customer-Defect-Triage-Stage-4-Preflight-SHA256: ${sha256(predecessorText)}`,
+    capsuleChain: predecessor.capsuleChain };
+  return { predecessor, predecessorText, unsigned, seal: { ...unsigned, contentHash: sha256(text(unsigned)) } };
+};
 export const profileArtifacts = (contract) => Object.fromEntries(Object.entries(contract.evidence).map(([id, spec]) => [id, { profile: spec.profile,
   artifacts: spec.paths.map((path) => ({ path: `${gates}/stage-${contract.stage}/${path}`, sha256: "b".repeat(64) })) }]));
 export const review = () => `candidateCommit: ${oid}\ncandidateTree: ${tree}\nstatus: green\n`;
@@ -46,6 +57,19 @@ export const realPlaywright = () => ({ config: { rootDir: "/qa", projects: [{ ou
     .split(" ").map(playwrightSpec) }], errors: [], stats: { startTime: "2026-08-11T00:00:00.000Z", duration: 1, expected: 1,
   unexpected: 0, flaky: 0, skipped: 0 } });
 export const sourceHash = sha256(source);
+export const relocatedArtifactTree = async () => {
+  const root = await mkdtemp(join(tmpdir(), "stage-trust-relocated-"));
+  const entries = Array.from({ length: 140 }, (_, index) => `tree/${String(index).padStart(3, "0")}.json`);
+  await Promise.all(entries.map(async (path) => {
+    const target = join(root, path);
+    await mkdir(join(target, ".."), { recursive: true, mode: 0o700 });
+    await writeFile(target, `${path}\n`, { mode: 0o644 });
+  }));
+  const lines = entries.map((path) => `${sha256(`${path}\n`)}  ./${path}`).join("\n");
+  const manifest = `${lines}\n`;
+  await writeFile(join(root, "migration-manifest.sha256"), manifest, { mode: 0o644 });
+  return { root, entries, expected: { manifestSha256: sha256(manifest), count: entries.length } };
+};
 export const stage2Facts = () => factArtifact(oid, tree, sourceHash);
 const stage1Anchor = (reconciliation, sources, cutoff = "2026-08-11T00:00:00.000Z") => ({ reconciliationSha256: sha256(reconciliation),
   sourceSetSha256: sha256(canonicalJson(sources.map(({ issueKey, sourceRecordSha256 }) => ({ issueKey, sourceRecordSha256 }))

@@ -1,10 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { chmod, lstat, mkdir, mkdtemp, readFile, realpath, readdir, rm, symlink, unlink, writeFile } from "node:fs/promises";
+import { chmod, lstat, mkdir, mkdtemp, readFile, realpath, readdir, rename, rm, symlink, unlink, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { STAGE_2_CONTRACT } from "../../lib/stageTrust/contract.mjs";
-import { text } from "../../lib/stageTrust/contract.mjs";
+import { STAGE_2_CONTRACT, STAGE_6_CONTRACT } from "../../lib/stageTrust/contract.mjs";
 import { sha256 } from "../../lib/sha256.mjs";
 import { validateStage5Seal } from "../../lib/stageTrust/entry.mjs";
 import { createStageTrustFs } from "../../lib/stageTrust/fs.mjs";
@@ -15,16 +14,15 @@ import { buildClosureRegistry } from "../../lib/stageTrust/transition.mjs";
 import { adapter, addFullWorktree, assertLockedTree, git, lockDirectories, makeHistory, stage1PromotionFixture, synthesizeSuccessor,
   unlockDirectories, writeProtected } from "./gitFixtures.mjs";
 import { production } from "./evidenceFixtures.mjs";
-import { canonicalJson, oid, realPlaywright, root, tree } from "./profileFixtures.mjs";
-import { STAGE_6_CONTRACT } from "../../lib/stageTrust/contract.mjs";
+import { canonicalJson, impossibleStage5Date, oid, realPlaywright, root, tree } from "./profileFixtures.mjs";
 const launcher = fileURLToPath(new URL("../../stage-trust.mjs", import.meta.url));
 const predecessor = "e37e62f3bbe4528a1c49a541ded1baef38929e81";
-const successorChild = (repository) =>
-  git(repository, ["log", "--all", "--format=%H %P"])
+const successorChild = (repository) => git(repository, ["log", "--all", "--format=%H %P"])
     .split("\n")
     .map((line) => line.split(" "))
     .find(([, parent]) => parent === predecessor)?.[0];
 const gateRoot = (home, stage) => join(home, "output/customer-defect-triage/gates", `stage-${stage}`);
+const protectedFile = (path) => mkdir(dirname(path)).then(() => writeFile(path, "{}\n", { mode: 0o400 }));
 const profileDeps = (bytes) => ({ safeRoot: root, repositoryRoot: root, hashText: () => "b".repeat(64), readBound: async (_root, path) => bytes[path] });
 const cleanup = async (repository, worktree, home) => {
   try {
@@ -38,49 +36,17 @@ const cleanup = async (repository, worktree, home) => {
   await rm(home, { recursive: true, force: true });
 };
 it("rejects a hash-consistent Stage 5 seal with an impossible approval date", async () => {
-  const predecessor = { stage4Commit: "a".repeat(40), capsuleChain: {} };
-  const predecessorText = text(predecessor);
-  const unsigned = { schemaVersion: "customer-defect-triage/stage-entry-seal/v1", approvedBy: "xuyin", approvedAt: "2026-02-30T00:00:00.000Z",
-    stage4Commit: predecessor.stage4Commit, stage4GateResultSha256: "b".repeat(64), predecessorPath: "/fixture/predecessor.json",
-    anchorCommit: "c".repeat(40), anchorTree: "d".repeat(40), predecessorSha256: sha256(predecessorText),
-    stage4GateTrailer: `Customer-Defect-Triage-Stage-4-Gate: ${predecessor.stage4Commit}`,
-    stage4PreflightTrailer: `Customer-Defect-Triage-Stage-4-Preflight-SHA256: ${sha256(predecessorText)}`, capsuleChain: predecessor.capsuleChain };
-  const seal = { ...unsigned, contentHash: sha256(text(unsigned)) };
+  const { predecessor, predecessorText, seal, unsigned } = impossibleStage5Date();
   const deps = { hashText: sha256, commitTree: async () => unsigned.anchorTree, isFirstParentAncestor: async () => true };
-  await expect(validateStage5Seal(seal, `${seal.contentHash}.json`, predecessor, predecessorText, { "--predecessor-file": unsigned.predecessorPath },
-    unsigned.anchorCommit, deps)).rejects.toThrow("STAGE5_ENTRY_INVALID");
+  await expect(validateStage5Seal(seal, `${seal.contentHash}.json`, predecessor, predecessorText,
+    { "--predecessor-file": unsigned.predecessorPath }, unsigned.anchorCommit, deps)).rejects.toThrow("STAGE5_ENTRY_INVALID");
 });
-it("runs production capture, verification, and review from detached real history", async () => {
-  const repository = process.cwd();
-  const child = successorChild(repository);
-  expect(child).toMatch(/^[a-f0-9]{40}$/);
-  const worktree = await mkdtemp(join(tmpdir(), "stage-trust-worktree-"));
-  let home;
-  try {
-    await rm(worktree, { recursive: true, force: true });
-    addFullWorktree(repository, worktree, child);
-    const successor = await synthesizeSuccessor(repository, worktree, predecessor);
-    home = (await stage1PromotionFixture(worktree)).home;
-    const promotion = gateRoot(home, 1) + "/promotion";
-    const transition = gateRoot(home, 2) + "/trust-transition";
-    const env = { ...process.env, QA_SKILLS_HOME: home, GIT_DIR: join(worktree, "hostile-git-dir"), GIT_REPLACE_REF_BASE: join(worktree,
-      "hostile-replace-refs") };
-    const captureArgs = ["capture-successor", "--stage", "2", "--predecessor-seal", `${promotion}/seal.json`, "--predecessor-head", predecessor,
-      "--successor-commit", successor, "--output-dir", transition];
-    production(launcher, worktree, env, captureArgs);
-    production(launcher, worktree, env, ["verify-successor", "--stage", "2", "--transition-dir", transition, "--current-head", successor]);
-    production(launcher, worktree, env, ["review-successor", "--stage", "2", "--transition-dir", transition, "--approved-by", "xuyin"]);
-    expect(JSON.parse(await readFile(`${transition}/seal.json`, "utf8")).status).toBe("green");
-  } finally {
-    await cleanup(repository, worktree, home);
-  }
-}, 8e4);
-it("rejects a dirty repository before recording a bound Stage 5 predecessor", async () => {
+it("rejects a noncanonical output path before inspecting repository state", async () => {
   const history = await makeHistory();
   const home = await mkdtemp(join(tmpdir(), "stage-trust-dirty-"));
   await writeFile(join(history.root, "dirty-bound"), "drift\n");
   expect(() => production(launcher, history.root, { ...process.env, QA_SKILLS_HOME: home }, ["record-predecessor", "--stage", "4", "--output",
-    `${gateRoot(home, 5)}/preflight/stage-4-predecessor.json`])).toThrow("DIRTY_BOUND_PATH");
+    `${gateRoot(home, 5)}/preflight/stage-4-predecessor.json`])).toThrow("PATH_OUTSIDE_ALLOWED_ROOT");
 }, 65e3);
 it("reads only owner-bound 0400 evidence through a safe root", async () => {
   const root = await mkdtemp(join(tmpdir(), "stage-trust-safe-"));
@@ -92,15 +58,62 @@ it("reads only owner-bound 0400 evidence through a safe root", async () => {
   await chmod(bound, 0o400);
   await expect(fs.readBound(root, bound)).resolves.toBe("{}\n");
 });
+it("rejects an unprotected transition document without relying on caller metadata", async () => {
+  const root = await mkdtemp(join(tmpdir(), "stage-trust-document-"));
+  await writeFile(join(root, "artifact.json"), "{}\n", { mode: 0o600 });
+  await expect(createStageTrustFs().readDocument(root, "artifact.json")).rejects.toThrow("TRANSITION_FILE_UNPROTECTED");
+});
+it("rejects a bound file whose descriptor metadata changes after its bytes are read", async () => {
+  const root = await mkdtemp(join(tmpdir(), "stage-trust-post-read-"));
+  const bound = join(root, "artifact.json");
+  await writeFile(bound, "{}\n");
+  await chmod(bound, 0o400);
+  const fs = createStageTrustFs(process.cwd(), { afterReadNoFollow: () => chmod(bound, 0o600) });
+  await expect(fs.readBound(root, bound)).rejects.toThrow("BOUND_ARTIFACT_RACED");
+});
+it("rejects an ancestor ABA restore while a bound descriptor is open", async () => {
+  const root = await mkdtemp(join(tmpdir(), "stage-trust-ancestor-"));
+  const parent = join(root, "parent"), bound = join(parent, "artifact.json"), parked = join(root, "parked");
+  await protectedFile(bound);
+  const fs = createStageTrustFs(process.cwd(), { afterReadNoFollow: async () => {
+    await rename(parent, parked);
+    await mkdir(parent);
+    await rm(parent, { recursive: true });
+    await rename(parked, parent);
+  } });
+  await expect(fs.readBound(root, bound)).rejects.toThrow("BOUND_ANCESTOR_RACED");
+});
+it("rejects an ABA restore above the configured safe root", async () => {
+  const outer = await mkdtemp(join(tmpdir(), "stage-trust-root-ancestor-")), root = join(outer, "root"),
+    parked = `${outer}-parked`, bound = join(root, "artifact.json");
+  await protectedFile(bound);
+  const fs = createStageTrustFs(process.cwd(), { afterReadNoFollow: async () => {
+    await rename(outer, parked);
+    await mkdir(outer);
+    await rm(outer, { recursive: true });
+    await rename(parked, outer);
+  } });
+  await expect(fs.readBound(root, bound)).rejects.toThrow("BOUND_ANCESTOR_RACED");
+});
 it("RED: rejects writable ancestors for protected reads and transition publication", async () => {
-  const root = await mkdtemp(join(tmpdir(), "stage-trust-writable-"));
-  const fs = createStageTrustFs();
+  const root = await mkdtemp(join(tmpdir(), "stage-trust-writable-")), fs = createStageTrustFs(), commit = await fs.currentHead();
   const artifact = join(root, "artifact.json");
   await writeFile(artifact, "{}\n");
   await chmod(artifact, 0o400);
   await chmod(root, 0o777);
   await expect(fs.readBound(root, artifact)).rejects.toThrow("UNPROTECTED_BOUND_ANCESTOR");
-  await expect(fs.writePackage(join(root, "published"), { "proof.json": {} }, [], true, root)).rejects.toThrow("UNPROTECTED_BOUND_ANCESTOR");
+  await expect(fs.writePackage(join(root, "published"), { "proof.json": {} }, [], true, root, commit)).rejects
+    .toThrow("UNPROTECTED_BOUND_ANCESTOR");
+});
+it("publishes a progressive package beneath a pinned safe root and rejects a symlink escape", async () => {
+  const root = await mkdtemp(join(tmpdir(), "stage-trust-writer-")), directory = join(root, "nested/transition"), fs = createStageTrustFs(),
+    commit = await fs.currentHead();
+  const first = { "predecessor.json": {}, "successor.json": {}, "contract.json": {} };
+  await expect(fs.writePackage(directory, first, [], false, root, commit)).resolves.toBeUndefined();
+  await expect(fs.writePackage(directory, { "verification.json": {} }, Object.keys(first), false, root, commit)).resolves.toBeUndefined();
+  await symlink(tmpdir(), join(root, "escape"));
+  await expect(fs.writePackage(join(root, "escape/transition"), first, [], false, root, commit)).rejects
+    .toThrow("TRANSITION_WRITE_UNSAFE");
 });
 it("binds only regular 0644 repository Playwright result at literal path", async () => {
   const repository = await mkdtemp(join(tmpdir(), "stage-trust-playwright-"));

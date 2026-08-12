@@ -1,8 +1,8 @@
 import { canonicalJson } from "../canonical-json.mjs";
 import { sha256 } from "../sha256.mjs";
 import { hash } from "./contract.mjs";
-import { exact, exactValues, fields, parse, same, validManifest, validReceipt, validResult } from "./observation.mjs";
-import { REAL_ARTIFACT_SCHEMAS, STAGE6_CAPTURES, STAGE6_JOURNEYS } from "./registry.mjs";
+import { exact, exactValues, fields, parse, promptEvidenceMatchesStage1Facts, same, validManifest, validReceipt, validResult } from "./observation.mjs";
+import { REAL_ARTIFACT_NAMES, REAL_ARTIFACT_SCHEMAS, STAGE6_CAPTURES, STAGE6_JOURNEYS, fail } from "./registry.mjs";
 export { validTiming, validTokens } from "./observation.mjs";
 const stage6Test = (test) => test && test.status === "expected"
   && test.expectedStatus === "passed" && Array.isArray(test.results) && test.results.length > 0
@@ -76,6 +76,21 @@ export const validRealArtifact = (bytes, verification, index, artifacts = null, 
     && validResume(resume, manifest, result, receipt, verification)
     && validStreams(tail.slice(0, 3), resume)
     && validSanitization(tail[3], manifest, verification);
+};
+export const verifyBoundRealArtifacts = async (directory, verification, deps) => {
+  const artifacts = await Promise.all(REAL_ARTIFACT_NAMES.map((name) => deps.readBound(deps.safeRoot, `${directory}/${name}`)));
+  const hashes = artifacts.map((bytes, index) => validRealArtifact(bytes, verification, index, artifacts, directory)
+    ? deps.hashText(bytes) : fail("REAL_E2_INVALID"));
+  if (!same(hashes, verification.artifactHashes)) fail("REAL_E2_INVALID");
+  const manifest = JSON.parse(artifacts[0]);
+  const [source, digest] = manifest.sanitizedInputRef?.split("#sha256=") ?? [];
+  const stage1 = `${directory.replace("/stage-2/real/E2", "/stage-1")}/eyeball/E1/reconciliation.json`;
+  const read = deps.readStage1Source ?? deps.readBound;
+  const record = `${stage1.slice(0, -"reconciliation.json".length)}source-records/${manifest.issueKey}.json`;
+  const facts = await deps.readBound(deps.safeRoot, directory.replace("/real/E2", "/automated/A2/comment-author-facts.json"));
+  if (source !== stage1 || !digest || deps.hashText(await read(deps.safeRoot, source)) !== digest
+    || !(await promptEvidenceMatchesStage1Facts(manifest, facts,
+      await read(deps.safeRoot, record), await read(deps.safeRoot, stage1)))) fail("REAL_E2_INVALID");
 };
 export const validStage6Specs = (suites) => {
   const specs = stage6Specs(suites);

@@ -4,7 +4,6 @@ import { readLockedDocs, validateGateCapsule, writeGate } from "./gates.mjs";
 import { requireStage5Entry } from "./entry.mjs";
 import { validateSuccessorTransition } from "./transition.mjs";
 import { STAGE7_ROLLOUT_OPTION_KEYS, STAGE7_ROLLOUT_PATHS } from "./authority.mjs";
-
 export const stageTrustOptions = Object.freeze({
   "capture-successor": ["--stage", "--predecessor-seal", "--predecessor-head", "--successor-commit", "--output-dir"],
   "verify-successor": ["--stage", "--transition-dir", "--current-head"],
@@ -16,7 +15,6 @@ export const stageTrustOptions = Object.freeze({
   "record-predecessor": ["--stage", "--output"],
   "seal-entry": ["--stage", "--predecessor-file", "--anchor-commit", "--approved-by", "--seal-dir"],
 });
-
 const fail = (code) => {
   throw new Error(code);
 };
@@ -62,7 +60,6 @@ export const routeStageTrustVerb = (verb, stage) => {
   if (["write-gate", "require-gate"].includes(verb)) return "gate";
   fail("UNSUPPORTED_STAGE_TRUST_PROFILE");
 };
-
 export const validateStage7Options = (stage, values, root) => {
   if (stage !== 7) return;
   const activeRoot = root ?? values["--shadow-scope"]?.split("/output/customer-defect-triage/gates/stage-7/")[0];
@@ -72,7 +69,6 @@ export const validateStage7Options = (stage, values, root) => {
     values[key] === join(gate, STAGE7_ROLLOUT_PATHS[index]));
   if (!valid) fail("GATE_WRITE_INVALID");
 };
-
 export const createTransitionDeps = ({ fs, paths, directory, validatePromotion, approvedPredecessor }) => ({
   ...fs,
   safeRoot: paths.root,
@@ -82,12 +78,14 @@ export const createTransitionDeps = ({ fs, paths, directory, validatePromotion, 
   readDocument: (name) => fs.readDocument(directory, name),
   fileMetadata: (name) => fs.fileMetadata(directory, name),
   directoryMetadata: () => fs.directoryMetadata(directory),
-  writePackage: (path, documents, prior = [], final = false) => fs.writePackage(path, documents, prior, final, paths.root),
+  writePackage: (path, documents, prior = [], final = false, selectedCommit) =>
+    fs.writePackage(path, documents, prior, final, paths.root, selectedCommit),
 });
 
 export const createStage5Deps = ({ fs, paths, requireCapsuleChain, currentHead, transitionDeps }) => ({
   ...fs,
-  writePackage: (path, documents, prior = [], final = false) => fs.writePackage(path, documents, prior, final, paths.root),
+  writePackage: (path, documents, prior = [], final = false) =>
+    fs.writePackage(path, documents, prior, final, paths.root, currentHead),
   validateCapsuleChain: async () => (await requireCapsuleChain(4, fs, currentHead, transitionDeps)).chain,
   stage4CandidateCommit: async () => (await requireCapsuleChain(4, fs, currentHead, transitionDeps)).candidateCommit,
 });
@@ -98,6 +96,8 @@ const selectedDocs = async (fs, root, directory, names) => Object.fromEntries(aw
 ));
 const capsuleContext = (fs, head, context) => ({
   ...fs,
+  writePackage: (path, documents, prior = [], final = false) =>
+    fs.writePackage(path, documents, prior, final, context.paths.root, head),
   safeRoot: context.paths.root,
   currentHead: head,
   approvedStage1SourceRecordSha256: context.approvedStage1E1.acceptanceSourceRecordSha256, approvedStage1E1: context.approvedStage1E1,

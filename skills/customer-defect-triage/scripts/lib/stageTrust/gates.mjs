@@ -3,7 +3,7 @@ import { CAPSULE_FILES, PRODUCTION_APPROVER, STAGE_2_CONTRACT, STAGE_3_CONTRACT,
   validateApproval, validateCanonicalGateResult, validateNames, validateStageContract, validateVerification } from "./contract.mjs";
 import { evidenceMap, fail, gateResultPath, validGateEvidence } from "./registry.mjs";
 import { validateEvidenceProfiles } from "./rollout.mjs";
-import { verifyBoundRealArtifacts } from "./fs.mjs";
+import { verifyBoundRealArtifacts } from "./stage6.mjs";
 import { validRealApproval, validRealVerification } from "./stage6.mjs";
 import { assertBoundHash } from "./transition.mjs";
 export { validateEvidenceProfiles } from "./rollout.mjs";

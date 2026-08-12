@@ -1,0 +1,84 @@
+import { describe, expect, it } from "vitest";
+import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { SUCCESSOR_CHANGED_PATHS, SUCCESSOR_PATHS } from "../../lib/stageTrust/contract.mjs";
+import { createStageTrustFs } from "../../lib/stageTrust/fs.mjs";
+import { validateRelocatedArtifactTree } from "../../lib/stageTrust/transition.mjs";
+import { STAGE2_POST_MIGRATION_FILES } from "../../stage-trust.mjs";
+import { git, makeHistory } from "./gitFixtures.mjs";
+import { relocatedArtifactTree } from "./profileFixtures.mjs";
+
+const publisherPath = "skills/customer-defect-triage/scripts/lib/stageTrust/publisher.py";
+const publisherFile = fileURLToPath(new URL("../../lib/stageTrust/publisher.py", import.meta.url));
+const migration = (fixture) => ({ ...fixture.expected, postMigrationFiles: STAGE2_POST_MIGRATION_FILES });
+const writeExtra = async (root, path) => {
+  const target = join(root, path);
+  await mkdir(join(target, ".."), { recursive: true });
+  await writeFile(target, "{}\n");
+};
+
+describe("descriptor-relative transition publication", () => {
+  it("rejects leaf drift introduced after the hash-era snapshot validation", async () => {
+    const fixture = await relocatedArtifactTree(), fs = createStageTrustFs();
+    let validations = 0;
+    const validateBoundSnapshot = async (snapshot) => {
+      await fs.validateBoundSnapshot(snapshot);
+      if (validations++ === 0) await writeFile(join(fixture.root, fixture.entries[0]), "late drift\n");
+    };
+    await expect(validateRelocatedArtifactTree(fixture.root, fixture.expected, { ...fs, validateBoundSnapshot }))
+      .rejects.toThrow("BOUND_ANCESTOR_RACED");
+  });
+
+  it("tracks the shared temp root without treating unrelated sibling churn as an ABA", async () => {
+    const root = await mkdtemp(join(tmpdir(), "stage-trust-temp-root-")), fs = createStageTrustFs();
+    const snapshot = await fs.assertSafePath(root, root), canonicalTemp = await realpath(tmpdir());
+    expect(snapshot.map(({ path }) => path)).toContain(canonicalTemp);
+    const sibling = await mkdtemp(join(tmpdir(), "stage-trust-temp-sibling-"));
+    try {
+      await expect(fs.validateBoundSnapshot(snapshot)).resolves.toBeUndefined();
+    } finally {
+      await rm(sibling, { recursive: true, force: true });
+    }
+  });
+
+  it("allows only governed Stage 2 descendants beyond the frozen migration manifest", async () => {
+    const fixture = await relocatedArtifactTree(), fs = createStageTrustFs();
+    await writeExtra(fixture.root, "gates/stage-2/trust-transition/contract.json");
+    await expect(validateRelocatedArtifactTree(fixture.root, migration(fixture), fs)).resolves.toBeUndefined();
+    await writeExtra(fixture.root, "unlisted-extra.json");
+    await expect(validateRelocatedArtifactTree(fixture.root, migration(fixture), fs))
+      .rejects.toThrow("RELOCATED_ARTIFACT_TREE_INVALID");
+  });
+
+  it("rejects unmanaged Stage 2 siblings and extras inside governed evidence directories", async () => {
+    for (const path of ["gates/stage-2/unmanaged/payload.json", "gates/stage-2/automated/A2/unexpected.json"]) {
+      const fixture = await relocatedArtifactTree(), fs = createStageTrustFs();
+      await writeExtra(fixture.root, path);
+      await expect(validateRelocatedArtifactTree(fixture.root, migration(fixture), fs))
+        .rejects.toThrow("RELOCATED_ARTIFACT_TREE_INVALID");
+    }
+  });
+});
+
+describe("selected publisher source", () => {
+  it("keeps the trusted publisher readable and inside the protected successor surface", async () => {
+    const source = await readFile(publisherFile, "utf8"), lines = source.trimEnd().split("\n");
+    expect(SUCCESSOR_PATHS).toContain(publisherPath);
+    expect(SUCCESSOR_CHANGED_PATHS).toContain(publisherPath);
+    expect(lines.length).toBeLessThanOrEqual(200);
+    expect(lines.every((line) => line.length <= 100)).toBe(true);
+    expect(source).not.toMatch(/;/);
+  });
+
+  it("rejects publisher drift and a clean HEAD move after selected-commit verification", async () => {
+    const history = await makeHistory(), fs = createStageTrustFs(history.root), file = join(history.root, publisherPath);
+    await expect(fs.verifyRepositoryFiles(history.successor, [publisherPath])).resolves.toBeUndefined();
+    await writeFile(file, "raise RuntimeError('drift')\n");
+    git(history.root, ["add", publisherPath]);
+    git(history.root, ["commit", "-m", "malicious"]);
+    await expect(fs.writePackage(join(history.root, "transition"), { "proof.json": {} }, [], false, history.root, history.successor))
+      .rejects.toThrow("TRANSITION_WRITE_UNSAFE");
+  }, 45e3);
+});

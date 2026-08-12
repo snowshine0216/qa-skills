@@ -1,29 +1,45 @@
 import { canonicalJson } from "../canonical-json.mjs";
-import { sha256 } from "../sha256.mjs";
-import { PRODUCTION_APPROVER, STAGE_2_CONTRACT, SUCCESSOR_PATHS, TRANSITION_FILES, blob, blobMap, digest, gateRoot, hash, oid,
+import { PRODUCTION_APPROVER, STAGE_2_CONTRACT, SUCCESSOR_CHANGED_PATHS, SUCCESSOR_PATHS, TRANSITION_FILES, blob, blobMap, digest, gateRoot, hash, oid,
   registryRecord, text, transitionHashes, validateApproval, validateNames, validatePredecessor,
   validateStageContract, validateSuccessor, validateVerification } from "./contract.mjs";
 import { documentRecords, fail, schemaRecords } from "./registry.mjs";
-import { parse, same } from "./observation.mjs";
 export { validStage6OperatorJoin } from "./stage6.mjs";
 export { validStage4Cohesion } from "./stage4.mjs";
-
 const equal = (left, right) => canonicalJson(left) === canonicalJson(right);
 const sum = (bytes, deps) => (deps.hashText ?? digest)(bytes);
-export const assertBoundHash = async (path, expected, deps, code) => {
-  if (deps.hashText(await deps.readBound(deps.safeRoot, path)) !== expected) fail(code);
+const manifestEntry = (line) => {
+  const match = /^([a-f0-9]{64})  (\.\/(?:[^/\n]+\/)*[^/\n]+)$/.exec(line);
+  return match?.[2].slice(2).split("/").every((part) => part !== "." && part !== "..") ? match : null;
 };
+export const validateRelocatedArtifactTree = async (root, expected, deps) => {
+  const manifest = await deps.readStage1Source(root, `${root}/migration-manifest.sha256`);
+  const rows = (manifest.endsWith("\n") ? manifest.slice(0, -1).split("\n") : []).map(manifestEntry);
+  const invalid = sum(manifest, deps) !== expected.manifestSha256 || rows.length !== expected.count || rows.some((row) => !row)
+    || new Set(rows.map((row) => row[2])).size !== rows.length;
+  if (invalid) fail("RELOCATED_ARTIFACT_TREE_INVALID");
+  const listed = rows.map((row) => row[2].slice(2)).sort();
+  const postMigration = new Set(expected.postMigrationFiles ?? []);
+  const tree = await deps.listBoundFiles(root), files = (value) => (value.files ?? value)
+    .filter((path) => path !== "migration-manifest.sha256" && !postMigration.has(path)).sort();
+  if (!equal(listed, files(tree))) fail("RELOCATED_ARTIFACT_TREE_INVALID");
+  await Promise.all(rows.map(async ([, expectedHash, path]) => {
+    if (sum(await deps.readStage1Source(root, `${root}/${path}`), deps) !== expectedHash) fail("RELOCATED_ARTIFACT_TREE_INVALID");
+  }));
+  const finalTree = await deps.listBoundFiles(root);
+  if (tree.snapshot) await deps.validateBoundSnapshot(tree.snapshot);
+  if (!equal(listed, files(finalTree))) fail("RELOCATED_ARTIFACT_TREE_INVALID");
+  if (finalTree.snapshot) await deps.validateBoundSnapshot(finalTree.snapshot);
+};
+export const assertBoundHash = async (path, expected, deps, code) => sum(await deps.readBound(deps.safeRoot, path), deps) === expected ? undefined : fail(code);
 export const validateStage5Anchor = async (anchor, predecessor, digestValue, deps) => {
-  if ((await deps.commitParents(anchor)).length !== 1
-    || (await deps.commitParent(anchor)) !== predecessor.stage4Commit) fail("STAGE5_ENTRY_INVALID");
+  if ((await deps.commitParents(anchor)).length !== 1 || (await deps.commitParent(anchor)) !== predecessor.stage4Commit) fail("STAGE5_ENTRY_INVALID");
   const trailers = (await deps.commitMessage(anchor)).split("\n");
   const expected = [`Customer-Defect-Triage-Stage-4-Gate: ${predecessor.stage4Commit}`,
     `Customer-Defect-Triage-Stage-4-Preflight-SHA256: ${digestValue}`];
   if (expected.some((line) => trailers.filter((item) => item === line).length !== 1)) fail("STAGE5_ENTRY_INVALID");
 };
 const document = async (name, deps) => {
-  const raw = await deps.readDocument(name);
-  const value = raw?.value ?? raw;
+  const raw = await deps.readDocument(name), value = raw?.value ?? raw;
   if (!value || typeof value !== "object" || Array.isArray(value)) fail("TRANSITION_DOCUMENT_INVALID");
   if (raw?.text && raw.text !== text(value)) fail("NONCANONICAL_TRANSITION_DOCUMENT");
   return { value, bytes: raw?.text ?? text(value) };
@@ -74,12 +90,13 @@ const validateTransitionFacts = async ({ predecessor, successor, contract, curre
   validateSuccessor(successor);
   validateStageContract(contract);
   await validateSuccessorAncestry(predecessor, successor, deps);
-  if (!equal([...(await deps.changedPaths(successor.commit))].sort(), [...SUCCESSOR_PATHS].sort())) fail("SUCCESSOR_PATH_MISMATCH");
+  if (!equal([...(await deps.changedPaths(successor.commit))].sort(), [...SUCCESSOR_CHANGED_PATHS].sort())) fail("SUCCESSOR_PATH_MISMATCH");
   await exactMap(successor.commit, predecessor.protectedBlobs, deps, "PREDECESSOR_BLOB_MISMATCH");
   await exactMap(successor.commit, successor.protectedBlobs, deps, "SUCCESSOR_BLOB_MISMATCH");
   if (!(await deps.isFirstParentAncestor(successor.commit, currentHead))) fail("SUCCESSOR_NOT_FIRST_PARENT_ANCESTOR");
   await exactMap(currentHead, predecessor.protectedBlobs, deps, "PREDECESSOR_BLOB_MISMATCH");
   await exactMap(currentHead, successor.protectedBlobs, deps, "SUCCESSOR_BLOB_MISMATCH");
+  await deps.verifyRepositoryFiles(currentHead, [...new Set([...SUCCESSOR_PATHS, ...Object.keys(predecessor.protectedBlobs)])]);
   if (await deps.worktreeStatus()) fail("DIRTY_SUCCESSOR_PATH");
 };
 const readTransition = async (directory, names, deps, final = false) => {
@@ -135,7 +152,8 @@ export async function captureSuccessor(input, deps) {
   await validateTransitionFacts({ predecessor, successor, contract: STAGE_2_CONTRACT,
     currentHead: input.successorCommit }, deps);
   await deps.writePackage(input.outputDir,
-    { "predecessor.json": predecessor, "successor.json": successor, "contract.json": STAGE_2_CONTRACT }, []);
+    { "predecessor.json": predecessor, "successor.json": successor, "contract.json": STAGE_2_CONTRACT }, [], false,
+    input.successorCommit);
   return Object.freeze({ files: Object.freeze(["predecessor.json", "successor.json", "contract.json"]) });
 }
 export async function verifySuccessor(input, deps) {
@@ -145,7 +163,7 @@ export async function verifySuccessor(input, deps) {
     contract: docs.contract.value, currentHead: input.currentHead }, deps);
   const verification = { schemaVersion: "customer-defect-triage/stage-trust-verification/v1",
     status: "green", ...transitionHashes(docs, deps) };
-  await deps.writePackage(input.directory, { "verification.json": verification }, TRANSITION_FILES.slice(0, 3));
+  await deps.writePackage(input.directory, { "verification.json": verification }, TRANSITION_FILES.slice(0, 3), false, input.currentHead);
   return Object.freeze({ verification });
 }
 export async function reviewSuccessor(input, deps) {
@@ -161,8 +179,7 @@ export async function reviewSuccessor(input, deps) {
     approvedBy: input.approvedBy, approvalScope: "successor-transition", ...review };
   const seal = { schemaVersion: "customer-defect-triage/stage-trust-seal/v1", status: "green",
     ...review, approvalSha256: sum(text(approval), deps) };
-  await deps.writePackage(input.directory, { "approval.json": approval, "seal.json": seal },
-    TRANSITION_FILES.slice(0, 4), true);
+  await deps.writePackage(input.directory, { "approval.json": approval, "seal.json": seal }, TRANSITION_FILES.slice(0, 4), true, input.currentHead);
   return Object.freeze({ approval, seal });
 }
 export async function validateSuccessorTransition(input, deps) {

@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect } from "vitest";
 import { SMALL_BINARY_TIMEOUT_MS } from "../../../../../test-support/childTimeouts.mjs";
-import { SUCCESSOR_PATHS, digest, text } from "../../lib/stageTrust/contract.mjs";
+import { SUCCESSOR_CHANGED_PATHS, SUCCESSOR_PATHS, digest, text } from "../../lib/stageTrust/contract.mjs";
 import { createStageTrustFs } from "../../lib/stageTrust/fs.mjs";
 import { createStage1Fixture, COMMIT as STAGE1_FIXTURE_COMMIT } from "../stage1-evidence-fixture.mjs";
 import { stage1ArtifactPaths, validateStage1Evidence } from "../../lib/stage1-evidence.mjs";
@@ -17,8 +17,8 @@ const sourceFacts = factArtifact("a".repeat(40), "b".repeat(40), "c".repeat(64),
 const sourceRecordSha256 = sha256(text(sourceRecordForFacts(sourceFacts)));
 const testDirectory = "skills/customer-defect-triage/scripts/test";
 const legacyModules = "contract core fs profiles registry transition gates entry".split(" ");
-const legacyTests = ("stage-gate-capsule.test stage-trust.test stage-trust-git-fixtures stage-trust-evidence-fixtures " +
-  "stage-trust-capsule-fixtures stage-trust-transition.test stage-trust-entry.test stage-trust-profiles.test stage-trust-profile-fixtures").split(" ");
+const legacyTests = ("stage-gate-capsule.test stage-trust.test stage-trust-git-fixtures stage-trust-evidence-fixtures stage-trust-capsule-fixtures "
+  + "stage-trust-transition.test stage-trust-entry.test stage-trust-profiles.test stage-trust-profile-fixtures").split(" ");
 const legacySuccessorPaths = [...legacyModules.map((name) => `skills/customer-defect-triage/scripts/lib/stage-trust-${name}.mjs`),
   ...legacyTests.map((name) => `${testDirectory}/${name}.mjs`)];
 export const FULL_WORKTREE_TIMEOUT_MS = 30_000;
@@ -30,25 +30,24 @@ export const git = (root, args, { timeout = SMALL_BINARY_TIMEOUT_MS } = {}) => {
 export const addFullWorktree = (repository, worktree, commit) => git(repository, ["worktree", "add", "--detach", worktree, commit],
   { timeout: FULL_WORKTREE_TIMEOUT_MS });
 const writeLegacyFiles = (root) => Promise.all(Array.from({ length: 20 }, (_, index) => writeFile(join(root, `legacy-${index}`), `${index}\n`)));
-const writeSuccessorFiles = (root) =>
-  Promise.all(
-    SUCCESSOR_PATHS.map(async (path) => {
-      const target = join(root, path);
-      await mkdir(join(target, ".."), { recursive: true });
-      await writeFile(target, `// ${path}\n`);
-    }),
-  );
+const writeSuccessorFiles = (root) => Promise.all(SUCCESSOR_PATHS.map(async (path) => {
+  const target = join(root, path);
+  await mkdir(join(target, ".."), { recursive: true });
+  await writeFile(target, `${path.endsWith("publisher.py") ? "#" : "//"} ${path}\n`);
+}));
 export const makeHistory = async () => {
   const root = await mkdtemp(join(tmpdir(), "stage-trust-git-"));
   git(root, ["init"]);
   git(root, ["config", "user.email", "test@example.com"]);
   git(root, ["config", "user.name", "test"]);
   await writeLegacyFiles(root);
-  git(root, ["add", "."]);
-  git(root, ["commit", "-m", "base"]);
-  const predecessor = git(root, ["rev-parse", "HEAD"]);
   await writeSuccessorFiles(root);
   git(root, ["add", "."]);
+  git(root, ["commit", "-m", "predecessor"]);
+  const predecessor = git(root, ["rev-parse", "HEAD"]);
+  await Promise.all(SUCCESSOR_CHANGED_PATHS.map((path) => path.endsWith("publisher.py")
+    ? copyFile(join(process.cwd(), path), join(root, path)) : writeFile(join(root, path), `// successor ${path}\n`)));
+  git(root, ["add", "--", ...SUCCESSOR_CHANGED_PATHS]);
   git(root, ["commit", "-m", "successor"]);
   return { root, predecessor, successor: git(root, ["rev-parse", "HEAD"]) };
 };
@@ -95,7 +94,9 @@ export const adapter = async (history) => {
 };
 export const trustDeps = (fs, promote, directory) => ({ ...fs, validatePromotion: promote, listFiles: () => fs.listFiles(directory),
   readDocument: (name) => fs.readDocument(directory, name), fileMetadata: (name) => fs.fileMetadata(directory, name),
-  directoryMetadata: () => fs.directoryMetadata(directory), approveSuccessor: (approvedBy) => approvedBy === "reviewer" });
+  directoryMetadata: () => fs.directoryMetadata(directory), approveSuccessor: (approvedBy) => approvedBy === "reviewer",
+  writePackage: (path, documents, prior, final, selectedCommit) =>
+    fs.writePackage(path, documents, prior, final, null, selectedCommit) });
 export const writeProtected = async (path, bytes) => {
   await mkdir(join(path, ".."), { recursive: true, mode: 0o700 });
   await writeFile(path, bytes, { flag: "wx", mode: 0o400 });
@@ -166,7 +167,6 @@ export const stage1PromotionFixture = async (repository, bootstrapCommit = "6445
   await sealStage1Fixture(fixture, repository, bootstrapCommit);
   return fixture;
 };
-
 export const lockDirectories = async (directory) => {
   for (const name of await readdir(directory)) {
     const path = join(directory, name);
@@ -175,7 +175,6 @@ export const lockDirectories = async (directory) => {
   }
   await chmod(directory, 0o500);
 };
-
 export const unlockDirectories = async (directory) => {
   for (const name of await readdir(directory)) {
     const path = join(directory, name);
@@ -183,7 +182,6 @@ export const unlockDirectories = async (directory) => {
   }
   await chmod(directory, 0o700);
 };
-
 export const assertLockedTree = async (directory) => {
   const info = await lstat(directory);
   expect(info.isDirectory()).toBe(true);
