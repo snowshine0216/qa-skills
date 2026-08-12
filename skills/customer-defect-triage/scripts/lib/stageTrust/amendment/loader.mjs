@@ -7,7 +7,7 @@ const successorDeps = (fs) => ({
   isFirstParentAncestor: fs.isFirstParentAncestor,
   changedPathsRange: fs.changedPathsRange,
   entryAtCommit: fs.entryAtCommit,
-  verifyRepositoryFiles: fs.verifyRepositoryFiles,
+  verifyRepositoryMap: fs.verifyRepositoryMap,
 });
 
 export const enrichStage2V2Authority = async ({ prior, files, priorSealSha256, currentHead }, deps) => {
@@ -20,9 +20,20 @@ export const enrichStage2V2Authority = async ({ prior, files, priorSealSha256, c
   } } });
 };
 
-export const loadStage2V2Authority = async ({ fs, paths, currentHead, transitionDeps }) => {
+const v1AuthorityHead = async (fs, paths) => {
+  const raw = await fs.readDocument(paths.amendment, "successor.json");
+  const commit = raw?.value?.commit;
+  if (!/^[a-f0-9]{40}$/.test(commit ?? "")) throw new Error("REAL_E2_AMENDMENT_AUTHORITY_REQUIRED");
+  return commit;
+};
+
+export const loadStage2V2Authority = async ({ fs, paths, currentHead, transitionDeps }, overrides = {}) => {
   const priorSeal = await fs.readBound(paths.root, `${paths.amendment}/seal.json`);
   const files = await readLockedSuccessorPackage({ fs, root: paths.root, directory: paths.amendmentV2 });
-  const prior = await loadStage2AmendmentAuthority({ fs, paths, currentHead, transitionDeps });
+  const authorityHead = await v1AuthorityHead(fs, paths);
+  const loadPrior = overrides.loadPrior ?? loadStage2AmendmentAuthority;
+  const prior = await loadPrior({ fs, paths, currentHead, authorityHead, transitionDeps });
+  if (prior?.authority?.amendment?.successorCommit !== authorityHead)
+    throw new Error("REAL_E2_AMENDMENT_AUTHORITY_REQUIRED");
   return enrichStage2V2Authority({ prior, files, priorSealSha256: sha256(priorSeal), currentHead }, successorDeps(fs));
 };

@@ -115,7 +115,7 @@ const validateTransitionDirectory = async (directory, fs, paths) => {
   if (!fs.canonicalDirectory(directory, paths.amendmentV2)) fail("PATH_OUTSIDE_ALLOWED_ROOT");
   const priorSealSha256 = sha256(await fs.readBound(paths.root, `${paths.amendment}/seal.json`));
   const deps = { changedPathsRange: fs.changedPathsRange, commitTree: fs.commitTree, isFirstParentAncestor: fs.isFirstParentAncestor,
-    entryAtCommit: fs.entryAtCommit, verifyRepositoryFiles: fs.verifyRepositoryFiles, stage2Contract: STAGE_2_CONTRACT,
+    entryAtCommit: fs.entryAtCommit, verifyRepositoryMap: fs.verifyRepositoryMap, stage2Contract: STAGE_2_CONTRACT,
     readFiles: async (names) => Object.fromEntries(await Promise.all(names.map(async (name) => [name, await fs.readBound(paths.root, `${paths.amendmentV2}/${name}`)]))),
     writePackage: (documents, prior = [], final = false) => fs.writePackage(paths.amendmentV2, documents, prior, final, paths.root, currentHead) };
   if (verb === "capture-amendment-v2") return captureSuccessorAmendment({ baselineCommit: values["--baseline-commit"], successorCommit: values["--successor-commit"], priorSealSha256 }, deps);

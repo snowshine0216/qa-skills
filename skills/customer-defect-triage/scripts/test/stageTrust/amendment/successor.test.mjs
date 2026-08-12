@@ -1,6 +1,10 @@
 import { expect, it } from "vitest";
 import { AMENDMENT_FILES, captureSuccessorAmendment, reviewSuccessorAmendment, validateSuccessorAmendment, validateSuccessorRepositoryAuthority, verifySuccessorAmendment } from "../../../lib/stageTrust/amendment/successor.mjs";
 import { sha256 } from "../../../lib/sha256.mjs";
+import { createStageTrustFs } from "../../../lib/stageTrust/fs.mjs";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 it("requires an append-only v2 package chained to the immutable v1 seal", async () => {
   const priorSeal = "f".repeat(64), files = Object.fromEntries(AMENDMENT_FILES.map((name) => [name, "{}"]));
@@ -91,4 +95,58 @@ it("requires xuyin to approve the v2 amendment before its seal is written", () =
   files["approval.json"] = JSON.stringify(approval);
   files["seal.json"] = JSON.stringify({ ...JSON.parse(files["seal.json"]), approvalSha256: sha256(files["approval.json"]) });
   expect(() => validateSuccessorAmendment({ files, priorSealSha256: "f".repeat(64) })).toThrow("AMENDMENT_V2_INVALID");
+});
+
+it("collects every no-rename path changed anywhere in the reviewed first-parent range", async () => {
+  const fs = createStageTrustFs(process.cwd());
+  const paths = await fs.changedPathsRange("117b13667a04d65ee06c3a62071716fd9c5bcca8", await fs.currentHead());
+  expect(paths).toEqual(expect.arrayContaining([
+    "skills/customer-defect-triage/scripts/test/stage2-public.test.mjs",
+    "skills/customer-defect-triage/scripts/test/stage2/publicEvidence.test.mjs",
+  ]));
+  expect(paths).toEqual([...paths].sort());
+});
+
+it("captures deleted leaves and rejects their recreation at a descendant", async () => {
+  const blob = { oid: "a".repeat(40), mode: "100644", type: "blob" }, written = [];
+  await captureSuccessorAmendment({ baselineCommit: "b".repeat(40), successorCommit: "d".repeat(40), priorSealSha256: "f".repeat(64) }, {
+    changedPathsRange: async () => ["deleted.mjs"],
+    commitTree: async (commit) => commit === "b".repeat(40) ? "c".repeat(40) : "e".repeat(40),
+    entryAtCommit: async (commit) => commit === "b".repeat(40) ? blob : null,
+    stage2Contract: {}, writePackage: async (documents) => written.push(documents),
+  });
+  expect(written[0]["successor.json"].protectedBlobs["deleted.mjs"]).toEqual({ absent: true });
+  const { "baseline.json": baseline, "successor.json": successor, "contract.json": contract } = written[0];
+  const files = amendmentPackage();
+  files["baseline.json"] = JSON.stringify(baseline);
+  files["successor.json"] = JSON.stringify(successor);
+  files["contract.json"] = JSON.stringify(contract);
+  const verification = { ...JSON.parse(files["verification.json"]), baselineSha256: sha256(files["baseline.json"]),
+    successorSha256: sha256(files["successor.json"]), contractSha256: sha256(files["contract.json"]) };
+  files["verification.json"] = JSON.stringify(verification);
+  const approval = { ...JSON.parse(files["approval.json"]), baselineSha256: verification.baselineSha256,
+    successorSha256: verification.successorSha256, contractSha256: verification.contractSha256,
+    verificationSha256: sha256(files["verification.json"]) };
+  files["approval.json"] = JSON.stringify(approval);
+  files["seal.json"] = JSON.stringify({ ...JSON.parse(files["seal.json"]), baselineSha256: approval.baselineSha256,
+    successorSha256: approval.successorSha256, contractSha256: approval.contractSha256,
+    verificationSha256: approval.verificationSha256, approvalSha256: sha256(files["approval.json"]) });
+  const deps = { commitTree: async (commit) => commit === baseline.commit ? baseline.tree : successor.tree,
+    isFirstParentAncestor: async () => true, changedPathsRange: async () => ["deleted.mjs"],
+    entryAtCommit: async (commit) => commit === baseline.commit ? blob : null,
+    verifyRepositoryMap: async (_commit, map) => expect(map["deleted.mjs"]).toEqual({ absent: true }) };
+  await expect(validateSuccessorRepositoryAuthority({ files, priorSealSha256: "f".repeat(64), currentHead: "9".repeat(40) }, deps))
+    .resolves.toMatchObject({ successor: { commit: successor.commit } });
+  await expect(validateSuccessorRepositoryAuthority({ files, priorSealSha256: "f".repeat(64), currentHead: "9".repeat(40) }, {
+    ...deps, entryAtCommit: async (commit) => commit === baseline.commit ? blob : commit === "9".repeat(40) ? blob : null,
+  })).rejects.toThrow("AMENDMENT_V2_INVALID");
+});
+
+it("rejects an untracked worktree recreation of a sealed-absent path", async () => {
+  const repository = await mkdtemp(join(tmpdir(), "stage-v2-absent-"));
+  const fs = createStageTrustFs(repository), map = { "deleted.mjs": { absent: true } };
+  await expect(fs.verifyRepositoryMap("a".repeat(40), map)).resolves.toBeUndefined();
+  await writeFile(join(repository, "deleted.mjs"), "recreated\n");
+  await expect(fs.verifyRepositoryMap("a".repeat(40), map)).rejects.toThrow("WORKTREE_BLOB_MISMATCH");
+  await rm(repository, { recursive: true, force: true });
 });

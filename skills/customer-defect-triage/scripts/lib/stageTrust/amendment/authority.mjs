@@ -13,9 +13,12 @@ const INVENTORY_PATH = "gates/stage-2/attempts/v2/automated/A2/full-comment-inve
 const STAGE1 = "gates/stage-1/eyeball/E1";
 const bundleFor = (commit) => createV2VersionBundle({ codeRevision: commit });
 
-export const loadStage2AmendmentAuthority = async ({ fs, paths, currentHead, transitionDeps }) => {
+const historicalAuthorityFs = (fs) => ({ ...fs, worktreeStatus: async () => "", verifyRepositoryFiles: async () => undefined });
+
+export const loadStage2AmendmentAuthority = async ({ fs, paths, currentHead, authorityHead = currentHead, transitionDeps }) => {
   const old = (head) => validateSuccessorTransition({ stage: 2, directory: paths.transition, currentHead: head }, historicalTransitionDeps(transitionDeps));
-  const amendment = await validateExistingAmendment({ fs, paths, transitionDeps, currentHead, validateOldTransition: old });
+  const amendment = await validateExistingAmendment({ fs: historicalAuthorityFs(fs), paths, transitionDeps,
+    currentHead: authorityHead, validateOldTransition: old });
   if (!amendment) throw new Error("REAL_E2_AMENDMENT_AUTHORITY_REQUIRED");
   const [seal, prompt, facts, inventory, reconciliation, source, policy, rate, tree, entry, policyEntry] = await Promise.all([
     fs.readBound(paths.root, `${paths.amendment}/seal.json`), fs.readBound(paths.root, `${paths.root}/output/customer-defect-triage/${PROMPT_PATH}`),

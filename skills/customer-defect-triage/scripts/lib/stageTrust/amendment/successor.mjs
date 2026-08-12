@@ -3,7 +3,7 @@ import { sha256 } from "../../sha256.mjs";
 import { PRODUCTION_APPROVER } from "../contract.mjs";
 
 export const AMENDMENT_FILES = Object.freeze(["baseline.json", "successor.json", "contract.json", "verification.json", "approval.json", "seal.json"]);
-export const ABSENT_BASELINE_BLOB = Object.freeze({ absent: true });
+export const ABSENT_BLOB = Object.freeze({ absent: true });
 const hash = (value) => typeof value === "string" && /^[a-f0-9]{64}$/.test(value);
 const parse = (value) => { try { return JSON.parse(value); } catch { throw new Error("AMENDMENT_V2_INVALID"); } };
 const exact = (value, keys) => value && typeof value === "object" && !Array.isArray(value)
@@ -16,9 +16,9 @@ const samePaths = (left, right) => distinctPaths(left) && distinctPaths(right)
   && canonicalJson([...left].sort()) === canonicalJson([...right].sort());
 const validBlob = (value) => value && exact(value, ["oid", "mode", "type"])
   && /^[a-f0-9]{40}$/.test(value.oid) && /^100(?:644|755)$/.test(value.mode) && value.type === "blob";
-const absentBaselineBlob = (value) => exact(value, ["absent"]) && value.absent === true;
-const exactBlobMap = (value, paths, baseline = false) => value && typeof value === "object" && !Array.isArray(value)
-  && samePaths(Object.keys(value), paths) && Object.values(value).every((blob) => validBlob(blob) || baseline && absentBaselineBlob(blob));
+const absentBlob = (value) => exact(value, ["absent"]) && value.absent === true;
+const exactBlobMap = (value, paths) => value && typeof value === "object" && !Array.isArray(value)
+  && samePaths(Object.keys(value), paths) && Object.values(value).every((blob) => validBlob(blob) || absentBlob(blob));
 const captureDocuments = (files, priorSealSha256) => {
   if (!hash(priorSealSha256) || !exact(files, AMENDMENT_FILES.slice(0, 3))) throw new Error("AMENDMENT_V2_INVALID");
   const [baseline, successor, contract] = AMENDMENT_FILES.slice(0, 3).map((name) => parse(files[name]));
@@ -32,7 +32,7 @@ const captureDocuments = (files, priorSealSha256) => {
     && exact(contract, ["schemaVersion", "baselineProtectedPaths", "protectedPaths", "changedPaths", "realEvidenceVersion", "stage2Contract"])
     && contract.schemaVersion === "customer-defect-triage/stage-trust-amendment-contract/v2" && contract.realEvidenceVersion === "attempts/v2"
     && samePaths(contract.baselineProtectedPaths, contract.protectedPaths) && samePaths(contract.protectedPaths, contract.changedPaths)
-    && exactBlobMap(baseline.protectedBlobs, contract.baselineProtectedPaths, true) && exactBlobMap(successor.protectedBlobs, contract.protectedPaths);
+    && exactBlobMap(baseline.protectedBlobs, contract.baselineProtectedPaths) && exactBlobMap(successor.protectedBlobs, contract.protectedPaths);
   if (!valid) throw new Error("AMENDMENT_V2_INVALID");
   return { baseline, successor, contract };
 };
@@ -59,7 +59,7 @@ export const validateSuccessorAmendment = ({ files, priorSealSha256 }) => {
 };
 
 const sameEntry = (left, right) => left?.oid === right?.oid && left?.mode === right?.mode && left?.type === right?.type;
-const matchesProtectedEntry = (expected, actual) => absentBaselineBlob(expected) ? actual === null : sameEntry(actual, expected);
+const matchesProtectedEntry = (expected, actual) => absentBlob(expected) ? actual === null : sameEntry(actual, expected);
 const exactCommitMap = async (commit, map, deps) => {
   const entries = await Promise.all(Object.entries(map).map(async ([path, expected]) => [expected, await deps.entryAtCommit(commit, path)]));
   return entries.every(([expected, actual]) => matchesProtectedEntry(expected, actual));
@@ -67,8 +67,7 @@ const exactCommitMap = async (commit, map, deps) => {
 
 const validateRepositoryValue = async (value, currentHead, deps) => {
   const { baseline, successor, contract } = value;
-  const protectedPaths = Object.keys(successor.protectedBlobs);
-  if (deps.verifyRepositoryFiles) await deps.verifyRepositoryFiles(currentHead, protectedPaths);
+  if (deps.verifyRepositoryMap) await deps.verifyRepositoryMap(currentHead, successor.protectedBlobs);
   const valid = /^[a-f0-9]{40}$/.test(currentHead)
     && (await deps.commitTree(baseline.commit)) === baseline.tree
     && (await deps.commitTree(successor.commit)) === successor.tree
@@ -106,17 +105,16 @@ export const readLockedSuccessorPackage = async ({ fs, root, directory }) => {
 
 const documentText = (value) => canonicalJson(value);
 const packageBytes = (documents) => Object.fromEntries(Object.entries(documents).map(([name, value]) => [name, documentText(value)]));
-const protectedBlobs = async (commit, paths, entryAtCommit, absent = false) => Object.fromEntries(await Promise.all(paths.map(async (path) => {
+const protectedBlobs = async (commit, paths, entryAtCommit) => Object.fromEntries(await Promise.all(paths.map(async (path) => {
   const blob = await entryAtCommit(commit, path);
-  if (!blob && !absent) throw new Error("AMENDMENT_V2_INVALID");
-  return [path, blob ?? ABSENT_BASELINE_BLOB];
+  return [path, blob ?? ABSENT_BLOB];
 })));
 export const captureSuccessorAmendment = async ({ baselineCommit, successorCommit, priorSealSha256 }, deps) => {
   const changedPaths = [...await deps.changedPathsRange(baselineCommit, successorCommit)].sort();
   if (!hash(priorSealSha256) || !Array.isArray(changedPaths) || !changedPaths.length || new Set(changedPaths).size !== changedPaths.length) throw new Error("AMENDMENT_V2_INVALID");
   const [baselineTree, successorTree] = await Promise.all([deps.commitTree(baselineCommit), deps.commitTree(successorCommit)]);
   const baseline = { schemaVersion: "customer-defect-triage/stage-trust-amendment-baseline/v2", commit: baselineCommit, tree: baselineTree,
-    priorAmendmentSealSha256: priorSealSha256, protectedBlobs: await protectedBlobs(baselineCommit, changedPaths, deps.entryAtCommit, true) };
+    priorAmendmentSealSha256: priorSealSha256, protectedBlobs: await protectedBlobs(baselineCommit, changedPaths, deps.entryAtCommit) };
   const successor = { schemaVersion: "customer-defect-triage/stage-trust-amendment-successor/v2", parent: baselineCommit, commit: successorCommit,
     tree: successorTree, protectedBlobs: await protectedBlobs(successorCommit, changedPaths, deps.entryAtCommit) };
   const contract = { schemaVersion: "customer-defect-triage/stage-trust-amendment-contract/v2", baselineProtectedPaths: changedPaths,

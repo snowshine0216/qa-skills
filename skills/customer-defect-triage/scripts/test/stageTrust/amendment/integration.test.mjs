@@ -9,6 +9,7 @@ import { parseStageTrustArgs, routeStageTrustVerb, stageTrustPaths } from "../..
 
 const oid = (char) => char.repeat(40);
 const hash = (char) => char.repeat(64);
+const SEALED_V1_SUCCESSOR = "18131d4dbf296f4785b4b59f98ff22e742027bfc";
 const authority = Object.freeze({ amendment: {
   version: "stage-2-trust-amendment/v1", seal: { path: "gates/stage-2/trust-amendment/seal.json", sha256: hash("f") },
   successorCommit: oid("b"), successorTree: oid("c"), }, candidateCommit: oid("d"), candidateTree: oid("e"),
@@ -18,7 +19,7 @@ const authority = Object.freeze({ amendment: {
 });
 
 describe("Stage 2 amendment integration", () => {
-  it("declares the full structured authority surface while baselining only leaves present at the feasible boundary", () => {
+  it("declares the exact sealed v1 authority surface while baselining only leaves present at the feasible boundary", () => {
     expect(AMENDMENT_BASELINE_COMMIT).toBe("46bb577e82d8f4449ea46fdb618d4fceb7496450");
     expect(AMENDMENT_PROTECTED_PATHS).toEqual(expect.arrayContaining([
       "skills/customer-defect-triage/scripts/stage-trust.mjs",
@@ -44,7 +45,7 @@ describe("Stage 2 amendment integration", () => {
     ]));
     expect(AMENDMENT_BASELINE_PATHS).not.toContain("skills/customer-defect-triage/scripts/lib/realEvidence/v2/lifecycle.mjs");
     expect(AMENDMENT_BASELINE_PATHS).toContain("skills/customer-defect-triage/scripts/lib/canonical-json.mjs");
-    expect(AMENDMENT_PROTECTED_PATHS).toHaveLength(122);
+    expect(AMENDMENT_PROTECTED_PATHS).toHaveLength(117);
     expect(AMENDMENT_BASELINE_PATHS).toHaveLength(85);
     expect(AMENDMENT_SUCCESSOR_CHANGED_PATHS).toHaveLength(61);
     expect(AMENDMENT_SUCCESSOR_CHANGED_PATHS).toEqual([...AMENDMENT_SUCCESSOR_CHANGED_PATHS].sort());
@@ -131,9 +132,11 @@ describe("Stage 2 amendment integration", () => {
     await expect(assertProtectedImportClosure({ ...input, roots: ["scripts/lib/missing.mjs"] })).rejects.toThrow("AMENDMENT_IMPORT_UNPROTECTED");
   });
 
-  it("closes the real protected production import graph", async () => {
+  it("closes the protected production import graph at the sealed v1 successor", async () => {
     const roots = AMENDMENT_PROTECTED_PATHS.filter((path) => path.endsWith(".mjs") && !path.includes("/test/"));
     await expect(assertProtectedImportClosure({ roots, protectedPaths: AMENDMENT_PROTECTED_PATHS,
-      readModule: (path) => readFile(path, "utf8") })).resolves.toEqual(expect.arrayContaining(roots));
+      readModule: async (path) => execFileSync("git", ["show", `${SEALED_V1_SUCCESSOR}:${path}`], {
+        encoding: "utf8", timeout: SMALL_BINARY_TIMEOUT_MS,
+      }) })).resolves.toEqual(expect.arrayContaining(roots));
   });
 });

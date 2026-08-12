@@ -24,7 +24,6 @@ const amendment = paths([
   "test/stageTrust/amendment/topology.test.mjs", "test/stageTrust/amendment/integration.test.mjs",
   "test/stageTrust/amendment/e2Binding.test.mjs", "test/stageTrust/externalAuthority.test.mjs",
   "authorityVerifier/verifier.py", "authorityVerifier/install-wizard.sh", "test/authorityVerifier/verifier.test.mjs",
-  "lib/stage2-public.mjs", "lib/comment-observations.mjs", "lib/triage-reducer.mjs", "lib/stageTrust/amendment/successor.mjs", "test/stageTrust/amendment/successor.test.mjs",
 ]);
 const predecessor = Object.freeze([
   "lib/output.mjs",

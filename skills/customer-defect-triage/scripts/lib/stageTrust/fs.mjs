@@ -1,6 +1,5 @@
 import { constants, lstat, open, readdir, realpath } from "node:fs/promises";
-import { closeSync, constants as syncConstants, fstatSync, lstatSync as lstatSystem, openSync,
-  readFileSync, realpathSync as realpathSystem } from "node:fs";
+import { closeSync, constants as syncConstants, fstatSync, openSync, readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { sha256 } from "../sha256.mjs";
@@ -8,27 +7,10 @@ import { text } from "./contract.mjs";
 import { fail } from "./registry.mjs";
 export { trustedGitEnvironment, verifyExternalAuthority } from "./authority.mjs";
 export { validAxeScan, validRealArtifact, validStage6Specs } from "./stage6.mjs";
-import { trustedGitEnvironment } from "./authority.mjs";
-const SYSTEM_GIT = "/usr/bin/git", SYSTEM_PYTHON = "/usr/bin/python3";
+import { changedRangePaths, runTrustedGit, trustedBinary } from "./trustedProcess.mjs";
+export { runTrustedGit } from "./trustedProcess.mjs";
+const SYSTEM_PYTHON = "/usr/bin/python3";
 const PUBLISHER_PATH = "skills/customer-defect-triage/scripts/lib/stageTrust/publisher.py";
-const trustedBinary = (path) => {
-  const info = lstatSystem(path);
-  const invalid = realpathSystem(path) !== path || !info.isFile() || info.isSymbolicLink()
-    || info.uid !== 0 || !(info.mode & 0o111) || info.mode & 0o022;
-  for (let parent = dirname(path); !invalid; parent = dirname(parent)) {
-    const ancestor = lstatSystem(parent);
-    if (!ancestor.isDirectory() || ancestor.isSymbolicLink() || ancestor.uid !== 0 || ancestor.mode & 0o022) fail("UNTRUSTED_SYSTEM_BINARY");
-    if (parent === dirname(parent)) break;
-  }
-  if (invalid) fail("UNTRUSTED_SYSTEM_BINARY");
-  return path;
-};
-export const runTrustedGit = (root, args, trim = true) => {
-  const output = execFileSync(trustedBinary(SYSTEM_GIT), ["--no-replace-objects", ...args], {
-    cwd: root, env: trustedGitEnvironment(), encoding: "utf8", timeout: 10_000,
-  });
-  return trim ? output.trim() : output;
-};
 const owner = (info) => typeof process.getuid !== "function" || info.uid === process.getuid();
 const privateFile = (info, mode = 0o400) => info.isFile() && !info.isSymbolicLink() && info.nlink === 1 && owner(info) && (info.mode & 0o777) === mode;
 const sameInode = (left, right) => left.dev === right.dev && left.ino === right.ino;
@@ -160,6 +142,21 @@ const manifestFiles = async (root, directory = root) => {
   await stableComponents(result.snapshot);
   return result;
 };
+const absentEntry = (entry) => entry?.absent === true && Object.keys(entry).length === 1;
+const verifyAbsentWorktreePath = async (repositoryRoot, path) => {
+  try { await lstat(join(repositoryRoot, path)); } catch (error) {
+    if (error?.code === "ENOENT") return;
+    throw error;
+  }
+  fail("WORKTREE_BLOB_MISMATCH");
+};
+const verifyRepositoryMap = (repositoryRoot, afterReadNoFollow) => async (commit, entries) => {
+  for (const [path, expected] of Object.entries(entries)) {
+    if (absentEntry(expected)) await verifyAbsentWorktreePath(repositoryRoot, path);
+    else if ((await readRepositoryBound(repositoryRoot, afterReadNoFollow, [0o644, 0o755])(path))
+      !== await runTrustedGit(repositoryRoot, ["show", `${commit}:${path}`], false)) fail("WORKTREE_BLOB_MISMATCH");
+  }
+};
 export const createStageTrustFs = (repositoryRoot = process.cwd(), { afterReadNoFollow } = {}) => ({
   listFiles: (directory) => readdir(directory),
   readDocument,
@@ -174,8 +171,7 @@ export const createStageTrustFs = (repositoryRoot = process.cwd(), { afterReadNo
   commitMessage: async (commit) => runTrustedGit(repositoryRoot, ["log", "-1", "--format=%B", commit]),
   changedPaths: async (commit) => runTrustedGit(repositoryRoot,
     ["diff-tree", "--no-commit-id", "--name-only", "-r", `${commit}^`, commit]).split("\n").filter(Boolean),
-  changedPathsRange: async (baseline, successor) => runTrustedGit(repositoryRoot,
-    ["diff", "--name-only", baseline, successor]).split("\n").filter(Boolean),
+  changedPathsRange: async (baseline, successor) => changedRangePaths(repositoryRoot, baseline, successor),
   entryAtCommit: async (commit, path) => {
     const match = /^(\d+) (\w+) ([a-f0-9]{40})\t/.exec(runTrustedGit(repositoryRoot, ["ls-tree", commit, "--", path]));
     return match ? { mode: match[1], type: match[2], oid: match[3] } : null;
@@ -190,6 +186,7 @@ export const createStageTrustFs = (repositoryRoot = process.cwd(), { afterReadNo
         !== await runTrustedGit(repositoryRoot, ["show", `${commit}:${path}`], false))
         fail("WORKTREE_BLOB_MISMATCH");
   },
+  verifyRepositoryMap: verifyRepositoryMap(repositoryRoot, afterReadNoFollow),
   writePackage: (directory, documents, prior = [], final = false, safeRoot = null, selectedCommit = null) =>
     writePackage(directory, documents, prior, final, safeRoot, repositoryRoot, selectedCommit),
   readStage1Source: (root, path) => readStage1Source(root, path, afterReadNoFollow),
