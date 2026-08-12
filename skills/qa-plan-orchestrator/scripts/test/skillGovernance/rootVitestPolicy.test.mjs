@@ -41,13 +41,13 @@ it('retires only the signed historical adapter and points to StageTrust', () => 
   expect(rootConfig).toMatch(/StageTrust/)
 })
 
-it('caps the aggregate suite at two workers while retaining standalone skill caps', () => {
-  expect(CONFIG_PATHS.map((path) => maxWorkers(readConfig(path)))).toEqual([2, 6, 6])
+it('serializes the aggregate suite while retaining standalone skill caps', () => {
+  expect(CONFIG_PATHS.map((path) => maxWorkers(readConfig(path)))).toEqual([1, 6, 6])
 })
 
 it('uses Vitest 4 worker policy without legacy escape hatches', () => {
   expect(vitestPolicy(readConfig(CONFIG_PATHS[0]))).toEqual({
-    maxWorkers: 2,
+    maxWorkers: 1,
     hasPoolOptions: false,
     ignoresUnhandledErrors: false,
   })
