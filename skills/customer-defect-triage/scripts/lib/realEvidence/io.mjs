@@ -7,7 +7,10 @@ import { CANONICAL_ROOT, E2_RELATIVE } from './constants.mjs'
 const fileIdentity = (value) => [value.dev, value.ino, value.mode, value.uid, value.nlink, value.size, value.mtimeMs].join(':')
 const directoryIdentity = (value) => [value.dev, value.ino, value.mode, value.uid].join(':')
 const owner = (stat) => typeof process.getuid !== 'function' || stat.uid === process.getuid()
-const inside = (root, path) => relative(root, path) && !relative(root, path).startsWith('..') && !relative(root, path).startsWith('/')
+const inside = (root, path) => {
+  const offset = relative(root, path)
+  return offset.length > 0 && !offset.startsWith('..') && !offset.startsWith('/')
+}
 const ancestors = (_root, path) => {
   const items = []
   for (let current = dirname(path); ; current = dirname(current)) {
@@ -32,13 +35,12 @@ export const roots = (overrides = {}) => {
 
 export const exactE2Path = (path, name, overrides = {}) => path === `${roots(overrides).e2}/${name}`
 
-export const safeRead = async (path, overrides = {}) => {
+const safeReadWith = async (path, allowedModes, root, overrides = {}) => {
   const effects = { lstat, open, realpath, ...overrides }
-  const { root } = roots(overrides)
   if (!inside(root, path)) throw new Error('REAL_E2_CANONICAL_PATH_REQUIRED')
   const parents = await snapshotAncestors(root, path, effects)
   const before = await effects.lstat(path)
-  if (!before.isFile() || before.isSymbolicLink() || before.nlink !== 1 || !owner(before) || ![0o400, 0o444, 0o644].includes(before.mode & 0o777)) throw new Error('REAL_E2_UNSAFE_ARTIFACT')
+  if (!before.isFile() || before.isSymbolicLink() || before.nlink !== 1 || !owner(before) || !allowedModes.includes(before.mode & 0o777)) throw new Error('REAL_E2_UNSAFE_ARTIFACT')
   const handle = await effects.open(path, constants.O_RDONLY | constants.O_NOFOLLOW)
   try {
     const opened = await handle.stat()
@@ -49,6 +51,14 @@ export const safeRead = async (path, overrides = {}) => {
     return bytes
   } finally { await handle.close() }
 }
+
+export const safeStage1Read = async (path, overrides = {}) => safeReadWith(path, [0o400, 0o444, 0o644], roots(overrides).root, overrides)
+
+export const safeE2Read = async (path, overrides = {}) => safeReadWith(path, [0o400], roots(overrides).e2, overrides)
+
+// E2 is the default for callers in this module family. Stage 1 reads must opt
+// in explicitly so a mutable Stage 1 policy cannot weaken captured evidence.
+export const safeRead = safeE2Read
 
 export const safeJson = async (path, overrides = {}) => {
   try { return JSON.parse(await safeRead(path, overrides)) } catch (error) {
@@ -76,20 +86,20 @@ export const prepareDirectory = async (overrides = {}) => {
   return e2
 }
 
-export const publish = async (path, value, overrides = {}) => {
-  const effects = { writeExclusiveJson, ...overrides }
-  await effects.writeExclusiveJson(path, value)
-  return value
-}
-
 export const publishGroup = async (entries, overrides = {}) => {
   const effects = { lstat: overrides.publicationLstat ?? lstat, unlink: overrides.unlink ?? unlink }
+  const { e2 } = roots(overrides)
+  const publicationRoot = overrides.publicationRoot ?? e2
+  if (!entries.length || entries.some(([path]) => !inside(publicationRoot, path))) throw new Error('REAL_E2_CANONICAL_PATH_REQUIRED')
+  const parentSnapshots = await Promise.all(entries.map(([path]) => snapshotAncestors(publicationRoot, path, effects)))
   const owned = []
   try {
-    for (const [path, value] of entries) {
+    for (let index = 0; index < entries.length; index += 1) {
+      const [path, value] = entries[index]
       await publish(path, value, overrides)
       const stat = await effects.lstat(path)
-      if (!stat.isFile() || stat.isSymbolicLink() || stat.nlink !== 1 || !owner(stat)) throw new Error('REAL_E2_UNSAFE_PUBLICATION')
+      if (!stat.isFile() || stat.isSymbolicLink() || stat.nlink !== 1 || !owner(stat) || (stat.mode & 0o777) !== 0o400) throw new Error('REAL_E2_UNSAFE_PUBLICATION')
+      await unchanged(parentSnapshots[index], effects)
       owned.push([path, stat.dev, stat.ino])
     }
   } catch (error) {
@@ -99,4 +109,10 @@ export const publishGroup = async (entries, overrides = {}) => {
     }))
     throw error
   }
+}
+
+export const publish = async (path, value, overrides = {}) => {
+  const effects = { writeExclusiveJson, ...overrides }
+  await effects.writeExclusiveJson(path, value)
+  return value
 }

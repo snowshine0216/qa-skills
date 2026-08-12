@@ -8,7 +8,8 @@ const options = { sourceManifest: `${root}/gates/stage-1/eyeball/E1/reconciliati
   sourceRecords: `${root}/gates/stage-1/eyeball/E1/source-records`,
   acceptanceOutput: `${root}/gates/stage-2/automated/A2/comment-author-facts.json`,
   inventoryOutput: `${root}/gates/stage-2/automated/A2/full-comment-inventory.json` }
-const publicationStat = () => ({ isFile: () => true, isSymbolicLink: () => false, nlink: 1, uid: process.getuid(), dev: 1, ino: 1 })
+const publicationStat = () => ({ isFile: () => true, isDirectory: () => true, isSymbolicLink: () => false,
+  nlink: 1, uid: process.getuid(), dev: 1, ino: 1, mode: 0o400 })
 
 describe('A2 renderer', () => {
   it('renders exact sealed 33-issue/216-comment body-free evidence without writing in the test', async () => {

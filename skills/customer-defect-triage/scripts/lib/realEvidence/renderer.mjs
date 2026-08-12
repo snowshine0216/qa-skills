@@ -2,9 +2,10 @@ import { canonicalJson } from '../canonical-json.mjs'
 import { collectCommentAuthorFacts } from '../comment-author-facts.mjs'
 import { sha256 } from '../sha256.mjs'
 import { currentCommit, gitJson, gitTree } from './git.mjs'
-import { publishGroup, roots, safeDirectoryList, safeRead } from './io.mjs'
+import { publishGroup, roots, safeDirectoryList, safeStage1Read } from './io.mjs'
 import { validFullCommentInventory } from '../stageTrust/rollout.mjs'
 import { validEvidenceProfile } from '../stageTrust/profiles.mjs'
+import { APPROVED_A2_ANCHOR } from './constants.mjs'
 
 const CUTOFF = '2026-08-10T01:33:05.412Z'
 const PROJECTS = Object.freeze(['BCDA', 'BCED', 'BCFR', 'BCIN', 'BCVE'])
@@ -19,7 +20,7 @@ const validRecord = (record, bytes, row) => {
     record.issueKey === row.issueKey && record.sourceRevision === row.sourceRevision && record.comments.length === row.commentCount && bytes.endsWith('\n')
 }
 const loadSources = async (manifest, directory, overrides) => {
-  const readBound = overrides.safeRead ?? safeRead
+  const readBound = overrides.safeStage1Read ?? overrides.safeRead ?? safeStage1Read
   const listBound = overrides.safeDirectoryList ?? safeDirectoryList
   const rows = [...manifest.records].sort((left, right) => left.issueKey.localeCompare(right.issueKey))
   const names = (await listBound(directory, overrides)).sort()
@@ -52,9 +53,10 @@ const sourceSetSha256 = (sources) => sha256(canonicalJson(sources.map(({ issueKe
   .sort((left, right) => left.issueKey.localeCompare(right.issueKey))))
 const postvalidate = async (acceptance, inventory, commit, tree, input, overrides) => {
   if (!validEvidenceProfile('stage2-a2-tests-and-body-free-facts', canonicalJson(acceptance), commit, tree, 1)) throw new Error('A2_PROTECTED_FACT_PROFILE_MISMATCH')
-  const anchor = { reconciliationSha256: inventory.stage1ReconciliationSha256, sourceSetSha256: sourceSetSha256(inventory.sources),
-    sourceCount: inventory.issueCount, cutoff: CUTOFF }
-  const readStage1Source = async (_root, path) => (overrides.safeRead ?? safeRead)(path, overrides)
+  const anchor = APPROVED_A2_ANCHOR
+  if (inventory.stage1ReconciliationSha256 !== anchor.reconciliationSha256 || sourceSetSha256(inventory.sources) !== anchor.sourceSetSha256 ||
+    inventory.issueCount !== anchor.sourceCount || acceptance.stage1SourceRecordSha256 !== anchor.acceptanceSourceRecordSha256) throw new Error('A2_APPROVED_ANCHOR_MISMATCH')
+  const readStage1Source = async (_root, path) => (overrides.safeStage1Read ?? overrides.safeRead ?? safeStage1Read)(path, overrides)
   const artifactRoot = input.sourceManifest.slice(0, -'/gates/stage-1/eyeball/E1/reconciliation.json'.length)
   const safeRoot = artifactRoot.slice(0, -'/output/customer-defect-triage'.length)
   const valid = await validFullCommentInventory(canonicalJson(inventory), safeRoot, { approvedStage1E1: anchor,
@@ -65,10 +67,10 @@ const postvalidate = async (acceptance, inventory, commit, tree, input, override
 export const renderCommentAuthorFacts = async (input, overrides = {}) => {
   const { root } = roots(overrides)
   if (!same(input, expectedPaths(root))) throw new Error('A2_CANONICAL_PATH_REQUIRED')
-  const readBound = overrides.safeRead ?? safeRead
+  const readBound = overrides.safeStage1Read ?? overrides.safeRead ?? safeStage1Read
   const manifestBytes = await readBound(input.sourceManifest, overrides)
   const manifest = JSON.parse(manifestBytes)
-  if (manifest.issueCount !== 33 || manifest.records?.length !== 33 || manifest.mismatchCount !== 0 ||
+  if (sha256(manifestBytes) !== APPROVED_A2_ANCHOR.reconciliationSha256 || manifest.issueCount !== 33 || manifest.records?.length !== 33 || manifest.mismatchCount !== 0 ||
     !same([...manifest.projects].sort(), [...PROJECTS].sort())) throw new Error('A2_RECONCILIATION_MISMATCH')
   const sources = await loadSources(manifest, input.sourceRecords, overrides)
   const commit = await currentCommit(overrides)
@@ -83,6 +85,6 @@ export const renderCommentAuthorFacts = async (input, overrides = {}) => {
   const inventory = inventoryDocument(sources, facts, manifestBytes, manifest, commit, tree)
   if (/body|displayName|email/i.test(JSON.stringify({ acceptance, inventory }))) throw new Error('A2_BODY_FREE_VIOLATION')
   await postvalidate(acceptance, inventory, commit, tree, input, overrides)
-  await publishGroup([[input.acceptanceOutput, acceptance], [input.inventoryOutput, inventory]], overrides)
+  await publishGroup([[input.acceptanceOutput, acceptance], [input.inventoryOutput, inventory]], { ...overrides, publicationRoot: root })
   return { acceptance, inventory }
 }
