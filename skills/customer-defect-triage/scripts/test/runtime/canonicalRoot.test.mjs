@@ -2,6 +2,11 @@ import { describe, expect, it, vi } from 'vitest'
 import { runCli, runtimeFor } from '../../cli.mjs'
 import { CANONICAL_REPOSITORY_ROOT, CUSTOMER_DEFECT_TRIAGE_OUTPUT_ROOT } from '../../lib/runtime/canonicalRoot.mjs'
 import { CANONICAL_ROOT } from '../../lib/realEvidence/constants.mjs'
+import { createProductionRealEvidenceAdapters } from '../../lib/realEvidence/adapters/index.mjs'
+
+vi.mock('../../lib/realEvidence/adapters/index.mjs', () => ({
+  createProductionRealEvidenceAdapters: vi.fn(() => ({ loadDurableRecord: vi.fn() })),
+}))
 
 describe('customer-defect-triage canonical root', () => {
   it('uses the primary checkout for every default output boundary', () => {
@@ -13,6 +18,12 @@ describe('customer-defect-triage canonical root', () => {
 
   it('retains explicit fixture injection without a legacy fallback', () => {
     expect(runtimeFor({ home: () => '/fixture' }).home()).toBe('/fixture')
+  })
+
+  it('builds the default durable loader with the active v4 attempt version', async () => {
+    vi.clearAllMocks()
+    await runtimeFor({ canonicalRoot: '/canonical' }).loadDurableRecord({ stream: 'trace', manifest: { attemptId: 'attempt-aaaaaaaaaaaaaaaa' } })
+    expect(createProductionRealEvidenceAdapters).toHaveBeenCalledWith({ canonicalRoot: '/canonical', attemptVersion: 'v4' })
   })
 
   it('keeps authenticated outer adapters available to every real E2 command', async () => {

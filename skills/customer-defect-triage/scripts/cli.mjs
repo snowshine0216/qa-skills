@@ -139,7 +139,8 @@ const validatePromotionLazy = async (...args) => {
 
 const realEvidenceAdaptersLazy = async (deps) => {
   const { createProductionRealEvidenceAdapters } = await import('./lib/realEvidence/adapters/index.mjs')
-  return createProductionRealEvidenceAdapters({ canonicalRoot: deps.canonicalRoot, ...deps.outerDispatchAuthorityOptions })
+  return createProductionRealEvidenceAdapters({ canonicalRoot: deps.canonicalRoot, ...deps.outerDispatchAuthorityOptions,
+    ...(deps.attemptVersion ? { attemptVersion: deps.attemptVersion } : {}) })
 }
 
 const loadDurableRecordLazy = async (options, deps) => (await realEvidenceAdaptersLazy(deps)).loadDurableRecord(options)
