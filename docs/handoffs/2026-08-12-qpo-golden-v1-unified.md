@@ -9,19 +9,18 @@ the minimum changes needed for ticket-agnostic configured capture.
 
 ## Stage status
 
-- Plan: `docs/superpowers/plans/2026-08-11-qpo-golden-v1-unified-lane.md`
-- Just closed: **Stage 2 — Unified capture, projection, and committed corpus**
-  (PR [#701](https://github.com/xuyin_mstr/qa-skills/pull/701), squashed
-  into `codex/qpo-golden-v1-unified` as `519b574d`)
-- Current: **Stage 3 — Additional canary attempt** — frozen-design remediation
-  succeeded, but the canary later exhausted the Phase 5a five-round ceiling;
-  canary rejected and stage not closed.
-  - Milestone: "One unscored `BCVE-6124 / unified / trial 1 / attempt 1`
-    canary reaches `QPO_TRIAL_COMPLETE`, passes exact/scoped terminal verification,
-    and proves the unchanged public CLI/relay loop before any measured attempt."
-- Remaining after remediation and a passing canary: Stage 4 — Nine measured
-  trials and final report.
-- Integration branch: `codex/qpo-golden-v1-unified` (worktree kept at
+- Plan: `docs/superpowers/plans/2026-08-12-qpo-forward-only-review-convergence.md`
+- Just closed: **Stage 1 — Typed forward-only review transitions and legacy
+  migration** (PR [#702](https://github.com/xuyin_mstr/qa-skills/pull/702),
+  squashed into `codex/qpo-golden-v1-unified-s3` as `9a364fc8`)
+- Next: **Stage 2 — Ownership-aware convergence and reduced rework**
+  - Milestone: "Phase 5a cannot accept until Phase 5b’s foundational prerequisites
+    are certified, Phase 5b resolves all ordinary checkpoint findings within Phase
+    5b, and draft-only validator failures reuse valid reviewer analysis instead of
+    restarting the whole review round."
+- Remaining after that: Stage 3 — Read-only plan-quality trial adapter for error
+  analysis; Stage 4 — Resume the same canary and stop at `CANARY-ACCEPTANCE`.
+- Integration branch: `codex/qpo-golden-v1-unified-s3` (worktree kept at
   `/Users/xuyin/.codex/worktrees/cb9c/qa-skills`)
 
 ## Branch + PR
@@ -29,7 +28,9 @@ the minimum changes needed for ticket-agnostic configured capture.
 - Branch: `codex/qpo-golden-v1-unified-s3`
 - Stage 1 PR: [#700](https://github.com/xuyin_mstr/qa-skills/pull/700) — merged.
 - Stage 2 PR: [#701](https://github.com/xuyin_mstr/qa-skills/pull/701) — merged.
-- No Stage 3 PR or integration-to-`main` PR exists; Stages 3–4 remain gated.
+- Forward-only remediation Stage 1 PR:
+  [#702](https://github.com/xuyin_mstr/qa-skills/pull/702) — merged.
+- No remediation Stage 2–4 PR or integration-to-`main` PR exists.
 
 ## Environment & paths
 
@@ -109,20 +110,30 @@ the minimum changes needed for ticket-agnostic configured capture.
 - [x] Re-ran input-only verification (`INPUTS_VALID`), scoped terminal
   verification (failed closed), and scoped reporting (no reportable evaluation
   receipts). Exact-only and semantic evaluation remain unopened.
+- [x] Remediation Stage 1 replaced free-text/backward review routing with typed
+  accept/self-loop/halt transitions and documented five reviewer rounds per
+  Phase 5a/5b.
+- [x] Added a one-time, immutable, digest-bound migration receipt for the exact
+  paused legacy shape. The accepted Phase 5a round-5 boundary replays validation
+  without consuming round 6, then only Phase 5b can dispatch again.
+- [x] Fixed the landing-review P0: lifecycle migration integrity failures now
+  propagate through `run.sh` before cost tracking or phase dispatch.
+- [x] Stage 1 automated evidence passed after the fix: A1 28/28, A2 60/60,
+  A3 exit 0, A4 52/52; lifecycle/timeout/verifier gate 13/13; pre-push core
+  gate 2,489/2,489.
+- [x] Human-confirmed E1 review contract and E2 legacy migration audit under
+  `output/stage-done/qpo-golden-v1-unified-s3-r1/`.
+- [x] Adversarial re-review returned `CLEAN`; PR #702 merged as `9a364fc8`.
 
 ## Remaining (ordered)
 
-- [ ] Human-review the updated canary dossier and confirm
-  `CANARY-ACCEPTANCE: REJECT`; Stage 4 remains blocked.
-- [x] Complete the approved bounded frozen-design decision projection without
-  patching immutable attempt bytes or changing live QPO URL behavior.
-- [x] Resume the same paused attempt under the documented recovery contract;
-  do not create attempt 2 as a canary substitute.
-- [ ] Decide whether remediation of the Phase 5a/5b review-round ceiling is in
-  scope. This is separate from the completed frozen-design projection fix.
-- [ ] Re-run Stage 3 A1–A3 only after the canary reaches terminal completion.
-- [ ] Only after a positive canary acceptance, run Stage 4's nine measured
-  trials and issue the final digest-bound report.
+- [ ] Implement remediation Stage 2 on
+  `codex/qpo-golden-v1-unified-s3-r2` and stop for its A/E gates.
+- [ ] Implement remediation Stage 3 read-only dashboard adapter.
+- [ ] In remediation Stage 4, resume only the same paused canary attempt and
+  stop again for a fresh `CANARY-ACCEPTANCE` decision.
+- [ ] Only after positive canary acceptance, return to the original campaign
+  plan for nine measured trials and the final digest-bound report.
 
 ## Deviations
 
@@ -156,14 +167,21 @@ the minimum changes needed for ticket-agnostic configured capture.
   passed only on round 5, while Phase 5b requested `return phase5a`. Public QPO
   rejected that return with `Phase phase5a exceeded max attempts (5)`. This was
   not widened into an unapproved retry-limit or recovery change.
+- The internal remediation stage did not bump the repository's four-part
+  `VERSION` or update `CHANGELOG.md`; PR #702 targets an integration branch,
+  not a release branch.
+- The final `npm test` run had 20,000 passing Vitest tests and 30 failures in
+  five unchanged baseline/load suites. Isolation, Bash 164/164, cleanup 13/13,
+  all Stage 1 gates, and the 2,489-test pre-push core gate passed. The PR records
+  the exact unrelated failure families.
+- Pre-landing review left two P1 follow-ups in `TODOS.md`: disposition-section
+  parsing for legacy evidence and propagation of migration errors from trace
+  attempt resolution. Adversarial review also noted concurrent migration-event
+  deduplication and canonical receipt-path confinement for later hardening.
 
 ## Awaiting human confirmation
 
-- Review
-  `skills/qa-plan-orchestrator/benchmarks/plan-quality/campaigns/golden-backtest-v1/review/canary-acceptance.md`
-  and confirm or reject its `CANARY-ACCEPTANCE: REJECT` recommendation.
-- A new scope decision is required before changing Phase 5a/5b round limits or
-  recovery behavior. The backtest-only frozen-design projection is complete.
+- none
 
 ## Gotchas & landmines
 
@@ -175,8 +193,8 @@ the minimum changes needed for ticket-agnostic configured capture.
   from `INPUT-LOCK-APPROVAL`.
 - Attempt 1 now exists and is durably `qpo_paused`. The design-projection gap is
   fixed, but Phase 5a has exhausted its five-round ceiling. Do not run another
-  resume until the review-loop scope is decided; a new non-manifest halt also
-  requires a canonical operator-decision receipt.
+  resume until remediation Stages 2 and 3 are implemented and verified; Stage 4
+  owns the exact resume and must stop again at `CANARY-ACCEPTANCE`.
 - Do not run exact-only evaluation while QPO lacks a terminal receipt; the
   answer-key firewall remains unopened.
 - Jira `as_of` is the sole cutoff authority. GitHub is bounded by Jira's
@@ -193,9 +211,9 @@ the minimum changes needed for ticket-agnostic configured capture.
 
 ## Next command to run
 
-Do not run another campaign command until the updated canary rejection and
-review-loop remediation scope are decided:
+Start remediation Stage 2 from the kept integration worktree; do not run a
+campaign command:
 
 ```bash
-# CANARY-ACCEPTANCE decision required; do not resume or start measured attempts.
+git switch -c codex/qpo-golden-v1-unified-s3-r2
 ```
