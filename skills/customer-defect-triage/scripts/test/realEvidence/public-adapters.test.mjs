@@ -106,7 +106,9 @@ describe('production real-E2 public adapters', () => {
     await resumeRealEvidence({ manifest: `${e2}/manifest.json`, dispatchReceipt: `${e2}/dispatch-receipt.json`, result: `${e2}/validated-result.json`, outputDir: e2 }, effects)
     await expect(verifyRealEvidence({ evidenceDir: e2, expectedCommit: item.authority.candidateCommit, output: `${e2}/verification.json` }, effects)).resolves.toMatchObject({ status: 'green' })
   })
+})
 
+describe('production real-E2 public adapters', () => {
   it('passes the amendment authority relocation boundary before reading one exact durable stream set', async () => {
     const fixture = await relocatedArtifactTree(), canonicalRoot = realpathSync(fixture.root)
     const item = manifest(), receipt = dispatch(item), response = result(item, receipt)

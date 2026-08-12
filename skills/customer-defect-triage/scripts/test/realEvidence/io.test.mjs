@@ -30,7 +30,9 @@ describe('safe real evidence reads', () => {
     await chmod(`${e2}/artifact.json`, 0o400)
     await expect(safeE2Read(`${e2}/artifact.json`, { canonicalRoot: dir })).resolves.toBe('{}\n')
   })
+})
 
+describe('safe real evidence reads', () => {
   it('rejects a same-inode content rewrite whose restored identity differs only by descriptor ctime', async () => {
     const dir = root(), path = `${dir}/durable.json`
     await writeFile(path, '{}\n', { mode: 0o400 })
@@ -68,7 +70,9 @@ describe('safe real evidence reads', () => {
     await expect(access(leaf)).rejects.toThrow()
     await expect(access(`${e2}.held/artifact.json`)).rejects.toThrow()
   })
+})
 
+describe('safe real evidence reads', () => {
   it('rejects a canonical-root rename and cleans the leaf through the held root', async () => {
     const dir = root(); const e2 = await prepareDirectory({ canonicalRoot: dir }); const leaf = `${e2}/artifact.json`
     await expect(publish(leaf, { value: 4 }, { canonicalRoot: dir, testFault: 'root_swap' })).rejects.toThrow('REAL_E2_PATH_RACE')

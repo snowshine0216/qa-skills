@@ -63,7 +63,9 @@ describe('customer-defect-triage CLI', () => {
     expect(result.stdout).toContain('Running skill: customer-defect-triage')
     expect(result.stdout).toContain('Usage: customer-defect-triage')
   })
+})
 
+describe('customer-defect-triage CLI', () => {
   it('parses the explicit evidence and approver for gate writing', async () => {
     const writeGate = vi.fn(async () => ({ path: '/safe/gate-result.json' }))
 
@@ -98,7 +100,9 @@ describe('customer-defect-triage CLI', () => {
     expect(handler).toHaveBeenCalledWith(['--vitest-json', '/safe/vitest.json'])
     expect(result).toEqual({ exitCode: 0, stdout: 'verified --vitest-json,/safe/vitest.json\n', stderr: '' })
   })
+})
 
+describe('customer-defect-triage CLI', () => {
   it('runs documented Stage 2 public capture commands only at canonical attempt-v2 paths', async () => {
     const calls = []
     const runtime = { canonicalRoot: '/canonical/output/customer-defect-triage', currentCommit: () => 'a'.repeat(40),
@@ -133,7 +137,9 @@ describe('customer-defect-triage CLI', () => {
     expect(result.exitCode).toBe(3)
     expect(result.stdout).toContain('NEEDS_CONTEXT')
   })
+})
 
+describe('customer-defect-triage CLI', () => {
   it('runs approval verification as a fail-closed A5 command', async () => {
     const verifySourceApprovals = vi.fn(async () => ({ approved: true, reportPath: '/safe/A5.txt' }))
     const result = await runCli([
@@ -157,7 +163,9 @@ describe('customer-defect-triage CLI', () => {
     expect(verifySourcePolicyContract).toHaveBeenCalledWith({ vitestJsonPath: '/safe/vitest.json', outputDir: '/safe' })
     expect(result).toEqual({ exitCode: 0, stdout: 'A1: /safe/A1.txt\n', stderr: '' })
   })
+})
 
+describe('customer-defect-triage CLI', () => {
   it('ingests a synthetic Jira fixture through the sanitizing store boundary', () => {
     const outputDir = mkdtempSync(resolve(tmpdir(), 'customer-defect-source-'))
 

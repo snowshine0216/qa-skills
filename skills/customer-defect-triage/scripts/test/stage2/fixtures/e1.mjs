@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { observationBindingSha256 } from "../../../lib/stage2/observation-binding.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 export const goldenFixture = resolve(here, "../../fixtures/golden-adjudications.json");
@@ -16,12 +17,25 @@ export const representativeFacts = (commit, tree) => ({ schemaVersion: "customer
     issueKey: "BCDA-10700", commentId: `comment-${index + 1}`, authorKind: authorKind(index), sourceKind: "jira_comment", commentCreatedAt })) });
 export const goldenObservationCount = async () => JSON.parse(await readFile(goldenFixture, "utf8"))
   .flatMap(({ observations }) => observations).length;
-const evidenceIds = "10880-human 10880-gamma 10891-human 10891-gamma 5851-mcg 5851-vra 5851-request 10742-earlier 10742-later 10700-description 10877-description".split(" ");
-const issueKeys = "BCDA-10880 BCDA-10880 BCDA-10891 BCDA-10891 BCFR-5851 BCFR-5851 BCFR-5851 BCDA-10742 BCDA-10742 BCDA-10700 BCDA-10877".split(" ");
+const observations = [
+  ["BCDA-10700", "10700-description", "human", "jira_description", "00:00", "customer", "confirmed", 0.9],
+  ["BCDA-10742", "10742-earlier", "human", "jira_comment", "00:00", "in-house", "not_reproduced", 0.9],
+  ["BCDA-10877", "10877-description", "human", "jira_description", "00:00", "customer", "confirmed", 0.9],
+  ["BCDA-10880", "10880-human", "human", "jira_comment", "00:00", "customer", "confirmed", 0.9],
+  ["BCDA-10891", "10891-human", "human", "jira_comment", "00:00", "customer", "confirmed", 0.9],
+  ["BCFR-5851", "5851-mcg", "human", "jira_comment", "00:00", "MCG", "confirmed", 0.9],
+  ["BCDA-10742", "10742-later", "human", "jira_comment", "00:01", "in-house", "confirmed", 0.9],
+  ["BCDA-10880", "10880-gamma", "automation", "jira_comment", "00:01", "Gamma", "root_cause_identified", 0.8],
+  ["BCDA-10891", "10891-gamma", "automation", "jira_comment", "00:01", "Gamma", "environment_blocked", 0.8],
+  ["BCFR-5851", "5851-vra", "human", "jira_comment", "00:01", "vRA", "not_reproduced", 0.9],
+  ["BCFR-5851", "5851-request", "human", "jira_comment", "00:02", "MCG", "information_requested", 0.8]
+].map(([issueKey, evidenceId, authorKind, sourceKind, time, environment, outcome, confidence]) => ({ issueKey, evidenceId, authorKind,
+  sourceKind, createdAt: `2026-08-10T${time}:00.000Z`, environment, outcome, confidence }));
 const reviewHeader = (title, commit, tree) => `# ${title}\nschemaVersion: customer-defect-triage/stage-2-eyeball-review/v2\ncandidateCommit: ${commit}\ncandidateTree: ${tree}\nstatus: green\n`;
-const chronologyRows = () => evidenceIds.map((evidenceId, index) => `- issueKey: ${issueKeys[index]}\n  - createdAt: 2026-08-10T00:${String(index).padStart(2, "0")}:00.000Z\n    evidenceId: ${evidenceId}\n    authorKind: ${index === 1 || index === 3 ? "automation" : "human"}\n    sourceKind: ${index > 8 ? "jira_description" : "jira_comment"}\n    environment: customer\n    outcome: confirmed\n    confidence: 0.9`).join("\n");
+const chronologyRows = () => observations.map(({ issueKey, evidenceId, authorKind, sourceKind, createdAt, environment, outcome, confidence }) =>
+  `- issueKey: ${issueKey}\n  - createdAt: ${createdAt}\n    evidenceId: ${evidenceId}\n    authorKind: ${authorKind}\n    sourceKind: ${sourceKind}\n    environment: ${environment}\n    outcome: ${outcome}\n    confidence: ${confidence}`).join("\n");
 const provenanceRows = (commit, tree) => representativeFacts(commit, tree).facts.map(({ commentId, authorKind, sourceKind, commentCreatedAt }) =>
   `- commentId: ${commentId}\n  authorKind: ${authorKind}\n  sourceKind: ${sourceKind}\n  createdAt: ${commentCreatedAt}`).join("\n");
 export const e1EvidenceBytes = (commit, tree, index) => index === 0
-  ? `${reviewHeader("Stage 2 Chronological Evidence", commit, tree)}issueCount: 6\nchronologicalObservationCount: 11\nexpectedHumanObservationCount: 9\npreservedHumanObservationCount: 9\nlostHumanObservationCount: 0\nobservations:\n${chronologyRows()}\n`
+  ? `${reviewHeader("Stage 2 Chronological Evidence", commit, tree)}issueCount: 6\nchronologicalObservationCount: 11\nobservationBindingSha256: ${observationBindingSha256(observations)}\nexpectedHumanObservationCount: 9\npreservedHumanObservationCount: 9\nlostHumanObservationCount: 0\nobservations:\n${chronologyRows()}\n`
   : `${reviewHeader("Comment Author Provenance", commit, tree)}acceptedFactCount: 16\nacceptedFacts:\n${provenanceRows(commit, tree)}\n`;

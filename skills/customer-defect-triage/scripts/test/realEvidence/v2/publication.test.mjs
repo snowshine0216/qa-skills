@@ -53,7 +53,9 @@ describe('v2 staged publication', () => {
       expect(validJoin(join, stream, prepared, response, rate.value)).toBe(false)
     }
   })
+})
 
+describe('v2 staged publication', () => {
   it('permits only body-free identifiers in result references', () => {
     const prepared = manifest(), receipt = dispatch(prepared), response = result(prepared, receipt)
     const changed = (values) => ({ ...response, ...values, resultHash: sha256(canonicalJson({ terminalDisposition: values.terminalDisposition ?? response.terminalDisposition,
