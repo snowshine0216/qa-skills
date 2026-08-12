@@ -2,7 +2,7 @@ import { canonicalJson } from '../canonical-json.mjs'
 import { collectCommentAuthorFacts } from '../comment-author-facts.mjs'
 import { sha256 } from '../sha256.mjs'
 import { currentCommit, gitBlob, gitJson, gitText, gitTree } from './git.mjs'
-import { publishGroup, roots, safeDirectoryList, safeStage1Read } from './io.mjs'
+import { preparePublicationDirectory, publishGroup, roots, safeDirectoryList, safeStage1Read } from './io.mjs'
 import { validFullCommentInventory } from '../stageTrust/rollout.mjs'
 import { validEvidenceProfile } from '../stageTrust/profiles.mjs'
 import { APPROVED_A2_ANCHOR } from './constants.mjs'
@@ -72,7 +72,8 @@ export const renderCommentAuthorFacts = async (input, overrides = {}) => {
   const attemptVersion = input.attemptVersion ?? overrides.attemptVersion ?? 'v2'
   if (!['v2', 'v3'].includes(attemptVersion)) throw new Error('A2_CANONICAL_PATH_REQUIRED')
   const paths = expectedPaths(root, attemptVersion)
-  if (!same({ ...input, evidenceOutput: paths.evidenceOutput }, paths)) throw new Error('A2_CANONICAL_PATH_REQUIRED')
+  const { attemptVersion: _attemptVersion, ...pathInput } = input
+  if (!same({ ...pathInput, evidenceOutput: paths.evidenceOutput }, paths)) throw new Error('A2_CANONICAL_PATH_REQUIRED')
   const readBound = overrides.safeStage1Read ?? overrides.safeRead ?? safeStage1Read
   const manifestBytes = await readBound(input.sourceManifest, overrides)
   const manifest = JSON.parse(manifestBytes)
@@ -96,6 +97,7 @@ export const renderCommentAuthorFacts = async (input, overrides = {}) => {
     cutoff: CUTOFF, candidateCommit: commit, candidateTree: tree, authorPolicyGitBlob, a2Facts: acceptance, a2Inventory: inventory })
   if (/body|displayName|email/i.test(JSON.stringify({ acceptance, inventory }))) throw new Error('A2_BODY_FREE_VIOLATION')
   await postvalidate(acceptance, inventory, commit, tree, input, overrides)
+  await preparePublicationDirectory(paths.acceptanceOutput.slice(0, -'/comment-author-facts.json'.length), overrides)
   await publishGroup([[input.acceptanceOutput, acceptance], [input.inventoryOutput, inventory], [paths.evidenceOutput, evidence]], { ...overrides, publicationRoot: root })
   return { acceptance, inventory, evidence }
 }

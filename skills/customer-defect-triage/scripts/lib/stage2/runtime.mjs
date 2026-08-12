@@ -23,7 +23,7 @@ const realHandler = (kind, runtime) => async (args) => {
       import('../realEvidence/options.mjs'), import('../realEvidence/lifecycle.mjs'), import('../realEvidence/verification.mjs'),
     ])
     const options = parseRealCommand(kind, args)
-    const loaded = await (runtime.amendmentDescriptor?.() ?? import('.../../stage-trust.mjs').then(({ stage2AmendmentAuthority }) => stage2AmendmentAuthority()).catch(() => null))
+    const loaded = await (runtime.amendmentDescriptor?.() ?? import('../../stage-trust.mjs').then(({ stage2AmendmentAuthority }) => stage2AmendmentAuthority()))
     if (!loaded) throw new Error('REAL_E2_AMENDMENT_AUTHORITY_REQUIRED')
     const amendmentDescriptor = { schemaVersion: loaded.schemaVersion, authority: loaded.authority }
     const effects = { canonicalRoot: runtime.canonicalRoot, publisher: runtime.publisher, currentCommit: runtime.currentCommit, amendmentDescriptor: async () => amendmentDescriptor, attemptVersion: "v3",

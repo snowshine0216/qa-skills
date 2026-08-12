@@ -18,7 +18,8 @@ export const STAGE2_POST_MIGRATION_FILES = Object.freeze([
   "gate-result.json", ...TRANSITION_FILES.map((name) => `trust-transition/${name}`), ...["baseline.json", "successor.json", "contract.json", "verification.json", "approval.json", "seal.json"].map((name) => `trust-amendment/${name}`), ...CAPSULE_FILES.map((name) => `gate-capsule/${name}`),
   ...["baseline.json", "successor.json", "contract.json", "verification.json", "approval.json", "seal.json"].map((name) => `trust-amendments/v2/${name}`),
   ...["baseline.json", "successor.json", "contract.json", "verification.json", "approval.json", "seal.json"].map((name) => `trust-amendments/v3/${name}`),
-  ...Object.values(STAGE_2_CONTRACT.evidence).flatMap(({ paths }) => paths.filter((path) => !path.startsWith("@repository/"))),
+  ...Object.entries(STAGE_2_CONTRACT.evidence).filter(([id]) => id !== "E2")
+    .flatMap(([, { paths }]) => paths.filter((path) => !path.startsWith("@repository/"))),
   ...Object.values(STAGE_2_CONTRACT_V2.evidence).flatMap(({ paths }) => paths.filter((path) => !path.startsWith("@repository/"))),
   ...REAL_ARTIFACT_NAMES.map((name) => `real/E2/${name}`),
   ...REAL_ARTIFACT_NAMES.map((name) => `attempts/v3/real/E2/${name}`),

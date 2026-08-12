@@ -1,6 +1,6 @@
 import { isAbsolute } from 'node:path'
-import { canonicalJson } from './canonical-json.mjs'
-import { sha256 } from './sha256.mjs'
+import { canonicalJson } from '../canonical-json.mjs'
+import { sha256 } from '../sha256.mjs'
 
 export const OBSERVATION_RESULT_SCHEMA_ID = 'customer-defect-triage/observation-result/v1'
 export const OBSERVATION_SANITIZER_VERSION = 'customer-defect-triage/observation-sanitizer/v1'

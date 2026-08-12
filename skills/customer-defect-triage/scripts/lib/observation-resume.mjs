@@ -1,7 +1,7 @@
 import { isAbsolute } from 'node:path'
 import { buildAttemptEvidence } from './attempt-evidence.mjs'
 import { canonicalJson } from './canonical-json.mjs'
-import { deepFreeze, hasExactKeys } from './observation-schema.mjs'
+import { deepFreeze, hasExactKeys } from './observation/schema.mjs'
 import { sha256 } from './sha256.mjs'
 
 export const OBSERVATION_RESUME_STATE_SCHEMA_ID = 'customer-defect-triage/observation-resume-state/v1'

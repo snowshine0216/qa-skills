@@ -30,7 +30,8 @@ const unchanged = async (before, effects) => {
 }
 
 export const roots = (overrides = {}) => {
-  const root = overrides.canonicalRoot ?? CANONICAL_ROOT
+  const fixtureRoot = process.env.NODE_ENV === 'test' ? process.env.CUSTOMER_DEFECT_TRIAGE_TEST_CANONICAL_ROOT : undefined
+  const root = overrides.canonicalRoot ?? fixtureRoot ?? CANONICAL_ROOT
   return { root, e2: resolve(root, e2Relative(overrides.attemptVersion ?? 'v2')) }
 }
 
@@ -84,6 +85,13 @@ export const prepareDirectory = async (overrides = {}) => {
   const { root, e2 } = roots(overrides)
   await runPublisher({ action: 'prepare', root, parts: relative(root, e2).split(sep).filter(Boolean) }, overrides)
   return e2
+}
+
+export const preparePublicationDirectory = async (directory, overrides = {}) => {
+  const { root } = roots(overrides)
+  if (!inside(root, directory)) throw new Error('REAL_E2_CANONICAL_PATH_REQUIRED')
+  await runPublisher({ action: 'prepare', root, parts: relative(root, directory).split(sep).filter(Boolean) }, overrides)
+  return directory
 }
 
 const publicationPayload = (entries, publicationRoot, overrides) => {

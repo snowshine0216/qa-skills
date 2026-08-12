@@ -1,7 +1,7 @@
 import { buildAttemptEvidence } from './attempt-evidence.mjs'
 import { canonicalJson } from './canonical-json.mjs'
 import { validateCompletedObservationResume } from './observation-resume.mjs'
-import { deepFreeze, hasExactKeys } from './observation-schema.mjs'
+import { deepFreeze, hasExactKeys } from './observation/schema.mjs'
 import { sha256 } from './sha256.mjs'
 import { deriveIssueFingerprint, validateSourceRevision } from './source-revision.mjs'
 import { deriveTriage } from './triage-reducer.mjs'

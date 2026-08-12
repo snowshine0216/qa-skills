@@ -1,4 +1,4 @@
-import { deepFreeze, hasExactKeys } from './observation-schema.mjs'
+import { deepFreeze, hasExactKeys } from './observation/schema.mjs'
 
 export const OBSERVATION_RATE_CARD_SCHEMA_ID = 'customer-defect-triage/observation-rate-card/v1'
 

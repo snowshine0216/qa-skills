@@ -1,7 +1,7 @@
 import { canonicalJson } from './canonical-json.mjs'
 import { sha256 } from './sha256.mjs'
 import { OBSERVATION_PROMPT_ID, OBSERVATION_PROMPT_TEMPLATE, OBSERVATION_SANITIZER_VERSION } from './observation-prompt.mjs'
-import { OBSERVATION_RESULT_SCHEMA_HASH, OBSERVATION_RESULT_SCHEMA_ID, deepFreeze, hasExactKeys } from './observation-schema.mjs'
+import { OBSERVATION_RESULT_SCHEMA_HASH, OBSERVATION_RESULT_SCHEMA_ID, deepFreeze, hasExactKeys } from './observation/schema.mjs'
 
 export const MAX_PROMPT_TOKENS = 12000
 export const MAX_RESPONSE_TOKENS = 2000

@@ -1,4 +1,4 @@
-import { deepFreeze } from './observation-schema.mjs'
+import { deepFreeze } from './observation/schema.mjs'
 import { normalizeCommentObservations } from './comment-observations.mjs'
 
 const REPRODUCTION_OUTCOMES = Object.freeze(['confirmed', 'not_reproduced'])

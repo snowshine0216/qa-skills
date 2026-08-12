@@ -1,5 +1,5 @@
 import { canonicalJson } from './canonical-json.mjs'
-import { OBSERVATION_AUTHOR_KINDS, OBSERVATION_SANITIZER_VERSION, OBSERVATION_SOURCE_KINDS, containsForbiddenObservationText, deepFreeze, hasExactKeys, isValidCreatedAt } from './observation-schema.mjs'
+import { OBSERVATION_AUTHOR_KINDS, OBSERVATION_SANITIZER_VERSION, OBSERVATION_SOURCE_KINDS, containsForbiddenObservationText, deepFreeze, hasExactKeys, isValidCreatedAt } from './observation/schema.mjs'
 import { sha256 } from './sha256.mjs'
 
 export const OBSERVATION_PROMPT_ID = 'customer-defect-triage/observation-prompt/v1'

@@ -1,4 +1,4 @@
-import { deepFreeze, hasExactKeys } from '../../observation-schema.mjs'
+import { deepFreeze, hasExactKeys } from '../../observation/schema.mjs'
 
 export const RATE_AUTHORITY_SCHEMA = 'customer-defect-triage/real-e2-rate-authority/v2'
 

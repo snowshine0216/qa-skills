@@ -1,7 +1,7 @@
 import { canonicalJson } from './canonical-json.mjs'
 import { isAbsolute } from 'node:path'
 import { validateObservationSpawnManifest } from './observation-spawn.mjs'
-import { OBSERVATION_TERMINAL_DISPOSITIONS, deepFreeze, hasExactKeys, validateObservationBatch } from './observation-schema.mjs'
+import { OBSERVATION_TERMINAL_DISPOSITIONS, deepFreeze, hasExactKeys, validateObservationBatch } from './observation/schema.mjs'
 import { evaluateRateCard } from './rate-card.mjs'
 import { sha256 } from './sha256.mjs'
 import { validateVersionBundle } from './version-bundle.mjs'

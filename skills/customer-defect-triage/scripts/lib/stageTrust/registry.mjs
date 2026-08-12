@@ -14,7 +14,7 @@ export const STAGE_TRUST_TEST_FILES = Object.freeze({
   "stage2-a1-tests": words("skills/customer-defect-triage/scripts/test/stage-promotion-seal.test.mjs skills/customer-defect-triage/scripts/test/stageTrust/trust.test.mjs "
     + "skills/customer-defect-triage/scripts/test/stageTrust/gateCapsule.test.mjs"),
   "stage2-a2-tests": words("skills/customer-defect-triage/scripts/test/author-kind.test.mjs skills/customer-defect-triage/scripts/test/comment-author-facts.test.mjs"),
-  "stage2-a3-tests": words("skills/customer-defect-triage/scripts/test/observation-spawn.test.mjs skills/customer-defect-triage/scripts/test/observation/observation-schema.test.mjs skills/customer-defect-triage/scripts/test/observation-resume.test.mjs skills/customer-defect-triage/scripts/test/triage-reducer.test.mjs"),
+  "stage2-a3-tests": words("skills/customer-defect-triage/scripts/test/observation-spawn.test.mjs skills/customer-defect-triage/scripts/test/observation/schema-validation.test.mjs skills/customer-defect-triage/scripts/test/observation-resume.test.mjs skills/customer-defect-triage/scripts/test/triage-reducer.test.mjs"),
   "stage3-lifecycle-tests": words("lifecycle-generation.test.mjs meaningful-progress.test.mjs"),
   "stage3-summary-tests": ["triage-summaries.test.mjs"],
   "stage3-recent-tests": ["recent-assignment.test.mjs"],

@@ -110,9 +110,7 @@ export const STAGE_CONTRACTS = Object.freeze(Object.fromEntries([STAGE_2_CONTRAC
   STAGE_5_CONTRACT, STAGE_6_CONTRACT, STAGE_7_CONTRACT].map((value) => [value.stage, value])));
 export const stageContract = (stage) => STAGE_CONTRACTS[stage] ?? null;
 export const gateRoot = (root) => `${root}/output/customer-defect-triage/gates`;
-export const TRANSITION_FILES = Object.freeze([
-  "predecessor.json", "successor.json", "contract.json", "verification.json", "approval.json", "seal.json",
-]);
+export const TRANSITION_FILES = Object.freeze(["predecessor.json", "successor.json", "contract.json", "verification.json", "approval.json", "seal.json"]);
 export const CAPSULE_FILES = Object.freeze(["contract.json", "verification.json", "approval.json", "seal.json"]);
 const successorPath = (path) => `skills/customer-defect-triage/scripts/${path}`;
 const SUCCESSOR_MODULES = [
@@ -121,12 +119,9 @@ const SUCCESSOR_MODULES = [
   "lib/stageTrust/profiles.mjs", "lib/stageTrust/publisher.py", "lib/stageTrust/registry.mjs", "lib/stageTrust/rollout.mjs", "lib/stageTrust/stage4.mjs",
   "lib/stageTrust/stage6.mjs", "lib/stageTrust/stage7.mjs", "lib/stageTrust/transition.mjs",
 ];
-const SUCCESSOR_TESTS = [
-  "test/stageTrust/gateCapsule.test.mjs", "test/stageTrust/trust.test.mjs", "test/stageTrust/gitFixtures.mjs",
-  "test/stageTrust/evidenceFixtures.mjs", "test/stageTrust/capsuleFixtures.mjs", "test/stageTrust/transition.test.mjs",
-  "test/stageTrust/entry.test.mjs", "test/stageTrust/profiles.test.mjs", "test/stageTrust/profileFixtures.mjs",
-  "test/stageTrust/authority.test.mjs", "test/stageTrust/publisher.test.mjs", "test/stageTrust/rolloutFixtures.mjs",
-];
+const SUCCESSOR_TESTS = ["test/stageTrust/gateCapsule.test.mjs", "test/stageTrust/trust.test.mjs", "test/stageTrust/gitFixtures.mjs",
+  "test/stageTrust/evidenceFixtures.mjs", "test/stageTrust/capsuleFixtures.mjs", "test/stageTrust/transition.test.mjs", "test/stageTrust/entry.test.mjs",
+  "test/stageTrust/profiles.test.mjs", "test/stageTrust/profileFixtures.mjs", "test/stageTrust/authority.test.mjs", "test/stageTrust/publisher.test.mjs", "test/stageTrust/rolloutFixtures.mjs"];
 export const SUCCESSOR_PATHS = Object.freeze(
   [...SUCCESSOR_MODULES, ...SUCCESSOR_TESTS].map(successorPath),
 );

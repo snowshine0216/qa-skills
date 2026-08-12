@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import { writeExclusiveJson, writeObservationSpawnManifest } from '../lib/observation-spawn.mjs'
-import { OBSERVATION_RESULT_SCHEMA } from '../lib/observation-schema.mjs'
+import { OBSERVATION_RESULT_SCHEMA } from '../lib/observation/schema.mjs'
 import { canonicalJson } from '../lib/canonical-json.mjs'
 import { deriveIssueFingerprint } from '../lib/source-revision.mjs'
 import { sha256 } from '../lib/sha256.mjs'
@@ -55,7 +55,9 @@ describe('observation spawn security boundary', () => {
     expect(OBSERVATION_RESULT_SCHEMA.sanitizer.explicitLabelPattern).toContain('\\b')
     expect(OBSERVATION_RESULT_SCHEMA.sanitizer.linePrefixPattern).toContain('\\[')
   })
+})
 
+describe('observation spawn publication security', () => {
   it.each(['write', 'file sync', 'mode', 'directory sync'])('removes only its partial final file after %s failure', async (failure) => {
     const root = await mkdtemp(join(tmpdir(), 'observation-write-failure-'))
     const path = join(root, 'manifest.json')

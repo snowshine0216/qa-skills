@@ -1,4 +1,4 @@
-import { validateObservationList } from './observation-schema.mjs'
+import { validateObservationList } from './observation/schema.mjs'
 import { canonicalJson } from './canonical-json.mjs'
 
 const codeUnitOrder = (left, right) => left === right ? 0 : left < right ? -1 : 1

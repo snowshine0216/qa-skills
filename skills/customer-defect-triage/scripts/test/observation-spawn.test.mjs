@@ -5,12 +5,11 @@ import { describe, expect, it, vi } from 'vitest'
 import { OBSERVATION_SPAWN_MANIFEST_KEYS, validateObservationSpawnManifest, writeObservationSpawnManifest } from '../lib/observation-spawn.mjs'
 import { OBSERVATION_PROMPT_TEMPLATE } from '../lib/observation-prompt.mjs'
 import { buildObservationPrompt } from '../lib/observation-prompt.mjs'
-import { OBSERVATION_RESULT_SCHEMA_HASH } from '../lib/observation-schema.mjs'
+import { OBSERVATION_RESULT_SCHEMA_HASH } from '../lib/observation/schema.mjs'
 import { sha256 } from '../lib/sha256.mjs'
 import { canonicalJson } from '../lib/canonical-json.mjs'
 import { deriveIssueFingerprint } from '../lib/source-revision.mjs'
 import { OBSERVATION_INPUT as INPUT, createObservationBundle } from './observation-spawn-fixtures.mjs'
-
 describe('writeObservationSpawnManifest', () => {
   it('exports the exact canonical manifest validator for later resume consumers', async () => {
     const manifest = await writeObservationSpawnManifest(INPUT, createObservationBundle(), '/tmp/manifest.json', { writeExclusiveJson: async () => undefined })
@@ -47,7 +46,9 @@ describe('writeObservationSpawnManifest', () => {
     expect(first.promptTemplate.sha256).toBe(sha256(OBSERVATION_PROMPT_TEMPLATE))
     expect(first.outputSchema.sha256).toBe(OBSERVATION_RESULT_SCHEMA_HASH)
   })
+})
 
+describe('writeObservationSpawnManifest publication', () => {
   it('publishes a manifest and stops without a production model call', async () => {
     const writeExclusiveJson = vi.fn(async () => undefined)
     const bundle = createObservationBundle()
@@ -80,7 +81,9 @@ describe('writeObservationSpawnManifest', () => {
       .rejects.toThrow('UNSANITIZED_OBSERVATION_INPUT')
     expect(writeExclusiveJson).not.toHaveBeenCalled()
   })
+})
 
+describe('writeObservationSpawnManifest sanitization', () => {
   it('keeps a body-free source kind but rejects an unknown nested evidence key', async () => {
     const writeExclusiveJson = vi.fn(async () => undefined)
     const bundle = createObservationBundle()
@@ -95,7 +98,9 @@ describe('writeObservationSpawnManifest', () => {
     await expect(writeObservationSpawnManifest(unsafe, bundle, '/tmp/observation-manifest.json', { writeExclusiveJson }))
       .rejects.toThrow('UNSANITIZED_OBSERVATION_INPUT')
   })
+})
 
+describe('writeObservationSpawnManifest bindings', () => {
   it('rejects an identity-like value in an otherwise allowlisted nested field', async () => {
     const writeExclusiveJson = vi.fn(async () => undefined)
     const bundle = createObservationBundle()
@@ -110,7 +115,9 @@ describe('writeObservationSpawnManifest', () => {
     await expect(writeObservationSpawnManifest(unsafe, bundle, '/tmp/observation-manifest.json', { writeExclusiveJson }))
       .rejects.toThrow('UNSANITIZED_OBSERVATION_INPUT')
   })
+})
 
+describe('writeObservationSpawnManifest binding contract', () => {
   it('binds every manifest join field without mutating the input and publishes only to outputPath', async () => {
     const writeExclusiveJson = vi.fn(async () => undefined)
     const input = structuredClone(INPUT)
@@ -156,7 +163,9 @@ describe('writeObservationSpawnManifest', () => {
       writeExclusiveJson: async () => undefined,
     })).rejects.toThrow('ISSUE_FINGERPRINT_MISMATCH')
   })
+})
 
+describe('writeObservationSpawnManifest failure modes', () => {
   it.each([
     ['bundle model mismatch', (input) => ({ input, bundle: { requestedModel: 'other-model' } })],
     ['bundle revision mismatch', (input) => ({ input, bundle: { codeRevision: 'b'.repeat(40) } })],

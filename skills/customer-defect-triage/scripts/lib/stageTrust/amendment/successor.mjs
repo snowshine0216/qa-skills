@@ -96,21 +96,22 @@ export const validateSuccessorRepositoryAuthority = async ({ files, priorSealSha
 
 export const readLockedSuccessorPackage = async ({ fs, root, directory, version = "v2" }) => {
   const variant = amendmentVariant(version);
-  await fs.assertSafePath(root, directory);
-  const metadata = await fs.directoryMetadata(directory);
-  const files = await fs.listFiles(directory);
-  const validDirectory = metadata.isDirectory && !metadata.isSymbolicLink && (metadata.mode & 0o777) === 0o500
-    && (typeof process.getuid !== "function" || metadata.uid === process.getuid());
-  if (!validDirectory || !samePaths(files, AMENDMENT_FILES)) throw new Error(variant.error);
-  const bytes = await Promise.all(AMENDMENT_FILES.map(async (name) => {
-    const info = await fs.fileMetadata(directory, name);
-    if (!info.isFile || info.isSymbolicLink || info.nlink !== 1 || (info.mode & 0o777) !== 0o400
-      || (typeof process.getuid === "function" && info.uid !== process.getuid())) throw new Error(variant.error);
-    const value = await fs.readBound(root, `${directory}/${name}`);
-    if (text(parse(value, variant)) !== value) throw new Error(variant.error);
-    return [name, value];
-  }));
-  return Object.freeze(Object.fromEntries(bytes));
+  try {
+    await fs.assertSafePath(root, directory);
+    const metadata = await fs.directoryMetadata(directory), files = await fs.listFiles(directory);
+    const validDirectory = metadata.isDirectory && !metadata.isSymbolicLink && (metadata.mode & 0o777) === 0o500
+      && (typeof process.getuid !== "function" || metadata.uid === process.getuid());
+    if (!validDirectory || !samePaths(files, AMENDMENT_FILES)) throw new Error(variant.error);
+    const bytes = await Promise.all(AMENDMENT_FILES.map(async (name) => {
+      const info = await fs.fileMetadata(directory, name);
+      if (!info.isFile || info.isSymbolicLink || info.nlink !== 1 || (info.mode & 0o777) !== 0o400
+        || (typeof process.getuid === "function" && info.uid !== process.getuid())) throw new Error(variant.error);
+      const value = await fs.readBound(root, `${directory}/${name}`);
+      if (text(parse(value, variant)) !== value) throw new Error(variant.error);
+      return [name, value];
+    }));
+    return Object.freeze(Object.fromEntries(bytes));
+  } catch (error) { throw new Error(error.message === variant.error ? variant.error : variant.error); }
 };
 
 const documentText = text;

@@ -53,9 +53,9 @@ export const loadStage2V2Authority = async ({ fs, paths, currentHead, transition
 };
 
 export const loadStage2V3Authority = async ({ fs, paths, currentHead, transitionDeps }, overrides = {}) => {
+  const files = await readLockedSuccessorPackage({ fs, root: paths.root, directory: paths.amendmentV3, version: "v3" });
   const prior = await (overrides.loadPrior ?? loadStage2V2Authority)({ fs, paths, currentHead, transitionDeps });
   const v2Seal = await fs.readBound(paths.root, `${paths.amendmentV2}/seal.json`);
-  const files = await readLockedSuccessorPackage({ fs, root: paths.root, directory: paths.amendmentV3, version: "v3" });
   if (prior?.authority?.amendment?.version !== "stage-2-trust-amendment/v2") throw new Error("REAL_E2_AMENDMENT_AUTHORITY_REQUIRED");
   const baseline = JSON.parse(files["baseline.json"]);
   if (baseline?.commit !== prior.authority.amendment.successorCommit || baseline?.tree !== prior.authority.amendment.successorTree)

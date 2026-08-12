@@ -49,7 +49,9 @@ skills/customer-defect-triage/
 │   ├── runtime/
 │   │   └── canonicalRoot.mjs
 │   ├── stage2/
-│   │   └── runtime.mjs              # Stage 2 command handlers; flat facade is import compatibility only
+│   │   └── runtime.mjs              # Stage 2 command handlers
+│   ├── observation/
+│   │   └── schema.mjs               # Observation result validation
 │   └── stageTrust/
     │       ├── amendment/
     │       │   ├── authority.mjs
@@ -59,7 +61,9 @@ skills/customer-defect-triage/
     │       └── <sealed stage-trust modules>.mjs
     └── test/
         ├── observation/
-        │   └── observation-schema.test.mjs
+        │   ├── fixtures.mjs
+        │   ├── schema-import.test.mjs
+        │   └── schema-validation.test.mjs
         ├── authorityVerifier/
         ├── promptAuthority/
         ├── realEvidence/

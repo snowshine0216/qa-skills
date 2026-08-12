@@ -1,4 +1,6 @@
-import { readFile } from 'node:fs/promises'
+import { spawnSync } from 'node:child_process'
+import { chmod, cp, mkdtemp, readFile, rm } from 'node:fs/promises'
+import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { renderCommentAuthorFacts } from '../../lib/realEvidence/renderer.mjs'
 import policy from '../../../config/comment-author-policy.json' with { type: 'json' }
@@ -8,11 +10,22 @@ const options = { sourceManifest: `${root}/gates/stage-1/eyeball/E1/reconciliati
   sourceRecords: `${root}/gates/stage-1/eyeball/E1/source-records`,
   acceptanceOutput: `${root}/gates/stage-2/attempts/v2/automated/A2/comment-author-facts.json`,
   inventoryOutput: `${root}/gates/stage-2/attempts/v2/automated/A2/full-comment-inventory.json` }
+const v3Options = { ...options,
+  acceptanceOutput: `${root}/gates/stage-2/attempts/v3/automated/A2/comment-author-facts.json`,
+  inventoryOutput: `${root}/gates/stage-2/attempts/v3/automated/A2/full-comment-inventory.json`,
+  attemptVersion: 'v3' }
 const capturePublisher = (writes, failure = null) => async (payload) => {
+  if (payload.action === 'prepare') return { identities: [] }
   if (failure) throw new Error(failure)
   writes.push(...payload.documents.map(([name, bytes]) => [name, JSON.parse(bytes)]))
   return { identities: payload.documents.map(() => [1, 1]) }
 }
+const rendererScript = resolve(process.cwd(), 'skills/customer-defect-triage/scripts/render-comment-author-facts.mjs')
+const stage1 = `${root}/gates/stage-1/eyeball/E1`
+const runRenderer = (args, canonicalRoot) => spawnSync(process.execPath, [rendererScript, ...args], {
+  cwd: process.cwd(), encoding: 'utf8', timeout: 30_000,
+  env: { ...process.env, NODE_ENV: 'test', CUSTOMER_DEFECT_TRIAGE_TEST_CANONICAL_ROOT: canonicalRoot },
+})
 
 describe('A2 renderer', () => {
   it('renders exact sealed 33-issue/216-comment body-free evidence without writing in the test', async () => {
@@ -49,5 +62,35 @@ describe('A2 renderer', () => {
         policyBytes: JSON.stringify(policy), authorPolicyGitBlob: 'c'.repeat(40),
         safeRead: async (path) => path === options.sourceManifest ? `${JSON.stringify(changed)}\n` : read(path), publisher: capturePublisher([]) })).rejects.toThrow()
     }
+  })
+
+  it('accepts the declared v3 version without treating it as a path-object field', async () => {
+    const writes = []
+    await expect(renderCommentAuthorFacts(v3Options, { currentCommit: async () => 'a'.repeat(40), gitTree: async () => 'b'.repeat(40), policy,
+      policyBytes: JSON.stringify(policy), authorPolicyGitBlob: 'c'.repeat(40), publisher: capturePublisher(writes) })).resolves.toMatchObject({
+      inventory: { commentCount: 216 },
+    })
+    expect(writes.map(([path]) => path)).toEqual(['comment-author-facts.json', 'full-comment-inventory.json', 'sanitized-observation-evidence.json'])
+  })
+})
+
+describe('A2 renderer subprocess', () => {
+  it('publishes only canonical v3 A2 facts through the renderer subprocess fixture seam', async () => {
+    const fixture = await mkdtemp(resolve(process.cwd(), '.scratch-customer-defect-renderer-'))
+    const fixtureRoot = `${fixture}/output/customer-defect-triage`
+    await cp(stage1, `${fixtureRoot}/gates/stage-1/eyeball/E1`, { recursive: true })
+    await chmod(fixtureRoot, 0o700)
+    const manifest = `${fixtureRoot}/gates/stage-1/eyeball/E1/reconciliation.json`
+    const records = `${fixtureRoot}/gates/stage-1/eyeball/E1/source-records`
+    const a2 = `${fixtureRoot}/gates/stage-2/attempts/v3/automated/A2`
+    const args = ['--attempt-version', 'v3', '--source-manifest', manifest, '--source-records', records,
+      '--acceptance-output', `${a2}/comment-author-facts.json`, '--inventory-output', `${a2}/full-comment-inventory.json`]
+    try {
+      const published = runRenderer(args, fixtureRoot)
+      expect([published.status, published.stderr]).toEqual([0, ''])
+      expect(JSON.parse(await readFile(`${a2}/full-comment-inventory.json`, 'utf8')).commentCount).toBe(216)
+      expect(runRenderer(args.slice(2), fixtureRoot).status).toBe(1)
+      expect(runRenderer([...args.slice(0, -1), `${fixtureRoot}/gates/stage-2/attempts/v2/automated/A2/full-comment-inventory.json`], fixtureRoot).status).toBe(3)
+    } finally { await rm(fixture, { recursive: true, force: true }) }
   })
 })
