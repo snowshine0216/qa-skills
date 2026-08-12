@@ -6,6 +6,8 @@ Stage 2 real E2 completed at candidate `117b13667a04d65ee06c3a62071716fd9c5bcca8
 
 The existing amendment and real-E2 evidence are immutable. Remediation must be append-only and must never create customer-defect-triage output under `/Users/xuyin/.qa-skills`. V4 is immutable partial real-E2 evidence; fresh recovery uses v5 only. In the commands below, `ROOT=/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage` and `ATTEMPT_ROOT=$ROOT/gates/stage-2/attempts/v5`.
 
+> **Historical-task quarantine (2026-08-13):** Tasks 1–5 record completed or superseded v2–v4 remediation history; they are not executable recipes. Do not replay, copy, or adapt them. Task 6 and the v5 verification table are the sole active Stage 2 closure instructions.
+
 ## Decisions likely to change
 
 | Decision | Chosen | Alternative | Reversal cost |

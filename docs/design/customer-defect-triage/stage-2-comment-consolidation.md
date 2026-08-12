@@ -46,10 +46,10 @@
 
 The checked-in `spawn-resume-attempts.json` fixture proves regression behavior only. It cannot satisfy E2, the Stage 2 final gate, or any downstream entry gate. One authenticated outer Codex or Claude Code orchestrator must perform an actual sanitized dispatch and resume on the exact candidate commit. Production Node/shell code remains only the manifest producer, strict result validator, and resume consumer; it must not invoke Codex, Claude, or a hosted model API.
 
-The immutable real-evidence directory is exactly:
+The active immutable real-evidence directory is exactly:
 
 ```text
-/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage/gates/stage-2/attempts/v2/real/E2/
+/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage/gates/stage-2/attempts/v5/real/E2/
 ├── manifest.json
 ├── dispatch-receipt.json
 ├── validated-result.json
@@ -67,15 +67,15 @@ The immutable real-evidence directory is exactly:
 Run prepare from repository root, perform the authenticated outer-orchestrator action, then run resume and verify:
 
 ```bash
-bash skills/customer-defect-triage/scripts/run.sh prepare-real-observation-capture --source-manifest "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage/gates/stage-1/eyeball/E1/reconciliation.json" --exact-commit "$(git rev-parse HEAD)" --output-dir "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage/gates/stage-2/attempts/v2/real/E2"
-bash skills/customer-defect-triage/scripts/run.sh resume-real-observation-capture --manifest "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage/gates/stage-2/attempts/v2/real/E2/manifest.json" --dispatch-receipt "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage/gates/stage-2/attempts/v2/real/E2/dispatch-receipt.json" --result "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage/gates/stage-2/attempts/v2/real/E2/validated-result.json" --output-dir "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage/gates/stage-2/attempts/v2/real/E2"
-bash skills/customer-defect-triage/scripts/run.sh verify-real-spawn-resume --evidence-dir "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage/gates/stage-2/attempts/v2/real/E2" --expected-commit "$(git rev-parse HEAD)" --output "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage/gates/stage-2/attempts/v2/real/E2/verification.json"
+bash skills/customer-defect-triage/scripts/run.sh prepare-real-observation-capture --source-manifest "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage/gates/stage-1/eyeball/E1/reconciliation.json" --exact-commit "$(git rev-parse HEAD)" --output-dir "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage/gates/stage-2/attempts/v5/real/E2"
+bash skills/customer-defect-triage/scripts/run.sh resume-real-observation-capture --manifest "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage/gates/stage-2/attempts/v5/real/E2/manifest.json" --dispatch-receipt "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage/gates/stage-2/attempts/v5/real/E2/dispatch-receipt.json" --result "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage/gates/stage-2/attempts/v5/real/E2/validated-result.json" --output-dir "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage/gates/stage-2/attempts/v5/real/E2"
+bash skills/customer-defect-triage/scripts/run.sh verify-real-spawn-resume --evidence-dir "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage/gates/stage-2/attempts/v5/real/E2" --expected-commit "$(git rev-parse HEAD)" --output "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage/gates/stage-2/attempts/v5/real/E2/verification.json"
 ```
 
 Stop and obtain explicit approval of that exact verification. Only then run:
 
 ```bash
-bash skills/customer-defect-triage/scripts/run.sh review-real-spawn-resume --evidence-dir "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage/gates/stage-2/attempts/v2/real/E2" --verification "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage/gates/stage-2/attempts/v2/real/E2/verification.json" --approved-by xuyin --output "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage/gates/stage-2/attempts/v2/real/E2/approval.json"
+bash skills/customer-defect-triage/scripts/run.sh review-real-spawn-resume --evidence-dir "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage/gates/stage-2/attempts/v5/real/E2" --verification "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage/gates/stage-2/attempts/v5/real/E2/verification.json" --approved-by xuyin --output "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage/gates/stage-2/attempts/v5/real/E2/approval.json"
 ```
 
 `verify-real-spawn-resume` fails unless the eight captured inputs from `manifest.json` through `sanitization-result.json` exist, are immutable and hash-linked, bind exact `HEAD`, contain `sourceKind: "real_outer_orchestrator"`, and pass recursive allowlist-first sanitization with zero residual findings. It then writes `verification.json`; the later review command writes `approval.json`. Both commands reject any manifest, result, receipt, join, verification, or approval path under `scripts/test/fixtures/` or `automated/A5/`.
@@ -412,10 +412,10 @@ git add skills/customer-defect-triage
 git commit -m "feat(customer-defects): complete comment consolidation gate"
 ```
 
-- [ ] **Step 5: Run Stage 2 evaluation on the committed candidate**
+- [ ] **Step 5: Run active v5 Stage 2 evaluation on the committed candidate**
 
 ```bash
-ATTEMPT_ROOT="/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage/gates/stage-2/attempts/v2"
+ATTEMPT_ROOT="/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage/gates/stage-2/attempts/v5"
 npx vitest run skills/customer-defect-triage/scripts/test/stage-promotion-seal.test.mjs skills/customer-defect-triage/scripts/test/stageTrust/trust.test.mjs skills/customer-defect-triage/scripts/test/stageTrust/gateCapsule.test.mjs --reporter=json --outputFile="$ATTEMPT_ROOT/automated/A1/vitest.json"
 bash skills/customer-defect-triage/scripts/run.sh evaluate-triage --fixtures skills/customer-defect-triage/scripts/test/fixtures/golden-adjudications.json --output-dir "$ATTEMPT_ROOT/automated/A4"
 bash skills/customer-defect-triage/scripts/run.sh verify-spawn-resume --fixtures skills/customer-defect-triage/scripts/test/fixtures/spawn-resume-attempts.json --output-dir "$ATTEMPT_ROOT/automated/A5"
@@ -423,16 +423,16 @@ bash skills/customer-defect-triage/scripts/run.sh render-triage-review --evaluat
 bash skills/customer-defect-triage/scripts/run.sh verify-real-spawn-resume --evidence-dir "$ATTEMPT_ROOT/real/E2" --expected-commit "$(git rev-parse HEAD)" --output "$ATTEMPT_ROOT/real/E2/verification.json"
 ```
 
-The sealed first attempt remains immutable. Every remediation artifact is append-only beneath `attempts/v2/`; real E2 is accepted only from `attempts/v2/real/E2/`, never from fixture A5. The replacement authority package is the separately reviewed six-file `trust-amendments/v2/` package. Its baseline chains to the immutable historical `trust-amendment/seal.json` digest, while its successor map binds every changed protected repository blob.
+V1–v4 attempts and their amendment packages are immutable historical evidence. V4 is partial real-E2 evidence and cannot be used for closure. Every fresh remediation artifact is append-only beneath `attempts/v5/`; real E2 is accepted only from `attempts/v5/real/E2/`, never from fixture A5. The active authority package is the separately reviewed six-file `trust-amendments/v5/` package, chained to the immutable v4 seal.
 
 Expected: zero test failures, `goldenMatchRate: 1`, zero lost human observations, fixture regression `completeAttemptEvidence: true`, and real `verification.json` with `completeRealArtifactCount === 8`, `exactCommitMatch === true`, `crossStreamMismatchCount === 0`, and `residualFindingCount === 0`.
 
 - [ ] **Step 6: Capture human evidence review and write the gate**
 
-Review `eyeball/E1/chronological-evidence.md` for the six golden issues and the real artifacts plus approval under `/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage/gates/stage-2/attempts/v2/real/E2/`. After the separate successor transition and real E2 approvals, stop once more for explicit final Stage 2 gate approval, then run the authorizing launcher:
+Review `eyeball/E1/chronological-evidence.md` for the six golden issues and the real artifacts plus approval under `/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage/gates/stage-2/attempts/v5/real/E2/`. After the separate v5 successor and real E2 approvals, stop once more for explicit final Stage 2 gate approval, then run the authorizing launcher:
 
 ```bash
-node skills/customer-defect-triage/scripts/stage-trust.mjs write-gate --stage 2 --automated A1,A2,A3,A4,A5 --eyeball E1,E2 --real-evidence "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage/gates/stage-2/attempts/v2/real/E2/verification.json" --real-approval "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage/gates/stage-2/attempts/v2/real/E2/approval.json" --transition-seal "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage/gates/stage-2/trust-transition/seal.json" --approved-by xuyin
+node skills/customer-defect-triage/scripts/stage-trust.mjs write-gate --stage 2 --automated A1,A2,A3,A4,A5 --eyeball E1,E2 --real-evidence "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage/gates/stage-2/attempts/v5/real/E2/verification.json" --real-approval "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage/gates/stage-2/attempts/v5/real/E2/approval.json" --transition-seal "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage/gates/stage-2/trust-transition/seal.json" --approved-by xuyin
 node skills/customer-defect-triage/scripts/stage-trust.mjs require-gate --stage 2
 ```
 
@@ -440,7 +440,7 @@ The gate writer rejects fixture or A5 paths for `--real-evidence` and `--real-ap
 
 ## Verification — Automated Checks (Blocking)
 
-> **Active successor notice (2026-08-13):** the commands and paths below describe the superseded v2 remediation attempt. Do not reuse them for a fresh capture. The only active Stage 2 contract is `gates/stage-2/attempts/v3/{automated,eyeball,real}/`, chained through the six locked files in `gates/stage-2/trust-amendments/v3/`. V2 is immutable audit evidence; no process may modify, filter, or rewrite it.
+> **Historical v2/v3 quarantine (2026-08-13):** the retained v2/v3 table below is an immutable audit example only. Do not run, copy, or adapt its commands for fresh capture. The only active Stage 2 contract is `gates/stage-2/attempts/v5/{automated,eyeball,real}/`, chained through the six locked files in `gates/stage-2/trust-amendments/v5/`; v4 remains immutable partial evidence. Use the active v5 recipes above and the current [closure remediation plan](../../superpowers/plans/2026-08-12-customer-defect-triage-stage-2-closure-remediation.md).
 
 | # | Check | Literal command | Machine-checkable pass criterion | Evidence artifact |
 |---|---|---|---|---|

@@ -33,7 +33,8 @@ const captureDocuments = (files, priorSealSha256, variant) => {
     && exact(contract, ["schemaVersion", "baselineProtectedPaths", "protectedPaths", "changedPaths", "realEvidenceVersion", "stage2Contract"])
     && contract.schemaVersion === variant.schemas.contract && contract.realEvidenceVersion === variant.evidence
     && canonicalJson(contract.stage2Contract) === canonicalJson(stage2ContractVariant(variant.version))
-    && samePaths(contract.baselineProtectedPaths, contract.protectedPaths) && samePaths(contract.protectedPaths, contract.changedPaths)
+    && samePaths(contract.baselineProtectedPaths, contract.protectedPaths) && distinctPaths(contract.changedPaths)
+    && contract.changedPaths.every((path) => contract.protectedPaths.includes(path))
     && exactBlobMap(baseline.protectedBlobs, contract.baselineProtectedPaths) && exactBlobMap(successor.protectedBlobs, contract.protectedPaths);
   if (!valid) throw new Error(variant.error);
   return { baseline, successor, contract };
@@ -129,12 +130,15 @@ export const captureSuccessorAmendment = async ({ baselineCommit, successorCommi
   const changedPaths = [...changed].sort();
   if (!ancestor || !Array.isArray(changedPaths) || !changedPaths.length || new Set(changedPaths).size !== changedPaths.length
     || !/^[a-f0-9]{40}$/.test(baselineTree) || !/^[a-f0-9]{40}$/.test(successorTree)) throw new Error(variant.error);
+  const resolved = typeof deps.protectedPaths === "function" ? await deps.protectedPaths(changedPaths) : deps.protectedPaths ?? changedPaths;
+  const protectedPaths = [...new Set(resolved)].sort();
+  if (!distinctPaths(protectedPaths) || !changedPaths.every((path) => protectedPaths.includes(path))) throw new Error(variant.error);
   const baseline = { schemaVersion: variant.schemas.baseline, commit: baselineCommit, tree: baselineTree,
-    priorAmendmentSealSha256: priorSealSha256, protectedBlobs: await protectedBlobs(baselineCommit, changedPaths, deps.entryAtCommit) };
+    priorAmendmentSealSha256: priorSealSha256, protectedBlobs: await protectedBlobs(baselineCommit, protectedPaths, deps.entryAtCommit) };
   const successor = { schemaVersion: variant.schemas.successor, parent: baselineCommit, commit: successorCommit,
-    tree: successorTree, protectedBlobs: await protectedBlobs(successorCommit, changedPaths, deps.entryAtCommit) };
-  const contract = { schemaVersion: variant.schemas.contract, baselineProtectedPaths: changedPaths,
-    protectedPaths: changedPaths, changedPaths, realEvidenceVersion: variant.evidence, stage2Contract: stage2ContractVariant(version) };
+    tree: successorTree, protectedBlobs: await protectedBlobs(successorCommit, protectedPaths, deps.entryAtCommit) };
+  const contract = { schemaVersion: variant.schemas.contract, baselineProtectedPaths: protectedPaths,
+    protectedPaths, changedPaths, realEvidenceVersion: variant.evidence, stage2Contract: stage2ContractVariant(version) };
   await validateSuccessorCaptureRepository({ files: { "baseline.json": text(baseline), "successor.json": text(successor),
     "contract.json": text(contract) }, priorSealSha256, currentHead: successorCommit, version }, deps);
   await deps.writePackage({ "baseline.json": baseline, "successor.json": successor, "contract.json": contract });

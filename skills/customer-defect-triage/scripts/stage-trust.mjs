@@ -8,6 +8,7 @@ import { REAL_ARTIFACT_NAMES, fail } from "./lib/stageTrust/registry.mjs";
 import { captureSuccessor, reviewSuccessor, validateSuccessorTransition, verifySuccessor } from "./lib/stageTrust/transition.mjs";
 import { historicalTransitionDeps, runAmendmentCommand, validateExistingAmendment } from "./lib/stageTrust/amendment/integration.mjs";
 import { captureSuccessorAmendment, reviewSuccessorAmendment, verifySuccessorAmendment } from "./lib/stageTrust/amendment/successor.mjs";
+import { completeProtectedPaths, STAGE2_ACTIVE_RUNTIME_ROOTS } from "./lib/stageTrust/amendment/protectedSurface.mjs";
 import { loadStage2V5Authority } from "./lib/stageTrust/amendment/loader.mjs";
 import { createStageTrustContexts } from "./lib/stageTrust/commands/context.mjs";
 import { validateStage2RelocatedStorage } from "./lib/realEvidence/adapters/governedStorage.mjs";
@@ -127,8 +128,14 @@ const validateTransitionDirectory = async (directory, fs, paths) => {
   const directory = values["--amendment-dir"] ?? values["--output-dir"];
   if (!fs.canonicalDirectory(directory, directoryPath)) fail("PATH_OUTSIDE_ALLOWED_ROOT");
   const priorSealSha256 = sha256(await fs.readBound(paths.root, `${priorPath}/seal.json`));
+  const protectedPaths = version === "v5" ? async (changedPaths) => {
+    const prior = JSON.parse(await fs.readBound(paths.root, `${priorPath}/contract.json`));
+    if (!Array.isArray(prior?.protectedPaths)) fail("AMENDMENT_V5_INVALID");
+    return completeProtectedPaths({ changedPaths, priorProtectedPaths: prior.protectedPaths, roots: STAGE2_ACTIVE_RUNTIME_ROOTS,
+      readModule: (path) => fs.textAtCommit(currentHead, path) });
+  } : undefined;
   const deps = { changedPathsRange: fs.changedPathsRange, commitTree: fs.commitTree, isFirstParentAncestor: fs.isFirstParentAncestor,
-    entryAtCommit: fs.entryAtCommit, verifyRepositoryMap: fs.verifyRepositoryMap, stage2Contract: stage2ContractVariant(version),
+    entryAtCommit: fs.entryAtCommit, verifyRepositoryMap: fs.verifyRepositoryMap, stage2Contract: stage2ContractVariant(version), protectedPaths,
     readFiles: async (names) => Object.fromEntries(await Promise.all(names.map(async (name) => [name, await fs.readBound(paths.root, `${directoryPath}/${name}`)]))),
     writePackage: (documents, prior = [], final = false) => fs.writePackage(directoryPath, documents, prior, final, paths.root, currentHead) };
   if (verb === `capture-amendment-${version}`) return captureSuccessorAmendment({ baselineCommit: values["--baseline-commit"], successorCommit: values["--successor-commit"], priorSealSha256, version }, deps);

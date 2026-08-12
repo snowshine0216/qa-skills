@@ -2,8 +2,6 @@ import { join } from "node:path";
 import { CAPSULE_FILES, gateRoot, parseClosedOptions, stageContract, text } from "./contract.mjs";
 import { readLockedDocs, validateGateCapsule, writeGate } from "./gates.mjs";
 import { requireStage5Entry } from "./entry.mjs";
-import { validateSuccessorTransition } from "./transition.mjs";
-import { historicalTransitionDeps, validateExistingAmendment } from "./amendment/integration.mjs";
 import { STAGE7_ROLLOUT_OPTION_KEYS, STAGE7_ROLLOUT_PATHS } from "./authority.mjs";
 export const stageTrustOptions = Object.freeze({
   "capture-successor": ["--stage", "--predecessor-seal", "--predecessor-head", "--successor-commit", "--output-dir"],
@@ -125,10 +123,8 @@ const stageEntry = (stage, fs, head, context) =>
         context.entryContext,
       );
 const transitionDocs = (fs, context) => selectedDocs(fs, context.paths.root, context.paths.transition, ["predecessor.json", "seal.json"]);
-const amendmentTransition = (head, context) => validateExistingAmendment({ fs: context.fs, paths: context.paths, transitionDeps: context.transitionDeps, currentHead: head,
-  validateOldTransition: (commit) => validateSuccessorTransition({ stage: 2, directory: context.paths.transition, currentHead: commit }, historicalTransitionDeps(context.transitionDeps)) });
 const stageTransition = (stage, predecessor, head, context) => stage === 2
-  ? () => amendmentTransition(head, context)
+  ? () => context.loadAmendmentAuthority(head)
   : () => predecessor;
 const stage2Capsule = async (capsule, fs, context) => {
   const transition = await selectedDocs(fs, context.paths.root, context.paths.transition, ["predecessor.json", "seal.json"]);
@@ -136,9 +132,8 @@ const stage2Capsule = async (capsule, fs, context) => {
   const validPredecessor = capsule.verification.predecessorSealSha256
     === transition.predecessor.promotionSealSha256;
   const validSuccessor = capsule.verification.successorSealSha256 === fs.hashText(seal.text);
-  const amendment = await amendmentTransition(capsule.verification.candidateCommit, context);
   const authority = await context.loadAmendmentAuthority(capsule.verification.candidateCommit);
-  if (!validPredecessor || !validSuccessor || !amendment || !authority?.authority
+  if (!validPredecessor || !validSuccessor || !authority?.authority
     || capsule.verification.amendmentSealSha256 !== authority.authority.amendment.seal.sha256) throw new Error("GATE_SEAL_MISMATCH");
 };
 export const requireCapsuleChain = async (stage, fs, head, context) => {
@@ -146,7 +141,7 @@ export const requireCapsuleChain = async (stage, fs, head, context) => {
   const predecessor = stage === 2 ? null : await requireCapsuleChain(stage - 1, fs, head, context);
   const contract = stageContract(stage);
   if (!contract) throw new Error("UNSUPPORTED_STAGE_TRUST_PROFILE");
-  if (stage === 2) await amendmentTransition(head, context);
+  if (stage === 2) await context.loadAmendmentAuthority(head);
   const directory = capsuleDirectory(stage, context);
   await fs.assertSafePath(context.paths.root, directory);
   const capsule = await readLockedDocs(fs, context.paths.root, directory, CAPSULE_FILES, true);
