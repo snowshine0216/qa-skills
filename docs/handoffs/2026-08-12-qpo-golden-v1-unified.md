@@ -10,27 +10,28 @@ the minimum changes needed for ticket-agnostic configured capture.
 ## Stage status
 
 - Plan: `docs/superpowers/plans/2026-08-12-qpo-forward-only-review-convergence.md`
-- Just closed: **Stage 1 — Typed forward-only review transitions and legacy
-  migration** (PR [#702](https://github.com/xuyin_mstr/qa-skills/pull/702),
-  squashed into `codex/qpo-golden-v1-unified-s3` as `9a364fc8`)
-- Ready to land after fresh A/E closure: **Stage 2 — Ownership-aware convergence and reduced rework**
-  - Milestone: "Phase 5a cannot accept until Phase 5b’s foundational prerequisites
-    are certified, Phase 5b resolves all ordinary checkpoint findings within Phase
-    5b, and draft-only validator failures reuse valid reviewer analysis instead of
-    restarting the whole review round."
-- Remaining after that: Stage 3 — Read-only plan-quality trial adapter for error
-  analysis; Stage 4 — Resume the same canary and stop at `CANARY-ACCEPTANCE`.
+- Just closed: **Stage 2 — Ownership-aware convergence and reduced rework**
+  (PR [#703](https://github.com/xuyin_mstr/qa-skills/pull/703), squashed into
+  `codex/qpo-golden-v1-unified-s3` as `369be223`)
+- Next: **Stage 3 — Read-only plan-quality trial adapter for error analysis**
+  - Milestone: "Valid plan-quality QPO attempts, including paused and failed
+    trials, appear once in the existing error-analysis dashboard with campaign
+    identity, L0–L3 error history, working artifacts and annotations, while
+    remaining outside production QPO run discovery and resume control."
+- Remaining after that: Stage 4 — Resume the same canary and prove refinement.
 - Integration branch: `codex/qpo-golden-v1-unified-s3` (worktree kept at
   `/Users/xuyin/.codex/worktrees/cb9c/qa-skills`)
 
 ## Branch + PR
 
-- Branch: `codex/qpo-golden-v1-unified-s3-r2`
+- Branch: `codex/qpo-golden-v1-unified-s3`
 - Stage 1 PR: [#700](https://github.com/xuyin_mstr/qa-skills/pull/700) — merged.
 - Stage 2 PR: [#701](https://github.com/xuyin_mstr/qa-skills/pull/701) — merged.
 - Forward-only remediation Stage 1 PR:
   [#702](https://github.com/xuyin_mstr/qa-skills/pull/702) — merged.
-- No remediation Stage 2–4 PR or integration-to-`main` PR exists.
+- Forward-only remediation Stage 2 PR:
+  [#703](https://github.com/xuyin_mstr/qa-skills/pull/703) — merged.
+- No remediation Stage 3–4 PR or integration-to-`main` PR exists.
 
 ## Environment & paths
 
@@ -146,11 +147,12 @@ the minimum changes needed for ticket-agnostic configured capture.
 - [x] Final adversarial re-review returned `LAND` with no P0/P1 findings after
   repair-specific preservation sidecars were wired into Phase 5a/5b and repair
   intent/exhaustion/completion state became atomic and intent-before-archive.
+- [x] Remediation Stage 2 merged through PR #703 as integration commit
+  `369be223`; the integration worktree was retained and the stage branch was
+  deleted remotely.
 
 ## Remaining (ordered)
 
-- [ ] Create and merge the remediation Stage 2 PR into the integration branch.
-  E1/E2 are human-confirmed; do not run the campaign or canary.
 - [ ] Implement remediation Stage 3 read-only dashboard adapter.
 - [ ] In remediation Stage 4, resume only the same paused canary attempt and
   stop again for a fresh `CANARY-ACCEPTANCE` decision.
@@ -219,8 +221,8 @@ the minimum changes needed for ticket-agnostic configured capture.
 
 ## Awaiting human confirmation
 
-- none. The operator confirmed Stage 2 E1 and E2 on 2026-08-12, and all four
-  automated closure checks now pass.
+- none. The operator confirmed Stage 2 E1 and E2 on 2026-08-12; all four
+  automated closure checks passed and PR #703 is merged.
 
 ## Gotchas & landmines
 
@@ -252,9 +254,9 @@ the minimum changes needed for ticket-agnostic configured capture.
 
 ## Next command to run
 
-Create the Stage 2 PR against the integration branch and close the stage; do
-not run a campaign command:
+Create the Stage 3 branch from the retained integration worktree; do not run a
+campaign or canary command:
 
 ```bash
-gh pr create --base codex/qpo-golden-v1-unified-s3
+git switch -c codex/qpo-golden-v1-unified-s3-r3
 ```
