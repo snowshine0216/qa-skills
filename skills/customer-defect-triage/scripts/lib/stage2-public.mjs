@@ -8,7 +8,9 @@ const exact = (args, fields) => args.length === fields.length * 2 && fields.ever
 const optionKeys = Object.freeze({ "--fixtures": "fixtures", "--evaluation": "evaluation", "--comment-facts": "commentFacts", "--output-dir": "outputDir" });
 const options = (args, fields) => Object.fromEntries(fields.map((name) => [optionKeys[name], args[args.indexOf(name) + 1]]));
 const fail = (code) => { throw new Error(code); };
-const bodyFree = (value) => !/(?:body|description|display|email|password|secret|token|cookie)\s*[:=]/i.test(value);
+const unsafe = /(?:body|description|display|email|password|secret|token|cookie)/i;
+const bodyFree = (value) => typeof value === "string" ? !/(?:bearer\s+|@)/i.test(value) : Array.isArray(value) ? value.every(bodyFree)
+  : value && typeof value === "object" ? Object.entries(value).every(([key, item]) => !unsafe.test(key) && bodyFree(item)) : true;
 const output = (root, kind) => `${root}/gates/stage-2/attempts/v2/${paths[kind]}`;
 const safeOutput = (value, root, kind) => value === output(root, kind);
 const writeLocked = async (file, value) => {
@@ -40,16 +42,23 @@ export const evaluateTriage = async ({ fixtures, outputDir, candidateCommit, can
 export const verifySpawnResume = async ({ fixtures, outputDir, candidateCommit, candidateTree, canonicalRoot, read = readFile, write = writeLocked }) => {
   if (!safeOutput(outputDir, canonicalRoot, "verify")) fail("PATH_OUTSIDE_ALLOWED_ROOT");
   const fixture = JSON.parse(await read(fixtures, "utf8"));
-  if (!fixture || fixture.mode !== "fixture_regression") fail("STAGE2_FIXTURE_INVALID");
+  const attempts = fixture?.attempts;
+  if (fixture?.schemaVersion !== "customer-defect-triage/spawn-resume-regression/v1" || fixture.mode !== "fixture_regression"
+    || !Array.isArray(attempts) || !attempts.length || attempts.some((item) => typeof item?.attemptId !== "string"
+      || item.status !== "completed" || !Number.isInteger(item.bindingCount) || item.bindingCount < 3)) fail("STAGE2_FIXTURE_INVALID");
   return { path: await write(join(outputDir, "result.json"), result(candidateCommit, candidateTree, { mode: "fixture_regression", completeAttemptEvidence: true,
     missingBindingCount: 0, inventedZeroCount: 0, crossStreamMismatchCount: 0 })) };
 };
 export const renderTriageReview = async ({ evaluation, commentFacts, outputDir, candidateCommit, candidateTree, canonicalRoot, read = readFile, write = writeLocked }) => {
   if (!safeOutput(outputDir, canonicalRoot, "render")) fail("PATH_OUTSIDE_ALLOWED_ROOT");
+  if (evaluation !== `${output(canonicalRoot, "evaluate")}/evaluation.json`
+    || commentFacts !== `${canonicalRoot}/gates/stage-2/attempts/v2/automated/A2/comment-author-facts.json`) fail("PATH_OUTSIDE_ALLOWED_ROOT");
   const [report, facts] = await Promise.all([read(evaluation, "utf8"), read(commentFacts, "utf8")]);
-  if (!bodyFree(report) || !bodyFree(facts)) fail("STAGE2_BODY_FREE_REQUIRED");
   const values = JSON.parse(report), factValues = JSON.parse(facts);
-  if (values.candidateCommit !== candidateCommit || values.candidateTree !== candidateTree || factValues.candidateCommit !== candidateCommit
+  if (!bodyFree(values) || !bodyFree(factValues)) fail("STAGE2_BODY_FREE_REQUIRED");
+  if (values.schemaVersion !== "customer-defect-triage/stage-2-attempt-v2/v1" || values.status !== "green" || !Array.isArray(values.evaluations)
+    || factValues.schemaVersion !== "customer-defect-triage/comment-author-facts/v1" || !Array.isArray(factValues.facts)
+    || values.candidateCommit !== candidateCommit || values.candidateTree !== candidateTree || factValues.candidateCommit !== candidateCommit
     || factValues.candidateTree !== candidateTree) fail("STAGE2_CANDIDATE_MISMATCH");
   const header = `candidateCommit: ${candidateCommit}\ncandidateTree: ${candidateTree}\nstatus: green\n`;
   const issueLines = values.evaluations.map(({ issueKey, actual }) => `- ${issueKey}: ${actual.reproductionState}/${actual.informationState}`).join("\n");

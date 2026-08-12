@@ -9,6 +9,7 @@ import { REAL_ARTIFACT_NAMES, fail } from "./lib/stageTrust/registry.mjs";
 import { captureSuccessor, reviewSuccessor, validateSuccessorTransition, verifySuccessor } from "./lib/stageTrust/transition.mjs";
 import { historicalTransitionDeps, runAmendmentCommand, validateExistingAmendment } from "./lib/stageTrust/amendment/integration.mjs";
 import { loadStage2AmendmentAuthority } from "./lib/stageTrust/amendment/authority.mjs";
+import { AMENDMENT_FILES as V2_AMENDMENT_FILES, validateSuccessorAmendment } from "./lib/stageTrust/amendment/successor.mjs";
 import { validateStage2RelocatedStorage } from "./lib/realEvidence/adapters/governedStorage.mjs";
 import { CANONICAL_REPOSITORY_ROOT } from "./lib/runtime/canonicalRoot.mjs"; export { CANONICAL_REPOSITORY_ROOT };
 const APPROVED_PREDECESSOR = "a6bd5b384612764636a973c64f3ed6ed453068e3";
@@ -182,7 +183,13 @@ const stageContexts = ({ fs, currentHead, directory, paths }) => {
 export const stage2AmendmentAuthority = async () => {
   const fs = runtimeFs(), currentHead = await fs.currentHead(), paths = stageTrustPaths(stageTrustRoot());
   const { transitionDeps } = stageContexts({ fs, currentHead, directory: paths.transition, paths });
-  return loadStage2AmendmentAuthority({ fs, paths, currentHead, transitionDeps });
+  const priorSeal = await fs.readBound(paths.root, `${paths.amendment}/seal.json`);
+  const files = Object.fromEntries(await Promise.all(V2_AMENDMENT_FILES.map(async (name) => [name, await fs.readBound(paths.root, `${paths.amendmentV2}/${name}`)])));
+  const v2 = validateSuccessorAmendment({ files, priorSealSha256: sha256(priorSeal) });
+  const prior = await loadStage2AmendmentAuthority({ fs, paths, currentHead, transitionDeps });
+  return Object.freeze({ ...prior, authority: { ...prior.authority, amendment: { ...prior.authority.amendment,
+    version: "stage-2-trust-amendment/v2", seal: { path: "gates/stage-2/trust-amendments/v2/seal.json", sha256: sha256(files["seal.json"]) },
+    successorCommit: v2.successor.commit, successorTree: v2.successor.tree } } });
 };
 export async function runStageTrust(args) {
   const { verb, values } = parseStageTrustArgs(args);

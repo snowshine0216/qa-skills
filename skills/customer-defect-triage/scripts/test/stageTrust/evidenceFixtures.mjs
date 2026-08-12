@@ -10,9 +10,9 @@ const result = (commit, tree, extra = {}) => ({ schemaVersion: "customer-defect-
 const review = (commit, tree) => `candidateCommit: ${commit}\ncandidateTree: ${tree}\nstatus: green\n`;
 const TEST_FILES = Object.freeze({
   "stage2-a1-tests": ["stage-promotion-seal.test.mjs", "stageTrust/trust.test.mjs", "stageTrust/gateCapsule.test.mjs"],
-  "stage2-a2-tests": ["author-kind.test.mjs", "comment-author-facts.test.mjs"],
-  "stage2-a2-tests-and-body-free-facts": ["author-kind.test.mjs", "comment-author-facts.test.mjs"],
-  "stage2-a3-tests": ["observation-spawn.test.mjs", "observation-schema.test.mjs", "observation-resume.test.mjs", "triage-reducer.test.mjs"],
+  "stage2-a2-tests": ["skills/customer-defect-triage/scripts/test/author-kind.test.mjs", "skills/customer-defect-triage/scripts/test/comment-author-facts.test.mjs"],
+  "stage2-a2-tests-and-body-free-facts": ["skills/customer-defect-triage/scripts/test/author-kind.test.mjs", "skills/customer-defect-triage/scripts/test/comment-author-facts.test.mjs"],
+  "stage2-a3-tests": ["skills/customer-defect-triage/scripts/test/observation-spawn.test.mjs", "skills/customer-defect-triage/scripts/test/observation-schema.test.mjs", "skills/customer-defect-triage/scripts/test/observation-resume.test.mjs", "skills/customer-defect-triage/scripts/test/triage-reducer.test.mjs"],
   "stage3-lifecycle-tests": ["lifecycle-generation.test.mjs", "meaningful-progress.test.mjs"],
   "stage3-summary-tests": ["triage-summaries.test.mjs"], "stage3-recent-tests": ["recent-assignment.test.mjs"],
   "stage3-outbox-tests": ["notification-delta.test.mjs", "notification-outbox.test.mjs"],
@@ -26,6 +26,7 @@ const TEST_FILES = Object.freeze({
   "stage6-http-tests": ["http-server.test.mjs"], });
 const knowledgeIngestTests = ["customerDefectRecordValidator.test.mjs", "rawCollector.test.mjs"];
 const suitePath = (name, root) => {
+  if (name.startsWith("skills/")) return `${root}/${name}`;
   if (name.includes("/")) return `${root}/skills/customer-defect-triage/scripts/test/${name}`;
   const owner = knowledgeIngestTests.includes(name) ? "strategy-knowledge/scripts/test/ingest" : "customer-defect-triage/scripts/test";
   return `${root}/skills/${owner}/${name}`;

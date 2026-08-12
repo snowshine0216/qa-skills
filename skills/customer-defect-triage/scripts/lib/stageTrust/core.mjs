@@ -48,6 +48,7 @@ export const parseStageTrustArgs = (args) => parseClosedOptions(args, stageTrust
     root,
     transition: gatePath(root, 2, "trust-transition"),
     amendment: gatePath(root, 2, "trust-amendment"),
+    amendmentV2: gatePath(root, 2, "trust-amendments/v2"),
     capsule: (stage) => gatePath(root, stage, "gate-capsule"),
     stage5Predecessor: gatePath(root, 5, "preflight/stage-4-predecessor.json"),
     stage5SealDirectory: join(root, "output/customer-defect-triage/gates/promotion-seals/stage-5"),
