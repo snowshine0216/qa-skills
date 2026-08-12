@@ -343,8 +343,8 @@ git commit -m "feat(customer-defects): complete closed knowledge sync gate"
 
 ```bash
 npx vitest run skills/customer-defect-triage/scripts/test/closed-record.test.mjs skills/customer-defect-triage/scripts/test/closed-inventory.test.mjs skills/customer-defect-triage/scripts/test/knowledge-readiness.test.mjs skills/customer-defect-triage/scripts/test/knowledge-sync.test.mjs skills/customer-defect-triage/scripts/test/closure-replay.test.mjs skills/strategy-knowledge/scripts/test/ingest/customerDefectRecordValidator.test.mjs skills/strategy-knowledge/scripts/test/ingest/rawCollector.test.mjs
-bash skills/customer-defect-triage/scripts/run.sh replay-closures --fixture skills/customer-defect-triage/scripts/test/fixtures/closure-timeline.json --output-dir "${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-5"
-rg -n -i "password\s*[:=]|authorization:|bearer [a-z0-9._-]+|token=[^[]" "${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-5"
+bash skills/customer-defect-triage/scripts/run.sh replay-closures --fixture skills/customer-defect-triage/scripts/test/fixtures/closure-timeline.json --output-dir "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage/gates/stage-5"
+rg -n -i "password\s*[:=]|authorization:|bearer [a-z0-9._-]+|token=[^[]" "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage/gates/stage-5"
 ```
 
 Expected: tests/replay exit `0`; `rg` exits `1` with no findings.
@@ -362,14 +362,14 @@ bash skills/customer-defect-triage/scripts/run.sh write-gate --stage 5 --automat
 | A1 | Every closure has one operational record | `npx vitest run skills/customer-defect-triage/scripts/test/closed-record.test.mjs skills/customer-defect-triage/scripts/test/closed-inventory.test.mjs` | Exit 0 |
 | A2 | Readiness and proposed-owner contamination controls | `npx vitest run skills/customer-defect-triage/scripts/test/knowledge-readiness.test.mjs` | Exit 0 |
 | A3 | Strategy-knowledge fail-closed integration | `npx vitest run skills/customer-defect-triage/scripts/test/knowledge-sync.test.mjs skills/strategy-knowledge/scripts/test/ingest/customerDefectRecordValidator.test.mjs skills/strategy-knowledge/scripts/test/ingest/rawCollector.test.mjs` | Exit 0 |
-| A4 | Closure/reopen/idempotency replay | `bash skills/customer-defect-triage/scripts/run.sh replay-closures --fixture skills/customer-defect-triage/scripts/test/fixtures/closure-timeline.json --output-dir "${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-5"` | Exit 0; expected operational/raw/draft counts match |
+| A4 | Closure/reopen/idempotency replay | `bash skills/customer-defect-triage/scripts/run.sh replay-closures --fixture skills/customer-defect-triage/scripts/test/fixtures/closure-timeline.json --output-dir "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage/gates/stage-5"` | Exit 0; expected operational/raw/draft counts match |
 
 ## Verification — Eyeball Checks
 
 | # | What to look at | How to get there | What good looks like | Evidence artifact |
 |---|---|---|---|---|
-| E1 | Ready knowledge example | Open the ready closed-defect summary and draft | Root cause/lesson has evidence provenance, sanitized content, and draft status | `${QA_SKILLS_HOME}/output/customer-defect-triage/gates/stage-5/examples/ready/` |
-| E2 | Incomplete and reopened examples | Open the incomplete and reopened summaries | Incomplete closure is retained with reasons; reopened closure is visibly superseded, not deleted | `${QA_SKILLS_HOME}/output/customer-defect-triage/gates/stage-5/examples/incomplete-and-reopened/` |
+| E1 | Ready knowledge example | Open the ready closed-defect summary and draft | Root cause/lesson has evidence provenance, sanitized content, and draft status | `/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage/gates/stage-5/examples/ready/` |
+| E2 | Incomplete and reopened examples | Open the incomplete and reopened summaries | Incomplete closure is retained with reasons; reopened closure is visibly superseded, not deleted | `/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage/gates/stage-5/examples/incomplete-and-reopened/` |
 
 ## Coverage Map
 

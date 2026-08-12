@@ -4,7 +4,7 @@
 
 **Goal:** Deliver one table-first **Customer Defect Triage** service that finds the approved Jira customer-defect population, proposes only eligible QE assignees when evidence supports a calibrated recommendation, lets a recorded operator assign and comment through a reconciled Jira mutation, and explains daily movement, proposal quality, delivery, cost, and health.
 
-**Architecture:** Jira is authoritative for issue state, assignee, comments, changelog, and the reconstructed `processedBy`. Local state below `/Users/xuyin/.qa-skills/output/customer-defect-triage/` consists of append-only writer-owned evidence and rebuildable atomic projections. Model work crosses an orchestrator-managed spawn/resume boundary; production code does not invoke a hosted model API or shell out to an agent CLI.
+**Architecture:** Jira is authoritative for issue state, assignee, comments, changelog, and the reconstructed `processedBy`. Local state below `/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage/` consists of append-only writer-owned evidence and rebuildable atomic projections. Model work crosses an orchestrator-managed spawn/resume boundary; production code does not invoke a hosted model API or shell out to an agent CLI.
 
 ## Status
 
@@ -34,7 +34,7 @@ No stage may start from the old Stage 1 v1 gate. A change to a promoted stage in
 Run this active entry command from repository root exactly once, immediately before the first Stage 5 task:
 
 ```bash
-bash skills/customer-defect-triage/scripts/run.sh require-gate --stage 4 --exact-head --automated A1,A2,A3,A4,A5 --eyeball E1,E2 --record-predecessor "${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-5/preflight/stage-4-predecessor.json"
+bash skills/customer-defect-triage/scripts/run.sh require-gate --stage 4 --exact-head --automated A1,A2,A3,A4,A5 --eyeball E1,E2 --record-predecessor "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage/gates/stage-5/preflight/stage-4-predecessor.json"
 ```
 
 Expected: exit `0`, print that the full revised Stage 4 gate is green at exact `HEAD`, and atomically create the predecessor manifest. A pre-existing manifest, path substitution, missing input, dirty bound path, or hash mismatch fails closed.
@@ -58,7 +58,7 @@ Customer-Defect-Triage-Stage-4-Preflight-SHA256: <64-character-manifest-sha256>
 Immediately after creating that commit, and before Stage 5 Task 1 is complete or any later task starts, seal its exact object ID in gate-writer-owned storage:
 
 ```bash
-bash skills/customer-defect-triage/scripts/run.sh seal-stage-entry --stage 5 --predecessor-file "${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-5/preflight/stage-4-predecessor.json" --anchor-commit HEAD --approved-by xuyin --seal-dir "${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/promotion-seals/stage-5"
+bash skills/customer-defect-triage/scripts/run.sh seal-stage-entry --stage 5 --predecessor-file "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage/gates/stage-5/preflight/stage-4-predecessor.json" --anchor-commit HEAD --approved-by xuyin --seal-dir "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage/gates/promotion-seals/stage-5"
 ```
 
 Expected: exit `0` only when the anchor's direct first parent and trailers match the predecessor manifest and its committed diff leaves every bound Stage 1–4 contract path unchanged. The command writes one content-addressed `customer-defect-triage/stage-entry-seal/v1` record with `O_CREAT|O_EXCL`, flush-before-success semantics, and read-only gate-writer ownership. The record contains the exact Stage 4 gate commit and gate-result hash, predecessor-manifest path and SHA-256, exact Stage 5 anchor commit/tree OIDs, trailer values, approver, timestamp, and its own content hash. Its filename is that content hash. For a given stage and Stage 4 gate commit, zero or multiple seal records fail closed; deletion, overwrite, supersession, or a second seal is forbidden. Stage 5 implementation/runtime identities have no write permission to the seal directory. This protected append-only record—not the mutable branch path—fixes the independently expected Stage 5 anchor OID.
@@ -66,7 +66,7 @@ Expected: exit `0` only when the anchor's direct first parent and trailers match
 Before every later Stage 5 task, after any Stage 5 commit has advanced `HEAD`, run:
 
 ```bash
-bash skills/customer-defect-triage/scripts/run.sh require-gate --stage 4 --expected-predecessor-file "${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-5/preflight/stage-4-predecessor.json" --entry-seal-dir "${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/promotion-seals/stage-5" --require-anchor-ancestor-of HEAD --require-unchanged-upstream
+bash skills/customer-defect-triage/scripts/run.sh require-gate --stage 4 --expected-predecessor-file "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage/gates/stage-5/preflight/stage-4-predecessor.json" --entry-seal-dir "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage/gates/promotion-seals/stage-5" --require-anchor-ancestor-of HEAD --require-unchanged-upstream
 ```
 
 Expected: the validator requires exactly one approved content-addressed seal for the manifest's Stage 4 commit, loads the expected Stage 5 anchor OID from that protected record, and verifies that exact commit object has the Stage 4 commit as its direct first parent and the matching trailers. Exit `0` is allowed only when the seal hash and fields revalidate, the manifest digest equals the sealed digest, the sealed anchor commit is a first-parent ancestor of current Stage 5 `HEAD`, all four gate links and evidence-closure entries revalidate, and every recorded contract/evidence path still exists at the same canonical path with the same bytes, blob OID where applicable, and hash. A missing/extra/changed seal, replaced manifest, amended anchor, rewritten first-parent ancestry, changed path/reference, missing artifact, dirty bound path, extra unregistered reference, or content/blob/hash drift fails closed and invalidates Stage 5 work until Stage 4 and downstream gates are regenerated in order.
@@ -93,7 +93,7 @@ These two commands supersede the historical `require-gate --stage 4` command pri
 Each stage writes evidence under:
 
 ```text
-${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/gates/stage-N/
+/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage/gates/stage-N/
 ```
 
 The final `gate-result.json` is fail-closed and records the stage, decision, evaluation time, exact 40-character commit, required automated and eyeball evidence IDs, and human approver. Missing, malformed, stale-commit, incomplete, red, blocked, or unapproved evidence blocks the next stage. For the revised Stage 1, `HEAD` must exactly equal the commit named by fresh A1–A5 evidence and E1–E2 approvals; the former v1 gate cannot be grandfathered or accepted as an ancestor.

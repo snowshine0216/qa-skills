@@ -126,7 +126,7 @@ Existing sealed gate roots retain their literal paths until the transition that 
 Gate evidence is immutable authority, not a mutable run. Keep the stage/check hierarchy and give every independently reviewed artifact its own file:
 
 ```text
-${QA_SKILLS_HOME}/output/customer-defect-triage/gates/
+/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage/gates/
 ├── stage-1/
 │   └── eyeball/E1/
 │       ├── reconciliation.json
