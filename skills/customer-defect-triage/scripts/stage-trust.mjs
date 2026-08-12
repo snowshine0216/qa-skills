@@ -8,8 +8,8 @@ import { REAL_ARTIFACT_NAMES, fail } from "./lib/stageTrust/registry.mjs";
 import { captureSuccessor, reviewSuccessor, validateSuccessorTransition, verifySuccessor } from "./lib/stageTrust/transition.mjs";
 import { historicalTransitionDeps, runAmendmentCommand, validateExistingAmendment } from "./lib/stageTrust/amendment/integration.mjs";
 import { captureSuccessorAmendment, reviewSuccessorAmendment, verifySuccessorAmendment } from "./lib/stageTrust/amendment/successor.mjs";
-import { completeSealedProtectedPaths, STAGE2_ACTIVE_RUNTIME_ROOTS } from "./lib/stageTrust/amendment/protectedSurface.mjs";
-import { loadStage2V5Authority } from "./lib/stageTrust/amendment/loader.mjs";
+import { completeProtectedPaths, STAGE2_ACTIVE_RUNTIME_ROOTS } from "./lib/stageTrust/amendment/protectedSurface.mjs";
+import { loadStage2V4Authority, loadStage2V5Authority } from "./lib/stageTrust/amendment/loader.mjs";
 import { createStageTrustContexts } from "./lib/stageTrust/commands/context.mjs";
 import { validateStage2RelocatedStorage } from "./lib/realEvidence/adapters/governedStorage.mjs";
 import { CANONICAL_REPOSITORY_ROOT } from "./lib/runtime/canonicalRoot.mjs"; export { CANONICAL_REPOSITORY_ROOT };
@@ -122,18 +122,15 @@ const validateTransitionDirectory = async (directory, fs, paths) => {
 }; const runAmendment = async ({ verb, values, fs, currentHead, paths, transitionDeps }) => {
   const validateOldTransition = (head) => validateSuccessorTransition({ stage: 2, directory: paths.transition, currentHead: head }, historicalTransitionDeps(transitionDeps));
   return runAmendmentCommand({ verb, values, fs, currentHead, paths, transitionDeps, validateOldTransition, fail });
-}; const runVersionedAmendment = async ({ verb, values, fs, currentHead, paths, version }) => {
+}; const runVersionedAmendment = async ({ verb, values, fs, currentHead, paths, transitionDeps, version }) => {
   const directoryPath = paths[`amendmentV${version.slice(-1)}`];
   const priorPath = version === "v5" ? paths.amendmentV4 : version === "v4" ? paths.amendmentV3 : version === "v3" ? paths.amendmentV2 : paths.amendment;
   const directory = values["--amendment-dir"] ?? values["--output-dir"];
   if (!fs.canonicalDirectory(directory, directoryPath)) fail("PATH_OUTSIDE_ALLOWED_ROOT");
   const priorSealSha256 = sha256(await fs.readBound(paths.root, `${priorPath}/seal.json`));
   const protectedPaths = version === "v5" ? async (changedPaths) => {
-    const priorContracts = [paths.amendment, paths.amendmentV2, paths.amendmentV3, paths.amendmentV4];
-    const readContract = async (path) => {
-      try { return JSON.parse(await fs.readBound(paths.root, `${path}/contract.json`)); } catch { fail("AMENDMENT_V5_INVALID"); }
-    };
-    return completeSealedProtectedPaths({ changedPaths, priorContracts, readContract, roots: STAGE2_ACTIVE_RUNTIME_ROOTS,
+    const prior = await loadStage2V4Authority({ fs, paths, currentHead, transitionDeps }, { active: false });
+    return completeProtectedPaths({ changedPaths, priorProtectedPaths: prior.protectedPaths, roots: STAGE2_ACTIVE_RUNTIME_ROOTS,
       readModule: (path) => fs.textAtCommit(currentHead, path) });
   } : undefined;
   const deps = { changedPathsRange: fs.changedPathsRange, commitTree: fs.commitTree, isFirstParentAncestor: fs.isFirstParentAncestor,

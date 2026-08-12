@@ -23,7 +23,7 @@ export const enrichStage2Authority = async ({ prior, files, priorSealSha256, cur
     seal: { path: `${variant.directory}/seal.json`, sha256: sha256(files["seal.json"]) },
     successorCommit: successor.successor.commit,
     successorTree: successor.successor.tree,
-  } } });
+  } }, protectedPaths: Object.freeze([...new Set([...prior.protectedPaths ?? [], ...successor.contract.protectedPaths])].sort()) });
 };
 export const enrichStage2V2Authority = (input, deps) => enrichStage2Authority({ ...input, version: "v2" }, deps);
 
@@ -67,7 +67,10 @@ const loadSuccessorAuthority = async ({ fs, paths, currentHead, transitionDeps, 
   const evidenceHead = overrides.active === false ? successorCommit(files, version) : currentHead;
   const authorityHead = await v1AuthorityHead(fs, paths);
   const evidence = await (overrides.loadEvidence ?? loadStage2AmendmentAuthority)({ fs, paths, currentHead: evidenceHead, authorityHead, transitionDeps, version });
-  return enrichStage2Authority({ prior: successorEvidenceSource(evidence, prior), files, priorSealSha256: sha256(priorSeal), currentHead: evidenceHead, version }, overrides.active === false ? historicalSuccessorDeps(fs) : activeSuccessorDeps(fs));
+  const deps = overrides.active === false ? historicalSuccessorDeps(fs) : activeSuccessorDeps(fs);
+  return enrichStage2Authority({ prior: successorEvidenceSource(evidence, prior), files, priorSealSha256: sha256(priorSeal), currentHead: evidenceHead, version }, {
+    ...deps, ...(version === "v5" ? { requiredProtectedPaths: prior.protectedPaths } : {}),
+  });
 };
 
 export const loadStage2V3Authority = (input, overrides = {}) => loadSuccessorAuthority({ ...input, version: "v3", predecessor: "amendmentV2", predecessorLoader: loadStage2V2Authority }, overrides);

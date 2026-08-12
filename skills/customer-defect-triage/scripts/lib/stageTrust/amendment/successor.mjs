@@ -72,12 +72,14 @@ const exactCommitMap = async (commit, map, deps) => {
 const validateRepositoryValue = async (value, currentHead, deps, variant) => {
   const { baseline, successor, contract } = value;
   if (deps.verifyRepositoryMap) await deps.verifyRepositoryMap(currentHead, successor.protectedBlobs);
+  const preservesPriorSurface = (deps.requiredProtectedPaths ?? []).every((path) => contract.protectedPaths.includes(path));
   const valid = /^[a-f0-9]{40}$/.test(currentHead)
     && (await deps.commitTree(baseline.commit)) === baseline.tree
     && (await deps.commitTree(successor.commit)) === successor.tree
     && await deps.isFirstParentAncestor(baseline.commit, successor.commit)
     && await deps.isFirstParentAncestor(successor.commit, currentHead)
     && samePaths(await deps.changedPathsRange(baseline.commit, successor.commit), contract.changedPaths)
+    && preservesPriorSurface
     && await exactCommitMap(baseline.commit, baseline.protectedBlobs, deps)
     && await exactCommitMap(successor.commit, successor.protectedBlobs, deps)
     && await exactCommitMap(currentHead, successor.protectedBlobs, deps);

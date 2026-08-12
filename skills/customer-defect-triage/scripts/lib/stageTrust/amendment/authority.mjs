@@ -42,6 +42,6 @@ export const loadStage2AmendmentAuthority = async ({ fs, paths, currentHead, aut
       successorCommit: amendment.successorCommit, successorTree: amendment.successorTree }, candidateCommit: currentHead, candidateTree: tree,
     a2PromptArtifact: { path: evidence.prompt, sha256: sha256(prompt) }, versionBundle: { id: versionBundle.id, sha256: versionBundle.sha256 },
     rateAuthority: { path: RATE_PATH, blob: entry.oid, sha256: sha256(canonicalJson(rateAuthority)) },
-  } };
+  }, protectedPaths: Object.freeze(Object.keys(amendment.protectedBlobs).sort()) };
   return Object.freeze(descriptor);
 };

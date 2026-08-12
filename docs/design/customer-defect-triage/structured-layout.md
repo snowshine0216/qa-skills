@@ -75,7 +75,7 @@ skills/customer-defect-triage/
 
 Tests mirror production ownership. For example, `scripts/lib/realEvidence/v2/publication.mjs` is covered in `scripts/test/realEvidence/v2/publication.test.mjs`, and amendment topology tests live under `scripts/test/stageTrust/amendment/`.
 
-The reviewed amendment maps are exact rather than conventions: 61 changed paths, 117 protected paths, and 85 baseline paths. The executing production import closure is also protected. Change those maps only through a new reviewed trust successor.
+The reviewed v5 candidate map is exact rather than a convention: 43 changed paths and 168 protected paths for that candidate. Its protected set is the authenticated cumulative v1–v4 surface plus the active execution/resource closure; change it only through a new reviewed trust successor. Historical 61/117/85 counts are stale and must not be used as active sizing or authority criteria.
 
 ## Mutable run layout
 
@@ -150,7 +150,7 @@ Gate evidence is immutable authority, not mutable run state. Fresh capture uses 
 │   │   ├── sanitization-result.json
 │   │   ├── verification.json
 │   │   └── approval.json
-│   └── durable-records/
+│   └── durable-records/              # frozen v1 historical location
 │       └── attempt-<16-lowercase-hex>/
 │           ├── trace.json
 │           ├── cost.json
@@ -169,7 +169,7 @@ The active `write-gate` and `require-gate` paths accept only the matched v5 amen
 
 ## Governed durable records
 
-`real/durable-records/` is dynamic only at the attempt-directory level. Every accepted attempt directory:
+`attempts/v5/real/durable-records/` is dynamic only at the attempt-directory level. The legacy `real/durable-records/` tree is frozen historical evidence. Every accepted active attempt directory:
 
 - is named exactly `attempt-<16-lowercase-hex>`;
 - contains exactly `trace.json`, `cost.json`, and `journal.json`—no partial group and no extras;
