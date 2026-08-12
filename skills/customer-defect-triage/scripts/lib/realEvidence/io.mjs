@@ -1,7 +1,6 @@
 import { constants } from 'node:fs'
-import { chmod, lstat, mkdir, open, readdir, realpath, unlink } from 'node:fs/promises'
-import { dirname, relative, resolve } from 'node:path'
-import { writeExclusiveJson } from '../observation-spawn.mjs'
+import { lstat, mkdir, open, readdir, realpath, unlink } from 'node:fs/promises'
+import { dirname, relative, resolve, sep } from 'node:path'
 import { CANONICAL_ROOT, E2_RELATIVE } from './constants.mjs'
 
 const fileIdentity = (value) => [value.dev, value.ino, value.mode, value.uid, value.nlink, value.size, value.mtimeMs].join(':')
@@ -26,6 +25,13 @@ const snapshotAncestors = async (root, path, effects) => Promise.all(ancestors(r
 }))
 const unchanged = async (before, effects) => {
   for (const [path, expected] of before) if (directoryIdentity(await effects.lstat(path)) !== expected) throw new Error('REAL_E2_PATH_RACE')
+}
+const safeDirectory = (stat, exactMode = null) => stat.isDirectory() && !stat.isSymbolicLink() && owner(stat) &&
+  (exactMode == null || (stat.mode & 0o777) === exactMode)
+const sameFile = (left, right) => left?.dev === right?.dev && left?.ino === right?.ino
+const removeOwned = async (path, identity, effects) => {
+  const current = await effects.lstat(path).catch(() => null)
+  if (sameFile(current, identity) && current.nlink === 1 && !current.isSymbolicLink()) await effects.unlink(path)
 }
 
 export const roots = (overrides = {}) => {
@@ -77,13 +83,48 @@ export const safeDirectoryList = async (path, overrides = {}) => {
 }
 
 export const prepareDirectory = async (overrides = {}) => {
-  const effects = { mkdir, chmod, lstat, ...overrides }
-  const { e2 } = roots(overrides)
-  await effects.mkdir(e2, { recursive: true, mode: 0o700 })
-  await effects.chmod(e2, 0o700)
-  const stat = await effects.lstat(e2)
-  if (!stat.isDirectory() || stat.isSymbolicLink() || !owner(stat) || (stat.mode & 0o777) !== 0o700) throw new Error('REAL_E2_UNSAFE_DIRECTORY')
+  const effects = { mkdir, lstat, ...overrides }
+  const { root, e2 } = roots(overrides)
+  const rootStat = await effects.lstat(root)
+  if (!safeDirectory(rootStat)) throw new Error('REAL_E2_UNSAFE_DIRECTORY')
+  const validated = [[root, directoryIdentity(rootStat)]]
+  let current = root
+  for (const component of relative(root, e2).split(sep)) {
+    current = resolve(current, component)
+    let stat = await effects.lstat(current).catch((error) => error?.code === 'ENOENT' ? null : Promise.reject(error))
+    if (!stat) {
+      await unchanged(validated, effects)
+      await effects.mkdir(current, { mode: 0o700 })
+      stat = await effects.lstat(current)
+      if (!safeDirectory(stat, 0o700)) throw new Error('REAL_E2_UNSAFE_DIRECTORY')
+    } else if (!safeDirectory(stat, current === e2 ? 0o700 : null)) throw new Error('REAL_E2_UNSAFE_DIRECTORY')
+    validated.push([current, directoryIdentity(stat)])
+    await unchanged(validated, effects)
+  }
   return e2
+}
+
+const writePublication = async (path, value, parents, overrides) => {
+  const effects = { lstat, unlink, ...overrides, open: overrides.publicationOpen ?? open }
+  let handle
+  let identity
+  try {
+    handle = await effects.open(path, constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | constants.O_NOFOLLOW, 0o400)
+    identity = await handle.stat()
+    await handle.writeFile(`${JSON.stringify(value, null, 2)}\n`, 'utf8')
+    await handle.sync()
+    await handle.chmod(0o400)
+    const final = await handle.stat()
+    if (!sameFile(identity, final) || final.nlink !== 1 || !owner(final) || (final.mode & 0o777) !== 0o400) throw new Error('REAL_E2_UNSAFE_PUBLICATION')
+    await unchanged(parents, effects)
+    const leaf = await effects.lstat(path)
+    if (!sameFile(final, leaf) || !leaf.isFile() || leaf.isSymbolicLink() || leaf.nlink !== 1 || (leaf.mode & 0o777) !== 0o400) throw new Error('REAL_E2_PATH_RACE')
+    await unchanged(parents, effects)
+    return final
+  } catch (error) {
+    if (identity) await removeOwned(path, identity, effects).catch(() => undefined)
+    throw error
+  } finally { await handle?.close().catch(() => undefined) }
 }
 
 export const publishGroup = async (entries, overrides = {}) => {
@@ -96,10 +137,7 @@ export const publishGroup = async (entries, overrides = {}) => {
   try {
     for (let index = 0; index < entries.length; index += 1) {
       const [path, value] = entries[index]
-      await publish(path, value, overrides)
-      const stat = await effects.lstat(path)
-      if (!stat.isFile() || stat.isSymbolicLink() || stat.nlink !== 1 || !owner(stat) || (stat.mode & 0o777) !== 0o400) throw new Error('REAL_E2_UNSAFE_PUBLICATION')
-      await unchanged(parentSnapshots[index], effects)
+      const stat = await writePublication(path, value, parentSnapshots[index], { ...overrides, lstat: effects.lstat })
       owned.push([path, stat.dev, stat.ino])
     }
   } catch (error) {
@@ -112,7 +150,10 @@ export const publishGroup = async (entries, overrides = {}) => {
 }
 
 export const publish = async (path, value, overrides = {}) => {
-  const effects = { writeExclusiveJson, ...overrides }
-  await effects.writeExclusiveJson(path, value)
+  const effects = { lstat, ...overrides }
+  const publicationRoot = overrides.publicationRoot ?? roots(overrides).e2
+  if (!inside(publicationRoot, path)) throw new Error('REAL_E2_CANONICAL_PATH_REQUIRED')
+  const parents = await snapshotAncestors(publicationRoot, path, effects)
+  await writePublication(path, value, parents, overrides)
   return value
 }

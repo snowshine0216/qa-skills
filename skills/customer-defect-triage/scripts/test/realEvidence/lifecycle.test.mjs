@@ -71,8 +71,20 @@ describe('real E2 lifecycle', () => {
   it('fails before any canonical write when the sealed Stage1 source lacks the protected prompt binding', async () => {
     let writes = 0
     await expect(prepareRealEvidence({ sourceManifest: `${CANONICAL_ROOT}/gates/stage-1/eyeball/E1/reconciliation.json`,
-      exactCommit: commit, outputDir: `${CANONICAL_ROOT}/gates/stage-2/real/E2` }, { writeExclusiveJson: async () => { writes += 1 } }))
+      exactCommit: commit, outputDir: `${CANONICAL_ROOT}/gates/stage-2/real/E2` }, {
+      currentCommit: async () => commit, writeExclusiveJson: async () => { writes += 1 },
+    }))
       .rejects.toThrow('REAL_E2_SOURCE_EVIDENCE_MISSING')
     expect(writes).toBe(0)
+  })
+
+  it('rejects a non-HEAD exact commit before reading sources or creating output', async () => {
+    const dir = root(); const { paths } = await setup(dir); const e2 = `${dir}/gates/stage-2/real/E2`
+    let reads = 0; let creates = 0
+    await expect(prepareRealEvidence({ sourceManifest: paths.reconciliation, exactCommit: commit, outputDir: e2 }, {
+      canonicalRoot: dir, currentCommit: async () => 'f'.repeat(40), safeStage1Read: async () => { reads += 1 },
+      mkdir: async () => { creates += 1 },
+    })).rejects.toThrow('REAL_E2_STALE_COMMIT')
+    expect(reads).toBe(0); expect(creates).toBe(0)
   })
 })

@@ -1,9 +1,9 @@
-import { chmod, mkdir, symlink, writeFile } from 'node:fs/promises'
+import { access, chmod, lstat, mkdir, symlink, writeFile } from 'node:fs/promises'
 import { mkdtempSync, realpathSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { describe, expect, it } from 'vitest'
-import { safeE2Read, safeStage1Read } from '../../lib/realEvidence/io.mjs'
+import { describe, expect, it, vi } from 'vitest'
+import { prepareDirectory, publish, safeE2Read, safeStage1Read } from '../../lib/realEvidence/io.mjs'
 
 const root = () => realpathSync(mkdtempSync(join(tmpdir(), 'real-io-')))
 
@@ -29,5 +29,38 @@ describe('safe real evidence reads', () => {
     await expect(safeE2Read(`${e2}/artifact.json`, { canonicalRoot: dir })).rejects.toThrow('REAL_E2_UNSAFE_ARTIFACT')
     await chmod(`${e2}/artifact.json`, 0o400)
     await expect(safeE2Read(`${e2}/artifact.json`, { canonicalRoot: dir })).resolves.toBe('{}\n')
+  })
+
+  it('validates existing ancestors before creating any missing directory', async () => {
+    const dir = root(); const outside = root(); await symlink(outside, `${dir}/gates`)
+    const create = vi.fn(mkdir)
+    await expect(prepareDirectory({ canonicalRoot: dir, mkdir: create })).rejects.toThrow('REAL_E2_UNSAFE_DIRECTORY')
+    expect(create).not.toHaveBeenCalled()
+  })
+
+  it('detects leaf substitution and cleans an owned file after postvalidation failure', async () => {
+    const dir = root(); const e2 = await prepareDirectory({ canonicalRoot: dir }); const leaf = `${e2}/artifact.json`
+    let leafChecks = 0
+    await expect(publish(leaf, { value: 1 }, { canonicalRoot: dir, lstat: async (path) => {
+      const stat = await lstat(path)
+      if (path === leaf && ++leafChecks === 1) Object.defineProperty(stat, 'ino', { value: stat.ino + 1 })
+      return stat
+    } })).rejects.toThrow('REAL_E2_PATH_RACE')
+    await expect(access(leaf)).rejects.toThrow()
+
+    let rootChecks = 0
+    await expect(publish(leaf, { value: 2 }, { canonicalRoot: dir, lstat: async (path) => {
+      const stat = await lstat(path)
+      if (path === dir && ++rootChecks > 1) Object.defineProperty(stat, 'ino', { value: stat.ino + 1 })
+      return stat
+    } })).rejects.toThrow('REAL_E2_PATH_RACE')
+    await expect(access(leaf)).rejects.toThrow()
+  })
+
+  it('standalone publish creates one immutable, body-exact artifact', async () => {
+    const dir = root(); const e2 = await prepareDirectory({ canonicalRoot: dir }); const leaf = `${e2}/artifact.json`
+    await expect(publish(leaf, { value: 3 }, { canonicalRoot: dir })).resolves.toEqual({ value: 3 })
+    expect((await lstat(leaf)).mode & 0o777).toBe(0o400)
+    await expect(safeE2Read(leaf, { canonicalRoot: dir })).resolves.toBe('{\n  "value": 3\n}\n')
   })
 })

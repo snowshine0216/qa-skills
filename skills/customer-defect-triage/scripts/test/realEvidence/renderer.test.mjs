@@ -10,12 +10,21 @@ const options = { sourceManifest: `${root}/gates/stage-1/eyeball/E1/reconciliati
   inventoryOutput: `${root}/gates/stage-2/automated/A2/full-comment-inventory.json` }
 const publicationStat = () => ({ isFile: () => true, isDirectory: () => true, isSymbolicLink: () => false,
   nlink: 1, uid: process.getuid(), dev: 1, ino: 1, mode: 0o400 })
+const publicationOpen = (writes, failAt = Infinity) => {
+  let calls = 0
+  return async (path) => {
+    calls += 1
+    if (calls === failAt) throw new Error('SECOND_WRITE_FAILED')
+    return { stat: async () => publicationStat(), writeFile: async (bytes) => writes.push([path, JSON.parse(bytes)]),
+      sync: async () => undefined, chmod: async () => undefined, close: async () => undefined }
+  }
+}
 
 describe('A2 renderer', () => {
   it('renders exact sealed 33-issue/216-comment body-free evidence without writing in the test', async () => {
     const writes = []
     const result = await renderCommentAuthorFacts(options, { currentCommit: async () => 'a'.repeat(40), gitTree: async () => 'b'.repeat(40), policy,
-      publicationLstat: async () => publicationStat(), writeExclusiveJson: async (path, value) => writes.push([path, value]) })
+      publicationLstat: async () => publicationStat(), publicationOpen: publicationOpen(writes) })
     expect(result.acceptance.acceptance).toMatchObject({ issueKey: 'BCDA-10700', acceptedFactCount: 16 })
     expect(result.inventory).toMatchObject({ issueCount: 33, commentCount: 216 })
     expect(result.inventory.sources).toHaveLength(33); expect(result.inventory.comments).toHaveLength(216)
@@ -27,10 +36,10 @@ describe('A2 renderer', () => {
 
   it('rejects traversal and cleans an owned first publication if the second fails', async () => {
     await expect(renderCommentAuthorFacts({ ...options, inventoryOutput: `${options.inventoryOutput}/../copy` })).rejects.toThrow('A2_CANONICAL_PATH_REQUIRED')
-    const unlink = vi.fn(async () => undefined); let calls = 0
+    const unlink = vi.fn(async () => undefined); const writes = []
     await expect(renderCommentAuthorFacts(options, { currentCommit: async () => 'a'.repeat(40), gitTree: async () => 'b'.repeat(40), policy, unlink,
       publicationLstat: async () => publicationStat(),
-      writeExclusiveJson: async () => { calls += 1; if (calls === 2) throw new Error('SECOND_WRITE_FAILED') } })).rejects.toThrow('SECOND_WRITE_FAILED')
+      publicationOpen: publicationOpen(writes, 2) })).rejects.toThrow('SECOND_WRITE_FAILED')
     expect(unlink).toHaveBeenCalledWith(options.acceptanceOutput)
   })
 
@@ -44,7 +53,7 @@ describe('A2 renderer', () => {
     ]) {
       const changed = structuredClone(original); mutate(changed)
       await expect(renderCommentAuthorFacts(options, { currentCommit: async () => 'a'.repeat(40), gitTree: async () => 'b'.repeat(40), policy,
-        publicationLstat: async () => publicationStat(), safeRead: async (path) => path === options.sourceManifest ? `${JSON.stringify(changed)}\n` : read(path), writeExclusiveJson: async () => undefined })).rejects.toThrow()
+        publicationLstat: async () => publicationStat(), safeRead: async (path) => path === options.sourceManifest ? `${JSON.stringify(changed)}\n` : read(path), publicationOpen: publicationOpen([]) })).rejects.toThrow()
     }
   })
 })

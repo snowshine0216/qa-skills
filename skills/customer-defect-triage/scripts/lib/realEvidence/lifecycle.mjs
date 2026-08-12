@@ -6,7 +6,7 @@ import { createVersionBundle } from '../version-bundle.mjs'
 import { validManifest, validReceipt, validResult } from '../stageTrust/observation.mjs'
 import { PROVIDER, MODEL, REASONING } from './constants.mjs'
 import { exactE2Path, prepareDirectory, publish, publishGroup, roots, safeDirectoryList, safeJson } from './io.mjs'
-import { gitTree } from './git.mjs'
+import { currentCommit, gitTree } from './git.mjs'
 import { loadObservationSource } from './source.mjs'
 
 const bundle = (commit) => createVersionBundle({ codeRevision: commit, reducerVersion: 'triage-reducer/v1',
@@ -17,6 +17,7 @@ const receiptFor = (stream, record) => ({ schemaVersion: 'customer-defect-triage
 export const prepareRealEvidence = async ({ sourceManifest, exactCommit, outputDir }, overrides = {}) => {
   const { e2 } = roots(overrides)
   if (outputDir !== e2 || !/^[a-f0-9]{40}$/.test(exactCommit)) throw new Error('REAL_E2_CANONICAL_PATH_REQUIRED')
+  if (await currentCommit(overrides) !== exactCommit) throw new Error('REAL_E2_STALE_COMMIT')
   const source = await loadObservationSource(sourceManifest, overrides)
   const versionBundle = bundle(exactCommit)
   const resultPath = `${e2}/validated-result.json`
