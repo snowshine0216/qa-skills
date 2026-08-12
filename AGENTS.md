@@ -10,12 +10,20 @@ These instructions apply to the entire repository. Subdirectory-specific overrid
 
 1. **Follow CLAUDE.md** — functional programming, TDD, immutability, no shared mutable state
 2. **TDD is mandatory** — write failing test before implementation
-3. **Flat skills directory** — `skills/<name>/`, never nested subdirectories
+3. **Structured skill layout** — group domain code and tests in mirrored subtrees; flat module collections are forbidden except for dispatch entrypoints. Read `docs/agents/skill-layout.md` before adding or moving skill code, fixtures, campaigns, or persisted artifacts.
 4. **Never commit secrets** — `.env`, credentials, webhook URLs
+
+## Artifact Locations
+
+- **Mutable runs:** Write durable run state below the primary Git checkout's structured `output/<skill>/` tree. Treat linked-worktree output as disposable scratch space.
+- **Immutable evidence:** Publish sanitized, hash-verified inputs and provenance below the owning tracked benchmark or campaign directory so a fresh clone can verify them without `output/`.
+- **Test artifacts:** Use temporary directories or an injected fixture-output policy.
+
+Before capturing or publishing benchmark evidence, read that benchmark's README for its exact roots and review gates.
 
 ## Skills Loading
 
-Skills are discovered via `SKILL.md` files in `skills/*/SKILL.md`.
+Skills are discovered via `SKILL.md` files in `skills/*/SKILL.md`. This is the discovery boundary, not permission for flat internal storage.
 
 Required SKILL.md frontmatter:
 ```yaml

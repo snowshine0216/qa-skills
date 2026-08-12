@@ -10,7 +10,7 @@ Implement the approved [Customer Defect Triage Page Design](../superpowers/specs
 - Just closed: **Stage 1 — Revised five-project source fidelity** ([PR #688](https://github.com/xuyin_mstr/qa-skills/pull/688), squashed into `codex/customer-defect-triage` as `031023039a9c321b83117abe76f615861ca794cd`).
 - Exact reviewed Stage 1 candidate: `f50a8cc1fa902eff083e6cc6723b79bc869414d3`; its A1–A5/E1–E2 gate is green.
 - In progress: **Stage 2 — Comment consolidation and real outer-orchestrator evidence**.
-  - Milestone: "Complete sanitized source evidence becomes provenance-bearing observations and deterministic triage states, while every model-dependent extraction pauses at a strict manifest/result/resume boundary and one real exact-commit authenticated-outer-orchestrator capture is independently approved."
+  - Amended milestone pending approval: "A squash/handoff-safe promotion seal and rooted successor trust transition bind the complete reviewed Stage 1 closure to an exact Stage 2 A1–A5/E1–E2 contract; complete body-free source evidence becomes provenance-bearing observations and deterministic triage states; every model-dependent extraction pauses at a strict manifest/result/resume boundary; and one real exact-commit authenticated-outer-orchestrator capture and the final Stage 2 gate capsule are independently approved."
 - Remaining after that: Stage 3 — lifecycle replay; Stage 4 — owner research and calibrated proposals; Stage 5 — closed-defect knowledge synchronization; Stage 6 — service/dashboard/actions/delivery; Stage 7 — scheduling and rollout.
 - Stage branch: `codex/customer-defect-triage-s2`, created from the integration handoff commit in the kept worktree at `/Users/xuyin/.codex/worktrees/customer-defect-triage/qa-skills`.
 - Integration branch: `codex/customer-defect-triage`.
@@ -30,6 +30,24 @@ The user explicitly approved both amendments on 2026-08-10. The canonical design
 
 The approved promotion protocol binds reviewed candidate `f50a8cc1fa902eff083e6cc6723b79bc869414d3`, its tree-equivalent squash `031023039a9c321b83117abe76f615861ca794cd`, the allowed-path handoff/closeout chain, and the first Stage 2 trust-bootstrap commit in one content-addressed independently approved seal. The gate validates current `HEAD` as a first-parent descendant of that bootstrap and rejects missing, duplicate, replaced, drifted, rewritten, or unbound evidence. It never accepts an arbitrary historical green gate.
 
+## Approved Task 2.6 successor-trust amendment
+
+Tasks 2.2–2.5 exposed a second, distinct trust-evolution boundary. The approved Stage 2 gate requires A1–A5/E1–E2, but the Stage 1 bootstrap-sealed `gate-contracts.mjs` still declares Stage 2 as A1–A4/E1–E2. `gate-contracts.mjs`, `gate-command.mjs`, `gate.mjs`, the CLI, and registry are among the 20 exact blobs bound by the Stage 1 promotion seal. Editing them in place yields `BOUND_BLOB_MISMATCH`; leaving them unchanged would let Stage 3 accept a gate missing A5. Neither outcome is acceptable.
+
+The proposed correction is a narrow successor trust module rooted in the existing promotion seal:
+
+- Leave all 20 original protected blobs byte-identical through the exact successor commit so the Stage 1 promotion command remains green throughout transition review. The successor seal then fixes/revalidates that historical predecessor; later application CLI changes are non-authorizing and do not replace the successor chain.
+- Add exactly 26 protected paths: fixed launcher `scripts/stage-trust.mjs`; fourteen focused production leaves under `scripts/lib/stageTrust/`, including dedicated authority and Stage 4/6/7 modules; plus eleven mirrored public-seam test/helper leaves under `scripts/test/stageTrust/`. The launcher is the authorizing command and cannot accept a production policy/module/handler/adapter path or load mutable application runtime before trust selection. Every protected module remains at most 200 lines and every function at most 50 lines without minification or packed statements.
+- Seal one exact direct-child successor transition containing `predecessor.json`, `successor.json`, `contract.json`, `verification.json`, `approval.json`, and `seal.json`. It binds the Stage 1 seal/closure, accepted predecessor commit/tree, successor commit/tree/path/mode/blob map, and exact Stage 2 A1–A5/E1–E2.
+- After the transition, seal the final Stage 2 gate as a four-file capsule binding exact candidate/evidence bytes, real E2, both predecessor seal hashes, and the next Stage 3 contract. Stage 3 uses `node skills/customer-defect-triage/scripts/stage-trust.mjs require-gate --stage 2`; every later stage advances the same capsule chain, while legacy application CLI success is not authority.
+- Keep the contract language closed and non-executable. A new verification primitive or trust/approval mechanism requires another rooted successor transition.
+
+The user explicitly approved this design amendment and cheaper-model implementation, then approved the final exact 26-path structured surface on 2026-08-12 after fresh review proved the twenty-path tree still required compressed validators. `docs/design/customer-defect-triage/structured-layout.md` now records the complete mirrored-domain destination, the frozen Stage 1 exception, and the later migration sequence. The approved Stage 6 A5 contract remains raw `results.json` plus a separate manifest that transitively binds the exact captures and machine-readable accessibility report. The final 26-path correction is controller-green: all modules meet the 200/50/160 readability limits, the 15-file production graph has zero unresolved imports or cycles, the focused trust suite passes 68/68, and the compatibility-policy suite passes 117/117. Fresh exact-OID reviews follow the rebuilt commits. No transition capture, `--approved-by xuyin`, real E2 dispatch, or Stage 2 gate write has started. Plan approval authorizes implementation/review only; every later approval boundary remains separate.
+
+Fresh specification review found that the 16 `BCDA-10700` facts prove acceptance behavior but cannot prove five-project completeness. The durable correction keeps that artifact and adds protected A2 `full-comment-inventory.json`, bound to the sealed Stage 1 reconciliation and every reconciled source record. At the current root it enumerates 33 issues and 216 comments across the five projects with exact per-issue counts. Stage 4 must match that inventory exactly in its corpus generations, raw processor ledger, and adjudication; project labels and internally consistent truncated counts are insufficient.
+
+Exact-OID reviews of `801fe986` rejected two remaining trust gaps: the inventory's source hashes were self-declared rather than externally rooted, and authentic Jira `-0400` source revisions could not pass the UTC-only Stage 4 timestamp validator. The successor correction protects the exact 33-record canonical source-set root plus reconciliation digest, fixes the initial lifecycle generation and cutoff to sealed Stage 1 values, validates Jira offsets without broadening approval timestamps, and rejects null decided assignments. Rebuild and fresh exact-OID reviews are required; no canonical transition action occurred.
+
 ## Branch + PR
 
 - Current branch: `codex/customer-defect-triage-s2`.
@@ -37,15 +55,21 @@ The approved promotion protocol binds reviewed candidate `f50a8cc1fa902eff083e6c
 - Stage 1 PR candidate: `f50a8cc1fa902eff083e6cc6723b79bc869414d3`.
 - Integration squash: `031023039a9c321b83117abe76f615861ca794cd`.
 - Stage 2 branch was created after approval: `codex/customer-defect-triage-s2`.
+- Current Stage 2 worktree: controller-green exact 26-path correction; rebuild the governing-docs commit and its direct-child implementation commit before exact-OID review.
 
 ## Environment & ports
 
 - Verified toolchain: Node.js `v25.8.1`, npm `11.11.0`.
 - Planned internal service: unauthenticated `0.0.0.0:4319`; no service is running yet.
-- Durable output root: `${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage/`.
-- Stage 1 gate/evidence: `/Users/xuyin/.qa-skills/output/customer-defect-triage/gates/stage-1/`.
+- Durable output root: `/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage/`.
+- Stage 1 gate/evidence: `/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage/gates/stage-1/`.
 - Live Jira reads require `JIRA_BASE_URL`, `JIRA_EMAIL`, and `JIRA_API_TOKEN`, loaded through `lib/env.mjs` from ignored environment files. Never print or commit them.
 - Local SDD records remain gitignored under `.superpowers/sdd/2026-08-09-customer-defect-triage-implementation/`.
+
+## Output relocation — 2026-08-12
+
+- The design documents previously repeated the global `QA_SKILLS_HOME` fallback used by generic output helpers. This triage run instead uses the primary checkout's durable mutable-run root above.
+- The existing `/Users/xuyin/.qa-skills/output/customer-defect-triage/` tree is migrated byte-for-byte to that root with a SHA-256 manifest; it is not committed because `output/` remains mutable and gitignored.
 
 ## Done (with evidence)
 
@@ -65,13 +89,27 @@ The approved promotion protocol binds reviewed candidate `f50a8cc1fa902eff083e6c
 - [x] Refactored and approved the Stage 1→2 entry model: candidate/squash/closeout/bootstrap promotion closure plus protected independent seal; no exact-current-Stage-1-HEAD deadlock and no unbound historical bypass.
 - [x] Updated the design/plan verification tables for body-free author provenance, multi-QE statistics, any-match correctness, assignment separation, `BCDA-10700`, and promotion-chain mutation cases.
 - [x] Created `codex/customer-defect-triage-s2` from the integration handoff commit.
+- [x] Task 2.1 promotion bootstrap and hardening landed through `6445032d`; the canonical Stage 1 promotion seal is independently approved and remains green at current descendants.
+- [x] Task 2.2 landed through `4abf8484`: reviewed comment identities produce body-free, immutable `jira_comment` author facts with exact provenance binding.
+- [x] Task 2.3 landed through `ac0017fb`: canonical sanitized manifest/schema/version boundaries, deterministic text sanitizer, durable exclusive publication, and topology regression coverage are approved.
+- [x] Task 2.4 landed through `3de1effd`: exact manifest/result/dispatch/attempt joins, immutable independently reread stream receipts, honest token/time/rate evidence, and one bound retry with partial recovery are approved.
+- [x] Task 2.5 landed through `bb7006ab`: completed-resume-only consolidation, canonical source revision/fingerprint binding, stable repeated-observation ordering, six golden adjudications at `goldenMatchRate === 1`, and zero lost human observations are approved.
+- [x] Final scoped Task 2.2–2.5/no-bridge verification passed 14 files / 327 tests; process-budget audits passed 7/7; task reviews report no remaining findings; tracked worktree was clean before this docs-only amendment.
 
 ## Remaining (ordered)
 
-- [ ] Commit this approved docs/handoff amendment as the sole allowed-path closeout commit for the promotion closure.
-- [ ] Execute Stage 2 Task 2.1 through the plan-identified SDD workspace: fresh `gpt-5.6-terra`/high implementer, mandatory red-green-refactor evidence, fresh `gpt-5.6-sol`/high review, then exact-bootstrap human promotion approval before Tasks 2.2–2.6.
-- [ ] Execute Tasks 2.2–2.6 sequentially with fresh cheaper `gpt-5.6-terra` implementers and fresh task reviews. Preserve comment-author `accountId` and timestamp provenance through sanitization and manifest/result/resume boundaries without comment bodies.
-- [ ] Capture one real exact-commit authenticated-outer-orchestrator manifest/dispatch/result/resume chain, obtain independent E2 approval, run A1–A5/E1–E2, and close Stage 2 with `stage-done`.
+- [x] Obtained explicit user approval for the Task 2.6 successor-trust design/plan/handoff amendment on 2026-08-11.
+- [x] Committed the approved docs-only amendment while the original Stage 1 promotion gate remained green.
+- [x] Obtained explicit approval for the exact eight-path successor topology after the complete readable trust tests proved incompatible with a two-file 200-line cap.
+- [x] Obtained explicit approval for the final exact eleven-path successor topology after production and test readability audits proved the eight-path layout still required packed statements and multi-thousand-character lines.
+- [x] Obtained explicit approval for the final exact twenty-path QPO-style successor topology after fully expanded production semantics exceeded the eighteen-path capacity and flat layout was forbidden.
+- [x] Obtained explicit approval for the final exact 26-path QPO-style successor topology and documented the full future skill layout after the twenty-path review found remaining compression and trust-boundary gaps.
+- [x] Obtained explicit approval for Stage 6 A5 to protect raw Playwright JSON plus `capture-accessibility-manifest.json`, which transitively hashes the exact eleven captures and `accessibility.json` instead of trusting self-authored zero counts.
+- [x] Complete the 26-path Task 2.6 refactor through SDD with cheaper implementers and mandatory TDD; preserve the corrected authority, predecessor, Stage 4/6/7, approval, and timestamp semantics.
+- [ ] Rebuild the docs and implementation commits, then obtain fresh `gpt-5.6-sol`/high Standards and Spec reviews of the exact implementation OID.
+- [ ] Only after both exact-OID reviews approve, capture and verify the transition; do not review or seal it without the later approval boundary.
+- [ ] After the successor seal is approved and both entry commands pass, implement the Task 2.6 real-evidence commands with a fresh cheaper `gpt-5.6-terra`/medium implementer and fresh review.
+- [ ] Capture one real exact-commit authenticated-outer-orchestrator manifest/dispatch/result/resume chain; stop for independent E2 approval; run A1–A5/E1–E2; stop for final Stage 2 gate-capsule approval; then close Stage 2 with `stage-done`.
 - [ ] Carry the approved `processedBy[]`/assignment/statistics requirements into Stage 4 and Stage 6 without reintroducing a processed boolean or winner-only processor field.
 - [ ] Address or deliberately schedule the Stage 1 P1 reliability items recorded under `Customer defect triage follow-ups` in `TODOS.md` before unattended Stage 7 rollout.
 
@@ -81,27 +119,33 @@ The approved promotion protocol binds reviewed candidate `f50a8cc1fa902eff083e6c
 - The final full repository suite is green; the earlier handoff's load-timeout limitation did not recur.
 - The final exact-candidate E1 retry initially returned a transient `fetch failed`; an immediate read-only retry succeeded with zero mismatches and unchanged candidate counts.
 - Stage 1 evidence is bound to PR candidate `f50a8cc1`, while the mandatory squash created integration commit `03102303`. The required handoff commit advances integration again. This exposes the pre-existing Stage 2 exact-`HEAD` entry-contract incompatibility described above; it must be designed, not bypassed.
+- Task 2.6 found that the original Stage 1 promotion hardening worked as intended: it rejects changing the legacy Stage 2 contract from A1–A4 to A1–A5. The successor-trust amendment is therefore a new explicitly governed transition, not a defect workaround or weakening of Task 2.1.
+- The first six-path implementation attempt accumulated complete adversarial and real-workflow coverage that cannot fit readably within two 200-line test modules. The approved correction adds exactly two focused fixture helpers; deleting coverage or hiding it through packed/minified statements remains prohibited.
+- Repository-wide `npm test` attempts during Tasks 2.3–2.5 repeatedly encountered unrelated knowledge-dashboard timing flakes or a synthetic Stage 1 Git-fixture wrapper that produced no trustworthy final aggregate status. Focused owned/compatibility/no-bridge/process-budget suites and isolated flake adjudications are recorded; no aggregate without a final exit summary is claimed as passing.
 
 ## Awaiting human confirmation
 
-- None for the docs amendment; the user explicitly approved it and authorized Stage 2 implementation.
-- Task 2.1's independently reviewed exact-bootstrap promotion seal still requires the plan's real human approval at that evidence boundary; do not write `--approved-by xuyin` before that confirmation.
+- After implementation and independent review, separate approval of the exact successor transition; do not run `review-successor --approved-by xuyin` based on plan approval alone.
+- Later, separate real E2 approval and final Stage 2 gate-capsule approval; neither is authorized yet.
 
 ## Gotchas & landmines
 
+- Stage 6 A5 has exactly two protected top-level artifacts. The capture manifest must hash-match raw `results.json`, `accessibility.json`, and all eleven named screenshots; do not accept report-only evidence or self-authored accessibility counts.
 - `not_triage_eligible` means the issue remains valid source data but does not satisfy the current active-triage predicate; it must not be discarded. `processedBy[]` is a separate downstream dimension.
 - `BCDA-10700` is the acceptance example for comment-derived multi-QE processing. Do not change Stage 1 membership semantics merely to make it processed.
 - Do not treat dashboard selection or Jira assignment as processing. Pending assignment is `assignmentCommand.selectedAccountId`; confirmed assignment is `currentAssignee`; processing requires separate qualifying evidence.
 - Keep `caseStatusCandidate`/`customfield_10128` deferred until a later explicit semantic decision.
 - Keep Jira Integration and xuyin identities distinct; all identity comparisons use exact Jira `accountId`.
 - Do not reuse the Stage 1 gate as if it were current integration `HEAD`; Task 2.1 must produce and validate the approved bound promotion closure/seal before domain work.
+- Do not modify the original 20 `TRUST_CORE_PATHS` to make Stage 2 A5 pass. The current seal must remain green through the exact successor transition and final Stage 2 A1 (Task 2.6 wiring stays in unbound `stage2-runtime.mjs` plus new modules); after Stage 2 closes, downstream authority is the successor capsule chain rather than the legacy current-HEAD command.
+- Do not treat `run.sh require-gate --stage 2`, direct legacy CLI output, or a mutable runtime handler as Stage 2 authority. After approval, only the fixed `stage-trust.mjs` launcher and sealed capsule chain authorize Stage 3.
 - Do not edit `docs/design/customer-defect-triage/stage-5-closed-knowledge-sync.md`; its SHA-256 must remain `63d5aa41a19556ab0d88f61f1c225607c636b5957f7bf9a4d74b1bbb67cd589b`.
 - Deferred P1s are explicit in `TODOS.md`: stale record pruning, Jira snapshot TOCTOU, rebuild serialization/temp-file uniqueness, operational I/O propagation, excluded-input accounting, and authenticated approval provenance.
 
 ## Next command to run
 
 ```bash
-cd /Users/xuyin/.codex/worktrees/customer-defect-triage/qa-skills && test "$(git branch --show-current)" = "codex/customer-defect-triage-s2" && /Users/xuyin/.codex/plugins/cache/openai-curated-remote/superpowers/6.2.0/skills/subagent-driven-development/scripts/sdd-workspace docs/superpowers/plans/2026-08-09-customer-defect-triage-implementation.md
+cd /Users/xuyin/.codex/worktrees/customer-defect-triage/qa-skills && test "$(git branch --show-current)" = "codex/customer-defect-triage-s2" && git diff --check && git diff -- docs/design/customer-defect-triage/stage-2-comment-consolidation.md docs/superpowers/plans/2026-08-09-customer-defect-triage-implementation.md docs/handoffs/2026-08-10-customer-defect-triage.md
 ```
 
-Then read the workspace `progress.md`, generate the Task 2.1 brief, record `BASE`, and dispatch the fresh cheaper-model implementer under mandatory TDD. Do not start Task 2.2 until Task 2.1 review is clean and the exact-bootstrap promotion seal has genuine human approval.
+Complete and verify the exact 26-path implementation described in `docs/design/customer-defect-triage/structured-layout.md`. Rebuild it as the direct child of the approved docs commit and obtain fresh exact-OID Standards and Spec approvals. Only if both approve, capture and verify the successor transition; do not review or seal it without the separate later approval boundary.
