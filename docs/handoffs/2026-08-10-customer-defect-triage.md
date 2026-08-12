@@ -23,7 +23,7 @@ The user approved [Parallel-Lane Acceleration](../superpowers/plans/2026-08-12-c
 - Fresh v3 A1-A5/E1 artifacts profile-validate. A2 contains 33 issues / 216 comments, A4 has `goldenMatchRate: 1` and zero lost human observations, and A5 is green with zero binding/stream/zero-count findings.
 - The v3 real-E2 manifest is immutable partial evidence. A fresh authenticated call completed as `019ff779-8f98-7dc3-9a4d-6b528bc564d6` with 20,551 input and 346 output tokens, but no dispatch/result package was published because the root-owned verifier is hard-coded to v2 schemas and cannot accept the v3 schemas required by the application.
 - Task 5 in the closure-remediation plan is approved under the user's blanket authority: implement an append-only v4 successor, preserve all v3 bytes, upgrade and re-pin the exact external verifier, recapture evidence, and perform a new real fetch. Stage closure remains reserved for the user.
-- The reviewed v4 implementation is code-only until the next authority boundary: it activates `trust-amendments/v4/` and `attempts/v4/`, preserves v1-v3 history including partial v3 E2 bytes, and pins verifier source SHA-256 `ef192d5a09202e0c37b11318b6afddd5f1513f433770a5579b0135e041b3c3cc`. It accepts only internally coherent v2, v3, or v4 E2 packages and rejects mixed packages. It does not install the verifier or write canonical evidence.
+- The reviewed v4 implementation is code-only until the next authority boundary: it activates `trust-amendments/v4/` and `attempts/v4/`, preserves v1-v3 history including partial v3 E2 bytes, and pins verifier source SHA-256 `0ae9ff2b68d60d46c9cbe1304fdd78a1df8612f3af34452ffac41f0254720042`. It accepts only internally coherent v2, v3, or v4 E2 packages and rejects mixed packages. It does not install the verifier or write canonical evidence.
 - The only production root remains `/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage`; `/Users/xuyin/.qa-skills/output/customer-defect-triage` remains absent. The structured layout source of truth is `docs/design/customer-defect-triage/structured-layout.md`.
 
 ### Stage 2 sealed v3 predecessor — 2026-08-13
@@ -104,8 +104,8 @@ Exact-OID reviews of `801fe986` rejected two remaining trust gaps: the inventory
 
 ## Stage 2 closure successor — 2026-08-12
 
-- The original `trust-amendment/` and first E2 attempt are immutable historical evidence. The successor authority is append-only at `gates/stage-2/trust-amendments/v2/`, with exactly six locked canonical JSON documents and a bound hash of `trust-amendment/seal.json`.
-- The active evidence contract uses `gates/stage-2/attempts/v2/{automated,eyeball,real}/`; fresh public A4, A5, E1, and real E2 commands must write only there. Fixture A5 output remains incapable of qualifying as real E2.
+- The original `trust-amendment/`, v2 successor, and their first E2 attempt are immutable historical evidence. The active successor authority is append-only at `gates/stage-2/trust-amendments/v4/`, while earlier amendment packages remain sealed historical records.
+- The active evidence contract uses `gates/stage-2/attempts/v4/{automated,eyeball,real}/`; fresh public A4, A5, E1, and real E2 commands must write only there. Fixture A5 output remains incapable of qualifying as real E2.
 
 - Explicit successor approval was captured as `approvedBy: xuyin`; canonical `require-entry --stage 2` passes against sealed successor `4c1182fbbccf969bf630468f4657c44c60dfd018`.
 - Exact reviewed amendment successor `18131d4dbf296f4785b4b59f98ff22e742027bfc` is a direct child of fixed baseline `46bb577e82d8f4449ea46fdb618d4fceb7496450`. Its exact maps contain 61 changed paths, 117 protected paths, and 85 baseline paths; the executing production import closure contains 80 protected roots.

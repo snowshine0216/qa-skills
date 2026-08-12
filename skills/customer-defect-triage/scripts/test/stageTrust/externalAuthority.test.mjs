@@ -15,7 +15,7 @@ it("accepts only an exact hash-bound decision from an injected verifier seam", (
   let inspectedHash;
   const metadata = { verifierPath: "/fixture/verifier", inspect: (_path, expectedHash) => (inspectedHash = expectedHash, true), runner };
   expect(verifyExternalAuthority("fixture", payload, metadata)).toBe(true);
-  expect(AUTHORITY_VERIFIER_SHA256).toBe("ef192d5a09202e0c37b11318b6afddd5f1513f433770a5579b0135e041b3c3cc");
+  expect(AUTHORITY_VERIFIER_SHA256).toBe("0ae9ff2b68d60d46c9cbe1304fdd78a1df8612f3af34452ffac41f0254720042");
   expect(sha256(readFileSync(new URL("../../authorityVerifier/verifier.py", import.meta.url)))).toBe(AUTHORITY_VERIFIER_SHA256);
   expect(inspectedHash).toBe(AUTHORITY_VERIFIER_SHA256);
   expect(verifyExternalAuthority("fixture", payload, { ...metadata, runner: () => "approved\n" })).toBe(false);
