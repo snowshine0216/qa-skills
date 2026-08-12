@@ -2,7 +2,7 @@
 
 Read this reference when adding or moving skill code, tests, fixtures, campaigns, or persisted artifacts.
 
-For customer-defect-triage work, also read `docs/design/customer-defect-triage/structured-layout.md`. It is the authority for the final mirrored domain tree, the frozen Stage 1 exception, the 26-path Task 2.6 surface, and the later migration sequence.
+For customer-defect-triage work, also read `docs/design/customer-defect-triage/structured-layout.md`. It is the authority for the current domain tree, frozen legacy exceptions, canonical output root, sealed gate packages, and governed durable-record hierarchy.
 
 ## Repository layout
 

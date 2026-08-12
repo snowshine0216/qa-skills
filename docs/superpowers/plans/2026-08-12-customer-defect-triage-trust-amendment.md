@@ -1,5 +1,7 @@
 # Plan: Stage 2 Real-Evidence Trust Amendment
 
+**Implementation status (2026-08-12):** Exact successor `18131d4dbf296f4785b4b59f98ff22e742027bfc` is a direct child of fixed baseline `46bb577e82d8f4449ea46fdb618d4fceb7496450`. Independent Spec and Standards/Security reviews found no issues and approved amendment capture. The exact maps contain 61 changed, 117 protected, and 85 baseline paths. Amendment capture/review, privileged installation, real E2, and final capsule approval remain separate boundaries.
+
 ## Context
 
 Task 2.6 cannot complete under the sealed successor transition even though its entry gate remains valid. The sealed Stage 1 `BCDA-10700` source record does not contain `fields.sanitizedObservationEvidence`, and its reconciliation row does not contain `sanitizedObservationEvidenceSha256`. The protected real-E2 validator requires both fields, so canonical prepare correctly stops before writing.
@@ -29,10 +31,10 @@ The correction is a second append-only transition. It authorizes replacement tru
 
 ## Assumptions & open questions
 
-- The amendment baseline will be the exact docs/feasible-fix commit approved by review. The amendment successor will be its direct child.
+- The amendment baseline is `46bb577e82d8f4449ea46fdb618d4fceb7496450`; the reviewed direct-child successor is `18131d4dbf296f4785b4b59f98ff22e742027bfc`.
 - The existing transition seal must validate at the baseline, successor, and every later first-parent descendant.
 - The production rate authority initially permits measured tokens with pricing unavailable; all monetary fields remain null with an explicit reason.
-- Open approval decision: authorize the append-only topology, A2 supplemental prompt artifact, coordinated v2 E2 schemas, and the root-owned verifier prerequisite as one amendment.
+- The append-only topology, A2 supplemental prompt artifact, coordinated v2 E2 schemas, and root-owned verifier prerequisite are approved for implementation. Review of the captured amendment is still a distinct approval.
 - Open operational decision: installation of the root-owned verifier is a separate privileged action. The implementation may prepare a reviewed installer/wizard, but cannot treat installation as implicitly approved.
 
 ## Out of scope
@@ -71,10 +73,10 @@ The correction is a second append-only transition. It authorizes replacement tru
 
 | # | Check | Command | Pass criterion |
 |---|---|---|---|
-| A1 | Old seal plus amendment topology | `npx vitest run skills/customer-defect-triage/scripts/test/stageTrust/transition.test.mjs skills/customer-defect-triage/scripts/test/stageTrust/amendment.test.mjs` | Exit 0; old seal drift and amendment topology mutations fail closed. |
-| A2 | Exact A2 prompt authority | `npx vitest run skills/customer-defect-triage/scripts/test/realEvidence/renderer.test.mjs skills/customer-defect-triage/scripts/test/stageTrust/profiles.test.mjs` | Exit 0; exact 33/216 corpus and the supplemental prompt commitment validate against fixed anchors. |
+| A1 | Old seal plus amendment topology | `npx vitest run skills/customer-defect-triage/scripts/test/stageTrust/transition.test.mjs skills/customer-defect-triage/scripts/test/stageTrust/amendment/topology.test.mjs skills/customer-defect-triage/scripts/test/stageTrust/amendment/integration.test.mjs` | Exit 0; old seal drift, exact maps, lineage, import closure, and amendment topology mutations fail closed. |
+| A2 | Exact A2 prompt authority | `npx vitest run skills/customer-defect-triage/scripts/test/realEvidence/renderer.test.mjs skills/customer-defect-triage/scripts/test/promptAuthority/sanitizedObservationEvidence.test.mjs skills/customer-defect-triage/scripts/test/stageTrust/profiles.test.mjs` | Exit 0; exact 33/216 corpus and the supplemental prompt commitment validate against fixed anchors. |
 | A3 | V2 prepare/resume/verify/review | `npx vitest run skills/customer-defect-triage/scripts/test/realEvidence` | Exit 0; ten-file lifecycle and all adversarial schema/hash/path cases pass. |
-| A4 | Public command reachability | `npx vitest run skills/customer-defect-triage/scripts/test/cli.test.mjs skills/customer-defect-triage/scripts/test/realEvidence/contracts.test.mjs` | Exit 0; all four commands reach reviewed handlers and malformed options exit 1. |
+| A4 | Public command reachability | `npx vitest run skills/customer-defect-triage/scripts/test/realEvidence/contracts.test.mjs skills/customer-defect-triage/scripts/test/realEvidence/public-lifecycle.test.mjs skills/customer-defect-triage/scripts/test/realEvidence/public-adapters.test.mjs` | Exit 0; all four commands reach reviewed handlers, governed durable sets validate, and malformed options fail closed. |
 | A5 | Entry and full repository gates | `node skills/customer-defect-triage/scripts/stage-trust.mjs require-entry --stage 2 && npm test` | Exit 0; amendment entry validates and repository quality gate is green. |
 | A6 | Root discipline | `test ! -e /Users/xuyin/.qa-skills/output/customer-defect-triage && test ! -e /Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage/gates/stage-2/real/E2` | Exit 0 before authorized capture; neither forbidden legacy output nor premature canonical E2 exists. |
 
@@ -82,6 +84,6 @@ The correction is a second append-only transition. It authorizes replacement tru
 
 | # | What to look at | How to get there | What "good" looks like | Evidence artifact |
 |---|---|---|---|---|
-| E1 | Amendment transition | Inspect canonical `gates/stage-2/trust-amendment/{verification,approval,seal}.json`. | Old transition seal, exact baseline/successor, complete protected map, and v2 contract are hash-bound; approver is `xuyin`. | `gates/stage-2/trust-amendment/` |
+| E1 | Amendment transition | Inspect all six canonical `gates/stage-2/trust-amendment/{baseline,successor,contract,verification,approval,seal}.json` files. | Old transition seal, exact baseline/successor, complete protected map, and v2 contract are hash-bound; approver is `xuyin`. | `gates/stage-2/trust-amendment/` |
 | E2 | Supplemental prompt evidence | Inspect A2 `sanitized-observation-evidence.json` beside facts/inventory. | Body-free evidence IDs and hashes join exact Stage 1 source bytes and exact A2 facts without claiming Stage 1 stored the derived prompt. | `gates/stage-2/automated/A2/sanitized-observation-evidence.json` |
 | E3 | Real outer evidence | Inspect canonical E2 verification before approval. | Exact candidate/bundle/rate authority/attempt/stream records join with zero residuals and authenticated outer authority. | `gates/stage-2/real/E2/verification.json` |

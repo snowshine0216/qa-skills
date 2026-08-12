@@ -16,6 +16,7 @@ These instructions apply to the entire repository. Subdirectory-specific overrid
 ## Artifact Locations
 
 - **Mutable runs:** Write durable run state below the primary Git checkout's structured `output/<skill>/` tree. Treat linked-worktree output as disposable scratch space.
+- **Customer defect triage:** Its only production root is `/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage`. Never write this campaign beneath `~/.qa-skills`; follow `docs/design/customer-defect-triage/structured-layout.md` for its gate, run, and durable-record hierarchy.
 - **Immutable evidence:** Publish sanitized, hash-verified inputs and provenance below the owning tracked benchmark or campaign directory so a fresh clone can verify them without `output/`.
 - **Test artifacts:** Use temporary directories or an injected fixture-output policy.
 
