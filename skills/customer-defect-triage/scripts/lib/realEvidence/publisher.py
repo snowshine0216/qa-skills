@@ -89,8 +89,14 @@ def write_document(directory, name, content, fault):
         raise
 
 
-def confirm_path(root, parts, expected):
-    cursor = os.dup(root)
+def absolute_parts(path):
+    if not os.path.isabs(path):
+        reject("REAL_E2_CANONICAL_PATH_REQUIRED")
+    return [name for name in path.split("/") if name]
+
+
+def confirm_path(anchor, parts, expected):
+    cursor = os.dup(anchor)
     try:
         for index, name in enumerate(parts):
             child = os.open(name, DIR_FLAGS, dir_fd=cursor)
@@ -111,11 +117,14 @@ def swap_parent(descriptors, parts):
 
 
 def publish(payload):
-    root = os.open(payload["root"], DIR_FLAGS)
-    descriptors = [root]
+    anchor = os.open("/", DIR_FLAGS)
+    root_parts = absolute_parts(payload["root"])
+    root_descriptors = open_path(anchor, root_parts)
+    root = root_descriptors[-1]
+    descriptors = []
     written = []
     try:
-        root_identity = directory_identity(root)
+        root_identities = [directory_identity(anchor)] + [directory_identity(item) for item in root_descriptors[1:]]
         descriptors = open_path(root, payload["parts"], payload["action"] == "prepare")
         identities = [directory_identity(item) for item in descriptors]
         if payload["action"] == "prepare":
@@ -123,6 +132,9 @@ def publish(payload):
             directory_identity(descriptors[-1], 0o700)
         elif payload["action"] == "publish":
             fault = payload.get("testFault")
+            if fault == "root_swap":
+                swap_parent(root_descriptors, root_parts)
+                fault = None
             if fault == "parent_swap":
                 swap_parent(descriptors, payload["parts"])
                 fault = None
@@ -134,9 +146,8 @@ def publish(payload):
             name, expected = payload["leaf"], tuple(payload["identity"])
             if same_leaf(descriptors[-1], name, expected):
                 os.unlink(name, dir_fd=descriptors[-1])
+        confirm_path(anchor, root_parts, root_identities)
         confirm_path(root, payload["parts"], identities)
-        if directory_identity(root) != root_identity:
-            reject("REAL_E2_PATH_RACE")
         return [[item[2][0], item[2][1]] for item in written]
     except Exception:
         for item in reversed(written):
@@ -145,7 +156,9 @@ def publish(payload):
     finally:
         for item in written:
             os.close(item[0])
-        for descriptor in reversed(descriptors):
+        for descriptor in reversed(descriptors[1:]):
+            os.close(descriptor)
+        for descriptor in reversed(root_descriptors):
             os.close(descriptor)
 
 

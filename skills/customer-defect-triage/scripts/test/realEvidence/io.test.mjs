@@ -44,6 +44,13 @@ describe('safe real evidence reads', () => {
     await expect(access(`${e2}.held/artifact.json`)).rejects.toThrow()
   })
 
+  it('rejects a canonical-root rename and cleans the leaf through the held root', async () => {
+    const dir = root(); const e2 = await prepareDirectory({ canonicalRoot: dir }); const leaf = `${e2}/artifact.json`
+    await expect(publish(leaf, { value: 4 }, { canonicalRoot: dir, testFault: 'root_swap' })).rejects.toThrow('REAL_E2_PATH_RACE')
+    await expect(access(leaf)).rejects.toThrow()
+    await expect(access(`${dir}.held/gates/stage-2/real/E2/artifact.json`)).rejects.toThrow()
+  })
+
   it('cleans an fd-relative leaf if the first post-open identity read fails', async () => {
     const dir = root(); const e2 = await prepareDirectory({ canonicalRoot: dir }); const leaf = `${e2}/artifact.json`
     await expect(publish(leaf, { value: 2 }, { canonicalRoot: dir, testFault: 'post_open_pre_identity' }))
