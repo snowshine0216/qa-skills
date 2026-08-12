@@ -32,11 +32,44 @@ it("rejects sensitive nested A4 values before E1 publication", async () => {
   await expect(renderTriageReview({ evaluation: a4(root), commentFacts: a2(root), outputDir: e1(root), candidateCommit: commit, candidateTree: tree, canonicalRoot: root })).rejects.toThrow("STAGE2_BODY_FREE_REQUIRED");
 });
 
-it("rejects malformed, duplicate, mismatched, and zero-hash A5 streams", async () => {
+it("rejects sensitive nested A2 keys before E1 publication", async () => {
+  const root = await attemptRoot();
+  await writeJson(a4(root), report);
+  await writeJson(a2(root), { ...facts, facts: [{ nested: { token: "opaque" } }] });
+  await expect(renderTriageReview({ evaluation: a4(root), commentFacts: a2(root), outputDir: e1(root), candidateCommit: commit, candidateTree: tree, canonicalRoot: root })).rejects.toThrow("STAGE2_BODY_FREE_REQUIRED");
+});
+
+const validAttempt = () => ({ attemptId: "attempt-1", status: "completed", bindingCount: 3,
+  streams: ["trace", "cost", "journal"].map((id) => ({ id, attemptId: "attempt-1", hash: "c".repeat(64) })) });
+const a5Fixture = (attempts) => ({ schemaVersion: "customer-defect-triage/spawn-resume-regression/v1", mode: "fixture_regression", attempts });
+
+it("writes derived zero-count A5 output for complete exact streams", async () => {
   const root = await attemptRoot();
   const outputDir = `${root}/gates/stage-2/attempts/v2/automated/A5`;
   const fixture = join(root, "fixture.json");
-  const streams = ["trace", "cost", "journal"].map((id) => ({ id, attemptId: "attempt-1", hash: "c".repeat(64) }));
-  await writeJson(fixture, { schemaVersion: "customer-defect-triage/spawn-resume-regression/v1", mode: "fixture_regression", attempts: [{ attemptId: "attempt-1", status: "completed", bindingCount: 4, streams }] });
-  await expect(verifySpawnResume({ fixtures: fixture, outputDir, candidateCommit: commit, candidateTree: tree, canonicalRoot: root })).rejects.toThrow("STAGE2_FIXTURE_INVALID");
+  await writeJson(fixture, a5Fixture([validAttempt()]));
+  const result = await verifySpawnResume({ fixtures: fixture, outputDir, candidateCommit: commit, candidateTree: tree, canonicalRoot: root });
+  expect(JSON.parse(await readFile(result.path, "utf8"))).toMatchObject({ completeAttemptEvidence: true, missingBindingCount: 0, crossStreamMismatchCount: 0, inventedZeroCount: 0 });
+});
+
+it("rejects every malformed A5 attempt record before publication", async () => {
+  const mutations = [
+    () => null,
+    (attempt) => ({ ...attempt, status: "pending" }),
+    (attempt) => ({ ...attempt, attemptId: "" }),
+    (attempt) => ({ ...attempt, streams: "not-an-array" }),
+    (attempt) => ({ ...attempt, streams: attempt.streams.slice(0, 2) }),
+    (attempt) => ({ ...attempt, streams: [{ ...attempt.streams[0] }, { ...attempt.streams[0] }, attempt.streams[2]] }),
+    (attempt) => ({ ...attempt, streams: [{ ...attempt.streams[0], id: "wrong" }, ...attempt.streams.slice(1)] }),
+    (attempt) => ({ ...attempt, streams: [{ ...attempt.streams[0], attemptId: "other" }, ...attempt.streams.slice(1)] }),
+    (attempt) => ({ ...attempt, streams: [{ ...attempt.streams[0], hash: "0".repeat(64) }, ...attempt.streams.slice(1)] }),
+    (attempt) => ({ ...attempt, streams: [{ ...attempt.streams[0], hash: "z".repeat(64) }, ...attempt.streams.slice(1)] }),
+    (attempt) => ({ ...attempt, bindingCount: 2 }),
+    (attempt) => ({ ...attempt, bindingCount: 4 }),
+  ];
+  for (const mutate of mutations) {
+    const root = await attemptRoot(), fixture = join(root, "fixture.json");
+    await writeJson(fixture, a5Fixture([mutate(validAttempt())]));
+    await expect(verifySpawnResume({ fixtures: fixture, outputDir: `${root}/gates/stage-2/attempts/v2/automated/A5`, candidateCommit: commit, candidateTree: tree, canonicalRoot: root })).rejects.toThrow("STAGE2_FIXTURE_INVALID");
+  }
 });

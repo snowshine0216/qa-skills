@@ -119,7 +119,7 @@ const validateTransitionDirectory = async (directory, fs, paths) => {
     writePackage: (documents, prior = [], final = false) => fs.writePackage(paths.amendmentV2, documents, prior, final, paths.root, currentHead) };
   if (verb === "capture-amendment-v2") return captureSuccessorAmendment({ baselineCommit: values["--baseline-commit"], successorCommit: values["--successor-commit"], priorSealSha256 }, deps);
   if (verb === "verify-amendment-v2") return verifySuccessorAmendment({ priorSealSha256, currentHead }, deps);
-  return reviewSuccessorAmendment({ priorSealSha256, approvedBy: values["--approved-by"] }, deps);
+  return reviewSuccessorAmendment({ priorSealSha256, currentHead, approvedBy: values["--approved-by"] }, deps);
 }; const requireEntryPath = async (values, fs, paths) => {
   if (!fs.canonicalDirectory(values["--predecessor-file"], paths.stage5Predecessor)) fail("PATH_OUTSIDE_ALLOWED_ROOT");
   if (!fs.canonicalDirectory(values["--entry-seal-dir"], paths.stage5SealDirectory)) fail("PATH_OUTSIDE_ALLOWED_ROOT");

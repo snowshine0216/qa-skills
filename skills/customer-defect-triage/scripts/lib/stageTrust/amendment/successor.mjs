@@ -39,13 +39,17 @@ export const validateSuccessorAmendment = ({ files, priorSealSha256 }) => {
   const { baseline, successor, contract } = captureDocuments(Object.fromEntries(AMENDMENT_FILES.slice(0, 3).map((name) => [name, files[name]])), priorSealSha256);
   const [verification, approval, seal] = AMENDMENT_FILES.slice(3).map((name) => parse(files[name]));
   if (!exact(verification, ["schemaVersion", "status", "baselineSha256", "successorSha256", "contractSha256"])
-    || !exact(verification, ["schemaVersion", "status", "baselineSha256", "successorSha256", "contractSha256"])
+    || verification.schemaVersion !== "customer-defect-triage/stage-trust-amendment-verification/v2"
     || verification.status !== "green" || !exact(approval, ["schemaVersion", "approvedBy", "approvalScope", "baselineSha256", "successorSha256", "contractSha256", "verificationSha256"])
-    || approval.approvalScope !== "trust-amendment" || !exact(seal, ["schemaVersion", "status", "baselineSha256", "successorSha256", "contractSha256", "verificationSha256", "approvalSha256"])
+    || approval.schemaVersion !== "customer-defect-triage/stage-trust-amendment-approval/v2" || approval.approvalScope !== "trust-amendment" || !exact(seal, ["schemaVersion", "status", "baselineSha256", "successorSha256", "contractSha256", "verificationSha256", "approvalSha256"])
+    || seal.schemaVersion !== "customer-defect-triage/stage-trust-amendment-seal/v2"
     || seal.status !== "green") throw new Error("AMENDMENT_V2_INVALID");
   const bound = [verification.baselineSha256 === sha256(files["baseline.json"]), verification.successorSha256 === sha256(files["successor.json"]),
     verification.contractSha256 === sha256(files["contract.json"]), approval.verificationSha256 === sha256(files["verification.json"]),
-    seal.approvalSha256 === sha256(files["approval.json"]), successor.parent === baseline.commit];
+    approval.baselineSha256 === verification.baselineSha256, approval.successorSha256 === verification.successorSha256,
+    approval.contractSha256 === verification.contractSha256, seal.approvalSha256 === sha256(files["approval.json"]),
+    seal.baselineSha256 === verification.baselineSha256, seal.successorSha256 === verification.successorSha256,
+    seal.contractSha256 === verification.contractSha256, seal.verificationSha256 === approval.verificationSha256, successor.parent === baseline.commit];
   if (!bound.every(Boolean)) throw new Error("AMENDMENT_V2_INVALID");
   return Object.freeze({ baseline, successor, contract });
 };
@@ -116,14 +120,14 @@ export const verifySuccessorAmendment = async ({ priorSealSha256, currentHead },
   await deps.writePackage({ "verification.json": verification }, AMENDMENT_FILES.slice(0, 3));
   return Object.freeze({ verification, priorSealSha256 });
 };
-export const reviewSuccessorAmendment = async ({ priorSealSha256, approvedBy }, deps) => {
+export const reviewSuccessorAmendment = async ({ priorSealSha256, currentHead, approvedBy }, deps) => {
   const files = await deps.readFiles(AMENDMENT_FILES.slice(0, 4));
   const approval = { schemaVersion: "customer-defect-triage/stage-trust-amendment-approval/v2", approvedBy, approvalScope: "trust-amendment",
     baselineSha256: sha256(files["baseline.json"]), successorSha256: sha256(files["successor.json"]), contractSha256: sha256(files["contract.json"]), verificationSha256: sha256(files["verification.json"]) };
   const seal = { schemaVersion: "customer-defect-triage/stage-trust-amendment-seal/v2", status: "green", baselineSha256: approval.baselineSha256,
     successorSha256: approval.successorSha256, contractSha256: approval.contractSha256, verificationSha256: approval.verificationSha256, approvalSha256: sha256(documentText(approval)) };
   const all = { ...files, "approval.json": documentText(approval), "seal.json": documentText(seal) };
-  const validated = validateSuccessorAmendment({ files: all, priorSealSha256 });
+  const validated = await validateSuccessorRepositoryAuthority({ files: all, priorSealSha256, currentHead }, deps);
   await deps.writePackage({ "approval.json": approval, "seal.json": seal }, AMENDMENT_FILES.slice(0, 4), true);
   return validated;
 };
