@@ -41,9 +41,10 @@ export default defineConfig({
     testTimeout: 35000,
     hookTimeout: 30000,
     // The aggregate default suite includes 19 knowledge-dashboard and 8
-    // transition suites that time out at six concurrent workers. Four reduces
-    // CPU and subprocess contention while preserving parallel execution.
-    maxWorkers: 4,
+    // transition suites and filesystem-heavy dashboard validation time out at
+    // four concurrent root workers. Two preserves parallel execution without
+    // exhausting shared process and filesystem capacity.
+    maxWorkers: 2,
     // `allowOnly` defaults to !isCI and this repo has no CI, so every run is a
     // "local" run: a stray `it.only` would narrow the suite to one test and still
     // exit 0. Pinned false in all three configs so a partial suite cannot pass.
