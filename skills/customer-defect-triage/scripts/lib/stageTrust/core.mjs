@@ -139,8 +139,9 @@ const stage2Capsule = async (capsule, fs, context) => {
     === transition.predecessor.promotionSealSha256;
   const validSuccessor = capsule.verification.successorSealSha256 === fs.hashText(seal.text);
   const amendment = await amendmentTransition(capsule.verification.candidateCommit, context);
-  const amendmentSeal = await fs.readDocument(context.paths.amendment, "seal.json");
-  if (!validPredecessor || !validSuccessor || !amendment || capsule.verification.amendmentSealSha256 !== fs.hashText(amendmentSeal.text)) throw new Error("GATE_SEAL_MISMATCH");
+  const authority = await context.loadAmendmentAuthority(capsule.verification.candidateCommit);
+  if (!validPredecessor || !validSuccessor || !amendment || !authority?.authority
+    || capsule.verification.amendmentSealSha256 !== authority.authority.amendment.seal.sha256) throw new Error("GATE_SEAL_MISMATCH");
 };
 export const requireCapsuleChain = async (stage, fs, head, context) => {
   if (!Number.isInteger(stage) || stage < 2 || stage > 7) throw new Error("UNSUPPORTED_STAGE_TRUST_PROFILE");
@@ -171,8 +172,7 @@ export const writeStageGate = async (values, fs, head, context) => {
   if (predecessor && text(predecessor.nextContract) !== text(contract)) throw new Error("INVALID_STAGE_CONTRACT");
   if (stage === 2 && !fs.canonicalDirectory(values["--transition-seal"], `${context.paths.transition}/seal.json`)) throw new Error("GATE_SEAL_MISMATCH");
   const transition = await transitionDocs(fs, context);
-  const amendmentSeal = stage === 2
-    ? await fs.readBound(context.paths.root, `${context.paths.amendment}/seal.json`) : null;
+  const authority = stage === 2 ? await context.loadAmendmentAuthority(head) : null;
   const input = {
     stage,
     contract,
@@ -185,7 +185,7 @@ export const writeStageGate = async (values, fs, head, context) => {
     transitionSeal: values["--transition-seal"],
     predecessorSealSha256: transition.predecessor.promotionSealSha256,
     successorSealSha256: fs.hashText(await fs.readBound(context.paths.root, `${context.paths.transition}/seal.json`)),
-    ...(stage === 2 ? { amendmentSealSha256: fs.hashText(amendmentSeal) } : {}),
+    ...(stage === 2 ? { amendmentSealSha256: authority?.authority?.amendment?.seal?.sha256 } : {}),
     predecessorCapsuleSealSha256: predecessor?.sealSha256 ?? null,
     evidence: await contractEvidence(stage, values, fs, context.paths.root),
     directory: capsuleDirectory(stage, context),

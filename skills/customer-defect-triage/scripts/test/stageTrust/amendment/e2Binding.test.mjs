@@ -21,4 +21,7 @@ it("rejects E2 authority drift from the current amendment, A2 prompt, and gate s
     ? { ...group, artifacts: group.artifacts.map((artifact, index) => index === 3 ? { ...artifact, sha256: "8".repeat(64) } : artifact) } : group);
   await expect(writeGate(gateInput({ evidence: wrongA2 }), base)).rejects.toThrow("REAL_E2_INVALID");
   await expect(writeGate(gateInput({ amendmentSealSha256: "7".repeat(64) }), base)).rejects.toThrow("REAL_E2_INVALID");
+  const v1Authority = { ...current, authority: { ...current.authority, amendment: { ...current.authority.amendment,
+    version: "stage-2-trust-amendment/v1", seal: { path: "gates/stage-2/trust-amendment/seal.json", sha256: "a".repeat(64) } } } };
+  await expect(writeGate(gateInput(), { ...base, loadAmendmentAuthority: async () => v1Authority })).rejects.toThrow("REAL_E2_INVALID");
 });

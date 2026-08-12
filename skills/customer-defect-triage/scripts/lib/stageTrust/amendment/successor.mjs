@@ -7,16 +7,38 @@ const parse = (value) => { try { return JSON.parse(value); } catch { throw new E
 const exact = (value, keys) => value && typeof value === "object" && !Array.isArray(value)
   && canonicalJson(Object.keys(value).sort()) === canonicalJson([...keys].sort());
 
+const distinctPaths = (value) => Array.isArray(value) && value.length > 0
+  && value.every((path) => typeof path === "string" && path && !path.startsWith("/") && !path.includes(".."))
+  && new Set(value).size === value.length;
+const samePaths = (left, right) => distinctPaths(left) && distinctPaths(right)
+  && canonicalJson([...left].sort()) === canonicalJson([...right].sort());
+const validBlob = (value) => value && exact(value, ["oid", "mode", "type"])
+  && /^[a-f0-9]{40}$/.test(value.oid) && /^100(?:644|755)$/.test(value.mode) && value.type === "blob";
+const exactBlobMap = (value, paths) => value && typeof value === "object" && !Array.isArray(value)
+  && samePaths(Object.keys(value), paths) && Object.values(value).every(validBlob);
+const captureDocuments = (files, priorSealSha256) => {
+  if (!hash(priorSealSha256) || !exact(files, AMENDMENT_FILES.slice(0, 3))) throw new Error("AMENDMENT_V2_INVALID");
+  const [baseline, successor, contract] = AMENDMENT_FILES.slice(0, 3).map((name) => parse(files[name]));
+  const valid = exact(baseline, ["schemaVersion", "commit", "tree", "priorAmendmentSealSha256", "protectedBlobs"])
+    && baseline.schemaVersion === "customer-defect-triage/stage-trust-amendment-baseline/v2"
+    && /^[a-f0-9]{40}$/.test(baseline.commit) && /^[a-f0-9]{40}$/.test(baseline.tree)
+    && baseline.priorAmendmentSealSha256 === priorSealSha256
+    && exact(successor, ["schemaVersion", "parent", "commit", "tree", "protectedBlobs"])
+    && successor.schemaVersion === "customer-defect-triage/stage-trust-amendment-successor/v2"
+    && successor.parent === baseline.commit && /^[a-f0-9]{40}$/.test(successor.commit) && /^[a-f0-9]{40}$/.test(successor.tree)
+    && exact(contract, ["schemaVersion", "baselineProtectedPaths", "protectedPaths", "changedPaths", "realEvidenceVersion", "stage2Contract"])
+    && contract.schemaVersion === "customer-defect-triage/stage-trust-amendment-contract/v2" && contract.realEvidenceVersion === "attempts/v2"
+    && samePaths(contract.baselineProtectedPaths, contract.protectedPaths) && samePaths(contract.protectedPaths, contract.changedPaths)
+    && exactBlobMap(baseline.protectedBlobs, contract.baselineProtectedPaths) && exactBlobMap(successor.protectedBlobs, contract.protectedPaths);
+  if (!valid) throw new Error("AMENDMENT_V2_INVALID");
+  return { baseline, successor, contract };
+};
+
 export const validateSuccessorAmendment = ({ files, priorSealSha256 }) => {
   if (!hash(priorSealSha256) || !exact(files, AMENDMENT_FILES)) throw new Error("AMENDMENT_V2_INVALID");
-  const [baseline, successor, contract, verification, approval, seal] = AMENDMENT_FILES.map((name) => parse(files[name]));
-  if (!exact(baseline, ["schemaVersion", "commit", "tree", "priorAmendmentSealSha256", "protectedBlobs"])
-    || baseline.schemaVersion !== "customer-defect-triage/stage-trust-amendment-baseline/v2"
-    || baseline.priorAmendmentSealSha256 !== priorSealSha256
-    || !exact(successor, ["schemaVersion", "parent", "commit", "tree", "protectedBlobs"])
-    || successor.schemaVersion !== "customer-defect-triage/stage-trust-amendment-successor/v2"
-    || !exact(contract, ["schemaVersion", "baselineProtectedPaths", "protectedPaths", "changedPaths", "realEvidenceVersion", "stage2Contract"])
-    || contract.schemaVersion !== "customer-defect-triage/stage-trust-amendment-contract/v2"
+  const { baseline, successor, contract } = captureDocuments(Object.fromEntries(AMENDMENT_FILES.slice(0, 3).map((name) => [name, files[name]])), priorSealSha256);
+  const [verification, approval, seal] = AMENDMENT_FILES.slice(3).map((name) => parse(files[name]));
+  if (!exact(verification, ["schemaVersion", "status", "baselineSha256", "successorSha256", "contractSha256"])
     || !exact(verification, ["schemaVersion", "status", "baselineSha256", "successorSha256", "contractSha256"])
     || verification.status !== "green" || !exact(approval, ["schemaVersion", "approvedBy", "approvalScope", "baselineSha256", "successorSha256", "contractSha256", "verificationSha256"])
     || approval.approvalScope !== "trust-amendment" || !exact(seal, ["schemaVersion", "status", "baselineSha256", "successorSha256", "contractSha256", "verificationSha256", "approvalSha256"])
@@ -24,12 +46,50 @@ export const validateSuccessorAmendment = ({ files, priorSealSha256 }) => {
   const bound = [verification.baselineSha256 === sha256(files["baseline.json"]), verification.successorSha256 === sha256(files["successor.json"]),
     verification.contractSha256 === sha256(files["contract.json"]), approval.verificationSha256 === sha256(files["verification.json"]),
     seal.approvalSha256 === sha256(files["approval.json"]), successor.parent === baseline.commit];
-  const protectedPaths = contract.protectedPaths;
-  if (!Array.isArray(protectedPaths) || new Set(protectedPaths).size !== protectedPaths.length
-    || canonicalJson([...protectedPaths].sort()) !== canonicalJson([...contract.changedPaths].sort())
-    || canonicalJson(Object.keys(successor.protectedBlobs).sort()) !== canonicalJson([...protectedPaths].sort())) throw new Error("AMENDMENT_V2_INVALID");
   if (!bound.every(Boolean)) throw new Error("AMENDMENT_V2_INVALID");
   return Object.freeze({ baseline, successor, contract });
+};
+
+const sameEntry = (left, right) => left?.oid === right?.oid && left?.mode === right?.mode && left?.type === right?.type;
+const exactCommitMap = async (commit, map, deps) => {
+  const entries = await Promise.all(Object.entries(map).map(async ([path, expected]) => [expected, await deps.entryAtCommit(commit, path)]));
+  return entries.every(([expected, actual]) => sameEntry(actual, expected));
+};
+
+const validateRepositoryValue = async (value, currentHead, deps) => {
+  const { baseline, successor, contract } = value;
+  const valid = /^[a-f0-9]{40}$/.test(currentHead)
+    && (await deps.commitTree(baseline.commit)) === baseline.tree
+    && (await deps.commitTree(successor.commit)) === successor.tree
+    && (await deps.commitParent(successor.commit)) === baseline.commit
+    && await deps.isFirstParentAncestor(successor.commit, currentHead)
+    && samePaths(await deps.changedPaths(successor.commit), contract.changedPaths)
+    && await exactCommitMap(baseline.commit, baseline.protectedBlobs, deps)
+    && await exactCommitMap(successor.commit, successor.protectedBlobs, deps);
+  if (!valid) throw new Error("AMENDMENT_V2_INVALID");
+  return Object.freeze(value);
+};
+
+export const validateSuccessorCaptureRepository = async ({ files, priorSealSha256, currentHead }, deps) =>
+  validateRepositoryValue(captureDocuments(files, priorSealSha256), currentHead, deps);
+
+export const validateSuccessorRepositoryAuthority = async ({ files, priorSealSha256, currentHead }, deps) =>
+  validateRepositoryValue(validateSuccessorAmendment({ files, priorSealSha256 }), currentHead, deps);
+
+export const readLockedSuccessorPackage = async ({ fs, root, directory }) => {
+  await fs.assertSafePath(root, directory);
+  const metadata = await fs.directoryMetadata(directory);
+  const files = await fs.listFiles(directory);
+  const validDirectory = metadata.isDirectory && !metadata.isSymbolicLink && (metadata.mode & 0o777) === 0o500
+    && (typeof process.getuid !== "function" || metadata.uid === process.getuid());
+  if (!validDirectory || !samePaths(files, AMENDMENT_FILES)) throw new Error("AMENDMENT_V2_INVALID");
+  const bytes = await Promise.all(AMENDMENT_FILES.map(async (name) => {
+    const info = await fs.fileMetadata(directory, name);
+    if (!info.isFile || info.isSymbolicLink || info.nlink !== 1 || (info.mode & 0o777) !== 0o400
+      || (typeof process.getuid === "function" && info.uid !== process.getuid())) throw new Error("AMENDMENT_V2_INVALID");
+    return [name, await fs.readBound(root, `${directory}/${name}`)];
+  }));
+  return Object.freeze(Object.fromEntries(bytes));
 };
 
 const documentText = (value) => canonicalJson(value);
@@ -48,8 +108,9 @@ export const captureSuccessorAmendment = async ({ baselineCommit, successorCommi
   await deps.writePackage({ "baseline.json": baseline, "successor.json": successor, "contract.json": contract });
   return Object.freeze({ baseline, successor, contract });
 };
-export const verifySuccessorAmendment = async ({ priorSealSha256 }, deps) => {
+export const verifySuccessorAmendment = async ({ priorSealSha256, currentHead }, deps) => {
   const files = await deps.readFiles(AMENDMENT_FILES.slice(0, 3));
+  await validateSuccessorCaptureRepository({ files, priorSealSha256, currentHead }, deps);
   const verification = { schemaVersion: "customer-defect-triage/stage-trust-amendment-verification/v2", status: "green",
     baselineSha256: sha256(files["baseline.json"]), successorSha256: sha256(files["successor.json"]), contractSha256: sha256(files["contract.json"]) };
   await deps.writePackage({ "verification.json": verification }, AMENDMENT_FILES.slice(0, 3));

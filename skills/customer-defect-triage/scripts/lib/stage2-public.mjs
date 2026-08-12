@@ -9,7 +9,7 @@ const optionKeys = Object.freeze({ "--fixtures": "fixtures", "--evaluation": "ev
 const options = (args, fields) => Object.fromEntries(fields.map((name) => [optionKeys[name], args[args.indexOf(name) + 1]]));
 const fail = (code) => { throw new Error(code); };
 const unsafe = /(?:body|description|display|email|password|secret|token|cookie)/i;
-const bodyFree = (value) => typeof value === "string" ? !/(?:bearer\s+|@)/i.test(value) : Array.isArray(value) ? value.every(bodyFree)
+const bodyFree = (value) => typeof value === "string" ? !/(?:bearer\s+|@|(?:password|secret|token|cookie)\s*[=:])/i.test(value) : Array.isArray(value) ? value.every(bodyFree)
   : value && typeof value === "object" ? Object.entries(value).every(([key, item]) => !unsafe.test(key) && bodyFree(item)) : true;
 const output = (root, kind) => `${root}/gates/stage-2/attempts/v2/${paths[kind]}`;
 const safeOutput = (value, root, kind) => value === output(root, kind);
@@ -45,7 +45,7 @@ export const verifySpawnResume = async ({ fixtures, outputDir, candidateCommit, 
   const attempts = fixture?.attempts;
   if (fixture?.schemaVersion !== "customer-defect-triage/spawn-resume-regression/v1" || fixture.mode !== "fixture_regression"
     || !Array.isArray(attempts) || !attempts.length || attempts.some((item) => typeof item?.attemptId !== "string"
-      || item.status !== "completed" || !Number.isInteger(item.bindingCount) || item.bindingCount < 3
+      || item.status !== "completed" || item.bindingCount !== 3
       || !Array.isArray(item.streams) || item.streams.length !== 3 || new Set(item.streams.map(({ id }) => id)).size !== 3
       || item.streams.some(({ id, attemptId, hash }) => !["trace", "cost", "journal"].includes(id) || attemptId !== item.attemptId || !/^[a-f0-9]{64}$/.test(hash)))) fail("STAGE2_FIXTURE_INVALID");
   const missingBindingCount = attempts.filter(({ bindingCount }) => bindingCount < 3).length;

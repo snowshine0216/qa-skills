@@ -38,7 +38,7 @@ const sanitizedArtifact = text(createSanitizedObservationEvidence({ reconciliati
   a2Inventory: JSON.parse(inventoryArtifact), sourceAnchors: { reconciliationSha256: sha256(source), sourceSha256: sourceRecordSha256 } }));
 const sanitized = JSON.parse(sanitizedArtifact);
 const v2Descriptor = { schemaVersion: "customer-defect-triage/stage-2-amendment-authority/v2", authority: { ...v2Authority,
-  amendment: { ...v2Authority.amendment, seal: { ...v2Authority.amendment.seal, sha256: "a".repeat(64) } },
+  amendment: { ...v2Authority.amendment, version: "stage-2-trust-amendment/v2", seal: { path: "gates/stage-2/trust-amendments/v2/seal.json", sha256: "a".repeat(64) } },
   candidateCommit: oid, candidateTree: tree, a2PromptArtifact: { ...v2Authority.a2PromptArtifact, sha256: sha256(sanitizedArtifact) } } };
 const v2Input = { ...v2Source, artifactBytes: sanitizedArtifact, candidateCommit: oid, candidateTree: tree,
   input: sanitized.promptInput, promptHash: sanitized.promptHash };
