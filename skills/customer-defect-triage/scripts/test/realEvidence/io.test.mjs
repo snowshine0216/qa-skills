@@ -2,7 +2,7 @@ import { access, chmod, lstat, mkdir, symlink, writeFile } from 'node:fs/promise
 import { mkdtempSync, realpathSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { prepareDirectory, publish, safeE2Read, safeStage1Read } from '../../lib/realEvidence/io.mjs'
 
 const root = () => realpathSync(mkdtempSync(join(tmpdir(), 'real-io-')))
@@ -33,27 +33,21 @@ describe('safe real evidence reads', () => {
 
   it('validates existing ancestors before creating any missing directory', async () => {
     const dir = root(); const outside = root(); await symlink(outside, `${dir}/gates`)
-    const create = vi.fn(mkdir)
-    await expect(prepareDirectory({ canonicalRoot: dir, mkdir: create })).rejects.toThrow('REAL_E2_UNSAFE_DIRECTORY')
-    expect(create).not.toHaveBeenCalled()
+    await expect(prepareDirectory({ canonicalRoot: dir })).rejects.toThrow('REAL_E2_UNSAFE_DIRECTORY')
+    await expect(access(`${outside}/stage-2`)).rejects.toThrow()
   })
 
-  it('detects leaf substitution and cleans an owned file after postvalidation failure', async () => {
+  it('holds the parent descriptor across a pathname swap and cleans the held leaf', async () => {
     const dir = root(); const e2 = await prepareDirectory({ canonicalRoot: dir }); const leaf = `${e2}/artifact.json`
-    let leafChecks = 0
-    await expect(publish(leaf, { value: 1 }, { canonicalRoot: dir, lstat: async (path) => {
-      const stat = await lstat(path)
-      if (path === leaf && ++leafChecks === 1) Object.defineProperty(stat, 'ino', { value: stat.ino + 1 })
-      return stat
-    } })).rejects.toThrow('REAL_E2_PATH_RACE')
+    await expect(publish(leaf, { value: 1 }, { canonicalRoot: dir, testFault: 'parent_swap' })).rejects.toThrow('REAL_E2_PATH_RACE')
     await expect(access(leaf)).rejects.toThrow()
+    await expect(access(`${e2}.held/artifact.json`)).rejects.toThrow()
+  })
 
-    let rootChecks = 0
-    await expect(publish(leaf, { value: 2 }, { canonicalRoot: dir, lstat: async (path) => {
-      const stat = await lstat(path)
-      if (path === dir && ++rootChecks > 1) Object.defineProperty(stat, 'ino', { value: stat.ino + 1 })
-      return stat
-    } })).rejects.toThrow('REAL_E2_PATH_RACE')
+  it('cleans an fd-relative leaf if the first post-open identity read fails', async () => {
+    const dir = root(); const e2 = await prepareDirectory({ canonicalRoot: dir }); const leaf = `${e2}/artifact.json`
+    await expect(publish(leaf, { value: 2 }, { canonicalRoot: dir, testFault: 'post_open_pre_identity' }))
+      .rejects.toThrow('REAL_E2_TEST_POST_OPEN_FAILURE')
     await expect(access(leaf)).rejects.toThrow()
   })
 

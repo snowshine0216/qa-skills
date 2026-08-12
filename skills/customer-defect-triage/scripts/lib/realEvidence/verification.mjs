@@ -39,7 +39,7 @@ export const verifyRealEvidence = async ({ evidenceDir, expectedCommit, output }
   await exactDirectory('verify', overrides)
   if (await currentCommit(overrides) !== expectedCommit) throw new Error('REAL_E2_STALE_COMMIT')
   const verification = await buildVerification(e2, expectedCommit, overrides)
-  await publish(output, verification, overrides)
+  await publish(output, verification, { ...overrides, expectedCommit, currentCommit: () => currentCommit(overrides) })
   return verification
 }
 
@@ -58,6 +58,6 @@ export const reviewRealEvidence = async ({ evidenceDir, verification, approvedBy
     candidateTree: captured.candidateTree, versionBundleSha256: captured.versionBundleSha256, attemptId: captured.attemptId,
     artifactIds: captured.artifactIds, artifactHashes: captured.artifactHashes }
   if (!validRealApproval(approval, captured, sha256(verificationBytes))) throw new Error('REAL_E2_APPROVAL_REJECTED')
-  await publish(output, approval, overrides)
+  await publish(output, approval, { ...overrides, expectedCommit: head, currentCommit: () => currentCommit(overrides) })
   return approval
 }

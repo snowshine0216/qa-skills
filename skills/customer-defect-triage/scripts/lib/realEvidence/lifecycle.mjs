@@ -32,7 +32,8 @@ export const prepareRealEvidence = async ({ sourceManifest, exactCommit, outputD
   if (!validManifest(manifest, { candidateCommit: exactCommit, candidateTree: tree, versionBundleSha256: versionBundle.versionBundleId }, e2)) throw new Error('REAL_E2_INVALID_MANIFEST')
   await prepareDirectory(overrides)
   if ((await safeDirectoryList(e2, overrides)).length !== 0) throw new Error('REAL_E2_ARTIFACT_SET_MISMATCH')
-  await publish(`${e2}/manifest.json`, manifest, overrides)
+  await publish(`${e2}/manifest.json`, manifest, { ...overrides, expectedCommit: exactCommit,
+    currentCommit: () => currentCommit(overrides) })
   return manifest
 }
 
@@ -63,6 +64,8 @@ export const resumeRealEvidence = async (input, overrides = {}) => {
     candidateCommit: manifest.codeRevision, candidateTree: tree, versionBundleSha256: manifest.versionBundleId, runId: manifest.runId,
     issueKey: manifest.issueKey, lifecycleGeneration: manifest.lifecycleGeneration, sanitizedInputHash: manifest.sanitizedInputHash, residualFindingCount: 0 }
   await publishGroup([['resume-receipt.json', state], ['trace-join.json', receipts.trace], ['cost-join.json', receipts.cost],
-    ['journal-join.json', receipts.journal], ['sanitization-result.json', sanitization]].map(([name, value]) => [`${e2}/${name}`, value]), overrides)
+    ['journal-join.json', receipts.journal], ['sanitization-result.json', sanitization]].map(([name, value]) => [`${e2}/${name}`, value]), {
+    ...overrides, expectedCommit: manifest.codeRevision, currentCommit: () => currentCommit(overrides),
+  })
   return state
 }

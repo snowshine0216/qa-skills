@@ -1,7 +1,8 @@
 import { constants } from 'node:fs'
-import { lstat, mkdir, open, readdir, realpath, unlink } from 'node:fs/promises'
-import { dirname, relative, resolve, sep } from 'node:path'
+import { lstat, open, readdir, realpath } from 'node:fs/promises'
+import { basename, dirname, relative, resolve, sep } from 'node:path'
 import { CANONICAL_ROOT, E2_RELATIVE } from './constants.mjs'
+import { runPublisher } from './publisher.mjs'
 
 const fileIdentity = (value) => [value.dev, value.ino, value.mode, value.uid, value.nlink, value.size, value.mtimeMs].join(':')
 const directoryIdentity = (value) => [value.dev, value.ino, value.mode, value.uid].join(':')
@@ -25,13 +26,6 @@ const snapshotAncestors = async (root, path, effects) => Promise.all(ancestors(r
 }))
 const unchanged = async (before, effects) => {
   for (const [path, expected] of before) if (directoryIdentity(await effects.lstat(path)) !== expected) throw new Error('REAL_E2_PATH_RACE')
-}
-const safeDirectory = (stat, exactMode = null) => stat.isDirectory() && !stat.isSymbolicLink() && owner(stat) &&
-  (exactMode == null || (stat.mode & 0o777) === exactMode)
-const sameFile = (left, right) => left?.dev === right?.dev && left?.ino === right?.ino
-const removeOwned = async (path, identity, effects) => {
-  const current = await effects.lstat(path).catch(() => null)
-  if (sameFile(current, identity) && current.nlink === 1 && !current.isSymbolicLink()) await effects.unlink(path)
 }
 
 export const roots = (overrides = {}) => {
@@ -83,77 +77,38 @@ export const safeDirectoryList = async (path, overrides = {}) => {
 }
 
 export const prepareDirectory = async (overrides = {}) => {
-  const effects = { mkdir, lstat, ...overrides }
   const { root, e2 } = roots(overrides)
-  const rootStat = await effects.lstat(root)
-  if (!safeDirectory(rootStat)) throw new Error('REAL_E2_UNSAFE_DIRECTORY')
-  const validated = [[root, directoryIdentity(rootStat)]]
-  let current = root
-  for (const component of relative(root, e2).split(sep)) {
-    current = resolve(current, component)
-    let stat = await effects.lstat(current).catch((error) => error?.code === 'ENOENT' ? null : Promise.reject(error))
-    if (!stat) {
-      await unchanged(validated, effects)
-      await effects.mkdir(current, { mode: 0o700 })
-      stat = await effects.lstat(current)
-      if (!safeDirectory(stat, 0o700)) throw new Error('REAL_E2_UNSAFE_DIRECTORY')
-    } else if (!safeDirectory(stat, current === e2 ? 0o700 : null)) throw new Error('REAL_E2_UNSAFE_DIRECTORY')
-    validated.push([current, directoryIdentity(stat)])
-    await unchanged(validated, effects)
-  }
+  await runPublisher({ action: 'prepare', root, parts: relative(root, e2).split(sep).filter(Boolean) }, overrides)
   return e2
 }
 
-const writePublication = async (path, value, parents, overrides) => {
-  const effects = { lstat, unlink, ...overrides, open: overrides.publicationOpen ?? open }
-  let handle
-  let identity
-  try {
-    handle = await effects.open(path, constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | constants.O_NOFOLLOW, 0o400)
-    identity = await handle.stat()
-    await handle.writeFile(`${JSON.stringify(value, null, 2)}\n`, 'utf8')
-    await handle.sync()
-    await handle.chmod(0o400)
-    const final = await handle.stat()
-    if (!sameFile(identity, final) || final.nlink !== 1 || !owner(final) || (final.mode & 0o777) !== 0o400) throw new Error('REAL_E2_UNSAFE_PUBLICATION')
-    await unchanged(parents, effects)
-    const leaf = await effects.lstat(path)
-    if (!sameFile(final, leaf) || !leaf.isFile() || leaf.isSymbolicLink() || leaf.nlink !== 1 || (leaf.mode & 0o777) !== 0o400) throw new Error('REAL_E2_PATH_RACE')
-    await unchanged(parents, effects)
-    return final
-  } catch (error) {
-    if (identity) await removeOwned(path, identity, effects).catch(() => undefined)
-    throw error
-  } finally { await handle?.close().catch(() => undefined) }
+const publicationPayload = (entries, publicationRoot, overrides) => {
+  if (!entries.length || entries.some(([path]) => !inside(publicationRoot, path))) throw new Error('REAL_E2_CANONICAL_PATH_REQUIRED')
+  const directory = dirname(entries[0][0])
+  if (entries.some(([path]) => dirname(path) !== directory)) throw new Error('REAL_E2_CANONICAL_PATH_REQUIRED')
+  return { action: 'publish', root: publicationRoot, parts: relative(publicationRoot, directory).split(sep).filter(Boolean),
+    documents: entries.map(([path, value]) => [basename(path), `${JSON.stringify(value, null, 2)}\n`]),
+    ...(overrides.testFault ? { testFault: overrides.testFault } : {}) }
 }
 
+const cleanupPublications = async (payload, entries, identities, overrides) => Promise.all(identities.map((identity, index) =>
+  runPublisher({ action: 'cleanup', root: payload.root, parts: payload.parts, leaf: basename(entries[index][0]), identity }, overrides)
+    .catch(() => undefined)))
+
 export const publishGroup = async (entries, overrides = {}) => {
-  const effects = { lstat: overrides.publicationLstat ?? lstat, unlink: overrides.unlink ?? unlink }
-  const { e2 } = roots(overrides)
-  const publicationRoot = overrides.publicationRoot ?? e2
-  if (!entries.length || entries.some(([path]) => !inside(publicationRoot, path))) throw new Error('REAL_E2_CANONICAL_PATH_REQUIRED')
-  const parentSnapshots = await Promise.all(entries.map(([path]) => snapshotAncestors(publicationRoot, path, effects)))
-  const owned = []
-  try {
-    for (let index = 0; index < entries.length; index += 1) {
-      const [path, value] = entries[index]
-      const stat = await writePublication(path, value, parentSnapshots[index], { ...overrides, lstat: effects.lstat })
-      owned.push([path, stat.dev, stat.ino])
-    }
-  } catch (error) {
-    await Promise.all(owned.map(async ([path, dev, ino]) => {
-      const current = await effects.lstat(path).catch(() => null)
-      if (current?.dev === dev && current?.ino === ino && current.nlink === 1 && !current.isSymbolicLink()) await effects.unlink(path)
-    }))
-    throw error
+  const { root } = roots(overrides)
+  const publicationRoot = overrides.publicationRoot ?? root
+  const payload = publicationPayload(entries, publicationRoot, overrides)
+  if (overrides.expectedCommit && await overrides.currentCommit() !== overrides.expectedCommit) throw new Error('REAL_E2_STALE_COMMIT')
+  const { identities } = await runPublisher(payload, overrides)
+  if (overrides.expectedCommit && await overrides.currentCommit() !== overrides.expectedCommit) {
+    await cleanupPublications(payload, entries, identities, overrides)
+    throw new Error('REAL_E2_STALE_COMMIT')
   }
+  return identities
 }
 
 export const publish = async (path, value, overrides = {}) => {
-  const effects = { lstat, ...overrides }
-  const publicationRoot = overrides.publicationRoot ?? roots(overrides).e2
-  if (!inside(publicationRoot, path)) throw new Error('REAL_E2_CANONICAL_PATH_REQUIRED')
-  const parents = await snapshotAncestors(publicationRoot, path, effects)
-  await writePublication(path, value, parents, overrides)
+  await publishGroup([[path, value]], overrides)
   return value
 }
