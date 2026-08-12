@@ -45,9 +45,15 @@ export const verifySpawnResume = async ({ fixtures, outputDir, candidateCommit, 
   const attempts = fixture?.attempts;
   if (fixture?.schemaVersion !== "customer-defect-triage/spawn-resume-regression/v1" || fixture.mode !== "fixture_regression"
     || !Array.isArray(attempts) || !attempts.length || attempts.some((item) => typeof item?.attemptId !== "string"
-      || item.status !== "completed" || !Number.isInteger(item.bindingCount) || item.bindingCount < 3)) fail("STAGE2_FIXTURE_INVALID");
+      || item.status !== "completed" || !Number.isInteger(item.bindingCount) || item.bindingCount < 3
+      || !Array.isArray(item.streams) || item.streams.length !== 3 || new Set(item.streams.map(({ id }) => id)).size !== 3
+      || item.streams.some(({ id, attemptId, hash }) => !["trace", "cost", "journal"].includes(id) || attemptId !== item.attemptId || !/^[a-f0-9]{64}$/.test(hash)))) fail("STAGE2_FIXTURE_INVALID");
+  const missingBindingCount = attempts.filter(({ bindingCount }) => bindingCount < 3).length;
+  const crossStreamMismatchCount = attempts.flatMap(({ attemptId, streams }) => streams).filter(({ attemptId: bound }) => bound !== attempts.find(({ streams }) => streams.some((item) => item.attemptId === bound))?.attemptId).length;
+  const inventedZeroCount = attempts.filter(({ streams }) => streams.some(({ hash }) => /^0{64}$/.test(hash))).length;
+  if (missingBindingCount || crossStreamMismatchCount || inventedZeroCount) fail("STAGE2_FIXTURE_INVALID");
   return { path: await write(join(outputDir, "result.json"), result(candidateCommit, candidateTree, { mode: "fixture_regression", completeAttemptEvidence: true,
-    missingBindingCount: 0, inventedZeroCount: 0, crossStreamMismatchCount: 0 })) };
+    missingBindingCount, inventedZeroCount, crossStreamMismatchCount })) };
 };
 export const renderTriageReview = async ({ evaluation, commentFacts, outputDir, candidateCommit, candidateTree, canonicalRoot, read = readFile, write = writeLocked }) => {
   if (!safeOutput(outputDir, canonicalRoot, "render")) fail("PATH_OUTSIDE_ALLOWED_ROOT");
