@@ -143,6 +143,10 @@ const rebuildUnsigned = (value, change) => {
       const input = versionedRequest(version, (files) => mutate(files["trace-join.json"].record)); expect(run(input).status).not.toBe(0);
     }
   });
+  it.each(["v2", "v3", "v4"])("rejects a signed %s stream payload type mismatch", (version) => {
+    const input = versionedRequest(version, (files) => { files["trace-join.json"].record.payload.outputSha256 = 7; });
+    expect(run(input).status).not.toBe(0);
+  });
 it("approves a complete hash-bound, signed v2 E2 package", () => {
   const input = request(), result = run(input); expect(result.status).toBe(0);
   expect(JSON.parse(result.stdout)).toEqual({ schemaVersion: "customer-defect-triage/external-authority-decision/v1", authorityKind: "real-e2", payloadSha256: sha256(canonicalJson(input)), decision: "approved" });
