@@ -5,6 +5,7 @@ import { createStageTrustFs } from "../../../lib/stageTrust/fs.mjs";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { STAGE_2_CONTRACT_V2, STAGE_2_CONTRACT_V3 } from "../../../lib/stageTrust/contract.mjs";
 
 it("requires an append-only v2 package chained to the immutable v1 seal", async () => {
   const priorSeal = "f".repeat(64), files = Object.fromEntries(AMENDMENT_FILES.map((name) => [name, "{}"]));
@@ -18,7 +19,7 @@ it("RED: captures a closed v3 package chained to v2 and binding attempts/v3", as
     changedPathsRange: async () => ["changed.mjs"],
     commitTree: async (commit) => commit === "b".repeat(40) ? "c".repeat(40) : "e".repeat(40),
     entryAtCommit: async () => ({ oid: "a".repeat(40), mode: "100644", type: "blob" }),
-    stage2Contract: {}, writePackage: async (documents) => written.push(documents),
+    stage2Contract: STAGE_2_CONTRACT_V3, isFirstParentAncestor: async () => true, writePackage: async (documents) => written.push(documents),
   });
   expect(written[0]["baseline.json"].schemaVersion).toBe("customer-defect-triage/stage-trust-amendment-baseline/v3");
   expect(written[0]["contract.json"].realEvidenceVersion).toBe("attempts/v3");
@@ -36,7 +37,7 @@ const amendmentPackage = (schemas = {}) => {
   const blob = { oid: "a".repeat(40), mode: "100644", type: "blob" };
   const baseline = { schemaVersion: "customer-defect-triage/stage-trust-amendment-baseline/v2", commit: "b".repeat(40), tree: "c".repeat(40), priorAmendmentSealSha256: "f".repeat(64), protectedBlobs: { "x.mjs": blob } };
   const successor = { schemaVersion: "customer-defect-triage/stage-trust-amendment-successor/v2", parent: baseline.commit, commit: "d".repeat(40), tree: "e".repeat(40), protectedBlobs: { "x.mjs": blob } };
-  const contract = { schemaVersion: "customer-defect-triage/stage-trust-amendment-contract/v2", baselineProtectedPaths: ["x.mjs"], protectedPaths: ["x.mjs"], changedPaths: ["x.mjs"], realEvidenceVersion: "attempts/v2", stage2Contract: {} };
+  const contract = { schemaVersion: "customer-defect-triage/stage-trust-amendment-contract/v2", baselineProtectedPaths: ["x.mjs"], protectedPaths: ["x.mjs"], changedPaths: ["x.mjs"], realEvidenceVersion: "attempts/v2", stage2Contract: STAGE_2_CONTRACT_V2 };
   const files = { "baseline.json": JSON.stringify(baseline), "successor.json": JSON.stringify(successor), "contract.json": JSON.stringify(contract) };
   const verification = { schemaVersion: schemas.verification ?? "customer-defect-triage/stage-trust-amendment-verification/v2", status: "green", baselineSha256: sha256(files["baseline.json"]), successorSha256: sha256(files["successor.json"]), contractSha256: sha256(files["contract.json"]) };
   files["verification.json"] = JSON.stringify(verification);
@@ -80,7 +81,7 @@ it("captures every reviewed range path and records an explicit absent baseline l
     commitTree: async (commit) => commit === "b".repeat(40) ? "c".repeat(40) : "e".repeat(40),
     entryAtCommit: async (commit, path) => commit === "b".repeat(40) && path === "added.mjs"
       ? null : { oid: "a".repeat(40), mode: "100644", type: "blob" },
-    stage2Contract: {},
+    stage2Contract: STAGE_2_CONTRACT_V2, isFirstParentAncestor: async () => true,
     writePackage: async (documents) => written.push(documents),
   });
   expect(written[0]["contract.json"].changedPaths).toEqual(["added.mjs", "retained.mjs"]);
@@ -125,7 +126,7 @@ it("captures deleted leaves and rejects their recreation at a descendant", async
     changedPathsRange: async () => ["deleted.mjs"],
     commitTree: async (commit) => commit === "b".repeat(40) ? "c".repeat(40) : "e".repeat(40),
     entryAtCommit: async (commit) => commit === "b".repeat(40) ? blob : null,
-    stage2Contract: {}, writePackage: async (documents) => written.push(documents),
+    stage2Contract: STAGE_2_CONTRACT_V2, isFirstParentAncestor: async () => true, writePackage: async (documents) => written.push(documents),
   });
   expect(written[0]["successor.json"].protectedBlobs["deleted.mjs"]).toEqual({ absent: true });
   const { "baseline.json": baseline, "successor.json": successor, "contract.json": contract } = written[0];

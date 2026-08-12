@@ -1,6 +1,6 @@
 import { canonicalJson } from "../../canonical-json.mjs";
 import { sha256 } from "../../sha256.mjs";
-import { PRODUCTION_APPROVER } from "../contract.mjs";
+import { PRODUCTION_APPROVER, stage2ContractVariant, text } from "../contract.mjs";
 import { amendmentVariant } from "./variant.mjs";
 
 export const AMENDMENT_FILES = Object.freeze(["baseline.json", "successor.json", "contract.json", "verification.json", "approval.json", "seal.json"]);
@@ -32,6 +32,7 @@ const captureDocuments = (files, priorSealSha256, variant) => {
     && successor.parent === baseline.commit && /^[a-f0-9]{40}$/.test(successor.commit) && /^[a-f0-9]{40}$/.test(successor.tree)
     && exact(contract, ["schemaVersion", "baselineProtectedPaths", "protectedPaths", "changedPaths", "realEvidenceVersion", "stage2Contract"])
     && contract.schemaVersion === variant.schemas.contract && contract.realEvidenceVersion === variant.evidence
+    && canonicalJson(contract.stage2Contract) === canonicalJson(stage2ContractVariant(variant.version))
     && samePaths(contract.baselineProtectedPaths, contract.protectedPaths) && samePaths(contract.protectedPaths, contract.changedPaths)
     && exactBlobMap(baseline.protectedBlobs, contract.baselineProtectedPaths) && exactBlobMap(successor.protectedBlobs, contract.protectedPaths);
   if (!valid) throw new Error(variant.error);
@@ -105,28 +106,33 @@ export const readLockedSuccessorPackage = async ({ fs, root, directory, version 
     const info = await fs.fileMetadata(directory, name);
     if (!info.isFile || info.isSymbolicLink || info.nlink !== 1 || (info.mode & 0o777) !== 0o400
       || (typeof process.getuid === "function" && info.uid !== process.getuid())) throw new Error(variant.error);
-    return [name, await fs.readBound(root, `${directory}/${name}`)];
+    const value = await fs.readBound(root, `${directory}/${name}`);
+    if (text(parse(value, variant)) !== value) throw new Error(variant.error);
+    return [name, value];
   }));
   return Object.freeze(Object.fromEntries(bytes));
 };
 
-const documentText = (value) => canonicalJson(value);
-const packageBytes = (documents) => Object.fromEntries(Object.entries(documents).map(([name, value]) => [name, documentText(value)]));
+const documentText = text;
 const protectedBlobs = async (commit, paths, entryAtCommit) => Object.fromEntries(await Promise.all(paths.map(async (path) => {
   const blob = await entryAtCommit(commit, path);
   return [path, blob ?? ABSENT_BLOB];
 })));
 export const captureSuccessorAmendment = async ({ baselineCommit, successorCommit, priorSealSha256, version = "v2" }, deps) => {
   const variant = amendmentVariant(version);
-  const changedPaths = [...await deps.changedPathsRange(baselineCommit, successorCommit)].sort();
-  if (!hash(priorSealSha256) || !Array.isArray(changedPaths) || !changedPaths.length || new Set(changedPaths).size !== changedPaths.length) throw new Error(variant.error);
-  const [baselineTree, successorTree] = await Promise.all([deps.commitTree(baselineCommit), deps.commitTree(successorCommit)]);
+  if (!/^[a-f0-9]{40}$/.test(baselineCommit) || !/^[a-f0-9]{40}$/.test(successorCommit) || !hash(priorSealSha256)
+    || canonicalJson(deps.stage2Contract) !== canonicalJson(stage2ContractVariant(version))) throw new Error(variant.error);
+  const [changed, baselineTree, successorTree, ancestor] = await Promise.all([deps.changedPathsRange(baselineCommit, successorCommit),
+    deps.commitTree(baselineCommit), deps.commitTree(successorCommit), deps.isFirstParentAncestor(baselineCommit, successorCommit)]);
+  const changedPaths = [...changed].sort();
+  if (!ancestor || !Array.isArray(changedPaths) || !changedPaths.length || new Set(changedPaths).size !== changedPaths.length
+    || !/^[a-f0-9]{40}$/.test(baselineTree) || !/^[a-f0-9]{40}$/.test(successorTree)) throw new Error(variant.error);
   const baseline = { schemaVersion: variant.schemas.baseline, commit: baselineCommit, tree: baselineTree,
     priorAmendmentSealSha256: priorSealSha256, protectedBlobs: await protectedBlobs(baselineCommit, changedPaths, deps.entryAtCommit) };
   const successor = { schemaVersion: variant.schemas.successor, parent: baselineCommit, commit: successorCommit,
     tree: successorTree, protectedBlobs: await protectedBlobs(successorCommit, changedPaths, deps.entryAtCommit) };
   const contract = { schemaVersion: variant.schemas.contract, baselineProtectedPaths: changedPaths,
-    protectedPaths: changedPaths, changedPaths, realEvidenceVersion: variant.evidence, stage2Contract: deps.stage2Contract };
+    protectedPaths: changedPaths, changedPaths, realEvidenceVersion: variant.evidence, stage2Contract: stage2ContractVariant(version) };
   await deps.writePackage({ "baseline.json": baseline, "successor.json": successor, "contract.json": contract });
   return Object.freeze({ baseline, successor, contract });
 };

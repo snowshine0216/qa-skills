@@ -1,7 +1,7 @@
 import { dirname, join } from "node:path";
 import { sha256 } from "./lib/sha256.mjs";
 import { parseStageTrustArgs, routeStageTrustVerb, requireStageGate, stageTrustPaths, writeStageGate, validateStage7Options } from "./lib/stageTrust/core.mjs";
-import { CAPSULE_FILES, STAGE_2_CONTRACT, STAGE_2_CONTRACT_V2, TRANSITION_FILES } from "./lib/stageTrust/contract.mjs";
+import { CAPSULE_FILES, STAGE_2_CONTRACT, STAGE_2_CONTRACT_V2, TRANSITION_FILES, stage2ContractVariant } from "./lib/stageTrust/contract.mjs";
 import { createStageTrustFs } from "./lib/stageTrust/fs.mjs";
 import { requireStage5Entry, recordPredecessor, sealEntry } from "./lib/stageTrust/entry.mjs";
 import { REAL_ARTIFACT_NAMES, fail } from "./lib/stageTrust/registry.mjs";
@@ -17,6 +17,7 @@ const LEGACY_STAGE1_ROOT = "/Users/xuyin/.qa-skills/output/customer-defect-triag
 export const STAGE2_POST_MIGRATION_FILES = Object.freeze([
   "gate-result.json", ...TRANSITION_FILES.map((name) => `trust-transition/${name}`), ...["baseline.json", "successor.json", "contract.json", "verification.json", "approval.json", "seal.json"].map((name) => `trust-amendment/${name}`), ...CAPSULE_FILES.map((name) => `gate-capsule/${name}`),
   ...["baseline.json", "successor.json", "contract.json", "verification.json", "approval.json", "seal.json"].map((name) => `trust-amendments/v2/${name}`),
+  ...["baseline.json", "successor.json", "contract.json", "verification.json", "approval.json", "seal.json"].map((name) => `trust-amendments/v3/${name}`),
   ...Object.values(STAGE_2_CONTRACT.evidence).flatMap(({ paths }) => paths.filter((path) => !path.startsWith("@repository/"))),
   ...Object.values(STAGE_2_CONTRACT_V2.evidence).flatMap(({ paths }) => paths.filter((path) => !path.startsWith("@repository/"))),
   ...REAL_ARTIFACT_NAMES.map((name) => `real/E2/${name}`),
@@ -119,7 +120,7 @@ const validateTransitionDirectory = async (directory, fs, paths) => {
   if (!fs.canonicalDirectory(directory, directoryPath)) fail("PATH_OUTSIDE_ALLOWED_ROOT");
   const priorSealSha256 = sha256(await fs.readBound(paths.root, `${priorPath}/seal.json`));
   const deps = { changedPathsRange: fs.changedPathsRange, commitTree: fs.commitTree, isFirstParentAncestor: fs.isFirstParentAncestor,
-    entryAtCommit: fs.entryAtCommit, verifyRepositoryMap: fs.verifyRepositoryMap, stage2Contract: STAGE_2_CONTRACT,
+    entryAtCommit: fs.entryAtCommit, verifyRepositoryMap: fs.verifyRepositoryMap, stage2Contract: stage2ContractVariant(version),
     readFiles: async (names) => Object.fromEntries(await Promise.all(names.map(async (name) => [name, await fs.readBound(paths.root, `${directoryPath}/${name}`)]))),
     writePackage: (documents, prior = [], final = false) => fs.writePackage(directoryPath, documents, prior, final, paths.root, currentHead) };
   if (verb === `capture-amendment-${version}`) return captureSuccessorAmendment({ baselineCommit: values["--baseline-commit"], successorCommit: values["--successor-commit"], priorSealSha256, version }, deps);

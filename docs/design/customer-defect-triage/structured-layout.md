@@ -46,9 +46,11 @@ skills/customer-defect-triage/
     │   │   │   ├── schema.mjs
     │   │   │   └── staged.mjs
     │   │   └── <real-evidence boundary modules>.mjs
-    │   ├── runtime/
-    │   │   └── canonicalRoot.mjs
-    │   └── stageTrust/
+│   ├── runtime/
+│   │   └── canonicalRoot.mjs
+│   ├── stage2/
+│   │   └── runtime.mjs              # Stage 2 command handlers; flat facade is import compatibility only
+│   └── stageTrust/
     │       ├── amendment/
     │       │   ├── authority.mjs
     │       │   ├── e2.mjs
@@ -56,6 +58,8 @@ skills/customer-defect-triage/
     │       │   └── topology.mjs
     │       └── <sealed stage-trust modules>.mjs
     └── test/
+        ├── observation/
+        │   └── observation-schema.test.mjs
         ├── authorityVerifier/
         ├── promptAuthority/
         ├── realEvidence/

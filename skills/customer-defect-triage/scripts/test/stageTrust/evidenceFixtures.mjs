@@ -13,7 +13,7 @@ const TEST_FILES = Object.freeze({
   "stage2-a1-tests": ["stage-promotion-seal.test.mjs", "stageTrust/trust.test.mjs", "stageTrust/gateCapsule.test.mjs"],
   "stage2-a2-tests": ["skills/customer-defect-triage/scripts/test/author-kind.test.mjs", "skills/customer-defect-triage/scripts/test/comment-author-facts.test.mjs"],
   "stage2-a2-tests-and-body-free-facts": ["skills/customer-defect-triage/scripts/test/author-kind.test.mjs", "skills/customer-defect-triage/scripts/test/comment-author-facts.test.mjs"],
-  "stage2-a3-tests": ["skills/customer-defect-triage/scripts/test/observation-spawn.test.mjs", "skills/customer-defect-triage/scripts/test/observation-schema.test.mjs", "skills/customer-defect-triage/scripts/test/observation-resume.test.mjs", "skills/customer-defect-triage/scripts/test/triage-reducer.test.mjs"],
+  "stage2-a3-tests": ["skills/customer-defect-triage/scripts/test/observation-spawn.test.mjs", "skills/customer-defect-triage/scripts/test/observation/observation-schema.test.mjs", "skills/customer-defect-triage/scripts/test/observation-resume.test.mjs", "skills/customer-defect-triage/scripts/test/triage-reducer.test.mjs"],
   "stage3-lifecycle-tests": ["lifecycle-generation.test.mjs", "meaningful-progress.test.mjs"],
   "stage3-summary-tests": ["triage-summaries.test.mjs"], "stage3-recent-tests": ["recent-assignment.test.mjs"],
   "stage3-outbox-tests": ["notification-delta.test.mjs", "notification-outbox.test.mjs"],

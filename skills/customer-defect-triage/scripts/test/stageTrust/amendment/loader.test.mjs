@@ -1,27 +1,28 @@
 import { expect, it } from "vitest";
 import { sha256 } from "../../../lib/sha256.mjs";
-import { enrichStage2V2Authority, loadStage2V2Authority } from "../../../lib/stageTrust/amendment/loader.mjs";
-import { STAGE_2_CONTRACT_V2, text } from "../../../lib/stageTrust/contract.mjs";
+import { enrichStage2V2Authority, loadStage2V2Authority, loadStage2V3Authority } from "../../../lib/stageTrust/amendment/loader.mjs";
+import { STAGE_2_CONTRACT_V2, STAGE_2_CONTRACT_V3, text } from "../../../lib/stageTrust/contract.mjs";
 import { validateAmendment } from "../../../lib/stageTrust/amendment/topology.mjs";
 
 const blob = (char) => Object.freeze({ oid: char.repeat(40), mode: "100644", type: "blob" });
 const v2Package = ({ path = "x.mjs", baselineBlob = blob("a"), successorBlob = baselineBlob,
-  baselineCommit = "b".repeat(40), successorCommit = "d".repeat(40), priorSealSha256 = "f".repeat(64) } = {}) => {
-  const baseline = { schemaVersion: "customer-defect-triage/stage-trust-amendment-baseline/v2", commit: baselineCommit, tree: "c".repeat(40),
+  baselineCommit = "b".repeat(40), successorCommit = "d".repeat(40), priorSealSha256 = "f".repeat(64), version = "v2" } = {}) => {
+  const stage2Contract = version === "v3" ? STAGE_2_CONTRACT_V3 : STAGE_2_CONTRACT_V2;
+  const baseline = { schemaVersion: `customer-defect-triage/stage-trust-amendment-baseline/${version}`, commit: baselineCommit, tree: "c".repeat(40),
     priorAmendmentSealSha256: priorSealSha256, protectedBlobs: { [path]: baselineBlob } };
-  const successor = { schemaVersion: "customer-defect-triage/stage-trust-amendment-successor/v2", parent: baselineCommit, commit: successorCommit,
+  const successor = { schemaVersion: `customer-defect-triage/stage-trust-amendment-successor/${version}`, parent: baselineCommit, commit: successorCommit,
     tree: "e".repeat(40), protectedBlobs: { [path]: successorBlob } };
-  const contract = { schemaVersion: "customer-defect-triage/stage-trust-amendment-contract/v2", baselineProtectedPaths: [path],
-    protectedPaths: [path], changedPaths: [path], realEvidenceVersion: "attempts/v2", stage2Contract: {} };
-  const files = { "baseline.json": JSON.stringify(baseline), "successor.json": JSON.stringify(successor), "contract.json": JSON.stringify(contract) };
-  const verification = { schemaVersion: "customer-defect-triage/stage-trust-amendment-verification/v2", status: "green",
+  const contract = { schemaVersion: `customer-defect-triage/stage-trust-amendment-contract/${version}`, baselineProtectedPaths: [path],
+    protectedPaths: [path], changedPaths: [path], realEvidenceVersion: `attempts/${version}`, stage2Contract };
+  const files = { "baseline.json": text(baseline), "successor.json": text(successor), "contract.json": text(contract) };
+  const verification = { schemaVersion: `customer-defect-triage/stage-trust-amendment-verification/${version}`, status: "green",
     baselineSha256: sha256(files["baseline.json"]), successorSha256: sha256(files["successor.json"]), contractSha256: sha256(files["contract.json"]) };
-  files["verification.json"] = JSON.stringify(verification);
-  const approval = { schemaVersion: "customer-defect-triage/stage-trust-amendment-approval/v2", approvedBy: "xuyin", approvalScope: "trust-amendment",
+  files["verification.json"] = text(verification);
+  const approval = { schemaVersion: `customer-defect-triage/stage-trust-amendment-approval/${version}`, approvedBy: "xuyin", approvalScope: "trust-amendment",
     baselineSha256: verification.baselineSha256, successorSha256: verification.successorSha256, contractSha256: verification.contractSha256,
     verificationSha256: sha256(files["verification.json"]) };
-  files["approval.json"] = JSON.stringify(approval);
-  files["seal.json"] = JSON.stringify({ schemaVersion: "customer-defect-triage/stage-trust-amendment-seal/v2", status: "green",
+  files["approval.json"] = text(approval);
+  files["seal.json"] = text({ schemaVersion: `customer-defect-triage/stage-trust-amendment-seal/${version}`, status: "green",
     baselineSha256: approval.baselineSha256, successorSha256: approval.successorSha256, contractSha256: approval.contractSha256,
     verificationSha256: approval.verificationSha256, approvalSha256: sha256(files["approval.json"]) });
   return { baseline, successor, files };
@@ -107,4 +108,26 @@ it("validates v1 at its sealed successor boundary before applying changed v2 byt
   await expect(loadStage2V2Authority({ fs: fixture.fs, paths: fixture.paths, currentHead: fixture.currentHead,
     transitionDeps: {} }, { loadPrior: async () => fixture.prior }))
     .rejects.toThrow("AMENDMENT_V2_INVALID");
+});
+
+it("composes v3 evidence onto the validated v2 authority and rejects a mismatched baseline", async () => {
+  const fixture = composedFixture(), v3 = v2Package({ version: "v3", path: "changed.mjs", baselineBlob: blob("2"), successorBlob: blob("3"),
+    baselineCommit: fixture.currentHead, successorCommit: "7".repeat(40), priorSealSha256: sha256(fixture.v2.files["seal.json"]) });
+  const paths = { ...fixture.paths, amendmentV3: "/canonical/v3" };
+  const fs = { ...fixture.fs, listFiles: async () => Object.keys(v3.files),
+    readBound: async (_root, path) => path === `${paths.amendmentV2}/seal.json` ? fixture.v2.files["seal.json"]
+      : path === `${paths.amendment}/seal.json` ? "v1-seal" : v3.files[path.split("/").at(-1)],
+    commitTree: async (commit) => commit === fixture.currentHead ? "c".repeat(40) : "e".repeat(40),
+    entryAtCommit: async (commit) => commit === fixture.currentHead ? blob("2") : blob("3") };
+  const prior = { authority: { amendment: { version: "stage-2-trust-amendment/v2", successorCommit: fixture.currentHead, successorTree: "c".repeat(40) } } };
+  const evidence = { authority: { amendment: { version: "stage-2-trust-amendment/v1" }, a2PromptArtifact: { path: "v3" } } };
+  const loaded = await loadStage2V3Authority({ fs, paths, currentHead: "7".repeat(40), transitionDeps: {} }, {
+    loadPrior: async () => prior, loadEvidence: async () => evidence,
+  });
+  expect(loaded.authority.amendment).toMatchObject({ version: "stage-2-trust-amendment/v3", successorCommit: "7".repeat(40) });
+  expect(loaded.authority.a2PromptArtifact).toEqual({ path: "v3" });
+  v3.files["baseline.json"] = text({ ...v3.baseline, commit: "8".repeat(40) });
+  await expect(loadStage2V3Authority({ fs, paths, currentHead: "7".repeat(40), transitionDeps: {} }, {
+    loadPrior: async () => prior, loadEvidence: async () => evidence,
+  })).rejects.toThrow("REAL_E2_AMENDMENT_AUTHORITY_REQUIRED");
 });

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { isAbsolute } from 'node:path'
-import { sanitizeObservationInput } from '../lib/observation-prompt.mjs'
-import { validateObservationBatch, validateObservationList } from '../lib/observation-schema.mjs'
-import { CONTEXTUAL_LABEL_ALLOWS, CONTEXTUAL_LABEL_REJECTS } from './observation-spawn-fixtures.mjs'
+import { sanitizeObservationInput } from '../../lib/observation-prompt.mjs'
+import { validateObservationBatch, validateObservationList } from '../../lib/observation-schema.mjs'
+import { CONTEXTUAL_LABEL_ALLOWS, CONTEXTUAL_LABEL_REJECTS } from '../observation-spawn-fixtures.mjs'
 
 const validDocument = () => ({
   schemaVersion: 'customer-defect-triage/observation-result/v1', runId: 'run-1', modelCallId: 'call-1',

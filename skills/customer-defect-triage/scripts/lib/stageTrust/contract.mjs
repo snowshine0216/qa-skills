@@ -44,6 +44,7 @@ export const STAGE_2_CONTRACT_V2 = stage(2, [
 export const STAGE_2_CONTRACT_V3 = stage(2, [["A1", ["attempts/v3/automated/A1/vitest.json"], "stage2-a1-tests"], ["A2", ["attempts/v3/automated/A2/vitest.json", "attempts/v3/automated/A2/comment-author-facts.json", "attempts/v3/automated/A2/full-comment-inventory.json", "attempts/v3/automated/A2/sanitized-observation-evidence.json"], "stage2-a2-tests-and-body-free-facts"], ["A3", ["attempts/v3/automated/A3/vitest.json"], "stage2-a3-tests"], ["A4", ["attempts/v3/automated/A4/evaluation.json"], "golden-adjudication"], ["A5", ["attempts/v3/automated/A5/result.json"], "attempt-evidence"],
   ["E1", ["attempts/v3/eyeball/E1/chronological-evidence.md", "attempts/v3/eyeball/E1/comment-author-provenance.md"], "chronological-review"], ["E2", ["attempts/v3/real/E2/verification.json", "attempts/v3/real/E2/approval.json"], "real-outer-orchestrator-v3"]]);
 export const STAGE_2_CONTRACT = STAGE_2_CONTRACT_V3;
+export const stage2ContractVariant = (version) => ({ v2: STAGE_2_CONTRACT_V2, v3: STAGE_2_CONTRACT_V3 })[version] ?? null;
 export const STAGE_3_CONTRACT = stage(3, [
     ["A1", ["automated/A1/vitest.json"], "stage3-lifecycle-tests"], ["A2", ["automated/A2/vitest.json"], "stage3-summary-tests"],
     ["A3", ["automated/A3/vitest.json"], "stage3-recent-tests"], ["A4", ["automated/A4/vitest.json"], "stage3-outbox-tests"],
