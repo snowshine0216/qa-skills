@@ -16,9 +16,17 @@ def valid_name(name):
         reject("REAL_E2_CANONICAL_PATH_REQUIRED")
 
 
+def descriptor_identity(fd):
+    info = os.fstat(fd)
+    if not stat.S_ISDIR(info.st_mode):
+        reject("REAL_E2_UNSAFE_DIRECTORY")
+    return info.st_dev, info.st_ino
+
+
 def directory_identity(fd, mode=None):
     info = os.fstat(fd)
-    if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o022:
+    descriptor_identity(fd)
+    if info.st_uid != os.getuid() or info.st_mode & 0o022:
         reject("REAL_E2_UNSAFE_DIRECTORY")
     if mode is not None and stat.S_IMODE(info.st_mode) != mode:
         reject("REAL_E2_UNSAFE_DIRECTORY")
@@ -38,11 +46,11 @@ def open_child(parent, name, create):
         reject("REAL_E2_UNSAFE_DIRECTORY")
 
 
-def open_path(root, parts, create=False):
+def open_path(root, parts, create=False, safe=True):
     descriptors = [root]
     for name in parts:
         child = open_child(descriptors[-1], name, create)
-        directory_identity(child)
+        (directory_identity if safe else descriptor_identity)(child)
         descriptors.append(child)
     return descriptors
 
@@ -102,7 +110,7 @@ def confirm_path(anchor, parts, expected):
             child = os.open(name, DIR_FLAGS, dir_fd=cursor)
             os.close(cursor)
             cursor = child
-            if directory_identity(child) != expected[index + 1]:
+            if descriptor_identity(child) != expected[index + 1]:
                 reject("REAL_E2_PATH_RACE")
     finally:
         os.close(cursor)
@@ -119,12 +127,13 @@ def swap_parent(descriptors, parts):
 def publish(payload):
     anchor = os.open("/", DIR_FLAGS)
     root_parts = absolute_parts(payload["root"])
-    root_descriptors = open_path(anchor, root_parts)
+    root_descriptors = open_path(anchor, root_parts, safe=False)
     root = root_descriptors[-1]
     descriptors = []
     written = []
     try:
-        root_identities = [directory_identity(anchor)] + [directory_identity(item) for item in root_descriptors[1:]]
+        directory_identity(root)
+        root_identities = [descriptor_identity(anchor)] + [descriptor_identity(item) for item in root_descriptors[1:]]
         descriptors = open_path(root, payload["parts"], payload["action"] == "prepare")
         identities = [directory_identity(item) for item in descriptors]
         if payload["action"] == "prepare":
