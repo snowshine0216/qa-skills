@@ -10,6 +10,10 @@ import { writeValidatorFeedbackArtifact, writeHaltArtifact, writePostValidationR
 import { recordValidationOutcome } from './validationTrace.mjs'
 import { archiveFailedRoundOutputs } from './roundArchival.mjs'
 import { assertValidationIsConverging } from './convergenceGuard.mjs'
+import { routeOwnedReviewFailure } from '../reviewLoop/reviewValidationFailure.mjs'
+import { formatStructuredHalt } from './structuredHalt.mjs'
+
+export { formatStructuredHalt } from './structuredHalt.mjs'
 
 /**
  * Pure: build a standardized halt block (QPO-14). The block format is
@@ -27,19 +31,6 @@ import { assertValidationIsConverging } from './convergenceGuard.mjs'
  * Use this to throw structured halt errors and to write the on-disk halt
  * artifact (`halt_<phase>.md`). The format is stable for tooling to parse.
  */
-export function formatStructuredHalt({ phaseId, reason, expectedInput, expectedOutput, nextAction, failures = [] } = {}) {
-  const lines = [`HALT_REASON: ${reason || 'unknown'}`, `PHASE: ${phaseId || 'unknown'}`]
-  if (expectedInput) lines.push(`EXPECTED_INPUT: ${expectedInput}`)
-  if (expectedOutput) lines.push(`EXPECTED_OUTPUT: ${expectedOutput}`)
-  if (nextAction) lines.push(`NEXT_ACTION: ${nextAction}`)
-  const failureList = Array.isArray(failures) ? failures.filter((line) => String(line || '').trim().length > 0) : []
-  if (failureList.length > 0) {
-    lines.push('', 'VALIDATOR_FAILURES:')
-    for (const failure of failureList) lines.push(`  - ${failure}`)
-  }
-  return lines.join('\n')
-}
-
 export async function safeReadTask(runDir) {
   try {
     return JSON.parse(await readFile(join(runDir, 'task.json'), 'utf8'))
@@ -103,10 +94,14 @@ async function haltOnValidationFailure(phaseId, runDir, failedChecks, options) {
   )
   const task = await safeReadTask(runDir)
   const featureId = String(task?.feature_id || '').trim()
+  const routedFailures = await routeOwnedReviewFailure({
+    phaseId, runDir, failedChecks, failures: labelledFailures, featureId, task, options,
+  })
+  const effectiveFailures = routedFailures || labelledFailures
 
   // Convergence check BEFORE the repair protocol: archiving and re-spawning
   // cannot help a round that reproduced its predecessor exactly.
-  const loopHalt = await assertValidationIsConverging({ phaseId, runDir, task, failures: labelledFailures })
+  const loopHalt = await assertValidationIsConverging({ phaseId, runDir, task, failures: effectiveFailures })
   if (loopHalt) {
     await writeHaltArtifact({ runDir, phaseId, structuredHalt: loopHalt })
     throw new Error(loopHalt)
@@ -117,9 +112,9 @@ async function haltOnValidationFailure(phaseId, runDir, failedChecks, options) {
     ? explicitOutputs
     : (featureId ? resolvePhaseSpawnOutputFiles(phaseId, featureId, runDir, task || {}) : [])
   const archived = options.preserveFailedOutputs ? [] : await archiveFailedRoundOutputs(outputFiles, nowCompactTimestamp(), { runDir, phaseId })
-  const roundFeedbackPath = options.preserveFailedOutputs ? '' : await writeRoundFeedbackArtifact({ runDir, phaseId, failures: labelledFailures })
+  const roundFeedbackPath = options.preserveFailedOutputs ? '' : await writeRoundFeedbackArtifact({ runDir, phaseId, failures: effectiveFailures })
 
-  const feedbackPath = await writeValidatorFeedbackArtifact({ runDir, phaseId, featureId, failures: labelledFailures })
+  const feedbackPath = await writeValidatorFeedbackArtifact({ runDir, phaseId, featureId, failures: effectiveFailures })
   const nextAction = archived.length > 0
     ? `Read ${feedbackPath} (and ${roundFeedbackPath}) for the per-check failure list. The failed round output was archived (${archived.join(', ')}), so --resume will re-spawn — address every item on the next round.`
     : `Read ${feedbackPath} (and ${roundFeedbackPath}) for the per-check failure list, address every item, then re-run with --resume.`
@@ -127,7 +122,7 @@ async function haltOnValidationFailure(phaseId, runDir, failedChecks, options) {
     phaseId,
     reason: 'validation-failed',
     nextAction,
-    failures: labelledFailures,
+    failures: effectiveFailures,
   })
   await writeHaltArtifact({ runDir, phaseId, structuredHalt })
   throw new Error(structuredHalt)

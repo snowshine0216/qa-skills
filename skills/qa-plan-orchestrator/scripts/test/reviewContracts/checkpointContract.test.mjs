@@ -7,6 +7,20 @@ import { validateCheckpointDelta } from '../../lib/reviewContracts/checkpointDel
 // 66-line validateCheckpointDelta). Imported from physical home, not the facade.
 
 describe('validateCheckpointAudit', () => {
+  const completeAudit = (overrides = {}) => [
+    '## Checkpoint Summary',
+    '| group | checkpoint | status | evidence | required_action |',
+    '| --- | --- | --- | --- | --- |',
+    ...Array.from({ length: 17 }, (_, index) => {
+      const checkpoint = `Checkpoint ${index + 1}`
+      return `| quality | ${checkpoint} | ${overrides[checkpoint] ?? 'pass'} | evidence | none |`
+    }),
+    `| readiness | supporting_context_and_gap_readiness | ${overrides.supporting ?? 'pass'} | context | none |`,
+    ...(overrides.duplicate ? ['| quality | Checkpoint 1 | pass | duplicate evidence | none |'] : []),
+    '## Release Recommendation',
+    '- ready',
+  ].join('\n')
+
   it('requires all 17 checkpoints plus the supporting-context checkpoint', () => {
     const result = validateCheckpointAudit('## Checkpoint Summary\n')
     expect(result.failures.some((f) => f.includes('Checkpoint audit is missing Checkpoint 1'))).toBe(true)
@@ -16,6 +30,18 @@ describe('validateCheckpointAudit', () => {
   it('requires a Release Recommendation section', () => {
     const result = validateCheckpointAudit('## Checkpoint Summary\n')
     expect(result.failures).toContain('Release Recommendation is required.')
+  })
+
+  it.each(['open', 'paas', 'unknown'])('rejects non-contract checkpoint status %s', (status) => {
+    const result = validateCheckpointAudit(completeAudit({ 'Checkpoint 3': status }))
+
+    expect(result.failures.join(' ')).toContain(`Checkpoint 3 has invalid status: ${status}`)
+  })
+
+  it('rejects duplicate checkpoint identities', () => {
+    const result = validateCheckpointAudit(completeAudit({ duplicate: true }))
+
+    expect(result.failures.join(' ')).toContain('Checkpoint audit has duplicate row: Checkpoint 1')
   })
 })
 

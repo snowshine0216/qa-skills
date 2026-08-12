@@ -94,6 +94,6 @@ export async function resolveNextReviewRound({ phaseId, runDir, task }) {
 }
 
 export function parseDraftRound(path) {
-  const match = String(path || '').match(/qa_plan_phase5[ab]_r(\d+)(?:_reconciled)?\.md$/)
+  const match = String(path || '').match(/qa_plan_phase5[ab]_r(\d+)(?:_reconciled|_repair_a\d+)?\.md$/)
   return match ? Number(match[1]) : 1
 }

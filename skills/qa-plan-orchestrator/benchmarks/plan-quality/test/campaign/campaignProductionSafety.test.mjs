@@ -46,6 +46,7 @@ const directoryDigest = async root => {
 }
 const upgradeFixtureLockToProduction = async ({ outputRoot, repositoryRoot = repoRoot, knowledgeFiles = { 'knowledge.md': '# controlled frozen knowledge\n' } }) => {
   const lockPath = join(outputRoot, 'inputs.lock.json'); const fixtureLock = JSON.parse(await readBytes(lockPath, 'utf8'))
+  const fixtureCampaign = await campaign()
   const qpoCommit = execFileSync('git', ['-C', repositoryRoot, 'rev-parse', 'HEAD'], { encoding: 'utf8', timeout: SMALL_BINARY_TIMEOUT_MS }).trim()
   const sourceRoot = join(fixtureLock.frozen_root, 'controlled-production-inputs'); const manifestPath = join(sourceRoot, 'manifest.json'); const knowledgeRoot = join(sourceRoot, 'knowledge'); const receiptPath = join(sourceRoot, 'orchestrator-receipt.json')
   await mkdir(knowledgeRoot, { recursive: true }); await Promise.all(Object.entries(knowledgeFiles).map(([name, bytes]) => writeFile(join(knowledgeRoot, name), bytes)))
@@ -55,9 +56,13 @@ const upgradeFixtureLockToProduction = async ({ outputRoot, repositoryRoot = rep
       : family
     if (normalized?.status !== 'frozen') return [name, { lock: normalized, manifest: normalized }]
     const rows = await Promise.all(normalized.files.map(async file => {
-      const bytes = await readBytes(file.path); const relativePath = join(name, basename(file.path)); const copiedPath = join(sourceRoot, relativePath)
+      const sourceBytes = await readBytes(file.path)
+      const bytes = name === 'confluence'
+        ? Buffer.from(canonical({ ...JSON.parse(sourceBytes), provider: { source_url: fixtureCampaign.designSources[fixtureLock.case_id].se_url } }))
+        : sourceBytes
+      const relativePath = join(name, basename(file.path)); const copiedPath = join(sourceRoot, relativePath)
       await mkdir(join(sourceRoot, name), { recursive: true }); await writeFile(copiedPath, bytes)
-      return { path: copiedPath, source_path: relativePath, sha256: sha(bytes), byte_size: bytes.length }
+      return { path: copiedPath, source_path: relativePath, ...(name === 'confluence' ? { target_path: 'context/confluence.json' } : {}), sha256: sha(bytes), byte_size: bytes.length }
     }))
     return [name, { lock: { ...normalized, files: rows.map(({ source_path: _source, ...row }) => row) }, manifest: { ...normalized, files: rows.map(({ path: _path, ...row }) => row) } }]
   }))

@@ -77,6 +77,21 @@ describe('loadAuditSidecar', () => {
     }
   })
 
+  it('prefers the repair-specific sidecar emitted by a pending refactor repair', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'audit-sidecar-repair-'))
+    try {
+      const defaultSidecar = { round: 2, removed: [] }
+      const repairSidecar = { round: 2, removed: [{ removed_title: 'A', disposition: 'merged-into', target_title: 'B', reason: 'repair' }] }
+      const repairPath = join(dir, 'coverage_preservation_audit_phase5b_r2_repair_a1.json')
+      writeFileSync(join(dir, 'coverage_preservation_audit_phase5b_r2.json'), JSON.stringify(defaultSidecar))
+      writeFileSync(repairPath, JSON.stringify(repairSidecar))
+
+      expect(await loadAuditSidecar(dir, 'phase5b', 2, [repairPath])).toEqual(repairSidecar)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
   it('returns {} (does not throw) when the sidecar file is not valid JSON', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'audit-sidecar-'))
     try {
@@ -190,11 +205,11 @@ describe('audit sidecar round used at the wiring sites (Task 3.2 fix)', () => {
     }
   })
 
-  it('source pin: currentPhaseRound (task-state arithmetic) is gone and all three loadAuditSidecar call sites use parseRoundFromDraftPath', () => {
+  it('source pin: sidecar calls derive rounds from draft paths and repair phases pass their repair outputs', () => {
     expect(ALL_PHASE_SOURCE).not.toMatch(/currentPhaseRound/)
-    const callSites = [...ALL_PHASE_SOURCE.matchAll(/loadAuditSidecar\(runDir, '(phase5a|phase5b|phase6)', parseRoundFromDraftPath\(\w+\)\)/g)]
-    const phasesSeen = callSites.map((m) => m[1])
-    expect(phasesSeen.sort()).toEqual(['phase5a', 'phase5b', 'phase6'])
+    expect(ALL_PHASE_SOURCE).toMatch(/const round = parseRoundFromDraftPath\(afterPath\)[\s\S]*loadAuditSidecar\(runDir, 'phase5a', round, repairOutputs\)/)
+    expect(ALL_PHASE_SOURCE).toMatch(/const round = parseRoundFromDraftPath\(draftPath\)[\s\S]*loadAuditSidecar\(runDir, 'phase5b', round, repairOutputs\)/)
+    expect(ALL_PHASE_SOURCE).toMatch(/loadAuditSidecar\(runDir, 'phase6', parseRoundFromDraftPath\(\w+\)\)/)
   })
 })
 

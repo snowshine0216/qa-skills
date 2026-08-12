@@ -13,7 +13,7 @@ the minimum changes needed for ticket-agnostic configured capture.
 - Just closed: **Stage 1 — Typed forward-only review transitions and legacy
   migration** (PR [#702](https://github.com/xuyin_mstr/qa-skills/pull/702),
   squashed into `codex/qpo-golden-v1-unified-s3` as `9a364fc8`)
-- Next: **Stage 2 — Ownership-aware convergence and reduced rework**
+- Ready to land after fresh A/E closure: **Stage 2 — Ownership-aware convergence and reduced rework**
   - Milestone: "Phase 5a cannot accept until Phase 5b’s foundational prerequisites
     are certified, Phase 5b resolves all ordinary checkpoint findings within Phase
     5b, and draft-only validator failures reuse valid reviewer analysis instead of
@@ -25,7 +25,7 @@ the minimum changes needed for ticket-agnostic configured capture.
 
 ## Branch + PR
 
-- Branch: `codex/qpo-golden-v1-unified-s3`
+- Branch: `codex/qpo-golden-v1-unified-s3-r2`
 - Stage 1 PR: [#700](https://github.com/xuyin_mstr/qa-skills/pull/700) — merged.
 - Stage 2 PR: [#701](https://github.com/xuyin_mstr/qa-skills/pull/701) — merged.
 - Forward-only remediation Stage 1 PR:
@@ -124,11 +124,33 @@ the minimum changes needed for ticket-agnostic configured capture.
 - [x] Human-confirmed E1 review contract and E2 legacy migration audit under
   `output/stage-done/qpo-golden-v1-unified-s3-r1/`.
 - [x] Adversarial re-review returned `CLEAN`; PR #702 merged as `9a364fc8`.
+- [x] Remediation Stage 2 now certifies seven Phase 5a foundational checks in a
+  digest-bound artifact and verifies draft, ledger, reviewer, prior-draft,
+  preservation/risk, context-inventory, and audited context-source bytes at
+  both Phase 5b boundaries.
+- [x] Phase 5b checkpoint failures use exact canonical IDs, remain open/blocked
+  while the current audit fails, and can only self-loop to Phase 5b; `accept`
+  requires a later passing audit.
+- [x] Reviewer-, refactor-, and operator-owned validator failures route
+  separately. Draft-only failures preserve reviewer artifacts for at most two
+  repair attempts in the same reviewer round; reviewer round 5 never creates
+  round 6.
+- [x] Stage 2 closure gates are green: A1 46/46, A2 55/55, A3 36/36;
+  foundation plus frozen production-entrypoint regression 19/19 and QPO
+  ratchet/facade/closure 79/79.
+- [x] Stage 2 A4 is green: `npm test` passed 20,087 Vitest tests, isolation
+  12/12, Bash 164/164, and cleanup 13/13 with zero failures.
+- [x] Focused re-review found no Critical or Important findings and confirmed
+  all prior Important findings resolved, including fail-closed evidence drift,
+  post-commit repair completion, and terminal round-5 repair exhaustion.
+- [x] Final adversarial re-review returned `LAND` with no P0/P1 findings after
+  repair-specific preservation sidecars were wired into Phase 5a/5b and repair
+  intent/exhaustion/completion state became atomic and intent-before-archive.
 
 ## Remaining (ordered)
 
-- [ ] Implement remediation Stage 2 on
-  `codex/qpo-golden-v1-unified-s3-r2` and stop for its A/E gates.
+- [ ] Create and merge the remediation Stage 2 PR into the integration branch.
+  E1/E2 are human-confirmed; do not run the campaign or canary.
 - [ ] Implement remediation Stage 3 read-only dashboard adapter.
 - [ ] In remediation Stage 4, resume only the same paused canary attempt and
   stop again for a fresh `CANARY-ACCEPTANCE` decision.
@@ -174,19 +196,38 @@ the minimum changes needed for ticket-agnostic configured capture.
   five unchanged baseline/load suites. Isolation, Bash 164/164, cleanup 13/13,
   all Stage 1 gates, and the 2,489-test pre-push core gate passed. The PR records
   the exact unrelated failure families.
+- Fresh Stage 2 closure A4 on 2026-08-12 exited 1: 20,052 passing Vitest tests,
+  25 failures confined to three inherited families (11 frozen-design-source
+  fixture omissions, 12 review-center evidence timeouts, and two knowledge-ops
+  oracle mismatches). Isolation 12/12, Bash 164/164, cleanup 13/13, every Stage
+  2 focused gate, frozen production replay, and the QPO ratchet are green. The
+  stage remains open because the plan requires `npm test` exit 0.
+- The inherited A4 failures were cleared without running the campaign: the
+  production-safety adapter now preserves the frozen Confluence design
+  contract, review-center verification resolves its evidence root once, the
+  knowledge-dashboard oracle matches the approved two-tab inline-governance
+  design, and feedback-store polling uses the repository child timeout. Fresh
+  A4 then passed all four repository gates.
 - Pre-landing review left two P1 follow-ups in `TODOS.md`: disposition-section
   parsing for legacy evidence and propagation of migration errors from trace
   attempt resolution. Adversarial review also noted concurrent migration-event
   deduplication and canonical receipt-path confinement for later hardening.
+- The review loop retains the repository's documented single-orchestrator,
+  single-writer `runDir` contract. Concurrent resumes against one run directory
+  remain out of scope. A non-blocking P2 tracks reconciliation of stale pending
+  repair metadata after a crash in the narrow post-advance completion window.
 
 ## Awaiting human confirmation
 
-- none
+- none. The operator confirmed Stage 2 E1 and E2 on 2026-08-12, and all four
+  automated closure checks now pass.
 
 ## Gotchas & landmines
 
 - Do not run a canary, create a trial attempt, or invoke live QPO execution
   before explicit `INPUT-LOCK-APPROVAL`.
+- Do not invoke concurrent resumes against the same QPO `runDir`; repair and
+  workflow state are intentionally single-writer in this stage.
 - Stage 3 is exactly one unscored canary coordinate:
   `BCVE-6124 / unified / trial 1 / attempt 1`. Do not start measured attempts.
 - Stage 3 must stop again for `CANARY-ACCEPTANCE`; that approval is distinct
@@ -211,9 +252,9 @@ the minimum changes needed for ticket-agnostic configured capture.
 
 ## Next command to run
 
-Start remediation Stage 2 from the kept integration worktree; do not run a
-campaign command:
+Create the Stage 2 PR against the integration branch and close the stage; do
+not run a campaign command:
 
 ```bash
-git switch -c codex/qpo-golden-v1-unified-s3-r2
+gh pr create --base codex/qpo-golden-v1-unified-s3
 ```

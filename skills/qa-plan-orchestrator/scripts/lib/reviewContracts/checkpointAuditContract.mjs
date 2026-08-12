@@ -7,7 +7,7 @@
 import { getSection, hasNonEmptyBullet, normalizeContent } from '../qaPlanGrammar/qaPlanSectionGrammar.mjs';
 import { extractRowsForSection } from '../qaPlanGrammar/qaPlanTableGrammar.mjs';
 
-const REQUIRED_CHECKPOINTS = [
+export const REQUIRED_CHECKPOINTS = [
   'Checkpoint 1',
   'Checkpoint 2',
   'Checkpoint 3',
@@ -27,6 +27,26 @@ const REQUIRED_CHECKPOINTS = [
   'Checkpoint 17',
 ];
 
+const REQUIRED_AUDIT_ROWS = [...REQUIRED_CHECKPOINTS, 'supporting_context_and_gap_readiness'];
+const VALID_AUDIT_STATUSES = new Set(['pass', 'fail']);
+
+export function collectBlockingCheckpointFindings(content) {
+  return extractRowsForSection(content, '## Checkpoint Summary', 5)
+    .map((cells) => ({
+      checkpoint: String(cells[1] || '').trim(),
+      status: String(cells[2] || '').trim().toLowerCase(),
+      evidence: String(cells[3] || '').trim(),
+      requiredAction: String(cells[4] || '').trim(),
+    }))
+    .filter((row) => row.status === 'fail')
+    .map((row) => ({
+      ...row,
+      findingIdPrefix: /^Checkpoint\s+(\d+)$/i.test(row.checkpoint)
+        ? `P5B-CP${String(row.checkpoint.match(/\d+/)[0]).padStart(2, '0')}`
+        : 'P5B-SUPPORTING-CONTEXT',
+    }))
+}
+
 export function validateCheckpointAudit(content) {
   const options = arguments[1] || {};
   const failures = [];
@@ -37,16 +57,20 @@ export function validateCheckpointAudit(content) {
     evidence: cells[3],
     requiredAction: cells[4],
   }));
-  const found = new Set(rows.map((row) => row.checkpoint));
-  for (const checkpoint of REQUIRED_CHECKPOINTS) {
+  const counts = rows.reduce((all, row) => ({ ...all, [row.checkpoint]: (all[row.checkpoint] || 0) + 1 }), {});
+  const found = new Set(Object.keys(counts));
+  for (const checkpoint of REQUIRED_AUDIT_ROWS) {
     if (!found.has(checkpoint)) {
       failures.push(`Checkpoint audit is missing ${checkpoint}`);
     }
   }
-  if (!found.has('supporting_context_and_gap_readiness')) {
-    failures.push('Checkpoint audit is missing supporting_context_and_gap_readiness');
+  for (const [checkpoint, count] of Object.entries(counts)) {
+    if (count > 1) failures.push(`Checkpoint audit has duplicate row: ${checkpoint}`);
   }
   for (const row of rows) {
+    if (!VALID_AUDIT_STATUSES.has(row.status)) {
+      failures.push(`${row.checkpoint} has invalid status: ${row.status || 'missing'}. Expected: pass or fail.`);
+    }
     if (!row.evidence || row.evidence === 'none') {
       failures.push(`${row.checkpoint} must cite evidence.`);
     }

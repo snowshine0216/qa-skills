@@ -7,6 +7,7 @@
 import { readFile } from 'node:fs/promises'
 import { resolvePhaseSpawnOutputFiles } from '../promptDrafting/phasePaths.mjs'
 import { resolveNextReviewRound } from '../reviewLoop/reviewRoundPaths.mjs'
+import { hasPendingRefactorRepair } from '../reviewLoop/refactorRepairPaths.mjs'
 
 export class OrchestratorMaxAttemptsError extends Error {
   constructor(phaseId, ceiling, featureId) {
@@ -41,6 +42,7 @@ export async function isCachedOutputResume(phaseId, featureId, runDir, task = {}
   const round = phaseId === 'phase5a' || phaseId === 'phase5b'
     ? await resolveNextReviewRound({ phaseId, runDir, task })
     : null
+  if (round && await hasPendingRefactorRepair({ phaseId, runDir, round })) return true
   const outputFiles = resolvePhaseSpawnOutputFiles(
     phaseId,
     featureId,

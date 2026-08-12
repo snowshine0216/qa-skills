@@ -96,4 +96,12 @@ describe('isCachedOutputResume', () => {
       await expect(isCachedOutputResume('phase1', 'FEAT-1', dir, { requested_source_families: [], supporting_issue_keys: [] })).resolves.toBe(false)
     })
   })
+
+  it('does not consume a phase attempt while a refactor-only repair is pending', async () => {
+    dir = mkdtempSync(join(tmpdir(), 'cached-repair-resume-'))
+    mkdirSync(join(dir, 'eval'), { recursive: true })
+    writeFileSync(join(dir, 'eval', 'phase5b_refactor_repairs_r2.json'), JSON.stringify({ status: 'pending' }))
+
+    await expect(isCachedOutputResume('phase5b', 'FEAT-1', dir, { phase5b_round: 1 })).resolves.toBe(true)
+  })
 })

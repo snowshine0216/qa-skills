@@ -9,6 +9,8 @@ import {
   writeHaltArtifact,
   writePostValidationRecord,
 } from '../../lib/postValidate/validationArtifacts.mjs'
+import { loadPendingRefactorRepair, prepareRefactorOnlyRepair } from '../../lib/reviewLoop/refactorRepairPaths.mjs'
+import { reviewRoundPaths } from '../../lib/reviewLoop/reviewRoundPaths.mjs'
 
 describe('formatStructuredHalt (QPO-14)', () => {
   it('emits HALT_REASON + PHASE first, plus optional EXPECTED_* + NEXT_ACTION lines', () => {
@@ -98,6 +100,144 @@ describe('runValidations on failure (QPO-13)', () => {
       ])
       expect(existsSync(join(runDir, 'context', 'validator_feedback_phase4b_BCED-4819.md'))).toBe(false)
       expect(existsSync(join(runDir, 'halt_phase4b.md'))).toBe(false)
+    } finally {
+      rmSync(runDir, { recursive: true, force: true })
+    }
+  })
+
+  it('keeps a passing repair pending until phase finalization commits', async () => {
+    const runDir = makeRunDir()
+    try {
+      const paths = reviewRoundPaths({ phaseId: 'phase5a', featureId: 'BCED-4819', runDir, round: 1 })
+      for (const path of Object.values(paths)) writeFileSync(path, path)
+      await prepareRefactorOnlyRepair({
+        phaseId: 'phase5a', runDir, outputFiles: Object.values(paths),
+        findings: [{ id: 'rvw_1', owner: 'phase5a-refactor', label: 'draft', failure: 'bad' }],
+      })
+
+      await runValidations('phase5a', runDir, [{ label: 'fixed', result: { ok: true, failures: [] } }], {
+        failedOutputFiles: Object.values(paths),
+      })
+
+      await expect(loadPendingRefactorRepair({ phaseId: 'phase5a', runDir, round: 1 }))
+        .resolves.toMatchObject({ status: 'pending' })
+    } finally {
+      rmSync(runDir, { recursive: true, force: true })
+    }
+  })
+
+  it('preserves reviewer analysis and archives only refactor-owned outputs for two bounded repairs', async () => {
+    const runDir = makeRunDir()
+    try {
+      const reviewOutput = join(runDir, 'phase5a_review_output_r1.md')
+      const refactorOutput = join(runDir, 'phase5a_refactor_output_r1.md')
+      const reviewNotes = join(runDir, 'context', 'review_notes_BCED-4819_phase5a_r1.md')
+      const reviewDelta = join(runDir, 'context', 'review_delta_BCED-4819_phase5a_r1.md')
+      const draft = join(runDir, 'drafts', 'qa_plan_phase5a_r1.md')
+      const preservationAudit = join(runDir, 'coverage_preservation_audit_phase5a_r1.json')
+      const allOutputs = [reviewOutput, refactorOutput, reviewNotes, reviewDelta, draft, preservationAudit]
+      const writeRefactorOutputs = () => {
+        writeFileSync(refactorOutput, 'refactor summary')
+        writeFileSync(draft, 'bad draft')
+        writeFileSync(preservationAudit, '{}')
+      }
+      writeFileSync(reviewOutput, 'review summary')
+      writeFileSync(reviewNotes, 'review notes')
+      writeFileSync(reviewDelta, 'review delta')
+      const checks = [{
+        label: 'phase5a executable steps',
+        owner: 'phase5a-refactor',
+        result: { ok: false, failures: ['missing observable oracle'] },
+      }]
+
+      writeRefactorOutputs()
+      await expect(runValidations('phase5a', runDir, checks, { failedOutputFiles: allOutputs }))
+        .rejects.toThrow(/HALT_REASON: refactor-repair-required/)
+      expect(readFileSync(reviewOutput, 'utf8')).toBe('review summary')
+      expect(readFileSync(reviewNotes, 'utf8')).toBe('review notes')
+      expect(readFileSync(reviewDelta, 'utf8')).toBe('review delta')
+      expect(existsSync(refactorOutput)).toBe(false)
+      expect(existsSync(draft)).toBe(false)
+
+      writeRefactorOutputs()
+      await expect(runValidations('phase5a', runDir, checks, { failedOutputFiles: allOutputs }))
+        .rejects.toThrow(/HALT_REASON: refactor-repair-required/)
+      const repairState = JSON.parse(readFileSync(join(runDir, 'eval', 'phase5a_refactor_repairs_r1.json'), 'utf8'))
+      expect(repairState.attempts).toHaveLength(2)
+      expect(repairState.reviewer_artifacts.every((row) => row.sha256)).toBe(true)
+    } finally {
+      rmSync(runDir, { recursive: true, force: true })
+    }
+  })
+
+  it('archives the whole round after the second refactor-only repair fails', async () => {
+    const runDir = makeRunDir()
+    try {
+      const reviewOutput = join(runDir, 'phase5b_review_output_r3.md')
+      const refactorOutput = join(runDir, 'phase5b_refactor_output_r3.md')
+      const reviewNotes = join(runDir, 'context', 'checkpoint_audit_BCED-4819_phase5b_r3.md')
+      const reviewDelta = join(runDir, 'context', 'checkpoint_delta_BCED-4819_phase5b_r3.md')
+      const draft = join(runDir, 'drafts', 'qa_plan_phase5b_r3.md')
+      const outputs = [reviewOutput, refactorOutput, reviewNotes, reviewDelta, draft]
+      const writeAll = () => outputs.forEach((output) => writeFileSync(output, output.includes('review_output') || output.includes('checkpoint_') ? 'review' : 'refactor'))
+      const checks = (failure) => [{
+        label: 'phase5b executable steps',
+        owner: 'phase5b-refactor',
+        result: { ok: false, failures: [failure] },
+      }]
+
+      writeAll()
+      await expect(runValidations('phase5b', runDir, checks('initial draft failure'), { failedOutputFiles: outputs })).rejects.toThrow(/refactor-repair-required/)
+      writeFileSync(refactorOutput, 'repair 1')
+      writeFileSync(draft, 'repair 1 draft')
+      await expect(runValidations('phase5b', runDir, checks('repair one failure'), { failedOutputFiles: outputs })).rejects.toThrow(/refactor-repair-required/)
+      writeFileSync(refactorOutput, 'repair 2')
+      writeFileSync(draft, 'repair 2 draft')
+      await expect(runValidations('phase5b', runDir, checks('repair two failure'), { failedOutputFiles: outputs })).rejects.toThrow(/HALT_REASON: validation-failed/)
+
+      expect(existsSync(reviewOutput)).toBe(false)
+      expect(existsSync(reviewNotes)).toBe(false)
+      expect(existsSync(reviewDelta)).toBe(false)
+      const roundFeedback = readFileSync(join(runDir, 'context', 'phase5b_round_feedback.md'), 'utf8')
+      expect(roundFeedback).toContain('initial draft failure')
+      expect(roundFeedback).toContain('repair one failure')
+      expect(roundFeedback).toContain('repair two failure')
+      const repairState = JSON.parse(readFileSync(join(runDir, 'eval', 'phase5b_refactor_repairs_r3.json'), 'utf8'))
+      expect(repairState.status).toBe('exhausted')
+      expect(repairState.attempts).toHaveLength(2)
+    } finally {
+      rmSync(runDir, { recursive: true, force: true })
+    }
+  })
+
+  it('halts round 5 after two repairs without archiving reviewer analysis or suggesting round 6', async () => {
+    const runDir = makeRunDir()
+    try {
+      const outputs = [
+        join(runDir, 'phase5a_review_output_r5.md'),
+        join(runDir, 'phase5a_refactor_output_r5.md'),
+        join(runDir, 'context', 'review_notes_BCED-4819_phase5a_r5.md'),
+        join(runDir, 'context', 'review_delta_BCED-4819_phase5a_r5.md'),
+        join(runDir, 'drafts', 'qa_plan_phase5a_r5.md'),
+      ]
+      const writeRound = () => outputs.forEach((path) => writeFileSync(path,
+        path.includes('review_output') || path.includes('review_notes') || path.includes('review_delta') ? 'review' : 'refactor'))
+      const checks = [{
+        label: 'phase5a executable steps', owner: 'phase5a-refactor',
+        result: { ok: false, failures: ['missing oracle'] },
+      }]
+
+      writeRound()
+      await expect(runValidations('phase5a', runDir, checks, { failedOutputFiles: outputs })).rejects.toThrow(/refactor-repair-required/)
+      writeFileSync(outputs[1], 'repair one'); writeFileSync(outputs[4], 'repair one draft')
+      await expect(runValidations('phase5a', runDir, checks, { failedOutputFiles: outputs })).rejects.toThrow(/refactor-repair-required/)
+      writeFileSync(outputs[1], 'repair two'); writeFileSync(outputs[4], 'repair two draft')
+      await expect(runValidations('phase5a', runDir, checks, { failedOutputFiles: outputs, haltReviewerFailures: true }))
+        .rejects.toThrow(/HALT_REASON: review-round-exhausted[\s\S]*sixth reviewer round is forbidden/)
+
+      expect(existsSync(outputs[0])).toBe(true)
+      expect(existsSync(outputs[2])).toBe(true)
+      expect(readFileSync(join(runDir, 'halt_phase5a.md'), 'utf8')).not.toContain('--resume will re-spawn')
     } finally {
       rmSync(runDir, { recursive: true, force: true })
     }

@@ -19,7 +19,7 @@ const freshRoot = () => { const root = mkdtempSync(join(tmpdir(), 'feedback-requ
 const waitForFile = async path => {
   await expect.poll(() => {
     try { return readFileSync(path, 'utf8') } catch { return '' }
-  }).not.toBe('')
+  }, { timeout: NODE_TIMEOUT_MS }).not.toBe('')
 }
 const spawnNode = arguments_ => spawn(process.execPath, arguments_, {
   stdio: ['ignore', 'pipe', 'pipe'], timeout: NODE_TIMEOUT_MS, killSignal: 'SIGKILL',

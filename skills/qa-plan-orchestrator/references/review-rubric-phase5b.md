@@ -44,6 +44,8 @@ Run explicit shipment-readiness checkpoints after Phase 5a and before the final 
 - `return phase5b` means shipment-checkpoint fixes are still incomplete and Phase 5b must run again.
 - `accept` is forbidden while any blocking checkpoint finding remains open, and unless `checkpoint_delta_<feature-id>.md` includes `## Advisory Checkpoint Resolution` entries with terminal statuses for the advisory items it records.
   Terminal statuses: `resolved`, `acknowledged` (explicit justification required), `accepted-risk` (reason required). Failing statuses: `open`, `deferred`, `not_resolved`.
+- Before the first reviewer dispatch and again at post-validation, the orchestrator validates `context/foundational_readiness_<feature-id>.json` against the exact Phase 5a draft and coverage ledger digests. Missing, stale, or contradictory certification halts as `HALT_PHASE5_FOUNDATION_DRIFT`; it never edits or reopens Phase 5a.
+- Every ordinary blocking finding uses the 6-column schema `finding_id | owner | evidence | required_resolution | change_summary | status`, with `owner = phase5b`. A failing `Checkpoint N` audit row uses the exact canonical ID `P5B-CP<NN>`; `supporting_context_and_gap_readiness` uses `P5B-SUPPORTING-CONTEXT`. Its `required_resolution` must exactly match the audit row's required action. While the current audit row is `fail`, the matching delta row remains `open` or `blocked` and the disposition must be `return phase5b`; only a later reviewer audit that passes the checkpoint can accept. The canonical ID stays unchanged across self-loops, and Phase 5b owns every such finding through resolution.
 
 ## Required Checkpoints
 

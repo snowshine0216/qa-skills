@@ -113,11 +113,12 @@ async function writeCollapseEvidenceAdvisories(featureId, runDir) {
 // Batch-5 split of buildSinglePhaseReviewAgent's phase5b branch: the phase5b review
 // description text (no duplicate-gate pre-pass -- phase5b is a checkpoint audit, not a
 // duplicate scan).
-function buildPhase5bReviewDescription(paths, phase5aArtifacts, roundPaths, frozen = false) {
+function buildPhase5bReviewDescription(featureId, paths, phase5aArtifacts, roundPaths, frozen = false) {
   const researchRule = frozen
     ? 'use only prepared frozen supplemental evidence when checkpoint evidence is insufficient'
     : 'use one bounded supplemental research pass only when checkpoint evidence is insufficient'
-  return `Read ${paths.inputDraftPath}, ${phase5aArtifacts.reviewNotes}, and ${phase5aArtifacts.reviewDelta}. Evaluate every checkpoint from ${join(SKILL_ROOT, 'references', 'review-rubric-phase5b.md')}, and write ${roundPaths.reviewNotes} and ${roundPaths.reviewDelta}. Do NOT write or modify the draft — findings only. Include a Release Recommendation, ${researchRule}, and end checkpoint_delta with one of: accept or return phase5b.`
+  const foundationPath = join(dirname(phase5aArtifacts.reviewNotes), `foundational_readiness_${featureId}.json`)
+  return `Read ${paths.inputDraftPath}, ${phase5aArtifacts.reviewNotes}, ${phase5aArtifacts.reviewDelta}, and the digest-bound foundation certificate ${foundationPath}. Evaluate every checkpoint from ${join(SKILL_ROOT, 'references', 'review-rubric-phase5b.md')}, and write ${roundPaths.reviewNotes} and ${roundPaths.reviewDelta}. Do NOT write or modify the draft — findings only. Every failing Checkpoint N audit row must map to the exact canonical P5B-CP<NN> delta ID with owner=phase5b, open/blocked status, evidence, and the exact same required action; supporting-context failure uses P5B-SUPPORTING-CONTEXT. Reuse those exact IDs across self-loops. A current audit failure requires return phase5b; accept is allowed only when the current audit has no failed checkpoints. Include a Release Recommendation, ${researchRule}, and end checkpoint_delta with one of: accept or return phase5b.`
 }
 
 async function resolveReviewRoundContext(phaseId, featureId, runDir, task, options) {
@@ -154,7 +155,7 @@ export async function buildSinglePhaseReviewAgent(phaseId, featureId, runDir, ta
   const frozenSupplementalBlock = await buildFrozenSupplementalResearchBlock(phaseId, runDir)
   const description = phaseId === 'phase5a'
     ? await buildPhase5aReviewDescription(featureId, runDir, paths, roundPaths, { phase5aReviewSeed })
-    : buildPhase5bReviewDescription(paths, phase5aArtifacts, roundPaths, Boolean(frozenSupplementalBlock))
+    : buildPhase5bReviewDescription(featureId, paths, phase5aArtifacts, roundPaths, Boolean(frozenSupplementalBlock))
   const supplementalRule = frozenSupplementalBlock
     ? 'Do not invoke a live supplemental-research skill.'
     : 'Use only the shared skills `confluence`, `jira-cli`, and `tavily-search` for any bounded supplemental research.'

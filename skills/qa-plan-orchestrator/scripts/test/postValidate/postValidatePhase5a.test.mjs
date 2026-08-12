@@ -57,6 +57,7 @@ async function buildFixture(featureId, { afterDraft }) {
   writeFileSync(join(runDir, 'drafts', 'qa_plan_phase5a_r1.md'), afterDraft)
   writeFileSync(join(runDir, 'context', `review_notes_${featureId}.md`), REVIEW_NOTES_NO_AUDIT_ROW)
   writeFileSync(join(runDir, 'context', `review_delta_${featureId}.md`), REVIEW_DELTA_RETURN)
+  writeFileSync(join(runDir, 'context', `coverage_ledger_${featureId}.json`), '{"candidates":[]}\n')
   writeFileSync(join(runDir, 'task.json'), JSON.stringify({ feature_id: featureId }, null, 2))
   return runDir
 }

@@ -2070,6 +2070,7 @@ index declare itself non-promotable via frontmatter.
 - [ ] Make sibling-attempt invalidation surface rename or error-sidecar write failures instead of claiming persistence succeeded.
 - [ ] Distinguish unreadable or malformed collapse-evidence inputs from an empty advisory result.
 - [ ] Avoid treating valid non-file evidence IDs as off-topic collapse citations.
+- [ ] Reconcile refactor-repair metadata when Phase 5a/5b workflow advancement is durable but a crash occurs before the pending repair record is marked completed. Validation and advancement are fail-safe today; this P2 closes the narrow stale-audit-metadata window without moving completion ahead of the durable phase commit.
 
 # BCIN-8194 pilot follow-ups (filed as issues, 2026-07-29)
 

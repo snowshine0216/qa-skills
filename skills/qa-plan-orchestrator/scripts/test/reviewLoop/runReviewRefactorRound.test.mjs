@@ -30,6 +30,7 @@ import {
 } from '../../lib/reviewLoop/phase5aReviewSeed.mjs'
 import { resolvePhase5aRoundStatePath } from '../../lib/reviewLoop/phase5aRoundState.mjs'
 import { validatePhase5aHydration } from '../../lib/reviewLoop/phase5aHydrationValidator.mjs'
+import { prepareRefactorOnlyRepair } from '../../lib/reviewLoop/refactorRepairPaths.mjs'
 
 const FEATURE_ID = 'BCIN-ROUND-TEST'
 
@@ -145,6 +146,101 @@ describe('runReviewRefactorRound', () => {
     const manifest = JSON.parse(await readFile(refactorSignal.manifestPath, 'utf8'))
     expect(manifest.requests[0].dispatch.agentName).toBe('qa-refactor')
     expect(manifest.requests[0].dispatch.args.output_file).toBe(paths.refactorOutput)
+  })
+
+  it('reuses digest-pinned reviewer artifacts and injects exact repair feedback without reviewer redispatch', async () => {
+    const fixture = await buildFixture()
+    runDir = fixture.runDir
+    const args = { phaseId: 'phase5a', featureId: FEATURE_ID, runDir, task: fixture.task }
+    const paths = reviewRoundPaths({ ...args, round: 1 })
+    await writeFile(paths.reviewOutput, 'review summary\n', 'utf8')
+    await writeFile(paths.reviewNotes, 'review notes\n', 'utf8')
+    await writeFile(paths.reviewDelta, '## Verdict After Refactor\n- accept\n', 'utf8')
+    await writeFile(paths.refactorOutput, 'bad refactor\n', 'utf8')
+    await writeFile(paths.draft, 'bad draft\n', 'utf8')
+    const repair = await prepareRefactorOnlyRepair({
+      phaseId: 'phase5a',
+      runDir,
+      outputFiles: Object.values(paths),
+      findings: [{
+        id: 'rvw_fixed',
+        owner: 'phase5a-refactor',
+        label: 'phase5a executable steps',
+        failure: 'missing observable oracle',
+      }],
+    })
+
+    const signal = await captureSignal(() => runReviewRefactorRound(args))
+    const manifest = JSON.parse(await readFile(signal.manifestPath, 'utf8'))
+    expect(manifest.requests).toHaveLength(1)
+    expect(manifest.requests[0].openclaw.agentName).toBe('qa-refactor')
+    expect(manifest.requests[0].openclaw.args.task).toContain(repair.feedbackPath)
+    expect(manifest.requests[0].openclaw.args.task).toContain('missing observable oracle')
+    expect(manifest.requests[0].openclaw.args.output_file).toBe(
+      repair.state.attempts[0].refactor_output_path,
+    )
+    expect(manifest.requests[0].openclaw.args.output_draft_path).toBe(repair.outputDraftPath)
+    expect(await readFile(paths.reviewOutput, 'utf8')).toBe('review summary\n')
+  })
+
+  it('refuses to dispatch after round five exhausts both refactor-only repairs', async () => {
+    const fixture = await buildFixture()
+    runDir = fixture.runDir
+    const task = { ...fixture.task, phase5a_round: 4, phase5a_disk_round: 4 }
+    const args = { phaseId: 'phase5a', featureId: FEATURE_ID, runDir, task }
+    const paths = reviewRoundPaths({ ...args, round: 5 })
+    await Promise.all(Object.values(paths).map((path) => writeFile(path, path)))
+    const findings = [{ id: 'rvw_1', owner: 'phase5a-refactor', label: 'draft', failure: 'bad' }]
+    await prepareRefactorOnlyRepair({ phaseId: 'phase5a', runDir, outputFiles: Object.values(paths), findings })
+    await prepareRefactorOnlyRepair({ phaseId: 'phase5a', runDir, outputFiles: Object.values(paths), findings })
+    await prepareRefactorOnlyRepair({ phaseId: 'phase5a', runDir, outputFiles: Object.values(paths), findings })
+
+    await expect(runReviewRefactorRound(args)).rejects.toThrow(/review-round-exhausted.*round 5/s)
+  })
+
+  it('traces two repairs as distinct calls while keeping one reviewer dispatch and one reviewer round', async () => {
+    const fixture = await buildFixture()
+    runDir = fixture.runDir
+    const args = { phaseId: 'phase5a', featureId: FEATURE_ID, runDir, task: fixture.task }
+    const paths = reviewRoundPaths({ ...args, round: 1 })
+
+    await captureSignal(() => runReviewRefactorRound(args))
+    await writeFile(paths.reviewOutput, 'review summary\n')
+    await writeFile(paths.reviewNotes, 'review notes\n')
+    await writeFile(paths.reviewDelta, '## Verdict After Refactor\n- accept\n')
+    await captureSignal(() => runReviewRefactorRound(args))
+    await writeFile(paths.refactorOutput, 'bad original refactor\n')
+    await writeFile(paths.draft, 'bad original draft\n')
+    await runReviewRefactorRound(args)
+
+    const finding = [{ id: 'rvw_fixed', owner: 'phase5a-refactor', label: 'draft', failure: 'missing oracle' }]
+    const repair1 = await prepareRefactorOnlyRepair({
+      phaseId: 'phase5a', runDir, outputFiles: Object.values(paths), findings: finding,
+    })
+    await captureSignal(() => runReviewRefactorRound(args))
+    const attempt1 = repair1.state.attempts[0]
+    await writeFile(attempt1.refactor_output_path, 'repair one\n')
+    await writeFile(attempt1.output_draft_path, 'repair one draft\n')
+    await runReviewRefactorRound(args)
+
+    const repair2 = await prepareRefactorOnlyRepair({
+      phaseId: 'phase5a', runDir,
+      outputFiles: [...Object.values(paths), attempt1.refactor_output_path, attempt1.output_draft_path],
+      findings: finding,
+    })
+    await captureSignal(() => runReviewRefactorRound(args))
+    const attempt2 = repair2.state.attempts[1]
+    await writeFile(attempt2.refactor_output_path, 'repair two\n')
+    await writeFile(attempt2.output_draft_path, 'repair two draft\n')
+    await runReviewRefactorRound(args)
+
+    const dispatched = (await readFile(join(runDir, 'trace.jsonl'), 'utf8')).trim().split('\n')
+      .map(JSON.parse).filter((row) => row.kind === 'llm' && row.lifecycle === 'dispatched')
+    expect(dispatched.filter((row) => row.agent_name === 'qa-reviewer')).toHaveLength(1)
+    expect(dispatched.filter((row) => row.agent_name === 'qa-refactor')).toHaveLength(3)
+    expect(new Set(dispatched.map((row) => row.call_id))).toHaveLength(4)
+    expect(new Set(dispatched.map((row) => row.attempt))).toEqual(new Set([1]))
+    expect(fixture.task.phase5a_round).toBe(0)
   })
 
   it('keeps both qa-refactor definitions compatible with accept and immutable paths', async () => {

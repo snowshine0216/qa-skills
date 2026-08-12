@@ -21,29 +21,27 @@ const captureRead = async ({ kind, path, read }) => {
     return { value: null, error: readFailure({ kind, path, cause }) }
   }
 }
-const sourceExists = async proof => {
+const sourceExists = async (proof, roots) => {
   if (!proof.source_file) return true
-  const roots = [resolveMainWorktreeRoot({ allowFallback: true }), process.cwd()]
   return (await Promise.all(roots.map(root => isNonemptyFile(resolve(root, proof.source_file))))).some(Boolean)
 }
 
-const resultSourceMatches = (sourceFile, resultName) => {
-  const roots = [resolveMainWorktreeRoot({ allowFallback: true }), process.cwd()]
+const resultSourceMatches = (sourceFile, resultName, roots) => {
   const expected = roots.map(root => resolve(root, sourceFile))
   const actual = isAbsolute(resultName)
     ? [resolve(resultName)]
     : roots.map(root => resolve(root, resultName))
   return expected.some(path => actual.includes(path))
 }
-const unitProofPassed = (results, proof) => Array.isArray(results?.testResults)
-  && results.testResults.some(suite => resultSourceMatches(proof.source_file, suite.name ?? '')
+const unitProofPassed = (results, proof, roots) => Array.isArray(results?.testResults)
+  && results.testResults.some(suite => resultSourceMatches(proof.source_file, suite.name ?? '', roots)
     && suite.status === 'passed' && Array.isArray(suite.assertionResults)
     && suite.assertionResults.some(test => test.title === proof.test_title && test.status === 'passed'))
 const unitResultsValid = results => results?.success === true && results?.numFailedTests === 0
   && Number.isInteger(results?.numPassedTests) && results.numPassedTests > 0
   && Array.isArray(results?.testResults) && results.testResults.every(suite => suite.status === 'passed')
 
-const acceptanceErrors = async (root, summary, evidence, unitResults) => {
+const acceptanceErrors = async (root, summary, evidence, unitResults, searchRoots) => {
   const expected = new Map(reviewCenterAcceptanceEvidence.map(item => [item.id, item]))
   const ids = evidence.map(item => item?.id)
   const errors = []
@@ -61,8 +59,8 @@ const acceptanceErrors = async (root, summary, evidence, unitResults) => {
     }
     for (const proof of proofs) {
       if (proof.artifact && !(await isNonemptyFile(join(root, proof.artifact)))) errors.push(`Acceptance criterion ${expectedItem.id} references missing evidence artifact ${proof.artifact}`)
-      if (!(await sourceExists(proof))) errors.push(`Acceptance criterion ${expectedItem.id} references missing source file ${proof.source_file}`)
-      if (proof.source_file && !proof.source_file.endsWith('reviewCenter.browser.test.mjs') && !unitProofPassed(unitResults, proof)) {
+      if (!(await sourceExists(proof, searchRoots))) errors.push(`Acceptance criterion ${expectedItem.id} references missing source file ${proof.source_file}`)
+      if (proof.source_file && !proof.source_file.endsWith('reviewCenter.browser.test.mjs') && !unitProofPassed(unitResults, proof, searchRoots)) {
         errors.push(`Acceptance criterion ${expectedItem.id} unit results do not contain passed test ${proof.source_file}: ${proof.test_title}`)
       }
     }
@@ -115,12 +113,17 @@ const receiptValid = ({ receipt, commit, unitResults, evidenceFiles }) => (
   && verifyVerificationReceipt(receipt, { commit, evidenceFiles })
 )
 
-export const verifyReviewCenterEvidence = async (rootPath, { commit } = {}) => {
+export const verifyReviewCenterEvidence = async (rootPath, {
+  commit,
+  resolveMainRoot = resolveMainWorktreeRoot,
+} = {}) => {
+  const mainRoot = resolveMainRoot({ allowFallback: true })
+  const searchRoots = [...new Set([mainRoot, process.cwd()])]
   const parts = rootPath.split('/').filter(Boolean)
   const relativeParts = parts[0] === 'output' ? parts.slice(1) : parts
   const root = isAbsolute(rootPath)
     ? resolve(rootPath)
-    : resolve(resolveMainWorktreeRoot({ allowFallback: true }), 'output', ...relativeParts)
+    : resolve(mainRoot, 'output', ...relativeParts)
   const requiredChecks = await Promise.all(requiredArtifacts.map(async name => ({
     name, path: join(root, name), result: await captureRead({
       kind: 'Required evidence stat', path: join(root, name), read: stat,
@@ -169,7 +172,7 @@ export const verifyReviewCenterEvidence = async (rootPath, { commit } = {}) => {
     ...(contactSheetRead.error ? [contactSheetRead.error] : []),
     ...contactSheetStats.flatMap(({ result }) => result.error ? [result.error] : []),
     ...evidenceFileReads.flatMap(({ result }) => result.error ? [result.error] : []),
-    ...(Array.isArray(evidence) ? await acceptanceErrors(root, summary, evidence, unitResults) : ['acceptance evidence must be valid JSON']),
+    ...(Array.isArray(evidence) ? await acceptanceErrors(root, summary, evidence, unitResults, searchRoots) : ['acceptance evidence must be valid JSON']),
     ...(browserResultsValid(results) ? [] : ['browser results contain failed, duplicate, missing, or incomplete tests']),
     ...(unitResultsValid(unitResults) ? [] : ['unit results contain failed or incomplete tests']),
     ...(receiptValid({ receipt, commit, unitResults, evidenceFiles }) ? [] : ['verification receipt is invalid, unbound, or does not match evidence']),

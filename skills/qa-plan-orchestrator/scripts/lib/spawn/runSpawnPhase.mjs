@@ -12,7 +12,7 @@ import { writeRoundFeedbackArtifact } from '../postValidate/validationRunner.mjs
 import { archiveFailedRoundOutputs } from '../postValidate/roundArchival.mjs'
 import { runPostValidation } from '../postValidate/runPostValidation.mjs'
 import { preparePhase3Artifacts, isPhase3ResumeAfterDispatch } from '../postValidate/postValidatePhase3.mjs'
-import { resolvePreviousDraftPath, seedOutputDraftCopy } from '../draftPaths/draftPathResolver.mjs'
+import { findLatestPhaseDraftPath, resolvePreviousDraftPath, seedOutputDraftCopy } from '../draftPaths/draftPathResolver.mjs'
 import { emitGestureLintArtifact } from './gestureLintArtifact.mjs'
 import { spawnPhase1Agents } from './spawnPhase1.mjs'
 import { finalizeFrozenPhase1 } from './spawnPhase1.mjs'
@@ -22,8 +22,8 @@ import { spawnPhase4cAgents } from './spawnPhase4c.mjs'
 import { OrchestratorMaxAttemptsError, resolveMaxAttemptsCeiling, isCachedOutputResume } from './maxAttemptsGuardrail.mjs'
 import { isLegacyReviewSelfLoop, isReviewPhase } from '../reviewLoop/reviewTransition.mjs'
 import { runRevalidateCurrentBoundary } from '../reviewLoop/revalidateCurrentBoundary.mjs'
+import { assertPhase5FoundationReady } from '../reviewContracts/foundationalReadinessStore.mjs'
 
-// Spawn dispatcher's public guardrail surface.
 export { OrchestratorMaxAttemptsError, resolveMaxAttemptsCeiling, isCachedOutputResume }
 const PHASE_TO_GATE = {
   phase1: 'phase_1_evidence_gathering',
@@ -36,7 +36,6 @@ const PHASE_TO_GATE = {
   phase5b: 'phase_5b_checkpoint_refactor',
   phase6: 'phase_6_quality_refactor',
 }
-
 // Loads state, applies the drafting-mode-stamp warning, and handles the
 // already-complete/phase3-prep/phase1-eval-bypass early returns — the
 // "load + early-return checks" half of prepareSpawnPhaseEntry. Split out to
@@ -113,8 +112,6 @@ async function prepareSpawnPhaseEntry(featureId, runDir, phaseId) {
   return { done: false, state: loaded.state, attemptsKey: loaded.attemptsKey, ceiling, cachedResume }
 }
 
-// Dispatches to the phase-specific spawn logic — the "dispatch" half of
-// runSpawnPhase. Split out to clear the 50-line function limit.
 async function dispatchSpawnPhase(featureId, runDir, phaseId, { state, attemptsKey, ceiling, cachedResume }) {
   let phaseDurationMs = 0
   const frozenRuntime = await readFrozenRuntime({ runDir })
@@ -134,6 +131,9 @@ async function dispatchSpawnPhase(featureId, runDir, phaseId, { state, attemptsK
         try { await emitGestureLintArtifact(featureId, runDir, phase5aDraftPath) }
         catch (err) { console.warn(`[phase5a] gesture lint skipped: ${err.message}`) }
       }
+    } else {
+      const phase5aDraftPath = await findLatestPhaseDraftPath(runDir, 'phase5a')
+      await assertPhase5FoundationReady({ featureId, runDir, draftPath: phase5aDraftPath })
     }
     await runReviewRefactorRound({
       phaseId,

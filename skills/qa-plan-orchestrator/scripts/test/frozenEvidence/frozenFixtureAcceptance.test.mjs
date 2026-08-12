@@ -68,7 +68,7 @@ describe('frozen fixture acceptance', () => {
     expect(log.mock.calls.flat().join('')).toContain('[wiki][compile] Compile skipped: article_already_current')
     expect(JSON.parse(readFileSync(join(input.runDir, 'task.json'), 'utf8')).current_phase).toBe('phase_7_finalization')
     const run = JSON.parse(readFileSync(join(input.runDir, 'run.json'), 'utf8'))
-    expect(run.validation_history.reduce((count, row) => count + row.validators.length, 0)).toBe(59)
+    expect(run.validation_history.reduce((count, row) => count + row.validators.length, 0)).toBe(68)
     expect(run.unsatisfied_request_requirements).toEqual([])
     const traceRows = readFileSync(join(input.runDir, 'trace.jsonl'), 'utf8').trim().split('\n')
       .map((line) => JSON.parse(line))

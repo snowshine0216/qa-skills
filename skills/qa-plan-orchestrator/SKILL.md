@@ -1096,12 +1096,16 @@ block and writes, under the run dir:
   `PRIOR ROUND FEEDBACK — FIX THESE FIRST` preamble into the next spawn's prompt, and
 - `halt_<phase>.md` — the operator-readable halt record.
 
-The failed round's cached agent output is **archived to a `.rejected-<timestamp>` sibling**,
-so the next `bash …/run.sh <ISSUE_KEY> --resume` finds no cached output and **re-spawns**
-the phase (with the round feedback visible) rather than re-validating the identical
-rejected content. You do **not** need to delete anything by hand — just read the feedback,
-let the re-spawn address it, and `--resume`. The guardrail counts each genuine re-spawn as
-one attempt, so a full five-round loop stays within the default ceiling of 5.
+Failure ownership decides the next action. Reviewer/schema failures archive the whole round
+to a `.rejected-<timestamp>` sibling so `--resume` starts the next reviewer round. When every
+failure belongs only to the refactor/draft, the review notes, delta, and reviewer completion
+are digest-pinned; only the bad refactor summary, draft, and sidecars are archived, and
+`--resume` dispatches an exact-feedback refactor-only repair. At most two repairs are allowed
+inside one reviewer round. Each repair uses distinct draft, refactor-summary, preservation,
+prompt, manifest, trace, and cost identities. Operator-owned source/invariant failures halt
+without automatic retry. The guardrail counts fresh reviewer rounds, not these bounded
+refactor repairs; exhausting both repairs in reviewer round 5 halts immediately and never
+suggests or dispatches round 6.
 
 ### Phase 5a/5b Review Loop (max 5 rounds each)
 
@@ -1160,6 +1164,18 @@ Phases 5a and 5b use the split review pattern — qa-reviewer writes findings on
    to the user and halt.
 
 Cached validation and refactor-only repair do not consume a reviewer round. Review transitions are forward-only: a review phase can accept, self-loop, or halt; it cannot reopen an earlier phase.
+
+Phase 5a acceptance additionally requires the shared foundational-readiness contract. On
+success it writes `context/foundational_readiness_<ISSUE_KEY>.json`, binding every prerequisite
+result to the exact accepted Phase 5a draft, coverage ledger, reviewer notes, prior draft,
+preservation/risk evidence, and the complete audited context-source inventory and bytes.
+Phase 5b validates that certificate before its first reviewer dispatch and again before
+accepting post-validation; drift halts as `HALT_PHASE5_FOUNDATION_DRIFT`. Ordinary Phase 5b findings carry stable `P5B-*`
+ids, `owner: phase5b`, status, evidence, and required resolution, and are resolved only through
+the Phase 5b self-loop. Every failing checkpoint-audit row must map to the exact canonical
+`P5B-CP<NN>` delta finding (or `P5B-SUPPORTING-CONTEXT`), remain open or blocked, and
+return Phase 5b. Only a later passing audit can accept, so an unrelated resolved row cannot
+hide an open audit blocker.
 
 ## Parallelism Note
 
