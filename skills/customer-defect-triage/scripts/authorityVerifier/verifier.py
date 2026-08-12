@@ -28,6 +28,8 @@ def canonical(value):
     return json.dumps(value, ensure_ascii=False, separators=(",", ":"), sort_keys=True)
 def same(left, right):
     return canonical(left) == canonical(right)
+def integer(value, expected):
+    return type(value) is int and value == expected
 def digest(value):
     return hashlib.sha256(value.encode("utf-8")).hexdigest()
 def exact(value, keys):
@@ -102,7 +104,9 @@ def package_version(manifest):
 def authority_valid(value, version):
     amendment = value.get("amendment", {}); seal = amendment.get("seal", {})
     expected = f"gates/stage-2/attempts/{version}/automated/A2/sanitized-observation-evidence.json"
-    return exact(value, ("amendment", "candidateCommit", "candidateTree", "a2PromptArtifact", "versionBundle", "rateAuthority")) and exact(amendment, ("version", "seal", "successorCommit", "successorTree")) and amendment["version"] == f"stage-2-trust-amendment/{version}" and exact(seal, ("path", "sha256")) and seal["path"] == f"gates/stage-2/trust-amendments/{version}/seal.json" and HASH.fullmatch(seal["sha256"] or "") and OID.fullmatch(amendment["successorCommit"] or "") and OID.fullmatch(amendment["successorTree"] or "") and OID.fullmatch(value["candidateCommit"] or "") and OID.fullmatch(value["candidateTree"] or "") and exact(value["a2PromptArtifact"], ("path", "sha256")) and value["a2PromptArtifact"]["path"] == expected and HASH.fullmatch(value["a2PromptArtifact"]["sha256"] or "") and exact(value["versionBundle"], ("id", "sha256")) and HASH.fullmatch(value["versionBundle"]["id"] or "") and HASH.fullmatch(value["versionBundle"]["sha256"] or "") and exact(value["rateAuthority"], ("path", "blob", "sha256")) and isinstance(value["rateAuthority"]["path"], str) and value["rateAuthority"]["path"] and OID.fullmatch(value["rateAuthority"]["blob"] or "") and HASH.fullmatch(value["rateAuthority"]["sha256"] or "")
+    legacy = version == "v2" and amendment.get("version") == "stage-2-trust-amendment/v1" and seal.get("path") == "gates/stage-2/trust-amendment/seal.json"
+    active = amendment.get("version") == f"stage-2-trust-amendment/{version}" and seal.get("path") == f"gates/stage-2/trust-amendments/{version}/seal.json"
+    return exact(value, ("amendment", "candidateCommit", "candidateTree", "a2PromptArtifact", "versionBundle", "rateAuthority")) and exact(amendment, ("version", "seal", "successorCommit", "successorTree")) and (legacy or active) and exact(seal, ("path", "sha256")) and HASH.fullmatch(seal["sha256"] or "") and OID.fullmatch(amendment["successorCommit"] or "") and OID.fullmatch(amendment["successorTree"] or "") and OID.fullmatch(value["candidateCommit"] or "") and OID.fullmatch(value["candidateTree"] or "") and exact(value["a2PromptArtifact"], ("path", "sha256")) and value["a2PromptArtifact"]["path"] == expected and HASH.fullmatch(value["a2PromptArtifact"]["sha256"] or "") and exact(value["versionBundle"], ("id", "sha256")) and HASH.fullmatch(value["versionBundle"]["id"] or "") and HASH.fullmatch(value["versionBundle"]["sha256"] or "") and exact(value["rateAuthority"], ("path", "blob", "sha256")) and isinstance(value["rateAuthority"]["path"], str) and value["rateAuthority"]["path"] and OID.fullmatch(value["rateAuthority"]["blob"] or "") and HASH.fullmatch(value["rateAuthority"]["sha256"] or "")
 def declared_outputs(version):
     return {name.replace(".json", "").replace("-", "_"): f"gates/stage-2/attempts/{version}/real/E2/{name}" for name in FILES}
 def verify_attestation(dispatch, manifest):
@@ -146,7 +150,7 @@ def verify_package(payload):
     accepted = manifest.get("acceptedEvidenceIds")
     version = package_version(manifest)
     body_free_id = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$")
-    if not authority_valid(manifest.get("authority", {}), version) or not same(manifest.get("declaredOutputs"), declared_outputs(version)) or not HASH.fullmatch(manifest.get("requestHash", "")) or not isinstance(manifest.get("attemptId"), str) or not isinstance(accepted, list) or not accepted or len(accepted) != len(set(accepted)) or not all(isinstance(item, str) and body_free_id.fullmatch(item) for item in accepted):
+    if not authority_valid(manifest.get("authority", {}), version) or not same(manifest.get("declaredOutputs"), declared_outputs(version)) or not HASH.fullmatch(manifest.get("requestHash", "")) or not isinstance(manifest.get("attemptId"), str) or not integer(manifest.get("lifecycleGeneration"), 1) or not isinstance(accepted, list) or not accepted or len(accepted) != len(set(accepted)) or not all(isinstance(item, str) and body_free_id.fullmatch(item) for item in accepted):
         raise ValueError("manifest")
     if not same(payload["candidateCommit"], manifest["authority"]["candidateCommit"]) or not same(payload["candidateTree"], manifest["authority"]["candidateTree"]) or not same(payload["identifiers"], {"attemptId": manifest["attemptId"]}):
         raise ValueError("candidate")
@@ -171,7 +175,7 @@ def verify_package(payload):
     scanned = {name: digest(canonical(files[name])) for name in FILES[:7]}
     resume = files["resume-receipt.json"]
     hashes = verification["streamRecordHashes"]
-    if not exact(resume, ("schemaVersion", "manifestHash", "dispatchReceiptHash", "resultHash", "attemptId", "streamRecordHashes")) or resume["schemaVersion"] != f"customer-defect-triage/real-e2-resume-receipt/{version}" or resume["manifestHash"] != manifest_hash or resume["dispatchReceiptHash"] != digest(canonical(dispatch)) or resume["resultHash"] != digest(canonical(result)) or resume["attemptId"] != manifest["attemptId"] or not same(resume["streamRecordHashes"], hashes) or sanitization.get("schemaVersion") != f"customer-defect-triage/real-e2-sanitization-result/{version}" or sanitization.get("scannerVersion") != "customer-defect-triage/real-e2-sanitization-scan/v1" or sanitization.get("manifestHash") != manifest_hash or sanitization.get("attemptId") != manifest["attemptId"] or not same(sanitization.get("scannedFileHashes"), scanned) or not same(sanitization.get("findings"), []) or sanitization.get("residualFindingCount") != 0:
+    if not exact(resume, ("schemaVersion", "manifestHash", "dispatchReceiptHash", "resultHash", "attemptId", "streamRecordHashes")) or resume["schemaVersion"] != f"customer-defect-triage/real-e2-resume-receipt/{version}" or resume["manifestHash"] != manifest_hash or resume["dispatchReceiptHash"] != digest(canonical(dispatch)) or resume["resultHash"] != digest(canonical(result)) or resume["attemptId"] != manifest["attemptId"] or not same(resume["streamRecordHashes"], hashes) or sanitization.get("schemaVersion") != f"customer-defect-triage/real-e2-sanitization-result/{version}" or sanitization.get("scannerVersion") != "customer-defect-triage/real-e2-sanitization-scan/v1" or sanitization.get("manifestHash") != manifest_hash or sanitization.get("attemptId") != manifest["attemptId"] or not same(sanitization.get("scannedFileHashes"), scanned) or not same(sanitization.get("findings"), []) or not integer(sanitization.get("residualFindingCount"), 0):
         raise ValueError("sanitization")
     if not exact(approval, ("schemaVersion", "status", "approvedBy", "manifestHash", "attemptId", "verificationSha256")) or approval["schemaVersion"] != f"customer-defect-triage/real-e2-approval/{version}" or approval["status"] != "approved" or approval["approvedBy"] != "xuyin" or approval["manifestHash"] != manifest_hash or approval["attemptId"] != manifest["attemptId"] or approval["verificationSha256"] != digest(canonical(verification)):
         raise ValueError("approval")

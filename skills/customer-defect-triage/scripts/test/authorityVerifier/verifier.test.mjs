@@ -18,6 +18,9 @@ it.each([["v2", () => request("v2")], ["v3", () => request("v3")], ["v4", v4Requ
 it("builds a coherent v4 authority, paths, and declaration package", () => {
   expect(validFinalV2Package({ files: packageFiles(v4Request()), rate })).toBe(true);
 });
+it("accepts the coherent legacy-v1-authority v2 package recognized by JS", () => {
+  const input = request("v2", true); expect(validFinalV2Package({ files: packageFiles(input), rate })).toBe(true); expect(run(input).status).toBe(0);
+});
 it("rejects a freshly signed v4 package whose authority amendment remains v3", () => {
   reject(versionedRequest("v4", (files) => { files["manifest.json"].authority.amendment.version = "stage-2-trust-amendment/v3"; files["manifest.json"].authority.amendment.seal.path = "gates/stage-2/trust-amendments/v3/seal.json"; files["manifest.json"].authority.a2PromptArtifact.path = "gates/stage-2/attempts/v3/automated/A2/sanitized-observation-evidence.json"; }));
 });
@@ -57,6 +60,10 @@ it.each(exactVersions)("rejects a rehashed %s resume receipt schema/link/cardina
   for (const mutate of [(resume) => { resume.unexpected = true; }, (resume) => { resume.resultHash = "0".repeat(64); }, (resume) => { resume.streamRecordHashes = {}; }]) {
     const input = versionedRequest(version), files = packageFiles(input); mutate(files["resume-receipt.json"]); publishFiles(input, files); refreshPackage(input); reject(input);
   }
+});
+it.each(exactVersions)("RED: exposes residual-finding false as a %s zero", (version) => {
+  const input = versionedRequest(version), files = packageFiles(input); files["sanitization-result.json"].residualFindingCount = false;
+  publishFiles(input, files); refreshPackage(input); expect(validFinalV2Package({ files: packageFiles(input), rate })).toBe(false); reject(input);
 });
 it("approves a complete hash-bound, signed v2 E2 package", () => {
   const input = request(), result = run(input); expect(result.status).toBe(0);

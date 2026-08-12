@@ -48,8 +48,10 @@ export const refreshPackage = (value) => {
   verification.fileHashes = Object.fromEntries([...scanned, "sanitization-result.json"].map((name) => [name, sha256(canonicalJson(files[name]))]));
   approval.verificationSha256 = sha256(canonicalJson(verification)); publishFiles(value, files);
 };
-export const request = (version = "v2") => {
-  const prepared = preparedManifest(version), receipt = { ...dispatch(prepared), externalDispatchAuthority: null }, unsigned = result(prepared, receipt), durableRecords = durable(prepared, unsigned);
+export const request = (version = "v2", legacy = false) => {
+  const prepared = preparedManifest(version);
+  if (legacy) { prepared.authority.amendment.version = "stage-2-trust-amendment/v1"; prepared.authority.amendment.seal.path = "gates/stage-2/trust-amendment/seal.json"; }
+  const receipt = { ...dispatch(prepared), externalDispatchAuthority: null }, unsigned = result(prepared, receipt), durableRecords = durable(prepared, unsigned);
   for (const [stream, join] of Object.entries(durableRecords)) join.record.recordIdentity.path = `gates/stage-2/attempts/${version}/real/durable-records/${prepared.attemptId}/${stream}.json`;
   for (const join of Object.values(durableRecords)) join.receipt.recordHash = sha256(canonicalJson(join.record));
   receipt.externalDispatchAuthority = attest(receipt, prepared, unsigned.resultHash, durableRecords);
