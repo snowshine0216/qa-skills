@@ -75,7 +75,7 @@ skills/customer-defect-triage/
 
 Tests mirror production ownership. For example, `scripts/lib/realEvidence/v2/publication.mjs` is covered in `scripts/test/realEvidence/v2/publication.test.mjs`, and amendment topology tests live under `scripts/test/stageTrust/amendment/`.
 
-The reviewed v5 candidate map is exact rather than a convention: 43 changed paths and 168 protected paths for that candidate. Its protected set is the authenticated cumulative v1–v4 surface plus the active execution/resource closure; change it only through a new reviewed trust successor. Historical 61/117/85 counts are stale and must not be used as active sizing or authority criteria.
+The reviewed v5 candidate map is exact rather than a convention: the current candidate has 45 changed paths and 169 protected paths. Its protected set is the authenticated cumulative v1–v4 surface plus the active execution/resource closure; counts are candidate-specific and must be recomputed for every new successor. Historical 61/117/85 counts are stale and must not be used as active sizing or authority criteria.
 
 ## Mutable run layout
 

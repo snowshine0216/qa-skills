@@ -40,9 +40,10 @@ const successorCommit = (files, version) => {
   return commit;
 };
 
-const successorEvidenceSource = (evidence, prior) => Object.freeze({ ...evidence, authority: {
-  ...evidence.authority, amendment: prior.authority.amendment,
-} });
+const successorEvidenceSource = (evidence, prior) => Object.freeze({ ...evidence, protectedPaths: Object.freeze([...new Set([
+  ...evidence.protectedPaths ?? [],
+  ...prior.protectedPaths ?? [],
+])].sort()), authority: { ...evidence.authority, amendment: prior.authority.amendment } });
 
 export const loadStage2V2Authority = async ({ fs, paths, currentHead, transitionDeps }, overrides = {}) => {
   const priorSeal = await fs.readBound(paths.root, `${paths.amendment}/seal.json`);
