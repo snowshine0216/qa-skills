@@ -23,13 +23,13 @@ bash skills/customer-defect-triage/scripts/run.sh --help
 
 ## Gate check
 
-Validate a completed stage before starting its dependent stage:
+After the separately reviewed successor transition is sealed, validate the canonical Stage 1→2 entry before continuing Stage 2:
 
 ```bash
-bash skills/customer-defect-triage/scripts/run.sh require-gate --stage 1
+node skills/customer-defect-triage/scripts/stage-trust.mjs require-entry --stage 2
 ```
 
-The command fails closed when the gate is absent, non-green, incomplete, or lacks human approval.
+The command fails closed when the relocated Stage 1 evidence, historical seal chain, successor transition, protected code, or Stage 2 contract is absent or drifted. Before the successor is sealed, follow the read-only relocation validation in `docs/superpowers/plans/2026-08-12-customer-defect-triage-output-relocation.md`; do not invoke the retired legacy Stage 1 adapter or recreate its former filesystem root.
 
 ## Current implementation scope
 

@@ -2,37 +2,41 @@
 
 ## Context
 
-The customer-defect-triage design documents currently use `${QA_SKILLS_HOME:-$HOME/.qa-skills}/output/customer-defect-triage` and hard-coded `/Users/xuyin/.qa-skills/output/customer-defect-triage` paths. Those paths mirror the global default in `lib/output.mjs` and the skill launchers. This worktree's governing instructions instead designate the primary checkout's `output/` tree as the durable mutable-run root. The approved destination is `/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage`.
+Commit `a6bd5b384612764636a973c64f3ed6ed453068e3` relocates the customer-defect-triage artifact tree to its canonical root: `/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage`. The migration manifest has exactly 140 entries and SHA-256 `fc1789f767023f54027cca1e56f54bf8aea46009fafba076d38b125bd74c8c4e`.
 
-The existing global artifact tree has 140 files totaling about 2 MB. It contains current Stage 1 evidence plus superseded pre-final-fix artifacts. The transfer must preserve its exact hierarchy and file contents.
+Task 2.6 implementation candidate `aa3fcac62f615376f32855391ac3b79b50a7275a` is a direct child of that relocation baseline. Its exact fourteen-path implementation delta validates the relocated corpus before transition writes and binds the complete 28-path protected successor surface.
+
+The former home-root identity is forbidden for customer-defect-triage filesystem resolution. It is historical provenance only, never a read or write target. Runtime canonical-root binding is part of Task 2.6.
 
 ## Decisions likely to change
 
-| Decision | Chosen | Alternative | Reversal cost |
-|---|---|---|---|
-| Artifact root | Primary checkout `output/customer-defect-triage` | User-home `~/.qa-skills/output/customer-defect-triage` | Low: update documented root and transfer the tree back. |
-| Documentation notation | Literal primary-worktree absolute path | New environment-variable convention | Medium: a variable would need a matching runtime contract and tests. |
-| Artifact transfer | Move the complete existing tree after manifest verification | Copy and retain the obsolete source | Low: source can be restored from the verified destination. |
-| Commit scope | Only output relocation documentation, manifest, and artifact transfer | Include existing Stage 2 code edits | High: it would mix unrelated unreviewed work. |
+| Decision | Chosen | Reversal cost |
+|---|---|---|
+| Artifact root | `/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage` | High: requires a new reviewed migration and successor transition. |
+| Runtime binding | Customer-defect runtime accepts only the canonical root | High: affects sealed trust validation and tests. |
+| Transfer proof | Exact manifest digest/count plus full rehash at the canonical root | Low: repeat read-only verification. |
+| Git baseline | `a6bd5b384612764636a973c64f3ed6ed453068e3` | High: successor review must be rebased and repeated. |
 
-## Assumptions & open questions
+## Scope
 
-- The primary checkout reported by `git worktree list` at `/Users/xuyin/Documents/Repository/qa-skills` is the intended main worktree.
-- This approved change updates documentation and migrates current artifacts; it does not change the general runtime fallback in `lib/output.mjs` or the Stage 2 launchers.
-- Existing uncommitted Stage 2 edits remain preserved and unstaged unless they overlap a required documentation-path change.
+- Preserve the complete 140-file hierarchy and bytes at the canonical root.
+- Bind the exact relocation state into Task 2.6 Stage 1 validation before any canonical-output write.
+- Preserve the original Stage 1 promotion closure and seal bytes while changing their filesystem location.
+- Treat the former root embedded in the signed closure as historical identity only. The frozen legacy `run.sh require-gate --stage 1` adapter is not executable authority after relocation because it resolves that former root; canonical read-only relocation validation before capture and the sealed `stage-trust.mjs require-entry --stage 2` command after review replace it.
 
 ## Out of scope
 
-- Changing the global `QA_SKILLS_HOME` convention for unrelated skills.
-- Re-running Stage 1 gates or regenerating evidence.
-- Adding migrated mutable run artifacts to Git.
+- Changing output behavior for unrelated skills.
+- Regenerating Stage 1 evidence.
+- Adding mutable artifacts to Git.
 
-## Steps
+## Required sequence
 
-1. Replace every customer-defect-triage design-document reference to the global-home output root with the approved primary-worktree root, including literal commands and evidence paths.
-2. Add migration provenance to the customer-defect-triage handoff.
-3. Create a SHA-256 manifest, copy the existing artifact tree to the primary worktree, compare manifests and counts, then remove the verified obsolete source tree.
-4. Run path-reference, integrity, and redaction scans; stage only the resulting documentation changes and commit them on `codex/customer-defect-triage-s2`.
+1. Read-only validate `a6bd5b38`, the manifest digest/count, all 140 listed file hashes, and the original closure/seal hashes.
+2. Add runtime tests that reject any non-canonical customer-defect output root before writing.
+3. Implement only after the read-only checks are green; preserve the full existing Task 2.6 protected surface even if `a6bd5b38` makes the changed-path delta smaller.
+4. Obtain exact-OID Standards and Spec reviews. Do not write canonical gate output before both reviews approve.
+5. Only then capture/verify the successor transition and stop again for its separate human approval.
 
 ## Verification
 
@@ -40,12 +44,12 @@ The existing global artifact tree has 140 files totaling about 2 MB. It contains
 
 | # | Check | Command | Pass criterion |
 |---|---|---|---|
-| A1 | Remove global-home output references from the design set | `! rg -n '(\\$\\{QA_SKILLS_HOME(?::-[^}]*)?\\}/output/customer-defect-triage|/Users/xuyin/\\.qa-skills/output/customer-defect-triage)' docs/design/customer-defect-triage` | Exit 0. |
-| A2 | Preserve artifact contents | `shasum -a 256 -c output/customer-defect-triage/migration-manifest.sha256` | Exit 0 with 140 verified files. |
-| A3 | Keep migrated artifacts out of Git | `git check-ignore output/customer-defect-triage/gates/stage-1/gate-result.json` | Exit 0. |
+| A1 | Exact migration baseline | `test "$(git rev-parse a6bd5b38)" = "a6bd5b384612764636a973c64f3ed6ed453068e3"` | Exit 0. |
+| A2 | Manifest identity | `test "$(shasum -a 256 output/customer-defect-triage/migration-manifest.sha256 | awk '{print $1}')" = "fc1789f767023f54027cca1e56f54bf8aea46009fafba076d38b125bd74c8c4e" && test "$(wc -l < output/customer-defect-triage/migration-manifest.sha256 | tr -d ' ')" = 140` | Exit 0. |
+| A3 | Rehash migrated tree | `(cd output/customer-defect-triage && shasum -a 256 -c migration-manifest.sha256)` | Exit 0 with 140 verified files. |
+| A4 | Preserve Stage 1 promotion authority | `test "$(shasum -a 256 output/customer-defect-triage/gates/stage-1/promotion/closure.json | awk '{print $1}')" = "c789aa53f72e1983a2493c4de4ec5f4ce6846a996e4afe4ee9d5b0f05a60eb84" && test "$(shasum -a 256 output/customer-defect-triage/gates/stage-1/promotion/seal.json | awk '{print $1}')" = "8e76f4cde18ed8d7a41fa83d23182c2e4e113d9f5b98498722b2849bc6da0f9a"` | Exit 0. |
+| A5 | Root contract | `rg -n 'QA[_]SKILLS_HOME|/Users/xuyin/[.]qa-skills' docs/design/customer-defect-triage/structured-layout.md docs/handoffs/2026-08-10-customer-defect-triage.md docs/superpowers/plans/2026-08-09-customer-defect-triage-implementation.md docs/superpowers/plans/2026-08-12-customer-defect-triage-output-relocation.md` | Exit 1: no deprecated customer-defect root remains. |
 
-### Eyeball checks (human, evidence pre-captured)
+### Review gate
 
-| # | What to look at | How to get there | What "good" looks like | Evidence artifact |
-|---|---|---|---|---|
-| E1 | Root-path consistency | Read `docs/design/customer-defect-triage/README.md` and one stage command | All examples name the same primary-worktree root; no home-directory root remains | `output/customer-defect-triage/migration-manifest.sha256` |
+No command may write canonical customer-defect gate output until the exact successor OID has both required reviews. The runtime test suite must prove the canonical root is accepted and every other root is rejected before filesystem mutation.
