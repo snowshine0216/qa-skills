@@ -91,6 +91,7 @@ Exact-OID reviews of `801fe986` rejected two remaining trust gaps: the inventory
 - The authenticated outer SSH signature binds the manifest, result, execution facts, and exact trace/cost/journal record hashes. Both JavaScript and the pinned Python verifier reject coherent retained-signature record replacement. Verifier source SHA-256 is `cfd918e3d1fe3c2ae5726dced5e253f7df11731037786770b164e33951d1f6ba`.
 - Independent exact-OID Spec and Standards/Security reviews reported no findings and marked the successor ready for amendment capture. Focused review suites passed 67 and 51 tests respectively.
 - Exact-successor `npm test` passed all four gates: 1,677 Vitest files passed with 1 skipped; 19,901 tests passed with 12 skipped; 12 isolation suites passed; Bats passed 153 tests with two declared skips; cleanup passed 13/13.
+- Canonical amendment capture and verification are green. The pre-approval directory contains exactly four mode-`0400` files: `baseline.json` SHA-256 `0853091fc2db5e1aeff7cb1047e6d54215f0d75832455f3295aed5ae0adc4c55`, `successor.json` `8555a5b9967ea7bd390c268c94074d650654cb2815685718f02bf6a9ee44abe5`, `contract.json` `6b463a94a873509865a18d627babf258df3d153578de07ad5c1fd00c63ff02a5`, and green `verification.json` `0a3a5e2694fc0ac5a8f6e7b27deb26b6605e0eaed719fdaef7fad5f36918e3a6`. Approval and seal are absent pending explicit authorization.
 - No canonical `gates/stage-2/real/E2` directory exists. No output was written beneath `/Users/xuyin/.qa-skills`.
 - The only production root remains `/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage`. The structured code and artifact hierarchy are durable in `docs/design/customer-defect-triage/structured-layout.md` and referenced by `AGENTS.md`.
 
@@ -134,7 +135,8 @@ Exact-OID reviews of `801fe986` rejected two remaining trust gaps: the inventory
 - [x] Captured, verified, explicitly approved, and sealed the successor transition; canonical `require-entry --stage 2` passes.
 - [x] Implemented and hardened the structured real-evidence command boundary with cheaper `gpt-5.6-terra`/medium implementers, routed the documented commands through `run.sh`, closed descriptor/root publication races, and obtained independent Standards and Spec approval at exact commit `31989b0af5c1c23e416b61b7033167bcaf7a4ae4`.
 - [x] Obtained approval for the append-only real-evidence trust-amendment plan, implemented it with cheaper agents, and received independent exact-OID Spec and Standards/Security approval for successor `18131d4dbf296f4785b4b59f98ff22e742027bfc`.
-- [ ] Capture and verify the six-file append-only amendment package at the canonical root; then stop for explicit approval before `review-amendment --approved-by xuyin`.
+- [x] Captured and verified the append-only amendment at the canonical root. The exact four-file pre-approval package is green; approval and seal remain absent.
+- [ ] Obtain explicit approval before `review-amendment --approved-by xuyin`, which creates the final two files and locks the exact six-file package.
 - [ ] Run the separately privileged verifier installer only after explicit authorization and verify its root-owned deployment and pinned hash.
 - [ ] Capture one real exact-commit authenticated-outer-orchestrator manifest/dispatch/result/resume chain; stop for independent E2 approval; run A1–A5/E1–E2; stop for final Stage 2 gate-capsule approval; then close Stage 2 with `stage-done`.
 - [ ] Carry the approved `processedBy[]`/assignment/statistics requirements into Stage 4 and Stage 6 without reintroducing a processed boolean or winner-only processor field.
@@ -177,8 +179,7 @@ Exact-OID reviews of `801fe986` rejected two remaining trust gaps: the inventory
 
 ```bash
 cd /Users/xuyin/.codex/worktrees/customer-defect-triage/qa-skills
-node skills/customer-defect-triage/scripts/stage-trust.mjs capture-amendment --stage 2 --baseline-commit 46bb577e82d8f4449ea46fdb618d4fceb7496450 --successor-commit 18131d4dbf296f4785b4b59f98ff22e742027bfc --output-dir /Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage/gates/stage-2/trust-amendment
-node skills/customer-defect-triage/scripts/stage-trust.mjs verify-amendment --stage 2 --current-head "$(git rev-parse HEAD)" --amendment-dir /Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage/gates/stage-2/trust-amendment
+node skills/customer-defect-triage/scripts/stage-trust.mjs review-amendment --stage 2 --approved-by xuyin --amendment-dir /Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage/gates/stage-2/trust-amendment
 ```
 
-Do not run `review-amendment`, the privileged installer, a real dispatch, E2 review, or final capsule approval without its own explicit authorization.
+Run that command only after explicit amendment approval. The privileged installer, a real dispatch, E2 review, and final capsule approval each require their own later authorization.

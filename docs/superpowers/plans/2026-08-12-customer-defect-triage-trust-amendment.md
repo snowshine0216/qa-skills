@@ -1,6 +1,6 @@
 # Plan: Stage 2 Real-Evidence Trust Amendment
 
-**Implementation status (2026-08-12):** Exact successor `18131d4dbf296f4785b4b59f98ff22e742027bfc` is a direct child of fixed baseline `46bb577e82d8f4449ea46fdb618d4fceb7496450`. Independent Spec and Standards/Security reviews found no issues and approved amendment capture. The exact maps contain 61 changed, 117 protected, and 85 baseline paths. Amendment capture/review, privileged installation, real E2, and final capsule approval remain separate boundaries.
+**Implementation status (2026-08-12):** Exact successor `18131d4dbf296f4785b4b59f98ff22e742027bfc` is a direct child of fixed baseline `46bb577e82d8f4449ea46fdb618d4fceb7496450`. Independent Spec and Standards/Security reviews found no issues. The exact maps contain 61 changed, 117 protected, and 85 baseline paths. Canonical amendment capture and verification are green; explicit amendment review, privileged installation, real E2, and final capsule approval remain separate boundaries.
 
 ## Context
 
