@@ -1041,7 +1041,7 @@ goldens never enter this reservoir. Run `strategy-knowledge evaluate-corpus
 |----------|-------------|
 | `NOTIFY_TEAMS` | Set to `true` to also send the Phase 7 notification to Microsoft Teams (off by default; Feishu is the default channel) |
 | `TEAMS_WEBHOOK_URL` | Microsoft Teams incoming webhook URL — only consulted when `NOTIFY_TEAMS=true` |
-| `FQPO_PHASE_MAX_ATTEMPTS` | Per-phase max-attempts guardrail ceiling (default `5`). Counts one attempt per *fresh* spawn of a phase across `--resume` cycles; cached-output resume entries that only re-validate do not count (so a full 3-round 5a/5b review loop stays within the default). Set `0` to disable; empty/invalid falls back to `5`. Exceeding the ceiling throws `OrchestratorMaxAttemptsError`. |
+| `FQPO_PHASE_MAX_ATTEMPTS` | Per-phase max-attempts guardrail ceiling (default `5`). Counts one attempt per *fresh* spawn of a phase across `--resume` cycles; cached-output resume entries that only re-validate do not count (so a full five-round 5a/5b review loop stays within the default). Set `0` to disable; empty/invalid falls back to `5`. Exceeding the ceiling throws `OrchestratorMaxAttemptsError`. |
 | `FQPO_RUN_DIR` | Override the default output directory |
 | `FQPO_RUN_KEY` | Explicit run key (UUID) |
 | `FQPO_CANONICAL_SKILL_ROOT` | Override skill root for snapshot runs |
@@ -1101,9 +1101,9 @@ so the next `bash …/run.sh <ISSUE_KEY> --resume` finds no cached output and **
 the phase (with the round feedback visible) rather than re-validating the identical
 rejected content. You do **not** need to delete anything by hand — just read the feedback,
 let the re-spawn address it, and `--resume`. The guardrail counts each genuine re-spawn as
-one attempt, so a full 3-round loop stays within the default ceiling of 5.
+one attempt, so a full five-round loop stays within the default ceiling of 5.
 
-### Phase 5a/5b Review Loop (max 3 rounds each)
+### Phase 5a/5b Review Loop (max 5 rounds each)
 
 Phases 5a and 5b use the split review pattern — qa-reviewer writes findings only, orchestrator applies fixes:
 
@@ -1113,7 +1113,7 @@ Phases 5a and 5b use the split review pattern — qa-reviewer writes findings on
    - Phase 5a: `output/qa-plan-orchestrator/<ISSUE_KEY>/context/review_delta_<ISSUE_KEY>.md`
    - Phase 5b: `output/qa-plan-orchestrator/<ISSUE_KEY>/context/checkpoint_delta_<ISSUE_KEY>.md`
 4. If verdict is `accept`: write the output draft (to `entry.dispatch.args.output_draft_path`) as a copy of the current draft (unchanged). `output_file` is the review log — do NOT write the draft there. Re-run `--resume` for post-validation. Proceed to next phase.
-5. If verdict is `return phase5a` or `return phase5b`:
+5. If the verdict requests the current phase's self-loop:
    a. Read the review notes for specific failing criteria:
       - Phase 5a: `context/review_notes_<ISSUE_KEY>.md`
       - Phase 5b: `context/checkpoint_audit_<ISSUE_KEY>.md`
@@ -1154,10 +1154,12 @@ Phases 5a and 5b use the split review pattern — qa-reviewer writes findings on
    c. (Legacy fallback — only when qa-refactor cannot be dispatched) Apply fixes directly to the current draft as the orchestrator and write the revised draft to `entry.dispatch.args.output_draft_path`.
    d. Re-run `--resume` for post-validation and loop back to step 1.
 6. The per-phase `FQPO_PHASE_MAX_ATTEMPTS` guardrail (default `5`) bounds the loop:
-   each fresh review round costs one attempt, so ~3 rounds are reachable before
+   each fresh review round costs one attempt, so up to 5 rounds are reachable before
    `OrchestratorMaxAttemptsError` halts the run. If the loop exhausts without an
-   `accept` verdict, surface the remaining `return phase5a`/`return phase5b` findings
+   `accept` verdict, surface the remaining self-loop findings
    to the user and halt.
+
+Cached validation and refactor-only repair do not consume a reviewer round. Review transitions are forward-only: a review phase can accept, self-loop, or halt; it cannot reopen an earlier phase.
 
 ## Parallelism Note
 

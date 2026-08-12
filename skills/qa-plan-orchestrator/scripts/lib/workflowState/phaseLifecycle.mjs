@@ -8,6 +8,8 @@ import { isPhasePast, getNextPhaseRound } from './phaseOrder.mjs'
 import { PHASE_TO_GATE } from './phasePipeline.mjs'
 import { isMainModule } from '../../../../../lib/isMainModule.mjs'
 import { resolveNextReviewRound } from '../reviewLoop/reviewRoundPaths.mjs'
+import { isLegacyReviewSelfLoop, isReviewPhase } from '../reviewLoop/reviewTransition.mjs'
+import { migrateLegacyReviewBackedgeFromRunDir } from '../reviewLoop/legacyBackedgeMigration.mjs'
 
 // Item 003 fix round 3 (finding 1): phase4c is round-tracked — omitting it pinned the
 // cost-tracker attempt number for phase4c at 1 across every round.
@@ -25,7 +27,15 @@ export function decidePhaseLifecycle({ phaseId, task = {}, openAttempt = null, r
   if (openAttempt) return { action: 'resume', attempt }
 
   const gate = PHASE_TO_GATE[phaseId]
-  const rerunRequested = String(task.return_to_phase || '').trim().toLowerCase() === phaseId
+  const transition = task.review_transition
+  const typedRerunRequested = transition?.nextPhase === phaseId &&
+    ['self_loop', 'revalidate_current'].includes(transition?.action)
+  const legacyTarget = String(task.return_to_phase || '').trim().toLowerCase()
+  const legacyRerunRequested = isReviewPhase(phaseId)
+    ? isLegacyReviewSelfLoop({ phaseId, currentPhase: task.current_phase, phaseGate: gate, returnToPhase: legacyTarget })
+    : legacyTarget === phaseId
+  const hasTypedReviewTransition = isReviewPhase(phaseId) && transition != null
+  const rerunRequested = typedRerunRequested || (!hasTypedReviewTransition && legacyRerunRequested)
   const blockedRetryRequested = task.overall_status === 'blocked' &&
     task.terminal?.status === 'blocked' &&
     String(task.terminal?.phase_id || '').trim().toLowerCase() === phaseId
@@ -52,13 +62,22 @@ async function readEvents(runDir) {
 
 export async function decidePhaseLifecycleFromRunDir({ runDir, phaseId }) {
   const task = await readJsonFile(join(runDir, 'task.json'), {})
+  const run = await readJsonFile(join(runDir, 'run.json'), {})
+  const migration = phaseId === 'phase5a'
+    ? await migrateLegacyReviewBackedgeFromRunDir({
+      featureId: task.feature_id,
+      runDir,
+      state: { taskPath: join(runDir, 'task.json'), runPath: join(runDir, 'run.json'), task, run },
+    })
+    : { applied: false }
+  const effectiveTask = migration.applied ? migration.state.task : task
   const events = await readEvents(runDir)
   const round = phaseId === 'phase5a' || phaseId === 'phase5b'
-    ? await resolveNextReviewRound({ phaseId, runDir, task })
+    ? await resolveNextReviewRound({ phaseId, runDir, task: effectiveTask })
     : null
   return decidePhaseLifecycle({
     phaseId,
-    task,
+    task: effectiveTask,
     openAttempt: findOpenAttempt(events, phaseId),
     round,
   })

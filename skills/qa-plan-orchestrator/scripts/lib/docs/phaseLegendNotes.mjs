@@ -57,7 +57,7 @@ export const PHASE_LEGEND_NOTES = {
   },
   phase_5b_checkpoint_refactor: {
     label: 'P5b',
-    note: 'checkpoint audit on the same reviewer/refactor pair; verdict ∈ {accept, return phase5a, return phase5b}. Then XF reconciliation (non-LLM, non-fatal) writes review-overridden patterns to <code>xf_audit_feedback.jsonl</code>.',
+    note: 'checkpoint audit on the same reviewer/refactor pair; verdict ∈ {accept, return phase5b}. Then XF reconciliation (non-LLM, non-fatal) writes review-overridden patterns to <code>xf_audit_feedback.jsonl</code>.',
   },
   phase_6_quality_refactor: {
     label: 'P6',

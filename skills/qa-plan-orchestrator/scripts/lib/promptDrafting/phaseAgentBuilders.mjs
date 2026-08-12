@@ -93,7 +93,7 @@ async function buildPhase5aReviewDescription(featureId, runDir, paths, roundPath
     const rawSources = rawSourcePaths.length > 0
       ? rawSourcePaths.join(', ')
       : `the raw source evidence artifacts present under ${runDir}/context`
-    return `First, read the available raw source evidence artifacts directly — ${rawSources} — and count the distinct testable behaviors described. Then: read every intermediate context artifact already present under ${runDir}/context, including ${collapseAdvisoryPath} (advisory-only collapse-evidence topicality findings), audit ${runDir}/context/artifact_lookup_${featureId}.md with a section-by-section review against ${join(SKILL_ROOT, 'references', 'review-rubric-phase5a.md')}, and write ${roundPaths.reviewNotes} and ${roundPaths.reviewDelta}. Do NOT write or modify the draft — findings only. The review_delta must end with an explicit disposition of either accept or return phase5a.${duplicateCandidatesBlock}${seedBlock}`
+    return `First, read the available raw source evidence artifacts directly — ${rawSources} — and count the distinct testable behaviors described. Then: read every intermediate context artifact already present under ${runDir}/context, including ${collapseAdvisoryPath} (advisory-only collapse-evidence topicality findings), audit ${runDir}/context/artifact_lookup_${featureId}.md with a section-by-section review against ${join(SKILL_ROOT, 'references', 'review-rubric-phase5a.md')}, and write ${roundPaths.reviewNotes} and ${roundPaths.reviewDelta}. Do NOT write or modify the draft — findings only. The review_delta must end with an explicit disposition of either accept or a self-loop.${duplicateCandidatesBlock}${seedBlock}`
 }
 
 async function writeCollapseEvidenceAdvisories(featureId, runDir) {
@@ -117,7 +117,7 @@ function buildPhase5bReviewDescription(paths, phase5aArtifacts, roundPaths, froz
   const researchRule = frozen
     ? 'use only prepared frozen supplemental evidence when checkpoint evidence is insufficient'
     : 'use one bounded supplemental research pass only when checkpoint evidence is insufficient'
-  return `Read ${paths.inputDraftPath}, ${phase5aArtifacts.reviewNotes}, and ${phase5aArtifacts.reviewDelta}. Evaluate every checkpoint from ${join(SKILL_ROOT, 'references', 'review-rubric-phase5b.md')}, and write ${roundPaths.reviewNotes} and ${roundPaths.reviewDelta}. Do NOT write or modify the draft — findings only. Include a Release Recommendation, ${researchRule}, and end checkpoint_delta with one of: accept, return phase5a, or return phase5b.`
+  return `Read ${paths.inputDraftPath}, ${phase5aArtifacts.reviewNotes}, and ${phase5aArtifacts.reviewDelta}. Evaluate every checkpoint from ${join(SKILL_ROOT, 'references', 'review-rubric-phase5b.md')}, and write ${roundPaths.reviewNotes} and ${roundPaths.reviewDelta}. Do NOT write or modify the draft — findings only. Include a Release Recommendation, ${researchRule}, and end checkpoint_delta with one of: accept or return phase5b.`
 }
 
 async function resolveReviewRoundContext(phaseId, featureId, runDir, task, options) {

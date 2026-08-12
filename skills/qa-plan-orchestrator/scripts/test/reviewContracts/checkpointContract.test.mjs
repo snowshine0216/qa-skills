@@ -92,4 +92,10 @@ describe('validateCheckpointDelta', () => {
     const result = validateCheckpointDelta(content)
     expect(result.failures).toContain('Final Disposition has invalid disposition: reject')
   })
+
+  it('rejects Phase 5a as a checkpoint return target', () => {
+    const result = validateCheckpointDelta(VALID.replace('- accept', '- return phase5a'))
+    expect(result.ok).toBe(false)
+    expect(result.failures).toContain('Final Disposition has invalid disposition: return phase5a')
+  })
 })

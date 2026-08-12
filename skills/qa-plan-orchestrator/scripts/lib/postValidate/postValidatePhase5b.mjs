@@ -14,7 +14,6 @@
 // step 14's postValidatePhase4c split. The try/catch is LIFTED WHOLE into
 // reconcilePhase5b, never re-nested — signal-propagation invariant preserved.
 import { resolvePreviousDraftPath, resolveDraftPath, findLatestPhaseDraftPath } from '../draftPaths/draftPathResolver.mjs'
-import { updateLatestDraftMetadata } from '../workflowState/draftDiscovery.mjs'
 import { saveState } from '../workflowState/runStateIO.mjs'
 import {
   loadRequestFulfillment,
@@ -39,10 +38,12 @@ import { runValidations, formatStructuredHalt } from './validationRunner.mjs'
 import { readRequiredText } from './requiredTextReader.mjs'
 import { applyPendingReviewNoticeAtBoundary } from './draftBoundaryHelpers.mjs'
 import { loadAuditSidecar, buildAuditSidecarShapeCheck } from './auditSidecarShapeCheck.mjs'
-import { extractReturnToPhase } from './reviewDispositionParsing.mjs'
+import { extractDisposition } from './reviewDispositionParsing.mjs'
+import { decideReviewTransition } from '../reviewLoop/reviewTransition.mjs'
 import { loadCoverageLedgerDocument } from '../spine/coverageLedgerMapping.mjs'
 import { runPhase5bReconciliation } from '../runPhase5bReconciliation.mjs'
 import { archiveReviewRoundMaterials } from '../reviewLoop/archiveReviewRound.mjs'
+import { buildPhase5bCompletionState } from './reviewCompletionState.mjs'
 
 async function runPhase5bValidations(featureId, runDir, state, { checkpointAuditContent, checkpointDeltaContent, beforeContent, afterContent, draftPath }) {
   const coverageLedger = await loadCoverageLedgerDocument(featureId, runDir)
@@ -120,12 +121,33 @@ async function reconcilePhase5b(featureId, runDir, state, draftPath, checkpointD
     return draftPath
   }
 }
-
 export function resolveAcceptedPhase5bDraftPath({
   draftPath,
   reconciledDraftPath,
 }) {
   return String(reconciledDraftPath || '').trim() || draftPath
+}
+
+async function enforcePhase5bDraftChange({
+  beforeContent,
+  afterContent,
+  checkpointDeltaContent,
+  checkpointAuditPath,
+  checkpointDeltaPath,
+  beforePath,
+  draftPath,
+  featureId,
+  runDir,
+}) {
+  if (beforeContent !== afterContent || /^\s*[-*]\s*accept\s*$/mi.test(checkpointDeltaContent)) return
+  await archiveReviewRoundMaterials({ phaseId: 'phase5b', featureId, runDir, round: parseDraftRound(draftPath) })
+  throw new Error(formatStructuredHalt({
+    phaseId: 'phase5b',
+    reason: 'phase5b-no-diff',
+    expectedInput: beforePath,
+    expectedOutput: `${draftPath} (must differ from EXPECTED_INPUT when the disposition is not 'accept')`,
+    nextAction: `Either edit ${draftPath} to address findings in ${checkpointAuditPath}, or set the Final Disposition in ${checkpointDeltaPath} to '- accept', then run with --resume.`,
+  }))
 }
 
 export async function postValidatePhase5b(featureId, runDir, state) {
@@ -149,31 +171,27 @@ export async function postValidatePhase5b(featureId, runDir, state) {
   // read as "no real change").
   const afterContent = await applyPendingReviewNoticeAtBoundary(draftPath, rawAfterContent, state.task, featureId)
   // On 'accept' verdict (e.g. "- accept" in Final Disposition) the orchestrator may pass through the draft unchanged
-  if (beforeContent === afterContent && !/^\s*[-*]\s*accept\s*$/mi.test(checkpointDeltaContent)) {
-    await archiveReviewRoundMaterials({ phaseId: 'phase5b', featureId, runDir, round: parseDraftRound(draftPath) })
-    throw new Error(formatStructuredHalt({
-      phaseId: 'phase5b',
-      reason: 'phase5b-no-diff',
-      expectedInput: beforePath,
-      expectedOutput: `${draftPath} (must differ from EXPECTED_INPUT when the disposition is not 'accept')`,
-      nextAction: `Either edit ${draftPath} to address findings in ${checkpointAuditPath}, or set the Final Disposition in ${checkpointDeltaPath} to '- accept', then run with --resume.`,
-    }))
-  }
+  await enforcePhase5bDraftChange({
+    beforeContent, afterContent, checkpointDeltaContent, checkpointAuditPath,
+    checkpointDeltaPath, beforePath, draftPath, featureId, runDir,
+  })
 
   await runPhase5bValidations(featureId, runDir, state, { checkpointAuditContent, checkpointDeltaContent, beforeContent, afterContent, draftPath })
   const reconciledDraftPath = await reconcilePhase5b(featureId, runDir, state, draftPath, checkpointDeltaPath)
 
-  state.task.current_phase = 'phase_5b_checkpoint_refactor'
-  state.task.return_to_phase = extractReturnToPhase(checkpointDeltaContent, ['## Final Disposition'])
-  updateLatestDraftMetadata(state.task, resolveAcceptedPhase5bDraftPath({
-    draftPath,
-    reconciledDraftPath,
-  }), 'phase5b')
-  state.run.review_completed_at = new Date().toISOString()
+  const transition = decideReviewTransition({
+    currentPhase: 'phase5b',
+    disposition: extractDisposition(checkpointDeltaContent, ['## Final Disposition']),
+  })
+  if (transition.action === 'halt') throw new Error(`HALT_REVIEW_TRANSITION: ${transition.reasonCode}`)
+  const nextState = buildPhase5bCompletionState(state, {
+    transition, completedAt: new Date().toISOString(),
+    draftPath: resolveAcceptedPhase5bDraftPath({ draftPath, reconciledDraftPath }),
+  })
   await stampPreservationAuditState({
-    phaseId: 'phase5b', featureId, runDir, task: state.task, round: parseDraftRound(draftPath),
+    phaseId: 'phase5b', featureId, runDir, task: nextState.task, round: parseDraftRound(draftPath),
   })
   await writeArtifactLookup(featureId, runDir)
-  await saveState(state)
+  await saveState(nextState)
   console.log('PHASE_5B_COMPLETE')
 }

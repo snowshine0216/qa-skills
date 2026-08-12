@@ -20,9 +20,10 @@ import { readFrozenRuntime } from '../frozenEvidence/runtime.mjs'
 import { spawnPhase4aShards } from './spawnPhase4a.mjs'
 import { spawnPhase4cAgents } from './spawnPhase4c.mjs'
 import { OrchestratorMaxAttemptsError, resolveMaxAttemptsCeiling, isCachedOutputResume } from './maxAttemptsGuardrail.mjs'
+import { isLegacyReviewSelfLoop, isReviewPhase } from '../reviewLoop/reviewTransition.mjs'
+import { runRevalidateCurrentBoundary } from '../reviewLoop/revalidateCurrentBoundary.mjs'
 
-// Re-exported: this module is the spawn dispatcher's public surface;
-// maxAttemptsGuardrail.mjs is its private implementation split.
+// Spawn dispatcher's public guardrail surface.
 export { OrchestratorMaxAttemptsError, resolveMaxAttemptsCeiling, isCachedOutputResume }
 const PHASE_TO_GATE = {
   phase1: 'phase_1_evidence_gathering',
@@ -43,7 +44,14 @@ const PHASE_TO_GATE = {
 async function loadSpawnPhaseState(featureId, runDir, phaseId) {
   const state = await loadState(featureId, runDir)
   const gate = PHASE_TO_GATE[phaseId]
-  const rerunRequested = String(state.task.return_to_phase || '').trim().toLowerCase() === phaseId
+  const typedTransition = state.task.review_transition
+  const hasTypedReviewTransition = isReviewPhase(phaseId) && typedTransition != null
+  const legacyRerunRequested = isReviewPhase(phaseId)
+    ? isLegacyReviewSelfLoop({ phaseId, currentPhase: state.task.current_phase, phaseGate: gate, returnToPhase: state.task.return_to_phase })
+    : String(state.task.return_to_phase || '').trim().toLowerCase() === phaseId
+  const rerunRequested = (typedTransition?.nextPhase === phaseId &&
+    ['self_loop', 'revalidate_current'].includes(typedTransition?.action)) ||
+    (!hasTypedReviewTransition && legacyRerunRequested)
   const attemptsKey = `${phaseId}_attempts`
 
   // Item 003 fix round 1 (finding 1): task.drafting_mode is stamped ONCE (postValidatePhase3)
@@ -82,14 +90,6 @@ async function loadSpawnPhaseState(featureId, runDir, phaseId) {
   return { done: false, state, attemptsKey }
 }
 
-// Per-phase max-attempts guardrail. Counts a *fresh attempt* to run the phase across
-// --resume cycles. A cached-output resume (post-validation re-entry re-validating an
-// already-produced output) does NOT consume an attempt — otherwise every completed
-// review round would cost 2 attempts and a 3-round loop would be unreachable under
-// the default ceiling of 5 (Defect A). A diverging loop that keeps producing fresh
-// output still increments without bound and is stopped after `ceiling` attempts.
-// Default ceiling 5; override via FQPO_PHASE_MAX_ATTEMPTS=N (0 disables, empty/invalid
-// → default). Split out of prepareSpawnPhaseEntry to clear the 50-line function limit.
 async function applyMaxAttemptsGuardrail(featureId, runDir, phaseId, state, attemptsKey) {
   const ceiling = resolveMaxAttemptsCeiling(process.env)
   const cachedResume = await isCachedOutputResume(phaseId, featureId, runDir, state.task)
@@ -156,6 +156,7 @@ async function dispatchSpawnPhase(featureId, runDir, phaseId, { state, attemptsK
 
 // Replaces the spawn manifest protocol: builds prompts, calls agents inline, then validates
 export async function runSpawnPhase(featureId, runDir, phaseId) {
+  if (await runRevalidateCurrentBoundary({ featureId, runDir, phaseId, postValidate: runPostValidation })) return
   const entry = await prepareSpawnPhaseEntry(featureId, runDir, phaseId)
   if (entry.done) return
   const phaseDurationMs = await dispatchSpawnPhase(featureId, runDir, phaseId, entry)

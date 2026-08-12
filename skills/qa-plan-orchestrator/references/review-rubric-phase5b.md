@@ -39,12 +39,10 @@ Run explicit shipment-readiness checkpoints after Phase 5a and before the final 
 
 - `checkpoint_delta_<feature-id>.md` must end with an explicit disposition:
   - `accept`
-  - `return phase5a`
   - `return phase5b`
 - `accept` means the round passes and can hand off to Phase 6.
-- `return phase5a` means checkpoint review found foundational issues that require another Phase 5a review/refactor round.
 - `return phase5b` means shipment-checkpoint fixes are still incomplete and Phase 5b must run again.
-- `accept` is forbidden unless `checkpoint_delta_<feature-id>.md` includes `## Advisory Checkpoint Resolution` entries with terminal statuses for the advisory items it records.
+- `accept` is forbidden while any blocking checkpoint finding remains open, and unless `checkpoint_delta_<feature-id>.md` includes `## Advisory Checkpoint Resolution` entries with terminal statuses for the advisory items it records.
   Terminal statuses: `resolved`, `acknowledged` (explicit justification required), `accepted-risk` (reason required). Failing statuses: `open`, `deferred`, `not_resolved`.
 
 ## Required Checkpoints
@@ -77,7 +75,7 @@ Run explicit shipment-readiness checkpoints after Phase 5a and before the final 
 - `## Advisory Checkpoints`
 - `## Release Recommendation`
 
-The checkpoint summary must include an explicit `supporting_context_and_gap_readiness` row and route back to `phase5a` when supporting context or report-editor gap coverage is not release-ready.
+The checkpoint summary must include an explicit `supporting_context_and_gap_readiness` row. A readiness failure remains a Phase 5b finding and must be resolved in a Phase 5b self-loop or halted for operator action.
 The release recommendation must enumerate all `[ANALOG-GATE]` items that remain blocking before ship.
 When a knowledge pack is active, analog-gate evidence and release recommendation bullets must cite the concrete `analog:<source_issue>` row ids from `coverage_ledger_<feature-id>.json`.
 
@@ -102,5 +100,5 @@ Minimum content:
 - checkpoint_audit: context/checkpoint_audit_<feature-id>.md
 - checkpoint_delta: context/checkpoint_delta_<feature-id>.md
 - draft: drafts/qa_plan_phase5b_r<round>.md
-- Disposition: accept   (or: return phase5a / return phase5b)
+- Disposition: accept   (or: return phase5b)
 ```

@@ -231,7 +231,7 @@
       <line x1="660" y1="1502" x2="1040" y2="1502" stroke="#fb7185" stroke-width="1.5" marker-end="url(#arrowhead-rose)"/>
       <line x1="1040" y1="1532" x2="660" y2="1532" stroke="#fb7185" stroke-width="1.5" stroke-dasharray="3,2" marker-end="url(#arrowhead-rose)"/>
       <text x="850" y="1495" fill="#fb7185" font-size="8" text-anchor="middle">qa-reviewer ⟶ qa-refactor loop · fresh-spawn attempts cap 5</text>
-      <text x="850" y="1548" fill="#fb7185" font-size="8" text-anchor="middle">verdict ∈ {accept, return phase5a, return phase5b} · then XF reconciliation pass</text>
+      <text x="850" y="1548" fill="#fb7185" font-size="8" text-anchor="middle">verdict ∈ {accept, return phase5b} · then XF reconciliation pass</text>
 
       <!-- Phase 6 → general LLM agent -->
       <line x1="660" y1="1650" x2="1040" y2="1650" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrowhead)"/>
@@ -406,7 +406,7 @@
       <rect x="360" y="1490" width="300" height="80" rx="6" fill="rgba(136, 19, 55, 0.4)" stroke="#fb7185" stroke-width="1.5"/>
       <text x="510" y="1510" fill="white" font-size="12" font-weight="600" text-anchor="middle">Phase 5b · Checkpoint Refactor</text>
       <text x="510" y="1526" fill="#94a3b8" font-size="9" text-anchor="middle">qa-reviewer (checkpoint audit) → qa-refactor</text>
-      <text x="510" y="1540" fill="#94a3b8" font-size="9" text-anchor="middle">accept / return phase5a / return phase5b</text>
+      <text x="510" y="1540" fill="#94a3b8" font-size="9" text-anchor="middle">accept / return phase5b</text>
       <text x="510" y="1554" fill="#94a3b8" font-size="9" text-anchor="middle">then XF reconciliation (non-LLM · non-fatal)</text>
       <text x="510" y="1566" fill="#64748b" font-size="8" text-anchor="middle">review-overridden XF patterns → xf_audit_feedback.jsonl</text>
 
@@ -652,7 +652,7 @@
         <li data-phase="phase_4b_top_category_draft">• <strong>P4b</strong> — top-category draft — runs after P4c in exhaustive mode, straight after P4a in legacy mode. Canonical layering validators + checklist stubs. → <code>drafts/qa_plan_phase4b_r{N}.md</code></li>
         <li data-phase="phase_4_5_xf_audit">• <strong>P4.5</strong> — retrieves XF reservoir (catalog already fresh from P0), then <strong>mergeXfInjections</strong> creates next draft round</li>
         <li data-phase="phase_5a_review_refactor">• <strong>P5a</strong> — qa-reviewer (report-only) ⟶ qa-refactor (edit-only) loop until accept; fresh-spawn attempts cap <strong>5</strong> (<code>FQPO_PHASE_MAX_ATTEMPTS</code>; cached-resume revalidations don't count); removals need a coverage-preservation sidecar</li>
-        <li data-phase="phase_5b_checkpoint_refactor">• <strong>P5b</strong> — checkpoint audit on the same reviewer/refactor pair; verdict ∈ {accept, return phase5a, return phase5b}. Then XF reconciliation (non-LLM, non-fatal) writes review-overridden patterns to <code>xf_audit_feedback.jsonl</code>.</li>
+        <li data-phase="phase_5b_checkpoint_refactor">• <strong>P5b</strong> — checkpoint audit on the same reviewer/refactor pair; verdict ∈ {accept, return phase5b}. Then XF reconciliation (non-LLM, non-fatal) writes review-overridden patterns to <code>xf_audit_feedback.jsonl</code>.</li>
         <li data-phase="phase_6_quality_refactor">• <strong>P6</strong> — final synthesis + <strong>spine gate</strong> (vocabulary + coverage) + <strong>budget band</strong> (≤1× pass · ≤1.25× warn · &gt;1.25× fail)</li>
         <li data-phase="phase_7_finalization">• <strong>P7</strong> — promotes latest draft → <code>qa_plan_final.md</code> + Execution Contract v3 sidecar; qa-dep-classifier emits <code>objects_to_create.json</code>; parity-map persist; <strong>capability-draft promote gate</strong> (human-confirmed); <code>refine_evidence_manifest.json</code> baseline write; Feishu/Teams notify; then — as a follow-up dispatch step, not inside <code>runPhase7</code> itself — the <strong>post-finalization wiki hook</strong>. <code>--refine</code> runs that same hook (S10 finding #3); before S10 it ran none of it.</li>
         <li>• Validator failure on any phase triggers <strong>round+1 re-spawn</strong> of that same phase (rejected output archived <code>.rejected-&lt;ts&gt;</code>)</li>

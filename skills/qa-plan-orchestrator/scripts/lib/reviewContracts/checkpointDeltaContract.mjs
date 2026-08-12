@@ -71,12 +71,15 @@ export function validateCheckpointDelta(content) {
   } else {
     // Only the first non-empty bullet is the disposition; remaining bullets are narrative context
     const firstBulletLine = finalDisposition.split('\n').find((line) => line.trim().startsWith('- ')) ?? '';
-    const { values, invalid } = parseDisposition(firstBulletLine, ['accept', 'return phase5a', 'return phase5b']);
+    const { values, invalid } = parseDisposition(firstBulletLine, ['accept', 'return phase5b']);
     if (values.length === 0) {
       failures.push('Final Disposition must contain one disposition bullet.');
     }
     if (invalid.length > 0) {
       failures.push(`Final Disposition has invalid disposition: ${invalid.join(', ')}`);
+    }
+    if (values.includes('accept') && blockingRows.some((row) => row.status !== 'resolved')) {
+      failures.push('Final Disposition cannot accept while blocking checkpoint findings remain open.');
     }
   }
   return { ok: failures.length === 0, failures, warnings: [] };

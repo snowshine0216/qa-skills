@@ -79,6 +79,8 @@ export async function resolveReadableReviewRoundPaths(args, options = {}) {
 }
 
 export async function resolveNextReviewRound({ phaseId, runDir, task }) {
+  if (phaseId === 'phase5a' && task?.review_transition?.action === 'revalidate_current' &&
+    task.review_transition.currentPhase === 'phase5a') return Number(task.phase5a_round)
   const taskRound = getNextPhaseRound(task, phaseId)
   const escapedPhase = String(phaseId).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
   const rejectedPattern = new RegExp(`^${escapedPhase}_review_output_r(\\d+)\\.md\\.rejected-`)

@@ -1,5 +1,16 @@
 # TODOS
 
+## QPO forward-only review follow-ups (v0.16.44.3)
+
+- [ ] **Parse legacy migration verdicts only from explicit disposition sections.**
+  Replace document-wide `- accept` / `- return phase5a` matching with the shared
+  disposition parser so an unrelated bullet cannot satisfy the one-time legacy
+  migration evidence contract.
+- [ ] **Preserve migration integrity errors during trace-attempt resolution.**
+  Do not let `resolveTraceAttempt()` convert a typed legacy migration failure
+  into attempt `1`; retain the never-throws fallback only for non-critical trace
+  reads, or move migration outside that helper.
+
 ## QPO frozen-evidence single-lane reset (v0.16.44.2)
 
 - [ ] **Build one unified evidence package per configured ticket before relaunch.**

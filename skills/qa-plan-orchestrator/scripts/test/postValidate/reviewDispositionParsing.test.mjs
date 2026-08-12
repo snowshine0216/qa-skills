@@ -32,6 +32,11 @@ describe('extractDisposition', () => {
     expect(extractDisposition(content, ['## Final Disposition'])).toBe('return phase5a')
   })
 
+  it('does not treat an unknown return target as a disposition', () => {
+    const content = '## Final Disposition\n- return phase6\n'
+    expect(extractDisposition(content, ['## Final Disposition'])).toBe('')
+  })
+
   it('returns "" when no heading contains a recognized disposition bullet', () => {
     const content = '## Final Disposition\nThe draft is unacceptable, no bullet here.\n'
     expect(extractDisposition(content, ['## Final Disposition'])).toBe('')

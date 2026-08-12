@@ -116,8 +116,8 @@ async function haltOnValidationFailure(phaseId, runDir, failedChecks, options) {
   const outputFiles = explicitOutputs.length > 0
     ? explicitOutputs
     : (featureId ? resolvePhaseSpawnOutputFiles(phaseId, featureId, runDir, task || {}) : [])
-  const archived = await archiveFailedRoundOutputs(outputFiles, nowCompactTimestamp(), { runDir, phaseId })
-  const roundFeedbackPath = await writeRoundFeedbackArtifact({ runDir, phaseId, failures: labelledFailures })
+  const archived = options.preserveFailedOutputs ? [] : await archiveFailedRoundOutputs(outputFiles, nowCompactTimestamp(), { runDir, phaseId })
+  const roundFeedbackPath = options.preserveFailedOutputs ? '' : await writeRoundFeedbackArtifact({ runDir, phaseId, failures: labelledFailures })
 
   const feedbackPath = await writeValidatorFeedbackArtifact({ runDir, phaseId, featureId, failures: labelledFailures })
   const nextAction = archived.length > 0

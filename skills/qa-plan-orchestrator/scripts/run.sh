@@ -594,7 +594,7 @@ run_phase() {
   local phase_name="$1"; shift
   local decision_json action round out phase_status
 
-  decision_json="$(node "${LIFECYCLE}" "${RUN_DIR}" "${phase_name}" 2>/dev/null || printf '{"action":"open","attempt":1}')"
+  decision_json="$(node "${LIFECYCLE}" "${RUN_DIR}" "${phase_name}")"
   action="$(node -e 'const d=JSON.parse(process.argv[1]); process.stdout.write(d.action || "open")' "${decision_json}")"
   round="$(node -e 'const d=JSON.parse(process.argv[1]); process.stdout.write(String(d.attempt || 1))' "${decision_json}")"
 

@@ -1,0 +1,90 @@
+import { createHash } from 'node:crypto'
+import { mkdtemp, mkdir, writeFile } from 'node:fs/promises'
+import { spawnSync } from 'node:child_process'
+import { join } from 'node:path'
+import { tmpdir } from 'node:os'
+import { fileURLToPath } from 'node:url'
+import { describe, expect, it } from 'vitest'
+import { NODE_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs'
+
+const scripts = join(fileURLToPath(new URL('../../../benchmarks/plan-quality/scripts/', import.meta.url)))
+const migrationCli = join(scripts, 'verify-canary-review-migration.mjs')
+const canaryCli = join(scripts, 'verify-canary-only.mjs')
+const digest = value => createHash('sha256').update(value).digest('hex')
+const identityArgs = ['--campaign', 'fixture-campaign', '--case', 'BCVE-6124', '--lane', 'unified', '--trial', '1', '--attempt', '1']
+const config = { campaign_id: 'fixture-campaign', output_root: 'output/plan-quality/fixture-campaign', cases: ['BCVE-6124'], lanes: { unified: { trials_required: 1, design_evidence: 'retrospective' } }, canaries: [{ case_id: 'BCVE-6124', lane: 'unified', trial: 1, attempt: 1 }], answer_sets: {}, model_policy: {}, stop_gates: [] }
+
+const writeJson = (path, value) => writeFile(path, `${JSON.stringify(value)}\n`)
+const run = (script, root, args = []) => spawnSync(process.execPath, [script, ...identityArgs, ...args], {
+  env: { ...process.env, NODE_ENV: 'test', PLAN_QUALITY_VERIFIER_TEST_ROOT: root, PLAN_QUALITY_VERIFIER_TEST_CONFIG: join(root, 'campaign.json') }, encoding: 'utf8', timeout: NODE_TIMEOUT_MS,
+})
+const runExact = (script, root, args, env = {}) => spawnSync(process.execPath, [script, ...args], {
+  env: { ...process.env, NODE_ENV: 'test', PLAN_QUALITY_VERIFIER_TEST_ROOT: root, PLAN_QUALITY_VERIFIER_TEST_CONFIG: join(root, 'campaign.json'), ...env }, encoding: 'utf8', timeout: NODE_TIMEOUT_MS,
+})
+
+async function fixture({ terminal = true, secondAttempt = false, phase5aAttempts = 5, refactorStage = 'phase5b', refactorAgent = 'qa-refactor' } = {}) {
+  const root = await mkdtemp(join(tmpdir(), 'canary-verifier-'))
+  const qpo = join(root, 'output', 'plan-quality', 'fixture-campaign', 'trials', 'BCVE-6124', 'unified', 'trial-1', 'attempt-1', 'qpo')
+  await mkdir(join(qpo, 'context'), { recursive: true })
+  await writeJson(join(root, 'campaign.json'), config)
+  const sources = await Promise.all([
+    ['phase5a_draft', 'drafts/qa_plan_phase5a_r5.md', 5, 'phase 5a draft'],
+    ['phase5a_delta', 'context/review_delta_BCVE-6124.md', 5, '- accept'],
+    ['phase5b_draft', 'drafts/qa_plan_phase5b_r1.md', 1, 'phase 5b draft'],
+    ['phase5b_audit', 'context/checkpoint_audit_BCVE-6124.md', 1, 'checkpoint findings'],
+    ['phase5b_delta', 'context/checkpoint_delta_BCVE-6124.md', 1, '- return phase5a'],
+  ].map(async ([role, relative_path, round, content]) => {
+    const path = join(qpo, relative_path); await mkdir(join(path, '..'), { recursive: true }); await writeFile(path, content)
+    return { role, relative_path, round, sha256: digest(content) }
+  }))
+  const receipt = { schema_version: 1, migration_id: 'legacy-phase5b-backedge-v1', feature_id: 'BCVE-6124', run_key: 'fixture-run', phase5a_round: 5, phase5b_round: 1, preserved_counters: { phase5a_round: 5, phase5a_attempts: 5, phase5b_round: 1 }, sources, target_transition: { action: 'revalidate_current', currentPhase: 'phase5a', nextPhase: 'phase5a', reasonCode: 'legacy_review_backedge_migrated' } }
+  const receiptText = `${JSON.stringify(receipt)}\n`; await writeFile(join(qpo, 'context', 'legacy_review_backedge_migration_v1.json'), receiptText)
+  await writeJson(join(qpo, 'task.json'), { feature_id: 'BCVE-6124', phase5a_round: 5, phase5a_attempts: phase5aAttempts, phase5b_round: 1, overall_status: terminal ? 'completed' : 'running', legacy_review_backedge_migration: { schema_version: 1, status: terminal ? 'boundary_revalidated' : 'normalized', receipt_path: 'context/legacy_review_backedge_migration_v1.json', receipt_sha256: digest(receiptText) } })
+  const trace = [{ name: 'legacy_review_backedge_migrated', stage: 'phase5a', status: 'ok' }, { kind: 'llm', stage: refactorStage, agent_name: refactorAgent, agent_id: 'refactor', lifecycle: 'completed', output_path: join(qpo, `${refactorStage}_refactor_output_r1.md`) }, ...(terminal ? [{ name: 'phase6_completed', stage: 'phase6', status: 'ok' }] : [])]
+  await writeFile(join(qpo, 'trace.jsonl'), `${trace.map(JSON.stringify).join('\n')}\n`)
+  if (secondAttempt) await mkdir(join(root, 'output', 'plan-quality', 'fixture-campaign', 'trials', 'BCVE-6124', 'unified', 'trial-1', 'attempt-2'))
+  return root
+}
+
+describe('plan-quality Stage 1 verifier CLIs', () => {
+  it('accepts exactly the bound terminal migration through its public flags', async () => {
+    const root = await fixture()
+    const result = run(migrationCli, root); expect(result.status, result.stderr).toBe(0)
+    expect(run(canaryCli, root).stdout).toContain('CANARY_ONLY_VALID')
+  }, 45000)
+
+  it('fails closed for changed migration sources, duplicate events, and replacement attempts', async () => {
+    const root = await fixture({ secondAttempt: true })
+    const qpo = join(root, 'output', 'plan-quality', 'fixture-campaign', 'trials', 'BCVE-6124', 'unified', 'trial-1', 'attempt-1', 'qpo')
+    await writeFile(join(qpo, 'drafts', 'qa_plan_phase5a_r5.md'), 'changed')
+    expect(run(migrationCli, root).status).toBe(1)
+    expect(run(canaryCli, root).status).toBe(1)
+  }, 45000)
+
+  it('requires --pre-terminal before accepting a nonterminal migration fixture', async () => {
+    const root = await fixture({ terminal: false })
+    expect(run(migrationCli, root).status).toBe(1)
+    const result = run(migrationCli, root, ['--pre-terminal']); expect(result.status, result.stderr).toBe(0)
+  }, 45000)
+
+  it('rejects campaign traversal before attempting to read configuration', async () => {
+    const root = await fixture()
+    const args = ['--campaign', '../../outside', '--case', 'BCVE-6124', '--lane', 'unified', '--trial', '1', '--attempt', '1']
+    const result = runExact(canaryCli, root, args, { PLAN_QUALITY_VERIFIER_TEST_CONFIG: join(root, 'missing.json') })
+    expect(result.status).toBe(1)
+    expect(result.stderr).toMatch(/unsupported campaign id/i)
+    expect(result.stderr).not.toMatch(/ENOENT|missing\.json/i)
+  })
+
+  it('rejects an increased Phase5a attempt counter and a Phase5a-only refactor trace', async () => {
+    const changedAttempts = await fixture({ phase5aAttempts: 6 })
+    const wrongRefactor = await fixture({ refactorStage: 'phase5a' })
+    expect(run(migrationCli, changedAttempts).status).toBe(1)
+    expect(run(migrationCli, wrongRefactor).status).toBe(1)
+  }, 45000)
+
+  it('rejects generic Phase5b completion rows without qa-refactor identity', async () => {
+    const root = await fixture({ refactorAgent: 'qa-reviewer' })
+    expect(run(migrationCli, root).status).toBe(1)
+  })
+})
