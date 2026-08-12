@@ -4,6 +4,16 @@
 
 Implement the approved [Customer Defect Triage Page Design](../superpowers/specs/2026-08-09-customer-defect-triage-page-design.md) through the test-first [implementation plan](../superpowers/plans/2026-08-09-customer-defect-triage-implementation.md), preserving the Stage 1→7 gates, human approvals, real outer-orchestrator evidence, and production model boundary.
 
+## Acceleration directive — start here in every session
+
+The user approved [Parallel-Lane Acceleration](../superpowers/plans/2026-08-12-customer-defect-triage-acceleration.md) on 2026-08-12. It is mandatory for the remaining work and supersedes the original task-level "never parallelize implementation" rule.
+
+- Keep one root integrator on the current critical path and fill every other available agent slot with bounded, disjoint implementation, review, evidence, or environment-preparation work.
+- Use separate branches/worktrees and explicit file ownership. Only the integrator combines lanes and runs the integrated stage gate.
+- Stage promotion, trust seals, human approvals, real outer dispatch, and Stage 7 rollout ordering remain serial and fail closed.
+- Target Wednesday–Saturday for verified core work through Stage 6 and Stage 7 readiness; reserve Sunday for UI/accessibility polish, documentation, and regressions. Real Stage 7 elapsed-time evidence is not replaced by simulation.
+- On resume: inspect `git status`, read the acceleration plan and the current stage amendment, list live agents/worktrees, identify the serial critical path, then immediately dispatch every unblocked independent lane.
+
 ## Stage status
 
 - Plan: `docs/superpowers/plans/2026-08-09-customer-defect-triage-implementation.md`.
@@ -71,6 +81,16 @@ Exact-OID reviews of `801fe986` rejected two remaining trust gaps: the inventory
 - Commit `a6bd5b384612764636a973c64f3ed6ed453068e3` establishes `/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage` as the only customer-defect-triage output root.
 - Before successor capture, validate manifest SHA-256 `fc1789f767023f54027cca1e56f54bf8aea46009fafba076d38b125bd74c8c4e`, exactly 140 listed files, closure SHA-256 `c789aa53f72e1983a2493c4de4ec5f4ce6846a996e4afe4ee9d5b0f05a60eb84`, and seal SHA-256 `8e76f4cde18ed8d7a41fa83d23182c2e4e113d9f5b98498722b2849bc6da0f9a` at that root. Rehash all 140 files there. Do not write canonical gate output before exact-OID Standards and Spec reviews approve.
 
+## Task 2.6 real-evidence correction — 2026-08-12
+
+- Explicit successor approval was captured as `approvedBy: xuyin`; canonical `require-entry --stage 2` passes against sealed successor `4c1182fbbccf969bf630468f4657c44c60dfd018`.
+- Initial real-E2 implementation `d8669531` failed exact review. Structured corrective commits `fb4b896e` and `e7bd1401` move all domain logic/tests beneath mirrored `scripts/{lib,test}/realEvidence/`, retain only the thin renderer entrypoint, bind the canonical repository output root, split Stage 1 reads from exact-`0400` E2 reads, pin A2 to the approved source anchors, harden publication/cleanup, and route all four documented commands through `run.sh`.
+- Production prepare now reaches the reviewed handler and stops with `REAL_E2_SOURCE_EVIDENCE_MISSING` before creating canonical E2. The sealed Stage 1 `BCDA-10700` record and reconciliation do not contain the prompt fields required by the protected v1 validator. Production resume also has no approved rate authority. Both are authority gaps, not permission to mutate Stage 1 or use fixture rates.
+- Fresh review also demonstrated that v1 stream receipts can be replaced coherently because the protected package does not root the underlying records. The protected exact-key v1 schemas cannot express all fields promised by the approved prose contract. Final gate authority additionally requires a root-owned verifier that is absent on this host.
+- The proposed correction is the append-only [Stage 2 Real-Evidence Trust Amendment](../superpowers/plans/2026-08-12-customer-defect-triage-trust-amendment.md). It retains `trust-transition/` byte-for-byte and adds a separately approved `trust-amendment/`, an A2 supplemental prompt commitment, coordinated v2 E2 schemas, rooted stream records, a non-fabricated rate authority, and the operational verifier prerequisite. Architecture implementation cannot start before its plan approval.
+- No canonical `gates/stage-2/real/E2` directory exists. No output was written beneath `/Users/xuyin/.qa-skills`.
+- The mandatory 2026-08-12 `npm test` run completed all gates. Vitest reported 1,662 files passing, 1 skipped; 19,822 tests passing, 12 skipped; and 60 failures. Thirty-three failures are the retired Stage 1 promotion suite resolving its signed historical `/Users/xuyin/.qa-skills` path. Eight transition and nineteen knowledge-dashboard failures were contention timeouts during the 720-second aggregate run; their focused suites pass. Isolation passed, Bats passed 153/153 with two declared skips, and cleanup passed 13/13. Do not recreate the forbidden historical output root to make the retired suite green.
+
 ## Done (with evidence)
 
 - [x] Implemented exact five-project Jira source scope for `BCFR`, `BCED`, `BCDA`, `BCVE`, and `BCIN`; `BCEN` and `BHDE` remain excluded.
@@ -108,8 +128,9 @@ Exact-OID reviews of `801fe986` rejected two remaining trust gaps: the inventory
 - [x] Complete the 28-path Task 2.6 refactor through SDD with cheaper implementers and mandatory TDD; preserve the corrected authority, predecessor, Stage 4/6/7, approval, timestamp, and canonical-root semantics. Current focused trust state: 87 passing tests.
 - [x] Commit exact fourteen-path runtime-root implementation candidate `4c1182fbbccf969bf630468f4657c44c60dfd018` directly on `a6bd5b38`.
 - [x] Fresh `gpt-5.6-sol`/high Standards and Spec reviews approved exact implementation OID `4c1182fbbccf969bf630468f4657c44c60dfd018` with reviewed docs descendant `8d7f96c98a00ed90212bebebc12a445053f1a2c3`; no actionable findings remain.
-- [ ] Only after both exact-OID reviews approve, capture and verify the transition; do not review or seal it without the later approval boundary.
-- [ ] After the successor seal is approved and canonical `require-entry --stage 2` passes, implement the Task 2.6 real-evidence commands with a fresh cheaper `gpt-5.6-terra`/medium implementer and fresh review.
+- [x] Captured, verified, explicitly approved, and sealed the successor transition; canonical `require-entry --stage 2` passes.
+- [x] Implemented the structured real-evidence command boundary with a cheaper `gpt-5.6-terra`/medium implementer and routed the documented commands through `run.sh`; feasible-scope exact review remains pending for `e7bd1401`.
+- [ ] Obtain approval for the append-only real-evidence trust-amendment plan, then implement and independently approve the second rooted successor before any real dispatch.
 - [ ] Capture one real exact-commit authenticated-outer-orchestrator manifest/dispatch/result/resume chain; stop for independent E2 approval; run A1–A5/E1–E2; stop for final Stage 2 gate-capsule approval; then close Stage 2 with `stage-done`.
 - [ ] Carry the approved `processedBy[]`/assignment/statistics requirements into Stage 4 and Stage 6 without reintroducing a processed boolean or winner-only processor field.
 - [ ] Address or deliberately schedule the Stage 1 P1 reliability items recorded under `Customer defect triage follow-ups` in `TODOS.md` before unattended Stage 7 rollout.
@@ -129,8 +150,8 @@ Exact-OID reviews of `801fe986` rejected two remaining trust gaps: the inventory
 
 ## Awaiting human confirmation
 
-- After implementation and independent review, separate approval of the exact successor transition; do not run `review-successor --approved-by xuyin` based on plan approval alone.
-- Later, separate real E2 approval and final Stage 2 gate-capsule approval; neither is authorized yet.
+- Approve or revise the append-only [Stage 2 Real-Evidence Trust Amendment](../superpowers/plans/2026-08-12-customer-defect-triage-trust-amendment.md). This approval authorizes implementation/review only.
+- Later, separately approve the exact amendment transition, real E2 verification, and final Stage 2 gate capsule. None is authorized by the plan approval.
 
 ## Gotchas & landmines
 
@@ -150,7 +171,7 @@ Exact-OID reviews of `801fe986` rejected two remaining trust gaps: the inventory
 ## Next command to run
 
 ```bash
-cd /Users/xuyin/.codex/worktrees/customer-defect-triage/qa-skills && test "$(git branch --show-current)" = "codex/customer-defect-triage-s2" && git diff --check && git diff -- docs/design/customer-defect-triage/stage-2-comment-consolidation.md docs/superpowers/plans/2026-08-09-customer-defect-triage-implementation.md docs/handoffs/2026-08-10-customer-defect-triage.md
+cd /Users/xuyin/.codex/worktrees/customer-defect-triage/qa-skills && test "$(git branch --show-current)" = "codex/customer-defect-triage-s2" && git diff --check && git diff -- docs/superpowers/plans/2026-08-12-customer-defect-triage-trust-amendment.md docs/handoffs/2026-08-10-customer-defect-triage.md
 ```
 
-Review exact implementation candidate `4c1182fbbccf969bf630468f4657c44c60dfd018` against the 28-path contract and canonical-root binding in `docs/design/customer-defect-triage/structured-layout.md`. Only if both exact-OID Standards and Spec reviews approve, capture and verify the successor transition; do not review or seal it without the separate later approval boundary.
+Review the trust-amendment decisions, especially the append-only seal chain, A2 supplemental prompt authority, v2 ten-file package, unavailable-pricing rate authority, and separately privileged verifier installation. Implementation begins only after approval.

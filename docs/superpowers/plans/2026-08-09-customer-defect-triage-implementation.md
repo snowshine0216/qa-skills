@@ -1,5 +1,7 @@
 # Customer Defect Triage Implementation Plan
 
+> **Execution amendment (approved 2026-08-12):** [Parallel-Lane Acceleration](2026-08-12-customer-defect-triage-acceleration.md) supersedes this plan's task-level prohibition on parallel implementation. Stage promotion, trust/approval boundaries, exact-commit review, and real-evidence ordering remain serial. Current and future sessions must fill available capacity with bounded, disjoint lanes as defined by the amendment.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use `superpowers:subagent-driven-development` for every Stage 1–7 task. Dispatch one fresh implementer per task, perform task-scoped spec and quality review, and complete the skill's broad final review. Steps use checkbox (`- [ ]`) syntax for tracking. Close every stage with `stage-done`; do not begin a downstream stage until the promoted predecessor gate is green.
 
 **Goal:** Deliver the approved seven-stage Customer Defect Triage service: exact five-project Jira ingestion, outer-orchestrated evidence extraction, replayable lifecycle/proposal state, calibrated eligible-QE proposals, closed-defect knowledge sync, a table-first Jira action service, and a proven 24×7 rollout.
@@ -37,7 +39,7 @@ One SDD workspace and ledger governs the entire plan. At Stage 1 start, run:
 /Users/xuyin/.codex/plugins/cache/openai-curated-remote/superpowers/6.2.0/skills/subagent-driven-development/scripts/sdd-workspace docs/superpowers/plans/2026-08-09-customer-defect-triage-implementation.md
 ```
 
-At every stage entry, resume that plan-identified workspace, read its `progress.md`, and dispatch the first incomplete task. For every Task N.M: generate its brief with `task-brief`, record `BASE`, dispatch one fresh implementer, require a report and commit, generate `review-package PLAN_FILE BASE HEAD`, dispatch a task reviewer for both spec compliance and quality, and complete the fix/re-review loop before the next task. Never dispatch implementation tasks in parallel. Run a broad stage diff review before `stage-done`, then the SDD most-capable whole-branch review after Stage 7.
+At every stage entry, resume that plan-identified workspace and read its `progress.md`. For every Task N.M: generate its brief with `task-brief`, record `BASE`, dispatch one fresh implementer, require a report and commit, generate `review-package PLAN_FILE BASE HEAD`, and complete task-scoped spec and quality review. Dispatch independent tasks concurrently under the approved [Parallel-Lane Acceleration](2026-08-12-customer-defect-triage-acceleration.md); serialize only declared dependencies, shared-file seams, approval/authority boundaries, integration, and gate closure. Run a broad integrated stage diff review before `stage-done`, then the SDD most-capable whole-branch review after Stage 7.
 
 Implementers always use the less-expensive `gpt-5.6-terra` model explicitly; an omitted model is forbidden. Use `low` for complete single-purpose mechanical work, `medium` for multi-file integration, and `high` only for the named concurrency/trust/rollout tasks. Reviewers use `gpt-5.6-terra`/`medium` for ordinary task diffs; use `gpt-5.6-sol`/`high` only for Stage 4 Task 4.5, Stage 6 Task 6.2, Stage 7 Tasks 7.1–7.5, stage-wide critical reviews, and the final whole-branch review.
 
