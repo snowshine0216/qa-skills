@@ -6,13 +6,10 @@ import { validateStage4Profile, validStage4Cohesion } from "./stage4.mjs";
 import { validStage6Playwright } from "./stage6.mjs";
 import { validateStage7Profile, validateStage7Rollout } from "./stage7.mjs";
 import { rfc3339 } from "./observation.mjs";
+import { validChronologicalReview } from "./chronological.mjs";
 const same = (left, right) => canonicalJson(left) === canonicalJson(right);
 const fields = (value, expected) => value && typeof value === "object" && !Array.isArray(value) && same(Object.keys(value).sort(), [...expected].sort());
-const parse = (bytes) => {
-  try {
-    return JSON.parse(bytes);
-  } catch { return null; }
-};
+const parse = (bytes) => { try { return JSON.parse(bytes); } catch { return null; } };
 const forbidden = (value) => /\b(?:body|description|avatar|display[_\s-]*name|customer[_\s-]*identity)\b\s*[:=]/i.test(value)
   || /\b(?:authorization|cookie|api[_\s-]*key|token|password|secret|credential|session[_\s-]*ids?)\b\s*[:=]/i.test(value)
   || /\bbearer\s+\S+|[\w.+-]+@[\w.-]+\.[a-z]{2,}|\b(?:inc|sn)\d{5,}\b/i.test(value);
@@ -27,12 +24,14 @@ const passedSuite = (suite) => suite?.status === "passed" && Array.isArray(suite
 const rawTests = (value, repositoryRoot) => {
   const suites = value.testResults;
   const passedTests = suites?.reduce((count, suite) => count + suite.assertionResults.length, 0);
+  const assertionIds = suites?.flatMap(({ assertionResults }) => assertionResults.map(({ fullName }) => fullName));
   return typeof repositoryRoot === "string" && !unsafe(value) && !("candidateCommit" in value) && !("candidateTree" in value)
     && value.success === true && value.numFailedTests === 0 && value.numFailedTestSuites === 0
     && Number.isInteger(value.numPassedTests) && value.numPassedTests > 0 && value.numTotalTests === value.numPassedTests
     && Array.isArray(suites) && suites.length > 0 && suites.every(passedSuite)
     && suites.every(({ name }) => typeof name === "string" && name.startsWith(`${repositoryRoot}/skills/`))
     && value.numPendingTests === 0 && value.numPendingTestSuites === 0 && value.numTodoTests === 0 && value.numPassedTests === passedTests
+    && new Set(assertionIds).size === assertionIds.length
     && Number.isInteger(value.numPassedTestSuites) && Number.isInteger(value.numTotalTestSuites)
     && value.numPassedTestSuites > 0 && value.numPassedTestSuites === value.numTotalTestSuites;
 };
@@ -193,7 +192,7 @@ export const validEvidenceProfile = (profile, bytes, commit, tree, index, group 
   if (profile === "stage6-operator") return stage6Operator(bytes, commit, tree);
   if (profile === "stage6-assignment-replay") return stage6Assignment(bytes, commit, tree);
   if (profile === "stage6-delivery-replay") return stage6Delivery(bytes, commit, tree);
-  if (profile === "chronological-review") return markdown(bytes, commit, tree);
+  if (profile === "chronological-review") return validChronologicalReview(bytes, commit, tree, index, (value) => markdown(value, commit, tree));
   const stage7 = validateStage7Profile(profile, bytes, commit, tree, { checkedResult });
   if (stage7 !== null) return stage7;
   if (profile === "stage7-rollout") return validateStage7Rollout(bytes, commit, tree, index, group, stage7RolloutDeps);

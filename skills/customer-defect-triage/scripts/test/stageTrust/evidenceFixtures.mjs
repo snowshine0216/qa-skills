@@ -8,6 +8,13 @@ const gateRoot = (home, stage) => join(home, "output/customer-defect-triage/gate
 const result = (commit, tree, extra = {}) => ({ schemaVersion: "customer-defect-triage/gate-result/v1", status: "green", candidateCommit: commit,
   candidateTree: tree, residualFindingCount: 0, metrics: {}, ...extra });
 const review = (commit, tree) => `candidateCommit: ${commit}\ncandidateTree: ${tree}\nstatus: green\n`;
+const chronologicalFixture = (commit, tree, index) => {
+  const header = (title) => `# ${title}\nschemaVersion: customer-defect-triage/stage-2-eyeball-review/v2\ncandidateCommit: ${commit}\ncandidateTree: ${tree}\nstatus: green\n`;
+  if (index === 1) return `${header("Comment Author Provenance")}acceptedFactCount: 16\nacceptedFacts:\n${Array.from({ length: 16 }, (_, item) => `- commentId: comment-${item}\n  authorKind: human\n  sourceKind: jira_comment\n  createdAt: 2026-08-10T00:${String(item).padStart(2, "0")}:00.000Z`).join("\n")}\n`;
+  const issues = ["BCDA-10880", "BCDA-10891", "BCFR-5851", "BCDA-10742", "BCDA-10700", "BCDA-10877"];
+  const observations = issues.map((issueKey, item) => `- issueKey: ${issueKey}\n  reproductionState: confirmed\n  informationState: ready\n  observations:\n  - createdAt: 2026-08-10T00:${String(item).padStart(2, "0")}:00.000Z\n    evidenceId: evidence-${item}\n    authorKind: ${item === 1 ? "automation" : "human"}\n    sourceKind: ${item > 3 ? "jira_description" : "jira_comment"}\n    environment: customer\n    outcome: confirmed\n    confidence: 0.9`).join("\n");
+  return `${header("Stage 2 Chronological Evidence")}issueCount: 6\nchronologicalObservationCount: 6\nexpectedHumanObservationCount: 5\npreservedHumanObservationCount: 5\nlostHumanObservationCount: 0\nissues:\n${observations}\n`;
+};
 const TEST_FILES = Object.freeze({
   "stage2-a1-tests": ["stage-promotion-seal.test.mjs", "stageTrust/trust.test.mjs", "stageTrust/gateCapsule.test.mjs"],
   "stage2-a2-tests": ["skills/customer-defect-triage/scripts/test/author-kind.test.mjs", "skills/customer-defect-triage/scripts/test/comment-author-facts.test.mjs"],
@@ -139,7 +146,8 @@ const operatorApproval = (commit, tree) => ({ schemaVersion: "customer-defect-tr
   candidateTree: tree, approvedBy: "fixture-reviewer", directorySha256: "a".repeat(64), approvalSha256: "b".repeat(64) });
 export const evidenceBytes = (profile, commit, tree, index = 0, repositoryRoot = "/qa") => {
   if (isTest(profile, index)) return text(vitestReport(profile, repositoryRoot));
-  if (reviewHeadings[profile] || profile === "chronological-review") return reviewBytes(profile, commit, tree, index);
+  if (profile === "chronological-review") return chronologicalFixture(commit, tree, index);
+  if (reviewHeadings[profile]) return reviewBytes(profile, commit, tree, index);
   if (profile === "stage5-replay" && index === 1) return review(commit, tree);
   if (profile === "stage6-playwright") return text(playwrightEvidence());
   return text(profile === "stage6-operator-approval" ? operatorApproval(commit, tree) : specialResult(profile, commit, tree));

@@ -160,7 +160,6 @@ const STAGE2_COMMANDS = Object.freeze([
   'resume-real-observation-capture', 'verify-real-spawn-resume', 'review-real-spawn-resume',
   'render-triage-review',
 ])
-
 const unprotectedHandlers = (handlers) => Object.fromEntries(Object.entries(handlers)
   .filter(([command]) => !TRUST_COMMANDS.has(command)))
 

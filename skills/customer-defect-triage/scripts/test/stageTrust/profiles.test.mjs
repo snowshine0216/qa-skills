@@ -90,6 +90,16 @@ it("rejects duplicate, missing, extra, pending, todo, and failed active Vitest f
   ];
   expect(mutations.every((mutate) => !validEvidenceProfile("stage2-a1-tests", JSON.stringify(mutate(vitestReport("stage2-a1-tests", root))), oid, tree, 0, [], root))).toBe(true);
 });
+it("rejects duplicate assertion identities in active Stage 2 Vitest JSON", () => {
+  const report = vitestReport("stage2-a1-tests", root);
+  report.testResults[1] = { ...report.testResults[1], assertionResults: [{ ...report.testResults[1].assertionResults[0],
+    fullName: report.testResults[0].assertionResults[0].fullName }] };
+  expect(validEvidenceProfile("stage2-a1-tests", JSON.stringify(report), oid, tree, 0, [], root)).toBe(false);
+});
+it("rejects Stage 2 E1 markdown without chronological provenance markers", () => {
+  const superficial = `candidateCommit: ${oid}\ncandidateTree: ${tree}\nstatus: green\n`;
+  expect([0, 1].every((index) => !validEvidenceProfile("chronological-review", superficial, oid, tree, index, [], root))).toBe(true);
+});
 it("validates body-free facts against the immutable Stage 1 source bytes", async () => {
   const facts = JSON.parse(stage2Facts());
   expect(validEvidenceProfile("vitest-and-body-free-facts", JSON.stringify({ ...facts, facts: [{ ...facts.facts[0], nested: { body: "leak" } }] }),

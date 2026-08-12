@@ -11,7 +11,7 @@ import { canonicalJson } from "../../lib/canonical-json.mjs";
 import { sha256 } from "../../lib/sha256.mjs";
 import { createSanitizedObservationEvidence } from "../../lib/promptAuthority/sanitizedObservationEvidence.mjs";
 import { createObservationFacts } from "../observation-resume-fixtures.mjs";
-import { factArtifact, fullInventoryArtifact, playwrightReport, sourceRecordForFacts, vitestReport } from "./evidenceFixtures.mjs";
+import { evidenceBytes, factArtifact, fullInventoryArtifact, playwrightReport, sourceRecordForFacts, vitestReport } from "./evidenceFixtures.mjs";
 import { approvalDocument, prepareDocument, resumeDocuments, verificationDocument } from "../../lib/realEvidence/v2/staged.mjs";
 import { authority as v2Authority, dispatch, durable, rate, result, source as v2Source } from "../realEvidence/v2/fixture.mjs";
 import { rolloutGroup } from "./rolloutFixtures.mjs";
@@ -89,6 +89,8 @@ const testProfile = (path) => {
   return path.includes("/A1/") ? "stage2-a1-tests" : path.includes("/A2/") ? "stage2-a2-tests" : "stage2-a3-tests";
 };
 const genericEvidence = (path) => {
+  if (path.endsWith("eyeball/E1/chronological-evidence.md")) return evidenceBytes("chronological-review", oid, tree, 0, root);
+  if (path.endsWith("eyeball/E1/comment-author-provenance.md")) return evidenceBytes("chronological-review", oid, tree, 1, root);
   if (path.endsWith(".md")) return ["# Lifecycle Replay Review", "## Journal Traceability", "## High-water Marks", `candidateCommit: ${oid}`,
     `candidateTree: ${tree}`, "status: green", ""].join("\n");
   return path.includes("vitest") || path.includes("playwright") ? text(vitestReport(testProfile(path))) : text(genericResult());
