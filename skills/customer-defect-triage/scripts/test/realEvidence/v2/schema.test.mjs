@@ -6,7 +6,7 @@ import { unavailableRateAuthority } from '../../../lib/realEvidence/v2/rateAutho
 
 const oid = (value) => value.repeat(40)
 const hash = (value) => value.repeat(64)
-const authority = { amendment: { version: 'stage-2-trust-amendment/v1', seal: { path: 'gates/stage-2/trust-amendment/seal.json', sha256: hash('a') }, successorCommit: oid('b'), successorTree: oid('c') }, candidateCommit: oid('d'), candidateTree: oid('e'), a2PromptArtifact: { path: 'gates/stage-2/automated/A2/sanitized-observation-evidence.json', sha256: hash('f') }, versionBundle: { id: hash('1'), sha256: hash('2') }, rateAuthority: { path: 'skills/customer-defect-triage/config/real-evidence/rate-authority-v2.json', blob: oid('3'), sha256: hash('4') } }
+const authority = { amendment: { version: 'stage-2-trust-amendment/v1', seal: { path: 'gates/stage-2/trust-amendment/seal.json', sha256: hash('a') }, successorCommit: oid('b'), successorTree: oid('c') }, candidateCommit: oid('d'), candidateTree: oid('e'), a2PromptArtifact: { path: 'gates/stage-2/attempts/v2/automated/A2/sanitized-observation-evidence.json', sha256: hash('f') }, versionBundle: { id: hash('1'), sha256: hash('2') }, rateAuthority: { path: 'skills/customer-defect-triage/config/real-evidence/rate-authority-v2.json', blob: oid('3'), sha256: hash('4') } }
 
 describe('real E2 v2 contract', () => {
   it('defines the complete canonical file set and accepts only bound amendment authority', () => {

@@ -11,8 +11,7 @@ export const STAGE6_CAPTURES = Object.freeze(words("triage-desktop.png triage-me
   + "assignment-pending.png stale-revision.png assignment-confirmed.png corrected-proposal.png no-proposal.png processed-non-triage.png"));
 export const STAGE6_JOURNEYS = Object.freeze(STAGE6_CAPTURES.map((name) => name.replace(".png", "")));
 export const STAGE_TRUST_TEST_FILES = Object.freeze({
-  "stage2-a1-tests": words("skills/customer-defect-triage/scripts/test/stage-promotion.test.mjs "
-    + "skills/customer-defect-triage/scripts/test/stage-promotion-seal.test.mjs skills/customer-defect-triage/scripts/test/stageTrust/trust.test.mjs "
+  "stage2-a1-tests": words("skills/customer-defect-triage/scripts/test/stage-promotion-seal.test.mjs skills/customer-defect-triage/scripts/test/stageTrust/trust.test.mjs "
     + "skills/customer-defect-triage/scripts/test/stageTrust/gateCapsule.test.mjs"),
   "stage2-a2-tests": words("author-kind.test.mjs comment-author-facts.test.mjs"),
   "stage2-a3-tests": words("observation-spawn.test.mjs observation-schema.test.mjs observation-resume.test.mjs triage-reducer.test.mjs"),

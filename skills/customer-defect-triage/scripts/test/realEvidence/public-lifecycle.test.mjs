@@ -22,7 +22,7 @@ const write = async (directory, name, value) => { await writeFile(`${directory}/
 
 describe('public v2 E2 lifecycle seams', () => {
   it('resumes, verifies, and reviews exactly ten immutable files through injected authenticated authorities', async () => {
-    const canonicalRoot = root(), e2 = `${canonicalRoot}/gates/stage-2/real/E2`, item = manifest(), receipt = dispatch(item), response = result(item, receipt)
+    const canonicalRoot = root(), e2 = `${canonicalRoot}/gates/stage-2/attempts/v2/real/E2`, item = manifest(), receipt = dispatch(item), response = result(item, receipt)
     await mkdir(e2, { recursive: true, mode: 0o700 }); await chmod(e2, 0o700)
     await Promise.all([write(e2, 'manifest.json', item), write(e2, 'dispatch-receipt.json', receipt), write(e2, 'validated-result.json', response)])
     const effects = { canonicalRoot, publisher, currentCommit: async () => item.authority.candidateCommit, loadRateAuthority: async () => rate,
@@ -34,7 +34,7 @@ describe('public v2 E2 lifecycle seams', () => {
   })
 
   it('rejects forged self-consistent dispatch evidence and canonical path drift before publication', async () => {
-    const canonicalRoot = root(), e2 = `${canonicalRoot}/gates/stage-2/real/E2`, item = manifest(), receipt = dispatch(item), response = result(item, receipt)
+    const canonicalRoot = root(), e2 = `${canonicalRoot}/gates/stage-2/attempts/v2/real/E2`, item = manifest(), receipt = dispatch(item), response = result(item, receipt)
     await mkdir(e2, { recursive: true, mode: 0o700 }); await chmod(e2, 0o700)
     await Promise.all([write(e2, 'manifest.json', item), write(e2, 'dispatch-receipt.json', receipt), write(e2, 'validated-result.json', response)])
     const effects = { canonicalRoot, publisher, currentCommit: async () => item.authority.candidateCommit, loadRateAuthority: async () => rate, loadDurableRecord: async ({ stream }) => durable(item, response)[stream], verifyDispatchAuthority: async () => false }

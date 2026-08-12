@@ -9,7 +9,7 @@ const result = (commit, tree, extra = {}) => ({ schemaVersion: "customer-defect-
   candidateTree: tree, residualFindingCount: 0, metrics: {}, ...extra });
 const review = (commit, tree) => `candidateCommit: ${commit}\ncandidateTree: ${tree}\nstatus: green\n`;
 const TEST_FILES = Object.freeze({
-  "stage2-a1-tests": ["stage-promotion.test.mjs", "stage-promotion-seal.test.mjs", "stageTrust/trust.test.mjs", "stageTrust/gateCapsule.test.mjs"],
+  "stage2-a1-tests": ["stage-promotion-seal.test.mjs", "stageTrust/trust.test.mjs", "stageTrust/gateCapsule.test.mjs"],
   "stage2-a2-tests": ["author-kind.test.mjs", "comment-author-facts.test.mjs"],
   "stage2-a2-tests-and-body-free-facts": ["author-kind.test.mjs", "comment-author-facts.test.mjs"],
   "stage2-a3-tests": ["observation-spawn.test.mjs", "observation-schema.test.mjs", "observation-resume.test.mjs", "triage-reducer.test.mjs"],

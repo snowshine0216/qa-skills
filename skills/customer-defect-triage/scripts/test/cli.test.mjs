@@ -99,6 +99,18 @@ describe('customer-defect-triage CLI', () => {
     expect(result).toEqual({ exitCode: 0, stdout: 'verified --vitest-json,/safe/vitest.json\n', stderr: '' })
   })
 
+  it('runs documented Stage 2 public capture commands only at canonical attempt-v2 paths', async () => {
+    const calls = []
+    const runtime = { canonicalRoot: '/canonical/output/customer-defect-triage', currentCommit: () => 'a'.repeat(40),
+      currentTree: () => 'b'.repeat(40), stage2Public: async (kind, options) => { calls.push([kind, options]); return { path: options.outputDir } } }
+    const evaluation = await runCli(['evaluate-triage', '--fixtures', '/fixture.json', '--output-dir', '/canonical/output/customer-defect-triage/gates/stage-2/attempts/v2/automated/A4'], runtime)
+    const attempt = await runCli(['verify-spawn-resume', '--fixtures', '/fixture.json', '--output-dir', '/canonical/output/customer-defect-triage/gates/stage-2/attempts/v2/automated/A5'], runtime)
+    const review = await runCli(['render-triage-review', '--evaluation', '/canonical/output/customer-defect-triage/gates/stage-2/attempts/v2/automated/A4/evaluation.json', '--comment-facts', '/canonical/output/customer-defect-triage/gates/stage-2/attempts/v2/automated/A2/comment-author-facts.json', '--output-dir', '/canonical/output/customer-defect-triage/gates/stage-2/attempts/v2/eyeball/E1'], runtime)
+    expect([evaluation.exitCode, attempt.exitCode, review.exitCode]).toEqual([0, 0, 0])
+    expect(calls.map(([kind]) => kind)).toEqual(['evaluate', 'verify', 'render'])
+    expect(calls.every(([, options]) => options.candidateCommit === 'a'.repeat(40) && options.candidateTree === 'b'.repeat(40))).toBe(true)
+  })
+
   it('dispatches source approval review with only its declared decision inputs', async () => {
     const reviewSourceApprovals = vi.fn(async () => ({ approved: false, reportPath: '/safe/E2.md' }))
 

@@ -43,7 +43,7 @@ describe('real E2 CLI routing', () => {
     const canonical = '/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage'
     const head = spawnSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8', timeout: 10_000 }).stdout.trim()
     const prepare = spawnSync('bash', [script, 'prepare-real-observation-capture', '--source-manifest', `${canonical}/gates/stage-1/eyeball/E1/reconciliation.json`,
-      '--exact-commit', head, '--output-dir', `${canonical}/gates/stage-2/real/E2`], { cwd: root, encoding: 'utf8', timeout: 10_000 })
+      '--exact-commit', head, '--output-dir', `${canonical}/gates/stage-2/attempts/v2/real/E2`], { cwd: root, encoding: 'utf8', timeout: 10_000 })
     expect(prepare.status).toBe(3); expect(prepare.stderr).toContain('REAL_E2_AMENDMENT_AUTHORITY_REQUIRED')
     const malformed = spawnSync('bash', [script, 'prepare-real-observation-capture', '--source-manifest'], { cwd: root, encoding: 'utf8', timeout: 10_000 })
     expect(malformed.status).toBe(1); expect(malformed.stderr).toContain('REAL_E2_USAGE')

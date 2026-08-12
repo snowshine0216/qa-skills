@@ -11,9 +11,9 @@ import { createSanitizedObservationEvidence } from '../promptAuthority/sanitized
 const CUTOFF = '2026-08-10T01:33:05.412Z'
 const PROJECTS = Object.freeze(['BCDA', 'BCED', 'BCFR', 'BCIN', 'BCVE'])
 const expectedPaths = (root) => ({ sourceManifest: `${root}/gates/stage-1/eyeball/E1/reconciliation.json`,
-  sourceRecords: `${root}/gates/stage-1/eyeball/E1/source-records`, acceptanceOutput: `${root}/gates/stage-2/automated/A2/comment-author-facts.json`,
-  inventoryOutput: `${root}/gates/stage-2/automated/A2/full-comment-inventory.json`,
-  evidenceOutput: `${root}/gates/stage-2/automated/A2/sanitized-observation-evidence.json` })
+  sourceRecords: `${root}/gates/stage-1/eyeball/E1/source-records`, acceptanceOutput: `${root}/gates/stage-2/attempts/v2/automated/A2/comment-author-facts.json`,
+  inventoryOutput: `${root}/gates/stage-2/attempts/v2/automated/A2/full-comment-inventory.json`,
+  evidenceOutput: `${root}/gates/stage-2/attempts/v2/automated/A2/sanitized-observation-evidence.json` })
 const same = (left, right) => canonicalJson(left) === canonicalJson(right)
 const recordPath = (directory, issueKey) => `${directory}/${issueKey}.json`
 const validRecord = (record, bytes, row) => {
@@ -68,7 +68,7 @@ const postvalidate = async (acceptance, inventory, commit, tree, input, override
 
 export const renderCommentAuthorFacts = async (input, overrides = {}) => {
   const { root } = roots(overrides)
-  if (!same({ ...input, evidenceOutput: `${root}/gates/stage-2/automated/A2/sanitized-observation-evidence.json` }, expectedPaths(root))) throw new Error('A2_CANONICAL_PATH_REQUIRED')
+  if (!same({ ...input, evidenceOutput: `${root}/gates/stage-2/attempts/v2/automated/A2/sanitized-observation-evidence.json` }, expectedPaths(root))) throw new Error('A2_CANONICAL_PATH_REQUIRED')
   const readBound = overrides.safeStage1Read ?? overrides.safeRead ?? safeStage1Read
   const manifestBytes = await readBound(input.sourceManifest, overrides)
   const manifest = JSON.parse(manifestBytes)

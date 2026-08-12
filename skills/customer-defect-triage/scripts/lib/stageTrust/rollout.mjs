@@ -98,8 +98,8 @@ const validPromptAuthority = async (bytes, root, deps, commit, tree) => {
 const stage2Facts = async (deps, expectedStage3SealSha256) => {
   try {
     const root = deps.safeRoot;
-    const factPath = `${gateRoot(root)}/stage-2/automated/A2/comment-author-facts.json`;
-    const inventoryPath = `${gateRoot(root)}/stage-2/automated/A2/full-comment-inventory.json`;
+    const factPath = `${gateRoot(root)}/stage-2/attempts/v2/automated/A2/comment-author-facts.json`;
+    const inventoryPath = `${gateRoot(root)}/stage-2/attempts/v2/automated/A2/full-comment-inventory.json`;
     const paths = [factPath, inventoryPath, capsulePath(root, 2, "verification.json"), capsulePath(root, 2, "seal.json"),
       capsulePath(root, 3, "verification.json"), capsulePath(root, 3, "seal.json")];
     const [bytes, inventoryBytes, stage2VerificationBytes, stage2SealBytes, stage3VerificationBytes, stage3SealBytes] = await Promise.all(

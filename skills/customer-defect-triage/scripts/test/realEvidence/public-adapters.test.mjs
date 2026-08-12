@@ -22,7 +22,7 @@ const principal = 'customer-defect-triage-outer-dispatch'
 
 const storedDurable = (item, response) => Object.fromEntries(Object.entries(durable(item, response)).map(([stream, value]) => {
   const record = { ...value.record, recordIdentity: { ...value.record.recordIdentity,
-    path: `gates/stage-2/real/durable-records/${item.attemptId}/${stream}.json` } }
+    path: `gates/stage-2/attempts/v2/real/durable-records/${item.attemptId}/${stream}.json` } }
   return [stream, { ...value, record, receipt: { ...value.receipt, recordHash: sha256(canonicalJson(record)) } }]
 }))
 
@@ -45,7 +45,7 @@ const signedDispatch = async (directory, item) => {
 }
 
 const writeDurable = async (canonicalRoot, item, documents) => {
-  const directory = `${canonicalRoot}/gates/stage-2/real/durable-records/${item.attemptId}`
+  const directory = `${canonicalRoot}/gates/stage-2/attempts/v2/real/durable-records/${item.attemptId}`
   await mkdir(directory, { recursive: true, mode: 0o700 }); await chmod(directory, 0o700)
   await Promise.all(Object.entries(documents).map(async ([stream, document]) => {
     const path = `${directory}/${stream}.json`
@@ -63,7 +63,7 @@ const publisher = async (payload) => {
   return { identities: payload.documents?.map(() => [0, 0]) ?? [] }
 }
 const writeE2 = async (canonicalRoot, item, receipt, response) => {
-  const directory = `${canonicalRoot}/gates/stage-2/real/E2`
+  const directory = `${canonicalRoot}/gates/stage-2/attempts/v2/real/E2`
   await mkdir(directory, { recursive: true, mode: 0o700 }); await chmod(directory, 0o700)
   await Promise.all([['manifest.json', item], ['dispatch-receipt.json', receipt], ['validated-result.json', response]].map(async ([name, value]) => {
     await writeFile(`${directory}/${name}`, `${JSON.stringify(value)}\n`, { mode: 0o400 }); await chmod(`${directory}/${name}`, 0o400)
@@ -78,7 +78,7 @@ describe('production real-E2 public adapters', () => {
     const adapters = createProductionRealEvidenceAdapters({ canonicalRoot, allowedSignersPath: signed.allowedSigners, allowUnprivilegedSigners: true })
     await expect(adapters.verifyDispatchAuthority({ manifest: item, dispatch: signed.receipt, result: signed.response, durable: signed.documents })).resolves.toBe(true)
     await expect(adapters.loadDurableRecord({ stream: 'trace', manifest: item })).resolves.toMatchObject({ record: { recordIdentity: {
-      path: `gates/stage-2/real/durable-records/${item.attemptId}/trace.json` } } })
+      path: `gates/stage-2/attempts/v2/real/durable-records/${item.attemptId}/trace.json` } } })
     await expect(adapters.loadDurableRecord({ stream: 'trace/../../journal', manifest: item })).rejects.toThrow('REAL_E2_DURABLE_RECORD_MISSING')
     const forged = structuredClone(signed.response); forged.resultHash = sha256('replaced')
     await expect(adapters.verifyDispatchAuthority({ manifest: item, dispatch: signed.receipt, result: forged, durable: signed.documents })).resolves.toBe(false)
@@ -116,12 +116,12 @@ describe('production real-E2 public adapters', () => {
     const adapters = createProductionRealEvidenceAdapters({ canonicalRoot })
     await expect(adapters.loadDurableRecord({ stream: 'journal', manifest: item })).resolves.toMatchObject({ record: {
       stream: 'journal', attemptId: item.attemptId } })
-    const unexpected = `${canonicalRoot}/gates/stage-2/real/durable-records/${item.attemptId}/notes.json`
+    const unexpected = `${canonicalRoot}/gates/stage-2/attempts/v2/real/durable-records/${item.attemptId}/notes.json`
     await writeFile(unexpected, '{}\n', { mode: 0o400 }); await chmod(unexpected, 0o400)
     await expect(validateStage2RelocatedStorage(canonicalRoot, canonicalRoot, fs, fixture.expected))
       .rejects.toThrow('RELOCATED_ARTIFACT_TREE_INVALID')
     await unlink(unexpected)
-    await unlink(`${canonicalRoot}/gates/stage-2/real/durable-records/${item.attemptId}/journal.json`)
+    await unlink(`${canonicalRoot}/gates/stage-2/attempts/v2/real/durable-records/${item.attemptId}/journal.json`)
     await expect(validateStage2RelocatedStorage(canonicalRoot, canonicalRoot, fs, fixture.expected))
       .rejects.toThrow('RELOCATED_ARTIFACT_TREE_INVALID')
   })
@@ -131,7 +131,7 @@ describe('production real-E2 public adapters', () => {
     const documents = storedDurable(item, result(item, dispatch(item)))
     await writeDurable(canonicalRoot, item, documents)
     const adapters = createProductionRealEvidenceAdapters({ canonicalRoot })
-    const trace = `${canonicalRoot}/gates/stage-2/real/durable-records/${item.attemptId}/trace.json`
+    const trace = `${canonicalRoot}/gates/stage-2/attempts/v2/real/durable-records/${item.attemptId}/trace.json`
     await chmod(trace, 0o444)
     await expect(adapters.loadDurableRecord({ stream: 'trace', manifest: item })).rejects.toThrow('REAL_E2_DURABLE_RECORD_MISSING')
     await chmod(trace, 0o400)

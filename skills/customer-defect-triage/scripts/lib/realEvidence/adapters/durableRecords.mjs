@@ -12,7 +12,7 @@ const exact = (value, keys) => value && typeof value === 'object' && !Array.isAr
 const recordKeys = Object.freeze(('schemaVersion stream manifestHash runId issueFingerprint issueKey lifecycleGeneration attemptId retryOfAttemptId '
   + 'provider model reasoning limits promptHash requestHash acceptedEvidenceIds sourceKind modelCallId timestamps timing tokens resultHash '
   + 'recordIdentity payload cost').split(' '))
-const prefix = 'gates/stage-2/real/durable-records'
+const prefix = 'gates/stage-2/attempts/v2/real/durable-records'
 const storageRelative = (attemptId, stream) => `${prefix}/${attemptId}/${stream}.json`
 const recordPath = (canonicalRoot, attemptId, stream) =>
   resolve(canonicalRoot, storageRelative(attemptId, stream))
@@ -29,7 +29,7 @@ const externalRecord = (value, attemptId, stream) => exact(value, ['record', 're
   value.receipt.schemaVersion === 'customer-defect-triage/real-e2-stream-receipt/v2' && value.receipt.stream === stream &&
   value.receipt.writeId === `${attemptId}:${stream}` && value.receipt.recordHash === sha256(canonicalJson(value.record))
 
-const stored = /^gates\/stage-2\/real\/durable-records\/(attempt-[a-f0-9]{16})\/(trace|cost|journal)\.json$/
+const stored = /^gates\/stage-2\/attempts\/v2\/real\/durable-records\/(attempt-[a-f0-9]{16})\/(trace|cost|journal)\.json$/
 const validDirectories = (artifactRoot, snapshot, attempts) => !snapshot || snapshot
   .filter(({ path, info }) => info.isDirectory() && pathRelative(artifactRoot, path).startsWith(prefix))
   .every(({ path }) => {

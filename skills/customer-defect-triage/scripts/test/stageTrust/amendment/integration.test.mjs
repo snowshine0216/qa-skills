@@ -12,7 +12,7 @@ const hash = (char) => char.repeat(64);
 const authority = Object.freeze({ amendment: {
   version: "stage-2-trust-amendment/v1", seal: { path: "gates/stage-2/trust-amendment/seal.json", sha256: hash("f") },
   successorCommit: oid("b"), successorTree: oid("c"), }, candidateCommit: oid("d"), candidateTree: oid("e"),
-  a2PromptArtifact: { path: "gates/stage-2/automated/A2/sanitized-observation-evidence.json", sha256: hash("d") },
+  a2PromptArtifact: { path: "gates/stage-2/attempts/v2/automated/A2/sanitized-observation-evidence.json", sha256: hash("d") },
   versionBundle: { id: hash("e"), sha256: hash("e") },
   rateAuthority: { path: "skills/customer-defect-triage/config/real-evidence/rate-authority-v2.json", blob: oid("f"), sha256: hash("a") },
 });
@@ -44,7 +44,7 @@ describe("Stage 2 amendment integration", () => {
     ]));
     expect(AMENDMENT_BASELINE_PATHS).not.toContain("skills/customer-defect-triage/scripts/lib/realEvidence/v2/lifecycle.mjs");
     expect(AMENDMENT_BASELINE_PATHS).toContain("skills/customer-defect-triage/scripts/lib/canonical-json.mjs");
-    expect(AMENDMENT_PROTECTED_PATHS).toHaveLength(117);
+    expect(AMENDMENT_PROTECTED_PATHS).toHaveLength(122);
     expect(AMENDMENT_BASELINE_PATHS).toHaveLength(85);
     expect(AMENDMENT_SUCCESSOR_CHANGED_PATHS).toHaveLength(61);
     expect(AMENDMENT_SUCCESSOR_CHANGED_PATHS).toEqual([...AMENDMENT_SUCCESSOR_CHANGED_PATHS].sort());

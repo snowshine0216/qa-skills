@@ -6,8 +6,8 @@ import { FACTS_RELATIVE, SOURCE_RELATIVE } from "./constants.mjs";
 import { roots, safeStage1Read } from "./io.mjs";
 
 const POLICY_PATH = "skills/customer-defect-triage/config/comment-author-policy.json";
-const INVENTORY_RELATIVE = "gates/stage-2/automated/A2/full-comment-inventory.json";
-const ARTIFACT_RELATIVE = "gates/stage-2/automated/A2/sanitized-observation-evidence.json";
+const INVENTORY_RELATIVE = "gates/stage-2/attempts/v2/automated/A2/full-comment-inventory.json";
+const ARTIFACT_RELATIVE = "gates/stage-2/attempts/v2/automated/A2/sanitized-observation-evidence.json";
 const sourcePath = (root, issueKey) => `${root}/gates/stage-1/eyeball/E1/source-records/${issueKey}.json`;
 const parse = (bytes, code) => { try { return JSON.parse(bytes); } catch { throw new Error(code); } };
 const checkedRecord = (bytes, row) => {

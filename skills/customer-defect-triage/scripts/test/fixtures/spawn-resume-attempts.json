@@ -1,0 +1,7 @@
+{
+  "mode": "fixture_regression",
+  "schemaVersion": "customer-defect-triage/spawn-resume-regression/v1",
+  "attempts": [
+    { "attemptId": "fixture-attempt-1", "status": "completed", "bindingCount": 3 }
+  ]
+}

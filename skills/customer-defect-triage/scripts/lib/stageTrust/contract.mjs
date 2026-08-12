@@ -40,11 +40,11 @@ export const STAGE_2_CONTRACT_V1 = stage(2, [
     ["E2", ["real/E2/verification.json", "real/E2/approval.json"], "real-outer-orchestrator"],
 ]);
 export const STAGE_2_CONTRACT_V2 = stage(2, [
-  ["A1", ["automated/A1/vitest.json"], "stage2-a1-tests"],
-  ["A2", ["automated/A2/vitest.json", "automated/A2/comment-author-facts.json", "automated/A2/full-comment-inventory.json", "automated/A2/sanitized-observation-evidence.json"], "stage2-a2-tests-and-body-free-facts"],
-  ["A3", ["automated/A3/vitest.json"], "stage2-a3-tests"], ["A4", ["automated/A4/evaluation.json"], "golden-adjudication"], ["A5", ["automated/A5/result.json"], "attempt-evidence"],
-  ["E1", ["eyeball/E1/chronological-evidence.md", "eyeball/E1/comment-author-provenance.md"], "chronological-review"],
-  ["E2", ["real/E2/verification.json", "real/E2/approval.json"], "real-outer-orchestrator-v2"],
+  ["A1", ["attempts/v2/automated/A1/vitest.json"], "stage2-a1-tests"],
+  ["A2", ["attempts/v2/automated/A2/vitest.json", "attempts/v2/automated/A2/comment-author-facts.json", "attempts/v2/automated/A2/full-comment-inventory.json", "attempts/v2/automated/A2/sanitized-observation-evidence.json"], "stage2-a2-tests-and-body-free-facts"],
+  ["A3", ["attempts/v2/automated/A3/vitest.json"], "stage2-a3-tests"], ["A4", ["attempts/v2/automated/A4/evaluation.json"], "golden-adjudication"], ["A5", ["attempts/v2/automated/A5/result.json"], "attempt-evidence"],
+  ["E1", ["attempts/v2/eyeball/E1/chronological-evidence.md", "attempts/v2/eyeball/E1/comment-author-provenance.md"], "chronological-review"],
+  ["E2", ["attempts/v2/real/E2/verification.json", "attempts/v2/real/E2/approval.json"], "real-outer-orchestrator-v2"],
 ]);
 export const STAGE_2_CONTRACT = STAGE_2_CONTRACT_V2;
 export const STAGE_3_CONTRACT = stage(3, [

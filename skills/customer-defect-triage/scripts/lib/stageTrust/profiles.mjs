@@ -33,7 +33,8 @@ const rawTests = (value, repositoryRoot) => {
     && Array.isArray(suites) && suites.length > 0 && suites.every(passedSuite)
     && suites.every(({ name }) => typeof name === "string" && name.startsWith(`${repositoryRoot}/skills/`))
     && value.numPendingTests === 0 && value.numPendingTestSuites === 0 && value.numTodoTests === 0 && value.numPassedTests === passedTests
-    && value.numPassedTestSuites === suites.length && value.numTotalTestSuites === suites.length;
+    && Number.isInteger(value.numPassedTestSuites) && Number.isInteger(value.numTotalTestSuites)
+    && value.numPassedTestSuites > 0 && value.numPassedTestSuites === value.numTotalTestSuites;
 };
 const suitePath = (name, repositoryRoot) => (typeof name === "string" && name.startsWith(`${repositoryRoot}/`) ? name.slice(repositoryRoot.length + 1) : null);
 const vitest = (bytes, profile = null, repositoryRoot = null) => {

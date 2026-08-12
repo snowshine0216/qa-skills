@@ -22,7 +22,7 @@ describe('safe real evidence reads', () => {
   })
 
   it('accepts sealed Stage 1 inputs but requires exact 0400 E2 capture modes', async () => {
-    const dir = root(); const e2 = `${dir}/gates/stage-2/real/E2`
+    const dir = root(); const e2 = `${dir}/gates/stage-2/attempts/v2/real/E2`
     await mkdir(e2, { recursive: true }); await writeFile(`${dir}/stage1.json`, '{}\n', { mode: 0o644 })
     await writeFile(`${e2}/artifact.json`, '{}\n', { mode: 0o644 })
     await expect(safeStage1Read(`${dir}/stage1.json`, { canonicalRoot: dir })).resolves.toBe('{}\n')
@@ -73,7 +73,7 @@ describe('safe real evidence reads', () => {
     const dir = root(); const e2 = await prepareDirectory({ canonicalRoot: dir }); const leaf = `${e2}/artifact.json`
     await expect(publish(leaf, { value: 4 }, { canonicalRoot: dir, testFault: 'root_swap' })).rejects.toThrow('REAL_E2_PATH_RACE')
     await expect(access(leaf)).rejects.toThrow()
-    await expect(access(`${dir}.held/gates/stage-2/real/E2/artifact.json`)).rejects.toThrow()
+    await expect(access(`${dir}.held/gates/stage-2/attempts/v2/real/E2/artifact.json`)).rejects.toThrow()
   })
 
   it('cleans an fd-relative leaf if the first post-open identity read fails', async () => {

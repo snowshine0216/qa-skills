@@ -53,7 +53,7 @@ describe("descriptor-relative transition publication", () => {
   });
 
   it("rejects unmanaged Stage 2 siblings and extras inside governed evidence directories", async () => {
-    for (const path of ["gates/stage-2/unmanaged/payload.json", "gates/stage-2/automated/A2/unexpected.json"]) {
+    for (const path of ["gates/stage-2/unmanaged/payload.json", "gates/stage-2/attempts/v2/automated/A2/unexpected.json"]) {
       const fixture = await relocatedArtifactTree(), fs = createStageTrustFs();
       await writeExtra(fixture.root, path);
       await expect(validateRelocatedArtifactTree(fixture.root, migration(fixture), fs))

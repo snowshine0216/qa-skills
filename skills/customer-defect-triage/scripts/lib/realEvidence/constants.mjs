@@ -1,7 +1,7 @@
 import { CUSTOMER_DEFECT_TRIAGE_OUTPUT_ROOT } from '../runtime/canonicalRoot.mjs'
 
 export const CANONICAL_ROOT = CUSTOMER_DEFECT_TRIAGE_OUTPUT_ROOT
-export const E2_RELATIVE = 'gates/stage-2/real/E2'
+export const E2_RELATIVE = 'gates/stage-2/attempts/v2/real/E2'
 export const ARTIFACT_NAMES = Object.freeze(['manifest.json', 'dispatch-receipt.json', 'validated-result.json', 'resume-receipt.json', 'trace-join.json', 'cost-join.json', 'journal-join.json', 'sanitization-result.json'])
 export const ARTIFACT_IDS = Object.freeze(['manifest', 'receipt', 'result', 'resume', 'trace', 'cost', 'journal', 'sanitization'])
 export const ALL_NAMES = Object.freeze([...ARTIFACT_NAMES, 'verification.json', 'approval.json'])
@@ -9,7 +9,7 @@ export const PROVIDER = 'codex'
 export const MODEL = 'gpt-5.6-terra'
 export const REASONING = 'medium'
 export const SOURCE_RELATIVE = 'gates/stage-1/eyeball/E1/reconciliation.json'
-export const FACTS_RELATIVE = 'gates/stage-2/automated/A2/comment-author-facts.json'
+export const FACTS_RELATIVE = 'gates/stage-2/attempts/v2/automated/A2/comment-author-facts.json'
 export const APPROVED_A2_ANCHOR = Object.freeze({
   reconciliationSha256: '86bc7c5b561f85a8eeb2f42bfadbfd04c8af55c6d54643d313c91397adb7534d',
   sourceSetSha256: '40345dbc06ad5f84c3949d9a3ecbf91ba960b346ae2be9d0065cbb89d1d3cf6c',

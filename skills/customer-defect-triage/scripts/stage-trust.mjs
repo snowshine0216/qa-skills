@@ -17,6 +17,8 @@ export const STAGE2_POST_MIGRATION_FILES = Object.freeze([
   "gate-result.json", ...TRANSITION_FILES.map((name) => `trust-transition/${name}`), ...["baseline.json", "successor.json", "contract.json", "verification.json", "approval.json", "seal.json"].map((name) => `trust-amendment/${name}`), ...CAPSULE_FILES.map((name) => `gate-capsule/${name}`),
   ...Object.values(STAGE_2_CONTRACT.evidence).flatMap(({ paths }) => paths.filter((path) => !path.startsWith("@repository/"))),
   ...REAL_ARTIFACT_NAMES.map((name) => `real/E2/${name}`),
+  ...["trace.json", "cost.json", "journal.json"].map((name) => `real/durable-records/attempt-126541196ef1e4f9/${name}`),
+  ...["automated/A1/vitest.json", "automated/A2/vitest.json", "automated/A2/comment-author-facts.json", "automated/A2/full-comment-inventory.json", "automated/A2/sanitized-observation-evidence.json", "automated/A3/vitest.json", "automated/A4/evaluation.json", "automated/A5/result.json", "eyeball/E1/chronological-evidence.md", "eyeball/E1/comment-author-provenance.md"],
 ].map((path) => `gates/stage-2/${path}`));
 const MIGRATION = Object.freeze({ manifestSha256: "fc1789f767023f54027cca1e56f54bf8aea46009fafba076d38b125bd74c8c4e", count: 140,
   closureSha256: "c789aa53f72e1983a2493c4de4ec5f4ce6846a996e4afe4ee9d5b0f05a60eb84",

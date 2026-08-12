@@ -5,7 +5,7 @@ import { validV2Prompt } from "../../realEvidence/v2/bundle.mjs";
 import { REAL_ARTIFACT_NAMES } from "../registry.mjs";
 
 const parse = (bytes) => { try { return JSON.parse(bytes); } catch { throw new Error("REAL_E2_INVALID"); } };
-const e2 = (root) => `${root}/output/customer-defect-triage/gates/stage-2/real/E2`;
+const e2 = (root) => `${root}/output/customer-defect-triage/gates/stage-2/attempts/v2/real/E2`;
 const requestHash = (artifact) => sha256(canonicalJson({ promptHash: artifact.promptHash, promptInput: artifact.promptInput,
   provider: "codex", model: "gpt-5.6-terra", reasoning: "medium" }));
 const validA2Binding = (artifact, manifest, bytes) => artifact && artifact.schemaVersion === "customer-defect-triage/sanitized-observation-evidence/v1"

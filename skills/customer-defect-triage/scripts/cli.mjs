@@ -77,6 +77,11 @@ const currentHeadCommit = () => {
   if (!/^[0-9a-f]{40}$/i.test(commit)) throw new Error('git rev-parse HEAD returned an invalid commit')
   return commit
 }
+const currentHeadTree = () => {
+  const result = spawnSync('git', ['rev-parse', 'HEAD^{tree}'], { cwd: repositoryRoot(), encoding: 'utf8', timeout: 10_000 })
+  if (result.status !== 0 || !/^[0-9a-f]{40}$/i.test(result.stdout.trim())) throw new Error('git rev-parse HEAD tree failed')
+  return result.stdout.trim()
+}
 
 const readTextIfPresent = async (path) => {
   try {
@@ -155,8 +160,10 @@ export const runtimeFor = (deps) => ({
   reviewStagePromotion: deps.reviewStagePromotion ?? reviewStagePromotion,
   validatePromotion: deps.validatePromotion ?? validatePromotionLazy,
   currentCommit: deps.currentCommit ?? currentHeadCommit,
+  currentTree: deps.currentTree ?? currentHeadTree,
+  stage2Public: deps.stage2Public,
   writeGate: deps.writeGate ?? writeGateLazy,
-  canonicalRoot: deps.canonicalRoot,
+  canonicalRoot: deps.canonicalRoot ?? CANONICAL_REPOSITORY_ROOT + '/output/customer-defect-triage',
   publisher: deps.publisher,
   amendmentDescriptor: deps.amendmentDescriptor,
   rateAuthority: deps.rateAuthority,

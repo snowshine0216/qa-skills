@@ -85,7 +85,7 @@ export const verifyBoundRealArtifacts = async (directory, verification, deps) =>
   if (!same(hashes, verification.artifactHashes)) fail("REAL_E2_INVALID");
   const manifest = JSON.parse(artifacts[0]);
   const [source, digest] = manifest.sanitizedInputRef?.split("#sha256=") ?? [];
-  const stage1 = `${directory.replace("/stage-2/real/E2", "/stage-1")}/eyeball/E1/reconciliation.json`;
+  const stage1 = `${directory.replace("/stage-2/attempts/v2/real/E2", "/stage-1")}/eyeball/E1/reconciliation.json`;
   const read = deps.readStage1Source ?? deps.readBound;
   const record = `${stage1.slice(0, -"reconciliation.json".length)}source-records/${manifest.issueKey}.json`;
   const facts = await deps.readBound(deps.safeRoot, directory.replace("/real/E2", "/automated/A2/comment-author-facts.json"));

@@ -66,11 +66,29 @@ it("RED: binds A1 suite identities to the documented repository-relative paths",
   const report = vitestReport("stage2-a1-tests");
   expect(validEvidenceProfile("stage2-a1-tests", JSON.stringify(report), oid, tree, 0, [], root)).toBe(true);
   const copied = structuredClone(report);
-  copied.testResults[3].name = `${root}/skills/customer-defect-triage/scripts/test/gateCapsule.test.mjs`;
+  copied.testResults[2].name = `${root}/skills/customer-defect-triage/scripts/test/gateCapsule.test.mjs`;
   expect(validEvidenceProfile("stage2-a1-tests", JSON.stringify(copied), oid, tree, 0, [], root)).toBe(false);
   const counterfeit = structuredClone(report);
-  counterfeit.testResults[3].name = `${root}/skills/counterfeit/scripts/test/stageTrust/gateCapsule.test.mjs`;
+  counterfeit.testResults[2].name = `${root}/skills/counterfeit/scripts/test/stageTrust/gateCapsule.test.mjs`;
   expect(validEvidenceProfile("stage2-a1-tests", JSON.stringify(counterfeit), oid, tree, 0, [], root)).toBe(false);
+});
+it("accepts authentic Vitest 4 logical suite counters without relaxing exact A1 files", () => {
+  const report = vitestReport("stage2-a1-tests", root);
+  report.numPassedTestSuites = 12;
+  report.numTotalTestSuites = 12;
+  expect(validEvidenceProfile("stage2-a1-tests", JSON.stringify(report), oid, tree, 0, [], root)).toBe(true);
+  report.numTotalTestSuites = 11;
+  expect(validEvidenceProfile("stage2-a1-tests", JSON.stringify(report), oid, tree, 0, [], root)).toBe(false);
+});
+it("rejects duplicate, missing, extra, pending, todo, and failed active Vitest files", () => {
+  const mutations = [
+    (value) => ({ ...value, testResults: [...value.testResults, value.testResults[0]] }),
+    (value) => ({ ...value, testResults: value.testResults.slice(1) }),
+    (value) => ({ ...value, testResults: [...value.testResults, { ...value.testResults[0], name: `${root}/skills/customer-defect-triage/scripts/test/extra.test.mjs` }] }),
+    (value) => ({ ...value, numPendingTests: 1 }), (value) => ({ ...value, numTodoTests: 1 }),
+    (value) => ({ ...value, testResults: [{ ...value.testResults[0], assertionResults: [{ ...value.testResults[0].assertionResults[0], status: "failed" }] }, ...value.testResults.slice(1)] }),
+  ];
+  expect(mutations.every((mutate) => !validEvidenceProfile("stage2-a1-tests", JSON.stringify(mutate(vitestReport("stage2-a1-tests", root))), oid, tree, 0, [], root))).toBe(true);
 });
 it("validates body-free facts against the immutable Stage 1 source bytes", async () => {
   const facts = JSON.parse(stage2Facts());

@@ -84,6 +84,11 @@ Exact-OID reviews of `801fe986` rejected two remaining trust gaps: the inventory
 
 ## Task 2.6 real-evidence correction — 2026-08-12
 
+## Stage 2 closure successor — 2026-08-12
+
+- The original `trust-amendment/` and first E2 attempt are immutable historical evidence. The successor authority is append-only at `gates/stage-2/trust-amendments/v2/`, with exactly six locked canonical JSON documents and a bound hash of `trust-amendment/seal.json`.
+- The active evidence contract uses `gates/stage-2/attempts/v2/{automated,eyeball,real}/`; fresh public A4, A5, E1, and real E2 commands must write only there. Fixture A5 output remains incapable of qualifying as real E2.
+
 - Explicit successor approval was captured as `approvedBy: xuyin`; canonical `require-entry --stage 2` passes against sealed successor `4c1182fbbccf969bf630468f4657c44c60dfd018`.
 - Exact reviewed amendment successor `18131d4dbf296f4785b4b59f98ff22e742027bfc` is a direct child of fixed baseline `46bb577e82d8f4449ea46fdb618d4fceb7496450`. Its exact maps contain 61 changed paths, 117 protected paths, and 85 baseline paths; the executing production import closure contains 80 protected roots.
 - The implementation retains `trust-transition/` byte-for-byte and adds a separately approved `trust-amendment/`, body-free A2 `sanitized-observation-evidence.json`, coordinated v2 schemas, an exact ten-file E2 package, a committed unavailable-pricing rate authority, and pinned verifier source awaiting separately authorized privileged installation.

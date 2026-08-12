@@ -165,7 +165,7 @@ export const validManifest = (value, verification, directory) => fields(value, m
   && value.versionBundleId === verification.versionBundleSha256 && manifestSemantics(value)
   && (!directory || (value.resultPath === `${directory}/validated-result.json`
     && new RegExp(
-      `^${directory.replace("/stage-2/real/E2", "/stage-1")}/eyeball/E1/reconciliation\\.json#sha256=[a-f0-9]{64}$`,
+      `^${directory.replace("/stage-2/attempts/v2/real/E2", "/stage-1")}/eyeball/E1/reconciliation\\.json#sha256=[a-f0-9]{64}$`,
     ).test(value.sanitizedInputRef)));
 const resultFields = words("schemaVersion runId modelCallId issueFingerprint issueKey lifecycleGeneration sanitizedInputHash "
   + "promptHash outputSchemaHash versionBundleId manifestHash resultPath requestedProvider requestedModel "

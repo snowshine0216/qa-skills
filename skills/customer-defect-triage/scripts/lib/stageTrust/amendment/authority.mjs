@@ -7,9 +7,9 @@ import { createV2VersionBundle } from "../../realEvidence/v2/bundle.mjs";
 
 const RATE_PATH = "skills/customer-defect-triage/config/real-evidence/rate-authority-v2.json";
 const POLICY_PATH = "skills/customer-defect-triage/config/comment-author-policy.json";
-const PROMPT_PATH = "gates/stage-2/automated/A2/sanitized-observation-evidence.json";
-const FACTS_PATH = "gates/stage-2/automated/A2/comment-author-facts.json";
-const INVENTORY_PATH = "gates/stage-2/automated/A2/full-comment-inventory.json";
+const PROMPT_PATH = "gates/stage-2/attempts/v2/automated/A2/sanitized-observation-evidence.json";
+const FACTS_PATH = "gates/stage-2/attempts/v2/automated/A2/comment-author-facts.json";
+const INVENTORY_PATH = "gates/stage-2/attempts/v2/automated/A2/full-comment-inventory.json";
 const STAGE1 = "gates/stage-1/eyeball/E1";
 const bundleFor = (commit) => createV2VersionBundle({ codeRevision: commit });
 

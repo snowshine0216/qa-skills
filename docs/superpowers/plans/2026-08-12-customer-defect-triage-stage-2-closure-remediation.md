@@ -1,0 +1,73 @@
+# Plan: Stage 2 closure remediation
+
+## Context
+
+Stage 2 real E2 completed at candidate `117b13667a04d65ee06c3a62071716fd9c5bcca8`, but the production capsule writer rejected the evidence with `EVIDENCE_PROFILE_INVALID`. The sealed A1 profile in `skills/customer-defect-triage/scripts/lib/stageTrust/registry.mjs` requires the retired `stage-promotion.test.mjs`, while `vitest.config.js` intentionally excludes that legacy-root test. `profiles.mjs` also equates Vitest 4's logical suite counters with the number of file reports, rejecting genuine A1/A2/A3 JSON. Finally, `stage2-runtime.mjs` exposes `evaluate-triage` and `verify-spawn-resume` as unavailable and does not expose `render-triage-review`, so the documented A4/A5/E1 capture commands cannot run.
+
+The existing amendment and real-E2 evidence are immutable. Remediation must be append-only and must never create customer-defect-triage output under `/Users/xuyin/.qa-skills`. In the commands below, `ROOT=/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage` and `ATTEMPT_ROOT=$ROOT/gates/stage-2/attempts/v2`.
+
+## Decisions likely to change
+
+| Decision | Chosen | Alternative | Reversal cost |
+|---|---|---|---|
+| Successor authority | Add a separately reviewed append-only amendment package under `gates/stage-2/trust-amendments/v2/`, chaining the existing `trust-amendment/seal.json` | Replace or mutate the existing amendment | High; replacement destroys the already reviewed authority history |
+| Evidence retry location | Preserve the completed first attempt and capture every fresh A1-A5/E1-E2 artifact under `gates/stage-2/attempts/v2/{automated,eyeball,real}/` | Overwrite the first attempt's evidence | High; overwriting destroys immutable evidence and auditability |
+| A1 active suite | Remove the retired literal-home-root test from the active A1 exact file set; retain relocated StageTrust promotion/transition/capsule coverage | Recreate or alias the forbidden legacy root | High; legacy-root restoration violates the canonical storage boundary |
+| Vitest 4 validation | Validate exact test-file names, all file statuses, zero failed/pending/todo tests, and assertion totals without equating logical-suite counters to file count | Rewrite reporter counters | Medium; rewritten evidence is not authentic raw Vitest output |
+| A4/A5/E1 capture | Implement the documented public commands using existing pure modules and protected publication | Keep controller-only artifact generation | Medium; controller-only artifacts cannot prove the public interface works |
+
+## Assumptions & open questions
+
+- The user's blanket authorization covers implementation, successor/amendment review, real-E2 review, and final capsule approval, but not Stage 2 closure or merge.
+- Existing `real/E2/*.json` remains immutable and is explicitly superseded by the fresh attempt; no bytes are moved or deleted.
+- The append-only amendment must bind all changed production, test, documentation, and contract paths and the exact prior amendment seal hash.
+- Open questions: none. The two independent exact reviewers agreed this is the only trustworthy continuation.
+
+## Out of scope
+
+- Running `stage-done`, merging Stage 2, merging a protected branch, pushing, or creating a pull request.
+- Restoring `/Users/xuyin/.qa-skills/output/customer-defect-triage`.
+- Rewriting or deleting the first real-E2 attempt, the first amendment, or the successor transition.
+
+## Steps
+
+### Task 1 — Implement the append-only closure successor
+
+1. Write failing tests for an append-only v2 amendment chain, immutable prior packages, exact structured paths, changed protected-byte binding, and a versioned real-E2 attempt.
+2. Write failing profile tests using genuine Vitest 4 JSON semantics and exact A1/A2/A3 file sets; reject failed, pending, todo, duplicate, missing, and extra files or assertions.
+3. Write failing command tests for `evaluate-triage`, `verify-spawn-resume`, and `render-triage-review`, including canonical-root, candidate commit/tree, mode, body-free, and fixture/real separation checks.
+4. Implement the minimum production changes, keep modules at most 200 lines and functions at most 50 lines, and document the structured amendment/evidence layout.
+5. Run focused tests and commit the successor, including this plan file.
+
+### Task 2 — Review and capture the amended authority
+
+1. Run the complete repository verification and two independent exact-OID reviews.
+2. Capture, verify, approve, and seal `trust-amendments/v2` under the user's blanket approval.
+3. Recapture A1-A5/E1 under `attempts/v2/` with stock repo-pinned Vitest and the public commands.
+
+### Task 3 — Capture fresh real E2 and prove closure readiness
+
+1. Prepare and run one fresh authenticated model dispatch under `attempts/v2/real/E2`, publish signed durable records, resume, verify, and approve it.
+2. Write and require the final Stage 2 capsule.
+3. Stop with closure proof for user review; do not run `stage-done` or merge.
+
+## Verification
+
+### Automated checks (blocking)
+
+| # | Check | Command | Pass criterion |
+|---|---|---|---|
+| A1 | Active transition/amendment/capsule trust | `npx vitest run skills/customer-defect-triage/scripts/test/stage-promotion-seal.test.mjs skills/customer-defect-triage/scripts/test/stageTrust/trust.test.mjs skills/customer-defect-triage/scripts/test/stageTrust/gateCapsule.test.mjs --reporter=json --outputFile="$ATTEMPT_ROOT/automated/A1/vitest.json"` | Exit 0; exact active files present; zero failed/pending/todo tests; append-only v2 chain validates in the full regression |
+| A2 | Body-free author facts and inventory | `npx vitest run skills/customer-defect-triage/scripts/test/author-kind.test.mjs skills/customer-defect-triage/scripts/test/comment-author-facts.test.mjs --reporter=json --outputFile="$ATTEMPT_ROOT/automated/A2/vitest.json" && node skills/customer-defect-triage/scripts/render-comment-author-facts.mjs --source-manifest "$ROOT/gates/stage-1/eyeball/E1/reconciliation.json" --source-records "$ROOT/gates/stage-1/eyeball/E1/source-records" --acceptance-output "$ATTEMPT_ROOT/automated/A2/comment-author-facts.json" --inventory-output "$ATTEMPT_ROOT/automated/A2/full-comment-inventory.json"` | Exit 0; 16 accepted facts, 33 issues, 216 comments, no raw content fields |
+| A3 | Observation/result/resume/reducer | `npx vitest run skills/customer-defect-triage/scripts/test/observation-spawn.test.mjs skills/customer-defect-triage/scripts/test/observation-schema.test.mjs skills/customer-defect-triage/scripts/test/observation-resume.test.mjs skills/customer-defect-triage/scripts/test/triage-reducer.test.mjs --reporter=json --outputFile="$ATTEMPT_ROOT/automated/A3/vitest.json"` | Exit 0; exact active files; zero failures; authentic Vitest 4 JSON accepted unchanged |
+| A4 | Golden adjudication public command | `bash skills/customer-defect-triage/scripts/run.sh evaluate-triage --fixtures skills/customer-defect-triage/scripts/test/fixtures/golden-adjudications.json --output-dir "$ATTEMPT_ROOT/automated/A4"` | Exit 0; match rate 1; six matches; zero lost human observations |
+| A5 | Attempt evidence public command | `bash skills/customer-defect-triage/scripts/run.sh verify-spawn-resume --fixtures skills/customer-defect-triage/scripts/test/fixtures/spawn-resume-attempts.json --output-dir "$ATTEMPT_ROOT/automated/A5"` | Exit 0; complete evidence; zero missing bindings, invented zeros, or cross-stream mismatches |
+| A6 | Full repository regression | `npm test` | Exit 0 with zero failures |
+| A7 | Final authority | `node skills/customer-defect-triage/scripts/stage-trust.mjs require-gate --stage 2` | Exit 0 against the fresh versioned real-E2 attempt and v2 amendment |
+
+### Eyeball checks (human, evidence pre-captured)
+
+| # | What to look at | How to get there | What "good" looks like | Evidence artifact |
+|---|---|---|---|---|
+| E1 | Chronology and provenance | Open the two files under `$ATTEMPT_ROOT/eyeball/E1/` | Exact candidate commit/tree; six golden issues; human evidence preserved; body-free provenance | `chronological-evidence.md`, `comment-author-provenance.md` |
+| E2 | Real dispatch and final capsule | Inspect `attempts/v2/real/E2/{verification,approval}.json` and `gate-capsule/{verification,approval,seal}.json` | Signed real call, three durable joins, zero findings, prior amendment chain, exact evidence hashes, approved capsule | Structured JSON packages |

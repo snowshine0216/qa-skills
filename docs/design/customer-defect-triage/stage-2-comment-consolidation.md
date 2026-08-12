@@ -415,12 +415,15 @@ git commit -m "feat(customer-defects): complete comment consolidation gate"
 - [ ] **Step 5: Run Stage 2 evaluation on the committed candidate**
 
 ```bash
-npx vitest run skills/customer-defect-triage/scripts/test/author-kind.test.mjs skills/customer-defect-triage/scripts/test/comment-author-facts.test.mjs skills/customer-defect-triage/scripts/test/observation-spawn.test.mjs skills/customer-defect-triage/scripts/test/observation-schema.test.mjs skills/customer-defect-triage/scripts/test/observation-resume.test.mjs skills/customer-defect-triage/scripts/test/triage-reducer.test.mjs skills/customer-defect-triage/scripts/test/consolidate.test.mjs
-bash skills/customer-defect-triage/scripts/run.sh evaluate-triage --fixtures skills/customer-defect-triage/scripts/test/fixtures/golden-adjudications.json --output-dir "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage/gates/stage-2/automated/A4"
-bash skills/customer-defect-triage/scripts/run.sh verify-spawn-resume --fixtures skills/customer-defect-triage/scripts/test/fixtures/spawn-resume-attempts.json --output-dir "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage/gates/stage-2/automated/A5"
-bash skills/customer-defect-triage/scripts/run.sh render-triage-review --evaluation "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage/gates/stage-2/automated/A4/evaluation.json" --output-dir "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage/gates/stage-2/eyeball/E1"
-bash skills/customer-defect-triage/scripts/run.sh verify-real-spawn-resume --evidence-dir "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage/gates/stage-2/real/E2" --expected-commit "$(git rev-parse HEAD)" --output "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage/gates/stage-2/real/E2/verification.json"
+ATTEMPT_ROOT="/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage/gates/stage-2/attempts/v2"
+npx vitest run skills/customer-defect-triage/scripts/test/stage-promotion-seal.test.mjs skills/customer-defect-triage/scripts/test/stageTrust/trust.test.mjs skills/customer-defect-triage/scripts/test/stageTrust/gateCapsule.test.mjs --reporter=json --outputFile="$ATTEMPT_ROOT/automated/A1/vitest.json"
+bash skills/customer-defect-triage/scripts/run.sh evaluate-triage --fixtures skills/customer-defect-triage/scripts/test/fixtures/golden-adjudications.json --output-dir "$ATTEMPT_ROOT/automated/A4"
+bash skills/customer-defect-triage/scripts/run.sh verify-spawn-resume --fixtures skills/customer-defect-triage/scripts/test/fixtures/spawn-resume-attempts.json --output-dir "$ATTEMPT_ROOT/automated/A5"
+bash skills/customer-defect-triage/scripts/run.sh render-triage-review --evaluation "$ATTEMPT_ROOT/automated/A4/evaluation.json" --comment-facts "$ATTEMPT_ROOT/automated/A2/comment-author-facts.json" --output-dir "$ATTEMPT_ROOT/eyeball/E1"
+bash skills/customer-defect-triage/scripts/run.sh verify-real-spawn-resume --evidence-dir "$ATTEMPT_ROOT/real/E2" --expected-commit "$(git rev-parse HEAD)" --output "$ATTEMPT_ROOT/real/E2/verification.json"
 ```
+
+The sealed first attempt remains immutable. Every remediation artifact is append-only beneath `attempts/v2/`; real E2 is accepted only from `attempts/v2/real/E2/`, never from fixture A5. The replacement authority package is the separately reviewed six-file `trust-amendments/v2/` package. Its baseline binds the exact `trust-amendment/seal.json` digest and its successor map binds every changed protected repository blob.
 
 Expected: zero test failures, `goldenMatchRate: 1`, zero lost human observations, fixture regression `completeAttemptEvidence: true`, and real `verification.json` with `completeRealArtifactCount === 8`, `exactCommitMatch === true`, `crossStreamMismatchCount === 0`, and `residualFindingCount === 0`.
 

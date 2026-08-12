@@ -6,8 +6,8 @@ import policy from '../../../config/comment-author-policy.json' with { type: 'js
 const root = '/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage'
 const options = { sourceManifest: `${root}/gates/stage-1/eyeball/E1/reconciliation.json`,
   sourceRecords: `${root}/gates/stage-1/eyeball/E1/source-records`,
-  acceptanceOutput: `${root}/gates/stage-2/automated/A2/comment-author-facts.json`,
-  inventoryOutput: `${root}/gates/stage-2/automated/A2/full-comment-inventory.json` }
+  acceptanceOutput: `${root}/gates/stage-2/attempts/v2/automated/A2/comment-author-facts.json`,
+  inventoryOutput: `${root}/gates/stage-2/attempts/v2/automated/A2/full-comment-inventory.json` }
 const capturePublisher = (writes, failure = null) => async (payload) => {
   if (failure) throw new Error(failure)
   writes.push(...payload.documents.map(([name, bytes]) => [name, JSON.parse(bytes)]))

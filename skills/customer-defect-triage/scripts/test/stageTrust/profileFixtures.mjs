@@ -16,7 +16,7 @@ const outerIdentity = (commit, tree, manifest) => ({ sourceKind: "real_outer_orc
 const REAL_ARTIFACT_IDS = ["manifest", "receipt", "result", "resume", "trace", "cost", "journal", "sanitization"];
 export const root = "/qa";
 export const gates = `${root}/output/customer-defect-triage/gates`;
-export const realDirectory = `${gates}/stage-2/real/E2`;
+export const realDirectory = `${gates}/stage-2/attempts/v2/real/E2`;
 export const source = canonicalJson({ records: [{ issueKey: "BCDA-10700", commentCount: 16, changelogCount: 45, assigneeAccountId: "account-1",
   assigneeDisplayName: null, updated: "2026-08-10T00:00:00.000Z", sourceRevision: "2026-08-10T00:00:00.000Z",
   sanitizedObservationEvidenceSha256: observationFacts.manifest.sanitizedInputHash }] });
@@ -166,7 +166,7 @@ export async function producerShapedE2(commit, tree, directory, source) {
   const bundle = createObservationBundle({ ...facts.manifest, codeRevision: commit });
   const resultPath = `${directory}/validated-result.json`;
   const manifest = { ...facts.manifest, status: "awaiting_outer_orchestrator", codeRevision: commit,
-    sanitizedInputRef: `${directory.replace("/stage-2/real/E2", "/stage-1")}/eyeball/E1/reconciliation.json#sha256=${sha256(source)}`,
+    sanitizedInputRef: `${directory.replace("/stage-2/attempts/v2/real/E2", "/stage-1")}/eyeball/E1/reconciliation.json#sha256=${sha256(source)}`,
     versionBundleId: bundle.versionBundleId, resultPath };
   const resultDocument = { ...facts.result, manifestHash: sha256(canonicalJson(manifest)), versionBundleId: bundle.versionBundleId, resultPath };
   const receipt = { ...facts.receipt, manifestHash: sha256(canonicalJson(manifest)), resultHash: sha256(canonicalJson(resultDocument)), resultPath };

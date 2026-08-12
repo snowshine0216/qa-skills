@@ -189,8 +189,8 @@ it("rejects a coherently replaced Stage 5 entry seal without the production appr
 });
 it("predeclares exact Stage 2 and Stage 3 paths and closed validation profiles", () =>
   expect([STAGE_2_CONTRACT.evidence.A2, STAGE_2_CONTRACT.evidence.E2, STAGE_3_CONTRACT.evidence.A5]).toEqual([
-    { paths: ["automated/A2/vitest.json", "automated/A2/comment-author-facts.json", "automated/A2/full-comment-inventory.json", "automated/A2/sanitized-observation-evidence.json"],
+    { paths: ["attempts/v2/automated/A2/vitest.json", "attempts/v2/automated/A2/comment-author-facts.json", "attempts/v2/automated/A2/full-comment-inventory.json", "attempts/v2/automated/A2/sanitized-observation-evidence.json"],
       profile: "stage2-a2-tests-and-body-free-facts" },
-    { paths: ["real/E2/verification.json", "real/E2/approval.json"], profile: "real-outer-orchestrator-v2" },
+    { paths: ["attempts/v2/real/E2/verification.json", "attempts/v2/real/E2/approval.json"], profile: "real-outer-orchestrator-v2" },
     { paths: ["automated/A5/result.json"], profile: "stage3-replay" },
   ]));

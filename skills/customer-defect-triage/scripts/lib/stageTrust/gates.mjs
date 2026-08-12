@@ -9,7 +9,7 @@ export { validateEvidenceProfiles } from "./rollout.mjs";
 const equal = (left, right) => canonicalJson(left) === canonicalJson(right);
 const sum = (bytes, deps) => (deps.hashText ?? digest)(bytes);
 const pathAt = (root, stage, path) => `${gateRoot(root)}/stage-${stage}/${path}`;
-const realPath = (path, root) => ["real/E2/verification.json", "real/E2/approval.json"].includes(path?.replace(`${gateRoot(root)}/stage-2/`, ""));
+const realPath = (path, root) => ["attempts/v2/real/E2/verification.json", "attempts/v2/real/E2/approval.json"].includes(path?.replace(`${gateRoot(root)}/stage-2/`, ""));
 const keys = (value, expected) => value && typeof value === "object" && !Array.isArray(value) && equal(Object.keys(value).sort(), [...expected].sort());
 const parse = (bytes, code) => {
   try {

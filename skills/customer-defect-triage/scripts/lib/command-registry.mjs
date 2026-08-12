@@ -158,6 +158,7 @@ const TRUST_COMMANDS = new Set(['require-gate', 'capture-stage-promotion', 'veri
 const STAGE2_COMMANDS = Object.freeze([
   'consolidate', 'evaluate-triage', 'verify-spawn-resume', 'prepare-real-observation-capture',
   'resume-real-observation-capture', 'verify-real-spawn-resume', 'review-real-spawn-resume',
+  'render-triage-review',
 ])
 
 const unprotectedHandlers = (handlers) => Object.fromEntries(Object.entries(handlers)
