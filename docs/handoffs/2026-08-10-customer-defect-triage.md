@@ -16,23 +16,23 @@ The user approved [Parallel-Lane Acceleration](../superpowers/plans/2026-08-12-c
 
 ## Stage status
 
-### Stage 2 v4 recovery — 2026-08-13
+### Stage 2 v5 recovery — 2026-08-13
 
 - Candidate `64052a3971487b9972be229de297e5884a97c51a` passed both exact-OID reviews and the full repository gate: 1,687 Vitest files / 19,942 tests passed, isolation passed, Bats passed 153 tests, and cleanup passed 13/13.
 - Canonical `trust-amendments/v3/` is captured, approved by `xuyin`, sealed, and locked. Seal SHA-256: `573614f4e441904a7aac69b3fcf6b8bf9661b6e80294a356bd5da0b97b7ce05c`.
 - Fresh v3 A1-A5/E1 artifacts profile-validate. A2 contains 33 issues / 216 comments, A4 has `goldenMatchRate: 1` and zero lost human observations, and A5 is green with zero binding/stream/zero-count findings.
 - The v3 real-E2 manifest is immutable partial evidence. A fresh authenticated call completed as `019ff779-8f98-7dc3-9a4d-6b528bc564d6` with 20,551 input and 346 output tokens, but no dispatch/result package was published because the root-owned verifier is hard-coded to v2 schemas and cannot accept the v3 schemas required by the application.
-- Task 5 in the closure-remediation plan is approved under the user's blanket authority: implement an append-only v4 successor, preserve all v3 bytes, upgrade and re-pin the exact external verifier, recapture evidence, and perform a new real fetch. Stage closure remains reserved for the user.
-- The reviewed v4 implementation is code-only until the next authority boundary: it activates `trust-amendments/v4/` and `attempts/v4/`, preserves v1-v3 history including partial v3 E2 bytes, and pins verifier source SHA-256 `72ce073bdcf37e79af21729658d4bbfb4384e216b37c06c201301f5c1f9ad18f`. It accepts only internally coherent v2, v3, or v4 E2 packages and rejects mixed packages. It does not install the verifier or write canonical evidence.
+- Task 6 in the closure-remediation plan is approved under the user's blanket authority: implement an append-only v5 successor, preserve all v1-v4 bytes, upgrade and re-pin the exact external verifier, recapture evidence, and perform a new real fetch. Stage closure remains reserved for the user.
+- The reviewed v5 implementation is code-only until the next authority boundary: it activates `trust-amendments/v5/` and `attempts/v5/`, preserves v1-v4 history, and treats v4 as immutable partial E2 evidence. Its pinned verifier source SHA-256 is `eb1c4ef1a482b9e03f7f740314c9f3d5fddd4e0e021ce06dda25b2503409d3f7`; it accepts only internally coherent v2–v5 E2 packages and rejects mixed packages. It does not install the verifier or write canonical evidence.
 - The only production root remains `/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage`; `/Users/xuyin/.qa-skills/output/customer-defect-triage` remains absent. The structured layout source of truth is `docs/design/customer-defect-triage/structured-layout.md`.
 
-### Stage 2 sealed v3 predecessor — 2026-08-13
+### Stage 2 sealed v4 predecessor — 2026-08-13
 
-- `trust-amendments/v2/`, `trust-amendments/v3/`, `attempts/v2/`, and `attempts/v3/` are immutable superseded evidence. Do not edit their bytes or use their paths for fresh captures.
-- The active authority and evidence paths are `gates/stage-2/trust-amendments/v4/` and `gates/stage-2/attempts/v4/{automated,eyeball,real}/` below the canonical `/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage` root.
-- V4 requires a complete no-rename first-parent range, exact baseline/successor blob maps (including absent leaves), a chained v3 seal digest, exact locked six-file permissions, `xuyin` approval, and matched v4 real-E2/capsule schemas. Mixed v1/v2/v3/v4 variants fail closed.
+- `trust-amendments/v2/` through `trust-amendments/v4/` and `attempts/v2/` through `attempts/v4/` are immutable superseded evidence. V4 is partial E2 evidence; do not edit those bytes or use their paths for fresh captures.
+- The active authority and evidence paths are `gates/stage-2/trust-amendments/v5/` and `gates/stage-2/attempts/v5/{automated,eyeball,real}/` below the canonical `/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage` root.
+- V5 requires a complete no-rename first-parent range, exact baseline/successor blob maps (including absent leaves), a chained v4 seal digest, exact locked six-file permissions, `xuyin` approval, and matched v5 real-E2/capsule schemas. Mixed v1–v5 variants fail closed.
 - The authentic A3 report contained duplicate parameterized confidence titles. Its two cases now have unique reporter-visible titles: `confidence above maximum` and `confidence below minimum`; duplicate `fullName` validation remains strict.
-- No v4 authority package, evidence, approval, seal, capsule, merge, or Stage 2 closure has been captured by this implementation task.
+- No v5 authority package, evidence, approval, seal, capsule, merge, or Stage 2 closure has been captured by this implementation task.
 
 - Plan: `docs/superpowers/plans/2026-08-09-customer-defect-triage-implementation.md`.
 - Just closed: **Stage 1 — Revised five-project source fidelity** ([PR #688](https://github.com/xuyin_mstr/qa-skills/pull/688), squashed into `codex/customer-defect-triage` as `031023039a9c321b83117abe76f615861ca794cd`).
@@ -104,8 +104,8 @@ Exact-OID reviews of `801fe986` rejected two remaining trust gaps: the inventory
 
 ## Stage 2 closure successor — 2026-08-12
 
-- The original `trust-amendment/`, v2 successor, and their first E2 attempt are immutable historical evidence. The active successor authority is append-only at `gates/stage-2/trust-amendments/v4/`, while earlier amendment packages remain sealed historical records.
-- The active evidence contract uses `gates/stage-2/attempts/v4/{automated,eyeball,real}/`; fresh public A4, A5, E1, and real E2 commands must write only there. Fixture A5 output remains incapable of qualifying as real E2.
+- The original `trust-amendment/` and v2–v4 successors are immutable historical evidence. V4 remains partial E2 evidence. The active successor authority is append-only at `gates/stage-2/trust-amendments/v5/`.
+- The active evidence contract uses `gates/stage-2/attempts/v5/{automated,eyeball,real}/`; fresh public A4, A5, E1, and real E2 commands must write only there. Fixture A5 output remains incapable of qualifying as real E2.
 
 - Explicit successor approval was captured as `approvedBy: xuyin`; canonical `require-entry --stage 2` passes against sealed successor `4c1182fbbccf969bf630468f4657c44c60dfd018`.
 - Exact reviewed amendment successor `18131d4dbf296f4785b4b59f98ff22e742027bfc` is a direct child of fixed baseline `46bb577e82d8f4449ea46fdb618d4fceb7496450`. Its exact maps contain 61 changed paths, 117 protected paths, and 85 baseline paths; the executing production import closure contains 80 protected roots.

@@ -3,26 +3,26 @@ import { canonicalJson } from "../../lib/canonical-json.mjs";
 import { sha256 } from "../../lib/sha256.mjs";
 import { validFinalV2Package } from "../../lib/realEvidence/v2/staged.mjs";
 import { rate } from "../realEvidence/v2/fixture.mjs";
-import { allowedSigners, artifact, identityAllowedSigners, packageFiles, publishFiles, rebuildUnsigned, refreshPackage, request, run, v4Request, versionedRequest } from "./fixture.mjs";
+import { allowedSigners, artifact, identityAllowedSigners, packageFiles, publishFiles, rebuildUnsigned, refreshPackage, request, run, v5Request, versionedRequest } from "./fixture.mjs";
 
-const exactVersions = ["v2", "v3", "v4"];
-const fresh = (version) => version === "v4" ? v4Request() : request(version);
+const exactVersions = ["v2", "v3", "v4", "v5"];
+const fresh = (version) => version === "v5" ? v5Request() : request(version);
 const rejectExecution = (result) => { expect(result.error).toBeUndefined(); expect(result.signal).toBeNull(); expect(result.status).not.toBe(0); expect(result.stdout).toBe(""); };
 const reject = (value) => rejectExecution(run(value));
 const updateArtifact = (value, name, mutate) => { const document = JSON.parse(value.payload.artifacts[name].bytes); mutate(document); value.payload.artifacts[name] = artifact(document); };
 const mutateActual = (files, mutate) => { for (const name of ["dispatch-receipt.json", "validated-result.json", "trace-join.json", "cost-join.json", "journal-join.json"]) mutate(name.endsWith("join.json") ? files[name].record : files[name]); };
 
-it.each([["v2", () => request("v2")], ["v3", () => request("v3")], ["v4", v4Request]])("approves an exact coherent %s E2 package", (_version, packageRequest) => {
+it.each([["v2", () => request("v2")], ["v3", () => request("v3")], ["v4", () => request("v4")], ["v5", v5Request]])("approves an exact coherent %s E2 package", (_version, packageRequest) => {
   expect(run(packageRequest()).status).toBe(0);
 });
-it("builds a coherent v4 authority, paths, and declaration package", () => {
-  expect(validFinalV2Package({ files: packageFiles(v4Request()), rate })).toBe(true);
+it("builds a coherent v5 authority, paths, and declaration package", () => {
+  expect(validFinalV2Package({ files: packageFiles(v5Request()), rate })).toBe(true);
 });
 it("accepts the coherent legacy-v1-authority v2 package recognized by JS", () => {
   const input = request("v2", true); expect(validFinalV2Package({ files: packageFiles(input), rate })).toBe(true); expect(run(input).status).toBe(0);
 });
-it("rejects a freshly signed v4 package whose authority amendment remains v3", () => {
-  const input = versionedRequest("v4", (files) => { files["manifest.json"].authority.amendment.version = "stage-2-trust-amendment/v3"; files["manifest.json"].authority.amendment.seal.path = "gates/stage-2/trust-amendments/v3/seal.json"; files["manifest.json"].authority.a2PromptArtifact.path = "gates/stage-2/attempts/v3/automated/A2/sanitized-observation-evidence.json"; });
+it("rejects a freshly signed v5 package whose authority amendment remains v4", () => {
+  const input = versionedRequest("v5", (files) => { files["manifest.json"].authority.amendment.version = "stage-2-trust-amendment/v4"; files["manifest.json"].authority.amendment.seal.path = "gates/stage-2/trust-amendments/v4/seal.json"; files["manifest.json"].authority.a2PromptArtifact.path = "gates/stage-2/attempts/v4/automated/A2/sanitized-observation-evidence.json"; });
   const files = packageFiles(input), manifestHash = sha256(canonicalJson(files["manifest.json"]));
   expect(files["dispatch-receipt.json"].manifestHash).toBe(manifestHash);
   expect(files["validated-result.json"].manifestHash).toBe(manifestHash);

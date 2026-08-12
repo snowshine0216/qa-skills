@@ -72,3 +72,4 @@ const loadSuccessorAuthority = async ({ fs, paths, currentHead, transitionDeps, 
 
 export const loadStage2V3Authority = (input, overrides = {}) => loadSuccessorAuthority({ ...input, version: "v3", predecessor: "amendmentV2", predecessorLoader: loadStage2V2Authority }, overrides);
 export const loadStage2V4Authority = (input, overrides = {}) => loadSuccessorAuthority({ ...input, version: "v4", predecessor: "amendmentV3", predecessorLoader: (value) => loadStage2V3Authority(value, { active: false }) }, overrides);
+export const loadStage2V5Authority = (input, overrides = {}) => loadSuccessorAuthority({ ...input, version: "v5", predecessor: "amendmentV4", predecessorLoader: (value) => loadStage2V4Authority(value, { active: false }) }, overrides);

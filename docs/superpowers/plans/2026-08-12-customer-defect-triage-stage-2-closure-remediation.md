@@ -4,7 +4,7 @@
 
 Stage 2 real E2 completed at candidate `117b13667a04d65ee06c3a62071716fd9c5bcca8`, but the production capsule writer rejected the evidence with `EVIDENCE_PROFILE_INVALID`. The sealed A1 profile in `skills/customer-defect-triage/scripts/lib/stageTrust/registry.mjs` requires the retired `stage-promotion.test.mjs`, while `vitest.config.js` intentionally excludes that legacy-root test. `profiles.mjs` also equates Vitest 4's logical suite counters with the number of file reports, rejecting genuine A1/A2/A3 JSON. Finally, `stage2-runtime.mjs` exposes `evaluate-triage` and `verify-spawn-resume` as unavailable and does not expose `render-triage-review`, so the documented A4/A5/E1 capture commands cannot run.
 
-The existing amendment and real-E2 evidence are immutable. Remediation must be append-only and must never create customer-defect-triage output under `/Users/xuyin/.qa-skills`. In the commands below, `ROOT=/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage` and `ATTEMPT_ROOT=$ROOT/gates/stage-2/attempts/v2`.
+The existing amendment and real-E2 evidence are immutable. Remediation must be append-only and must never create customer-defect-triage output under `/Users/xuyin/.qa-skills`. V4 is immutable partial real-E2 evidence; fresh recovery uses v5 only. In the commands below, `ROOT=/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage` and `ATTEMPT_ROOT=$ROOT/gates/stage-2/attempts/v5`.
 
 ## Decisions likely to change
 
@@ -15,8 +15,8 @@ The existing amendment and real-E2 evidence are immutable. Remediation must be a
 | A1 active suite | Remove the retired literal-home-root test from the active A1 exact file set; retain relocated StageTrust promotion/transition/capsule coverage | Recreate or alias the forbidden legacy root | High; legacy-root restoration violates the canonical storage boundary |
 | Vitest 4 validation | Validate exact test-file names, all file statuses, zero failed/pending/todo tests, and assertion totals without equating logical-suite counters to file count | Rewrite reporter counters | Medium; rewritten evidence is not authentic raw Vitest output |
 | A4/A5/E1 capture | Implement the documented public commands using existing pure modules and protected publication | Keep controller-only artifact generation | Medium; controller-only artifacts cannot prove the public interface works |
-| External authority versioning | Add one append-only v4 successor whose pinned verifier accepts exact v2, v3, and v4 real-E2 package schemas, then make v4 the active attempt while preserving v3 | Normalize newer evidence into v2 before external verification or replace sealed v3 bytes | High; normalization would make the external verifier approve bytes other than the capsule inputs, while replacement would destroy audit history |
-| Verifier installation | Bind the reviewed verifier source hash in the v4 successor, then replace the root-owned installed verifier only after exact-OID review | Leave the v2-only verifier installed and bypass external authority | High; the bypass removes the independent authority boundary required by the Stage 2 contract |
+| External authority versioning | Add one append-only v5 successor whose pinned verifier accepts exact v2–v5 real-E2 package schemas, then make v5 the active attempt while preserving v4 partial evidence | Normalize newer evidence into v2 before external verification or replace sealed v4 bytes | High; normalization would make the external verifier approve bytes other than the capsule inputs, while replacement would destroy audit history |
+| Verifier installation | Bind the reviewed verifier source hash in the v5 successor, then replace the root-owned installed verifier only after exact-OID review | Leave the v4-era verifier installed and bypass external authority | High; the bypass removes the independent authority boundary required by the Stage 2 contract |
 
 ## Assumptions & open questions
 
@@ -99,6 +99,23 @@ mismatch.
    call after the v4 seal, publish and approve the exact v4 E2 package, then
    write and require the final capsule. Stop before `stage-done` or merge.
 
+### Task 6 — Append-only v5 recovery after partial v4 evidence
+
+V4 is immutable partial evidence and cannot be repaired in place. Its active
+contract and sealed amendment remain valid historical inputs, but no v4 E2
+dispatch/result/capsule is closure authority.
+
+1. Seal `gates/stage-2/trust-amendments/v5/` from the reviewed v4 successor,
+   chaining the v4 seal and binding the complete changed/protected map,
+   including `scripts/cli.mjs` and its narrow runtime regression.
+2. Activate only `gates/stage-2/attempts/v5/{automated,eyeball,real}/` for
+   public capture, durable records, E2 verification, and the final capsule.
+3. Re-pin the verifier that accepts internally coherent v2–v5 packages and
+   rejects every mixed version; install it only after its exact source hash is
+   independently reviewed.
+4. Recapture A1–A5/E1, perform a fresh authenticated v5 E2 call, and stop for
+   E2 then final-capsule review. Do not run `stage-done` or merge.
+
 ## Verification
 
 ### Automated checks (blocking)
@@ -111,11 +128,11 @@ mismatch.
 | A4 | Golden adjudication public command | `bash skills/customer-defect-triage/scripts/run.sh evaluate-triage --fixtures skills/customer-defect-triage/scripts/test/fixtures/golden-adjudications.json --output-dir "$ATTEMPT_ROOT/automated/A4"` | Exit 0; match rate 1; six matches; zero lost human observations |
 | A5 | Attempt evidence public command | `bash skills/customer-defect-triage/scripts/run.sh verify-spawn-resume --fixtures skills/customer-defect-triage/scripts/test/fixtures/spawn-resume-attempts.json --output-dir "$ATTEMPT_ROOT/automated/A5"` | Exit 0; complete evidence; zero missing bindings, invented zeros, or cross-stream mismatches |
 | A6 | Full repository regression | `npm test` | Exit 0 with zero failures |
-| A7 | Final authority | `node skills/customer-defect-triage/scripts/stage-trust.mjs require-gate --stage 2` | Exit 0 against the fresh versioned real-E2 attempt and v2 amendment |
+| A7 | Final authority | `node skills/customer-defect-triage/scripts/stage-trust.mjs require-gate --stage 2` | Exit 0 against the fresh v5 real-E2 attempt and v5 amendment |
 
 ### Eyeball checks (human, evidence pre-captured)
 
 | # | What to look at | How to get there | What "good" looks like | Evidence artifact |
 |---|---|---|---|---|
 | E1 | Chronology and provenance | Open the two files under `$ATTEMPT_ROOT/eyeball/E1/` | Exact candidate commit/tree; six golden issues; human evidence preserved; body-free provenance | `chronological-evidence.md`, `comment-author-provenance.md` |
-| E2 | Real dispatch and final capsule | Inspect `attempts/v2/real/E2/{verification,approval}.json` and `gate-capsule/{verification,approval,seal}.json` | Signed real call, three durable joins, zero findings, prior amendment chain, exact evidence hashes, approved capsule | Structured JSON packages |
+| E2 | Real dispatch and final capsule | Inspect `attempts/v5/real/E2/{verification,approval}.json` and `gate-capsule/{verification,approval,seal}.json` | Signed real call, three durable joins, zero findings, v4 amendment chain, exact evidence hashes, approved capsule | Structured JSON packages |

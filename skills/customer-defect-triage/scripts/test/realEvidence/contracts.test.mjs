@@ -47,7 +47,7 @@ describe('real E2 CLI routing', () => {
     const head = spawnSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8', timeout: SMALL_BINARY_TIMEOUT_MS }).stdout.trim()
     const prepare = spawnSync('bash', [script, 'prepare-real-observation-capture', '--source-manifest', `${canonical}/gates/stage-1/eyeball/E1/reconciliation.json`,
       '--exact-commit', head, '--output-dir', `${canonical}/gates/stage-2/attempts/v2/real/E2`], { cwd: root, encoding: 'utf8', timeout: BASH_TIMEOUT_MS })
-    expect(prepare.status).toBe(3); expect(prepare.stderr).toContain('AMENDMENT_V4_INVALID')
+    expect(prepare.status).toBe(3); expect(prepare.stderr).toContain('AMENDMENT_V5_INVALID')
     const malformed = spawnSync('bash', [script, 'prepare-real-observation-capture', '--source-manifest'], { cwd: root, encoding: 'utf8', timeout: BASH_TIMEOUT_MS })
     expect(malformed.status).toBe(1); expect(malformed.stderr).toContain('REAL_E2_USAGE')
   })

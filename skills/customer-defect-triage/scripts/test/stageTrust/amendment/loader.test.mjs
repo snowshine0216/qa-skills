@@ -1,13 +1,13 @@
 import { expect, it } from "vitest";
 import { sha256 } from "../../../lib/sha256.mjs";
 import { canonicalJson } from "../../../lib/canonical-json.mjs";
-import { enrichStage2V2Authority, loadStage2V2Authority, loadStage2V3Authority, loadStage2V4Authority } from "../../../lib/stageTrust/amendment/loader.mjs";
-import { STAGE_2_CONTRACT_V1, STAGE_2_CONTRACT_V2, STAGE_2_CONTRACT_V3, text } from "../../../lib/stageTrust/contract.mjs";
+import { enrichStage2V2Authority, loadStage2V2Authority, loadStage2V3Authority, loadStage2V4Authority, loadStage2V5Authority } from "../../../lib/stageTrust/amendment/loader.mjs";
+import { STAGE_2_CONTRACT_V1, STAGE_2_CONTRACT_V2, STAGE_2_CONTRACT_V3, STAGE_2_CONTRACT_V4, STAGE_2_CONTRACT_V5, text } from "../../../lib/stageTrust/contract.mjs";
 import { validateAmendment } from "../../../lib/stageTrust/amendment/topology.mjs";
 const blob = (char) => Object.freeze({ oid: char.repeat(40), mode: "100644", type: "blob" });
 const v2Package = ({ path = "x.mjs", baselineBlob = blob("a"), successorBlob = baselineBlob,
   baselineCommit = "b".repeat(40), successorCommit = "d".repeat(40), priorSealSha256 = "f".repeat(64), version = "v2" } = {}) => {
-  const stage2Contract = version === "v3" ? STAGE_2_CONTRACT_V3 : STAGE_2_CONTRACT_V2;
+  const stage2Contract = ({ v3: STAGE_2_CONTRACT_V3, v4: STAGE_2_CONTRACT_V4, v5: STAGE_2_CONTRACT_V5 })[version] ?? STAGE_2_CONTRACT_V2;
   const baseline = { schemaVersion: `customer-defect-triage/stage-trust-amendment-baseline/${version}`, commit: baselineCommit, tree: "c".repeat(40),
     priorAmendmentSealSha256: priorSealSha256, protectedBlobs: { [path]: baselineBlob } };
   const successor = { schemaVersion: `customer-defect-triage/stage-trust-amendment-successor/${version}`, parent: baselineCommit, commit: successorCommit,
@@ -186,15 +186,15 @@ it("uses repository-map validation only for the active v3 authority", async () =
   })).rejects.toThrow("WORKTREE_BLOB_MISMATCH");
 });
 
-it("validates v3 before reporting a missing v4 package", async () => {
-  const fixture = composedFixture(), paths = { ...fixture.paths, amendmentV3: "/canonical/v3", amendmentV4: "/canonical/v4" }, calls = [];
+it("validates v4 before reporting a missing v5 package", async () => {
+  const fixture = composedFixture(), paths = { ...fixture.paths, amendmentV3: "/canonical/v3", amendmentV4: "/canonical/v4", amendmentV5: "/canonical/v5" }, calls = [];
   const fs = { ...fixture.fs, listFiles: async () => {
-    calls.push("v4");
-    throw new Error("AMENDMENT_V4_INVALID");
-  }, readBound: async (_root, path) => path === `${paths.amendmentV3}/seal.json` ? "v3-seal" : fixture.fs.readBound(_root, path) };
-  const prior = { authority: { amendment: { version: "stage-2-trust-amendment/v3", successorCommit: "d".repeat(40), successorTree: "e".repeat(40) } } };
-  await expect(loadStage2V4Authority({ fs, paths, currentHead: "7".repeat(40), transitionDeps: {} }, {
-    loadPrior: async () => { calls.push("v3"); return prior; },
-  })).rejects.toThrow("AMENDMENT_V4_INVALID");
-  expect(calls).toEqual(["v3", "v4"]);
+    calls.push("v5");
+    throw new Error("AMENDMENT_V5_INVALID");
+  }, readBound: async (_root, path) => path === `${paths.amendmentV4}/seal.json` ? "v4-seal" : fixture.fs.readBound(_root, path) };
+  const prior = { authority: { amendment: { version: "stage-2-trust-amendment/v4", successorCommit: "d".repeat(40), successorTree: "e".repeat(40) } } };
+  await expect(loadStage2V5Authority({ fs, paths, currentHead: "7".repeat(40), transitionDeps: {} }, {
+    loadPrior: async () => { calls.push("v4"); return prior; },
+  })).rejects.toThrow("AMENDMENT_V5_INVALID");
+  expect(calls).toEqual(["v4", "v5"]);
 });

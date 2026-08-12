@@ -18,7 +18,7 @@ const matchingSeal = (authority, version) => authority?.amendment?.version === `
   && authority.amendment.seal?.path === `gates/stage-2/trust-amendments/${version}/seal.json`
   && /^[a-f0-9]{64}$/.test(authority.amendment.seal?.sha256);
 export const validateAmendmentE2 = async ({ root, evidencePath, approval, candidateCommit, candidateTree, amendmentSealSha256, evidence }, deps) => {
-  const version = "v4", directory = e2(root, version), expected = REAL_ARTIFACT_NAMES;
+  const version = "v5", directory = e2(root, version), expected = REAL_ARTIFACT_NAMES;
   if (evidencePath !== `${directory}/verification.json` || approval !== `${directory}/approval.json`) throw new Error("GATE_WRITE_INVALID");
   const bytes = Object.fromEntries(await Promise.all(expected.map(async (name) => [name, await deps.readBound(root, `${directory}/${name}`)])));
   const files = Object.fromEntries(Object.entries(bytes).map(([name, value]) => [name, parse(value)]));

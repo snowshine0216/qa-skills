@@ -13,7 +13,7 @@ from pathlib import Path
 FILES = ("manifest.json", "dispatch-receipt.json", "validated-result.json", "resume-receipt.json", "trace-join.json", "cost-join.json", "journal-join.json", "sanitization-result.json", "verification.json", "approval.json")
 HASH = re.compile(r"^[a-f0-9]{64}$")
 OID = re.compile(r"^[a-f0-9]{40}$")
-REAL_E2_SCHEMA = re.compile(r"^customer-defect-triage/real-e2-[a-z-]+/(v[234])$")
+REAL_E2_SCHEMA = re.compile(r"^customer-defect-triage/real-e2-[a-z-]+/(v[2345])$")
 PRODUCTION_PATH = "/usr/local/libexec/customer-defect-triage-authority-verifier"
 ALLOWED_SIGNERS_PATH = "/usr/local/etc/customer-defect-triage/outer-dispatch-allowed-signers"
 KEY_ID = "customer-defect-triage-outer-dispatch-v1"

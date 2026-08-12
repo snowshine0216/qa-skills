@@ -12,7 +12,7 @@ export const stageTrustOptions = Object.freeze({
   "capture-amendment": ["--stage", "--baseline-commit", "--successor-commit", "--output-dir"],
   "verify-amendment": ["--stage", "--amendment-dir", "--current-head"],
   "review-amendment": ["--stage", "--amendment-dir", "--approved-by"],
-  ...Object.fromEntries(["v2", "v3", "v4"].flatMap((version) => [[`capture-amendment-${version}`, ["--stage", "--baseline-commit", "--successor-commit", "--output-dir"]], [`verify-amendment-${version}`, ["--stage", "--amendment-dir"]], [`review-amendment-${version}`, ["--stage", "--amendment-dir", "--approved-by"]]])),
+  ...Object.fromEntries(["v2", "v3", "v4", "v5"].flatMap((version) => [[`capture-amendment-${version}`, ["--stage", "--baseline-commit", "--successor-commit", "--output-dir"]], [`verify-amendment-${version}`, ["--stage", "--amendment-dir"]], [`review-amendment-${version}`, ["--stage", "--amendment-dir", "--approved-by"]]])),
   "require-entry": ["--stage", "--predecessor-file", "--entry-seal-dir"],
   "write-gate": ["--stage", "--automated", "--eyeball", "--real-evidence", "--real-approval",
     "--transition-seal", "--approved-by", ...STAGE7_ROLLOUT_OPTION_KEYS],
@@ -49,7 +49,7 @@ export const parseStageTrustArgs = (args) => parseClosedOptions(args, stageTrust
     root,
     transition: gatePath(root, 2, "trust-transition"),
     amendment: gatePath(root, 2, "trust-amendment"),
-    amendmentV2: gatePath(root, 2, "trust-amendments/v2"), amendmentV3: gatePath(root, 2, "trust-amendments/v3"), amendmentV4: gatePath(root, 2, "trust-amendments/v4"),
+    amendmentV2: gatePath(root, 2, "trust-amendments/v2"), amendmentV3: gatePath(root, 2, "trust-amendments/v3"), amendmentV4: gatePath(root, 2, "trust-amendments/v4"), amendmentV5: gatePath(root, 2, "trust-amendments/v5"),
     capsule: (stage) => gatePath(root, stage, "gate-capsule"),
     stage5Predecessor: gatePath(root, 5, "preflight/stage-4-predecessor.json"),
     stage5SealDirectory: join(root, "output/customer-defect-triage/gates/promotion-seals/stage-5"),
@@ -58,7 +58,7 @@ export const parseStageTrustArgs = (args) => parseClosedOptions(args, stageTrust
 export const routeStageTrustVerb = (verb, stage) => {
   if (["capture-successor", "verify-successor", "review-successor"].includes(verb)) return "transition";
   if (["capture-amendment", "verify-amendment", "review-amendment"].includes(verb)) return "amendment";
-  if (["v2", "v3", "v4"].some((version) => verb.endsWith(`-${version}`))) return `amendment-${verb.slice(-2)}`;
+  if (["v2", "v3", "v4", "v5"].some((version) => verb.endsWith(`-${version}`))) return `amendment-${verb.slice(-2)}`;
   if (["record-predecessor", "seal-entry"].includes(verb)) return "entry";
   if (verb === "require-entry") return stage === 2 ? "transition-entry" : "entry";
   if (["write-gate", "require-gate"].includes(verb)) return "gate";
