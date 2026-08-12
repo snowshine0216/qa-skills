@@ -38,7 +38,10 @@ const researchInstruction = ({ caseId, family, sourceContract, providerResponseP
 const providerAcquisitionInstruction = ({ outputRoot, caseId, lane, family, sourceContract, providerResponsePath }) => {
   const root = join(laneRoot(outputRoot, caseId, lane), 'provider-artifacts')
   if (designEvidenceExcluded({ lane, laneContract: sourceContract.lane_contract }) && (family === 'confluence_se' || family === 'figma')) return `Write ${providerResponsePath} with payload={not_applicable:true,reason:"The configured policy excludes design evidence."}; do not retrieve current design bytes.`
-  if (family === 'figma' && !sourceContract.figma.source_url) return `Write ${providerResponsePath} with payload={not_applicable:true,reason:"No Figma source is authorized for this case."}; do not retrieve or invent design bytes.`
+  if (family === 'figma' && !sourceContract.figma.source_url) {
+    const reason = sourceContract.figma.not_applicable_reason ?? 'No Figma source is authorized for this case.'
+    return `Write ${providerResponsePath} with payload={not_applicable:true,reason:${JSON.stringify(reason)}}; do not retrieve or invent design bytes.`
+  }
   if (family === 'confluence_se') {
     const path = join(root, 'confluence', 'exported-body.md')
     return `Export the complete rendered body from exactly ${sourceContract.confluence.source_url} to ${path}. Write ${providerResponsePath} with payload.source_url and payload.exported_body={path,sha256,byte_size,complete:true}, where the digest and size describe those exact local bytes.`
@@ -70,7 +73,7 @@ const sourceContractFor = ({ config, caseId, lane, family }) => {
     as_of: capture.as_of ?? null,
     jira: Object.freeze({ root_key: caseId }),
     confluence: Object.freeze({ source_url: design.se_url ?? null }),
-    figma: Object.freeze({ source_url: design.figma_url ?? null, requested_view_ids: design.figma_views ?? [] }),
+    figma: Object.freeze({ source_url: design.figma_url ?? null, requested_view_ids: design.figma_views ?? [], ...(design.figma_not_applicable_reason ? { not_applicable_reason: design.figma_not_applicable_reason } : {}) }),
     research: Object.freeze({
       ...research,
       ...selectedResearch,

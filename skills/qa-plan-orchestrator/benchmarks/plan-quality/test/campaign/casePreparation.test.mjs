@@ -39,6 +39,16 @@ describe('case preparation', () => {
     await expect(preparation.prepare({ campaign, outputRoot: '/tmp/campaign', caseId: 'QAT-9001', request: changed, authorization: { ...authorization, request_digest: captureRequestDigest(changed) } })).rejects.toThrow(/approved|pinned|contract/i)
   })
 
+  it('rejects a Figma N/A reason that differs from the authorized campaign declaration', async () => {
+    const reason = 'No approved Figma design exists for QAT-9001.'
+    const naCampaign = { ...campaign, designSources: { 'QAT-9001': { se_url: request.design_url, figma_url: null, figma_not_applicable_reason: reason } } }
+    const changed = { ...request, figma: { not_applicable: true, reason: 'A different reason.' } }
+    const changedAuthorization = { ...authorization, request_digest: captureRequestDigest(changed) }
+    const preparation = createCasePreparation({ readFile: async () => undefined, writeFile: async () => {}, mkdir: async () => {}, buildPreparation: () => ({ contracts: [{ case_id: 'QAT-9001', lane: 'unified', family: 'figma' }] }), buildManifest: async () => ({ requests: [] }) })
+
+    await expect(preparation.prepare({ campaign: naCampaign, outputRoot: '/tmp/campaign', caseId: 'QAT-9001', request: changed, authorization: changedAuthorization })).rejects.toThrow(/Figma N\/A reason/i)
+  })
+
   it('uses one immutable request to emit every ordered contract for an unrelated configured Jira ticket', async () => {
     const files = new Map()
     const write = async (path, bytes, options = {}) => { if (options.flag === 'wx' && files.has(path)) { const error = new Error('exists'); error.code = 'EEXIST'; throw error } files.set(path, bytes) }

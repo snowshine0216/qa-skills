@@ -1,0 +1,74 @@
+{
+  "coordinates": {
+    "case_id": "BCED-5432",
+    "family": "figma",
+    "lane": "unified"
+  },
+  "family": "figma",
+  "provider": {
+    "case_id": "BCED-5432",
+    "design_evidence": "retrospective",
+    "family": "figma",
+    "lane": "unified",
+    "requested_view_ids": [
+      "application-comments-toggle",
+      "application-enforcement-states",
+      "overview",
+      "required-comment-enforcement",
+      "save-comments-only-dialog",
+      "save-location-comments"
+    ],
+    "source_url": "https://www.figma.com/design/IkFSFORxVRX9yhvK5YUWzC/BCED-5432--Library--Allow-authors-to-enter-Change-Journal-comments-before-saving-changes-for-Dashbor?node-id=0-1&t=FOjAjZkfulqbVDnJ-1",
+    "views": [
+      {
+        "byte_size": 79514,
+        "bytes_sha256": "fd424396d2040d8793df9dabd8e983d16b128d47c43ecf9055434d257a046514",
+        "captured_view": "application-comments-toggle",
+        "path": "skills/qa-plan-orchestrator/benchmarks/plan-quality/campaigns/golden-backtest-v1/frozen-inputs/BCED-5432/unified/source/provider-artifacts/figma/application-comments-toggle.png",
+        "requested_view": "application-comments-toggle",
+        "sha256": "fd424396d2040d8793df9dabd8e983d16b128d47c43ecf9055434d257a046514"
+      },
+      {
+        "byte_size": 74937,
+        "bytes_sha256": "23f1a44cad3946e900041be9b50d8d9a82de87fd44b382cbb132419770f2ee02",
+        "captured_view": "application-enforcement-states",
+        "path": "skills/qa-plan-orchestrator/benchmarks/plan-quality/campaigns/golden-backtest-v1/frozen-inputs/BCED-5432/unified/source/provider-artifacts/figma/application-enforcement-states.png",
+        "requested_view": "application-enforcement-states",
+        "sha256": "23f1a44cad3946e900041be9b50d8d9a82de87fd44b382cbb132419770f2ee02"
+      },
+      {
+        "byte_size": 66253,
+        "bytes_sha256": "908ebe4f6b5443f06ec8c944cedd2cc9381200451b807ab8702526cff7a3d8cd",
+        "captured_view": "overview",
+        "path": "skills/qa-plan-orchestrator/benchmarks/plan-quality/campaigns/golden-backtest-v1/frozen-inputs/BCED-5432/unified/source/provider-artifacts/figma/overview.png",
+        "requested_view": "overview",
+        "sha256": "908ebe4f6b5443f06ec8c944cedd2cc9381200451b807ab8702526cff7a3d8cd"
+      },
+      {
+        "byte_size": 77517,
+        "bytes_sha256": "d414f97db43bc15db90a8c97f3c90453b87b1e1d866a9730439db59a2c5b01dd",
+        "captured_view": "required-comment-enforcement",
+        "path": "skills/qa-plan-orchestrator/benchmarks/plan-quality/campaigns/golden-backtest-v1/frozen-inputs/BCED-5432/unified/source/provider-artifacts/figma/required-comment-enforcement.png",
+        "requested_view": "required-comment-enforcement",
+        "sha256": "d414f97db43bc15db90a8c97f3c90453b87b1e1d866a9730439db59a2c5b01dd"
+      },
+      {
+        "byte_size": 80854,
+        "bytes_sha256": "6e2b8788b50871cde23260a787539758b3f7169c85d3faba9254978dddfd1450",
+        "captured_view": "save-comments-only-dialog",
+        "path": "skills/qa-plan-orchestrator/benchmarks/plan-quality/campaigns/golden-backtest-v1/frozen-inputs/BCED-5432/unified/source/provider-artifacts/figma/save-comments-only-dialog.png",
+        "requested_view": "save-comments-only-dialog",
+        "sha256": "6e2b8788b50871cde23260a787539758b3f7169c85d3faba9254978dddfd1450"
+      },
+      {
+        "byte_size": 64747,
+        "bytes_sha256": "63954199d7da54706bd929850a3f6dc0f0748091fe9286e700dfec84318e1e95",
+        "captured_view": "save-location-comments",
+        "path": "skills/qa-plan-orchestrator/benchmarks/plan-quality/campaigns/golden-backtest-v1/frozen-inputs/BCED-5432/unified/source/provider-artifacts/figma/save-location-comments.png",
+        "requested_view": "save-location-comments",
+        "sha256": "63954199d7da54706bd929850a3f6dc0f0748091fe9286e700dfec84318e1e95"
+      }
+    ]
+  },
+  "schema_version": 1
+}

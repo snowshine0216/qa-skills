@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "kind": "qpo-capture-authorization-receipt-projection",
+  "campaign": "golden-backtest-v1",
+  "case_id": "BCFR-4963",
+  "request_digest": "a566c0fffb302e881f7a98f486f20090c5eff4d7a2e422adf41583f415281a4a",
+  "lanes": ["unified"],
+  "families": [
+    "jira_catalog",
+    "github_eligible_capture",
+    "confluence_se",
+    "figma",
+    "wiki_knowledge",
+    "capability",
+    "knowledge_pack",
+    "deep_research",
+    "supplemental_research",
+    "xf_knowledge",
+    "input_lock"
+  ],
+  "authorized_at": "2026-08-11T22:37:01.000Z",
+  "operator_id": "xuyin",
+  "authority_source": "Codex task reply: RECAPTURE-AUTHORIZATION",
+  "authorization": "RECAPTURE-AUTHORIZATION",
+  "no_replace": true
+}

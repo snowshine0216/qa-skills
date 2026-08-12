@@ -11,6 +11,8 @@ const contained = (root, path) => { const child = relative(resolve(root), resolv
 const canonical = value => Buffer.from(`${JSON.stringify(value, null, 2)}\n`)
 const safeRelative = value => typeof value === 'string' && !isAbsolute(value) && value.split('/').every(part => part && part !== '.' && part !== '..')
 const forbidden = value => /(?:provider-response|raw-provider|answer(?:[_-]?(?:sets?|key))?|golden|defect[_-]?oracle|secret|credential|password|(?:access|api)[_-]?token|cookie|webhook)/i.test(value)
+const inlineCredentials = /\bwith credentials\s+`[^`\r\n]+`\s*\/\s*`[^`\r\n]+`/gi
+const redactPublicationText = value => value.replace(inlineCredentials, 'with credentials supplied out-of-band')
 const forbiddenText = value => /(?:-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----|\bBearer\s+[A-Za-z0-9._~+/=-]{16,}|(?:access|api)[_-]?token\s*[:=]\s*["']?[A-Za-z0-9._~+/=-]{16,}|\b(?:answer(?:[_-]?(?:sets?|key))?|golden[_-]?answer|expected[_-]?scenario)\s*[:=]|https:\/\/hooks\.(?:slack|office)\.com\/)/i.test(value)
 const filesFor = record => record?.status === 'frozen' ? (record.files ?? record.primary ? record.files ?? [record.primary] : []) : []
 const normalPath = ({ stagingRoot, path }) => {
@@ -72,6 +74,7 @@ const projectedDigest = ({ files, hashBytes, stagingRoot, caseId, lane, file }) 
   const path = normalPath({ stagingRoot, path: file.path })
   return hashBytes(projectedFile({ files, stagingRoot, caseId, lane, path }))
 }
+const figmaNotApplicableReason = ({ campaign, caseId }) => campaign.designSources?.[caseId]?.figma_not_applicable_reason ?? null
 const rewriteFamily = ({ files, hashBytes, stagingRoot, root, caseId, lane, record }) => {
   if (record?.status !== 'frozen') return structuredClone(record)
   const { primary: _legacyPrimary, files: _legacyFiles, ...metadata } = structuredClone(record)
@@ -81,10 +84,13 @@ const rewriteFamily = ({ files, hashBytes, stagingRoot, root, caseId, lane, reco
   }) }
 }
 const manifestFiles = record => (record?.files ?? []).filter(file => file?.generator_visible !== false && file?.audit_only !== true)
-const rewriteManifest = ({ files, hashBytes, stagingRoot, root, caseId, lane, manifestPath, bytes }) => {
+const rewriteManifest = ({ campaign, files, hashBytes, stagingRoot, root, caseId, lane, manifestPath, bytes }) => {
   let manifest; try { manifest = JSON.parse(bytes) } catch { fail(`manifest is not JSON: ${manifestPath}`) }
   const sourceRoot = dirname(manifestPath)
-  const families = Object.fromEntries(Object.entries(manifest.families ?? {}).map(([name, record]) => [name, record?.status !== 'frozen' ? record : ({ ...record, files: manifestFiles(record).map(file => {
+  const reason = figmaNotApplicableReason({ campaign, caseId })
+  const families = Object.fromEntries(Object.entries(manifest.families ?? {}).map(([name, record]) => [name, record?.status !== 'frozen'
+    ? (name === 'figma' && record?.status === 'not_applicable' && reason ? { ...record, reason } : record)
+    : ({ ...record, files: manifestFiles(record).map(file => {
     const path = normalPath({ stagingRoot, path: resolve(sourceRoot, file.source_path) }); const projected = projectedFile({ files, stagingRoot, caseId, lane, path })
     return { ...file, source_path: relative(dirname(checkedTarget({ stagingRoot, caseId, lane, path: manifestPath })), checkedTarget({ stagingRoot, caseId, lane, path })), sha256: hashBytes(projected), byte_size: projected.length }
   }) })]))
@@ -113,9 +119,9 @@ const portableValue = ({ value, stagingRoot, root, caseId, lane, key = null }) =
   return `${root}/${checkedTarget({ stagingRoot, caseId, lane, path: value })}`
 }
 const rewriteArtifact = ({ bytes, stagingRoot, root, caseId, lane, path }) => {
-  const text = Buffer.from(bytes).toString('utf8')
+  const text = redactPublicationText(Buffer.from(bytes).toString('utf8'))
   if (forbiddenText(text)) fail(`projection contains credential- or answer-like text: ${path}`)
-  try { return canonical(portableValue({ value: JSON.parse(text), stagingRoot, root, caseId, lane })) } catch (error) { if (String(error?.message ?? error).includes('CAMPAIGN_CORPUS_PUBLICATION')) throw error; return bytes }
+  try { return canonical(portableValue({ value: JSON.parse(text), stagingRoot, root, caseId, lane })) } catch (error) { if (String(error?.message ?? error).includes('CAMPAIGN_CORPUS_PUBLICATION')) throw error; return Buffer.from(text) }
 }
 const receiptSourcePath = path => path.replace(/\.(?:dispatch-receipt|output-attestation)\.json$/, '')
 const rewriteReceipt = ({ bytes, hashBytes, files, path, stagingRoot, root, caseId, lane }) => {
@@ -153,10 +159,12 @@ const laneProjection = async ({ campaign, fs, hashBytes, stagingRoot, root, case
     const manifestPath = normalPath({ stagingRoot, path: row.manifest_path })
     const manifestBytes = await fileBytes({ fs, hashBytes, stagingRoot, path: manifestPath, expected: { sha256: row.manifest_digest } })
     for (const source of manifestSources({ manifestPath, bytes: manifestBytes })) await addFile({ files, fs, hashBytes, stagingRoot, root, caseId, lane, path: source.path, expected: source.expected })
-    const result = await addFile({ files, fs, hashBytes, stagingRoot, root, caseId, lane, path: row.manifest_path, expected: { sha256: row.manifest_digest }, rewrite: bytes => rewriteManifest({ files, hashBytes, stagingRoot, root, caseId, lane, manifestPath: row.manifest_path, bytes }) })
+    const result = await addFile({ files, fs, hashBytes, stagingRoot, root, caseId, lane, path: row.manifest_path, expected: { sha256: row.manifest_digest }, rewrite: bytes => rewriteManifest({ campaign, files, hashBytes, stagingRoot, root, caseId, lane, manifestPath: row.manifest_path, bytes }) })
     manifests.push({ ...row, manifest_path: `${root}/${result.target}`, manifest_digest: hashBytes(result.bytes) })
   }
   const families = Object.fromEntries(FAMILIES.map(name => [name, rewriteFamily({ files, hashBytes, stagingRoot, root, caseId, lane, record: value.families[name] })]))
+  const reason = figmaNotApplicableReason({ campaign, caseId })
+  if (families.figma?.status === 'not_applicable' && reason) families.figma = { ...families.figma, reason }
   const knowledgePrefix = checkedTarget({ stagingRoot, caseId, lane, path: knowledgeRoot })
   const knowledgeRows = [...files.entries()].filter(([path]) => path.startsWith(`${knowledgePrefix}/`)).sort(([left], [right]) => left < right ? -1 : left > right ? 1 : 0)
   const knowledgeDigest = hashBytes(Buffer.concat(knowledgeRows.flatMap(([path, bytes]) => [Buffer.from(relative(knowledgePrefix, path)), Buffer.from('\0'), bytes, Buffer.from('\0')])))

@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "jira_key": "BCFR-4963",
+  "as_of": "2026-07-14T08:00:51.486Z",
+  "feature_decision": {
+    "feature_type": "net-new",
+    "capability_applicability": "not-applicable"
+  },
+  "design_url": "https://microstrategy.atlassian.net/wiki/spaces/~609d3d028cbda700684acd9d/pages/6442582234",
+  "figma": {
+    "not_applicable": true,
+    "reason": "No approved Figma design exists for BCFR-4963."
+  }
+}

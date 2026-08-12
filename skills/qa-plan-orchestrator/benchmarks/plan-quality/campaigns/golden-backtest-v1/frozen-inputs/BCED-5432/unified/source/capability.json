@@ -1,0 +1,47 @@
+{
+  "coordinates": {
+    "case_id": "BCED-5432",
+    "family": "capability",
+    "lane": "unified"
+  },
+  "family": "capability",
+  "provider": {
+    "family": "capability",
+    "ordinary_artifacts": [
+      {
+        "body_text": "# Capability Matrix — Workstation Change Journal Comments (BCED-5432)\n\nSource: selected Confluence page [BCED-5432 design](https://microstrategy.atlassian.net/wiki/spaces/~5d53a99292705e0c1c5e7aca/pages/6456639687) (page ID 6456639687).\n\n## Existing capability\n\n- Change Journal is described as a governance and auditing capability that records who changed an object, what changed, when, how, and why.\n- In Workstation and Admin & Modeling, users are prompted to enter a comment whenever they save an object.\n- Library embedded in Workstation disables the Library comment dialog because Workstation has its own Change Journal entry point.\n\n## Library parity scope\n\n- This feature adds Change Journal comment support to Library authoring for Dashboard and Report Save and Save As workflows.\n- The Library dialog is controlled by the application-level `allowUserComments` setting and its selector also checks that Library is not in Workstation-embed mode.\n- A separate `isUserCommentsRequired` / `selectIsUserCommentsRequired` path can require a non-empty comment; the selected design states that the IServer setting overrides the application setting when enabled.\n\n## Save behavior from the selected design\n\n- For a Library report save, the dialog supplies the comment to the report proxy and saving proceeds only after the user confirms; closing without confirmation aborts the save.\n- For Save As, the comment is passed as Change Journal metadata. When comments are allowed and required, an empty comment blocks the save with an alert.\n",
+        "target_path": "context/capability_matrix_workstation_BCED-5432.md"
+      }
+    ],
+    "query_ledger": [
+      {
+        "query": "Workstation Change Journal comments",
+        "results": [
+          {
+            "source_id": "6456639687",
+            "url": "https://microstrategy.atlassian.net/wiki/spaces/~5d53a99292705e0c1c5e7aca/pages/6456639687"
+          }
+        ],
+        "status": "complete"
+      }
+    ],
+    "selection_ledger": [
+      {
+        "body_byte_size": 21119,
+        "body_path": "research-bodies/0e26901337dd6cf14b56b5c9f05f3c3159cea42b5b2663c001573b5a35d7a482.txt",
+        "body_sha256": "0e26901337dd6cf14b56b5c9f05f3c3159cea42b5b2663c001573b5a35d7a482",
+        "provenance": {
+          "provider": "confluence",
+          "url": "https://microstrategy.atlassian.net/wiki/spaces/~5d53a99292705e0c1c5e7aca/pages/6456639687"
+        },
+        "source_id": "6456639687",
+        "status": "reviewed"
+      }
+    ],
+    "source_provenance": {
+      "provider": "confluence"
+    },
+    "terminal_status": "complete"
+  },
+  "schema_version": 1
+}

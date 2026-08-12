@@ -1,28 +1,84 @@
-# Golden backtest v1 — replacement Stage 4 review
+# Golden backtest v1 — unified Stage 2 review
 
-This package summarizes the complete replacement capture authorized on
-2026-08-11. The immutable corpus contains 2,168 files (about 77 MiB) across
-three cases and both Stage 4 lanes. Its portable schema-v2 lock binds corpus
-tree digest
-`634859814abf054ef094785e9d22fc6e887b9eb4fbbbdeebb99242a9da6ca284`.
+This index reviews the fresh 2026-08-11 unified capture authorized for
+`BCVE-6124`, `BCFR-4963`, and `BCED-5432`. The portable schema-v2 corpus has
+1,104 files, nine trial manifests, and tree digest
+`f7b80a4a18affd9a629e6748521563e5dc2a78b2785c59111bac4833eea0ddaf`.
+Every frozen source below has a tracked publication receipt binding its runtime
+output digest to repository bytes. N/A families have no source bytes and retain
+their exact reason in `inputs.lock.json`.
 
-Review in this order:
+## BCVE-6124 / unified
 
-1. [output-path-dossier.md](output-path-dossier.md) — durable storage and
-   repository-relative coordinate policy.
-2. [jira-cutoff-audit.md](jira-cutoff-audit.md) — cutoff partitions and the
-   internal Defect/Bug exclusion at the generator boundary.
-3. [github-ledger.md](github-ledger.md) — search completeness, included PRs,
-   raw diffs, and excluded mixed-defect/unmerged candidates.
-4. [figma-inventory.md](figma-inventory.md) — every approved design frame and
-   the authenticated-browser routing used to collect it.
-5. [knowledge-and-parity-ledger.md](knowledge-and-parity-ledger.md) — design
-   exports, wiki retrieval, supplemental sources, cross-functional retrieval,
-   capability/parity evidence, and deep research.
-6. [qpo-consumption-dossier.md](qpo-consumption-dossier.md) — portable-lock,
-   manifest, secret-scan, and offline materialization results.
+- Jira cutoff: `2026-06-26T03:46:01.689Z`
+- Jira output: `95d74b62a63d5a5df476fe3962b7ee25e0a6431e22279d10c481fd52056f299d`
+- GitHub output: `a0b687af7c97cbaaf30bce8939db946338c2682c7dcf9d8d45b01405367c9764`
+- GitHub search ledger: 60 complete rows; sorted key-set digest
+  `5854e4cc47c2ea150affa2c1380c7b315f936c1370ca17f21510a89f58d38eff`
+- Design/Confluence: frozen,
+  `b3b1ca48407c555192378dcb1bf39dc0d385923ea03d2de262bed03805871775`
+- Figma: six declared views, frozen,
+  `90e03a8ae50e0237994048cc67197001b198c9eb312499d36fbc564c5e15ec20`
+- Wiki: frozen,
+  `f31f09232f99a90d421117fe6cb34adf337de94439ae1dedb2d546771c331fe7`
+- XF: frozen,
+  `f5966a88ec35065097494083c2240841cb376ed6de94febe3b7976f478bffddf`
+- Supplemental search: frozen,
+  `14b07313e6564fb183bfb56fc48c06a1503d7d9891bd5ef6d394cdc200e20401`
+- Deep research: frozen,
+  `5253f6cb53ece055c05ec7b8fcec56698b323313dcff97b79a185eac3248e4c0`
+- Capability and knowledge pack: explicit N/A by pinned feature/task decision.
+- Lane lock: `361498bc030abade7416cdea02cb5d7981abbe765b505d3591de6bd691cfb625`
 
-The detailed evidence remains under `frozen-inputs/<case>/<lane>/source/`.
-Every captured family output has a parent dispatch receipt and output
-attestation. Stage 5 measured trials were not started, and the production
-campaign root has no `trials/` directory.
+## BCFR-4963 / unified
+
+- Jira cutoff: `2026-07-14T08:00:51.486Z`
+- Jira output: `c8814e6fc026278227ae6afe0dbb8b30f1ff84df14eb0cea1de0a0804fd3ca10`
+- GitHub output: `63a7653cb3ec91c956d7ef2cb2947790642f5409c9b6ab29f65a131500009e30`
+- GitHub search ledger: 8 complete rows; sorted key-set digest
+  `fff10c5aeded1df1357c7bee024ac24edc50394ffd2a41b50ed52350fd6d30ab`
+- Design/Confluence: frozen,
+  `901bd587634e55983741ec5228a146e1e2ae76e846e7234bc733ae67891c301a`
+- Figma: explicit N/A — `No approved Figma design exists for BCFR-4963.`
+- Wiki: frozen,
+  `84167acbc456ff9652c1bc7dc5434a8208e03a84ac29cb6e2e710ae2c1b2ff89`
+- XF: frozen,
+  `693fa3669f740ecb98ad57173e94af566fee4b39f39ec16301bd9104a86dfdcd`
+- Supplemental search: frozen,
+  `34c911ccaf7624f9e7d7ec2200f422174f8b02940e5e80704b1564af68726a59`
+- Capability, knowledge pack, and deep research: explicit N/A by pinned
+  feature/task decision; no research hints were supplied or inferred.
+- Lane lock: `5d9b0fce6b9f68e0debbd8b68cc45812dad1bd6e3f43c6d96473a4730e4c9c0f`
+
+## BCED-5432 / unified
+
+- Jira cutoff: `2026-07-10T02:23:11.442Z`
+- Jira output: `c14170aa3233fb00794310204e1301c5b6121878979132cb6327bdbb90ca2a73`
+- GitHub output: `2673926c11836ce6d012cc45f19cf5629f854872de690d582896a0349cc21379`
+- GitHub search ledger: 11 complete rows; sorted key-set digest
+  `c015a0ff69eac8e91d653708d61a7f14f75d7957953cf78ecae363447f27a80a`
+- Design/Confluence: frozen,
+  `e99fe343898e464bc0a8c04dfe29a5d5dfe9dc285206cfae1f70df7913c2bd7b`
+- Figma: six declared views, frozen,
+  `b6330f3f46df35bf8e96f69bbf501745a38c5d7ab10982775a6e7abda3327056`
+- Wiki: frozen,
+  `7941919906001bc2dae79d75278eca1a52c8fd675bd815b092d540d7b9fc86e5`
+- XF: frozen,
+  `a0d4366ea0ae4c354601afbc09048bc8f171084bf0063a867af539796ff8bd37`
+- Supplemental search: frozen,
+  `296ad56f18271941ff276229d659d57773b7a2af5abb6c835b785a4f66c744cc`
+- Capability/parity: frozen,
+  `242f8024a97782f7236021c2b56313e031e2cc2e35aeb9b7a3c9ccce3fbd8a87`
+- Knowledge pack and deep research: explicit N/A by pinned task decision.
+- Lane lock: `c4f56f0ca3600e05489641ff549d671b52f5f3ddb1372c78399ad2fca1250357`
+
+## Focused dossiers
+
+1. [Jira cutoff audit](jira-cutoff-audit.md)
+2. [GitHub ledger](github-ledger.md)
+3. [Figma inventory](figma-inventory.md)
+4. [Knowledge and parity ledger](knowledge-and-parity-ledger.md)
+5. [Output path dossier](output-path-dossier.md)
+6. [QPO consumption dossier](qpo-consumption-dossier.md)
+
+Stage 2 produced no trial attempt, QA plan, answer set, or semantic evaluation.

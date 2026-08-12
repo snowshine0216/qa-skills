@@ -76,6 +76,24 @@ describe('campaign capture worker', () => {
     expect(trustedInput).toMatchObject({ campaignId: 'fixture-campaign' })
   })
 
+  it('carries the exact configured Figma N/A reason into the capture contract', () => {
+    const outputRoot = '/tmp/figma-na-contract'
+    const caseId = 'BCFR-4963'
+    const reason = 'No approved Figma design exists for BCFR-4963.'
+    const config = {
+      id: 'fixture-campaign', cases: [caseId], lanes: ['unified'],
+      laneContracts: { unified: { trials_required: 3, design_evidence: 'retrospective' } },
+      designSources: { [caseId]: { figma_url: null, figma_not_applicable_reason: reason } },
+      captureContracts: { [caseId]: { as_of: '2026-08-10T00:00:00.000Z' } },
+      qpoCommit: 'a'.repeat(40),
+    }
+
+    const request = buildCampaignCaptureRequest({ config, outputRoot, caseId, lane: 'unified', family: 'figma' })
+
+    expect(request.openclaw.args.source_contract.figma.not_applicable_reason).toBe(reason)
+    expect(request.openclaw.args.task).toContain(JSON.stringify(reason))
+  })
+
   it('derives the full capture contract from the pinned Git blob, not mutable worktree bytes', async () => {
     const root = await mkdtemp(join(tmpdir(), 'trusted-capture-contract-')); dirs.push(root)
     const path = join(root, 'skills/qa-plan-orchestrator/benchmarks/plan-quality/campaigns/golden-backtest-v1/campaign.json')

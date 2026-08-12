@@ -3,8 +3,8 @@
   "issuer": "plan-quality-node-lock",
   "campaign": "golden-backtest-v1",
   "path": "skills/qa-plan-orchestrator/benchmarks/plan-quality/campaigns/golden-backtest-v1/inputs.lock.json",
-  "digest": "387f7d0957ab8149a9f6b46edec348385ec0e751a760c50730166f2d92f55547",
-  "corpus_tree_digest": "634859814abf054ef094785e9d22fc6e887b9eb4fbbbdeebb99242a9da6ca284",
+  "digest": "03f2616394f24c0ea9d2f03a9cd7d76bda76e35570c89b1e658a505274b250fc",
+  "corpus_tree_digest": "f7b80a4a18affd9a629e6748521563e5dc2a78b2785c59111bac4833eea0ddaf",
   "status": "issued",
   "no_replace": true
 }

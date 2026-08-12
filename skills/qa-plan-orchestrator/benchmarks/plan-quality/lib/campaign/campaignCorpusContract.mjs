@@ -43,6 +43,8 @@ const assertManifest = ({ campaign, caseId, lane, row, files, hashBytes, root })
     const expected = expectedStatus({ campaign, caseId, lane, family })
     if (expected && manifest.families?.[family]?.status !== expected) fail(`manifest family disposition drift: ${caseId}/${lane}/${family}`)
   }
+  const figmaReason = campaign.designSources?.[caseId]?.figma_not_applicable_reason
+  if (figmaReason && manifest.families?.figma?.status === 'not_applicable' && manifest.families.figma.reason !== figmaReason) fail(`manifest Figma N/A reason drift: ${caseId}/${lane}`)
   for (const record of Object.values(manifest.families ?? {})) for (const file of (record?.status === 'frozen' ? (record.files ?? []) : [])) {
     if (file.audit_only === true || file.generator_visible === false || file.target_path?.startsWith('audit/') || /(?:jira_catalog|github_eligible_capture)\.json$/i.test(file.source_path ?? '')) fail(`audit evidence became generator-visible: ${caseId}/${lane}/${row.trial}`)
     const projected = files.get(join(dirname(coordinate), file.source_path))
@@ -61,6 +63,8 @@ export const assertProjectedCampaign = ({ campaign, lanes, files, hashBytes, roo
       if (expected && value.families[family]?.status !== expected) fail(`Stage 4 family disposition drift: ${caseId}/${lane}/${family}`)
     }
     const designEvidence = resolveDesignEvidence({ lane, laneContract: campaign.laneContracts?.[lane] })
+    const figmaReason = campaign.designSources?.[caseId]?.figma_not_applicable_reason
+    if (figmaReason && value.families.figma?.status === 'not_applicable' && value.families.figma.reason !== figmaReason) fail(`Figma N/A reason drift: ${caseId}/${lane}`)
     const expectedViews = designEvidence === 'excluded' ? [] : (campaign.designSources?.[caseId]?.figma_views ?? [])
     const actualViews = (value.figma?.view_digests ?? []).map(row => row.requested_view).sort()
     if (campaign.designSources && JSON.stringify(actualViews) !== JSON.stringify([...expectedViews].sort())) fail(`Figma inventory drift: ${caseId}/${lane}`)

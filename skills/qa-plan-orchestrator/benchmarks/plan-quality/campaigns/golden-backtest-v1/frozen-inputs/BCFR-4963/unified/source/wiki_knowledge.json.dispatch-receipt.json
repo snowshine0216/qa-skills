@@ -1,0 +1,20 @@
+{
+  "schema_version": 2,
+  "kind": "qpo-portable-publication-receipt",
+  "source_receipt_digest": "c29974fdc6090f0221ddfe4dc0e5555887201214f7a2e417eee2aee031de2a39",
+  "source_output_digest": null,
+  "projected_output": {
+    "path": "skills/qa-plan-orchestrator/benchmarks/plan-quality/campaigns/golden-backtest-v1/frozen-inputs/BCFR-4963/unified/source/wiki_knowledge.json",
+    "sha256": "84167acbc456ff9652c1bc7dc5434a8208e03a84ac29cb6e2e710ae2c1b2ff89",
+    "byte_size": 48240
+  },
+  "runtime_attestation": {
+    "runtime": "codex",
+    "agent_id": "frozen-BCFR-4963-unified-wiki_knowledge",
+    "agent_type": "qa-frozen-evidence-capture",
+    "model": "gpt-5.6-terra",
+    "model_source": "parent_attested_runtime",
+    "profile_digest": "b94384c35bd221a06741e99b3c66289072fbfba33daa3f3c6d04dbfb2732c135",
+    "dispatched_at": "2026-08-11T23:10:38.000Z"
+  }
+}

@@ -125,6 +125,43 @@ describe('campaign corpus publication', () => {
     expect(published.lock.cases['BCVE-6124'].lanes.unified.knowledge_digest).toBe(expected)
   })
 
+  it('redacts inline username/password pairs before hashing portable knowledge', async () => {
+    const value = await fixture(); const lane = value.stagingLock.cases['BCVE-6124'].lanes.unified
+    await fs.writeFile(join(lane.knowledge_root, 'wiki.md'), Buffer.from('Lab with credentials `admin` / `shared-pass`\n'))
+
+    const published = await publishCampaignFrozenCorpus({ fs, hashBytes: sha, repositoryRoot: value.repositoryRoot, campaign, stagingRoot: value.stagingRoot, stagingLock: value.stagingLock, portableCorpus: value.portableCorpus })
+    const path = 'BCVE-6124/unified/source/knowledge-snapshot/wiki.md'
+    const bytes = value.received[0].files[path]
+
+    expect(bytes.toString()).toBe('Lab with credentials supplied out-of-band\n')
+    expect(bytes.toString()).not.toContain('shared-pass')
+    expect(published.lock.files.find(row => row.path.endsWith(path)).sha256).toBe(sha(bytes))
+  })
+
+  it('preserves the exact authorized Figma N/A reason in locks and manifests', async () => {
+    const reason = 'No approved Figma design exists for QAT-9001.'
+    const configuredCampaign = {
+      id: 'future-cohort', cases: ['QAT-9001'], lanes: ['unified'],
+      laneContracts: { unified: { trials_required: 1, design_evidence: 'retrospective' } },
+      designSources: { 'QAT-9001': { figma_url: null, figma_not_applicable_reason: reason } },
+    }
+    const value = await fixture({ campaignConfig: configuredCampaign })
+    const lane = value.stagingLock.cases['QAT-9001'].lanes.unified
+    lane.families.figma = { status: 'not_applicable', reason: 'normalized away from the authorization' }
+    const manifestPath = lane.manifest_ledger[0].manifest_path
+    const manifest = JSON.parse(await fs.readFile(manifestPath, 'utf8'))
+    manifest.families.figma = { status: 'not_applicable', reason: 'normalized away from the authorization' }
+    const manifestBytes = json(manifest)
+    await fs.writeFile(manifestPath, manifestBytes)
+    lane.manifest_ledger[0].manifest_digest = sha(manifestBytes)
+
+    const published = await publishCampaignFrozenCorpus({ fs, hashBytes: sha, repositoryRoot: value.repositoryRoot, campaign: configuredCampaign, stagingRoot: value.stagingRoot, stagingLock: value.stagingLock, portableCorpus: value.portableCorpus })
+    const projectedManifest = JSON.parse(value.received[0].files['QAT-9001/unified/source/trial-1.manifest.json'])
+
+    expect(published.lock.cases['QAT-9001'].lanes.unified.families.figma.reason).toBe(reason)
+    expect(projectedManifest.families.figma.reason).toBe(reason)
+  })
+
   it('rejects a partial campaign lane set before publication', async () => {
     const value = await fixture(); delete value.stagingLock.cases['BCED-5432'].lanes.unified
     await expect(publishCampaignFrozenCorpus({ fs, hashBytes: sha, repositoryRoot: value.repositoryRoot, campaign, stagingRoot: value.stagingRoot, stagingLock: value.stagingLock, portableCorpus: value.portableCorpus })).rejects.toThrow(/campaign lane|incomplete/i)

@@ -1,0 +1,358 @@
+{
+  "as_of": "2026-07-14T08:00:51.486Z",
+  "captured_at": "2026-08-11T23:35:04.185Z",
+  "case_id": "BCFR-4963",
+  "design_evidence": "retrospective",
+  "families": {
+    "jira": {
+      "status": "frozen",
+      "files": [
+        {
+          "audit_only": true,
+          "byte_size": 1344869,
+          "generator_visible": false,
+          "path": "skills/qa-plan-orchestrator/benchmarks/plan-quality/campaigns/golden-backtest-v1/frozen-inputs/BCFR-4963/unified/source/jira_catalog.json",
+          "sha256": "c8814e6fc026278227ae6afe0dbb8b30f1ff84df14eb0cea1de0a0804fd3ca10",
+          "source_path": "jira_catalog.json",
+          "target_path": "audit/jira_catalog.json"
+        },
+        {
+          "byte_size": 16200,
+          "path": "skills/qa-plan-orchestrator/benchmarks/plan-quality/campaigns/golden-backtest-v1/frozen-inputs/BCFR-4963/unified/source/qpo-phase1/jira_issue_BCFR-4963.md",
+          "sha256": "374b61cb5c1603af87ddc62412be3a1d2bfe2ea6736a781e90383750c46fc751",
+          "source_path": "qpo-phase1/jira_issue_BCFR-4963.md",
+          "target_path": "context/jira_issue_BCFR-4963.md"
+        },
+        {
+          "byte_size": 380,
+          "path": "skills/qa-plan-orchestrator/benchmarks/plan-quality/campaigns/golden-backtest-v1/frozen-inputs/BCFR-4963/unified/source/qpo-phase1/jira_related_issues_BCFR-4963.md",
+          "sha256": "2d4ed0cb7e5c58fc3d8a1f79fc37c803cb5ded1876c43a8dc7571062065b4afe",
+          "source_path": "qpo-phase1/jira_related_issues_BCFR-4963.md",
+          "target_path": "context/jira_related_issues_BCFR-4963.md"
+        }
+      ]
+    },
+    "github": {
+      "status": "frozen",
+      "files": [
+        {
+          "audit_only": true,
+          "byte_size": 48737,
+          "generator_visible": false,
+          "path": "skills/qa-plan-orchestrator/benchmarks/plan-quality/campaigns/golden-backtest-v1/frozen-inputs/BCFR-4963/unified/source/github_eligible_capture.json",
+          "sha256": "63a7653cb3ec91c956d7ef2cb2947790642f5409c9b6ab29f65a131500009e30",
+          "source_path": "github_eligible_capture.json",
+          "target_path": "audit/github_eligible_capture.json"
+        },
+        {
+          "byte_size": 8449,
+          "path": "skills/qa-plan-orchestrator/benchmarks/plan-quality/campaigns/golden-backtest-v1/frozen-inputs/BCFR-4963/unified/source/qpo-phase1/github_diff_BCFR-4963.md",
+          "sha256": "968f58f4d409c9f1fb4c99ab7ba480c21837b55e327891e2abcda0a1589ee5d0",
+          "source_path": "qpo-phase1/github_diff_BCFR-4963.md",
+          "target_path": "context/github_diff_BCFR-4963.md"
+        },
+        {
+          "byte_size": 992,
+          "path": "skills/qa-plan-orchestrator/benchmarks/plan-quality/campaigns/golden-backtest-v1/frozen-inputs/BCFR-4963/unified/source/qpo-phase1/github_traceability_BCFR-4963.md",
+          "sha256": "73da7d7e497ccb4ac7fa1f52b519201bb812d826c809c06d9810b131e7f27bc4",
+          "source_path": "qpo-phase1/github_traceability_BCFR-4963.md",
+          "target_path": "context/github_traceability_BCFR-4963.md"
+        },
+        {
+          "byte_size": 808,
+          "path": "skills/qa-plan-orchestrator/benchmarks/plan-quality/campaigns/golden-backtest-v1/frozen-inputs/BCFR-4963/unified/source/qpo-phase1/github_raw_diff_BCFR-4963/index.md",
+          "sha256": "979a68c60971b570cfc30c714b67d8bc2be0e79248da48169ab6255fa51a9845",
+          "source_path": "qpo-phase1/github_raw_diff_BCFR-4963/index.md",
+          "target_path": "context/github_raw_diff_BCFR-4963/index.md"
+        },
+        {
+          "byte_size": 7367,
+          "path": "skills/qa-plan-orchestrator/benchmarks/plan-quality/campaigns/golden-backtest-v1/frozen-inputs/BCFR-4963/unified/source/qpo-phase1/github_raw_diff_BCFR-4963/PR-12946.patch",
+          "sha256": "fbe1f8d03bcaeae1adf3b26e8f6f90e3a8cd64c5ff177b97ab1dfed0fc2b61ef",
+          "source_path": "qpo-phase1/github_raw_diff_BCFR-4963/PR-12946.patch",
+          "target_path": "context/github_raw_diff_BCFR-4963/PR-12946.patch"
+        },
+        {
+          "byte_size": 4128,
+          "path": "skills/qa-plan-orchestrator/benchmarks/plan-quality/campaigns/golden-backtest-v1/frozen-inputs/BCFR-4963/unified/source/qpo-phase1/github_raw_diff_BCFR-4963/PR-12990.patch",
+          "sha256": "b1f7b50a5589e5e3d4a08464d590cbc31d7350c187c91c63a6b5ac0fd5bbb0eb",
+          "source_path": "qpo-phase1/github_raw_diff_BCFR-4963/PR-12990.patch",
+          "target_path": "context/github_raw_diff_BCFR-4963/PR-12990.patch"
+        },
+        {
+          "byte_size": 12831,
+          "path": "skills/qa-plan-orchestrator/benchmarks/plan-quality/campaigns/golden-backtest-v1/frozen-inputs/BCFR-4963/unified/source/qpo-phase1/github_raw_diff_BCFR-4963/PR-13003.patch",
+          "sha256": "3889027138362c67f95723b0645b21c1881cd2fc0f0926297bf9af1a08a21543",
+          "source_path": "qpo-phase1/github_raw_diff_BCFR-4963/PR-13003.patch",
+          "target_path": "context/github_raw_diff_BCFR-4963/PR-13003.patch"
+        },
+        {
+          "byte_size": 1106,
+          "path": "skills/qa-plan-orchestrator/benchmarks/plan-quality/campaigns/golden-backtest-v1/frozen-inputs/BCFR-4963/unified/source/qpo-phase1/github_raw_diff_BCFR-4963/PR-13095.patch",
+          "sha256": "26b5591a9e386d580873d9b4e174d0728b00ed9932679b6ff67f3b598cf85a59",
+          "source_path": "qpo-phase1/github_raw_diff_BCFR-4963/PR-13095.patch",
+          "target_path": "context/github_raw_diff_BCFR-4963/PR-13095.patch"
+        }
+      ]
+    },
+    "confluence": {
+      "status": "frozen",
+      "files": [
+        {
+          "byte_size": 778,
+          "path": "skills/qa-plan-orchestrator/benchmarks/plan-quality/campaigns/golden-backtest-v1/frozen-inputs/BCFR-4963/unified/source/confluence_se.json",
+          "sha256": "ec7fedb7e241092a2eaf4d04cac05963fede4d2f058609a1002d9023bed318b0",
+          "source_path": "confluence_se.json",
+          "target_path": "context/confluence.json"
+        },
+        {
+          "byte_size": 39163,
+          "path": "skills/qa-plan-orchestrator/benchmarks/plan-quality/campaigns/golden-backtest-v1/frozen-inputs/BCFR-4963/unified/source/provider-artifacts/confluence/exported-body.md",
+          "sha256": "8b3ea2252980c44c5d9655889699678c6c73877c4cba9adfd26a9e1145f0e990",
+          "source_path": "provider-artifacts/confluence/exported-body.md",
+          "target_path": "context/confluence_se/exported-body.md"
+        },
+        {
+          "byte_size": 39296,
+          "path": "skills/qa-plan-orchestrator/benchmarks/plan-quality/campaigns/golden-backtest-v1/frozen-inputs/BCFR-4963/unified/source/qpo-phase1/confluence_design_BCFR-4963.md",
+          "sha256": "057d7a4691ccd8c94fe75202f3acb6e64307a8dde1590d00b751fab465501a67",
+          "source_path": "qpo-phase1/confluence_design_BCFR-4963.md",
+          "target_path": "context/confluence_design_BCFR-4963.md"
+        },
+        {
+          "byte_size": 39537,
+          "path": "skills/qa-plan-orchestrator/benchmarks/plan-quality/campaigns/golden-backtest-v1/frozen-inputs/BCFR-4963/unified/source/qpo-phase1/design_contracts_BCFR-4963.md",
+          "sha256": "89d6141e10cc8f58579b52acb6303b0a52ce346c656bdea8cdaf7378bf7c5cc8",
+          "source_path": "qpo-phase1/design_contracts_BCFR-4963.md",
+          "target_path": "context/design_contracts_BCFR-4963.md"
+        }
+      ]
+    },
+    "figma": {
+      "reason": "No approved Figma design exists for BCFR-4963.",
+      "status": "not_applicable"
+    },
+    "wiki_knowledge": {
+      "status": "frozen",
+      "files": [
+        {
+          "byte_size": 48240,
+          "path": "skills/qa-plan-orchestrator/benchmarks/plan-quality/campaigns/golden-backtest-v1/frozen-inputs/BCFR-4963/unified/source/wiki_knowledge.json",
+          "sha256": "84167acbc456ff9652c1bc7dc5434a8208e03a84ac29cb6e2e710ae2c1b2ff89",
+          "source_path": "wiki_knowledge.json",
+          "target_path": "context/wiki_knowledge.json"
+        },
+        {
+          "byte_size": 24254,
+          "path": "skills/qa-plan-orchestrator/benchmarks/plan-quality/campaigns/golden-backtest-v1/frozen-inputs/BCFR-4963/unified/source/research-bodies/b5a7b7d18c0d30dead17e4be60b73d42bd8d457056ad09b4cbb57f5d5b823d04.txt",
+          "sha256": "b5a7b7d18c0d30dead17e4be60b73d42bd8d457056ad09b4cbb57f5d5b823d04",
+          "source_path": "research-bodies/b5a7b7d18c0d30dead17e4be60b73d42bd8d457056ad09b4cbb57f5d5b823d04.txt",
+          "target_path": "context/wiki_knowledge/research-bodies/b5a7b7d18c0d30dead17e4be60b73d42bd8d457056ad09b4cbb57f5d5b823d04.txt"
+        },
+        {
+          "byte_size": 10355,
+          "path": "skills/qa-plan-orchestrator/benchmarks/plan-quality/campaigns/golden-backtest-v1/frozen-inputs/BCFR-4963/unified/source/research-bodies/8632b68d200822cedf55dd00dd450f9b19dbce3c60b354b3fdbdfad05b81db4f.txt",
+          "sha256": "8632b68d200822cedf55dd00dd450f9b19dbce3c60b354b3fdbdfad05b81db4f",
+          "source_path": "research-bodies/8632b68d200822cedf55dd00dd450f9b19dbce3c60b354b3fdbdfad05b81db4f.txt",
+          "target_path": "context/wiki_knowledge/research-bodies/8632b68d200822cedf55dd00dd450f9b19dbce3c60b354b3fdbdfad05b81db4f.txt"
+        },
+        {
+          "byte_size": 1993,
+          "path": "skills/qa-plan-orchestrator/benchmarks/plan-quality/campaigns/golden-backtest-v1/frozen-inputs/BCFR-4963/unified/source/research-bodies/771b8076158b1ca638395da50bc709d7a3e4e7af0681a3f367c3e3382de14f51.txt",
+          "sha256": "771b8076158b1ca638395da50bc709d7a3e4e7af0681a3f367c3e3382de14f51",
+          "source_path": "research-bodies/771b8076158b1ca638395da50bc709d7a3e4e7af0681a3f367c3e3382de14f51.txt",
+          "target_path": "context/wiki_knowledge/research-bodies/771b8076158b1ca638395da50bc709d7a3e4e7af0681a3f367c3e3382de14f51.txt"
+        },
+        {
+          "byte_size": 1249,
+          "path": "skills/qa-plan-orchestrator/benchmarks/plan-quality/campaigns/golden-backtest-v1/frozen-inputs/BCFR-4963/unified/source/research-bodies/7c26b27af19c0255c2b6da4c488bca9cfe388cfbbbd7ab5c7edc3f632673f1ad.txt",
+          "sha256": "7c26b27af19c0255c2b6da4c488bca9cfe388cfbbbd7ab5c7edc3f632673f1ad",
+          "source_path": "research-bodies/7c26b27af19c0255c2b6da4c488bca9cfe388cfbbbd7ab5c7edc3f632673f1ad.txt",
+          "target_path": "context/wiki_knowledge/research-bodies/7c26b27af19c0255c2b6da4c488bca9cfe388cfbbbd7ab5c7edc3f632673f1ad.txt"
+        },
+        {
+          "byte_size": 3492,
+          "path": "skills/qa-plan-orchestrator/benchmarks/plan-quality/campaigns/golden-backtest-v1/frozen-inputs/BCFR-4963/unified/source/research-bodies/4acaf56b1383eddbf0ae60790eaa45fb0d4b8e9a9bb29367eff55686a568d044.txt",
+          "sha256": "4acaf56b1383eddbf0ae60790eaa45fb0d4b8e9a9bb29367eff55686a568d044",
+          "source_path": "research-bodies/4acaf56b1383eddbf0ae60790eaa45fb0d4b8e9a9bb29367eff55686a568d044.txt",
+          "target_path": "context/wiki_knowledge/research-bodies/4acaf56b1383eddbf0ae60790eaa45fb0d4b8e9a9bb29367eff55686a568d044.txt"
+        },
+        {
+          "byte_size": 42767,
+          "path": "skills/qa-plan-orchestrator/benchmarks/plan-quality/campaigns/golden-backtest-v1/frozen-inputs/BCFR-4963/unified/source/qpo-research-projections/wiki_knowledge/4eda197484d1ac2b91b46572b8d3831a1608bbbe90af52ba8459b1ea47ffc3a7.md",
+          "sha256": "4eda197484d1ac2b91b46572b8d3831a1608bbbe90af52ba8459b1ea47ffc3a7",
+          "source_path": "qpo-research-projections/wiki_knowledge/4eda197484d1ac2b91b46572b8d3831a1608bbbe90af52ba8459b1ea47ffc3a7.md",
+          "target_path": "context/wiki_knowledge_BCFR-4963.md"
+        }
+      ]
+    },
+    "capability": {
+      "reason": "Pinned QPO feature decision declares capability_applicability=not-applicable.",
+      "status": "not_applicable"
+    },
+    "knowledge_pack": {
+      "reason": "Pinned QPO task has no knowledge_pack_key.",
+      "status": "not_applicable"
+    },
+    "deep_research": {
+      "reason": "Pinned QPO task has no deep_research_topics.",
+      "status": "not_applicable"
+    },
+    "supplemental_research": {
+      "status": "frozen",
+      "files": [
+        {
+          "byte_size": 3023,
+          "path": "skills/qa-plan-orchestrator/benchmarks/plan-quality/campaigns/golden-backtest-v1/frozen-inputs/BCFR-4963/unified/source/supplemental_research.json",
+          "sha256": "34c911ccaf7624f9e7d7ec2200f422174f8b02940e5e80704b1564af68726a59",
+          "source_path": "supplemental_research.json",
+          "target_path": "context/supplemental_research.json"
+        },
+        {
+          "byte_size": 39163,
+          "path": "skills/qa-plan-orchestrator/benchmarks/plan-quality/campaigns/golden-backtest-v1/frozen-inputs/BCFR-4963/unified/source/research-bodies/8b3ea2252980c44c5d9655889699678c6c73877c4cba9adfd26a9e1145f0e990.txt",
+          "sha256": "8b3ea2252980c44c5d9655889699678c6c73877c4cba9adfd26a9e1145f0e990",
+          "source_path": "research-bodies/8b3ea2252980c44c5d9655889699678c6c73877c4cba9adfd26a9e1145f0e990.txt",
+          "target_path": "context/supplemental_research/research-bodies/8b3ea2252980c44c5d9655889699678c6c73877c4cba9adfd26a9e1145f0e990.txt"
+        },
+        {
+          "byte_size": 1636,
+          "path": "skills/qa-plan-orchestrator/benchmarks/plan-quality/campaigns/golden-backtest-v1/frozen-inputs/BCFR-4963/unified/source/qpo-research-projections/supplemental_research/4c11da7d0275945535923db0d6c55e2dda31ee5f55e6e6d43b0349a17f4bdd63.md",
+          "sha256": "4c11da7d0275945535923db0d6c55e2dda31ee5f55e6e6d43b0349a17f4bdd63",
+          "source_path": "qpo-research-projections/supplemental_research/4c11da7d0275945535923db0d6c55e2dda31ee5f55e6e6d43b0349a17f4bdd63.md",
+          "target_path": "context/deep_research_confluence_bcfr-4963_BCFR-4963.md"
+        }
+      ]
+    },
+    "xf_knowledge": {
+      "status": "frozen",
+      "files": [
+        {
+          "byte_size": 429,
+          "path": "skills/qa-plan-orchestrator/benchmarks/plan-quality/campaigns/golden-backtest-v1/frozen-inputs/BCFR-4963/unified/source/xf_knowledge.json",
+          "sha256": "693fa3669f740ecb98ad57173e94af566fee4b39f39ec16301bd9104a86dfdcd",
+          "source_path": "xf_knowledge.json",
+          "target_path": "context/xf_knowledge.json"
+        },
+        {
+          "byte_size": 21,
+          "path": "skills/qa-plan-orchestrator/benchmarks/plan-quality/campaigns/golden-backtest-v1/frozen-inputs/BCFR-4963/unified/source/qpo-research-projections/xf_knowledge/c4f65a097498f2c9f4158ddd6b0bb863106b6802d4b81bfbc7af407de70a47aa.json",
+          "sha256": "c4f65a097498f2c9f4158ddd6b0bb863106b6802d4b81bfbc7af407de70a47aa",
+          "source_path": "qpo-research-projections/xf_knowledge/c4f65a097498f2c9f4158ddd6b0bb863106b6802d4b81bfbc7af407de70a47aa.json",
+          "target_path": "context/xf_knowledge_BCFR-4963.json"
+        }
+      ]
+    }
+  },
+  "figma": {
+    "digests": [],
+    "view_digests": []
+  },
+  "frozen_root": "skills/qa-plan-orchestrator/benchmarks/plan-quality/campaigns/golden-backtest-v1/frozen-inputs",
+  "github": {
+    "excluded_ledger": [],
+    "included_ledger": [
+      {
+        "fetchStatus": {
+          "diffDigest": "fbe1f8d03bcaeae1adf3b26e8f6f90e3a8cd64c5ff177b97ab1dfed0fc2b61ef",
+          "metadataDigest": "23700646fa0e27e3be8af414cef9b2f873b3e2336a3f9268f110dd48e83663be"
+        },
+        "id": "mstr-kiai/server#12946"
+      },
+      {
+        "fetchStatus": {
+          "diffDigest": "b1f7b50a5589e5e3d4a08464d590cbc31d7350c187c91c63a6b5ac0fd5bbb0eb",
+          "metadataDigest": "4d7692955ee8b1131046250abde1ec28554a20210da1f4104e9b051db844cb6a"
+        },
+        "id": "mstr-kiai/server#12990"
+      },
+      {
+        "fetchStatus": {
+          "diffDigest": "3889027138362c67f95723b0645b21c1881cd2fc0f0926297bf9af1a08a21543",
+          "metadataDigest": "ade2723ee2b6c7fdf8ce5dfcf79e1d17f735c031b2ecb7159d5323dc7978c884"
+        },
+        "id": "mstr-kiai/server#13003"
+      },
+      {
+        "fetchStatus": {
+          "diffDigest": "26b5591a9e386d580873d9b4e174d0728b00ed9932679b6ff67f3b598cf85a59",
+          "metadataDigest": "4a97479667072e345e4e83016cc39973fa665d03d60da2561de6200efe9b9312"
+        },
+        "id": "mstr-kiai/server#13095"
+      }
+    ],
+    "search_ledger": [
+      {
+        "candidateIds": [],
+        "key": "BCFR-4230",
+        "status": "complete"
+      },
+      {
+        "candidateIds": [],
+        "key": "BCFR-4963",
+        "status": "complete"
+      },
+      {
+        "candidateIds": [],
+        "key": "BCFR-5374",
+        "status": "complete"
+      },
+      {
+        "candidateIds": [
+          "mstr-kiai/server#12990",
+          "mstr-kiai/server#13003",
+          "mstr-kiai/server#12946"
+        ],
+        "key": "BCFR-5375",
+        "status": "complete"
+      },
+      {
+        "candidateIds": [],
+        "key": "BCFR-5376",
+        "status": "complete"
+      },
+      {
+        "candidateIds": [
+          "mstr-kiai/server#13095"
+        ],
+        "key": "BCFR-5377",
+        "status": "complete"
+      },
+      {
+        "candidateIds": [],
+        "key": "BCFR-5378",
+        "status": "complete"
+      },
+      {
+        "candidateIds": [],
+        "key": "BCFR-5403",
+        "status": "complete"
+      }
+    ]
+  },
+  "knowledge_digest": "ca66ae3bb0a9887af0d9432966b89255b4bd6a62e640a57ea398032cb0fbbcca",
+  "knowledge_provenance_id": "3f8ca3e3ed5a19f057d8c80bb2a5bf925a017096f1abdedb9553f74b5cbc747d",
+  "knowledge_root": "skills/qa-plan-orchestrator/benchmarks/plan-quality/campaigns/golden-backtest-v1/frozen-inputs/BCFR-4963/unified/source/knowledge-snapshot",
+  "labels": [
+    "unified"
+  ],
+  "lane": "unified",
+  "manifest_ledger": [
+    {
+      "manifest_digest": "d56fa5a04ba01b32b852d062410312798edbe9e58690fbe50c312732c00f8034",
+      "manifest_path": "skills/qa-plan-orchestrator/benchmarks/plan-quality/campaigns/golden-backtest-v1/frozen-inputs/BCFR-4963/unified/source/trial-1.manifest.json",
+      "trial": 1
+    },
+    {
+      "manifest_digest": "bd7aef3d9005f58008032864fca31e0a127d5ecd698b5df96c9a0a691ae2f2fc",
+      "manifest_path": "skills/qa-plan-orchestrator/benchmarks/plan-quality/campaigns/golden-backtest-v1/frozen-inputs/BCFR-4963/unified/source/trial-2.manifest.json",
+      "trial": 2
+    },
+    {
+      "manifest_digest": "f9aabe308452a5a6aaa686fad749290da647230a6386867181c6e8e5f844688f",
+      "manifest_path": "skills/qa-plan-orchestrator/benchmarks/plan-quality/campaigns/golden-backtest-v1/frozen-inputs/BCFR-4963/unified/source/trial-3.manifest.json",
+      "trial": 3
+    }
+  ],
+  "qpo_commit": "813ad29ccbd4034040e2710e371dcdc00ff02128"
+}

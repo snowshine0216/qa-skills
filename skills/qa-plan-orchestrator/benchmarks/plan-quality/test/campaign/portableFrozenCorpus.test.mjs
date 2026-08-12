@@ -79,7 +79,7 @@ describe('portable frozen corpus', () => {
     await expect(fs.stat(join(destination, 'BCVE-6124/unified/native/first.json'))).rejects.toMatchObject({ code: 'ENOENT' })
   })
 
-  it.each(['Bearer abcdefghijklmnopqrstuvwxyz', 'answer_key: scenario-1'])('rejects credential or answer-like string values before writing', async leak => {
+  it.each(['Bearer abcdefghijklmnopqrstuvwxyz', 'with credentials `admin` / `shared-pass`', 'answer_key: scenario-1'])('rejects credential or answer-like string values before writing', async leak => {
     const fixture = await makeFixture(); const destination = join(fixture.repositoryRoot, portableCorpusRoot(campaignId))
     await expect(fixture.corpus.publish({ repositoryRoot: fixture.repositoryRoot, campaignId, destination, files: { 'BCVE-6124/unified/native/first.json': Buffer.from(JSON.stringify({ notes: leak })) } })).rejects.toThrow(/credential|answer/i)
     await expect(fs.stat(join(destination, 'BCVE-6124/unified/native/first.json'))).rejects.toMatchObject({ code: 'ENOENT' })
