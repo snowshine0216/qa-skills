@@ -2,11 +2,15 @@
 
 ## Decision
 
-**REJECT measured rollout.** The single configured unscored canary
-`BCVE-6124 / unified / trial 1 / attempt 1` did not reach
-`QPO_TRIAL_COMPLETE`. It halted fail-closed in Phase 0 with
-`HALT_DESIGN_LINK_UNCONFIRMED`, so the Stage 3 milestone and automated gates
-A1–A3 are not satisfied. No measured attempt is authorized.
+**REJECT measured rollout.** The bounded frozen-design projection remediation
+worked: the existing unscored `BCVE-6124 / unified / trial 1 / attempt 1`
+canary passed Phase 0, emitted native relay manifests, and advanced through
+Phase 5a into Phase 5b. It still did not reach `QPO_TRIAL_COMPLETE`. Phase 5b
+returned the plan to Phase 5a after Phase 5a had exhausted its public five-round
+ceiling, and QPO halted with `Phase phase5a exceeded max attempts (5)`.
+
+The Stage 3 milestone and gates A1–A3 therefore remain unsatisfied. No measured
+attempt is authorized.
 
 ## Approved scope and input binding
 
@@ -14,77 +18,79 @@ A1–A3 are not satisfied. No measured attempt is authorized.
 | --- | --- |
 | Campaign / role | `golden-backtest-v1` / configured canary (`unscored`) |
 | Attempt | `BCVE-6124 / unified / trial 1 / attempt 1` |
-| Canary execution head | `c6660a8c0e0be0944e68cda4e748c08570a0ab2d` |
-| Canary execution tree | `0ba28b9a261017bba3c9f8e45bcd8553de652cfc` |
 | Locked QPO commit | `813ad29ccbd4034040e2710e371dcdc00ff02128` |
+| Backtest-only remediation commit | `435254b4` |
 | Approved input-lock digest | `03f2616394f24c0ea9d2f03a9cd7d76bda76e35570c89b1e658a505274b250fc` |
 | Approved corpus-tree digest | `f7b80a4a18affd9a629e6748521563e5dc2a78b2785c59111bac4833eea0ddaf` |
 | Approved trial-1 manifest | `dbb73223ce601286509632659642a4e5d6b44f4a3378bdd43a5e7f347eda597d` |
 | Attempt materialized manifest | `df78572c1faae07c61a1d52f826d2d6bf0aac4480d086cee6a64bd1b8977e699` |
-| Materialization receipt | `477401d27e082e065a4049ae12bc3ae80f2ad2b4faa9531580966966ac074b1a` |
-| Parent runtime receipt | `c351310bac1f3a15f8f21f5312f9b674ee358286644a1267599cf5f3cc67451c` |
 
-The operator approved the input-lock and corpus-tree digests before the canary.
-The public input flow then returned `INPUTS_PREPARED` and `INPUTS_VALID`.
+The operator approved the input-lock and corpus-tree digests before the canary,
+then rejected the first Phase 0 result and approved bounded frozen-design
+projection remediation. The operator explicitly required the remediation to be
+backtest-only: ordinary/live QPO must continue using the supplied Confluence URL
+or its persisted live design map.
 
-## Public CLI result
+## Frozen-design remediation result
 
-The production runner required an absolute attempt-local parent runtime receipt;
-the short README example omits that flag. The first invocation was rejected
-before attempt creation. After supplying the exact-coordinate parent receipt,
-the unchanged public `run` command created attempt 1 and QPO halted in Phase 0:
+The production backtest runtime now reads only the manifest-declared frozen
+`context/confluence.json`, revalidates containment, regular-file status, byte
+size, and SHA-256, validates its HTTP(S) source URL, and publishes an
+attempt-local immutable design-map shard plus receipt. Only
+`FQPO_DESIGN_MAP_DIR` is added to the backtest invocation environment. The live
+QPO entrypoint and live URL behavior were not changed.
 
-```text
-HALT_DESIGN_LINK_UNCONFIRMED
-PHASE: phase0
-FEATURE: BCVE-6124
-```
-
-Campaign state records the attempt as `qpo_paused`, `terminal: false`. Its
-durable hashes are:
+The same paused attempt resumed under canonical operator-decision receipts. It
+passed the former `HALT_DESIGN_LINK_UNCONFIRMED` gate and emitted the unchanged
+public relay manifests for spine resolution, coverage mapping, subcategory and
+top-category drafting, Phase 5a review/refactor, and Phase 5b review. This proves
+that the original evidence was present but its design-decision projection was
+missing; the bounded adapter fix made that evidence locatable by pinned QPO.
 
 | Artifact | SHA-256 |
 | --- | --- |
-| `campaign-state.json` | `8df17fa4091dc010e812936e2935df723a3ff668e92e6b8bf3175004aa0efb12` |
-| `events.jsonl` | `3661223f6c1cc16198e1b241cda4250ce191b889f9887a442b73c4ad4d177fb1` |
-| attempt `task.json` | `8b41d216dbd30c2b4b1b2c83820d1250bebf14f8aa8ca434b1080a8626724be8` |
-| attempt `run.json` | `1ba33378bf8df7abe88532673e538aa608790e05f377a254f1273282ae09cb01` |
-| attempt `trace.jsonl` | `4c74b86277734340cdb4fe1051bffa4576c734b277b5c78b7ffe0f456205529d` |
+| attempt-local design map | `231ee2810c90284f9801ef9e1526aa46168ddc2b9511ae6375c68eecee62545b` |
+| design-map receipt | `87a2ab6373743ef1423cf5c19c8a0418a443db9f95c5fe86b0d325e1cb97a7bb` |
+| `campaign-state.json` | `a638ca9157db044fb4a0ccd517ca9869af214517bc932e20d667a272cca664f7` |
+| `events.jsonl` | `1893cac992010f1b5ff29b2ff992338eb2d27ffc50da30d6bc1bca79f57ae028` |
+| attempt `task.json` | `0eb74146cd4090495b5b55d23227e1d8bb84848f43f60998e7f21259c1083c63` |
+| attempt `run.json` | `1c4c727d388d4cbee24b4cf1151af8438dfb6f62254fa1c066213fbe1cb1589d` |
+| attempt `trace.jsonl` | `a3779b7eb09ec2648d8c1a5005edc24d10be6c9045e59b3b7b477b31bc57bf7b` |
 
-## Root-cause evidence
+## Terminal failure
 
-The authorized case capture request contains the approved Confluence design URL
-`https://microstrategy.atlassian.net/wiki/spaces/EE/pages/5954437310/26.09+-+Google+Maps`
-(request SHA-256
-`c8f8d80b36963130498e291abcb689f7923cf07cb06afcfbbae47102a8b8343c`).
-The approved manifest correctly marks the Confluence family `frozen` and carries
-the materialized design artifacts, but it carries neither the authorized design
-URL nor another Phase 0 design-decision field. Consequently the attempt's
-`task.json` has both `seed_confluence_url: null` and `design_decision: null`.
+Phase 5a required five normal reviewer/refactor rounds to satisfy context-audit,
+risk-traceability, executable-language, and coverage-preservation validators.
+The fifth round passed and QPO advanced to Phase 5b. Phase 5b then returned
+`return phase5a`; the next public resume failed before a new manifest could be
+dispatched:
 
-This is a contract gap between the approved unified package and the pinned QPO
-Phase 0 gate. Repairing it requires an explicit harness/input-contract change;
-editing the immutable attempt or selecting `--no-design` would invalidate the
-approved evidence and is prohibited.
+```text
+Phase phase5a exceeded max attempts (5). This usually means the resume loop has diverged.
+```
+
+Campaign state remains `qpo_paused`, `terminal: false`. Fixing or overriding
+the review-round ceiling is outside the approved frozen-design projection
+scope, so no further mutation or retry was made.
 
 ## Stage 3 verification
 
 | Gate | Result | Evidence |
 | --- | --- | --- |
-| A1 — exact validity | **NOT RUN / BLOCKED** | The recovery contract forbids evaluation without a terminal QPO receipt. No answer evaluator or semantic judge was opened. |
-| A2 — terminal validity | **FAIL** | Scoped `verify` exited 1 with `CAMPAIGN_CLI: trusted trial verification failed`; terminal stage rows: `0/14`; no `QPO_TRIAL_COMPLETE`. |
-| A3 — remains unscored | **FAIL-CLOSED / UNSCORED** | Scoped `report` exited 1 with `CAMPAIGN_REPORT: no reportable evaluation receipts in requested scope`; the evaluation directory is absent, so the canary contributes to no denominator. |
+| Input integrity | **PASS** | Public input-only verification returned `INPUTS_VALID` after remediation and after the terminal halt. |
+| Remediation regression suite | **PASS** | Five focused Vitest files passed: 129/129 tests. |
+| A1 — exact validity | **NOT RUN / BLOCKED** | The recovery contract forbids exact evaluation without a terminal QPO receipt. No semantic judge was opened. |
+| A2 — terminal validity | **FAIL** | Scoped `verify` exited 1 with `CAMPAIGN_CLI: trusted trial verification failed`; no `QPO_TRIAL_COMPLETE` exists. |
+| A3 — remains unscored | **FAIL-CLOSED / UNSCORED** | Scoped `report` exited 1 with `CAMPAIGN_REPORT: no reportable evaluation receipts in requested scope`; no evaluation receipt exists. |
 
-No QPO spawn manifest was emitted, no child agent was dispatched, and no exact or
-semantic evaluation receipt exists. `BCVE-6124` attempt 2 and every BCFR/BCED
-trial directory remain absent. No measured attempt was started.
+Only `BCVE-6124 / unified / trial 1 / attempt 1` exists. Attempt 2 and every
+BCFR/BCED trial directory remain absent. No measured attempt was started.
 
 ## Acceptance request
 
 `CANARY-ACCEPTANCE: REJECT`
 
-Keep Stage 4 blocked. Before any resume or new attempt, approve a bounded
-remediation that projects the already authorized design decision through the
-portable input/public invocation contract, verifies it with a failing-first
-regression, and determines whether the same paused identity can be resumed under
-the operator-decision-receipt recovery rule without changing approved bytes.
+Keep Stage 4 blocked. A new scope decision is required before changing review
+round limits or recovery behavior. The frozen-design projection fix should be
+retained because it is backtest-only, regression-tested, and demonstrably
+cleared the original Phase 0 failure.

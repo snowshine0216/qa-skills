@@ -13,8 +13,9 @@ the minimum changes needed for ticket-agnostic configured capture.
 - Just closed: **Stage 2 — Unified capture, projection, and committed corpus**
   (PR [#701](https://github.com/xuyin_mstr/qa-skills/pull/701), squashed
   into `codex/qpo-golden-v1-unified` as `519b574d`)
-- Current: **Stage 3 — Additional canary attempt** — canary rejected; stage not
-  closed.
+- Current: **Stage 3 — Additional canary attempt** — frozen-design remediation
+  succeeded, but the canary later exhausted the Phase 5a five-round ceiling;
+  canary rejected and stage not closed.
   - Milestone: "One unscored `BCVE-6124 / unified / trial 1 / attempt 1`
     canary reaches `QPO_TRIAL_COMPLETE`, passes exact/scoped terminal verification,
     and proves the unchanged public CLI/relay loop before any measured attempt."
@@ -92,16 +93,33 @@ the minimum changes needed for ticket-agnostic configured capture.
 - [x] Scoped terminal verification failed as expected for the paused attempt;
   reporting refused because no evaluation receipt exists. Exact-only and
   semantic evaluation were not started. No measured attempt exists.
+- [x] Received `CANARY-ACCEPTANCE: REJECT` plus approval for bounded
+  frozen-design projection remediation, explicitly restricted to backtests.
+- [x] Added a failing-first regression and backtest-only projection at
+  `435254b4`. The adapter validates the manifest-declared frozen Confluence
+  payload and publishes an attempt-local design-map shard; live QPO URL/map
+  behavior is unchanged. Five focused Vitest files pass, 129/129 tests.
+- [x] Resumed the same attempt with canonical operator-decision receipts. The
+  original Phase 0 design-link halt cleared, and the unchanged public relay
+  loop dispatched spine, coverage, drafting, Phase 5a, and Phase 5b roles.
+- [x] Phase 5a passed on its fifth reviewer/refactor round. Phase 5b then
+  returned `return phase5a`; the next public resume halted because Phase 5a had
+  exceeded its maximum five attempts. The canary remains `qpo_paused` and
+  non-terminal.
+- [x] Re-ran input-only verification (`INPUTS_VALID`), scoped terminal
+  verification (failed closed), and scoped reporting (no reportable evaluation
+  receipts). Exact-only and semantic evaluation remain unopened.
 
 ## Remaining (ordered)
 
-- [ ] Human-review the canary dossier and confirm
+- [ ] Human-review the updated canary dossier and confirm
   `CANARY-ACCEPTANCE: REJECT`; Stage 4 remains blocked.
-- [ ] Approve a bounded remediation for the missing frozen-design decision
-  projection/public invocation contract. Do not patch immutable attempt bytes.
-- [ ] After remediation, decide under the documented recovery contract whether
-  the same paused attempt can resume with an operator-decision receipt; do not
-  create attempt 2 as a canary substitute without an approved plan change.
+- [x] Complete the approved bounded frozen-design decision projection without
+  patching immutable attempt bytes or changing live QPO URL behavior.
+- [x] Resume the same paused attempt under the documented recovery contract;
+  do not create attempt 2 as a canary substitute.
+- [ ] Decide whether remediation of the Phase 5a/5b review-round ceiling is in
+  scope. This is separate from the completed frozen-design projection fix.
 - [ ] Re-run Stage 3 A1–A3 only after the canary reaches terminal completion.
 - [ ] Only after a positive canary acceptance, run Stage 4's nine measured
   trials and issue the final digest-bound report.
@@ -130,15 +148,22 @@ the minimum changes needed for ticket-agnostic configured capture.
   artifacts, but the manifest/public QPO invocation does not supply a Phase 0
   design decision. The conservative outcome is rollout rejection, not an
   immutable-evidence edit or inferred `--no-design` decision.
+- The approved remediation is intentionally confined to production backtests.
+  It projects a verified URL from the frozen manifest into an attempt-local
+  design map. Ordinary/live QPO continues to require and consume its normal
+  Confluence URL or persisted live map.
+- The same canary then exposed an independent review-loop ceiling: Phase 5a
+  passed only on round 5, while Phase 5b requested `return phase5a`. Public QPO
+  rejected that return with `Phase phase5a exceeded max attempts (5)`. This was
+  not widened into an unapproved retry-limit or recovery change.
 
 ## Awaiting human confirmation
 
 - Review
   `skills/qa-plan-orchestrator/benchmarks/plan-quality/campaigns/golden-backtest-v1/review/canary-acceptance.md`
   and confirm or reject its `CANARY-ACCEPTANCE: REJECT` recommendation.
-- A scope decision is required before production-code/input-contract
-  remediation; Stage 3's approved file scope allowed mutable state, dossier, and
-  handoff only.
+- A new scope decision is required before changing Phase 5a/5b round limits or
+  recovery behavior. The backtest-only frozen-design projection is complete.
 
 ## Gotchas & landmines
 
@@ -148,9 +173,10 @@ the minimum changes needed for ticket-agnostic configured capture.
   `BCVE-6124 / unified / trial 1 / attempt 1`. Do not start measured attempts.
 - Stage 3 must stop again for `CANARY-ACCEPTANCE`; that approval is distinct
   from `INPUT-LOCK-APPROVAL`.
-- Attempt 1 now exists and is durably `qpo_paused`. Do not run bare `resume`:
-  recovery requires an operator-decision receipt for the same identity, and the
-  design-projection gap must be fixed first.
+- Attempt 1 now exists and is durably `qpo_paused`. The design-projection gap is
+  fixed, but Phase 5a has exhausted its five-round ceiling. Do not run another
+  resume until the review-loop scope is decided; a new non-manifest halt also
+  requires a canonical operator-decision receipt.
 - Do not run exact-only evaluation while QPO lacks a terminal receipt; the
   answer-key firewall remains unopened.
 - Jira `as_of` is the sole cutoff authority. GitHub is bounded by Jira's
@@ -167,8 +193,8 @@ the minimum changes needed for ticket-agnostic configured capture.
 
 ## Next command to run
 
-Do not run another campaign command until the canary rejection and remediation
-scope are decided:
+Do not run another campaign command until the updated canary rejection and
+review-loop remediation scope are decided:
 
 ```bash
 # CANARY-ACCEPTANCE decision required; do not resume or start measured attempts.
