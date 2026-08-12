@@ -14,12 +14,12 @@ const publisherPath = "skills/customer-defect-triage/scripts/lib/stageTrust/publ
 const publisherFile = fileURLToPath(new URL("../../lib/stageTrust/publisher.py", import.meta.url));
 const migration = (fixture) => ({ ...fixture.expected, postMigrationFiles: STAGE2_POST_MIGRATION_FILES });
 
-it('lists each active v3 E2 verification and approval file exactly once', () => {
-  const v3 = 'gates/stage-2/attempts/v3/real/E2/'
-  const activeE2 = STAGE2_POST_MIGRATION_FILES.filter((path) => path.startsWith(v3))
+it('lists each active v4 E2 verification and approval file exactly once', () => {
+  const v4 = 'gates/stage-2/attempts/v4/real/E2/'
+  const activeE2 = STAGE2_POST_MIGRATION_FILES.filter((path) => path.startsWith(v4))
   expect(activeE2).toHaveLength(10)
   expect(new Set(activeE2).size).toBe(10)
-  expect(activeE2).toEqual(expect.arrayContaining([`${v3}verification.json`, `${v3}approval.json`]))
+  expect(activeE2).toEqual(expect.arrayContaining([`${v4}verification.json`, `${v4}approval.json`]))
 })
 const writeExtra = async (root, path) => {
   const target = join(root, path);

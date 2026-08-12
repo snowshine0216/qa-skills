@@ -1,4 +1,4 @@
-const versions = Object.freeze(["v2", "v3"]);
+const versions = Object.freeze(["v2", "v3", "v4"]);
 
 export const amendmentVariant = (version = "v2") => {
   if (!versions.includes(version)) throw new Error("AMENDMENT_VERSION_INVALID");

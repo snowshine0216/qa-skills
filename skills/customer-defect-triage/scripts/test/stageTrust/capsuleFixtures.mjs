@@ -20,7 +20,7 @@ const oid = facts.manifest.codeRevision;
 const tree = "d".repeat(40);
 const root = "/qa";
 const gates = `${root}/output/customer-defect-triage/gates`;
-const realDirectory = `${gates}/stage-2/attempts/v3/real/E2`;
+const realDirectory = `${gates}/stage-2/attempts/v4/real/E2`;
 const cutoff = "2026-08-10T01:33:05.412Z";
 const policyPath = "skills/customer-defect-triage/config/comment-author-policy.json";
 const policyBytes = await readFile(policyPath, "utf8");
@@ -37,9 +37,9 @@ const sanitizedArtifact = text(createSanitizedObservationEvidence({ reconciliati
   policyPath, cutoff, candidateCommit: oid, candidateTree: tree, authorPolicyGitBlob, a2Facts: JSON.parse(factsArtifact),
   a2Inventory: JSON.parse(inventoryArtifact), sourceAnchors: { reconciliationSha256: sha256(source), sourceSha256: sourceRecordSha256 } }));
 const sanitized = JSON.parse(sanitizedArtifact);
-const v2Descriptor = { schemaVersion: "customer-defect-triage/stage-2-amendment-authority/v3", authority: { ...v2Authority,
-  amendment: { ...v2Authority.amendment, version: "stage-2-trust-amendment/v3", seal: { path: "gates/stage-2/trust-amendments/v3/seal.json", sha256: "a".repeat(64) } },
-  candidateCommit: oid, candidateTree: tree, a2PromptArtifact: { path: "gates/stage-2/attempts/v3/automated/A2/sanitized-observation-evidence.json", sha256: sha256(sanitizedArtifact) } } };
+const v2Descriptor = { schemaVersion: "customer-defect-triage/stage-2-amendment-authority/v4", authority: { ...v2Authority,
+  amendment: { ...v2Authority.amendment, version: "stage-2-trust-amendment/v4", seal: { path: "gates/stage-2/trust-amendments/v4/seal.json", sha256: "a".repeat(64) } },
+  candidateCommit: oid, candidateTree: tree, a2PromptArtifact: { path: "gates/stage-2/attempts/v4/automated/A2/sanitized-observation-evidence.json", sha256: sha256(sanitizedArtifact) } } };
 const v2Input = { ...v2Source, artifactBytes: sanitizedArtifact, candidateCommit: oid, candidateTree: tree,
   input: sanitized.promptInput, promptHash: sanitized.promptHash };
 const v2Manifest = prepareDocument({ descriptor: v2Descriptor, source: v2Input, rate }), v2Dispatch = dispatch(v2Manifest), v2Result = result(v2Manifest, v2Dispatch);
@@ -64,7 +64,7 @@ const evidence = {
   A2: { profile: STAGE_2_CONTRACT.evidence.A2.profile, artifacts: STAGE_2_CONTRACT.evidence.A2.paths.map((path, index) => ({
     path: `${gates}/stage-2/${path}`, sha256: index === 1 ? sha256(factsArtifact) : index === 2 ? sha256(inventoryArtifact) : index === 3 ? sha256(sanitizedArtifact) : "b".repeat(64) })) },
   E2: {
-    profile: "real-outer-orchestrator-v3",
+    profile: "real-outer-orchestrator-v4",
     artifacts: [
       { path: `${realDirectory}/verification.json`, sha256: sha256(verificationBytes) },
       { path: `${realDirectory}/approval.json`, sha256: sha256(approvalBytes) },

@@ -1,7 +1,7 @@
 import { validateRelocatedArtifactTree } from '../../stageTrust/transition.mjs'
 import { governedDurableRecordPaths } from './durableRecords.mjs'
 
-export const validateStage2RelocatedStorage = async (artifactRoot, safeRoot, fs, migration, postMigrationFiles = [], attemptVersions = ['v2', 'v3']) => {
+export const validateStage2RelocatedStorage = async (artifactRoot, safeRoot, fs, migration, postMigrationFiles = [], attemptVersions = ['v2', 'v3', 'v4']) => {
   const tree = await fs.listBoundFiles(artifactRoot), files = tree.files ?? tree
   const durable = (await Promise.all(attemptVersions.map((attemptVersion) => governedDurableRecordPaths({ artifactRoot, safeRoot, files,
     snapshot: tree.snapshot, readBound: fs.readBound, attemptVersion })))).flat()

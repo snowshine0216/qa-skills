@@ -40,17 +40,13 @@ export const STAGE_2_CONTRACT_V1 = stage(2, [
     ["A3", ["automated/A3/vitest.json"], "stage2-a3-tests"], ["A4", ["automated/A4/evaluation.json"], "golden-adjudication"], ["A5", ["automated/A5/result.json"], "attempt-evidence"],
     ["E1", ["eyeball/E1/chronological-evidence.md", "eyeball/E1/comment-author-provenance.md"], "chronological-review"], ["E2", ["real/E2/verification.json", "real/E2/approval.json"], "real-outer-orchestrator-v2"],
 ]);
-export const STAGE_2_CONTRACT_V2 = stage(2, [
-  ["A1", ["attempts/v2/automated/A1/vitest.json"], "stage2-a1-tests"],
-  ["A2", ["attempts/v2/automated/A2/vitest.json", "attempts/v2/automated/A2/comment-author-facts.json", "attempts/v2/automated/A2/full-comment-inventory.json", "attempts/v2/automated/A2/sanitized-observation-evidence.json"], "stage2-a2-tests-and-body-free-facts"],
-  ["A3", ["attempts/v2/automated/A3/vitest.json"], "stage2-a3-tests"], ["A4", ["attempts/v2/automated/A4/evaluation.json"], "golden-adjudication"], ["A5", ["attempts/v2/automated/A5/result.json"], "attempt-evidence"],
-  ["E1", ["attempts/v2/eyeball/E1/chronological-evidence.md", "attempts/v2/eyeball/E1/comment-author-provenance.md"], "chronological-review"],
-  ["E2", ["attempts/v2/real/E2/verification.json", "attempts/v2/real/E2/approval.json"], "real-outer-orchestrator-v2"],
-]);
-export const STAGE_2_CONTRACT_V3 = stage(2, [["A1", ["attempts/v3/automated/A1/vitest.json"], "stage2-a1-tests"], ["A2", ["attempts/v3/automated/A2/vitest.json", "attempts/v3/automated/A2/comment-author-facts.json", "attempts/v3/automated/A2/full-comment-inventory.json", "attempts/v3/automated/A2/sanitized-observation-evidence.json"], "stage2-a2-tests-and-body-free-facts"], ["A3", ["attempts/v3/automated/A3/vitest.json"], "stage2-a3-tests"], ["A4", ["attempts/v3/automated/A4/evaluation.json"], "golden-adjudication"], ["A5", ["attempts/v3/automated/A5/result.json"], "attempt-evidence"],
-  ["E1", ["attempts/v3/eyeball/E1/chronological-evidence.md", "attempts/v3/eyeball/E1/comment-author-provenance.md"], "chronological-review"], ["E2", ["attempts/v3/real/E2/verification.json", "attempts/v3/real/E2/approval.json"], "real-outer-orchestrator-v3"]]);
-export const STAGE_2_CONTRACT = STAGE_2_CONTRACT_V3;
-export const stage2ContractVariant = (version) => ({ v2: STAGE_2_CONTRACT_V2, v3: STAGE_2_CONTRACT_V3 })[version] ?? null;
+const stage2AttemptContract = (version) => stage(2, [["A1", [`attempts/${version}/automated/A1/vitest.json`], "stage2-a1-tests"], ["A2", [`attempts/${version}/automated/A2/vitest.json`, `attempts/${version}/automated/A2/comment-author-facts.json`, `attempts/${version}/automated/A2/full-comment-inventory.json`, `attempts/${version}/automated/A2/sanitized-observation-evidence.json`], "stage2-a2-tests-and-body-free-facts"], ["A3", [`attempts/${version}/automated/A3/vitest.json`], "stage2-a3-tests"], ["A4", [`attempts/${version}/automated/A4/evaluation.json`], "golden-adjudication"], ["A5", [`attempts/${version}/automated/A5/result.json`], "attempt-evidence"],
+  ["E1", [`attempts/${version}/eyeball/E1/chronological-evidence.md`, `attempts/${version}/eyeball/E1/comment-author-provenance.md`], "chronological-review"], ["E2", [`attempts/${version}/real/E2/verification.json`, `attempts/${version}/real/E2/approval.json`], `real-outer-orchestrator-${version}`]]);
+export const STAGE_2_CONTRACT_V2 = stage2AttemptContract("v2");
+export const STAGE_2_CONTRACT_V3 = stage2AttemptContract("v3");
+export const STAGE_2_CONTRACT_V4 = stage2AttemptContract("v4");
+export const STAGE_2_CONTRACT = STAGE_2_CONTRACT_V4;
+export const stage2ContractVariant = (version) => ({ v2: STAGE_2_CONTRACT_V2, v3: STAGE_2_CONTRACT_V3, v4: STAGE_2_CONTRACT_V4 })[version] ?? null;
 export const STAGE_3_CONTRACT = stage(3, [
     ["A1", ["automated/A1/vitest.json"], "stage3-lifecycle-tests"], ["A2", ["automated/A2/vitest.json"], "stage3-summary-tests"],
     ["A3", ["automated/A3/vitest.json"], "stage3-recent-tests"], ["A4", ["automated/A4/vitest.json"], "stage3-outbox-tests"],
@@ -106,7 +102,7 @@ export const STAGE_7_CONTRACT = stage(7, [
       "rollout/real/jenkins/run-manifest.json rollout/real/jenkins/run-receipt.json rollout/real/policy/approval.json"
     ).split(" "), "stage7-rollout"],
 ]);
-export const STAGE_CONTRACTS = Object.freeze(Object.fromEntries([STAGE_2_CONTRACT_V3, STAGE_3_CONTRACT, STAGE_4_CONTRACT,
+export const STAGE_CONTRACTS = Object.freeze(Object.fromEntries([STAGE_2_CONTRACT_V4, STAGE_3_CONTRACT, STAGE_4_CONTRACT,
   STAGE_5_CONTRACT, STAGE_6_CONTRACT, STAGE_7_CONTRACT].map((value) => [value.stage, value])));
 export const stageContract = (stage) => STAGE_CONTRACTS[stage] ?? null;
 export const gateRoot = (root) => `${root}/output/customer-defect-triage/gates`;

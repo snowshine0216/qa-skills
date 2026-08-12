@@ -7,7 +7,7 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { existsSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { STAGE_2_CONTRACT_V2, STAGE_2_CONTRACT_V3 } from "../../../lib/stageTrust/contract.mjs";
+import { STAGE_2_CONTRACT_V2, STAGE_2_CONTRACT_V3, STAGE_2_CONTRACT_V4 } from "../../../lib/stageTrust/contract.mjs";
 
 it("requires an append-only v2 package chained to the immutable v1 seal", async () => {
   const priorSeal = "f".repeat(64), files = Object.fromEntries(AMENDMENT_FILES.map((name) => [name, "{}"]));
@@ -25,6 +25,18 @@ it("RED: captures a closed v3 package chained to v2 and binding attempts/v3", as
   });
   expect(written[0]["baseline.json"].schemaVersion).toBe("customer-defect-triage/stage-trust-amendment-baseline/v3");
   expect(written[0]["contract.json"].realEvidenceVersion).toBe("attempts/v3");
+});
+
+it("captures a closed v4 package chained to v3 and binding attempts/v4", async () => {
+  const written = [];
+  await captureSuccessorAmendment({ baselineCommit: "b".repeat(40), successorCommit: "d".repeat(40), priorSealSha256: "f".repeat(64), version: "v4" }, {
+    changedPathsRange: async () => ["changed.mjs"],
+    commitTree: async (commit) => commit === "b".repeat(40) ? "c".repeat(40) : "e".repeat(40),
+    entryAtCommit: async () => ({ oid: "a".repeat(40), mode: "100644", type: "blob" }),
+    stage2Contract: STAGE_2_CONTRACT_V4, isFirstParentAncestor: async () => true, writePackage: async (documents) => written.push(documents),
+  });
+  expect(written[0]["baseline.json"].schemaVersion).toBe("customer-defect-triage/stage-trust-amendment-baseline/v4");
+  expect(written[0]["contract.json"].realEvidenceVersion).toBe("attempts/v4");
 });
 
 it("rejects malformed v2 authority before publishing a green verification", async () => {

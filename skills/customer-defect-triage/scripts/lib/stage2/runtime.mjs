@@ -26,7 +26,7 @@ const realHandler = (kind, runtime) => async (args) => {
     const loaded = await (runtime.amendmentDescriptor?.() ?? import('../../stage-trust.mjs').then(({ stage2AmendmentAuthority }) => stage2AmendmentAuthority()))
     if (!loaded) throw new Error('REAL_E2_AMENDMENT_AUTHORITY_REQUIRED')
     const amendmentDescriptor = { schemaVersion: loaded.schemaVersion, authority: loaded.authority }
-    const effects = { canonicalRoot: runtime.canonicalRoot, publisher: runtime.publisher, currentCommit: runtime.currentCommit, amendmentDescriptor: async () => amendmentDescriptor, attemptVersion: "v3",
+    const effects = { canonicalRoot: runtime.canonicalRoot, publisher: runtime.publisher, currentCommit: runtime.currentCommit, amendmentDescriptor: async () => amendmentDescriptor, attemptVersion: "v4",
       loadRateAuthority: async () => ({ value: loaded.rateAuthority ?? runtime.rateAuthority, blob: loaded.authority.rateAuthority.blob }),
       loadDurableRecord: runtime.loadDurableRecord, verifyDispatchAuthority: runtime.verifyDispatchAuthority }
     const result = kind === 'prepare' ? await lifecycle.prepareRealEvidence(options, effects)
@@ -49,7 +49,7 @@ const publicHandler = (kind, runtime) => async (args) => {
     const { parseStage2Public, evaluateTriage, verifySpawnResume, renderTriageReview } = await import("../stage2-public.mjs");
     const options = parseStage2Public(kind, args), candidateCommit = runtime.currentCommit(), candidateTree = runtime.currentTree?.() ?? candidateCommit;
     if (runtime.stage2Public) return { exitCode: 0, stdout: `${kind}: ${(await runtime.stage2Public(kind, { ...options, candidateCommit, candidateTree })).path}\n`, stderr: "" };
-    const effects = { ...options, candidateCommit, candidateTree, canonicalRoot: runtime.canonicalRoot, attemptVersion: "v3" };
+    const effects = { ...options, candidateCommit, candidateTree, canonicalRoot: runtime.canonicalRoot, attemptVersion: "v4" };
     const value = kind === "evaluate" ? await evaluateTriage(effects) : kind === "verify" ? await verifySpawnResume(effects) : await renderTriageReview(effects);
     return { exitCode: 0, stdout: `${kind}: ${value.path}\n`, stderr: "" };
   } catch (error) { return failure(error); }

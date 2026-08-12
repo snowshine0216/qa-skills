@@ -16,6 +16,16 @@ The user approved [Parallel-Lane Acceleration](../superpowers/plans/2026-08-12-c
 
 ## Stage status
 
+### Stage 2 v4 recovery — 2026-08-13
+
+- Candidate `64052a3971487b9972be229de297e5884a97c51a` passed both exact-OID reviews and the full repository gate: 1,687 Vitest files / 19,942 tests passed, isolation passed, Bats passed 153 tests, and cleanup passed 13/13.
+- Canonical `trust-amendments/v3/` is captured, approved by `xuyin`, sealed, and locked. Seal SHA-256: `573614f4e441904a7aac69b3fcf6b8bf9661b6e80294a356bd5da0b97b7ce05c`.
+- Fresh v3 A1-A5/E1 artifacts profile-validate. A2 contains 33 issues / 216 comments, A4 has `goldenMatchRate: 1` and zero lost human observations, and A5 is green with zero binding/stream/zero-count findings.
+- The v3 real-E2 manifest is immutable partial evidence. A fresh authenticated call completed as `019ff779-8f98-7dc3-9a4d-6b528bc564d6` with 20,551 input and 346 output tokens, but no dispatch/result package was published because the root-owned verifier is hard-coded to v2 schemas and cannot accept the v3 schemas required by the application.
+- Task 5 in the closure-remediation plan is approved under the user's blanket authority: implement an append-only v4 successor, preserve all v3 bytes, upgrade and re-pin the exact external verifier, recapture evidence, and perform a new real fetch. Stage closure remains reserved for the user.
+- The reviewed v4 implementation is code-only until the next authority boundary: it activates `trust-amendments/v4/` and `attempts/v4/`, preserves v1-v3 history including partial v3 E2 bytes, and pins verifier source SHA-256 `bfa15d43eee740de257e1e9d4ea21ed6b9d5554ad79e9fe0f7fb8105c3c5fb74`. It accepts only internally coherent v2, v3, or v4 E2 packages and rejects mixed packages. It does not install the verifier or write canonical evidence.
+- The only production root remains `/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage`; `/Users/xuyin/.qa-skills/output/customer-defect-triage` remains absent. The structured layout source of truth is `docs/design/customer-defect-triage/structured-layout.md`.
+
 ### Stage 2 v3 successor — 2026-08-13
 
 - `trust-amendments/v2/` and `attempts/v2/` are sealed superseded evidence. Do not edit their bytes or use their paths for fresh captures.

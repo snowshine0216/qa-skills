@@ -40,7 +40,7 @@ const successorCommit = (files, version) => {
   return commit;
 };
 
-const v3EvidenceSource = (evidence, prior) => Object.freeze({ ...evidence, authority: {
+const successorEvidenceSource = (evidence, prior) => Object.freeze({ ...evidence, authority: {
   ...evidence.authority, amendment: prior.authority.amendment,
 } });
 
@@ -56,15 +56,19 @@ export const loadStage2V2Authority = async ({ fs, paths, currentHead, transition
   return enrichStage2Authority({ prior, files, priorSealSha256: sha256(priorSeal), currentHead: v2Head, version: "v2" }, historicalSuccessorDeps(fs));
 };
 
-export const loadStage2V3Authority = async ({ fs, paths, currentHead, transitionDeps }, overrides = {}) => {
-  const prior = await (overrides.loadPrior ?? loadStage2V2Authority)({ fs, paths, currentHead, transitionDeps });
-  const v2Seal = await fs.readBound(paths.root, `${paths.amendmentV2}/seal.json`);
-  if (prior?.authority?.amendment?.version !== "stage-2-trust-amendment/v2") throw new Error("REAL_E2_AMENDMENT_AUTHORITY_REQUIRED");
-  const files = await readLockedSuccessorPackage({ fs, root: paths.root, directory: paths.amendmentV3, version: "v3" });
+const loadSuccessorAuthority = async ({ fs, paths, currentHead, transitionDeps, version, predecessor, predecessorLoader }, overrides) => {
+  const prior = await (overrides.loadPrior ?? predecessorLoader)({ fs, paths, currentHead, transitionDeps });
+  const priorSeal = await fs.readBound(paths.root, `${paths[predecessor]}/seal.json`);
+  if (prior?.authority?.amendment?.version !== `stage-2-trust-amendment/${predecessor.slice(-2).toLowerCase()}`) throw new Error("REAL_E2_AMENDMENT_AUTHORITY_REQUIRED");
+  const files = await readLockedSuccessorPackage({ fs, root: paths.root, directory: paths[`amendmentV${version.slice(-1)}`], version });
   const baseline = JSON.parse(files["baseline.json"]);
   if (baseline?.commit !== prior.authority.amendment.successorCommit || baseline?.tree !== prior.authority.amendment.successorTree)
     throw new Error("REAL_E2_AMENDMENT_AUTHORITY_REQUIRED");
+  const evidenceHead = overrides.active === false ? successorCommit(files, version) : currentHead;
   const authorityHead = await v1AuthorityHead(fs, paths);
-  const evidence = await (overrides.loadEvidence ?? loadStage2AmendmentAuthority)({ fs, paths, currentHead, authorityHead, transitionDeps, version: "v3" });
-  return enrichStage2Authority({ prior: v3EvidenceSource(evidence, prior), files, priorSealSha256: sha256(v2Seal), currentHead, version: "v3" }, activeSuccessorDeps(fs));
+  const evidence = await (overrides.loadEvidence ?? loadStage2AmendmentAuthority)({ fs, paths, currentHead: evidenceHead, authorityHead, transitionDeps, version });
+  return enrichStage2Authority({ prior: successorEvidenceSource(evidence, prior), files, priorSealSha256: sha256(priorSeal), currentHead: evidenceHead, version }, overrides.active === false ? historicalSuccessorDeps(fs) : activeSuccessorDeps(fs));
 };
+
+export const loadStage2V3Authority = (input, overrides = {}) => loadSuccessorAuthority({ ...input, version: "v3", predecessor: "amendmentV2", predecessorLoader: loadStage2V2Authority }, overrides);
+export const loadStage2V4Authority = (input, overrides = {}) => loadSuccessorAuthority({ ...input, version: "v4", predecessor: "amendmentV3", predecessorLoader: (value) => loadStage2V3Authority(value, { active: false }) }, overrides);

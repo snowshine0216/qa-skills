@@ -15,6 +15,10 @@ const v3Options = { ...options,
   acceptanceOutput: `${root}/gates/stage-2/attempts/v3/automated/A2/comment-author-facts.json`,
   inventoryOutput: `${root}/gates/stage-2/attempts/v3/automated/A2/full-comment-inventory.json`,
   attemptVersion: 'v3' }
+const v4Options = { ...v3Options,
+  acceptanceOutput: `${root}/gates/stage-2/attempts/v4/automated/A2/comment-author-facts.json`,
+  inventoryOutput: `${root}/gates/stage-2/attempts/v4/automated/A2/full-comment-inventory.json`,
+  attemptVersion: 'v4' }
 const capturePublisher = (writes, failure = null) => async (payload) => {
   if (payload.action === 'prepare') return { identities: [] }
   if (failure) throw new Error(failure)
@@ -72,6 +76,14 @@ describe('A2 renderer', () => {
       inventory: { commentCount: 216 },
     })
     expect(writes.map(([path]) => path)).toEqual(['comment-author-facts.json', 'full-comment-inventory.json', 'sanitized-observation-evidence.json'])
+  })
+
+  it('accepts the active v4 version only through explicit input', async () => {
+    const writes = []
+    await expect(renderCommentAuthorFacts(v4Options, { currentCommit: async () => 'a'.repeat(40), gitTree: async () => 'b'.repeat(40), policy,
+      policyBytes: JSON.stringify(policy), authorPolicyGitBlob: 'c'.repeat(40), publisher: capturePublisher(writes) })).resolves.toMatchObject({
+      inventory: { commentCount: 216 },
+    })
   })
 })
 

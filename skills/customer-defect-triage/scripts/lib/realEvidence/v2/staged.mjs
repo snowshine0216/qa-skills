@@ -7,7 +7,7 @@ import { createManifest, createResume, createSanitization, manifestHash, validAu
 const streams = Object.freeze(['trace', 'cost', 'journal'])
 const exact = (value, keys) => value && typeof value === 'object' && !Array.isArray(value) && Object.keys(value).length === keys.length && keys.every((key) => Object.hasOwn(value, key))
 const hash = (value) => /^[a-f0-9]{64}$/.test(value ?? '')
-const version = (authority) => authority?.amendment?.version === 'stage-2-trust-amendment/v3' ? 'v3' : 'v2'
+const version = (authority) => ['v4', 'v3'].includes(authority?.amendment?.version?.slice(-2)) ? authority.amendment.version.slice(-2) : 'v2'
 const descriptor = (value) => exact(value, ['schemaVersion', 'authority']) && value.schemaVersion === `customer-defect-triage/stage-2-amendment-authority/${version(value.authority)}` && validAuthority(value.authority)
 const rateBound = (authority, rate) => validRateAuthority(rate.value) && rate.blob === authority.rateAuthority.blob && sha256(canonicalJson(rate.value)) === authority.rateAuthority.sha256
 
@@ -51,7 +51,7 @@ export const verificationDocument = ({ files, rate }) => {
 
 export const approvalDocument = (verification, approvedBy) => {
   const approvalVersion = verification?.schemaVersion?.replace('customer-defect-triage/real-e2-verification/', '')
-  if (approvedBy !== 'xuyin' || !exact(verification, ['schemaVersion', 'status', 'manifestHash', 'attemptId', 'streamRecordHashes', 'fileHashes']) || !['v2', 'v3'].includes(approvalVersion) || verification.status !== 'green') throw new Error('REAL_E2_APPROVAL_REJECTED')
+  if (approvedBy !== 'xuyin' || !exact(verification, ['schemaVersion', 'status', 'manifestHash', 'attemptId', 'streamRecordHashes', 'fileHashes']) || !['v2', 'v3', 'v4'].includes(approvalVersion) || verification.status !== 'green') throw new Error('REAL_E2_APPROVAL_REJECTED')
   return { schemaVersion: `customer-defect-triage/real-e2-approval/${approvalVersion}`, status: 'approved', approvedBy, manifestHash: verification.manifestHash, attemptId: verification.attemptId, verificationSha256: sha256(canonicalJson(verification)) }
 }
 

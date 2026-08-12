@@ -15,6 +15,8 @@ The existing amendment and real-E2 evidence are immutable. Remediation must be a
 | A1 active suite | Remove the retired literal-home-root test from the active A1 exact file set; retain relocated StageTrust promotion/transition/capsule coverage | Recreate or alias the forbidden legacy root | High; legacy-root restoration violates the canonical storage boundary |
 | Vitest 4 validation | Validate exact test-file names, all file statuses, zero failed/pending/todo tests, and assertion totals without equating logical-suite counters to file count | Rewrite reporter counters | Medium; rewritten evidence is not authentic raw Vitest output |
 | A4/A5/E1 capture | Implement the documented public commands using existing pure modules and protected publication | Keep controller-only artifact generation | Medium; controller-only artifacts cannot prove the public interface works |
+| External authority versioning | Add one append-only v4 successor whose pinned verifier accepts exact v2, v3, and v4 real-E2 package schemas, then make v4 the active attempt while preserving v3 | Normalize newer evidence into v2 before external verification or replace sealed v3 bytes | High; normalization would make the external verifier approve bytes other than the capsule inputs, while replacement would destroy audit history |
+| Verifier installation | Bind the reviewed verifier source hash in the v4 successor, then replace the root-owned installed verifier only after exact-OID review | Leave the v2-only verifier installed and bypass external authority | High; the bypass removes the independent authority boundary required by the Stage 2 contract |
 
 ## Assumptions & open questions
 
@@ -71,6 +73,31 @@ the report, filter a case, run dirty tests, or modify v2 bytes.
 4. Recapture A1-A5/E1, run a fresh authenticated real E2, and write/require
    the final capsule against v3 only. Stage closure and merge remain reserved
    for the user.
+
+### Task 5 — Append-only v4 successor after the real-fetch verifier mismatch
+
+The v3 authority and A1-A5/E1 evidence are sealed or immutable. A fresh
+authenticated model call completed, but the root-owned verifier pinned by
+`stageTrust/authority.mjs` accepts only `/v2` real-E2 schemas while the v3
+application accepts only `/v3`. The two validators therefore have an empty
+intersection. Preserve the partial v3 E2 manifest and the completed-call audit
+facts; no v3 dispatch/result package or capsule may be synthesized around this
+mismatch.
+
+1. Write a red end-to-end verifier test using producer-valid v3 and v4 ten-file
+   packages. Require the pinned Python verifier to accept exact v2, v3, and v4
+   package versions, reject mixed versions, and retain every cardinality, hash,
+   signature, candidate, stream, sanitization, and approval check.
+2. Generalize the amendment and active-attempt selectors to a closed v4
+   variant. Seal `gates/stage-2/trust-amendments/v4/` from the reviewed v3
+   successor, chain the immutable v3 seal, and bind the reviewed verifier source
+   plus its new installed hash.
+3. Install the exact reviewed verifier as root-owned, non-writable executable;
+   verify source/installed hash equality, protected ancestry, allowed signer,
+   v2 compatibility, v3 acceptance, and mixed-version rejection.
+4. Recapture A1-A5/E1 below `attempts/v4/`, perform a new authenticated model
+   call after the v4 seal, publish and approve the exact v4 E2 package, then
+   write and require the final capsule. Stop before `stage-done` or merge.
 
 ## Verification
 
