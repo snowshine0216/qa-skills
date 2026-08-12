@@ -19,6 +19,9 @@ ALLOWED_SIGNERS_PATH = "/usr/local/etc/customer-defect-triage/outer-dispatch-all
 KEY_ID = "customer-defect-triage-outer-dispatch-v1"
 PRINCIPAL = "customer-defect-triage-outer-dispatch"
 NAMESPACE = "customer-defect-triage-outer-dispatch-v1"
+REQUEST_KEYS = ("runId", "issueFingerprint", "issueKey", "lifecycleGeneration", "attemptId", "retryOfAttemptId", "provider", "model", "reasoning", "limits", "promptHash", "requestHash", "acceptedEvidenceIds", "sourceKind")
+ACTUAL_KEYS = ("modelCallId", "timestamps", "timing", "tokens")
+STREAM_RECORD_KEYS = ("schemaVersion", "stream", "manifestHash", *REQUEST_KEYS, *ACTUAL_KEYS, "resultHash", "recordIdentity", "payload", "cost")
 
 
 def canonical(value):
@@ -97,27 +100,16 @@ def ed25519(message, signature, key):
 
 
 def actual(value):
-    keys = ("modelCallId", "timestamps", "timing", "tokens")
-    return exact(value, keys) and isinstance(value["modelCallId"], str) and value["modelCallId"] and isinstance(value["timestamps"], dict) and isinstance(value["timing"], dict) and isinstance(value["tokens"], dict)
+    times = value.get("timestamps", {}); timing = value.get("timing", {}); tokens = value.get("tokens", {})
+    token = lambda item: exact(item, ("value", "reason", "source")) and ((isinstance(item["value"], int) and not isinstance(item["value"], bool) and item["value"] >= 0 and item["reason"] is None and item["source"] in ("provider_usage", "adapter_measurement")) or (item["value"] is None and isinstance(item["reason"], str) and item["reason"] and item["source"] == "unavailable"))
+    return exact(value, ACTUAL_KEYS) and isinstance(value["modelCallId"], str) and value["modelCallId"] and exact(times, ("startedAt", "endedAt")) and all(isinstance(item, str) and item for item in times.values()) and exact(timing, ("queuedMs", "executionElapsedMs", "resumeElapsedMs", "totalElapsedMs")) and all(isinstance(item, int) and not isinstance(item, bool) and item >= 0 for item in timing.values()) and timing["totalElapsedMs"] == sum(timing[key] for key in ("queuedMs", "executionElapsedMs", "resumeElapsedMs")) and exact(tokens, ("inputTokens", "cachedInputTokens", "outputTokens", "reasoningTokens")) and all(token(item) for item in tokens.values())
 
 
-def package_version(manifest, files):
+def package_version(manifest):
     matched = REAL_E2_SCHEMA.fullmatch(manifest.get("schemaVersion", ""))
     if not matched or not manifest["schemaVersion"].endswith("manifest/" + matched.group(1)):
         raise ValueError("manifest")
     version = matched.group(1)
-    def visit(value):
-        if isinstance(value, dict):
-            for key, item in value.items():
-                if key == "schemaVersion" and isinstance(item, str) and item.startswith("customer-defect-triage/real-e2-"):
-                    schema = REAL_E2_SCHEMA.fullmatch(item)
-                    if not schema or schema.group(1) != version:
-                        raise ValueError("schema version")
-                visit(item)
-        elif isinstance(value, list):
-            for item in value:
-                visit(item)
-    visit(files)
     return version
 
 
@@ -135,6 +127,17 @@ def verify_attestation(dispatch, manifest):
         raise ValueError("attestation signature")
 
 
+def stream_records(files, verification, dispatch, manifest, result, version, manifest_hash):
+    records = {}
+    for stream in ("trace", "cost", "journal"):
+        join = files[f"{stream}-join.json"]; record = join.get("record"); receipt = join.get("receipt")
+        payload_keys = ("outputSha256",) if stream == "trace" else ("tokenMeasurements", "rateAuthoritySha256") if stream == "cost" else ("consolidationSha256",)
+        if not exact(join, ("schemaVersion", "stream", "record", "receipt")) or join["schemaVersion"] != f"customer-defect-triage/real-e2-stream-join/{version}" or join["stream"] != stream or not exact(record, STREAM_RECORD_KEYS) or not exact(receipt, ("schemaVersion", "stream", "writeId", "recordHash")) or record["schemaVersion"] != f"customer-defect-triage/real-e2-stream-record/{version}" or record["stream"] != stream or record["manifestHash"] != manifest_hash or record["attemptId"] != manifest["attemptId"] or record["resultHash"] != result["resultHash"] or not exact(record["recordIdentity"], ("path", "writer", "recordSha256")) or not all(isinstance(item, str) and item for item in record["recordIdentity"].values()) or not exact(record["payload"], payload_keys) or receipt["schemaVersion"] != f"customer-defect-triage/real-e2-stream-receipt/{version}" or receipt["stream"] != stream or receipt["writeId"] != f"{manifest['attemptId']}:{stream}" or receipt["recordHash"] != digest(canonical(record)) or any(record[key] != result[key] for key in ACTUAL_KEYS): raise ValueError("stream joins")
+        records[stream] = receipt["recordHash"]
+    if not all(HASH.fullmatch(value or "") for value in records.values()) or verification["streamRecordHashes"] != records or dispatch["externalDispatchAuthority"]["payload"]["streamRecordHashes"] != records: raise ValueError("stream joins")
+    return records
+
+
 def verify_package(payload):
     if not exact(payload, ("candidateCommit", "candidateTree", "artifacts", "identifiers")) or not exact(payload["artifacts"], FILES):
         raise ValueError("package cardinality")
@@ -142,7 +145,7 @@ def verify_package(payload):
     manifest, dispatch, result = files["manifest.json"], files["dispatch-receipt.json"], files["validated-result.json"]
     verification, approval = files["verification.json"], files["approval.json"]
     accepted = manifest.get("acceptedEvidenceIds")
-    version = package_version(manifest, files)
+    version = package_version(manifest)
     body_free_id = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$")
     if not isinstance(manifest.get("authority"), dict) or not OID.fullmatch(manifest["authority"].get("candidateCommit", "")) or not OID.fullmatch(manifest["authority"].get("candidateTree", "")) or not HASH.fullmatch(manifest.get("requestHash", "")) or not isinstance(manifest.get("attemptId"), str) or not isinstance(accepted, list) or not accepted or len(accepted) != len(set(accepted)) or not all(isinstance(item, str) and body_free_id.fullmatch(item) for item in accepted):
         raise ValueError("manifest")
@@ -164,11 +167,7 @@ def verify_package(payload):
     expected_hashes = {name: digest(canonical(files[name])) for name in FILES[:8]}
     if not exact(verification, ("schemaVersion", "status", "manifestHash", "attemptId", "streamRecordHashes", "fileHashes")) or verification["schemaVersion"] != f"customer-defect-triage/real-e2-verification/{version}" or verification["status"] != "green" or verification["manifestHash"] != manifest_hash or verification["attemptId"] != manifest["attemptId"] or verification["fileHashes"] != expected_hashes:
         raise ValueError("verification")
-    streams = ("trace", "cost", "journal")
-    records = {stream: files[f"{stream}-join.json"].get("receipt", {}).get("recordHash") for stream in streams}
-    joins = (files[f"{stream}-join.json"] for stream in streams)
-    if not all(HASH.fullmatch(value or "") for value in records.values()) or verification["streamRecordHashes"] != records or dispatch["externalDispatchAuthority"]["payload"]["streamRecordHashes"] != records or not all(join.get("schemaVersion") == f"customer-defect-triage/real-e2-stream-join/{version}" and join.get("stream") == join.get("record", {}).get("stream") and join.get("stream") in streams and join.get("record", {}).get("manifestHash") == manifest_hash and join.get("record", {}).get("attemptId") == manifest["attemptId"] and join.get("record", {}).get("resultHash") == result["resultHash"] and all(join.get("record", {}).get(key) == result[key] for key in ("modelCallId", "timestamps", "timing", "tokens")) and join.get("receipt", {}).get("recordHash") == digest(canonical(join["record"])) for join in joins):
-        raise ValueError("stream joins")
+    stream_records(files, verification, dispatch, manifest, result, version, manifest_hash)
     sanitization = files["sanitization-result.json"]
     scanned = {name: digest(canonical(files[name])) for name in FILES[:7]}
     if files["resume-receipt.json"].get("schemaVersion") != f"customer-defect-triage/real-e2-resume-receipt/{version}" or sanitization.get("schemaVersion") != f"customer-defect-triage/real-e2-sanitization-result/{version}" or sanitization.get("scannerVersion") != "customer-defect-triage/real-e2-sanitization-scan/v1" or sanitization.get("manifestHash") != manifest_hash or sanitization.get("attemptId") != manifest["attemptId"] or sanitization.get("scannedFileHashes") != scanned or sanitization.get("findings") != [] or sanitization.get("residualFindingCount") != 0:

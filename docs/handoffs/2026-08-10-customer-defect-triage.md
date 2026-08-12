@@ -23,16 +23,16 @@ The user approved [Parallel-Lane Acceleration](../superpowers/plans/2026-08-12-c
 - Fresh v3 A1-A5/E1 artifacts profile-validate. A2 contains 33 issues / 216 comments, A4 has `goldenMatchRate: 1` and zero lost human observations, and A5 is green with zero binding/stream/zero-count findings.
 - The v3 real-E2 manifest is immutable partial evidence. A fresh authenticated call completed as `019ff779-8f98-7dc3-9a4d-6b528bc564d6` with 20,551 input and 346 output tokens, but no dispatch/result package was published because the root-owned verifier is hard-coded to v2 schemas and cannot accept the v3 schemas required by the application.
 - Task 5 in the closure-remediation plan is approved under the user's blanket authority: implement an append-only v4 successor, preserve all v3 bytes, upgrade and re-pin the exact external verifier, recapture evidence, and perform a new real fetch. Stage closure remains reserved for the user.
-- The reviewed v4 implementation is code-only until the next authority boundary: it activates `trust-amendments/v4/` and `attempts/v4/`, preserves v1-v3 history including partial v3 E2 bytes, and pins verifier source SHA-256 `bfa15d43eee740de257e1e9d4ea21ed6b9d5554ad79e9fe0f7fb8105c3c5fb74`. It accepts only internally coherent v2, v3, or v4 E2 packages and rejects mixed packages. It does not install the verifier or write canonical evidence.
+- The reviewed v4 implementation is code-only until the next authority boundary: it activates `trust-amendments/v4/` and `attempts/v4/`, preserves v1-v3 history including partial v3 E2 bytes, and pins verifier source SHA-256 `ef192d5a09202e0c37b11318b6afddd5f1513f433770a5579b0135e041b3c3cc`. It accepts only internally coherent v2, v3, or v4 E2 packages and rejects mixed packages. It does not install the verifier or write canonical evidence.
 - The only production root remains `/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage`; `/Users/xuyin/.qa-skills/output/customer-defect-triage` remains absent. The structured layout source of truth is `docs/design/customer-defect-triage/structured-layout.md`.
 
-### Stage 2 v3 successor — 2026-08-13
+### Stage 2 sealed v3 predecessor — 2026-08-13
 
-- `trust-amendments/v2/` and `attempts/v2/` are sealed superseded evidence. Do not edit their bytes or use their paths for fresh captures.
-- The active authority and evidence paths are `gates/stage-2/trust-amendments/v3/` and `gates/stage-2/attempts/v3/{automated,eyeball,real}/` below the canonical `/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage` root.
-- V3 requires a complete no-rename first-parent range, exact baseline/successor blob maps (including absent leaves), a chained v2 seal digest, exact locked six-file permissions, `xuyin` approval, and matched v3 real-E2/capsule schemas. Mixed v1/v2/v3 variants fail closed.
+- `trust-amendments/v2/`, `trust-amendments/v3/`, `attempts/v2/`, and `attempts/v3/` are immutable superseded evidence. Do not edit their bytes or use their paths for fresh captures.
+- The active authority and evidence paths are `gates/stage-2/trust-amendments/v4/` and `gates/stage-2/attempts/v4/{automated,eyeball,real}/` below the canonical `/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage` root.
+- V4 requires a complete no-rename first-parent range, exact baseline/successor blob maps (including absent leaves), a chained v3 seal digest, exact locked six-file permissions, `xuyin` approval, and matched v4 real-E2/capsule schemas. Mixed v1/v2/v3/v4 variants fail closed.
 - The authentic A3 report contained duplicate parameterized confidence titles. Its two cases now have unique reporter-visible titles: `confidence above maximum` and `confidence below minimum`; duplicate `fullName` validation remains strict.
-- No v3 authority package, evidence, approval, seal, capsule, merge, or Stage 2 closure has been captured by this implementation task.
+- No v4 authority package, evidence, approval, seal, capsule, merge, or Stage 2 closure has been captured by this implementation task.
 
 - Plan: `docs/superpowers/plans/2026-08-09-customer-defect-triage-implementation.md`.
 - Just closed: **Stage 1 — Revised five-project source fidelity** ([PR #688](https://github.com/xuyin_mstr/qa-skills/pull/688), squashed into `codex/customer-defect-triage` as `031023039a9c321b83117abe76f615861ca794cd`).

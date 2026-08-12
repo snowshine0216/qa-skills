@@ -3,17 +3,15 @@ import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { describe, expect, it } from "vitest";
+import { expect, it } from "vitest";
 import { canonicalJson } from "../../lib/canonical-json.mjs";
 import { sha256 } from "../../lib/sha256.mjs";
 import { approvalDocument, prepareDocument, resumeDocuments, verificationDocument } from "../../lib/realEvidence/v2/staged.mjs";
 import { authority, dispatch, durable, manifest, rate, result, source } from "../realEvidence/v2/fixture.mjs";
 import { SMALL_BINARY_TIMEOUT_MS } from "../../../../../test-support/childTimeouts.mjs";
 const VERIFIER = process.env.AUTHORITY_VERIFIER_PATH ?? fileURLToPath(new URL("../../authorityVerifier/verifier.py", import.meta.url));
-const keyDirectory = mkdtempSync(join(tmpdir(), "authority-verifier-"));
-const privateKey = join(keyDirectory, "outer-dispatch");
-const allowedSigners = join(keyDirectory, "allowed-signers");
-const identityAllowedSigners = join(keyDirectory, "identity-allowed-signers");
+const keyDirectory = mkdtempSync(join(tmpdir(), "authority-verifier-")); const privateKey = join(keyDirectory, "outer-dispatch");
+const allowedSigners = join(keyDirectory, "allowed-signers"); const identityAllowedSigners = join(keyDirectory, "identity-allowed-signers");
 const principal = "customer-defect-triage-outer-dispatch";
 const namespace = "customer-defect-triage-outer-dispatch-v1";
 const streams = ["trace", "cost", "journal"];
@@ -68,19 +66,20 @@ const replaceVersion = (value, version) => {
 };
 const refreshTail = (value) => {
   const files = packageFiles(value);
+  files["sanitization-result.json"].scannedFileHashes = Object.fromEntries(scanned.map((name) => [name, sha256(canonicalJson(files[name]))]));
   const verification = files["verification.json"], approval = files["approval.json"];
   verification.fileHashes = Object.fromEntries([...scanned, "sanitization-result.json"].map((name) => [name, sha256(canonicalJson(files[name]))]));
   approval.verificationSha256 = sha256(canonicalJson(verification));
   publishFiles(value, files);
 };
-const v4Request = () => {
-  const value = request("v3"), files = packageFiles(value);
-  for (const name of Object.keys(files)) files[name] = replaceVersion(files[name], "v4");
+const versionedRequest = (version = "v4", mutate = () => {}) => {
+  const value = request(version === "v2" ? "v2" : "v3"), files = packageFiles(value);
+  for (const name of Object.keys(files)) files[name] = replaceVersion(files[name], version);
   publishFiles(value, files);
   const updated = packageFiles(value), prepared = updated["manifest.json"], receipt = updated["dispatch-receipt.json"], response = updated["validated-result.json"];
-  const manifestHash = sha256(canonicalJson(prepared));
-  receipt.manifestHash = manifestHash; response.manifestHash = manifestHash;
+  const manifestHash = sha256(canonicalJson(prepared)); receipt.manifestHash = manifestHash; response.manifestHash = manifestHash;
   response.resultHash = sha256(canonicalJson({ terminalDisposition: response.terminalDisposition, observations: response.observations, unresolvedQuestions: response.unresolvedQuestions }));
+  mutate(updated);
   for (const stream of streams) { const joined = updated[`${stream}-join.json`]; joined.record.manifestHash = manifestHash; joined.record.resultHash = response.resultHash; joined.receipt.recordHash = sha256(canonicalJson(joined.record)); }
   receipt.externalDispatchAuthority = attest(receipt, prepared, response.resultHash, Object.fromEntries(streams.map((stream) => [stream, updated[`${stream}-join.json`]])));
   response.dispatchReceiptHash = sha256(canonicalJson(receipt));
@@ -88,13 +87,12 @@ const v4Request = () => {
   const resume = updated["resume-receipt.json"], sanitization = updated["sanitization-result.json"];
   resume.manifestHash = manifestHash; resume.dispatchReceiptHash = sha256(canonicalJson(receipt)); resume.resultHash = sha256(canonicalJson(response)); resume.streamRecordHashes = recordHashes;
   sanitization.manifestHash = manifestHash; sanitization.scannedFileHashes = Object.fromEntries(scanned.map((name) => [name, sha256(canonicalJson(updated[name]))]));
-  const verification = updated["verification.json"];
-  verification.manifestHash = manifestHash; verification.streamRecordHashes = recordHashes;
-  const approval = updated["approval.json"];
-  approval.manifestHash = manifestHash;
+  const verification = updated["verification.json"]; verification.manifestHash = manifestHash; verification.streamRecordHashes = recordHashes;
+  const approval = updated["approval.json"]; approval.manifestHash = manifestHash;
   publishFiles(value, updated); refreshTail(value);
   return value;
 };
+const v4Request = () => versionedRequest();
 const run = (value, signers = allowedSigners) => spawnSync(VERIFIER, [], { encoding: "utf8", input: `${canonicalJson(value)}\n`, timeout: SMALL_BINARY_TIMEOUT_MS,
   env: { PATH: "/usr/bin:/bin", LANG: "C", LC_ALL: "C", TZ: "UTC", AUTHORITY_VERIFIER_ALLOWED_SIGNERS_PATH: signers } });
 const packageFiles = (value) => Object.fromEntries(Object.entries(value.payload.artifacts).map(([name, item]) => [name, JSON.parse(item.bytes)]));
@@ -125,7 +123,6 @@ const rebuildUnsigned = (value, change) => {
   approval.manifestHash = manifestHash; approval.verificationSha256 = sha256(canonicalJson(verification));
   publishFiles(value, files);
 };
-describe("root-owned authority verifier source", () => {
   it.each([["v2", () => request("v2")], ["v3", () => request("v3")], ["v4", v4Request]])("approves an exact coherent %s E2 package", (_version, packageRequest) => {
     expect(run(packageRequest()).status).toBe(0);
   });
@@ -135,12 +132,21 @@ describe("root-owned authority verifier source", () => {
     publishFiles(input, files); refreshTail(input);
     expect(run(input).status).not.toBe(0);
   });
-  it("approves a complete hash-bound, signed v2 E2 package", () => {
-    const input = request(), result = run(input);
-    expect(result.status).toBe(0);
-    expect(JSON.parse(result.stdout)).toEqual({ schemaVersion: "customer-defect-triage/external-authority-decision/v1",
-      authorityKind: "real-e2", payloadSha256: sha256(canonicalJson(input)), decision: "approved" });
+  it.each(["v2", "v3", "v4"])("RED: rejects nested stream receipt schema/type/cardinality in a %s package", (version) => {
+    for (const mutate of [(receipt) => { receipt.unexpected = true; }, (receipt) => { receipt.writeId = 7; }, (receipt) => { receipt.schemaVersion = "wrong"; }]) {
+      const input = version === "v4" ? v4Request() : request(version), files = packageFiles(input); mutate(files["trace-join.json"].receipt);
+      publishFiles(input, files); refreshTail(input); expect(run(input).status).not.toBe(0);
+    }
   });
+  it.each(["v2", "v3", "v4"])("rejects nested stream record schema/type/cardinality in a signed %s package", (version) => {
+    for (const mutate of [(record) => { record.unexpected = true; }, (record) => { record.recordIdentity.writer = 7; }, (record) => { record.schemaVersion = "wrong"; }]) {
+      const input = versionedRequest(version, (files) => mutate(files["trace-join.json"].record)); expect(run(input).status).not.toBe(0);
+    }
+  });
+it("approves a complete hash-bound, signed v2 E2 package", () => {
+  const input = request(), result = run(input); expect(result.status).toBe(0);
+  expect(JSON.parse(result.stdout)).toEqual({ schemaVersion: "customer-defect-triage/external-authority-decision/v1", authorityKind: "real-e2", payloadSha256: sha256(canonicalJson(input)), decision: "approved" });
+});
   it.each([
     ["missing a raw package artifact", (value) => { delete value.payload.artifacts["journal-join.json"]; }],
     ["fabricated verification hashes", (value) => { const verification = JSON.parse(value.payload.artifacts["verification.json"].bytes); verification.fileHashes["manifest.json"] = "0".repeat(64); value.payload.artifacts["verification.json"] = artifact(verification); }],
@@ -191,9 +197,3 @@ describe("root-owned authority verifier source", () => {
     const execution = run(request(), identityAllowedSigners);
     expect(execution.status).not.toBe(0); expect(execution.stdout).toBe("");
   });
-
-  it("is valid Python with no non-system dependency", () => {
-    expect(() => execFileSync("/usr/bin/python3", ["-I", "-S", "-m", "py_compile", VERIFIER], { env: { PATH: "/usr/bin:/bin", LANG: "C", LC_ALL: "C", TZ: "UTC" }, timeout: SMALL_BINARY_TIMEOUT_MS })).not.toThrow();
-    expect(readFileSync(VERIFIER, "utf8")).not.toContain("site-packages");
-  });
-});

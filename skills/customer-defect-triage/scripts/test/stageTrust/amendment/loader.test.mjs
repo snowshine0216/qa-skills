@@ -4,7 +4,6 @@ import { canonicalJson } from "../../../lib/canonical-json.mjs";
 import { enrichStage2V2Authority, loadStage2V2Authority, loadStage2V3Authority, loadStage2V4Authority } from "../../../lib/stageTrust/amendment/loader.mjs";
 import { STAGE_2_CONTRACT_V1, STAGE_2_CONTRACT_V2, STAGE_2_CONTRACT_V3, text } from "../../../lib/stageTrust/contract.mjs";
 import { validateAmendment } from "../../../lib/stageTrust/amendment/topology.mjs";
-
 const blob = (char) => Object.freeze({ oid: char.repeat(40), mode: "100644", type: "blob" });
 const v2Package = ({ path = "x.mjs", baselineBlob = blob("a"), successorBlob = baselineBlob,
   baselineCommit = "b".repeat(40), successorCommit = "d".repeat(40), priorSealSha256 = "f".repeat(64), version = "v2" } = {}) => {
@@ -93,7 +92,6 @@ it("loads the sealed v2 authority shape consumed by Stage 2 gate commands", asyn
   });
   expect(result.authority.amendment).toMatchObject({ version: "stage-2-trust-amendment/v2", successorCommit: value.successor.commit });
 });
-
 it("validates v1 at its sealed successor boundary before applying changed v2 bytes at current HEAD", async () => {
   const fixture = composedFixture(), observed = [];
   const result = await loadValidated(fixture, (input) => observed.push(input));
@@ -110,7 +108,6 @@ it("validates v1 at its sealed successor boundary before applying changed v2 byt
     transitionDeps: {} }, { loadPrior: async () => fixture.prior }))
     .rejects.toThrow("AMENDMENT_V2_INVALID");
 });
-
 it("does not compare historical v2 bytes against the active worktree", async () => {
   const fixture = composedFixture();
   const fs = { ...fixture.fs, verifyRepositoryMap: async () => { throw new Error("WORKTREE_BLOB_MISMATCH"); } };

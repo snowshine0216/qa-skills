@@ -32,7 +32,6 @@ const runRenderer = (args, environment = {}) => spawnSync(process.execPath, [ren
   env: { ...process.env, ...environment },
 })
 
-describe('A2 renderer', () => {
   it('renders exact sealed 33-issue/216-comment body-free evidence without writing in the test', async () => {
     const writes = []
     const result = await renderCommentAuthorFacts(options, { currentCommit: async () => 'a'.repeat(40), gitTree: async () => 'b'.repeat(40), policy,
@@ -85,8 +84,6 @@ describe('A2 renderer', () => {
       inventory: { commentCount: 216 },
     })
   })
-})
-
 describe('A2 renderer subprocess', () => {
   it('requires explicit fixture injection and ignores environment root redirects', {
     timeout: 3 * NODE_TIMEOUT_MS + 5000,
