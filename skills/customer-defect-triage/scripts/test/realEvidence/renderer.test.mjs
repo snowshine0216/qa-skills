@@ -4,6 +4,7 @@ import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { renderCommentAuthorFacts } from '../../lib/realEvidence/renderer.mjs'
 import policy from '../../../config/comment-author-policy.json' with { type: 'json' }
+import { NODE_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs'
 
 const root = '/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage'
 const options = { sourceManifest: `${root}/gates/stage-1/eyeball/E1/reconciliation.json`,
@@ -23,7 +24,7 @@ const capturePublisher = (writes, failure = null) => async (payload) => {
 const rendererScript = resolve(process.cwd(), 'skills/customer-defect-triage/scripts/render-comment-author-facts.mjs')
 const stage1 = `${root}/gates/stage-1/eyeball/E1`
 const runRenderer = (args, environment = {}) => spawnSync(process.execPath, [rendererScript, ...args], {
-  cwd: process.cwd(), encoding: 'utf8', timeout: 30_000,
+  cwd: process.cwd(), encoding: 'utf8', timeout: NODE_TIMEOUT_MS,
   env: { ...process.env, ...environment },
 })
 
@@ -75,7 +76,9 @@ describe('A2 renderer', () => {
 })
 
 describe('A2 renderer subprocess', () => {
-  it('requires explicit fixture injection and ignores environment root redirects', async () => {
+  it('requires explicit fixture injection and ignores environment root redirects', {
+    timeout: 3 * NODE_TIMEOUT_MS + 5000,
+  }, async () => {
     const fixture = await mkdtemp(resolve(process.cwd(), '.scratch-customer-defect-renderer-'))
     const fixtureRoot = `${fixture}/output/customer-defect-triage`
     await cp(stage1, `${fixtureRoot}/gates/stage-1/eyeball/E1`, { recursive: true })

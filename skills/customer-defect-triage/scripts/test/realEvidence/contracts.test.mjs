@@ -5,6 +5,7 @@ import { approvalDocument, resumeDocuments, validFinalV2Package, verificationDoc
 import { authority, dispatch, durable, manifest, rate, result } from './v2/fixture.mjs'
 import { spawnSync } from 'node:child_process'
 import { resolve } from 'node:path'
+import { BASH_TIMEOUT_MS, SMALL_BINARY_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs'
 
 describe('protected real-E2 compatibility', () => {
   it('rejects authority, dispatch, result, stream, rate, and approval drift', () => {
@@ -37,15 +38,17 @@ describe('protected real-E2 compatibility', () => {
 })
 
 describe('real E2 CLI routing', () => {
-  it('reaches the non-protected implementation and rejects malformed commands as usage', () => {
+  it('reaches the non-protected implementation and rejects malformed commands as usage', {
+    timeout: SMALL_BINARY_TIMEOUT_MS + 2 * BASH_TIMEOUT_MS + 5000,
+  }, () => {
     const root = resolve(import.meta.dirname, '../../../../../')
     const script = 'skills/customer-defect-triage/scripts/run.sh'
     const canonical = '/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage'
-    const head = spawnSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8', timeout: 10_000 }).stdout.trim()
+    const head = spawnSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8', timeout: SMALL_BINARY_TIMEOUT_MS }).stdout.trim()
     const prepare = spawnSync('bash', [script, 'prepare-real-observation-capture', '--source-manifest', `${canonical}/gates/stage-1/eyeball/E1/reconciliation.json`,
-      '--exact-commit', head, '--output-dir', `${canonical}/gates/stage-2/attempts/v2/real/E2`], { cwd: root, encoding: 'utf8', timeout: 30_000 })
+      '--exact-commit', head, '--output-dir', `${canonical}/gates/stage-2/attempts/v2/real/E2`], { cwd: root, encoding: 'utf8', timeout: BASH_TIMEOUT_MS })
     expect(prepare.status).toBe(3); expect(prepare.stderr).toContain('AMENDMENT_V3_INVALID')
-    const malformed = spawnSync('bash', [script, 'prepare-real-observation-capture', '--source-manifest'], { cwd: root, encoding: 'utf8', timeout: 10_000 })
+    const malformed = spawnSync('bash', [script, 'prepare-real-observation-capture', '--source-manifest'], { cwd: root, encoding: 'utf8', timeout: BASH_TIMEOUT_MS })
     expect(malformed.status).toBe(1); expect(malformed.stderr).toContain('REAL_E2_USAGE')
   })
 })
