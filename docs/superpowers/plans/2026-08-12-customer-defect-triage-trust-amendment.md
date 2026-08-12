@@ -1,6 +1,6 @@
 # Plan: Stage 2 Real-Evidence Trust Amendment
 
-**Implementation status (2026-08-12):** Exact successor `18131d4dbf296f4785b4b59f98ff22e742027bfc` is a direct child of fixed baseline `46bb577e82d8f4449ea46fdb618d4fceb7496450`. Independent Spec and Standards/Security reviews found no issues. The exact maps contain 61 changed, 117 protected, and 85 baseline paths. Canonical amendment capture, verification, explicit review by `xuyin`, and sealing are complete; privileged installation, real E2, and final capsule approval remain separate boundaries.
+**Implementation status (2026-08-12):** Exact successor `18131d4dbf296f4785b4b59f98ff22e742027bfc` is a direct child of fixed baseline `46bb577e82d8f4449ea46fdb618d4fceb7496450`. Independent Spec and Standards/Security reviews found no issues. The exact maps contain 61 changed, 117 protected, and 85 baseline paths. Canonical amendment capture, verification, explicit review by `xuyin`, sealing, and separately approved privileged verifier installation are complete. Real dispatch, real-E2 review, and final capsule approval remain separate boundaries.
 
 ## Context
 
@@ -35,7 +35,7 @@ The correction is a second append-only transition. It authorizes replacement tru
 - The existing transition seal must validate at the baseline, successor, and every later first-parent descendant.
 - The production rate authority initially permits measured tokens with pricing unavailable; all monetary fields remain null with an explicit reason.
 - The append-only topology, A2 supplemental prompt artifact, coordinated v2 E2 schemas, and root-owned verifier prerequisite are approved for implementation. Review of the captured amendment is still a distinct approval.
-- Open operational decision: installation of the root-owned verifier is a separate privileged action. The implementation may prepare a reviewed installer/wizard, but cannot treat installation as implicitly approved.
+- The separately approved root-owned verifier installation pins the reviewed executable hash and the Ed25519 public-key fingerprint `SHA256:MJD/Q2admSPyXh345zD4FGcLtfqyHkn360oqPS6oBGo` under root-owned, non-writable ancestors.
 
 ## Out of scope
 

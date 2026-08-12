@@ -92,6 +92,7 @@ Exact-OID reviews of `801fe986` rejected two remaining trust gaps: the inventory
 - Independent exact-OID Spec and Standards/Security reviews reported no findings and marked the successor ready for amendment capture. Focused review suites passed 67 and 51 tests respectively.
 - Exact-successor `npm test` passed all four gates: 1,677 Vitest files passed with 1 skipped; 19,901 tests passed with 12 skipped; 12 isolation suites passed; Bats passed 153 tests with two declared skips; cleanup passed 13/13.
 - Canonical amendment review is complete. The locked mode-`0500` directory contains exactly six mode-`0400` files: `baseline.json` SHA-256 `0853091fc2db5e1aeff7cb1047e6d54215f0d75832455f3295aed5ae0adc4c55`, `successor.json` `8555a5b9967ea7bd390c268c94074d650654cb2815685718f02bf6a9ee44abe5`, `contract.json` `6b463a94a873509865a18d627babf258df3d153578de07ad5c1fd00c63ff02a5`, green `verification.json` `0a3a5e2694fc0ac5a8f6e7b27deb26b6605e0eaed719fdaef7fad5f36918e3a6`, approval by `xuyin` `f07fa4f4c80680670c86ed0befeab87eba53b75058c9e58699ee9141d806d5e2`, and green seal `802e96dc475eba0b2b752493e5bfe80587f4c6e16ee40da1992d357ec6c076e0`. Production `require-entry --stage 2` accepts the sealed amendment.
+- Separately approved privileged installation is complete. `/usr/local/libexec/customer-defect-triage-authority-verifier` is `root:wheel:0555` with SHA-256 `cfd918e3d1fe3c2ae5726dced5e253f7df11731037786770b164e33951d1f6ba`; `/usr/local/etc/customer-defect-triage/outer-dispatch-allowed-signers` is `root:wheel:0444` and pins Ed25519 fingerprint `SHA256:MJD/Q2admSPyXh345zD4FGcLtfqyHkn360oqPS6oBGo` to the fixed principal and namespace. All authority ancestors are root-owned and non-writable. The installed proof verifies, malformed live input fails closed with exit 3, and focused protocol/security verification passes 13/13 tests.
 - No canonical `gates/stage-2/real/E2` directory exists. No output was written beneath `/Users/xuyin/.qa-skills`.
 - The only production root remains `/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage`. The structured code and artifact hierarchy are durable in `docs/design/customer-defect-triage/structured-layout.md` and referenced by `AGENTS.md`.
 
@@ -136,7 +137,7 @@ Exact-OID reviews of `801fe986` rejected two remaining trust gaps: the inventory
 - [x] Implemented and hardened the structured real-evidence command boundary with cheaper `gpt-5.6-terra`/medium implementers, routed the documented commands through `run.sh`, closed descriptor/root publication races, and obtained independent Standards and Spec approval at exact commit `31989b0af5c1c23e416b61b7033167bcaf7a4ae4`.
 - [x] Obtained approval for the append-only real-evidence trust-amendment plan, implemented it with cheaper agents, and received independent exact-OID Spec and Standards/Security approval for successor `18131d4dbf296f4785b4b59f98ff22e742027bfc`.
 - [x] Captured, verified, explicitly approved as `xuyin`, and sealed the append-only amendment at the canonical root. The exact six-file package is locked, and production `require-entry --stage 2` passes.
-- [ ] Run the separately privileged verifier installer only after explicit authorization and verify its root-owned deployment and pinned hash.
+- [x] With separate explicit authorization, installed and verified the root-owned authority verifier and allowed-signers record. Exact hash, owner/mode, ancestry, signer fingerprint, namespace proof, fail-closed live probe, and 13 focused tests are green.
 - [ ] Capture one real exact-commit authenticated-outer-orchestrator manifest/dispatch/result/resume chain; stop for independent E2 approval; run A1–A5/E1–E2; stop for final Stage 2 gate-capsule approval; then close Stage 2 with `stage-done`.
 - [ ] Carry the approved `processedBy[]`/assignment/statistics requirements into Stage 4 and Stage 6 without reintroducing a processed boolean or winner-only processor field.
 - [ ] Address or deliberately schedule the Stage 1 P1 reliability items recorded under `Customer defect triage follow-ups` in `TODOS.md` before unattended Stage 7 rollout.
@@ -156,7 +157,7 @@ Exact-OID reviews of `801fe986` rejected two remaining trust gaps: the inventory
 
 ## Awaiting human confirmation
 
-- Separately authorize privileged verifier installation. Later, separately approve the real E2 verification and final Stage 2 gate capsule. None is authorized by the sealed amendment.
+- Separately authorize the authenticated real dispatch. After capture and verification, separately approve real E2; then separately approve the final Stage 2 gate capsule. None is authorized by the verifier installation.
 
 ## Gotchas & landmines
 
@@ -175,4 +176,4 @@ Exact-OID reviews of `801fe986` rejected two remaining trust gaps: the inventory
 
 ## Next authorized action
 
-Obtain explicit authorization for the separately privileged verifier installation. After installation, verify root ownership, non-writable ancestors, executable mode, and source SHA-256 `cfd918e3d1fe3c2ae5726dced5e253f7df11731037786770b164e33951d1f6ba` before preparing or dispatching real E2. Real dispatch, E2 review, and final capsule approval remain later independent boundaries.
+Obtain explicit authorization for the authenticated real dispatch. Real-E2 review and final capsule approval remain later independent boundaries.
