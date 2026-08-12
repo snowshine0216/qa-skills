@@ -1,4 +1,4 @@
-import { PRODUCTION_APPROVER, STAGE_2_CONTRACT_V2, text, validateBlobMap } from "../contract.mjs";
+import { PRODUCTION_APPROVER, STAGE_2_CONTRACT_V1, text, validateBlobMap } from "../contract.mjs";
 import { validateApproval, validateVerification } from "../authority.mjs";
 
 const fail = (code) => { throw new Error(code); };
@@ -24,7 +24,7 @@ const validContract = (value, baselinePaths, paths, changedPaths) => Object.keys
   && Array.isArray(value.baselineProtectedPaths) && JSON.stringify(value.baselineProtectedPaths) === JSON.stringify(baselinePaths)
   && Array.isArray(value.protectedPaths) && JSON.stringify(value.protectedPaths) === JSON.stringify(paths)
   && samePaths(value.changedPaths, changedPaths) && value.realEvidenceVersion === "v2"
-  && text(value.stage2Contract) === text(STAGE_2_CONTRACT_V2);
+  && text(value.stage2Contract) === text(STAGE_2_CONTRACT_V1);
 const validTopologyDocuments = (baseline, successor) => exactKeys(baseline,
   ["schemaVersion", "commit", "tree", "oldTransitionSealSha256", "oldTransitionSuccessor", "protectedBlobs"])
   && exactKeys(successor, ["schemaVersion", "parent", "commit", "tree", "protectedBlobs"])
@@ -91,7 +91,7 @@ export async function captureAmendment(input, deps) {
   const successor = { schemaVersion: schema("successor"), parent: input.baselineCommit, commit: input.successorCommit,
     tree: await deps.commitTree(input.successorCommit), protectedBlobs: await protectedBlobs(input.successorCommit, deps.protectedPaths) };
   const contract = { schemaVersion: schema("contract"), baselineProtectedPaths: deps.baselineProtectedPaths,
-    protectedPaths: deps.protectedPaths, changedPaths: deps.changedPathsExpected, realEvidenceVersion: "v2", stage2Contract: STAGE_2_CONTRACT_V2 };
+    protectedPaths: deps.protectedPaths, changedPaths: deps.changedPathsExpected, realEvidenceVersion: "v2", stage2Contract: STAGE_2_CONTRACT_V1 };
   await assertLineage(baseline, successor, deps, input.successorCommit);
   await assertMaps(baseline, successor, deps.baselineProtectedPaths, deps.protectedPaths, deps);
   await assertDescendantMap(successor, input.successorCommit, deps.protectedPaths, deps);

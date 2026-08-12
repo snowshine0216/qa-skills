@@ -3,7 +3,7 @@ const COMMANDS = Object.freeze({
   resume: [['--manifest', 'manifest'], ['--dispatch-receipt', 'dispatchReceipt'], ['--result', 'result'], ['--output-dir', 'outputDir']],
   verify: [['--evidence-dir', 'evidenceDir'], ['--expected-commit', 'expectedCommit'], ['--output', 'output']],
   review: [['--evidence-dir', 'evidenceDir'], ['--verification', 'verification'], ['--approved-by', 'approvedBy'], ['--output', 'output']],
-  render: [['--source-manifest', 'sourceManifest'], ['--source-records', 'sourceRecords'], ['--acceptance-output', 'acceptanceOutput'], ['--inventory-output', 'inventoryOutput']],
+  render: [['--attempt-version', 'attemptVersion'], ['--source-manifest', 'sourceManifest'], ['--source-records', 'sourceRecords'], ['--acceptance-output', 'acceptanceOutput'], ['--inventory-output', 'inventoryOutput']],
 })
 
 export const parseRealCommand = (command, args) => {
@@ -18,6 +18,6 @@ export const parseRealCommand = (command, args) => {
     if (!key || typeof value !== 'string' || !value || value.startsWith('--') || Object.hasOwn(result, key)) throw new Error('REAL_E2_USAGE')
     result[key] = value
   }
-  if (Object.keys(result).length !== spec.length) throw new Error('REAL_E2_USAGE')
+  if (Object.keys(result).length !== spec.length || (command === 'render' && !['v2', 'v3'].includes(result.attemptVersion))) throw new Error('REAL_E2_USAGE')
   return result
 }

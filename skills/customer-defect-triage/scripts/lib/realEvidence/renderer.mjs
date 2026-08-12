@@ -69,7 +69,9 @@ const postvalidate = async (acceptance, inventory, commit, tree, input, override
 
 export const renderCommentAuthorFacts = async (input, overrides = {}) => {
   const { root } = roots(overrides)
-  const paths = expectedPaths(root, overrides.attemptVersion ?? 'v2')
+  const attemptVersion = input.attemptVersion ?? overrides.attemptVersion ?? 'v2'
+  if (!['v2', 'v3'].includes(attemptVersion)) throw new Error('A2_CANONICAL_PATH_REQUIRED')
+  const paths = expectedPaths(root, attemptVersion)
   if (!same({ ...input, evidenceOutput: paths.evidenceOutput }, paths)) throw new Error('A2_CANONICAL_PATH_REQUIRED')
   const readBound = overrides.safeStage1Read ?? overrides.safeRead ?? safeStage1Read
   const manifestBytes = await readBound(input.sourceManifest, overrides)

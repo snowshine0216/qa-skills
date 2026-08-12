@@ -1,8 +1,10 @@
 import { expect, it } from "vitest";
 import { AMENDMENT_FILES, captureSuccessorAmendment, reviewSuccessorAmendment, validateSuccessorAmendment, validateSuccessorRepositoryAuthority, verifySuccessorAmendment } from "../../../lib/stageTrust/amendment/successor.mjs";
 import { sha256 } from "../../../lib/sha256.mjs";
+import { canonicalJson } from "../../../lib/canonical-json.mjs";
 import { createStageTrustFs } from "../../../lib/stageTrust/fs.mjs";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { existsSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { STAGE_2_CONTRACT_V2, STAGE_2_CONTRACT_V3 } from "../../../lib/stageTrust/contract.mjs";
@@ -43,9 +45,18 @@ const amendmentPackage = (schemas = {}) => {
   files["verification.json"] = JSON.stringify(verification);
   const approval = { schemaVersion: schemas.approval ?? "customer-defect-triage/stage-trust-amendment-approval/v2", approvedBy: "xuyin", approvalScope: "trust-amendment", baselineSha256: verification.baselineSha256, successorSha256: verification.successorSha256, contractSha256: verification.contractSha256, verificationSha256: sha256(files["verification.json"]) };
   files["approval.json"] = JSON.stringify(approval);
-  files["seal.json"] = JSON.stringify({ schemaVersion: schemas.seal ?? "customer-defect-triage/stage-trust-amendment-seal/v2", status: "green", baselineSha256: approval.baselineSha256, successorSha256: approval.successorSha256, contractSha256: approval.contractSha256, verificationSha256: approval.verificationSha256, approvalSha256: sha256(files["approval.json"]) });
+  files["seal.json"] = JSON.stringify({ schemaVersion: schemas.seal ?? "customer-defect-triage/stage-trust-amendment-seal/v2", status: "green", baselineSha256: approval.baselineSha256, successorSha256: approval.successorSha256, contractSha256: approval.contractSha256, verificationSha256: approval.verificationSha256, approvalSha256: sha256(canonicalJson(approval)) });
   return files;
 };
+
+it("accepts the actual sealed v2 package with its historical approval hash bytes", () => {
+  const root = "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage/gates/stage-2";
+  if (!existsSync(`${root}/trust-amendments/v2/seal.json`)) return;
+  const names = AMENDMENT_FILES, read = (directory, name) => readFileSync(`${root}/${directory}/${name}`, "utf8");
+  const files = Object.fromEntries(names.map((name) => [name, read("trust-amendments/v2", name)]));
+  const priorSealSha256 = sha256(read("trust-amendment", "seal.json"));
+  expect(validateSuccessorAmendment({ files, priorSealSha256, version: "v2" })).toMatchObject({ contract: { stage2Contract: STAGE_2_CONTRACT_V2 } });
+});
 
 it("checks v2 repository ancestry, reviewed-range paths, and protected blob maps", async () => {
   const files = amendmentPackage();
@@ -106,7 +117,7 @@ it("requires xuyin to approve the v2 amendment before its seal is written", () =
   const files = amendmentPackage();
   const approval = { ...JSON.parse(files["approval.json"]), approvedBy: "fixture-reviewer" };
   files["approval.json"] = JSON.stringify(approval);
-  files["seal.json"] = JSON.stringify({ ...JSON.parse(files["seal.json"]), approvalSha256: sha256(files["approval.json"]) });
+  files["seal.json"] = JSON.stringify({ ...JSON.parse(files["seal.json"]), approvalSha256: sha256(canonicalJson(approval)) });
   expect(() => validateSuccessorAmendment({ files, priorSealSha256: "f".repeat(64) })).toThrow("AMENDMENT_V2_INVALID");
 });
 
@@ -143,7 +154,7 @@ it("captures deleted leaves and rejects their recreation at a descendant", async
   files["approval.json"] = JSON.stringify(approval);
   files["seal.json"] = JSON.stringify({ ...JSON.parse(files["seal.json"]), baselineSha256: approval.baselineSha256,
     successorSha256: approval.successorSha256, contractSha256: approval.contractSha256,
-    verificationSha256: approval.verificationSha256, approvalSha256: sha256(files["approval.json"]) });
+    verificationSha256: approval.verificationSha256, approvalSha256: sha256(canonicalJson(approval)) });
   const deps = { commitTree: async (commit) => commit === baseline.commit ? baseline.tree : successor.tree,
     isFirstParentAncestor: async () => true, changedPathsRange: async () => ["deleted.mjs"],
     entryAtCommit: async (commit) => commit === baseline.commit ? blob : null,

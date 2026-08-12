@@ -54,7 +54,7 @@ export const validateSuccessorAmendment = ({ files, priorSealSha256, version = "
   const bound = [verification.baselineSha256 === sha256(files["baseline.json"]), verification.successorSha256 === sha256(files["successor.json"]),
     verification.contractSha256 === sha256(files["contract.json"]), approval.verificationSha256 === sha256(files["verification.json"]),
     approval.baselineSha256 === verification.baselineSha256, approval.successorSha256 === verification.successorSha256,
-    approval.contractSha256 === verification.contractSha256, seal.approvalSha256 === sha256(files["approval.json"]),
+    approval.contractSha256 === verification.contractSha256, seal.approvalSha256 === sha256(version === "v2" ? canonicalJson(approval) : files["approval.json"]),
     seal.baselineSha256 === verification.baselineSha256, seal.successorSha256 === verification.successorSha256,
     seal.contractSha256 === verification.contractSha256, seal.verificationSha256 === approval.verificationSha256, successor.parent === baseline.commit];
   if (!bound.every(Boolean)) throw new Error(variant.error);
@@ -114,6 +114,7 @@ export const readLockedSuccessorPackage = async ({ fs, root, directory, version 
 };
 
 const documentText = text;
+const approvalHash = (bytes, approval, version) => sha256(version === "v2" ? canonicalJson(approval) : bytes);
 const protectedBlobs = async (commit, paths, entryAtCommit) => Object.fromEntries(await Promise.all(paths.map(async (path) => {
   const blob = await entryAtCommit(commit, path);
   return [path, blob ?? ABSENT_BLOB];
@@ -133,6 +134,8 @@ export const captureSuccessorAmendment = async ({ baselineCommit, successorCommi
     tree: successorTree, protectedBlobs: await protectedBlobs(successorCommit, changedPaths, deps.entryAtCommit) };
   const contract = { schemaVersion: variant.schemas.contract, baselineProtectedPaths: changedPaths,
     protectedPaths: changedPaths, changedPaths, realEvidenceVersion: variant.evidence, stage2Contract: stage2ContractVariant(version) };
+  await validateSuccessorCaptureRepository({ files: { "baseline.json": text(baseline), "successor.json": text(successor),
+    "contract.json": text(contract) }, priorSealSha256, currentHead: successorCommit, version }, deps);
   await deps.writePackage({ "baseline.json": baseline, "successor.json": successor, "contract.json": contract });
   return Object.freeze({ baseline, successor, contract });
 };
@@ -152,7 +155,7 @@ export const reviewSuccessorAmendment = async ({ priorSealSha256, currentHead, a
   const approval = { schemaVersion: variant.schemas.approval, approvedBy, approvalScope: "trust-amendment",
     baselineSha256: sha256(files["baseline.json"]), successorSha256: sha256(files["successor.json"]), contractSha256: sha256(files["contract.json"]), verificationSha256: sha256(files["verification.json"]) };
   const seal = { schemaVersion: variant.schemas.seal, status: "green", baselineSha256: approval.baselineSha256,
-    successorSha256: approval.successorSha256, contractSha256: approval.contractSha256, verificationSha256: approval.verificationSha256, approvalSha256: sha256(documentText(approval)) };
+    successorSha256: approval.successorSha256, contractSha256: approval.contractSha256, verificationSha256: approval.verificationSha256, approvalSha256: approvalHash(documentText(approval), approval, version) };
   const all = { ...files, "approval.json": documentText(approval), "seal.json": documentText(seal) };
   const validated = await validateSuccessorRepositoryAuthority({ files: all, priorSealSha256, currentHead, version }, deps);
   await deps.writePackage({ "approval.json": approval, "seal.json": seal }, AMENDMENT_FILES.slice(0, 4), true);

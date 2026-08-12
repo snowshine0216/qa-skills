@@ -21,6 +21,7 @@ export const STAGE2_POST_MIGRATION_FILES = Object.freeze([
   ...Object.values(STAGE_2_CONTRACT.evidence).flatMap(({ paths }) => paths.filter((path) => !path.startsWith("@repository/"))),
   ...Object.values(STAGE_2_CONTRACT_V2.evidence).flatMap(({ paths }) => paths.filter((path) => !path.startsWith("@repository/"))),
   ...REAL_ARTIFACT_NAMES.map((name) => `real/E2/${name}`),
+  ...REAL_ARTIFACT_NAMES.map((name) => `attempts/v3/real/E2/${name}`),
   ...["trace.json", "cost.json", "journal.json"].map((name) => `real/durable-records/attempt-126541196ef1e4f9/${name}`),
   ...["automated/A1/vitest.json", "automated/A2/vitest.json", "automated/A2/comment-author-facts.json", "automated/A2/full-comment-inventory.json", "automated/A2/sanitized-observation-evidence.json", "automated/A3/vitest.json", "automated/A4/evaluation.json", "automated/A5/result.json", "eyeball/E1/chronological-evidence.md", "eyeball/E1/comment-author-provenance.md"],
 ].map((path) => `gates/stage-2/${path}`));

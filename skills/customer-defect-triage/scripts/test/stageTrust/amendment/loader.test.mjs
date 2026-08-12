@@ -1,7 +1,8 @@
 import { expect, it } from "vitest";
 import { sha256 } from "../../../lib/sha256.mjs";
+import { canonicalJson } from "../../../lib/canonical-json.mjs";
 import { enrichStage2V2Authority, loadStage2V2Authority, loadStage2V3Authority } from "../../../lib/stageTrust/amendment/loader.mjs";
-import { STAGE_2_CONTRACT_V2, STAGE_2_CONTRACT_V3, text } from "../../../lib/stageTrust/contract.mjs";
+import { STAGE_2_CONTRACT_V1, STAGE_2_CONTRACT_V2, STAGE_2_CONTRACT_V3, text } from "../../../lib/stageTrust/contract.mjs";
 import { validateAmendment } from "../../../lib/stageTrust/amendment/topology.mjs";
 
 const blob = (char) => Object.freeze({ oid: char.repeat(40), mode: "100644", type: "blob" });
@@ -24,7 +25,7 @@ const v2Package = ({ path = "x.mjs", baselineBlob = blob("a"), successorBlob = b
   files["approval.json"] = text(approval);
   files["seal.json"] = text({ schemaVersion: `customer-defect-triage/stage-trust-amendment-seal/${version}`, status: "green",
     baselineSha256: approval.baselineSha256, successorSha256: approval.successorSha256, contractSha256: approval.contractSha256,
-    verificationSha256: approval.verificationSha256, approvalSha256: sha256(files["approval.json"]) });
+    verificationSha256: approval.verificationSha256, approvalSha256: sha256(version === "v2" ? canonicalJson(approval) : files["approval.json"]) });
   return { baseline, successor, files };
 };
 const v1Package = (oldBlob, successorCommit) => {
@@ -33,7 +34,7 @@ const v1Package = (oldBlob, successorCommit) => {
   const baseline = { schemaVersion: "customer-defect-triage/stage-trust-amendment-baseline/v1", commit: "0".repeat(40), tree: "4".repeat(40),
     oldTransitionSealSha256: sha256("old-seal"), oldTransitionSuccessor: "5".repeat(40), protectedBlobs: { "changed.mjs": oldBlob } };
   const contract = { schemaVersion: "customer-defect-triage/stage-trust-amendment-contract/v1", baselineProtectedPaths: ["changed.mjs"],
-    protectedPaths: ["changed.mjs"], changedPaths: ["changed.mjs"], realEvidenceVersion: "v2", stage2Contract: STAGE_2_CONTRACT_V2 };
+    protectedPaths: ["changed.mjs"], changedPaths: ["changed.mjs"], realEvidenceVersion: "v2", stage2Contract: STAGE_2_CONTRACT_V1 };
   const docs = { baseline, successor, contract };
   docs.verification = { schemaVersion: "customer-defect-triage/stage-trust-amendment-verification/v1", status: "green",
     baselineSha256: sha256(text(baseline)), successorSha256: sha256(text(successor)), contractSha256: sha256(text(contract)) };
