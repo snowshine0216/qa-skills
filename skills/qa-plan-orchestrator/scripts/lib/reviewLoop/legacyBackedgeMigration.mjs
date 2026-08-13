@@ -4,6 +4,7 @@ import { join, relative } from 'node:path'
 import { appendTrace } from '../../../../../lib/run-trace/writer.mjs'
 import { buildStepRecord } from '../../../../../lib/run-trace/events.mjs'
 import { nowIso, readJson, writeFileAtomicExclusive } from '../../../../../lib/json-io.mjs'
+import { legacyEvidence, legacyShapeKind } from './legacyBackedgeEvidence.mjs'
 import { reviewRoundPaths } from './reviewRoundPaths.mjs'
 import { saveState } from '../workflowState/runStateIO.mjs'
 
@@ -19,10 +20,7 @@ export class LegacyBackedgeMigrationError extends Error {
 }
 
 function hasExactLegacyShape(task, evidence) {
-  return task?.current_phase === 'phase_5b_checkpoint_refactor' &&
-    task?.return_to_phase === 'phase5a' &&
-    Number(task?.phase5a_round) === 5 &&
-    Number(task?.phase5b_round) >= 1 &&
+  return legacyShapeKind(task) !== null &&
     evidence?.phase5aAccepted === true &&
     evidence?.phase5bCheckpoint === true &&
     evidence?.lineageValid === true
@@ -66,11 +64,14 @@ function source(role, artifact, runDir, round) {
   return { role, relative_path: relative(runDir, artifact.path), round, sha256: artifact.sha256 }
 }
 
-function receiptFor({ featureId, runKey, task, phase5bRound, sources }) {
+function receiptFor({ featureId, runKey, task, phase5bRound, sources, trace }) {
   return {
     schema_version: 1, migration_id: 'legacy-phase5b-backedge-v1', feature_id: featureId,
     run_key: runKey, phase5a_round: 5, phase5b_round: phase5bRound,
     preserved_counters: { phase5a_round: Number(task.phase5a_round), phase5a_attempts: Number(task.phase5a_attempts || 0), phase5b_round: Number(task.phase5b_round), phase5b_attempts: Number(task.phase5b_attempts || 0) }, sources,
+    ...(trace ? { trace_prefix: {
+      relative_path: 'trace.jsonl', byte_length: Buffer.byteLength(trace.content), sha256: trace.sha256,
+    } } : {}),
     target_transition: { action: 'revalidate_current', currentPhase: 'phase5a', nextPhase: 'phase5a', reasonCode: 'legacy_review_backedge_migrated' },
   }
 }
@@ -108,30 +109,36 @@ async function hasMigrationTrace(runDir) {
   })
 }
 
-function legacyEvidence({ phase5aDraft, phase5aDelta, phase5bAudit, phase5bDelta }) {
+async function loadMigrationArtifacts({ featureId, runDir, state }) {
+  const shapeKind = legacyShapeKind(state.task)
+  const phase5bRound = shapeKind === 'post_backedge'
+    ? Number(state.task.phase5b_attempts)
+    : Number(state.task.phase5b_round)
+  const phase5a = reviewRoundPaths({ phaseId: 'phase5a', featureId, runDir, round: 5 })
+  const phase5b = reviewRoundPaths({ phaseId: 'phase5b', featureId, runDir, round: phase5bRound })
+  const [phase5aDraft, phase5aDelta, phase5bAudit, phase5bDelta] = await Promise.all([
+    readLegacyArtifact(phase5a.draft), readLegacyArtifact(phase5a.reviewDelta),
+    readLegacyArtifact(phase5b.reviewNotes), readLegacyArtifact(phase5b.reviewDelta),
+  ])
+  if (shapeKind !== 'post_backedge') {
+    const phase5bDraft = await readLegacyArtifact(phase5b.draft)
+    return { artifacts: [phase5aDraft, phase5aDelta, phase5bDraft, phase5bAudit, phase5bDelta], phase5bRound, shapeKind }
+  }
+  const [phase5bReviewOutput, phase5bDispatchReceipt, trace] = await Promise.all([
+    readLegacyArtifact(phase5b.reviewOutput), readLegacyArtifact(`${phase5b.reviewOutput}.dispatch-receipt.json`),
+    readLegacyArtifact(join(runDir, 'trace.jsonl')),
+  ])
   return {
-    phase5aAccepted: /^\s*-\s*accept\s*$/mi.test(phase5aDelta.content),
-    phase5bCheckpoint: phase5bAudit.content.trim().length > 0 && /^\s*-\s*return phase5a\s*$/mi.test(phase5bDelta.content),
-    lineageValid: phase5aDraft.content.trim().length > 0,
+    artifacts: [phase5aDraft, phase5aDelta, phase5aDraft, phase5bAudit, phase5bDelta, phase5bReviewOutput, phase5bDispatchReceipt],
+    phase5bRound, shapeKind, trace,
   }
 }
 
-async function loadMigrationArtifacts({ featureId, runDir, state }) {
-  const phase5bRound = Number(state.task.phase5b_round)
-  const phase5a = reviewRoundPaths({ phaseId: 'phase5a', featureId, runDir, round: 5 })
-  const phase5b = reviewRoundPaths({ phaseId: 'phase5b', featureId, runDir, round: phase5bRound })
-  const artifacts = await Promise.all([
-    readLegacyArtifact(phase5a.draft), readLegacyArtifact(phase5a.reviewDelta),
-    readLegacyArtifact(phase5b.draft), readLegacyArtifact(phase5b.reviewNotes), readLegacyArtifact(phase5b.reviewDelta),
-  ])
-  return { artifacts, phase5bRound }
-}
-
-function buildNormalizedState({ state, migration, recovered, phase5aDraft, receiptDigest }) {
+function buildNormalizedState({ state, migration, recovered, phase5aDraft, phase5bRound, receiptDigest }) {
   const transition = { action: 'revalidate_current', currentPhase: 'phase5a', nextPhase: 'phase5a', reasonCode: 'legacy_review_backedge_migrated' }
   return {
     ...state,
-    task: { ...(recovered ? state.task : migration.task), latest_draft_path: phase5aDraft.path, rerun_active_for_phase: 'phase5a', review_transition: transition, legacy_review_backedge_migration: { schema_version: 1, receipt_path: `context/${RECEIPT_NAME}`, receipt_sha256: receiptDigest, status: 'normalized' } },
+    task: { ...(recovered ? state.task : migration.task), phase5b_round: Math.max(Number(state.task.phase5b_round || 0), phase5bRound), latest_draft_path: phase5aDraft.path, rerun_active_for_phase: 'phase5a', review_transition: transition, legacy_review_backedge_migration: { schema_version: 1, receipt_path: `context/${RECEIPT_NAME}`, receipt_sha256: receiptDigest, status: 'normalized' } },
     run: { ...state.run },
   }
 }
@@ -149,29 +156,35 @@ export async function migrateLegacyReviewBackedgeFromRunDir({ featureId, runDir,
   if (state.task?.legacy_review_backedge_migration?.status === 'boundary_revalidated') {
     return { applied: false, reasonCode: 'legacy_migration_complete' }
   }
-  const exactRequested = state.task?.current_phase === 'phase_5b_checkpoint_refactor' &&
-    state.task?.return_to_phase === 'phase5a' && Number(state.task?.phase5a_round) === 5
+  const exactRequested = legacyShapeKind(state.task) !== null
   try {
-    const { artifacts, phase5bRound } = await loadMigrationArtifacts({ featureId, runDir, state })
-    const [phase5aDraft, phase5aDelta, phase5bDraft, phase5bAudit, phase5bDelta] = artifacts
-    if (!hasPassingValidation(state.run, 'phase5a', 5) || !hasPassingValidation(state.run, 'phase5b', phase5bRound)) {
+    const { artifacts, phase5bRound, shapeKind, trace } = await loadMigrationArtifacts({ featureId, runDir, state })
+    const [phase5aDraft, phase5aDelta, phase5bDraft, phase5bAudit, phase5bDelta, phase5bReviewOutput, phase5bDispatchReceipt] = artifacts
+    const phase5bValidationValid = shapeKind === 'post_backedge' || hasPassingValidation(state.run, 'phase5b', phase5bRound)
+    if (!hasPassingValidation(state.run, 'phase5a', 5) || !phase5bValidationValid) {
       throw new LegacyBackedgeMigrationError('validation_lineage_missing')
     }
     const migration = migrateLegacyReviewBackedge({
       task: state.task,
-      evidence: legacyEvidence({ phase5aDraft, phase5aDelta, phase5bAudit, phase5bDelta }),
+      evidence: legacyEvidence({ phase5aDraft, phase5aDelta, phase5bAudit, phase5bDelta, phase5bReviewOutput, phase5bDispatchReceipt, trace, shapeKind }),
     })
     const recovered = state.task?.legacy_review_backedge_migration?.schema_version === 1
     if (!migration.applied && !recovered) {
       if (exactRequested) throw new LegacyBackedgeMigrationError('round_lineage_invalid')
       return migration
     }
-    const sources = [source('phase5a_draft', phase5aDraft, runDir, 5), source('phase5a_delta', phase5aDelta, runDir, 5), source('phase5b_draft', phase5bDraft, runDir, phase5bRound), source('phase5b_audit', phase5bAudit, runDir, phase5bRound), source('phase5b_delta', phase5bDelta, runDir, phase5bRound)]
+    const phase5bSources = shapeKind === 'post_backedge'
+      ? [source('phase5b_input_draft', phase5bDraft, runDir, phase5bRound), source('phase5b_audit', phase5bAudit, runDir, phase5bRound), source('phase5b_delta', phase5bDelta, runDir, phase5bRound), source('phase5b_review_output', phase5bReviewOutput, runDir, phase5bRound), source('phase5b_dispatch_receipt', phase5bDispatchReceipt, runDir, phase5bRound)]
+      : [source('phase5b_draft', phase5bDraft, runDir, phase5bRound), source('phase5b_audit', phase5bAudit, runDir, phase5bRound), source('phase5b_delta', phase5bDelta, runDir, phase5bRound)]
+    const sources = [source('phase5a_draft', phase5aDraft, runDir, 5), source('phase5a_delta', phase5aDelta, runDir, 5), ...phase5bSources]
     const receiptPath = join(runDir, 'context', RECEIPT_NAME)
-    const receipt = receiptFor({ featureId, runKey: state.task.run_key || state.run.run_key, task: state.task, phase5bRound, sources })
+    const receipt = receiptFor({
+      featureId, runKey: state.task.run_key || state.run.run_key, task: state.task,
+      phase5bRound, sources, trace: shapeKind === 'post_backedge' ? trace : null,
+    })
     const receiptDigest = await publishReceipt(receiptPath, receipt)
     await hooks.afterReceipt?.()
-    const normalizedState = buildNormalizedState({ state, migration, recovered, phase5aDraft, receiptDigest })
+    const normalizedState = buildNormalizedState({ state, migration, recovered, phase5aDraft, phase5bRound, receiptDigest })
     await saveState(normalizedState)
     await hooks.afterTaskSave?.()
     await appendMigrationTraceOnce(runDir, normalizedState.task, artifacts)

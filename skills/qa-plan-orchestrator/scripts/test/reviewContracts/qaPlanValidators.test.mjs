@@ -1861,6 +1861,22 @@ describe('validateRoundProgression — Gap #3: rerun_active_for_phase authoritat
     // r2 > r1 so advance check should pass
     expect(result.failures.filter((f) => f.includes('rerun reused'))).toHaveLength(0)
   })
+
+  it('allows the receipt-pinned current round only for a legacy boundary replay', () => {
+    const task = {
+      phase5a_round: 5,
+      latest_draft_phase: 'phase5a',
+      latest_draft_path: 'drafts/qa_plan_phase5a_r5.md',
+      rerun_active_for_phase: 'phase5a',
+    }
+    expect(validateRoundProgression({
+      task, phaseId: 'phase5a', producedDraftPath: 'drafts/qa_plan_phase5a_r5.md',
+      allowCurrentRoundReplay: true,
+    }).ok).toBe(true)
+    expect(validateRoundProgression({
+      task, phaseId: 'phase5a', producedDraftPath: 'drafts/qa_plan_phase5a_r5.md',
+    }).ok).toBe(false)
+  })
 })
 
 // ─────────────────────────────────────────────────────────────────────────────

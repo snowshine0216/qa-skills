@@ -90,7 +90,11 @@ export async function resolveNextReviewRound({ phaseId, runDir, task }) {
       return match ? [Number(match[1])] : []
     })
   const nextAfterRejected = rejectedRounds.length > 0 ? Math.max(...rejectedRounds) + 1 : 1
-  return Math.max(taskRound, nextAfterRejected)
+  const needsFreshLegacyPhase5b = phaseId === 'phase5b' &&
+    task?.legacy_review_backedge_migration?.status === 'boundary_revalidated' &&
+    Number(task?.phase5b_round) === 0 && Number(task?.phase5b_attempts) >= 1 &&
+    (await fileExists(join(runDir, 'phase5b_review_output_r1.md')))
+  return Math.max(taskRound, nextAfterRejected, needsFreshLegacyPhase5b ? 2 : 1)
 }
 
 export function parseDraftRound(path) {

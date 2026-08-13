@@ -27,7 +27,7 @@ import {
   ensureSeedAfterPrepasses,
 } from './phase5aSeedPrompt.mjs'
 import { existingPhase5aSourcePaths } from './phase5aSourceArtifacts.mjs'
-
+import { resolveCertifiedPhase5aDraftPath } from '../reviewContracts/foundationalReadinessStore.mjs'
 // Batch-5: split out of promptBuilders.mjs -- the two public per-phase agent-descriptor
 // builders. buildSinglePhaseReviewAgent was 61 lines (over the 50-line limit); its
 // phase5a/phase5b description branches become their own functions below.
@@ -123,7 +123,12 @@ function buildPhase5bReviewDescription(featureId, paths, phase5aArtifacts, round
 
 async function resolveReviewRoundContext(phaseId, featureId, runDir, task, options) {
   await assertPhasePrerequisites(phaseId, featureId, runDir)
-  const paths = resolvePhasePaths(phaseId, featureId, runDir, task)
+  const basePaths = resolvePhasePaths(phaseId, featureId, runDir, task)
+  const firstValidPhase5b = phaseId === 'phase5b' && (Number(task?.phase5b_round || 0) === 0 || task?.latest_draft_phase === 'phase5a')
+  const certifiedDraft = firstValidPhase5b
+    ? await resolveCertifiedPhase5aDraftPath(runDir, featureId)
+    : ''
+  const paths = certifiedDraft ? { ...basePaths, inputDraftPath: certifiedDraft } : basePaths
   const round = options.round ?? getNextPhaseRound(task, phaseId)
   return {
     paths,
@@ -133,7 +138,7 @@ async function resolveReviewRoundContext(phaseId, featureId, runDir, task, optio
         phaseId: 'phase5a',
         featureId,
         runDir,
-        round: parseDraftRound(paths.inputDraftPath),
+        round: Number(task?.phase5a_round || parseDraftRound(paths.inputDraftPath)),
       })
       : null,
   }

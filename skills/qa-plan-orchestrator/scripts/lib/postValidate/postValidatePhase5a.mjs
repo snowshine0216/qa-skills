@@ -35,6 +35,7 @@ import {
 } from '../reviewLoop/revalidateCurrentBoundary.mjs'
 import { listContextAuditRequirements } from '../reviewContracts/foundationalEvidenceInputs.mjs'
 import { completeRefactorRepair, pendingRefactorRepairOutputFiles } from '../reviewLoop/refactorRepairPaths.mjs'
+import { isLegacyBoundaryReplay, shouldCertifyPhase5a } from '../reviewLoop/legacyBoundaryReplayPolicy.mjs'
 
 export function logBypassEntries(run, phaseId, reviewDeltaContent) {
   if (!run || typeof run !== 'object') return
@@ -91,15 +92,14 @@ async function finalizePhase5aSuccess({ featureId, runDir, state, afterPath, rev
   const nextRun = { ...state.run, bypass_audit_log: [...(state.run.bypass_audit_log || [])] }
   logBypassEntries(nextRun, 'phase5a', reviewDeltaContent)
   const baseTask = { ...state.task, current_phase: 'phase_5a_review_refactor' }
-  const isLegacyBoundaryReplay = baseTask.review_transition?.action === 'revalidate_current' &&
-    baseTask.rerun_active_for_phase === 'phase5a'
+  const legacyReplay = isLegacyBoundaryReplay(baseTask)
   const transition = decideReviewTransition({
     currentPhase: 'phase5a',
     disposition: extractDisposition(reviewDeltaContent, ['## Verdict After Refactor', '## Final Disposition']),
   })
   if (transition.action === 'halt') throw new Error(`HALT_REVIEW_TRANSITION: ${transition.reasonCode}`)
-  const shouldCertify = transition.action === 'advance'
-  const nextTask = isLegacyBoundaryReplay
+  const shouldCertify = shouldCertifyPhase5a(baseTask, transition)
+  const nextTask = legacyReplay
     ? {
       ...applyReviewTransition(baseTask, { action: 'self_loop', currentPhase: 'phase5b', nextPhase: 'phase5b', reasonCode: 'legacy_review_boundary_revalidated' }),
       rerun_active_for_phase: '',

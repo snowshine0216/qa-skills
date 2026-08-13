@@ -19,6 +19,12 @@ export function foundationalReadinessPath(runDir, featureId) {
   return join(runDir, 'context', `foundational_readiness_${featureId}.json`)
 }
 
+export async function resolveCertifiedPhase5aDraftPath(runDir, featureId) {
+  const certificate = await readJson(foundationalReadinessPath(runDir, featureId), null)
+  if (certificate?.schema_version !== 1 || certificate?.feature_id !== featureId || certificate?.status !== 'ready') return ''
+  return String(certificate?.inputs?.draft?.path || '')
+}
+
 function coverageLedgerPath(runDir, featureId) {
   return join(runDir, 'context', `coverage_ledger_${featureId}.json`)
 }

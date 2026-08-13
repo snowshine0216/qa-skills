@@ -183,6 +183,11 @@ describe('foundational readiness contract', () => {
     expect(validateFoundationalCoverage(notes).failures).toContain(
       'Foundational section i18n is not terminal-ready (status: fail).',
     )
+    expect(validateFoundationalCoverage(notes, { historicalStatuses: true })).toEqual({
+      ok: true,
+      failures: [],
+      warnings: ['Historical Phase 5a checklist status retained for i18n: fail.'],
+    })
   })
 
   it('routes immutable reviewer evidence separately from draft-fixable foundation failures', () => {

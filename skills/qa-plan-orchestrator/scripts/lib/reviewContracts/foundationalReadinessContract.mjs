@@ -69,17 +69,19 @@ export function validateContradictionAdjudication(ledger = {}) {
   return result(failures)
 }
 
-export function validateFoundationalCoverage(reviewNotesContent = '') {
+export function validateFoundationalCoverage(reviewNotesContent = '', options = {}) {
   const rows = extractRowsForSection(reviewNotesContent, '## Section Review Checklist', 5)
     .map((cells) => ({ section: cells[0], status: String(cells[2] || '').toLowerCase(), evidence: cells[3] }))
   const failures = []
+  const warnings = []
   for (const section of ['Core Functional Flows', 'Regression / Known Risks', 'i18n']) {
     const row = rows.find((candidate) => candidate.section === section)
     if (!row) failures.push(`Foundational section is missing from the Section Review Checklist: ${section}`)
+    else if (!['pass', 'n/a'].includes(row.status) && options.historicalStatuses) warnings.push(`Historical Phase 5a checklist status retained for ${section}: ${row.status || 'missing'}.`)
     else if (!['pass', 'n/a'].includes(row.status)) failures.push(`Foundational section ${section} is not terminal-ready (status: ${row.status || 'missing'}).`)
     else if (!String(row.evidence || '').trim()) failures.push(`Foundational section ${section} must cite evidence.`)
   }
-  return result(failures)
+  return { ok: failures.length === 0, failures, warnings }
 }
 
 function normalizeResult(entry) {

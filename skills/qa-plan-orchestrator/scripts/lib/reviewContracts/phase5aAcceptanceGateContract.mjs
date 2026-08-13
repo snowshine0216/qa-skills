@@ -19,7 +19,7 @@ export function parseRoundFromDraftPath(path) {
 // NOTE: validateRoundProgression depends on syncTaskDraftState having run first.
 // After the Gap #3 fix, task[phaseId + '_round'] is the orchestrator-owned value
 // during rerun (syncTaskDraftState preserves it instead of inflating from filesystem).
-export function validateRoundProgression({ task = {}, phaseId, producedDraftPath, expectedDraftPath = '' }) {
+export function validateRoundProgression({ task = {}, phaseId, producedDraftPath, expectedDraftPath = '', allowCurrentRoundReplay = false }) {
   const failures = [];
   const priorRound = Number(task?.[`${phaseId}_round`] || 0);
   const producedRound = parseRoundFromDraftPath(producedDraftPath);
@@ -45,7 +45,8 @@ export function validateRoundProgression({ task = {}, phaseId, producedDraftPath
   if (expectedRound > 0 && producedRound !== expectedRound) {
     failures.push(`${phaseId} produced r${producedRound} but the manifest requested r${expectedRound}`);
   }
-  if (rerunRequested && priorRound > 0 && producedRound <= priorRound) {
+  if (rerunRequested && priorRound > 0 && producedRound <= priorRound &&
+      !(allowCurrentRoundReplay && producedRound === priorRound)) {
     failures.push(`${phaseId} rerun reused r${producedRound} instead of advancing beyond r${priorRound}`);
   } else if (rerunRequested && producedRound < 2) {
     failures.push(`${phaseId} rerun reused r${producedRound} instead of advancing beyond r1`);

@@ -19,7 +19,7 @@ import { finalizeFrozenPhase1 } from './spawnPhase1.mjs'
 import { readFrozenRuntime } from '../frozenEvidence/runtime.mjs'
 import { spawnPhase4aShards } from './spawnPhase4a.mjs'
 import { spawnPhase4cAgents } from './spawnPhase4c.mjs'
-import { OrchestratorMaxAttemptsError, resolveMaxAttemptsCeiling, isCachedOutputResume } from './maxAttemptsGuardrail.mjs'
+import { countDispatchedReviewRounds, OrchestratorMaxAttemptsError, resolveMaxAttemptsCeiling, isCachedOutputResume } from './maxAttemptsGuardrail.mjs'
 import { isLegacyReviewSelfLoop, isReviewPhase } from '../reviewLoop/reviewTransition.mjs'
 import { runRevalidateCurrentBoundary } from '../reviewLoop/revalidateCurrentBoundary.mjs'
 import { assertPhase5FoundationReady } from '../reviewContracts/foundationalReadinessStore.mjs'
@@ -38,8 +38,7 @@ const PHASE_TO_GATE = {
 }
 // Loads state, applies the drafting-mode-stamp warning, and handles the
 // already-complete/phase3-prep/phase1-eval-bypass early returns — the
-// "load + early-return checks" half of prepareSpawnPhaseEntry. Split out to
-// clear the 50-line function limit.
+// "load + early-return checks" half of prepareSpawnPhaseEntry.
 async function loadSpawnPhaseState(featureId, runDir, phaseId) {
   const state = await loadState(featureId, runDir)
   const gate = PHASE_TO_GATE[phaseId]
@@ -88,18 +87,21 @@ async function loadSpawnPhaseState(featureId, runDir, phaseId) {
 
   return { done: false, state, attemptsKey }
 }
-
 async function applyMaxAttemptsGuardrail(featureId, runDir, phaseId, state, attemptsKey) {
   const ceiling = resolveMaxAttemptsCeiling(process.env)
   const cachedResume = await isCachedOutputResume(phaseId, featureId, runDir, state.task)
-  if (!cachedResume) {
-    state.task[attemptsKey] = Number(state.task[attemptsKey] || 0) + 1
-    await saveState(state)
-    if (ceiling > 0 && state.task[attemptsKey] > ceiling) {
-      throw new OrchestratorMaxAttemptsError(phaseId, ceiling, featureId)
-    }
+  if (cachedResume) return { state, ceiling, cachedResume }
+  const dispatchedReviewRounds = await countDispatchedReviewRounds(runDir, phaseId)
+  const currentAttempts = dispatchedReviewRounds ?? Number(state.task[attemptsKey] || 0)
+  const nextState = {
+    ...state,
+    task: { ...state.task, [attemptsKey]: currentAttempts + 1 },
   }
-  return { ceiling, cachedResume }
+  await saveState(nextState)
+  if (ceiling > 0 && nextState.task[attemptsKey] > ceiling) {
+    throw new OrchestratorMaxAttemptsError(phaseId, ceiling, featureId)
+  }
+  return { state: nextState, ceiling, cachedResume }
 }
 
 // Setup + gates half of runSpawnPhase: loads state, applies early-return
@@ -108,8 +110,8 @@ async function applyMaxAttemptsGuardrail(featureId, runDir, phaseId, state, atte
 async function prepareSpawnPhaseEntry(featureId, runDir, phaseId) {
   const loaded = await loadSpawnPhaseState(featureId, runDir, phaseId)
   if (loaded.done) return loaded
-  const { ceiling, cachedResume } = await applyMaxAttemptsGuardrail(featureId, runDir, phaseId, loaded.state, loaded.attemptsKey)
-  return { done: false, state: loaded.state, attemptsKey: loaded.attemptsKey, ceiling, cachedResume }
+  const guarded = await applyMaxAttemptsGuardrail(featureId, runDir, phaseId, loaded.state, loaded.attemptsKey)
+  return { done: false, ...guarded, attemptsKey: loaded.attemptsKey }
 }
 
 async function dispatchSpawnPhase(featureId, runDir, phaseId, { state, attemptsKey, ceiling, cachedResume }) {
@@ -164,17 +166,9 @@ export async function runSpawnPhase(featureId, runDir, phaseId) {
   await runPostValidation(featureId, runDir, phaseId, phaseDurationMs)
 }
 
-// Item 003 fix round 2 (finding 1 — poison-cache wedge): every hard error thrown from
-// spawnPhase4aShards/spawnPhase4cAgents over CACHED spawn results (PHASE_4C_AGENT_FAILED,
-// PHASE_4C_INVALID_DISPOSITION, membership errors, HALT_PHASE4A_SHARD_COLLISION,
-// HALT_PHASE4C_SURVIVOR_NOT_FOUND, PHASE_4A_SHARD_FAILED, ...) previously bypassed the repair
-// protocol: isCachedOutputResume was true so no attempt was consumed, and the throw happened
-// BEFORE runValidations so archiveFailedRoundOutputs never ran and no round feedback was
-// written — every --resume re-read the same poison file and threw identically, forever. This
-// wrapper applies the same repair runValidations does: archive the offending cached output
-// file(s), consume an attempt (bounded by FQPO_PHASE_MAX_ATTEMPTS), and write round feedback
-// for the re-dispatched agent. Scoped to cachedResume entries only — a fresh dispatch has
-// nothing cached to poison, and its OrchestratorSpawnSignal must pass through untouched.
+// Cached 4a/4c spawn errors used to skip archive + attempt + feedback, so
+// --resume reread the same poison file. Repair only cachedResume entries;
+// fresh OrchestratorSpawnSignal must pass through.
 async function repairPoisonedCacheOnError(spawnFn, { phaseId, featureId, runDir, state, attemptsKey, ceiling, cachedResume }) {
   try {
     return await spawnFn()

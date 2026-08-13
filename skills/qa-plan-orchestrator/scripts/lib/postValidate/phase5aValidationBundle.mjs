@@ -35,6 +35,7 @@ import { ownerForCoveragePreservation, ownerForFoundationAcceptance, ownerForReq
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { pendingRefactorRepairOutputFiles } from '../reviewLoop/refactorRepairPaths.mjs'
+import { isLegacyBoundaryReplay } from '../reviewLoop/legacyBoundaryReplayPolicy.mjs'
 import { buildFoundationalEvidenceInputs } from '../reviewContracts/foundationalEvidenceInputs.mjs'
 
 function combineResults(results) {
@@ -89,7 +90,6 @@ function buildPhase5aChecks({
     })),
   ]
 }
-
 function buildFoundationalResults({ state, reviewNotesContent, beforeContent, afterContent, auditReqs, coverageLedger, phase5aAuditSidecar, designVocab }) {
   const contextCoverage = validateContextCoverageAudit(reviewNotesContent, auditReqs, {
     requireSupportingAuditSection: normalizeIssueKeys(state.task.supporting_issue_keys).length > 0,
@@ -116,7 +116,7 @@ function buildFoundationalResults({ state, reviewNotesContent, beforeContent, af
       hasUi: resolveFeatureClassification(state.task) === 'user_facing',
     }),
     foundational_coverage: (() => {
-      const reviewerResult = validateFoundationalCoverage(reviewNotesContent)
+      const reviewerResult = validateFoundationalCoverage(reviewNotesContent, { historicalStatuses: isLegacyBoundaryReplay(state.task) })
       return {
         owner: reviewerResult.ok ? 'phase5a-refactor' : 'phase5a-reviewer',
         result: combineResults([
@@ -163,6 +163,7 @@ export async function buildPhase5aValidationBundle(featureId, runDir, state, ctx
   } = ctx
   const roundProgression = validateRoundProgression({
     task: state.task, phaseId: 'phase5a', producedDraftPath: afterPath, expectedDraftPath: '',
+    allowCurrentRoundReplay: isLegacyBoundaryReplay(state.task),
   })
   const requestFulfillment = await loadRequestFulfillment(featureId, runDir)
   const coverageLedger = await loadCoverageLedgerDocument(featureId, runDir)

@@ -166,7 +166,7 @@ export async function runSingleAgent(agentId, prompt, outputFile, opts = {}) {
   // Hoisted above the readiness check so the RESUMED process names the same
   // manifest the dispatching one wrote, without having to write it again.
   const phasePrefix = opts.phaseId ? `${opts.phaseId}-` : ''
-  const manifestPath = dirname(outputFile) + `/.orch-${phasePrefix}${agentId}-manifest.json`
+  const manifestPath = opts.manifestPath || dirname(outputFile) + `/.orch-${phasePrefix}${agentId}-manifest.json`
   const trace = traceCtx(opts, manifestPath)
   const agentSpec = { agentId, prompt, outputFile, agentName: opts.agentName, outputDraftPath: opts.outputDraftPath }
 

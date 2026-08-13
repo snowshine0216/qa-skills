@@ -9,7 +9,7 @@
 // skipped it because S10 rewires this exact surface; instrumenting it first
 // would have instrumented code that no longer exists.
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { validateRecord } from '../../../../../lib/run-trace/schema.mjs'
@@ -19,7 +19,8 @@ vi.mock('../../../../strategy-knowledge/scripts/lib/compile/knowledgeInjector.mj
   get injectKnowledge() { return injectKnowledge },
 }))
 
-const { runWikiInjectionHook, WIKI_INJECTION_STEP } = await import('../../lib/final/wikiInjectionHook.mjs')
+const { handleWikiInjectionResult, runWikiInjectionHook, WIKI_INJECTION_STEP } = await import('../../lib/final/wikiInjectionHook.mjs')
+const { OrchestratorSpawnSignal } = await import('../../lib/spawnAgents.mjs')
 
 const newRunDir = () => mkdtempSync(join(tmpdir(), 'wiki-hook-'))
 
@@ -30,6 +31,17 @@ function readTrace(runDir) {
 }
 
 const buildState = () => ({ run: {}, task: {} })
+
+function writeLegacyCompileManifest(path, outputFile, task = 'Compile the collected QA evidence.') {
+  writeFileSync(path, `${JSON.stringify({
+    requests: [{
+      openclaw: {
+        agentName: 'qa-wiki-compiler',
+        args: { label: 'wiki-compile', task, output_file: outputFile, output_format: 'markdown' },
+      },
+    }],
+  }, null, 2)}\n`)
+}
 
 describe('runWikiInjectionHook', () => {
   afterEach(() => {
@@ -100,6 +112,69 @@ describe('runWikiInjectionHook', () => {
         'qa-plan-orchestrator', 'BCIN-1', runDir,
         { sourceRunDir: runDir, force: false, llmOutputFile: '/raw/llm_compile_output.md' },
       )
+    } finally {
+      rmSync(runDir, { recursive: true, force: true })
+    }
+  })
+
+  it('relays a pending legacy compiler request through a canonical QPO manifest', async () => {
+    const runDir = newRunDir()
+    const outputFile = join(runDir, 'external', 'llm_compile_output.md')
+    const legacyManifestPath = join(runDir, 'spawn_manifest_compile.json')
+    const canonicalManifestPath = join(runDir, '.orch-phase7-wiki-compile-manifest.json')
+    const relayIdentity = { campaign: 'golden-backtest-v1', case_id: 'BCVE-6124', lane: 'unified', trial: 1, attempt: 1 }
+    try {
+      writeLegacyCompileManifest(legacyManifestPath, outputFile)
+      vi.stubEnv('QPO_RELAY_IDENTITY', JSON.stringify(relayIdentity))
+      vi.spyOn(process.stdout, 'write').mockImplementation(() => true)
+      vi.spyOn(process, 'exit').mockImplementation(() => { throw new Error('legacy process.exit called') })
+
+      let signal
+      try {
+        await handleWikiInjectionResult(
+          { pending: true, manifestPath: legacyManifestPath, llmOutputFile: outputFile },
+          { featureId: 'BCVE-6124', runDir, phaseId: 'phase7' },
+        )
+      } catch (error) { signal = error }
+
+      expect(signal).toBeInstanceOf(OrchestratorSpawnSignal)
+      expect(signal.manifestPath).toBe(canonicalManifestPath)
+      expect(JSON.parse(readFileSync(canonicalManifestPath, 'utf8'))).toMatchObject({
+        qpo_run_dir: realpathSync(runDir),
+        status: 'pending',
+        identity: relayIdentity,
+        requests: [{ dispatch: { agentName: 'qa-wiki-compiler', args: { task: 'Compile the collected QA evidence.', output_file: outputFile } } }],
+      })
+      expect(readTrace(runDir)).toContainEqual(expect.objectContaining({
+        kind: 'llm', lifecycle: 'dispatched', manifest_path: canonicalManifestPath,
+      }))
+    } finally {
+      rmSync(runDir, { recursive: true, force: true })
+    }
+  })
+
+  it('closes the canonical compiler call before compiling its resumed output', async () => {
+    const runDir = newRunDir()
+    const outputFile = join(runDir, 'llm_compile_output.md')
+    const legacyManifestPath = join(runDir, 'spawn_manifest_compile.json')
+    const canonicalManifestPath = join(runDir, '.orch-phase7-wiki-compile-manifest.json')
+    try {
+      writeLegacyCompileManifest(legacyManifestPath, outputFile)
+      writeFileSync(outputFile, '# Compiled wiki article\n')
+      injectKnowledge.mockResolvedValue({ compiled: false, reason: 'no-files-collected' })
+      const state = buildState()
+      state.run.wiki_pending_llm_output_file = outputFile
+      state.run.wiki_pending_manifest_path = legacyManifestPath
+
+      await runWikiInjectionHook({ featureId: 'BCVE-6124', runDir, state, phaseId: 'phase7' })
+
+      expect(injectKnowledge).toHaveBeenCalledWith(
+        'qa-plan-orchestrator', 'BCVE-6124', runDir,
+        { sourceRunDir: runDir, force: false, llmOutputFile: outputFile },
+      )
+      expect(readTrace(runDir)).toContainEqual(expect.objectContaining({
+        kind: 'llm', lifecycle: 'completed', manifest_path: canonicalManifestPath,
+      }))
     } finally {
       rmSync(runDir, { recursive: true, force: true })
     }

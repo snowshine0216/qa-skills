@@ -99,6 +99,166 @@ describe('migrateLegacyReviewBackedge', () => {
     }
   })
 
+  it('normalizes the durable post-backedge canary without requiring a nonexistent Phase 5b draft', async () => {
+    const runDir = mkdtempSync(join(tmpdir(), 'legacy-review-post-backedge-'))
+    const contextDir = join(runDir, 'context')
+    const draftsDir = join(runDir, 'drafts')
+    mkdirSync(contextDir)
+    mkdirSync(draftsDir)
+    const taskPath = join(runDir, 'task.json')
+    const runPath = join(runDir, 'run.json')
+    const task = {
+      feature_id: 'TEST-1', run_key: 'legacy-post-backedge',
+      current_phase: 'phase_5a_review_refactor', return_to_phase: 'phase5a',
+      phase5a_round: 5, phase5b_round: 0, phase5a_attempts: 8, phase5b_attempts: 1,
+      latest_draft_phase: 'phase5a', latest_draft_path: join(draftsDir, 'qa_plan_phase5a_r5.md'),
+    }
+    const run = {
+      run_key: 'legacy-post-backedge', blocking_issues: [], advisories: [], bypass_audit_log: [],
+      validation_history: [validationPass('phase5a', 5)],
+    }
+    writeFileSync(taskPath, JSON.stringify(task))
+    writeFileSync(runPath, JSON.stringify(run))
+    writeFileSync(join(draftsDir, 'qa_plan_phase5a_r5.md'), '# accepted draft\n')
+    writeFileSync(join(contextDir, 'review_delta_TEST-1_phase5a_r5.md'), '## Verdict After Refactor\n- return phase5a\n')
+    writeFileSync(join(contextDir, 'checkpoint_audit_TEST-1_phase5b_r1.md'), '## Checkpoint Summary\nready\n')
+    writeFileSync(join(contextDir, 'checkpoint_delta_TEST-1_phase5b_r1.md'), '## Final Disposition\n- return phase5a\n')
+    const reviewOutput = join(runDir, 'phase5b_review_output_r1.md')
+    writeFileSync(reviewOutput, '## Review Complete\n\n- Disposition: return phase5a\n')
+    writeFileSync(`${reviewOutput}.dispatch-receipt.json`, JSON.stringify({
+      schema_version: 1, runtime: 'codex', agent_id: 'phase5b', agent_type: 'qa-reviewer',
+      output_path: reviewOutput,
+    }))
+    writeFileSync(join(runDir, 'trace.jsonl'), [
+      { kind: 'stage', stage: 'phase5a', attempt: 5, lifecycle: 'close' },
+      { kind: 'stage', stage: 'phase5b', attempt: 1, lifecycle: 'open' },
+      { kind: 'stage', stage: 'phase5a', attempt: 6, lifecycle: 'fail', error: 'OrchestratorMaxAttemptsError: Phase phase5a exceeded max attempts (5).' },
+    ].map(row => JSON.stringify(row)).join('\n') + '\n')
+
+    try {
+      const result = await migrateLegacyReviewBackedgeFromRunDir({
+        featureId: 'TEST-1', runDir, state: { taskPath, runPath, task, run },
+      })
+      expect(result.applied).toBe(true)
+      expect(result.state.task.phase5a_round).toBe(5)
+      expect(result.state.task.phase5b_round).toBe(1)
+      expect(result.state.task.review_transition.action).toBe('revalidate_current')
+      const receipt = JSON.parse(readFileSync(join(contextDir, 'legacy_review_backedge_migration_v1.json'), 'utf8'))
+      expect(receipt.phase5b_round).toBe(1)
+      expect(receipt.sources.map(({ role }) => role)).toEqual([
+        'phase5a_draft', 'phase5a_delta', 'phase5b_input_draft', 'phase5b_audit',
+        'phase5b_delta', 'phase5b_review_output', 'phase5b_dispatch_receipt',
+      ])
+      expect(receipt.sources.find(({ role }) => role === 'phase5b_input_draft').relative_path)
+        .toBe('drafts/qa_plan_phase5a_r5.md')
+      expect(receipt.trace_prefix).toMatchObject({
+        relative_path: 'trace.jsonl', sha256: expect.stringMatching(/^[a-f0-9]{64}$/),
+      })
+      expect(receipt.trace_prefix.byte_length).toBeGreaterThan(0)
+    } finally {
+      rmSync(runDir, { recursive: true, force: true })
+    }
+  })
+
+  it('rejects a post-backedge near match without the accepted-boundary trace lineage', async () => {
+    const runDir = mkdtempSync(join(tmpdir(), 'legacy-review-post-backedge-near-match-'))
+    const contextDir = join(runDir, 'context'); const draftsDir = join(runDir, 'drafts')
+    mkdirSync(contextDir); mkdirSync(draftsDir)
+    const taskPath = join(runDir, 'task.json'); const runPath = join(runDir, 'run.json')
+    const task = {
+      feature_id: 'TEST-1', run_key: 'legacy-near-match', current_phase: 'phase_5a_review_refactor',
+      return_to_phase: 'phase5a', phase5a_round: 5, phase5b_round: 0,
+      phase5a_attempts: 8, phase5b_attempts: 1, latest_draft_phase: 'phase5a',
+    }
+    const run = { run_key: 'legacy-near-match', validation_history: [validationPass('phase5a', 5)] }
+    writeFileSync(taskPath, JSON.stringify(task)); writeFileSync(runPath, JSON.stringify(run))
+    writeFileSync(join(draftsDir, 'qa_plan_phase5a_r5.md'), '# draft\n')
+    writeFileSync(join(contextDir, 'review_delta_TEST-1_phase5a_r5.md'), '- return phase5a\n')
+    writeFileSync(join(contextDir, 'checkpoint_audit_TEST-1_phase5b_r1.md'), 'audit\n')
+    writeFileSync(join(contextDir, 'checkpoint_delta_TEST-1_phase5b_r1.md'), '- return phase5a\n')
+    const reviewOutput = join(runDir, 'phase5b_review_output_r1.md')
+    writeFileSync(reviewOutput, 'review\n')
+    writeFileSync(`${reviewOutput}.dispatch-receipt.json`, JSON.stringify({
+      schema_version: 1, agent_id: 'phase5b', agent_type: 'qa-reviewer', output_path: reviewOutput,
+    }))
+    writeFileSync(join(runDir, 'trace.jsonl'), `${JSON.stringify({ kind: 'stage', stage: 'phase5b', attempt: 1, lifecycle: 'open' })}\n`)
+
+    try {
+      await expect(migrateLegacyReviewBackedgeFromRunDir({
+        featureId: 'TEST-1', runDir, state: { taskPath, runPath, task, run },
+      })).rejects.toMatchObject({ reasonCode: 'round_lineage_invalid' })
+    } finally { rmSync(runDir, { recursive: true, force: true }) }
+  })
+
+  it('rejects a post-backedge trace whose guardrail fail is not Phase 5a attempt 6', async () => {
+    const runDir = mkdtempSync(join(tmpdir(), 'legacy-review-post-backedge-attempt7-'))
+    const contextDir = join(runDir, 'context'); const draftsDir = join(runDir, 'drafts')
+    mkdirSync(contextDir); mkdirSync(draftsDir)
+    const taskPath = join(runDir, 'task.json'); const runPath = join(runDir, 'run.json')
+    const task = {
+      feature_id: 'TEST-1', run_key: 'legacy-attempt7', current_phase: 'phase_5a_review_refactor',
+      return_to_phase: 'phase5a', phase5a_round: 5, phase5b_round: 0,
+      phase5a_attempts: 8, phase5b_attempts: 1, latest_draft_phase: 'phase5a',
+    }
+    const run = { run_key: 'legacy-attempt7', validation_history: [validationPass('phase5a', 5)] }
+    writeFileSync(taskPath, JSON.stringify(task)); writeFileSync(runPath, JSON.stringify(run))
+    writeFileSync(join(draftsDir, 'qa_plan_phase5a_r5.md'), '# draft\n')
+    writeFileSync(join(contextDir, 'review_delta_TEST-1_phase5a_r5.md'), '- return phase5a\n')
+    writeFileSync(join(contextDir, 'checkpoint_audit_TEST-1_phase5b_r1.md'), 'audit\n')
+    writeFileSync(join(contextDir, 'checkpoint_delta_TEST-1_phase5b_r1.md'), '- return phase5a\n')
+    const reviewOutput = join(runDir, 'phase5b_review_output_r1.md')
+    writeFileSync(reviewOutput, 'review\n')
+    writeFileSync(`${reviewOutput}.dispatch-receipt.json`, JSON.stringify({
+      schema_version: 1, agent_id: 'phase5b', agent_type: 'qa-reviewer', output_path: reviewOutput,
+    }))
+    writeFileSync(join(runDir, 'trace.jsonl'), [
+      { kind: 'stage', stage: 'phase5a', attempt: 5, lifecycle: 'close' },
+      { kind: 'stage', stage: 'phase5b', attempt: 1, lifecycle: 'open' },
+      { kind: 'stage', stage: 'phase5a', attempt: 7, lifecycle: 'fail', error: 'Phase phase5a exceeded max attempts (5).' },
+    ].map(row => JSON.stringify(row)).join('\n') + '\n')
+
+    try {
+      await expect(migrateLegacyReviewBackedgeFromRunDir({
+        featureId: 'TEST-1', runDir, state: { taskPath, runPath, task, run },
+      })).rejects.toMatchObject({ reasonCode: 'round_lineage_invalid' })
+    } finally { rmSync(runDir, { recursive: true, force: true }) }
+  })
+
+  it('rejects a post-backedge trace with a Phase 5a reviewer dispatch before the attempt-6 fail', async () => {
+    const runDir = mkdtempSync(join(tmpdir(), 'legacy-review-post-backedge-reviewer-'))
+    const contextDir = join(runDir, 'context'); const draftsDir = join(runDir, 'drafts')
+    mkdirSync(contextDir); mkdirSync(draftsDir)
+    const taskPath = join(runDir, 'task.json'); const runPath = join(runDir, 'run.json')
+    const task = {
+      feature_id: 'TEST-1', run_key: 'legacy-reviewer', current_phase: 'phase_5a_review_refactor',
+      return_to_phase: 'phase5a', phase5a_round: 5, phase5b_round: 0,
+      phase5a_attempts: 8, phase5b_attempts: 1, latest_draft_phase: 'phase5a',
+    }
+    const run = { run_key: 'legacy-reviewer', validation_history: [validationPass('phase5a', 5)] }
+    writeFileSync(taskPath, JSON.stringify(task)); writeFileSync(runPath, JSON.stringify(run))
+    writeFileSync(join(draftsDir, 'qa_plan_phase5a_r5.md'), '# draft\n')
+    writeFileSync(join(contextDir, 'review_delta_TEST-1_phase5a_r5.md'), '- return phase5a\n')
+    writeFileSync(join(contextDir, 'checkpoint_audit_TEST-1_phase5b_r1.md'), 'audit\n')
+    writeFileSync(join(contextDir, 'checkpoint_delta_TEST-1_phase5b_r1.md'), '- return phase5a\n')
+    const reviewOutput = join(runDir, 'phase5b_review_output_r1.md')
+    writeFileSync(reviewOutput, 'review\n')
+    writeFileSync(`${reviewOutput}.dispatch-receipt.json`, JSON.stringify({
+      schema_version: 1, agent_id: 'phase5b', agent_type: 'qa-reviewer', output_path: reviewOutput,
+    }))
+    writeFileSync(join(runDir, 'trace.jsonl'), [
+      { kind: 'stage', stage: 'phase5a', attempt: 5, lifecycle: 'close' },
+      { kind: 'stage', stage: 'phase5b', attempt: 1, lifecycle: 'open' },
+      { kind: 'llm', stage: 'phase5a', attempt: 6, agent_name: 'qa-reviewer', lifecycle: 'completed' },
+      { kind: 'stage', stage: 'phase5a', attempt: 6, lifecycle: 'fail', error: 'Phase phase5a exceeded max attempts (5).' },
+    ].map(row => JSON.stringify(row)).join('\n') + '\n')
+
+    try {
+      await expect(migrateLegacyReviewBackedgeFromRunDir({
+        featureId: 'TEST-1', runDir, state: { taskPath, runPath, task, run },
+      })).rejects.toMatchObject({ reasonCode: 'round_lineage_invalid' })
+    } finally { rmSync(runDir, { recursive: true, force: true }) }
+  })
+
   it('raises a typed integrity halt when the exact legacy shape has missing artifacts', async () => {
     const runDir = mkdtempSync(join(tmpdir(), 'legacy-review-migration-missing-'))
     try {
@@ -122,7 +282,6 @@ describe('migrateLegacyReviewBackedge', () => {
       rmSync(runDir, { recursive: true, force: true })
     }
   })
-
   it.each(['afterReceipt', 'afterTaskSave', 'afterTrace'])('recovers after %s without changing receipt or sources', async (hook) => {
     const runDir = mkdtempSync(join(tmpdir(), 'legacy-review-crash-'))
     const context = join(runDir, 'context'); const drafts = join(runDir, 'drafts')

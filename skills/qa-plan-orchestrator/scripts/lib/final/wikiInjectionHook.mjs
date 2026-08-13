@@ -12,11 +12,16 @@
 //
 // Extracting it here is what makes "both paths run the same hook" a fact
 // rather than two implementations that agree today.
+import { readFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { dispatchOf } from '../../../../../lib/dispatchEnvelope.mjs'
 import { saveState } from '../workflowState/runStateIO.mjs'
 import { recordFailedStep, recordStep } from '../trace/stepTrace.mjs'
-import { tracePhaseSpawnPause } from '../cli/phaseTrace.mjs'
+import { OrchestratorSpawnSignal, runSingleAgent } from '../spawnAgents.mjs'
 
 export const WIKI_INJECTION_STEP = 'wiki_knowledge_injection'
+const WIKI_COMPILER_AGENT_ID = 'wiki-compile'
+const WIKI_COMPILER_AGENT_NAME = 'qa-wiki-compiler'
 
 // Pure: the escape hatch for the skip gate. An operator who believes the existing
 // article is wrong (rather than merely unchanged) forces a recompile with
@@ -58,13 +63,41 @@ async function clearPendingCompile(state, articlePath) {
   await saveState(state)
 }
 
+function canonicalWikiManifestPath(runDir, phaseId) {
+  return join(runDir, `.orch-${phaseId}-wiki-compile-manifest.json`)
+}
+
+async function readLegacyCompileRequest(manifestPath, outputFile) {
+  const manifest = JSON.parse(await readFile(manifestPath, 'utf8'))
+  const requests = Array.isArray(manifest?.requests) ? manifest.requests : []
+  const request = requests.length === 1 ? dispatchOf(requests[0]) : null
+  const args = request?.args
+  if (request?.agentName !== WIKI_COMPILER_AGENT_NAME || typeof args?.task !== 'string' || !args.task.trim()) {
+    throw new Error('wiki compiler manifest must contain exactly one named qa-wiki-compiler request')
+  }
+  if (args.output_file !== outputFile) {
+    throw new Error('wiki compiler manifest output does not match the pending LLM output')
+  }
+  return args.task
+}
+
+async function relayPendingWikiCompile({ manifestPath, outputFile, runDir, phaseId }) {
+  const prompt = await readLegacyCompileRequest(manifestPath, outputFile)
+  return runSingleAgent(WIKI_COMPILER_AGENT_ID, prompt, outputFile, {
+    phaseId,
+    runDir,
+    agentName: WIKI_COMPILER_AGENT_NAME,
+    manifestPath: canonicalWikiManifestPath(runDir, phaseId),
+  })
+}
+
 /**
  * Handle the result of injectKnowledge: skipped, compiled, pending,
  * no-files-collected, or error.
  *
- * `pending` emits `SPAWN_MANIFEST: <path>` and exits 0; the orchestrating agent
- * dispatches qa-wiki-compiler and re-runs with --resume so injectKnowledge is
- * called again with opts.llmOutputFile.
+ * `pending` adapts strategy-knowledge's legacy manifest to the canonical QPO
+ * relay and throws OrchestratorSpawnSignal. The public CLI owns the one
+ * SPAWN_MANIFEST emission and resumes with opts.llmOutputFile.
  */
 export async function handleWikiInjectionResult(result, { state, featureId, runDir, phaseId = 'phase7' } = {}) {
   // The SKIP branch. Phase 7 used to dispatch qa-wiki-compiler on every finalize,
@@ -91,13 +124,12 @@ export async function handleWikiInjectionResult(result, { state, featureId, runD
       state.run.wiki_pending_manifest_path = result.manifestPath
       await saveState(state)
     }
-    // This branch exits the process ITSELF, from inside the dispatch, so the
-    // caller's catch never sees it — and process.exit does not flush a pending
-    // async fs write. tracePhaseSpawnPause writes synchronously, and is awaited
-    // here only because deriving the attempt reads the run dir.
-    await tracePhaseSpawnPause(runDir, phaseId, result.manifestPath)
-    process.stdout.write(`SPAWN_MANIFEST: ${result.manifestPath}\n`)
-    process.exit(0)
+    await relayPendingWikiCompile({
+      manifestPath: result.manifestPath,
+      outputFile: result.llmOutputFile,
+      runDir,
+      phaseId,
+    })
     return
   }
 
@@ -129,6 +161,14 @@ export async function runWikiInjectionHook({ featureId, runDir, state, phaseId =
     return
   }
   try {
+    if (state?.run?.wiki_pending_manifest_path && state?.run?.wiki_pending_llm_output_file) {
+      await relayPendingWikiCompile({
+        manifestPath: state.run.wiki_pending_manifest_path,
+        outputFile: state.run.wiki_pending_llm_output_file,
+        runDir,
+        phaseId,
+      })
+    }
     const { injectKnowledge } = await import('../../../../strategy-knowledge/scripts/lib/compile/knowledgeInjector.mjs')
     // sourceRunDir is load-bearing since S0 made runs run-scoped: the
     // collector's derived output/<source>/<key>/ now holds only `latest` and
@@ -141,6 +181,7 @@ export async function runWikiInjectionHook({ featureId, runDir, state, phaseId =
     const result = await injectKnowledge('qa-plan-orchestrator', featureId, runDir, opts)
     await handleWikiInjectionResult(result, { state, featureId, runDir, phaseId })
   } catch (error) {
+    if (error instanceof OrchestratorSpawnSignal) throw error
     // S4 left this catch alone deliberately — S10 rewires the surface, so
     // instrumenting it earlier would have instrumented code that no longer
     // exists. It swallowed the reason the injector was unusable and printed a

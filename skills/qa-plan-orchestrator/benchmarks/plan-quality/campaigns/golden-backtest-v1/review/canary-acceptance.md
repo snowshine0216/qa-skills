@@ -1,96 +1,115 @@
-# Stage 3 canary acceptance dossier
+# Stage 4 canary acceptance dossier
 
 ## Decision
 
-**REJECT measured rollout.** The bounded frozen-design projection remediation
-worked: the existing unscored `BCVE-6124 / unified / trial 1 / attempt 1`
-canary passed Phase 0, emitted native relay manifests, and advanced through
-Phase 5a into Phase 5b. It still did not reach `QPO_TRIAL_COMPLETE`. Phase 5b
-returned the plan to Phase 5a after Phase 5a had exhausted its public five-round
-ceiling, and QPO halted with `Phase phase5a exceeded max attempts (5)`.
+`CANARY-ACCEPTANCE: REJECT — missing causal runtime receipt`
 
-The Stage 3 milestone and gates A1–A3 therefore remain unsatisfied. No measured
-attempt is authorized.
+Recorded 2026-08-13 from the operator, against the existing terminal
+`BCVE-6124 / unified / trial 1 / attempt 1` canary.
 
-## Approved scope and input binding
+**REJECT measured rollout.** The canary is durably terminal and remains
+unscored, but the Stage 4 resume executed the evolving worktree rather than
+the locked sealed generator workspace. No create-only receipt captured that
+source tree before execution, so the terminal artifacts cannot be causally
+bound to the implementation that produced them. The hardened review-migration
+verifier also rejects the retained post-backedge receipt. No measured attempt
+is authorized.
+
+Attempt 1 must not be resumed. Attempt 2 must not be created. Semantic
+evaluation must not start. A replacement canary requires a fresh plan
+decision; attempt 2 remains reserved for BCVE measured trial 1 after a later
+*positive* acceptance.
+
+## Bound identity and inputs
 
 | Coordinate | Bound value |
 | --- | --- |
 | Campaign / role | `golden-backtest-v1` / configured canary (`unscored`) |
 | Attempt | `BCVE-6124 / unified / trial 1 / attempt 1` |
+| QPO run key | `565cd60d-c504-458f-8b7e-1067eb0be24b` |
 | Locked QPO commit | `813ad29ccbd4034040e2710e371dcdc00ff02128` |
-| Backtest-only remediation commit | `435254b4` |
 | Approved input-lock digest | `03f2616394f24c0ea9d2f03a9cd7d76bda76e35570c89b1e658a505274b250fc` |
 | Approved corpus-tree digest | `f7b80a4a18affd9a629e6748521563e5dc2a78b2785c59111bac4833eea0ddaf` |
 | Approved trial-1 manifest | `dbb73223ce601286509632659642a4e5d6b44f4a3378bdd43a5e7f347eda597d` |
 | Attempt materialized manifest | `df78572c1faae07c61a1d52f826d2d6bf0aac4480d086cee6a64bd1b8977e699` |
+| Terminal production binding | `952a07435cd822471792fcb95bdd47883a85e6b076ddb340f9ea8b72f459d084` |
+| Valid exact recovery receipt | `27540f5664db00fd3c5993bdc96a0e48e649097cf805eff385ba884c37e30a2f` |
+| Execution-gate source | `workstation_native_editor=xuyin@strategy.com`, `mobile=xuyin@strategy.com` |
 
-The operator approved the input-lock and corpus-tree digests before the canary,
-then rejected the first Phase 0 result and approved bounded frozen-design
-projection remediation. The operator explicitly required the remediation to be
-backtest-only: ordinary/live QPO must continue using the supplied Confluence URL
-or its persisted live design map.
+The forward-only exact recovery receipt does not overwrite the pre-existing
+unbound invalid `exact.json`. The event ledger binds only the valid
+`exact.recovery-1.json` digest above.
 
-## Frozen-design remediation result
+## Forward-only review convergence
 
-The production backtest runtime now reads only the manifest-declared frozen
-`context/confluence.json`, revalidates containment, regular-file status, byte
-size, and SHA-256, validates its HTTP(S) source URL, and publishes an
-attempt-local immutable design-map shard plus receipt. Only
-`FQPO_DESIGN_MAP_DIR` is added to the backtest invocation environment. The live
-QPO entrypoint and live URL behavior were not changed.
+The durable migration receipt
+`context/legacy_review_backedge_migration_v1.json` binds the accepted Phase 5a
+round-5 draft and reviewer delta, the Phase 5b round-1 audit/delta/reviewer
+output, and the preserved counters. It records exactly one
+`legacy_review_backedge_migrated` transition at the Phase 5a boundary.
 
-The same paused attempt resumed under canonical operator-decision receipts. It
-passed the former `HALT_DESIGN_LINK_UNCONFIRMED` gate and emitted the unchanged
-public relay manifests for spine resolution, coverage mapping, subcategory and
-top-category drafting, Phase 5a review/refactor, and Phase 5b review. This proves
-that the original evidence was present but its design-decision projection was
-missing; the bounded adapter fix made that evidence locatable by pinned QPO.
+The resumed flow revalidated the accepted round-5 draft and used a bounded
+refactor-only repair where required; `phase5a_round` stayed at 5. Phase 5b then
+owned its findings and converged through its self-loop at round 4 before Phase
+6 quality refactor and Phase 7 finalization. Final task state is
+`overall_status=completed`, `current_phase=phase_7_finalization`,
+`phase5a_round=5`, and `phase5b_round=4`.
 
-| Artifact | SHA-256 |
-| --- | --- |
-| attempt-local design map | `231ee2810c90284f9801ef9e1526aa46168ddc2b9511ae6375c68eecee62545b` |
-| design-map receipt | `87a2ab6373743ef1423cf5c19c8a0418a443db9f95c5fe86b0d325e1cb97a7bb` |
-| `campaign-state.json` | `a638ca9157db044fb4a0ccd517ca9869af214517bc932e20d667a272cca664f7` |
-| `events.jsonl` | `1893cac992010f1b5ff29b2ff992338eb2d27ffc50da30d6bc1bca79f57ae028` |
-| attempt `task.json` | `0eb74146cd4090495b5b55d23227e1d8bb84848f43f60998e7f21259c1083c63` |
-| attempt `run.json` | `1c4c727d388d4cbee24b4cf1151af8438dfb6f62254fa1c066213fbe1cb1589d` |
-| attempt `trace.jsonl` | `a3779b7eb09ec2648d8c1a5005edc24d10be6c9045e59b3b7b477b31bc57bf7b` |
+The execution contract contains the user-supplied accountable owner for all
+workstation-native and mobile manual gates, with typed evidence schemas. That
+input was ingested through the public execution-gate boundary rather than
+hand-edited into the run.
 
-## Terminal failure
+These mechanical facts do not repair the missing causal runtime receipt.
 
-Phase 5a required five normal reviewer/refactor rounds to satisfy context-audit,
-risk-traceability, executable-language, and coverage-preservation validators.
-The fifth round passed and QPO advanced to Phase 5b. Phase 5b then returned
-`return phase5a`; the next public resume failed before a new manifest could be
-dispatched:
-
-```text
-Phase phase5a exceeded max attempts (5). This usually means the resume loop has diverged.
-```
-
-Campaign state remains `qpo_paused`, `terminal: false`. Fixing or overriding
-the review-round ceiling is outside the approved frozen-design projection
-scope, so no further mutation or retry was made.
-
-## Stage 3 verification
+## Stage 4 verification
 
 | Gate | Result | Evidence |
 | --- | --- | --- |
-| Input integrity | **PASS** | Public input-only verification returned `INPUTS_VALID` after remediation and after the terminal halt. |
-| Remediation regression suite | **PASS** | Five focused Vitest files passed: 129/129 tests. |
-| A1 — exact validity | **NOT RUN / BLOCKED** | The recovery contract forbids exact evaluation without a terminal QPO receipt. No semantic judge was opened. |
-| A2 — terminal validity | **FAIL** | Scoped `verify` exited 1 with `CAMPAIGN_CLI: trusted trial verification failed`; no `QPO_TRIAL_COMPLETE` exists. |
-| A3 — remains unscored | **FAIL-CLOSED / UNSCORED** | Scoped `report` exited 1 with `CAMPAIGN_REPORT: no reportable evaluation receipts in requested scope`; no evaluation receipt exists. |
+| A1 — same-attempt public resume | **MECHANICAL PASS / TRUST BLOCKED** | Final public invocation exited 0 and printed `QPO_TRIAL_COMPLETE`, but the implementation source tree was not receipt-bound before execution. |
+| A2 — review migration | **FAIL AFTER HARDENING** | The earlier verifier accepted the migration. Final review showed the retained post-backedge receipt did not bind the authoritative accepted-boundary trace prefix; the hardened verifier now rejects it. |
+| A3 — exact only | **PASS** | `EXACT_VALID`; exact receipt has 13/13 valid checks. No semantic workspace/archive was created. |
+| A4 — scoped terminal verify | **PASS** | `TRIAL_VALID`. |
+| A5 — scoped report | **PASS** | `REPORT_READY`; sole ledger row is `unscored_canary`, score denominator is 0. |
+| A6 — dashboard ingestion | **PASS** | `PLAN_QUALITY_TRIAL_VALID`; one read-only synthetic row exposes Phase 5a/5b history and validator-feedback ownership. |
+| A7 — canary only | **PASS** | `CANARY_ONLY_VALID`; no attempt 2 or measured coordinate exists. |
 
-Only `BCVE-6124 / unified / trial 1 / attempt 1` exists. Attempt 2 and every
-BCFR/BCED trial directory remain absent. No measured attempt was started.
+The exact receipt contains 356 evidence rows, 13 evidence-coordinate groups,
+and 13 valid checks, but those checks do not reconstruct missing causal runtime
+provenance. The preliminary report digest is
+`c4658787f679b4c26dc0a8ef461cd05047a96b768eb271fee9b12a12b7d32bbc`.
 
-## Acceptance request
+## Independent review outcome
 
-`CANARY-ACCEPTANCE: REJECT`
+Verdict: **NOT READY TO MERGE**. Operator decision: **REJECT**.
 
-Keep Stage 4 blocked. A new scope decision is required before changing review
-round limits or recovery behavior. The frozen-design projection fix should be
-retained because it is backtest-only, regression-tested, and demonstrably
-cleared the original Phase 0 failure.
+- Future QPO execution must use only the locked sealed workspace; the dirty
+  `repoRoot` override is removed in uncommitted prevention work and is not
+  a retroactive receipt for this attempt.
+- Future post-backedge migration requires the accepted Phase 5a close,
+  Phase 5b entry, exact attempt-6 guardrail failure with no reviewer dispatch,
+  and a digest-bound trace prefix before normalization.
+- Completed public resume must acquire the attempt lease and re-verify its
+  durable binding before returning `QPO_TRIAL_COMPLETE`.
+- Those prevention fixes, if later reviewed and merged, stop recurrence. They
+  cannot prove which code produced this already-terminal attempt.
+
+## Eyeball evidence
+
+- `output/stage-done/qpo-golden-v1-unified-s3-r4/review-transition-timeline.md`
+  shows the retained round-5 acceptance, the one-way migration, the Phase 5b
+  self-loop, and forward completion through Phases 6 and 7.
+- `output/stage-done/qpo-golden-v1-unified-s3-r4/canary-dossier.md`
+  is the captured terminal dossier used for human review.
+- `output/playwright/error-analysis-dashboard/bcve-6124-canary-terminal.png`
+  shows the exact unscored canary with historical Phase 5a starvation, Phase
+  5b convergence, and terminal Phase 7 state.
+
+## Consequences
+
+- Parent-plan Stage 4 (nine measured trials) remains unauthorized.
+- Remediation Stage 4 is closed as rejected. It must not be merged to the
+  integration branch as an accepted canary, and nothing from this workstream
+  may land on `main` on the strength of this attempt.
+- Uncommitted prevention fixes on `codex/qpo-golden-v1-unified-s3-r4` are a
+  later remediation slice, not evidence that this canary is trustworthy.

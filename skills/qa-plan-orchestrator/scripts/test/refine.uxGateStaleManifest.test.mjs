@@ -54,6 +54,10 @@ function seedAuthenticatedProbe(runDir) {
 
 function seedRunDir() {
   const runDir = mkdtempSync(join(tmpdir(), 'qpo-refine-gate-stale-manifest-'))
+  // This suite exercises the UX-gate/no-op boundary, not the independent
+  // post-finalization wiki relay. Keep that relay behind its documented eval
+  // fixture boundary so a canonical wiki manifest cannot mask the assertion.
+  process.env.EVAL_FIXTURES_DIR = runDir
   mkdirSync(join(runDir, 'context'), { recursive: true })
   seedAuthenticatedProbe(runDir)
   writeFileSync(join(runDir, 'context', `figma_metadata_${FID}.md`), PROVISIONAL_FIGMA_CONTENT)

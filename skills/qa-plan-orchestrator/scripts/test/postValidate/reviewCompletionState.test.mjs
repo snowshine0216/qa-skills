@@ -53,4 +53,24 @@ describe('review completion state', () => {
     })
     expect(next.run.refactor_completed_at).toBe('2026-08-12T00:00:00.000Z')
   })
+
+  it('keeps an accepted refactor-only repair as the Phase 6 input lineage', () => {
+    const state = {
+      task: { current_phase: 'phase_5b_checkpoint_refactor', phase5b_round: 0 },
+      run: { review_completed_at: null },
+    }
+    const repaired = '/run/drafts/qa_plan_phase5b_r2_repair_a1.md'
+
+    const next = buildPhase5bCompletionState(state, {
+      transition: { action: 'advance', currentPhase: 'phase5b', nextPhase: 'phase6' },
+      draftPath: repaired,
+      completedAt: '2026-08-12T00:00:00.000Z',
+    })
+
+    expect(next.task).toMatchObject({
+      latest_draft_path: repaired,
+      latest_draft_phase: 'phase5b',
+      phase5b_round: 2,
+    })
+  })
 })

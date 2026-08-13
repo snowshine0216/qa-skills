@@ -11,6 +11,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
   OrchestratorMaxAttemptsError,
+  countDispatchedReviewRounds,
   resolveMaxAttemptsCeiling,
   isCachedOutputResume,
 } from '../../lib/spawn/maxAttemptsGuardrail.mjs'
@@ -103,5 +104,40 @@ describe('isCachedOutputResume', () => {
     writeFileSync(join(dir, 'eval', 'phase5b_refactor_repairs_r2.json'), JSON.stringify({ status: 'pending' }))
 
     await expect(isCachedOutputResume('phase5b', 'FEAT-1', dir, { phase5b_round: 1 })).resolves.toBe(true)
+  })
+
+  it('does not consume another attempt when regenerating an undispatched manifest', async () => {
+    dir = mkdtempSync(join(tmpdir(), 'undispatched-manifest-resume-'))
+    const outputFile = join(dir, 'phase5b_review_output_r3.md')
+    const receiptPath = `${outputFile}.dispatch-receipt.json`
+    writeFileSync(join(dir, '.orch-phase5b-phase5b-manifest.json'), JSON.stringify({
+      status: 'pending',
+      requests: [{ openclaw: { args: { output_file: outputFile, dispatch_receipt_path: receiptPath } } }],
+    }))
+
+    await expect(isCachedOutputResume('phase5b', 'FEAT-1', dir, { phase5b_round: 2 }))
+      .resolves.toBe(true)
+
+    writeFileSync(receiptPath, '{}')
+    await expect(isCachedOutputResume('phase5b', 'FEAT-1', dir, { phase5b_round: 2 }))
+      .resolves.toBe(false)
+  })
+})
+
+describe('countDispatchedReviewRounds', () => {
+  it('counts reviewer receipts but excludes refactors and repairs', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'review-attempt-count-'))
+    try {
+      for (const name of [
+        'phase5b_review_output_r1.md.dispatch-receipt.json',
+        'phase5b_review_output_r2.md.dispatch-receipt.json',
+        'phase5b_refactor_output_r2.md.dispatch-receipt.json',
+        'phase5b_refactor_output_r2_repair_a1.md.dispatch-receipt.json',
+      ]) writeFileSync(join(dir, name), '{}')
+
+      await expect(countDispatchedReviewRounds(dir, 'phase5b')).resolves.toBe(2)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
   })
 })
