@@ -4,7 +4,7 @@
 
 Start parent-plan Stage 4: nine measured unified trials (exact-before-semantic
 evaluation) plus a digest-bound campaign report. The replacement canary is
-operator-accepted and stays unscored.
+operator-accepted, landed on `s3`, and stays unscored.
 
 ## Stage status
 
@@ -14,28 +14,38 @@ operator-accepted and stays unscored.
   `docs/superpowers/plans/2026-08-13-qpo-golden-v1-replacement-canary.md`
 - Operator accept recorded 2026-08-14:
   `CANARY-ACCEPTANCE: ACCEPT — BCVE-6124 / unified / trial 1 / attempt 3`
-- `/stage-done` for replacement-canary Stage 2 **did not close**. A2’s live
-  workspace `git` tail failed because the sealed worktree was disposed after
-  `QPO_TRIAL_COMPLETE`. No merge to `s3`. No PR opened.
+- Just closed: replacement-canary **Stage 2** landed on integration
+  `codex/qpo-golden-v1-unified-s3` as PR #711 squash
+  `6b1fecd75283ee10f9b7e48c6f4fe74f642c399f`
+  (`fix(qpo): land replacement-canary Stage 2 on s3`).
+- `/stage-done` did not merge on its own (A2 live workspace `git` tail failed
+  because the sealed worktree was disposed). The operator then asked to merge
+  `s3-r8` into `s3` before Stage 4; that merge is done.
 - Next: parent-plan **Stage 4 — Nine measured trials and final report**
   - Milestone (verbatim): "After human `CANARY-ACCEPTANCE`, three measured
     unified trials for each v1 ticket complete exact-before-semantic
     evaluation and produce one digest-bound campaign report with no two-lane
     metrics and no canary row in score denominators."
+- Remaining after that: none in the parent plan. The final
+  integration→`main` PR is opened, never merged, and only after the operator
+  asks.
 - Integration branch: `codex/qpo-golden-v1-unified-s3` (worktree kept at
   `/Users/xuyin/.codex/worktrees/cb9c/qa-skills`)
 
 ## Branch + PR
 
-- Current branch: `codex/qpo-golden-v1-unified-s3-r8` at `1b64aaa1`
-  (`fix(qpo): record canary accept and reuse sealed workspace receipts`).
+- Current branch: `codex/qpo-golden-v1-unified-s3` at `6b1fecd7`
+  (`fix(qpo): land replacement-canary Stage 2 on s3 (#711)`).
+- Stage branch `codex/qpo-golden-v1-unified-s3-r8`: deleted after squash
+  (local and `origin`).
 - Open PR to `s3`: **none**.
 - Open PR to `main`: **none**. Do not create one from Stage 4 start.
-- Closed integration PRs: #700, #701, #702, #703, #704, #706, #708, #709.
+- Closed integration PRs: #700, #701, #702, #703, #704, #706, #708, #709,
+  #711.
 
-Before creating `codex/qpo-golden-v1-unified-s4`, land `s3-r8` on `s3` (or
-branch `s4` from `1b64aaa1`). That commit has the receipt-reuse / knowledge
-inspect / EISDIR / fresh-frozen-start fixes Stage 4 will need.
+Create `codex/qpo-golden-v1-unified-s4` from this `s3` HEAD (`6b1fecd7`).
+That commit has the receipt-reuse / knowledge inspect / EISDIR /
+fresh-frozen-start fixes Stage 4 needs.
 
 ## Environment & paths
 
@@ -57,6 +67,7 @@ inspect / EISDIR / fresh-frozen-start fixes Stage 4 will need.
 | Coordinate | Value |
 | --- | --- |
 | Stage 1 merge | `34cd0a4cb5a2fb68d6c7984550cd3983608ac0f5` |
+| Replacement-canary Stage 2 merge | `6b1fecd75283ee10f9b7e48c6f4fe74f642c399f` (PR #711) |
 | Generator pin `qpo_commit` | `c7ba95e616c3045425c3b4adcbadafedf85288f7` |
 | Lock digest | `488f9638a34f3c75553ea7c91f173da3f82e40cde29256be2c4d401ecf2a6425` |
 | Corpus-tree digest | `50d8f5ef2e412f1b47ae1609a1112525c8fdccb436cc43fca765123d111b299a` |
@@ -66,41 +77,33 @@ inspect / EISDIR / fresh-frozen-start fixes Stage 4 will need.
 
 ## Done (with evidence)
 
-- [x] Canary `QPO_TRIAL_COMPLETE` — this `/stage-done` turn re-ran `resume`
-  and printed `QPO_TRIAL_COMPLETE` (exit 0).
-- [x] A3 `EXACT_VALID` (this turn). No semantic archive created.
-- [x] A4 `TRIAL_VALID` (this turn).
-- [x] A5 `REPORT_READY` (this turn); sole ledger row attempt 3
-  `unscored_canary`; denominator 0; digest
-  `c370a5d77bf2b64df1377ebec491c918cb3d0b69ab31ee45a9dc156edd9509d5`.
-- [x] A6 `CANARY_ONLY_VALID` (this turn); attempt-1 exists; attempt-2 absent.
-- [x] A7 `PLAN_QUALITY_TRIAL_VALID` (this turn); one synthetic row
-  `pq-golden-backtest-v1--BCVE-6124--unified--t1--a3`.
+- [x] Canary `QPO_TRIAL_COMPLETE` on attempt 3 (sealed workspace, then disposed).
+- [x] A3 `EXACT_VALID`; A4 `TRIAL_VALID`; A5 `REPORT_READY` digest
+  `c370a5d77bf2b64df1377ebec491c918cb3d0b69ab31ee45a9dc156edd9509d5`;
+  A6 `CANARY_ONLY_VALID`; A7 `PLAN_QUALITY_TRIAL_VALID`.
 - [x] `CANARY-ACCEPTANCE: ACCEPT` recorded in
-  `review/canary-acceptance.md` and `review/README.md`.
-- [ ] A2 full plan command — **failed this `/stage-done` turn**. `jq` on the
-  receipt exited 0; `git -C <workspace_path> rev-parse HEAD` and
-  `status --porcelain --untracked-files=no` exited 128 because the workspace
-  directory no longer exists.
+  `review/canary-acceptance.md` and `review/README.md`. Attempt-1 REJECT kept.
+- [x] PR #711 opened against `codex/qpo-golden-v1-unified-s3` (not `main`),
+  topology/protected checks passed, squash-merged, stage branch deleted.
+  Merge SHA `6b1fecd75283ee10f9b7e48c6f4fe74f642c399f`.
+- [x] Worktree switched to `codex/qpo-golden-v1-unified-s3` at that SHA and
+  kept at `/Users/xuyin/.codex/worktrees/cb9c/qa-skills`. `origin/main` is
+  still `d9bf31e6` (untouched).
 
 ## Remaining (ordered)
 
-1. Decide how to treat A2’s live git tail (workspace disposed after
-   complete). Do not recreate a fake live tree and call it the execution
-   workspace. Either waive that tail as operator override, or amend the
-   Stage 2 A2 criterion to the surviving receipt bytes.
-2. Land `s3-r8` (`1b64aaa1`) on `s3`. `/stage-done` did not merge.
-3. Create `codex/qpo-golden-v1-unified-s4` from that `s3` HEAD.
-4. Run nine measured trials: BCVE-6124 / BCFR-4963 / BCED-5432, three each.
+1. Create `codex/qpo-golden-v1-unified-s4` from `s3` HEAD `6b1fecd7`.
+2. Run nine measured trials: BCVE-6124 / BCFR-4963 / BCED-5432, three each.
    BCVE trial 1 uses **attempt 2**. Other tickets use attempt 1.
    Evaluate **exact-before-semantic**. Do not score attempt 3. Do not resume
    attempt 1.
-5. Do not open a PR to `main` until the operator asks after Stage 4.
+3. Do not open a PR to `main` until the operator asks after Stage 4.
 
 ## Deviations
 
-- `/stage-done` stopped at the A2 live-workspace git tail. Receipt A2 still
-  binds pin/path/`no_replace`.
+- `/stage-done` stopped at the A2 live-workspace git tail. The operator waived
+  that tail as a merge blocker by asking to land `s3-r8` on `s3` anyway.
+  Receipt A2 still binds pin/path/`no_replace`.
 - Inspect ignores `knowledge/` porcelain; hash skips `EISDIR`; resume starts
   QPO fresh until frozen bind; existing matching workspace receipt is reused.
 - Named Grok `qa-*` types were listed but rejected; dispatch used
@@ -108,11 +111,7 @@ inspect / EISDIR / fresh-frozen-start fixes Stage 4 will need.
 
 ## Awaiting human confirmation
 
-- A2 live `git -C <workspace>` tail failed (workspace disposed). `/stage-done`
-  did not merge. Waive that tail, or change the A2 criterion, then re-run
-  `/stage-done` if you still want `s3-r8` merged via that gate.
-- Stage 2 eyeball E1–E3 were not captured this turn because the automated
-  gate stopped first.
+- none for the `s3-r8` → `s3` merge. Stage 4 has not started.
 
 ## Gotchas & landmines
 
@@ -136,13 +135,13 @@ inspect / EISDIR / fresh-frozen-start fixes Stage 4 will need.
 ## Next command to run
 
 ```
-# New session — parent Stage 4 from a branch that contains 1b64aaa1.
-# First land s3-r8 on s3 (manual merge or a later /stage-done after A2 waiver).
-# Then:
+# New session — parent Stage 4 from s3 HEAD that contains the canary land.
 
 git -C /Users/xuyin/.codex/worktrees/cb9c/qa-skills fetch
-git -C /Users/xuyin/.codex/worktrees/cb9c/qa-skills checkout -b codex/qpo-golden-v1-unified-s4 \
-  $(git -C /Users/xuyin/.codex/worktrees/cb9c/qa-skills rev-parse --verify 1b64aaa1)
+git -C /Users/xuyin/.codex/worktrees/cb9c/qa-skills checkout -b \
+  codex/qpo-golden-v1-unified-s4 \
+  $(git -C /Users/xuyin/.codex/worktrees/cb9c/qa-skills rev-parse --verify \
+    origin/codex/qpo-golden-v1-unified-s3)
 
 # First measured trial: BCVE-6124 / unified / trial 1 / attempt 2
 # Evaluate exact-before-semantic. Do not resume attempt 1. Do not score attempt 3.
