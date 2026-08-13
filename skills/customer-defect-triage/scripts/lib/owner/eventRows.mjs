@@ -1,5 +1,5 @@
-import { atOrBeforeCutoff } from './commentRows.mjs'
 import { evidenceSha256 } from './evidenceHash.mjs'
+import { atOrBeforeCutoff } from './timestamp.mjs'
 
 const actorState = (author) => typeof author?.accountId === 'string' && author.accountId
   && typeof author?.accountType === 'string' && author.accountType

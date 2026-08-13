@@ -1,7 +1,6 @@
 import { collectCommentAuthorFacts } from '../comment-author-facts.mjs'
 import { evidenceSha256 } from './evidenceHash.mjs'
-
-export const atOrBeforeCutoff = (timestamp, cutoff) => !timestamp || timestamp <= cutoff
+import { atOrBeforeCutoff, toRfc3339Z } from './timestamp.mjs'
 
 const authorState = (fact) => typeof fact.authorAccountId === 'string' && fact.authorAccountId
   && typeof fact.authorAccountType === 'string' && fact.authorAccountType
@@ -38,13 +37,13 @@ const commentRow = (fact, context) => {
     issueKey: fact.issueKey,
     lifecycleGeneration: fact.lifecycleGeneration,
     commentId: fact.commentId,
-    commentCreatedAt: fact.commentCreatedAt,
+    commentCreatedAt: toRfc3339Z(fact.commentCreatedAt),
     ...authorState(fact),
     sourceRevision: fact.sourceRevision,
     sourcePolicyVersion: fact.sourcePolicyVersion,
     redactionProfileVersion: fact.redactionProfileVersion,
     asOfCutoff: fact.asOfCutoff,
-    observedAt: fact.commentCreatedAt ?? context.observedAt,
+    observedAt: toRfc3339Z(fact.commentCreatedAt) ?? toRfc3339Z(context.observedAt),
   }
   return { ...row, evidenceSha256: evidenceSha256(commentEvidence(row)) }
 }

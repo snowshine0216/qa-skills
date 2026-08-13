@@ -9,7 +9,11 @@ import {
   CANDIDATE_ACCOUNT_IDS,
   CANDIDATE_COMMIT,
   CANDIDATE_TREE,
+  REDACTION_PROFILE,
   SANITIZED_HISTORY,
+  SOURCE_POLICY,
+  SOURCE_REVISION,
+  comment,
 } from './fixtures.mjs'
 
 const COMMENT_FIELDS = [
@@ -101,6 +105,41 @@ describe('buildRawProcessorLedger', () => {
     expect(byKind.closure.eventId).toBe('hist-close')
     expect(events.find(({ eventId }) => eventId === 'hist-late')).toBeUndefined()
     expect(events.every((row) => !Object.hasOwn(row, 'processedBy'))).toBe(true)
+  })
+
+  it('drops evening-EDT comments past the as-of cutoff and stores RFC3339 Z instants', () => {
+    const ledger = buildRawProcessorLedger({
+      ...SANITIZED_HISTORY,
+      issues: [{
+        issueKey: 'BCVE-1',
+        lifecycleGeneration: 1,
+        sourceRevision: SOURCE_REVISION,
+        sourcePolicyVersion: SOURCE_POLICY,
+        redactionProfileVersion: REDACTION_PROFILE,
+        comments: [
+          comment({
+            id: 'kept-est',
+            accountId: CANDIDATE_ACCOUNT_IDS.xuyin,
+            created: '2026-08-05T19:00:00.000-0500',
+          }),
+          comment({
+            id: 'evening-edt',
+            accountId: CANDIDATE_ACCOUNT_IDS.pchen,
+            created: '2026-08-05T21:00:00.000-0400',
+          }),
+        ],
+        changelog: [],
+      }],
+    })
+    const comments = commentRows(ledger)
+
+    expect(comments.find(({ commentId }) => commentId === 'evening-edt')).toBeUndefined()
+    expect(comments).toEqual([expect.objectContaining({
+      commentId: 'kept-est',
+      commentCreatedAt: '2026-08-06T00:00:00.000Z',
+      observedAt: '2026-08-06T00:00:00.000Z',
+    })])
+    expect(comments.every((row) => row.commentCreatedAt.endsWith('Z') && row.observedAt.endsWith('Z'))).toBe(true)
   })
 
   it('does not use a QA Owner shortcut or any roster match before approval', () => {

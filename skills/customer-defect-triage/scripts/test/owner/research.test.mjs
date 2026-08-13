@@ -91,6 +91,22 @@ describe('researchOwnerHistory', () => {
     expect(result.candidateUniverse.candidates[0].accountId).toBe(universe.candidates[0].accountId)
   })
 
+  it('persists only comment-processor-ledger rows to the raw processor JSONL', async () => {
+    const outputDir = await tempRoot()
+    const result = await researchOwnerHistory({
+      history: SANITIZED_HISTORY,
+      sourceConfig: { projects: [...EXACT_PROJECTS] },
+      outputDir,
+    })
+    const persisted = (await readFile(join(outputDir, 'processor', 'raw-pre-roster-processor-evidence.jsonl'), 'utf8'))
+      .trim().split('\n').map((line) => JSON.parse(line))
+
+    expect(persisted.length).toBeGreaterThan(0)
+    expect(persisted.every((row) => row.schemaVersion === 'customer-defect-triage/comment-processor-ledger/v1')).toBe(true)
+    expect(persisted.some((row) => row.schemaVersion === 'customer-defect-triage/pre-roster-evidence/v1')).toBe(false)
+    expect(result.ledger.some((row) => row.schemaVersion === 'customer-defect-triage/pre-roster-evidence/v1')).toBe(true)
+  })
+
   it('refuses a non-exact project list and never writes outside the injected root', async () => {
     await expect(researchOwnerHistory({
       history: SANITIZED_HISTORY,
