@@ -1,7 +1,7 @@
 import { dirname } from "node:path";
 import { canonicalJson } from "../canonical-json.mjs";
 import { sha256 } from "../sha256.mjs";
-import { gateRoot, hash, oid, stageContract } from "./contract.mjs";
+import { gateRoot, hash, oid, stage2AttemptVersion, stageContract } from "./contract.mjs";
 const words = (value) => value.split(" ");
 export const REAL_ARTIFACT_NAMES_V1 = Object.freeze(words("manifest.json dispatch-receipt.json validated-result.json resume-receipt.json trace-join.json cost-join.json journal-join.json sanitization-result.json"));
 export const REAL_ARTIFACT_SCHEMAS_V1 = Object.freeze(words("observation-spawn-manifest observation-dispatch-receipt observation-result observation-resume-state observation-stream-write-receipt observation-stream-write-receipt observation-stream-write-receipt sanitized-evidence-manifest").map((name) => `customer-defect-triage/${name}/v1`));
@@ -41,7 +41,10 @@ export const validIsoTimestamp = (value) => {
   return same(parts, actual);
 };
 export const fields = (value, expected) => value && typeof value === "object" && !Array.isArray(value) && same(Object.keys(value).sort(), [...expected].sort());
-export const gateResultPath = (root, stage) => `${gateRoot(root)}/stage-${stage}/gate-result.json`;
+export const gateResultPath = (root, stage, contract = null) => {
+  const version = stage === 2 ? stage2AttemptVersion(contract) : null;
+  return version ? `${gateRoot(root)}/stage-2/attempts/${version}/gate-result.json` : `${gateRoot(root)}/stage-${stage}/gate-result.json`;
+};
 export const evidenceMap = (items) => Object.fromEntries(items.map(({ id, profile, artifacts }) => [id, { profile, artifacts }]));
 export const generationId = ({ issueKey, lifecycleGeneration }) => `${issueKey}:${lifecycleGeneration}`;
 const evidencePath = (root, stage, path) => path.startsWith("@repository/") ? path.slice("@repository/".length) : `${gateRoot(root)}/stage-${stage}/${path}`;

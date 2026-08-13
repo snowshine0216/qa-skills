@@ -18,6 +18,6 @@ export const parseRealCommand = (command, args) => {
     if (!key || typeof value !== 'string' || !value || value.startsWith('--') || Object.hasOwn(result, key)) throw new Error('REAL_E2_USAGE')
     result[key] = value
   }
-  if (Object.keys(result).length !== spec.length || (command === 'render' && !['v2', 'v3', 'v4', 'v5'].includes(result.attemptVersion))) throw new Error('REAL_E2_USAGE')
+  if (Object.keys(result).length !== spec.length || (command === 'render' && !['v2', 'v3', 'v4', 'v5', 'v6'].includes(result.attemptVersion))) throw new Error('REAL_E2_USAGE')
   return result
 }

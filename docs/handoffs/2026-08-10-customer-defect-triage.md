@@ -16,7 +16,19 @@ The user approved [Parallel-Lane Acceleration](../superpowers/plans/2026-08-12-c
 
 ## Stage status
 
-### Stage 2 v5 recovery — 2026-08-13
+### Active Stage 2 v6 closure-readiness checkpoint — 2026-08-13
+
+- Worktree: `/Users/xuyin/.codex/worktrees/customer-defect-triage/qa-skills`; branch: `codex/customer-defect-triage-s2`.
+- Exact successor candidate is current `HEAD` on `codex/customer-defect-triage-s2`. Read the OID and tree with `git rev-parse HEAD` and `git rev-parse 'HEAD^{tree}'`. It must remain the direct child of sealed v5 baseline `26c83c3c393687cee93bb0fd4c7d8d3b105a829b`. It supersedes Spec-rejected `e838866481658629b603601ad5110b0f49f23ce7`. Do not embed a self-referential successor SHA in this file.
+- Spec P2s and both nonblocking cleanups are in this successor: the remediation plan now has a historical v2–v5 decisions table plus an active v6 table; `production-fs.test.mjs` is gone; regressions live at `scripts/test/stageTrust/fs.test.mjs` and `scripts/test/stageTrust/rollout.test.mjs`; `requireActiveStage2Gate` replaces the throw-IIFE; A1 requires the complete v1–v6 historical chain.
+- Focused v6 suite: 14 files / 161 tests passed, including the new mirrored tests and gate-command characterizing case. Isolation scanners pass once the deletion is staged. Dirty-tree `npm test` reported 1,692 Vitest files / 20,023 tests passed, 3 scanner ENOENT failures on the still-tracked deleted file, isolation passed, cleanup 13/13, and five pre-existing `run-sh-node-runtime.bats` nvm-harness cases failed with `harness never ran to completion` (no bash files changed). Re-run isolation scanners after the amend; do not treat those five nvm-harness cases as v6 regressions.
+- Fresh exact-OID Spec and Standards/Security reviews are still required against the amended OID. Do not install the verifier or write v6 authority/evidence before both approve.
+- The reviewed verifier source hash is `e2e7c63fda55fe28c75b7d9bb369e74d87ad4b093daaa8faa29df1c42e8eb3a5`, but the installed root-owned verifier remains the older v5 executable hash `eb1c4ef1a482b9e03f7f740314c9f3d5fddd4e0e021ce06dda25b2503409d3f7` (`root:wheel:0555`). Installation will require administrator authentication because `sudo -n` is unavailable.
+- No v6 canonical authority/evidence bytes have been written. Continue to use only `/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage`; `/Users/xuyin/.qa-skills/output/customer-defect-triage` remains absent. Preserve all canonical v1–v5 bytes, including root v5 gate result SHA-256 `c40bc51a1acc7d7ec987869159d04ef90637055f19ecd088668a0aa76f8eda20`.
+- After both reviews approve: install and verify the reviewed root-owned verifier; capture/review/seal `trust-amendments/v6/`; recapture A1–A5/E1; perform one fresh authenticated `gpt-5.6-terra`/medium E2 call; publish/verify/approve its exact durable package; write the append-only application gate and the four-file StageTrust capsule; run `require-gate --stage 2`; then stop for the user's Stage 2 review.
+- User-reserved boundary: do not run `stage-done`, close Stage 2, merge, push, or create a pull request. The user authorized implementation reviews, authenticated dispatch, real-E2 approval, and final capsule approval, but reserved actual Stage 2 closure.
+
+### Historical v3–v5 recovery record — superseded by active v6 checkpoint
 
 - Candidate `64052a3971487b9972be229de297e5884a97c51a` passed both exact-OID reviews and the full repository gate: 1,687 Vitest files / 19,942 tests passed, isolation passed, Bats passed 153 tests, and cleanup passed 13/13.
 - Canonical `trust-amendments/v3/` is captured, approved by `xuyin`, sealed, and locked. Seal SHA-256: `573614f4e441904a7aac69b3fcf6b8bf9661b6e80294a356bd5da0b97b7ce05c`.
@@ -29,7 +41,7 @@ The user approved [Parallel-Lane Acceleration](../superpowers/plans/2026-08-12-c
 ### Stage 2 sealed v4 predecessor — 2026-08-13
 
 - `trust-amendments/v2/` through `trust-amendments/v4/` and `attempts/v2/` through `attempts/v4/` are immutable superseded evidence. V4 is partial E2 evidence; do not edit those bytes or use their paths for fresh captures.
-- The active authority and evidence paths are `gates/stage-2/trust-amendments/v5/` and `gates/stage-2/attempts/v5/{automated,eyeball,real}/` below the canonical `/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage` root.
+- Historical v5 checkpoint: the then-active authority and evidence paths were `gates/stage-2/trust-amendments/v5/` and `gates/stage-2/attempts/v5/{automated,eyeball,real}/` below the canonical `/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage` root. The v6 recovery section at the end supersedes this instruction.
 - V5 requires a complete no-rename first-parent range, exact baseline/successor blob maps (including absent leaves), a chained v4 seal digest, exact locked six-file permissions, `xuyin` approval, and matched v5 real-E2/capsule schemas. Mixed v1–v5 variants fail closed.
 - The authentic A3 report contained duplicate parameterized confidence titles. Its two cases now have unique reporter-visible titles: `confidence above maximum` and `confidence below minimum`; duplicate `fullName` validation remains strict.
 - No v5 authority package, evidence, approval, seal, capsule, merge, or Stage 2 closure has been captured by this implementation task.
@@ -104,8 +116,8 @@ Exact-OID reviews of `801fe986` rejected two remaining trust gaps: the inventory
 
 ## Stage 2 closure successor — 2026-08-12
 
-- The original `trust-amendment/` and v2–v4 successors are immutable historical evidence. V4 remains partial E2 evidence. The active successor authority is append-only at `gates/stage-2/trust-amendments/v5/`.
-- The active evidence contract uses `gates/stage-2/attempts/v5/{automated,eyeball,real}/`; fresh public A4, A5, E1, and real E2 commands must write only there. Fixture A5 output remains incapable of qualifying as real E2.
+- Historical v5 checkpoint: the original `trust-amendment/` and v2–v4 successors were immutable history, while the then-active successor was `gates/stage-2/trust-amendments/v5/`. The v6 recovery section supersedes this instruction.
+- Historical v5 checkpoint: the then-active evidence contract used `gates/stage-2/attempts/v5/{automated,eyeball,real}/`. Do not use it for fresh capture; the v6 recovery section is authoritative. Fixture A5 output remains incapable of qualifying as real E2.
 
 - Explicit successor approval was captured as `approvedBy: xuyin`; canonical `require-entry --stage 2` passes against sealed successor `4c1182fbbccf969bf630468f4657c44c60dfd018`.
 - Exact reviewed amendment successor `18131d4dbf296f4785b4b59f98ff22e742027bfc` is a direct child of fixed baseline `46bb577e82d8f4449ea46fdb618d4fceb7496450`. Its exact maps contain 61 changed paths, 117 protected paths, and 85 baseline paths; the executing production import closure contains 80 protected roots.
@@ -161,7 +173,11 @@ Exact-OID reviews of `801fe986` rejected two remaining trust gaps: the inventory
 - [x] Obtained approval for the append-only real-evidence trust-amendment plan, implemented it with cheaper agents, and received independent exact-OID Spec and Standards/Security approval for successor `18131d4dbf296f4785b4b59f98ff22e742027bfc`.
 - [x] Captured, verified, explicitly approved as `xuyin`, and sealed the append-only amendment at the canonical root. The exact six-file package is locked, and production `require-entry --stage 2` passes.
 - [x] With separate explicit authorization, installed and verified the root-owned authority verifier and allowed-signers record. Exact hash, owner/mode, ancestry, signer fingerprint, namespace proof, fail-closed live probe, and 13 focused tests are green.
-- [ ] Capture one real exact-commit authenticated-outer-orchestrator manifest/dispatch/result/resume chain; stop for independent E2 approval; run A1–A5/E1–E2; stop for final Stage 2 gate-capsule approval; then close Stage 2 with `stage-done`.
+- [x] Resolved the two exact-`e8388664` Spec-review blockers and the two nonblocking cleanups in this amended successor: historical+active v6 decisions tables, mirrored `fs.test.mjs`/`rollout.test.mjs`, `requireActiveStage2Gate`, and A1 v1–v6 chain language.
+- [ ] Obtain fresh exact-OID Spec plus Standards/Security approvals of this amended successor. Isolation scanners are green after the staged delete; do not reopen the five pre-existing nvm-harness Bats cases as v6 blockers.
+- [ ] Install the exact approved verifier source as `root:wheel:0555`, confirm SHA-256 `e2e7c63fda55fe28c75b7d9bb369e74d87ad4b093daaa8faa29df1c42e8eb3a5`, and verify the root-owned signer policy remains `0444`.
+- [ ] Capture, verify, review, and seal the append-only v6 amendment; recapture v6 A1–A5/E1; perform and publish one fresh authenticated exact-commit real E2 call; verify and approve it.
+- [ ] Write the append-only v6 application gate result and final four-file StageTrust capsule, run `require-gate --stage 2`, and stop with closure-ready proof for the user's review.
 - [ ] Carry the approved `processedBy[]`/assignment/statistics requirements into Stage 4 and Stage 6 without reintroducing a processed boolean or winner-only processor field.
 - [ ] Address or deliberately schedule the Stage 1 P1 reliability items recorded under `Customer defect triage follow-ups` in `TODOS.md` before unattended Stage 7 rollout.
 
@@ -180,7 +196,8 @@ Exact-OID reviews of `801fe986` rejected two remaining trust gaps: the inventory
 
 ## Awaiting human confirmation
 
-- Separately authorize the authenticated real dispatch. After capture and verification, separately approve real E2; then separately approve the final Stage 2 gate capsule. None is authorized by the verifier installation.
+- Actual Stage 2 closure remains reserved for the user. Stop after the v6 capsule and `require-gate --stage 2` proof; the user will decide whether to run `stage-done`.
+- Root-owned verifier replacement may require the user to complete an administrator-authentication prompt; `sudo -n` currently exits `1`.
 
 ## Gotchas & landmines
 
@@ -199,4 +216,15 @@ Exact-OID reviews of `801fe986` rejected two remaining trust gaps: the inventory
 
 ## Next authorized action
 
-Obtain explicit authorization for the authenticated real dispatch. Real-E2 review and final capsule approval remain later independent boundaries.
+Obtain fresh exact-OID Spec and Standards/Security reviews of this amended successor. Do not install the verifier or write v6 authority/evidence until both approve.
+
+```bash
+git rev-parse HEAD && git rev-parse HEAD^ && npx vitest run test-support/tests/testFixtureIsolation.test.mjs test-support/tests/testPathResolution.test.mjs skills/customer-defect-triage/scripts/test/stageTrust/fs.test.mjs skills/customer-defect-triage/scripts/test/stageTrust/rollout.test.mjs skills/customer-defect-triage/scripts/test/gate-command.test.mjs
+```
+
+## Stage 2 v6 recovery (2026-08-13)
+
+- The complete v5 capture and approved E2 package are immutable historical inputs after production capsule validation exposed a missing `repositoryRoot` dependency at the filesystem boundary.
+- Active authority and evidence are now v6-only: `trust-amendments/v6/`, `attempts/v6/{automated,eyeball,real}/`, and real-E2 schemas v6. V6 chains to the locked v5 authority and retains the complete prior protected surface.
+- Preserve `gates/stage-2/gate-result.json` as v5 history. The sole active gate result is append-only at `gates/stage-2/attempts/v6/gate-result.json`, and the v6 capsule must bind that exact path.
+- Do not write any customer-defect output outside `/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage`; do not close, merge, push, or create a PR before the user reviews the v6 capsule proof.

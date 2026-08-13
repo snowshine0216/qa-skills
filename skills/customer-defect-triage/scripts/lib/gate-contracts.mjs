@@ -5,7 +5,7 @@ const contract = (automated, eyeball) => Object.freeze({
 
 export const STAGE_GATE_CONTRACTS = Object.freeze({
   1: contract(['A1', 'A2', 'A3', 'A4', 'A5'], ['E1', 'E2']),
-  2: contract(['A1', 'A2', 'A3', 'A4'], ['E1', 'E2']),
+  2: contract(['A1', 'A2', 'A3', 'A4', 'A5'], ['E1', 'E2']),
   3: contract(['A1', 'A2', 'A3', 'A4', 'A5'], ['E1']),
   4: contract(['A1', 'A2', 'A3', 'A4', 'A5'], ['E1', 'E2']),
   5: contract(['A1', 'A2', 'A3', 'A4'], ['E1', 'E2']),

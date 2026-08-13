@@ -70,10 +70,11 @@ const loadSuccessorAuthority = async ({ fs, paths, currentHead, transitionDeps, 
   const evidence = await (overrides.loadEvidence ?? loadStage2AmendmentAuthority)({ fs, paths, currentHead: evidenceHead, authorityHead, transitionDeps, version });
   const deps = overrides.active === false ? historicalSuccessorDeps(fs) : activeSuccessorDeps(fs);
   return enrichStage2Authority({ prior: successorEvidenceSource(evidence, prior), files, priorSealSha256: sha256(priorSeal), currentHead: evidenceHead, version }, {
-    ...deps, ...(version === "v5" ? { requiredProtectedPaths: prior.protectedPaths } : {}),
+    ...deps, ...(["v5", "v6"].includes(version) ? { requiredProtectedPaths: prior.protectedPaths } : {}),
   });
 };
 
 export const loadStage2V3Authority = (input, overrides = {}) => loadSuccessorAuthority({ ...input, version: "v3", predecessor: "amendmentV2", predecessorLoader: loadStage2V2Authority }, overrides);
 export const loadStage2V4Authority = (input, overrides = {}) => loadSuccessorAuthority({ ...input, version: "v4", predecessor: "amendmentV3", predecessorLoader: (value) => loadStage2V3Authority(value, { active: false }) }, overrides);
 export const loadStage2V5Authority = (input, overrides = {}) => loadSuccessorAuthority({ ...input, version: "v5", predecessor: "amendmentV4", predecessorLoader: (value) => loadStage2V4Authority(value, { active: false }) }, overrides);
+export const loadStage2V6Authority = (input, overrides = {}) => loadSuccessorAuthority({ ...input, version: "v6", predecessor: "amendmentV5", predecessorLoader: (value) => loadStage2V5Authority(value, { active: false }) }, overrides);

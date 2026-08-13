@@ -86,6 +86,19 @@ describe('customer-defect-triage CLI', () => {
     expect(result.stdout).toContain('Stage 1 gate written')
   })
 
+  it('routes the active Stage 2 gate writer only to the append-only v6 manifest directory', async () => {
+    const writeGate = vi.fn(async () => ({ path: '/safe/v6/gate-result.json' }))
+    const result = await runCli([
+      'write-gate', '--stage', '2', '--automated', 'A1,A2,A3,A4,A5',
+      '--eyeball', 'E1,E2', '--decision', 'green', '--approved-by', 'xuyin',
+    ], { home: () => '/safe', writeGate })
+    expect(writeGate).toHaveBeenCalledWith(expect.objectContaining({
+      stage: 2,
+      outputDir: '/safe/output/customer-defect-triage/gates/stage-2/attempts/v6',
+    }))
+    expect(result.exitCode).toBe(0)
+  })
+
   it('dispatches a registered future verb through its injected handler', async () => {
     const handler = vi.fn(async (args) => ({
       exitCode: 0,
@@ -103,13 +116,13 @@ describe('customer-defect-triage CLI', () => {
 })
 
 describe('customer-defect-triage CLI', () => {
-  it('runs documented Stage 2 public capture commands only at canonical attempt-v2 paths', async () => {
+  it('runs documented Stage 2 public capture commands only at canonical attempt-v6 paths', async () => {
     const calls = []
     const runtime = { canonicalRoot: '/canonical/output/customer-defect-triage', currentCommit: () => 'a'.repeat(40),
       currentTree: () => 'b'.repeat(40), stage2Public: async (kind, options) => { calls.push([kind, options]); return { path: options.outputDir } } }
-    const evaluation = await runCli(['evaluate-triage', '--fixtures', '/fixture.json', '--output-dir', '/canonical/output/customer-defect-triage/gates/stage-2/attempts/v2/automated/A4'], runtime)
-    const attempt = await runCli(['verify-spawn-resume', '--fixtures', '/fixture.json', '--output-dir', '/canonical/output/customer-defect-triage/gates/stage-2/attempts/v2/automated/A5'], runtime)
-    const review = await runCli(['render-triage-review', '--evaluation', '/canonical/output/customer-defect-triage/gates/stage-2/attempts/v2/automated/A4/evaluation.json', '--comment-facts', '/canonical/output/customer-defect-triage/gates/stage-2/attempts/v2/automated/A2/comment-author-facts.json', '--output-dir', '/canonical/output/customer-defect-triage/gates/stage-2/attempts/v2/eyeball/E1'], runtime)
+    const evaluation = await runCli(['evaluate-triage', '--fixtures', '/fixture.json', '--output-dir', '/canonical/output/customer-defect-triage/gates/stage-2/attempts/v6/automated/A4'], runtime)
+    const attempt = await runCli(['verify-spawn-resume', '--fixtures', '/fixture.json', '--output-dir', '/canonical/output/customer-defect-triage/gates/stage-2/attempts/v6/automated/A5'], runtime)
+    const review = await runCli(['render-triage-review', '--evaluation', '/canonical/output/customer-defect-triage/gates/stage-2/attempts/v6/automated/A4/evaluation.json', '--comment-facts', '/canonical/output/customer-defect-triage/gates/stage-2/attempts/v6/automated/A2/comment-author-facts.json', '--output-dir', '/canonical/output/customer-defect-triage/gates/stage-2/attempts/v6/eyeball/E1'], runtime)
     expect([evaluation.exitCode, attempt.exitCode, review.exitCode]).toEqual([0, 0, 0])
     expect(calls.map(([kind]) => kind)).toEqual(['evaluate', 'verify', 'render'])
     expect(calls.every(([, options]) => options.candidateCommit === 'a'.repeat(40) && options.candidateTree === 'b'.repeat(40))).toBe(true)

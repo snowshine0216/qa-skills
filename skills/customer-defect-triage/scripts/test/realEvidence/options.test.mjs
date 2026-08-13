@@ -10,10 +10,10 @@ describe('real evidence CLI parsing', () => {
     }
   })
 
-  it('accepts the active v5 renderer version', () => {
-    const args = ['--attempt-version', 'v5', '--source-manifest', '/source', '--source-records', '/records',
+  it('accepts the active v6 renderer version', () => {
+    const args = ['--attempt-version', 'v6', '--source-manifest', '/source', '--source-records', '/records',
       '--acceptance-output', '/acceptance', '--inventory-output', '/inventory']
-    expect(parseRealCommand('render', args)).toMatchObject({ attemptVersion: 'v5' })
+    expect(parseRealCommand('render', args)).toMatchObject({ attemptVersion: 'v6' })
     expect(() => parseRealCommand('render', [...args.slice(0, 2), 'v6', ...args.slice(3)])).toThrow('REAL_E2_USAGE')
   })
 

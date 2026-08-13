@@ -59,8 +59,20 @@ export const request = (version = "v2", legacy = false) => {
   files["verification.json"] = verificationDocument({ files, rate }); files["approval.json"] = approvalDocument(files["verification.json"], "xuyin");
   return { schemaVersion: "customer-defect-triage/external-authority-request/v1", authorityKind: "real-e2", payload: { candidateCommit: prepared.authority.candidateCommit, candidateTree: prepared.authority.candidateTree, artifacts: Object.fromEntries(Object.entries(files).map(([name, value]) => [name, artifact(value)])), identifiers: { attemptId: prepared.attemptId } } };
 };
+const replaceVersion = (value, from, to) => {
+  if (typeof value === "string") return value.replaceAll(from, to);
+  if (Array.isArray(value)) return value.map((item) => replaceVersion(item, from, to));
+  if (value && typeof value === "object") return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, replaceVersion(item, from, to)]));
+  return value;
+};
+const packageForVersion = (version) => {
+  if (version !== "v6") return request(version);
+  const value = request("v5"), files = packageFiles(value);
+  publishFiles(value, replaceVersion(files, "v5", "v6"));
+  return value;
+};
 export const versionedRequest = (version = "v5", mutate = () => {}) => {
-  const value = request(version), files = packageFiles(value);
+  const value = packageForVersion(version), files = packageFiles(value);
   const prepared = files["manifest.json"], receipt = files["dispatch-receipt.json"], response = files["validated-result.json"];
   mutate(files);
   const boundManifestHash = sha256(canonicalJson(prepared));
@@ -74,6 +86,7 @@ export const versionedRequest = (version = "v5", mutate = () => {}) => {
   publishFiles(value, files); refreshPackage(value); return value;
 };
 export const v5Request = () => versionedRequest();
+export const v6Request = () => versionedRequest("v6");
 export const run = (value, signers = allowedSigners) => spawnSync(verifier, [], { encoding: "utf8", input: `${canonicalJson(value)}\n`, timeout: SMALL_BINARY_TIMEOUT_MS, env: { PATH: "/usr/bin:/bin", LANG: "C", LC_ALL: "C", TZ: "UTC", AUTHORITY_VERIFIER_ALLOWED_SIGNERS_PATH: signers } });
 export const rebuildUnsigned = (value, change) => {
   const files = packageFiles(value), manifest = change(files, files["manifest.json"]), dispatchReceipt = files["dispatch-receipt.json"], response = files["validated-result.json"], manifestHash = sha256(canonicalJson(manifest));

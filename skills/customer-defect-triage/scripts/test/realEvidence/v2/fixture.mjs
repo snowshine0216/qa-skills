@@ -17,7 +17,7 @@ const actual = { modelCallId: 'outer-call-1', timestamps: { startedAt: '2026-08-
 export const manifest = () => prepareDocument({ descriptor: { schemaVersion: 'customer-defect-triage/stage-2-amendment-authority/v2', authority }, source, rate })
 const output = { terminalDisposition: 'completed', observations: [{ evidenceId: 'comment-1', outcome: 'confirmed', confidence: 0.9 }], unresolvedQuestions: [] }
 const resultHash = sha256(canonicalJson(output))
-const version = (value) => ['v5', 'v4', 'v3'].includes(value.authority.amendment.version.slice(-2)) ? value.authority.amendment.version.slice(-2) : 'v2'
+const version = (value) => ['v6', 'v5', 'v4', 'v3'].includes(value.authority.amendment.version.slice(-2)) ? value.authority.amendment.version.slice(-2) : 'v2'
 export const dispatch = (value, committedStreams = streamRecordHashes(value)) => ({ schemaVersion: `customer-defect-triage/real-e2-dispatch-receipt/${version(value)}`, manifestHash: manifestHash(value), ...Object.fromEntries(Object.keys(value).filter((key) => !['schemaVersion', 'authority', 'declaredOutputs'].includes(key)).map((key) => [key, value[key]])), ...actual,
   externalDispatchAuthority: { schemaVersion: 'customer-defect-triage/outer-dispatch-attestation/v1', algorithm: 'sshsig-ed25519', keyId: 'fixture-key',
     payload: { candidateCommit: value.authority.candidateCommit, candidateTree: value.authority.candidateTree, attemptId: value.attemptId,

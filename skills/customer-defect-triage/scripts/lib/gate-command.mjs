@@ -1,6 +1,7 @@
 import { dirname, join } from 'node:path'
 import { buildSkillRunPath } from '../../../../lib/output.mjs'
 import { validateGateResult } from './gate.mjs'
+import { STAGE_2_CONTRACT, validateCanonicalGateResult } from './stageTrust/contract.mjs'
 import { validateEvidenceGroups, stageGateContract } from './gate-contracts.mjs'
 import { optionValue } from './cli-options.mjs'
 import { stage1EvidencePath, validateStage1Evidence } from './stage1-evidence.mjs'
@@ -11,8 +12,8 @@ export const stageFromArgs = (args) => {
   return Number.isInteger(value) && value > 0 ? value : null
 }
 
-const gatePath = (home, stage) =>
-  buildSkillRunPath(home, 'customer-defect-triage', `gates/stage-${stage}/gate-result.json`)
+const gatePath = (home, stage) => buildSkillRunPath(home, 'customer-defect-triage',
+  stage === 2 ? 'gates/stage-2/attempts/v6/gate-result.json' : `gates/stage-${stage}/gate-result.json`)
 
 const evidencePath = (id) =>
   id.startsWith('E') ? `eyeball/${id}.md` : `automated/${id}.txt`
@@ -42,19 +43,22 @@ const requirePersistedEvidence = async (stage, gateFile, document, ids, readText
   }
 }
 
+const requireActiveStage2Gate = (document) => {
+  if (validateCanonicalGateResult(document, STAGE_2_CONTRACT)) return document
+  throw new Error('Stage 2 active gate result is invalid')
+}
+
 export async function requireGate(stage, deps, promotionSeal = null) {
   const contract = stageGateContract(stage)
   if (!contract) throw new Error(`Stage ${stage} has no registered evidence contract`)
   const requiredEvidence = [...contract.automated, ...contract.eyeball]
   const file = gatePath(deps.home(), stage)
   const document = await deps.readJson(file)
-  const validated = validateGateResult(document, stage, requiredEvidence)
-  validateEvidenceGroups(
-    stage,
-    checkIds(document, 'automatedChecks'),
-    checkIds(document, 'eyeballChecks')
-  )
-  if ((stage !== 1 || !promotionSeal) && validated.commit !== deps.currentCommit()) {
+  const validated = stage === 2
+    ? requireActiveStage2Gate(document)
+    : validateGateResult(document, stage, requiredEvidence)
+  if (stage !== 2) validateEvidenceGroups(stage, checkIds(document, 'automatedChecks'), checkIds(document, 'eyeballChecks'))
+  if ((stage !== 1 || !promotionSeal) && (stage === 2 ? validated.candidateCommit : validated.commit) !== deps.currentCommit()) {
     throw new Error(`Stage ${stage} gate does not name current HEAD`)
   }
   if (stage === 1) {
@@ -82,7 +86,7 @@ export async function requireGate(stage, deps, promotionSeal = null) {
     }
     return validated
   }
-  await requirePersistedEvidence(stage, file, validated, requiredEvidence, deps.readText)
+  if (stage !== 2) await requirePersistedEvidence(stage, file, validated, requiredEvidence, deps.readText)
   return validated
 }
 

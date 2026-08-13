@@ -158,6 +158,7 @@ const verifyRepositoryMap = (repositoryRoot, afterReadNoFollow) => async (commit
   }
 };
 export const createStageTrustFs = (repositoryRoot = process.cwd(), { afterReadNoFollow } = {}) => ({
+  repositoryRoot,
   listFiles: (directory) => readdir(directory),
   readDocument,
   assertSafePath: safeComponents,

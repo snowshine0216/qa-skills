@@ -3,16 +3,16 @@ import { canonicalJson } from "../../lib/canonical-json.mjs";
 import { sha256 } from "../../lib/sha256.mjs";
 import { validFinalV2Package } from "../../lib/realEvidence/v2/staged.mjs";
 import { rate } from "../realEvidence/v2/fixture.mjs";
-import { allowedSigners, artifact, identityAllowedSigners, packageFiles, publishFiles, rebuildUnsigned, refreshPackage, request, run, v5Request, versionedRequest } from "./fixture.mjs";
+import { allowedSigners, artifact, identityAllowedSigners, packageFiles, publishFiles, rebuildUnsigned, refreshPackage, request, run, v5Request, v6Request, versionedRequest } from "./fixture.mjs";
 
-const exactVersions = ["v2", "v3", "v4", "v5"];
-const fresh = (version) => version === "v5" ? v5Request() : request(version);
+const exactVersions = ["v2", "v3", "v4", "v5", "v6"];
+const fresh = (version) => version === "v5" ? v5Request() : version === "v6" ? v6Request() : request(version);
 const rejectExecution = (result) => { expect(result.error).toBeUndefined(); expect(result.signal).toBeNull(); expect(result.status).not.toBe(0); expect(result.stdout).toBe(""); };
 const reject = (value) => rejectExecution(run(value));
 const updateArtifact = (value, name, mutate) => { const document = JSON.parse(value.payload.artifacts[name].bytes); mutate(document); value.payload.artifacts[name] = artifact(document); };
 const mutateActual = (files, mutate) => { for (const name of ["dispatch-receipt.json", "validated-result.json", "trace-join.json", "cost-join.json", "journal-join.json"]) mutate(name.endsWith("join.json") ? files[name].record : files[name]); };
 
-it.each([["v2", () => request("v2")], ["v3", () => request("v3")], ["v4", () => request("v4")], ["v5", v5Request]])("approves an exact coherent %s E2 package", (_version, packageRequest) => {
+it.each([["v2", () => request("v2")], ["v3", () => request("v3")], ["v4", () => request("v4")], ["v5", v5Request], ["v6", v6Request]])("approves an exact coherent %s E2 package", (_version, packageRequest) => {
   expect(run(packageRequest()).status).toBe(0);
 });
 it("builds a coherent v5 authority, paths, and declaration package", () => {
@@ -32,6 +32,19 @@ it("rejects a freshly signed v5 package whose authority amendment remains v4", (
 it("rejects a package with otherwise-bound mixed real-E2 schema versions", () => {
   const input = request("v3"), files = packageFiles(input); files["sanitization-result.json"].schemaVersion = "customer-defect-triage/real-e2-sanitization-result/v2";
   publishFiles(input, files); reject(input);
+});
+it("rejects a freshly signed v6 package with a v5 declared output", () => {
+  reject(versionedRequest("v6", (files) => { files["manifest.json"].declaredOutputs.approval = "gates/stage-2/attempts/v5/real/E2/approval.json"; }));
+});
+it("rejects a freshly signed v6 package whose authority remains v5", () => {
+  reject(versionedRequest("v6", (files) => {
+    files["manifest.json"].authority.amendment.version = "stage-2-trust-amendment/v5";
+    files["manifest.json"].authority.amendment.seal.path = "gates/stage-2/trust-amendments/v5/seal.json";
+    files["manifest.json"].authority.a2PromptArtifact.path = "gates/stage-2/attempts/v5/automated/A2/sanitized-observation-evidence.json";
+  }));
+});
+it("rejects a freshly signed package with mixed v5 and v6 real-E2 schemas", () => {
+  reject(versionedRequest("v6", (files) => { files["sanitization-result.json"].schemaVersion = "customer-defect-triage/real-e2-sanitization-result/v5"; }));
 });
 it.each(exactVersions)("rejects nested stream receipt schema/type/cardinality in a fresh %s package", (version) => {
   for (const mutate of [(receipt) => { receipt.unexpected = true; }, (receipt) => { receipt.writeId = 7; }, (receipt) => { receipt.schemaVersion = "wrong"; }]) {

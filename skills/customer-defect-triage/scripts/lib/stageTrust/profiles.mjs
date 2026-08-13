@@ -173,7 +173,7 @@ export const validEvidenceProfile = (profile, bytes, commit, tree, index, group 
     ["missingBindingCount", "inventedZeroCount", "crossStreamMismatchCount"],
     (value) => value.completeAttemptEvidence === true);
   if (profile === "real-outer-orchestrator") return realOuterArtifact(bytes, commit, tree, index);
-  if (/^real-outer-orchestrator-v[2-5]$/.test(profile)) { const version = profile.slice(-2); return parse(bytes)?.schemaVersion === `customer-defect-triage/real-e2-${index === 0 ? "verification" : "approval"}/${version}`; }
+  if (/^real-outer-orchestrator-v[2-6]$/.test(profile)) { const version = profile.slice(-2); return parse(bytes)?.schemaVersion === `customer-defect-triage/real-e2-${index === 0 ? "verification" : "approval"}/${version}`; }
   if (Object.hasOwn(STAGE_TRUST_TEST_FILES, profile)) return vitest(bytes, profile, repositoryRoot);
   const stage4 = validateStage4Profile(profile, bytes, commit, tree, index, stage4ProfileDeps(repositoryRoot));
   if (stage4 !== null) return stage4;

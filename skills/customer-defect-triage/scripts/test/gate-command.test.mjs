@@ -93,10 +93,24 @@ describe('requireGate', () => {
 
   it('does not let a promotion-seal option bypass current-head checks for Stage 2', async () => {
     const stageTwo = {
-      schemaVersion: 1, stage: 2, decision: 'green', commit: ANCESTOR, approvedBy: 'reviewer-account',
-      automatedChecks: ['A1', 'A2', 'A3', 'A4'].map((id) => ({ id, status: 'pass', evidence: `automated/${id}.txt` })),
-      eyeballChecks: ['E1', 'E2'].map((id) => ({ id, status: 'approved', evidence: `eyeball/${id}.md` })),
+      schemaVersion: 'customer-defect-triage/stage-gate-result/v1', status: 'green', candidateCommit: ANCESTOR,
+      candidateTree: 'c'.repeat(40), residualFindingCount: 0, metrics: {},
+      evidence: Object.fromEntries(['A1', 'A2', 'A3', 'A4', 'A5', 'E1', 'E2'].map((id) => [id, {}])),
     }
-    await expect(requireGate(2, deps({ readJson: async () => stageTwo, readText: async () => `commit: ${ANCESTOR}` }), '/safe/promotion/seal.json')).rejects.toThrow('Stage 2 gate does not name current HEAD')
+    await expect(requireGate(2, deps({ readJson: async () => stageTwo }), '/safe/promotion/seal.json')).rejects.toThrow('Stage 2 gate does not name current HEAD')
+  })
+
+  it('reads only the active v6 Stage 2 gate result path', async () => {
+    const document = { schemaVersion: 'customer-defect-triage/stage-gate-result/v1', status: 'green', candidateCommit: HEAD,
+      candidateTree: 'c'.repeat(40), residualFindingCount: 0, metrics: {}, evidence: Object.fromEntries(['A1', 'A2', 'A3', 'A4', 'A5', 'E1', 'E2'].map((id) => [id, {}])) }
+    const readJson = vi.fn(async () => document)
+    await expect(requireGate(2, deps({ readJson }))).resolves.toBe(document)
+    expect(readJson).toHaveBeenCalledWith('/safe/output/customer-defect-triage/gates/stage-2/attempts/v6/gate-result.json')
+  })
+
+  it('rejects an invalid Stage 2 active gate result', async () => {
+    const document = { schemaVersion: 'customer-defect-triage/stage-gate-result/v1', status: 'red', candidateCommit: HEAD,
+      candidateTree: 'c'.repeat(40), residualFindingCount: 0, metrics: {}, evidence: Object.fromEntries(['A1', 'A2', 'A3', 'A4', 'A5', 'E1', 'E2'].map((id) => [id, {}])) }
+    await expect(requireGate(2, deps({ readJson: async () => document }))).rejects.toThrow('Stage 2 active gate result is invalid')
   })
 })

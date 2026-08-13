@@ -1,18 +1,18 @@
 import { expect, it } from "vitest";
 import { captureSuccessorAmendment, validateSuccessorCaptureRepository, validateSuccessorRepositoryAuthority } from "../../../lib/stageTrust/amendment/successor.mjs";
-import { STAGE_2_CONTRACT_V5 } from "../../../lib/stageTrust/contract.mjs";
+import { STAGE_2_CONTRACT_V5, STAGE_2_CONTRACT_V6 } from "../../../lib/stageTrust/contract.mjs";
 import { text } from "../../../lib/stageTrust/contract.mjs";
 import { sha256 } from "../../../lib/sha256.mjs";
 
-const sealedFiles = (documents) => {
+const sealedFiles = (documents, version = "v5") => {
   const files = Object.fromEntries(Object.entries(documents).map(([name, value]) => [name, text(value)]));
-  const verification = { schemaVersion: "customer-defect-triage/stage-trust-amendment-verification/v5", status: "green",
+  const verification = { schemaVersion: `customer-defect-triage/stage-trust-amendment-verification/${version}`, status: "green",
     baselineSha256: sha256(files["baseline.json"]), successorSha256: sha256(files["successor.json"]), contractSha256: sha256(files["contract.json"]) };
   files["verification.json"] = text(verification);
-  const approval = { schemaVersion: "customer-defect-triage/stage-trust-amendment-approval/v5", approvedBy: "xuyin", approvalScope: "trust-amendment",
+  const approval = { schemaVersion: `customer-defect-triage/stage-trust-amendment-approval/${version}`, approvedBy: "xuyin", approvalScope: "trust-amendment",
     baselineSha256: verification.baselineSha256, successorSha256: verification.successorSha256, contractSha256: verification.contractSha256, verificationSha256: sha256(files["verification.json"]) };
   files["approval.json"] = text(approval);
-  files["seal.json"] = text({ schemaVersion: "customer-defect-triage/stage-trust-amendment-seal/v5", status: "green",
+  files["seal.json"] = text({ schemaVersion: `customer-defect-triage/stage-trust-amendment-seal/${version}`, status: "green",
     baselineSha256: approval.baselineSha256, successorSha256: approval.successorSha256, contractSha256: approval.contractSha256,
     verificationSha256: approval.verificationSha256, approvalSha256: sha256(files["approval.json"]) });
   return files;
@@ -51,4 +51,19 @@ it("captures a closed v5 package chained to v4 and binding attempts/v5", async (
       entryAtCommit: async (commit, path) => commit === "9".repeat(40) && path === driftedPath
         ? { oid: "9".repeat(40), mode: "100644", type: "blob" } : { oid: "a".repeat(40), mode: "100644", type: "blob" },
     })).rejects.toThrow("AMENDMENT_V5_INVALID");
+});
+it("captures a closed v6 package chained to v5 and requires the entire prior protected surface", async () => {
+  const written = [], changedPaths = ["skills/customer-defect-triage/scripts/lib/stageTrust/fs.mjs"];
+  const priorProtectedPath = "skills/customer-defect-triage/scripts/lib/stageTrust/amendment/loader.mjs";
+  const protectedPaths = [...changedPaths, priorProtectedPath];
+  const base = { changedPathsRange: async () => changedPaths, commitTree: async () => "c".repeat(40),
+    entryAtCommit: async () => ({ oid: "a".repeat(40), mode: "100644", type: "blob" }), stage2Contract: STAGE_2_CONTRACT_V6,
+    isFirstParentAncestor: async () => true, protectedPaths, writePackage: async (documents) => written.push(documents) };
+  await captureSuccessorAmendment({ baselineCommit: "b".repeat(40), successorCommit: "d".repeat(40), priorSealSha256: "f".repeat(64), version: "v6" }, base);
+  expect(written[0]["contract.json"].realEvidenceVersion).toBe("attempts/v6");
+  const omission = structuredClone(written[0]);
+  for (const map of [omission["baseline.json"].protectedBlobs, omission["successor.json"].protectedBlobs]) delete map[priorProtectedPath];
+  for (const key of ["baselineProtectedPaths", "protectedPaths"]) omission["contract.json"][key] = omission["contract.json"][key].filter((path) => path !== priorProtectedPath);
+  await expect(validateSuccessorRepositoryAuthority({ files: sealedFiles(omission, "v6"), priorSealSha256: "f".repeat(64), currentHead: "d".repeat(40), version: "v6" },
+    { ...base, requiredProtectedPaths: [priorProtectedPath], verifyRepositoryMap: async () => undefined })).rejects.toThrow("AMENDMENT_V6_INVALID");
 });

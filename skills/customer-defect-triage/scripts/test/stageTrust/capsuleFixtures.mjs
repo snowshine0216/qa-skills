@@ -20,7 +20,7 @@ const oid = facts.manifest.codeRevision;
 const tree = "d".repeat(40);
 const root = "/qa";
 const gates = `${root}/output/customer-defect-triage/gates`;
-const realDirectory = `${gates}/stage-2/attempts/v5/real/E2`;
+const realDirectory = `${gates}/stage-2/attempts/v6/real/E2`;
 const cutoff = "2026-08-10T01:33:05.412Z";
 const policyPath = "skills/customer-defect-triage/config/comment-author-policy.json";
 const policyBytes = await readFile(policyPath, "utf8");
@@ -37,9 +37,9 @@ const sanitizedArtifact = text(createSanitizedObservationEvidence({ reconciliati
   policyPath, cutoff, candidateCommit: oid, candidateTree: tree, authorPolicyGitBlob, a2Facts: JSON.parse(factsArtifact),
   a2Inventory: JSON.parse(inventoryArtifact), sourceAnchors: { reconciliationSha256: sha256(source), sourceSha256: sourceRecordSha256 } }));
 const sanitized = JSON.parse(sanitizedArtifact);
-const v2Descriptor = { schemaVersion: "customer-defect-triage/stage-2-amendment-authority/v5", authority: { ...v2Authority,
-  amendment: { ...v2Authority.amendment, version: "stage-2-trust-amendment/v5", seal: { path: "gates/stage-2/trust-amendments/v5/seal.json", sha256: "a".repeat(64) } },
-  candidateCommit: oid, candidateTree: tree, a2PromptArtifact: { path: "gates/stage-2/attempts/v5/automated/A2/sanitized-observation-evidence.json", sha256: sha256(sanitizedArtifact) } } };
+const v2Descriptor = { schemaVersion: "customer-defect-triage/stage-2-amendment-authority/v6", authority: { ...v2Authority,
+  amendment: { ...v2Authority.amendment, version: "stage-2-trust-amendment/v6", seal: { path: "gates/stage-2/trust-amendments/v6/seal.json", sha256: "a".repeat(64) } },
+  candidateCommit: oid, candidateTree: tree, a2PromptArtifact: { path: "gates/stage-2/attempts/v6/automated/A2/sanitized-observation-evidence.json", sha256: sha256(sanitizedArtifact) } } };
 const v2Input = { ...v2Source, artifactBytes: sanitizedArtifact, candidateCommit: oid, candidateTree: tree,
   input: sanitized.promptInput, promptHash: sanitized.promptHash };
 const v2Manifest = prepareDocument({ descriptor: v2Descriptor, source: v2Input, rate }), v2Dispatch = dispatch(v2Manifest), v2Result = result(v2Manifest, v2Dispatch);
@@ -64,7 +64,7 @@ const evidence = {
   A2: { profile: STAGE_2_CONTRACT.evidence.A2.profile, artifacts: STAGE_2_CONTRACT.evidence.A2.paths.map((path, index) => ({
     path: `${gates}/stage-2/${path}`, sha256: index === 1 ? sha256(factsArtifact) : index === 2 ? sha256(inventoryArtifact) : index === 3 ? sha256(sanitizedArtifact) : "b".repeat(64) })) },
   E2: {
-    profile: "real-outer-orchestrator-v5",
+    profile: "real-outer-orchestrator-v6",
     artifacts: [
       { path: `${realDirectory}/verification.json`, sha256: sha256(verificationBytes) },
       { path: `${realDirectory}/approval.json`, sha256: sha256(approvalBytes) },
@@ -106,6 +106,7 @@ const readBound = async (_safeRoot, path) => {
   if (path === `${realDirectory}/approval.json`) return approvalBytes;
   const index = realNames.indexOf(path.split("/").at(-1));
   if (path.startsWith(realDirectory) && index >= 0) return rawArtifacts[index];
+  if (path === `${gates}/stage-2/attempts/v6/gate-result.json`) return gateResult(STAGE_2_CONTRACT);
   const stage = /\/stage-(\d+)\/gate-result\.json$/.exec(path)?.[1];
   if (stage) return gateResult(contracts[stage]);
   if (path.includes("comment-author-facts")) return factsArtifact;
@@ -125,7 +126,7 @@ const gateInput = (overrides = {}) => ({ stage: 2, approvedBy: "xuyin", candidat
   predecessorSealSha256: "e".repeat(64), successorSealSha256: "b".repeat(64), amendmentSealSha256: "a".repeat(64), predecessorCapsuleSealSha256: null,
   evidence: stageEvidence(STAGE_2_CONTRACT), directory: "/gate", ...overrides });
 const capsule = () => ({ contract: STAGE_2_CONTRACT, verification: { schemaVersion: "customer-defect-triage/stage-gate-verification/v1",
-  status: "green", candidateCommit: oid, candidateTree: tree, gateResultPath: `${gates}/stage-2/gate-result.json`, gateResultSha256: "b".repeat(64),
+  status: "green", candidateCommit: oid, candidateTree: tree, gateResultPath: `${gates}/stage-2/attempts/v6/gate-result.json`, gateResultSha256: "b".repeat(64),
   realEvidencePath: `${realDirectory}/verification.json`, realApprovalPath: `${realDirectory}/approval.json`, predecessorSealSha256: "e".repeat(64),
   successorSealSha256: "f".repeat(64), amendmentSealSha256: "a".repeat(64), predecessorCapsuleSealSha256: null, evidence, nextContract: STAGE_3_CONTRACT },
   approval: { schemaVersion: "customer-defect-triage/stage-gate-approval/v1", approvedBy: "xuyin", approvalScope: "stage-2-gate",

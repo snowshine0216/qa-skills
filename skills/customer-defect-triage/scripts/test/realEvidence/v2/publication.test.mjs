@@ -33,14 +33,14 @@ describe('v2 staged publication', () => {
     expect(Object.keys(manifest.declaredOutputs)).toHaveLength(10)
   })
 
-  it('emits internally consistent v5 schemas from a v5 amendment authority', () => {
-    const v5 = { ...authority, amendment: { ...authority.amendment, version: 'stage-2-trust-amendment/v5', seal: {
-      path: 'gates/stage-2/trust-amendments/v5/seal.json', sha256: hash('a') } },
-      a2PromptArtifact: { path: 'gates/stage-2/attempts/v5/automated/A2/sanitized-observation-evidence.json', sha256: hash('f') } }
-    const prepared = createManifest({ authority: v5, promptHash: hash('5'), requestHash: hash('6'), issueKey: 'BCDA-10700', acceptedEvidenceIds: ['comment-1'] })
-    expect(validAuthority(v5)).toBe(true)
-    expect(prepared.schemaVersion).toBe('customer-defect-triage/real-e2-manifest/v5')
-    expect(prepared.declaredOutputs.manifest).toContain('/attempts/v5/real/E2/')
+  it('emits internally consistent v6 schemas from a v6 amendment authority', () => {
+    const v6 = { ...authority, amendment: { ...authority.amendment, version: 'stage-2-trust-amendment/v6', seal: {
+      path: 'gates/stage-2/trust-amendments/v6/seal.json', sha256: hash('a') } },
+      a2PromptArtifact: { path: 'gates/stage-2/attempts/v6/automated/A2/sanitized-observation-evidence.json', sha256: hash('f') } }
+    const prepared = createManifest({ authority: v6, promptHash: hash('5'), requestHash: hash('6'), issueKey: 'BCDA-10700', acceptedEvidenceIds: ['comment-1'] })
+    expect(validAuthority(v6)).toBe(true)
+    expect(prepared.schemaVersion).toBe('customer-defect-triage/real-e2-manifest/v6')
+    expect(prepared.declaredOutputs.manifest).toContain('/attempts/v6/real/E2/')
   })
 
   it('rejects a descriptor that binds E2 to a non-sealed amendment identity', () => {
