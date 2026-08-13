@@ -1,6 +1,7 @@
 import { join } from 'node:path'
 import { optionValue } from '../cli-options.mjs'
 import { adjudicateOwnerGroundTruth } from '../owner/adjudication.mjs'
+import { projectCommentAdjudications } from '../owner/commentAdjudication.mjs'
 import { freezeOwnerEvaluation } from '../owner/evaluation.mjs'
 import { clock, required } from './options.mjs'
 import { loadJson, loadJsonl, writeJson } from './persist.mjs'
@@ -47,9 +48,10 @@ export const runAdjudicate = async (args, runtime) => {
     loadJsonl(runtime, options['--processor-ledger'], 'Processor ledger'),
     loadJson(runtime, options['--roster-approval'], 'Roster approval'),
   ])
+  const rosterPolicy = rosterPolicyFrom(approval)
   const decided = adjudicateOwnerGroundTruth({
     ledger,
-    rosterPolicy: rosterPolicyFrom(approval),
+    rosterPolicy,
     issues: uniqueIssues(corpus),
     reviewer: options['--reviewer'],
     asOf: corpus.jiraAsOf,
@@ -62,7 +64,11 @@ export const runAdjudicate = async (args, runtime) => {
     processorLedgerSha256: approval.processorLedgerSha256,
     rosterApprovalSha256: approval.registrySha256,
     reductionAt: clock(runtime),
-    records: decided.records,
+    records: projectCommentAdjudications({
+      ledger,
+      roster: rosterPolicy,
+      reviewer: options['--reviewer'],
+    }),
     measurements: decided.measurements,
     reviewedBy: decided.reviewedBy,
   }
