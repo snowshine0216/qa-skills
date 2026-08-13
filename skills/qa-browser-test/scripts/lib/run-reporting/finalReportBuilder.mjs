@@ -10,6 +10,7 @@ import {
 // re-exported through verificationEvidence, which the facade-import gate rejects.
 import { formatCoverageEvidenceSection } from './coverageEvidence.mjs'
 import { candidateTriageInputLine, candidateTriageReportSection } from './candidateTriageReportPrompt.mjs'
+import { buildDispatchRequest } from '../../../../../lib/dispatchEnvelope.mjs'
 export { resolvePlannedScenarios } from './plannedScenarios.mjs'
 
 // Pure: coverage-contract v2 (Task 8) — render the run's strict-precedence status
@@ -227,17 +228,15 @@ ${VERIFICATION_BREVITY_RULE}
 export function buildFinalReportManifest(runDir, prompt) {
   return {
     requests: [
-      {
-        openclaw: {
-          agentName: 'qa-run-summarizer',
-          args: {
-            label: 'final-report',
-            task: prompt,
-            output_file: join(runDir, 'final_report.md'),
-            output_format: 'markdown',
-          },
+      buildDispatchRequest({
+        agentName: 'qa-run-summarizer',
+        args: {
+          label: 'final-report',
+          task: prompt,
+          output_file: join(runDir, 'final_report.md'),
+          output_format: 'markdown',
         },
-      },
+      }),
     ],
   }
 }

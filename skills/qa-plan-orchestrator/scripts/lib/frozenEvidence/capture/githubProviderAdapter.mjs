@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import { execFile as callback } from 'node:child_process'
 import { promisify } from 'node:util'
 import { join } from 'node:path'
+import { dispatchOf } from '../../../../../../lib/dispatchEnvelope.mjs'
 import { buildGithubPrCatalog } from '../../evidence/githubPrCatalog.mjs'
 import { validateGithubPrCatalog } from '../../evidence/githubPrCatalogValidation.mjs'
 import { writeAtomicNoReplace } from './atomicOutput.mjs'
@@ -107,7 +108,7 @@ export const executeGithubProviderAdapter = async input => {
   const outputPath = input.outputPath ?? outputFor(input)
   const request = await validateCapturePaths({ ...input, outputPath, requireProviderResponse: false })
   const relay = await resolveRelayRequest({ ...request, trustedPreparationFor: input.trustedPreparationFor ?? readTrustedCapturePreparation })
-  const args = relay.openclaw.args
+  const args = dispatchOf(relay).args
   if (typeof args.provider_adapter_command !== 'string' || !args.provider_adapter_command.includes('githubProviderAdapter.mjs')) fail('relay request has no authoritative GitHub adapter command')
   await validateNoReplaceTarget({ outputRoot: request.outputRoot, path: request.providerResponsePath })
   const jiraCatalog = json({ bytes: await (await import('node:fs/promises')).readFile(args.depends_on_receipt.replace(/\.dispatch-receipt\.json$/, ''), 'utf8'), label: 'attested Jira catalog' })

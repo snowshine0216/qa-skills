@@ -7,17 +7,17 @@ import {
 describe('buildManifest — agentName contract', () => {
   it('returns agentName qa-summary-refactor', () => {
     const manifest = buildManifest('test prompt');
-    expect(manifest.requests[0].openclaw.agentName).toBe('qa-summary-refactor');
+    expect(manifest.requests[0].dispatch.agentName).toBe('qa-summary-refactor');
   });
 
   it('has no model field', () => {
     const manifest = buildManifest('test prompt');
-    expect(manifest.requests[0].openclaw).not.toHaveProperty('model');
+    expect(manifest.requests[0].dispatch).not.toHaveProperty('model');
   });
 
   it('includes task in args', () => {
     const manifest = buildManifest('my task');
-    expect(manifest.requests[0].openclaw.args.task).toBe('my task');
+    expect(manifest.requests[0].dispatch.args.task).toBe('my task');
   });
 });
 

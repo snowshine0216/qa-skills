@@ -26,11 +26,11 @@ describe('dispatchPlanComparator', () => {
     expect(logs.some(l => l.startsWith('SPAWN_MANIFEST:') && l.includes('spawn_manifest_plan_comparator.json'))).toBe(true)
 
     const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
-    expect(manifest.requests[0].openclaw.agentName).toBe('qa-plan-comparator')
-    expect(manifest.requests[0].openclaw.args.label).toContain('plan-compare-')
-    expect(manifest.requests[0].openclaw.args.output_file).toBe(join(d, 'plan_comparison.json'))
-    expect(manifest.requests[0].openclaw.args.task).toContain('BCED-4819')
-    expect(manifest.requests[0].openclaw.args.task).toContain('copy-group-plan')
+    expect(manifest.requests[0].dispatch.agentName).toBe('qa-plan-comparator')
+    expect(manifest.requests[0].dispatch.args.label).toContain('plan-compare-')
+    expect(manifest.requests[0].dispatch.args.output_file).toBe(join(d, 'plan_comparison.json'))
+    expect(manifest.requests[0].dispatch.args.task).toContain('BCED-4819')
+    expect(manifest.requests[0].dispatch.args.task).toContain('copy-group-plan')
 
     const meta = JSON.parse(readFileSync(metaPath, 'utf8'))
     expect(meta.agent_name).toBe('qa-plan-comparator')

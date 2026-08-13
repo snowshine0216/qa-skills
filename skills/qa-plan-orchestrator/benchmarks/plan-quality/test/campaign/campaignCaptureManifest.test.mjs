@@ -19,10 +19,10 @@ describe('campaign capture relay manifest', () => {
     const request = buildCampaignCaptureRequest({ config, outputRoot, caseId, lane: 'design_shadow', family: 'jira_catalog', preparation, manifestPath, preparationPath })
     const manifest = await buildCampaignCaptureManifest({ config, outputRoot, preparation, manifestPath, preparationPath })
 
-    expect(request.openclaw.args.manifest_path).toBe('/tmp/capture-contract/preparation/cases/BCVE-6124/capture-manifest.json')
-    expect(request.openclaw.args.relay_contract.preparation_path).toBe('/tmp/capture-contract/preparation/cases/BCVE-6124/capture-contract.json')
-    expect(request.openclaw.args.worker_command).toContain(`--manifest ${manifestPath}`)
-    expect(manifest.requests[0].openclaw.args.manifest_path).toBe(manifestPath)
+    expect(request.dispatch.args.manifest_path).toBe('/tmp/capture-contract/preparation/cases/BCVE-6124/capture-manifest.json')
+    expect(request.dispatch.args.relay_contract.preparation_path).toBe('/tmp/capture-contract/preparation/cases/BCVE-6124/capture-contract.json')
+    expect(request.dispatch.args.worker_command).toContain(`--manifest ${manifestPath}`)
+    expect(manifest.requests[0].dispatch.args.manifest_path).toBe(manifestPath)
     expect(captureManifestPath(outputRoot)).toBe('/tmp/capture-contract/preparation/capture-manifest.json')
     expect(capturePreparationPath(outputRoot)).toBe('/tmp/capture-contract/preparation/capture-contract.json')
   })
@@ -34,7 +34,7 @@ describe('campaign capture relay manifest', () => {
     expect(manifest.requests).toHaveLength(1)
     for (const family of CAPTURE_FAMILIES) {
       const request = buildCampaignCaptureRequest({ config, outputRoot, caseId: 'BCVE-6124', lane: 'design_shadow', family })
-      const args = request.openclaw.args
+      const args = request.dispatch.args
       expect(args).toMatchObject({
         manifest_path: '/tmp/capture-contract/preparation/capture-manifest.json', provider_response_path: expect.stringContaining('.provider-response.json'),
         output_file: expect.stringContaining(request.family === 'input_lock' ? 'lane-lock.json' : `${request.family}.json`),
@@ -73,7 +73,7 @@ describe('campaign capture relay manifest', () => {
   it('instructs cutoff-clean design captures to publish an explicit justified N/A', () => {
     const cutoffConfig = { ...config, lanes: ['cutoff_clean'], laneContracts: { cutoff_clean: { trials_required: 3 } } }
     for (const family of ['confluence_se', 'figma']) {
-      const task = buildCampaignCaptureRequest({ config: cutoffConfig, outputRoot: '/tmp/capture-contract', caseId: 'BCVE-6124', lane: 'cutoff_clean', family }).openclaw.args.task
+      const task = buildCampaignCaptureRequest({ config: cutoffConfig, outputRoot: '/tmp/capture-contract', caseId: 'BCVE-6124', lane: 'cutoff_clean', family }).dispatch.args.task
       expect(task).toContain('not_applicable:true')
       expect(task).toContain('cutoff-clean lane excludes current design evidence')
     }
@@ -87,15 +87,15 @@ describe('campaign capture relay manifest', () => {
         task: { wiki_query_sources: [{ source: 'feature_key', text: 'BCVE-6124' }], wiki_selected_source_ids: ['maps-article'], supplemental_confluence_jira_keys: ['BCVE-6124'], supplemental_confluence_page_ids: ['12345'] },
       } } },
     }
-    const wiki = buildCampaignCaptureRequest({ config: selectedConfig, outputRoot: '/tmp/capture-contract', caseId: 'BCVE-6124', lane: 'design_shadow', family: 'wiki_knowledge' }).openclaw.args.task
+    const wiki = buildCampaignCaptureRequest({ config: selectedConfig, outputRoot: '/tmp/capture-contract', caseId: 'BCVE-6124', lane: 'design_shadow', family: 'wiki_knowledge' }).dispatch.args.task
     expect(wiki).toContain('BCVE-6124')
     expect(wiki).toContain('maps-article')
     expect(wiki).toContain('payload.articles')
     expect(wiki).toContain('body_text')
-    const supplemental = buildCampaignCaptureRequest({ config: selectedConfig, outputRoot: '/tmp/capture-contract', caseId: 'BCVE-6124', lane: 'design_shadow', family: 'supplemental_research' }).openclaw.args.task
+    const supplemental = buildCampaignCaptureRequest({ config: selectedConfig, outputRoot: '/tmp/capture-contract', caseId: 'BCVE-6124', lane: 'design_shadow', family: 'supplemental_research' }).dispatch.args.task
     expect(supplemental).toContain('12345')
     expect(supplemental).toContain('ordinary_artifacts')
-    const capability = buildCampaignCaptureRequest({ config: selectedConfig, outputRoot: '/tmp/capture-contract', caseId: 'BCVE-6124', lane: 'design_shadow', family: 'capability' }).openclaw.args.task
+    const capability = buildCampaignCaptureRequest({ config: selectedConfig, outputRoot: '/tmp/capture-contract', caseId: 'BCVE-6124', lane: 'design_shadow', family: 'capability' }).dispatch.args.task
     expect(capability).toContain('not_applicable:true')
     expect(capability).toContain('capability_applicability=not-applicable')
   })

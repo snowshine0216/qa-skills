@@ -69,7 +69,7 @@ describe('runExecution — uses test_progress.md as the canonical source', () =>
     expect(r.stdout).toMatch(/SPAWN_MANIFEST/)
     const manifestPath = r.stdout.match(/SPAWN_MANIFEST: (.+)/)[1].trim()
     const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
-    const prompt = manifest.requests[0].openclaw.args.task
+    const prompt = manifest.requests[0].dispatch.args.task
     expect(prompt).toContain('Login Smoke')
     expect(prompt).not.toContain('WRONG TITLE')
     const stepCount = (prompt.match(/^\d+\. Action:/gm) || []).length
@@ -403,7 +403,7 @@ describe('runExecution — an id outside the manifest browser-unit set is never 
 
     const manifestPath = r.stdout.match(/SPAWN_MANIFEST: (.+)/)[1].trim()
     const spawnManifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
-    const dispatchedIds = (spawnManifest.requests || []).map((req) => req.scenario_id ?? req.openclaw?.env?.QA_BROWSER_UNIT_ID)
+    const dispatchedIds = (spawnManifest.requests || []).map((req) => req.scenario_id ?? req.dispatch?.env?.QA_BROWSER_UNIT_ID)
     expect(dispatchedIds).not.toContain(UNIT_GHOST)
 
     const task = JSON.parse(readFileSync(join(runDir, 'task.json'), 'utf8'))

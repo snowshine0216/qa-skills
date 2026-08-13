@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
+import { dispatchOf } from '../../../../../lib/dispatchEnvelope.mjs'
 import { CAPTURE_FAMILIES, buildCampaignCapturePreparation, buildCampaignCaptureRequest, capturePreparationPath } from '../../../scripts/lib/frozenEvidence/campaignCapture.mjs'
 import { executeCampaignCaptureWorker } from '../../../scripts/lib/frozenEvidence/campaignCaptureWorker.mjs'
 import { captureWorkerRepositoryRoot } from '../../../scripts/lib/frozenEvidence/capture/trustedCaptureContract.mjs'
@@ -49,8 +50,9 @@ const writePin = async root => {
   return COMMIT
 }
 const attest = async ({ request, digest }) => {
-  const args = request.openclaw.args
-  await fs.writeFile(args.dispatch_receipt_path, canonical({ schema_version: 1, runtime: 'codex', agent_id: args.label, agent_type: request.openclaw.agentName, model: 'gpt-5.6-terra', model_source: 'parent_attested_runtime', profile_digest: '', dispatched_at: CAPTURED_AT, output_path: args.output_file }))
+  const envelope = dispatchOf(request)
+  const args = envelope.args
+  await fs.writeFile(args.dispatch_receipt_path, canonical({ schema_version: 1, runtime: 'codex', agent_id: args.label, agent_type: envelope.agentName, model: 'gpt-5.6-terra', model_source: 'parent_attested_runtime', profile_digest: '', dispatched_at: CAPTURED_AT, output_path: args.output_file }))
   await fs.writeFile(args.output_attestation_path, canonical({ schema_version: 1, issuer: 'plan-quality-codex-parent', status: 'completed', no_replace: true, output_path: args.output_file, output_digest: digest }))
 }
 const providerPayload = ({ family, knowledgeSourceRoot }) => {
@@ -68,7 +70,7 @@ const providerPayload = ({ family, knowledgeSourceRoot }) => {
 const captureProviderPayload = async ({ request, knowledgeSourceRoot }) => {
   const family = request.family
   const payload = providerPayload({ family, knowledgeSourceRoot })
-  const laneRoot = dirname(request.openclaw.args.output_file)
+  const laneRoot = dirname(dispatchOf(request).args.output_file)
   if (family === 'confluence_se') {
     const path = join(laneRoot, 'provider-artifacts', 'confluence-export.md'); const bytes = Buffer.from('# Complete fixture design\n')
     await fs.mkdir(dirname(path), { recursive: true }); await fs.writeFile(path, bytes)
@@ -89,13 +91,13 @@ const buildRelay = async ({ root, name = 'capture-manifest.json' }) => {
   return { path, requests, preparation }
 }
 const writeEnvelope = async ({ request, payload }) => {
-  const path = request.openclaw.args.provider_response_path
+  const path = dispatchOf(request).args.provider_response_path
   await fs.mkdir(dirname(path), { recursive: true })
   await fs.writeFile(path, canonical({ schema_version: 1, status: 'complete', coordinates: { case_id: request.case_id, lane: request.lane, family: request.family }, payload }))
 }
 const execute = async ({ root, request, manifestPath, preparation, knowledgeSourceRoot, payload }) => {
   await writeEnvelope({ request, payload: payload ?? await captureProviderPayload({ request, knowledgeSourceRoot }) })
-  const args = request.openclaw.args
+  const args = dispatchOf(request).args
   const result = await executeCampaignCaptureWorker({ outputRoot: root, caseId: request.case_id, lane: request.lane, family: request.family, manifestPath, outputPath: args.output_file, providerResponsePath: args.provider_response_path, trustedPreparationFor: async () => preparation })
   await attest({ request, digest: result.output_digest })
   return result
@@ -109,11 +111,11 @@ const negativeCase = async ({ root, name, family, payload, mutate }) => {
   const caseRoot = join(root, 'negative', name); const relay = await buildRelay({ root: caseRoot }); const knowledge = join(caseRoot, 'knowledge')
   await fs.mkdir(knowledge, { recursive: true }); await fs.writeFile(join(knowledge, 'fixture.md'), 'fixture knowledge\n')
   await runPrefix({ root: caseRoot, relay, family, knowledgeSourceRoot: knowledge })
-  const request = relay.requests.find(row => row.family === family); const output = request.openclaw.args.output_file
+  const request = relay.requests.find(row => row.family === family); const output = dispatchOf(request).args.output_file
   await writeEnvelope({ request, payload: payload ?? providerPayload({ family, knowledgeSourceRoot: knowledge }) })
   if (mutate) await mutate({ caseRoot, request, relay, output })
   const before = await fs.readFile(output).catch(() => null)
-  const result = await rejected(() => executeCampaignCaptureWorker({ outputRoot: caseRoot, caseId: request.case_id, lane: request.lane, family, manifestPath: relay.path, outputPath: output, providerResponsePath: request.openclaw.args.provider_response_path, trustedPreparationFor: async () => relay.preparation }))
+  const result = await rejected(() => executeCampaignCaptureWorker({ outputRoot: caseRoot, caseId: request.case_id, lane: request.lane, family, manifestPath: relay.path, outputPath: output, providerResponsePath: dispatchOf(request).args.provider_response_path, trustedPreparationFor: async () => relay.preparation }))
   const after = await fs.readFile(output).catch(() => null)
   return Object.freeze({ name, rejected: result.rejected, publication_blocked: before ? Boolean(after?.equals(before)) : after === null, message: result.message })
 }
@@ -124,7 +126,7 @@ const executeNegatives = async root => {
     negativeCase({ root, name: 'incomplete-github', family: 'github_eligible_capture', payload: { ...valid('github_eligible_capture'), search_ledger: [] } }),
     negativeCase({ root, name: 'missing-design-views', family: 'figma', payload: { ...valid('figma'), requested_view_ids: ['overview'], views: [] } }),
     negativeCase({ root, name: 'research-failure', family: 'wiki_knowledge', payload: { source_provenance: { provider: 'fixture' }, terminal_status: 'failed', query_ledger: [], selection_ledger: [] } }),
-    negativeCase({ root, name: 'forged-dependency', family: 'github_eligible_capture', mutate: async ({ request }) => fs.writeFile(request.openclaw.args.depends_on_receipt, canonical({ schema_version: 1, issuer: 'capture-child', output_path: request.openclaw.args.depends_on_receipt.replace(/\.dispatch-receipt\.json$/, '') })) }),
+    negativeCase({ root, name: 'forged-dependency', family: 'github_eligible_capture', mutate: async ({ request }) => fs.writeFile(dispatchOf(request).args.depends_on_receipt, canonical({ schema_version: 1, issuer: 'capture-child', output_path: dispatchOf(request).args.depends_on_receipt.replace(/\.dispatch-receipt\.json$/, '') })) }),
     negativeCase({ root, name: 'relay-tamper', family: 'jira_catalog', mutate: async ({ relay }) => fs.writeFile(relay.path, canonical({ schema_version: 1, requests: [] })) }),
     negativeCase({ root, name: 'coherent-relay-rewrite', family: 'figma', mutate: async ({ caseRoot, relay }) => {
       const foreignConfig = { ...fixtureConfig, designSources: { 'BCVE-6124': { ...fixtureConfig.designSources['BCVE-6124'], figma_url: 'https://example.test/foreign-figma' } } }
@@ -132,7 +134,7 @@ const executeNegatives = async root => {
       const rewritten = buildCampaignCaptureRequest({ outputRoot: caseRoot, config: foreignConfig, caseId: 'BCVE-6124', lane: 'design_shadow', family: 'figma', preparation: anchoredPreparation })
       await fs.writeFile(relay.path, canonical({ schema_version: 1, requests: [rewritten] }))
     } }),
-    negativeCase({ root, name: 'pin-tamper', family: 'jira_catalog', mutate: async ({ request }) => fs.writeFile(join(dirname(dirname(request.openclaw.args.output_file)), '..', '..', 'preparation', 'qpo-commit.json'), canonical({ schema_version: 1, qpo_commit: 'f'.repeat(40), no_replace: true })) }),
+    negativeCase({ root, name: 'pin-tamper', family: 'jira_catalog', mutate: async ({ request }) => fs.writeFile(join(dirname(dirname(dispatchOf(request).args.output_file)), '..', '..', 'preparation', 'qpo-commit.json'), canonical({ schema_version: 1, qpo_commit: 'f'.repeat(40), no_replace: true })) }),
     negativeCase({ root, name: 'existing-output', family: 'jira_catalog', mutate: async ({ output }) => { await fs.mkdir(dirname(output), { recursive: true }); await fs.writeFile(output, 'pre-existing immutable bytes\n') } }),
   ])
 }
@@ -227,9 +229,9 @@ export const renderCaptureWorkerEvidence = async ({ outputDir }) => {
     const relay = await buildRelay({ root }); const knowledge = join(root, 'knowledge-source'); await fs.mkdir(knowledge); await fs.writeFile(join(knowledge, 'fixture.md'), 'frozen fixture knowledge\n')
     const outputs = []
     for (const request of relay.requests) outputs.push({ family: request.family, ...await execute({ root, request, manifestPath: relay.path, preparation: relay.preparation, knowledgeSourceRoot: knowledge }) })
-    const lock = JSON.parse(await fs.readFile(relay.requests.at(-1).openclaw.args.output_file, 'utf8'))
+    const lock = JSON.parse(await fs.readFile(dispatchOf(relay.requests.at(-1)).args.output_file, 'utf8'))
     const e4 = await buildE4({ root, lock }); const negatives = await executeNegatives(root); const e3 = await productionTrace(root)
-    const families = await Promise.all(relay.requests.map(async request => ({ family: request.family, role: roles[request.family], standard_receipt: await exists(request.openclaw.args.dispatch_receipt_path), output_attestation: await exists(request.openclaw.args.output_attestation_path), persisted_pin: await exists(join(root, 'preparation', 'qpo-commit.json')), as_of: request.openclaw.args.source_contract.as_of })))
+    const families = await Promise.all(relay.requests.map(async request => ({ family: request.family, role: roles[request.family], standard_receipt: await exists(dispatchOf(request).args.dispatch_receipt_path), output_attestation: await exists(dispatchOf(request).args.output_attestation_path), persisted_pin: await exists(join(root, 'preparation', 'qpo-commit.json')), as_of: dispatchOf(request).args.source_contract.as_of })))
     const evidence = { command: 'fixture-only real worker and validator execution', e1: { families }, e2: { negatives, input_lock_worker_completed: outputs.at(-1).family === 'input_lock', ...e4.e2 }, e3, e4: e4.e4 }
     const artifacts = markdown(evidence); await fs.mkdir(outputDir, { recursive: true }); await Promise.all(Object.entries(artifacts).map(([name, body]) => fs.writeFile(join(outputDir, name), body)))
     return Object.freeze({ ...evidence, artifact_digests: Object.fromEntries(Object.entries(artifacts).map(([name, body]) => [name, sha(body)])) })

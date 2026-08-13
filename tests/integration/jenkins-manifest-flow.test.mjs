@@ -114,14 +114,14 @@ describe('buildImagePairRequest — manifest entry shape', () => {
 
     const request = buildImagePairRequest(baselinePath, actualPath, context, outputFile)
 
-    expect(request.openclaw.agentName).toBe('image-comparison-reviewer')
-    expect(request.openclaw.args.output_file).toBe(outputFile)
-    expect(request.openclaw.args.output_format).toBe('json')
-    expect(request.openclaw.args.label).toBe('testLoginButton')
-    expect(request.openclaw.args.task).toContain(baselinePath)
-    expect(request.openclaw.args.task).toContain(actualPath)
-    expect(request.openclaw.args.task).toContain('BASELINE')
-    expect(request.openclaw.args.task).toContain('ACTUAL')
+    expect(request.dispatch.agentName).toBe('image-comparison-reviewer')
+    expect(request.dispatch.args.output_file).toBe(outputFile)
+    expect(request.dispatch.args.output_format).toBe('json')
+    expect(request.dispatch.args.label).toBe('testLoginButton')
+    expect(request.dispatch.args.task).toContain(baselinePath)
+    expect(request.dispatch.args.task).toContain(actualPath)
+    expect(request.dispatch.args.task).toContain('BASELINE')
+    expect(request.dispatch.args.task).toContain('ACTUAL')
   })
 
   it('produces one entry per image pair from a batch of fixtures', () => {
@@ -152,8 +152,8 @@ describe('buildImagePairRequest — manifest entry shape', () => {
 
     expect(requests).toHaveLength(2)
     for (const req of requests) {
-      expect(req.openclaw.agentName).toBe('image-comparison-reviewer')
-      expect(req.openclaw.args.output_format).toBe('json')
+      expect(req.dispatch.agentName).toBe('image-comparison-reviewer')
+      expect(req.dispatch.args.output_format).toBe('json')
     }
   })
 })

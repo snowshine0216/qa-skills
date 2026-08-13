@@ -82,7 +82,7 @@ When the command outputs `SPAWN_ORCHESTRATOR: <manifest_path>`, the orchestrator
 **If `SPAWN_ORCHESTRATOR:` was emitted:**
 
 1. Read the JSON manifest at `<manifest_path>`
-2. For each entry in `manifest.requests`, extract from `entry.openclaw.args`:
+2. For each entry in `manifest.requests`, extract from `entry.dispatch.args`:
    - `task` — the PR analysis prompt
    - `output_file` — path to write the result
    - `label` — identifier (e.g. `pr1`)
@@ -103,7 +103,7 @@ When the command outputs `SPAWN_ORCHESTRATOR: <manifest_path>`, the orchestrator
 bash skills/single-defects-analysis/scripts/phase4.sh <issue_key> "$RUN_DIR"
 ```
 
-This emits `SPAWN_MANIFEST: <path>`. Read the manifest at that path and extract from `requests[0].openclaw.args`:
+This emits `SPAWN_MANIFEST: <path>`. Read the manifest at that path and extract from `requests[0].dispatch.args`:
 - `task` — the testing plan generation prompt (includes issue description, ADF repro steps, PR impacts)
 - `output_file` — path to write the draft plan
 
@@ -120,7 +120,7 @@ bash skills/single-defects-analysis/scripts/phase4.sh <issue_key> "$RUN_DIR" --p
 bash skills/single-defects-analysis/scripts/phase5.sh <issue_key> "$RUN_DIR"
 ```
 
-This emits `SPAWN_MANIFEST: <path>` with `agentName: "qa-reviewer"`. Extract from `requests[0].openclaw.args`:
+This emits `SPAWN_MANIFEST: <path>` with `agentName: "qa-reviewer"`. Extract from `requests[0].dispatch.args`:
 - `task` — the review prompt (includes draft path and 5-criterion rubric)
 - `output_file` — path to write the review notes (`context/plan_review_notes.md`)
 
@@ -166,3 +166,5 @@ This is fire-and-forget, opt-in, and never blocks your workflow.
 ## Codex compatibility
 
 When this skill emits or consumes a `SPAWN_MANIFEST:`, follow the native Codex dispatch contract in [Codex subagent dispatch](../../docs/reference/codex-subagent-dispatch.md). Keep the manifest task verbatim and wait for the required artifact before resuming the skill.
+
+When this skill emits or consumes a `SPAWN_MANIFEST:` under Grok, follow [Grok subagent dispatch](../../docs/reference/grok-subagent-dispatch.md). Children inherit the parent session’s model and thinking effort.

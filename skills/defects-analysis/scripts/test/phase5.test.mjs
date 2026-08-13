@@ -78,7 +78,7 @@ it('pre-spawn: emits SPAWN_MANIFEST and exits 0', async () => {
   const manifestPath = join(runDir, 'phase5_spawn_manifest.json');
   const manifest = JSON.parse(await readFile(manifestPath, 'utf8'));
   expect(manifest.count).toBe(1);
-  expect(manifest.requests[0].openclaw.args.task).toBeTruthy();
+  expect(manifest.requests[0].dispatch.args.task).toBeTruthy();
 
   await rm(runDir, { recursive: true, force: true });
 }, 65000);
@@ -93,7 +93,7 @@ it('pre-spawn: manifest prompt contains defect key from jira_raw', async () => {
   });
 
   const manifest = JSON.parse(await readFile(join(runDir, 'phase5_spawn_manifest.json'), 'utf8'));
-  expect(manifest.requests[0].openclaw.args.task).toMatch(/BUG-1/);
+  expect(manifest.requests[0].dispatch.args.task).toMatch(/BUG-1/);
 
   await rm(runDir, { recursive: true, force: true });
 }, 65000);

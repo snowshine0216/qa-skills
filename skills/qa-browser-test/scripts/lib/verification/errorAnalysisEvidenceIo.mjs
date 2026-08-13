@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { readdir } from 'node:fs/promises'
 import { join, relative } from 'node:path'
+import { dispatchOf } from '../../../../../lib/dispatchEnvelope.mjs'
 import { credentialFindingsInText } from '../../../../../lib/credentialExposure.mjs'
 import { discoverCredentialValues } from '../../../../../lib/credentialExposureIo.mjs'
 
@@ -31,7 +32,7 @@ async function creatorLabels(base, feature, runId, body) {
   const paths = relativeArtifactPaths(body, (path) => /(^|\/)spawn_manifest_objects[^/]*\.json$/.test(path))
   const manifests = await Promise.all(paths.map((path) => artifactJson(base, feature, runId, path)))
   return manifests.flatMap((manifest) => asArray(manifest?.requests))
-    .map((request) => request?.openclaw?.args?.label).filter(Boolean)
+    .map((request) => dispatchOf(request).args?.label).filter(Boolean)
 }
 
 async function pngEvidence(base, feature, runId, body) {

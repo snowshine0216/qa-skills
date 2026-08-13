@@ -54,7 +54,7 @@ bash skills/qa-summary/scripts/orchestrate.sh <ISSUE_KEY>
 
 For phases `0..3` and `5..6`:
 1. Run `scripts/phaseN.sh <feature_key> <run_dir>`.
-2. If stdout includes `SPAWN_MANIFEST: <path>`: read the manifest, spawn one Agent per request — if `request.openclaw.agentName` is present use `runSubagent({ agentName: request.openclaw.agentName, prompt: request.openclaw.args.task })`, otherwise spawn a general-purpose agent with just the task text. For outputs, support both patterns: (1) if `request.openclaw.args.output_file` is set, write the agent response to that file; (2) otherwise rely on the prompt/manifest "Required Output Files" (the subagent writes those paths itself, e.g., under `context/` or `drafts/`). Wait for all to complete. Re-run the same phase with `--post`.
+2. If stdout includes `SPAWN_MANIFEST: <path>`: read the manifest, spawn one Agent per request — if `request.dispatch.agentName` is present use `runSubagent({ agentName: request.dispatch.agentName, prompt: request.dispatch.args.task })`, otherwise spawn a general-purpose agent with just the task text. For outputs, support both patterns: (1) if `request.dispatch.args.output_file` is set, write the agent response to that file; (2) otherwise rely on the prompt/manifest "Required Output Files" (the subagent writes those paths itself, e.g., under `context/` or `drafts/`). Wait for all to complete. Re-run the same phase with `--post`.
 3. If stdout includes `PHASE0_USE_EXISTING`: stop successfully (cached result).
 4. If stdout includes `BLOCKED:` or `Awaiting APPROVE`: stop and surface the block to the user.
 5. Stop immediately on non-zero exit.
@@ -66,7 +66,7 @@ For phases `0..3` and `5..6`:
 Phase 4 uses the same split review pattern as qa-plan-orchestrator's phase 5a/5b: qa-reviewer writes findings only, a dedicated `qa-summary-refactor` subagent applies fixes.
 
 1. Run `scripts/phase4.sh <feature_key> <run_dir>` → emits `SPAWN_MANIFEST: <path>` with `agentName: "qa-reviewer"`.
-2. Spawn review subagent via `runSubagent({ agentName: request.openclaw.agentName, prompt: request.openclaw.args.task })`. Subagent is **report-only** — it writes findings (`context/phase4_review_notes.md`, `context/phase4_review_delta.md`) but does NOT edit the draft.
+2. Spawn review subagent via `runSubagent({ agentName: request.dispatch.agentName, prompt: request.dispatch.args.task })`. Subagent is **report-only** — it writes findings (`context/phase4_review_notes.md`, `context/phase4_review_delta.md`) but does NOT edit the draft.
 3. Re-run `scripts/phase4.sh <feature_key> <run_dir> --post`, which reads `context/phase4_review_delta.md` for the verdict.
 4. If verdict is `return phase4`: phase 4 advances the round counter (`MAX_ROUNDS=3`) and emits `phase4_refactor_manifest.json` with `agentName: "qa-summary-refactor"` instead of re-emitting the review manifest. Spawn it the same way; it reads `context/phase4_review_notes.md`'s `## Blocking Findings` and rewrites the draft in place — **edit-only**, does not re-judge findings. Re-run `--post` again: phase 4 detects the completed refactor pass and emits a **fresh** review manifest (round N+1) rather than re-validating the stale delta left on disk. Loop back to step 2. After 3 rounds without `accept`, phase 4 BLOCKs (exit 2).
    - **No-op refactor guard:** the dispatch records the draft's SHA-256 in `task.phase4_refactor_draft_digest`, and the `--post` re-entry re-hashes it. A pass that writes `context/phase4_refactor_summary.md` but leaves the draft byte-identical BLOCKs (exit 2) instead of spending a review round re-flagging the same criteria; the round counter and `review_status` are left intact, so the remedy is to re-run `scripts/phase4.sh <feature_key> <run_dir>` (no `--post`) to re-dispatch the refactor and spawn it again. Whether the *content* is now correct remains the reviewer's judgement on round N+1 — this only catches "nothing changed".
@@ -124,3 +124,5 @@ This is fire-and-forget, opt-in, and never blocks your workflow.
 ## Codex compatibility
 
 When this skill emits or consumes a `SPAWN_MANIFEST:`, follow the native Codex dispatch contract in [Codex subagent dispatch](../../docs/reference/codex-subagent-dispatch.md). Keep the manifest task verbatim and wait for the required artifact before resuming the skill.
+
+When this skill emits or consumes a `SPAWN_MANIFEST:` under Grok, follow [Grok subagent dispatch](../../docs/reference/grok-subagent-dispatch.md). Children inherit the parent session’s model and thinking effort.

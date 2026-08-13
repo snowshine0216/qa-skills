@@ -77,7 +77,7 @@ function fulfillSpawn(manifestPath) {
   const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
   const labels = []
   for (const req of manifest.requests) {
-    const { output_file: outputFile, label } = req.openclaw.args
+    const { output_file: outputFile, label } = req.dispatch.args
     labels.push(label)
     const canned = String(label).includes('select')
       ? 'a\nb'

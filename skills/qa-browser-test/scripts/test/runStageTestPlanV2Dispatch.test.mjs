@@ -75,7 +75,7 @@ function runTestPlanStage(runDir) {
 
 // The wave manifest the real qa-test-planner subagent(s) would be dispatched
 // with — spawn_manifest_test_plan.json's requests[], each wrapping ONE
-// pending shard's prompt in requests[i].openclaw.args.task.
+// pending shard's prompt in requests[i].dispatch.args.task.
 function readWaveManifest(runDir) {
   const manifestPath = join(runDir, 'spawn_manifest_test_plan.json')
   expect(existsSync(manifestPath)).toBe(true)
@@ -111,7 +111,7 @@ describe('runStage test_plan — live v2 planner dispatch (Task 13 shard-wave re
       expect(new Set(shardIds).size).toBe(wave.requests.length) // unique per shard
       expect(shardIds.every((id) => /^[a-z]+-\d{2}$/.test(id))).toBe(true)
 
-      const outputFiles = wave.requests.map((r) => r.openclaw.args.output_file)
+      const outputFiles = wave.requests.map((r) => r.dispatch.args.output_file)
       expect(new Set(outputFiles).size).toBe(outputFiles.length) // unique output paths
       for (const f of outputFiles) {
         // Staging checkout path — never the legacy root output target.
@@ -121,9 +121,9 @@ describe('runStage test_plan — live v2 planner dispatch (Task 13 shard-wave re
 
       // Every request's prompt carries real manifest identity, not v1 shape.
       for (const req of wave.requests) {
-        expect(req.openclaw.agentName).toBe('qa-test-planner')
-        expect(req.openclaw.args.output_format).toBe('markdown')
-        const prompt = req.openclaw.args.task
+        expect(req.dispatch.agentName).toBe('qa-test-planner')
+        expect(req.dispatch.args.output_format).toBe('markdown')
+        const prompt = req.dispatch.args.task
         expect(prompt).toMatch(/### [\w-]+--[\w-]+--(authoring|consumption)\b/)
         expect(prompt).toContain('**Checks:**')
         expect(prompt).not.toMatch(/## Manual Execution/) // the v1 builder's own section marker
@@ -131,7 +131,7 @@ describe('runStage test_plan — live v2 planner dispatch (Task 13 shard-wave re
 
       // At least one request actually embeds a real check_id from the frozen manifest.
       const realCheckId = manifest.checks[0].check_id
-      expect(wave.requests.some((r) => r.openclaw.args.task.includes(realCheckId))).toBe(true)
+      expect(wave.requests.some((r) => r.dispatch.args.task.includes(realCheckId))).toBe(true)
 
       // The canonical sharded progress store now exists — this is a real
       // per-shard wave, not a single-document builder.
@@ -157,7 +157,7 @@ describe('runStage test_plan — live v2 planner dispatch (Task 13 shard-wave re
       // No request's prompt is wrapped with the rewrite-feedback framing —
       // that framing only appears when a rewriteRequest is actually passed in.
       for (const req of wave.requests) {
-        expect(req.openclaw.args.task).not.toContain('## Previous Review Feedback')
+        expect(req.dispatch.args.task).not.toContain('## Previous Review Feedback')
       }
     } finally {
       rmSync(runDir, { recursive: true, force: true })

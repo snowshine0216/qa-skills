@@ -49,7 +49,7 @@ For each phase `0..3`:
 1. Run `scripts/phaseN.sh <run_key> <run_dir>`.
 2. If stdout includes `PHASE0_USE_EXISTING`: exit 0 (report already current).
 3. If stdout includes `SPAWN_MANIFEST: <path>`:
-   - Read the manifest JSON. Each entry has `entry.openclaw.args.task` and `entry.openclaw.args.output_file`.
+   - Read the manifest JSON. Each entry has `entry.dispatch.args.task` and `entry.dispatch.args.output_file`.
    - Spawn a subagent per entry using the Agent tool. All entries can run in parallel.
    - Write each agent's response to the resolved `output_file` path.
    - Wait for all subagents to complete.
@@ -110,3 +110,5 @@ This is fire-and-forget, opt-in, and never blocks your workflow.
 ## Codex compatibility
 
 When this skill emits or consumes a `SPAWN_MANIFEST:`, follow the native Codex dispatch contract in [Codex subagent dispatch](../../docs/reference/codex-subagent-dispatch.md). Keep the manifest task verbatim and wait for the required artifact before resuming the skill.
+
+When this skill emits or consumes a `SPAWN_MANIFEST:` under Grok, follow [Grok subagent dispatch](../../docs/reference/grok-subagent-dispatch.md). Children inherit the parent session’s model and thinking effort.

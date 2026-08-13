@@ -131,10 +131,10 @@ async function completeBasePlanningWave(runDir) {
   const wave1 = await runPlanningWave(runDir)
   for (const shardId of ['library-01', 'biweb-01', 'webstation-01']) {
     const req = findPlanningRequestForShard(wave1, shardId)
-    const text = readFileSync(req.openclaw.args.output_file, 'utf8')
+    const text = readFileSync(req.dispatch.args.output_file, 'utf8')
     const blocks = extractUnitBlocks(text)
     const updated = blocks.map((b) => b.text.replace(/(\*\*Setup:\*\*\n)1\. \[ \] .*/, `$1${1}. [ ] Fill ${b.id}`)).join('\n')
-    writeFileSync(req.openclaw.args.output_file, updated)
+    writeFileSync(req.dispatch.args.output_file, updated)
   }
   const wave2 = await runPlanningWave(runDir)
   expect(wave2.completed).toBe(true)
@@ -160,7 +160,7 @@ function findReviewRequest(wave, targetId) {
 
 function stageResult(wave, targetId, result) {
   const req = findReviewRequest(wave, targetId)
-  writeFileSync(req.openclaw.args.output_file, JSON.stringify(result))
+  writeFileSync(req.dispatch.args.output_file, JSON.stringify(result))
 }
 
 function extractExpectedHashesFromPrompt(prompt) {
@@ -181,10 +181,10 @@ function buildPassingHeaderResult(prompt) {
 async function stageAllPassing(wave) {
   for (const shardId of ['library-01', 'biweb-01', 'webstation-01']) {
     const req = findReviewRequest(wave, shardId)
-    stageResult(wave, shardId, buildPassingLocalResult(shardId, req.openclaw.args.task))
+    stageResult(wave, shardId, buildPassingLocalResult(shardId, req.dispatch.args.task))
   }
   const headerReq = findReviewRequest(wave, 'header')
-  stageResult(wave, 'header', buildPassingHeaderResult(headerReq.openclaw.args.task))
+  stageResult(wave, 'header', buildPassingHeaderResult(headerReq.dispatch.args.task))
 }
 
 // Persist test_plan/review as 'completed' on disk — mirrors what review/reviewStage.mjs's
@@ -311,10 +311,10 @@ describe('runProgressApprovalStage — v2 snapshot binding', () => {
     const wave1 = await runPlanningWave(runDir, [rr])
     expect(wave1.completed).toBe(false)
     const req = findPlanningRequestForShard(wave1, 'library-01')
-    const text = readFileSync(req.openclaw.args.output_file, 'utf8')
+    const text = readFileSync(req.dispatch.args.output_file, 'utf8')
     const blocks = extractUnitBlocks(text)
     const updated = blocks.map((b) => (b.id === U_LIB_2 ? b.text.replace(/(\*\*Setup:\*\*\n)1\. \[ \] .*/, '$1' + '1. [ ] Use selector #foo') : b.text)).join('\n')
-    writeFileSync(req.openclaw.args.output_file, updated)
+    writeFileSync(req.dispatch.args.output_file, updated)
     const wave2 = await runPlanningWave(runDir, [rr])
     expect(wave2.completed).toBe(true)
     await persistStagesCompleted(runDir, ['test_plan'])
@@ -323,7 +323,7 @@ describe('runProgressApprovalStage — v2 snapshot binding', () => {
     const rwave = await reviewOnce(runDir)
     expect(rwave.spawned).toBe(true)
     expect(rwave.manifest.requests.map((r) => r.target_id)).toEqual(['library-01'])
-    stageResult(rwave, 'library-01', buildPassingLocalResult('library-01', findReviewRequest(rwave, 'library-01').openclaw.args.task))
+    stageResult(rwave, 'library-01', buildPassingLocalResult('library-01', findReviewRequest(rwave, 'library-01').dispatch.args.task))
     const rresult = await reviewOnce(runDir)
     expect(rresult.result.status).toBe('passed')
     await persistStagesCompleted(runDir, ['review'])
@@ -362,16 +362,16 @@ describe('runProgressApprovalStage — stale approved:true results are rejected,
     const rr = rewriteRequestFromEvent(rewriteEvent)
     const wave1 = await runPlanningWave(runDir, [rr])
     const req = findPlanningRequestForShard(wave1, 'library-01')
-    const text = readFileSync(req.openclaw.args.output_file, 'utf8')
+    const text = readFileSync(req.dispatch.args.output_file, 'utf8')
     const blocks = extractUnitBlocks(text)
     const updated = blocks.map((b) => (b.id === U_LIB_2 ? b.text.replace(/(\*\*Setup:\*\*\n)1\. \[ \] .*/, '$1' + '1. [ ] Use selector #foo') : b.text)).join('\n')
-    writeFileSync(req.openclaw.args.output_file, updated)
+    writeFileSync(req.dispatch.args.output_file, updated)
     const wave2 = await runPlanningWave(runDir, [rr])
     expect(wave2.completed).toBe(true)
     await persistStagesCompleted(runDir, ['test_plan'])
 
     const rwave = await reviewOnce(runDir)
-    stageResult(rwave, 'library-01', buildPassingLocalResult('library-01', findReviewRequest(rwave, 'library-01').openclaw.args.task))
+    stageResult(rwave, 'library-01', buildPassingLocalResult('library-01', findReviewRequest(rwave, 'library-01').dispatch.args.task))
     const rresult = await reviewOnce(runDir)
     expect(rresult.result.status).toBe('passed')
     await persistStagesCompleted(runDir, ['review'])

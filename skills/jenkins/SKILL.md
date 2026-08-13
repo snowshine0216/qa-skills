@@ -235,8 +235,8 @@ SPAWN_RESUME_CMD: node .../generate-report.mjs /path/to/runDir --view ... --ci .
 
 2. Spawn parallel sub-agents via the Agent tool — **all in one message, one agent per
    entry in `manifest.requests`**. Each sub-agent receives:
-   - The `task` string from `manifest.requests[N].openclaw.args.task`
-   - The `output_file` path from `manifest.requests[N].openclaw.args.output_file`
+   - The `task` string from `manifest.requests[N].dispatch.args.task`
+   - The `output_file` path from `manifest.requests[N].dispatch.args.output_file`
 
 3. Each sub-agent must:
    a. Read the task prompt carefully.

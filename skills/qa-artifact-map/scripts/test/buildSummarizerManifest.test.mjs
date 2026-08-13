@@ -11,7 +11,7 @@ describe('buildSummarizerManifest', () => {
     })
     expect(m).toEqual({
       requests: [{
-        openclaw: {
+        dispatch: {
           agentName: 'qa-artifact-map-summarizer',
           args: {
             label: 'artifact-map-summary-X-1',
@@ -26,8 +26,8 @@ describe('buildSummarizerManifest', () => {
 
   it('omits a top-level model field (driven by .agent.md)', () => {
     const m = buildSummarizerManifest({ issueKey: 'X-1', outputFile: 'o', prompt: 'P' })
-    expect(m.requests[0].openclaw).not.toHaveProperty('model')
-    expect(m.requests[0].openclaw.args).not.toHaveProperty('model')
+    expect(m.requests[0].dispatch).not.toHaveProperty('model')
+    expect(m.requests[0].dispatch.args).not.toHaveProperty('model')
   })
 
   it('does not mutate input ctx (FP)', () => {

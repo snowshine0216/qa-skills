@@ -117,7 +117,7 @@ describe('runExecution (subprocess, temp dir) — typed-dependency gate blocks a
     const r = runExecutionStage(runDir)
     expect(r.stdout).toMatch(/SPAWN_MANIFEST/)
     const manifest = spawnManifestFromStdout(runDir, r.stdout)
-    const dispatchedIds = (manifest.requests || []).map((req) => req.scenario_id ?? req.openclaw?.env?.QA_BROWSER_UNIT_ID)
+    const dispatchedIds = (manifest.requests || []).map((req) => req.scenario_id ?? req.dispatch?.env?.QA_BROWSER_UNIT_ID)
     expect(dispatchedIds).toContain(PRODUCER)
     expect(dispatchedIds).not.toContain(CONSUMER)
   })
@@ -149,7 +149,7 @@ describe('runExecution (subprocess, temp dir) — artifact_ready unblocks the co
     //    now-terminal (status: fail) producer.
     expect(r.stdout).toMatch(/SPAWN_MANIFEST/)
     const manifest = spawnManifestFromStdout(runDir, r.stdout)
-    const dispatchedIds = (manifest.requests || []).map((req) => req.scenario_id ?? req.openclaw?.env?.QA_BROWSER_UNIT_ID)
+    const dispatchedIds = (manifest.requests || []).map((req) => req.scenario_id ?? req.dispatch?.env?.QA_BROWSER_UNIT_ID)
     expect(dispatchedIds).toContain(CONSUMER)
     expect(dispatchedIds).not.toContain(PRODUCER)
   })
@@ -243,7 +243,7 @@ describe('runExecution (subprocess, temp dir) — a setup-check failure blocks f
     expect(r.status).toBe(0)
     expect(r.stdout).toMatch(/SPAWN_MANIFEST/)
     const manifest = spawnManifestFromStdout(runDir, r.stdout)
-    const dispatchedIds = (manifest.requests || []).map((req) => req.scenario_id ?? req.openclaw?.env?.QA_BROWSER_UNIT_ID)
+    const dispatchedIds = (manifest.requests || []).map((req) => req.scenario_id ?? req.dispatch?.env?.QA_BROWSER_UNIT_ID)
     expect(dispatchedIds).toContain(SOLO)
   })
 

@@ -109,7 +109,7 @@ describe('resolveOrDispatchSpine', () => {
       caught = err
     }
     const manifest = JSON.parse(readFileSync(caught.manifestPath, 'utf8'))
-    const task = manifest.requests[0].openclaw.args.task
+    const task = manifest.requests[0].dispatch.args.task
     expect(task).toContain('subscription-delivery-type-selector-options:unaffected-sibling-delivery-option = reject')
     expect(task).toContain('no rationale supplied')
   })

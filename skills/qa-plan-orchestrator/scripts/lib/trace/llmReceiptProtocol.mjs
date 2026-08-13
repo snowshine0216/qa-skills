@@ -1,4 +1,5 @@
 import { readFile } from 'node:fs/promises'
+import { dispatchOf } from '../../../../../lib/dispatchEnvelope.mjs'
 
 const readIfPresent = async (path) => {
   try { return await readFile(path, 'utf8') } catch { return null }
@@ -6,11 +7,11 @@ const readIfPresent = async (path) => {
 
 const matchingRequests = (manifest, outputFile) => {
   if (!Array.isArray(manifest?.requests)) return null
-  return manifest.requests.filter((request) => request?.openclaw?.args?.output_file === outputFile)
+  return manifest.requests.filter((request) => dispatchOf(request).args?.output_file === outputFile)
 }
 
 const declaredPaths = (requests) => requests
-  .map((request) => request.openclaw.args)
+  .map((request) => dispatchOf(request).args ?? {})
   .filter((args) => Object.hasOwn(args, 'dispatch_receipt_path'))
   .map((args) => args.dispatch_receipt_path)
 

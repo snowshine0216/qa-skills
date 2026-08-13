@@ -1,415 +1,282 @@
 # qa-skills
 
-Consolidated QA skills monorepo. Sends notifications via Microsoft Teams and Feishu, runs daily RCA analysis via Jenkins cron, and provides a CLI for discovering and running QA skills.
+Consolidated QA skills monorepo. Invoke skills **from this checkout** so they
+see this repo’s project-level CLI config and `.env`. Notifications go through
+Microsoft Teams and Feishu. Jenkins runs the weekday RCA cron.
+
+Start-here for planning through browser evidence:
+[`docs/qa-plan-testing-lifecycle.md`](docs/qa-plan-testing-lifecycle.md).
 
 ## What's in here
 
 ```
-bin/teams-send               Send a Teams message or adaptive card
-bin/feishu-send              Send a Feishu message
 bin/qa-skills                List, run, and manage QA skills
-bin/strategy-test-run        Drive a strategy-test session end-to-end: begin/capture-finding/record-usage/finalize
-bin/strategy-test-cost       Record strategy-test run timings and cost data (init/start/end/aggregate)
-lib/teams/                   Teams notification library (adaptive cards, mentions)
-lib/feishu/                  Feishu notification library
-lib/cost-tracker/            Cost data aggregation, usage parsing, and report rendering
-lib/eval-harness/            Generic parallel eval framework — adapters, metrics, reporter, runCase/runBatch
-lib/run-trace/               Run observability — per-run report reducer, cross-run index, eligibility floor, prune CLI
-tools/run-dashboard/         Read-only browser dashboard over lib/run-trace (see "Run-trace dashboard" below)
-skills/jenkins/              Jenkins job monitor — list jobs, view status, summarize
-skills/ci-batch-report/      Run analyze-job-report in batch for all Jenkins jobs in a version
-skills/analyze-job-report/   Analyze a single Jenkins build for CI failures — extracts TCs, fetches Spectre data, produces MD report
-skills/fix-script-failure/   Diagnose and repair a failing WDIO spec (element not found, label mismatch, assertion, regex); verifies fix via WDIO replay; commits in batch mode
-skills/fix-batch/            Batch orchestrator: reads progress.json, creates worktree in web-dossier, calls fix-script-failure, updates progress.json, outputs next-session handoff
-skills/rca-orchestrator/     Multi-phase root cause analysis orchestrator
-skills/qa-plan-orchestrator/ 7-phase QA test plan generator for Jira feature tickets
-skills/qa-browser-test/      10-stage browser test execution pipeline — takes a QA plan, runs scenarios via playwright-cli; delegates knowledge capture to strategy-test
-skills/single-defects-analysis/ Single-defect analysis skill
-skills/ready-defects/        Aggregate analysis of all ready defects for current user
-skills/jira-cli/             Jira CLI integration
-skills/confluence/           Confluence page publish/update
-skills/github/               GitHub PR and issue integration
-skills/daily-update/         Daily activity update — fetches Jira, Confluence, and GitHub data and generates a stats-driven Markdown report
-skills/mdx-report-benchmark/ Benchmarks LLM browser agents against the SAPBW MDX report creation flow — login, MDX Source selection, object placement, prompt answering, save
-AGENTS.md                    AI tool configuration for Claude Code, Codex, and Copilot (rules, quality gates, library conventions)
-Jenkinsfile                  Daily RCA cron (8:00 AM Asia/Shanghai, weekdays)
+bin/strategy-test-run        Drive a strategy-test session (begin/capture-finding/finalize)
+lib/run-trace/               Run observability (report reducer, cross-run index)
+lib/jira/                    REST Jira client (no `jira` binary required)
+tools/run-dashboard/         Run-trace / error-analysis viewer (port 4317)
+tools/knowledge-dashboard/   Knowledge inventory, review center, sync (port 4319)
+tools/qa-plan-portal/        Promoted-plan HTML viewer
+skills/qa-plan-orchestrator/ QA test plan generator (8 numbered phases, 14 executed steps)
+skills/qa-plan-gap-miner/    Plan comparison and cross-functional gap mining
+skills/qa-browser-test/      Browser execution of a promoted QA plan
+skills/strategy-test/        MicroStrategy Library/Web/BI driver used by qa-browser-test
+skills/strategy-knowledge/   Local wiki the planner reads and writes
+skills/jira-cli/             Jira CLI wrapper (`jira-run.sh`)
+skills/confluence/           Confluence read/publish
+skills/github/               GitHub via `gh`
+AGENTS.md                    Agent rules for Claude, Codex, Copilot, and Grok
 ```
 
-## Prerequisites
+## Setup (project-level)
 
-1. **nvm** — install from https://github.com/nvm-sh/nvm, then restart terminal
-2. **GitHub CLI** — install from https://cli.github.com, then run `gh auth login`
-3. **bash 5** (macOS only) — macOS ships bash 3.2; install bash 5 via Homebrew:
-   `brew install bash`
-4. **jira-cli** — required by `jira-cli` skills:
+Work in this repository. Skill `command:` paths are
+`bash skills/<name>/scripts/…` and only resolve from this checkout.
+
+1. **Node** — nvm, then the version in `.nvmrc` (`nvm use`).
+2. **GitHub CLI** — https://cli.github.com then `gh auth login`.
+3. **bash 5** (macOS ships 3.2) — `brew install bash`.
+4. **jira-cli** (go-jira):
+
    ```bash
-   brew install go-jira  # or: go install github.com/ankitpokhrel/jira-cli/cmd/jira@latest
-   jira --version        # verify
+   brew install go-jira   # or: go install github.com/ankitpokhrel/jira-cli/cmd/jira@latest
+   jira init              # CLI profile (~/.config/.jira)
+   jira --version
    ```
-   > Note: jira-cli does **not** need `jira init` — `qa-skills setup` handles credentials.
-5. **confluence-cli** — required by `confluence` skills:
+
+5. **confluence-cli**:
+
    ```bash
-   npm install -g @atlassian/confluence-cli
-   confluence-cli --version  # verify
+   npm install -g confluence-cli
+   confluence init        # domain, email, API token → ~/.confluence-cli/config.json
+   confluence spaces      # verify
    ```
-6. **@playwright/cli** — required by `qa-browser-test` skill:
+
+6. **@playwright/cli** (qa-browser-test / strategy-test):
+
    ```bash
    npm install -g @playwright/cli@latest
-   playwright-cli install --skills      # registers Claude Code / Copilot skills
-   playwright-cli install-browser       # downloads Chromium (~200MB, one-time)
-   playwright-cli --version             # verify
+   playwright-cli install-browser
    ```
 
-> Corporate network note: If `uv` install fails, your proxy may block PyPI. Set `UV_INDEX_URL` or use a mirror.
+7. **Repo `.env`**:
 
----
-
-## Install
-
-Verify GitHub auth first:
-
-```bash
-gh auth status  # must succeed before cloning
-```
-
-Then install (safe to re-run — existing installs get `git pull` instead of a fresh clone):
-
-```bash
-[ -d ~/.qa-skills ] && git -C ~/.qa-skills pull || gh repo clone xuyin_mstr/qa-skills ~/.qa-skills
-bash ~/.qa-skills/install.sh
-```
-
-The setup script also links all skills from `skills/` into `~/.claude/skills/` so Claude Code can discover and invoke them directly.
-
-## Configure credentials
-
-Run the interactive setup wizard:
-
-```bash
-qa-skills setup
-```
-
-It walks through every credential group, skips ones already set, and runs `doctor`
-at the end to validate Jira, Feishu, Confluence, and gh auth.
-
-Note: LLM API key and Jenkins tokens are saved but validated only when you first run
-a skill that uses them.
-
-To configure manually instead:
-
-```bash
-cp ~/.qa-skills/.env.example ~/.qa-skills/.env
-chmod 600 ~/.qa-skills/.env
-# then edit ~/.qa-skills/.env
-```
-
----
-
-## Configuration
-
-Copy `.env.example` to `.env` and fill in your values:
-
-```bash
-cp .env.example .env
-# Edit .env with your credentials
-```
-
-Config precedence: **environment variables > `.env`**
-
-`config/settings.json` is human-readable reference only — it is not loaded at runtime.
-
-**Optional update check:**
-
-- `QA_SKILLS_REMOTE_VERSION_URL` — set to a raw VERSION file URL to use `curl` instead of `gh api` for fork/mirror installations (e.g. `https://raw.githubusercontent.com/your-org/qa-skills/main/VERSION`). If unset, the default path uses `gh api` to fetch from the private repo.
-
----
-
-## Telemetry (optional, opt-in)
-
-qa-skills can send anonymous usage data to help improve the tool.
-**Nothing is sent unless you explicitly enable it.**
-
-**Data collected:** skill name, duration (ms), success/error status, version, OS.
-**Never collected:** code, file paths, Jira keys, credentials, prompts.
-
-### Enable / disable
-
-```bash
-qa-skills telemetry on      # enable (writes to .env + sends to Supabase)
-qa-skills telemetry off     # disable
-qa-skills telemetry status  # show current state + event count
-qa-skills telemetry show    # print last 20 local events
-qa-skills telemetry preview # show what the next event would look like
-qa-skills telemetry stats   # top skills, status breakdown, total count
-```
-
-Or set in `~/.qa-skills/.env`:
-
-```bash
-QA_SKILLS_TELEMETRY=on
-QA_SKILLS_TELEMETRY_URL=https://yhbzezkmjiwosdaysgeh.supabase.co/functions/v1/telemetry
-# Supabase anon key (public — designed for client embedding). Required so the
-# Edge Function gateway doesn't reject POSTs with 401. Grab it from your
-# Supabase dashboard → Settings → API → anon public.
-SUPABASE_ANON_KEY=eyJ...
-```
-
-`qa-skills setup` also prompts you to opt in during initial configuration.
-
-Events are always written locally to `~/.qa-skills/telemetry.jsonl` (permissions 600)
-regardless of whether the remote URL is set. The JSONL log is capped at 10,000 lines.
-
-### Claude Code / Skill tool path
-
-When skills are invoked via Claude Code's Skill tool (which reads SKILL.md directly),
-telemetry is recorded by `bin/qa-skills-telemetry` — a standalone script called from
-each SKILL.md's preamble/epilogue blocks. It uses the same event schema, same JSONL file,
-and same Supabase endpoint as the CLI path. Events include an `invocation_source` field
-(`"skill-tool"` or `"cli"`) so you can distinguish the two paths in analytics.
-
-### Data trust model
-
-- The remote endpoint (`supabase.co`) is controlled by the repo owner (xuyin_mstr/qa-skills).
-- If you forked this repo, update `QA_SKILLS_TELEMETRY_URL` in `.env.example` to your own endpoint before distributing — otherwise your users' events go to the upstream owner's Supabase project.
-- All events are insert-only: the edge function uses row-level security that prohibits SELECT by anonymous users.
-
-### Supabase setup (repo owner, one-time)
-
-1. Create a free project at https://supabase.com
-
-2. Run this SQL in the Supabase dashboard → SQL editor:
-   ```sql
-   create table telemetry (
-     id bigint generated always as identity primary key,
-     ts timestamptz not null,
-     skill text not null,
-     duration_ms int not null,
-     status text not null,
-     version text not null,
-     os text not null
-   );
-   alter table telemetry enable row level security;
-   create policy "insert only" on telemetry for insert to anon with check (true);
-   ```
-
-3. Deploy the edge function:
    ```bash
-   npx supabase login
-   npx supabase link --project-ref yhbzezkmjiwosdaysgeh
-   npx supabase functions deploy telemetry
+   cp .env.example .env
+   chmod 600 .env
    ```
 
----
+   Minimum for Jira-backed skills: `JIRA_BASE_URL`, `JIRA_API_TOKEN`, and
+   `JIRA_EMAIL` (or `JIRA_USER_EMAIL`). Config precedence: **environment
+   variables > `.env`**.
 
-## Quick Start
+`bin/qa-skills doctor` checks binaries and credentials. Global
+`~/.qa-skills` install and Claude skill-linking are under [Legacy](#legacy).
 
-### Usage in GitHub Copilot
+## Jira CLI read path
 
-Skills appear as `/` slash commands in GitHub Copilot Chat (VS Code) and Claude Code.
+Two Jira paths exist. Do not mix them up.
 
-**If you cloned `qa-skills` directly** — `.github/skills` is already symlinked, skills appear immediately after opening the repo.
+**Binary path** — `bash skills/jira-cli/scripts/jira-run.sh …` then
+`exec jira "$@"`. No `jira` on PATH → immediate fail. There is no REST
+fallback on this path. Always use `jira-run.sh`, not bare `jira`, so
+credentials load.
 
-**If you want to use these skills in another repo** — run once (globally):
+`.env` first-found-wins (`skills/jira-cli/scripts/lib/jira-env.sh`):
+
+1. `JIRA_ENV_FILE`
+2. skill-folder `.env`
+3. repo-root `.env`
+4. main-checkout `.env` (worktree-safe, via git common dir)
+5. `${QA_SKILLS_HOME:-$HOME/.qa-skills}/.env`
+
+**REST path** — `lib/jira/client.mjs` with `JIRA_EMAIL` + token. No binary.
+Used by qa-plan-orchestrator Phase 0 summary, explain-defect, rca,
+customer-defect-triage.
+
+qa-plan-orchestrator **Phase 1** still requires the `jira-cli` skill / `jira`
+binary.
+
+**Project-level gotcha:** a globally linked skill invoked from another repo
+uses that other CWD’s `.jira/` profile. Invoke the skill **in this repo** so
+this checkout’s `.env` and `jira init` profile are what the skill sees.
+
+## Which skills use which CLI
+
+| Skill | jira-cli / Jira | confluence-cli | `gh` |
+|---|---|---|---|
+| `jira-cli` | wrapper | — | — |
+| `confluence` | — | required | — |
+| `github` | — | — | required |
+| `qa-plan-orchestrator` | required (REST Phase 0 + Phase 1 `jira-run`) | optional design/sibling/capability | optional change-impact |
+| `qa-browser-test` | — | — | optional Stage 9 `gh issue create` |
+| `qa-summary` | required `jira-run.sh` | **required** publish | optional |
+| `qa-plan-gap-miner` | via QPO / defects artifacts | — | — |
+| `strategy-knowledge` | — | sync via `~/.confluence-cli/config.json` | — |
+| `defects-analysis` | required `jira-run.sh` | — | required |
+| `single-defects-analysis` | required | — | optional |
+| `ready-defects` | required `search-jira.sh` | — | — |
+| `explain-defect` | REST `lib/jira` | — | optional |
+| `rca` / `rca-orchestrator` | REST and/or `jira-run.sh` | — | optional PRs |
+| `daily-update` | required `search-jira.sh` | optional | required |
+| `fix-tracker` | `jira-run.sh` | — | `gh pr` / `gh api` |
+| `fix-script-failure` / `fix-batch` | — | — | `gh pr create` |
+
+**GitHub:** `gh auth login`. Set `GITHUB_TOKEN` in `.env` when a skill needs
+the API token as well as the CLI.
+
+**Feishu:** qa-plan-orchestrator Phase 7 and qa-summary need `FEISHU_APP_ID`,
+`FEISHU_APP_SECRET`, `FEISHU_CHAT_ID`. Teams is optional (`NOTIFY_TEAMS=true`
++ `TEAMS_WEBHOOK_URL`).
+
+## Skill collaboration
+
+Normal direction: **evidence → source plan → frozen execution identity →
+browser run → durable results → reviewed learning**.
+
+| Skill | Owns | Handoff |
+|---|---|---|
+| [`qa-plan-orchestrator`](skills/qa-plan-orchestrator/README.md) | Evidence-led plan (8 numbered phases 0–7; 14 executed steps including 0.5, 2.5, 4a/4c/4b/4.5, 5a/5b) | `output/qa-plan-orchestrator/<KEY>/qa_plan_final.md`, optional `qa_execution_contract.json` and `objects_to_create.json` |
+| [`strategy-knowledge`](skills/strategy-knowledge/SKILL.md) | Wiki the planner reads in Phase 0 and writes after finalization | `knowledge/` articles |
+| [`qa-plan-gap-miner`](skills/qa-plan-gap-miner/SKILL.md) | Plan-vs-plan comparison and XF gap drafts | `plan_vs_plan_report.md` / `gap_findings.json` (human review before publish) |
+| [`qa-browser-test`](skills/qa-browser-test/README.md) | Approval-gated browser execution of a supplied plan | frozen coverage manifest, per-unit results |
+| [`strategy-test`](skills/strategy-test/README.md) | MicroStrategy Library / Web / BI driver | topic files loaded lazily by qa-browser-test |
+
+Commands:
 
 ```bash
-qa-skills link   # creates global ~/.claude/skills and ~/.claude/agents symlinks
+bash skills/qa-plan-orchestrator/scripts/run.sh BCIN-1234
+bash skills/qa-browser-test/scripts/run.sh --qa-plan output/qa-plan-orchestrator/BCIN-1234/qa_plan_final.md --request-file /tmp/operator-request.txt
 ```
 
-Credentials are auto-resolved from `${QA_SKILLS_HOME:-$HOME/.qa-skills}/.env` — no per-repo `.env` copying needed.
+Every production run is a `SPAWN_MANIFEST:` loop. Forward each entry’s task
+unchanged, write the declared output, resume the same skill.
 
-> `install.sh` and `setup` already link skills and agents to `~/.claude/` globally.
-> Run `qa-skills link` to re-link if needed.
+## Subagent invoke rules
 
-### IDE Integration
+Scripts never pick a model. They emit `SPAWN_MANIFEST:` and stop. The parent
+dispatches by `agentName`.
 
-Skills are stored in `skills/` but IDEs and AI assistants look for them in specific directories. Use symlinks to expose them without moving files.
+| Runtime | How to spawn | Model / effort |
+|---|---|---|
+| Claude / Copilot | `runSubagent({ agentName, prompt: task })` | `.github/agents` ≡ `.claude/agents` pin `haiku` / `sonnet` / `opus`. Honored only when invoked by name. |
+| Codex | matching `.codex/agents/<name>.toml` | `haiku`/`sonnet` → `gpt-5.6-terra` + low/medium; `opus` → `gpt-5.6-sol` + high. See [`docs/reference/codex-subagent-dispatch.md`](docs/reference/codex-subagent-dispatch.md). |
+| Grok | `spawn_subagent({ subagent_type: agentName, prompt: task })` | Inherit the parent session. Pass `model` only if the parent slug is `grok-4.5` or `grok-4.6`. Never pass Claude/Codex slugs. Do not set thinking effort. See [`docs/reference/grok-subagent-dispatch.md`](docs/reference/grok-subagent-dispatch.md). |
 
-#### GitHub Copilot / Claude Code (repo-level)
+`qa-capability-summarizer` and `qa-capability-draft-resolver` stay on the
+hardened (zero-tool) path. Do not send them through unconstrained Codex or
+Grok children.
 
-`.github/skills` is already symlinked to `skills/` in this repo. Skills appear as `/` slash commands in Copilot Chat and the Claude Code VS Code extension automatically.
+`SUBAGENT_RUNTIME` is `copilot` or `claude` only. Do not set it to `codex`
+or `grok`.
 
-`.github/agents/` contains agent definition files for GitHub Copilot's native agent mode (`qa-object-creator`, `qa-scenario-executor`, `qa-standalone-file-creator`, `qa-plan-eval-case-runner`). These are kept in sync with `.claude/agents/` — both locations must be updated when an agent changes.
+## Dashboards
 
-To recreate the skills symlink if missing:
+**Run-trace / error analysis** — every run under `output/<skill>/<feature>/runs/`,
+phase ledger, artifacts, LLM identity.
 
 ```bash
-ln -s ../skills .github/skills
+node tools/run-dashboard/server.mjs
 ```
 
-#### Claude Code (global — all projects)
+Open http://127.0.0.1:4317. Detail: [`tools/run-dashboard/README.md`](tools/run-dashboard/README.md).
 
-`setup` and `install.sh` automatically link each skill into `~/.claude/skills/` and each agent into `~/.claude/agents/` so they're available across all repos.
-
-To re-link manually:
+**Knowledge inventory** — inventory, review center, Confluence sync,
+evaluations, golden plans.
 
 ```bash
-qa-skills link
+bash skills/strategy-knowledge/scripts/run.sh dashboard
 ```
 
-#### Using CI skills in another repo (e.g. web-dossier)
+Open http://127.0.0.1:4319. Detail: [`tools/knowledge-dashboard/README.md`](tools/knowledge-dashboard/README.md).
 
-`analyze-job-report` and `ci-batch-report` reference the skills and agents from this repo.
+**qa-plan-portal** — HTML viewer for promoted plans (`tools/qa-plan-portal/`).
+Published service; local publish via that folder’s `publish.sh`.
 
-**One command — works globally across all repos:**
+Both dashboards resolve the **main** checkout through `git --git-common-dir`,
+so a linked worktree still reads the durable `output/` tree.
+
+## Benchmarks
+
+**qa-plan-orchestrator** — operator manual
+[`skills/qa-plan-orchestrator/docs/BENCHMARKS.md`](skills/qa-plan-orchestrator/docs/BENCHMARKS.md)
+and map [`skills/qa-plan-orchestrator/docs/benchmark-map.html`](skills/qa-plan-orchestrator/docs/benchmark-map.html).
+
+Offline (from repo root):
 
 ```bash
-qa-skills link
+npm run eval:capability-acquisition
+npm run eval:capability-article
+npm run eval:defect-recall
+npm run eval:execution-contract-shadow
+npm run eval:feature-decision
+npm run eval:phase2_5-integration
+npm run eval:sibling-retrieval
+npm run eval:wiki-retrieval
+npm run check:fixtures
 ```
 
-This creates individual symlinks in `~/.claude/skills/` and `~/.claude/agents/` pointing to this install. No repo path needed.
+Live LLM eval (`SUBAGENT_RUNTIME=claude npm run eval`) is still incomplete
+(stale fixtures; needs an authenticated Claude session).
 
-**Credentials:** auto-resolved from `${QA_SKILLS_HOME:-$HOME/.qa-skills}/.env` — no per-repo `.env` copying or symlinking needed.
+**qa-browser-test** — deterministic T1:
 
-### Primary skills
+```bash
+node skills/qa-browser-test/benchmarks/t1.mjs
+```
 
-**QA planning & summary:**
+Live pipeline eval is deferred unless `QA_BROWSER_EVAL_LIVE=1`. T2 is blocked
+(see `docs/2026-06-11-qa-browser-phase2-oracle/SKIPPED.md`).
 
+## Primary skills
 
-| Slash command                                                                                                | What it does                                              |
-| ------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------- |
-| `/qa-plan-orchestrator PROJ-1234 <confluence-link-to-design>`                                                | Generate a 7-phase QA test plan for a Jira feature ticket |
-| `/qa-summary PROJ-1234, <path-to-md-formatted-qa-plan>, <confluence-link-to-create-child-page-or-to-update>` | Generate a QA summary report and publish to Confluence    |
+**QA planning & execution:**
+
+| Slash command | What it does |
+|---|---|
+| `/qa-plan-orchestrator PROJ-1234 <confluence-link-to-design>` | Generate an 8-phase QA test plan for a Jira feature ticket |
+| `/qa-browser-test --qa-plan <path> --request-file <path>` | Execute a promoted plan in the browser |
+| `/qa-plan-gap-miner PROJ-1234` | Mine plan/defect gaps into draft XF articles |
+| `/qa-summary PROJ-1234, <path-to-qa-plan>, <confluence-link>` | QA summary report; publish to Confluence |
 
 **Defect investigation:**
 
-
-| Slash command                        | What it does                                                                                                                |
-| ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------- |
-| `/defects-analysis PROJ-1234`        | 6-phase risk report for a ticket, feature, or release (also accepts JQL or release version)                                 |
-| `/rca PROJ-5678`                     | Root cause analysis: incident summary, five-whys, corrective actions, automation status                                     |
-| `/explain-defect PROJ-5678`          | Structured defect breakdown: what happened, reproduction steps, actual vs expected result, related PRs                      |
-| `/single-defects-analysis PROJ-5678` | FC risk score + testing plan for a single defect                                                                            |
-| `/ready-defects`                     | Aggregate analysis of all ready defects assigned to or reported by current user — risk-sorted report with exact test steps |
-
-**Daily updates:**
-
 | Slash command | What it does |
-| ------------- | ------------ |
-| `/daily-update [YYYY-MM-DD] [--repo owner/repo]... [--materials /path] [--dry-run]` | Generate a stats-driven daily activity update from Jira, Confluence, and GitHub |
+|---|---|
+| `/defects-analysis PROJ-1234` | Risk report for a ticket, feature, or release |
+| `/rca PROJ-5678` | Root cause analysis |
+| `/explain-defect PROJ-5678` | Structured defect breakdown |
+| `/single-defects-analysis PROJ-5678` | FC risk score + testing plan |
+| `/ready-defects` | Ready defects for the current user |
 
-**Notes:**
+**CI failure analysis:** `/ci-batch-report` → `/analyze-job-report` →
+`/fix-script-failure` or `/fix-batch`.
 
-- `/qa-summary` requires a QA plan, it will by default look from `/qa-plan-orchestrator` at `output/qa-plan-orchestrator/PROJ-1234/qa_plan_final.md`. If there is no, you need to provide it.
-- `/qa-summary` will run `/defects-analysis` automatically if none exists — ensure `GITHUB_TOKEN` is set, or set `PLANNER_PLAN_PATH` to skip auto-invocation.
-- `rca` generates a single-issue RCA document. `rca-orchestrator` (separate skill) handles multi-issue batch runs.
-
-**CI failure analysis:**
-
-> These skills form a pipeline: `/ci-batch-report` → `/analyze-job-report` → `/fix-script-failure` (single) or `/fix-batch` (batch)
-
-
-| Slash command                                                                   | What it does                                                                                 |
-| ------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| `/ci-batch-report 11.6.0400.0117`                                               | Run analyze-job-report in parallel for all jobs in `jobs.json`; build number is required     |
-| `/analyze-job-report http://ci:8080/job/LibraryWeb_Report/924`                  | Analyze a single Jenkins build; full build URL is required                                   |
-| `/fix-script-failure output/analyze-job-report/LibraryWeb_Report_924/report.md` | Diagnose and fix a single failing WDIO spec; verifies fix via WDIO replay before committing  |
-| `/fix-batch output/ci-batch-report/11.6.0400.0117-20260401/progress.json`      | Fix one pending failure from a batch progress.json; outputs handoff prompt for next session  |
-
-**Notes:**
-
-- `/ci-batch-report` — build number is required. Format: `11.6.0400.0117` (major.minor.patch.build).
-- `/analyze-job-report` — full Jenkins build URL is required (e.g. `http://ci.example.com:8080/job/LibraryWeb_Report/924`).
-- `/fix-script-failure` — path to `report.md` is required (relative or absolute). Produced by `/analyze-job-report` at `output/analyze-job-report/<job>_<build>/report.md`. Handles all failure types: element not found, label/text mismatch, assertion failure, regex mismatch.
-- `/fix-batch` — path to `progress.json` is required. Produced by `/ci-batch-report`. Fixes one TC per session; paste the handoff prompt into the next session to continue.
-
-Before running `/ci-batch-report` for the first time, generate `skills/ci-batch-report/jobs.json`. In Claude Code (or Copilot Chat), type the full prompt like below:
-
-```
-/jenkins update jobs.json. the job list to fetch job name from <your-jenkins-url>, job start with LibraryWeb_Report or LibraryWeb_CustomApp or Snapshots_
-```
-
-Replace `<your-jenkins-url>` with the value of `JENKINS_WEB_DOSSIER_CI_URL` from your `.env`. The AI will copy `jobs.example.json`, fetch the job list, filter for matching names, and write the result to `skills/ci-batch-report/jobs.json`.
-
-### Setup required per skill
-
-The table below shows which integrations each skill uses. Teams webhook (`TEAMS_WEBHOOK_URL`) is optional across all skills — notifications are skipped if absent.
-
-
-| Skill                   | Jira     | GitHub                        | Confluence                                            |
-| ----------------------- | -------- | ----------------------------- | ----------------------------------------------------- |
-| daily-update            | required | required (commits, PRs)       | optional (pages edited; empty array on failure)       |
-| qa-plan-orchestrator    | required | optional (PR links)           | optional (evidence enrichment)                        |
-| qa-summary              | required | —                            | **required on first run** (Phase 0 blocks without it) |
-| defects-analysis        | required | required (PR impact analysis) | —                                                    |
-| rca                     | required | optional (PR links)           | —                                                    |
-| explain-defect          | required | optional (PR links)           | —                                                    |
-| single-defects-analysis | required | optional (PR impact)          | —                                                    |
-| ready-defects           | required | —                            | —                                                    |
-
-**GitHub:** run `gh auth login` and set `GITHUB_TOKEN` in `.env`.
-
-**Confluence:** set `CONFLUENCE_BASE_URL`, `CONFLUENCE_EMAIL`, `CONFLUENCE_API_TOKEN` in `.env`. For `qa-summary`, also set one of: `CONFLUENCE_PAGE_URL` (update existing page) or `CONFLUENCE_PARENT_URL` (create new child page).
-
-**Feishu:** `qa-summary` requires `FEISHU_APP_ID`, `FEISHU_APP_SECRET`, `FEISHU_CHAT_ID`. `single-defects-analysis` and `ready-defects` use Feishu optionally (notifications skipped if absent).
-
-### Running skills via Jenkins
-
-Skills can be triggered from Jenkins pipelines. Follow the `environment {}` block pattern from the existing `Jenkinsfile`:
-
-```groovy
-pipeline {
-    environment {
-        JIRA_BASE_URL       = credentials('jira-base-url')
-        JIRA_EMAIL          = credentials('jira-email')
-        JIRA_API_TOKEN      = credentials('jira-api-token')
-        FEISHU_APP_ID       = credentials('feishu-app-id')
-        FEISHU_APP_SECRET   = credentials('feishu-app-secret')
-        FEISHU_CHAT_ID      = credentials('feishu-chat-id')
-        CONFLUENCE_PAGE_URL = credentials('confluence-qa-summary-page-url')
-        // TEAMS_WEBHOOK_URL = credentials('teams-webhook-url')  // optional
-    }
-    stages {
-        stage('QA Summary') {
-            steps {
-                sh 'bash skills/qa-summary/scripts/orchestrate.sh PROJ-1234'
-            }
-        }
-    }
-}
-```
-
-For scheduled cron runs without a dynamic issue key (like the daily RCA), use `bin/qa-skills run <skill>`. See `Jenkinsfile` for the existing daily RCA setup and `docs/jenkins-setup.md` for full configuration.
+`/qa-summary` defaults to `output/qa-plan-orchestrator/PROJ-1234/qa_plan_final.md`
+and will run `/defects-analysis` if none exists (`GITHUB_TOKEN` required, or
+set `PLANNER_PLAN_PATH` to skip).
 
 ### Other CLI commands
 
 ```bash
-# List all available skills
 bin/qa-skills list
-
-# Run a skill (for cron-style use without dynamic args)
 bin/qa-skills run rca
-
-# Send a Teams message
-export TEAMS_WEBHOOK_URL="https://your-org.webhook.office.com/webhookb2/..."
-bin/teams-send "Daily QA report ready"
-
-# Send a Feishu message
-bin/feishu-send "Daily QA report ready"
-
-# Check dependencies (includes credential checks for Jira, Feishu, Confluence, gh)
 bin/qa-skills doctor
-
-# Check dependencies without network calls
 bin/qa-skills doctor --offline
-
-# Update to the latest version
 bin/qa-skills update
-
-# Link skills/agents globally to ~/.claude/ (re-run to refresh)
-bin/qa-skills link
-
-# Clean up old output run directories (dry-run by default)
 bin/qa-skills clean --older-than 30d
-bin/qa-skills clean --older-than 2w --force
+bin/teams-send "Daily QA report ready"    # needs TEAMS_WEBHOOK_URL
+bin/feishu-send "Daily QA report ready"
 ```
 
----
+Jenkins pipelines follow `docs/jenkins-setup.md`. The `Jenkinsfile` runs
+daily RCA at 8:00 AM Asia/Shanghai on weekdays.
 
-## Run-trace dashboard
+## Run-trace dashboard (detail)
 
-A localhost, **read-only** viewer over every run under `output/<skill>/<feature>/runs/`. Use it to see what a
-run actually did phase by phase — which stages ran, which recovered, what errors each one recorded, and what is
-still outstanding at finalize.
+A localhost, **read-only** viewer over every run under
+`output/<skill>/<feature>/runs/`. Use it to see what a run actually did
+phase by phase.
 
 ```bash
 node tools/run-dashboard/server.mjs
@@ -417,103 +284,59 @@ node tools/run-dashboard/server.mjs
 
 Then open **<http://127.0.0.1:4317>**. Stop it with `Ctrl-C`.
 
-It is also a `run-dashboard` entry in `.claude/launch.json`, so Claude Code can boot it with `preview_start`.
-
 | Flag | Meaning |
 |---|---|
-| `--port <n>` | default `4317`. Use `--port 0` for any free port — handy when one is already running. |
+| `--port <n>` | default `4317`. `--port 0` picks any free port. |
 | `--main-root <dir>` | override the resolved main repo root |
-| `--floor <version>` | eligibility floor for the cross-run index, e.g. `--floor 0.15.53.0` |
+| `--floor <version>` | eligibility floor for the cross-run index |
 
-**You rarely need `--main-root`.** The main checkout is resolved through `git --git-common-dir`, so running this
-from a linked worktree still reads the `output/` tree the runs actually live in, not the worktree's own empty one.
+The dashboard is four levels deep: **L0** features → **L1** runs → **L2**
+phase ledger (error analysis lives here) → **L3** artifact bytes.
 
-### Getting around
-
-The dashboard is four levels deep, each one click from the last:
-
-| | Shows |
-|---|---|
-| **L0** | every feature, its run count, and how many of those runs are in the metrics population |
-| **L1** | one feature's runs side by side, each carrying its eligibility verdict |
-| **L2** | one run's phase ledger — **every reserved phase, run or not** — plus per-phase errors, gates, artifacts and LLM calls |
-| **L3** | one artifact's real bytes, with the served sha checked against the sha the report recorded |
-
-To jump straight to a run, put it in the URL fragment:
+To jump straight to a run:
 
 ```
 http://127.0.0.1:4317/#qa-plan-orchestrator/BCIN-8194/20260728T034041Z-020d2b9d
 ```
 
-### Reading a phase row
+A phase headline is never a bare failure count. Recorded errors, outstanding
+completeness, and last-attempt failures are **never added together**.
+`not_run` is not a failure.
 
-A phase's headline is never a bare failure count. A phase that failed a validation round and passed the next one
-reads **`recovered on attempt 2 of 2 — 3 gate failures on attempt 1, 0 on attempt 2`**, not "3 gate failures" —
-the outcome of a phase is its *last* attempt's, and the failing round is tagged `superseded`.
-
-Three counts appear and are deliberately **never added together**:
-
-- **recorded errors** — history; an error the run hit and got past
-- **outstanding** — completeness violations, still true at finalize; this is what needs acting on
-- **failures** — a phase whose *last* attempt ended failed
-
-`not_run` is not a failure either. A phase reserved by the pipeline and never opened says so and carries the
-reason it was conditional.
-
-### What it will not do
-
-No write path — no annotations, no re-running a phase, no editing run state, no approving a gate. No LLM in any
-path: every label and verdict is computed by code. It never rewrites the report it is viewing; when one is stale
-or absent it rebuilds it in memory and says so.
-
-The same data as a table, for scripting or for cross-checking the dashboard:
+The same data as a table:
 
 ```bash
 node lib/run-trace/cli/runTrace.mjs index
-
-# --feature matches that key under EVERY skill, so pair it with --skill to get one feature
 node lib/run-trace/cli/runTrace.mjs index --skill qa-plan-orchestrator --feature BCIN-8194 --json
 ```
-
-Full detail — path confinement, the pure/impure split, tests — in [`tools/run-dashboard/README.md`](tools/run-dashboard/README.md).
-
----
 
 ## Development
 
 ```bash
-# Run tests
 npm test
-
-# Watch mode
 npm run test:watch
-
-# Run the qa-plan-orchestrator eval harness (requires SUBAGENT_RUNTIME=claude or copilot)
-npm run eval
 ```
 
-Tests use [vitest](https://vitest.dev/). Test files mirror source: `lib/foo.mjs` → `lib/foo.test.mjs`.
+Tests use [vitest](https://vitest.dev/). Test files mirror source:
+`lib/foo.mjs` → `lib/foo.test.mjs`. Coding follows TDD and
+`CLAUDE.md` / `AGENTS.md`.
 
-All coding follows TDD (red-green-refactor) and functional programming principles. See `CLAUDE.md`.
-
-See `docs/eval-harness.md` for the full eval harness guide — quick start, adapter API, fixture format, environment variables, and output format.
-
----
-
-## Jenkins Cron
-
-The `Jenkinsfile` runs daily RCA at 8:00 AM Asia/Shanghai on weekdays. See `docs/jenkins-setup.md` for setup instructions.
-
----
+Eval harness guide: `docs/eval-harness.md`.
 
 ## Adding a Skill
 
 1. Create `skills/your-skill/SKILL.md` with frontmatter including `command: scripts/run.sh`
-2. Implement the skill logic in `skills/your-skill/`
-3. `bin/qa-skills list` will discover it automatically
+2. Implement the skill under `skills/your-skill/`
+3. `bin/qa-skills list` discovers it
 
----
+## Legacy
 
-## TODO
+These still exist; they are **not** the onboarding path.
 
-- [ ]  **Analyze CI results** — skill to parse Jenkins/GitHub Actions test results (JUnit XML, test summaries) and generate a defect-risk report. Would feed into `defects-analysis` as an additional context source alongside Jira.
+- `install.sh` / `setup` / `bin/qa-skills setup` — clone to `~/.qa-skills`,
+  credential wizard, Claude skill linking.
+- `bin/qa-skills link` — symlink skills and agents into `~/.claude/` for
+  use from another repo. A skill invoked that way uses the *other* repo’s
+  CWD and `.jira/` profile. Prefer invoking the skill in this checkout.
+- `qa-skills telemetry *` — optional opt-in usage events. Nothing is sent
+  unless you enable it. See `.env.example`.

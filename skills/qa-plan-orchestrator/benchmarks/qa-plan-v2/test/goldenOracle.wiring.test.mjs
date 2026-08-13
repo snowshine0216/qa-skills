@@ -157,7 +157,7 @@ describe('scoreGoldenOracle — manifest mode with a pre-seeded judge result', (
   it('the recall manifest never carries the negative control (real leaves only)', async () => {
     await scoreGoldenOracle({ featureId: 'BCIN-8337', planMarkdown: PLAN, runDir })
     const recall = JSON.parse(readFileSync(join(runDir, 'eval', 'golden_oracle_recall_manifest.json'), 'utf8'))
-    const recallTask = recall.requests[0].openclaw.args.task
+    const recallTask = recall.requests[0].dispatch.args.task
     expect(recallTask).not.toContain('Marketing Analytics > Dashboard Widgets > unrelated marketing dashboard')
     expect(recallTask).toContain('Sort Rows > objects type > attribute > multi-form')
   })
@@ -692,7 +692,7 @@ describe('scoreGoldenOracle — split recall (item 004: AC6/7/8)', () => {
 
     expect(out.deterministicCredits).toHaveLength(10)
     const task = JSON.parse(readFileSync(join(runDir, 'eval', 'golden_oracle_recall_manifest.json'), 'utf8'))
-      .requests[0].openclaw.args.task
+      .requests[0].dispatch.args.task
     const manifestGoldenLeaves = goldenLeavesInTask(task)
     expect(manifestGoldenLeaves).not.toContain('Sort Rows > metric data type > Integer') // credited -> filtered out
     expect(manifestGoldenLeaves).toContain('Sort Columns [F] > Sort by metric > metric data type > Integer') // residual kept
@@ -706,7 +706,7 @@ describe('scoreGoldenOracle — split recall (item 004: AC6/7/8)', () => {
     seedResidualJudge(goldenLeaves)
     await scoreGoldenOracle({ featureId: 'BCIN-8337', planMarkdown: PLAN, runDir })
     const task = JSON.parse(readFileSync(join(runDir, 'eval', 'golden_oracle_recall_manifest.json'), 'utf8'))
-      .requests[0].openclaw.args.task
+      .requests[0].dispatch.args.task
     expect(task).toContain('REPEATED_BRANCHES:')
     expect(task).toContain('metric data type')
     expect(task).toContain('multi form')
@@ -838,7 +838,7 @@ describe('scoreGoldenOracle — split recall (item 004: AC6/7/8)', () => {
     expect(out.leafCountMismatch).toBe(false)          // residual === full golden, 96 verdicts
     // {{golden_leaves}} byte-identical: the residual serialization equals the full golden's.
     const task = JSON.parse(readFileSync(join(evalDir, 'golden_oracle_recall_manifest.json'), 'utf8'))
-      .requests[0].openclaw.args.task
+      .requests[0].dispatch.args.task
     expect(task).toContain(JSON.stringify(goldenLeaves))
   })
 })

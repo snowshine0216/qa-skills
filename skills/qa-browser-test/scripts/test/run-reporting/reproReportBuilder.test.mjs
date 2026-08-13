@@ -365,17 +365,17 @@ describe('buildSidecar', () => {
 describe('buildReproManifest', () => {
   it('targets qa-repro-reporter; task references sidecar + final_report.md; output_file set', () => {
     const m = buildReproManifest({ runDir: '/abs/run', sidecarPath: '/abs/run/reverification_data.json' })
-    expect(m.requests[0].openclaw.agentName).toBe('qa-repro-reporter')
-    expect(m.requests[0].openclaw.args.task).toContain('/abs/run/reverification_data.json')
-    expect(m.requests[0].openclaw.args.task).toContain('final_report.md')
-    expect(m.requests[0].openclaw.args.output_file).toBe('/abs/run/reverification_report.md')
-    expect(m.requests[0].openclaw.args.output_format).toBe('markdown')
+    expect(m.requests[0].dispatch.agentName).toBe('qa-repro-reporter')
+    expect(m.requests[0].dispatch.args.task).toContain('/abs/run/reverification_data.json')
+    expect(m.requests[0].dispatch.args.task).toContain('final_report.md')
+    expect(m.requests[0].dispatch.args.output_file).toBe('/abs/run/reverification_report.md')
+    expect(m.requests[0].dispatch.args.output_format).toBe('markdown')
   })
 
   // P1: template reference must be an ABSOLUTE path (not a relative skills/... path)
   it('task string contains an absolute path ending in templates/reverification_report.md', () => {
     const m = buildReproManifest({ runDir: '/abs/run', sidecarPath: '/abs/run/reverification_data.json' })
-    const task = m.requests[0].openclaw.args.task
+    const task = m.requests[0].dispatch.args.task
     const templateRef = task.split('\n').find((l) => l.includes('reverification_report.md') && !l.includes('output_file') && !l.includes('Write the'))
     expect(templateRef).toBeDefined()
     // Must start with / (absolute) and end with templates/reverification_report.md

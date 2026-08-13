@@ -302,9 +302,9 @@ describe('scenarioRunner', () => {
       const manifest = buildScenarioManifest('/out', SCENARIOS[0], 'prompt text')
       expect(manifest.requests).toHaveLength(1)
       const req = manifest.requests[0]
-      expect(req.openclaw.agentName).toBe('qa-scenario-executor')
-      expect(req.openclaw.args.label).toContain('scenario-01')
-      expect(req.openclaw.args.task).toBe('prompt text')
+      expect(req.dispatch.agentName).toBe('qa-scenario-executor')
+      expect(req.dispatch.args.label).toContain('scenario-01')
+      expect(req.dispatch.args.task).toBe('prompt text')
     })
 
     // The executor prompt and sessionBootstrap both reference
@@ -313,7 +313,7 @@ describe('scenarioRunner', () => {
     // guard, after a lane and browser were already up.
     it('declares the credentials its prompt references', () => {
       const manifest = buildScenarioManifest('/out', SCENARIOS[0], 'prompt text')
-      expect(manifest.requests[0].openclaw.requires_env)
+      expect(manifest.requests[0].dispatch.requires_env)
         .toEqual(expect.arrayContaining(['QA_LIBRARY_DEFAULT_USER', 'QA_LIBRARY_DEFAULT_PASS']))
     })
 
@@ -323,7 +323,7 @@ describe('scenarioRunner', () => {
       try {
         const manifest = buildScenarioManifest('/out', SCENARIOS[0], 'prompt text')
         expect(JSON.stringify(manifest)).not.toContain('SUPERSECRET-do-not-serialize')
-        expect(manifest.requests[0].openclaw.env.QA_LIBRARY_DEFAULT_PASS).toBeUndefined()
+        expect(manifest.requests[0].dispatch.env.QA_LIBRARY_DEFAULT_PASS).toBeUndefined()
       } finally {
         if (prior === undefined) delete process.env.QA_LIBRARY_DEFAULT_PASS
         else process.env.QA_LIBRARY_DEFAULT_PASS = prior
@@ -332,7 +332,7 @@ describe('scenarioRunner', () => {
 
     it('sets output_file to scenarios/<id>/result.json and output_format to json', () => {
       const manifest = buildScenarioManifest('/out', SCENARIOS[0], 'prompt text')
-      const args = manifest.requests[0].openclaw.args
+      const args = manifest.requests[0].dispatch.args
       expect(args.output_file).toBe('/out/scenarios/scenario-01/result.json')
       expect(args.output_format).toBe('json')
     })
@@ -500,11 +500,11 @@ const sc = { id: 'scenario-01', title: 'login flow', priority: 'P1', steps: [{ a
 describe('buildScenarioManifest (per-unit rework)', () => {
   it('writes result.json into scenarios/<id>/', () => {
     const m = buildScenarioManifest('/runs/R', sc, 'prompt')
-    expect(m.requests[0].openclaw.args.output_file).toBe('/runs/R/scenarios/scenario-01/result.json')
+    expect(m.requests[0].dispatch.args.output_file).toBe('/runs/R/scenarios/scenario-01/result.json')
   })
   it('emits env block with QA_BROWSER_SCREENSHOT_DIR / QA_BROWSER_USAGE_PATH / QA_BROWSER_UNIT_ID / QA_BROWSER_PW_SESSION', () => {
     const m = buildScenarioManifest('/runs/R', sc, 'prompt')
-    expect(m.requests[0].openclaw.env).toMatchObject({
+    expect(m.requests[0].dispatch.env).toMatchObject({
       QA_BROWSER_SCREENSHOT_DIR: '/runs/R/scenarios/scenario-01/screenshots',
       QA_BROWSER_USAGE_PATH: '/runs/R/scenarios/scenario-01/usage.json',
       QA_BROWSER_UNIT_ID: 'scenario-01',
@@ -544,7 +544,7 @@ describe('buildScenarioPrompt (per-unit rework)', () => {
 
   // The block used to be asserted by the env var it named. It now names the literal
   // directory instead: a Claude-runtime dispatch never sets that variable (the manifest
-  // declares it in `requests[].openclaw.env`, but the dispatch contract forwards `task`
+  // declares it in `requests[].dispatch.env`, but the dispatch contract forwards `task`
   // verbatim and the Agent tool takes no env), measured absent on a real executor's first
   // Bash call and a later one alike. Asserting its ABSENCE is the point of the test now.
   it('includes Screenshot Location block naming the literal dir, not the env var', () => {
@@ -585,7 +585,7 @@ describe('buildScenarioManifest — per-lane fenced redispatch (Plan C)', () => 
 
   it('default (no lane opts): writes to the canonical container + shared session (back-compat)', () => {
     const m = buildScenarioManifest('/runs/r', scenario)
-    const req = m.requests[0].openclaw
+    const req = m.requests[0].dispatch
     expect(req.args.output_file).toBe('/runs/r/scenarios/scenario-01/result.json')
     expect(req.env.QA_BROWSER_PW_SESSION).toBe('qa-r')
     expect(req.env.QA_BROWSER_SCREENSHOT_DIR).toBe('/runs/r/scenarios/scenario-01/screenshots')
@@ -609,7 +609,7 @@ describe('buildScenarioManifest — per-lane fenced redispatch (Plan C)', () => 
       laneSession: deriveLaneSessionName('/runs/r', 2),
       generation: 3,
     })
-    const req = m.requests[0].openclaw
+    const req = m.requests[0].dispatch
     expect(req.args.output_file).toBe(attemptResultPath('/runs/r', 'scenario', 'scenario-01', 3))
     expect(req.env.QA_BROWSER_PW_SESSION).toBe('qa-r-w2')
   })
@@ -625,8 +625,8 @@ describe('buildScenarioManifest — per-lane fenced redispatch (Plan C)', () => 
       laneSession: deriveLaneSessionName('/runs/r', 2),
       generation: 3,
     })
-    expect(serial.requests[0].openclaw.env.QA_BROWSER_SCREENSHOT_DIR).toBe(canonical)
-    expect(parallel.requests[0].openclaw.env.QA_BROWSER_SCREENSHOT_DIR).toBe(canonical)
+    expect(serial.requests[0].dispatch.env.QA_BROWSER_SCREENSHOT_DIR).toBe(canonical)
+    expect(parallel.requests[0].dispatch.env.QA_BROWSER_SCREENSHOT_DIR).toBe(canonical)
   })
 
   // The env and the prompt are two channels to one unit; they disagreeing is the defect
@@ -643,7 +643,7 @@ describe('buildScenarioManifest — per-lane fenced redispatch (Plan C)', () => 
       generation: 3,
       credentials: { path: '/fixture/.env', defines: true },
     })
-    expect(prompt).toContain(`mkdir -p "${m.requests[0].openclaw.env.QA_BROWSER_SCREENSHOT_DIR}"`)
+    expect(prompt).toContain(`mkdir -p "${m.requests[0].dispatch.env.QA_BROWSER_SCREENSHOT_DIR}"`)
   })
 })
 
@@ -795,15 +795,15 @@ describe('buildScenarioBatchManifest — multi-lane Stage 6 manifest', () => {
   it('builds one request per entry, in order, carrying each prompt', () => {
     const m = buildScenarioBatchManifest('/runs/r', entries, { laneCount: 2, laneSessions })
     expect(m.requests).toHaveLength(2)
-    expect(m.requests[0].openclaw.args.task).toBe('PROMPT-1')
-    expect(m.requests[1].openclaw.args.task).toBe('PROMPT-2')
+    expect(m.requests[0].dispatch.args.task).toBe('PROMPT-1')
+    expect(m.requests[1].dispatch.args.task).toBe('PROMPT-2')
   })
 
   it('pins each request to its lane session and fenced attempt dir', () => {
     const m = buildScenarioBatchManifest('/runs/r', entries, { laneCount: 2, laneSessions })
-    expect(m.requests[0].openclaw.env.QA_BROWSER_PW_SESSION).toBe('qa-r-w1')
-    expect(m.requests[1].openclaw.env.QA_BROWSER_PW_SESSION).toBe('qa-r-w2')
-    expect(m.requests[1].openclaw.args.output_file).toBe(attemptResultPath('/runs/r', 'scenario', 'scenario-02', 4))
+    expect(m.requests[0].dispatch.env.QA_BROWSER_PW_SESSION).toBe('qa-r-w1')
+    expect(m.requests[1].dispatch.env.QA_BROWSER_PW_SESSION).toBe('qa-r-w2')
+    expect(m.requests[1].dispatch.args.output_file).toBe(attemptResultPath('/runs/r', 'scenario', 'scenario-02', 4))
   })
 
   it('carries per-request commit hints (scenario_id, generation, parallel) for the orchestrator', () => {
@@ -857,7 +857,7 @@ describe('buildScenarioBatchManifest — canary-wave batching (Task 7)', () => {
     expect(m.requests).toHaveLength(3)
     expect(m.requests.map((r) => r.scenario_id)).toEqual(canaryScenarios.map((s) => s.id))
     // Each request keeps its own fenced output_file/generation — never shared/collapsed.
-    const outputFiles = new Set(m.requests.map((r) => r.openclaw.args.output_file))
+    const outputFiles = new Set(m.requests.map((r) => r.dispatch.args.output_file))
     expect(outputFiles.size).toBe(3)
   })
 
@@ -866,7 +866,7 @@ describe('buildScenarioBatchManifest — canary-wave batching (Task 7)', () => {
     m.requests.forEach((req) => {
       const wave = canaryWaves.find((w) => w.canaries.some((c) => c.unitId === req.scenario_id))
       expect(req.lane_session).toBe(laneSessions[wave.lane])
-      expect(req.openclaw.env.QA_BROWSER_PW_SESSION).toBe(laneSessions[wave.lane])
+      expect(req.dispatch.env.QA_BROWSER_PW_SESSION).toBe(laneSessions[wave.lane])
     })
   })
 

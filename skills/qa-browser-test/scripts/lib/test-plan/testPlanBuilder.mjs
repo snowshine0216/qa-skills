@@ -13,6 +13,7 @@ import { expandMatrix } from './matrixExpansion.mjs'
 import { resolveCommonSetupRefs } from './commonSetup.mjs'
 import { buildProgressHeader, renderUnitScaffold } from './progressScaffold.mjs'
 import { legacyPlannerOutputFile } from '../progress-tracking/progressRepository.mjs'
+import { buildDispatchRequest } from '../../../../../lib/dispatchEnvelope.mjs'
 
 const ROLES = ['library', 'webstation', 'bi_web']
 
@@ -483,17 +484,15 @@ ${basePrompt}`
 export function buildTestPlanManifest(outputDir, prompt) {
   return {
     requests: [
-      {
-        openclaw: {
-          agentName: 'qa-test-planner',
-          args: {
-            label: 'test-plan-md',
-            task: prompt,
-            output_file: legacyPlannerOutputFile(outputDir),
-            output_format: 'markdown',
-          },
+      buildDispatchRequest({
+        agentName: 'qa-test-planner',
+        args: {
+          label: 'test-plan-md',
+          task: prompt,
+          output_file: legacyPlannerOutputFile(outputDir),
+          output_format: 'markdown',
         },
-      },
+      }),
     ],
   }
 }

@@ -9,7 +9,7 @@ import { requireSessionName } from './sessionName.mjs'
 // module every browser-driving prompt path already imports; the `${VAR:?}` guards that
 // hard-fail on them are emitted by the preflight block next door (sessionPreflight.mjs), and
 // `sessionPreflight.test.mjs` asserts the two never drift apart. Manifest builders declare it
-// as `openclaw.requires_env` and manifestPreflight.mjs asserts it before the first dispatch.
+// as `dispatch.requires_env` and manifestPreflight.mjs asserts it before the first dispatch.
 //
 // Declared BY NAME, never by value: manifests are serialized into the run dir, and a
 // value here would write a plaintext secret to disk — inverting stripPasswords
@@ -20,7 +20,7 @@ import { requireSessionName } from './sessionName.mjs'
 // `Credentials: $QA_LIBRARY_DEFAULT_USER / $QA_LIBRARY_DEFAULT_PASS` prompt line look
 // sound: the Agent tool takes no env, so nothing carries them and `printenv` in a unit
 // prints nothing. Inheritance holds only under `copilot`, where runSubagent applies
-// `openclaw.env`. The unit is told where to LOAD them from instead — credentialsSource.mjs.
+// `dispatch.env`. The unit is told where to LOAD them from instead — credentialsSource.mjs.
 export const BROWSER_UNIT_REQUIRED_ENV = Object.freeze([
   'QA_LIBRARY_DEFAULT_USER',
   'QA_LIBRARY_DEFAULT_PASS',
@@ -30,7 +30,7 @@ export const BROWSER_UNIT_REQUIRED_ENV = Object.freeze([
 //
 // It used to open with `: "${QA_BROWSER_PW_SESSION:?…}"` and interpolate that variable
 // everywhere below. A Claude-dispatched subagent never has it: buildScenarioManifest carries the
-// value in `requests[].openclaw.env`, but SKILL.md's dispatch contract forwards `task` verbatim
+// value in `requests[].dispatch.env`, but SKILL.md's dispatch contract forwards `task` verbatim
 // and the Agent tool takes no env, so there is no channel. Measured on two real
 // qa-scenario-executor dispatches — `printenv QA_BROWSER_PW_SESSION` printed nothing and exited 1
 // on the FIRST Bash call and on a separate later one — and the guard then aborted each unit

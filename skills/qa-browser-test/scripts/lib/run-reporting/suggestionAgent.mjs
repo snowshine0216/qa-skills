@@ -6,6 +6,7 @@ import { existsSync } from 'node:fs'
 import { writeFile, mkdir } from 'node:fs/promises'
 import { buildSuggestionManifest } from '../../../../../lib/cost-tracker/suggestionManifest.mjs'
 import { USAGE_REPORTING_INSTRUCTION } from '../../../../../lib/cost-tracker/usageReportingInstruction.mjs'
+import { dispatchOf } from '../../../../../lib/dispatchEnvelope.mjs'
 
 // Pure: build a concise improvement-suggestion prompt that references the per-unit layout.
 // Used when a full spawn manifest is not needed (e.g. inline agent calls or tests).
@@ -31,7 +32,7 @@ with Finding, Evidence, and Suggestion sub-fields.
 
 export function buildSuggesterPrompt({ runId, costReportRelPath, finalReportRelPath, outputRelPath, skillName = 'qa-browser-test' }) {
   const manifest = buildSuggestionManifest({ skillName, runId, costReportRelPath, finalReportRelPath, outputRelPath })
-  const baseTask = manifest.requests[0].openclaw.args.task
+  const baseTask = dispatchOf(manifest.requests[0]).args.task
   return `${baseTask}\n\n${USAGE_REPORTING_INSTRUCTION}\n`
 }
 

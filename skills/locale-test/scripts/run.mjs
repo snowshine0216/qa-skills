@@ -2,6 +2,7 @@
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import { resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { buildDispatchRequest } from '../../../lib/dispatchEnvelope.mjs'
 import { buildInputPrompt } from './lib/build-input-prompt.mjs'
 import { buildBrowserPrompt } from './lib/build-browser-prompt.mjs'
 import { buildValidatorPrompt } from './lib/build-validator-prompt.mjs'
@@ -163,18 +164,16 @@ The report must include:
 - Section 6: Findings — list from validation.json findings array (or "_None_" if empty)
 `
 
-    localeRequests.push({
-      openclaw: {
-        args: {
-          task: fullLocaleTask,
-          label: `locale-test-${localeEntry.locale}`,
-          mode: 'run',
-          runtime: 'subagent',
-          output_file: `locale-${localeEntry.locale}.txt`,
-          agentName: 'locale-browser-runner',
-        },
+    localeRequests.push(buildDispatchRequest({
+      args: {
+        task: fullLocaleTask,
+        label: `locale-test-${localeEntry.locale}`,
+        mode: 'run',
+        runtime: 'subagent',
+        output_file: `locale-${localeEntry.locale}.txt`,
+        agentName: 'locale-browser-runner',
       },
-    })
+    }))
 
     localeResults.push({
       locale: localeEntry.locale,
@@ -190,18 +189,16 @@ The report must include:
     outputDir: OUTPUT_BASE,
   })
 
-  const summaryRequest = {
-    openclaw: {
-      args: {
-        task: summaryPrompt,
-        label: 'locale-test-summary',
-        mode: 'run',
-        runtime: 'subagent',
-        output_file: 'summary.txt',
-        agentName: 'locale-summary-generator',
-      },
+  const summaryRequest = buildDispatchRequest({
+    args: {
+      task: summaryPrompt,
+      label: 'locale-test-summary',
+      mode: 'run',
+      runtime: 'subagent',
+      output_file: 'summary.txt',
+      agentName: 'locale-summary-generator',
     },
-  }
+  })
 
   const manifest = buildSpawnManifest({ localeRequests, summaryRequest })
   const manifestPath = resolve(OUTPUT_BASE, 'spawn_manifest.json')

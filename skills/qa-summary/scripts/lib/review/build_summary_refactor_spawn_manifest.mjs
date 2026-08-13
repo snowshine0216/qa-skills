@@ -12,6 +12,7 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { isMainModule } from '../../../../../lib/isMainModule.mjs';
+import { buildDispatchRequest } from '../../../../../lib/dispatchEnvelope.mjs';
 
 export function buildSubagentPrompt({ draftPath, reviewNotesPath, refactorSummaryPath, round }) {
   return `# QA Summary Refactor Task (Round ${round})
@@ -51,16 +52,14 @@ export function buildManifest(prompt) {
     source_kind: 'qa-summary-refactor',
     count: 1,
     requests: [
-      {
-        openclaw: {
-          agentName: 'qa-summary-refactor',
-          args: {
-            task: prompt,
-            mode: 'run',
-            runtime: 'subagent',
-          },
+      buildDispatchRequest({
+        agentName: 'qa-summary-refactor',
+        args: {
+          task: prompt,
+          mode: 'run',
+          runtime: 'subagent',
         },
-      },
+      }),
     ],
   };
 }

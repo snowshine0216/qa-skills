@@ -2,6 +2,7 @@ import { writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { getJiraConfig, loadDotenv, mergeConfig } from '../../../lib/env.mjs'
 import { resolveSkillRunDir } from '../../../lib/output.mjs'
+import { buildDispatchRequest } from '../../../lib/dispatchEnvelope.mjs'
 import { fetchRcaContext } from './lib/fetch-rca-context.mjs'
 import { buildRcaPrompt } from './lib/build-rca-prompt.mjs'
 
@@ -44,8 +45,8 @@ async function main() {
   // it. There is no in-process alternative (CLAUDE.md "Spawn Bridge").
   const manifestPath = resolve(outputDir, 'spawn_manifest.json')
   const manifest = {
-    requests: [{
-      openclaw: {
+    requests: [
+      buildDispatchRequest({
         args: {
           task: prompt,
           label: issueKey,
@@ -54,8 +55,8 @@ async function main() {
           output_file: 'rca.md',
           agentName: 'rca-writer',
         },
-      },
-    }],
+      }),
+    ],
   }
   await writeFile(manifestPath, JSON.stringify(manifest, null, 2))
   console.log(`SPAWN_MANIFEST: ${manifestPath}`)

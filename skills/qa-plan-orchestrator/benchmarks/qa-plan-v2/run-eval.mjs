@@ -23,6 +23,7 @@ import {
   validateXMindMarkHierarchy,
 } from '../../scripts/lib/reviewContracts/qaPlanValidators.mjs'
 import { renderFailureReport } from './lib/failureReport.mjs'
+import { dispatchOf } from '../../../../lib/dispatchEnvelope.mjs'
 import { deleteFeedbackFile, writeFeedbackFile } from './lib/feedbackFile.mjs'
 import { scoreGoldenOracle } from './lib/goldenOracle.mjs'
 import { evaluatePhase, finalizeLlmGrades } from './lib/perPhaseEval.mjs'
@@ -248,7 +249,7 @@ async function runGoldenOracleOnly(runDir, featureId) {
 function getManifestOutputFile(manifestPath) {
   try {
     const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
-    return manifest.requests?.[0]?.openclaw?.args?.output_file ?? null
+    return dispatchOf(manifest.requests?.[0]).args?.output_file ?? null
   } catch {
     return null
   }

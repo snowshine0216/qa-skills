@@ -60,6 +60,6 @@ describe('buildFeatureContextManifest', () => {
       count: 1,
     });
     expect(manifest.requests).toHaveLength(1);
-    expect(manifest.requests[0].openclaw.args.task).toBe('some prompt text');
+    expect(manifest.requests[0].dispatch.args.task).toBe('some prompt text');
   });
 });

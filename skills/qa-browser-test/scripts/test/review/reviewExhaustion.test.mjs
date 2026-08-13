@@ -485,11 +485,11 @@ async function completeTestPlanWave(runDir) {
       if (err?.type !== 'SpawnSignal') throw err
       const manifest = JSON.parse(readFileSync(err.manifestPath, 'utf8'))
       for (const req of manifest.requests) {
-        const text = readFileSync(req.openclaw.args.output_file, 'utf8')
+        const text = readFileSync(req.dispatch.args.output_file, 'utf8')
         const filled = extractUnitBlocks(text)
           .map((b) => b.text.replace(SETUP_STEP_LINE_RE, '$11. [ ] Fill it in'))
           .join('\n')
-        writeFileSync(req.openclaw.args.output_file, filled)
+        writeFileSync(req.dispatch.args.output_file, filled)
       }
     }
   }
@@ -608,11 +608,11 @@ describe('review loop — v2 canonical/sharded gate violations route by ownershi
     expect(spawnErr?.type).toBe('SpawnSignal')
     const dispatchManifest = JSON.parse(readFileSync(spawnErr.manifestPath, 'utf8'))
     const req = dispatchManifest.requests[0]
-    const text = readFileSync(req.openclaw.args.output_file, 'utf8')
+    const text = readFileSync(req.dispatch.args.output_file, 'utf8')
     const updated = extractUnitBlocks(text)
       .map((b) => b.text.replace(SETUP_STEP_LINE_RE, `$11. [ ] Fix attempt ${roundLabel}`))
       .join('\n')
-    writeFileSync(req.openclaw.args.output_file, updated)
+    writeFileSync(req.dispatch.args.output_file, updated)
 
     const promoteState = await loadState(runDir, LOAD_OPTS)
     const promoted = await runProgressPlanningStage(promoteState, { runDir }, { rewriteRequests })

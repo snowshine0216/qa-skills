@@ -5,7 +5,7 @@
 // Measured on two real qa-scenario-executor dispatches (2026-07-30, fourth pass):
 // `printenv QA_BROWSER_PW_SESSION` printed nothing and exited 1 on the FIRST Bash call and
 // again on a separate later one. SKILL.md's dispatch contract forwards `task` verbatim and the
-// Agent tool takes no env, so `requests[].openclaw.env` has no channel to the subagent. The
+// Agent tool takes no env, so `requests[].dispatch.env` has no channel to the subagent. The
 // bootstrap block opened with `: "${QA_BROWSER_PW_SESSION:?…}"`, which aborted the unit before
 // any browser action; both executors improvised a session name of their own.
 //
@@ -88,7 +88,7 @@ describe('buildScenarioPrompt — the session literal the executor actually read
   it('defaults to the run dir\'s base session, byte-equal to the serial manifest env', () => {
     const prompt = buildScenarioPrompt(SC, ENV_INFO, '', true, RUN_DIR, OPTS)
     const manifest = buildScenarioManifest(RUN_DIR, SC, prompt)
-    const session = manifest.requests[0].openclaw.env.QA_BROWSER_PW_SESSION
+    const session = manifest.requests[0].dispatch.env.QA_BROWSER_PW_SESSION
     expect(session).toBe('qa-BCIN-9')
     expect(prompt).toContain(`export PLAYWRIGHT_CLI_SESSION="${session}"`)
     expect(prompt).not.toMatch(/QA_BROWSER_PW_SESSION/)
@@ -133,7 +133,7 @@ describe('buildScenarioBatchManifest — prompt/lane divergence is loud', () => 
       scenario: [s1, s2][i], prompt: `P${i}`, laneSession, promptSession: laneSession, generation: 1,
     }))
     const m = buildScenarioBatchManifest('/runs/r', entries, { laneCount: 2, laneSessions })
-    expect(m.requests.map((r) => r.openclaw.env.QA_BROWSER_PW_SESSION)).toEqual(laneSessions)
+    expect(m.requests.map((r) => r.dispatch.env.QA_BROWSER_PW_SESSION)).toEqual(laneSessions)
   })
 
   // The whole class of bug this closes: a caller that builds prompts BEFORE assigning lanes

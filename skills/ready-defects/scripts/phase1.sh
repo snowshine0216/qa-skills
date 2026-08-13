@@ -152,7 +152,7 @@ jq '{
       .defects[]
       | select(.action != "use_existing")
       | {
-          openclaw: {
+          dispatch: {
             args: {
               task: (
                 "Run single-defects-analysis for " + .key + ". "

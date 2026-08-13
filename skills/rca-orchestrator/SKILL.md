@@ -89,7 +89,7 @@ bash skills/rca-orchestrator/scripts/run.sh [YYYY-MM-DD]
 Phases 0–2 and 4–5 run non-interactively. Phase 3 (RCA generation) emits a `SPAWN_MANIFEST:` signal.
 
 1. Run `bash skills/rca-orchestrator/scripts/run.sh <date>` — it will exit 0 after emitting `SPAWN_MANIFEST: <path>`.
-2. Read the manifest. Each entry: `entry.openclaw.args.task` = RCA prompt, `entry.openclaw.args.output_file` = where to write the markdown. Spawn one Agent per issue. All can run in parallel.
+2. Read the manifest. Each entry: `entry.dispatch.args.task` = RCA prompt, `entry.dispatch.args.output_file` = where to write the markdown. Spawn one Agent per issue. All can run in parallel.
 3. Wait for all subagents to complete.
 4. Run `bash skills/rca-orchestrator/scripts/phase3_generate_rcas.sh <date> --post` to verify outputs and mark the phase done.
 5. Run `bash skills/rca-orchestrator/scripts/run.sh <date> --reuse` to continue phases 4–5.
@@ -114,3 +114,5 @@ This is fire-and-forget, opt-in, and never blocks your workflow.
 ## Codex compatibility
 
 When this skill emits or consumes a `SPAWN_MANIFEST:`, follow the native Codex dispatch contract in [Codex subagent dispatch](../../docs/reference/codex-subagent-dispatch.md). Keep the manifest task verbatim and wait for the required artifact before resuming the skill.
+
+When this skill emits or consumes a `SPAWN_MANIFEST:` under Grok, follow [Grok subagent dispatch](../../docs/reference/grok-subagent-dispatch.md). Children inherit the parent session’s model and thinking effort.

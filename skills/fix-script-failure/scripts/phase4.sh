@@ -312,7 +312,7 @@ jq -n \
   --arg task "$TASK_PROMPT" \
   '{
     requests: [{
-      openclaw: {
+      dispatch: {
         agentName: "wdio-verify",
         args: {
           task: $task,

@@ -220,7 +220,7 @@ EOF
 {
   "requests": [
     {
-      "openclaw": {
+      "dispatch": {
         "args": {
           "task": "Run single-defect-analysis for ${issue_key}",
           "label": "single-defect-${issue_key}",

@@ -1,3 +1,16 @@
+## [0.16.45.0] - 2026-08-13
+
+### Added
+
+- **Dispatch envelope helper.** `dispatchOf`, `buildDispatchRequest`, and `withCanonicalDispatch` are the shared read/write path for spawn manifests. New writers emit `dispatch` only.
+- **Grok inherit contract.** `docs/reference/grok-subagent-dispatch.md` requires children to use the parent session model (`grok-4.5` / `grok-4.6`) and thinking effort. Receipts may declare `runtime: "grok"`.
+- **Envelope hygiene gate.** `lib/tests/dispatchEnvelopeHygiene.test.mjs` fails the build if production scripts under `lib/` or `skills/` reintroduce the retired envelope key.
+
+### Changed
+
+- **Spawn request key.** Canonical envelope is `dispatch`. Readers still accept leftover `openclaw` manifests. Claude and Codex role model pins are unchanged.
+- **Operator map.** Root README is a project-level skill and tool map. QPO, qa-browser-test, and strategy-test have short READMEs. ADR 0029 records the envelope and inherit decisions.
+
 ## [0.16.44.2] - 2026-08-11
 
 ### Changed

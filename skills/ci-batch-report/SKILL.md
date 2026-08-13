@@ -58,7 +58,7 @@ Replace `<your-jenkins-url>` with the value of `JENKINS_WEB_DOSSIER_CI_URL` from
 ```
 output/ci-batch-report/<version>-<timestamp>/
 ├── task.json               — workflow state
-├── spawn-manifest.json     — openclaw manifest for subagents
+├── spawn-manifest.json     — dispatch manifest for subagents
 ├── consolidated-report.md  — master report
 └── progress.json           — per-failure tracking (schema_version: 2; key: failures)
 ```
@@ -80,9 +80,9 @@ as `copilot` (default). Log the selected runtime before dispatching:
 
 For each request in `manifest.requests[]`:
 ```js
-runSubagent({ agentName: request.openclaw.agentName, prompt: request.openclaw.args.task })
+runSubagent({ agentName: request.dispatch.agentName, prompt: request.dispatch.args.task })
 ```
-Write result to `request.openclaw.args.output_file`.
+Write result to `request.dispatch.args.output_file`.
 Write `spawn_results.json` with `{ results: [{ label, status: "completed" }] }`.
 
 **If `SUBAGENT_RUNTIME=claude`:**
@@ -92,11 +92,11 @@ request in `manifest.requests[]`, invoke in parallel (pseudocode representing
 a Claude Code tool invocation, not literal JavaScript):
 ```
 Agent({
-  description: request.openclaw.args.label,
-  prompt: request.openclaw.args.task
+  description: request.dispatch.args.label,
+  prompt: request.dispatch.args.task
 })
 ```
-Write each agent's response to `request.openclaw.args.output_file`.
+Write each agent's response to `request.dispatch.args.output_file`.
 Write `spawn_results.json` with `{ results: [{ label, status: "completed" }] }`.
 
 After all subagent results are written, resume the consolidation phase:
@@ -116,3 +116,5 @@ This is fire-and-forget, opt-in, and never blocks your workflow.
 ## Codex compatibility
 
 When this skill emits or consumes a `SPAWN_MANIFEST:`, follow the native Codex dispatch contract in [Codex subagent dispatch](../../docs/reference/codex-subagent-dispatch.md). Keep the manifest task verbatim and wait for the required artifact before resuming the skill.
+
+When this skill emits or consumes a `SPAWN_MANIFEST:` under Grok, follow [Grok subagent dispatch](../../docs/reference/grok-subagent-dispatch.md). Children inherit the parent session’s model and thinking effort.

@@ -16,6 +16,7 @@ import { readFile, writeFile } from 'fs/promises'
 import { existsSync, mkdirSync, rmSync } from 'fs'
 import { dirname, join } from 'path'
 import { isMainModule } from '../../../../lib/isMainModule.mjs'
+import { buildDispatchRequest } from '../../../../lib/dispatchEnvelope.mjs'
 
 /** The manifest pass 1 writes; its presence is what makes pass 2 a resume. */
 export const SPAWN_MANIFEST_BASENAME = '.orch-manifest.json'
@@ -40,18 +41,16 @@ export function normalizeResult(issueKey, outputFile, status, error) {
 export function buildRcaSpawnManifest(issues) {
   const requests = (Array.isArray(issues) ? issues : [])
     .filter((issue) => issue && String(issue.rca_output_file || '').trim() !== '')
-    .map((issue) => ({
-      openclaw: {
-        agentName: 'rca-writer',
-        args: {
-          task:
-            `Generate an RCA for Jira issue ${issue.issue_key}. ` +
-            `Read the issue context from ${issue.rca_input_file} and write the RCA to ${issue.rca_output_file}.`,
-          label: issue.issue_key,
-          mode: 'run',
-          runtime: 'subagent',
-          output_file: issue.rca_output_file,
-        },
+    .map((issue) => buildDispatchRequest({
+      agentName: 'rca-writer',
+      args: {
+        task:
+          `Generate an RCA for Jira issue ${issue.issue_key}. ` +
+          `Read the issue context from ${issue.rca_input_file} and write the RCA to ${issue.rca_output_file}.`,
+        label: issue.issue_key,
+        mode: 'run',
+        runtime: 'subagent',
+        output_file: issue.rca_output_file,
       },
     }))
   return { requests }

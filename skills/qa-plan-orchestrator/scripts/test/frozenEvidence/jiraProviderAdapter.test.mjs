@@ -43,12 +43,12 @@ const dirs = []
 const normalize = value => Array.isArray(value) ? value.map(normalize) : value && typeof value === 'object' ? Object.fromEntries(Object.keys(value).sort().map(key => [key, normalize(value[key])])) : value
 const digest = value => createHash('sha256').update(JSON.stringify(normalize(value))).digest('hex')
 const campaignConfig = { id: 'fixture-campaign', cases: ['BCVE-6124'], lanes: ['cutoff_clean'], laneContracts: { cutoff_clean: { trials_required: 1 } }, designSources: { 'BCVE-6124': {} }, captureContracts: { 'BCVE-6124': { as_of: contract.as_of } }, qpoCommit: 'a'.repeat(40) }
-const relayContract = ({ request, args }) => ({ case_id: request.case_id, lane: request.lane, family: request.family, role: request.openclaw.agentName, output_file: args.output_file, provider_response_path: args.provider_response_path, source_coordinates: args.source_coordinates, source_contract: args.source_contract, qpo_commit: args.qpo_commit, provider_adapter_command: args.provider_adapter_command, worker_command: args.worker_command, dependency: null })
+const relayContract = ({ request, args }) => ({ case_id: request.case_id, lane: request.lane, family: request.family, role: request.dispatch.agentName, output_file: args.output_file, provider_response_path: args.provider_response_path, source_coordinates: args.source_coordinates, source_contract: args.source_contract, qpo_commit: args.qpo_commit, provider_adapter_command: args.provider_adapter_command, worker_command: args.worker_command, dependency: null })
 const adapterFixture = async ({ createLaneDirs = true } = {}) => {
   const root = await mkdtemp(join(tmpdir(), 'jira-adapter-')); dirs.push(root)
   const outputRoot = join(root, 'output'); const preparation = buildCampaignCapturePreparation({ config: campaignConfig, outputRoot })
   const request = buildCampaignCaptureRequest({ config: campaignConfig, outputRoot, caseId: 'BCVE-6124', lane: 'cutoff_clean', family: 'jira_catalog', preparation })
-  const args = request.openclaw.args
+  const args = request.dispatch.args
   if (createLaneDirs) await mkdir(dirname(args.output_file), { recursive: true })
   await mkdir(join(outputRoot, 'preparation'), { recursive: true })
   await writeFile(join(outputRoot, 'preparation', 'qpo-commit.json'), JSON.stringify({ schema_version: 1, qpo_commit: campaignConfig.qpoCommit, no_replace: true }))
@@ -137,7 +137,7 @@ describe('Jira frozen-evidence provider adapter', () => {
   })
 
   it('rejects a coherent mutable root/cutoff rewrite before Jira fetches', async () => {
-    const input = await adapterFixture({ createLaneDirs: false }); const manifest = JSON.parse(await readFile(input.args.manifest_path, 'utf8')); const args = manifest.requests[0].openclaw.args
+    const input = await adapterFixture({ createLaneDirs: false }); const manifest = JSON.parse(await readFile(input.args.manifest_path, 'utf8')); const args = manifest.requests[0].dispatch.args
     args.source_contract = { ...args.source_contract, as_of: '2026-08-11T00:00:00.000Z' }
     args.relay_contract.request_digest = digest(relayContract({ request: manifest.requests[0], args }))
     await writeFile(input.args.manifest_path, JSON.stringify(manifest))
@@ -150,7 +150,7 @@ describe('Jira frozen-evidence provider adapter', () => {
   it('rejects outside response paths and mutable adapter commands before Jira fetches', async () => {
     const input = await adapterFixture({ createLaneDirs: false }); let calls = 0
     await expect(executeJiraProviderAdapter({ outputRoot: input.outputRoot, caseId: 'BCVE-6124', lane: 'cutoff_clean', family: 'jira_catalog', manifestPath: input.args.manifest_path, providerResponsePath: join(tmpdir(), 'outside-provider.json'), trustedPreparationFor: async () => input.preparation, config, fetchImpl: async () => { calls += 1 } })).rejects.toThrow(/contained/i)
-    const manifest = JSON.parse(await readFile(input.args.manifest_path, 'utf8')); const args = manifest.requests[0].openclaw.args
+    const manifest = JSON.parse(await readFile(input.args.manifest_path, 'utf8')); const args = manifest.requests[0].dispatch.args
     args.provider_adapter_command = 'node foreign-adapter.mjs'; args.relay_contract.request_digest = digest(relayContract({ request: manifest.requests[0], args }))
     await writeFile(input.args.manifest_path, JSON.stringify(manifest))
     await expect(executeJiraProviderAdapter({ outputRoot: input.outputRoot, caseId: 'BCVE-6124', lane: 'cutoff_clean', family: 'jira_catalog', manifestPath: input.args.manifest_path, providerResponsePath: input.args.provider_response_path, trustedPreparationFor: async () => input.preparation, config, fetchImpl: async () => { calls += 1 } })).rejects.toThrow(/preparation metadata|trusted/i)

@@ -3,6 +3,7 @@
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { isMainModule } from '../../../lib/isMainModule.mjs'
+import { buildDispatchRequest } from '../../../lib/dispatchEnvelope.mjs'
 
 const IMAGE_COMPARISON_AGENT = 'image-comparison-reviewer'
 
@@ -57,16 +58,14 @@ export function buildManifest(runDir, analyses) {
     const label = `job${i + 1}`
     const jobSlug = analysis.job.replace(/\//g, '_')
     const outputFile = join(runDir, jobSlug, 'verdict.json')
-    return {
-      openclaw: {
-        ...(analysis.imageComparison?.length > 0 ? { agentName: IMAGE_COMPARISON_AGENT } : {}),
-        args: {
-          label,
-          task: buildJobAnalysisPrompt(analysis),
-          output_file: outputFile,
-        },
+    return buildDispatchRequest({
+      ...(analysis.imageComparison?.length > 0 ? { agentName: IMAGE_COMPARISON_AGENT } : {}),
+      args: {
+        label,
+        task: buildJobAnalysisPrompt(analysis),
+        output_file: outputFile,
       },
-    }
+    })
   })
   return { requests }
 }

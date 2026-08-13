@@ -19,12 +19,13 @@ import { readObjectsManifest } from '../object-provisioning/objectsManifest.mjs'
 import { assertStrategyTestRunUsable } from '../../../../../lib/strategy-test/runBinding.mjs'
 import { resolveRepoRoot } from '../run-context/repoRoot.mjs'
 import { spawnSignal } from '../pipeline/spawnSignal.mjs'
+import { buildDispatchRequest } from '../../../../../lib/dispatchEnvelope.mjs'
 import { buildRubrics } from './reviewRubrics.mjs'
 import { buildReviewPrompt } from './reviewPromptBuilder.mjs'
 import { legacyReviewResultFile } from './shardedReviewStage.mjs'
 
 // The subagent this stage dispatches to. Named once here rather than at the two
-// sites that both need it (the manifest's openclaw entry and the spawn event's
+// sites that both need it (the manifest's dispatch entry and the spawn event's
 // audit record), which previously had to be kept in sync by hand.
 // agentTestReviewerQualitativeOnlyClause.test.mjs pins that this is the agent whose
 // .agent.md carries the qualitative-only clause.
@@ -36,8 +37,8 @@ const REVIEWER_AGENT = 'qa-test-reviewer'
 // (repositoryBoundary.test.mjs's ALLOWLIST) and are never spelled here.
 export function buildReviewSpawnManifest({ prompt, outputFile }) {
   return {
-    requests: [{
-      openclaw: {
+    requests: [
+      buildDispatchRequest({
         agentName: REVIEWER_AGENT,
         args: {
           label: 'test-plan-review',
@@ -45,8 +46,8 @@ export function buildReviewSpawnManifest({ prompt, outputFile }) {
           output_file: outputFile,
           output_format: 'markdown',
         },
-      },
-    }],
+      }),
+    ],
   }
 }
 

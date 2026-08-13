@@ -1,4 +1,5 @@
 import { join, resolve } from 'node:path'
+import { buildDispatchRequest } from '../../../lib/dispatchEnvelope.mjs'
 
 // Pure: sanitize a job name for safe embedding in an LLM prompt
 function sanitizeForPrompt(name) {
@@ -6,7 +7,7 @@ function sanitizeForPrompt(name) {
   return String(name).replace(/[^a-zA-Z0-9 _\-./]/g, '_')
 }
 
-// Pure: build one openclaw manifest entry for an image pair
+// Pure: build one dispatch manifest entry for an image pair
 export function buildManifestEntry(job, pair, imagesDir) {
   const verdictPath = resolve(join(imagesDir, `verdict-${pair.label}.json`))
 
@@ -35,22 +36,20 @@ export function buildManifestEntry(job, pair, imagesDir) {
     ].join('\n')
   }
 
-  return {
-    openclaw: {
-      agentName: 'android-image-comparison-reviewer',
-      args: {
-        task,
-        label: `${job.jobName}/${pair.label}`,
-        output_file: verdictPath,
-        output_format: 'json',
-        mode: 'run',
-        runtime: 'subagent',
-      },
+  return buildDispatchRequest({
+    agentName: 'android-image-comparison-reviewer',
+    args: {
+      task,
+      label: `${job.jobName}/${pair.label}`,
+      output_file: verdictPath,
+      output_format: 'json',
+      mode: 'run',
+      runtime: 'subagent',
     },
-  }
+  })
 }
 
-// Pure: build one openclaw manifest entry for console log analysis
+// Pure: build one dispatch manifest entry for console log analysis
 export function buildConsoleManifestEntry(job, jobDir) {
   const consolePath = join(jobDir, 'console.txt')
   const verdictPath = resolve(join(jobDir, 'console-verdict.json'))
@@ -61,19 +60,17 @@ export function buildConsoleManifestEntry(job, jobDir) {
     `This job failed but produced no HTML screenshot report. Determine why.`,
   ].join('\n')
 
-  return {
-    openclaw: {
-      agentName: 'android-console-log-analyzer',
-      args: {
-        task,
-        label: `console/${job.jobName}`,
-        output_file: verdictPath,
-        output_format: 'json',
-        mode: 'run',
-        runtime: 'subagent',
-      },
+  return buildDispatchRequest({
+    agentName: 'android-console-log-analyzer',
+    args: {
+      task,
+      label: `console/${job.jobName}`,
+      output_file: verdictPath,
+      output_format: 'json',
+      mode: 'run',
+      runtime: 'subagent',
     },
-  }
+  })
 }
 
 // Pure: build the full spawn manifest from all job analyses

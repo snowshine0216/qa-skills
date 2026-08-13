@@ -106,8 +106,8 @@ describe('costTrackerHook subprocess', () => {
       expect(result.stdout).toMatch(/^SPAWN_MANIFEST: /m)
       const manifestPath = result.stdout.match(/^SPAWN_MANIFEST: (\S+)/m)[1]
       const manifest = JSON.parse(await readFile(manifestPath, 'utf8'))
-      expect(manifest.requests[0].openclaw.agentName).toBe('improvement-suggester')
-      expect(manifest.requests[0].openclaw.args.output_file).toMatch(/improvement_suggestions\.md$/)
+      expect(manifest.requests[0].dispatch.agentName).toBe('improvement-suggester')
+      expect(manifest.requests[0].dispatch.args.output_file).toMatch(/improvement_suggestions\.md$/)
       const trace = (await readFile(join(runDir, 'trace.jsonl'), 'utf8')).trim().split('\n').map(JSON.parse)
       expect(trace.find((row) => row.path === manifestPath)).toMatchObject({
         kind: 'io', stage: 'phase7', direction: 'out', declared: true, present: true,

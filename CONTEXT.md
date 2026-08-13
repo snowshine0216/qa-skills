@@ -34,6 +34,16 @@ _Avoid_: Slug (used for snapshot articles), article ID.
 The per-run set of eligible XF pattern articles the auditor evaluates: `status: draft` or `status: published`, excluding `status: deprecated`, after deterministic keyword overlap is applied. It is recomputed per QPO run, not a stored object; draft-status articles are allowed during the Stage A/default-on rollout and are called out in the audit table.
 _Avoid_: Pattern library, knowledge base.
 
+### Dispatch
+
+**Dispatch envelope**:
+The wrapper on each `SPAWN_MANIFEST:` request that carries `agentName` and `args`. The canonical key is `dispatch`.
+_Avoid_: openclaw (retired product name for the same wrapper).
+
+**Grok inherit**:
+On Grok, a named child uses the parent session's model and thinking effort. Claude/Copilot/Codex still use their own role pins.
+_Avoid_: Cheaper child, passing haiku/sonnet/opus or gpt-5.6-* as a Grok model.
+
 ### Skills and phases
 
 **Gap-miner**:
