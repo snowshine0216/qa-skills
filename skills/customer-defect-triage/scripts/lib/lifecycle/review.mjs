@@ -14,8 +14,14 @@ const cite = (item, ids) => {
   return `journal: ${eventId}`
 }
 
-const header = (fixture, projection) => [
-  '# Stage 3 Lifecycle Review', `schemaVersion: ${SCHEMA}`, 'status: green',
+const identity = ({ fixture, projection, candidateCommit, candidateTree }) => ({
+  candidateCommit: candidateCommit ?? projection?.candidateCommit ?? fixture?.candidateCommit,
+  candidateTree: candidateTree ?? projection?.candidateTree ?? fixture?.candidateTree,
+})
+
+const header = (fixture, projection, commit, tree) => [
+  '# Lifecycle Replay Review', `schemaVersion: ${SCHEMA}`,
+  `candidateCommit: ${commit}`, `candidateTree: ${tree}`, 'status: green',
   `fixtureSchema: ${fixture?.schemaVersion ?? 'unknown'}`, `generationId: ${projection.generationId}`, '',
 ]
 
@@ -50,16 +56,23 @@ const waterLines = (marks) => Object.entries(marks ?? {}).flatMap(([stream, valu
 
 const section = (title, lines) => [`## ${title}`, ...(lines.length ? lines : ['- none']), '']
 
-export const renderLifecycleReview = ({ fixture, projection, journals, highWaterMarks, deltas, outbox }) => {
+const traceLines = (projection, deltas, outbox, ids) => [
+  ...summaryLines(projection, ids), ...rowLines(projection, ids), ...warningLines(projection, ids),
+  ...deltaLines(deltas, ids), ...carryLines(outbox, ids), ...receiptLines(outbox, ids),
+]
+
+export const renderLifecycleReview = ({ fixture, projection, journals, highWaterMarks, deltas, outbox, candidateCommit, candidateTree }) => {
   const ids = eventIds(journals)
+  const { candidateCommit: commit, candidateTree: tree } = identity({ fixture, projection, candidateCommit, candidateTree })
   return [
-    ...header(fixture, projection),
+    ...header(fixture, projection, commit, tree),
+    ...section('Journal Traceability', traceLines(projection, deltas, outbox, ids)),
     ...section('Summaries', summaryLines(projection, ids)),
     ...section('Rows', rowLines(projection, ids)),
     ...section('Warnings and recoveries', warningLines(projection, ids)),
     ...section('Deltas', deltaLines(deltas, ids)),
     ...section('Carry-forward', carryLines(outbox, ids)),
     ...section('Inclusion receipts', receiptLines(outbox, ids)),
-    ...section('High-water marks', waterLines(highWaterMarks ?? projection?.segmentHighWaterMarks)),
+    ...section('High-water Marks', waterLines(highWaterMarks ?? projection?.segmentHighWaterMarks)),
   ].join('\n')
 }

@@ -126,6 +126,12 @@ describe('lifecycle replay fixtures', () => {
     expect([...keys].filter((key) => FORBIDDEN_KEYS.has(key))).toEqual([])
     expect(fixture.cases.every((item) => Array.isArray(item.processedBy) || (item.issues ?? []).every((row) => Array.isArray(row.processedBy)))).toBe(true)
     expect(fixture.cases.every((item) => Object.hasOwn(item, 'assignment') || (item.issues ?? []).every((row) => Object.hasOwn(row, 'assignment')))).toBe(true)
+    const material = fixture.cases.find((item) => item.name === 'material-delta')
+    const materialEventId = material.expected.delta.journalEventId
+    const materialEvent = Object.values(fixture.journals).flat().find((event) => event.eventId === materialEventId)
+    expect(material.issueKey).toBe('BCDA-3018')
+    expect(materialEventId).not.toBe('delta-3001-enter')
+    expect(materialEvent).toMatchObject({ issueKey: 'BCDA-3018', eventId: materialEventId })
   })
 })
 

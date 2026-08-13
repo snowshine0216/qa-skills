@@ -10,8 +10,12 @@ const journals = fixture.journals
 const allEventIds = Object.values(journals).flat().map((event) => event.eventId)
 const cited = (markdown) => [...markdown.matchAll(/journal:\s+(\S+)/g)].map((match) => match[1])
 
+const commit = 'a'.repeat(40)
+const tree = 'b'.repeat(40)
 const projection = {
   generationId: 'replay-gen-1',
+  candidateCommit: commit,
+  candidateTree: tree,
   summaries: {
     Escalated: { count: 1, journalEventId: 'life-3101-escalated' },
     'Unscheduled · AI proposed': { count: 1, journalEventId: 'life-3102-proposed' },
@@ -42,9 +46,15 @@ describe('renderLifecycleReview', () => {
   it('cites a supplied journal event for every count, row, warning, recovery, delta, carry-forward, and receipt', () => {
     const markdown = renderLifecycleReview({
       fixture, projection, journals, highWaterMarks: fixture.segmentHighWaterMarks, deltas, outbox,
+      candidateCommit: commit, candidateTree: tree,
     })
     const ids = cited(markdown)
-    expect(markdown.startsWith('# Stage 3 Lifecycle Review')).toBe(true)
+    expect(markdown.startsWith('# Lifecycle Replay Review')).toBe(true)
+    expect(markdown).toContain('## Journal Traceability')
+    expect(markdown).toContain('## High-water Marks')
+    expect(markdown).toContain(`candidateCommit: ${commit}`)
+    expect(markdown).toContain(`candidateTree: ${tree}`)
+    expect(markdown).toMatch(/status:\s*green\b/)
     expect(markdown).toContain('Escalated')
     expect(markdown).toContain('Unscheduled · AI proposed')
     expect(markdown).toContain('Unscheduled · Needs human review')

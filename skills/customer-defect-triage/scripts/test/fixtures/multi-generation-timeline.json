@@ -628,8 +628,8 @@
       "observations": [],
       "commands": [],
       "expected": {
-        "delta": { "kind": "lifecycle-enter", "material": true, "journalEventId": "delta-3001-enter" },
-        "journalEventIds": ["life-3018-material", "delta-3001-enter"]
+        "delta": { "kind": "lifecycle-enter", "material": true, "journalEventId": "delta-3018-enter" },
+        "journalEventIds": ["life-3018-material", "delta-3018-enter"]
       }
     },
     {
@@ -765,6 +765,7 @@
     ],
     "delivery": [
       { "eventId": "delta-3001-enter", "issueKey": "BCDA-3001", "kind": "lifecycle-enter", "material": true, "at": "2026-07-01T00:30:00.000Z" },
+      { "eventId": "delta-3018-enter", "issueKey": "BCDA-3018", "kind": "lifecycle-enter", "material": true, "at": "2026-08-12T00:30:00.000Z" },
       { "eventId": "delta-3019-cosmetic", "issueKey": "BCDA-3019", "kind": "cosmetic-text", "material": false, "at": "2026-08-12T00:45:00.000Z" },
       { "eventId": "outbox-3020-hourly", "issueKey": "BCDA-3020", "kind": "hourly-teams", "channel": "teams", "at": "2026-08-12T03:00:00.000Z" },
       { "eventId": "outbox-3021-daily-teams", "issueKey": "BCDA-3021", "kind": "daily-summary", "channel": "teams", "at": "2026-08-12T10:00:00.000Z" },
