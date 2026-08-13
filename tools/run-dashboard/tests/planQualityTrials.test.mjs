@@ -95,7 +95,7 @@ describe('plan-quality trial dashboard routes', () => {
     expect(matches).toHaveLength(1)
     expect(matches[0]).toMatchObject({
       source_kind: 'plan-quality-trial', campaign: identity.campaign, lane: 'unified', trial: 1, attempt: 1,
-      reporting_role: 'canary', canonical_status: 'unscored_canary', status: 'qpo_paused', read_only: true,
+      reporting_role: 'historical_canary', canonical_status: 'unscored_canary', status: 'qpo_paused', read_only: true,
     })
 
     const response = await get(`/api/run/qa-plan-orchestrator/${identity.case_id}/${runId}`)
@@ -104,7 +104,7 @@ describe('plan-quality trial dashboard routes', () => {
     expect(body.source).toBe('recomputed_absent')
     expect(body.detail.run).toMatchObject({
       skill: 'qa-plan-orchestrator', feature: identity.case_id, run_id: runId,
-      source_kind: 'plan-quality-trial', reporting_role: 'canary', canonical_status: 'unscored_canary',
+      source_kind: 'plan-quality-trial', reporting_role: 'historical_canary', canonical_status: 'unscored_canary',
       trial_status: 'qpo_paused', read_only: true,
     })
     expect(body.detail.phases.find(phase => phase.stage === 'phase5a').errors.recorded[0].error).toBe('validator failed')

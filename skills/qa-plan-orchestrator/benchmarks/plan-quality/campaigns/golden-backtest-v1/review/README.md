@@ -2,11 +2,19 @@
 
 This index reviews the fresh 2026-08-11 unified capture authorized for
 `BCVE-6124`, `BCFR-4963`, and `BCED-5432`. The portable schema-v2 corpus has
-1,104 files, nine trial manifests, and tree digest
-`f7b80a4a18affd9a629e6748521563e5dc2a78b2785c59111bac4833eea0ddaf`.
-Every frozen source below has a tracked publication receipt binding its runtime
-output digest to repository bytes. N/A families have no source bytes and retain
-their exact reason in `inputs.lock.json`.
+1,104 files and nine trial manifests. A 2026-08-13 pin-only rewrite moved
+lock-owned `qpo_commit` to
+`c7ba95e616c3045425c3b4adcbadafedf85288f7` and issued successor lock digest
+`488f9638a34f3c75553ea7c91f173da3f82e40cde29256be2c4d401ecf2a6425` with
+corpus-tree digest
+`50d8f5ef2e412f1b47ae1609a1112525c8fdccb436cc43fca765123d111b299a`. The
+superseded pin was `813ad29ccbd4034040e2710e371dcdc00ff02128` / lock
+`03f2616394f24c0ea9d2f03a9cd7d76bda76e35570c89b1e658a505274b250fc` / tree
+`f7b80a4a18affd9a629e6748521563e5dc2a78b2785c59111bac4833eea0ddaf`. Family
+payloads were not recaptured. Every frozen source below has a tracked
+publication receipt binding its runtime output digest to repository bytes. N/A
+families have no source bytes and retain their exact reason in
+`inputs.lock.json`.
 
 ## BCVE-6124 / unified
 

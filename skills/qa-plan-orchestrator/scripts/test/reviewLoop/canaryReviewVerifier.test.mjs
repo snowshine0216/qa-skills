@@ -11,7 +11,10 @@ const scripts = join(fileURLToPath(new URL('../../../benchmarks/plan-quality/scr
 const migrationCli = join(scripts, 'verify-canary-review-migration.mjs')
 const canaryCli = join(scripts, 'verify-canary-only.mjs')
 const digest = value => createHash('sha256').update(value).digest('hex')
-const identityArgs = ['--campaign', 'fixture-campaign', '--case', 'BCVE-6124', '--lane', 'unified', '--trial', '1', '--attempt', '1']
+const identityFor = (attempt = 1) => ['--campaign', 'fixture-campaign', '--case', 'BCVE-6124', '--lane', 'unified', '--trial', '1', '--attempt', String(attempt)]
+const identityArgs = identityFor(1)
+const replacementCanary = { case_id: 'BCVE-6124', lane: 'unified', trial: 1, attempt: 3 }
+const historicalCanary = { case_id: 'BCVE-6124', lane: 'unified', trial: 1, attempt: 1 }
 const config = { campaign_id: 'fixture-campaign', output_root: 'output/plan-quality/fixture-campaign', cases: ['BCVE-6124'], lanes: { unified: { trials_required: 1, design_evidence: 'retrospective' } }, canaries: [{ case_id: 'BCVE-6124', lane: 'unified', trial: 1, attempt: 1 }], answer_sets: {}, model_policy: {}, stop_gates: [] }
 
 const writeJson = (path, value) => writeFile(path, `${JSON.stringify(value)}\n`)
@@ -22,13 +25,17 @@ const runExact = (script, root, args, env = {}) => spawnSync(process.execPath, [
   env: { ...process.env, NODE_ENV: 'test', PLAN_QUALITY_VERIFIER_TEST_ROOT: root, PLAN_QUALITY_VERIFIER_TEST_CONFIG: join(root, 'campaign.json'), ...env }, encoding: 'utf8', timeout: NODE_TIMEOUT_MS,
 })
 
-async function fixture({ terminal = true, secondAttempt = false, phase5aAttempts = 5, refactorStage = 'phase5b', refactorAgent = 'qa-refactor', postBackedge = false, omitTracePrefix = false } = {}) {
+async function fixture({ terminal = true, secondAttempt = false, phase5aAttempts = 5, refactorStage = 'phase5b', refactorAgent = 'qa-refactor', postBackedge = false, omitTracePrefix = false, canaries, historical_canaries, extraAttempts = [] } = {}) {
   const root = await mkdtemp(join(tmpdir(), 'canary-verifier-'))
   const qpo = join(root, 'output', 'plan-quality', 'fixture-campaign', 'trials', 'BCVE-6124', 'unified', 'trial-1', 'attempt-1', 'qpo')
   await mkdir(join(qpo, 'context'), { recursive: true })
   await mkdir(join(qpo, 'logs'), { recursive: true })
   await writeFile(join(qpo, 'logs', 'phase5a-r6.log'), 'guardrail refused reviewer round 6\n')
-  await writeJson(join(root, 'campaign.json'), config)
+  await writeJson(join(root, 'campaign.json'), {
+    ...config,
+    ...(canaries !== undefined ? { canaries } : {}),
+    ...(historical_canaries !== undefined ? { historical_canaries } : {}),
+  })
   const phase5bSources = postBackedge
     ? [
         ['phase5b_input_draft', 'drafts/qa_plan_phase5a_r5.md', 1, 'phase 5a draft'],
@@ -61,7 +68,8 @@ async function fixture({ terminal = true, secondAttempt = false, phase5aAttempts
   await writeJson(join(qpo, 'task.json'), { feature_id: 'BCVE-6124', phase5a_round: 5, phase5a_attempts: phase5aAttempts, phase5b_round: postBackedge ? 4 : 1, overall_status: terminal ? 'completed' : 'running', legacy_review_backedge_migration: { schema_version: 1, status: terminal ? 'boundary_revalidated' : 'normalized', receipt_path: 'context/legacy_review_backedge_migration_v1.json', receipt_sha256: digest(receiptText) } })
   const trace = [...legacyTrace, { name: 'legacy_review_backedge_migrated', stage: 'phase5a', status: 'ok' }, { kind: 'llm', stage: refactorStage, agent_name: refactorAgent, agent_id: 'refactor', lifecycle: 'completed', output_path: join(qpo, `${refactorStage}_refactor_output_r1.md`) }, ...(terminal ? [{ name: 'phase6_completed', stage: 'phase6', status: 'ok' }] : [])]
   await writeFile(join(qpo, 'trace.jsonl'), `${trace.map(JSON.stringify).join('\n')}\n`)
-  if (secondAttempt) await mkdir(join(root, 'output', 'plan-quality', 'fixture-campaign', 'trials', 'BCVE-6124', 'unified', 'trial-1', 'attempt-2'))
+  const createdAttempts = [...new Set([...(secondAttempt ? [2] : []), ...extraAttempts])]
+  await Promise.all(createdAttempts.map(attempt => mkdir(join(root, 'output', 'plan-quality', 'fixture-campaign', 'trials', 'BCVE-6124', 'unified', 'trial-1', `attempt-${attempt}`), { recursive: true })))
   return root
 }
 
@@ -126,4 +134,30 @@ describe('plan-quality Stage 1 verifier CLIs', () => {
     const root = await fixture({ refactorAgent: 'qa-reviewer' })
     expect(run(migrationCli, root).status).toBe(1)
   })
+
+  it('accepts the active replacement canary beside a declared historical attempt', async () => {
+    const root = await fixture({ canaries: [replacementCanary], historical_canaries: [historicalCanary], extraAttempts: [3] })
+    const result = runExact(canaryCli, root, identityFor(3))
+    expect(result.status, result.stderr).toBe(0)
+    expect(result.stdout).toContain('CANARY_ONLY_VALID')
+  }, 45000)
+
+  it('fails when a reserved measured attempt exists beside the replacement canary', async () => {
+    const root = await fixture({ canaries: [replacementCanary], historical_canaries: [historicalCanary], extraAttempts: [3, 2] })
+    const result = runExact(canaryCli, root, identityFor(3))
+    expect(result.status).toBe(1)
+    expect(result.stderr).toMatch(/measured or replacement attempt exists|expected exactly one attempt directory/)
+  }, 45000)
+
+  it('fails when a third unexpected attempt exists', async () => {
+    const root = await fixture({ canaries: [replacementCanary], historical_canaries: [historicalCanary], extraAttempts: [3, 4] })
+    const result = runExact(canaryCli, root, identityFor(3))
+    expect(result.status).toBe(1)
+    expect(result.stderr).toMatch(/measured or replacement attempt exists|expected exactly one attempt directory/)
+  }, 45000)
+
+  it('fails when the configured replacement canary is missing', async () => {
+    const root = await fixture({ canaries: [replacementCanary], historical_canaries: [historicalCanary] })
+    expect(runExact(canaryCli, root, identityFor(3)).status).toBe(1)
+  }, 45000)
 })

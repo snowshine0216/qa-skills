@@ -42,4 +42,47 @@ describe('campaign config', () => {
       { ...config, canaries: [{ case_id: 'BCVE-6124', lane: 'unified', trial: 1, attempt: 0 }] },
     ]) await expect(readCampaignConfig({ readFile: async () => JSON.stringify(invalid) }, '/campaign.json')).rejects.toThrow(/campaign|case|trials/i)
   })
+
+  it('defaults omitted historical_canaries to a frozen empty list', async () => {
+    const result = await readCampaignConfig({ readFile: async () => JSON.stringify(config) }, '/campaign.json')
+    expect(result.historicalCanaries).toEqual([])
+    expect(Object.isFrozen(result.historicalCanaries)).toBe(true)
+  })
+
+  it('accepts one active canary and a disjoint historical list', async () => {
+    const canaries = [{ case_id: 'BCVE-6124', lane: 'unified', trial: 1, attempt: 3 }]
+    const historical_canaries = [{ case_id: 'BCVE-6124', lane: 'unified', trial: 1, attempt: 1 }]
+    const result = await readCampaignConfig({
+      readFile: async () => JSON.stringify({ ...config, canaries, historical_canaries }),
+    }, '/campaign.json')
+    expect(result.canaries).toEqual(canaries)
+    expect(result.historicalCanaries).toEqual(historical_canaries)
+    expect(Object.isFrozen(result.historicalCanaries)).toBe(true)
+    expect(Object.isFrozen(result.historicalCanaries[0])).toBe(true)
+  })
+
+  it('rejects overlapping canaries and historical_canaries', async () => {
+    const overlap = { case_id: 'BCVE-6124', lane: 'unified', trial: 1, attempt: 3 }
+    await expect(readCampaignConfig({
+      readFile: async () => JSON.stringify({ ...config, canaries: [overlap], historical_canaries: [overlap] }),
+    }, '/campaign.json')).rejects.toThrow(/historical|overlap|disjoint/i)
+  })
+
+  it('rejects historical attempt 0 or a foreign case or lane', async () => {
+    const canaries = [{ case_id: 'BCVE-6124', lane: 'unified', trial: 1, attempt: 3 }]
+    for (const historical_canaries of [
+      { case_id: 'BCVE-6124', lane: 'unified', trial: 1, attempt: 1 },
+      [{ case_id: 'BCVE-6124', lane: 'unified', trial: 1, attempt: 0 }],
+      [{ case_id: 'QAT-9001', lane: 'unified', trial: 1, attempt: 1 }],
+      [{ case_id: 'BCVE-6124', lane: 'baseline', trial: 1, attempt: 1 }],
+      [
+        { case_id: 'BCVE-6124', lane: 'unified', trial: 1, attempt: 1 },
+        { case_id: 'BCVE-6124', lane: 'unified', trial: 1, attempt: 1 },
+      ],
+    ]) {
+      await expect(readCampaignConfig({
+        readFile: async () => JSON.stringify({ ...config, canaries, historical_canaries }),
+      }, '/campaign.json')).rejects.toThrow(/campaign|historical|invalid|unique|array/i)
+    }
+  })
 })

@@ -339,20 +339,20 @@
   "lane": "unified",
   "manifest_ledger": [
     {
-      "manifest_digest": "d56fa5a04ba01b32b852d062410312798edbe9e58690fbe50c312732c00f8034",
+      "manifest_digest": "b658163a630dfa7e734ee31d701290cf840757f4cd780f70969fbcc3ad695b17",
       "manifest_path": "skills/qa-plan-orchestrator/benchmarks/plan-quality/campaigns/golden-backtest-v1/frozen-inputs/BCFR-4963/unified/source/trial-1.manifest.json",
       "trial": 1
     },
     {
-      "manifest_digest": "bd7aef3d9005f58008032864fca31e0a127d5ecd698b5df96c9a0a691ae2f2fc",
+      "manifest_digest": "672711722d9d0a91e0971eefe85369617e4ed5429d999aaa9e8ee29822587f49",
       "manifest_path": "skills/qa-plan-orchestrator/benchmarks/plan-quality/campaigns/golden-backtest-v1/frozen-inputs/BCFR-4963/unified/source/trial-2.manifest.json",
       "trial": 2
     },
     {
-      "manifest_digest": "f9aabe308452a5a6aaa686fad749290da647230a6386867181c6e8e5f844688f",
+      "manifest_digest": "bb397450f24bcd6e6a157f3400085caafe82b0091ddc0b656f3c8f4d54675801",
       "manifest_path": "skills/qa-plan-orchestrator/benchmarks/plan-quality/campaigns/golden-backtest-v1/frozen-inputs/BCFR-4963/unified/source/trial-3.manifest.json",
       "trial": 3
     }
   ],
-  "qpo_commit": "813ad29ccbd4034040e2710e371dcdc00ff02128"
+  "qpo_commit": "c7ba95e616c3045425c3b4adcbadafedf85288f7"
 }

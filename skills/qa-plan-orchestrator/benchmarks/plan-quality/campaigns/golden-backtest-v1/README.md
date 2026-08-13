@@ -80,9 +80,26 @@ exist, review every frozen catalog and digest ledger, and stop at
 The first 2026-08-11 capture was pinned to QPO commit
 `72a2ad4e9c2ed1045987fd7022cf29fc4cfbb8cb` and passed input verification, but
 its gitignored worktree-local corpus was deleted during worktree archive cleanup.
-The absolute-path lock that survived is superseded. The replacement capture must
-publish the complete sanitized corpus here, pass `verify-frozen-corpus.mjs`, and
-pass clean-checkout replay before new `INPUT-LOCK-APPROVAL`.
+The absolute-path lock that survived is superseded.
+
+The 2026-08-11 unified recapture was pinned to QPO commit
+`813ad29ccbd4034040e2710e371dcdc00ff02128` with lock digest
+`03f2616394f24c0ea9d2f03a9cd7d76bda76e35570c89b1e658a505274b250fc` and
+corpus-tree digest
+`f7b80a4a18affd9a629e6748521563e5dc2a78b2785c59111bac4833eea0ddaf`. That
+generator pin predates forward-only review, ownership-aware convergence, and
+the causal-runtime prevention stages. A pin-only rewrite on 2026-08-13 moved
+lock-owned `qpo_commit` to
+`c7ba95e616c3045425c3b4adcbadafedf85288f7` (r5+r6). Family payloads were not
+recaptured. The successor lock digest is
+`488f9638a34f3c75553ea7c91f173da3f82e40cde29256be2c4d401ecf2a6425` and the
+successor corpus-tree digest is
+`50d8f5ef2e412f1b47ae1609a1112525c8fdccb436cc43fca765123d111b299a`. Stop at a
+new `INPUT-LOCK-APPROVAL` before any replacement canary.
+
+The replacement capture must publish the complete sanitized corpus here, pass
+`verify-frozen-corpus.mjs`, and pass clean-checkout replay before new
+`INPUT-LOCK-APPROVAL`.
 
 Raw Jira catalogs and GitHub provider envelopes are complete, parent-attested
 audit sources. Each case lock marks them `audit_only: true` and

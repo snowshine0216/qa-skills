@@ -14,17 +14,22 @@ const deepFreeze = value => {
 const unique = values => new Set(values).size === values.length
 const coordinateKey = coordinate => [coordinate.case_id, coordinate.lane, coordinate.trial, coordinate.attempt].join('\0')
 
-const normalizeCanaries = ({ canaries = [], cases, lanes, laneTrialCount }) => {
-  if (!Array.isArray(canaries)) failure('campaign canaries must be an array')
+const normalizeCanaries = ({ canaries = [], cases, lanes, laneTrialCount, listName = 'canaries', itemName = 'canary' }) => {
+  if (!Array.isArray(canaries)) failure(`campaign ${listName} must be an array`)
   const normalized = canaries.map(coordinate => {
     const valid = isObject(coordinate) && cases.includes(coordinate.case_id) && lanes.includes(coordinate.lane)
       && Number.isInteger(coordinate.trial) && coordinate.trial > 0 && coordinate.trial <= laneTrialCount(coordinate.lane)
       && Number.isInteger(coordinate.attempt) && coordinate.attempt > 0
-    if (!valid) failure('campaign canary coordinate is invalid')
+    if (!valid) failure(`campaign ${itemName} coordinate is invalid`)
     return { case_id: coordinate.case_id, lane: coordinate.lane, trial: coordinate.trial, attempt: coordinate.attempt }
   })
-  if (!unique(normalized.map(coordinateKey))) failure('campaign canary coordinates must be unique')
+  if (!unique(normalized.map(coordinateKey))) failure(`campaign ${itemName} coordinates must be unique`)
   return normalized
+}
+
+const assertDisjointCanaries = (canaries, historicalCanaries) => {
+  const keys = new Set(canaries.map(coordinateKey))
+  if (historicalCanaries.some(row => keys.has(coordinateKey(row)))) failure('campaign historical_canaries overlap canaries')
 }
 
 export const validateCasesManifest = manifest => {
@@ -54,7 +59,11 @@ const normalize = config => {
   const laneMaxTrialCount = lane => laneTrialCount(lane)
   lanes.forEach(laneTrialCount)
   const canaries = normalizeCanaries({ canaries: config.canaries, cases, lanes, laneTrialCount })
-  return deepFreeze({ id: config.campaign_id, outputRoot: config.output_root, cases: [...cases], lanes, canaries, laneContracts: { ...config.lanes }, designSources: { ...(config.design_sources ?? {}) }, captureContracts: { ...(config.capture_contracts ?? {}) }, answerSets: { ...config.answer_sets }, modelPolicy: { ...config.model_policy }, stopGates: [...config.stop_gates], laneTrialCount, laneMaxTrialCount })
+  const historicalCanaries = normalizeCanaries({
+    canaries: config.historical_canaries, cases, lanes, laneTrialCount, listName: 'historical_canaries', itemName: 'historical canary',
+  })
+  assertDisjointCanaries(canaries, historicalCanaries)
+  return deepFreeze({ id: config.campaign_id, outputRoot: config.output_root, cases: [...cases], lanes, canaries, historicalCanaries, laneContracts: { ...config.lanes }, designSources: { ...(config.design_sources ?? {}) }, captureContracts: { ...(config.capture_contracts ?? {}) }, answerSets: { ...config.answer_sets }, modelPolicy: { ...config.model_policy }, stopGates: [...config.stop_gates], laneTrialCount, laneMaxTrialCount })
 }
 
 export const readCampaignConfig = async ({ readFile }, path, casesPath) => {

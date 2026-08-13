@@ -11,49 +11,26 @@ the minimum changes needed for ticket-agnostic configured capture.
 
 - Parent campaign plan:
   `docs/superpowers/plans/2026-08-11-qpo-golden-v1-unified-lane.md`
-- Prior remediation plan:
-  `docs/superpowers/plans/2026-08-12-qpo-forward-only-review-convergence.md`
-- Current prevention plan:
-  `docs/superpowers/plans/2026-08-13-qpo-causal-runtime-prevention.md`
-- Just closed: **Prevention Stage 2 — Sealed workspace, causal receipt,
-  completed-resume re-verify** (PR
-  [#708](https://github.com/xuyin_mstr/qa-skills/pull/708), squashed into
-  `codex/qpo-golden-v1-unified-s3` as `c7ba95e6`)
-- Previously closed: **Prevention Stage 1 — Digest-bound review-loop
-  prevention** (PR [#706](https://github.com/xuyin_mstr/qa-skills/pull/706),
-  `6afa5b3e`)
-- Closed as rejected: **Remediation Stage 4 — Resume the existing canary
-  and prove refinement**
-  - Decision recorded 2026-08-13:
-    `CANARY-ACCEPTANCE: REJECT — missing causal runtime receipt`
-- Next: **not authorized by the prevention plan.** A later written
-  replacement-canary plan is required before any new attempt. That later
-  plan must, at minimum:
-  1. Re-pin `qpo_commit` to a sealed commit that contains r5+r6 and record
-     a new `INPUT-LOCK-APPROVAL`.
-  2. Retarget `campaign.json` `canaries[]` to
-     `BCVE-6124 / unified / trial 1 / attempt 3`.
-  3. Amend `verify-canary-only.mjs` so rejected `1/1` may remain as a
-     historical terminal attempt and is not treated as measured.
-  4. Leave attempt 2 unused until a later *positive* `CANARY-ACCEPTANCE`.
-  5. Run the new canary only from the sealed workspace named in the
-     Stage 2 receipt. No dirty `repoRoot`.
-- Remaining after that: parent-plan **Stage 4 — Nine measured trials and
-  final report** stays unauthorized until a later positive
-  `CANARY-ACCEPTANCE`.
+- Current replacement-canary plan:
+  `docs/superpowers/plans/2026-08-13-qpo-golden-v1-replacement-canary.md`
+- Plan approval received 2026-08-13:
+  `PLAN-APPROVAL: golden-backtest-v1 replacement canary / BCVE-6124 / unified / trial 1 / attempt 3`
+- Just implemented (not yet merged): **Replacement-canary Stage 1 — Re-pin
+  lock, retarget canary, allow historical 1/1** on
+  `codex/qpo-golden-v1-unified-s3-r7` as `3c66c03a245c990018708313b693fd7de5acc4f8`
+- Next: land Stage 1 on `s3` if not already merged, then **stop for
+  `INPUT-LOCK-APPROVAL`**. Do not start Stage 2, do not run a canary, do not
+  create attempt 2, do not open `s4`, do not open a PR to `main`.
+- Remaining after that: replacement-canary Stage 2 (sealed-workspace attempt 3)
+  is blocked on `INPUT-LOCK-APPROVAL`. Parent-plan Stage 4 stays unauthorized
+  until a later positive `CANARY-ACCEPTANCE`.
 - Integration branch: `codex/qpo-golden-v1-unified-s3` (worktree kept at
   `/Users/xuyin/.codex/worktrees/cb9c/qa-skills`)
 
 ## Branch + PR
 
-- Active branch: `codex/qpo-golden-v1-unified-s3` at `c7ba95e6`
-  (`fix(qpo): bind sealed workspace execution with create-only receipt
-  (#708)`). Tracks `origin/codex/qpo-golden-v1-unified-s3`.
-- Stage sub-branch `codex/qpo-golden-v1-unified-s3-r6` was deleted after
-  the squash merge.
-- Open PR to `main`: **none**. Do not create one. The prevention plan
-  forbids an integration-to-`main` PR until a later campaign report
-  exists.
+- Active branch: `codex/qpo-golden-v1-unified-s3-r7` (from `s3` `3ebf3aae`).
+- Open PR to `main`: **none**. Do not create one.
 - Closed integration PRs (targeted `s3`, not `main`): #700, #701, #702,
   #703, #704, #706, #708.
 
@@ -64,96 +41,88 @@ the minimum changes needed for ticket-agnostic configured capture.
   `/Users/xuyin/Documents/Repository/qa-skills/output/plan-quality/golden-backtest-v1/`
 - Tracked campaign root:
   `skills/qa-plan-orchestrator/benchmarks/plan-quality/campaigns/golden-backtest-v1/`
-- Canary mutable state:
+- Rejected canary (historical, terminal):
   `.../trials/BCVE-6124/unified/trial-1/attempt-1/`
-- Recorded dossier:
-  `skills/qa-plan-orchestrator/benchmarks/plan-quality/campaigns/golden-backtest-v1/review/canary-acceptance.md`
-- Stage 2 eyeball captures:
-  `output/stage-done/qpo-golden-v1-unified-s3-r6/isolation.md`
-  `output/stage-done/qpo-golden-v1-unified-s3-r6/causal-receipt.md`
+- Planned replacement canary (do not create until Stage 2):
+  `.../trials/BCVE-6124/unified/trial-1/attempt-3/`
 
-This worktree still contains leftover BCIN-9016 / BCIN-9122 artifacts
-(untracked knowledge, design/parity maps, tmp Jira dumps) and a modified
-BCIN-8194 knowledge article. Those are **not** this workstream and must not
-be committed.
+## Approval coordinates (pending human `INPUT-LOCK-APPROVAL`)
+
+| Coordinate | Value |
+| --- | --- |
+| Stage 1 commit (pre-merge) | `3c66c03a245c990018708313b693fd7de5acc4f8` |
+| Generator pin `qpo_commit` | `c7ba95e616c3045425c3b4adcbadafedf85288f7` |
+| Successor lock digest | `488f9638a34f3c75553ea7c91f173da3f82e40cde29256be2c4d401ecf2a6425` |
+| Successor corpus-tree digest | `50d8f5ef2e412f1b47ae1609a1112525c8fdccb436cc43fca765123d111b299a` |
+| Superseded pin | `813ad29ccbd4034040e2710e371dcdc00ff02128` |
+| Superseded lock digest | `03f2616394f24c0ea9d2f03a9cd7d76bda76e35570c89b1e658a505274b250fc` |
+| Superseded tree digest | `f7b80a4a18affd9a629e6748521563e5dc2a78b2785c59111bac4833eea0ddaf` |
+| Active canary | `BCVE-6124 / unified / trial 1 / attempt 3` |
+| Historical rejected canary | `BCVE-6124 / unified / trial 1 / attempt 1` |
+
+Suggested operator reply after the Stage 1 merge SHA is known:
+
+`INPUT-LOCK-APPROVAL: golden-backtest-v1 qpo_commit=c7ba95e616c3045425c3b4adcbadafedf85288f7 commit=<stage-1-sha> lock=488f9638a34f3c75553ea7c91f173da3f82e40cde29256be2c4d401ecf2a6425 tree=50d8f5ef2e412f1b47ae1609a1112525c8fdccb436cc43fca765123d111b299a`
 
 ## Done (with evidence)
 
-- [x] Parent Stages 1–2 and remediation Stages 1–3 merged into `s3` —
-  PRs #700–#704.
-- [x] Prevention Stage 1 merged as #706 / `6afa5b3e`.
-- [x] Prevention Stage 2 automated A1–A4 re-run on 2026-08-13 during
-  `/stage-done`:
-  - A1: `67 passed` (productionQpoRuntime / qpoInvocation)
-  - A2: `9 passed` (workspaceExecutionReceipt)
-  - A3: `63 passed` (productionQpoBinding / campaignCli)
-  - A4: `rg` exit 1 on cached names and on `s3...HEAD` (no BCIN / scratch /
-    tmp Jira paths)
-- [x] Prevention Stage 2 eyeball E1/E2 captured and confirmed:
-  - E1 isolation: `output/stage-done/qpo-golden-v1-unified-s3-r6/isolation.md`
-  - E2 create-only receipt / attempt 1 untouched:
-    `output/stage-done/qpo-golden-v1-unified-s3-r6/causal-receipt.md`
-    Live attempt-1 has no `workspace-execution-receipt.json`; migration
-    receipt mtime remains 2026-08-12 19:52.
-- [x] #708 squash-merged into `s3` as `c7ba95e6`. Worktree kept. `s3-r6`
-  deleted. Nothing targeted or merged to `main`.
+- [x] Plan approval recorded — exact phrase above.
+- [x] `s3-r7` created from `s3`.
+- [x] `canaries[]` retargeted to attempt 3; `historical_canaries` declares
+  rejected 1/1 — evidence: `campaign.json` + campaignConfig / canary-only
+  tests, 21 passed in that slice (23 with pin helper).
+- [x] Lock-owned `qpo_commit` rewritten to `c7ba95e6…` — evidence:
+  `verify-frozen-corpus.mjs` printed `FROZEN_CORPUS_VALID` with tree
+  `50d8f5ef2e412f1b47ae1609a1112525c8fdccb436cc43fca765123d111b299a`,
+  1104 files, 9 manifests.
+- [x] Family payloads not recaptured. Attempt 2 and attempt 3 trees were not
+  created.
+- [x] Stage 1 A1–A7 passed on `3c66c03a`: `FROZEN_CORPUS_VALID`,
+  `INPUTS_VALID`, `CLEAN_CHECKOUT_INPUTS_VALID` (`live_calls: 0`,
+  `output_present: false`), isolation rg exit 1, no attempt-2/3 dirs.
 
 ## Remaining (ordered)
 
-1. Write a **new** replacement-canary plan. Do not start a canary from
-   this handoff. Recommended identity:
-   `BCVE-6124 / unified / trial 1 / attempt 3`. Attempt 2 stays reserved
-   for BCVE measured trial 1. Re-pin `qpo_commit` to a sealed commit that
-   contains r5+r6 and obtain a new `INPUT-LOCK-APPROVAL`.
-2. Do not resume attempt 1, create attempt 2, start semantic evaluation,
-   or start any measured trial.
-3. Only after a later positive `CANARY-ACCEPTANCE` may anyone open
-   `codex/qpo-golden-v1-unified-s4`.
-4. Only after the campaign report exists should anyone open an
-   integration-to-`main` PR and bump `VERSION` / `CHANGELOG.md`.
+1. Finish Stage 1 automated A4/A5 if still open, commit only Stage 1 files,
+   PR `s3-r7` into `s3`. Do not target `main`.
+2. Obtain `INPUT-LOCK-APPROVAL` naming the Stage 1 merge commit and the
+   lock/tree/`qpo_commit` coordinates above.
+3. Only then: Stage 2 (`s3-r8`) — run attempt 3 from the sealed workspace.
+4. Do not create attempt 2. Do not open `s4` until a later positive
+   `CANARY-ACCEPTANCE`.
 
 ## Deviations
 
-- Remediation Stage 4 expected no production code. The retained canary forced
-  runtime-root, migration-readiness, repaired-draft discovery, Phase 5b
-  lineage, execution-gate pass-through, and later provenance-hardening changes.
-- The Stage 4 resume used a temporary dirty `repoRoot` override against the
-  evolving worktree instead of the locked sealed workspace at `813ad29c`.
-- The retained post-backedge migration receipt lacks the later-required
-  digest-bound accepted-boundary trace prefix.
-- `VERSION` / `CHANGELOG.md` were not bumped on integration-stage PRs.
-- Stage 2 tree digest hashes workspace file bytes (`.git` excluded) rather
-  than `HEAD^{tree}`, and inspect ignores untracked files so the knowledge
-  mount stays legal. A8 recovery fixtures use `git clone --shared` plus
-  sparse-checkout instead of `git worktree add` on the live repo.
-- `/stage-done` Case B would open an integration-to-`main` PR after the last
-  prevention stage. That was refused: the prevention plan and this
-  workstream forbid a `main` PR until a later trusted campaign report.
+- Public `verify --inputs-only` reads the primary-checkout runtime lock at
+  `output/plan-quality/golden-backtest-v1/inputs.lock.json`. After the tracked
+  pin rewrite that copy was still the superseded issuance, so A4 drifted on
+  `BCED-5432` lane-lock. A successor runtime lock + schema-v1 receipt was
+  written there (old bytes copied to `*.superseded-813ad29c`). This is not
+  `prepare` and is not a git commit.
+- Lane-lock internal `manifest_ledger[].manifest_digest` rows were updated
+  with the rewritten manifests so lock and lane-lock stay aligned.
 
 ## Awaiting human confirmation
 
-- none
+- `INPUT-LOCK-APPROVAL` after Stage 1 lands on `s3`. Suggested exact reply is
+  in Approval coordinates above.
+- Stage 1 eyeball E1–E3 during `/stage-done`.
 
 ## Gotchas & landmines
 
-- Attempt 1 is rejected and terminal. Do not resume it to "repair" provenance.
-- Do not create attempt 2 unless a later positive canary acceptance authorizes
-  BCVE measured trial 1.
+- Attempt 1 is rejected and terminal. Do not resume it.
+- Do not create attempt 2.
 - Do not merge `s3` to `main`.
-- Production campaign writes always go to the primary checkout
-  `output/plan-quality/golden-backtest-v1/`.
-- Do not commit BCIN-9016 / BCIN-9122 / BCIN-8194 leftovers onto this branch.
-- New spawn writers emit `dispatch`. Readers must use `dispatchOf`.
-- The live attempt-1 migration receipt has no `trace_prefix`. Do not rewrite
-  the live receipt.
-- Future public `run`/`resume` must execute only from the sealed workspace
-  named in the Stage 2 receipt. No dirty `repoRoot`.
+- Do not run `prepare` to re-pin. `persistSame` refuses a silent overwrite.
+- Do not commit BCIN-9016 / BCIN-9122 / BCIN-8194 leftovers.
+- Public `run`/`resume` must execute only from the sealed workspace named in
+  the attempt-3 `workspace-execution-receipt.json`. No dirty `repoRoot`.
 
 ## Next command to run
 
 ```
-# Prevention plan is closed. Next authorized artifact is a NEW written
-# replacement-canary plan, not a canary run and not a PR to main.
-# Read docs/superpowers/plans/2026-08-13-qpo-causal-runtime-prevention.md
-# §Follow-on plan, then write the new plan when the operator asks.
+# After Stage 1 is committed and merged to s3, record INPUT-LOCK-APPROVAL.
+# Do not start Stage 2, do not run a canary, do not create attempt 2.
+# Suggested reply:
+# INPUT-LOCK-APPROVAL: golden-backtest-v1 qpo_commit=c7ba95e616c3045425c3b4adcbadafedf85288f7 commit=<stage-1-sha> lock=488f9638a34f3c75553ea7c91f173da3f82e40cde29256be2c4d401ecf2a6425 tree=50d8f5ef2e412f1b47ae1609a1112525c8fdccb436cc43fca765123d111b299a
 ```

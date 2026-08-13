@@ -7,6 +7,9 @@
     "unified": { "trials_required": 3, "design_evidence": "retrospective" }
   },
   "canaries": [
+    { "case_id": "BCVE-6124", "lane": "unified", "trial": 1, "attempt": 3 }
+  ],
+  "historical_canaries": [
     { "case_id": "BCVE-6124", "lane": "unified", "trial": 1, "attempt": 1 }
   ],
   "model_policy": {
