@@ -2,6 +2,7 @@ import { canonicalJson } from '../canonical-json.mjs'
 import { deepFreeze } from '../observation/schema.mjs'
 import { sha256 } from '../sha256.mjs'
 import { decideProposal } from './decision.mjs'
+import { generationKey, mergeGeneration } from './generations.mjs'
 import {
   anyMatchCorrectness, applyConfidenceTransform, cohortKey, CONFIDENCE_THRESHOLD, groupBy,
   MINIMUM_LOWER_BOUND, oneSidedPrecisionLowerBound,
@@ -37,13 +38,15 @@ const scoreRow = (row, transform) => {
   return { row, top, rawScore, proposalConfidence: applyConfidenceTransform(rawScore, transform) }
 }
 
+const correctnessOf = (scored) => anyMatchCorrectness({
+  proposedAccountId: scored.top?.accountId,
+  processedBy: scored.row.processedBy,
+  processingEvidenceStatus: scored.row.processingEvidenceStatus,
+})
+
 const acceptedSetOf = (scoredRows) => {
   const accepted = scoredRows.filter((row) => row.top && row.proposalConfidence >= CONFIDENCE_THRESHOLD)
-  const decided = accepted.map((row) => anyMatchCorrectness({
-    proposedAccountId: row.top.accountId,
-    processedBy: row.row.processedBy,
-    processingEvidenceStatus: row.row.processingEvidenceStatus,
-  })).filter((value) => value === true || value === false)
+  const decided = accepted.map(correctnessOf).filter((value) => value === true || value === false)
   const correctCount = decided.filter(Boolean).length
   const lowerBound = oneSidedPrecisionLowerBound(correctCount, decided.length)
   return {
@@ -56,27 +59,31 @@ const acceptedSetOf = (scoredRows) => {
   }
 }
 
-const toOutputRow = (scored, decision) => ({
+const toOutputRow = (scored, decision, filtered) => ({
   ...scored.row,
   rawScore: scored.rawScore,
   proposalConfidence: scored.proposalConfidence,
   decision,
   proposalCorrectness: anyMatchCorrectness({
     proposedAccountId: decision.proposedQePOC?.accountId,
-    processedBy: scored.row.processedBy,
-    processingEvidenceStatus: scored.row.processingEvidenceStatus,
+    processedBy: filtered.processedBy,
+    processingEvidenceStatus: filtered.processingEvidenceStatus,
   }),
 })
 
 const calibrateCohort = (rows, transform) => {
-  const scoredRows = rows.map((row) => scoreRow(row, transform))
-  const acceptedSet = acceptedSetOf(scoredRows)
-  const outputRows = scoredRows.map((scored) => toOutputRow(scored, decideProposal({
-    ranking: scored.row.ranking,
-    confidence: scored.proposalConfidence,
-    lowerBound: acceptedSet.lowerBound,
-    policy: defaultPolicy(scored.row),
-  })))
+  const generations = groupBy(rows, generationKey).map(mergeGeneration)
+  const acceptedSet = acceptedSetOf(generations.map((row) => scoreRow(row, transform)))
+  const outputRows = rows.map((row) => {
+    const scored = scoreRow(row, transform)
+    const filtered = mergeGeneration([row])
+    return toOutputRow(scored, decideProposal({
+      ranking: scored.row.ranking,
+      confidence: scored.proposalConfidence,
+      lowerBound: acceptedSet.lowerBound,
+      policy: defaultPolicy(scored.row),
+    }), filtered)
+  })
   const first = rows[0] ?? {}
   return {
     versionBundleId: first.versionBundleId ?? null,

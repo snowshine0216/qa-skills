@@ -1,23 +1,11 @@
 import { deepFreeze } from '../observation/schema.mjs'
+import { distinctAccounts, generationKey, mergeGeneration } from './generations.mjs'
 import { anyMatchCorrectness, cohortKey, groupBy, rate } from './precision.mjs'
 
 const TERMINAL = Object.freeze([
   'accepted', 'human_review_required', 'qe_poc_not_applicable_policy_exception',
 ])
 const APPLICABLE = Object.freeze(['accepted', 'human_review_required'])
-
-const accountIdOf = (row) => row?.accountId ?? (typeof row === 'string' ? row : null)
-const generationKey = (row) => `${row.issueKey ?? ''}\0${row.lifecycleGeneration ?? ''}\0${row.asOfCutoff ?? ''}`
-
-const withinCutoff = (processor, asOfCutoff) => {
-  const observed = processor?.firstProcessedAt ?? processor?.lastProcessedAt
-  return !observed || !asOfCutoff || Date.parse(observed) <= Date.parse(asOfCutoff)
-}
-
-const processorsOf = (row) => (row.processedBy ?? []).filter((processor) =>
-  accountIdOf(processor) && withinCutoff(processor, row.asOfCutoff))
-
-const distinctAccounts = (processors) => [...new Set(processors.map(accountIdOf).filter(Boolean))]
 
 const commandKey = (command) => command?.commandId ?? JSON.stringify(command ?? null)
 
@@ -31,23 +19,15 @@ const uniqueCommands = (commands) => {
   })
 }
 
-const mergedStatus = (accounts, rows) => {
-  if (accounts.length > 0) return 'complete'
-  if (rows.every((row) => row.processingEvidenceStatus === 'complete')) return 'complete'
-  return rows.find((row) => row.processingEvidenceStatus)?.processingEvidenceStatus ?? 'unresolved'
-}
-
-const mergeGeneration = (rows) => {
-  const accounts = distinctAccounts(rows.flatMap(processorsOf))
-  const processingEvidenceStatus = mergedStatus(accounts, rows)
+const mergeForMetrics = (rows) => {
+  const merged = mergeGeneration(rows)
+  const accounts = merged.processedBy
   return {
-    ...rows[0],
-    processedBy: accounts.map((accountId) => ({ accountId })),
-    processingEvidenceStatus,
+    ...merged,
     decision: rows.find((row) => row.decision)?.decision ?? null,
     assignmentCommands: uniqueCommands(rows.flatMap((row) => row.assignmentCommands ?? [])),
     processorKind: accounts.length ? 'processed'
-      : processingEvidenceStatus === 'complete' ? 'no_processing_observed' : 'unresolved',
+      : merged.processingEvidenceStatus === 'complete' ? 'no_processing_observed' : 'unresolved',
   }
 }
 
@@ -111,7 +91,7 @@ const accuracyOf = (generations) => {
 }
 
 const metricsForCohort = (rows, asOfCutoff) => {
-  const generations = groupBy(rows, generationKey).map(mergeGeneration)
+  const generations = groupBy(rows, generationKey).map(mergeForMetrics)
     .map((row) => ({ ...row, proposalCorrectness: correctnessOf(row) }))
   const first = rows[0] ?? {}
   return {

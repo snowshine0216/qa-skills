@@ -117,6 +117,45 @@ describe('calibrateConfidence', () => {
     expect(JSON.stringify(unknown.rows[0].ranking)).not.toMatch(/probabilit/i)
   })
 
+  it('does not inflate the accepted-set bound with duplicate comment rows', () => {
+    const unique = holdoutRows(15)
+    const duplicate = evaluationRow({
+      issueKey: unique[0].issueKey,
+      lifecycleGeneration: unique[0].lifecycleGeneration,
+      asOfCutoff: unique[0].asOfCutoff,
+      issueFingerprint: unique[0].issueFingerprint,
+      comments: [{ accountId: XUYIN, commentId: 'c-dup' }],
+      policy: unique[0].policy,
+    })
+    const cohort = first([...unique, duplicate])
+
+    expect(cohort.acceptedSet).toMatchObject({
+      size: 15, decidedCount: 15, correctCount: 15, precision: 1, passesGate: false,
+    })
+    expect(cohort.acceptedSet.lowerBound).toBeCloseTo(WILSON_15_OF_15, 12)
+    expect(cohort.rows.every((row) => row.decision.abstentionReason === 'below_threshold')).toBe(true)
+  })
+
+  it('does not treat post-cutoff-only processors as correctness-decided', () => {
+    const postCutoff = {
+      accountId: XUYIN, firstProcessedAt: '2026-08-11T00:00:00.000Z',
+    }
+    const allLate = first(holdoutRows(16, { processedBy: [postCutoff] }))
+    const mixed = first([
+      ...holdoutRows(15),
+      evaluationRow({ issueKey: 'BCDA-late', processedBy: [postCutoff] }),
+    ])
+
+    expect(allLate.acceptedSet).toMatchObject({
+      size: 16, decidedCount: 0, correctCount: 0, precision: null, lowerBound: null, passesGate: false,
+    })
+    expect(mixed.acceptedSet).toMatchObject({
+      size: 16, decidedCount: 15, correctCount: 15, precision: 1, passesGate: false,
+    })
+    expect(mixed.acceptedSet.lowerBound).toBeCloseTo(WILSON_15_OF_15, 12)
+    expect(mixed.rows.every((row) => row.decision.abstentionReason === 'below_threshold')).toBe(true)
+  })
+
   it('returns an immutable calibration snapshot', () => {
     const result = calibrate(holdoutRows(16))
 
