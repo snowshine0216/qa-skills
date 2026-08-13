@@ -1,6 +1,6 @@
 # Customer Defect Triage Structured Layout
 
-**Status:** Active. V1–v6 authority and evidence are immutable, superseded records. V4 is partial real-E2 evidence, and v5–v6 are complete but superseded evidence; none is an active capture. The v7 successor chains the sealed v6 digest and is the only active Stage 2 capture and capsule contract; it must never rewrite earlier bytes.
+**Status:** Active. V1–v6 authority and evidence are immutable, superseded records. V4 is partial real-E2 evidence, and v5–v6 are complete but superseded evidence; none is an active capture. The v7 successor remains the Stage 2 capsule and real-E2 contract (`attempts/v7`, candidate `98dcf77f`). The live Stage 2 amendment is append-only v8, chained to the immutable v7 seal; it must never rewrite earlier bytes.
 
 Read this document before adding or moving customer-defect-triage code, tests, fixtures, run state, or sealed evidence.
 
@@ -95,7 +95,7 @@ Do not flatten captures, workspaces, ledgers, and reports into the skill output 
 
 ## Sealed Stage 2 gate layout
 
-Gate evidence is immutable authority, not mutable run state. Fresh capture uses only the v7 subtree; the frozen legacy `real/` location plus `attempts/v2/` through `attempts/v6/` and their corresponding trust amendments are superseded evidence and remain readable only for chain validation. V4 is incomplete real-E2 evidence, while v5–v6 are complete but superseded; none can qualify for the v7 capsule:
+Gate evidence is immutable authority, not mutable run state. The Stage 2 capsule still binds `attempts/v7` and must not be recaptured. The live amendment is `trust-amendments/v8/`. The frozen legacy `real/` location plus `attempts/v2/` through `attempts/v6/` and their corresponding trust amendments are superseded evidence and remain readable only for chain validation. V4 is incomplete real-E2 evidence, while v5–v6 are complete but superseded; none can qualify for the v7 capsule:
 
 ```text
 /Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage/gates/stage-2/
@@ -129,7 +129,8 @@ Gate evidence is immutable authority, not mutable run state. Fresh capture uses 
 │   ├── v4/                         # sealed predecessor, partial E2 evidence
 │   ├── v5/                         # immutable superseded successor, six locked files
 │   ├── v6/                         # immutable superseded successor, six locked files
-│   └── v7/                         # active successor, six locked files
+│   ├── v7/                         # immutable Stage 2 capsule/E2 successor, six locked files
+│   └── v8/                         # live successor, six locked files; Stage 2 evidence stays attempts/v7
 ├── attempts/
 │   ├── v2/                         # immutable superseded A1–A5/E1/E2 bytes
 │   ├── v3/                         # immutable superseded A1–A5/E1 and partial E2 bytes
