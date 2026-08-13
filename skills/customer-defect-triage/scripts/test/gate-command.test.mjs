@@ -114,3 +114,30 @@ describe('requireGate', () => {
     await expect(requireGate(2, deps({ readJson: async () => document }))).rejects.toThrow('Stage 2 active gate result is invalid')
   })
 })
+
+describe('legacy gate-command Stage 5 authority', () => {
+  it('does not export Stage 5 predecessor or entry-seal producers', async () => {
+    const command = await import('../lib/gate-command.mjs')
+    expect(command.recordStage5Predecessor).toBeUndefined()
+    expect(command.sealStageEntry).toBeUndefined()
+    expect(command.validateSealedStageEntry).toBeUndefined()
+  })
+
+  it('does not consult a Stage 5 predecessor or entry seal when requiring a later gate', async () => {
+    const document = gateDocument()
+    document.stage = 5
+    document.automatedChecks = ['A1', 'A2', 'A3', 'A4'].map((id) => ({
+      id, status: 'pass', evidence: `automated/${id}.txt`,
+    }))
+    document.eyeballChecks = ['E1', 'E2'].map((id) => ({
+      id, status: 'approved', evidence: `eyeball/${id}.md`,
+    }))
+    const readText = vi.fn(async () => `commit: ${HEAD}`)
+    await expect(requireGate(5, deps({
+      readJson: vi.fn(async () => document),
+      readText,
+    }))).resolves.toMatchObject({ stage: 5, commit: HEAD })
+    expect(readText).toHaveBeenCalled()
+  })
+})
+
