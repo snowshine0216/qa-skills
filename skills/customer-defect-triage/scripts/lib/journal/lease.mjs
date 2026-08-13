@@ -1,4 +1,5 @@
 import { join } from 'node:path'
+import { claimFenceToken, fenceClaimPath } from './fence.mjs'
 import { guardedPath, readText, withFsDeps, writeAtomicJson } from './io.mjs'
 
 export const PROJECTION_LEASE_SCHEMA = 'customer-defect-triage/projection-lease/v1'
@@ -29,14 +30,27 @@ const writeLease = async (outputDir, lease, deps) => {
 
 const isLiveOwner = (lease, deps) => Boolean(lease && !lease.released && deps.isProcessAlive(lease.pid))
 
-export async function acquireProjectionLease({ outputDir, ownerId, pid, deps } = {}) {
-  const io = withFsDeps(deps)
+const takeLease = async ({ outputDir, ownerId, pid, io, requireReleased }) => {
+  await io.mkdir(outputDir, { recursive: true })
   const existing = await readProjectionLease(outputDir, io)
   if (isLiveOwner(existing, io)) throw new Error('Projection lease is held by a live owner')
-  if (existing && !existing.released) throw new Error('Projection lease requires recovery')
-  return writeLease(outputDir, buildLease({
-    ownerId, pid, fenceToken: nextToken(existing), acquiredAt: io.now(),
-  }), io)
+  if (requireReleased && existing && !existing.released) {
+    throw new Error('Projection lease requires recovery')
+  }
+  const fenceToken = nextToken(existing)
+  await claimFenceToken({ outputDir, token: fenceToken, ownerId, pid, deps: io })
+  try {
+    return await writeLease(outputDir, buildLease({
+      ownerId, pid, fenceToken, acquiredAt: io.now(),
+    }), io)
+  } catch (error) {
+    await io.unlink(guardedPath(outputDir, fenceClaimPath(outputDir, fenceToken)))
+    throw error
+  }
+}
+
+export async function acquireProjectionLease({ outputDir, ownerId, pid, deps } = {}) {
+  return takeLease({ outputDir, ownerId, pid, io: withFsDeps(deps), requireReleased: true })
 }
 
 export async function recoverProjectionLease({ outputDir, ownerId, pid, deps } = {}) {
@@ -45,10 +59,7 @@ export async function recoverProjectionLease({ outputDir, ownerId, pid, deps } =
   if (!existing || existing.released) {
     return acquireProjectionLease({ outputDir, ownerId, pid, deps: io })
   }
-  if (isLiveOwner(existing, io)) throw new Error('Projection lease is held by a live owner')
-  return writeLease(outputDir, buildLease({
-    ownerId, pid, fenceToken: nextToken(existing), acquiredAt: io.now(),
-  }), io)
+  return takeLease({ outputDir, ownerId, pid, io, requireReleased: false })
 }
 
 export async function releaseProjectionLease({ outputDir, fenceToken, deps } = {}) {

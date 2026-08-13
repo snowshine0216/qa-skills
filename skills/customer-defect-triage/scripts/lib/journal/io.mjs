@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { fsync as fsFsync } from 'node:fs'
-import { lstat, mkdir, open, readFile, rename, stat, writeFile } from 'node:fs/promises'
+import { lstat, mkdir, open, readFile, rename, stat, unlink, writeFile } from 'node:fs/promises'
 import { dirname, resolve } from 'node:path'
 import { assertNoSymlinkComponents } from '../../../../../lib/output.mjs'
 
@@ -27,6 +27,7 @@ export const withFsDeps = (deps = {}) => ({
   rename,
   stat,
   lstat,
+  unlink,
   fsync: defaultFsync,
   now: defaultNow,
   nonce: randomUUID,

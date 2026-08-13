@@ -84,4 +84,42 @@ describe('projection lease', () => {
     expect(JSON.parse(await readFile(join(outputDir, 'lease.json'), 'utf8')).fenceToken)
       .toBe(recovered.fenceToken)
   })
+
+  it('two concurrent acquires after a released lease cannot share one fence token', async () => {
+    const outputDir = await mkdtemp(join(tmpdir(), 'lease-race-'))
+    const segments = [await seedSegment(outputDir)]
+    await publishProjection({
+      outputDir, segments, reduce, sourcePolicyVersion: 'v2', versionBundleId: 'bundle-1',
+      ownerId: 'publisher-a', pid: 11, deps: fsDeps({ isProcessAlive: (pid) => pid === 11 }),
+    })
+    const released = JSON.parse(await readFile(join(outputDir, 'lease.json'), 'utf8'))
+    expect(released.released).toBe(true)
+    let seen = 0
+    let releaseGate
+    const gate = new Promise((resolve) => { releaseGate = resolve })
+    const overlapDeps = () => fsDeps({
+      readFile: async (path, encoding) => {
+        const text = await readFile(path, encoding)
+        if (String(path).endsWith('lease.json')) {
+          seen += 1
+          if (seen === 2) releaseGate()
+          await gate
+        }
+        return text
+      },
+    })
+    const settled = await Promise.allSettled([
+      acquireProjectionLease({ outputDir, ownerId: 'run-once', pid: 21, deps: overlapDeps() }),
+      acquireProjectionLease({ outputDir, ownerId: 'serve', pid: 22, deps: overlapDeps() }),
+    ])
+    const won = settled.filter((item) => item.status === 'fulfilled').map((item) => item.value)
+    expect(won).toHaveLength(1)
+    expect(settled.filter((item) => item.status === 'rejected')).toHaveLength(1)
+    expect(won[0].fenceToken).not.toBe(released.fenceToken)
+    const loser = won[0].ownerId === 'run-once' ? { ownerId: 'serve', pid: 22 } : { ownerId: 'run-once', pid: 21 }
+    await expect(publishProjection({
+      outputDir, segments, reduce, sourcePolicyVersion: 'v2', versionBundleId: 'bundle-1',
+      ...loser, deps: fsDeps(),
+    })).rejects.toThrow('Projection lease is held by a live owner')
+  })
 })
