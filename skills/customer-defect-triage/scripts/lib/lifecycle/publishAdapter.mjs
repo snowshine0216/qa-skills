@@ -1,3 +1,5 @@
+import { mkdtemp } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { publishedProjection, reduceFixtureProjection } from './fixtureReduce.mjs'
 
@@ -62,7 +64,11 @@ const publishOnce = async ({ payload, outputDir, crashCase, lease, state, mkdir,
 export const createLifecycleDeps = ({
   publishProjection, appendJournalSegment, mkdir, writeFile, now, pid = process.pid,
 }) => {
-  const state = { fixture: null, outputDir: null, segments: null }
+  const state = { fixture: null, scratch: null, segments: null }
+  const scratchRoot = async () => {
+    if (!state.scratch) state.scratch = await mkdtemp(join(tmpdir(), 'lifecycle-replay-'))
+    return state.scratch
+  }
   return {
     now: now ?? (() => '2026-08-13T10:00:00.000Z'),
     mkdir, writeFile,
@@ -73,13 +79,13 @@ export const createLifecycleDeps = ({
     acquireLease: async ({ crashCase }) => leaseFor(crashCase, pid),
     isProcessAlive: (value) => value !== 999_999 && value === pid,
     appendJournalSegment: async ({ writerId, segment, path, event }) => appendJournalSegment({
-      path: path ?? join(state.outputDir ?? journalRoot('.'), 'probe', `${segment}.jsonl`),
+      path: path ?? join(await scratchRoot(), 'probe', `${segment}.jsonl`),
       writerId, event: event ?? { kind: 'probe' },
     }),
     publishProjection: async (args) => {
-      state.outputDir = args.outputDir
-      await seedJournals({ fixture: state.fixture, outputDir: args.outputDir, state, mkdir, appendJournalSegment })
-      return publishOnce({ ...args, state, mkdir, publishProjection, pid })
+      const scratch = await scratchRoot()
+      await seedJournals({ fixture: state.fixture, outputDir: scratch, state, mkdir, appendJournalSegment })
+      return publishOnce({ ...args, outputDir: scratch, state, mkdir, publishProjection, pid })
     },
   }
 }
