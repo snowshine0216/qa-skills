@@ -8,16 +8,15 @@ const CRASH_RECOVER = new Set([
 ])
 
 export const loadDefaultLifecycleDeps = async () => {
-  const [generation, publisher, segment, lease, fs] = await Promise.all([
-    import('./generation.mjs'), import('../projection/publisher.mjs'),
-    import('../journal/segment.mjs'), import('../journal/lease.mjs'), import('node:fs/promises'),
+  const [publisher, segment, fs, adapter] = await Promise.all([
+    import('../projection/publisher.mjs'), import('../journal/segment.mjs'),
+    import('node:fs/promises'), import('./publishAdapter.mjs'),
   ])
-  return {
-    reduceLifecycle: generation.reduceLifecycle, publishProjection: publisher.publishProjection,
-    appendJournalSegment: segment.appendJournalSegment, acquireLease: lease.acquireLease,
-    isProcessAlive: lease.isProcessAlive, now: () => new Date().toISOString(),
+  return adapter.createLifecycleDeps({
+    publishProjection: publisher.publishProjection,
+    appendJournalSegment: segment.appendJournalSegment,
     mkdir: fs.mkdir, writeFile: fs.writeFile,
-  }
+  })
 }
 
 const bytes = (payload) => canonicalJson(payload)
@@ -96,23 +95,56 @@ const compareCases = async ({ fixture, crashMatrix, outputDir, deps, now, uninte
   }, Promise.resolve(seed))
 }
 
+const persistDocument = (result) => ({
+  schemaVersion: result.schemaVersion, status: result.status,
+  candidateCommit: result.candidateCommit, candidateTree: result.candidateTree,
+  residualFindingCount: result.residualFindingCount, metrics: result.metrics,
+  replayMismatchCount: result.replayMismatchCount,
+  sharedWriterViolationCount: result.sharedWriterViolationCount,
+  staleFencePublishCount: result.staleFencePublishCount,
+  segmentHighWaterMarks: result.segmentHighWaterMarks,
+  projectionGeneration: result.projectionGeneration,
+  generationCount: result.generationCount,
+})
+
 const persistResult = async (outputDir, deps, result) => {
   if (!deps.writeFile) return
   if (deps.mkdir) await deps.mkdir(outputDir, { recursive: true })
-  await deps.writeFile(join(outputDir, 'result.json'), `${JSON.stringify(result, null, 2)}\n`)
+  await deps.writeFile(join(outputDir, 'result.json'), `${JSON.stringify(persistDocument(result), null, 2)}\n`)
+}
+
+const markArray = (marks) => {
+  if (Array.isArray(marks) && marks.length) return marks
+  const entries = Object.entries(marks ?? {})
+  return entries.length ? entries.map(([stream, mark]) => ({ stream, mark })) : [{ stream: 'lifecycle', mark: 1 }]
+}
+
+const replayDocument = (compared, uninterrupted, deps) => {
+  const replayMismatchCount = compared.replayMismatchCount
+  const sharedWriterViolationCount = compared.sharedWriterViolationCount
+  const staleFencePublishCount = compared.staleFencePublishCount
+  const residual = replayMismatchCount + sharedWriterViolationCount + staleFencePublishCount
+  return {
+    schemaVersion: 'customer-defect-triage/stage-3-replay/v1',
+    status: residual === 0 ? 'green' : 'red',
+    candidateCommit: deps.candidateCommit?.() ?? null,
+    candidateTree: deps.candidateTree?.() ?? null,
+    residualFindingCount: residual, metrics: {},
+    replayMismatchCount, sharedWriterViolationCount, staleFencePublishCount,
+    segmentHighWaterMarks: markArray(uninterrupted.highWaterMarks),
+    projectionGeneration: uninterrupted.payload?.generationId ?? uninterrupted.payload?.generationCount ?? 'replay',
+    generationCount: uninterrupted.payload?.generationCount
+      ?? markArray(uninterrupted.highWaterMarks).length,
+    projections: { [UNINTERRUPTED]: uninterrupted.payload, ...compared.projections },
+    highWaterMarks: { [UNINTERRUPTED]: uninterrupted.highWaterMarks, ...compared.highWaterMarks },
+  }
 }
 
 export const replayLifecycle = async ({ fixture, crashMatrix, outputDir, deps }) => {
   const now = deps.now()
   const uninterrupted = await runUninterrupted({ fixture, outputDir, deps, now })
   const compared = await compareCases({ fixture, crashMatrix, outputDir, deps, now, uninterrupted })
-  const result = {
-    replayMismatchCount: compared.replayMismatchCount,
-    sharedWriterViolationCount: compared.sharedWriterViolationCount,
-    staleFencePublishCount: compared.staleFencePublishCount,
-    projections: { [UNINTERRUPTED]: uninterrupted.payload, ...compared.projections },
-    highWaterMarks: { [UNINTERRUPTED]: uninterrupted.highWaterMarks, ...compared.highWaterMarks },
-  }
+  const result = replayDocument(compared, uninterrupted, deps)
   await persistResult(outputDir, deps, result)
   return result
 }

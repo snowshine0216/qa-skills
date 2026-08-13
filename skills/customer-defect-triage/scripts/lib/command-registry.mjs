@@ -157,18 +157,18 @@ const handleWriteGate = async (args, runtime) => {
 const TRUST_COMMANDS = new Set(['require-gate', 'capture-stage-promotion', 'verify-stage-promotion', 'review-stage-promotion'])
 const STAGE2_COMMANDS = Object.freeze([
   'consolidate', 'evaluate-triage', 'verify-spawn-resume', 'prepare-real-observation-capture',
-  'resume-real-observation-capture', 'verify-real-spawn-resume', 'review-real-spawn-resume',
-  'render-triage-review',
+  'resume-real-observation-capture', 'verify-real-spawn-resume', 'review-real-spawn-resume', 'render-triage-review',
 ])
+const STAGE3_COMMANDS = Object.freeze(['replay-lifecycle', 'render-lifecycle-review'])
 const unprotectedHandlers = (handlers) => Object.fromEntries(Object.entries(handlers)
   .filter(([command]) => !TRUST_COMMANDS.has(command)))
-
-const stage2Handler = (command, runtime) => async (args) => {
-  const { stage2DomainHandlers } = await import('./stage2/runtime.mjs')
-  const handler = unprotectedHandlers(stage2DomainHandlers(runtime))[command]
-  if (!handler) return { exitCode: 3, stdout: '', stderr: `Stage 2 command '${command}' is not implemented\n` }
+const domainHandler = (loader, label) => (command, runtime) => async (args) => {
+  const handler = unprotectedHandlers((await loader())(runtime))[command]
+  if (!handler) return { exitCode: 3, stdout: '', stderr: `${label} command '${command}' is not implemented\n` }
   return handler(args)
 }
+const stage2Handler = domainHandler(async () => (await import('./stage2/runtime.mjs')).stage2DomainHandlers, 'Stage 2')
+const stage3Handler = domainHandler(async () => (await import('./stage3/runtime.mjs')).stage3DomainHandlers, 'Stage 3')
 
 const handlePromotion = async (handlerName, args, runtime) =>
   (await import('./stage-promotion-command.mjs'))[handlerName](args, runtime)
@@ -186,7 +186,7 @@ export const createCommandRegistry = (runtime, injectedHandlers = {}) => ({
   'verify-stage-promotion': (args) => handlePromotion('verifyPromotionCommand', args, runtime),
   'review-stage-promotion': (args) => handlePromotion('reviewPromotionCommand', args, runtime),
   ...Object.fromEntries(STAGE2_COMMANDS.map((command) => [command, stage2Handler(command, runtime)])),
-  ...unprotectedHandlers(injectedHandlers),
+  ...Object.fromEntries(STAGE3_COMMANDS.map((command) => [command, stage3Handler(command, runtime)])), ...unprotectedHandlers(injectedHandlers),
 })
 
 export const dispatchCommand = async (args, registry) => {
