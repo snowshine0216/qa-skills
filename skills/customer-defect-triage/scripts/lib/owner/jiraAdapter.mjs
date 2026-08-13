@@ -6,6 +6,7 @@ import {
 } from '../../../../../lib/jira/client.mjs'
 import { fetchCompleteIssues } from '../jira-source.mjs'
 import { requireExactSourceScope } from '../source-scope.mjs'
+import { hydrateIssuesByKeys } from './hydrateKeys.mjs'
 
 const WRITE_ERROR = 'Read-only Jira adapter refuses writes'
 
@@ -33,7 +34,10 @@ export const createReadOnlyJiraAdapter = (deps = {}) => {
     request,
     fetchCompleteIssues: async (jiraConfig, sourceConfig, options) => {
       requireExactSourceScope(sourceConfig?.projects)
-      return fetchCompleteIssues(jiraConfig, sourceConfig, options, boundReads(request))
+      const reads = boundReads(request)
+      return options?.issueKeys
+        ? hydrateIssuesByKeys(jiraConfig, options.issueKeys, reads)
+        : fetchCompleteIssues(jiraConfig, sourceConfig, options, reads)
     },
     addComment: async () => {
       throw new Error(WRITE_ERROR)

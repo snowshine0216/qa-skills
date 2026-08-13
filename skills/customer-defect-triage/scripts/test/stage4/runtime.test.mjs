@@ -77,7 +77,10 @@ describe('stage4 runtime commands', () => {
 
   it('research-owner-history --live --read-only uses the injected adapter and never writes Jira', async () => {
     const outputDir = await tempDir('live')
-    const source = await writeSourceManifest(outputDir)
+    const source = await writeSourceManifest(outputDir, {
+      candidates: [{ key: 'BCDA-10700' }, { key: 'BCFR-100' }],
+      records: [{ issueKey: 'BCDA-10700' }, { issueKey: 'BCIN-9' }],
+    })
     const adapter = {
       fetchCompleteIssues: vi.fn(async () => ({ issues: [] })),
       addComment: vi.fn(async () => {
@@ -91,6 +94,32 @@ describe('stage4 runtime commands', () => {
     expect(result.exitCode).toBe(0)
     expect(adapter.fetchCompleteIssues).toHaveBeenCalledOnce()
     expect(adapter.addComment).not.toHaveBeenCalled()
+  })
+
+  it('research-owner-history --live hydrates Stage 1 keys and does not pass the cutoff as since', async () => {
+    const outputDir = await tempDir('live-keys')
+    const keys = ['BCDA-10700', 'BCFR-201', 'BCIN-9']
+    const source = await writeSourceManifest(outputDir, {
+      generatedAt: AS_OF,
+      candidates: keys.map((key) => ({ key })),
+      records: keys.map((issueKey) => ({ issueKey })),
+    })
+    const adapter = {
+      fetchCompleteIssues: vi.fn(async (_config, _source, options) => {
+        if (options?.since === AS_OF) throw new Error('cutoff must not be used as since')
+        return { issues: [] }
+      }),
+    }
+    const result = await runCli([
+      'research-owner-history', '--live', '--read-only', ...csvProjects,
+      '--jira-as-of', AS_OF, '--source-manifest', source, '--output-dir', outputDir,
+    ], { ...runtime, createReadOnlyJiraAdapter: () => adapter, jiraConfig: {} })
+    const [, , options] = adapter.fetchCompleteIssues.mock.calls[0] ?? []
+    expect(result.exitCode).toBe(0)
+    expect(adapter.fetchCompleteIssues).toHaveBeenCalledOnce()
+    expect(options.since).toBeUndefined()
+    expect(options.issueKeys).toEqual(keys)
+    expect(options.trackedOpenKeys).toBeUndefined()
   })
 
   it('research-owner-history --live without --read-only is a usage error', async () => {
