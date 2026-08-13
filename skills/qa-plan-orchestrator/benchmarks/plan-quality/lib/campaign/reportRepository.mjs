@@ -95,9 +95,18 @@ export const discoverIssuedAttempts = async ({ outputRoot, campaign, case_id, ca
   const issuedCoordinates = files.filter(path => path.endsWith('/issued-receipts.json') && pathConfigured(root, path, scope)).map(path => ({ path, identity: identityFromPath(root, path, campaign) })).filter(row => configured(row.identity, { laneTrialCount }))
   const issued = await Promise.all(issuedCoordinates.map(row => readIssued(row.path, row.identity, outputRoot)))
   const issuedKeys = new Set(issued.map(attempt => identityKey(attempt.identity)))
-  const exactOnlyCoordinates = files.filter(path => path.endsWith('/exact.json') && pathConfigured(root, path, scope)).map(path => ({ path, identity: identityFromPath(root, path, campaign, 'exact.json') }))
-    .filter(row => configured(row.identity, { laneTrialCount }) && keys.has(identityKey(row.identity)) && !issuedKeys.has(identityKey(row.identity)))
-  const projection = exactOnlyCoordinates.length ? await readEventProjection(outputRoot) : null
+  const exactCandidates = files.filter(path => /\/exact(?:\.recovery-\d+)?\.json$/.test(path) && pathConfigured(root, path, scope)).map(path => {
+    const file = relative(root, path).split('/').at(-1)
+    return { path, identity: identityFromPath(root, path, campaign, file) }
+  }).filter(row => configured(row.identity, { laneTrialCount }) && keys.has(identityKey(row.identity)) && !issuedKeys.has(identityKey(row.identity)))
+  const projection = exactCandidates.length ? await readEventProjection(outputRoot) : null
+  const grouped = Map.groupBy(exactCandidates, row => identityKey(row.identity)); const exactOnlyCoordinates = []
+  for (const rows of grouped.values()) {
+    const state = projection?.attempts?.[projectionKey(rows[0].identity)]
+    const matches = (await Promise.all(rows.map(async row => ({ row, digest: await readFile(`${row.path}.sha256`, 'utf8').then(value => value.trim()) })))).filter(value => value.digest === state?.exact_digest)
+    if (matches.length !== 1) throw new Error('CAMPAIGN_REPORT: invalid exact-only canary receipt or event binding')
+    exactOnlyCoordinates.push(matches[0].row)
+  }
   const exactOnly = await Promise.all(exactOnlyCoordinates.map(row => readExactOnlyCanary(row.path, row.identity, projection)))
   const attempts = [...issued.map(attempt => markCanary(attempt, keys)), ...exactOnly]
   return Object.freeze(attempts.toSorted((left, right) => JSON.stringify(left.identity).localeCompare(JSON.stringify(right.identity))))

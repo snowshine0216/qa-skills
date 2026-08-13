@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import { relative, resolve } from 'node:path'
 import { validateFrozenManifest } from '../../../../scripts/lib/frozenEvidence/manifestSchema.mjs'
+import { boundTracePrefix } from './boundTracePrefix.mjs'
 
 const SHA = /^[0-9a-f]{64}$/
 const hash = bytes => createHash('sha256').update(bytes).digest('hex')
@@ -56,6 +57,10 @@ export const createExactSourceSnapshot = ({ readFile, realpath = async path => p
   }
   const json = async value => ({ ...value, json: parse(value.bytes, value.path) })
   const coordinate = async path => { const bytes = await read(path); return { path: key(path), digest: hash(bytes), bytes } }
+  const boundTrace = async ({ path, digest }) => {
+    const result = boundTracePrefix({ bytes: await read(path), digest })
+    return result ? { path: key(path), digest, bytes: result.bytes, appended: result.appended } : null
+  }
   const readJson = async path => { const value = await coordinate(path); return { ...value, json: parse(value.bytes, value.path) } }
   const noSymlink = async ({ root, path, label }) => {
     const [actualRoot, actualPath] = await Promise.all([realpath(root), realpath(path)])
@@ -153,5 +158,5 @@ export const createExactSourceSnapshot = ({ readFile, realpath = async path => p
     })))
     return Object.freeze({ lock, approved, derived: bindingManifest, receipt, materialized, audit, readCount: cache.size })
   }
-  return Object.freeze({ read, exact, json, coordinate, readJson, snapshot, hash, readCount: () => cache.size })
+  return Object.freeze({ read, exact, json, coordinate, boundTrace, readJson, snapshot, hash, readCount: () => cache.size })
 }

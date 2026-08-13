@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { access, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { access, appendFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -25,28 +25,33 @@ const writeProof = async ({ path, bytes }) => {
 const durableFixture = async ({ bindingPublished = true } = {}) => {
   const root = await mkdtemp(join(tmpdir(), 'qpo-durable-binding-')); const sourceRoot = join(root, 'sources'); await mkdir(sourceRoot); const sourceNames = ['task', 'run', 'trace', 'plan', 'input_lock', 'receipt']
   const sources = Object.fromEntries(await Promise.all(sourceNames.map(async name => {
-    const path = join(sourceRoot, name); const bytes = Buffer.from(`${name}\n`); await writeFile(path, bytes); return [name, { path, digest: sha(bytes), identity }]
+    const path = join(sourceRoot, name); const bytes = Buffer.from(name === 'trace' ? `${JSON.stringify({ schema_version: 1, kind: 'invocation', ts: '2026-08-12T00:00:00.000Z', run_id: 'qpo', stage: 'phase0', attempt: 1, entry: 'frozenEvidence/phaseAdapters.mjs', params: { frozen_evidence: { manifest_digest: 'a'.repeat(64) } }, prompt_paths: [], manifest_path: null })}\n` : `${name}\n`); await writeFile(path, bytes); return [name, { path, digest: sha(bytes), identity }]
   })))
   const manifestPath = join(sourceRoot, 'manifest'); const materializationReceiptPath = join(sourceRoot, 'materialization-receipt.json'); const materializationReceipt = { schema_version: 1, issuer: 'plan-quality-input-materializer', status: 'issued', identity, approved_lock: { path: join(root, 'inputs.lock.json'), digest: 'b'.repeat(64) }, approved_manifest: { path: join(root, 'approved.json'), digest: 'a'.repeat(64) }, derived_manifest: { path: manifestPath }, files: [{ original: { path: join(root, 'approved-source.json'), digest: 'c'.repeat(64) }, materialized: { path: join(root, 'approved-inputs/source.json'), digest: 'c'.repeat(64) } }], no_replace: true }
   await writeFile(materializationReceiptPath, canonicalJson(materializationReceipt))
   const materializationReceiptDigest = sha(await readFile(materializationReceiptPath)); const manifestBytes = Buffer.from(canonicalJson({ materialization_receipt: materializationReceiptPath, materialization_receipt_digest: materializationReceiptDigest })); await writeFile(manifestPath, manifestBytes); sources.manifest = { path: manifestPath, digest: sha(manifestBytes), identity }
   const materialization = { approved_manifest_digest: materializationReceipt.approved_manifest.digest, manifest: sources.manifest, receipt: { path: materializationReceiptPath, digest: materializationReceiptDigest, identity }, snapshot_root: join(root, 'approved-inputs') }
   const discoveryPath = join(root, 'qpo', 'discovery.json'); await (await import('node:fs/promises')).mkdir(join(root, 'qpo'), { recursive: true })
+  const workspaceExecutionPath = join(root, 'qpo', 'workspace-execution-receipt.json')
+  const workspaceExecutionReceipt = { schema_version: 1, issuer: 'plan-quality-workspace-execution', identity, qpo_commit: 'b'.repeat(40), workspace_head: 'b'.repeat(40), workspace_path: join(root, 'workspace'), tree_digest: 'd'.repeat(64), no_replace: true }
+  await writeFile(workspaceExecutionPath, canonicalJson(workspaceExecutionReceipt))
+  const workspace_execution = { path: workspaceExecutionPath, digest: sha(await readFile(workspaceExecutionPath)), identity }
   const discovery = { identity, trace: QPO_PHASE_ROWS.map(phase => ({ phase, status: 'terminal' })), hook: { phase: 'phase7', status: 'terminal' }, sources, materialization }
   const discoveryProof = await writeProof({ path: discoveryPath, bytes: Buffer.from(canonicalJson(discovery)) })
   const issuedProof = await writeProof({ path: join(root, 'qpo', 'issued-receipt.json'), bytes: Buffer.from('{"issued":true}\n') })
   const childProof = await writeProof({ path: join(root, 'archive-child.json'), bytes: Buffer.from('child') })
   const diffProof = await writeProof({ path: join(root, 'knowledge.diff'), bytes: Buffer.from('diff') })
-  const binding = { ok: true, identity, hook: discovery.hook, sources, materialization, publications: { discovery: discoveryProof, issued_receipt: issuedProof }, child_receipt_validation: { ok: true }, archives: { child_receipts: { destination: childProof.path, destination_digest: childProof.digest, receipt_path: childProof.receipt_path, identity, no_replace: true }, knowledge_diff: { destination: diffProof.path, destination_digest: diffProof.digest, receipt_path: diffProof.receipt_path, identity, no_replace: true } } }
+  const binding = { ok: true, identity, hook: discovery.hook, sources, materialization, workspace_execution, publications: { discovery: discoveryProof, issued_receipt: issuedProof }, child_receipt_validation: { ok: true }, archives: { child_receipts: { destination: childProof.path, destination_digest: childProof.digest, receipt_path: childProof.receipt_path, identity, no_replace: true }, knowledge_diff: { destination: diffProof.path, destination_digest: diffProof.digest, receipt_path: diffProof.receipt_path, identity, no_replace: true } } }
   const bindingPath = join(root, 'qpo-binding.json'); const bindingBytes = Buffer.from(canonicalJson(binding)); const bindingDigest = sha(bindingBytes)
   if (bindingPublished) await writeProof({ path: bindingPath, bytes: bindingBytes })
-  return { root, binding, bindingPath, bindingBytes, bindingDigest, sources, materialization, discoveryProof, issuedProof, childProof, diffProof, workspacePath: join(root, 'workspace') }
+  return { root, binding, bindingPath, bindingBytes, bindingDigest, sources, materialization, workspace_execution, discoveryProof, issuedProof, childProof, diffProof, workspacePath: join(root, 'workspace') }
 }
 const durableProofCases = Object.freeze([
   ['binding receipt', fixture => `${fixture.bindingPath}.receipt.json`],
   ...['task', 'run', 'trace', 'plan', 'manifest', 'input_lock', 'receipt']
     .map(name => [`captured source coordinate: ${name}`, fixture => fixture.sources[name].path]),
   ['materialization receipt coordinate', fixture => fixture.materialization.receipt.path],
+  ['workspace-execution receipt', fixture => fixture.workspace_execution.path],
   ['discovery publication receipt', fixture => fixture.discoveryProof.receipt_path],
   ['issued publication receipt', fixture => fixture.issuedProof.receipt_path],
   ['child archive destination', fixture => fixture.childProof.path],
@@ -59,7 +64,7 @@ const proofMutations = Object.freeze([
   ['missing file', path => rm(path)],
 ])
 const durableService = async ({ fixture, deriveBinding = async () => { throw new Error('must not rediscover') }, afterBindingPublished } = {}) => {
-  const verifier = createDurableBindingVerifier({ readJson: path => readFile(path, 'utf8').then(JSON.parse), hashFile: async path => sha(await readFile(path)), phaseRows: QPO_PHASE_ROWS })
+  const verifier = createDurableBindingVerifier({ readJson: path => readFile(path, 'utf8').then(JSON.parse), readFile, hashFile: async path => sha(await readFile(path)), phaseRows: QPO_PHASE_ROWS })
   const immutable = await publisher()
   let removed = 0
   const service = createProductionQpoBinding({
@@ -155,6 +160,45 @@ describe('immutable QPO binding publication', () => {
     await expect(service.prepareBinding({ identity, qpo: {} })).resolves.toMatchObject({ reused: true, binding_digest: fixture.bindingDigest })
     await expect(service.disposeBoundWorkspace({ identity, bindingDigest: fixture.bindingDigest })).resolves.toMatchObject({ disposed: true })
     expect({ derives, removed: removed() }).toEqual({ derives: 1, removed: 1 }); await rm(fixture.root, { recursive: true, force: true })
+  })
+
+  it('rejects a durable binding that omits the workspace-execution receipt', async () => {
+    const fixture = await durableFixture()
+    const { workspace_execution: _omitted, ...binding } = fixture.binding
+    await writeProof({ path: fixture.bindingPath, bytes: Buffer.from(canonicalJson(binding)) })
+    const { service } = await durableService({ fixture })
+
+    await expect(service.verifyBinding({ identity, bindingDigest: sha(await readFile(fixture.bindingPath)) })).rejects.toThrow(/binding verification/i)
+    await rm(fixture.root, { recursive: true, force: true })
+  })
+
+  it('rejects a durable binding whose workspace-execution receipt was tampered', async () => {
+    const fixture = await durableFixture()
+    const tampered = Buffer.from(canonicalJson({
+      schema_version: 1, issuer: 'foreign', identity, qpo_commit: 'b'.repeat(40),
+      workspace_head: 'b'.repeat(40), workspace_path: fixture.workspacePath, tree_digest: 'd'.repeat(64), no_replace: true,
+    }))
+    await writeFile(fixture.workspace_execution.path, tampered)
+    const binding = { ...fixture.binding, workspace_execution: { ...fixture.workspace_execution, digest: sha(tampered) } }
+    const bindingBytes = Buffer.from(canonicalJson(binding))
+    await writeProof({ path: fixture.bindingPath, bytes: bindingBytes })
+    const { service } = await durableService({ fixture })
+
+    await expect(service.verifyBinding({ identity, bindingDigest: sha(bindingBytes) })).rejects.toThrow(/binding verification/i)
+    await rm(fixture.root, { recursive: true, force: true })
+  })
+
+  it('accepts only replay-identical rows appended to a bound trace prefix', async () => {
+    const fixture = await durableFixture()
+    const original = JSON.parse((await readFile(fixture.sources.trace.path, 'utf8')).trim())
+    await appendFile(fixture.sources.trace.path, `${JSON.stringify({ ...original, ts: '2026-08-12T00:01:00.000Z' })}\n`)
+    const { service } = await durableService({ fixture })
+
+    await expect(service.verifyBinding({ identity, bindingDigest: fixture.bindingDigest })).resolves.toMatchObject({ ok: true })
+
+    await appendFile(fixture.sources.trace.path, `${JSON.stringify({ ...original, ts: '2026-08-12T00:02:00.000Z', attempt: 2 })}\n`)
+    await expect(service.verifyBinding({ identity, bindingDigest: fixture.bindingDigest })).rejects.toThrow(/binding verification/i)
+    await rm(fixture.root, { recursive: true, force: true })
   })
 
   describe.each(durableProofCases)('%s', (_proofName, proofPath) => {

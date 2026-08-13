@@ -202,16 +202,69 @@ command can pass the dirty checkout as `generatorRoot`.
 
 **Branch:** `codex/qpo-golden-v1-unified-s3-r6`
 
-**Files touched:** campaign-runtime modules listed in the approved session
-plan; new `workspaceExecutionReceipt.mjs` and its test; refresh the same
-handoff.
+**Files touched:**
 
-Implementation details remain as approved: create-only receipt before the
-first spawn, delete the injectable `orchestratorRoot`, completed-resume
-lease re-verify, land adjacent campaign hardening, do not repair attempt 1.
+- New `skills/qa-plan-orchestrator/benchmarks/plan-quality/lib/campaign/workspaceExecutionReceipt.mjs`
+- New `skills/qa-plan-orchestrator/benchmarks/plan-quality/test/campaign/workspaceExecutionReceipt.test.mjs`
+- New `skills/qa-plan-orchestrator/benchmarks/plan-quality/lib/campaign/boundTracePrefix.mjs` (already in the working tree)
+- Dirty campaign-runtime modules already on this worktree:
+  `campaignCli.mjs`, `campaignProjection.mjs`, `cliArgs.mjs`,
+  `exactAttemptReader.mjs`, `exactSourceSnapshot.mjs`,
+  `productionQpoBinding.mjs`, `productionQpoRuntime.mjs`,
+  `qpoInvocation.mjs`, `reportRepository.mjs` and their focused tests
+- This plan file
+- Refresh `docs/handoffs/2026-08-12-qpo-golden-v1-unified.md`
 
-**Verification — automated (blocking)** and **eyeball** tables remain as
-approved in the session plan.
+Implementation details:
+
+1. Keep the existing uncommitted campaign-runtime prevention. Do not
+   rewrite it from scratch. Leave BCIN leftovers unstaged.
+2. Add a create-only, no-replace workspace execution receipt **before**
+   the first `run.sh` spawn. Bind identity, `lane.qpo_commit`, workspace
+   `HEAD`, workspace path, and a tree digest. `workspace HEAD` must equal
+   `lane.qpo_commit`. Replacement or digest drift is a hard failure.
+3. Delete the injectable `orchestratorRoot` override. `executeQpo` /
+   `runQpo` / `createQpoInvocation.invoke` may only pass
+   `workspace.workspacePath` as `generatorRoot`. A mismatch is a hard
+   failure. No campaign command can pass the dirty checkout as
+   `generatorRoot`.
+4. Terminal durable binding and completed public resume must require that
+   receipt. Completed resume already acquires the attempt lease and calls
+   `verifyBinding` before `QPO_TRIAL_COMPLETE`; the verifier must fail
+   closed when the receipt is missing or drifted.
+5. Land the adjacent campaign hardening already in the working tree
+   (execution-gate assignment source, exact-reader retry vs freeze,
+   bound-trace prefix, Phase 4c projection, exact recovery discovery).
+   Do not repair, remigrate, or rewrite attempt 1.
+6. Tests first for the receipt and the deleted override. Do not grow
+   `productionQpoRuntime.mjs` (already over the guideline) — keep receipt
+   logic in the new module.
+
+**Verification — automated (blocking)**
+
+| # | Check | Command | Pass criterion |
+|---|---|---|---|
+| A1 | Public run/resume can execute QPO only from the sealed workspace | `npx vitest run skills/qa-plan-orchestrator/benchmarks/plan-quality/test/campaign/productionQpoRuntime.test.mjs skills/qa-plan-orchestrator/benchmarks/plan-quality/test/campaign/qpoInvocation.test.mjs` | Exit 0; `generatorRoot` is `workspace.workspacePath`; no `orchestratorRoot` override; dirty checkout is not accepted as `generatorRoot`. |
+| A2 | Create-only workspace execution receipt before first spawn | `npx vitest run skills/qa-plan-orchestrator/benchmarks/plan-quality/test/campaign/workspaceExecutionReceipt.test.mjs` | Exit 0; receipt binds identity, `qpo_commit`, workspace HEAD, path, and tree digest; `HEAD === lane.qpo_commit`; second write of different bytes fails; missing receipt blocks spawn. |
+| A3 | Binding and completed-resume require the receipt | `npx vitest run skills/qa-plan-orchestrator/benchmarks/plan-quality/test/campaign/productionQpoBinding.test.mjs skills/qa-plan-orchestrator/benchmarks/plan-quality/test/campaign/campaignCli.test.mjs` | Exit 0; verifier rejects a binding with no/drifted workspace-execution receipt; completed public resume acquires the lease and re-verifies before `QPO_TRIAL_COMPLETE`. |
+| A4 | Isolation | `git diff --cached --name-only \| rg -n 'BCIN-9016\\|BCIN-9122\\|BCIN-8194\\|\\.scratch\\|\\.tmp_jira'` | Exit 1 (no matches). |
+
+**Verification — eyeball (human, evidence pre-captured)**
+
+| # | What to look at | How to get there | What "good" looks like | Evidence artifact |
+|---|---|---|---|---|
+| E1 | Isolation status | `git status --short` and `git diff --cached --name-only` on `s3-r6` | Only campaign-runtime / plan / handoff files are staged; BCIN leftovers remain untracked or unstaged. | `output/stage-done/qpo-golden-v1-unified-s3-r6/isolation.md` |
+| E2 | Receipt is create-only and attempt 1 is untouched | Read the new receipt fixture next to the live attempt-1 tree | New receipt exists only in tests/runtime; live attempt-1 files were not rewritten. | `output/stage-done/qpo-golden-v1-unified-s3-r6/causal-receipt.md` |
+
+**Coverage map**
+
+| Milestone claim | Proven by |
+|---|---|
+| Public run/resume executes only from the sealed workspace | A1, E1 |
+| Create-only receipt binds commit, path, and tree digest before first spawn | A2, E2 |
+| Completed resume acquires the lease and re-verifies the binding including that receipt | A3 |
+| No campaign command can pass the dirty checkout as `generatorRoot` | A1 |
+| BCIN leftovers are not in the commit | A4, E1 |
 
 ---
 

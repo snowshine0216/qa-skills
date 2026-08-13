@@ -5,7 +5,7 @@ import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { buildQpoCommand, createQpoInvocation, frozenDesignEnvironment, qpoEnvironment, qpoExitFailure } from '../../lib/campaign/qpoInvocation.mjs'
+import { buildQpoCommand, createQpoInvocation, executeQpo, frozenDesignEnvironment, qpoEnvironment, qpoExitFailure, sealedGeneratorRoot } from '../../lib/campaign/qpoInvocation.mjs'
 import { manifestMatchesAttempt } from '../../lib/campaign/productionQpoRuntime.mjs'
 
 const identity = { campaign: 'golden-backtest-v1', case_id: 'BCVE-6124', lane: 'unified', trial: 1, attempt: 1 }
@@ -36,6 +36,21 @@ describe('QPO invocation', () => {
     expect(result.command).toBe('bash')
     expect(result.args).toEqual(['/generator/skills/qa-plan-orchestrator/scripts/run.sh', 'BCVE-6124', '--frozen-evidence-manifest', '/frozen/manifest.json', '--as-of', '2026-01-01T00:00:00.000Z', '--run-id', 'pq-golden-backtest-v1-BCVE-6124-unified-t1-a1', '--dry-run', '--resume'])
     expect(result.env.PLAN_QUALITY_ORCHESTRATOR_RECEIPT).toBe('/trial/orchestrator-receipt.json')
+  })
+
+  it('passes an explicit absolute execution-gate assignment source through the QPO CLI', () => {
+    const result = buildQpoCommand({
+      identity, generatorRoot: '/generator', manifestPath: '/frozen/manifest.json',
+      receiptPath: '/trial/orchestrator-receipt.json', asOf: '2026-01-01T00:00:00.000Z',
+      resume: true, executionGateAssignmentsPath: '/approved/gates.json',
+    })
+    expect(result.args).toContain('--execution-gate-assignments-file')
+    expect(result.args).toContain('/approved/gates.json')
+    expect(() => buildQpoCommand({
+      identity, generatorRoot: '/generator', manifestPath: '/frozen/manifest.json',
+      receiptPath: '/trial/orchestrator-receipt.json', asOf: '2026-01-01T00:00:00.000Z',
+      executionGateAssignmentsPath: 'relative.json',
+    })).toThrow(/absolute/i)
   })
 
   it('passes only the validated campaign identity needed to publish a relay manifest', () => {
@@ -188,6 +203,19 @@ describe('QPO invocation', () => {
         expect(manifestMatchesAttempt({ manifest, manifestDigest: frozen.manifest_digest, lane, identity, task: { frozen_evidence: side === 'task' ? changed : frozen }, run: { frozen_evidence: side === 'run' ? changed : frozen }, materialization })).toBe(false)
       }
     }
+  })
+
+  it('refuses to point executeQpo or invoke at a dirty checkout generator root', async () => {
+    const workspace = { workspacePath: '/sealed/workspace', knowledgePath: '/sealed/workspace/knowledge' }
+    expect(sealedGeneratorRoot({ workspace })).toBe(workspace.workspacePath)
+    expect(() => sealedGeneratorRoot({ workspace, generatorRoot: '/dirty/checkout' })).toThrow(/generatorRoot|sealed/i)
+    expect(() => sealedGeneratorRoot({ workspace, orchestratorRoot: '/dirty/checkout' })).toThrow(/orchestratorRoot|sealed/i)
+    await expect(executeQpo({
+      identity, workspace, qpoRunDir: '/trial/qpo', lane: { manifest_path: '/m', orchestrator_receipt_path: '/r', as_of: '2026-01-01T00:00:00.000Z' },
+      orchestratorRoot: '/dirty/checkout',
+    })).rejects.toThrow(/orchestratorRoot|sealed/i)
+    const service = createQpoInvocation(dependencies())
+    await expect(service.invoke({ ...args, workspace, generatorRoot: '/dirty/checkout' })).rejects.toThrow(/generatorRoot|sealed/i)
   })
 
   it('relays only a canonical same-run pending spawn manifest', async () => {

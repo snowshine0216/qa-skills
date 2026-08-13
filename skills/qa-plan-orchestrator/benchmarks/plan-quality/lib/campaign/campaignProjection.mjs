@@ -44,7 +44,10 @@ const transition = (prior, event) => {
     return { ...prior, stage: 'qpo_authorized', terminal: false, receipt_digest: event.receipt_digest, authorization_halted_event_id: event.halted_event_id, ...(event.qpo_run_id ? { qpo_run_id: event.qpo_run_id } : {}) }
   }
   if (event.type === 'qpo_bound') {
-    lifecycle(prior, event, ['qpo_running', 'qpo_authorized'], 'qpo binding requires a started same-attempt lifecycle')
+    lifecycle(prior, event, ['qpo_running', 'qpo_authorized', 'qpo_paused'], 'qpo binding requires a started same-attempt lifecycle')
+    if (prior.stage === 'qpo_paused' && (prior.pause_reason !== 'spawn_manifest' || !SHA.test(prior.receipt_digest ?? ''))) {
+      failure('qpo binding from a pause requires an authorized relay lifecycle')
+    }
     if (!SHA.test(event.binding_digest ?? '')) failure('QPO binding requires a durable binding digest')
     if (prior.receipt_digest && event.receipt_digest !== prior.receipt_digest) failure('qpo binding requires matching receipt_digest')
     if (event.receipt_digest && !SHA.test(event.receipt_digest)) failure('qpo binding requires a durable receipt digest')
@@ -75,9 +78,18 @@ const transition = (prior, event) => {
     if (event.exact_digest !== undefined) matchingDigest(event, prior, 'exact_digest')
     return { stage: 'qpo_completed', terminal: false, binding_digest: prior.binding_digest, exact_digest: prior.exact_digest, exact: 'valid' }
   }
+  if (event.type === 'evaluation_failed') {
+    if (prior?.stage !== 'evaluating' || prior.exact_digest || !String(event.reason ?? '').startsWith('EXACT_ATTEMPT:')) failure('evaluation failure must be an exact-reader failure before receipt issuance')
+    return { stage: 'qpo_completed', terminal: false, binding_digest: prior.binding_digest, evaluation_failure: event.reason }
+  }
   if (event.type === 'evaluation_terminal') {
     if (prior?.stage !== 'evaluating') failure('evaluation terminal requires active evaluation')
-    return { ...prior, stage: 'terminal', terminal: true }
+    if (!prior.exact_digest && event.terminal === 'invalid' && event.exact_digest === undefined) {
+      return { stage: 'qpo_completed', terminal: false, binding_digest: prior.binding_digest, evaluation_failure: event.reason ?? 'unbound_exact_invalid' }
+    }
+    if (event.exact_digest !== undefined && !SHA.test(event.exact_digest)) failure('evaluation terminal exact digest is invalid')
+    if (prior.exact_digest && event.exact_digest !== undefined) matchingDigest(event, prior, 'exact_digest')
+    return { ...prior, stage: 'terminal', terminal: true, ...(event.exact_digest ? { exact_digest: event.exact_digest } : {}) }
   }
   if (event.type === 'attempt_terminal') {
     lifecycle(prior, event, ['qpo_running', 'qpo_paused', 'qpo_halted', 'qpo_bound', 'qpo_completed'], 'attempt terminal requires a started same-attempt lifecycle')

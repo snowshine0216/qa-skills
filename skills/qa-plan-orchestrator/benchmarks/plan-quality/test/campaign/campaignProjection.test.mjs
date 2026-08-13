@@ -20,6 +20,24 @@ describe('projectCampaignEvents', () => {
     expect(() => projectCampaignEvents([{ event_id: 'evaluation', type: 'evaluation_started', identity }])).toThrow(/qpo.*completed|binding/i)
   })
 
+  it('keeps exact-reader failures retryable, including the legacy terminal event spelling', () => {
+    const prefix = [
+      { event_id: 'start', type: 'attempt_started', identity },
+      { event_id: 'bound', type: 'qpo_bound', identity, binding_digest: 'a'.repeat(64) },
+      { event_id: 'qpo', type: 'qpo_completed', identity, binding_digest: 'a'.repeat(64) },
+      { event_id: 'evaluation', type: 'evaluation_started', identity },
+    ]
+    for (const failureEvent of [
+      { event_id: 'legacy-failure', type: 'evaluation_terminal', identity, terminal: 'invalid', reason: 'EXACT_ATTEMPT: legacy projection mismatch' },
+      { event_id: 'legacy-invalid', type: 'evaluation_terminal', identity, terminal: 'invalid' },
+      { event_id: 'failure', type: 'evaluation_failed', identity, reason: 'EXACT_ATTEMPT: source mismatch' },
+    ]) {
+      expect(projectCampaignEvents([...prefix, failureEvent]).attempts['BCVE-6124/unified/1/1']).toMatchObject({ stage: 'qpo_completed', terminal: false, binding_digest: 'a'.repeat(64) })
+    }
+    const boundInvalid = { event_id: 'invalid', type: 'evaluation_terminal', identity, terminal: 'invalid', exact_digest: 'b'.repeat(64) }
+    expect(projectCampaignEvents([...prefix, boundInvalid]).attempts['BCVE-6124/unified/1/1']).toMatchObject({ stage: 'terminal', terminal: true, exact_digest: 'b'.repeat(64) })
+  })
+
   it('rejects restarting an existing completed QPO attempt', () => {
     const started = { event_id: 'start', type: 'attempt_started', identity }
     const bound = { event_id: 'bound', type: 'qpo_bound', identity, binding_digest: 'a'.repeat(64) }
@@ -87,6 +105,22 @@ describe('projectCampaignEvents', () => {
       lastEventId: 'spawn',
       receipt_digest: 'b'.repeat(64),
       authorization_halted_event_id: 'halt',
+    })
+  })
+
+  it('binds directly after an authorized relay pause completes', () => {
+    const receipt = 'b'.repeat(64)
+    const binding = 'a'.repeat(64)
+    const events = [
+      { event_id: 'start', type: 'attempt_started', identity },
+      { event_id: 'halt', type: 'qpo_paused', identity, reason: 'operator-input-required' },
+      { event_id: 'authorize', type: 'qpo_resume_authorized', identity, receipt_digest: receipt, halted_event_id: 'halt' },
+      { event_id: 'spawn', type: 'qpo_paused', identity, reason: 'spawn_manifest' },
+      { event_id: 'bound', type: 'qpo_bound', identity, binding_digest: binding, receipt_digest: receipt },
+    ]
+
+    expect(projectCampaignEvents(events).attempts['BCVE-6124/unified/1/1']).toMatchObject({
+      stage: 'qpo_bound', binding_digest: binding, receipt_digest: receipt,
     })
   })
 

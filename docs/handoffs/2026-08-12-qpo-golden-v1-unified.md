@@ -15,37 +15,39 @@ the minimum changes needed for ticket-agnostic configured capture.
   `docs/superpowers/plans/2026-08-12-qpo-forward-only-review-convergence.md`
 - Current prevention plan:
   `docs/superpowers/plans/2026-08-13-qpo-causal-runtime-prevention.md`
-- Just closed: **Prevention Stage 1 — Digest-bound review-loop prevention**
-  (PR [#706](https://github.com/xuyin_mstr/qa-skills/pull/706), squashed into
-  `codex/qpo-golden-v1-unified-s3` as `6afa5b3e`)
+- Last merged stage: **Prevention Stage 1 — Digest-bound review-loop
+  prevention** (PR [#706](https://github.com/xuyin_mstr/qa-skills/pull/706),
+  squashed into `codex/qpo-golden-v1-unified-s3` as `6afa5b3e`; handoff
+  commit `50d2baef`)
 - Closed as rejected: **Remediation Stage 4 — Resume the existing canary
   and prove refinement**
   - Decision recorded 2026-08-13:
     `CANARY-ACCEPTANCE: REJECT — missing causal runtime receipt`
-- Next: **Prevention Stage 2 — Sealed workspace, causal receipt,
-  completed-resume re-verify**
+- Implemented, not closed: **Prevention Stage 2 — Sealed workspace, causal
+  receipt, completed-resume re-verify** on
+  `codex/qpo-golden-v1-unified-s3-r6`. Close with `/stage-done` after the
+  stage PR exists and eyeballs E1/E2 are confirmed. Do not merge that PR
+  to `main`.
   - Milestone: "Public `run`/`resume` can execute QPO only from the locked
     sealed generator workspace; a create-only receipt binds that workspace’s
     commit and tree digest before the first `run.sh` spawn; completed public
     resume acquires the attempt lease and re-verifies the durable binding
     (including that receipt) before `QPO_TRIAL_COMPLETE`; and no campaign
     command can pass the dirty checkout as `generatorRoot`."
-- Remaining after that: a later written replacement-canary plan (not
-  authorized by the prevention plan). Parent-plan **Stage 4 — Nine measured
-  trials and final report** remains unauthorized.
+- Remaining after that close: a later written replacement-canary plan (not
+  authorized). Parent-plan **Stage 4 — Nine measured trials and final
+  report** remains unauthorized.
 - Integration branch: `codex/qpo-golden-v1-unified-s3` (worktree kept at
   `/Users/xuyin/.codex/worktrees/cb9c/qa-skills`)
 
 ## Branch + PR
 
-- Active branch: `codex/qpo-golden-v1-unified-s3` at `6afa5b3e`
-  (`fix(qpo): require digest-bound post-backedge review migration (#706)`).
-  Tracks `origin/codex/qpo-golden-v1-unified-s3`.
-- Stage sub-branch `codex/qpo-golden-v1-unified-s3-r5` was deleted after
-  the squash merge. Next stage branch is
-  `codex/qpo-golden-v1-unified-s3-r6` (not created yet).
-- Open PR to `main`: **none**. Do not create one. Do not retarget anything
-  to `main`.
+- Active branch: `codex/qpo-golden-v1-unified-s3-r6` (created from `s3`
+  `50d2baef`). Stage 2 implementation is on this branch.
+- Integration `origin/codex/qpo-golden-v1-unified-s3` is `50d2baef`.
+- Open PR to `s3`: **[#708](https://github.com/xuyin_mstr/qa-skills/pull/708)**
+  (`s3-r6` → `s3`). Do not retarget to `main`.
+- Open PR to `main`: **none**. Do not create one.
 - Closed integration PRs (targeted `s3`, not `main`): #700, #701, #702,
   #703, #704, #706.
 
@@ -67,40 +69,28 @@ the minimum changes needed for ticket-agnostic configured capture.
 This worktree still contains leftover BCIN-9016 / BCIN-9122 artifacts
 (untracked knowledge, design/parity maps, tmp Jira dumps) and a modified
 BCIN-8194 knowledge article. Those are **not** this workstream and must not
-be committed. Uncommitted campaign-runtime files belong to Stage 2 and
-should move onto `s3-r6` after that branch is created.
+be committed.
 
 ## Done (with evidence)
 
 - [x] Parent Stages 1–2 and remediation Stages 1–3 merged into `s3` —
   PRs #700–#704.
-- [x] Operator recorded
-  `CANARY-ACCEPTANCE: REJECT — missing causal runtime receipt` on 2026-08-13.
-- [x] Prevention plan approved:
-  `docs/superpowers/plans/2026-08-13-qpo-causal-runtime-prevention.md`
-- [x] Prevention Stage 1 automated A1–A4 re-run on 2026-08-13 during
-  `/stage-done`:
-  - A1: `23 passed` (legacyBackedgeMigration / legacyBoundaryReplayPolicy /
-    canaryReviewVerifier)
-  - A2: `60 passed` (legacyPhase5bDispatch / maxAttemptsGuardrail /
-    runPhase / draftDiscovery.reconciledRound)
-  - A3: `14 passed` (wikiInjectionHook / refine.wikiInjection)
-  - A4: `rg` exit 1 on cached names and on `s3...HEAD` (no BCIN / scratch /
-    tmp Jira paths)
-- [x] Prevention Stage 1 eyeball E1/E2 recaptured and confirmed:
-  - E1 isolation: `output/stage-done/qpo-golden-v1-unified-s3-r5/isolation.md`
-  - E2 retained receipt still rejected:
-    `output/stage-done/qpo-golden-v1-unified-s3-r5/retained-receipt.md`
-    Live attempt-1 receipt mtime 2026-08-12 19:52, no `trace_prefix`.
-- [x] #706 squash-merged into `s3` as `6afa5b3e`. Worktree kept. `s3-r5`
-  deleted. Nothing targeted or merged to `main`.
+- [x] Prevention Stage 1 merged as #706 / `6afa5b3e`.
+- [x] Prevention Stage 2 implemented on `s3-r6`:
+  - `orchestratorRoot` override deleted; `sealedGeneratorRoot` hard-fails
+    a dirty checkout or any injectable override
+  - create-only receipt at
+    `qpo/workspace-execution-receipt.json` before first `run.sh` spawn
+  - durable binding requires `workspace_execution` coordinate
+  - completed public resume still acquires the lease and calls
+    `verifyBinding` before `QPO_TRIAL_COMPLETE`
+- [x] Independent verification this session: 10 files, **240 passed**
+  (A1–A3 suites plus `campaignProductionSafety.test.mjs` 18/18).
 
 ## Remaining (ordered)
 
-1. Prevention Stage 2 on `s3-r6`: sealed workspace, create-only causal
-   receipt, completed-resume lease re-verify. Create the branch from
-   current `s3` (`6afa5b3e`) and move the dirty campaign-runtime files
-   onto it. Leave BCIN leftovers unstaged.
+1. Close Stage 2 with `/stage-done` so #708 merges into `s3` after
+   eyeball E1/E2. Do not retarget or merge #708 to `main`.
 2. Do not resume attempt 1, create attempt 2, start semantic evaluation,
    or start any measured trial.
 3. A replacement canary needs a later written plan. Recommended later
@@ -122,13 +112,15 @@ should move onto `s3-r6` after that branch is created.
 - The retained post-backedge migration receipt lacks the later-required
   digest-bound accepted-boundary trace prefix.
 - `VERSION` / `CHANGELOG.md` were not bumped on integration-stage PRs.
-- The 2026-08-13 rebase replayed the integration history onto PR #705.
-  `origin/s3` was force-updated `6786cba3` → `15c42315` so #706 had a clean
-  rebased base; #706 then landed as `6afa5b3e`.
+- Stage 2 tree digest hashes workspace file bytes (`.git` excluded) rather
+  than `HEAD^{tree}`, and inspect ignores untracked files so the knowledge
+  mount stays legal. A8 recovery fixtures use `git clone --shared` plus
+  sparse-checkout instead of `git worktree add` on the live repo.
 
 ## Awaiting human confirmation
 
-- none
+- Stage 2 eyeball E1 (isolation) and E2 (create-only receipt; attempt 1
+  untouched) are not yet captured for `/stage-done`.
 
 ## Gotchas & landmines
 
@@ -140,13 +132,14 @@ should move onto `s3-r6` after that branch is created.
   `output/plan-quality/golden-backtest-v1/`.
 - Do not commit BCIN-9016 / BCIN-9122 / BCIN-8194 leftovers onto this branch.
 - New spawn writers emit `dispatch`. Readers must use `dispatchOf`.
-- Campaign-runtime prevention files are still dirty on this worktree. They
-  belong to Stage 2. Create `s3-r6` before staging them.
-- The live attempt-1 migration receipt has no `trace_prefix`. Stage 1 made
-  that a hard reject; do not rewrite the live receipt.
+- The live attempt-1 migration receipt has no `trace_prefix`. Do not rewrite
+  the live receipt.
+- A8 production-safety workspaces must be git checkouts at `lane.qpo_commit`.
+  Do not register them as worktrees on the live repo.
 
 ## Next command to run
 
 ```
-git checkout -b codex/qpo-golden-v1-unified-s3-r6
+# After reading E1/E2 (isolation + create-only receipt / attempt 1 untouched):
+# /stage-done
 ```

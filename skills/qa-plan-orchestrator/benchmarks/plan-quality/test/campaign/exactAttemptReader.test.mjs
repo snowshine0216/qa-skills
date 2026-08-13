@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createHash } from 'node:crypto'
-import { mkdtemp, readFile, realpath, symlink, unlink, writeFile } from 'node:fs/promises'
+import { appendFile, mkdir, mkdtemp, readFile, realpath, symlink, unlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -9,7 +9,7 @@ import { NODE_TIMEOUT_MS } from '../../../../../../test-support/childTimeouts.mj
 import { deriveExactScenarioEvidence } from '../../lib/campaign/exactScenarioEvidence.mjs'
 import { createExactSourceSnapshot } from '../../lib/campaign/exactSourceSnapshot.mjs'
 import { jsonArrayObjectCoordinates } from '../../lib/campaign/exactSourceSnapshot.mjs'
-import { issueExactAttempt, readExactAttempt } from '../../lib/campaign/exactAttemptReader.mjs'
+import { coordinateInventory, githubLedgerFromCapture, issueExactAttempt, readExactAttempt } from '../../lib/campaign/exactAttemptReader.mjs'
 
 const digest = 'a'.repeat(64)
 const coordinate = path => ({ path, digest })
@@ -111,6 +111,23 @@ const input = () => ({
 })
 
 describe('exact attempt scenario evidence', () => {
+  it('projects a terminal frozen Jira capture envelope into the exact inventory schema', () => {
+    const value = { provider: { truncated: false, pagination: { complete: true }, issues: [{ key: 'BCVE-6124', fields: { created: '2026-01-01T00:00:00Z', issuetype: { name: 'Feature' } } }], source_partition: { status: 'ok', unresolved_keys: [], rows: [{ key: 'BCVE-6124', created: '2026-01-01T00:00:00Z', type: 'Feature', excluded: false }] } } }
+    const result = coordinateInventory({ bytes: Buffer.from(JSON.stringify(value)), coordinate: { path: '/jira_catalog.json', digest } })
+
+    expect(result).toMatchObject({ terminal: true, members: [{ key: 'BCVE-6124', created: '2026-01-01T00:00:00Z', type: 'Feature', coordinate: { path: '/jira_catalog.json', digest, ordinal: 1 } }], rows: [{ key: 'BCVE-6124', excluded: false }] })
+  })
+
+  it('projects a complete frozen GitHub capture envelope into one terminal row per eligible key', () => {
+    const value = { provider: { eligible_issue_keys: ['BCVE-6124', 'BCVE-6125'], search_ledger: [{ key: 'BCVE-6124', status: 'zero_matches', fetch: { status: 'complete' } }, { key: 'BCVE-6125', status: 'matched', fetch: { status: 'complete' } }] } }
+
+    expect(githubLedgerFromCapture(value)).toEqual({
+      search_ledger: [{ key: 'BCVE-6124', status: 'complete', terminal: true }, { key: 'BCVE-6125', status: 'complete', terminal: true }],
+      included_ledger: [{ key: 'BCVE-6125', disposition: 'included', fetch_status: 'complete', terminal: true }],
+      excluded_ledger: [{ key: 'BCVE-6124', disposition: 'open_non_citable', terminal: true }],
+    })
+  })
+
   it('recomputes cutoff eligibility and independently compares the GitHub search ledger', () => {
     const result = deriveExactScenarioEvidence(input())
     expect(result.searchCoverage).toMatchObject({ expected_keys: ['BCVE-6124', 'BCVE-7001'], searched_keys: ['BCVE-6124', 'BCVE-7001'], complete: true })
@@ -215,6 +232,44 @@ describe('exact source snapshot', () => {
 })
 
 describe('real materialized exact attempts', () => {
+  it('publishes a forward-only recovery receipt when an unbound invalid exact receipt already exists', async () => {
+    const attempt = await buildExactAttempt(); const path = join(attempt.root, 'evaluations/BCVE-6124/unified/trial-1/attempt-1/exact.json'); await mkdir(join(path, '..'), { recursive: true })
+    const invalid = Buffer.from(JSON.stringify({ status: 'invalid', identity, checks: [], rows: [] })); await writeFile(path, invalid); await writeFile(`${path}.sha256`, `${sha(invalid)}\n`)
+
+    const recovered = await issueExactAttempt({ outputRoot: attempt.root, repoRoot, config: attempt.config, identity, opened: {} })
+    expect(recovered).toMatchObject({ status: 'valid', issued_receipt: { issued: true } })
+    expect(recovered.issued_receipt.path).toMatch(/exact\.recovery-1\.json$/)
+    await expect(json(path)).resolves.toMatchObject({ status: 'invalid' })
+    await expect(issueExactAttempt({ outputRoot: attempt.root, repoRoot, config: attempt.config, identity, opened: { exact_digest: recovered.issued_receipt.digest } })).resolves.toMatchObject({ status: 'valid', issued_receipt: { digest: recovered.issued_receipt.digest } })
+  }, 65_000)
+
+  it('accepts legacy task/run identity projected by their bound coordinates', async () => {
+    const attempt = await buildExactAttempt(); const binding = await json(attempt.bindingPath)
+    const discoveryPath = join(attemptPath(attempt.root), 'qpo/discovery.json'); const discovery = await json(discoveryPath)
+    for (const name of ['task', 'run']) {
+      const record = await json(binding.sources[name].path)
+      delete record.identity; record.run_key = 'legacy-run-key'; record.frozen_evidence.runtime_digest = 'f'.repeat(64)
+      if (name === 'task') record.feature_id = identity.case_id
+      await writeJson(binding.sources[name].path, record)
+      binding.sources[name].digest = sha(await readFile(binding.sources[name].path)); discovery.sources[name].digest = binding.sources[name].digest
+    }
+    await writeJson(attempt.bindingPath, binding); await writeJson(discoveryPath, discovery)
+
+    await expect(readExactAttempt({ outputRoot: attempt.root, repoRoot, config: attempt.config, identity })).resolves.toMatchObject({ status: 'valid' })
+  }, 65_000)
+
+  it('reads an immutable bound prefix when resume appends a replay-identical trace row', async () => {
+    const attempt = await buildExactAttempt(); const binding = await json(attempt.bindingPath); const tracePath = binding.sources.trace.path
+    const replay = { schema_version: 1, kind: 'invocation', ts: '2026-08-12T00:00:00.000Z', run_id: 'qpo', stage: 'phase0', attempt: 1, entry: 'frozenEvidence/phaseAdapters.mjs', params: { frozen_evidence: { manifest_digest: 'a'.repeat(64) } }, prompt_paths: [], manifest_path: null }
+    await writeFile(tracePath, `${JSON.stringify(replay)}\n`)
+    binding.sources.trace.digest = sha(await readFile(tracePath)); await writeJson(attempt.bindingPath, binding)
+    const discoveryPath = join(attemptPath(attempt.root), 'qpo/discovery.json'); const discovery = await json(discoveryPath)
+    discovery.sources.trace.digest = binding.sources.trace.digest; await writeJson(discoveryPath, discovery)
+    await appendFile(tracePath, `${JSON.stringify({ ...replay, ts: '2026-08-12T23:59:59.000Z' })}\n`)
+
+    await expect(readExactAttempt({ outputRoot: attempt.root, repoRoot, config: attempt.config, identity })).resolves.toMatchObject({ status: 'valid' })
+  }, 65_000)
+
   it('reads every Task-4-bound proof exactly once and derives from the materialized Jira and GitHub bytes', async () => {
     const attempt = await buildExactAttempt(); const calls = new Map()
     const fs = { readFile: async path => { calls.set(path, (calls.get(path) ?? 0) + 1); return readFile(path) }, realpath }

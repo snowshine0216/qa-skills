@@ -25,7 +25,8 @@ const acquireLease = async (leaseFor, identity) => {
 
 const resumeState = async (eventStore, identity) => {
   const attempt = (await eventStore.replay()).attempts?.[attemptKey(identity)]
-  if (!['qpo_running', 'qpo_paused', 'qpo_halted', 'qpo_authorized', 'qpo_bound'].includes(attempt?.stage)) failure('resume requires a persisted nonterminal same-attempt QPO running, pause, halt, authorized, or bound state')
+  if (!['qpo_running', 'qpo_paused', 'qpo_halted', 'qpo_authorized', 'qpo_bound', 'qpo_completed'].includes(attempt?.stage)) failure('resume requires a persisted same-attempt QPO running, pause, halt, authorized, bound, or completed state')
+  if (attempt.stage === 'qpo_completed' && !SHA.test(attempt.binding_digest ?? '')) failure('completed resume requires the durable same-attempt QPO binding')
   return immutable(attempt)
 }
 
@@ -68,11 +69,19 @@ const completeBoundAttempt = async ({ identity, bindingDigest: digest, receiptDi
   return immutable({ ok: true, identity, binding_digest: digest })
 }
 
-const executeTrialWork = async ({ command, identity, services, eventStore, eventId, receiptDigest, parentReceiptPath }) => {
+const reverifyCompletedAttempt = async ({ identity, digest, services }) => {
+  const verified = await requireBoundary(services.verifyBinding, 'verifyBinding')({
+    identity, bindingDigest: digest,
+  })
+  if (verified?.ok !== true) failure('trusted QPO binding rejected this completed attempt')
+  return immutable({ ok: true, binding_digest: digest })
+}
+
+const executeTrialWork = async ({ command, identity, services, eventStore, eventId, receiptDigest, parentReceiptPath, executionGateAssignmentsPath }) => {
   const resume = command === 'resume'
   const qpo = resume
-    ? await requireBoundary(services.resumeQpo, 'resumeQpo')({ identity, resumeIdentity: identity, parentReceiptPath })
-    : await requireBoundary(services.runQpo, 'runQpo')({ identity, parentReceiptPath })
+    ? await requireBoundary(services.resumeQpo, 'resumeQpo')({ identity, resumeIdentity: identity, parentReceiptPath, executionGateAssignmentsPath })
+    : await requireBoundary(services.runQpo, 'runQpo')({ identity, parentReceiptPath, executionGateAssignmentsPath })
   const state = qpoState(qpo)
   if (state !== 'completed') {
     await eventStore.append(event(eventId, `qpo_${state}`, identity, { reason: qpo.reason ?? 'QPO nonterminal boundary', ...(qpo.claim_digest ? { claim_digest: qpo.claim_digest } : {}), ...(qpo.qpo_run_id ?? qpo.qpo_run_dir ? { qpo_run_id: qpo.qpo_run_id ?? qpo.qpo_run_dir } : {}) }))
@@ -87,7 +96,7 @@ const executeTrialWork = async ({ command, identity, services, eventStore, event
   return { state: 'completed', qpo: immutable(issued), binding: immutable(binding) }
 }
 
-const executeTrial = async ({ command, identity, services, eventStore, leaseFor, eventId, mode, operatorDecisionReceipt, parentReceiptPath }) => {
+const executeTrial = async ({ command, identity, services, eventStore, leaseFor, eventId, mode, operatorDecisionReceipt, parentReceiptPath, executionGateAssignmentsPath }) => {
   const resume = command === 'resume'
   const persisted = resume ? await resumeState(eventStore, identity) : null
   const lease = await acquireLease(leaseFor, identity)
@@ -96,6 +105,12 @@ const executeTrial = async ({ command, identity, services, eventStore, leaseFor,
   let workError
   let qpoRunId = persisted?.qpo_run_id ?? null
   try {
+    if (persisted?.stage === 'qpo_completed') return {
+      state: 'completed', qpo: {},
+      binding: await reverifyCompletedAttempt({
+        identity, digest: persisted.binding_digest, services,
+      }),
+    }
     if (persisted?.stage === 'qpo_bound') return await completeBoundAttempt({ identity, bindingDigest: persisted.binding_digest, receiptDigest: persisted.receipt_digest, services, eventStore, eventId }).then(binding => ({ state: 'completed', qpo: {}, binding }))
     const recovered = resume && !qpoRunId && ['qpo_paused', 'qpo_halted'].includes(persisted?.stage)
       ? await resolveQpoRunId({ identity, services, mode })
@@ -112,7 +127,7 @@ const executeTrial = async ({ command, identity, services, eventStore, leaseFor,
       await eventStore.append(event(eventId, 'attempt_started', identity)); started = true
     }
     enteredQpo = true
-    return await executeTrialWork({ command, identity, services, eventStore, eventId, receiptDigest: authorization?.receipt_digest ?? persisted?.receipt_digest, parentReceiptPath })
+    return await executeTrialWork({ command, identity, services, eventStore, eventId, receiptDigest: authorization?.receipt_digest ?? persisted?.receipt_digest, parentReceiptPath, executionGateAssignmentsPath })
   } catch (error) {
     workError = error
     if (started && enteredQpo && !(await eventStore.replay()).attempts?.[attemptKey(identity)]?.stage?.includes('bound')) {
@@ -143,7 +158,8 @@ const executeEvaluation = async ({ identity, exactOnly, services, eventStore, le
     await eventStore.append(event(eventId, 'evaluation_started', identity)); started = true
     const exact = await requireBoundary(services.exactEvaluate, 'exactEvaluate')({ identity, opened })
     if (exact?.status !== 'valid') {
-      await eventStore.append(event(eventId, 'evaluation_terminal', identity, { terminal: 'invalid' }))
+      if (!SHA.test(exact?.issued_receipt?.digest ?? '')) failure('invalid exact completion requires an issued exact receipt')
+      await eventStore.append(event(eventId, 'evaluation_terminal', identity, { terminal: 'invalid', exact_digest: exact.issued_receipt.digest }))
       return { terminal: 'invalid', exact: immutable(exact ?? {}), exactInvalid: true }
     }
     if (exactOnly) {
@@ -163,7 +179,14 @@ const executeEvaluation = async ({ identity, exactOnly, services, eventStore, le
     await eventStore.append(event(eventId, 'evaluation_terminal', identity, { terminal }))
     return { terminal, exact: immutable(exact), semantic: immutable(semantic ?? {}), reconciliation: immutable(reconciliation ?? {}) }
   } catch (error) {
-    if (started) await eventStore.append(event(eventId, 'evaluation_terminal', identity, { terminal: 'invalid', reason: error.message }))
+    if (started) {
+      const retryableExactReaderFailure = String(error?.message ?? '').startsWith('EXACT_ATTEMPT:') && !opened.exact_digest
+      await eventStore.append(event(eventId, retryableExactReaderFailure ? 'evaluation_failed' : 'evaluation_terminal', identity, {
+        ...(retryableExactReaderFailure ? {} : { terminal: 'invalid' }),
+        ...(retryableExactReaderFailure || !opened.exact_digest ? {} : { exact_digest: opened.exact_digest }),
+        reason: error.message,
+      }))
+    }
     throw error
   } finally { await lease.release() }
 }
@@ -203,7 +226,7 @@ export const createCampaignCli = ({ readConfig, parseArgs, mode, services = {}, 
         if (evaluation.terminal === 'paused') return status('EVALUATION_PAUSED', 'EVALUATION_PAUSED', evaluation)
         return status('EVALUATION_COMPLETE', 'EVALUATION_COMPLETE', evaluation)
       }
-      const trial = await executeTrial({ command: parsed.command, identity, services, eventStore, leaseFor, eventId, mode, operatorDecisionReceipt: parsed.operatorDecisionReceipt, parentReceiptPath: parsed.parentReceiptPath })
+      const trial = await executeTrial({ command: parsed.command, identity, services, eventStore, leaseFor, eventId, mode, operatorDecisionReceipt: parsed.operatorDecisionReceipt, parentReceiptPath: parsed.parentReceiptPath, executionGateAssignmentsPath: parsed.executionGateAssignmentsPath })
       return trial.state === 'completed'
         ? status('QPO_TRIAL_COMPLETE', 'QPO_TRIAL_COMPLETE', trial)
         : status(`QPO_${trial.state.toUpperCase()}`, `QPO_${trial.state.toUpperCase()}`, { ...trial, relay_claims: trial.qpo?.relay_claims ?? [] })

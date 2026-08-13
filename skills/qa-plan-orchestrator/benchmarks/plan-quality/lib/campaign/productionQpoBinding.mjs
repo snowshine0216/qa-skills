@@ -1,12 +1,16 @@
+import { boundTracePrefix } from './boundTracePrefix.mjs'
+import { validateWorkspaceExecutionReceipt } from './workspaceExecutionReceipt.mjs'
+
 const SHA = /^[0-9a-f]{64}$/
 const failure = message => { throw new Error(`PRODUCTION_QPO_BINDING: ${message}`) }
 const same = (left, right) => ['campaign', 'case_id', 'lane', 'trial', 'attempt'].every(key => left?.[key] === right?.[key])
 const digestFor = record => record?.binding_digest ?? record?.digest
 const digest = value => typeof value === 'string' && SHA.test(value)
 
-export const createDurableBindingVerifier = ({ readJson, hashFile, phaseRows }) => {
-  if (![readJson, hashFile].every(fn => typeof fn === 'function') || !Array.isArray(phaseRows)) failure('JSON, digest, and phase proof boundaries are required')
+export const createDurableBindingVerifier = ({ readJson, readFile, hashFile, phaseRows }) => {
+  if (![readJson, readFile, hashFile].every(fn => typeof fn === 'function') || !Array.isArray(phaseRows)) failure('JSON, bytes, digest, and phase proof boundaries are required')
   const coordinate = async (value, identity) => Boolean(value?.path && value?.digest && same(value.identity, identity) && await hashFile(value.path) === value.digest)
+  const traceCoordinate = async (value, identity) => Boolean(value?.path && value?.digest && same(value.identity, identity) && boundTracePrefix({ bytes: await readFile(value.path), digest: value.digest }))
   const receipt = async ({ destination, digest, receiptPath, identity }) => {
     const value = await readJson(receiptPath)
     return value?.destination === destination && value.destination_digest === digest && value.no_replace === true && same(value.identity, identity) && await hashFile(destination) === digest
@@ -26,7 +30,7 @@ export const createDurableBindingVerifier = ({ readJson, hashFile, phaseRows }) 
     try {
       const binding = await readJson(path); const sourceNames = ['task', 'run', 'trace', 'plan', 'manifest', 'input_lock', 'receipt']; const publicationNames = ['discovery', 'issued_receipt']
       const bindingReceiptOk = await receipt({ destination: path, digest: bindingDigest, receiptPath: `${path}.receipt.json`, identity })
-      const sourcesOk = sourceNames.length === Object.keys(binding.sources ?? {}).length && (await Promise.all(sourceNames.map(name => coordinate(binding.sources?.[name], identity)))).every(Boolean)
+      const sourcesOk = sourceNames.length === Object.keys(binding.sources ?? {}).length && (await Promise.all(sourceNames.map(name => name === 'trace' ? traceCoordinate(binding.sources?.[name], identity) : coordinate(binding.sources?.[name], identity)))).every(Boolean)
       const publicationsOk = publicationNames.length === Object.keys(binding.publications ?? {}).length && (await Promise.all(publicationNames.map(name => receipt({ destination: binding.publications?.[name]?.path, digest: binding.publications?.[name]?.digest, receiptPath: binding.publications?.[name]?.receipt_path, identity })))).every(Boolean)
       const archives = Object.values(binding.archives ?? {})
       const archivesOk = archives.length === 2 && (await Promise.all(archives.map(value => same(value.identity, identity) && value.no_replace === true && receipt({ destination: value.destination, digest: value.destination_digest, receiptPath: value.receipt_path, identity })))).every(Boolean)
@@ -35,7 +39,9 @@ export const createDurableBindingVerifier = ({ readJson, hashFile, phaseRows }) 
       const hookOk = binding.hook?.phase === 'phase7' && binding.hook?.status === 'terminal' && discovery.hook?.phase === 'phase7' && discovery.hook?.status === 'terminal'
       const materializationOk = await materialization({ proof: binding.materialization, sources: binding.sources, identity })
         && JSON.stringify(discovery.materialization) === JSON.stringify(binding.materialization)
-      return { ok: same(binding.identity, identity) && binding.ok === true && binding.child_receipt_validation?.ok === true && await hashFile(path) === bindingDigest && bindingReceiptOk && sourcesOk && publicationsOk && archivesOk && same(discovery.identity, identity) && sourcesMatch && traceOk && hookOk && materializationOk }
+      const workspaceExecutionOk = await coordinate(binding.workspace_execution, identity)
+        && validateWorkspaceExecutionReceipt(await readJson(binding.workspace_execution.path), { identity })
+      return { ok: same(binding.identity, identity) && binding.ok === true && binding.child_receipt_validation?.ok === true && await hashFile(path) === bindingDigest && bindingReceiptOk && sourcesOk && publicationsOk && archivesOk && same(discovery.identity, identity) && sourcesMatch && traceOk && hookOk && materializationOk && workspaceExecutionOk }
     } catch { return { ok: false } }
   }
 }

@@ -54,4 +54,12 @@ describe('parseCampaignArgs', () => {
     expect(parseCampaignArgs(argv, campaign)).toMatchObject({ parentReceiptPath: '/receipts/attempt-1.json' })
     expect(() => parseCampaignArgs([...argv.slice(0, -1), 'relative.json'], campaign)).toThrow(/absolute/i)
   })
+
+  it('accepts an absolute execution-gate assignment source only for run and resume', () => {
+    const base = ['--campaign', campaign.id, '--case', 'QAT-9001', '--lane', 'unified', '--trial', '1', '--attempt', '1']
+    expect(parseCampaignArgs(['resume', ...base, '--execution-gate-assignments-file', '/approved/gates.json'], campaign))
+      .toMatchObject({ executionGateAssignmentsPath: '/approved/gates.json' })
+    expect(() => parseCampaignArgs(['run', ...base, '--execution-gate-assignments-file', 'relative.json'], campaign)).toThrow(/absolute/i)
+    expect(() => parseCampaignArgs(['evaluate', ...base, '--execution-gate-assignments-file', '/approved/gates.json'], campaign)).toThrow(/only for run or resume/i)
+  })
 })

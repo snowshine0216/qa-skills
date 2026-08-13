@@ -113,6 +113,16 @@ describe('issued report-attempt discovery', () => {
     expect(measured.json.repetition.rows[0]).toMatchObject({ observed: 1, complete: true })
   })
 
+  it('selects the event-bound forward-only exact recovery while retaining the invalid canonical receipt', async () => {
+    const outputRoot = await realpath(await mkdtemp(join(tmpdir(), 'report-discovery-canary-recovery-')))
+    const config = { cases: ['BCVE-6124'], lanes: ['unified'], canaries: [identity(1)], laneTrialCount: () => 1 }
+    const repository = createReportRepository({ outputRoot, config }); const canonical = await writeExactOnlyCanary(outputRoot)
+    const recoveryPath = canonical.path.replace(/\.json$/, '.recovery-1.json'); await writeFile(recoveryPath, canonical.bytes); await writeFile(`${recoveryPath}.sha256`, `${hash(canonical.bytes)}\n`)
+    const invalid = json({ status: 'invalid', identity: identity(1), rows: [], checks: [], measurements: { contamination_count: 0 } }); await writeFile(canonical.path, invalid); await writeFile(`${canonical.path}.sha256`, `${hash(invalid)}\n`)
+
+    await expect(repository.report({ campaign: 'golden-backtest-v1', case_id: 'BCVE-6124' })).resolves.toMatchObject({ json: { attempts: [{ canonical_status: 'unscored_canary' }] } })
+  })
+
   it('rejects an exact-only canary whose receipt status contradicts the valid event projection', async () => {
     const outputRoot = await realpath(await mkdtemp(join(tmpdir(), 'report-discovery-canary-status-')))
     const config = { cases: ['BCVE-6124'], lanes: ['unified'], canaries: [identity(1)], laneTrialCount: () => 1 }

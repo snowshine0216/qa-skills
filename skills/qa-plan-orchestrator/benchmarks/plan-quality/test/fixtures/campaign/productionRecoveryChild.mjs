@@ -1,8 +1,15 @@
+import { execFile as execFileCallback } from 'node:child_process'
 import { access, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { createHash } from 'node:crypto'
 import { dirname, join } from 'node:path'
+import { promisify } from 'node:util'
+import { SMALL_BINARY_TIMEOUT_MS } from '../../../../../../../test-support/childTimeouts.mjs'
 import { createProductionRuntime as createProductionRuntimeBoundary } from '../../../lib/campaign/productionRuntime.mjs'
 import { readCampaignConfig } from '../../../lib/campaign/campaignConfig.mjs'
+
+const execFile = promisify(execFileCallback)
+const runGit = args => execFile('git', args, { timeout: SMALL_BINARY_TIMEOUT_MS })
+const pathExists = path => access(path).then(() => true, () => false)
 
 const createProductionRuntime = args => createProductionRuntimeBoundary({ ...args, allowLegacyFixtureForTests: true })
 
@@ -36,12 +43,20 @@ const terminalArtifacts = async ({ attemptIdentity, qpoRunDir, lane }) => {
 }
 const command = ['after-workspace-created', 'after-workspace-intent', 'after-workspace-ready', 'during-partial-workspace'].includes(scenario) || phase === 'prime' || phase === 'first' && ['after-started', 'after-bound-disposal'].includes(scenario) ? 'run' : 'resume'
 const qpoRuntimeDependencies = {
-  createWorkspaceBoundary: async ({ publishWorkspaceReady } = {}) => {
+  createWorkspaceBoundary: async ({ publishWorkspaceReady, repoRoot: sourceRepo, lane } = {}) => {
     const workspacePath = join(outputRoot, 'workspaces', identity.case_id, identity.lane, 'trial-1', 'attempt-1')
     const knowledgePath = join(workspacePath, 'knowledge')
     if (scenario === 'after-started' && phase === 'first') {
       await writeMarker('workspace-prepared')
       await waitForMarker('workspace-release')
+    }
+    if (!await pathExists(workspacePath)) {
+      await mkdir(dirname(workspacePath), { recursive: true })
+      await runGit(['clone', '--shared', '--no-checkout', sourceRepo, workspacePath])
+      // Sparse checkout: full tree has dir-symlinks inspect cannot hash and answer-set paths that fail frozen-root scans.
+      await runGit(['-C', workspacePath, 'sparse-checkout', 'init', '--no-cone'])
+      await runGit(['-C', workspacePath, 'sparse-checkout', 'set', '--no-cone', '/*', '!/skills/', '!/tools/', '!/.agents/', '!/.claude/', '!/knowledge/', '!/docs/'])
+      await runGit(['-C', workspacePath, 'checkout', '--detach', lane.qpo_commit])
     }
     await mkdir(knowledgePath, { recursive: true })
     if (scenario === 'during-partial-workspace' && phase === 'first') {
