@@ -1,4 +1,4 @@
-import { readFile, readdir, rename, rm, symlink, unlink, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, readdir, rename, rm, symlink, unlink, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { recordStage5Predecessor } from '../../lib/stageEntry/predecessor.mjs'
@@ -100,5 +100,19 @@ describe('recordStage5Predecessor', () => {
     const value = JSON.parse(await readFile(artifact, 'utf8'))
     await writeFile(artifact, `${JSON.stringify({ ...value, extraPath: '/tmp/undeclared.json' }, null, 2)}\n`)
     await expect(record(workspace)).rejects.toThrow('UNREGISTERED_REFERENCE')
+  })
+
+  it('rejects a cyclic nestedPaths closure', async () => {
+    const workspace = await track(makeStage4Workspace)
+    const a1 = evidencePath(workspace.gateRoot, 1, 'A1')
+    const a2 = a1.replace('/A1/', '/A2/')
+    const cyclic = (logicalId, nested) => `${JSON.stringify({
+      schemaVersion: 'customer-defect-triage/stage-5-evidence/v1',
+      logicalId, status: 'pass', nestedPaths: [nested],
+    }, null, 2)}\n`
+    await writeFile(a1, cyclic('stage-1:A1', a2))
+    await mkdir(join(workspace.gateRoot, 'stage-1/automated/A2'), { recursive: true })
+    await writeFile(a2, cyclic('stage-1:A2', a1))
+    await expect(record(workspace)).rejects.toThrow('CYCLE_REFERENCE')
   })
 })

@@ -1,4 +1,4 @@
-import { chmod, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { chmod, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { git } from '../stageTrust/gitFixtures.mjs'
@@ -97,5 +97,30 @@ describe('validateSealedStageEntry', () => {
     const repo = await track(() => makeStage5History({ stage5CommitCount: 3, validSeal: true }))
     await writeFile(join(repo.repositoryRoot, 'docs/readme.md'), 'docs/readme.md\ndirty working tree\n')
     await expect(validateSealedStageEntry(repo.inputs, repo.deps)).rejects.toThrow('DIRTY_BOUND_PATH')
+  })
+
+  it('dirty-bound-path rejects a git mv of a recorded contract', async () => {
+    const repo = await track(() => makeStage5History({ stage5CommitCount: 3, validSeal: true }))
+    git(repo.repositoryRoot, ['mv', 'docs/readme.md', 'docs/moved.md'])
+    await expect(validateSealedStageEntry(repo.inputs, repo.deps)).rejects.toThrow('DIRTY_BOUND_PATH')
+  })
+
+  it('dirty-bound-path rejects a copied recorded contract', async () => {
+    const repo = await track(() => makeStage5History({ stage5CommitCount: 3, validSeal: true }))
+    await expect(validateSealedStageEntry(repo.inputs, {
+      ...repo.deps,
+      worktreeStatus: async () => 'C  docs/readme.md -> docs/copied.md',
+    })).rejects.toThrow('DIRTY_BOUND_PATH')
+  })
+
+  it('dirty-bound-path ignores an unrelated suffix path', async () => {
+    const repo = await track(() => makeStage5History({ stage5CommitCount: 3, validSeal: true }))
+    await mkdir(join(repo.repositoryRoot, 'extra-docs'), { recursive: true })
+    await writeFile(join(repo.repositoryRoot, 'extra-docs/readme.md'), 'unrelated suffix\n')
+    git(repo.repositoryRoot, ['add', 'extra-docs/readme.md'])
+    await expect(validateSealedStageEntry(repo.inputs, repo.deps)).resolves.toMatchObject({
+      stage4Commit: repo.stage4Commit,
+      anchorCommit: repo.firstStage5Commit,
+    })
   })
 })

@@ -63,25 +63,30 @@ const assertUniqueIds = (records) => {
   if (records.some((item) => item.references.some((id) => !known.has(id)))) fail('UNREGISTERED_REFERENCE')
 }
 
+const visitArtifact = async (path, gateRoot, active, seen, records, contracts) => {
+  if (active.has(path)) fail('CYCLE_REFERENCE')
+  if (seen.has(path)) return
+  seen.add(path)
+  const nextActive = new Set(active)
+  nextActive.add(path)
+  const artifact = await readArtifact(path, gateRoot)
+  const fields = collectDeclaredFields(artifact.value)
+  records.push({
+    logicalId: artifact.value.logicalId ?? fail('UNREGISTERED_REFERENCE'),
+    path, sha256: artifact.sha256, schemaVersion: artifact.value.schemaVersion,
+    references: fields.references,
+  })
+  contracts.push(...fields.relativePaths)
+  for (const next of fields.paths) {
+    await visitArtifact(next, gateRoot, nextActive, seen, records, contracts)
+  }
+}
+
 export const walkArtifactClosure = async ({ roots, gateRoot }) => {
-  const queue = [...roots]
   const seen = new Set()
   const records = []
   const contracts = []
-  while (queue.length) {
-    const path = queue.shift()
-    if (seen.has(path)) continue
-    seen.add(path)
-    const artifact = await readArtifact(path, gateRoot)
-    const fields = collectDeclaredFields(artifact.value)
-    records.push({
-      logicalId: artifact.value.logicalId ?? fail('UNREGISTERED_REFERENCE'),
-      path, sha256: artifact.sha256, schemaVersion: artifact.value.schemaVersion,
-      references: fields.references,
-    })
-    queue.push(...fields.paths)
-    contracts.push(...fields.relativePaths)
-  }
+  for (const root of roots) await visitArtifact(root, gateRoot, new Set(), seen, records, contracts)
   assertUniqueIds(records)
   return { records, contracts: [...new Set(contracts)] }
 }

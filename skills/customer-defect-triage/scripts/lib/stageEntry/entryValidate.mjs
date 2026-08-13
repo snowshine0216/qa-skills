@@ -39,12 +39,26 @@ export const revalidateClosure = async (predecessor) => {
   }
 }
 
+const unquotePorcelain = (value) => {
+  if (value.startsWith('"') && value.endsWith('"')) {
+    try { return JSON.parse(value) } catch { return value }
+  }
+  return value
+}
+
+export const porcelainPaths = (status) => {
+  if (!status) return []
+  return status.split('\n').filter(Boolean).flatMap((line) => {
+    const body = /^.{2} /.test(line) ? line.slice(3) : line.replace(/^[^\s]{1,2} /, '')
+    const parts = body.includes(' -> ') ? body.split(' -> ') : [body]
+    return parts.map(unquotePorcelain)
+  })
+}
+
 export const revalidateContracts = async (predecessor, currentHead, git) => {
-  const status = await git.worktreeStatus()
+  const dirty = new Set(porcelainPaths(await git.worktreeStatus()))
   for (const contract of predecessor.repositoryContracts) {
-    if (status && status.split('\n').some((line) => line.endsWith(contract.path))) {
-      fail('DIRTY_BOUND_PATH')
-    }
+    if (dirty.has(contract.path)) fail('DIRTY_BOUND_PATH')
     const headEntry = await git.entryAtCommit(currentHead, contract.path)
     if (!headEntry) fail('MISSING_BOUND_ARTIFACT')
     if (headEntry.oid !== contract.oid) fail('BOUND_BLOB_MISMATCH')

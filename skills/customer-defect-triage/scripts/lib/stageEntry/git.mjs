@@ -5,8 +5,16 @@ const runGit = (root, args) => execFileSync('git', args, {
   cwd: root, encoding: 'utf8', timeout: 10_000,
 }).trim()
 
+const porcelainStatus = (root) => {
+  const text = execFileSync('git', ['status', '--porcelain'], {
+    cwd: root, encoding: 'utf8', timeout: 10_000,
+  })
+  return text.endsWith('\n') ? text.slice(0, -1) : text
+}
+
 export const createStageEntryGit = (repositoryRoot) => ({
   ...createGitEvidence(repositoryRoot),
+  worktreeStatus: async () => porcelainStatus(repositoryRoot),
   commitMessage: async (commit) => runGit(repositoryRoot, ['log', '-1', '--format=%B', commit]),
   objectExists: async (commit) => {
     try {
