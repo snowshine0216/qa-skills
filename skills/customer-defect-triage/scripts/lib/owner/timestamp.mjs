@@ -14,3 +14,15 @@ export const atOrBeforeCutoff = (timestamp, cutoff) => {
   const limit = instantMs(cutoff)
   return Number.isFinite(instant) && Number.isFinite(limit) && instant <= limit
 }
+
+export const before = (left, right) => {
+  const start = instantMs(left)
+  const end = instantMs(right)
+  return Number.isFinite(start) && Number.isFinite(end) && start < end
+}
+
+export const notAfter = (left, right) => {
+  const start = instantMs(left)
+  const end = instantMs(right)
+  return Number.isFinite(start) && Number.isFinite(end) && start <= end
+}
