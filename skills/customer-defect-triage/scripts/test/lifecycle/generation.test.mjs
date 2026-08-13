@@ -34,11 +34,13 @@ describe('reduceLifecycle', () => {
     expect(result.issueKey).toBe(ISSUE_KEY)
     expect(result.enteredAt).toBe(TIMELINE[0].enteredAt)
     expect(result.exitedAt).toBeNull()
+    expect(result.lifecycleGeneration).toBe(1)
     expect(result.generationId).toBe(expectedGenerationId(ISSUE_KEY, TIMELINE[0].enteredAt))
     expect(result.generationId).toBe(rebuilt.generationId)
     expect(result.generations).toEqual([
       expect.objectContaining({
         generationId: result.generationId,
+        lifecycleGeneration: 1,
         enteredAt: TIMELINE[0].enteredAt,
         exitedAt: null,
       }),
@@ -60,11 +62,12 @@ describe('reduceLifecycle', () => {
     expect(result.enteredAt).toBe(reenteredAt)
     expect(result.exitedAt).toBeNull()
     expect(result.lastMeaningfulProgressAt).toBe(reenteredAt)
+    expect(result.lifecycleGeneration).toBe(2)
     expect(result.generationId).toBe(expectedGenerationId(ISSUE_KEY, reenteredAt))
     expect(result.generationId).not.toBe(firstGenerationId)
     expect(result.generations).toEqual([
-      { generationId: firstGenerationId, enteredAt: ENTERED_AT, exitedAt },
-      { generationId: result.generationId, enteredAt: reenteredAt, exitedAt: null },
+      { generationId: firstGenerationId, lifecycleGeneration: 1, enteredAt: ENTERED_AT, exitedAt },
+      { generationId: result.generationId, lifecycleGeneration: 2, enteredAt: reenteredAt, exitedAt: null },
     ])
   })
 
@@ -126,5 +129,50 @@ describe('reduceLifecycle', () => {
     })
     expect(result.lastMeaningfulProgressAt).toBe(TIMELINE[0].enteredAt)
     expect(result.noProgress14Days).toBe(true)
+  })
+
+  it('does not use post-exit qualifying Jira events as a backfill enteredAt', () => {
+    const T0 = Date.parse('2026-01-01T00:00:00.000Z')
+    const T1 = Date.parse('2026-01-10T00:00:00.000Z')
+    const T2 = Date.parse('2026-01-20T00:00:00.000Z')
+    const result = reduceLifecycle({
+      sourceHistory: [
+        { issueKey: 'BCDA-10700', createdAt: T0, inTriage: true },
+        { at: T1, inTriage: false },
+        { at: T2, kind: 'status_transition' },
+      ],
+      observations: [], commands: [], now: T2,
+    })
+
+    expect(result.enteredAt).toBe(T0)
+    expect(result.enteredAt).not.toBe(T2)
+    expect(result.exitedAt).toBe(T1)
+    expect(result.lifecycleGeneration).toBe(1)
+    expect(result.generations).toEqual([
+      {
+        generationId: expectedGenerationId(ISSUE_KEY, T0),
+        lifecycleGeneration: 1,
+        enteredAt: T0,
+        exitedAt: T1,
+      },
+    ])
+  })
+
+  it('keeps explicit inTriage when a nested issue has no complete policy', () => {
+    const result = reduce({
+      sourceHistory: [{
+        issueKey: ISSUE_KEY,
+        enteredAt: ENTERED_AT,
+        createdAt: ENTERED_AT,
+        inTriage: true,
+        issue: { key: ISSUE_KEY, fields: { project: { key: 'BCDA' } } },
+      }],
+      now: ENTERED_AT,
+    })
+
+    expect(result.enteredAt).toBe(ENTERED_AT)
+    expect(result.exitedAt).toBeNull()
+    expect(result.lifecycleGeneration).toBe(1)
+    expect(result.generations).toHaveLength(1)
   })
 })
