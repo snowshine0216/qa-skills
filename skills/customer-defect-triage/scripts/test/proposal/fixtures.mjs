@@ -11,13 +11,14 @@ export const SHANGHAI_NEXT_DAY = '2026-08-13T16:00:00.000Z'
 
 export const evidenceHash = (label) => sha256(`evidence:${label}`)
 
-export const createProposalBundle = () => createVersionBundle({
+export const createProposalBundle = (input = {}) => createVersionBundle({
   codeRevision: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
   reducerVersion: 'proposal-reducer-v1',
   contractVersion: 'proposal-contract-v1',
   requestedProvider: 'codex',
   requestedModel: 'gpt-5.6-terra',
   requestedReasoning: 'medium',
+  ...input,
 })
 
 export const candidate = (accountId, rawScore, label = accountId) => ({

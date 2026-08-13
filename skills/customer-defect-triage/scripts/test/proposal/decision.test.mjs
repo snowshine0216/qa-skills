@@ -7,6 +7,7 @@ const EXPECTED_REASONS = Object.freeze([
   'deterministic_conflict', 'below_threshold', 'invalid_structured_output', 'non_roster_output',
   'missing_evidence', 'provider_model_mismatch', 'timeout', 'exhausted_transient_retry',
   'run_budget_exhaustion', 'day_budget_exhaustion', 'month_budget_exhaustion',
+  'prompt_token_limit', 'response_token_limit', 'attempt_timeout', 'classification_timeout',
 ])
 
 const policy = (overrides = {}) => ({
@@ -51,6 +52,10 @@ const reasonPolicy = {
   run_budget_exhaustion: { budgetReason: 'run_budget_exhaustion' },
   day_budget_exhaustion: { budgetReason: 'day_budget_exhaustion' },
   month_budget_exhaustion: { budgetReason: 'month_budget_exhaustion' },
+  prompt_token_limit: { budgetReason: 'prompt_token_limit' },
+  response_token_limit: { budgetReason: 'response_token_limit' },
+  attempt_timeout: { budgetReason: 'attempt_timeout' },
+  classification_timeout: { budgetReason: 'classification_timeout' },
 }
 
 const reasonRanking = {
@@ -126,6 +131,15 @@ describe('decideProposal', () => {
 
     expect(decision).toMatchObject({
       disposition: 'pending', proposedQePOC: null, proposalConfidence: null, abstentionReason: null,
+    })
+  })
+
+  it('fails closed when requested or observed identity is omitted', () => {
+    const decision = decide({
+      policy: { escalated: false, unscheduled: false, terminal: true, existingDecision: null },
+    })
+    expect(decision).toMatchObject({
+      disposition: 'human_review_required', abstentionReason: 'provider_model_mismatch',
     })
   })
 

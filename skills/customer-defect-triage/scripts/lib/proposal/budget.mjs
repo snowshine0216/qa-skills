@@ -15,6 +15,11 @@ export const PROPOSAL_BUDGET_POLICY = deepFreeze({
   timeZone: 'Asia/Shanghai',
 })
 
+const LAUNCH_KINDS = Object.freeze(['production', 'historical_backfill'])
+const text = (value) => typeof value === 'string' && value.length > 0
+const timestamp = (value) => text(value) && !Number.isNaN(Date.parse(value))
+const validRequest = (request) => LAUNCH_KINDS.includes(request?.launchKind) && timestamp(request?.now)
+
 const reject = (reason) => deepFreeze({
   status: 'rejected', dispatched: false, reservation: null, reusedDecision: null, reason,
 })
@@ -34,6 +39,11 @@ const slotsOf = (reservations, launchKind) =>
 const familyOf = (reservations, fingerprint, bundleId) =>
   (reservations ?? []).filter((row) => row.issueFingerprint === fingerprint && row.versionBundleId === bundleId)
 
+const initialOf = (family) => family.find((row) => row.classificationSlot !== false && row.status !== 'abandoned')
+
+const inFamilyRetryOf = (request, family) => request.attemptKind === 'retry' &&
+  family.some((row) => row.reservationId === request.retryOfReservationId && row.classificationSlot !== false)
+
 const tokenReason = (request) => {
   if (request.estimatedPromptTokens > MAX_PROMPT_TOKENS) return 'prompt_token_limit'
   if (request.estimatedResponseTokens > MAX_RESPONSE_TOKENS) return 'response_token_limit'
@@ -43,16 +53,15 @@ const tokenReason = (request) => {
 const attemptMs = (row) => row?.elapsedMs ?? 0
 const classificationMs = (row) => row?.totalElapsedMs ?? row?.elapsedMs ?? 0
 
-const attemptReason = (request, ledger, family) => {
+const attemptReason = (request, ledger, family, inFamilyRetry) => {
   const ids = new Set(family.map((row) => row.reservationId))
-  if (request.retryOfReservationId) ids.add(request.retryOfReservationId)
+  if (inFamilyRetry) ids.add(request.retryOfReservationId)
   const prior = (ledger.attempts ?? []).filter((row) => ids.has(row.reservationId))
   const observed = request.observedAttempt
   if (observed && attemptMs(observed) > PROPOSAL_BUDGET_POLICY.attemptTimeoutMs) return 'attempt_timeout'
   const total = prior.reduce((sum, row) => sum + classificationMs(row), 0) + classificationMs(observed)
   if (total > PROPOSAL_BUDGET_POLICY.classificationTimeoutMs) return 'classification_timeout'
-  if (request.attemptKind === 'retry' &&
-    family.some((row) => row.classificationSlot === false || row.retryOfReservationId)) {
+  if (inFamilyRetry && family.some((row) => row.classificationSlot === false || row.retryOfReservationId)) {
     return 'exhausted_transient_retry'
   }
   return null
@@ -73,10 +82,10 @@ const capReason = (reservations, request, stamp) => {
   return null
 }
 
-const createReservation = (request, bundle, stamp) => deepFreeze({
+const createReservation = (request, bundle, stamp, inFamilyRetry) => deepFreeze({
   reservationId: request.reservationId ?? sha256(canonicalJson({
     issueFingerprint: request.issueFingerprint, versionBundleId: bundle.versionBundleId,
-    attemptKind: request.attemptKind ?? 'initial',
+    attemptKind: inFamilyRetry ? 'retry' : 'initial',
   })),
   issueFingerprint: request.issueFingerprint,
   versionBundleId: bundle.versionBundleId,
@@ -84,15 +93,15 @@ const createReservation = (request, bundle, stamp) => deepFreeze({
   runId: request.runId,
   now: request.now,
   status: 'reserved',
-  classificationSlot: request.attemptKind !== 'retry',
+  classificationSlot: !inFamilyRetry,
   dispatched: false,
   decisionId: null,
   shanghaiDay: stamp.day,
   shanghaiMonth: stamp.month,
   maxPromptTokens: MAX_PROMPT_TOKENS,
   maxResponseTokens: MAX_RESPONSE_TOKENS,
-  attemptId: request.observedAttempt?.attemptId ?? (request.attemptKind === 'retry' ? 'retry-attempt' : 'attempt-1'),
-  retryOfReservationId: request.retryOfReservationId ?? null,
+  attemptId: request.observedAttempt?.attemptId ?? (inFamilyRetry ? 'retry-attempt' : 'attempt-1'),
+  retryOfReservationId: inFamilyRetry ? request.retryOfReservationId : null,
   estimatedCostUsd: request.observedAttempt?.estimatedCostUsd ?? null,
 })
 
@@ -110,34 +119,41 @@ const reconcileReservation = (request, ledger) => {
   })
 }
 
+const reuseReservation = (reservation) => deepFreeze({
+  status: 'reused', dispatched: reservation.dispatched === true, reservation,
+  reusedDecision: null, reason: 'already_reserved',
+})
+
 export const reserveProposalBudget = ({ request, ledger } = {}) => {
   const bundle = validateVersionBundle(request?.versionBundle)
   if (request.action === 'reconcile') return reconcileReservation(request, ledger ?? {})
+  if (!validRequest(request)) return reject('invalid_request')
   const fingerprint = request.issueFingerprint
   const existing = (ledger?.decisions ?? []).find((row) =>
     row.issueFingerprint === fingerprint && row.versionBundleId === bundle.versionBundleId &&
     row.disposition && row.disposition !== 'pending')
   if (existing) return deepFreeze({ status: 'reused', dispatched: false, reservation: null, reusedDecision: existing, reason: null })
-  const abandoned = familyOf(ledger?.reservations, fingerprint, bundle.versionBundleId)
-    .some((row) => row.status === 'abandoned' && row.decisionId == null)
-  if (abandoned) {
+  const family = familyOf(ledger?.reservations, fingerprint, bundle.versionBundleId)
+  if (family.some((row) => row.status === 'abandoned' && row.decisionId == null)) {
     return deepFreeze({
       status: 'accounting_failure', dispatched: false, reservation: null, reusedDecision: null,
       reason: 'abandoned_reservation_unreconciled',
     })
   }
+  const inFamilyRetry = inFamilyRetryOf(request, family)
+  const initial = initialOf(family)
+  if (initial && !inFamilyRetry) return request.attemptKind === 'retry' ? reject('invalid_retry') : reuseReservation(initial)
   const tokens = tokenReason(request)
   if (tokens) return reject(tokens)
-  const family = familyOf(ledger?.reservations, fingerprint, bundle.versionBundleId)
-  const attempts = attemptReason(request, ledger ?? {}, family)
+  const attempts = attemptReason(request, ledger ?? {}, family, inFamilyRetry)
   if (attempts) return reject(attempts)
   const stamp = shanghaiStamp(request.now)
-  if (request.attemptKind !== 'retry') {
+  if (!inFamilyRetry) {
     const caps = capReason(ledger?.reservations, request, stamp)
     if (caps) return reject(caps)
   }
   return deepFreeze({
-    status: 'reserved', dispatched: false, reservation: createReservation(request, bundle, stamp),
+    status: 'reserved', dispatched: false, reservation: createReservation(request, bundle, stamp, inFamilyRetry),
     reusedDecision: null, reason: null,
   })
 }

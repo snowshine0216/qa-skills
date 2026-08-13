@@ -8,6 +8,7 @@ export const ABSTENTION_REASONS = Object.freeze([
   'deterministic_conflict', 'below_threshold', 'invalid_structured_output', 'non_roster_output',
   'missing_evidence', 'provider_model_mismatch', 'timeout', 'exhausted_transient_retry',
   'run_budget_exhaustion', 'day_budget_exhaustion', 'month_budget_exhaustion',
+  'prompt_token_limit', 'response_token_limit', 'attempt_timeout', 'classification_timeout',
 ])
 
 const review = (reason, confidence) => deepFreeze({
@@ -21,10 +22,14 @@ const terminal = (disposition, confidence = null) => deepFreeze({
   disposition, proposedQePOC: null, proposalConfidence: confidence, abstentionReason: null,
 })
 
-const identityMismatch = (policy) =>
-  policy.requestedProvider !== policy.observedProvider ||
-  policy.requestedModel !== policy.observedModel ||
-  policy.requestedReasoning !== policy.observedReasoning
+const IDENTITY = Object.freeze([
+  ['requestedProvider', 'observedProvider'],
+  ['requestedModel', 'observedModel'],
+  ['requestedReasoning', 'observedReasoning'],
+])
+const text = (value) => typeof value === 'string' && value.length > 0
+const identityMismatch = (policy) => IDENTITY.some(([requested, observed]) =>
+  !text(policy[requested]) || !text(policy[observed]) || policy[requested] !== policy[observed])
 
 const rankingReason = (ranking, policy) => {
   if (policy.structuredOutputValid === false || ranking?.reason === 'invalid_structured_output') {
