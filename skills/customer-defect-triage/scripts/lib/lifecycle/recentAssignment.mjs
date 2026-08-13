@@ -37,10 +37,25 @@ const lifecycleOf = (row) => Array.isArray(row?.sourceHistory)
 
 const currentGeneration = (row) => row?.generationId ?? lifecycleOf(row)?.generationId ?? null
 
+const commandTime = (command) =>
+  toEpochMs(command?.completedAt) ?? toEpochMs(command?.startedAt) ?? toEpochMs(command?.at)
+
+const rowEnteredAt = (row) => toEpochMs(row?.enteredAt) ?? toEpochMs(lifecycleOf(row)?.enteredAt)
+
+const rowLifecycleGeneration = (row) =>
+  row?.lifecycleGeneration ?? lifecycleOf(row)?.lifecycleGeneration ?? null
+
 const sameGeneration = (row, command) => {
   const current = currentGeneration(row)
   const owned = command?.generationId ?? null
-  return current == null || owned == null || current === owned
+  if (owned != null) return owned === current
+  const at = commandTime(command)
+  const enteredAt = rowEnteredAt(row)
+  if (at != null && enteredAt != null && at < enteredAt) return false
+  const rowGen = rowLifecycleGeneration(row)
+  const commandGen = command?.lifecycleGeneration ?? null
+  if (commandGen != null) return rowGen == null || rowGen === commandGen
+  return at != null || (rowGen ?? 1) <= 1
 }
 
 const included = (receipts, commandId, channel) => (Array.isArray(receipts) ? receipts : []).some((receipt) =>

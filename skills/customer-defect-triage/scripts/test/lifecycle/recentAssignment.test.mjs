@@ -36,6 +36,24 @@ const receipts = (commandId = 'cmd-1') => Object.freeze([
 const overlay = ({ row, ...rest }) => deriveRecentAssignment({
   row, command: rest.command, receipts: rest.receipts ?? [], now: rest.now ?? NOW,
 })
+const EXITED_AT = ENTERED_AT + 3 * 24 * 60 * 60 * 1000
+const completedAssign = (overrides = {}) => command({
+  state: 'completed', unresolved: false,
+  remoteWrites: { assignee: true, serviceComment: true },
+  completedAt: EXITED_AT, ...overrides,
+})
+const reentry = (reenteredAt) => {
+  const closedHistory = [
+    { issueKey: ISSUE_KEY, enteredAt: ENTERED_AT, createdAt: ENTERED_AT, inTriage: true },
+    { at: EXITED_AT, inTriage: false },
+  ]
+  const sourceHistory = [...closedHistory, { at: reenteredAt, inTriage: true }]
+  return {
+    first: reduceLifecycle({ sourceHistory: closedHistory, now: EXITED_AT }),
+    reentered: reduceLifecycle({ sourceHistory, now: reenteredAt }),
+    sourceHistory,
+  }
+}
 
 describe('deriveRecentAssignment', () => {
   it('unscheduled partial-write precedence', () => {
@@ -46,19 +64,9 @@ describe('deriveRecentAssignment', () => {
     const commentOnly = overlay({
       row, command: command({ remoteWrites: { assignee: false, serviceComment: true } }),
     })
-    const bothWrites = overlay({
-      row,
-      command: command({
-        state: 'completed', unresolved: false,
-        remoteWrites: { assignee: true, serviceComment: true }, completedAt: NOW,
-      }),
-    })
+    const bothWrites = overlay({ row, command: completedAssign({ completedAt: NOW }) })
     const reassigned = overlay({
-      row,
-      command: command({
-        actionKind: 'reassign', state: 'completed', unresolved: false,
-        remoteWrites: { assignee: true, serviceComment: true }, completedAt: NOW,
-      }),
+      row, command: completedAssign({ actionKind: 'reassign', completedAt: NOW }),
     })
     const neitherWrite = overlay({ row, command: command() })
 
@@ -129,15 +137,10 @@ describe('deriveRecentAssignment', () => {
 
   it('24-hour plus both-channel receipt exit', () => {
     const completedAt = NOW
-    const done = command({
-      state: 'completed', unresolved: false,
-      remoteWrites: { assignee: true, serviceComment: true }, completedAt,
-    })
+    const done = completedAssign({ completedAt })
     const row = unscheduled({ inTriage: false, supportOnly: false })
     const both = receipts()
-    const visible = {
-      presentation: 'Recently human assigned', visible: true, excludeFromActiveSummaries: true,
-    }
+    const visible = { presentation: 'Recently human assigned', visible: true, excludeFromActiveSummaries: true }
 
     expect(overlay({ row, command: done, receipts: both, now: completedAt + HOUR_24 - 1 }))
       .toMatchObject(visible)
@@ -150,25 +153,14 @@ describe('deriveRecentAssignment', () => {
   })
 
   it('re-entry only as a new generation', () => {
-    const exitedAt = ENTERED_AT + 3 * 24 * 60 * 60 * 1000
-    const reenteredAt = exitedAt + HOUR_24 + 60 * 60 * 1000
-    const closedHistory = [
-      { issueKey: ISSUE_KEY, enteredAt: ENTERED_AT, createdAt: ENTERED_AT, inTriage: true },
-      { at: exitedAt, inTriage: false },
-    ]
-    const first = reduceLifecycle({ sourceHistory: closedHistory, now: exitedAt })
-    const done = command({
-      state: 'completed', unresolved: false,
-      remoteWrites: { assignee: true, serviceComment: true },
-      completedAt: exitedAt, generationId: first.generationId,
-    })
+    const reenteredAt = EXITED_AT + HOUR_24 + 60 * 60 * 1000
+    const { first, reentered, sourceHistory } = reentry(reenteredAt)
+    const done = completedAssign({ generationId: first.generationId })
     const both = receipts()
     const afterExit = overlay({
       row: unscheduled({ ...first, inTriage: false, supportOnly: false }),
-      command: done, receipts: both, now: exitedAt + HOUR_24,
+      command: done, receipts: both, now: EXITED_AT + HOUR_24,
     })
-    const sourceHistory = [...closedHistory, { at: reenteredAt, inTriage: true }]
-    const reentered = reduceLifecycle({ sourceHistory, now: reenteredAt })
     const recent = overlay({
       row: unscheduled({ ...reentered, sourceHistory, now: reenteredAt }),
       command: done, receipts: both, now: reenteredAt,
@@ -177,9 +169,31 @@ describe('deriveRecentAssignment', () => {
     expect(afterExit.visible).toBe(false)
     expect(reentered.lifecycleGeneration).toBe(2)
     expect(reentered.generationId).not.toBe(first.generationId)
-    expect(recent.presentation).toBeNull()
-    expect(recent.visible).toBe(false)
-    expect(recent.generationId).toBe(reentered.generationId)
+    expect(recent).toMatchObject({
+      presentation: null, visible: false, generationId: reentered.generationId,
+    })
     expect(recent.generationId).not.toBe(done.generationId)
+  })
+
+  it('re-enter within the 24h/receipt window without stamping generationId on the old command; the new generation must be active (not excluded from summaries)', () => {
+    const reenteredAt = EXITED_AT + 2 * 60 * 60 * 1000
+    const { first, reentered, sourceHistory } = reentry(reenteredAt)
+    const done = completedAssign()
+    const row = unscheduled({
+      ...reentered, sourceHistory, now: reenteredAt,
+      disposition: 'accepted', proposedQePOC: { accountId: 'qe-1' },
+      command: done, receipts: receipts(),
+    })
+    const recent = overlay({ row, command: done, receipts: receipts(), now: reenteredAt })
+
+    expect(done.generationId).toBeUndefined()
+    expect(reenteredAt).toBeLessThan(EXITED_AT + HOUR_24)
+    expect(reentered.lifecycleGeneration).toBe(2)
+    expect(reentered.generationId).not.toBe(first.generationId)
+    expect(recent).toMatchObject({
+      presentation: null, visible: false, excludeFromActiveSummaries: false,
+      generationId: reentered.generationId,
+    })
+    expect(deriveTriageSummaries([row])['Unscheduled · AI proposed'].issueKeys).toEqual([ISSUE_KEY])
   })
 })
