@@ -21,6 +21,26 @@ it('lists each active v7 E2 verification and approval file exactly once', () => 
   expect(new Set(activeE2).size).toBe(10)
   expect(activeE2).toEqual(expect.arrayContaining([`${v7}verification.json`, `${v7}approval.json`]))
 })
+
+it('lists the Stage 3 evidence paths and the v8 amendment package on the relocated-tree allowlist', () => {
+  const stage3 = [
+    'gates/stage-3/automated/A1/vitest.json',
+    'gates/stage-3/automated/A2/vitest.json',
+    'gates/stage-3/automated/A3/vitest.json',
+    'gates/stage-3/automated/A4/vitest.json',
+    'gates/stage-3/automated/A5/result.json',
+    'gates/stage-3/eyeball/E1/lifecycle-review.md',
+    'gates/stage-3/gate-result.json',
+    'gates/stage-3/gate-capsule/contract.json',
+    'gates/stage-3/gate-capsule/verification.json',
+    'gates/stage-3/gate-capsule/approval.json',
+    'gates/stage-3/gate-capsule/seal.json',
+  ]
+  const v8 = ['baseline.json', 'successor.json', 'contract.json', 'verification.json', 'approval.json', 'seal.json']
+    .map((name) => `gates/stage-2/trust-amendments/v8/${name}`)
+  expect(STAGE2_POST_MIGRATION_FILES).toEqual(expect.arrayContaining(stage3))
+  expect(STAGE2_POST_MIGRATION_FILES).toEqual(expect.arrayContaining(v8))
+})
 const writeExtra = async (root, path) => {
   const target = join(root, path);
   await mkdir(join(target, ".."), { recursive: true });
@@ -56,6 +76,15 @@ describe("descriptor-relative transition publication", () => {
     await writeExtra(fixture.root, "gates/stage-2/trust-transition/contract.json");
     await expect(validateRelocatedArtifactTree(fixture.root, migration(fixture), fs)).resolves.toBeUndefined();
     await writeExtra(fixture.root, "unlisted-extra.json");
+    await expect(validateRelocatedArtifactTree(fixture.root, migration(fixture), fs))
+      .rejects.toThrow("RELOCATED_ARTIFACT_TREE_INVALID");
+  });
+
+  it("allows a listed Stage 3 evidence file and still rejects an unlisted extra", async () => {
+    const fixture = await relocatedArtifactTree(), fs = createStageTrustFs();
+    await writeExtra(fixture.root, "gates/stage-3/automated/A1/vitest.json");
+    await expect(validateRelocatedArtifactTree(fixture.root, migration(fixture), fs)).resolves.toBeUndefined();
+    await writeExtra(fixture.root, "gates/stage-3/unlisted-extra.json");
     await expect(validateRelocatedArtifactTree(fixture.root, migration(fixture), fs))
       .rejects.toThrow("RELOCATED_ARTIFACT_TREE_INVALID");
   });

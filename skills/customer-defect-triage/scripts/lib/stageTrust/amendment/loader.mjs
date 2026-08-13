@@ -1,7 +1,7 @@
 import { sha256 } from "../../sha256.mjs";
 import { loadStage2AmendmentAuthority } from "./authority.mjs";
 import { readLockedSuccessorPackage, validateSuccessorRepositoryAuthority } from "./successor.mjs";
-import { amendmentVariant } from "./variant.mjs";
+import { AMENDMENT_SURFACE_VERSIONS, amendmentVariant } from "./variant.mjs";
 
 const historicalSuccessorDeps = (fs) => ({
   commitTree: fs.commitTree,
@@ -44,6 +44,8 @@ const successorEvidenceSource = (evidence, prior) => Object.freeze({ ...evidence
   ...evidence.protectedPaths ?? [],
   ...prior.protectedPaths ?? [],
 ])].sort()), authority: { ...evidence.authority, amendment: prior.authority.amendment } });
+const atSuccessorHead = async (currentHead, successor, isFirstParentAncestor) =>
+  currentHead === successor || await isFirstParentAncestor(successor, currentHead);
 
 export const loadStage2V2Authority = async ({ fs, paths, currentHead, transitionDeps }, overrides = {}) => {
   const priorSeal = await fs.readBound(paths.root, `${paths.amendment}/seal.json`);
@@ -65,12 +67,16 @@ const loadSuccessorAuthority = async ({ fs, paths, currentHead, transitionDeps, 
   const baseline = JSON.parse(files["baseline.json"]);
   if (baseline?.commit !== prior.authority.amendment.successorCommit || baseline?.tree !== prior.authority.amendment.successorTree)
     throw new Error("REAL_E2_AMENDMENT_AUTHORITY_REQUIRED");
-  const evidenceHead = overrides.active === false ? successorCommit(files, version) : currentHead;
+  if (version === "v8" && !await atSuccessorHead(currentHead, successorCommit(files, version), fs.isFirstParentAncestor)) return prior;
+  const evidenceVersion = amendmentVariant(version).evidence.slice("attempts/".length);
+  const evidenceHead = version === "v8" ? prior.authority.amendment.successorCommit
+    : overrides.active === false ? successorCommit(files, version) : currentHead;
+  const repositoryHead = version === "v8" ? currentHead : evidenceHead;
   const authorityHead = await v1AuthorityHead(fs, paths);
-  const evidence = await (overrides.loadEvidence ?? loadStage2AmendmentAuthority)({ fs, paths, currentHead: evidenceHead, authorityHead, transitionDeps, version });
+  const evidence = await (overrides.loadEvidence ?? loadStage2AmendmentAuthority)({ fs, paths, currentHead: evidenceHead, authorityHead, transitionDeps, version: evidenceVersion });
   const deps = overrides.active === false ? historicalSuccessorDeps(fs) : activeSuccessorDeps(fs);
-  return enrichStage2Authority({ prior: successorEvidenceSource(evidence, prior), files, priorSealSha256: sha256(priorSeal), currentHead: evidenceHead, version }, {
-    ...deps, ...(["v5", "v6", "v7"].includes(version) ? { requiredProtectedPaths: prior.protectedPaths } : {}),
+  return enrichStage2Authority({ prior: successorEvidenceSource(evidence, prior), files, priorSealSha256: sha256(priorSeal), currentHead: repositoryHead, version }, {
+    ...deps, ...(AMENDMENT_SURFACE_VERSIONS.includes(version) ? { requiredProtectedPaths: prior.protectedPaths } : {}),
   });
 };
 
@@ -79,3 +85,4 @@ export const loadStage2V4Authority = (input, overrides = {}) => loadSuccessorAut
 export const loadStage2V5Authority = (input, overrides = {}) => loadSuccessorAuthority({ ...input, version: "v5", predecessor: "amendmentV4", predecessorLoader: (value) => loadStage2V4Authority(value, { active: false }) }, overrides);
 export const loadStage2V6Authority = (input, overrides = {}) => loadSuccessorAuthority({ ...input, version: "v6", predecessor: "amendmentV5", predecessorLoader: (value) => loadStage2V5Authority(value, { active: false }) }, overrides);
 export const loadStage2V7Authority = (input, overrides = {}) => loadSuccessorAuthority({ ...input, version: "v7", predecessor: "amendmentV6", predecessorLoader: (value) => loadStage2V6Authority(value, { active: false }) }, overrides);
+export const loadStage2V8Authority = (input, overrides = {}) => loadSuccessorAuthority({ ...input, version: "v8", predecessor: "amendmentV7", predecessorLoader: (value) => loadStage2V7Authority(value, { active: false }) }, overrides);

@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 import { sha256 } from "../../../lib/sha256.mjs";
-import { enrichStage2V2Authority, loadStage2V2Authority, loadStage2V3Authority, loadStage2V6Authority, loadStage2V7Authority } from "../../../lib/stageTrust/amendment/loader.mjs";
+import { enrichStage2V2Authority, loadStage2V2Authority, loadStage2V3Authority, loadStage2V6Authority, loadStage2V7Authority, loadStage2V8Authority } from "../../../lib/stageTrust/amendment/loader.mjs";
+import { STAGE_2_CONTRACT_V7 } from "../../../lib/stageTrust/contract.mjs";
 import { blob, composedFixture, loadValidated, v2Package } from "./loaderFixtures.mjs";
 import { validateAmendment } from "../../../lib/stageTrust/amendment/topology.mjs";
 import { text } from "../../../lib/stageTrust/contract.mjs";
@@ -134,4 +135,88 @@ it("validates v6 before reporting a missing v7 package", async () => {
     loadPrior: async () => { calls.push("v6"); return prior; },
   })).rejects.toThrow("AMENDMENT_V7_INVALID");
   expect(calls).toEqual(["v6", "v7"]);
+});
+
+it("builds v8 fixture packages against the sealed v7 Stage 2 contract", () => {
+  const value = v2Package({ version: "v8" });
+  expect(JSON.parse(value.files["contract.json"]).realEvidenceVersion).toBe("attempts/v7");
+  expect(JSON.parse(value.files["contract.json"]).stage2Contract).toEqual(STAGE_2_CONTRACT_V7);
+});
+
+it("loads v8 A2 evidence at the sealed Stage 2 candidate instead of a descendant HEAD", async () => {
+  const sealedCandidate = "d".repeat(40), descendantHead = "9".repeat(40), v8Successor = "8".repeat(40);
+  const v8 = v2Package({ version: "v8", path: "changed.mjs", baselineCommit: sealedCandidate, successorCommit: v8Successor,
+    priorSealSha256: sha256("v7-seal") });
+  const paths = { root: "/canonical", amendment: "/canonical/v1", amendmentV7: "/canonical/v7", amendmentV8: "/canonical/v8" };
+  const observed = [];
+  const prior = { authority: { amendment: { version: "stage-2-trust-amendment/v7", successorCommit: sealedCandidate, successorTree: "c".repeat(40) } },
+    protectedPaths: ["changed.mjs"] };
+  const fs = { assertSafePath: async () => undefined,
+    directoryMetadata: async () => ({ isDirectory: true, isSymbolicLink: false, mode: 0o40500, uid: process.getuid?.() }),
+    listFiles: async () => Object.keys(v8.files),
+    fileMetadata: async () => ({ isFile: true, isSymbolicLink: false, nlink: 1, mode: 0o100400, uid: process.getuid?.() }),
+    readBound: async (_root, path) => path === `${paths.amendmentV7}/seal.json` ? "v7-seal" : v8.files[path.split("/").at(-1)],
+    readDocument: async () => ({ value: { commit: "1".repeat(40) } }),
+    commitTree: async (commit) => commit === sealedCandidate ? "c".repeat(40) : "e".repeat(40),
+    isFirstParentAncestor: async () => true, changedPathsRange: async () => ["changed.mjs"],
+    entryAtCommit: async (commit) => commit === descendantHead ? blob("9") : blob("a"),
+    verifyRepositoryMap: async () => { throw new Error("WORKTREE_BLOB_MISMATCH"); } };
+  const loaded = await loadStage2V8Authority({ fs, paths, currentHead: descendantHead, transitionDeps: {} }, {
+    loadPrior: async () => { observed.push("v7"); return prior; },
+    loadEvidence: async (input) => {
+      observed.push(input.currentHead);
+      if (input.currentHead === descendantHead) throw new Error("A2_VALIDATED_AT_DESCENDANT");
+      expect(input.currentHead).toBe(sealedCandidate);
+      expect(input.version).toBe("v7");
+      return { authority: { amendment: { version: "stage-2-trust-amendment/v1" } }, protectedPaths: ["changed.mjs"] };
+    },
+  });
+  expect(loaded.authority.amendment).toMatchObject({ version: "stage-2-trust-amendment/v8", successorCommit: v8Successor });
+  expect(observed).toEqual(["v7", sealedCandidate]);
+});
+
+it("returns the sealed v7 prior when HEAD is the v7 successor rather than a v8 descendant", async () => {
+  const sealedCandidate = "d".repeat(40), descendantHead = "9".repeat(40), v8Successor = "8".repeat(40);
+  const v8 = v2Package({ version: "v8", path: "changed.mjs", baselineCommit: sealedCandidate, successorCommit: v8Successor,
+    priorSealSha256: sha256("v7-seal") });
+  const paths = { root: "/canonical", amendment: "/canonical/v1", amendmentV7: "/canonical/v7", amendmentV8: "/canonical/v8" };
+  const observed = [];
+  const prior = { authority: { amendment: { version: "stage-2-trust-amendment/v7", successorCommit: sealedCandidate, successorTree: "c".repeat(40) } },
+    protectedPaths: ["changed.mjs"] };
+  const isFirstParentAncestor = async (ancestor, descendant) =>
+    (ancestor === sealedCandidate && descendant === v8Successor)
+    || (ancestor === v8Successor && descendant === descendantHead);
+  const fs = { assertSafePath: async () => undefined,
+    directoryMetadata: async () => ({ isDirectory: true, isSymbolicLink: false, mode: 0o40500, uid: process.getuid?.() }),
+    listFiles: async () => Object.keys(v8.files),
+    fileMetadata: async () => ({ isFile: true, isSymbolicLink: false, nlink: 1, mode: 0o100400, uid: process.getuid?.() }),
+    readBound: async (_root, path) => path === `${paths.amendmentV7}/seal.json` ? "v7-seal" : v8.files[path.split("/").at(-1)],
+    readDocument: async () => ({ value: { commit: "1".repeat(40) } }),
+    commitTree: async (commit) => commit === sealedCandidate ? "c".repeat(40) : "e".repeat(40),
+    isFirstParentAncestor, changedPathsRange: async () => ["changed.mjs"],
+    entryAtCommit: async (commit) => commit === descendantHead ? blob("9") : blob("a"),
+    verifyRepositoryMap: async () => { throw new Error("WORKTREE_BLOB_MISMATCH"); } };
+  const loaded = await loadStage2V8Authority({ fs, paths, currentHead: sealedCandidate, transitionDeps: {} }, {
+    loadPrior: async () => { observed.push("v7"); return prior; },
+    loadEvidence: async (input) => {
+      observed.push(input.currentHead);
+      if (input.currentHead === descendantHead || input.version === "v8") throw new Error("A2_VALIDATED_AT_DESCENDANT");
+      throw new Error("EVIDENCE_LOADED_ON_V7_FALLBACK");
+    },
+  });
+  expect(loaded.authority.amendment).toMatchObject({ version: "stage-2-trust-amendment/v7", successorCommit: sealedCandidate });
+  expect(observed).toEqual(["v7"]);
+});
+
+it("validates v7 before reporting a missing v8 package", async () => {
+  const fixture = composedFixture(), paths = { ...fixture.paths, amendmentV6: "/canonical/v6", amendmentV7: "/canonical/v7", amendmentV8: "/canonical/v8" }, calls = [];
+  const fs = { ...fixture.fs, listFiles: async () => {
+    calls.push("v8");
+    throw new Error("AMENDMENT_V8_INVALID");
+  }, readBound: async (_root, path) => path === `${paths.amendmentV7}/seal.json` ? "v7-seal" : fixture.fs.readBound(_root, path) };
+  const prior = { authority: { amendment: { version: "stage-2-trust-amendment/v7", successorCommit: "d".repeat(40), successorTree: "e".repeat(40) } }, protectedPaths: ["changed.mjs"] };
+  await expect(loadStage2V8Authority({ fs, paths, currentHead: "7".repeat(40), transitionDeps: {} }, {
+    loadPrior: async () => { calls.push("v7"); return prior; },
+  })).rejects.toThrow("AMENDMENT_V8_INVALID");
+  expect(calls).toEqual(["v7", "v8"]);
 });

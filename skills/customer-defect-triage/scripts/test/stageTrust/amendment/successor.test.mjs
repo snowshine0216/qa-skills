@@ -8,6 +8,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { STAGE_2_CONTRACT_V2, STAGE_2_CONTRACT_V3, STAGE_2_CONTRACT_V4 } from "../../../lib/stageTrust/contract.mjs";
+import { v2Package } from "./loaderFixtures.mjs";
 
 it("requires an append-only v2 package chained to the immutable v1 seal", async () => {
   const priorSeal = "f".repeat(64), files = Object.fromEntries(AMENDMENT_FILES.map((name) => [name, "{}"]));
@@ -109,6 +110,43 @@ it("captures every reviewed range path and records an explicit absent baseline l
   });
   expect(written[0]["contract.json"].changedPaths).toEqual(["added.mjs", "retained.mjs"]);
   expect(written[0]["baseline.json"].protectedBlobs["added.mjs"]).toEqual({ absent: true });
+});
+
+it("accepts v8 descendant HEAD blob drift while still requiring first-parent ancestry", async () => {
+  const value = v2Package({ version: "v8" }), files = value.files, descendantHead = "9".repeat(40);
+  const deps = {
+    commitTree: async (commit) => commit === value.baseline.commit ? value.baseline.tree : value.successor.tree,
+    isFirstParentAncestor: async () => true,
+    changedPathsRange: async () => ["x.mjs"],
+    entryAtCommit: async (commit) => commit === descendantHead
+      ? { oid: "9".repeat(40), mode: "100644", type: "blob" }
+      : { oid: "a".repeat(40), mode: "100644", type: "blob" },
+  };
+  await expect(validateSuccessorRepositoryAuthority({ files, priorSealSha256: "f".repeat(64), currentHead: descendantHead, version: "v8" }, deps))
+    .resolves.toMatchObject({ successor: { commit: value.successor.commit } });
+  await expect(validateSuccessorRepositoryAuthority({ files, priorSealSha256: "f".repeat(64), currentHead: descendantHead, version: "v8" }, {
+    ...deps, isFirstParentAncestor: async (ancestor, descendant) => !(ancestor === value.successor.commit && descendant === descendantHead),
+  })).rejects.toThrow("AMENDMENT_V8_INVALID");
+  await expect(validateSuccessorRepositoryAuthority({ files, priorSealSha256: "f".repeat(64), currentHead: descendantHead, version: "v8" }, {
+    ...deps, verifyRepositoryMap: async () => { throw new Error("WORKTREE_BLOB_MISMATCH"); },
+  })).resolves.toMatchObject({ successor: { commit: value.successor.commit } });
+  await expect(validateSuccessorRepositoryAuthority({ files, priorSealSha256: "f".repeat(64), currentHead: value.successor.commit, version: "v8" }, {
+    ...deps, verifyRepositoryMap: async () => { throw new Error("WORKTREE_BLOB_MISMATCH"); },
+  })).rejects.toThrow("WORKTREE_BLOB_MISMATCH");
+});
+
+it("still rejects v7 HEAD blob drift on a first-parent descendant", async () => {
+  const value = v2Package({ version: "v7" }), files = value.files, descendantHead = "9".repeat(40);
+  const deps = {
+    commitTree: async (commit) => commit === value.baseline.commit ? value.baseline.tree : value.successor.tree,
+    isFirstParentAncestor: async () => true,
+    changedPathsRange: async () => ["x.mjs"],
+    entryAtCommit: async (commit) => commit === descendantHead
+      ? { oid: "9".repeat(40), mode: "100644", type: "blob" }
+      : { oid: "a".repeat(40), mode: "100644", type: "blob" },
+  };
+  await expect(validateSuccessorRepositoryAuthority({ files, priorSealSha256: "f".repeat(64), currentHead: descendantHead, version: "v7" }, deps))
+    .rejects.toThrow("AMENDMENT_V7_INVALID");
 });
 
 it("rejects protected-byte drift at the current descendant head", async () => {

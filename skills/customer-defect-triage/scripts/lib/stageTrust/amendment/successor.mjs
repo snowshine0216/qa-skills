@@ -69,9 +69,11 @@ const exactCommitMap = async (commit, map, deps) => {
   return entries.every(([expected, actual]) => matchesProtectedEntry(expected, actual));
 };
 
+const compareHeadMap = (variant, currentHead, successorCommit) => variant.version !== "v8" || currentHead === successorCommit;
 const validateRepositoryValue = async (value, currentHead, deps, variant) => {
   const { baseline, successor, contract } = value;
-  if (deps.verifyRepositoryMap) await deps.verifyRepositoryMap(currentHead, successor.protectedBlobs);
+  const checkHead = compareHeadMap(variant, currentHead, successor.commit);
+  if (deps.verifyRepositoryMap && checkHead) await deps.verifyRepositoryMap(currentHead, successor.protectedBlobs);
   const preservesPriorSurface = (deps.requiredProtectedPaths ?? []).every((path) => contract.protectedPaths.includes(path));
   const valid = /^[a-f0-9]{40}$/.test(currentHead)
     && (await deps.commitTree(baseline.commit)) === baseline.tree
@@ -82,7 +84,7 @@ const validateRepositoryValue = async (value, currentHead, deps, variant) => {
     && preservesPriorSurface
     && await exactCommitMap(baseline.commit, baseline.protectedBlobs, deps)
     && await exactCommitMap(successor.commit, successor.protectedBlobs, deps)
-    && await exactCommitMap(currentHead, successor.protectedBlobs, deps);
+    && (!checkHead || await exactCommitMap(currentHead, successor.protectedBlobs, deps));
   if (!valid) throw new Error(variant.error);
   return Object.freeze(value);
 };

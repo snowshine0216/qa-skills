@@ -7,13 +7,13 @@ import { validateAmendment } from "../../../lib/stageTrust/amendment/topology.mj
 export const blob = (char) => Object.freeze({ oid: char.repeat(40), mode: "100644", type: "blob" });
 export const v2Package = ({ path = "x.mjs", baselineBlob = blob("a"), successorBlob = baselineBlob,
   baselineCommit = "b".repeat(40), successorCommit = "d".repeat(40), priorSealSha256 = "f".repeat(64), version = "v2" } = {}) => {
-  const stage2Contract = ({ v3: STAGE_2_CONTRACT_V3, v4: STAGE_2_CONTRACT_V4, v5: STAGE_2_CONTRACT_V5, v6: STAGE_2_CONTRACT_V6, v7: STAGE_2_CONTRACT_V7 })[version] ?? STAGE_2_CONTRACT_V2;
+  const stage2Contract = ({ v3: STAGE_2_CONTRACT_V3, v4: STAGE_2_CONTRACT_V4, v5: STAGE_2_CONTRACT_V5, v6: STAGE_2_CONTRACT_V6, v7: STAGE_2_CONTRACT_V7, v8: STAGE_2_CONTRACT_V7 })[version] ?? STAGE_2_CONTRACT_V2;
   const baseline = { schemaVersion: `customer-defect-triage/stage-trust-amendment-baseline/${version}`, commit: baselineCommit, tree: "c".repeat(40),
     priorAmendmentSealSha256: priorSealSha256, protectedBlobs: { [path]: baselineBlob } };
   const successor = { schemaVersion: `customer-defect-triage/stage-trust-amendment-successor/${version}`, parent: baselineCommit, commit: successorCommit,
     tree: "e".repeat(40), protectedBlobs: { [path]: successorBlob } };
   const contract = { schemaVersion: `customer-defect-triage/stage-trust-amendment-contract/${version}`, baselineProtectedPaths: [path],
-    protectedPaths: [path], changedPaths: [path], realEvidenceVersion: `attempts/${version}`, stage2Contract };
+    protectedPaths: [path], changedPaths: [path], realEvidenceVersion: version === "v8" ? "attempts/v7" : `attempts/${version}`, stage2Contract };
   const files = { "baseline.json": text(baseline), "successor.json": text(successor), "contract.json": text(contract) };
   const verification = { schemaVersion: `customer-defect-triage/stage-trust-amendment-verification/${version}`, status: "green",
     baselineSha256: sha256(files["baseline.json"]), successorSha256: sha256(files["successor.json"]), contractSha256: sha256(files["contract.json"]) };

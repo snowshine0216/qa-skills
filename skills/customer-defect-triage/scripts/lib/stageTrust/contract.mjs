@@ -49,7 +49,7 @@ export const STAGE_2_CONTRACT_V5 = stage2AttemptContract("v5");
 export const STAGE_2_CONTRACT_V6 = stage2AttemptContract("v6");
 export const STAGE_2_CONTRACT_V7 = stage2AttemptContract("v7");
 export const STAGE_2_CONTRACT = STAGE_2_CONTRACT_V7;
-export const stage2ContractVariant = (version) => ({ v2: STAGE_2_CONTRACT_V2, v3: STAGE_2_CONTRACT_V3, v4: STAGE_2_CONTRACT_V4, v5: STAGE_2_CONTRACT_V5, v6: STAGE_2_CONTRACT_V6, v7: STAGE_2_CONTRACT_V7 })[version] ?? null;
+export const stage2ContractVariant = (version) => ({ v2: STAGE_2_CONTRACT_V2, v3: STAGE_2_CONTRACT_V3, v4: STAGE_2_CONTRACT_V4, v5: STAGE_2_CONTRACT_V5, v6: STAGE_2_CONTRACT_V6, v7: STAGE_2_CONTRACT_V7, v8: STAGE_2_CONTRACT_V7 })[version] ?? null;
 export const stage2AttemptVersion = (value) => ["v2", "v3", "v4", "v5", "v6", "v7"].find((version) => same(value, stage2ContractVariant(version))) ?? null;
 export const STAGE_3_CONTRACT = stage(3, [
     ["A1", ["automated/A1/vitest.json"], "stage3-lifecycle-tests"], ["A2", ["automated/A2/vitest.json"], "stage3-summary-tests"],
