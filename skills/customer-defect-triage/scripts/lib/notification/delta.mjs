@@ -1,4 +1,5 @@
 import { canonicalJson } from '../canonical-json.mjs'
+import { sha256 } from '../sha256.mjs'
 
 const KINDS = Object.freeze([
   'membership', 'category', 'progress', 'proposal', 'reconciliation', 'warning',
@@ -45,12 +46,42 @@ const progressOf = (row) => ({
   processedBy: processedByOf(row).map(processedKey),
 })
 
+const identitySlice = (kind, value) => {
+  if (value == null) return null
+  if (kind === 'health') return { status: value.status ?? null, reason: value.reason ?? null }
+  return {
+    inTriage: inTriage(value),
+    generationId: value.generationId ?? null,
+    lifecycleGeneration: value.lifecycleGeneration ?? null,
+    lastMeaningfulProgressAt: value.lastMeaningfulProgressAt ?? null,
+    enteredAt: value.enteredAt ?? null,
+    exitedAt: value.exitedAt ?? null,
+    category: categoryOf(value),
+    disposition: value.disposition ?? null,
+    proposedQePOC: value.proposedQePOC ?? null,
+    presentation: presentationOf(value),
+    noProgress14Days: Boolean(value.noProgress14Days),
+    status: value.status ?? null,
+    priority: value.priority ?? null,
+    assignee: value.assignee ?? value.currentAssignee ?? null,
+    processedBy: processedByOf(value).map(processedKey),
+  }
+}
+
+export const occurrenceId = ({ kind, issueKey, from, to } = {}) =>
+  sha256(canonicalJson({
+    kind: kind ?? null,
+    issueKey: issueKey ?? null,
+    from: identitySlice(kind, from),
+    to: identitySlice(kind, to),
+  }))
+
 const emit = (kind, prev, next, issueKey = next?.issueKey ?? prev?.issueKey ?? null) =>
   Object.freeze({
     kind,
     issueKey,
     material: true,
-    actionId: `${kind}:${issueKey ?? 'projection'}`,
+    actionId: occurrenceId({ kind, issueKey, from: prev, to: next }),
     processedBy: processedByOf(next ?? prev),
     from: prev ?? null,
     to: next ?? null,

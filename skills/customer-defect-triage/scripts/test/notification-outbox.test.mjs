@@ -5,6 +5,7 @@ import { reduceOutboxState } from '../lib/notification/outbox.mjs'
 
 const TZ = 'Asia/Shanghai'
 const HOURLY = '2026-08-12T03:00:00.000Z'
+const HOURLY2 = '2026-08-12T04:00:00.000Z'
 const DAILY = '2026-08-12T10:00:00.000Z'
 const POST_18 = '2026-08-12T10:30:00.000Z'
 const WEEKEND_DAILY = '2026-08-15T10:00:00.000Z'
@@ -22,7 +23,6 @@ const row = (overrides = {}) => ({
 const membershipDelta = (overrides = {}) => ({
   ...deriveMaterialDeltas({ previous: { rows: [] }, next: { rows: [row()] } })[0],
   at: HOURLY,
-  actionId: 'act-3420',
   ...overrides,
 })
 
@@ -100,11 +100,9 @@ describe('reduceOutboxState', () => {
   })
 
   it('post-18:00 carry-forward', () => {
-    const late = reduce({
-      deltas: [membershipDelta({ at: POST_18, actionId: 'act-3022' })],
-      now: POST_18,
-    })
-    expect(late.unsummarizedActions.some((action) => action.actionId === 'act-3022')).toBe(true)
+    const lateDelta = membershipDelta({ at: POST_18 })
+    const late = reduce({ deltas: [lateDelta], now: POST_18 })
+    expect(late.unsummarizedActions.some((action) => action.actionId === lateDelta.actionId)).toBe(true)
     expect(itemsOf(late, 'teams', 'hourly')).toHaveLength(1)
     expect(itemsOf(late, 'feishu')).toHaveLength(0)
 
@@ -118,10 +116,11 @@ describe('reduceOutboxState', () => {
   })
 
   it('inclusion only after confirmed receipt', () => {
-    const pending = reduce({ deltas: [membershipDelta({ at: HOURLY })], now: DAILY })
+    const enter = membershipDelta({ at: HOURLY })
+    const pending = reduce({ deltas: [enter], now: DAILY })
     expect(pending.inclusionReceipts).toEqual([])
     expect(recordInclusionReceipt({
-      actionId: 'act-3420', channel: 'teams', receipt: { status: 'pending' }, now: DAILY,
+      actionId: enter.actionId, channel: 'teams', receipt: { status: 'pending' }, now: DAILY,
     })).toBeNull()
 
     const delivered = reduce({
@@ -132,9 +131,9 @@ describe('reduceOutboxState', () => {
       now: DAILY,
     })
     expect(delivered.inclusionReceipts).toEqual([
-      expect.objectContaining({ actionId: 'act-3420', channel: 'teams', status: 'success' }),
+      expect.objectContaining({ actionId: enter.actionId, channel: 'teams', status: 'success' }),
     ])
-    const leftover = delivered.unsummarizedActions.find((action) => action.actionId === 'act-3420')
+    const leftover = delivered.unsummarizedActions.find((action) => action.actionId === enter.actionId)
     expect(leftover.includedBy).toEqual(['teams'])
     expect(itemsOf(delivered, 'feishu', 'daily-summary')[0].carriedForwardCount ?? 0).toBe(0)
     expect(delivered.inclusionReceipts.some((receipt) => receipt.channel === 'feishu')).toBe(false)
@@ -147,10 +146,91 @@ describe('reduceOutboxState', () => {
       now: DAILY,
     })
     expect(both.inclusionReceipts).toEqual(expect.arrayContaining([
-      expect.objectContaining({ actionId: 'act-3420', channel: 'teams' }),
-      expect.objectContaining({ actionId: 'act-3420', channel: 'feishu' }),
+      expect.objectContaining({ actionId: enter.actionId, channel: 'teams' }),
+      expect.objectContaining({ actionId: enter.actionId, channel: 'feishu' }),
     ]))
-    expect(both.unsummarizedActions.find((action) => action.actionId === 'act-3420').includedBy)
+    expect(both.unsummarizedActions.find((action) => action.actionId === enter.actionId).includedBy)
       .toEqual(['teams', 'feishu'])
+  })
+
+  it('enter then exit', () => {
+    const entered = row({ issueKey: 'BCDA-1', generationId: 'gen-1', enteredAt: HOURLY })
+    const enter = {
+      ...deriveMaterialDeltas({ previous: { rows: [] }, next: { rows: [entered] } })[0],
+      at: HOURLY,
+    }
+    const exit = {
+      ...deriveMaterialDeltas({
+        previous: { rows: [entered] },
+        next: { rows: [{ ...entered, inTriage: false, exitedAt: HOURLY2 }] },
+      })[0],
+      at: HOURLY2,
+    }
+    const afterEnter = reduce({ deltas: [enter], now: HOURLY })
+    const afterExit = reduce({ outbox: afterEnter, deltas: [exit], now: HOURLY2 })
+    expect(enter.actionId).not.toBe(exit.actionId)
+    expect(afterExit.unsummarizedActions.map((action) => action.actionId))
+      .toEqual([enter.actionId, exit.actionId])
+    expect(itemsOf(afterExit, 'teams', 'hourly')).toHaveLength(2)
+  })
+
+  it('included membership then later re-entry', () => {
+    const first = row({ issueKey: 'BCDA-1', generationId: 'gen-1', enteredAt: HOURLY })
+    const enter = {
+      ...deriveMaterialDeltas({ previous: { rows: [] }, next: { rows: [first] } })[0],
+      at: HOURLY,
+    }
+    const included = reduce({
+      outbox: reduce({ deltas: [enter], now: DAILY }),
+      deltas: [
+        { kind: 'delivery-receipt', channel: 'teams', summaryDate: '2026-08-12', status: 'success' },
+        { kind: 'delivery-receipt', channel: 'feishu', summaryDate: '2026-08-12', status: 'success' },
+      ],
+      now: DAILY,
+    })
+    const reenter = {
+      ...deriveMaterialDeltas({
+        previous: { rows: [{ ...first, inTriage: false, exitedAt: HOURLY2 }] },
+        next: { rows: [row({
+          issueKey: 'BCDA-1', generationId: 'gen-2', enteredAt: NEXT_DAILY, inTriage: true,
+        })] },
+      })[0],
+      at: NEXT_DAILY,
+    }
+    const after = reduce({ outbox: included, deltas: [reenter], now: '2026-08-13T03:00:00.000Z' })
+    expect(reenter.actionId).not.toBe(enter.actionId)
+    expect(after.unsummarizedActions.map((action) => action.actionId))
+      .toEqual(expect.arrayContaining([enter.actionId, reenter.actionId]))
+    expect(itemsOf(after, 'teams', 'hourly').map((item) => item.actionIds[0]))
+      .toEqual(expect.arrayContaining([enter.actionId, reenter.actionId]))
+  })
+
+  it('second progress change', () => {
+    const open = row({ issueKey: 'BCDA-1', status: 'Open', lastMeaningfulProgressAt: HOURLY })
+    const first = {
+      ...deriveMaterialDeltas({
+        previous: { rows: [open] },
+        next: { rows: [{ ...open, status: 'In Progress', lastMeaningfulProgressAt: HOURLY2 }] },
+      })[0],
+      at: HOURLY2,
+    }
+    const second = {
+      ...deriveMaterialDeltas({
+        previous: { rows: [{ ...open, status: 'In Progress', lastMeaningfulProgressAt: HOURLY2 }] },
+        next: { rows: [{ ...open, status: 'Resolved', lastMeaningfulProgressAt: DAILY }] },
+      })[0],
+      at: DAILY,
+    }
+    const after = reduce({
+      outbox: reduce({ deltas: [first], now: HOURLY2 }),
+      deltas: [second],
+      now: '2026-08-12T05:00:00.000Z',
+    })
+    expect(first.kind).toBe('progress')
+    expect(second.kind).toBe('progress')
+    expect(first.actionId).not.toBe(second.actionId)
+    expect(after.unsummarizedActions.map((action) => action.actionId))
+      .toEqual([first.actionId, second.actionId])
+    expect(itemsOf(after, 'teams', 'hourly')).toHaveLength(2)
   })
 })

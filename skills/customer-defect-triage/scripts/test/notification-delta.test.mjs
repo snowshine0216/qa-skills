@@ -44,6 +44,14 @@ describe('deriveMaterialDeltas', () => {
       previous: snap([row({ inTriage: true })]),
       next: snap([row({ inTriage: false })]),
     }).map((delta) => delta.kind)).toEqual(['membership'])
+    const enter = deriveMaterialDeltas({ previous: snap([]), next: snap([row()]) })[0]
+    const replay = deriveMaterialDeltas({ previous: snap([]), next: snap([row()]) })[0]
+    const exit = deriveMaterialDeltas({
+      previous: snap([row()]), next: snap([row({ inTriage: false })]),
+    })[0]
+    expect(enter.actionId).toBe(replay.actionId)
+    expect(enter.actionId).not.toBe(exit.actionId)
+    expect(enter.actionId).not.toBe(`membership:${row().issueKey}`)
   })
 
   it('category changes', () => {

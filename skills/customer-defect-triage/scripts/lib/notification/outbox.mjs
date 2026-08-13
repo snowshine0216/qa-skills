@@ -1,3 +1,4 @@
+import { occurrenceId } from './delta.mjs'
 import {
   markActionsIncluded, partitionUnsummarized, recordInclusionReceipt,
 } from './inclusion.mjs'
@@ -76,15 +77,17 @@ const upsertItem = (items, item) => (
   items.some((existing) => existing.dedupeKey === item.dedupeKey) ? items : [...items, item]
 )
 
+const actionIdOf = (delta) => delta.actionId ?? occurrenceId(delta)
+
 const rememberAction = (actions, delta, at) => {
-  const actionId = delta.actionId ?? `${delta.kind}:${delta.issueKey}`
+  const actionId = actionIdOf(delta)
   if (actions.some((action) => action.actionId === actionId)) return actions
   return [...actions, { actionId, issueKey: delta.issueKey ?? null, kind: delta.kind, at, includedBy: [] }]
 }
 
 const ingestOrdinary = (state, delta, clock) => {
   const at = toEpochMs(delta.at ?? clock) ?? clock
-  const actionId = delta.actionId ?? `${delta.kind}:${delta.issueKey}`
+  const actionId = actionIdOf(delta)
   return {
     ...state,
     unsummarizedActions: rememberAction(state.unsummarizedActions, { ...delta, actionId }, at),
