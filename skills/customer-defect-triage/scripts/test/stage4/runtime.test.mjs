@@ -152,6 +152,102 @@ describe('stage4 runtime commands', () => {
     expect(ledger.map((row) => row.issueKey)).toEqual(['BCDA-2945'])
   })
 
+  it('research-owner-history binds ledger facts to the Stage 2 comment inventory', async () => {
+    const outputDir = await tempDir('inventory-bind')
+    const inventoryAsOf = '2026-08-10T01:33:05.412Z'
+    const inventoryRevision = '2026-08-05T06:00:00.000Z'
+    const source = await writeSourceManifest(outputDir, {
+      generatedAt: AS_OF,
+      candidates: [{ key: 'BCDA-2945' }],
+      records: [{ issueKey: 'BCDA-2945' }],
+    })
+    const inventory = await writeJson(join(outputDir, 'full-comment-inventory.json'), {
+      schemaVersion: 'customer-defect-triage/full-comment-inventory/v1',
+      comments: [{
+        issueKey: 'BCDA-2945',
+        lifecycleGeneration: 1,
+        commentId: '1',
+        commentCreatedAt: '2026-08-05T05:01:00.000Z',
+        authorAccountId: 'x',
+        authorAccountType: 'atlassian',
+        sourceRevision: inventoryRevision,
+        sourcePolicyVersion: 'customer-defect-source-v2',
+        redactionProfileVersion: 'customer-defect-redaction-v2',
+        asOfCutoff: inventoryAsOf,
+      }],
+    })
+    const adapter = {
+      fetchCompleteIssues: vi.fn(async () => ({
+        issues: [{
+          issue: { key: 'CILI-65', fields: { updated: '2026-08-12T00:00:00.000Z' } },
+          comments: [{
+            id: '1',
+            created: '2026-08-05T05:01:00.000Z',
+            author: { accountId: 'x', accountType: 'atlassian' },
+          }],
+        }],
+      })),
+    }
+    const result = await runCli([
+      'research-owner-history', '--live', '--read-only', ...csvProjects,
+      '--source-manifest', source, '--comment-inventory', inventory, '--output-dir', outputDir,
+    ], { ...runtime, createReadOnlyJiraAdapter: () => adapter, jiraConfig: {} })
+    const corpus = await readJson(join(outputDir, 'corpus', 'corpus-manifest.json'))
+    const [row] = (await readFile(join(outputDir, 'processor', 'raw-pre-roster-processor-evidence.jsonl'), 'utf8'))
+      .trim().split('\n').map((line) => JSON.parse(line))
+    expect(result.exitCode).toBe(0)
+    expect(corpus.jiraAsOf).toBe(inventoryAsOf)
+    expect(row).toMatchObject({
+      issueKey: 'BCDA-2945',
+      commentId: '1',
+      commentCreatedAt: '2026-08-05T05:01:00.000Z',
+      authorAccountId: 'x',
+      authorAccountType: 'atlassian',
+      sourceRevision: inventoryRevision,
+      asOfCutoff: inventoryAsOf,
+    })
+    expect(row.sourceRevision).not.toBe('2026-08-12T00:00:00.000Z')
+  })
+
+  it('research-owner-history fails closed when live author facts disagree with the inventory', async () => {
+    const outputDir = await tempDir('inventory-mismatch')
+    const source = await writeSourceManifest(outputDir, {
+      candidates: [{ key: 'BCDA-2945' }],
+      records: [{ issueKey: 'BCDA-2945' }],
+    })
+    const inventory = await writeJson(join(outputDir, 'full-comment-inventory.json'), {
+      schemaVersion: 'customer-defect-triage/full-comment-inventory/v1',
+      comments: [{
+        issueKey: 'BCDA-2945',
+        lifecycleGeneration: 1,
+        commentId: '1',
+        commentCreatedAt: '2026-08-05T05:01:00.000Z',
+        authorAccountId: 'x',
+        authorAccountType: 'atlassian',
+        sourceRevision: '2026-08-05T06:00:00.000Z',
+        asOfCutoff: '2026-08-10T01:33:05.412Z',
+      }],
+    })
+    const adapter = {
+      fetchCompleteIssues: vi.fn(async () => ({
+        issues: [{
+          issue: { key: 'CILI-65', fields: { updated: '2026-08-12T00:00:00.000Z' } },
+          comments: [{
+            id: '1',
+            created: '2026-08-05T05:01:00.000Z',
+            author: { accountId: 'other', accountType: 'atlassian' },
+          }],
+        }],
+      })),
+    }
+    const result = await runCli([
+      'research-owner-history', '--live', '--read-only', ...csvProjects,
+      '--source-manifest', source, '--comment-inventory', inventory, '--output-dir', outputDir,
+    ], { ...runtime, createReadOnlyJiraAdapter: () => adapter, jiraConfig: {} })
+    expect(result.exitCode).toBe(3)
+    expect(result.stderr).toMatch(/inventory fact mismatch/i)
+  })
+
   it('research-owner-history --live without --read-only is a usage error', async () => {
     const outputDir = await tempDir('live-write')
     const result = await runCli([

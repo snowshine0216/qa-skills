@@ -6,6 +6,7 @@ import { requireBodyFree } from './bodyFree.mjs'
 import { loadCandidateUniverse } from './candidateUniverse.mjs'
 import { buildRawProcessorLedger } from './rawLedger.mjs'
 import { sanitizeFetchedHistory } from './sanitize.mjs'
+import { bindInventoryFacts } from './inventoryBind.mjs'
 
 const COMMENT_LEDGER = 'customer-defect-triage/comment-processor-ledger/v1'
 
@@ -45,7 +46,7 @@ const historyFrom = async (input) => input.history ?? sanitizeFetchedHistory({
 export const researchOwnerHistory = async (input) => {
   requireExactSourceScope(input.sourceConfig?.projects)
   const candidateUniverse = loadCandidateUniverse(universe)
-  const ledger = buildRawProcessorLedger(await historyFrom(input))
+  const ledger = bindInventoryFacts(buildRawProcessorLedger(await historyFrom(input)), input.commentInventory)
   if (input.outputDir) await persistLedger(input.outputDir, ledger)
   return requireBodyFree({ candidateUniverse, ledger })
 }

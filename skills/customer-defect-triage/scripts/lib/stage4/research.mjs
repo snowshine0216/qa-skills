@@ -6,12 +6,17 @@ import { researchOwnerHistory } from '../owner/research.mjs'
 import { EXACT_SOURCE_PROJECTS } from '../source-scope.mjs'
 import { flag, requireExactProjects, usage } from './options.mjs'
 import { loadJson, writeJson } from './persist.mjs'
+import { inventoryAsOf } from '../owner/inventoryBind.mjs'
 import { sourceManifestIssueKeys } from './sourceKeys.mjs'
 
 const COMMENT_LEDGER = 'customer-defect-triage/comment-processor-ledger/v1'
 
-const resolveAsOf = (args, sourceManifest) =>
-  optionValue(args, '--jira-as-of') ?? sourceManifest?.jiraAsOf ?? sourceManifest?.generatedAt ?? null
+const resolveAsOf = (args, sourceManifest, inventory) =>
+  inventoryAsOf(inventory)
+    ?? optionValue(args, '--jira-as-of')
+    ?? sourceManifest?.jiraAsOf
+    ?? sourceManifest?.generatedAt
+    ?? null
 
 const liveAdapter = async (runtime) => {
   if (runtime.jiraAdapter) return runtime.jiraAdapter
@@ -76,8 +81,11 @@ export const runResearch = async (args, runtime) => {
   const fixture = optionValue(args, '--fixture')
   if (!live && !fixture) throw usage('research-owner-history requires --live --read-only or --fixture <path>')
   const sourcePath = optionValue(args, '--source-manifest')
+  const inventoryPath = optionValue(args, '--comment-inventory')
   const sourceManifest = sourcePath ? await loadJson(runtime, sourcePath, 'Source manifest') : {}
-  const jiraAsOf = resolveAsOf(args, sourceManifest)
+  const commentInventory = inventoryPath
+    ? await loadJson(runtime, inventoryPath, 'Comment inventory') : null
+  const jiraAsOf = resolveAsOf(args, sourceManifest, commentInventory)
   if (!jiraAsOf) throw usage('research-owner-history requires --jira-as-of or a source manifest generatedAt')
   const sourceConfig = sourceConfigOf()
   const input = researchInput(
@@ -86,9 +94,11 @@ export const runResearch = async (args, runtime) => {
   const researched = live
     ? await researchOwnerHistory({
       ...input, adapter: await liveAdapter(runtime), jiraConfig: await liveConfig(runtime),
+      commentInventory,
     })
     : await researchOwnerHistory({
       ...input, history: await loadJson(runtime, fixture, 'History fixture'),
+      commentInventory,
     })
   return persistCorpus(runtime, outputDir, researched, sourceConfig, jiraAsOf)
 }
