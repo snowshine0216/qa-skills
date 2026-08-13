@@ -32,6 +32,90 @@ export const validRanking = (overrides = {}) => ({
   ...overrides,
 })
 
+export const ASOF = '2026-08-10T01:32:49.264Z'
+export const TRANSFORM = Object.freeze({
+  version: 'customer-defect-triage/confidence-transform/v1',
+  kind: 'affine_sigmoid',
+  a: 6,
+  b: -2.5,
+})
+export const BUNDLE = createProposalBundle()
+
+export const decisionPolicy = (overrides = {}) => ({
+  escalated: false,
+  unscheduled: true,
+  issueFingerprint: FINGERPRINT,
+  versionBundleId: BUNDLE.versionBundleId,
+  existingDecision: null,
+  deterministicConflict: false,
+  structuredOutputValid: true,
+  evidenceComplete: true,
+  requestedProvider: 'codex',
+  observedProvider: 'codex',
+  requestedModel: 'gpt-5.6-terra',
+  observedModel: 'gpt-5.6-terra',
+  requestedReasoning: 'medium',
+  observedReasoning: 'medium',
+  timeout: false,
+  retryExhausted: false,
+  budgetReason: null,
+  terminal: true,
+  ...overrides,
+})
+
+export const evaluationRow = (overrides = {}) => ({
+  issueKey: 'BCDA-1',
+  lifecycleGeneration: 1,
+  asOfCutoff: ASOF,
+  issueFingerprint: FINGERPRINT,
+  versionBundleId: BUNDLE.versionBundleId,
+  cohortId: 'holdout-v1',
+  ranking: validRanking(),
+  policy: decisionPolicy(),
+  processedBy: [{ accountId: XUYIN }],
+  processingEvidenceStatus: 'complete',
+  comments: [{ accountId: XUYIN, commentId: 'c1' }],
+  assignmentCommands: [],
+  ...overrides,
+})
+
+export const holdoutRows = (count, overrides = {}) => Array.from({ length: count }, (_, index) => evaluationRow({
+  issueKey: `BCDA-${index + 1}`,
+  issueFingerprint: sha256(`proposal-issue-${index + 1}`),
+  comments: [{ accountId: XUYIN, commentId: `c-${index + 1}` }],
+  policy: decisionPolicy({ issueFingerprint: sha256(`proposal-issue-${index + 1}`) }),
+  ...overrides,
+}))
+
+export const frozenEvaluation = (rows, overrides = {}) => ({
+  schemaVersion: 'customer-defect-triage/frozen-evaluation/synthetic-v1',
+  asOfCutoff: ASOF,
+  transform: TRANSFORM,
+  rows,
+  ...overrides,
+})
+
+export const acceptedDecision = (accountId = XUYIN, confidence = 0.92) => ({
+  disposition: 'accepted',
+  proposedQePOC: { accountId },
+  proposalConfidence: confidence,
+  abstentionReason: null,
+})
+
+export const reviewDecision = (reason = 'below_threshold', confidence = 0.62) => ({
+  disposition: 'human_review_required',
+  proposedQePOC: null,
+  proposalConfidence: confidence,
+  abstentionReason: reason,
+})
+
+export const pendingDecision = () => ({
+  disposition: 'pending',
+  proposedQePOC: null,
+  proposalConfidence: null,
+  abstentionReason: null,
+})
+
 export const emptyLedger = () => ({ reservations: [], decisions: [], attempts: [] })
 
 export const productionRequest = (overrides = {}) => ({
