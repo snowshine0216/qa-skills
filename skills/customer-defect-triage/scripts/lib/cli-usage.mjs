@@ -1,0 +1,19 @@
+export const USAGE = `Usage: customer-defect-triage <command> [options]
+
+Commands:
+  ingest --fixture <path> --output-dir <dir>  Normalize and sanitize a Jira fixture
+  rebuild-source --from-policy customer-defect-source-v1 --to-policy customer-defect-source-v2 --fixture <path> --output-dir <dir>
+  reconcile --keys <CSV> --output-dir <dir>  Compare persisted metadata with live Jira
+  review-source-approvals --support-allowlist <path> --support-approval <path> --case-status-decision <path> --approved-by <name> --output-dir <dir>
+  verify-source-approvals --support-allowlist <path> --support-approval <path> --case-status-decision <path> --output-dir <dir>
+  verify-source-policy-contract --vitest-json <path> --output-dir <dir>
+  write-gate --stage <N> --automated <CSV> --eyeball <CSV> --decision green --approved-by <name>
+  require-gate --stage <positive-integer> [--promotion-seal <stage-1/seal.json>]  Validate a completed stage gate
+  capture-stage-promotion --stage 1 --gate-root <dir> --gate-commit <oid> --squash-commit <oid> --handoff-commit <oid> --bootstrap-commit <oid> --output-dir <dir>
+  verify-stage-promotion --closure <path> --current-head <oid> --output <path>
+  review-stage-promotion --closure <path> --verification <path> --approved-by <name> --output <path>
+  research-owner-history | review-owner-roster | adjudicate-owner-ground-truth | freeze-owner-evaluation
+  verify-real-owner-evaluation | verify-real-ranking-decisions | evaluate-proposals
+  reconcile-proposal-metrics | verify-proposal-budgets | review-owner-ground-truth | render-proposal-evaluation
+  help                                     Show this help
+`

@@ -1,19 +1,5 @@
-export const USAGE = `Usage: customer-defect-triage <command> [options]
-
-Commands:
-  ingest --fixture <path> --output-dir <dir>  Normalize and sanitize a Jira fixture
-  rebuild-source --from-policy customer-defect-source-v1 --to-policy customer-defect-source-v2 --fixture <path> --output-dir <dir>
-  reconcile --keys <CSV> --output-dir <dir>  Compare persisted metadata with live Jira
-  review-source-approvals --support-allowlist <path> --support-approval <path> --case-status-decision <path> --approved-by <name> --output-dir <dir>
-  verify-source-approvals --support-allowlist <path> --support-approval <path> --case-status-decision <path> --output-dir <dir>
-  verify-source-policy-contract --vitest-json <path> --output-dir <dir>
-  write-gate --stage <N> --automated <CSV> --eyeball <CSV> --decision green --approved-by <name>
-  require-gate --stage <positive-integer> [--promotion-seal <stage-1/seal.json>]  Validate a completed stage gate
-  capture-stage-promotion --stage 1 --gate-root <dir> --gate-commit <oid> --squash-commit <oid> --handoff-commit <oid> --bootstrap-commit <oid> --output-dir <dir>
-  verify-stage-promotion --closure <path> --current-head <oid> --output <path>
-  review-stage-promotion --closure <path> --verification <path> --approved-by <name> --output <path>
-  help                                     Show this help
-`
+export { USAGE } from './cli-usage.mjs'
+import { USAGE } from './cli-usage.mjs'
 
 const commandFailure = (error) => ({ exitCode: error.type === 'USAGE_ERROR' ? 1 : 3, stdout: '', stderr: `${error.message}\n` })
 
@@ -154,12 +140,17 @@ const handleWriteGate = async (args, runtime) => {
   }
 }
 
-const TRUST_COMMANDS = new Set(['require-gate', 'capture-stage-promotion', 'verify-stage-promotion', 'review-stage-promotion'])
+const TRUST_COMMANDS = new Set(['write-gate', 'require-gate', 'capture-stage-promotion', 'verify-stage-promotion', 'review-stage-promotion'])
 const STAGE2_COMMANDS = Object.freeze([
   'consolidate', 'evaluate-triage', 'verify-spawn-resume', 'prepare-real-observation-capture',
   'resume-real-observation-capture', 'verify-real-spawn-resume', 'review-real-spawn-resume', 'render-triage-review',
 ])
 const STAGE3_COMMANDS = Object.freeze(['replay-lifecycle', 'render-lifecycle-review'])
+const STAGE4_COMMANDS = Object.freeze([
+  'research-owner-history', 'review-owner-roster', 'adjudicate-owner-ground-truth', 'freeze-owner-evaluation',
+  'verify-real-owner-evaluation', 'verify-real-ranking-decisions', 'evaluate-proposals',
+  'reconcile-proposal-metrics', 'verify-proposal-budgets', 'review-owner-ground-truth', 'render-proposal-evaluation',
+])
 const unprotectedHandlers = (handlers) => Object.fromEntries(Object.entries(handlers)
   .filter(([command]) => !TRUST_COMMANDS.has(command)))
 const domainHandler = (loader, label) => (command, runtime) => async (args) => {
@@ -169,6 +160,7 @@ const domainHandler = (loader, label) => (command, runtime) => async (args) => {
 }
 const stage2Handler = domainHandler(async () => (await import('./stage2/runtime.mjs')).stage2DomainHandlers, 'Stage 2')
 const stage3Handler = domainHandler(async () => (await import('./stage3/runtime.mjs')).stage3DomainHandlers, 'Stage 3')
+const stage4Handler = domainHandler(async () => (await import('./stage4/runtime.mjs')).stage4DomainHandlers, 'Stage 4')
 
 const handlePromotion = async (handlerName, args, runtime) =>
   (await import('./stage-promotion-command.mjs'))[handlerName](args, runtime)
@@ -186,7 +178,9 @@ export const createCommandRegistry = (runtime, injectedHandlers = {}) => ({
   'verify-stage-promotion': (args) => handlePromotion('verifyPromotionCommand', args, runtime),
   'review-stage-promotion': (args) => handlePromotion('reviewPromotionCommand', args, runtime),
   ...Object.fromEntries(STAGE2_COMMANDS.map((command) => [command, stage2Handler(command, runtime)])),
-  ...Object.fromEntries(STAGE3_COMMANDS.map((command) => [command, stage3Handler(command, runtime)])), ...unprotectedHandlers(injectedHandlers),
+  ...Object.fromEntries(STAGE3_COMMANDS.map((command) => [command, stage3Handler(command, runtime)])),
+  ...Object.fromEntries(STAGE4_COMMANDS.map((command) => [command, stage4Handler(command, runtime)])),
+  ...unprotectedHandlers(injectedHandlers),
 })
 
 export const dispatchCommand = async (args, registry) => {
