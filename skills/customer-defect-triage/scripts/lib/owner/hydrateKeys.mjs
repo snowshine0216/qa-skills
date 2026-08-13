@@ -4,7 +4,11 @@ const hydrateIssue = async (jiraConfig, issueKey, reads) => {
     reads.getAllIssueComments(jiraConfig, issueKey),
     reads.getAllIssueChangelog(jiraConfig, issueKey),
   ])
-  return { issue, comments, changelog }
+  return {
+    issue, comments, changelog,
+    requestedIssueKey: issueKey,
+    observedIssueKey: issue?.key ?? issueKey,
+  }
 }
 
 export const hydrateIssuesByKeys = async (jiraConfig, issueKeys, reads) => {

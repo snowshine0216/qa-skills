@@ -122,6 +122,36 @@ describe('stage4 runtime commands', () => {
     expect(options.trackedOpenKeys).toBeUndefined()
   })
 
+  it('research-owner-history keeps the requested Stage 1 issue key after a Jira move', async () => {
+    const outputDir = await tempDir('moved-key')
+    const source = await writeSourceManifest(outputDir, {
+      candidates: [{ key: 'BCDA-2945' }],
+      records: [{ issueKey: 'BCDA-2945' }],
+    })
+    const adapter = {
+      fetchCompleteIssues: vi.fn(async () => ({
+        issues: [{
+          issue: { key: 'CILI-65', fields: { updated: '2026-08-05T06:00:00.000Z' } },
+          comments: [{
+            id: '1',
+            created: '2026-08-05T05:01:00.000Z',
+            author: { accountId: 'x', accountType: 'atlassian' },
+          }],
+        }],
+      })),
+    }
+    const result = await runCli([
+      'research-owner-history', '--live', '--read-only', ...csvProjects,
+      '--source-manifest', source, '--output-dir', outputDir,
+    ], { ...runtime, createReadOnlyJiraAdapter: () => adapter, jiraConfig: {} })
+    const corpus = await readJson(join(outputDir, 'corpus', 'corpus-manifest.json'))
+    const ledger = (await readFile(join(outputDir, 'processor', 'raw-pre-roster-processor-evidence.jsonl'), 'utf8'))
+      .trim().split('\n').map((line) => JSON.parse(line))
+    expect(result.exitCode).toBe(0)
+    expect(corpus.generations.map((row) => row.issueKey)).toEqual(['BCDA-2945'])
+    expect(ledger.map((row) => row.issueKey)).toEqual(['BCDA-2945'])
+  })
+
   it('research-owner-history --live without --read-only is a usage error', async () => {
     const outputDir = await tempDir('live-write')
     const result = await runCli([

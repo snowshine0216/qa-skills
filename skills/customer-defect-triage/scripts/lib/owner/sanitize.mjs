@@ -25,7 +25,8 @@ const historyOf = (history) => ({
 })
 
 const issueOf = (record, sourceConfig) => ({
-  issueKey: record.issue.key,
+  issueKey: record.requestedIssueKey ?? record.issue.key,
+  observedIssueKey: record.observedIssueKey ?? record.issue.key,
   lifecycleGeneration: 1,
   sourceRevision: record.issue.fields?.updated ?? null,
   sourcePolicyVersion: sourceConfig.sourcePolicyVersion,

@@ -17,12 +17,21 @@ const persistLedger = async (outputDir, ledger) => {
   await writeFile(join(directory, 'raw-pre-roster-processor-evidence.jsonl'), `${lines}\n`)
 }
 
+const bindRequestedKeys = (issues, issueKeys) => {
+  if (!Array.isArray(issueKeys) || issueKeys.length === 0) return issues
+  return issues.map((record, index) => ({
+    ...record,
+    requestedIssueKey: issueKeys[index] ?? record.requestedIssueKey,
+    observedIssueKey: record.observedIssueKey ?? record.issue?.key,
+  }))
+}
+
 const historyFrom = async (input) => input.history ?? sanitizeFetchedHistory({
-  issues: (await input.adapter.fetchCompleteIssues(
+  issues: bindRequestedKeys((await input.adapter.fetchCompleteIssues(
     input.jiraConfig,
     input.sourceConfig,
     input.options,
-  )).issues,
+  )).issues, input.options?.issueKeys),
   context: {
     candidateCommit: input.candidateCommit,
     candidateTree: input.candidateTree,
