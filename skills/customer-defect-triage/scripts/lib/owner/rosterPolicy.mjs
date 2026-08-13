@@ -97,25 +97,59 @@ export const approveEligibleRoster = ({ policy, approval }) => {
   })
 }
 
-const matchesProjects = (restrictions, issue) => {
-  const projects = restrictions?.projects
-  return !Array.isArray(projects) || projects.includes(issue.project)
+const hasText = (value) => typeof value === 'string' && value.length > 0
+
+const allowDecision = (allowed, actual) => {
+  if (!Array.isArray(allowed)) return 'eligible'
+  if (!hasText(actual)) return 'unevaluable'
+  return allowed.includes(actual) ? 'eligible' : 'ineligible'
 }
 
-const matchesIssueKeys = (restrictions, issue) => {
-  const allowed = restrictions?.issueKeys
-  const excluded = restrictions?.excludeIssueKeys ?? []
-  return (!Array.isArray(allowed) || allowed.includes(issue.issueKey))
-    && !excluded.includes(issue.issueKey)
+const denyDecision = (denied, actual) => {
+  if (!Array.isArray(denied) || denied.length === 0) return 'eligible'
+  if (!hasText(actual)) return 'unevaluable'
+  return denied.includes(actual) ? 'ineligible' : 'eligible'
 }
 
-export const isRosterEligibleAt = (candidate, timestamp, issue) => candidate?.eligible === true
-  && candidate.managerRestriction === 'allow'
-  && candidate.availabilityRestriction === 'allow'
-  && notAfter(candidate.effectiveFrom, timestamp)
-  && before(timestamp, intervalEnd(candidate))
-  && matchesProjects(candidate.issueRestrictions, issue)
-  && matchesIssueKeys(candidate.issueRestrictions, issue)
+const combineDecision = (left, right) => {
+  if (left === 'ineligible' || right === 'ineligible') return 'ineligible'
+  if (left === 'unevaluable' || right === 'unevaluable') return 'unevaluable'
+  return 'eligible'
+}
+
+const issueRestrictionDecision = (restrictions, issue) => {
+  if (!restrictions) return 'eligible'
+  return combineDecision(
+    allowDecision(restrictions.projects, issue?.project),
+    combineDecision(
+      allowDecision(restrictions.issueKeys, issue?.issueKey),
+      denyDecision(restrictions.excludeIssueKeys, issue?.issueKey),
+    ),
+  )
+}
+
+const intervalDecision = (candidate, timestamp) => {
+  const until = intervalEnd(candidate)
+  if (!notAfter(candidate.effectiveFrom, timestamp) && !before(timestamp, candidate.effectiveFrom)) {
+    return 'unevaluable'
+  }
+  if (!before(timestamp, until) && !notAfter(until, timestamp)) return 'unevaluable'
+  return notAfter(candidate.effectiveFrom, timestamp) && before(timestamp, until)
+    ? 'eligible'
+    : 'ineligible'
+}
+
+export const rosterEligibilityAt = (candidate, timestamp, issue) => {
+  if (!candidate?.eligible || candidate.managerRestriction !== 'allow'
+    || candidate.availabilityRestriction !== 'allow') {
+    return 'ineligible'
+  }
+  const interval = intervalDecision(candidate, timestamp)
+  return interval === 'eligible' ? issueRestrictionDecision(candidate.issueRestrictions, issue) : interval
+}
+
+export const isRosterEligibleAt = (candidate, timestamp, issue) =>
+  rosterEligibilityAt(candidate, timestamp, issue) === 'eligible'
 
 export const findEligibleCandidate = (rosterPolicy, accountId, timestamp, issue) =>
   (rosterPolicy.candidates ?? []).find((row) => row.accountId === accountId

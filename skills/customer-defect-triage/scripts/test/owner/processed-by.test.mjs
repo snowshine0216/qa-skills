@@ -217,6 +217,62 @@ describe('deriveProcessedBy', () => {
     expect(result.processedBy[0].lastProcessedAt).toBe('2026-08-05T05:40:00.000Z')
   })
 
+  it('marks missing restriction inputs unresolved instead of complete empty', () => {
+    const item = namedCase('one-roster-comment')
+    const missingProject = derive({
+      comments: commentsOf(item),
+      context: issueContext({ issueKey: item.issueKey, project: undefined }),
+    })
+    const definiteNo = derive({
+      comments: commentsOf(item),
+      context: issueContext({ issueKey: item.issueKey, project: 'ZZZZ' }),
+    })
+
+    expect(missingProject.processedBy).toEqual([])
+    expect(missingProject.processingEvidenceStatus).toBe('unresolved')
+    expect(definiteNo.processedBy).toEqual([])
+    expect(definiteNo.processingEvidenceStatus).toBe('complete')
+  })
+
+  it('uses min and max comment instants independent of encounter order', () => {
+    const comments = [
+      commentEvidence({
+        commentId: 'xuyin-later',
+        accountId: CANDIDATE_ACCOUNT_IDS.xuyin,
+        created: '2026-08-05T05:40:00.000Z',
+        issueKey: 'BCFR-209',
+      }),
+      commentEvidence({
+        commentId: 'xuyin-earlier',
+        accountId: CANDIDATE_ACCOUNT_IDS.xuyin,
+        created: '2026-08-05T05:10:00.000Z',
+        issueKey: 'BCFR-209',
+      }),
+      commentEvidence({
+        commentId: 'pchen-mid',
+        accountId: CANDIDATE_ACCOUNT_IDS.pchen,
+        created: '2026-08-05T05:20:00.000Z',
+        issueKey: 'BCFR-209',
+      }),
+    ]
+    const result = derive({
+      comments,
+      context: issueContext({ issueKey: 'BCFR-209' }),
+    })
+
+    expect(result.processedBy.map(({ accountId }) => accountId)).toEqual([
+      CANDIDATE_ACCOUNT_IDS.xuyin,
+      CANDIDATE_ACCOUNT_IDS.pchen,
+    ])
+    expect(result.processedBy[0]).toMatchObject({
+      firstProcessedAt: '2026-08-05T05:10:00.000Z',
+      lastProcessedAt: '2026-08-05T05:40:00.000Z',
+    })
+    expect(result.processedBy[0].evidenceRefs.map(({ commentId }) => commentId)).toEqual([
+      'xuyin-earlier', 'xuyin-later',
+    ])
+  })
+
   it('does not reduce before a valid roster approval', () => {
     expect(() => deriveProcessedBy({
       evidence: commentsOf(namedCase('one-roster-comment')),

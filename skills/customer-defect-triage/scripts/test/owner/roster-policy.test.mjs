@@ -8,6 +8,7 @@ import {
   hashRosterPolicy,
   isRosterEligibleAt,
   loadEligibleRoster,
+  rosterEligibilityAt,
 } from '../../lib/owner/rosterPolicy.mjs'
 import { CANDIDATE_ACCOUNT_IDS, CANDIDATE_ORDER } from './fixtures.mjs'
 import { issueContext, validApproval, writeApproval } from './rosterFixtures.mjs'
@@ -68,6 +69,12 @@ describe('eligible roster policy', () => {
     expect(isRosterEligibleAt(xuyin, at, issueContext({ project: 'BCFR', issueKey: 'BCFR-201' }))).toBe(true)
     expect(isRosterEligibleAt(xuyin, at, issueContext({ project: 'BCDA', issueKey: 'BCDA-10700' }))).toBe(false)
     expect(isRosterEligibleAt(xuyin, at, issueContext({ project: 'BCFR', issueKey: 'BCFR-999' }))).toBe(false)
+    expect(rosterEligibilityAt(xuyin, at, issueContext({ project: 'BCDA', issueKey: 'BCDA-10700' })))
+      .toBe('ineligible')
+    expect(rosterEligibilityAt(xuyin, at, issueContext({ project: undefined, issueKey: 'BCFR-201' })))
+      .toBe('unevaluable')
+    expect(rosterEligibilityAt(xuyin, at, issueContext({ project: 'BCFR', issueKey: undefined })))
+      .toBe('unevaluable')
   })
 
   it('uses a half-open [effectiveFrom, effectiveTo) interval', () => {
