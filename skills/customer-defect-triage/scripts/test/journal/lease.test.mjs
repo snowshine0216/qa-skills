@@ -1,4 +1,4 @@
-import { open, mkdir, readFile, rename, stat, lstat, writeFile } from 'node:fs/promises'
+import { open, mkdir, readFile, rename, stat, lstat, unlink, writeFile } from 'node:fs/promises'
 import { mkdtemp } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -121,5 +121,59 @@ describe('projection lease', () => {
       outputDir, segments, reduce, sourcePolicyVersion: 'v2', versionBundleId: 'bundle-1',
       ...loser, deps: fsDeps(),
     })).rejects.toThrow('Projection lease is held by a live owner')
+  })
+
+  it('overlapped acquires against a leftover dead claim cannot share one fence', async () => {
+    const outputDir = await mkdtemp(join(tmpdir(), 'lease-leftover-'))
+    const segments = [await seedSegment(outputDir)]
+    await publishProjection({
+      outputDir, segments, reduce, sourcePolicyVersion: 'v2', versionBundleId: 'bundle-1',
+      ownerId: 'publisher-a', pid: 11, deps: fsDeps({ isProcessAlive: (pid) => pid === 11 }),
+    })
+    const released = JSON.parse(await readFile(join(outputDir, 'lease.json'), 'utf8'))
+    const leftoverToken = String(Number(released.fenceToken) + 1)
+    const leftoverPath = join(outputDir, `lease.fence.${leftoverToken}`)
+    await writeFile(leftoverPath, `${JSON.stringify({
+      ownerId: 'crashed', pid: 99, fenceToken: leftoverToken,
+    })}\n`)
+    let seen = 0
+    let releaseReads
+    const readsReady = new Promise((resolve) => { releaseReads = resolve })
+    let firstClaimed
+    const claimed = new Promise((resolve) => { firstClaimed = resolve })
+    let unlinked = false
+    const overlapDeps = () => fsDeps({
+      isProcessAlive: (pid) => pid !== 99,
+      readFile: async (path, encoding) => {
+        const text = await readFile(path, encoding)
+        if (String(path) === leftoverPath) {
+          seen += 1
+          if (seen === 2) releaseReads()
+          await readsReady
+        }
+        return text
+      },
+      unlink: async (path) => {
+        if (String(path) !== leftoverPath) return unlink(path)
+        if (!unlinked) {
+          unlinked = true
+          return unlink(path)
+        }
+        await claimed
+        return unlink(path)
+      },
+      writeFile: async (path, data, options) => {
+        const result = await writeFile(path, data, options)
+        if (String(path) === leftoverPath && options?.flag === 'wx') firstClaimed()
+        return result
+      },
+    })
+    const publish = (ownerId, pid) => publishProjection({
+      outputDir, segments, reduce, sourcePolicyVersion: 'v2', versionBundleId: 'bundle-1',
+      ownerId, pid, deps: overlapDeps(),
+    })
+    const settled = await Promise.allSettled([publish('run-once', 21), publish('serve', 22)])
+    expect(settled.filter((item) => item.status === 'fulfilled')).toHaveLength(1)
+    expect(settled.filter((item) => item.status === 'rejected')).toHaveLength(1)
   })
 })

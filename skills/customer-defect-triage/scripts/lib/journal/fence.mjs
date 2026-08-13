@@ -18,17 +18,18 @@ const writeExclusiveClaim = async (path, claim, deps) => {
   await fsyncFile(path, deps)
 }
 
-export const claimFenceToken = async ({ outputDir, token, ownerId, pid, deps }, retried = false) => {
+const nextToken = (token) => String(Number(token) + 1)
+
+export const claimFenceToken = async ({ outputDir, token, ownerId, pid, deps }) => {
   const path = guardedPath(outputDir, fenceClaimPath(outputDir, token))
   try {
     await writeExclusiveClaim(path, { ownerId, pid, fenceToken: token }, deps)
-    return path
+    return token
   } catch (error) {
     if (error?.code !== 'EEXIST') throw error
-    if (retried) throw new Error('Projection lease is held by a live owner')
     const claim = parseClaim(await readText(path, deps))
+    if (claim?.pid === pid) return token
     if (liveClaim(claim, deps)) throw new Error('Projection lease is held by a live owner')
-    await deps.unlink(path)
-    return claimFenceToken({ outputDir, token, ownerId, pid, deps }, true)
+    return claimFenceToken({ outputDir, token: nextToken(token), ownerId, pid, deps })
   }
 }

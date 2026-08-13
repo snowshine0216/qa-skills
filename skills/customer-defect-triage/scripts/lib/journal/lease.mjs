@@ -37,8 +37,9 @@ const takeLease = async ({ outputDir, ownerId, pid, io, requireReleased }) => {
   if (requireReleased && existing && !existing.released) {
     throw new Error('Projection lease requires recovery')
   }
-  const fenceToken = nextToken(existing)
-  await claimFenceToken({ outputDir, token: fenceToken, ownerId, pid, deps: io })
+  const fenceToken = await claimFenceToken({
+    outputDir, token: nextToken(existing), ownerId, pid, deps: io,
+  })
   try {
     return await writeLease(outputDir, buildLease({
       ownerId, pid, fenceToken, acquiredAt: io.now(),
