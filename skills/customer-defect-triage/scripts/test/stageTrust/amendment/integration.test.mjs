@@ -87,10 +87,12 @@ it("routes the amendment capture chain separately and keeps transition entry ava
     expect(routeStageTrustVerb("capture-amendment", 2)).toBe("amendment");
     expect(routeStageTrustVerb("capture-amendment-v5", 2)).toBe("amendment-v5");
     expect(routeStageTrustVerb("capture-amendment-v6", 2)).toBe("amendment-v6");
+    expect(routeStageTrustVerb("capture-amendment-v7", 2)).toBe("amendment-v7");
     expect(routeStageTrustVerb("require-entry", 2)).toBe("transition-entry");
     expect(stageTrustPaths("/canonical").amendment).toBe("/canonical/output/customer-defect-triage/gates/stage-2/trust-amendment");
     expect(stageTrustPaths("/canonical").amendmentV5).toBe("/canonical/output/customer-defect-triage/gates/stage-2/trust-amendments/v5");
     expect(stageTrustPaths("/canonical").amendmentV6).toBe("/canonical/output/customer-defect-triage/gates/stage-2/trust-amendments/v6");
+    expect(stageTrustPaths("/canonical").amendmentV7).toBe("/canonical/output/customer-defect-triage/gates/stage-2/trust-amendments/v7");
 });
 
 it("validates historical transition Git authority without comparing it to the current worktree", async () => {

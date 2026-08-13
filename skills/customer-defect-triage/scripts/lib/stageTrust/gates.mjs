@@ -51,7 +51,7 @@ const gateVerification = (value, contract, next, root) => {
     || (contract.stage === 2 && !hash(value.amendmentSealSha256))) fail("GATE_VERIFICATION_INVALID");
   if (!validGateEvidence(value.evidence, contract, next, root) || !equal(value.nextContract, next)) fail("GATE_VERIFICATION_INVALID");
   if (value.gateResultPath !== gateResultPath(root, contract.stage, contract) || !hash(value.gateResultSha256)) fail("GATE_VERIFICATION_INVALID");
-  if (contract.stage === 2 && (!realPath(value.realEvidencePath, root, "v6") || !realPath(value.realApprovalPath, root, "v6"))) fail("GATE_VERIFICATION_INVALID");
+  if (contract.stage === 2 && (!realPath(value.realEvidencePath, root, "v7") || !realPath(value.realApprovalPath, root, "v7"))) fail("GATE_VERIFICATION_INVALID");
   if (contract.stage !== 2 && (value.realEvidencePath !== null || value.realApprovalPath !== null)) fail("GATE_VERIFICATION_INVALID");
   const validPredecessorSeal = contract.stage === 2
     ? value.predecessorCapsuleSealSha256 === null : hash(value.predecessorCapsuleSealSha256);

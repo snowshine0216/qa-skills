@@ -47,9 +47,10 @@ export const STAGE_2_CONTRACT_V3 = stage2AttemptContract("v3");
 export const STAGE_2_CONTRACT_V4 = stage2AttemptContract("v4");
 export const STAGE_2_CONTRACT_V5 = stage2AttemptContract("v5");
 export const STAGE_2_CONTRACT_V6 = stage2AttemptContract("v6");
-export const STAGE_2_CONTRACT = STAGE_2_CONTRACT_V6;
-export const stage2ContractVariant = (version) => ({ v2: STAGE_2_CONTRACT_V2, v3: STAGE_2_CONTRACT_V3, v4: STAGE_2_CONTRACT_V4, v5: STAGE_2_CONTRACT_V5, v6: STAGE_2_CONTRACT_V6 })[version] ?? null;
-export const stage2AttemptVersion = (value) => ["v2", "v3", "v4", "v5", "v6"].find((version) => same(value, stage2ContractVariant(version))) ?? null;
+export const STAGE_2_CONTRACT_V7 = stage2AttemptContract("v7");
+export const STAGE_2_CONTRACT = STAGE_2_CONTRACT_V7;
+export const stage2ContractVariant = (version) => ({ v2: STAGE_2_CONTRACT_V2, v3: STAGE_2_CONTRACT_V3, v4: STAGE_2_CONTRACT_V4, v5: STAGE_2_CONTRACT_V5, v6: STAGE_2_CONTRACT_V6, v7: STAGE_2_CONTRACT_V7 })[version] ?? null;
+export const stage2AttemptVersion = (value) => ["v2", "v3", "v4", "v5", "v6", "v7"].find((version) => same(value, stage2ContractVariant(version))) ?? null;
 export const STAGE_3_CONTRACT = stage(3, [
     ["A1", ["automated/A1/vitest.json"], "stage3-lifecycle-tests"], ["A2", ["automated/A2/vitest.json"], "stage3-summary-tests"],
     ["A3", ["automated/A3/vitest.json"], "stage3-recent-tests"], ["A4", ["automated/A4/vitest.json"], "stage3-outbox-tests"],
@@ -105,7 +106,7 @@ export const STAGE_7_CONTRACT = stage(7, [
       "rollout/real/jenkins/run-manifest.json rollout/real/jenkins/run-receipt.json rollout/real/policy/approval.json"
     ).split(" "), "stage7-rollout"],
 ]);
-export const STAGE_CONTRACTS = Object.freeze(Object.fromEntries([STAGE_2_CONTRACT_V6, STAGE_3_CONTRACT, STAGE_4_CONTRACT,
+export const STAGE_CONTRACTS = Object.freeze(Object.fromEntries([STAGE_2_CONTRACT_V7, STAGE_3_CONTRACT, STAGE_4_CONTRACT,
   STAGE_5_CONTRACT, STAGE_6_CONTRACT, STAGE_7_CONTRACT].map((value) => [value.stage, value])));
 export const stageContract = (stage) => STAGE_CONTRACTS[stage] ?? null;
 export const gateRoot = (root) => `${root}/output/customer-defect-triage/gates`;

@@ -1,13 +1,13 @@
 import { dirname, join } from "node:path";
 import { sha256 } from "./lib/sha256.mjs";
 import { parseStageTrustArgs, routeStageTrustVerb, requireStageGate, stageTrustPaths, writeStageGate, validateStage7Options } from "./lib/stageTrust/core.mjs";
-import { CAPSULE_FILES, STAGE_2_CONTRACT, STAGE_2_CONTRACT_V2, STAGE_2_CONTRACT_V3, STAGE_2_CONTRACT_V4, STAGE_2_CONTRACT_V5, TRANSITION_FILES } from "./lib/stageTrust/contract.mjs";
+import { CAPSULE_FILES, STAGE_2_CONTRACT, STAGE_2_CONTRACT_V2, STAGE_2_CONTRACT_V3, STAGE_2_CONTRACT_V4, STAGE_2_CONTRACT_V5, STAGE_2_CONTRACT_V6, TRANSITION_FILES } from "./lib/stageTrust/contract.mjs";
 import { createStageTrustFs } from "./lib/stageTrust/fs.mjs";
 import { requireStage5Entry, recordPredecessor, sealEntry } from "./lib/stageTrust/entry.mjs";
 import { REAL_ARTIFACT_NAMES, fail } from "./lib/stageTrust/registry.mjs";
 import { captureSuccessor, reviewSuccessor, validateSuccessorTransition, verifySuccessor } from "./lib/stageTrust/transition.mjs";
 import { historicalTransitionDeps, runAmendmentCommand, validateExistingAmendment } from "./lib/stageTrust/amendment/integration.mjs";
-import { loadStage2V6Authority } from "./lib/stageTrust/amendment/loader.mjs";
+import { loadStage2V7Authority } from "./lib/stageTrust/amendment/loader.mjs";
 import { runVersionedAmendment } from "./lib/stageTrust/amendment/commands.mjs";
 import { createStageTrustContexts } from "./lib/stageTrust/commands/context.mjs";
 import { validateStage2RelocatedStorage } from "./lib/realEvidence/adapters/governedStorage.mjs";
@@ -21,18 +21,22 @@ export const STAGE2_POST_MIGRATION_FILES = Object.freeze([
   ...["baseline.json", "successor.json", "contract.json", "verification.json", "approval.json", "seal.json"].map((name) => `trust-amendments/v4/${name}`),
   ...["baseline.json", "successor.json", "contract.json", "verification.json", "approval.json", "seal.json"].map((name) => `trust-amendments/v5/${name}`),
   ...["baseline.json", "successor.json", "contract.json", "verification.json", "approval.json", "seal.json"].map((name) => `trust-amendments/v6/${name}`),
+  ...["baseline.json", "successor.json", "contract.json", "verification.json", "approval.json", "seal.json"].map((name) => `trust-amendments/v7/${name}`),
   ...Object.entries(STAGE_2_CONTRACT.evidence).filter(([id]) => id !== "E2")
     .flatMap(([, { paths }]) => paths.filter((path) => !path.startsWith("@repository/"))),
   ...Object.values(STAGE_2_CONTRACT_V2.evidence).flatMap(({ paths }) => paths.filter((path) => !path.startsWith("@repository/"))),
   ...Object.values(STAGE_2_CONTRACT_V3.evidence).flatMap(({ paths }) => paths.filter((path) => !path.startsWith("@repository/"))),
   ...Object.values(STAGE_2_CONTRACT_V4.evidence).flatMap(({ paths }) => paths.filter((path) => !path.startsWith("@repository/"))),
   ...Object.values(STAGE_2_CONTRACT_V5.evidence).flatMap(({ paths }) => paths.filter((path) => !path.startsWith("@repository/"))),
+  ...Object.values(STAGE_2_CONTRACT_V6.evidence).flatMap(({ paths }) => paths.filter((path) => !path.startsWith("@repository/"))),
   ...REAL_ARTIFACT_NAMES.map((name) => `real/E2/${name}`),
   ...REAL_ARTIFACT_NAMES.map((name) => `attempts/v3/real/E2/${name}`),
   ...REAL_ARTIFACT_NAMES.map((name) => `attempts/v4/real/E2/${name}`),
   ...REAL_ARTIFACT_NAMES.map((name) => `attempts/v5/real/E2/${name}`),
   ...REAL_ARTIFACT_NAMES.map((name) => `attempts/v6/real/E2/${name}`),
+  ...REAL_ARTIFACT_NAMES.map((name) => `attempts/v7/real/E2/${name}`),
   "attempts/v6/gate-result.json",
+  "attempts/v7/gate-result.json",
   ...["trace.json", "cost.json", "journal.json"].map((name) => `real/durable-records/attempt-126541196ef1e4f9/${name}`),
   ...["automated/A1/vitest.json", "automated/A2/vitest.json", "automated/A2/comment-author-facts.json", "automated/A2/full-comment-inventory.json", "automated/A2/sanitized-observation-evidence.json", "automated/A3/vitest.json", "automated/A4/evaluation.json", "automated/A5/result.json", "eyeball/E1/chronological-evidence.md", "eyeball/E1/comment-author-provenance.md"],
 ].map((path) => `gates/stage-2/${path}`));
@@ -157,7 +161,7 @@ export const stage2AmendmentAuthority = async () => {
   const fs = runtimeFs(), currentHead = await fs.currentHead(), paths = stageTrustPaths(stageTrustRoot());
   const { transitionDeps } = createStageTrustContexts({ fs, currentHead, directory: paths.transition, paths,
     approvedPredecessor: APPROVED_PREDECESSOR, approvedStage1E1: APPROVED_STAGE1_E1, productionPromotion });
-  return loadStage2V6Authority({ fs, paths, currentHead, transitionDeps });
+  return loadStage2V7Authority({ fs, paths, currentHead, transitionDeps });
 };
 export async function runStageTrust(args) {
   const { verb, values } = parseStageTrustArgs(args);
@@ -174,6 +178,7 @@ export async function runStageTrust(args) {
   if (route === "amendment-v4") return runVersionedAmendment({ ...input, version: "v4" });
   if (route === "amendment-v5") return runVersionedAmendment({ ...input, version: "v5" });
   if (route === "amendment-v6") return runVersionedAmendment({ ...input, version: "v6" });
+  if (route === "amendment-v7") return runVersionedAmendment({ ...input, version: "v7" });
   if (route === "entry") return runEntry(input);
   return runGate(input);
 }

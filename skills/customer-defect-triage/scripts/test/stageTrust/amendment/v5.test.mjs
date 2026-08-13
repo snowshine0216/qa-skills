@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { captureSuccessorAmendment, validateSuccessorCaptureRepository, validateSuccessorRepositoryAuthority } from "../../../lib/stageTrust/amendment/successor.mjs";
-import { STAGE_2_CONTRACT_V5, STAGE_2_CONTRACT_V6 } from "../../../lib/stageTrust/contract.mjs";
+import { STAGE_2_CONTRACT_V5, STAGE_2_CONTRACT_V6, STAGE_2_CONTRACT_V7 } from "../../../lib/stageTrust/contract.mjs";
 import { text } from "../../../lib/stageTrust/contract.mjs";
 import { sha256 } from "../../../lib/sha256.mjs";
 
@@ -66,4 +66,19 @@ it("captures a closed v6 package chained to v5 and requires the entire prior pro
   for (const key of ["baselineProtectedPaths", "protectedPaths"]) omission["contract.json"][key] = omission["contract.json"][key].filter((path) => path !== priorProtectedPath);
   await expect(validateSuccessorRepositoryAuthority({ files: sealedFiles(omission, "v6"), priorSealSha256: "f".repeat(64), currentHead: "d".repeat(40), version: "v6" },
     { ...base, requiredProtectedPaths: [priorProtectedPath], verifyRepositoryMap: async () => undefined })).rejects.toThrow("AMENDMENT_V6_INVALID");
+});
+it("captures a closed v7 package chained to v6 and requires the entire prior protected surface", async () => {
+  const written = [], changedPaths = ["skills/customer-defect-triage/scripts/lib/stageTrust/fs.mjs"];
+  const priorProtectedPath = "skills/customer-defect-triage/scripts/lib/stageTrust/amendment/loader.mjs";
+  const protectedPaths = [...changedPaths, priorProtectedPath];
+  const base = { changedPathsRange: async () => changedPaths, commitTree: async () => "c".repeat(40),
+    entryAtCommit: async () => ({ oid: "a".repeat(40), mode: "100644", type: "blob" }), stage2Contract: STAGE_2_CONTRACT_V7,
+    isFirstParentAncestor: async () => true, protectedPaths, writePackage: async (documents) => written.push(documents) };
+  await captureSuccessorAmendment({ baselineCommit: "b".repeat(40), successorCommit: "d".repeat(40), priorSealSha256: "f".repeat(64), version: "v7" }, base);
+  expect(written[0]["contract.json"].realEvidenceVersion).toBe("attempts/v7");
+  const omission = structuredClone(written[0]);
+  for (const map of [omission["baseline.json"].protectedBlobs, omission["successor.json"].protectedBlobs]) delete map[priorProtectedPath];
+  for (const key of ["baselineProtectedPaths", "protectedPaths"]) omission["contract.json"][key] = omission["contract.json"][key].filter((path) => path !== priorProtectedPath);
+  await expect(validateSuccessorRepositoryAuthority({ files: sealedFiles(omission, "v7"), priorSealSha256: "f".repeat(64), currentHead: "d".repeat(40), version: "v7" },
+    { ...base, requiredProtectedPaths: [priorProtectedPath], verifyRepositoryMap: async () => undefined })).rejects.toThrow("AMENDMENT_V7_INVALID");
 });

@@ -20,10 +20,10 @@ describe('customer-defect-triage canonical root', () => {
     expect(runtimeFor({ home: () => '/fixture' }).home()).toBe('/fixture')
   })
 
-  it('builds the default durable loader with the active v6 attempt version', async () => {
+  it('builds the default durable loader with the active v7 attempt version', async () => {
     vi.clearAllMocks()
     await runtimeFor({ canonicalRoot: '/canonical' }).loadDurableRecord({ stream: 'trace', manifest: { attemptId: 'attempt-aaaaaaaaaaaaaaaa' } })
-    expect(createProductionRealEvidenceAdapters).toHaveBeenCalledWith({ canonicalRoot: '/canonical', attemptVersion: 'v6' })
+    expect(createProductionRealEvidenceAdapters).toHaveBeenCalledWith({ canonicalRoot: '/canonical', attemptVersion: 'v7' })
   })
 
   it('keeps authenticated outer adapters available to every real E2 command', async () => {

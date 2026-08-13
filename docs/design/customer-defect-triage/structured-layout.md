@@ -1,6 +1,6 @@
 # Customer Defect Triage Structured Layout
 
-**Status:** Active. V1–v5 authority and evidence are immutable, superseded records. V4 is partial real-E2 evidence, and v5 is complete but superseded evidence; neither is an active capture. The v6 successor chains the sealed v5 digest and is the only active Stage 2 capture and capsule contract; it must never rewrite earlier bytes.
+**Status:** Active. V1–v6 authority and evidence are immutable, superseded records. V4 is partial real-E2 evidence, and v5–v6 are complete but superseded evidence; none is an active capture. The v7 successor chains the sealed v6 digest and is the only active Stage 2 capture and capsule contract; it must never rewrite earlier bytes.
 
 Read this document before adding or moving customer-defect-triage code, tests, fixtures, run state, or sealed evidence.
 
@@ -38,7 +38,7 @@ skills/customer-defect-triage/
     │   │   │   ├── governedStorage.mjs
     │   │   │   ├── index.mjs
     │   │   │   └── outerDispatch.mjs
-│   │   ├── v2/                     # parameterized v2–v6 evidence schemas
+│   │   ├── v2/                     # parameterized v2–v7 evidence schemas
     │   │   │   ├── bundle.mjs
     │   │   │   ├── lifecycle.mjs
     │   │   │   ├── publication.mjs
@@ -75,7 +75,7 @@ skills/customer-defect-triage/
 
 Tests mirror production ownership. For example, `scripts/lib/realEvidence/v2/publication.mjs` is covered in `scripts/test/realEvidence/v2/publication.test.mjs`, and amendment topology tests live under `scripts/test/stageTrust/amendment/`.
 
-The reviewed v5 map is immutable historical input: it had 45 changed paths and 169 protected paths. The active v6 map must preserve that complete set and add its own exact changed paths plus the active execution/resource closure. Counts are candidate-specific and must be recomputed for every successor; historical 61/117/85 counts must not be used as active sizing or authority criteria.
+The reviewed v5 map is immutable historical input: it had 45 changed paths and 169 protected paths. The active v7 map must preserve the complete prior v1–v6 set and add its own exact changed paths plus the active execution/resource closure. Counts are candidate-specific and must be recomputed for every successor; historical 61/117/85 counts must not be used as active sizing or authority criteria.
 
 ## Mutable run layout
 
@@ -95,7 +95,7 @@ Do not flatten captures, workspaces, ledgers, and reports into the skill output 
 
 ## Sealed Stage 2 gate layout
 
-Gate evidence is immutable authority, not mutable run state. Fresh capture uses only the v6 subtree; the frozen legacy `real/` location plus `attempts/v2/` through `attempts/v5/` and their corresponding trust amendments are superseded evidence and remain readable only for chain validation. V4 is incomplete real-E2 evidence, while v5 is complete but superseded; neither can qualify for the v6 capsule:
+Gate evidence is immutable authority, not mutable run state. Fresh capture uses only the v7 subtree; the frozen legacy `real/` location plus `attempts/v2/` through `attempts/v6/` and their corresponding trust amendments are superseded evidence and remain readable only for chain validation. V4 is incomplete real-E2 evidence, while v5–v6 are complete but superseded; none can qualify for the v7 capsule:
 
 ```text
 /Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage/gates/stage-2/
@@ -128,14 +128,16 @@ Gate evidence is immutable authority, not mutable run state. Fresh capture uses 
 │   ├── v3/                         # sealed predecessor, six locked files
 │   ├── v4/                         # sealed predecessor, partial E2 evidence
 │   ├── v5/                         # immutable superseded successor, six locked files
-│   └── v6/                         # active successor, six locked files
+│   ├── v6/                         # immutable superseded successor, six locked files
+│   └── v7/                         # active successor, six locked files
 ├── attempts/
 │   ├── v2/                         # immutable superseded A1–A5/E1/E2 bytes
 │   ├── v3/                         # immutable superseded A1–A5/E1 and partial E2 bytes
 │   ├── v4/                         # immutable partial E2 evidence
 │   ├── v5/                         # immutable superseded A1–A5/E1/E2 bytes
-│   └── v6/
-│       ├── gate-result.json         # active v6 capsule manifest
+│   ├── v6/                         # immutable superseded A1–A5/E1/E2 bytes
+│   └── v7/
+│       ├── gate-result.json         # active v7 capsule manifest
 │       ├── automated/{A1,A2,A3,A4,A5}/
 │       ├── eyeball/E1/
 │       └── real/
@@ -166,13 +168,13 @@ Gate evidence is immutable authority, not mutable run state. Fresh capture uses 
     └── seal.json
 ```
 
-Each trust directory has exact six-file cardinality. Real E2 has exact ten-file cardinality. A gate capsule has exact four-file cardinality. Extra siblings inside those governed packages fail validation. The active Stage 2 gate result is append-only at `attempts/v6/gate-result.json`; the root `gate-result.json` is immutable v5 history and is never overwritten or rebound by a v6 capsule.
+Each trust directory has exact six-file cardinality. Real E2 has exact ten-file cardinality. A gate capsule has exact four-file cardinality. Extra siblings inside those governed packages fail validation. The active Stage 2 gate result is append-only at `attempts/v7/gate-result.json`; the root `gate-result.json` is immutable v5 history and is never overwritten or rebound by a v7 capsule.
 
-The active `write-gate` and `require-gate` paths accept only the matched v6 amendment, v6 E2 schemas, `attempts/v6` evidence, and `attempts/v6/gate-result.json`. The pinned source verifier accepts internally coherent v2–v6 packages, but mixed versions are rejected before publication. The privileged installed verifier remains a separately reviewed deployment boundary.
+The active `write-gate` and `require-gate` paths accept only the matched v7 amendment, v7 E2 schemas, `attempts/v7` evidence, and `attempts/v7/gate-result.json`. The pinned source verifier accepts internally coherent v2–v7 packages, but mixed versions are rejected before publication. The privileged installed verifier remains a separately reviewed deployment boundary.
 
 ## Governed durable records
 
-`attempts/v6/real/durable-records/` is dynamic only at the attempt-directory level. Earlier attempt directories and the legacy `real/durable-records/` tree are frozen historical evidence. Every accepted active attempt directory:
+`attempts/v7/real/durable-records/` is dynamic only at the attempt-directory level. Earlier attempt directories and the legacy `real/durable-records/` tree are frozen historical evidence. Every accepted active attempt directory:
 
 - is named exactly `attempt-<16-lowercase-hex>`;
 - contains exactly `trace.json`, `cost.json`, and `journal.json`—no partial group and no extras;

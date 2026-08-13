@@ -168,7 +168,7 @@ export const runtimeFor = (deps) => ({
   publisher: deps.publisher,
   amendmentDescriptor: deps.amendmentDescriptor,
   rateAuthority: deps.rateAuthority,
-  loadDurableRecord: deps.loadDurableRecord ?? ((options) => loadDurableRecordLazy(options, { ...deps, attemptVersion: 'v6' })),
+  loadDurableRecord: deps.loadDurableRecord ?? ((options) => loadDurableRecordLazy(options, { ...deps, attemptVersion: 'v7' })),
   verifyDispatchAuthority: deps.verifyDispatchAuthority ?? ((options) => verifyDispatchAuthorityLazy(options, deps)),
 })
 

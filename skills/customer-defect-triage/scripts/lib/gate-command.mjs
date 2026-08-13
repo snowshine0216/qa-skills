@@ -13,7 +13,7 @@ export const stageFromArgs = (args) => {
 }
 
 const gatePath = (home, stage) => buildSkillRunPath(home, 'customer-defect-triage',
-  stage === 2 ? 'gates/stage-2/attempts/v6/gate-result.json' : `gates/stage-${stage}/gate-result.json`)
+  stage === 2 ? 'gates/stage-2/attempts/v7/gate-result.json' : `gates/stage-${stage}/gate-result.json`)
 
 const evidencePath = (id) =>
   id.startsWith('E') ? `eyeball/${id}.md` : `automated/${id}.txt`

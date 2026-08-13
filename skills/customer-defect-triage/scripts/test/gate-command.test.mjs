@@ -100,12 +100,12 @@ describe('requireGate', () => {
     await expect(requireGate(2, deps({ readJson: async () => stageTwo }), '/safe/promotion/seal.json')).rejects.toThrow('Stage 2 gate does not name current HEAD')
   })
 
-  it('reads only the active v6 Stage 2 gate result path', async () => {
+  it('reads only the active v7 Stage 2 gate result path', async () => {
     const document = { schemaVersion: 'customer-defect-triage/stage-gate-result/v1', status: 'green', candidateCommit: HEAD,
       candidateTree: 'c'.repeat(40), residualFindingCount: 0, metrics: {}, evidence: Object.fromEntries(['A1', 'A2', 'A3', 'A4', 'A5', 'E1', 'E2'].map((id) => [id, {}])) }
     const readJson = vi.fn(async () => document)
     await expect(requireGate(2, deps({ readJson }))).resolves.toBe(document)
-    expect(readJson).toHaveBeenCalledWith('/safe/output/customer-defect-triage/gates/stage-2/attempts/v6/gate-result.json')
+    expect(readJson).toHaveBeenCalledWith('/safe/output/customer-defect-triage/gates/stage-2/attempts/v7/gate-result.json')
   })
 
   it('rejects an invalid Stage 2 active gate result', async () => {

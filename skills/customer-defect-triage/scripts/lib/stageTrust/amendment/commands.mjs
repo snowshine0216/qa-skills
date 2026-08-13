@@ -2,12 +2,12 @@ import { sha256 } from "../../sha256.mjs";
 import { stage2ContractVariant } from "../contract.mjs";
 import { captureSuccessorAmendment, reviewSuccessorAmendment, verifySuccessorAmendment } from "./successor.mjs";
 import { completeProtectedPaths, STAGE2_ACTIVE_RUNTIME_ROOTS } from "./protectedSurface.mjs";
-import { loadStage2V4Authority, loadStage2V5Authority } from "./loader.mjs";
+import { loadStage2V4Authority, loadStage2V5Authority, loadStage2V6Authority } from "./loader.mjs";
 
-const predecessorPath = (paths, version) => ({ v3: paths.amendmentV2, v4: paths.amendmentV3, v5: paths.amendmentV4, v6: paths.amendmentV5 })[version] ?? paths.amendment;
+const predecessorPath = (paths, version) => ({ v3: paths.amendmentV2, v4: paths.amendmentV3, v5: paths.amendmentV4, v6: paths.amendmentV5, v7: paths.amendmentV6 })[version] ?? paths.amendment;
 const protectedPaths = async (version, fs, paths, currentHead, transitionDeps, changedPaths) => {
-  if (!["v5", "v6"].includes(version)) return undefined;
-  const loader = version === "v6" ? loadStage2V5Authority : loadStage2V4Authority;
+  if (!["v5", "v6", "v7"].includes(version)) return undefined;
+  const loader = version === "v7" ? loadStage2V6Authority : version === "v6" ? loadStage2V5Authority : loadStage2V4Authority;
   const prior = await loader({ fs, paths, currentHead, transitionDeps }, { active: false });
   return completeProtectedPaths({ changedPaths, priorProtectedPaths: prior.protectedPaths, roots: STAGE2_ACTIVE_RUNTIME_ROOTS,
     readModule: (path) => fs.textAtCommit(currentHead, path) });
@@ -15,7 +15,7 @@ const protectedPaths = async (version, fs, paths, currentHead, transitionDeps, c
 const commandDeps = (fs, paths, currentHead, directoryPath, version, transitionDeps) => ({
   changedPathsRange: fs.changedPathsRange, commitTree: fs.commitTree, isFirstParentAncestor: fs.isFirstParentAncestor,
   entryAtCommit: fs.entryAtCommit, verifyRepositoryMap: fs.verifyRepositoryMap, stage2Contract: stage2ContractVariant(version),
-  ...(["v5", "v6"].includes(version) ? { protectedPaths: (changedPaths) => protectedPaths(version, fs, paths, currentHead, transitionDeps, changedPaths) } : {}),
+  ...(["v5", "v6", "v7"].includes(version) ? { protectedPaths: (changedPaths) => protectedPaths(version, fs, paths, currentHead, transitionDeps, changedPaths) } : {}),
   readFiles: async (names) => Object.fromEntries(await Promise.all(names.map(async (name) => [name, await fs.readBound(paths.root, `${directoryPath}/${name}`)]))),
   writePackage: (documents, prior = [], final = false) => fs.writePackage(directoryPath, documents, prior, final, paths.root, currentHead),
 });

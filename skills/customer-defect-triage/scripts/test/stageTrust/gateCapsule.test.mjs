@@ -15,7 +15,7 @@ it("durably prepares a four-document capsule only after complete A1-A5/E1-E2 val
   const written = [];
   const result = await writeGate(gateInput(), deps(written));
   expect(Object.keys(written[0]).sort()).toEqual(["approval.json", "contract.json", "seal.json", "verification.json"]);
-  expect(result.verification.gateResultPath).toBe(`${gates}/stage-2/attempts/v6/gate-result.json`);
+  expect(result.verification.gateResultPath).toBe(`${gates}/stage-2/attempts/v7/gate-result.json`);
   expect(result.seal.status).toBe("green");
 });
 it("rejects fixture E2 paths and missing or misgrouped A5 before any write", async () => {
@@ -173,8 +173,8 @@ it("fails closed when the fixed Stage 2-to-3 production chain cannot bind facts"
   const deps = { safeRoot: root, hashText: sha256, readBound: recordingRead(reads) };
   await expect(validateEvidenceProfiles({}, { stage: 4, evidence: {} }, deps, oid, tree, "a".repeat(64)))
     .rejects.toThrow("STAGE4_EVIDENCE_COHERENCE_INVALID");
-  expect(reads.sort()).toEqual(["stage-2/attempts/v6/automated/A2/comment-author-facts.json",
-    "stage-2/attempts/v6/automated/A2/full-comment-inventory.json", "stage-2/gate-capsule/seal.json",
+  expect(reads.sort()).toEqual(["stage-2/attempts/v7/automated/A2/comment-author-facts.json",
+    "stage-2/attempts/v7/automated/A2/full-comment-inventory.json", "stage-2/gate-capsule/seal.json",
     "stage-2/gate-capsule/verification.json", "stage-3/gate-capsule/seal.json", "stage-3/gate-capsule/verification.json"]
     .map((path) => `${gates}/${path}`).sort());
 });

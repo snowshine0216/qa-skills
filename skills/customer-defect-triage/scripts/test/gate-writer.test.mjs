@@ -11,7 +11,7 @@ const OPTIONS = {
 }
 const STAGE_2_OPTIONS = {
   stage: 2, decision: 'green', automatedIds: ['A1', 'A2', 'A3', 'A4', 'A5'], eyeballIds: ['E1', 'E2'],
-  approvedBy: 'xuyin', outputDir: '/safe/gates/stage-2/attempts/v6',
+  approvedBy: 'xuyin', outputDir: '/safe/gates/stage-2/attempts/v7',
 }
 
 describe('buildGateDocument', () => {
@@ -99,14 +99,14 @@ describe('writeGateResult', () => {
     expect(result.document.approvedBy).toBe('xuyin')
   })
 
-  it('publishes the active Stage 2 manifest append-only under attempts/v6 without touching v5 history', async () => {
+  it('publishes the active Stage 2 manifest append-only under attempts/v7 without touching v6 history', async () => {
     const writeFile = vi.fn(async () => {})
     const result = await writeGateResult(STAGE_2_OPTIONS, {
       worktreeStatus: () => '', headCommit: () => '0123456789abcdef0123456789abcdef01234567', headTree: () => 'a'.repeat(40),
       readEvidence: vi.fn(async () => JSON.stringify({ success: true, testResults: [] })),
       mkdir: vi.fn(async () => {}), writeFile, now: () => '2026-08-13T00:00:00.000Z',
     })
-    expect(result.path).toBe('/safe/gates/stage-2/attempts/v6/gate-result.json')
+    expect(result.path).toBe('/safe/gates/stage-2/attempts/v7/gate-result.json')
     expect(result.document).toMatchObject({ schemaVersion: 'customer-defect-triage/stage-gate-result/v1', candidateTree: 'a'.repeat(40) })
     expect(writeFile).toHaveBeenCalledWith(result.path, expect.any(String), { encoding: 'utf8', flag: 'wx', mode: 0o400 })
     expect(writeFile.mock.calls.map(([path]) => path)).not.toContain('/safe/gates/stage-2/gate-result.json')

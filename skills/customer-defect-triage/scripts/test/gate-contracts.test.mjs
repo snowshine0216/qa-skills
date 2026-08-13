@@ -12,7 +12,7 @@ describe('Stage gate contracts', () => {
     })
   })
 
-  it('requires the complete active v6 Stage 2 evidence set', () => {
+  it('requires the complete active v7 Stage 2 evidence set', () => {
     expect(STAGE_GATE_CONTRACTS[2]).toEqual({
       automated: ['A1', 'A2', 'A3', 'A4', 'A5'], eyeball: ['E1', 'E2'],
     })

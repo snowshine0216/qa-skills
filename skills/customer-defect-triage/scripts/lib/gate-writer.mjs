@@ -29,7 +29,7 @@ const defaultReadEvidence = async (path) => {
 
 const evidencePaths = (options) => options.stage === 2
   ? Object.values(STAGE_2_CONTRACT.evidence).flatMap(({ paths }) => paths
-    .filter((path) => !path.startsWith('@repository/')).map((path) => path.replace('attempts/v6/', '')))
+    .filter((path) => !path.startsWith('@repository/')).map((path) => path.replace('attempts/v7/', '')))
   : options.stage === 1
   ? [...options.automatedIds, ...options.eyeballIds].map(stage1EvidencePath)
   : [

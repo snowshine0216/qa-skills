@@ -37,4 +37,4 @@ Stage 1 establishes source-faithful Jira ingestion, sanitization, and reconcilia
 
 ## Stage 2 recovery layout
 
-Active Stage 2 recovery evidence is structured beneath `output/customer-defect-triage/gates/stage-2/attempts/v6/`; the v6 amendment is `trust-amendments/v6/`. The v6 capsule binds `attempts/v6/gate-result.json`. Do not overwrite the root `stage-2/gate-result.json`: it is immutable superseded v5 history. See `docs/design/customer-defect-triage/structured-layout.md` for the complete durable layout and lock rules.
+Active Stage 2 recovery evidence is structured beneath `output/customer-defect-triage/gates/stage-2/attempts/v7/`; the v7 amendment is `trust-amendments/v7/`. The v7 capsule binds `attempts/v7/gate-result.json`. Do not overwrite the root `stage-2/gate-result.json`: it is immutable superseded v5 history. See `docs/design/customer-defect-triage/structured-layout.md` for the complete durable layout and lock rules.

@@ -16,17 +16,13 @@ The user approved [Parallel-Lane Acceleration](../superpowers/plans/2026-08-12-c
 
 ## Stage status
 
-### Active Stage 2 v6 closure-readiness checkpoint — 2026-08-13
+### Active Stage 2 v7 — implementation in progress, not sealed — 2026-08-13
 
-- Worktree: `/Users/xuyin/.codex/worktrees/customer-defect-triage/qa-skills`; branch: `codex/customer-defect-triage-s2`.
-- Exact successor candidate is current `HEAD` on `codex/customer-defect-triage-s2`. Read the OID and tree with `git rev-parse HEAD` and `git rev-parse 'HEAD^{tree}'`. It must remain the direct child of sealed v5 baseline `26c83c3c393687cee93bb0fd4c7d8d3b105a829b`. It supersedes Spec-rejected `e838866481658629b603601ad5110b0f49f23ce7`. Do not embed a self-referential successor SHA in this file.
-- Spec P2s and both nonblocking cleanups are in this successor: the remediation plan now has a historical v2–v5 decisions table plus an active v6 table; `production-fs.test.mjs` is gone; regressions live at `scripts/test/stageTrust/fs.test.mjs` and `scripts/test/stageTrust/rollout.test.mjs`; `requireActiveStage2Gate` replaces the throw-IIFE; A1 requires the complete v1–v6 historical chain.
-- Focused v6 suite: 14 files / 161 tests passed, including the new mirrored tests and gate-command characterizing case. Isolation scanners pass once the deletion is staged. Dirty-tree `npm test` reported 1,692 Vitest files / 20,023 tests passed, 3 scanner ENOENT failures on the still-tracked deleted file, isolation passed, cleanup 13/13, and five pre-existing `run-sh-node-runtime.bats` nvm-harness cases failed with `harness never ran to completion` (no bash files changed). Re-run isolation scanners after the amend; do not treat those five nvm-harness cases as v6 regressions.
-- Fresh exact-OID Spec and Standards/Security reviews are still required against the amended OID. Do not install the verifier or write v6 authority/evidence before both approve.
-- The reviewed verifier source hash is `e2e7c63fda55fe28c75b7d9bb369e74d87ad4b093daaa8faa29df1c42e8eb3a5`, but the installed root-owned verifier remains the older v5 executable hash `eb1c4ef1a482b9e03f7f740314c9f3d5fddd4e0e021ce06dda25b2503409d3f7` (`root:wheel:0555`). Installation will require administrator authentication because `sudo -n` is unavailable.
-- No v6 canonical authority/evidence bytes have been written. Continue to use only `/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage`; `/Users/xuyin/.qa-skills/output/customer-defect-triage` remains absent. Preserve all canonical v1–v5 bytes, including root v5 gate result SHA-256 `c40bc51a1acc7d7ec987869159d04ef90637055f19ecd088668a0aa76f8eda20`.
-- After both reviews approve: install and verify the reviewed root-owned verifier; capture/review/seal `trust-amendments/v6/`; recapture A1–A5/E1; perform one fresh authenticated `gpt-5.6-terra`/medium E2 call; publish/verify/approve its exact durable package; write the append-only application gate and the four-file StageTrust capsule; run `require-gate --stage 2`; then stop for the user's Stage 2 review.
-- User-reserved boundary: do not run `stage-done`, close Stage 2, merge, push, or create a pull request. The user authorized implementation reviews, authenticated dispatch, real-E2 approval, and final capsule approval, but reserved actual Stage 2 closure.
+- Worktree: `/Users/xuyin/.codex/worktrees/customer-defect-triage/qa-skills`; branch: `codex/customer-defect-triage-s2`. No PR. Not merged.
+- Sealed v6 candidate remains `1524562106128c356d361a67bfda0faefd9c4682`. Current `HEAD` is first-parent child `aa7dcd770d7d793feff86d92ef14207404b0f488` plus the in-progress v7 successor commit. Do not amend `15245621`.
+- Append-only v7 is authorized to rebind the three isolated post-seal tests that invalidated live v6 authority. Code activation is in progress; the live v7 package is not captured, sealed, or written.
+- Sealed package bytes under `trust-amendments/v1`–`v6` and `attempts/v1`–`v6` must stay untouched. Do not run `capture-amendment-v7`, `verify-amendment-v7`, `review-amendment-v7`, `write-gate`, or `require-gate` against the live canonical root in this implementation pass.
+- The installed verifier is not replaced. Capture/review of the v7 package remains a later serial step.
 
 ### Historical v3–v5 recovery record — superseded by active v6 checkpoint
 
@@ -174,10 +170,11 @@ Exact-OID reviews of `801fe986` rejected two remaining trust gaps: the inventory
 - [x] Captured, verified, explicitly approved as `xuyin`, and sealed the append-only amendment at the canonical root. The exact six-file package is locked, and production `require-entry --stage 2` passes.
 - [x] With separate explicit authorization, installed and verified the root-owned authority verifier and allowed-signers record. Exact hash, owner/mode, ancestry, signer fingerprint, namespace proof, fail-closed live probe, and 13 focused tests are green.
 - [x] Resolved the two exact-`e8388664` Spec-review blockers and the two nonblocking cleanups in this amended successor: historical+active v6 decisions tables, mirrored `fs.test.mjs`/`rollout.test.mjs`, `requireActiveStage2Gate`, and A1 v1–v6 chain language.
-- [ ] Obtain fresh exact-OID Spec plus Standards/Security approvals of this amended successor. Isolation scanners are green after the staged delete; do not reopen the five pre-existing nvm-harness Bats cases as v6 blockers.
-- [ ] Install the exact approved verifier source as `root:wheel:0555`, confirm SHA-256 `e2e7c63fda55fe28c75b7d9bb369e74d87ad4b093daaa8faa29df1c42e8eb3a5`, and verify the root-owned signer policy remains `0444`.
-- [ ] Capture, verify, review, and seal the append-only v6 amendment; recapture v6 A1–A5/E1; perform and publish one fresh authenticated exact-commit real E2 call; verify and approve it.
-- [ ] Write the append-only v6 application gate result and final four-file StageTrust capsule, run `require-gate --stage 2`, and stop with closure-ready proof for the user's review.
+- [x] Obtained fresh exact-OID Spec plus Standards/Security approvals of successor `15245621`; isolation scanners were green after the staged delete.
+- [x] Installed the reviewed verifier; sealed `trust-amendments/v6/`; recaptured A1–A5/E1; published and approved one fresh authenticated v6 real E2; wrote the append-only v6 gate result and four-file capsule; `require-gate --stage 2` is green.
+- [x] User approved Stage 2 eyeball/capsule and invoked `stage-done`.
+- [x] Rewrote the three post-seal tests to isolate from live v6 (`aa7dcd77`). Focused suite 8/8. A6 Vitest 20,026 passed. Did not mutate sealed v1–v6 output bytes.
+- [ ] Human decision before another `stage-done`: authorize append-only v7 to rebind the three protected test blobs (and this handoff), or reset to sealed `15245621` and waive A6. The five Bats nvm-harness cases remain pre-existing.
 - [ ] Carry the approved `processedBy[]`/assignment/statistics requirements into Stage 4 and Stage 6 without reintroducing a processed boolean or winner-only processor field.
 - [ ] Address or deliberately schedule the Stage 1 P1 reliability items recorded under `Customer defect triage follow-ups` in `TODOS.md` before unattended Stage 7 rollout.
 
@@ -196,8 +193,9 @@ Exact-OID reviews of `801fe986` rejected two remaining trust gaps: the inventory
 
 ## Awaiting human confirmation
 
-- Actual Stage 2 closure remains reserved for the user. Stop after the v6 capsule and `require-gate --stage 2` proof; the user will decide whether to run `stage-done`.
-- Root-owned verifier replacement may require the user to complete an administrator-authentication prompt; `sudo -n` currently exits `1`.
+- Stage 2 eyeball/capsule: approved by the user on 2026-08-13.
+- `stage-done` still did not close: A6 overall exit 1 (Vitest green; 5 pre-existing Bats nvm-harness cases). A7 at `aa7dcd77` is red because the three rewritten tests are sealed v6 protected blobs. No PR, no merge.
+- Choose: append-only v7 that rebinds those three test blobs, or reset to `15245621` and waive A6.
 
 ## Gotchas & landmines
 
@@ -216,10 +214,11 @@ Exact-OID reviews of `801fe986` rejected two remaining trust gaps: the inventory
 
 ## Next authorized action
 
-Obtain fresh exact-OID Spec and Standards/Security reviews of this amended successor. Do not install the verifier or write v6 authority/evidence until both approve.
+Do not merge. Do not squash. Do not mutate sealed v1–v6 output bytes. Decide whether Stage 2 closes at sealed `15245621` (waive A6) or continues with an append-only v7 successor that rebinds the three isolated tests.
 
 ```bash
-git rev-parse HEAD && git rev-parse HEAD^ && npx vitest run test-support/tests/testFixtureIsolation.test.mjs test-support/tests/testPathResolution.test.mjs skills/customer-defect-triage/scripts/test/stageTrust/fs.test.mjs skills/customer-defect-triage/scripts/test/stageTrust/rollout.test.mjs skills/customer-defect-triage/scripts/test/gate-command.test.mjs
+git -C /Users/xuyin/.codex/worktrees/customer-defect-triage/qa-skills rev-parse HEAD
+node skills/customer-defect-triage/scripts/stage-trust.mjs require-gate --stage 2
 ```
 
 ## Stage 2 v6 recovery (2026-08-13)

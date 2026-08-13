@@ -10,7 +10,8 @@ const oid = (value) => /^[a-f0-9]{40}$/.test(value ?? '')
 const text = (value) => typeof value === 'string' && value.length > 0
 const exact = (value, keys) => value && typeof value === 'object' && !Array.isArray(value) && Object.keys(value).length === keys.length && keys.every((key) => Object.hasOwn(value, key))
 const paths = (version = 'v2') => Object.freeze(Object.fromEntries(V2_FILES.map((name) => [name.replace('.json', '').replaceAll('-', '_'), `gates/stage-2/attempts/${version}/real/E2/${name}`])))
-const version = (authority) => authority?.amendment?.version?.replace('stage-2-trust-amendment/', '') === 'v6' ? 'v6'
+const version = (authority) => authority?.amendment?.version?.replace('stage-2-trust-amendment/', '') === 'v7' ? 'v7'
+  : authority?.amendment?.version?.replace('stage-2-trust-amendment/', '') === 'v6' ? 'v6'
   : authority?.amendment?.version?.replace('stage-2-trust-amendment/', '') === 'v5' ? 'v5'
   : authority?.amendment?.version?.replace('stage-2-trust-amendment/', '') === 'v4' ? 'v4'
   : authority?.amendment?.version?.replace('stage-2-trust-amendment/', '') === 'v3' ? 'v3' : 'v2'
@@ -20,10 +21,10 @@ export const validAuthority = (value) => exact(value, ['amendment', 'candidateCo
   exact(value.amendment, ['version', 'seal', 'successorCommit', 'successorTree']) &&
   ((value.amendment.version === 'stage-2-trust-amendment/v1' && value.amendment.seal?.path === 'gates/stage-2/trust-amendment/seal.json')
     || (value.amendment.version === 'stage-2-trust-amendment/v2' && value.amendment.seal?.path === 'gates/stage-2/trust-amendments/v2/seal.json')
-    || ['v3', 'v4', 'v5', 'v6'].includes(version(value)) && value.amendment.seal?.path === `gates/stage-2/trust-amendments/${version(value)}/seal.json`) &&
+    || ['v3', 'v4', 'v5', 'v6', 'v7'].includes(version(value)) && value.amendment.seal?.path === `gates/stage-2/trust-amendments/${version(value)}/seal.json`) &&
   exact(value.amendment.seal, ['path', 'sha256']) && hash(value.amendment.seal.sha256) &&
   oid(value.amendment.successorCommit) && oid(value.amendment.successorTree) && oid(value.candidateCommit) && oid(value.candidateTree) &&
-  exact(value.a2PromptArtifact, ['path', 'sha256']) && ['v1', 'v2', 'v3', 'v4', 'v5', 'v6'].includes(version(value)) && value.a2PromptArtifact.path === `gates/stage-2/attempts/${version(value)}/automated/A2/sanitized-observation-evidence.json` && hash(value.a2PromptArtifact.sha256) &&
+  exact(value.a2PromptArtifact, ['path', 'sha256']) && ['v1', 'v2', 'v3', 'v4', 'v5', 'v6', 'v7'].includes(version(value)) && value.a2PromptArtifact.path === `gates/stage-2/attempts/${version(value)}/automated/A2/sanitized-observation-evidence.json` && hash(value.a2PromptArtifact.sha256) &&
   exact(value.versionBundle, ['id', 'sha256']) && hash(value.versionBundle.id) && hash(value.versionBundle.sha256) &&
   exact(value.rateAuthority, ['path', 'blob', 'sha256']) && text(value.rateAuthority.path) && oid(value.rateAuthority.blob) && hash(value.rateAuthority.sha256)
 
