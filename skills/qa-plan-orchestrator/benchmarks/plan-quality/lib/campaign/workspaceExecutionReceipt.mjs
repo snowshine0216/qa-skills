@@ -14,6 +14,16 @@ const ISSUER = 'plan-quality-workspace-execution'
 const failure = message => { throw new Error(`WORKSPACE_EXECUTION: ${message}`) }
 const same = (left, right) => ['campaign', 'case_id', 'lane', 'trial', 'attempt'].every(key => left?.[key] === right?.[key])
 const identityOf = value => ({ campaign: value.campaign, case_id: value.case_id, lane: value.lane, trial: value.trial, attempt: value.attempt })
+const unquotePorcelainPath = path => path.startsWith('"') && path.endsWith('"') ? path.slice(1, -1) : path
+const isKnowledgePath = path => {
+  const value = unquotePorcelainPath(path)
+  return value === 'knowledge' || value.startsWith('knowledge/')
+}
+const porcelainPaths = line => {
+  const payload = line.slice(3)
+  return line.startsWith('R') && payload.includes(' -> ') ? payload.split(' -> ') : [payload]
+}
+const dirtyOutsideKnowledge = porcelain => porcelain.split('\n').filter(Boolean).some(line => !porcelainPaths(line).every(isKnowledgePath))
 
 export const workspaceExecutionReceiptPath = qpoRunDir => join(qpoRunDir, 'workspace-execution-receipt.json')
 
@@ -28,7 +38,11 @@ const filesBelow = async ({ root, readdir }) => {
 export const hashWorkspaceTree = async ({ root, readdir, readFile }) => {
   if (typeof root !== 'string' || ![readdir, readFile].every(fn => typeof fn === 'function')) failure('workspace tree hash requires a root and filesystem')
   const hash = createHash('sha256')
-  for (const path of (await filesBelow({ root, readdir })).toSorted()) hash.update(relative(root, path)).update('\0').update(await readFile(path)).update('\0')
+  for (const path of (await filesBelow({ root, readdir })).toSorted()) {
+    const bytes = await readFile(path).catch(error => error?.code === 'EISDIR' ? null : Promise.reject(error))
+    if (!bytes) continue
+    hash.update(relative(root, path)).update('\0').update(bytes).update('\0')
+  }
   return hash.digest('hex')
 }
 
@@ -38,8 +52,8 @@ export const inspectWorkspaceExecution = async ({ git, realpath, hashTree, works
     const workspace_path = await realpath(workspacePath)
     const workspace_head = String((await git(['-C', workspacePath, 'rev-parse', 'HEAD'])).stdout ?? '').trim()
     if (!COMMIT.test(workspace_head)) failure('workspace HEAD is not a 40-hex commit')
-    const dirty = String((await git(['-C', workspacePath, 'status', '--porcelain', '--untracked-files=no'])).stdout ?? '').trim()
-    if (dirty) failure('workspace is dirty')
+    const dirty = String((await git(['-C', workspacePath, 'status', '--porcelain', '--untracked-files=no'])).stdout ?? '')
+    if (dirtyOutsideKnowledge(dirty)) failure('workspace is dirty')
     const tree_digest = await hashTree(workspace_path)
     if (!SHA.test(tree_digest)) failure('workspace tree digest is invalid')
     return Object.freeze({ workspace_head, workspace_path, tree_digest })
@@ -82,17 +96,42 @@ export const createWorkspaceExecutionReceipt = ({ identity, lane, inspection } =
   return receipt
 }
 
+const parseJson = bytes => {
+  try { return JSON.parse(bytes) } catch { return undefined }
+}
+
+export const reusableExistingReceipt = (existing, { identity, lane, inspection } = {}) =>
+  validateWorkspaceExecutionReceipt(existing, { identity })
+  && existing.qpo_commit === lane?.qpo_commit
+  && existing.workspace_head === inspection?.workspace_head
+  && existing.workspace_path === inspection?.workspace_path
+
+const existingReceiptBytes = (readBytes, destination) =>
+  readBytes(destination).then(value => value, error => error?.code === 'ENOENT' ? null : Promise.reject(error))
+
+const receiptToPublish = ({ existingBytes, identity, lane, inspection, destination, canonicalJson }) => {
+  if (existingBytes == null) {
+    const receipt = createWorkspaceExecutionReceipt({ identity, lane, inspection })
+    return { receipt, expectedBytes: Buffer.from(canonicalJson(receipt)) }
+  }
+  const existing = parseJson(existingBytes)
+  if (!reusableExistingReceipt(existing, { identity, lane, inspection })) failure(`permanent drift at ${destination}`)
+  return { receipt: existing, expectedBytes: Buffer.from(existingBytes) }
+}
+
 export const publishWorkspaceExecutionReceipt = async ({
-  identity, lane, workspace, qpoRunDir, inspect, publish, hashBytes, canonicalJson,
+  identity, lane, workspace, qpoRunDir, inspect, publish, hashBytes, canonicalJson, readFile: readBytes = readFile,
 } = {}) => {
   if (![inspect, publish, hashBytes, canonicalJson].every(fn => typeof fn === 'function')) failure('inspect, publish, digest, and canonical JSON boundaries are required')
   const workspacePath = workspace?.workspacePath
   if (typeof workspacePath !== 'string' || typeof qpoRunDir !== 'string') failure('workspace and QPO run directory are required')
   const inspection = await inspect({ workspacePath, identity, lane })
   if (inspection?.workspace_head !== lane?.qpo_commit) failure('workspace HEAD does not match locked QPO commit')
-  const receipt = createWorkspaceExecutionReceipt({ identity, lane, inspection })
   const destination = workspaceExecutionReceiptPath(qpoRunDir)
-  const expectedBytes = Buffer.from(canonicalJson(receipt))
+  const { receipt, expectedBytes } = receiptToPublish({
+    existingBytes: await existingReceiptBytes(readBytes, destination),
+    identity, lane, inspection, destination, canonicalJson,
+  })
   const digest = hashBytes(expectedBytes)
   await publish({
     destination,
@@ -140,6 +179,7 @@ export const createWorkspaceExecutionPublisher = ({ git, fs, publish, hashBytes,
       publish,
       hashBytes,
       canonicalJson,
+      readFile: fs?.readFile,
     }),
   })
 }

@@ -2,127 +2,148 @@
 
 ## Goal
 
-Rerun the existing three-ticket `golden-backtest-v1` campaign from one complete
-`unified` frozen package per ticket, with three measured trials per ticket plus
-one additional unscored canary. Keep the existing CLI lifecycle and make only
-the minimum changes needed for ticket-agnostic configured capture.
+Start parent-plan Stage 4: nine measured unified trials (exact-before-semantic
+evaluation) plus a digest-bound campaign report. The replacement canary is
+operator-accepted and stays unscored.
 
 ## Stage status
 
 - Parent campaign plan:
   `docs/superpowers/plans/2026-08-11-qpo-golden-v1-unified-lane.md`
-- Current replacement-canary plan:
+- Replacement-canary plan:
   `docs/superpowers/plans/2026-08-13-qpo-golden-v1-replacement-canary.md`
-- Plan approval received 2026-08-13:
-  `PLAN-APPROVAL: golden-backtest-v1 replacement canary / BCVE-6124 / unified / trial 1 / attempt 3`
-- Just implemented (not yet merged): **Replacement-canary Stage 1 — Re-pin
-  lock, retarget canary, allow historical 1/1** on
-  `codex/qpo-golden-v1-unified-s3-r7` as `3c66c03a245c990018708313b693fd7de5acc4f8`
-- Next: land Stage 1 on `s3` if not already merged, then **stop for
-  `INPUT-LOCK-APPROVAL`**. Do not start Stage 2, do not run a canary, do not
-  create attempt 2, do not open `s4`, do not open a PR to `main`.
-- Remaining after that: replacement-canary Stage 2 (sealed-workspace attempt 3)
-  is blocked on `INPUT-LOCK-APPROVAL`. Parent-plan Stage 4 stays unauthorized
-  until a later positive `CANARY-ACCEPTANCE`.
+- Operator accept recorded 2026-08-14:
+  `CANARY-ACCEPTANCE: ACCEPT — BCVE-6124 / unified / trial 1 / attempt 3`
+- `/stage-done` for replacement-canary Stage 2 **did not close**. A2’s live
+  workspace `git` tail failed because the sealed worktree was disposed after
+  `QPO_TRIAL_COMPLETE`. No merge to `s3`. No PR opened.
+- Next: parent-plan **Stage 4 — Nine measured trials and final report**
+  - Milestone (verbatim): "After human `CANARY-ACCEPTANCE`, three measured
+    unified trials for each v1 ticket complete exact-before-semantic
+    evaluation and produce one digest-bound campaign report with no two-lane
+    metrics and no canary row in score denominators."
 - Integration branch: `codex/qpo-golden-v1-unified-s3` (worktree kept at
   `/Users/xuyin/.codex/worktrees/cb9c/qa-skills`)
 
 ## Branch + PR
 
-- Active branch: `codex/qpo-golden-v1-unified-s3-r7` (from `s3` `3ebf3aae`).
-- Open PR to `main`: **none**. Do not create one.
-- Closed integration PRs (targeted `s3`, not `main`): #700, #701, #702,
-  #703, #704, #706, #708.
+- Current branch: `codex/qpo-golden-v1-unified-s3-r8` at `1b64aaa1`
+  (`fix(qpo): record canary accept and reuse sealed workspace receipts`).
+- Open PR to `s3`: **none**.
+- Open PR to `main`: **none**. Do not create one from Stage 4 start.
+- Closed integration PRs: #700, #701, #702, #703, #704, #706, #708, #709.
+
+Before creating `codex/qpo-golden-v1-unified-s4`, land `s3-r8` on `s3` (or
+branch `s4` from `1b64aaa1`). That commit has the receipt-reuse / knowledge
+inspect / EISDIR / fresh-frozen-start fixes Stage 4 will need.
 
 ## Environment & paths
 
 - Worktree: `/Users/xuyin/.codex/worktrees/cb9c/qa-skills`
-- Durable mutable campaign root (primary checkout only):
+- Durable mutable campaign root:
   `/Users/xuyin/Documents/Repository/qa-skills/output/plan-quality/golden-backtest-v1/`
 - Tracked campaign root:
   `skills/qa-plan-orchestrator/benchmarks/plan-quality/campaigns/golden-backtest-v1/`
-- Rejected canary (historical, terminal):
+- Rejected historical canary:
   `.../trials/BCVE-6124/unified/trial-1/attempt-1/`
-- Planned replacement canary (do not create until Stage 2):
+- Accepted unscored canary:
   `.../trials/BCVE-6124/unified/trial-1/attempt-3/`
+- Sealed attempt-3 workspace: **disposed**. Receipt remains at
+  `.../attempt-3/qpo/workspace-execution-receipt.json`
+- Parent receipt / gates for new runs live under `.../verification/`
 
-## Approval coordinates (pending human `INPUT-LOCK-APPROVAL`)
+## Approval coordinates
 
 | Coordinate | Value |
 | --- | --- |
-| Stage 1 commit (pre-merge) | `3c66c03a245c990018708313b693fd7de5acc4f8` |
+| Stage 1 merge | `34cd0a4cb5a2fb68d6c7984550cd3983608ac0f5` |
 | Generator pin `qpo_commit` | `c7ba95e616c3045425c3b4adcbadafedf85288f7` |
-| Successor lock digest | `488f9638a34f3c75553ea7c91f173da3f82e40cde29256be2c4d401ecf2a6425` |
-| Successor corpus-tree digest | `50d8f5ef2e412f1b47ae1609a1112525c8fdccb436cc43fca765123d111b299a` |
-| Superseded pin | `813ad29ccbd4034040e2710e371dcdc00ff02128` |
-| Superseded lock digest | `03f2616394f24c0ea9d2f03a9cd7d76bda76e35570c89b1e658a505274b250fc` |
-| Superseded tree digest | `f7b80a4a18affd9a629e6748521563e5dc2a78b2785c59111bac4833eea0ddaf` |
-| Active canary | `BCVE-6124 / unified / trial 1 / attempt 3` |
+| Lock digest | `488f9638a34f3c75553ea7c91f173da3f82e40cde29256be2c4d401ecf2a6425` |
+| Corpus-tree digest | `50d8f5ef2e412f1b47ae1609a1112525c8fdccb436cc43fca765123d111b299a` |
+| Accepted canary | `BCVE-6124 / unified / trial 1 / attempt 3` |
 | Historical rejected canary | `BCVE-6124 / unified / trial 1 / attempt 1` |
-
-Suggested operator reply after the Stage 1 merge SHA is known:
-
-`INPUT-LOCK-APPROVAL: golden-backtest-v1 qpo_commit=c7ba95e616c3045425c3b4adcbadafedf85288f7 commit=<stage-1-sha> lock=488f9638a34f3c75553ea7c91f173da3f82e40cde29256be2c4d401ecf2a6425 tree=50d8f5ef2e412f1b47ae1609a1112525c8fdccb436cc43fca765123d111b299a`
+| Workspace receipt tree_digest | `24bcdecfe3896c4da2599bdbffb43a14cee01e73f6e73bf69d6d16c72c2daf89` |
 
 ## Done (with evidence)
 
-- [x] Plan approval recorded — exact phrase above.
-- [x] `s3-r7` created from `s3`.
-- [x] `canaries[]` retargeted to attempt 3; `historical_canaries` declares
-  rejected 1/1 — evidence: `campaign.json` + campaignConfig / canary-only
-  tests, 21 passed in that slice (23 with pin helper).
-- [x] Lock-owned `qpo_commit` rewritten to `c7ba95e6…` — evidence:
-  `verify-frozen-corpus.mjs` printed `FROZEN_CORPUS_VALID` with tree
-  `50d8f5ef2e412f1b47ae1609a1112525c8fdccb436cc43fca765123d111b299a`,
-  1104 files, 9 manifests.
-- [x] Family payloads not recaptured. Attempt 2 and attempt 3 trees were not
-  created.
-- [x] Stage 1 A1–A7 passed on `3c66c03a`: `FROZEN_CORPUS_VALID`,
-  `INPUTS_VALID`, `CLEAN_CHECKOUT_INPUTS_VALID` (`live_calls: 0`,
-  `output_present: false`), isolation rg exit 1, no attempt-2/3 dirs.
+- [x] Canary `QPO_TRIAL_COMPLETE` — this `/stage-done` turn re-ran `resume`
+  and printed `QPO_TRIAL_COMPLETE` (exit 0).
+- [x] A3 `EXACT_VALID` (this turn). No semantic archive created.
+- [x] A4 `TRIAL_VALID` (this turn).
+- [x] A5 `REPORT_READY` (this turn); sole ledger row attempt 3
+  `unscored_canary`; denominator 0; digest
+  `c370a5d77bf2b64df1377ebec491c918cb3d0b69ab31ee45a9dc156edd9509d5`.
+- [x] A6 `CANARY_ONLY_VALID` (this turn); attempt-1 exists; attempt-2 absent.
+- [x] A7 `PLAN_QUALITY_TRIAL_VALID` (this turn); one synthetic row
+  `pq-golden-backtest-v1--BCVE-6124--unified--t1--a3`.
+- [x] `CANARY-ACCEPTANCE: ACCEPT` recorded in
+  `review/canary-acceptance.md` and `review/README.md`.
+- [ ] A2 full plan command — **failed this `/stage-done` turn**. `jq` on the
+  receipt exited 0; `git -C <workspace_path> rev-parse HEAD` and
+  `status --porcelain --untracked-files=no` exited 128 because the workspace
+  directory no longer exists.
 
 ## Remaining (ordered)
 
-1. Finish Stage 1 automated A4/A5 if still open, commit only Stage 1 files,
-   PR `s3-r7` into `s3`. Do not target `main`.
-2. Obtain `INPUT-LOCK-APPROVAL` naming the Stage 1 merge commit and the
-   lock/tree/`qpo_commit` coordinates above.
-3. Only then: Stage 2 (`s3-r8`) — run attempt 3 from the sealed workspace.
-4. Do not create attempt 2. Do not open `s4` until a later positive
-   `CANARY-ACCEPTANCE`.
+1. Decide how to treat A2’s live git tail (workspace disposed after
+   complete). Do not recreate a fake live tree and call it the execution
+   workspace. Either waive that tail as operator override, or amend the
+   Stage 2 A2 criterion to the surviving receipt bytes.
+2. Land `s3-r8` (`1b64aaa1`) on `s3`. `/stage-done` did not merge.
+3. Create `codex/qpo-golden-v1-unified-s4` from that `s3` HEAD.
+4. Run nine measured trials: BCVE-6124 / BCFR-4963 / BCED-5432, three each.
+   BCVE trial 1 uses **attempt 2**. Other tickets use attempt 1.
+   Evaluate **exact-before-semantic**. Do not score attempt 3. Do not resume
+   attempt 1.
+5. Do not open a PR to `main` until the operator asks after Stage 4.
 
 ## Deviations
 
-- Public `verify --inputs-only` reads the primary-checkout runtime lock at
-  `output/plan-quality/golden-backtest-v1/inputs.lock.json`. After the tracked
-  pin rewrite that copy was still the superseded issuance, so A4 drifted on
-  `BCED-5432` lane-lock. A successor runtime lock + schema-v1 receipt was
-  written there (old bytes copied to `*.superseded-813ad29c`). This is not
-  `prepare` and is not a git commit.
-- Lane-lock internal `manifest_ledger[].manifest_digest` rows were updated
-  with the rewritten manifests so lock and lane-lock stay aligned.
+- `/stage-done` stopped at the A2 live-workspace git tail. Receipt A2 still
+  binds pin/path/`no_replace`.
+- Inspect ignores `knowledge/` porcelain; hash skips `EISDIR`; resume starts
+  QPO fresh until frozen bind; existing matching workspace receipt is reused.
+- Named Grok `qa-*` types were listed but rejected; dispatch used
+  `general-purpose` with the role contract.
 
 ## Awaiting human confirmation
 
-- `INPUT-LOCK-APPROVAL` after Stage 1 lands on `s3`. Suggested exact reply is
-  in Approval coordinates above.
-- Stage 1 eyeball E1–E3 during `/stage-done`.
+- A2 live `git -C <workspace>` tail failed (workspace disposed). `/stage-done`
+  did not merge. Waive that tail, or change the A2 criterion, then re-run
+  `/stage-done` if you still want `s3-r8` merged via that gate.
+- Stage 2 eyeball E1–E3 were not captured this turn because the automated
+  gate stopped first.
 
 ## Gotchas & landmines
 
 - Attempt 1 is rejected and terminal. Do not resume it.
-- Do not create attempt 2.
-- Do not merge `s3` to `main`.
-- Do not run `prepare` to re-pin. `persistSame` refuses a silent overwrite.
-- Do not commit BCIN-9016 / BCIN-9122 / BCIN-8194 leftovers.
-- Public `run`/`resume` must execute only from the sealed workspace named in
-  the attempt-3 `workspace-execution-receipt.json`. No dirty `repoRoot`.
+- Attempt 2 is reserved for BCVE measured trial 1.
+- Attempt 3 is the accepted unscored canary. Do not semantically score it.
+- Public `run`/`resume` must use the sealed workspace named in the
+  workspace-execution receipt. No dirty `repoRoot`.
+- After `QPO_TRIAL_COMPLETE`, `disposeBoundWorkspace` deletes the sealed
+  worktree. Later `git -C <workspace_path>` will fail. The receipt remains.
+- Phase 7 may dirty tracked `parity-map/<KEY>.json`; restore it before the
+  next inspect if that file is not supposed to persist.
+- Do not commit BCIN-9016 / BCIN-9122 / BCIN-8194 leftovers still sitting
+  unstaged on this worktree.
+- `spawn_manifest` pauses do not need a new operator-decision. Other pauses
+  do.
+- Grok `spawn_subagent` rejects named `qa-*` types even though they appear
+  in the available list. Use `general-purpose` + role contract + verbatim
+  task; write the parent-attested receipt first.
 
 ## Next command to run
 
 ```
-# After Stage 1 is committed and merged to s3, record INPUT-LOCK-APPROVAL.
-# Do not start Stage 2, do not run a canary, do not create attempt 2.
-# Suggested reply:
-# INPUT-LOCK-APPROVAL: golden-backtest-v1 qpo_commit=c7ba95e616c3045425c3b4adcbadafedf85288f7 commit=<stage-1-sha> lock=488f9638a34f3c75553ea7c91f173da3f82e40cde29256be2c4d401ecf2a6425 tree=50d8f5ef2e412f1b47ae1609a1112525c8fdccb436cc43fca765123d111b299a
+# New session — parent Stage 4 from a branch that contains 1b64aaa1.
+# First land s3-r8 on s3 (manual merge or a later /stage-done after A2 waiver).
+# Then:
+
+git -C /Users/xuyin/.codex/worktrees/cb9c/qa-skills fetch
+git -C /Users/xuyin/.codex/worktrees/cb9c/qa-skills checkout -b codex/qpo-golden-v1-unified-s4 \
+  $(git -C /Users/xuyin/.codex/worktrees/cb9c/qa-skills rev-parse --verify 1b64aaa1)
+
+# First measured trial: BCVE-6124 / unified / trial 1 / attempt 2
+# Evaluate exact-before-semantic. Do not resume attempt 1. Do not score attempt 3.
 ```

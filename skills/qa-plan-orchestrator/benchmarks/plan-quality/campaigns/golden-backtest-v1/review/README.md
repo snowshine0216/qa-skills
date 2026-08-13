@@ -90,3 +90,18 @@ families have no source bytes and retain their exact reason in
 6. [QPO consumption dossier](qpo-consumption-dossier.md)
 
 Stage 2 produced no trial attempt, QA plan, answer set, or semantic evaluation.
+
+## INPUT-LOCK-APPROVAL (2026-08-13)
+
+`INPUT-LOCK-APPROVAL: golden-backtest-v1 qpo_commit=c7ba95e616c3045425c3b4adcbadafedf85288f7 commit=34cd0a4cb5a2fb68d6c7984550cd3983608ac0f5 lock=488f9638a34f3c75553ea7c91f173da3f82e40cde29256be2c4d401ecf2a6425 tree=50d8f5ef2e412f1b47ae1609a1112525c8fdccb436cc43fca765123d111b299a`
+
+Recorded after #709 squash-merged into `codex/qpo-golden-v1-unified-s3` as `34cd0a4c`. Family payloads were not recaptured. This approval authorizes replacement-canary Stage 2 only.
+
+## CANARY-ACCEPTANCE (2026-08-14)
+
+`CANARY-ACCEPTANCE: ACCEPT — BCVE-6124 / unified / trial 1 / attempt 3`
+
+Recorded against the replacement canary after Stage 2 A1–A7. Attempt 1 remains
+`REJECT — missing causal runtime receipt`. Attempt 2 was not created. This
+acceptance unblocks a later parent-plan Stage 4; it does not open `s4` or a PR
+to `main`.

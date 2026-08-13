@@ -202,6 +202,36 @@ describe('production QPO approval and materialization gate', () => {
     expect(executeQpoBoundary).toHaveBeenCalledTimes(1)
   })
 
+  it('starts QPO fresh on campaign resume when frozen evidence was never bound', async () => {
+    const fixture = await runtimeFixture()
+    const executeQpoBoundary = vi.fn(async () => ({ state: 'paused' }))
+    const runtime = fixture.createRuntime({ executeQpoBoundary })
+    await runtime.runQpo({ identity })
+    executeQpoBoundary.mockClear()
+
+    await runtime.resumeQpo({ identity, resumeIdentity: identity })
+
+    expect(executeQpoBoundary).toHaveBeenCalledWith(expect.objectContaining({ resume: false }))
+  })
+
+  it('passes resume to QPO only after frozen evidence is bound', async () => {
+    const { mkdir, writeFile } = await import('node:fs/promises')
+    const { join } = await import('node:path')
+    const fixture = await runtimeFixture()
+    const executeQpoBoundary = vi.fn(async ({ qpoRunDir }) => {
+      await mkdir(join(qpoRunDir, 'context'), { recursive: true })
+      await writeFile(join(qpoRunDir, 'context', 'frozen_evidence_runtime.json'), '{}\n')
+      return { state: 'paused' }
+    })
+    const runtime = fixture.createRuntime({ executeQpoBoundary })
+    await runtime.runQpo({ identity })
+    executeQpoBoundary.mockClear()
+
+    await runtime.resumeQpo({ identity, resumeIdentity: identity })
+
+    expect(executeQpoBoundary).toHaveBeenCalledWith(expect.objectContaining({ resume: true }))
+  })
+
   it('forwards an explicit execution-gate assignment source to the QPO subprocess boundary', async () => {
     const fixture = await runtimeFixture()
     const executeQpoBoundary = vi.fn(async () => ({ state: 'paused' }))

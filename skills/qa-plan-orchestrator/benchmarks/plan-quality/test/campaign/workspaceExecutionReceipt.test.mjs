@@ -33,7 +33,7 @@ const hashTree = async root => {
   return hashWorkspaceTree({ root, readdir, readFile })
 }
 
-const gitWorkspace = async ({ dirty = false } = {}) => {
+const gitWorkspace = async ({ dirty = false, dirtyKnowledge = false } = {}) => {
   const root = await tempRoot('workspace-execution-')
   const workspacePath = join(root, 'workspace')
   await mkdir(workspacePath, { recursive: true })
@@ -43,8 +43,15 @@ const gitWorkspace = async ({ dirty = false } = {}) => {
   git(workspacePath, ['config', 'user.name', 'Test'])
   git(workspacePath, ['add', 'sealed.txt'])
   git(workspacePath, ['commit', '-m', 'sealed'])
+  if (dirtyKnowledge) {
+    await mkdir(join(workspacePath, 'knowledge'), { recursive: true })
+    await writeFile(join(workspacePath, 'knowledge', 'article.md'), 'committed-article\n')
+    git(workspacePath, ['add', 'knowledge/article.md'])
+    git(workspacePath, ['commit', '-m', 'knowledge'])
+  }
   const head = git(workspacePath, ['rev-parse', 'HEAD']).trim()
   if (dirty) await writeFile(join(workspacePath, 'sealed.txt'), 'unsigned-edit\n')
+  if (dirtyKnowledge) await writeFile(join(workspacePath, 'knowledge', 'article.md'), 'mounted-snapshot\n')
   return { root, workspacePath, head, lane: { qpo_commit: head } }
 }
 
@@ -119,6 +126,29 @@ describe('workspace execution receipt', () => {
     await expect(inspect(fixture.workspacePath)).rejects.toThrow(/dirty/i)
   })
 
+  it('hashes a workspace that contains directory skill symlinks', async () => {
+    const fixture = await gitWorkspace()
+    const target = join(fixture.workspacePath, 'skills', 'jira-cli')
+    const link = join(fixture.workspacePath, '.agents', 'skills', 'jira-cli')
+    await mkdir(target, { recursive: true })
+    await mkdir(join(fixture.workspacePath, '.agents', 'skills'), { recursive: true })
+    await writeFile(join(target, 'SKILL.md'), 'jira\n')
+    const { symlink } = await import('node:fs/promises')
+    await symlink(target, link)
+
+    await expect(inspect(fixture.workspacePath)).resolves.toMatchObject({
+      workspace_head: fixture.head,
+    })
+  })
+
+  it('allows a tracked dirty knowledge tree because that is the mounted snapshot', async () => {
+    const fixture = await gitWorkspace({ dirtyKnowledge: true })
+
+    await expect(inspect(fixture.workspacePath)).resolves.toMatchObject({
+      workspace_head: fixture.head,
+    })
+  })
+
   it('wraps git failures as WORKSPACE_EXECUTION rather than a raw command failure', async () => {
     const root = await tempRoot('workspace-execution-nogit-')
     const workspacePath = join(root, 'not-a-repo')
@@ -151,7 +181,26 @@ describe('workspace execution receipt', () => {
     })).resolves.toMatchObject({ path: destination, digest: sha(bytes) })
   })
 
-  it('treats a second write of different bytes as permanent drift and does not replace', async () => {
+  it('reuses an existing receipt after a later knowledge remount changes only the live tree', async () => {
+    const fixture = await gitWorkspace()
+    const qpoRunDir = join(fixture.root, 'qpo')
+    const destination = workspaceExecutionReceiptPath(qpoRunDir)
+    await publishWorkspaceExecutionReceipt({
+      identity, lane: fixture.lane, workspace: { workspacePath: fixture.workspacePath }, qpoRunDir,
+      inspect: ({ workspacePath }) => inspect(workspacePath), publish, hashBytes: sha, canonicalJson,
+    })
+    const original = await readFile(destination)
+    await mkdir(join(fixture.workspacePath, 'knowledge'), { recursive: true })
+    await writeFile(join(fixture.workspacePath, 'knowledge', '_catalog.json'), '{"mounted":true}\n')
+
+    await expect(publishWorkspaceExecutionReceipt({
+      identity, lane: fixture.lane, workspace: { workspacePath: fixture.workspacePath }, qpoRunDir,
+      inspect: ({ workspacePath }) => inspect(workspacePath), publish, hashBytes: sha, canonicalJson,
+    })).resolves.toMatchObject({ path: destination, digest: sha(original) })
+    await expect(readFile(destination)).resolves.toEqual(original)
+  })
+
+  it('reuses an existing receipt when only tree_digest changed', async () => {
     const fixture = await gitWorkspace()
     const qpoRunDir = join(fixture.root, 'qpo')
     const destination = workspaceExecutionReceiptPath(qpoRunDir)
@@ -164,6 +213,28 @@ describe('workspace execution receipt', () => {
     await expect(publishWorkspaceExecutionReceipt({
       identity, lane: fixture.lane, workspace: { workspacePath: fixture.workspacePath }, qpoRunDir,
       inspect: async ({ workspacePath }) => ({ ...(await inspect(workspacePath)), tree_digest: 'd'.repeat(64) }),
+      publish, hashBytes: sha, canonicalJson,
+    })).resolves.toMatchObject({ path: destination, digest: sha(original) })
+    await expect(readFile(destination)).resolves.toEqual(original)
+  })
+
+  it('treats a second write of different workspace_path and tree_digest as permanent drift', async () => {
+    const fixture = await gitWorkspace()
+    const qpoRunDir = join(fixture.root, 'qpo')
+    const destination = workspaceExecutionReceiptPath(qpoRunDir)
+    await publishWorkspaceExecutionReceipt({
+      identity, lane: fixture.lane, workspace: { workspacePath: fixture.workspacePath }, qpoRunDir,
+      inspect: ({ workspacePath }) => inspect(workspacePath), publish, hashBytes: sha, canonicalJson,
+    })
+    const original = await readFile(destination)
+
+    await expect(publishWorkspaceExecutionReceipt({
+      identity, lane: fixture.lane, workspace: { workspacePath: fixture.workspacePath }, qpoRunDir,
+      inspect: async ({ workspacePath }) => ({
+        ...(await inspect(workspacePath)),
+        workspace_path: '/foreign/workspace',
+        tree_digest: 'd'.repeat(64),
+      }),
       publish, hashBytes: sha, canonicalJson,
     })).rejects.toThrow(/drift/i)
     await expect(readFile(destination)).resolves.toEqual(original)

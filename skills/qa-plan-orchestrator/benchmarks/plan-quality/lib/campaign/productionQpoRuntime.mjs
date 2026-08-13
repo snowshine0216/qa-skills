@@ -395,8 +395,9 @@ export const createProductionQpoRuntime = ({ outputRoot, repoRoot, readApprovedI
     const { workspace, qpoRunDir, lane, receipt, inputLockPath, materialization } = prepared
     let raw
     try {
+      const frozenBound = await exists(join(qpoRunDir, 'context', 'frozen_evidence_runtime.json'))
       await publishWorkspaceExecutionReceiptBoundary({ identity, workspace, qpoRunDir, lane })
-      raw = await executeQpoBoundary({ identity, resume: Boolean(resumeIdentity), workspace, qpoRunDir, lane, executionGateAssignmentsPath })
+      raw = await executeQpoBoundary({ identity, resume: Boolean(resumeIdentity) && frozenBound, workspace, qpoRunDir, lane, executionGateAssignmentsPath })
     } catch (error) {
       const reportRefresh = await refreshReport({ qpoRunDir, identity, boundary: 'failed' })
       throw attachReportDiagnostic(error, reportRefresh)
