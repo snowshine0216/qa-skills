@@ -11,31 +11,32 @@ const manifestFor = (overrides = {}) => buildReviewSpawnManifest({
 })
 
 describe('buildReviewSpawnManifest', () => {
-  it('emits exactly one request, in the openclaw shape the orchestrator dispatches', () => {
+  it('emits exactly one request, in the dispatch shape the orchestrator dispatches', () => {
     const manifest = manifestFor()
     expect(manifest.requests).toHaveLength(1)
-    expect(Object.keys(manifest.requests[0])).toEqual(['openclaw'])
+    expect(Object.keys(manifest.requests[0])).toEqual(['dispatch'])
+    expect(manifest.requests[0]).not.toHaveProperty('openclaw')
   })
 
   it('names qa-test-reviewer as the agent', () => {
     // The agent whose .agent.md carries the qualitative-only clause —
     // agentTestReviewerQualitativeOnlyClause.test.mjs pins the clause itself.
-    expect(manifestFor().requests[0].openclaw.agentName).toBe('qa-test-reviewer')
+    expect(manifestFor().requests[0].dispatch.agentName).toBe('qa-test-reviewer')
   })
 
   it('carries the prompt as the task, unmodified', () => {
     const prompt = '# QA Test Review\n\n```json\n{"scores":{}}\n```'
-    expect(manifestFor({ prompt }).requests[0].openclaw.args.task).toBe(prompt)
+    expect(manifestFor({ prompt }).requests[0].dispatch.args.task).toBe(prompt)
   })
 
   it('routes output to the caller-supplied file, as markdown', () => {
-    const args = manifestFor({ outputFile: '/somewhere/else.md' }).requests[0].openclaw.args
+    const args = manifestFor({ outputFile: '/somewhere/else.md' }).requests[0].dispatch.args
     expect(args.output_file).toBe('/somewhere/else.md')
     expect(args.output_format).toBe('markdown')
   })
 
   it('labels the request test-plan-review', () => {
-    expect(manifestFor().requests[0].openclaw.args.label).toBe('test-plan-review')
+    expect(manifestFor().requests[0].dispatch.args.label).toBe('test-plan-review')
   })
 
   it('embeds no artifact path of its own — every path comes from the caller', () => {
@@ -48,7 +49,7 @@ describe('buildReviewSpawnManifest', () => {
   })
 
   it('sets exactly the four args the reviewer contract defines, and no more', () => {
-    expect(Object.keys(manifestFor().requests[0].openclaw.args).sort())
+    expect(Object.keys(manifestFor().requests[0].dispatch.args).sort())
       .toEqual(['label', 'output_file', 'output_format', 'task'])
   })
 

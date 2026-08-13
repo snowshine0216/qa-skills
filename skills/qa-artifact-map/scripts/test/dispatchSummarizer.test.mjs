@@ -77,10 +77,10 @@ describe('dispatchSummarizer', () => {
     const outputFile = join(dir, '.qa-artifact-map-narrative.json')
     dispatch({ issueKey: 'X-1', target: { id: 'qa-plan-orchestrator' }, classifiedRows: ROWS, outputFile, runDir })
     const manifest = JSON.parse(readFileSync(join(runDir, 'spawn_manifest_qa_artifact_map_summary.json'), 'utf8'))
-    expect(manifest.requests[0].openclaw.args.task).toMatch(/halt_phase5a\.md/)
-    expect(manifest.requests[0].openclaw.args.task).toContain(`"input_digest": "${INPUT_DIGEST}"`)
-    expect(manifest.requests[0].openclaw.args.output_file).toBe(outputFile)
-    expect(manifest.requests[0].openclaw.args.label).toBe('artifact-map-summary-X-1')
+    expect(manifest.requests[0].dispatch.args.task).toMatch(/halt_phase5a\.md/)
+    expect(manifest.requests[0].dispatch.args.task).toContain(`"input_digest": "${INPUT_DIGEST}"`)
+    expect(manifest.requests[0].dispatch.args.output_file).toBe(outputFile)
+    expect(manifest.requests[0].dispatch.args.label).toBe('artifact-map-summary-X-1')
   })
 
   it('does not import callBridge / runManifest / runSubagent', () => {

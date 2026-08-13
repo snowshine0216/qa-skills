@@ -188,13 +188,13 @@ Read the manifest. Dispatch the `wdio-fix-planner` subagent based on
 
 - **`SUBAGENT_RUNTIME=copilot` (default):**
   ```js
-  runSubagent({ agentName: request.openclaw.agentName, prompt: request.openclaw.args.task })
+  runSubagent({ agentName: request.dispatch.agentName, prompt: request.dispatch.args.task })
   ```
 - **`SUBAGENT_RUNTIME=claude`:**
   ```
   Agent({
-    description: request.openclaw.args.label,
-    prompt: request.openclaw.args.task
+    description: request.dispatch.args.label,
+    prompt: request.dispatch.args.task
   })
   ```
 
@@ -355,3 +355,5 @@ unhandled signal.
 ## Codex compatibility
 
 When this skill emits or consumes a `SPAWN_MANIFEST:`, follow the native Codex dispatch contract in [Codex subagent dispatch](../../docs/reference/codex-subagent-dispatch.md). Keep the manifest task verbatim and wait for the required artifact before resuming the skill.
+
+When this skill emits or consumes a `SPAWN_MANIFEST:` under Grok, follow [Grok subagent dispatch](../../docs/reference/grok-subagent-dispatch.md). Children inherit the parent session’s model and thinking effort.

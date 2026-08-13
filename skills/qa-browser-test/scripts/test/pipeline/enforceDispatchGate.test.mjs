@@ -282,7 +282,7 @@ describe('runStage test_plan — enforce-mode v3 projection', () => {
       expect(firstManifestPath).toBeTruthy()
       const firstManifest = JSON.parse(readFileSync(firstManifestPath, 'utf8'))
       const firstUnitId = firstManifest.requests[0].scenario_id
-        ?? firstManifest.requests[0].openclaw.env.QA_BROWSER_UNIT_ID
+        ?? firstManifest.requests[0].dispatch.env.QA_BROWSER_UNIT_ID
       expect(firstUnitId).toBe('campaign_00000001:master')
 
       const masterDir = join(runDir, 'scenarios', 'campaign_00000001:master')
@@ -300,7 +300,7 @@ describe('runStage test_plan — enforce-mode v3 projection', () => {
       const secondManifestPath = second.stdout.match(/SPAWN_MANIFEST: (.+)/)?.[1]?.trim()
       const secondManifest = JSON.parse(readFileSync(secondManifestPath, 'utf8'))
       const secondUnitId = secondManifest.requests[0].scenario_id
-        ?? secondManifest.requests[0].openclaw.env.QA_BROWSER_UNIT_ID
+        ?? secondManifest.requests[0].dispatch.env.QA_BROWSER_UNIT_ID
       expect(secondUnitId).toBe('campaign_00000001:canary:mandatory:WebStation-Report:view')
       expect(secondUnitId).not.toBe('campaign_00000002:master')
 
@@ -316,7 +316,7 @@ describe('runStage test_plan — enforce-mode v3 projection', () => {
       const thirdManifestPath = third.stdout.match(/SPAWN_MANIFEST: (.+)/)?.[1]?.trim()
       const thirdManifest = JSON.parse(readFileSync(thirdManifestPath, 'utf8'))
       const thirdUnitId = thirdManifest.requests[0].scenario_id
-        ?? thirdManifest.requests[0].openclaw.env.QA_BROWSER_UNIT_ID
+        ?? thirdManifest.requests[0].dispatch.env.QA_BROWSER_UNIT_ID
       expect(thirdUnitId).toBe('campaign_00000002:master')
 
       const p2Dir = join(runDir, 'scenarios', thirdUnitId)
@@ -338,7 +338,7 @@ describe('runStage test_plan — enforce-mode v3 projection', () => {
       expect(fourthManifestPath).toBeTruthy()
       const fourthManifest = JSON.parse(readFileSync(fourthManifestPath, 'utf8'))
       const fourthUnitId = fourthManifest.requests[0].scenario_id
-        ?? fourthManifest.requests[0].openclaw.env.QA_BROWSER_UNIT_ID
+        ?? fourthManifest.requests[0].dispatch.env.QA_BROWSER_UNIT_ID
       expect(fourthUnitId).toBe('campaign_00000002:canary:budget:Mobile-Report:view')
 
       const budgetCanaryDir = join(runDir, 'scenarios', fourthUnitId)
@@ -393,7 +393,7 @@ describe('runStage test_plan — enforce-mode v3 projection', () => {
       expect(first.status, first.stderr).toBe(0)
       const dispatchPath = first.stdout.match(/SPAWN_MANIFEST: (.+)/)?.[1]?.trim()
       const dispatch = JSON.parse(readFileSync(dispatchPath, 'utf8'))
-      expect(dispatch.requests.map((request) => request.scenario_id ?? request.openclaw.env.QA_BROWSER_UNIT_ID))
+      expect(dispatch.requests.map((request) => request.scenario_id ?? request.dispatch.env.QA_BROWSER_UNIT_ID))
         .toEqual(['campaign_00000001:master'])
 
       const conflict = runStage(runDir, 'execution', 'enforce', { SCENARIO_FILTER: 'priority:P1' })
@@ -441,7 +441,7 @@ describe('runStage test_plan — enforce-mode v3 projection', () => {
       expect(manifestPath).toBeTruthy()
       const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
       const unitId = manifest.requests[0].scenario_id
-        ?? manifest.requests[0].openclaw.env.QA_BROWSER_UNIT_ID
+        ?? manifest.requests[0].dispatch.env.QA_BROWSER_UNIT_ID
       expect(unitId).toBe('campaign_00000001:master')
 
       const persistedTask = JSON.parse(readFileSync(taskPath, 'utf8'))

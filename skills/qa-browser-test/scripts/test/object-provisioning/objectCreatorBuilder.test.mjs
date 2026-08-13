@@ -13,7 +13,7 @@ const obj = {
 describe('buildObjectCreatorRequest — credential contract', () => {
   it('declares the credentials its session bootstrap references', () => {
     const req = buildObjectCreatorRequest(obj, '/runs/R', 0, { strategyTestRunDir: '/st' })
-    expect(req.openclaw.requires_env)
+    expect(req.dispatch.requires_env)
       .toEqual(expect.arrayContaining(['QA_LIBRARY_DEFAULT_USER', 'QA_LIBRARY_DEFAULT_PASS']))
   })
 
@@ -34,21 +34,21 @@ describe('buildObjectCreatorRequest — credential contract', () => {
       strategyTestRunDir: '/st',
       credentials: { path: '/repo/.env', defines: true },
     })
-    expect(req.openclaw.args.task).toContain('. "/repo/.env"')
-    expect(req.openclaw.args.task).toContain('QA_LIBRARY_DEFAULT_PASS is still unset')
-    expect(req.openclaw.args.task).not.toContain('SUPERSECRET-do-not-serialize')
+    expect(req.dispatch.args.task).toContain('. "/repo/.env"')
+    expect(req.dispatch.args.task).toContain('QA_LIBRARY_DEFAULT_PASS is still unset')
+    expect(req.dispatch.args.task).not.toContain('SUPERSECRET-do-not-serialize')
   })
 })
 
 describe('buildObjectCreatorRequest (per-unit rework)', () => {
   it('writes result.json into the unit container, not at run-dir root', () => {
     const req = buildObjectCreatorRequest(obj, '/runs/R', 0, { strategyTestRunDir: '/st' })
-    expect(req.openclaw.args.output_file).toBe('/runs/R/objects/QA-Foo-Dashboard/result.json')
+    expect(req.dispatch.args.output_file).toBe('/runs/R/objects/QA-Foo-Dashboard/result.json')
   })
 
   it('emits env block with QA_BROWSER_SCREENSHOT_DIR / QA_BROWSER_USAGE_PATH / QA_BROWSER_UNIT_ID', () => {
     const req = buildObjectCreatorRequest(obj, '/runs/R', 0, { strategyTestRunDir: '/st' })
-    expect(req.openclaw.env).toMatchObject({
+    expect(req.dispatch.env).toMatchObject({
       QA_BROWSER_SCREENSHOT_DIR: '/runs/R/objects/QA-Foo-Dashboard/screenshots',
       QA_BROWSER_USAGE_PATH: '/runs/R/objects/QA-Foo-Dashboard/usage.json',
       QA_BROWSER_UNIT_ID: 'QA-Foo-Dashboard',
@@ -61,7 +61,7 @@ describe('buildObjectCreatorRequest (per-unit rework)', () => {
   // is what keeps the two descriptions of one directory from drifting.
   it('prompt names the literal screenshots dir the manifest pins, not the env var', () => {
     const prompt = buildObjectCreatorPrompt(obj, '/runs/R', { strategyTestRunDir: '/st' })
-    const { env } = buildObjectCreatorRequest(obj, '/runs/R', 0, { strategyTestRunDir: '/st' }).openclaw
+    const { env } = buildObjectCreatorRequest(obj, '/runs/R', 0, { strategyTestRunDir: '/st' }).dispatch
     expect(prompt).toMatch(/## Screenshot Location/)
     expect(prompt).toContain(`${env.QA_BROWSER_SCREENSHOT_DIR}/001-login.png`)
     expect(prompt).not.toMatch(/QA_BROWSER_SCREENSHOT_DIR/)
@@ -89,7 +89,7 @@ describe('buildObjectCreatorRequest (per-unit rework)', () => {
 
   it('emits QA_BROWSER_PW_SESSION derived from runDir', () => {
     const req = buildObjectCreatorRequest(obj, '/runs/BCIN-2681', 0, { strategyTestRunDir: '/st' })
-    expect(req.openclaw.env.QA_BROWSER_PW_SESSION).toBe('qa-BCIN-2681')
+    expect(req.dispatch.env.QA_BROWSER_PW_SESSION).toBe('qa-BCIN-2681')
   })
 
   // Object-creator units are dispatched the same way scenario executors are, so they hit the
@@ -241,12 +241,12 @@ describe('buildPageBuilderRequest (matrix per-page build)', () => {
     const model = matrixModel()
     const unit = pageBuildUnits(model).find(u => u.pageId === '1.2')
     const req = buildPageBuilderRequest(unit, model, '/run', 1, { strategyTestRunDir: '/st' })
-    expect(req.openclaw.agentName).toBe('qa-object-creator')
-    expect(req.openclaw.args.label).toContain('1.2')
-    expect(req.openclaw.args.output_file).toBe('/run/objects/1.2/result.json')
-    expect(req.openclaw.env.QA_BROWSER_UNIT_ID).toBe('1.2')
+    expect(req.dispatch.agentName).toBe('qa-object-creator')
+    expect(req.dispatch.args.label).toContain('1.2')
+    expect(req.dispatch.args.output_file).toBe('/run/objects/1.2/result.json')
+    expect(req.dispatch.env.QA_BROWSER_UNIT_ID).toBe('1.2')
     // prompt names the dashboard, the page, build-order ids, parent containment, and save
-    const task = req.openclaw.args.task
+    const task = req.dispatch.args.task
     expect(task).toContain('QA-BCED4819-TestBench')
     expect(task).toContain('PS1_2')
     expect(task).toMatch(/parent/i)
@@ -265,7 +265,7 @@ describe('buildPageBuilderRequest (matrix per-page build)', () => {
     const model = matrixModel()
     const unit = pageBuildUnits(model).find(u => u.pageId === '1.2')
     const req = buildPageBuilderRequest(unit, model, '/run', 1, { strategyTestRunDir: '/st' })
-    const task = req.openclaw.args.task
+    const task = req.dispatch.args.task
     expect(task).toMatch(/## Component Verification/)
     expect(task).toMatch(/re-open|re-read/i)
     expect(task).toMatch(/advisory only/i)
@@ -282,7 +282,7 @@ describe('buildPageBuilderRequest (matrix per-page build)', () => {
     const model = matrixModel()
     const unit = pageBuildUnits(model).find(u => u.pageId === '1.2')
     const req = buildPageBuilderRequest(unit, model, '/run', 1, { strategyTestRunDir: '/st' })
-    expect(req.openclaw.args.task).toMatch(/verified_at.*calendar-valid ISO-8601/i)
+    expect(req.dispatch.args.task).toMatch(/verified_at.*calendar-valid ISO-8601/i)
   })
 
   it('tells a dispatched page builder where to source credentials without serializing values', () => {
@@ -291,8 +291,8 @@ describe('buildPageBuilderRequest (matrix per-page build)', () => {
     const req = buildPageBuilderRequest(unit, model, '/run', 0, {
       strategyTestRunDir: '/st', credentials: { path: '/repo/.env', defines: true },
     })
-    expect(req.openclaw.args.task).toContain('. "/repo/.env"')
-    expect(req.openclaw.args.task).toContain('QA_LIBRARY_DEFAULT_PASS is still unset')
+    expect(req.dispatch.args.task).toContain('. "/repo/.env"')
+    expect(req.dispatch.args.task).toContain('QA_LIBRARY_DEFAULT_PASS is still unset')
   })
 })
 
@@ -318,7 +318,7 @@ describe('buildPageBuilderPrompt — component-scoped retry, page granularity re
 
   it("names the retryable object's own component scope inline, leaving a fresh object's line untouched", () => {
     const req = buildPageBuilderRequest(pageUnit, model, '/run', 0, { strategyTestRunDir: '/st' })
-    const task = req.openclaw.args.task
+    const task = req.dispatch.args.task
     expect(task).toMatch(/RETRY.*DO NOT recreate:[^\n]*bind/)
     expect(task).toMatch(/Re-create and re-verify ONLY:[^\n]*source-bind/)
     expect(task).toMatch(/source not bound/)
@@ -330,6 +330,6 @@ describe('buildPageBuilderPrompt — component-scoped retry, page granularity re
   it('a page with no retryable objects gets no RETRY markers at all (regression pin)', () => {
     const cleanPageUnit = { ...pageUnit, objects: [freshObject] }
     const req = buildPageBuilderRequest(cleanPageUnit, model, '/run', 0, { strategyTestRunDir: '/st' })
-    expect(req.openclaw.args.task).not.toMatch(/RETRY/)
+    expect(req.dispatch.args.task).not.toMatch(/RETRY/)
   })
 })

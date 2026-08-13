@@ -10,7 +10,7 @@ describe('buildFuseManifest', () => {
       outputFile: '/abs/knowledge/raw/qa-browser-test/BCIN-2681/llm_fuse_output.md',
     })
     expect(manifest.requests).toHaveLength(1)
-    const req = manifest.requests[0].openclaw
+    const req = manifest.requests[0].dispatch
     expect(req.agentName).toBe('qa-wiki-compiler')
     expect(req.args.label).toBe('wiki-fuse-qa-browser-test-BCIN-2681')
     expect(req.args.task).toBe('FUSE PROMPT')

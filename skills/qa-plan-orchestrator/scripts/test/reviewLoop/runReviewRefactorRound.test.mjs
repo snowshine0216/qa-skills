@@ -85,8 +85,8 @@ describe('runReviewRefactorRound', () => {
     const reviewSignal = await captureSignal(() => runReviewRefactorRound(args))
     const reviewManifest = JSON.parse(await readFile(reviewSignal.manifestPath, 'utf8'))
     expect(reviewManifest.requests).toHaveLength(1)
-    expect(reviewManifest.requests[0].openclaw.agentName).toBe('qa-reviewer')
-    expect(reviewManifest.requests[0].openclaw.args.output_file).toBe(paths.reviewOutput)
+    expect(reviewManifest.requests[0].dispatch.agentName).toBe('qa-reviewer')
+    expect(reviewManifest.requests[0].dispatch.args.output_file).toBe(paths.reviewOutput)
 
     await writeFile(paths.reviewOutput, '## Review Summary\n- BF-1\n', 'utf8')
     await writeFile(paths.reviewNotes, '## Blocking Findings\n- BF-1\n', 'utf8')
@@ -95,12 +95,12 @@ describe('runReviewRefactorRound', () => {
     const refactorSignal = await captureSignal(() => runReviewRefactorRound(args))
     const refactorManifest = JSON.parse(await readFile(refactorSignal.manifestPath, 'utf8'))
     expect(refactorManifest.requests).toHaveLength(1)
-    expect(refactorManifest.requests[0].openclaw.agentName).toBe('qa-refactor')
-    expect(refactorManifest.requests[0].openclaw.args.output_file).toBe(paths.refactorOutput)
-    expect(refactorManifest.requests[0].openclaw.args.output_draft_path).toBe(paths.draft)
-    expect(refactorManifest.requests[0].openclaw.args.task).toContain(paths.reviewNotes)
-    expect(refactorManifest.requests[0].openclaw.args.task).toContain(paths.reviewDelta)
-    expect(refactorManifest.requests[0].openclaw.args.task).toContain(paths.preservationAudit)
+    expect(refactorManifest.requests[0].dispatch.agentName).toBe('qa-refactor')
+    expect(refactorManifest.requests[0].dispatch.args.output_file).toBe(paths.refactorOutput)
+    expect(refactorManifest.requests[0].dispatch.args.output_draft_path).toBe(paths.draft)
+    expect(refactorManifest.requests[0].dispatch.args.task).toContain(paths.reviewNotes)
+    expect(refactorManifest.requests[0].dispatch.args.task).toContain(paths.reviewDelta)
+    expect(refactorManifest.requests[0].dispatch.args.task).toContain(paths.preservationAudit)
 
     await writeFile(paths.refactorOutput, '## Refactor Summary\n- BF-1 resolved\n', 'utf8')
     await writeFile(
@@ -143,8 +143,8 @@ describe('runReviewRefactorRound', () => {
 
     const refactorSignal = await captureSignal(() => runSpawnPhase(FEATURE_ID, runDir, 'phase5a'))
     const manifest = JSON.parse(await readFile(refactorSignal.manifestPath, 'utf8'))
-    expect(manifest.requests[0].openclaw.agentName).toBe('qa-refactor')
-    expect(manifest.requests[0].openclaw.args.output_file).toBe(paths.refactorOutput)
+    expect(manifest.requests[0].dispatch.agentName).toBe('qa-refactor')
+    expect(manifest.requests[0].dispatch.args.output_file).toBe(paths.refactorOutput)
   })
 
   it('keeps both qa-refactor definitions compatible with accept and immutable paths', async () => {
@@ -239,8 +239,8 @@ describe('runReviewRefactorRound', () => {
 
     const signal = await captureSignal(() => runReviewRefactorRound(args))
     const manifest = JSON.parse(await readFile(signal.manifestPath, 'utf8'))
-    expect(manifest.requests[0].openclaw.agentName).toBe('qa-refactor')
-    expect(manifest.requests[0].openclaw.args.output_file).toBe(paths.refactorOutput)
+    expect(manifest.requests[0].dispatch.agentName).toBe('qa-refactor')
+    expect(manifest.requests[0].dispatch.args.output_file).toBe(paths.refactorOutput)
   })
 
   it('advances after an archived rejected review round', async () => {
@@ -305,7 +305,7 @@ describe('runReviewRefactorRound', () => {
       task: fixture.task,
     }))
     const manifest = JSON.parse(await readFile(signal.manifestPath, 'utf8'))
-    expect(manifest.requests[0].openclaw.args.task).toContain(
+    expect(manifest.requests[0].dispatch.args.task).toContain(
       `duplicate_candidates_${FEATURE_ID}_r2.md`
     )
   })
@@ -489,7 +489,7 @@ describe('runReviewRefactorRound — Phase 5a seeded recovery matrix', () => {
     const args = { phaseId: 'phase5a', featureId: FEATURE_ID, runDir, task: fixture.task }
     const signal = await captureSignal(() => runReviewRefactorRound(args))
     const manifest = JSON.parse(await readFile(signal.manifestPath, 'utf8'))
-    expect(manifest.requests[0].openclaw.agentName).toBe('qa-reviewer')
+    expect(manifest.requests[0].dispatch.agentName).toBe('qa-reviewer')
     const seedMd = join(runDir, 'seeds', 'phase5a_review_r1.md')
     await expect(readFile(seedMd, 'utf8')).resolves.toContain('__PHASE5A_UNRESOLVED__')
   })
@@ -503,7 +503,7 @@ describe('runReviewRefactorRound — Phase 5a seeded recovery matrix', () => {
 
     const signal = await captureSignal(() => runReviewRefactorRound(args))
     const manifest = JSON.parse(await readFile(signal.manifestPath, 'utf8'))
-    expect(manifest.requests[0].openclaw.agentName).toBe('qa-reviewer')
+    expect(manifest.requests[0].dispatch.agentName).toBe('qa-reviewer')
     await expect(readFile(paths.reviewOutput, 'utf8')).rejects.toMatchObject({ code: 'ENOENT' })
     await expect(readFile(paths.reviewNotes, 'utf8')).rejects.toMatchObject({ code: 'ENOENT' })
   })
@@ -550,7 +550,7 @@ describe('runReviewRefactorRound — Phase 5a seeded recovery matrix', () => {
 
     const signal = await captureSignal(() => runReviewRefactorRound(args))
     const dispatch = JSON.parse(await readFile(signal.manifestPath, 'utf8'))
-    expect(dispatch.requests[0].openclaw.agentName).toBe('qa-reviewer')
+    expect(dispatch.requests[0].dispatch.agentName).toBe('qa-reviewer')
     expect(await readFile(seedPaths.markdown, 'utf8')).toBe(seedBefore)
     expect(JSON.parse(await readFile(seedPaths.manifest, 'utf8')).seed_digest).toBe(manifest.seed_digest)
   })
@@ -562,8 +562,8 @@ describe('runReviewRefactorRound — Phase 5a seeded recovery matrix', () => {
 
     const signal = await captureSignal(() => runReviewRefactorRound(args))
     const dispatch = JSON.parse(await readFile(signal.manifestPath, 'utf8'))
-    expect(dispatch.requests[0].openclaw.agentName).toBe('qa-refactor')
-    expect(dispatch.requests[0].openclaw.args.output_file).toBe(paths.refactorOutput)
+    expect(dispatch.requests[0].dispatch.agentName).toBe('qa-refactor')
+    expect(dispatch.requests[0].dispatch.args.output_file).toBe(paths.refactorOutput)
 
     const state = JSON.parse(await readFile(resolvePhase5aRoundStatePath({ runDir, round: 1 }), 'utf8'))
     expect(state.hydrated_review_notes_sha256).toBe(expectedSha)
@@ -585,7 +585,7 @@ describe('runReviewRefactorRound — Phase 5a seeded recovery matrix', () => {
 
     const signal = await captureSignal(() => runReviewRefactorRound(args))
     const dispatch = JSON.parse(await readFile(signal.manifestPath, 'utf8'))
-    expect(dispatch.requests[0].openclaw.agentName).toBe('qa-reviewer')
+    expect(dispatch.requests[0].dispatch.agentName).toBe('qa-reviewer')
     await expect(readFile(paths.reviewOutput, 'utf8')).rejects.toMatchObject({ code: 'ENOENT' })
     const regenerated = JSON.parse(await readFile(seedPaths.manifest, 'utf8'))
     expect(regenerated.seed_digest).toMatch(/^[a-f0-9]{64}$/)
@@ -606,7 +606,7 @@ describe('runReviewRefactorRound — Phase 5a seeded recovery matrix', () => {
 
     const signal = await captureSignal(() => runReviewRefactorRound(args))
     const dispatch = JSON.parse(await readFile(signal.manifestPath, 'utf8'))
-    expect(dispatch.requests[0].openclaw.agentName).toBe('qa-reviewer')
+    expect(dispatch.requests[0].dispatch.agentName).toBe('qa-reviewer')
     await expect(readFile(paths.reviewNotes, 'utf8')).rejects.toMatchObject({ code: 'ENOENT' })
     await expect(readFile(paths.reviewOutput, 'utf8')).rejects.toMatchObject({ code: 'ENOENT' })
     const regenerated = JSON.parse(await readFile(seedPaths.manifest, 'utf8'))
@@ -634,7 +634,7 @@ describe('runReviewRefactorRound — Phase 5a seeded recovery matrix', () => {
 
     const signal = await captureSignal(() => runReviewRefactorRound(args))
     const dispatch = JSON.parse(await readFile(signal.manifestPath, 'utf8'))
-    expect(dispatch.requests[0].openclaw.agentName).toBe('qa-reviewer')
+    expect(dispatch.requests[0].dispatch.agentName).toBe('qa-reviewer')
     await expect(readFile(paths.reviewNotes, 'utf8')).rejects.toMatchObject({ code: 'ENOENT' })
     await expect(readFile(paths.refactorOutput, 'utf8')).rejects.toMatchObject({ code: 'ENOENT' })
     await expect(readFile(join(runDir, 'seeds', 'phase5a_review_r1.md'), 'utf8'))

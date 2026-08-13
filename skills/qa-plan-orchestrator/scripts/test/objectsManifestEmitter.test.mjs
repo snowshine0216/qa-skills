@@ -95,9 +95,9 @@ describe('emitObjectsManifest — default qa-dep-classifier dispatch', () => {
     const manifestPath = join(tmp, '.staging', 'objects-to-create', '.orch-phase7-qa-dep-classifier-manifest.json')
     expect(existsSync(manifestPath)).toBe(true)
     const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
-    expect(manifest.requests[0].openclaw.agentName).toBe('qa-dep-classifier')
-    expect(manifest.requests[0].openclaw.args.output_file).toMatch(/\.staging\/objects-to-create\/classifier-output\.json$/)
-    expect(manifest.requests[0].openclaw.args.task).toMatch(/\.staging\/objects-to-create\/classifier-output\.json/)
+    expect(manifest.requests[0].dispatch.agentName).toBe('qa-dep-classifier')
+    expect(manifest.requests[0].dispatch.args.output_file).toMatch(/\.staging\/objects-to-create\/classifier-output\.json$/)
+    expect(manifest.requests[0].dispatch.args.task).toMatch(/\.staging\/objects-to-create\/classifier-output\.json/)
     // The dispatched agent writes staging only; the emitter promotes it on resume.
     expect(existsSync(outputPath)).toBe(false)
   })
@@ -160,7 +160,7 @@ describe('emitObjectsManifest — default qa-dep-classifier dispatch', () => {
 
     const manifestPath = join(tmp, '.staging', 'objects-to-create', '.orch-phase7-qa-dep-classifier-manifest.json')
     expect(existsSync(manifestPath)).toBe(true)
-    expect(JSON.parse(readFileSync(manifestPath, 'utf8')).requests[0].openclaw.agentName).toBe('qa-dep-classifier')
+    expect(JSON.parse(readFileSync(manifestPath, 'utf8')).requests[0].dispatch.agentName).toBe('qa-dep-classifier')
     // The stale manifest is cleared before dispatch — the agent (not this call) produces
     // the fresh deliverable on resume, so OLD_FIXTURE must not still be sitting there.
     expect(existsSync(outputPath)).toBe(false)
@@ -499,7 +499,7 @@ describe('emitObjectsManifest — dispatch carries the Phase-0 knowledge context
     await expect(emitObjectsManifest({ planPath, outputPath, featureId: 'X-1' }))
       .rejects.toBeInstanceOf(OrchestratorSpawnSignal)
     const manifest = JSON.parse(readFileSync(join(tmp, '.staging', 'objects-to-create', '.orch-phase7-qa-dep-classifier-manifest.json'), 'utf8'))
-    expect(manifest.requests[0].openclaw.args.task).toContain('wiki_knowledge_X-1.md')
+    expect(manifest.requests[0].dispatch.args.task).toContain('wiki_knowledge_X-1.md')
   })
 })
 

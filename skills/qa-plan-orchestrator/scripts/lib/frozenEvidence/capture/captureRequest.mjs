@@ -1,6 +1,7 @@
 import { access, lstat, mkdir, readFile, realpath } from 'node:fs/promises'
 import { dirname, isAbsolute, relative, resolve } from 'node:path'
 import { createHash } from 'node:crypto'
+import { dispatchOf } from '../../../../../../lib/dispatchEnvelope.mjs'
 
 const exists = path => access(path).then(() => true, () => false)
 const contained = (root, path) => {
@@ -81,7 +82,8 @@ export const resolveRelayRequest = async ({ trustedPreparationFor, ...request })
   const relay = JSON.parse(await readFile(request.manifestPath, 'utf8'))
   const matches = (relay?.requests ?? []).filter(row => row?.case_id === request.caseId && row?.lane === request.lane && row?.family === request.family)
   if (matches.length !== 1) throw new Error('CAMPAIGN_CAPTURE: relay manifest must contain exactly one matching request')
-  const args = matches[0].openclaw?.args
+  const envelope = dispatchOf(matches[0])
+  const args = envelope.args
   if (args?.output_file !== request.outputPath || args?.provider_response_path !== request.providerResponsePath) throw new Error('CAMPAIGN_CAPTURE: relay request paths do not match')
   const canonicalRelay = relayPaths(request).find(row => row.manifest === request.manifestPath)
   if (args?.manifest_path !== request.manifestPath || !canonicalRelay) throw new Error('CAMPAIGN_CAPTURE: relay manifest path is not canonical')
@@ -92,11 +94,11 @@ export const resolveRelayRequest = async ({ trustedPreparationFor, ...request })
   const pin = JSON.parse(await readFile(pinPath, 'utf8'))
   if (pin?.schema_version !== 1 || pin?.no_replace !== true || pin?.qpo_commit !== args.qpo_commit) throw new Error('CAMPAIGN_CAPTURE: relay request does not match persisted QPO commit pin')
   if (args?.source_coordinates?.case_id !== request.caseId || args?.source_coordinates?.lane !== request.lane || args?.source_coordinates?.family !== request.family || args?.source_coordinates?.qpo_commit !== args?.qpo_commit || typeof args?.source_coordinates?.campaign !== 'string' || !args.source_coordinates.campaign) throw new Error('CAMPAIGN_CAPTURE: relay request source coordinates do not match')
-  if (matches[0].openclaw?.agentName !== args?.source_coordinates?.role || typeof args?.worker_command !== 'string' || !args.worker_command.includes('campaignCaptureWorker.mjs') || !args.worker_command.includes(`--manifest ${request.manifestPath}`)) throw new Error('CAMPAIGN_CAPTURE: relay role or worker command is not authoritative')
+  if (envelope.agentName !== args?.source_coordinates?.role || typeof args?.worker_command !== 'string' || !args.worker_command.includes('campaignCaptureWorker.mjs') || !args.worker_command.includes(`--manifest ${request.manifestPath}`)) throw new Error('CAMPAIGN_CAPTURE: relay role or worker command is not authoritative')
   if (!args?.source_contract || args.source_contract.family !== request.family || args.source_contract?.jira?.root_key !== request.caseId) throw new Error('CAMPAIGN_CAPTURE: authoritative source contract is incomplete')
   if (request.family === 'figma' && args.source_contract?.figma?.source_url && (!Array.isArray(args.source_contract.figma.requested_view_ids) || args.source_contract.figma.requested_view_ids.length === 0)) throw new Error('CAMPAIGN_CAPTURE: Figma requested views are required')
   const dependency = args.depends_on ? { ...args.depends_on, output_path: args.depends_on_receipt?.replace(/\.dispatch-receipt\.json$/, ''), receipt_path: args.depends_on_receipt, attestation_path: args.depends_on_attestation_path } : null
-  const contract = { case_id: request.caseId, lane: request.lane, family: request.family, role: matches[0].openclaw.agentName, output_file: args.output_file, provider_response_path: args.provider_response_path, source_coordinates: args.source_coordinates, source_contract: args.source_contract, qpo_commit: args.qpo_commit, ...(Object.hasOwn(args, 'provider_adapter_command') ? { provider_adapter_command: args.provider_adapter_command } : {}), worker_command: args.worker_command, dependency }
+  const contract = { case_id: request.caseId, lane: request.lane, family: request.family, role: envelope.agentName, output_file: args.output_file, provider_response_path: args.provider_response_path, source_coordinates: args.source_coordinates, source_contract: args.source_contract, qpo_commit: args.qpo_commit, ...(Object.hasOwn(args, 'provider_adapter_command') ? { provider_adapter_command: args.provider_adapter_command } : {}), worker_command: args.worker_command, dependency }
   if (args?.relay_contract?.manifest_path !== request.manifestPath || args.relay_contract.request_digest !== digest(contract)) throw new Error('CAMPAIGN_CAPTURE: relay request digest is invalid')
   const preparationPath = canonicalRelay.preparation
   const preparationEntry = await lstat(preparationPath).catch(() => { throw new Error('CAMPAIGN_CAPTURE: persisted capture contract is missing') })

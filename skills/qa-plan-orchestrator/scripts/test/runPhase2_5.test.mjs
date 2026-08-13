@@ -864,7 +864,7 @@ describe('runPhase2_5 — sibling digest gate (spec §8, Task 17)', () => {
     }
     expect(caught?.manifestPath).toBeTruthy()
     const manifest = JSON.parse(readFileSync(caught.manifestPath, 'utf8'))
-    const outputFile = manifest.requests[0].openclaw.args.output_file
+    const outputFile = manifest.requests[0].dispatch.args.output_file
     expect(outputFile).toContain(join(runDir, 'coverage_spine_resolution_attempts', 'gen-1'))
     expect(outputFile).not.toBe(join(runDir, 'coverage_spine.json'))
 
@@ -976,7 +976,7 @@ describe('runPhase2_5 — sibling digest gate (spec §8, Task 17)', () => {
       const feedback = readFileSync(join(runDir, 'context', 'phase2_5_round_feedback.md'), 'utf8')
       expect(feedback).toMatch(/SIBLING_EVIDENCE_NOT_CITED/)
       expect(feedback).toContain('sibling:111#page')
-      const request = JSON.parse(readFileSync(feedbackDispatch.manifestPath, 'utf8')).requests[0].openclaw
+      const request = JSON.parse(readFileSync(feedbackDispatch.manifestPath, 'utf8')).requests[0].dispatch
       expect(request.args.task).toContain('phase2_5_round_feedback.md')
       expect(readTask(runDir)).toMatchObject({ phase2_5_sibling_feedback_round: 1, phase2_5_sibling_feedback_pending: true })
 

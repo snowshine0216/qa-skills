@@ -81,9 +81,9 @@ describe('buildCalibrationReplayManifest', () => {
     expect(manifest.requests.map((r) => r.trial)).toEqual([1, 1, 2, 2, 3, 3])
     expect(manifest.requests.map((r) => r.set_key)).toEqual(['feature', 'rule3', 'feature', 'rule3', 'feature', 'rule3'])
 
-    const featureTrial1Task = manifest.requests[0].openclaw.args.task
-    const featureTrial2Task = manifest.requests[2].openclaw.args.task
-    const featureTrial3Task = manifest.requests[4].openclaw.args.task
+    const featureTrial1Task = manifest.requests[0].dispatch.args.task
+    const featureTrial2Task = manifest.requests[2].dispatch.args.task
+    const featureTrial3Task = manifest.requests[4].dispatch.args.task
     expect(featureTrial1Task).toContain('RPT_AttrColSort_Multi')  // the pinned baseline snapshot text
     expect(featureTrial1Task).toContain(NEG_CONTROL)               // the injected negative control leaf
     // Every trial for the same set renders the SAME prompt contract — trial
@@ -91,9 +91,9 @@ describe('buildCalibrationReplayManifest', () => {
     expect(featureTrial2Task).toBe(featureTrial1Task)
     expect(featureTrial3Task).toBe(featureTrial1Task)
 
-    const rule3Trial1Task = manifest.requests[1].openclaw.args.task
-    const rule3Trial2Task = manifest.requests[3].openclaw.args.task
-    const rule3Trial3Task = manifest.requests[5].openclaw.args.task
+    const rule3Trial1Task = manifest.requests[1].dispatch.args.task
+    const rule3Trial2Task = manifest.requests[3].dispatch.args.task
+    const rule3Trial3Task = manifest.requests[5].dispatch.args.task
     expect(rule3Trial1Task).toContain('- Iterates: chart-type = Bar; Line; Pie')
     expect(rule3Trial1Task).toContain('Chart Rendering > chart type > Bar')
     expect(rule3Trial2Task).toBe(rule3Trial1Task)
@@ -106,7 +106,7 @@ describe('buildCalibrationReplayManifest', () => {
     expect(featureTrial1Task).not.toContain('{{repeated_branches}}')
     expect(rule3Trial1Task).toContain('REPEATED_BRANCHES: []')
 
-    expect(manifest.requests[0].openclaw.args.output_file).toBe(replay.requests[0].outputFile)
+    expect(manifest.requests[0].dispatch.args.output_file).toBe(replay.requests[0].outputFile)
   })
 
   it('a feature-only calibration set (no rule3) emits exactly 3 requests, ids trial-N-feature', async () => {

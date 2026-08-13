@@ -6,6 +6,8 @@ command: echo 'strategy-test is a knowledge skill — invoke via Skill({ skill:"
 
 # strategy-test
 
+Human overview: [README.md](README.md).
+
 Pure knowledge skill. Teaches agents how to drive `playwright-cli` against MicroStrategy's three browser surfaces: **Library**, **Webstation** (workstation SPA), and **BI Web**. No in-skill CLI wrapper, no stage pipeline, and no credentials persistence. Optional cost recording uses the shared `strategy-test-cost` helper documented in `interaction-skills/cost-recording.md`.
 
 ## Quick start

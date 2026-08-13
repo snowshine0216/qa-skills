@@ -77,7 +77,7 @@ describe('runStage — final_report — D3 total + status coercion', () => {
     const manifestPath = join(runDir, 'spawn_manifest_final_report.json')
     expect(existsSync(manifestPath)).toBe(true)
     const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
-    return manifest.requests[0]?.openclaw?.args?.task ?? ''
+    return manifest.requests[0]?.dispatch?.args?.task ?? ''
   }
 
   // D3: a scenario that never produced a result.json must appear in Total as blocked.
@@ -201,7 +201,7 @@ describe('runStage — final_report — manifest-driven denominators (fix A1, Ta
     const manifestPath = join(runDir, 'spawn_manifest_final_report.json')
     expect(existsSync(manifestPath)).toBe(true)
     const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
-    return manifest.requests[0]?.openclaw?.args?.task ?? ''
+    return manifest.requests[0]?.dispatch?.args?.task ?? ''
   }
 
   const V2_MANIFEST = {
@@ -288,7 +288,7 @@ describe('runStageFinalReport — 3A findings table', () => {
       const manifestPath = join(runDir, 'spawn_manifest_final_report.json')
       expect(existsSync(manifestPath)).toBe(true)
       const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
-      const prompt = manifest.requests[0]?.openclaw?.args?.task ?? ''
+      const prompt = manifest.requests[0]?.dispatch?.args?.task ?? ''
       expect(prompt).toContain('Findings captured')
       expect(prompt).toContain('scenario-01')
       expect(prompt).toContain('MyDash')
@@ -307,7 +307,7 @@ describe('runStageFinalReport — 3A findings table', () => {
       const manifestPath = join(runDir, 'spawn_manifest_final_report.json')
       expect(existsSync(manifestPath)).toBe(true)
       const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
-      const prompt = manifest.requests[0]?.openclaw?.args?.task ?? ''
+      const prompt = manifest.requests[0]?.dispatch?.args?.task ?? ''
       expect(prompt).toContain('Findings captured')
       expect(prompt).toContain('0 findings captured')
     } finally {

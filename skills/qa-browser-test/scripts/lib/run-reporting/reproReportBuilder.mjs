@@ -13,9 +13,8 @@ import { readObjectsManifest } from '../object-provisioning/objectsManifest.mjs'
 import { adaptLegacyEntry } from '../object-provisioning/legacyObjectAdapter.mjs'
 import { buildV3ExecutionView } from '../coverage-contract/executionContractV3.mjs'
 import { assertScenarioResultShape } from './scenarioResultShape.mjs' // #473: same guard the final report uses
-
+import { buildDispatchRequest } from '../../../../../lib/dispatchEnvelope.mjs'
 const MODULE_DIR = dirname(fileURLToPath(import.meta.url))
-
 export const isBlockCode = (code) => code === 'DEPENDENCY_BLOCKED'
 
 // Returns the integer step number for a "step-<int>" component string (including 0),
@@ -223,7 +222,7 @@ export function buildReproManifest({ runDir, sidecarPath }) {
   ].join('\n')
   return {
     requests: [
-      { openclaw: { agentName: 'qa-repro-reporter', args: { label: 'reverification-report', task, output_file: outputFile, output_format: 'markdown' } } },
+      buildDispatchRequest({ agentName: 'qa-repro-reporter', args: { label: 'reverification-report', task, output_file: outputFile, output_format: 'markdown' } }),
     ],
   }
 }

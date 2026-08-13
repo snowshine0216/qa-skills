@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Standalone runtime environment check for jira, confluence, github.
- * Local copy for qa-summary skill (no runtime dependence on openclaw-agent-design).
+ * Local copy for qa-summary skill (standalone; no shared agent-design runtime).
  *
  * Usage: node check_runtime_env.mjs <run-key> <requested-sources> [output-dir]
  * Example: node check_runtime_env.mjs BCIN-1234 confluence ./runs/BCIN-1234/context

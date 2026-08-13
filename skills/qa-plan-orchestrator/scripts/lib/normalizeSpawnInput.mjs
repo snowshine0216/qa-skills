@@ -30,7 +30,6 @@ function normalizeAttachments(attachments = []) {
 
 function buildNormalizedRequest(request, index, source, expectedOutputs = []) {
   const label = request.label?.trim() || `spawn-request-${index + 1}`;
-  // sessions_spawn only supports streamTo with runtime:"acp", not with runtime:"subagent".
   // Do not include streamTo in args; manifests use runtime:"subagent".
   const args = {
     task: request.task,
@@ -43,8 +42,7 @@ function buildNormalizedRequest(request, index, source, expectedOutputs = []) {
   };
   return {
     request: { ...request, label, attachments: normalizeAttachments(request.attachments) },
-    openclaw: {
-      tool: 'sessions_spawn',
+    dispatch: {
       args,
     },
     handoff: {

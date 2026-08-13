@@ -43,7 +43,7 @@ All artifacts live under:
 ## Spawn/Post Contract (Phase 2)
 
 - `phase2_spawn_manifest.json` format:
-  - `{ "requests": [ { "openclaw": { "args": { "task": "...", "label": "...", "output_file": "..." }}}]}`
+  - `{ "requests": [ { "dispatch": { "args": { "task": "...", "label": "...", "output_file": "..." }}}]}`
 - each request represents one PR analysis output artifact.
 - `phase2.sh --post` must verify required output files before consolidation.
 

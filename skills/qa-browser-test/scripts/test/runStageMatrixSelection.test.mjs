@@ -98,7 +98,7 @@ function dispatchedIds(stdout) {
   const match = (stdout || '').match(/SPAWN_MANIFEST: (.+)/)
   if (!match) return []
   const manifest = JSON.parse(readFileSync(match[1].trim(), 'utf8'))
-  return (manifest.requests || []).map((req) => req.scenario_id ?? req.openclaw?.env?.QA_BROWSER_UNIT_ID)
+  return (manifest.requests || []).map((req) => req.scenario_id ?? req.dispatch?.env?.QA_BROWSER_UNIT_ID)
 }
 
 describe('runExecution (subprocess, temp dir) — matrix chapter-gate holds in SERIAL mode (Task 4 review finding #2)', () => {

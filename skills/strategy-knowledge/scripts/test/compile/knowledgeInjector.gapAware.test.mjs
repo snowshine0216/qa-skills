@@ -42,9 +42,9 @@ describe('injectKnowledge — knowledge_gaps.json pass-through (orchestrator mod
     expect(result.pending).toBe(true)
     expect(existsSync(result.manifestPath)).toBe(true)
     const manifest = JSON.parse(readFileSync(result.manifestPath, 'utf8'))
-    // The prompt is either in entries[0].openclaw.args.task or requests[0].openclaw.args.task
+    // The prompt is either in entries[0].dispatch.args.task or requests[0].dispatch.args.task
     const entry = manifest?.entries?.[0] || manifest?.requests?.[0]
-    const prompt = entry?.openclaw?.args?.task || JSON.stringify(manifest)
+    const prompt = entry?.dispatch?.args?.task || JSON.stringify(manifest)
     expect(prompt).toContain('## Coverage Context')
     expect(prompt).toContain('attribute qualification prompt')
     expect(prompt).toContain('prompt file import')
@@ -58,7 +58,7 @@ describe('injectKnowledge — knowledge_gaps.json pass-through (orchestrator mod
     expect(result.pending).toBe(true)
     const manifest = JSON.parse(readFileSync(result.manifestPath, 'utf8'))
     const entry = manifest?.entries?.[0] || manifest?.requests?.[0]
-    const prompt = entry?.openclaw?.args?.task || JSON.stringify(manifest)
+    const prompt = entry?.dispatch?.args?.task || JSON.stringify(manifest)
     expect(prompt).not.toContain('## Coverage Context')
   })
 })

@@ -45,7 +45,7 @@ bash skills/daily-update/scripts/run.sh [YYYY-MM-DD]
 ```
 
 1. Run `bash skills/daily-update/scripts/run.sh <date>` — it exits 0 after emitting `SPAWN_MANIFEST: <path>`.
-2. Read the manifest. One request: `entry.openclaw.args.task` = synthesis prompt, `entry.openclaw.args.output_file` = where to write `daily-update.md`.
+2. Read the manifest. One request: `entry.dispatch.args.task` = synthesis prompt, `entry.dispatch.args.output_file` = where to write `daily-update.md`.
 3. Spawn the agent. Wait for it to write `daily-update.md`.
 4. Re-run `bash skills/daily-update/scripts/run.sh <date> --post` to mark phase complete.
 5. Run `bash skills/daily-update/scripts/run.sh <date>` to continue to finalize.
@@ -114,3 +114,5 @@ This is fire-and-forget, opt-in, and never blocks your workflow.
 ## Codex compatibility
 
 When this skill emits or consumes a `SPAWN_MANIFEST:`, follow the native Codex dispatch contract in [Codex subagent dispatch](../../docs/reference/codex-subagent-dispatch.md). Keep the manifest task verbatim and wait for the required artifact before resuming the skill.
+
+When this skill emits or consumes a `SPAWN_MANIFEST:` under Grok, follow [Grok subagent dispatch](../../docs/reference/grok-subagent-dispatch.md). Children inherit the parent session’s model and thinking effort.

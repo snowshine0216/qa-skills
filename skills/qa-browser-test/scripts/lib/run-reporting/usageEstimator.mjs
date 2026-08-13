@@ -2,6 +2,8 @@
 // Token estimate: Anthropic's published rule-of-thumb ≈ 4 chars / token (English).
 // USD rate: published per-million-token rates per model family.
 
+import { dispatchOf } from '../../../../../lib/dispatchEnvelope.mjs'
+
 export const MODEL_RATES = Object.freeze({
   'claude-opus-4':   { inputUsdPerMTok: 15.0, outputUsdPerMTok: 75.0 },
   'claude-sonnet-4': { inputUsdPerMTok:  3.0, outputUsdPerMTok: 15.0 },
@@ -63,7 +65,7 @@ function listSpawnManifests(runDir, prefix) {
 function findRequestByUnitId(manifest, unitId) {
   if (!manifest || !Array.isArray(manifest.requests)) return null
   for (const r of manifest.requests) {
-    if (r?.openclaw?.env?.QA_BROWSER_UNIT_ID === unitId) return r
+    if (dispatchOf(r).env?.QA_BROWSER_UNIT_ID === unitId) return r
   }
   return null
 }
@@ -161,8 +163,9 @@ export async function estimateUnitUsage({ runDir, kind, unitId, model }) {
     return degraded({ kind, unitId, model, skipReason: reason })
   }
 
-  const promptText = located.request.openclaw.args.task
-  const resultPath = located.request.openclaw.args.output_file
+  const envelope = dispatchOf(located.request)
+  const promptText = envelope.args.task
+  const resultPath = envelope.args.output_file
   const resultText = readTextOrNull(resultPath)
   if (resultText == null) return degraded({ kind, unitId, model, skipReason: 'response_not_found' })
 
@@ -178,7 +181,7 @@ export async function estimateUnitUsage({ runDir, kind, unitId, model }) {
   const { usd, rate_source } = estimateUsdCost({ inputTokens, outputTokens, model })
 
   return {
-    agent: located.request.openclaw.agentName ?? AGENT_FOR_KIND[kind] ?? 'unknown',
+    agent: envelope.agentName ?? AGENT_FOR_KIND[kind] ?? 'unknown',
     [unitIdField(kind)]: unitId,
     input_tokens: inputTokens,
     output_tokens: outputTokens,

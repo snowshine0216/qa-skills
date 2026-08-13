@@ -118,9 +118,9 @@ describe('phase 4 return-phase4 -> refactor -> re-review loop', () => {
       expect(cap.logs.join('\n')).toContain(`SPAWN_MANIFEST: ${manifestPath}`);
 
       const manifest = JSON.parse(await readFile(manifestPath, 'utf8'));
-      expect(manifest.requests[0].openclaw.agentName).toBe('qa-summary-refactor');
-      expect(manifest.requests[0].openclaw.args.task).toContain('Blocking Findings');
-      expect(manifest.requests[0].openclaw.args.task).toContain(
+      expect(manifest.requests[0].dispatch.agentName).toBe('qa-summary-refactor');
+      expect(manifest.requests[0].dispatch.args.task).toContain('Blocking Findings');
+      expect(manifest.requests[0].dispatch.args.task).toContain(
         join(runDir, 'drafts', 'FEAT-1_QA_SUMMARY_DRAFT.md')
       );
 
@@ -167,9 +167,9 @@ describe('phase 4 return-phase4 -> refactor -> re-review loop', () => {
       expect(cap.logs.join('\n')).toContain(`SPAWN_MANIFEST: ${reviewManifestPath}`);
 
       const manifest = JSON.parse(await readFile(reviewManifestPath, 'utf8'));
-      expect(manifest.requests[0].openclaw.agentName).toBe('qa-reviewer');
+      expect(manifest.requests[0].dispatch.agentName).toBe('qa-reviewer');
       // The new review round prompt must be for round 2 (fresh), not a repeat of round 1.
-      expect(manifest.requests[0].openclaw.args.task).toContain('Round 2');
+      expect(manifest.requests[0].dispatch.args.task).toContain('Round 2');
 
       const task = JSON.parse(await readFile(join(runDir, 'task.json'), 'utf8'));
       expect(task.review_status).not.toBe('refactor_requested');
@@ -243,9 +243,9 @@ describe('phase 4 return-phase4 -> refactor -> re-review loop', () => {
       cap2.restore();
     }
 
-    expect(firstManifest.requests[0].openclaw.agentName).toBe('qa-summary-refactor');
-    expect(secondManifest.requests[0].openclaw.agentName).toBe('qa-reviewer');
-    expect(secondManifest.requests[0].openclaw.args.task).toContain('Round 2');
+    expect(firstManifest.requests[0].dispatch.agentName).toBe('qa-summary-refactor');
+    expect(secondManifest.requests[0].dispatch.agentName).toBe('qa-reviewer');
+    expect(secondManifest.requests[0].dispatch.args.task).toContain('Round 2');
   });
 
   it('a duplicated --post with no fresh delta on disk BLOCKs instead of resurrecting the stale verdict', async () => {
@@ -334,7 +334,7 @@ describe('phase 4 return-phase4 -> refactor -> re-review loop', () => {
       const refactorManifestPath = join(runDir, 'phase4_refactor_manifest.json');
       expect(cap.logs.join('\n')).toContain(`SPAWN_MANIFEST: ${refactorManifestPath}`);
       const manifest = JSON.parse(await readFile(refactorManifestPath, 'utf8'));
-      expect(manifest.requests[0].openclaw.agentName).toBe('qa-summary-refactor');
+      expect(manifest.requests[0].dispatch.agentName).toBe('qa-summary-refactor');
 
       const reviewManifestPath = join(runDir, 'phase4_spawn_manifest.json');
       await expect(readFile(reviewManifestPath, 'utf8')).rejects.toThrow();

@@ -9,6 +9,7 @@
 import { buildPreamble } from '../browser-session/strategyTestPreamble.mjs'
 import { buildInventorySeedBlock } from '../../../../../lib/inventorySeedBlock.mjs'
 import { classifierStagingOutputPath } from './classifierPromotion.mjs'
+import { buildDispatchRequest } from '../../../../../lib/dispatchEnvelope.mjs'
 
 const ROLES = ['library', 'webstation', 'bi_web']
 // Shared verbatim across both prompts (from-scratch Rules + audit Constraints) so the
@@ -213,17 +214,15 @@ Write your output to ${outputFile}.
 export function buildDepClassifierManifest(runDir, prompt) {
   return {
     requests: [
-      {
-        openclaw: {
-          agentName: 'qa-dep-classifier',
-          args: {
-            label: 'dep-classifier',
-            task: prompt,
-            output_file: classifierStagingOutputPath(runDir),
-            output_format: 'json',
-          },
+      buildDispatchRequest({
+        agentName: 'qa-dep-classifier',
+        args: {
+          label: 'dep-classifier',
+          task: prompt,
+          output_file: classifierStagingOutputPath(runDir),
+          output_format: 'json',
         },
-      },
+      }),
     ],
   }
 }

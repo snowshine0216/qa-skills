@@ -226,8 +226,8 @@ Release runs are parent coordinators, not monolithic defect aggregators.
 ## Spawn Manifest Contract
 
 - `SPAWN_MANIFEST: <path>` is a handoff marker, not an error condition on its own
-- `scripts/spawn_from_manifest.mjs` should first try `openclaw sessions spawn`
-- When `openclaw` is unavailable in the runtime, the manifest runner should fall back to `codex exec` and still materialize any declared `output_file`
+- `lib/spawn-from-manifest.mjs` does not run agents; the calling parent dispatches each `requests[].dispatch` entry
+- Codex and Grok follow `docs/reference/codex-subagent-dispatch.md` and `docs/reference/grok-subagent-dispatch.md`
 - Phase 5 generates the overall release report from `release_summary_inputs.json`
 
 ### Reviewer Fail Conditions

@@ -21,6 +21,8 @@ _UPD=$("$_QS_HOME/bin/qa-skills-update-check" 2>/dev/null || true)
 
 # qa-plan-orchestrator
 
+Human overview: [README.md](README.md).
+
 Generates a comprehensive QA test plan for a Jira feature ticket.
 
 ## Documentation
@@ -1059,7 +1061,7 @@ Each phase that spawns agents emits `SPAWN_MANIFEST: <path>` and exits 0.
 
 For each spawn point:
 1. Run `bash skills/qa-plan-orchestrator/scripts/run.sh <ISSUE_KEY>` (or `--resume` on continuation).
-2. When `SPAWN_MANIFEST: <path>` appears: read the manifest, spawn one Agent per request — if `entry.openclaw.agentName` is present, use `runSubagent({ agentName: entry.openclaw.agentName, prompt: entry.openclaw.args.task })`; otherwise spawn a general-purpose Agent with the task text. Write response to `entry.openclaw.args.output_file`. All can run in parallel.
+2. When `SPAWN_MANIFEST: <path>` appears: read the manifest, spawn one Agent per request — if `entry.dispatch.agentName` is present, use `runSubagent({ agentName: entry.dispatch.agentName, prompt: entry.dispatch.args.task })` on Copilot/Claude; on Grok use `spawn_subagent({ subagent_type: entry.dispatch.agentName, prompt: entry.dispatch.args.task })` and pass `model` only when the parent slug is `grok-4.5` or `grok-4.6` (otherwise omit `model`; never pass haiku/sonnet/opus or gpt-5.6-*). Do not set thinking effort. Otherwise spawn a general-purpose Agent with the task text. Write response to `entry.dispatch.args.output_file`. All can run in parallel.
 3. Wait for all subagents to complete.
 4. Re-run `bash skills/qa-plan-orchestrator/scripts/run.sh <ISSUE_KEY> --resume` to continue to the next spawn point or completion.
 5. Repeat until no more `SPAWN_MANIFEST:` signals are emitted.
@@ -1067,11 +1069,11 @@ For each spawn point:
 ### Resume / re-emit handshake
 
 The phase advances on `--resume` only because the previous spawn's output is now
-present at `entry.openclaw.args.output_file`. The re-run detects that cached output
+present at `entry.dispatch.args.output_file`. The re-run detects that cached output
 and proceeds to post-validation instead of re-spawning.
 
 - **If you dispatched a subagent and the same `SPAWN_MANIFEST` re-appears on `--resume`**,
-  you did **not** write `entry.openclaw.args.output_file`. The orchestrator saw no
+  you did **not** write `entry.dispatch.args.output_file`. The orchestrator saw no
   cached output, so it re-emitted the identical manifest. Fix: write the subagent's
   response to the exact `output_file` path from the manifest, then `--resume` again.
   (For phases 5a/5b the manifest's `output_file` is the *review log*, and
@@ -1106,11 +1108,11 @@ one attempt, so a full 3-round loop stays within the default ceiling of 5.
 Phases 5a and 5b use the split review pattern — qa-reviewer writes findings only, orchestrator applies fixes:
 
 1. Run `bash skills/qa-plan-orchestrator/scripts/run.sh <ISSUE_KEY> --resume` → emits `SPAWN_MANIFEST: <path>` with `agentName: "qa-reviewer"`.
-2. Spawn qa-reviewer via `runSubagent({ agentName: "qa-reviewer", prompt: entry.openclaw.args.task })`. Subagent is **report-only** — writes review/delta artifacts but does NOT edit the draft.
+2. Spawn qa-reviewer via `runSubagent({ agentName: "qa-reviewer", prompt: entry.dispatch.args.task })` on Copilot/Claude. On Grok use `spawn_subagent({ subagent_type: "qa-reviewer", prompt: entry.dispatch.args.task })` and pass `model` only when the parent slug is `grok-4.5` or `grok-4.6` (otherwise omit `model`; never pass haiku/sonnet/opus or gpt-5.6-*). Do not set thinking effort. Subagent is **report-only** — writes review/delta artifacts but does NOT edit the draft.
 3. Read the delta artifact:
    - Phase 5a: `output/qa-plan-orchestrator/<ISSUE_KEY>/context/review_delta_<ISSUE_KEY>.md`
    - Phase 5b: `output/qa-plan-orchestrator/<ISSUE_KEY>/context/checkpoint_delta_<ISSUE_KEY>.md`
-4. If verdict is `accept`: write the output draft (to `entry.openclaw.args.output_draft_path`) as a copy of the current draft (unchanged). `output_file` is the review log — do NOT write the draft there. Re-run `--resume` for post-validation. Proceed to next phase.
+4. If verdict is `accept`: write the output draft (to `entry.dispatch.args.output_draft_path`) as a copy of the current draft (unchanged). `output_file` is the review log — do NOT write the draft there. Re-run `--resume` for post-validation. Proceed to next phase.
 5. If verdict is `return phase5a` or `return phase5b`:
    a. Read the review notes for specific failing criteria:
       - Phase 5a: `context/review_notes_<ISSUE_KEY>.md`
@@ -1147,8 +1149,9 @@ Phases 5a and 5b use the split review pattern — qa-reviewer writes findings on
       `
       })
       ```
+      On Grok, dispatch the same agent with `spawn_subagent({ subagent_type: "qa-refactor", prompt: task })`. If the parent model is `grok-4.5` or `grok-4.6`, pass that slug as `model`. Otherwise omit `model`. Never pass haiku/sonnet/opus or gpt-5.6-*. Do not set thinking effort.
       The agent reads the rewrite requests, the current draft, and any relevant contract references, then writes the next-round draft. It is **edit-only** — does NOT re-judge findings or modify review notes.
-   c. (Legacy fallback — only when qa-refactor cannot be dispatched) Apply fixes directly to the current draft as the orchestrator and write the revised draft to `entry.openclaw.args.output_draft_path`.
+   c. (Legacy fallback — only when qa-refactor cannot be dispatched) Apply fixes directly to the current draft as the orchestrator and write the revised draft to `entry.dispatch.args.output_draft_path`.
    d. Re-run `--resume` for post-validation and loop back to step 1.
 6. The per-phase `FQPO_PHASE_MAX_ATTEMPTS` guardrail (default `5`) bounds the loop:
    each fresh review round costs one attempt, so ~3 rounds are reachable before
@@ -1176,3 +1179,5 @@ This is fire-and-forget, opt-in, and never blocks your workflow.
 ## Codex compatibility
 
 When this skill emits or consumes a `SPAWN_MANIFEST:`, follow the native Codex dispatch contract in [Codex subagent dispatch](../../docs/reference/codex-subagent-dispatch.md). Keep the manifest task verbatim and wait for the required artifact before resuming the skill.
+
+When this skill emits or consumes a `SPAWN_MANIFEST:` under Grok, follow [Grok subagent dispatch](../../docs/reference/grok-subagent-dispatch.md). Children inherit the parent session’s model and thinking effort.

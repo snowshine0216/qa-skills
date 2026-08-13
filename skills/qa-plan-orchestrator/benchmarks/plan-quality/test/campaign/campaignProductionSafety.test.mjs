@@ -99,7 +99,7 @@ describe('production A8 no-live and controlled SIGKILL recovery gate', () => {
     try {
       const runtime = await createProductionRuntime({ config: localConfig, parsed: { command: 'prepare', campaign: localConfig.id }, outputRoot, repoRoot, liveBoundaries, pinPreparationCommitBoundary: async () => 'a'.repeat(40) })
       await expect(runtime.execute([])).resolves.toMatchObject({ status: 'PREPARATION_PENDING' })
-      const manifestPath = join(outputRoot, 'preparation', 'capture-manifest.json'); const manifest = JSON.parse(await readBytes(manifestPath, 'utf8')); const request = manifest.requests[0]; const args = request.openclaw.args
+      const manifestPath = join(outputRoot, 'preparation', 'capture-manifest.json'); const manifest = JSON.parse(await readBytes(manifestPath, 'utf8')); const request = manifest.requests[0]; const args = request.dispatch.args
       expect(request.family).toBe('jira_catalog'); expect(counters).toEqual(Object.fromEntries(captureBoundaries.map(name => [name, 0])))
       await mkdir(dirname(args.provider_response_path), { recursive: true })
       await writeFile(join(outputRoot, 'preparation', 'qpo-commit.json'), canonical({ schema_version: 1, qpo_commit: 'a'.repeat(40), no_replace: true }))
@@ -107,7 +107,7 @@ describe('production A8 no-live and controlled SIGKILL recovery gate', () => {
       const trustedPreparation = JSON.parse(await readBytes(join(outputRoot, 'preparation', 'capture-contract.json'), 'utf8'))
       await executeCampaignCaptureWorker({ outputRoot, caseId: request.case_id, lane: request.lane, family: request.family, manifestPath, providerResponsePath: args.provider_response_path, trustedPreparationFor: async () => trustedPreparation })
       const bytes = await readBytes(args.output_file)
-      await writeFile(args.dispatch_receipt_path, canonical({ schema_version: 1, runtime: 'codex', agent_id: args.label, agent_type: request.openclaw.agentName, model: 'gpt-5.6-terra', model_source: 'parent_attested_runtime', profile_digest: '', dispatched_at: '2026-08-10T00:00:00.000Z', output_path: args.output_file }))
+      await writeFile(args.dispatch_receipt_path, canonical({ schema_version: 1, runtime: 'codex', agent_id: args.label, agent_type: request.dispatch.agentName, model: 'gpt-5.6-terra', model_source: 'parent_attested_runtime', profile_digest: '', dispatched_at: '2026-08-10T00:00:00.000Z', output_path: args.output_file }))
       await writeFile(args.output_attestation_path, canonical({ schema_version: 1, issuer: 'plan-quality-codex-parent', status: 'completed', no_replace: true, output_path: args.output_file, output_digest: sha(bytes) }))
       await expect(runtime.execute([])).resolves.toMatchObject({ status: 'PREPARATION_PENDING' })
       const next = JSON.parse(await readBytes(manifestPath, 'utf8')).requests[0]

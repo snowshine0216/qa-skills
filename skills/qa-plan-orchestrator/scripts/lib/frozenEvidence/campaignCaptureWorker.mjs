@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 import { join } from 'node:path'
+import { dispatchOf } from '../../../../../lib/dispatchEnvelope.mjs'
 import { writeAtomicNoReplace } from './capture/atomicOutput.mjs'
 import { readProviderEnvelope, resolveRelayRequest, validateCaptureRequest } from './capture/captureRequest.mjs'
 import { renderFamily } from './capture/familyContracts.mjs'
@@ -15,10 +16,11 @@ export const executeCampaignCaptureWorker = async input => {
   const request = await validateCaptureRequest({ ...input, outputPath })
   const relayRequest = await resolveRelayRequest({ ...request, trustedPreparationFor: input.trustedPreparationFor ?? readTrustedCapturePreparation })
   const envelope = await readProviderEnvelope(request)
-  if (request.family === 'input_lock' && envelope?.payload?.as_of !== relayRequest.openclaw.args.source_contract.as_of) throw new Error('CAMPAIGN_CAPTURE: input-lock cutoff does not match the authoritative source contract')
+  const relay = dispatchOf(relayRequest)
+  if (request.family === 'input_lock' && envelope?.payload?.as_of !== relay.args.source_contract.as_of) throw new Error('CAMPAIGN_CAPTURE: input-lock cutoff does not match the authoritative source contract')
   const rendered = await renderFamily({ family: request.family, envelope, request: {
     ...request,
-    ...relayRequest.openclaw.args,
+    ...relay.args,
     repositoryRoot: captureWorkerRepositoryRoot,
     readPinnedGitTree,
   } })

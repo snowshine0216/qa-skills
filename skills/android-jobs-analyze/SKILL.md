@@ -51,7 +51,7 @@ Flags:
 
 ## Two-Phase Flow
 
-This skill uses the OpenClaw orchestrator to run image comparisons in parallel:
+This skill uses orchestrator dispatch to run image comparisons in parallel:
 
 1. **Phase 1–3** — Run the initial command. It fetches failing jobs, downloads screenshots, and exits after printing:
    ```
@@ -69,9 +69,9 @@ After Phase 1–3 prints `SPAWN_MANIFEST:` and `SPAWN_RESUME_CMD:`, Copilot **mu
 
 1. **Read the manifest** — parse the JSON file at the `SPAWN_MANIFEST:` path.
 2. **Spawn subagents** — for each entry in `manifest.requests`, call `runSubagent` with:
-   - `agentName`: the entry's `openclaw.agentName` value (`"android-image-comparison-reviewer"` for image pairs, `"android-console-log-analyzer"` for no-image jobs)
-   - `prompt`: the entry's `openclaw.args.task` value
-   - The subagent writes its verdict JSON to `openclaw.args.output_file`
+   - `agentName`: the entry's `dispatch.agentName` value (`"android-image-comparison-reviewer"` for image pairs, `"android-console-log-analyzer"` for no-image jobs)
+   - `prompt`: the entry's `dispatch.args.task` value
+   - The subagent writes its verdict JSON to `dispatch.args.output_file`
 3. **Run all subagents** — process them in parallel batches (e.g. 10 at a time) until all `requests` are done. If `requests` is empty, skip this step.
 4. **Run the resume command** — execute the `SPAWN_RESUME_CMD` line verbatim to consolidate verdicts into `consolidated-report.md`.
 
@@ -126,3 +126,5 @@ This is fire-and-forget, opt-in, and never blocks your workflow.
 ## Codex compatibility
 
 When this skill emits or consumes a `SPAWN_MANIFEST:`, follow the native Codex dispatch contract in [Codex subagent dispatch](../../docs/reference/codex-subagent-dispatch.md). Keep the manifest task verbatim and wait for the required artifact before resuming the skill.
+
+When this skill emits or consumes a `SPAWN_MANIFEST:` under Grok, follow [Grok subagent dispatch](../../docs/reference/grok-subagent-dispatch.md). Children inherit the parent session’s model and thinking effort.

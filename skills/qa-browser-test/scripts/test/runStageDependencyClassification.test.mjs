@@ -105,12 +105,12 @@ describe('runStage — dependency_classification (LLM subagent spawn)', () => {
 
       // Manifest should reference qa-dep-classifier
       const manifest = JSON.parse(readFileSync(join(runDir, 'spawn_manifest_dep_classifier.json'), 'utf8'))
-      expect(manifest.requests[0].openclaw.agentName).toBe('qa-dep-classifier')
+      expect(manifest.requests[0].dispatch.agentName).toBe('qa-dep-classifier')
 
       // Task 8: the manifest points at the staging path (never the legacy root path), and
       // the pipeline pre-creates the staging directory so the prompt's "the directory
       // already exists" instruction holds.
-      expect(manifest.requests[0].openclaw.args.output_file).toBe(classifierStagingOutputPath(runDir))
+      expect(manifest.requests[0].dispatch.args.output_file).toBe(classifierStagingOutputPath(runDir))
       expect(existsSync(dirname(classifierStagingOutputPath(runDir)))).toBe(true)
 
       // task.json should have stage in_progress
@@ -238,7 +238,7 @@ describe('runStage — dependency_classification (LLM subagent spawn)', () => {
       expect(result.status).toBe(0)
 
       const manifest = JSON.parse(readFileSync(join(runDir, 'spawn_manifest_dep_classifier.json'), 'utf8'))
-      const prompt = manifest.requests[0].openclaw.args.task
+      const prompt = manifest.requests[0].dispatch.args.task
       // Seeded by setupRunDir() via seedStrategyTestRun — the fixture no longer binds
       // to a stub path, so the expected value tracks the real seeded dir per-test.
       expect(prompt).toContain(`STRATEGY_TEST_RUN_DIR = ${join(runDir, '.strategy-test-run')}`)
@@ -258,7 +258,7 @@ describe('runStage — dependency_classification (LLM subagent spawn)', () => {
       expect(result.status).toBe(0)
 
       const manifest = JSON.parse(readFileSync(join(runDir, 'spawn_manifest_dep_classifier.json'), 'utf8'))
-      const prompt = manifest.requests[0].openclaw.args.task
+      const prompt = manifest.requests[0].dispatch.args.task
       expect(prompt).toContain(`STRATEGY_TEST_RUN_DIR = ${join(runDir, '.strategy-test-run')}`)
       expect(prompt).not.toContain('WIKI_INJECTED')
     } finally {

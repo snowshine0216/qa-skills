@@ -1,9 +1,10 @@
-// Pure: build the prompt and openclaw manifest for the qa-standalone-file-creator subagent.
+// Pure: build the prompt and dispatch manifest for the qa-standalone-file-creator subagent.
 //
 // Stage 5 calls buildStandaloneFileCreatorRequest once per standalone_file entry in
 // objects_to_create.json. Each call is independent; the orchestrator spawns them in parallel.
 
 import { join } from 'node:path'
+import { buildDispatchRequest } from '../../../../../lib/dispatchEnvelope.mjs'
 import { buildPreamble } from '../browser-session/strategyTestPreamble.mjs'
 
 export function buildStandaloneFileCreatorPrompt(fileEntry, runDir, opts = {}) {
@@ -49,19 +50,17 @@ export function buildStandaloneFileCreatorRequest(fileEntry, runDir, index, opts
   const prompt = buildStandaloneFileCreatorPrompt(fileEntry, runDir, opts)
   const filePath = join(runDir, fileEntry.target_path)
   const usagePath = `${filePath}.usage.json`
-  return {
-    openclaw: {
-      agentName: 'qa-standalone-file-creator',
-      args: {
-        label: `create-file-${index + 1}-${fileEntry.name}`,
-        task: prompt,
-        output_file: filePath,
-        output_format: 'text',
-      },
-      env: {
-        QA_BROWSER_USAGE_PATH: usagePath,
-        QA_BROWSER_UNIT_ID: fileEntry.name,
-      },
+  return buildDispatchRequest({
+    agentName: 'qa-standalone-file-creator',
+    args: {
+      label: `create-file-${index + 1}-${fileEntry.name}`,
+      task: prompt,
+      output_file: filePath,
+      output_format: 'text',
     },
-  }
+    env: {
+      QA_BROWSER_USAGE_PATH: usagePath,
+      QA_BROWSER_UNIT_ID: fileEntry.name,
+    },
+  })
 }

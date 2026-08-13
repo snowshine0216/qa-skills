@@ -11,6 +11,7 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { createHash } from 'node:crypto'
 import { dirname } from 'node:path'
+import { buildDispatchRequest } from '../../../../lib/dispatchEnvelope.mjs'
 import { dispatchReceiptPath } from '../../../../lib/run-trace/agentRegistry.mjs'
 import { assertAgentIdentity } from './spawn/assertAgentIdentity.mjs'
 import { relayManifestFields } from './spawn/relayManifest.mjs'
@@ -103,18 +104,16 @@ async function readExistingOutputIfReady(outputFile) {
 function buildOrchManifest(agents, relay = {}) {
   return {
     ...relay,
-    requests: agents.map((a) => ({
-      openclaw: {
-        ...(a.agentName ? { agentName: a.agentName } : {}),
-        args: {
-          task: a.prompt,
-          label: a.agentId,
-          mode: 'run',
-          runtime: 'subagent',
-          output_file: a.outputFile,
-          dispatch_receipt_path: dispatchReceiptPath(a.outputFile),
-          ...(a.outputDraftPath ? { output_draft_path: a.outputDraftPath } : {}),
-        },
+    requests: agents.map((a) => buildDispatchRequest({
+      ...(a.agentName ? { agentName: a.agentName } : {}),
+      args: {
+        task: a.prompt,
+        label: a.agentId,
+        mode: 'run',
+        runtime: 'subagent',
+        output_file: a.outputFile,
+        dispatch_receipt_path: dispatchReceiptPath(a.outputFile),
+        ...(a.outputDraftPath ? { output_draft_path: a.outputDraftPath } : {}),
       },
     })),
   }

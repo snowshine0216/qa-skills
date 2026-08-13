@@ -85,9 +85,9 @@ describe('injectKnowledge — dispatch', () => {
 
       expect(existsSync(result.manifestPath)).toBe(true)
       const manifest = JSON.parse(readFileSync(result.manifestPath, 'utf8'))
-      expect(manifest.requests[0].openclaw.agentName).toBe('qa-wiki-compiler')
-      expect(manifest.requests[0].openclaw.args.output_file).toBe(result.llmOutputFile)
-      expect(manifest.requests[0].openclaw.args.task).toContain('lessons')
+      expect(manifest.requests[0].dispatch.agentName).toBe('qa-wiki-compiler')
+      expect(manifest.requests[0].dispatch.args.output_file).toBe(result.llmOutputFile)
+      expect(manifest.requests[0].dispatch.args.task).toContain('lessons')
     } finally {
       rmSync(s.root, { recursive: true, force: true })
     }

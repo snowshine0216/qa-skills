@@ -4,17 +4,17 @@ import { buildManifest, buildSubagentPrompt } from '../../lib/review/build_summa
 describe('buildManifest — agentName contract', () => {
   it('returns agentName qa-reviewer', () => {
     const manifest = buildManifest('test prompt');
-    expect(manifest.requests[0].openclaw.agentName).toBe('qa-reviewer');
+    expect(manifest.requests[0].dispatch.agentName).toBe('qa-reviewer');
   });
 
   it('has no model field', () => {
     const manifest = buildManifest('test prompt');
-    expect(manifest.requests[0].openclaw).not.toHaveProperty('model');
+    expect(manifest.requests[0].dispatch).not.toHaveProperty('model');
   });
 
   it('includes task in args', () => {
     const manifest = buildManifest('my task');
-    expect(manifest.requests[0].openclaw.args.task).toBe('my task');
+    expect(manifest.requests[0].dispatch.args.task).toBe('my task');
   });
 });
 

@@ -15,6 +15,7 @@ import { spawnSignal } from '../pipeline/spawnSignal.mjs'
 import { buildPageBuilderRequest } from './objectCreatorBuilder.mjs'
 import { finishObjectCreation } from './objectStageCompletion.mjs'
 import { objectCreationMode } from '../trace/stageExecutionMode.mjs'
+import { dispatchOf } from '../../../../../lib/dispatchEnvelope.mjs'
 
 /** Pure. F6: zero-object pages are treated as done (no work to do → skip). */
 export function pageIsDone(unit) {
@@ -44,7 +45,7 @@ export function buildMatrixSpawnManifest({ orchestratorPreamble, requests, pendi
 }
 
 const matrixCreatorCalls = (requests) => requests.map((request) => ({
-  object_name: request.openclaw.args.label,
+  object_name: dispatchOf(request).args.label,
   attempt: 1,
 }))
 

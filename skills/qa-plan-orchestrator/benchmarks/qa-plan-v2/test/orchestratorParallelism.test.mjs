@@ -39,10 +39,10 @@ describe('orchestrator parallelism guard', () => {
       // One manifest, three requests — NOT three manifests. A per-agent manifest
       // would serialize the fan-out no matter how the caller dispatches it.
       expect(manifest.requests).toHaveLength(3)
-      expect(manifest.requests.map((r) => r.openclaw.args.label)).toEqual(['case-a', 'case-b', 'case-c'])
+      expect(manifest.requests.map((r) => r.dispatch.args.label)).toEqual(['case-a', 'case-b', 'case-c'])
       for (const request of manifest.requests) {
-        expect(request.openclaw.agentName).toBe('qa-plan-eval-case-runner')
-        expect(request.openclaw.args.output_file).toBeTruthy()
+        expect(request.dispatch.agentName).toBe('qa-plan-eval-case-runner')
+        expect(request.dispatch.args.output_file).toBeTruthy()
       }
     } finally {
       rmSync(tempDir, { recursive: true, force: true })

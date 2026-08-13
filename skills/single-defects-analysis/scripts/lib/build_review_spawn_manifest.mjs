@@ -1,11 +1,12 @@
 import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { isMainModule } from '../../../../lib/isMainModule.mjs'
+import { buildDispatchRequest } from '../../../../lib/dispatchEnvelope.mjs'
 
 /**
  * Build the QA review prompt for the testing plan draft.
- * output_file must be inside openclaw.args for spawn-stub.mjs compatibility
- * (spawn-stub reads req.openclaw.args.output_file and skips if falsy).
+ * output_file must be inside dispatch.args for spawn-stub.mjs compatibility
+ * (spawn-stub reads req.dispatch.args.output_file and skips if falsy).
  */
 export function buildPrompt(draftContent, runDir, issueKey) {
   const outputFile = join(runDir, 'context', 'plan_review_notes.md')
@@ -34,7 +35,7 @@ Write ONLY to the output file \`${outputFile}\` — do not edit the draft.
 /**
  * Build the review spawn manifest.
  * Deviates from build_report_spawn_manifest.mjs reference intentionally:
- * output_file is in openclaw.args so spawn-stub.mjs processes the request.
+ * output_file is in dispatch.args so spawn-stub.mjs processes the request.
  */
 export function buildManifest(task, runDir, issueKey) {
   const outputFile = join(runDir, 'context', 'plan_review_notes.md')
@@ -43,18 +44,16 @@ export function buildManifest(task, runDir, issueKey) {
     source_kind: 'single-defects-analysis-review',
     count: 1,
     requests: [
-      {
-        openclaw: {
-          agentName: 'qa-reviewer',
-          args: {
-            label: `${issueKey}-review`,
-            task,
-            output_file: outputFile,
-            mode: 'run',
-            runtime: 'subagent',
-          },
+      buildDispatchRequest({
+        agentName: 'qa-reviewer',
+        args: {
+          label: `${issueKey}-review`,
+          task,
+          output_file: outputFile,
+          mode: 'run',
+          runtime: 'subagent',
         },
-      },
+      }),
     ],
   }
 }

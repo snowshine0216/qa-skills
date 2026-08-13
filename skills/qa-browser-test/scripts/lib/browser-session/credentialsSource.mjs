@@ -121,7 +121,7 @@ export function resolveCredentialsEnvFile({
 //
 // The `if [ -z … ]` guard keeps lib/env.mjs's precedence (mergeConfig: environment wins over
 // dotenv). Under the `claude` runtime nothing is ever set, so it is a no-op there; under
-// `copilot`, where runSubagent DOES apply `openclaw.env`, it stops the file from overriding
+// `copilot`, where runSubagent DOES apply `dispatch.env`, it stops the file from overriding
 // the value the orchestrator deliberately passed.
 //
 // THE FILL IS IN THE SAME FENCE AS THE LOAD, and that is the whole point of the layout. A

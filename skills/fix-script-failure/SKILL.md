@@ -88,19 +88,19 @@ if set externally. If `SUBAGENT_RUNTIME` is unset, empty, or any value other tha
 
 **If `SUBAGENT_RUNTIME=copilot` (default):**
 ```js
-runSubagent({ agentName: request.openclaw.agentName, prompt: request.openclaw.args.task })
+runSubagent({ agentName: request.dispatch.agentName, prompt: request.dispatch.args.task })
 ```
 
 **If `SUBAGENT_RUNTIME=claude`:**
 (Pseudocode representing Claude Code tool invocation, not literal JavaScript)
 ```
 Agent({
-  description: request.openclaw.args.label,
-  prompt: request.openclaw.args.task
+  description: request.dispatch.args.label,
+  prompt: request.dispatch.args.task
 })
 ```
 
-Write result text to `request.openclaw.args.output_file` (relative to `<run_dir>`).
+Write result text to `request.dispatch.args.output_file` (relative to `<run_dir>`).
 Write `spawn_results.json` to `<run_dir>/context/` with `{ results: [{ label, status: "completed" }] }`.
 Then call `phase2.sh <run_dir> --post` to validate `fix_plan.json`.
 
@@ -269,19 +269,19 @@ After `phase4.sh` emits `SPAWN_MANIFEST:`, read the manifest and dispatch based 
 
 **If `SUBAGENT_RUNTIME=copilot` (default):**
 ```js
-runSubagent({ agentName: request.openclaw.agentName, prompt: request.openclaw.args.task })
+runSubagent({ agentName: request.dispatch.agentName, prompt: request.dispatch.args.task })
 ```
 
 **If `SUBAGENT_RUNTIME=claude`:**
 (Pseudocode representing Claude Code tool invocation, not literal JavaScript)
 ```
 Agent({
-  description: request.openclaw.args.label,
-  prompt: request.openclaw.args.task
+  description: request.dispatch.args.label,
+  prompt: request.dispatch.args.task
 })
 ```
 
-Write result text to `request.openclaw.args.output_file` (relative to `<run_dir>`).
+Write result text to `request.dispatch.args.output_file` (relative to `<run_dir>`).
 Write `spawn_results.json` to `<run_dir>/context/`.
 Then call `phase4.sh <run_dir> --post` to parse the result.
 
@@ -317,19 +317,19 @@ Read the manifest JSON at `<path>`. For each request in `requests[]`, dispatch b
 
 **If `SUBAGENT_RUNTIME=copilot` (default):**
 ```js
-runSubagent({ agentName: request.openclaw.agentName, prompt: request.openclaw.args.task })
+runSubagent({ agentName: request.dispatch.agentName, prompt: request.dispatch.args.task })
 ```
 
 **If `SUBAGENT_RUNTIME=claude`:**
 (Pseudocode representing Claude Code tool invocation, not literal JavaScript)
 ```
 Agent({
-  description: request.openclaw.args.label,
-  prompt: request.openclaw.args.task
+  description: request.dispatch.args.label,
+  prompt: request.dispatch.args.task
 })
 ```
 
-Write the result text to the file named in `request.openclaw.args.output_file` (resolved relative to `<run_dir>`).
+Write the result text to the file named in `request.dispatch.args.output_file` (resolved relative to `<run_dir>`).
 Write `spawn_results.json` to `<run_dir>/context/` with `{ results: [{ label, status: "completed" }] }`.
 
 ### `CONFIRM_SPEC_CHANGE: file=<f> line=<N>`
@@ -479,3 +479,5 @@ This is fire-and-forget, opt-in, and never blocks your workflow.
 ## Codex compatibility
 
 When this skill emits or consumes a `SPAWN_MANIFEST:`, follow the native Codex dispatch contract in [Codex subagent dispatch](../../docs/reference/codex-subagent-dispatch.md). Keep the manifest task verbatim and wait for the required artifact before resuming the skill.
+
+When this skill emits or consumes a `SPAWN_MANIFEST:` under Grok, follow [Grok subagent dispatch](../../docs/reference/grok-subagent-dispatch.md). Children inherit the parent session’s model and thinking effort.

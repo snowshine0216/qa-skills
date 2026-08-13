@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import { access, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { buildDispatchRequest, dispatchOf } from '../../../../../lib/dispatchEnvelope.mjs'
 import { validateParentDispatchReceipt } from './capture/captureRequest.mjs'
 import { buildPinnedResearchSelectors } from './capture/qpoResearchSelector.mjs'
 
@@ -106,7 +107,7 @@ export const buildCampaignCaptureRequest = ({ outputRoot, config, caseId, lane, 
   const acquisition = providerAdapterCommand
     ? `Run exactly: ${providerAdapterCommand}. It alone performs the contract-bound provider retrieval; do not improvise an inventory or write the provider response yourself.`
     : providerAcquisitionInstruction({ outputRoot, caseId, lane, family, sourceContract, providerResponsePath })
-  return { case_id: caseId, lane, family, openclaw: { agentName: captureRoleFor(family), args: {
+  return { case_id: caseId, lane, family, ...buildDispatchRequest({ agentName: captureRoleFor(family), args: {
     mode: 'run', runtime: 'subagent', label: `frozen-${caseId}-${lane}-${family}`, output_file: output,
     provider_response_path: providerResponsePath, dispatch_receipt_path: `${output}.dispatch-receipt.json`, output_attestation_path: `${output}.output-attestation.json`,
     depends_on_receipt: dependency?.receipt_path ?? null,
@@ -116,7 +117,7 @@ export const buildCampaignCaptureRequest = ({ outputRoot, config, caseId, lane, 
     relay_contract: relayContract, qpo_commit: config.qpoCommit ?? null, worker_command: command, provider_adapter_command: providerAdapterCommand,
     parent_receipt_rule: 'The Codex parent alone writes the standard dispatch receipt and no-replace output-attestation sidecar after validating this output digest.',
     task: `Frozen-evidence capture contract: ${JSON.stringify({ campaign: config.id, case_id: caseId, lane, family, role, manifest_path: relayContract.manifest_path, relay_request_digest: relayContract.request_digest, preparation_contract_digest: relayContract.preparation_contract_digest, output_file: output, provider_response_path: providerResponsePath, dependency_receipt: dependency?.receipt_path ?? null, dependency_attestation: dependency?.attestation_path ?? null, qpo_commit: config.qpoCommit ?? null, source_contract: sourceContract, provider_adapter_command: providerAdapterCommand, worker_command: command })}\n${acquisition} Then run exactly: ${command}. The worker validates the canonical relay contract and preceding parent receipt before atomically publishing ${output}. Never infer bytes or completion. Never write, modify, or attest a dispatch receipt or output digest; the Codex parent alone writes the standard dispatch receipt and no-replace output-attestation sidecar after validating this output.`,
-  } } }
+  } }) }
 }
 
 const validateOutputReceipt = async (path, expected = {}) => {
@@ -128,7 +129,8 @@ const nextRequest = async ({ config, outputRoot, caseId, lane, preparation, mani
     const path = outputFor(outputRoot, caseId, lane, family)
     if (!await access(path).then(() => true, () => false)) return buildCampaignCaptureRequest({ config, outputRoot, caseId, lane, family, preparation, manifestPath, preparationPath })
     const request = buildCampaignCaptureRequest({ config, outputRoot, caseId, lane, family, preparation, manifestPath, preparationPath })
-    await validateOutputReceipt(path, { agentId: request.openclaw.args.label, agentType: request.openclaw.agentName })
+    const envelope = dispatchOf(request)
+    await validateOutputReceipt(path, { agentId: envelope.args.label, agentType: envelope.agentName })
   }
   return null
 }
@@ -141,7 +143,8 @@ const collectLane = async ({ config, outputRoot, caseId, lane }) => {
   const value = JSON.parse(bytes); const required = ['manifest_ledger', 'as_of', 'qpo_commit', 'knowledge_root', 'knowledge_digest', 'knowledge_provenance_id', 'families', 'github', 'labels', 'figma']
   if (value.case_id !== caseId || value.lane !== lane || required.some(key => value[key] == null)) throw new Error(`CAMPAIGN_CAPTURE: incomplete lane lock ${caseId}/${lane}`)
   const request = buildCampaignCaptureRequest({ config, outputRoot, caseId, lane, family: 'input_lock' })
-  try { validateParentDispatchReceipt({ receipt, attestation, outputPath: path, outputDigest: sha(bytes), agentId: request.openclaw.args.label, agentType: request.openclaw.agentName }) } catch { throw new Error(`CAMPAIGN_CAPTURE: invalid lane lock receipt ${caseId}/${lane}`) }
+  const envelope = dispatchOf(request)
+  try { validateParentDispatchReceipt({ receipt, attestation, outputPath: path, outputDigest: sha(bytes), agentId: envelope.args.label, agentType: envelope.agentName }) } catch { throw new Error(`CAMPAIGN_CAPTURE: invalid lane lock receipt ${caseId}/${lane}`) }
   return value
 }
 

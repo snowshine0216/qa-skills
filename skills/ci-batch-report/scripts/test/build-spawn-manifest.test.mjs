@@ -26,34 +26,34 @@ describe('buildSpawnManifest', () => {
     ]
     const result = buildSpawnManifest(jobs)
     expect(result.requests).toHaveLength(1)
-    expect(result.requests[0].openclaw.args.label).toBe('FailedJob')
+    expect(result.requests[0].dispatch.args.label).toBe('FailedJob')
   })
 
   it('includes failed jobs in the manifest', () => {
     const jobs = [makeJob({ status: 'failed', jobName: 'JobA', buildNumber: 5 })]
     const result = buildSpawnManifest(jobs)
     expect(result.requests).toHaveLength(1)
-    expect(result.requests[0].openclaw.args.label).toBe('JobA')
+    expect(result.requests[0].dispatch.args.label).toBe('JobA')
   })
 
   it('includes running jobs in the manifest', () => {
     const jobs = [makeJob({ status: 'running', jobName: 'JobB', buildNumber: 7 })]
     const result = buildSpawnManifest(jobs)
     expect(result.requests).toHaveLength(1)
-    expect(result.requests[0].openclaw.args.label).toBe('JobB')
+    expect(result.requests[0].dispatch.args.label).toBe('JobB')
   })
 
   it('running jobs get the "may still be in progress" note appended', () => {
     const jobs = [makeJob({ status: 'running', jobName: 'JobC', buildNumber: 3 })]
     const result = buildSpawnManifest(jobs)
-    const task = result.requests[0].openclaw.args.task
+    const task = result.requests[0].dispatch.args.task
     expect(task).toContain('Note: build may still be in progress — analyze what\'s available so far')
   })
 
   it('failed jobs do NOT get the running note', () => {
     const jobs = [makeJob({ status: 'failed', jobName: 'JobD', buildNumber: 9 })]
     const result = buildSpawnManifest(jobs)
-    const task = result.requests[0].openclaw.args.task
+    const task = result.requests[0].dispatch.args.task
     expect(task).not.toContain('may still be in progress')
   })
 
@@ -64,14 +64,14 @@ describe('buildSpawnManifest', () => {
     ]
     const result = buildSpawnManifest(jobs)
     for (const req of result.requests) {
-      expect(req.openclaw.agentName).toBe('ci-batch-report-analyzer')
+      expect(req.dispatch.agentName).toBe('ci-batch-report-analyzer')
     }
   })
 
   it('output_file path contains jobName and buildNumber', () => {
     const jobs = [makeJob({ status: 'failed', jobName: 'MyJob', buildNumber: 99 })]
     const result = buildSpawnManifest(jobs)
-    expect(result.requests[0].openclaw.args.output_file).toBe(
+    expect(result.requests[0].dispatch.args.output_file).toBe(
       'output/analyze-job-report/MyJob_99/final-failures.json'
     )
   })
@@ -80,7 +80,7 @@ describe('buildSpawnManifest', () => {
     const buildUrl = 'http://ci.example.com/job/MyJob/55/'
     const jobs = [makeJob({ status: 'failed', jobName: 'MyJob', buildNumber: 55, buildUrl })]
     const result = buildSpawnManifest(jobs)
-    expect(result.requests[0].openclaw.args.task).toContain(buildUrl)
+    expect(result.requests[0].dispatch.args.task).toContain(buildUrl)
   })
 
   it('returns empty requests when job list is empty', () => {

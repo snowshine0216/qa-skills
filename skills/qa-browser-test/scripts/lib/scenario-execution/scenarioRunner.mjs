@@ -27,6 +27,7 @@ import { isScenarioUnblocked, scenariosFromMatrix } from '../test-plan/subObject
 import { canCarryForwardCheck } from '../coverage-contract/checkResult.mjs'
 import { buildPlaywrightSkillRef, renderEnvBlock } from './browserEnvBlocks.mjs'
 import { resolveCredentialsEnvFile } from '../browser-session/credentialsSource.mjs'
+import { buildDispatchRequest } from '../../../../../lib/dispatchEnvelope.mjs'
 import { librarySubscriptionNavigationBlock } from './librarySubscriptionNavigation.mjs'
 
 // Pure: topological sort of scenarios by depends_on, throws on circular deps
@@ -347,7 +348,7 @@ export function buildScenarioManifest(runDir, scenario, prompt, opts = {}) {
   return {
     requests: [
       {
-        openclaw: {
+        ...buildDispatchRequest({
           agentName: 'qa-scenario-executor',
           args: {
             label: `execute-${scenario.id}`,
@@ -363,7 +364,7 @@ export function buildScenarioManifest(runDir, scenario, prompt, opts = {}) {
             QA_BROWSER_SCRATCH_DIR: scratchDir,
           },
           requires_env: BROWSER_UNIT_REQUIRED_ENV,
-        },
+        }),
         // The dispatch generation this request represents. #374: the orchestrator reads it
         // back as `mark-scenario-dispatched --attempt <request.generation>`, which is what
         // actually charges the retry budget.

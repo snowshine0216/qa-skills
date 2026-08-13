@@ -1,6 +1,7 @@
 import { readFileSync, writeFileSync, existsSync, realpathSync } from 'fs'
 import { join, resolve } from 'path'
 import { fileURLToPath } from 'url'
+import { buildDispatchRequest } from '../../../../lib/dispatchEnvelope.mjs'
 
 export function buildTaskPrompt(context, materialsText) {
   const materialsSection = materialsText?.trim()
@@ -47,16 +48,14 @@ export function buildManifest(context, materialsText, outputFile) {
   const task = buildTaskPrompt(context, materialsText)
   return {
     requests: [
-      {
-        openclaw: {
-          agentName: 'daily-update-writer',
-          args: {
-            task,
-            label: `daily-update-${context.run_date}`,
-            output_file: outputFile,
-          },
+      buildDispatchRequest({
+        agentName: 'daily-update-writer',
+        args: {
+          task,
+          label: `daily-update-${context.run_date}`,
+          output_file: outputFile,
         },
-      },
+      }),
     ],
   }
 }

@@ -69,7 +69,7 @@ if [[ "$MODE" == "--post" ]]; then
   [[ -f "$MANIFEST" ]] || { echo "Missing manifest for phase4 --post" >&2; exit 1; }
   while IFS= read -r output_file; do
     [[ -f "$RUN_DIR/$output_file" ]] || { echo "Missing output: $output_file" >&2; exit 1; }
-  done < <(jq -r '.requests[].openclaw.args.output_file // empty' "$MANIFEST")
+  done < <(jq -r '.requests[].dispatch.args.output_file // empty' "$MANIFEST")
 
   write_pr_summary
 
@@ -115,7 +115,7 @@ fi
 
 jq -n --argjson links "$(cat "$CONTEXT_DIR/pr_links.json")" '{
   requests: ($links | to_entries | map({
-    openclaw: {
+    dispatch: {
       args: {
         task: ("Analyze PR " + .value + " for QA regression risk and write markdown output."),
         label: ("pr-" + ((.key + 1) | tostring)),

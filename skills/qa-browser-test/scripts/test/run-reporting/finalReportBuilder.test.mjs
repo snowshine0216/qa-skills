@@ -156,10 +156,10 @@ describe('buildFinalReportPrompt', () => {
 describe('buildFinalReportManifest', () => {
   it('targets qa-run-summarizer agent with the prompt and output_file in args', () => {
     const m = buildFinalReportManifest('/abs/run', 'PROMPT')
-    expect(m.requests[0].openclaw.agentName).toBe('qa-run-summarizer')
-    expect(m.requests[0].openclaw.args.task).toBe('PROMPT')
-    expect(m.requests[0].openclaw.args.output_file).toBe('/abs/run/final_report.md')
-    expect(m.requests[0].openclaw.args.output_format).toBe('markdown')
+    expect(m.requests[0].dispatch.agentName).toBe('qa-run-summarizer')
+    expect(m.requests[0].dispatch.args.task).toBe('PROMPT')
+    expect(m.requests[0].dispatch.args.output_file).toBe('/abs/run/final_report.md')
+    expect(m.requests[0].dispatch.args.output_format).toBe('markdown')
   })
 })
 

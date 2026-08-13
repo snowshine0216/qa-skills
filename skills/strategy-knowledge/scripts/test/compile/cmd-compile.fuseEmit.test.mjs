@@ -35,8 +35,8 @@ describe('cmd-compile orchestrator resume with merge target', () => {
     expect(res.stdout).toMatch(/SPAWN_MANIFEST_FUSE:/)
     const manifestPath = res.stdout.match(/SPAWN_MANIFEST_FUSE:\s*(\S+)/)[1]
     const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
-    expect(manifest.requests[0].openclaw.agentName).toBe('qa-wiki-compiler')
-    expect(manifest.requests[0].openclaw.args.output_file).toMatch(/llm_fuse_output\.md$/)
+    expect(manifest.requests[0].dispatch.agentName).toBe('qa-wiki-compiler')
+    expect(manifest.requests[0].dispatch.args.output_file).toMatch(/llm_fuse_output\.md$/)
     rmSync(dir, { recursive: true, force: true })
   })
 })

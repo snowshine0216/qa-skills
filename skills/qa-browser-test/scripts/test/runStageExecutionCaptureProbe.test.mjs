@@ -64,7 +64,7 @@ const TWO_SPAWN_MS = 70000
 const promptFrom = (stdout) => {
   const manifestPath = stdout.match(/SPAWN_MANIFEST: (.+)/)[1].trim()
   const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
-  return manifest.requests[0].openclaw.args.task
+  return manifest.requests[0].dispatch.args.task
 }
 
 describe('runExecution — the run.capture channel has a writer', () => {

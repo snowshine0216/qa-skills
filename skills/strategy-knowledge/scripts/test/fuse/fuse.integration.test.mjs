@@ -35,7 +35,7 @@ describe('fuse orchestrator round-trip (emit + resume)', () => {
 
     const manifestPath = emit.stdout.match(/SPAWN_MANIFEST_FUSE:\s*(\S+)/)[1]
     const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
-    const outFile = manifest.requests[0].openclaw.args.output_file
+    const outFile = manifest.requests[0].dispatch.args.output_file
 
     // Simulate the LLM: write a fused article to outFile
     mkdirSync(join(outFile, '..'), { recursive: true })

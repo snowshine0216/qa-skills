@@ -23,8 +23,8 @@ describe('summary dispatch scratch isolation', () => {
     expect(qpoDir).not.toBe(qbtDir)
     expect(existsSync(manifest(qpoDir))).toBe(true)
     expect(existsSync(manifest(qbtDir))).toBe(true)
-    expect(JSON.parse(readFileSync(manifest(qpoDir), 'utf8')).requests[0].openclaw.args.task).toMatch(/target: "qa-plan-orchestrator"/)
-    expect(JSON.parse(readFileSync(manifest(qbtDir), 'utf8')).requests[0].openclaw.args.task).toMatch(/target: "qa-browser-test"/)
+    expect(JSON.parse(readFileSync(manifest(qpoDir), 'utf8')).requests[0].dispatch.args.task).toMatch(/target: "qa-plan-orchestrator"/)
+    expect(JSON.parse(readFileSync(manifest(qbtDir), 'utf8')).requests[0].dispatch.args.task).toMatch(/target: "qa-browser-test"/)
   })
 
   it('isolates same-target folders with the same basename', () => {

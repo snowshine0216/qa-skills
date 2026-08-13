@@ -43,25 +43,25 @@ describe('parseClassification', () => {
 describe('buildImagePairRequest', () => {
   it('returns an openclaw manifest entry with agentName: image-comparison-reviewer', () => {
     const req = buildImagePairRequest('/baseline.png', '/actual.png', { testName: 'myTest' }, '/out/result.json')
-    expect(req.openclaw.agentName).toBe('image-comparison-reviewer')
+    expect(req.dispatch.agentName).toBe('image-comparison-reviewer')
   })
 
   it('includes both image paths in the task text', () => {
     const req = buildImagePairRequest('/path/to/baseline.png', '/path/to/actual.png', {}, '/out.json')
-    expect(req.openclaw.args.task).toContain('/path/to/baseline.png')
-    expect(req.openclaw.args.task).toContain('/path/to/actual.png')
+    expect(req.dispatch.args.task).toContain('/path/to/baseline.png')
+    expect(req.dispatch.args.task).toContain('/path/to/actual.png')
   })
 
   it('uses context.testName as label, falls back to image-pair', () => {
     const withName = buildImagePairRequest('/b.png', '/a.png', { testName: 'loginTest' }, '/out.json')
-    expect(withName.openclaw.args.label).toBe('loginTest')
+    expect(withName.dispatch.args.label).toBe('loginTest')
 
     const withoutName = buildImagePairRequest('/b.png', '/a.png', {}, '/out.json')
-    expect(withoutName.openclaw.args.label).toBe('image-pair')
+    expect(withoutName.dispatch.args.label).toBe('image-pair')
   })
 
   it('sets output_file in args', () => {
     const req = buildImagePairRequest('/b.png', '/a.png', {}, '/output/verdict.json')
-    expect(req.openclaw.args.output_file).toBe('/output/verdict.json')
+    expect(req.dispatch.args.output_file).toBe('/output/verdict.json')
   })
 })

@@ -109,7 +109,7 @@ export function laneSessionNames(runDir, n = DEFAULT_LANES) {
 
 // Pure: the ONE session-identity decision a dispatched unit has — its lane session if this
 // dispatch is lane-parallel, otherwise the run's shared base session. Both
-// buildScenarioManifest (for `requests[].openclaw.env`) and every prompt-building path (for the
+// buildScenarioManifest (for `requests[].dispatch.env`) and every prompt-building path (for the
 // literal the bootstrap block renders) resolve through here, so the manifest and the prompt
 // cannot name two different sessions.
 //

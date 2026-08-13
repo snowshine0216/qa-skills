@@ -136,7 +136,7 @@ describe('phase0_5 (subprocess smoke)', () => {
     expect(res.stdout).toMatch(/SPAWN_MANIFEST: /)
 
     const manifestPath = res.stdout.match(/SPAWN_MANIFEST: (.+)/)[1].trim()
-    const prompt = JSON.parse(readFileSync(manifestPath, 'utf8')).requests[0].openclaw.args.task
+    const prompt = JSON.parse(readFileSync(manifestPath, 'utf8')).requests[0].dispatch.args.task
     expect(prompt).toContain('Codex in-app browser')     // tier 1: retains authorization
     expect(prompt).toContain('list_connected_browsers')  // tier 2: reuse the operator's Chrome
     expect(prompt).toContain('--headed')                 // tier 3: manual-login browser

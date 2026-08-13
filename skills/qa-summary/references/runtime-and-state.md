@@ -128,7 +128,7 @@ Required fields:
     {
       "kind": "defects-analysis",
       "feature_key": "BCIN-7289",
-      "openclaw": {
+      "dispatch": {
         "args": [
           "--skill",
           "defects-analysis",
@@ -151,7 +151,7 @@ Required fields:
     {
       "kind": "qa-summary-review",
       "feature_key": "BCIN-7289",
-      "openclaw": {
+      "dispatch": {
         "args": [
           "--skill",
           "qa-summary-review",
@@ -169,7 +169,7 @@ Required fields:
 Path rule:
 
 - `spawn_from_manifest.mjs` is invoked with `--cwd <skill-root>/runs/<feature-key>`.
-- Manifest paths in `openclaw.args` must be relative to that run directory (for example `drafts/<feature-key>_QA_SUMMARY_DRAFT.md`), not repo-root-relative.
+- Manifest paths in `dispatch.args` must be relative to that run directory (for example `drafts/<feature-key>_QA_SUMMARY_DRAFT.md`), not repo-root-relative.
 
 ## `review_result.json` Schema
 

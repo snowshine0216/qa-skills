@@ -16,6 +16,7 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { fillRubric, judgeAgreement, assertLeafHasEvidence } from './goldenOracle.mjs'
 import { canonicalJson, sha256Hex, validateDispatchReceipt, identityDigest } from './judgeDispatchReceipt.mjs'
+import { buildDispatchRequest, dispatchOf } from '../../../../../lib/dispatchEnvelope.mjs'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const GOLDENS_DIR = resolve(__dirname, '..', 'goldens')
@@ -115,7 +116,7 @@ export async function buildCalibrationReplayManifest({ runDir, rubricVersion, ju
       key: set.key,
       leaves: set.labels.map((l) => l.leaf),
       outputFile,
-      openclaw: { agentName: 'general-purpose', args: { task, output_file: outputFile } },
+      ...buildDispatchRequest({ agentName: 'general-purpose', args: { task, output_file: outputFile } }),
     }
   }))
 
@@ -125,7 +126,7 @@ export async function buildCalibrationReplayManifest({ runDir, rubricVersion, ju
     judge_model_id: judgeModel,
     rubric_version: rubricVersion,
     dispatch_receipt_path: dispatchReceiptPath,
-    requests: requests.map((r) => ({ request_id: r.request_id, trial: r.trial, set_key: r.set_key, openclaw: r.openclaw })),
+    requests: requests.map((r) => ({ request_id: r.request_id, trial: r.trial, set_key: r.set_key, dispatch: r.dispatch })),
   }
   const manifestPath = join(evalDir, 'golden_oracle_calibration_replay_manifest.json')
   await writeFile(manifestPath, JSON.stringify(manifest, null, 2) + '\n', 'utf8')
@@ -225,7 +226,7 @@ async function buildSetDigests(calibrationSets, manifestJson) {
     return [set.key, {
       calibration_sha256: sha256Hex(canonicalJson(calibrationJson)),
       snapshot_sha256: sha256Hex(snapshotText),
-      prompt_sha256: sha256Hex(manifestRequest.openclaw.args.task),
+      prompt_sha256: sha256Hex(dispatchOf(manifestRequest).args.task),
     }]
   }))
   return new Map(entries)

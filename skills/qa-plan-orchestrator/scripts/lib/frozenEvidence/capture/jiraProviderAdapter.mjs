@@ -1,4 +1,5 @@
 import { join } from 'node:path'
+import { dispatchOf } from '../../../../../../lib/dispatchEnvelope.mjs'
 import { getJiraConfig } from '../../../../../../lib/env.mjs'
 import { classifyTreeByCutoff, parseAsOf } from '../../evidence/backtestCutoff.mjs'
 import { buildTreeJql } from '../../evidence/backtestCutoffIO.mjs'
@@ -109,7 +110,7 @@ export const executeJiraProviderAdapter = async input => {
   const outputPath = input.outputPath ?? outputFor(input)
   const request = await validateCapturePaths({ ...input, outputPath, requireProviderResponse: false })
   const relay = await resolveRelayRequest({ ...request, trustedPreparationFor: input.trustedPreparationFor ?? readTrustedCapturePreparation })
-  const args = relay.openclaw.args
+  const args = dispatchOf(relay).args
   if (typeof args.provider_adapter_command !== 'string' || !args.provider_adapter_command.includes('jiraProviderAdapter.mjs')) fail('relay request has no authoritative Jira adapter command')
   await validateNoReplaceTarget({ outputRoot: request.outputRoot, path: request.providerResponsePath })
   const envelope = await captureJiraProviderEnvelope({ sourceContract: args.source_contract, coordinates: args.source_coordinates, config: input.config ?? getJiraConfig(), fetchImpl: input.fetchImpl ?? fetch, commentConcurrency: input.commentConcurrency ?? 6 })

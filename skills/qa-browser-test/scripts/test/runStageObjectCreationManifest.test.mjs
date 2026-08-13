@@ -57,12 +57,12 @@ describe('Stage 5 (object_creation) — per-object manifest', () => {
     expect(manifestPath).toContain('spawn_manifest_objects.json')
 
     const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
-    const objectEntries = (manifest.requests || []).filter(r => r.openclaw?.agentName === 'qa-object-creator')
-    expect(objectEntries.map(e => e.openclaw.args.label)).toEqual([
+    const objectEntries = (manifest.requests || []).filter(r => r.dispatch?.agentName === 'qa-object-creator')
+    expect(objectEntries.map(e => e.dispatch.args.label)).toEqual([
       'create-object-1-Obj-A',
       'create-object-2-Obj-B',
     ])
-    const requestLabels = (manifest.requests || []).map(r => r.openclaw.args.label).join('|')
+    const requestLabels = (manifest.requests || []).map(r => r.dispatch.args.label).join('|')
     expect(requestLabels).not.toContain('Obj-C')
 
     expect(manifest.pending_strategy_objects).toHaveLength(2)
@@ -78,9 +78,9 @@ describe('Stage 5 (object_creation) — per-object manifest', () => {
     }))
     const manifestPath = await captureManifest(buildState(runDir), runDir)
     const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
-    const obj = (manifest.requests || []).find(r => r.openclaw?.agentName === 'qa-object-creator')
+    const obj = (manifest.requests || []).find(r => r.dispatch?.agentName === 'qa-object-creator')
     expect(obj).toBeDefined()
-    expect(obj.openclaw.args.task).not.toContain('## Usage Sidecar')
+    expect(obj.dispatch.args.task).not.toContain('## Usage Sidecar')
   })
 
   it('also emits standalone_file entries WITHOUT the usage instruction', async () => {
@@ -92,9 +92,9 @@ describe('Stage 5 (object_creation) — per-object manifest', () => {
     }))
     const manifestPath = await captureManifest(buildState(runDir), runDir)
     const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
-    const fileEntry = (manifest.requests || []).find(r => r.openclaw?.agentName === 'qa-standalone-file-creator')
+    const fileEntry = (manifest.requests || []).find(r => r.dispatch?.agentName === 'qa-standalone-file-creator')
     expect(fileEntry).toBeDefined()
-    expect(fileEntry.openclaw.args.task).not.toContain('## Usage reporting')
+    expect(fileEntry.dispatch.args.task).not.toContain('## Usage reporting')
   })
 
   it('skips the stage cleanly when nothing is pending', async () => {
@@ -119,8 +119,8 @@ describe('Stage 5 (object_creation) — per-object manifest', () => {
     const manifestPath = await captureManifest(buildState(runDir), runDir)
     const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
     const labels = (manifest.requests || [])
-      .filter(r => r.openclaw?.agentName === 'qa-object-creator')
-      .map(r => r.openclaw.args.label)
+      .filter(r => r.dispatch?.agentName === 'qa-object-creator')
+      .map(r => r.dispatch.args.label)
     expect(labels).toContain('create-object-1-Obj-A')
     expect(labels).toContain('create-object-2-Obj-B')
     expect(labels.join('|')).not.toContain('Obj-C')
@@ -191,9 +191,9 @@ describe('runObjectCreation — matrix per-page manifest', () => {
     await expectSpawnManifest(runDir)
     const manifest = JSON.parse(readFileSync(join(runDir, 'spawn_manifest_objects.json'), 'utf8'))
     expect(manifest.requests.length).toBeGreaterThan(0)
-    expect(manifest.requests.every(r => r.openclaw.agentName === 'qa-object-creator')).toBe(true)
+    expect(manifest.requests.every(r => r.dispatch.agentName === 'qa-object-creator')).toBe(true)
     // page 1.1 has V1_1 created:true but S1_1 created:false → still pending → present
-    expect(manifest.requests.some(r => r.openclaw.args.label.includes('1.1'))).toBe(true)
+    expect(manifest.requests.some(r => r.dispatch.args.label.includes('1.1'))).toBe(true)
     // Boundary (Task 5): the manifest must never carry a bare bookkeeping path to the
     // mutable root objects_to_create.json — every object's own fields are already
     // inlined into its per-page prompt.
@@ -212,7 +212,7 @@ describe('runObjectCreation — matrix per-page manifest', () => {
       execution_mode: 'agent_dispatch',
       expected_llm_calls: manifest.requests.length,
       creator_calls: manifest.requests.map((request) => ({
-        object_name: request.openclaw.args.label,
+        object_name: request.dispatch.args.label,
         attempt: 1,
       })),
     })
@@ -396,9 +396,9 @@ describe('Stage 5 — component-scoped retry (checklist 2, Task 6)', () => {
     const manifestPath = await captureManifest(buildState(runDir), runDir)
     expect(manifestPath).toContain('spawn_manifest_objects.json')
     const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
-    const entry = (manifest.requests || []).find(r => r.openclaw?.args?.label === 'create-object-1-Obj-Retry')
+    const entry = (manifest.requests || []).find(r => r.dispatch?.args?.label === 'create-object-1-Obj-Retry')
     expect(entry).toBeDefined()
-    const task = entry.openclaw.args.task
+    const task = entry.dispatch.args.task
     expect(task).toMatch(/Retry Scope/)
     expect(task).toMatch(/DO NOT recreate:.*panel/)
     expect(task).toMatch(/Re-create and re-verify ONLY:.*grid/)
@@ -417,7 +417,7 @@ describe('Stage 5 — component-scoped retry (checklist 2, Task 6)', () => {
     }))
     const manifestPath = await captureManifest(buildState(runDir), runDir)
     const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
-    const labels = (manifest.requests || []).map(r => r.openclaw.args.label)
+    const labels = (manifest.requests || []).map(r => r.dispatch.args.label)
     expect(labels).toContain('create-object-1-Obj-Pending')
     expect(labels.join('|')).not.toContain('Obj-Partial-Legacy')
   })
@@ -442,7 +442,7 @@ describe('Stage 5 — component-scoped retry (checklist 2, Task 6)', () => {
     }))
     const manifestPath = await captureManifest(buildState(runDir), runDir)
     const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
-    const labels = (manifest.requests || []).map(r => r.openclaw.args.label).join('|')
+    const labels = (manifest.requests || []).map(r => r.dispatch.args.label).join('|')
     expect(labels).not.toContain('Obj-Done')
   })
 
@@ -481,7 +481,7 @@ describe('Stage 5 — component-scoped retry (checklist 2, Task 6)', () => {
     writeObjectStartEvents(runDir, 'Obj-Gen', 2)
     const manifestPath = await captureManifest(buildState(runDir), runDir)
     const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
-    const entry = (manifest.requests || []).find(r => r.openclaw?.args?.label === 'create-object-1-Obj-Gen')
+    const entry = (manifest.requests || []).find(r => r.dispatch?.args?.label === 'create-object-1-Obj-Gen')
     expect(entry.generation).toBe(3)
   })
 
@@ -494,7 +494,7 @@ describe('Stage 5 — component-scoped retry (checklist 2, Task 6)', () => {
     }))
     const manifestPath = await captureManifest(buildState(runDir), runDir)
     const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
-    const entry = (manifest.requests || []).find(r => r.openclaw?.args?.label === 'create-object-1-Obj-Fresh')
+    const entry = (manifest.requests || []).find(r => r.dispatch?.args?.label === 'create-object-1-Obj-Fresh')
     expect(entry.generation).toBe(1)
   })
 })
@@ -612,7 +612,7 @@ describe('Stage 5 (object_creation) — v3 freshness gate + reconcile (BCIN-8194
 
     // QA-Fixture-B (unreachable binding) excluded from dispatch; QA-Fixture-A (reachable)
     // still dispatches normally.
-    const labels = (manifest.requests || []).map(r => r.openclaw.args.label).join('|')
+    const labels = (manifest.requests || []).map(r => r.dispatch.args.label).join('|')
     expect(labels).toContain('QA-Fixture-A')
     expect(labels).not.toContain('QA-Fixture-B')
     expect(manifest.pending_strategy_objects.map(o => o.name)).toEqual(['QA-Fixture-A'])

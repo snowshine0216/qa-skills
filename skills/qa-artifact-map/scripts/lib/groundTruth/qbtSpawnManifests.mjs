@@ -8,23 +8,25 @@
 // that produced it.
 //
 // Shape on disk (every spawn manifest in this repo's convention — see
-// CLAUDE.md "Spawn Subagent Pattern"): `{ requests: [{ openclaw: { agentName,
-// args: { label, task, ... } } }] }`.
+// CLAUDE.md "Spawn Subagent Pattern"): `{ requests: [{ dispatch: { agentName,
+// args: { label, task, ... } } }] }`. Readers still accept the legacy
+// envelope via dispatchOf.
 
 import { readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { dispatchOf } from '../../../../../lib/dispatchEnvelope.mjs'
 
 const MANIFEST_NAME_RE = /^spawn_manifest_.*\.json$/
 
 function extractRequests(manifestJson) {
   const requests = Array.isArray(manifestJson?.requests) ? manifestJson.requests : []
   return requests
-    .map((request) => request?.openclaw)
-    .filter((openclaw) => openclaw && openclaw.args && typeof openclaw.args.label === 'string' && openclaw.args.label.length > 0)
-    .map((openclaw) => ({
-      label: openclaw.args.label,
-      agentName: openclaw.agentName || '',
-      task: openclaw.args.task || '',
+    .map((request) => dispatchOf(request))
+    .filter((envelope) => envelope && envelope.args && typeof envelope.args.label === 'string' && envelope.args.label.length > 0)
+    .map((envelope) => ({
+      label: envelope.args.label,
+      agentName: envelope.agentName || '',
+      task: envelope.args.task || '',
     }))
 }
 

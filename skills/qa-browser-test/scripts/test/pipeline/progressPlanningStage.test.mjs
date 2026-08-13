@@ -112,11 +112,11 @@ function findRequestForShard(wave, shardId) {
 }
 
 function readStaged(request) {
-  return readFileSync(request.openclaw.args.output_file, 'utf8')
+  return readFileSync(request.dispatch.args.output_file, 'utf8')
 }
 
 function writeStaged(request, text) {
-  writeFileSync(request.openclaw.args.output_file, text)
+  writeFileSync(request.dispatch.args.output_file, text)
 }
 
 // Matches the FIRST Setup step line regardless of whether it is still the
@@ -159,10 +159,10 @@ describe('runProgressPlanningStage — initial wave', () => {
     const shardIds = wave.manifest.requests.map((r) => r.shard_id).sort()
     expect(shardIds).toEqual(['biweb-01', 'library-01', 'webstation-01'])
 
-    const labels = wave.manifest.requests.map((r) => r.openclaw.args.label)
+    const labels = wave.manifest.requests.map((r) => r.dispatch.args.label)
     expect(new Set(labels).size).toBe(3)
 
-    const outputFiles = wave.manifest.requests.map((r) => r.openclaw.args.output_file)
+    const outputFiles = wave.manifest.requests.map((r) => r.dispatch.args.output_file)
     expect(new Set(outputFiles).size).toBe(3)
     for (const f of outputFiles) {
       expect(f).toContain(join('.staging', 'test_progress'))
@@ -170,10 +170,10 @@ describe('runProgressPlanningStage — initial wave', () => {
       expect(f.endsWith('.md')).toBe(true)
     }
     for (const r of wave.manifest.requests) {
-      expect(r.openclaw.agentName).toBe('qa-test-planner')
-      expect(r.openclaw.args.output_format).toBe('markdown')
-      expect(typeof r.openclaw.args.task).toBe('string')
-      expect(r.openclaw.args.task.length).toBeGreaterThan(0)
+      expect(r.dispatch.agentName).toBe('qa-test-planner')
+      expect(r.dispatch.args.output_format).toBe('markdown')
+      expect(typeof r.dispatch.args.task).toBe('string')
+      expect(r.dispatch.args.task.length).toBeGreaterThan(0)
     }
   })
 
@@ -193,9 +193,9 @@ describe('runProgressPlanningStage — initial wave', () => {
     const runDir = seedRun()
     const wave = await runWave(runDir)
     const req = findRequestForShard(wave, 'library-01')
-    expect(req.openclaw.args.task).toContain(`<!-- unit: ${U_LIB_1} -->`)
-    expect(req.openclaw.args.task).toContain('chk-001a')
-    expect(Buffer.byteLength(req.openclaw.args.task, 'utf8')).toBeLessThanOrEqual(64 * 1024)
+    expect(req.dispatch.args.task).toContain(`<!-- unit: ${U_LIB_1} -->`)
+    expect(req.dispatch.args.task).toContain('chk-001a')
+    expect(Buffer.byteLength(req.dispatch.args.task, 'utf8')).toBeLessThanOrEqual(64 * 1024)
   })
 })
 
@@ -334,11 +334,11 @@ describe('runProgressPlanningStage — rewriteRequests', () => {
     expect(req.rewrite_request_id).toBe(computeRewriteRequestId({
       shardId: 'library-01', allowedUnitIds: [U_LIB_1], feedback: 'The Login step must name the exact fixture.', reviewRound: 1, baseShardSha256,
     }))
-    expect(req.openclaw.args.task).toContain('## Previous Review Feedback')
-    expect(req.openclaw.args.task).toContain('The Login step must name the exact fixture.')
+    expect(req.dispatch.args.task).toContain('## Previous Review Feedback')
+    expect(req.dispatch.args.task).toContain('The Login step must name the exact fixture.')
     // Scoped context: only the allowed unit's own scaffold is embedded.
-    expect(req.openclaw.args.task).toContain(`<!-- unit: ${U_LIB_1} -->`)
-    expect(req.openclaw.args.task).not.toContain(`<!-- unit: ${U_LIB_2} -->`)
+    expect(req.dispatch.args.task).toContain(`<!-- unit: ${U_LIB_1} -->`)
+    expect(req.dispatch.args.task).not.toContain(`<!-- unit: ${U_LIB_2} -->`)
 
     // Simulate the planner editing ONLY the allowed unit.
     fillSetup(req, U_LIB_1, '1. [ ] Sign in to Library as {library.admin.user} and open QA-Dash by exact name')

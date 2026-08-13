@@ -117,28 +117,28 @@ describe('buildDepClassifierManifest', () => {
     const manifest = buildDepClassifierManifest('/run/dir', 'test prompt')
     expect(manifest).toHaveProperty('requests')
     expect(manifest.requests).toHaveLength(1)
-    expect(manifest.requests[0].openclaw.agentName).toBe('qa-dep-classifier')
+    expect(manifest.requests[0].dispatch.agentName).toBe('qa-dep-classifier')
   })
 
   it('sets output_file to the staging path under runDir (Task 8 — never the legacy root path)', () => {
     const manifest = buildDepClassifierManifest('/run/dir', 'test prompt')
-    expect(manifest.requests[0].openclaw.args.output_file).toBe(classifierStagingOutputPath('/run/dir'))
-    expect(manifest.requests[0].openclaw.args.output_file).not.toBe('/run/dir/objects_to_create.json')
+    expect(manifest.requests[0].dispatch.args.output_file).toBe(classifierStagingOutputPath('/run/dir'))
+    expect(manifest.requests[0].dispatch.args.output_file).not.toBe('/run/dir/objects_to_create.json')
   })
 
   it('sets output_format to json', () => {
     const manifest = buildDepClassifierManifest('/run/dir', 'test prompt')
-    expect(manifest.requests[0].openclaw.args.output_format).toBe('json')
+    expect(manifest.requests[0].dispatch.args.output_format).toBe('json')
   })
 
   it('sets the prompt as the task', () => {
     const manifest = buildDepClassifierManifest('/run/dir', 'my task prompt')
-    expect(manifest.requests[0].openclaw.args.task).toBe('my task prompt')
+    expect(manifest.requests[0].dispatch.args.task).toBe('my task prompt')
   })
 
   it('includes a descriptive label', () => {
     const manifest = buildDepClassifierManifest('/run/dir', 'prompt')
-    expect(manifest.requests[0].openclaw.args.label).toBe('dep-classifier')
+    expect(manifest.requests[0].dispatch.args.label).toBe('dep-classifier')
   })
 })
 

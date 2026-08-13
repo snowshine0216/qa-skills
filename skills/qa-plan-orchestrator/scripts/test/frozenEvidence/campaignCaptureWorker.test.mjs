@@ -49,7 +49,7 @@ const fixture = async () => {
   args.relay_contract.preparation_path = join(root, 'preparation', 'capture-contract.json')
   args.relay_contract.preparation_contract_digest = digest(JSON.stringify(normalize(preparation.contracts)))
   await writeFile(join(root, 'preparation', 'capture-contract.json'), JSON.stringify(preparation))
-  await writeFile(join(root, 'preparation', 'capture-manifest.json'), JSON.stringify({ requests: [{ case_id: 'BCVE-6124', lane: 'cutoff_clean', family: 'jira_catalog', openclaw: { agentName: 'qa-evidence-jira', args } }] }))
+  await writeFile(join(root, 'preparation', 'capture-manifest.json'), JSON.stringify({ requests: [{ case_id: 'BCVE-6124', lane: 'cutoff_clean', family: 'jira_catalog', dispatch: { agentName: 'qa-evidence-jira', args } }] }))
   await mkdir(join(root, 'frozen-inputs', 'BCVE-6124', 'cutoff_clean'), { recursive: true })
   await writeFile(response, JSON.stringify({ schema_version: 1, status: 'complete', coordinates: { case_id: 'BCVE-6124', lane: 'cutoff_clean', family: 'jira_catalog' }, payload: { tree: { root_key: 'BCVE-6124', edges: [] }, issues: [{ key: 'BCVE-6124', fields: { description: null, created: '2026-08-01T00:00:00.000Z', issuetype: { name: 'Feature' } }, description_complete: true, comments_complete: true, comments: [], comment_pagination: { complete: true, page_ledger: [{ page: 1, status: 'terminal' }] } }], expected_issue_keys: ['BCVE-6124'], pagination: { complete: true, page_ledger: [{ page: 1, status: 'terminal' }] }, source_partition: { as_of: '2026-08-10T00:00:00.000Z', rows: [{ key: 'BCVE-6124', type: 'Feature', created: '2026-08-01T00:00:00.000Z', excluded: false, reason: null, note: 'feature under test — never excluded' }], included_keys: ['BCVE-6124'], excluded_keys: [], unresolved_keys: [] }, truncated: false } }))
   return { root, output, response, manifestPath: join(root, 'preparation', 'capture-manifest.json'), preparation }
@@ -66,12 +66,12 @@ describe('campaign capture worker', () => {
     const config = { id: 'fixture-campaign', cases: [caseId], lanes: ['cutoff_clean'], laneContracts: { cutoff_clean: { trials_required: 1 } }, designSources: { [caseId]: {} }, captureContracts: { [caseId]: { as_of: '2026-08-10T00:00:00.000Z' } }, qpoCommit: 'a'.repeat(40) }
     const preparation = buildCampaignCapturePreparation({ config, outputRoot, manifestPath })
     const manifest = await buildCampaignCaptureManifest({ config, outputRoot, preparation, manifestPath, preparationPath })
-    const request = manifest.requests[0]; const args = request.openclaw.args
+    const request = manifest.requests[0]; const args = request.dispatch.args
     await mkdir(dirname(manifestPath), { recursive: true }); await mkdir(join(outputRoot, 'preparation'), { recursive: true })
     await writeFile(join(outputRoot, 'preparation', 'qpo-commit.json'), JSON.stringify({ schema_version: 1, qpo_commit: config.qpoCommit, no_replace: true }))
     await writeFile(preparationPath, JSON.stringify(preparation)); await writeFile(manifestPath, JSON.stringify(manifest))
 
-    await expect(resolveRelayRequest({ outputRoot, caseId, lane: request.lane, family: request.family, manifestPath, outputPath: args.output_file, providerResponsePath: args.provider_response_path, trustedPreparationFor: async () => preparation })).resolves.toMatchObject({ case_id: caseId, openclaw: { args: { manifest_path: manifestPath } } })
+    await expect(resolveRelayRequest({ outputRoot, caseId, lane: request.lane, family: request.family, manifestPath, outputPath: args.output_file, providerResponsePath: args.provider_response_path, trustedPreparationFor: async () => preparation })).resolves.toMatchObject({ case_id: caseId, dispatch: { args: { manifest_path: manifestPath } } })
   })
 
   it('derives the full capture contract from the pinned Git blob, not mutable worktree bytes', async () => {
@@ -107,7 +107,7 @@ describe('campaign capture worker', () => {
     const foreignConfig = config(foreign.trim(), 'https://figma.test/foreign')
     const preparation = buildCampaignCapturePreparation({ config: foreignConfig, outputRoot })
     const request = buildCampaignCaptureRequest({ config: foreignConfig, outputRoot, caseId: 'BCVE-6124', lane: 'cutoff_clean', family: 'jira_catalog', preparation })
-    const args = request.openclaw.args
+    const args = request.dispatch.args
     await mkdir(dirname(args.output_file), { recursive: true }); await mkdir(join(outputRoot, 'preparation'), { recursive: true })
     await writeFile(join(outputRoot, 'preparation', 'qpo-commit.json'), JSON.stringify({ schema_version: 1, qpo_commit: foreign.trim(), no_replace: true }))
     await writeFile(capturePreparationPath(outputRoot), JSON.stringify(preparation))
@@ -165,7 +165,7 @@ describe('campaign capture worker', () => {
     const input = await fixture()
     const manifestPath = input.manifestPath
     const relay = JSON.parse(await readFile(manifestPath, 'utf8'))
-    delete relay.requests[0].openclaw.args.qpo_commit
+    delete relay.requests[0].dispatch.args.qpo_commit
     await writeFile(manifestPath, JSON.stringify(relay))
 
     await expect(execute(input, { outputRoot: input.root, caseId: 'BCVE-6124', lane: 'cutoff_clean', family: 'jira_catalog', manifestPath, providerResponsePath: input.response })).rejects.toThrow(/pinned QPO commit/i)
@@ -175,7 +175,7 @@ describe('campaign capture worker', () => {
   it('rejects provider-owned Jira inventories instead of defaulting to its result keys', async () => {
     const input = await fixture()
     const relay = JSON.parse(await readFile(input.manifestPath, 'utf8'))
-    delete relay.requests[0].openclaw.args.source_contract.jira.root_key
+    delete relay.requests[0].dispatch.args.source_contract.jira.root_key
     await writeFile(input.manifestPath, JSON.stringify(relay))
 
     await expect(execute(input, { outputRoot: input.root, caseId: 'BCVE-6124', lane: 'cutoff_clean', family: 'jira_catalog', manifestPath: input.manifestPath, providerResponsePath: input.response })).rejects.toThrow(/authoritative source contract/i)
@@ -196,7 +196,7 @@ describe('campaign capture worker', () => {
     const rewrittenPreparation = { ...preparation, contracts: [rewritten] }
     const args = { output_file: output, provider_response_path: response, qpo_commit: rewritten.qpo_commit, worker_command: rewritten.worker_command, manifest_path: manifest, source_coordinates: rewritten.source_coordinates, source_contract: rewritten.source_contract, depends_on_receipt: null, depends_on_attestation_path: null, depends_on: null, relay_contract: { manifest_path: manifest, request_digest: digest(JSON.stringify(normalize(rewritten))), preparation_path: join(input.root, 'preparation', 'capture-contract.json'), preparation_contract_digest: digest(JSON.stringify(normalize(rewrittenPreparation.contracts))) } }
     await writeFile(join(input.root, 'preparation', 'capture-contract.json'), JSON.stringify(rewrittenPreparation))
-    await writeFile(manifest, JSON.stringify({ requests: [{ case_id: 'BCVE-6124', lane: 'design_shadow', family: 'figma', openclaw: { agentName: 'qa-evidence-figma', args } }] }))
+    await writeFile(manifest, JSON.stringify({ requests: [{ case_id: 'BCVE-6124', lane: 'design_shadow', family: 'figma', dispatch: { agentName: 'qa-evidence-figma', args } }] }))
     await writeFile(response, JSON.stringify({ schema_version: 1, status: 'complete', coordinates: { case_id: 'BCVE-6124', lane: 'design_shadow', family: 'figma' }, payload: { source_url: 'https://figma.test/foreign', requested_view_ids: ['16:100'], views: [{ requested_view: '16:100', captured_view: '16:100', bytes_sha256: 'b'.repeat(64) }] } }))
 
     await expect(executeCampaignCaptureWorker({ outputRoot: input.root, caseId: 'BCVE-6124', lane: 'design_shadow', family: 'figma', manifestPath: manifest, providerResponsePath: response, trustedPreparationFor: async () => preparation })).rejects.toThrow(/pinned trusted capture contract/i)
@@ -226,7 +226,7 @@ describe('campaign capture worker', () => {
     args.relay_contract.preparation_contract_digest = digest(JSON.stringify(normalize(preparation.contracts)))
     await writeFile(join(input.root, 'preparation', 'capture-contract.json'), JSON.stringify(preparation))
     await mkdir(join(input.root, 'frozen-inputs', 'BCVE-6124', 'design_shadow'), { recursive: true })
-    await writeFile(input.manifestPath, JSON.stringify({ requests: [{ case_id: 'BCVE-6124', lane: 'design_shadow', family: 'confluence_se', openclaw: { agentName: 'qa-evidence-confluence', args } }] }))
+    await writeFile(input.manifestPath, JSON.stringify({ requests: [{ case_id: 'BCVE-6124', lane: 'design_shadow', family: 'confluence_se', dispatch: { agentName: 'qa-evidence-confluence', args } }] }))
     await writeFile(response, JSON.stringify({ schema_version: 1, status: 'complete', coordinates: { case_id: 'BCVE-6124', lane: 'design_shadow', family: 'confluence_se' }, payload: { source_url: 'https://example.test/foreign', views: [{ requested_view: 'overview', captured_view: 'overview', bytes_sha256: 'b'.repeat(64) }] } }))
     await expect(executeCampaignCaptureWorker({ outputRoot: input.root, caseId: 'BCVE-6124', lane: 'design_shadow', family: 'confluence_se', manifestPath: input.manifestPath, providerResponsePath: response, trustedPreparationFor: async () => preparation })).rejects.toThrow(/Confluence source URL/i)
     const exportedBody = join(dirname(output), 'provider-artifacts', 'design.md')

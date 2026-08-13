@@ -55,7 +55,7 @@ describe('runExecution — D3 events', () => {
   function dispatchedScenarioId(stdout) {
     const manifestPath = stdout.match(/SPAWN_MANIFEST:\s*(\S+)/)[1]
     const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
-    return manifest.requests[0].openclaw.env.QA_BROWSER_UNIT_ID
+    return manifest.requests[0].dispatch.env.QA_BROWSER_UNIT_ID
   }
 
   function markDispatched(runDir, scenarioId, attempt = 1) {

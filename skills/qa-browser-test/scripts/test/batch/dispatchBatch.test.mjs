@@ -556,8 +556,8 @@ describe('dispatchBatch — CRITICAL 1: stored lane is used verbatim, never reco
     // its OWN prep-time lane, verbatim.
     expect(s2.lane_session).toBe(w2)
     expect(s3.lane_session).toBe(w3)
-    expect(s2.openclaw.env.QA_BROWSER_PW_SESSION).toBe(w2)
-    expect(s3.openclaw.env.QA_BROWSER_PW_SESSION).toBe(w3)
+    expect(s2.dispatch.env.QA_BROWSER_PW_SESSION).toBe(w2)
+    expect(s3.dispatch.env.QA_BROWSER_PW_SESSION).toBe(w3)
 
     // The lane is also named INSIDE the prompt now, as a literal — under the `claude` runtime
     // `openclaw.env` reaches nothing, so the env assertions above only cover the orchestrator's
@@ -565,10 +565,10 @@ describe('dispatchBatch — CRITICAL 1: stored lane is used verbatim, never reco
     // playwright-cli to the lane it was authenticated on, and the rebuilt prompt still hashes to
     // prep's frozen `prompt_sha256` — a rebuild on a re-round-robined lane would now trip
     // `prompt drifted` on a batch where nothing drifted.
-    expect(s2.openclaw.args.task).toContain(`export PLAYWRIGHT_CLI_SESSION="${w2}"`)
-    expect(s3.openclaw.args.task).toContain(`export PLAYWRIGHT_CLI_SESSION="${w3}"`)
-    expect(s2.openclaw.args.task).not.toContain(w1)
-    expect(s2.openclaw.args.task).not.toMatch(/QA_BROWSER_PW_SESSION/)
+    expect(s2.dispatch.args.task).toContain(`export PLAYWRIGHT_CLI_SESSION="${w2}"`)
+    expect(s3.dispatch.args.task).toContain(`export PLAYWRIGHT_CLI_SESSION="${w3}"`)
+    expect(s2.dispatch.args.task).not.toContain(w1)
+    expect(s2.dispatch.args.task).not.toMatch(/QA_BROWSER_PW_SESSION/)
   })
 })
 
@@ -810,8 +810,8 @@ describe('dispatchBatch — IMPORTANT 3: a crash BETWEEN bookings never orphans 
     const orphan = ledger.entries.find((e) => e.unit_id === 'scenario-01')
     expect(orphan.generation).toBe(1)
     expect(orphan.lane).toBe(w1)
-    expect(orphan.launch_request.openclaw.args.task.length).toBeGreaterThan(0)
-    expect(orphan.launch_request.openclaw.env.QA_BROWSER_PW_SESSION).toBe(w1)
+    expect(orphan.launch_request.dispatch.args.task.length).toBeGreaterThan(0)
+    expect(orphan.launch_request.dispatch.env.QA_BROWSER_PW_SESSION).toBe(w1)
   })
 
   it('a clean full dispatch reports nothing booked-but-unlaunched', async () => {

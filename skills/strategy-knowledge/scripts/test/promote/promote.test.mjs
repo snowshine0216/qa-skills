@@ -63,8 +63,8 @@ describe('buildPromoteManifest', () => {
       target: { slug: 'base', type: 'operational', source: 'qa/base' },
       nowIso: '2026-05-01T00:00:00Z',
     })
-    expect(out.manifest.requests[0].openclaw.agentName).toBe('qa-wiki-compiler')
-    expect(out.manifest.requests[0].openclaw.args.output_file).toBe(out.outputFile)
+    expect(out.manifest.requests[0].dispatch.agentName).toBe('qa-wiki-compiler')
+    expect(out.manifest.requests[0].dispatch.args.output_file).toBe(out.outputFile)
     expect(out.prompt).toContain('base body.')      // existing/target content
     expect(out.prompt).toContain('newdraft body.')  // new/draft content
     rmSync(dir, { recursive: true, force: true })

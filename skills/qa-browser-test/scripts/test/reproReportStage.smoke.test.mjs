@@ -42,8 +42,8 @@ describe('repro_report stage (subprocess smoke)', () => {
     const manifestPath = res.stdout.match(/SPAWN_MANIFEST: (.*spawn_manifest_repro_report\.json)/)[1]
     expect(existsSync(manifestPath)).toBe(true)
     const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
-    expect(manifest.requests[0].openclaw.agentName).toBe('qa-repro-reporter')
-    expect(manifest.requests[0].openclaw.args.output_file).toBe(join(runDir, 'reverification_report.md'))
+    expect(manifest.requests[0].dispatch.agentName).toBe('qa-repro-reporter')
+    expect(manifest.requests[0].dispatch.args.output_file).toBe(join(runDir, 'reverification_report.md'))
   })
 
   it('closes the post-completion lifecycle when the dispatched report lands', { timeout: TWO_SPAWN_BUDGET_MS }, () => {

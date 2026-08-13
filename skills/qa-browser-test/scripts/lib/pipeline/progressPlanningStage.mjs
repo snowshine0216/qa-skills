@@ -19,7 +19,7 @@
 // append-only events log (eventsLogger.mjs) — 'spawn' events keyed by
 // unit_id=shardId for the base wave, 'planner_rewrite_dispatched' events
 // keyed by id=requestId for a rewrite wave. Every wave writes ONE combined
-// spawn manifest (one independent openclaw request per pending shard, each
+// spawn manifest (one independent dispatch request per pending shard, each
 // targeting its own preseeded staging checkout path) and throws the same
 // `{ type: 'SpawnSignal', manifestPath }` shape every other stage throws, so
 // pipeline/stageHandlerRun.mjs's runStageHandler catch handles it unchanged.
@@ -41,13 +41,13 @@ import { renderUnitScaffold } from '../test-plan/progressScaffold.mjs'
 import { buildShardContext } from '../test-plan/shardContext.mjs'
 import { parseQaPlan } from '../test-plan/parseQaPlan.mjs'
 import { readObjectsManifest } from '../object-provisioning/objectsRepository.mjs'
+import { buildDispatchRequest } from '../../../../../lib/dispatchEnvelope.mjs'
 
 // Global constraint: "three planner attempts" (rewrite requests) / mirrors
 // stageLimits.mjs's MAX_SPAWN_ATTEMPTS for the base wave — kept a local
 // constant because it is a planner-attempt budget that merely shares a value
 // with the spawn cap, not the same limit.
 const MAX_PLANNER_ATTEMPTS = 3
-
 function spawnSignal(manifestPath) {
   return Object.assign(new Error('spawn'), { type: 'SpawnSignal', manifestPath })
 }
@@ -242,10 +242,10 @@ async function buildShardDispatch({ runDir, shardId, shardDescr, rewrite, attemp
 
   return {
     request: {
-      openclaw: {
+      ...buildDispatchRequest({
         agentName: 'qa-test-planner',
         args: { label, task: promptText, output_file: checkout.stagingPath, output_format: 'markdown' },
-      },
+      }),
       shard_id: shardId,
       ...(rewrite ? { rewrite_request_id: rewrite.requestId } : {}),
     },

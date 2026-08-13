@@ -2,6 +2,7 @@ import { writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { getJiraConfig, loadDotenv, mergeConfig } from '../../../lib/env.mjs'
 import { resolveSkillRunDir } from '../../../lib/output.mjs'
+import { buildDispatchRequest } from '../../../lib/dispatchEnvelope.mjs'
 import { fetchDefectContext } from './lib/fetch-defect-context.mjs'
 import { buildExplanationPrompt } from './lib/build-explanation-prompt.mjs'
 
@@ -31,8 +32,8 @@ async function main() {
   {
     const manifestPath = resolve(outputDir, 'spawn_manifest.json')
     const manifest = {
-      requests: [{
-        openclaw: {
+      requests: [
+        buildDispatchRequest({
           args: {
             task: prompt,
             label: issueKey,
@@ -41,8 +42,8 @@ async function main() {
             output_file: 'explanation.md',
             agentName: 'explain-defect-writer',
           },
-        },
-      }],
+        }),
+      ],
     }
     await writeFile(manifestPath, JSON.stringify(manifest, null, 2))
     console.log(`SPAWN_MANIFEST: ${manifestPath}`)
