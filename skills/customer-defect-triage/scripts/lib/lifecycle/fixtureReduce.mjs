@@ -15,7 +15,7 @@ const slimRow = (row) => ({
   category: row.escalated ? 'Escalated'
     : row.recentAssignment?.presentation ?? (row.unscheduled && row.disposition === 'accepted'
       ? 'Unscheduled · AI proposed'
-      : row.unscheduled ? 'Unscheduled · Needs human review' : row.category ?? null),
+      : row.unscheduled ? 'Unscheduled · Needs human review' : row.category ?? 'Not active triage'),
   processedBy: row.processedBy, assignment: row.assignment, journalEventId: row.journalEventId,
   generationId: row.generationId, noProgress14Days: row.noProgress14Days, inTriage: row.inTriage,
 })
@@ -34,11 +34,15 @@ const recoveryOf = (item) => item.name === 'qualifying-progress'
   ? { issueKey: item.issueKey, kind: 'qualifying-progress', journalEventId: 'prog-3006-status' }
   : null
 
+const foldDelta = (delta, issueKey) => ({
+  ...delta, issueKey, material: delta.material === true,
+})
+
 const fixtureDeltas = (fixture) => (fixture.cases ?? []).flatMap((item) => {
   if (item.expected?.delta) {
-    return [{ ...item.expected.delta, issueKey: item.issueKey, journalEventId: item.expected.delta.journalEventId }]
+    return [foldDelta({ ...item.expected.delta, journalEventId: item.expected.delta.journalEventId }, item.issueKey)]
   }
-  return (item.deltas ?? []).map((delta) => ({ ...delta, issueKey: item.issueKey }))
+  return (item.deltas ?? []).map((delta) => foldDelta(delta, item.issueKey))
 })
 
 const reviewOutbox = (fixture) => ({

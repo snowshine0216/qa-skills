@@ -31,9 +31,11 @@ const summaryLines = (projection, ids) => KEYS.map((key) => {
 })
 
 const assignmentOf = (row) => row.assignment?.accountId ?? 'none'
+const categoryOf = (row) => row.category ?? 'Not active triage'
+const materialOf = (item) => item.material === true
 
 const rowLines = (projection, ids) => (projection.rows ?? []).map((row) =>
-  `- ${row.issueKey} ${row.category} processedBy=${JSON.stringify(row.processedBy)} assignment=${assignmentOf(row)} ${cite(row, ids)}`)
+  `- ${row.issueKey} ${categoryOf(row)} processedBy=${JSON.stringify(row.processedBy)} assignment=${assignmentOf(row)} ${cite(row, ids)}`)
 
 const warningLines = (projection, ids) => [
   ...(projection.warnings ?? []).map((item) => `- warning ${item.issueKey} ${item.kind} ${cite(item, ids)}`),
@@ -41,7 +43,7 @@ const warningLines = (projection, ids) => [
 ]
 
 const deltaLines = (deltas, ids) => (deltas ?? []).map((item) =>
-  `- delta ${item.kind} ${item.issueKey} material=${item.material} ${cite(item, ids)}`)
+  `- delta ${item.kind} ${item.issueKey} material=${materialOf(item)} ${cite(item, ids)}`)
 
 const carryLines = (outbox, ids) => (outbox?.carryForward ?? []).map((item) =>
   `- carry-forward ${item.actionId} ${cite(item, ids)}`)
@@ -49,10 +51,31 @@ const carryLines = (outbox, ids) => (outbox?.carryForward ?? []).map((item) =>
 const receiptLines = (outbox, ids) => (outbox?.receipts ?? []).map((item) =>
   `- receipt ${item.channel} ${item.actionId} ${cite(item, ids)}`)
 
-const waterLines = (marks) => Object.entries(marks ?? {}).flatMap(([stream, value]) =>
-  value && typeof value === 'object'
-    ? Object.entries(value).map(([name, mark]) => `- ${stream}.${name}: ${mark}`)
-    : [`- ${stream}: ${value}`])
+const streamName = (path) => (path ?? '').split('/').pop().replace(/\.jsonl$/, '') || 'stream'
+
+const waterLines = (marks) => Array.isArray(marks)
+  ? marks.map((mark) => `- ${streamName(mark.path)}: ${mark.lineCount}`)
+  : Object.entries(marks ?? {}).flatMap(([stream, value]) =>
+    value && typeof value === 'object'
+      ? Object.entries(value).map(([name, mark]) => `- ${stream}.${name}: ${mark}`)
+      : [`- ${stream}: ${value}`])
+
+const accountIdOf = (value) => typeof value === 'string' ? value : value?.accountId ?? null
+const displayNameOf = (value) => typeof value === 'string' ? value : value?.displayName ?? value?.accountId ?? null
+
+const rememberIdentity = (map, value) => {
+  const accountId = accountIdOf(value)
+  if (!accountId || map.has(accountId)) return map
+  return new Map(map).set(accountId, displayNameOf(value) ?? accountId)
+}
+
+const identityEntries = (projection) => [...(projection.rows ?? []).reduce((map, row) => {
+  const withProcessors = (row.processedBy ?? []).reduce(rememberIdentity, map)
+  return rememberIdentity(withProcessors, row.assignment)
+}, new Map())]
+
+const identityLines = (projection) => identityEntries(projection)
+  .map(([accountId, name]) => `| ${accountId} | ${name} |`)
 
 const section = (title, lines) => [`## ${title}`, ...(lines.length ? lines : ['- none']), '']
 
@@ -73,6 +96,7 @@ export const renderLifecycleReview = ({ fixture, projection, journals, highWater
     ...section('Deltas', deltaLines(deltas, ids)),
     ...section('Carry-forward', carryLines(outbox, ids)),
     ...section('Inclusion receipts', receiptLines(outbox, ids)),
+    ...section('Identity map', identityLines(projection)),
     ...section('High-water Marks', waterLines(highWaterMarks ?? projection?.segmentHighWaterMarks)),
   ].join('\n')
 }

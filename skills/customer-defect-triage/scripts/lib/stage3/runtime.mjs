@@ -51,10 +51,13 @@ const handleReview = (runtime) => async (args) => {
       'render-lifecycle-review requires --fixture <path> --output-dir <dir>')
     const fixture = await runtime.readJson(options['--fixture'])
     if (!fixture) throw new Error(`Fixture not found: ${options['--fixture']}`)
+    const replayPath = optionValue(args, '--replay-result')
+    const replayResult = replayPath ? await runtime.readJson(replayPath) : null
+    if (replayPath && !replayResult) throw new Error(`Replay result not found: ${replayPath}`)
     const projection = reduceFixtureProjection(fixture)
     const markdown = renderLifecycleReview({
       fixture, projection, journals: fixture.journals,
-      highWaterMarks: fixture.segmentHighWaterMarks,
+      highWaterMarks: replayResult?.segmentHighWaterMarks ?? fixture.segmentHighWaterMarks,
       deltas: projection.deltas, outbox: projection.outbox,
       candidateCommit: runtime.currentCommit(), candidateTree: runtime.currentTree(),
     })

@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
+import { reduceFixtureProjection } from '../../lib/lifecycle/fixtureReduce.mjs'
 import { renderLifecycleReview } from '../../lib/lifecycle/review.mjs'
 
 const fixture = JSON.parse(readFileSync(new URL('../fixtures/multi-generation-timeline.json', import.meta.url), 'utf8'))
@@ -71,6 +72,36 @@ describe('renderLifecycleReview', () => {
       'carry-3022-late', 'rcpt-3201-teams', 'rcpt-3201-feishu',
     ]))
     expect(here.includes('/output/customer-defect-triage')).toBe(false)
+    expect(markdown).toContain('## Identity map')
+    expect(markdown).toMatch(/\|\s*qe-1\s*\|\s*qe-1\s*\|/)
+    expect(markdown).toMatch(/\|\s*assignee-1\s*\|\s*assignee-1\s*\|/)
+  })
+
+  it('prints the E1 recapture bar from the fixture projection and A5 marks', () => {
+    const reduced = reduceFixtureProjection(fixture)
+    const markdown = renderLifecycleReview({
+      fixture, projection: reduced, journals, deltas: reduced.deltas, outbox: reduced.outbox,
+      highWaterMarks: [
+        { path: '/tmp/journals/lifecycle.jsonl', lineCount: 21 },
+        { path: '/tmp/journals/progress.jsonl', lineCount: 10 },
+        { path: '/tmp/journals/delivery.jsonl', lineCount: 9 },
+      ],
+      candidateCommit: commit, candidateTree: tree,
+    })
+    const rows = markdown.split('## Rows')[1]?.split('\n## ')[0] ?? ''
+    const materials = [...markdown.matchAll(/material=(\S+)/g)].map((match) => match[1])
+    expect(rows).not.toMatch(/\bnull\b/)
+    expect(rows).toContain('Not active triage')
+    expect(materials.length).toBeGreaterThan(0)
+    expect(materials.every((value) => value === 'true' || value === 'false')).toBe(true)
+    expect(markdown).toContain('## Identity map')
+    expect(markdown).toMatch(/\|\s*qe-1\s*\|\s*qe-1\s*\|/)
+    expect(markdown).toMatch(/\|\s*assignee-progress\s*\|\s*assignee-progress\s*\|/)
+    expect(markdown).toContain('lifecycle: 21')
+    expect(markdown).toContain('progress: 10')
+    expect(markdown).toContain('delivery: 9')
+    expect(markdown).not.toContain('lifecycle: 22')
+    expect(markdown).not.toMatch(/processedBy=\[[^\]]*(yaolli|xuyin)/)
   })
 
   it('fails closed when a review item does not name a supplied journal event', () => {

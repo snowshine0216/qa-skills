@@ -1,4 +1,4 @@
-import { mkdtemp, readFile } from 'node:fs/promises'
+import { mkdtemp, readFile, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -46,5 +46,28 @@ describe('stage3 runtime commands', () => {
     expect(markdown).toContain(`candidateCommit: ${oid}`)
     expect(markdown).toContain(`candidateTree: ${oid}`)
     expect(markdown).toMatch(/status:\s*green\b/)
+    expect(markdown).toContain('lifecycle: 22')
+  })
+
+  it('render-lifecycle-review prints A5 lineCounts when --replay-result is given', async () => {
+    const outputDir = await mkdtemp(join(tmpdir(), 'stage3-e1-a5-'))
+    const replayResult = join(outputDir, 'result.json')
+    await writeFile(replayResult, `${JSON.stringify({
+      segmentHighWaterMarks: [
+        { path: join(outputDir, 'journals', 'lifecycle.jsonl'), lineCount: 21 },
+        { path: join(outputDir, 'journals', 'progress.jsonl'), lineCount: 10 },
+        { path: join(outputDir, 'journals', 'delivery.jsonl'), lineCount: 9 },
+      ],
+    }, null, 2)}\n`)
+    const result = await runCli([
+      'render-lifecycle-review', '--fixture', fixture, '--output-dir', outputDir,
+      '--replay-result', replayResult,
+    ], runtime)
+    const markdown = await readFile(join(outputDir, 'lifecycle-review.md'), 'utf8')
+    expect(result.exitCode).toBe(0)
+    expect(markdown).toContain('lifecycle: 21')
+    expect(markdown).toContain('progress: 10')
+    expect(markdown).toContain('delivery: 9')
+    expect(markdown).not.toContain('lifecycle: 22')
   })
 })
