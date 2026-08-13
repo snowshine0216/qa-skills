@@ -1,7 +1,15 @@
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { required } from './options.mjs'
 import { rejectFixturePaths } from './paths.mjs'
 import { loadJson, loadJsonl, writeMarkdown } from './persist.mjs'
+
+const loadMeasurements = async (runtime, adjudicationPath) => {
+  try {
+    return await loadJson(runtime, join(dirname(adjudicationPath), 'measurements.json'), 'Measurements')
+  } catch {
+    return []
+  }
+}
 
 const header = (title, commit, tree) => [
   title, `candidateCommit: ${commit}`, `candidateTree: ${tree}`, 'status: green', '',
@@ -52,7 +60,7 @@ export const runGroundTruthReview = async (args, runtime) => {
     ...header('# Processing Evidence Review', commit, tree), ...shared,
     ...section('Ledger', [
       `- rows: ${ledger.length}`,
-      `- measurements: ${(adjudication.measurements ?? []).length}`,
+      `- measurements: ${(await loadMeasurements(runtime, options['--adjudication-manifest'])).length}`,
     ]),
   ].join('\n')
   const groundPath = join(options['--output-dir'], 'ground-truth-review.md')

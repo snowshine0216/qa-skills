@@ -7,6 +7,7 @@ import { EXACT_SOURCE_PROJECTS } from '../source-scope.mjs'
 import { flag, requireExactProjects, usage } from './options.mjs'
 import { loadJson, writeJson } from './persist.mjs'
 import { inventoryAsOf } from '../owner/inventoryBind.mjs'
+import { persistCorpusDocument } from './documents.mjs'
 import { sourceManifestIssueKeys } from './sourceKeys.mjs'
 
 const COMMENT_LEDGER = 'customer-defect-triage/comment-processor-ledger/v1'
@@ -56,19 +57,16 @@ const liveFetchOptions = (sourceManifest) => {
 }
 
 const persistCorpus = async (runtime, outputDir, researched, sourceConfig, jiraAsOf) => {
-  const corpus = {
-    schemaVersion: 'customer-defect-triage/owner-corpus-manifest/v1',
+  const corpus = persistCorpusDocument({
     candidateCommit: runtime.currentCommit(),
     candidateTree: runtime.currentTree(),
     projects: EXACT_SOURCE_PROJECTS,
-    candidates: researched.candidateUniverse.candidates.map(({ candidateName, accountId }) => ({
-      candidateName, accountId,
-    })),
+    candidates: researched.candidateUniverse.candidates,
     jiraAsOf,
     sourcePolicyVersion: sourceConfig.sourcePolicyVersion,
     redactionProfileVersion: sourceConfig.redactionProfileVersion,
     generations: researched.ledger.filter((row) => row.schemaVersion === COMMENT_LEDGER),
-  }
+  })
   return writeJson(join(outputDir, 'corpus', 'corpus-manifest.json'), corpus)
 }
 

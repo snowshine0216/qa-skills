@@ -1,6 +1,7 @@
 import { PRODUCTION_APPROVER } from '../stageTrust/contract.mjs'
 import { loadCandidateUniverse } from '../owner/candidateUniverse.mjs'
 import { approveEligibleRoster, hashRosterPolicy, loadEligibleRoster } from '../owner/rosterPolicy.mjs'
+import { persistRosterDocument } from './documents.mjs'
 import { clock, required } from './options.mjs'
 import { hashFile, loadJson, writeJson } from './persist.mjs'
 
@@ -27,8 +28,7 @@ const approvalInput = (policy, approvedBy, approvedAt, rosterPolicyHash) => ({
 })
 
 const persistDocument = async (runtime, options, corpus, approved, rosterPolicyHash, approvedBy, approvedAt) => {
-  const document = {
-    schemaVersion: 'customer-defect-triage/final-eligible-roster-approval/v1',
+  const document = persistRosterDocument({
     candidateCommit: corpus.candidateCommit,
     candidateTree: corpus.candidateTree,
     corpusManifestSha256: await hashFile(runtime, options['--corpus-manifest']),
@@ -39,7 +39,7 @@ const persistDocument = async (runtime, options, corpus, approved, rosterPolicyH
     registrySha256: rosterPolicyHash,
     candidates: approved.candidates,
     eligibleAccountIds: approved.eligibleAccountIds,
-  }
+  })
   await writeJson(options['--output'], document)
   return { path: options['--output'], document }
 }
