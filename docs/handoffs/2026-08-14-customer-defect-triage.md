@@ -8,7 +8,7 @@ Implement the approved [Customer Defect Triage Page Design](../superpowers/specs
 
 The user approved [Parallel-Lane Acceleration](../superpowers/plans/2026-08-12-customer-defect-triage-acceleration.md) on 2026-08-12.
 
-On resume: read this handoff first. Stage 7 is in progress on `codex/customer-defect-triage-s7`. Entry gate already passed. Three implementation lanes are in flight from predeclare `c1f017ba`.
+On resume: read this handoff first. Stage 7 Tasks 7.1–7.4 are implemented, reviewed, and merged on `codex/customer-defect-triage-s7` at `66c13394`. Next is Task 7.5 real shadow → canary → rollback → cutover. Do not simulate that evidence.
 
 ## Stage status
 
@@ -18,17 +18,16 @@ On resume: read this handoff first. Stage 7 is in progress on `codex/customer-de
   - Milestone: "Jenkins launches an idempotent outer-orchestrated `run-once` every hour while launchd independently supervises `serve`; incomplete/redacted candidates never publish or notify; exact retention holds apply; and immutable real shadow, canary, exercised rollback, and cutover evidence receive four separate approvals on one exact promoted cohort."
 - Remaining after that: final integration→base PR (open, do not merge).
 - Integration branch: `codex/customer-defect-triage` (worktree kept at `/Users/xuyin/.codex/worktrees/customer-defect-triage/qa-skills`, currently checked out as `codex/customer-defect-triage-s7`)
-- Lane worktrees:
-  - `qa-skills-s7-a` / `codex/customer-defect-triage-s7-a` (Task 7.1, then 7.2)
-  - `qa-skills-s7-b` / `codex/customer-defect-triage-s7-b` (Task 7.3)
-  - `qa-skills-s7-c` / `codex/customer-defect-triage-s7-c` (Task 7.4)
-  - Stage 6 lane worktrees still exist and can be removed after integrator no longer needs them.
+- Lane worktrees (merged; keep until 7.5 no longer needs them):
+  - `qa-skills-s7-a` / `codex/customer-defect-triage-s7-a` (Tasks 7.1–7.2 + fixes, merged)
+  - `qa-skills-s7-b` / `codex/customer-defect-triage-s7-b` (Task 7.3, merged)
+  - `qa-skills-s7-c` / `codex/customer-defect-triage-s7-c` (Task 7.4 + fix, merged)
 
 ## Branch + PR
 
 - Integration: `origin/codex/customer-defect-triage` at `9d4a8667`.
 - Stage 6: PR #717 https://github.com/xuyin_mstr/qa-skills/pull/717 — MERGED (fast-forward, not squash).
-- Stage 7: `codex/customer-defect-triage-s7` at `c1f017ba` (predeclare). No PR yet.
+- Stage 7: `codex/customer-defect-triage-s7` at `66c13394`. No PR yet. Do not PR to integration until Task 7.5 real evidence and four approvals exist.
 
 ## Environment & ports
 
@@ -53,15 +52,15 @@ On resume: read this handoff first. Stage 7 is in progress on `codex/customer-de
 - [x] Stage 7 branch created. First `require-gate --stage 6` failed `DIRTY_BOUND_PATH` on leftover Playwright files; moved to `/tmp/cdt-s7-untracked-s6-playwright-20260814T203708`.
 - [x] `require-gate --stage 6` exit 0 after 613s on clean `9d4a8667`. Candidate `f21b36dd`, seal `8b067886ee3aa94864cf50c5af778b406c426ba51e9dd1c1998ca2f9208ab359`, next contract Stage 7 A1–A5/E1.
 - [x] Integrator predeclare `c1f017ba` — Stage 7 command names + empty handler modules.
-- [ ] Lane A Task 7.1 hourly `run-once` / Jenkins / launchd (in flight).
-- [ ] Lane B Task 7.3 retention (in flight).
-- [ ] Lane C Task 7.4 rollout verifier (in flight).
-- [ ] Lane A Task 7.2 completeness/publication after 7.1.
-- [ ] Integrate A/B/C, then Task 7.5 real shadow → canary → rollback → cutover with four approvals.
+- [x] Task 7.1 `d692ef39` + fix `63aa6dfe` — review APPROVED. Hourly `run-once`, Jenkins 24×7 Asia/Shanghai, launchd `serve`, Shanghai hour id when `--run-id` omitted.
+- [x] Task 7.2 `cebca684` + fix `72a16f22` — review APPROVED. Completeness before publish/notify; open later cost attempt and missing oracle do not replace last-known-good.
+- [x] Task 7.3 `62b20fc0` — review APPROVED. Exact 90d/400d/24m, holds, content-free deletion manifests.
+- [x] Task 7.4 `55f8869a` + fix `1e382662` — review APPROVED. A5 green on live Stage 1/4/6 approvals; verify fails closed.
+- [x] Lanes merged A then B then C to `66c13394`. Focused suite 22 files / 131 tests plus `noBridgeSelector`. Temp A1–A5 CLI all `status: green` residual 0 (`/tmp/cdt-s7-a1a5.qoq2e0`).
 
 ## Remaining (ordered)
 
-- [ ] Finish Tasks 7.1–7.4 on the three lane worktrees, then Task 7.5 real rollout.
+- [ ] Task 7.5: commit the Stage 7 candidate, run production A1–A5 under the gate root, then real shadow → canary → rollback rehearsal → cutover with four separate `xuyin` approvals and `verify-real-rollout`. Then E1 dossier, `write-gate --stage 7`, `require-gate --stage 7`, `stage-done`.
 - [ ] After Stage 7 closes: open the final integration→base PR. Do not merge it.
 - [ ] P5/P2 plan-hash amendment still open: Stage 5 contract file is `2fed4241…`; plan still expects `63d5aa41…`. Do not revert the Stage 5 contract.
 
@@ -70,10 +69,12 @@ On resume: read this handoff first. Stage 7 is in progress on `codex/customer-de
 - Task 6.1 A3 `resume-after-removal` fixture does not actually remove; `snapshot.test.mjs` covers the real path. Isolation test is tautological. Both parked as minors.
 - Stage PR merged with fast-forward, not squash, because this workstream forbids squash into `codex/customer-defect-triage`.
 - Fresh `/stage-done` A1–A6 wrote to `docs/handoffs/evidence/s6/` so the sealed capsule at `f21b36dd` was not rewritten.
+- Stage 7 domain code lives under `scripts/lib/{operations,completeness,retention,rollout}/` rather than the plan's flat `scripts/lib/run-once.mjs` names, matching `structured-layout.md`.
 
 ## Awaiting human confirmation
 
 - Live Jira assignment-evidence bundle `gates/stage-6/eyeball/E1/assignment-evidence/<command-id>/{manifest.json,jira-before.json,jira-after.json,receipts.json,assignment-confirmed.png}` was never written. Stage 6 closed with A4 replay + Playwright `assignment-confirmed.png` instead. User confirmed the close anyway.
+- Stage 7 Task 7.5 real shadow/canary windows, channel receipts, and four rollout approvals are not yet captured. Simulation A5 cannot substitute.
 
 ## Gotchas & landmines
 
@@ -94,7 +95,10 @@ On resume: read this handoff first. Stage 7 is in progress on `codex/customer-de
 
 ```bash
 cd /Users/xuyin/.codex/worktrees/customer-defect-triage/qa-skills
-git branch --show-current   # expect codex/customer-defect-triage-s7
-# If lanes finished: inspect qa-skills-s7-{a,b,c} commits, merge A then B then C, then start Task 7.2 on lane A.
-# If lanes still running: do not implement on the integrator; wait for task-7.{1,3,4}-report.md under .superpowers/sdd/2026-08-09-customer-defect-triage-implementation/
+git checkout codex/customer-defect-triage-s7
+# Task 7.5 starts here. Do not invent real rollout evidence.
+# First landmines: create runtime/version-bundles/promoted.json, then a privileged
+# verifier rebuild that accepts authorityKind jenkins (same pattern as Stage 6 browser).
+# Then follow plan Task 7.5 capture/review commands under
+# /Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage/gates/stage-7/rollout/real/
 ```
