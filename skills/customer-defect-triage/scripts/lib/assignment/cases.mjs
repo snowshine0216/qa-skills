@@ -1,7 +1,9 @@
 import { createAssignmentCommand, hashAssignmentPayload, repairAssignmentComment, resumeAssignmentCommand } from './command.mjs'
 import { ASSIGNMENT_MARKER, RECOVERY_MARKER, findValidMarker, normalizeOverrideReason } from './comment.mjs'
 import { deadLeaseCase, liveLeaseCase } from './caseLease.mjs'
-import { crashAfterCommentCase, serializePublicCase, staleFenceWriteCase } from './caseWrite.mjs'
+import {
+  crashAfterCommentCase, deadOwnerUnresolvedWriteCase, serializePublicCase, staleFenceWriteCase,
+} from './caseWrite.mjs'
 import {
   FP, FRESH, PCHEN, YAOLLI, bad, commandOf, depsFor, fake, issue, loaded, marker, ok, payload,
   projections, request,
@@ -43,6 +45,7 @@ const handlers = {
   'lease-dead-process': deadLeaseCase,
   'lease-stale-fence': staleFenceWriteCase,
   'crash-after-comment-post': crashAfterCommentCase,
+  'dead-owner-unresolved-write': deadOwnerUnresolvedWriteCase,
   'flush-before-write': async () => {
     const jira = fake({ reread: issue('jira-prior-assignee') })
     await run(commandOf(), jira)

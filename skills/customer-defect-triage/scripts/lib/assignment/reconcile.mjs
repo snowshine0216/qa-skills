@@ -10,17 +10,46 @@ export const lastReceipt = (command, kind) => {
   return rows.at(-1) ?? null
 }
 
-export const hasUnresolvedRemoteWrite = (command) => {
-  const kinds = [...new Set((command?.receipts ?? [])
-    .filter((row) => row.phase === 'remote_write_started')
-    .map((row) => row.kind))]
+const openStartedWrite = (command) => {
+  const receipts = command.receipts ?? []
+  const kinds = [...new Set(receipts.filter((row) => row.phase === 'remote_write_started').map((row) => row.kind))]
   return kinds.some((kind) => {
-    const receipts = command.receipts ?? []
     const lastStart = receipts.findLastIndex((row) => row.kind === kind && row.phase === 'remote_write_started')
     const lastDone = receipts.findLastIndex((row) => row.kind === kind && row.phase !== 'remote_write_started')
     return lastStart > lastDone
   })
 }
+
+const uncertainCommentOrRecovery = (command) => ['comment', 'recovery'].some((kind) => {
+  const last = lastReceipt(command, kind)
+  return last?.outcome === 'outcome_uncertain' || command[`${kind}Outcome`] === 'outcome_uncertain'
+})
+
+export const hasUnresolvedRemoteWrite = (command) => {
+  if (!command || command.completed) return false
+  return openStartedWrite(command) || uncertainCommentOrRecovery(command)
+}
+
+const rememberLedger = (seen, row) => {
+  if (row?.commandId && !seen.has(row.commandId)) seen.set(row.commandId, row)
+}
+
+export const commandLedgersForIssue = ({ store, command, commandId, existing } = {}) => {
+  const seen = new Map()
+  rememberLedger(seen, store?.get?.(existing?.commandId))
+  rememberLedger(seen, store?.get?.(commandId))
+  const issueKey = existing?.issueKey ?? command?.issueKey
+  for (const row of store?.all?.() ?? []) {
+    if (!issueKey || row.issueKey == null || row.issueKey === issueKey) rememberLedger(seen, row)
+  }
+  rememberLedger(seen, command)
+  return [...seen.values()]
+}
+
+export const hasForeignUnresolvedRemoteWrite = (query) =>
+  commandLedgersForIssue(query).some((ledger) => (
+    hasUnresolvedRemoteWrite(ledger) && ledger.commandId !== query.commandId
+  ))
 
 const isRetryableAssignee = (receipt) => {
   if (!receipt || receipt.phase === 'remote_write_started') return true

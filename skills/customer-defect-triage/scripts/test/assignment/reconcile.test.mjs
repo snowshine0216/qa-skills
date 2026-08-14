@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { createAssignmentCommand, resumeAssignmentCommand } from '../../lib/assignment/command.mjs'
+import { hasUnresolvedRemoteWrite } from '../../lib/assignment/reconcile.mjs'
 import {
   COMMAND, FRESH_REV, ISSUE_KEY, OLD, OLD_ASSIGNEE, REV, SELECTED, YAOLLI, assignRequest, attachLease,
   baseDeps, fakeJira, hashPayload, markerComment, projectionsFor,
@@ -123,5 +124,26 @@ describe('assignment reconciliation', () => {
     expect(accepted.writes.assignee).toBe(1)
     expect(third.completed).toBe(false)
     expect(third.state).toBe('assignment_reconciliation_required')
+  })
+
+  it('treats comment and recovery outcome_uncertain as unresolved remote writes', () => {
+    expect(hasUnresolvedRemoteWrite({
+      receipts: [{ kind: 'comment', accepted: false, outcome: 'outcome_uncertain' }],
+    })).toBe(true)
+    expect(hasUnresolvedRemoteWrite({
+      receipts: [
+        { kind: 'recovery', phase: 'remote_write_started' },
+        { kind: 'recovery', accepted: false, outcome: 'outcome_uncertain' },
+      ],
+    })).toBe(true)
+    expect(hasUnresolvedRemoteWrite({
+      commentOutcome: 'outcome_uncertain',
+      receipts: [{ kind: 'comment', phase: 'remote_write_started' }],
+    })).toBe(true)
+    expect(hasUnresolvedRemoteWrite({
+      completed: true,
+      commentOutcome: 'outcome_uncertain',
+      receipts: [{ kind: 'comment', accepted: true }],
+    })).toBe(false)
   })
 })

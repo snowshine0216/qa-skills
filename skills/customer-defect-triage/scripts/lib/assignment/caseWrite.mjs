@@ -96,3 +96,34 @@ export const staleFenceWriteCase = async () => {
   const writes = jira.writes.assignee + jira.writes.comment
   return writes === 0 ? ok('stale-fence') : bad('stale-fence', { staleFenceWriteCount: writes })
 }
+
+export const deadOwnerUnresolvedWriteCase = async () => {
+  const outputDir = await mkdtemp(join(tmpdir(), 'assign-case-dead-write-'))
+  const store = new Map()
+  const seed = commandOf({ commandId: 'cmd-a', receipts: [pendingAssignee] })
+  store.set(seed.commandId, seed)
+  const posted = fake({ reread: issue(YAOLLI, FRESH), comments: [], hidePostedComments: true })
+  try {
+    await resumeAssignmentCommand(seed, {
+      ...depsFor(posted, store), outputDir, crashAfter: 'comment', pid: 11, ownerId: 'a',
+      isProcessAlive: (pid) => pid === 11,
+    })
+  } catch {
+    // dead owner after comment POST, remote write still unresolved
+  }
+  const jiraB = fake({ reread: issue(YAOLLI, FRESH), comments: [] })
+  let secondFailed = false
+  try {
+    await createAssignmentCommand(
+      request({ commandId: 'cmd-b', selectedAccountId: PCHEN, overrideReason: 'capacity' }),
+      projections(),
+      { ...depsFor(jiraB, store), outputDir, pid: 22, ownerId: 'b', isProcessAlive: () => false },
+    )
+  } catch {
+    secondFailed = true
+  }
+  const wrote = jiraB.writes.assignee + jiraB.writes.comment
+  return secondFailed && wrote === 0
+    ? ok('dead-unresolved')
+    : bad('dead-unresolved', { duplicateCommentWriteCount: wrote > 0 ? 1 : 0 })
+}

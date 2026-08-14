@@ -29,20 +29,31 @@ export const liveLeaseCase = async () => {
 
 export const deadLeaseCase = async () => {
   const outputDir = await mkdtemp(join(tmpdir(), 'assign-case-dead-'))
+  const records = {
+    'cmd-a': { commandId: 'cmd-a', issueKey: ISSUE, receipts: [{ kind: 'comment', phase: 'remote_write_started' }] },
+  }
+  const store = {
+    get: (id) => records[id] ?? null,
+    put: (record) => { records[record.commandId] = record; return record },
+    all: () => Object.values(records),
+  }
   await acquireIssueLease({ outputDir, issueKey: ISSUE, ownerId: 'a', pid: 99, commandId: 'cmd-a', deps: dead })
   try {
     await recoverIssueLease({
       outputDir, issueKey: ISSUE, ownerId: 'b', pid: 22, commandId: 'cmd-b',
-      command: { commandId: 'cmd-a', receipts: [{ kind: 'comment', phase: 'remote_write_started' }] },
+      command: { commandId: 'cmd-b', receipts: [] },
+      store,
       deps: dead,
     })
+    return bad('dead')
   } catch {
+    store.put({ commandId: 'cmd-a', issueKey: ISSUE, receipts: [] })
     const recovered = await recoverIssueLease({
       outputDir, issueKey: ISSUE, ownerId: 'b', pid: 22, commandId: 'cmd-b',
-      command: { commandId: 'cmd-a', receipts: [] },
+      command: { commandId: 'cmd-b', receipts: [] },
+      store,
       deps: dead,
     })
     return recovered.pid === 22 ? ok('dead') : bad('dead')
   }
-  return bad('dead')
 }
