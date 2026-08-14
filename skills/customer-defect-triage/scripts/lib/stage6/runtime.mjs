@@ -8,11 +8,12 @@ import { runOperatorReview } from '../operator/review.mjs'
 import { runOperatorVerify } from '../operator/verify.mjs'
 import { failure, required } from '../stage4/options.mjs'
 import { buildBrowserManifest } from './browser-manifest.mjs'
+import { runStage6Review } from './review.mjs'
 
 export const STAGE6_IMPLEMENTED_COMMANDS = Object.freeze([
   'review-operator-directory', 'verify-operator-directory',
   'replay-assignment-commands', 'replay-notifications',
-  'serve', 'write-stage-6-browser-manifest',
+  'serve', 'write-stage-6-browser-manifest', 'render-stage-6-review',
 ])
 
 const OPERATOR_DIRECTORY = fileURLToPath(new URL('../../../config/operator-directory.json', import.meta.url))
@@ -64,4 +65,5 @@ export const stage6DomainHandlers = (runtime) => ({
   'replay-notifications': handleReplayNotifications(runtime),
   serve: handleServe(runtime),
   'write-stage-6-browser-manifest': wrap(buildBrowserManifest)(runtime),
+  'render-stage-6-review': wrap(runStage6Review)(runtime),
 })

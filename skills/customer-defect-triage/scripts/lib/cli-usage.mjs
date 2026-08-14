@@ -23,5 +23,6 @@ Commands:
   replay-notifications --fixture <path> --output-dir <dir>
   serve
   write-stage-6-browser-manifest --exact-commit <oid> --exact-tree <oid> --playwright-report <path> --accessibility-report <path> --capture-dir <dir> --output <path>
+  render-stage-6-review --playwright-dir <dir> --mutation-report <path> --delivery-report <path> --output-dir <dir>
   help                                     Show this help
 `
