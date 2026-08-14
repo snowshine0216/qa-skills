@@ -19,7 +19,6 @@ REPOSITORY_ROOT="$(cd "$SCRIPT_DIR/../../../.." && pwd)"
 SOURCE="$SCRIPT_DIR/verifier.py"
 TARGET="/usr/local/libexec/customer-defect-triage-authority-verifier"
 ALLOWED_SIGNERS_TARGET="/usr/local/etc/customer-defect-triage/outer-dispatch-allowed-signers"
-TEST="skills/customer-defect-triage/scripts/test/authorityVerifier/verifier.test.mjs"
 PRINCIPAL="customer-defect-triage-outer-dispatch"
 NAMESPACE="customer-defect-triage-outer-dispatch-v1"
 
@@ -28,7 +27,10 @@ stage "Preflight exact source"
 say "Validate the committed verifier before requesting root authority."
 cd "$REPOSITORY_ROOT"
 /usr/bin/python3 -I -S -c 'import sys; compile(open(sys.argv[1], encoding="utf-8").read(), sys.argv[1], "exec")' "$SOURCE"
-npx vitest run "$TEST"
+npx vitest run \
+  skills/customer-defect-triage/scripts/test/authorityVerifier/verifier.test.mjs \
+  skills/customer-defect-triage/scripts/test/authorityVerifier/stage6Browser.test.mjs \
+  skills/customer-defect-triage/scripts/test/authorityVerifier/jenkins.test.mjs
 SOURCE_SHA256="$(/usr/bin/shasum -a 256 "$SOURCE" | /usr/bin/awk '{print $1}')"
 note "Committed source SHA-256: $SOURCE_SHA256"
 pause "Review the hash, then continue."

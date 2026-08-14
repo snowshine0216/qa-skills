@@ -200,6 +200,85 @@ def verify_stage6_browser(payload):
             or not integer(accessibility.get("criticalFindingCount"), 0)
             or not integer(accessibility.get("scanCount"), 11)):
         raise ValueError("stage6-browser")
+def instant(value):
+    try:
+        parsed = datetime.datetime.fromisoformat(value.replace("Z", "+00:00")) if isinstance(value, str) else None
+    except ValueError:
+        parsed = None
+    return parsed if parsed is not None and parsed.tzinfo is not None else None
+def run_identity(value):
+    return {key: value[key] for key in ("runId", "jenkinsControllerUrl", "jenkinsJobFullName", "jenkinsBuildNumber", "jenkinsQueueId")}
+def valid_policy(value):
+    versions = ("sourcePolicyVersion", "rosterPolicyVersion", "operatorPolicyVersion", "redactionProfileVersion")
+    return (exact(value, ("schemaVersion", "approvedBy", *versions, "completenessRequired", "quarantineRequired", "approvedAt"))
+            and value["schemaVersion"] == "customer-defect-triage/real-rollout-policy/v1" and value["approvedBy"] == "xuyin"
+            and all(isinstance(value[key], str) and value[key] for key in versions)
+            and value["completenessRequired"] is True and value["quarantineRequired"] is True and instant(value["approvedAt"]))
+def valid_manifest_run(run, manifest):
+    url, job = run.get("jenkinsControllerUrl"), run.get("jenkinsJobFullName")
+    return (exact(run, ("runId", "trigger", "sourceKind", "scheduledAt", "jenkinsAuthority", "jenkinsControllerUrl",
+                        "jenkinsJobFullName", "jenkinsBuildNumber", "jenkinsQueueId", "jenkinsBuildUrl",
+                        "candidateCommit", "candidateTree", "versionBundleSha256"))
+            and isinstance(run["runId"], str) and run["runId"] and run["trigger"] == "jenkins"
+            and run["sourceKind"] == "real_scheduled_rollout" and run["jenkinsAuthority"] == "jenkins-controller-api/v1"
+            and isinstance(url, str) and url.startswith("https://") and isinstance(job, str) and job
+            and type(run["jenkinsBuildNumber"]) is int and run["jenkinsBuildNumber"] > 0
+            and isinstance(run["jenkinsQueueId"], str) and run["jenkinsQueueId"]
+            and isinstance(run["jenkinsBuildUrl"], str) and run["jenkinsBuildUrl"].startswith(f"{url}/job/")
+            and same(run["candidateCommit"], manifest["candidateCommit"]) and same(run["candidateTree"], manifest["candidateTree"])
+            and same(run["versionBundleSha256"], manifest["versionBundleSha256"]) and instant(run["scheduledAt"]))
+def valid_receipt_run(receipt, manifest, policy):
+    required = ("runId", "sourceKind", "status", "startedAt", "endedAt", "manifestSha256", "jenkinsAuthority",
+                "jenkinsControllerUrl", "jenkinsJobFullName", "jenkinsBuildNumber", "jenkinsBuildUrl",
+                "completeness", "redaction", "quarantine")
+    started, ended, scheduled = instant(receipt.get("startedAt")), instant(receipt.get("endedAt")), instant(manifest.get("scheduledAt"))
+    redaction, quarantine = receipt.get("redaction", {}), receipt.get("quarantine", {})
+    return (isinstance(receipt, dict) and set(required) <= set(receipt) and receipt["runId"] == manifest["runId"]
+            and receipt["sourceKind"] == "real_scheduled_rollout" and receipt["status"] == "completed"
+            and receipt["jenkinsAuthority"] == manifest["jenkinsAuthority"]
+            and receipt["jenkinsControllerUrl"] == manifest["jenkinsControllerUrl"]
+            and receipt["jenkinsJobFullName"] == manifest["jenkinsJobFullName"]
+            and receipt["jenkinsBuildNumber"] == manifest["jenkinsBuildNumber"]
+            and receipt["jenkinsBuildUrl"] == manifest["jenkinsBuildUrl"]
+            and started and ended and scheduled and scheduled <= started < ended
+            and receipt["manifestSha256"] == digest(canonical(manifest))
+            and exact(receipt.get("completeness"), ("complete",)) and receipt["completeness"]["complete"] is True
+            and exact(redaction, ("profileVersion", "passed"))
+            and redaction["profileVersion"] == policy["redactionProfileVersion"] and redaction["passed"] is True
+            and exact(quarantine, ("required", "findingCount")) and quarantine["required"] is False
+            and integer(quarantine["findingCount"], 0))
+def verify_jenkins(payload):
+    keys = ("candidateCommit", "candidateTree", "artifacts")
+    if not exact(payload, keys) and not exact(payload, (*keys, "identifiers")):
+        raise ValueError("payload")
+    artifacts = payload["artifacts"]
+    if not exact(artifacts, ("manifest", "receipt", "policy")):
+        raise ValueError("artifacts")
+    manifest, receipt, policy = artifact(artifacts["manifest"]), artifact(artifacts["receipt"]), artifact(artifacts["policy"])
+    runs, receipt_runs = manifest.get("runs"), receipt.get("runs")
+    run_ids = [run.get("runId") for run in runs] if isinstance(runs, list) else []
+    if (not valid_policy(policy)
+            or not exact(manifest, ("schemaVersion", "candidateCommit", "candidateTree", "versionBundleSha256", "approvedPolicySha256", "runs"))
+            or manifest["schemaVersion"] != "customer-defect-triage/jenkins-rollout-manifest/v1"
+            or not OID.fullmatch(payload["candidateCommit"] or "") or not OID.fullmatch(payload["candidateTree"] or "")
+            or not same(manifest.get("candidateCommit"), payload["candidateCommit"])
+            or not same(manifest.get("candidateTree"), payload["candidateTree"])
+            or not HASH.fullmatch(manifest.get("versionBundleSha256") or "")
+            or manifest.get("approvedPolicySha256") != digest(canonical(policy))
+            or not run_ids or len(set(run_ids)) != len(run_ids)
+            or not all(isinstance(run_id, str) and run_id for run_id in run_ids)
+            or not all(valid_manifest_run(run, manifest) for run in runs)
+            or not exact(receipt, ("schemaVersion", "candidateCommit", "candidateTree", "versionBundleSha256", "runManifestSha256", "runs"))
+            or receipt["schemaVersion"] != "customer-defect-triage/jenkins-rollout-receipt/v1"
+            or not same(receipt.get("candidateCommit"), manifest["candidateCommit"])
+            or not same(receipt.get("candidateTree"), manifest["candidateTree"])
+            or not same(receipt.get("versionBundleSha256"), manifest["versionBundleSha256"])
+            or receipt.get("runManifestSha256") != digest(canonical(manifest))
+            or not isinstance(receipt_runs, list) or [run.get("runId") for run in receipt_runs] != run_ids
+            or not all(valid_receipt_run(left, right, policy) for left, right in zip(receipt_runs, runs))
+            or ("identifiers" in payload and (not exact(payload["identifiers"], ("runs",))
+                or not same(payload["identifiers"]["runs"], [run_identity(run) for run in runs])))):
+        raise ValueError("jenkins")
 def main():
     text = sys.stdin.read()
     if not text.endswith("\n") or text.count("\n") != 1:
@@ -208,6 +287,10 @@ def main():
     if exact(request, ("schemaVersion", "authorityKind", "payload")) and request["schemaVersion"] == "customer-defect-triage/external-authority-request/v1" and request["authorityKind"] == "stage6-browser":
         verify_stage6_browser(request["payload"])
         sys.stdout.write(canonical({"schemaVersion": "customer-defect-triage/external-authority-decision/v1", "authorityKind": "stage6-browser", "payloadSha256": digest(canonical(request)), "decision": "approved"}) + "\n")
+        return
+    if exact(request, ("schemaVersion", "authorityKind", "payload")) and request["schemaVersion"] == "customer-defect-triage/external-authority-request/v1" and request["authorityKind"] == "jenkins":
+        verify_jenkins(request["payload"])
+        sys.stdout.write(canonical({"schemaVersion": "customer-defect-triage/external-authority-decision/v1", "authorityKind": "jenkins", "payloadSha256": digest(canonical(request)), "decision": "approved"}) + "\n")
         return
     if not exact(request, ("schemaVersion", "authorityKind", "payload")) or request["schemaVersion"] != "customer-defect-triage/external-authority-request/v1" or request["authorityKind"] != "real-e2":
         raise ValueError("request")
