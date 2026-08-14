@@ -17,15 +17,48 @@
   body {
     min-width: 0;
     padding: 0;
+    padding-bottom: 4rem;
     overflow-x: hidden;
     background: var(--paper);
     font-size: 0.98rem;
   }
 
   .source-rail,
-  .deck-controls,
-  #slide-overview,
   .skip-link { display: none !important; }
+
+  .deck-controls {
+    bottom: 0.5rem;
+    display: grid !important;
+    width: calc(100% - 1rem);
+    min-height: 0;
+    grid-template-columns: auto auto auto auto auto minmax(0, 1fr);
+    gap: 0.25rem;
+    padding: 0.25rem;
+    font-size: 0.58rem;
+  }
+
+  .deck-controls button {
+    min-height: 2.75rem;
+    padding: 0.35rem 0.45rem;
+  }
+
+  .deck-controls [data-slide-counter] { min-width: 2.6rem; }
+  .deck-controls progress { display: none; }
+
+  #slide-overview {
+    inset: 0.5rem 0.5rem 4rem;
+    padding: 0.75rem;
+  }
+
+  #slide-overview ol {
+    grid-template-columns: 1fr;
+    margin: 0;
+  }
+
+  #slide-overview button {
+    min-height: 2.75rem;
+    padding: 0.55rem;
+  }
 
   .slide-deck,
   .js .slide-deck {

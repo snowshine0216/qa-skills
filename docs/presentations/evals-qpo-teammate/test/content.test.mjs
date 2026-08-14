@@ -27,6 +27,7 @@ const styleModules = await Promise.all(styleModuleNames.map(async (name) => ({
 })));
 const moduleCss = styleModules.map(({ source }) => source).join('\n');
 const visualCss = styleModules.every(({ source }) => source !== '') ? moduleCss : css;
+const responsiveCss = styleModules.find(({ name }) => name === 'responsive.css')?.source ?? '';
 const { document } = new JSDOM(html).window;
 const slides = [...document.querySelectorAll('article[data-slide]')];
 const appendices = [...document.querySelectorAll('section[data-appendix]')];
@@ -263,6 +264,16 @@ describe('visual-system accessibility contract', () => {
 
     expect(controls.length).toBeGreaterThan(0);
     controls.forEach((control) => expect(accessibleName(control)).not.toBe(''));
+  });
+
+  it('keeps compact mobile controls visible with tap-sized targets', () => {
+    const mobileCss = responsiveCss.match(/@media \(max-width: 760px\) \{([\s\S]*)/)?.[1] ?? '';
+
+    expect(mobileCss).not.toMatch(/\.source-rail,\s*\.deck-controls,/);
+    expect(mobileCss).toMatch(/\.deck-controls\s*\{[^}]*display:\s*grid\s*!important/s);
+    expect(mobileCss).toMatch(/\.deck-controls button\s*\{[^}]*min-height:\s*2\.75rem/s);
+    expect(mobileCss).toMatch(/\.deck-controls progress\s*\{[^}]*display:\s*none/s);
+    expect(mobileCss).toMatch(/body\s*\{[^}]*padding-bottom:\s*4rem/s);
   });
 
   it('distinguishes decorative and meaningful SVGs accessibly', () => {

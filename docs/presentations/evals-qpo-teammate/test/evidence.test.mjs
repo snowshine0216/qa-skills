@@ -67,4 +67,32 @@ describe('runtime judge evidence verification', () => {
     expect(document.querySelector('[data-judge-warning]').textContent)
       .toMatch(/data-integrity.*fixture unavailable/i);
   });
+
+  it('warns inline when fixture identity diverges from the bound source', async () => {
+    const document = makeDocument();
+    const divergentFixture = { ...fixture, source_sha256: 'divergent-digest' };
+
+    const result = await initJudgeEvidence(document, async () => divergentFixture);
+
+    expect(result.status).toBe('warning');
+    expect(document.querySelector('[data-judge-evidence]').dataset.integrity).toBe('warning');
+    expect(document.querySelector('[data-judge-warning]').textContent)
+      .toMatch(/data-integrity.*fixture source identity mismatch/i);
+    expect(document.querySelector('[data-judge-metric="agreement"]').textContent)
+      .toBe('43 / 53 = 81.13%');
+  });
+
+  it('warns inline when calculation rejects invalid fixture pairs', async () => {
+    const document = makeDocument();
+    const invalidFixture = { ...fixture, pairs: [] };
+
+    const result = await initJudgeEvidence(document, async () => invalidFixture);
+
+    expect(result.status).toBe('warning');
+    expect(document.querySelector('[data-judge-evidence]').dataset.integrity).toBe('warning');
+    expect(document.querySelector('[data-judge-warning]').textContent)
+      .toMatch(/data-integrity.*pairs must be a non-empty array/i);
+    expect(document.querySelector('[data-judge-metric="agreement"]').textContent)
+      .toBe('43 / 53 = 81.13%');
+  });
 });
